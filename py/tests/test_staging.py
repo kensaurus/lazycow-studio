@@ -245,3 +245,22 @@ def test_a_utc_capture_time_is_read_in_the_audience_zone(monkeypatch):
     assert staging._local("2026-11-20T03:00:00Z").hour == 6
     monkeypatch.delenv("STUDIO_TZ")
     assert staging._local("2026-11-20T03:00:00Z").hour == 12, "unset: Japan, as before"
+
+
+def test_clips_over_the_cap_still_keep_the_photo_rule(monkeypatch):
+    """29 Nov 2026: with every candidate over the clip cap, the fallback took photos freely and three reels got 3 photos
+    of 9, which reels.check_reel refused to render (video is the main track: at most 30 %)."""
+    import studio.assemble as A
+    from studio import novelty
+    monkeypatch.setattr(novelty.Ledger, "booked_near", lambda self, *a, **k: 99)  # every clip is over the cap
+    rows = {f"slot {k}": [{"id": f"p{k}.jpg", "file": f"p{k}.jpg", "path": f"C:/media/p{k}.jpg", "kind": "photo", "duration": None,
+                           "captured": None, "match": 0.4, "usedIn": [], "top": [], "season": None, "tod": "day", "aesthetic": None},
+                          {"id": f"v{k}.mp4", "file": f"v{k}.mp4", "path": f"C:/media/v{k}.mp4", "kind": "video", "duration": 12.0,
+                           "captured": None, "match": 0.2, "usedIn": [], "top": [], "season": None, "tod": "day", "aesthetic": None}]
+            for k in range(9)}
+    monkeypatch.setattr(A, "items", lambda slot, filters, limit=80: [dict(r) for r in rows[slot] if filters.get("kind") in (None, r["kind"])])
+    monkeypatch.setattr(A, "can_use", lambda p, allow_faces=False: True)
+    theme = {"slots": list(rows), "beats": KUMO_BEATS, "cues": []}
+    chosen, _, _ = A._pick_shots(theme, [2.0] * 9, False, None, random.Random(1), 0, {}, None)
+    photos = sum(c["cand"]["kind"] == "photo" for c in chosen)
+    assert len(chosen) == 9 and photos == 2 <= 0.3 * 9, photos  # the most check_reel renders
