@@ -203,13 +203,13 @@ function renderToday() {
   const reelLink = (slug, cls = "") => { const r = overview.reels.find((x) => x.slug === slug);
     return `<span class="td-th ${cls}" style="background-image:url('${r?.hook ? thumb(r.hook, 60) + "&v=" + (r.updated || 0) : ""}')" aria-hidden="true"></span><span class="td-name" lang="ja">${esc(reelName(slug))}</span>`; };
   // Goes out today: every post of today, in time order, with its state (out, booked, the studio sends it, a reminder, failed).
-  const outs = laneData([today]).items;
+  const outs = laneData([today], { kind: ["vlog", "all"].includes(vxSel) ? "all" : vxSel }).items;  // the type picked on Reels applies here too
   const goes = outs.length ? `<ol class="td-list">${outs.map((x) => `<li><button type="button" class="td-row s-${x.state}" data-tdpost="${x.id}" data-slug="${esc(x.slug)}" data-net="${esc(x.row)}">
-      <b class="td-time">${esc(x.hm)}</b>${netLogo(chOf(x.row), "sm")}<span class="td-net">${esc(NET_NAME[x.row] || x.row)}</span>${reelLink(x.slug)}<span class="td-st"><i class="k s-${x.state}" aria-hidden="true"></i>${esc(lnStateName(x.state))}</span></button></li>`).join("")}</ol>`
+      <b class="td-time">${esc(x.hm)}</b>${netLogo(chOf(x.row), "sm")}<span class="td-net">${esc(NET_NAME[x.row] || x.row)}</span>${vxTag(x.type, true)}${reelLink(x.slug)}<span class="td-st"><i class="k s-${x.state}" aria-hidden="true"></i>${esc(lnStateName(x.state))}</span></button></li>`).join("")}</ol>`
     : `<p class="td-empty">${esc(tr("td.nonetoday"))}</p>`;
-  const tomorrow = laneData([nextDay(today)]).items.length;
+  const tomorrow = laneData([nextDay(today)], { kind: ["vlog", "all"].includes(vxSel) ? "all" : vxSel }).items.length;
   // Waits for you: the reels to review, and how many other things the strip under the header holds.
-  const review = needsReview(), strip = WN.items().filter((x) => x.key !== "review");
+  const review = needsReview().filter((r) => vxSel === "all" || vxType(r) === vxSel), strip = WN.items().filter((x) => x.key !== "review");
   const waits = `${review.length ? `<a class="td-big" href="#/review"><b>${review.length}</b><span>${esc(tr("td.toreview", { t: span(review.length * 60) }))}</span></a>
       <div class="td-thumbs">${review.slice(0, 5).map((r) => `<a href="#/reel/${esc(r.slug)}" title="${esc(reelName(r.slug))}" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></a>`).join("")}</div>`
       : `<p class="td-empty">${esc(tr("td.noreview"))}</p>`}
@@ -275,14 +275,15 @@ function renderReels() {
   mkPicksSync(); mkFootWatch();  // the ticks are kept per project (BL-136); the footage numbers follow new reels (BL-134)
   if (!SEGMENTS.includes(homeFilter)) homeFilter = "all";
   const counts = stateCounts(R);
-  // One console for every video type (server/ui/js/22-console.js): the type filter, then state, theme and network.
+  // One console for every video type (server/ui/js/22-console.js): the type and the stage in one navigation above
+  // (cxNav, drawn by subTabs), then theme and network here.
   const other = vxSel === "vlog" || vxSel === "photo";
   vxLoadPerf();
-  const shown = vxFilter(R, vxSel).filter((r) => !r.house && (homeFilter === "all" || reelState(r) === homeFilter) && reelPicked(r))
+  const shown = vxFilter(R, vxSel).filter((r) => !r.house && cxKeep(r, homeFilter) && reelPicked(r))
     .sort((a, b) => STATE_ORDER.indexOf(reelState(a)) - STATE_ORDER.indexOf(reelState(b)));
   const house = homeFilter === "all" && !rTheme && !rNet && vxSel === "all" ? R.filter((r) => r.house) : [];
   $("#home").innerHTML = `
-    <div class="pagehead rhead">${crumbs([tr("nav.reels"), homeFilter === "all" ? null : "#/"], ...(homeFilter === "all" ? [] : [[tr(STATE_KEY[homeFilter])]]))}
+    <div class="pagehead rhead">${crumbs([tr("nav.reels"), homeFilter === "all" ? null : "#/"], ...(homeFilter === "all" ? [] : [[tr(homeFilter === "ready" ? "cx.ready" : STATE_KEY[homeFilter])]]))}
       <span class="meta">${trR("home.sum", { n: counts.all, f: overview.library?.ranch ?? "…" })}${foot.h?.more ? ` · <a href="#/footage">${tr("fh.moreest", { r: moreReels() })}</a>` : ""}</span>
       <span class="grow"></span>
       ${review.length ? `<button data-act="review">${ico("eye", "sm")}${tr("act.review")} <span class="meta">${review.length}</span></button>` : ""}
@@ -291,12 +292,11 @@ function renderReels() {
       <button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}">${ico("plus", "sm")}${tr("vx.new")}</button>
     </div>
     ${vxNewHtml()}
-    ${none && vxSel === "all" ? "" : vxTypeBar(R)}
     ${homeFilter === "all" && !showMaker && vxSel === "all" ? (none ? firstHtml() : leadHtml()) : ""}
     ${showMaker ? makerHtml() : ""}
     <div id="queueBox">${queueBoxHtml()}</div>
     ${homeFilter === "all" && vxSel === "all" ? vlogRowHtml() : ""}
-    ${other ? vxOtherHtml() : none ? "" : `<div class="reeltools">${segBar(vxSel === "all" ? counts : stateCounts(vxFilter(R, vxSel)))}${reelPickBar(R)}${shown.length ? groupBar() : ""}</div>
+    ${other ? vxOtherHtml() : none ? "" : `<div class="reeltools">${reelPickBar(R)}${shown.length ? groupBar() : ""}</div>
     ${shown.length ? groupReels(shown).map(groupHtml).join("") : vxSel !== "all" && !vxFilter(R, vxSel).some((r) => !r.house) ? vxEmptyHtml() : `<div class="reels"><div class="empty mascot" style="grid-column:1/-1">${kenji("point")}<b>${tr("home.emptyfilter")}</b><span>${tr("home.emptyfilterhint")}</span>
         <button data-hf="all" data-rpickclear="1">${tr("st.all")}</button></div></div>`}`}
     ${house.length ? groupHtml({ key: "house", items: house, house: true }, 99) : ""}`;
@@ -462,6 +462,7 @@ function makerHtml() {
           <div class="row" role="radiogroup" aria-label="${esc(tr("make.cut"))}"><span class="meta">${tr("make.cut")}</span>
             <label class="toggle ${autoCut === "short" ? "on" : ""}"><input type="radio" name="autoCut" value="short" ${autoCut === "short" ? "checked" : ""}>${ico("film", "sm")}${tr("make.cutshort")}</label>
             <label class="toggle ${autoCut === "walk" ? "on" : ""}"><input type="radio" name="autoCut" value="walk" ${autoCut === "walk" ? "checked" : ""}>${ico("camera", "sm")}${tr("make.cutwalk")}</label>
+            <label class="toggle ${autoCut === "take" ? "on" : ""}"><input type="radio" name="autoCut" value="take" ${autoCut === "take" ? "checked" : ""}>${ico("camera", "sm")}${tr("make.cuttake")}</label>
             <label class="toggle ${autoCut === "long" ? "on" : ""}"><input type="radio" name="autoCut" value="long" ${autoCut === "long" ? "checked" : ""}>${ico("list", "sm")}${tr("make.cutlong")}</label>
             <span class="meta">${tr(cutKey(autoCut) + "hint")}</span></div>
           <div class="row">
@@ -611,7 +612,7 @@ function makerEstimate() {
   const n = autoThemes?.size || 0, h = sys.health;
   if (!n || !h) return "";
   const busy = overview.reels.filter(busyJob).length;
-  const total = (n * (autoCut === "long" ? 2.2 : autoCut === "walk" ? 1.8 : 1) + busy) * (h.buildSeconds || 400);
+  const total = (n * (autoCut === "long" ? 2.2 : autoCut === "walk" || autoCut === "take" ? 1.8 : 1) + busy) * (h.buildSeconds || 400);
   const disk = h.checks.find((c) => c.id === "disk");
   const room = /about (\d+) more/.exec(disk?.found || "")?.[1];
   const blocked = h.verdict === "blocked";
@@ -643,6 +644,15 @@ function stateLine(r, s) {
   if (s === "skip") return tr(r.status === "rejected" ? "skip.rejected" : r.status === "reroll" ? "skip.reroll" : "skip.aside");
   return tr(STATE_KEY[s]);
 }
+/* How new a reel is next to the reels people see around it (studio.novelty.freshness, 0-100), with what repeats.
+   29 Nov 2026, owner: "most of the footage, soundtrack and captions used are really repetitive". */
+function freshBadge(r) {
+  if (r.fresh == null || r.house) return "";
+  const band = r.fresh >= 70 ? "hi" : r.fresh >= 45 ? "mid" : "lo";
+  const p = r.freshParts || {}, pct = (v) => Math.round(100 * (v || 0));
+  const tip = tr("fr.tip", { n: r.fresh, c: pct(p.clip), m: pct(p.music), f: pct(p.family), l: pct(p.line), t: pct(p.caption) });
+  return `<span class="fr-badge fr-${band}" title="${esc(tip)}" aria-label="${esc(tip)}">${tr("fr.badge", { n: r.fresh })}</span>`;
+}
 function reelCard(r) {
   const s = reelState(r), j = r.job || {};
   const pct = busyJob(r) && j.status === "running" ? Math.round(100 * Math.max(0.03, (j.stage - 1 + 0.5) / j.stages)) : 0;
@@ -658,7 +668,7 @@ function reelCard(r) {
   const vid = !busyJob(r) ? reelVid(r) : "";
   return `<article class="rcard st-${s}" data-open="${r.slug}"${vid ? ` data-vid="${esc(vid)}"` : ""} tabindex="0" role="link" title="${esc(`${r.house ? "★ " : ""}${tr(KINDS[kindOf(r)].label)} · ${r.slug}${r.sameHook > 2 ? " · " + tr("w.samehook", { n: r.sameHook }) : ""}`)}" aria-label="${esc(`${r.title || r.slug} · ${stateLine(r, s)}${unreviewed ? " · " + tr("st.review") : ""}`)}">
     <div class="thumb" style="background-image:url('${r.hook ? thumb(r.hook, 360) + "&v=" + (r.updated || 0) : ""}')">
-      <span class="spill s-${s}">${s === "posted" ? ico("check", "sm") : s === "scheduled" ? ico("cal", "sm") : ""}${esc(stateLine(r, s))}</span><span class="chip dur">${r.seconds}s</span>${r.house ? "" : vxChip(r)}${r.rendered && !busyJob(r) ? scoreBadge(r.slug) : ""}
+      <span class="spill s-${s}">${s === "posted" ? ico("check", "sm") : s === "scheduled" ? ico("cal", "sm") : ""}${esc(stateLine(r, s))}</span>
       ${unreviewed ? `<span class="review-dot" title="${tr("st.review")}">${ico("eye", "sm")}</span>` : ""}${consent}
       ${quickPlayHtml(r)}
       ${busyJob(r) ? `<div class="ring"><div>${ico(j.status === "queued" ? "hourglass" : j.kind === "youtube" ? "send" : "clapper")}<div class="meta live-label" style="margin-top:6px">${esc(j.status === "queued" ? tr("job.queued", { n: j.position }) : j.label || "")}</div>
@@ -667,8 +677,9 @@ function reelCard(r) {
         ${j.cancellable ? `<button data-cancel="${esc(r.slug)}" style="margin-top:8px">${ico("x", "sm")}${tr("job.stop")}</button>` : ""}</div></div>` : ""}
       ${r.job?.status === "error" ? `<div class="ring"><div class="meta" style="color:var(--bad)" title="${esc((j.lines || []).slice(-1)[0] || "")}">${ico("alert")}<br>${esc(plainFail((j.lines || []).slice(-1)[0]))}</div></div>` : ""}
     </div>
+    <div class="rcbar">${r.house ? "" : vxChip(r)}${r.rendered && !busyJob(r) ? scoreBadge(r.slug) : ""}${freshBadge(r)}<span class="grow"></span><span class="dur">${r.seconds}s</span></div>
     <div class="body">
-      <div class="t clamp" lang="ja">${esc(r.title || r.slug)}</div>
+      <div class="t clamp" lang="ja" title="${esc(r.title || r.slug)}">${esc(vxTitle(r))}</div>
       ${flags ? `<div class="meta row-tight">${flags}</div>` : ""}
       ${wordsLine(r)}
       ${r.rendered && !r.house ? netStrip(r) : ""}
@@ -816,7 +827,7 @@ const autoNeedsLook = () => {
 function autoHtml(part = "") {
   const v = autoView;
   if (!v) { loadAuto(); return ""; }
-  const s = v.settings, runs = v.runs || {}, plan = runs.plan, check = runs.check, health = runs.health;
+  const s = v.settings, runs = v.runs || {}, plan = runs.plan, check = runs.check, health = runs.health, exr = runs.approve;
   const val = (path) => { const [g, k] = path.split("."); return s[g][k]; };
   const box = (path, label) => `<label class="sb-auto"><input type="checkbox" data-auto="${path}" ${val(path) ? "checked" : ""}> ${label}</label>`;
   const num = (path, label, min, max) => `<label class="ab-num"><span>${label}</span><input type="number" inputmode="numeric" data-auto-num="${path}" value="${esc(val(path))}" min="${min}" max="${max}"></label>`;
@@ -850,6 +861,7 @@ function autoHtml(part = "") {
     <ul class="ab-list">
       <li>${box("plan.on", tr("ab.plan"))}<span class="ab-opts">${num("plan.hour", tr("ab.hour"), 0, 23)}${num("plan.aheadDays", tr("ab.ahead"), 1, 60)}${num("plan.tiktokAheadDays", tr("ab.tiktok"), 1, 10)}${num("plan.tiktokPerDay", tr("ab.tiktokday"), 1, 4)}</span><span class="meta">${planLine}</span></li>
       <li class="ab-nets" role="group" aria-label="${esc(tr("ab.nets"))}">${chips}</li>
+      ${s.explainers ? `<li>${box("explainers.approve", tr("ab.exok"))}<span class="meta">${exr ? (exr.error ? esc(tr("ab.exerr", { e: exr.error })) : tr("ab.exlast", { t: when(exr), n: (exr.approved || []).length, h: (exr.held || []).length })) : tr("ab.never")}</span></li>` : ""}
       <li>${box("verify.on", tr("ab.verify"))}<span class="ab-opts">${num("verify.missingAfterH", tr("ab.after"), 1, 72)}</span><span class="meta">${check ? tr("ab.lastcheck", { t: when(check), n: check.seen || 0 }) : tr("ab.never")}</span></li>
       <li>${box("catchUp.on", tr("ab.catch"))}<span class="ab-opts">${num("catchUp.graceH", tr("ab.grace"), 0, 48)}</span></li>
       <li>${box("tidy.on", tr("ab.tidy"))}</li>
@@ -858,6 +870,7 @@ function autoHtml(part = "") {
       <li>${v.startup?.other ? `<span class="meta">${ico("info", "sm")} ${tr("ab.startupother")}</span>` : v.startup?.supported ? `<label class="sb-auto"><input type="checkbox" data-startup ${v.startup.on ? "checked" : ""}> ${tr("ab.startup")}</label>` : `<span class="meta">${esc(v.startup?.why || "")}</span>`}</li>
     </ul>
     ${v.waiting?.length ? `<p class="meta">${tr("ab.unseen", { n: v.waiting.length })}</p>` : ""}
+    ${exr?.held?.length ? `<details class="pfold"><summary>${tr("ab.exheld", { n: exr.held.length })}</summary><ul class="ab-prev">${exr.held.map((x) => `<li><span lang="ja" title="${esc(x.slug)}">${esc(reelName(x.slug))}</span>: <span class="meta">${esc(x.why)}</span></li>`).join("")}</ul></details>` : ""}
     ${plan?.refused?.length ? `<details class="pfold"><summary>${tr("ab.notbooked", { n: plan.refused.length })}</summary><ul class="ab-prev">${plan.refused.map((x) => `<li>${short(x.at)} · ${netName(x.network)} · ${esc(x.slug)}: <span class="meta">${esc(x.why)}</span></li>`).join("")}</ul></details>` : ""}
     ${prev}
   </details>`;

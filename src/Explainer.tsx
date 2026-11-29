@@ -130,6 +130,12 @@ const Rich: React.FC<{ text: string; start?: number }> = ({ text, start }) => (
 /* How wide a line of text is, in em: full-width (Japanese) 1, Latin and digits about 0.56. Same measure as
    py/studio/explainer.py text_em, so the checks there and the sizes here agree. */
 export const textEm = (s: string) => [...String(s || "").replace(/\*/g, "")].reduce((t, c) => t + (/[　-鿿＀-￯぀-ヿ]/.test(c) ? 1 : c === " " ? 0.3 : 0.56), 0);
+/* A big number's width in em, in Dela Gothic One (measured from public/fonts/DelaGothicOne-Regular.ttf, 27 Nov 2026:
+   digits 0.59-0.92, ":" "," "." 0.27, "+" 0.57, "-" 0.49). textEm's 0.56 a digit fits the handwriting fonts, not this
+   one: "18:00" is 3.57 em, so at 150 px it ran off the right edge of a compare scene (ex-if-hurt). */
+const DELA_W: Record<string, number> = { "0": 0.92, "1": 0.59, "2": 0.84, "3": 0.88, "4": 0.93, "5": 0.89, "6": 0.86, "7": 0.78, "8": 0.88, "9": 0.86,
+  ":": 0.28, ",": 0.28, ".": 0.28, "+": 0.58, "-": 0.49, "−": 0.57, " ": 0.2 };
+export const delaEm = (s: string) => [...String(s || "")].reduce((t, c) => t + (DELA_W[c] ?? (/[　-鿿＀-￯぀-ヿ℃]/.test(c) ? 1 : 0.75)), 0);
 /* The largest size (px) at which the longest written line fits `width`, between `min` and `max`. */
 export const fitSize = (text: string, width: number, max: number, min = Math.round(max * 0.72)) => {
   const longest = Math.max(1, ...String(text || "").split("\n").map(textEm));
@@ -508,7 +514,7 @@ const Compare: React.FC<{ s: Extract<ExplainerScene, { kind: "compare" }>; accen
   const frame = useCurrentFrame();
   const col = (w: Words & { value: string }, cx: number, k: number) => {
     const t = interpolate(frame, [4 + k * 10, 14 + k * 10], [0, 1], { ...CLAMP, easing: Easing.out(Easing.back(1.6)) });
-    const size = Math.min(150, Math.floor(420 / Math.max(1, textEm(w.value))));
+    const size = Math.min(150, Math.floor(430 / Math.max(1, delaEm(w.value))));  // inside its 480 px column and the ring
     return (
       <React.Fragment key={k}>
         <div style={{ position: "absolute", top: 975 - size * 0.62, left: cx - 240, width: 480, textAlign: "center", fontFamily: DELA, fontSize: size, letterSpacing: -3,
@@ -608,7 +614,7 @@ const Bars: React.FC<{ s: Extract<ExplainerScene, { kind: "bars" }>; accent: str
         const label = b.shown ?? `${(b.value * t).toFixed(Number.isInteger(b.value) ? 0 : 1)}${s.unit ?? ""}`;
         return (
           <React.Fragment key={i}>
-            <div style={{ position: "absolute", top: base - h - 82, left: x - 30, width: bw + 60, textAlign: "center", fontFamily: DELA, fontSize: Math.min(64, Math.floor((bw + 50) / Math.max(1, textEm(label)))), color: b.value === most ? accent : INK, whiteSpace: "nowrap" }}>{label}</div>
+            <div style={{ position: "absolute", top: base - h - 82, left: x - 30, width: bw + 60, textAlign: "center", fontFamily: DELA, fontSize: Math.min(64, Math.floor((bw + 50) / Math.max(1, delaEm(label)))), color: b.value === most ? accent : INK, whiteSpace: "nowrap" }}>{label}</div>
             <div style={{ position: "absolute", top: base + 22, left: x - 22, width: bw + 44, textAlign: "center" }}>
               <div style={{ fontFamily: KLEE, fontWeight: 600, fontSize: fitSize(b.ja, bw + 44, 40, 26), color: INK, lineHeight: 1.2, whiteSpace: "pre-line" }}>{b.ja}</div>
               {b.en ? <div style={{ fontFamily: KALAM, fontSize: 26, color: SOFT, lineHeight: 1.15 }}>{b.en}</div> : null}

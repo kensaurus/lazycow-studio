@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { AUTO_NETS, fitsNetwork, planAhead, postSlots, todayIn } from "../server/autoplan.mjs";
-import { EXPLORE_EVERY, openerOf, YT_GATE } from "../server/helper.mjs";
+import { EXPLORE_EVERY, explainerHour, openerOf, YT_GATE } from "../server/helper.mjs";
 import { setStartup, startupDir, startupScript, startupState } from "../scripts/autostart.mjs";
 
 const spec = { channels: [
@@ -245,4 +245,39 @@ test("a network not seen yet books one post a day, and says why", () => {
   assert.match(why.why, /one post a day until a post there is seen/);
   assert.ok(!planAhead({ ...opts, perDay: {}, unseen: ["tiktok"] }).skipped.some((s) => s.unseen), "already one a day: nothing to say");
   assert.ok(!planAhead({ ...opts, unseen: ["tiktok"], stalled: ["tiktok"] }).plan.some((p) => p.network === "tiktok"), "stalled still wins: none");
+});
+
+
+test("explainers go every other day in a slot of their own, beside the day's reel (27 Nov: \"just post them together\")", () => {
+  const reels = [
+    ...Array.from({ length: 8 }, (_, i) => ({ slug: `ex-topic${i}`, headline: `ex ${i}`, networks: ["youtube", "instagram", "facebook"], score: 432, seconds: 24 })),
+    ...["fire-1", "field-1", "aerial-1", "lookup-1", "warm-1", "pov-1", "office-1", "day-1"].map((slug, i) => ({ slug, headline: `reel ${i}`, networks: ["youtube", "instagram", "facebook"], score: 100 - i, seconds: 24 })),
+  ];
+  const slots = { youtube: { usual: "19:00", others: ["12:00"] }, instagram: { usual: "19:00", others: ["12:00"] } };
+  const r = planAhead({ reels, networks: ["youtube", "instagram", "facebook"], posts: [], now: NOW, aheadDays: 8, slots });
+  for (const net of ["youtube", "instagram"]) {
+    const rows = r.plan.filter((p) => p.network === net), ex = rows.filter((p) => p.slug.startsWith("ex-")), reel = rows.filter((p) => !p.slug.startsWith("ex-"));
+    assert.equal(new Set(reel.map((p) => p.day)).size, reel.length, `${net}: one reel a day`);
+    assert.ok(reel.length >= 7, `${net}: the reels are not pushed out (${rows.map((p) => `${p.day} ${p.slug}`).join(", ")})`);
+    assert.ok(ex.length >= 4, `${net}: an explainer every other day`);
+    for (const p of ex) {
+      assert.equal(p.slot, "explainer");
+      assert.match(p.at, /T21:30/, `${net}: explainers at an hour the network does not list`);
+      assert.ok(reel.some((q) => q.day === p.day), `${net}: ${p.day} has its reel too`);
+    }
+    for (let i = 1; i < ex.length; i++) assert.ok((Date.parse(ex[i].day) - Date.parse(ex[i - 1].day)) / 86400e3 >= 2, `${net}: two explainers on ${ex[i - 1].day} and ${ex[i].day}`);
+  }
+  // Facebook posts every other day: explainers stay in its one slot.
+  const fb = r.plan.filter((p) => p.network === "facebook");
+  assert.ok(fb.every((p) => !p.slot) && new Set(fb.map((p) => p.day)).size === fb.length, "Facebook keeps one post a day");
+  // An explainer already booked in the reel's hour (before this rule) counts as the explainer slot: the reel still goes.
+  const day = todayIn("Asia/Tokyo", NOW + 86400e3);
+  const had = planAhead({ reels, networks: ["instagram"], posts: [{ id: 1, slug: "ex-topic0", network: "instagram", status: "queued", at: `${day}T19:00+09:00` }], now: NOW, aheadDays: 3, slots });
+  assert.ok(had.plan.some((p) => p.day === day && !p.slug.startsWith("ex-")), "a reel joins the day an explainer already has");
+  assert.ok(!had.plan.some((p) => p.slug.startsWith("ex-") && Math.abs(Date.parse(p.day) - Date.parse(day)) / 86400e3 <= 1), "and the next explainer waits a day");
+  // Switched off: explainers share the one slot again, under the theme rule.
+  const off = planAhead({ reels, networks: ["youtube"], posts: [], now: NOW, aheadDays: 6, slots, explainerSlot: false });
+  assert.equal(new Set(off.plan.map((p) => p.day)).size, off.plan.length, "explainerSlot: false keeps one post a day");
+  assert.equal(explainerHour({ usual: "19:00", others: ["12:00"] }), "21:30");
+  assert.equal(explainerHour({ usual: "21:30", others: [] }), "12:00");
 });

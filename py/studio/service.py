@@ -49,12 +49,58 @@ def _subdirs(folder: Path) -> int:
     One directory listing: os.scandir knows each entry's type from the listing itself, where Path.is_dir() stats
     every entry again - about 0.5 ms each on a Google Drive folder, 2,500 of them on every page load."""
     import os
+    import time
 
+    # Kept per folder for SUBDIRS_TTL seconds: on Google Drive a listing, and even a stat, costs about 8 ms, and 333 of
+    # them were 2.7-2.9 s of the overview's 4.5 s (29 Nov 2026). A reel packaged just now shows its networks a minute later.
+    now = time.monotonic()
+    hit = _SUBDIRS.get(str(folder))
+    if hit and now - hit[0] < SUBDIRS_TTL:
+        return hit[1]
     try:
         with os.scandir(folder) as it:
-            return sum(1 for e in it if e.is_dir())
+            n = sum(1 for e in it if e.is_dir())
     except OSError:
-        return 0
+        n = 0
+    _SUBDIRS[str(folder)] = (now, n)
+    return n
+
+
+SUBDIRS_TTL = 90.0
+
+
+_SUBDIRS: dict[str, tuple[float, int]] = {}
+
+
+def _explainer_rows(explainer) -> list[dict]:
+    """The script library with what the editor's list sorts and filters by: when each file last changed, how many facts
+    it cites, and its topic (the script's own "topic", else the topic most of its cited facts have)."""
+    rows = explainer.scripts()
+    try:
+        from studio import facts as fx
+
+        reg = fx.registry()
+    except Exception:  # noqa: BLE001 - no registry: the list still shows, without topics
+        reg = {}
+    for row in rows:
+        f = explainer.SCRIPTS / str(row.get("file") or "")
+        try:
+            row["updated"] = f.stat().st_mtime
+            data = json.loads(f.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        cited = [x for x in (data.get("facts") or []) if isinstance(x, str)]
+        for sc in data.get("scenes") or []:
+            if isinstance(sc, dict):
+                cited += [x for x in (sc.get("facts") or []) if isinstance(x, str) and x not in cited]
+        row["facts"] = len(cited)
+        topics = [reg[x].get("topic") for x in cited if isinstance(reg.get(x), dict) and reg[x].get("topic")]
+        topic = data.get("topic") if isinstance(data.get("topic"), str) else max(set(topics), key=topics.count) if topics else None
+        if topic:
+            row["topic"] = topic
+    return rows
 
 
 def _overview() -> dict:
@@ -80,8 +126,15 @@ def _overview() -> dict:
     sigs = Counter(signature(r.get("beats") or []) for r in reels_all)
     hooks = Counter(next((b["ja"].replace("\n", "") for b in r.get("beats") or [] if b.get("kind") == "hook"), "") for r in reels_all)
     out = []
+    from studio import novelty
+
+    led = novelty.ledger()  # one ledger for every card's freshness (how new it is next to the reels seen around it)
     for reel in reels_all:
         slug = reel["slug"]
+        try:
+            fresh = novelty.freshness(reel, led)
+        except Exception:  # an odd old project never stops the overview
+            fresh = None
         folder = DATA / "renders" / f"story-{slug}"
         manifest = folder / "manifest.json"
         audio_path = folder / "audio.json"
@@ -101,6 +154,7 @@ def _overview() -> dict:
             "clips": len((reel.get("explainer") or {}).get("scenes") or []) if reel.get("kind") == "explainer" else len(reel["shots"]),
             # The video type the console's filter reads (server/ui/js/22-console.js vxType): explainer, site walk, long cut, reel.
             "type": video_type(reel),
+            "fresh": fresh and fresh["score"], "freshParts": fresh and fresh["parts"], "family": fresh and fresh["family"],
             "rendered": rendered,
             "updated": manifest.stat().st_mtime if rendered else None,
             "hook": str(folder / "hook.jpg") if (folder / "hook.jpg").exists() else None,
@@ -143,7 +197,7 @@ def video_type(reel: dict) -> str:
     "long" (the long cut for LinkedIn and Facebook) or "reel" (the short loop)."""
     if reel.get("kind") == "explainer":
         return "explainer"
-    return {"site-walk": "walk", "b-explainer": "long"}.get(reel.get("variant") or "", "reel")
+    return {"site-walk": "walk", "one-take": "walk", "b-explainer": "long"}.get(reel.get("variant") or "", "reel")
 
 
 def _made_view(made) -> dict | None:
@@ -304,7 +358,14 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
     project["style"] = rng.choice([s for s in TEXT_STYLES if s != theme_style])
     project["sfx"] = rng.random() < 0.75
     looks = [k for k in LOOKS if (night or k != "ember") and k != "mirror"]  # mirror folds people in two: chosen by hand, for landscapes
-    project["look"] = theme_look if theme_look and rng.random() < 0.5 else rng.choice([None, *looks])
+    # Any look or the plain picture, the ones seen least around now more often (studio.novelty: 0.6 x ln(1 + exposure),
+    # one Gumbel draw at tau 0.35): a uniform choice let a look run three reels in a row.
+    from studio import novelty
+
+    led = novelty.ledger()
+    # capped at 1.0, so even the most worn look keeps about e^-2.9 = 1/18 of a fresh one's chance: every look stays reachable
+    options = [(-min(1.0, led.penalty("look", lv or "plain")), lv) for lv in [None, *looks]]
+    project["look"] = theme_look if theme_look and rng.random() < 0.5 else options[novelty.gumbel_pick(options, rng, 0.35, k=len(options))][1]
     # Type pairing, colours, word motion and grade (shared/type-kits.json): drawn per reel, avoiding the last few reels'
     # (owner, 2026-11-12: "make the reels more creative and randomized for styles"); the editor can change each.
     from studio.typekits import pick, recent
@@ -315,7 +376,9 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
     if learned:
         from studio.learn import steer_draw
 
-        d = steer_draw(theme_style, rng, night=night, looks=looks)
+        # Steered by YouTube's own numbers: the only network with enough views per post to learn from (29 Nov review:
+        # the pooled model's effects came from one Facebook post).
+        d = steer_draw(theme_style, rng, night=night, looks=looks, network="youtube")
         if d["mode"] == "learned":
             project.update(style=d["style"], look=d["look"])
         elif d["mode"] == "explore":
@@ -330,7 +393,7 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
 
 
 # Make reels' cuts (POST /api/autopilot cut, the MCP make_reels tool) and the variant each makes (shared/spec.json).
-CUTS = {"short": None, "long": "b-explainer", "walk": "site-walk"}
+CUTS = {"short": None, "long": "b-explainer", "walk": "site-walk", "take": "one-take"}
 
 
 def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "short", vary: bool = False, learned: bool = False,
@@ -358,22 +421,22 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     for key in themes or list(THEMES):
         if key not in THEMES:
             continue
-        base = f"{key}-{date.today().strftime('%m%d')}" + {"long": "-long", "walk": "-walk"}.get(cut, "")
+        base = f"{key}-{date.today().strftime('%m%d')}" + {"long": "-long", "walk": "-walk", "take": "-take"}.get(cut, "")
         slug, n = base, 2
         while load(slug):
             slug, n = f"{base}-{n}", n + 1
         project = assemble(THEMES[key], slug, allow_faces=faces, since=since, variant=CUTS[cut])
-        project.update({"theme": key, "music": "auto", "sfx": cut == "short", "made_by": project["made_by"].replace("assembler", "autopilot")})
+        project.update({"theme": key, "music": project.get("music") or "auto", "sfx": cut == "short" and project.get("music") != "off", "made_by": project["made_by"].replace("assembler", "autopilot")})
         if vary:
             night = bool({"night", "fire"} & set(THEMES[key].get("boost", {}).get("tags", [])))
             vary_look(project, THEMES[key].get("style", "column"), random.Random(project["seed"]), THEMES[key].get("look"), night, learned)
-            if cut != "short":
-                project["sfx"] = False
+            if cut != "short" or project.get("music") == "off":
+                project["sfx"] = False  # a long cut, a walk, one take, or a theme that plays its clips' own sound
         if preset:
             asked = _apply_preset(project, preset)
             if asked:
                 project["made"] = {"steer": asked}
-        if cut == "walk" and project.get("look") not in WALK_LOOKS:
+        if cut in ("walk", "take") and project.get("look") not in WALK_LOOKS:
             project["look"] = None  # Vary the look and presets draw punch, glitch or freeze too: a site walk stays calm
         steer = (project.get("made") or {}).get("steer") or {"mode": "theme", "why": "The theme's own look: Vary the look was off.",
                                                               "whyJa": "テーマ本来の見た目（「見た目を変える」がオフ）。"}
@@ -461,7 +524,16 @@ def handle(req: dict) -> object:
             return explainer.add(str(req["path"]))
         if cmd == "explainer_script":
             return {"slug": req.get("slug"), "script": explainer.script_of(str(req.get("slug") or ""))}
-        return {"scripts": explainer.scripts()}
+        return {"scripts": _explainer_rows(explainer)}
+    if cmd == "explainer_facts":
+        # The fact registry scripts cite (studio.facts), read only, for the explainer editor's fact chips and its Facts
+        # tab. A studio without the registry (an older one, or a public clone with no facts) says so.
+        try:
+            from studio import facts as fx
+        except ImportError:
+            return {"available": False, "facts": [], "topics": []}
+        reg = fx.registry()
+        return {"available": True, "facts": list(reg.values()), "topics": list(getattr(fx, "TOPICS", ()))}
     if cmd == "ids":
         from studio.db import connect
 
@@ -609,6 +681,12 @@ def handle(req: dict) -> object:
         from studio import posting
 
         action = req.get("action", "list")
+        if action == "stop":
+            # Every booking from a day on: a dry run says what would happen (the real run is a task, `posts stop`).
+            nets = req.get("networks") or None
+            return posting.stop_from(str(req.get("from") or ""), list(nets) if nets else None, dry_run=True)
+        if action == "stopped":
+            return posting.stopped(int(req["id"]), str(req.get("from") or ""), str(req.get("how") or "removed by hand"))
         if action == "plan":
             return {"id": posting.plan(req["slug"], req["network"], req["at"])}
         if action == "done":

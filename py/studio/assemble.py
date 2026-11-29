@@ -34,7 +34,9 @@ from studio.library import items
 from studio.projects import save
 from studio.staging import DAY_ORDER, mark_for, mark_kind, number_lines, staging
 
-RHYTHM = [2.0, 1.5, 1.0, 1.5, 1.5, 1.0, 1.5, 2.0, 3.0]
+# 18.5 s (15 s before 29 Nov 2026): on YouTube, reels of 16-35 s got a median 67.5 engaged views against 14 for 12-16 s
+# (p = 0.034, the 29 Nov lessons review), and the learned model gives 16-22 s 1.4x. Cuts on the beat then land at 16-19 s.
+RHYTHM = [2.5, 2.0, 1.5, 2.0, 2.0, 1.5, 2.0, 2.0, 3.0]
 LOOP_NEW = True  # a new reel ends on the loop (its theme's loop: false wins); 58 of 242 reels had it on, 27 Nov
 
 # The long explainer (variant "b-explainer", shared/spec.json): LinkedIn and Facebook reward 40-60 s with a
@@ -57,6 +59,11 @@ WALK_SHOT = (5.0, 9.0)  # the shortest and longest shot it cuts; a clip must hol
 WALK_LINES = 3  # one calm line about every 7 s
 WALK_END = 3.5  # the end card's last seconds on the closing shot
 WALK_LOOKS = (None, "film", "ember")  # the plain house picture, film grain, firelight: no punch, flash or freeze
+# One take (variant "one-take", 29 Nov 2026): closer still to the camera's time-lapse Shorts, which kept 25.7 % of viewers
+# against 9.4 % for the studio's reels (29 Nov lessons review): two held shots of about 12-13 s, one line, no cutaways.
+TAKE_RHYTHM = [13.0, 12.0]  # 25 s
+TAKE_SHOT = (10.0, 14.0)
+TAKE_LINES = 1
 
 
 def walk_theme(theme: dict) -> dict:
@@ -67,6 +74,13 @@ def walk_theme(theme: dict) -> dict:
     pick = sorted({round(k * (len(slots) - 1) / max(1, n - 1)) for k in range(n)})
     beats = list(theme["beats"])
     return {**theme, "slots": [slots[i] for i in pick], "beats": beats[:1 + WALK_LINES], "cues": [], "slot_season": []}
+
+
+def take_theme(theme: dict) -> dict:
+    """The theme as one take: its first and last shot, the headline and one line."""
+    slots = list(theme["slots"])
+    pick = [0, len(slots) - 1] if len(slots) > 1 else [0]
+    return {**theme, "slots": [slots[i] for i in pick], "beats": list(theme["beats"])[:1 + TAKE_LINES], "cues": [], "slot_season": []}
 
 
 def long_theme(theme: dict) -> dict:
@@ -386,6 +400,8 @@ def _beats(theme: dict, chosen: list[dict], walk: bool = False) -> list[dict]:
 
 
 VARIETY = 0.03  # how far below the best score a clip may be and still be drawn; 0 = always the best
+DRAW_K = 8       # candidates per slot the draw chooses from (4 before 29 Nov)
+NEAR_DUP = 0.90  # picture similarity at which a clip counts as the same view as one booked this week
 
 
 def _label_fits(label: str, c: dict, emb_rows: dict) -> bool:
@@ -458,6 +474,44 @@ STYLES = ("column", "centre", "lower", "split")
 TAG_POOL: list[str] = list(_RANCH_COPY.get("tagPool") or [])  # the ranch's extra hashtags (overlay); none elsewhere
 
 
+# Caption shapes (29 Nov 2026: every caption was the headline, a newline, then the lines run together). Each is made
+# only of the reel's own approved words, plus for "ask" one closing question that names no fact.
+CAPTION_SHAPES = ("stack", "list", "lead-line", "ask", "short")
+ASKS = [
+    ("あなたなら、何時に着きますか？", "What time would you arrive?"),
+    ("山で働くなら、朝派？夜派？", "Working in the mountains: mornings or nights?"),
+    ("誰と来たいか、教えてください。", "Who would you come with?"),
+    ("保存して、次の週末の候補に。", "Save it for a weekend to come."),
+    ("いちばん気になったのは、どれですか？", "Which one caught your eye?"),
+    ("冬と夏、来るならどっち？", "Winter or summer: which would you pick?"),
+]
+
+
+def caption_shape(rng: random.Random) -> str:
+    """The caption's shape, the ones seen least around now more often (studio.novelty)."""
+    from studio import novelty
+
+    led = novelty.ledger()
+    options = [(-0.8 * math.log1p(led.exposure("shape", s)), s) for s in CAPTION_SHAPES]
+    return options[novelty.gumbel_pick(options, rng, 0.3, k=len(options))][1]
+
+
+def shape_caption(shape: str, hook_ja: str, hook_en: str, lines_ja: list[str], lines_en: list[str],
+                  rng: random.Random) -> tuple[str, str]:
+    if shape == "list" and lines_ja:
+        return (hook_ja + "\n\n" + "\n".join(f"・{x}" for x in lines_ja),
+                hook_en + "\n\n" + "\n".join(f"- {x}" for x in lines_en))
+    if shape == "lead-line" and lines_ja:
+        return (lines_ja[0] + "\n" + hook_ja + ("\n" + "".join(lines_ja[1:]) if lines_ja[1:] else ""),
+                lines_en[0] + "\n" + hook_en + ("\n" + " ".join(lines_en[1:]) if lines_en[1:] else ""))
+    if shape == "ask":
+        q_ja, q_en = rng.choice(ASKS)
+        return (hook_ja + "\n" + "".join(lines_ja[:2]) + "\n\n" + q_ja, hook_en + "\n" + " ".join(lines_en[:2]) + "\n\n" + q_en)
+    if shape == "short":
+        return hook_ja, hook_en
+    return hook_ja + "\n" + "".join(lines_ja), hook_en + "\n" + " ".join(lines_en)
+
+
 def vary_copy(project: dict, theme: dict, rng: random.Random) -> dict:
     """Post text, YouTube title, hashtags and text layout made from this reel's own words, so two reels of one theme
     do not post the same caption. Every sentence is an approved line already on screen; the guard checks again."""
@@ -466,10 +520,10 @@ def vary_copy(project: dict, theme: dict, rng: random.Random) -> dict:
     hook = next(b for b in project["beats"] if b["kind"] == "hook")
     lines = [b for b in project["beats"] if b["kind"] == "line"]
     one = lambda s: s.replace("\n", "")  # noqa: E731
-    ja = one(hook["ja"]) + "\n" + "".join(one(b["ja"]) for b in lines)
-    en = hook["en"] + "\n" + " ".join(b["en"] for b in lines)
+    shape = caption_shape(rng)
+    ja, en = shape_caption(shape, one(hook["ja"]), hook["en"], [one(b["ja"]) for b in lines], [b["en"] for b in lines], rng)
     post = dict(project.get("posts") or {})
-    post.update({"ja": ja, "en": en, "x": ja, "zh": ""})
+    post.update({"ja": ja, "en": en, "x": ja, "zh": "", "shape": shape})
     if "linkedin" in post:
         post["linkedin"] = f"{ja}\n{CHARTER_LINE}\n\n{EVENT_CAP_LINE}"
     for k in ("ja", "en", "x"):  # the LinkedIn text carries the approved charter prices on purpose (as posts_for)
@@ -525,15 +579,31 @@ MIN_SHOTS = 4  # a reel needs at least this many different clips: assemble() ref
 
 
 def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str | None, rng: random.Random, variety: float,
-                emb_rows: dict, marks, walk: bool = False) -> tuple[list[dict], list[dict], set[str]]:
+                emb_rows: dict, marks, walk: bool = False, shot_range: tuple = WALK_SHOT) -> tuple[list[dict], list[dict], set[str]]:
     """One asset per slot by the theme's search lines: the rule assemble() makes a reel by and theme_fit() counts by.
     walk (Site walk): moving pictures only, each clip long enough for a long shot, and the shot cut to what it holds.
     Returns (chosen, trace, the file names used)."""
+    from studio import novelty
+
     chosen: list[dict] = []
     trace: list[dict] = []
     used_names: set[str] = set()
     photos = 0
     embs: list[np.ndarray] = []
+    led = novelty.ledger()
+    # Pictures of the clips in reels booked within a week either side: a different file of the same view still reads
+    # as a repeat to someone who saw it on Tuesday.
+    near = {c for slug, u in led.uses.items() if led.weight.get(slug, 0) >= 0.7 for c in u["clip"]}
+    by_name = {}
+    if near and emb_rows:
+        from studio.db import connect
+
+        try:
+            with connect() as con:
+                by_name = {Path(r[1]).name.lower(): r[0] for r in con.execute("SELECT id, path FROM assets")}
+        except Exception:
+            by_name = {}
+    seen_embs = [emb_rows[by_name[c]] for c in near if c in by_name and by_name[c] in emb_rows]
     for n, (slot, sec) in enumerate(zip(theme["slots"], rhythm)):
         filters = {"ranch": True, "noFaces": not allow_faces}
         if n == 0 or walk:
@@ -546,9 +616,15 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
 
         def rank(p: dict) -> float:
             # Match first; small nudges, never a hard tier, so one recent clip cannot win every theme:
-            # newer footage +0.02, the theme's season / tag +0.04, each reel already using it -0.06,
-            # how good it looks (LAION aesthetic, 1-10) up to +-0.02.
-            score = p.get("match", 0) - 0.06 * len(p["usedIn"]) + nudge(p.get("aesthetic"))
+            # newer footage +0.02, the theme's season / tag +0.04, how good it looks (LAION aesthetic, 1-10) up to
+            # +-0.02, minus how worn it is: 0.03 x ln(1 + exposure) for the reels seen around now (studio.novelty,
+            # half-life 14 days) and 0.01 per reel that ever used it. Before 29 Nov: -0.06 per reel ever, top 4
+            # drawn at 0.03, and one clip ended up in 14 of the 61 reels booked from 30 Nov.
+            key = Path(p["file"]).name.lower()
+            score = p.get("match", 0) - 0.01 * len(p["usedIn"]) - led.penalty("clip", key) + nudge(p.get("aesthetic"))
+            own = emb_rows.get(p.get("id"))
+            if own is not None and any(_cos(own, e) > NEAR_DUP for e in seen_embs):
+                score -= 0.02  # the same view as a clip booked this week, from another file
             if since and (p["captured"] or "") >= since:
                 score += 0.02
             boost = theme.get("boost", {})
@@ -560,20 +636,27 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
 
         pool.sort(key=lambda p: -rank(p))
         eligible: list[tuple[float, dict]] = []
+        capped = []
         for cand in pool:
             if cand["file"].lower() in used_names:
                 continue
-            is_photo = cand["kind"] == "photo"
-            if is_photo and (photos + 1) > 0.3 * len(theme["slots"]):
+            if led.booked_near("clip", Path(cand["file"]).name.lower(), days=novelty.CAP_WINDOW_DAYS / 2) >= novelty.CLIP_CAP:
+                capped.append(cand)  # BL-008: in CLIP_CAP reels seen within two weeks either side; only if nothing else
                 continue
-            if cand["kind"] == "video" and (cand["duration"] or 0) < (WALK_SHOT[0] if walk else sec) + 0.8:
+            is_photo = cand["kind"] == "photo"
+            if is_photo and (photos + 1) > theme.get("photoShare", 0.3) * len(theme["slots"]):
+                continue
+            if cand["kind"] == "video" and (cand["duration"] or 0) < (shot_range[0] if walk else sec) + 0.8:
                 continue  # a site walk takes a clip that holds its shortest long shot, and cuts it to what the clip holds
             emb = emb_rows.get(cand["id"])
             if emb is not None and any(_cos(emb, e) > 0.93 for e in embs):
                 continue
             eligible.append((rank(cand), cand))
-            if len(eligible) >= 4:
+            if len(eligible) >= DRAW_K:
                 break
+        if not eligible and capped:
+            eligible = [(rank(c), c) for c in capped[:DRAW_K] if c["kind"] != "video" or (c["duration"] or 0) >= sec + 0.8]
+        eligible.sort(key=lambda x: -x[0])
         step = {"slot": n, "prompt": slot, "pool": len(pool), "candidates": [
             {"file": c["file"], "match": c.get("match"), "score": round(s, 4), "usedIn": len(c["usedIn"]), "kind": c["kind"],
              "aesthetic": c.get("aesthetic")} for s, c in eligible]}
@@ -581,14 +664,14 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
             step["picked"] = None
             trace.append(step)
             continue
-        i = draw(eligible, rng, variety)
+        i = novelty.gumbel_pick(eligible, rng, variety, k=DRAW_K)
         cand = eligible[i][1]
         is_photo = cand["kind"] == "photo"
         step["picked"] = cand["file"]
         trace.append(step)
         mark = mark_for(marks, cand.get("tod"), cand.get("season"), cand.get("captured")) if marks else None
         if walk:
-            sec = max(WALK_SHOT[0], min(sec, math.floor(((cand["duration"] or 0) - 0.8) * 2) / 2))
+            sec = max(shot_range[0], min(sec, shot_range[1], math.floor(((cand["duration"] or 0) - 0.8) * 2) / 2))
         chosen.append({"cand": cand, "sec": min(sec, 2.0) if is_photo else sec, "slot": slot, "n": n, "mark": mark})
         used_names.add(cand["file"].lower())
         photos += int(is_photo)
@@ -626,22 +709,27 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     # loop: true, so a person can still switch it off (staging: the project's own value wins).
     stage = staging({"theme": key, **{k: theme[k] for k in ("look", "recipe", "kicker") if k in theme}, "loop": theme.get("loop", LOOP_NEW)})
     long_cut = variant == "b-explainer"
-    walk = variant == "site-walk"
+    take = variant == "one-take"
+    walk = variant in ("site-walk", "one-take")  # one take is a site walk of two held shots
     if long_cut:
         theme = long_theme(theme)
     if walk:
-        theme = walk_theme(theme)
+        theme = take_theme(theme) if take else walk_theme(theme)
         if stage["look"] not in WALK_LOOKS:  # a calm picture: the theme's punchy look waits for its short loop
             stage = {**stage, "look": None}
     marks = mark_kind(stage)
-    rhythm = rhythm or (LONG_RHYTHM if long_cut else WALK_RHYTHM if walk else RHYTHM)[: len(theme["slots"])]
+    rhythm = rhythm or (LONG_RHYTHM if long_cut else TAKE_RHYTHM if take else WALK_RHYTHM if walk else RHYTHM)[: len(theme["slots"])]
     emb_rows = _emb_rows()
-    chosen, trace, used_names = _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk)
+    chosen, trace, used_names = _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk,
+                                            TAKE_SHOT if take else WALK_SHOT)
     if stage["look"] == "split":
         chosen = keep_pairs(chosen, len(theme["slots"]))
     if stage["recipe"] == "timeline":
         chosen = morning_to_night(chosen)
-    if len(chosen) < (3 if walk else MIN_SHOTS):
+    if len(chosen) < (len(TAKE_RHYTHM) if take else 3 if walk else MIN_SHOTS):
+        if take:
+            raise RuntimeError(f"only {len(chosen)} clips of {TAKE_SHOT[0] + 0.8:g} s or longer suit this theme: one take needs "
+                               f"{len(TAKE_RHYTHM)}. Film a slow, steady shot of 15 s or more, or make the site walk.")
         if walk:
             raise RuntimeError(f"only {len(chosen)} clips of {WALK_SHOT[0] + 0.8:g} s or longer suit this theme: a site walk needs 3. "
                                "Film a few slow, steady shots of 10 s or more, or make the short loop.")
@@ -656,7 +744,16 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     if not walk and last["cand"]["kind"] == "video" and (last["cand"]["duration"] or 0) >= 3.8:
         last["sec"] = 3.0  # a held shot under the end card (a site walk keeps its long closing shot; the card takes its end)
     # Fitting cuts to the music's beat would squeeze the explainer back to ~20 s, and a site walk to 1-4 s cuts; both keep their own pace.
-    bpm = None if long_cut or walk else _on_the_beat(theme, chosen, rng)
+    # The reel's own track, drawn once against what plays around it (studio.novelty) and kept on the reel: the cuts are
+    # fitted to the track the reel will play (before 29 Nov they were fitted to the theme's track, another one).
+    from studio.sound import draw_track, library as sound_library
+
+    music_pick = None
+    if theme.get("music") == "off":
+        pass  # the theme plays its clips' own sound (night sound)
+    elif any(t["kind"] == "music" and t.get("license") in ("CC0", "PDM") for t in sound_library()):
+        music_pick = draw_track({"slug": slug, "theme": key}, 12)
+    bpm = None if long_cut or walk else _on_the_beat(theme, chosen, rng, music_pick)
     _reach_min_length(chosen, long_cut, variant)
     shots = []
     for c in chosen:
@@ -715,6 +812,11 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     }
     if reel_layers:
         project["layers"] = reel_layers
+    if music_pick:
+        project["music"] = {"id": music_pick["id"], "start": None}
+    elif theme.get("music") == "off":
+        project["music"] = "off"
+        project["sfx"] = False
     if key:
         project["theme"] = key
     if any(stage.values()):
@@ -727,9 +829,9 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         project["variant"] = "b-explainer"
         project["made_by"] = "assembler, long explainer (vet in the editor)"
     if walk:
-        project["variant"] = "site-walk"
+        project["variant"] = "one-take" if take else "site-walk"
         project["sfx"] = False  # no whooshes on five calm cuts
-        project["made_by"] = "assembler, site walk (vet in the editor)"
+        project["made_by"] = "assembler, " + ("one take" if take else "site walk") + " (vet in the editor)"
     save(project)
     return project
 
@@ -777,12 +879,13 @@ def _reach_min_length(chosen: list[dict], long_cut: bool = False, variant: str |
         min(grow, key=lambda c: c["sec"])["sec"] += 0.5
 
 
-def _on_the_beat(theme: dict, chosen: list[dict], rng: random.Random | None = None) -> float | None:
-    """Move the shot lengths onto the theme's music. Keeps the 0.5 s grid. None when the track has no beat."""
+def _on_the_beat(theme: dict, chosen: list[dict], rng: random.Random | None = None, music: dict | None = None) -> float | None:
+    """Move the shot lengths onto the reel's music (`music`, else the theme's). Keeps the 0.5 s grid. None when the
+    track has no beat."""
     from studio.sound import choose_music, fit_cuts, track_beats
 
     key = next((name for name, item in THEMES.items() if item is theme), "view")
-    music = choose_music({"slug": key, "music": "auto"}, 12)
+    music = music or choose_music({"slug": key, "music": "auto"}, 12)
     if not music:
         return None
     lengths = fit_cuts(track_beats(music["file"]), len(chosen), rng=rng)

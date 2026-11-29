@@ -317,11 +317,40 @@ def choose_music(reel: dict, seconds: float) -> dict | None:
         return {**hit, "start": float(lead_in(hit) if start is None else start), "volume": float(choice.get("volume", 1.0))}
     if not tracks:
         return None
-    mood = _mood_of(reel)
-    fits = [t for t in tracks if t.get("query") == mood and t.get("duration", 0) >= seconds + 1] or \
-           [t for t in tracks if t.get("duration", 0) >= seconds + 1] or tracks
-    pick = fits[int(hashlib.sha1(reel["slug"].encode()).hexdigest(), 16) % len(fits)]
+    # A reel rendered before keeps its track on a new render (the ledger moves as other reels are made); "redraw" asks
+    # for a fresh draw.
+    from studio.novelty import ledger, rendered_music
+
+    slug = str(reel.get("slug", ""))
+    before = None if choice == "redraw" else rendered_music(slug)
+    kept = next((t for t in tracks if t["id"] == before and t.get("duration", 0) >= seconds + 1), None)
+    if kept and ledger().exposure("music", kept["id"], without=slug) >= WORN_MUSIC:
+        kept = None  # worn: the track plays in that many other reels seen around now, so this render draws another
+    pick = kept or draw_track(reel, seconds, tracks)
     return {**pick, "start": lead_in(pick), "volume": 1.0}
+
+
+MOOD_FIT, OTHER_FIT, MUSIC_TAU = 1.0, 0.75, 0.12
+WORN_MUSIC = 3.0  # a track this exposed (studio.novelty) is not kept on a new render
+
+
+def draw_track(reel: dict, seconds: float, tracks: list[dict] | None = None) -> dict:
+    """One CC0 track for a reel: the mood's own tracks score 1.0, any other long-enough track 0.75, each minus
+    novelty's penalty for how often it plays in reels seen around now (0.45 x ln(1 + exposure)); one Gumbel draw at
+    tau 0.12, seeded by the slug (the same reel gets the same track while nothing around it changes).
+    It replaced a hash of the slug inside the mood (29 Nov 2026: 61 booked reels on 15 tracks, one in 15 of them).
+    assemble() stores the pick on the reel, so a later render keeps it whatever the ledger says then."""
+    import random
+
+    from studio import novelty
+
+    tracks = tracks if tracks is not None else [t for t in library() if t["kind"] == "music" and t.get("license") in ("CC0", "PDM")]
+    mood = _mood_of(reel)
+    long_enough = [t for t in tracks if t.get("duration", 0) >= seconds + 1] or tracks
+    led = novelty.ledger(skip=reel.get("slug"))
+    scored = [((MOOD_FIT if t.get("query") == mood else OTHER_FIT) - led.penalty("music", t["id"]), t) for t in long_enough]
+    rng = random.Random(int(hashlib.sha1(str(reel.get("slug", "")).encode()).hexdigest(), 16))
+    return scored[novelty.gumbel_pick(scored, rng, MUSIC_TAU, k=len(scored))][1]
 
 
 def sfx_plan(reel: dict) -> list[dict]:

@@ -142,7 +142,8 @@ def test_text_width_is_measured_like_the_composition():
 def test_a_draft_is_a_project_that_rides_the_reel_pipeline(lib, tmp_path, monkeypatch):
     from studio import projects
 
-    monkeypatch.setattr(projects, "DIR", tmp_path / "projects")
+    monkeypatch.setattr(projects, "DIR", tmp_path / "projects")  # never the studio's own projects folder
+
     monkeypatch.setattr(ex, "SCRIPTS", tmp_path / "scripts")
     out = ex.draft(script(), lib=lib)
     assert out["ok"] and out["saved"]
@@ -164,7 +165,8 @@ def test_a_draft_is_a_project_that_rides_the_reel_pipeline(lib, tmp_path, monkey
 def test_a_folder_of_scripts_becomes_drafts_and_says_what_failed(lib, tmp_path, monkeypatch):
     from studio import projects
 
-    monkeypatch.setattr(projects, "DIR", tmp_path / "projects")
+    monkeypatch.setattr(projects, "DIR", tmp_path / "projects")  # never the studio's own projects folder
+
     monkeypatch.setattr(ex, "SCRIPTS", tmp_path / "scripts")
     monkeypatch.setattr(ex, "lib_rows", lambda ids: lib)
     folder = tmp_path / "in"
@@ -243,3 +245,87 @@ def test_the_overview_names_each_video_type():
     assert video_type({"variant": "site-walk"}) == "walk"
     assert video_type({"variant": "b-explainer"}) == "long"
     assert video_type({}) == "reel"
+
+
+# ---------- approving by itself (Runs by itself › Approve explainers that pass the fact check, 27 Nov 2026) ----------
+def _clean(script):
+    """A render of `script` that passed QA, and a check that passed with every number grounded."""
+    return {"manifest": {"explainer": {"fingerprint": ex.fingerprint(script)}, "qa": {"9x16": {"ok": True}}},
+            "res": {"ok": True, "errors": [], "warnings": ["fact property-elevation: used in 9 other explainers"]}}
+
+
+def test_an_explainer_is_approved_by_itself_only_when_every_check_holds():
+    s = {"slug": "cafe-auto", "scenes": [{"kind": "cover", "ja": "a"}]}
+    c = _clean(s)
+    assert ex.why_not_approve(script=s, library=s, **c) is None, "a note (a fact used elsewhere) never holds it"
+    changed = {**s, "title": "new"}
+    assert "changed after its render" in ex.why_not_approve(script=changed, library=changed, **c)
+    assert "library has a newer version" in ex.why_not_approve(script=s, library=changed, **c)
+    assert "quality check" in ex.why_not_approve(script=s, library=s, manifest={**c["manifest"], "qa": {"9x16": {"ok": False}}}, res=c["res"])
+    assert "quality check" in ex.why_not_approve(script=s, library=s, manifest={**c["manifest"], "qa": {}}, res=c["res"])
+    bad = {"ok": False, "errors": ["scene 2: 「15晩」 (15) is not in a fact"], "warnings": []}
+    assert ex.why_not_approve(script=s, library=s, manifest=c["manifest"], res=bad).endswith("「15晩」 (15) is not in a fact")
+    loose = {"ok": True, "errors": [], "warnings": ["facts: none cited, so 2 number(s) on screen are not checked against the fact registry (…)"]}
+    assert "sourced facts" in ex.why_not_approve(script=s, library=s, manifest=c["manifest"], res=loose)
+    assert "face" in ex.why_not_approve(script=s, library=s, faces=True, **c)
+    assert ex.why_not_approve(script=s, library=s, faces=True, consent=True, **c) is None
+    assert ex.why_not_approve(script=None, library=None, **c) == "its script is missing"
+    assert ex.why_not_approve(script=s, library=s, manifest=None, res=c["res"]) == "it is not rendered yet"
+
+
+def test_a_render_from_before_fingerprints_waits_for_a_new_render():
+    """27 Nov: ex-arrival's render started 20 s before its script changed and finished after it, so a file time said
+    "current" for a render of the old words. Without the fingerprint it waits."""
+    s = {"slug": "cafe-old", "scenes": []}
+    old = {"explainer": {}, "qa": {"9x16": {"ok": True}}}
+    res = {"ok": True, "errors": [], "warnings": []}
+    assert "render it again" in ex.why_not_approve(script=s, library=s, manifest=old, res=res)
+
+
+def test_approve_checked_approves_what_passes_and_says_why_the_rest_wait(tmp_path, monkeypatch):
+    from studio import review_actions
+    from studio.db import connect
+
+    monkeypatch.setattr(ex, "SCRIPTS", tmp_path / "scripts")
+    monkeypatch.setattr(ex, "DATA", tmp_path)
+    (tmp_path / "scripts").mkdir()
+    good = {"slug": "cafe-good", "scenes": [{"kind": "cover"}]}
+    stale = {"slug": "cafe-stale", "scenes": [{"kind": "cover"}]}
+    for sc in (good, stale):
+        (tmp_path / "scripts" / f"{sc['slug']}.json").write_text(json.dumps(sc), encoding="utf-8")
+        d = tmp_path / "renders" / f"story-{sc['slug']}"
+        d.mkdir(parents=True)
+        fp = ex.fingerprint(sc) if sc is good else "0000000000"
+        (d / "manifest.json").write_text(json.dumps({"explainer": {"fingerprint": fp}, "qa": {"9x16": {"ok": True}}}), encoding="utf-8")
+        ex._register(sc["slug"], tmp_path / "m.mp4", tmp_path / "hook.jpg", 0, tmp_path / "post.txt")
+    with connect() as con:  # another test's rendered explainer in the shared catalog is not ours to judge here
+        con.execute("UPDATE drafts SET status = 'approved' WHERE recipe = 'explainer' AND slug NOT IN ('story-cafe-good', 'story-cafe-stale')")
+    monkeypatch.setattr(ex, "script_of", lambda slug: {"cafe-good": good, "cafe-stale": stale}.get(slug))
+    monkeypatch.setattr(ex, "check", lambda script, **k: {"ok": True, "errors": [], "warnings": []})
+    done = []
+    monkeypatch.setattr(review_actions, "approve", lambda slug: done.append(slug))
+    dry = ex.approve_checked(dry=True)
+    assert dry == {"approved": ["cafe-good"], "held": [{"slug": "cafe-stale", "why": "the script changed after its render: render it again"}], "dry": True}
+    assert done == [], "a dry run changes nothing"
+    wait = ex.approve_checked(dry=True, rendering=["cafe-good"])
+    assert wait["approved"] == [] and {"slug": "cafe-good", "why": "a new render is queued: it waits for that one"} in wait["held"]
+    out = ex.approve_checked()
+    assert out["approved"] == ["cafe-good"] and done == ["story-cafe-good"]
+    assert [h["slug"] for h in out["held"]] == ["cafe-stale"]
+
+
+def test_big_number_widths_are_the_fonts_own():
+    """src/Explainer.tsx sizes a compare value (a 480 px column) and a bar's label by delaEm, the Dela Gothic One widths.
+    27 Nov 2026: by textEm's 0.56 a digit, "18:00" got 150 px and ran off the right edge (ex-if-hurt); the font's digits
+    are 0.59-0.92 em. Each width in the table is the font's own, within 0.01 em."""
+    from PIL import ImageFont
+
+    src = (ROOT / "src" / "Explainer.tsx").read_text(encoding="utf-8")
+    table = dict(re.findall(r'"(.)": (0\.\d+)', src.split("const DELA_W", 1)[1].split("};", 1)[0]))
+    assert set("0123456789:,.+-") <= set(table), table
+    font = ImageFont.truetype(str(ROOT / "public" / "fonts" / "DelaGothicOne-Regular.ttf"), 1000)
+    for ch, em in table.items():
+        if ch.strip():
+            assert abs(font.getlength(ch) / 1000 - float(em)) <= 0.01, (ch, em, font.getlength(ch) / 1000)
+    assert "Math.floor(430 / Math.max(1, delaEm(w.value)))" in src, "the compare value is sized by the font's widths"
+    assert "delaEm(label)" in src, "so is a bar's label"

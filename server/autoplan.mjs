@@ -2,7 +2,7 @@
  * FILE: server/autoplan.mjs
  * PURPOSE: The rules of "Runs by itself › Plan posts": which approved reels the studio books on its own, on which
  *          network and when. Kept apart from the server so the rules can be tested without a browser or a network.
- * OVERVIEW: One post per network per day at the network's hour (helper.mjs planWeek: the usual hour from channels.json
+ * OVERVIEW: One reel per network per day (and an explainer every other day in a slot of its own: helper.mjs explainerHour) at the network's hour (helper.mjs planWeek: the usual hour from channels.json
  *           postTimesJst, 19:00 when listed, and every 4th booking at one of its other listed hours as a test, BL-102;
  *           Google Maps Fri/Sat 12:00; LINE Saturday 10:00 and LinkedIn Sunday 19:00, once a week), never the same reel twice on one
  *           network, each site only as far ahead as it accepts a booking. Which reel may go where follows the
@@ -10,7 +10,7 @@
  *           LinkedIn only long cuts; Google Maps never shows people (Google refused one post); a network switched
  *           off in Settings is never planned.
  * USAGE: fitsNetwork(manifest, network, spec) · postSlots(spec, timeZone) · planAhead({reels, networks, posts, slots, ...}) · todayIn(timeZone)
- * NOTES: Only approved reels reach here (the server filters); approving stays with a person.
+ * NOTES: Only approved reels reach here (the server filters); approving stays with a person (explainers that pass every check, when the person turns that on: review.mjs approveExplainers).
  */
 import { planWeek, MAX_DAYS_AHEAD, THEME_DAYS_ALL } from "./helper.mjs";
 
@@ -102,7 +102,7 @@ export function todayIn(timeZone, now = Date.now()) {
     at all (BL-055: TikTok showed nobody anything and kept being booked). themeDays: the theme rule for every network.
     slots: each network's hours (postSlots); a booking at a test hour carries test: "hour", usual and why. */
 export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZone = "Asia/Tokyo", now = Date.now(),
-  aheadDays = 14, tiktokAheadDays = 9, youtubeLeft = Infinity, stalled = [], unseen = [], themeDays = THEME_DAYS_ALL, slots = {}, perDay = {} } = {}) {
+  aheadDays = 14, tiktokAheadDays = 9, youtubeLeft = Infinity, stalled = [], unseen = [], themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true } = {}) {
   const limits = { ...AUTO_LIMITS, tiktok: Math.min(AUTO_LIMITS.tiktok, tiktokAheadDays) };
   const quiet = new Set(stalled);
   const nets = networks.filter((n) => n in limits && !quiet.has(n));
@@ -112,7 +112,7 @@ export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZo
   const fresh = new Set(unseen.filter((n) => nets.includes(n)));
   const daily = { ...perDay };
   for (const n of fresh) daily[n] = 1;
-  const r = planWeek({ reels, networks: nets, posts, start, days: aheadDays, timeZone, now, limits, themeDays, slots, perDay: daily });
+  const r = planWeek({ reels, networks: nets, posts, start, days: aheadDays, timeZone, now, limits, themeDays, slots, perDay: daily, explainerSlot });
   let yt = 0;
   // Said the same way as Needs you (server/problems.mjs reachProblems): one rule, one sentence, so the page shows why.
   const plan = [], skipped = [...networks.filter((n) => n in limits && quiet.has(n)).map((n) => ({ day: start, network: n, stalled: true,

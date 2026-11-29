@@ -1006,7 +1006,7 @@ function rbWaitLine() {
 function rbOverviewHtml() {
   rbRejLoad();
   const sug = rbTryList(2);
-  return `${resTopHtml()}${resNetsHtml("say")}${resInsightsHtml()}
+  return `${resTopHtml()}${resNetsHtml("say")}${resInsightsHtml()}${btHtml()}
     <section class="rb-next" aria-labelledby="rbNextH"><div class="rb-nexthead"><h2 id="rbNextH">${ico("clapper", "sm")} ${esc(tr("res.next"))}</h2>
       <a class="linkish" href="#/results/next">${esc(tr("rb.allnext"))} ›</a></div>
       ${sug || rbNoSug()}</section>`;

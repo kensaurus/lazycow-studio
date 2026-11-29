@@ -10,7 +10,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   BUFFER_LIMIT, countOf, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects,
-  scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, zonedIso,
+  scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -94,6 +94,27 @@ test("conversion crosses midnight and month ends, and keeps 12 AM / 12 PM right"
   assert.equal(xLabel(localParts("2026-11-13T01:05+09:00", "Asia/Singapore")), "Will send on Fri, Nov 13, 2026 at 12:05 AM");
   assert.equal(xLabel(localParts("2026-11-13T13:00+09:00", "Asia/Singapore")), "Will send on Fri, Nov 13, 2026 at 12:00 PM");
   assert.equal(localParts("2026-11-13T10:00Z", "Asia/Tokyo").hour, 19);
+});
+
+test("X's new picker (27 Nov 2026): the calendar's day label, the time list's label, and when an upload is done", () => {
+  // 21:30 JST on a PC at +08:00 is 8:30 PM on Sunday 29 Nov, as X's calendar and list name them.
+  assert.deepEqual(xPicker(localParts("2026-11-29T21:30+09:00", "Asia/Singapore")), { day: "Sunday, November 29, 2026", time: "8:30 PM", clock: "20:30" });
+  assert.deepEqual(xPicker(localParts("2026-12-01T00:05+09:00", "Asia/Singapore")), { day: "Monday, November 30, 2026", time: "11:05 PM", clock: "23:05" });
+  assert.equal(xPicker(localParts("2026-12-05T12:00+08:00", "Asia/Singapore")).time, "12:00 PM");
+  // Seen in X's composer: "<file>: Uploading", then "<file>: Processing media", then no state once it is ready.
+  const name = "ex-arrival-x.mp4";
+  assert.equal(xUploaded(["What's happening?", `${name}: Uploading`, `Remove ${name}`], name), false);
+  assert.equal(xUploaded([`${name}: Processing media`, `Remove ${name}`], name), false);
+  assert.equal(xUploaded([`Retry ${name}`, `Edit ${name}`, `Remove ${name}`, "Schedule post"], name), true);
+  assert.equal(xUploaded(["Schedule post"], name), false, "nothing attached is not done");
+  assert.equal(xUploaded([`${name}: Ready`], name), true, "the old composer's label");
+  // A box that names no file.
+  assert.equal(xUploaded(["Media", "Edit media", "Remove media", "Add media"], name), true);
+  assert.equal(xUploaded(["Media: Uploading", "Remove media"], name), false);
+  assert.equal(xUploaded(["Remove media", "Uploading 42%"], name), false);
+  // The helper passes the file's path; X shows only its name (27 Nov: a Windows path waited 10 minutes for nothing).
+  assert.equal(xUploaded([`Preview of ${name}`, `Remove ${name}`], `D:\\studio\\renders\\story-ex-a\\x\\${name}`), true);
+  assert.equal(xUploaded([`Remove ${name}`], `/home/me/renders/${name}`), true);
 });
 
 test("a time without a zone is refused, never guessed", () => {

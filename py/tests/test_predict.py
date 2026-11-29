@@ -136,9 +136,13 @@ def test_bookings_are_ordered_by_the_learned_model_when_the_score_does_not_go_wi
     out = {"a": {"score": 90}, "b": {"score": 10}}
     monkeypatch.setattr(P.learn, "fit", lambda units: object())
     monkeypatch.setattr(P.learn, "comparable", lambda: {"units": []})
-    monkeypatch.setattr("studio.projects.load", lambda slug: {"slug": slug})
-    monkeypatch.setattr(P, "predict", lambda project, network, model=None, **k: {"mid": 2.0 if project["slug"] == "b" else 0.5})
+    monkeypatch.setattr("studio.projects.load", lambda slug: {"slug": slug, "shots": [{"src": "a.mp4", "sec": 2}]} if slug != "c" else {"slug": slug})
+    asked = []
+    monkeypatch.setattr(P, "predict", lambda project, network, model=None, **k: asked.append(network) or {"mid": 2.0 if project["slug"] == "b" else 0.5})
+    out["c"] = {"score": 50}
     got = P._rank_by([], out, {"spearman": -0.10})
+    assert set(asked) == {"youtube"}, "ranked by YouTube's expectation (29 Nov 2026 review)"
+    assert out["c"]["rank"] is None, "a reel with no shots on record gets no invented learned value"
     assert got["rankBy"] == "learned" and "-0.10" in got["rankWhy"]
     assert out["b"]["rank"] > out["a"]["rank"], "the reel the model expects more of comes first, whatever its score"
 

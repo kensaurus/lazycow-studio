@@ -1887,8 +1887,63 @@ def mark_related(req: dict) -> dict:
     return {"id": vid, "done": vid in done, "count": len(done)}
 
 
+# ---------- Results › By type (console pass, 27 Nov 2026; owner: "Results is not split by type") ----------
+BY_TYPE_ORDER = ("reel", "explainer", "walk", "photo", "long")  # the four the owner compares, then long cuts when any
+BY_TYPE_DAYS = 90
+IG_NETS = ("instagram", "instagram-story", "photo-story")
+_PHOTO_ID = re.compile(r"^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$")  # a photo set's id (its Story's slug)
+
+
+def post_type(slug: str | None, types: dict[str, str]) -> str | None:
+    """A posted slug's video type: its reel record's (service.video_type), "photo" for a photo set, else None."""
+    if not slug:
+        return None
+    if slug in types:
+        return types[slug]
+    return "photo" if _PHOTO_ID.match(slug) else None
+
+
+def by_type(types: dict[str, str], posts: list[dict], shorts: list[dict], ig_reads: dict[int, dict], now: datetime,
+            days: int = BY_TYPE_DAYS) -> list[dict]:
+    """Each video type side by side, from what went out in the last `days`: how many of that type went out (distinct
+    reels or photo sets) and on how many posts, the median engaged views and the median share kept per YouTube Short
+    (engaged ÷ views, kept_share; a day old at least), and the median Instagram plays per post (reels, their Stories
+    and photo Stories; each post's latest reading). Pure, so the tests feed it. A type with nothing out still gets a
+    row (posted 0) so the page can say "no data yet" instead of leaving it out; long cuts only when any went out.
+    types: slug -> type; posts: the posting log; shorts: the channel's public Shorts (slug, views, engaged, at);
+    ig_reads: post id -> latest reading."""
+    since = now - timedelta(days=days)
+    out = []
+    for t in BY_TYPE_ORDER:
+        sent = [p for p in posts if p.get("status") == "posted" and post_type(p.get("slug"), types) == t
+                and (_when(p.get("at")) or now) >= since and (_when(p.get("at")) or now) <= now]
+        if t == "long" and not sent:
+            continue
+        row: dict = {"type": t, "posted": len({p.get("slug") for p in sent}), "posts": len(sent)}
+        mine = [v for v in shorts if post_type(v.get("slug"), types) == t and isinstance(v.get("views"), (int, float))
+                and (_when(v.get("at")) or now) <= now - timedelta(hours=24) and (_when(v.get("at")) or now) >= since]
+        eng = [v for v in mine if isinstance(v.get("engaged"), (int, float))]
+        yt: dict = {"n": len(mine)}
+        if mine:
+            yt["views"] = round(_median([v["views"] for v in mine]) or 0)
+        if eng:
+            yt["engaged"] = round(_median([v["engaged"] for v in eng]) or 0)
+            yt["engagedN"] = len(eng)
+            kept = kept_share(eng)
+            if kept is not None:
+                yt["kept"] = round(kept, 1)
+        row["youtube"] = yt
+        plays = [int(ig_reads[int(p["id"])].get("views") or 0) for p in sent
+                 if p.get("network") in IG_NETS and str(p.get("id", "")).isdigit() and int(p["id"]) in ig_reads
+                 and ig_reads[int(p["id"])].get("views") is not None]
+        row["instagram"] = {"n": len(plays), **({"plays": round(_median(plays) or 0)} if plays else {})}
+        out.append(row)
+    return out
+
+
 def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], story_rows: list[dict], problems: dict,
-                  related: dict[str, str], now: datetime, followers=None) -> dict:
+                  related: dict[str, str], now: datetime, followers=None, types: dict[str, str] | None = None,
+                  ig_reads: dict[int, dict] | None = None) -> dict:
     """The numbers behind each takeaway; pure, so the tests feed it. chan: channel(); reach_rows: reach()["networks"];
     posts: the posting log; story_rows: the latest reading of each Instagram Story; problems: collect()'s last problem
     per network; related: mark_related's ticks; followers(handle) -> int | None for Bluesky."""
@@ -1963,6 +2018,8 @@ def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], 
                       "reactions": r.get("reactions")})
     if accts:
         out["accounts"] = accts
+    if types is not None:
+        out["byType"] = by_type(types, posts, [v for v in pub if v.get("kind") == "short" and v.get("slug")], ig_reads or {}, now)
     # Instagram Stories: what the last 7 days' Stories did, or what stops the studio reading them.
     week = [p for p in posts if p.get("network") == "instagram-story" and p.get("status") == "posted"
             and (_when(p.get("at")) or now) >= now - timedelta(days=7)]
@@ -1991,13 +2048,28 @@ def insights(req: dict | None = None) -> dict:
     except Exception:  # noqa: BLE001 - YouTube offline or not connected: the other takeaways still stand
         chan = None
     latest: dict[int, dict] = {}
+    ig: dict[int, dict] = {}
     for r in readings():
         if r.get("network") == "instagram-story":
             latest[int(r["post_id"])] = r
+        if r.get("network") in IG_NETS:
+            ig[int(r["post_id"])] = r  # readings come oldest first: the last one kept is the newest
     from studio import posting
 
     return insights_from(chan, reach(now=now)["networks"], posting.posts(), list(latest.values()),
-                         _state().get("problems") or {}, related_done(), now, followers=_bsky_followers)
+                         _state().get("problems") or {}, related_done(), now, followers=_bsky_followers,
+                         types=_video_types(), ig_reads=ig)
+
+
+def _video_types() -> dict[str, str]:
+    """slug -> video type for every reel record (studio.service.video_type); {} when the records cannot be read."""
+    try:
+        from studio.reels import all_reels
+        from studio.service import video_type
+
+        return {r["slug"]: video_type(r) for r in all_reels() if r.get("slug")}
+    except Exception:  # noqa: BLE001 - By type is a side panel: the other takeaways still stand
+        return {}
 
 
 # ---------- CLI ----------
