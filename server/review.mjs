@@ -957,7 +957,8 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
     // BL-186: each reel's freshness and clips (studio.novelty), and the clips of reels already booked, for the order
     // (worn reels last) and the spacing (no two reels sharing their clips a day apart on one network).
     const bookedSlugs = posts.filter((r) => r.network !== "all" && ["scheduled", "queued", "planned", "posted"].includes(r.status)).map((r) => r.slug.replace(/^story-/, ""));
-    const inputs = await ask({ cmd: "plan_inputs", slugs: [...new Set([...ms.map((m) => m.slug), ...bookedSlugs])] }).catch(() => ({}));
+    const inputs = await ask({ cmd: "plan_inputs", slugs: [...new Set([...ms.map((m) => m.slug), ...bookedSlugs])] })
+      .catch((e) => { console.error(`[auto-plan] freshness and clips not read (${e.message || e}): planned by score only this run`); return {}; });
     const footage = Object.fromEntries(Object.entries(inputs || {}).map(([k, v]) => [k, v?.clips || []]));
     const reels = ms.map((m) => ({ slug: m.slug, headline: headlineOf(m, m.channels?.[0]), networks: chosen.filter((n) => fitsNetwork(m, n, spec)),
       score: sig.scores[m.slug], seconds: m.durationSec, fresh: inputs?.[m.slug]?.fresh, clips: inputs?.[m.slug]?.clips }));
