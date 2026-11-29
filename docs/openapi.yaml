@@ -585,7 +585,7 @@ paths:
                 themes: { type: array, items: { type: string } }
                 since: { type: [string, "null"], description: Only footage from this date on. }
                 faces: { type: boolean }
-                cut: { type: string, enum: [short, long, walk], default: short, description: "short = the looping reel (13-25 s); long = the 40-60 s explainer for LinkedIn and Facebook; walk = the 25-40 s site walk (five long, calm shots, like a camera time-lapse)." }
+                cut: { type: string, enum: [short, long, walk, take], default: short, description: "short = the looping reel (16-25 s); take = one take, two held shots of about 12 s (20-30 s); long = the 40-60 s explainer for LinkedIn and Facebook; walk = the 25-40 s site walk (five long, calm shots, like a camera time-lapse)." }
                 vary: { type: boolean, default: true }
                 learned: { type: boolean, description: "Steer the look from measured results (docs/perf-api.md). Left out: the Use what worked setting (learn.steer, on by default; GET /api/loop). Steering starts at 15 measured posts; about 30 % of steered reels try something new." }
                 preset:
@@ -2525,6 +2525,13 @@ paths:
       responses:
         "200": { description: The JPEG. }
         "404": { description: No preview yet. }
+  /api/explainers/facts:
+    get:
+      tags: [Reels]
+      operationId: explainerFacts
+      summary: The fact registry explainer scripts cite (py/studio/facts.py), read only; available false when this studio has none.
+      responses:
+        "200": { description: "{available, facts: [{id, topic, ja, en, numbers, source: {title, publisher, url, read, short?}, expires?, note?}], topics}" }
   /api/explainers/add:
     post:
       tags: [Reels]
@@ -2652,7 +2659,7 @@ paths:
                 type: object
                 additionalProperties: true
                 properties:
-                  settings: { type: object, additionalProperties: true, description: "plan {on, networks, aheadDays, tiktokAheadDays, tiktokPerDay (1-4 TikTok posts a day), hour} · verify {on, missingAfterH} · catchUp {on, graceH} · tidy {on} · health {on, warnDays} · drafts {on, perDay 1-10} · learn {steer, explore 0-60 (%)}" }
+                  settings: { type: object, additionalProperties: true, description: "plan {on, networks, aheadDays, tiktokAheadDays, tiktokPerDay (1-4 TikTok posts a day), hour} · verify {on, missingAfterH} · catchUp {on, graceH} · tidy {on} · health {on, warnDays} · drafts {on, perDay 1-10} · learn {steer, explore 0-60 (%)} · explainers {approve: approve rendered explainers that pass every check before each plan, off by default}" }
                   runs: { type: object, additionalProperties: true, description: "plan, check and health: when each last ran (when, day) and what it did" }
                   waiting: { type: array, items: { type: object, additionalProperties: true }, description: Booked posts whose time has passed and that nobody has seen live yet (late_h). }
                   chrome: { type: boolean, description: The helper is linked to your Chrome (needed for X, TikTok, Google Maps, LINE and LinkedIn). }
@@ -2895,6 +2902,36 @@ paths:
       summary: Swap a booking for the reel's newest approved render at the same time (Facebook, YouTube by API; X, TikTok in your Chrome)
       responses:
         "200": { description: A job; follow it with /api/job }
+  /api/posts/stop:
+    post:
+      tags: [Posting log]
+      operationId: stopBookings
+      summary: Stop every booking from a day on (dry run first), or mark by-hand ones as removed on the network.
+      description: |
+        dryRun (the default) lists every booking from `from` on that has not gone out, each with how it is taken back:
+        drop (the studio's own planned, queued or failed rows: removed), youtube (made private with no publish time; the
+        video is kept), facebook (deleted on Facebook), helper (X and TikTok, taken off in your Chrome) or by-hand
+        (Pinterest, LinkedIn, Google Maps, LINE: a link and the steps). dryRun false starts the "posts-stop" job (follow it
+        with /api/job?slug=posts-stop); network-held rows are kept as "dropped" with the note "stopped from <day>".
+        `done` marks by-hand bookings the person removed on the network.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from]
+              properties:
+                from: { type: string, pattern: "^\\d{4}-\\d\\d-\\d\\d$", example: "2026-11-30" }
+                networks: { type: array, items: { type: string }, description: Only these networks (all when left out) }
+                dryRun: { type: boolean, default: true }
+                done: { type: array, items: { type: integer }, description: By-hand booking ids removed on the network }
+      responses:
+        "200": { description: "The dry run {from, start, total, counts, rows: [{id, slug, network, at, status, how, url?, steps?}]}; a job; or {stopped: [...]}" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Stopping is already running }
   /api/posts/skip:
     post:
       tags: [Posting log]

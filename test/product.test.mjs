@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -66,8 +67,17 @@ test("the composition is registered and reads the planned timeline (src/Root.tsx
 
 /* The MCP server alone (no studio on port 1): a call with bad arguments is refused before any request; a good one
    gets as far as "the studio is not running". */
-function mcp() {
-  const child = spawn(process.execPath, [MCP], { env: { ...process.env, STUDIO_PORT: "1", STUDIO_API_TOKEN: "", LAZYCOW_DIR: "" }, stdio: ["pipe", "pipe", "ignore"] });
+/* A port nothing listens on. "1" is not a port server/mcp.mjs takes (4-5 digits), so it fell back to 4317: with the
+   owner's studio running there, the two valid calls below reached it and could start a real render (27 Nov). */
+async function deadPort() {
+  const s = createServer();
+  await new Promise((r) => s.listen(0, "127.0.0.1", r));
+  const { port } = s.address();
+  await new Promise((r) => s.close(r));
+  return port;
+}
+function mcp(port) {
+  const child = spawn(process.execPath, [MCP], { env: { ...process.env, STUDIO_PORT: String(port), STUDIO_API_TOKEN: "", LAZYCOW_DIR: "" }, stdio: ["pipe", "pipe", "ignore"] });
   const waiting = new Map();
   createInterface({ input: child.stdout }).on("line", (line) => { const m = JSON.parse(line); waiting.get(m.id)?.(m); waiting.delete(m.id); });
   let id = 0;
@@ -76,7 +86,7 @@ function mcp() {
 }
 
 test("make_product_video: its schema, and a bad call refused before it reaches the studio", { timeout: 60_000 }, async () => {
-  const c = mcp();
+  const c = mcp(await deadPort());
   try {
     await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     const tool = (await c.call("tools/list", {})).result.tools.find((t) => t.name === "make_product_video");

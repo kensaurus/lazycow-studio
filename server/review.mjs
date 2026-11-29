@@ -839,7 +839,8 @@ setInterval(tickComments, 60 * 60_000);
 /* ---------- Runs by itself (Posting › Runs by itself; settings in py/studio/live.py, plan rules in server/autoplan.mjs) ----------
    Hourly: tidy failures a newer booking replaced, ask YouTube and Facebook whether due posts went out. Daily: check the
    sign-ins posts depend on, and book the next days' posts from the approved reels. Every run leaves a line in
-   autopost-runs.json (shown on the page) and a note on the Log; nothing here approves a reel. */
+   autopost-runs.json (shown on the page) and a note on the Log; nothing here approves a reel, except explainers that
+   pass every check when the person turns that on (approveExplainers). */
 const AUTO_FILE = join(HOME_DIR, "autopost-runs.json");
 function autoRuns() { try { return JSON.parse(readFileSync(AUTO_FILE, "utf8")) || {}; } catch { return {}; } }
 function noteRun(what, data) {
@@ -917,11 +918,32 @@ async function planSignals(st) {
     // measured posts on the account in use now, all at nothing, too early to call stalled (BL-157)
     unseen: (reach?.networks || []).filter((n) => !n.stalled && n.verdict === "none" && Number(n.measured) > 0).map((n) => n.network) };
 }
+/* Runs by itself › Approve explainers that pass the fact check (studio.live "explainers.approve", off by default; owner
+   27 Nov 2026: "approve all for me ... and automate it"). Before the day's plan books, the rendered explainers that pass
+   every check are approved (py/studio/explainer.py approve_checked: the render is of the script as it is now, its QA
+   passed, every number on screen comes from a sourced fact, no face without consent); the rest wait in Review, each with
+   its reason, kept in autopost-runs.json "approve" for the panel. Reels made from footage are never approved here. */
+async function approveExplainers(why = "timer") {
+  if (QUIET || !(await liveSettings()).explainers?.approve) return null;
+  try {
+    // An explainer whose render is queued or running waits for that render (it replaces the one there now).
+    const rendering = [...jobs.values()].filter((j) => j?.slug && ["queued", "running"].includes(j.status)).map((j) => j.slug).filter((x) => isSlug(x));
+    const r = await pyResult(["explainer", "approve-checked", ...(rendering.length ? ["--rendering", rendering.join(",")] : [])], null, 20 * 60_000);
+    const approved = r.approved || [], held = (r.held || []).slice(0, 60);
+    const run = noteRun("approve", { why, approved, held, error: null });
+    if (approved.length) writeEvent("note", { text: `Approved ${approved.length} explainer${approved.length === 1 ? "" : "s"} that pass the fact check by itself${held.length ? `; ${held.length} wait in Review (Posting › Runs by itself)` : ""}.` });
+    return run;
+  } catch (e) {
+    console.error(`[auto-approve] ${e.message || e}`);
+    return noteRun("approve", { why, approved: [], held: [], error: String(e.message || e).split(/\r?\n/)[0].slice(0, 300) });
+  }
+}
 /* The next days' bookings from the approved reels (server/autoplan.mjs). confirm: false = what it would book. */
 let planning = null;
 async function autoPlan({ confirm = true, why = "timer" } = {}) {
   if (planning) return confirm ? { busy: true } : planning.then(() => autoPlan({ confirm: false, why }));
   const run = (async () => {
+    if (confirm) await approveExplainers(why);  // explainers that pass every check join the approved reels first (off by default)
     const st = (await liveSettings()).plan;
     const tz = AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
     const [rows, posts, ready, sig] = await Promise.all([reviewRows(), ask({ cmd: "posts" }), autoReady(), planSignals(st)]);
@@ -1284,6 +1306,54 @@ async function ask(req) {
   });
 }
 
+/* Make reels' picking runs in a second service of its own (29 Nov 2026): each theme's pick takes one to two minutes,
+   and every page asks the footage helper above, one request at a time, so the whole console stalled while reels were
+   made (Posting took 24 s to open during a batch of 21). Started on first use, stopped after 10 idle minutes. */
+let worker = null, workerReady = null, workerSeq = 0, workerIdle = null;
+const workerPending = new Map();
+function startWorker() {
+  const proc = spawn(PY, ["-m", "studio", "service"], { cwd: ROOT, env: ENV, windowsHide: true });
+  worker = proc;
+  let tail = "";
+  workerReady = new Promise((ok, fail) => {
+    const rl = createInterface({ input: proc.stdout });
+    rl.on("line", (line) => {
+      let msg;
+      try { msg = JSON.parse(line); } catch { return; }
+      if (msg.ready) return ok();
+      const p = workerPending.get(msg._rid);
+      if (p) { workerPending.delete(msg._rid); if (msg.ok) p.resolve(msg.data); else { if (msg.detail) console.error(`picker: ${msg.detail}: ${msg.error}`); p.reject(Object.assign(new Error(msg.error), { status: msg.input ? 400 : 500 })); } }
+    });
+    const down = (reason) => {
+      fail(new Error(reason));
+      if (worker === proc) worker = null;
+      for (const [id, p] of workerPending) { workerPending.delete(id); p.reject(new Error(`Make reels' picker stopped (${reason}). Try again.`)); }
+    };
+    proc.on("exit", (code) => down(lastError(tail) || `exited with code ${code}`));
+    proc.on("error", (e) => down(e.message));
+  });
+  workerReady.catch(() => {});
+  proc.stdin.on("error", () => {});
+  proc.stderr.on("data", (c) => { tail = (tail + c).slice(-4000); });
+}
+async function askWorker(req) {
+  clearTimeout(workerIdle);
+  if (!worker) startWorker();
+  await workerReady;
+  if (!worker) throw new Error("Make reels' picker is not running. Try again.");
+  const id = ++workerSeq;
+  try {
+    return await new Promise((resolveP, rejectP) => {
+      workerPending.set(id, { resolve: resolveP, reject: rejectP });
+      worker.stdin.write(JSON.stringify({ ...req, _rid: id }) + "\n");
+      setTimeout(() => { if (workerPending.has(id)) { workerPending.delete(id); rejectP(new Error("picker timeout")); } }, 600000);
+    });
+  } finally {
+    if (!workerPending.size) workerIdle = setTimeout(() => { if (worker && !workerPending.size) { try { worker.kill(); } catch { /* gone */ } worker = null; } }, 10 * 60_000);
+  }
+}
+process.on("exit", () => { try { worker?.kill(); } catch { /* gone */ } });
+
 /* ---------- render queue: one job at a time (parallel builds fight over CPU and the GPU encoder) ---------- */
 const jobs = new Map();
 const queue = [];
@@ -1494,7 +1564,7 @@ async function autoDrafts(why) {
   const pickThemes = Array.from({ length: Math.min(room, themes.length) }, (_, i) => themes[((Number(state.themeAt) || 0) + i) % themes.length]);
   const since = new Date(Date.now() - 4 * 86400e3).toISOString().slice(0, 10);  // the new footage, not the whole library
   // learned left out: the learn.steer setting decides (studio.learn.steer_on); by "auto" marks each reel made: {by: "auto"}.
-  const made = await ask({ cmd: "autopilot", themes: pickThemes, since, faces: true, cut: "short", vary: true, by: "auto" }).catch((e) => { console.error(`[auto-drafts] ${e.message || e}`); return []; });
+  const made = await askWorker({ cmd: "autopilot", themes: pickThemes, since, faces: true, cut: "short", vary: true, by: "auto" }).catch((e) => { console.error(`[auto-drafts] ${e.message || e}`); return []; });
   made.forEach((m) => startRender(m.slug));
   writeDraftsState(AUTO_DRAFTS_FILE, nextDraftsState(state, { today, made, picked: pickThemes.length, themeCount: themes.length, why }));
   if (made.length) writeEvent("note", { text: `${made.length} new draft reel${made.length > 1 ? "s" : ""} from ${why}: ${made.map((m) => m.slug).join(", ")}. Review them in Reels.` });
@@ -1832,6 +1902,66 @@ function startHelperReplace({ slug, network, at, postId }) {
     endHelperJob(job, "done", `${r.message} Booking the new version…`);
     startHelperSchedule({ slug, network, at });
   }).catch((e) => endHelperJob(job, "error", `The helper stopped: ${String(e.message || e).split(/\r?\n/)[0]}`));
+  return job;
+}
+/* Stop every booking from a day on (POST /api/posts/stop, posting.stop_from; 29 Nov 2026, the owner: "stop the scheduled
+   tasks from tomorrow onwards"). One job, "posts-stop": stage 1 is `posts stop` (the studio's own rows removed, YouTube
+   Shorts made private with no publish time, Facebook unbooked); stage 2 takes each X / TikTok booking off the site in your
+   Chrome, one at a time in the helper lane (helper.unschedule, as Replace does), and marks it dropped once it is off
+   (gone counts: nothing left there to remove). By-hand rows are left in the result for the person's checklist. */
+const STOP_KEY = "posts-stop";
+const STOP_NAMES = { x: "X", tiktok: "TikTok" };
+function startStopBookings({ from, networks = [] }) {
+  const prev = jobs.get(STOP_KEY);
+  if (prev && ["queued", "running"].includes(prev.status)) return prev;
+  const job = { slug: STOP_KEY, kind: "stop", status: "running", queued: Date.now(), started: Date.now(), lines: [], stage: 1, stages: 2, done: 0, of: 0, label: "taking back what the studio holds" };
+  jobs.set(STOP_KEY, job);
+  broadcast("job", job, true);
+  const args = ["posts", "stop", "--from", from, ...(networks.length ? ["--networks", networks.join(",")] : [])];
+  const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env: ENV, windowsHide: true });
+  let buf = "", err = "", result = null;
+  child.stdout.on("data", (c) => {
+    buf += c;
+    const lines = buf.split(/\r?\n/); buf = lines.pop();
+    for (const line of lines) {
+      const step = /^PROGRESS (\d+)\/(\d+) (.*)$/.exec(line);
+      if (step) { Object.assign(job, { done: +step[1], of: +step[2], label: step[3] }); broadcast("job", job); }
+      else if (line.startsWith("RESULT ")) { try { result = JSON.parse(line.slice(7)); } catch { /* cut off: an error below */ } }
+    }
+  });
+  child.stderr.on("data", (c) => { err = (err + c).slice(-8000); });
+  child.on("error", (e) => endHelperJob(job, "error", `Stopping could not start Python: ${e.message}`));
+  child.on("exit", async (code) => {
+    if (buf.startsWith("RESULT ")) { try { result = JSON.parse(buf.slice(7)); } catch { /* cut off */ } }
+    if (code !== 0 || !result) return endHelperJob(job, "error", lastError(err) || "Stopping the bookings failed.");
+    job.result = result;
+    // The rows of the list itself (left.helper holds copies), so the page sees each one's outcome in place.
+    const byId = new Map((result.rows || []).map((r) => [r.id, r]));
+    const helperRows = (result.left?.helper || []).map((r) => byId.get(r.id) || r);
+    Object.assign(job, { stage: 2, done: 0, of: helperRows.length, label: helperRows.length ? "taking X and TikTok bookings off in your Chrome" : "finished" });
+    broadcast("job", job, true);
+    const signin = new Set();
+    for (const row of helperRows) {
+      const name = STOP_NAMES[row.network] || row.network;
+      try {
+        if (signin.has(row.network)) Object.assign(row, { done: false, error: `Sign in to ${name} in the helper window, then press Stop again.` });
+        else {
+          const r = await inLane(() => helperUnschedule({ home: HOME_DIR, network: row.network, at: row.at,
+            onStep: (label) => { job.label = `${name}: ${label}`; broadcast("job", job); } }));
+          if (r.state === "signin") signin.add(row.network);
+          if (["removed", "gone"].includes(r.state)) {
+            await ask({ cmd: "posts", action: "stopped", id: row.id, from: result.from, how: r.state === "gone" ? `not listed on ${name} any more` : `taken off ${name} in your Chrome` });
+            Object.assign(row, { done: true, result: r.message });
+          } else Object.assign(row, { done: false, error: r.message });
+        }
+      } catch (e) { Object.assign(row, { done: false, error: String(e.message || e).split(/\r?\n/)[0] }); }
+      job.done += 1;
+      broadcast("job", job);
+    }
+    const all = result.rows || [], ok = all.filter((r) => r.done).length, bad = all.filter((r) => r.done === false).length, hand = (result.left?.["by-hand"] || []).length;
+    result.summary = `Stopped ${ok} of ${all.length} booking${all.length === 1 ? "" : "s"} from ${result.from}` + (bad ? `; ${bad} could not be taken back (see the list)` : "") + (hand ? `; ${hand} to remove by hand` : "") + ".";
+    endHelperJob(job, bad ? "error" : "done", result.summary);
+  });
   return job;
 }
 /* Performance from the networks' own pages (TikTok, X, Pinterest, Google Maps, LinkedIn), read in your Chrome by the
@@ -3016,6 +3146,10 @@ const server = createServer(async (req, res) => {
         return send(res, 200, jobView(startTask(key, "explainer-sheet", ["explainer", "sheet", file])));
       } catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }
+    if (req.method === "GET" && url.pathname === "/api/explainers/facts") {
+      // The fact registry, read only (py/studio/facts.py): the editor's fact chips and its Facts & sources tab.
+      try { return send(res, 200, await ask({ cmd: "explainer_facts" })); } catch (e) { return send(res, 500, { error: e.message }); }
+    }
     if (req.method === "GET" && url.pathname === "/api/explainers/sheet") {
       const slug = url.searchParams.get("slug") || "";
       if (!isSlug(slug)) return send(res, 400, "slug", "text/plain");
@@ -3250,7 +3384,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/autopost") {
       const b = await body(req);
-      if (!b.set || typeof b.set !== "object" || Array.isArray(b.set)) return send(res, 400, { error: "set: {plan|verify|catchUp|tidy|health: {...}}" });
+      if (!b.set || typeof b.set !== "object" || Array.isArray(b.set)) return send(res, 400, { error: "set: {plan|verify|catchUp|tidy|health|drafts|learn|explainers: {...}}" });
       return send(res, 200, { settings: await ask({ cmd: "live", action: "settings", set: b.set }) });
     }
     if (req.method === "POST" && url.pathname === "/api/autopost/run") {
@@ -3369,6 +3503,32 @@ const server = createServer(async (req, res) => {
         return send(res, 200, jobView(startHelperReplace({ slug: b.slug, network: b.network, at: row.at, postId: b.id })));
       }
       return send(res, 200, jobView(startTask(`post-${b.slug}-${b.network}`, "post", ["publish", "--replace", String(b.id)])));
+    }
+    if (req.method === "POST" && url.pathname === "/api/posts/stop") {
+      /* Stop every booking from a day on (startStopBookings). {from: YYYY-MM-DD, networks?: [...], dryRun?: true}: the dry
+         run (the default) lists per row what would happen and counts by how; dryRun: false starts the "posts-stop" job.
+         {from, done: [ids]}: by-hand bookings the person removed on the network, marked dropped ("stopped from <day>"). */
+      const b = await body(req);
+      if (typeof b.from !== "string" || !/^\d{4}-\d\d-\d\d$/.test(b.from)) return send(res, 400, { error: "from: a day, YYYY-MM-DD" });
+      const nets = Array.isArray(b.networks) ? b.networks : b.networks == null ? [] : null;
+      if (!nets || nets.length > 30 || !nets.every((n) => typeof n === "string" && NET_RX.test(n))) return send(res, 400, { error: "networks: a list of network names" });
+      const clean = (e) => String(e.message || e).split(/\r?\n/)[0].replace(/^\w*Error: /, "").replace(/ \(posting\.py:\d+\)$/, "");
+      if (b.done != null) {
+        if (!Array.isArray(b.done) || !b.done.length || b.done.length > 500 || !b.done.every((id) => Number.isInteger(id) && id > 0)) return send(res, 400, { error: "done: a list of booking ids" });
+        const out = [];
+        for (const id of b.done) {
+          try { out.push({ id, ...(await ask({ cmd: "posts", action: "stopped", id, from: b.from, how: "removed by hand" })) }); }
+          catch (e) { out.push({ id, error: clean(e) }); }
+        }
+        return send(res, 200, { stopped: out });
+      }
+      if (b.dryRun !== false) {
+        try { return send(res, 200, await ask({ cmd: "posts", action: "stop", from: b.from, networks: nets })); }
+        catch (e) { return send(res, 400, { error: clean(e) }); }
+      }
+      const busy = jobs.get(STOP_KEY);
+      if (busy && ["queued", "running"].includes(busy.status)) return send(res, 409, { error: "Stopping is already running.", job: jobView(busy) });
+      return send(res, 200, jobView(startStopBookings({ from: b.from, networks: nets })));
     }
     if (req.method === "POST" && url.pathname === "/api/library") {
       const b = await body(req);
@@ -3837,7 +3997,7 @@ const server = createServer(async (req, res) => {
       jobs.set(mk.slug, mk); broadcast("job", mk, true);
       for (const t of themesIn) {
         mk.label = `picking footage for ${t}`; broadcast("job", mk, true);
-        try { for (const m of await ask({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}) })) { made.push(m); startRender(m.slug); } }
+        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}) })) { made.push(m); startRender(m.slug); } }
         catch (e) { console.error(`[autopilot] ${t}: ${e.message || e}`); mk.lines.push(`${t}: ${String(e.message || e).split(/\r?\n/)[0]}`); }
         mk.done++; broadcast("job", mk, true);
       }

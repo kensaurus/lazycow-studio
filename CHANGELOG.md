@@ -2,6 +2,143 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## Unreleased
+
+## 0.33.0 (2026-11-29)
+
+Fewer repeats, by the numbers: one ledger of what every reel puts in front of people (clips, music, headline pattern,
+lines, caption, look), weighted by how close in time people see it, and every picker draws against it. Stop every booking
+from a day on, from Posting. The learner reads YouTube at 7 days and stops learning from one stray post. A new cut (one
+take) and four genre themes, more headlines and music, and the console keeps answering while reels are made.
+
+### Added
+- **Fewer repeats, by the numbers** (`py/studio/novelty.py`): one ledger of what every reel puts in front of people:
+  its clips, music track, headline pattern, opening words, lines, caption shape and look. Each reel counts by how close
+  in time it is seen: its nearest booking (posted, scheduled or queued) weighs 1, halving every 14 days either side (a
+  booking next week is as "seen" as a post last week); a reel nobody booked yet weighs 0.35. The pickers subtract a
+  penalty λ·ln(1 + exposure) from each candidate's score and draw one with the Gumbel-max trick (the same as sampling
+  softmax(score / τ)), so a clearly better match can still win, but never every time:
+  - **Footage** (`assemble._pick_shots`): λ = 0.03 per clip (was −0.06 per reel ever, for all time), 8 candidates per
+    slot instead of 4, −0.02 for a clip that shows the same view (picture similarity > 0.90) as one booked this week,
+    and a cap: a clip already in 3 reels seen within two weeks either side is used only when nothing else fits (BL-008).
+  - **Music** (`sound.draw_track`): the mood's tracks score 1.0 and any other 0.55, minus 0.45·ln(1 + exposure), at
+    τ = 0.12. It replaced a hash of the reel's name inside its mood. The track is drawn once when the reel is made and
+    kept on it; a reel rendered before keeps its track (`"music": "redraw"` asks for a new one).
+  - **Words** (`wording.draw`): a line's weight is divided by 1 + its exposure; headline patterns (〜からこそ, 〜がないから,
+    questions, numbers, contrasts, lists, …: `novelty.family`) are pulled towards an even share (inverse propensity,
+    clipped to 0.15–3), and an opening already seen lately weighs 0.35.
+  - **Captions** (`assemble.vary_copy`): five shapes (headline then lines, a list, a line first, a closing question to
+    the viewer, the headline alone), the least seen drawn more often; still only the reel's own approved words, plus one
+    of six questions that name no fact.
+  - **Looks** (`service.vary_look`): the picture look is drawn by the same rule instead of uniformly.
+  - `novelty.freshness(reel)`: 0–100, how new a reel is next to the reels seen around it (clips 35 %, music 20 %,
+    headline pattern 15 %, lines 15 %, caption overlap 15 %, by character 3-grams).
+  Measured before, on the 61 reels booked from 30 Nov 2026: one clip in 14 of them, 15 tracks for 61 reels (one in 15),
+  three openings starting 60 % of them, and a freshness of 11–13 for the booked reels checked.
+
+- **What the learner learns from, after a review of every measured post (29 Nov 2026)** (`py/studio/learn.py`,
+  `predict.py`, `service.py`):
+  - YouTube Shorts are read at 7 days (168 h) instead of 3: at 168 h a YouTube-only model ranked held-out reels at a
+    rank correlation of 0.72, against 0.16 for the pooled 72 h model.
+  - A network whose typical post gets fewer than 5 views is left out of the fit (kept on Results), and one post counts
+    at most 4× or ¼ of its network's median: one Facebook reel with 100 plays on a median of 0 had made "under 12 s",
+    the column layout and "no music" look 1.4–1.7× better.
+  - Older posts fade: each weighs 2^(−age / 30 days) in the fit.
+  - The headline is learned as its pattern (〜からこそ, question, number, …), not its exact words; a reel with no shots on
+    record has an unknown length instead of "under 12 s".
+  - Make reels' "Use what worked" and Plan posts' learned order follow YouTube's numbers; a reel with no shots gets no
+    learned value (it sorts last) instead of invented features.
+  - Short reels run 18.5 s before the beat fit (15 s before): on YouTube, reels of 16–35 s got a median 67.5 engaged
+    views against 14 for 12–16 s (p = 0.034).
+  On the live numbers after the change: 16–22 s 1.41×, the centre layout 1.44×, and 〜からこそ the weakest headline
+  pattern (1.16×, against 1.26–1.39× for the others).
+
+- **One take, a new cut** (Make reels › More options, `cut: "take"` in the API and MCP): two held shots of about 12 s
+  (20-30 s), one line, no cutaways, the calm looks only: the closest the studio gets to the camera's own time-lapse
+  Shorts, which kept 25.7 % of viewers against 9.4 % for the studio's reels.
+- **Four genre themes** (ranch): よくある誤解 (a common myth answered by the footage), 来る前に、知っておくこと (a countdown
+  of plain facts), 冬と夏、どっち？ (the split look under a question) and 照明のない夜の音 (firelight, the clips' own sound,
+  no music). A theme can now name its headline patterns (`families`), play no music (`music: "off"`) and take more
+  stills (`photoShare`).
+- **More words and music to draw from:** 47 headlines in 12 new patterns (questions, numbers, POV, myths, warnings,
+  checklists, confessions, ...; the facts already approved, the copy guard on each) took the approved headlines from 36
+  (27 of them 〜からこそ / 〜がないから) to 83 in 14 patterns; 20 more CC0 tracks (43, ten doubtful downloads set aside).
+- **Fresh N on every reel card:** how new the reel is next to the reels seen around it, coloured from 70 and 45, with
+  what is already seen (clips, music, headline pattern, lines, caption) on hover.
+- **Facts an explainer cites, and fewer repeats and filler** (`py/studio/facts.py`): a fact registry (one checked
+  sentence per fact with its numbers, source page and read date, optionally an expiry); scripts cite fact ids for the
+  whole script or one scene, and Check refuses an unknown or expired fact and any number on screen that no cited fact
+  holds (21:00 = 21時 = 9pm, 12/8 = 12月8日 = 8 Dec, full-width digits, commas and minus signs folded). A scene's source
+  line is filled from its first cited fact, and the YouTube description lists the sources (出典 / Sources). Check also
+  counts repeats across the explainers of the last 30 days (a fact in 3 or more is a note; the same on-screen line in 3
+  or more does not pass), the same opener as another explainer, and stock filler, exclamation marks and emoji on screen
+  (`shared/spec.json` `slop`, plus a project's own). Scripts without facts still load, with notes instead of errors.
+  `python -m studio explainer facts [--check]` lists the registry and its problems.
+- **The explainer editor is a storyboard** (owner, 27 Nov: "script should have a human readable tab"): a filmstrip of
+  the scenes (width by seconds, coloured by kind, the checks' marks on each), the chosen scene's frame beside a form
+  for its kind (Japanese and English with a fit meter and a Mark button for the highlight, the length, a picture
+  picker from the library with the clip's in-point and length, lists, the 16 drawn icons, fact chips). Beside it:
+  **Read** (the film as a shooting script, to approve the wording), **Captions** (YouTube and Instagram as they will
+  post), **Facts & sources** and **Code** (the JSON with line numbers, colour, the checks' marks and Format). Every
+  tab edits the same script; the checks run a moment after each change. The script list has search, status and
+  topic chips and sorting. `GET /api/explainers/facts` reads the fact registry (read only).
+- **Results › By type:** reels, explainers, site walks and photo posts side by side: how many went out, the median
+  YouTube engaged views and share kept, the median Instagram plays, and "no data yet" where a type has none.
+- **The type of every scheduled post** is shown: the Monitor's Next out and its week (this week's mix, each day's on
+  hover), Posting's Week, Month, List and Sent, and Reels › Today. Posting has a type filter beside the networks.
+- **Stop bookings from a day on** (Posting › Stop bookings…; owner, 29 Nov: "stop the scheduled tasks from tomorrow
+  onwards"): pick the day (tomorrow by default) and the networks, and a preview lists every booking from then on with
+  how it is taken back: the studio's own (queued, planned, failed) are removed; YouTube Shorts become private with no
+  publish time (the video stays on the channel, never deleted); Facebook bookings are deleted there; X and TikTok are
+  taken off in your Chrome; Pinterest, LinkedIn, Google Maps and LINE (nothing can take them back yet, BL-021) get a
+  checklist with each network's page and steps and a Done there tick. A second press confirms with the count; the
+  dialog shows the progress and what could not be taken back, and offers to turn off booking by itself (it would book
+  them again). Bookings on the networks stay in the log as "dropped", noted "stopped from <day>".
+  `POST /api/posts/stop` (dry run by default; `done` for by-hand ones), `python -m studio posts stop --from DAY
+  [--networks x,youtube] [--dry-run]`, `posting.stop_from` / `posting.stopped`, `youtube.unschedule`.
+
+### Changed
+- The learner tries something new on 15 % of its picks (30 % before): looks made no measurable difference (p = 0.72),
+  and studio.novelty now spreads them anyway. Learned picks may use the theme's own text layout.
+- **Explainers go out beside the reels, not instead of them:** on a network that takes one post a day (YouTube,
+  Instagram, X, Bluesky, Pinterest) an explainer has a slot of its own every other day, at an hour the network does not
+  list (21:30 JST unless it lists that), and the day's reel keeps its slot. Facebook, TikTok, Google Maps, LINE and
+  LinkedIn keep one slot. Moving a booking allows one reel and one explainer a day on a network.
+- **Reels has one navigation:** what kind (Reels, Site walks, Explainers, Long cuts, Long videos, Photo posts) and
+  where it stands (All, Today, Being made, To review, Approved, Scheduled, Posted). The second row of page tabs that
+  repeated three types, and the lower row of states, are gone; Words and each type's own page open from the type row.
+- Reel cards leave the cover whole: the type, score and length sit under it; titles drop hashtags and get two lines.
+- **Needs you:** a stopped posting job is "Posts that could not be booked" under Posting (it said "Making stopped"
+  and "press Save & render"); a Pinterest pin with no pin link is not called missing (two pins booked in Pinterest's
+  own scheduler turned red only because the studio cannot look them up).
+
+### Fixed
+- A reel's cuts were fitted to the beat of its theme's track while the reel played another track (the cut fit hashed
+  the theme's name, the render the reel's): the cuts are now fitted to the track the reel plays.
+- **The console stalled while reels were made:** each theme's pick (1-2 minutes) ran in the footage helper that answers
+  every page, so Posting took 24 s to open during a batch. Make reels and the drafts made by itself now pick in a second
+  service of their own (started on first use, stopped after 10 idle minutes); /api/themes answered in 0.015 s during a
+  batch, against 16.7 s.
+- **The overview is three times faster** on a Google Drive drafts folder: each reel's network-folder count is kept for
+  90 s (333 listings at about 8 ms were 2.9 s of 4.5 s; now 1.3 s).
+- **Stop bookings, found on the live run:** YouTube's answer to the update still shows the old publish time, so 14
+  Shorts that were off their schedule were reported as kept (the studio now reads the video again); X asks "Discard
+  unsent posts" in a second dialog without test ids and lists rows as unnamed buttons, so X take-backs reported "still
+  listed" (both handled); the count kept the by-hand rows already ticked; "Mon 30 Nov,?" lost its comma.
+- A re-render keeps the reel's track unless that track is worn (in 3 or more reels seen around now): 38 explainers had
+  shared 3 tracks.
+- The explainer tests drafted Cafe Kumo reels into the studio's own projects folder (they showed on Reels).
+- Make reels said "Short loop (13-25 s)"; short reels now run 16-25 s.
+- **Settings › Accounts map said "0 booked" and "nothing booked" on every network** while the posting log had not
+  arrived yet (seconds on a busy studio) or kept failing; it now says "counting bookings…" until it has.
+- **X from your Chrome works again:** X changed its post box on 27 Nov 2026 (no test names, a plain text box, a
+  calendar and a list of times instead of six drop-downs, upload states only in the box's labels), and every X booking
+  stopped after 30 s. The helper now fills the new box and keeps the old one as a fallback; a rehearsal reached
+  "Will send on Sun, Nov 29, 2026 at 8:30 PM" with the video ready.
+- TikTok from your Chrome: the first hashtag was sometimes dropped right after the blank lines (three failures); the
+  studio now waits, puts back any missing tag before judging the text, and a pop-up over the description box no
+  longer holds the job for 30 s.
+
 ## 0.32.0 (2026-11-27)
 
 Two new things to make, and control over how they are made: explainers (facts and hand-drawn graphics from a script,
@@ -13,7 +150,7 @@ the API, a release kit and MCP, checked against the store each preset is for. Ap
 - **Explainers, a video type of their own:** a script of scenes (facts, drawn graphics and a few library pictures)
   becomes a 9:16 film of 15-60 s on a paper page, with hand-drawn lines that draw themselves, a highlighter, counting
   numbers and the source under each fact. It rides the reels' pipeline unchanged: the render queue (one at a time),
-  Review (a person approves; nothing approves by itself), the daily plan, YouTube Shorts, Instagram Reels (trial reels
+  Review (a person approves, unless Runs by itself approves the ones that pass every check), the daily plan, YouTube Shorts, Instagram Reels (trial reels
   where that switch is on), Facebook reels, Instagram Stories, Bluesky, and Results. Each network's title and text come
   from the script (`title`, `yt`, `ig`, optional `bsky` and `x`); music is a CC0 or public-domain track; the film is
   set to -14 LUFS in two passes.
@@ -32,6 +169,11 @@ the API, a release kit and MCP, checked against the store each preset is for. Ap
 - **Many explainers at once:** `POST /api/explainers/add` (or **Add a folder of scripts** on the page) turns a folder of
   script files into drafts and queues their renders one at a time; from a terminal,
   `python -m studio explainer add <folder> --queue http://127.0.0.1:4317` (or `--render` to render there).
+- **Explainers every other day on a network:** the daily plan counted every explainer as one theme, so a network
+  took one every 4 days; now it takes one every other day, between the reels.
+- **Approve explainers that pass the fact check** (Posting › Runs by itself, off by default): before each daily plan,
+  rendered explainers whose render matches the script, passed QA, ground every on-screen number in a sourced fact and
+  show no face are approved by themselves; the rest wait in Review with the reason. Reels from footage still wait for a person.
 - **Product video encoding you can set, checked against the store (docs/product-kit.md › Encoding):** each render's
   rate control (constrained CBR, VBR or CRF), target, floor and ceiling bit rates, buffer, frame rate, keyframe interval,
   AAC bit rate and sample rate, and the sound bed (the quiet dither, or a music track from the audio library).

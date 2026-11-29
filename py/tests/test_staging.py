@@ -76,12 +76,17 @@ def test_every_recipe_theme_names_a_real_look_and_recipe_and_only_approved_words
     staged = {k: t for k, t in THEMES.items() if t.get("look") or t.get("recipe")}
     assert {t.get("recipe") for t in staged.values()} >= set(RECIPES)
     assert {t.get("look") for t in staged.values()} >= {"film", "punch", "split", "ember"}  # the cut looks come by variation (below)
-    house_lines = {ja for k, t in THEMES.items() if k not in staged for _, ja, _ in t["beats"]}
+    from studio.wording import bank
+
+    one = lambda s: s.replace("\n", "").strip()  # noqa: E731
+    house_lines = {one(ja) for k, t in THEMES.items() if k not in staged for _, ja, _ in t["beats"]}
+    # or a line approved in the word bank (the genre themes of 29 Nov open on approved headlines of their pattern)
+    house_lines |= {one(r["ja"]) for r in bank() if r.get("status") == "approved"}
     for key, theme in staged.items():
         assert theme.get("look") in (None, *LOOKS) and theme.get("recipe") in (None, *RECIPES), key
         for _, ja, en in theme["beats"]:
             assert problems(ja) == [] and problems(en) == [], (key, ja)
-            assert ja in house_lines, f"{key}: {ja!r} is not a line an approved theme already uses"
+            assert one(ja) in house_lines, f"{key}: {ja!r} is not a line an approved theme or the word bank already has"
         if theme.get("kicker"):
             assert problems(theme["kicker"]["ja"]) == [] and problems(theme["kicker"]["en"]) == [], key
         if theme.get("recipe") == "altitude":

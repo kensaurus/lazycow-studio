@@ -273,11 +273,12 @@ If **Runs by itself** is off, also press **Posting › Plan posts › Everything
 
 | Job | What it does | How often |
 |:--|:--|:--|
-| Book posts | Books the next days' posts from approved reels on every connected network. Each network gets one post a day at its own hour, and never the same reel twice. TikTok is booked 9 days ahead, and can take up to 4 posts a day (**TikTok a day**: each at one of its hours, 12:00, 19:00 and 21:30 JST, with no theme repeated within a day). Networks booked in Chrome wait until the Chrome link is on. | Once a day, after the hour you set |
+| Book posts | Books the next days' posts from approved reels on every connected network. Each network gets one post a day at its own hour, and never the same reel twice. TikTok is booked 9 days ahead, and can take up to 4 posts a day (**TikTok a day**: each at one of its hours, 12:00, 19:00 and 21:30 JST, with no theme repeated within a day). Explainers go every other day in a slot of their own, beside that day's reel (21:30 JST, or another hour the network does not list), on YouTube, Instagram, X, Bluesky and Pinterest; on Facebook, TikTok, Google Maps, LINE and LinkedIn they share the one slot. Networks booked in Chrome wait until the Chrome link is on. | Once a day, after the hour you set |
 | Check posts went out | Confirms each booked post on its network (YouTube, Facebook, and your Chrome for the others). A post still not seen 6 hours after its time goes to **Needs a look** and to **What needs you** (the bell lists it as news but does not count it). | Every hour |
 | Send late posts | Sends posts that came due while the computer was off, if they are up to 2 hours late. Later posts are marked missed, so nothing goes out days late without warning. | When the studio starts |
 | Set aside failures | Marks a failed booking "replaced" when the same day was booked again. | Every hour |
 | Check sign-ins | Warns days before a Facebook token or a Bluesky sign-in runs out. | Once a day |
+| Approve explainers that pass the fact check | Off until you turn it on. Before each plan, approves the rendered explainers whose render is of the script as it is now, whose render passed its quality check, whose every on-screen number comes from a sourced fact, and with no face on screen. The others wait in **Review**; the fold lists each with the reason. Reels made from footage always wait for you. | Before each **Book posts** |
 | Start with Windows | Starts the studio when you sign in, so all of the above keeps running. | At sign-in |
 
 Two more jobs run with no switch on that list:
@@ -383,7 +384,8 @@ themselves, numbers with their source, and a few of your own pictures. **New vid
 the scripts you have are listed on the left. **Check** says what is wrong in plain words, **Preview frames** draws every
 scene once on one picture (about half a minute), and **Save & render** puts it in the render queue. A made explainer
 waits in **Review** like every reel: only the ones you approve are planned and posted (Shorts, Instagram Reels and
-Stories, Facebook, Bluesky), and their numbers show on their cards with every other video's.
+Stories, Facebook, Bluesky), and their numbers show on their cards with every other video's. To have the studio approve
+the ones that pass every check, turn on **Posting › Runs by itself › Approve explainers that pass the fact check**.
 
 A script is one JSON file:
 
@@ -410,6 +412,41 @@ To add many at once, put the script files in one folder and use **Add a folder o
 `python -m studio explainer add <folder> --queue http://127.0.0.1:4317`: each script that passes becomes a draft and
 its render waits its turn, one at a time, on the cards and the status bar; the ones that do not pass are listed with
 what to fix. `python -m studio explainer check <files>` checks without saving.
+
+#### Facts, repeats and filler
+
+**Facts.** A project can keep a fact registry: `<data>/facts.json` (the studio's own workspace keeps its in its overlay).
+Each fact is one checked sentence with every number it allows and where it comes from:
+
+```json
+{ "facts": [ { "id": "cafe-seats", "topic": "property", "ja": "席は30。", "en": "30 seats.", "numbers": ["30"],
+    "source": { "title": "Menu", "publisher": "Cafe Kumo", "url": "https://example.com/menu", "read": "2026-11-20", "short": "Cafe Kumo" },
+    "expires": "2027-03-31", "note": "optional" } ] }
+```
+
+`topic` is `property`, `area`, `winter` or `camping`; `expires` is optional (after that day a script citing it does not
+pass); `source.short` is optional (the words under a number on screen). A script cites facts with a top-level
+`"facts": ["id", ...]` (for every scene) or a scene's own `"facts"`. **Check** then refuses an id the registry has not
+got, an expired fact, and any number on screen (headline, English line, big number, values, labels, items, hours,
+end lines, source line) that is not in the `numbers` of a fact the script or that scene cites. Numbers are compared
+however they are written: full-width digits, commas, minus signs and dashes, `21:00` = `21時` = `9pm`, `12/8` = `12月8日`
+= `8 Dec`. Not counted: kicker counters (`2 / 4`), links and handles, a "1" that reads "per" (`1日5台`), and a count
+that matches the scene's own list (`3つ` over three items). A scene that shows a source line (cover, number, tally,
+thermo, compare, bars) and has none written gets its first cited fact's short publisher and read date, and the YouTube
+description ends with **出典 / Sources**: each cited fact's publisher and page, once each. `python -m studio explainer
+facts` lists the registry and says what is wrong with it (`--check` only the problems). A script that cites no facts
+at all still loads: its numbers are listed in one note instead of refused.
+
+**Repeats.** Check compares the script with the other explainers made, approved, scheduled or posted in the last 30
+days (not the ones sent back): a fact cited by 3 or more of them is a note ("used in 4 other explainers"), the same
+on-screen line (8 characters or more; the link and name line aside) in 3 or more of them does not pass (a note for a
+script with no facts), and the same first words as another explainer are a note. The counts are also in the check
+result's `repeats`.
+
+**Filler.** Stock phrases (魅力たっぷり, 絶景, 〜してみませんか, まるで…のよう, "nestled", "hidden gem", "whether you're … or
+…" and others), an exclamation mark or an emoji on screen are notes: say the plain fact instead. The list is
+`shared/spec.json` `slop` (`ja`, `en`: phrases, Latin ones as whole words; `patterns`: `{re, say}`); a project adds
+its own in its brand overlay under the same key.
 
 ### Photo posts: carousels from your photos
 

@@ -44,7 +44,9 @@ export const SIGNIN = {
 export const RECIPES = {
   bluesky: { url: (text) => `https://bsky.app/intent/compose?text=${encodeURIComponent(text)}`, textInUrl: true,
     pick: [/メディアを追加|Add media/i], signin: /bsky\.app\/?$|\/login/ },
-  x: { url: () => "https://x.com/compose/post", text: '[data-testid="tweetTextarea_0"]', input: '[data-testid="fileInput"]', signin: /\/login|\/i\/flow|\/i\/jf\/onboarding/ },
+  // X's composer since 27 Nov 2026: a <textarea> and an unnamed file input in the dialog (scheduleX); the old names stay as a fallback.
+  x: { url: () => "https://x.com/compose/post", text: '[role="dialog"] :is(textarea, [data-testid="tweetTextarea_0"])',
+    input: '[role="dialog"] input[type="file"], [data-testid="fileInput"]', signin: /\/login|\/i\/flow|\/i\/jf\/onboarding/ },
   threads: { url: () => "https://www.threads.com/", open: [/^(作成|Create|新しいスレッド|New thread)$/], pick: [/メディアを添付|Attach media/i], signin: /login/ },
   linkedin: { open: [/^(投稿を開始|Start a post|Create)$/], pick: [/動画|メディアを追加|Add media|Video/i], signin: /\/login|\/uas\/|authwall/ },
   tiktok: { url: () => "https://www.tiktok.com/tiktokstudio/upload", text: '[contenteditable="true"]', signin: /\/login/ },
@@ -662,15 +664,36 @@ export const YT_GATE = { minSec: 18, openerDays: 7, titleDays: 14 };
 /** The first clause of a title, where the hook sits (as py/studio/perf.py opener): 「静かだからこそ、よく話せる。｜Cafe Kumo」 -> 静かだからこそ. */
 export const openerOf = (title) => String(title || "").split(/[｜|]/)[0].split(/[。、,，.!?！？:：]/)[0].trim();
 export const themeOf = (slug) => String(slug || "").split("-")[0];
+/* Explainers (slugs ex-*) are one format with many topics (27 Nov 2026, the owner: "schedule them for shorts and reels
+   and stories"). As one theme under the 3-day rule a network took one every 4 days (4 of 38 booked in two weeks, none on
+   YouTube); as a theme each they would take every free day (they rank first). So a network takes one every other day.
+   The same day the owner: "no need to swap - just post them together". On a daily network that takes one post a day
+   (YouTube, Instagram, X, Bluesky, Pinterest) an explainer has a slot of its own beside the day's reel, at an hour the
+   network does not list (explainerHour), and the reel's slot takes reels only. Facebook (every other day), TikTok at
+   several a day, Google Maps and the weekly networks keep explainers in their one slot, under the theme rule's switch. */
+export const EXPLAINER_GAP = 1;
+export const isExplainerSlug = (slug) => /^ex-/.test(String(slug || ""));
+export const EXPLAINER_HOURS = ["21:30", "12:00", "08:00"];
+/** The explainer slot's hour on a network with these hours ({usual, others}): the first of EXPLAINER_HOURS it does not list. */
+export const explainerHour = (s) => EXPLAINER_HOURS.find((h) => h !== s?.usual && !(s?.others || []).includes(h)) || EXPLAINER_HOURS[0];
+const dayGap = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400e3;
+/** Whether `slug` on `day` breaks the theme rule against near = [[day, slug], ...] already on that network. */
+export const themeClash = (slug, near, day, gap) => !(gap > 0) ? false : isExplainerSlug(slug)
+  ? near.some(([d, x]) => isExplainerSlug(x) && dayGap(d, day) <= EXPLAINER_GAP)
+  : near.some(([d, x]) => dayGap(d, day) <= gap && themeOf(x) === themeOf(slug));
 /* BL-102 / BL-070: the learner could not tell hours apart because 48 of 57 posts went out at 18-20 JST (24 Nov). A
    daily network with more than one listed hour (slots) books every EXPLORE_EVERY-th post (counting its bookings so
    far, so it holds across runs) at one of its other hours, in turn; the rest stay at the usual hour. The weekly
    networks (LINE, LinkedIn) and Google Maps keep their fixed hours. */
 export const EXPLORE_EVERY = 4;
 export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start, days = 7, timeZone = "Asia/Tokyo", now = Date.now(), limits = MAX_DAYS_AHEAD,
-  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {} }) {
+  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true }) {
   // limits: days ahead per network; the Chrome networks by default, more (Facebook, Bluesky, YouTube) from server/autoplan.mjs.
   const nets = networks.filter((n) => n in limits);
+  // Networks where explainers have their own slot beside the day's reel (EXPLAINER_GAP above); exOn: day -> its explainer.
+  const ownSlot = (n) => explainerSlot && n !== "gbp" && n !== "line-oa" && n !== "linkedin" && !GAP[n] && Math.floor(Number(perDay[n]) || 1) <= 1;
+  const exOn = Object.fromEntries(nets.map((n) => [n, new Map()]));
+  const inOwnSlot = (r) => ownSlot(r.network) && isExplainerSlug(r.slug);
   const first = start || addDays(dayIn(new Date(now), timeZone), 1);
   const headlineBy = new Map(reels.map((r) => [r.slug, String(r.headline || "").trim()]));
   const off = new Set(posts.filter((r) => r.network === "all" && r.status === "skipped").map((r) => r.slug));
@@ -682,12 +705,13 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
   for (const r of posts) {
     if (!nets.includes(r.network) || !held(r)) continue;
     used[r.network].add(r.slug);
+    if (inOwnSlot(r)) { exOn[r.network].set(dayIn(r.at, timeZone), r.slug); continue; }  // leaves the day's reel slot free
     days_[r.network].set(dayIn(r.at, timeZone), headlineBy.get(r.slug) ?? `#${r.slug}`);
     slugOn[r.network].set(dayIn(r.at, timeZone), r.slug);
   }
   const apart = (a, b) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400e3;
   const plan = [], skipped = [], count = new Map();
-  const booked = Object.fromEntries(nets.map((n) => [n, posts.filter((r) => r.network === n && held(r)).length]));  // for the test-hour turn
+  const booked = Object.fromEntries(nets.map((n) => [n, posts.filter((r) => r.network === n && held(r) && !inOwnSlot(r)).length]));  // for the test-hour turn
   /* perDay (owner, 25 Nov: "tiktok is a little slow to the party, 2-3 videos a day"): a network may take up to 4 posts a
      day, each at its own hour: its listed hours (channels.json postTimesJst, usual first) and then 12:00, 19:00, 21:30.
      A reel never goes out twice; no two posts within a day apart share a headline; the theme rule is the network's
@@ -712,10 +736,10 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       const at = zonedIso(day, hm, timeZone), t = Date.parse(at);
       if (t < now + 15 * 60e3) { skipped.push({ day, network: net, why: "already past" }); continue; }
       if (t > now + limits[net] * 86400e3) { skipped.push({ day, network: net, why: `too far ahead for ${net}` }); continue; }
-      const nearThemes = gap ? [...slugsOn[net]].filter(([d]) => apart(d, day) <= gap).flatMap(([, s]) => s.map(themeOf)) : [];
+      const onNet = [...slugsOn[net]].flatMap(([d, s]) => s.map((x) => [d, x]));
       const near = [addDays(day, -1), day, addDays(day, 1)].flatMap((d) => heads[net].get(d) || []).filter(Boolean);
       const pick = reels
-        .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r)) && !nearThemes.includes(themeOf(r.slug)))
+        .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r)) && !themeClash(r.slug, onNet, day, gap))
         .map((r, k) => ({ r, k }))
         .sort((a, b) => (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || scoreOf(b.r) - scoreOf(a.r) || a.k - b.k)[0]?.r;
       if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have the day before, that day or after${gap ? ` and a theme it did not have within ${gap} day${gap > 1 ? "s" : ""}` : ""} (${n} a day)` }); break; }
@@ -727,6 +751,23 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       slugOn[net].set(day, pick.slug);
       count.set(pick.slug, (count.get(pick.slug) || 0) + 1);
     }
+  };
+  /* The explainer slot (ownSlot networks): one explainer no closer than EXPLAINER_GAP + 1 days to the last, at
+     explainerHour, whatever the reel slot does that day. Past or too far ahead: the reel slot already says so. */
+  const bookExplainer = (day, net) => {
+    if ([...exOn[net].keys()].some((d) => dayGap(d, day) <= EXPLAINER_GAP)) return;
+    const at = zonedIso(day, explainerHour(slots[net]), timeZone), t = Date.parse(at);
+    if (t < now + 15 * 60e3 || t > now + limits[net] * 86400e3) return;
+    const scoreOf = (r) => (Number.isFinite(r.score) ? r.score : -1);
+    const pick = reels
+      .filter((r) => isExplainerSlug(r.slug) && !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug))
+      .map((r, k) => ({ r, k }))
+      .sort((a, b) => (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || scoreOf(b.r) - scoreOf(a.r) || a.k - b.k)[0]?.r;
+    if (!pick) return;
+    plan.push({ slug: pick.slug, network: net, at, day, headline: String(pick.headline || "").trim(), slot: "explainer" });
+    used[net].add(pick.slug);
+    exOn[net].set(day, pick.slug);
+    count.set(pick.slug, (count.get(pick.slug) || 0) + 1);
   };
   for (let i = 0; i < days; i++) {
     const day = addDays(first, i);
@@ -741,6 +782,7 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
         skipped.push({ day, network: net, why: `${net === "linkedin" ? "LinkedIn already has a post" : "LINE already has a message"} within 7 days` }); continue;
       }
       if (perNet(net) > 1 && net !== "gbp" && !(net in weekly)) { several(day, net); continue; }
+      if (ownSlot(net)) bookExplainer(day, net);
       const hours = net === "gbp" || net in weekly ? null : slots[net];
       let hm = net === "gbp" ? "12:00" : net === "line-oa" ? "10:00" : hours?.usual || "19:00", test = null;
       if (hours?.others?.length && (booked[net] + 1) % EXPLORE_EVERY === 0) {
@@ -756,7 +798,7 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
         skipped.push({ day, network: net, why: `${NAMES[net] || net} posts every ${GAP[net] === 2 ? "other day" : `${GAP[net]} days`}` }); continue;
       }
       const themeGap = THEME_DAYS[net] ?? themeDays;
-      const nearThemes = themeGap ? [...slugOn[net]].filter(([d]) => apart(d, day) <= themeGap).map(([, s]) => themeOf(s)) : [];
+      const onNet = [...slugOn[net]];
       const near = [days_[net].get(addDays(day, -1)), days_[net].get(addDays(day, 1))].filter(Boolean);
       const yt = net === "youtube";
       const headsWithin = (n) => [...days_[net]].filter(([d]) => apart(d, day) <= n).map(([, h]) => h);
@@ -767,7 +809,8 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       const scoreOf = (r) => (Number.isFinite(r.score) ? r.score : -1);
       const pick = reels
         .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r))
-          && !nearThemes.includes(themeOf(r.slug)) && !(yt && headOf(r) && ytTitles.includes(headOf(r))))
+          && !(ownSlot(net) && isExplainerSlug(r.slug))
+          && !themeClash(r.slug, onNet, day, themeGap) && !(yt && headOf(r) && ytTitles.includes(headOf(r))))
         .map((r, k) => ({ r, k, p: penalty(r) }))
         .sort((a, b) => a.p - b.p || (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || scoreOf(b.r) - scoreOf(a.r) || a.k - b.k)[0]?.r;
       if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a different headline from the day before and after${themeGap ? ` and a theme it did not have within ${themeGap} days` : ""}${yt ? ` and a title it did not have within ${YT_GATE.titleDays} days` : ""}` }); continue; }
@@ -841,45 +884,99 @@ const fail = (message, proof = null) => ({ state: "failed", message, proof });
 const NAMES = { facebook: "Facebook", x: "X", tiktok: "TikTok", gbp: "Google Maps", pinterest: "Pinterest", linkedin: "LinkedIn", "line-oa": "LINE" };
 
 /* ---------- X: https://x.com/compose/post ---------- */
+/* 27 Nov 2026 X changed its composer: no data-testid anywhere (every X booking stopped on "locator.waitFor"), a plain
+   <textarea>, a file input with no name, "Schedule post" opening a calendar (a button per day, "Sunday, November 29,
+   2026"; "Next month") and a list of times in 15-minute steps ("8:30 PM", role=option) with a time box beside it, a
+   "Schedule" button that sets the time, and an upload state only in the post box's aria-labels ("<file>: Uploading",
+   "<file>: Processing media", none once ready; "Remove <file>" while attached), read in the box alone because the
+   timeline behind it has media labels of its own. The helper also waits for the Schedule button to be pressable. The
+   old names are kept as a fallback in case X goes back. English UI, as xLabel. */
+const X_BOX = ':is(textarea, [data-testid="tweetTextarea_0"])';
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** X's calendar label for a day and its list label for a time: {day: "Sunday, November 29, 2026", time: "8:30 PM"}. */
+export function xPicker(p) {
+  return { day: `${WEEKDAY[new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()]}, ${MONTH[p.month - 1]} ${p.day}, ${p.year}`,
+    time: `${p.hour12}:${pad(p.minute)} ${p.ampm.toUpperCase()}`, clock: `${pad(p.hour)}:${pad(p.minute)}` };
+}
+/** Whether X's post box shows `file` attached and done: the old "<name>: Ready", or the new controls ("Remove <name>",
+    or a box that names no file, "Remove media") with no upload state ("<name>: Uploading", "…: Processing media"). */
+export function xUploaded(labels, file) {
+  const name = String(file || "").split(/[\\/]/).pop();  // X names the file, never its folder (a Windows path once never matched)
+  if (labels.some((l) => l === `${name}: Ready`)) return true;
+  const attached = labels.some((l) => l === `Remove ${name}` || l === "Remove media");
+  const busy = labels.some((l) => l.startsWith(`${name}: `) || /(^|:\s*)(Uploading|Processing)\b/i.test(l) || /\d+%/.test(l));
+  return attached && !busy;
+}
 async function scheduleX(page, { file, text, at, timeZone, rehearse, step }) {
   const p = localParts(at, timeZone);
   const want = xLabel(p);
-  // X nests two [role=dialog] elements (an invisible wrapper and the box): wait on the text box itself and use
-  // the innermost dialog that holds it (the last in document order).
-  await page.locator('[role="dialog"] [data-testid="tweetTextarea_0"]').first().waitFor({ state: "visible", timeout: 30000 });
-  const dlg = page.locator('[role="dialog"]').filter({ has: page.locator('[data-testid="tweetTextarea_0"]') }).last();
+  // X nests [role=dialog] elements: wait on the text box itself and use the innermost dialog that holds it.
+  await page.locator(`[role="dialog"] ${X_BOX}`).first().waitFor({ state: "visible", timeout: 30000 });
+  const dlg = page.locator('[role="dialog"]').filter({ has: page.locator(X_BOX) }).last();
+  const box = dlg.locator(X_BOX).first();
   step("attaching the video", 2);
-  await attachFile(dlg.locator('[data-testid="fileInput"]').first(), file);
+  await attachFile(dlg.locator('input[type="file"]').first(), file);
   step("writing the text", 3);
-  await dlg.locator('[data-testid="tweetTextarea_0"]').first().click();
+  await box.click();
   await typeLines(page, text.split("\n"), { closeTags: true });
   const firstLine = text.split("\n").find((l) => l.trim())?.trim().slice(0, 20) || "";
-  const typed = await dlg.locator('[data-testid="tweetTextarea_0"]').first().innerText().catch(() => "");
+  const typed = await box.evaluate((e) => (e.tagName === "TEXTAREA" ? e.value : e.innerText)).catch(() => "");
   if (firstLine && !typed.includes(firstLine)) return fail("X: the text did not land in the post box, so nothing was scheduled. The window stays open; check it there.");
   step(`setting ${want.replace("Will send on ", "")}`, 4);
-  await page.locator('[role="dialog"] [data-testid="scheduleOption"]').first().dispatchEvent("click");
-  await page.locator("#SELECTOR_1").waitFor({ timeout: 15000 });
-  await chooseOption(page, "#SELECTOR_1", [String(p.month), MONTH[p.month - 1], MON[p.month - 1]]);
-  await chooseOption(page, "#SELECTOR_2", [String(p.day), pad(p.day)]);
-  await chooseOption(page, "#SELECTOR_3", [String(p.year)]);
-  await chooseOption(page, "#SELECTOR_4", [String(p.hour12), pad(p.hour12)]);
-  await chooseOption(page, "#SELECTOR_5", [String(p.minute), pad(p.minute)]);
-  await chooseOption(page, "#SELECTOR_6", [p.ampm, p.ampm.toUpperCase()]);
-  await sleep(500);
+  await dlg.locator('[aria-label="Schedule post"], [data-testid="scheduleOption"]').first().dispatchEvent("click");
+  const pick = xPicker(p);
+  const day = page.locator(`button[aria-label="${pick.day}"]`).first();
+  const old = page.locator("#SELECTOR_1");
+  await day.or(old).first().waitFor({ timeout: 15000 });
+  if (await old.count()) {  // the picker before 27 Nov 2026: six <select>s and a confirm button
+    await chooseOption(page, "#SELECTOR_1", [String(p.month), MONTH[p.month - 1], MON[p.month - 1]]);
+    await chooseOption(page, "#SELECTOR_2", [String(p.day), pad(p.day)]);
+    await chooseOption(page, "#SELECTOR_3", [String(p.year)]);
+    await chooseOption(page, "#SELECTOR_4", [String(p.hour12), pad(p.hour12)]);
+    await chooseOption(page, "#SELECTOR_5", [String(p.minute), pad(p.minute)]);
+    await chooseOption(page, "#SELECTOR_6", [p.ampm, p.ampm.toUpperCase()]);
+    await sleep(500);
+    await page.locator('[data-testid="scheduledConfirmationPrimaryAction"]').first().dispatchEvent("click");
+  } else {
+    // A later month: page forward. A month's grid also shows the next month's first days, greyed out (27 Nov: "no
+    // Wednesday, December 2" from the November page), so a greyed-out day pages forward too.
+    for (let i = 0; i < 14 && (!(await day.count()) || await day.isDisabled().catch(() => true)); i++) {
+      await page.locator('button[aria-label="Next month"]').first().dispatchEvent("click");
+      await sleep(300);
+    }
+    if (!(await day.count()) || await day.isDisabled()) return fail(`X's calendar has no ${pick.day} to pick, so nothing was scheduled. The window stays open.`);
+    await day.dispatchEvent("click");
+    const opt = page.getByRole("option", { name: pick.time, exact: true }).first();
+    if (await opt.count()) await opt.dispatchEvent("click");
+    else await page.locator('input[type="time"]').first().fill(pick.clock);  // not on the 15-minute list
+    await sleep(500);
+    const picker = page.locator('[role="dialog"]').filter({ has: page.locator(`button[aria-label="${pick.day}"]`) }).last();
+    await picker.getByRole("button", { name: "Schedule", exact: true }).first().dispatchEvent("click");
+  }
+  await sleep(800);
   const dialogs = async () => (await page.locator('[role="dialog"]').allInnerTexts().catch(() => [])).join("\n");
   if (!(await dialogs()).includes(want)) return fail(`X did not show "${want}" after the time was set, so nothing was scheduled. The window stays open.`);
-  await page.locator('[data-testid="scheduledConfirmationPrimaryAction"]').first().dispatchEvent("click");
   step("waiting for the video to upload", 5);
   const name = file.split(/[\\/]/).pop();
-  if (!(await until(() => shows(page, `${name}: Ready`), 5 * 60e3, 2000))) return fail("X: the video did not finish uploading within 5 minutes, so nothing was scheduled. The window stays open.");
-  const btn = page.locator('[role="dialog"] [data-testid="tweetButton"]').first();
+  // Only the post box's own labels: the timeline behind it has videos and media of its own (27 Nov: "View media").
+  const labels = () => dlg.evaluate((d) => [...d.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label") || "")).catch(() => []);
+  const pressable = () => dlg.locator('[data-testid="tweetButton"], button').filter({ hasText: /^Schedule$/ }).last().isEnabled().catch(() => false);
+  const t0 = Date.now();
+  if (!(await until(async () => xUploaded(await labels(), name) && await pressable(), 5 * 60e3, 2000))) {
+    const shown = (await labels()).filter((l) => !/^(More|Add (GIF|emoji|poll|location)|Generate image|Content Disclosures|Choose audience|Who can reply|Close|Drafts|Schedule post)/.test(l)).slice(0, 8).join(" · ");
+    return fail(`X: the video did not finish uploading within 5 minutes, so nothing was scheduled (Schedule ${await pressable() ? "could be pressed" : "was greyed out"}). The window stays open.${shown ? ` The post box shows: ${shown}` : ""}`);
+  }
+  const btn = (await dlg.locator('[data-testid="tweetButton"]').count())
+    ? dlg.locator('[data-testid="tweetButton"]').first() : dlg.getByRole("button", { name: "Schedule", exact: true }).last();
   const label = (await btn.innerText().catch(() => "")).trim();
   if (!/^schedule$/i.test(label)) return fail(`X's button says "${label || "nothing"}", not "Schedule", so it was not pressed (it would post now). The window stays open.`);
   if (!(await dialogs()).includes(want)) return fail(`X no longer shows "${want}", so it was not pressed. The window stays open.`);
-  if (rehearse) return { state: "rehearsed", message: `X: ready to schedule for ${want.replace("Will send on ", "")} (your time). Rehearsal: Schedule was not pressed.`, proof: { shown: want } };
+  if (await btn.isDisabled().catch(() => false)) return fail("X's Schedule button is greyed out, so it was not pressed. The window stays open.");
+  const uploadSec = Math.round((Date.now() - t0) / 1000);
+  if (rehearse) return { state: "rehearsed", message: `X: ready to schedule for ${want.replace("Will send on ", "")} (your time), the video ready after ${uploadSec} s. Rehearsal: Schedule was not pressed.`, proof: { shown: want, uploadSec } };
   step("pressing Schedule", 6);
   await btn.dispatchEvent("click");
-  const gone = await until(async () => (await page.locator('[role="dialog"] [data-testid="tweetTextarea_0"]').count()) === 0, 90000);
+  const gone = await until(async () => (await page.locator(`[role="dialog"] ${X_BOX}`).count()) === 0, 90000);
   if (!gone) return fail("X: Schedule was pressed but the post box is still open, so it may not have been scheduled. Check the helper window before trying again.");
   step("checking the scheduled list", 7);
   const proofUrl = "https://x.com/compose/post/unsent/scheduled";
@@ -924,6 +1021,11 @@ async function tiktokPickDay(page, p) {
   await el.click({ force: true });
   return true;
 }
+/** The tags a typed description does not hold as whole words ("#cafe" inside "#cafekumo" does not count). */
+export function missingTags(typed, tags) {
+  const words = new Set(String(typed || "").replace(/[​-‍﻿]/g, "").split(/[\s\u3000]+/).filter(Boolean));
+  return (tags || []).filter((t) => !words.has(t));
+}
 async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }) {
   const p = localParts(at, timeZone);
   const want = tiktokLabels(p);
@@ -942,7 +1044,12 @@ async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }
   // Backspace took one letter, so two posts went out as "<prefix>_focus-1109_1080x192山で働く…" (13 Nov). Select all
   // with the keyboard, which the editor follows, and clear until it is empty.
   for (let i = 0; i < 4; i++) {
-    await editor.click();
+    // 26 Nov: a TikTok pop-up over the description box held this click for 30 s and the job stopped. A short try,
+    // then the known pop-ups closed and Escape pressed, then once more.
+    if (!(await editor.click({ timeout: 8000 }).then(() => true, () => false))) {
+      await dismissTour(page); await page.keyboard.press("Escape").catch(() => {}); await sleep(600);
+      await editor.click({ timeout: 15000 });
+    }
     await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
     await page.keyboard.press("Backspace");
     await sleep(300);
@@ -951,16 +1058,25 @@ async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }
   await typeLines(page, body.split("\n"));
   if (tags.length) {
     await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+    // 24-26 Nov: the FIRST tag went missing three times (the editor was still making the new line). Wait for it.
+    await sleep(500);
     for (const tag of tags) { await page.keyboard.insertText(tag); await sleep(1100); await page.keyboard.press("Space"); await sleep(300); }
+    // Any tag still missing is typed once more at the end before the text is judged.
+    const lost = missingTags(await editor.innerText().catch(() => ""), tags);
+    if (lost.length) {
+      await editor.click({ timeout: 8000 }).catch(() => {});
+      await page.keyboard.press(process.platform === "darwin" ? "Meta+End" : "Control+End");
+      for (const tag of lost) { await page.keyboard.press("Space"); await page.keyboard.insertText(tag); await sleep(1100); }
+    }
   }
   const typed = await editor.innerText().catch(() => "");
   const firstLine = body.split("\n").find((l) => l.trim())?.trim().slice(0, 20) || "";
   // It must START with the first line: "includes" passed with the file name left in front of it.
-  const missingTags = tags.filter((t) => !typed.includes(t));
-  if ((firstLine && !typed.trim().startsWith(firstLine)) || missingTags.length) {
+  const missing = missingTags(typed, tags);
+  if ((firstLine && !typed.trim().startsWith(firstLine)) || missing.length) {
     // Say what TikTok holds, so a repeat failure can be read instead of guessed (24 Nov: carstay-1107-3 failed twice).
     const head = typed.trim().replace(/\s+/g, " ").slice(0, 40);
-    return fail(`TikTok: the description did not come out as written (it starts "${head}"${missingTags.length ? `; missing ${missingTags.join(" ")}` : ""}), so nothing was scheduled. The window stays open; check it there.`);
+    return fail(`TikTok: the description did not come out as written (it starts "${head}"${missing.length ? `; missing ${missing.join(" ")}` : ""}), so nothing was scheduled. The window stays open; check it there.`);
   }
   step(`setting ${want.date} ${want.time}`, 4);
   await page.locator('input[type="radio"][value="schedule"]').first().dispatchEvent("click");
@@ -1532,15 +1648,23 @@ async function gotoTwice(page, url) {
   catch { await sleep(3000); await page.goto(url, { waitUntil: "domcontentloaded", timeout: 90000 }); }
 }
 const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/* Scheduled posts listed for one time: rows named by their time (the old list), or, since X's 27-29 Nov 2026 list (each
+   row an unnamed overlay button), the "Will send on …" text itself; the larger count wins. */
+async function xRowCount(page, want, rowRx) {
+  const named = await page.getByRole("button", { name: rowRx }).count().catch(() => 0);
+  const shown = await page.evaluate((w) => [...document.querySelectorAll("[role=dialog] *")]
+    .filter((e) => !e.children.length && e.textContent.trim() === w).length, want).catch(() => 0);
+  return Math.max(named, shown);
+}
 async function unscheduleX(page, { at, timeZone, step }) {
   const list = "https://x.com/compose/post/unsent/scheduled";
   const want = xLabel(localParts(at, timeZone));
-  const rowRx = new RegExp("^" + escRx(want) + "\\s");
+  const rowRx = new RegExp("^" + escRx(want) + "(\\s|$)");
   step(`finding the post for ${want.replace("Will send on ", "")}`, 2);
   await gotoTwice(page, list);
   await page.getByRole("button", { name: /^Edit$|^編集$/ }).first().waitFor({ timeout: 20000 }).catch(() => {});
   await sleep(1500);
-  const rows = await page.getByRole("button", { name: rowRx }).count();
+  const rows = await xRowCount(page, want, rowRx);
   if (rows === 0) return { state: "gone", message: `X: nothing is scheduled for ${want.replace("Will send on ", "")}; nothing to remove.` };
   if (rows > 1) return fail(`X: ${rows} posts are scheduled for ${want.replace("Will send on ", "")}, so none was removed. Remove the right one on X.`);
   step("selecting it", 3);
@@ -1553,13 +1677,16 @@ async function unscheduleX(page, { at, timeZone, step }) {
   const del = page.getByRole("button", { name: /^(Delete|削除)$/ });
   await del.first().waitFor({ timeout: 10000 });
   await del.first().click();
-  const confirm = page.locator('[data-testid="confirmationSheetConfirm"]');
-  if (await confirm.first().waitFor({ timeout: 8000 }).then(() => true, () => false)) await confirm.first().click();
+  // X asks again in a second dialog. Since 27-29 Nov 2026 it is "Discard unsent posts … This can't be undone" with a plain
+  // Delete button and no test id; the old confirmation sheet (data-testid) is kept as a fallback.
+  const sheet = page.locator('[data-testid="confirmationSheetConfirm"]')
+    .or(page.getByRole("dialog").filter({ hasText: /Discard unsent|can.t be undone|破棄|元に戻せ|取り消せ/ }).getByRole("button", { name: /^(Delete|削除)$/ }));
+  if (await sheet.first().waitFor({ timeout: 8000 }).then(() => true, () => false)) await sheet.first().click();
   step("checking the list", 5);
   await sleep(2000);
   await gotoTwice(page, list);
   await sleep(3000);
-  const left = await page.getByRole("button", { name: rowRx }).count();
+  const left = await xRowCount(page, want, rowRx);
   if (left) return fail(`X: the post for ${want.replace("Will send on ", "")} is still listed after Delete; check X before booking again.`);
   return { state: "removed", message: `X: removed the post scheduled for ${want.replace("Will send on ", "")}.`, proof: { url: list, shown: want } };
 }
@@ -1861,11 +1988,18 @@ async function readFromData(page, network, listUrl, items, { perPostUrl } = {}) 
 
 /* Pinterest: the pin's own data (PinResource, what the pin page itself asks for), read from inside the pin's page.
    It holds saves, comments and shares; impressions live only in Pinterest's analytics area. Verified 2026-11-09. */
+/** A pin's id from its log row: its /pin/<id>/ link, else a numeric remote id; null when neither (not checkable). */
+export function pinIdOf(it) {
+  return /\/pin\/(\d+)/.exec(it?.url || "")?.[1] || (/^\d{6,}$/.test(String(it?.remote_id || "")) ? String(it.remote_id) : null);
+}
 async function readPinterest(page, items) {
   const out = [];
   for (const it of items) {
-    const id = /\/pin\/(\d+)/.exec(it.url || "")?.[1] || (/^\d{6,}$/.test(String(it.remote_id || "")) ? String(it.remote_id) : null);
-    if (!id) { out.push({ ...it, state: "missing", message: "Pinterest: the posting log has no pin link for this post. Add it (the pin's address) so it can be read." }); continue; }
+    const id = pinIdOf(it);
+    // No pin link (a pin booked in Pinterest's own scheduler has none until it goes out): the helper cannot look, which
+    // says nothing about whether it is out. "unreadable", not "missing": 25-26 Nov two pins turned red 6 hours after
+    // their time only because the log had no link (Needs you › Posts that did not go out).
+    if (!id) { out.push({ ...it, state: "unreadable", message: "Pinterest: the posting log has no pin link for this post, so it cannot be checked. Add the pin's address (Posting › the post › It's out) so it can be read." }); continue; }
     try {
       const url = `https://www.pinterest.com/pin/${id}/`;
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });

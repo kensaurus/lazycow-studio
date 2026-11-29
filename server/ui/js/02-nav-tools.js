@@ -122,7 +122,9 @@ function subTabs() {
   // Simple mode: only the tools it shows, and the page open now when it was reached by its address.
   const tabs = sec ? sec[1].filter((pg) => pg === page || ftShown(pg)) : [];
   if (!sec || tabs.length < 2 || sec[0] === "posting") return;  // Posting carries its own single row of views
-  const html = `<nav class="subtabs" aria-label="${esc(tr(PAGES[sec[1][0]][1]))}">${tabs.map((pg) => `<a href="#/${pg}" class="${pg === page ? "on" : ""}" ${pg === page ? 'aria-current="page"' : ""}>${ico(PAGES[pg][0], "sm")}${esc(tr(SUBTAB[pg]))}${subCount(pg)}</a>`).join("")}</nav>`;
+  // Reels: one navigation, the type and the stage (server/ui/js/22-console.js cxNav); its tools (Words, the explainer
+  // scripts, long videos, photo posts) open from there and lead back with "‹ Reels".
+  const html = sec[0] === "reels" ? (CX_VIEWS.includes(page) ? cxNav() : "") :`<nav class="subtabs" aria-label="${esc(tr(PAGES[sec[1][0]][1]))}">${tabs.map((pg) => `<a href="#/${pg}" class="${pg === page ? "on" : ""}" ${pg === page ? 'aria-current="page"' : ""}>${ico(PAGES[pg][0], "sm")}${esc(tr(SUBTAB[pg]))}${subCount(pg)}</a>`).join("")}</nav>`;
   const head = $("#home .pagehead");
   if (head) head.insertAdjacentHTML("afterend", html); else $("#home").insertAdjacentHTML("afterbegin", html);
 }
@@ -142,7 +144,8 @@ function paintNav() {
 function crumbs(...parts) {
   const no = String(SECTIONS.findIndex(([sec]) => sec === secOf(page)) + 1).padStart(2, "0");
   const [label] = parts[parts.length - 1] || [""];
-  const back = secOf(page) === "posting" && page !== "posting" ? `<a class="backlink" href="#/posting">‹ ${esc(tr("nav.posting"))}</a>` : "";
+  const back = secOf(page) === "posting" && page !== "posting" ? `<a class="backlink" href="#/posting">‹ ${esc(tr("nav.posting"))}</a>`
+    : secOf(page) === "reels" && !CX_VIEWS.includes(page) ? `<a class="backlink" href="#/reels">‹ ${esc(tr("nav.reels"))}</a>` : "";
   return `<nav class="bc" aria-label="${esc(parts.map(([l]) => l).join(" › "))}"><span class="secno" aria-hidden="true">${no}</span>${back}<b>${esc(label)}</b></nav>`;
 }
 
@@ -179,7 +182,7 @@ function reelState(r) {
 const STATE_ORDER = ["topost", "scheduled", "posted", "skip", "making", "draft", "house"];
 const STATE_KEY = { topost: "st.topost", scheduled: "st.scheduled", posted: "st.posted", skip: "st.skip", making: "st.making", draft: "st.draft", house: "st.house" };
 /* In the order a reel moves: being made → to post → scheduled → posted; then the side exits. */
-const SEGMENTS = ["draft", "making", "topost", "scheduled", "posted", "skip", "all"];
+const SEGMENTS = ["draft", "making", "topost", "ready", "scheduled", "posted", "skip", "all"];
 const FLOW = ["making", "topost", "scheduled", "posted"];
 let showMaker = false;
 function segBar(counts) {
@@ -387,7 +390,9 @@ function blockBar(pct, label) {
   return `<span class="w9bar sm" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${esc(label)}"><i style="width:${p}%"></i></span>`;
 }
 function monitorHtml() {
-  const c = stateCounts(overview.reels), top = Math.max(1, ...FLOW.map((k) => c[k] || 0));
+  // The same stages as Reels' stage row (cxNav), for every type: being made, to review, approved, booked, out.
+  const MON_FLOW = [["making", "nav.making", "#/making"], ["review", "sub.review", "#/review"], ["ready", "cx.ready"], ["scheduled", "st.scheduled"], ["posted", "st.posted"]];
+  const c = cxCounts("all"), top = Math.max(1, ...MON_FLOW.map(([k]) => c[k] || 0));
   const jobs = [...board.jobs.values()].filter(isActive).sort((a, b) => (a.status === "running" ? 0 : 1) - (b.status === "running" ? 0 : 1)).slice(0, 4);
   const ahead = postsLoaded ? upcomingPosts(9999) : [];
   // Next out: every post of the next time slot (17 Nov: three of six were shown, the rest looked missing), then the
@@ -398,7 +403,7 @@ function monitorHtml() {
     if (t !== lastT) { if (next.length >= 6) break; lastT = t; }
     next.push(ahead[i]);
   }
-  const flow = FLOW.map((k) => `<li><button class="linkbtn" data-hf="${k}">${esc(tr(STATE_KEY[k]))}</button>${blockBar(100 * (c[k] || 0) / top, tr(STATE_KEY[k]))}<b>${c[k] || 0}</b></li>`).join("");
+  const flow = MON_FLOW.map(([k, label, href]) => `<li>${href ? `<a class="linkbtn" href="${href}">${esc(tr(label))}</a>` : `<button class="linkbtn" data-hf="${k}">${esc(tr(label))}</button>`}${blockBar(100 * (c[k] || 0) / top, tr(label))}<b>${c[k] || 0}</b></li>`).join("");
   const work = jobs.length ? jobs.map((j) => {
     const pct = j.of ? 100 * (j.done || 0) / j.of : j.pct || 0;
     return `<li><span class="clamp" title="${esc(j.slug)}">${esc(boardName(j))}</span>${blockBar(j.status === "running" ? pct : 0, boardName(j))}<b>${j.status === "running" ? `${Math.round(pct)}%` : esc(tr("mon.queued"))}</b></li>`;
@@ -406,7 +411,9 @@ function monitorHtml() {
   // The time once per slot (a header row), then each network and its reel at full width.
   const out = next.length ? next.map((p, i) => {
     const t = new Date(p.at).getTime(), head = i === 0 || t !== new Date(next[i - 1].at).getTime();
-    return `${head ? `<li class="slot"><b>${esc(wallOf(t, audTz()).slice(11))}</b><span>${esc(untilText(p.at))}</span></li>` : ""}<li class="np"><span class="clamp" title="${esc(`${NET_NAME[p.network] || p.network} · ${reelName(p.slug)}`)}">${netLogo(chOf(p.network), "sm")} <span lang="ja">${esc(reelName(p.slug))}</span></span></li>`;
+    // Each post says its type too (an icon in the type's colour, its name on hover): which reel is not which kind.
+    const ty = postType(p);
+    return `${head ? `<li class="slot"><b>${esc(wallOf(t, audTz()).slice(11))}</b><span>${esc(untilText(p.at))}</span></li>` : ""}<li class="np"><span class="clamp" title="${esc(`${NET_NAME[p.network] || p.network} · ${tr(`vx.one.${ty}`)} · ${reelName(p.slug)}`)}">${netLogo(chOf(p.network), "sm")}${vxTag(ty, true)} <span lang="ja">${esc(reelName(p.slug))}</span></span></li>`;
   }).join("")
     : `<li class="idle">${esc(tr(postsLoaded ? "mon.nonext" : "mon.reading"))}</li>`;
   return `<div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${tr("mon.title")}</b><span class="grow"></span><i class="led ${jobs.length ? "busy" : ""}" aria-hidden="true"></i></div>
@@ -428,7 +435,10 @@ function weekGridHtml() {
   const model = { id: "lnMon", mode: "cells", rows, days, items: d.items, gaps: d.gaps, today: days[0], counts: true, label: tr("mon.week"), hint: tr("ln.monhint"),
     sig: JSON.stringify([lang, d.items.map((x) => [x.id, x.day, x.state]), [...d.gaps.keys()]]),
     act: (kind, c) => { LANES.focus = { net: c.net, day: c.day }; postView = "lanes"; postTab = "schedule"; postNet = "all"; if (location.hash !== "#/posting") location.hash = "#/posting"; else renderHome(true); } };
-  const n = d.items.filter((x) => x.state !== "out").length;
-  return `<fieldset class="monwk"><legend>${esc(tr("mon.week"))} <span>${n}</span> <a href="#/posting" data-pview="lanes">${esc(tr("mon.weekopen"))} ›</a></legend>${rows.length ? laneSvg(model) + lnKey() : `<p class="idle">${esc(tr("mon.weeknone"))}</p>`}</fieldset>`;
+  const ahead = d.items.filter((x) => x.state !== "out"), n = ahead.length;
+  // What kind of video goes out this week, in one line (each day's own mix is on its head's hover).
+  const mix = vxTypeCounts(ahead);
+  const types = mix.length ? `<p class="monmix" aria-label="${esc(tr("cx.weekmix", { list: vxTypeLine(ahead) }))}">${mix.map(([t, k]) => `<span>${vxTag(t, true)}${esc(tr(`vx.${t}`))} <b>${k}</b></span>`).join("")}</p>` : "";
+  return `<fieldset class="monwk"><legend>${esc(tr("mon.week"))} <span>${n}</span> <a href="#/posting" data-pview="lanes">${esc(tr("mon.weekopen"))} ›</a></legend>${rows.length ? types + laneSvg(model) + lnKey() : `<p class="idle">${esc(tr("mon.weeknone"))}</p>`}</fieldset>`;
 }
 function paintMonitor() { const el = document.getElementById("sysmon"); if (el) { el.innerHTML = monitorHtml(); drawLanes(); } }

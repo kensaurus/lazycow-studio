@@ -38,6 +38,13 @@ import numpy as np
 MIN_POSTS = 15          # measured posts before the learned choice steers anything
 MIN_AGE_H = 20.0        # a reading younger than this is not comparable yet
 REF_AGE_H = 72.0        # the reading nearest this age is the one compared
+# YouTube Shorts keep being tested in the feed for days: the 7-day reading ranks reels far better (29 Nov 2026 review:
+# leave-one-out rank correlation 0.72 at 168 h against 0.16 for the pooled 72 h model).
+REF_AGE_NET = {"youtube": 168.0}
+THIN_MEDIAN = 5         # a network whose typical post gets fewer than this is left out of the fit: one 100-play outlier
+                        # on a median of 0 made "under 12 s", "column" and "no music" look 1.4-1.7x (29 Nov review)
+Y_CLIP = math.log(4)    # a post counts at most 4x (or 1/4) its network's median
+HALF_LIFE_DAYS = 30.0   # older posts count less: the channel, the audience and the reels change
 EXPLORE = 0.3           # share of suggestions that try a less-tested choice
 TAU_GLOBAL = 0.5        # prior sd of a feature effect shared by every network (log scale)
 TAU_NET = 0.3           # prior sd of one network's deviation from the shared effect
@@ -152,7 +159,28 @@ def levels(feature: str) -> tuple[str, ...]:
 
 # ---------- features ----------
 
+def _recency(at, now: datetime | None = None) -> float:
+    from studio.perf import JST, _when
+
+    t = _when(at) if at else None
+    if t is None:
+        return 1.0
+    now = now or datetime.now(t.tzinfo or JST)
+    days = max(0.0, (now - t).total_seconds() / 86400)
+    return 2 ** (-days / HALF_LIFE_DAYS)
+
+
+def _hook_family(hook: str) -> str:
+    if not hook.strip():
+        return "none"
+    from studio.novelty import family
+
+    return family(hook)
+
+
 def length_bucket(sec: float) -> str:
+    if not sec or sec <= 0:
+        return "unknown"  # no shots on record (an explainer, a house reel): not "under 12 s"
     for edge, name in ((12, LENGTHS[0]), (16, LENGTHS[1]), (22, LENGTHS[2]), (35, LENGTHS[3]), (60, LENGTHS[4])):
         if sec < edge:
             return name
@@ -192,12 +220,14 @@ def reel_features(project: dict, post: dict | None) -> dict:
         "recipe": st.get("recipe") or "none",
         "loop": "loop" if st.get("loop") else "no loop",
         "length": length_bucket(sec),
-        "clips": clips_bucket(len(shots)),
+        "clips": clips_bucket(len(shots)) if shots else "unknown",
         "music": "AI bed" if ai_music else "none" if music in (None, False, "off", "none") else "auto" if music == "auto" else "picked",
         "sfx": "effects" if project.get("sfx") else "no effects",
-        "hook": "".join(hook.split())[:40] or "none",
+        # The headline's pattern (〜からこそ, question, number, ...: studio.novelty.family), not its exact words: an
+        # exact headline is posted once or twice, so its "effect" was noise, and from it からこそ looked like a winner.
+        "hook": _hook_family(hook),
         "cut": "long" if project.get("variant") == "b-explainer" or slug.endswith("-long")
-        else "walk" if project.get("variant") == "site-walk" else "short",
+        else "walk" if project.get("variant") == "site-walk" else "take" if project.get("variant") == "one-take" else "short",
         "seconds": round(sec, 1),
     }
     t = _when((post or {}).get("at"))
@@ -236,7 +266,8 @@ def comparable(now: datetime | None = None, posts: list[dict] | None = None, row
         if not ok:
             too_new += bool(by_post.get(p["id"]))
             continue
-        best = min(ok, key=lambda r: (abs(math.log(max(r["age_h"], 0.1) / REF_AGE_H)), r["fetched_at"]))
+        ref = REF_AGE_NET.get(p["network"], REF_AGE_H)
+        best = min(ok, key=lambda r: (abs(math.log(max(r["age_h"], 0.1) / ref)), r["fetched_at"]))
         picked.append((p, best))
     networks: dict[str, dict] = {}
     for net in sorted({p["network"] for p, _ in picked}):
@@ -264,12 +295,15 @@ def comparable(now: datetime | None = None, posts: list[dict] | None = None, row
         # nothing about which choices work; kept in, each scores exactly the median and pulls every effect towards 1x
         # (16 Nov: 17 of 26 "measured" posts were TikTok, Facebook and Bluesky zeros). Left out of the model.
         info["silent"] = info["posts"] >= SILENT_MIN and not any(u["value"] for u in units if u["network"] == net)
-    units = [u for u in units if not networks[u["network"]]["silent"]]
+        # Thin: so few views per post that one stray post decides every effect. Kept on Results, left out of the fit.
+        info["thin"] = not info["silent"] and info["posts"] >= SILENT_MIN and (info["median"] or 0) < THIN_MEDIAN
+    # Out of the fit: silent and thin networks. "silent" alone still means "showed nobody" (Results and Needs you say so).
+    units = [u for u in units if not networks[u["network"]]["silent"] and not networks[u["network"]].get("thin")]
     for u in units:
         med = networks[u["network"]]["median"] or 0.0
         u["median"] = med
         u["ratio"] = round((u["value"] + 1) / (med + 1), 3)
-        u["y"] = math.log(u["ratio"])
+        u["y"] = max(-Y_CLIP, min(Y_CLIP, math.log(u["ratio"])))
         u["sentence"] = (f"{u['ratio']:.1f}x the median {METRIC_WORDS[u['metric']]} on {NET_NAMES.get(u['network'], u['network'])} "
                          f"({networks[u['network']]['posts']} measured posts there)")
     return {"units": units, "byPost": {u["post_id"]: u for u in units}, "networks": networks, "tooNew": too_new}
@@ -307,10 +341,13 @@ class Model:
         # Noise: the prior guess, updated by how much posts spread around their network's mean.
         resid = sum((u["y"] - np.mean([v["y"] for v in units if v["network"] == u["network"]])) ** 2 for u in units)
         self.sigma2 = (NOISE_WEIGHT * NOISE_SD ** 2 + resid) / (NOISE_WEIGHT + len(units))
-        precision = X.T @ X / self.sigma2 + np.diag(1.0 / np.square(prior))
+        # Forgetting: each post weighs 2^(-age / HALF_LIFE_DAYS) (weighted least squares), so what worked in early
+        # November fades as newer posts come in. A post without a time weighs 1.
+        w = np.array([_recency(u.get("at")) for u in units], dtype=float)
+        precision = (X.T * w) @ X / self.sigma2 + np.diag(1.0 / np.square(prior))
         self.cov = np.linalg.inv(precision)
         self.cov = (self.cov + self.cov.T) / 2
-        self.mean = self.cov @ (X.T @ y) / self.sigma2
+        self.mean = self.cov @ ((X.T * w) @ y) / self.sigma2
         self._chol = None
         self._w: dict = {}
         # The typical post's log ratio to its median, over all posts and per network.
@@ -474,6 +511,11 @@ def summary(network: str | None = None, data: dict | None = None) -> dict:
         base["silent"] = silent
         base["method"] += (f" Left out: {names}, where every measured post got nothing. Those networks showed the posts to "
                            "nobody, so they cannot say which choices work.")
+    thin = [n for n, i in data["networks"].items() if i.get("thin")]
+    if thin:
+        base["thin"] = thin
+        base["method"] += (f" Also left out: {', '.join(NET_NAMES.get(n, n) for n in thin)}, where a typical post gets fewer "
+                           f"than {THIN_MEDIAN} views, so one stray post would decide every effect.")
     if network and network in silent:
         return {**base, "headline": f"Every measured post on {NET_NAMES.get(network, network)} got nothing: it is not showing "
                                     "them to anyone yet, so there is nothing to learn from there.",
@@ -562,7 +604,7 @@ def suggest(network: str | None = None, n=3, explore=None, seed=None, data: dict
     units = data["units"]
     ready = len(units) >= MIN_POSTS
     model = fit(units)
-    net = network if network in data["networks"] and not data["networks"][network].get("silent") else None
+    net = network if network in data["networks"] and not data["networks"][network].get("silent") and not data["networks"][network].get("thin") else None
     metric = _metric_for(data, net)
     rng = np.random.default_rng(seed)
     out = []
@@ -626,7 +668,7 @@ def steer_draw(theme_style: str, rng, night: bool = False, looks: list | None = 
                 "whyJa": f"ランダム：計測済みの投稿は{n}件（{MIN_POSTS}件から学びます）。"}
     nrng = np.random.default_rng(rng.getrandbits(32))
     model = fit(data["units"])
-    net = network if network in data["networks"] and not data["networks"][network].get("silent") else None
+    net = network if network in data["networks"] and not data["networks"][network].get("silent") and not data["networks"][network].get("thin") else None
     allowed = [lv for lv in (looks if looks is not None else LOOKS) if lv and (night or lv != "ember")] + ["plain"]
     if nrng.random() < explore_share():
         counts = {lv: model.count("look", lv, net) for lv in allowed}
@@ -639,7 +681,9 @@ def steer_draw(theme_style: str, rng, night: bool = False, looks: list | None = 
                 "why": f"Trying something new: {en} {seen}.",
                 "whyJa": f"新しく試す：{ja}は{'まだ未計測' if not low else f'計測{low}件だけ'}。"}
     beta = model.sample(nrng)
-    styles = [s for s in TEXT_STYLES if s != theme_style]
+    # Every layout, the theme's own too: learned picks follow the numbers, and the centre layout (1.4x on YouTube,
+    # 29 Nov 2026) is the own layout of 7 themes. Variety comes from the random path and studio.novelty.
+    styles = list(TEXT_STYLES)
     style = max(styles, key=lambda s: model.sampled_effect(beta, "style", s, net, nrng))
     tried = _tried(model, "look", net, allowed)
     paused = sorted(paused_looks() & set(tried))

@@ -72,8 +72,8 @@ function rules() {
   if (photos > 0.3 * edit.shots.length) out.push(`too many photos (${photos}/${edit.shots.length})`);
   const T = total();
   // Each cut's own range and longest shot (py reels.LENGTH_RULE, SHOT_MAX): the long explainer 30-60 s, the site walk 25-40 s of shots up to 9 s.
-  const [lo, hi] = edit.variant === "b-explainer" ? [30, 60] : edit.variant === "site-walk" ? [25, 40] : [8, 25];
-  const most = edit.variant === "site-walk" ? 9 : 4;
+  const [lo, hi] = edit.variant === "b-explainer" ? [30, 60] : edit.variant === "site-walk" ? [25, 40] : edit.variant === "one-take" ? [20, 30] : [8, 25];
+  const most = edit.variant === "site-walk" ? 9 : edit.variant === "one-take" ? 14 : 4;
   if (T < lo || T > hi) out.push(`length ${T.toFixed(1)} s (keep ${lo}–${hi} s)`);
   if (edit.shots.some((s) => s.sec > most)) out.push(`a shot over ${most} s`);
   if (!edit.beats.some((b) => b.kind === "hook" && b.startSec <= 0.5)) out.push("no hook in the first 0.5 s");
@@ -467,11 +467,13 @@ function nextSlot(hour = 19) {
   return `${day}T${String(hour).padStart(2, "0")}:00`;
 }
 /* A failed read keeps what the page already had (a restart must never look like an empty studio), and says so. */
-let postsLoaded = false, postsFailed = false;
+// postsLogIn: the posting log itself has arrived once (postsLoaded also waits on YouTube and the connections, so a dead
+// YouTube sign-in kept it false). Until then a count of bookings is unknown, never 0 (the Accounts map said "0 booked").
+let postsLoaded = false, postsFailed = false, postsLogIn = false;
 async function loadPosting() {
   let failed = false;
   const keep = (old) => () => { failed = true; return old; };
-  [yt, postsLog, connections] = await Promise.all([api("/api/youtube").catch(keep(yt)), api("/api/posts").catch(keep(postsLog)), api("/api/connections").catch(keep(connections))]);
+  [yt, postsLog, connections] = await Promise.all([api("/api/youtube").catch(keep(yt)), api("/api/posts").then((v) => { postsLogIn = true; return v; }).catch(keep(postsLog)), api("/api/connections").catch(keep(connections))]);
   postsFailed = failed && !postsLoaded;
   if (!failed) { postsLoaded = true; postsHash = JSON.stringify(postsLog.map((p) => [p.id, p.status, p.at, p.url, p.seen_at])); postNews(postsLog); loadStale(); if (page === "posting") loadAuto(); }
   if (failed) { setTimeout(() => loadPosting(), 4000); if (postsLoaded) toast(`${ico("alert", "sm")} ${tr("load.stale")}`, 4000); }
@@ -535,8 +537,8 @@ function postLine(p, compact = false, rep = null, inDay = false) {
   const r = inDay ? overview.reels.find((x) => x.slug === p.slug) : null;
   if (inDay) return `<div class="plan-row pcard s-${p.status}">
     <a class="pthumb" href="#/reel/${esc(p.slug)}" style="background-image:url('${r?.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')" aria-label="${esc(r?.title || p.slug)}"></a>
-    <div class="pbody"><div class="ptop">${netLogo(chOf(p.network), "sm")}<span>${esc(NET_NAME[p.network] || p.network)}</span><span class="ptime">${p.at ? esc(timeOnly(p.at)) : ""}</span>${due ? `<b class="pdue">${tr("x.due")}</b>` : ""}</div>
-      <a class="ptitle" href="#/reel/${esc(p.slug)}">${esc(r?.title || p.slug)}</a>${r?.title ? `<span class="pslug">${esc(p.slug)}</span>` : ""}
+    <div class="pbody"><div class="ptop">${netLogo(chOf(p.network), "sm")}<span>${esc(NET_NAME[p.network] || p.network)}</span>${vxTag(postType(p))}<span class="ptime">${p.at ? esc(timeOnly(p.at)) : ""}</span>${due ? `<b class="pdue">${tr("x.due")}</b>` : ""}</div>
+      <a class="ptitle" href="#/reel/${esc(p.slug)}">${esc(r?.title || reelName(p.slug))}</a>${r?.title ? `<span class="pslug">${esc(p.slug)}</span>` : ""}
       ${rep ? `<div class="meta warnline">${ico("alert", "sm")} ${tr("w.repeatpost", { s: esc(rep.slug), t: esc(whenText(rep.at)) })}</div>` : ""}${staleLine(p)}</div>
     ${p.url ? `<a class="chip ok" href="${escUrl(p.url)}" target="_blank" rel="noopener" title="${esc(tr("act.open"))}">${ico("eye", "sm")}</a>` : ""}
     ${p.status === "planned" ? `<button data-posted="${p.id}" title="${esc(tr("x.markposted"))}">${ico("check", "sm")}</button>` : ""}
@@ -1188,6 +1190,9 @@ document.addEventListener("click", async (e) => {
 /* Each cause: [English name, Japanese name, what fixes every problem of this kind (EN), (JA)]. */
 const PROB_CAUSE = {
   job: ["Making stopped", "作成が止まったもの", "Open the reel and press Save & render again; the first line says why it stopped.", "リールを開いて、もう一度「Save & render」を押してください。止まった理由は1行目にあります。"],
+  // A Chrome or studio posting job that stopped (job:helper-…, job:post-…, job:replace-…): a post, not a render. Under
+  // "Making stopped" it said "press Save & render again" (Needs you, 27 Nov: two TikTok bookings).
+  sendjob: ["Posts that could not be booked", "予約できなかった投稿", "Nothing went out. Open Posting and book it again, or post it by hand; the first line says why it stopped.", "投稿はされていません。投稿ページでもう一度予約するか、手で投稿してください。止まった理由は1行目にあります。"],
   missed: ["Posts that did not go out", "出なかった投稿", "Post it now by hand, or book it again on Posting.", "今すぐ手で投稿するか、投稿ページでもう一度予約してください。"],
   unapproved: ["Booked but not approved", "未承認のまま予約", "Watch the reel and approve it, or take it off the plan.", "リールを見て承認するか、予定から外してください。"],
   signin: ["Sign-ins", "サインイン", "Sign in once on Settings › Accounts; the bookings then go out by themselves.", "設定 › アカウントで一度サインインすれば、予約は自動で出ます。"],
@@ -1288,6 +1293,7 @@ const PROB = {
   cause(id) {
     // a numbers read (helper-perf) is its own cause, also for one recorded before the server said so (`group`)
     if (/^job:(helper-perf|perf)(-|$)/.test(String(id || "")) || this.items.find((i) => i.id === id)?.group === "numbers" && !/^reach:/.test(id)) return "numbers";
+    if (/^job:(helper|post|replace)-/.test(String(id || ""))) return "sendjob";
     const c = String(id || "").split(":")[0]; return c === "check" ? "signin" : PROB_CAUSE[c] ? c : "other";
   },
   causeName(c, ja) { return (PROB_CAUSE[c] || PROB_CAUSE.other)[ja ? 1 : 0]; },

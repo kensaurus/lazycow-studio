@@ -188,7 +188,7 @@ function calHtml(list, repeats) {
   const start = first.getTime() - dow * 864e5;
   const daysIn = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   const weeks = Math.ceil((dow + daysIn) / 7);
-  const sent = postsLog.filter((p) => p.network !== "all" && p.at && isLive(p)).map((p) => ({ ...p, raw: "posted" }));
+  const sent = postsLog.filter((p) => p.network !== "all" && p.at && isLive(p) && vxPostKeep(p)).map((p) => ({ ...p, raw: "posted" }));
   const byDay = new Map();
   for (const p of [...list, ...sent]) { const d = dayOf(p.at); if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(p); }
   const L = lang === "ja" ? "ja-JP" : "en-GB";
@@ -213,8 +213,8 @@ function calHtml(list, repeats) {
     if (!out) inMonth += ps.length;
     const cls = ["cday", d === today ? "today" : "", d < today ? "past" : "", out ? "out" : "", wd === 5 ? "sat" : "", wd === 6 || hol ? "sun" : ""].filter(Boolean).join(" ");
     return `<div class="${cls}" data-day="${d}"><div class="cnum"><span class="dn">${dt.getUTCDate()}</span>${hol ? `<span class="hol" title="${esc(holName(hol))}">${esc(holName(hol))}</span>` : ""}${ps.length ? `<b>${ps.length}</b>` : ""}</div>
-      ${calThumbs(ps)}${dayLine(ps)}<div class="cchips">${ps.map((p) => `<button class="cchip st-${esc(p.raw || p.status)}${repeats.has(p.id) ? " rep" : ""}${tcTestHour(p) ? " tc-testc" : ""}" data-net="${esc(p.slug)}" data-ch="${esc(p.network)}" data-pid="${p.id}" draggable="${MOVABLE.includes(p.raw || p.status)}"
-        title="${esc(`${NET_NAME[p.network] || p.network} · ${whenText(p.at)} · ${reelName(p.slug)}${tcTestHour(p) ? ` · ${tr("tc.testwhy", { h: tcTestHour(p) })}` : ""}`)}" aria-label="${esc(`${NET_NAME[p.network] || p.network} ${whenText(p.at)} ${reelName(p.slug)}`)}">${netLogo(chOf(p.network), "sm")}</button>`).join("")}</div></div>`;
+      ${calThumbs(ps)}${dayLine(ps)}<div class="cchips">${ps.map((p) => `<button class="cchip st-${esc(p.raw || p.status)} ty-${postType(p)}${repeats.has(p.id) ? " rep" : ""}${tcTestHour(p) ? " tc-testc" : ""}" data-net="${esc(p.slug)}" data-ch="${esc(p.network)}" data-pid="${p.id}" draggable="${MOVABLE.includes(p.raw || p.status)}"
+        title="${esc(`${NET_NAME[p.network] || p.network} · ${whenText(p.at)} · ${tr(`vx.one.${postType(p)}`)} · ${reelName(p.slug)}${tcTestHour(p) ? ` · ${tr("tc.testwhy", { h: tcTestHour(p) })}` : ""}`)}" aria-label="${esc(`${NET_NAME[p.network] || p.network} ${whenText(p.at)} ${reelName(p.slug)}`)}">${netLogo(chOf(p.network), "sm")}</button>`).join("")}</div></div>`;
   }).join("");
   const title = first.toLocaleDateString(L, { year: "numeric", month: "long", timeZone: "UTC" });
   return `<div class="calnav"><button class="icon" data-calm="-1" aria-label="${esc(tr("cal.prev"))}" title="${esc(tr("cal.prev"))}">${ico("chev-l", "sm")}</button>
