@@ -140,7 +140,7 @@ def render(reel: dict, mezz: Path, blur: bool = False) -> tuple[list[dict], list
     """Grade each layer clip (same house grade as the shots) and return (tall props, wide props, meta)."""
     from studio.pick import best_window, faces_at
     from studio.reels import is_output, off_site, resolve
-    from studio.shot import render_shot
+    from studio.shot import BLUR_VERSION, render_shot
 
     tall, wide, meta = [], [], []
     for k, x in enumerate(reel.get("layers") or []):
@@ -156,7 +156,7 @@ def render(reel: dict, mezz: Path, blur: bool = False) -> tuple[list[dict], list
         inset = x["kind"] == "inset"
         for size, bucket, tag in (((720, 900) if inset else (1080, 1920), tall, "t"), ((720, 900) if inset else (1920, 1080), wide, "w")):
             out = mezz / f"L{k:02d}_{tag}.mp4"
-            mark = f"{x['src']}|{start}|{x['sec']}|{x['kind']}|blur={int(blur)}"
+            mark = f"{x['src']}|{start}|{x['sec']}|{x['kind']}|blur={BLUR_VERSION if blur else 0}"
             stamp = out.with_suffix(".key")
             # Older than studio.shot (its finish changed): made again, as reel shots are.
             stale = not out.exists() or out.stat().st_mtime < Path(render_shot.__code__.co_filename).stat().st_mtime

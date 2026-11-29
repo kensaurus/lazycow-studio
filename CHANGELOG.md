@@ -4,6 +4,16 @@ All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](htt
 
 ## Unreleased
 
+## 0.35.3 (2026-11-29)
+
+### Fixed
+- **Blur faces now hides them:** faces are looked for on frames across the whole shot (not one), at 1280 px and a lower
+  confidence (faces of about 60 px in a 1920 px frame were missed at 640 px), each box grows to take in hair, ears, chin
+  and a turned head, boxes that touch are joined, and the blur grows with the face (a sixth of its short side, three
+  passes, not a fixed radius of 6). Checking a re-rendered reel on 29 Nov, a person's glasses and smile showed under
+  a small patch and another person was not blurred at all. Shots already blurred the old way are drawn again
+  (`BLUR_VERSION` in the shot cache).
+
 ## 0.35.2 (2026-11-29)
 
 ### Fixed
