@@ -4,6 +4,16 @@ All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](htt
 
 ## Unreleased
 
+## 0.35.1 (2026-11-29)
+
+### Fixed
+- **Reels with too many photos:** when every candidate clip for a slot was over the clip cap, the draw fell back to the
+  capped clips without the photo rule, and three reels drew 3 photos of 9, which the render check refuses (video is the
+  main track, at most 30 % photos). The fallback keeps the rule now (`assemble.PHOTO_SHARE`).
+- Plan posts says in the log when it could not read the reels' freshness and clips, instead of planning by score
+  alone without a word.
+- The 0.35.0 notes gave the MCP tool count as 34 and 35; it is 36.
+
 ## 0.35.0 (2026-11-29)
 
 New ways to tell a reel (five genre recipes, seven explainer looks and scene kinds, seven Story formats, genre presets
@@ -15,7 +25,7 @@ in Plan posts), and fixes for Google Maps bookings, a booking that hangs, restar
   (same theme 0.20, headline pattern 0.15, headline 0.10, track 0.15, opening clip 0.15, shared clips 0.15 by Jaccard,
   look 0.05, layout 0.05). Above 0.45 against one of them, or 0.30 on average, it is drawn again with a new seed, up
   to 6 times, and the least alike draw is kept. The numbers stay on the reel as `made.sameness`.
-- **Pick diverse reels:** `GET /api/reels/diverse` and the MCP tool `pick_diverse_reels` (34 tools) choose k reels by
+- **Pick diverse reels:** `GET /api/reels/diverse` and the MCP tool `pick_diverse_reels` choose k reels by
   maximal marginal relevance: freshest first, then the least like those already chosen.
 - **Five genre recipes** (BL-183; docs/research/2026-11-29-reel-genres-and-variety.md §4a), new ways to stage a reel's
   words beside countdown, timeline, POV and altitude (`shared/looks.json`, `src/looks.tsx`, `src/Story.tsx`):
@@ -51,7 +61,7 @@ in Plan posts), and fixes for Google Maps bookings, a booking that hangs, restar
   (`shared/genre-presets.json`). One press under Make reels › Start from a story › Genres, `POST
   /api/themes/presets/apply` or the MCP tool `add_theme_preset` saves one as the project's own, editable theme; its
   music, cut, look, recipe and label are then used by Make reels and the single make. `GET /api/themes/presets` and
-  MCP `list_themes` list them. 35 MCP tools.
+  MCP `list_themes` list them. With `make_photo_posts` and `pick_diverse_reels`, the MCP server has 36 tools.
 - **Explainer looks (BL-184):** seven visual styles for explainers in `shared/explainer-skins.json`: paper (the first
   one), contour, blueprint, chalkboard, riso print, station sign and collage, each with its own colours, page, type,
   line weight, hand jitter, scene entry and cover title treatment. A script names one with `"skin"`; without one the

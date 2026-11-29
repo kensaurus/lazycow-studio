@@ -403,6 +403,7 @@ def _beats(theme: dict, chosen: list[dict], walk: bool = False) -> list[dict]:
 
 
 VARIETY = 0.03  # how far below the best score a clip may be and still be drawn; 0 = always the best
+PHOTO_SHARE = 0.3  # photos in a reel at most (reels.check_reel refuses more: video is the main track)
 DRAW_K = 8       # candidates per slot the draw chooses from (4 before 29 Nov)
 
 
@@ -595,6 +596,9 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
     trace: list[dict] = []
     used_names: set[str] = set()
     photos = 0
+    # At most PHOTO_SHARE of the slots are photos (the rule reels.check_reel renders by); a theme may ask for fewer.
+    cap = min(theme.get("photoShare", PHOTO_SHARE), PHOTO_SHARE) * len(theme["slots"])
+    photo_full = lambda k: k + 1 > cap + 1e-9  # noqa: E731
     embs: list[np.ndarray] = []
     led = novelty.ledger()
     # Pictures of the clips in reels booked within a week either side: a different file of the same view still reads
@@ -667,7 +671,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
                 capped.append(cand)  # BL-008: in CLIP_CAP reels seen within two weeks either side; only if nothing else
                 continue
             is_photo = cand["kind"] == "photo"
-            if is_photo and (photos + 1) > theme.get("photoShare", 0.3) * len(theme["slots"]):
+            if is_photo and photo_full(photos):
                 continue
             if cand["kind"] == "video" and (cand["duration"] or 0) < (shot_range[0] if walk else sec) + 0.8:
                 continue  # a site walk takes a clip that holds its shortest long shot, and cuts it to what the clip holds
@@ -678,7 +682,10 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
             if len(eligible) >= DRAW_K:
                 break
         if not eligible and capped:
-            eligible = [(rank(c), c) for c in capped[:DRAW_K] if c["kind"] != "video" or (c["duration"] or 0) >= sec + 0.8]
+            # The capped clips keep the photo rule too: on 29 Nov three reels drew 3 photos of 9 this way and
+            # reels.check_reel (video the main track, at most 30 % photos) refused to render them.
+            eligible = [(rank(c), c) for c in capped if not (c["kind"] == "photo" and photo_full(photos))
+                        and (c["kind"] != "video" or (c["duration"] or 0) >= sec + 0.8)][:DRAW_K]
         eligible.sort(key=lambda x: -x[0])
         step = {"slot": n, "prompt": slot, "pool": len(pool), **({"day": day} if day else {}), "candidates": [
             {"file": c["file"], "match": c.get("match"), "score": round(s, 4), "usedIn": len(c["usedIn"]), "kind": c["kind"],
