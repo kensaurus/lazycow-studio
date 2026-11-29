@@ -129,3 +129,119 @@ def test_vary_look_picks_a_known_look_and_repeats_for_a_seed():
     assert seen == {None, *LOOKS} - {"mirror"}  # mirror folds people in two: never drawn at random
     day = {vary_look({}, "column", random.Random(seed), None, night=False)["look"] for seed in range(900)}
     assert "ember" not in day and day == {None, *LOOKS} - {"ember", "mirror"}  # firelight only on night themes
+
+
+# ---- the genre recipes of 29 Nov 2026 (report, myth, packing, route, quiz) ----
+
+def test_the_field_report_stamps_each_shot_with_its_own_capture_date_never_today():
+    from studio.staging import capture_day, date_mark, mark_kind
+
+    assert mark_kind({"recipe": "report"}) == "date"
+    assert mark_kind({"recipe": "quiz", "look": "split"}) == "season"  # which-one keeps the split's season chips
+    assert date_mark("day", "2026-11-28T23:30:00Z") == ("11/29 朝", "29 Nov, morning")  # 08:30 JST the next day
+    assert date_mark("night", "2026-11-29T12:00:00Z") == ("11/29 夜", "29 Nov, night")
+    assert mark_for("date", "dusk", "autumn", "2026-10-31T16:40:00") == ("10/31 夕", "31 Oct, dusk")
+    assert date_mark("day", None) is None and mark_for("date", "day", None, None) is None  # no capture time: no stamp
+    assert capture_day("2026-11-28T23:30:00Z") == "2026-11-29" and capture_day(None) is None
+    for ja, en in [date_mark("day", "2026-11-28T23:30:00Z"), date_mark(None, "2026-01-02T10:00:00+09:00")]:
+        assert problems(ja) == [] and problems(en) == []
+        assert "今日" not in ja and "today" not in en.lower()
+
+
+def test_the_field_report_runs_in_the_order_it_was_filmed():
+    from studio.staging import clock_order
+
+    at = ["2026-11-29T09:00:00Z", "2026-11-28T22:10:00Z", None, "2026-11-29T01:00:00+09:00", "2026-11-29T04:00:00Z"]
+    chosen = [{"n": n, "cand": {"captured": c}} for n, c in enumerate(at)]
+    # by the moment in Japan time (22:10Z on the 28th is 07:10 on the 29th); a shot with no capture time goes last
+    assert [c["n"] for c in clock_order(chosen)] == [3, 1, 4, 0, 2]
+
+
+def test_the_myth_strike_lands_on_the_headline_before_it_leaves():
+    from studio.staging import STRIKE_SEC, strike_at
+
+    assert STRIKE_SEC == 2.5
+    assert strike_at({"startSec": 0.0, "endSec": 3.4}) == 2.5
+    assert strike_at({"startSec": 0.0, "endSec": 2.0}) == 1.2  # a short headline: struck 0.8 s before it goes
+    assert strike_at({"startSec": 0.5, "endSec": 0.9}) == 0.5
+
+
+def _rows(spec):
+    """Fake library rows for _pick_shots: {slot: [(file, capture time), ...]}."""
+    out = {}
+    for slot, clips in spec.items():
+        out[slot] = [{"id": f, "file": f, "path": f"C:/media/{f}", "kind": "video", "duration": 12.0, "captured": at, "match": 0.3 - k * 0.01,
+                      "usedIn": [], "top": [], "season": "autumn", "tod": "day", "aesthetic": None} for k, (f, at) in enumerate(clips)]
+    return out
+
+
+def _pick(monkeypatch, spec, rhythm, same_day=True):
+    import studio.assemble as A
+
+    rows = _rows(spec)
+    monkeypatch.setattr(A, "items", lambda slot, filters, limit=80: [dict(r) for r in rows.get(slot, [])])
+    monkeypatch.setattr(A, "can_use", lambda p, allow_faces=False: True)
+    theme = {"slots": list(spec), "beats": KUMO_BEATS, "cues": []}
+    chosen, trace, _ = A._pick_shots(theme, rhythm, False, None, random.Random(1), 0, {}, "date", same_day=same_day)
+    return chosen, trace
+
+
+def test_a_field_report_keeps_its_picks_to_one_capture_day(monkeypatch):
+    import studio.assemble as A
+
+    day1, day2 = "2026-11-20T{:02d}:00:00+09:00", "2026-11-22T{:02d}:00:00+09:00"
+    spec = {f"slot {k}": [(f"b{k}.mp4", day2.format(8 + k)), (f"a{k}.mp4", day1.format(8 + k))] for k in range(6)}
+    spec["slot 5"] = [("b5.mp4", day2.format(13))]  # the 22nd answers all six search lines, the 20th five
+    chosen, trace = _pick(monkeypatch, spec, A.REPORT_RHYTHM)
+    assert len(chosen) == len(A.REPORT_RHYTHM)
+    assert {c["cand"]["file"][0] for c in chosen} == {"b"}  # every shot from the 22nd
+    assert all(step.get("day") == "2026-11-22" for step in trace)
+    assert [c["mark"][0] for c in chosen][:2] == ["11/22 朝", "11/22 朝"]
+
+
+def test_a_field_report_falls_back_to_any_day_when_no_day_has_enough(monkeypatch):
+    import studio.assemble as A
+
+    spec = {f"slot {k}": [(f"c{k}.mp4", f"2026-11-{10 + k:02d}T09:00:00+09:00")] for k in range(5)}  # one clip a day
+    chosen, trace = _pick(monkeypatch, spec, A.REPORT_RHYTHM)
+    assert len(chosen) == 5 and len({c["cand"]["captured"][:10] for c in chosen}) == 5
+    assert not any("day" in step for step in trace)
+    assert A.one_day({"slots": list(spec)}, A.REPORT_RHYTHM, lambda n, s: [])[0] is None  # no footage at all
+
+
+def test_the_sound_plan_hits_the_myth_strike_and_ticks_the_packing_list():
+    from studio import sound
+    from studio.staging import strike_at
+
+    beats = [{"kind": "hook", "ja": "x", "en": "x", "startSec": 0.0, "endSec": 3.4},
+             {"kind": "line", "ja": "y", "en": "y", "startSec": 3.7, "endSec": 7.0},
+             {"kind": "line", "ja": "z", "en": "z", "startSec": 7.3, "endSec": 12.0},
+             {"kind": "end", "ja": "e", "en": "e", "startSec": 12.1, "endSec": 15.0}]
+    myth = sound.sfx_plan({"slug": "t-myth", "recipe": "myth", "beats": beats})
+    hits = [p for p in myth if p["name"] == "hit"]
+    assert [h["at"] for h in hits] == [strike_at(beats[0]), 12.1] and hits[0]["gain"] < hits[1]["gain"]
+    packing = sound.sfx_plan({"slug": "t-pack", "recipe": "packing", "beats": beats})
+    assert [p["at"] for p in packing if p["name"] == "tick"] == [3.85, 7.45]
+    assert not any(p["name"].startswith("whoosh") for p in packing)
+    plain = sound.sfx_plan({"slug": "t-plain", "beats": beats})
+    assert [p["name"] for p in plain].count("hit") == 1 and not any(p["name"] == "tick" for p in plain)
+
+
+def test_the_genre_recipes_are_learned_and_steered_like_the_others():
+    from studio.learn import levels
+
+    assert set(levels("recipe")) >= {"report", "myth", "packing", "route", "quiz", "none"}
+
+
+def test_a_utc_capture_time_is_read_in_the_audience_zone(monkeypatch):
+    """29 Nov 2026: a noon photo imported from Google Photos (03:00Z) was labelled night on a Story sequence frame."""
+    from studio import staging
+
+    monkeypatch.setenv("STUDIO_TZ", "Asia/Tokyo")
+    assert staging._local("2026-11-20T03:00:00Z").hour == 12
+    assert staging.capture_day("2026-11-20T16:30:00Z") == "2026-11-21", "the day follows the zone too"
+    assert staging._local("2026-11-20T08:15:00").hour == 8, "no zone: the camera's own clock"
+    monkeypatch.setenv("STUDIO_TZ", "UTC+3")  # an offset works with or without a time-zone database
+    assert staging._local("2026-11-20T03:00:00Z").hour == 6
+    monkeypatch.delenv("STUDIO_TZ")
+    assert staging._local("2026-11-20T03:00:00Z").hour == 12, "unset: Japan, as before"

@@ -20,17 +20,21 @@ var EXE_KIND = {
   cover: ["image", "#2f4858"], number: ["info", "#b5452a"], tally: ["list", "#8a5a00"], checklist: ["check", "#2e7d32"], nogo: ["x", "#c62828"],
   card: ["camera", "#1d5fc2"], route: ["pin", "#00695c"], pair: ["layers", "#5b4bb5"], thermo: ["snow", "#0277bd"], compare: ["flow", "#6a1b9a"],
   clock: ["clock", "#5d4037"], bars: ["wave", "#ad1457"], icons: ["grid", "#37474f"], steps: ["chev-r", "#7a7a10"], quote: ["chat", "#6d4c41"], end: ["film", "#263238"],
+  capacity: ["users", "#00838f"], elevation: ["chev-u", "#33691e"], plan: ["globe", "#4e6e2e"], myth: ["alert", "#bf360c"], type: ["type", "#283593"],
+  report: ["clapper", "#455a64"], inout: ["home", "#8d6e63"],  // BL-184
 };
 /* Where a scene's words sit: [em per line, most lines] at the smallest size (py/studio/explainer.py SCENES room). */
-var EXE_ROOM = { cover: [13.3, 3], number: [15.6, 2], tally: [15.6, 2], quote: [13.4, 4], end: [16.0, 2] };
+var EXE_ROOM = { cover: [13.3, 3], number: [15.6, 2], tally: [15.6, 2], quote: [13.4, 4], end: [16.0, 2], elevation: [15.6, 2], myth: [17.3, 3], type: [9.0, 3] };
 /* The kind's own fields, in the order the form shows them (the words, ja and en, and the length come first). */
 var EXE_FIELDS = {
   cover: ["src", "kicker", "big", "source", "mascot"], number: ["value", "unit", "decimals", "kicker", "source"], tally: ["count", "kicker", "source"],
   checklist: ["items", "note", "kicker"], nogo: ["items", "note", "kicker"], card: ["src", "label", "kicker"], route: ["from", "to", "via", "kicker"],
   pair: ["left", "right", "kicker"], thermo: ["value", "unit", "label", "compare", "min", "max", "kicker", "source"], compare: ["left", "right", "vs", "kicker", "source"],
   clock: ["hours", "kicker"], bars: ["bars", "unit", "kicker", "source"], icons: ["items", "note", "kicker"], steps: ["steps", "kicker"], quote: ["by"], end: ["src", "lines", "mascot"],
+  capacity: ["value", "of", "icon", "unit", "kicker", "source"], elevation: ["value", "unit", "base", "from", "to", "kicker", "source"], plan: ["pins", "kicker"],
+  myth: ["myth", "fact", "kicker"], type: ["kicker"], report: ["src", "tod", "stamp", "kicker", "source"], inout: ["left", "right", "kicker"],
 };
-var EXE_LIST = { items: { lo: 1, hi: 4 }, steps: { lo: 2, hi: 4 }, hours: { lo: 3, hi: 6 }, bars: { lo: 2, hi: 5 }, lines: { lo: 0, hi: 3 } };
+var EXE_LIST = { items: { lo: 1, hi: 4 }, steps: { lo: 2, hi: 4 }, hours: { lo: 3, hi: 6 }, bars: { lo: 2, hi: 5 }, lines: { lo: 0, hi: 3 }, pins: { lo: 1, hi: 6 } };
 var EXE_NEW = {
   cover: { sec: 4, src: "", kicker: "", ja: "", en: "" }, number: { sec: 5, value: 0, unit: "", ja: "", en: "" }, tally: { sec: 5, count: 5, ja: "", en: "" },
   checklist: { sec: 5, items: [{ ja: "", en: "" }], ja: "", en: "" }, nogo: { sec: 5, items: [{ ja: "", en: "" }], ja: "", en: "" }, card: { sec: 4.5, src: "", ja: "", en: "" },
@@ -40,7 +44,14 @@ var EXE_NEW = {
   bars: { sec: 5.5, bars: [{ value: 1, ja: "", en: "" }, { value: 2, ja: "", en: "" }], ja: "", en: "" },
   icons: { sec: 5.5, items: [{ icon: "tent", ja: "", en: "" }, { icon: "wifi", ja: "", en: "" }, { icon: "fire", ja: "", en: "" }], ja: "", en: "" },
   steps: { sec: 5.5, steps: [{ ja: "", en: "" }, { ja: "", en: "" }], ja: "", en: "" }, quote: { sec: 5, ja: "", en: "", by: "" }, end: { sec: 4.5, src: "", ja: "", en: "", lines: [] },
+  capacity: { sec: 5, value: 5, of: 5, icon: "tent", unit: "", ja: "", en: "" }, elevation: { sec: 5, value: 0, unit: "m", ja: "", en: "" },
+  plan: { sec: 5.5, pins: [{ ja: "", en: "" }, { ja: "", en: "" }], ja: "", en: "" }, myth: { sec: 6, myth: { ja: "", en: "" }, fact: { ja: "", en: "" }, ja: "", en: "" },
+  type: { sec: 4, ja: "", en: "" }, report: { sec: 4.5, src: "", ja: "", en: "" },
+  inout: { sec: 5.5, left: { icon: "star", ja: "", en: "", items: [] }, right: { icon: "kotatsu", ja: "", en: "", items: [] }, ja: "", en: "" },
 };
+/* BL-184: the explainer's look (shared/explainer-skins.json): id, page, ink, accent for each swatch ("tint": the script's accent on cream). */
+var EXE_SKINS = [["paper", "#f3ede1", "#1d1b18", "#c8321f"], ["contour", "#eef1ea", "#2f4a3a", "#c8553d"], ["blueprint", "#1f4e79", "#ffffff", "#ffd166"],
+  ["chalk", "#22302b", "#f2f0e6", "#f4c66b"], ["riso", "#f7f3ea", "#0078bf", "#ff48b0"], ["signboard", "#e7e4dc", "#1c1a14", "#4d6b52"], ["cutout", "tint", "#1f1c18", "#faf8f1"]];
 /* The 16 drawn icons (src/Explainer.tsx), as small line pictures for the picker. */
 var EXE_ICON = {
   tent: "M3 20 12 4l9 16H3zM12 4v16M9 20l3-6 3 6", car: "M3 15l2-5h14l2 5v3H3zM6 18v2M18 18v2M6.5 13.5h2M15.5 13.5h2",
@@ -72,6 +83,10 @@ function exeRoom(kind, path, sc = {}) {
   const f = path.split(".");
   if (f.length === 1 && f[0] === "ja") return EXE_ROOM[kind] || [17.3, 2];
   const [list, , leaf] = f, n = (sc?.[list] || []).length;
+  if (kind === "plan" && list === "pins") return leaf === "ja" ? [n <= 3 ? 15 : 9.5, 1] : null;
+  if (kind === "myth" && f[1] === "ja") return [17, 2];
+  if (kind === "elevation" && f[1] === "ja") return [f[0] === "from" ? 12 : 14, 1];
+  if (kind === "inout") return f[1] === "ja" ? [10, 2] : f[1] === "items" && f.length === 3 ? [14, 1] : null;
   if (leaf && leaf !== "ja") return null;
   if (list === "lines") return [30, 1];
   if (list === "items") return kind === "icons" ? [n === 4 ? 15 : 9.8, 2] : [18, 1];
@@ -120,8 +135,8 @@ function exeReadLines(doc, facts = null, kindName = (k) => k.toUpperCase()) {
     const extra = [s.kicker, s.big, s.value != null && s.kind !== "compare" ? `${s.value}${s.unit || ""}` : "", s.count != null ? `×${s.count}` : "", pic(s.src)].filter((x) => x !== "" && x != null).map(String);
     const notes = (Array.isArray(s.facts) ? s.facts : []).map((f) => cited.indexOf(f) + 1).filter((n) => n > 0).map((n) => `[${n}]`).join("");
     out.push(`${head} · ${[...extra, words(s)].filter(Boolean).join(" · ")}${notes ? " " + notes : ""}`);
-    for (const list of ["items", "steps", "hours", "bars"]) for (const it of s[list] || []) out.push(`    • ${list === "hours" ? `${it.at} ` : list === "bars" ? `${it.value} ` : ""}${words(it)}`);
-    for (const k of ["from", "to", "left", "right", "label"]) if (s[k] && typeof s[k] === "object") out.push(`    • ${k}: ${s[k].value ? s[k].value + " " : ""}${words(s[k])}`);
+    for (const list of ["items", "steps", "hours", "bars", "pins"]) for (const it of s[list] || []) out.push(`    • ${list === "hours" ? `${it.at} ` : list === "bars" ? `${it.value} ` : ""}${words(it)}`);
+    for (const k of ["from", "to", "left", "right", "label", "myth", "fact"]) if (s[k] && typeof s[k] === "object") out.push(`    • ${k}: ${s[k].value ? s[k].value + " " : ""}${words(s[k])}`);
     for (const l of s.lines || []) out.push(`    • ${l}`);
     if (s.source) out.push(`    (${s.source})`);
   });
@@ -296,7 +311,7 @@ function exPhoneHtml(doc, i) {
   else {
     const [icon, color] = EXE_KIND[s.kind] || ["info", "#555"], lib = exeLib(s.src), a = lib ? exAsset(lib.id) : null;
     const pic = a?.thumbs?.[0] ? `<span class="exmock-pic" style="background-image:url('${thumb(a.thumbs[0], 320)}')"></span>` : "";
-    const list = (s.items || s.steps || s.hours || s.bars || []).slice(0, 6);
+    const list = (s.items || s.steps || s.hours || s.bars || s.pins || []).slice(0, 6);
     body = `<div class="exmock k-${esc(s.kind)}" style="--k:${color}">${pic}
       ${s.kicker ? `<span class="exmock-kick">${esc(s.kicker)}</span>` : ""}
       ${s.big || s.value != null || s.count != null ? `<b class="exmock-big">${esc(s.big || (s.value != null ? `${s.value}${s.unit || ""}` : `×${s.count}`))}</b>` : `<span class="exmock-ico">${ico(icon)}</span>`}
@@ -364,7 +379,7 @@ function exListHtml2(i, name, sc, kind) {
   const row = (it, j) => {
     const p = `${name}.${j}`;
     const fields = name === "lines" ? exInput(i, p, { label: `${j + 1}`, room: exeRoom(kind, p, sc), sc, lang: "ja" })
-      : `${kind === "icons" ? exIconPick(i, `${p}.icon`, it?.icon) : ""}${name === "hours" ? exInput(i, `${p}.at`, { label: tr("exe.f.at"), sc, ph: "07:00" }) : ""}${name === "bars" ? exInput(i, `${p}.value`, { label: tr("exe.f.value"), kind: "number", sc }) : ""}
+      : `${kind === "icons" ? exIconPick(i, `${p}.icon`, it?.icon) : ""}${name === "hours" ? exInput(i, `${p}.at`, { label: tr("exe.f.at"), sc, ph: "07:00" }) : ""}${name === "bars" ? exInput(i, `${p}.value`, { label: tr("exe.f.value"), kind: "number", sc }) : ""}${name === "pins" ? exInput(i, `${p}.x`, { label: tr("sk.f.x"), kind: "number", step: 5, sc, ph: "0-100" }) + exInput(i, `${p}.y`, { label: tr("sk.f.y"), kind: "number", step: 5, sc, ph: "0-100" }) : ""}
         ${exInput(i, `${p}.ja`, { label: tr("exe.f.ja"), room: exeRoom(kind, `${p}.ja`, sc), sc, lang: "ja" })}${exInput(i, `${p}.en`, { label: tr("exe.f.en"), sc, lang: "en" })}`;
     return `<li><span class="exli-n">${j + 1}</span><div class="exli-f l-${name}">${fields}</div><span class="exli-a">${j ? `<button type="button" class="icon sm" data-exlist="${full}" data-op="up" data-j="${j}" aria-label="${esc(tr("exe.up"))}">${ico("chev-u", "sm")}</button>` : ""}<button type="button" class="icon sm" data-exlist="${full}" data-op="del" data-j="${j}" ${list.length <= lim.lo ? "disabled" : ""} aria-label="${esc(tr("exe.remove"))}">${ico("x", "sm")}</button></span></li>`;
   };
@@ -376,6 +391,13 @@ function exObjHtml(i, key, sc, kind) {
   const v = sc[key] || {}, t = tr(`exe.f.${key}`);
   if (kind === "pair") return `<fieldset class="exobj"><legend>${esc(t)}</legend>${v.src != null ? exMediaHtml(i, `${key}.src`, sc) : exIconPick(i, `${key}.icon`, v.icon)}${exWords(i, key, sc, kind, { rowsJa: 1 })}</fieldset>`;
   if (kind === "compare") return `<fieldset class="exobj"><legend>${esc(t)}</legend>${exInput(i, `${key}.value`, { label: tr("exe.f.bigvalue"), sc, ph: "1,444 m" })}${exWords(i, key, sc, kind, { rowsJa: 2 })}</fieldset>`;
+  if (kind === "inout") {
+    const items = Array.isArray(v.items) ? v.items : [], path = `scenes.${i}.${key}.items`;
+    return `<fieldset class="exobj"><legend>${esc(t)}</legend>${v.src != null ? exMediaHtml(i, `${key}.src`, sc) : exIconPick(i, `${key}.icon`, v.icon)}${exWords(i, key, sc, kind, { rowsJa: 2 })}
+      <div class="sk-items"><span class="meta">${esc(tr("sk.f.items"))} ${items.length} / 3</span>${items.map((_, j) => exInput(i, `${key}.items.${j}`, { label: `${j + 1}`, room: exeRoom(kind, `${key}.items.${j}`, sc), sc, lang: "ja" })).join("")}
+      ${items.length < 3 ? `<button type="button" class="sm" data-exlist="${path}" data-op="add">${ico("plus", "sm")}${esc(tr("exe.additem"))}</button>` : ""}${items.length ? `<button type="button" class="sm" data-exlist="${path}" data-op="del" data-j="${items.length - 1}">${ico("x", "sm")}${esc(tr("exe.remove"))}</button>` : ""}</div></fieldset>`;
+  }
+  if (kind === "myth") return `<fieldset class="exobj"><legend>${esc(t)}</legend>${exWords(i, key, sc, kind, { rowsJa: 2 })}</fieldset>`;
   if (key === "compare") return `<fieldset class="exobj"><legend>${esc(t)}</legend>${exInput(i, "compare.value", { label: tr("exe.f.value"), kind: "number", sc })}${exWords(i, "compare.label", sc, kind, { rowsJa: 1 })}</fieldset>`;
   return `<fieldset class="exobj"><legend>${esc(t)}</legend>${exWords(i, key, sc, kind, { rowsJa: 1 })}</fieldset>`;
 }
@@ -398,10 +420,15 @@ function exFormHtml(doc, i) {
   const kind = sc.kind, [icon, color] = EXE_KIND[kind] || ["info", "#555"], m = exeMsgs(EX.res).filter((x) => x.scene === i && !x.field);
   const field = (k) => {
     if (k === "src") return exMediaHtml(i, "src", sc);
-    if (["items", "steps", "hours", "bars", "lines"].includes(k)) return exListHtml2(i, k, sc, kind);
-    if (["from", "to", "left", "right", "label", "compare"].includes(k)) return exObjHtml(i, k, sc, kind);
+    if (["items", "steps", "hours", "bars", "lines", "pins"].includes(k)) return exListHtml2(i, k, sc, kind);
+    if (["from", "to", "left", "right", "label", "compare", "myth", "fact"].includes(k)) return exObjHtml(i, k, sc, kind);
+    if (k === "icon") return `<div class="exfield"><label>${esc(tr("exe.f.icon"))}</label>${exIconPick(i, "icon", sc.icon)}</div>`;
+    if (k === "tod" || k === "stamp") {
+      const opts = k === "tod" ? [["", "sk.tod.auto"], ["morning", "sk.tod.morning"], ["day", "sk.tod.day"], ["dusk", "sk.tod.dusk"], ["night", "sk.tod.night"]] : [["", "sk.stamp.on"], ["false", "sk.stamp.off"]];
+      return `<div class="exfield"><label for="exf-${k}${i}">${esc(tr(`sk.f.${k}`))}</label><select id="exf-${k}${i}" data-exf="scenes.${i}.${k}" data-sel="1">${opts.map(([v, l]) => `<option value="${v}"${String(sc[k] ?? "") === v ? " selected" : ""}>${esc(tr(l))}</option>`).join("")}</select></div>`;
+    }
     if (k === "mascot") return `<div class="exfield"><label for="exf-m${i}">${esc(tr("exe.f.mascot"))}</label><select id="exf-m${i}" data-exf="scenes.${i}.mascot" data-sel="1">${[["", "exe.m.none"], ["true", "exe.m.auto"], ["tl", "exe.m.tl"], ["tr", "exe.m.tr"], ["bl", "exe.m.bl"], ["br", "exe.m.br"]].map(([v, l]) => `<option value="${v}"${String(sc.mascot ?? "") === v ? " selected" : ""}>${esc(tr(l))}</option>`).join("")}</select></div>`;
-    const num = ["value", "decimals", "count", "min", "max"].includes(k) && kind !== "compare";
+    const num = ["value", "decimals", "count", "min", "max", "of", "base"].includes(k) && kind !== "compare";
     return exInput(i, k, { label: tr(`exe.f.${k}`), kind: num ? "number" : "text", step: k === "count" || k === "decimals" ? 1 : 0.1, sc });
   };
   return `<div class="exform" style="--k:${color}">
@@ -414,8 +441,18 @@ function exFormHtml(doc, i) {
     <div class="exgrid">${(EXE_FIELDS[kind] || []).map(field).join("")}</div>
     ${exFactsHtml(i, sc)}</div>`;
 }
+/* The explainer's look (BL-184): Auto (the studio draws the least-seen skin and keeps it; a made draft says which) or one
+   skin named in the script. */
+function exSkinHtml(doc) {
+  const cur = doc?.skin && doc.skin !== "auto" ? doc.skin : "", row = (EX.list?.scripts || []).find((x) => x.slug === EX.sel);
+  const drawn = !cur && row?.skinDrawn && row.skin ? row.skin : "";
+  const chip = (id, label, sw) => `<button type="button" role="radio" aria-checked="${cur === id}" class="sk-chip${cur === id ? " on" : ""}" data-exskin="${id}">${sw}<span>${esc(label)}</span></button>`;
+  return `<div class="sk-row" role="radiogroup" aria-label="${esc(tr("sk.skin"))}" title="${esc(tr("sk.tip"))}"><span class="meta">${esc(tr("sk.skin"))}</span>
+    ${chip("", drawn ? tr("sk.autoNow", { s: tr(`sk.n.${drawn}`) }) : tr("sk.auto"), `<i class="sk-sw auto">${ico("refresh", "sm")}</i>`)}
+    ${EXE_SKINS.map(([id, bg, ink, acc]) => chip(id, tr(`sk.n.${id}`), `<i class="sk-sw" style="background:${bg === "tint" ? `color-mix(in srgb, ${esc(doc?.accent || "#c8321f")} 28%, #f3ede1)` : bg};color:${ink}"><b style="background:${acc}"></b>あ</i>`)).join("")}</div>`;
+}
 function exBoardHtml(doc) {
-  return `${exFilmHtml(doc)}<div class="exscene">${exPhoneHtml(doc, EXE.scene)}${exFormHtml(doc, EXE.scene)}</div>`;
+  return `${exSkinHtml(doc)}${exFilmHtml(doc)}<div class="exscene">${exPhoneHtml(doc, EXE.scene)}${exFormHtml(doc, EXE.scene)}</div>`;
 }
 function exReadHtml(doc) {
   const lines = exeReadLines(doc, EXE.facts?.available ? exFactMap() : null, (k) => tr(`exe.k.${k}`).toUpperCase());
@@ -554,7 +591,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (t.matches?.("[data-exsort]")) { EXE.sort = t.value; renderHome(true); return; }
-  if (t.matches?.("[data-exf][data-sel]")) { const doc = exClone(exDoc()); const v = t.value; exSetPath(doc, t.dataset.exf, v === "" ? undefined : v === "true" ? true : v); exCommit(doc); return; }
+  if (t.matches?.("[data-exf][data-sel]")) { const doc = exClone(exDoc()); const v = t.value; exSetPath(doc, t.dataset.exf, v === "" ? undefined : v === "true" ? true : v === "false" ? false : v); exCommit(doc); return; }
   if (t.matches?.("[data-exf], [data-exclip]") && page === "explainer") renderHome(true);
 });
 async function exPickSearch() {
@@ -573,7 +610,7 @@ function exMarkSel(path) {
   el.dispatchEvent(new Event("input", { bubbles: true })); renderHome(true);
 }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest?.("[data-extab],[data-exst],[data-extopic],[data-exi],[data-exaddkind],[data-exnewkind],[data-exsec],[data-exdup],[data-exdel],[data-exmark],[data-expick],[data-expickid],[data-expickk],[data-expickclose],[data-exicon],[data-exlist],[data-exfactadd],[data-exfactdel],[data-exgo],[data-exv],[data-exformat],[data-excopyread],[data-exsumopen]");
+  const t = e.target.closest?.("[data-extab],[data-exst],[data-extopic],[data-exi],[data-exaddkind],[data-exnewkind],[data-exsec],[data-exdup],[data-exdel],[data-exmark],[data-expick],[data-expickid],[data-expickk],[data-expickclose],[data-exicon],[data-exlist],[data-exfactadd],[data-exfactdel],[data-exgo],[data-exv],[data-exformat],[data-excopyread],[data-exsumopen],[data-exskin]");
   if (!t || page !== "explainer") return;
   const d = t.dataset, doc0 = exDoc();
   if (d.extab) { EXE.tab = d.extab; try { localStorage.setItem("lc.ex.tab", EXE.tab); } catch { /* private window */ } renderHome(true); return; }
@@ -590,6 +627,7 @@ document.addEventListener("click", (e) => {
   if (d.exmark) { exMarkSel(d.exmark); return; }
   if (!doc0) return;
   const doc = exClone(doc0), sc = doc.scenes || (doc.scenes = []);
+  if (d.exskin != null) { if (d.exskin) doc.skin = d.exskin; else delete doc.skin; exCommit(doc); return; }
   if (d.exnewkind) { const at = Math.min(sc.length, EXE.scene + 1); sc.splice(at, 0, { kind: d.exnewkind, ...exClone(EXE_NEW[d.exnewkind]) }); EXE.scene = at; EXE.kindPick = false; EXE.view = "live"; exCommit(doc); return; }
   if (d.exsec != null) { const s = sc[+d.exsec]; s.sec = Math.max(2, Math.min(10, Math.round(((Number(s.sec) || 4) + Number(d.d)) * 2) / 2)); exCommit(doc); return; }
   if (d.exdup != null) { const i = +d.exdup; sc.splice(i + 1, 0, exClone(sc[i])); EXE.scene = i + 1; exCommit(doc); return; }
@@ -606,7 +644,7 @@ document.addEventListener("click", (e) => {
   if (d.exicon) { exSetPath(doc, d.exicon, d.v); exCommit(doc); return; }
   if (d.exlist) {
     const list = exGet(doc, d.exlist) || [], j = +d.j, name = d.exlist.split(".").pop();
-    if (d.op === "add") list.push(name === "lines" ? "" : name === "hours" ? { at: "12:00", ja: "", en: "" } : name === "bars" ? { value: 1, ja: "", en: "" } : (exGet(doc, d.exlist.split(".").slice(0, 2).join("."))?.kind === "icons" ? { icon: "star", ja: "", en: "" } : { ja: "", en: "" }));
+    if (d.op === "add") list.push(name === "lines" || /\.(left|right)\.items$/.test(d.exlist) ? "" : name === "hours" ? { at: "12:00", ja: "", en: "" } : name === "bars" ? { value: 1, ja: "", en: "" } : (exGet(doc, d.exlist.split(".").slice(0, 2).join("."))?.kind === "icons" ? { icon: "star", ja: "", en: "" } : { ja: "", en: "" }));
     else if (d.op === "del") list.splice(j, 1);
     else if (d.op === "up" && j > 0) [list[j - 1], list[j]] = [list[j], list[j - 1]];
     exSetPath(doc, d.exlist, list); exCommit(doc); return;
@@ -639,3 +677,10 @@ document.addEventListener("keydown", (e) => {
   else { EXE.scene = to; EXE.view = ""; EXE.pick = null; renderHome(true); }
   document.getElementById(`exb${EXE.scene}`)?.focus();
 });
+/* BL-184: the newer kinds in the Code tab's help, and their labels: kept under sk.* (01-i18n.js), read here under the
+   editor's exe.k.* / exe.f.* names. */
+EX_KINDS.push(["capacity", "value, of (1-12), icon?, unit?, source?"], ["elevation", "value, unit?, base?, from?: {ja, en}, to?: {ja, en}, source?"],
+  ["plan", "pins: [{ja, en, icon?, x?, y?}] 1-6"], ["myth", "myth: {ja, en}, fact: {ja, en}"], ["type", "ja (one big phrase), en?"],
+  ["report", "src, tod?, stamp?, source?"], ["inout", "left / right: {ja, en, icon | src, items?: [..] up to 3}"],
+  ["(skin)", "paper, contour, blueprint, chalk, riso, signboard, cutout; leave it out for the one seen least lately"]);
+for (const L of Object.keys(I18N)) for (const [k, v] of Object.entries(I18N[L])) { const m = /^sk\.([kf])\.(.+)$/.exec(k); if (m && I18N[L][`exe.${m[1]}.${m[2]}`] == null) I18N[L][`exe.${m[1]}.${m[2]}`] = v; }

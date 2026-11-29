@@ -1,11 +1,13 @@
 /**
  * FILE: src/looks.tsx
  * PURPOSE: The picture looks (film, punch, split, ember, and the cut looks whip, zoom, ridge, slats, iris, jump, mono, pulse, mix) and word recipes (countdown, timeline, pov,
- *          altitude) that Story layers on a reel, so a stockpile of reels does not all look alike.
+ *          altitude, and the genres report, myth, packing, route, quiz) that Story layers on a reel, so a stockpile of reels does not all look alike.
  * OVERVIEW: Looks change the picture: grain and light leaks, punch-in cuts with a speed ramp, paired
  *           split screens, firelight and sparks. Recipes change how the approved words are staged:
  *           a giant countdown number per line, a 朝 昼 夕 夜 rail, a typed POV headline, a counter
- *           that climbs to the altitude line. Every word still comes from the project's beats (the
+ *           that climbs to the altitude line; a capture-date stamp per shot, a checklist that stays, a route line
+ *           drawn over the shots, A/B badges with a neutral reveal (the myth's strike-through is in Story's Hook).
+ *           Every word still comes from the project's beats (the
  *           website SSOT); the only extra text is the theme's guard-checked kicker and the time and
  *           season marks read from each clip's own capture data.
  * DEPENDENCIES: remotion, shared/story-layout.mjs (positions), shared/looks.json (the list)
@@ -17,13 +19,14 @@
 import React from "react";
 import { AbsoluteFill, Audio, Easing, Freeze, OffthreadVideo, Sequence, interpolate, random, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { CameraMotionBlur } from "@remotion/motion-blur";
-import { chipBoxes, kickerBox, meterBox, numeralBox, railBox, storyLayout } from "../shared/story-layout.mjs";
-import { LOOP_FRAMES, headlineAlpha, parseMeter, splitGroups } from "../shared/looks.mjs";
+import { evolvePath, getLength, getPointAtLength } from "@remotion/paths";
+import { abBoxes, checklistBox, chipBoxes, kickerBox, meterBox, numeralBox, railBox, revealBox, routeBand, stampBoxes, storyLayout } from "../shared/story-layout.mjs";
+import { LOOP_FRAMES, checklistAt, headlineAlpha, parseMeter, quizReveal, routePath, routePoints, splitGroups, strikeAt } from "../shared/looks.mjs";
 
-export { parseMeter, splitGroups };
+export { parseMeter, splitGroups, strikeAt };
 
 export type Look = "film" | "punch" | "split" | "ember" | "whip" | "zoom" | "ridge" | "slats" | "iris" | "jump" | "mono" | "pulse" | "mix" | "spin" | "cube" | "glitch" | "burn" | "bars" | "window" | "print" | "steps" | "hold" | "mirror" | "impact" | "letters";
-export type Recipe = "countdown" | "timeline" | "pov" | "altitude";
+export type Recipe = "countdown" | "timeline" | "pov" | "altitude" | "report" | "myth" | "packing" | "route" | "quiz";
 export type Kicker = { ja: string; en: string };
 
 const PAPER = "#faf8f1";
@@ -909,6 +912,197 @@ export const Meter: React.FC<{ beat: Beat }> = ({ beat }) => {
       </div>
       <div style={{ fontFamily: "Cormorant", fontStyle: "italic", fontWeight: 500, fontSize: B.en, lineHeight: 1.3, opacity: whole ? 1 : interpolate(frame, [t1 - 6, t1 + 8], [0, 1], CLAMP) }}>{beat.en}</div>
     </div>
+    </>
+  );
+};
+
+/* ---------------------------------------------------------------- the genre recipes of 29 Nov 2026 */
+
+/**
+ * Field report: each shot's capture stamp ("撮影 11/29 朝", from its own capture data), the reel's kicker. It sits in
+ * the kicker's place with the headline and in a corner free of the lines after it (stampBoxes), and presses in
+ * on each cut. Gone under the end card; nothing on a shot without a capture time.
+ */
+export const DateStamp: React.FC<{ shots: Shot[]; beats: Beat[]; style: Style }> = ({ shots, beats, style }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const hook = beats.find((b) => b.kind === "hook");
+  const end = beats.find((b) => b.kind === "end");
+  const cuts = cutFrames(shots, fps);
+  const cur = Math.max(0, cuts.filter((c) => c <= frame).length - 1);
+  const shot = shots[cur];
+  const endAt = (end ? end.startSec : 99) * fps;
+  if (!shot?.label || frame >= endAt) return null;
+  const L = storyLayout(width, height, hook ? hook.ja.split("\n") : undefined, style);
+  const S = stampBoxes(L);
+  const B = hook && frame < hook.endSec * fps ? S.hook : S.lines;
+  const since = frame - cuts[cur];
+  const press = cur === 0 ? 1 : interpolate(since, [0, 7], [0, 1], { ...CLAMP, easing: OUT });
+  const alpha = Math.min(press, interpolate(frame, [endAt - 8, endAt], [1, 0], CLAMP));
+  return (
+    <>
+    <Pool x={B.x} y={B.y} w={B.w * 0.8} h={B.h} alpha={alpha} strength={0.45} />
+    <div style={{ position: "absolute", left: B.x, top: B.y, width: B.w, height: B.h, color: PAPER, textShadow: SHADOW, opacity: alpha, transform: `scale(${1.08 - 0.08 * press})`, transformOrigin: "0 50%" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <div style={{ width: 44, height: 4, background: MOSS, boxShadow: "0 0 0 1px rgba(250,248,241,0.7)" }} />
+        <div style={{ fontFamily: "Shippori Mincho", fontWeight: 700, fontSize: B.font, letterSpacing: "0.12em", lineHeight: 1.35, whiteSpace: "nowrap" }}>
+          <span style={{ fontWeight: 500, opacity: 0.85, marginRight: "0.5em" }}>撮影</span>{shot.label}
+        </div>
+      </div>
+      {shot.labelEn ? <div style={{ fontFamily: "Cormorant", fontStyle: "italic", fontWeight: 500, fontSize: B.enFont, lineHeight: 1.3, marginLeft: 60 }}>filmed {shot.labelEn}</div> : null}
+    </div>
+    </>
+  );
+};
+
+/**
+ * Packing list: the lines become a checklist that stays on screen. Each line arrives as a row and its box is ticked
+ * (one tick per cut, the line's cue); the rows before it stay, a little quieter. Gone under the end card.
+ */
+export const Checklist: React.FC<{ beats: Beat[]; style: Style }> = ({ beats, style }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const items = beats.filter((b) => b.kind === "line");
+  const end = beats.find((b) => b.kind === "end");
+  const t = frame / fps;
+  const shown = checklistAt(beats, t);
+  if (!items.length || !shown.length) return null;
+  const L = storyLayout(width, height, undefined, style);
+  const C = checklistBox(L, items.map((b) => b.ja));
+  const endAt = (end ? end.startSec : 99) * fps;
+  const out = interpolate(frame, [endAt - 8, endAt], [1, 0], CLAMP);
+  const last = shown[shown.length - 1];
+  return (
+    <>
+    <Pool x={C.x} y={C.y} w={C.w * 0.85} h={C.h} alpha={out} strength={0.5} />
+    <div style={{ position: "absolute", left: C.x, top: C.y, width: C.w, height: C.h, color: PAPER, textShadow: SHADOW, opacity: out }}>
+      {items.map((b, k) => {
+        const on = shown.includes(b);
+        const at = b.startSec * fps;
+        const a = on ? interpolate(frame, [at, at + 8], [0, 1], { ...CLAMP, easing: OUT }) : 0;
+        const tick = on ? interpolate(frame, [at + 5, at + 13], [0, 1], { ...CLAMP, easing: OUT }) : 0;
+        return (
+          <div key={k} style={{ display: "flex", alignItems: "flex-start", gap: Math.round(C.font * 0.5), marginBottom: C.font * 0.42, opacity: a * (b === last ? 1 : 0.8), transform: `translateY(${(1 - a) * 18}px)`, visibility: on ? "visible" : "hidden" }}>
+            <div style={{ position: "relative", flex: "none", width: C.tick, height: C.tick, marginTop: C.font * 0.14, border: `4px solid ${PAPER}`, borderRadius: 6, boxShadow: "0 1px 8px rgba(0,0,0,0.5)", boxSizing: "border-box" }}>
+              <svg viewBox="0 0 24 24" style={{ position: "absolute", inset: -4, width: C.tick, height: C.tick, transform: `scale(${0.4 + 0.6 * tick})`, opacity: tick, overflow: "visible" }}>
+                <path d="M4.5 12.5 L10 18 L20 5" fill="none" stroke={PAPER} strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <div>
+              <div style={{ fontFamily: "Shippori Mincho", fontWeight: 700, fontSize: C.font, lineHeight: 1.32, letterSpacing: "0.04em", whiteSpace: "pre-line" }}>{C.flat[k] ? b.ja.replace(/\n/g, "") : b.ja}</div>
+              {C.en ? <div style={{ fontFamily: "Cormorant", fontStyle: "italic", fontWeight: 500, fontSize: C.enFont, lineHeight: 1.3, opacity: 0.92 }}>{b.en}</div> : null}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+    </>
+  );
+};
+
+/**
+ * Route in: a route line draws itself up the frame over the shots, from the first frame to the end card, in the band
+ * the lines leave free (routeBand), its head a moss dot, a pin where it arrives. A drawing, not a map (no distance or time). The headline is the altitude counter
+ * (Meter) when it carries the approved number.
+ */
+export const RouteLine: React.FC<{ shots: Shot[]; beats: Beat[]; style: Style }> = ({ shots, beats, style }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const end = beats.find((b) => b.kind === "end");
+  const total = shots.reduce((a, s) => a + Math.round(s.durationSec * fps), 0);
+  const endAt = end ? end.startSec * fps : total;
+  const d = React.useMemo(() => routePath(routePoints(routeBand(storyLayout(width, height, undefined, style)), shots[0]?.src ?? "")), [width, height, style, shots]);
+  const len = React.useMemo(() => getLength(d), [d]);
+  const p = interpolate(frame, [4, Math.max(5, endAt - 6)], [0, 1], { ...CLAMP, easing: Easing.inOut(Easing.quad) });
+  const alpha = interpolate(frame, [0, 6], [0, 1], CLAMP) * interpolate(frame, [endAt - 2, endAt + 10], [1, 0], CLAMP);
+  if (alpha <= 0) return null;
+  const draw = evolvePath(p, d);
+  const head = getPointAtLength(d, Math.max(0.01, len * p)) ?? { x: 0, y: 0 };
+  const start = getPointAtLength(d, 0) ?? head;
+  const arrive = interpolate(p, [0.94, 1], [0, 1], CLAMP);
+  return (
+    <AbsoluteFill style={{ opacity: alpha, pointerEvents: "none" }}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
+        <path d={d} fill="none" stroke="rgba(0,0,0,0.38)" strokeWidth={18} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={draw.strokeDasharray} strokeDashoffset={draw.strokeDashoffset} />
+        <path d={d} fill="none" stroke={PAPER} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={draw.strokeDasharray} strokeDashoffset={draw.strokeDashoffset} />
+        <circle cx={start.x} cy={start.y} r={11} fill={PAPER} stroke="rgba(0,0,0,0.4)" strokeWidth={3} />
+      </svg>
+      <div style={{ position: "absolute", left: head.x - 17, top: head.y - 17, width: 34, height: 34, borderRadius: 17, background: MOSS, border: `4px solid ${PAPER}`, boxShadow: "0 0 14px rgba(0,0,0,0.55)", boxSizing: "border-box" }} />
+      <div style={{ position: "absolute", left: head.x - 4, top: head.y - 74, width: 8, height: 60, background: PAPER, boxShadow: SHADOW, transformOrigin: "50% 100%", transform: `scaleY(${arrive})` }}>
+        <div style={{ position: "absolute", left: 8, top: 0, width: 40, height: 28, background: MOSS, border: `3px solid ${PAPER}`, boxSizing: "border-box", transformOrigin: "0 50%", transform: `scaleX(${arrive})` }} />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/** One A or B badge: a paper ring with the letter, ticked in the reveal. */
+const Badge: React.FC<{ box: { x: number; y: number; w: number; h: number }; letter: string; alpha: number; tick: number }> = ({ box, letter, alpha, tick }) => (
+  <>
+  <Pool x={box.x} y={box.y} w={box.w} h={box.h} alpha={alpha} strength={0.45} />
+  <div style={{ position: "absolute", left: box.x, top: box.y, width: box.w, height: box.h, borderRadius: box.w / 2, border: `4px solid ${PAPER}`, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", color: PAPER, textShadow: SHADOW, boxShadow: "0 2px 14px rgba(0,0,0,0.45)", opacity: alpha, background: `rgba(77,107,82,${0.55 * tick})` }}>
+    <div style={{ fontFamily: "Cormorant", fontStyle: "italic", fontWeight: 600, fontSize: box.h * 0.66, lineHeight: 1, marginTop: -box.h * 0.06 }}>{letter}</div>
+    <svg viewBox="0 0 24 24" style={{ position: "absolute", right: -box.w * 0.18, bottom: -box.h * 0.12, width: box.w * 0.5, height: box.w * 0.5, transform: `scale(${tick})`, opacity: tick, overflow: "visible" }}>
+      <circle cx={12} cy={12} r={11} fill={PAPER} />
+      <path d="M6.5 12.5 L10.5 16.5 L18 8" fill="none" stroke={MOSS} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  </div>
+  </>
+);
+
+/**
+ * Which one?: with the split look, an A badge on one half and B on the other for every pair; without it, A and B on
+ * alternate shots. The reveal (quizReveal: the last REVEAL_SEC before the end card) is neutral: both badges are
+ * ticked and an "A ＆ B" medallion settles on the divider. No winner, no words of its own.
+ */
+export const QuizMarks: React.FC<{ shots: Shot[]; beats: Beat[]; look?: Look | null; fade: number }> = ({ shots, beats, look, fade }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const L = storyLayout(width, height);
+  const ab = abBoxes(L, width, height);
+  const frames = shots.map((s) => Math.round(s.durationSec * fps));
+  const total = frames.reduce((a, f) => a + f, 0);
+  const reveal = quizReveal(beats, total / fps);
+  const r0 = reveal.from * fps;
+  const r1 = reveal.to * fps;
+  const tick = interpolate(frame, [r0, r0 + 10], [0, 1], { ...CLAMP, easing: OUT });
+  const medal = interpolate(frame, [r0 + 4, r0 + 16], [0, 1], { ...CLAMP, easing: OUT }) * interpolate(frame, [r1 - 6, r1], [1, 0], CLAMP);
+  // The badges per pair (split) or per shot: [from, to) frames and which letters show.
+  const spans: { from: number; to: number; letters: string[] }[] = [];
+  if (look === "split") {
+    let from = 0;
+    splitGroups(shots.length).forEach((g, k) => {
+      const len = g.reduce((a, i) => a + frames[i], 0) + (k === 0 ? 0 : fade);
+      const start = k === 0 ? 0 : from - fade;
+      from = start + len;
+      if (g.length === 2) spans.push({ from: start, to: start + len, letters: ["A", "B"] });
+    });
+  } else {
+    cutFrames(shots, fps).forEach((c, i) => {
+      if (i < shots.length - 1) spans.push({ from: c, to: c + frames[i], letters: [i % 2 ? "B" : "A"] });
+    });
+  }
+  const span = spans.find((s) => frame >= s.from && frame < s.to);
+  const R = revealBox(L, width, height);
+  return (
+    <>
+      {span ? span.letters.map((letter, k) => {
+        const a = interpolate(frame, [span.from + 10, span.from + 20], [0, 1], CLAMP) * interpolate(frame, [span.to - 6, span.to], [1, 0], CLAMP);
+        return <Badge key={letter} box={ab[look === "split" ? k : 0]} letter={letter} alpha={a} tick={tick} />;
+      }) : null}
+      {medal > 0 ? (
+        <>
+        <Pool x={R.x} y={R.y} w={R.w} h={R.h} alpha={medal} strength={0.5} />
+        <div style={{ position: "absolute", left: R.x, top: R.y, width: R.w, height: R.h, borderRadius: R.h / 2, background: "rgba(20,22,15,0.55)", border: `4px solid ${PAPER}`, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", gap: R.h * 0.16, color: PAPER, textShadow: SHADOW, opacity: medal, transform: `scale(${0.85 + 0.15 * medal})`, boxShadow: "0 6px 30px rgba(0,0,0,0.5)" }}>
+          <div style={{ fontFamily: "Cormorant", fontStyle: "italic", fontWeight: 600, fontSize: R.h * 0.62, lineHeight: 1 }}>A</div>
+          <div style={{ fontFamily: "Cormorant", fontStyle: "italic", fontWeight: 500, fontSize: R.h * 0.42, lineHeight: 1, opacity: 0.85 }}>&amp;</div>
+          <div style={{ fontFamily: "Cormorant", fontStyle: "italic", fontWeight: 600, fontSize: R.h * 0.62, lineHeight: 1 }}>B</div>
+          <svg viewBox="0 0 24 24" style={{ width: R.h * 0.42, height: R.h * 0.42, marginLeft: R.h * 0.04, overflow: "visible" }}>
+            <circle cx={12} cy={12} r={11} fill={PAPER} />
+            <path d="M6.5 12.5 L10.5 16.5 L18 8" fill="none" stroke={MOSS} strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </div>
+        </>
+      ) : null}
     </>
   );
 };

@@ -19,7 +19,10 @@ DEPENDENCIES: studio.reels (CHANNELS, DRAFTS, file_prefix, covers, verify), stud
               credits), studio.remotion, studio.guard, studio.projects, studio.db, ffmpeg, Pillow
 USAGE: python -m studio explainer check FILE... | add PATH [--render] [--queue URL] | build SLUG | sheet FILE|SLUG | list |
        facts [--check] | approve-checked [--dry]
-NOTES: The script format is docs/user-guide.md "Explainers" and SCENES below; a scene kind added to src/Explainer.tsx is
+NOTES: Skins (BL-184): a script may name "skin" (SKINS, shared/explainer-skins.json); without one, draft() draws the
+       skin seen least around now (pick_skin: studio.novelty exposure kind "skin", a seeded draw among near-ties) and
+       keeps it on the project (skin, skinDrawn), so a new render looks the same; stage() passes it to the composition.
+       The script format is docs/user-guide.md "Explainers" and SCENES below; a scene kind added to src/Explainer.tsx is
        added here too (test_explainer.py checks both lists agree). Only approved explainers are posted, as every reel
        (publish.assert_approved reads the same drafts row). Approving stays with a person unless they turn on Runs by
        itself › "Approve explainers that pass the fact check" (studio.live "explainers.approve", off by default): then
@@ -49,10 +52,16 @@ SECONDS = (15, 60)  # the whole film: long enough to explain, short enough for S
 SCENE_SEC = (2.0, 10.0)
 PERSON_MAX = 0.05  # the library's person score at or over this, or any face: said as a warning, never a block
 # Picture sizes the composition shows each field at (cover and end fill the screen; a card is 4:3; a pair photo 2.2:1).
-SHAPES = {"full": (1080, 1920), "card": (1440, 1080), "pair": (1440, 648)}
+SHAPES = {"full": (1080, 1920), "card": (1440, 1080), "pair": (1440, 648), "half": (800, 1000)}  # half: one side of an inout split
 ICONS = ("tent", "car", "kotatsu", "laptop", "wifi", "shower", "fire", "star", "snowflake", "mountain", "mug", "sun", "moon",
          "toilet", "dumbbell", "parking")
 MASCOT = (True, False, "tl", "tr", "bl", "br")
+TOD = ("morning", "day", "dusk", "night")  # a report scene's 朝 昼 夕 夜 mark
+# Visual styles (BL-184): shared/explainer-skins.json, drawn by src/Explainer.tsx. A script names one ("skin"), or the
+# studio draws the least-seen one around now (pick_skin), so explainers seen in the same weeks do not look alike.
+SKIN_TABLE: dict = json.loads((ROOT / "shared" / "explainer-skins.json").read_text(encoding="utf-8"))
+SKINS: tuple[str, ...] = tuple(SKIN_TABLE["skins"])
+SKIN_TIE = 0.25  # exposures this close to the least-seen skin's count as a tie: the seeded draw picks among them
 
 # Every scene kind: its required fields, its list (name, fewest, most) and where its words sit on the page.
 # room = (em per written line, most lines) for the headline at its smallest size (src/Explainer.tsx fitSize: 72 %).
@@ -72,6 +81,14 @@ SCENES: dict[str, dict] = {
     "icons": {"need": ("items",), "list": ("items", 3, 6), "room": (17.3, 2)},
     "steps": {"need": ("steps",), "list": ("steps", 2, 4), "room": (17.3, 2)},
     "quote": {"need": (), "room": (13.4, 4)},
+    # BL-184: seven more (research 29 Nov §4c). Every number they show is checked against the cited facts (studio.facts).
+    "capacity": {"need": ("value", "of"), "room": (17.3, 2)},  # `of` slots fill one by one with a drawn icon, `value` of them
+    "elevation": {"need": ("value",), "room": (15.6, 2)},  # a profile line climbs; a marker lands on the value
+    "plan": {"need": ("pins",), "list": ("pins", 1, 6), "room": (17.3, 2)},  # a drawn site plan, numbered pins, a key under it
+    "myth": {"need": ("myth", "fact"), "room": (17.3, 3)},  # the myth struck through, the fact stamped under it
+    "type": {"need": (), "room": (9.0, 3)},  # kinetic type only: one big phrase, its weight animates in
+    "report": {"need": ("src",), "media": {"src": "full"}, "room": (17.3, 2)},  # footage, its capture date, 朝昼夕夜 from the library
+    "inout": {"need": ("left", "right"), "room": (17.3, 2)},  # a split: outside | inside, a photo or a drawn icon each side
     "end": {"need": ("src",), "media": {"src": "full"}, "room": (16.0, 2)},
 }
 # Networks an explainer goes to: every network that takes a 9:16 file, and Bluesky (it shows vertical video too).
@@ -107,10 +124,10 @@ def _words(x) -> bool:
 def _media_fields(scene: dict) -> list[tuple[str, str, str]]:
     """(label, ref, shape) for every picture a scene asks for."""
     out = [(k, scene.get(k), shape) for k, shape in (SCENES.get(scene.get("kind"), {}).get("media") or {}).items()]
-    if scene.get("kind") == "pair":
+    if scene.get("kind") in ("pair", "inout"):
         for side in ("left", "right"):
             if isinstance(scene.get(side), dict) and scene[side].get("src"):
-                out.append((f"{side}.src", scene[side]["src"], "pair"))
+                out.append((f"{side}.src", scene[side]["src"], "pair" if scene["kind"] == "pair" else "half"))
     return out
 
 
@@ -124,8 +141,8 @@ def lib_rows(ids) -> dict[int, dict]:
     out: dict[int, dict] = {}
     with connect() as con:
         have_lib = bool(con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='library'").fetchone())
-        q = ("SELECT a.id, a.path, a.kind, a.duration, a.width, a.height" + (", l.person, l.faces FROM assets a LEFT JOIN library l ON l.asset_id = a.id"
-             if have_lib else ", NULL AS person, NULL AS faces FROM assets a") + f" WHERE a.id IN ({','.join('?' * len(ids))})")
+        q = ("SELECT a.id, a.path, a.kind, a.duration, a.width, a.height, a.captured_at" + (", l.person, l.faces, l.tod FROM assets a LEFT JOIN library l ON l.asset_id = a.id"
+             if have_lib else ", NULL AS person, NULL AS faces, NULL AS tod FROM assets a") + f" WHERE a.id IN ({','.join('?' * len(ids))})")
         for r in con.execute(q, ids):
             out[int(r["id"])] = dict(r)
     return out
@@ -157,10 +174,12 @@ def _texts(script: dict) -> list[tuple[str, str]]:
                     add(f"{where}.label", v["label"])
         for k in ("ja", "en", "kicker", "big", "source", "note", "via", "by", "unit"):
             add(k, s.get(k))
-        for k in ("label", "from", "to", "left", "right", "compare"):
+        for k in ("label", "from", "to", "left", "right", "compare", "myth", "fact"):
             if isinstance(s.get(k), dict):
                 add(k, s[k])
-        for k in ("items", "hours", "bars", "steps"):
+                for j, line in enumerate(s[k].get("items") or []):
+                    add(f"{k}.items[{j + 1}]", line)
+        for k in ("items", "hours", "bars", "steps", "pins"):
             for j, it in enumerate(s.get(k) or []):
                 add(f"{k}[{j + 1}]", it)
         for j, line in enumerate(s.get("lines") or []):
@@ -204,6 +223,8 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
         errors.append(f"title: {len(script['title'])} characters; YouTube takes at most 100")
     if script.get("accent") is not None and not HEX.match(str(script["accent"])):
         errors.append('accent: a colour like "#c8321f"')
+    if script.get("skin") not in (None, "", "auto") and script.get("skin") not in SKINS:
+        errors.append(f'skin: one of {", ".join(SKINS)}, or leave it out (the studio picks the one seen least lately)')
     tags = script.get("tags", [])
     if not isinstance(tags, list) or not all(isinstance(t, str) and t.strip() for t in tags):
         errors.append('tags: a list of words, e.g. ["冬キャンプ", "群馬"]')
@@ -428,6 +449,85 @@ def _check_kind(at: str, kind: str, s: dict, errors: list[str], warnings: list[s
                 _room(f"{at} steps[{j + 1}]", st["ja"], 19.0, 2, errors)
     if kind == "quote" and isinstance(s.get("by"), str) and len(s["by"]) > 40:
         errors.append(f"{at} by: {len(s['by'])} characters; keep the attribution under 40")
+    if kind == "capacity":
+        of, val = s.get("of"), s.get("value")
+        if not (isinstance(of, int) and not isinstance(of, bool) and 1 <= of <= 12):
+            errors.append(f"{at}: of must be a whole number, 1 to 12 (the slots drawn)")
+        elif not (isinstance(val, int) and not isinstance(val, bool) and 0 <= val <= of):
+            errors.append(f"{at}: value must be a whole number, 0 to {of} (the slots filled)")
+        if s.get("icon") is not None and s["icon"] not in ICONS:
+            errors.append(f"{at}: icon is one of {', '.join(ICONS)}")
+        if isinstance(s.get("unit"), str) and text_em(s["unit"]) > 3:
+            errors.append(f"{at} unit: 「{s['unit']}」 is too wide beside the count; at most about 3 characters")
+    if kind == "elevation":
+        if not num(s.get("value")):
+            errors.append(f"{at}: value must be a number (the height)")
+        if s.get("base") is not None and not num(s["base"]):
+            errors.append(f"{at}: base must be a number (where the line starts)")
+        elif num(s.get("base")) and num(s.get("value")) and s["base"] >= s["value"]:
+            errors.append(f"{at}: base must be under value; the line climbs to the value")
+        for k, room in (("from", 12.0), ("to", 14.0)):
+            if s.get(k) is not None and not _words(s[k]):
+                errors.append(f"{at} {k}: needs ja (and en)")
+            elif _words(s.get(k)):
+                _room(f"{at} {k}", s[k]["ja"], room, 1, errors)
+        shown = f"{s['value']:,}" if num(s.get("value")) else ""
+        if text_em(shown + str(s.get("unit") or "m")) > 9:
+            errors.append(f"{at}: 「{shown}{s.get('unit') or 'm'}」 is too wide to read big; at most about 8 characters")
+    if kind == "plan":
+        pins = s.get("pins") or []
+        room = 15.0 if len(pins) <= 3 else 9.5
+        for j, pin in enumerate(pins):
+            if not _words(pin):
+                errors.append(f'{at} pins[{j + 1}]: {{"ja": ..., "en": ..., "icon"?: one of {", ".join(ICONS[:4])}…, "x"?: 0-100, "y"?: 0-100}}')
+                continue
+            _room(f"{at} pins[{j + 1}]", pin["ja"], room, 1, errors)
+            if pin.get("icon") is not None and pin["icon"] not in ICONS:
+                errors.append(f"{at} pins[{j + 1}]: icon is one of {', '.join(ICONS)}")
+            xy = [pin.get("x"), pin.get("y")]
+            if any(v is not None for v in xy) and not all(num(v) and 0 <= v <= 100 for v in xy):
+                errors.append(f"{at} pins[{j + 1}]: x and y together, each 0 to 100 (per cent across and down the plan), or neither")
+            if isinstance(pin.get("en"), str) and len(pin["en"]) > (40 if len(pins) <= 3 else 22):
+                warnings.append(f"{at} pins[{j + 1}] en: {len(pin['en'])} characters; the end may be cut off past about {40 if len(pins) <= 3 else 22}")
+    if kind == "myth":
+        for k in ("myth", "fact"):
+            v = s.get(k)
+            if v is None:
+                continue
+            if not _words(v):
+                errors.append(f"{at} {k}: needs ja (and en)")
+            else:
+                _room(f"{at} {k}", v["ja"], 17.0, 2, errors)
+                if isinstance(v.get("en"), str) and len(v["en"]) > 80:
+                    errors.append(f"{at} {k}.en: {len(v['en'])} characters; about 70 fit under the Japanese")
+    if kind == "type" and isinstance(s.get("en"), str) and len(s["en"]) > 60:
+        errors.append(f"{at} en: {len(s['en'])} characters; under the big type keep it under 60")
+    if kind == "report":
+        if s.get("tod") is not None and s["tod"] not in TOD:
+            errors.append(f"{at}: tod is one of {', '.join(TOD)} (or leave it out: the library says when the clip was shot)")
+        if s.get("stamp") is not None and not isinstance(s["stamp"], bool):
+            errors.append(f"{at}: stamp is true or false (the capture date in the corner)")
+    if kind == "inout":
+        for k in ("left", "right"):
+            v = s.get(k)
+            if v is None:
+                continue
+            if not _words(v):
+                errors.append(f"{at} {k}: needs ja (and en)")
+                continue
+            if not v.get("src") and v.get("icon") not in ICONS:
+                errors.append(f"{at} {k}: a photo (src) or a drawn icon, one of {', '.join(ICONS)}")
+            _room(f"{at} {k}", v["ja"], 10.0, 2, errors)
+            items = v.get("items")
+            if items is not None and not (isinstance(items, list) and all(isinstance(x, str) for x in items)):
+                errors.append(f"{at} {k}.items: a list of short lines")
+            elif isinstance(items, list):
+                if len(items) > 3:
+                    errors.append(f"{at} {k}.items: {len(items)}; at most 3 fit under each side")
+                for j, line in enumerate(items):
+                    _room(f"{at} {k}.items[{j + 1}]", line, 14.0, 1, errors)
+        if isinstance(s.get("left"), dict) and isinstance(s.get("right"), dict) and bool(s["left"].get("src")) != bool(s["right"].get("src")):
+            errors.append(f"{at}: both sides a photo, or both a drawn icon")
     if kind == "end":
         lines = s.get("lines")
         if lines is not None and not (isinstance(lines, list) and all(isinstance(x, str) for x in lines)):
@@ -461,17 +561,45 @@ def _tags(script: dict) -> list[str]:
     return [t if t.startswith("#") else f"#{t}" for t in dict.fromkeys(str(x).strip() for x in script.get("tags") or [] if str(x).strip())]
 
 
+# ---------- the skin (BL-184) ----------
+def pick_skin(slug: str, led=None) -> str:
+    """The skin people have seen least around now (studio.novelty exposure kind "skin", this explainer left out), drawn
+    with a seed from the slug among the near-ties (within SKIN_TIE), so the same explainer always gets the same answer
+    and explainers drafted together differ."""
+    import random
+
+    from studio import novelty
+
+    led = novelty.ledger(skip=slug) if led is None else led
+    exp = {k: led.exposure("skin", k, without=slug) for k in SKINS}
+    low = min(exp.values())
+    return random.Random(f"skin:{slug}").choice([k for k in SKINS if exp[k] <= low + SKIN_TIE])
+
+
+def skin_of(script: dict, old: dict | None = None, led=None) -> tuple[str, bool]:
+    """(skin, drawn): the script's own skin; else the one drawn for this explainer before (kept, so a new render of the
+    same script looks the same); else a new draw (pick_skin)."""
+    own = script.get("skin")
+    if own in SKINS:
+        return own, False
+    if old and old.get("skinDrawn") and old.get("skin") in SKINS:
+        return old["skin"], True
+    return pick_skin(str(script.get("slug") or ""), led), True
+
+
 # ---------- drafts ----------
-def project_of(script: dict) -> dict:
-    """The reel record an explainer rides the pipeline as (projects/<slug>.json)."""
+def project_of(script: dict, led=None) -> dict:
+    """The reel record an explainer rides the pipeline as (projects/<slug>.json), with its skin (skin_of)."""
     from studio.projects import load
 
     old = load(script["slug"]) or {}
+    skin, drawn = skin_of(script, old if is_explainer(old) else None, led)
     return {
         "slug": script["slug"], "kind": KIND, "theme": KIND, "title_ja": script["title"], "yt_title": script["title"],
         "shots": [], "beats": beats_of(script), "tags": _tags(script), "music": script.get("music", "auto"),
         "posts": {"ja": script["ig"], "en": "", "x": script.get("x") or script["title"]},
         "explainer": script, "made": old.get("made") or {"by": "explainer", "at": datetime.now().astimezone().isoformat(timespec="seconds")},
+        "skin": skin, "skinDrawn": drawn,
     }
 
 
@@ -558,6 +686,7 @@ def scripts() -> list[dict]:
         out.append({"slug": data.get("slug") or f.stem, "file": f.name, "title": data.get("title", ""), "seconds": seconds_of(data),
                     "kinds": [s.get("kind") for s in data.get("scenes") or [] if isinstance(s, dict)],
                     "made": is_explainer(proj), "status": review_status(data.get("slug") or f.stem) if is_explainer(proj) else None,
+                    "skin": (proj or {}).get("skin") if is_explainer(proj) else data.get("skin"), "skinDrawn": bool((proj or {}).get("skinDrawn")),
                     "rendered": (DATA / "renders" / f"story-{data.get('slug') or f.stem}" / "manifest.json").exists()})
     return out
 
@@ -573,6 +702,22 @@ def script_of(slug: str) -> dict | None:
 
 
 # ---------- staging the pictures and the sound ----------
+def report_stamp(row: dict) -> tuple[str | None, str | None]:
+    """A report scene's corner stamp from a library row: ("2026.11.03", "morning"). The date is when the file was
+    captured (a record of the picture, not a claim, so the fact check does not read it); the time of day is the
+    library's own (day, dusk, night: from the picture), a day clip shot before 10:00 is morning."""
+    from studio.staging import _local
+
+    when = _local(row.get("captured_at"))  # a UTC stamp in the audience's zone (STUDIO_TZ), like the reels' date stamp
+    tod = row.get("tod") if row.get("tod") in TOD else None
+    if when and tod in (None, "day") and 4 <= when.hour < 10:
+        tod = "morning"
+    elif when and not tod:
+        tod = "morning" if 4 <= when.hour < 10 else "day" if when.hour < 16 else "dusk" if when.hour < 19 else "night"
+    return (when.strftime("%Y.%m.%d") if when else None), tod
+
+
+
 def _vf(shape: str) -> str:
     w, h = SHAPES[shape]
     return f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"
@@ -652,10 +797,22 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
         else:
             sc[m["field"].split(".")[0]]["src"] = name
     for sc in scenes:
-        if sc.get("kind") == "pair":
+        if sc.get("kind") in ("pair", "inout"):
             for side in ("left", "right"):
                 sc[side].setdefault("icon", "tent" if side == "left" else "kotatsu")
-    props = {"scenes": scenes, "accent": script.get("accent") or "#c8321f", "snow": bool(script.get("snow"))}
+    for m in res["media"]:  # a report says when its clip was shot: the library's capture date and time of day
+        sc, row = scenes[m["scene"]], rows.get(m["id"]) or {}
+        if sc.get("kind") == "report" and m["field"] == "src":
+            stamp, tod = report_stamp(row)
+            if stamp and sc.get("stamp", True):
+                sc["shot"] = stamp
+            if not sc.get("tod") and tod:
+                sc["tod"] = tod
+    from studio.projects import load
+
+    old = load(slug)
+    skin, _ = skin_of(script, old if is_explainer(old) else None)
+    props = {"scenes": scenes, "accent": script.get("accent") or "#c8321f", "snow": bool(script.get("snow")), "skin": skin}
     audio: dict = {}
     if sound:
         track = choose_music({"slug": slug, "theme": KIND, "music": script.get("music", "auto")}, res["seconds"])

@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 33 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 36 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -42,6 +42,7 @@ function fakeStudio() {
     "GET /api/about": () => ({ name: "Lazycow Studio", version: "9.9.9" }),
     "GET /api/config": () => ({ workspace: "Test", audienceTz: "Asia/Tokyo" }),
     "GET /api/overview": () => ({ reels: [reel], library: {}, filmNext: [] }),
+    "GET /api/reels/diverse": () => ({ picked: [{ slug: "fire-1107", fresh: 80, sameness: 0, mmr: 0.56 }], from: 1, k: 3 }),
     "GET /api/drafts": () => [{ slug: "story-fire-1107", status: "approved", faces: 0, consent: 0, notes: "" }],
     "GET /api/job": (q) => (q.get("slug") === "fire-1107" ? job("fire-1107") : { status: "none" }),
     "GET /api/reel": () => ({ slug: "fire-1107", shots: [{ path: "a.mp4" }], words: ["Hello"] }),
@@ -83,6 +84,9 @@ function fakeStudio() {
     "POST /api/comments/check": () => ({ counts: { open: 1, questions: 1 }, networks: { youtube: { ok: true, count: 1 } }, items: [{ id: "youtube:1", network: "youtube", author: "A", text: "Is there Wi-Fi?", kind: "question", topics: ["work"], state: "open", draft: { text: "Fibre, 100 Mbps." } }] }),
     "POST /api/product/kits": (q, b) => ({ name: b.name || "demo-1-0", app: { name: "Demo" }, release: { version: "1.0" }, screens: [{ id: "home" }], recordings: [], warnings: [] }),
     "POST /api/product/render": (q, b) => ({ id: `pv-${b.name}--${b.preset}`, job: { ...job(`pv-${b.name}--${b.preset}`, "queued"), kind: "product" }, plan: { seconds: 20, scenes: 3, warnings: [] } }),
+    "GET /api/themes/presets": () => ({ presets: [{ id: "sound", kind: { en: "Genre: just the sound" }, about: { en: "No music." }, theme: { hook: { en: "Just the sound." } }, make: { music: "off" } }] }),
+    "POST /api/themes/presets/apply": (q, b) => ({ key: b.key || b.id, theme: { title: "Just the sound" }, genre: { preset: b.id, music: "off" } }),
+    "POST /api/stills/make": (q, b) => ({ slug: "stills", kind: "stills", status: "running", pct: 0, label: `${b.n} ${b.format || "carousel"}` }),
     "GET /api/perf/suggest": () => ({ ready: false, measured: 3, needed: 15, note: "Exploring.", suggestions: [{ mode: "explore", look: "punch", recipe: "r", style: "s", length: "short", hour: 19 }] }),
   };
   const server = createServer((req, res) => {
@@ -129,6 +133,7 @@ function client(args, port) {
 const CASES = {
   studio_status: [{}, "GET /api/health"],
   list_reels: [{ status: "approved", limit: 5 }, "GET /api/overview"],
+  pick_diverse_reels: [{ k: 3, status: "approved" }, "GET /api/reels/diverse"],
   reel_details: [{ slug: "fire-1107" }, "GET /api/reel"],
   list_themes: [{}, "GET /api/themes"],
   make_reels: [{ themes: ["fire"], since: "2026-10-01" }, "POST /api/autopilot"],
@@ -160,6 +165,8 @@ const CASES = {
   ai_run: [{ slug: "fire-1107", tools: ["sharpen"], into: "fire-1107-ai" }, "POST /api/ai/run"],
   perf_summary: [{ network: "tiktok" }, "GET /api/perf/summary"],
   perf_suggest: [{ n: 1, seed: 1 }, "GET /api/perf/suggest"],
+  make_photo_posts: [{ storyFormat: "poll", subject: "views" }, "POST /api/stills/make"],
+  add_theme_preset: [{ preset: "sound" }, "POST /api/themes/presets/apply"],
 };
 
 for (const [label, args] of [["server/mcp.mjs", [SERVER]], ["the npm package (lazycow mcp)", [BIN, "mcp"]]]) {

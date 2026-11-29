@@ -43,7 +43,9 @@ document.addEventListener("click", (e) => {
 function mkStoriesHtml(first) {
   mkLoadStories();
   const L = lang === "ja" ? "ja" : "en";
-  const cards = MK.stories === null ? `<span class="skel skel-line" style="width:280px"></span>`
+  const genres = MK.tab === "genres";
+  if (genres) mkLoadGenres();
+  const cards = genres ? mkGenreCards(L) : MK.stories === null ? `<span class="skel skel-line" style="width:280px"></span>`
     : MK.stories.map((s) => {
       const t = s.theme || {}, busy = MK.busy === s.id;
       return `<button type="button" class="mk-sc" data-mkstory="${esc(s.id)}" ${MK.busy ? "disabled" : ""} aria-label="${esc(`${tr("mk.st.use")}: ${s.kind?.[L] || s.id} · ${mkLine(t.hook?.[L], L)}`)}">
@@ -52,11 +54,59 @@ function mkStoriesHtml(first) {
         <span class="mk-sc-a meta">${esc(busy ? tr("mk.st.busy") : s.about?.[L] || "")}</span></button>`;
     }).join("");
   return `<section class="mk-stories${first ? " first" : ""}" aria-label="${esc(tr("mk.st.h"))}">
-    <div class="mk-st-head"><b>${first ? esc(tr("th.none")) + " " : ""}${esc(tr("mk.st.h"))}</b><span class="meta">${esc(tr("mk.st.lead"))}</span>
-      <span class="grow"></span>${first ? `<button type="button" class="chip" data-theme-new="1">${ico("type", "sm")}${esc(tr("mk.st.own"))}</button>`
+    <div class="mk-st-head"><b>${first ? esc(tr("th.none")) + " " : ""}${esc(tr("mk.st.h"))}</b><span class="meta">${esc(tr(genres ? "sf.genreslead" : "mk.st.lead"))}</span>
+      <span class="grow"></span>${mkTabsHtml()}${first ? `<button type="button" class="chip" data-theme-new="1">${ico("type", "sm")}${esc(tr("mk.st.own"))}</button>`
         : `<button type="button" class="chip" data-mkstories="0">${ico("x", "sm")}${esc(tr("mk.st.close"))}</button>`}</div>
     <div class="mk-st-grid">${cards}</div></section>`;
 }
+/* ---------- BL-195: genre presets (shared/genre-presets.json, GET /api/themes/presets) ----------
+   The gallery's second tab: reel shapes any place can use (a common myth, before you come, which one?, just the sound,
+   one take). One press saves one as the project's own theme with what its genre sets on each reel (music off, the
+   one-take cut, a look, a recipe: POST /api/themes/presets/apply), then makes its first reel as a story does. Keys sf.*. */
+MK.tab = "stories"; MK.genres = null; MK.genresP = null;
+function mkLoadGenres() {
+  if (MK.genresP) return MK.genresP;
+  MK.genresP = api("/api/themes/presets").then((v) => { MK.genres = Array.isArray(v?.presets) ? v.presets : []; }, () => { MK.genres = []; })
+    .finally(() => { if (atHome()) renderHome(true); });
+  return MK.genresP;
+}
+const mkTabsHtml = () => `<div class="seg" role="group" aria-label="${esc(tr("sf.tabs"))}">${["stories", "genres"].map((t) =>
+  `<button type="button" class="${MK.tab === t ? "on" : ""}" data-mktab="${t}" aria-pressed="${MK.tab === t}">${esc(tr(`sf.tab.${t}`))}</button>`).join("")}</div>`;
+function mkGenreCards(L) {
+  if (MK.genres === null) return `<span class="skel skel-line" style="width:280px"></span>`;
+  return MK.genres.map((g) => {
+    const t = g.theme || {}, busy = MK.busy === `genre:${g.id}`;
+    return `<button type="button" class="mk-sc" data-mkgenre="${esc(g.id)}" ${MK.busy ? "disabled" : ""} aria-label="${esc(`${tr("sf.use")}: ${g.kind?.[L] || g.id} · ${mkLine(t.hook?.[L], L)}`)}">
+      <span class="mk-sc-k">${ico(g.icon || "film", "sm")}${esc(g.kind?.[L] || g.id)}</span>
+      <b class="mk-sc-h" lang="${L}">${esc(mkLine(t.hook?.[L], L))}</b>
+      <span class="mk-sc-a meta">${esc(busy ? tr("mk.st.busy") : g.about?.[L] || "")}</span></button>`;
+  }).join("");
+}
+async function mkUseGenre(id) {
+  if (MK.busy) return;
+  MK.busy = `genre:${id}`; renderHome(true);
+  try {
+    const r = await post("/api/themes/presets/apply", { id, lang: lang === "ja" ? "ja" : "en" });
+    const key = r.key;
+    themes = await api("/api/themes");
+    themesChanged();
+    if (!autoThemes) autoThemes = new Set();
+    autoThemes.add(key);
+    MK.gallery = false; showMaker = true;
+    const name = themeTitle(key), fit = await mkFitOf(key);
+    if (fit >= MK.need && sys.health?.verdict !== "blocked") {
+      MK.fail = null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.made", { k: name }))}`, 6000);
+      autopilot([key]);
+    } else { MK.fail = fit < MK.need ? mkFew(key, fit) : null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.ready", { k: name }))}`, 7000); }
+  } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+  MK.busy = null; renderHome(true);
+}
+document.addEventListener("click", (e) => {
+  const g = e.target.closest?.("[data-mkgenre]");
+  if (g) { e.stopPropagation(); return mkUseGenre(g.dataset.mkgenre); }
+  const t = e.target.closest?.("[data-mktab]");
+  if (t) { MK.tab = t.dataset.mktab === "genres" ? "genres" : "stories"; renderHome(true); }
+});
 /* The chip beside New theme: the stories again, once a project has themes. In simple mode it stands where "Ideas for
    new themes" was (Research is a full-mode tool, hidden there: BL-141). */
 const mkStoriesChip = () => `<button type="button" class="chip${MK.gallery ? " on" : ""}" data-mkstories="${MK.gallery ? 0 : 1}" aria-expanded="${MK.gallery}">${ico("layers", "sm")}${esc(tr("mk.st.h"))}</button>`;

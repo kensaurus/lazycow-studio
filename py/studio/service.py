@@ -409,8 +409,10 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     import random
     from datetime import date, datetime, timedelta
 
+    from studio import novelty
     from studio.assemble import THEMES, WALK_LOOKS, assemble
     from studio.projects import load, save
+    from studio.staging import RECIPES
 
     cut = cut if cut in CUTS else "short"
     since = since or (date.today() - timedelta(days=60)).isoformat()
@@ -418,30 +420,57 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     if not THEMES:
         raise ValueError("This project has no themes yet. Add one in Reels › Make reels › New theme (a headline, a few lines "
                          "and what to film), or POST /api/themes, then make reels.")
+    from studio import genres
+
+    asked_cut = cut
     for key in themes or list(THEMES):
         if key not in THEMES:
             continue
+        cut = genres.cut_for(key, asked_cut)  # a genre preset's theme (BL-195): one take is made as one take
         base = f"{key}-{date.today().strftime('%m%d')}" + {"long": "-long", "walk": "-walk", "take": "-take"}.get(cut, "")
         slug, n = base, 2
         while load(slug):
             slug, n = f"{base}-{n}", n + 1
-        project = assemble(THEMES[key], slug, allow_faces=faces, since=since, variant=CUTS[cut])
-        project.update({"theme": key, "music": project.get("music") or "auto", "sfx": cut == "short" and project.get("music") != "off", "made_by": project["made_by"].replace("assembler", "autopilot")})
-        if vary:
-            night = bool({"night", "fire"} & set(THEMES[key].get("boost", {}).get("tags", [])))
-            vary_look(project, THEMES[key].get("style", "column"), random.Random(project["seed"]), THEMES[key].get("look"), night, learned)
-            if cut != "short" or project.get("music") == "off":
-                project["sfx"] = False  # a long cut, a walk, one take, or a theme that plays its clips' own sound
-        if preset:
-            asked = _apply_preset(project, preset)
-            if asked:
-                project["made"] = {"steer": asked}
-        if cut in ("walk", "take") and project.get("look") not in WALK_LOOKS:
-            project["look"] = None  # Vary the look and presets draw punch, glitch or freeze too: a site walk stays calm
+        # A preset's recipe, else the theme's genre recipe (BL-195 presets use BL-183's myth and quiz), picks and times the reel.
+        asked_recipe = (preset or {}).get("recipe") or genres.defaults(key).get("recipe")
+
+        def build() -> dict:
+            project = assemble(THEMES[key], slug, allow_faces=faces, since=since, variant=CUTS[cut],
+                               recipe=asked_recipe if asked_recipe in RECIPES else None)  # a preset's recipe picks and times the reel too
+            project.update({"theme": key, "music": project.get("music") or "auto", "sfx": cut == "short" and project.get("music") != "off", "made_by": project["made_by"].replace("assembler", "autopilot")})
+            if vary:
+                night = bool({"night", "fire"} & set(THEMES[key].get("boost", {}).get("tags", [])))
+                vary_look(project, THEMES[key].get("style", "column"), random.Random(project["seed"]), THEMES[key].get("look"), night, learned)
+                if cut != "short" or project.get("music") == "off":
+                    project["sfx"] = False  # a long cut, a walk, one take, or a theme that plays its clips' own sound
+            genres.apply_make(project, key)  # the genre's music off, look, recipe and kicker (after Vary: the genre is the point)
+            if preset:
+                asked = _apply_preset(project, preset)
+                if asked:
+                    project["made"] = {"steer": asked}
+            if cut in ("walk", "take") and project.get("look") not in WALK_LOOKS:
+                project["look"] = None  # Vary the look and presets draw punch, glitch or freeze too: a site walk stays calm
+            return project
+
+        # BL-186 sameness gate (novelty.same_as_recent): a reel too like the reels booked around now is drawn again
+        # with a new seed, up to SAME_TRIES times; the least alike draw is kept and its numbers go on made.sameness.
+        best = None
+        for _ in range(novelty.SAME_TRIES):
+            project = build()
+            same = {**novelty.same_as_recent(project), "tries": (best[1]["tries"] + 1) if best else 1}
+            if best is None or same["max"] + same["mean"] < best[1]["max"] + best[1]["mean"]:
+                best = (project, same)
+            else:
+                best = (best[0], {**best[1], "tries": same["tries"]})
+            if not same["too"]:
+                break
+        project, same = best
         steer = (project.get("made") or {}).get("steer") or {"mode": "theme", "why": "The theme's own look: Vary the look was off.",
                                                               "whyJa": "テーマ本来の見た目（「見た目を変える」がオフ）。"}
-        project["made"] = {"by": "auto" if by == "auto" else "person", "at": datetime.now().astimezone().isoformat(timespec="seconds"), "steer": steer}
+        project["made"] = {"by": "auto" if by == "auto" else "person", "at": datetime.now().astimezone().isoformat(timespec="seconds"), "steer": steer,
+                           "sameness": same}
         save(project)
+        novelty.forget()  # the next theme's reel is judged against this one too
         if steer.get("mode") in ("learned", "explore", "results"):
             from studio.learn import note_lesson
 
@@ -452,8 +481,38 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     return made
 
 
+def _diversity(cmd: str, req: dict) -> object:
+    """BL-186. theme_plan: the next n themes to make, by Gumbel-top-k over how recently each was seen (the autopilot's
+    daily drafts; was a fixed rotation). plan_inputs: each named reel's freshness and clip names, for Plan posts' order
+    and spacing. diverse: k reels picked by MMR (fresh first, then unlike each other), from the named ones or every
+    reel of a status (GET /api/reels/diverse, the MCP pick_diverse_reels tool)."""
+    import random
+
+    from studio import novelty
+    from studio.projects import all_projects
+
+    led = novelty.ledger()
+    if cmd == "theme_plan":
+        themes = [str(t) for t in req.get("themes") or [] if t]
+        return novelty.plan_themes(themes, int(req.get("n") or len(themes)), random.Random(req.get("seed")), led)
+    projects = {p["slug"]: p for p in all_projects() if p.get("slug")}
+    slugs = [str(s).removeprefix("story-") for s in req.get("slugs") or []]
+    if cmd == "plan_inputs":
+        return {s: {"fresh": novelty.freshness(projects[s], led)["score"], "clips": novelty.uses(projects[s])["clip"]}
+                for s in slugs if s in projects}
+    if not slugs and req.get("status"):
+        from studio.review_actions import list_drafts
+
+        want = str(req["status"])
+        slugs = [r["slug"].removeprefix("story-") for r in list_drafts() if r.get("status") == want]
+    pool = [projects[s] for s in (slugs or list(projects)) if s in projects]
+    k = max(1, min(int(req.get("k") or 10), 200))
+    return {"picked": novelty.pick_diverse(pool, k, float(req.get("lam") or 0.7), led), "from": len(pool), "k": k}
+
+
 def _apply_preset(project: dict, preset: dict) -> dict | None:
-    """Results' "Make a reel like this": set the look, text layout and recipe it names (known ones only); the why."""
+    """Results' "Make a reel like this": set the look, text layout and recipe it names (known ones only); the why.
+    mode "asked": an agent named them (MCP make_reels recipe), not Results; the why says so and no lesson is noted."""
     from studio.staging import LOOKS, RECIPES
 
     picks, en, ja = {}, [], []
@@ -480,6 +539,8 @@ def _apply_preset(project: dict, preset: dict) -> dict | None:
         ja.append("レシピなし" if recipe == "none" else f"レシピ {recipe}")
     if not picks:
         return None
+    if preset.get("mode") == "asked":
+        return {"mode": "asked", "picks": picks, "from": "asked", "why": "Asked for: " + ", ".join(en) + ".", "whyJa": "指定：" + "、".join(ja) + "。"}
     return {"mode": preset.get("mode") if preset.get("mode") in ("learned", "explore") else "learned", "picks": picks, "from": "results",
             "why": "Made from Results › What to try next: " + ", ".join(en) + ".", "whyJa": "結果の「次に試すこと」から：" + "、".join(ja) + "。"}
 
@@ -563,9 +624,26 @@ def handle(req: dict) -> object:
             _FOOTAGE.update(places=footage.places(), placesAt=_t.time())
         return _FOOTAGE["places"]
     if cmd == "themes":
+        from studio import genres
         from studio.assemble import theme_list
 
-        return theme_list()
+        rows = theme_list()
+        for key, row in rows.items():  # a theme made from a genre preset (BL-195): its genre and what it sets
+            g = genres.defaults(key) if row.get("own") else {}
+            if g:
+                row.update(genre=g.get("preset"), look=g.get("look", row.get("look")), recipe=g.get("recipe", row.get("recipe")),
+                           **({"music": "off"} if g.get("music") == "off" else {}), **({"cut": g["cut"]} if g.get("cut") else {}))
+        return rows
+    if cmd == "genres":
+        from studio import genres
+
+        return genres.view()
+    if cmd == "genre_apply":  # a genre preset saved as this project's own theme (BL-195)
+        from studio import genres
+
+        out = genres.apply(str(req.get("id") or ""), str(req.get("key") or "") or None, "ja" if req.get("lang") == "ja" else "en")
+        _themes_changed()
+        return out
     if cmd == "theme_save":
         from studio.assemble import save_theme
 
@@ -577,6 +655,9 @@ def handle(req: dict) -> object:
 
         if not delete_theme(str(req.get("key") or "")):
             raise ValueError(f"no theme {req.get('key')} of this project to delete (built-in themes cannot be deleted)")
+        from studio import genres
+
+        genres.forget(str(req.get("key") or ""))
         _themes_changed()
         return {"deleted": req.get("key")}
     if cmd == "perf_read":  # scores and predictions read the reel list: the warm one here, not a cold process
@@ -603,7 +684,14 @@ def handle(req: dict) -> object:
 
         if req.get("theme") not in THEMES:
             raise ValueError(f"no theme {req.get('theme')} in this project: GET /api/themes lists them, or add one in Reels › Make reels › New theme")
-        project = assemble(THEMES[req["theme"]], req["slug"], allow_faces=bool(req.get("faces")), since=req.get("since"))
+        from studio import genres
+
+        variant = CUTS.get(genres.cut_for(req["theme"], "short"))
+        project = assemble(THEMES[req["theme"]], req["slug"], allow_faces=bool(req.get("faces")), since=req.get("since"), variant=variant)
+        if genres.apply_make(project, req["theme"]):  # a genre preset's theme: its music off, look, recipe, kicker (BL-195)
+            from studio.projects import save
+
+            save(project)
         if "look" in req:  # a picture look other than the theme's (shared/looks.json); None = the plain house picture
             from studio.projects import save
             from studio.staging import LOOKS
@@ -646,6 +734,8 @@ def handle(req: dict) -> object:
         from studio.review_actions import list_drafts
 
         return list_drafts()
+    if cmd in ("theme_plan", "plan_inputs", "diverse"):
+        return _diversity(cmd, req)
     if cmd == "paused_looks":
         # Looks learned picks leave out for now: sent back PAUSE_AFTER+ times in PAUSE_DAYS (studio.learn.paused_looks).
         from studio.learn import PAUSE_AFTER, PAUSE_DAYS, paused_looks

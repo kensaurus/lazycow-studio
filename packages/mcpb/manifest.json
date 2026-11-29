@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.34.0",
+  "version": "0.35.0",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -42,12 +42,20 @@
       "description": "List the reels in the open project, newest first, with their review status (draft = not made yet, rendered = waiting for a person to review, approved = ready to post, rejected, reroll = asked to be remade), length, music, faces/consent, freshness (0-100: how new the reel is next to the reels people see around it, with what is already seen: clips, music, headline pattern, lines, caption) and any render job in progress. Filter by status or theme."
     },
     {
+      "name": "pick_diverse_reels",
+      "description": "Pick k reels that are fresh and unlike each other (maximal marginal relevance over freshness and sameness: same theme, headline pattern, headline, track, opening clip, shared clips, look, layout). Use it to choose which reels of a batch to keep, approve or book. Reads only."
+    },
+    {
       "name": "reel_details",
       "description": "Everything about one reel: title, review status and notes, every shot (file, timing, role), music and sound, the files prepared for each network, and its current render job."
     },
     {
       "name": "list_themes",
-      "description": "The themes the studio can make a reel for (each is one story with a number of shot slots). Use a theme key with make_reels or make_reel."
+      "description": "The themes the studio can make a reel for (each is one story with a number of shot slots; a theme made from a genre preset names its genre), and the genre presets any project can add with add_theme_preset (a common myth, before you come, which one?, just the sound with no music, one take). Use a theme key with make_reels or make_reel."
+    },
+    {
+      "name": "add_theme_preset",
+      "description": "Save one of the genre presets (list_themes lists them) as this project's own theme, in neutral words true of any small business, editable later in the studio: myth (a common myth about us), before (before you come: three things to know, counted down), which (which one? two pictures side by side), sound (just the sound: no music, the clips' own sound only), take (one take: two long, steady shots). The genre's settings (music off, the one-take cut, the split look, the countdown recipe, a small label) are then used by make_reels and make_reel for that theme. Renders and posts nothing; returns the theme key to pass to make_reels."
     },
     {
       "name": "make_reels",
@@ -66,8 +74,12 @@
       "description": "Turn an app's release kit (a JSON manifest with screenshots before and after, short screen recordings, changelog lines, brand colours, font and logo: docs/product-kit.md) into a product video on this computer, and queue it to render. Presets: appstore-iphone (886x1920), appstore-iphone-55 (1080x1920), appstore-ipad (1200x1600): App Store app previews, 15-30 s, 30 fps, H.264, the app full screen with captions (App Review Guideline 2.3.4); play-promo (1920x1080, for the YouTube link Google Play takes); social-9x16 and social-1x1 (drawn devices, a before -> after reveal, an end card). The kit is downloaded first (https only, size-capped, every file checked; nothing in it is run); a kit of the same name and its earlier renders are replaced. Returns the video id: follow it with job_status slug=<id>; when it is done its result holds the file path and a /api/product/file link. Uses no AI and posts nothing; ai_estimate and ai_review take the id to review the result inside the AI limits."
     },
     {
+      "name": "make_photo_posts",
+      "description": "Draw photo posts from the project's own photos as a background job: carousels in the studio's looks (1080x1350 slides, a caption per network), or with storyFormat, 9:16 Instagram Stories in one format: poll (photos A and B under a question), quiz (a close crop of a photo, then the whole photo as the answer frame), sequence (three photos in the order they were taken), slider (one photo with the day it was taken), trio (three points: the project's registered facts, else the subject's notes), countdown (for your own dated event), addyours (an invitation to share a photo back). The Instagram publishing API cannot add stickers, so poll, quiz, slider, countdown and addyours leave an empty zone for the sticker; each set says which sticker to add by hand in the Instagram app and keeps a guide copy of the frame with the zone marked. Booked or sent by the studio, a Story goes out without the sticker. Follow the job with job_status slug=stills; its result lists the new set ids. Sets wait for a person on the Photo posts page; nothing is posted."
+    },
+    {
       "name": "job_status",
-      "description": "Progress of background jobs. With a slug: that job (a render or remix uses the reel slug; a product video uses its id \"pv-<kit>--<preset>\" and, when done, its result holds the file and its link; a post uses \"post-<slug>-<network>\"; a YouTube upload uses the reel slug; footage scans use \"footage\"). Without a slug: every render that is queued or running."
+      "description": "Progress of background jobs. With a slug: that job (a render or remix uses the reel slug; a product video uses its id \"pv-<kit>--<preset>\" and, when done, its result holds the file and its link; a post uses \"post-<slug>-<network>\"; a YouTube upload uses the reel slug; footage scans use \"footage\"; photo posts use \"stills\"). Without a slug: every render that is queued or running."
     },
     {
       "name": "cancel_job",

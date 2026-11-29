@@ -1,7 +1,8 @@
 /**
  * FILE: src/Post.tsx
  * PURPOSE: Photo posts: one still the width of every slide side by side (panels x 1080 by 1350), drawn in one of the
- *          looks in shared/post-templates.json. py/studio/stills.py cuts it into exact 1080 px slides afterwards, so
+ *          looks in shared/post-templates.json; and the Story formats of shared/story-formats.json (style "story-<id>",
+ *          1080 x 1920 frames side by side, BL-185). py/studio/stills.py cuts it into exact 1080 px slides afterwards, so
  *          a title or a print can lie across a join and the slides line up when someone swipes.
  * OVERVIEW: Post picks the look's component. Every look reads the same props: the photos (already sized and stripped
  *           of location data by stills.py), the theme's words and a seed, so the same set always draws the same way.
@@ -11,7 +12,10 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { AbsoluteFill, Img, cancelRender, continueRender, delayRender, staticFile } from "remotion";
 
-export type PostPhoto = { src: string; w: number; h: number; fx?: number; fy?: number };
+/* at: the day the photo was taken (YYYY-MM-DD) and hour (0-23), when the file says: the Story formats print them. */
+export type PostPhoto = { src: string; w: number; h: number; fx?: number; fy?: number; at?: string; hour?: number };
+/* A Story format (shared/story-formats.json, BL-185): its fixed words and the sticker zone it leaves empty. */
+export type StoryFormatProps = { id: string; words: Record<string, string>; zone: { x: number; y: number; w: number; h: number }; zoneFrames: number[] };
 export type PostItem = { head: string; line: string };
 export type PostProps = {
   style: string; panels: number; w: number; h: number; seed: number;
@@ -27,6 +31,8 @@ export type PostProps = {
      workspace passes its own place, altitude and region (its overlay); any other brand its own name and no altitude or region. */
   place?: string; placeJa?: string; placeLong?: string; alt?: string; region?: string; origin?: { code: string; ja: string };
   ticket?: { seat: string; gate: string; cls: string; code?: string };
+  /* Set for the Story formats (style "story-<id>"): every frame is w x h (1080 x 1920), one per panel. */
+  story?: StoryFormatProps;
 };
 const PLACE = (p: PostProps) => (p.place || p.brand || "HELLO").toUpperCase().slice(0, 16);
 /* A short form for labels and stamps: the first word of a long name ("CAFE" of "CAFE KUMO & BAKERY"), never cut mid-word. */
@@ -87,6 +93,13 @@ const USES: Record<string, string[]> = {
   numbers: ["Anton", "Zen Kaku Gothic New", "DM Sans"],
   phone: ["DM Sans", "Zen Kaku Gothic New"],
   pixel: ["DotGothic16", "VT323"],
+  "story-poll": ["Zen Kaku Gothic New", "Anton", "DM Sans"],
+  "story-quiz": ["Zen Kaku Gothic New", "DM Sans"],
+  "story-sequence": ["Zen Kaku Gothic New", "DM Sans", "Shippori Mincho"],
+  "story-slider": ["Zen Kaku Gothic New", "VT323", "DM Sans"],
+  "story-trio": ["Zen Kaku Gothic New", "Anton", "DM Sans"],
+  "story-countdown": ["Shippori Mincho", "Fraunces", "Zen Kaku Gothic New"],
+  "story-addyours": ["Caveat", "Zen Kaku Gothic New", "Klee One"],
 };
 const loaded = new Map<string, Promise<unknown>>();
 const loadFace = (family: string, file: string, weight: string, style = "normal") => {
@@ -1019,8 +1032,217 @@ const Pixel: React.FC<PostProps> = (p) => {
   );
 };
 
+/* ---------- Story formats (shared/story-formats.json, BL-185): 9:16 frames, one per panel ----------
+   Instagram draws its own bar over the top ~270 px of a Story and the reply box over the bottom, so words stay inside
+   shared/spec.json formats.9x16.safe (x 65-1015, y 269-1248). A format with a sticker keeps its zone (x 140-940,
+   y 980-1240) empty: only the picture behind it, so the frame reads the same with the sticker or without it. */
+const ZONE = { x: 140, y: 980, w: 800, h: 260 };
+const zoneOf = (p: PostProps) => p.story?.zone || ZONE;
+const sw = (p: PostProps, k: string, fallback = "") => p.story?.words?.[k] ?? fallback;
+const todOf = (hour?: number): [string, string] => (hour === undefined || hour === null ? ["", ""]
+  : hour >= 5 && hour < 10 ? ["朝", "morning"] : hour >= 10 && hour < 16 ? ["昼", "day"] : hour >= 16 && hour < 19 ? ["夕方", "evening"] : ["夜", "night"]);
+const shortDate = (day?: string) => (day && /^\d{4}-\d{2}-\d{2}/.test(day) ? `'${day.slice(2, 4)} ${day.slice(5, 7)} ${day.slice(8, 10)}` : "");
+const storyInk = "0 2px 22px rgba(0,0,0,0.55)";
+/* The darker band behind words over a photo: clear to dark, so white words read on any picture. */
+const Shade: React.FC<{ x: number; y: number; w: number; h: number; down?: boolean; strength?: number }> = ({ x, y, w, h, down = true, strength = 0.62 }) => (
+  <div style={{ position: "absolute", left: x, top: y, width: w, height: h, background: `linear-gradient(${down ? 180 : 0}deg, rgba(0,0,0,0) 0%, rgba(0,0,0,${strength}) ${down ? 55 : 100}%, rgba(0,0,0,${strength}) 100%)` }} />
+);
+const Handle: React.FC<{ x: number; w: number; text: string; y?: number; color?: string }> = ({ x, w, text, y = 1262, color = "rgba(255,255,255,0.86)" }) => (
+  text ? <Text x={x} y={y} w={w} style={{ textAlign: "center", fontFamily: "DM Sans", fontWeight: 600, fontSize: 30, color, letterSpacing: "0.04em" }}>{text}</Text> : null
+);
+/* The empty sticker zone: nothing drawn, only marked for stills.py's guide copy and for tests. */
+const Zone: React.FC<{ p: PostProps; x?: number; kind: string }> = ({ p, x = 0, kind }) => {
+  const z = zoneOf(p);
+  return <div data-sticker-zone={kind} style={{ position: "absolute", left: x + z.x, top: z.y, width: z.w, height: z.h }} />;
+};
+
+/* S1. This or that: A and B side by side under the question; the poll sticker below. Frame 2: the set's own line. */
+const StoryPoll: React.FC<PostProps> = (p) => {
+  const { w, h } = p, c = colours(p, rng(p.seed + 101));
+  const A = at(p.photos, 0), B = at(p.photos, 1);
+  return (
+    <AbsoluteFill style={{ background: c.dark }}>
+      <Box x={0} y={0} w={w} h={h}><Photo p={A} filter="blur(44px) brightness(0.5) saturate(1.2)" style={{ transform: "scale(1.15)" }} /></Box>
+      <Text x={65} y={292} w={950} style={{ textAlign: "center", color: "#fff", fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 84, lineHeight: 1.2, textShadow: storyInk }}>{sw(p, "askJa", p.hookJa)}</Text>
+      <Text x={65} y={410} w={950} style={{ textAlign: "center", color: "rgba(255,255,255,0.88)", fontFamily: "DM Sans", fontWeight: 500, fontSize: 38 }}>{sw(p, "askEn", p.hookEn)}</Text>
+      {[A, B].map((ph, i) => {
+        const col = i ? c.b : c.a, left = i ? 552 : 72;
+        return (
+          <React.Fragment key={i}>
+            <Box x={left} y={490} w={456} h={440} style={{ borderRadius: 34, boxShadow: SHADOW, border: `6px solid ${col}`, boxSizing: "border-box" }}><Photo p={ph} /></Box>
+            <div style={{ position: "absolute", left: left + 186, top: 888, width: 84, height: 84, borderRadius: 42, background: col, color: inkOn(col), display: "grid", placeItems: "center", fontFamily: "Anton", fontSize: 54, boxShadow: SHADOW }}>{sw(p, i ? "bJa" : "aJa", i ? "B" : "A")}</div>
+          </React.Fragment>
+        );
+      })}
+      <Zone p={p} kind="poll" />
+      {/* frame 2: the set's own words over B */}
+      <Box x={w} y={0} w={w} h={h}><Photo p={B} /></Box>
+      <Shade x={w} y={0} w={w} h={460} down={false} strength={0.4} />
+      <Shade x={w} y={720} w={w} h={h - 720} />
+      <Handle x={w} w={w} text={p.handle} y={300} />
+      <Text x={w + 80} y={950} w={920} style={{ color: "#fff", fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 68, lineHeight: 1.3, textShadow: storyInk }}>{p.hookJa}</Text>
+      <Text x={w + 80} y={1160} w={920} style={{ color: "rgba(255,255,255,0.9)", fontFamily: "DM Sans", fontWeight: 500, fontSize: 36, textShadow: storyInk }}>{p.hookEn}</Text>
+    </AbsoluteFill>
+  );
+};
+
+/* S2. Guess the photo: a close crop on the photo's subject and the question; the quiz sticker below. Frame 2: the
+   whole photo. Without a sticker the answer frame still shows what it was. */
+const StoryQuiz: React.FC<PostProps> = (p) => {
+  const { w, h } = p, c = colours(p, rng(p.seed + 102)), ph = at(p.photos, 0);
+  const fx = ph?.fx ?? 0.5, fy = ph?.fy ?? 0.5, zoom = 4;
+  const origin = `${(fx * 100).toFixed(1)}% ${(fy * 100).toFixed(1)}%`;
+  // the answer is the whole photo, uncropped (a 9:16 crop of a wide photo shows little more than the question did)
+  const cw = 920, ch = ph?.w && ph?.h ? Math.min(600, Math.round((cw * ph.h) / ph.w)) : 600;
+  return (
+    <AbsoluteFill style={{ background: "#121212" }}>
+      <div style={{ position: "absolute", left: 0, top: 0, width: w, height: h, background: `radial-gradient(circle at 50% 30%, ${c.a} 0%, #121212 72%)`, opacity: 0.6 }} />
+      <Text x={65} y={292} w={950} style={{ textAlign: "center", color: "#fff", fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 80, lineHeight: 1.2 }}>{sw(p, "askJa")}</Text>
+      <Text x={65} y={404} w={950} style={{ textAlign: "center", color: "rgba(255,255,255,0.82)", fontFamily: "DM Sans", fontWeight: 500, fontSize: 38 }}>{sw(p, "askEn")}</Text>
+      <div style={{ position: "absolute", left: 120, top: 480, width: 840, height: 440, borderRadius: 40, overflow: "hidden", boxShadow: SHADOW, border: "6px solid #fff", boxSizing: "border-box" }}>
+        {ph ? <Img src={staticFile(ph.src)} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: origin, transform: `scale(${zoom})`, transformOrigin: origin }} /> : null}
+      </div>
+      <div style={{ position: "absolute", left: 470, top: 884, width: 140, height: 72, borderRadius: 36, background: c.a, color: inkOn(c.a), display: "grid", placeItems: "center", fontFamily: "DM Sans", fontWeight: 800, fontSize: 44 }}>?</div>
+      <Zone p={p} kind="quiz" />
+      {/* frame 2: the answer, the whole photo */}
+      <Box x={w} y={0} w={w} h={h}><Photo p={ph} filter="blur(42px) brightness(0.5) saturate(1.1)" style={{ transform: "scale(1.15)" }} /></Box>
+      <Text x={w + 65} y={292} w={950} style={{ textAlign: "center", color: "#fff", fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 76, textShadow: storyInk }}>{sw(p, "answerJa")}</Text>
+      <Text x={w + 65} y={396} w={950} style={{ textAlign: "center", color: "rgba(255,255,255,0.9)", fontFamily: "DM Sans", fontWeight: 500, fontSize: 38, textShadow: storyInk }}>{sw(p, "answerEn")}</Text>
+      <div style={{ position: "absolute", left: w + 80, top: 480, width: cw, height: ch, borderRadius: 30, overflow: "hidden", boxShadow: SHADOW, background: "#000" }}>
+        {ph ? <Img src={staticFile(ph.src)} style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }} /> : null}
+      </div>
+      <Text x={w + 80} y={520 + ch} w={920} style={{ color: "#fff", fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 52, lineHeight: 1.3, textShadow: storyInk }}>{p.hookJa}</Text>
+      <Handle x={w} w={w} text={p.handle} />
+    </AbsoluteFill>
+  );
+};
+
+/* S3. Three in a row: one photo a frame in the order taken, a progress mark and the time of day the photo knows. */
+const StorySequence: React.FC<PostProps> = (p) => {
+  const { w, h, panels } = p, c = colours(p, rng(p.seed + 103));
+  return (
+    <AbsoluteFill style={{ background: "#111" }}>
+      {Array.from({ length: panels }, (_, i) => {
+        const x = i * w, ph = at(p.photos, i), [tod, todEn] = todOf(ph?.hour);
+        const line = i === 0 ? p.titleJa : at(p.notesJa, i - 1), sub = i === 0 ? p.kicker : at(p.notes, i - 1);
+        return (
+          <React.Fragment key={i}>
+            <Box x={x} y={0} w={w} h={h}><Photo p={ph} /></Box>
+            <Shade x={x} y={0} w={w} h={520} down={false} strength={0.5} />
+            <Shade x={x} y={800} w={w} h={h - 800} />
+            <div style={{ position: "absolute", left: x + 65, top: 284, width: 950, display: "flex", gap: 12 }}>
+              {Array.from({ length: panels }, (_, k) => <i key={k} style={{ flex: 1, height: 8, borderRadius: 4, background: k <= i ? c.a : "rgba(255,255,255,0.4)" }} />)}
+            </div>
+            <Text x={x + 65} y={318} w={950} style={{ display: "flex", justifyContent: "space-between", color: "#fff", fontFamily: "DM Sans", fontWeight: 700, fontSize: 40, textShadow: storyInk }}>
+              <span>{`${i + 1} / ${panels}`}</span><span style={{ fontFamily: "Zen Kaku Gothic New" }}>{tod ? `${tod} · ${todEn}` : ""}</span>
+            </Text>
+            <Text x={x + 80} y={1000} w={920} style={{ color: "#fff", fontFamily: i === 0 ? "Shippori Mincho" : "Zen Kaku Gothic New", fontWeight: 700, fontSize: i === 0 ? 86 : 64, lineHeight: 1.3, textShadow: storyInk }}>{line}</Text>
+            <Text x={x + 80} y={1130} w={920} style={{ color: "rgba(255,255,255,0.88)", fontFamily: "DM Sans", fontWeight: 500, fontSize: 36, textShadow: storyInk }}>{sub}</Text>
+            {i === panels - 1 ? <Handle x={x} w={w} text={p.handle} y={1200} /> : null}
+          </React.Fragment>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/* S4 (as a photo). How much?: one photo edge to edge, the day it was taken, a question; the emoji slider below. */
+const StorySlider: React.FC<PostProps> = (p) => {
+  const { w, h } = p, ph = at(p.photos, 0), day = shortDate(ph?.at);
+  return (
+    <AbsoluteFill style={{ background: "#111" }}>
+      <Box x={0} y={0} w={w} h={h}><Photo p={ph} /></Box>
+      <Shade x={0} y={0} w={w} h={480} down={false} strength={0.45} />
+      <Shade x={0} y={560} w={w} h={h - 560} strength={0.7} />
+      <Text x={65} y={300} w={640} style={{ fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 40, color: "#fff", textShadow: storyInk }}>{p.titleJa}</Text>
+      {day ? <Text x={65} y={288} w={950} style={{ textAlign: "right", fontFamily: "VT323", fontSize: 64, color: "#ffb347", textShadow: "0 0 12px rgba(255,140,40,0.7)" }}>{day}</Text> : null}
+      <div style={{ position: "absolute", left: 90, top: 740, width: 900, padding: "30px 40px", boxSizing: "border-box", borderRadius: 36, background: "rgba(255,255,255,0.94)", color: "#141414", boxShadow: SHADOW }}>
+        <div style={{ fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 60, lineHeight: 1.25, textAlign: "center" }}>{sw(p, "askJa")}</div>
+        <div style={{ fontFamily: "DM Sans", fontWeight: 500, fontSize: 32, color: "#444", textAlign: "center", marginTop: 8 }}>{sw(p, "askEn")}</div>
+      </div>
+      <Zone p={p} kind="slider" />
+      <Handle x={0} w={w} text={p.handle} />
+    </AbsoluteFill>
+  );
+};
+
+/* S5. Three things to know: one point a frame; the project's registered facts when it has them, else the subject's notes. */
+const StoryTrio: React.FC<PostProps> = (p) => {
+  const { w, h, panels } = p, c = colours(p, rng(p.seed + 105)), paper = c.paper || "#f4ece0";
+  const own = p.facts && p.facts.length ? p.facts : null;
+  return (
+    <AbsoluteFill style={{ background: paper }}>
+      {Array.from({ length: panels }, (_, i) => {
+        const x = i * w, ft = own ? at(own, i) : null;
+        const it = p.items.length ? at(p.items, i) : { head: at(p.notesJa, i), line: at(p.notes, i) };
+        return (
+          <React.Fragment key={i}>
+            <Box x={x} y={0} w={w} h={940}><Photo p={at(p.photos, i)} /></Box>
+            <Shade x={x} y={0} w={w} h={460} down={false} strength={0.5} />
+            <Text x={x + 65} y={292} w={950} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", color: "#fff", fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 40, textShadow: storyInk }}>
+              <span>{sw(p, "kickerJa")}</span><span style={{ fontFamily: "Anton", fontWeight: 400, fontSize: 48 }}>{`${i + 1}/${panels}`}</span>
+            </Text>
+            <div style={{ position: "absolute", left: x, top: 940, width: w, height: h - 940, background: paper }} />
+            <div style={{ position: "absolute", left: x + 65, top: 880, width: 120, height: 120, borderRadius: 60, background: c.a, color: inkOn(c.a), display: "grid", placeItems: "center", fontFamily: "Anton", fontSize: 60, boxShadow: SHADOW }}>{String(i + 1).padStart(2, "0")}</div>
+            {ft ? (
+              <Text x={x + 80} y={1030} w={920} style={{ color: "#161616" }}>
+                <div style={{ fontFamily: "Anton", fontSize: 120, lineHeight: 1 }}>{ft.big}<span style={{ fontSize: 56, marginLeft: 8 }}>{ft.unit}</span></div>
+                <div style={{ fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 44, marginTop: 10 }}>{ft.ja}</div>
+                <div style={{ fontFamily: "DM Sans", fontSize: 30, color: "#555", marginTop: 4 }}>{ft.en}</div>
+              </Text>
+            ) : (
+              <Text x={x + 80} y={1040} w={920} style={{ color: "#161616" }}>
+                <div style={{ fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 60, lineHeight: 1.25 }}>{it.head}</div>
+                <div style={{ fontFamily: "Zen Kaku Gothic New", fontWeight: 500, fontSize: 38, color: "#444", marginTop: 14, lineHeight: 1.4 }}>{it.line}</div>
+              </Text>
+            )}
+            {i === panels - 1 ? <Handle x={x} w={w} text={p.handle} y={1210} color="#555" /> : null}
+          </React.Fragment>
+        );
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/* Coming soon: one photo, a short line and the space for a countdown sticker with the owner's own date. */
+const StoryCountdown: React.FC<PostProps> = (p) => {
+  const { w, h } = p, ph = at(p.photos, 0);
+  return (
+    <AbsoluteFill style={{ background: "#0d0d0d" }}>
+      <Box x={0} y={0} w={w} h={h}><Photo p={ph} filter="brightness(0.62) saturate(1.05)" /></Box>
+      <Shade x={0} y={380} w={w} h={h - 380} strength={0.55} />
+      <Text x={65} y={300} w={950} style={{ textAlign: "center", fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 36, letterSpacing: "0.3em", color: "rgba(255,255,255,0.9)" }}>{p.kicker}</Text>
+      <Text x={65} y={560} w={950} style={{ textAlign: "center", color: "#fff", fontFamily: "Shippori Mincho", fontWeight: 700, fontSize: 132, lineHeight: 1.1, textShadow: storyInk }}>{sw(p, "leadJa")}</Text>
+      <Text x={65} y={730} w={950} style={{ textAlign: "center", color: "#fff", fontFamily: "Fraunces", fontStyle: "italic", fontWeight: 300, fontSize: 64, textShadow: storyInk }}>{sw(p, "leadEn")}</Text>
+      <Text x={65} y={850} w={950} style={{ textAlign: "center", color: "rgba(255,255,255,0.9)", fontFamily: "Zen Kaku Gothic New", fontWeight: 500, fontSize: 40, textShadow: storyInk }}>{p.titleJa}</Text>
+      <Zone p={p} kind="countdown" />
+      <Handle x={0} w={w} text={p.handle} />
+    </AbsoluteFill>
+  );
+};
+
+/* S7. Your turn: one photo as a print and an invitation to share one back; the Add Yours sticker below. */
+const StoryAddYours: React.FC<PostProps> = (p) => {
+  const { w, h } = p, c = colours(p, rng(p.seed + 107)), ph = at(p.photos, 0);
+  return (
+    <AbsoluteFill style={{ background: c.a }}>
+      <Box x={0} y={0} w={w} h={h}><Photo p={ph} filter="blur(40px) brightness(0.7) saturate(1.2)" style={{ transform: "scale(1.15)" }} /></Box>
+      <div style={{ position: "absolute", left: 190, top: 296, width: 700, padding: 28, paddingBottom: 90, background: "#f7f4ec", boxShadow: SHADOW, transform: "rotate(-2.5deg)" }}>
+        <div style={{ width: 644, height: 430 }}><Frame w={644} h={430}><Photo p={ph} /></Frame></div>
+        <div style={{ position: "absolute", left: 28, right: 28, bottom: 20, textAlign: "center", fontFamily: "Caveat", fontSize: 52, color: "#333" }}>{p.title}</div>
+      </div>
+      <Text x={65} y={850} w={950} style={{ textAlign: "center", color: "#fff", fontFamily: "Zen Kaku Gothic New", fontWeight: 700, fontSize: 54, lineHeight: 1.2, textShadow: storyInk }}>{sw(p, "askJa")}</Text>
+      <Text x={65} y={918} w={950} style={{ textAlign: "center", color: "rgba(255,255,255,0.92)", fontFamily: "Caveat", fontSize: 46, textShadow: storyInk }}>{sw(p, "askEn")}</Text>
+      <Zone p={p} kind="addyours" />
+      <Handle x={0} w={w} text={p.handle} />
+    </AbsoluteFill>
+  );
+};
+
 const LOOKS: Record<string, React.FC<PostProps>> = { pano: Pano, polaroid: Polaroid, film: Film, magazine: Magazine, dump: Dump, scrapbook: Scrapbook, gallery: Gallery, tategaki: Tategaki, guide: Guide, newspaper: Newspaper,
-  bento: Bento, shapes: Shapes, brutal: Brutal, riso: Riso, typeclip: TypeClip, ticket: Ticket, contact: Contact, aura: Aura, maximal: Maximal, numbers: Numbers, phone: Phone, pixel: Pixel };
+  bento: Bento, shapes: Shapes, brutal: Brutal, riso: Riso, typeclip: TypeClip, ticket: Ticket, contact: Contact, aura: Aura, maximal: Maximal, numbers: Numbers, phone: Phone, pixel: Pixel,
+  "story-poll": StoryPoll, "story-quiz": StoryQuiz, "story-sequence": StorySequence, "story-slider": StorySlider, "story-trio": StoryTrio,
+  "story-countdown": StoryCountdown, "story-addyours": StoryAddYours };
 
 export const Post: React.FC<PostProps> = (props) => {
   useFonts(USES[props.style] || USES.pano);

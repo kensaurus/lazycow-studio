@@ -53,6 +53,8 @@ import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSl
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
+// The Story formats a photo post set can be made in (shared/story-formats.json, BL-185): POST /api/stills/make format.
+const STORY_FORMATS = (() => { try { return JSON.parse(readFileSync(join(ROOT, "shared", "story-formats.json"), "utf8")).formats.map((f) => f.id); } catch { return []; } })();
 // STUDIO_PORT runs a second studio beside the first. Google sign-in returns to this port (a Desktop-type Google app accepts any
 // port on 127.0.0.1: py/studio/youtube.py redirect_uri).
 // STUDIO_QUIET=1: a studio for looking only (tests, a second copy on the same data): no posting, booking, swaps,
@@ -952,11 +954,16 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
     const approved = new Set(rows.filter((r) => r.status === "approved").map((r) => r.slug.replace(/^story-/, "")));
     const busy = (slug) => ["queued", "running"].includes(jobs.get(slug)?.status);
     let ms = manifests().filter((m) => approved.has(m.slug) && !HOUSE.includes(m.slug) && !busy(m.slug));
+    // BL-186: each reel's freshness and clips (studio.novelty), and the clips of reels already booked, for the order
+    // (worn reels last) and the spacing (no two reels sharing their clips a day apart on one network).
+    const bookedSlugs = posts.filter((r) => r.network !== "all" && ["scheduled", "queued", "planned", "posted"].includes(r.status)).map((r) => r.slug.replace(/^story-/, ""));
+    const inputs = await ask({ cmd: "plan_inputs", slugs: [...new Set([...ms.map((m) => m.slug), ...bookedSlugs])] }).catch(() => ({}));
+    const footage = Object.fromEntries(Object.entries(inputs || {}).map(([k, v]) => [k, v?.clips || []]));
     const reels = ms.map((m) => ({ slug: m.slug, headline: headlineOf(m, m.channels?.[0]), networks: chosen.filter((n) => fitsNetwork(m, n, spec)),
-      score: sig.scores[m.slug], seconds: m.durationSec }));
+      score: sig.scores[m.slug], seconds: m.durationSec, fresh: inputs?.[m.slug]?.fresh, clips: inputs?.[m.slug]?.clips }));
     const plan = planAhead({ reels, networks: chosen.filter((n) => ready[n]), posts, timeZone: tz, aheadDays: st.aheadDays,
       tiktokAheadDays: st.tiktokAheadDays, youtubeLeft: Math.max(0, YT_PER_DAY - autoReplaceState().yt), stalled: sig.stalled, unseen: sig.unseen || [], themeDays: st.themeDays ?? 3,
-      slots: postSlots(spec, tz), perDay: { tiktok: st.tiktokPerDay ?? 1 } });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
+      slots: postSlots(spec, tz), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
     const waiting = chosen.filter((n) => n in ready && !ready[n]);  // Instagram without its connection is not waited on
     if (!confirm) return { dryRun: true, ...plan, waiting, approved: reels.length };
     for (const s of plan.skipped.filter((x) => x.stalled)) console.log(`[auto-plan] ${s.network} ${s.why}`);
@@ -1561,7 +1568,11 @@ async function autoDrafts(why) {
   try { diskGuard(); } catch { return; }
   const themes = await ask({ cmd: "themes" }).then((t) => (Array.isArray(t) ? t : Object.keys(t || {})).map((x) => (typeof x === "string" ? x : x.key)).filter(Boolean)).catch(() => []);
   if (!themes.length) return;
-  const pickThemes = Array.from({ length: Math.min(room, themes.length) }, (_, i) => themes[((Number(state.themeAt) || 0) + i) % themes.length]);
+  // BL-186: the themes by Gumbel-top-k over how lately each was seen (studio.novelty.plan_themes); the old rotation
+  // only if the studio service cannot answer.
+  const turn = Array.from({ length: Math.min(room, themes.length) }, (_, i) => themes[((Number(state.themeAt) || 0) + i) % themes.length]);
+  const drawn = await ask({ cmd: "theme_plan", themes, n: Math.min(room, themes.length) }).catch(() => null);
+  const pickThemes = Array.isArray(drawn) && drawn.length ? drawn.map((t) => t.theme) : turn;
   const since = new Date(Date.now() - 4 * 86400e3).toISOString().slice(0, 10);  // the new footage, not the whole library
   // learned left out: the learn.steer setting decides (studio.learn.steer_on); by "auto" marks each reel made: {by: "auto"}.
   const made = await askWorker({ cmd: "autopilot", themes: pickThemes, since, faces: true, cut: "short", vary: true, by: "auto" }).catch((e) => { console.error(`[auto-drafts] ${e.message || e}`); return []; });
@@ -2268,9 +2279,14 @@ const MANIFEST = JSON.stringify({
 function restartSelf() {
   mkdirSync(RENDERS, { recursive: true });
   const log = join(RENDERS, "server.log");
-  appendFileSync(log, `\n--- restart requested ${new Date().toISOString()} (was ${BUILD}) ---\n`);
-  // The new server writes to server.log, so a start that fails on the new code leaves its reason there.
-  const fd = openSync(log, "a");
+  // The new server writes to server.log, so a start that fails on the new code leaves its reason there. A log another
+  // program holds open (29 Nov: a server started from a shell with `>> server.log`) must not stop a restart already
+  // answered "restarting": the new server then starts without it.
+  let fd = "ignore";
+  try {
+    appendFileSync(log, `\n--- restart requested ${new Date().toISOString()} (was ${BUILD}) ---\n`);
+    fd = openSync(log, "a");
+  } catch (e) { console.error(`[restart] server.log: ${e.code || e.message}; the new server starts without it`); }
   const child = spawn(process.execPath, [SELF], { cwd: ROOT, env: SHELL_ENV, detached: true, stdio: ["ignore", fd, fd], windowsHide: true });
   child.unref();
   if (helper) killTree(helper);
@@ -3102,6 +3118,11 @@ const server = createServer(async (req, res) => {
       if (typeof b.style === "string" && /^[a-z]{2,20}$/.test(b.style)) args.push("--style", b.style);
       if (typeof b.theme === "string" && /^[a-z]{2,20}$/.test(b.theme)) args.push("--theme", b.theme);
       if (Number.isInteger(b.seed) && b.seed > 0) args.push("--seed", String(b.seed));
+      // A 9:16 Story format (shared/story-formats.json, BL-185) instead of a carousel; an unknown one is refused here.
+      if (b.format !== undefined && b.format !== null && b.format !== "") {
+        if (!STORY_FORMATS.includes(b.format)) return send(res, 400, { error: `format: one of ${STORY_FORMATS.join(", ")}` });
+        args.push("--format", b.format);
+      }
       return send(res, 200, jobView(startTask("stills", "stills", args)));
     }
     /* ---------- Explainers (py/studio/explainer.py): a video type that rides the reels' pipeline. A saved script is a
@@ -3178,7 +3199,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/api/stills/file") {
       const id = url.searchParams.get("id") || "", f = url.searchParams.get("f") || "";
-      if (!/^[a-z0-9][a-z0-9-]{2,80}$/.test(id) || !/^((slide-\d{2}|strip|story)\.jpg|story\.mp4)$/.test(f)) return send(res, 400, "id and f", "text/plain");
+      if (!/^[a-z0-9][a-z0-9-]{2,80}$/.test(id) || !/^((slide-\d{2}|guide-\d{2}|strip|story)\.jpg|story\.mp4)$/.test(f)) return send(res, 400, "id and f", "text/plain");
       return sendFile(req, res, join(DATA, "stills", id, f));
     }
     if (req.method === "POST" && url.pathname === "/api/stills/approve") {
@@ -3574,6 +3595,20 @@ const server = createServer(async (req, res) => {
       try { return send(res, 200, { stories: JSON.parse(readFileSync(join(ROOT, "shared", "starter-stories.json"), "utf8")).stories || [] }); }
       catch { return send(res, 200, { stories: [] }); }
     }
+    /* Genre presets any project can use (BL-195, shared/genre-presets.json): a common myth, before you come, which one?,
+       just the sound (no music), one take. apply saves one as the project's own theme with what the genre sets on each
+       reel (py/studio/genres.py); GET /api/themes then names its genre. */
+    if (req.method === "GET" && url.pathname === "/api/themes/presets") {
+      try { return send(res, 200, { presets: JSON.parse(readFileSync(join(ROOT, "shared", "genre-presets.json"), "utf8")).presets || [] }); }
+      catch { return send(res, 200, { presets: [] }); }
+    }
+    if (req.method === "POST" && url.pathname === "/api/themes/presets/apply") {
+      const b = await body(req);
+      if (!/^[a-z][a-z0-9-]{0,23}$/.test(String(b.id || ""))) return send(res, 400, { error: "id: a preset's id (GET /api/themes/presets)" });
+      if (b.key !== undefined && b.key !== null && b.key !== "" && !/^[a-z][a-z0-9-]{0,23}$/.test(String(b.key))) return send(res, 400, { error: "key: lowercase letters, numbers and dashes, starting with a letter" });
+      try { return send(res, 200, await ask({ cmd: "genre_apply", id: b.id, key: b.key || null, lang: b.lang === "ja" ? "ja" : "en" })); }
+      catch (e) { return send(res, 400, { error: e.message }); }
+    }
     /* How many different clips each theme's next reel would find (BL-145, studio.assemble theme_fit): Make reels greys
        its button below `need` and says why, instead of failing after the press. */
     if (req.method === "GET" && url.pathname === "/api/themes/fit") {
@@ -3958,6 +3993,17 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/api/job") {
       return send(res, 200, jobView(jobs.get(url.searchParams.get("slug"))));
+    }
+    /* BL-186: k reels picked by MMR (fresh first, then unlike each other: studio.novelty.pick_diverse) from the reels of
+       one review status or the named slugs. ?k=10&status=approved | ?slugs=a,b,c; lam (0-1, default 0.7) = how much
+       freshness counts against sameness. Reads only. */
+    if (req.method === "GET" && url.pathname === "/api/reels/diverse") {
+      const k = Math.max(1, Math.min(200, Number(url.searchParams.get("k")) || 10));
+      const lam = Math.max(0, Math.min(1, Number(url.searchParams.get("lam") ?? 0.7)));
+      const slugs = (url.searchParams.get("slugs") || "").split(",").map((x) => x.trim()).filter((x) => SLUG_RX.test(x.replace(/^story-/, ""))).slice(0, 500);
+      const status = url.searchParams.get("status") || "";
+      if (status && !["draft", "rendered", "approved", "rejected", "reroll", "posted"].includes(status)) return send(res, 400, { error: "bad status" });
+      return send(res, 200, await ask({ cmd: "diverse", k, lam, slugs, status }));
     }
     if (req.method === "GET" && url.pathname === "/api/overview") {
       const o = await ask({ cmd: "overview" });

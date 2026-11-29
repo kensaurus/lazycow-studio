@@ -1,0 +1,62 @@
+{
+ "_about": "Explainer skins (BL-184, docs/research/2026-11-29-reel-genres-and-variety.md §4c): one visual style per explainer. A script names one with \"skin\"; a script without one gets the least-seen skin around now (py/studio/explainer.py pick_skin, studio.novelty exposure kind \"skin\"). src/Explainer.tsx draws them; py/studio/explainer.py SKINS validates the names. Tokens: bg page, ink words and lines, soft second line, line guides and neutral strokes, mark highlighter, accent (null: the script's own accent), panel boxes and circles, fill soft bars, track the chapter bar, cool the colder thermometer, no the not-allowed cross, kick the cover's small line; fonts head (Japanese headline), latin (English, kicker), num (big numbers); weight line-weight multiplier; boil hand jitter (0 = still ruled lines); texture the page behind; motion how a scene comes in; frame what rings a big number; cover the cover's title treatment; pencil the drawing sound.",
+ "default": "paper",
+ "skins": {
+  "paper": {
+   "name": {"en": "Paper", "ja": "紙"},
+   "best": ["all"],
+   "bg": "#f3ede1", "ink": "#1d1b18", "soft": "#5a534a", "line": "#8a8174", "mark": "rgba(255, 214, 64, 0.85)", "accent": null,
+   "panel": "#ffffff", "fill": "rgba(29, 27, 24, 0.16)", "track": "rgba(29, 27, 24, 0.13)", "cool": "#2f6fb0", "no": "#c8321f", "kick": "#ffd640",
+   "fonts": {"head": "klee", "latin": "kalam", "num": "dela"},
+   "weight": 1.0, "boil": 1.0, "texture": "grain", "motion": "rise", "frame": "ring", "cover": "shade", "pencil": true
+  },
+  "contour": {
+   "name": {"en": "Contour", "ja": "等高線"},
+   "best": ["number", "elevation", "route", "plan"],
+   "bg": "#eef1ea", "ink": "#2f4a3a", "soft": "#587062", "line": "#9fb59f", "mark": "rgba(200, 85, 61, 0.28)", "accent": "#c8553d",
+   "panel": "#f8faf5", "fill": "rgba(47, 74, 58, 0.16)", "track": "rgba(47, 74, 58, 0.14)", "cool": "#3c6e8f", "no": "#b8432f", "kick": "#ffe2a8",
+   "fonts": {"head": "zenkaku", "latin": "dmsans", "num": "dmsans"},
+   "weight": 0.62, "boil": 0.35, "texture": "contour", "motion": "fade", "frame": "spot", "cover": "contour", "pencil": true
+  },
+  "blueprint": {
+   "name": {"en": "Blueprint", "ja": "配置図"},
+   "best": ["plan", "capacity", "steps"],
+   "bg": "#1f4e79", "ink": "#ffffff", "soft": "rgba(255, 255, 255, 0.78)", "line": "rgba(255, 255, 255, 0.55)", "mark": "rgba(255, 255, 255, 0.24)", "accent": "#ffd166",
+   "panel": "#24598a", "fill": "rgba(255, 255, 255, 0.16)", "track": "rgba(255, 255, 255, 0.2)", "cool": "#8fd3ff", "no": "#ff8f8f", "kick": "#ffd166",
+   "fonts": {"head": "zenkaku", "latin": "dmsans", "num": "dmsans"},
+   "weight": 0.55, "boil": 0, "texture": "grid", "motion": "wipe", "frame": "dimension", "cover": "band", "pencil": false
+  },
+  "chalk": {
+   "name": {"en": "Chalkboard", "ja": "黒板"},
+   "best": ["nogo", "checklist", "myth", "clock"],
+   "bg": "#22302b", "ink": "#f2f0e6", "soft": "rgba(242, 240, 230, 0.74)", "line": "rgba(242, 240, 230, 0.45)", "mark": "rgba(244, 198, 107, 0.42)", "accent": "#f4c66b",
+   "panel": "#2c3c36", "fill": "rgba(242, 240, 230, 0.16)", "track": "rgba(242, 240, 230, 0.18)", "cool": "#9ccbe8", "no": "#ff9a8a", "kick": "#f4c66b",
+   "fonts": {"head": "klee", "latin": "kalam", "num": "dela"},
+   "weight": 1.12, "boil": 1.3, "texture": "slate", "motion": "fade", "frame": "ring", "cover": "slate", "pencil": true
+  },
+  "riso": {
+   "name": {"en": "Riso print", "ja": "2色刷り"},
+   "best": ["quote", "compare", "bars", "type"],
+   "bg": "#f7f3ea", "ink": "#0078bf", "soft": "#3d6f9e", "line": "#7fb0d6", "mark": "rgba(255, 72, 176, 0.32)", "accent": "#ff48b0",
+   "panel": "#fffdf7", "fill": "rgba(0, 120, 191, 0.18)", "track": "rgba(0, 120, 191, 0.16)", "cool": "#0078bf", "no": "#ff48b0", "kick": "#ff48b0",
+   "fonts": {"head": "zenmaru", "latin": "dmsans", "num": "dela"},
+   "weight": 1.0, "boil": 0.6, "texture": "halftone", "motion": "stamp", "frame": "ring", "cover": "riso", "pencil": false, "misregister": 5
+  },
+  "signboard": {
+   "name": {"en": "Station sign", "ja": "駅名標"},
+   "best": ["cover", "route", "number", "plan"],
+   "bg": "#e7e4dc", "ink": "#1c1a14", "soft": "#4b4a44", "line": "#9a978d", "mark": "rgba(77, 107, 82, 0.24)", "accent": "#4d6b52",
+   "panel": "#ffffff", "fill": "rgba(28, 26, 20, 0.12)", "track": "rgba(28, 26, 20, 0.12)", "cool": "#2f6fb0", "no": "#c8321f", "kick": "#ffffff",
+   "fonts": {"head": "zenkaku", "latin": "dmsans", "num": "zenkaku"},
+   "weight": 0.9, "boil": 0, "texture": "panel", "motion": "slide", "frame": "underline", "cover": "sign", "pencil": false
+  },
+  "cutout": {
+   "name": {"en": "Collage", "ja": "コラージュ"},
+   "best": ["card", "pair", "inout", "report"],
+   "bg": "tint", "ink": "#1f1c18", "soft": "#4e463d", "line": "#7d7264", "mark": "rgba(255, 214, 64, 0.85)", "accent": null,
+   "panel": "#faf8f1", "fill": "rgba(31, 28, 24, 0.14)", "track": "rgba(31, 28, 24, 0.16)", "cool": "#2f6fb0", "no": "#c8321f", "kick": "#ffffff",
+   "fonts": {"head": "zenold", "latin": "dmsans", "num": "dela"},
+   "weight": 1.0, "boil": 0.8, "texture": "torn", "motion": "drop", "frame": "ring", "cover": "torn", "pencil": true
+  }
+ }
+}

@@ -1,0 +1,105 @@
+{
+  "_documentation": {
+    "FILE": "shared/genre-presets.json",
+    "PURPOSE": "Genre presets any project can use (BL-195): reel shapes beyond 'a headline, two lines and an end card', in words true of any small business. The ranch's own genre themes (a common myth, before you come, which one?, a night with no music, one take) live in its private overlay; these are the public, product-neutral starters of the same genres.",
+    "SHAPE": "presets: [{id, kind {en, ja}, about {en, ja}, icon, make, theme}]. theme is a starter story's theme (shared/starter-stories.json: the theme editor's shape, title/hook/lines in both languages, English shots with shotsJa, tags, style). make is what the genre sets on each reel made from it, kept beside the theme (py/studio/genres.py, <data>/theme-genres.json) because the theme editor keeps only words and shots: cut (short, take: one take of two held shots; walk: a site walk), music ('off': the clips' own sound only), look and recipe (shared/looks.json), kicker {en, ja} (a small label over the opening shot).",
+    "USE": "GET /api/themes/presets lists them; POST /api/themes/presets/apply {id, key?, lang?} saves one as the project's own theme (editable like any other) with its make settings; Make reels shows them under Start from a story; the MCP tools list_themes (presets) and add_theme_preset.",
+    "NOTES": "No placeholders, names, places, numbers, prices or claims a business would have to check: every line is true of any place that films itself. Every word passes the copy guard of a neutral project and the ranch's (py/tests/test_genre_presets.py) and the public export's word scan (test/genre-presets.test.mjs)."
+  },
+  "presets": [
+    {
+      "id": "myth",
+      "kind": { "en": "Genre: a common myth", "ja": "ジャンル：よくある誤解" },
+      "about": { "en": "What people assume, then what it is really like.", "ja": "思われていることと、実際のところ。" },
+      "icon": "info",
+      "make": { "cut": "short", "recipe": "myth", "kicker": { "en": "A common myth", "ja": "よくある誤解" } },
+      "theme": {
+        "title": { "en": "A common myth about us", "ja": "よくある誤解" },
+        "hook": { "en": "A common myth\nabout us.", "ja": "よくある誤解、\nひとつ。" },
+        "lines": [
+          { "en": "It may not be what you heard.", "ja": "聞いていた話と、\nちょっと違うかも。" },
+          { "en": "Come and see for yourself.", "ja": "自分の目で、\n確かめてください。" }
+        ],
+        "shots": ["a wide view of the place from outside", "the entrance or front of the building", "the main room or space inside", "a close-up of hands at work", "a detail that shows what is special here", "a calm wide shot to end on"],
+        "shotsJa": ["外から見た建物の全景", "入口や建物の正面", "中のメインの部屋や空間", "作業している手元のアップ", "ここならではのこだわりの細部", "締めくくりの落ち着いた引きの画"],
+        "tags": ["#behindthescenes"],
+        "style": "centre"
+      }
+    },
+    {
+      "id": "before",
+      "kind": { "en": "Genre: before you come", "ja": "ジャンル：来る前に" },
+      "about": { "en": "Three things to know, counted down.", "ja": "知っておきたいことを、カウントダウンで。" },
+      "icon": "list",
+      "make": { "cut": "short", "recipe": "countdown", "kicker": { "en": "Before you come", "ja": "来る前に" } },
+      "theme": {
+        "title": { "en": "Before you come", "ja": "来る前に、知っておくこと" },
+        "hook": { "en": "Before you come.", "ja": "来る前に、\n知っておくこと。" },
+        "lines": [
+          { "en": "Check the opening hours.", "ja": "営業時間を、\n確かめておいて。" },
+          { "en": "Plan how you will get here.", "ja": "来かたを、\n決めておいて。" },
+          { "en": "Then just come as you are.", "ja": "あとは、\n気軽にどうぞ。" }
+        ],
+        "shots": ["the road leading to the building", "the entrance or front of the building", "a sign at the entrance", "the main room or space inside", "a close-up of hands at work", "a view at golden hour or dusk"],
+        "shotsJa": ["建物へ続く道", "入口や建物の正面", "入口の看板", "中のメインの部屋や空間", "作業している手元のアップ", "夕方や日暮れの景色"],
+        "tags": ["#goodtoknow"],
+        "style": "centre"
+      }
+    },
+    {
+      "id": "which",
+      "kind": { "en": "Genre: which one?", "ja": "ジャンル：どっち？" },
+      "about": { "en": "Two pictures side by side and a question.", "ja": "ふたつの画を並べて、問いかけ。" },
+      "icon": "grid",
+      "make": { "cut": "short", "look": "split", "recipe": "quiz" },
+      "theme": {
+        "title": { "en": "Which one?", "ja": "どっちにする？" },
+        "hook": { "en": "Which one\nwould you pick?", "ja": "どっちに\nする？" },
+        "lines": [
+          { "en": "This one, or that one?", "ja": "こっち？\nそれとも、あっち？" },
+          { "en": "Tell us in the comments.", "ja": "コメントで\n教えてください。" }
+        ],
+        "shots": ["a view in the morning light", "a view at golden hour or dusk", "the main room or space inside", "a wide view of the place from outside", "food, drink or a product on a table", "a detail that shows what is special here", "a close-up of hands at work", "a calm wide shot to end on"],
+        "shotsJa": ["朝の光の景色", "夕方や日暮れの景色", "中のメインの部屋や空間", "外から見た建物の全景", "テーブルの上の料理・飲み物・商品", "ここならではのこだわりの細部", "作業している手元のアップ", "締めくくりの落ち着いた引きの画"],
+        "tags": ["#whichone"],
+        "style": "centre"
+      }
+    },
+    {
+      "id": "sound",
+      "kind": { "en": "Genre: just the sound", "ja": "ジャンル：音だけ" },
+      "about": { "en": "No music: only the sound the clips recorded.", "ja": "音楽なし。クリップに録れた音だけ。" },
+      "icon": "volume",
+      "make": { "cut": "short", "music": "off" },
+      "theme": {
+        "title": { "en": "Just the sound", "ja": "音だけ" },
+        "hook": { "en": "No music today.\nJust the sound.", "ja": "今日は音楽なし。\n音だけ。" },
+        "lines": [
+          { "en": "Only what is really here.", "ja": "ここにある音、\nそのまま。" }
+        ],
+        "shots": ["a close-up of hands at work", "steam, water or fire moving", "the main room or space inside", "a detail that shows what is special here", "a view at golden hour or dusk", "a calm wide shot to end on"],
+        "shotsJa": ["作業している手元のアップ", "湯気・水・火の動き", "中のメインの部屋や空間", "ここならではのこだわりの細部", "夕方や日暮れの景色", "締めくくりの落ち着いた引きの画"],
+        "tags": ["#asmr", "#soundon"],
+        "style": "lower"
+      }
+    },
+    {
+      "id": "take",
+      "kind": { "en": "Genre: one take", "ja": "ジャンル：ノーカット" },
+      "about": { "en": "Two long, steady shots and one line.", "ja": "長く落ち着いたふたつのカットと、ひとこと。" },
+      "icon": "clock",
+      "make": { "cut": "take" },
+      "theme": {
+        "title": { "en": "One take", "ja": "ノーカット" },
+        "hook": { "en": "One take,\nno cuts.", "ja": "ノーカットで、\nひと続き。" },
+        "lines": [
+          { "en": "Just as it is.", "ja": "そのままを、\nどうぞ。" }
+        ],
+        "shots": ["a wide view of the place from outside", "a view at golden hour or dusk", "the main room or space inside", "a calm wide shot to end on"],
+        "shotsJa": ["外から見た建物の全景", "夕方や日暮れの景色", "中のメインの部屋や空間", "締めくくりの落ち着いた引きの画"],
+        "tags": ["#slowtv"],
+        "style": "lower"
+      }
+    }
+  ]
+}

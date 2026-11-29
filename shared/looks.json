@@ -147,6 +147,33 @@
       "label": "Altitude",
       "ja": "標高",
       "what": "The headline is a counter that climbs to the approved altitude line (標高1,444m) while the shot rises."
+    },
+    "report": {
+      "label": "Field report",
+      "ja": "現地レポート",
+      "what": "Shots from one capture day in clock order, each stamped with its capture date and 朝 昼 夕 夜 from its own data."
+    },
+    "myth": {
+      "label": "Myth vs fact",
+      "ja": "よくある誤解",
+      "what": "A common assumption is the headline, struck through with a drawn line, then answered by the footage and the lines.",
+      "strikeSec": 2.5
+    },
+    "packing": {
+      "label": "Packing list",
+      "ja": "持ちもの",
+      "what": "A checklist that stays on screen and ticks one item per cut."
+    },
+    "route": {
+      "label": "Route in",
+      "ja": "道のり",
+      "what": "A route line draws over aerial shots while the altitude counter climbs to the approved line."
+    },
+    "quiz": {
+      "label": "Which one?",
+      "ja": "どっち？",
+      "what": "Two halves labelled A and B under a question; the last two seconds reveal both, with no winner.",
+      "revealSec": 2
     }
   }
 }

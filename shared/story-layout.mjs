@@ -178,3 +178,111 @@ export function chipBoxes(L, w, h) {
     { x: Math.min(s.right - cw, mid + 24), y: s.y + 10, w: cw, h: ch },
   ];
 }
+
+/* ---------- the genre recipes of 29 Nov 2026 (report, packing, quiz) ---------- */
+
+/**
+ * Field report: the capture stamp ("撮影 11/29 朝" over its English), the reel's kicker: it shows on every shot. The
+ * headline and the lines are never on screen together, so it needs a place free of each while it shows: one place
+ * free of both when the canvas has one (tall canvases), else the kicker's place with the headline (it never covers
+ * the headline or its English) and a corner free of every line box after it.
+ * Returns { hook, lines }: the box while the headline shows, and after.
+ */
+export function stampBoxes(L) {
+  const s = L.safe;
+  const K = kickerBox(L);
+  const w = Math.min(K.w, 560);
+  const lines = [lineBox(L), lineBox(L, "left"), lineBox(L, "right")];
+  const candidates = [
+    { x: L.hookAlign === "right" ? K.x + K.w - w : K.x, y: K.y },
+    { x: s.x + 10, y: s.y + 6 },
+    { x: s.right - w - 10, y: s.y + 6 },
+    { x: s.x + 10, y: L.line.y + L.line.h + 10 },
+    { x: s.x + 10, y: L.line.y - K.h - 10 },
+    { x: s.x + 10, y: s.bottom - K.h - 4 },
+  ].map((c) => ({ ...c, w, h: K.h, font: K.font, enFont: K.enFont }));
+  const clear = (b, of) => inside(b, s) && !of.some((o) => overlaps(b, o));
+  const both = candidates.find((b) => clear(b, [L.hook, L.hookEn, ...lines]));
+  if (both) return { hook: both, lines: both };
+  const hook = candidates.find((b) => clear(b, [L.hook, L.hookEn])) || candidates[0];
+  return { hook, lines: candidates.find((b) => clear(b, lines)) || hook };
+}
+
+/**
+ * Packing list: every line stays on screen as a checklist row (tick, the line, its English). Where the lines live, as
+ * high as the rows need, in about half the safe zone. A line goes on one row when it fits (a list reads across), else
+ * keeps its own row breaks; the type shrinks to fit, to 34 px with the English, then to 30 px without it.
+ * texts: the lines' Japanese, with their row breaks. Returns the box, font sizes, `flat` (per line: one row) and `en`.
+ */
+export function checklistBox(L, texts) {
+  const s = L.safe;
+  const tall = tallSafe(s);
+  const w = L.line.w;
+  const room = Math.round((s.bottom - s.y) * (tall ? 0.52 : 0.66));
+  const measure = (f, en) => {
+    const tick = Math.round(f * 1.05);
+    const across = w - tick - Math.round(f * 0.5) - 10;
+    const fits = (row) => [...row].length * f * 1.04 <= across;
+    const rows = texts.map((t) => {
+      const parts = String(t).split("\n");
+      if (fits(parts.join(""))) return { n: 1, flat: true, ok: true };
+      return { n: parts.length, flat: false, ok: parts.every(fits) };
+    });
+    const h = rows.reduce((a, r) => a + r.n * f * 1.32 + (en ? Math.round(f * 0.62) * 1.3 : 0) + f * 0.42, 0);
+    return { ok: rows.every((r) => r.ok) && h <= room, h: Math.ceil(h), flat: rows.map((r) => r.flat), tick };
+  };
+  let pick = null;
+  for (const [en, least] of [[true, 34], [false, 30]]) {
+    for (let f = L.line.font; f >= least && !pick; f -= 2) {
+      const m = measure(f, en);
+      if (m.ok) pick = { ...m, font: f, en };
+    }
+    if (pick) break;
+  }
+  pick = pick || { ...measure(30, false), font: 30, en: false };
+  const linesHigh = L.line.y < s.y + (s.bottom - s.y) / 3;
+  const y = linesHigh ? s.y + 20 : Math.max(s.y, s.bottom - pick.h - 8);
+  return { x: L.line.x, y, w, h: Math.min(pick.h, s.bottom - y), font: pick.font, enFont: Math.round(pick.font * 0.62), tick: pick.tick, flat: pick.flat, en: pick.en };
+}
+
+/** Which one?: the A and B badges, one per half, on the other side of the divider from the season chips. */
+export function abBoxes(L, w, h) {
+  const s = L.safe;
+  if (h > w) {
+    const size = 104;
+    const mid = Math.round(h / 2);
+    return [
+      { x: s.x + 10, y: Math.max(s.y, mid - size - 18), w: size, h: size },
+      { x: s.x + 10, y: Math.min(s.bottom - size, mid + 18), w: size, h: size },
+    ];
+  }
+  const size = 92;
+  return [
+    { x: s.x + 10, y: s.y + 10, w: size, h: size },
+    { x: s.right - size - 10, y: s.y + 10, w: size, h: size },
+  ];
+}
+
+/** Which one?: the reveal medallion ("A ＆ B", both ticked) on the divider, in the middle of the frame. */
+export function revealBox(L, w, h) {
+  const bw = h > w ? 420 : 380;
+  const bh = h > w ? 190 : 170;
+  return { x: Math.round((w - bw) / 2), y: Math.round((h - bh) / 2), w: bw, h: bh };
+}
+
+/**
+ * Route in: the band the route line draws in: the part of the safe zone the lines leave free (above them when they sit
+ * low, below them when they sit high). The altitude counter is the headline: gone before the line climbs that high.
+ */
+export function routeBand(L) {
+  const s = L.safe;
+  const h = s.bottom - s.y;
+  const lines = [lineBox(L), lineBox(L, "left"), lineBox(L, "right")];
+  const top = Math.min(...lines.map((b) => b.y));
+  const bottom = Math.max(...lines.map((b) => b.y + b.h));
+  const pad = Math.round(h * 0.04);
+  const linesHigh = L.line.y < s.y + h / 3;
+  return linesHigh
+    ? { x: s.x + 40, right: s.right - 40, top: bottom + pad, bottom: s.bottom - pad }
+    : { x: s.x + 40, right: s.right - 40, top: s.y + pad, bottom: top - pad };
+}

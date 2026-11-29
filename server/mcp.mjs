@@ -7,7 +7,8 @@
  *          check against the approved facts, a page read, local events, a link check), read-only; and AI assist
  *          (ai_estimate, ai_review, ai_run: priced first, inside the studio's caps, docs/ai-api.md); and performance
  *          (perf_summary, perf_suggest: read-only, docs/perf-api.md); and product videos from an app's release kit
- *          (make_product_video: an App Store preview, a Play promo or a social cut, docs/product-kit.md).
+ *          (make_product_video: an App Store preview, a Play promo or a social cut, docs/product-kit.md); and photo posts
+ *          (make_photo_posts: carousels or 9:16 Story formats such as a poll or quiz frame, BL-185).
  * OVERVIEW: Zero dependencies. Speaks newline-delimited JSON-RPC 2.0 over stdio. It is a thin
  *           client of the studio's own HTTP API (server/review.mjs on 127.0.0.1:STUDIO_PORT,
  *           default 4317): every tool is one or a few HTTP calls, so the studio stays the one
@@ -72,6 +73,7 @@ const INSTRUCTIONS = [
   "ai_* tools spend money (fal.ai, OpenRouter) only inside the studio's AI limits: call ai_estimate first; ai_run refuses over a limit and never changes an approved reel (use into: a new slug); ai_review only suggests.",
   "perf_summary and perf_suggest are read-only: how posted reels did per network and what to try next; suggestions only steer how drafts are made.",
   "perf_posts, youtube_channel and list_comments are read-only: every post's numbers, every video on the YouTube channel, and the comments people left. Replying to a comment is a person's action in the studio (Results › Comments).",
+  "make_photo_posts draws carousels or 9:16 Story formats (poll, quiz, ...) from the project's photos as a job (job_status slug stills); a sticker format names the sticker a person adds by hand in the Instagram app, since the publishing API cannot add one; nothing is posted.",
   "make_product_video turns an app's release kit (screenshots before and after, recordings, changelog, brand) into a store preview or social cut on this computer: it downloads the kit, queues the render and returns a video id for job_status; it uses no AI and posts nothing (ai_review can review the result, priced first).",
   `The studio must be running (npm run review in the studio folder) at ${BASE}.`,
 ].join(" ");
@@ -178,8 +180,16 @@ function research(action, args) {
 const AI_TOOLS = ["review", "sharpen", "slowmo", "living", "foley", "behind", "music", "voice"];
 /* Product video presets: the keys of shared/product-presets.json (inlined: this file is copied into the npm package, which
    has no shared/; test/product.test.mjs keeps the two in step). */
+/* Word recipes a reel can be staged with: the keys of shared/looks.json "recipes" (inlined for the same reason;
+   test/looks.test.mjs keeps the two in step). */
+const REEL_RECIPES = ["countdown", "timeline", "pov", "altitude", "report", "myth", "packing", "route", "quiz"];
 const PRODUCT_PRESETS = ["appstore-iphone", "appstore-iphone-55", "appstore-ipad", "play-promo", "social-9x16", "social-1x1"];
 const KIT_NAME = "^[a-z0-9]+(-[a-z0-9]+)*$";
+/* The Story formats of photo posts (shared/story-formats.json, BL-185; inlined for the npm package, which has no shared/:
+   test/story-formats.test.mjs keeps the two in step). */
+const STORY_FORMATS = ["poll", "quiz", "sequence", "slider", "trio", "countdown", "addyours"];
+/* The genre presets (shared/genre-presets.json, BL-195; inlined for the same reason: test/genre-presets.test.mjs). */
+const GENRE_PRESETS = ["myth", "before", "which", "sound", "take"];
 /* A product render's encoding (shared/product-presets.json encoding.fields, inlined for the same reason; test/product.test.mjs
    keeps the ranges in step). The studio checks each value again, and the preset's store rules: a rule the store requires
    refuses the render with the field named, one it recommends comes back as a note. */
@@ -275,6 +285,30 @@ const TOOLS = [
     },
   },
   {
+    name: "pick_diverse_reels",
+    title: "Pick diverse reels",
+    description: "Pick k reels that are fresh and unlike each other (maximal marginal relevance over freshness and sameness: same theme, headline pattern, headline, track, opening clip, shared clips, look, layout). Use it to choose which reels of a batch to keep, approve or book. Reads only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        k: { type: "integer", minimum: 1, maximum: 200, default: 10, description: "How many to pick." },
+        status: { type: "string", enum: ["draft", "rendered", "approved", "rejected", "reroll", "posted"], description: "Pick from the reels in this review status." },
+        slugs: { type: "array", items: { type: "string", pattern: SLUG }, maxItems: 500, description: "Pick from these reels instead (from list_reels)." },
+        lam: { type: "number", minimum: 0, maximum: 1, default: 0.7, description: "How much freshness counts against being unlike the reels already picked (1 = freshness only)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Pick diverse reels", ...RO },
+    async run(a) {
+      const q = new URLSearchParams({ k: String(a.k || 10), lam: String(a.lam ?? 0.7) });
+      if (a.status) q.set("status", a.status);
+      if (a.slugs?.length) q.set("slugs", a.slugs.map(bare).join(","));
+      const r = await studio("GET", `/api/reels/diverse?${q}`);
+      const picked = r.picked || [];
+      return reply(`${picked.length} of ${r.from ?? "?"} reel${r.from === 1 ? "" : "s"} picked, freshest first and then the least like those before: ${picked.slice(0, 12).map((p) => `${p.slug} (fresh ${p.fresh}, sameness ${p.sameness})`).join(", ") || "none"}.`, r);
+    },
+  },
+  {
     name: "reel_details",
     title: "Reel details",
     description: "Everything about one reel: title, review status and notes, every shot (file, timing, role), music and sound, the files prepared for each network, and its current render job.",
@@ -301,14 +335,38 @@ const TOOLS = [
   {
     name: "list_themes",
     title: "List themes",
-    description: "The themes the studio can make a reel for (each is one story with a number of shot slots). Use a theme key with make_reels or make_reel.",
+    description: "The themes the studio can make a reel for (each is one story with a number of shot slots; a theme made from a genre preset names its genre), and the genre presets any project can add with add_theme_preset (a common myth, before you come, which one?, just the sound with no music, one take). Use a theme key with make_reels or make_reel.",
     inputSchema: noArgs,
     annotations: { title: "List themes", ...RO },
     async run() {
-      const themes = await studio("GET", "/api/themes");
+      const [themes, p] = await Promise.all([studio("GET", "/api/themes"), studio("GET", "/api/themes/presets")]);
       const keys = Object.keys(themes || {});
-      if (!keys.length) return reply("This project has no themes yet. A person adds one in the studio: Reels › Make reels › New theme.", {});
-      return reply(`${keys.length} theme${keys.length === 1 ? "" : "s"}: ${keys.join(", ")}.`, themes);
+      const presets = (p?.presets || []).map((x) => ({ id: x.id, kind: x.kind?.en, about: x.about?.en, hook: x.theme?.hook?.en, make: x.make || {} }));
+      const offer = presets.length ? ` Genre presets to add with add_theme_preset: ${presets.map((x) => `${x.id} (${x.about})`).join("; ")}.` : "";
+      if (!keys.length) return reply(`This project has no themes yet. A person adds one in the studio (Reels › Make reels › New theme), or add a genre preset.${offer}`, { themes: {}, presets });
+      return reply(`${keys.length} theme${keys.length === 1 ? "" : "s"}: ${keys.join(", ")}.${offer}`, { themes, presets });
+    },
+  },
+  {
+    name: "add_theme_preset",
+    title: "Add a genre preset as a theme",
+    description: "Save one of the genre presets (list_themes lists them) as this project's own theme, in neutral words true of any small business, editable later in the studio: myth (a common myth about us), before (before you come: three things to know, counted down), which (which one? two pictures side by side), sound (just the sound: no music, the clips' own sound only), take (one take: two long, steady shots). The genre's settings (music off, the one-take cut, the split look, the countdown recipe, a small label) are then used by make_reels and make_reel for that theme. Renders and posts nothing; returns the theme key to pass to make_reels.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        preset: { type: "string", enum: GENRE_PRESETS, description: `One of: ${GENRE_PRESETS.join(", ")}.` },
+        key: { type: "string", pattern: "^[a-z][a-z0-9-]{0,23}$", description: "The theme key to save it under. Leave out for the preset's id (with -2, -3 ... when taken)." },
+        lang: { type: "string", enum: ["en", "ja"], default: "en", description: "The language the words go in first (ja keeps English as the second language)." },
+      },
+      required: ["preset"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Add a genre preset", ...LOCAL_WRITE },
+    async run(a) {
+      const r = await studio("POST", "/api/themes/presets/apply", { id: a.preset, ...(a.key ? { key: a.key } : {}), lang: a.lang === "ja" ? "ja" : "en" });
+      const g = r.genre || {};
+      const sets = [g.cut && `the ${g.cut} cut`, g.music === "off" && "no music", g.look && `the ${g.look} look`, g.recipe && `the ${g.recipe} recipe`, g.kicker && "a label"].filter(Boolean);
+      return reply(`Saved the ${a.preset} preset as theme ${r.key}${sets.length ? ` (each reel: ${sets.join(", ")})` : ""}. Make its first reel with make_reels themes=["${r.key}"]; a person can change its words in the studio.`, r);
     },
   },
   {
@@ -323,12 +381,17 @@ const TOOLS = [
         faces: { type: "boolean", default: false, description: "Allow clips with faces (they then need consent or Blur faces before approval)." },
         cut: { type: "string", enum: ["short", "long", "walk", "take"], default: "short", description: "short = the looping reel (16-25 s); take = one take: two held shots of about 12 s, one line (20-30 s), the closest to a camera time-lapse; long = a 40-60 s explainer for LinkedIn and Facebook; walk = a 25-40 s site walk: five long, calm shots (5-9 s each) like a camera time-lapse, for Shorts, Reels and TikTok." },
         vary: { type: "boolean", default: true, description: "Give each reel a different text layout and effects." },
+        recipe: {
+          type: "string", enum: [...REEL_RECIPES, "none"],
+          description: "Stage every new reel with this word recipe instead of its theme's (none = the plain house reel). countdown = numbered proof lines; timeline = morning-to-night rail; pov = typed headline; altitude = the headline is a counter climbing to the approved altitude; report = field report: shots of one capture day in clock order, each stamped with its capture date and time of day; myth = the headline (a common assumption) is struck through, then the lines answer it; packing = the lines build up as a checklist that stays on screen; route = a route line draws over aerial shots under the altitude counter; quiz = which one?: A/B badges on a split screen and a neutral reveal at the end (use with a split-look theme).",
+        },
       },
       additionalProperties: false,
     },
     annotations: { title: "Make reels (autopilot)", ...LOCAL_WRITE },
     async run(a) {
-      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false }, { timeoutMs: 600_000 });
+      const preset = REEL_RECIPES.includes(a.recipe) || a.recipe === "none" ? { preset: { recipe: a.recipe, mode: "asked" } } : {};
+      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, ...preset }, { timeoutMs: 600_000 });
       const made = r.made || [];
       if (!made.length) return reply("No reels were made: no theme matched, or there was no usable footage in that window. Try list_themes, or an earlier since date.");
       return reply(`Queued ${made.length} reel${made.length === 1 ? "" : "s"} to render: ${made.map((m) => m.slug).join(", ")}. Check progress with job_status.`, made);
@@ -400,9 +463,34 @@ const TOOLS = [
     },
   },
   {
+    name: "make_photo_posts",
+    title: "Make photo posts or Story formats",
+    description: "Draw photo posts from the project's own photos as a background job: carousels in the studio's looks (1080x1350 slides, a caption per network), or with storyFormat, 9:16 Instagram Stories in one format: poll (photos A and B under a question), quiz (a close crop of a photo, then the whole photo as the answer frame), sequence (three photos in the order they were taken), slider (one photo with the day it was taken), trio (three points: the project's registered facts, else the subject's notes), countdown (for your own dated event), addyours (an invitation to share a photo back). The Instagram publishing API cannot add stickers, so poll, quiz, slider, countdown and addyours leave an empty zone for the sticker; each set says which sticker to add by hand in the Instagram app and keeps a guide copy of the frame with the zone marked. Booked or sent by the studio, a Story goes out without the sticker. Follow the job with job_status slug=stills; its result lists the new set ids. Sets wait for a person on the Photo posts page; nothing is posted.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        n: { type: "integer", minimum: 1, maximum: 20, description: "How many sets (default 3 with storyFormat, else 10)." },
+        storyFormat: { type: "string", enum: STORY_FORMATS, description: `A 9:16 Story format instead of a carousel: ${STORY_FORMATS.join(", ")}.` },
+        look: { type: "string", pattern: "^[a-z]{2,20}$", description: "Carousels only: one look (e.g. pano, polaroid, film, magazine). Leave out for every look." },
+        subject: { type: "string", pattern: "^[a-z]{2,20}$", description: "One subject (e.g. views, food, night). Leave out for any subject the library has photos of." },
+        seed: { type: "integer", minimum: 1, description: "The same seed picks the same photos and draws the same way." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Make photo posts", ...LOCAL_WRITE },
+    async run(a) {
+      const n = a.n || (a.storyFormat ? 3 : 10);
+      const job = await studio("POST", "/api/stills/make", { n, ...(a.storyFormat ? { format: a.storyFormat } : a.look ? { style: a.look } : {}),
+        ...(a.subject ? { theme: a.subject } : {}), ...(a.seed ? { seed: a.seed } : {}) });
+      const what = a.storyFormat ? `${n} ${a.storyFormat} Stor${n === 1 ? "y" : "ies"}` : `${n} photo post${n === 1 ? "" : "s"}`;
+      const hand = a.storyFormat && !["sequence", "trio"].includes(a.storyFormat) ? " Each set names the sticker to add by hand in the Instagram app (the publishing API cannot add one)." : "";
+      return reply(`Making ${what}: ${jobLine(job)}. Follow it with job_status slug=stills; the sets then wait on the Photo posts page.${hand}`, slimJob(job));
+    },
+  },
+  {
     name: "job_status",
     title: "Job status",
-    description: "Progress of background jobs. With a slug: that job (a render or remix uses the reel slug; a product video uses its id \"pv-<kit>--<preset>\" and, when done, its result holds the file and its link; a post uses \"post-<slug>-<network>\"; a YouTube upload uses the reel slug; footage scans use \"footage\"). Without a slug: every render that is queued or running.",
+    description: "Progress of background jobs. With a slug: that job (a render or remix uses the reel slug; a product video uses its id \"pv-<kit>--<preset>\" and, when done, its result holds the file and its link; a post uses \"post-<slug>-<network>\"; a YouTube upload uses the reel slug; footage scans use \"footage\"; photo posts use \"stills\"). Without a slug: every render that is queued or running.",
     inputSchema: {
       type: "object",
       properties: { slug: { type: "string", pattern: SLUG, description: "Job key; leave out to list active renders." } },

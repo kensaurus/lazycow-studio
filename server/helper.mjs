@@ -686,8 +686,20 @@ export const themeClash = (slug, near, day, gap) => !(gap > 0) ? false : isExpla
    far, so it holds across runs) at one of its other hours, in turn; the rest stay at the usual hour. The weekly
    networks (LINE, LinkedIn) and Google Maps keep their fixed hours. */
 export const EXPLORE_EVERY = 4;
+/* BL-186 (29 Nov 2026: "the footage ... really repetitive"): a network never takes a reel whose clips overlap one it
+   has the day before, that day or the day after by more than CLIP_SPACING (Jaccard of clip names) while another reel
+   would do, and a worn reel (freshness under STALE_FRESH, studio.novelty) goes after the fresh ones. footage: clip
+   names of reels already booked (reel.clips covers the approved ones); reel.fresh: 0-100. */
+export const CLIP_SPACING = 0.34;
+export const STALE_FRESH = 40;
+export const clipOverlap = (a, b) => {
+  if (!a?.size || !b?.size) return 0;
+  let both = 0;
+  for (const c of a) if (b.has(c)) both++;
+  return both / (a.size + b.size - both);
+};
 export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start, days = 7, timeZone = "Asia/Tokyo", now = Date.now(), limits = MAX_DAYS_AHEAD,
-  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true }) {
+  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {} }) {
   // limits: days ahead per network; the Chrome networks by default, more (Facebook, Bluesky, YouTube) from server/autoplan.mjs.
   const nets = networks.filter((n) => n in limits);
   // Networks where explainers have their own slot beside the day's reel (EXPLAINER_GAP above); exOn: day -> its explainer.
@@ -717,6 +729,11 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
      A reel never goes out twice; no two posts within a day apart share a headline; the theme rule is the network's
      days divided by its posts a day (3 days at 3 a day: no theme again the next day). Bookings already made count. */
   const perNet = (n) => Math.max(1, Math.min(4, Math.floor(Number(perDay[n]) || 1)));
+  const clipsOf = new Map(Object.entries(footage || {}).map(([k, v]) => [k, new Set(v || [])]));
+  for (const r of reels) if (Array.isArray(r.clips)) clipsOf.set(r.slug, new Set(r.clips));
+  const clipClash = (r, besides) => (besides.some((x) => x !== r.slug && clipOverlap(clipsOf.get(r.slug), clipsOf.get(x)) > CLIP_SPACING) ? 1 : 0);
+  const staleOf = (r) => (Number.isFinite(r.fresh) && r.fresh < STALE_FRESH ? 1 : 0);
+  const freshOf = (r) => (Number.isFinite(r.fresh) ? r.fresh : 50);
   const hmIn = (at) => new Date(at).toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
   const add = (m, k, v) => m.set(k, [...(m.get(k) || []), v]);
   const heads = Object.fromEntries(nets.map((n) => [n, new Map()])), slugsOn = Object.fromEntries(nets.map((n) => [n, new Map()]));
@@ -738,10 +755,12 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       if (t > now + limits[net] * 86400e3) { skipped.push({ day, network: net, why: `too far ahead for ${net}` }); continue; }
       const onNet = [...slugsOn[net]].flatMap(([d, s]) => s.map((x) => [d, x]));
       const near = [addDays(day, -1), day, addDays(day, 1)].flatMap((d) => heads[net].get(d) || []).filter(Boolean);
+      const besides = [addDays(day, -1), day, addDays(day, 1)].flatMap((d) => slugsOn[net].get(d) || []);
       const pick = reels
         .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r)) && !themeClash(r.slug, onNet, day, gap))
-        .map((r, k) => ({ r, k }))
-        .sort((a, b) => (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || scoreOf(b.r) - scoreOf(a.r) || a.k - b.k)[0]?.r;
+        .map((r, k) => ({ r, k, c: clipClash(r, besides), s: staleOf(r) }))
+        .sort((a, b) => (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || a.c - b.c || a.s - b.s || scoreOf(b.r) - scoreOf(a.r)
+          || freshOf(b.r) - freshOf(a.r) || a.k - b.k)[0]?.r;
       if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have the day before, that day or after${gap ? ` and a theme it did not have within ${gap} day${gap > 1 ? "s" : ""}` : ""} (${n} a day)` }); break; }
       plan.push({ slug: pick.slug, network: net, at, day, headline: headOf(pick) });
       booked[net]++;
@@ -807,12 +826,14 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       const headOf = (r) => String(r.headline || "").trim();
       const penalty = (r) => (yt ? (Number(r.seconds) > 0 && Number(r.seconds) < YT_GATE.minSec ? 2 : 0) + (openerOf(headOf(r)) && ytOpeners.includes(openerOf(headOf(r))) ? 1 : 0) : 0);
       const scoreOf = (r) => (Number.isFinite(r.score) ? r.score : -1);
+      const besides = [addDays(day, -1), day, addDays(day, 1)].map((d) => slugOn[net].get(d)).filter(Boolean);
       const pick = reels
         .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r))
           && !(ownSlot(net) && isExplainerSlug(r.slug))
           && !themeClash(r.slug, onNet, day, themeGap) && !(yt && headOf(r) && ytTitles.includes(headOf(r))))
-        .map((r, k) => ({ r, k, p: penalty(r) }))
-        .sort((a, b) => a.p - b.p || (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || scoreOf(b.r) - scoreOf(a.r) || a.k - b.k)[0]?.r;
+        .map((r, k) => ({ r, k, p: penalty(r), c: clipClash(r, besides), s: staleOf(r) }))
+        .sort((a, b) => a.p - b.p || (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || a.c - b.c || a.s - b.s || scoreOf(b.r) - scoreOf(a.r)
+          || freshOf(b.r) - freshOf(a.r) || a.k - b.k)[0]?.r;
       if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a different headline from the day before and after${themeGap ? ` and a theme it did not have within ${themeGap} days` : ""}${yt ? ` and a title it did not have within ${YT_GATE.titleDays} days` : ""}` }); continue; }
       plan.push({ slug: pick.slug, network: net, at, day, headline: String(pick.headline || "").trim(),
         ...(test ? { test, usual: hours.usual, why: `test hour: ${hm} instead of the usual ${hours.usual}, so Results can compare hours` } : {}) });
@@ -836,8 +857,8 @@ export function inLane(fn) {
   return run;
 }
 /* A time limit for read-only helper work (reading post numbers): past it the promise rejects, so the lane moves on
-   and the job ends with a message instead of holding every later Chrome job (swaps, bookings) for hours. Never used
-   for posting or booking: a slow video upload must not be cut off halfway. */
+   and the job ends with a message instead of holding every later Chrome job (swaps, bookings) for hours. Bookings have
+   their own, far longer cap (SCHEDULE_LIMIT_MS, `capped`), so a slow video upload is not cut off halfway. */
 export function withLimit(work, ms, what = "the helper") {
   let timer;
   const stop = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`${what} took over ${Math.round(ms / 60000)} minutes and was stopped; it runs again on the next round`)), ms); });
@@ -1167,6 +1188,26 @@ async function gbpFrame(page, timeout) {
   }, timeout, 1500);
   return frame;
 }
+/** The month a Google Maps post calendar shows: the date in its box (DD/MM/YYYY, as gbpLabels), else the month and year in its
+    header (leaf texts such as "Nov" and "2026"), else `today` ({year, month}). */
+export function calendarMonth(boxDate, headerTexts, today) {
+  const box = /^\d{2}\/(\d{2})\/(\d{4})$/.exec(String(boxDate || ""));
+  if (box) return { mm: Number(box[1]), yyyy: Number(box[2]) };
+  const names = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const texts = (headerTexts || []).map((t) => String(t).trim());
+  const m = texts.map((t) => (/^[A-Za-z]{3,9}$/.test(t) ? names.indexOf(t.slice(0, 3).toLowerCase()) + 1 : 0)).find((x) => x > 0);
+  const y = texts.map((t) => (/^20\d\d$/.test(t) ? Number(t) : 0)).find((x) => x > 0);
+  return m && y ? { mm: m, yyyy: y } : { mm: today.month, yyyy: today.year };
+}
+/** Which grid cell with this day number is the shown month's own: "first" below the 15th, "last" from it. */
+export const gbpDayCell = (day) => (Number(day) >= 15 ? "last" : "first");
+/** {year, month} now in the zone of `at` (its +09:00 offset). */
+export function todayAt(at, now = Date.now()) {
+  const o = /([+-])(\d{2}):(\d{2})$/.exec(String(at || ""));
+  const mins = o ? (o[1] === "-" ? -1 : 1) * (Number(o[2]) * 60 + Number(o[3])) : 0;
+  const d = new Date(now + mins * 60e3);
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };
+}
 async function scheduleGbp(page, { home, file, text, at, extra, rehearse, step }) {
   const p = wallClock(at);  // the listing's own zone: 12:00 means 12:00 at the ranch
   const want = gbpLabels(p);
@@ -1216,14 +1257,20 @@ async function scheduleGbp(page, { home, file, text, at, extra, rehearse, step }
   const before = (await dates())[0];
   await f.getByRole("button", { name: /Open calendar/i }).first().click();
   await sleep(600);
-  if (before) {  // the calendar opens on the date in the box: step forward to the right month
-    const [, mm, yyyy] = before.split("/").map(Number);
-    for (let k = 0; k < (p.year * 12 + p.month) - (yyyy * 12 + mm); k++) {
-      await f.getByRole("button", { name: /Next month/i }).first().click().catch(() => {});
-      await sleep(300);
-    }
+  // BL-196: the calendar opens on the date in the box (DD/MM/YYYY) or, with an empty box, on the month in its header.
+  // 29 Nov: ten bookings for 4-5 Dec stopped here: the box was empty, the calendar showed November, and the first "4"
+  // in the grid (4 Nov, past and disabled) was clicked until the 30 s timeout.
+  const header = before ? [] : await f.evaluate(() => [...document.querySelectorAll("*")].filter((e) => !e.childElementCount)
+    .map((e) => (e.textContent || "").trim()).filter((t) => t && t.length <= 9)).catch(() => []);
+  const shown = calendarMonth(before, header, todayAt(at));
+  for (let k = 0; k < (p.year * 12 + p.month) - (shown.yyyy * 12 + shown.mm); k++) {
+    await f.getByRole("button", { name: /Next month/i }).first().click().catch(() => {});
+    await sleep(300);
   }
-  await f.getByRole("gridcell").filter({ hasText: new RegExp(`^\\s*${p.day}\\s*$`) }).first().click();
+  // The grid also shows the ends of the months either side: the shown month's day is the last cell with its number
+  // from the 15th on, the first one before.
+  const cells = f.getByRole("gridcell").filter({ hasText: new RegExp(`^\\s*${p.day}\\s*$`) });
+  await (gbpDayCell(p.day) === "last" ? cells.last() : cells.first()).click({ timeout: 10000 });
   await f.getByRole("button", { name: /^OK$/ }).first().click();
   await sleep(500);
   await f.locator('input[aria-label="Time"]').first().click();
@@ -1329,6 +1376,10 @@ async function scheduleLine(page, { home, file, text, at, timeZone, rehearse, st
 /* After a scheduling run the helper closes the page it opened (nothing is left open in your Chrome); a failed or
    rehearsed run first saves a picture of it to STUDIO_HOME/helper-shots/<network>-<state>.png. */
 async function keepPictureAndClose(page, home, network, state) {
+  // The picture and the close are capped too: on a browser link that stopped answering they would wait forever.
+  return capped(pictureAndClose(page, home, network, state), 45000, "closing the page").catch(() => {});
+}
+async function pictureAndClose(page, home, network, state) {
   if (state !== "scheduled") {
     try { mkdirSync(join(home, "helper-shots"), { recursive: true }); await page.screenshot({ path: join(home, "helper-shots", `${network}-${state}.png`), fullPage: true }); } catch { /* best effort */ }
   }
@@ -1596,6 +1647,17 @@ const SCHEDULE_URL = { pinterest: "https://www.pinterest.com/pin-creation-tool/"
     the browser's own clock (the helper converts), Google Maps in the listing's (the time as written).
     rehearse: do everything but the final press. onStep(label, stage, stages) reports progress.
     Returns {state: "scheduled"|"rehearsed"|"signin"|"failed", message, proof}. */
+/* A booking that takes longer than this is stopped (STUDIO_HELPER_LIMIT_MS, default 30 min): about three times the
+   longest a booking's own capped steps add up to (LinkedIn: 15 s + 15 s to open the picker, 3 min to attach, 5 min for
+   the video to come back), so a slow upload is never cut off. 29 Nov 2026: a LinkedIn booking sat at "attaching the
+   video" for 17+ minutes (the browser link had stopped answering) and, as a running job, held off every restart. */
+export const SCHEDULE_LIMIT_MS = Math.max(60e3, Number(process.env.STUDIO_HELPER_LIMIT_MS) || 30 * 60e3);
+/** `work`, or a plain error with `why` after `ms` (the work is left to settle on its own). */
+export function capped(work, ms, why) {
+  let timer;
+  const limit = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error(why), { plain: true })), ms); });
+  return Promise.race([Promise.resolve(work), limit]).finally(() => clearTimeout(timer));
+}
 export async function schedule({ home, network, file, text, at, extra = {}, rehearse = false, onStep = () => {} }) {
   const name = NAMES[network] || network;
   if (!SCHEDULERS.includes(network)) return fail(`The helper schedules on X, TikTok, Google Maps, LINE, LinkedIn and Pinterest only, not ${network}.`);
@@ -1619,9 +1681,10 @@ export async function schedule({ home, network, file, text, at, extra = {}, rehe
     const timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone).catch(() => null)
       || Intl.DateTimeFormat().resolvedOptions().timeZone;
     const args = { home, file, text: String(text || "").replace(/\s+$/, ""), at, extra, timeZone, rehearse, step };
-    const r = network === "x" ? await scheduleX(page, args) : network === "tiktok" ? await scheduleTikTok(page, args)
-      : network === "line-oa" ? await scheduleLine(page, args) : network === "linkedin" ? await scheduleLinkedIn(page, args)
-      : network === "pinterest" ? await schedulePinterest(page, args) : await scheduleGbp(page, args);
+    const run = network === "x" ? scheduleX(page, args) : network === "tiktok" ? scheduleTikTok(page, args)
+      : network === "line-oa" ? scheduleLine(page, args) : network === "linkedin" ? scheduleLinkedIn(page, args)
+      : network === "pinterest" ? schedulePinterest(page, args) : scheduleGbp(page, args);
+    const r = await capped(run, SCHEDULE_LIMIT_MS, `stopped after ${Math.round(SCHEDULE_LIMIT_MS / 60e3)} minutes without finishing`);
     if (r.state === "signin") {
       remember(home, network, false);
       return { state: "signin", message: `Sign in to ${name} ${where()}, then schedule again.`, proof: null };

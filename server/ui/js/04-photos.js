@@ -1,8 +1,11 @@
 /* ---------- Photo posts (GET /api/stills, py/studio/stills.py, src/Post.tsx) ----------
    Carousels and a Story drawn from the footage's photos in ten looks, previewed the way each network shows them:
    the Instagram post (swipe), the profile grid (3:4 crop), the Story, Facebook, Threads, X and Bluesky. A list on the
-   left, one set on the right, so the page stays one screen. Nothing here posts. */
-let phView = null, phSel = null, phTab = "ig", phLook = "", phTheme = "", phLoading = false;
+   left, one set on the right, so the page stays one screen. Nothing here posts.
+   Story formats (BL-185, shared/story-formats.json): the Format select makes 9:16 Stories (poll, quiz, ...) instead of
+   carousels; such a set shows only its Story and its frames, and says which sticker to add by hand in the app. */
+let phView = null, phSel = null, phTab = "ig", phLook = "", phTheme = "", phFormat = "", phLoading = false;
+const SF_TABS = ["story", "all"];  // a Story format set is no carousel: no feed, grid or other networks to preview
 const PH_TABS = ["ig", "story", "grid", "fb", "threads", "x", "bsky", "all"];
 const PH_LIMIT = { instagram: 2200, facebook: 63206, threads: 500, x: 280, bluesky: 300 };
 const phFile = (s, f) => `/api/stills/file?id=${encodeURIComponent(s.id)}&f=${f}&v=${encodeURIComponent(s.created || "")}`;
@@ -45,6 +48,13 @@ function phCaptionBox(s, net) {
   return `<div class="ph-cap"><pre>${esc(text)}</pre><div class="row"><span class="meta ${over ? "bad" : ""}">${esc(tr("ph.len", { n, max: PH_LIMIT[net] }))}</span>
     <button class="sm" data-phcopy="${net}">${ico("copy", "sm")}${tr("ph.copy")}</button></div></div>`;
 }
+/* A Story format set: how long it runs, and the sticker to add by hand (the publishing API takes none). */
+function sfNote(s) {
+  const secs = (s.holds || []).reduce((a, b) => a + b, 0);
+  const st = s.sticker;
+  return `<p class="meta">${esc(tr("sf.frames", { n: s.slides.length }))}${secs ? ` · ${secs} s` : ""}</p>${st
+    ? `<p class="note">${ico("alert", "sm")} ${esc(lang === "ja" ? st.ja : st.en)}</p>` : `<p class="meta ok">${ico("check", "sm")} ${esc(tr("sf.auto"))}</p>`}`;
+}
 function phMock(s) {
   const b = brandView || {}, handle = (b.handle || "@you").replace(/^@/, ""), name = b.name || handle;
   const slides = s.slides.map((f, i) => `<img src="${phFile(s, f)}" alt="${esc(s.alt?.[i] || "")}" loading="lazy">`);
@@ -69,8 +79,8 @@ function phMock(s) {
         ? `<video src="${vid}" autoplay muted loop playsinline aria-label="${esc(s.themeJa)}"></video>` : `<img src="${phFile(s, s.story)}" alt="">`}</div>
       <div class="ph-side">${s.storyPosted ? `<div class="ph-res"><b>${tr("ph.res")}</b> ${s.storyResult ? `<span>${esc(tr("ph.res.line", { v: s.storyResult.views ?? "–", r: s.storyResult.reach ?? "–", p: s.storyResult.profile_visits ?? "–" }))}</span> <span class="meta">· ${esc(when(s.storyResult.at))}</span>` : `<span class="meta">${tr("ph.res.none")}</span>`}</div>` : ""}
         ${(phView.looks || []).length ? `<p class="meta">${tr("ph.looks")} ${(phView.looks || []).slice(0, 4).map((l) => `${esc((phView.templates?.styles || PH_STYLES).find((x) => x[0] === l.style)?.[lang === "ja" ? 2 : 1] || l.style)} (${esc(String(l.reach || l.views))}, ${l.stories})`).join(" · ")}</p>` : ""}
-        <p class="meta">${vid ? esc(tr("ph.story.vnote", { s: Math.round(3 * s.slides.length + 1.5) })) : tr("ph.storynote")}</p>
-        <div class="row wrap">${vid ? `<a class="btn sm" download href="${vid}">${ico("download", "sm")}story.mp4</a>` : ""}<a class="btn sm" download href="${phFile(s, s.story)}">${ico("download", "sm")}story.jpg</a></div></div>`;
+        ${s.format ? sfNote(s) : `<p class="meta">${vid ? esc(tr("ph.story.vnote", { s: Math.round(3 * s.slides.length + 1.5) })) : tr("ph.storynote")}</p>`}
+        <div class="row wrap">${vid ? `<a class="btn sm" download href="${vid}">${ico("download", "sm")}story.mp4</a>` : ""}<a class="btn sm" download href="${phFile(s, s.story)}">${ico("download", "sm")}story.jpg</a>${(s.guides || []).map((g) => `<a class="btn sm" download href="${phFile(s, g)}">${ico("download", "sm")}${esc(g)}</a>`).join("")}</div></div>`;
   }
   if (phTab === "all") return `<figure class="ph-all"><img src="${phFile(s, "strip.jpg")}" alt=""><figcaption class="meta">${tr("ph.all")}</figcaption>
       <div class="ph-slides"><span class="meta">${tr("ph.dl")}</span>${s.slides.map((f, i) => `<a class="btn sm" download href="${phFile(s, f)}">${ico("download", "sm")}${i + 1}</a>`).join("")}</div></figure>`;
@@ -101,8 +111,9 @@ function renderPhotos() {
   const looks = [...new Map(sets.map((x) => [x.style, lang === "ja" ? x.styleJa : x.styleEn])).entries()];
   const themes = [...new Map(sets.map((x) => [x.theme, lang === "ja" ? x.themeJa : x.themeEn])).entries()];
   const bar = `<div class="ph-bar"><p class="note">${tr("ph.intro")}</p>
-    <div class="row wrap"><button class="primary" data-phmake ${busy ? "disabled" : ""}>${ico("image", "sm")}${tr("ph.make", { n: phLook ? 3 : 10 })}</button>
-      <select data-phlook aria-label="look">${opt("", tr("ph.anylook"), phLook)}${(tpl?.styles || PH_STYLES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phLook)).join("")}</select>
+    <div class="row wrap"><button class="primary" data-phmake ${busy ? "disabled" : ""}>${ico("image", "sm")}${tr(phFormat ? "sf.make" : "ph.make", { n: phLook || phFormat ? 3 : 10 })}</button>
+      <select data-phformat aria-label="${esc(tr("sf.format"))}" title="${esc(tr("sf.formattip"))}">${opt("", tr("sf.carousel"), phFormat)}${(tpl?.formats || []).map(([id, en, ja, kind]) => opt(id, `${lang === "ja" ? ja : en}${kind ? " ✋" : ""}`, phFormat)).join("")}</select>
+      ${phFormat ? "" : `<select data-phlook aria-label="look">${opt("", tr("ph.anylook"), phLook)}${(tpl?.styles || PH_STYLES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phLook)).join("")}</select>`}
       <select data-phtheme aria-label="subject">${opt("", tr("ph.anytheme"), phTheme)}${(tpl?.themes || PH_THEMES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phTheme)).join("")}</select>
       ${tdPhNext(sets)}${phProgress(phView.job)}</div></div>`;
   if (!sets.length) { $("#home").innerHTML = head + subTabsHtml() + bar + `<p class="empty">${tr("ph.none")}</p>`; return; }
@@ -116,7 +127,8 @@ function renderPhotos() {
     return `${grp}<li><button class="${x.id === s.id ? "on" : ""}" data-phsel="${esc(x.id)}" title="${esc(`${lang === "ja" ? x.styleJa : x.styleEn} · ${lang === "ja" ? x.themeJa : x.themeEn}`)}">
       <img src="${phFile(x, x.slides[0])}" alt="" loading="lazy"><span><b>${esc(lang === "ja" ? x.styleJa : x.styleEn)}</b><span class="meta">${esc(lang === "ja" ? x.themeJa : x.themeEn)} · ${esc(tr("ph.slides", { n: x.panels }))}</span>${tdPhOut(x)}</span>${marks ? `<span class="marks">${marks}</span>` : ""}</button></li>`;
   }).join("")}</ul>`;
-  const tabs = `<div class="ph-tabs" role="tablist">${PH_TABS.map((t) => `<button role="tab" aria-selected="${t === phTab}" class="${t === phTab ? "on" : ""}" data-phtab="${t}">${tr(`ph.tab.${t}`)}</button>`).join("")}</div>`;
+  if (s.format && !SF_TABS.includes(phTab)) phTab = "story";  // a Story format set opens on its Story
+  const tabs = `<div class="ph-tabs" role="tablist">${(s.format ? SF_TABS : PH_TABS).map((t) => `<button role="tab" aria-selected="${t === phTab}" class="${t === phTab ? "on" : ""}" data-phtab="${t}">${tr(`ph.tab.${t}`)}</button>`).join("")}</div>`;
   const sj = phView.storyJob && isActive(phView.storyJob) ? phView.storyJob : null;
   const when = (iso) => { const w = wallOf(Date.parse(iso)); return `${shortDay(w.slice(0, 10))} ${w.slice(11, 16)}`; };  // in the audience's zone, whatever zone the time was stored in
   const storyBtn = s.storyPosted
@@ -184,7 +196,9 @@ document.addEventListener("click", async (e) => {
   if (t.hasAttribute("data-phmake")) {
     t.disabled = true;
     try {
-      const j = await api("/api/stills/make", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ n: phLook ? 3 : 10, ...(phLook ? { style: phLook } : {}), ...(phTheme ? { theme: phTheme } : {}) }) });
+      const j = await api("/api/stills/make", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(phFormat
+        ? { n: 3, format: phFormat, ...(phTheme ? { theme: phTheme } : {}) }
+        : { n: phLook ? 3 : 10, ...(phLook ? { style: phLook } : {}), ...(phTheme ? { theme: phTheme } : {}) }) });
       phView.job = j; renderHome(true);
     } catch (err) { t.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   }
@@ -193,6 +207,7 @@ document.addEventListener("change", (e) => {
   if (page !== "photos") return;
   if (e.target.matches("[data-phlook]")) { phLook = e.target.value; renderHome(true); }
   if (e.target.matches("[data-phtheme]")) { phTheme = e.target.value; }
+  if (e.target.matches("[data-phformat]")) { phFormat = e.target.value; renderHome(true); }
 });
 document.addEventListener("scroll", (e) => {  // the dots under the Instagram mock-up follow the swipe
   const sw = e.target?.closest?.("[data-phswipe]");

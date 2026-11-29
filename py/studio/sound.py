@@ -46,6 +46,13 @@ MOOD = {
     "fire": "warm acoustic",
     "autumn": "ambient cinematic",
     "view": "ambient cinematic",
+    # The genre themes of 29 Nov 2026 (docs/research/2026-11-29-reel-genres-and-variety.md §4a), on the moods already
+    # fetched: a new search word is fetched first (python -m studio audio --fetch music "<query>").
+    "report": "calm piano",
+    "myth": "acoustic guitar",
+    "packing": "warm acoustic",
+    "route": "ambient cinematic",
+    "quiz": "acoustic guitar",
 }
 SEED_QUERIES = {"music": sorted(set(MOOD.values())), "sfx": ["whoosh", "wind"]}
 # Field recordings and noise that a word search for "music" still returns.
@@ -355,9 +362,17 @@ def draw_track(reel: dict, seconds: float, tracks: list[dict] | None = None) -> 
 
 def sfx_plan(reel: dict) -> list[dict]:
     """Few, quiet hits: a whoosh into each caption line (peaking on its cut), a riser into
-    the end card and a soft hit on it. reel["sfx"] = False turns them off."""
+    the end card and a soft hit on it. reel["sfx"] = False turns them off.
+    Recipes (studio.staging): a myth gets a soft hit as the line strikes through its headline (staging.strike_at);
+    a packing list ticks each item onto its checklist instead of a whoosh."""
     if reel.get("sfx") is False:
         return []
+    from studio.staging import staging, strike_at
+
+    try:
+        recipe = staging(reel).get("recipe")
+    except ValueError:  # a kicker the guard refuses: the render refuses it too; the sound plan just has no recipe
+        recipe = None
     have = {p.stem.replace("synth_", ""): p for p in (LIB / "sfx").glob("synth_*.wav")} if (LIB / "sfx").exists() else {}
     if not have:
         synth()
@@ -365,9 +380,16 @@ def sfx_plan(reel: dict) -> list[dict]:
     plan = []
     whooshes = sorted(k for k in have if k.startswith("whoosh"))
     lines = [b for b in reel["beats"] if b["kind"] == "line"][:3]
+    if recipe == "packing" and "tick" in have:
+        for b in [b for b in reel["beats"] if b["kind"] == "line"]:
+            plan.append({"name": "tick", "file": str(have["tick"]), "at": round(b["startSec"] + 0.15, 2), "gain": 0.4})
+        lines = []
     for k, b in enumerate(lines):
         name = whooshes[k % len(whooshes)]
         plan.append({"name": name, "file": str(have[name]), "at": round(max(0.0, b["startSec"] - 0.1 - 0.42), 2), "gain": 0.32})
+    hook = next((b for b in reel["beats"] if b["kind"] == "hook"), None)
+    if recipe == "myth" and hook and "hit" in have:
+        plan.append({"name": "hit", "file": str(have["hit"]), "at": strike_at(hook), "gain": 0.3})  # softer than the end card's
     end = next((b for b in reel["beats"] if b["kind"] == "end"), None)
     if end:
         plan.append({"name": "riser", "file": str(have["riser"]), "at": round(max(0.0, end["startSec"] - 1.2), 2), "gain": 0.28})

@@ -1,0 +1,48 @@
+{
+  "_": "Story formats (BL-185, docs/research/2026-11-29-reel-genres-and-variety.md §4d): 9:16 Instagram Stories drawn from a project's photos, one 1080x1920 frame each, as a photo post set (py/studio/stills.py make --format, POST /api/stills/make format, the MCP make_photo_posts tool). src/Post.tsx draws each as the look story-<id>. The Instagram publishing API takes no stickers, so a format with a sticker leaves its zone empty (x 140-940, y 980-1240, inside shared/spec.json formats.9x16.safe), the set keeps a guide copy of that frame with the zone marked (guide-NN.jpg), and its note tells the person which sticker to add by hand in the Instagram app. A Story the studio books or sends goes out without the sticker; the frames still read without it. Words here are true of any project's own photos: no place, no number, no claim. holds: seconds each frame stays up in the Story video.",
+  "zone": { "x": 140, "y": 980, "w": 800, "h": 260 },
+  "formats": [
+    {
+      "id": "poll", "en": "This or that (poll)", "ja": "どっち派？（投票）", "frames": 2, "photos": 2, "holds": [5, 4], "zoneFrames": [1],
+      "what": "Two photos side by side, A and B, under a question; the poll sticker goes in the space below. The second frame closes with the set's line.",
+      "sticker": { "kind": "poll", "en": "Poll sticker (options A / B)", "ja": "投票スタンプ（選択肢 A／B）" },
+      "words": { "askJa": "どっちが好き？", "askEn": "Which one would you pick?", "aJa": "A", "bJa": "B" }
+    },
+    {
+      "id": "quiz", "en": "Guess the photo (quiz)", "ja": "なんの写真？（クイズ）", "frames": 2, "photos": 1, "holds": [5, 4], "zoneFrames": [1],
+      "what": "A close crop of one photo and a question; the quiz sticker goes below. The answer frame shows the whole photo, so it still works with no sticker.",
+      "sticker": { "kind": "quiz", "en": "Quiz sticker (the right answer: what the whole photo shows)", "ja": "クイズスタンプ（正解は写真全体に写っているもの）" },
+      "words": { "askJa": "これ、なんだと思う？", "askEn": "Can you guess what this is?", "answerJa": "正解は、こちら。", "answerEn": "Here is the whole picture." }
+    },
+    {
+      "id": "sequence", "en": "Three in a row", "ja": "3枚つづき", "frames": 3, "photos": 3, "holds": [4, 4, 4], "zoneFrames": [],
+      "what": "Three photos in the order they were taken, one a frame, with a progress mark and the time of day when the photo knows it. Posts fully automatically.",
+      "sticker": null,
+      "words": {}
+    },
+    {
+      "id": "slider", "en": "How much? (emoji slider)", "ja": "どのくらい？（スライダー）", "frames": 1, "photos": 1, "holds": [7], "zoneFrames": [1],
+      "what": "One photo edge to edge with the day it was taken and a question; the emoji slider goes in the space below.",
+      "sticker": { "kind": "slider", "en": "Emoji slider sticker", "ja": "絵文字スライダー" },
+      "words": { "askJa": "ここに行きたい度は？", "askEn": "How much would you like to be here?" }
+    },
+    {
+      "id": "trio", "en": "Three things to know", "ja": "知っておきたい3つ", "frames": 3, "photos": 3, "holds": [5, 5, 5], "zoneFrames": [],
+      "what": "Three frames, one point each: the project's registered facts when it has them, else the subject's own notes. Posts fully automatically.",
+      "sticker": null,
+      "words": { "kickerJa": "知っておきたい3つ", "kickerEn": "Three things to know" }
+    },
+    {
+      "id": "countdown", "en": "Coming soon (countdown)", "ja": "もうすぐ（カウントダウン）", "frames": 1, "photos": 1, "holds": [7], "zoneFrames": [1],
+      "what": "One photo, a short line and the space for a countdown sticker with your own date: for a dated event of your own. Made only when asked.",
+      "sticker": { "kind": "countdown", "en": "Countdown sticker (your event's name and date)", "ja": "カウントダウンスタンプ（イベント名と日時）" },
+      "words": { "leadJa": "もうすぐ。", "leadEn": "Coming soon." }
+    },
+    {
+      "id": "addyours", "en": "Your turn (Add Yours)", "ja": "あなたの番（Add Yours）", "frames": 1, "photos": 1, "holds": [7], "zoneFrames": [1],
+      "what": "One photo as a print and an invitation to share a photo back; the Add Yours sticker goes below with the subject as its prompt.",
+      "sticker": { "kind": "addyours", "en": "Add Yours sticker (prompt: the subject's title)", "ja": "Add Yoursスタンプ（お題：テーマ名）" },
+      "words": { "askJa": "あなたの一枚も、見せてください。", "askEn": "Show us yours." }
+    }
+  ]
+}
