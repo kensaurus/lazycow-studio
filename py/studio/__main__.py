@@ -208,6 +208,7 @@ def main() -> None:
     pst.add_argument("--url", default="")
     pst.add_argument("--from", dest="since", default=None, help="stop: every booking from this day on (YYYY-MM-DD)")
     pst.add_argument("--networks", default="", help="stop: only these networks, comma-separated")
+    pst.add_argument("--slugs", default="", help="stop: only these reels' bookings, comma-separated")
     pst.add_argument("--dry-run", action="store_true", help="stop: only say what would happen")
 
     pub = sub.add_parser("publish", help="post a reel to a connected network (Accounts page), or send queued posts that are due")
@@ -608,10 +609,10 @@ def main() -> None:
             out = {"ok": True}
         elif args.action == "stop":
             if not args.since:
-                raise SystemExit("posts stop --from YYYY-MM-DD [--networks x,youtube] [--dry-run]")
+                raise SystemExit("posts stop --from YYYY-MM-DD [--networks x,youtube] [--slugs a,b] [--dry-run]")
             nets = [n.strip() for n in args.networks.split(",") if n.strip()] or None
             print("STAGE 1/2 taking the bookings back", flush=True)
-            out = posting.stop_from(args.since, nets, dry_run=args.dry_run,
+            out = posting.stop_from(args.since, nets, dry_run=args.dry_run, slugs=[s.strip() for s in args.slugs.split(",") if s.strip()] or None,
                                     on_step=lambda i, n, label: print(f"PROGRESS {i}/{n} {label}", flush=True))
         else:
             out = posting.posts()

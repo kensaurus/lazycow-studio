@@ -82,6 +82,16 @@ def test_networks_narrow_the_stop_and_an_unknown_network_or_day_is_refused(booki
             posting.stop_from(bad)
 
 
+def test_slugs_narrow_the_stop_to_those_reels(bookings):
+    """29 Nov 2026: reels found to show a town tyre shop as the ranch had their bookings stopped, and only theirs."""
+    out = posting.stop_from(_day(1), slugs=["story-r-3", "r-4"])
+    assert {r["slug"] for r in out["rows"]} == {"r-3", "r-4"}
+    assert {r["network"] for r in out["rows"]} == {"tiktok", "pinterest", "linkedin", "gbp"}
+    both = posting.stop_from(_day(1), ["gbp"], slugs=["r-4"])
+    assert [r["network"] for r in both["rows"]] == ["gbp"]
+    assert posting.stop_from(_day(1), slugs=["nobody"])["total"] == 0
+
+
 def test_a_day_in_the_past_never_reaches_what_already_went_or_is_going_now(bookings):
     past = posting.record("r-p", "bluesky", "queued", (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(timespec="minutes"))
     out = posting.stop_from(_day(-3))
@@ -160,6 +170,26 @@ def test_a_queued_photo_story_is_taken_back_through_its_set(monkeypatch):
     monkeypatch.setattr(stills, "unschedule_story", unschedule)
     out = posting.stop_from(_day(1), dry_run=False)
     assert seen == ["set-1"] and out["done"] == 1 and _row(pid) is None
+
+
+def test_youtube_unschedule_reads_again_while_youtube_still_shows_the_old_time(monkeypatch):
+    """29 Nov 2026, second stop run: the first re-read of all 10 Shorts still showed the publish time; a minute later
+    every one was cleared. The stop reads again (UNSCHEDULE_WAITS) before calling it a failure."""
+    from studio import youtube
+
+    held = {"privacyStatus": "private", "publishAt": "2026-12-01T10:00:00Z"}
+    reads = iter([dict(held), dict(held), dict(held), {"privacyStatus": "private"}])
+    waits = []
+    monkeypatch.setattr(youtube, "UNSCHEDULE_WAITS", (0, 1, 2, 3))
+    monkeypatch.setattr(youtube.time, "sleep", waits.append)
+    monkeypatch.setattr(youtube, "_one", lambda vid, part: {"status": next(reads)})
+    monkeypatch.setattr(youtube, "_put", lambda path, res, **p: {"status": dict(held)})
+    out = youtube.unschedule("abcDEF12345")
+    assert out["publishAt"] is None and out["was"] == "2026-12-01T10:00:00Z" and waits == [0, 1, 2]
+    monkeypatch.setattr(youtube, "_one", lambda vid, part: {"status": dict(held)})
+    with pytest.raises(RuntimeError, match="kept"):
+        youtube.unschedule("abcDEF12345")  # still there after every read: a real failure
+    assert waits[-4:] == [0, 1, 2, 3]
 
 
 def test_youtube_unschedule_keeps_the_short_private_with_no_publish_time(monkeypatch):

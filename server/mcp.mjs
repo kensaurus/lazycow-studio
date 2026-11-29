@@ -561,6 +561,7 @@ const TOOLS = [
       properties: {
         from: { type: "string", pattern: DATE, description: "The first day to stop, YYYY-MM-DD." },
         networks: { type: "array", items: { type: "string", pattern: NETWORK }, maxItems: 30, description: "Only these networks (all when left out)." },
+        slugs: { type: "array", items: { type: "string", pattern: SLUG }, maxItems: 500, description: "Only these reels' bookings (all reels when left out), e.g. a reel that turned out to show the wrong place." },
         confirm: { type: "boolean", default: false, description: "true: stop them now. false: only list what would happen." },
         done: { type: "array", items: { type: "integer", minimum: 1 }, maxItems: 500, description: "Ids of by-hand bookings already removed on the network: marked stopped." },
       },
@@ -569,7 +570,7 @@ const TOOLS = [
     },
     annotations: { title: "Stop bookings from a day on", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     async run(a) {
-      const base = { from: a.from, ...(a.networks?.length ? { networks: a.networks } : {}) };
+      const base = { from: a.from, ...(a.networks?.length ? { networks: a.networks } : {}), ...(a.slugs?.length ? { slugs: a.slugs.map(bare) } : {}) };
       if (a.done?.length) {
         const r = await studio("POST", "/api/posts/stop", { ...base, done: a.done });
         const ok = (r.stopped || []).filter((x) => !x.error).length;

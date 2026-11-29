@@ -638,6 +638,9 @@ def reschedule(video_id: str, at: str) -> dict:
     return {"id": video_id, "publishAt": got["publishAt"], "was": st["publishAt"]}
 
 
+UNSCHEDULE_WAITS = (0, 3, 10, 30)  # seconds before each re-read after taking a Short off its schedule (1 unit each)
+
+
 def unschedule(video_id: str) -> dict:
     """Take a Short off its schedule and keep it (posting.stop_from, "stop the bookings from tomorrow", 29 Nov 2026):
     private with no publish time, by videos.update part=status (50 units). The video is never deleted, so it can be
@@ -653,8 +656,14 @@ def unschedule(video_id: str) -> dict:
     new["privacyStatus"] = "private"
     _put("videos", {"id": video_id, "status": new}, part="status")
     # The update's own answer still carries the old publishAt (seen live 29 Nov 2026 on 14 Shorts that a re-read showed
-    # cleared): read the video again (1 unit) and judge by that.
-    got = _one(video_id, "status").get("status") or {}
+    # cleared): read the video again (1 unit) and judge by that. The re-read lags too: on the second stop run (29 Nov
+    # evening) all 10 re-reads still showed the publish time, and a read a minute later showed every one cleared. So
+    # read again after each of UNSCHEDULE_WAITS seconds until it shows the change.
+    for wait in UNSCHEDULE_WAITS:
+        time.sleep(wait)
+        got = _one(video_id, "status").get("status") or {}
+        if not got.get("publishAt") and got.get("privacyStatus") == "private":
+            break
     if got.get("publishAt") or got.get("privacyStatus") != "private":
         raise RuntimeError(f"YouTube kept {video_id} {got.get('privacyStatus') or '?'} with publish time {got.get('publishAt')}")
     return {"id": video_id, "privacy": "private", "publishAt": None, "was": st["publishAt"]}
