@@ -37,6 +37,16 @@ def _no_real_keys(tmp_path_factory, monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _default_live_settings(tmp_path_factory, monkeypatch):
+    """No test reads the studio's own Runs-by-itself settings (<data>/autopost.json): on 29 Nov the owner's explore share
+    went from 30 % to 15 % and a learner test that counts explore turns sat on its edge. Each test starts from the
+    defaults; a test that needs a setting saves it with studio.live.save_settings."""
+    from studio import live
+
+    monkeypatch.setattr(live, "SETTINGS_FILE", tmp_path_factory.mktemp("live") / "autopost.json")
+
+
 def pytest_collection_modifyitems(config, items):
     """A test marked `ranch` reads the owner's own ranch files (the ranch overlay: shared/reels.json, shared/ranch/*.json,
     words, house reels). A public clone has none, so it is skipped there with the reason; in the owner's checkout every one runs."""

@@ -961,7 +961,7 @@ document.addEventListener("dblclick", (e) => {
 let themes = null, autoThemes = null, autoDays = 60, autoFaces = false, autoCut = "short", autoVary = true;
 /* The label of a cut: Make reels' choice (short, walk, long) or a reel's own variant (none, site-walk, b-explainer).
    Its hint is the same key + "hint". */
-const cutKey = (cut) => (cut === "long" || cut === "b-explainer" ? "make.cutlong" : cut === "walk" || cut === "site-walk" ? "make.cutwalk" : "make.cutshort");
+const cutKey = (cut) => (cut === "long" || cut === "b-explainer" ? "make.cutlong" : cut === "walk" || cut === "site-walk" ? "make.cutwalk" : cut === "take" || cut === "one-take" ? "make.cuttake" : "make.cutshort");
 let homeSig = "";
 document.addEventListener("change", (e) => {
   if (e.target.id === "autoDays") autoDays = +e.target.value;

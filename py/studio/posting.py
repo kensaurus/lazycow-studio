@@ -7,9 +7,11 @@ OVERVIEW: One `posts` table in the catalog. YouTube rows are written by studio.y
           `skip(slug)` marks a reel "not to be posted" (network "all", status "skipped").
           `ics()` turns a plan into a calendar reminder file. `requeue` / `retry_of`: a studio-sent post that failed on
           a passing error waits in the queue for another try (studio.publish BL-156).
+          `stop_from(day)`: every booking from a day on taken back (dry run first), `stopped(id, day)` for one
+          taken back on the network by hand or by the Chrome helper.
 DEPENDENCIES: studio.db
 USAGE: python -m studio posts list | plan SLUG NETWORK --at 2026-11-08T19:00 |
-       done ID --url URL | drop ID | ics ID
+       done ID --url URL | drop ID | ics ID | stop --from 2026-11-30 [--networks x,youtube] [--dry-run]
 NOTES: Times are stored with their offset (with_offset: a bare time is this PC's, kept in STUDIO_TZ); readers
        still take an older bare one as this PC's time (aware). Only planned rows can be
        dropped; a posted or scheduled row stays as the record of what went out.
@@ -177,19 +179,23 @@ def booked(post_id: int, url: str = "", at: str | None = None) -> None:
 
 def move(post_id: int, at: str) -> str:
     """Move a booking the studio holds itself (queued: the studio sends it; planned: a reminder) to another time.
-    A booking already on a network is moved there, not here. One post per network per day still holds."""
+    A booking already on a network is moved there, not here. One post per network per day still holds, except that an
+    explainer (ex-*) has a slot of its own beside the day's reel (server/helper.mjs explainerHour, 27 Nov 2026)."""
     when = datetime.fromisoformat(with_offset(at))
     if when.timestamp() < datetime.now(timezone.utc).timestamp() + 15 * 60:
         raise ValueError("pick a time at least 15 minutes from now")
     with connect() as con:
         _ready(con)
-        row = con.execute("SELECT status, network FROM posts WHERE id = ?", (post_id,)).fetchone()
+        row = con.execute("SELECT status, network, slug FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
         if row["status"] not in ("queued", "planned"):
             raise ValueError("this one is booked on the network itself: move it there (only posts the studio sends, and reminders, move here)")
-        for other in con.execute("SELECT at FROM posts WHERE network = ? AND id != ? AND status IN ('scheduled', 'queued', 'planned') AND at IS NOT NULL",
+        explainer = str(row["slug"] or "").startswith("ex-")
+        for other in con.execute("SELECT at, slug FROM posts WHERE network = ? AND id != ? AND status IN ('scheduled', 'queued', 'planned') AND at IS NOT NULL",
                                  (row["network"], post_id)):
+            if str(other["slug"] or "").startswith("ex-") != explainer:
+                continue  # a reel and an explainer may share a day
             try:
                 o = datetime.fromisoformat(with_offset(other["at"]))
             except ValueError:
@@ -283,6 +289,182 @@ def requeue(post_id: int, tries: int, of: int, after: datetime, why: str) -> Non
     with connect() as con:
         _ready(con)
         con.execute("UPDATE posts SET status = 'queued', note = ? WHERE id = ?", (note, post_id))
+
+
+# ---------- stopping every booking from a day on (29 Nov 2026, the owner: "stop the scheduled tasks from tomorrow
+# onwards — a good test to make sure all stop functions work in the console via UI/UX") ----------
+STOP_OWN = ("planned", "queued", "failed")   # the studio's own rows: removed, as drop() does
+STOP_HELPER = ("x", "tiktok")                # taken back in your Chrome (server/helper.mjs UNSCHEDULERS)
+# Networks whose bookings nothing in the studio can take back yet (BL-021): where a person removes them, and how.
+# A row is marked "dropped" only once the person says it is done there (stopped()).
+STOP_BY_HAND = {
+    "pinterest": ("https://www.pinterest.com/", "Profile › Created › Scheduled Pins › the pin's ⋯ › Delete"),
+    "linkedin": ("https://www.linkedin.com/company/{linkedin}/admin/page-posts/published/", "Page admin › Posts › View scheduled posts › the post's ⋯ › Delete"),
+    "gbp": ("https://business.google.com/posts/l/{gbp}", "Google Business Profile › Updates › Scheduled › the update's ⋮ › Delete"),
+    "line-oa": ("https://manager.line.biz/", "LINE Official Account Manager › the account › Messages › Scheduled (予約済み) › Delete"),
+    "line-voom": ("https://manager.line.biz/", "LINE Official Account Manager › the account › VOOM › Scheduled › Delete"),
+    "instagram": ("https://business.facebook.com/latest/content_calendar", "Meta Business Suite › Planner › the post › ⋯ › Delete"),
+    "threads": ("https://www.threads.com/", "Threads › Profile › Scheduled › Delete"),
+    "youtube": ("https://studio.youtube.com/", "YouTube Studio › Content › the Short › Visibility › Private (no schedule)"),
+    "facebook": ("https://business.facebook.com/latest/content_calendar", "Meta Business Suite › Planner › the reel › ⋯ › Delete"),
+}
+
+
+def _stop_place(network: str) -> tuple[str, str]:
+    """(link, steps) where a person removes a booking on `network` by hand."""
+    import os
+
+    url, steps = STOP_BY_HAND.get(network, ("", f"Remove it on {network} itself"))
+    li = re.sub(r"\D", "", os.environ.get("STUDIO_LINKEDIN_PAGE", ""))
+    gbp = re.sub(r"\D", "", os.environ.get("STUDIO_GBP_LOCATION", ""))
+    if "{linkedin}" in url and not li:
+        url = "https://www.linkedin.com/feed/"
+    if "{gbp}" in url and not gbp:
+        url = "https://business.google.com/"
+    return url.format(linkedin=li, gbp=gbp), steps
+
+
+def stop_start(since: str, now: datetime | None = None) -> datetime:
+    """The moment stopping starts: the beginning of `since` (YYYY-MM-DD, or a full time) in the audience's zone (STUDIO_TZ,
+    else this PC's), never before now: what is already out, or going out this minute, is never touched."""
+    now = now or datetime.now(timezone.utc)
+    s = str(since or "").strip()
+    if not re.fullmatch(r"\d{4}-\d\d-\d\d(T\d\d:\d\d(:\d\d)?([+-]\d\d:\d\d|Z)?)?", s):
+        raise ValueError("from: a day, YYYY-MM-DD")
+    t = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=audience_tz() or datetime.now().astimezone().tzinfo)
+    return max(t, now.astimezone(t.tzinfo))
+
+
+def stop_how(row: dict) -> str:
+    """How one booking is taken back: drop (the studio's own: removed), youtube (made private with no publish time, kept),
+    facebook (publish.unbook), helper (your Chrome, X and TikTok) or by-hand (BL-021: nothing can take it back yet)."""
+    if row["status"] in STOP_OWN:
+        return "drop"
+    net = row["network"]
+    if net == "youtube" and row.get("remote_id"):
+        return "youtube"
+    if net == "facebook" and row.get("remote_id"):
+        return "facebook"
+    if net in STOP_HELPER:
+        return "helper"
+    return "by-hand"
+
+
+def stop_rows(since: str, networks: list[str] | None = None, now: datetime | None = None) -> list[dict]:
+    """Every booking from `since` on that has not gone out (planned, queued, failed, scheduled), oldest first, each with
+    how it is taken back (stop_how) and, for by-hand ones, the link and the steps."""
+    start = stop_start(since, now)
+    nets = set(networks or [])
+    unknown = nets - set(NETWORKS)
+    if unknown:
+        raise ValueError(f"networks: one of {', '.join(NETWORKS)} (not {', '.join(sorted(unknown))})")
+    out = []
+    for r in posts():
+        if r["network"] == "all" or r["status"] not in STOP_OWN + ("scheduled",) or (nets and r["network"] not in nets):
+            continue
+        when = aware(r["at"])
+        if not when or when < start:
+            continue
+        how = stop_how(r)
+        one = {"id": r["id"], "slug": r["slug"], "network": r["network"], "at": r["at"], "status": r["status"], "how": how,
+               "remote_id": r.get("remote_id") or ""}
+        if how == "by-hand":
+            one["url"], one["steps"] = _stop_place(r["network"])
+        out.append(one)
+    out.sort(key=lambda x: (aware(x["at"]), x["id"]))
+    return out
+
+
+def stop_note(since: str, how: str, old: str | None = None) -> str:
+    """The note a stopped booking keeps: "stopped from 2026-11-30" and how, after what it said before."""
+    day = str(since)[:10]
+    old = (old or "").strip()
+    return ((old + " · ") if old else "") + f"stopped from {day}" + (f" ({how})" if how else "")
+
+
+def stopped(post_id: int, since: str, how: str = "removed by hand") -> dict:
+    """A booking taken back on the network (by hand, or by the Chrome helper): "dropped", with a note saying from when;
+    the row stays as history. One the studio holds itself (planned, queued, failed) is removed as drop() does."""
+    with connect() as con:
+        _ready(con)
+        row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
+    if not row:
+        raise KeyError(post_id)
+    if row["status"] in STOP_OWN:
+        drop(post_id)
+        return {"id": post_id, "status": "removed"}
+    if row["status"] == "dropped":
+        return {"id": post_id, "status": "dropped", "already": True}  # a second tick changes nothing
+    if row["status"] != "scheduled":
+        raise ValueError(f"booking {post_id} is {row['status']}: only one that has not gone out can be stopped")
+    settle(post_id, "dropped", note=stop_note(since, how, row["note"]))
+    return {"id": post_id, "status": "dropped"}
+
+
+def stop_from(since: str, networks: list[str] | None = None, dry_run: bool = True, on_step=None) -> dict:
+    """Stop every booking from `since` on. dry_run: only says what would happen, per row and in counts by how.
+    A real run takes back what the studio can itself, one row at a time (a failure is kept on its row and the rest go on):
+      drop      the studio's own rows (planned, queued, failed) are removed, as drop() does (a photo Story through
+                stills.unschedule_story, so its set can be booked again);
+      youtube   the Short is made private with no publish time on YouTube (youtube.unschedule; never deleted), the row
+                "dropped" with the note "stopped from <day>";
+      facebook  publish.unbook (deleted on Facebook, the row "dropped").
+    helper rows (X, TikTok) are left for the server's Chrome helper queue, which calls stopped() after each one;
+    by-hand rows are left as they are until the person says each is done there (stopped())."""
+    rows = stop_rows(since, networks)
+    counts: dict[str, int] = {}
+    for r in rows:
+        counts[r["how"]] = counts.get(r["how"], 0) + 1
+    day = stop_start(since).date().isoformat() if len(str(since)) > 10 else str(since)[:10]
+    out = {"from": day, "start": stop_start(since).isoformat(timespec="minutes"), "dryRun": bool(dry_run), "total": len(rows),
+           "counts": counts, "rows": rows}
+    if dry_run:
+        return out
+    done = failed = 0
+    mine = [r for r in rows if r["how"] in ("drop", "youtube", "facebook")]
+    for i, r in enumerate(mine, 1):
+        if on_step:
+            on_step(i, len(mine), f"{r['how']}: {r['network']} {r['slug']}")
+        try:
+            r["result"] = _stop_one(r, day)
+            r["done"] = True
+            done += 1
+        except Exception as err:  # noqa: BLE001 - one refusal must not stop the rest
+            r["done"], r["error"] = False, str(err).splitlines()[0][:300] if str(err) else type(err).__name__
+            failed += 1
+    out.update(done=done, failed=failed, left={"helper": [r for r in rows if r["how"] == "helper"], "by-hand": [r for r in rows if r["how"] == "by-hand"]})
+    return out
+
+
+def _stop_one(r: dict, day: str) -> str:
+    if r["how"] == "drop":
+        if r["network"] == "photo-story" and r["status"] == "queued":
+            from studio import stills
+
+            try:
+                stills.unschedule_story(r["slug"])  # clears the set's storyQueued as well
+                return "removed"
+            except (ValueError, FileNotFoundError):
+                pass  # the set is gone: the row alone is removed
+        drop(int(r["id"]))
+        return "removed"
+    if r["how"] == "youtube":
+        from studio import youtube
+
+        got = youtube.unschedule(str(r["remote_id"]))
+        with connect() as con:
+            _ready(con)
+            old = con.execute("SELECT note FROM posts WHERE id = ?", (r["id"],)).fetchone()
+        settle(int(r["id"]), "dropped", note=stop_note(day, "kept private on YouTube, no publish time", old["note"] if old else ""))
+        return f"private on YouTube (was {got.get('was') or 'already off its schedule'})"
+    if r["how"] == "facebook":
+        from studio import publish
+
+        publish.unbook(int(r["id"]), why=f"stopped from {day}")
+        return "taken off Facebook"
+    raise ValueError(f"{r['how']} is not taken back here")
 
 
 def skip(slug: str, on: bool = True) -> None:

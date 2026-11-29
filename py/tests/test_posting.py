@@ -121,7 +121,14 @@ def test_a_studio_held_post_moves_but_one_a_day_and_network_bookings_stay():
     c = posting.record("move-test-c", "facebook", "scheduled", (base + timedelta(days=3)).isoformat(timespec="minutes"))
     with pytest.raises(ValueError, match="booked on the network"):
         posting.move(c, (base + timedelta(days=4)).isoformat(timespec="minutes"))
-    for pid in (a, b):
+    # An explainer has a slot of its own beside the day's reel (27 Nov 2026), but two explainers still do not share a day.
+    e = posting.queue("ex-move-test", "bluesky", (base + timedelta(days=5)).isoformat(timespec="minutes"))
+    got = posting.move(e, (base + timedelta(days=1, hours=11)).isoformat(timespec="minutes"))
+    assert datetime.fromisoformat(got) == base + timedelta(days=1, hours=11)
+    f = posting.queue("ex-move-test-2", "bluesky", (base + timedelta(days=6)).isoformat(timespec="minutes"))
+    with pytest.raises(ValueError, match="one a day"):
+        posting.move(f, (base + timedelta(days=1, hours=12)).isoformat(timespec="minutes"))
+    for pid in (a, b, e, f):
         posting.drop(pid)
 
 

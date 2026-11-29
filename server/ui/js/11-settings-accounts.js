@@ -556,6 +556,10 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const now = Date.now();
   const ahead = (n) => postsLog.filter((p) => p.network === n && ["scheduled", "queued", "planned"].includes(p.status) && p.at && new Date(p.at).getTime() > now).sort((a, b) => new Date(a.at) - new Date(b.at));
   const sent = (n) => postsLog.filter((p) => p.network === n && p.status === "posted").length;
+  // Seen live 29 Nov: "0 booked" and "nothing booked" on every network while /api/posts had not answered yet (a busy
+  // studio takes seconds) or kept failing. Until the log is in, the counts are unknown and say so.
+  const known = postsLogIn || postsLog.length > 0;
+  const bookedN = (n) => (known ? tr("am.booked", { n }) : tr("am.counting"));
   const day = (iso) => new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { month: "short", day: "numeric" });
   const howName = (h) => (h === "helper" && !viaChrome ? "am.helper" : AM_HOW[h].name), howWhat = (h) => (h === "helper" && !viaChrome ? "am.helper.d" : AM_HOW[h].what);
   const netInfo = (n) => {
@@ -570,22 +574,22 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const fresh = (id) => !accMap.seen.has(id);
   const netNode = (o) => (i) => mapNode({ kcls: AM_HOW[o.x.how].cls, logo: netLogo(chOf(o.n)), name: o.name, status: o.status, i, fresh: fresh(o.n), on: accMap.node === o.n, attr: `data-accnode="${esc(o.n)}"`, controls: "amDetail",
     cls: o.x.group === "ready" ? "" : "wire-dash", title: o.name,
-    nums: o.next.length ? `${esc(tr("am.next", { t: whenText(o.next[0].at) }))}` : `<span class="meta">${esc(tr("am.nonext"))}</span>`,
+    nums: o.next.length ? `${esc(tr("am.next", { t: whenText(o.next[0].at) }))}` : `<span class="meta">${esc(known ? tr("am.nonext") : tr("am.counting"))}</span>`,
     after: o.x.expiring ? "" : o.c?.until ? tr("am.ends", { d: day(o.c.until) }) : o.next.length > 1 ? tr("am.booked", { n: o.next.length }) : "",
-    label: `${o.name}. ${tr(howName(o.x.how))}. ${o.status[1]}. ${o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) + ", " + tr("am.booked", { n: o.next.length }) : tr("am.nonext")}${o.c?.until ? ". " + tr("am.ends", { d: day(o.c.until) }) : ""}` });
+    label: `${o.name}. ${tr(howName(o.x.how))}. ${o.status[1]}. ${o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) + ", " + tr("am.booked", { n: o.next.length }) : known ? tr("am.nonext") : tr("am.counting")}${o.c?.until ? ". " + tr("am.ends", { d: day(o.c.until) }) : ""}` });
   const howStatus = (g) => {
     const todo = g.list.filter((o) => o.x.group !== "ready").length;
     if (g.h === "helper" && viaChrome) return chromeOn ? (todo ? ["warn", tr("am.todo", { n: todo })] : ["ok", tr("am.linked")]) : ["bad", tr("am.unlinked")];
     return todo ? ["warn", tr("am.todo", { n: todo })] : ["ok", tr("am.ready")];
   };
   const howNode = (g) => (i) => mapNode({ kcls: AM_HOW[g.h].cls, icon: AM_HOW[g.h].icon, name: tr(howName(g.h)), status: howStatus(g), i, fresh: fresh("how:" + g.h), on: accMap.node === "how:" + g.h, attr: `data-accnode="how:${g.h}"`, controls: "amDetail",
-    nums: esc(tr("am.nets", { n: g.list.length })) + " · " + esc(tr("am.booked", { n: g.list.reduce((a, o) => a + o.next.length, 0) })), label: `${tr(howName(g.h))}: ${g.list.map((o) => o.name).join(", ")}. ${howStatus(g)[1]}` });
+    nums: esc(tr("am.nets", { n: g.list.length })) + " · " + esc(bookedN(g.list.reduce((a, o) => a + o.next.length, 0))), label: `${tr(howName(g.h))}: ${g.list.map((o) => o.name).join(", ")}. ${howStatus(g)[1]}` });
   const all = groups.flatMap((g) => g.list), soonest = all.flatMap((o) => o.next)[0] && all.flatMap((o) => o.next).sort((a, b) => new Date(a.at) - new Date(b.at))[0];
   const hub = `<div class="sm-hub ${fresh("_hub") ? "in" : ""}" role="group" aria-label="${esc(ws?.name || WORKSPACE || tr("sm.project"))}">
       <span class="sm-hubico" aria-hidden="true">${ico("send")}</span>
       <b>${esc(ws?.name || WORKSPACE || tr("sm.project"))}</b>
       <span class="meta">${esc(tr("am.hub", { n: all.length }))}</span>
-      <span class="meta">${esc(tr("am.booked", { n: bookedAhead().length }))}</span>
+      <span class="meta">${esc(bookedN(bookedAhead().length))}</span>
       ${bookedAhead().some((p) => p.network === "instagram-story") ? `<span class="meta">${esc(tr("am.stories", { n: bookedAhead().filter((p) => p.network === "instagram-story").length }))}</span>` : ""}
       ${soonest ? `<span class="meta">${esc(tr("am.hubnext", { t: whenText(soonest.at) }))}</span>` : ""}</div>`;
   // Details for the open node.
@@ -605,7 +609,7 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   // BL-139: on a phone the map folds under its title (it ran 945 px of Settings' three screens); the person's choice
   // to open or close it holds while the page redraws.
   const mapOpen = accMap.open ?? !matchMedia("(max-width: 760px)").matches;
-  const html = `<details class="panel ammap am-fold" data-amfold ${mapOpen ? "open" : ""}><summary class="fh-head"><h3 id="amTitle">${ico("send")} ${tr("am.title")}</h3><span class="am-foldsum">${esc(tr("am.hub", { n: all.length }))} · ${esc(tr("am.booked", { n: bookedAhead().length }))}</span></summary>
+  const html = `<details class="panel ammap am-fold" data-amfold ${mapOpen ? "open" : ""}><summary class="fh-head"><h3 id="amTitle">${ico("send")} ${tr("am.title")}</h3><span class="am-foldsum">${esc(tr("am.hub", { n: all.length }))} · ${esc(bookedN(bookedAhead().length))}</span></summary>
     ${wireMap({ id: "amMap", label: tr("am.label"), hub, cls: "flow-out", branches: groups.map((g) => ({ node: howNode(g), kids: g.list.map(netNode) })) })}
     ${detail}</details>`;
   if (moCalm() || !("IntersectionObserver" in window)) { for (const g of groups) { accMap.seen.add("how:" + g.h); for (const o of g.list) accMap.seen.add(o.n); } accMap.seen.add("_hub"); }  // else marked once on screen (moWatch)
@@ -716,7 +720,8 @@ function amcPanel(o, { viaChrome, chromeOn, how, what, sent, day, fresh }) {
     : h.key ? tr(h.key, { h: h.usual }) + tz
     : tr("amc.t.usual", { h: h.usual + tz }) + (h.others.length ? " · " + tr("amc.t.test", { list: h.others.join(", ") }) : "");
   // 5. Its posts: the next one, how many are booked, how many went out.
-  const posts = [o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) : tr("am.nonext"), o.next.length ? tr("am.booked", { n: o.next.length }) : "", tr("amc.sent", { n: sent })].filter(Boolean).join(" · ");
+  const known = postsLogIn || postsLog.length > 0;
+  const posts = !known ? tr("am.counting") : [o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) : tr("am.nonext"), o.next.length ? tr("am.booked", { n: o.next.length }) : "", tr("amc.sent", { n: sent })].filter(Boolean).join(" · ");
   // 6. A rehearsal on the sites your Chrome schedules (approved reels only; nothing is posted).
   let tryRow = "";
   if (AMC_SCHED.includes(n) && x.how === "helper") {

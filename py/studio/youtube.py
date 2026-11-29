@@ -638,6 +638,28 @@ def reschedule(video_id: str, at: str) -> dict:
     return {"id": video_id, "publishAt": got["publishAt"], "was": st["publishAt"]}
 
 
+def unschedule(video_id: str) -> dict:
+    """Take a Short off its schedule and keep it (posting.stop_from, "stop the bookings from tomorrow", 29 Nov 2026):
+    private with no publish time, by videos.update part=status (50 units). The video is never deleted, so it can be
+    booked again later. A video that is out (public or unlisted) is refused and left as it is; one already private with no
+    publish time counts as done."""
+    st = _one(video_id, "status").get("status") or {}
+    if st.get("privacyStatus") != "private":
+        raise RuntimeError(f"{video_id} is {st.get('privacyStatus') or 'unknown'} on YouTube: it is out already, so it was left as it is")
+    if not st.get("publishAt"):
+        return {"id": video_id, "privacy": "private", "publishAt": None, "was": None}
+    # videos.update clears a field it is not sent: every other writable status field goes back as YouTube holds it.
+    new = {k: st[k] for k in STATUS_FIELDS if k in st and k != "publishAt"}
+    new["privacyStatus"] = "private"
+    _put("videos", {"id": video_id, "status": new}, part="status")
+    # The update's own answer still carries the old publishAt (seen live 29 Nov 2026 on 14 Shorts that a re-read showed
+    # cleared): read the video again (1 unit) and judge by that.
+    got = _one(video_id, "status").get("status") or {}
+    if got.get("publishAt") or got.get("privacyStatus") != "private":
+        raise RuntimeError(f"YouTube kept {video_id} {got.get('privacyStatus') or '?'} with publish time {got.get('publishAt')}")
+    return {"id": video_id, "privacy": "private", "publishAt": None, "was": st["publishAt"]}
+
+
 TITLE_LINE = re.compile(r"^TITLE:.*$", re.M)
 TITLE_NETS = ("youtube-shorts", "youtube")
 

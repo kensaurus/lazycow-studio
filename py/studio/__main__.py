@@ -201,11 +201,14 @@ def main() -> None:
     gp.add_argument("--state", default=None)
 
     pst = sub.add_parser("posts", help="the posting log: plans, reminders, what went out")
-    pst.add_argument("action", choices=["list", "plan", "done", "drop", "ics", "skip", "unskip"])
+    pst.add_argument("action", choices=["list", "plan", "done", "drop", "ics", "skip", "unskip", "stop"])
     pst.add_argument("target", nargs="?", default=None, help="slug for plan, post id for done / drop / ics")
     pst.add_argument("network", nargs="?", default=None)
     pst.add_argument("--at", default=None)
     pst.add_argument("--url", default="")
+    pst.add_argument("--from", dest="since", default=None, help="stop: every booking from this day on (YYYY-MM-DD)")
+    pst.add_argument("--networks", default="", help="stop: only these networks, comma-separated")
+    pst.add_argument("--dry-run", action="store_true", help="stop: only say what would happen")
 
     pub = sub.add_parser("publish", help="post a reel to a connected network (Accounts page), or send queued posts that are due")
     pub.add_argument("slug", nargs="?", default=None)
@@ -601,6 +604,13 @@ def main() -> None:
         elif args.action in ("skip", "unskip"):
             posting.skip(args.target, args.action == "skip")
             out = {"ok": True}
+        elif args.action == "stop":
+            if not args.since:
+                raise SystemExit("posts stop --from YYYY-MM-DD [--networks x,youtube] [--dry-run]")
+            nets = [n.strip() for n in args.networks.split(",") if n.strip()] or None
+            print("STAGE 1/2 taking the bookings back", flush=True)
+            out = posting.stop_from(args.since, nets, dry_run=args.dry_run,
+                                    on_step=lambda i, n, label: print(f"PROGRESS {i}/{n} {label}", flush=True))
         else:
             out = posting.posts()
         print("RESULT " + json.dumps(out, ensure_ascii=False))

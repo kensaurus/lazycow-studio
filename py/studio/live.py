@@ -43,6 +43,9 @@ DEFAULTS: dict = {
     # worked (studio.learn.steer_on; .env STUDIO_PERF_STEER, when set, wins) and `explore` % of them try something new.
     "drafts": {"on": True, "perDay": 2},
     "learn": {"steer": True, "explore": 30},
+    # explainers.approve (owner, 27 Nov 2026: "approve all for me ... and automate it"): before each daily plan, rendered
+    # explainers that pass every check are approved by themselves (studio.explainer.approve_checked); off by default.
+    "explainers": {"approve": False},
 }
 HOLDS = ("scheduled", "queued")
 

@@ -65,7 +65,7 @@ test("the page sends an explainer's editor address to its own page, and the cons
   assert.match(script, /r\.slug === m\[1\] && r\.type === "explainer"\)\) \{ location\.replace\(`#\/explainer\/\$\{m\[1\]\}`\)/);
   assert.match(script, /explainer: renderExplainer/);
   assert.match(body("renderReels"), /vxFilter\(R, vxSel\)/);
-  assert.match(body("renderReels"), /vxTypeBar\(R\)/);
+  assert.match(body("subTabs"), /cxNav\(\)/, "the type row is part of Reels' one navigation");
   assert.match(body("reelCard"), /vxChip\(r\)/);
 });
 

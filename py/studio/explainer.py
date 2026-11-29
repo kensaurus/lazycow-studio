@@ -9,16 +9,21 @@ OVERVIEW: check(script) -> errors and warnings in plain words (unknown kind, a f
           ranch workspace the campsite rule: nothing may suggest staying or sleeping indoors). parse_lib("lib:123@4+6")
           reads a library reference. stage(script, slug) cuts every picture from the library into
           public/explainer/<slug>/ (1080x1920 full, 1440x1080 card, 1440x648 pair), people-free check as a warning
-          (person >= 0.05 or a face). draft(script) saves the script (<data>/explainers/scripts) and the project;
+          (person >= 0.05 or a face). check() also runs studio.facts: fact ids the script cites (the fact registry),
+          every number on screen grounded in a cited fact, repeats across the other recent explainers, stock filler.
+          draft(script) saves the script (<data>/explainers/scripts) and the project;
           add(folder) does that for every *.json in a folder. build(slug) renders, normalises to -14 LUFS, packages one
           folder per network (9:16 for each), writes the manifest and the drafts row ("rendered": a person approves).
           sheet(script) renders one still with every scene's settled frame (Explainer-Sheet), the preview before a render.
 DEPENDENCIES: studio.reels (CHANNELS, DRAFTS, file_prefix, covers, verify), studio.sound (choose_music CC0/PDM, synth,
               credits), studio.remotion, studio.guard, studio.projects, studio.db, ffmpeg, Pillow
-USAGE: python -m studio explainer check FILE... | add PATH [--render] [--queue URL] | build SLUG | sheet FILE|SLUG | list
+USAGE: python -m studio explainer check FILE... | add PATH [--render] [--queue URL] | build SLUG | sheet FILE|SLUG | list |
+       facts [--check] | approve-checked [--dry]
 NOTES: The script format is docs/user-guide.md "Explainers" and SCENES below; a scene kind added to src/Explainer.tsx is
        added here too (test_explainer.py checks both lists agree). Only approved explainers are posted, as every reel
-       (publish.assert_approved reads the same drafts row); nothing here approves.
+       (publish.assert_approved reads the same drafts row). Approving stays with a person unless they turn on Runs by
+       itself › "Approve explainers that pass the fact check" (studio.live "explainers.approve", off by default): then
+       approve_checked() approves, before each daily plan, only what why_not_approve() clears, and says why the rest wait.
 """
 from __future__ import annotations
 
@@ -174,16 +179,21 @@ def _room(where: str, text: str, per_line: float, lines: int, errors: list[str])
                           "break it with \\n or say it shorter")
 
 
-def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None = None) -> dict:
+def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None = None, *, facts: dict | None = None,
+          others: list[dict] | None = None) -> dict:
     """Everything wrong with a script before anything renders. {ok, errors: [str], warnings: [str], seconds, slug, scenes,
-    media: [{scene, field, id, shape, kind, start, len}]}. lib: library rows by id (read from the catalog when None);
-    music_ids: the audio library's music ids (read when None and the script names one)."""
+    media: [{scene, field, id, shape, kind, start, len}], facts: [cited ids], sources: {scene number: auto source line},
+    repeats: {facts, lines, opener}}. lib: library rows by id (read from the catalog when None); music_ids: the audio
+    library's music ids (read when None and the script names one); facts: the fact registry (studio.facts.registry()
+    when None); others: the other recent explainers to count repeats in (studio.facts.recent() when None, [] for none)."""
+    from studio import facts as fx
     from studio.guard import problems
 
     errors: list[str] = []
     warnings: list[str] = []
     if not isinstance(script, dict):
-        return {"ok": False, "errors": ["the script is not a JSON object ({ ... })"], "warnings": [], "seconds": 0, "slug": None, "scenes": 0, "media": []}
+        return {"ok": False, "errors": ["the script is not a JSON object ({ ... })"], "warnings": [], "seconds": 0, "slug": None, "scenes": 0, "media": [],
+                "facts": [], "sources": {}, "repeats": {"facts": [], "lines": [], "opener": []}}
     slug = str(script.get("slug") or "")
     if not SLUG.match(slug):
         errors.append('slug: lowercase letters, digits and dashes, starting with a letter or digit (e.g. "winter-cold-101")')
@@ -303,8 +313,14 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
                                 "check the frame before approving")
             if row.get("path") and not Path(row["path"]).exists():
                 errors.append(f"{at}: the file for library id {m['id']} cannot be read now (is its drive connected?)")
+    reg = fx.registry() if facts is None else facts
+    found = fx.lint({**script, "scenes": scenes}, facts=reg, others=others)
+    errors.extend(found["errors"])
+    warnings.extend(found["warnings"])
+    filled = fx.with_sources({"scenes": [s if isinstance(s, dict) else {} for s in scenes]}, reg)["scenes"]
+    sources = {i + 1: f["source"] for i, (s, f) in enumerate(zip(scenes, filled)) if isinstance(s, dict) and f.get("source") != s.get("source")}
     return {"ok": not errors, "errors": errors, "warnings": warnings, "seconds": round(total, 2), "slug": slug or None,
-            "scenes": len(scenes), "media": media}
+            "scenes": len(scenes), "media": media, "facts": fx.all_cited(script), "sources": sources, "repeats": found["repeats"]}
 
 
 def _check_kind(at: str, kind: str, s: dict, errors: list[str], warnings: list[str]) -> None:
@@ -616,16 +632,17 @@ def _whoosh() -> Path:
 def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound: bool = True) -> tuple[dict, dict]:
     """Remotion props for a checked script: every lib: picture cut into public/explainer/<slug>/, music (CC0/PDM only),
     the whoosh and the pencil copied beside them. Returns (props, audio) where audio is what credits.txt says."""
+    from studio.facts import with_sources
     from studio.sound import choose_music
 
     slug = slug or script["slug"]
-    res = check(script, lib=lib)
+    res = check(script, lib=lib, others=[])  # repeats are a writing-time check: a later explainer never blocks this render
     if not res["ok"]:
         raise ValueError("the script does not pass its checks: " + "; ".join(res["errors"][:5]))
     folder = PUBLIC / slug
     folder.mkdir(parents=True, exist_ok=True)
     rows = lib if lib is not None else lib_rows(m["id"] for m in res["media"])
-    scenes = json.loads(json.dumps(script["scenes"]))
+    scenes = with_sources(script)["scenes"]  # a number's source line from its first cited fact, where none is written
     for k, m in enumerate(res["media"]):
         print(f"PROGRESS {k}/{len(res['media'])} cutting library id {m['id']}", flush=True)
         name = f"explainer/{slug}/{_cut(rows[m['id']], m, folder)}"
@@ -712,7 +729,10 @@ def post_text(reel: dict, channel: str) -> str:
     cap = ig if "#" in ig else "\n\n".join(p for p in (ig, " ".join(tags[:5])) if p)
     link = _link(channel)
     if channel == "youtube-shorts":
-        return f"TITLE: {sc['title']}\n\nDESCRIPTION:\n{sc['yt'].strip()}\n"
+        from studio.facts import sources_block
+
+        cites = sources_block(sc)  # 出典 / Sources: each cited fact's publisher and page, so viewers can check
+        return f"TITLE: {sc['title']}\n\nDESCRIPTION:\n{sc['yt'].strip()}\n" + (f"\n{cites}\n" if cites else "")
     if channel == "threads":
         return "\n\n".join(p for p in (ig, *(["――― 最初の返信に貼るリンク / first reply ―――\n" + link] if link else []))) + "\n"
     if channel == "pinterest":
@@ -831,7 +851,7 @@ def build(slug: str) -> dict:
         raise ValueError(f"{slug} is not an explainer")
     script = reel["explainer"]
     say(1, "checking the script")
-    res = check(script)
+    res = check(script, others=[])
     if not res["ok"]:
         raise ValueError("the script does not pass its checks: " + "; ".join(res["errors"][:5]))
     for w in res["warnings"]:
@@ -865,7 +885,7 @@ def build(slug: str) -> dict:
         "audio": {"wave": str(_wave(master, out)), **audio},
         "shots": [{"i": k, "file": Path(lib[m["id"]]["path"]).name, "path": lib[m["id"]]["path"], "role": script["scenes"][m["scene"]]["kind"],
                    "sec": m["sec"], "in": m.get("start", 0), "faces": int(lib[m["id"]].get("faces") or 0), "libId": m["id"]} for k, m in enumerate(res["media"])],
-        "explainer": {"scenes": [s["kind"] for s in script["scenes"]], "warnings": res["warnings"]},
+        "explainer": {"scenes": [s["kind"] for s in script["scenes"]], "warnings": res["warnings"], "fingerprint": fingerprint(script)},
         "channels": [], "rules": [],
     }
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -876,6 +896,81 @@ def build(slug: str) -> dict:
     _register(slug, master, out / "hook.jpg", faces, DRAFTS / slug / "instagram" / "post.txt")
     return {"slug": slug, **report, "faces": faces, "lufs": manifest["stats"]["lufs"], "drafts": str(DRAFTS / slug), "networks": made,
             "qa": {k: v["ok"] for k, v in gate.items()}, "warnings": res["warnings"]}
+
+
+# ---------- approving by itself (Runs by itself › Approve explainers that pass the fact check) ----------
+def why_not_approve(*, script: dict | None, library: dict | None, manifest: dict | None, res: dict | None,
+                    faces: bool = False, consent: bool = False) -> str | None:
+    """None when a rendered explainer may be approved without a person; else the reason it waits for one, in plain words.
+    The rule (owner, 27 Nov 2026: "approve all for me ... and automate it"): the render is of the script as it is now,
+    the render passed its quality check, the script passes every check, each number on screen comes from a sourced fact
+    (a script with numbers and no cited facts waits), and no face is on screen without consent. A render from before
+    renders kept their script's fingerprint waits too: a file time cannot tell a render that started before an edit."""
+    if not script:
+        return "its script is missing"
+    if not manifest:
+        return "it is not rendered yet"
+    now = fingerprint(script)
+    made = (manifest.get("explainer") or {}).get("fingerprint")
+    if made is None:
+        return "rendered before the studio kept each render's script: render it again"
+    if made != now:
+        return "the script changed after its render: render it again"
+    if library is not None and fingerprint(library) != now:
+        return "the script library has a newer version than the draft: save it in the editor and render again"
+    qa = manifest.get("qa") or {}
+    if not qa or not all(isinstance(v, dict) and v.get("ok") for v in qa.values()):
+        return "the render did not pass its quality check"
+    if not res or not res.get("ok"):
+        return "the script does not pass its checks" + (f": {res['errors'][0]}" if res and res.get("errors") else "")
+    if any(w.startswith("facts: none cited, so") for w in res.get("warnings") or []):
+        return "numbers on screen are not tied to sourced facts: cite them (Facts & sources)"
+    if faces and not consent:
+        return "a face is on screen: tick consent in Review, or approve it yourself"
+    return None
+
+
+def approve_checked(dry: bool = False, rendering: list[str] | tuple[str, ...] = ()) -> dict:
+    """Approve every rendered explainer that why_not_approve() clears; the rest wait in Review with the reason.
+    {approved: [slug], held: [{slug, why}], dry}. dry: say what it would do, change nothing. rendering: slugs with a
+    render queued or running (the server's queue): their render now is about to be replaced, so they wait for it."""
+    from studio.db import connect
+    from studio.review_actions import approve
+
+    with connect() as con:
+        rows = [dict(r) for r in con.execute("SELECT slug, faces, consent FROM drafts WHERE recipe = ? AND status = 'rendered' ORDER BY slug", (KIND,))]
+    approved, held = [], []
+    busy = set(rendering or ())
+    for row in rows:
+        slug = row["slug"][len("story-"):]
+        if slug in busy:
+            held.append({"slug": slug, "why": "a new render is queued: it waits for that one"})
+            continue
+        script = script_of(slug)
+        lib_file = SCRIPTS / f"{slug}.json"
+        library = read_script(lib_file)[0] if lib_file.exists() else None
+        mfile = DATA / "renders" / row["slug"] / "manifest.json"
+        try:
+            manifest = json.loads(mfile.read_text(encoding="utf-8")) if mfile.exists() else None
+        except (OSError, ValueError):
+            manifest = None
+        try:
+            res = check(script) if script else None
+        except Exception as err:  # noqa: BLE001 - one bad script never stops the others
+            res = {"ok": False, "errors": [f"{type(err).__name__}: {err}"], "warnings": []}
+        why = why_not_approve(script=script, library=library, manifest=manifest, res=res, faces=bool(row["faces"]),
+                              consent=bool(row["consent"]))
+        if why:
+            held.append({"slug": slug, "why": why})
+            continue
+        if not dry:
+            try:
+                approve(row["slug"])
+            except SystemExit as err:  # approve() says no in words (faces, no master)
+                held.append({"slug": slug, "why": str(err)})
+                continue
+        approved.append(slug)
+    return {"approved": approved, "held": held, "dry": dry}
 
 
 # ---------- command line ----------
@@ -908,7 +1003,16 @@ def main(argv: list[str]) -> int:
     s.add_argument("what", help="a script file or a draft's slug")
     s.add_argument("--out", default=None)
     sub.add_parser("list", help="the script library and what is made")
+    ap_ = sub.add_parser("approve-checked", help="approve the rendered explainers that pass every check (Runs by itself)")
+    ap_.add_argument("--dry", action="store_true", help="only say what would be approved and what waits, and why")
+    ap_.add_argument("--rendering", default="", help="comma-separated slugs with a render queued or running: they wait for it")
+    fa = sub.add_parser("facts", help="the fact registry scripts cite, and what is wrong with it")
+    fa.add_argument("--check", action="store_true", help="only say what is wrong")
     args = ap.parse_args(argv)
+    if args.action == "facts":
+        from studio.facts import main as facts_main
+
+        return facts_main(["--check"] if args.check else [])
     if args.action == "check":
         bad = 0
         for f in args.files:
@@ -944,6 +1048,9 @@ def main(argv: list[str]) -> int:
         return 0
     if args.action == "list":
         print(json.dumps(scripts(), ensure_ascii=False, indent=1))
+        return 0
+    if args.action == "approve-checked":
+        print("RESULT " + json.dumps(approve_checked(dry=args.dry, rendering=[x for x in args.rendering.split(",") if x]), ensure_ascii=False))
         return 0
     return 2
 

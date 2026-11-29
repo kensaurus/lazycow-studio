@@ -12,16 +12,16 @@ const LN_ORDER = ["bad", "booked", "studio", "hand", "out"];
 const lnState = (p) => (["failed", "missing"].includes(p.status) ? "bad" : p.status === "posted" || isLive(p) ? "out" : p.status === "scheduled" ? "booked" : p.status === "queued" ? "studio" : p.status === "planned" ? "hand" : "");
 const LANES = { m: {}, ro: null, cur: {}, start: "", pick: null, pending: null, focus: null, drag: null, dragSlug: null };
 /* The posts, empty slots and rows for a run of days, from the posting log (the same rows as Posting and Accounts). */
-function laneData(days, { only = "all" } = {}) {
+function laneData(days, { only = "all", kind = "all" } = {}) {
   const now = Date.now(), first = days[0], last = days[days.length - 1];
-  const keep = postsLog.filter((p) => p.network !== "all" && p.at && !["replaced", "dropped", "skipped"].includes(p.status) && (only === "all" || p.network === only));
+  const keep = postsLog.filter((p) => p.network !== "all" && p.at && !["replaced", "dropped", "skipped"].includes(p.status) && (only === "all" || p.network === only) && (kind === "all" || postType(p) === kind));
   // A failed or missing post stays red until the same reel is booked again on that network.
   const rebooked = (p) => keep.some((o) => o !== p && o.slug === p.slug && o.network === p.network && !["failed", "missing"].includes(o.status) && (o.id || 0) > (p.id || 0));
   const inRange = keep.filter((p) => { const d = dayOf(p.at); return d >= first && d <= last && !(["failed", "missing"].includes(p.status) && rebooked(p)); });
   const items = inRange.map((p) => {
     const ps = p.network === "youtube" ? postState(p.slug).youtube : null;
     const st = lnState(ps && ps.id === p.id ? { ...p, status: ps.status } : p), t = new Date(p.at).getTime();
-    return { row: p.network, day: dayOf(p.at), state: st, id: p.id, slug: p.slug, at: p.at, t, hm: wallOf(t).slice(11, 16), name: reelName(p.slug),
+    return { row: p.network, day: dayOf(p.at), state: st, id: p.id, slug: p.slug, at: p.at, t, hm: wallOf(t).slice(11, 16), name: reelName(p.slug), type: postType(p),
       movable: MOVABLE.includes(p.status) && t > now + 15 * 60e3, raw: p.status, test: tcTestHour(p) };
   }).filter((x) => x.state).sort((a, b) => a.t - b.t);
   const on = only === "all" ? PLAN_NETS() : PLAN_NETS().filter((n) => n === only);
@@ -44,8 +44,10 @@ function laneData(days, { only = "all" } = {}) {
 }
 function lnDayHead(d, model) {
   const L = lang === "ja" ? "ja-JP" : "en-GB", dt = new Date(`${d}T12:00:00Z`), wd = dt.getUTCDay();
-  const hol = HOLIDAYS?.[d], evs = (model.events || []).filter((e) => e.d === d), n = model.items.filter((x) => x.day === d).length;
-  return `<li class="${d === model.today ? "today" : ""}${wd === 6 ? " sat" : ""}${wd === 0 || hol ? " sun" : ""}${d < model.today ? " past" : ""}">
+  const hol = HOLIDAYS?.[d], evs = (model.events || []).filter((e) => e.d === d), mine = model.items.filter((x) => x.day === d), n = mine.length;
+  // The day's mix of types on hover ("Reels 5 · Explainers 2"): what kind of video goes out that day.
+  const mix = n ? vxTypeLine(mine) : "";
+  return `<li class="${d === model.today ? "today" : ""}${wd === 6 ? " sat" : ""}${wd === 0 || hol ? " sun" : ""}${d < model.today ? " past" : ""}"${mix ? ` title="${esc(mix)}"` : ""}>
     <span class="ln-dt"><b>${esc(dt.toLocaleDateString(L, { weekday: "short", timeZone: "UTC" }))}</b> ${dt.getUTCDate()}${model.counts && n ? `<i class="ln-n">${n}</i>` : ""}</span>
     ${hol ? `<span class="ln-hol" title="${esc(holName(hol))}">${esc(holName(hol))}</span>` : ""}${evs.map((e) => `<a class="ln-ev" href="${escUrl(e.url || "#/ideas/events")}" ${e.url ? 'target="_blank" rel="noopener"' : ""} title="${esc(e.t)}">${esc(e.t)}</a>`).join("")}</li>`;
 }
@@ -70,7 +72,7 @@ function lnCellText(m, r, d) {
   const row = m.rows[r], day = m.days[d]; if (!row || !day) return "";
   const xs = m.items.filter((x) => x.row === row.key && x.day === day), gap = m.gaps.get(`${row.key}|${day}`);
   const head = `${postDayLabel(day)} · ${row.name}`;
-  if (xs.length) return `${head} · ${xs.map((x) => `${x.hm}${x.test ? ` (${tr("tc.test")})` : ""} ${lnStateName(x.state)}: ${x.name}`).join(" ; ")}`;
+  if (xs.length) return `${head} · ${xs.map((x) => `${x.hm}${x.test ? ` (${tr("tc.test")})` : ""} ${lnStateName(x.state)} · ${tr(`vx.one.${x.type || "reel"}`)}: ${x.name}`).join(" ; ")}`;
   return gap ? `${head} · ${tr("ln.gapat", { t: gap })}` : `${head} · ${tr("ln.none")}`;
 }
 function drawLanes() {
@@ -124,12 +126,12 @@ function drawLanes() {
         xs.forEach((p, j) => {
           const y = y0 + j * (h + 2), big = h >= 40 && w >= 96, th = big ? Math.round(h * 9 / 16) : 0;
           const r = overview.reels.find((z) => z.slug === p.slug), img = big && r?.hook ? thumb(r.hook, 60) : "";
-          const tx = x0 + (img ? th + 6 : 6), cap = Math.max(0, Math.floor((w - (tx - x0) - 4) / 6.6));
+          const tx = x0 + (img ? th + 9 : 8), cap = Math.max(0, Math.floor((w - (tx - x0) - 4) / 6.6));
           const name = p.name.length > cap ? p.name.slice(0, Math.max(0, cap - 1)) + "…" : p.name;
           m.hit.push({ x: x0, y, w, h, p });
           const drag = LANES.drag?.p?.id === p.id ? " dragging" : "";
           body += `<g class="ch s-${p.state}${p.movable ? " mov" : ""}${drag}" style="--c:${di.get(day)}">
-            <rect x="${x0.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2"${p.state === "studio" ? ` fill="url(#${esc(id)}-hatch)"` : ""}/>${img ? `<image href="${escUrl(img)}" x="${(x0 + 2).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${th - 2}" height="${(h - 4).toFixed(1)}" preserveAspectRatio="xMidYMid slice"/>` : ""}
+            <rect x="${x0.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2"${p.state === "studio" ? ` fill="url(#${esc(id)}-hatch)"` : ""}/><rect class="ch-ty vx-${esc(p.type || "reel")}" x="${x0.toFixed(1)}" y="${y.toFixed(1)}" width="4" height="${h.toFixed(1)}"><title>${esc(tr(`vx.one.${p.type || "reel"}`))}</title></rect>${img ? `<image href="${escUrl(img)}" x="${(x0 + 5).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${th - 2}" height="${(h - 4).toFixed(1)}" preserveAspectRatio="xMidYMid slice"/>` : ""}
             <text class="ch-t" x="${tx.toFixed(1)}" y="${(y + (h >= 30 ? 15 : h / 2 + 4)).toFixed(1)}">${esc(p.hm)}${p.state === "bad" ? " !" : p.state === "out" ? " ✓" : ""}</text>${h >= 30 && cap > 2 ? `<text class="ch-n" x="${tx.toFixed(1)}" y="${(y + 31).toFixed(1)}" lang="ja">${esc(name)}</text>` : ""}${p.test && w >= 72 && h >= 18 ? `<g class="tc-testb"><title>${esc(tr("tc.testwhy", { h: p.test }))}</title><rect x="${(x0 + w - 40).toFixed(1)}" y="${(y + h - (h >= 40 ? 16 : 15)).toFixed(1)}" width="37" height="13" rx="2"/><text x="${(x0 + w - 21.5).toFixed(1)}" y="${(y + h - (h >= 40 ? 6.5 : 5.5)).toFixed(1)}">${esc(lang === "ja" ? "テスト" : "test")}</text></g>` : ""}</g>`;
         });
       }

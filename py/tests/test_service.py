@@ -82,3 +82,37 @@ def test_a_line_that_says_what_its_shots_do_not_show_is_a_look_on_those_shots():
     out = {c["file"]: c for c in service.shot_checks(reel, rows, {}, {})}
     assert "a.mp4" not in out
     assert out["b.mp4"]["look"] and "does not show" in out["b.mp4"]["flags"][-1]
+
+
+def test_the_explainer_list_says_when_each_script_changed_its_facts_and_topic(tmp_path, monkeypatch):
+    """The explainer editor's list (console pass, 27 Nov 2026) sorts by last change and filters by topic: the topic is
+    the script's own, else the one most of its cited facts have; without a fact registry the list still shows."""
+    import json as _json
+    import sys
+    import types
+
+    from studio import explainer, service
+
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    (scripts / "a.json").write_text(_json.dumps({"slug": "a", "facts": ["f1"], "scenes": [{"facts": ["f2", "f1"]}]}), encoding="utf-8")
+    (scripts / "b.json").write_text(_json.dumps({"slug": "b", "topic": "winter", "scenes": []}), encoding="utf-8")
+    (scripts / "c.json").write_text("{not json", encoding="utf-8")
+    monkeypatch.setattr(explainer, "SCRIPTS", scripts)
+    monkeypatch.setattr(explainer, "scripts", lambda: [{"slug": "a", "file": "a.json"}, {"slug": "b", "file": "b.json"}, {"slug": "c", "file": "c.json", "error": "bad"}])
+    fake = types.SimpleNamespace(registry=lambda: {"f1": {"topic": "area"}, "f2": {"topic": "area"}}, TOPICS=("property", "area"))
+    import studio
+
+    # `from studio import facts` reads the package attribute first once another test imported the real module, so the
+    # fake goes on the package as well as in sys.modules (otherwise this test depends on the order tests run in).
+    monkeypatch.setitem(sys.modules, "studio.facts", fake)
+    monkeypatch.setattr(studio, "facts", fake, raising=False)
+    rows = {r["slug"]: r for r in service._explainer_rows(explainer)}
+    assert rows["a"]["facts"] == 2 and rows["a"]["topic"] == "area" and rows["a"]["updated"] > 0
+    assert rows["b"]["facts"] == 0 and rows["b"]["topic"] == "winter"
+    assert "facts" not in rows["c"], "a script that does not read is listed as it was"
+    assert service.handle({"cmd": "explainer_facts"}) == {"available": True, "facts": [{"topic": "area"}, {"topic": "area"}], "topics": ["property", "area"]}
+    monkeypatch.setitem(sys.modules, "studio.facts", None)  # an older studio: no registry module
+    monkeypatch.delattr(studio, "facts", raising=False)
+    assert service.handle({"cmd": "explainer_facts"}) == {"available": False, "facts": [], "topics": []}
+    assert service._explainer_rows(explainer)[0]["facts"] == 2 and "topic" not in service._explainer_rows(explainer)[0]

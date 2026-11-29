@@ -89,7 +89,7 @@ const WN = {
     const k = String(key || ""), c = k.startsWith("p:") ? k.slice(2) : k.split(":")[0];
     if (["signin", "conn", "health", "check"].includes(c)) return "signin";
     if (["numbers", "reach"].includes(c)) return "numbers";
-    if (["missed", "unapproved", "refused", "gap", "swap", "rephook", "approved"].includes(c)) return "posting";
+    if (["missed", "sendjob", "unapproved", "refused", "gap", "swap", "rephook", "approved"].includes(c)) return "posting";
     if (["words", "film"].includes(c)) return "ideas";
     return "making";
   },

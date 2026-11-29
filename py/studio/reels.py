@@ -221,9 +221,9 @@ def resolve(rel: str) -> Path:
 
 # Length per cut (shared/spec.json "variants"): the short loop stays 8-25 s; the long explainer for
 # LinkedIn and Facebook is 30-60 s; the site walk (few long shots, like a camera time-lapse) 25-40 s.
-LENGTH_RULE = {None: (8, 25), "b-explainer": (30, 60), "site-walk": (25, 40)}
+LENGTH_RULE = {None: (8, 25), "b-explainer": (30, 60), "site-walk": (25, 40), "one-take": (20, 30)}
 # The longest one shot may run per cut: 4 s on the short loop and the explainer, 9 s on a site walk.
-SHOT_MAX = {None: 4.0, "b-explainer": 4.0, "site-walk": 9.0}
+SHOT_MAX = {None: 4.0, "b-explainer": 4.0, "site-walk": 9.0, "one-take": 14.0}
 
 
 def open_on_words(beats: list[dict]) -> list[dict]:

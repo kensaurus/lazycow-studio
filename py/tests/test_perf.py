@@ -13,6 +13,7 @@ import pytest
 
 from studio import learn, perf
 from studio.db import connect
+from studio.service import TEXT_STYLES
 
 TOKEN = "ya29.SECRET-access-token-value-0123456789"
 FB_TOKEN = "EAAB" + "x" * 40
@@ -299,7 +300,9 @@ def test_numbers_and_times_from_exports():
 
 # ---------- the comparable number ----------
 
-def test_comparable_uses_the_reading_nearest_72h_and_divides_by_the_network_median(world, monkeypatch):
+def test_comparable_uses_the_reading_nearest_its_age_and_divides_by_the_network_median(world, monkeypatch):
+    # YouTube is read at 7 days (168 h; 29 Nov 2026 lessons review: Shorts keep being tested in the feed for days), every
+    # other network at 72 h.
     monkeypatch.setattr("studio.projects.load", lambda slug: {"slug": slug, "theme": "autumn", "look": "punch", "shots": [{"sec": 2}] * 7})
     posts = [{**post(i, "youtube", slug=f"autumn-{i}"), "out_at": "x"} for i in (1, 2, 3)]
     rows = []
@@ -309,10 +312,14 @@ def test_comparable_uses_the_reading_nearest_72h_and_divides_by_the_network_medi
                  {"post_id": pid, "age_h": 200, "views": views * 3, "fetched_at": "c", "source": "api", "extra": {}}]
     posts.append({**post(4, "youtube", slug="autumn-4"), "out_at": "x"})
     rows.append({"post_id": 4, "age_h": 3, "views": 7, "fetched_at": "a", "source": "api", "extra": {}})
+    posts.append({**post(5, "x", slug="autumn-5"), "out_at": "x"})
+    rows += [{"post_id": 5, "age_h": 70, "views": 40, "fetched_at": "b", "source": "api", "extra": {}},
+             {"post_id": 5, "age_h": 200, "views": 90, "fetched_at": "c", "source": "api", "extra": {}}]
     d = learn.comparable(posts=posts, rows=rows)
-    assert [u["value"] for u in d["units"]] == [100, 300, 900] and d["tooNew"] == 1
-    assert d["networks"]["youtube"] == {"metric": "views", "median": 300, "posts": 3, "silent": False}
-    assert d["byPost"][3]["ratio"] == pytest.approx(901 / 301, rel=1e-3) and "3.0x the median views on YouTube" in d["byPost"][3]["sentence"]
+    assert [u["value"] for u in d["units"] if u["network"] == "youtube"] == [300, 900, 2700] and d["tooNew"] == 1
+    assert [u["value"] for u in d["units"] if u["network"] == "x"] == [40]  # 72 h on X
+    assert d["networks"]["youtube"] == {"metric": "views", "median": 900, "posts": 3, "silent": False, "thin": False}
+    assert d["byPost"][3]["ratio"] == pytest.approx(2701 / 901, rel=1e-3) and "3.0x the median views on YouTube" in d["byPost"][3]["sentence"]
     # Engaged views win once most YouTube readings carry them.
     for r in rows:
         r["extra"] = {"engaged_views": (r["views"] or 0) // 2}
@@ -331,10 +338,12 @@ def test_a_network_that_showed_every_post_to_nobody_is_left_out_of_the_model(wor
     d = learn.comparable(posts=posts, rows=rows)
     assert d["networks"]["tiktok"]["silent"] is True and d["networks"]["tiktok"]["posts"] == 3
     assert d["networks"]["x"]["silent"] is False, "one post with views: the network is showing them"
-    assert {u["network"] for u in d["units"]} == {"youtube", "x"} and len(d["units"]) == 6
+    # ... but a typical X post got nothing (median 0 < 5): thin, so it stays out of the fit too (29 Nov 2026 review)
+    assert d["networks"]["x"]["thin"] is True
+    assert {u["network"] for u in d["units"]} == {"youtube"} and len(d["units"]) == 3
     s = learn.summary(data=d)
-    assert s["measured"] == 6 and s["silent"] == ["tiktok"] and "Not counted: TikTok" in s["headline"]
-    assert "Left out: TikTok" in s["method"]
+    assert s["measured"] == 3 and s["silent"] == ["tiktok"] and s["thin"] == ["x"] and "Not counted: TikTok" in s["headline"]
+    assert "Left out: TikTok" in s["method"] and "Also left out: X" in s["method"]
     assert "not showing them to anyone" in learn.summary("tiktok", data=d)["headline"]
 
 
@@ -343,7 +352,7 @@ def test_features_of_a_reel():
                              "shots": [{"sec": 2.0}] * 8, "beats": [{"kind": "hook", "ja": "火を\n囲む。"}]},
                             {"at": "2026-11-14T19:00+09:00"})
     assert f["look"] == "ember" and f["style"] == "split" and f["loop"] == "loop" and f["length"] == "16-22 s" and f["clips"] == "7-9"
-    assert f["hook"] == "火を囲む。" and f["weekday"] == "Saturday" and f["hour"] == "18-20" and f["cut"] == "short"
+    assert f["hook"] == "statement" and f["weekday"] == "Saturday"  # the headline's pattern (29 Nov), not its words and f["hour"] == "18-20" and f["cut"] == "short"
     assert learn.reel_features({"slug": "x-long", "variant": "b-explainer", "music": "off"}, None)["cut"] == "long"
 
 
@@ -462,7 +471,7 @@ def test_vary_look_is_unchanged_without_the_flag_and_steers_with_it(monkeypatch)
     again = [vary_look({}, "column", random.Random(s), "punch", night=False) for s in range(30)]
     assert before == again, "the default path draws exactly as before"
     steered = [vary_look({}, "column", random.Random(s), None, night=False, learned=True) for s in range(60)]
-    assert all(v["style"] != "column" for v in steered)
+    assert all(v["style"] in TEXT_STYLES for v in steered)  # any layout, the theme's own too (29 Nov: centre won)
     share = sum(v["look"] == "punch" for v in steered) / len(steered)
     random_share = sum(v["look"] == "punch" for v in (vary_look({}, "column", random.Random(s), None) for s in range(60))) / 60
     assert share > random_share + 0.25 and share > 0.5
@@ -511,7 +520,7 @@ def test_steer_draw_says_why_in_each_mode():
     for d in draws:
         assert d["why"] and d["whyJa"] and d["picks"]["look"]
         if d["mode"] == "learned":
-            assert d["why"].startswith("Learned: ") and "× a typical post" in d["why"] and d["style"] != "column"
+            assert d["why"].startswith("Learned: ") and "× a typical post" in d["why"] and d["style"] in TEXT_STYLES
         else:  # an explore turn takes a look with the fewest measured posts: one the synthetic posts never used
             assert d["why"].startswith("Trying something new: ") and "not tried yet" in d["why"]
             assert d["picks"]["look"] not in LOOK_CYCLE and d["look"] != "ember"
@@ -1030,3 +1039,35 @@ def test_insights_judge_shorts_by_engaged_views_and_the_share_of_viewers_kept():
     plain = [{k: v for k, v in s.items() if k != "engaged"} for s in shorts]
     y2 = perf.insights_from({"channels": [{"items": plain}]}, [], [], [], {}, {}, NOW)["youtube"]
     assert y2["metric"] == "views" and "kept" not in y2 and y2["hook"]["metric"] == "views" and "kept" not in y2["hook"]
+
+
+def test_results_by_type_compares_reels_explainers_walks_and_photo_posts_and_says_when_a_type_has_none():
+    """Owner, 27 Nov: "Results is not split by type". Each type: how many went out, the median engaged views and share
+    kept per Short, the median Instagram plays; a type with nothing out keeps its row (posted 0) for "no data yet"."""
+    types = {"r1": "reel", "r2": "reel", "r3": "reel", "e1": "explainer", "e2": "explainer", "w1": "walk"}
+    at = lambda h: (NOW - timedelta(hours=h)).isoformat()  # noqa: E731
+    posts = [{"id": 1, "slug": "r1", "network": "youtube", "status": "posted", "at": at(72)},
+             {"id": 2, "slug": "r1", "network": "instagram-story", "status": "posted", "at": at(72)},
+             {"id": 3, "slug": "r2", "network": "youtube", "status": "posted", "at": at(50)},
+             {"id": 4, "slug": "r3", "network": "youtube", "status": "scheduled", "at": at(-5)},  # not out: not counted
+             {"id": 5, "slug": "e1", "network": "youtube", "status": "posted", "at": at(30)},
+             {"id": 6, "slug": "e2", "network": "instagram", "status": "posted", "at": at(30)},
+             {"id": 7, "slug": "1121-130614-06-dump-winter", "network": "photo-story", "status": "posted", "at": at(20)},
+             {"id": 8, "slug": "r1", "network": "youtube", "status": "posted", "at": (NOW - timedelta(days=200)).isoformat()}]
+    shorts = [_short(1, "a", 1000, engaged=100, slug="r1"), _short(2, "b", 400, engaged=60, slug="r2"),
+              _short(3, "c", 300, engaged=90, hours_ago=30, slug="e1"), _short(4, "d", 50, hours_ago=3, slug="e2"),
+              _short(5, "e", 900, engaged=500, slug=None)]
+    reads = {2: {"views": 40}, 6: {"views": 120}, 7: {"views": 33}, 3: {"views": 400}}
+    rows = {r["type"]: r for r in perf.by_type(types, posts, shorts, reads, NOW)}
+    assert list(rows) == ["reel", "explainer", "walk", "photo"], "long cuts only when one went out"
+    assert rows["reel"]["posted"] == 2 and rows["reel"]["posts"] == 3, "a booking not out yet and a post past 90 days are not counted"
+    assert rows["reel"]["youtube"] == {"n": 2, "views": 700, "engaged": 80, "engagedN": 2, "kept": 12.5}
+    assert rows["reel"]["instagram"] == {"n": 1, "plays": 40}, "only Instagram posts count as plays"
+    assert rows["explainer"]["youtube"] == {"n": 1, "views": 300, "engaged": 90, "engagedN": 1, "kept": 30.0}, "a Short under a day old waits"
+    assert rows["explainer"]["instagram"] == {"n": 1, "plays": 120}
+    assert rows["walk"] == {"type": "walk", "posted": 0, "posts": 0, "youtube": {"n": 0}, "instagram": {"n": 0}}
+    assert rows["photo"]["posted"] == 1 and rows["photo"]["instagram"] == {"n": 1, "plays": 33} and rows["photo"]["youtube"] == {"n": 0}
+    # insights carry it only when the types are known (an older caller is unchanged)
+    out = perf.insights_from({"channels": [{"items": shorts}]}, [], posts, [], {}, {}, NOW, types=types, ig_reads=reads)
+    assert [r["type"] for r in out["byType"]] == ["reel", "explainer", "walk", "photo"]
+    assert "byType" not in perf.insights_from({"channels": [{"items": shorts}]}, [], posts, [], {}, {}, NOW)

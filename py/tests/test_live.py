@@ -176,3 +176,13 @@ def test_making_settings_have_defaults_and_ranges(fresh):
     for bad in ({"drafts": {"perDay": 0}}, {"drafts": {"perDay": 11}}, {"learn": {"explore": 61}}, {"learn": {"steerAll": True}}):
         with pytest.raises(ValueError):
             live.save_settings(bad)
+
+
+def test_approving_explainers_by_itself_is_off_until_the_person_turns_it_on(fresh):
+    """Runs by itself › Approve explainers that pass the fact check (27 Nov 2026): a new studio never approves anything."""
+    assert live.settings()["explainers"] == {"approve": False}
+    assert live.save_settings({"explainers": {"approve": True}})["explainers"]["approve"] is True
+    assert live.settings()["explainers"]["approve"] is True
+    import pytest
+    with pytest.raises(ValueError, match="not a setting"):
+        live.save_settings({"explainers": {"post": True}})

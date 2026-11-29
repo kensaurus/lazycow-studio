@@ -42,7 +42,7 @@ function trayPool() { return overviewLoaded ? plannerPool(true) : []; }
 function lanesWeekHtml() {
   if (HOLIDAYS === null) loadHolidays();
   const { today, days } = lnWeekDays();
-  const d = laneData(days, { only: postNet });
+  const d = laneData(days, { only: postNet, kind: vxPostSel });
   const evs = (ideasRes.events?.events || []).flatMap((e) => (e.dates?.length ? e.dates : [e.first]).filter(Boolean).map((x) => ({ d: x, t: e.title, url: e.url })));
   const model = { id: "lnWeek", mode: "chips", rows: d.rows, days, items: d.items, gaps: d.gaps, today, events: evs, counts: true, drop: true,
     label: tr("ln.label"), hint: LANES.pick ? tr("ln.picked", { s: reelName(LANES.pick) }) : tr("ln.hint"), corner: `<span>${esc(tr("ln.nets"))}</span>`,
@@ -183,7 +183,7 @@ function renderPosting() {
   const SCHED_VIEWS = ["lanes", "cal", "days"], tabOn = (k) => (SCHED_VIEWS.includes(k) ? postTab === "schedule" && postView === k : postTab === k);
   let body = "";
   if (postTab === "schedule") {
-    const list = upcoming.filter((p) => postNet === "all" || p.network === postNet);
+    const onNet = upcoming.filter((p) => postNet === "all" || p.network === postNet), list = onNet.filter(vxPostKeep);
     const repeats = repeatMap(upcoming);
     const days = new Map();
     for (const p of list) { const d = dayOf(p.at); if (!days.has(d)) days.set(d, []); days.get(d).push(p); }
@@ -194,7 +194,7 @@ function renderPosting() {
     const checks = [autoHtml("attention"), versionsLineHtml(), staleHtml(), levelsHtml(),
       nRep ? `<div class="notice warn">${ico("alert", "sm")}<span>${nRep === 1 ? tr("w.repeatsum1") : tr("w.repeatsum", { n: nRep })}</span><a class="btn" href="#/words">${tr("w.fix")}</a></div>` : ""].filter((x) => x && x.trim());
     // What to look at is in "What needs you" under the header now; the panels it points to follow the schedule.
-    body = `${postNetBar(upcoming)}
+    body = `<div class="pfilters">${postNetBar(upcoming)}${vxPostBar(onNet)}</div>
       ${postView === "lanes" ? lanesWeekHtml() : postView === "cal" ? calHtml(list, repeats)
       : tcListHtml(all, dayCard, near, later)}
       <div class="pstatus" data-anchor="checks">${checks.join("")}${autoHtml()}</div>${healthStrip()}`;
@@ -204,14 +204,14 @@ function renderPosting() {
     const nextAt = (r) => Object.values(postState(r.slug)).filter((p) => p.status !== "posted" && p.at).map((p) => new Date(p.at).getTime()).sort((a, b) => a - b)[0] ?? Infinity;
     const rank = (r) => ({ scheduled: 0, topost: 1, posted: 2, skip: 3, making: 4, draft: 5, house: 6 }[reelState(r)] ?? 7);
     const q = postQ.toLowerCase();
-    const rows = R.filter((r) => (homeFilter === "all" || reelState(r) === homeFilter) && (!q || `${r.slug} ${r.title || ""} ${r.theme || ""}`.toLowerCase().includes(q)))
+    const rows = R.filter((r) => (homeFilter === "all" || reelState(r) === homeFilter) && vxPostKeep(r) && (!q || `${r.slug} ${r.title || ""} ${r.theme || ""}`.toLowerCase().includes(q)))
       .sort((a, b) => rank(a) - rank(b) || nextAt(a) - nextAt(b) || (b.status === "approved") - (a.status === "approved") || (b.updated || 0) - (a.updated || 0) || a.slug.localeCompare(b.slug));
     // Track C (24 Nov): 12 reels a page (20 ran 2.2 screens); the soonest to go out come first, so page 1 is what matters.
     const RP = 12, pager = postPager(rows.length, RP);
     const pageRows = rows.slice(postPage * RP, postPage * RP + RP);
     // only the networks in use: a network turned off with nothing on it was a faded column nobody could explain
     const MNETS = POST_NETS.filter((n) => !chanOf(n)?.off || pageRows.some((r) => postState(r.slug)[n]));
-    body = `<div class="row ptools">${segBar(counts)}<div class="search" style="width:min(280px,100%);margin:0">${ico("search", "sm")}<input id="postQ" value="${esc(postQ)}" placeholder="${esc(tr("posting.find"))}" aria-label="${esc(tr("posting.find"))}"></div></div>
+    body = `<div class="row ptools">${segBar(counts)}${vxPostBar(R)}<div class="search" style="width:min(280px,100%);margin:0">${ico("search", "sm")}<input id="postQ" value="${esc(postQ)}" placeholder="${esc(tr("posting.find"))}" aria-label="${esc(tr("posting.find"))}"></div></div>
       <p class="meta">${ico("info", "sm")} ${tr("posting.reelsvsposts")}</p>
       <details class="pfold plegend"><summary>${tr("posting.legend")}</summary><p class="note">${tr("posting.hint")}</p></details>
       <div class="matrix-wrap">
@@ -231,18 +231,19 @@ function renderPosting() {
         </table>
       </div>${pager}`;
   } else {
-    const list = sent.filter((p) => postNet === "all" || p.network === postNet);
+    const onNet = sent.filter((p) => postNet === "all" || p.network === postNet), list = onNet.filter(vxPostKeep);
     const pager = postPager(list.length);
-    body = `${postNetBar(sent)}${list.length ? `<div class="psent">${list.slice(postPage * POST_PAGE, postPage * POST_PAGE + POST_PAGE).map(recentLine).join("")}</div>${pager}` : `<div class="iempty"><p>${tr("posting.norecent")} ${tr("posting.norecenthint")}</p></div>`}`;
+    body = `<div class="pfilters">${postNetBar(sent)}${vxPostBar(onNet)}</div>${list.length ? `<div class="psent">${list.slice(postPage * POST_PAGE, postPage * POST_PAGE + POST_PAGE).map(recentLine).join("")}</div>${pager}` : `<div class="iempty"><p>${tr("posting.norecent")} ${tr("posting.norecenthint")}</p></div>`}`;
   }
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.posting")])}<span class="meta">${tr("posting.sum", { n: upcoming.length })}</span><span class="grow"></span>
+      ${upcoming.length || stp ? `<button id="stpOpen" title="${esc(tr("stp.opentip"))}">${ico("pause", "sm")}${tr("stp.open")}</button>` : ""}
       ${counts.topost ? `<button class="primary" id="openPlanner">${ico("cal", "sm")}${tr("plan.open")}</button>`
         : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
     <nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}
       <span class="grow"></span>${ftShown("versions") ? `<a class="sidelink" href="#/versions">${tr("sub.versions")}${verView?.ready?.length ? ` <b class="subn">${verView.ready.length}</b>` : ""} ›</a>` : ""}${ftShown("youtube") ? `<a class="sidelink" href="#/youtube">${tr("sub.youtube")} ›</a>` : ""}${ftShown("ideas") ? `<a class="sidelink" href="#/ideas/ideas">${tr("sub.ideas")} ›</a>` : ""}</nav>
     ${body}
-    ${planner ? plannerHtml() : ""}`;
+    ${planner ? plannerHtml() : ""}${stp ? stopHtml() : ""}`;
   const qi = $("#postQ"); if (qi && postFocus) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
 }
 document.addEventListener("input", (e) => {
@@ -266,7 +267,7 @@ function recentPosts(limit = 10) {
 function recentLine(p) {
   const r = overview.reels.find((x) => x.slug === p.slug);
   return `<div class="recent-row">
-    <span class="mthumb sm" style="background-image:url('${r?.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span>${netLogo(chOf(p.network), "sm")}
+    <span class="mthumb sm" style="background-image:url('${r?.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span>${netLogo(chOf(p.network), "sm")}${vxTag(postType(p), true)}
     <span class="grow" style="min-width:0"><b class="clamp" lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b><span class="meta">${p.at ? esc(whenText(p.at)) : ""}${p.seen_at ? ` · ${ico("check", "sm")}${tr("pd.seen", { t: esc(whenText(p.seen_at)) })}` : p.status === "scheduled" ? ` · ${tr("pd.unseen")}` : ""}</span></span>
     ${p.url ? `<a class="chip ok" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ico("eye", "sm")}${tr("pd.view")} ↗</a>`
       : `<button class="chip" data-net="${esc(p.slug)}" data-ch="${esc(p.network)}">${ico("plus", "sm")}${tr("posting.addlink")}</button>`}
@@ -662,6 +663,140 @@ document.addEventListener("click", async (e) => {
   if (planner && e.target.closest("[data-plclose]") && (e.target.matches("[data-plclose]") || e.target.closest("button[data-plclose]"))) { planner = null; return renderHome(true); }
   if (planner && e.target.closest("#plGo")) return runPlanner();
 }, true);
+
+/* ---------- Stop bookings (29 Nov 2026, the owner: "stop the scheduled tasks from tomorrow onwards — a good test to make
+   sure all stop functions work in the console via UI/UX"). POST /api/posts/stop: a dry run lists every booking from the
+   day on with how it is taken back; one press more starts the "posts-stop" job; the networks nothing can take back yet
+   (BL-021: Pinterest, LinkedIn, Google Maps, LINE) get a checklist with their pages and a "Done there" tick each. In a
+   dialog, so the Posting page stays as short as it was. ---------- */
+const STP_HOW = [["drop", "stp.h.drop"], ["youtube", "stp.h.youtube"], ["facebook", "stp.h.facebook"], ["helper", "stp.h.helper"], ["by-hand", "stp.h.hand"]];
+const STP_JOB = "posts-stop";
+// Where each network keeps its scheduled posts, in the page's language (the server's own steps are the fallback).
+const STP_STEP = { pinterest: "stp.step.pinterest", linkedin: "stp.step.linkedin", gbp: "stp.step.gbp", "line-oa": "stp.step.lineoa", "line-voom": "stp.step.linevoom",
+  instagram: "stp.step.instagram", threads: "stp.step.threads", youtube: "stp.step.youtube", facebook: "stp.step.facebook" };
+let stp = null;
+const stpDay = (d) => whenText(zonedIso(d + "T12:00")).replace(/[,、\s]*\d{1,2}:\d{2}.*$/, "");  // "Mon 30 Nov", no comma left
+const stpRows = () => (stp?.preview?.rows || []).filter((r) => !stp.off.has(r.network));
+const stpBusy = () => !!stp?.job && ["queued", "running"].includes(stp.job.status);
+const stpAutoOn = () => autoView?.settings?.plan?.on !== false;
+function openStop() {
+  stp = { from: wallOf(Date.now() + 86400000).slice(0, 10), off: new Set(), preview: null, loading: true, armed: false, job: null, error: "", done: new Set(), autoOff: true };
+  if (autoView === null && !autoLoading) loadAuto().then(() => { if (stp) renderHome(true); });
+  renderHome(true);
+  stpPreview();
+  api("/api/job?slug=" + STP_JOB).then((j) => { if (stp && ["queued", "running"].includes(j?.status)) { stp.job = j; stpFollow(); } }).catch(() => {});
+}
+async function stpPreview() {
+  if (!stp) return;
+  Object.assign(stp, { loading: true, armed: false, error: "" });
+  renderHome(true);
+  try { const p = await post("/api/posts/stop", { from: stp.from, dryRun: true }); if (stp) stp.preview = p; }
+  catch (err) { if (stp) { stp.preview = null; stp.error = err.message; } }
+  if (stp) { stp.loading = false; renderHome(true); }
+}
+async function stpFollow() {
+  while (stp && stpBusy()) {
+    renderHome(true);
+    await new Promise((r) => setTimeout(r, 1500));
+    try { const j = await api("/api/job?slug=" + STP_JOB); if (stp) stp.job = j; } catch { /* the next poll */ }
+  }
+  if (!stp) return;
+  await loadPosting().catch(() => {});
+  toast(`${ico(stp.job?.status === "done" ? "check" : "alert", "sm")} ${esc(stpResultText(stp.job) || tr("stp.ended"))}`, 8000);
+  stpPreview();  // what is left: failures to try again, the by-hand checklist
+}
+function stpResultText(j) {
+  const rows = j?.result?.rows || [];
+  if (!rows.length) return "";
+  const ok = rows.filter((r) => r.done).length, bad = rows.filter((r) => r.done === false).length, hand = rows.filter((r) => r.how === "by-hand").length;
+  return [tr("stp.result", { ok, n: rows.length }), bad ? tr("stp.resultbad", { n: bad }) : "", hand ? tr("stp.resulthand", { n: hand }) : ""].filter(Boolean).join(" ");
+}
+async function runStop() {
+  const rows = stpRows();
+  if (!rows.length || stpBusy()) return;
+  if (!stp.armed) { stp.armed = true; return renderHome(true); }  // the second press confirms (no pop-up)
+  stp.armed = false;
+  if (stp.autoOff && stpAutoOn()) {
+    try { autoView = { ...autoView, ...(await post("/api/autopost", { set: { plan: { on: false } } })) }; toast(`${ico("check", "sm")} ${esc(tr("stp.autodone"))}`, 5000); }
+    catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+  }
+  const nets = [...new Set((stp.preview?.rows || []).map((r) => r.network))].filter((n) => !stp.off.has(n));
+  try { stp.job = await post("/api/posts/stop", { from: stp.from, dryRun: false, ...(stp.off.size ? { networks: nets } : {}) }); }
+  catch (err) { stp.error = err.message; return renderHome(true); }
+  stpFollow();
+}
+async function stpMarkDone(ids) {
+  ids = ids.filter((id) => !stp.done.has(id));
+  if (!ids.length) return;
+  try {
+    const r = await post("/api/posts/stop", { from: stp.from, done: ids });
+    const bad = (r.stopped || []).filter((x) => x.error);
+    (r.stopped || []).filter((x) => !x.error).forEach((x) => stp.done.add(x.id));
+    if (bad.length) toast(`${ico("alert", "sm")} ${bad.map((x) => esc(x.error)).join("<br>")}`, 10000);
+    loadPosting().catch(() => {});
+  } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+  renderHome(true);
+}
+function stpRowHtml(r) {
+  const out = stp.job?.result?.rows?.find((x) => x.id === r.id && x.done === false);
+  return `<li>${netLogo(r.network, "sm")}<span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span><span class="meta">${esc(whenText(r.at))}</span>${out ? `<span class="warnline" title="${esc(out.error || "")}">${ico("alert", "sm")}${esc(tr("stp.fail"))}: ${esc(out.error || "")}</span>` : ""}</li>`;
+}
+function stpHandHtml(rows) {
+  const by = new Map();
+  for (const r of rows) { if (!by.has(r.network)) by.set(r.network, []); by.get(r.network).push(r); }
+  return `<div class="stp-hand"><p class="note">${ico("info", "sm")} ${tr("stp.hand.why", { list: esc([...by.keys()].map((n) => NET_NAME[n] || n).join(", ")) })}</p>
+    ${[...by.entries()].map(([n, xs]) => { const left = xs.filter((x) => !stp.done.has(x.id));
+      return `<div class="stp-net"><div class="row wrap">${netLogo(n, "sm")}<b>${esc(NET_NAME[n] || n)}</b>${xs[0].url ? `<a class="btn" href="${escUrl(xs[0].url)}" target="_blank" rel="noopener">${ico("link", "sm")}${tr("stp.hand.open", { n: esc(NET_NAME[n] || n) })}</a>` : ""}<span class="grow"></span>${left.length > 1 ? `<button data-stpdonenet="${esc(n)}">${ico("check", "sm")}${tr("stp.hand.all", { n: left.length })}</button>` : ""}</div>
+        <p class="meta">${esc(STP_STEP[n] ? tr(STP_STEP[n]) : xs[0].steps || "")}</p>
+        <ul class="stp-list">${xs.map((r) => `<li>${esc(whenText(r.at))} · <span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span><span class="grow"></span>${stp.done.has(r.id) ? `<span class="okline">${ico("check", "sm")}${tr("stp.hand.ticked")}</span>` : `<button data-stpdone="${r.id}">${tr("stp.hand.done")}</button>`}</li>`).join("")}</ul></div>`; }).join("")}</div>`;
+}
+function stopHtml() {
+  const S = stp, rows = stpRows(), busy = stpBusy(), j = S.job;
+  const todo = rows.filter((r) => !stp.done.has(r.id));  // a by-hand row ticked "Done there" is stopped already: not counted again
+  const nets = [...new Set((S.preview?.rows || []).map((r) => r.network))];
+  const count = (n) => (S.preview?.rows || []).filter((r) => r.network === n).length;
+  const groups = STP_HOW.map(([how, key]) => [how, key, rows.filter((r) => r.how === how)]).filter(([, , xs]) => xs.length);
+  const auto = !autoView ? "" : stpAutoOn()
+    ? `<label class="meta stp-auto"><input type="checkbox" id="stpAuto" ${S.autoOff ? "checked" : ""}> ${tr("stp.auto", { what: esc(tr("ab.plan")) })}</label>`
+    : `<p class="meta">${ico("check", "sm")} ${tr("stp.autooff")}</p>`;
+  const finished = j && !busy && j.result ? `<p class="notice ${j.status === "done" ? "" : "warn"}">${ico(j.status === "done" ? "check" : "alert", "sm")}<span>${esc(stpResultText(j))}</span></p>` : "";
+  return `<div class="lightbox" data-stpclose="1"><div class="lb-card planner stp" role="dialog" aria-modal="true" aria-label="${esc(tr("stp.title"))}">
+    <div class="pk-head"><h3>${ico("pause")} ${tr("stp.title")}</h3><span class="grow"></span><button data-stpclose="1">${ico("x", "sm")}${tr("src.close")}</button></div>
+    <p class="note">${tr("stp.lead")}</p>
+    <div class="row wrap"><label class="meta">${tr("stp.from")} <input type="date" id="stpFrom" value="${esc(S.from)}" min="${esc(wallOf(Date.now()).slice(0, 10))}" ${busy ? "disabled" : ""}></label>${tzHint()}</div>
+    ${nets.length > 1 ? `<div class="row wrap" role="group" aria-label="${esc(tr("stp.nets"))}">${nets.map((n) => `<label class="toggle ${S.off.has(n) ? "" : "on"}"><input type="checkbox" data-stpnet="${esc(n)}" ${S.off.has(n) ? "" : "checked"} ${busy ? "disabled" : ""}>${netLogo(n, "sm")} ${esc(NET_NAME[n] || n)} <span class="meta">${count(n)}</span></label>`).join("")}</div>` : ""}
+    ${S.error ? `<p class="notice warn">${ico("alert", "sm")}<span>${esc(S.error)}</span></p>` : ""}
+    ${finished}
+    ${busy ? `<div class="stp-run" aria-live="polite"><p class="meta">${ico("hourglass", "sm")} ${esc(tr("stp.running", { s: j.stage || 1 }))} · ${esc(j.label || "")}</p>${j.of ? `<progress max="${j.of}" value="${j.done || 0}"></progress>` : `<progress></progress>`}</div>`
+      : S.loading ? `<p class="meta">${ico("hourglass", "sm")} ${tr("stp.loading")}</p>`
+      : !rows.length ? `<p class="note">${ico("check", "sm")} ${tr("stp.none", { d: esc(stpDay(S.from)) })}</p>`
+      : `<div class="stp-groups">${groups.map(([how, key, xs]) => `<details class="stp-g" ${how === "by-hand" ? "open" : ""}><summary><b>${xs.length}</b> ${tr(key)}</summary>${how === "by-hand" ? stpHandHtml(xs) : `<ul class="stp-list">${xs.map(stpRowHtml).join("")}</ul>`}</details>`).join("")}</div>`}
+    ${auto}
+    ${S.armed && todo.length && !busy ? `<div class="notice warn stp-ask">${ico("alert", "sm")}<span><b>${tr("stp.ask", { n: todo.length, d: esc(stpDay(S.from)) })}</b> ${tr("stp.askwhy")}</span></div>` : ""}
+    <div class="row"><span class="meta">${S.preview && !busy ? tr("stp.sum", { n: todo.length, d: esc(stpDay(S.from)) }) : ""}</span><span class="grow"></span>
+      ${S.armed ? `<button id="stpCancel">${tr("stp.cancel")}</button>` : ""}
+      <button class="${S.armed ? "primary danger" : ""}" id="stpGo" ${todo.length && !busy && !S.loading ? "" : "disabled"}>${ico("pause", "sm")}${tr(S.armed ? "stp.yes" : "stp.go", { n: todo.length })}</button></div>
+  </div></div>`;
+}
+document.addEventListener("change", (e) => {
+  if (!stp) return;
+  const t = e.target;
+  if (t.id === "stpFrom") { stp.from = t.value || stp.from; return stpPreview(); }
+  if (t.dataset.stpnet) { t.checked ? stp.off.delete(t.dataset.stpnet) : stp.off.add(t.dataset.stpnet); stp.armed = false; return renderHome(true); }
+  if (t.id === "stpAuto") { stp.autoOff = t.checked; return renderHome(true); }
+});
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#stpOpen")) return openStop();
+  if (!stp) return;
+  if (e.target.closest("[data-stpclose]") && (e.target.matches("[data-stpclose]") || e.target.closest("button[data-stpclose]"))) { stp = null; return renderHome(true); }
+  if (e.target.closest("#stpGo")) return runStop();
+  if (e.target.closest("#stpCancel")) { stp.armed = false; return renderHome(true); }
+  const one = e.target.closest("[data-stpdone]");
+  if (one) return stpMarkDone([Number(one.dataset.stpdone)]);
+  const net = e.target.closest("[data-stpdonenet]");
+  if (net) return stpMarkDone(stpRows().filter((r) => r.how === "by-hand" && r.network === net.dataset.stpdonenet).map((r) => r.id));
+}, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && stp && page === "posting") { stp = null; renderHome(true); } });
 
 /* YouTube: the channel at a glance, playlists, every video with its state. */
 let ytLists = null;

@@ -378,7 +378,10 @@ def _rank_by(rows: list[dict], out: dict, rep: dict | None = None) -> dict:
         return {"rankBy": "score", "spearman": rho, "rankWhy": why, "rankWhyJa": why_ja}
     for slug, v in out.items():
         try:
-            v["rank"] = round(predict(load(slug), "", model=model)["mid"] * 100, 1)
+            reel = load(slug)
+            # YouTube's expectation (the network with numbers to learn from); a reel with no shots on record has no
+            # learned value: it sorts last instead of getting invented features (29 Nov review).
+            v["rank"] = round(predict(reel, "youtube", model=model)["mid"] * 100, 1) if reel and reel.get("shots") else None
         except Exception:
             v["rank"] = None
     return {"rankBy": "learned", "spearman": rho,

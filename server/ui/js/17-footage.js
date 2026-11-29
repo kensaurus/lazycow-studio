@@ -674,7 +674,9 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("#newReelInline")) return $("#newReel").click();
   if (alt) { e.stopPropagation(); return otherOpening(alt.dataset.alt); }
   if (rm) { e.stopPropagation(); if (!rm.dataset.remake) return; return autopilot([rm.dataset.remake]); }
-  if (hf) { homeFilter = hf.dataset.hf; if (!atHome() || page !== "reels") { location.hash = "#/reels"; } return renderHome(); }
+  // From another page (Today, Being made, the Monitor on Home): the page is Reels before the address changes, so the
+  // router keeps the stage picked instead of resetting it for a new page.
+  if (hf) { homeFilter = hf.dataset.hf; if (!atHome() || page !== "reels") { page = "reels"; location.hash = "#/reels"; } return renderHome(); }
   const thEdit = e.target.closest("[data-theme-edit], [data-theme-new]");
   if (thEdit) { e.stopPropagation(); return openThemeEditor(thEdit.dataset.themeEdit || null); }
   if (at) { const k = at.dataset.autoTheme; autoThemes.has(k) ? autoThemes.delete(k) : autoThemes.add(k); return renderHome(); }

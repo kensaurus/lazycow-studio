@@ -40,17 +40,17 @@ WORDS = Path(os.environ.get("STUDIO_WORDS") or (ROOT / "shared" / "words.json" i
 
 # Japanese words that say what a line is about, and English words that say what a shot shows.
 TOPICS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
-    "work": (("光回線", "働く", "仕事", "デスク", "進むか"), ("laptop", "desk", "work", "office", "window")),
-    "view": (("景色", "尾根", "標高", "民家", "建物", "眺め"), ("mountain", "ridge", "aerial", "drone", "view", "forest", "road")),
-    "fire": (("火", "キッチン", "レストラン", "店員", "お店"), ("fire", "pizza", "oven", "ember", "flame", "cook", "food")),
-    "car": (("車で", "駐車場", "走り", "台まで"), ("car", "van", "parking", "vehicle")),
-    "field": (("区画", "草原", "張れる", "テント", "5組"), ("field", "tent", "grass", "meadow", "pitch")),
-    "warm": (("氷点下", "こたつ", "ぬくもり", "ラウンジ", "寒い"), ("lounge", "inside", "snow", "winter", "room", "kotatsu")),
-    "night": (("夜", "星", "照明", "灯り", "暗い"), ("night", "dusk", "dark", "star", "evening")),
+    "work": (("光回線", "働く", "仕事", "デスク", "進むか", "回線", "コワーキング", "Mbps", "ノートPC", "Wi-Fi", "机"), ("laptop", "desk", "work", "office", "window")),
+    "view": (("景色", "尾根", "標高", "民家", "建物", "眺め", "1,444m", "山奥"), ("mountain", "ridge", "aerial", "drone", "view", "forest", "road")),
+    "fire": (("火", "キッチン", "レストラン", "店員", "お店", "買い物", "コンビニ", "食料"), ("fire", "pizza", "oven", "ember", "flame", "cook", "food")),
+    "car": (("車で", "駐車場", "走り", "台まで", "車は", "車中泊"), ("car", "van", "parking", "vehicle")),
+    "field": (("区画", "草原", "張れる", "テント", "5組", "組まで"), ("field", "tent", "grass", "meadow", "pitch")),
+    "warm": (("氷点下", "こたつ", "ぬくもり", "ラウンジ", "寒い", "冷え", "冬"), ("lounge", "inside", "snow", "winter", "room", "kotatsu")),
+    "night": (("夜", "星", "照明", "灯り", "暗い", "暗く", "日が落ち", "ライト"), ("night", "dusk", "dark", "star", "evening")),
     "loud": (("騒げる", "笑い声", "お隣"), ("group", "party", "people", "music")),
     "people": (("つながり", "東京"), ("people", "group", "friends", "table")),
     "autumn": (("紅葉",), ("autumn", "leaves", "orange")),
-    "sleep": (("寝る",), ("tent", "car", "van", "bed")),
+    "sleep": (("寝る", "寝床"), ("tent", "car", "van", "bed")),
 }
 
 # The ranch website's approved lines the themes do not use yet, verbatim with their source (shared/ranch/copy.json
@@ -426,6 +426,20 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
     want = topics_of(theme["beats"][0][1]) | set().union(*(topics_of(s, english=True) for s in theme["slots"])) or {"view"}
     recent = _recent_lines(skip_slug)
     n_lines = n_lines if n_lines is not None else max(1, len(theme["beats"]) - 1)
+    # Headline patterns (〜からこそ, 〜がないから, questions, numbers, ...: studio.novelty.family) pulled towards an even
+    # share of what is seen around now, and an opening seen lately damped: on 29 Nov, 27 of 36 approved headlines were
+    # two patterns and three openings started 60 % of the booked reels.
+    from studio import novelty
+
+    led = novelty.ledger(skip=skip_slug)
+    present = {novelty.family(r["ja"]) for r in rows if r["kind"] == "hook"}
+    # Each pattern, not each headline, gets an even chance: the weight is divided by how many headlines of that pattern
+    # the bank holds (27 of 36 were 〜からこそ / 〜がないから on 29 Nov), times the exposure pull above.
+    fam_n: dict[str, int] = {}
+    for r in rows:
+        if r["kind"] == "hook":
+            fam_n[novelty.family(r["ja"])] = fam_n.get(novelty.family(r["ja"]), 0) + 1
+    fam_mean = sum(fam_n.values()) / max(1, len(fam_n))
 
     def weight(row: dict, slot: str | None = None) -> float:
         fit = len(set(row["topics"]) & want)
@@ -433,6 +447,11 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
             return 0.0
         k = _key(row["ja"])
         w = 1.0 / (1 + used.get(k, {}).get("reels", 0)) ** 0.5  # a gentle push towards lines used less overall
+        w /= 1 + led.exposure("line", k)  # and much harder towards lines not seen around now
+        if row["kind"] == "hook":
+            w *= led.family_weight(row["ja"], present) * fam_mean / fam_n.get(novelty.family(row["ja"]), 1)
+            if led.exposure("opener", novelty.opener(row["ja"])) >= 1.0:
+                w *= 0.35
         if k in recent[:3 * 4]:
             w *= 0.03  # in the last three reels made: almost never again straight away
         elif k in recent:
@@ -458,6 +477,9 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
     by_key = {_key(r["ja"]): r for r in rows}
     core = topics_of(theme["beats"][0][1]) - {"sleep"}  # what this theme is about, from its own headline
     hooks = [r for r in rows if r["kind"] == "hook"]
+    if theme.get("families"):  # a genre theme (myth, before you come, which one?) opens with its own patterns
+        fit = [r for r in hooks if novelty.family(r["ja"]) in set(theme["families"]) or _key(r["ja"]) in own]
+        hooks = fit or hooks
     if avoid:  # headlines already going out on this reel's networks around its dates: never again, if anything else fits
         free = [r for r in hooks if _key(r["ja"]) not in avoid and weight(r) > 0]
         hooks = free or hooks

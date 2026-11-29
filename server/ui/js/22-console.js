@@ -3,8 +3,8 @@
    a type filter row (reels, site walks, explainers, long cuts, long videos, photo posts), a type chip and the key
    numbers on each card (YouTube views and the share kept, Instagram plays, from /api/perf/table), the networks it is
    out on as links, and New video (a type picker). Explainers have their own page, #/explainer/<slug>: the script
-   library on the left, one script on the right (its video or preview still, the JSON with its checks, Save & render),
-   master–detail so nothing scrolls past a screen. Their review, the daily plan, posting and Results are the reels' own
+   library on the left, one script on the right; its editor (a storyboard, Read, Captions, Facts & sources, Code) is
+   server/ui/js/23-explainer.js. Their review, the daily plan, posting and Results are the reels' own
    (py/studio/explainer.py); approving stays in Review. State is `var` (a render can run before this part loads). ---------- */
 var VX_TYPES = ["all", "reel", "walk", "explainer", "long", "vlog", "photo"];
 var VX_ICON = { all: "grid", reel: "film", walk: "camera", explainer: "info", long: "list", vlog: "play", photo: "image" };
@@ -14,7 +14,103 @@ var vxNewOpen = false, vxPerf = null, vxPerfAt = 0;
 /** What kind of video a reel record is: the overview's own word (py/studio/service.py video_type), else from its cut. */
 function vxType(r) {
   if (r?.type) return r.type;
-  return r?.variant === "site-walk" ? "walk" : r?.variant === "b-explainer" ? "long" : "reel";
+  return r?.variant === "site-walk" || r?.variant === "one-take" ? "walk" : r?.variant === "b-explainer" ? "long" : "reel";
+}
+/* ---------- The type of every post (console pass, 27 Nov 2026; owner: "what type is scheduled is invisible") ----------
+   A posting-log row is a photo post when its network is the photo Story or its slug is a photo set's id; otherwise it
+   is its reel's type. The Monitor's Next out and week, Posting (Week, Month, List, Sent) and Reels › Today show it. */
+var vxMapFor = null, vxMap = new Map();
+/** A reel record's type by slug (null when no reel has that slug); the map is rebuilt when the overview changes. */
+function vxTypeOf(slug) {
+  const R = typeof overview !== "undefined" ? overview?.reels : null;
+  if (R !== vxMapFor) { vxMapFor = R; vxMap = new Map((R || []).map((r) => [r.slug, vxType(r)])); }
+  return vxMap.get(slug) || null;
+}
+/** One post's type: "photo" for a photo post (its Story, or a photo set's id), else its reel's (unknown: "reel"). */
+function postType(p, typeOf = vxTypeOf) {
+  if (p?.network === "photo-story" || /^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$/.test(p?.slug || "")) return "photo";
+  return typeOf(p?.slug) || "reel";
+}
+/** How many of each type a list of posts holds, most first: [[type, n], …]. */
+function vxTypeCounts(list, typeOf = vxTypeOf) {
+  const c = new Map();
+  for (const p of list || []) { const t = p?.type || postType(p, typeOf); c.set(t, (c.get(t) || 0) + 1); }
+  const order = ["reel", "walk", "explainer", "long", "vlog", "photo"];
+  return [...c].sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0]));
+}
+/** The same in words: "Reels 3 · Explainers 2" ("" for none). */
+function vxTypeLine(list, typeOf = vxTypeOf) {
+  return vxTypeCounts(list, typeOf).map(([t, n]) => `${tr(`vx.${t}`)} ${n}`).join(" · ");
+}
+/** A small type tag for a list row; icon only (with its name as the tip) where a row has no room. */
+function vxTag(t, iconOnly = false) {
+  const name = tr(`vx.one.${t}`);
+  return `<span class="vxtag vx-${esc(t)}${iconOnly ? " ico" : ""}" title="${esc(name)}"${iconOnly ? ` role="img" aria-label="${esc(name)}"` : ""}>${ico(VX_ICON[t] || "film", "sm")}${iconOnly ? "" : `<span>${esc(name)}</span>`}</span>`;
+}
+/* Posting's type filter: one button per type the list holds, with its count (beside the network buttons). */
+var vxPostSel = "all";
+function vxPostKeep(p) { return vxPostSel === "all" || postType(p) === vxPostSel; }
+function vxPostBar(list) {
+  const c = vxTypeCounts(list);
+  if (c.length < 2 && vxPostSel === "all") return "";
+  const btn = (t, label, n) => `<button type="button" class="${vxPostSel === t ? "on" : ""}" aria-pressed="${vxPostSel === t}" data-ptype="${t}">${t === "all" ? "" : ico(VX_ICON[t] || "film", "sm")}${esc(label)}<span>${n}</span></button>`;
+  return `<div class="ptypes" role="toolbar" aria-label="${esc(tr("vx.types"))}">${btn("all", tr("vx.all"), (list || []).length)}${c.map(([t, n]) => btn(t, tr(`vx.${t}`), n)).join("")}${vxPostSel !== "all" && !c.some(([t]) => t === vxPostSel) ? btn(vxPostSel, tr(`vx.${vxPostSel}`), 0) : ""}</div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-ptype]"); if (!b) return;
+  vxPostSel = b.dataset.ptype; postPage = 0; tcListPage = 0; renderHome(true);
+});
+/* ---------- One navigation for Reels (console pass, 27 Nov 2026) ----------
+   Two tab rows said "Explainers", "Long videos" and "Photo posts" twice (a page row and a type row) and a third row of
+   states sat lower down. Now: what kind (the type row) and where it stands (the stage row: All, Today, Being made, To
+   review, Approved, Scheduled, Posted). Today, Being made and To review are their own views; the rest filter the grid.
+   The type applies on every view. The tools that are not stages (Words, the explainer scripts, the long-video and
+   photo pages) are buttons at the end of the type row, so nothing is listed twice. */
+var CX_VIEWS = ["reels", "today", "making", "review"];
+var CX_STAGES = [["all", "st.all"], ["today", "nav.today", "#/today"], ["making", "nav.making", "#/making"], ["review", "sub.review", "#/review"],
+  ["ready", "cx.ready"], ["scheduled", "st.scheduled"], ["posted", "st.posted"]];
+/** Is this reel in the grid's stage filter? "ready": approved and not booked anywhere yet. */
+function cxKeep(r, f) {
+  if (f === "all") return true;
+  const s = reelState(r);
+  return f === "ready" ? s === "topost" && r.status === "approved" : f === "review" ? s === "topost" && r.status === "rendered" : s === f;
+}
+/** The reels of the chosen type (house reels never), for the stage counts and the grid. */
+function cxReels(type = vxSel) { return vxFilter(overview.reels, type).filter((r) => !r.house); }
+function cxCounts(type = vxSel) {
+  const R = cxReels(type), c = { all: R.length, making: R.filter(busyJob).length, review: needsReview().filter((r) => type === "all" || vxType(r) === type).length };
+  for (const k of ["ready", "scheduled", "posted", "skip", "draft"]) c[k] = R.filter((r) => cxKeep(r, k)).length;
+  c.today = postsLoaded ? laneData([wallOf(Date.now()).slice(0, 10)]).items.filter((x) => type === "all" || x.type === type).length : 0;
+  return c;
+}
+function cxStageOn(k) { return page === "reels" ? homeFilter === k || (k === "all" && !CX_STAGES.some(([s]) => s === homeFilter)) : page === k; }
+function cxNav() {
+  if (!overviewLoaded) return "";
+  if (!phView && !phLoading) loadPhotos().then(() => { if (CX_VIEWS.includes(page) && atHome()) renderHome(true); });
+  if (!vlogView && !vlogLoading) loadVlogs();
+  const R = overview.reels, tc = vxCounts(R, (vlogView?.parts || []).filter((p) => p.built).length, (phView?.sets || []).length);
+  const types = VX_TYPES.map((t) => `<button role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}${tc[t] ? "" : " zero"}" data-vxtype="${t}">${ico(VX_ICON[t], "sm")}${esc(tr(`vx.${t}`))}<span class="n">${tc[t] ?? 0}</span></button>`).join("");
+  // The tools beside the types: the one that belongs to the chosen type, and Words (every reel's lines).
+  const tool = { explainer: ["#/explainer", "type", "cx.scripts"], vlog: ["#/videos", "play", "cx.vlogs"], photo: ["#/photos", "image", "cx.photos"] }[vxSel];
+  const tools = [tool ? `<a class="btn sm" href="${tool[0]}">${ico(tool[1], "sm")}${esc(tr(tool[2]))} ›</a>` : "",
+    ftShown("words") && !["vlog", "photo"].includes(vxSel) ? `<a class="btn sm" href="#/words">${ico("type", "sm")}${esc(tr("nav.words"))}</a>` : "",
+    // Product videos (22-product.js) are made from an app's release kit, not from footage: a tool of their own.
+    ftShown("product") ? `<a class="btn sm" href="#/product">${ico("phone", "sm")}${esc(tr("nav.product"))}</a>` : ""].join("");
+  const c = cxCounts(vxSel), other = ["vlog", "photo"].includes(vxSel);
+  const stage = ([k, label, href]) => {
+    if (href && !ftShown(k)) return "";
+    const on = cxStageOn(k), n = c[k] ?? 0, inner = `${esc(tr(label))}<span class="n">${n}</span>`;
+    return href ? `<a href="${href}" class="${on ? "on" : ""}${n ? "" : " zero"}" ${on ? 'aria-current="page"' : ""}>${inner}</a>`
+      : `<button type="button" class="${on ? "on" : ""}${n ? "" : " zero"}" data-hf="${k}" aria-pressed="${on}">${inner}</button>`;
+  };
+  const side = ["skip", "draft"].filter((k) => c[k] || (page === "reels" && homeFilter === k)).map((k) => `<button type="button" class="side${page === "reels" && homeFilter === k ? " on" : ""}" data-hf="${k}" aria-pressed="${page === "reels" && homeFilter === k}">${esc(tr(STATE_KEY[k]))}<span class="n">${c[k]}</span></button>`).join("");
+  return `<nav class="cxnav" aria-label="${esc(tr("nav.reels"))}">
+    <div class="cxrow"><span class="cxlab">${esc(tr("cx.what"))}</span><div class="vxtypes" role="radiogroup" aria-label="${esc(tr("vx.types"))}">${types}</div>${tools ? `<span class="cxtools">${tools}</span>` : ""}</div>
+    ${other ? "" : `<div class="cxrow"><span class="cxlab">${esc(tr("cx.stage"))}</span><div class="cxstages" role="toolbar" aria-label="${esc(tr("cx.stage"))}">${CX_STAGES.map(stage).join("")}${side ? `<span class="cxgap" aria-hidden="true"></span>${side}` : ""}</div></div>`}</nav>`;
+}
+/** A card's title without its hashtags ("… #Shorts"): the cover already says what it is, so two lines show more words. */
+function vxTitle(r) {
+  return String(r?.title || r?.slug || "").replace(/\s*[#＃][^\s#＃]+/g, "").trim() || String(r?.slug || "");
 }
 /** How many of each type: reel records by vxType (house reels are not counted, as everywhere), long videos and photo
     posts by their own lists. "all" is every reel record the grid can show. */
@@ -68,15 +164,6 @@ function vxNumHtml(r, links = false) {
   if (!nums.length && !out.length) return "";
   return `<div class="vxnum meta">${nums.join("")}${out.length ? `<span class="vxlinks" aria-label="${esc(tr("vx.outon"))}">${out.map((k) => `<a href="${escUrl(st[k].url)}" target="_blank" rel="noopener" title="${esc(NET_NAME[k] || k)}">${netLogo(k, "xs")}</a>`).join("")}</span>` : ""}</div>`;
 }
-/** The type filter row: one button per type with its count. */
-function vxTypeBar(R) {
-  // Long videos and photo posts are counted from their own lists: read them once, then draw the counts.
-  if (!phView && !phLoading) loadPhotos().then(() => { if (page === "reels" && atHome()) renderHome(true); });
-  if (!vlogView && !vlogLoading) loadVlogs();
-  const c = vxCounts(R, (vlogView?.parts || []).filter((p) => p.built).length, (phView?.sets || []).length);
-  return `<div class="vxtypes" role="radiogroup" aria-label="${esc(tr("vx.types"))}">${VX_TYPES.map((t) =>
-    `<button role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}${c[t] ? "" : " zero"}" data-vxtype="${t}">${ico(VX_ICON[t], "sm")}${esc(tr(t === "all" ? "vx.all" : `vx.${t}`))}<span class="n">${c[t] ?? 0}</span></button>`).join("")}</div>`;
-}
 /** New video: what to make, in plain words. Reel and site walk open Make reels with that cut; the rest open their page. */
 function vxNewHtml() {
   if (!vxNewOpen) return "";
@@ -106,7 +193,12 @@ function vxEmptyHtml() {
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest?.("[data-vxtype]");
-  if (t) { vxSel = t.dataset.vxtype; try { localStorage.setItem("lc.vx.type", vxSel); } catch { /* private window */ } renderHome(true); return; }
+  if (t) {
+    vxSel = t.dataset.vxtype; try { localStorage.setItem("lc.vx.type", vxSel); } catch { /* private window */ }
+    // Long videos and photo posts are not reels: they have no stage, so they show in the grid's place.
+    if (["vlog", "photo"].includes(vxSel) && page !== "reels") { page = "reels"; homeFilter = "all"; location.hash = "#/reels"; }
+    renderHome(true); return;
+  }
   if (e.target.closest?.("[data-vxnew]")) { vxNewOpen = !vxNewOpen; renderHome(true); return; }
   const ph = e.target.closest?.("[data-vxphoto]");
   if (ph) { phSel = ph.dataset.vxphoto; return; }
@@ -172,63 +264,6 @@ function exState(row) {
 function exParse() {
   try { return { script: JSON.parse(EX.text) }; } catch (e) { return { err: tr("ex.badjson", { e: e.message }) }; }
 }
-function exMsgsHtml() {
-  const r = EX.res;
-  if (!r) return `<p class="meta">${esc(tr("ex.lib"))}</p>`;
-  const errs = r.errors || [], warns = r.warnings || [];
-  return `${r.ok ? `<p class="okline">${ico("check", "sm")} ${esc(tr("ex.ok", { s: r.seconds, n: r.scenes }))}</p>` : ""}
-    ${errs.length ? `<div class="ex-errs" role="alert"><b>${ico("alert", "sm")} ${esc(tr("ex.errors", { n: errs.length }))}</b><ul>${errs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
-    ${warns.length ? `<div class="ex-warns"><b>${esc(tr("ex.warnings"))}</b><ul>${warns.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}`;
-}
-function renderExplainer() {
-  exLoad();
-  if (!overviewLoaded) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.explainer")])}</div>${loadingHtml(tr("nav.explainer"))}`; return; }
-  const rows = exRows();
-  if (!EX.sel) exOpen(rows[0]?.slug || "new");
-  const cur = rows.find((x) => x.slug === EX.sel) || null, r = cur?.r || null, st = exState(cur);
-  const sheetJob = (EX.list?.sheets || []).find((j) => j.slug === `sheet-${EX.sel}` && ["queued", "running"].includes(j.status));
-  const vid = r && r.rendered && !busyJob(r) ? reelVid(r) : "";
-  // The video once made; else the preview still (an earlier one too), or what to press when there is none yet.
-  const view = vid && EX.view === "video" ? `<video class="ex-video" src="${vid}" controls playsinline preload="metadata"></video>`
-    : sheetJob || EX.busy === "preview" ? `<div class="ex-wait">${ico("hourglass")}<span>${esc(tr("ex.previewing"))}</span></div>`
-    : EX.sel && EX.sel !== "new" || EX.sheetAt ? `<img class="ex-sheet" src="/api/explainers/sheet?slug=${encodeURIComponent(EX.sheetSlug || EX.sel)}&v=${EX.sheetAt}" alt="${esc(tr("ex.sheet"))}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ex-wait',textContent:${esc(JSON.stringify(tr("ex.nopreview")))}}))">`
-    : `<div class="ex-wait">${ico("eye")}<span>${esc(tr("ex.nopreview"))}</span></div>`;
-  const job = r && busyJob(r) ? r.job : null;
-  const list = `<aside class="ex-list panel" aria-label="${esc(tr("ex.scripts"))}">
-      <div class="ex-lhead"><b>${esc(tr("ex.scripts"))}</b><span class="meta">${rows.length}</span><span class="grow"></span><button class="sm" data-exsel="new">${ico("plus", "sm")}${esc(tr("ex.new"))}</button></div>
-      <ol class="ex-rows">${rows.map((x) => { const s = exState(x); return `<li><button class="ex-row${x.slug === EX.sel ? " sel" : ""}" data-exsel="${esc(x.slug)}" ${x.slug === EX.sel ? 'aria-current="true"' : ""}>
-        <span class="ex-th" style="background-image:url('${x.r?.hook ? thumb(x.r.hook, 120) + "&v=" + (x.r.updated || 0) : ""}')"></span>
-        <span class="ex-rt"><b class="clamp" lang="ja">${esc(x.title)}</b><span class="meta">${x.seconds ? `${x.seconds}s · ` : ""}<i class="dot s-${s.cls}"></i>${esc(s.text)}</span></span></button></li>`; }).join("")}</ol>
-      <details class="ex-add"${EX.added ? " open" : ""}><summary>${ico("folder", "sm")} ${esc(tr("ex.addfolder"))}</summary>
-        <label class="meta" for="exFolder">${esc(tr("ex.folder"))}</label>
-        <div class="row-tight"><input id="exFolder" data-exfolder value="${esc(EX.folder)}" placeholder="C:\\explainers" spellcheck="false"><button data-exadd="1" ${EX.busy ? "disabled" : ""}>${esc(tr("ex.addgo"))}</button></div>
-        ${EX.added ? `<p class="meta">${esc(tr("ex.added", { n: EX.added.made.length }))}${EX.added.failed.length ? ` · <span class="warnline">${esc(tr("ex.failed", { n: EX.added.failed.length }))}</span>` : ""}</p>
-          ${EX.added.failed.length ? `<ul class="ex-fails">${EX.added.failed.map((f) => `<li><b>${esc(f.file)}</b>: ${esc((f.errors || []).slice(0, 3).join(" · "))}</li>`).join("")}</ul>` : ""}` : ""}
-      </details></aside>`;
-  const title = EX.sel === "new" ? tr("ex.new") : cur?.title || EX.sel;
-  const detail = `<section class="ex-detail panel" aria-label="${esc(title)}">
-      <div class="ex-head"><b class="clamp" lang="ja">${esc(title)}</b>${EX.sel !== "new" ? `<span class="spill s-${st.cls}">${esc(st.text)}</span>` : ""}
-        ${job ? `<span class="meta live-label">${esc(job.status === "queued" ? tr("job.queued", { n: job.position }) : `${job.pct || 0}% · ${job.label || ""}`)}</span>` : ""}
-        <span class="grow"></span>
-        <button data-excheck="1" ${EX.busy ? "disabled" : ""}>${ico("check", "sm")}${esc(tr("ex.check"))}</button>
-        <button data-expreview="1" ${EX.busy || sheetJob ? "disabled" : ""}>${ico("eye", "sm")}${esc(tr("ex.preview"))}</button>
-        <button class="primary" data-exsave="1" ${EX.busy || job ? "disabled" : ""}>${ico("clapper", "sm")}${esc(tr("ex.save"))}</button>
-        ${r && r.status === "rendered" && !job ? `<button data-exreview="${esc(r.slug)}">${ico("eye", "sm")}${esc(tr("ex.review"))}</button>` : ""}</div>
-      <div class="ex-body">
-        <div class="ex-view">${vid ? `<div class="ex-tabs" role="tablist"><button role="tab" aria-selected="${EX.view === "video"}" class="${EX.view === "video" ? "on" : ""}" data-exview="video">${esc(tr("ex.video"))}</button><button role="tab" aria-selected="${EX.view === "sheet"}" class="${EX.view === "sheet" ? "on" : ""}" data-exview="sheet">${esc(tr("ex.sheet"))}</button></div>` : ""}
-          <div class="ex-pic">${view}</div>
-          ${r ? `<div class="ex-out">${r.rendered && !r.house ? netStrip(r) : ""}${vxNumHtml(r, true)}</div>` : ""}
-          <p class="meta ex-rule">${ico("shield", "sm")} ${esc(tr("ex.approvedby"))}</p></div>
-        <div class="ex-edit"><label for="exText" class="meta">${esc(tr("ex.script"))}</label>
-          <textarea id="exText" data-extext spellcheck="false" ${EX.for !== EX.sel ? "disabled" : ""}>${esc(EX.text)}</textarea>
-          <div class="ex-msgs" aria-live="polite">${exMsgsHtml()}</div>
-          <details class="ex-kinds"><summary class="meta">${esc(tr("ex.kinds"))}</summary><table>${EX_KINDS.map(([k, f]) => `<tr><th>${k}</th><td>${esc(f)}</td></tr>`).join("")}<tr><th>icon</th><td>${esc(EX_ICONS)}</td></tr></table></details></div>
-      </div></section>`;
-  const keep = document.activeElement?.id === "exText" ? { s: document.activeElement.selectionStart, e: document.activeElement.selectionEnd, top: document.activeElement.scrollTop } : null;
-  $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/reels"], [tr("nav.explainer")])}<span class="meta">${esc(tr("ex.lead"))}</span></div>
-    <div class="ex-md">${list}${detail}</div>`;
-  if (keep) { const ta = $("#exText"); ta.focus(); ta.setSelectionRange(keep.s, keep.e); ta.scrollTop = keep.top; }
-}
 function exPollSheet(slug) {
   clearTimeout(EX.poll);
   EX.poll = setTimeout(async () => {
@@ -240,10 +275,7 @@ function exPollSheet(slug) {
     if (page === "explainer" && atHome()) renderHome(true);
   }, 2000);
 }
-document.addEventListener("input", (e) => {
-  if (e.target.matches?.("[data-extext]")) { EX.text = e.target.value; EX.res = null; }
-  if (e.target.matches?.("[data-exfolder]")) EX.folder = e.target.value;
-});
+/* Typing in the script and the folder box: server/ui/js/23-explainer.js (the editor keeps one script text). */
 document.addEventListener("click", async (e) => {
   const sel = e.target.closest?.("[data-exsel]");
   if (sel) { location.hash = `#/explainer/${sel.dataset.exsel}`; return; }
@@ -299,3 +331,33 @@ document.addEventListener("click", async (e) => {
     if (EX.res.ok) EX.res = { ok: false, errors: [err.message], warnings: EX.res.warnings };
   } finally { EX.busy = ""; renderHome(true); }
 });
+
+/* ---------- Results › By type (console pass, 27 Nov 2026; GET /api/perf/insights byType, py/studio/perf.py by_type) ----------
+   Reels, explainers, site walks and photo posts side by side: how many went out, the median engaged views and the
+   share kept per YouTube Short, the median Instagram plays. A type with no numbers says so ("no data yet"); nothing
+   is guessed. One small table on Overview (no long pages). */
+function btRows(rows) {
+  return (rows || []).map((r) => ({ type: r.type, posted: r.posted || 0, posts: r.posts || 0,
+    eng: r.youtube?.engaged ?? null, views: r.youtube?.views ?? null, ytN: r.youtube?.n || 0, kept: r.youtube?.kept ?? null,
+    plays: r.instagram?.plays ?? null, igN: r.instagram?.n || 0 }));
+}
+/** The type with the highest median share kept, when two or more types have one (else null). */
+function btBest(rows) {
+  const k = rows.filter((r) => r.kept != null);
+  return k.length >= 2 ? k.reduce((a, b) => (b.kept > a.kept ? b : a)).type : null;
+}
+function btHtml() {
+  const V = insView;
+  if (!V || V.error || !Array.isArray(V.byType)) return "";
+  const rows = btRows(V.byType), best = btBest(rows), num = (n) => Number(n).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
+  const none = `<span class="meta">${esc(tr("bty.none"))}</span>`;
+  const cell = (v, n, fmt = num) => (v == null ? none : `<b>${esc(fmt(v))}</b><span class="meta">${esc(tr("bty.med", { n }))}</span>`);
+  return `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))}</h2><span class="meta">${esc(tr("bty.note"))}</span></div>
+    <div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}"><th scope="row">${vxTag(r.type)}</th>
+      ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b>${r.posted}</b><span class="meta">${esc(tr("bty.posts", { n: r.posts }))}</span></td>
+      <td data-l="${esc(tr("bty.eng"))}">${r.eng == null && r.views != null ? `<span class="meta">${esc(tr("bty.views", { n: num(r.views) }))}</span>` : cell(r.eng, r.ytN)}</td>
+      <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.ytN, (v) => `${v} %`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN)}</td>`
+      : `<td colspan="4" class="meta">${esc(tr("bty.nopost"))}</td>`}</tr>`).join("")}</tbody></table></div>
+    ${best ? `<p class="meta bt-best">${ico("eye", "sm")} ${esc(tr("bty.best", { t: tr(`vx.${best}`) }))}</p>` : ""}</section>`;
+}
