@@ -1923,13 +1923,13 @@ function startHelperReplace({ slug, network, at, postId }) {
    (gone counts: nothing left there to remove). By-hand rows are left in the result for the person's checklist. */
 const STOP_KEY = "posts-stop";
 const STOP_NAMES = { x: "X", tiktok: "TikTok" };
-function startStopBookings({ from, networks = [] }) {
+function startStopBookings({ from, networks = [], slugs = [] }) {
   const prev = jobs.get(STOP_KEY);
   if (prev && ["queued", "running"].includes(prev.status)) return prev;
   const job = { slug: STOP_KEY, kind: "stop", status: "running", queued: Date.now(), started: Date.now(), lines: [], stage: 1, stages: 2, done: 0, of: 0, label: "taking back what the studio holds" };
   jobs.set(STOP_KEY, job);
   broadcast("job", job, true);
-  const args = ["posts", "stop", "--from", from, ...(networks.length ? ["--networks", networks.join(",")] : [])];
+  const args = ["posts", "stop", "--from", from, ...(networks.length ? ["--networks", networks.join(",")] : []), ...(slugs.length ? ["--slugs", slugs.join(",")] : [])];
   const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env: ENV, windowsHide: true });
   let buf = "", err = "", result = null;
   child.stdout.on("data", (c) => {
@@ -3534,6 +3534,8 @@ const server = createServer(async (req, res) => {
       if (typeof b.from !== "string" || !/^\d{4}-\d\d-\d\d$/.test(b.from)) return send(res, 400, { error: "from: a day, YYYY-MM-DD" });
       const nets = Array.isArray(b.networks) ? b.networks : b.networks == null ? [] : null;
       if (!nets || nets.length > 30 || !nets.every((n) => typeof n === "string" && NET_RX.test(n))) return send(res, 400, { error: "networks: a list of network names" });
+      const slugs = Array.isArray(b.slugs) ? b.slugs.map((x) => String(x).replace(/^story-/, "")) : b.slugs == null ? [] : null;
+      if (!slugs || slugs.length > 500 || !slugs.every((x) => SLUG_RX.test(x))) return send(res, 400, { error: "slugs: a list of reel slugs" });
       const clean = (e) => String(e.message || e).split(/\r?\n/)[0].replace(/^\w*Error: /, "").replace(/ \(posting\.py:\d+\)$/, "");
       if (b.done != null) {
         if (!Array.isArray(b.done) || !b.done.length || b.done.length > 500 || !b.done.every((id) => Number.isInteger(id) && id > 0)) return send(res, 400, { error: "done: a list of booking ids" });
@@ -3545,12 +3547,12 @@ const server = createServer(async (req, res) => {
         return send(res, 200, { stopped: out });
       }
       if (b.dryRun !== false) {
-        try { return send(res, 200, await ask({ cmd: "posts", action: "stop", from: b.from, networks: nets })); }
+        try { return send(res, 200, await ask({ cmd: "posts", action: "stop", from: b.from, networks: nets, slugs })); }
         catch (e) { return send(res, 400, { error: clean(e) }); }
       }
       const busy = jobs.get(STOP_KEY);
       if (busy && ["queued", "running"].includes(busy.status)) return send(res, 409, { error: "Stopping is already running.", job: jobView(busy) });
-      return send(res, 200, jobView(startStopBookings({ from: b.from, networks: nets })));
+      return send(res, 200, jobView(startStopBookings({ from: b.from, networks: nets, slugs })));
     }
     if (req.method === "POST" && url.pathname === "/api/library") {
       const b = await body(req);

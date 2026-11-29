@@ -3026,6 +3026,7 @@ paths:
               properties:
                 from: { type: string, pattern: "^\\d{4}-\\d\\d-\\d\\d$", example: "2026-11-30" }
                 networks: { type: array, items: { type: string }, description: Only these networks (all when left out) }
+                slugs: { type: array, items: { type: string }, description: Only these reels' bookings (all reels when left out) }
                 dryRun: { type: boolean, default: true }
                 done: { type: array, items: { type: integer }, description: By-hand booking ids removed on the network }
       responses:

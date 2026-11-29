@@ -774,7 +774,7 @@ def handle(req: dict) -> object:
         if action == "stop":
             # Every booking from a day on: a dry run says what would happen (the real run is a task, `posts stop`).
             nets = req.get("networks") or None
-            return posting.stop_from(str(req.get("from") or ""), list(nets) if nets else None, dry_run=True)
+            return posting.stop_from(str(req.get("from") or ""), list(nets) if nets else None, dry_run=True, slugs=list(req.get("slugs") or []) or None)
         if action == "stopped":
             return posting.stopped(int(req["id"]), str(req.get("from") or ""), str(req.get("how") or "removed by hand"))
         if action == "plan":
