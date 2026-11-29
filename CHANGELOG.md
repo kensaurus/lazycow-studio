@@ -4,6 +4,89 @@ All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](htt
 
 ## Unreleased
 
+## 0.35.0 (2026-11-29)
+
+New ways to tell a reel (five genre recipes, seven explainer looks and scene kinds, seven Story formats, genre presets
+any project can add), less repetition between reels (a sameness gate, a DPP over clips, a theme draw, footage spacing
+in Plan posts), and fixes for Google Maps bookings, a booking that hangs, restarts, and capture times read in UTC.
+
+### Added
+- **Sameness gate (BL-186):** a reel the studio makes by itself is compared with the 5 booked reels nearest now
+  (same theme 0.20, headline pattern 0.15, headline 0.10, track 0.15, opening clip 0.15, shared clips 0.15 by Jaccard,
+  look 0.05, layout 0.05). Above 0.45 against one of them, or 0.30 on average, it is drawn again with a new seed, up
+  to 6 times, and the least alike draw is kept. The numbers stay on the reel as `made.sameness`.
+- **Pick diverse reels:** `GET /api/reels/diverse` and the MCP tool `pick_diverse_reels` (34 tools) choose k reels by
+  maximal marginal relevance: freshest first, then the least like those already chosen.
+- **Five genre recipes** (BL-183; docs/research/2026-11-29-reel-genres-and-variety.md §4a), new ways to stage a reel's
+  words beside countdown, timeline, POV and altitude (`shared/looks.json`, `src/looks.tsx`, `src/Story.tsx`):
+  - `report` (field report): shots of one capture day in the order they were filmed, each stamped "撮影 11/29 朝"
+    from its own capture time and darkness (never "today", no weather numbers). The stamp is the reel's kicker. Make
+    reels picks the day whose clips answer the most search lines (`assemble.one_day`; a theme can ask for it with
+    `sameDay`), five calm shots of 4-4.5 s; a day with fewer than four usable clips is not forced, the picks then
+    come from any day.
+  - `myth` (myth vs fact): a red line strikes through the headline (a common assumption) at 2.5 s, drawn by scale
+    only, through each row or vertical column; the lines then answer it. A soft hit lands on the strike
+    (`staging.strike_at`, the same rule as `shared/looks.mjs strikeAt`), and the headline stays up past it.
+  - `packing` (checklist): the lines build up as a checklist that stays on screen, one tick per line (a tick sound,
+    not a whoosh), each line on one row when it fits; gone under the end card.
+  - `route` (route in): a route line draws itself up the part of the frame the lines leave free, over aerial shots,
+    under the altitude counter (the altitude recipe's Meter). A drawing, not a map: no distance or time.
+  - `quiz` (which one?): with the split look, A and B badges on the halves of every pair, and in the last 2 s before
+    the end card a neutral reveal: both ticked, "A & B" on the divider, no winner.
+- Recipes are learned and suggested like the others (Results, `learn.levels`), named on `make_reels` (MCP `recipe`)
+  and in docs/openapi.yaml (`preset.recipe` enum, `mode: asked` for an agent's choice); a preset's recipe now steers
+  the picks and timing too (a report's one day, a myth's long headline). The ranch overlay has `report`, `packing`
+  and `route` themes on approved lines, and its `myth` and `quiz` themes use their recipes.
+- **Story formats for photo posts (BL-185):** seven 9:16 Instagram Story formats made from a project's own photos
+  (`shared/story-formats.json`, drawn by `src/Post.tsx`): poll (photos A and B under a question), quiz (a close crop,
+  then the whole photo as the answer frame), sequence (three photos in the order they were taken, with the time of
+  day), slider (one photo with the day it was taken), trio (three points: registered facts, else the subject's notes),
+  countdown (for your own dated event) and Add Yours. The Instagram publishing API cannot add stickers, so a sticker
+  format leaves its zone empty (inside the safe area), keeps a guide copy of the frame with the zone marked
+  (`guide-NN.jpg`) and says which sticker to add by hand in the Instagram app; booked or sent by the studio it goes out
+  without one. Photo posts › Format, `POST /api/stills/make` `format`, `python -m studio stills make --format`, and the
+  new MCP tool `make_photo_posts` (`storyFormat`). The Story video holds each frame as long as its format says.
+- **Genre presets any project can use (BL-195):** a common myth, before you come (counted down), which one? (two
+  pictures side by side), just the sound (no music) and one take, in words true of any small business
+  (`shared/genre-presets.json`). One press under Make reels › Start from a story › Genres, `POST
+  /api/themes/presets/apply` or the MCP tool `add_theme_preset` saves one as the project's own, editable theme; its
+  music, cut, look, recipe and label are then used by Make reels and the single make. `GET /api/themes/presets` and
+  MCP `list_themes` list them. 35 MCP tools.
+- **Explainer looks (BL-184):** seven visual styles for explainers in `shared/explainer-skins.json`: paper (the first
+  one), contour, blueprint, chalkboard, riso print, station sign and collage, each with its own colours, page, type,
+  line weight, hand jitter, scene entry and cover title treatment. A script names one with `"skin"`; without one the
+  studio picks the style seen least around now (a new `skin` exposure in `studio.novelty`, a seeded draw among
+  near-ties) and keeps it for that explainer. The Storyboard has a Look row (Auto or a skin).
+- **Seven more explainer scene kinds:** `capacity` (slots that fill one by one), `elevation` (a line climbs to a
+  height), `plan` (a drawn site plan with numbered pins), `myth` (a myth struck through, the fact stamped), `type` (one
+  big phrase), `report` (a picture with the date it was shot and its time of day, from the library) and `inout` (outside
+  | inside). Each is checked for its fields and room like the others, editable in the Storyboard, and every number it
+  shows is held to the cited facts.
+
+### Fixed
+- **A capture time is read where it was taken:** a time stamped in UTC (Google Photos imports) is moved to the
+  audience's zone (`STUDIO_TZ`; Japan when unset) for the field report's date stamp and the Story formats' day and
+  time of day. Checking the first Story frames, a noon photo (03:00Z) read "night".
+- **Google Maps bookings stopped at "setting the date" (BL-196):** with an empty date box the post calendar opens on
+  this month, and the helper clicked this month's day (past, disabled) until a 30 s timeout; ten bookings for 4-5 Dec
+  failed that way on 29 Nov. It now reads the month the calendar shows, steps to the booking's month and clicks that
+  month's own cell.
+- **A hung booking no longer holds the studio:** a booking through the helper that has not finished after 30 minutes
+  (`STUDIO_HELPER_LIMIT_MS`) is stopped and its page closed. On 29 Nov a LinkedIn booking sat at "attaching the video"
+  for over 17 minutes and, as a running job, refused every restart.
+- **Restart no longer stops halfway on a busy log:** when `renders/server.log` was held open by another program, the
+  restart answered "restarting" and then did nothing; it now starts the new server without the log.
+
+### Changed
+- **Clips are drawn with a DPP:** a candidate clip loses score by how much of it is already in front of people: this
+  reel's picks and the clips of reels booked this week, under the kernel (1 + cos) / 2 (`novelty.DppWindow`). This
+  replaces a flat -0.02 for a clip above 0.90 picture similarity.
+- **Themes by a weekly draw:** the reels the studio makes by itself pick their themes by Gumbel-top-k over how lately
+  each theme was seen (`novelty.plan_themes`), instead of taking them in turn.
+- **Plan posts spaces footage:** a network does not take a reel whose clips overlap (Jaccard above 0.34) a reel it has
+  the day before, that day or the day after, while another reel would do; a worn reel (freshness under 40) waits
+  behind fresh ones; equal scores go freshest first.
+
 ## 0.34.0 (2026-11-29)
 
 Stop bookings is an MCP tool too, the words on screen repeat far less (line caps, a penalty for a fact already stated,

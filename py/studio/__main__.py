@@ -227,6 +227,7 @@ def main() -> None:
     stl.add_argument("--style", default=None)
     stl.add_argument("--theme", default=None)
     stl.add_argument("--seed", type=int, default=None)
+    stl.add_argument("--format", default=None, help="make: a Story format of shared/story-formats.json (poll, quiz, sequence, ...) instead of a carousel")
     stl.add_argument("--at", default=None, help="schedule: when (ISO with offset); default the next free lunchtime")
     stl.add_argument("--force", action="store_true", help="schedule: book it although a slide shows a face")
 
@@ -247,12 +248,13 @@ def main() -> None:
         from studio import stills
 
         if args.action == "make":
-            stills.make(args.n, style=args.style, theme=args.theme, seed=args.seed)  # prints STAGE/PROGRESS and RESULT itself
+            stills.make(args.n, style=args.style, theme=args.theme, seed=args.seed, format_id=args.format)  # prints STAGE/PROGRESS and RESULT itself
         elif args.action == "list":
             sets = stills.list_sets()
             print("RESULT " + json.dumps({"sets": sets, "looks": stills.look_results(sets), "templates": {
                 "styles": [[s["id"], s["en"], s["ja"]] for s in stills.styles()],
-                "themes": [[t["id"], t["title"], t["titleJa"]] for t in stills.themes()]}}, ensure_ascii=False))
+                "themes": [[t["id"], t["title"], t["titleJa"]] for t in stills.themes()],
+                "formats": [[f["id"], f["en"], f["ja"], (f.get("sticker") or {}).get("kind")] for f in stills.story_formats()]}}, ensure_ascii=False))
         elif args.action == "approve":
             print("RESULT " + json.dumps(stills.approve(args.id or ""), ensure_ascii=False))
         elif args.action == "story":  # send the set to Instagram as a Story now (a short video of its slides)

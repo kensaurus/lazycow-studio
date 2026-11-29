@@ -91,7 +91,7 @@ number compared is:
 | `theme` | the theme key |
 | `style` | `column` `centre` `lower` `split` |
 | `look` | `film` `punch` `split` `ember` `plain` |
-| `recipe` | `countdown` `timeline` `pov` `altitude` `none` |
+| `recipe` | `countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz` `none` |
 | `loop` | `loop` `no loop` |
 | `length` | `under 12 s` `12-16 s` `16-22 s` `22-35 s` `35-60 s` `over 60 s` |
 | `clips` | `1-6` `7-9` `10-12` `13+` |

@@ -169,3 +169,106 @@ def test_facts_are_numbers_with_their_unit_whatever_the_words():
     assert novelty.facts_of("車で来て、車で寝る。") == set()
     led = novelty.ledger(projects=[reel("a", ["x.mp4"], hook="1晩5組で、もう満員です。")], bookings=[booking("a", NOW.isoformat())], now=NOW)
     assert led.exposure("fact", "5組") == pytest.approx(1.0)
+
+
+# --- BL-186: sameness gate, DPP, theme plan, MMR ---------------------------------------------------------------------
+
+def test_sameness_is_one_for_the_same_reel_and_zero_for_nothing_shared():
+    a = {**reel("s1", ["a.mp4", "b.mp4"], hook="山で働く。", music="t1", look="punch"), "theme": "office", "style": "column"}
+    b = {**reel("s2", ["c.mp4", "d.mp4"], hook="標高1,444mで働く？", music="t2", look="plain"), "theme": "night", "style": "stack"}
+    assert novelty.sameness(novelty.uses(a), novelty.uses(a)) == pytest.approx(1.0)
+    assert novelty.sameness(novelty.uses(a), novelty.uses(b)) == pytest.approx(0.0)
+    half = {**b, "shots": [{"src": "2026/a.mp4"}, {"src": "2026/d.mp4"}]}  # opens on a.mp4, one clip of three shared
+    assert novelty.sameness(novelty.uses(a), novelty.uses(half)) == pytest.approx(0.15 + 0.15 / 3, abs=1e-3)
+
+
+def test_the_gate_flags_a_reel_like_the_ones_booked_around_now():
+    old = [{**reel(f"o{i}", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"} for i in range(3)]
+    bookings = [booking(f"o{i}", (NOW + timedelta(days=i)).isoformat()) for i in range(3)]
+    led = novelty.ledger(projects=old, bookings=bookings, now=NOW)
+    twin = {**reel("new", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"}
+    other = {**reel("new2", ["x.mp4", "y.mp4"], hook="標高1,444mで働く？", music="t9"), "theme": "night"}
+    same = novelty.same_as_recent(twin, led)
+    assert same["too"] and same["max"] > novelty.SAME_MAX and same["against"] == 3
+    assert not novelty.same_as_recent(other, led)["too"]
+    assert novelty.same_as_recent(other, novelty.ledger(projects=[], bookings=[], now=NOW)) == {
+        "max": 0.0, "mean": 0.0, "with": None, "too": False, "against": 0}
+
+
+def test_dpp_gain_is_lower_for_a_clip_like_one_already_there():
+    np = pytest.importorskip("numpy")
+    x, y = np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
+    assert novelty.DppWindow([]).gain(x) == 0.0, "nothing selected: no loss"
+    w = novelty.DppWindow([x])
+    near = w.gain(np.array([0.99, 0.14, 0.0]))
+    far = w.gain(y)
+    assert near < far < 0 and near < -2.5
+    assert w.gain(None) == pytest.approx(novelty.DPP_UNKNOWN)
+    assert novelty.DppWindow([x, x * 1.0]).gain(y) == pytest.approx(far, abs=0.05), "a repeated clip in the window is stable"
+
+
+def test_theme_plan_never_repeats_and_prefers_themes_not_seen_lately():
+    seen = [{**reel(f"w{i}", [f"{i}.mp4"]), "theme": "winter"} for i in range(4)]
+    led = novelty.ledger(projects=seen, bookings=[booking(f"w{i}", NOW.isoformat()) for i in range(4)], now=NOW)
+    themes = ["winter", "office", "fire", "night"]
+    first = {t: 0 for t in themes}
+    for s in range(400):
+        plan = novelty.plan_themes(themes, 3, random.Random(s), led)
+        assert len(plan) == 3 and len({p["theme"] for p in plan}) == 3
+        first[plan[0]["theme"]] += 1
+    assert first["winter"] < min(first[t] for t in themes if t != "winter") / 3
+    assert novelty.plan_themes(["a", "a", "b"], 5, random.Random(1), led)[0]["theme"] in ("a", "b")
+    assert len(novelty.plan_themes(["a", "a", "b"], 5, random.Random(1), led)) == 2
+
+
+def test_pick_diverse_takes_the_different_reel_before_a_twin():
+    led = novelty.ledger(projects=[], bookings=[], now=NOW)
+    a = {**reel("a", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"}
+    twin = {**reel("twin", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"}
+    other = {**reel("other", ["x.mp4", "y.mp4"], hook="標高1,444mで働く？", music="t9", look="punch"), "theme": "night"}
+    picked = novelty.pick_diverse([a, twin, other], 2, led=led)
+    assert [p["slug"] for p in picked][1] == "other" and picked[1]["sameness"] == 0.0
+    assert len(novelty.pick_diverse([a, twin, other], 9, led=led)) == 3
+
+
+def test_autopilot_draws_again_while_the_reel_is_too_like_the_booked_ones(monkeypatch, tmp_path):
+    import studio.assemble as assemble
+    import studio.projects as projects
+    from studio import service
+
+    monkeypatch.setattr(projects, "DIR", tmp_path)
+    monkeypatch.setattr(assemble, "THEMES", {"autumn": {"title": "t", "style": "column"}})
+    seeds = iter(range(100))
+    monkeypatch.setattr(assemble, "assemble", lambda theme, slug, **kw: {"slug": slug, "seed": next(seeds), "shots": [{"src": "a.mp4", "sec": 2}], "made_by": "assembler"})
+    verdicts = iter([{"max": 0.9, "mean": 0.5, "too": True}, {"max": 0.6, "mean": 0.4, "too": True}, {"max": 0.2, "mean": 0.1, "too": False}])
+    monkeypatch.setattr(novelty, "same_as_recent", lambda project, led=None, n=5: {**next(verdicts), "with": "x", "against": 5})
+    made = service._autopilot(["autumn"], None, False)[0]
+    p = projects.load(made["slug"])
+    assert p["seed"] == 2 and p["made"]["sameness"]["tries"] == 3 and p["made"]["sameness"]["max"] == 0.2
+    verdicts = iter([{"max": 0.5, "mean": 0.31, "too": True}] + [{"max": 0.9, "mean": 0.9, "too": True}] * 10)
+    seeds = iter(range(100, 200))
+    p = projects.load(service._autopilot(["autumn"], None, False)[0]["slug"])
+    assert p["seed"] == 100 and p["made"]["sameness"]["tries"] == novelty.SAME_TRIES, "all too alike: the least alike is kept"
+
+
+def test_service_diversity_commands(monkeypatch):
+    from studio import service
+
+    monkeypatch.setattr(novelty, "ledger", lambda *a, **k: novelty.Ledger([], [], NOW))
+    plan = service.handle({"cmd": "theme_plan", "themes": ["a", "b", "c"], "n": 2, "seed": 3})
+    assert len(plan) == 2 and {p["theme"] for p in plan} <= {"a", "b", "c"}
+
+
+def test_service_plan_inputs_and_diverse(monkeypatch):
+    import studio.projects as projects
+    from studio import service
+
+    rs = [{**reel("a", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"},
+          {**reel("twin", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"},
+          {**reel("other", ["x.mp4"], hook="標高1,444mで働く？", music="t9", look="punch"), "theme": "night"}]
+    monkeypatch.setattr(projects, "all_projects", lambda: rs)
+    monkeypatch.setattr(novelty, "ledger", lambda *a, **k: novelty.Ledger([], [], NOW))
+    got = service.handle({"cmd": "plan_inputs", "slugs": ["story-a", "nope"]})
+    assert list(got) == ["a"] and got["a"]["clips"] == ["a.mp4", "b.mp4"] and 0 <= got["a"]["fresh"] <= 100
+    d = service.handle({"cmd": "diverse", "k": 2, "slugs": ["a", "twin", "other"]})
+    assert d["from"] == 3 and d["k"] == 2 and [p["slug"] for p in d["picked"]][1] == "other"

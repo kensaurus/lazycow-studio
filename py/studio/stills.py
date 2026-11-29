@@ -10,7 +10,8 @@ OVERVIEW: make() draws sets: for each, a look and a subject (theme), photos foun
           copy rules, or the set is not kept. Sets live in <data>/stills/<id>/ (meta.json, slide-01.jpg..., story.jpg).
           Nothing here posts: a set is something to review and post (by hand today, see docs/BACKLOG.md BL-048..BL-052).
 DEPENDENCIES: studio.library (items), studio.brand, Pillow (+ pillow-heif for HEIC), node + @remotion/bundler/renderer
-USAGE: python -m studio stills make [--n 10] [--style pano] [--theme autumn] [--seed 7] | list | delete <id>
+USAGE: python -m studio stills make [--n 10] [--style pano] [--theme autumn] [--seed 7] [--format poll] | list | delete <id>
+       --format: a 9:16 Story format of shared/story-formats.json (BL-185) instead of a carousel
 """
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from studio.config import DATA, ROOT
+from studio.staging import _local
 
 TEMPLATES = ROOT / "shared" / "post-templates.json"
 OUT = DATA / "stills"
@@ -44,6 +46,83 @@ def table() -> dict:
 
 def styles() -> list[dict]:
     return table()["styles"]
+
+
+# ---------------------------------------------------------------- Story formats (BL-185)
+# shared/story-formats.json: 9:16 Stories drawn frame by frame (src/Post.tsx looks "story-<id>"). The publishing API takes
+# no stickers, so a format with one leaves its zone empty; the set keeps a guide copy of that frame with the zone marked
+# and a note saying which sticker to add by hand in the Instagram app.
+FORMATS = ROOT / "shared" / "story-formats.json"
+FORMAT_RX = re.compile(r"^[a-z]{2,20}$")
+
+
+def format_table() -> dict:
+    return json.loads(FORMATS.read_text(encoding="utf-8"))
+
+
+def story_formats() -> list[dict]:
+    return format_table()["formats"]
+
+
+def story_format(fid: str | None) -> dict | None:
+    """The format with this id, or None."""
+    return next((f for f in story_formats() if f["id"] == fid), None) if fid and FORMAT_RX.match(fid) else None
+
+
+def format_style(fmt: dict) -> dict:
+    """A format as the look make() draws: style "story-<id>", one 1080x1920 panel per frame."""
+    return {"id": f"story-{fmt['id']}", "en": fmt["en"], "ja": fmt["ja"], "panels": fmt["frames"], "photos": fmt["photos"], "format": fmt["id"]}
+
+
+def format_words(fmt: dict) -> list[str]:
+    """Every fixed word the format prints or says (checked against the copy rules with the set's own words)."""
+    st = fmt.get("sticker") or {}
+    return [v for v in (fmt.get("words") or {}).values() if isinstance(v, str)] + [st.get("en", ""), st.get("ja", "")]
+
+
+def sticker_note(fmt: dict) -> dict | None:
+    """What the person adds by hand, and where: {kind, frames, zone, en, ja}. None for a format with no sticker."""
+    st = fmt.get("sticker")
+    if not st:
+        return None
+    frames = ", ".join(str(n) for n in fmt.get("zoneFrames") or [1])
+    return {"kind": st["kind"], "frames": fmt.get("zoneFrames") or [1], "zone": format_table()["zone"],
+            "en": f"Post this Story from the Instagram app and add the {st['en']} in the marked space on frame {frames} "
+                  "(guide-NN.jpg shows it). The publishing API cannot add stickers: booked or sent by the studio, it goes out without one.",
+            "ja": f"インスタのアプリから投稿し、{frames}枚目の空けてある場所に{st['ja']}を手で追加してください（guide-NN.jpg に位置）。"
+                  "APIではスタンプを付けられないため、スタジオから予約・送信するとスタンプなしで出ます。"}
+
+
+def guide_label(fmt: dict) -> str:
+    """What the guide copy writes in the zone: the sticker's short name in both languages ("投票スタンプ · POLL")."""
+    st = fmt["sticker"]
+    return f"{st['ja'].split('（')[0]} · {st['kind'].upper()}"
+
+
+def draw_guide(frame: Path, dest: Path, zone: dict, label: str) -> None:
+    """A copy of the frame with its sticker zone marked (dashed outline and what goes there): for the person, never posted."""
+    from PIL import Image, ImageDraw
+
+    with Image.open(frame) as im:
+        im = im.convert("RGB")
+    d = ImageDraw.Draw(im, "RGBA")
+    x0, y0, x1, y1 = zone["x"], zone["y"], zone["x"] + zone["w"], zone["y"] + zone["h"]
+    d.rounded_rectangle((x0, y0, x1, y1), 28, fill=(255, 255, 255, 46))
+    dash, gap = 26, 16
+    for x in range(x0 + 28, x1 - 28, dash + gap):
+        for y in (y0, y1):
+            d.line((x, y, min(x + dash, x1 - 28), y), fill=(255, 255, 255, 235), width=6)
+    for y in range(y0 + 28, y1 - 28, dash + gap):
+        for x in (x0, x1):
+            d.line((x, y, x, min(y + dash, y1 - 28)), fill=(255, 255, 255, 235), width=6)
+    size = 44
+    f = _font("ZenKakuGothicNew-Bold.ttf", size)
+    while d.textlength(label, font=f) > zone["w"] - 80 and size > 22:  # the label stays inside the zone
+        size -= 2
+        f = _font("ZenKakuGothicNew-Bold.ttf", size)
+    w = d.textlength(label, font=f)
+    d.text(((x0 + x1 - w) / 2, (y0 + y1) / 2 - 26), label, font=f, fill=(255, 255, 255, 255), stroke_width=3, stroke_fill=(0, 0, 0, 160))
+    im.save(dest, "JPEG", quality=88, optimize=True)
 
 
 RANCH_TEMPLATES = ROOT / "shared" / "post-templates-ranch.json"  # the ranch workspace's own words (private overlay)
@@ -458,18 +537,19 @@ def _fonts() -> None:
 
 # ---------------------------------------------------------------- cutting and the Story
 
-def slice_slides(still: Path, folder: Path, panels: int) -> list[str]:
-    """Cut the wide still into exact 1080x1350 slides (JPEG, sRGB, quality 90, well under Instagram's 8 MB)."""
+def slice_slides(still: Path, folder: Path, panels: int, w: int = SLIDE_W, h: int = SLIDE_H) -> list[str]:
+    """Cut the wide still into exact 1080x1350 slides (JPEG, sRGB, quality 90, well under Instagram's 8 MB); a Story
+    format's still into 1080x1920 frames (w, h)."""
     from PIL import Image
 
     names = []
     with Image.open(still) as im:
         im = im.convert("RGB")
-        if im.size != (SLIDE_W * panels, SLIDE_H):
-            raise ValueError(f"still is {im.size}, expected {(SLIDE_W * panels, SLIDE_H)}")
+        if im.size != (w * panels, h):
+            raise ValueError(f"still is {im.size}, expected {(w * panels, h)}")
         for i in range(panels):
             name = f"slide-{i + 1:02d}.jpg"
-            im.crop((i * SLIDE_W, 0, (i + 1) * SLIDE_W, SLIDE_H)).save(folder / name, "JPEG", quality=90, optimize=True, subsampling=0)
+            im.crop((i * w, 0, (i + 1) * w, h)).save(folder / name, "JPEG", quality=90, optimize=True, subsampling=0)
             names.append(name)
         strip = im.copy()
         strip.thumbnail((2400, 2400), Image.LANCZOS)
@@ -569,18 +649,24 @@ def story_video(set_id: str) -> Path:
     folder = OUT / set_id
     meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
     slides = [folder / s for s in meta["slides"]]
-    theme, handle = _theme_of(meta), (brand().get("handle") or "")
-    with Image.open(slides[0]) as first:  # the cover, blurred and dimmed, behind every slide
-        bg = ImageOps.fit(first.convert("RGB"), (STORY_W, STORY_H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(40))
-    bg = ImageEnhance.Brightness(bg).enhance(0.55)
     tmp = folder / "_story"
     tmp.mkdir(exist_ok=True)
-    frames = []
-    for k, s in enumerate(slides):
-        f = tmp / f"f{k:02d}.jpg"
-        _story_frame(bg, s, k, len(slides), theme, handle).convert("RGB").save(f, "JPEG", quality=94)
-        frames.append(f)
-    hold = [STORY_HOLD_S + (0.6 if k == 0 else 0) + (STORY_SLIDE_S if 0 < k < len(frames) - 1 else 0) for k in range(len(frames))]
+    fmt = story_format(meta.get("format"))
+    if fmt:  # a Story format: its frames are already 9:16, each held as long as the format says
+        frames = slides
+        holds = list(fmt.get("holds") or [])
+        hold = [float(holds[k]) if k < len(holds) else 5.0 for k in range(len(frames))]
+    else:
+        theme, handle = _theme_of(meta), (brand().get("handle") or "")
+        with Image.open(slides[0]) as first:  # the cover, blurred and dimmed, behind every slide
+            bg = ImageOps.fit(first.convert("RGB"), (STORY_W, STORY_H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(40))
+        bg = ImageEnhance.Brightness(bg).enhance(0.55)
+        frames = []
+        for k, s in enumerate(slides):
+            f = tmp / f"f{k:02d}.jpg"
+            _story_frame(bg, s, k, len(slides), theme, handle).convert("RGB").save(f, "JPEG", quality=94)
+            frames.append(f)
+        hold = [STORY_HOLD_S + (0.6 if k == 0 else 0) + (STORY_SLIDE_S if 0 < k < len(frames) - 1 else 0) for k in range(len(frames))]
     if len(frames) > 1:
         hold[-1] += STORY_SLIDE_S + 0.5
     cmd = [str(ffmpeg_bin()), "-y", "-v", "error"]
@@ -706,7 +792,8 @@ def schedule_story(set_id: str, at: str | None = None, force: bool = False) -> d
     pid = posting.queue(set_id, STORY_NET, when.isoformat(timespec="minutes"))
     meta["storyQueued"] = {"id": pid, "at": when.isoformat(timespec="minutes")}
     _save_meta(meta)
-    return {"queued": True, "id": pid, "at": meta["storyQueued"]["at"], "set": set_id}
+    # A Story format with a sticker goes out without it (the API takes none): the answer says so, with what to do instead.
+    return {"queued": True, "id": pid, "at": meta["storyQueued"]["at"], "set": set_id, **({"sticker": meta["sticker"]} if meta.get("sticker") else {})}
 
 
 def unschedule_story(set_id: str) -> dict:
@@ -842,15 +929,29 @@ def _plan(n: int, style: str | None, theme: str | None, rng: random.Random, ths:
     return [(order[k % len(order)], subj[k % len(subj)]) for k in range(n)]
 
 
-def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: int | None = None) -> dict:
+def enough_photos(style: dict, found: int) -> bool:
+    """A set is drawn with at least half the photos its look wants, and never fewer than two for a carousel; a Story
+    format that wants one photo (quiz, slider, countdown, Add Yours) needs just that one."""
+    want = style["photos"]
+    return found >= max(min(2, want), want // 2)
+
+
+def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: int | None = None, format_id: str | None = None) -> dict:
+    """Draw n sets. format_id (shared/story-formats.json): every set is that 9:16 Story format instead of a carousel."""
     from studio.brand import brand
 
+    fmt = story_format(format_id) if format_id else None
+    if format_id and not fmt:
+        raise ValueError(f"format: one of {', '.join(f['id'] for f in story_formats())}")
     seed = seed if seed is not None else random.randrange(1, 10**6)
     rng = random.Random(seed)
     b = brand()
     now = datetime.now(JST)
     run = f"{now:%m%d-%H%M%S}"
     plan = _plan(max(1, min(int(n), 20)), style, theme, rng, None if theme else fitting_themes())
+    if fmt:  # the subjects rotate as for carousels; every set is the format
+        plan = [(format_style(fmt), th) for _, th in plan]
+    width, height = (STORY_W, STORY_H) if fmt else (SLIDE_W, SLIDE_H)
     print(f"STAGE 1/3 picking photos for {len(plan)} posts", flush=True)
     if (PUB / "sets").exists():
         shutil.rmtree(PUB / "sets", ignore_errors=True)
@@ -860,14 +961,15 @@ def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: 
     for k, (st, th) in enumerate(plan):
         th = with_hook(th, random.Random(seed * 7 + k))
         caps = captions(th, st, st["panels"], random.Random(seed * 13 + k))
-        bad = [p for w in slide_words(th) + [v for kk, v in caps.items() if not kk.startswith("_")] for p in copy_problems(str(w))]
+        extra = format_words(fmt) if fmt else []
+        bad = [p for w in slide_words(th) + extra + [v for kk, v in caps.items() if not kk.startswith("_")] for p in copy_problems(str(w))]
         if bad:
             skipped.append({"style": st["id"], "theme": th["id"], "why": sorted(set(bad))})
             continue
         sid = f"{run}-{k + 1:02d}-{st['id']}-{th['id']}"
         print(f"PROGRESS {k}/{len(plan)} {st['en']} · {th['title']}", flush=True)
         photos = pick_photos(th, st["photos"], random.Random(seed * 31 + k), used)
-        if len(photos) < max(2, st["photos"] // 2):
+        if not enough_photos(st, len(photos)):
             skipped.append({"style": st["id"], "theme": th["id"], "why": [f"only {len(photos)} photos found"]})
             continue
         used.update(p["path"] for p in photos)
@@ -880,7 +982,11 @@ def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: 
                 print(f"skipped {Path(ph['path']).name}: {err}", file=sys.stderr)
                 continue
             fx, fy = cached_focal(Path(ph["path"]), PUB / rel)
-            prepared.append({"src": rel, "w": w, "h": h, "fx": fx, "fy": fy, "asset": ph["id"], "file": ph["file"], "tagsJa": ph.get("tagsJa", [])[:3], "aes": ph.get("aesthetic")})
+            # The day and hour it was taken where it was taken (a Story format prints them): a UTC stamp moved to the
+            # audience's zone (staging._local). 29 Nov: a noon photo imported from Google Photos (03:00Z) read "night".
+            when = _local(ph.get("captured"))
+            prepared.append({"src": rel, "w": w, "h": h, "fx": fx, "fy": fy, "asset": ph["id"], "file": ph["file"], "tagsJa": ph.get("tagsJa", [])[:3], "aes": ph.get("aesthetic"),
+                             **({"at": when.date().isoformat(), "hour": when.hour} if when else {})})
         if not prepared:
             continue
         if st["id"] in ("riso", "pixel", "typeclip", "contact"):  # duotone, pixels and letter-cuts turn a dark photo into a black block
@@ -891,9 +997,13 @@ def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: 
                     return ImageStat.Stat(im.convert("L").resize((64, 64))).mean[0] / 255
 
             prepared.sort(key=lambda ph: _light(ph) < 0.18)  # stable: bright ones first, dark ones only fill in
-        prepared = cover_first(prepared)
-        props = {"style": st["id"], "panels": st["panels"], "w": SLIDE_W, "h": SLIDE_H, "seed": seed + k,
-                 "photos": [{"src": p["src"], "w": p["w"], "h": p["h"], "fx": p["fx"], "fy": p["fy"]} for p in prepared],
+        if fmt and fmt["id"] == "sequence":  # in the order they were taken (photos with no time last)
+            prepared.sort(key=lambda ph: (ph.get("at") is None, ph.get("at") or "", ph.get("hour") or 0))
+        else:
+            prepared = cover_first(prepared)
+        props = {"style": st["id"], "panels": st["panels"], "w": width, "h": height, "seed": seed + k,
+                 "photos": [{"src": p["src"], "w": p["w"], "h": p["h"], "fx": p["fx"], "fy": p["fy"], **{x: p[x] for x in ("at", "hour") if x in p}} for p in prepared],
+                 **({"story": {"id": fmt["id"], "words": fmt.get("words") or {}, "zone": format_table()["zone"], "zoneFrames": fmt.get("zoneFrames") or []}} if fmt else {}),
                  **{key: th[key] for key in ("title", "titleJa", "sub", "kicker", "notes", "notesJa", "poem", "items", "hookJa", "hookEn", "palette")},
                  "handle": b.get("handle") or b.get("name") or "", "brand": b.get("name") or "", "date": f"'{now:%y %m %d}",
                  "photoPalette": photo_palette([PUB / ph["src"] for ph in prepared]),
@@ -903,7 +1013,8 @@ def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: 
         jobs.append({"props": props, "out": str(folder / "still.png"), "label": f"{st['en']} · {th['title']}"})
         sets.append({"id": sid, "style": st["id"], "styleEn": st["en"], "styleJa": st["ja"], "theme": th["id"], "themeEn": th["title"], "themeJa": th["titleJa"],
                      "panels": st["panels"], "seed": seed + k, "created": now.isoformat(timespec="seconds"), "photos": prepared,
-                     "captions": caps, "_theme": th, "_folder": folder})
+                     "captions": caps, "_theme": th, "_folder": folder,
+                     **({"format": fmt["id"], "sticker": sticker_note(fmt), "holds": fmt["holds"]} if fmt else {})})
     if not jobs:
         print("RESULT " + json.dumps({"made": [], "skipped": skipped, "seed": seed}, ensure_ascii=False), flush=True)
         return {"made": [], "skipped": skipped, "seed": seed}
@@ -932,9 +1043,21 @@ def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: 
             skipped.append({"style": s["style"], "theme": s["theme"], "why": [failed.get(str(still)) or (err.strip().splitlines() or ["drawing failed"])[-1][:300]]})
             shutil.rmtree(folder, ignore_errors=True)
             continue
-        s["slides"] = slice_slides(still, folder, s["panels"])
+        s["slides"] = slice_slides(still, folder, s["panels"], width, height)
         still.unlink()
-        s["story"] = story(folder, folder / s["slides"][0], PUB / s["photos"][0]["src"], th, b.get("handle") or "")
+        if fmt:  # the first frame is the Story's picture; each frame with a sticker gets a guide copy with the zone marked
+            shutil.copy2(folder / s["slides"][0], folder / "story.jpg")
+            s["story"] = "story.jpg"
+            s["guides"] = []
+            if s.get("sticker"):
+                label = guide_label(fmt)
+                for n in fmt.get("zoneFrames") or []:
+                    if 1 <= n <= len(s["slides"]):
+                        name = f"guide-{n:02d}.jpg"
+                        draw_guide(folder / s["slides"][n - 1], folder / name, format_table()["zone"], label)
+                        s["guides"].append(name)
+        else:
+            s["story"] = story(folder, folder / s["slides"][0], PUB / s["photos"][0]["src"], th, b.get("handle") or "")
         s["alt"] = [f"{s['themeJa']} {i + 1}/{s['panels']}" for i in range(s["panels"])]
         (folder / "meta.json").write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
         try:  # the Story as a video, to watch here before it is sent (post_story makes it again if it is missing)
@@ -979,8 +1102,9 @@ def list_sets() -> list[dict]:
 
 
 def file_path(set_id: str, name: str) -> Path | None:
-    """The file of a set the server may send: only slides, the strip and the Story inside <data>/stills/<id>/."""
-    if not ID_RX.match(set_id or "") or not re.match(r"^(slide-\d{2}|strip|story)\.jpg$|^story\.mp4$", name or ""):
+    """The file of a set the server may send: only slides, a Story format's sticker guides, the strip and the Story
+    inside <data>/stills/<id>/."""
+    if not ID_RX.match(set_id or "") or not re.match(r"^(slide-\d{2}|guide-\d{2}|strip|story)\.jpg$|^story\.mp4$", name or ""):
         return None
     p = OUT / set_id / name
     return p if p.is_file() else None
@@ -1000,19 +1124,26 @@ def approve(set_id: str) -> dict:
     meta = json.loads(meta_file.read_text(encoding="utf-8"))
     dest = READY / f"{datetime.now(JST):%Y%m%d}_photo-{set_id}"
     dest.mkdir(parents=True, exist_ok=True)
-    for name in meta["slides"] + [meta["story"]]:
+    guides = [g for g in meta.get("guides") or [] if (folder / g).is_file()]
+    for name in meta["slides"] + [meta["story"]] + guides:
         shutil.copy2(folder / name, dest / name)
     names = {"instagram": "instagram.txt", "facebook": "facebook.txt", "threads": "threads.txt", "x": "x.txt", "bluesky": "bluesky.txt"}
     for net, fname in names.items():
         (dest / fname).write_text(meta["captions"].get(net, "") + "\n", encoding="utf-8")
-    (dest / "README.txt").write_text(
-        f"{meta['styleJa']} · {meta['themeJa']} ({meta['styleEn']} · {meta['themeEn']})\n"
-        f"Instagram: post slide-01.jpg … slide-{len(meta['slides']):02d}.jpg in order as one post, add music in the app, caption from instagram.txt.\n"
-        f"Story: story.jpg, with a link sticker to the post.\n"
-        f"インスタ：slide-01〜{len(meta['slides']):02d}を順番に1つの投稿に。アプリで音楽を追加し、キャプションは instagram.txt から。\n", encoding="utf-8")
+    last = f"slide-{len(meta['slides']):02d}.jpg"
+    if meta.get("format"):  # a Story format: the frames are the Story, in order; a sticker is added by hand
+        note = meta.get("sticker")
+        how = (f"Story ({meta['styleEn']}): post slide-01.jpg … {last} in order as Story frames.\n"
+               + (f"{note['en']}\n" if note else "Nothing to add: it posts as it is.\n")
+               + f"ストーリーズ：slide-01〜{len(meta['slides']):02d}を順番に。\n" + (f"{note['ja']}\n" if note else ""))
+    else:
+        how = (f"Instagram: post slide-01.jpg … {last} in order as one post, add music in the app, caption from instagram.txt.\n"
+               f"Story: story.jpg, with a link sticker to the post.\n"
+               f"インスタ：slide-01〜{len(meta['slides']):02d}を順番に1つの投稿に。アプリで音楽を追加し、キャプションは instagram.txt から。\n")
+    (dest / "README.txt").write_text(f"{meta['styleJa']} · {meta['themeJa']} ({meta['styleEn']} · {meta['themeEn']})\n{how}", encoding="utf-8")
     meta["approved"] = {"at": datetime.now(JST).isoformat(timespec="seconds"), "folder": str(dest)}
     meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-    return {"approved": True, "folder": str(dest), "files": len(meta["slides"]) + 1 + len(names) + 1}
+    return {"approved": True, "folder": str(dest), "files": len(meta["slides"]) + 1 + len(guides) + len(names) + 1}
 
 
 def delete(set_id: str) -> bool:

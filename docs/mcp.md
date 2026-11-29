@@ -24,11 +24,14 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `studio_status` | Is the studio up, which project, can this computer render, what is rendering | no |
 | `list_reels` | Reels with their review status (draft, rendered, approved, rejected, reroll, making) | no |
 | `reel_details` | One reel: shots, music, network files, review notes, render job | no |
-| `list_themes` | Themes a reel can be made for | no |
-| `make_reels` | One new reel per theme from the newest footage, queued to render | yes, on this computer |
+| `pick_diverse_reels` | k reels that are fresh and unlike each other (MMR over freshness and sameness), from a review status or a list | no |
+| `list_themes` | Themes a reel can be made for (a theme made from a genre preset names its genre), and the genre presets any project can add | no |
+| `add_theme_preset` | Save a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
+| `make_reels` | One new reel per theme from the newest footage, queued to render; `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
 | `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
 | `remix_reel` | Re-render only a reel's sound | yes, on this computer |
 | `make_product_video` | An app's release kit (screens before and after, recordings, changelog, brand) made into an App Store preview, a Play promo or a social cut ([product-kit.md](product-kit.md)); returns the video id for `job_status` | yes, on this computer (downloads the kit; no AI; posts nothing) |
+| `make_photo_posts` | Photo posts from the project's own photos: carousels in the studio's looks, or 9:16 Instagram Stories in one format (`storyFormat`: poll, quiz, sequence, slider, trio, countdown, addyours). A sticker format leaves an empty zone and names the sticker to add by hand in the Instagram app (the publishing API cannot add one); follow with `job_status` slug `stills` | yes, on this computer (posts nothing) |
 | `job_status` | Progress of a render, remix, upload or post | no |
 | `cancel_job` | Stop a render or remix | yes, on this computer |
 | `list_posts` | The posting log | no |
@@ -188,6 +191,6 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 33 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 36 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).

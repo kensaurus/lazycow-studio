@@ -9,8 +9,9 @@
  * DEPENDENCIES: remotion, shared/story-layout.mjs, public/fonts
  * USAGE: compositions Story-9x16, Story-4x5, Story-16x9; props from py/studio/reels.py
  * NOTES: Positions come from storyLayout so test/story.test.mjs can check the safe zone.
- *        `look` (film, punch, split, ember) and `recipe` (countdown, timeline, pov, altitude) come from
- *        src/looks.tsx; without them this is the house reel, unchanged.
+ *        `look` (film, punch, split, ember) and `recipe` (countdown, timeline, pov, altitude, report, myth, packing, route,
+ *        quiz) come from src/looks.tsx; without them this is the house reel, unchanged. The myth's strike-through is
+ *        drawn here, in the headline's own letters (Hook `strike`), so it lies on the words wherever the layout puts them.
  *        `typeKit`, `palette` and `motion` (src/typekit.ts, shared/type-kits.json) dress the words: type pairing,
  *        colours, how they arrive. Missing: Shippori Mincho and Cormorant on paper, typed in, as before.
  *        Words from frame 0 (27 Nov 2026): a headline that starts at 0.0 s (every render since: py/studio/reels.py
@@ -38,7 +39,8 @@ import { enFont, kitOf, motionOf, paletteOf, useKitFonts, type Kit, type Motion,
 import { spokenStates } from "../shared/spoken.mjs";
 import {
   EmberOverlay, FilmOverlay, HoldShot, ImpactShot, JumpShot, KickerLine, LettersOpen, LoopTail, Meter, MirrorShot, MonoShot, MoveShot, Numeral, OVERLAP, PrintShot, PulseShot, StepShot, PunchFlash, PunchShot, Rail, SplitShots, TypedHook, Weave,
-  LoopTailCtx, cutFrames, isMoveLook, parseMeter, type Kicker, type Look, type Recipe,
+  Checklist, DateStamp, QuizMarks, RouteLine,
+  LoopTailCtx, cutFrames, isMoveLook, parseMeter, strikeAt, type Kicker, type Look, type Recipe,
 } from "./looks";
 import { LOOP_FRAMES, headlineAlpha } from "../shared/looks.mjs";
 
@@ -61,6 +63,8 @@ const SpokenText: React.FC<{ text: string; spoken?: { from: number; to: number }
   return <>{[...text].map((ch, k) => (ch === "\n" ? "\n" : <span key={k} style={sayStyle(states[k], p.accent)}>{ch}</span>))}</>;
 };
 const MOSS = "#4d6b52";
+/* Myth: the strike-through's red, drawn across the headline as a transform (scale) only. */
+const STRIKE = "#e0483e";
 const SHADOW = "0 2px 22px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.5)";
 const FADE = 8;
 
@@ -265,7 +269,19 @@ const wipeClip = (frame: number, from: number, vertical: boolean) => {
   return vertical ? `inset(0 -20% ${100 - w}% -20%)` : `inset(-20% ${100 - w}% -20% 0)`;
 };
 
-const Hook: React.FC<{ beat: StoryBeat; style: TextStyle }> = ({ beat, style }) => {
+/** Myth: one bar across a column (vertical) or row (horizontal) of the headline, drawn from its start by scale only. */
+const strikeBar = (vertical: boolean, p: number): React.CSSProperties => ({
+  position: "absolute",
+  background: STRIKE,
+  boxShadow: "0 2px 10px rgba(0,0,0,0.45)",
+  borderRadius: "0.05em",
+  pointerEvents: "none",
+  ...(vertical
+    ? { left: "50%", top: "-4%", width: "0.1em", height: "108%", marginLeft: "-0.05em", transformOrigin: "50% 0", transform: `rotate(1.5deg) scaleY(${p})` }
+    : { top: "58%", left: "-4%", height: "0.1em", width: "108%", marginTop: "-0.05em", transformOrigin: "0 50%", transform: `rotate(-1.5deg) scaleX(${p})` }),
+});
+
+const Hook: React.FC<{ beat: StoryBeat; style: TextStyle; strike?: boolean }> = ({ beat, style, strike = false }) => {
   const { width, height, fps } = useVideoConfig();
   const frame = useCurrentFrame();
   // Whole from frame 0 when it starts there (no fade, no letters arriving), and back over the loop ending.
@@ -278,6 +294,9 @@ const Hook: React.FC<{ beat: StoryBeat; style: TextStyle }> = ({ beat, style }) 
   const enAlign = L.vertical ? (L.hookEn.x > L.safe.x + 40 ? "right" : "left") : textAlign;
   const startFrame = beat.startSec * fps;
   const said = spokenStates(beat.ja, beat.spoken, frame / fps);
+  // Myth: a bar strikes through each column or row in turn at strikeAt (shared/looks.mjs; the sound's soft hit too).
+  const struck = (c: number) => (strike ? interpolate(frame, [strikeAt(beat) * fps + c * 4, strikeAt(beat) * fps + c * 4 + 8], [0, 1], { ...CLAMP, easing: Easing.out(Easing.cubic) }) : 0);
+  const dim = strike ? 1 - 0.25 * struck(columns.length - 1) : 1;
   let index = 0;
   let at = 0;  // code point index in beat.ja (line breaks count), for the spoken state
   return (
@@ -305,6 +324,7 @@ const Hook: React.FC<{ beat: StoryBeat; style: TextStyle }> = ({ beat, style }) 
       >
         {columns.map((col, c) => (
           <div key={c} style={m === "wipe" && !shown ? { clipPath: wipeClip(frame, startFrame + 4 + c * 7, L.vertical) } : undefined}>
+            <span style={{ position: "relative", display: "inline-block" }}>
             {[...col].map((ch, j) => {
               const state = said?.[at + j];
               if (j === [...col].length - 1) at += [...col].length + 1;
@@ -315,7 +335,7 @@ const Hook: React.FC<{ beat: StoryBeat; style: TextStyle }> = ({ beat, style }) 
                   key={index}
                   style={{
                     display: "inline-block",
-                    opacity: opacity * (state === "next" ? 0.58 : 1),
+                    opacity: opacity * (state === "next" ? 0.58 : 1) * dim,
                     color: state === "now" ? p.accent : undefined,
                     transform,
                     filter,
@@ -325,6 +345,8 @@ const Hook: React.FC<{ beat: StoryBeat; style: TextStyle }> = ({ beat, style }) 
                 </span>
               );
             })}
+            {strike && struck(c) > 0 ? <span style={strikeBar(L.vertical, struck(c))} /> : null}
+            </span>
           </div>
         ))}
       </div>
@@ -524,18 +546,25 @@ export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 =
         }}
       />
       {recipe === "timeline" ? <Rail shots={shots} beats={beats} style={style} /> : null}
+      {recipe === "route" ? <RouteLine shots={shots} beats={beats} style={style} /> : null}
+      {recipe === "report" ? <DateStamp shots={shots} beats={beats} style={style} /> : null}
+      {recipe === "quiz" ? <QuizMarks shots={shots} beats={beats} look={look} fade={fade} /> : null}
+      {recipe === "packing" ? <Checklist beats={beats} style={style} /> : null}
       {beats.map((beat, i) => {
         if (beat.kind === "hook") {
           if (recipe === "pov") return <TypedHook key={i} beat={beat} kicker={kicker} style={style} />;
-          if (recipe === "altitude" && parseMeter(beat.ja)) return <Meter key={i} beat={beat} />;
+          if ((recipe === "altitude" || recipe === "route") && parseMeter(beat.ja)) return <Meter key={i} beat={beat} />;
+          // A field report's stamp is its kicker (src/looks.tsx DateStamp): the theme's own kicker would sit in its place.
+          const stamped = recipe === "report" && shots.some((s) => s.label);
           return (
             <React.Fragment key={i}>
-              {kicker ? <KickerLine kicker={kicker} beat={beat} style={style} /> : null}
-              <Hook beat={beat} style={style} />
+              {kicker && !stamped ? <KickerLine kicker={kicker} beat={beat} style={style} /> : null}
+              <Hook beat={beat} style={style} strike={recipe === "myth"} />
             </React.Fragment>
           );
         }
         if (beat.kind === "line") {
+          if (recipe === "packing") return null;  // the lines are the checklist (src/looks.tsx Checklist)
           return (
             <React.Fragment key={i}>
               {recipe === "countdown" && beat.n ? <Numeral beat={beat} style={style} of={counted} /> : null}
