@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 32 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 33 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -52,6 +52,9 @@ function fakeStudio() {
     "POST /api/job/cancel": (q, b) => job(b.slug, "cancelled"),
     "GET /api/posts": () => [{ id: 1, slug: "fire-1107", network: "bluesky", status: "posted", at: "2026-11-10T19:00", url: "https://bsky.app/x" }],
     "POST /api/posts/plan": () => ({ id: 42 }),
+    "POST /api/posts/stop": (q, b) => (b.done ? { stopped: b.done.map((id) => ({ id, status: "dropped" })) }
+      : b.dryRun === false ? { job: { slug: "posts-stop", status: "running" } }
+      : { from: b.from, rows: [{ id: 7, network: "bluesky", how: "drop" }, { id: 8, network: "youtube", how: "youtube" }] }),
     "GET /api/connections": () => ({ bluesky: { name: "Bluesky", connected: true, account: "@test", canSchedule: false, error: null } }),
     "GET /api/connections/check": () => ({ at: "2026-11-18T20:00:00+09:00", counts: { ok: 1, warn: 0, bad: 1 }, networks: [
       { network: "youtube", name: "YouTube", via: "studio", account: "Test", state: "ok", checks: [{ id: "signin-main", ok: true, say: "Test: signed in.", fix: "", url: "" }] },
@@ -136,6 +139,7 @@ const CASES = {
   cancel_job: [{ slug: "fire-1107" }, "POST /api/job/cancel"],
   list_posts: [{ network: "bluesky" }, "GET /api/posts"],
   plan_post: [{ slug: "fire-1107", network: "bluesky", at: "2026-11-20T19:00+09:00" }, "POST /api/posts/plan"],
+  stop_bookings: [{ from: "2026-11-30" }, "POST /api/posts/stop"],
   list_accounts: [{}, "GET /api/connections"],
   check_connections: [{}, "GET /api/connections/check"],
   publish_reel: [{ slug: "fire-1107", network: "bluesky" }, "POST /api/publish"],
