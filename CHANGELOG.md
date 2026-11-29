@@ -4,6 +4,38 @@ All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](htt
 
 ## Unreleased
 
+## 0.34.0 (2026-11-29)
+
+Stop bookings is an MCP tool too, the words on screen repeat far less (line caps, a penalty for a fact already stated,
+skipped reels no longer counted), headline patterns read English as well as Japanese, and photo posts no longer stall
+on one still.
+
+### Changed
+- **Fewer repeated words on screen:** a line already seen twice around now (or a headline seen at all) is drawn only
+  when nothing else fits, and the penalty grows with use; a fact already stated around now (5組, 1,444m, 10km: any
+  number with its unit, `novelty.facts_of`) weighs less however it is worded; a line on a topic not said yet is
+  preferred by weight instead of by dropping the rest; a reel set aside (Skip) no longer counts as seen. On the 53
+  reels kept on 29 Nov, re-worded before rendering: 23 → 40 different lines, the top line in 21 → 8 reels, "5組"
+  stated 28 → 10 times.
+- 0.33.0's notes gave the old numbers for two settings: a reel nobody booked yet weighs 0.6 (not 0.35) and the clip
+  penalty is 0.05·ln(1 + exposure) (not 0.03).
+
+### Added
+- **MCP `stop_bookings`:** what Posting › Stop bookings does, for an agent: a dry run from a day on (each booking with
+  how it would be taken back), `confirm: true` to stop them (the "posts-stop" job), `done` to mark by-hand ones.
+  `list_reels` rows carry each reel's freshness (0-100), what is already seen and its headline pattern.
+- **Headline patterns in English too:** the pattern a headline follows (question, number, warning, confession, POV,
+  ...) is read from English headlines as well as Japanese ones, and an English opening is compared by its first three
+  words, so a project outside Japan gets its headline mix balanced too.
+
+### Fixed
+- **Photo posts no longer stall:** drawing every still in one long-lived browser hung on the fourth (twice on 29 Nov,
+  out of reach of Remotion's timeout and of closing the browser), holding batches of 10 at 3/10 for an hour and the
+  studio's restart with them. Each still is now drawn by a child process under a 4-minute limit (`STILL_LIMIT_MS`); a
+  child past it is killed with its browser and the still listed as failed. The next batch of 10 drew in 1.9 minutes.
+- The Python tests no longer read the studio's own Runs-by-itself settings or what its reels have used: each test
+  starts from the default settings and an empty novelty ledger (two tests failed only on a busy live studio).
+
 ## 0.33.0 (2026-11-29)
 
 Fewer repeats, by the numbers: one ledger of what every reel puts in front of people (clips, music, headline pattern,

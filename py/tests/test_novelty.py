@@ -134,3 +134,38 @@ def test_a_rerender_keeps_its_track_unless_the_track_is_worn(monkeypatch):
                           bookings=[booking(f"w{i}", NOW.isoformat()) for i in range(4)], now=NOW)
     monkeypatch.setattr(novelty, "ledger", lambda **kw: worn)
     assert sound.choose_music({"slug": "office-x", "theme": "office"}, 12)["id"] != "t0"
+
+
+@pytest.mark.parametrize("en,fam", [
+    ("Why is everyone working from a mountain?", "question"),
+    ("3 things nobody tells you about winter camping", "number"),
+    ("Before you come: bring your own food", "warning"),
+    ("Honestly, it gets dark here.", "confession"),
+    ("No shops. Fibre at 1,444 m.", "absence"),
+    ("POV: your desk today", "pov"),
+    ("Work in the mountains, even in winter.", "statement"),
+])
+def test_family_reads_english_headlines_too(en, fam):
+    # Lazycow is used anywhere: an English headline mix is balanced as well (29 Nov 2026).
+    assert novelty.family(en) == fam
+
+
+def test_opener_is_the_first_words_in_english_and_characters_in_japanese():
+    assert novelty.opener("Why is everyone working from a mountain?") == "why is everyone"
+    assert novelty.opener("不便だからこそ、景色がいい。") == "不便だからこ"
+
+
+def test_a_skipped_reel_is_never_seen_so_it_does_not_count():
+    projects = [reel("kept", ["k.mp4"], made=NOW.isoformat()), reel("set-aside", ["k.mp4"], made=NOW.isoformat())]
+    bookings = [{"slug": "set-aside", "network": "all", "status": "skipped", "at": NOW.isoformat()}]
+    led = novelty.ledger(projects=projects, bookings=bookings, now=NOW)
+    assert led.exposure("clip", "k.mp4") == pytest.approx(novelty.DRAFT_WEIGHT) and "set-aside" not in led.uses
+
+
+def test_facts_are_numbers_with_their_unit_whatever_the_words():
+    assert novelty.facts_of("1晩5組で、もう満員です。") == {"5組"}
+    assert novelty.facts_of("実は、1晩5組まで。") == {"5組"}
+    assert novelty.facts_of("標高1,444m、100Mbpsの光回線。") == {"1,444m", "100mbps"}
+    assert novelty.facts_of("車で来て、車で寝る。") == set()
+    led = novelty.ledger(projects=[reel("a", ["x.mp4"], hook="1晩5組で、もう満員です。")], bookings=[booking("a", NOW.isoformat())], now=NOW)
+    assert led.exposure("fact", "5組") == pytest.approx(1.0)

@@ -159,6 +159,7 @@ function slimReel(r) {
     slug: r.slug, title: r.title, theme: r.theme, status: r.status, house: !!r.house, rendered: !!r.rendered,
     seconds: r.seconds, clips: r.clips, faces: r.faces, consent: r.consent, blurFaces: r.blurFaces,
     music: r.music, channels: r.channels, notes: r.notes || undefined,
+    fresh: r.fresh ?? undefined, freshParts: r.freshParts || undefined, headlinePattern: r.family || undefined,
     updated: r.updated ? new Date(r.updated * 1000).toISOString() : null, job: slimJob(r.job),
   };
 }
@@ -246,7 +247,7 @@ const TOOLS = [
   {
     name: "list_reels",
     title: "List reels",
-    description: "List the reels in the open project, newest first, with their review status (draft = not made yet, rendered = waiting for a person to review, approved = ready to post, rejected, reroll = asked to be remade), length, music, faces/consent and any render job in progress. Filter by status or theme.",
+    description: "List the reels in the open project, newest first, with their review status (draft = not made yet, rendered = waiting for a person to review, approved = ready to post, rejected, reroll = asked to be remade), length, music, faces/consent, freshness (0-100: how new the reel is next to the reels people see around it, with what is already seen: clips, music, headline pattern, lines, caption) and any render job in progress. Filter by status or theme.",
     inputSchema: {
       type: "object",
       properties: {
@@ -461,6 +462,41 @@ const TOOLS = [
       const total = rows.length;
       rows = rows.slice(0, a.limit || 50);
       return reply(`${total} post${total === 1 ? "" : "s"} match${rows.length < total ? ` (showing ${rows.length})` : ""}.`, scrub(rows));
+    },
+  },
+  {
+    name: "stop_bookings",
+    title: "Stop bookings from a day on",
+    description: "Take back every booking from a day on (YYYY-MM-DD, audience time zone), on all or some networks. Without confirm it is a dry run: each booking with how it would be taken back (removed here for what the studio sends itself; YouTube Shorts made private with no publish time, never deleted; Facebook bookings deleted there; X and TikTok taken off in your Chrome; others listed as by-hand steps). With confirm: true it starts the stop job (follow it with job_status slug \"posts-stop\"). After removing a by-hand booking on the network, pass its ids as done to mark it stopped. Turn off booking by itself first, or it books them again.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        from: { type: "string", pattern: DATE, description: "The first day to stop, YYYY-MM-DD." },
+        networks: { type: "array", items: { type: "string", pattern: NETWORK }, maxItems: 30, description: "Only these networks (all when left out)." },
+        confirm: { type: "boolean", default: false, description: "true: stop them now. false: only list what would happen." },
+        done: { type: "array", items: { type: "integer", minimum: 1 }, maxItems: 500, description: "Ids of by-hand bookings already removed on the network: marked stopped." },
+      },
+      required: ["from"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Stop bookings from a day on", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    async run(a) {
+      const base = { from: a.from, ...(a.networks?.length ? { networks: a.networks } : {}) };
+      if (a.done?.length) {
+        const r = await studio("POST", "/api/posts/stop", { ...base, done: a.done });
+        const ok = (r.stopped || []).filter((x) => !x.error).length;
+        return reply(`${ok} of ${a.done.length} by-hand booking${a.done.length === 1 ? "" : "s"} marked stopped.`, r);
+      }
+      if (!a.confirm) {
+        const r = await studio("POST", "/api/posts/stop", { ...base, dryRun: true });
+        const rows = r.rows || [];
+        const by = {};
+        for (const x of rows) by[x.how] = (by[x.how] || 0) + 1;
+        const say = Object.entries(by).map(([k, v]) => `${v} ${k}`).join(", ") || "nothing";
+        return reply(`${rows.length} booking${rows.length === 1 ? "" : "s"} from ${a.from}: ${say}. Nothing was changed; call again with confirm: true to stop them.`, scrub(r));
+      }
+      const r = await studio("POST", "/api/posts/stop", { ...base, dryRun: false });
+      return reply(`Stopping the bookings from ${a.from}: follow job_status with slug "posts-stop".`, scrub(r));
     },
   },
   {

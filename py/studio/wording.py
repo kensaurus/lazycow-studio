@@ -44,10 +44,10 @@ TOPICS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "view": (("景色", "尾根", "標高", "民家", "建物", "眺め", "1,444m", "山奥"), ("mountain", "ridge", "aerial", "drone", "view", "forest", "road")),
     "fire": (("火", "キッチン", "レストラン", "店員", "お店", "買い物", "コンビニ", "食料"), ("fire", "pizza", "oven", "ember", "flame", "cook", "food")),
     "car": (("車で", "駐車場", "走り", "台まで", "車は", "車中泊"), ("car", "van", "parking", "vehicle")),
-    "field": (("区画", "草原", "張れる", "テント", "5組", "組まで"), ("field", "tent", "grass", "meadow", "pitch")),
+    "field": (("区画", "草原", "張れる", "張る", "テント", "5組", "組まで"), ("field", "tent", "grass", "meadow", "pitch")),
     "warm": (("氷点下", "こたつ", "ぬくもり", "ラウンジ", "寒い", "冷え", "冬"), ("lounge", "inside", "snow", "winter", "room", "kotatsu")),
     "night": (("夜", "星", "照明", "灯り", "暗い", "暗く", "日が落ち", "ライト"), ("night", "dusk", "dark", "star", "evening")),
-    "loud": (("騒げる", "笑い声", "お隣"), ("group", "party", "people", "music")),
+    "loud": (("騒げる", "笑い声", "お隣", "話し声", "にぎやか"), ("group", "party", "people", "music")),
     "people": (("つながり", "東京"), ("people", "group", "friends", "table")),
     "autumn": (("紅葉",), ("autumn", "leaves", "orange")),
     "sleep": (("寝る", "寝床"), ("tent", "car", "van", "bed")),
@@ -164,6 +164,8 @@ def _recent_lines(skip: str | None = None, n: int = 8) -> list[str]:
 
 
 WINDOW_DAYS = 14
+LINE_CAP = 2.0   # exposure (studio.novelty) at which a line waits for the others
+HOOK_SEEN = 0.5  # a headline this exposed around now is not used again
 
 
 def booked_near(slug: str, days: int = WINDOW_DAYS) -> set[str]:
@@ -447,7 +449,18 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
             return 0.0
         k = _key(row["ja"])
         w = 1.0 / (1 + used.get(k, {}).get("reels", 0)) ** 0.5  # a gentle push towards lines used less overall
-        w /= 1 + led.exposure("line", k)  # and much harder towards lines not seen around now
+        seen = led.exposure("line", k)
+        w /= 1 + seen  # and much harder towards lines not seen around now
+        # Caps (29 Nov 2026 judge: one line in 21 of 53 regenerated reels, the same headline in 4): a line already seen
+        # LINE_CAP times around now, or a headline seen at all, is drawn only when nothing else fits; a fact already
+        # stated around now (5組, 1,444m, 10km) weighs less however it is worded.
+        # The penalty grows with use (0.02 at the cap, 0.0004 at twice it): among lines that are all past the cap, the
+        # most used still loses (a line that fits every theme otherwise kept winning: 16 of 53 on 29 Nov).
+        if seen >= LINE_CAP or (row["kind"] == "hook" and seen >= HOOK_SEEN):
+            w *= 0.02 ** max(1.0, seen / LINE_CAP)
+        stated = [led.exposure("fact", f) for f in novelty.facts_of(row["ja"])]
+        if stated:
+            w *= (1 + max(stated)) ** -0.8
         if row["kind"] == "hook":
             w *= led.family_weight(row["ja"], present) * fam_mean / fam_n.get(novelty.family(row["ja"]), 1)
             if led.exposure("opener", novelty.opener(row["ja"])) >= 1.0:
@@ -468,8 +481,9 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
         cands = [(r, weight(r, slot) * (0.15 if set(r["topics"]) & said else 1.0)) for r in pool if _key(r["ja"]) not in taken
                  and not any(_key(r["ja"]) in t or t in _key(r["ja"]) for t in taken)]  # no line inside the headline; one line per topic
         cands = [(r, w) for r, w in cands if w > 0]
-        new_topic = [(r, w) for r, w in cands if not set(r["topics"]) & said]
-        cands = new_topic or cands  # a line on a topic not said yet, whenever there is one
+        # A line on a topic not said yet is preferred by its weight (x0.15 above for one that repeats a topic), not by
+        # dropping every other line: the hard filter left a few broad lines in every pool, and one of them took 16 of 53
+        # reels (29 Nov 2026).
         if not cands:
             return None
         return rng.choices([r for r, _ in cands], weights=[w for _, w in cands], k=1)[0]

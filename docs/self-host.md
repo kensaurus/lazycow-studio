@@ -314,6 +314,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_RESEARCH_DAILY_CAP` | Live Firecrawl requests per day (default 60). |
 | `STUDIO_PERF_STEER` | `1` or `0`: whether new reels use what worked; wins over Settings. |
 | `CHROME_PATH` | Google Chrome for recording the docs GIFs. |
+| `STILL_LIMIT_MS` | Photo posts: milliseconds one still may take before it is listed as failed and a fresh browser draws the rest (default 240000). |
 
 ## Licences
 
