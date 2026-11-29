@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -39,7 +39,7 @@
     },
     {
       "name": "list_reels",
-      "description": "List the reels in the open project, newest first, with their review status (draft = not made yet, rendered = waiting for a person to review, approved = ready to post, rejected, reroll = asked to be remade), length, music, faces/consent and any render job in progress. Filter by status or theme."
+      "description": "List the reels in the open project, newest first, with their review status (draft = not made yet, rendered = waiting for a person to review, approved = ready to post, rejected, reroll = asked to be remade), length, music, faces/consent, freshness (0-100: how new the reel is next to the reels people see around it, with what is already seen: clips, music, headline pattern, lines, caption) and any render job in progress. Filter by status or theme."
     },
     {
       "name": "reel_details",
@@ -76,6 +76,10 @@
     {
       "name": "list_posts",
       "description": "The posting log: every planned reminder, queued, scheduled, posted, failed or dropped post, newest first, with network, time and link. Filter by reel, network or status."
+    },
+    {
+      "name": "stop_bookings",
+      "description": "Take back every booking from a day on (YYYY-MM-DD, audience time zone), on all or some networks. Without confirm it is a dry run: each booking with how it would be taken back (removed here for what the studio sends itself; YouTube Shorts made private with no publish time, never deleted; Facebook bookings deleted there; X and TikTok taken off in your Chrome; others listed as by-hand steps). With confirm: true it starts the stop job (follow it with job_status slug \"posts-stop\"). After removing a by-hand booking on the network, pass its ids as done to mark it stopped. Turn off booking by itself first, or it books them again."
     },
     {
       "name": "plan_post",

@@ -59,16 +59,61 @@ FAMILIES: list[tuple[str, re.Pattern]] = [
 ]
 
 
+# The same patterns for headlines written in English (or another language in Latin letters): a project anywhere gets
+# its headline mix balanced too, not only a Japanese one.
+EN_FAMILIES: list[tuple[str, re.Pattern]] = [
+    ("myth", re.compile(r"^(actually|turns out)\b|\bmyth\b|\bisn'?t what you think", re.I)),
+    ("question", re.compile(r"\?|^(what|why|how|where|when|who|which|can|could|is|are|do|does|would|should)\b", re.I)),
+    ("pov", re.compile(r"^(pov|you|your|imagine|if you)\b", re.I)),
+    ("number", re.compile(r"^\d+\s*(things|ways|reasons|tips|places|days|nights|steps|minutes|hours|of)\b|^\d[\d,.]*\s?(m|km|%|mbps)\b", re.I)),
+    ("checklist", re.compile(r"^(what to (bring|pack)|packing list|checklist|bring:|pack:)", re.I)),
+    ("list", re.compile(r"\b(top \d+|best|ranking|list of)\b", re.I)),
+    ("warning", re.compile(r"^(before you|don'?t|do not|never|stop|watch out|warning)\b", re.I)),
+    ("confession", re.compile(r"^(honestly|truth is|to be honest|i didn'?t|we didn'?t|confession)\b", re.I)),
+    ("absence", re.compile(r"^no [a-z]+[.,]|\bno (shops|lights|wifi|signal|crowds)\b", re.I)),
+    ("contrast", re.compile(r"\b(instead of|not .+, but|but|yet|versus|vs\.?|the opposite of)\b", re.I)),
+    ("time", re.compile(r"^(morning|night|tonight|today|at (dawn|dusk|\d))\b|^\d{1,2}(:\d\d)?\s?(am|pm)\b", re.I)),
+    ("imperative", re.compile(r"^(come|try|see|meet|bring|book|save|watch|look)\b", re.I)),
+    ("definition", re.compile(r"\b(what is|what's) (a|an|the)\b|\bmeans\b|\bdefined\b", re.I)),
+]
+_CJK = re.compile(r"[぀-ヿ㐀-鿿가-힯]")
+
+
 def family(ja: str) -> str:
-    text = (ja or "").replace("\n", "").strip()
-    for name, rx in FAMILIES:
+    text = (ja or "").replace("\n", " ").strip()
+    if _CJK.search(text):
+        text = text.replace(" ", "")
+        rules = FAMILIES
+    else:
+        rules = EN_FAMILIES
+    for name, rx in rules:
         if rx.search(text):
             return name
     return "statement"
 
 
+# Facts a line states, as numbers with their unit (1,444m, 5組, 5台, 10km, 100Mbps, 22:00) or any number: two reels
+# that both say "five groups a night" repeat themselves even in different words (29 Nov: 13 of 53 headlines said 5組/5台).
+_FACT = re.compile(r"([0-9０-９][0-9０-９,，.:]*)\s*(Mbps|km|m|組|台|名|人|時|分|℃|%|円)?", re.I)
+
+
+def facts_of(text: str) -> set[str]:
+    """The numbers a line states, with their unit; a bare number shorter than 3 characters ("1晩") is not a fact."""
+    t = re.sub(r"\s+", "", text or "").replace("，", ",")
+    out = set()
+    for n, u in _FACT.findall(t):
+        n = n.strip(",.:")
+        if n and (u or len(n) >= 3):
+            out.add((n + (u or "")).lower())
+    return out
+
+
 def opener(ja: str, n: int = 6) -> str:
-    return re.sub(r"\s+", "", (ja or ""))[:n]
+    """The opening a viewer reads first: n characters in Japanese (no spaces), the first three words elsewhere."""
+    text = (ja or "").strip()
+    if _CJK.search(text):
+        return re.sub(r"\s+", "", text)[:n]
+    return " ".join(re.findall(r"[\w']+", text.lower())[:3])
 
 
 def _key(ja: str) -> str:
@@ -136,6 +181,7 @@ def uses(project: dict) -> dict[str, list[str]]:
         "style": [str(project.get("style") or "")] if project.get("style") else [],
         "recipe": [str(project.get("recipe"))] if project.get("recipe") else [],
         "shape": [str((project.get("posts") or {}).get("shape") or "stack")],
+        "fact": sorted({f for b in beats if b.get("kind") in ("hook", "line") for f in facts_of(b.get("ja", ""))}),
     }
     return out
 
@@ -152,6 +198,9 @@ class Ledger:
         self.captions: list[tuple[str, float, frozenset]] = []
         self.uses: dict[str, dict] = {}
         rows: dict[str, list[datetime]] = {}
+        # A reel set aside from posting (Skip: network "all", status "skipped") is never seen: it does not count. On
+        # 29 Nov, 144 of 366 reels were skipped or dropped and still weighed as drafts, so new reels looked worn.
+        unseen = {b["slug"] for b in bookings if b.get("network") == "all" and b.get("status") == "skipped"}
         for b in bookings:
             if b.get("status") in SHOWN and b.get("network") != "all":
                 t = _parse(b.get("at"))
@@ -159,7 +208,7 @@ class Ledger:
                     rows.setdefault(b["slug"], []).append(t)
         for p in projects:
             slug = p.get("slug")
-            if not slug or slug == skip:
+            if not slug or slug == skip or (slug in unseen and slug not in rows):
                 continue
             times = rows.get(slug)
             if times:

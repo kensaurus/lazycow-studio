@@ -617,7 +617,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
         def rank(p: dict) -> float:
             # Match first; small nudges, never a hard tier, so one recent clip cannot win every theme:
             # newer footage +0.02, the theme's season / tag +0.04, how good it looks (LAION aesthetic, 1-10) up to
-            # +-0.02, minus how worn it is: 0.03 x ln(1 + exposure) for the reels seen around now (studio.novelty,
+            # +-0.02, minus how worn it is: novelty.LAMBDA["clip"] (0.05) x ln(1 + exposure) for the reels seen around now (studio.novelty,
             # half-life 14 days) and 0.01 per reel that ever used it. Before 29 Nov: -0.06 per reel ever, top 4
             # drawn at 0.03, and one clip ended up in 14 of the 61 reels booked from 30 Nov.
             key = Path(p["file"]).name.lower()

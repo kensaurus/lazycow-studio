@@ -47,6 +47,23 @@ def _default_live_settings(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(live, "SETTINGS_FILE", tmp_path_factory.mktemp("live") / "autopost.json")
 
 
+@pytest.fixture(autouse=True)
+def _empty_novelty_ledger(monkeypatch):
+    """No test reads what the studio's own reels and bookings have used (studio.novelty): a draw's weights moved every
+    time a reel was made, and on 29 Nov a wording test failed only while a batch was being re-worded. A test gets an
+    empty ledger unless it passes its own projects and bookings (or patches novelty.ledger itself)."""
+    from studio import novelty
+
+    real = novelty.ledger
+
+    def ledger(skip=None, now=None, projects=None, bookings=None):
+        if projects is None and bookings is None:
+            projects, bookings = [], []
+        return real(skip=skip, now=now, projects=projects, bookings=bookings)
+
+    monkeypatch.setattr(novelty, "ledger", ledger)
+
+
 def pytest_collection_modifyitems(config, items):
     """A test marked `ranch` reads the owner's own ranch files (the ranch overlay: shared/reels.json, shared/ranch/*.json,
     words, house reels). A public clone has none, so it is skipped there with the reason; in the owner's checkout every one runs."""
