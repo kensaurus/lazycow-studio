@@ -352,17 +352,21 @@ def stop_how(row: dict) -> str:
     return "by-hand"
 
 
-def stop_rows(since: str, networks: list[str] | None = None, now: datetime | None = None) -> list[dict]:
+def stop_rows(since: str, networks: list[str] | None = None, now: datetime | None = None, slugs: list[str] | None = None) -> list[dict]:
     """Every booking from `since` on that has not gone out (planned, queued, failed, scheduled), oldest first, each with
-    how it is taken back (stop_how) and, for by-hand ones, the link and the steps."""
+    how it is taken back (stop_how) and, for by-hand ones, the link and the steps. slugs: only these reels' bookings
+    ("story-" or not), e.g. a reel found to show the wrong place after it was booked."""
     start = stop_start(since, now)
     nets = set(networks or [])
+    only = {str(s).removeprefix("story-") for s in slugs or []}
     unknown = nets - set(NETWORKS)
     if unknown:
         raise ValueError(f"networks: one of {', '.join(NETWORKS)} (not {', '.join(sorted(unknown))})")
     out = []
     for r in posts():
         if r["network"] == "all" or r["status"] not in STOP_OWN + ("scheduled",) or (nets and r["network"] not in nets):
+            continue
+        if only and str(r["slug"]).removeprefix("story-") not in only:
             continue
         when = aware(r["at"])
         if not when or when < start:
@@ -403,7 +407,7 @@ def stopped(post_id: int, since: str, how: str = "removed by hand") -> dict:
     return {"id": post_id, "status": "dropped"}
 
 
-def stop_from(since: str, networks: list[str] | None = None, dry_run: bool = True, on_step=None) -> dict:
+def stop_from(since: str, networks: list[str] | None = None, dry_run: bool = True, on_step=None, slugs: list[str] | None = None) -> dict:
     """Stop every booking from `since` on. dry_run: only says what would happen, per row and in counts by how.
     A real run takes back what the studio can itself, one row at a time (a failure is kept on its row and the rest go on):
       drop      the studio's own rows (planned, queued, failed) are removed, as drop() does (a photo Story through
@@ -413,7 +417,7 @@ def stop_from(since: str, networks: list[str] | None = None, dry_run: bool = Tru
       facebook  publish.unbook (deleted on Facebook, the row "dropped").
     helper rows (X, TikTok) are left for the server's Chrome helper queue, which calls stopped() after each one;
     by-hand rows are left as they are until the person says each is done there (stopped())."""
-    rows = stop_rows(since, networks)
+    rows = stop_rows(since, networks, slugs=slugs)
     counts: dict[str, int] = {}
     for r in rows:
         counts[r["how"]] = counts.get(r["how"], 0) + 1

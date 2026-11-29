@@ -4,6 +4,19 @@ All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](htt
 
 ## Unreleased
 
+## 0.35.2 (2026-11-29)
+
+### Fixed
+- **YouTube stop reported false failures:** after a Short is taken off its schedule, YouTube can show the old publish
+  time for a while; the stop now reads again (after 0, 3, 10 and 30 s) before calling it a failure. On 29 Nov all 10
+  "kept private with publish time" were cleared a minute later.
+
+### Added
+- **Stop one reel's bookings:** `POST /api/posts/stop` and the MCP tool `stop_bookings` take `slugs` (only these reels'
+  bookings), and the CLI `posts stop --slugs a,b`. For a reel found to be wrong after it was booked: on 29 Nov, reels
+  showing a town tyre shop, a hot spring and a shrine as the ranch (footage imported from Google Photos has no
+  location, so the import folder was trusted as the ranch).
+
 ## 0.35.1 (2026-11-29)
 
 ### Fixed
