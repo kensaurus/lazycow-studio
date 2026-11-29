@@ -29,7 +29,7 @@ from studio.guard import assert_copy
 from studio.ingest import is_output
 from studio.remotion import _loud, _remotion
 from studio.staging import mark_kind, number_lines, portrait_shots, shot_marks, staging
-from studio.shot import is_360, render_shot
+from studio.shot import BLUR_VERSION, is_360, render_shot
 from studio.sphere import move_for
 from studio.verify import verify_master
 
@@ -331,7 +331,7 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
             out = mezz / f"{i:02d}_{tag}.mp4"
             stale = not out.exists() or out.stat().st_mtime < Path(__file__).with_name("shot.py").stat().st_mtime
             stamp = out.with_suffix(".key")
-            mark = f"{key}|{pick['start']}|blur={int(bool(reel.get('blurFaces')))}|move={move}"
+            mark = f"{key}|{pick['start']}|blur={BLUR_VERSION if reel.get('blurFaces') else 0}|move={move}"
             if enh:
                 mark += f"|ai={enh.get('tool')}:{enh['file']}:{enh.get('start', 0.0)}:{enh.get('speed', 1.0)}"
             if color:

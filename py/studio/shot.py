@@ -188,24 +188,27 @@ def is_360(src: Path) -> bool:
     return sphere.is_equirect(w, h, src)
 
 
-_DET = None
+_DET: dict = {}  # (score threshold) -> detector
 
 
-def _face_boxes(image) -> list[tuple[int, int, int, int]]:
-    """Face rectangles in full-frame pixels. Empty when the model is missing or nobody is there."""
-    global _DET
+def _face_boxes(image, width: int = 640, score: float = 0.75) -> list[tuple[int, int, int, int]]:
+    """Face rectangles in full-frame pixels. Empty when the model is missing or nobody is there.
+    width / score: the size the frame is read at and the confidence a face needs. Framing reads 640 px at 0.75; blurring
+    reads 1280 px at 0.5 (BLUR_DETECT), where missing a face is worse than blurring a shadow: on 29 Nov 2026 two people
+    setting up a tent, faces about 60 px in a 1920 px frame, were not found at 640 px at all."""
     model = DATA / "bin" / "face_detection_yunet_2023mar.onnx"
     if not model.exists():
         return []
     h, w = image.shape[:2]
-    dw = 640
+    dw = min(width, w - w % 2)
     dh = max(2, int(round(h * dw / w)))
     dh -= dh % 2 or 0
     small = cv2.resize(image, (dw, max(2, dh)))
-    if _DET is None:
-        _DET = cv2.FaceDetectorYN.create(str(model), "", (small.shape[1], small.shape[0]), 0.75)
-    _DET.setInputSize((small.shape[1], small.shape[0]))
-    _, found = _DET.detect(small)
+    det = _DET.get(score)
+    if det is None:
+        det = _DET[score] = cv2.FaceDetectorYN.create(str(model), "", (small.shape[1], small.shape[0]), score)
+    det.setInputSize((small.shape[1], small.shape[0]))
+    _, found = det.detect(small)
     if found is None:
         return []
     sx, sy = w / small.shape[1], h / small.shape[0]
@@ -217,22 +220,102 @@ def _face_boxes(image) -> list[tuple[int, int, int, int]]:
         x -= x % 2
         y -= y % 2
         x, y = max(0, x), max(0, y)
-        if bw >= 16 and bh >= 16 and x + bw <= w and y + bh <= h:
+        bw, bh = min(bw, w - x), min(bh, h - y)
+        bw -= bw % 2
+        bh -= bh % 2
+        if bw >= 12 and bh >= 12:
             boxes.append((x, y, bw, bh))
     return boxes
 
 
 def blur_graph(boxes: list[tuple[int, int, int, int]], label: str = "0:v") -> tuple[str, str]:
-    """Blur each face on `label`. Returns the filter piece and the label it leaves."""
+    """Blur each face on `label`. Returns the filter piece and the label it leaves.
+    The radius grows with the box (a sixth of its short side, three passes): on 29 Nov 2026 a fixed radius of 6 left a
+    face recognisable at 1080 px. ffmpeg needs a radius under half the plane, and chroma is half size."""
     parts = []
     current = label
     for i, (x, y, bw, bh) in enumerate(boxes):
+        luma = max(4, min(min(bw, bh) // 6, min(bw, bh) // 2 - 1))
+        chroma = max(1, min(luma // 2, min(bw, bh) // 4 - 1))
         parts.append(f"[{current}]split[keep{i}][cut{i}]")
-        # A small face crop rejects a large blur radius, so the radius stays under 8.
-        parts.append(f"[cut{i}]crop={bw}:{bh}:{x}:{y},boxblur=6:1[face{i}]")
+        parts.append(f"[cut{i}]crop={bw}:{bh}:{x}:{y},boxblur=luma_radius={luma}:luma_power=3:chroma_radius={chroma}:chroma_power=3[face{i}]")
         parts.append(f"[keep{i}][face{i}]overlay={x}:{y}[b{i}]")
         current = f"b{i}"
     return ";".join(parts), current
+
+
+# Faces through a whole shot (29 Nov 2026: the boxes came from one frame, so a person who moved walked out of the blur,
+# and the box was tight to the face, so a chin, glasses and a smile showed). Frames are sampled across the shot, each
+# box is grown on every side, and boxes that overlap are joined.
+BLUR_VERSION = 3               # in shot cache keys: shots blurred an older way (1: one frame at 640 px, radius 6) are drawn again
+BLUR_DETECT = (1280, 0.5)    # width / score faces are looked for at when they are blurred (_face_boxes)
+FACE_SAMPLES = 10            # frames checked per shot (at most one a second)
+FACE_PAD = (0.5, 0.6)        # share of a box's width / height added on each side
+FACE_MAX_BOXES = 12          # past this the joined boxes are joined again into fewer, larger ones
+
+
+def pad_box(box: tuple[int, int, int, int], w: int, h: int, pad: tuple[float, float] = FACE_PAD) -> tuple[int, int, int, int]:
+    x, y, bw, bh = box
+    px, py = int(bw * pad[0]), int(bh * pad[1])
+    x0, y0 = max(0, x - px), max(0, y - py)
+    x1, y1 = min(w, x + bw + px), min(h, y + bh + py)
+    x0 -= x0 % 2
+    y0 -= y0 % 2
+    nw, nh = x1 - x0, y1 - y0
+    return x0, y0, nw - nw % 2, nh - nh % 2
+
+
+def join_boxes(boxes: list[tuple[int, int, int, int]]) -> list[tuple[int, int, int, int]]:
+    """Boxes that overlap or touch become their bounding box, until none do."""
+    out = [list(b) for b in boxes]
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(out)):
+            for j in range(i + 1, len(out)):
+                a, b = out[i], out[j]
+                if a[0] <= b[0] + b[2] and b[0] <= a[0] + a[2] and a[1] <= b[1] + b[3] and b[1] <= a[1] + a[3]:
+                    x0, y0 = min(a[0], b[0]), min(a[1], b[1])
+                    x1, y1 = max(a[0] + a[2], b[0] + b[2]), max(a[1] + a[3], b[1] + b[3])
+                    out[i] = [x0, y0, x1 - x0, y1 - y0]
+                    out.pop(j)
+                    changed = True
+                    break
+            if changed:
+                break
+    return [tuple(b) for b in out]
+
+
+def faces_through(src: Path, start: float, seconds: float, first: list | None, w: int, h: int, frame_at=None) -> list:
+    """Every face seen in the shot (src from `start` for `seconds`), padded and joined, in full-frame pixels.
+    `first`: the boxes measure() already found. frame_at(t) -> image (a test passes its own)."""
+    frame_at = frame_at or (lambda t: _frame(src, t))
+    n = max(1, min(FACE_SAMPLES, int(seconds) + 1))
+    found = list(first or [])
+    for k in range(n):
+        try:
+            image = frame_at(start + seconds * (k + 0.5) / n)
+        except Exception:  # noqa: BLE001 - a frame that will not decode: the others still count
+            continue
+        if image is not None:
+            found += _face_boxes(image, *BLUR_DETECT)
+    boxes = join_boxes([pad_box(b, w, h) for b in found])
+    while len(boxes) > FACE_MAX_BOXES:
+        boxes = join_boxes([pad_box(b, w, h, (0.25, 0.25)) for b in boxes])
+    return boxes
+
+
+def _frame(src: Path, t: float):
+    """One decoded frame at display orientation (as measure() reads it)."""
+    dest = DATA / "keyframes" / f"_face_{os.getpid()}_{uuid4().hex[:8]}.png"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    pre = hdr_prefix(src)
+    vf = ["-vf", pre.rstrip(",")] if pre else []
+    try:
+        _run([str(ffmpeg_bin()), "-y", *seek_input(src, t), "-frames:v", "1", *vf, "-update", "1", str(dest)], 180)
+        return cv2.imread(str(dest))
+    finally:
+        dest.unlink(missing_ok=True)
 
 
 def measure(src: Path, t: float) -> Measure:
@@ -656,6 +739,10 @@ def _make_shot(
     if photo:
         src, start, speed, keep_audio = flat_photo(src), 0.0, 1.0, False
     m = measure(src, start + (0.0 if photo else 0.3))
+    if blur and m.faces is not None:
+        # Every face through the shot, padded (faces_through); a still keeps its own boxes, padded.
+        m.faces = (join_boxes([pad_box(f, m.width, m.height) for f in m.faces]) if photo
+                   else faces_through(src, start, seconds * speed, m.faces, m.width, m.height))
     if sphere.is_equirect(m.width, m.height, original):
         pair = None if photo else sphere.pair_of(original)  # one lens per file: stitched from both
         rough = False if pair else (src.name.startswith("stitch_") if photo else sphere.layout(src) == "dfisheye")
