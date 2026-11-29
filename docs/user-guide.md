@@ -406,7 +406,20 @@ right: a photo or one of the icons), `thermo` (value, unit?, label?, compare?, m
 right: value and words, vs?), `clock` (hours: 3-6 of `{at: "07:00", ja, en}`), `bars` (2-5 of `{value, ja, en, shown?}`,
 unit?), `icons` (3-6 of `{icon, ja, en}`: tent, car, kotatsu, laptop, wifi, shower, fire, star, snowflake, mountain,
 mug, sun, moon, toilet, dumbbell, parking), `steps` (2-4), `quote` (by?) and `end` (src, lines? up to 3, mascot?).
+Seven more: `capacity` (value of `of` 1-12 slots fill with a drawn icon?, unit?, source?), `elevation` (value, unit?,
+base?, from?, to?, source?: a line climbs to the height), `plan` (1-6 pins `{ja, en, x?, y?}` on a drawn site plan, a
+numbered key under it), `myth` (myth and fact, each `{ja, en}`: the myth struck through, the fact stamped), `type` (one
+big phrase, up to 3 lines), `report` (src: the picture full screen with the date it was shot and 朝 昼 夕 夜 from the
+library; tod? and stamp? override them) and `inout` (left and right, each `{ja, en, icon | src, items?}` with up to 3
+short lines). Their numbers are held to the cited facts like every other scene's.
 A whole explainer runs 15 to 60 seconds with 3 to 12 scenes.
+
+**The look.** `"skin"` picks one of seven visual styles: `paper` (hand drawn on paper, the first one), `contour`
+(topographic lines), `blueprint` (white lines on a blue grid), `chalk` (a slate board), `riso` (two-ink print),
+`signboard` (a station sign) and `cutout` (torn paper on the script's accent colour). Each has its own colours, page,
+type, line weight and the way a scene comes in, and treats the cover's title its own way. Leave `skin` out (or choose
+**Auto** in the Storyboard's Look row) and the studio picks the style people have seen least in the explainers around
+now, then keeps it for that explainer, so a new render looks the same and explainers posted the same weeks differ.
 
 To add many at once, put the script files in one folder and use **Add a folder of scripts** on the page, or run
 `python -m studio explainer add <folder> --queue http://127.0.0.1:4317`: each script that passes becomes a draft and

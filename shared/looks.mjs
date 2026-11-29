@@ -4,7 +4,8 @@
  *          so node tests can check them without a renderer.
  * OVERVIEW: parseMeter splits the altitude line into label, number and unit; splitGroups pairs shots
  *           for the split look; opensShown and headlineAlpha say how the headline stands on the first frame
- *           and comes back under the loop ending.
+ *           and comes back under the loop ending. strikeAt, quizReveal, checklistAt, routePoints and routePath time
+ *           and draw the genre recipes (myth, quiz, packing, route).
  * DEPENDENCIES: shared/looks.json
  * USAGE: import { LOOKS, RECIPES, parseMeter, splitGroups } from "../shared/looks.mjs"
  * NOTES: py/studio/staging.py reads the same JSON.
@@ -72,4 +73,101 @@ export function headlineAlpha(beat, frame, fps, { inSec = 0.5, outSec = 0.35, ta
   let alpha = live ? Math.min(inT, outT) : 0;
   if (shown && tail && tail.to - 1 > tail.from && frame >= tail.from) alpha = Math.max(alpha, clamp((frame - tail.from) / (tail.to - 1 - tail.from)));
   return { alpha, live: live || alpha > 0, shown };
+}
+
+/* ---------- the genre recipes of 29 Nov 2026 (report, myth, packing, route, quiz) ---------- */
+
+/** Myth: seconds after the headline starts that the line strikes through it (shared/looks.json recipes.myth). */
+export const STRIKE_SEC = Number(spec.recipes.myth?.strikeSec ?? 2.5);
+/** Which one?: the reveal's length at the end of the pairs (shared/looks.json recipes.quiz). */
+export const REVEAL_SEC = Number(spec.recipes.quiz?.revealSec ?? 2);
+
+/**
+ * When the myth's line strikes through the headline, in reel seconds: STRIKE_SEC after it starts, but always 0.8 s
+ * before it leaves, so the struck headline is seen. Same rule as py/studio/staging.py strike_at (the sound plan's
+ * soft hit lands on it).
+ * @param {{ startSec: number, endSec: number }} hook
+ */
+export function strikeAt(hook) {
+  const start = Number(hook.startSec) || 0;
+  const end = Number(hook.endSec) || 0;
+  return Math.round((start + Math.max(0, Math.min(STRIKE_SEC, end - start - 0.8))) * 100) / 100;
+}
+
+/**
+ * Which one?: the reveal's seconds, { from, to }: the REVEAL_SEC before the end card (the last pair is on screen then),
+ * or the reel's last REVEAL_SEC without one.
+ * @param {{ kind: string, startSec: number }[]} beats
+ * @param {number} totalSec
+ */
+export function quizReveal(beats, totalSec) {
+  const end = beats.find((b) => b.kind === "end");
+  const to = end ? Number(end.startSec) : totalSec;
+  return { from: Math.max(0, to - REVEAL_SEC), to };
+}
+
+/**
+ * Packing list: the lines already on the checklist at `t` seconds (each stays once it arrives), until the end card.
+ * @param {{ kind: string, startSec: number }[]} beats
+ * @param {number} t
+ */
+export function checklistAt(beats, t) {
+  const end = beats.find((b) => b.kind === "end");
+  if (end && t >= Number(end.startSec)) return [];
+  return beats.filter((b) => b.kind === "line" && t >= Number(b.startSec));
+}
+
+/** A small seeded random (mulberry32) from a string: the same reel draws the same route. */
+function seeded(text) {
+  let h = 1779033703 ^ String(text).length;
+  for (const ch of String(text)) h = Math.imul(h ^ ch.charCodeAt(0), 3432918353), (h = (h << 13) | (h >>> 19));
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Route in: the route line's points, from the bottom of its band up to the top, winding left and right and narrowing as
+ * it climbs, like a road seen into the distance. A drawing, not a map: it claims no distance or time.
+ * band: where it may go (shared/story-layout.mjs routeBand: the part of the safe zone the lines leave free).
+ * @param {{ x: number, right: number, top: number, bottom: number }} band
+ * @param {string} seed  e.g. the first shot's file, so a reel keeps its route across renders
+ * @returns {{ x: number, y: number }[]}
+ */
+export function routePoints(band, seed = "") {
+  const r = seeded(seed);
+  const w = band.right - band.x;
+  const h = band.bottom - band.top;
+  const n = 5;
+  const mid = band.x + w * (0.45 + r() * 0.1);
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const f = k / (n - 1);
+    const swing = (k % 2 === 0 ? -1 : 1) * w * 0.3 * (1 - 0.55 * f) * (0.85 + r() * 0.3);
+    const x = Math.max(band.x, Math.min(band.right, mid + swing));
+    const y = band.bottom - h * f;
+    out.push({ x: Math.round(x), y: Math.round(y) });
+  }
+  return out;
+}
+
+/** The SVG path through the points, smoothed (Catmull-Rom as cubic Béziers). */
+export function routePath(points) {
+  if (!points.length) return "";
+  const p = points;
+  let d = `M ${p[0].x} ${p[0].y}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i - 1] || p[i];
+    const b = p[i];
+    const c = p[i + 1];
+    const e = p[i + 2] || c;
+    const c1 = { x: b.x + (c.x - a.x) / 6, y: b.y + (c.y - a.y) / 6 };
+    const c2 = { x: c.x - (e.x - b.x) / 6, y: c.y - (e.y - b.y) / 6 };
+    d += ` C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)} ${c2.x.toFixed(1)} ${c2.y.toFixed(1)} ${c.x} ${c.y}`;
+  }
+  return d;
 }

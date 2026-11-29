@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  BUFFER_LIMIT, countOf, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects,
+  BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects,
   scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
@@ -226,6 +226,29 @@ function checkPlan({ plan }, existing = []) {
   }
 }
 
+test("plan a week (BL-186): a network never takes two reels sharing their clips a day apart, and worn reels go last", () => {
+  // Day one: "a" (best score). "twin" shares a's clips and scores next; "other" scores lowest but shares nothing.
+  const rs = [
+    { slug: "a-1", headline: "一", networks: ["x"], score: 90, clips: ["p.mp4", "q.mp4", "r.mp4"], fresh: 80 },
+    { slug: "b-1", headline: "二", networks: ["x"], score: 80, clips: ["p.mp4", "q.mp4", "s.mp4"], fresh: 80 },
+    { slug: "c-1", headline: "三", networks: ["x"], score: 10, clips: ["t.mp4", "u.mp4"], fresh: 80 },
+  ];
+  const r = planWeek({ reels: rs, networks: ["x"], posts: [], now: NOW, timeZone: "Asia/Tokyo", days: 2, themeDays: 0 });
+  assert.deepEqual(r.plan.map((p) => p.slug), ["a-1", "c-1"]);
+  // A reel booked before counts through `footage` (its clips), even when it is not among the approved reels any more.
+  const posts = [{ id: 1, slug: "old-1", network: "x", status: "scheduled", at: "2026-11-10T19:00+09:00" }];
+  const r2 = planWeek({ reels: rs, networks: ["x"], posts, now: NOW, timeZone: "Asia/Tokyo", days: 2, themeDays: 0, footage: { "old-1": ["p.mp4", "q.mp4", "r.mp4"] } });
+  assert.deepEqual(r2.plan.map((p) => p.slug), ["c-1"], "the 11th: a-1 and b-1 share old-1's clips");
+  // With nothing else left, a clash still books (spacing orders, it never leaves a day empty).
+  const r3 = planWeek({ reels: rs.slice(0, 2), networks: ["x"], posts: [], now: NOW, timeZone: "Asia/Tokyo", days: 2, themeDays: 0 });
+  assert.deepEqual(r3.plan.map((p) => p.slug), ["a-1", "b-1"]);
+  // A worn reel (freshness under STALE_FRESH) waits behind a fresh one with a lower score; equal scores go freshest first.
+  const worn = [{ slug: "w-1", headline: "古", networks: ["x"], score: 90, fresh: 20 }, { slug: "f-1", headline: "新", networks: ["x"], score: 50, fresh: 70 },
+    { slug: "g-1", headline: "別", networks: ["x"], score: 50, fresh: 95 }];
+  const r4 = planWeek({ reels: worn, networks: ["x"], posts: [], now: NOW, timeZone: "Asia/Tokyo", days: 3, themeDays: 0 });
+  assert.deepEqual(r4.plan.map((p) => p.slug), ["g-1", "f-1", "w-1"]);
+});
+
 test("plan a week: one post per network per day at 19:00 JST, Maps at 12:00 on Fri and Sat only", () => {
   const r = planWeek({ reels, posts: [], now: NOW, timeZone: "Asia/Tokyo" });
   assert.equal(r.start, "2026-11-10");
@@ -415,4 +438,24 @@ test("TikTok several a day (owner, 25 Nov): up to N posts a day at its listed ho
   assert.ok(Object.values(Object.groupBy(one.plan, (p) => p.day)).every((ps) => ps.length === 1), "without perDay: one a day as before");
   const capped = planWeek({ reels: many, networks: ["tiktok"], posts: [], start: "2026-11-10", days: 1, now: NOW, timeZone: "Asia/Tokyo", slots, perDay: { tiktok: 9 } });
   assert.ok(capped.plan.length <= 4, "never more than 4 a day");
+});
+
+test("Google Maps calendar (BL-196): the month it shows, and the day cell of that month", () => {
+  // 29 Nov: an empty date box, the calendar on November, the booking for 4 Dec. The old code clicked 4 Nov (disabled).
+  assert.deepEqual(calendarMonth("", ["M", "T", "Nov", "2026", "Clear", "Cancel", "OK", "4"], { year: 2026, month: 11 }), { mm: 11, yyyy: 2026 });
+  assert.deepEqual(calendarMonth("04/12/2026", ["Nov", "2026"], { year: 2026, month: 11 }), { mm: 12, yyyy: 2026 }, "the box: DD/MM/YYYY (gbpLabels), as the 29 Nov rehearsal showed 11/12/2026");
+  assert.deepEqual(calendarMonth("", ["OK"], { year: 2027, month: 1 }), { mm: 1, yyyy: 2027 }, "nothing to read: this month where the listing is");
+  assert.deepEqual(calendarMonth(undefined, ["December", "2026"], { year: 2026, month: 11 }), { mm: 12, yyyy: 2026 });
+  assert.equal(gbpDayCell(4), "first");
+  assert.equal(gbpDayCell(30), "last", "30 Nov shows in December's first row");
+  // 23:30 UTC on 30 Nov is already 1 Dec at the ranch.
+  assert.deepEqual(todayAt("2026-12-04T12:00+09:00", Date.parse("2026-11-30T23:30Z")), { year: 2026, month: 12 });
+  assert.deepEqual(todayAt("2026-12-04T12:00Z", Date.parse("2026-11-30T23:30Z")), { year: 2026, month: 11 });
+});
+
+test("a booking that hangs is stopped with a plain reason; one that finishes is untouched", async () => {
+  assert.equal(SCHEDULE_LIMIT_MS, 30 * 60e3, "30 minutes by default: far above a booking's own capped steps");
+  assert.equal(await capped(Promise.resolve("done"), 50, "x"), "done");
+  const hung = new Promise(() => {});
+  await assert.rejects(capped(hung, 20, "stopped after 30 minutes without finishing"), (e) => e.plain === true && /30 minutes/.test(e.message));
 });

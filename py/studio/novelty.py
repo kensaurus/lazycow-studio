@@ -18,7 +18,8 @@ OVERVIEW: Exposure. Every reel counts towards the things it uses, weighted by ho
           Freshness. freshness() scores one reel 0-100 from its clips, music, headline pattern, lines and caption
           against everything else in the ledger (100 = nothing in it seen lately).
 DEPENDENCIES: studio.projects, studio.posting, studio.config (renders folder for the music a reel was rendered with)
-USAGE: led = ledger(skip=slug); led.exposure("clip", "dji_0821.mp4"); gumbel_pick(scored, rng, tau=0.03, k=8)
+USAGE: led = ledger(skip=slug); led.exposure("clip", "dji_0821.mp4"); gumbel_pick(scored, rng, tau=0.03, k=8);
+       led.exposure("skin", "chalk") for an explainer's visual style (studio.explainer.pick_skin)
 NOTES: 29 Nov 2026, owner: "most of the footage, soundtrack and captions used are really repetitive". Measured before
        this module on the 61 reels booked from 30 Nov: one clip in 14 reels, 15 tracks for 61 reels (one in 15),
        27 of 36 approved headlines in two patterns, three openers starting 60 % of reels.
@@ -182,6 +183,13 @@ def uses(project: dict) -> dict[str, list[str]]:
         "recipe": [str(project.get("recipe"))] if project.get("recipe") else [],
         "shape": [str((project.get("posts") or {}).get("shape") or "stack")],
         "fact": sorted({f for b in beats if b.get("kind") in ("hook", "line") for f in facts_of(b.get("ja", ""))}),
+        # BL-186: what the sameness gate and the theme plan compare (its genre, the exact headline, the opening clip)
+        "theme": [str(project.get("theme") or str(project.get("slug") or "").split("-")[0])] if (project.get("theme") or project.get("slug")) else [],
+        "hook": [_key(hook)] if hook else [],
+        "first": [clip_key(s["src"]) for s in (project.get("shots") or [])[:1] if s.get("src")],
+        # An explainer's visual style (BL-184): the one it was drawn or written with, so the next explainer's draw
+        # (studio.explainer.pick_skin) prefers a skin people have not seen lately.
+        "skin": [str(skin)] if project.get("kind") == "explainer" and (skin := project.get("skin") or (project.get("explainer") or {}).get("skin")) else [],
     }
     return out
 
@@ -197,6 +205,7 @@ class Ledger:
         self.weight: dict[str, float] = {}
         self.captions: list[tuple[str, float, frozenset]] = []
         self.uses: dict[str, dict] = {}
+        self.booked: set[str] = set()  # reels with a booking (the rest weigh as drafts)
         rows: dict[str, list[datetime]] = {}
         # A reel set aside from posting (Skip: network "all", status "skipped") is never seen: it does not count. On
         # 29 Nov, 144 of 366 reels were skipped or dropped and still weighed as drafts, so new reels looked worn.
@@ -214,6 +223,7 @@ class Ledger:
             if times:
                 t = min(times, key=lambda x: abs((x - self.now).total_seconds()))
                 base = 1.0
+                self.booked.add(slug)
             else:
                 t = _parse(p.get("made_at")) or self.now
                 base = DRAFT_WEIGHT
@@ -264,6 +274,11 @@ class Ledger:
         fams = present or (set(share) | {fam})
         even = 1.0 / max(1, len(fams))
         return max(0.15, min(3.0, even / max(share.get(fam, 0.0), even / 3)))
+
+    def recent(self, n: int = 5, without: str | None = None) -> list[str]:
+        """The n booked reels nearest to now (before or after): the ones a new reel will sit beside in the feed."""
+        near = sorted((s for s in self.booked if s != without), key=lambda s: abs((self.when[s] - self.now).total_seconds()))
+        return near[:n]
 
     def caption_overlap(self, text: str, without: str | None = None) -> float:
         """Weighted largest 3-gram overlap with the captions of reels seen around now (0 = new words, 1 = the same)."""
@@ -362,3 +377,121 @@ def report(slugs: list[str] | None = None) -> dict:
     projects = {p["slug"]: p for p in all_projects() if p.get("slug")}
     led = ledger()
     return {slug: freshness(projects[slug], led) for slug in (slugs or list(projects)) if slug in projects}
+
+
+# --- BL-186: diversity extras (docs/research/2026-11-29-reel-genres-and-variety.md §4e) ---------------------------------
+
+# 4e.5 The sameness gate: how alike two reels are to someone who sees both, 0-1. A new reel is drawn again (a new seed)
+# when it is above SAME_MAX against one of the SAME_WINDOW booked reels nearest now, or above SAME_MEAN on average.
+SAME_PARTS = {"theme": 0.20, "family": 0.15, "hook": 0.10, "music": 0.15, "first": 0.15, "clip": 0.15, "look": 0.05, "style": 0.05}
+SAME_MAX, SAME_MEAN, SAME_WINDOW, SAME_TRIES = 0.45, 0.30, 5, 6
+
+
+def sameness(a: dict, b: dict) -> float:
+    """S(a, b) over two reels' uses(): equal genre, headline pattern, headline, track, opening clip, look and layout,
+    plus the Jaccard overlap of their clips. A part neither reel has counts as different."""
+    s = 0.0
+    for kind, w in SAME_PARTS.items():
+        x, y = set(a.get(kind) or ()), set(b.get(kind) or ())
+        if kind == "clip":
+            s += w * (len(x & y) / len(x | y) if x | y else 0.0)
+        elif x and x == y:
+            s += w
+    return round(s, 3)
+
+
+def same_as_recent(project: dict, led: Ledger | None = None, n: int = SAME_WINDOW) -> dict:
+    """The sameness of a reel against the n booked reels nearest now: {max, mean, with, too} (too: draw it again)."""
+    led = led or ledger()
+    me = uses(project)
+    near = led.recent(n, without=project.get("slug"))
+    vals = [(sameness(me, led.uses[s]), s) for s in near if s in led.uses]
+    if not vals:
+        return {"max": 0.0, "mean": 0.0, "with": None, "too": False, "against": 0}
+    top = max(vals)
+    mean = round(sum(v for v, _ in vals) / len(vals), 3)
+    return {"max": top[0], "mean": mean, "with": top[1], "too": top[0] > SAME_MAX or mean > SAME_MEAN, "against": len(vals)}
+
+
+# 4e.3 A DPP over a reel's shots: the gain of a clip is log of what is left of it once the clips already in front of
+# people (this reel's picks and the clips of the reels booked around now) are taken out, under the kernel
+# S_ij = (1 + cos(e_i, e_j)) / 2. A clip like one already there gains about -3; a different one about -0.5.
+DPP_W = 0.01        # score units per unit of log gain (assemble's scores are CLIP matches, ~0.2)
+DPP_UNKNOWN = math.log(0.5)  # a clip with no picture embedding: as if it were an ordinary different clip
+DPP_JITTER = 1e-3
+
+
+class DppWindow:
+    """Greedy MAP of a DPP (Chen et al. 2018), one candidate at a time, against the clips selected so far."""
+
+    def __init__(self, embs: list | None = None):
+        import numpy as np
+
+        self.np = np
+        rows = [np.asarray(e, dtype=float) for e in embs or [] if e is not None]
+        rows = [r / (np.linalg.norm(r) or 1.0) for r in rows]
+        self.E = np.vstack(rows) if rows else None
+        self.L = None
+        if self.E is not None:
+            k = (1.0 + self.E @ self.E.T) / 2.0 + DPP_JITTER * np.eye(len(rows))
+            self.L = np.linalg.cholesky(k)
+
+    def gain(self, emb) -> float:
+        """log of the clip's residual under the kernel (0 with nothing selected; lower = more like what is there)."""
+        if emb is None:
+            return DPP_UNKNOWN if self.E is not None else 0.0
+        np = self.np
+        e = np.asarray(emb, dtype=float)
+        e = e / (np.linalg.norm(e) or 1.0)
+        if self.E is None:
+            return 0.0
+        k = (1.0 + self.E @ e) / 2.0
+        v = np.linalg.solve(self.L, k)
+        return float(math.log(max(1.0 + DPP_JITTER - float(v @ v), 1e-6)))
+
+
+# 4e.4 The theme plan: which themes to make next, without replacement, by Gumbel-top-k over
+# (log prior - THEME_BETA * exposure + log perf) / tau. A theme seen lately is less likely; none is ruled out.
+THEME_BETA = 0.6
+
+
+def plan_themes(themes: list[str], n: int, rng, led: Ledger | None = None, perf: dict | None = None,
+                prior: dict | None = None, tau: float = 1.0) -> list[dict]:
+    """n of `themes` for the next reels (fewer when there are fewer), each with its exposure and key, best first."""
+    led = led or ledger()
+    perf, prior = perf or {}, prior or {}
+    keyed = []
+    for t in dict.fromkeys(themes):
+        e = led.exposure("theme", t)
+        p = min(2.0, max(0.5, float(perf.get(t, 1.0))))
+        u = min(max(rng.random(), 1e-12), 1 - 1e-12)
+        key = (math.log(float(prior.get(t, 1.0))) - THEME_BETA * e + math.log(p)) / max(tau, 1e-6) - math.log(-math.log(u))
+        keyed.append({"theme": t, "exposure": round(e, 3), "key": round(key, 4)})
+    keyed.sort(key=lambda r: -r["key"])
+    return keyed[:max(0, n)]
+
+
+# MMR (Carbonell & Goldstein 1998) over finished reels: which k to keep or book from a batch, by freshness (relevance)
+# against their sameness to the ones already chosen. lam 0.7 = mostly fresh, then different from each other.
+def pick_diverse(projects: list[dict], k: int, lam: float = 0.7, led: Ledger | None = None) -> list[dict]:
+    """k of `projects` in MMR order, each with its freshness, its sameness to those before it and the MMR value."""
+    led = led or ledger()
+    pool = []
+    for p in projects:
+        if not p.get("slug"):
+            continue
+        pool.append((p["slug"], freshness(p, led)["score"] / 100.0, led.uses.get(p["slug"]) or uses(p)))
+    out: list[dict] = []
+    chosen: list[dict] = []
+    while pool and len(out) < k:
+        best = None
+        for i, (slug, rel, u) in enumerate(pool):
+            sim = max((sameness(u, c) for c in chosen), default=0.0)
+            v = lam * rel - (1 - lam) * sim
+            if best is None or v > best[0]:
+                best = (v, i, sim)
+        v, i, sim = best
+        slug, rel, u = pool.pop(i)
+        chosen.append(u)
+        out.append({"slug": slug, "fresh": round(rel * 100), "sameness": round(sim, 3), "mmr": round(v, 4)})
+    return out

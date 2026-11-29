@@ -35,7 +35,7 @@ WINDOW_DAYS = 30
 FACT_IN_OTHERS = 3  # a fact cited by this many other recent explainers: a warning
 LINE_IN_OTHERS = 3  # an identical on-screen line in this many others: an error (a warning for a legacy script)
 LINE_MIN = 8  # characters (spaces aside) for a line to count as a repeat
-SOURCE_KINDS = ("cover", "number", "tally", "thermo", "compare", "bars")  # scenes that show a source line (src/Explainer.tsx)
+SOURCE_KINDS = ("cover", "number", "tally", "thermo", "compare", "bars", "capacity", "elevation")  # scenes that show a source line (src/Explainer.tsx)
 OUT = ("approved", "scheduled", "queued", "posted")  # review / posting states that count as out (or about to be)
 
 _cache: dict = {}
@@ -271,13 +271,15 @@ def screen_texts(scene: dict) -> list[tuple[str, str]]:
 
     for k in ("ja", "en", "kicker", "big", "source", "note", "via", "by", "unit", "vs"):
         add(k, scene.get(k))
-    for k in ("value", "count"):
-        if scene.get("kind") in ("number", "thermo", "tally"):
+    for k in ("value", "count", "of", "base"):
+        if scene.get("kind") in ("number", "thermo", "tally", "capacity", "elevation"):
             add(k, scene.get(k))
-    for k in ("label", "from", "to", "left", "right", "compare"):
+    for k in ("label", "from", "to", "left", "right", "compare", "myth", "fact"):
         if isinstance(scene.get(k), dict):
             add(k, scene[k])
-    for k in ("items", "hours", "bars", "steps"):
+            for j, line in enumerate(scene[k].get("items") or []):
+                add(f"{k}.items[{j + 1}]", line)
+    for k in ("items", "hours", "bars", "steps", "pins"):
         for j, it in enumerate(scene.get(k) or []):
             add(f"{k}[{j + 1}]", it)
     for j, line in enumerate(scene.get("lines") or []):
@@ -574,7 +576,7 @@ def lint(script: dict, facts: dict[str, dict] | None = None, others: list[dict] 
             if f and not expired(f, on):
                 ok |= fact_numbers(f)
                 ok.update(numbers_in(str((f.get("source") or {}).get("read") or "")))
-        counts = {len(s[k]) for k in ("items", "steps", "hours", "bars") if isinstance(s.get(k), list)}  # "3ステップ" over 3 steps
+        counts = {len(s[k]) for k in ("items", "steps", "hours", "bars", "pins") if isinstance(s.get(k), list)}  # "3ステップ" over 3 steps
         for where, text in screen_texts(s):
             if where == "kicker" and re.fullmatch(r"\s*\d+\s*/\s*\d+\s*", text):
                 continue

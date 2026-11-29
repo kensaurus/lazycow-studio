@@ -32,7 +32,7 @@ from studio.config import DATA, RANCH, RANCH_BRAND, SOURCE, ranch_data
 from studio.guard import assert_copy
 from studio.library import items
 from studio.projects import save
-from studio.staging import DAY_ORDER, mark_for, mark_kind, number_lines, staging
+from studio.staging import CLOCK_RECIPES, DAY_ORDER, capture_day, clock_order, mark_for, mark_kind, number_lines, staging
 
 # 18.5 s (15 s before 29 Nov 2026): on YouTube, reels of 16-35 s got a median 67.5 engaged views against 14 for 12-16 s
 # (p = 0.034, the 29 Nov lessons review), and the learned model gives 16-22 s 1.4x. Cuts on the beat then land at 16-19 s.
@@ -64,6 +64,9 @@ WALK_LOOKS = (None, "film", "ember")  # the plain house picture, film grain, fir
 TAKE_RHYTHM = [13.0, 12.0]  # 25 s
 TAKE_SHOT = (10.0, 14.0)
 TAKE_LINES = 1
+# Field report (recipe "report", 29 Nov 2026 genres): a few calm shots of one capture day, in the order they were
+# filmed, each stamped with its own date and time of day. Moving picture only; a day needs SAME_DAY_MIN clips.
+REPORT_RHYTHM = [4.5, 4.0, 4.0, 4.5, 3.0]  # 20 s
 
 
 def walk_theme(theme: dict) -> dict:
@@ -401,7 +404,6 @@ def _beats(theme: dict, chosen: list[dict], walk: bool = False) -> list[dict]:
 
 VARIETY = 0.03  # how far below the best score a clip may be and still be drawn; 0 = always the best
 DRAW_K = 8       # candidates per slot the draw chooses from (4 before 29 Nov)
-NEAR_DUP = 0.90  # picture similarity at which a clip counts as the same view as one booked this week
 
 
 def _label_fits(label: str, c: dict, emb_rows: dict) -> bool:
@@ -579,9 +581,13 @@ MIN_SHOTS = 4  # a reel needs at least this many different clips: assemble() ref
 
 
 def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str | None, rng: random.Random, variety: float,
-                emb_rows: dict, marks, walk: bool = False, shot_range: tuple = WALK_SHOT) -> tuple[list[dict], list[dict], set[str]]:
+                emb_rows: dict, marks, walk: bool = False, shot_range: tuple = WALK_SHOT,
+                same_day: bool = False) -> tuple[list[dict], list[dict], set[str]]:
     """One asset per slot by the theme's search lines: the rule assemble() makes a reel by and theme_fit() counts by.
     walk (Site walk): moving pictures only, each clip long enough for a long shot, and the shot cut to what it holds.
+    same_day (the field report, or a theme's "sameDay"): moving pictures only, all filmed on one day (Japan time): the
+    day whose clips answer the most of the theme's search lines, and the first len(rhythm) slots that day answers.
+    A day that cannot fill SAME_DAY_MIN shots is not forced: the picks then come from any day, as for other themes.
     Returns (chosen, trace, the file names used)."""
     from studio import novelty
 
@@ -604,15 +610,34 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
         except Exception:
             by_name = {}
     seen_embs = [emb_rows[by_name[c]] for c in near if c in by_name and by_name[c] in emb_rows]
-    for n, (slot, sec) in enumerate(zip(theme["slots"], rhythm)):
-        filters = {"ranch": True, "noFaces": not allow_faces}
-        if n == 0 or walk:
-            filters["kind"] = "video"  # open on motion; a site walk is all moving picture
-        pool = [p for p in items(slot, filters, limit=80) if can_use(p, allow_faces)]
-        if theme.get("device"):
-            pool = [p for p in pool if p.get("device") in theme["device"]]
+    pools: dict[int, list[dict]] = {}
+
+    def pool_of(n: int, slot: str) -> list[dict]:
+        if n not in pools:
+            filters = {"ranch": True, "noFaces": not allow_faces}
+            if n == 0 or walk or same_day:
+                filters["kind"] = "video"  # open on motion; a site walk and a field report are all moving picture
+            pool = [p for p in items(slot, filters, limit=80) if can_use(p, allow_faces)]
+            if theme.get("device"):
+                pool = [p for p in pool if p.get("device") in theme["device"]]
+            pools[n] = pool
+        return pools[n]
+
+    plan = list(enumerate(zip(theme["slots"], rhythm)))
+    day = None
+    if same_day:
+        day, slots_n = one_day(theme, rhythm, pool_of, walk, shot_range)
+        if day:
+            plan = [(n, (theme["slots"][n], rhythm[k])) for k, n in enumerate(slots_n[: len(rhythm)])]
+    for n, (slot, sec) in plan:
+        pool = pool_of(n, slot)
+        if day:
+            pool = [p for p in pool if capture_day(p.get("captured")) == day]
         seasons = theme.get("slot_season") or []
         want = seasons[n] if n < len(seasons) else None
+        # BL-186: a DPP over what is already in front of people (this reel's picks and the clips of reels booked this
+        # week): a clip that looks like one of them gains less (novelty.DppWindow), instead of a flat -0.02 above 0.90 similarity (before 30 Nov).
+        dpp = novelty.DppWindow(seen_embs + embs)
 
         def rank(p: dict) -> float:
             # Match first; small nudges, never a hard tier, so one recent clip cannot win every theme:
@@ -622,9 +647,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
             # drawn at 0.03, and one clip ended up in 14 of the 61 reels booked from 30 Nov.
             key = Path(p["file"]).name.lower()
             score = p.get("match", 0) - 0.01 * len(p["usedIn"]) - led.penalty("clip", key) + nudge(p.get("aesthetic"))
-            own = emb_rows.get(p.get("id"))
-            if own is not None and any(_cos(own, e) > NEAR_DUP for e in seen_embs):
-                score -= 0.02  # the same view as a clip booked this week, from another file
+            score += novelty.DPP_W * dpp.gain(emb_rows.get(p.get("id")))
             if since and (p["captured"] or "") >= since:
                 score += 0.02
             boost = theme.get("boost", {})
@@ -657,7 +680,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
         if not eligible and capped:
             eligible = [(rank(c), c) for c in capped[:DRAW_K] if c["kind"] != "video" or (c["duration"] or 0) >= sec + 0.8]
         eligible.sort(key=lambda x: -x[0])
-        step = {"slot": n, "prompt": slot, "pool": len(pool), "candidates": [
+        step = {"slot": n, "prompt": slot, "pool": len(pool), **({"day": day} if day else {}), "candidates": [
             {"file": c["file"], "match": c.get("match"), "score": round(s, 4), "usedIn": len(c["usedIn"]), "kind": c["kind"],
              "aesthetic": c.get("aesthetic")} for s, c in eligible]}
         if not eligible:
@@ -678,7 +701,40 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
         emb = emb_rows.get(cand["id"])
         if emb is not None:
             embs.append(emb)
+    if day and len(chosen) < min(SAME_DAY_MIN, len(rhythm)):  # the day's clips were near-duplicates or capped: any day
+        return _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk, shot_range, same_day=False)
     return chosen, trace, used_names
+
+
+SAME_DAY_MIN = MIN_SHOTS  # a field report from one day needs this many different clips of that day
+
+
+def one_day(theme: dict, rhythm: list[float], pool_of, walk: bool = False, shot_range: tuple = WALK_SHOT) -> tuple[str | None, list[int]]:
+    """The capture day (Japan time) a one-day reel is cut from, and the theme's slots that day has clips for.
+    The day answers the most search lines with different clips long enough for the shortest shot; ties go to the day
+    with more clips, then the later day. (None, []) when no day reaches SAME_DAY_MIN, so the caller picks from any day.
+    pool_of(n, slot) -> the usable library rows for slot n (each with "file", "kind", "duration", "captured")."""
+    shortest = (shot_range[0] if walk else min(rhythm)) + 0.8
+    slots: dict[str, set[int]] = {}
+    files: dict[str, set[str]] = {}
+    for n, slot in enumerate(theme["slots"]):
+        for p in pool_of(n, slot):
+            if p.get("kind") == "video" and (p.get("duration") or 0) < shortest:
+                continue
+            d = capture_day(p.get("captured"))
+            if d:
+                slots.setdefault(d, set()).add(n)
+                files.setdefault(d, set()).add(str(p.get("file")).lower())
+    if not slots:
+        return None, []
+
+    def reach(d: str) -> int:
+        return min(len(slots[d]), len(files[d]))
+
+    best = max(slots, key=lambda d: (reach(d), len(files[d]), d))
+    if reach(best) < min(SAME_DAY_MIN, len(rhythm)):
+        return None, []
+    return best, sorted(slots[best])
 
 
 def theme_fit(keys: list[str] | None = None, allow_faces: bool = False) -> dict[str, int]:
@@ -698,16 +754,19 @@ def theme_fit(keys: list[str] | None = None, allow_faces: bool = False) -> dict[
 
 def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | None = None, rhythm: list[float] | None = None,
              seed: int | None = None, variety: float = VARIETY, variant: str | None = None, words: str = "fresh",
-             with_layers: bool = True) -> dict:
+             with_layers: bool = True, recipe: str | None = None) -> dict:
     """Pick one asset per slot and save a project. Returns the project.
     The seed makes a version reproducible; "New version" draws a new one. Every slot's search line,
-    candidates and scores are kept in project["trace"] for the Log page."""
+    candidates and scores are kept in project["trace"] for the Log page.
+    recipe: stage the reel with this word recipe instead of the theme's (a known one; Results' "Make a reel like this"),
+    so the picks and timing follow it too (a field report's one day, a myth's long headline)."""
     seed = int(time.time() * 1000) % 2_147_483_647 if seed is None else seed
     rng = random.Random(seed)
     key = next((k for k, v in THEMES.items() if v is theme), None)
     # A new reel ends on the loop (src/looks.tsx LoopTail) unless its theme says loop: false; the project then keeps
     # loop: true, so a person can still switch it off (staging: the project's own value wins).
-    stage = staging({"theme": key, **{k: theme[k] for k in ("look", "recipe", "kicker") if k in theme}, "loop": theme.get("loop", LOOP_NEW)})
+    stage = staging({"theme": key, **{k: theme[k] for k in ("look", "recipe", "kicker") if k in theme}, "loop": theme.get("loop", LOOP_NEW),
+                     **({"recipe": recipe} if recipe else {})})
     long_cut = variant == "b-explainer"
     take = variant == "one-take"
     walk = variant in ("site-walk", "one-take")  # one take is a site walk of two held shots
@@ -718,14 +777,19 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         if stage["look"] not in WALK_LOOKS:  # a calm picture: the theme's punchy look waits for its short loop
             stage = {**stage, "look": None}
     marks = mark_kind(stage)
-    rhythm = rhythm or (LONG_RHYTHM if long_cut else TAKE_RHYTHM if take else WALK_RHYTHM if walk else RHYTHM)[: len(theme["slots"])]
+    report = stage["recipe"] == "report" and not long_cut and not walk
+    same_day = report or bool(theme.get("sameDay"))
+    short = REPORT_RHYTHM if report else RHYTHM
+    rhythm = rhythm or (LONG_RHYTHM if long_cut else TAKE_RHYTHM if take else WALK_RHYTHM if walk else short)[: len(theme["slots"])]
     emb_rows = _emb_rows()
     chosen, trace, used_names = _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk,
-                                            TAKE_SHOT if take else WALK_SHOT)
+                                            TAKE_SHOT if take else WALK_SHOT, same_day=same_day)
     if stage["look"] == "split":
         chosen = keep_pairs(chosen, len(theme["slots"]))
     if stage["recipe"] == "timeline":
         chosen = morning_to_night(chosen)
+    if stage["recipe"] == "report":
+        chosen = clock_order(chosen)  # the order they were filmed: the stamps run forward through the day
     if len(chosen) < (len(TAKE_RHYTHM) if take else 3 if walk else MIN_SHOTS):
         if take:
             raise RuntimeError(f"only {len(chosen)} clips of {TAKE_SHOT[0] + 0.8:g} s or longer suit this theme: one take needs "
@@ -734,12 +798,16 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
             raise RuntimeError(f"only {len(chosen)} clips of {WALK_SHOT[0] + 0.8:g} s or longer suit this theme: a site walk needs 3. "
                                "Film a few slow, steady shots of 10 s or more, or make the short loop.")
         raise RuntimeError(f"only {len(chosen)} usable assets for this theme")
-    if key and words != "theme" and stage["recipe"] != "timeline":  # clock order stays; pairs move as pairs
+    if key and words != "theme" and stage["recipe"] not in CLOCK_RECIPES:  # clock order stays; pairs move as pairs
         kick = stage["kicker"].get("ja") if isinstance(stage.get("kicker"), dict) else None
         paired = stage["look"] == "split" or bool(theme.get("slot_season"))
         chosen = _open_on_hook(key, chosen, emb_rows, kick, step=2 if paired else 1)
         if kick and not _label_fits(kick, chosen[0], emb_rows):
             stage = {**stage, "kicker": None}  # a label is true of its shot or left off (no desk to open on: no "POV: your desk today")
+    # Timeline and field-report shots are re-ordered by their capture data, so a slot's cue no longer marks its shot,
+    # and a myth's headline must stay up past its strike-through (staging.strike_at): spread the lines evenly after a
+    # full-length headline instead.
+    even = stage["recipe"] in (*CLOCK_RECIPES, "myth")
     last = chosen[-1]
     if not walk and last["cand"]["kind"] == "video" and (last["cand"]["duration"] or 0) >= 3.8:
         last["sec"] = 3.0  # a held shot under the end card (a site walk keeps its long closing shot; the card takes its end)
@@ -763,7 +831,8 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         shots.append(shot)
     # The second picture track: B-roll cutaways and paper-print insets over running shots (studio.layers).
     reel_layers = []
-    if with_layers and not long_cut and not walk and stage["look"] != "split":  # a site walk stays one continuous shot at a time
+    # A site walk stays one continuous shot at a time; a field report shows only its one day (no cutaway from another).
+    if with_layers and not long_cut and not walk and not report and stage["look"] != "split":
         from studio.layers import plan as plan_layers
 
         reel_layers = plan_layers(theme, shots, set(used_names), rng, allow_faces, end_at=sum(s["sec"] for s in shots[:-1]))
@@ -778,16 +847,14 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         cue_slots = [theme["slots"][c] if c < len(theme["slots"]) else theme["slots"][-1] for c in theme.get("cues", [])]
         # Each line must suit the shots it will play over (studio.wording.picture_fits): the same timing the reel gets
         # below, with what the library knows of each picked clip. A fresh reel never checked this (13 Nov review).
-        when = _beats({**theme, "cues": []} if stage["recipe"] == "timeline" else theme, chosen, walk)
+        when = _beats({**theme, "cues": []} if even else theme, chosen, walk)
         from studio.wording import built
 
         facts = [{"season": c["cand"].get("season"), "tod": c["cand"].get("tod"), "tags": set(c["cand"].get("top") or []),
                   "built": built(emb_rows.get(c["cand"]["id"]))} for c in chosen]
         drawn = draw_words(key, cue_slots, rng, n_lines=len(theme["beats"]) - 1, under=beat_shots(when, [{"sec": c["sec"]} for c in chosen], facts))
         theme = {**theme, "beats": [("hook", *drawn["hook"])] + [("line", ja, en) for ja, en in drawn["lines"]]}
-    # Timeline shots are re-ordered morning to night, so a slot's cue no longer marks its shot: spread the
-    # lines evenly after a full-length headline instead.
-    beats = _beats({**theme, "cues": []} if stage["recipe"] == "timeline" else theme, chosen, walk)
+    beats = _beats({**theme, "cues": []} if even else theme, chosen, walk)
     if stage["recipe"] == "countdown":
         beats = number_lines(beats)
     for b in beats:
@@ -812,6 +879,9 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     }
     if reel_layers:
         project["layers"] = reel_layers
+    days = {capture_day(c["cand"].get("captured")) for c in chosen}
+    if same_day and len(days) == 1 and None not in days:
+        project["captureDay"] = days.pop()  # every shot was filmed this day (Japan time)
     if music_pick:
         project["music"] = {"id": music_pick["id"], "start": None}
     elif theme.get("music") == "off":

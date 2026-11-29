@@ -319,6 +319,32 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
 
   # ---------------------------------------------------------------- Reels and render queue
+  /api/reels/diverse:
+    get:
+      tags: [Reels and render queue]
+      operationId: getDiverseReels
+      summary: k reels that are fresh and unlike each other (MMR over freshness and sameness; py/studio/novelty.py pick_diverse).
+      parameters:
+        - { name: k, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 10 } }
+        - { name: status, in: query, description: Pick from the reels in this review status., schema: { type: string, enum: [draft, rendered, approved, rejected, reroll, posted] } }
+        - { name: slugs, in: query, description: Comma-separated reel slugs to pick from instead., schema: { type: string } }
+        - { name: lam, in: query, description: How much freshness counts against sameness (0-1)., schema: { type: number, minimum: 0, maximum: 1, default: 0.7 } }
+      responses:
+        "200":
+          description: The picks in order, each with its freshness (0-100), its sameness to the picks before it (0-1) and its MMR value.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  picked:
+                    type: array
+                    items:
+                      type: object
+                      properties: { slug: { type: string }, fresh: { type: integer }, sameness: { type: number }, mmr: { type: number } }
+                  from: { type: integer }
+                  k: { type: integer }
+        "400": { description: Unknown status. }
   /api/overview:
     get:
       tags: [Reels and render queue]
@@ -407,6 +433,9 @@ paths:
                     slots: { type: integer }
                     look: { type: [string, "null"] }
                     recipe: { type: [string, "null"] }
+                    genre: { type: string, description: "The genre preset an own theme was made from (POST /api/themes/presets/apply); its look and recipe are then the genre's." }
+                    music: { type: string, enum: ["off"], description: "A genre that plays the clips' own sound only (just the sound)." }
+                    cut: { type: string, enum: [take, walk, long], description: "The cut the genre makes when Make reels asks for the default short one (one take)." }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
       tags: [Reels and render queue]
@@ -470,6 +499,69 @@ paths:
                         icon: { type: string }
                         any: { type: boolean, description: "A story for any kind of place (Home's Any place card, the fallback when a story finds too few clips)." }
                         theme: { type: object, description: "title, hook and lines {en, ja}; shots (English) and shotsJa; tags; style." }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/themes/presets:
+    get:
+      tags: [Reels and render queue]
+      operationId: listGenrePresets
+      summary: Genre presets any project can use (shared/genre-presets.json, BL-195).
+      description: |
+        Reel shapes beyond a headline and two lines, in words true of any small business: myth (a common myth about
+        us), before (before you come: a countdown of three things to know), which (which one? two pictures side by
+        side), sound (just the sound: no music, the clips' own sound only), take (one take: two long held shots). Each is a
+        starter theme in English and Japanese plus `make`, what the genre sets on every reel made from it (cut, music,
+        look, recipe, kicker). Saving one is `POST /api/themes/presets/apply`.
+      responses:
+        "200":
+          description: The presets, in the order they are shown.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  presets:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, enum: [myth, before, which, sound, take] }
+                        kind: { type: object, properties: { en: { type: string }, ja: { type: string } } }
+                        about: { type: object, properties: { en: { type: string }, ja: { type: string } } }
+                        icon: { type: string }
+                        make:
+                          type: object
+                          properties:
+                            cut: { type: string, enum: [short, take, walk, long] }
+                            music: { type: string, enum: ["off"] }
+                            look: { type: string, description: "A picture look of shared/looks.json (which: split)." }
+                            recipe: { type: string, description: "A word recipe (before: countdown)." }
+                            kicker: { type: object, properties: { en: { type: string }, ja: { type: string } }, description: "A small label over the opening shot." }
+                        theme: { type: object, description: "title, hook and lines {en, ja}; shots (English) and shotsJa; tags; style." }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/themes/presets/apply:
+    post:
+      tags: [Reels and render queue]
+      operationId: applyGenrePreset
+      summary: Save a genre preset as this project's own theme, with what the genre sets on each reel.
+      description: |
+        The theme goes through the same check as `POST /api/themes` (the editor's limits and this project's copy rules)
+        and is editable like any other; the genre's settings are kept beside it (<data>/theme-genres.json) and used by
+        Make reels (`POST /api/autopilot`: one take is made as one take unless another cut than short is asked) and
+        `POST /api/assemble`. Deleting the theme forgets them. Nothing is rendered or posted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string, enum: [myth, before, which, sound, take] }
+                key: { type: string, pattern: "^[a-z][a-z0-9-]{0,23}$", description: "The theme key; leave out for the preset's id (with -2, -3 ... when taken)." }
+                lang: { type: string, enum: [en, ja], default: en, description: "The page's language: its words go in the first box (Japanese pages keep English as the second)." }
+      responses:
+        "200": { description: "{key, theme (as saved), genre: {preset, cut?, music?, look?, recipe?, kicker?}}", content: { application/json: { schema: { type: object } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/themes/fit:
     get:
@@ -590,8 +682,12 @@ paths:
                 learned: { type: boolean, description: "Steer the look from measured results (docs/perf-api.md). Left out: the Use what worked setting (learn.steer, on by default; GET /api/loop). Steering starts at 15 measured posts; about 30 % of steered reels try something new." }
                 preset:
                   type: object
-                  description: "Results › What to try next, \"Make a reel like this\": the look, text layout (style) and recipe it names replace the drawn ones; mode (learned | explore) is kept with the reel's why (made.steer)."
-                  properties: { look: { type: string }, style: { type: string }, recipe: { type: string }, mode: { type: string } }
+                  description: "Results › What to try next, \"Make a reel like this\": the look, text layout (style) and recipe it names replace the drawn ones; mode (learned | explore) is kept with the reel's why (made.steer). mode asked: an agent named them (the MCP tool make_reels), the why says \"Asked for\". A recipe also steers the picks: report takes one capture day's clips in clock order, myth keeps the headline up past its strike-through."
+                  properties:
+                    look: { type: string }
+                    style: { type: string }
+                    recipe: { type: string, enum: [countdown, timeline, pov, altitude, report, myth, packing, route, quiz, none] }
+                    mode: { type: string, enum: [learned, explore, asked] }
       responses:
         "200":
           description: The reels made; each has been queued to render.
@@ -2443,9 +2539,9 @@ paths:
       tags: [Reels]
       operationId: listStills
       summary: Photo posts made so far (carousels and their Story), newest first, with the running make job if any.
-      description: Each set is the meta.json of <data>/stills/<id>/ — look (style), subject (theme), slides, the Story, the photos used (asset ids, no paths outside the studio) and the caption for each network (instagram, facebook, threads, x, bluesky). Nothing here posts.
+      description: Each set is the meta.json of <data>/stills/<id>/ — look (style), subject (theme), slides, the Story, the photos used (asset ids, no paths outside the studio) and the caption for each network (instagram, facebook, threads, x, bluesky). A set made in a Story format (BL-185) also has format, its 1080x1920 frames as slides, guides (a copy of each frame with its sticker zone marked) and sticker ({kind, frames, zone, en, ja}, the sticker to add by hand in the Instagram app; null for a format with none). templates lists the looks, the subjects and the Story formats ([id, en, ja, sticker kind or null]). Nothing here posts.
       responses:
-        "200": { description: "{sets: [...], job: {...} | null}" }
+        "200": { description: "{sets: [...], looks: [...], templates: {styles, themes, formats}, job: {...} | null}" }
   /api/stills/make:
     post:
       tags: [Reels]
@@ -2461,8 +2557,13 @@ paths:
                 style: { type: string, description: "One look only: pano, polaroid, film, magazine, dump, scrapbook, gallery, tategaki, guide, newspaper." }
                 theme: { type: string, description: "One subject only: autumn, stay, views, work, food, night, winter." }
                 seed: { type: integer, description: The same seed picks the same photos and draws the same way. }
+                format:
+                  type: string
+                  enum: [poll, quiz, sequence, slider, trio, countdown, addyours]
+                  description: "A 9:16 Story format (shared/story-formats.json) instead of a carousel: poll (A/B photos and space for a poll sticker), quiz (a close crop and space for a quiz sticker, then the answer frame), sequence (three photos in the order taken), slider (one photo and space for an emoji slider), trio (three points: registered facts or the subject's notes), countdown (for your own dated event, with space for a countdown sticker), addyours (an invitation with space for an Add Yours sticker). The publishing API takes no stickers: a format with one leaves its zone empty and the set says which sticker to add by hand in the Instagram app."
       responses:
         "200": { description: The job. }
+        "400": { description: An unknown format. }
         "409": { description: Photo posts are already being made. }
   /api/explainers:
     get:
@@ -2560,10 +2661,10 @@ paths:
     get:
       tags: [Reels]
       operationId: stillsFile
-      summary: One file of a photo post — a 1080x1350 slide, the whole strip, or the 1080x1920 Story.
+      summary: One file of a photo post — a 1080x1350 slide (a Story format's 1080x1920 frame), a sticker guide, the whole strip, or the 1080x1920 Story.
       parameters:
         - { name: id, in: query, required: true, schema: { type: string } }
-        - { name: f, in: query, required: true, schema: { type: string, pattern: "^((slide-\\d{2}|strip|story)\\.jpg|story\\.mp4)$" } }
+        - { name: f, in: query, required: true, schema: { type: string, pattern: "^((slide-\\d{2}|guide-\\d{2}|strip|story)\\.jpg|story\\.mp4)$" } }
       responses:
         "200": { description: The JPEG. }
         "404": { description: No such set or file. }

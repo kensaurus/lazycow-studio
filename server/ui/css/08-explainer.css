@@ -201,3 +201,12 @@
     .excode { min-height: 70vh; }
     .excaps { grid-template-columns: 1fr; }
   }
+  /* BL-184: the explainer's look (skins), one row over the filmstrip; scrolls sideways on a narrow screen. */
+  .sk-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: thin; }
+  .sk-row > .meta { flex-shrink: 0; margin-right: 2px; }
+  .sk-chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 10px 3px 4px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); }
+  .sk-chip.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: 600; }
+  .sk-sw { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgb(0 0 0 / .18); font: 700 11px/1 sans-serif; font-style: normal; overflow: hidden; }
+  .sk-sw b { position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; border-radius: 50% 0 0 0; }
+  .sk-sw.auto { background: transparent; color: var(--mute); }
+  .sk-items { display: grid; gap: 6px; margin-top: 6px; }
