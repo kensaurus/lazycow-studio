@@ -130,6 +130,17 @@ async function api(path, opts) {
   }
   return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
 }
+/* 30 Nov 2026: a GET sent just before the studio restarted was never answered, and Results showed "Reading the
+   numbers…" for 40+ minutes. A read with a time limit: past it, it is asked once more (the restarted studio answers
+   the new request); a second miss rejects, so the page shows its plain error and Retry. Cold reads take ~20 s. */
+function apiWithin(path, ms = 90000) {
+  const once = () => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    return api(path, { signal: ctl.signal }).then((v) => { clearTimeout(t); return v; },
+      (e) => { clearTimeout(t); throw ctl.signal.aborted ? Object.assign(e, { timedOut: true }) : e; });
+  };
+  return once().catch((e) => (e.timedOut ? once() : Promise.reject(e)));
+}
 // A POST that starts work (a render, a batch, AI, scoring, a post or swap) re-reads the work list right after, so the
 // board and the status bar show the new job even if its live event is late or was missed.
 const STARTS_WORK = /^\/api\/(project|explainers\/(save|add|queue|preview)|autopilot|remix|ai\/run|perf\/score-all|posts\/(replace|autoreplace|plan)|publish|youtube\/upload|helper\/post|footage\/(scan|cameras)|gphotos)/;
@@ -528,6 +539,7 @@ function openAbout() {
     <table class="kv">
       <tr><td>${tr("about.madeby")}</td><td><a href="https://kensaur.us" target="_blank" rel="noopener author">Kenji Sakuramoto (kensaurus)</a> · kensaurus LLC</td></tr>
       <tr><td>${tr("about.licence")}</td><td>${tr("about.licencev")}</td></tr>
+      <tr><td>${tr("u_about.remotion")}</td><td>${tr("u_about.remotionv")}</td></tr>
       <tr><td>${tr("about.credit2")}</td><td>${tr("about.creditv")}</td></tr>
       ${a.support ? `<tr><td>${tr("about.support")}</td><td>${tr("about.supportwhy")}<br>
         <a href="${escUrl(a.support.once?.[lang === "ja" ? "jpy" : "usd"])}" target="_blank" rel="noopener">${tr("about.once")}</a>
@@ -591,10 +603,12 @@ function route() {
     if (want !== postTab) { postTab = want; postQ = ""; postPage = 0; } const net = pt?.[2] || "all"; if (net !== postNet) { postNet = net; postPage = 0; }
   }
   const an = /^#\/keys\/(\w+)/.exec(location.hash);
-  lyRoute();  // layout pass: the section or tab a page's address names (#/keys/llm, #/words/lines, #/footage/library…)
-  showHome();
+  // 30 Nov 2026: the Ideas tab is read from the address before the page is drawn; set after showHome(), the page
+  // kept drawing the previous tab until some other repaint (2-20 s).
   const it = /^#\/ideas\/([\w-]+)/.exec(location.hash);
   if (page === "ideas" && it && IDEA_TOOLS.some((t) => t[0] === it[1])) ideaTab = it[1];
+  lyRoute();  // layout pass: the section or tab a page's address names (#/keys/llm, #/words/lines, #/footage/library…)
+  showHome();
   // An address naming a part inside a section (#/keys/motion, #/keys/theme) marks that part; a section itself does not.
   if (an && !KEYS_SECS.some((s) => s[0] === an[1])) flashAnchor(an[1]);
 }
@@ -759,6 +773,11 @@ function live() {
       // A post the studio sent itself (Accounts page): say where it went, then refresh Posting.
       if (j.status === "done") {
         for (const r of [].concat(j.result || [])) {
+          // 30 Nov 2026: "publish --due" also returns rows with no slug or network (a post marked missed while the
+          // studio was off) and rows that are "held"/"retrying"/"dropped", and "publish --stories" returns a summary
+          // ({queued, stories}); all of them fell through to "the studio posts it at" and showed "✓ → : the studio
+          // posts it at". Only a row that names its reel and network, with words for its status, gets a toast.
+          if (!r || !r.slug || !r.network || !(r.status === "failed" || r.status === "posted" || r.status === "scheduled" || (r.status === "queued" && r.at))) continue;
           const net = NET_NAME[r.network] || r.network;
           if (r.status === "failed") toast(`${ico("alert", "sm")} ${esc(net)}: ${esc(r.error || "failed")}`, 10000);
           else toast(`${ico("check", "sm")} ${esc(r.slug)} → ${esc(net)}: ${esc(r.status === "posted" ? tr("pub.st.posted") : r.status === "scheduled" ? tr("pub.st.scheduled") : tr("pub.st.queued"))}${r.at ? " " + esc(whenText(r.at)) : ""}${r.url ? ` · <a href="${escUrl(r.url)}" target="_blank" rel="noopener">${tr("pub.open")}</a>` : ""}`, 10000);

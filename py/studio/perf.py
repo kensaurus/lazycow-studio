@@ -1322,6 +1322,12 @@ STALL_POSTS, STALL_H = 3, 48
 # 18 Nov on read 0 plays and nothing said so (the Meta app was still in Development mode, and Facebook's own count
 # showed nobody). A post younger than QUIET_H is left out: a new post can sit at 0 for its first hours.
 QUIET_H = 24
+# A network has to earn its place (30 Nov 2026, an outside review: TikTok took 20 posts and showed them to no one,
+# Bluesky 21 for one reaction, while YouTube brought 77% of all views from 24): with EARN_POSTS or more posts out in the
+# last EARN_DAYS, at least EARN_MEASURED of them measured, and under EARN_VIEWS views a post (EARN_REACT reactions a post
+# where the network gives no views), the planner pauses it. It comes back once its posts in the window fall under
+# EARN_POSTS, so a paused network is tried again a month on.
+EARN_DAYS, EARN_POSTS, EARN_MEASURED, EARN_VIEWS, EARN_REACT = 30, 10, 5, 2.0, 0.2
 # A booking dropped because the account it was on was deleted (24 Nov: the old Singapore-region TikTok was deleted and
 # its bookings were dropped with a note saying so): the posts before it went out on the old account.
 GONE_ACCOUNT = re.compile(r"deleted|削除", re.I)
@@ -1379,10 +1385,17 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
             continue
         n = nets.setdefault(p["network"], new(p["network"]))
         n["out"] += 1
+        recent = (now - at).days < EARN_DAYS
+        n["_e"] = n.get("_e") or [0, 0, 0, 0]  # posts, measured, views, reactions in the last EARN_DAYS
+        n["_e"][0] += recent
         r = latest.get(int(p["id"]))
         if not r:
             continue
         n["measured"] += 1
+        if recent:
+            n["_e"][1] += 1
+            n["_e"][2] += int(r.get("views") or 0)
+            n["_e"][3] += sum(int(r.get(k) or 0) for k in ("likes", "comments", "shares", "saves"))
         n["oldestH"] = max(n["oldestH"], round((now - at).total_seconds() / 3600, 1))
         if not n["since"] or at < _when(n["since"]):
             n["since"] = p["at"]
@@ -1417,6 +1430,11 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
         # account limit, a new account with no followers, a setting), not a weak reel, and better reels will not fix it.
         # 16 Nov: TikTok 15 posts at 0 views, Facebook 6 reels at 0 plays, while YouTube had 130-1,265 views a Short.
         n["stalled"] = n["verdict"] == "none" and m >= STALL_POSTS and n["oldestH"] >= STALL_H
+        e = n.pop("_e", None) or [0, 0, 0, 0]
+        per = (e[2] if n["hasViews"] else e[3]) / e[1] if e[1] else 0.0
+        if not n["stalled"] and e[0] >= EARN_POSTS and e[1] >= EARN_MEASURED and per < (EARN_VIEWS if n["hasViews"] else EARN_REACT):
+            n["unearned"] = {"posts": e[0], "measured": e[1], "perPost": round(per, 2), "days": EARN_DAYS,
+                             "metric": "views" if n["hasViews"] else "reactions"}
         # Went quiet: the trailing run of posts (each a day or more out) with nothing, after posts that were seen.
         seq = sorted(n.pop("_seq", []), key=lambda x: x[0])
         run = 0

@@ -118,7 +118,20 @@ LIVING_PROMPT = ("Very slow, steady camera push-in on this exact photograph. Kee
                  "no change of weather or time of day. Only a gentle camera move.")
 LIVING_NEGATIVE = ("new objects, new people, animals, text, logo, rain, snow, fog, smoke, flames, weather change, morphing, "
                    "warping, distortion, blur, flicker, low quality")
-LABEL_NOTE = ("This reel has AI-made content (an AI voice or an AI-moved photo). Tick the platform's AI label when you post: "
+# 30 Nov 2026: YouTube's help page on disclosing AI content (support.google.com/youtube/answer/14328491, read that day)
+# lists "AI generated music" among what needs the label (music that is the main focus); a reel's music bed is often
+# what people hear most, so AI music now needs it too (shared/ai-providers.json music labelRequired). Voice cloned from
+# one's own voice, sharpening, slow motion and sound repair stay exempt.
+LABEL_TOOLS = ("living", "voice", "music")
+
+
+def needs_label(note: dict) -> bool:
+    """Whether one AI note needs the platform's AI label. A music note saved before 30 Nov 2026 says label_required
+    False; its tool decides now."""
+    return isinstance(note, dict) and (bool(note.get("label_required")) or note.get("tool") in LABEL_TOOLS)
+
+
+LABEL_NOTE = ("This reel has AI-made content (an AI voice, AI music or an AI-moved photo). Tick the platform's AI label when you post: "
               "YouTube sets 'altered or synthetic content' on upload; on TikTok turn on 'AI-generated content'; "
               "Instagram and Facebook show 'AI info'. Say it in plain words if asked; no AI hashtags needed.")
 
@@ -1904,7 +1917,7 @@ def run(req: dict) -> dict:
             res, usd = tool_music(rows[0], project)
             project["music"] = {"id": res["id"], "start": 0.0, "volume": 1.0}
             notes.append({"tool": "music", "model": res["model"], "usd": round(usd, 4), "what": rows[0]["what"] + f" -> {res['id']}" + _switched(rows[0], res),
-                          "label_required": False, "licence": _music_licence(res["provider"], res["model"])})
+                          "label_required": TOOLS["music"][2], "licence": _music_licence(res["provider"], res["model"])})
         elif tool == "voice":
             res, usd = tool_voice(rows[0], project)
             project["voice"] = res
@@ -1915,7 +1928,7 @@ def run(req: dict) -> dict:
         if notes and notes[-1]["tool"] == tool:
             project.setdefault("ai", []).append({"at": datetime.now().isoformat(timespec="seconds"), **notes[-1]})
         _projects().save(project)  # each finished tool is kept, with its note, even if a later one fails
-    label = any(n.get("label_required") for n in project.get("ai", []))
+    label = any(needs_label(n) for n in project.get("ai", []))
     return {"slug": target, "from": slug, "applied": applied, "notes": notes, "spent": round(spent_now, 4), "aiLabel": label,
             "labelNote": LABEL_NOTE if label else None, "ledger": spent(target), "caps": caps(),
             "summary": f"{len(applied)} AI step{'s' if len(applied) != 1 else ''} on {target} for {_usd(spent_now)}." + (" Render it to hear and see them." if notes else "")}

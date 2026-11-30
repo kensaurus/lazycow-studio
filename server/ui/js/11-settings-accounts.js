@@ -278,6 +278,7 @@ function chromeLinkCard() {
       ${b.connected ? "" : `<button type="button" data-chromeconnect="1">${ico("link", "sm")}${tr("acc.chrome.go")}</button>`}
       ${b.autoConnect ? `<button type="button" class="linkish" data-cloff="1">${tr("key.remove")}</button>` : ""}</form>
     ${b.error && !b.connected ? `<p class="meta bad">${ico("alert", "sm")} ${esc(b.error)}</p>` : ""}
+    ${clRecentHtml(b)}
   </section>`;
 }
 document.addEventListener("submit", async (e) => {
@@ -740,7 +741,7 @@ function amcPanel(o, { viaChrome, chromeOn, how, what, sent, day, fresh }) {
   return `<section class="sn-detail amc ${AM_HOW[x.how].cls} ${fresh ? "in" : ""}" id="amDetail" aria-label="${esc(tr("amc.label", { n: name }))}" tabindex="-1">
     <div class="sn-head"><span class="sn-ico logo" aria-hidden="true">${netLogo(chOf(n))}</span><div><b>${esc(name)}</b><span class="meta" title="${esc(tr(what))}">${esc(tr(how))} · ${st(o.status[0], o.status[1])}</span></div>
       <span class="grow"></span><span class="amc-hacts">${jump}</span><button type="button" class="icon" data-accnode="" aria-label="${esc(tr("src.close"))}" title="${esc(tr("src.close"))}">${ico("x", "sm")}</button></div>
-    <div class="amc-grid">${row(tr("am.acct"), acct, "", `amc-acct-${nid}`)}${row(tr("amc.here"), sw, "amc-sw")}${row(tr("amc.sign"), sign)}${row(tr("amc.times"), `<span>${esc(times)}</span>`)}${row(tr("amc.posts"), `<span>${esc(posts)}</span>`)}${tryRow}</div></section>`;
+    <div class="amc-grid">${row(tr("am.acct"), acct, "", `amc-acct-${nid}`)}${row(tr("amc.here"), sw, "amc-sw")}${row(tr("amc.sign"), sign)}${row(tr("amc.times"), `<span>${esc(times)}</span>`)}${row(tr("amc.posts"), `<span>${esc(posts)}</span>`)}${tryRow}${amcrRow(n, row)}</div></section>`;
 }
 document.addEventListener("input", (e) => { const f = e.target.closest?.("[data-amcacct]"); if (f) amc.draft[f.dataset.amcnet] = e.target.value; });
 document.addEventListener("submit", async (e) => {
@@ -936,7 +937,7 @@ function drawAccounts() {
     }
     // A site the studio cannot check from outside counts as ready once the person says they are signed in (asked again after 30 days).
     const said = +lsGet("studio.signedin." + n, 0), saidOk = said && Date.now() - said < 30 * 864e5;
-    if (HELPER_NETS.includes(n)) return signedIn(n) === true || (signedIn(n) === null && saidOk) ? { group: "ready", how: "helper", said: signedIn(n) === null ? said : 0 } : { group: "todo", how: "helper", act: "helper", unknown: signedIn(n) === null };
+    if (helperMay(n)) return signedIn(n) === true || (signedIn(n) === null && saidOk) ? { group: "ready", how: "helper", said: signedIn(n) === null ? said : 0 } : { group: "todo", how: "helper", act: "helper", unknown: signedIn(n) === null };
     return s.upload ? { group: "ready", how: "hand" } : { group: "todo", how: "hand", act: "" };
   };
   if (!channelsSpec?.channels) {  // the project's network list is still loading: show the shape, not a half page

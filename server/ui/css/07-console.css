@@ -119,7 +119,8 @@
     .cxrow { flex-wrap: wrap; }
     .cxstages { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
     .cxstages > a, .cxstages > button { flex: none; min-height: 38px; }
-    .cxtools { order: 3; }
+    /* 30 Nov 2026: the Explainers type adds "Scripts ›" to the tools; on one unbroken line they ran the page to 412 px. */
+    .cxtools { order: 3; flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
     .cxnav .vxtypes { flex-basis: 100%; }
     /* The reel as a row: the cover on the left over both lines, the type strip and the body on the right. */
     .reels .rcard { grid-template-rows: auto 1fr; }

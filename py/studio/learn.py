@@ -36,6 +36,10 @@ from datetime import datetime
 import numpy as np
 
 MIN_POSTS = 15          # measured posts before the learned choice steers anything
+# 30 Nov 2026: an outside review found lessons resting on 1-4 posts (a look chosen from 1 post, a best hour from 4).
+# A finding is shown as a multiple, listed under what worked or did not, or used to steer only with at least this many
+# posts on each side: posts with the choice, and posts without it. Below it, the count is said instead ("4 of 10").
+FINDING_MIN_POSTS = 10
 MIN_AGE_H = 20.0        # a reading younger than this is not comparable yet
 REF_AGE_H = 72.0        # the reading nearest this age is the one compared
 # YouTube Shorts keep being tested in the feed for days: the 7-day reading ranks reels far better (29 Nov 2026 review:
@@ -404,6 +408,14 @@ class Model:
     def count(self, feature: str, level: str, net: str | None = None) -> int:
         return sum(1 for u in self.units if u["features"].get(feature) == level and (net is None or u["network"] == net))
 
+    def total(self, net: str | None = None) -> int:
+        return sum(1 for u in self.units if net is None or u["network"] == net)
+
+    def enough(self, feature: str, level: str, net: str | None = None) -> bool:
+        """FINDING_MIN_POSTS measured posts with this choice and as many without it: a finding steering may act on."""
+        n = self.count(feature, level, net)
+        return enough(n, self.total(net) - n)
+
     def sample(self, rng: np.random.Generator) -> np.ndarray:
         if self._chol is None:
             self._chol = np.linalg.cholesky(self.cov + np.eye(len(self.cols)) * 1e-9)
@@ -445,9 +457,16 @@ def label(feature: str, level: str) -> str:
     }.get(feature, f"{feature} {level}")
 
 
-def verdict(p_better: float, posts: int) -> str:
-    if posts < 2:
-        return f"{posts} post: too few to tell"
+def enough(posts: int, others: int | None = None) -> bool:
+    """FINDING_MIN_POSTS posts with the choice, and (when given) as many without it."""
+    return posts >= FINDING_MIN_POSTS and (others is None or others >= FINDING_MIN_POSTS)
+
+
+def verdict(p_better: float, posts: int, others: int | None = None) -> str:
+    if posts < FINDING_MIN_POSTS:
+        return f"not enough posts yet ({posts} of {FINDING_MIN_POSTS})"
+    if others is not None and others < FINDING_MIN_POSTS:
+        return f"not enough posts without it yet ({others} of {FINDING_MIN_POSTS})"
     if p_better >= 0.9:
         return "fairly sure it helps"
     if p_better >= 0.75:
@@ -462,19 +481,24 @@ def verdict(p_better: float, posts: int) -> str:
 def describe(model: Model, feature: str, level: str, net: str | None, metric: str) -> dict:
     """mult and its 80 % range: posts with this choice against the network median. pBetter and the verdict:
     the chance this choice beats the feature's other choices (not the median), so a choice every post shared
-    never reads as a finding."""
+    never reads as a finding.
+    enough: FINDING_MIN_POSTS posts with this choice and as many without it (30 Nov 2026); below it the sentence gives
+    the count, not a multiple, and the page shows "Not enough posts yet (n of need)"."""
     m, s = model.effect(feature, level, net)
     cm, cs = model.contrast(feature, level, net)
     n = model.count(feature, level, net)
+    others = model.total(net) - n
     shared = n > 0 and model.choices(feature, net) < 2
     p = 0.5 if shared else (_phi(cm / cs) if cs > 0 else 0.5)
     mult, low, high = math.exp(m), math.exp(m - 1.2816 * s), math.exp(m + 1.2816 * s)
     where = f" on {NET_NAMES.get(net, net)}" if net else " (all networks)"
-    words = "every measured post had it: nothing to compare yet" if shared else verdict(p, n)
+    words = "every measured post had it: nothing to compare yet" if shared else verdict(p, n, others)
+    ok = not shared and enough(n, others)
+    sentence = (f"{label(feature, level)}: about {mult:.1f}x the median {METRIC_WORDS.get(metric, metric)}{where} "
+                f"({n} post{'s' if n != 1 else ''}; {words})") if ok else f"{label(feature, level)}{where}: {words}"
     return {"feature": feature, "level": level, "label": label(feature, level), "mult": round(mult, 2), "low": round(low, 2),
-            "high": round(high, 2), "posts": n, "pBetter": round(p, 3), "verdict": words,
-            "sentence": f"{label(feature, level)}: about {mult:.1f}x the median {METRIC_WORDS.get(metric, metric)}{where} "
-                        f"({n} post{'s' if n != 1 else ''}; {words})"}
+            "high": round(high, 2), "posts": n, "others": others, "enough": ok, "need": FINDING_MIN_POSTS,
+            "pBetter": round(p, 3), "verdict": words, "sentence": sentence}
 
 
 def _metric_for(data: dict, net: str | None) -> str:
@@ -533,7 +557,7 @@ def summary(network: str | None = None, data: dict | None = None) -> dict:
         lvls = sorted({u["features"].get(f, "unknown") for u in units if network is None or u["network"] == network})
         rows = [describe(model, f, lv, network, metric) for lv in lvls if lv != "unknown"]
         feats[f] = sorted(rows, key=lambda r: -r["mult"])
-    flat = [r for rows in feats.values() for r in rows if r["posts"] >= 2]
+    flat = [r for rows in feats.values() for r in rows if r["enough"]]  # 30 Nov 2026: 10 posts a side, was 2 posts
     worked = sorted((r for r in flat if r["pBetter"] >= 0.75), key=lambda r: -r["pBetter"])[:6]
     didnt = sorted((r for r in flat if r["pBetter"] <= 0.25), key=lambda r: r["pBetter"])[:6]
     head = (f"{measured} measured post{'s' if measured != 1 else ''}." if ready else
@@ -614,7 +638,14 @@ def suggest(network: str | None = None, n=3, explore=None, seed=None, data: dict
         if learned:
             beta = model.sample(rng)
             for f in STEER:
-                vals = {lv: model.sampled_effect(beta, f, lv, net, rng) for lv in _tried(model, f, net)}
+                # Only choices that pass the minimum (FINDING_MIN_POSTS a side) are followed; none yet: explore it.
+                ok = [lv for lv in _tried(model, f, net) if model.enough(f, lv, net)]
+                if not ok:
+                    lv, c = _least_tried(model, f, net, rng)
+                    pick[f] = lv
+                    why[f] = f"exploring: no {f} has {FINDING_MIN_POSTS} measured posts a side yet; {label(f, lv)} has {c}"
+                    continue
+                vals = {lv: model.sampled_effect(beta, f, lv, net, rng) for lv in ok}
                 lv = max(vals, key=vals.get)
                 pick[f] = lv
                 why[f] = describe(model, f, lv, net, metric)["sentence"]
@@ -683,9 +714,15 @@ def steer_draw(theme_style: str, rng, night: bool = False, looks: list | None = 
     beta = model.sample(nrng)
     # Every layout, the theme's own too: learned picks follow the numbers, and the centre layout (1.4x on YouTube,
     # 29 Nov 2026) is the own layout of 7 themes. Variety comes from the random path and studio.novelty.
-    styles = list(TEXT_STYLES)
-    style = max(styles, key=lambda s: model.sampled_effect(beta, "style", s, net, nrng))
-    tried = _tried(model, "look", net, allowed)
+    # 30 Nov 2026: steering follows only findings with FINDING_MIN_POSTS posts a side; a layout below it stays random
+    # (style None: service.vary_look keeps its own draw), and with no look past it the reel is drawn at random.
+    styles = [s for s in TEXT_STYLES if model.enough("style", s, net)]
+    style = max(styles, key=lambda s: model.sampled_effect(beta, "style", s, net, nrng)) if styles else None
+    tried = [lv for lv in _tried(model, "look", net, allowed) if model.enough("look", lv, net)]
+    if not tried:
+        return {"mode": "random", "style": None, "look": None,
+                "why": f"Picked at random: no look has {FINDING_MIN_POSTS} measured posts with it and {FINDING_MIN_POSTS} without it yet.",
+                "whyJa": f"ランダム：使った投稿と使わなかった投稿がそれぞれ{FINDING_MIN_POSTS}件ある見た目は、まだありません。"}
     paused = sorted(paused_looks() & set(tried))
     pool = [lv for lv in tried if lv not in paused] or tried  # every tried look paused: the numbers decide after all
     look = max(pool, key=lambda lv: model.sampled_effect(beta, "look", lv, net, nrng))
@@ -693,7 +730,7 @@ def steer_draw(theme_style: str, rng, night: bool = False, looks: list | None = 
     posts = model.count("look", look, net)
     en, ja = _look_words(look)
     where = f" on {NET_NAMES.get(net, net)}" if net else ""
-    out = {"mode": "learned", "style": style, "look": None if look == "plain" else look, "picks": {"look": look, "style": style},
+    out = {"mode": "learned", "style": style, "look": None if look == "plain" else look, "picks": {"look": look, **({"style": style} if style else {})},
            "why": f"Learned: {en} did about {math.exp(m):.1f}× a typical post{where} ({posts} post{'s' if posts != 1 else ''}).",
            "whyJa": f"学習：{ja}は、ふつうの投稿の約{math.exp(m):.1f}倍（{posts}件）。"}
     if paused and look not in paused:

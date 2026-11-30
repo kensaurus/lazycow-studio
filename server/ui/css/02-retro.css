@@ -413,7 +413,8 @@
   @media (max-width: 900px) and (min-width: 421px) { .wschip .wsname { max-width: 180px; } }
   @media (max-width: 480px) {  /* a phone's first header row: the project's name gets the room the arrow, the search prompt and Help took
     (help is in Search: it finds pages, reels and help) and wraps at its spaces onto two short lines */
-    header #helpBtn { display: none; }
+    /* 30 Nov 2026: Help stays on a phone (it was hidden here, and with it the way to About): a compact ? only. */
+    header #helpBtn { padding: 4px 6px; min-width: 0; }
     .wschip { padding-inline: 6px; } .wschip > svg { display: none; }
     header .palbtn::before, header .palbtn kbd, header .palbtn span[data-t] { display: none !important; } header .palbtn { padding: 4px 6px; } }
   [data-ytshare] { white-space: normal; text-align: left; }  /* a long label wraps on a phone instead of leaving its row */

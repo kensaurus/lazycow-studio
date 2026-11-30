@@ -53,6 +53,7 @@ before(async () => {
     PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, TEMP: process.env.TEMP, TMP: process.env.TMP,
     STUDIO_PORT: String(port), STUDIO_HOME: home, STUDIO_DATA: data, STUDIO_SOURCE: join(data, "footage"),
     STUDIO_PY: join(data, "no-python.exe"), STUDIO_TOOLS: join(data, "bin"), STUDIO_WATCH_MINUTES: "0", STUDIO_AUTO_DRAFTS: "0",
+    STUDIO_PROJECTS: join(data, "projects"),  // a new install, not the ranch this repo holds
     PLAYWRIGHT_MCP_EXTENSION_TOKEN: "",
   };
   child = spawn(process.execPath, [SERVER], { env, stdio: ["ignore", "pipe", "pipe"] });
@@ -165,4 +166,19 @@ test("a cancelled build of a reel that no longer exists is not a card on the Ree
   const src = readFileSync(SERVER, "utf8");
   const at = src.indexOf('url.pathname === "/api/overview"');
   assert.match(src.slice(at, at + 1200), /job\.status !== "cancelled"/);
+});
+
+// 30 Nov 2026 review: on a new install the first on/off switch wrote networks.json without a "chrome" list, and every
+// Chrome network but X then read as "Your Chrome posts it". And the Chrome switch alone must not turn a network on.
+test("a new install keeps Chrome posting off after any network change; X can never be turned on", async () => {
+  const chrome = async () => Object.fromEntries(JSON.parse((await call("GET", "/api/channels")).body).channels.filter((c) => "chrome" in c).map((c) => [c.id, c.chrome]));
+  assert.ok(Object.values(await chrome()).every((v) => v === false), "nothing through Chrome on a new install");
+  assert.equal((await call("POST", "/api/channels/set", { headers: own(), body: { id: "youtube-shorts", on: false } })).status, 200);
+  assert.ok(Object.values(await chrome()).every((v) => v === false), "still nothing after a plain on/off switch");
+  assert.equal((await call("POST", "/api/channels/set", { headers: own(), body: { id: "tiktok", on: false } })).status, 200);
+  assert.equal((await call("POST", "/api/channels/set", { headers: own(), body: { id: "tiktok", chrome: true } })).status, 200);
+  const tk = JSON.parse((await call("GET", "/api/channels")).body).channels.find((c) => c.id === "tiktok");
+  assert.equal(tk.chrome, true);
+  assert.equal(tk.off, true, "the Chrome switch leaves an off network off");
+  assert.equal((await call("POST", "/api/channels/set", { headers: own(), body: { id: "x", chrome: true } })).status, 409);
 });

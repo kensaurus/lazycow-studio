@@ -131,8 +131,10 @@ function subTabs() {
 function paintNav() {
   uiChrome();
   if (typeof paintStartChip === "function") paintStartChip();
+  // 30 Nov 2026: a page in no section (Projects, opened from the project chip) lights no tab; secOf()'s fallback lit Reels.
+  const noSec = FEATURES[page]?.sec === "";
   document.querySelectorAll(".topnav [data-page]").forEach((b) => {
-    const on = atHome() ? b.dataset.sec === secOf(page) : b.dataset.sec === "reels";
+    const on = atHome() ? !noSec && b.dataset.sec === secOf(page) : b.dataset.sec === "reels";
     b.classList.toggle("on", on);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");  // screen readers hear which page is open
   });
@@ -195,8 +197,9 @@ function stateCounts(list) {
   return c;
 }
 function renderHome(force) {
+  // 30 Nov 2026: the open explainer script (EX.sel) is part of the signature, so #/explainer → #/explainer/new redraws at once.
   const steady = { ...overview, reels: overview.reels.map((r) => (r.job ? { ...r, job: { status: r.job.status, position: r.job.position } } : r)) };
-  const sig = JSON.stringify([page, lang, steady, homeFilter, sys.health?.verdict, sys.health?.buildSeconds, [...(autoThemes || [])], autoDays, autoFaces, !!themes, postsLog, yt, ytVideos, showMaker, ytLists, foot.items.length, foot.f, foot.q, foot.open, foot.job, foot.g, autoCut, foot.group, foot.tag, [...foot.more], logData, logTab, logQ, logKind, logPage, capEdit, postTab, postNet, postQ, postPage, postView, tcListPage, planner && [...planner.nets, planner.start, planner.approvedOnly, planner.days, planner.busy], drawer && 1, connections, profilesKit, channelsSpec, wsView, wordsView, wordsBusy, wordsAdd, page === "review" ? [Object.keys(revCache).length, revBusy, revPlay] : 0, page === "ideas" ? [ideaTab, Object.entries(ideasBusy), Object.keys(ideasRes), Math.floor(Date.now() / 1000)] : 0, lySig(), uiLevel]);
+  const sig = JSON.stringify([page, lang, steady, homeFilter, sys.health?.verdict, sys.health?.buildSeconds, [...(autoThemes || [])], autoDays, autoFaces, !!themes, postsLog, yt, ytVideos, showMaker, ytLists, foot.items.length, foot.f, foot.q, foot.open, foot.job, foot.g, autoCut, foot.group, foot.tag, [...foot.more], logData, logTab, logQ, logKind, logPage, capEdit, postTab, postNet, postQ, postPage, postView, tcListPage, planner && [...planner.nets, planner.start, planner.approvedOnly, planner.days, planner.busy], drawer && 1, connections, profilesKit, channelsSpec, wsView, wordsView, wordsBusy, wordsAdd, page === "review" ? [Object.keys(revCache).length, revBusy, revPlay] : 0, page === "ideas" ? [ideaTab, Object.entries(ideasBusy), Object.keys(ideasRes), Math.floor(Date.now() / 1000)] : 0, page === "explainer" ? [EX.sel, EX.for] : 0, lySig(), uiLevel]);
   if (!force && sig === homeSig) {
     const q = document.querySelector("#home section.queue");  // only the progress moved: redraw that one panel
     if (q) { const open = q.querySelector("details")?.open; q.outerHTML = queueHtml(); const d = document.querySelector("#home section.queue details"); if (d && open !== undefined) d.open = open; }
@@ -255,25 +258,9 @@ function nextSteps() {
   if (!out.length) add(6, "ok", "clapper", tr("next.make"), `id="toggleMaker"`);
   return `<nav class="nextsteps" aria-label="${tr("next.title")}"><span class="meta">${tr("next.title")}</span>${out.sort((a, b) => a.rank - b.rank).slice(0, 3).map((x) => x.html).join("")}</nav>`;
 }
-/* Approve every reel waiting: first press arms the button, second does it. People on camera get Consent OK first
-   (the owner has everyone's consent); a reel rendered with Blur faces needs none. */
-let approveArm = false, approveBusy = "", approveTimer = null;
-async function approveAll() {
-  const list = needsReview();
-  if (!approveArm) { approveArm = true; renderHome(true); clearTimeout(approveTimer); approveTimer = setTimeout(() => { approveArm = false; renderHome(true); }, 8000); return; }
-  approveArm = false; clearTimeout(approveTimer);
-  let ok = 0; const failed = [];
-  for (const [i, r] of list.entries()) {
-    approveBusy = `${i + 1} / ${list.length}`; renderHome(true);
-    try {
-      if (r.faces && !r.consent && !r.blurFaces) await post("/api/consent", { slug: "story-" + r.slug });
-      await post("/api/approve", { slug: "story-" + r.slug }); ok++;
-    } catch (err) { failed.push(`${r.slug}: ${String(err.message).trim().split("\n").pop()}`); }
-  }
-  approveBusy = ""; await loadOverview(); renderHome(true);
-  toast(`${ico(failed.length ? "alert" : "check", "sm")} ${tr("act.approvedn", { n: ok })}${failed.length ? `<br>${failed.map(esc).join("<br>")}` : ""}`, failed.length ? 10000 : 4000);
-}
-document.addEventListener("click", (e) => { if (e.target.closest("#approveAll")) approveAll(); });
+/* 30 Nov 2026: "Approve all N" is gone. An outside review found no reel rejected in 30 days with a button that approved
+   28 at once beside a queue scored 40 to 100: approval is a look at each reel, five at a time (REVIEW_BATCH). */
+const REVIEW_BATCH = 5;
 /* Reels › Being made: the render queue as a page (what is rendering now, what waits, time left, stop or retry) and
    the reels that just finished, waiting for review. Reached from the sub-tab, the Next strip and the status bar. */
 /* The live board: every piece of work the studio is doing or did in the last 6 hours. GET /api/jobs gives the whole

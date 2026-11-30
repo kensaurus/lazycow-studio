@@ -3,7 +3,8 @@ let perfView = null, perfSuggest = null, perfCollect = null, perfBusy = false, r
 document.addEventListener("click", (e) => { if (e.target.closest("[data-perfretry]")) { perfView = undefined; perfSuggest = null; renderHome(true); loadPerf(); } });
 async function loadPerf() {
   // Each answer shows as it arrives: waiting for all four held the headline back behind the slowest (summary, 15 Nov).
-  const got = (path, set, miss = null) => api(path).then(set, () => set(miss)).then(() => { if (page === "results") renderHome(true); });
+  // 30 Nov 2026: apiWithin, not api: a read the studio never answers (it restarted) ends in Retry, not a spinner for ever.
+  const got = (path, set, miss = null) => apiWithin(path).then(set, () => set(miss)).then(() => { if (page === "results") renderHome(true); });
   if (perfSuggest?.failed) perfSuggest = null;  // fx: null = still reading, { failed } = the request failed (rbNoSug)
   await Promise.all([got("/api/perf/reach", (v) => { reachView = v; }), got("/api/perf/summary", (v) => { perfView = v; }, { unavailable: true }),
     got("/api/perf/suggest?n=3", (v) => { perfSuggest = v || {}; }, { failed: true }), got("/api/perf/predictions", (v) => { predView = v; }),
@@ -86,6 +87,8 @@ function tryRow(x) {
   return `<li><span class="tag ${x.mode === "learned" ? "t-match" : "t-unsure"}">${tr(x.mode === "learned" ? "res.m.learned" : "res.m.explore")}</span><p>${parts.join(lang === "ja" ? "、" : ", ")}${lang === "ja" ? "" : "."}</p></li>`;
 }
 function effectRow(e) {
+  // 30 Nov 2026: under 10 posts a side the tag says the count, not a multiple (studio.learn FINDING_MIN_POSTS; 24-pace.js).
+  if (!paceEnough(e)) return `<li><span class="tag t-unsure" title="${esc(tr("pace_r.fewtip", { n: e.posts || 0, m: paceNeed(e) }))}">${esc(tr("pace_r.few", { n: e.posts || 0, m: paceNeed(e) }))}</span> <b>${esc(e.label || "")}</b><span>${esc(tr("pace_r.notyet", { n: e.posts || 0, m: paceNeed(e) }))}</span></li>`;
   return `<li><span class="tag ${VERDICT_TONE(e.verdict || "")}">${esc(e.mult ? `${e.mult.toFixed(1)}×` : "–")}</span> <b>${esc(e.label || "")}</b><span>${esc(e.sentence || "")}</span></li>`;
 }
 /* Why the page is still thin: rbWaitLine() (one count with What worked, BL-108). */
@@ -113,7 +116,12 @@ function resTopHtml() {
   const first = booked[0], firstT = first ? new Date(first.at).getTime() : 0;
   // One moment however it is written: YouTube and its Instagram Story are stored as 18:00+08:00, the rest as 19:00+09:00.
   const firstNets = first ? [...new Set(booked.filter((x) => new Date(x.at).getTime() === firstT).map((x) => chOf(x.network)))] : [];
+  // 30 Nov 2026 (an outside review): views are not the goal; how many viewers stay is. "Viewers kept" leads when YouTube
+  // Analytics gives engaged views (perf.py kept_share), with the channel's other Shorts beside it; views come second.
+  const kept = typeof insView !== "undefined" ? insView?.youtube?.kept : null;
+  const keptTile = kept ? tile(tr("p30_rs.kept"), `<b class="rbig">${kept.pct} %</b>`, kept.outside ? tr("p30_rs.keptvs", { o: kept.outside.pct, n: kept.n }) : tr("p30_rs.keptn", { n: kept.n }), tr("p30_rs.kepthint")) : "";
   return `<div class="rtiles">
+    ${keptTile}
     ${tile(tr("rs.week"), `<b class="rbig">${wv ? n(wv.now) : "–"}</b>`, wv ? `<span class="${wv.tone}">${esc(wv.label)}</span><span class="rb-def">${esc(wv.foot)}</span>` : "", wv?.def || tr("rs.weekhint"))}
     ${tile(tr("rs.reactions"), `<b class="rbig">${R ? n(R.totals.reactions) : "–"}</b>`, R ? tr("rs.reactsub", { v: n(R.totals.views), p: n(R.totals.measured), d: R.days || 60 }) : "")}
     ${tile(tr("rs.best"), best ? `<a class="rbest" href="#/reel/${esc(best.slug)}"><span class="mini" style="background-image:url('${br?.hook ? thumb(br.hook, 80) : ""}')"></span>
@@ -409,7 +417,9 @@ function bestTimeHtml() {
   // The plain reading: the best cell so far, and whether nearly everything went out at one hour (nothing to compare).
   const hours = new Map(); for (const x of d.list) { const h = +wallOf(new Date(x.at).getTime()).slice(11, 13); hours.set(h, (hours.get(h) || 0) + 1); }
   const [topH, topN] = [...hours].sort((a, b) => b[1] - a[1])[0] || [0, 0];
-  const best = [...d.cells].filter(([, c]) => c.n >= 2).sort((a, b) => val(b[1]) - val(a[1]))[0];
+  // 30 Nov 2026: a best hour from 4 posts was read as a finding. "Best so far" needs BT_MIN (10) posts in the cell and
+  // as many outside it, as studio.learn's findings do.
+  const best = [...d.cells].filter(([, c]) => c.n >= BT_MIN && d.list.length - c.n >= BT_MIN).sort((a, b) => val(b[1]) - val(a[1]))[0];
   const slotList = [...new Set(slotNets.flatMap((k) => slotsOf(k).map((s) => (s.dow < 0 ? "" : dn(s.dow) + " ") + s.hm)))].slice(0, 6).join(", ");
   const say = [
     best && !thin ? tr("bt.best", { d: dn(+best[0].split("|")[0]), h: String(best[0].split("|")[1]).padStart(2, "0"), v: rel ? fmtV(val(best[1])) : n(Math.round(val(best[1]))), n: best[1].n }) : "",
@@ -819,7 +829,7 @@ function insDetail(k) {
   return "";
 }
 function resInsightsHtml() {
-  if (insView === null) { insView = undefined; api("/api/perf/insights").then((v) => { insView = v; }, () => { insView = { error: true }; }).then(() => { if (page === "results") renderHome(true); }); }
+  if (insView === null) { insView = undefined; apiWithin("/api/perf/insights").then((v) => { insView = v; }, () => { insView = { error: true }; }).then(() => { if (page === "results") renderHome(true); }); }
   const cards = insCards();
   if (!cards.length) return "";
   const open = cards.find((c) => c.k === insOpen);

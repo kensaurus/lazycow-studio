@@ -146,7 +146,8 @@ test("phones: one header row with the project's name, tab rows show a fade when 
   // The name is never hidden or cut to a few letters: phones give it the room Help and the search prompt took (Help is in
   // Search) and let it wrap at its spaces; no rule anywhere hides it (12 Nov: "● >" with no name at 768 px).
   const last = html.slice(html.lastIndexOf("/* Phones, last so they win"), html.indexOf("</style>"));
-  assert.match(last, /header \.wschip \{ max-width: calc\(100vw - 190px\); \}/);
+  // 30 Nov 2026: Help (?) came back to the first row (it leads to About); the name gives it 34 px and still wraps.
+  assert.match(last, /header \.wschip \{ max-width: calc\(100vw - 224px\); \}/);
   assert.match(last, /\.app \.wschip \.wsname, \.app\.at-home \.wschip \.wsname \{ display: -webkit-box; -webkit-line-clamp: 2;/);
   assert.doesNotMatch(html, /\.wschip \.wsname[^{}]*\{ display: none; \}/);
   assert.doesNotMatch(html, /\.wsname, [^{}]*\{ display: none; \}/);

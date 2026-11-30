@@ -22,7 +22,7 @@ Lazycow Studio は、写真と動画の中から合うカットを探し、無�
 
 **こんな方に:** 小さなホテル、ゲストハウス、カフェ、お店の方。あるいはクリエイター。撮った素材はフォルダにあるのに、編集する時間がない方に向けて作りました。コードは書けなくても使えます。ダウンロードして、展開して、ダブルクリックするだけです。
 
-YouTube、Facebook、Bluesky には直接投稿します。X、TikTok、LinkedIn、Google マップ、LINE は、あなたの Chrome で各サービスの予約画面に入力します。
+**毎週やること：** 新しい素材で作れる分だけ、良いリールを作ります（数十本ではなく、たいてい3〜5本）。言葉と映像が合っていないリールは承認の前で止め、各SNSへの投稿は週5本までにし、**次に撮るもの**を教えます。YouTube、Facebook、Instagram ストーリーズ、Bluesky には各サービスの公式の連携で投稿します。X、TikTok、LinkedIn、Pinterest、Google マップ、LINE は、ファイルと文章を用意し、投稿はあなたがします。これらのサービスは、ブラウザをスクリプトで動かす投稿を規約で禁じているためです（[各SNSの投稿のしかたと規約](docs/network-rules.md)、英語）。
 
 ## しくみ
 
@@ -36,7 +36,7 @@ flowchart LR
   F[("素材<br/>読むだけ")] --> PY
   PY --> R["Remotion と ffmpeg<br/>書き出し"]
   PY --> D[("データフォルダ<br/>カタログ、書き出し、キー")]
-  N -. "承認済みのリールだけ" .-> P["YouTube、Facebook、Bluesky、<br/>あなたの Chrome で X、TikTok など"]
+  N -. "承認済みのリールだけ" .-> P["YouTube、Facebook、Bluesky、<br/>Instagram ストーリーズ。ほかはご自身で"]
   PY -. "キーを入れたときだけ" .-> C["OpenRouter、fal.ai"]
 ```
 
@@ -128,6 +128,7 @@ claude mcp add lazycow -- npx -y lazycow mcp
 - 顔が映っているリールは、本人の同意を確かめる（**Consent OK**）か、顔をぼかすまで承認できません。
 - リールの文字を変えると、もう一度レビューに戻ります。
 - 予約済みのリールを新しいバージョンに替えるのは、人が **Use the new version** を押したときだけです。
+- AIのチェックで「言葉と映像が合っていない」と出たリールは、作り直すか「言葉を確認した」にチェックするまで承認できません。「すべて承認」はありません。
 - AIツール、エージェント、スクリプトは、下書きを作ったり変更を提案したりできます。承認はできません。
 
 ## 費用
@@ -157,7 +158,8 @@ Lazycow Studioは、[kensaurus](https://kensaur.us/?view=portfolio&utm_source=la
 | [User guide](docs/user-guide.md) | 画面ごとの使い方を知りたい、困ったことを解決したい |
 | [撮影ガイド](docs/filming-guide.ja.md)（日本語） | スタジオがうまく編集できる素材を撮りたい（カットの長さ、構図、設定、チェックリスト） |
 | [MCP](docs/mcp.md) | AIエージェントにスタジオを使わせたい |
-| [Chrome link](docs/helper.md) | X、TikTok、Google マップ、LINE、LinkedIn の予約をしたい |
+| [Chrome link](docs/helper.md) | TikTok、Google マップ、LINE、LinkedIn、Pinterest の予約をChromeで（オンにしたSNSだけ。Xはしません） |
+| [How each network is posted](docs/network-rules.md) | 各SNSの投稿のしかたと規約 |
 | [Architecture](docs/architecture.md) | 仕組み、どのAIモデルがどこで動くか、PCの中だけで動かす方法、データの置き場所を知りたい |
 | [HTTP API](docs/openapi.yaml) | すべての API ルートを見たい（OpenAPI 3.1） |
 | [Self-hosting](docs/self-host.md) | Docker や自分のサーバーでスタジオを動かしたい |

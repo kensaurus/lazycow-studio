@@ -11,7 +11,9 @@ NOTES: Files live in config.PROJECTS/<slug>.json (<data>/projects; the ranch wor
 from __future__ import annotations
 
 import json
+import os
 import re
+import sys
 from pathlib import Path
 
 from studio.config import PROJECTS
@@ -20,9 +22,17 @@ DIR = PROJECTS
 
 
 def all_projects() -> list[dict]:
+    """Every project. One file that cannot be read is left out (and named on stderr) rather than hiding all of them:
+    30 Nov 2026 a save that failed half way left one file empty and every reel read failed with it."""
     if not DIR.exists():
         return []
-    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(DIR.glob("*.json"))]
+    out = []
+    for p in sorted(DIR.glob("*.json")):
+        try:
+            out.append(json.loads(p.read_text(encoding="utf-8")))
+        except (OSError, ValueError) as e:
+            print(f"projects: {p.name} left out, it cannot be read ({e})", file=sys.stderr)
+    return out
 
 
 def load(slug: str) -> dict | None:
@@ -57,5 +67,13 @@ def save(project: dict) -> Path:
         raise ValueError("slug must be lowercase letters, digits and dashes, starting with a letter or digit")
     DIR.mkdir(parents=True, exist_ok=True)
     path = DIR / f"{project['slug']}.json"
-    path.write_text(json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8")
+    # Encoded before anything is written, then swapped in whole: a project that cannot be written (text that is not
+    # valid UTF-8) leaves the saved one as it was instead of an empty file.
+    data = json.dumps(project, ensure_ascii=False, indent=2).encode("utf-8")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
     return path

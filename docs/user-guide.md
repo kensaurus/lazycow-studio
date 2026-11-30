@@ -273,7 +273,7 @@ If **Runs by itself** is off, also press **Posting › Plan posts › Everything
 
 | Job | What it does | How often |
 |:--|:--|:--|
-| Book posts | Books the next days' posts from approved reels on every connected network. Each network gets one post a day at its own hour, and never the same reel twice. TikTok is booked 9 days ahead, and can take up to 4 posts a day (**TikTok a day**: each at one of its hours, 12:00, 19:00 and 21:30 JST, with no theme repeated within a day). Explainers go every other day in a slot of their own, beside that day's reel (21:30 JST, or another hour the network does not list), on YouTube, Instagram, X, Bluesky and Pinterest; on Facebook, TikTok, Google Maps, LINE and LinkedIn they share the one slot. Networks booked in Chrome wait until the Chrome link is on. | Once a day, after the hour you set |
+| Book posts | Books the next days' posts from approved reels on every network the studio posts to. Each network gets at most one post a day at its own hour and five a week (Monday to Sunday), and never the same reel twice. TikTok is booked 9 days ahead; **TikTok a day** can still allow more on TikTok, within the five a week. Explainers share the day's one slot (a slot of their own beside the reel is off since 0.36.0). A network with ten or more posts in 30 days that reached almost no one is paused, with one line saying why, and tried again a month on. A LINE message to all friends is booked only while the month's free messages last, once you enter the friend count (**Settings › Accounts › LINE**). Networks set to **You post it** (always X) are not booked: the file and the words wait in Posting. Networks your Chrome posts wait until the Chrome link is on. | Once a day, after the hour you set |
 | Check posts went out | Confirms each booked post on its network (YouTube, Facebook, and your Chrome for the others). A post still not seen 6 hours after its time goes to **Needs a look** and to **What needs you** (the bell lists it as news but does not count it). | Every hour |
 | Send late posts | Sends posts that came due while the computer was off, if they are up to 2 hours late. Later posts are marked missed, so nothing goes out days late without warning. | When the studio starts |
 | Set aside failures | Marks a failed booking "replaced" when the same day was booked again. | Every hour |
@@ -284,7 +284,7 @@ If **Runs by itself** is off, also press **Posting › Plan posts › Everything
 Two more jobs run with no switch on that list:
 
 - **Posts the studio sends itself** (Bluesky, and posts marked "the studio sends it") go out at their time for every project, whichever project is open. The studio checks every 5 minutes.
-- **The swap.** When a booked reel gets new words, new sound or a new version, the studio replaces the older booking with the newest approved render at the same time slot. Facebook and YouTube go by API; X and TikTok go through your Chrome. YouTube swaps take at most 20 of the 100 uploads YouTube allows each Google app a day. LINE, LinkedIn and Google Maps bookings cannot be taken off from the studio. Turn the swap on or off with **Swap them by themselves** on the Posting page.
+- **The swap.** When a booked reel gets new words, new sound or a new version, the studio replaces the older booking with the newest approved render at the same time slot. Facebook and YouTube go by API; TikTok goes through your Chrome when your Chrome posts there. X bookings are never changed by the studio. YouTube swaps take at most 20 of the 100 uploads YouTube allows each Google app a day. LINE, LinkedIn and Google Maps bookings cannot be taken off from the studio. Turn the swap on or off with **Swap them by themselves** on the Posting page.
 
 **Making reels by itself** (Settings › Workflow › **Runs by itself: making reels**, one fold):
 
@@ -763,7 +763,7 @@ The studio's code changed on disk. Press **Restart the studio**. During a long j
 | YouTube | **Connect YouTube** again |
 | Facebook | **Connect with Facebook** again (the sign-in lasts about 60 days). If your Meta app is published (Live), use **Other way** and paste a token from Graph API Explorer: the sign-in window works only for an app in development |
 | Bluesky | **Sign in with Bluesky** again (it lasts about two weeks) |
-| X, TikTok, Google Maps, LINE, LinkedIn | Open the site in your normal Chrome and sign in |
+| TikTok, Google Maps, LINE, LinkedIn, Pinterest (when your Chrome posts them) | Open the site in your normal Chrome and sign in |
 
 </details>
 
@@ -818,6 +818,14 @@ Paste your Firecrawl key in **Settings › Keys & AI**. Research reads the web t
 A studio started with `STUDIO_PROJECT` is pinned to that project. Switch projects in the main studio, or start the second one again with another `STUDIO_PROJECT`.
 
 </details>
+
+### Who posts on each network
+
+**Settings › Accounts**, press a network, **Who posts it**. On TikTok, LinkedIn, Pinterest, Google Maps and LINE you choose between **You post it** (the studio keeps the file and the words ready and reminds you) and **Your Chrome posts it**, which fills in the site's own scheduler in your signed-in Chrome. Those sites' terms forbid scripts, so it is off on a new install and on only at your own risk; the panel quotes each site's rule. X is always **You post it**: X's rules name permanent suspension for scripting its website. On LINE, enter the friend count there too: a message to all friends uses one of the month's messages per friend (200 free a month in Japan), and the studio books only what fits. More: [How each network is posted](network-rules.md).
+
+### Words over the wrong picture
+
+When the AI review of a reel finds words that do not fit the picture at that moment, **Approve** stops at that reel in Review and says where ("at 0:10", the line, why). **Re-cut in Versions** makes a version with a clip that fits; **I checked the words: approve** approves it once you have watched it. The **A** key never presses that second button for you.
 
 ## What the studio will not do
 

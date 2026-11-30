@@ -19,35 +19,15 @@ Lazycow Studio is made by **[kensaurus](https://kensaur.us)**. It is free and op
 - **A person approves every post.** Nothing is booked or posted until you press **Approve**. AI agents can make drafts and post approved reels. They cannot approve.
 - **Your AI agent can drive it.** An MCP server, an HTTP API ([OpenAPI](docs/openapi.yaml)) and an npm package. One click connects Claude Desktop, Cursor or VS Code; one line, Claude Code.
 
-**Who it is for:** a small hotel, guesthouse, café or shop, or a creator, with a folder of footage and no time to edit it. You do not need to code: download, unzip, double-click. It posts to YouTube, Facebook and Bluesky, and fills in the schedulers of X, TikTok, LinkedIn, Google Maps and LINE in your own Chrome.
+**Who it is for:** a small hotel, guesthouse, café or shop, or a creator, with a folder of footage and no time to edit it. You do not need to code: download, unzip, double-click.
+
+**What it does for you each week:** it makes as many good reels as your fresh footage allows (often three to five, not dozens), stops a reel whose words sit over the wrong picture, posts at most five a week on each network, and tells you **what to film next** so next week has something new. It posts to YouTube, Facebook, Instagram Stories and Bluesky through their own sign-ins. For X, TikTok, LinkedIn, Pinterest, Google Maps and LINE it gets the file and the words ready for you to post: their rules forbid posting by a script in the browser ([how each network is posted](docs/network-rules.md)).
 
 **[Download](https://github.com/kensaurus/lazycow-studio/releases/latest)** · [Quick start](#quick-start) · [Use it from your AI tool](#use-it-from-your-ai-tool) · [User guide](docs/user-guide.md) · [Support Lazycow](#support-lazycow) · [日本語](README.ja.md)
 
 ![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](docs/img/approve.gif)
 
 *Review, Approve, booked. Recorded in our own studio, which makes the reels for Tsumagoi Work&Camp in Gunma (everyone on camera agreed). ▶ **[Watch the 40-second demo](docs/media/lazycow-demo.mp4)**: its footage, reels being made, a person reviewing, the posting week, results and the workflow.*
-
-### Use it from your AI tool
-
-Start the studio first. Then add it to your tool in one click, or one line in Claude Code:
-
-[![Claude Desktop: download lazycow.mcpb](https://img.shields.io/badge/Claude_Desktop-lazycow.mcpb-D97757?logo=claude&logoColor=white)](https://github.com/kensaurus/lazycow-studio/releases/latest/download/lazycow.mcpb)
-[![Add lazycow to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=lazycow&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImxhenljb3ciLCJtY3AiXX0%3D)
-[![Install lazycow in VS Code](https://img.shields.io/badge/VS_Code-Install_lazycow-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522lazycow%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522lazycow%2522%252C%2522mcp%2522%255D%257D)
-
-```
-claude mcp add lazycow -- npx -y lazycow mcp
-```
-
-![Claude Code asks "what is waiting for my review?"; the lazycow MCP server lists the 15 reels waiting and says approving stays with you](docs/img/tour/07-agent.webp)
-
-- **Claude Desktop:** open the downloaded `lazycow.mcpb` to install it as an extension. If the double-click setup installed the studio, leave its settings empty: it finds the port and token in the studio's `.env`. Otherwise, pick the studio folder.
-- **Cursor, VS Code, Claude Code** and any other MCP client run `npx -y lazycow mcp` (`{ "mcpServers": { "lazycow": { "command": "npx", "args": ["-y", "lazycow", "mcp"] } } }`), which needs Node 20 or newer on your PATH. The double-click setup keeps its own Node out of your PATH, so use the lines in the studio's **Settings › Keys & AI › Use with Claude or Cursor** instead: they have your paths filled in.
-- **No MCP?** The same studio over HTTP: [OpenAPI 3.1](docs/openapi.yaml), or `npx lazycow api GET /api/overview`.
-
-The agent can check the studio, make reels, plan posts and publish approved reels. It has no approve tool. Every tool: [docs/mcp.md](docs/mcp.md).
-
-**Self-host with Docker.** From a clone, put an API token of 24 characters or more in `.env` (the studio will not start without one), then `docker compose up -d` runs it in a container (image `ghcr.io/kensaurus/lazycow-studio`). Footage folder, port and updates: [docs/self-host.md](docs/self-host.md).
 
 ## How it works under the hood
 
@@ -61,7 +41,7 @@ flowchart LR
   F[("Footage<br/>read only")] --> PY
   PY --> R["Remotion and ffmpeg<br/>render"]
   PY --> D[("Data folder<br/>catalog, renders, secrets")]
-  N -. "approved reels only" .-> P["YouTube, Facebook, Bluesky,<br/>your Chrome for X, TikTok and more"]
+  N -. "approved reels only" .-> P["YouTube, Facebook, Bluesky,<br/>Instagram Stories; the rest you post"]
   PY -. "only with your keys" .-> C["OpenRouter, fal.ai"]
 ```
 
@@ -71,9 +51,9 @@ Read more in [Architecture](docs/architecture.md): [the reel pipeline](docs/arch
 
 ## Contents
 
-- [Use it from your AI tool](#use-it-from-your-ai-tool): Claude Desktop, Cursor, VS Code, Claude Code, the HTTP API, Docker
 - [How it works under the hood](#how-it-works-under-the-hood): the parts, the models, running fully local
 - [Quick start](#quick-start)
+- [Use it from your AI tool](#use-it-from-your-ai-tool): Claude Desktop, Cursor, VS Code, Claude Code, the HTTP API, Docker
 - [The building blocks](#the-building-blocks)
 - [How it works](#how-it-works)
 - [Every page, in motion](#every-page-in-motion): a GIF of each page
@@ -153,6 +133,28 @@ npm run setup -- --data D:\studio-data --footage "D:\My Footage"
 
 Both are optional. By default everything the studio makes goes in `./data` beside the code. Your footage is never moved or changed.
 
+## Use it from your AI tool
+
+Start the studio first. Then add it to your tool in one click, or one line in Claude Code:
+
+[![Claude Desktop: download lazycow.mcpb](https://img.shields.io/badge/Claude_Desktop-lazycow.mcpb-D97757?logo=claude&logoColor=white)](https://github.com/kensaurus/lazycow-studio/releases/latest/download/lazycow.mcpb)
+[![Add lazycow to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=lazycow&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImxhenljb3ciLCJtY3AiXX0%3D)
+[![Install lazycow in VS Code](https://img.shields.io/badge/VS_Code-Install_lazycow-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522lazycow%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522lazycow%2522%252C%2522mcp%2522%255D%257D)
+
+```
+claude mcp add lazycow -- npx -y lazycow mcp
+```
+
+![Claude Code asks "what is waiting for my review?"; the lazycow MCP server lists the 15 reels waiting and says approving stays with you](docs/img/tour/07-agent.webp)
+
+- **Claude Desktop:** open the downloaded `lazycow.mcpb` to install it as an extension. If the double-click setup installed the studio, leave its settings empty: it finds the port and token in the studio's `.env`. Otherwise, pick the studio folder.
+- **Cursor, VS Code, Claude Code** and any other MCP client run `npx -y lazycow mcp` (`{ "mcpServers": { "lazycow": { "command": "npx", "args": ["-y", "lazycow", "mcp"] } } }`), which needs Node 20 or newer on your PATH. The double-click setup keeps its own Node out of your PATH, so use the lines in the studio's **Settings › Keys & AI › Use with Claude or Cursor** instead: they have your paths filled in.
+- **No MCP?** The same studio over HTTP: [OpenAPI 3.1](docs/openapi.yaml), or `npx lazycow api GET /api/overview`.
+
+The agent can check the studio, make reels, plan posts and publish approved reels. It has no approve tool. Every tool: [docs/mcp.md](docs/mcp.md).
+
+**Self-host with Docker.** From a clone, put an API token of 24 characters or more in `.env` (the studio will not start without one), then `docker compose up -d` runs it in a container (image `ghcr.io/kensaurus/lazycow-studio`). Footage folder, port and updates: [docs/self-host.md](docs/self-host.md).
+
 ## The building blocks
 
 | Building block | In plain words | You use it by… |
@@ -168,7 +170,7 @@ Both are optional. By default everything the studio makes goes in `./data` besid
 | **Swap** | The studio replaces an older booking with the newest approved render, at the same time slot | **Swap them by themselves** on the Posting page |
 | **Long video** | A 5 to 15 minute (10 by default), 16:9 YouTube video from a trip, in parts with chapters | **Reels › Long videos** |
 | **Photo post** | A carousel (and a Story to share it) made from your photos in one of 22 looks, previewed per network with its captions | **Reels › Photo posts** |
-| **Chrome link** | The studio fills in the X, TikTok, Google Maps, LINE and LinkedIn schedulers in your own signed-in Chrome | **Settings › Keys & AI › Chrome link** ([how](docs/helper.md)) |
+| **Chrome link** | Off on a new install. Where you turn it on, at your own risk, the studio fills in the TikTok, Google Maps, LINE, LinkedIn or Pinterest scheduler in your signed-in Chrome; never X ([why](docs/network-rules.md)) | **Settings › Accounts › a network › Who posts it** ([how](docs/helper.md)) |
 | **MCP** | A way for an AI agent (Claude Code, Claude Desktop, Cursor) to use the studio. It cannot approve. | `claude mcp add lazycow -- npx -y lazycow mcp` ([how](docs/mcp.md)) |
 
 ## How it works
@@ -219,6 +221,7 @@ This is the one rule the studio never breaks.
 
 - A new reel is a draft. It cannot be booked, uploaded or posted until a person presses **Approve**.
 - A reel with a face in it cannot be approved until someone confirms the person agreed (**Consent OK**), or blurs the face.
+- A reel whose AI review found words over the wrong picture waits until a person re-cuts it or ticks **I checked the words**. There is no "approve all".
 - When a reel's words change, it goes back to review.
 - A new version replaces a booked reel only when a person presses **Use the new version**.
 - AI tools, agents and scripts can make drafts and suggest changes. They cannot approve.
@@ -298,8 +301,9 @@ Nothing, unless you choose it. The studio, its search model, the music and the p
 | YouTube Shorts | Uploads as private; YouTube publishes at the time | Your own Google Cloud app (about 10 minutes; the studio walks you through it) |
 | Facebook Page | Schedules a Page Reel through Meta's API | Your own Meta app's ID and secret |
 | Bluesky | Sends it at the time (this computer must be on) | Sign in with Bluesky |
-| X, TikTok, Google Maps, LINE, LinkedIn | Fills in each site's own scheduler in your Chrome | The Chrome link ([docs/helper.md](docs/helper.md)) and you signed in there |
-| Instagram, others | You post by hand from the approved folder | Nothing |
+| Instagram | Stories through the Facebook connection; feed Reels only when you switch them on | The Facebook connection |
+| X | You post it: the file and the words are ready in Posting, and the studio reminds you. X's rules forbid scripting its website | Nothing |
+| TikTok, Google Maps, LINE, LinkedIn, Pinterest | You post it; or, where you turn it on at your own risk, the studio fills in the site's scheduler in your Chrome ([rules](docs/network-rules.md)) | Nothing, or the Chrome link ([docs/helper.md](docs/helper.md)) |
 
 - The studio posts only to accounts you connected, and only approved reels.
 - Turn each network on or off for a project in **Settings › Accounts**. A new project starts with all of them off.
@@ -380,7 +384,8 @@ From a clone, without npm: `claude mcp add lazycow -- node C:\path\to\lazycow-st
 | [Filming guide](docs/filming-guide.md) | film footage the studio cuts well: take length, framing, settings, a checklist |
 | [Architecture](docs/architecture.md) | know how the pieces fit, which AI models run where, how to run it fully local, and where data lives |
 | [MCP](docs/mcp.md) | let an AI agent use the studio |
-| [Chrome link](docs/helper.md) | schedule X, TikTok, Google Maps, LINE and LinkedIn |
+| [Chrome link](docs/helper.md) | schedule TikTok, Google Maps, LINE, LinkedIn and Pinterest where you turn it on (never X) |
+| [How each network is posted](docs/network-rules.md) | each network's door and what its rules say |
 | [Connected services](docs/integrations.md) | see each outside service and why it is used |
 | [AI tools](docs/ai-api.md), [results](docs/perf-api.md), [research](docs/research-api.md) | call those parts of the HTTP API |
 | [HTTP API](docs/openapi.yaml) | see every route (OpenAPI 3.1) |

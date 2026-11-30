@@ -403,14 +403,36 @@ def test_few_posts_shrink_towards_no_effect_and_say_not_enough_data():
     assert not s["ready"] and s["headline"].startswith("Not enough data yet: 4 of 15 measured posts")
     punch = next(r for r in s["features"]["look"] if r["level"] == "punch")
     assert punch["mult"] < 3.0 * 0.9, "one post is pulled well towards the median"
-    assert "1 post: too few to tell" in punch["sentence"] and punch not in s["worked"]
+    assert "not enough posts yet (1 of 10)" in punch["sentence"] and punch not in s["worked"]
+    assert not punch["enough"] and "x the median" not in punch["sentence"], "no multiple under 10 posts (30 Nov 2026)"
     assert learn.summary(data={"units": [], "byPost": {}, "networks": {}, "tooNew": 2})["headline"].startswith("No measured posts yet")
 
 
 def test_verdict_words():
-    assert learn.verdict(0.95, 5) == "fairly sure it helps" and learn.verdict(0.8, 5).startswith("probably helps")
-    assert learn.verdict(0.5, 5) == "still uncertain" and learn.verdict(0.05, 5) == "fairly sure it holds back"
-    assert learn.verdict(0.99, 1) == "1 post: too few to tell"
+    assert learn.verdict(0.95, 12) == "fairly sure it helps" and learn.verdict(0.8, 12).startswith("probably helps")
+    assert learn.verdict(0.5, 12) == "still uncertain" and learn.verdict(0.05, 12) == "fairly sure it holds back"
+    # 30 Nov 2026: 10 posts with the choice and 10 without it before any finding (was 2 posts).
+    assert learn.verdict(0.99, 1) == "not enough posts yet (1 of 10)" and learn.verdict(0.99, 9) == "not enough posts yet (9 of 10)"
+    assert learn.verdict(0.99, 12, others=4) == "not enough posts without it yet (4 of 10)"
+    assert learn.verdict(0.99, 10, others=10) == "fairly sure it helps"
+
+
+def test_a_finding_needs_ten_posts_a_side_before_it_is_listed_or_steers(monkeypatch):
+    """30 Nov 2026 review: a look was chosen from 1 post and a best hour from 4. Under FINDING_MIN_POSTS a side, describe()
+    gives the count and no multiple, summary() lists nothing, and steering stays random."""
+    data = synthetic(36, lift=3.0)  # punch: 9 posts, the other looks 27
+    s = learn.summary(data=data)
+    punch = next(r for r in s["features"]["look"] if r["level"] == "punch")
+    assert (punch["posts"], punch["others"], punch["need"], punch["enough"]) == (9, 27, 10, False)
+    assert punch["sentence"] == "punch look (all networks): not enough posts yet (9 of 10)"
+    assert all(r["enough"] for r in s["worked"] + s["didnt"]) and punch not in s["worked"]
+    monkeypatch.setattr(learn, "explore_share", lambda: 0.0)
+    d = learn.steer_draw("column", random.Random(1), data=data)
+    assert d["mode"] == "random" and "10 measured posts" in d["why"]
+    more = learn.steer_draw("column", random.Random(1), data=synthetic(40, lift=3.0))
+    assert more["mode"] == "learned" and more["picks"]["look"] == "punch"
+    hour = next(r for r in s["features"]["hour"])
+    assert not hour["enough"], "every post at one hour: nothing to compare it with"
 
 
 def test_effects_are_deterministic():
@@ -466,7 +488,7 @@ def test_vary_look_is_unchanged_without_the_flag_and_steers_with_it(monkeypatch)
     from studio.service import vary_look
 
     before = [vary_look({}, "column", random.Random(s), "punch", night=False) for s in range(30)]
-    data = synthetic(40, lift=3.0)
+    data = synthetic(80, lift=3.0)  # 30 Nov 2026: 10 posts per look on YouTube, the least steering follows (was 40)
     monkeypatch.setattr(learn, "comparable", lambda *a, **k: data)
     again = [vary_look({}, "column", random.Random(s), "punch", night=False) for s in range(30)]
     assert before == again, "the default path draws exactly as before"
@@ -539,7 +561,7 @@ def test_vary_look_keeps_why_on_the_reel(monkeypatch):
 
     off = vary_look({}, "column", random.Random(2), None)
     assert off["made"]["steer"]["mode"] == "random" and "off" in off["made"]["steer"]["why"]
-    data = synthetic(40, lift=3.0)
+    data = synthetic(80, lift=3.0)  # 30 Nov 2026: 10 posts per look on YouTube (FINDING_MIN_POSTS)
     monkeypatch.setattr(learn, "comparable", lambda *a, **k: data)
     on = [vary_look({}, "column", random.Random(s), None, learned=True) for s in range(30)]
     for p in on:
@@ -847,7 +869,7 @@ def test_the_channel_answer_carries_the_history(tmp_path, monkeypatch):
 def test_youtube_is_read_from_its_own_posts_not_pooled_with_networks_at_zero():
     """BL-059 (PDCA 21 Nov): YouTube is 92 % of views; its effects were fitted together with networks whose median post
     got nothing, where a handful of views reads as 6x the median. YouTube's summary is fitted on YouTube alone."""
-    yt = synthetic(20, lift=2.0, nets=("youtube",))
+    yt = synthetic(40, lift=2.0, nets=("youtube",))  # 30 Nov 2026: 10 punch posts, the least a finding needs (was 20)
     units = list(yt["units"])
     for i in range(20):  # X: median 0; the punch look got nothing, every other look a few views (log 6 = 1.8)
         look = LOOK_CYCLE[i % 4]
@@ -855,17 +877,17 @@ def test_youtube_is_read_from_its_own_posts_not_pooled_with_networks_at_zero():
         units.append({"post_id": 100 + i, "slug": f"x{i}", "network": "x", "metric": "views", "value": v, "y": math.log(v + 1),
                       "features": {**units[i]["features"], "look": look}})
     data = {"units": units, "byPost": {}, "tooNew": 0,
-            "networks": {"youtube": {"metric": "views", "median": 100.0, "posts": 20, "silent": False},
+            "networks": {"youtube": {"metric": "views", "median": 100.0, "posts": 40, "silent": False},
                          "x": {"metric": "views", "median": 0, "posts": 20, "silent": False}}}
     own = learn.summary("youtube", data=data)
-    assert own["measured"] == 20 and own["ready"]
+    assert own["measured"] == 40 and own["ready"]
     punch = next(r for r in own["features"]["look"] if r["level"] == "punch")
     assert 1.4 < punch["mult"] < 2.4 and punch["pBetter"] > 0.9, punch
     pooled = learn.summary(data=data)
-    assert pooled["measured"] == 40 and pooled["zeroMedian"] == ["x"] and "median 0" in pooled["method"]
+    assert pooled["measured"] == 60 and pooled["zeroMedian"] == ["x"] and "median 0" in pooled["method"]
     pooled_punch = next(r for r in pooled["features"]["look"] if r["level"] == "punch")
     assert pooled_punch["pBetter"] < punch["pBetter"], "pooled with X, YouTube's real lift is blurred"
-    assert set(pooled["byNetwork"]) == {"youtube"} and pooled["byNetwork"]["youtube"]["measured"] == 20
+    assert set(pooled["byNetwork"]) == {"youtube"} and pooled["byNetwork"]["youtube"]["measured"] == 40
     assert any(r["level"] == "punch" for r in pooled["byNetwork"]["youtube"]["worked"])
 
 
@@ -1071,3 +1093,28 @@ def test_results_by_type_compares_reels_explainers_walks_and_photo_posts_and_say
     out = perf.insights_from({"channels": [{"items": shorts}]}, [], posts, [], {}, {}, NOW, types=types, ig_reads=reads)
     assert [r["type"] for r in out["byType"]] == ["reel", "explainer", "walk", "photo"]
     assert "byType" not in perf.insights_from({"channels": [{"items": shorts}]}, [], posts, [], {}, {}, NOW)
+
+
+def test_a_network_that_reaches_almost_no_one_after_ten_posts_in_a_month_has_to_earn_its_place(monkeypatch):
+    """30 Nov 2026 review: Bluesky took 21 posts for one reaction, TikTok 20 posts for nobody, YouTube 77% of all views."""
+    from datetime import datetime, timedelta, timezone
+
+    from studio import perf, posting
+
+    now = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
+    day = lambda d: (now - timedelta(days=d)).isoformat()  # noqa: E731
+    posts, reads, i = [], [], 0
+    for net, n, views, likes in [("bluesky", 12, None, lambda k: 1 if k == 0 else 0), ("x", 12, lambda k: 1 if k % 2 else 0, lambda k: 0),
+                                 ("youtube", 12, lambda k: 300, lambda k: 4), ("facebook", 9, lambda k: 0, lambda k: 0)]:
+        for k in range(n):
+            i += 1
+            posts.append({"id": i, "slug": f"s{i}", "network": net, "status": "posted", "at": day(1 + k * 2)})
+            reads.append({"post_id": i, "views": views(k) if views else None, "likes": likes(k)})
+    posts.append({"id": 999, "slug": "old", "network": "x", "status": "posted", "at": day(40)})  # outside the month
+    monkeypatch.setattr(posting, "posts", lambda: posts)
+    monkeypatch.setattr(perf, "readings", lambda: reads)
+    by = {n["network"]: n for n in perf.reach(now=now)["networks"]}
+    assert by["bluesky"]["unearned"] == {"posts": 12, "measured": 12, "perPost": 0.08, "days": 30, "metric": "reactions"}
+    assert by["x"]["unearned"]["perPost"] == 0.5 and by["x"]["unearned"]["posts"] == 12, "views under 2 a post"
+    assert "unearned" not in by["youtube"]
+    assert "unearned" not in by["facebook"], "9 posts: too few to judge (and stalled has its own rule)"

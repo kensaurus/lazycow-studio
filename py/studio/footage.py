@@ -21,7 +21,7 @@ FAMILY = [("dji", "dji"), ("gopro", "gopro"), ("canon", "canon"), ("insta360", "
           ("xiaomi", "phone"), ("google", "phone"), ("apple", "phone"), ("samsung", "phone"), ("sony", "phone"),
           ("oppo", "phone"), ("sharp", "phone"), ("fujifilm", "camera"), ("nikon", "camera"), ("panasonic", "camera")]
 CLIPS_PER_REEL = 9          # a short reel uses about nine shots (assemble THEMES slots)
-VIDEO_REUSE_CAP = 3         # past this many reels one video starts to look repeated
+VIDEO_REUSE_CAP = 3         # past this many reels one video starts to look repeated (studio.novelty.CLIP_CAP, the picker's cap)
 PHOTOS_IN_REEL = 2          # Make reels puts at most 30 % photos in a reel: two of nine shots (studio.assemble)
 FEW_CLIPS = 40              # under this many usable clips Make reels says "reels will repeat": no estimate beside it
 FRESH_DAYS = 30
@@ -118,21 +118,39 @@ def health(now: datetime | None = None) -> dict:
         return _health(now)
 
 
-def estimate(rows: list[dict]) -> dict:
+def _cap_uses():
+    """Per library row, the reels that use its clip up the way the picker counts them (studio.novelty.capped): approved,
+    booked or posted reels of the last 90 days; a clip of a reel rejected for "repeats" counts as full."""
+    from studio import novelty
+
+    led = novelty.ledger()
+
+    def used(r: dict) -> int:
+        key = novelty.clip_key(r.get("file") or r.get("path") or "")
+        return VIDEO_REUSE_CAP if led.capped("clip", key) else led.cap_count("clip", key)
+
+    return used
+
+
+def estimate(rows: list[dict], used=None) -> dict:
     """How many reels the footage holds, counted on the clips Make reels can actually use (studio.assemble.can_use: the
     same filters, so the two never disagree; BL-134: "about 0 more reels possible" while reels were being made from
     32 clips, because this counted only videos over 2.5 s with a looser filler line).
     clips: usable videos; fresh: those in no reel yet; reelsLeft: reels of fresh videos (nine shots each); more: reels
     still possible before every video is in VIDEO_REUSE_CAP reels (low: videos only; high: with two photos a reel while
     the photos last), or None when there are fewer than FEW_CLIPS usable clips: Make reels then says reels will
-    repeat, and no number is shown beside it. canMake: at least four usable clips, one a video (a reel's minimum)."""
+    repeat, and no number is shown beside it. canMake: at least four usable clips, one a video (a reel's minimum).
+    used(row) -> how many reels count against the cap for that clip. 30 Nov 2026: by default the picker's own count
+    (_cap_uses: approved, booked or posted in the last 90 days), so "about N more reels possible" matches what Make reels
+    will still pick; before, every reel ever made counted, drafts and rejected ones too."""
     from studio.assemble import SHOTS_MIN, can_use
 
+    used = used or _cap_uses()
     usable = [r for r in rows if can_use(r)]
     videos = [r for r in usable if r["kind"] == "video"]
     photos = len(usable) - len(videos)
     fresh = sum(1 for r in videos if not r["usedIn"])
-    room = sum(max(0, VIDEO_REUSE_CAP - len(r["usedIn"])) for r in videos)  # uses left before each video reaches the cap
+    room = sum(max(0, VIDEO_REUSE_CAP - used(r)) for r in videos)  # uses left before each video reaches the cap
     with_photos = min(room // (CLIPS_PER_REEL - PHOTOS_IN_REEL), (room + photos * VIDEO_REUSE_CAP) // CLIPS_PER_REEL)
     more = None if len(usable) < FEW_CLIPS else {"low": room // CLIPS_PER_REEL, "high": max(room // CLIPS_PER_REEL, with_photos),
                                                    "cap": VIDEO_REUSE_CAP}

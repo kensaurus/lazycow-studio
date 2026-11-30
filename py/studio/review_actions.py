@@ -40,7 +40,9 @@ def set_note(slug: str, status: str, note: str) -> None:
 
 
 # One-tap reasons in the review queue (BL-111): a short key each, so learning and Check count them, not free text.
-REASONS = ("weak-hook", "wrong-clip", "repeats")
+# 30 Nov 2026: "wrong-words" (the words do not fit the picture). "wrong-clip" and "repeats" also steer the picker
+# (studio.novelty: a wrong clip stays out of its theme for 60 days, a repeat counts as capped for 30).
+REASONS = ("weak-hook", "wrong-clip", "repeats", "wrong-words")
 
 
 def reject(slug: str, note: str = "", reason: str | None = None, look: str | None = None) -> dict:

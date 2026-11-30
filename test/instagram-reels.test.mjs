@@ -29,7 +29,7 @@ test("Instagram is booked only while the Facebook connection can publish reels t
   const on = readyMap({ conns: { facebook: { connected: true }, instagram: { connected: true } } });
   assert.equal(on.instagram, true);
   // What autoPlan books: the chosen networks that are ready; waiting: listed and not ready (never Instagram unconnected).
-  assert.match(server, /return readyMap\(\{ conns, ytConnected: !!yt\.connected, chrome: extensionConnected\(\) \}\);/);
+  assert.match(server, /return readyMap\(\{ conns, ytConnected: !!yt\.connected, chrome: extensionConnected\(\), chromeNets: chromeNets\(\) \}\);/);
   assert.match(server, /const waiting = chosen\.filter\(\(n\) => n in ready && !ready\[n\]\);/);
   assert.match(server, /networks: AUTO_NETS\.filter\(\(n\) => !OPTIONAL_NETS\.includes\(n\) \|\| ready\?\.\[n\]\)/);
 });
