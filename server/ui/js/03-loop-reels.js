@@ -43,6 +43,8 @@ function lpaThemeRes(k, v) {
   if (!Array.isArray(rows)) return null;
   const r = rows.find((x) => x.level === k);
   if (!r || !r.posts) return { cls: "new", text: tr("lpa_a.r.new"), tip: tr("lpa_a.r.newtip"), rank: 1 };
+  // 30 Nov 2026: no multiple under 10 posts a side (studio.learn FINDING_MIN_POSTS): the count instead (24-pace.js).
+  if (!paceEnough(r)) return { cls: "new", text: tr("pace_r.few", { n: r.posts, m: paceNeed(r) }), tip: tr("pace_r.fewtip", { n: r.posts, m: paceNeed(r) }), rank: 1 };
   // The colour is whether it beats the other themes (pBetter), not the multiple: a network whose typical post is at
   // nothing makes every multiple look big (perf summary zeroMedian).
   const m = Number(r.mult) || 1, p = Number(r.pBetter);
@@ -125,7 +127,7 @@ function lpaStripHtml() {
       ${stage("do", "do", bigN(review, tr("lpa_a.d.big")), [
         esc(making ? tr("lpa_a.d.making", { n: making }) : tr("lpa_a.d.idle")),
         last ? `<a href="#/posting" data-pview="lanes">${esc(tr("lpa_a.d.booked", { n: ahead, d: postDayLabel(dayOf(last)) }))}</a>` : esc(tr("lpa_a.d.nobook")),
-        esc(autoLine)],
+        esc(autoLine), paceDraftsLine(dr)],  // 30 Nov 2026: why drafts stopped (24-pace.js)
         review ? `<a class="btn primary lpa-go" href="#/review">${ico("eye", "sm")}${esc(tr("lpa_a.d.review", { n: review }))}</a>`
           : `<a class="btn lpa-go" href="#/posting" data-pview="lanes">${ico("cal", "sm")}${esc(tr("lpa_a.d.week"))}</a>`)}
       ${stage("check", "check", wk ? bigN(num(wk.now), tr("lpa_a.c.big")) : `<div class="skel skel-line"></div>`, [
@@ -136,7 +138,8 @@ function lpaStripHtml() {
       ${stage("act", "act", `<p class="lpa-big"><span class="lpa-tag ${ln.steer === false ? "off" : m != null && m < need ? "off" : "on"}">${esc(ln.steer === false ? tr("lpa_a.a.off") : m != null && m < need ? tr("lpa_a.a.wait", { need }) : tr("lpa_a.a.on"))}</span></p>`, [
         LPA.words ? `<a href="#/words">${esc(tr("lpa_a.a.retired", { n: retired }))}</a>` : "",
         // Looks sent back in review twice in 30 days are left out of learned picks (studio.learn.paused_looks).
-        (() => { const l = LPA.loop?.lessons; const n = l ? l.reel + l.retired + l.testHour : 0; return n ? `<span title="${esc(tr("lpa_a.a.lessonstip", { r: l.reel, h: l.retired, t: l.testHour }))}">${esc(tr("lpa_a.a.lessons", { n }))}</span>` : ""; })(),
+        // 30 Nov 2026: the newest change the loop applied and why, not a count of "lessons" (24-pace.js paceLessonHtml).
+        paceLessonHtml(LPA.loop?.lesson),
         ln.paused?.looks?.length ? `<a href="#/review" title="${esc(tr("lpa_a.a.pausedtip", { list: ln.paused.looks.join(", "), n: ln.paused.after, d: ln.paused.days }))}">${esc(tr("lpa_a.a.paused", { n: ln.paused.looks.length }))}</a>` : "",
         esc(tests.length ? tr("lpa_a.a.tests", { n: tests.length }) : tr("lpa_a.a.notests")),
         nt ? esc(tr("lpa_a.a.next", { net: NET_NAME[chOf(nt.network)] || NET_NAME[nt.network] || nt.network, h: nt.hm, u: nt.usual,
@@ -286,8 +289,7 @@ function renderReels() {
     <div class="pagehead rhead">${crumbs([tr("nav.reels"), homeFilter === "all" ? null : "#/"], ...(homeFilter === "all" ? [] : [[tr(homeFilter === "ready" ? "cx.ready" : STATE_KEY[homeFilter])]]))}
       <span class="meta">${trR("home.sum", { n: counts.all, f: overview.library?.ranch ?? "…" })}${foot.h?.more ? ` · <a href="#/footage">${tr("fh.moreest", { r: moreReels() })}</a>` : ""}</span>
       <span class="grow"></span>
-      ${review.length ? `<button data-act="review">${ico("eye", "sm")}${tr("act.review")} <span class="meta">${review.length}</span></button>` : ""}
-      ${review.length > 1 ? `<button id="approveAll" ${approveBusy ? "disabled" : ""}>${ico("check", "sm")}${approveBusy ? esc(approveBusy) : tr(approveArm ? "act.approveallsure" : "act.approveall", { n: review.length })}</button>` : ""}
+      ${review.length ? `<button data-act="review">${ico("eye", "sm")}${review.length > REVIEW_BATCH ? tr("p30_a.reviewnext", { n: REVIEW_BATCH }) : tr("act.review")} <span class="meta">${review.length}</span></button>` : ""}
       <button id="toggleMaker" class="${showMaker ? "on" : ""}">${ico("clapper", "sm")}${tr("act.make")}</button>
       <button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}">${ico("plus", "sm")}${tr("vx.new")}</button>
     </div>
@@ -457,7 +459,7 @@ function makerHtml() {
         ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr("make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
-        <button class="primary big" id="autoGo" ${n && !block && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""}>${ico("clapper")}${n ? tr(n === 1 ? "make.go1" : "make.go", { n }) : tr("make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
+        <button class="primary big" id="autoGo" ${n && !block && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""}>${ico("clapper")}${n ? mkGoLabel(n) : tr("make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
         <details class="mk-more"><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
           <div class="row" role="radiogroup" aria-label="${esc(tr("make.cut"))}"><span class="meta">${tr("make.cut")}</span>
             <label class="toggle ${autoCut === "short" ? "on" : ""}"><input type="radio" name="autoCut" value="short" ${autoCut === "short" ? "checked" : ""}>${ico("film", "sm")}${tr("make.cutshort")}</label>

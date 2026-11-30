@@ -76,8 +76,9 @@
   /* Phones, last so they win: Help and the search prompt left the first row (search finds help), so the project's name
      gets their room and wraps at its spaces onto two short lines instead of being cut to three letters. */
   @media (max-width: 480px) {
-    header .wschip { max-width: calc(100vw - 190px); }
-    .app .wschip .wsname, .app.at-home .wschip .wsname { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; width: auto; max-width: 140px; white-space: normal; overflow-wrap: normal; font-size: 10.5px; line-height: 1.1; }
+    /* 30 Nov 2026: Help (?) is back on the first row (it holds About too); the name gives it the room (86 px at 390). */
+    header .wschip { max-width: calc(100vw - 224px); }
+    .app .wschip .wsname, .app.at-home .wschip .wsname { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; width: auto; max-width: clamp(56px, calc(100vw - 304px), 140px); white-space: normal; overflow-wrap: normal; font-size: 10.5px; line-height: 1.1; }
   }
   /* ===== 16 Nov: the setup wizard as a 1997 InstallShield window. Silver chrome with bevels, a navy title bar, every
      step down the left, a block progress bar, < Back / Next > / Cancel. Black on silver and white is over 11:1. The
@@ -126,7 +127,9 @@
     #wz .w9main { grid-template-columns: minmax(0, 1fr); }
     #wz .w9side { grid-template-rows: auto; } #wz .w9steps { display: none; }
     #wz .w9logo { grid-auto-flow: column; justify-content: start; gap: 8px; font-size: 22px; padding: 8px 10px; } #wz .w9logo small { margin: 0; }
-    #wz .w9body { min-height: 0; } #wz .w9foot { flex-wrap: wrap; } #wz .w9ver { width: 100%; } #wz .w9btn { min-width: 0; flex: 1; }
+    #wz .w9body { min-height: 0; } #wz .w9foot { flex-wrap: wrap; } #wz .w9ver { width: 100%; }
+    /* 30 Nov 2026: only the footer's buttons share the row; "#wz .w9btn" also stretched the title bar's × into a wide bar. */
+    #wz .w9foot .w9btn { min-width: 0; flex: 1; }
   }
 
   /* ===== 16 Nov: one Win95 window for any page (.w9win): silver bevels, navy title bar, a block progress bar (.w9bar).
@@ -330,7 +333,9 @@
   .sn-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 18px; margin: 12px 0; }
   .sn-facts > div:first-child { grid-column: 1 / -1; }
   .sn-facts dt { font: 700 11px/1.3 var(--mono); letter-spacing: .05em; text-transform: uppercase; color: var(--mute); } .sn-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-  .sn-facts .srcpath { font: 12.5px var(--mono); }
+  /* 30 Nov 2026: the folder path wraps (anywhere: a path has few spaces); one unbroken line ran the phone page to 452 px. */
+  .sn-facts .srcpath { font: 12.5px var(--mono); display: block; white-space: normal; overflow-wrap: anywhere; direction: ltr; }
+  .sn-facts > div { min-width: 0; }
   .sn-detail .danger { color: var(--bad); }
   @media (max-width: 1180px) {
     .smap { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "hub r" "hub l"; gap: 14px 44px; }

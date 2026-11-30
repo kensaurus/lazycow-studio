@@ -170,10 +170,12 @@ def test_missing_youtube_and_facebook_posts_are_asked_again_for_three_days(fresh
 def test_making_settings_have_defaults_and_ranges(fresh):
     """Track A (24 Nov): drafts from new footage and learned steering are settings, not only .env lines."""
     st = live.settings()
-    assert st["drafts"] == {"on": True, "perDay": 2} and st["learn"] == {"steer": True, "explore": 30}
+    assert st["drafts"] == {"on": True, "perDay": 2, "queueDays": 14} and st["learn"] == {"steer": True, "explore": 30}
     st = live.save_settings({"drafts": {"perDay": "4", "on": 0}, "learn": {"explore": 20}})
-    assert st["drafts"] == {"on": False, "perDay": 4} and st["learn"]["explore"] == 20 and live.settings()["drafts"]["perDay"] == 4
-    for bad in ({"drafts": {"perDay": 0}}, {"drafts": {"perDay": 11}}, {"learn": {"explore": 61}}, {"learn": {"steerAll": True}}):
+    assert st["drafts"] == {"on": False, "perDay": 4, "queueDays": 14} and st["learn"]["explore"] == 20 and live.settings()["drafts"]["perDay"] == 4
+    assert live.save_settings({"drafts": {"queueDays": "21"}})["drafts"]["queueDays"] == 21  # 30 Nov 2026
+    for bad in ({"drafts": {"perDay": 0}}, {"drafts": {"perDay": 11}}, {"drafts": {"queueDays": 0}}, {"drafts": {"queueDays": 61}},
+                {"learn": {"explore": 61}}, {"learn": {"steerAll": True}}):
         with pytest.raises(ValueError):
             live.save_settings(bad)
 

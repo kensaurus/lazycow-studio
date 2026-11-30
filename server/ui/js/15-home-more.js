@@ -84,7 +84,9 @@ function renderHomePage() {
   const nextBox = `<section class="hm-box"><h3>${ico("send", "sm")}<span>${esc(tr("hm.next"))}</span><a class="hm-link" href="#/posting">${esc(tr("nav.posting"))} ›</a></h3>
     ${next.length ? `<ol class="hm-list">${next.map(postRow).join("")}</ol>` : `<p class="meta">${esc(tr("hm.nonext"))}</p>`}</section>`;
   // What needs you: the same list as the strip under the header (problems first, then to-dos), its first four.
-  const wn = WN.items(), needBox = `<section class="hm-box"><h3>${ico("alert", "sm")}<span>${esc(tr("hm.needs"))}</span>${wn.length > 4 ? `<span class="meta">${esc(tr("hm.more", { n: wn.length - 4 }))}</span>` : ""}</h3>
+  // One number with the strip and the header (30 Nov 2026): the live lines, less the ones these four rows already show.
+  const wn = WN.items(), wnRest = WN.live(WN.expand(wn)).length - WN.expand(wn.slice(0, 4)).length;
+  const needBox = `<section class="hm-box"><h3>${ico("alert", "sm")}<span>${esc(tr("hm.needs"))}</span>${wnRest > 0 ? `<span class="meta">${esc(tr("hm.more", { n: wnRest }))}</span>` : ""}</h3>
     ${wn.length ? `<ul class="hm-list hm-needs">${wn.slice(0, 4).map((x) => `<li class="${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span title="${esc(x.detail || x.text)}">${esc(x.text)}</span>${WN.fixHtml(x.fix)}</li>`).join("")}</ul>` : `<p class="meta">${ico("check", "sm")} ${esc(tr("hm.noneeds"))}</p>`}</section>`;
   // Last week in one line (the same number as Today and Results: weekViews).
   const wk = weekViews(), num = (n) => Math.round(n || 0).toLocaleString(L);

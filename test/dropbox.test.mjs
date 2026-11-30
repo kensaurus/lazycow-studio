@@ -112,3 +112,10 @@ test("the drop box page names the open project, escaped, and never the ranch by 
   assert.match(dropPage("<img src=x>"), /&lt;img src=x&gt;/);
   assert.doesNotMatch(dropPage("<img src=x>"), /<img src=x>/);
 });
+
+test("the drop box page asks for photos only of people who agreed, in Japanese and English (30 Nov 2026)", () => {
+  for (const page of [dropPage(""), dropPage("Kawa Inn")]) {
+    assert.ok(page.includes("写っている人の了承を得た写真・動画だけを送ってください。"));
+    assert.ok(page.includes("Only send photos and videos of people who agreed to be in them."));
+  }
+});

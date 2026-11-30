@@ -1818,6 +1818,8 @@ paths:
                 id: { type: string, pattern: "^[a-z-]+$", example: x }
                 "on": { type: boolean }
                 account: { type: string, description: "An empty string clears it." }
+                chrome: { type: boolean, description: "On x, tiktok, gbp, line-oa, linkedin or pinterest: whether your Chrome posts there (never on x: 409). docs/network-rules.md" }
+                friends: { type: integer, minimum: 0, description: "line-oa only: the account's friend count, so a broadcast is booked only while the month's free messages last (0 clears it)." }
       responses:
         "200":
           description: The channels after the change (same shape as GET /api/channels).
@@ -3383,6 +3385,29 @@ paths:
                   browser: { $ref: "#/components/schemas/BrowserState" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/ServerError" }
+  /api/helper/recent:
+    get:
+      tags: [Chrome helper]
+      operationId: recentHelperActions
+      summary: The helper's last ten jobs in your Chrome, newest first (from the job log).
+      responses:
+        "200":
+          description: The rows.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        what: { type: string }
+                        status: { type: string }
+                        ended: { type: string, format: date-time }
+                        last: { type: string }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/helper/token:
     post:
       tags: [Chrome helper]
@@ -3398,6 +3423,7 @@ paths:
               properties:
                 token: { type: string, writeOnly: true, description: "The PLAYWRIGHT_MCP_EXTENSION_TOKEN value (the whole NAME=value line is accepted); 16-512 of A-Z a-z 0-9 _ - . = + /." }
                 remove: { type: boolean }
+                close: { type: boolean, description: "With remove: let go of your Chrome at once (Unlink now); the helper's own tabs close." }
       responses:
         "200":
           description: Saved.

@@ -6,11 +6,12 @@
  * USAGE: npm test
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
   BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects,
-  lineRadios, scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
+  lineRadios, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -159,6 +160,20 @@ test("postFor takes the music cut, tags the link for the network, and turns the 
   assert.equal(g.extra.url, "https://t.example/events?utm_source=gbp&utm_medium=social");
   assert.equal(g.text, "一行目\n\nフィールドだけ：¥5,200。");
   assert.equal(postFor(manifest, "linkedin"), null);
+});
+
+test("30 Nov 2026: a borrowed text is re-tagged for its network and keeps the reel's utm_campaign", () => {
+  const m = { ...manifest, channels: [{ ...manifest.channels[1], name: "facebook",
+    post: "一行目\nhttps://t.example/e?utm_source=facebook&utm_medium=social&utm_campaign=autumn-1130\n" }] };
+  const t = postFor(m, "line-oa").text;
+  assert.match(t, /\?utm_source=line-oa&utm_medium=social&utm_campaign=autumn-1130$/m);
+  const g = postFor({ ...manifest, channels: [{ ...manifest.channels[2], post: "一行目\n\nボタン：予約 → https://t.example/events?utm_source=gbp&utm_medium=social&utm_campaign=autumn-1130\n" }] }, "gbp");
+  assert.equal(g.extra.url, "https://t.example/events?utm_source=gbp&utm_medium=social&utm_campaign=autumn-1130");
+  // The review server's own download route uses the same rewrite (server/review.mjs).
+  const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  assert.match(server, /String\(ch\.post \|\| ""\)\.replace\(\/utm_source=\[a-z-\]\+\/g, `utm_source=\$\{net\}`\)/);
+  assert.equal("x?utm_source=threads&utm_medium=social&utm_campaign=a-1".replace(/utm_source=[a-z-]+/g, "utm_source=bluesky"),
+    "x?utm_source=bluesky&utm_medium=social&utm_campaign=a-1");
 });
 
 test("splitTags separates trailing hashtag lines for TikTok", () => {
@@ -476,4 +491,41 @@ test("LINE: the audience and send-time radios are found by their labels, not by 
   assert.deepEqual(lineRadios(page([["when", "今すぐ配信"], ["when", ""]])), { all: -1, later: 1 });
   // A page with neither: both -1.
   assert.deepEqual(lineRadios(page([["x", "a"], ["x", "b"]])), { all: -1, later: -1 });
+});
+
+test("X: the signed-in account from the profile link, else from the account button", () => {
+  assert.equal(xHandle("/examplecamp", ""), "examplecamp");
+  assert.equal(xHandle(null, "Mountain Camp\n@examplecamp"), "examplecamp", "the account button when the link is missing");
+  assert.equal(xHandle("/i/flow/login", "Log in"), null, "a sign-in page names no account");
+  assert.equal(xHandle("", ""), null);
+});
+
+test("X: a post's time from its id (X no longer shows a <time> on the profile)", () => {
+  // 2126654841493786997: the profile showed it as "Nov 28" (2026).
+  assert.equal(new Date(xIdTime("2126654841493786997")).toISOString().slice(0, 10), "2026-11-28");
+  assert.equal(xIdTime(""), null);
+  assert.equal(xIdTime("examplehandle"), null);
+});
+
+test("Pinterest: an unlinked pin is found on the account's page by its title, never by a guess", () => {
+  const pins = [
+    { id: "1", title: "区画がないから、好きな場所に張る。いちばん近い民家まで、道のりで約10km。｜Mountain Camp" },
+    { id: "2", title: "区画がないからこそ、好きな場所を選べる。いちばん近い民家まで、道のりで約10km。｜Mountain Camp" },
+    { id: "3", title: "浅間山は24時間見守られている火山｜標高2,568m #Shorts" },
+  ];
+  assert.equal(pinByTitle(pins, "TITLE: 区画がないから、好きな場所に張る。いちばん近い民家まで"), "1", "Pinterest's TITLE: prefix is allowed");
+  assert.equal(pinByTitle(pins, "区画がないからこそ、好きな場所を選べる。"), "2");
+  assert.equal(pinByTitle(pins, "浅間山は 24時間 見守られている火山"), "3", "spaces are ignored");
+  assert.equal(pinByTitle([...pins, { id: "4", title: pins[2].title }], "浅間山は24時間見守られている火山"), null, "two pins with the title: no match");
+  assert.equal(pinByTitle(pins, "短い"), null, "too short to tell");
+  assert.equal(pinByTitle(pins, "まったく別のタイトルのピンです。"), null);
+});
+
+test("Pinterest: titles that share an opening still find their own pin", () => {
+  const pins = [
+    { id: "a", title: "区画がないからこそ、気の向くまま張れる。標高1,444m。｜Mountain Camp" },
+    { id: "b", title: "区画がないからこそ、気の向くまま張れる。窓の外を眺めても、建物は見えません。｜Mountain Camp" },
+  ];
+  assert.equal(pinByTitle(pins, "TITLE: 区画がないからこそ、気の向くまま張れる。窓の外を眺めても、建物は見えません。｜Mountain Camp"), "b");
+  assert.equal(pinByTitle(pins, "TITLE: 区画がないからこそ、気の向くまま張れる。標高1,444m。｜Mountain Camp"), "a");
 });

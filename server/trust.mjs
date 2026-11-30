@@ -288,8 +288,23 @@ export function approvalRefusal(rows, slug) {
   return null;
 }
 
+/**
+ * The words-and-picture gate (30 Nov 2026: an outside review found 19 booked reels with words over the wrong picture,
+ * caught by the AI review only after booking). review: DATA/ai/reviews/<slug>.json; stamp: "<size>-<mtime s>" of the
+ * reel's 9x16 render now (py/studio/ai.py stamps a review the same way). A review of an older render does not count.
+ * checked: the person ticked "I checked the words" in Review. Returns null, or the plain reason with the first mismatch.
+ */
+export function wordsRefusal(review, stamp, checked = false) {
+  const list = Array.isArray(review?.mismatches) ? review.mismatches : [];
+  if (checked || !list.length || (stamp && review?.stamp && review.stamp !== stamp)) return null;
+  const m = list[0] || {}, at = Number.isFinite(m.at) ? `${Math.floor(Math.round(m.at) / 60)}:${String(Math.round(m.at) % 60).padStart(2, "0")}` : "";
+  const line = String(m.line || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  return `The AI review found words over the wrong picture${at ? ` at ${at}` : ""}${line ? ` ("${line}")` : ""}${m.why ? `: ${String(m.why).slice(0, 160)}` : ""}`
+    + `${list.length > 1 ? ` (${list.length} places)` : ""}. Re-cut it in Posting › Versions, or watch it and approve with "I checked the words".`;
+}
+
 /** The review queue's one-tap reasons for sending a reel back (py/studio/review_actions.py REASONS). */
-export const REJECT_REASONS = ["weak-hook", "wrong-clip", "repeats"];
+export const REJECT_REASONS = ["weak-hook", "wrong-clip", "repeats", "wrong-words"];  // 30 Nov 2026: wrong-words added
 /**
  * A rejection's options for `studio reject`: --reason only when it is one of REJECT_REASONS, --look only when it is a
  * plain look id (letters, digits, dashes). Anything else is left out, so a page can never pass its own option.

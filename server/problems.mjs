@@ -130,6 +130,20 @@ export function reachProblems(reach, { paused = true } = {}) {
       });
       continue;
     }
+    if (!v?.stalled && v?.unearned?.posts) {
+      // Earn your place (perf.reach "unearned", 30 Nov 2026): ten posts in a month that reached almost no one. Paused.
+      const n = v.network, name = netName(n), u = v.unearned, views = u.metric === "views";
+      out.push({
+        id: `earn:${n}`, level: "amber", group: "numbers",
+        title: paused ? `${name} reached almost no one: booking it is paused` : `${name} reached almost no one`,
+        detail: `${u.posts} ${name} posts in ${u.days} days reached about ${u.perPost} ${views ? "views" : "likes, reposts or replies"} each. ${paused ? `Plan posts books no new ${name} posts for now and tries again when fewer than 10 are in the last ${u.days} days (posts already booked stay). ` : ""}Your time goes further on the networks that show your reels; post here by hand when you have something made for it.`,
+        fix: { label: "See reach on Results", href: "#/results" }, dismissable: true,
+        ja: { title: paused ? `${name}はほとんど届いていません：予約を止めています` : `${name}はほとんど届いていません`,
+          detail: `${name}の投稿${u.posts}件（${u.days}日間）は、1件あたり約${u.perPost}${views ? "再生" : "件のいいね・リポスト・返信"}でした。${paused ? `いまは自動の予約で${name}に新しい投稿を入れません。直近${u.days}日の投稿が10件を下回ったら、また試します（予約済みはそのまま）。` : ""}リールが届いているSNSに時間を使い、${name}にはそこ向けのものがあるときに手で投稿してください。`,
+          fix: "結果で届き方を見る" },
+      });
+      continue;
+    }
     if (!v?.stalled) continue;
     const n = v.network, name = netName(n), m = Number(v.measured) || 0;
     const metric = v.hasViews === false ? "likes, reposts or replies" : "views", metricJa = v.hasViews === false ? "いいね・リポスト・返信" : "再生";

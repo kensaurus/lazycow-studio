@@ -1,4 +1,10 @@
-# The browser helper: scheduling on X, TikTok, Google Maps, LINE and LinkedIn
+# The browser helper: scheduling on TikTok, Google Maps, LINE, LinkedIn and Pinterest
+
+> **Since 0.36.0:** the helper is off on a new install and works only on the networks you turn on in
+> **Settings › Accounts › a network › Who posts it**, at your own risk: these networks' terms forbid scripts on their
+> sites ([how each network is posted, and what its rules say](network-rules.md)). It never posts on X, whose rules name
+> permanent suspension for scripting its website; X is "You post it". A project from before keeps the networks it had,
+> except X.
 
 X, TikTok, Google Maps (Business Profile) and LINE (a message to all friends) give the studio no posting API. For these, the studio drives
 your own, signed-in Chrome (`server/helper.mjs`) and schedules the post the way you would by hand: it attaches the

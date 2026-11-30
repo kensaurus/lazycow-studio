@@ -568,6 +568,14 @@ def file_prefix() -> str:
     return re.sub(r"[^a-z0-9]+", "-", name).strip("-")[:30] or "reel"
 
 
+def _utm(channel: str, reel: dict) -> str:
+    """A link's tags: the network (utm_source), social (utm_medium) and, since 30 Nov 2026, the reel (utm_campaign = its
+    slug), so a site's analytics can count the visits each reel brings. The helper and the review server rewrite only
+    utm_source=<letters and dashes> when a network borrows another's text, so the campaign stays as it is."""
+    slug = re.sub(r"[^a-z0-9-]+", "-", str(reel.get("slug") or "").lower()).strip("-")
+    return f"utm_source={channel}&utm_medium=social" + (f"&utm_campaign={slug}" if slug else "")
+
+
 def _own_post_text(reel: dict, channel: str) -> str:
     """Post text for a project made in the studio: its own words, its link and hashtags, each network's shape.
     Nothing from the ranch (no prices, no ranch search line, no ranch link)."""
@@ -578,7 +586,7 @@ def _own_post_text(reel: dict, channel: str) -> str:
     ja = (post.get("ja") or reel.get("title_ja") or "").strip()
     en = (post.get("en") or "").strip()
     x = (post.get("x") or ja.split("\n")[0]).strip()
-    link = f"{b['link']}{'&' if '?' in b['link'] else '?'}utm_source={channel}&utm_medium=social" if b["link"] else ""
+    link = f"{b['link']}{'&' if '?' in b['link'] else '?'}{_utm(channel, reel)}" if b["link"] else ""
     tags = reel.get("tags") or b["tags"]
     words = "\n\n".join(p for p in (ja, en) if p)
 
@@ -612,7 +620,7 @@ def _post_text(reel: dict, channel: str) -> str:
         return _own_post_text(reel, channel)
     post = post_of(reel)
     SHORT_ = {reel["slug"]: {"x": post.get("x", post["ja"].split("\n")[0]), "zh": post.get("zh", "")}}
-    link = f"{SITE}{post['path']}?utm_source={channel}&utm_medium=social"
+    link = f"{SITE}{post['path']}?{_utm(channel, reel)}"
     tags = " ".join(reel["tags"])
     if channel == "xiaohongshu" and not SHORT_[reel["slug"]]["zh"]:
         return "【下書きなし】この動画の中国語の文はまだありません。ネイティブの方に書いてもらってください。\n"
@@ -675,13 +683,13 @@ def _post_text(reel: dict, channel: str) -> str:
         return (f"TITLE: {reel['yt_title']}\n\nDESCRIPTION:\n{post['ja']}\n\n{ask}\n\n{post['price_ja']}\n{link}\n\n"
                 f"{' '.join(shown)}\n")
     if channel == "linkedin":
-        return f"{post['linkedin']}\n\n{SITE}events?utm_source=linkedin&utm_medium=social\n\n{_RANCH['linkedinTags']}\n"
+        return f"{post['linkedin']}\n\n{SITE}events?{_utm('linkedin', reel)}\n\n{_RANCH['linkedinTags']}\n"
     if channel == "kensaurus":
-        return f"{post['en']}\n\n{_RANCH['kensaurusLine']}\n{SITE}?utm_source=kensaurus&utm_medium=social\n"
+        return f"{post['en']}\n\n{_RANCH['kensaurusLine']}\n{SITE}?{_utm('kensaurus', reel)}\n"
     if channel == "zenn":
-        return f"# {reel['title_ja']}{_RANCH['zennTitle']}\n\n" + _RANCH["zennBody"] + f"{SITE}?utm_source=zenn&utm_medium=social\n"
+        return f"# {reel['title_ja']}{_RANCH['zennTitle']}\n\n" + _RANCH["zennBody"] + f"{SITE}?{_utm('zenn', reel)}\n"
     if channel == "note":
-        return f"# {reel['title_ja']}\n\n下書きです。公開前に本人が確認します。\n\n{post['ja']}\n\n{post['price_ja']}\n{SITE}{post['path']}?utm_source=note&utm_medium=social\n"
+        return f"# {reel['title_ja']}\n\n下書きです。公開前に本人が確認します。\n\n{post['ja']}\n\n{post['price_ja']}\n{SITE}{post['path']}?{_utm('note', reel)}\n"
     raise KeyError(channel)
 
 

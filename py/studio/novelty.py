@@ -35,8 +35,16 @@ from pathlib import Path
 
 HALF_LIFE_DAYS = 14.0      # a use two weeks away counts half
 DRAFT_WEIGHT = 0.6         # a reel nobody booked yet: most get booked within the fortnight
-CAP_WINDOW_DAYS = 30       # BL-008: a clip at most CLIP_CAP times in reels seen within this window of each other
+CAP_WINDOW_DAYS = 30       # BL-008 (before 30 Nov): the window booked_near() counts in
+# 30 Nov 2026: an outside review counted 410 reels from 125 usable videos, the top clips in 30, 29 and 29 reels. The cap
+# now counts only reels people saw or will see (approved, booked or posted) whose time is at most CAP_LOOKBACK_DAYS
+# before now (future bookings count too); drafts and reels set aside or rejected do not use a clip up.
 CLIP_CAP = 3
+CAP_LOOKBACK_DAYS = 90
+# 30 Nov 2026: what review rejections teach the picker. A reel rejected for "wrong-clip" keeps its clips out of that
+# theme for WRONG_CLIP_DAYS; a reel rejected for "repeats" makes its clips count as capped for REPEATS_DAYS.
+WRONG_CLIP_DAYS = 60
+REPEATS_DAYS = 30
 LAMBDA = {"clip": 0.05, "music": 0.45, "family": 0.0, "line": 0.0, "look": 0.6}  # score units of each picker
 SHOWN = ("posted", "scheduled", "queued", "planned", "missing")
 
@@ -197,7 +205,11 @@ def uses(project: dict) -> dict[str, list[str]]:
 class Ledger:
     """Exposure of everything the reels use, around `now`."""
 
-    def __init__(self, projects: list[dict], bookings: list[dict], now: datetime | None = None, skip: str | None = None):
+    def __init__(self, projects: list[dict], bookings: list[dict], now: datetime | None = None, skip: str | None = None,
+                 statuses: dict[str, str] | None = None, rejections: list[dict] | None = None):
+        """statuses: each reel's review status by its project slug (the drafts table: "rendered", "approved",
+        "rejected", ...), so an approved reel nobody booked yet counts toward the clip cap. rejections: the rejections
+        table's rows ({slug, reason, at}), read by wrong_clip() and capped()."""
         self.now = now or datetime.now(timezone.utc).astimezone()
         self.skip = skip
         self.exp: dict[tuple[str, str], float] = {}
@@ -206,6 +218,8 @@ class Ledger:
         self.captions: list[tuple[str, float, frozenset]] = []
         self.uses: dict[str, dict] = {}
         self.booked: set[str] = set()  # reels with a booking (the rest weigh as drafts)
+        self.counted: dict[str, datetime] = {}  # reels that use their clips up (capped()): approved, booked or posted
+        statuses = statuses or {}
         rows: dict[str, list[datetime]] = {}
         # A reel set aside from posting (Skip: network "all", status "skipped") is never seen: it does not count. On
         # 29 Nov, 144 of 366 reels were skipped or dropped and still weighed as drafts, so new reels looked worn.
@@ -227,6 +241,13 @@ class Ledger:
             else:
                 t = _parse(p.get("made_at")) or self.now
                 base = DRAFT_WEIGHT
+            # The cap's clock: a booked reel's latest booking (a repost or a future post keeps it in view), an approved
+            # reel nobody booked yet its made time. Drafts and rejected reels are not counted.
+            if statuses.get(slug) != "rejected":
+                if times:
+                    self.counted[slug] = max(times)
+                elif statuses.get(slug) == "approved" and slug not in unseen:
+                    self.counted[slug] = t
             days = abs((t - self.now).total_seconds()) / 86400
             w = base * 2 ** (-days / HALF_LIFE_DAYS)
             self.when[slug], self.weight[slug] = t, w
@@ -238,6 +259,22 @@ class Ledger:
             cap = ((p.get("posts") or {}).get("ja") or "")
             if cap:
                 self.captions.append((slug, w, grams(cap)))
+        # What rejections say about clips (30 Nov 2026): "wrong-clip" for the reel's theme, "repeats" for every theme.
+        self.wrong_for: dict[str, set[str]] = {}
+        self.repeats: set[str] = set()
+        by_slug = {p.get("slug"): p for p in projects if p.get("slug")}
+        for r in rejections or []:
+            reason, at = r.get("reason"), _parse(r.get("at"))
+            p = by_slug.get(str(r.get("slug") or "").removeprefix("story-"))
+            if not p or not at or reason not in ("wrong-clip", "repeats"):
+                continue
+            age = (self.now - at).total_seconds() / 86400
+            clips = set(uses(p)["clip"])
+            if reason == "wrong-clip" and age <= WRONG_CLIP_DAYS:
+                theme = str(p.get("theme") or str(p.get("slug") or "").split("-")[0])
+                self.wrong_for.setdefault(theme, set()).update(clips)
+            elif reason == "repeats" and age <= REPEATS_DAYS:
+                self.repeats |= clips
 
     def exposure(self, kind: str, key: str | None, without: str | None = None) -> float:
         """E(item); `without`: leave that reel's own use out (judging a reel against the others)."""
@@ -257,6 +294,21 @@ class Ledger:
             if key in u.get(kind, ()) and self.weight.get(slug, 0) > 0 and abs((self.when[slug] - at).total_seconds()) <= days * 86400:
                 n += 1
         return n
+
+    def cap_count(self, kind: str, key: str, days: float = CAP_LOOKBACK_DAYS) -> int:
+        """How many reels people saw or will see (approved, booked or posted) use this item, counting each reel whose
+        time (its latest booking, else when it was made) is at most `days` before now."""
+        since = self.now.timestamp() - days * 86400
+        return sum(1 for slug, t in self.counted.items() if t.timestamp() >= since and key in (self.uses.get(slug) or {}).get(kind, ()))
+
+    def capped(self, kind: str, key: str) -> bool:
+        """Over the cap: in CLIP_CAP counted reels of the last CAP_LOOKBACK_DAYS, or a clip of a reel rejected for
+        "repeats" in the last REPEATS_DAYS."""
+        return (kind == "clip" and key in self.repeats) or self.cap_count(kind, key) >= CLIP_CAP
+
+    def wrong_clip(self, theme: str | None, key: str) -> bool:
+        """A clip of a reel of this theme rejected for "wrong-clip" in the last WRONG_CLIP_DAYS: not picked for it again."""
+        return bool(theme) and key in self.wrong_for.get(str(theme), ())
 
     def family_share(self) -> dict[str, float]:
         tot: dict[str, float] = {}
@@ -301,11 +353,27 @@ def _stamp() -> tuple:
     return len(files), max((f.stat().st_mtime for f in files), default=0.0)
 
 
+def _review_rows() -> tuple[dict[str, str], list[dict]]:
+    """Each reel's review status by its project slug, and the rejections ({slug, reason, at}); empty without a catalog."""
+    import sqlite3
+
+    from studio.db import connect
+
+    try:
+        with connect() as con:
+            statuses = {str(r[0]).removeprefix("story-"): r[1] for r in con.execute("SELECT slug, status FROM drafts")}
+            rejected = [{"slug": r[0], "reason": r[1], "at": r[2]} for r in con.execute("SELECT slug, reason, at FROM rejections")]
+    except sqlite3.OperationalError:  # a fresh data folder without these tables
+        return {}, []
+    return statuses, rejected
+
+
 def ledger(skip: str | None = None, now: datetime | None = None, projects: list[dict] | None = None,
-           bookings: list[dict] | None = None) -> Ledger:
+           bookings: list[dict] | None = None, statuses: dict[str, str] | None = None,
+           rejections: list[dict] | None = None) -> Ledger:
     """The ledger of every reel and booking (cached until a project file changes, for 60 s at most)."""
     if projects is not None or bookings is not None or now is not None:
-        return Ledger(projects or [], bookings or [], now, skip)
+        return Ledger(projects or [], bookings or [], now, skip, statuses, rejections)
     from studio import posting
     from studio.projects import all_projects
 
@@ -317,7 +385,11 @@ def ledger(skip: str | None = None, now: datetime | None = None, projects: list[
         rows = posting.posts()
     except Exception:  # a fresh data folder without a posts table
         rows = []
-    led = Ledger(all_projects(), rows, None, skip)
+    try:
+        statuses, rejected = _review_rows()
+    except Exception:  # noqa: BLE001 - no catalog yet: nothing is approved or rejected
+        statuses, rejected = {}, []
+    led = Ledger(all_projects(), rows, None, skip, statuses, rejected)
     _CACHE[skip] = (stamp, time.time(), led)
     return led
 

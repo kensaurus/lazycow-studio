@@ -34,22 +34,23 @@ import { gzipSync } from "node:zlib";
 import { homedir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
 import { withLimit, tiktokVideoUrl } from "./helper.mjs";
-import { setLinkWanted, autoReconnect, beginConnect, browserState, cancelConnect, closeHelper, configureHelper, extensionConnected, setExtensionToken, headlineOf, helperStatus, inLane, openSignin, PERF_NETWORKS, readPerf, planWeek, postFor, prepare as helperPrepare, schedule as helperSchedule, scheduleRefusal, SCHEDULERS, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
+import { setLinkWanted, autoReconnect, beginConnect, browserState, cancelConnect, closeHelper, configureHelper, extensionConnected, setExtensionToken, headlineOf, helperStatus, inLane, openSignin, PER_WEEK, PERF_NETWORKS, readPerf, planWeek, postFor, prepare as helperPrepare, schedule as helperSchedule, scheduleRefusal, SCHEDULERS, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
 import { buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, resolveTool, systemFacts } from "./health.mjs";
 import { openDrop, closeDrop, dropState, DROP_TYPES, saveUpload } from "./dropbox.mjs";
 import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, YT_PER_DAY } from "./swap.mjs";
-import { AUTO_NETS, CHROME_NETS, fitsNetwork, OPTIONAL_NETS, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount } from "./autoplan.mjs";
+import { AUTO_NETS, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, OPTIONAL_NETS, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount, withChrome } from "./autoplan.mjs";
 import { setStartup, startupState } from "../scripts/autostart.mjs";
 import qrcode from "qrcode-generator";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
 import { createStore as problemStore, findProblems, isNumbersJob, numbersJobProblem, readErrors } from "./problems.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
-import { draftsFile, draftsRoom, nextDraftsState, readDraftsState, writeDraftsState } from "./auto-drafts.mjs";
+import { newestLesson } from "./lessons.mjs";
+import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, QUEUE_DAYS, readDraftsState, writeDraftsState } from "./auto-drafts.mjs";
 import { checkFolder, typedFolder } from "./fspick.mjs";
 import { assemblePage, pageFiles } from "./ui.mjs";
 import { firstStartRead } from "./first-start.mjs";
-import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules } from "./trust.mjs";
+import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal } from "./trust.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
@@ -145,7 +146,7 @@ const MEDIA = pick("STUDIO_SOURCE", join(DATA, "footage"));
 const AUDIENCE_TZ = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/.test(pick("STUDIO_TZ", "")) ? pick("STUDIO_TZ", "") : "";
 // The browser helper drives your own Chrome through the Playwright extension (docs/helper.md); the token skips its one click.
 configureHelper({ browser: pick("STUDIO_HELPER_BROWSER", ""), token: pick("PLAYWRIGHT_MCP_EXTENSION_TOKEN", "") });
-setLinkWanted(() => (channelsView().channels || []).some((c) => CHROME_NETS.includes(c.id) && !c.off));
+setLinkWanted(() => (channelsView().channels || []).some((c) => c.chrome && !c.off));
 if (!QUIET) setTimeout(() => autoReconnect(0), 3000);  // a saved Chrome link key: link to Chrome at start, no click (when a network needs it)
 // Whose studio this is (footage, words, accounts): shown beside the logo. Any short name.
 const WORKSPACE = String(pick("STUDIO_WORKSPACE", "")).replace(/[<>\u0000-\u001f]/g, "").slice(0, 40);
@@ -438,7 +439,7 @@ function createWorkspace(b) {
   const spec = JSON.parse(readFileSync(join(ROOT, "shared", "channels.json"), "utf8")).channels, all = spec.map((c) => c.id);
   const asked = Array.isArray(b.networks) ? b.networks.filter((n) => NET_RX.test(n)) : [];
   const nets = asked.length ? asked : spec.filter((c) => tierOf(c) === "common").map((c) => c.id);
-  writeFileSync(join(data, "networks.json"), JSON.stringify({ on: nets, off: all.filter((n) => !nets.includes(n)), accounts: {} }, null, 2));
+  writeFileSync(join(data, "networks.json"), JSON.stringify({ on: nets, off: all.filter((n) => !nets.includes(n)), accounts: {}, chrome: [] }, null, 2));  // a new project: no Chrome posting
   writeFileSync(join(data, "profiles.json"), JSON.stringify({ displayName: name, handle: "", networks: {} }, null, 2));
   const entry = { id, name, color: WS_COLORS.includes(b.color) ? b.color : WS_COLORS[(w.list.length + 1) % WS_COLORS.length], created: new Date().toISOString(),
     env: { STUDIO_DATA: data, STUDIO_SOURCE: source, STUDIO_DRAFTS: join(data, "drafts"), STUDIO_READY: join(data, "ready"), STUDIO_PROJECTS: join(data, "projects"),
@@ -504,17 +505,38 @@ function channelsView() {
     if (o.accounts?.[c.id]) c.account = String(o.accounts[c.id]).slice(0, 80);
     // Trial reels (py/studio/connectors/instagram_reel.py): true / false as chosen; unset = by the follower count.
     if (c.id === "instagram" && typeof o.igTrial === "boolean") c.trial = o.igTrial;
+    // Your Chrome posts it only where you turned that on (autoplan.mjs chromeOn); the network's own rule goes with it.
+    if (c.id === "line-oa" && Number(o.line?.friends) > 0) c.friends = Math.floor(Number(o.line.friends));  // LINE's monthly messages (lineRoom)
+    if (CHROME_NETS.includes(c.id)) { c.chrome = chromeOn(c.id, o, existsSync(own) || RANCH); c.chromeNever = NO_CHROME.includes(c.id); c.rule = NET_RULES[c.id] || null; }
   }
   return spec;
 }
-function setNetwork(id, { on, account, trial }) {
-  const own = join(DATA, "networks.json");
+/** The networks your Chrome posts on now (channelsView's chrome flags). */
+const chromeNets = () => (channelsView().channels || []).filter((c) => c.chrome).map((c) => c.id);
+/** Why the helper may not post on this network, or "" (X never; the others only where Chrome posting is on). */
+function chromeRefusal(network) {
+  if (!CHROME_NETS.includes(network)) return "";
+  const name = channelsView().channels.find((c) => c.id === network)?.name || network;
+  if (NO_CHROME.includes(network)) return `${name} forbids posting by a script in the browser and may suspend the account for it, so the studio does not do it. Post it yourself: the file and the words are ready in Posting.`;
+  return chromeNets().includes(network) ? "" : `Your Chrome does not post on ${name}: it is set to "You post it" (Settings › Accounts). The file and the words are ready in Posting.`;
+}
+function setNetwork(id, { on, account, trial, chrome, friends }) {
+  const own = join(DATA, "networks.json"), existed = existsSync(own) || RANCH;
   let o = existsSync(own) ? JSON.parse(readFileSync(own, "utf8")) : {};
-  o.on = (o.on || []).filter((x) => x !== id); o.off = (o.off || []).filter((x) => x !== id); o.accounts = o.accounts || {};
-  if (on === true) o.on.push(id); else if (on === false) o.off.push(id);
+  // The Chrome list is written out the first time the file is written, from what it means now (30 Nov 2026 review: on a
+  // new install the first on/off switch wrote a file with no "chrome" key, which then read as "an older project": every
+  // Chrome network but X on).
+  if (!Array.isArray(o.chrome)) o.chrome = CHROME_NETS.filter((n) => chromeOn(n, o, existed));
+  o.on = o.on || []; o.off = o.off || []; o.accounts = o.accounts || {};
+  if (typeof on === "boolean") {  // an account name, the Chrome switch or LINE's friends leave on/off as they were
+    o.on = o.on.filter((x) => x !== id); o.off = o.off.filter((x) => x !== id);
+    (on ? o.on : o.off).push(id);
+  }
   // a new account name (an account replaced) starts its "since": reach and Plan posts judge only its own posts
   if (typeof account === "string") o = withAccount(o, id, account.trim() ? cleanName(account) : "");
   if (id === "instagram" && trial !== undefined) { if (typeof trial === "boolean") o.igTrial = trial; else delete o.igTrial; }
+  if (typeof chrome === "boolean") o = withChrome(o, id, chrome, existed);
+  if (id === "line-oa" && friends !== undefined) { if (friends > 0) o.line = { ...(o.line || {}), friends }; else delete o.line; }
   mkdirSync(DATA, { recursive: true });
   writeFileSync(own, JSON.stringify(o, null, 2));
 }
@@ -853,19 +875,10 @@ function noteRun(what, data) {
 }
 const settleJob = async (j, ms) => { const t0 = Date.now(); while (j && ["queued", "running"].includes(j.status) && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 2000)); return j; };
 const jobError = (j) => (j?.lines || []).slice(-1)[0] || j?.label || j?.status || "did not finish";
-/* Lessons the loop acted on in the last 7 days (<data>/lessons.jsonl, studio.learn.note_lesson; BL-112): {reel, retired, testHour}. */
-function lessonsWeek() {
-  const out = { reel: 0, retired: 0, testHour: 0 };
-  try {
-    const since = Date.now() - 7 * 864e5;
-    for (const line of readFileSync(join(DATA, "lessons.jsonl"), "utf8").split(/\r?\n/)) {
-      if (!line.trim()) continue;
-      let r; try { r = JSON.parse(line); } catch { continue; }
-      if (Date.parse(r.at) < since) continue;
-      if (r.kind === "reel") out.reel++; else if (r.kind === "retired") out.retired++; else if (r.kind === "test-hour") out.testHour++;
-    }
-  } catch { /* no lessons yet */ }
-  return out;
+/* The newest change the loop applied (<data>/lessons.jsonl, studio.learn.note_lesson; BL-112), or null. 30 Nov 2026: Home
+   names this one change and why, instead of counting "lessons applied this week" (server/lessons.mjs). */
+function lastLesson() {
+  try { return newestLesson(readFileSync(join(DATA, "lessons.jsonl"), "utf8")); } catch { return null; }
 }
 const liveSettings = () => ask({ cmd: "live", action: "settings" });
 /* A check that calls YouTube or Facebook runs as its own process, so the studio's helper is never held up by a network. */
@@ -903,7 +916,7 @@ setInterval(() => runChecks().catch((e) => console.error(`[checks] ${e.message |
 /* Which networks can book right now: the Chrome ones while the helper is linked to your Chrome, the API ones while connected. */
 async function autoReady() {
   const [conns, yt] = await Promise.all([ask({ cmd: "connections", port: PORT }).catch(() => ({})), ask({ cmd: "yt_status" }).catch(() => ({}))]);
-  return readyMap({ conns, ytConnected: !!yt.connected, chrome: extensionConnected() });
+  return readyMap({ conns, ytConnected: !!yt.connected, chrome: extensionConnected(), chromeNets: chromeNets() });
 }
 /* What the planner ranks and skips by (BL-055): each reel's score (/api/perf/scores) and the networks Results › Reach
    marks stalled. Either can be missing (no numbers yet, a slow read): the plan then runs as it did. */
@@ -917,6 +930,7 @@ async function planSignals(st) {
   const learned = sc?.rankBy === "learned";
   const scores = Object.fromEntries(Object.entries(sc?.scores || {}).map(([k, v]) => [k.replace(/^story-/, ""), learned ? v?.rank : v?.rank ?? v?.score]).filter(([, v]) => Number.isFinite(v)));
   return { scores, stalled: (reach?.networks || []).filter((n) => n.stalled).map((n) => n.network),
+    unearned: (reach?.networks || []).filter((n) => n.unearned).map((n) => ({ network: n.network, ...n.unearned })),  // ten posts, almost no one
     // measured posts on the account in use now, all at nothing, too early to call stalled (BL-157)
     unseen: (reach?.networks || []).filter((n) => !n.stalled && n.verdict === "none" && Number(n.measured) > 0).map((n) => n.network) };
 }
@@ -962,12 +976,12 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
     const footage = Object.fromEntries(Object.entries(inputs || {}).map(([k, v]) => [k, v?.clips || []]));
     const reels = ms.map((m) => ({ slug: m.slug, headline: headlineOf(m, m.channels?.[0]), networks: chosen.filter((n) => fitsNetwork(m, n, spec)),
       score: sig.scores[m.slug], seconds: m.durationSec, fresh: inputs?.[m.slug]?.fresh, clips: inputs?.[m.slug]?.clips }));
-    const plan = planAhead({ reels, networks: chosen.filter((n) => ready[n]), posts, timeZone: tz, aheadDays: st.aheadDays,
-      tiktokAheadDays: st.tiktokAheadDays, youtubeLeft: Math.max(0, YT_PER_DAY - autoReplaceState().yt), stalled: sig.stalled, unseen: sig.unseen || [], themeDays: st.themeDays ?? 3,
-      slots: postSlots(spec, tz), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
+    const plan = planAhead({ reels, networks: chosen.filter((n) => ready[n]), posts, timeZone: tz, line: { friends: spec.channels.find((c) => c.id === "line-oa")?.friends || 0 }, aheadDays: st.aheadDays,
+      tiktokAheadDays: st.tiktokAheadDays, youtubeLeft: Math.max(0, YT_PER_DAY - autoReplaceState().yt), stalled: sig.stalled, unearned: sig.unearned || [], unseen: sig.unseen || [], themeDays: st.themeDays ?? 3,
+      slots: postSlots(spec, tz), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
     const waiting = chosen.filter((n) => n in ready && !ready[n]);  // Instagram without its connection is not waited on
     if (!confirm) return { dryRun: true, ...plan, waiting, approved: reels.length };
-    for (const s of plan.skipped.filter((x) => x.stalled)) console.log(`[auto-plan] ${s.network} ${s.why}`);
+    for (const s of plan.skipped.filter((x) => x.stalled || x.unearned)) console.log(`[auto-plan] ${s.network} ${s.why}`);
     const batch = { signin: new Set() };
     let booked = 0;
     for (const p of plan.plan) {
@@ -1247,11 +1261,14 @@ function startAi(input, render) {
 function madeOf(slug) {
   try { const p = JSON.parse(readFileSync(join(PROJECTS_DIR, `${slug}.json`), "utf8")); return p.made && typeof p.made === "object" ? p.made : null; } catch { return null; }
 }
+const AI_LABEL_TOOLS = ["living", "voice", "music"];  // py/studio/ai.py LABEL_TOOLS
 function aiNotes(slug) {
   try {
     const p = JSON.parse(readFileSync(join(PROJECTS_DIR, `${slug}.json`), "utf8"));
     const notes = Array.isArray(p.ai) ? p.ai : [];
-    return { ai: notes, aiLabel: notes.some((n) => n && n.label_required === true), aiOf: p.ai_of || null };
+    // The rule studio.ai.needs_label and youtube.synthetic use (30 Nov 2026: AI music too, as YouTube's help page lists
+    // it), so what Review says matches whether YouTube's altered-content box is ticked on upload.
+    return { ai: notes, aiLabel: notes.some((n) => n && (n.label_required === true || AI_LABEL_TOOLS.includes(n.tool))), aiOf: p.ai_of || null };
   } catch { return { ai: [], aiLabel: false, aiOf: null }; }
 }
 
@@ -1559,13 +1576,32 @@ async function draftsPerDay() {
   if (AUTO_DRAFTS_ENV != null) return AUTO_DRAFTS_ENV;
   try { const d = (await liveSettings()).drafts || {}; return d.on === false ? 0 : Math.max(1, Math.min(10, Number(d.perDay) || 2)); } catch { return 2; }
 }
-function draftsState() { return readDraftsState(AUTO_DRAFTS_FILE, { legacy: AUTO_DRAFTS_LEGACY }); }
+/* The drafting day is the audience's day (30 Nov 2026: it was the UTC date, so in Japan the day's count reset at 09:00). */
+const draftsTz = () => AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
+const draftsToday = () => todayIn(draftsTz());
+function draftsState() { return readDraftsState(AUTO_DRAFTS_FILE, { legacy: AUTO_DRAFTS_LEGACY, today: draftsToday() }); }
+async function draftsQueueDays() {
+  try { const d = (await liveSettings()).drafts || {}; return Number(d.queueDays) > 0 ? Number(d.queueDays) : QUEUE_DAYS; } catch { return QUEUE_DAYS; }
+}
+/* How many days the approved and booked reels already cover (auto-drafts.mjs queueCoverage). */
+async function draftsCoverage() {
+  const [posts, rows] = await Promise.all([ask({ cmd: "posts" }).catch(() => []), reviewRows().catch(() => [])]);
+  const approved = (Array.isArray(rows) ? rows : []).filter((r) => r?.status === "approved").map((r) => String(r.slug).replace(/^story-/, ""));
+  return queueCoverage({ posts, approved, timeZone: draftsTz() });
+}
 async function autoDrafts(why) {
   if (QUIET) return;  // STUDIO_QUIET: a look-only studio catalogues what a person adds, but never makes reels by itself
-  const perDay = await draftsPerDay(), today = new Date().toISOString().slice(0, 10);
+  const perDay = await draftsPerDay(), today = draftsToday();
   const state = { themeAt: 0, ...draftsState() };
   const room = draftsRoom({ quiet: QUIET, perDay, state, today });
   if (room <= 0) return;
+  // 30 Nov 2026: nothing is drafted while approved and booked reels already cover drafts.queueDays days; the reason is kept.
+  const cover = await draftsCoverage(), full = queueFullWhy(cover, await draftsQueueDays());
+  if (full) {
+    writeDraftsState(AUTO_DRAFTS_FILE, { ...state, held: { at: new Date().toISOString(), why: full, days: cover.days } });
+    console.log(`[auto-drafts] ${why}: none, ${full}`);
+    return;
+  }
   try { diskGuard(); } catch { return; }
   const themes = await ask({ cmd: "themes" }).then((t) => (Array.isArray(t) ? t : Object.keys(t || {})).map((x) => (typeof x === "string" ? x : x.key)).filter(Boolean)).catch(() => []);
   if (!themes.length) return;
@@ -1576,9 +1612,12 @@ async function autoDrafts(why) {
   const pickThemes = Array.isArray(drawn) && drawn.length ? drawn.map((t) => t.theme) : turn;
   const since = new Date(Date.now() - 4 * 86400e3).toISOString().slice(0, 10);  // the new footage, not the whole library
   // learned left out: the learn.steer setting decides (studio.learn.steer_on); by "auto" marks each reel made: {by: "auto"}.
-  const made = await askWorker({ cmd: "autopilot", themes: pickThemes, since, faces: true, cut: "short", vary: true, by: "auto" }).catch((e) => { console.error(`[auto-drafts] ${e.message || e}`); return []; });
+  const res = await askWorker({ cmd: "autopilot", themes: pickThemes, since, faces: true, cut: "short", vary: true, by: "auto" }).catch((e) => { console.error(`[auto-drafts] ${e.message || e}`); return []; });
+  // A theme whose footage is worn out comes back as {theme, skipped: why} with no slug (py/studio/service.py _autopilot).
+  const made = (Array.isArray(res) ? res : []).filter((m) => m?.slug), skipped = (Array.isArray(res) ? res : []).filter((m) => m && !m.slug && m.skipped);
   made.forEach((m) => startRender(m.slug));
-  writeDraftsState(AUTO_DRAFTS_FILE, nextDraftsState(state, { today, made, picked: pickThemes.length, themeCount: themes.length, why }));
+  writeDraftsState(AUTO_DRAFTS_FILE, { ...nextDraftsState(state, { today, made, picked: pickThemes.length, themeCount: themes.length, why, skipped }), held: null });
+  if (skipped.length) console.log(`[auto-drafts] skipped ${skipped.map((m) => `${m.theme} (${m.skipped})`).join(", ")}`);
   if (made.length) writeEvent("note", { text: `${made.length} new draft reel${made.length > 1 ? "s" : ""} from ${why}: ${made.map((m) => m.slug).join(", ")}. Review them in Reels.` });
   console.log(`[auto-drafts] ${why}: ${made.map((m) => m.slug).join(", ") || "none"}`);
 }
@@ -1814,6 +1853,8 @@ async function helperScheduleCheck(slug, network, at, { postId, job, known } = {
   const rows = known?.rows || (await reviewRows());
   const posts = known?.posts || await ask({ cmd: "posts" });
   const draft = rows.find((r) => r.slug === `story-${slug}`) || rows.find((r) => r.slug === slug);
+  const no = chromeRefusal(network);
+  if (no) return { why: no };
   const prev = jobs.get(`helper-${slug}-${network}`);
   const busy = !!prev && prev !== job && ["queued", "running"].includes(prev.status);
   if (postId !== undefined) {
@@ -1999,7 +2040,9 @@ function startPerfBrowser({ networks = [], why = "asked" } = {}) {
       job.result = { stored: [], left: [], summary: "Every post that is out already has its numbers for now." };
       return endHelperJob(job, "done", job.result.summary);
     }
-    const read = await readPerf({ home: HOME_DIR, items,
+    // Each network's account name from Settings (Pinterest finds an unlinked pin on its own page by title).
+    const accounts = Object.fromEntries((channelsView().channels || []).filter((c) => c.account).map((c) => [c.id, c.account]));
+    const read = await readPerf({ home: HOME_DIR, items, accounts,
       onStep: (label, stage, stages) => { Object.assign(job, { label, stage, stages }); broadcast("job", job); } });
     const stored = [], left = [];
     // A post booked before its reel got new words shows the older text, so "not found" by the new text proves nothing.
@@ -2551,7 +2594,7 @@ const server = createServer(async (req, res) => {
       // AI notes from the project (py/studio/ai.py): aiLabel = some note needs the platform's AI label when posted.
       const notes = aiNotes(slug);
       // made: who made it (a person or the studio by itself) and why it looks this way (py/studio/service.py _autopilot).
-      Object.assign(m, notes, { made: madeOf(slug), aiLabelNote: notes.aiLabel ? "This reel has AI-made content (an AI voice or an AI-moved photo). Tick the platform's AI label when you post; YouTube's is set on upload. No AI hashtags needed." : null });
+      Object.assign(m, notes, { made: madeOf(slug), aiLabelNote: notes.aiLabel ? "This reel has AI-made content (an AI voice, AI music or an AI-moved photo). Tick the platform's AI label when you post; YouTube's is set on upload. No AI hashtags needed." : null });
       m.review = await ask({ cmd: "review", slug });
       const ids = await ask({ cmd: "ids", paths: m.shots.map((s) => s.path) });
       m.shots.forEach((s) => { s.assetId = ids[s.path]; });
@@ -2766,7 +2809,10 @@ const server = createServer(async (req, res) => {
       const b = await body(req);
       if (!NET_RX.test(b.id || "") || !channelsView().channels.some((c) => c.id === b.id)) return send(res, 400, { error: "network id" });
       if (b.trial !== undefined && (b.id !== "instagram" || (b.trial !== null && typeof b.trial !== "boolean"))) return send(res, 400, { error: "trial: true, false or null, for instagram only" });
-      setNetwork(b.id, { on: typeof b.on === "boolean" ? b.on : undefined, account: typeof b.account === "string" ? b.account : undefined, trial: b.trial });
+      if (b.chrome !== undefined && (typeof b.chrome !== "boolean" || !CHROME_NETS.includes(b.id))) return send(res, 400, { error: `chrome: true or false, for ${CHROME_NETS.join(", ")} only` });
+      if (b.chrome === true && NO_CHROME.includes(b.id)) return send(res, 409, { error: chromeRefusal(b.id) });
+      if (b.friends !== undefined && (b.id !== "line-oa" || !Number.isInteger(b.friends) || b.friends < 0 || b.friends > 10_000_000)) return send(res, 400, { error: "friends: a whole number, for line-oa only" });
+      setNetwork(b.id, { on: typeof b.on === "boolean" ? b.on : undefined, account: typeof b.account === "string" ? b.account : undefined, trial: b.trial, chrome: b.chrome, friends: b.friends });
       return send(res, 200, channelsView());
     }
     /* ---------- projects (workspaces) ---------- */
@@ -3390,11 +3436,13 @@ const server = createServer(async (req, res) => {
     /* The making side of the loop (Track A, 24 Nov): drafts from new footage and learned looks, as Reels › Today's loop
        strip and Settings › Workflow show them. Changed with POST /api/autopost {set: {drafts|learn: {...}}}. */
     if (req.method === "GET" && url.pathname === "/api/loop") {
-      const st = await liveSettings(), d = draftsState(), today = new Date().toISOString().slice(0, 10);
+      const st = await liveSettings(), d = draftsState(), today = draftsToday();
       return send(res, 200, { drafts: { ...st.drafts, perDayNow: await draftsPerDay(), env: AUTO_DRAFTS_ENV != null, today: d.day === today ? d.n || 0 : 0,
         last: d.last || (d.day ? `${d.day}T00:00:00Z` : null), lastExact: !!d.last, lastN: d.last ? (d.lastMade || []).length : d.n || 0, lastMade: d.lastMade || [],
-        lastSteer: d.lastSteer || [], lastWhy: d.lastWhy || null, total: d.total ?? null, watch: watchView(), quiet: QUIET },
-        learn: { ...st.learn, env: pick("STUDIO_PERF_STEER", "") !== "", paused: await ask({ cmd: "paused_looks" }).catch(() => null) }, lessons: lessonsWeek() });
+        lastSteer: d.lastSteer || [], lastWhy: d.lastWhy || null, total: d.total ?? null, watch: watchView(), quiet: QUIET,
+        // 30 Nov 2026: why the last run made nothing (the queue was full) and the themes it skipped (worn footage).
+        held: d.held || null, lastSkipped: d.lastSkipped || [] },
+        learn: { ...st.learn, env: pick("STUDIO_PERF_STEER", "") !== "", paused: await ask({ cmd: "paused_looks" }).catch(() => null) }, lesson: lastLesson() });
     }
     if (req.method === "GET" && url.pathname === "/api/autopost") {
       // ready: which networks the daily plan can book on right now (autoReady, the same test autoPlan books by). Review
@@ -4230,7 +4278,20 @@ const server = createServer(async (req, res) => {
       writeFileSync(file, lines.join("\n") + "\n");
       setExtensionToken(raw);
       if (raw) autoReconnect(0);
+      // Unlink now (30 Nov 2026): the key is forgotten and the helper lets go of your Chrome at once (its own tabs close).
+      if (b.remove === true && b.close === true) await closeHelper().catch((e) => console.error(`[helper] unlink: ${e.message || e}`));
       return send(res, 200, { ok: true, browser: browserState() });
+    }
+    /* What the helper did in your Chrome lately (jobs.jsonl, the helper's own jobs): the last ten, newest first. */
+    if (req.method === "GET" && url.pathname === "/api/helper/recent") {
+      let rows = [];
+      try {
+        rows = readFileSync(join(RENDERS, "jobs.jsonl"), "utf8").split(/\r?\n/).filter(Boolean).slice(-4000)
+          .map((l) => { try { return JSON.parse(l); } catch { return null; } })
+          .filter((r) => r && (r.kind === "helper" || /^helper-/.test(r.slug || ""))).slice(-10).reverse()
+          .map((r) => ({ what: r.slug, status: r.status, ended: r.ended, last: String(r.last || "").slice(0, 240) }));
+      } catch { /* no jobs yet */ }
+      return send(res, 200, { rows });
     }
     if (req.method === "POST" && url.pathname === "/api/helper/install") {
       // One click: the helper's one library, installed into this studio folder (no browser download; it uses Chrome).
@@ -4246,6 +4307,8 @@ const server = createServer(async (req, res) => {
       // Only approved reels are handed to a network, even when a person presses Post there.
       const unapproved = approvalRefusal((await reviewRows()), b.slug);
       if (unapproved) return send(res, 409, { error: unapproved });
+      const noChrome = chromeRefusal(b.network);
+      if (noChrome) return send(res, 409, { error: noChrome });
       const m = manifests().find((x) => x.slug === b.slug);
       if (!m) return send(res, 404, { error: "That reel has no files yet: open it and press Prepare files." });
       const net = b.network, own = net === "youtube" ? "youtube-shorts" : net;
@@ -4366,6 +4429,14 @@ const server = createServer(async (req, res) => {
       // Reject with a one-tap reason (review queue, BL-111) and the reel's look, kept for Check and learning.
       // Options first and "--" before the slug and note, so a note that starts with "-" is still a note.
       if (act === "reject") args = ["reject", ...rejectOptions(payload), "--", payload.slug, String(payload.note || "").slice(0, 500)];
+      if (act === "approve") {  // words over the wrong picture wait for a person who checked them (trust.mjs wordsRefusal)
+        const bare = payload.slug.replace(/^story-/, ""), mp4 = join(RENDERS, `story-${bare}`, `${bare}_9x16.mp4`);
+        let review = null, stamp = "";
+        try { review = JSON.parse(readFileSync(join(DATA, "ai", "reviews", `${bare}.json`), "utf8")); } catch { review = null; }
+        try { const st = statSync(mp4); stamp = `${st.size}-${Math.floor(st.mtimeMs / 1000)}`; } catch { stamp = ""; }
+        const why = wordsRefusal(review, stamp, payload.wordsChecked === true);
+        if (why) return send(res, 409, why, "text/plain; charset=utf-8");
+      }
       const result = await py(args, 600_000);  // approve copies the packages to Drive: room for a slow copy, never forever
       return send(res, result.code === 0 ? 200 : 400, result.code === 0 ? result.out : result.err, "text/plain; charset=utf-8");
     }

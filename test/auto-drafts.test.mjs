@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { draftsFile, draftsRoom, nextDraftsState, readDraftsState, writeDraftsState } from "../server/auto-drafts.mjs";
+import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, readDraftsState, writeDraftsState } from "../server/auto-drafts.mjs";
 
 const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const fn = (name) => { const at = server.indexOf(`async function ${name}(`); assert.ok(at > 0, name); return server.slice(at, server.indexOf("\n}", at) + 2); };
@@ -74,3 +74,46 @@ test("the old shared file: only today's count carries over to a project with no 
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
+
+test("30 Nov 2026: the queue's coverage is booked future days (audience zone) plus one day per approved reel with no booking", () => {
+  const now = Date.parse("2026-11-30T12:00:00Z");
+  const posts = [
+    { slug: "a", network: "youtube", status: "scheduled", at: "2026-12-01T10:00:00Z" },
+    { slug: "a", network: "tiktok", status: "queued", at: "2026-12-01T11:00:00Z" },   // the same day: counts once
+    { slug: "b", network: "youtube", status: "planned", at: "2026-12-01T16:00:00Z" },  // 01:00 on 2 Dec in Tokyo
+    { slug: "c", network: "youtube", status: "posted", at: "2026-11-29T10:00:00Z" },   // out already: no day
+    { slug: "d", network: "youtube", status: "scheduled", at: "2026-11-30T08:00:00Z" }, // earlier today: gone out
+    { slug: "e", network: "all", status: "skipped", at: "2026-12-03T10:00:00Z" },     // set aside: not a booking
+    { slug: "f", network: "youtube", status: "failed", at: "2026-12-04T10:00:00Z" },
+  ];
+  const tokyo = queueCoverage({ posts, approved: ["a", "c", "e", "f", "g", "g"], timeZone: "Asia/Tokyo", now });
+  assert.deepEqual(tokyo, { days: 4, bookedDays: 2, approved: 2 }, "f and g have no booking: one day each; e is set aside and covers none");
+  assert.equal(queueCoverage({ posts, approved: [], timeZone: "UTC", now }).bookedDays, 1, "in UTC both posts fall on 1 Dec");
+  assert.deepEqual(queueCoverage({}), { days: 0, bookedDays: 0, approved: 0 });
+  assert.equal(queueFullWhy({ days: 16 }, 14), "approved and booked reels already cover 16 days");
+  assert.equal(queueFullWhy({ days: 14 }, 14), "approved and booked reels already cover 14 days");
+  assert.equal(queueFullWhy({ days: 13 }, 14), null);
+  assert.equal(queueFullWhy({ days: 13 }), null, "the default is 14 days");
+});
+
+test("30 Nov 2026: autoDrafts stops on a full queue before anything is asked, uses the audience's day, and keeps skipped themes", () => {
+  const body = fn("autoDrafts");
+  assert.ok(body.indexOf("queueFullWhy(") > 0 && body.indexOf("queueFullWhy(") < body.indexOf('cmd: "autopilot"'), "checked before a reel is asked for");
+  assert.match(body, /held: \{ at: new Date\(\)\.toISOString\(\), why: full, days: cover\.days \}/, "the reason is kept");
+  assert.match(body, /today = draftsToday\(\)/);
+  assert.doesNotMatch(body, /new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/, "not the UTC date");
+  assert.match(server, /const draftsToday = \(\) => todayIn\(draftsTz\(\)\);/);
+  const next = nextDraftsState({}, { today, made: [{ slug: "b-1" }], picked: 2, themeCount: 2, why: "t", at: "x",
+    skipped: [{ theme: "a", skipped: "not enough fresh footage: every clip for this theme is already in 3 reels" }] });
+  assert.deepEqual(next.lastSkipped, [{ theme: "a", why: "not enough fresh footage: every clip for this theme is already in 3 reels" }]);
+  assert.deepEqual(next.lastMade, ["b-1"]);
+});
+
+// 30 Nov 2026 review: approved reels that were set aside (a Skip row on "all") read as days covered for good.
+test("an approved reel that is set aside covers no day", async () => {
+  const { queueCoverage } = await import("../server/auto-drafts.mjs");
+  const approved = Array.from({ length: 20 }, (_, i) => `r${i}`);
+  const posts = approved.map((s) => ({ slug: `story-${s}`, network: "all", status: "skipped" }));
+  assert.equal(queueCoverage({ posts, approved, timeZone: "Asia/Tokyo" }).days, 0);
+  assert.equal(queueCoverage({ posts: posts.slice(5), approved, timeZone: "Asia/Tokyo" }).days, 5);
+});
