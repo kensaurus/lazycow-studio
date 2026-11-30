@@ -948,7 +948,10 @@ async function scheduleX(page, { file, text, at, timeZone, rehearse, step }) {
   const pick = xPicker(p);
   const day = page.locator(`button[aria-label="${pick.day}"]`).first();
   const old = page.locator("#SELECTOR_1");
-  await day.or(old).first().waitFor({ timeout: 15000 });
+  // Wait for the calendar, not for the day: it opens on this month, so a later month's day is not there yet (30 Nov:
+  // a 13 Dec booking timed out here on the November page before the paging below could run).
+  const calendar = page.locator('button[aria-label="Next month"]');
+  await day.or(old).or(calendar).first().waitFor({ timeout: 15000 });
   if (await old.count()) {  // the picker before 27 Nov 2026: six <select>s and a confirm button
     await chooseOption(page, "#SELECTOR_1", [String(p.month), MONTH[p.month - 1], MON[p.month - 1]]);
     await chooseOption(page, "#SELECTOR_2", [String(p.day), pad(p.day)]);
@@ -1303,6 +1306,22 @@ async function scheduleGbp(page, { home, file, text, at, extra, rehearse, step }
 }
 
 
+/** LINE's message page: the positions among input[type=radio] of "send to all friends" (すべての友だち) and of "send at
+    a set time" (the other choice in 今すぐ配信's group), found by their labels; -1 when not there. Runs in the page
+    (page.evaluate), so it takes the document and uses nothing from outside. */
+export function lineRadios(doc = document) {
+  const radios = [...doc.querySelectorAll('input[type="radio"]')];
+  const label = (r) => ((r.closest && r.closest("label")) || (r.id && doc.querySelector(`label[for="${r.id}"]`)) || r.parentElement || {}).textContent || "";
+  const all = radios.findIndex((r) => label(r).includes("すべての友だち"));
+  const now = radios.findIndex((r) => label(r).includes("今すぐ配信"));
+  let later = -1;
+  if (now >= 0) {
+    const name = radios[now].getAttribute("name");
+    later = radios.findIndex((r, i) => i !== now && (name ? r.getAttribute("name") === name : i === now + 1));
+  }
+  return { all, later };
+}
+
 /* LINE: a message to everyone who follows the account, at a set time. The text bubble, then the video bubble;
    予約配信 with the date and time in the browser's clock (LINE shows the computer's zone), checked, then 配信 and
    the confirm box. Proof: the message list shows it as scheduled. */
@@ -1321,22 +1340,36 @@ async function scheduleLine(page, { home, file, text, at, timeZone, rehearse, st
   const p = localParts(at, timeZone);
   const date = `${p.year}/${pad(p.month)}/${pad(p.day)}`, time = `${pad(p.hour)}:${pad(p.minute)}`;
   step(`setting ${date} ${time}`, 4);
-  await page.locator('input[type="radio"]').nth(1).check({ force: true });
+  // The radios are found by their labels, never by position: on 30 Nov LINE put an audience choice (すべての友だち /
+  // 絞り込み) above the send-time choice, and "the second radio" became 絞り込み (a narrowed audience).
+  const radios = page.locator('input[type="radio"]');
+  const which = await page.evaluate(lineRadios).catch(() => ({ all: -1, later: -1 }));
+  if (which.all < 0 || which.later < 0) { await shot("radios"); return fail("LINE: the audience or send-time choice was not found on the page (it may have changed), so nothing was scheduled. The window stays open."); }
+  await radios.nth(which.all).check({ force: true });
+  await radios.nth(which.later).check({ force: true });
   await sleep(500);
-  await page.locator('input[name="datepicker"]').fill(date);
-  await page.keyboard.press("Escape").catch(() => {});
-  await page.locator('input[name="timepicker"]').fill(time);
-  await page.keyboard.press("Escape").catch(() => {});
+  // Typed like a person (the date picker drops a value set in one go when it closes), then Enter.
+  for (const [name, value] of [["datepicker", date], ["timepicker", time]]) {
+    const box = page.locator(`input[name="${name}"]`);
+    await box.click().catch(() => {});
+    await box.press("Control+A").catch(() => {});
+    await box.pressSequentially(value, { delay: 40 }).catch(() => {});
+    await box.press("Enter").catch(() => {});
+    await page.keyboard.press("Escape").catch(() => {});
+    await sleep(300);
+  }
   await page.locator("h1, h2").first().click().catch(() => {});
   await sleep(800);
-  step("checking the message, the video and the time", 5);
+  step("checking the message, the video, the audience and the time", 5);
   const shownDate = await page.locator('input[name="datepicker"]').inputValue().catch(() => "");
   const shownTime = await page.locator('input[name="timepicker"]').inputValue().catch(() => "");
-  const scheduled = await page.locator('input[type="radio"]').nth(1).isChecked().catch(() => false);
+  const scheduled = await radios.nth(which.later).isChecked().catch(() => false);
+  const everyone = await radios.nth(which.all).isChecked().catch(() => false);
   const bodyOk = (await page.locator("textarea").first().inputValue().catch(() => "")).trim() === text.trim();
   const videoOk = await page.evaluate(() => !!document.querySelector("video, [class*=video] img, [style*=thumbnail]")).catch(() => false);
-  if (shownDate !== date || shownTime !== time || !scheduled || !bodyOk || !videoOk) {
-    return fail(`LINE shows ${scheduled ? "a scheduled send" : "send now"} ${shownDate} ${shownTime}${bodyOk ? "" : ", a different text"}${videoOk ? "" : ", no video"}, not ${date} ${time}, so nothing was sent. The window stays open.`);
+  if (shownDate !== date || shownTime !== time || !scheduled || !everyone || !bodyOk || !videoOk) {
+    await shot("check");
+    return fail(`LINE shows ${scheduled ? "a scheduled send" : "send now"} ${shownDate} ${shownTime}${everyone ? "" : ", not to all friends"}${bodyOk ? "" : ", a different text"}${videoOk ? "" : ", no video"}, not ${date} ${time} to all friends, so nothing was sent. The window stays open.`);
   }
   if (rehearse) return { state: "rehearsed", message: `LINE: ready to send to all friends at ${date} ${time} on this computer's clock (${audienceTime(at)} for your audience). Rehearsal: 配信 was not pressed.`, proof: { shown: `${date} ${time}` } };
   step("pressing 配信", 6);
