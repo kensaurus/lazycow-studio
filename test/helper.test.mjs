@@ -10,7 +10,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects,
-  scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
+  lineRadios, scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -458,4 +458,22 @@ test("a booking that hangs is stopped with a plain reason; one that finishes is 
   assert.equal(await capped(Promise.resolve("done"), 50, "x"), "done");
   const hung = new Promise(() => {});
   await assert.rejects(capped(hung, 20, "stopped after 30 minutes without finishing"), (e) => e.plain === true && /30 minutes/.test(e.message));
+});
+
+test("LINE: the audience and send-time radios are found by their labels, not by position", () => {
+  // A small stand-in for the page: each radio sits in a <label> with its text, grouped by name.
+  const page = (items) => {
+    const radios = items.map(([name, text]) => {
+      const lab = { textContent: text };
+      return { getAttribute: (k) => (k === "name" ? name : null), closest: (s) => (s === "label" ? lab : null), id: "", parentElement: lab };
+    });
+    return { querySelectorAll: () => radios, querySelector: () => null };
+  };
+  // 30 Nov: an audience choice above the send-time choice; "the second radio" is now 絞り込み.
+  const now = page([["target", "すべての友だち"], ["target", "絞り込み"], ["when", "今すぐ配信"], ["when", ""]]);
+  assert.deepEqual(lineRadios(now), { all: 0, later: 3 });
+  // Before: the send-time choice alone, no audience choice. Nothing to send to all friends with, so -1 (the helper stops).
+  assert.deepEqual(lineRadios(page([["when", "今すぐ配信"], ["when", ""]])), { all: -1, later: 1 });
+  // A page with neither: both -1.
+  assert.deepEqual(lineRadios(page([["x", "a"], ["x", "b"]])), { all: -1, later: -1 });
 });
