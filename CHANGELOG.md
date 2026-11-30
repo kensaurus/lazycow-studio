@@ -4,6 +4,13 @@ All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](htt
 
 ## Unreleased
 
+## 0.35.4 (2026-11-30)
+
+### Fixed
+- **A network switched off in Settings is left out of Plan posts:** it gets no bookings, as before, and no longer shows
+  up every day as "skipped" with a reason that no reel fitted. One use: Instagram Reels off, so an account the studio
+  feeds Stories only (Stories stay a network of their own).
+
 ## 0.35.3 (2026-11-29)
 
 ### Fixed
