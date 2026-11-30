@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { AUTO_NETS, fitsNetwork, planAhead, postSlots, todayIn } from "../server/autoplan.mjs";
+import { AUTO_NETS, fitsNetwork, planAhead, postSlots, switchedOff, todayIn } from "../server/autoplan.mjs";
 import { EXPLORE_EVERY, explainerHour, openerOf, YT_GATE } from "../server/helper.mjs";
 import { setStartup, startupDir, startupScript, startupState } from "../scripts/autostart.mjs";
 
@@ -28,6 +28,10 @@ test("which reel may go where follows the page planner", () => {
   assert.equal(fitsNetwork(short, "youtube", spec), true, "youtube reads the youtube-shorts channel");
   assert.equal(fitsNetwork(short, "instagram", spec), false, "a network switched off is never planned");
   assert.equal(fitsNetwork(short, "pinterest", spec), false, "a network missing from the spec is never planned");
+  assert.equal(switchedOff("instagram", spec), true, "a network switched off in Settings is left out of the plan");
+  assert.equal(switchedOff("youtube", spec), false, "youtube reads the youtube-shorts channel");
+  assert.equal(switchedOff("youtube", { channels: [{ id: "youtube-shorts", off: true }] }), true);
+  assert.equal(switchedOff("pinterest", spec), false, "missing from the spec is not the same as switched off");
 });
 
 test("plans from today, one a day per network, each within its own limit", () => {
