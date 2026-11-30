@@ -1374,9 +1374,11 @@ async function scheduleLine(page, { home, file, text, at, timeZone, rehearse, st
   if (rehearse) return { state: "rehearsed", message: `LINE: ready to send to all friends at ${date} ${time} on this computer's clock (${audienceTime(at)} for your audience). Rehearsal: 配信 was not pressed.`, proof: { shown: `${date} ${time}` } };
   step("pressing 配信", 6);
   // Never send now by mistake: the scheduled-send option must still be on, with the checked time, right before the press.
-  const stillScheduled = await page.locator('input[type="radio"]').nth(1).isChecked().catch(() => false)
-    && (await page.locator('input[name="timepicker"]').inputValue().catch(() => "")) === time;
-  if (!stillScheduled) { await shot("time"); return fail("LINE: the scheduled time changed before 配信 was pressed, so nothing was sent. The window stays open."); }
+  const stillScheduled = await radios.nth(which.later).isChecked().catch(() => false)
+    && await radios.nth(which.all).isChecked().catch(() => false)
+    && (await page.locator('input[name="timepicker"]').inputValue().catch(() => "")) === time
+    && (await page.locator('input[name="datepicker"]').inputValue().catch(() => "")) === date;
+  if (!stillScheduled) { await shot("time"); return fail("LINE: the audience, date or time changed before 配信 was pressed, so nothing was sent. The window stays open."); }
   // LINE keeps 配信 switched off while it is still processing the video: wait for it (up to 3 minutes).
   await until(async () => page.evaluate(() => [...document.querySelectorAll("button")].some((x) => /^配信(予約)?$/.test(x.textContent.trim()) && !x.disabled && x.getBoundingClientRect().width > 0)).catch(() => false), 180000, 2000);
   // With a time set, LINE names the button 配信予約. Its buttons do not answer a pointer click from the helper;
@@ -1385,12 +1387,12 @@ async function scheduleLine(page, { home, file, text, at, timeZone, rehearse, st
     const b = [...document.querySelectorAll("button")].find((x) => /^配信(予約)?$/.test(x.textContent.trim()) && shown(x) && !x.disabled); b?.click(); return !!b; });
   if (!pressed) { await shot("send"); return fail("LINE: the 配信 button was not found, so nothing was sent. The window stays open."); }
   // LINE's confirm box: 「このメッセージは予約され、YYYY/MM/DD HH:MMにすべての友だちに配信されます。配信しますか？」.
-  // Press its own 配信 only when the box names the same date and time (never a button outside the box).
+  // Press its own 配信 only when the box names the same date and time and all friends (never a button outside the box).
   const confirmed = await until(async () => page.evaluate(({ date, time }) => {
     const shown = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
     const ask = [...document.querySelectorAll("p, div, span")].filter((x) => shown(x) && /配信しますか/.test(x.textContent))
       .sort((x, y) => x.textContent.length - y.textContent.length)[0];  // the smallest block that holds the question
-    if (!ask || !ask.textContent.includes(`${date} ${time}`)) return false;
+    if (!ask || !ask.textContent.includes(`${date} ${time}`) || !ask.textContent.includes("すべての友だち")) return false;
     let box = ask; for (let i = 0; i < 8 && box && !box.querySelector("button"); i++) box = box.parentElement;
     for (let i = 0; i < 4 && box && ![...box.querySelectorAll("button")].some((b) => /キャンセル/.test(b.textContent)); i++) box = box.parentElement;
     const ok = box && [...box.querySelectorAll("button")].find((b) => b.textContent.trim() === "配信" && shown(b) && !b.disabled);

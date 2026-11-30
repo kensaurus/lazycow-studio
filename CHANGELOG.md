@@ -10,7 +10,8 @@ All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](htt
 - **LINE bookings pick the audience and the send time by their labels:** LINE now shows an audience choice (all
   friends / narrowed) above the send-time choice, so the helper's "second choice on the page" became the narrowed
   audience and the date did not stick. The helper now chooses "all friends" and "set time" by name, types the date and
-  time like a person, and refuses to send unless the page shows all friends, the date, the time, the text and the video.
+  time like a person, and refuses to send unless the page shows all friends, the date, the time, the text and the video,
+  both before 配信 is pressed and in LINE's confirm box.
 - **X bookings in a later month no longer time out:** X's calendar opens on this month, and the helper waited for the
   booking's day before paging forward, so a day in next month stopped it after 15 s. It now waits for the calendar.
 
