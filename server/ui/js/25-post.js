@@ -142,3 +142,8 @@ Object.assign(I18N.ja, {
   "p30_pub.youpost": "{n}はご自身で投稿します。ファイルを保存し、文章をコピーして、{n}で投稿してください。",
   "p30_pub.nochrome": "{n}はご自身で投稿します。{n}のルールがサイトのスクリプト操作を禁じているためです。",
 });
+/* AI money (30 Nov 2026 capture: "$9.77 of $23.00, all AI so far" beside "$14.96 November"): two different sums, now
+   named. The spending limit counts the AI tools used on reels (py/studio/ai.py spent, purpose "ai…"); the month counts
+   every paid call (reviews, words, moving photos, music). */
+Object.assign(I18N.en, { "key.alltime": "AI tools on reels so far (what this limit counts)", "d_cm.title": "Every paid AI call this month" });
+Object.assign(I18N.ja, { "key.alltime": "リール用AIツールの累計（この上限が数える分）", "d_cm.title": "今月の有料AIすべて" });
