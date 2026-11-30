@@ -1021,10 +1021,12 @@ function rbWaitLine() {
 function rbOverviewHtml() {
   rbRejLoad();
   const sug = rbTryList(2);
-  return `${resTopHtml()}${resNetsHtml("say")}${resInsightsHtml()}${btHtml()}
-    <section class="rb-next" aria-labelledby="rbNextH"><div class="rb-nexthead"><h2 id="rbNextH">${ico("clapper", "sm")} ${esc(tr("res.next"))}</h2>
+  // BL-241 (30 Nov 2026): on a phone Try next is a link to its own tab (it repeats it), so Results fits two screens.
+  const next = matchMedia("(max-width: 700px)").matches ? `<p class="rb-nextlink"><a class="btn" href="#/results/next">${ico("clapper", "sm")} ${esc(tr("res.next"))} ›</a></p>`
+    : `<section class="rb-next" aria-labelledby="rbNextH"><div class="rb-nexthead"><h2 id="rbNextH">${ico("clapper", "sm")} ${esc(tr("res.next"))}</h2>
       <a class="linkish" href="#/results/next">${esc(tr("rb.allnext"))} ›</a></div>
       ${sug || rbNoSug()}</section>`;
+  return `${resTopHtml()}${resNetsHtml("say")}${resInsightsHtml()}${btHtml()}${next}`;
 }
 /* Why Try next is empty, said truly (fx): still reading, the request failed, nothing new although posts are measured,
    or no numbers yet. "After the first numbers come in" used to show in every case, even beside "61 measured posts". */

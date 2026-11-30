@@ -214,3 +214,5 @@ Object.assign(I18N.en, { "p30_pk.btn": "Send to my phone", "p30_pk.qr": "QR code
   "p30_pk.hint": "Open it with the phone's camera on the same Wi-Fi: save the video, copy the words, post from the app. The link closes {t}." });
 Object.assign(I18N.ja, { "p30_pk.btn": "スマホに送る", "p30_pk.qr": "QRコード：スマホのカメラで開いてください",
   "p30_pk.hint": "同じWi-Fiのスマホのカメラで開き、動画を保存し、文章をコピーして、アプリから投稿してください。リンクは{t}に閉じます。" });
+Object.assign(I18N.en, { "p30_mon.h": "Studio Monitor: what is being made and the week" });
+Object.assign(I18N.ja, { "p30_mon.h": "スタジオモニター：作成中と今週" });

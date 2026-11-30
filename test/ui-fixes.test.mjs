@@ -94,3 +94,13 @@ test("the AI score shows no number while it does not go with views (BL-208)", as
   assert.match(html, /scoreTrust = r\.rankBy === "learned" \? \{ rho: r\.spearman \} : null/);
   assert.match(html, /if \(scoreTrust\) return `<span class="scorebadge muted"/);
 });
+
+test("full mode on a phone: Reels folds the Studio Monitor, Results folds By type and links Try next (BL-241)", async () => {
+  const { assemblePage } = await import("../server/ui.mjs");
+  const { fileURLToPath } = await import("node:url");
+  const html = assemblePage(fileURLToPath(new URL("..", import.meta.url)));
+  assert.match(html, /wait = waiting\.slice\(0, phone \? 2 : 4\)/);
+  assert.match(html, /<details class="p30-fold mon-fold">/);
+  assert.match(html, /<details class="p30-fold"><summary>\$\{esc\(tr\("bty\.h"\)\)\}<\/summary>/);
+  assert.match(html, /class="rb-nextlink"/);
+});

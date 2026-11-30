@@ -22,6 +22,8 @@ All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](htt
 - **Phone pages fit two screens:** in Posting the checks and the approved tray fold on a phone (3,078 → 1,506 px), and
   Footage health leads with what to film next while the runway, cameras and places fold (3,442 → 1,498 px).
 - **The phone's top bar names its sections** under the icons.
+- **Reels and Results fit two phone screens in full mode too:** two waiting reels and a folded Studio Monitor on Reels
+  (2,906 → 1,394 px); By type folded and Try next as a link on Results (2,424 → 1,493 px).
 
 ### Fixed
 - **Setting a reel aside with its review slug works:** `story-<slug>` was stored as written, and Plan posts, which reads
