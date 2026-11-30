@@ -379,8 +379,11 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
         # Steered by YouTube's own numbers: the only network with enough views per post to learn from (29 Nov review:
         # the pooled model's effects came from one Facebook post).
         d = steer_draw(theme_style, rng, night=night, looks=looks, network="youtube")
-        if d["mode"] == "learned":
-            project.update(look=d["look"], **({"style": d["style"]} if d["style"] else {}))  # no layout past 10 posts a side: drawn one stays
+        if d["mode"] == "learned":  # one change: the layout or the look (learn.steer_draw "changes"); the other stays as drawn
+            if d.get("changes") == "style" and d["style"]:
+                project["style"] = d["style"]
+            else:
+                project["look"] = d["look"]
         elif d["mode"] == "explore":
             project["look"] = d["look"]
         steer = {k: d[k] for k in ("mode", "why", "whyJa", "picks") if k in d}

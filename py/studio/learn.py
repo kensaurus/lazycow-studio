@@ -672,7 +672,7 @@ def vary_draw(theme_style: str, rng, night: bool = False, looks: list | None = N
     (not enough data, or an explore turn) so the uniform random choice stands. `rng` is the caller's
     random.Random, so a seed gives the same reel again."""
     d = steer_draw(theme_style, rng, night, looks, network, data)
-    return {"style": d["style"], "look": d["look"]} if d["mode"] == "learned" else None
+    return {"style": d["style"], "look": d["look"], "changes": d.get("changes", "look")} if d["mode"] == "learned" else None
 
 
 def _look_words(look: str | None) -> tuple[str, str]:
@@ -730,9 +730,18 @@ def steer_draw(theme_style: str, rng, night: bool = False, looks: list | None = 
     posts = model.count("look", look, net)
     en, ja = _look_words(look)
     where = f" on {NET_NAMES.get(net, net)}" if net else ""
-    out = {"mode": "learned", "style": style, "look": None if look == "plain" else look, "picks": {"look": look, **({"style": style} if style else {})},
-           "why": f"Learned: {en} did about {math.exp(m):.1f}× a typical post{where} ({posts} post{'s' if posts != 1 else ''}).",
-           "whyJa": f"学習：{ja}は、ふつうの投稿の約{math.exp(m):.1f}倍（{posts}件）。"}
+    # One thing at a time (30 Nov 2026, an outside review: "'Use what worked' changes one thing at a time and says
+    # which"): the layout or the look, whichever finding is stronger; the other is drawn as usual. `changes` says which.
+    # While a look is paused after rejections the look is the change, so a random draw cannot bring the paused one back.
+    ms = model.effect("style", style, net)[0] if style else None
+    if style and not paused and abs(ms) > abs(m):
+        sp = model.count("style", style, net)
+        return {"mode": "learned", "changes": "style", "style": style, "look": None, "picks": {"style": style},
+                "why": f"Learned, one change: the {style} layout did about {math.exp(ms):.1f}× a typical post{where} ({sp} post{'s' if sp != 1 else ''}); the look is drawn as usual.",
+                "whyJa": f"学習（変えたのは1つ）：レイアウト {style} は、ふつうの投稿の約{math.exp(ms):.1f}倍（{sp}件）。見た目はいつも通り選びます。"}
+    out = {"mode": "learned", "changes": "look", "style": None, "look": None if look == "plain" else look, "picks": {"look": look},
+           "why": f"Learned, one change: {en} did about {math.exp(m):.1f}× a typical post{where} ({posts} post{'s' if posts != 1 else ''}); the layout is drawn as usual.",
+           "whyJa": f"学習（変えたのは1つ）：{ja}は、ふつうの投稿の約{math.exp(m):.1f}倍（{posts}件）。レイアウトはいつも通り選びます。"}
     if paused and look not in paused:
         names = ", ".join(p.capitalize() for p in paused)
         out.update(paused=paused, why=out["why"] + f" Paused after rejections: {names}.", whyJa=out["whyJa"] + f"（却下が続いたため休止中：{names}）")

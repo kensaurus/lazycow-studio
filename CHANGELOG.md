@@ -2,6 +2,14 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.36.3 (2026-11-30)
+
+### Changed
+- **"Use what worked" changes one thing at a time and says which:** a steered reel takes the learned layout or the
+  learned look, whichever finding is stronger, and draws the other as usual; its "why" says which one changed. While a
+  look is paused after rejections, the look is the change, so the paused one cannot come back by chance.
+- **Settings › Accounts on a phone:** More networks starts folded.
+
 ## 0.36.2 (2026-11-30)
 
 ### Added

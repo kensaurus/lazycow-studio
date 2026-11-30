@@ -540,9 +540,11 @@ def test_steer_draw_says_why_in_each_mode():
     modes = [d["mode"] for d in draws]
     assert set(modes) == {"learned", "explore"} and 0.15 < modes.count("explore") / len(modes) < 0.45
     for d in draws:
-        assert d["why"] and d["whyJa"] and d["picks"]["look"]
+        assert d["why"] and d["whyJa"] and d["picks"]
         if d["mode"] == "learned":
-            assert d["why"].startswith("Learned: ") and "× a typical post" in d["why"] and d["style"] in TEXT_STYLES
+            # 30 Nov 2026: one change at a time, the layout or the look, and the sentence says which
+            assert d["why"].startswith("Learned, one change: ") and "× a typical post" in d["why"] and len(d["picks"]) == 1
+            assert (d["changes"] == "look" and d["style"] is None) or (d["changes"] == "style" and d["style"] in TEXT_STYLES and d["look"] is None)
         else:  # an explore turn takes a look with the fewest measured posts: one the synthetic posts never used
             assert d["why"].startswith("Trying something new: ") and "not tried yet" in d["why"]
             assert d["picks"]["look"] not in LOOK_CYCLE and d["look"] != "ember"
@@ -553,7 +555,7 @@ def test_steer_draw_says_why_in_each_mode():
     assert learn.steer_draw("column", random.Random(7), data=data) == learn.steer_draw("column", random.Random(7), data=data)
     for s in range(20):
         d, v = learn.steer_draw("column", random.Random(s), data=data), learn.vary_draw("column", random.Random(s), data=data)
-        assert v == ({"style": d["style"], "look": d["look"]} if d["mode"] == "learned" else None)
+        assert v == ({"style": d["style"], "look": d["look"], "changes": d["changes"]} if d["mode"] == "learned" else None)
 
 
 def test_vary_look_keeps_why_on_the_reel(monkeypatch):
@@ -1118,3 +1120,19 @@ def test_a_network_that_reaches_almost_no_one_after_ten_posts_in_a_month_has_to_
     assert by["x"]["unearned"]["perPost"] == 0.5 and by["x"]["unearned"]["posts"] == 12, "views under 2 a post"
     assert "unearned" not in by["youtube"]
     assert "unearned" not in by["facebook"], "9 posts: too few to judge (and stalled has its own rule)"
+
+
+def test_steering_changes_one_thing_the_stronger_finding_and_says_which():
+    # 30 Nov 2026 review: "'Use what worked' changes one thing at a time and says which". Here the centre layout lifts
+    # results threefold and no look does: steering changes the layout and leaves the look to its own draw.
+    import random
+
+    data = synthetic(60, lift=1.0)
+    for u in data["units"]:
+        if u["features"]["style"] == "centre":
+            u["y"] += math.log(3.0)
+            u["value"] = math.exp(u["y"]) * 100
+    learned = [d for d in (learn.steer_draw("column", random.Random(s), data=data) for s in range(60)) if d["mode"] == "learned"]
+    assert learned
+    assert all(d["changes"] == "style" and d["style"] == "centre" and d["look"] is None and d["picks"] == {"style": "centre"} for d in learned)
+    assert "the centre layout did about" in learned[0]["why"] and "the look is drawn as usual" in learned[0]["why"]
