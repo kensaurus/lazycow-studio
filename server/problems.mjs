@@ -114,7 +114,7 @@ const QUIET_HINT = {
 export function reachProblems(reach, { paused = true } = {}) {
   const out = [];
   for (const v of reach?.networks || []) {
-    if (!v?.stalled && v?.quiet?.posts >= 3) {
+    if (!v?.stalled && v?.quiet?.posts >= 3 && !v?.unearned?.posts) {  // paused by earn-your-place: that line says so instead
       // Went quiet (perf.reach "quiet"): the latest posts got nothing although earlier ones were seen. Not paused:
       // the next post is how to tell whether a fix worked.
       const n = v.network, name = netName(n), k = v.quiet.posts, h = QUIET_HINT[n] || {};

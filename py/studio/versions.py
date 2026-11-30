@@ -196,7 +196,9 @@ def recut_plan(slug: str, review: dict | None = None) -> tuple[dict | None, list
             review = {}
     embs = {str(i["path"]).lower(): e for i, e in _base_items()}
     new = json.loads(json.dumps(reel))
-    used = {resolve(s["src"]).name.lower() for s in new["shots"]}
+    # The reel's layers count too (30 Nov 2026: warm-1129-4's re-cut took a clip already used as a layer, and the render
+    # gate refused it, "a layer uses a file that is already in the reel").
+    used = {resolve(s["src"]).name.lower() for s in new["shots"]} | {resolve(x["src"]).name.lower() for x in new.get("layers") or [] if x.get("src")}
     changes: list[dict] = []
     beats = reel.get("beats") or []
 

@@ -41,6 +41,14 @@ def test_a_shot_under_the_wrong_caption_is_swapped_for_a_clearly_better_one(monk
     assert new["beats"] == REEL["beats"], "the words stay"
 
 
+def test_a_clip_already_in_the_reel_as_a_layer_is_never_the_new_shot(monkeypatch, tmp_path):
+    # 30 Nov 2026: warm-1129-4's re-cut picked its own inset clip and the render gate refused the reel.
+    review = {"mismatches": [{"at": 3.0, "shows": "x"}], "hook": {"score": 6}}
+    reel = {**REEL, "layers": [{"src": "inset.mp4", "kind": "inset", "at": 4.0, "sec": 1.0}]}
+    v = _setup(monkeypatch, tmp_path, reel, review, [_cand("inset.mp4", 0.40), _cand("deck.mp4", 0.31)], {"b.mp4": [0.15, 0.98]})
+    assert v.recut_plan("deck-1")[1][0]["to"] == "deck.mp4"
+
+
 def test_nothing_clearly_better_means_no_recut(monkeypatch, tmp_path):
     review = {"mismatches": [{"at": 3.0, "shows": "x"}], "hook": {"score": 6}}
     v = _setup(monkeypatch, tmp_path, REEL, review, [_cand("near.mp4", 0.16)], {"b.mp4": [0.15, 0.98]})

@@ -3606,6 +3606,15 @@ const server = createServer(async (req, res) => {
       const b = await body(req);
       return send(res, 200, await ask({ cmd: "library", query: b.query || "", filters: b.filters || {}, limit: b.limit || 300 }));
     }
+    /* The same search as a GET (30 Nov 2026: a read-only client, such as a screenshot run or an agent allowed GETs only,
+       saw an empty library): ?q=&limit=&filters=<JSON>. */
+    if (req.method === "GET" && url.pathname === "/api/library") {
+      let filters = {};
+      try { filters = JSON.parse(url.searchParams.get("filters") || "{}"); } catch { return send(res, 400, { error: "filters: a JSON object" }); }
+      if (!filters || typeof filters !== "object" || Array.isArray(filters)) return send(res, 400, { error: "filters: a JSON object" });
+      const limit = Math.max(1, Math.min(1000, Number(url.searchParams.get("limit")) || 300));
+      return send(res, 200, await ask({ cmd: "library", query: String(url.searchParams.get("q") || "").slice(0, 500), filters, limit }));
+    }
     if (req.method === "GET" && url.pathname === "/api/asset") {
       return send(res, 200, await ask({ cmd: "asset", id: Number(url.searchParams.get("id")) }));
     }

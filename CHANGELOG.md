@@ -2,6 +2,19 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.36.1 (2026-11-30)
+
+### Fixed
+- **A re-cut never takes a clip the reel already uses as a layer:** the Versions re-cut picked a reel's own inset clip,
+  and the render refused it ("a layer uses a file that is already in the reel"), so a reel with words over the wrong
+  picture stayed booked.
+- **The footage library answers a GET:** `GET /api/library?q=&limit=&filters=` gives the same search as the POST, so a
+  read-only client (a screenshot run, an agent allowed GETs only) no longer sees an empty library.
+- **The two AI money figures say what they count:** the spending limit's "AI tools on reels so far (what this limit
+  counts)" and Workflow's "Every paid AI call this month" ($9.77 and $14.96 read as one figure told two ways).
+- **One line for a paused network:** a network paused for reaching almost no one no longer also shows "stopped showing
+  your posts".
+
 ## 0.36.0 (2026-11-30)
 
 An outside review (30 November 2026) found the studio tuned to make many reels and book them on many networks, while
