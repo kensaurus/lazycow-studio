@@ -299,7 +299,7 @@ Nothing, unless you choose it. The studio, its search model, the music and the p
 | Network | How the studio posts | You need |
 |:--|:--|:--|
 | YouTube Shorts | Uploads as private; YouTube publishes at the time | Your own Google Cloud app (about 10 minutes; the studio walks you through it) |
-| Facebook Page | Schedules a Page Reel through Meta's API | Your own Meta app's ID and secret |
+| Facebook Page | Sends the Page Reel at its time through Meta's API (this computer must be on: reels booked ahead on Facebook reached almost no one) | Your own Meta app's ID and secret |
 | Bluesky | Sends it at the time (this computer must be on) | Sign in with Bluesky |
 | Instagram | Stories through the Facebook connection; feed Reels only when you switch them on | The Facebook connection |
 | X | You post it: the file and the words are ready in Posting, and the studio reminds you. X's rules forbid scripting its website | Nothing |
