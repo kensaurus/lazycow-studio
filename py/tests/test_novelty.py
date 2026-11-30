@@ -272,3 +272,103 @@ def test_service_plan_inputs_and_diverse(monkeypatch):
     assert list(got) == ["a"] and got["a"]["clips"] == ["a.mp4", "b.mp4"] and 0 <= got["a"]["fresh"] <= 100
     d = service.handle({"cmd": "diverse", "k": 2, "slugs": ["a", "twin", "other"]})
     assert d["from"] == 3 and d["k"] == 2 and [p["slug"] for p in d["picked"]][1] == "other"
+
+
+# ---------- 30 Nov 2026: the clip cap counts approved, booked or posted reels of the last 90 days ----------
+
+def test_the_cap_counts_only_reels_people_see_within_90_days():
+    projects = [reel(f"c{i}", ["cap.mp4"], made=(NOW - timedelta(days=5)).isoformat()) for i in range(7)]
+    bookings = [booking("c0", (NOW - timedelta(days=80)).isoformat(), "posted"),   # posted 80 days ago: counts
+                booking("c1", (NOW + timedelta(days=20)).isoformat()),            # booked for later: counts
+                booking("c2", (NOW - timedelta(days=100)).isoformat(), "posted"),  # 100 days ago: too old
+                booking("c3", NOW.isoformat(), "skipped", "all")]                  # set aside: never seen
+    statuses = {"c4": "approved", "c5": "rendered", "c6": "rejected"}             # approved counts; a draft, a rejection do not
+    led = novelty.ledger(projects=projects, bookings=bookings, now=NOW, statuses=statuses)
+    assert led.cap_count("clip", "cap.mp4") == 3
+    assert led.capped("clip", "cap.mp4") and not led.capped("clip", "other.mp4")
+    two = novelty.ledger(projects=projects, bookings=bookings[1:], now=NOW, statuses=statuses)
+    assert two.cap_count("clip", "cap.mp4") == 2 and not two.capped("clip", "cap.mp4")
+    drafts = novelty.ledger(projects=projects, bookings=[], now=NOW, statuses={f"c{i}": "rendered" for i in range(7)})
+    assert drafts.cap_count("clip", "cap.mp4") == 0, "seven drafts use nothing up"
+
+
+def test_rejections_teach_the_picker():
+    """wrong-clip: the reel's clips are kept out of its theme for 60 days; repeats: its clips count as capped for 30."""
+    projects = [{**reel("office-1", ["w.mp4"]), "theme": "office"}, {**reel("night-1", ["r.mp4"]), "theme": "night"},
+                {**reel("office-2", ["old.mp4"]), "theme": "office"}]
+    rejections = [{"slug": "story-office-1", "reason": "wrong-clip", "at": (NOW - timedelta(days=10)).isoformat()},
+                  {"slug": "story-night-1", "reason": "repeats", "at": (NOW - timedelta(days=3)).isoformat()},
+                  {"slug": "story-office-2", "reason": "wrong-clip", "at": (NOW - timedelta(days=61)).isoformat()}]
+    led = novelty.ledger(projects=projects, bookings=[], now=NOW, rejections=rejections)
+    assert led.wrong_clip("office", "w.mp4") and not led.wrong_clip("night", "w.mp4") and not led.wrong_clip(None, "w.mp4")
+    assert not led.wrong_clip("office", "old.mp4"), "after 60 days the clip may come back"
+    assert led.capped("clip", "r.mp4") and led.cap_count("clip", "r.mp4") == 0
+    later = novelty.ledger(projects=projects, bookings=[], now=NOW + timedelta(days=28), rejections=rejections)
+    assert not later.capped("clip", "r.mp4"), "repeats holds a clip for 30 days"
+
+
+def _slot_rows(n=6):
+    def row(name, match):
+        return {"id": name, "file": name, "path": f"C:/media/{name}", "kind": "video", "duration": 12.0, "captured": None,
+                "match": match, "usedIn": [], "top": [], "season": None, "tod": "day", "aesthetic": None}
+    return {f"slot {k}": [row(f"worn{k}.mp4", 0.5), row(f"fresh{k}.mp4", 0.1)] for k in range(n)}
+
+
+def test_a_capped_clip_is_used_by_hand_but_never_by_the_automatic_loop(monkeypatch):
+    import studio.assemble as A
+
+    rows = _slot_rows()
+    monkeypatch.setattr(A, "items", lambda slot, filters, limit=80: [dict(r) for r in rows[slot]])
+    monkeypatch.setattr(A, "can_use", lambda p, allow_faces=False: True)
+    theme = {"slots": list(rows), "beats": [], "cues": []}
+    worn = {f"worn{k}.mp4" for k in range(6)}
+    monkeypatch.setattr(novelty.Ledger, "capped", lambda self, kind, key: key in worn)
+    monkeypatch.setattr(novelty, "ledger", lambda *a, **k: novelty.Ledger([], [], NOW))
+    chosen, trace, _ = A._pick_shots(theme, [2.0] * 6, False, None, random.Random(1), 0, {}, None, strict_cap=True)
+    assert {c["cand"]["file"] for c in chosen} == {f"fresh{k}.mp4" for k in range(6)}, "fresh clips win over capped ones"
+    assert not any(s.get("worn") for s in trace)
+    rows["slot 2"] = rows["slot 2"][:1]  # slot 2 has only a capped clip
+    chosen, trace, _ = A._pick_shots(theme, [2.0] * 6, False, None, random.Random(1), 0, {}, None)
+    assert "worn2.mp4" in {c["cand"]["file"] for c in chosen}, "a reel asked for by hand still falls back to it"
+    chosen, trace, _ = A._pick_shots(theme, [2.0] * 6, False, None, random.Random(1), 0, {}, None, strict_cap=True)
+    assert "worn2.mp4" not in {c["cand"]["file"] for c in chosen} and trace[2]["worn"] is True and trace[2]["picked"] is None
+
+
+def test_a_wrong_clip_is_left_out_of_its_theme_only(monkeypatch):
+    import studio.assemble as A
+
+    rows = _slot_rows(4)
+    monkeypatch.setattr(A, "items", lambda slot, filters, limit=80: [dict(r) for r in rows[slot]])
+    monkeypatch.setattr(A, "can_use", lambda p, allow_faces=False: True)
+    monkeypatch.setattr(novelty.Ledger, "wrong_clip", lambda self, theme, key: theme == "office" and key.startswith("worn"))
+    monkeypatch.setattr(novelty, "ledger", lambda *a, **k: novelty.Ledger([], [], NOW))
+    theme = {"slots": list(rows), "beats": [], "cues": []}
+    office, _, _ = A._pick_shots(theme, [2.0] * 4, False, None, random.Random(1), 0, {}, None, theme_key="office")
+    night, _, _ = A._pick_shots(theme, [2.0] * 4, False, None, random.Random(1), 0, {}, None, theme_key="night")
+    assert not any(c["cand"]["file"].startswith("worn") for c in office)
+    assert all(c["cand"]["file"].startswith("worn") for c in night), "the best match wins for another theme"
+
+
+def test_the_automatic_loop_skips_a_theme_with_worn_footage_and_says_why(monkeypatch, tmp_path):
+    import studio.assemble as assemble
+    import studio.projects as projects
+    from studio import service
+
+    monkeypatch.setattr(projects, "DIR", tmp_path)
+    monkeypatch.setattr(assemble, "THEMES", {"autumn": {"title": "t", "style": "column"}, "night": {"title": "n", "style": "column"}})
+    asked = []
+
+    def fake(theme, slug, **kw):
+        asked.append(kw.get("strict_cap"))
+        if kw.get("strict_cap") and slug.startswith("autumn"):
+            raise assemble.WornFootage("not enough fresh footage: every clip for this theme is already in 3 reels")
+        return {"slug": slug, "seed": 1, "shots": [{"src": "a.mp4", "sec": 2}], "made_by": "assembler"}
+
+    monkeypatch.setattr(assemble, "assemble", fake)
+    monkeypatch.setattr(novelty, "same_as_recent", lambda project, led=None, n=5: {"max": 0.0, "mean": 0.0, "too": False, "with": None, "against": 0})
+    made = service._autopilot(["autumn", "night"], None, False, by="auto")
+    assert made[0] == {"theme": "autumn", "cut": "short", "skipped": "not enough fresh footage: every clip for this theme is already in 3 reels"}
+    assert made[1]["slug"].startswith("night") and asked == [True, True]
+    asked.clear()
+    by_hand = service._autopilot(["autumn"], None, False)
+    assert by_hand[0]["slug"].startswith("autumn") and asked == [False], "a person's batch is never strict"

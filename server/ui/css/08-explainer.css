@@ -182,8 +182,9 @@
   @media (max-width: 1100px) { .exscene { grid-template-columns: 200px minmax(0, 1fr); } .exphone-f { width: 184px; } }
   /* A phone: the list folds, the tabs are a segmented control, the filmstrip scrolls sideways, the form is full width. */
   @media (max-width: 760px) {
-    .ex-md { height: auto; min-height: 0; grid-template-columns: 1fr; }
-    .ex-list { max-height: 320px; }
+    /* 30 Nov 2026: minmax(0, 1fr), not 1fr: the list's widest content (min-content) set the column, 880 px on a phone. */
+    .ex-md { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+    .ex-list { max-height: 320px; min-width: 0; }
     .ex-head { grid-template-columns: 1fr; grid-template-areas: "t" "m" "a"; }
     .exh-acts { justify-content: flex-start; } .exh-acts button { flex: 1 1 auto; }
     .extabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }

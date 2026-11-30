@@ -681,6 +681,7 @@ document.addEventListener("click", async (e) => {
   if (thEdit) { e.stopPropagation(); return openThemeEditor(thEdit.dataset.themeEdit || null); }
   if (at) { const k = at.dataset.autoTheme; autoThemes.has(k) ? autoThemes.delete(k) : autoThemes.add(k); return renderHome(); }
   if (e.target.closest("#autoGo")) {
+    if (mkOverArm()) return;  // more reels than the footage supports: the first press asks (25-post.js)
     // A double click queued the same batch twice (two jobs, two error toasts); a second press later still queues one more.
     if (Date.now() - (autopilot.lastGo || 0) < 1500) return;
     autopilot.lastGo = Date.now();

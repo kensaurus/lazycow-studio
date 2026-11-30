@@ -21,7 +21,7 @@ from studio.config import ROOT, SOURCE, TAKEOUT_DRIVE, ensure_dirs
 from studio.extras import beat_track, gap_fill, import_takeout, parallax, ridge_mask, upscale
 from studio.ingest import ingest
 from studio.looks import write_luts
-from studio.review_actions import approve, consent, list_drafts, set_note
+from studio.review_actions import REASONS as REJECT_REASONS, approve, consent, list_drafts, set_note
 from studio.shots import log_matching
 from studio.tag import tag_shots
 from studio.verify import verify_master
@@ -75,7 +75,7 @@ def main() -> None:
     no = sub.add_parser("reject")
     no.add_argument("slug")
     no.add_argument("note")
-    no.add_argument("--reason", choices=["weak-hook", "wrong-clip", "repeats"], help="one-tap reason (review queue)")
+    no.add_argument("--reason", choices=list(REJECT_REASONS), help="one-tap reason (review queue)")
     no.add_argument("--look", help="the reel's look, kept with the reason for learning")
     yes = sub.add_parser("consent")
     yes.add_argument("slug")

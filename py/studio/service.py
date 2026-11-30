@@ -380,7 +380,7 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
         # the pooled model's effects came from one Facebook post).
         d = steer_draw(theme_style, rng, night=night, looks=looks, network="youtube")
         if d["mode"] == "learned":
-            project.update(style=d["style"], look=d["look"])
+            project.update(look=d["look"], **({"style": d["style"]} if d["style"] else {}))  # no layout past 10 posts a side: drawn one stays
         elif d["mode"] == "explore":
             project["look"] = d["look"]
         steer = {k: d[k] for k in ("mode", "why", "whyJa", "picks") if k in d}
@@ -405,12 +405,14 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     by: "auto" when the studio made it by itself from new footage (review.mjs autoDrafts), else "person". Every reel
     keeps made: {by, at, steer: {mode, why, whyJa, picks}} (the Review page says why it looks the way it does).
     preset: a choice from Results › What to try next ("Make a reel like this": look, style, recipe, mode); what it names
-    replaces the drawn choice, and the reel's why says so."""
+    replaces the drawn choice, and the reel's why says so.
+    30 Nov 2026: a run by "auto" never uses a clip over the cap (assemble strict_cap); a theme whose footage is worn out
+    is skipped and returned as {"theme", "skipped": why} (no slug), so review.mjs autoDrafts can record why."""
     import random
     from datetime import date, datetime, timedelta
 
     from studio import novelty
-    from studio.assemble import THEMES, WALK_LOOKS, assemble
+    from studio.assemble import THEMES, WALK_LOOKS, WornFootage, assemble
     from studio.projects import load, save
     from studio.staging import RECIPES
 
@@ -436,7 +438,8 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
 
         def build() -> dict:
             project = assemble(THEMES[key], slug, allow_faces=faces, since=since, variant=CUTS[cut],
-                               recipe=asked_recipe if asked_recipe in RECIPES else None)  # a preset's recipe picks and times the reel too
+                               recipe=asked_recipe if asked_recipe in RECIPES else None,  # a preset's recipe picks and times the reel too
+                               strict_cap=by == "auto")
             project.update({"theme": key, "music": project.get("music") or "auto", "sfx": cut == "short" and project.get("music") != "off", "made_by": project["made_by"].replace("assembler", "autopilot")})
             if vary:
                 night = bool({"night", "fire"} & set(THEMES[key].get("boost", {}).get("tags", [])))
@@ -454,16 +457,23 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
 
         # BL-186 sameness gate (novelty.same_as_recent): a reel too like the reels booked around now is drawn again
         # with a new seed, up to SAME_TRIES times; the least alike draw is kept and its numbers go on made.sameness.
-        best = None
+        best, skipped = None, None
         for _ in range(novelty.SAME_TRIES):
-            project = build()
-            same = {**novelty.same_as_recent(project), "tries": (best[1]["tries"] + 1) if best else 1}
+            try:
+                project = build()
+            except WornFootage as err:  # only by "auto": a slot only clips over the cap could fill
+                skipped = str(err)
+                break
+            same ={**novelty.same_as_recent(project), "tries": (best[1]["tries"] + 1) if best else 1}
             if best is None or same["max"] + same["mean"] < best[1]["max"] + best[1]["mean"]:
                 best = (project, same)
             else:
                 best = (best[0], {**best[1], "tries": same["tries"]})
             if not same["too"]:
                 break
+        if best is None:  # the first draw already needed a capped clip: no reel for this theme this time
+            made.append({"theme": key, "cut": cut, "skipped": skipped})
+            continue
         project, same = best
         steer = (project.get("made") or {}).get("steer") or {"mode": "theme", "why": "The theme's own look: Vary the look was off.",
                                                               "whyJa": "テーマ本来の見た目（「見た目を変える」がオフ）。"}
@@ -474,7 +484,7 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
         if steer.get("mode") in ("learned", "explore", "results"):
             from studio.learn import note_lesson
 
-            note_lesson("reel", slug, mode=steer.get("mode"), why=steer.get("why"), by=project["made"]["by"],
+            note_lesson("reel", slug, mode=steer.get("mode"), why=steer.get("why"), whyJa=steer.get("whyJa"), by=project["made"]["by"],
                               picks=steer.get("picks") or {})
         made.append({"slug": slug, "theme": key, "cut": cut, "clips": len(project["shots"]), "style": project.get("style"), "sfx": project.get("sfx"),
                      "steer": steer.get("mode")})

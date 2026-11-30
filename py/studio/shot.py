@@ -191,8 +191,9 @@ def is_360(src: Path) -> bool:
 _DET: dict = {}  # (score threshold) -> detector
 
 
-def _face_boxes(image, width: int = 640, score: float = 0.75) -> list[tuple[int, int, int, int]]:
-    """Face rectangles in full-frame pixels. Empty when the model is missing or nobody is there.
+def _face_boxes(image, width: int = 640, score: float = 0.75, with_score: bool = False) -> list[tuple]:
+    """Face rectangles in full-frame pixels (with the detector's confidence as a fifth value when with_score). Empty
+    when the model is missing or nobody is there.
     width / score: the size the frame is read at and the confidence a face needs. Framing reads 640 px at 0.75; blurring
     reads 1280 px at 0.5 (BLUR_DETECT), where missing a face is worse than blurring a shadow: on 29 Nov 2026 two people
     setting up a tent, faces about 60 px in a 1920 px frame, were not found at 640 px at all."""
@@ -224,31 +225,66 @@ def _face_boxes(image, width: int = 640, score: float = 0.75) -> list[tuple[int,
         bw -= bw % 2
         bh -= bh % 2
         if bw >= 12 and bh >= 12:
-            boxes.append((x, y, bw, bh))
+            boxes.append((x, y, bw, bh, float(row[14])) if with_score else (x, y, bw, bh))
     return boxes
 
 
 def blur_graph(boxes: list[tuple[int, int, int, int]], label: str = "0:v") -> tuple[str, str]:
     """Blur each face on `label`. Returns the filter piece and the label it leaves.
     The radius grows with the box (a sixth of its short side, three passes): on 29 Nov 2026 a fixed radius of 6 left a
-    face recognisable at 1080 px. ffmpeg needs a radius under half the plane, and chroma is half size."""
-    parts = []
-    current = label
-    for i, (x, y, bw, bh) in enumerate(boxes):
+    face recognisable at 1080 px. ffmpeg needs a radius under half the plane, and chroma is half size.
+    A large box is blurred at a quarter of its size and scaled back (the same blur for a sixteenth of the work): on 30 Nov
+    2026 a 4K shot with 23 timed boxes (radius up to 181) ran past the 20-minute limit, since every box's blur runs on
+    every frame, its window only decides whether it is laid on."""
+    # One split of the source into the base and a copy per face, then the blurred faces laid on the base in turn. A
+    # split per face taken from the previous overlay's output made ffmpeg's queues grow with each box (30 Nov 2026,
+    # 4K: 16 boxes 1.9 s, 20 boxes 18 s, 23 boxes over 2 minutes for one second of video).
+    if not boxes:
+        return "", label
+    parts = [f"[{label}]split={len(boxes) + 1}[base]" + "".join(f"[cut{i}]" for i in range(len(boxes)))]
+    overlays = []
+    current = "base"
+    for i, box in enumerate(boxes):
+        x, y, bw, bh = box[:4]
+        # A box with a time window (faces_timed: x, y, w, h, from, to in the input's own seconds) is blurred only then.
+        when = f":enable='between(t,{box[4]:.2f},{box[5]:.2f})'" if len(box) >= 6 else ""
         luma = max(4, min(min(bw, bh) // 6, min(bw, bh) // 2 - 1))
-        chroma = max(1, min(luma // 2, min(bw, bh) // 4 - 1))
-        parts.append(f"[{current}]split[keep{i}][cut{i}]")
-        parts.append(f"[cut{i}]crop={bw}:{bh}:{x}:{y},boxblur=luma_radius={luma}:luma_power=3:chroma_radius={chroma}:chroma_power=3[face{i}]")
-        parts.append(f"[keep{i}][face{i}]overlay={x}:{y}[b{i}]")
+        k = BLUR_SHRINK if min(bw, bh) >= 16 * BLUR_SHRINK else 1
+        sw, sh = max(2, bw // k - (bw // k) % 2), max(2, bh // k - (bh // k) % 2)
+        small = max(2, min(luma // k, min(sw, sh) // 2 - 1))
+        chroma = max(1, min(small // 2, min(sw, sh) // 4 - 1))
+        shrink = f"scale={sw}:{sh}:flags=area," if k > 1 else ""
+        grow = f",scale={bw}:{bh}:flags=bicubic" if k > 1 else ""
+        parts.append(f"[cut{i}]crop={bw}:{bh}:{x}:{y},{shrink}boxblur=luma_radius={small}:luma_power=3:chroma_radius={chroma}:chroma_power=3{grow}[face{i}]")
+        overlays.append(f"[{current}][face{i}]overlay={x}:{y}{when}[b{i}]")
         current = f"b{i}"
-    return ";".join(parts), current
+    return ";".join(parts + overlays), current
+
+
+BLUR_SHRINK = 4  # a box at least 64 px on its short side is blurred at a quarter of its size (blur_graph)
 
 
 # Faces through a whole shot (29 Nov 2026: the boxes came from one frame, so a person who moved walked out of the blur,
 # and the box was tight to the face, so a chin, glasses and a smile showed). Frames are sampled across the shot, each
 # box is grown on every side, and boxes that overlap are joined.
-BLUR_VERSION = 3               # in shot cache keys: shots blurred an older way (1: one frame at 640 px, radius 6) are drawn again
+BLUR_VERSION = 7               # in shot cache keys: shots blurred an older way (1: one frame at 640 px, radius 6; 3: whole-shot boxes; 4: full-size blur; 5: weak detections blurred on their own; 6: one sure read was enough) are drawn again
 BLUR_DETECT = (1280, 0.5)    # width / score faces are looked for at when they are blurred (_face_boxes)
+# A face is blurred only when the detector is sure of it (BLUR_STRONG; in a video, twice: SURE_GAP); its weaker detections are then
+# kept too, so a face that turns, leaves by an edge or goes dark stays blurred. 30 Nov 2026: at 0.5 on its own the
+# detector found faces in takoyaki, logs, embers and foil (0.50-0.77) and blurred whole frames, while every real face
+# checked (a tent 60 px away, a person in the grass, a guest at the table) scored 0.80-0.92 at least once, and the
+# same guest's face leaving by the top edge scored only 0.66. measure()'s quick 640 px read is not sure enough either
+# (it took the takoyaki for a face): its boxes join a track but never make one sure.
+# In a video a sure read counts once a second sure read, in another sample no more than SURE_GAP seconds away, overlaps
+# it (30 Nov 2026, the v6 renders: a takoyaki scored 0.81-0.82 and a piece of octopus 0.86, each at one moment only, and
+# a third of the frame was blurred for up to eight seconds; the guest at the table was sure in five samples, and a
+# walking head is sure in samples a quarter-second apart even as its box moves from one track to the next). A head that
+# walks fast moves more than its own width between samples (the tent clip: 1192 -> 1290 -> 1478 px a quarter-second
+# apart), so the second read may land up to SURE_REACH box sizes away. A still has one sample and keeps the one-read
+# rule (still_faces).
+BLUR_STRONG = 0.8
+SURE_GAP = 0.6
+SURE_REACH = 1.5
 FACE_SAMPLES = 10            # frames checked per shot (at most one a second)
 FACE_PAD = (0.5, 0.6)        # share of a box's width / height added on each side
 FACE_MAX_BOXES = 12          # past this the joined boxes are joined again into fewer, larger ones
@@ -303,6 +339,152 @@ def faces_through(src: Path, start: float, seconds: float, first: list | None, w
     while len(boxes) > FACE_MAX_BOXES:
         boxes = join_boxes([pad_box(b, w, h, (0.25, 0.25)) for b in boxes])
     return boxes
+
+
+# Faces through a shot, in time (30 Nov 2026, a frame-by-frame check of the 29 Nov renders: a face cut off by the top of
+# the frame was not found at all, a small face far off in the grass was not found, a walking head slipped out beside
+# its box between one-a-second samples, and one box covering everywhere a moving head had been blurred half the frame).
+# Each sampled frame is read three ways (whole, inside a border so an edge face is whole to the detector, and in
+# enlarged tiles for small faces); samples come four a second; each face is blurred only from the sample before it to
+# the sample after it, so the blur follows the head instead of covering its whole path.
+FACE_RATE = 4.0              # samples a second
+FACE_MAX_FRAMES = 48         # samples per shot at most
+EDGE_PAD = (0.25, 0.15)      # border added above and below / left and right, as a share of the frame, for edge faces
+TILE_WIDTH = 1600            # width each of the four overlapping tiles is read at, for small faces
+TILE_OVERLAP = 0.25          # how far the tiles overlap
+TRACK_GROW = 2.5             # a box joins a face's track while the joined box stays under this times its own area
+FACE_MAX_TRACKS = 24         # past this the shot falls back to boxes that stay on for the whole shot
+
+
+def _clip_box(x: int, y: int, bw: int, bh: int, w: int, h: int) -> tuple[int, int, int, int] | None:
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(w, x + bw), min(h, y + bh)
+    x0 -= x0 % 2
+    y0 -= y0 % 2
+    nw, nh = x1 - x0, y1 - y0
+    nw -= nw % 2
+    nh -= nh % 2
+    return (x0, y0, nw, nh) if nw >= 12 and nh >= 12 else None
+
+
+def _scored(box) -> tuple:
+    """(x, y, w, h, score): a box from a reader without a score counts as sure."""
+    return tuple(box[:5]) if len(box) >= 5 else (*box[:4], 1.0)
+
+
+def _detect_all(image) -> list[tuple]:
+    """Faces on one frame, read whole, inside a border (a face cut by the edge is whole to the detector) and in four
+    enlarged overlapping tiles (a small face far off), as (x, y, w, h, score) in full-frame pixels."""
+    h, w = image.shape[:2]
+    found = [_scored(b) for b in _face_boxes(image, *BLUR_DETECT, True)]
+    top, side = int(h * EDGE_PAD[0]), int(w * EDGE_PAD[1])
+    framed = cv2.copyMakeBorder(image, top, top, side, side, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+    for box in _face_boxes(framed, int(BLUR_DETECT[0] * (1 + 2 * EDGE_PAD[1])), BLUR_DETECT[1], True):
+        x, y, bw, bh, sc = _scored(box)
+        if (b := _clip_box(x - side, y - top, bw, bh, w, h)):
+            found.append((*b, sc))
+    tw, th = int(w * (1 + TILE_OVERLAP) / 2), int(h * (1 + TILE_OVERLAP) / 2)
+    for ox in (0, w - tw):
+        for oy in (0, h - th):
+            tile = image[oy:oy + th, ox:ox + tw]
+            big = cv2.resize(tile, (TILE_WIDTH, max(2, int(round(th * TILE_WIDTH / tw)))))
+            k = tw / TILE_WIDTH
+            for box in _face_boxes(big, TILE_WIDTH, BLUR_DETECT[1], True):
+                x, y, bw, bh, sc = _scored(box)
+                if (b := _clip_box(ox + int(x * k), oy + int(y * k), int(bw * k), int(bh * k), w, h)):
+                    found.append((*b, sc))
+    return found
+
+
+def still_faces(image, first: list | None, w: int, h: int) -> list[tuple[int, int, int, int]]:
+    """Every face on a still, padded and joined: the ones the detector is sure of when the still is read whole, inside
+    a border and in enlarged tiles (30 Nov 2026: a person sitting in the grass, 75 px in a 4K
+    photo, was too small for measure()'s 640 px read and went out unblurred)."""
+    if image is None:  # measure()'s boxes only when the still cannot be read again
+        found = [tuple(b[:4]) for b in (first or [])]
+    else:
+        found = [b[:4] for b in map(_scored, _detect_all(image)) if b[4] >= BLUR_STRONG]
+    return join_boxes([pad_box(b, w, h) for b in found])
+
+
+def _frames(src: Path, start: float, seconds: float, n: int) -> list[tuple[float, object]]:
+    """n frames spread through the shot, decoded in one ffmpeg run: [(seconds from the shot's start, image)]."""
+    folder = DATA / "keyframes" / f"_faces_{os.getpid()}_{uuid4().hex[:8]}"
+    folder.mkdir(parents=True, exist_ok=True)
+    pre = hdr_prefix(src)
+    rate = n / max(seconds, 0.05)
+    try:
+        _run([str(ffmpeg_bin()), "-y", *seek_input(src, start, seconds), "-vf", f"{pre}fps={rate:.4f}",
+              "-frames:v", str(n), str(folder / "f%03d.png")], 600)
+        files = sorted(folder.glob("f*.png"))
+        step = seconds / max(1, len(files))
+        return [(step * (i + 0.5), cv2.imread(str(f))) for i, f in enumerate(files)]
+    finally:
+        for f in folder.glob("*"):
+            f.unlink(missing_ok=True)
+        folder.rmdir()
+
+
+def _area(b) -> int:
+    return b[2] * b[3]
+
+
+def _overlap(a, b) -> bool:
+    return a[0] <= b[0] + b[2] and b[0] <= a[0] + a[2] and a[1] <= b[1] + b[3] and b[1] <= a[1] + a[3]
+
+
+def _near(a, b, reach: float = SURE_REACH) -> bool:
+    """Does b overlap a grown by `reach` times its larger side on every side (where a moving face can be next)?"""
+    g = int(max(a[2], a[3]) * reach)
+    return _overlap((a[0] - g, a[1] - g, a[2] + 2 * g, a[3] + 2 * g), b)
+
+
+def faces_timed(src: Path, start: float, seconds: float, first: list | None, w: int, h: int, offset: float = 0.0,
+                frames: list | None = None) -> list:
+    """Every face in the shot as (x, y, w, h, from, to): padded, in full-frame pixels, blurred from the sample before it
+    was seen to the sample after (seconds on the input's own clock: `offset` is added, for a source opened with a
+    coarse seek first). `first`: boxes measure() found near the start. frames: [(t, image)] (a test passes its own).
+    Falls back to whole-shot boxes (faces_through's shape) when the faces are too many to follow."""
+    n = max(1, min(FACE_MAX_FRAMES, int(seconds * FACE_RATE + 0.999)))
+    if frames is None:
+        try:
+            frames = _frames(src, start, seconds, n)
+        except Exception:  # noqa: BLE001 - frames that will not decode: whole-shot boxes, never no blur
+            return faces_through(src, start, seconds, first, w, h)
+    samples = [(0.0, [(pad_box(b[:4], w, h), 0.0) for b in (first or [])])]
+    for t, image in frames:
+        if image is None:
+            continue
+        try:
+            samples.append((t, [(pad_box(b[:4], w, h), b[4]) for b in map(_scored, _detect_all(image))]))
+        except Exception:  # noqa: BLE001 - one frame that fails: the rest still count
+            continue
+    samples.sort(key=lambda s: s[0])
+    times = [t for t, _ in samples]
+    tracks: list[list] = []  # [box, from, to, own area]
+    sure = [(k, t, box) for k, (t, boxes) in enumerate(samples) for box, score in boxes if score >= BLUR_STRONG]
+    sure = [p for p in sure if any(q[0] != p[0] and abs(q[1] - p[1]) <= SURE_GAP and _near(p[2], q[2]) for q in sure)]
+    for k, (t, boxes) in enumerate(samples):
+        t0 = max(0.0, (times[k - 1] if k else 0.0) - 0.1)
+        t1 = min(seconds, (times[k + 1] if k + 1 < len(times) else seconds) + 0.1)
+        for box, _score in boxes:
+            for tr in tracks:
+                if tr[2] >= t0 - 1e-6 and _overlap(tr[0], box):
+                    x0, y0 = min(tr[0][0], box[0]), min(tr[0][1], box[1])
+                    x1, y1 = max(tr[0][0] + tr[0][2], box[0] + box[2]), max(tr[0][1] + tr[0][3], box[1] + box[3])
+                    joined = (x0, y0, x1 - x0, y1 - y0)
+                    if _area(joined) <= TRACK_GROW * max(tr[3], _area(box)):
+                        tr[0], tr[2] = joined, max(tr[2], t1)
+                        break
+            else:
+                tracks.append([box, t0, t1, _area(box)])
+    # a face the detector was sure of twice, and the weaker reads that follow it
+    tracks = [tr for tr in tracks if any(tr[1] <= t <= tr[2] and _overlap(tr[0], b) for _, t, b in sure)]
+    if not tracks:
+        return []
+    if len(tracks) > FACE_MAX_TRACKS:
+        return faces_through(src, start, seconds, [tr[0] for tr in tracks], w, h, frame_at=lambda t: None)
+    return [(*tr[0], round(tr[1] + offset, 2), round(tr[2] + offset, 2)) for tr in tracks]
 
 
 def _frame(src: Path, t: float):
@@ -740,9 +922,21 @@ def _make_shot(
         src, start, speed, keep_audio = flat_photo(src), 0.0, 1.0, False
     m = measure(src, start + (0.0 if photo else 0.3))
     if blur and m.faces is not None:
-        # Every face through the shot, padded (faces_through); a still keeps its own boxes, padded.
-        m.faces = (join_boxes([pad_box(f, m.width, m.height) for f in m.faces]) if photo
-                   else faces_through(src, start, seconds * speed, m.faces, m.width, m.height))
+        # A still keeps its own boxes, padded; a 360 lens every face through the shot (faces_through); any other shot
+        # each face in time (faces_timed), on the input's own clock: a source opened with a coarse seek first
+        # (formats.SEEKLESS) starts its clock that much earlier.
+        from studio.formats import PRE_ROLL, SEEKLESS
+        if photo:
+            try:
+                still = cv2.imread(str(src))
+            except Exception:  # noqa: BLE001 - an unreadable still keeps measure()'s boxes
+                still = None
+            m.faces = still_faces(still, m.faces, m.width, m.height)
+        elif sphere.is_equirect(m.width, m.height, original):
+            m.faces = faces_through(src, start, seconds * speed, m.faces, m.width, m.height)
+        else:
+            offset = (start - max(0.0, start - PRE_ROLL)) if src.suffix.lower() in SEEKLESS else 0.0
+            m.faces = faces_timed(src, start, seconds * speed, m.faces, m.width, m.height, offset=offset)
     if sphere.is_equirect(m.width, m.height, original):
         pair = None if photo else sphere.pair_of(original)  # one lens per file: stitched from both
         rough = False if pair else (src.name.startswith("stitch_") if photo else sphere.layout(src) == "dfisheye")

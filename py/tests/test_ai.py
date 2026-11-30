@@ -356,7 +356,9 @@ def test_run_makes_an_ai_copy_wires_the_outputs_and_leaves_the_original(env, mon
     assert side["license"] == "AI-GENERATED" and side["ai"] is True and "commercial use" in side["licenceNote"]
     assert len(p["voice"]["lines"]) == 2 and p["voice"]["lines"][1]["tempo"] > 1.0, "a long line is sped up a little to fit its caption"
     tools = {n["tool"]: n for n in p["ai"]}
-    assert set(tools) == {"sharpen", "music", "voice"} and tools["voice"]["label_required"] and not tools["music"]["label_required"]
+    # 30 Nov 2026: AI music needs the label too (YouTube's help page lists AI generated music); sharpening does not.
+    assert set(tools) == {"sharpen", "music", "voice"} and tools["voice"]["label_required"] and tools["music"]["label_required"]
+    assert not tools["sharpen"]["label_required"]
     assert all({"tool", "model", "usd", "at", "what", "label_required"} <= set(n) for n in p["ai"])
     spend = rows()
     assert {r["purpose"] for r in spend} == {"ai-sharpen", "ai-music", "ai-voice"} and all(r["slug"] == "day-test-ai" for r in spend)
@@ -473,10 +475,14 @@ def test_youtube_marks_synthetic_media_only_for_label_notes(tmp_path, monkeypatc
     from studio import youtube
 
     monkeypatch.setattr(projects, "DIR", tmp_path)
+    # 30 Nov 2026: a music note saved before AI music needed the label (label_required False) still sets it now.
     projects.save({"slug": "a", "ai": [{"tool": "music", "label_required": False}]})
     projects.save({"slug": "b", "ai": [{"tool": "voice", "label_required": True}]})
     projects.save({"slug": "c"})
-    assert (youtube.synthetic("a"), youtube.synthetic("b"), youtube.synthetic("c"), youtube.synthetic("none")) == (False, True, False, False)
+    projects.save({"slug": "d", "ai": [{"tool": "sharpen", "label_required": False}, {"tool": "slowmo", "label_required": False}]})
+    assert (youtube.synthetic("a"), youtube.synthetic("b"), youtube.synthetic("c"), youtube.synthetic("none")) == (True, True, False, False)
+    assert youtube.synthetic("d") is False, "sharpening and slow motion are not AI content to disclose"
+    assert ai.needs_label({"tool": "living"}) and not ai.needs_label({"tool": "foley", "label_required": False}) and not ai.needs_label(None)
 
 
 def test_saving_a_reviewer_key_does_not_switch_paid_tagging_on(tmp_path, monkeypatch):

@@ -113,12 +113,31 @@ def test_the_estimate_counts_what_make_reels_can_pick():
         _row(102, faces=2), _row(103, top=["people"]), _row(104, vetoed=True), _row(105, place="away (trip)"),
         _row(106, kind="photo", dur=None),    # a photo: usable, not a video
     ]
-    est = footage.estimate(rows)
+    est = footage.estimate(rows, used=lambda r: len(r["usedIn"]))
     assert all(assemble.can_use(r) for r in est["_videos"]) and len(est["_videos"]) == est["clips"] == 45
     assert (est["usable"], est["fresh"], est["reelsLeft"], est["canMake"]) == (46, 45, 5, True)
     assert est["more"] == {"low": 15, "high": 15, "cap": 3}  # 135 uses left: 15 nine-shot reels (one photo adds none)
-    worn = footage.estimate([_row(i, used=3) for i in range(45)])
+    worn = footage.estimate([_row(i, used=3) for i in range(45)], used=lambda r: len(r["usedIn"]))
     assert (worn["more"]["low"], worn["reelsLeft"]) == (0, 0)
+
+
+def test_the_estimate_counts_reels_the_way_the_picker_caps_them(monkeypatch):
+    """30 Nov 2026: "about N more reels possible" follows the picker's cap (approved, booked or posted reels of the last
+    90 days), not every reel ever made. Three drafts of every clip leave the whole room; three posted reels use it up."""
+    from datetime import datetime, timedelta, timezone
+
+    from studio import novelty
+
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    reels = [{"slug": f"r{k}", "made_at": now.isoformat(), "shots": [{"src": f"x/c{i}.mp4"} for i in range(45)]} for k in range(3)]
+    rows = [_row(i, used=3) for i in range(45)]
+    drafts = novelty.Ledger(reels, [], now, statuses={f"r{k}": "rendered" for k in range(3)})
+    monkeypatch.setattr(novelty, "ledger", lambda *a, **k: drafts)
+    assert footage.estimate(rows)["more"]["low"] == 15
+    posted = novelty.Ledger(reels, now=now, bookings=[{"slug": f"r{k}", "network": "youtube", "status": "posted",
+                                                                "at": (now - timedelta(days=10)).isoformat()} for k in range(3)])
+    monkeypatch.setattr(novelty, "ledger", lambda *a, **k: posted)
+    assert footage.estimate(rows)["more"]["low"] == 0
 
 
 def test_a_small_library_shows_no_estimate_beside_reels_will_repeat():

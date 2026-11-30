@@ -197,6 +197,8 @@ def test_titles_hashtags_end_card_and_posts_carry_the_projects_name_not_the_ranc
         assert not any(s in text for s in RANCH_STRINGS + ranch_words), (ch, text)
         if ch in ("bluesky", "x", "threads", "line-oa", "pinterest", "youtube-shorts"):
             assert "https://kumo.example/?utm_source=" + ch in text, ch
+            # 30 Nov 2026: each reel's link names the reel, so its visits can be counted
+            assert f"?utm_source={ch}&utm_medium=social&utm_campaign=lunch-1111" in text, ch
     assert len(reels._post_text(reel, "bluesky")) <= 301
     assert reels.file_prefix() == "cafe-kumo"
 

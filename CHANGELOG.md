@@ -2,7 +2,127 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
-## Unreleased
+## 0.36.0 (2026-11-30)
+
+An outside review (30 November 2026) found the studio tuned to make many reels and book them on many networks, while
+its own Results said the limits were each reel's quality and fresh footage. This release turns it toward fewer, better
+reels on the networks that show them.
+
+### Changed
+- **X is "You post it":** X's automation rules forbid "scripting the X website" and name permanent suspension, so the
+  helper never posts, books or prefills there. The file and the words wait in Posting with a reminder.
+- **Chrome posting is a choice per network, off on a new install:** TikTok, LinkedIn, Pinterest, Google Maps and LINE go
+  through your signed-in Chrome only where you turn it on (Settings › Accounts › a network › Who posts it), at your own
+  risk; the panel quotes the network's own rule. A project from before keeps the networks it had, except X. The server
+  refuses Chrome posting anywhere it is off. New page: [How each network is posted](docs/network-rules.md).
+- **No "Approve all":** the Reels header button that approved every waiting reel at once is gone; the review button says
+  "Review the next 5".
+- **Words over the wrong picture stop approval:** when the AI review of the reel's current render found words that
+  contradict the picture, Approve stops there and says where, with **Re-cut in Versions** and **I checked the words:
+  approve**. A review of an older render does not count, and the A key never confirms it for you.
+- **Five posts a week per network, one a day:** Plan posts books at most five posts a week on each network (Monday to
+  Sunday, bookings already made included), and an explainer no longer gets a second slot beside the day's reel (it can be
+  turned back on with the plan setting `explainerSlot`).
+- **A network has to earn its place:** with ten or more posts in 30 days, at least five measured, and under two views a
+  post (0.2 reactions where the network gives no views), Plan posts pauses the network and says so in What needs you; it
+  is tried again once fewer than ten of its posts are in the last 30 days.
+- **Results leads with viewers kept:** the share of viewers who kept watching your Shorts (beside your other Shorts)
+  comes before the week's views.
+
+- **A clip is in at most 3 reels people see in 90 days:** an outside review counted 410 reels from 125 usable videos,
+  the top clips in 30, 29 and 29 reels. The clip cap now counts only reels that were approved, booked or posted in the
+  last 90 days (drafts, set-aside and rejected reels no longer use a clip up). A reel a person asks for may still fall
+  back to a capped clip; drafts by themselves never do, and skip the theme with "not enough fresh footage: every clip
+  for this theme is already in 3 reels". The footage estimate ("about N more reels possible") counts the same way.
+- **Reject reasons steer the picker:** a reel rejected for "Wrong clip" keeps its clips out of that theme for 60 days,
+  and one rejected for "Repeats another reel" makes its clips count as capped for 30 days. New reason: "Words do not
+  fit the picture".
+- **Drafts by themselves stop when the queue is full:** nothing is drafted while approved and booked reels already
+  cover `drafts.queueDays` days (default 14): the distinct future days with a booked post, in the audience's time zone,
+  plus one day per approved reel with no booking. Reels › Today says why. The day's draft count now follows the
+  audience's day, not the UTC date.
+- **Ten posts a side before a finding:** a look had been chosen from 1 post and a best hour from 4. A choice is shown as
+  a multiple, listed under what worked or did not, or used to steer new reels only with 10 measured posts that have it
+  and 10 that do not; below that the page says "4 of 10 posts". "Best so far" on the posting-time chart follows the
+  same rule.
+- **Home names the newest change, not a lesson count:** "N lessons applied this week" is replaced by one sentence
+  naming the newest change the loop made and why. The four stages are now named by what each shows: Film, Make & approve, See and Next (撮る・作って承認・見る・次へ).
+- **Each reel's link names the reel:** post links carry `utm_campaign=<reel slug>` beside `utm_source` and
+  `utm_medium`, so a site's analytics can count visits per reel.
+- **AI music is labelled as AI content:** YouTube's help page on disclosing AI content lists AI-generated music, so a
+  reel with AI music now ticks YouTube's altered-content box like an AI voice or a moving photo. Review shows each
+  reel's AI record ("Made with AI: moving photo, AI voice") and whether that box will be ticked.
+
+### Added
+- **LINE counts its monthly messages:** with the account's friend count entered (Settings › Accounts › LINE), a message
+  to all friends is booked only while the month's free messages last (200 in Japan; one message per friend).
+- **Unlink now, and what the helper did:** the Chrome link card says what the helper may touch, lists its last ten
+  actions (GET `/api/helper/recent`) and lets go of your Chrome at once.
+- **Make says when you ask for more than your footage supports:** the button reads "Make 21 reels: your footage
+  supports about 2", and the first press only asks.
+
+### Fixed
+- **One count in What needs you:** the header button, the strip and Home counted three different ways (33, 36, "4 and 7
+  more"). They now count the same lines; lines first seen over a week ago fold into "Older than a week" and leave the
+  count. A helper's raw error ("locator.waitFor: Timeout 30000ms exceeded") reads as a plain sentence.
+- **A booked post's drawer no longer offers Schedule again** (a second booking of the same post), and Mark posted waits
+  until its time.
+- **Booking messages give one clock first:** the audience's time, and how the site shows it only when this computer's
+  clock differs.
+- **No more blank "✓ → : the studio posts it at" toast:** a run that sends due posts also reports posts marked missed
+  (no reel or network), held or retrying ones, and the Stories summary; each fell through to the "queued" words. Only a
+  row with its reel, network and a status the page has words for gets a toast now.
+- **A tab opened by its address shows at once:** going from one `#/ideas/<tab>` to another, or from `#/explainer` to
+  `#/explainer/new`, drew the previous tab or script for 2-20 s. The Ideas tab is read before the page is drawn, and
+  the open script is part of the page's redraw check.
+- **Results no longer reads "Reading the numbers…" for ever:** a request sent just before the studio restarted was never
+  answered (40+ minutes of spinner). Results' reads now have a time limit, are asked once more, and then show the plain
+  error with Retry.
+- **Phone pages fit a 390 px screen:** Explainers (880 px wide), Explainer Read (504), Settings › AI blocks (595),
+  Words › Headlines (524), a footage folder's detail (452, the path now wraps) and Reels with the Explainers type (412)
+  are now 390 px wide. Words drops a row's "Stop using" on a phone (the chosen headline's panel has it).
+- **About and Help are reachable on every width:** the phone header has Help (?) again, and Help has an
+  "About & credits" button. About was reachable only by searching for it.
+- **The setup wizard's close button is a small × on a phone** (it was stretched into a wide bar), and its "N of M
+  ready" counts the essential steps, as the header chip does (it read "5 of 8" on one step and "8 of 8" on the next).
+- **Projects no longer lights "Reels" in the top bar:** it belongs to no section, so no tab is lit.
+- **Plain words:** the restart note reads "A newer version of the studio is ready. Restart to use it.", and the setup
+  wizard greets as the studio ("Hi. Point me at your footage and I'll make your first reels."), not as its author.
+- **About names Remotion's licence:** free for individuals, non-profits and companies of up to 3 employees; a larger
+  company needs a Remotion company licence (as README and NOTICE say).
+- **The guest drop box asks for consent:** "Only send photos and videos of people who agreed to be in them." in
+  Japanese and English, beside the note on how the photos may be used.
+- **A booked YouTube post's picture no longer breaks:** the drawer's "View post" card shows the reel's own cover when
+  YouTube has no picture yet.
+- **X posts are confirmed and read again:** X dropped the side bar's and the posts' `data-testid` names and the post's
+  `<time>`, so the helper could not tell which account was signed in, then read every post as missing. It now finds the
+  profile link by its label, the post by its `/status/<id>` link and its words in `div[lang]`, and takes the time from
+  the post id.
+- **Pinterest pins with no link in the log are found:** a pin booked in Pinterest's own scheduler has no link, so it
+  could never be checked. The helper now looks it up on the account's created pins by its title (only one pin may match).
+- **Explainers are no longer planned for Google Maps:** Plan posts chose an explainer for Google Maps, where one is never
+  made, and refused it every day. The planner now uses the same list as the explainer maker.
+- **Blur faces finds more faces and follows them:** a frame-by-frame check found a face cut off by the frame's edge,
+  a small face far off and a walking head left unblurred, and one box over half the frame. Each sampled frame is now
+  read whole, inside a border (an edge face is whole to the detector) and in four enlarged tiles (small faces);
+  samples come four a second, decoded in one ffmpeg run; each face is blurred only from the sample before it to the
+  sample after, so the blur follows the head instead of covering its whole path.
+- **Blur faces no longer blurs food, logs and embers:** read that closely, the detector took takoyaki, firewood and foil
+  for faces (scores 0.50-0.86) and blurred whole frames. A face in a video is now blurred only once the detector is
+  sure of it (0.80) twice: in two samples no more than 0.6 s apart, the second within one and a half face sizes of the
+  first, so a head walking fast still counts. A piece of octopus (0.86) and a takoyaki (0.82) were each sure at one
+  moment only. A face's weaker moments are then kept, so a face turning away or leaving by an edge (0.66) stays
+  blurred. On the six reels checked, every real face found before is still blurred and the food is not. Shots blurred
+  the old way are drawn again (BLUR_VERSION 7).
+- **A small face on a photo is blurred:** a photo was only read at 640 px, so a person sitting in the grass, 75 px in a
+  4K photo, went out unblurred. Photos are now read like video frames: whole, inside a border and in enlarged tiles.
+- **A failed save no longer empties a project:** a project with text that could not be written left an empty file, and
+  every reel read failed with it. Projects are now written whole or not at all, and one unreadable project is left
+  out (named on stderr) instead of hiding the rest.
+- **Many blurred faces no longer stall a render:** a 4K shot with 23 face boxes ran past the 20-minute limit, because
+  each box split the previous box's output and ffmpeg's queues grew with every box. The source is now split once,
+  and large faces are blurred at a quarter of their size and scaled back (23 boxes: over 2 minutes per second of 4K
+  video before, 1.6 s now).
 
 ## 0.35.5 (2026-11-30)
 

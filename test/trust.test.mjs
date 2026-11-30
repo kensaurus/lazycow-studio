@@ -249,10 +249,31 @@ test("STUDIO_TRUST_PROXY trusts only a proxy next to the studio: loopback or a p
 
 test("a rejection passes only a known reason and a plain look id to the CLI", async () => {
   const { rejectOptions, REJECT_REASONS } = await import("../server/trust.mjs");
-  assert.deepEqual(REJECT_REASONS, ["weak-hook", "wrong-clip", "repeats"]);
+  assert.deepEqual(REJECT_REASONS, ["weak-hook", "wrong-clip", "repeats", "wrong-words"]);
+  assert.deepEqual(rejectOptions({ reason: "wrong-words" }), ["--reason", "wrong-words"]);
   assert.deepEqual(rejectOptions({ reason: "weak-hook", look: "film-burn" }), ["--reason", "weak-hook", "--look", "film-burn"]);
   assert.deepEqual(rejectOptions({ reason: "--help", look: "--reason" }), []);
   assert.deepEqual(rejectOptions({ reason: "ugly", look: "a b" }), []);
   assert.deepEqual(rejectOptions({}), []);
   assert.deepEqual(rejectOptions(null), []);
+});
+
+// 30 Nov 2026: words over the wrong picture were caught only after booking; approval now waits for a person who checked.
+test("words over the wrong picture hold approval until a person checks them; an older render's review does not count", async () => {
+  const { wordsRefusal } = await import("../server/trust.mjs");
+  const review = { stamp: "100-200", mismatches: [{ line: "窓の外を眺めても、\n建物は見えません。", at: 70, why: "a building fills the frame" }, { at: 3 }] };
+  const why = wordsRefusal(review, "100-200");
+  assert.match(why, /wrong picture at 1:10/);
+  assert.match(why, /窓の外を眺めても、 建物/);
+  assert.match(why, /2 places/);
+  assert.match(why, /I checked the words/);
+  assert.equal(wordsRefusal(review, "100-200", true), null, "the person checked");
+  assert.equal(wordsRefusal(review, "999-200"), null, "a review of an older render");
+  assert.equal(wordsRefusal({ stamp: "1-2", mismatches: [] }, "1-2"), null);
+  assert.equal(wordsRefusal(null, ""), null, "no review: nothing to hold on");
+});
+
+test("the words gate never says 0:60", async () => {
+  const { wordsRefusal } = await import("../server/trust.mjs");
+  assert.match(wordsRefusal({ mismatches: [{ at: 59.6 }] }, ""), /at 1:00/);
 });

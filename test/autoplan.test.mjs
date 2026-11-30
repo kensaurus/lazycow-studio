@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { AUTO_NETS, fitsNetwork, planAhead, postSlots, switchedOff, todayIn } from "../server/autoplan.mjs";
+import { AUTO_NETS, EXPLAINER_NOT_FOR, fitsNetwork, planAhead, postSlots, switchedOff, todayIn } from "../server/autoplan.mjs";
 import { EXPLORE_EVERY, explainerHour, openerOf, YT_GATE } from "../server/helper.mjs";
 import { setStartup, startupDir, startupScript, startupState } from "../scripts/autostart.mjs";
 
@@ -37,7 +37,7 @@ test("which reel may go where follows the page planner", () => {
 test("plans from today, one a day per network, each within its own limit", () => {
   // Thirty themes (r0-..., r29-...): the theme rule (3 days on every network, BL-055) never runs out of reels here.
   const reels = Array.from({ length: 30 }, (_, i) => ({ slug: `r${i}-1111`, headline: `h${i}`, networks: ["x", "tiktok", "facebook", "bluesky"] }));
-  const r = planAhead({ reels, networks: ["x", "tiktok", "facebook", "bluesky"], posts: [], now: NOW, aheadDays: 14, tiktokAheadDays: 9 });
+  const r = planAhead({ reels, networks: ["x", "tiktok", "facebook", "bluesky"], posts: [], now: NOW, aheadDays: 14, tiktokAheadDays: 9, perWeek: 7 });  // the day limits, not the week cap
   const by = (n) => r.plan.filter((p) => p.network === n);
   assert.equal(by("x").length, 14, "X: today 19:00 through 13 days ahead");
   assert.equal(by("x")[0].at, "2026-11-11T19:00+09:00");
@@ -170,7 +170,7 @@ test("one booking in four per network goes to another listed hour, in turn, mark
   const slots = { x: { usual: "19:00", others: ["08:00", "12:00"] }, bluesky: { usual: "19:00", others: ["12:00"] }, facebook: { usual: "19:00", others: ["12:00"] },
     "line-oa": { usual: "19:00", others: ["12:00"] }, linkedin: { usual: "19:00", others: ["12:00"] }, gbp: { usual: "19:00", others: ["08:00"] } };
   const nets = ["x", "bluesky", "facebook", "line-oa", "linkedin", "gbp"];
-  const r = planAhead({ reels, networks: nets, posts: [], now: NOW, aheadDays: 14, slots });
+  const r = planAhead({ reels, networks: nets, posts: [], now: NOW, aheadDays: 14, slots, perWeek: 7 });  // the hour turn, not the week cap
   const by = (n) => r.plan.filter((p) => p.network === n);
   const hour = (p) => p.at.slice(11, 16);
   // X: 14 days, bookings 4, 8 and 12 at 08:00, 12:00, 08:00; everything else at 19:00.
@@ -186,7 +186,7 @@ test("one booking in four per network goes to another listed hour, in turn, mark
   assert.ok(by("linkedin").every((p) => hour(p) === "19:00" && !p.test));
   assert.ok(by("gbp").every((p) => hour(p) === "12:00" && !p.test));
   // Same input, same plan: the turn is deterministic.
-  assert.deepEqual(planAhead({ reels, networks: nets, posts: [], now: NOW, aheadDays: 14, slots }).plan, r.plan);
+  assert.deepEqual(planAhead({ reels, networks: nets, posts: [], now: NOW, aheadDays: 14, slots, perWeek: 7 }).plan, r.plan);
 });
 
 test("the test-hour turn counts the bookings a network already has, so it holds across daily runs; a test hour already past today stays usual", () => {
@@ -258,7 +258,7 @@ test("explainers go every other day in a slot of their own, beside the day's ree
     ...["fire-1", "field-1", "aerial-1", "lookup-1", "warm-1", "pov-1", "office-1", "day-1"].map((slug, i) => ({ slug, headline: `reel ${i}`, networks: ["youtube", "instagram", "facebook"], score: 100 - i, seconds: 24 })),
   ];
   const slots = { youtube: { usual: "19:00", others: ["12:00"] }, instagram: { usual: "19:00", others: ["12:00"] } };
-  const r = planAhead({ reels, networks: ["youtube", "instagram", "facebook"], posts: [], now: NOW, aheadDays: 8, slots });
+  const r = planAhead({ reels, networks: ["youtube", "instagram", "facebook"], posts: [], now: NOW, aheadDays: 8, slots, explainerSlot: true, perWeek: 14 });  // off by default since 30 Nov
   for (const net of ["youtube", "instagram"]) {
     const rows = r.plan.filter((p) => p.network === net), ex = rows.filter((p) => p.slug.startsWith("ex-")), reel = rows.filter((p) => !p.slug.startsWith("ex-"));
     assert.equal(new Set(reel.map((p) => p.day)).size, reel.length, `${net}: one reel a day`);
@@ -276,7 +276,7 @@ test("explainers go every other day in a slot of their own, beside the day's ree
   assert.ok(fb.every((p) => !p.slot) && new Set(fb.map((p) => p.day)).size === fb.length, "Facebook keeps one post a day");
   // An explainer already booked in the reel's hour (before this rule) counts as the explainer slot: the reel still goes.
   const day = todayIn("Asia/Tokyo", NOW + 86400e3);
-  const had = planAhead({ reels, networks: ["instagram"], posts: [{ id: 1, slug: "ex-topic0", network: "instagram", status: "queued", at: `${day}T19:00+09:00` }], now: NOW, aheadDays: 3, slots });
+  const had = planAhead({ reels, networks: ["instagram"], posts: [{ id: 1, slug: "ex-topic0", network: "instagram", status: "queued", at: `${day}T19:00+09:00` }], now: NOW, aheadDays: 3, slots, explainerSlot: true });
   assert.ok(had.plan.some((p) => p.day === day && !p.slug.startsWith("ex-")), "a reel joins the day an explainer already has");
   assert.ok(!had.plan.some((p) => p.slug.startsWith("ex-") && Math.abs(Date.parse(p.day) - Date.parse(day)) / 86400e3 <= 1), "and the next explainer waits a day");
   // Switched off: explainers share the one slot again, under the theme rule.
@@ -284,4 +284,86 @@ test("explainers go every other day in a slot of their own, beside the day's ree
   assert.equal(new Set(off.plan.map((p) => p.day)).size, off.plan.length, "explainerSlot: false keeps one post a day");
   assert.equal(explainerHour({ usual: "19:00", others: ["12:00"] }), "21:30");
   assert.equal(explainerHour({ usual: "21:30", others: [] }), "12:00");
+});
+
+test("an explainer is never planned where it is never made (the same list as studio/explainer.py NOT_FOR)", () => {
+  const spec2 = { channels: [{ id: "gbp", variant: "c-silent" }, { id: "x", variant: "c-silent" }] };
+  const ex = { slug: "ex-kotatsu-3am", kind: "explainer", stats: { faces: 0 } };
+  assert.equal(fitsNetwork(ex, "gbp", spec2), false, "30 Nov: refused every day with 'its files for this network could not be made'");
+  assert.equal(fitsNetwork(ex, "x", spec2), true);
+  assert.equal(fitsNetwork({ slug: "fire-1111", stats: { faces: 0 } }, "gbp", spec2), true, "a reel still goes to Google Maps");
+  const py = readFileSync(new URL("../py/studio/explainer.py", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const list = /^NOT_FOR = \(([^)]*)\)/m.exec(py)?.[1].match(/"([^"]+)"/g).map((s) => s.slice(1, -1));
+  assert.deepEqual([...EXPLAINER_NOT_FOR].sort(), [...list].sort(), "server/autoplan.mjs and py/studio/explainer.py agree");
+});
+
+// 30 Nov 2026 (docs/network-rules.md): X's rules forbid scripting its website, so the helper never posts there; the other
+// Chrome networks only where Chrome posting is on. A new install starts with none; an older project keeps its own.
+test("Chrome posting: never on X, off on a new install, kept for a project from before, set one network at a time", async () => {
+  const { chromeOn, withChrome, readyMap, NO_CHROME, NET_RULES, CHROME_NETS } = await import("../server/autoplan.mjs");
+  assert.deepEqual(NO_CHROME, ["x"]);
+  assert.match(NET_RULES.x.says, /permanent suspension/);
+  for (const n of CHROME_NETS) assert.ok(NET_RULES[n]?.url?.startsWith("https://"), n);
+  assert.equal(chromeOn("tiktok", {}, false), false, "a new install");
+  assert.equal(chromeOn("tiktok", {}, true), true, "a project from before keeps it");
+  assert.equal(chromeOn("x", {}, true), false, "never X");
+  assert.equal(chromeOn("x", { chrome: ["x"] }, true), false, "never X, even if a file says so");
+  assert.equal(chromeOn("youtube", { chrome: ["youtube"] }), false, "not a Chrome network");
+  const o = withChrome({ on: ["tiktok"] }, "tiktok", false, true);
+  assert.deepEqual(o.chrome.sort(), ["gbp", "line-oa", "linkedin", "pinterest"], "the old set written out, less the one turned off and X");
+  assert.deepEqual(o.on, ["tiktok"], "other keys kept");
+  assert.deepEqual(withChrome({}, "linkedin", true, false).chrome, ["linkedin"]);
+  assert.deepEqual(withChrome({}, "x", true, false).chrome, [], "X cannot be turned on");
+  const ready = readyMap({ chrome: true, chromeNets: ["linkedin"] });
+  assert.equal(ready.linkedin, true);
+  assert.equal("x" in ready || "tiktok" in ready, false, "\"You post it\" networks are not booked or waited on");
+});
+
+test("a network that has not earned its place is left out of the plan with one line saying why", async () => {
+  const reels = [{ slug: "a", networks: ["bluesky", "youtube"] }, { slug: "b", networks: ["bluesky", "youtube"] }];
+  const r = planAhead({ reels, networks: ["bluesky", "youtube"], posts: [], now: Date.parse("2026-11-30T00:00:00Z"), aheadDays: 2,
+    unearned: [{ network: "bluesky", posts: 21, perPost: 0.05, metric: "reactions", days: 30 }] });
+  assert.ok(r.plan.length && r.plan.every((p) => p.network === "youtube"));
+  const s = r.skipped.find((x) => x.unearned);
+  assert.equal(s.network, "bluesky");
+  assert.match(s.why, /21 posts in 30 days reached about 0\.05 reactions each/);
+});
+
+// 30 Nov 2026 (an outside review, Buffer's data): three to five posts a week per network, one a day at most.
+test("a network takes five posts a week at most and one a day; the explainer's second daily slot is off by default", () => {
+  const reels = Array.from({ length: 30 }, (_, i) => ({ slug: `t${i}-1130`, headline: `題${i}`, networks: ["youtube", "x"] }))
+    .concat(Array.from({ length: 6 }, (_, i) => ({ slug: `ex-topic${i}`, headline: `解説${i}`, networks: ["youtube"] })));
+  const r = planAhead({ reels, networks: ["youtube", "x"], posts: [], now: Date.parse("2026-11-30T01:00:00+09:00"), aheadDays: 14 });
+  for (const net of ["youtube", "x"]) {
+    const mine = r.plan.filter((p) => p.network === net);
+    const days = mine.map((p) => p.day);
+    assert.equal(new Set(days).size, days.length, `${net}: one a day`);
+    const weeks = {};
+    for (const d of days) { const t = Date.parse(`${d}T00:00:00Z`); const w = new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); weeks[w] = (weeks[w] || 0) + 1; }
+    assert.ok(Object.values(weeks).every((n) => n <= 5), `${net}: ${JSON.stringify(weeks)}`);
+  }
+  assert.ok(r.skipped.some((s) => /5 posts this week \(5 a week at most\)/.test(s.why)));
+  const booked = [{ id: 1, slug: "t0-1130", network: "x", status: "scheduled", at: "2026-11-30T19:00:00+09:00" }];
+  const two = planAhead({ reels, networks: ["x"], posts: booked, now: Date.parse("2026-11-30T01:00:00+09:00"), aheadDays: 7, perWeek: 2 });
+  assert.equal(two.plan.filter((p) => p.day <= "2026-12-06").length, 1, "a booking already made counts toward the week");
+});
+
+test("LINE: a broadcast that would go past the month's free messages is not booked once the friend count is known", async () => {
+  const { lineRoom, LINE_FREE } = await import("../server/autoplan.mjs");
+  assert.equal(LINE_FREE, 200);
+  const plan = ["2026-12-05", "2026-12-12", "2026-12-19", "2026-12-26"].map((d) => ({ slug: d, network: "line-oa", day: d, at: `${d}T10:00:00+09:00` }));
+  const posts = [{ network: "line-oa", status: "scheduled", at: "2026-12-01T10:00:00+09:00" }, { network: "line-oa", status: "dropped", at: "2026-12-02T10:00:00+09:00" }];
+  const r = lineRoom([...plan, { slug: "y", network: "youtube", at: "2026-12-05T19:00:00+09:00" }], posts, { friends: 47 });
+  assert.deepEqual(r.keep.filter((p) => p.network === "line-oa").map((p) => p.usedAfter), [94, 141, 188]);
+  assert.equal(r.keep.find((p) => p.network === "line-oa").cost, 47);
+  assert.equal(r.over.length, 1);
+  assert.match(r.over[0].why, /would use 47 messages \(one per friend\) and 188 of the 200 free in 2026-12/);
+  assert.equal(lineRoom(plan, posts, {}).keep.length, 4, "friends unknown: booked as before");
+});
+
+test("an explainer in its own slot counts once toward the week", () => {
+  const reels = Array.from({ length: 20 }, (_, i) => ({ slug: `t${i}-1130`, headline: `題${i}`, networks: ["youtube"] }))
+    .concat(Array.from({ length: 6 }, (_, i) => ({ slug: `ex-topic${i}`, headline: `解説${i}`, networks: ["youtube"] })));
+  const r = planAhead({ reels, networks: ["youtube"], posts: [], now: Date.parse("2026-11-30T01:00:00+09:00"), aheadDays: 7, explainerSlot: true, perWeek: 6 });
+  assert.equal(r.plan.filter((p) => p.day >= "2026-11-30" && p.day <= "2026-12-06").length, 6);
 });

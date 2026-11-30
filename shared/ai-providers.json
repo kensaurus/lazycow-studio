@@ -21,7 +21,7 @@
   "staleDays": 90,
   "capabilities": {
     "voice": {"labelRequired": true, "deadline": 600, "output": "mp3, mono, 44.1 kHz", "what": "a voice reads the reel's approved words"},
-    "music": {"labelRequired": false, "deadline": 900, "output": "wav, trimmed to length", "what": "instrumental music made for the reel"},
+    "music": {"labelRequired": true, "deadline": 900, "output": "wav, trimmed to length", "what": "instrumental music made for the reel"},
     "sfx": {"labelRequired": false, "deadline": 600, "output": "m4a", "what": "natural sound for shots that have none"},
     "upscale": {"labelRequired": false, "deadline": 1800, "output": "H.264 mp4 with the clip's own sound", "what": "sharpens and upscales soft clips"},
     "slowmo": {"labelRequired": false, "deadline": 1200, "output": "mp4", "what": "smooth slow motion from the real frames"},

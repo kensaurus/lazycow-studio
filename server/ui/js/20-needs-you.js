@@ -6,6 +6,19 @@
    "All N" opens the full list in place; × hides it until something new (the header's button stays). */
 const WN = {
   open: false, sig: "",
+  /* 30 Nov 2026 review ("A permanent alarm stops being read"; 33, 36 and "4 and 7 more" on one screen). live: the lines
+     first seen in the last 7 days, or with no date (the page's own to-dos); the rest fold into "Older" and leave the count. */
+  live(all) { return all.filter((x) => x.lv === "red" || !x.first || Date.now() - Date.parse(x.first) < 7 * 864e5); },  // a stopped thing never folds
+  /* A helper's raw error in plain words (30 Nov 2026: "locator.waitFor: Timeout 30000ms exceeded" and "(oa)" were shown
+     as they came). */
+  plain(text, net = "") {
+    const t = String(text || ""), ja = lang === "ja", names = typeof NET_NAME === "undefined" ? {} : NET_NAME, name = names[net] || "";
+    const say = (en, jp) => (ja ? jp : en).replace("{n}", name || (ja ? "サイト" : "The site"));
+    if (/locator\.\w+: Timeout|Timeout \d+ms exceeded|timed out|TimeoutError/i.test(t)) return say("{n} did not answer in time, so nothing was posted. Try again, or post it by hand.", "{n}が時間内に応答しなかったため、投稿していません。もう一度試すか、手で投稿してください。");
+    if (/Target (page|closed)|browser has been closed|has been disconnected/i.test(t)) return say("Chrome was closed while the studio was working, so nothing was posted. Open Chrome and try again.", "作業中にChromeが閉じられたため、投稿していません。Chromeを開いてもう一度試してください。");
+    if (/net::ERR_|ECONNRESET|ECONNREFUSED|ENOTFOUND|fetch failed|socket hang up/i.test(t)) return say("The connection to {n} failed, so nothing was posted. Check the internet connection and try again.", "{n}への接続に失敗したため、投稿していません。インターネット接続を確かめて、もう一度試してください。");
+    return t.replace(/\((oa|gbp|line-oa)\)/g, (_, k) => `(${names[k === "oa" ? "line-oa" : k] || k})`);
+  },
   local() {
     const out = [], add = (lv, key, text, fix, detail = "") => out.push({ lv, key, text, fix, detail });
     const has = new Set(PROB.items.map((i) => i.id));
@@ -22,7 +35,7 @@ const WN = {
       levelsView.off.map((x) => reelName(x.slug)).join(" · "));
     const refused = autoView?.runs?.plan?.refused || [];
     if (refused.length) add("amber", "refused", tr("wn.refused", { n: refused.length }), { label: tr("wn.see"), href: "#/posting", attrs: 'data-wnjump="auto"' },
-      refused.map((x) => `${NET_NAME[x.network] || x.network}: ${x.why}`).slice(0, 3).join(" | "));
+      refused.map((x) => `${NET_NAME[x.network] || x.network}: ${this.plain(x.why, x.network)}`).slice(0, 3).join(" | "));
     if (!overviewLoaded) return out;
     // BL-132: no network the plan can book on: approved reels are kept, and "schedule a post" / "booked by themselves"
     // would be untrue. One to-do says so, with Connect.
@@ -70,7 +83,8 @@ const WN = {
     const server = [...groups].map(([c, l]) => {
       const lv = l.some((i) => i.level === "red") ? "red" : "amber", first = l.find((i) => i.level === lv) || l[0];
       return { lv, key: "p:" + c, n: l.length, text: l.length === 1 ? PROB.nice(first.title) : tr("wn.group", { c: PROB.causeName(c, ja), n: l.length }),
-        detail: l.length === 1 ? PROB.nice(first.detail) : l.slice(0, 3).map((i) => PROB.nice(i.title)).join(" · ") + (l.length > 3 ? " …" : ""),
+        detail: l.length === 1 ? this.plain(PROB.nice(first.detail)) : l.slice(0, 3).map((i) => PROB.nice(i.title)).join(" · ") + (l.length > 3 ? " …" : ""),
+        first: l.map((i) => i.first || "").filter(Boolean).sort()[0] || "",
         fix: first.fix?.action?.ai === "retry" && l.length === 1 ? { label: first.fix.label, attrs: `data-aitry="${esc(first.fix.action.provider)}"` }
           : { label: first.fix?.label || tr("wn.open"), href: first.fix?.href || "#/" }, also: first.also, dismiss: l.length === 1 && first.dismissable ? first.id : "" };
     });
@@ -97,13 +111,14 @@ const WN = {
   expand(rows) {
     const ja = lang === "ja";
     return rows.flatMap((x) => (!x.list || x.list.length < 2 ? [x] : x.list.map((i, k) => ({ lv: i.level === "red" ? "red" : "amber", key: `p1:${i.id}`, grp: x.grp, i: x.i + k / 100,
-      text: PROB.nice(i.title), detail: PROB.nice(i.detail), also: i.also, dismiss: i.dismissable ? i.id : "",
+      text: PROB.nice(i.title), detail: this.plain(PROB.nice(i.detail)), first: i.first || "", also: i.also, dismiss: i.dismissable ? i.id : "",
       fix: i.fix?.action?.ai === "retry" ? { label: i.fix.label, attrs: `data-aitry="${esc(i.fix.action.provider)}"` } : { label: i.fix?.label || (ja ? "開く" : "Open"), href: i.fix?.href || "#/" } }))));
   },
   /** The header's red button: the stopped and worth-a-look lines of this same list, its tooltip and aria in one sentence. */
   paintBtn(all) {
     const btn = $("#probBtn"); if (!btn) return;
-    const r = all.filter((x) => x.lv === "red").length, a = all.filter((x) => x.lv === "amber").length, n = r + a;
+    // 30 Nov 2026: the chip said 33, the strip 36 and Home "4 and 7 more". One number now: the live lines (WN.live).
+    const r = all.filter((x) => x.lv === "red").length, a = all.filter((x) => x.lv === "amber").length, n = this.live(all).length;
     btn.hidden = !n;
     $("#newsBtn")?.setAttribute("data-prob", r ? "red" : a ? "amber" : "");  // BL-140: simple mode has no red button; the bell carries its dot
     btn.className = `langbtn probbtn ${r ? "red" : a ? "amber" : ""}`;
@@ -155,7 +170,7 @@ const WN = {
     strip.className = `probstrip wn l-${worst || "clear"}${this.open ? " open" : ""}`;
     strip.setAttribute("aria-label", tr("wn.label"));
     if (this.open && all.length) { strip.innerHTML = this.openHtml(all, worst); this.place(); return; }
-    const lab = items.length ? `<span class="wn-lab" title="${esc(tr("tc.ib.lab", { n: all.length }))}"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${all.length}</b></span>`
+    const lab = items.length ? `<span class="wn-lab" title="${esc(tr("tc.ib.lab", { n: this.live(all).length }))}"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${this.live(all).length}</b></span>`
       : `<span class="wn-lab">${ico("check", "sm")}<span class="wn-labt">${esc(tr("wn.clear"))}</span></span>`;
     if (!items.length) {
       strip.innerHTML = `${lab}<p class="wn-calm"><span>${esc(tr("wn.calm"))}</span>${this.autoLine()}</p>`;
@@ -190,13 +205,15 @@ const WN = {
     const also = (x) => (x.also?.href ? `<a class="tc-ib-also" href="${escUrl(x.also.href)}" ${/^#/.test(x.also.href) ? "" : 'target="_blank" rel="noopener"'}>${esc(x.also.label || "")}${/^#/.test(x.also.href) ? " ›" : " ↗"}</a>` : "");
     const line = (x) => `<li class="wn-it ${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span class="wn-t"><b>${esc(x.text)}</b>${x.detail ? `<span class="meta">${esc(x.detail)}</span>` : ""}${also(x)}</span>${this.fixHtml(x.fix, x.lv === "red" ? "primary" : "")}${x.dismiss ? `<button type="button" class="icon tc-ib-x" data-probdismiss="${esc(x.dismiss)}" title="${esc(tr("wn.dismiss"))}" aria-label="${esc(tr("wn.dismiss"))}: ${esc(x.text)}">${ico("x", "sm")}</button>` : ""}</li>`;
     let body = "";
+    const live = new Set(this.live(shown)), old = shown.filter((x) => !live.has(x));
     for (const g of this.GROUPS) {
-      const l = shown.filter((x) => x.grp === g); if (!l.length) continue;
+      const l = shown.filter((x) => x.grp === g && live.has(x)); if (!l.length) continue;
       const name = { signin: tr("tc.ib.g.signin"), posting: tr("tc.ib.g.posting"), making: tr("tc.ib.g.making"), numbers: tr("tc.ib.g.numbers"), ideas: tr("tc.ib.g.ideas") }[g];
       body += `<li class="tc-ib-h" role="presentation"><span>${esc(name)}</span><b>${l.length}</b></li>${l.map(line).join("")}`;
     }
+    if (old.length) body += `<li class="tc-ib-h wn-old" role="presentation"><details><summary>${esc(tr("p30_wn.older", { n: old.length }))}</summary><ul class="wn-list">${old.map(line).join("")}</ul></details></li>`;
     void worst;
-    return `<span class="wn-lab"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${all.length}</b></span>
+    return `<span class="wn-lab"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${this.live(all).length}</b></span>
       <span class="wn-fbar" role="group" aria-label="${esc(tr("tc.ib.f"))}">${chip("", tr("tc.ib.f.all"), all.length)}${chip("red", tr("tc.ib.f.red"), n("red"))}${chip("amber", tr("tc.ib.f.amber"), n("amber"))}${chip("todo", tr("tc.ib.f.todo"), n("todo"))}</span>
       <span class="wn-side"><button type="button" class="wn-more" data-wnmore="1" aria-expanded="true"><span class="wn-moret">${esc(tr("wn.less"))}</span>${ico("chev-l", "sm")}</button>${this.autoLine()}<button type="button" class="icon wn-x" data-wnhide="1" title="${esc(tr("wn.hide"))}" aria-label="${esc(tr("wn.hide"))}">${ico("x", "sm")}</button></span>
       <ul class="wn-list">${body || `<li class="tc-ib-none">${esc(tr("tc.ib.none"))}</li>`}</ul>`;

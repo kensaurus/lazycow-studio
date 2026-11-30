@@ -177,6 +177,10 @@
   .ks-body .ab-main .meta { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .ks-body .ab-svc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; } .ks-body .ab-svc .wfc-tags { margin-top: 0; }
   .ks-body .ab-svc .wfmono { font-size: 11.5px; }
+  /* 30 Nov 2026: the compact row's fixed columns (150 + 220 + 110 px) beat the narrow-window rules and ran the page to
+     595 px on a 390 px phone; narrower, the block stacks under its name as on the Workflow page. */
+  @media (max-width: 1100px) { .ks-body .ab { grid-template-columns: 30px minmax(0, 1fr) auto; } }
+  @media (max-width: 760px) { .ks-body .ab { grid-template-columns: 30px minmax(0, 1fr); } }
   .ks-body .ab-acts button { min-height: 30px; padding-block: 3px; }
   .ks-body .ab-head { margin-bottom: 6px; }
   /* in-page tabs with a count, master-detail with a sticky side panel, compact tables, a pager */
@@ -275,6 +279,9 @@
   @media (max-width: 760px) { .rv-md { grid-template-columns: minmax(0, 1fr); } .rv-queue { position: static; max-height: 260px; } .rv-md .rvfocus { grid-template-columns: minmax(0, 1fr); } .rv-md .rvfocus .rvposter, .rv-md .rvfocus .rvvid { width: 100%; max-width: 260px; height: auto; aspect-ratio: 9 / 16; } .rvkeys { display: none; } }
   @media (max-width: 1100px) { .ly-md { grid-template-columns: minmax(0, 1fr); } .ly-side { position: static; max-height: none; } }
   @media (max-width: 700px) { .wt-bar, .wt th:nth-child(3), .wt-nets, .wt th:nth-child(4), .wt td:nth-child(5), .wt th:nth-child(5) { display: none; } .ly-find input { min-width: 0; width: 120px; } }
+  /* 30 Nov 2026: on a phone the row's "Stop using" ran the page to 524 px; the chosen headline's panel below has the
+     same button, so the row drops it, and the table scrolls inside its own box if a long word still does not fit. */
+  @media (max-width: 700px) { .wt th:last-child, .wt td:last-child { display: none; } .ly-wt .tablewrap { overflow-x: auto; max-width: 100%; } }
   @media (max-width: 860px) {
     .kset { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .ks-nav { position: static; max-height: none; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 6px; }

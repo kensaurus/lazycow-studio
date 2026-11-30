@@ -581,14 +581,21 @@ def _emb_rows() -> dict:
 MIN_SHOTS = 4  # a reel needs at least this many different clips: assemble() refuses fewer, theme_fit() counts them first
 
 
+class WornFootage(RuntimeError):
+    """The automatic draft loop (strict cap) found a slot only clips over the cap could fill: no reel is made."""
+
+
 def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str | None, rng: random.Random, variety: float,
                 emb_rows: dict, marks, walk: bool = False, shot_range: tuple = WALK_SHOT,
-                same_day: bool = False) -> tuple[list[dict], list[dict], set[str]]:
+                same_day: bool = False, theme_key: str | None = None, strict_cap: bool = False) -> tuple[list[dict], list[dict], set[str]]:
     """One asset per slot by the theme's search lines: the rule assemble() makes a reel by and theme_fit() counts by.
     walk (Site walk): moving pictures only, each clip long enough for a long shot, and the shot cut to what it holds.
     same_day (the field report, or a theme's "sameDay"): moving pictures only, all filmed on one day (Japan time): the
     day whose clips answer the most of the theme's search lines, and the first len(rhythm) slots that day answers.
     A day that cannot fill SAME_DAY_MIN shots is not forced: the picks then come from any day, as for other themes.
+    theme_key: the theme's name, so clips of its reels rejected for "wrong-clip" are left out (novelty.wrong_clip).
+    strict_cap (the automatic draft loop): a slot that only clips over the cap could fill stays empty and its trace step
+    says "worn": True, instead of taking a capped clip (a reel a person asks for still falls back to one).
     Returns (chosen, trace, the file names used)."""
     from studio import novelty
 
@@ -667,8 +674,13 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
         for cand in pool:
             if cand["file"].lower() in used_names:
                 continue
-            if led.booked_near("clip", Path(cand["file"]).name.lower(), days=novelty.CAP_WINDOW_DAYS / 2) >= novelty.CLIP_CAP:
-                capped.append(cand)  # BL-008: in CLIP_CAP reels seen within two weeks either side; only if nothing else
+            name = Path(cand["file"]).name.lower()
+            if led.wrong_clip(theme_key, name):
+                continue  # 30 Nov 2026: a reviewer said this clip was wrong for this theme (rejected "wrong-clip")
+            if led.capped("clip", name):
+                # 30 Nov 2026: in CLIP_CAP approved, booked or posted reels of the last 90 days (novelty.capped); before,
+                # every reel within two weeks either side counted, drafts too. Taken only if nothing else fits.
+                capped.append(cand)
                 continue
             is_photo = cand["kind"] == "photo"
             if is_photo and photo_full(photos):
@@ -681,13 +693,16 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
             eligible.append((rank(cand), cand))
             if len(eligible) >= DRAW_K:
                 break
+        worn = False
         if not eligible and capped:
             # The capped clips keep the photo rule too: on 29 Nov three reels drew 3 photos of 9 this way and
             # reels.check_reel (video the main track, at most 30 % photos) refused to render them.
             eligible = [(rank(c), c) for c in capped if not (c["kind"] == "photo" and photo_full(photos))
                         and (c["kind"] != "video" or (c["duration"] or 0) >= sec + 0.8)][:DRAW_K]
+            if strict_cap and eligible:
+                eligible, worn = [], True  # the automatic loop never makes a reel that needs a capped clip
         eligible.sort(key=lambda x: -x[0])
-        step = {"slot": n, "prompt": slot, "pool": len(pool), **({"day": day} if day else {}), "candidates": [
+        step = {"slot": n, "prompt": slot, "pool": len(pool), **({"day": day} if day else {}), **({"worn": True} if worn else {}), "candidates": [
             {"file": c["file"], "match": c.get("match"), "score": round(s, 4), "usedIn": len(c["usedIn"]), "kind": c["kind"],
              "aesthetic": c.get("aesthetic")} for s, c in eligible]}
         if not eligible:
@@ -709,7 +724,8 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
         if emb is not None:
             embs.append(emb)
     if day and len(chosen) < min(SAME_DAY_MIN, len(rhythm)):  # the day's clips were near-duplicates or capped: any day
-        return _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk, shot_range, same_day=False)
+        return _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk, shot_range, same_day=False,
+                           theme_key=theme_key, strict_cap=strict_cap)
     return chosen, trace, used_names
 
 
@@ -754,19 +770,21 @@ def theme_fit(keys: list[str] | None = None, allow_faces: bool = False) -> dict[
         theme = THEMES.get(key)
         if not theme:
             continue
-        chosen, _trace, _names = _pick_shots(theme, RHYTHM[: len(theme["slots"])], allow_faces, None, random.Random(0), 0, emb_rows, None)
+        chosen, _trace, _names = _pick_shots(theme, RHYTHM[: len(theme["slots"])], allow_faces, None, random.Random(0), 0, emb_rows, None,
+                                             theme_key=key)
         out[key] = len(chosen)
     return out
 
 
 def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | None = None, rhythm: list[float] | None = None,
              seed: int | None = None, variety: float = VARIETY, variant: str | None = None, words: str = "fresh",
-             with_layers: bool = True, recipe: str | None = None) -> dict:
+             with_layers: bool = True, recipe: str | None = None, strict_cap: bool = False) -> dict:
     """Pick one asset per slot and save a project. Returns the project.
     The seed makes a version reproducible; "New version" draws a new one. Every slot's search line,
     candidates and scores are kept in project["trace"] for the Log page.
     recipe: stage the reel with this word recipe instead of the theme's (a known one; Results' "Make a reel like this"),
-    so the picks and timing follow it too (a field report's one day, a myth's long headline)."""
+    so the picks and timing follow it too (a field report's one day, a myth's long headline).
+    strict_cap (the automatic draft loop, 30 Nov 2026): raise WornFootage instead of using a clip over the cap."""
     seed = int(time.time() * 1000) % 2_147_483_647 if seed is None else seed
     rng = random.Random(seed)
     key = next((k for k, v in THEMES.items() if v is theme), None)
@@ -790,7 +808,11 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     rhythm = rhythm or (LONG_RHYTHM if long_cut else TAKE_RHYTHM if take else WALK_RHYTHM if walk else short)[: len(theme["slots"])]
     emb_rows = _emb_rows()
     chosen, trace, used_names = _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk,
-                                            TAKE_SHOT if take else WALK_SHOT, same_day=same_day)
+                                            TAKE_SHOT if take else WALK_SHOT, same_day=same_day, theme_key=key, strict_cap=strict_cap)
+    if strict_cap and any(step.get("worn") for step in trace):
+        from studio.novelty import CLIP_CAP
+
+        raise WornFootage(f"not enough fresh footage: every clip for this theme is already in {CLIP_CAP} reels")
     if stage["look"] == "split":
         chosen = keep_pairs(chosen, len(theme["slots"]))
     if stage["recipe"] == "timeline":

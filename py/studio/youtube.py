@@ -578,11 +578,12 @@ def metadata(slug: str) -> dict:
 
 def synthetic(slug: str) -> bool:
     """YouTube's status.containsSyntheticMedia ("altered or synthetic content"): true when the reel carries an
-    AI note that needs a label (studio.ai: an AI voice or a living photo). Slow motion, sharpening and an AI
-    music bed are aesthetic edits and do not set it."""
+    AI note that needs a label (studio.ai.needs_label: an AI voice, a living photo or, since 30 Nov 2026, AI music,
+    which YouTube's help page lists). Slow motion, sharpening and added sound effects do not set it."""
+    from studio.ai import needs_label
     from studio.projects import load
 
-    return any(isinstance(n, dict) and n.get("label_required") for n in ((load(slug) or {}).get("ai") or []))
+    return any(needs_label(n) for n in ((load(slug) or {}).get("ai") or []))
 
 
 def _rfc3339(local_iso: str) -> str:

@@ -354,10 +354,12 @@ function paintDrawer() {
   const rest = openFor(net).filter((x) => x.slug !== slug);
   /* Out (or booked) already: lead with the live post, one click to see it; the files fold away below. */
   const live = p && (p.status === "posted" || p.status === "scheduled");
+  // 30 Nov 2026: YouTube's picture of a booked (not yet public) Short 404s; the card falls back to the reel's own cover
+  // (ytThumbMiss / ytThumbCheck, server/ui/js/24-ui-fixes.js).
   const ytId = /(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/.exec(p?.url || "")?.[1];
   const liveHtml = !live ? "" : `<div class="dlive s-${p.status}">
       <div class="row">${ico(p.status === "posted" ? "check" : "cal", "sm")}<b>${tr(p.status === "posted" ? "pd.livetitle" : "pd.bookedtitle", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${p.at ? esc(whenText(p.at)) : ""}</span></div>
-      ${p.url ? `<a class="dlive-link" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ytId ? `<img src="https://i.ytimg.com/vi/${esc(ytId)}/mqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">` : netLogo(cid)}<span><b>${tr("pd.view")} ↗</b><span class="meta clamp">${esc(p.url.replace(/^https:\/\/(www\.)?/, ""))}</span></span></a>` : `<p class="note">${tr("pd.nolink")}</p>`}
+      ${p.url ? `<a class="dlive-link" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ytId ? `<img src="https://i.ytimg.com/vi/${esc(ytId)}/mqdefault.jpg" data-fallback="${r.hook ? esc(thumb(r.hook, 240)) : ""}" alt="" loading="lazy" onload="ytThumbCheck(this)" onerror="ytThumbMiss(this)">` : netLogo(cid)}<span><b>${tr("pd.view")} ↗</b><span class="meta clamp">${esc(p.url.replace(/^https:\/\/(www\.)?/, ""))}</span></span></a>` : `<p class="note">${tr("pd.nolink")}</p>`}
       <div class="row"><input id="dFix" type="url" value="${esc(p.url || "")}" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button data-dlink="${p.id}">${ico("check", "sm")}${tr("pd.savelink")}</button></div>
     </div>`;
   /* Posting from the studio: a connected network posts (or schedules) with one button; a network the studio
@@ -371,8 +373,8 @@ function paintDrawer() {
       <p class="meta">${tr(conn.canSchedule ? "pub.held" : "pub.studio", { n: esc(NET_NAME[net] || net) })}</p>
       ${["failed", "missing"].includes(p?.status) ? `<p class="bad">${ico("alert", "sm")} ${esc(p.note || p.status)}</p>` : ""}</div>`
     : conn ? `<a class="dconnect" href="#/accounts">${ico("link", "sm")}<span><b>${tr("pub.connect", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${tr("pub.connecthint")}</span></span>${ico("chev-r", "sm")}</a>`
-    : upload || HELPER_NETS.includes(net) ? `<div class="dpub hand"><button class="primary big" data-dhelp="1" ${helping.has(net) ? "disabled" : ""}>${ico("send", "sm")}${helping.has(net) ? tr("pub.helperbusy", { n: esc(NET_NAME[net] || net) }) : tr("pub.helper", { n: esc(NET_NAME[net] || net) })}</button><p class="meta">${tr("pub.helperhint", { n: esc(NET_NAME[net] || net) })}</p>
-      ${upload ? `<button class="ghost" data-dhand="1">${ico("copy", "sm")}${tr("pub.byhand")}</button>` : ""}</div>` : "";
+    : upload || helperMay(net) ? `<div class="dpub hand">${helperMay(net) ? `<button class="primary big" data-dhelp="1" ${helping.has(net) ? "disabled" : ""}>${ico("send", "sm")}${helping.has(net) ? tr("pub.helperbusy", { n: esc(NET_NAME[net] || net) }) : tr("pub.helper", { n: esc(NET_NAME[net] || net) })}</button><p class="meta">${tr("pub.helperhint", { n: esc(NET_NAME[net] || net) })}</p>` : `<p class="meta">${esc(tr(chanOf(net)?.chromeNever ? "p30_pub.nochrome" : "p30_pub.youpost", { n: NET_NAME[net] || net }))}</p>`}
+      ${upload ? `<button class="${helperMay(net) ? "ghost" : "primary big"}" data-dhand="1">${ico("copy", "sm")}${tr("pub.byhand")}</button>` : ""}</div>` : "";
   const body = error ? `<p class="bad">${ico("alert", "sm")} ${esc(error)}</p>`
     : !d ? `<div class="skel" style="height:220px"></div><div class="skel skel-line"></div>`
     : !ch ? (notForLong(slug, net) ? `<p class="note">${ico("info", "sm")} ${tr("pd.longonly")}</p>`
@@ -384,15 +386,15 @@ function paintDrawer() {
         <li><b>${tr("pd.s2")}</b><div class="row"><button data-dcopy="1">${ico("copy", "sm")}${tr("x.copy")}</button><span class="meta">${tr("pd.chars", { n: (ch.post || "").length })}</span></div>
           ${postPreview(slug, net, ch.post || "", conn, p)}</li>
         <li><b>${tr("pd.s3", { n: esc(NET_NAME[net] || net) })}</b><div class="row">${upload ? `<a class="btn" href="${escUrl(upload)}" target="_blank" rel="noopener">${ico("send", "sm")}${tr("pd.open", { n: esc(NET_NAME[net] || net) })} ↗</a>` : ""}<span class="meta">${esc(spec?.who || "")}</span></div></li>
-        <li><b>${tr("pd.s4")}</b><div class="row"><input id="dLink" type="url" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button class="primary" data-dposted="1" ${p?.status === "posted" ? "disabled" : ""}>${ico("check", "sm")}${tr("x.markposted")}</button></div>
+        <li><b>${tr("pd.s4")}</b><div class="row"><input id="dLink" type="url" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button class="primary" data-dposted="1" ${p?.status === "posted" || (p?.status === "scheduled" && Date.parse(p.at) > Date.now()) ? "disabled" : ""}>${ico("check", "sm")}${tr("x.markposted")}</button></div>
           ${net !== "youtube" && p?.status !== "posted" ? `<div class="row"><button data-dbooked="1" ${p?.status === "scheduled" ? "disabled" : ""}>${ico("cal", "sm")}${tr("pd.booked", { n: esc(NET_NAME[net] || net) })}</button><span class="meta">${tr("pd.bookedhint")}</span></div>` : ""}</li>
       </ol>
-      <div class="dplan"><span class="meta">${ico("cal", "sm")} ${tr(net === "youtube" ? "pd.ytplan" : "pd.plan")}</span>
+      ${live ? "" : `<div class="dplan"><span class="meta">${ico("cal", "sm")} ${tr(net === "youtube" ? "pd.ytplan" : "pd.plan")}</span>
         <div class="row"><input type="datetime-local" id="dAt" value="${esc(p?.at && p.status !== "posted" ? wallOf(new Date(p.at).getTime()) : freeSlot(net))}">${tzHint()}
           ${net === "youtube" ? (yt.connected ? `<button class="primary" data-dyt="1">${ico("cal", "sm")}${tr("x.schedule")}</button>` : `<a class="btn" href="/api/youtube/connect">${ico("play", "sm")}${tr("yt.connect")}</a>`)
             : `<button data-dplan="1">${ico("cal", "sm")}${tr("x.remind")}</button>`}
           ${p?.status === "planned" ? `<button data-unplan="${p.id}" title="${tr("x.removeplan")}">${ico("x", "sm")}</button>` : ""}</div>
-        ${net === "youtube" ? `<p class="note">${tr("x.schednote")}</p>` : ""}</div>${live ? "</details>" : ""}`;
+        ${net === "youtube" ? `<p class="note">${tr("x.schednote")}</p>` : ""}</div>`}${live ? "</details>" : ""}`;  /* 30 Nov 2026: a booked post offered Schedule again (a second booking) */
   host.innerHTML = `<div class="dscrim" data-dclose="1"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(`${NET_NAME[net] || net} · ${slug}`)}">
     <div class="dh">${netLogo(cid)}<div><b>${esc(NET_NAME[net] || net)}</b><div class="meta">${esc(spec?.note || "")}</div></div><span class="grow"></span>
       <button class="icon" data-dclose="1" title="${tr("src.close")}" aria-label="${tr("src.close")}">${ico("x", "sm")}</button></div>
@@ -406,7 +408,9 @@ function paintDrawer() {
   </aside>`;
   host.querySelector(".drawer button, .drawer a")?.focus({ preventScroll: true });
 }
-/* Networks the browser helper knows how to open even without a saved upload page. */
+/* Networks the browser helper knows how to open even without a saved upload page; on a Chrome network only where
+   Chrome posting is on (Settings › Accounts; never X: docs/network-rules.md). */
+const helperMay = (net) => HELPER_NETS.includes(net) && chanOf(net)?.chrome !== false;
 const HELPER_NETS = ["bluesky", "x", "threads", "linkedin", "tiktok", "pinterest", "facebook", "gbp", "line-voom", "line-oa"];
 const helping = new Set();
 async function drawerAct(e) {

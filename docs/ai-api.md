@@ -13,7 +13,9 @@ text-to-video), the words stay the approved words, and nothing is approved or po
 - **The cost before running.** Call `POST /api/ai/estimate` when tools are ticked; show each tool's `usd`, its
   `items[].what` (which shot, what happens), the `total`, and `refusal` when `fits` is false (disable Run then).
 - **The label reminder.** When `labelRequired` (estimate) or `aiLabel` (`/api/reel`) is true, show `aiLabelNote` beside
-  the post buttons. Voice and living photo set it; slow motion, sharpen and AI music do not (aesthetic edits).
+  the post buttons. Voice, living photo and (since 30 Nov 2026) AI music set it, as YouTube's help page lists AI generated
+  music among what to disclose (support.google.com/youtube/answer/14328491); slow motion, sharpen and added sound do not.
+  Review shows the record on each reel: "Made with AI: …" and whether YouTube's altered-content box is ticked.
   YouTube uploads set `status.containsSyntheticMedia: true` by themselves. Post text gets no AI hashtags.
 - **Approved reels are never changed.** Offer "Make an AI copy" (`options.into`, e.g. `day-1108-ai`) for them; the
   server refuses tools on an approved, scheduled or posted reel without `into` (409 `locked`). The review is fine on any reel.

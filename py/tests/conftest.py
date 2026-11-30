@@ -56,10 +56,10 @@ def _empty_novelty_ledger(monkeypatch):
 
     real = novelty.ledger
 
-    def ledger(skip=None, now=None, projects=None, bookings=None):
+    def ledger(skip=None, now=None, projects=None, bookings=None, statuses=None, rejections=None):
         if projects is None and bookings is None:
             projects, bookings = [], []
-        return real(skip=skip, now=now, projects=projects, bookings=bookings)
+        return real(skip=skip, now=now, projects=projects, bookings=bookings, statuses=statuses, rejections=rejections)
 
     monkeypatch.setattr(novelty, "ledger", ledger)
 

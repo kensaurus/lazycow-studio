@@ -360,13 +360,13 @@ function renderReview() {
     return `<article class="rvrow rvfocus panel" aria-label="${esc(reelName(r.slug))}">${video}
       <div class="rvbody"><div class="row-tight"><a href="#/reel/${esc(r.slug)}" title="${esc(r.slug)}"><b lang="ja">${esc(reelName(r.slug))}</b></a>${scoreBadge(r.slug)}<span class="meta">${tr("rv.meta", { s: r.seconds, n: r.clips, look: esc(nameOf("looks", r.look || "") || "") })}</span></div>
         ${scoreMap?.[r.slug] ? `<div class="meta">${esc(scoreTitle(scoreMap[r.slug]))}</div>` : ""}
-        ${tdWhyChip(r.slug)}
+        ${tdWhyChip(r.slug)}${paceAiHtml(ready ? m : null)}
         <div class="rvwords">${words.map((b) => `<span class="${b.kind === "hook" ? "rvhook" : ""}">${esc(b.ja.replace(/\n/g, " "))}</span>`).join("")}</div>
         <div class="rvstrip">${strip}</div>
         <div class="row-tight">${flags}</div>
         ${where && !where.ready.length ? rvNoNetHtml(r, where) : cLandsHtml(r)}</div>
       <div class="rvacts">${r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${tr("ed.st.approved")}</span>`
-          : `<button class="primary" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""}>${tr("rv.approve")}</button>`}
+          : rvWords[r.slug] ? rvWordsHtml(r.slug) : `<button class="primary" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""}>${tr("rv.approve")}</button>`}
         ${tdRejHtml(r)}
         ${isEx ? "" : `<button data-reword="${esc(r.slug)}">${ico("type", "sm")}${tr("w.reword")}</button>`}
         ${one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn" href="#/reel/${esc(r.slug)}">${ico("film", "sm")}${tr("rv.open")}</a>`}
@@ -418,7 +418,7 @@ Object.assign(I18N.ja, {
   "td_f.new": "新着", "td_f.newsince": "{d}以降の新着 {n}点", "td_f.navnew": "前回「素材」を開いてから新しく{n}点入りました",
   "td_ph.out": "{d}に投稿", "td_ph.views": "再生{n}", "td_ph.booked": "{d}に予約", "td_ph.next": "次のストーリーズ {d}", "td_ph.nonext": "予約中のストーリーズはありません",
 });
-const TD_REASONS = ["weak-hook", "wrong-clip", "repeats"];  // server/trust.mjs REJECT_REASONS, py/studio/review_actions.py REASONS
+const TD_REASONS = ["weak-hook", "wrong-clip", "repeats", "wrong-words"];  // server/trust.mjs REJECT_REASONS, py/studio/review_actions.py REASONS
 var tdRej = { slug: "", reason: "", note: "", busy: false };  // var, not let: a render can run before this line on a slow start
 var tdReasons = null;
 const tdMade = (slug) => overview?.reels?.find((r) => r.slug === slug)?.made || null;
@@ -576,12 +576,16 @@ document.addEventListener("click", async (e) => {
   revBusy = slug; renderHome(true);
   try {
     if (r?.faces && !r.consent && !r.blurFaces) await post("/api/consent", { slug: "story-" + slug });
-    await post("/api/approve", { slug: "story-" + slug });
+    await post("/api/approve", { slug: "story-" + slug, ...(ok.dataset.words ? { wordsChecked: true } : {}) });
+    delete rvWords[slug];
     // Nothing can book it (no network ready): it is approved and kept; the first time, ask where it should go (BL-132).
     const w = rvWhere();
     if (w && !w.ready.length) { if (rvNotNow()) toast(`${ico("check", "sm")} ${esc(tr("rv.done.kept", { s: reelName(slug) }))}`, 6000); else rvAsk = { slug }; }
     else toast(`${ico("check", "sm")} ${tr("rv.done", { s: esc(slug) })}`, 4000);
-  } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+  } catch (err) {
+    // Words over the wrong picture (server/trust.mjs wordsRefusal): the reel stays here with the place named and two ways on.
+    if (/wrong picture/.test(err.message)) rvWords[slug] = err.message; else toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000);
+  }
   revBusy = ""; delete revCache[slug]; if (revPlay === slug) revPlay = "";
   await loadOverview(); renderHome(true);
   if (rvAsk) requestAnimationFrame(() => { const a = document.querySelector("#home .rv-ask"); a?.scrollIntoView({ block: "start", behavior: moCalm() ? "auto" : "smooth" }); a?.focus({ preventScroll: true }); });

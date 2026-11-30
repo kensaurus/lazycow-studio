@@ -191,6 +191,7 @@ li.ok .bar i { background:var(--g); } li.bad .bar i { background:var(--p); width
   <div class="sum" id="sum" hidden></div>
   <ul id="list"></ul>
   <p class="en">送った写真・動画は、{USE_JA}に使わせていただくことがあります。 Sent photos and videos may be used in {USE_EN}.</p>
+  <p class="en" id="consent">写っている人の了承を得た写真・動画だけを送ってください。 Only send photos and videos of people who agreed to be in them.</p>
 </main><script src="app.js"></script></body></html>`;
 
 const APP = `"use strict";

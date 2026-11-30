@@ -46,11 +46,13 @@ def test_reject_keeps_reason_and_counts_it():
     assert row["status"] == "rejected" and row["notes"] == "the opening says nothing"
     r = reasons(30)
     assert r["total"] == 3
-    assert r["by"] == {"weak-hook": 1, "wrong-clip": 1, "repeats": 0, "note": 1}
+    assert r["by"] == {"weak-hook": 1, "wrong-clip": 1, "repeats": 0, "wrong-words": 0, "note": 1}
     assert r["looks"] == {"film": 1, "iris": 1}
     assert [x["slug"] for x in r["recent"]][0] == "unit-rej-c"  # newest first
     assert reasons(60)["by"]["repeats"] == 1
-    assert set(REASONS) == {"weak-hook", "wrong-clip", "repeats"}
+    assert set(REASONS) == {"weak-hook", "wrong-clip", "repeats", "wrong-words"}
+    reject("unit-rej-b", "", "wrong-words")  # 30 Nov 2026: the words do not fit the picture
+    assert reasons(30)["by"]["wrong-words"] == 1
 
 
 def test_reject_refuses_an_unknown_reason():

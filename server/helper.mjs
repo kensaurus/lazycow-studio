@@ -516,6 +516,13 @@ export function audienceTime(at) {
   const off = m[6] === "Z" ? "+00:00" : m[6];
   return `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]} ${off === "+09:00" ? "JST" : `UTC${off}`}`;
 }
+/** One clock in a message (30 Nov 2026: "on this computer's clock (… for your audience)" put two clocks in one sentence):
+    the audience's time, and how the site shows it only when this computer's clock differs. */
+export function onSite(at, shown) {
+  const m = AT_RX.exec(String(at)), here = -new Date(Date.parse(String(at))).getTimezoneOffset();
+  const off = m ? (m[6] === "Z" ? 0 : Math.sign(+`${m[6][0]}1`) * (+m[6].slice(1, 3) * 60 + +m[6].slice(4, 6))) : here;
+  return off === here ? audienceTime(at) : `${audienceTime(at)} (the site shows ${shown}, this computer's clock)`;
+}
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -698,8 +705,13 @@ export const clipOverlap = (a, b) => {
   for (const c of a) if (b.has(c)) both++;
   return both / (a.size + b.size - both);
 };
+/* PER_WEEK (30 Nov 2026, an outside review with Buffer's data: three to five posts a week per network; the studio was
+   booking two a day on five networks): a network takes at most this many posts in a week (Monday to Sunday in the
+   audience's zone), bookings already made included. perWeek: a number for every network, or {net: n}. */
+export const PER_WEEK = 5;
+const weekOf = (day) => { const t = Date.parse(`${day}T00:00:00Z`); return new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * 86400e3).toISOString().slice(0, 10); };
 export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start, days = 7, timeZone = "Asia/Tokyo", now = Date.now(), limits = MAX_DAYS_AHEAD,
-  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {} }) {
+  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {}, perWeek = Infinity }) {
   // limits: days ahead per network; the Chrome networks by default, more (Facebook, Bluesky, YouTube) from server/autoplan.mjs.
   const nets = networks.filter((n) => n in limits);
   // Networks where explainers have their own slot beside the day's reel (EXPLAINER_GAP above); exOn: day -> its explainer.
@@ -743,12 +755,18 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
     const d = dayIn(r.at, timeZone);
     add(heads[r.network], d, headlineBy.get(r.slug) ?? `#${r.slug}`); add(slugsOn[r.network], d, r.slug); add(hmsOn[r.network], d, hmIn(r.at));
   }
+  const weekCap = (net) => Math.max(1, Math.floor(Number(typeof perWeek === "object" && perWeek ? perWeek[net] ?? PER_WEEK : perWeek) || PER_WEEK));
+  // Posts in the week: the bookings already made and the ones this plan adds, each once (an explainer in its own slot too).
+  const inWeek = (net, day) => { const w = weekOf(day);
+    return posts.filter((r) => r.network === net && held(r) && weekOf(dayIn(r.at, timeZone)) === w).length + plan.filter((p) => p.network === net && weekOf(p.day) === w).length; };
+  const full = (net, day) => Number.isFinite(weekCap(net)) && inWeek(net, day) >= weekCap(net);
   const several = (day, net) => {
     const n = perNet(net), headOf = (r) => String(r.headline || "").trim(), scoreOf = (r) => (Number.isFinite(r.score) ? r.score : -1);
     const times = [...new Set([slots[net]?.usual, ...(slots[net]?.others || []), "12:00", "19:00", "21:30"].filter(Boolean))].slice(0, n).sort();
     const gap = Math.ceil((THEME_DAYS[net] ?? themeDays) / n);
     for (const hm of times) {
       if ((heads[net].get(day) || []).length >= n) break;
+      if (full(net, day)) { skipped.push({ day, network: net, why: `${NAMES[net] || net} has ${weekCap(net)} posts this week (${weekCap(net)} a week at most)` }); break; }
       if ((hmsOn[net].get(day) || []).includes(hm)) continue;
       const at = zonedIso(day, hm, timeZone), t = Date.parse(at);
       if (t < now + 15 * 60e3) { skipped.push({ day, network: net, why: "already past" }); continue; }
@@ -774,7 +792,7 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
   /* The explainer slot (ownSlot networks): one explainer no closer than EXPLAINER_GAP + 1 days to the last, at
      explainerHour, whatever the reel slot does that day. Past or too far ahead: the reel slot already says so. */
   const bookExplainer = (day, net) => {
-    if ([...exOn[net].keys()].some((d) => dayGap(d, day) <= EXPLAINER_GAP)) return;
+    if ([...exOn[net].keys()].some((d) => dayGap(d, day) <= EXPLAINER_GAP) || full(net, day)) return;
     const at = zonedIso(day, explainerHour(slots[net]), timeZone), t = Date.parse(at);
     if (t < now + 15 * 60e3 || t > now + limits[net] * 86400e3) return;
     const scoreOf = (r) => (Number.isFinite(r.score) ? r.score : -1);
@@ -813,6 +831,7 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       if (t < now + 15 * 60e3) { skipped.push({ day, network: net, why: "already past" }); continue; }
       if (t > now + limits[net] * 86400e3) { skipped.push({ day, network: net, why: `too far ahead for ${net}` }); continue; }
       if (days_[net].has(day)) { skipped.push({ day, network: net, why: "already has a post that day" }); continue; }
+      if (full(net, day)) { skipped.push({ day, network: net, why: `${NAMES[net] || net} has ${weekCap(net)} posts this week (${weekCap(net)} a week at most)` }); continue; }
       if (GAP[net] && [...days_[net].keys()].some((d) => apart(d, day) < GAP[net])) {
         skipped.push({ day, network: net, why: `${NAMES[net] || net} posts every ${GAP[net] === 2 ? "other day" : `${GAP[net]} days`}` }); continue;
       }
@@ -1006,7 +1025,7 @@ async function scheduleX(page, { file, text, at, timeZone, rehearse, step }) {
   const proofUrl = "https://x.com/compose/post/unsent/scheduled";
   await page.goto(proofUrl, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
   const seen = firstLine ? await until(() => shows(page, firstLine.slice(0, 12)), 15000) : false;
-  return { state: "scheduled", message: `X: scheduled for ${want.replace("Will send on ", "")} on this computer's clock (${audienceTime(at)} for your audience).`, proof: { url: proofUrl, shown: want, seen } };
+  return { state: "scheduled", message: `X: scheduled for ${onSite(at, want.replace("Will send on ", ""))}.`, proof: { url: proofUrl, shown: want, seen } };
 }
 
 /* ---------- TikTok: https://www.tiktok.com/tiktokstudio/upload (Japanese UI) ---------- */
@@ -1156,7 +1175,7 @@ async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }
   }, 3 * 60e3, 1500);
   step("checking TikTok took it", 7);
   if (!done) return fail("TikTok: 投稿予約する was pressed but TikTok did not move on to its content list, so it may not have been scheduled. Check the helper window before trying again.");
-  return { state: "scheduled", message: `TikTok: scheduled for ${want.date} ${want.time} on this computer's clock (${audienceTime(at)} for your audience).`, proof: { url: "https://www.tiktok.com/tiktokstudio/content", shown: `${want.date} ${want.time}`, seen: true } };
+  return { state: "scheduled", message: `TikTok: scheduled for ${onSite(at, (want.date) + " " + (want.time))}.`, proof: { url: "https://www.tiktok.com/tiktokstudio/content", shown: `${want.date} ${want.time}`, seen: true } };
 }
 
 /* ---------- Google Maps (Business Profile): business.google.com/posts/l/<location id> ---------- */
@@ -1306,6 +1325,21 @@ async function scheduleGbp(page, { home, file, text, at, extra, rehearse, step }
 }
 
 
+/** When an X post was made (ms), from its id: X ids carry their time (the top bits count ms since 4 Nov 2010
+    01:42:54.657 UTC). null for anything that is not an id. */
+export function xIdTime(id) {
+  if (!/^\d{10,20}$/.test(String(id || ""))) return null;
+  return Number((BigInt(id) >> 22n) + 1288834974657n);
+}
+
+/** The signed-in X account from the profile link's href ("/name") or, failing that, the account button's text
+    ("Name\n@name"); null when neither names one. */
+export function xHandle(href, switcherText = "") {
+  const fromHref = /^\/?([A-Za-z0-9_]{1,15})$/.exec(String(href || "").trim())?.[1];
+  if (fromHref) return fromHref;
+  return /@([A-Za-z0-9_]{1,15})\b/.exec(String(switcherText || ""))?.[1] || null;
+}
+
 /** LINE's message page: the positions among input[type=radio] of "send to all friends" (すべての友だち) and of "send at
     a set time" (the other choice in 今すぐ配信's group), found by their labels; -1 when not there. Runs in the page
     (page.evaluate), so it takes the document and uses nothing from outside. */
@@ -1371,7 +1405,7 @@ async function scheduleLine(page, { home, file, text, at, timeZone, rehearse, st
     await shot("check");
     return fail(`LINE shows ${scheduled ? "a scheduled send" : "send now"} ${shownDate} ${shownTime}${everyone ? "" : ", not to all friends"}${bodyOk ? "" : ", a different text"}${videoOk ? "" : ", no video"}, not ${date} ${time} to all friends, so nothing was sent. The window stays open.`);
   }
-  if (rehearse) return { state: "rehearsed", message: `LINE: ready to send to all friends at ${date} ${time} on this computer's clock (${audienceTime(at)} for your audience). Rehearsal: 配信 was not pressed.`, proof: { shown: `${date} ${time}` } };
+  if (rehearse) return { state: "rehearsed", message: `LINE: ready to send to all friends at ${onSite(at, (date) + " " + (time))}. Rehearsal: 配信 was not pressed.`, proof: { shown: `${date} ${time}` } };
   step("pressing 配信", 6);
   // Never send now by mistake: the scheduled-send option must still be on, with the checked time, right before the press.
   const stillScheduled = await radios.nth(which.later).isChecked().catch(() => false)
@@ -1406,7 +1440,7 @@ async function scheduleLine(page, { home, file, text, at, timeZone, rehearse, st
   await sleep(3000);
   const listText = await pageText(page);
   const seen = /予約/.test(listText) && listText.includes(time);
-  return { state: "scheduled", message: `LINE: scheduled to all friends for ${date} ${time} on this computer's clock (${audienceTime(at)} for your audience)${seen ? "; the message list shows it" : ""}.`, proof: { url: page.url(), shown: `${date} ${time}`, seen } };
+  return { state: "scheduled", message: `LINE: scheduled to all friends for ${onSite(at, (date) + " " + (time))}${seen ? "; the message list shows it" : ""}.`, proof: { url: page.url(), shown: `${date} ${time}`, seen } };
 }
 /* After a scheduling run the helper closes the page it opened (nothing is left open in your Chrome); a failed or
    rehearsed run first saves a picture of it to STUDIO_HOME/helper-shots/<network>-<state>.png. */
@@ -1526,14 +1560,14 @@ async function scheduleLinkedIn(page, { file, text, at, extra, timeZone, rehears
     // Leave nothing behind: close the box and discard it (a kept draft would block the next run).
     await liDialog(page).getByRole("button", { name: /^(Dismiss|閉じる)$/ }).first().click().catch(() => {});
     await page.getByRole("button", { name: /^(Discard|破棄)$/ }).first().click({ timeout: 5000 }).catch(() => {});
-    return { state: "rehearsed", message: `LinkedIn: ready to schedule on the company page for ${want} on this computer's clock (${audienceTime(at)} for your audience). Rehearsal: Schedule was not pressed.`, proof: { shown: want } };
+    return { state: "rehearsed", message: `LinkedIn: ready to schedule on the company page for ${onSite(at, want)}. Rehearsal: Schedule was not pressed.`, proof: { shown: want } };
   }
   step("pressing Schedule", 6);
   await btn.click();
   const gone = await until(async () => !(await liDialog(page).isVisible().catch(() => false)), 90000);
   if (!gone) return fail("LinkedIn: Schedule was pressed but the post box is still open, so it may not have been scheduled. Check the window before trying again.");
   step("checking", 7);
-  return { state: "scheduled", message: `LinkedIn: scheduled on the company page for ${want} on this computer's clock (${audienceTime(at)} for your audience).`, proof: { url: page.url(), shown: want } };
+  return { state: "scheduled", message: `LinkedIn: scheduled on the company page for ${onSite(at, want)}.`, proof: { url: page.url(), shown: want } };
 }
 /* ---------- Pinterest: https://www.pinterest.com/pin-creation-tool/ ----------
    Only a business account has "Publish at a later date" (24 Nov 2026: the owner's personal account had none; the
@@ -1648,7 +1682,7 @@ async function schedulePinterest(page, { file, text, at, extra, timeZone, rehear
   if (!/^(Schedule|予約|予約する)$/.test(label)) return fail(`Pinterest's button says "${label || "nothing"}", not "Schedule", so it was not pressed (it might publish now). The window stays open.`);
   if (rehearse) {
     await pinDeleteDraft(page);
-    return { state: "rehearsed", message: `Pinterest: ready to schedule on "${board}" for ${L.date} ${L.time} on this computer's clock (${audienceTime(at)} for your audience). Rehearsal: Schedule was not pressed, the draft was deleted.`, proof: { shown: `${L.date} ${L.time}`, board } };
+    return { state: "rehearsed", message: `Pinterest: ready to schedule on "${board}" for ${onSite(at, (L.date) + " " + (L.time))}. Rehearsal: Schedule was not pressed, the draft was deleted.`, proof: { shown: `${L.date} ${L.time}`, board } };
   }
   // 24 Nov 2026: a video Pin cannot be scheduled while "This video is still being processed" shows (often 20+ minutes
   // after the upload), and Schedule opens a confirm box ("Schedule for 25 Nov at 20:00 … Cancel / Schedule") whose
@@ -1673,7 +1707,7 @@ async function schedulePinterest(page, { file, text, at, extra, timeZone, rehear
   const done = await until(async () => (await draftCount()) < before, 90000, 1500);
   if (!done) return fail(`Pinterest: the time was confirmed ("${said.slice(0, 60)}") but the draft is still there, so it was not scheduled. Check the window before trying again.`);
   step("checking", 7);
-  return { state: "scheduled", message: `Pinterest: scheduled on "${board}" for ${L.date} ${L.time} on this computer's clock (${audienceTime(at)} for your audience).`, proof: { url: page.url(), shown: `${L.date} ${L.time}`, board } };
+  return { state: "scheduled", message: `Pinterest: scheduled on "${board}" for ${onSite(at, (L.date) + " " + (L.time))}.`, proof: { url: page.url(), shown: `${L.date} ${L.time}`, board } };
 }
 
 const SCHEDULE_URL = { pinterest: "https://www.pinterest.com/pin-creation-tool/", x: "https://x.com/compose/post", tiktok: "https://www.tiktok.com/tiktokstudio/upload", "line-oa": "https://manager.line.biz/", linkedin: "https://www.linkedin.com/feed/" };
@@ -2006,15 +2040,23 @@ async function readX(page, items) {
   const findHandle = async () => {
     if (handle) return handle;
     await page.goto("https://x.com/home", { waitUntil: "domcontentloaded", timeout: 45000 });
-    await sleep(3000);
-    const href = await page.locator('[data-testid="AppTabBar_Profile_Link"]').first().getAttribute("href").catch(() => null);
-    handle = href ? href.replace(/^\//, "") : null;
+    // Wait for the side bar instead of a fixed 3 s, and fall back to the account button's "@name". 30 Nov: X dropped
+    // the side bar's data-testid names, so the profile link is also found by its label (English UI, as xLabel).
+    const link = page.locator('[data-testid="AppTabBar_Profile_Link"], nav a[aria-label="Profile"]').first();
+    const switcher = page.locator('[data-testid="SideNav_AccountSwitcher_Button"]').first();
+    await link.or(switcher).first().waitFor({ timeout: 20000 }).catch(() => {});
+    const href = await link.getAttribute("href", { timeout: 2000 }).catch(() => null);
+    handle = xHandle(href, await switcher.innerText({ timeout: 2000 }).catch(() => ""));
     return handle;
   };
+  // 30 Nov: X dropped <time> and data-testid from posts. The post's own link is "/name/status/<id>" (its text is the
+  // date), its words sit in a div[lang], and the time comes from the id (xIdTime) when there is no <time>.
   const articles = () => page.evaluate(() => [...document.querySelectorAll("article")].map((a) => {
-    const link = [...a.querySelectorAll('a[href*="/status/"]')].find((l) => l.querySelector("time"));
+    const links = [...a.querySelectorAll('a[href*="/status/"]')];
+    const link = links.find((l) => l.querySelector("time")) || links.find((l) => /^\/[^/]+\/status\/\d+$/.test(l.getAttribute("href") || ""));
     return { href: link?.getAttribute("href") || "", time: link?.querySelector("time")?.getAttribute("datetime") || "",
-      text: a.querySelector('[data-testid="tweetText"]')?.innerText || "", label: a.querySelector('[role="group"][aria-label]')?.getAttribute("aria-label") || "" };
+      text: a.querySelector('[data-testid="tweetText"]')?.innerText || a.querySelector("div[lang]")?.innerText || "",
+      label: a.querySelector('[role="group"][aria-label]')?.getAttribute("aria-label") || "" };
   }));
   for (const it of items) {
     try {
@@ -2033,7 +2075,8 @@ async function readX(page, items) {
         let seen = new Map();
         for (let i = 0; i < 6 && !hit; i++) {
           for (const a of await articles()) if (a.href.startsWith(`/${h}/status/`)) seen.set(a.href, a);
-          const cands = [...seen.values()].map((a) => ({ id: /\/status\/(\d+)/.exec(a.href)?.[1], time: Date.parse(a.time) || null, text: a.text, a }));
+          const cands = [...seen.values()].map((a) => { const id = /\/status\/(\d+)/.exec(a.href)?.[1];
+            return { id, time: Date.parse(a.time) || xIdTime(id), text: a.text, a }; });
           const m = matchPost(cands, { at: it.at, text: it.hint });
           if (m) hit = { id: m.id, href: m.a.href, label: m.a.label };
           else await scrollSome(page, 1);
@@ -2090,14 +2133,44 @@ async function readFromData(page, network, listUrl, items, { perPostUrl } = {}) 
 export function pinIdOf(it) {
   return /\/pin\/(\d+)/.exec(it?.url || "")?.[1] || (/^\d{6,}$/.test(String(it?.remote_id || "")) ? String(it.remote_id) : null);
 }
-async function readPinterest(page, items) {
+/** The pin on the account's own page whose title is this post's: {id, title} list, the post's first line (Pinterest's
+    "TITLE: " prefix allowed). Spaces are ignored and the first 40 letters must match (30 Nov: two titles shared their first 20); more than one match is no match
+    (two reels can share an opening). Pure, for tests. */
+export function pinByTitle(pins, hint) {
+  const norm = (s) => String(s || "").replace(/^TITLE:\s*/i, "").replace(/\s+/g, "");
+  const want = norm(hint).slice(0, 40);
+  if (want.length < 8) return null;
+  const hits = (pins || []).filter((p) => norm(p.title).startsWith(want));
+  return hits.length === 1 ? hits[0].id : null;
+}
+async function readPinterest(page, items, account = "") {
   const out = [];
+  // A pin booked in Pinterest's own scheduler has no link in the log: find it on the account's created pins by title
+  // (30 Nov: five pins out for days showed "cannot be checked"). The page is read once per run.
+  let profile = null;
+  const profilePins = async () => {
+    if (profile) return profile;
+    profile = [];
+    const name = String(account || "").replace(/^@/, "").trim();
+    if (!/^[A-Za-z0-9_.-]{1,40}$/.test(name)) return profile;
+    await page.goto(`https://www.pinterest.com/${name}/_created/`, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
+    await sleep(4000);
+    const seen = new Map();
+    for (let i = 0; i < 4; i++) {
+      const got = await page.evaluate(() => [...document.querySelectorAll('a[href*="/pin/"][aria-label]')].map((a) => ({
+        id: /\/pin\/(\d+)\/?$/.exec((a.getAttribute("href") || "").split("?")[0])?.[1] || "", title: (a.getAttribute("aria-label") || "").replace(/\s*Pin page$/, "") }))).catch(() => []);
+      for (const p of got) if (p.id && p.title && !/stats details/i.test(p.title)) seen.set(p.id, p);
+      await scrollSome(page, 1);
+    }
+    profile = [...seen.values()];
+    return profile;
+  };
   for (const it of items) {
-    const id = pinIdOf(it);
-    // No pin link (a pin booked in Pinterest's own scheduler has none until it goes out): the helper cannot look, which
-    // says nothing about whether it is out. "unreadable", not "missing": 25-26 Nov two pins turned red 6 hours after
-    // their time only because the log had no link (Needs you › Posts that did not go out).
-    if (!id) { out.push({ ...it, state: "unreadable", message: "Pinterest: the posting log has no pin link for this post, so it cannot be checked. Add the pin's address (Posting › the post › It's out) so it can be read." }); continue; }
+    let id = pinIdOf(it);
+    if (!id && it.hint) id = pinByTitle(await profilePins(), it.hint);
+    // Still no pin: the helper cannot look, which says nothing about whether it is out. "unreadable", not "missing":
+    // 25-26 Nov two pins turned red 6 hours after their time only because the log had no link.
+    if (!id) { out.push({ ...it, state: "unreadable", message: "Pinterest: the posting log has no pin link for this post and no pin on the account's page has its title, so it cannot be checked. Add the pin's address (Posting › the post › It's out) so it can be read." }); continue; }
     try {
       const url = `https://www.pinterest.com/pin/${id}/`;
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
@@ -2164,7 +2237,7 @@ const PERF_POST = {
 /** Read the numbers of these log entries off their networks' own pages, in your Chrome. Read only.
     items: [{post_id, network, at, url, remote_id, hint (the post's first line)}].
     Returns [{...item, state: "read"|"missing"|"signin"|"failed", numbers?, page?, remote_id?, message?}]. */
-export async function readPerf({ home, items, onStep = () => {} }) {
+export async function readPerf({ home, items, accounts = {}, onStep = () => {} }) {
   if (!ctx && wantsExtension()) { try { onStep("waiting for you to press \"Allow & select\" in the Chrome window titled \"Welcome\"", 0, 1); } catch { /* progress only */ } }
   const c = await context(home);
   const out = [];
@@ -2180,7 +2253,7 @@ export async function readPerf({ home, items, onStep = () => {} }) {
         if (live[net] === false) { out.push(...mine.map((it) => ({ ...it, state: "signin", message: `Sign in to ${NAMES[net] || net} ${where()}, then read again.` }))); continue; }
       }
       if (net === "x") out.push(...(await readX(page, mine)));
-      else if (net === "pinterest") out.push(...(await readPinterest(page, mine)));
+      else if (net === "pinterest") out.push(...(await readPinterest(page, mine, accounts.pinterest)));
       else if (net === "line-oa") out.push(...(await readLine(page, mine, home)));
       else if (net === "gbp") out.push(...(await readGbp(page, mine)));
       else {

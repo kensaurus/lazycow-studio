@@ -88,7 +88,8 @@ def test_the_registry_is_valid_and_every_key_name_is_in_env_example():
 def test_capabilities_are_closed_never_text_to_video_and_label_rules_belong_to_capabilities():
     reg = registry.load()
     assert tuple(reg["capabilities"]) == registry.CAPABILITIES
-    assert {c: v["labelRequired"] for c, v in reg["capabilities"].items() if v["labelRequired"]} == {"voice": True, "img2video": True}
+    # 30 Nov 2026: music too (YouTube lists AI generated music among what to disclose)
+    assert {c: v["labelRequired"] for c, v in reg["capabilities"].items() if v["labelRequired"]} == {"voice": True, "music": True, "img2video": True}
     for pid, p in reg["providers"].items():
         assert "labelRequired" not in p
         for mid, m in p["models"].items():
@@ -124,7 +125,7 @@ def test_phase_0_constants_come_from_the_registry_with_todays_fal_tools():
         "review": ("openrouter", "google/gemini-3.8-flash", False),
         "slowmo": ("fal", "fal-ai/rife/video", False),
         "sharpen": ("fal", "topaz/upscale/video/precision", False),  # fal no longer lists fal-ai/topaz/upscale/video
-        "music": ("fal", "fal-ai/stable-audio-25/text-to-audio", False),
+        "music": ("fal", "fal-ai/stable-audio-25/text-to-audio", True),  # 30 Nov 2026: AI music needs the label
         "voice": ("fal", "fal-ai/minimax/speech-02-hd", True),
         "living": ("fal", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video", True),
         "foley": ("fal", "fal-ai/mmaudio-v2", False),

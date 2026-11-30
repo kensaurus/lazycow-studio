@@ -309,9 +309,11 @@ function paintWizard() {
   /* The window is a 1997 InstallShield wizard (the owner, 16 Nov: "fun and retro, like the 90s exe style ... dense
      information"): a title bar, every step listed down the left with its state, a block progress bar, and bevelled
      < Back / Next > buttons. Same steps and data-wz* hooks as before; only the frame changed. */
-  const done = steps.filter((x) => x.ok).length, pct = Math.round(100 * done / Math.max(1, n));
+  // 30 Nov 2026: the bar counts the essential steps only, the same count as the header chip (essentialSteps): counting
+  // the optional ones too read "5 of 8" on one step and "8 of 8" on the next.
+  const ess = steps.filter((x) => !x.optional), done = ess.filter((x) => x.ok).length, en = ess.length, pct = Math.round(100 * done / Math.max(1, en));
   const side = [{ label: tr("wz.langstep"), ok: i > 0 || !!localStorage.getItem("lc.wz.lang"), k: 0 },
-    ...steps.map((x, k) => ({ label: tr(x.key), ok: x.ok, k: k + 1 })), { label: tr("wz.finish"), ok: done === n, k: n + 1 }];
+    ...steps.map((x, k) => ({ label: tr(x.key), ok: x.ok, k: k + 1 })), { label: tr("wz.finish"), ok: done === en, k: n + 1 }];
   host.innerHTML = `<div class="dscrim" data-wzx="1"></div><div class="wzbox w9x" role="dialog" aria-modal="true" aria-label="${esc(tr("wz.title"))}">
     <div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${tr("wz.title")}</b><span class="grow"></span>
       <button class="w9btn w9x-close" data-wzx="1" aria-label="${esc(tr("wz.close"))}" title="${esc(tr("wz.close"))}">×</button></div>
@@ -322,8 +324,8 @@ function paintWizard() {
       </aside>
       <div class="w9body wzbody">${inner}</div>
     </div>
-    <div class="w9prog"><span>${tr("wz.ready", { d: done, n })}</span>
-      <div class="w9bar" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${done}" aria-label="${esc(tr("wz.ready", { d: done, n }))}"><i style="width:${pct}%"></i></div><b>${pct}%</b></div>
+    <div class="w9prog"><span>${tr("wz.ready", { d: done, n: en })}</span>
+      <div class="w9bar" role="progressbar" aria-valuemin="0" aria-valuemax="${en}" aria-valuenow="${done}" aria-label="${esc(tr("wz.ready", { d: done, n: en }))}"><i style="width:${pct}%"></i></div><b>${pct}%</b></div>
     <div class="w9foot wzfoot"><span class="w9ver">${esc(tr("wz.setup"))}${about?.version ? ` v${esc(about.version)}` : ""}</span><span class="grow"></span>
       <button class="w9btn" data-wzmove="-1" ${i > 0 ? "" : "disabled"}>&lt; ${tr("wz.back")}</button>
       ${i <= n ? `<button class="w9btn def" data-wzmove="1">${i === 0 || steps[i - 1]?.ok ? tr("wz.next") : tr("wz.skip")} &gt;</button>` : ""}
@@ -384,7 +386,7 @@ function palOpen(mode = "all", q = "") {
       placeholder="${esc(mode === "help" ? tr("pal.helpph") : tr("pal.ph"))}" value="${esc(q)}" aria-label="${esc(title)}"><kbd>Esc</kbd></div>
     <div class="paltabs" role="tablist">${[["all", "search", tr("pal.tab.all")], ["help", "info", tr("pal.tab.help")], ["start", "list", tr("setup.title")], ["keys", "list", tr("pal.keys")]].map(([m, i, l]) => `<button role="tab" aria-selected="${m === mode}" class="${m === mode ? "on" : ""}" data-palmode="${m}">${ico(i, "sm")}${esc(l)}</button>`).join("")}</div>
     <ul id="palList" role="listbox" aria-label="${esc(title)}"></ul>
-    <div class="palfoot meta"><span><kbd>↑</kbd><kbd>↓</kbd> ${tr("pal.f.move")}</span><span><kbd>Enter</kbd> ${tr("pal.f.go")}</span><span><kbd>Ctrl</kbd><kbd>K</kbd> ${tr("pal.f.anywhere")}</span><span class="grow"></span><span>${tr("pal.f.tip")}</span></div></div>`;
+    <div class="palfoot meta"><span><kbd>↑</kbd><kbd>↓</kbd> ${tr("pal.f.move")}</span><span><kbd>Enter</kbd> ${tr("pal.f.go")}</span><span><kbd>Ctrl</kbd><kbd>K</kbd> ${tr("pal.f.anywhere")}</span><span class="grow"></span><span>${tr("pal.f.tip")}</span><button type="button" class="linkbtn" data-palabout="1">${ico("info", "sm")}${tr("foot.about")}</button></div></div>`;
   palPaint();
   const inp = $("#palQ"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
 }
@@ -452,7 +454,7 @@ document.addEventListener("keydown", (e) => {
     if (q[i] !== revFocus) { revFocus = q[i]; revPlay = ""; renderHome(true); }
     return;
   }
-  if (k === "a") cur.querySelector("[data-revok]")?.click();
+  if (k === "a") cur.querySelector("[data-revok]:not([data-words])")?.click();
   else if (k === "n") cur.querySelector("[data-reword]")?.click();
   else if (k === "r") cur.querySelector("[data-tdrej]")?.click();  // Track D: Reject with a reason
   else if (k === " ") { const v = cur.querySelector("video"); if (v) v.paused ? v.play().catch(() => {}) : v.pause(); else cur.querySelector("[data-revplay]")?.click(); }

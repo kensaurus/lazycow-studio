@@ -252,7 +252,7 @@ def test_clips_over_the_cap_still_keep_the_photo_rule(monkeypatch):
     of 9, which reels.check_reel refused to render (video is the main track: at most 30 %)."""
     import studio.assemble as A
     from studio import novelty
-    monkeypatch.setattr(novelty.Ledger, "booked_near", lambda self, *a, **k: 99)  # every clip is over the cap
+    monkeypatch.setattr(novelty.Ledger, "capped", lambda self, *a, **k: True)  # every clip is over the cap
     rows = {f"slot {k}": [{"id": f"p{k}.jpg", "file": f"p{k}.jpg", "path": f"C:/media/p{k}.jpg", "kind": "photo", "duration": None,
                            "captured": None, "match": 0.4, "usedIn": [], "top": [], "season": None, "tod": "day", "aesthetic": None},
                           {"id": f"v{k}.mp4", "file": f"v{k}.mp4", "path": f"C:/media/v{k}.mp4", "kind": "video", "duration": 12.0,
