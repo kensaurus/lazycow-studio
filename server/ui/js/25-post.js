@@ -147,3 +147,72 @@ Object.assign(I18N.ja, {
    every paid call (reviews, words, moving photos, music). */
 Object.assign(I18N.en, { "key.alltime": "AI tools on reels so far (what this limit counts)", "d_cm.title": "Every paid AI call this month" });
 Object.assign(I18N.ja, { "key.alltime": "リール用AIツールの累計（この上限が数える分）", "d_cm.title": "今月の有料AIすべて" });
+/* Posting health (BL-216, 30 Nov 2026 review: "Runs by itself" is true only with the computer on): one line on Posting.
+   Posts the studio sends itself (queued) need this computer on and the studio running at their time; YouTube and the
+   networks that hold their own schedule do not. Amber when a post failed or went missing in the last 7 days. */
+function p30Health() {
+  if (!postsLoaded) return "";
+  const now = Date.now(), week = now + 7 * 864e5, back = now - 7 * 864e5;
+  const mine = postsLog.filter((p) => p.status === "queued" && p.network !== "all" && p.at && Date.parse(p.at) > now && Date.parse(p.at) < week)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const bad = postsLog.filter((p) => ["failed", "missing"].includes(p.status) && p.at && Date.parse(p.at) > back && Date.parse(p.at) < now).length;
+  const parts = [];
+  if (mine.length) parts.push(tr("p30_ph.here", { n: mine.length, t: whenText(mine[0].at) }));
+  if (bad) parts.push(tr("p30_ph.bad", { n: bad }));
+  const line = parts.length ? parts.join(" ") : tr("p30_ph.ok");
+  return `<p class="note p30-health ${bad ? "warn" : "ok"}" role="status">${ico(bad ? "alert" : "check", "sm")} ${esc(line)}</p>`;
+}
+Object.assign(I18N.en, {
+  "p30_ph.here": "{n} posts in the next 7 days go out from this computer (the next {t}): keep it on with the studio running then; late ones are sent when it is back.",
+  "p30_ph.bad": "{n} posts failed or went missing in the last 7 days: see What needs you.",
+  "p30_ph.ok": "Every booked post has its way out; the networks that hold their own schedule post even with this computer off.",
+  "p30_ph.drawer": "This computer sends it {t}: keep it on with the studio running then.",
+});
+Object.assign(I18N.ja, {
+  "p30_ph.here": "この7日で{n}件はこのPCから送ります（次は{t}）。その時刻にPCとスタジオを起動しておいてください。遅れた分は再開時に送ります。",
+  "p30_ph.bad": "この7日で{n}件が失敗または未確認です。「対応が必要」を見てください。",
+  "p30_ph.ok": "予約はすべて送り先があります。予約を相手側で持つSNSは、PCが止まっていても投稿されます。",
+  "p30_ph.drawer": "このPCが{t}に送ります。その時刻にPCとスタジオを起動しておいてください。",
+});
+Object.assign(I18N.en, { "p30_fh.more": "The runway, cameras and where it was filmed" });
+Object.assign(I18N.ja, { "p30_fh.more": "素材の残り・カメラ・撮影場所" });
+/* BL-210 (30 Nov 2026): on a phone the checks and Runs by itself under the schedule fold (1,201 px of a 3,078 px page);
+   a desktop keeps them open. Jump links still reach them: a hash jump opens the fold (p30Open). */
+function p30Fold(inner, n) {
+  const phone = matchMedia("(max-width: 700px)").matches;
+  return `<details class="p30-fold" ${phone ? "" : "open"}><summary>${esc(tr(n ? "p30_ps.look" : "p30_ps.auto", { n }))}</summary>${inner}</details>`;
+}
+document.addEventListener("click", (e) => { const a = e.target.closest?.("[data-wnjump]"); if (a) setTimeout(() => document.querySelectorAll(".p30-fold").forEach((d) => { d.open = true; }), 300); });
+Object.assign(I18N.en, { "p30_ps.look": "Before these go out: {n} to look at, and Runs by itself", "p30_ps.auto": "Runs by itself" });
+Object.assign(I18N.ja, { "p30_ps.look": "投稿の前に：確認{n}件と自動で動くこと", "p30_ps.auto": "自動で動くこと" });
+Object.assign(I18N.en, { "p30_sc.short": "AI score: not predictive yet",
+  "p30_sc.untrusted": "The AI review's score has not gone with views here (rank correlation {r}; it counts from 0.3), so no number is shown. Its notes on words and picture still apply." });
+Object.assign(I18N.ja, { "p30_sc.short": "AIスコア：まだ当てになりません",
+  "p30_sc.untrusted": "AIレビューのスコアは、ここでは再生数と連動していません（順位相関 {r}、0.3 から使います）。そのため数字は出しません。言葉と映像についての指摘は有効です。" });
+/* BL-218 (30 Nov 2026): counts named for what they count (docs/user-guide.md › What each count counts). */
+Object.assign(I18N.en, { "home.sum": "{n} reels and videos · {f} files filmed here", "uix.netsn": "{n} channels switched on (Stories count on their own)", "am.hub": "{n} networks with a way out" });
+Object.assign(I18N.ja, { "home.sum": "リールと動画{n}本・現地で撮ったファイル{f}点", "uix.netsn": "オンのチャンネル{n}（ストーリーズは別に数えます）", "am.hub": "投稿先のあるSNS {n}" });
+/* Send to my phone (BL-239): the reel's file and words on a page a phone on the same Wi-Fi opens by QR
+   (server/pickup.mjs, closed after 30 minutes). Shown in the post drawer for an approved reel. */
+var p30Pick = null;  // {slug, net, url, until} | {slug, net, error}
+function p30PickHtml(slug, net) {
+  const p = p30Pick && p30Pick.slug === slug && p30Pick.net === net ? p30Pick : null;
+  if (!p) return "";
+  if (p.error) return `<p class="bad">${ico("alert", "sm")} ${esc(p.error)}</p>`;
+  return `<div class="p30-pick"><img src="/api/intake/qr?u=${encodeURIComponent(p.url)}" alt="${esc(tr("p30_pk.qr"))}" width="180" height="180">
+    <p class="meta">${esc(tr("p30_pk.hint", { t: whenText(p.until) }))}</p><code>${esc(p.url)}</code></div>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-dphone]"); if (!b || !drawer) return;
+  b.disabled = true;
+  const { slug, net } = drawer;
+  try { const r = await post("/api/pickup", { slug, network: net }); p30Pick = { slug, net, url: r.url, until: r.until }; }
+  catch (err) { p30Pick = { slug, net, error: err.message }; }
+  paintDrawer();
+});
+Object.assign(I18N.en, { "p30_pk.btn": "Send to my phone", "p30_pk.qr": "QR code: open it with the phone's camera",
+  "p30_pk.hint": "Open it with the phone's camera on the same Wi-Fi: save the video, copy the words, post from the app. The link closes {t}." });
+Object.assign(I18N.ja, { "p30_pk.btn": "スマホに送る", "p30_pk.qr": "QRコード：スマホのカメラで開いてください",
+  "p30_pk.hint": "同じWi-Fiのスマホのカメラで開き、動画を保存し、文章をコピーして、アプリから投稿してください。リンクは{t}に閉じます。" });
+Object.assign(I18N.en, { "p30_mon.h": "Studio Monitor: what is being made and the week" });
+Object.assign(I18N.ja, { "p30_mon.h": "スタジオモニター：作成中と今週" });

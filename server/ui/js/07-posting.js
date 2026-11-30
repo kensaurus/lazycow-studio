@@ -50,10 +50,12 @@ function lanesWeekHtml() {
     act: (kind, c) => lnOpen(c), move: (p, day) => { const why = lnMoveWhyNot(p, day); if (why) toast(`${ico("info", "sm")} ${esc(why)}`, 5000); else lnMoveTo(p.id, zonedIso(`${day}T${p.hm}`)); } };
   const L = lang === "ja" ? "ja-JP" : "en-GB", fmt = (x) => new Date(x + "T12:00:00Z").toLocaleDateString(L, { day: "numeric", month: "short", timeZone: "UTC" });
   const pool = trayPool(), shown = pool.slice(0, 24), live = d.items.filter((x) => x.state !== "out").length;
-  const tray = pool.length ? `<aside class="tray" aria-label="${esc(tr("ln.tray"))}"><h4><span>${esc(tr("ln.tray"))}</span><b>${pool.length}</b></h4><p class="meta">${esc(tr("ln.trayhint"))}</p>
+  // BL-210 (30 Nov 2026): on a phone the tray folds to its title (420 px of a 1,885 px page; dragging needs a mouse).
+  const trayOpen = !matchMedia("(max-width: 700px)").matches;
+  const tray = pool.length ? `<aside class="tray" aria-label="${esc(tr("ln.tray"))}"><details class="tray-fold" ${trayOpen ? "open" : ""}><summary><h4><span>${esc(tr("ln.tray"))}</span><b>${pool.length}</b></h4></summary><p class="meta">${esc(tr("ln.trayhint"))}</p>
       <ul class="tray-list">${shown.map((r) => `<li><button type="button" class="tray-r${LANES.pick === r.slug ? " on" : ""}" draggable="true" data-trayslug="${esc(r.slug)}" aria-pressed="${LANES.pick === r.slug}" title="${esc(reelName(r.slug))}">
         <span class="tr-th" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span><span class="tr-n" lang="ja">${esc(reelName(r.slug))}</span></button></li>`).join("")}</ul>
-      ${pool.length > shown.length ? `<button type="button" class="linkbtn tray-more" data-wnplan="1">${esc(tr("ln.traymore", { n: pool.length - shown.length }))}</button>` : ""}</aside>` : "";
+      ${pool.length > shown.length ? `<button type="button" class="linkbtn tray-more" data-wnplan="1">${esc(tr("ln.traymore", { n: pool.length - shown.length }))}</button>` : ""}</details></aside>` : "";
   return `<div class="lnwrap${tray ? " withtray" : ""}">
     <div class="lnmain">
       <div class="calnav lnnav"><button class="icon" data-lnweek="-7" aria-label="${esc(tr("ln.prev"))}" title="${esc(tr("ln.prev"))}">${ico("chev-l", "sm")}</button>
@@ -197,7 +199,7 @@ function renderPosting() {
     body = `<div class="pfilters">${postNetBar(upcoming)}${vxPostBar(onNet)}</div>
       ${postView === "lanes" ? lanesWeekHtml() : postView === "cal" ? calHtml(list, repeats)
       : tcListHtml(all, dayCard, near, later)}
-      <div class="pstatus" data-anchor="checks">${checks.join("")}${autoHtml()}</div>${healthStrip()}`;
+      ${p30Fold(`<div class="pstatus" data-anchor="checks">${checks.join("")}${autoHtml()}</div>`, checks.length)}${healthStrip()}`;
   } else if (postTab === "reels") {
     // What goes out next is on top: reels with a post coming up, soonest first; then reels waiting for a
     // plan (approved before unreviewed, newest first); then what is out, shelved or still being made.
@@ -240,6 +242,7 @@ function renderPosting() {
       ${upcoming.length || stp ? `<button id="stpOpen" title="${esc(tr("stp.opentip"))}">${ico("pause", "sm")}${tr("stp.open")}</button>` : ""}
       ${counts.topost ? `<button class="primary" id="openPlanner">${ico("cal", "sm")}${tr("plan.open")}</button>`
         : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
+    ${p30Health()}
     <nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}
       <span class="grow"></span>${ftShown("versions") ? `<a class="sidelink" href="#/versions">${tr("sub.versions")}${verView?.ready?.length ? ` <b class="subn">${verView.ready.length}</b>` : ""} ›</a>` : ""}${ftShown("youtube") ? `<a class="sidelink" href="#/youtube">${tr("sub.youtube")} ›</a>` : ""}${ftShown("ideas") ? `<a class="sidelink" href="#/ideas/ideas">${tr("sub.ideas")} ›</a>` : ""}</nav>
     ${body}
@@ -357,7 +360,8 @@ function paintDrawer() {
   // 30 Nov 2026: YouTube's picture of a booked (not yet public) Short 404s; the card falls back to the reel's own cover
   // (ytThumbMiss / ytThumbCheck, server/ui/js/24-ui-fixes.js).
   const ytId = /(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/.exec(p?.url || "")?.[1];
-  const liveHtml = !live ? "" : `<div class="dlive s-${p.status}">
+  const sendsHere = p?.status === "queued" && p.at && Date.parse(p.at) > Date.now();  // the studio itself sends it (BL-216)
+  const liveHtml = sendsHere ? `<p class="note">${ico("clock", "sm")} ${esc(tr("p30_ph.drawer", { t: whenText(p.at) }))}</p>` : !live ? "" : `<div class="dlive s-${p.status}">
       <div class="row">${ico(p.status === "posted" ? "check" : "cal", "sm")}<b>${tr(p.status === "posted" ? "pd.livetitle" : "pd.bookedtitle", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${p.at ? esc(whenText(p.at)) : ""}</span></div>
       ${p.url ? `<a class="dlive-link" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ytId ? `<img src="https://i.ytimg.com/vi/${esc(ytId)}/mqdefault.jpg" data-fallback="${r.hook ? esc(thumb(r.hook, 240)) : ""}" alt="" loading="lazy" onload="ytThumbCheck(this)" onerror="ytThumbMiss(this)">` : netLogo(cid)}<span><b>${tr("pd.view")} ↗</b><span class="meta clamp">${esc(p.url.replace(/^https:\/\/(www\.)?/, ""))}</span></span></a>` : `<p class="note">${tr("pd.nolink")}</p>`}
       <div class="row"><input id="dFix" type="url" value="${esc(p.url || "")}" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button data-dlink="${p.id}">${ico("check", "sm")}${tr("pd.savelink")}</button></div>
@@ -374,7 +378,8 @@ function paintDrawer() {
       ${["failed", "missing"].includes(p?.status) ? `<p class="bad">${ico("alert", "sm")} ${esc(p.note || p.status)}</p>` : ""}</div>`
     : conn ? `<a class="dconnect" href="#/accounts">${ico("link", "sm")}<span><b>${tr("pub.connect", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${tr("pub.connecthint")}</span></span>${ico("chev-r", "sm")}</a>`
     : upload || helperMay(net) ? `<div class="dpub hand">${helperMay(net) ? `<button class="primary big" data-dhelp="1" ${helping.has(net) ? "disabled" : ""}>${ico("send", "sm")}${helping.has(net) ? tr("pub.helperbusy", { n: esc(NET_NAME[net] || net) }) : tr("pub.helper", { n: esc(NET_NAME[net] || net) })}</button><p class="meta">${tr("pub.helperhint", { n: esc(NET_NAME[net] || net) })}</p>` : `<p class="meta">${esc(tr(chanOf(net)?.chromeNever ? "p30_pub.nochrome" : "p30_pub.youpost", { n: NET_NAME[net] || net }))}</p>`}
-      ${upload ? `<button class="${helperMay(net) ? "ghost" : "primary big"}" data-dhand="1">${ico("copy", "sm")}${tr("pub.byhand")}</button>` : ""}</div>` : "";
+      ${upload ? `<button class="${helperMay(net) ? "ghost" : "primary big"}" data-dhand="1">${ico("copy", "sm")}${tr("pub.byhand")}</button>` : ""}
+      ${r.status === "approved" ? `<button class="ghost" data-dphone="1">${ico("send", "sm")}${esc(tr("p30_pk.btn"))}</button>${p30PickHtml(slug, net)}` : ""}</div>` : "";
   const body = error ? `<p class="bad">${ico("alert", "sm")} ${esc(error)}</p>`
     : !d ? `<div class="skel" style="height:220px"></div><div class="skel skel-line"></div>`
     : !ch ? (notForLong(slug, net) ? `<p class="note">${ico("info", "sm")} ${tr("pd.longonly")}</p>`

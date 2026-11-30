@@ -668,6 +668,9 @@ export const THEME_DAYS_ALL = 3;
    within openerDays, goes after the others (the short one furthest back: its evidence is the strongest); the same
    title within titleDays is never booked. */
 export const YT_GATE = { minSec: 18, openerDays: 7, titleDays: 14 };
+/* 30 Nov 2026 (an outside review: "the same headline two or three times", a headline used about 5 times): no headline
+   twice on one network within HEADLINE_DAYS days, on every network (YouTube's titleDays was the only such rule). */
+export const HEADLINE_DAYS = 30;
 /** The first clause of a title, where the hook sits (as py/studio/perf.py opener): 「静かだからこそ、よく話せる。｜Cafe Kumo」 -> 静かだからこそ. */
 export const openerOf = (title) => String(title || "").split(/[｜|]/)[0].split(/[。、,，.!?！？:：]/)[0].trim();
 export const themeOf = (slug) => String(slug || "").split("-")[0];
@@ -772,7 +775,7 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       if (t < now + 15 * 60e3) { skipped.push({ day, network: net, why: "already past" }); continue; }
       if (t > now + limits[net] * 86400e3) { skipped.push({ day, network: net, why: `too far ahead for ${net}` }); continue; }
       const onNet = [...slugsOn[net]].flatMap(([d, s]) => s.map((x) => [d, x]));
-      const near = [addDays(day, -1), day, addDays(day, 1)].flatMap((d) => heads[net].get(d) || []).filter(Boolean);
+      const near = [...heads[net]].filter(([d]) => dayGap(d, day) <= HEADLINE_DAYS).flatMap(([, h]) => h).filter(Boolean);  // HEADLINE_DAYS
       const besides = [addDays(day, -1), day, addDays(day, 1)].flatMap((d) => slugsOn[net].get(d) || []);
       const pick = reels
         .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r)) && !themeClash(r.slug, onNet, day, gap))
@@ -848,12 +851,13 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       const besides = [addDays(day, -1), day, addDays(day, 1)].map((d) => slugOn[net].get(d)).filter(Boolean);
       const pick = reels
         .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r))
+          && !(headOf(r) && headsWithin(HEADLINE_DAYS).includes(headOf(r)))
           && !(ownSlot(net) && isExplainerSlug(r.slug))
           && !themeClash(r.slug, onNet, day, themeGap) && !(yt && headOf(r) && ytTitles.includes(headOf(r))))
         .map((r, k) => ({ r, k, p: penalty(r), c: clipClash(r, besides), s: staleOf(r) }))
         .sort((a, b) => a.p - b.p || (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || a.c - b.c || a.s - b.s || scoreOf(b.r) - scoreOf(a.r)
           || freshOf(b.r) - freshOf(a.r) || a.k - b.k)[0]?.r;
-      if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a different headline from the day before and after${themeGap ? ` and a theme it did not have within ${themeGap} days` : ""}${yt ? ` and a title it did not have within ${YT_GATE.titleDays} days` : ""}` }); continue; }
+      if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have within ${HEADLINE_DAYS} days${themeGap ? ` and a theme it did not have within ${themeGap} days` : ""}${yt ? ` and a title it did not have within ${YT_GATE.titleDays} days` : ""}` }); continue; }
       plan.push({ slug: pick.slug, network: net, at, day, headline: String(pick.headline || "").trim(),
         ...(test ? { test, usual: hours.usual, why: `test hour: ${hm} instead of the usual ${hours.usual}, so Results can compare hours` } : {}) });
       booked[net]++;

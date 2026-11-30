@@ -2,6 +2,33 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.36.2 (2026-11-30)
+
+### Added
+- **Send to my phone:** an approved reel's post drawer has **Send to my phone**: a QR code opens a page on a phone on
+  the same Wi-Fi with the reel's file and its words, to post by hand from the app. The link is secret, answers the local
+  network only and closes after 30 minutes (`server/pickup.mjs`, `POST /api/pickup`).
+- **Posting says what needs this computer:** a line on Posting counts the posts in the next 7 days the studio sends
+  itself (the computer must be on then) and the posts that failed in the last 7; a queued post's drawer says so too.
+- **What each count counts:** the user guide defines every count the pages show, and the Reels header, Settings and the
+  Accounts map name theirs ("reels and videos", "files filmed here", "channels switched on", "networks with a way out").
+
+### Changed
+- **No headline twice on one network within 30 days**, on every network, bookings already made included (YouTube had
+  14 days and the others only the day before and after).
+- **The AI score shows no number while it does not predict:** measured on the posts with numbers, the score went with
+  views at +0.05 (YouTube: +0.11 with views, -0.02 with viewers kept). Plan posts already orders by the learned model
+  then; the badge now reads "AI score: not predictive yet".
+- **Phone pages fit two screens:** in Posting the checks and the approved tray fold on a phone (3,078 → 1,506 px), and
+  Footage health leads with what to film next while the runway, cameras and places fold (3,442 → 1,498 px).
+- **The phone's top bar names its sections** under the icons.
+- **Reels and Results fit two phone screens in full mode too:** two waiting reels and a folded Studio Monitor on Reels
+  (2,906 → 1,394 px); By type folded and Try next as a link on Results (2,424 → 1,493 px).
+
+### Fixed
+- **Setting a reel aside with its review slug works:** `story-<slug>` was stored as written, and Plan posts, which reads
+  the reel's own slug, never saw it; the row is now stored under the reel.
+
 ## 0.36.1 (2026-11-30)
 
 ### Fixed

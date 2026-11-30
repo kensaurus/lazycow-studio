@@ -472,10 +472,13 @@ def _stop_one(r: dict, day: str) -> str:
 
 
 def skip(slug: str, on: bool = True) -> None:
-    """Not to be posted: one row (network "all", status "skipped"). Off removes it."""
+    """Not to be posted: one row (network "all", status "skipped"). Off removes it. Stored under the reel's own slug: a
+    review slug ("story-<slug>") is read as the reel (30 Nov 2026: three Skip rows written as story-… were never read by
+    Plan posts, which matches the bare slug, so two pulled reels could have been booked again)."""
+    slug = slug.removeprefix("story-")
     with connect() as con:
         _ready(con)
-        con.execute("DELETE FROM posts WHERE slug = ? AND network = 'all' AND status = 'skipped'", (slug,))
+        con.execute("DELETE FROM posts WHERE slug IN (?, ?) AND network = 'all' AND status = 'skipped'", (slug, "story-" + slug))
         if on:
             con.execute("INSERT INTO posts (slug, network, status, at) VALUES (?, 'all', 'skipped', ?)",
                         (slug, datetime.now().isoformat(timespec="minutes")))

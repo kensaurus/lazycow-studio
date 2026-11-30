@@ -363,8 +363,11 @@ document.addEventListener("click", (e) => {
 function leadHtml() {
   // Only what needs you: the reels waiting for review. What goes out next is in the status bar and on Posting already,
   // so it is not repeated here as a big card.
-  const waiting = needsReview(), wait = waiting.slice(0, 4);
-  const mon = `<div id="sysmon" class="w9win sysmon">${monitorHtml()}</div>`;
+  // BL-241 (30 Nov 2026): on a phone two waiting reels and the Studio Monitor folded (Reels was 2,906 px at 390).
+  const phone = matchMedia("(max-width: 700px)").matches;
+  const waiting = needsReview(), wait = waiting.slice(0, phone ? 2 : 4);
+  const mon = phone ? `<details class="p30-fold mon-fold"><summary>${esc(tr("p30_mon.h"))}</summary><div id="sysmon" class="w9win sysmon">${monitorHtml()}</div></details>`
+    : `<div id="sysmon" class="w9win sysmon">${monitorHtml()}</div>`;
   if (!wait.length) return `<section class="lead monlead">${mon}</section>`;
   return `<section class="lead monlead"><div class="leadcol wide"><h3 class="leadh">${esc(tr("lead.review", { n: waiting.length }))} <a href="#/review">${tr("act.review")} ›</a></h3><div class="reels">${wait.map(reelCard).join("")}</div></div>${mon}</section>`;
 }

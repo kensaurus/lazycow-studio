@@ -270,14 +270,11 @@ test("plan a week: one post per network per day at 19:00 JST, Maps at 12:00 on F
   checkPlan(r);
   const maps = r.plan.filter((p) => p.network === "gbp").map((p) => p.day);
   assert.deepEqual(maps, ["2026-11-13", "2026-11-14"]);
-  // Five reels for X: five days filled, the last two days have none left (each reel once per network).
-  assert.equal(r.plan.filter((p) => p.network === "x").length, 5);
+  // Five reels for X, two of them (c, c2) with one headline: four days filled (30 Nov 2026: no headline twice on one
+  // network within HEADLINE_DAYS), then none left (each reel once per network).
+  assert.equal(r.plan.filter((p) => p.network === "x").length, 4);
   assert.ok(r.skipped.some((s) => s.network === "x" && /no approved reel left/.test(s.why)));
-  // c and c2 share a headline: never on consecutive days on one network.
-  for (const net of ["x", "tiktok"]) {
-    const days = r.plan.filter((p) => p.network === net && ["c", "c2"].includes(p.slug)).map((p) => Date.parse(p.day));
-    if (days.length === 2) assert.ok(Math.abs(days[0] - days[1]) > 86400e3, `${net}: 星 on consecutive days`);
-  }
+  for (const net of ["x", "tiktok"]) assert.ok(r.plan.filter((p) => p.network === net && ["c", "c2"].includes(p.slug)).length <= 1, `${net}: 星 twice`);
 });
 
 test("plan a week: skips booked days, reels a network already had, skipped reels, and spaces headlines from existing posts", () => {
