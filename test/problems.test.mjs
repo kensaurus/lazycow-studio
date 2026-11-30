@@ -329,3 +329,11 @@ test("a Meta app still in development is a problem with a Publish link; unknown 
   assert.ok(!findProblems({ connections: conn({ ...dev, mode: "unknown" }), now: NOW }).some((x) => x.id === "fbapp:development"));
   assert.ok(!findProblems({ connections: conn(dev, false), now: NOW }).some((x) => x.id === "fbapp:development"));
 });
+
+test("a network paused for reaching almost no one says so once, not also as 'stopped showing your posts'", async () => {
+  const { reachProblems } = await import("../server/problems.mjs");
+  const out = reachProblems({ networks: [{ network: "bluesky", hasViews: false, quiet: { posts: 5, since: "2026-11-20T10:00:00Z" },
+    unearned: { posts: 22, measured: 20, perPost: 0.05, days: 30, metric: "reactions" } }] });
+  assert.deepEqual(out.map((p) => p.id), ["earn:bluesky"]);
+  assert.match(out[0].title, /reached almost no one: booking it is paused/);
+});

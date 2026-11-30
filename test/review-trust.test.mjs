@@ -182,3 +182,8 @@ test("a new install keeps Chrome posting off after any network change; X can nev
   assert.equal(tk.off, true, "the Chrome switch leaves an off network off");
   assert.equal((await call("POST", "/api/channels/set", { headers: own(), body: { id: "x", chrome: true } })).status, 409);
 });
+
+test("the library search answers a GET too, and refuses filters that are not a JSON object", async () => {
+  assert.equal((await call("GET", "/api/library?filters=%5B1%5D")).status, 400);
+  assert.equal((await call("GET", "/api/library?filters=nope")).status, 400);
+});
