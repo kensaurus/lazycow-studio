@@ -38,7 +38,7 @@ import { setLinkWanted, autoReconnect, beginConnect, browserState, cancelConnect
 import { buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, resolveTool, systemFacts } from "./health.mjs";
 import { openDrop, closeDrop, dropState, DROP_TYPES, saveUpload } from "./dropbox.mjs";
 import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, YT_PER_DAY } from "./swap.mjs";
-import { AUTO_NETS, CHROME_NETS, fitsNetwork, OPTIONAL_NETS, planAhead, postSlots, readyMap, retryAfter, todayIn, withAccount } from "./autoplan.mjs";
+import { AUTO_NETS, CHROME_NETS, fitsNetwork, OPTIONAL_NETS, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount } from "./autoplan.mjs";
 import { setStartup, startupState } from "../scripts/autostart.mjs";
 import qrcode from "qrcode-generator";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
@@ -950,7 +950,7 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
     const tz = AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
     const [rows, posts, ready, sig] = await Promise.all([reviewRows(), ask({ cmd: "posts" }), autoReady(), planSignals(st)]);
     const spec = channelsView();
-    const chosen = (st.networks.length ? st.networks : AUTO_NETS).filter((n) => AUTO_NETS.includes(n));
+    const chosen = (st.networks.length ? st.networks : AUTO_NETS).filter((n) => AUTO_NETS.includes(n) && !switchedOff(n, spec));
     const approved = new Set(rows.filter((r) => r.status === "approved").map((r) => r.slug.replace(/^story-/, "")));
     const busy = (slug) => ["queued", "running"].includes(jobs.get(slug)?.status);
     let ms = manifests().filter((m) => approved.has(m.slug) && !HOUSE.includes(m.slug) && !busy(m.slug));

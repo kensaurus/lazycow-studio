@@ -58,6 +58,14 @@ export function fitsNetwork(manifest, network, spec) {
   return true;
 }
 
+/** Is this network switched off in Settings (its channel `off` in channels.json as this project sees it)? Such a
+    network is left out of the plan altogether: no bookings and no "skipped" rows saying no reel fitted (29 Nov:
+    Instagram Reels switched off, so that account gets Stories only, still showed up as skipped every day). */
+export function switchedOff(network, spec) {
+  const ch = (spec?.channels || []).find((c) => c.id === (CHANNEL_ID[network] || network));
+  return !!ch?.off;
+}
+
 /** Each daily network's hours from channels.json postTimesJst (BL-070): {network: {usual, others}}. The usual hour is
     19:00 when listed (the hour the studio always used), else the first; an entry with a weekday ("Sun 19:00") is a
     weekly slot and stays with planWeek's fixed rules. The hours are Japan time, so another audience zone gets {} and
