@@ -367,3 +367,12 @@ test("an explainer in its own slot counts once toward the week", () => {
   const r = planAhead({ reels, networks: ["youtube"], posts: [], now: Date.parse("2026-11-30T01:00:00+09:00"), aheadDays: 7, explainerSlot: true, perWeek: 6 });
   assert.equal(r.plan.filter((p) => p.day >= "2026-11-30" && p.day <= "2026-12-06").length, 6);
 });
+
+test("no headline twice on one network within 30 days, counting bookings already made", async () => {
+  const { HEADLINE_DAYS } = await import("../server/helper.mjs");
+  assert.equal(HEADLINE_DAYS, 30);
+  const reels = [{ slug: "a-1", headline: "同じ題", networks: ["x"] }, { slug: "b-1", headline: "別の題", networks: ["x"] }];
+  const posts = [{ id: 1, slug: "z-1", network: "x", status: "posted", at: "2026-11-20T19:00:00+09:00" }];
+  const r = planAhead({ reels: [...reels, { slug: "z-1", headline: "同じ題", networks: [] }], networks: ["x"], posts, now: Date.parse("2026-11-30T01:00:00+09:00"), aheadDays: 5 });
+  assert.deepEqual(r.plan.map((p) => p.slug), ["b-1"], "a-1 repeats z-1's headline from 10 days ago");
+});

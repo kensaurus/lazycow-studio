@@ -611,7 +611,8 @@ function footHealth() {
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", year: "2-digit" }) : "—");
   return `<section class="panel fh" aria-label="${esc(tr("fh.title"))}">
     <div class="fh-head"><h3>${ico("camera")} ${tr("fh.title")}</h3><span class="meta">${trA("fh.hint")}</span></div>
-    <div class="fh-viz">${runwayHtml(h)}${placesHtml()}</div>
+    <h4 id="fhShoot" tabindex="-1">${tr("fh.shoot")} · ${h.shoot.length}</h4>
+    ${h.shoot.length ? `<div class="fh-shoot">${(foot.shootAll ? h.shoot : h.shoot.slice(0, 5)).map((t) => `<div class="fh-row"><b>${ico(THEME_ICON[t.theme] || "film", "sm")} ${esc(t.theme)}</b><span class="${t.left ? "" : "bad"}">${t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft")}</span><span>${esc(mkNeed(t))}</span><span class="meta">${t.camera ? tr("fh.with", { c: esc(t.camera) }) : ""}</span></div>`).join("")}</div>${h.shoot.length > 5 ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: h.shoot.length })}</button>` : ""}` : `<p class="meta">${tr("fh.allgood")}</p>`}
     <div class="fh-stats">
       <div class="fh-stat ${low ? "warn" : ""}"><b>${h.reelsLeft}</b><span>${tr(h.reelsLeft === 1 ? "fh.reel1" : "fh.reels")}</span><span class="meta">${trA("fh.fresh", { n: h.fresh, all: h.clips })}</span>${h.more ? `<span class="meta"><b>${tr("fh.moreest", { r: moreReels() })}</b> ${tr("fh.morewhy", { c: h.more.cap })}</span>` : ""}</div>
       <div class="fh-stat fh-reuse"><span>${tr("fh.reuse")}</span>
@@ -619,13 +620,16 @@ function footHealth() {
         <span class="meta fh-key"><i class="n0"></i>${tr("fh.never")} ${r.never || 0} <i class="n1"></i>${tr("fh.once")} ${r.once || 0} <i class="n2"></i>${tr("fh.twice")} ${r.twice || 0} <i class="n3"></i>${tr("fh.more")} ${r["3+"] || 0}</span>
         ${(h.mostReused || []).length ? `<span class="meta">${tr("fh.top")}: ${h.mostReused.slice(0, 3).map((m) => `${esc(m.file)} ×${m.uses}`).join(" · ")}</span>` : ""}</div>
     </div>
+    <!-- BL-210 (30 Nov 2026): what to film next leads (the review: "the best idea in the product is hidden"); cameras and
+         the places map fold, so the panel is not three phone screens long. -->
+    <details class="fh-more"><summary>${esc(tr("p30_fh.more"))}</summary>
+    <div class="fh-viz">${runwayHtml(h)}${placesHtml()}</div>
     <h4>${tr("fh.cams")}</h4>
     <div class="fh-cams">${h.cameras.map((c) => `<div class="fh-cam"><b>${esc(c.camera)}</b>
       <div class="bar"><i style="transform:scaleX(${(c.videos / maxV).toFixed(3)})"></i></div>
       <span class="meta">${tr("fh.camline", { v: c.videos, p: c.photos, m: c.minutes, u: c.unused, r: c.recent })} · ${tr("fh.newest")} ${day(c.newest)}</span></div>`).join("")}</div>
     ${h.unknownCameras ? `<p class="meta">${trA("fh.unknown", { n: h.unknownCameras })} <button class="mini" data-fhcams="1">${ico("search", "sm")}${tr("fh.read")}</button></p>` : ""}
-    <h4 id="fhShoot" tabindex="-1">${tr("fh.shoot")} · ${h.shoot.length}</h4>
-    ${h.shoot.length ? `<div class="fh-shoot">${(foot.shootAll ? h.shoot : h.shoot.slice(0, 5)).map((t) => `<div class="fh-row"><b>${ico(THEME_ICON[t.theme] || "film", "sm")} ${esc(t.theme)}</b><span class="${t.left ? "" : "bad"}">${t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft")}</span><span>${esc(mkNeed(t))}</span><span class="meta">${t.camera ? tr("fh.with", { c: esc(t.camera) }) : ""}</span></div>`).join("")}</div>${h.shoot.length > 5 ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: h.shoot.length })}</button>` : ""}` : `<p class="meta">${tr("fh.allgood")}</p>`}
+    </details>
   </section>`;
 }
 document.addEventListener("click", async (e) => {

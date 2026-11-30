@@ -253,6 +253,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `LAZYCOW_FOOTAGE` | Docker Compose only: the footage folder mounted read-only at `/footage`. |
 | `LAZYCOW_DIR` | The studio folder the MCP server and `npx lazycow` read `.env` from. |
 | `STUDIO_DROP_PORT` | The Wi-Fi drop box port (default 4319). |
+| `STUDIO_PICKUP_PORT` | The "Send to my phone" port (default 4320): one reel on the Wi-Fi only, for 30 minutes. In Docker, publish it like the drop box port to use it. |
 | `STUDIO_FB_APP_ID` | Your Meta app's ID, for Facebook Page posting. |
 | `STUDIO_FB_APP_SECRET` | Your Meta app's secret, for Facebook Page posting. |
 | `STUDIO_WORDS` | The word bank file (default beside the project's reels). |

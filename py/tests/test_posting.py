@@ -161,3 +161,12 @@ def test_a_booking_taken_back_is_kept_as_dropped_history():
     assert row["status"] == "dropped" and row["remote_id"] == "555" and row["at"] == "2026-12-24T12:00+09:00"
     with pytest.raises(ValueError):
         posting.settle(pid, "gone")
+
+
+def test_a_skip_written_with_the_review_slug_is_stored_under_the_reel():
+    # 30 Nov 2026: Skip rows for story-warm-1129-4 were never read by Plan posts, which matches warm-1129-4.
+    posting.skip("story-skip-test-1130")
+    rows = [p for p in posting.posts() if p["network"] == "all" and "skip-test-1130" in p["slug"]]
+    assert [(r["slug"], r["status"]) for r in rows] == [("skip-test-1130", "skipped")]
+    posting.skip("story-skip-test-1130", on=False)
+    assert not [p for p in posting.posts() if p["network"] == "all" and "skip-test-1130" in p["slug"]]

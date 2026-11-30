@@ -352,7 +352,8 @@ function btHtml() {
   const rows = btRows(V.byType), best = btBest(rows), num = (n) => Number(n).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
   const none = `<span class="meta">${esc(tr("bty.none"))}</span>`;
   const cell = (v, n, fmt = num) => (v == null ? none : `<b>${esc(fmt(v))}</b><span class="meta">${esc(tr("bty.med", { n }))}</span>`);
-  return `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))}</h2><span class="meta">${esc(tr("bty.note"))}</span></div>
+  // BL-241 (30 Nov 2026): on a phone By type folds to its title (681 px of a 2,424 px Results page).
+  const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))}</h2><span class="meta">${esc(tr("bty.note"))}</span></div>
     <div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}"><th scope="row">${vxTag(r.type)}</th>
       ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b>${r.posted}</b><span class="meta">${esc(tr("bty.posts", { n: r.posts }))}</span></td>
@@ -360,4 +361,5 @@ function btHtml() {
       <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.ytN, (v) => `${v} %`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN)}</td>`
       : `<td colspan="4" class="meta">${esc(tr("bty.nopost"))}</td>`}</tr>`).join("")}</tbody></table></div>
     ${best ? `<p class="meta bt-best">${ico("eye", "sm")} ${esc(tr("bty.best", { t: tr(`vx.${best}`) }))}</p>` : ""}</section>`;
+  return matchMedia("(max-width: 700px)").matches ? `<details class="p30-fold"><summary>${esc(tr("bty.h"))}</summary>${bt}</details>` : bt;
 }

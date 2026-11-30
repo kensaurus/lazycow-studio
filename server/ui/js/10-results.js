@@ -15,7 +15,7 @@ async function loadPerf() {
 let predView = null, scoreMap = null, scoreLoading = false, scoreBusy = "";
 async function loadScores() {
   if (scoreLoading) return; scoreLoading = true;
-  try { scoreMap = (await api("/api/perf/scores")).scores || {}; } catch { scoreMap = scoreMap || {}; }
+  try { const r = await api("/api/perf/scores"); scoreMap = r.scores || {}; scoreTrust = r.rankBy === "learned" ? { rho: r.spearman } : null; } catch { scoreMap = scoreMap || {}; }
   scoreLoading = false; renderHome(true);
 }
 /* A review from still frames (your own vision model) hears nothing and sees no motion: its hook and look marks are partial. */
@@ -29,9 +29,14 @@ function scoreTitle(sc) {
   if (P.length) bits.push(tr("sc.len", { v: P.length.value }));
   return `${tr("sc.title", { n: sc.score })}: ${bits.join(" · ")}${sc.partial ? " · " + tr("sc.partial") : ""}`;
 }
+/* BL-208 (30 Nov 2026 review: "the score is shown with authority; nothing shows that a high score predicts a watched
+   reel"): while the score does not go with views (Plan posts already orders by the learned model then, BL-109), the
+   badge shows no number, only a muted "not predictive yet" with the measured correlation. */
+var scoreTrust = null;
 function scoreBadge(slug) {
   if (!scoreMap) { loadScores(); return ""; }
   const sc = scoreMap[slug]; if (!sc || sc.score == null) return "";
+  if (scoreTrust) return `<span class="scorebadge muted" title="${esc(tr("p30_sc.untrusted", { r: (scoreTrust.rho ?? 0).toFixed(2) }))}">${esc(tr("p30_sc.short"))}</span>`;
   const tone = sc.score >= 70 ? "hi" : sc.score >= 45 ? "mid" : "lo";
   return `<span class="scorebadge ${tone} ${sc.partial ? "partial" : ""}" title="${esc(scoreTitle(sc) + "\n" + tr("sc.how") + (fromFrames(sc) ? "\n" + tr("ai.frames", { n: sc.frames || "12–16" }) : ""))}">${tr("sc.short")} ${sc.score}${fromFrames(sc) ? ` <span class="pmark">${tr("ai.partial")}</span>` : ""}</span>`;
 }
@@ -1016,10 +1021,12 @@ function rbWaitLine() {
 function rbOverviewHtml() {
   rbRejLoad();
   const sug = rbTryList(2);
-  return `${resTopHtml()}${resNetsHtml("say")}${resInsightsHtml()}${btHtml()}
-    <section class="rb-next" aria-labelledby="rbNextH"><div class="rb-nexthead"><h2 id="rbNextH">${ico("clapper", "sm")} ${esc(tr("res.next"))}</h2>
+  // BL-241 (30 Nov 2026): on a phone Try next is a link to its own tab (it repeats it), so Results fits two screens.
+  const next = matchMedia("(max-width: 700px)").matches ? `<p class="rb-nextlink"><a class="btn" href="#/results/next">${ico("clapper", "sm")} ${esc(tr("res.next"))} ›</a></p>`
+    : `<section class="rb-next" aria-labelledby="rbNextH"><div class="rb-nexthead"><h2 id="rbNextH">${ico("clapper", "sm")} ${esc(tr("res.next"))}</h2>
       <a class="linkish" href="#/results/next">${esc(tr("rb.allnext"))} ›</a></div>
       ${sug || rbNoSug()}</section>`;
+  return `${resTopHtml()}${resNetsHtml("say")}${resInsightsHtml()}${btHtml()}${next}`;
 }
 /* Why Try next is empty, said truly (fx): still reading, the request failed, nothing new although posts are measured,
    or no numbers yet. "After the first numbers come in" used to show in every case, even beside "61 measured posts". */

@@ -37,6 +37,7 @@ import { withLimit, tiktokVideoUrl } from "./helper.mjs";
 import { setLinkWanted, autoReconnect, beginConnect, browserState, cancelConnect, closeHelper, configureHelper, extensionConnected, setExtensionToken, headlineOf, helperStatus, inLane, openSignin, PER_WEEK, PERF_NETWORKS, readPerf, planWeek, postFor, prepare as helperPrepare, schedule as helperSchedule, scheduleRefusal, SCHEDULERS, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
 import { buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, resolveTool, systemFacts } from "./health.mjs";
 import { openDrop, closeDrop, dropState, DROP_TYPES, saveUpload } from "./dropbox.mjs";
+import { closePickup, openPickup, pickupState } from "./pickup.mjs";
 import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, YT_PER_DAY } from "./swap.mjs";
 import { AUTO_NETS, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, OPTIONAL_NETS, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount, withChrome } from "./autoplan.mjs";
 import { setStartup, startupState } from "../scripts/autostart.mjs";
@@ -66,7 +67,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -2688,6 +2689,26 @@ const server = createServer(async (req, res) => {
       const saved = readCollect();
       writeFileSync(COLLECT_FILE, JSON.stringify({ ...saved, formUrl: u }, null, 2));
       return send(res, 200, { form: { url: u } });
+    }
+    /* Send a reel to your phone (server/pickup.mjs, BL-239): {slug, network} → {open, url, until}; approved reels only.
+       The phone on the same Wi-Fi opens the link (or the QR from /api/intake/qr) and gets the file and the words. */
+    if (req.method === "GET" && url.pathname === "/api/pickup") return send(res, 200, pickupState());
+    if (req.method === "POST" && url.pathname === "/api/pickup") {
+      const b = await body(req);
+      if (b.close === true) return send(res, 200, closePickup());
+      if (!SLUG_RX.test(b.slug || "") || !NET_RX.test(b.network || "")) return send(res, 400, { error: "Pick a reel and a network first." });
+      const no = approvalRefusal(await reviewRows(), b.slug);
+      if (no) return send(res, 409, { error: no });
+      const slug = b.slug.replace(/^story-/, ""), m = manifests().find((x) => x.slug === slug);
+      if (!m) return send(res, 404, { error: "That reel has no files yet: open it and press Prepare files." });
+      const net = b.network, own = net === "youtube" ? "youtube-shorts" : net;
+      const ch = [own, "instagram", "tiktok", "facebook"].map((n) => m.channels?.find((c) => c.name === n && c.videos?.length)).find(Boolean);
+      if (!ch) return send(res, 404, { error: `This reel has no file for ${net} yet: open it and press Prepare files.` });
+      const file = join(ch.dir, ch.videos[0].file);
+      if (!allowed(file) || !existsSync(file)) return send(res, 404, { error: "The video file is missing; press Prepare files again." });
+      const name = channelsView().channels.find((c) => c.id === own)?.name || net;
+      try { return send(res, 200, openPickup({ file, title: headlineOf(m, own) || slug, text: String(ch.post || "").replace(/utm_source=[a-z-]+/g, `utm_source=${net}`), network: name })); }
+      catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }
     if (req.method === "GET" && url.pathname === "/api/intake/qr") {
       // A QR code for a link the page shows (the drop box or the form), as SVG.
