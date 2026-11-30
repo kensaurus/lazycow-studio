@@ -377,8 +377,9 @@
      (tdNavPaint). Before, Settings sat off-screen (scroll width 467 of 370) and the targets were 24 px tall. */
   @media (max-width: 420px) {
     header .topnav { overflow: visible; gap: 0; }
-    header .topnav button { flex: 1 1 0; min-width: 44px; min-height: 44px; justify-content: center; padding: 0 4px; }
-    header .topnav button span[data-t] { display: none; }
+    header .topnav button { flex: 1 1 0; min-width: 44px; min-height: 48px; justify-content: center; padding: 2px 2px; flex-direction: column; gap: 1px; }
+    /* BL-219 (30 Nov 2026 review: "seven icons with no labels"): a short name under each icon. */
+    header .topnav button span[data-t] { display: block; font-size: 9.5px; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0; }
     header .topnav .chip { padding: 0 3px; margin-left: 2px; }
   }
   /* ---- BL-140 (26 Nov): simple mode's top bar keeps at most five controls (setup chip while unfinished, Help, the
@@ -449,3 +450,9 @@
     .rv-md .rvfocus .rvposter, .rv-md .rvfocus .rvvid { max-width: 180px; }
     .rv-md .rvfocus .rvstrip .rvshot { max-width: 48px; }
   }
+
+/* BL-210 (30 Nov 2026): folds that keep the phone pages short. */
+.tray-fold > summary, .p30-fold > summary, .fh-more > summary { cursor: pointer; list-style: none; }
+.tray-fold > summary h4 { display: inline-flex; gap: 6px; margin: 0; }
+.p30-fold > summary, .fh-more > summary { font-weight: 600; padding: 6px 0; }
+.scorebadge.muted { opacity: .7; font-weight: 500; background: transparent; border: 1px dashed currentColor; }

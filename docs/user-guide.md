@@ -845,6 +845,26 @@ When the AI review of a reel finds words that do not fit the picture at that mom
 | Look | How one shot becomes the next (whip, glitch, film …) |
 | Style | A reel's type pairing, colours, how its words arrive, and its colour grade |
 | Approve | Your yes. Only approved reels are posted. |
+
+### What each count counts
+
+The same word can sit on different counts (30 Nov 2026: an outside review found 2,731, 2,185, 1,732 and 1,089 for "the library"). Each page names its count; this is what they mean.
+
+| Count | Where | What it counts |
+|:--|:--|:--|
+| Files in the library | Footage › Library, Settings | Every photo and video the studio has catalogued, from every folder, at any place |
+| Files filmed here | Reels header, Footage health | The library files whose place (GPS, or a folder marked as this place) is your place; only these make reels |
+| Usable videos | Footage health | Files filmed here that are videos, long enough, not vetoed and not junk |
+| Clips | Make reels, reel cards | Pieces of video the picker can use, after cuts; one file can give several |
+| Reels and videos | Reels header | Every reel, Site walk, explainer and long video of the project; photo posts are counted on their own |
+| Reels made | Workflow | Reels with a finished render, set aside or not; drafts not yet rendered are not counted |
+| Approved | Reels chips, Workflow | Reels a person approved; the chip counts those still waiting to be booked, Workflow counts every one ever approved |
+| Channels switched on | Settings | Each on switch in Settings › Accounts; a network's Stories count as their own channel |
+| Networks with a way out | Accounts map | The switched-on networks the studio can post to or reminds you about |
+| Networks in Results | Results › Where | Networks with at least one post in the window, including ones switched off since |
+| AI tools on reels so far | Spending limit | Money spent on AI tools used on reels (what the limit stops) |
+| Every paid AI call this month | Workflow, status bar | Every paid AI call this calendar month: reviews, words, moving photos, music |
+| Headlines in use | Words | Headlines that at least one reel carries; "approved" counts the approved lines in the word bank, used or not |
 | Booked / scheduled | The network has it and will publish it at the time |
 | Queued | The studio itself will post it at the time (Bluesky), so leave the computer on |
 | Version | Another cut of the same reel. The live one posts; a new one waits for your choice. |

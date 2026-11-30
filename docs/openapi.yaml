@@ -3396,6 +3396,32 @@ paths:
                   browser: { $ref: "#/components/schemas/BrowserState" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/ServerError" }
+  /api/pickup:
+    get:
+      tags: [Posting]
+      operationId: pickupState
+      summary: The reel handed to a phone now, if any ({open, url, until, name}).
+      responses:
+        "200": { description: The state., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+    post:
+      tags: [Posting]
+      operationId: sendToPhone
+      summary: Hand an approved reel's file and words to a phone on the same Wi-Fi (a secret link that closes after 30 minutes), or close it.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                slug: { type: string }
+                network: { type: string, description: "Whose cut and words, e.g. tiktok." }
+                close: { type: boolean, description: "true closes the link." }
+      responses:
+        "200": { description: "{open, url, until, name}", content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: Not approved, or this computer is on no local network. }
   /api/helper/recent:
     get:
       tags: [Chrome helper]

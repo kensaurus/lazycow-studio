@@ -76,3 +76,21 @@ test("a booked YouTube post's picture falls back to the reel's cover", () => {
   assert.match(html, /mqdefault\.jpg" data-fallback="\$\{r\.hook \? esc\(thumb\(r\.hook, 240\)\) : ""\}"[^>]*onerror="ytThumbMiss\(this\)"/);
   assert.match(fn("ytThumbMiss"), /img\.src = f/);
 });
+
+test("Posting says which posts need this computer on, and a queued post's drawer says so (BL-216)", async () => {
+  const { assemblePage } = await import("../server/ui.mjs");
+  const { fileURLToPath } = await import("node:url");
+  const html = assemblePage(fileURLToPath(new URL("..", import.meta.url)));
+  assert.match(html, /\$\{p30Health\(\)\}/);
+  assert.match(html, /function p30Health\(\)/);
+  assert.match(html, /p30_ph\.drawer/);
+  assert.match(html, /"p30_ph\.here": "\{n\} posts in the next 7 days go out from this computer/);
+});
+
+test("the AI score shows no number while it does not go with views (BL-208)", async () => {
+  const { assemblePage } = await import("../server/ui.mjs");
+  const { fileURLToPath } = await import("node:url");
+  const html = assemblePage(fileURLToPath(new URL("..", import.meta.url)));
+  assert.match(html, /scoreTrust = r\.rankBy === "learned" \? \{ rho: r\.spearman \} : null/);
+  assert.match(html, /if \(scoreTrust\) return `<span class="scorebadge muted"/);
+});
