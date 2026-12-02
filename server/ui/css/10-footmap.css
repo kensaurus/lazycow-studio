@@ -1,0 +1,48 @@
+/* Footage › What you filmed (server/ui/js/28-footmap.js): one screen, the map and a side list. */
+.fm .fm-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .fm .fm-body { grid-template-columns: 1fr; } }
+.fm-mapwrap { border: 1px solid var(--line); background: var(--paper, var(--bg)); }
+.fm-map { display: block; width: 100%; height: auto; max-height: 62vh; }
+.fm-dot { stroke: var(--bg); stroke-width: 0.6; cursor: pointer; opacity: 0.9; }
+.fm-dot.dim { opacity: 0.12; }
+.fm-dot.on { stroke: var(--ink); stroke-width: 2; }
+.fm-dot:hover { stroke: var(--ink); stroke-width: 1.5; }
+.u-unused { fill: #2f8f5b; background: #2f8f5b; }
+.u-used { fill: #9a9a92; background: #9a9a92; }
+.u-over { fill: #c8553d; background: #c8553d; }
+.s-spring { fill: #d98fb0; background: #d98fb0; }
+.s-summer { fill: #3f9b5a; background: #3f9b5a; }
+.s-autumn { fill: #c9862f; background: #c9862f; }
+.s-winter { fill: #5b84b8; background: #5b84b8; }
+.s-none { fill: #b5b5ad; background: #b5b5ad; }
+.fm-lbl { font: 600 13px var(--sans, system-ui); fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; pointer-events: none; }
+.fm-lbl.dim { opacity: 0.25; }
+.fm-keys { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 10px; border-top: 1px solid var(--line); font-size: 12px; }
+.fm-key { display: inline-flex; align-items: center; gap: 6px; }
+.fm-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.fm-side h3 { margin: 4px 0 6px; font-size: 13px; }
+.fm-next { margin: 0 0 12px; padding-left: 18px; font-size: 13px; }
+.fm-next li { margin-bottom: 6px; }
+.fm-card { display: grid; grid-template-columns: 96px 1fr; gap: 8px; margin-bottom: 12px; font-size: 12px; }
+.fm-card img { width: 96px; height: 96px; object-fit: cover; }
+.fm-card b { display: block; word-break: break-all; }
+.fm-card button { margin-top: 6px; }
+.fm-gl { list-style: none; margin: 0; padding: 0; max-height: 34vh; overflow: auto; }
+.fm-g { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; padding: 4px 6px; border: 0; background: none; }
+.fm-g .meta { font-size: 12px; }
+.fm-g.on, .fm-g:hover { background: var(--hl, rgba(0, 0, 0, 0.06)); }
+.fm-eyes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 13px; }
+.fm-seen { margin: 6px 0; font-size: 13px; }
+/* Results › where people went (29-reach.js) and Research › For your website (30-site.js) */
+.rc-seg, .ws-seg { margin: 0 0 10px; }
+.rc-chart { width: 100%; height: 90px; display: block; margin: 8px 0; }
+.rc-bar { fill: var(--accent, #3b7); opacity: 0.8; }
+.rc-up { fill: var(--warn, #c80); }
+.ws-md { display: grid; grid-template-columns: minmax(180px, 1fr) 2fr; gap: 12px; }
+.ws-list { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow-y: auto; overflow-x: hidden; }
+.ws-list button { display: block; width: 100%; text-align: left; padding: 6px 8px; border: 0; background: none; font-size: 13px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.ws-list button.on, .ws-list button:hover { background: var(--hl, rgba(0, 0, 0, 0.06)); }
+.ws-page { margin: 8px 0; }
+.ws-scores { display: flex; flex-wrap: wrap; gap: 6px; }
+.ws-code { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+@media (max-width: 760px) { .ws-md { grid-template-columns: 1fr; } .ws-list { max-height: 30vh; } }

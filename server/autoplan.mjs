@@ -121,16 +121,20 @@ export function switchedOff(network, spec) {
 /** Each daily network's hours from channels.json postTimesJst (BL-070): {network: {usual, others}}. The usual hour is
     19:00 when listed (the hour the studio always used), else the first; an entry with a weekday ("Sun 19:00") is a
     weekly slot and stays with planWeek's fixed rules. The hours are Japan time, so another audience zone gets {} and
-    keeps 19:00. */
-export function postSlots(spec, timeZone = "Asia/Tokyo") {
+    keeps 19:00. bestBand (BL-250): the hour band the project's own readings found probably better ("10-13", from
+    studio.learn best_times, only with enough posts a side); a listed hour inside it becomes the usual one, marked
+    learned. The other hours stay as test hours, so the finding keeps being checked. */
+export function postSlots(spec, timeZone = "Asia/Tokyo", bestBand = "") {
   if (timeZone !== "Asia/Tokyo") return {};
   const out = {};
   for (const ch of spec?.channels || []) {
     const hours = [...new Set((ch.postTimesJst || []).filter((h) => /^\d{2}:\d{2}$/.test(h)))];
     if (ch.off || !hours.length) continue;
     const net = Object.keys(CHANNEL_ID).find((n) => CHANNEL_ID[n] === ch.id) || ch.id;
-    const usual = hours.includes("19:00") ? "19:00" : hours[0];
-    out[net] = { usual, others: hours.filter((h) => h !== usual) };
+    const band = /^(\d{2})-(\d{2})$/.exec(bestBand || "");
+    const learned = band && hours.find((h) => +h.slice(0, 2) >= +band[1] && +h.slice(0, 2) <= +band[2]);
+    const usual = learned || (hours.includes("19:00") ? "19:00" : hours[0]);
+    out[net] = { usual, others: hours.filter((h) => h !== usual), ...(learned ? { learned: bestBand } : {}) };
   }
   return out;
 }

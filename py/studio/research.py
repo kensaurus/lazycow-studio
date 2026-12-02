@@ -737,23 +737,29 @@ def _llm_key() -> str:
     return reviewer_key()
 
 
-def _own_llm(system: str, user: str, max_tokens: int) -> dict | None:
-    """The same question to your own model server (config.own_llm): no key needed, nothing charged. None when failing."""
+def _own_llm(system: str, user: str, max_tokens: int, schema: dict | None = None) -> dict | None:
+    """The same question to your own model server (config.own_llm): no key needed, nothing charged. None when failing.
+    schema: the reply's JSON Schema, asked for first (openai_chat.json_formats)."""
     from studio.config import own_llm
+    from studio.providers.openai_chat import json_formats
 
     own = own_llm()
     payload = {"model": own["model"], "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-               "response_format": {"type": "json_object"}, "max_tokens": max_tokens + 2000, "temperature": 0.4}
-    ck = _cache_key("own-llm", payload)
+               "max_tokens": max_tokens + 2000, "temperature": 0.4}
+    formats = json_formats(schema)
+    ck = _cache_key("own-llm", {**payload, "response_format": formats[0]})
     hit = _cache_get(ck)
     if hit is not None:
         return hit
     headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {own['key']}"} if own["key"] else {})}
     try:
-        status, _, raw = _http("POST", own["url"], data=json.dumps(payload).encode("utf-8"), headers=headers, timeout=180)
-        if status == 400:  # LM Studio refuses response_format json_object (it takes json_schema or text): ask in plain text
+        for fmt in formats:  # the shape first; a server that refuses it (HTTP 400) is asked the next way
             payload.pop("response_format", None)
+            if fmt:
+                payload["response_format"] = fmt
             status, _, raw = _http("POST", own["url"], data=json.dumps(payload).encode("utf-8"), headers=headers, timeout=180)
+            if status != 400:
+                break
     except ResearchError:
         return None
     body = _json(raw)
@@ -822,18 +828,19 @@ def _llm_attempt(pid: str, model: str, t: dict, key: str, payload: dict, system:
     return est, call
 
 
-def _llm(system: str, user: str, purpose: str = "research", max_tokens: int = 700) -> dict | None:
+def _llm(system: str, user: str, purpose: str = "research", max_tokens: int = 700, schema: dict | None = None) -> dict | None:
     """A writing job (post angles, word ideas) answered as JSON by the llm block's provider: OpenRouter by default, or
     any chat provider picked in Settings › AI (Together, Gemini), priced first and charged through studio.ai.charge()
     (the daily budget and the AI total; the ledger row keeps `purpose`). Your own model server (STUDIO_LLM_BASE_URL)
     answers instead when it is set and the project picked nothing else, or picked it: free. None when off, without a
-    key or a price, over budget or failing (callers fall back to their templates)."""
+    key or a price, over budget or failing (callers fall back to their templates). schema: the reply's JSON Schema,
+    asked for on your own server (studio.schemas)."""
     from studio import ai
     from studio.config import own_llm
 
     b = ai.block("llm")
     if b["on"] and own_llm() and b["provider"] in (None, "own"):
-        return _own_llm(system, user, max_tokens)
+        return _own_llm(system, user, max_tokens, schema)
     route = _llm_route()
     if not route:
         return None
@@ -887,7 +894,9 @@ def _llm(system: str, user: str, purpose: str = "research", max_tokens: int = 70
 
 def _llm_angles(items: list[dict], topic: str) -> list[dict] | None:
     listing = [{"title": it["title"], "snippet": it["snippet"][:200], "url": it["url"], "date": it["date"]} for it in items[:24]]
-    got = _llm(angle_system(), json.dumps({"topic": topic, "results": listing}, ensure_ascii=False))
+    from studio.schemas import ANGLES
+
+    got = _llm(angle_system(), json.dumps({"topic": topic, "results": listing}, ensure_ascii=False), schema=ANGLES)
     if not got or not isinstance(got.get("angles"), list):
         return None
     known = {it["url"] for it in items}

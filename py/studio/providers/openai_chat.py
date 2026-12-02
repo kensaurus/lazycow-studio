@@ -75,6 +75,17 @@ def post(http, url: str, payload: dict, who: str, key: str = "", *, timeout: int
     return status, h, body
 
 
+def json_formats(schema: dict | None, name: str = "reply") -> list[dict | None]:
+    """The `response_format` values to try, in order, on a server whose JSON support is unknown (your own model).
+    A schema first: Ollama passes it to its grammar engine, so the reply has exactly this shape, and LM Studio and vLLM
+    take it too. Then plain JSON mode (Ollama's "json"; LM Studio refuses it with HTTP 400). Then nothing: the reply is
+    read by json_of() from whatever text comes back."""
+    out: list[dict | None] = []
+    if schema:
+        out.append({"type": "json_schema", "json_schema": {"name": name, "schema": schema}})
+    return out + [{"type": "json_object"}, None]
+
+
 def text_of(body: dict) -> str:
     """The first choice's text. Raises KeyError / IndexError / TypeError when there is none."""
     text = body["choices"][0]["message"]["content"]

@@ -649,7 +649,8 @@ export function scheduleRefusal({ status, slug, network, at, posts = [], now = D
     (19:00, or slots[net].usual; Google Maps 12:00 on Fridays and Saturdays only), skipping days a network already has a
     post, never the same reel twice on one network, and never the same headline on one network on two days in a row.
     reels: [{slug, headline, networks, score?, seconds?}] (approved, with files for those networks); the best score
-    goes first. slots: {net: {usual, others}} from channels.json postTimesJst (autoplan.mjs postSlots); every
+    goes first. slots: {net: {usual, others, learned?}} from channels.json postTimesJst (autoplan.mjs postSlots; learned:
+    the readings' better hour band made it the usual hour, and the booking says so); every
     EXPLORE_EVERY-th booking on a network goes to one of its other hours and is marked test: "hour".
     Returns {plan, skipped}. */
 /* Per network: the fewest days between two posts (Facebook every other day), and how many days around a post no other
@@ -859,7 +860,8 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
           || freshOf(b.r) - freshOf(a.r) || a.k - b.k)[0]?.r;
       if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have within ${HEADLINE_DAYS} days${themeGap ? ` and a theme it did not have within ${themeGap} days` : ""}${yt ? ` and a title it did not have within ${YT_GATE.titleDays} days` : ""}` }); continue; }
       plan.push({ slug: pick.slug, network: net, at, day, headline: String(pick.headline || "").trim(),
-        ...(test ? { test, usual: hours.usual, why: `test hour: ${hm} instead of the usual ${hours.usual}, so Results can compare hours` } : {}) });
+        ...(test ? { test, usual: hours.usual, why: `test hour: ${hm} instead of the usual ${hours.usual}, so Results can compare hours` }
+          : hours?.learned && hm === hours.usual ? { why: `${hm}: your posts at ${hours.learned} did better (Results › best time)` } : {}) });
       booked[net]++;
       used[net].add(pick.slug);
       days_[net].set(day, String(pick.headline || "").trim());

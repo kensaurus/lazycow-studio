@@ -184,6 +184,8 @@ def _overview() -> dict:
             "soundAt": fixed_at(slug),
             # When a person made another version the reel (studio.versions): bookings made before hold the earlier one.
             "versionAt": used_at(slug),
+            # When an explainer's script last changed between renders (studio.explainer.script_changed_at): the same rule.
+            "scriptAt": (man.get("explainer") or {}).get("changedAt"),
             "hookText": next((b["ja"].replace("\n", " ") for b in reel.get("beats") or [] if b.get("kind") == "hook"), ""),
             # Who made it and why it looks this way (Track A writes made: {by, at, steer}); Review and the editor show it.
             "made": _made_view(reel.get("made") or man.get("made")),
@@ -787,7 +789,8 @@ def handle(req: dict) -> object:
         if action == "stop":
             # Every booking from a day on: a dry run says what would happen (the real run is a task, `posts stop`).
             nets = req.get("networks") or None
-            return posting.stop_from(str(req.get("from") or ""), list(nets) if nets else None, dry_run=True, slugs=list(req.get("slugs") or []) or None)
+            return posting.stop_from(str(req.get("from") or ""), list(nets) if nets else None, dry_run=True, slugs=list(req.get("slugs") or []) or None,
+                                      over_cap=int(req["overCap"]) if req.get("overCap") else None)
         if action == "stopped":
             return posting.stopped(int(req["id"]), str(req.get("from") or ""), str(req.get("how") or "removed by hand"))
         if action == "plan":

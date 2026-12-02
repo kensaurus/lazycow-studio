@@ -4,7 +4,9 @@ const IDEA_TOOLS = [
   ["ideas", "search", "idea.ideas", "idea.ideashint"], ["events", "cal", "idea.events", "idea.eventshint"],
   ["site-check", "check", "idea.site", "idea.sitehint"], ["page", "globe", "idea.page", "idea.pagehint"], ["links", "link", "idea.links", "idea.linkshint"],
   ["bluesky", "chat", "bsr.tab", "bsr.advice"],  // BL-100: not a Firecrawl tool, drawn by bsrHtml()
+  ["website", "globe", "ws_x.tab", "ws_x.tabhint"], ["mentions", "users", "ws_x.mn.tab", "ws_x.mn.hint"],  // 30-site.js: no Firecrawl key needed
 ];
+const IDEA_OWN = { bluesky: () => bsrHtml(), website: () => webHtml(), mentions: () => mnHtml() };  // tabs drawn by their own part
 async function loadResearch() { try { researchView = await api("/api/research"); } catch { researchView = { ready: false }; } if (page === "ideas") renderHome(true); }
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const srcChip = (u) => `<a class="src" href="${escUrl(u)}" target="_blank" rel="noopener" title="${esc(u)}">${ico("globe", "sm")}${esc(host(u))}</a>`;
@@ -67,20 +69,21 @@ function renderWords() {
   const tile = (n, label, tone = "") => `<div class="wtile ${tone}"><b>${n}</b><span>${label}</span></div>`;
   const lineRow = (l) => `<tr class="w-${l.status}">
       <td><span class="chip ${l.kind === "hook" ? "ok" : ""}">${tr(l.kind === "hook" ? "w.hook" : "w.line")}</span></td>
-      <td title="${esc(`${l.ja.replace(/\n/g, " ")}\n${l.en || ""}`)}"><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en || "")}</div></td>
+      <td title="${esc(`${l.ja.replace(/\n/g, " ")}\n${l.en || ""}`)}"><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en || "")}</div>${plainChip(l)}</td>
       <td class="meta">${l.reels ? tr("w.used", { n: l.reels }) : tr("w.unused")}${l.months ? ` · ${tr("w.months", { m: l.months.join(", ") })}` : ""}</td>
       <td class="meta" title="${esc([l.source, l.why].filter(Boolean).join("\n"))}">${esc(/\.(ts|tsx|js|json|md)\b/.test(l.source || "") ? tr("w.src.site") : l.source || "")}</td>
       <td>${l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(l.ja)}">${tr("w.use")}</button>` : `<button class="linkbtn" data-wstatus="retired" data-ja="${esc(l.ja)}">${tr("w.retire")}</button>`}</td></tr>`;
   const kept = W.lines.filter((l) => l.status !== "suggested");
-  const tabN = { headlines: kept.filter((l) => l.kind === "hook").length, lines: kept.length, waiting: waiting.length, same: repeats.length };
-  const tabWarn = { waiting: waiting.length > 0, same: repeats.length > 0 };
+  const plainN = kept.filter((l) => l.tells?.length && l.status !== "retired").length;
+  const tabN = { headlines: kept.filter((l) => l.kind === "hook").length, lines: kept.length, waiting: waiting.length, same: repeats.length, plain: plainN };
+  const tabWarn = { waiting: waiting.length > 0, same: repeats.length > 0, plain: plainN > 0 };
   const tabs = `<nav class="tabs posttabs ly-tabs" role="tablist" aria-label="${esc(tr("nav.words"))}">${W_TABS.map((t) => `<a role="tab" href="#/words/${t}" aria-selected="${wTab === t}" class="${wTab === t ? "on" : ""}">${esc(tr("ly_w.t." + t))}<span class="ly-n${tabWarn[t] ? " warn" : ""}">${tabN[t]}</span></a>`).join("")}</nav>`;
   const growHtml = `<section class="panel"><div class="row"><h3>${ico("type")} ${tr("w.grow")}</h3></div>
       <p class="note">${tr("w.growhint")}</p>
       ${ap.hook + ap.line ? "" : `<p class="note warnline">${ico("info", "sm")} ${tr("w.needfirst")}</p>`}
       <div class="row"><button class="${ap.hook + ap.line ? "primary" : ""}" data-wsug="1" ${wordsBusy || !(ap.hook + ap.line) ? "disabled" : ""}>${ico("type", "sm")}${wordsBusy === "suggest" ? tr("w.thinking") : tr("w.suggest")}</button><button class="${ap.hook + ap.line ? "" : "primary"}" data-waddopen="1">${ico("plus", "sm")}${tr("w.add")}</button></div>
       ${wordsAdd ? `<form class="wadd" data-waddform="1"><label>${tr("w.kind")} <select name="kind"><option value="hook">${tr("w.hook")}</option><option value="line" selected>${tr("w.line")}</option></select></label>
-        <label>${tr("w.ja")}<textarea name="ja" rows="2" maxlength="60" required></textarea></label><label>${tr("w.en")}<input name="en" maxlength="200" required></label>
+        <label>${tr("w.ja")}<textarea name="ja" rows="2" maxlength="100" required></textarea></label><label>${tr("w.en")}<input name="en" maxlength="200"></label>
         <div class="row"><button class="primary" type="submit">${tr("w.save")}</button><button type="button" data-waddopen="1">${tr("w.cancel")}</button></div><p class="note">${tr("w.addhint")}</p></form>` : ""}
       ${waiting.length ? `<h4>${tr("w.waiting", { n: waiting.length })}</h4><div class="wwait">${waiting.map((l) => `<div class="wsug"><div><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en)}</div>${l.why ? `<div class="meta">${tr("w.from")}: ${esc(l.why)}</div>` : ""}</div>
         <div class="row"><button class="primary" data-wstatus="approved" data-ja="${esc(l.ja)}">${ico("check", "sm")}${tr("w.approve")}</button><button data-wstatus="retired" data-ja="${esc(l.ja)}">${tr("w.reject")}</button></div></div>`).join("")}</div>` : `<p class="meta">${esc(tr("ly_w.nowaiting"))}</p>`}
@@ -100,7 +103,7 @@ function renderWords() {
       <label class="ly-find">${ico("search", "sm")}<input type="search" data-lq="1" data-lyfocus="lq" value="${esc(lQ)}" placeholder="${esc(tr("ly_w.find"))}" aria-label="${esc(tr("ly_w.find"))}"></label><span class="grow"></span>${lyPager(lAt, lines.length, LP, "data-wlpage")}</div>
       ${lines.length ? `<div class="tablewrap"><table class="wtable ly-table"><thead><tr><th></th><th>${tr("w.text")}</th><th>${tr("w.usedh")}</th><th>${tr("w.src")}</th><th></th></tr></thead>
       <tbody>${lines.slice(lAt * LP, lAt * LP + LP).map(lineRow).join("")}</tbody></table></div>` : `<p class="note">${tr(kept.length ? "ly_w.nomatch" : "w.nolines")}</p>`}</section>`;
-  const body = { headlines: () => wHeadlinesHtml(), lines: () => linesHtml, waiting: () => growHtml, same: () => sameHtml }[wTab] || (() => wHeadlinesHtml());
+  const body = { headlines: () => wHeadlinesHtml(), lines: () => linesHtml, waiting: () => growHtml, same: () => sameHtml, plain: () => plainTabHtml(kept) }[wTab] || (() => wHeadlinesHtml());
   lyKeepFocus(() => { $("#home").innerHTML = `${head}
     <p class="intro">${tr("w.intro")}</p>
     <div class="wtiles ly-tiles" ${W.reels || kept.length ? "" : "hidden"}>${tile(W.reels, tr("w.reels"))}${tile(W.wordSets, tr("w.sets"), W.wordSets < W.reels / 2 ? "warn" : "")}${tile(W.hooksUsed, tr("w.hooks"))}${tile(repeats.length, tr("w.repeat"), repeats.length ? "warn" : "ok")}${tile(`${ap.hook} · ${ap.line}`, tr("w.bankn"))}</div>
@@ -110,7 +113,7 @@ function renderWords() {
 /* ---------- layout pass (18 Nov): Words in four tabs (#/words/headlines · lines · waiting · same). Headlines is a compact
    sortable table with the wear bar, a page at a time; a headline's reels, dates and networks open in the side panel
    beside it instead of folding open inside the list (the page was 13 screens). ---------- */
-const W_TABS = ["headlines", "lines", "waiting", "same"];
+const W_TABS = ["headlines", "lines", "waiting", "same", "plain"];
 let wTab = "headlines", wSel = "", wSort = "wear", wPage = 0, lPage = 0, lKind = "all", lQ = "";
 function lyPager(at, total, per, attr) {
   if (total <= per) return "";
@@ -328,13 +331,16 @@ document.addEventListener("click", (e) => {
 });
 function renderReview() {
   const one = revOnly && overviewLoaded ? overview.reels.find((r) => r.slug === revOnly) : null;
-  const list = one ? [one] : reviewList();
+  // The kind chosen in the row above (Reels, Explainers, ...) applies here too, as its count says (22-console.js).
+  const list = one ? [one] : vxFilter(reviewList(), vxSel);
   const head = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/"], [tr("nav.review")])}<span class="meta">${overviewLoaded ? tr("rv.count", { n: list.length }) : "…"}</span></div>`
     + (list.length ? `<p class="note rvafter">${ico("info", "sm")} ${afterApprove()}</p>` : "") + rvAskHtml();
   if (!overviewLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.review")); return; }
   const where = rvWhere();
   if (!list.length) {
     const any = overview.reels.some((r) => !r.house);
+    const elsewhere = !one && vxSel !== "all" ? reviewList().length : 0;  // waiting, but of another kind than the one chosen
+    if (elsewhere) { $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${esc(tr("rv.otherkind", { n: elsewhere }))}</b><button class="primary" data-vxtype="all">${esc(tr("rv.showall", { n: elsewhere }))}</button></div>`; return; }
     $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${tr("rv.none")}</b><span>${tr("rv.nonehint")}</span>${any ? `<a class="btn" href="#/posting">${tr("rv.toposting")}</a>` : `<button class="primary" data-openmaker="1">${ico("clapper", "sm")}${tr("act.make")}</button>`}</div>`;
     return;
   }
@@ -343,7 +349,7 @@ function renderReview() {
   let at = list.findIndex((r) => r.slug === revFocus);
   if (at < 0) at = Math.min(rvAt, list.length - 1);
   rvAt = at; revFocus = list[at].slug;
-  list.slice(at, at + 3).forEach((r) => { if (!revCache[r.slug]) loadRev(r.slug); });  // the one in focus and the next two
+  list.slice(at, at + 3).forEach((r) => { if (!revCache[r.slug]) loadRev(r.slug); if (vxType(r) !== "explainer") loadRvPlan(r.slug); });  // the one in focus and the next two (an explainer has no cut plan to check)
   const row = (r) => {
     const m = revCache[r.slug];
     const ready = m && m !== "loading" && !m.error;
@@ -358,15 +364,16 @@ function renderReview() {
     const video = ready && revPlay === r.slug ? `<video class="rvvid" src="${file(m.outputs["9x16"])}" controls autoplay playsinline></video>`
       : `<button class="rvposter" data-revplay="${esc(r.slug)}" data-vid="${esc(reelVid(r))}" style="background-image:url('${r.hook ? thumb(r.hook, 240) + "&v=" + (r.updated || 0) : ""}')" aria-label="${esc(tr("rv.play"))}">${ico("play")}</button>`;
     return `<article class="rvrow rvfocus panel" aria-label="${esc(reelName(r.slug))}">${video}
-      <div class="rvbody"><div class="row-tight"><a href="#/reel/${esc(r.slug)}" title="${esc(r.slug)}"><b lang="ja">${esc(reelName(r.slug))}</b></a>${scoreBadge(r.slug)}<span class="meta">${tr("rv.meta", { s: r.seconds, n: r.clips, look: esc(nameOf("looks", r.look || "") || "") })}</span></div>
+      <div class="rvbody"><div class="row-tight"><a href="#/reel/${esc(r.slug)}" title="${esc(r.slug)}"><b lang="ja">${esc(reelName(r.slug))}</b></a>${scoreBadge(r.slug, true)}<span class="meta">${tr("rv.meta", { s: r.seconds, n: r.clips, look: esc(nameOf("looks", r.look || "") || "") })}</span></div>
         ${scoreMap?.[r.slug] ? `<div class="meta">${esc(scoreTitle(scoreMap[r.slug]))}</div>` : ""}
         ${tdWhyChip(r.slug)}${paceAiHtml(ready ? m : null)}
         <div class="rvwords">${words.map((b) => `<span class="${b.kind === "hook" ? "rvhook" : ""}">${esc(b.ja.replace(/\n/g, " "))}</span>`).join("")}</div>
+        ${isEx ? "" : rvPlanHtml(r.slug)}
         <div class="rvstrip">${strip}</div>
         <div class="row-tight">${flags}</div>
         ${where && !where.ready.length ? rvNoNetHtml(r, where) : cLandsHtml(r)}</div>
       <div class="rvacts">${r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${tr("ed.st.approved")}</span>`
-          : rvWords[r.slug] ? rvWordsHtml(r.slug) : `<button class="primary" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""}>${tr("rv.approve")}</button>`}
+          : rvWords[r.slug] ? rvWordsHtml(r.slug) : `<button class="primary" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""}>${revBusy === r.slug ? `<span class="spin sm"></span>${esc(tr("rv.approving"))}` : tr("rv.approve")}</button>`}
         ${tdRejHtml(r)}
         ${isEx ? "" : `<button data-reword="${esc(r.slug)}">${ico("type", "sm")}${tr("w.reword")}</button>`}
         ${one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn" href="#/reel/${esc(r.slug)}">${ico("film", "sm")}${tr("rv.open")}</a>`}
@@ -595,14 +602,14 @@ function renderIdeas() {
   const ready = researchView?.ready;
   const tool = IDEA_TOOLS.find((t) => t[0] === ideaTab) || IDEA_TOOLS[0];
   const [k, icon, title, hint] = tool;
-  const hue = { ideas: 45, events: 200, "site-check": 145, page: 265, links: 15, bluesky: 210 };
+  const hue = { ideas: 45, events: 200, "site-check": 145, page: 265, links: 15, bluesky: 210, website: 160, mentions: 330 };
   const busy = ideasBusy[k], res = ideasRes[k];
   const waited = busy ? Math.round((Date.now() - (ideaStarted[k] || Date.now())) / 1000) : 0;
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting"), "#/posting"], [tr("nav.ideas")])}<span class="meta">${esc(lang === "ja" && researchView?.ready && researchView?.credits?.remaining != null ? tr("d_id.ready", { n: Number(researchView.credits.remaining).toLocaleString("ja-JP") }) : (researchView?.summary || "").replace(/Firecrawl credits/, tr("idea.credits")))}</span></div>
     <p class="intro">${trA("idea.intro")}</p>
-    ${researchView && !ready && k !== "bluesky" ? `<div class="helpnote">${ico("shield", "sm")}<div><b>${tr("idea.nokey")}</b><p class="meta">${tr("idea.nokeyhint")}</p></div><a class="btn primary" href="#/keys/keys">${tr("sub.keys")}</a></div>` : ""}
+    ${researchView && !ready && !IDEA_OWN[k] ? `<div class="helpnote">${ico("shield", "sm")}<div><b>${tr("idea.nokey")}</b><p class="meta">${tr("idea.nokeyhint")}</p></div><a class="btn primary" href="#/keys/keys">${tr("sub.keys")}</a></div>` : ""}
     <nav class="itabs" role="tablist">${IDEA_TOOLS.map(([t, ic, ti]) => `<a role="tab" href="#/ideas/${t}" class="${t === k ? "on" : ""}" aria-selected="${t === k}">${kTile({ icon: ic, hue: hue[t] }, "xs")}<span>${tr(ti)}</span>${ideasBusy[t] ? `<span class="spin sm"></span>` : ideasRes[t] && !ideasRes[t].error ? `<i class="idot"></i>` : ""}</a>`).join("")}</nav>
-    ${k === "bluesky" ? bsrHtml() : `<section class="rtool ion" id="tool-${k}">
+    ${IDEA_OWN[k] ? IDEA_OWN[k]() : `<section class="rtool ion" id="tool-${k}">
       <div class="rtool-head">${kTile({ icon, hue: hue[k] })}<div><h2>${tr(title)}</h2><p class="meta">${trA(hint)}</p></div>
         ${k === "page" ? `<input id="ideaUrl" type="url" placeholder="https://…" aria-label="${esc(tr("idea.urllabel"))}" value="${esc(ideasRes.page?.url || "")}">` : ""}
         <button class="primary" data-idea="${k}" ${!ready || busy ? "disabled" : ""}>${busy ? `<span class="spin sm"></span>${tr("idea.working")}` : `${ico("search", "sm")}${tr(res ? "idea.again" : "idea.run")}`}</button></div>

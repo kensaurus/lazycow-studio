@@ -1,5 +1,5 @@
 /* ---------- Results: what went out where, how it did, what worked, and what to try next. ---------- */
-let perfView = null, perfSuggest = null, perfCollect = null, perfBusy = false, reachView = null;
+let perfView = null, perfSuggest = null, perfCollect = null, perfBusy = false, reachView = null, timesView = null;  // timesView: GET /api/perf/times
 document.addEventListener("click", (e) => { if (e.target.closest("[data-perfretry]")) { perfView = undefined; perfSuggest = null; renderHome(true); loadPerf(); } });
 async function loadPerf() {
   // Each answer shows as it arrives: waiting for all four held the headline back behind the slowest (summary, 15 Nov).
@@ -8,7 +8,7 @@ async function loadPerf() {
   if (perfSuggest?.failed) perfSuggest = null;  // fx: null = still reading, { failed } = the request failed (rbNoSug)
   await Promise.all([got("/api/perf/reach", (v) => { reachView = v; }), got("/api/perf/summary", (v) => { perfView = v; }, { unavailable: true }),
     got("/api/perf/suggest?n=3", (v) => { perfSuggest = v || {}; }, { failed: true }), got("/api/perf/predictions", (v) => { predView = v; }),
-    got("/api/perf/insights", (v) => { insView = v; })]);
+    got("/api/perf/insights", (v) => { insView = v; }), got("/api/perf/times", (v) => { timesView = v; })]);
 }
 /* Scores (0-100, studio.predict.score): the AI reviewer's hook and look marks, a fresh headline, a length that fits.
    Loaded once per overview; a reel without an AI review has a partial score (marked *). */
@@ -33,10 +33,10 @@ function scoreTitle(sc) {
    reel"): while the score does not go with views (Plan posts already orders by the learned model then, BL-109), the
    badge shows no number, only a muted "not predictive yet" with the measured correlation. */
 var scoreTrust = null;
-function scoreBadge(slug) {
+function scoreBadge(slug, full = false) {  // full: the one reel in focus; a list leaves out a score that predicts nothing yet
   if (!scoreMap) { loadScores(); return ""; }
   const sc = scoreMap[slug]; if (!sc || sc.score == null) return "";
-  if (scoreTrust) return `<span class="scorebadge muted" title="${esc(tr("p30_sc.untrusted", { r: (scoreTrust.rho ?? 0).toFixed(2) }))}">${esc(tr("p30_sc.short"))}</span>`;
+  if (scoreTrust) return !full ? "" : `<span class="scorebadge muted" title="${esc(tr("p30_sc.untrusted", { r: (scoreTrust.rho ?? 0).toFixed(2) }))}">${esc(tr("p30_sc.short"))}</span>`;
   const tone = sc.score >= 70 ? "hi" : sc.score >= 45 ? "mid" : "lo";
   return `<span class="scorebadge ${tone} ${sc.partial ? "partial" : ""}" title="${esc(scoreTitle(sc) + "\n" + tr("sc.how") + (fromFrames(sc) ? "\n" + tr("ai.frames", { n: sc.frames || "12–16" }) : ""))}">${tr("sc.short")} ${sc.score}${fromFrames(sc) ? ` <span class="pmark">${tr("ai.partial")}</span>` : ""}</span>`;
 }
@@ -88,7 +88,7 @@ function tryRow(x) {
   const recipe = x.recipe && x.recipe !== "none" ? `<b title="${esc(NAMES.recipes[x.recipe]?.what || "")}">${esc(nameOf("recipes", x.recipe))}</b>` : "";
   const STYLE_LABEL = { column: "res.s.column", centre: "res.s.centre", lower: "res.s.lower", split: "res.s.split" };
   const style = x.style ? (STYLE_LABEL[x.style] ? tr(STYLE_LABEL[x.style]) : esc(x.style)) : "";
-  const parts = [look && tr("res.p.look", { v: look }), recipe && tr("res.p.recipe", { v: recipe }), style, x.length && tr("res.p.len", { v: esc(rbLen(x.length)) }), x.hour && tr("res.p.hour", { v: esc(x.hour) })].filter(Boolean);
+  const parts = [look && tr("res.p.look", { v: look }), recipe && tr("res.p.recipe", { v: recipe }), style, x.length && tr("res.p.len", { v: esc(rbLen(x.length)) }), x.hour && tr("res.p.hour", { v: esc(x.hour), z: esc(perfSuggest?.zone || "") })].filter(Boolean);
   return `<li><span class="tag ${x.mode === "learned" ? "t-match" : "t-unsure"}">${tr(x.mode === "learned" ? "res.m.learned" : "res.m.explore")}</span><p>${parts.join(lang === "ja" ? "、" : ", ")}${lang === "ja" ? "" : "."}</p></li>`;
 }
 function effectRow(e) {
@@ -430,6 +430,8 @@ function bestTimeHtml() {
     best && !thin ? tr("bt.best", { d: dn(+best[0].split("|")[0]), h: String(best[0].split("|")[1]).padStart(2, "0"), v: rel ? fmtV(val(best[1])) : n(Math.round(val(best[1]))), n: best[1].n }) : "",
     d.list.length && topN / d.list.length >= 0.75 ? tr("bt.onehour", { h: String(topH).padStart(2, "0"), n: topN, m: d.list.length }) : "",
     slotList ? tr("bt.slots", { s: slotList }) : "",
+    // The model's reading (studio.learn.best_times): each day and hour band with the post's other choices held apart.
+    timesView?.sentence && timesView.measured ? tr("pl_bt.model", { s: timesView.sentence, z: timesView.zone }) : "",
   ].filter(Boolean);
   const tabs = ["all", ...d.nets].map((k) => `<button type="button" role="tab" aria-selected="${k === net}" class="${k === net ? "on" : ""}" data-btnet="${esc(k)}">${k === "all" ? esc(tr("bt.all")) : `${netLogo(chOf(k), "sm")}${esc(netName(k))}`} <span>${k === "all" ? d.nets.reduce((a, x) => a + d.counts[x], 0) : d.counts[k]}</span></button>`).join("");
   const fresh = gxFresh("bt");
@@ -532,7 +534,7 @@ function tableHtml() {
     const pic = r?.hook ? `<span class="mini" style="background-image:url('${thumb(r.hook, 80)}')"></span>`
       : x.video ? `<span class="mini wide" style="background-image:url('https://i.ytimg.com/vi/${esc(x.video)}/mqdefault.jpg')"></span>` : "";
     const href = /^vlog-\d+$/.test(x.slug) ? "#/videos" : `#/reel/${esc(x.slug)}`;
-    const label = x.title || (r ? reelName(x.slug) : x.slug);
+    const label = (lang === "ja" && x.titleJa) || x.title || (r ? reelName(x.slug) : x.slug);
     const name = `<span class="clamp" lang="ja" title="${esc(x.slug)}">${esc(label)}</span>${x.retired ? `<span class="meta">${tr(RETIRED[x.retired])}</span>` : ""}`;
     return `<a href="${href}">${pic}<span class="postname">${name}</span></a>${x.best ? `<span class="bestchip">${tr("tb.best")}</span>` : ""}`;
   };
@@ -622,7 +624,7 @@ function cmLine() {
   if (!cmView) return "";
   return `<p class="cmline">${ico("chat", "sm")} ${n ? `<a href="#/comments"><b>${tr(q ? "cm.line.q" : "cm.line", { n, q })}</b></a>` : `<span class="meta">${tr("cm.line.none")}</span> <a class="linkish" href="#/comments">${tr("cm.open")}</a>`}</p>`;
 }
-const CM_NETS = ["youtube", "bluesky", "facebook"];
+const CM_NETS = ["youtube", "bluesky", "facebook", "gbp"];
 function renderComments() {
   if (cmView === null) { cmView = undefined; loadComments(); }
   const head = `<div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("sub.comments")])}<span class="grow"></span>
@@ -633,7 +635,10 @@ function renderComments() {
     const st = V.networks?.[n];
     const say = !st ? `<span class="meta">${tr("cm.notyet")}</span>`
       : st.need === "scope" ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")} <a href="#/accounts">${tr("nav.accounts")}</a></span>`
+      : st.need === "connect" && n === "gbp" ? `<span class="meta">${esc(st.say || "")} <a class="linkish" href="/api/youtube/connect?extra=gbp">${esc(tr("rc_x.gbp.allow"))}</a></span>`
       : st.need === "connect" ? `<span class="meta">${tr("cm.notconnected")} <a href="#/accounts">${tr("nav.accounts")}</a></span>`
+      : st.need === "wait" ? `<span class="meta">${ico("clock", "sm")} ${esc(st.say || "")}</span>`
+      : st.need === "apply" ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")} ${esc(tr("cm.applyhow"))} <a class="linkish" href="${escUrl(st.form || "")}" target="_blank" rel="noopener">${esc(tr("rc_x.gbp.apply"))} ↗</a></span>`
       : st.ok === false ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")}</span>`
       : `<span class="meta">${tr(st.older ? "cm.netold" : "cm.netok", { n: st.count || 0, o: st.older || 0, t: whenText(st.checked) })}</span>`;
     return `<li>${netLogo(n, "sm")} <b>${esc(NET_NAME[n] || n)}</b> ${say}</li>`;
@@ -663,7 +668,7 @@ function renderComments() {
     } else if (x.state === "skipped") {
       foot = `<div class="row-tight"><button type="button" data-cmskip="${esc(x.id)}" data-cmon="0">${tr("cm.unskip")}</button>${open}</div>`;
     } else foot = `<div class="row-tight">${open}</div>`;
-    return `<article class="cmcard st-${esc(x.state)}"><div class="cmhead">${netLogo(chOf(x.network), "sm")}<b>${esc(x.author || "—")}</b><span class="meta">${esc(whenText(x.at))}</span>${chips}</div>
+    return `<article class="cmcard st-${esc(x.state)}"><div class="cmhead">${netLogo(chOf(x.network), "sm")}<b>${esc(x.author || "—")}</b>${x.stars ? `<span class="cmstars" aria-label="${esc(tr("cm.stars", { n: x.stars }))}">${"★".repeat(x.stars)}${"☆".repeat(5 - x.stars)}</span>` : ""}<span class="meta">${esc(whenText(x.at))}</span>${chips}</div>
       <p class="cmtext">${esc(x.text)}</p>${on}${foot}</article>`;
   };
   const savedN = (V.topics || []).filter((t) => A.topics?.[t]?.saved).length;
@@ -867,8 +872,9 @@ document.addEventListener("change", async (e) => {
 /* ---------- Results, Track B (24 Nov UX audit, BL-107 to BL-110): Check leads straight to Act ----------
    Five tabs with their own addresses, each at most about two screens at 1440×900: Overview (#/results: the week, what
    the numbers say, the next thing to try), What to try next (#/results/next: try next with "Make a reel like this",
-   what worked, best time with the experiments running, predicted vs actual), Where views come from (#/results/where:
-   posts in, views out, each network, out and booked), Every post (#/results/posts), YouTube channel (#/results/youtube). */
+   what worked, best time with the experiments running), Where views come from (#/results/where: posts in, views out,
+   each network, website visits, link clicks and the Maps listing, out and booked), Every post (#/results/posts, with
+   predicted vs actual), YouTube channel (#/results/youtube). */
 const rbHash = (k) => (k === "overview" ? "#/results" : "#/results/" + k);
 // WEEKLY VIEWS: the one definition (Track B). Results › Views this week and Reels › Today both call this; no page
 // recomputes it. The numbers come from the server (py/studio/perf.py week_views, in every /api/perf/table answer as
@@ -918,7 +924,7 @@ function rbPresetWords(x) {
   if (x.test?.kind === "hook") return tr("rb.test.hookw", { p: x.test.phrase || "" });
   if (x.test?.kind === "length") return tr("rb.test.lenw", { s: x.test.split || "" });
   return [x.look && x.look !== "plain" && nameOf("looks", x.look), x.recipe && x.recipe !== "none" && nameOf("recipes", x.recipe),
-    x.style && (STYLE[x.style] ? tr(STYLE[x.style]) : x.style), x.length && rbLen(x.length), x.hour && tr("res.p.hour", { v: x.hour })].filter(Boolean).join(lang === "ja" ? "、" : ", ");
+    x.style && (STYLE[x.style] ? tr(STYLE[x.style]) : x.style), x.length && rbLen(x.length), x.hour && tr("res.p.hour", { v: x.hour, z: perfSuggest?.zone || "" })].filter(Boolean).join(lang === "ja" ? "、" : ", ");
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-rbmake],[data-rbtest]"); if (!b) return;
@@ -1036,8 +1042,9 @@ function rbNoSug() {
   const pv = perfView && !perfView.unavailable ? perfView : null;
   return `<p class="meta">${esc(tr(pv?.measured ? "fx.res.nonenow" : "res.nosug"))}</p>`;
 }
-/* What to try next: the Act page. Try next and what worked side by side, then best time (with the experiments), then
-   how well the score predicted. */
+/* What to try next: the Act page. Try next and what worked side by side, then best time (with the experiments). How
+   well the score predicted is under Every post, and website visits, link clicks and the Maps listing under Where views
+   come from (2 Dec 2026: with them here the tab was 2.5 screens at 1440x900). */
 function rbNextHtml(perfWait, vlogOnly) {
   const pv = perfView && !perfView.unavailable ? perfView : null;
   const pct = pv ? Math.min(100, Math.round(100 * (pv.measured || 0) / (pv.needed || 15))) : 0;
@@ -1056,8 +1063,7 @@ function rbNextHtml(perfWait, vlogOnly) {
         <p class="rb-does">${ico("check", "sm")} ${esc(tr("rb.does.worked"))}</p>
         ${pv?.method ? `<details class="meta"><summary>${tr("res.how")}</summary><p>${esc(pv.method)}</p></details>` : ""}</section>
     </div>
-    <div data-anchor="besttime">${bestTimeHtml()}</div>
-    <div data-anchor="predicted">${predHtml()}</div>`;
+    <div data-anchor="besttime">${bestTimeHtml()}</div>`;
 }
 /* Find anything (Ctrl K) reaches the Results sections and the Act settings by name (BL-107: none of "try next", "best
    time", "what worked", "learned", "runs by itself" found anything). Loop and Learned looks are Track A's parts. */
@@ -1068,8 +1074,9 @@ const RB_FIND = [
   ["worked", "check", "res.learned", "rb.f.workedsub", rbGo("#/results/next", "worked"), "what worked helped held back learned learn 効いた 学んだ"],
   ["besttime", "clock", "bt.title", "rb.f.btsub", rbGo("#/results/next", "besttime"), "best time hour when to post heatmap 良い時間 ベストタイム 時間 いつ 投稿時間"],
   ["experiments", "layers", "rb.exp.h", "rb.f.expsub", rbGo("#/results/next", "experiments"), "experiments experiment test tests hour a/b ab 実験 テスト"],
-  ["predicted", "info", "pa.h", "rb.f.predsub", rbGo("#/results/next", "predicted"), "predicted vs actual prediction score forecast 予測 実績 スコア"],
+  ["predicted", "info", "pa.h", "rb.f.predsub", rbGo("#/results/posts", "predicted"), "predicted vs actual prediction score forecast 予測 実績 スコア"],
   ["where", "send", "rb.t.where", "rb.f.wheresub", rbGo("#/results/where"), "where views come from posts in views out networks sankey flow どこから ネットワーク"],
+  ["visits", "link", "rb.f.visits", "rb.f.visitssub", rbGo("#/results/where", "visits"), "website visits short links clicks google maps listing reviews umami shlink サイト訪問 短縮リンク クリック グーグルマップ"],
   ["posts", "list", "rs.t.posts", "rb.f.postssub", rbGo("#/results/posts"), "every post table all posts numbers すべての投稿 表"],
   ["runs", "refresh", "ab.h", "rb.f.runssub", rbGo("#/posting", "checks"), "runs by itself automation auto booking autopilot 自動 ひとりでに"],
   ["learnedlooks", "clapper", "rb.f.looks", "rb.f.lookssub", () => openMaker(), "learned looks use what worked steer steering learned 学習 効いた見た目"],
@@ -1117,18 +1124,20 @@ function renderResults() {
   const sug = perfSuggest?.suggestions || [];
   const vlogOnly = !!tableView?.rows?.length && tableView.rows.every((x) => /^vlog-\d+$/.test(x.slug));  // long videos: the suggestions are reel recipes
   const resTabs = Object.keys(RES_TABS).filter((k) => k === resTab || tabShown("results/" + k));  // simple mode: Overview alone, no tab row
-  $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results")])}<span class="grow"></span>
+  // lyKeepFocus: a field being typed in (Website visits setup) keeps its focus when a reading arrives and redraws.
+  lyKeepFocus(() => { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results")])}<span class="grow"></span>
       ${postsLog.some((x) => x.status === "posted") ? `<button class="primary" data-perfcollect="1" ${perfBusy ? "disabled" : ""}>${ico(perfBusy ? "hourglass" : "refresh", "sm")}${tr(perfBusy ? "res.collecting" : "res.collect")}</button>` : ""}</div>
     ${resTabs.length < 2 ? "" : `<nav class="itabs rb-tabs" aria-label="${esc(tr("nav.results"))}">${resTabs.map((k) => `<a href="${rbHash(k)}" class="${k === resTab ? "on" : ""}" ${k === resTab ? 'aria-current="page"' : ""}>${tr(RES_TABS[k])}${k === "posts" && tableView?.rows ? ` <span>${tableView.rows.filter((x) => !x.retired).length}</span>` : ""}</a>`).join("")}</nav>`}
     ${resTab === "overview" ? cmLine() : ""}
     ${perfCollect ? `<div class="sheet"><p class="lead">${esc(perfCollect.summary || "")}</p>
       ${(perfCollect.problems || []).map((x) => `<p class="warnline">${ico("alert", "sm")} ${esc(x.error)}</p>`).join("")}
       ${(perfCollect.notes || []).map((x) => `<p class="meta">${ico("info", "sm")} ${esc(x)}</p>`).join("")}</div>` : ""}
-    ${resTab === "posts" ? tableHtml() : ""}
+    ${resTab === "posts" ? `${tableHtml()}<div data-anchor="predicted">${predHtml()}</div>` : ""}
     ${resTab === "youtube" ? channelHtml() : ""}
     ${resTab === "overview" ? rbOverviewHtml() : ""}
     ${resTab === "next" ? rbNextHtml(perfWait, vlogOnly) : ""}
     ${resTab === "where" ? `${resNetsHtml("where")}
+    <div data-anchor="visits">${reachHtml()}</div>
     <details class="rb-fold"${rbFoldOpen ? " open" : ""} data-rbfold="1"><summary><b>${tr("rs.t.schedule")}</b> <span class="meta">${esc(tr("rb.outsum", { n: out.filter((x) => !isHistory(x) && ["posted", "scheduled", "queued"].includes(x.status)).length }))}</span></summary><section class="sheet outbooked"><h2>${tr("res.where")}</h2><table class="facts"><thead><tr><th>${tr("res.net")}</th><th class="barcell"><span class="hkey"><i class="p"></i>${tr("st.posted")} <i class="s"></i>${tr("st.scheduled")}</span></th><th class="num">${tr("st.posted")}</th><th class="num">${tr("st.scheduled")}</th><th>${tr("res.nextout")}</th><th class="num">${tr("res.median")}</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="meta">${tr("res.none")}</td></tr>`}</tbody></table></section></details>
 ` : ""}
     ${resTab === "posts" ? `${need.length ? `<section class="sheet" style="margin-top:14px"><h2>${tr("res.typein")}</h2><p class="meta">${tr("res.typeinhint")}</p>
@@ -1137,7 +1146,7 @@ function renderResults() {
         <button class="primary" type="submit">${tr("key.save")}</button></form>`).join("")}</section>` : ""}
     <details class="sheet importsheet"><summary><b>${tr("res.import")}</b> <span class="meta">${tr("res.importwhen")}</span></summary><p class="meta">${tr("res.importhint")}</p>
         <form data-perfimport="1" class="accform"><label><span class="meta">${tr("res.net")}</span><select name="network">${["tiktok", "x", "pinterest", "linkedin", "threads", "gbp"].map((n) => `<option value="${n}">${esc(NET_NAME[n])}</option>`).join("")}</select></label>
-          <label><span class="meta">${tr("res.csv")}</span><textarea name="csv" rows="4" spellcheck="false"></textarea></label><button class="primary" type="submit">${tr("res.importgo")}</button></form></details>` : ""}`;
+          <label><span class="meta">${tr("res.csv")}</span><textarea name="csv" rows="4" spellcheck="false"></textarea></label><button class="primary" type="submit">${tr("res.importgo")}</button></form></details>` : ""}`; });
 }
 document.addEventListener("click", async (e) => {
   if (!e.target.closest?.("[data-perfcollect]")) return;

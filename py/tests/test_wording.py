@@ -118,6 +118,11 @@ def test_a_reworded_reel_avoids_headlines_booked_near_it_on_its_networks(bank, m
 def test_lines_that_would_wrap_inside_a_word_never_go_on_screen(bank):
     assert wording.fits_screen("山で働く。\n冬でも、夜通しでも。")
     assert not wording.fits_screen("昼は紅葉、夜は焚き火。\nそのあとは、あったかいラウンジへ。")  # 17 characters: ラウ / ンジ
+    # BL-255: any language. An English row of 28 letters takes the room of 14 Japanese characters; 29 does not fit.
+    assert wording.fits_screen("Fog over the field at dawn.\nCoffee by the stove.")
+    assert not wording.fits_screen("Fog over the whole field at dawn")
+    assert wording.fits_screen("หมอกยามเช้าเหนือทุ่งหญ้า"), "Thai letters are narrow too"
+    assert wording.width("霧 fog") == 3.0
     with pytest.raises(ValueError, match="at most 14"):
         wording.save_line("line", "とても長い一行の文章がここにあります。", "A long line.")
 

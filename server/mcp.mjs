@@ -8,7 +8,10 @@
  *          (ai_estimate, ai_review, ai_run: priced first, inside the studio's caps, docs/ai-api.md); and performance
  *          (perf_summary, perf_suggest: read-only, docs/perf-api.md); and product videos from an app's release kit
  *          (make_product_video: an App Store preview, a Play promo or a social cut, docs/product-kit.md); and photo posts
- *          (make_photo_posts: carousels or 9:16 Story formats such as a poll or quiz frame, BL-185).
+ *          (make_photo_posts: carousels or 9:16 Story formats such as a poll or quiz frame, BL-185); and versions
+ *          (reel_versions, recut_reels, keep_live_version: better cuts beside the live one; switching to one approves it,
+ *          so that stays a person's press in the studio). Tools whose answer has a fixed shape declare an outputSchema
+ *          (MCP 2025-06-18+: their structuredContent conforms to it).
  * OVERVIEW: Zero dependencies. Speaks newline-delimited JSON-RPC 2.0 over stdio. It is a thin
  *           client of the studio's own HTTP API (server/review.mjs on 127.0.0.1:STUDIO_PORT,
  *           default 4317): every tool is one or a few HTTP calls, so the studio stays the one
@@ -74,6 +77,7 @@ const INSTRUCTIONS = [
   "perf_summary and perf_suggest are read-only: how posted reels did per network and what to try next; suggestions only steer how drafts are made.",
   "perf_posts, youtube_channel and list_comments are read-only: every post's numbers, every video on the YouTube channel, and the comments people left. Replying to a comment is a person's action in the studio (Results › Comments).",
   "make_photo_posts draws carousels or 9:16 Story formats (poll, quiz, ...) from the project's photos as a job (job_status slug stills); a sticker format names the sticker a person adds by hand in the Instagram app, since the publishing API cannot add one; nothing is posted.",
+  "reel_versions, recut_reels and keep_live_version handle better cuts beside a reel's live one: a re-cut is a background job (job_status slug versions) and changes nothing live; switching to a better cut approves it, so that stays a person's press in the studio (Posting › Versions).",
   "make_product_video turns an app's release kit (screenshots before and after, recordings, changelog, brand) into a store preview or social cut on this computer: it downloads the kit, queues the render and returns a video id for job_status; it uses no AI and posts nothing (ai_review can review the result, priced first).",
   `The studio must be running (npm run review in the studio folder) at ${BASE}.`,
 ].join(" ");
@@ -488,6 +492,106 @@ const TOOLS = [
     },
   },
   {
+    name: "reel_versions",
+    title: "Versions: better cuts waiting",
+    description: "Better cuts of reels beside their live ones (Posting › Versions). Without slug: the candidates waiting for a person (ready: each with what changed, the AI review before and after, and the first booking), the reels a re-cut could still help (open: captions the AI review found over the wrong picture, or a weak opening), the ones that stay as they are (kept: notbetter, discarded, nocut = the footage has nothing clearly better, explainer = change its pictures in the explainer editor), the re-cut job (making) and switches still rendering (switching). With slug: every version of that reel (live, candidate, earlier, failed, notbetter, discarded). Read-only. Switching to a candidate approves it, so a person does that in the studio.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG, description: "One reel's versions; leave out for what is waiting." },
+        fresh: { type: "boolean", description: "Read again instead of the minute-old answer (no slug only)." },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ready: { type: "array", items: { type: "object" } },
+        open: { type: "array", items: { type: "object" } },
+        kept: { type: "array", items: { type: "object" } },
+        booked: { type: "integer" },
+        making: { type: ["object", "null"] },
+        switching: { type: "object" },
+        slug: { type: "string" },
+        versions: { type: "array", items: { type: "object" } },
+      },
+    },
+    annotations: { title: "Versions", ...RO },
+    async run(a) {
+      if (a.slug) {
+        const v = await studio("GET", `/api/versions?slug=${encodeURIComponent(a.slug)}`);
+        const list = Array.isArray(v?.versions) ? v.versions : [];
+        const lines = list.map((m) => `- v${m.n} ${m.status}${m.verdict ? ` (${m.verdict})` : ""}: ${m.why || ""}${m.review ? `; AI review hook ${m.review.hook ?? "–"}, ${(m.review.mismatches || []).length} caption(s) over the wrong picture` : ""}`);
+        return reply(list.length ? `${a.slug} has ${list.length} version${list.length === 1 ? "" : "s"}:\n${lines.join("\n")}` : `${a.slug} has no versions yet: recut_reels makes one beside the live cut.`, { slug: a.slug, versions: list });
+      }
+      const v = await studio("GET", `/api/versions/todo${a.fresh ? "?fresh=1" : ""}`);
+      const mm = (r) => (r?.mismatches || []).length;
+      const ready = (v.ready || []).map((x) => `- ${x.slug}: v${x.n} beside live v${x.live ?? "?"}, ${x.verdict || "unjudged"}; wrong-picture captions ${mm(x.before)} → ${mm(x.after)}, hook ${x.before?.hook ?? "–"} → ${x.after?.hook ?? "–"}${x.first ? `; first booking ${x.first}` : x.booked === false ? "; not booked" : ""}`);
+      const open = (v.open || []).map((x) => `- ${x.slug}: ${x.mismatches} caption(s) over the wrong picture, hook ${x.hook ?? "–"}`);
+      const switching = Object.keys(v.switching || {});
+      const parts = [
+        ready.length ? `${ready.length} better cut${ready.length === 1 ? "" : "s"} waiting for a person (Posting › Versions › Switch to the new version, which approves it; keep_live_version discards one):\n${ready.join("\n")}` : "No better cut is waiting.",
+        open.length ? `${open.length} reel${open.length === 1 ? "" : "s"} a re-cut could help (recut_reels):\n${open.join("\n")}` : "",
+        switching.length ? `Switching now: ${switching.join(", ")}.` : "",
+        v.making && v.making.status && v.making.status !== "none" ? `Re-cut job: ${jobLine(v.making)} (job_status slug versions).` : "",
+      ].filter(Boolean);
+      return reply(parts.join("\n\n"), v);
+    },
+  },
+  {
+    name: "recut_reels",
+    title: "Versions: re-cut reels",
+    description: "Make a better cut beside a reel's live one, as a background job (job_status slug \"versions\", a few minutes per reel): every shot the AI review found under the wrong caption is searched again in the footage, and a weak opening gets the clip that best fits its hook line. The live reel, its approval and its bookings do not change; the new cut waits in reel_versions until a person switches to it. A reel with nothing clearly better is remembered and not offered again until its review or footage changes; an explainer (pictures and text) is never re-cut. Give slug, slugs, or booked: true for every booked reel with such captions. One re-cut job runs at a time.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG },
+        slugs: { type: "array", items: { type: "string", pattern: SLUG }, maxItems: 200 },
+        booked: { type: "boolean", description: "true: every booked reel whose review finds captions over the wrong picture." },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: { slug: { type: "string" }, kind: { type: "string" }, status: { type: "string" }, pct: { type: "number" }, label: { type: "string" }, eta: { type: ["number", "null"] } },
+      required: ["slug", "status"],
+    },
+    annotations: { title: "Re-cut reels", ...LOCAL_WRITE },
+    async run(a) {
+      const which = [a.slug, ...(a.slugs || [])].filter(Boolean);
+      if (!which.length && a.booked !== true) throw new ToolError("Name a reel (slug), several (slugs), or booked: true.");
+      const body = a.booked === true ? { booked: true } : which.length === 1 ? { slug: which[0] } : { slugs: which };
+      const job = await studio("POST", "/api/versions/recut", body);
+      const what = a.booked === true ? "the booked reels with captions over the wrong picture" : which.join(", ");
+      return reply(`Re-cutting ${what}: ${jobLine(job)}. Poll job_status with slug "versions"; then reel_versions lists each better cut. Nothing live changes until a person switches to one.`, job);
+    },
+  },
+  {
+    name: "keep_live_version",
+    title: "Versions: keep the live cut",
+    description: "Keep a reel's live cut and throw away one candidate version: its video files are deleted (the cut can be made again with recut_reels) and it is not offered again. The live reel, its approval and its bookings do not change. Runs as a short job (job_status slug \"ver-<slug>\"). n: the candidate's number from reel_versions.",
+    inputSchema: {
+      type: "object",
+      properties: { slug: { type: "string", pattern: SLUG }, n: { type: "integer", minimum: 1, description: "The candidate's version number." } },
+      required: ["slug", "n"],
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: "object",
+      properties: { slug: { type: "string" }, kind: { type: "string" }, status: { type: "string" }, pct: { type: "number" }, label: { type: "string" } },
+      required: ["slug", "status"],
+    },
+    annotations: { title: "Keep the live cut", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    async run(a) {
+      const v = await studio("GET", `/api/versions?slug=${encodeURIComponent(a.slug)}`);
+      const m = (v?.versions || []).find((x) => x.n === a.n);
+      if (!m) throw new ToolError(`${a.slug} has no version ${a.n}; reel_versions with slug lists them.`);
+      if (m.status !== "candidate") throw new ToolError(`${a.slug} v${a.n} is "${m.status}", not a candidate waiting for a choice: nothing to throw away.`);
+      const job = await studio("POST", "/api/versions/discard", { slug: a.slug, n: a.n });
+      return reply(`Keeping the live cut of ${a.slug}; v${a.n} is being thrown away: ${jobLine(job)}.`, job);
+    },
+  },
+  {
     name: "job_status",
     title: "Job status",
     description: "Progress of background jobs. With a slug: that job (a render or remix uses the reel slug; a product video uses its id \"pv-<kit>--<preset>\" and, when done, its result holds the file and its link; a post uses \"post-<slug>-<network>\"; a YouTube upload uses the reel slug; footage scans use \"footage\"; photo posts use \"stills\"). Without a slug: every render that is queued or running.",
@@ -562,6 +666,7 @@ const TOOLS = [
         from: { type: "string", pattern: DATE, description: "The first day to stop, YYYY-MM-DD." },
         networks: { type: "array", items: { type: "string", pattern: NETWORK }, maxItems: 30, description: "Only these networks (all when left out)." },
         slugs: { type: "array", items: { type: "string", pattern: SLUG }, maxItems: 500, description: "Only these reels' bookings (all reels when left out), e.g. a reel that turned out to show the wrong place." },
+        overCap: { type: "integer", minimum: 1, maximum: 50, description: "Only the bookings past this many a week on their network (Monday to Sunday, audience time zone; the earliest are kept), e.g. 5 after the weekly limit went down." },
         confirm: { type: "boolean", default: false, description: "true: stop them now. false: only list what would happen." },
         done: { type: "array", items: { type: "integer", minimum: 1 }, maxItems: 500, description: "Ids of by-hand bookings already removed on the network: marked stopped." },
       },
@@ -570,7 +675,7 @@ const TOOLS = [
     },
     annotations: { title: "Stop bookings from a day on", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     async run(a) {
-      const base = { from: a.from, ...(a.networks?.length ? { networks: a.networks } : {}), ...(a.slugs?.length ? { slugs: a.slugs.map(bare) } : {}) };
+      const base = { from: a.from, ...(a.networks?.length ? { networks: a.networks } : {}), ...(a.slugs?.length ? { slugs: a.slugs.map(bare) } : {}), ...(a.overCap ? { overCap: a.overCap } : {}) };
       if (a.done?.length) {
         const r = await studio("POST", "/api/posts/stop", { ...base, done: a.done });
         const ok = (r.stopped || []).filter((x) => !x.error).length;
@@ -964,7 +1069,7 @@ const TOOLS = [
   {
     name: "perf_suggest",
     title: "Performance: what to try next",
-    description: "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (JST), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted.",
+    description: "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (on the audience's clock, Settings › time zone), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted.",
     inputSchema: {
       type: "object",
       properties: {
@@ -980,7 +1085,7 @@ const TOOLS = [
       const q = new URLSearchParams();
       for (const k of ["network", "n", "explore", "seed"]) if (a[k] !== undefined) q.set(k, String(a[k]));
       const s = await studio("GET", `/api/perf/suggest${q.size ? `?${q}` : ""}`);
-      const rows = (s.suggestions || []).map((x, i) => `${i + 1}. [${x.mode}] ${x.look} look, ${x.recipe} recipe, ${x.style} layout, ${x.length}, post ${x.hour} JST`);
+      const rows = (s.suggestions || []).map((x, i) => `${i + 1}. [${x.mode}] ${x.look} look, ${x.recipe} recipe, ${x.style} layout, ${x.length}, post ${x.hour} (${s.zone || "local time"})`);
       return reply(`${s.note || ""}\n\n${rows.join("\n")}`, { ready: s.ready, measured: s.measured, needed: s.needed, suggestions: s.suggestions, distribution: s.distribution });
     },
   },
@@ -1013,7 +1118,7 @@ const TOOLS = [
   {
     name: "list_comments",
     title: "Comments: what people wrote",
-    description: "Comments on the project's YouTube videos, Bluesky posts and Facebook Page posts: who, what, when, on which reel, whether it is a question (and on what topic: price, booking, access, Wi-Fi...), praise or spam, and the reply drafted from the owner's saved answers. Read-only: it never replies; sending is a person's action in the studio. check=true reads the networks again first.",
+    description: "Comments on the project's YouTube videos, Bluesky posts and Facebook Page posts, and the reviews on its Google Maps listing (with stars): who, what, when, on which reel, whether it is a question (and on what topic: price, booking, access, Wi-Fi...), praise or spam, and the reply drafted from the owner's saved answers. Read-only: it never replies; sending is a person's action in the studio. check=true reads the networks again first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1029,6 +1134,209 @@ const TOOLS = [
       const items = (v.items || []).filter((x) => want === "all" || x.state === want);
       const line = (x) => `- [${x.network}] ${x.author}: "${String(x.text).slice(0, 160)}" (${x.kind}${x.topics?.length ? `: ${x.topics.join(", ")}` : ""})${x.draft?.text ? ` -> draft: "${x.draft.text.slice(0, 120)}"` : ""}`;
       return reply([`${items.length} ${want} comments (${JSON.stringify(v.counts || {})})`, ...items.slice(0, 50).map(line)].join("\n"), { counts: v.counts, networks: v.networks, items });
+    },
+  },
+  /* ---------- words: copy that reads as machine-written (read-only; py/studio/tells.py) ---------- */
+  {
+    name: "check_words",
+    title: "Words: does it read as machine-written?",
+    description: "Read texts (on-screen lines, post captions, a reply) for the signs of generated copy: brochure phrases (\"hidden gem\", 特別なひととき), inflated words (\"delve\", 唯一無二), set-ups instead of facts (\"not just X, it's Y\", だけでなく…も), chat leftovers and punctuation habits, plus the project's own list. Each sign comes with why and what a person would write instead. Under the project's level (warn, strict or off; Settings › Words). Read-only: it changes nothing.",
+    inputSchema: {
+      type: "object",
+      properties: { texts: { type: "array", items: { type: "string" }, description: "1 to 50 texts, each up to 2000 characters." } },
+      required: ["texts"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Words: does it read as machine-written?", ...RO },
+    async run(a) {
+      const v = await studio("POST", "/api/words/check", { texts: a.texts });
+      const lines = (v.items || []).map((it, i) => it.tells.length
+        ? `${i + 1}. ${it.tells.map((t) => `"${t.found}" (${t.group}): ${t.fix}`).join("; ")}`
+        : `${i + 1}. no signs`);
+      return reply([v.level === "off" ? "Checks are off in this project." : `${v.count} sign${v.count === 1 ? "" : "s"} in ${lines.length} text${lines.length === 1 ? "" : "s"}.`, ...lines].join("\n"), v);
+    },
+  },
+  {
+    name: "check_plan",
+    title: "Reel: check the plan before rendering",
+    description: "Read one reel's plan (shots and words) and say what would make it hard to watch or feel generated, before minutes go into a render: lines on screen too fast to read (characters a second against the project's limits), shots that repeat an earlier picture, every shot the same length, and machine-written words. Each part is ok, look or fix, with what to change. Once rendered, a part `picture` (fix) is added when the AI review found words over the wrong picture: Approve (a person's action in Review) refuses it until that person checks the words. The project's level decides what a render does with it (warn: logs it; refuse: stops a plan with a fix; off). Read-only.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", pattern: "^[a-z0-9-]+$" } }, required: ["slug"], additionalProperties: false },
+    annotations: { title: "Reel: check the plan before rendering", ...RO },
+    async run(a) {
+      const v = await studio("GET", `/api/plan-check?slug=${encodeURIComponent(a.slug)}`);
+      const lines = (v.parts || []).filter((p) => p.verdict !== "ok").map((p) => `${p.verdict}: ${p.id}: ${p.says}${p.items?.[0]?.says ? ` (${p.items[0].says})` : ""}`);
+      return reply([v.level === "off" ? "The plan check is off in this project." : `${a.slug}: ${v.verdict}.`, ...lines].join("\n"), v);
+    },
+  },
+  {
+    name: "best_times",
+    title: "Results: when to post",
+    description: "Which weekdays and hour bands have done best for this project, from its own measured posts, on the audience's clock (Settings › time zone): each with its effect against the network's typical post, how many posts it rests on and how sure that is. Names a best day or time only when enough posts back it (the same minimum as every finding); otherwise says what is missing. A named best hour band also becomes each network's usual posting hour when one of its listed hours falls in it (Plan posts), with test hours kept. Read-only.",
+    inputSchema: { type: "object", properties: { network: { type: "string", pattern: "^[a-z-]{1,30}$", description: "One network (e.g. youtube), or all." } }, additionalProperties: false },
+    annotations: { title: "Results: when to post", ...RO },
+    async run(a) {
+      const v = await studio("GET", `/api/perf/times${a.network ? `?network=${encodeURIComponent(a.network)}` : ""}`);
+      const rows = [...(v.days || []), ...(v.hours || [])].map((r) => `- ${r.sentence}`);
+      return reply([`${v.sentence} (${v.measured} measured posts, ${v.zone}.)`, ...rows].join("\n"), v);
+    },
+  },
+  {
+    name: "visits_by_reel",
+    title: "Results: website visits per reel",
+    description: "Which posted reels brought people to the website, from the project's own analytics (Umami, Plausible or GA4, chosen in Settings): every link the studio posts carries utm_campaign=<reel> and utm_source=<network>. Visits per reel and per network (GA4 adds key events such as bookings), posted reels that brought none, and campaigns that are not a reel. Read-only; says how to set it up when no source is chosen.",
+    inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 365, description: "How far back (default 30)." } }, additionalProperties: false },
+    annotations: { title: "Results: website visits per reel", ...RO },
+    async run(a) {
+      const v = await studio("GET", `/api/visits/reels${a.days ? `?days=${a.days}` : ""}`);
+      const rows = (v.reels || []).slice(0, 15).map((r) => `- ${r.slug}: ${r.visits} visit${r.visits === 1 ? "" : "s"}${r.keyEvents ? `, ${r.keyEvents} key events` : ""}${Object.keys(r.networks || {}).length ? ` (${Object.entries(r.networks).map(([n, c]) => `${n} ${c}`).join(", ")})` : ""}`);
+      return reply([v.sentence, ...rows].join("\n"), v);
+    },
+  },
+  {
+    name: "youtube_metadata",
+    title: "YouTube: what a reel would be uploaded with",
+    description: "The title, description, tags (fitted to YouTube's 500-character tag limit), language and any English or Japanese localization a reel would be uploaded to YouTube with. Read-only; nothing is uploaded.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{0,79}$", description: "The reel." } }, required: ["slug"], additionalProperties: false },
+    annotations: { title: "YouTube: upload metadata", ...RO },
+    async run(a) {
+      const v = await studio("GET", `/api/youtube/meta?slug=${encodeURIComponent(a.slug)}`);
+      const loc = Object.keys(v.localizations || {});
+      return reply([`Title: ${v.title}`, `Language: ${v.lang || "?"}${loc.length ? ` (also ${loc.join(", ")})` : ""}`, `Tags (${(v.tags || []).length}): ${(v.tags || []).join(", ")}`, "", v.description || ""].join("\n"), v);
+    },
+  },
+  {
+    name: "footage_map",
+    title: "Footage: what you filmed, as a map",
+    description: "Every clip in the footage library placed by what it shows and grouped into themes, with how often each was already used in reels, the seasons it covers, and up to five plain suggestions of what to film next (a worn theme, an over-used one, a missing season). Read-only.",
+    inputSchema: { type: "object", properties: { over: { type: "integer", minimum: 2, maximum: 20, description: "A clip used in this many reels or more counts as over-used (default 3)." } }, additionalProperties: false },
+    annotations: { title: "Footage map", ...RO },
+    async run(a) {
+      const v = await studio("GET", `/api/footage/map${a.over ? `?over=${a.over}` : ""}`);
+      const groups = (v.groups || []).map((g) => `- ${g.label}: ${g.count ?? g.n ?? ""} clips`);
+      return reply([v.sentence, "", "Film next:", ...(v.filmNext || []).map((f) => `- ${f.says}`), "", "Groups:", ...groups].join("\n"), { count: v.count, over: v.over, groups: v.groups, seasons: v.seasons, filmNext: v.filmNext, sentence: v.sentence });
+    },
+  },
+  {
+    name: "closer_look",
+    title: "Footage: closer look on your own vision model",
+    description: "Whether the closer look is on (your own vision model reads signs and says what happens in each clip, so the library search finds it; never a paid service), how many clips it has looked at and how many are left. Pass on (true/false) and/or perRun to change it; turning it on needs your own vision model set in Settings › Keys & AI.",
+    inputSchema: { type: "object", properties: { on: { type: "boolean" }, perRun: { type: "integer", minimum: 1, maximum: 500, description: "Clips looked at after each footage check." } }, additionalProperties: false },
+    annotations: { title: "Closer look: status and settings", ...LOCAL_WRITE, idempotentHint: true },
+    async run(a) {
+      const change = a.on !== undefined || a.perRun !== undefined;
+      const v = change ? await studio("POST", "/api/eyes/settings", { ...(a.on !== undefined ? { on: a.on } : {}), ...(a.perRun ? { perRun: a.perRun } : {}) }) : await studio("GET", "/api/eyes");
+      const line = !v.model ? "No own vision model yet: set one in Settings › Keys & AI to use the closer look." : `Closer look on ${v.model}: ${v.on ? "on" : "off"}, ${v.looked} clips looked at, ${v.left} left (${v.perRun} per run)${v.noAnswer ? `, ${v.noAnswer} gave no answer` : ""}.`;
+      return reply(line, v);
+    },
+  },
+  {
+    name: "closer_look_run",
+    title: "Footage: look at the next clips now",
+    description: "Start the closer look on the next batch of clips now (a background job; Footage shows the progress). Needs the closer look on.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Closer look: run now", ...LOCAL_WRITE },
+    async run() {
+      const v = await studio("POST", "/api/eyes/run", {});
+      return reply(`Started (${v.state || v.status || "queued"}).`, v);
+    },
+  },
+  {
+    name: "render_engine",
+    title: "Reels: render engine (Remotion, HyperFrames or both)",
+    description: "Which engine draws a reel's words and picture. remotion: the built-in looks (every look, type kit, layer and end card; the default). hyperframes: your own HTML composition (HyperFrames; a starter ships with the studio, or give the folder of your own copy in template); install it first in Settings › Render engine (about 420 MB). both: Remotion makes the reel and HyperFrames makes a 9:16 copy beside it to compare, never posted. Explainers, long videos and product videos always use Remotion. Pass engine (and template) to change it; with neither it only reads.",
+    inputSchema: { type: "object", properties: {
+      engine: { type: "string", enum: ["remotion", "hyperframes", "both"] },
+      template: { type: "string", maxLength: 500, description: "Folder of your own HyperFrames composition (an index.html with a <!-- lazycow:scene --> line); empty for the starter." },
+    }, additionalProperties: false },
+    annotations: { title: "Render engine: status and setting", ...LOCAL_WRITE, idempotentHint: true },
+    async run(a) {
+      const v = a.engine ? await studio("POST", "/api/render-engine", { engine: a.engine, ...(a.template !== undefined ? { template: a.template } : {}) }) : await studio("GET", "/api/render-engine");
+      const hf = v.hyperframes || {};
+      const line = `Reels are drawn by ${v.engine === "both" ? "Remotion, with a HyperFrames copy at 9:16 to compare" : v.engine === "hyperframes" ? "HyperFrames" : "Remotion"}. `
+        + (hf.installed ? `HyperFrames ${hf.installed} is installed; composition: ${hf.starter ? "the starter" : hf.template}${hf.problem ? ` (${hf.problem})` : ""}.` : "HyperFrames is not installed (Settings › Render engine › Install, about 420 MB).");
+      return reply(line, v);
+    },
+  },
+  {
+    name: "website_snippets",
+    title: "Website: embeds, VideoObject data and llms.txt",
+    description: "Ready-to-paste snippets for the project's own website. what=videos: each reel out on YouTube as an embed with its schema.org VideoObject JSON-LD (search engines read it to show a video result). what=llms: an llms.txt draft (what AI assistants read about the place) from the project's name, link, facts with their sources and videos, with what is missing. what=speed: Google Lighthouse (PageSpeed Insights, mobile) on the home and booking pages: scores, loading numbers and the fixes worth most; needs the person's free PageSpeed key. Nothing is posted.",
+    inputSchema: { type: "object", properties: { what: { type: "string", enum: ["videos", "llms", "speed"] } }, required: ["what"], additionalProperties: false },
+    annotations: { title: "Website snippets", ...RO },
+    async run(a) {
+      if (a.what === "speed") {
+        const v = await studio("GET", "/api/site/speed");
+        return reply([v.sentence, ...(v.pages || []).map((p) => p.error ? `- ${p.url}: ${p.error}` : `- ${p.url}: ${Object.entries(p.scores).map(([k, n]) => `${k} ${n}`).join(", ")}${p.fixes.length ? `; fix first: ${p.fixes[0].title}` : ""}`)].join("\n"), v);
+      }
+      if (a.what === "llms") {
+        const v = await studio("GET", "/api/site/llms");
+        return reply([v.text, ...(v.missing?.length ? ["", `Missing: ${v.missing.join("; ")}`] : [])].join("\n"), v);
+      }
+      const v = await studio("GET", "/api/site/videos");
+      return reply((v.videos || []).slice(0, 10).map((x) => `## ${x.title}\n${x.snippet}`).join("\n\n") || "No reel is out on YouTube yet.", { videos: (v.videos || []).map(({ snippet, ...rest }) => rest) });
+    },
+  },
+  {
+    name: "website_searches",
+    title: "Website: what people searched on Google",
+    description: "The top Google searches (web or video search) that showed the project's website, with clicks, impressions and position, from its own Search Console, plus `chance`/`next`: the search shown most often but clicked below the site's own rate (place 3-20), worth a reel or a page. Needs a Google sign-in with Search Console allowed (the main one, or the person's own account when the channel is a Brand Account). Read-only.",
+    inputSchema: { type: "object", properties: { kind: { type: "string", enum: ["web", "video"] }, days: { type: "integer", minimum: 1, maximum: 480 } }, additionalProperties: false },
+    annotations: { title: "Search Console queries", ...RO_WEB },
+    async run(a) {
+      const q = new URLSearchParams({ ...(a.kind ? { kind: a.kind } : {}), ...(a.days ? { days: String(a.days) } : {}) }).toString();
+      const v = await studio("GET", `/api/site/searches${q ? `?${q}` : ""}`);
+      return reply([v.sentence, ...(v.rows || []).slice(0, 15).map((r) => `- ${r.query}: ${r.clicks} clicks, ${r.impressions} shown, position ${r.position}`)].join("\n"), v);
+    },
+  },
+  {
+    name: "gbp_performance",
+    title: "Results: the Google Maps listing around each update",
+    description: "The Google Business Profile's own daily numbers (seen on Search and Maps; website, call, directions, message and booking presses) and, for each update the studio posted to the listing, the 7 days after against the 7 before. Needs a Google sign-in with Business Profile allowed (the main one, or the person's own account when the channel is a Brand Account) and STUDIO_GBP_LOCATION. Read-only.",
+    inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 14, maximum: 540 } }, additionalProperties: false },
+    annotations: { title: "Google Maps listing numbers", ...RO_WEB },
+    async run(a) {
+      const v = await studio("GET", `/api/gbp/performance${a.days ? `?days=${a.days}` : ""}`);
+      const t = v.totals || {};
+      return reply([v.sentence, `Totals: seen ${t.seen ?? 0}, website ${t.website ?? 0}, calls ${t.calls ?? 0}, directions ${t.directions ?? 0}.`,
+        ...(v.updates || []).map((u) => `- ${u.day}: seen ${u.before.seen} → ${u.after.seen}`)].join("\n"), v);
+    },
+  },
+  {
+    name: "gbp_applied",
+    title: "Results: record the Google Maps API application",
+    description: "Tell the studio the person has applied for Google's Basic API Access (the Business Profile tools stay closed to a Cloud project until Google approves it, usually 7 to 10 business days). The studio then says it is waiting on Google instead of sending the person to the form again; Google asks for one request per project. case: the case id Google showed; remove: true forgets it (for example after Google turned the request down).",
+    inputSchema: { type: "object", properties: {
+      case: { type: "string", pattern: "^[A-Za-z0-9-]{0,40}$" },
+      on: { type: "string", pattern: "^\\d{4}-\\d\\d-\\d\\d$", description: "The day of the application; today when left out." },
+      remove: { type: "boolean" },
+    }, additionalProperties: false },
+    annotations: { title: "Google Maps API application", ...LOCAL_WRITE, idempotentHint: true },
+    async run(a) {
+      const v = await studio("POST", "/api/gbp/applied", a);
+      const d = v.applied;
+      return reply(d ? `Recorded: applied on ${d.on}${d.case ? ` (Google case ${d.case})` : ""}. The studio waits for Google's answer.` : "Forgotten: the studio offers Google's form again.", v);
+    },
+  },
+  {
+    name: "short_link_clicks",
+    title: "Results: clicks on each reel's short links",
+    description: "Clicks (bots apart) on the short links the studio made through the project's own Shlink server, per reel and network, with the clicks in the first day and week after each post and where they came from (referring site, country). Read-only; says how to set it up when it is not.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Short link clicks", ...RO_WEB },
+    async run() {
+      const v = await studio("GET", "/api/shortlinks/visits");
+      return reply([v.sentence, ...(v.links || []).slice(0, 20).map((l) => `- ${l.reel} on ${l.network}: ${l.clicks}${l.week1 != null ? ` (day 1: ${l.day1}, week 1: ${l.week1})` : ""}`)].join("\n"), v);
+    },
+  },
+  {
+    name: "mentions",
+    title: "Research: who talks about the project",
+    description: "Recent Bluesky posts and YouTube videos by other people that name the project, its handle or its website, each sorted (praise, question, complaint, visit, mention) with what the owner could do. Read-only: nothing is answered or liked. Kept an hour unless fresh is true.",
+    inputSchema: { type: "object", properties: { fresh: { type: "boolean" } }, additionalProperties: false },
+    annotations: { title: "Mentions", ...RO_WEB },
+    async run(a) {
+      const v = await studio("GET", `/api/mentions${a.fresh ? "?fresh=1" : ""}`);
+      return reply([v.sentence, ...(v.items || []).slice(0, 20).map((m) => `- [${m.kind || "unsorted"}] ${m.network} ${m.who}: ${String(m.text || "").split("\n")[0].slice(0, 120)} (${m.url})${m.todo && m.todo !== "nothing" ? ` → ${m.todo}` : ""}`)].join("\n"), v);
     },
   },
 ];
@@ -1053,6 +1361,9 @@ function checkArgs(schema, args, at = "") {
     if (t === "number" && (typeof v !== "number" || !Number.isFinite(v))) return `${k} must be a number`;
     if (t === "array" && !Array.isArray(v)) return `${k} must be a list`;
     if (t === "array" && p.items?.type === "string" && !v.every((x) => typeof x === "string")) return `${k} must be a list of strings`;
+    if (t === "array" && p.maxItems !== undefined && v.length > p.maxItems) return `${k} may hold at most ${p.maxItems}`;
+    // Each item's format too: a list of slugs reaches Python's command line like one slug does (server/trust.mjs).
+    if (t === "array" && p.items?.pattern && !v.every((x) => new RegExp(p.items.pattern).test(x))) return `${k} has an item in the wrong format (${p.items.pattern})`;
     if (t === "array" && p.items?.enum && !v.every((x) => p.items.enum.includes(x))) return `${k} may only hold: ${p.items.enum.join(", ")}`;
     if (p.enum && !p.enum.includes(v)) return `${k} must be one of: ${p.enum.join(", ")}`;
     if (p.pattern && !new RegExp(p.pattern).test(v)) return `${k} has the wrong format (${p.description || p.pattern})`;

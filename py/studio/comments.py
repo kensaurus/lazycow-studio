@@ -19,8 +19,12 @@ Networks
             server, and a reply post (com.atproto.repo.createRecord, record.reply = {root, parent}).
   Facebook  GET /{post-id}/comments on the Page's posts the studio made, POST /{comment-id}/comments to reply.
             Reading needs pages_read_user_content, replying pages_manage_engagement (Accounts › Facebook).
-Others (TikTok, X, Instagram, LinkedIn, Pinterest, Google Maps, LINE) have no comment API the studio can use: the
-page links to each post instead.
+  Google    The Maps listing's reviews (Business Profile API v4 accounts.locations.reviews.list, 50 newest) and the
+            owner's reply (reviews.updateReply, PUT .../reply {comment}; Google moderates it, at most 4,096 bytes).
+            Needs the Business Profile permission (studio.gapi) and Google's Basic API Access for the Cloud project.
+            A review's reply is public on Maps: it is never sent by "Answer questions by myself".
+Others (TikTok, X, Instagram, LinkedIn, Pinterest, LINE) have no comment API the studio can use: the page links to
+each post instead.
 
   python -m studio.comments view|check|reply|skip|answers|save-answers|settings   (JSON on stdin, RESULT line out)
 """
@@ -336,7 +340,7 @@ def _yt_get(path: str, **params) -> tuple[int, dict]:
 def youtube_fetch() -> tuple[list[dict], dict]:
     from studio import youtube as y
 
-    accts = [a for a in y.accounts() if not a.get("error")]
+    accts = [a for a in y.channel_accounts() if not a.get("error")]
     if not accts:
         return [], {"ok": False, "need": "connect", "say": "YouTube is not connected (Accounts › Connect YouTube)."}
     reels = _yt_posts()
@@ -536,8 +540,64 @@ def facebook_reply(item: dict, text: str) -> dict:
     return {"id": j.get("id")}
 
 
-FETCH = {"youtube": youtube_fetch, "bluesky": bluesky_fetch, "facebook": facebook_fetch}
-REPLY = {"youtube": youtube_reply, "bluesky": bluesky_reply, "facebook": facebook_reply}
+# ---------- Google Maps reviews ----------
+
+MYBIZ = "https://mybusiness.googleapis.com/v4"
+STARS = {"ONE": 1, "TWO": 2, "THREE": 3, "FOUR": 4, "FIVE": 5}
+
+
+def gbp_fetch(call=None) -> tuple[list[dict], dict]:
+    """The listing's 50 newest reviews as comments, each with its stars. Not set up (no Google sign-in, the permission
+    not given) reads as not connected, like any other network."""
+    from studio import gapi, gbp
+
+    call = call or gapi.call
+    try:
+        parent = gbp.review_parent(call)
+        got = call("GET", f"{MYBIZ}/{parent}/reviews", "gbp", params={"pageSize": "50", "orderBy": "updateTime desc"}) or {}
+    except gapi.NotAllowed as err:
+        return [], {"ok": False, "need": "connect", "say": str(err)}
+    except gapi.AccessPending as err:  # one short line and the form's link, not Google's paragraph cut at 160 characters
+        n = f" (number {err.project})" if err.project else ""
+        if err.applied:  # waiting on Google's review: no form link (a second request slows it)
+            case = f" (case {err.applied['case']})" if err.applied.get("case") else ""
+            return [], {"ok": False, "need": "wait", "project": err.project, "applied": err.applied,
+                        "say": f"You applied on {err.applied['on']}{case}; Google reviews in about 7 to 10 business days."}
+        return [], {"ok": False, "need": "apply", "form": gapi.ACCESS_FORM, "project": err.project,
+                    "say": f"Google has not opened its Business Profile tools to your Google Cloud project{n} yet."}
+    except (gbp.PickListing, ValueError) as err:
+        return [], {"ok": False, "need": "connect", "say": str(err)}
+    out = []
+    for r in got.get("reviews") or []:
+        who = r.get("reviewer") or {}
+        out.append({"id": f"gbp:{r.get('reviewId')}", "network": "gbp", "native": r.get("name"),
+                    "author": "" if who.get("isAnonymous") else (who.get("displayName") or ""), "authorUrl": "",
+                    "text": r.get("comment") or "", "at": r.get("createTime") or "", "stars": STARS.get(r.get("starRating")),
+                    "likes": None, "replies": 1 if r.get("reviewReply") else 0, "canReply": True,
+                    "answered": bool(r.get("reviewReply")), "video": {"id": "", "slug": None},
+                    "url": r.get("reviewReplyUrl") or "https://business.google.com/reviews"})
+    avg, n = got.get("averageRating"), got.get("totalReviewCount")
+    return out, {"ok": True, "say": f"{n} reviews, {avg:.1f} stars on average." if n and avg else ""}
+
+
+def gbp_reply(item: dict, text: str, call=None) -> dict:
+    from studio import gapi
+
+    if len(text.encode("utf-8")) > 4096:
+        raise CommentsError("Google takes a reply of at most 4,096 bytes: shorten it.", "too_long", 400)
+    if not re.fullmatch(r"accounts/\d+/locations/\d+/reviews/[\w-]+", str(item.get("native") or "")):
+        raise CommentsError("This review has no Google name to answer: read the comments again.", "bad_input", 400)
+    try:
+        got = (call or gapi.call)("PUT", f"{MYBIZ}/{item['native']}/reply", "gbp", body={"comment": text}) or {}
+    except gapi.NotAllowed as err:
+        raise CommentsError(str(err), "scope", 409) from err
+    except RuntimeError as err:
+        raise CommentsError(str(err)[:300], "network", 502) from err
+    return {"id": item["native"], "state": got.get("reviewReplyState")}
+
+
+FETCH = {"youtube": youtube_fetch, "bluesky": bluesky_fetch, "facebook": facebook_fetch, "gbp": gbp_fetch}
+REPLY = {"youtube": youtube_reply, "bluesky": bluesky_reply, "facebook": facebook_reply, "gbp": gbp_reply}
 
 
 # ---------- actions ----------
@@ -582,6 +642,8 @@ def auto_ok(item: dict, d: dict, data: dict, now: datetime | None = None) -> str
         return "answered"
     if item.get("kind") != "question":
         return "not a question"
+    if item.get("network") == "gbp":
+        return "a review's reply is public on Maps: you send it"
     if not d.get("auto") or not d.get("text"):
         return "no saved answer for this"
     if item.get("toUs") is False:

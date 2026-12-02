@@ -347,7 +347,8 @@ def test_a_network_that_showed_every_post_to_nobody_is_left_out_of_the_model(wor
     assert "not showing them to anyone" in learn.summary("tiktok", data=d)["headline"]
 
 
-def test_features_of_a_reel():
+def test_features_of_a_reel(monkeypatch):
+    monkeypatch.setenv("STUDIO_TZ", "Asia/Tokyo")  # weekday and hour are read on the audience's clock
     f = learn.reel_features({"slug": "fire-1108", "theme": "fire", "style": "split", "look": "ember", "loop": True, "music": "auto", "sfx": True,
                              "shots": [{"sec": 2.0}] * 8, "beats": [{"kind": "hook", "ja": "火を\n囲む。"}]},
                             {"at": "2026-11-14T19:00+09:00"})
@@ -1136,3 +1137,24 @@ def test_steering_changes_one_thing_the_stronger_finding_and_says_which():
     assert learned
     assert all(d["changes"] == "style" and d["style"] == "centre" and d["look"] is None and d["picks"] == {"style": "centre"} for d in learned)
     assert "the centre layout did about" in learned[0]["why"] and "the look is drawn as usual" in learned[0]["why"]
+
+
+# ---------- when to post (BL-250) ----------
+
+def test_the_weekday_and_hour_follow_the_audience_clock(monkeypatch):
+    post = {"at": "2026-11-14T19:00+09:00"}  # Saturday 19:00 in Tokyo = Saturday 10:00 in London
+    monkeypatch.setenv("STUDIO_TZ", "Europe/London")
+    f = learn.reel_features({"slug": "a-1"}, post)
+    assert (f["weekday"], f["hour"]) == ("Saturday", "10-13") and "Europe/London" in learn.label("hour", "10-13")
+
+
+def test_best_times_names_a_time_only_when_enough_posts_back_it():
+    d = synthetic(40)  # every post at 18-20: nothing to compare the hour with
+    hour = learn.best_times(data=d)
+    assert hour["measured"] == 40 and "hour" not in hour["best"] and [r["level"] for r in hour["hours"]] == ["18-20"]
+    for i, u in enumerate(d["units"]):  # half at 06-09 with a clear lift
+        if i % 2:
+            u["features"]["hour"] = "06-09"; u["y"] += 0.8
+    best = learn.best_times(data=d)
+    assert best["best"].get("hour") == "06-09" and "06-09" in best["sentence"]
+    assert learn.best_times(data={"units": [], "byPost": {}, "networks": {}, "tooNew": 0})["sentence"].startswith("No measured posts yet")

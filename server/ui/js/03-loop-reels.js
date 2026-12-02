@@ -686,7 +686,7 @@ function reelCard(r) {
       ${wordsLine(r)}
       ${r.rendered && !r.house ? netStrip(r) : ""}
       ${r.rendered && !r.house ? vxNumHtml(r) : ""}
-      ${s === "draft" ? `<div class="card-acts"><button class="go" data-render="${esc(r.slug)}">${ico("clapper", "sm")}${tr("act.makeit")}</button></div>` : ""}
+      ${s === "draft" ? `<div class="card-acts"><button class="go" data-render="${esc(r.slug)}">${ico("clapper", "sm")}${tr("act.makeit")}</button>${r.theme && vxType(r) !== "explainer" ? `<button class="mini" data-remake="${esc(r.theme)}" title="${esc(tr("act.newversiontip"))}">${ico("refresh", "sm")}${tr("act.newversion")}</button>` : ""}<button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}
       ${ready ? `<div class="card-acts">
         <button class="go ${unreviewed ? "review" : ""}" data-go="${esc(r.slug)}">${ico(unreviewed ? "eye" : "send", "sm")}${tr(unreviewed ? "act.reviewone" : "act.post")}</button>
         ${vxType(r) === "explainer" ? `<a class="btn mini" href="#/explainer/${esc(r.slug)}">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<button class="mini" data-remake="${esc(r.theme || "")}" title="${esc(tr("act.newversiontip"))}">${ico("refresh", "sm")}${tr("act.newversion")}</button>

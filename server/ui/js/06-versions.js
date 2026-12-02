@@ -7,7 +7,7 @@ async function loadVersions(fresh = false) {
   try { verView = await api("/api/versions/todo" + (fresh ? "?fresh=1" : "")); } catch (err) { verView = verView || { ready: [], open: [], error: err.message }; }
   verLoading = false;
   clearTimeout(verTimer);
-  if (verView.making?.status === "running") verTimer = setTimeout(() => loadVersions(true), 15000);
+  if (verView.making?.status === "running" || Object.keys(verView.switching || {}).length) verTimer = setTimeout(() => loadVersions(true), 15000);
   if (page === "versions" || page === "posting") renderHome(true);
 }
 function versionsLineHtml() {
@@ -30,9 +30,15 @@ function verSide(slug, n, label, r, cls = "") {
 }
 /* Booked reels that stay as they are: a re-cut was made and was not better, or the footage has no clearly better shot. */
 function keptHtml(kept) {
-  const worse = (kept || []).filter((k) => k.status !== "nocut"), none = (kept || []).filter((k) => k.status === "nocut");
+  const worse = (kept || []).filter((k) => !["nocut", "explainer"].includes(k.status)), none = (kept || []).filter((k) => k.status === "nocut");
   const line = (list, one, many) => list.length ? `<p class="meta">${ico("info", "sm")} ${tr(list.length === 1 ? one : many, { n: list.length, list: esc(list.map((k) => k.slug).join(", ")) })}</p>` : "";
   return line(worse, "ver.kept1", "ver.keptn") + line(none, "ver.nocut1", "ver.nocutn");
+}
+/* An explainer is pictures and text, not footage shots: a re-cut cannot change it, its editor can (2 Dec 2026). It is
+   a person's next step, so it is shown, not folded away with the reels that stay as they are. */
+function explainerFixHtml(kept) {
+  const ex = (kept || []).filter((k) => k.status === "explainer");
+  return ex.length ? `<p class="warnline">${ico("info", "sm")} ${tr("ver.explainer", { list: ex.map((k) => `<a href="#/explainer/${esc(k.slug)}">${esc(k.slug)}</a>`).join(", ") })}</p>` : "";
 }
 function renderVersions() {
   const head = `<div class="pagehead">${crumbs([tr("nav.versions")])}</div>`;
@@ -49,17 +55,18 @@ function renderVersions() {
       <div class="ver-side">${cVerDiffHtml(x)}
       <ul class="verch">${x.changes.map((c) => `<li><b>${tr("ver.shot", { n: c.shot })}</b> <span>“${esc(c.line)}”</span>
         <span class="meta" title="${esc(tr("ver.match", { a: pct2(c.matchBefore), b: pct2(c.matchAfter) }))}">${tr("ver.swapped")}</span>${c.why ? `<span class="meta">${esc(c.why)}</span>` : ""}</li>`).join("")}</ul>
-      <div class="row wrap"><button class="primary" data-veruse="${esc(x.slug)}" data-vern="${x.n}">${ico("refresh", "sm")}${tr("ver.use")}</button>
-        <button data-verkeep="${esc(x.slug)}" data-vern="${x.n}">${tr("ver.keep")}</button><span class="meta">${tr("ver.usewhy")}</span></div></div></div></article>`).join("");
-  const kept = keptHtml(v.kept);
+      ${v.switching?.[x.slug] ? `<p class="meta" role="status">${ico("hourglass", "sm")} ${esc(tr("ver.switching", { p: v.switching[x.slug].pct, l: v.switching[x.slug].label }))}</p>`
+        : `<div class="row wrap"><button class="primary" data-veruse="${esc(x.slug)}" data-vern="${x.n}">${ico("refresh", "sm")}${tr("ver.use")}</button>
+        <button data-verkeep="${esc(x.slug)}" data-vern="${x.n}">${tr("ver.keep")}</button><span class="meta">${tr("ver.usewhy")}</span></div>`}</div></div></article>`).join("");
+  const kept = keptHtml(v.kept), exFix = explainerFixHtml(v.kept), keptN = (v.kept || []).filter((k) => k.status !== "explainer").length;
   $("#home").innerHTML = `${head}
     <section class="vlsum"><div class="row wrap"><b class="vlsumh">${tr("ver.h")}</b>
       <span class="chip ok">${tr("ver.ready", { n: v.ready.length })}</span>${v.open.length ? `<span class="chip warn">${tr("ver.open", { n: v.open.length })}</span>` : ""}
       ${v.making?.status === "running" ? `<span class="chip">${tr("ver.making", { p: v.making.pct || 0, l: esc(v.making.label || "") })}</span>` : ""}
       ${v.inline ? `<span class="chip">${ico("hourglass", "sm")} ${tr("ver.inline", { n: v.inline })}</span>` : ""}<span class="grow"></span>
       ${v.open.length && !busy ? `<button class="primary" data-verrecut="1">${ico("scissors", "sm")}${tr("ver.recutall", { n: v.open.length })}</button>` : ""}</div>
-      <p class="meta">${tr("ver.how")}</p>${kept ? `<details class="ver-kept"><summary class="meta">${esc(tr("ly_v.kept", { n: (v.kept || []).length }))}</summary>${kept}</details>` : ""}</section>
-    ${pick}${cards || `<p class="note">${tr(busy ? "ver.wait" : v.open.length ? "ver.notyet" : "ver.none")}</p>`}`;
+      <p class="meta">${tr("ver.how")}</p>${exFix}${kept ? `<details class="ver-kept"><summary class="meta">${esc(tr("ly_v.kept", { n: keptN }))}</summary>${kept}</details>` : ""}</section>
+    ${pick}${cards || (exFix && !busy && !v.open.length ? "" : `<p class="note">${tr(busy ? "ver.wait" : v.open.length ? "ver.notyet" : "ver.none")}</p>`)}`;
 }
 let verSel = "";
 document.addEventListener("click", (e) => { const a = e.target.closest?.("[data-versel]"); if (!a) return; e.preventDefault(); verSel = a.dataset.versel; renderHome(true); });

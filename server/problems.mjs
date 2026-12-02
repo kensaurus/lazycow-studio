@@ -387,6 +387,27 @@ export function readErrors(dataDir) {
   return out;
 }
 
+/**
+ * Chrome scheduling runs that failed and are over (2 Dec 2026: 20 runs from 29-30 Nov still said "did not finish",
+ * while the 09:00 planner had since booked those networks fine). A failed run writes no booking, and the planner retries
+ * the week every day, so once the same network has a booking scheduled or posted after the failure, the failure is
+ * history: its id is returned to be cleared. posts: the posts table ({network, status, created "YYYY-MM-DD HH:MM:SS",
+ * this computer's clock}).
+ */
+export const HELPER_RUN_RX = /^job:helper-(?!perf)(.+)-(x|tiktok|gbp|line-oa|linkedin|pinterest)$/;
+export function supersededHelperRuns(items = [], posts = []) {
+  const latest = {};
+  for (const p of posts) {
+    if (!["scheduled", "posted"].includes(p.status) || !p.created) continue;
+    const at = Date.parse(String(p.created).replace(" ", "T"));
+    if (Number.isFinite(at) && at > (latest[p.network] || 0)) latest[p.network] = at;
+  }
+  return items.filter((it) => {
+    const m = HELPER_RUN_RX.exec(it.id || "");
+    return m && it.last && latest[m[2]] > Date.parse(it.last);
+  }).map((it) => it.id);
+}
+
 export function sort(items) {
   return [...items].sort((a, b) => (RANK[a.level] ?? 3) - (RANK[b.level] ?? 3) || String(a.title).localeCompare(String(b.title)));
 }

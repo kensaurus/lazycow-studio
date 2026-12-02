@@ -9,6 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assemblePage } from "../server/ui.mjs";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 
 const html = assemblePage(fileURLToPath(new URL("..", import.meta.url))).replace(/\r\n/g, "\n");
 const fn = (name) => { const a = html.indexOf(`function ${name}(`); assert.ok(a > 0, `no ${name}`); return html.slice(a, html.indexOf("\n}\n", a)); };
@@ -92,7 +93,8 @@ test("the AI score shows no number while it does not go with views (BL-208)", as
   const { fileURLToPath } = await import("node:url");
   const html = assemblePage(fileURLToPath(new URL("..", import.meta.url)));
   assert.match(html, /scoreTrust = r\.rankBy === "learned" \? \{ rho: r\.spearman \} : null/);
-  assert.match(html, /if \(scoreTrust\) return `<span class="scorebadge muted"/);
+  // a list leaves an untrusted score out; the one reel in focus shows it muted, with no number
+  assert.match(html, /if \(scoreTrust\) return !full \? "" : `<span class="scorebadge muted"/);
 });
 
 test("full mode on a phone: Reels folds the Studio Monitor, Results folds By type and links Try next (BL-241)", async () => {
@@ -103,4 +105,93 @@ test("full mode on a phone: Reels folds the Studio Monitor, Results folds By typ
   assert.match(html, /<details class="p30-fold mon-fold">/);
   assert.match(html, /<details class="p30-fold"><summary>\$\{esc\(tr\("bty\.h"\)\)\}<\/summary>/);
   assert.match(html, /class="rb-nextlink"/);
+});
+
+test("the page's undo list is called `history`, so address changes go through window.history (2 Dec: Find in Library threw)", () => {
+  assert.match(html, /\blet reels = \[\][^\n]*\bhistory = \[\]/, "the global undo list is still named history: if renamed, this guard can go");
+  const bare = html.split("\n").filter((l) => /(^|[^.\w])history\.(replaceState|pushState|back|forward|go)\(/.test(l));
+  assert.deepEqual(bare, [], "use window.history: the bare name is the editor's undo list");
+});
+
+test("a home page never draws an <aside> it means to show: .app.at-home aside is hidden (2 Dec: the footage map's side list)", () => {
+  for (const name of ["footMapHtml", "reachHtml", "visitsHtml", "webHtml", "mnHtml", "plainTabHtml", "planSetHtml"]) {
+    assert.ok(!fn(name).includes("<aside"), `${name} draws an <aside>`);
+  }
+  assert.ok(html.includes(".app.at-home aside"), "the rule moved: re-check this guard");
+});
+
+test("Ctrl K: a recently used item comes up only when it matches the words (2 Dec: \"visits\" led with Review the next reel)", () => {
+  const palScore = new Function(`${fn("palScore")}
+}; return palScore;`)();
+  const norm = (s) => String(s).toLowerCase();
+  const review = { label: "Review the next reel (20 waiting)", kw: norm("review the next reel (20 waiting) review approve") };
+  const visits = { label: "Website visits and link clicks", kw: norm("website visits and link clicks results visits") };
+  globalThis.norm = norm;
+  try {
+    assert.ok(palScore(review, ["visits"]) < 0 && palScore(visits, ["visits"]) > 0);
+  } finally { delete globalThis.norm; }
+  assert.match(html, /s > 0 \? s \+ \(rec\.includes\(c\.id\) \? 2 : 0\) : s/, "the recent lift is added only to an item that matches");
+});
+
+test("going to a section follows it while what is above it loads, unless the person scrolls (2 Dec: Ctrl K visits)", () => {
+  const f = fn("flashAnchor");
+  assert.match(f, /for \(const ms of \[400, 1000, 1800, 3000\]\)/, "re-checks the section's place after loading");
+  assert.match(f, /"wheel", "keydown", "touchmove", "pointerdown"/, "the person's own scrolling wins");
+  assert.match(f, /offsetHeight > innerHeight \* 0\.7 \? "start" : "center"/, "a tall section shows its heading");
+});
+
+test("Posting's checks start folded and stay as the person last left them; a jump link's opening is not remembered (BL-259)", () => {
+  const f = fn("p30Fold");
+  assert.match(f, /localStorage\.getItem\(P30_OPEN\) === "1"/);
+  assert.doesNotMatch(f, /phone \? "" : "open"/, "a desktop no longer opens it by default");
+  assert.match(html, /if \(e\.target\.dataset\.jump\) \{ delete e\.target\.dataset\.jump; sessionStorage\.setItem\(P30_OPEN, "1"\); return; \}/,
+    "a jump opens it for this tab only, so a redraw keeps it open");
+  assert.match(f, /sessionStorage\.getItem\(P30_OPEN\) === "1"/);
+});
+
+test("a Needs-you See Posting link opens the checks fold and scrolls to it (2 Dec: it did nothing on Posting itself)", () => {
+  assert.match(html, /closest\?\.\('\[data-wnjump\], a\.wn-fix\[href="#\/posting"\]'\)/);
+  assert.match(html, /folds\[0\]\?\.scrollIntoView/);
+});
+
+test("a version being switched shows its progress, not the buttons again, after the page reloads (2 Dec: a second press got 409)", () => {
+  assert.match(html, /v\.switching\?\.\[x\.slug\] \? `<p class="meta" role="status">/);
+  assert.match(html, /Object\.keys\(verView\.switching \|\| \{\}\)\.length\) verTimer = setTimeout/, "the page keeps checking until it is live");
+  const server = readFileSync(fileURLToPath(new URL("../server/review.mjs", import.meta.url)), "utf8");
+  assert.match(server, /key\.startsWith\("ver-"\) && j\.status === "running"\) switching\[key\.slice\(4\)\]/);
+});
+
+test("opening a reel that was never made says so instead of 'still being made: queued' (2 Dec: carstay-1129-4)", () => {
+  const f = fn("openReel");
+  assert.match(f, /const making = \["queued", "running"\]\.includes\(r\.job\?\.status\)/);
+  assert.match(f, /tr\("card\.draft"\)/);
+  assert.match(html, /data-render="\$\{esc\(r\.slug\)\}">[^]*?data-remake="\$\{esc\(r\.theme\)\}"/, "a draft's card offers a new version too");
+});
+
+test("Review offers a re-cut when captions sit over the wrong picture, for a reel not booked yet (2 Dec)", () => {
+  const f = fn("rvPlanHtml");
+  assert.match(f, /p\.id === "picture" && p\.verdict === "fix"/);
+  assert.match(f, /data-rvrecut="\$\{esc\(slug\)\}"/);
+  assert.match(f, /p\.recut !== "none"/, "no button once a re-cut found nothing better");
+  assert.match(html, /j\.slug === "versions" && j\.status !== "running" && typeof rvPlan !== "undefined"/, "Review asks again when a re-cut run ends");
+  assert.match(html, /post\("\/api\/versions\/recut", \{ slug: b\.dataset\.rvrecut \}\)/);
+});
+
+test("a reel marked Don't post does not wait for review (2 Dec: nightsound-1129-walk-3)", () => {
+  assert.match(html, /const needsReview = \(\) => overview\.reels\.filter\(\(r\) => [^\n]*&& !isSkipped\(r\.slug\)\);/);
+});
+
+test("a draft can be put aside with Don't post, so a failed make you do not want stops waiting (2 Dec: carstay-1129-4)", () => {
+  const line = html.split("\n").find((l) => l.includes('${s === "draft" ? `<div class="card-acts">'));
+  assert.ok(line, "the draft actions row");
+  assert.match(line, /data-skip="\$\{r\.slug\}"/);
+});
+
+test("Versions sends an explainer with a wrong-picture caption to its editor, not to a re-cut (2 Dec: ex-onsen-heights)", () => {
+  assert.match(html, /k\.status === "explainer"/);
+  assert.match(html, /tr\("ver\.explainer", \{ list: ex\.map\(\(k\) => `<a href="#\/explainer\/\$\{esc\(k\.slug\)\}">/);
+  // Shown where it is seen (not folded with the reels that stay as they are), and "as good as the studio can make it" is not said over it.
+  assert.match(html, /<p class="meta">\$\{tr\("ver\.how"\)\}<\/p>\$\{exFix\}\$\{kept \? `<details/);
+  assert.match(html, /cards \|\| \(exFix && !busy && !v\.open\.length \? "" :/);
+  assert.match(html, /"ver\.explainer": "The AI review found a caption over the wrong picture in these explainers/);
 });

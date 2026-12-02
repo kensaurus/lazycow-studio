@@ -350,7 +350,7 @@ foot.openG = new Set(); foot.closedG = new Set();
    (#/footage/library) and Sources (#/footage/sources). foot.drawer holds the open one: "health", "lib" or "add";
    "auto" (a fresh visit to #/footage) opens Health when footage is running low, else Library. */
 foot.drawer = "auto";
-const FOOT_TABS = { health: "health", library: "lib", sources: "add" };
+const FOOT_TABS = { health: "health", library: "lib", map: "map", sources: "add" };
 const footAttention = () => { const h = foot.h; return !!h && !h.loading && !h.error && (h.reelsLeft < 4 || (runwayOf(h)?.days ?? Infinity) < 30); };
 const footTabNow = () => (foot.drawer === "auto" ? (footAttention() ? "health" : "lib") : foot.drawer || "lib");
 /* BL-138: a count shows only once the studio has answered with it. Before that, or while the studio is away (restarting,
@@ -378,6 +378,7 @@ function footStrip() {
   return `<nav class="footstrip" role="tablist" aria-label="${esc(tr("fs.label"))}">
     ${tab("health", "camera", tr("fs.health"), h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moreest", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() ? "warn" : "")}
     ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? "…" : esc(tr("f.count", { n: foot.items.length })) + tdLibNew())}
+    ${tab("map", "grid", tr("fm_m.tab"), fmap.v?.count ? esc(fmSum(fmap.v)) : esc(tr("fm_m.tabinfo")))}
     ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) })) + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") : "…") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : ""), "addtab " + (d?.open ? "live" : ""))}
     <span class="grow"></span>
     <button id="srcWatch" title="${esc(tr("src.checknowtip"))}" ${foot.job?.status === "running" ? "disabled" : ""}>${ico("refresh", "sm")}${tr("src.checknow")}</button>
@@ -387,7 +388,7 @@ function footStrip() {
 function footTabGo(key) {
   foot.drawer = key;
   const want = "#/footage/" + Object.keys(FOOT_TABS).find((k) => FOOT_TABS[k] === key);
-  if (page === "footage" && atHome()) { if (location.hash !== want) history.replaceState(null, "", want); lyKeepFocus(() => renderHome(true)); } else location.hash = want;
+  if (page === "footage" && atHome()) { if (location.hash !== want) window.history.replaceState(null, "", want); lyKeepFocus(() => renderHome(true)); } else location.hash = want;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-fgmore]")) { foot.gPage = (foot.gPage || 0) + 1; renderHome(true); } });
 // Searching the clips is the Library's job: typing in the search box opens that tab.
@@ -493,6 +494,7 @@ function renderFootage() {
     <div class="pagehead">${crumbs([tr("nav.footage")])}<span class="meta">${!footKnown() || (foot.loading && !foot.items.length) ? "…" : tr("f.count", { n: foot.items.length })}</span><span class="grow"></span>
       <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" data-lyfocus="footq" value="${esc(foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
     ${footStrip()}
+    ${tab === "map" ? footMapHtml() : ""}
     ${tab === "add" ? addHub() : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
     ${foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : foot.job.label || "")}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : ""}
     ${foot.session ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${tr("f.gwait")} <span class="meta">${trA("f.gpick")}</span> <a href="${escUrl(foot.session.pickerUri)}" target="_blank" rel="noopener">Google Photos ↗</a></div>` : ""}
@@ -503,6 +505,7 @@ function renderFootage() {
       ${it.kind === "video" ? `<video src="/proxy?id=${it.id}" controls autoplay muted playsinline></video>` : `<img src="${file(it.thumbs[0] || it.path)}" alt="">`}
       <div class="lb-meta"><b>${esc(it.file)}</b>
         <div class="mps">${footFacts(it)}</div>
+        ${it.seen ? `<p class="fm-seen">${ico("eye", "sm")} ${esc(it.seen.happens)}${it.seen.words ? ` <span class="meta">${esc(tr("fm_e.words"))} “${esc(it.seen.words)}”</span>` : ""}</p>` : ""}
         <div class="mps">${footTags(it).map(([k, x]) => `<button class="mp h-tag" data-ftag="${esc(k)}">${ico("tag", "sm")}${esc(x)}</button>`).join("")}</div>
         <h3>${tr("f.usedby")}</h3>${it.usedIn.length ? it.usedIn.map((s) => `<a class="chip" href="#/reel/${esc(s)}">${esc(s)}</a>`).join(" ") : it.inVlogs?.length ? "" : `<p class="note">${tr("f.none")}</p>`}${it.inVlogs?.length ? " " + it.inVlogs.map((n) => `<a class="chip" href="#/videos">${ico("play", "sm")}${tr("f.invlog", { n })}</a>`).join(" ") : ""}
         <h3>${tr("f.addto")}</h3><div class="row"><select id="addToReel"><option value="">${tr("f.choose")}</option>${overview.reels.filter((r) => r.rendered && !r.house).map((r) => `<option value="${esc(r.slug)}">${esc(r.slug)} · ${esc(r.title)}</option>`).join("")}</select>
