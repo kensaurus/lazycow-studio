@@ -159,7 +159,8 @@ function vlogSumHtml(v) {
 let ytAccounts = null, ytAccountsLoading = false;
 async function loadYtAccounts() {
   if (ytAccountsLoading) return; ytAccountsLoading = true;
-  try { ytAccounts = (await api("/api/youtube/accounts")).accounts || []; } catch { ytAccounts = []; }
+  // A sign-in kept only for Google tools (Search Console, Maps listing) has no channel: it is not one to upload to.
+  try { ytAccounts = ((await api("/api/youtube/accounts")).accounts || []).filter((a) => !a.tools); } catch { ytAccounts = []; }
   ytAccountsLoading = false;
   if (page === "videos") renderHome(true);
 }

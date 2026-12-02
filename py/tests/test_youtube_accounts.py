@@ -56,3 +56,40 @@ def test_a_part_not_built_is_not_uploaded(secrets, monkeypatch, tmp_path):
         youtube.upload_vlog(3, privacy="unlisted")
     with pytest.raises(RuntimeError, match="privacy"):
         youtube.upload_vlog(3, privacy="friends")
+
+
+def test_google_tools_go_to_the_persons_own_account_when_the_channel_is_a_brand_account(secrets, monkeypatch):
+    import urllib.parse
+
+    monkeypatch.setattr(youtube, "client", lambda: ("cid", "sec"))
+    (secrets / "youtube_token.bin").write_text(json.dumps({"account": "ranch-123" + youtube.BRAND_ACCOUNT, "scopes": [youtube.SCOPES],
+                                                           "channel": {"id": "UC1", "title": "Ranch"}}))
+    q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(youtube.auth_url(4317, extra=("search", "gbp"))).query))
+    pend = json.loads((secrets / "youtube_pending.json").read_text())
+    assert pend["account"] == "a2" and pend["tools"]
+    assert "youtube.upload" not in q["scope"] and youtube.EXTRA_SCOPES["search"] in q["scope"] and youtube.EXTRA_SCOPES["gbp"] in q["scope"]
+    # after that sign-in, the scope is found on a2 and the channel list leaves it out of uploads
+    (secrets / "youtube_token-a2.bin").write_text(json.dumps({"account": "me@example.com", "tools": True, "scopes": [youtube.EXTRA_SCOPES["search"]]}))
+    assert youtube.scope_account("search") == "a2" and youtube.scope_account("gbp") is None and youtube.ACCOUNT == "main"
+    assert youtube.accounts()[1]["tools"] == ["search"]
+    youtube.auth_url(4317, extra=("gbp",))  # asked again: the same tools sign-in, not a3
+    assert json.loads((secrets / "youtube_pending.json").read_text())["account"] == "a2"
+
+
+def test_a_personal_main_account_takes_google_tools_itself(secrets, monkeypatch):
+    monkeypatch.setattr(youtube, "client", lambda: ("cid", "sec"))
+    (secrets / "youtube_token.bin").write_text(json.dumps({"account": "owner@example.com", "scopes": [youtube.SCOPES]}))
+    youtube.auth_url(4317, extra=("search",))
+    pend = json.loads((secrets / "youtube_pending.json").read_text())
+    assert pend["account"] == "main" and not pend["tools"]
+
+
+def test_a_tools_sign_in_with_the_brand_account_is_refused_and_keeps_no_token(secrets, monkeypatch):
+    monkeypatch.setattr(youtube, "client", lambda: ("cid", "sec"))
+    (secrets / "youtube_pending.json").write_text(json.dumps({"state": "s", "verifier": "v", "at": __import__("time").time(), "account": "a2", "tools": True}))
+    monkeypatch.setattr(youtube, "_call", lambda *a, **k: (200, {}, json.dumps({"refresh_token": "r", "access_token": "a", "scope": youtube.EXTRA_SCOPES["search"]}).encode()))
+    monkeypatch.setattr(youtube, "_email_from", lambda t: "ranch-123" + youtube.BRAND_ACCOUNT)
+    monkeypatch.setattr(youtube, "app_info", lambda: {})
+    with pytest.raises(RuntimeError, match="Brand Account"):
+        youtube.exchange("code", "s")
+    assert not (secrets / "youtube_token-a2.bin").exists()

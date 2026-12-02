@@ -25,7 +25,7 @@ function fakeStudio() {
       worked: [], didnt: [], method: "m",
     }),
     "/api/perf/suggest": (q) => ({
-      ready: false, measured: 4, needed: 15, note: "Exploring only: 4 of 15 measured posts so far.",
+      ready: false, measured: 4, needed: 15, note: "Exploring only: 4 of 15 measured posts so far.", zone: "Asia/Tokyo",
       suggestions: Array.from({ length: Number(q.get("n") || 3) }, () => ({ mode: "explore", look: "ember", recipe: "pov", style: "split", length: "12-16 s", hour: "18-20", why: {} })),
       distribution: { look: { ember: 0.2 } },
     }),
@@ -84,7 +84,7 @@ test("mcp: perf_summary and perf_suggest are read-only and go through /api/perf"
 
     const g = await c.tool("perf_suggest", { n: 2, seed: 7 });
     assert.equal(g.isError, false);
-    assert.match(g.content[0].text, /1\. \[explore\] ember look, pov recipe, split layout, 12-16 s, post 18-20 JST/);
+    assert.match(g.content[0].text, /1\. \[explore\] ember look, pov recipe, split layout, 12-16 s, post 18-20 \(Asia\/Tokyo\)/);
     assert.match(g.content[0].text, /2\. \[explore\]/);
     assert.deepEqual(studio.calls.at(-1).query, { n: "2", seed: "7" });
 

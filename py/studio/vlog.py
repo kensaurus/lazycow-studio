@@ -34,6 +34,7 @@ from pathlib import Path
 
 import numpy as np
 
+from studio import schemas
 from studio.config import DATA, ROOT, ffmpeg_bin
 
 SIZE = (1920, 1080)
@@ -537,7 +538,7 @@ def place_hints() -> dict:
             try:
                 got = ai.vision_json([sheet], SIGNS_SYSTEM, f"These are {len(top)} pictures from {d} of a trip. Reply as JSON: "
                                      '{"place": "the place name exactly as written, with its country when a sign shows it, or null", '
-                                     '"read": "the words on the sign, as written, or null"}', "vlog-signs", purpose="vlog-signs", max_tokens=1200)  # thinking models spend tokens first
+                                     '"read": "the words on the sign, as written, or null"}', "vlog-signs", purpose="vlog-signs", max_tokens=1200, schema=schemas.SIGN)  # thinking models spend tokens first
             except Exception as err:  # no key, over a limit: no hint for this day
                 print(f"signs {d}: {err}", flush=True)
                 broke = True
@@ -1580,7 +1581,7 @@ def name_with_eyes(plan_: dict | None = None, only: list[int] | None = None) -> 
         got = None
         for attempt in (1, 2):  # a reply that is not JSON is asked once more
             try:
-                got = ai.vision_json(sheets, eyes_system(trip()["personal"]), prompt, v["slug"], purpose="vlog-names", max_tokens=4000)  # room for a thinking model and nine chapters
+                got = ai.vision_json(sheets, eyes_system(trip()["personal"]), prompt, v["slug"], purpose="vlog-names", max_tokens=4000, schema=schemas.CHAPTERS)  # room for a thinking model and nine chapters
                 break
             except Exception as err:  # no key, over a limit, or the model failed: keep the names from the pictures' CLIP votes
                 print(f"names for part {v['n']} (try {attempt}): {err}", flush=True)
@@ -2149,7 +2150,7 @@ def _series_text(video: dict, chapters: list[dict], total: float, name: str, sto
     wild = _wildlife_line(video)
     desc = (f"{hook}\n\n" + "\n".join(links) + "\n\nWhere and when\n" + "\n".join(when) + (f"\n\n{wild}" if wild else "") + f"\n\nChapters\n{lines}\n\n"
             f"Filmed on our own phones and cameras. {music} Map data: Natural Earth.")
-    tags = [name, f"{name} series", "travel vlog", "safari", "East Africa", *[t.lower() for t in things[:10]]]
+    tags = [name, f"{name} series", "travel vlog", *_where_tags(chapters, route), *[t.lower() for t in things[:10]]]
     # description: ready to paste now (the link lines wait for the links); template: what the link pass fills.
     return {"title": video["title"][:100], "description": fill_links(desc, {}), "template": desc, "chapters": marks, "tags": tags,
             "chaptersValid": len(marks) >= 3 and all(b["at"] - a["at"] >= 10 for a, b in zip(marks, marks[1:])),
@@ -2217,7 +2218,7 @@ def check_captions(props: dict, chapters: list[dict], shots: list[tuple[float, P
                   '\nReply with JSON only: {"verdicts": [{"n": 1, "true": true, "fix": ""}, ...]}')
         for attempt in (1, 2):
             try:
-                got = ai.vision_json([f for *_, f in batch], system, prompt, slug, purpose="vlog-captions", max_tokens=6000)
+                got = ai.vision_json([f for *_, f in batch], system, prompt, slug, purpose="vlog-captions", max_tokens=6000, schema=schemas.VERDICTS)
                 for v in got.get("verdicts") or []:
                     if isinstance(v, dict) and str(v.get("n", "")).isdigit():
                         verdict[b0 + int(v["n"])] = v
@@ -2296,6 +2297,18 @@ def _wildlife_line(video: dict) -> str:
     return ("Wildlife in this episode: " + ", ".join(f"{k} ({v})" if v else k for k, v in seen.items()) + ".") if seen else ""
 
 
+def _where_tags(chapters: list[dict], route: dict) -> list[str]:
+    """Search tags from where this trip went: its countries and places (route, then each chapter's place), first seen
+    first. Was a fixed "safari", "East Africa" for every trip."""
+    seen = []
+    for c in chapters:
+        r = route.get(c.get("day")) or {}
+        for w in (r.get("country"), r.get("place") or c.get("place")):
+            if w and w not in seen:
+                seen.append(str(w))
+    return seen[:8]
+
+
 def youtube_text(video: dict, chapters: list[dict], total: float, name: str, story: dict | None = None) -> dict:
     """Title, description with chapters (0:00 first, at least three, each 10 s or longer: YouTube's rule) and tags.
     A series episode (video["series"], with `story`: the other parts' titles, the route, the cold open's moment and
@@ -2314,7 +2327,7 @@ def youtube_text(video: dict, chapters: list[dict], total: float, name: str, sto
     desc = (f"{name}, part {video['n']}: {video['span']}.\n\n{seen}\n\n"
             f"Chapters\n{lines}\n\n"
             "Filmed on our own phones and cameras. " + _music_line(video))
-    tags = [name, "travel vlog", "safari", "East Africa", *[t.lower() for t in things[:10]]]
+    tags = [name, "travel vlog", *_where_tags(chapters, {}), *[t.lower() for t in things[:10]]]
     return {"title": video["title"][:100], "description": desc, "chapters": marks, "tags": tags, "chaptersValid": len(marks) >= 3}
 
 

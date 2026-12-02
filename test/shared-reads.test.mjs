@@ -1,0 +1,59 @@
+/**
+ * FILE: test/shared-reads.test.mjs
+ * PURPOSE: Reads that arrive together share one helper call; a write forgets them (2 Dec 2026: /api/overview 7-31 s).
+ * USAGE: npm test
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { sharedRead, forgetSharedReads, onJobEvent, SHARED_MS } from "../server/shared-reads.mjs";
+
+test("the same read asked while one is under way shares its answer, and is reused for a short while only", async () => {
+  forgetSharedReads();
+  let calls = 0, clock = 1000;
+  const now = () => clock;
+  const fn = () => new Promise((ok) => setTimeout(() => ok({ n: ++calls }), 5));
+  const [a, b] = await Promise.all([sharedRead("k", fn, now), sharedRead("k", fn, now)]);
+  assert.equal(calls, 1);
+  assert.equal(a, b);
+  clock += SHARED_MS - 1;
+  assert.equal((await sharedRead("k", fn, now)).n, 1, "still fresh");
+  clock += 2;
+  assert.equal((await sharedRead("k", fn, now)).n, 2, "past the window: asked again");
+});
+
+test("a write forgets the shared answers, and a failed read is not kept", async () => {
+  forgetSharedReads();
+  let calls = 0;
+  const fn = async () => ({ n: ++calls });
+  await sharedRead("k", fn);
+  forgetSharedReads();
+  assert.equal((await sharedRead("k", fn)).n, 2);
+  await assert.rejects(sharedRead("bad", async () => { throw new Error("helper timeout"); }));
+  assert.equal((await sharedRead("bad", fn)).n, 3, "the next read tries again");
+});
+
+test("the server shares its reads and warms the reel list as it starts (review.mjs)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  assert.match(src, /structuredClone\(await sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\)/, "a copy: jobs are laid on it");
+  assert.match(src, /await sharedRead\("posts", \(\) => ask\(\{ cmd: "posts" \}\)\)/);
+  assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD"\) forgetSharedReads\(\);/, "a write forgets them");
+  assert.match(src, /if \(!\(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\)\) forgetSharedReads\(\);/, "so does any other helper command");
+  assert.match(src, /server\.once\("listening"[^]*?sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\.catch/, "warmed at start");
+});
+
+test("a job that ends makes the next read ask the helper again; a running one does not", async () => {
+  forgetSharedReads();
+  let calls = 0;
+  const fn = async () => ({ n: ++calls });
+  await sharedRead("overview", fn);
+  onJobEvent({ slug: "office-1129-4", kind: "build", status: "running" });
+  onJobEvent({ slug: "office-1129", kind: "build", status: "queued" });
+  assert.equal((await sharedRead("overview", fn)).n, 1, "still shared while jobs run");
+  onJobEvent({ slug: "office-1129-4", kind: "build", status: "done" });
+  assert.equal((await sharedRead("overview", fn)).n, 2, "read again after the job ended");
+  onJobEvent({ slug: "stop", kind: "stop", status: "error" });
+  assert.equal((await sharedRead("overview", fn)).n, 3, "an error ends it too");
+  const src = (await import("node:fs")).readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  assert.match(src, /if \(event === "job"\) onJobEvent\(job\);/, "every job event reaches it");
+});

@@ -376,3 +376,15 @@ test("no headline twice on one network within 30 days, counting bookings already
   const r = planAhead({ reels: [...reels, { slug: "z-1", headline: "同じ題", networks: [] }], networks: ["x"], posts, now: Date.parse("2026-11-30T01:00:00+09:00"), aheadDays: 5 });
   assert.deepEqual(r.plan.map((p) => p.slug), ["b-1"], "a-1 repeats z-1's headline from 10 days ago");
 });
+
+test("the hour band the readings found better makes a listed hour the usual one, and its bookings say why (BL-250)", () => {
+  const ch = { channels: [{ id: "x", postTimesJst: ["08:00", "12:00", "19:00"] }, { id: "pinterest", postTimesJst: ["21:00"] }] };
+  assert.deepEqual(postSlots(ch, "Asia/Tokyo", "10-13"), { x: { usual: "12:00", others: ["08:00", "19:00"], learned: "10-13" },
+    pinterest: { usual: "21:00", others: [] } }, "a network with no hour in the band keeps its usual hour");
+  assert.deepEqual(postSlots(ch, "Asia/Tokyo", ""), postSlots(ch), "no finding: unchanged");
+  assert.deepEqual(postSlots(ch, "Europe/London", "10-13"), {}, "the hours are Japan time");
+  const reels = Array.from({ length: 6 }, (_, i) => ({ slug: `r${i}-1111`, headline: `h${i}`, networks: ["x"] }));
+  const r = planAhead({ reels, networks: ["x"], now: Date.parse("2026-12-01T00:00:00Z"), aheadDays: 3, slots: postSlots(ch, "Asia/Tokyo", "10-13") });
+  const usual = r.plan.filter((p) => !p.test);
+  assert.ok(usual.length >= 2 && usual.every((p) => p.at.includes("T12:00") && /did better/.test(p.why)), JSON.stringify(r.plan));
+});

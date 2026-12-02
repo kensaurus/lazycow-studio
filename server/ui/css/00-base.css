@@ -555,6 +555,7 @@
   .cmkind, .cmtopic { font-size: var(--fs-sm); font-weight: 700; padding: 1px 7px; border: 1px solid var(--line); }
   .cmkind.k-question { color: var(--blue); border-color: currentColor; } .cmkind.k-spam { color: var(--bad); border-color: currentColor; }
   .cmkind.k-praise { color: var(--moss2); border-color: currentColor; }
+  .cmstars { color: var(--warn); letter-spacing: 1px; }
   .cmform { display: grid; gap: 6px; margin-top: 4px; }
   .cmform textarea, .cmans textarea { width: 100%; font: inherit; resize: vertical; }
   .cmreply { margin: 0; padding: 8px 10px; border-left: 3px solid var(--moss2); background: color-mix(in srgb, var(--moss2) 6%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -710,9 +711,12 @@
   .rvposter:hover svg, .rvposter:focus-visible svg { background: rgba(0,0,0,.85); }
   .rvbody { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-wrap: anywhere; }  /* a headline with no spaces ran over the buttons */
   .rvwords { display: flex; flex-direction: column; gap: 2px; font-size: 14px; } .rvwords .rvhook { font-weight: 700; font-size: 16px; }
+  .rvplan { margin: 6px 0; font-size: 13px; } .rvplan ul { margin: 4px 0 0; padding-left: 18px; } .rvplan li { margin: 2px 0; } .rvplan li.bad { color: var(--bad); }
+  .rvplan-fix { border-left: 3px solid var(--bad); padding-left: 8px; } .rvplan-look { border-left: 3px solid var(--warn); padding-left: 8px; }
   .rvstrip { display: flex; gap: 3px; overflow-x: auto; } .rvshot { position: relative; flex: none; width: 54px; height: 96px; background: var(--line) center/cover; }  /* a light tint until the picture arrives: black read as black footage */
   .rvface { position: absolute; top: 2px; right: 2px; background: var(--bg); color: var(--warn); line-height: 0; padding: 2px; }
   .rvacts { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
+  .rv-words { display: flex; flex-direction: column; gap: 6px; max-width: 220px; } .rv-words .btn, .rv-words button { white-space: normal; height: auto; text-align: left; }
   }
   @media (max-width: 760px) { @layer legacy { .rvrow { grid-template-columns: 96px 1fr; } .rvposter, .rvvid { width: 96px; height: 170px; } .rvacts { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
   } }

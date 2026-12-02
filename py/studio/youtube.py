@@ -59,6 +59,62 @@ def redirect_uri(port: int | str | None = None) -> str:
         raise ValueError("port must be a number")
     return f"http://127.0.0.1:{p}/oauth/youtube"
 MANAGE = "https://www.googleapis.com/auth/youtube"  # playlists need it; upload and read do not
+# Asked for only when the person connects that feature (incremental sign-in: include_granted_scopes keeps the rest):
+# Search Console's queries for the website (studio.searchconsole) and the Google Business Profile's numbers and reviews
+# (studio.gbp). A YouTube-only project never sees them on Google's consent screen.
+EXTRA_SCOPES = {"search": "https://www.googleapis.com/auth/webmasters.readonly",
+                "gbp": "https://www.googleapis.com/auth/business.manage"}
+
+
+# A YouTube channel run as a Brand Account signs in as <name>-<digits>@pages.plusgoogle.com. Google refuses Search
+# Console and the Business Profile to such an account ("Service unavailable"): those are allowed on a person's own
+# Google account, kept beside the channels as a sign-in for Google tools only (no channel, no YouTube scopes).
+BRAND_ACCOUNT = "@pages.plusgoogle.com"
+TOOL_SCOPES = "openid email"
+
+
+def scope_account(extra: str) -> str | None:
+    """The connected account (main first) whose sign-in carries this extra feature's scope (EXTRA_SCOPES), or None."""
+    global ACCOUNT
+    keep = ACCOUNT
+    try:
+        for acct, f in _token_files():
+            if not f.exists():
+                continue
+            ACCOUNT = acct
+            try:
+                if EXTRA_SCOPES[extra] in ((_load_token() or {}).get("scopes") or []):
+                    return acct
+            except (OSError, ValueError):
+                continue
+    finally:
+        ACCOUNT = keep
+    return None
+
+
+def has_scope(extra: str) -> bool:
+    """Whether any connected Google sign-in carries this extra feature's scope (EXTRA_SCOPES)."""
+    return scope_account(extra) is not None
+
+
+def _tools_account() -> str | None:
+    """Where Google tools (extra scopes) are asked for when the main sign-in is a Brand Account: the sign-in kept for
+    tools if there is one, else a new id. None when the main sign-in can take them itself."""
+    global ACCOUNT
+    keep, out = ACCOUNT, None
+    try:
+        ACCOUNT = "main"
+        main = _load_token() or {}
+        if not str(main.get("account") or "").endswith(BRAND_ACCOUNT):
+            return None
+        for acct, f in _token_files()[1:]:
+            ACCOUNT = acct
+            if f.exists() and (_load_token() or {}).get("tools"):
+                out = acct
+                break
+        return out or _next_account()
+    finally:
+        ACCOUNT = keep
 
 # The ranch's bilingual playlists (shared/ranch/copy.json "youtube", part of the ranch overlay). A studio reel goes by
 # its theme; any other video by words in its title. Any other project, and a clone, has none: their descriptions would
@@ -205,10 +261,18 @@ def accounts() -> list[dict]:
                 continue
             ch = tok.get("channel") or {}
             out.append({"id": acct, "email": tok.get("account"), "channel": ch.get("title"), "handle": ch.get("handle"),
-                        "channelId": ch.get("id"), "since": tok.get("since"), "shorts": acct == "main"})
+                        "channelId": ch.get("id"), "since": tok.get("since"), "shorts": acct == "main",
+                        **({"tools": [e for e, s in EXTRA_SCOPES.items() if s in (tok.get("scopes") or [])]} if tok.get("tools") else {})})
     finally:
         ACCOUNT = keep
     return out
+
+
+def channel_accounts() -> list[dict]:
+    """The accounts that are YouTube channels: accounts() without a sign-in made for Google tools only (Search Console,
+    the Maps listing). 2 Dec 2026: such a sign-in has no channel, so channel checks and comments counted it as missing
+    YouTube permissions."""
+    return [a for a in accounts() if "tools" not in a]
 
 
 def _next_account() -> str:
@@ -398,13 +462,17 @@ def _google_error(status: int, body: bytes) -> str:
 
 # ---------- OAuth ----------
 
-def auth_url(port: int | str | None = None, hint: str | None = None, account: str = "main") -> str:
+def auth_url(port: int | str | None = None, hint: str | None = None, account: str = "main", extra: tuple[str, ...] = ()) -> str:
     """Google's own sign-in, always with the account chooser (prompt=select_account) so the person picks the
     account that owns the channel; `hint` (an email) preselects it. Consent is asked again so a refresh token
-    is always returned. account: "main" (again), an existing id (sign it in again), or "new" (another channel)."""
+    is always returned. account: "main" (again), an existing id (sign it in again), or "new" (another channel).
+    extra: features whose scope is asked for too ("search", "gbp": EXTRA_SCOPES), on top of what was granted."""
     acct = _next_account() if account == "new" else account
     if not ACCOUNT_RX.fullmatch(acct or ""):
         raise RuntimeError("account: main, new, or a2, a3, ...")
+    tools = bool(extra) and acct == "main" and (_tools_account() or "")
+    if tools:
+        acct = tools  # a Brand Account cannot hold Search Console or the Business Profile: ask the person's own account
     c = client()
     if not c:
         raise RuntimeError("No Google app yet: open Settings › Keys & AI › YouTube and add the app file from your own Google Cloud project.")
@@ -413,9 +481,11 @@ def auth_url(port: int | str | None = None, hint: str | None = None, account: st
     state = secrets.token_urlsafe(24)
     redirect = redirect_uri(port)
     SECRETS.mkdir(parents=True, exist_ok=True)
-    (SECRETS / "youtube_pending.json").write_text(json.dumps({"state": state, "verifier": verifier, "at": time.time(), "redirect": redirect, "account": acct}), encoding="utf-8")
+    (SECRETS / "youtube_pending.json").write_text(json.dumps({"state": state, "verifier": verifier, "at": time.time(), "redirect": redirect,
+                                                            "account": acct, "tools": bool(tools)}), encoding="utf-8")
     q = {
-        "client_id": c[0], "redirect_uri": redirect, "response_type": "code", "scope": SCOPES,
+        "client_id": c[0], "redirect_uri": redirect, "response_type": "code",
+        "scope": " ".join([TOOL_SCOPES if tools else SCOPES, *(EXTRA_SCOPES[e] for e in extra if e in EXTRA_SCOPES)]),
         "access_type": "offline", "prompt": "select_account consent", "state": state,
         "code_challenge": challenge, "code_challenge_method": "S256", "include_granted_scopes": "true",
     }
@@ -451,6 +521,13 @@ def exchange(code: str, state: str) -> dict:
     tok = {"refresh_token": j["refresh_token"], "access_token": j["access_token"], "expires": time.time() + int(j.get("expires_in", 3600)) - 60,
            "scopes": j.get("scope", "").split(), "account": _email_from(j.get("id_token")), "since": time.time(),
            "project": (app_info().get("project") or None)}
+    if pend.get("tools"):  # a sign-in for Google tools only: no channel to read or check
+        if str(tok["account"] or "").endswith(BRAND_ACCOUNT):
+            raise RuntimeError("Pick your own Google account, not the channel's Brand Account: Google allows Search Console"
+                               " and the Business Profile only on a person's account.")
+        tok["tools"] = True
+        _save_token(tok)
+        return {"connected": True, "channel": None, "account": ACCOUNT, "tools": True}
     _save_token(tok)
     ch = channel()
     wrong = channel_mismatch(ch) if ACCOUNT == "main" else None  # the project's own channel binds Shorts, not the others
@@ -536,8 +613,101 @@ def _folder(slug: str) -> Path:
     return DRAFTS / slug / "youtube-shorts"
 
 
+# ---------- metadata rules (BL-252): tags, the other language, chapters, the link ----------
+TAGS_MAX = 500  # YouTube's cap on the tags field (YouTube Data API videos resource: snippet.tags)
+
+
+def tags_length(tags: list[str]) -> int:
+    """How YouTube counts the tags field: each tag's characters, 2 more for the quotes round a tag with a space, and
+    the commas between tags."""
+    return sum(len(t) + (2 if " " in t else 0) for t in tags) + max(0, len(tags) - 1)
+
+
+def fit_tags(tags: list[str], limit: int = TAGS_MAX) -> list[str]:
+    """Tags in their order, without #, < > or commas (YouTube refuses them), each once (case ignored), as many as fit
+    the 500-character cap; a long tag that does not fit is skipped so a shorter one after it can still go in."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for raw in tags:
+        tag = re.sub(r"[<>,]", "", str(raw or "")).strip().lstrip("#").strip()[:100]
+        key = tag.casefold()
+        if not tag or key in seen or tags_length([*out, tag]) > limit:
+            continue
+        out.append(tag)
+        seen.add(key)
+    return out
+
+
+def chapters_ok(marks: list[dict]) -> bool:
+    """YouTube shows chapters only when there are at least three, the first at 0:00 and each 10 s or longer."""
+    ats = [float(m.get("at", -1)) for m in marks]
+    return len(ats) >= 3 and ats[0] == 0 and all(b - a >= 10 for a, b in zip(ats, ats[1:]))
+
+
+def strip_chapters(description: str) -> str:
+    """The description without its chapter list (a "Chapters" heading and the timestamp lines under it), for a video
+    whose chapters YouTube would not show: a list it ignores only reads as clutter."""
+    out, skipping = [], False
+    for line in description.split("\n"):
+        if line.strip() == "Chapters":
+            skipping = True
+            continue
+        if skipping and re.match(r"^\s*\d{1,2}(:\d{2}){1,2}\s", line):
+            continue
+        skipping = False
+        out.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+def localizations(default_lang: str, other: dict) -> dict:
+    """snippet.localizations for the other language: {"en": {"title", "description"}} when the default is Japanese and
+    the reel has English words, {"ja": ...} the other way round; {} when there is no second text."""
+    title, desc = str(other.get("title") or "").strip(), str(other.get("description") or "").strip()
+    lang = "en" if default_lang == "ja" else "ja"
+    if not title or _lang_of(title) != lang:
+        return {}
+    return {lang: {"title": title[:100], "description": (desc or title)[:4900]}}
+
+
+def link_line(campaign: str) -> str:
+    """The project's website with the studio's tags (utm_source=youtube, utm_campaign=<campaign>), or "" when the
+    project has no website."""
+    from studio.brand import brand
+
+    link = brand().get("link") or ""
+    if not link:
+        return ""
+    camp = re.sub(r"[^a-z0-9-]+", "-", campaign.lower()).strip("-")
+    return f"{link}{'&' if '?' in link else '?'}utm_source=youtube&utm_medium=social&utm_campaign={camp}"
+
+
+def link_first(description: str, campaign: str) -> str:
+    """A long video's description with the project's link on its first line (YouTube shows about two lines above
+    "more"). Only on the project's own channel (the "main" account): a personal channel's long videos are not the
+    business's to advertise. Shorts keep the link where it is: links in Shorts descriptions do not open."""
+    line = link_line(campaign)
+    if not line or ACCOUNT != "main" or line.split("?")[0] in description.split("\n", 1)[0]:
+        return description
+    return f"{line}\n\n{description}"
+
+
+def _english(slug: str) -> str:
+    """The reel's own English words (its post's `en`), or ""."""
+    try:
+        from studio.projects import load
+        from studio.reels import REELS, post_of
+
+        reel = load(slug) or next((r for r in REELS if r["slug"] == slug), None) or {}
+        if "posts" not in reel and reel.get("beats") and RANCH:
+            return str(post_of(reel).get("en") or "").strip()
+        return str((reel.get("posts") or {}).get("en") or "").strip()
+    except Exception:  # noqa: BLE001 - no English is a valid answer
+        return ""
+
+
 def metadata(slug: str) -> dict:
-    """Title and description from the approved post text, plus the reel's hashtags and the music credit."""
+    """Title and description from the approved post text, plus the reel's hashtags and the music credit; the tags
+    fitted to YouTube's cap and the reel's English words as the English version (BL-252)."""
     from studio.projects import load
 
     folder = _folder(slug)
@@ -568,10 +738,15 @@ def metadata(slug: str) -> dict:
 
         parts.append(" ".join(yt_tags(tags) if RANCH else tags))  # BL-057: searchable first, the brand tag last
     words = [t.lstrip("#") for t in tags] + (list(_RANCH.get("words") or []) if RANCH else [])
+    lang = _lang_of(title)
+    en = _english(slug)
+    other = {"title": en.split("\n")[0], "description": "\n\n".join([en, *parts[1:]])} if en else {}
     return {
         "title": title[:100],
         "description": "\n\n".join(parts)[:4900],
-        "tags": list(dict.fromkeys(w for w in words if w))[:15],
+        "tags": fit_tags(words),
+        "lang": lang,
+        "localizations": localizations(lang, other),
         "video": next(iter(sorted(folder.glob("*.mp4"))), None),
     }
 
@@ -771,8 +946,9 @@ def upload(slug: str, at: str | None = None, privacy: str = "private", force: bo
         st.update(privacyStatus="private", publishAt=_rfc3339(at))
     resource = {
         "snippet": {"title": meta["title"], "description": meta["description"], "tags": meta["tags"],
-                    "categoryId": TRAVEL, "defaultLanguage": "ja", "defaultAudioLanguage": "ja"},
+                    "categoryId": TRAVEL, "defaultLanguage": meta["lang"], "defaultAudioLanguage": meta["lang"]},
         "status": st,
+        **({"localizations": meta["localizations"]} if meta["localizations"] else {}),
     }
     result = _resumable(video, resource)
     vid = result["id"]
@@ -798,7 +974,7 @@ def _resumable(video: Path, resource: dict) -> dict:
     size = video.stat().st_size
     print("STAGE 1/2 asking YouTube for an upload slot", flush=True)
     status_, headers, body = _call(
-        "POST", f"{UPLOAD}?uploadType=resumable&part=snippet,status",
+        "POST", f"{UPLOAD}?uploadType=resumable&part=snippet,status{',localizations' if resource.get('localizations') else ''}",
         data=json.dumps(resource).encode("utf-8"),
         headers={"authorization": f"Bearer {access_token()}", "content-type": "application/json; charset=UTF-8",
                  "x-upload-content-length": str(size), "x-upload-content-type": "video/mp4"},
@@ -901,12 +1077,16 @@ def upload_vlog(n: int, privacy: str = "unlisted", at: str | None = None, force:
         from studio import vlog
 
         description = vlog.fill_links(meta["template"], _series_links(n))
+    if meta.get("chapters") is not None and not chapters_ok(meta["chapters"]):
+        description = strip_chapters(description)
+    description = link_first(description, slug)
     st = {"privacyStatus": privacy, "selfDeclaredMadeForKids": False, "embeddable": True}
     if at:
         st.update(privacyStatus="private", publishAt=_rfc3339(at))
+    lang = _lang_of(meta["title"])
     resource = {"snippet": {"title": meta["title"][:100], "description": description[:5000],
-                            "tags": [str(t)[:60] for t in (meta.get("tags") or [])][:30], "categoryId": TRAVEL,
-                            "defaultLanguage": _lang_of(meta["title"]), "defaultAudioLanguage": _lang_of(meta["title"])}, "status": st}
+                            "tags": fit_tags([str(t) for t in (meta.get("tags") or [])]), "categoryId": TRAVEL,
+                            "defaultLanguage": lang, "defaultAudioLanguage": lang}, "status": st}
     result = _resumable(video, resource)
     vid = result["id"]
     url = f"https://youtu.be/{vid}"

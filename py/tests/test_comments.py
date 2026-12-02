@@ -204,3 +204,100 @@ def test_a_long_video_uploaded_since_the_channel_read_keeps_its_title(tmp_path, 
     (d / "uploaded.json").write_text(json.dumps({"id": "Vid4Part0Ok", "title": "Part 4 of 5: Wildebeest River Crossing"}), encoding="utf-8")
     assert perf._upload_title("vlog-4", "Vid4Part0Ok") == "Part 4 of 5: Wildebeest River Crossing"
     assert perf._upload_title("vlog-4", "AAAAAAAAAAA") is None  # an older upload of the same part keeps no borrowed title
+
+
+def _fake_gbp(reviews, seen):
+    """Google's answers for one listing under account 42: accounts, locations, then the reviews page."""
+    def call(method, url, need, body=None, params=None):
+        seen.append((method, url, body, params))
+        assert need == "gbp"
+        if url.endswith("/v1/accounts"):
+            return {"accounts": [{"name": "accounts/42", "accountName": "Fog Farm"}]}
+        if url.endswith("/accounts/42/locations"):
+            return {"locations": [{"name": "locations/777", "title": "Fog Farm Camp"}]}
+        if url.endswith("/accounts/42/locations/777/reviews"):
+            return {"reviews": reviews, "averageRating": 4.5, "totalReviewCount": 2}
+        if method == "PUT":
+            return {"comment": body["comment"], "reviewReplyState": "PENDING"}
+        raise AssertionError(url)
+    return call
+
+
+def test_google_reviews_come_in_as_comments_with_their_stars(tmp_path, monkeypatch):
+    from studio import gbp
+
+    monkeypatch.setattr(gbp, "SAVED", tmp_path / "gbp.json")
+    monkeypatch.delenv("STUDIO_GBP_LOCATION", raising=False)
+    seen = []
+    rev = [{"name": "accounts/42/locations/777/reviews/r1", "reviewId": "r1", "starRating": "FOUR", "comment": "Is there Wi-Fi at the field?",
+            "createTime": "2026-11-30T10:00:00Z", "reviewer": {"displayName": "Aki"}},
+           {"name": "accounts/42/locations/777/reviews/r2", "reviewId": "r2", "starRating": "FIVE", "comment": "",
+            "createTime": "2026-11-29T10:00:00Z", "reviewer": {"isAnonymous": True}, "reviewReply": {"comment": "Thank you"}}]
+    found, state = c.gbp_fetch(call=_fake_gbp(rev, seen))
+    assert [x["stars"] for x in found] == [4, 5] and found[0]["author"] == "Aki" and found[1]["author"] == ""
+    assert found[0]["answered"] is False and found[1]["answered"] is True, "a review with the owner's reply is answered"
+    assert found[0]["native"] == "accounts/42/locations/777/reviews/r1" and state["ok"] and "4.5" in state["say"]
+    assert seen[-1][3] == {"pageSize": "50", "orderBy": "updateTime desc"}
+    assert json.loads((tmp_path / "gbp.json").read_text())["account"] == "42", "the account is saved with the listing"
+
+
+def test_google_review_reply_is_the_owners_press_only(monkeypatch):
+    seen = []
+    item = {"id": "gbp:r1", "network": "gbp", "native": "accounts/42/locations/777/reviews/r1", "kind": "question",
+            "at": (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()}
+    out = c.gbp_reply(item, "Yes: 100 Mbps fibre in the lounge.", call=_fake_gbp([], seen))
+    assert seen[-1][0] == "PUT" and seen[-1][1].endswith("/reviews/r1/reply") and seen[-1][2] == {"comment": "Yes: 100 Mbps fibre in the lounge."}
+    assert out["state"] == "PENDING"
+    with pytest.raises(c.CommentsError):
+        c.gbp_reply(item, "あ" * 1400, call=_fake_gbp([], seen))  # 4,200 bytes: over Google's 4,096
+    with pytest.raises(c.CommentsError):
+        c.gbp_reply({**item, "native": "../other"}, "hi", call=_fake_gbp([], seen))
+    d = {"auto": True, "text": "Yes."}
+    assert "you send it" in c.auto_ok(item, d, {"items": {}, "settings": {"cap": 6}, "sent": []})
+
+
+def test_google_reviews_not_allowed_read_as_not_connected(monkeypatch):
+    from studio import gapi
+
+    def call(*a, **k):
+        raise gapi.NotAllowed('Google Business Profile is not allowed yet: press "Allow Google Business Profile".')
+    found, state = c.gbp_fetch(call=call)
+    assert found == [] and state["need"] == "connect" and "Allow Google Business Profile" in state["say"]
+
+
+def test_google_reviews_waiting_on_api_access_say_so_in_one_line_with_the_form(monkeypatch):
+    from studio import gapi
+
+    def call(*a, **k):
+        raise gapi.AccessPending("Google Business Profile: Google has not opened these tools ... " + "x" * 400, "833751068980")
+    found, state = c.gbp_fetch(call=call)
+    assert found == [] and state["need"] == "apply" and state["form"] == gapi.ACCESS_FORM
+    assert state["say"] == "Google has not opened its Business Profile tools to your Google Cloud project (number 833751068980) yet."
+
+
+def test_a_google_tools_sign_in_does_not_make_youtube_comments_ask_for_a_permission(monkeypatch):
+    """2 Dec 2026: the channel had the comment permission and no comments yet; the second sign-in, made only for Search
+    Console, lacked it, so Comments said 'YouTube needs one more permission'."""
+    from studio import youtube
+
+    accts = [{"id": "main", "channel": "Shop", "channelId": "UC1"}, {"id": "a2", "email": "me@example.com", "tools": ["search"]}]
+    monkeypatch.setattr(youtube, "accounts", lambda: accts)
+    now = {"acct": "main"}
+    monkeypatch.setattr(youtube, "use", lambda acct: now.update(acct=acct))
+    monkeypatch.setattr(youtube, "_load_token", lambda: {"scopes": [c.FORCE_SSL] if now["acct"] == "main" else ["webmasters.readonly"]})
+    monkeypatch.setattr(c, "_yt_posts", lambda: {})
+    asked = []
+    monkeypatch.setattr(c, "_yt_get", lambda what, **q: asked.append(what) or (200, {"items": []}))
+    items, state = c.youtube_fetch()
+    assert items == [] and state["ok"] is True and state.get("need") is None
+    assert asked == ["commentThreads"], "only the channel is read"
+
+
+def test_google_reviews_after_applying_wait_without_the_form_link():
+    from studio import gapi
+
+    def call(*a, **k):
+        raise gapi.AccessPending("Google Business Profile: you applied on 2026-12-02 ...", "833751068980", {"on": "2026-12-02", "case": "2-1"})
+    found, state = c.gbp_fetch(call=call)
+    assert found == [] and state["need"] == "wait" and "form" not in state
+    assert state["say"] == "You applied on 2026-12-02 (case 2-1); Google reviews in about 7 to 10 business days."

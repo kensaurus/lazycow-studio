@@ -58,3 +58,17 @@ def test_footage_from_the_trip_there_is_not_the_ranch():
     assert place_from(None, (5, 0), (5, 0), event, captured="2026-07-17T11:18:56", event_date="2026-07-19", home=HOME) == "unknown (before the event)"
     assert place_from(None, (5, 0), (5, 0), event, captured="2026-07-18T20:00:00", event_date="2026-07-19", home=HOME) == "ranch (folder)"
     assert place_from(1, (0, 0), (0, 0), event, captured="2026-07-17T11:18:56", event_date="2026-07-19", home=HOME) == "ranch"
+
+
+def test_a_file_name_finds_that_file_not_pictures_like_its_words(monkeypatch):
+    import numpy as np
+
+    from studio import library
+
+    def row(i, name):
+        return ({"id": i, "file": name, "kind": "photo", "is360": False, "place": "", "faces": 0, "person": 0, "usedIn": [],
+                 "season": "", "top": [], "tagsJa": [], "tags": [], "thumbs": [], "event": "", "captured": f"2026-01-0{i}"}, np.ones(4))
+    monkeypatch.setattr(library, "_base_items", lambda: [row(1, "IMG_0412.jpg"), row(2, "IMG_0413.jpg"), row(3, "DJI_0001.MP4")])
+    monkeypatch.setattr(library, "text_embedding", lambda q: (_ for _ in ()).throw(AssertionError("no picture search for a file name")))
+    assert [i["file"] for i in library.items("img_0413.JPG")] == ["IMG_0413.jpg"]
+    assert [i["file"] for i in library.items(" DJI_0001.MP4 ")] == ["DJI_0001.MP4"]

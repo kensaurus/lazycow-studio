@@ -1513,6 +1513,22 @@ def retired(posts: list[dict], index: dict | None = None) -> dict[int, str]:
     return out
 
 
+
+def _photo_title(slug: str) -> dict:
+    """A photo post's row has no title of its own: its set's theme and look, as Photo posts names them
+    ({"title": "Above the clouds · Pixel game", "titleJa": "雲より上で · ドット絵ゲーム"}), or {} for anything else."""
+    from studio import stills
+
+    if not stills.ID_RX.match(str(slug or "")) or not (stills.OUT / str(slug) / "meta.json").exists():
+        return {}
+    try:
+        m = stills._meta(str(slug))
+    except (OSError, ValueError):
+        return {}
+    en = " · ".join(x for x in (m.get("themeEn"), m.get("styleEn")) if x)
+    ja = " · ".join(x for x in (m.get("themeJa"), m.get("styleJa")) if x)
+    return {"title": en or None, **({"titleJa": ja} if ja else {})} if en or ja else {}
+
 def table(days: int = 90, now: datetime | None = None) -> dict:
     """Every post that went out in the last `days`, newest first, with its latest numbers: Results › Every post.
     One row per post (a reel on five networks is five rows); `best` marks the top post of each network by views,
@@ -1540,6 +1556,7 @@ def table(days: int = 90, now: datetime | None = None) -> dict:
                      **nums, "engaged": extra.get("engaged_views"), "reactions": reactions, "read": r.get("fetched_at"),
                      "source": r.get("source"), "measured": bool(r), "video": vid,
                      "title": ((idx or {}).get("titles", {}).get(vid) or _upload_title(p["slug"], vid)) if vid else None,
+                     **_photo_title(p["slug"]),
                      **({"retired": gone[int(p["id"])]} if int(p["id"]) in gone else {})})
     for net in {x["network"] for x in rows}:
         mine = [x for x in rows if x["network"] == net and x["measured"] and not x.get("retired")]
@@ -1642,7 +1659,7 @@ def channel(req: dict | None = None) -> dict:
     out, keep = [], y.ACCOUNT
     collector = YouTube()
     try:
-        for a in y.accounts():
+        for a in y.channel_accounts():
             if a.get("error"):
                 continue
             y.use(a["id"])
@@ -2101,6 +2118,8 @@ def run(action: str, req: dict) -> object:
         return learn.summary(network=req.get("network") or None)
     if action == "suggest":
         return learn.suggest(network=req.get("network") or None, n=req.get("n", 3), explore=req.get("explore"), seed=req.get("seed"))
+    if action == "times":
+        return learn.best_times(network=req.get("network") or None)
     if action == "collect":
         return collect(req)
     if action == "manual":

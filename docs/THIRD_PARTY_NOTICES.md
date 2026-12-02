@@ -82,6 +82,8 @@ Every model runs on your own computer. No footage is sent anywhere to be tagged 
 | [FFmpeg](https://ffmpeg.org) | LGPL-2.1+, or GPL-2.0+ for builds that include x264 | The studio calls the ffmpeg it finds (`STUDIO_FFMPEG`, else the tools folder `STUDIO_TOOLS`, else a PATH ffmpeg 5.1 or newer); the release zip does not ship one, and the double-click setup downloads a pinned build into the tools folder. If you redistribute a GPL build, its terms apply to that binary. |
 | [Python](https://www.python.org) | PSF License | |
 | [Node.js](https://nodejs.org) | MIT | |
+| [HyperFrames](https://github.com/heygen-com/hyperframes) 0.10.7 | Apache-2.0 | Optional render engine (Settings › Render engine › Install HyperFrames). Installed on request into `engines/hyperframes/node_modules`, with its own headless Chrome in the data folder; the studio does not ship it. |
+| [GSAP](https://gsap.com) 3.14.2 | GSAP Standard "no charge" licence (https://gsap.com/standard-license), free including commercial use | Installed with HyperFrames; the starter design animates with it. Not open source: read its licence before you redistribute a design that bundles it. |
 
 ## Fonts (in `public/fonts`)
 

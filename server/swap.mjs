@@ -30,12 +30,19 @@ export function bookedBeforeNewWords(p, reel) {
 /* Why a booking still holds older words and is not swapped yet, or null when it does not (or is no longer) need one:
    ready · review (the new render waits for a person) · rendering · soon (out within 30 min) · elsewhere (booked inside
    LINE, LinkedIn or Google Maps) · failed (stopped after MAX_TRIES). A booking whose time has passed is out: null. */
+/* When the reel last changed in a way its bookings do not hold: new words, its sound fixed (studio.levels), another
+   version made the live one (studio.versions) or an explainer's script changed between renders (studio.explainer).
+   0 = never. server/ui/js/18-editor.js staleBooking() reads the same four stamps. */
+export const CHANGE_STAMPS = ["wordsAt", "soundAt", "versionAt", "scriptAt"];
+export function changedAt(reel) {
+  return Math.max(0, ...CHANGE_STAMPS.map((k) => Date.parse(reel?.[k] || "") || 0));
+}
+
 export function classify(p, reel, { needsReview, busy, now = Date.now(), fails = {} }) {
   if (p.status !== "scheduled" || !p.created || !p.at || p.network === "all") return null;  // queued: sent from the newest render
   const at = Date.parse(p.at);
   if (!Number.isFinite(at) || at <= now) return null;
-  // New words (wordsAt) or the same reel with its sound fixed (soundAt, studio.levels): either makes a booking older.
-  const changed = Math.max(Date.parse(reel?.wordsAt || "") || 0, Date.parse(reel?.soundAt || "") || 0, Date.parse(reel?.versionAt || "") || 0);
+  const changed = changedAt(reel);
   if (!changed || !(changed > stampMs(p.created) + 60e3)) return null;
   if (!REPLACEABLE.includes(p.network)) return "elsewhere";
   if (needsReview) return "review";

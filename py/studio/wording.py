@@ -376,13 +376,25 @@ def beat_shots(beats: list[dict], shots: list[dict], facts: list[dict | None]) -
     return out
 
 
-ROW_MAX = 14  # characters per screen row: a longer row wraps inside a word (あったかいラウ / ンジへ)
+ROW_MAX = 14  # full-width characters per screen row: a longer row wraps inside a word (あったかいラウ / ンジへ)
 ROWS_MAX = 3
+LINE_MAX = 40  # full-width characters in one stored line
+
+
+def width(text: str) -> float:
+    """How wide a line sits on screen, in full-width characters, whatever the language (BL-255): a CJK character or a
+    full-width sign counts 1, a Latin, Thai or other narrow letter ½. A Japanese row of 14 and an English row of 28
+    letters take about the same room. Unicode's own width table, not explainer.text_em: that one follows the explainer
+    renderer's Japanese ranges and would count Korean as narrow."""
+    import unicodedata
+
+    return sum(1.0 if unicodedata.east_asian_width(c) in ("F", "W") else 0.5 for c in text)
 
 
 def fits_screen(ja: str) -> bool:
+    """`ja` is the on-screen line in the project's own language (the field keeps its first name for old banks)."""
     rows = ja.split("\n")
-    return len(rows) <= ROWS_MAX and all(len(r) <= ROW_MAX for r in rows)
+    return len(rows) <= ROWS_MAX and all(width(r) <= ROW_MAX for r in rows)
 
 
 def _usable(row: dict, months: set[int]) -> bool:
@@ -544,12 +556,16 @@ def report() -> dict:
     """The Words page: every line with its use count, and how repetitive the reels are."""
     from studio.projects import all_projects
 
+    from studio import tells
+
     used = usage()
     rows = bank()
+    cfg = tells.settings()
     for r in rows:
         u = used.get(_key(r["ja"]), {"reels": 0, "slugs": []})
         r["reels"] = u["reels"]
         r["recent"] = u["slugs"][-3:]
+        r["tells"] = tells.find(r["ja"], cfg) + tells.find(r.get("en") or "", cfg)
     projects = all_projects()
     sigs = Counter(signature(p.get("beats") or []) for p in projects if p.get("beats"))
     hooks = Counter(next((_key(b["ja"]) for b in p.get("beats") or [] if b.get("kind") == "hook"), "") for p in projects)
@@ -564,6 +580,7 @@ def report() -> dict:
         "topHook": hooks.most_common(1)[0] if hooks else None,
         "approved": {k: sum(1 for r in rows if r["kind"] == k and r["status"] == "approved") for k in ("hook", "line")},
         "suggested": sum(1 for r in rows if r["status"] == "suggested"),
+        "tells": {"level": cfg["level"], "lines": sum(1 for r in rows if r["tells"] and r["status"] != "retired")},
         "file": str(WORDS),
     }
 
@@ -575,13 +592,14 @@ def save_line(kind: str, ja: str, en: str, status: str = "approved", source: str
     if status not in ("approved", "suggested", "retired"):
         raise ValueError("status: approved, suggested or retired")
     ja, en = ja.strip(), en.strip()
-    if not ja or len(_key(ja)) > 40:
-        raise ValueError("a line is 1 to 40 characters of Japanese")
+    if not ja or width(_key(ja)) > LINE_MAX:
+        raise ValueError(f"a line is 1 to {LINE_MAX} full-width characters ({LINE_MAX * 2} letters in a Latin script)")
     if status != "retired" and not fits_screen(ja):
         raise ValueError(f"each screen row is at most {ROW_MAX} characters, at most {ROWS_MAX} rows: break the line where a reader pauses")
     if status != "retired":
         assert_copy(ja)
         assert_copy(en)
+        _assert_no_tells(ja, en)
     data = _stored()
     k = _key(ja)
     for s in data["lines"]:
@@ -593,6 +611,18 @@ def save_line(kind: str, ja: str, en: str, status: str = "approved", source: str
                               "added": time.strftime("%Y-%m-%d")})
     _write(data)
     return next(r for r in bank() if _key(r["ja"]) == k)
+
+
+def _assert_no_tells(ja: str, en: str) -> None:
+    """Settings › Words "strict" (studio.tells): a line that reads as machine-written is not saved."""
+    from studio import tells
+
+    cfg = tells.settings()
+    if cfg["level"] == "strict":
+        found = tells.find(ja, cfg) + tells.find(en, cfg)
+        if found:
+            raise ValueError("reads as machine-written (" + "; ".join(f'"{x["found"]}": {x["fix"]}' for x in found[:3])
+                             + "). Rewrite it, or set Words checks to warn in Settings.")
 
 
 def set_status(ja: str, status: str) -> dict:
@@ -672,15 +702,20 @@ def suggest_lines(req: dict) -> dict:
     are dropped before saving."""
     import re
 
+    from studio import schemas, tells
     from studio.research import _llm, approved_copy
+
+    cfg = tells.settings()
 
     copy = [t for _, t in approved_copy() if t and len(t) < 400]
     corpus = "\n".join(copy)
     already = [r["ja"].replace("\n", "") for r in bank()]
     n = max(2, min(12, int(req.get("n", 8))))
     topic = str(req.get("topic") or "")[:60]
-    got = _llm(suggest_system(), json.dumps({"approved_copy": sorted(set(copy))[:120], "already": already, "how_many": n,
-                                           "topic": topic or "any"}, ensure_ascii=False), purpose="words-suggest", max_tokens=2400)
+    # The words that read as machine-written (studio.tells, this project's settings) go with every brief, the ranch's too.
+    got = _llm((suggest_system() + " " + tells.brief()).strip(), json.dumps({"approved_copy": sorted(set(copy))[:120], "already": already, "how_many": n,
+                                           "topic": topic or "any"}, ensure_ascii=False), purpose="words-suggest", max_tokens=2400,
+               schema=schemas.LINES)
     if got is None:
         raise ValueError("No AI answer: add an OpenRouter key in Settings › Keys & AI, or today's AI budget is used up.")
     kept, dropped = [], []
@@ -696,6 +731,8 @@ def suggest_lines(req: dict) -> dict:
             why = "fact guard: " + ", ".join(problems(ja) + problems(en))
         elif _key(ja) in {_key(a) for a in already}:
             why = "already in the bank"
+        elif tells.find(ja, cfg) or tells.find(en, cfg):
+            why = "reads as machine-written: " + ", ".join(x["found"] for x in tells.find(ja, cfg) + tells.find(en, cfg))
         if why:
             dropped.append({"ja": ja, "why": why})
             continue
@@ -705,7 +742,7 @@ def suggest_lines(req: dict) -> dict:
 
 def main(argv: list[str]) -> int:
     action = argv[0] if argv else "report"
-    req = json.loads(sys.stdin.read() or "{}") if action in ("add", "status", "suggest", "reword") else {}
+    req = json.loads(sys.stdin.read() or "{}") if action in ("add", "status", "suggest", "reword", "check", "tells-save") else {}
     try:
         if action == "report":
             out = report()
@@ -721,6 +758,15 @@ def main(argv: list[str]) -> int:
             out = suggest_lines(req)
         elif action == "reword":
             out = reword(str(req.get("slug", "")), req.get("seed"), save_it=not req.get("preview"))
+        elif action == "check":  # POST /api/words/check (studio.tells)
+            from studio import tells
+            out = tells.check([str(x) for x in req.get("texts") or []])
+        elif action == "tells":
+            from studio import tells
+            out = tells.view()
+        elif action == "tells-save":
+            from studio import tells
+            out = tells.save_settings(req)
         else:
             raise ValueError(f"unknown action {action}")
         print(json.dumps(out, ensure_ascii=False))

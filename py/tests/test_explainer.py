@@ -329,3 +329,20 @@ def test_big_number_widths_are_the_fonts_own():
             assert abs(font.getlength(ch) / 1000 - float(em)) <= 0.01, (ch, em, font.getlength(ch) / 1000)
     assert "Math.floor(430 / Math.max(1, delaEm(w.value)))" in src, "the compare value is sized by the font's widths"
     assert "delaEm(label)" in src, "so is a bar's label"
+
+
+def test_a_render_of_a_changed_script_records_when_it_changed(tmp_path):
+    """2 Dec 2026: ex-onsen-heights got a new opening picture after its YouTube booking, and nothing marked the booking
+    as holding the earlier video. The render now keeps when its script last changed (service.py scriptAt)."""
+    import json
+
+    m = tmp_path / "manifest.json"
+    assert ex.script_changed_at(m, "fp-a") is None, "a first render has nothing to differ from"
+    m.write_text(json.dumps({"explainer": {"fingerprint": "fp-a"}}), encoding="utf-8")
+    assert ex.script_changed_at(m, "fp-a") is None, "the same script rendered again is no change"
+    at = ex.script_changed_at(m, "fp-b")
+    assert at and "T" in at and ("+" in at or at.endswith("Z")), "a changed script: now, with its offset"
+    m.write_text(json.dumps({"explainer": {"fingerprint": "fp-b", "changedAt": at}}), encoding="utf-8")
+    assert ex.script_changed_at(m, "fp-b") == at, "rendering it again keeps when it changed"
+    m.write_text("{not json", encoding="utf-8")
+    assert ex.script_changed_at(m, "fp-b") is None

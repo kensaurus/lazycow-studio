@@ -187,6 +187,8 @@ def recut_plan(slug: str, review: dict | None = None) -> tuple[dict | None, list
     reel = load(slug)
     if not reel:
         raise KeyError(slug)
+    if not reel.get("shots"):  # an explainer is pictures and text, not footage shots (2 Dec 2026: ex-onsen-heights crashed here)
+        return None, []
     if review is None:
         from studio.ai import HOME
 
@@ -433,6 +435,23 @@ def queued() -> set[str]:
     return out
 
 
+def _has_shots(slug: str) -> bool:
+    from studio.projects import load
+
+    reel = load(slug) or {}
+    return bool(reel.get("shots")) or not reel
+
+
+def _retired() -> set[str]:
+    """Reels a person set aside: marked "Don't post" (posts network "all", skipped) or rejected in Review."""
+    from studio.db import connect
+
+    with connect() as con:
+        skipped = {r["slug"] for r in con.execute("SELECT slug FROM posts WHERE network = 'all' AND status = 'skipped'")}
+        rejected = {r["slug"] for r in con.execute("SELECT slug FROM drafts WHERE status = 'rejected'")}
+    return {s.removeprefix("story-") for s in skipped | rejected}
+
+
 def todo() -> dict:
     """For the Posting page: candidates waiting for a person, and booked reels whose review still finds captions over
     the wrong picture with no candidate made yet."""
@@ -441,10 +460,22 @@ def todo() -> dict:
     slugs = booked(approved_only=False)  # a reel a failed "Use" left unapproved stays here, so it can be pressed again
     ready, open_, kept = [], [], []
     inline = queued()
-    for slug in slugs:
+    # A reel still in Review can be re-cut too (2 Dec 2026: its plan check said "Re-cut it in Posting › Versions", where
+    # only booked reels were listed): its candidate is offered here as well, with no booking to move.
+    others = sorted(p.name for p in VERS.glob("*") if p.is_dir() and p.name not in set(slugs)) if VERS.exists() else []
+    if others:  # not one marked "Don't post" or rejected: nobody is going to choose a cut of it
+        gone = _retired()
+        others = [s for s in others if s not in gone]
+    for slug in [*slugs, *others]:
         vs = listing(slug)
         cand = next((m for m in vs if m["status"] == "candidate"), None)
         live = next((m for m in vs if m["status"] == "live"), None)
+        if slug not in slugs:
+            if cand:
+                ready.append({"slug": slug, "n": cand["n"], "live": (live or {}).get("n"), "why": cand.get("why"), "changes": cand.get("changes") or [],
+                              "verdict": cand.get("verdict"), "before": (live or {}).get("review") or _review_of(slug), "after": cand.get("review"),
+                              "qa": cand.get("qa"), "first": None, "booked": False})
+            continue
         if cand:
             ready.append({"slug": slug, "n": cand["n"], "live": (live or {}).get("n"), "why": cand.get("why"), "changes": cand.get("changes") or [], "verdict": cand.get("verdict"),
                           "before": (live or {}).get("review") or _review_of(slug), "after": cand.get("review"), "qa": cand.get("qa"),
@@ -455,6 +486,11 @@ def todo() -> dict:
         tried = next((m for m in vs if m["status"] in ("notbetter", "discarded")), None)
         if tried:  # a re-cut was made and was not better (or a person kept the live one): not offered again
             kept.append({"slug": slug, "n": tried["n"], "status": tried["status"], "after": tried.get("review")})
+            continue
+        if not _has_shots(slug):  # an explainer: its pictures are changed in the explainer editor, not re-cut from footage
+            r = _review_of(slug)
+            if r and r["mismatches"]:
+                kept.append({"slug": slug, "n": None, "status": "explainer", "after": None})
             continue
         if _searched(slug):  # the footage has no clearly better shot for its captions: it stays as it is
             kept.append({"slug": slug, "n": None, "status": "nocut", "after": None})

@@ -122,9 +122,11 @@ _SYSTEM = ("You turn short Japanese notes about what to film into plain English 
 def _ai_english(lines: list[str]) -> list[str | None]:
     """The AI's English for each line, or None per line it did not answer (no key, over budget, failing, odd reply)."""
     from studio import research
+    from studio.schemas import SHOTS
 
     try:
-        got = research._llm(_SYSTEM, json.dumps({"notes": lines}, ensure_ascii=False), purpose="shot words", max_tokens=400)
+        got = research._llm(_SYSTEM, json.dumps({"notes": lines}, ensure_ascii=False), purpose="shot words", max_tokens=400,
+                            schema=SHOTS)
     except Exception:  # noqa: BLE001 - the glossary stands in for any failure
         got = None
     out = got.get("shots") if isinstance(got, dict) else None

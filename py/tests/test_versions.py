@@ -205,3 +205,37 @@ def test_a_frames_review_and_a_video_review_are_not_compared():
     video = {"mismatches": [1, 2], "hook": 4, "look": 4, "basis": "video"}
     assert better_than(video, {"mismatches": [], "hook": 9, "look": 9, "basis": "frames"}) == "unknown"
     assert better_than({**video, "basis": "frames"}, {"mismatches": [], "hook": 9, "look": 9, "basis": "frames"}) == "better"
+
+
+def test_a_recut_of_a_reel_not_booked_yet_is_offered_too(monkeypatch, tmp_path):
+    """2 Dec 2026: Review told a person to re-cut a reel in Versions, which listed booked reels only."""
+    import studio.levels
+    from studio import ai, versions
+
+    monkeypatch.setattr(versions, "VERS", tmp_path / "versions")
+    monkeypatch.setattr(ai, "HOME", tmp_path / "ai")
+    monkeypatch.setattr(studio.levels, "booked", lambda approved_only=True: [])
+    monkeypatch.setattr(versions, "queued", lambda: set())
+    versions._write_meta("deck-1", 1, {"n": 1, "status": "live"})
+    versions._write_meta("deck-1", 2, {"n": 2, "status": "candidate", "why": "captions matched to their pictures", "verdict": "better"})
+    versions._write_meta("deck-2", 1, {"n": 1, "status": "live"})  # no candidate: nothing to offer
+    versions._write_meta("deck-3", 2, {"n": 2, "status": "candidate"})  # marked "Don't post": nobody will choose it
+    monkeypatch.setattr(versions, "_retired", lambda: {"deck-3"})
+    got = versions.todo()
+    assert [(x["slug"], x["n"], x["live"], x["booked"]) for x in got["ready"]] == [("deck-1", 2, 1, False)]
+    assert got["open"] == [] and got["kept"] == []
+
+
+def test_an_explainer_is_never_recut_and_is_listed_for_its_editor(monkeypatch, tmp_path):
+    # 2 Dec 2026: re-cutting ex-onsen-heights (pictures and text, no footage shots) failed with "list index out of range".
+    explainer = {"slug": "ex-1", "type": "explainer", "shots": [], "beats": [{"kind": "line", "en": "Onsen", "startSec": 0.0, "endSec": 3.0}]}
+    v = _setup(monkeypatch, tmp_path, explainer, {"mismatches": [{"at": 1.0, "shows": "x"}], "hook": {"score": 6}}, [_cand("deck.mp4", 0.9)], {})
+    assert v.recut_plan("ex-1") == (None, [])
+    from studio import levels
+
+    monkeypatch.setattr(levels, "booked", lambda approved_only=True: ["ex-1"])
+    monkeypatch.setattr(v, "queued", lambda: set())
+    monkeypatch.setattr(v, "_review_of", lambda slug: {"mismatches": [{"at": 1.0}], "hook": 6})
+    got = v.todo()
+    assert got["open"] == [], "no re-cut button for an explainer"
+    assert [(k["slug"], k["status"]) for k in got["kept"]] == [("ex-1", "explainer")]

@@ -292,15 +292,32 @@ export function approvalRefusal(rows, slug) {
  * The words-and-picture gate (30 Nov 2026: an outside review found 19 booked reels with words over the wrong picture,
  * caught by the AI review only after booking). review: DATA/ai/reviews/<slug>.json; stamp: "<size>-<mtime s>" of the
  * reel's 9x16 render now (py/studio/ai.py stamps a review the same way). A review of an older render does not count.
- * checked: the person ticked "I checked the words" in Review. Returns null, or the plain reason with the first mismatch.
+ * checked: the person ticked "I checked the words" in Review. searched: a re-cut already searched the footage for these
+ * captions and found no clearly better shot (py/studio/versions.py _searched), so a re-cut is not offered again.
+ * Returns null, or the plain reason with the first mismatch.
  */
-export function wordsRefusal(review, stamp, checked = false) {
+export function wordsRefusal(review, stamp, checked = false, searched = false) {
   const list = Array.isArray(review?.mismatches) ? review.mismatches : [];
   if (checked || !list.length || (stamp && review?.stamp && review.stamp !== stamp)) return null;
   const m = list[0] || {}, at = Number.isFinite(m.at) ? `${Math.floor(Math.round(m.at) / 60)}:${String(Math.round(m.at) % 60).padStart(2, "0")}` : "";
   const line = String(m.line || "").replace(/\s+/g, " ").trim().slice(0, 80);
-  return `The AI review found words over the wrong picture${at ? ` at ${at}` : ""}${line ? ` ("${line}")` : ""}${m.why ? `: ${String(m.why).slice(0, 160)}` : ""}`
-    + `${list.length > 1 ? ` (${list.length} places)` : ""}. Re-cut it in Posting › Versions, or watch it and approve with "I checked the words".`;
+  return `The AI review found words over the wrong picture${at ? ` at ${at}` : ""}${line ? ` ("${line}")` : ""}${m.why ? `: ${String(m.why).slice(0, 160).replace(/[.。\s]+$/, "")}` : ""}`
+    + `${list.length > 1 ? ` (${list.length} places)` : ""}. `
+    + (searched ? `A re-cut found no clearly better shot in your footage: watch it and approve with "I checked the words", or reject it.`
+      : `Re-cut it in Posting › Versions, or watch it and approve with "I checked the words".`);
+}
+
+/**
+ * The same finding from a review of an earlier render (2 Dec 2026: blurring faces re-rendered lookup-1129-take, and its
+ * "bring a torch" over indoor cooking stopped showing anywhere). It does not hold approval (the reel may have changed);
+ * Review shows it as worth a look. Returns null, or one plain sentence.
+ */
+export function staleWordsNote(review, stamp) {
+  const list = Array.isArray(review?.mismatches) ? review.mismatches : [];
+  if (!list.length || !stamp || !review?.stamp || review.stamp === stamp) return null;
+  const line = String(list[0]?.line || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  return `Before the last render, the AI review found words over the wrong picture${line ? ` ("${line}")` : ""}`
+    + `${list[0]?.why ? `: ${String(list[0].why).slice(0, 160).replace(/[.。\s]+$/, "")}` : ""}. Watch it, or ask the AI reviewer again.`;
 }
 
 /** The review queue's one-tap reasons for sending a reel back (py/studio/review_actions.py REASONS). */

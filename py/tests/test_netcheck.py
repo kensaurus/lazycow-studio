@@ -139,3 +139,17 @@ def test_bluesky_warns_before_a_browser_sign_in_ends(monkeypatch):
     assert checks[1]["id"] == "expires" and checks[1]["ok"] is None and "app password" in checks[1]["fix"]
     monkeypatch.setattr(bs, "status", lambda: {"connected": True, "account": "@shop", "via": "app password"})
     assert [c["id"] for c in nc._bsky_checks()[0]] == ["signin"], "an app password never signs out"
+
+
+def test_a_google_tools_sign_in_is_not_checked_as_a_channel(monkeypatch):
+    """2 Dec: the account added for Search Console (no channel) showed four red 'cannot upload' lines in Accounts."""
+    from studio import youtube as y
+
+    monkeypatch.setattr(y, "status", lambda: {"app": True})
+    monkeypatch.setattr(y, "accounts", lambda: [{"id": "main", "channel": "Shop"}, {"id": "a2", "email": "me@example.com", "tools": ["search"]}])
+    monkeypatch.setattr(y, "access_token", lambda: "ya29.secret")
+    monkeypatch.setattr(y, "_call", lambda m, url, **kw: (200, {}, json.dumps({"scope": " ".join(nc.YT_SCOPES)}).encode()))
+    checks, account = nc._yt_checks()
+    a2 = [c for c in checks if c["id"].endswith("a2") or "-a2-" in c["id"]]
+    assert [c["ok"] for c in a2] == [True] and "Google tools (search)" in a2[0]["say"]
+    assert account == "Shop"

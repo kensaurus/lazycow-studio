@@ -576,7 +576,8 @@ const busyJob = (r) => r.job && (r.job.status === "queued" || r.job.status === "
    words count only these (two rejected reels and a draft were nagging "3 reels repeat"). */
 const mayPost = (r) => !r.house && !["rejected", "draft"].includes(r.status) && reelState(r) !== "skip";
 // House reels are the old hand-made set: never queued for review (same rule as the card's review dot).
-const needsReview = () => overview.reels.filter((r) => r.rendered && r.status === "rendered" && !r.house && !busyJob(r));
+// 2 Dec 2026: a reel marked "Don't post" (nightsound-1129-walk-3, since 29 Nov) still waited for review; it never posts.
+const needsReview = () => overview.reels.filter((r) => r.rendered && r.status === "rendered" && !r.house && !busyJob(r) && !isSkipped(r.slug));
 const atHome = () => $("#app").classList.contains("at-home");
 function route() {
   const m = /^#\/reel\/([a-z0-9-]+)/.exec(location.hash);
@@ -631,9 +632,23 @@ function go(slug) { location.hash = slug ? "#/reel/" + slug : "#/reels"; }
 function flashAnchor(name, tries = 40) {
   const el = document.querySelector(`[data-anchor="${name}"]`);
   if (!el) { if (tries > 0) setTimeout(() => flashAnchor(name, tries - 1), 100); return; }
-  el.scrollIntoView({ block: "center" });
+  const at = (x) => ({ block: x.offsetHeight > innerHeight * 0.7 ? "start" : "center" });  // a tall one: its heading in view
+  el.scrollIntoView(at(el));
   el.classList.add("flash-anchor");
   setTimeout(() => el.classList.remove("flash-anchor"), 2400);
+  // What loads above it (a chart, a list) can push it off screen again: follow it while the page settles, unless the
+  // person scrolls first (2 Dec: Ctrl K "Website visits" left them at the chart above).
+  let moved = false;
+  const stop = () => { moved = true; };
+  const evs = ["wheel", "keydown", "touchmove", "pointerdown"];
+  for (const ev of evs) addEventListener(ev, stop, { once: true, passive: true });
+  setTimeout(() => { for (const ev of evs) removeEventListener(ev, stop); }, 3100);  // none left behind
+  for (const ms of [400, 1000, 1800, 3000]) setTimeout(() => {
+    const now = document.querySelector(`[data-anchor="${name}"]`);
+    if (moved || !now) return;
+    const r = now.getBoundingClientRect();
+    if (r.top < -4 || r.top > innerHeight * 0.6) now.scrollIntoView(at(now));
+  }, ms);
 }
 function showHome() { pause(); sys.clear("draft"); $("#app").classList.add("at-home"); document.body.classList.remove("in-editor"); renderHome(); setTitle(); }
 async function loadReels(open) {
@@ -643,7 +658,12 @@ async function loadReels(open) {
 async function openReel(slug) {
   reelJourney.shown = null;  // "where this reel is" fills again for this opening
   const r = overview.reels.find((x) => x.slug === slug);
-  if (r && !r.rendered) { toast(`${ico("hourglass", "sm")} ${esc(slug)} is still being made: ${esc(r.job?.label || "queued")}`, 3000); go(""); return; }
+  if (r && !r.rendered) {
+    // 2 Dec 2026: a draft whose make failed said "still being made: queued" (nothing was queued); say what it is.
+    const making = ["queued", "running"].includes(r.job?.status);
+    toast(making ? `${ico("hourglass", "sm")} ${esc(slug)} is still being made: ${esc(r.job?.label || "queued")}` : `${ico("info", "sm")} ${esc(tr("card.draft"))}`, making ? 3000 : 7000);
+    go(""); return;
+  }
   let spec;
   try { reel = await api("/api/reel?slug=" + encodeURIComponent(slug)); spec = await api("/api/project?slug=" + encodeURIComponent(slug)); }
   catch (err) { reel = null; toast(`${ico("alert", "sm")} ${esc(tr("err.noreel", { s: slug }))}`, 6000); go(""); return; }
@@ -761,6 +781,11 @@ function live() {
       // Home shows the reading too (BL-144: its "Read these N files now" on a first start).
       if (atHome() && (page === "footage" || page === "home")) renderHome(true);
       return;
+    }
+    if (j.kind === "versions" && j.slug === "versions" && j.status !== "running" && typeof rvPlan !== "undefined") {
+      // A re-cut run ended: Review's plan check is asked again (a new cut waits in Versions, or "found nothing better").
+      for (const k of Object.keys(rvPlan)) delete rvPlan[k];
+      if (page === "review") renderHome(true);
     }
     if (j.kind === "versions" && /^ver-/.test(j.slug) && j.status !== "running") {
       // "Use the new version" ends here, about 10 minutes after the press: say whether it is live (it can fail).

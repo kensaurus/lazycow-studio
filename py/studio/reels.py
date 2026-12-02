@@ -6,7 +6,7 @@ OVERVIEW: REELS lists shots (source, in point, length, pan, speed) and beats
           (hook / line / end). build(slug) grades each shot for 9:16 and 16:9,
           renders Remotion Story at 9:16, 4:5 and 16:9, then writes one folder
           per channel into Drive drafts/ with the right file, a cover and the post.
-DEPENDENCIES: studio.shot, studio.remotion (_remotion, _loud), studio.verify, studio.guard
+DEPENDENCIES: studio.shot, studio.engines (render_story: Remotion or HyperFrames), studio.remotion (_loud), studio.verify, studio.guard
 USAGE: python -m studio reels --plan | --build <slug> | --build all
 NOTES: Sources come only from folders whose GPS is at the ranch (the house reels'
        own folders, in studio.reel_specs, part of the ranch overlay) or,
@@ -27,7 +27,7 @@ from pathlib import Path
 from studio.config import DATA, RANCH, RANCH_BRAND, RANCH_DRIVE, ROOT, SOURCE, ffmpeg_bin, ranch_data
 from studio.guard import assert_copy
 from studio.ingest import is_output
-from studio.remotion import _loud, _remotion
+from studio.remotion import _loud
 from studio.staging import mark_kind, number_lines, portrait_shots, shot_marks, staging
 from studio.shot import BLUR_VERSION, is_360, render_shot
 from studio.sphere import move_for
@@ -839,6 +839,10 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
         from studio.explainer import build as build_explainer
 
         return build_explainer(slug)
+    from studio.engines import render_story
+    from studio.plancheck import gate
+
+    gate(reel)  # what makes a plan hard to watch, in the log; a project set to "refuse" stops a plan with a fix here
     plan_json()
     stage(1, "grading the best moment of each clip")
     tall, wide, meta = _shots(reel)
@@ -872,8 +876,8 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     for k, aspect in enumerate(sizes):
         stage(2 + k, f"rendering words and picture at {aspect.replace('x', ':')}")
         raw = out / f"raw_{aspect}.mp4"
-        if not _remotion(f"Story-{aspect}", props_path, raw):
-            raise RuntimeError(f"remotion failed for {slug} {aspect}; see {raw.with_suffix('.log')}")
+        if not render_story(aspect, props_path, raw):  # Remotion, HyperFrames or both (Settings › Render engine)
+            raise RuntimeError(f"rendering failed for {slug} {aspect}; see {raw.with_suffix('.log')}")
         _loud(raw, out / f"{slug}_{aspect}_clean.mp4", None)
     stage(5, "mixing music and sound effects")
     masters, audio = _score(reel, out, total, sizes)
@@ -1297,7 +1301,9 @@ def package(slug: str, only: list[str] | None = None) -> list[str]:
         first = masters[spec["files"][0]["aspect"]]
         _cover(first, hook_t, folder / f"cover_{cw}x{ch}.jpg", (cw, ch))
         name = "post.md" if channel in ("zenn", "note") else "post.txt"
-        (folder / name).write_text(_post_text(reel, channel), encoding="utf-8")
+        from studio.shortlinks import shorten_text  # the project's own Shlink, when set up and on (BL-249)
+
+        (folder / name).write_text(shorten_text(_post_text(reel, channel), channel, slug), encoding="utf-8")
         if audio:
             from studio.sound import credits
 

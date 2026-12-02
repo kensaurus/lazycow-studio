@@ -612,6 +612,16 @@ def batch():
             _BATCH = None
 
 
+SEEN_BOOST = 0.05  # about the gap between a good and a middling CLIP match: a word match lifts a clip, not over all
+
+
+def _seen_hit(query: str, seen: dict) -> bool:
+    """Every word of the query (2 characters or more) appears in the clip's look (its words or what happens)."""
+    text = f"{seen.get('words', '')} {seen.get('happens', '')}".casefold()
+    words = [w for w in query.casefold().split() if len(w) >= 2]
+    return bool(words) and all(w in text for w in words)
+
+
 def items(query: str = "", filters: dict | None = None, limit: int = 400) -> list[dict]:
     """Library rows for the editor: tags, usage, location, newest first, or by text match."""
     filters = filters or {}
@@ -622,6 +632,13 @@ def items(query: str = "", filters: dict | None = None, limit: int = 400) -> lis
         if _BATCH is not None:
             _BATCH["base"] = base
     # The picture search reads English: a Japanese query goes through the shot glossary first (BL-137, studio.shotwords).
+    # A file name (Footage › What you filmed › Find in Library, or typed) finds that file, not pictures that look like
+    # the words in it: the picture search reads "IMG_0412.jpg" as text.
+    name = query.strip().lower()
+    if name and " " not in name and re.search(r"\.[a-z0-9]{2,4}$", name):
+        hits = [dict(it) for it, _ in base if str(it.get("file") or "").lower() == name]
+        if hits:
+            return _filtered(hits, filters, False, limit)
     from studio.shotwords import search_form
 
     q = text_embedding(search_form(query)) if query.strip() else None
@@ -632,6 +649,9 @@ def items(query: str = "", filters: dict | None = None, limit: int = 400) -> lis
             item[k] = list(item[k])
         if q is not None:
             item["match"] = round(float(emb @ q), 4)
+            seen = item.get("seen")
+            if seen and _seen_hit(query, seen):  # words on a sign or what happens: the picture search cannot read them
+                item["match"] = round(item["match"] + SEEN_BOOST, 4)
         out.append(item)
     return _filtered(out, filters, q is not None, limit)
 
@@ -658,6 +678,9 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
     rows = prefer_originals(rows)
     used = usage()
     in_vlogs = vlog_usage()
+    from studio.eyes import seen_of
+
+    seen = seen_of()  # BL-246: the closer look on the project's own vision model, where it ran
     from studio.brand import home_place
     from studio.config import trusted_roots
 
@@ -700,6 +723,7 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
             "usedIn": used.get(name.lower(), []),
             "inVlogs": in_vlogs.get(str(r["path"]).lower(), []),
             "is360": _is360_row(p, r["width"], r["height"]),
+            "seen": seen.get(r["id"]),
         }
         emb = np.frombuffer(r["emb"], dtype="float32")
         item["person"] = round(r["person"] if r["person"] is not None else person_score(emb), 3)

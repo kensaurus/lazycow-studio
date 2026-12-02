@@ -11,6 +11,7 @@ soundfile>=0.12
 pillow-heif>=1.0
 rawpy>=0.24
 cryptography>=44  # ES256 keys for Sign in with Bluesky (DPoP)
+tzdata>=2026.1  # IANA time zones for zoneinfo on Windows (an audience in London or New York, not only fixed-offset zones)
 # Installed separately from the CPU index so pip does not pull a CUDA wheel:
 #   pip install torch --index-url https://download.pytorch.org/whl/cpu
 #   pip install open_clip_torch

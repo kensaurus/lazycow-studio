@@ -269,6 +269,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_TILE_URL` | Another map tile provider's URL (default OpenStreetMap). |
 | `STUDIO_TILE_CREDIT` | That provider's attribution line. |
 | `STUDIO_GBP_LOCATION` | The Google Maps listing the browser helper posts on. |
+| `PAGESPEED_API_KEY` | Your own free Google API key for Research › For your website › Page speed (PageSpeed Insights API). |
 | `STUDIO_HELPER_BROWSER` | Which browser the helper drives: `extension` (your Chrome) or `own`. |
 | `STUDIO_HELPER_LIMIT_MS` | How long one booking through the helper may take before it is stopped and its page closed (default 1800000, 30 min). |
 | `PLAYWRIGHT_MCP_EXTENSION_TOKEN` | Skips the extension's one "Allow & select" click; a key to your browser. |

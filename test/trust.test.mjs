@@ -268,6 +268,10 @@ test("words over the wrong picture hold approval until a person checks them; an 
   assert.match(why, /2 places/);
   assert.match(why, /I checked the words/);
   assert.equal(wordsRefusal(review, "100-200", true), null, "the person checked");
+  const searched = wordsRefusal(review, "100-200", false, true);
+  assert.match(searched, /A re-cut found no clearly better shot in your footage/, "2 Dec: no second re-cut offered after one found nothing");
+  assert.doesNotMatch(searched, /Re-cut it in Posting/);
+  assert.match(why, /Re-cut it in Posting › Versions/);
   assert.equal(wordsRefusal(review, "999-200"), null, "a review of an older render");
   assert.equal(wordsRefusal({ stamp: "1-2", mismatches: [] }, "1-2"), null);
   assert.equal(wordsRefusal(null, ""), null, "no review: nothing to hold on");
@@ -276,4 +280,16 @@ test("words over the wrong picture hold approval until a person checks them; an 
 test("the words gate never says 0:60", async () => {
   const { wordsRefusal } = await import("../server/trust.mjs");
   assert.match(wordsRefusal({ mismatches: [{ at: 59.6 }] }, ""), /at 1:00/);
+});
+
+
+test("a review of an earlier render still shows its finding as worth a look, without holding approval (2 Dec)", async () => {
+  const { staleWordsNote, wordsRefusal } = await import("../server/trust.mjs");
+  const review = { stamp: "1-1", mismatches: [{ line: "ライトを\n忘れずに。", why: "indoor cooking" }] };
+  assert.match(staleWordsNote(review, "2-2"), /Before the last render[^]*ライトを 忘れずに。[^]*indoor cooking/);
+  assert.equal(staleWordsNote(review, "1-1"), null, "the same render: the gate itself says it");
+  assert.doesNotMatch(staleWordsNote({ stamp: "1", mismatches: [{ why: "cooking footage." }] }, "2"), /\.\./, "one full stop, not two");
+  assert.doesNotMatch(wordsRefusal({ stamp: "1", mismatches: [{ why: "daytime tables." }] }, "1"), /\.\./);
+  assert.equal(staleWordsNote({ stamp: "1-1", mismatches: [] }, "2-2"), null);
+  assert.equal(staleWordsNote(review, ""), null, "no render to compare");
 });

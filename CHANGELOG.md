@@ -2,6 +2,49 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.37.0 (2026-12-02)
+
+### Added
+- **Render engine choice:** Settings › Everyday › Render engine picks Remotion, HyperFrames or both; HyperFrames installs
+  from the same card (`/api/render-engine`, MCP `render_engine`).
+- **Footage map:** Footage › Map draws every clip from its saved picture embedding, coloured used, unused or over-used
+  by season, and says what to film next (`/api/footage/map`, MCP `footage_map`).
+- **A closer look at clips (opt-in):** your own local vision model reads text in the picture, what happens and the time
+  of day when clips are tagged, by hand or by folder watch (MCP `closer_look`, `closer_look_run`).
+- **Website snippets and page check:** VideoObject JSON-LD for each posted reel, an `llms.txt` draft and a PageSpeed
+  check of your pages with your own free key (`PAGESPEED_API_KEY`).
+- **Short links (Shlink):** one short link per reel and network when a Shlink server is set; clicks, referrers and
+  countries are read at each checkpoint (MCP `short_link_clicks`).
+- **Google Business Profile:** daily views and actions around each post's date, and reviews as a Comments source with
+  replies a person approves (MCP `gbp_performance`, `gbp_applied`).
+- **Mentions:** posts about your business on Bluesky and YouTube, scored, in Research (MCP `mentions`).
+- **Words that read as written by AI** are dropped from suggestions and flagged on the Words page
+  (`POST /api/words/check`).
+- **MCP Versions tools:** `reel_versions`, `recut_reels` and `keep_live_version` (54 tools). They declare an
+  `outputSchema`. Switching to a better cut approves it, so that stays a person's press in Posting › Versions.
+
+### Changed
+- **YouTube uploads** carry Japanese and English titles, tags kept within YouTube's 500-character count, the link on the
+  first description line and chapters only when there are at least three.
+- **Review shows the plan check** (lines too fast, words over the wrong picture) with a re-cut button, and Approve
+  shows its progress.
+- **Versions** re-cuts reels that are not booked yet; an explainer with a caption over the wrong picture links to its
+  editor instead of offering a re-cut; a switch in progress survives a reload.
+- **Posting flags every booking older than its reel's latest change**: new words, a sound fix, a better version or an
+  explainer's script rendered again. Before, only new words were flagged, unlike the automatic swap.
+- **Best hours feed Posting slots**, and each booking says why it got its time; Plan posts stops bookings over a
+  weekly cap.
+- **Faster pages:** the reel overview and posts list are read once for every open page (`server/shared-reads.mjs`).
+- **Results** pages split so each fits about two screens.
+
+### Fixed
+- Re-cutting an explainer crashed (it has no footage shots).
+- Opening a reel that was never made said "still being made".
+- Find in Library threw an error; Ctrl K could open the wrong page.
+- A YouTube tools sign-in was read as a channel; Search Console now works when the channel is a Brand Account.
+- Google Maps comments showed a raw error instead of one sentence and the link to apply for access.
+- Typed text on Plain words and Website visits was lost when the page redrew.
+
 ## 0.36.3 (2026-11-30)
 
 ### Changed

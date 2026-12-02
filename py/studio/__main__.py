@@ -120,6 +120,8 @@ def main() -> None:
     vl.add_argument("--series", action="store_true", help="plan: a series of even episodes in story order, each day once, one look")
     vl.add_argument("--target", type=float, help="plan --series / suggest: minutes per episode, 5 to 15 (default: the trip notes' length, else 10)")
     vl.add_argument("--titles", help='plan --series: JSON, your own episode titles in order, e.g. ["A Leopard in a Tree", ...]')
+    eng = sub.add_parser("engine", help="the render engine for reels (Settings › Render engine): status, install HyperFrames")
+    eng.add_argument("action", choices=["status", "install"])
     sp = sub.add_parser("speech", help="what people say in the footage (local, free): scan")
     sp.add_argument("action", choices=["scan"])
     qu = sub.add_parser("quality", help="blurry pictures, shaky clips and wind, measured once per file: scan")
@@ -140,6 +142,7 @@ def main() -> None:
     lib.add_argument("--limit", type=int, default=None)
     lib.add_argument("--ingest", action="store_true", help="look for new files on Drive first")
     lib.add_argument("--search", default=None)
+    lib.add_argument("--look", action="store_true", help="after tagging: a closer look on your own vision model, when on (studio.eyes)")
     lib.add_argument("--redo-360", action="store_true", help="re-tag 360 files from a level front view (then --scan)")
 
     story = sub.add_parser("reels")
@@ -164,6 +167,7 @@ def main() -> None:
                                        "link-series", "series-comments", "move", "retitle"])
     yt.add_argument("--id", type=int, default=None, help="move: the posting-log row of the scheduled Short")
     yt.add_argument("--video", default=None, help="retitle: the YouTube video id")
+    yt.add_argument("--extra", default="", help="auth-url: also ask for search (Search Console) and/or gbp (Business Profile), comma-separated")
     yt.add_argument("--title", default=None, help="retitle: the new title (checked against the copy rules)")
     yt.add_argument("--account", default=None, help="which of the project's YouTube accounts: main, a2, ...; auth-url also takes new")
     yt.add_argument("--part", type=int, default=None, help="upload-vlog: the long video's part number")
@@ -210,6 +214,7 @@ def main() -> None:
     pst.add_argument("--networks", default="", help="stop: only these networks, comma-separated")
     pst.add_argument("--slugs", default="", help="stop: only these reels' bookings, comma-separated")
     pst.add_argument("--dry-run", action="store_true", help="stop: only say what would happen")
+    pst.add_argument("--over-cap", type=int, default=0, help="stop: only the bookings past this many a week on their network")
 
     pub = sub.add_parser("publish", help="post a reel to a connected network (Accounts page), or send queued posts that are due")
     pub.add_argument("slug", nargs="?", default=None)
@@ -434,6 +439,15 @@ def main() -> None:
         from studio import quality
 
         print(json.dumps(quality.scan(), indent=1))
+    elif args.cmd == "engine":
+        from studio import engines
+
+        if args.action == "install":
+            print("STAGE 1/1 installing HyperFrames and its browser (about 420 MB)", flush=True)
+            out = engines.install(lambda line: print(f"PROGRESS 0/1 {line[:120]}", flush=True) if line.strip() else None)
+        else:
+            out = engines.status()
+        print("RESULT " + json.dumps(out, ensure_ascii=False), flush=True)
     elif args.cmd == "speech":
         from studio import speech
         from studio.library import _base_items
@@ -457,17 +471,20 @@ def main() -> None:
         project = assemble(THEMES[args.theme], args.slug, allow_faces=args.faces, since=args.since)
         print(json.dumps([(s["src"], s["sec"]) for s in project["shots"]], ensure_ascii=False, indent=1))
     elif args.cmd == "library":
-        from studio import library as lib_mod
+        from studio import eyes, library as lib_mod
 
+        # The job's stages: finding and tagging (--ingest), then the closer look when it is on (BL-246).
+        look_on = bool(args.look) and eyes.settings()["on"]
+        n = (2 if args.ingest else 0) + (1 if look_on else 0)
         if args.ingest:
             from studio.config import extra_sources
 
-            print("STAGE 1/2 looking for new footage on Drive", flush=True)
+            print(f"STAGE 1/{n} looking for new footage on Drive", flush=True)
             print(json.dumps(ingest(SOURCE, do_hash=False, do_proxy=False)), flush=True)
             for extra in extra_sources():
                 if extra.exists():
                     print(json.dumps({"extra": str(extra), **ingest(extra, do_hash=False, do_proxy=False)}), flush=True)
-            print("STAGE 2/2 tagging new footage (CLIP, faces, keyframes)", flush=True)
+            print(f"STAGE 2/{n} tagging new footage (CLIP, faces, keyframes)", flush=True)
         if args.redo_360:
             print(json.dumps({"redo360": lib_mod.redo_360()}), flush=True)
         if args.reembed:
@@ -476,6 +493,10 @@ def main() -> None:
             print(json.dumps(lib_mod.retag(force=True)))
         if args.scan:
             print(json.dumps(lib_mod.scan(force=args.force, limit=args.limit)))
+        if args.look:  # BL-246: opt-in, own model only; off is a no-op
+            if look_on:
+                print(f"STAGE {n}/{n} a closer look on your own vision model", flush=True)
+            print(json.dumps({"look": eyes.run(limit=args.limit)}), flush=True)
         if args.search is not None:
             for item in lib_mod.items(args.search, limit=12):
                 print(item.get("match"), item["kind"], item["file"], item["top"], item["place"], item["usedIn"])
@@ -497,7 +518,8 @@ def main() -> None:
         elif args.action == "status":
             out = youtube.status()
         elif args.action == "auth-url":
-            out = {"url": youtube.auth_url(args.port, args.hint, args.account or "main")}
+            extra = tuple(e for e in (args.extra or "").split(",") if e in youtube.EXTRA_SCOPES)
+            out = {"url": youtube.auth_url(args.port, args.hint, args.account or "main", extra)}
         elif args.action == "exchange":
             out = youtube.exchange(args.code or "", args.state or "")
         elif args.action == "app":
@@ -534,18 +556,23 @@ def main() -> None:
             raise SystemExit(f"sources {args.action} needs a folder")
         if args.action == "watch":
             # Diff every source; when something is new, catalog and tag just those sources.
-            print("STAGE 1/3 checking every footage folder for new files", flush=True)
+            from studio import eyes
+
+            n = 4 if eyes.settings()["on"] else 3  # the closer look, when on, follows the tagging (BL-246)
+            print(f"STAGE 1/{n} checking every footage folder for new files", flush=True)
             state = sources.diff()
             if state["new"]:
-                print(f"STAGE 2/3 adding {state['new']} new files to the catalog", flush=True)
+                print(f"STAGE 2/{n} adding {state['new']} new files to the catalog", flush=True)
                 for s in state["sources"]:
                     if s["new"] and s["exists"]:
                         ingest(Path(s["path"]), do_hash=False, do_proxy=False)
-                print("STAGE 3/3 tagging new footage (CLIP, faces, keyframes)", flush=True)
+                print(f"STAGE 3/{n} tagging new footage (CLIP, faces, keyframes)", flush=True)
                 from studio import library as lib_mod
 
                 state["tagged"] = lib_mod.scan()
-                state = {**sources.diff(), "added": state["new"], "tagged": state.get("tagged")}
+                looked = eyes.after_tagging(f"4/{n}")
+                state = {**sources.diff(), "added": state["new"], "tagged": state.get("tagged"),
+                         **({"look": looked} if looked is not None else {})}
             out = state
         else:
             out = {
@@ -609,10 +636,11 @@ def main() -> None:
             out = {"ok": True}
         elif args.action == "stop":
             if not args.since:
-                raise SystemExit("posts stop --from YYYY-MM-DD [--networks x,youtube] [--slugs a,b] [--dry-run]")
+                raise SystemExit("posts stop --from YYYY-MM-DD [--networks x,youtube] [--slugs a,b] [--over-cap 5] [--dry-run]")
             nets = [n.strip() for n in args.networks.split(",") if n.strip()] or None
             print("STAGE 1/2 taking the bookings back", flush=True)
             out = posting.stop_from(args.since, nets, dry_run=args.dry_run, slugs=[s.strip() for s in args.slugs.split(",") if s.strip()] or None,
+                                    over_cap=args.over_cap or None,
                                     on_step=lambda i, n, label: print(f"PROGRESS {i}/{n} {label}", flush=True))
         else:
             out = posting.posts()

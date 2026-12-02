@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="t">How a reel is made</title>
+  <desc id="d">Footage you filmed is tagged on your computer, clips are picked by your own approved words and the plan is checked, the reel is rendered in every size, a person reviews and approves it, it is booked within the posting rules, and the results it brings back decide what to try next.</desc>
+  <!-- diagram-design rules (MIT, cathrynlavery/diagram-design): one accent, 1 px lines, no shadows, 4 px grid, AA contrast. -->
+  <rect x="0" y="0" width="960" height="360" rx="12" fill="#fbfaf6"/>
+  <text x="30" y="52" font-size="20" font-weight="600" fill="#1f2a1c">How a reel is made</text>
+  <text x="30" y="76" font-size="13" fill="#4a5446">Nothing leaves the computer before a person says yes. Every step can run without a paid key.</text>
+
+  <g font-size="13" fill="#1f2a1c">
+    <!-- six steps: 140 wide, 12 apart, from x=30; text 12 in -->
+    <g>
+      <rect x="30" y="112" width="140" height="104" rx="8" fill="none" stroke="#1f2a1c" stroke-width="1"/>
+      <text x="42" y="140" font-weight="600" fill="#1f2a1c">1 · Your footage</text>
+      <text x="42" y="164" fill="#4a5446">A folder you filmed.</text>
+      <text x="42" y="182" fill="#4a5446">Read only: never</text>
+      <text x="42" y="200" fill="#4a5446">changed or sent.</text>
+    </g>
+    <g>
+      <rect x="182" y="112" width="140" height="104" rx="8" fill="none" stroke="#1f2a1c" stroke-width="1"/>
+      <text x="194" y="140" font-weight="600" fill="#1f2a1c">2 · Tagged here</text>
+      <text x="194" y="164" fill="#4a5446">CLIP on your own</text>
+      <text x="194" y="182" fill="#4a5446">processor; a closer</text>
+      <text x="194" y="200" fill="#4a5446">look on your model.</text>
+    </g>
+    <g>
+      <rect x="334" y="112" width="140" height="104" rx="8" fill="none" stroke="#1f2a1c" stroke-width="1"/>
+      <text x="346" y="140" font-weight="600" fill="#1f2a1c">3 · Words first</text>
+      <text x="346" y="164" fill="#4a5446">Only lines you</text>
+      <text x="346" y="182" fill="#4a5446">approved; the plan</text>
+      <text x="346" y="200" fill="#4a5446">is checked first.</text>
+    </g>
+    <g>
+      <rect x="486" y="112" width="140" height="104" rx="8" fill="none" stroke="#1f2a1c" stroke-width="1"/>
+      <text x="498" y="140" font-weight="600" fill="#1f2a1c">4 · Rendered</text>
+      <text x="498" y="164" fill="#4a5446">Remotion, ffmpeg:</text>
+      <text x="498" y="182" fill="#4a5446">every size each</text>
+      <text x="498" y="200" fill="#4a5446">network wants.</text>
+    </g>
+    <g>
+      <rect x="638" y="112" width="140" height="104" rx="8" fill="#4d6b45" stroke="#4d6b45" stroke-width="1"/>
+      <text x="650" y="140" font-weight="600" fill="#ffffff">5 · You approve</text>
+      <text x="650" y="164" fill="#ffffff">Watch, trim, swap a</text>
+      <text x="650" y="182" fill="#ffffff">clip. Nothing posts</text>
+      <text x="650" y="200" fill="#ffffff">before this.</text>
+    </g>
+    <g>
+      <rect x="790" y="112" width="140" height="104" rx="8" fill="none" stroke="#1f2a1c" stroke-width="1"/>
+      <text x="802" y="140" font-weight="600" fill="#1f2a1c">6 · Booked</text>
+      <text x="802" y="164" fill="#4a5446">Within the rules:</text>
+      <text x="802" y="182" fill="#4a5446">5 a week, one a</text>
+      <text x="802" y="200" fill="#4a5446">day per network.</text>
+    </g>
+  </g>
+  <!-- arrows between steps: 1 px, plain heads -->
+  <g stroke="#1f2a1c" stroke-width="1" fill="none">
+    <path d="M170 164 H182"/><path d="M178 160 L182 164 L178 168"/>
+    <path d="M322 164 H334"/><path d="M330 160 L334 164 L330 168"/>
+    <path d="M474 164 H486"/><path d="M482 160 L486 164 L482 168"/>
+    <path d="M626 164 H638"/><path d="M634 160 L638 164 L634 168"/>
+    <path d="M778 164 H790"/><path d="M786 160 L790 164 L786 168"/>
+    <!-- the loop back: results decide what to try next -->
+    <path d="M860 216 V276 H404 V220"/><path d="M400 224 L404 216 L408 224"/>
+  </g>
+  <rect x="520" y="262" width="232" height="28" rx="4" fill="#fbfaf6"/>
+  <text x="532" y="281" font-size="13" fill="#1f2a1c"><tspan font-weight="600">7 · Results</tspan><tspan fill="#4a5446"> decide what to try next</tspan></text>
+  <text x="30" y="328" font-size="12" fill="#4a5446">Views, link clicks and visits come back from each network; reels that look alike or wear out a line are kept apart.</text>
+</svg>

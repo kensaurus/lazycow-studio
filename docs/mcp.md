@@ -30,6 +30,9 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `make_reels` | One new reel per theme from the newest footage, queued to render; `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
 | `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
 | `remix_reel` | Re-render only a reel's sound | yes, on this computer |
+| `reel_versions` | Better cuts waiting beside their live reels (what changed, the AI review before and after, the first booking), reels a re-cut could help, and those that stay as they are; with `slug`, every version of one reel | no |
+| `recut_reels` | Make a better cut beside the live one (`slug`, `slugs` or `booked: true`) as a background job (`job_status` slug `versions`); nothing live changes | yes, on this computer |
+| `keep_live_version` | Throw away one candidate cut (`slug`, `n`) and keep the live one; its files are deleted | yes, on this computer |
 | `make_product_video` | An app's release kit (screens before and after, recordings, changelog, brand) made into an App Store preview, a Play promo or a social cut ([product-kit.md](product-kit.md)); returns the video id for `job_status` | yes, on this computer (downloads the kit; no AI; posts nothing) |
 | `make_photo_posts` | Photo posts from the project's own photos: carousels in the studio's looks, or 9:16 Instagram Stories in one format (`storyFormat`: poll, quiz, sequence, slider, trio, countdown, addyours). A sticker format leaves an empty zone and names the sticker to add by hand in the Instagram app (the publishing API cannot add one); follow with `job_status` slug `stills` | yes, on this computer (posts nothing) |
 | `job_status` | Progress of a render, remix, upload or post | no |
@@ -56,6 +59,21 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `perf_posts` | Every post of the last days with its latest numbers (views, likes, comments, shares, saves, % watched); the best of each network marked | no |
 | `youtube_channel` | Each connected YouTube channel: totals, Shorts / long / live summed, the newest uploads with views, engaged views, watch time and % watched | no |
 | `list_comments` | Comments from YouTube, Bluesky and the Facebook Page, sorted into questions (by topic), praise and spam, with the reply drafted from the owner's saved answers | no (replying is a person's action in the studio) |
+| `best_times` | Which weekdays and hour bands have done best, from the project's own measured posts, on the audience's clock; names a best one only when enough posts back it; a named hour band becomes the usual posting hour in Plan posts | no |
+| `visits_by_reel` | Website visits per posted reel and network, from the project's own analytics (Umami, Plausible or GA4) reading the `utm_campaign` and `utm_source` on every posted link | no |
+| `check_words` | Signs that texts read as machine-written (brochure phrases, inflated words, set-ups, chat leftovers; English and Japanese), each with why and what to write instead, under the project's level | no |
+| `youtube_metadata` | The title, description, tags (fitted to YouTube's 500-character limit), language and localizations a reel would be uploaded with | no |
+| `footage_map` | Every clip placed by what it shows and grouped into themes, how often each was used, the seasons covered, and up to five suggestions of what to film next | no |
+| `closer_look` | Whether the closer look is on (the project's own vision model reads signs and says what happens in each clip; never a paid service), how many clips it has looked at; `on` and `perRun` change it | only its own setting |
+| `closer_look_run` | Start the closer look on the next batch of clips (a background job) | starts a job on your computer |
+| `render_engine` | Which engine draws reels: `remotion` (the built-in looks, default), `hyperframes` (your own HTML composition; installed in Settings › Render engine) or `both` (Remotion, plus a HyperFrames copy at 9:16 to compare); `engine` and `template` change it | only its own setting |
+| `website_snippets` | For the project's own website: `videos` (each YouTube reel as an embed with its schema.org VideoObject), `llms` (an llms.txt draft from approved facts), `speed` (Lighthouse on the home and booking pages; needs a free PageSpeed key) | no |
+| `website_searches` | The top Google web or video searches that showed the website, from its own Search Console | no |
+| `gbp_performance` | The Google Business Profile's daily numbers and each update's 7 days after against the 7 before | no |
+| `gbp_applied` | Record that the person applied for Google's Basic API Access (`case`, `on`), so the studio waits for Google instead of offering the form again; `remove: true` forgets it | no |
+| `short_link_clicks` | Clicks (bots apart) on the studio's short links through the project's own Shlink server, per reel and network, first day and first week | no |
+| `mentions` | Other people's recent Bluesky posts and YouTube videos that name the project, sorted into praise, question, complaint, visit, mention | no |
+| `check_plan` | One reel's plan before it renders: lines too fast to read, repeated pictures, an even rhythm, machine-written words; each ok, look or fix | no |
 
 **Product videos need no AI and post nothing.** `make_product_video({ kitUrl, preset, name?, encoding? })` downloads a release kit
 (https only; every file is checked and size-capped; nothing in it is run) and queues the render behind any reel. It
@@ -87,6 +105,8 @@ over the per-reel, total or daily limit, or above its own `max_usd`; it never ch
 
 **Approving stays with a person.** There is no approve tool. `publish_reel` checks the reel's review
 status first and refuses anything that is not "approved". Approve reels in the studio's page.
+
+Switching a reel to a better cut approves it, and approving stays a person's press in the studio (Posting › Versions › **Switch to the new version**), so no tool does it. `reel_versions`, `recut_reels` and `keep_live_version` declare an `outputSchema`: their `structuredContent` follows it, so a program can read the answer without parsing the text (MCP 2025-06-18 and later).
 
 ## Install it in one click
 
@@ -191,6 +211,6 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 36 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 54 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
