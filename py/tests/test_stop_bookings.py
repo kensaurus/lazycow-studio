@@ -233,3 +233,17 @@ def test_the_service_answers_a_dry_run_and_a_confirmation(bookings):
     assert out["dryRun"] and [r["id"] for r in out["rows"]] == [bookings["li"]]
     assert _row(bookings["li"])["status"] == "scheduled"
     assert service.handle({"cmd": "posts", "action": "stopped", "id": bookings["li"], "from": _day(1)})["status"] == "dropped"
+
+
+def test_over_cap_takes_back_only_what_is_past_the_weekly_limit_keeping_the_earliest():
+    """2 Dec 2026: weeks booked before the 5-a-week limit held 11 YouTube Shorts; only the 6 latest of that week go."""
+    monday = datetime.now(timezone.utc).astimezone(posting.audience_tz()).date()
+    monday += timedelta(days=7 - monday.weekday())  # next week's Monday: every booking is still ahead
+    at = lambda d, h=19: f"{(monday + timedelta(days=d)).isoformat()}T{h:02d}:00+09:00"
+    yt = [posting.record(f"r-{i}", "youtube", "scheduled", at(i % 7, 8 + i), f"vid{i:08d}") for i in range(7)]
+    bs = [posting.record(f"r-{i}", "bluesky", "queued", at(i)) for i in range(3)]
+    nxt = posting.record("r-9", "youtube", "scheduled", at(7), "vidNEXTWEEK")  # the week after: its own count
+    out = posting.stop_from(monday.isoformat(), over_cap=5)
+    assert [r["id"] for r in out["rows"]] == yt[5:] and out["overCap"] == 5, "the two latest YouTube bookings of the week"
+    assert not set(bs) & {r["id"] for r in out["rows"]} and nxt not in {r["id"] for r in out["rows"]}
+    assert posting.over_cap_ids(2) >= set(yt[2:]) | {bs[2]}

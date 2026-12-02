@@ -28,7 +28,7 @@ test("the route checks the day, the networks and the ids, and a dry run is the d
   assert.match(route, /\^\\d\{4\}-\\d\\d-\\d\\d\$/);
   assert.match(route, /NET_RX\.test\(n\)/);
   assert.match(route, /SLUG_RX\.test\(x\)/, "slugs (only these reels) are checked as reel slugs");
-  assert.match(route, /startStopBookings\(\{ from: b\.from, networks: nets, slugs \}\)/, "and reach the job");
+  assert.match(route, /startStopBookings\(\{ from: b\.from, networks: nets, slugs, overCap \}\)/, "and reach the job");
   assert.match(route, /Number\.isInteger\(id\) && id > 0/);
   assert.match(route, /if \(b\.dryRun !== false\)/, "anything but dryRun: false only previews");
   assert.ok(route.indexOf('action: "stop"') < route.indexOf("startStopBookings("), "the preview is answered before the job can start");

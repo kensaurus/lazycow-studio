@@ -325,7 +325,7 @@ document.addEventListener("click", async (e) => {
     EX.res = { ok: true, errors: [], warnings: r.warnings || [], seconds: r.seconds, scenes: p.script.scenes?.length };
     toast(`${ico("check", "sm")} ${esc(tr("ex.saved"))}`, 5000);
     EX.list = null; exLoad(true); await loadOverview().catch(() => {});
-    if (EX.sel !== r.slug) { EX.for = r.slug; EX.sel = r.slug; history.replaceState(null, "", `#/explainer/${r.slug}`); }
+    if (EX.sel !== r.slug) { EX.for = r.slug; EX.sel = r.slug; window.history.replaceState(null, "", `#/explainer/${r.slug}`); }
   } catch (err) {
     EX.res = await post("/api/explainers/check", { script: p.script }).catch(() => ({ ok: false, errors: [err.message], warnings: [] }));
     if (EX.res.ok) EX.res = { ok: false, errors: [err.message], warnings: EX.res.warnings };

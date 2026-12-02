@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.36.3",
+  "version": "0.37.0",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -76,6 +76,18 @@
     {
       "name": "make_photo_posts",
       "description": "Draw photo posts from the project's own photos as a background job: carousels in the studio's looks (1080x1350 slides, a caption per network), or with storyFormat, 9:16 Instagram Stories in one format: poll (photos A and B under a question), quiz (a close crop of a photo, then the whole photo as the answer frame), sequence (three photos in the order they were taken), slider (one photo with the day it was taken), trio (three points: the project's registered facts, else the subject's notes), countdown (for your own dated event), addyours (an invitation to share a photo back). The Instagram publishing API cannot add stickers, so poll, quiz, slider, countdown and addyours leave an empty zone for the sticker; each set says which sticker to add by hand in the Instagram app and keeps a guide copy of the frame with the zone marked. Booked or sent by the studio, a Story goes out without the sticker. Follow the job with job_status slug=stills; its result lists the new set ids. Sets wait for a person on the Photo posts page; nothing is posted."
+    },
+    {
+      "name": "reel_versions",
+      "description": "Better cuts of reels beside their live ones (Posting › Versions). Without slug: the candidates waiting for a person (ready: each with what changed, the AI review before and after, and the first booking), the reels a re-cut could still help (open: captions the AI review found over the wrong picture, or a weak opening), the ones that stay as they are (kept: notbetter, discarded, nocut = the footage has nothing clearly better, explainer = change its pictures in the explainer editor), the re-cut job (making) and switches still rendering (switching). With slug: every version of that reel (live, candidate, earlier, failed, notbetter, discarded). Read-only. Switching to a candidate approves it, so a person does that in the studio."
+    },
+    {
+      "name": "recut_reels",
+      "description": "Make a better cut beside a reel's live one, as a background job (job_status slug \"versions\", a few minutes per reel): every shot the AI review found under the wrong caption is searched again in the footage, and a weak opening gets the clip that best fits its hook line. The live reel, its approval and its bookings do not change; the new cut waits in reel_versions until a person switches to it. A reel with nothing clearly better is remembered and not offered again until its review or footage changes; an explainer (pictures and text) is never re-cut. Give slug, slugs, or booked: true for every booked reel with such captions. One re-cut job runs at a time."
+    },
+    {
+      "name": "keep_live_version",
+      "description": "Keep a reel's live cut and throw away one candidate version: its video files are deleted (the cut can be made again with recut_reels) and it is not offered again. The live reel, its approval and its bookings do not change. Runs as a short job (job_status slug \"ver-<slug>\"). n: the candidate's number from reel_versions."
     },
     {
       "name": "job_status",
@@ -163,7 +175,7 @@
     },
     {
       "name": "perf_suggest",
-      "description": "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (JST), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted."
+      "description": "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (on the audience's clock, Settings › time zone), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted."
     },
     {
       "name": "perf_posts",
@@ -175,7 +187,67 @@
     },
     {
       "name": "list_comments",
-      "description": "Comments on the project's YouTube videos, Bluesky posts and Facebook Page posts: who, what, when, on which reel, whether it is a question (and on what topic: price, booking, access, Wi-Fi...), praise or spam, and the reply drafted from the owner's saved answers. Read-only: it never replies; sending is a person's action in the studio. check=true reads the networks again first."
+      "description": "Comments on the project's YouTube videos, Bluesky posts and Facebook Page posts, and the reviews on its Google Maps listing (with stars): who, what, when, on which reel, whether it is a question (and on what topic: price, booking, access, Wi-Fi...), praise or spam, and the reply drafted from the owner's saved answers. Read-only: it never replies; sending is a person's action in the studio. check=true reads the networks again first."
+    },
+    {
+      "name": "check_words",
+      "description": "Read texts (on-screen lines, post captions, a reply) for the signs of generated copy: brochure phrases (\"hidden gem\", 特別なひととき), inflated words (\"delve\", 唯一無二), set-ups instead of facts (\"not just X, it's Y\", だけでなく…も), chat leftovers and punctuation habits, plus the project's own list. Each sign comes with why and what a person would write instead. Under the project's level (warn, strict or off; Settings › Words). Read-only: it changes nothing."
+    },
+    {
+      "name": "check_plan",
+      "description": "Read one reel's plan (shots and words) and say what would make it hard to watch or feel generated, before minutes go into a render: lines on screen too fast to read (characters a second against the project's limits), shots that repeat an earlier picture, every shot the same length, and machine-written words. Each part is ok, look or fix, with what to change. Once rendered, a part `picture` (fix) is added when the AI review found words over the wrong picture: Approve (a person's action in Review) refuses it until that person checks the words. The project's level decides what a render does with it (warn: logs it; refuse: stops a plan with a fix; off). Read-only."
+    },
+    {
+      "name": "best_times",
+      "description": "Which weekdays and hour bands have done best for this project, from its own measured posts, on the audience's clock (Settings › time zone): each with its effect against the network's typical post, how many posts it rests on and how sure that is. Names a best day or time only when enough posts back it (the same minimum as every finding); otherwise says what is missing. A named best hour band also becomes each network's usual posting hour when one of its listed hours falls in it (Plan posts), with test hours kept. Read-only."
+    },
+    {
+      "name": "visits_by_reel",
+      "description": "Which posted reels brought people to the website, from the project's own analytics (Umami, Plausible or GA4, chosen in Settings): every link the studio posts carries utm_campaign=<reel> and utm_source=<network>. Visits per reel and per network (GA4 adds key events such as bookings), posted reels that brought none, and campaigns that are not a reel. Read-only; says how to set it up when no source is chosen."
+    },
+    {
+      "name": "youtube_metadata",
+      "description": "The title, description, tags (fitted to YouTube's 500-character tag limit), language and any English or Japanese localization a reel would be uploaded to YouTube with. Read-only; nothing is uploaded."
+    },
+    {
+      "name": "footage_map",
+      "description": "Every clip in the footage library placed by what it shows and grouped into themes, with how often each was already used in reels, the seasons it covers, and up to five plain suggestions of what to film next (a worn theme, an over-used one, a missing season). Read-only."
+    },
+    {
+      "name": "closer_look",
+      "description": "Whether the closer look is on (your own vision model reads signs and says what happens in each clip, so the library search finds it; never a paid service), how many clips it has looked at and how many are left. Pass on (true/false) and/or perRun to change it; turning it on needs your own vision model set in Settings › Keys & AI."
+    },
+    {
+      "name": "closer_look_run",
+      "description": "Start the closer look on the next batch of clips now (a background job; Footage shows the progress). Needs the closer look on."
+    },
+    {
+      "name": "render_engine",
+      "description": "Which engine draws a reel's words and picture. remotion: the built-in looks (every look, type kit, layer and end card; the default). hyperframes: your own HTML composition (HyperFrames; a starter ships with the studio, or give the folder of your own copy in template); install it first in Settings › Render engine (about 420 MB). both: Remotion makes the reel and HyperFrames makes a 9:16 copy beside it to compare, never posted. Explainers, long videos and product videos always use Remotion. Pass engine (and template) to change it; with neither it only reads."
+    },
+    {
+      "name": "website_snippets",
+      "description": "Ready-to-paste snippets for the project's own website. what=videos: each reel out on YouTube as an embed with its schema.org VideoObject JSON-LD (search engines read it to show a video result). what=llms: an llms.txt draft (what AI assistants read about the place) from the project's name, link, facts with their sources and videos, with what is missing. what=speed: Google Lighthouse (PageSpeed Insights, mobile) on the home and booking pages: scores, loading numbers and the fixes worth most; needs the person's free PageSpeed key. Nothing is posted."
+    },
+    {
+      "name": "website_searches",
+      "description": "The top Google searches (web or video search) that showed the project's website, with clicks, impressions and position, from its own Search Console, plus `chance`/`next`: the search shown most often but clicked below the site's own rate (place 3-20), worth a reel or a page. Needs a Google sign-in with Search Console allowed (the main one, or the person's own account when the channel is a Brand Account). Read-only."
+    },
+    {
+      "name": "gbp_performance",
+      "description": "The Google Business Profile's own daily numbers (seen on Search and Maps; website, call, directions, message and booking presses) and, for each update the studio posted to the listing, the 7 days after against the 7 before. Needs a Google sign-in with Business Profile allowed (the main one, or the person's own account when the channel is a Brand Account) and STUDIO_GBP_LOCATION. Read-only."
+    },
+    {
+      "name": "gbp_applied",
+      "description": "Tell the studio the person has applied for Google's Basic API Access (the Business Profile tools stay closed to a Cloud project until Google approves it, usually 7 to 10 business days). The studio then says it is waiting on Google instead of sending the person to the form again; Google asks for one request per project. case: the case id Google showed; remove: true forgets it (for example after Google turned the request down)."
+    },
+    {
+      "name": "short_link_clicks",
+      "description": "Clicks (bots apart) on the short links the studio made through the project's own Shlink server, per reel and network, with the clicks in the first day and week after each post and where they came from (referring site, country). Read-only; says how to set it up when it is not."
+    },
+    {
+      "name": "mentions",
+      "description": "Recent Bluesky posts and YouTube videos by other people that name the project, its handle or its website, each sorted (praise, question, complaint, visit, mention) with what the owner could do. Read-only: nothing is answered or liked. Kept an hour unless fresh is true."
     }
   ],
   "tools_generated": false,

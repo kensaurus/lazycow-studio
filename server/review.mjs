@@ -43,7 +43,8 @@ import { AUTO_NETS, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, OP
 import { setStartup, startupState } from "../scripts/autostart.mjs";
 import qrcode from "qrcode-generator";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
-import { createStore as problemStore, findProblems, isNumbersJob, numbersJobProblem, readErrors } from "./problems.mjs";
+import { createStore as problemStore, findProblems, isNumbersJob, numbersJobProblem, readErrors, supersededHelperRuns } from "./problems.mjs";
+import { sharedRead, forgetSharedReads, onJobEvent } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
 import { newestLesson } from "./lessons.mjs";
@@ -51,7 +52,7 @@ import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, Q
 import { checkFolder, typedFolder } from "./fspick.mjs";
 import { assemblePage, pageFiles } from "./ui.mjs";
 import { firstStartRead } from "./first-start.mjs";
-import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal } from "./trust.mjs";
+import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, staleWordsNote, wordsRefusal } from "./trust.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
@@ -67,7 +68,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -645,23 +646,55 @@ function engage(action, input = {}) {
   engageRun.then(clear, clear);
   return engageRun;
 }
-/* The approved words (py/studio/wording.py): the bank, a fresh draw for a reel, lines the owner adds, AI suggestions
-   a person must approve. One short Python process per call; its last stdout line is the JSON answer. */
-function words(action, input = {}, timeoutMs = 60_000) {
+/* One short Python process per call, JSON on stdin; its last stdout line is the JSON answer ({error} is a 400).
+   words: the approved words (py/studio/wording.py): the bank, a fresh draw for a reel, lines the owner adds, AI
+   suggestions a person must approve. planCheck: a reel's plan before it renders (py/studio/plancheck.py). */
+const words = (action, input = {}, timeoutMs = 60_000) => pyJson("studio.wording", "Words", action, input, timeoutMs);
+const planCheck = (action, input = {}) => pyJson("studio.plancheck", "The plan check", action, input, 60_000);
+/** Approve's words-and-picture gate (trust.mjs wordsRefusal): the reason from the reel's AI review, or null when it
+    found none, the render changed since, or a person checked the words. Shared by Approve and the plan check. */
+/* A re-cut already searched the footage for this reel's captions and found nothing clearly better, and the review has
+   not changed since (the same rule as py/studio/versions.py _searched, kept 14 days). */
+function recutSearched(bare) {
+  let at;
+  try { at = statSync(join(DATA, "versions", bare, "searched.json")).mtimeMs; } catch { return false; }
+  if (Date.now() - at > 14 * 864e5) return false;
+  try { return statSync(join(DATA, "ai", "reviews", `${bare}.json`)).mtimeMs <= at; } catch { return true; }
+}
+function reviewAndStamp(bare) {
+  let review = null, stamp = "";
+  try { review = JSON.parse(readFileSync(join(DATA, "ai", "reviews", `${bare}.json`), "utf8")); } catch { review = null; }
+  try { const st = statSync(join(RENDERS, `story-${bare}`, `${bare}_9x16.mp4`)); stamp = `${st.size}-${Math.floor(st.mtimeMs / 1000)}`; } catch { stamp = ""; }
+  return { review, stamp };
+}
+function wordsGate(bare, checked = false) {
+  const { review, stamp } = reviewAndStamp(bare);
+  return wordsRefusal(review, stamp, checked, recutSearched(bare));
+}
+const visitsPy = (action, input = {}) => pyJson("studio.visits", "Website visits", action, input, 90_000);
+const footMapPy = (input = {}) => pyJson("studio.footmap", "The footage map", "map", input, 180_000);
+const eyesPy = (action, input = {}) => pyJson("studio.eyes", "The closer look", action, input, 30_000);
+const enginePy = (action, input = {}) => pyJson("studio.engines", "The render engine", action, input, 30_000);
+const websitePy = (action, input = {}) => pyJson("studio.website", "The website snippets", action, input, 400_000);
+const searchesPy = (input) => pyJson("studio.searchconsole", "Search Console", "queries", input, 60_000);
+const gbpPy = (input, action = "performance") => pyJson("studio.gbp", "The Google Maps listing numbers", action, input, 60_000);
+const shortPy = (action, input = {}) => pyJson("studio.shortlinks", "Short links", action, input, 120_000);
+const mentionsPy = (input) => pyJson("studio.mentions", "Mentions", "read", input, 180_000);
+function pyJson(mod, what, action, input, timeoutMs) {
   return new Promise((ok, fail) => {
-    const child = spawn(PY, ["-m", "studio.wording", action], { cwd: ROOT, env: ENV, windowsHide: true });
+    const child = spawn(PY, ["-m", mod, action], { cwd: ROOT, env: ENV, windowsHide: true });
     let out = "", err = "";
     const timer = setTimeout(() => killTree(child), timeoutMs);
     child.stdout.on("data", (c) => { out += c; });
     child.stderr.on("data", (c) => { err += c; });
     child.stdin.on("error", () => {});
-    child.on("error", (e) => { clearTimeout(timer); fail(Object.assign(new Error(`Words could not start Python: ${e.message}`), { status: 500 })); });
+    child.on("error", (e) => { clearTimeout(timer); fail(Object.assign(new Error(`${what} could not start Python: ${e.message}`), { status: 500 })); });
     child.on("exit", () => {
       clearTimeout(timer);
       const line = out.trim().split(/\r?\n/).pop() || "";
       let r = null;
       try { r = JSON.parse(line); } catch { r = null; }
-      if (!r) return fail(Object.assign(new Error(lastError(err) || `words ${action} failed`), { status: 500 }));
+      if (!r) return fail(Object.assign(new Error(lastError(err) || `${mod} ${action} failed`), { status: 500 }));
       if (r.error) return fail(Object.assign(new Error(r.error), { status: 400 }));
       ok(r);
     });
@@ -796,7 +829,7 @@ function perfQuery(action, q) {
   if (action === "get") out.slug = q.get("slug") || "";
   if (action === "table" && /^\d{1,3}$/.test(q.get("days") || "")) out.days = Math.min(365, Number(q.get("days")));
   if (action === "channel" && q.get("fresh") === "1") out.fresh = true;
-  if ((action === "summary" || action === "suggest") && /^[a-z-]{1,30}$/.test(q.get("network") || "")) out.network = q.get("network");
+  if ((action === "summary" || action === "suggest" || action === "times") && /^[a-z-]{1,30}$/.test(q.get("network") || "")) out.network = q.get("network");
   if (action === "suggest") {
     if (/^\d{1,2}$/.test(q.get("n") || "")) out.n = Number(q.get("n"));
     if (/^(0(\.\d+)?|1(\.0+)?)$/.test(q.get("explore") || "")) out.explore = Number(q.get("explore"));
@@ -922,15 +955,16 @@ async function autoReady() {
 /* What the planner ranks and skips by (BL-055): each reel's score (/api/perf/scores) and the networks Results › Reach
    marks stalled. Either can be missing (no numbers yet, a slow read): the plan then runs as it did. */
 async function planSignals(st) {
-  const [sc, reach] = await Promise.all([
+  const [sc, reach, times] = await Promise.all([
     st.rankByScore === false ? null : ask({ cmd: "perf_read", action: "scores" }).catch(() => null),
-    st.skipStalled === false ? null : perfCached("reach", {}).catch(() => null)]);
+    st.skipStalled === false ? null : perfCached("reach", {}).catch(() => null),
+    perfCached("times", {}).catch(() => null)]);  // BL-250: the hour band the readings found better, if any
   // `rank`: the score while it goes with views, else the learned model's expected result (predict.py RANK_TRUST, BL-109).
   // Never mix the two scales: under learned ranking a reel with no learned value is left unranked (it sorts last),
   // not given its 0-100 score.
   const learned = sc?.rankBy === "learned";
   const scores = Object.fromEntries(Object.entries(sc?.scores || {}).map(([k, v]) => [k.replace(/^story-/, ""), learned ? v?.rank : v?.rank ?? v?.score]).filter(([, v]) => Number.isFinite(v)));
-  return { scores, stalled: (reach?.networks || []).filter((n) => n.stalled).map((n) => n.network),
+  return { scores, bestHour: times?.best?.hour || "", stalled: (reach?.networks || []).filter((n) => n.stalled).map((n) => n.network),
     unearned: (reach?.networks || []).filter((n) => n.unearned).map((n) => ({ network: n.network, ...n.unearned })),  // ten posts, almost no one
     // measured posts on the account in use now, all at nothing, too early to call stalled (BL-157)
     unseen: (reach?.networks || []).filter((n) => !n.stalled && n.verdict === "none" && Number(n.measured) > 0).map((n) => n.network) };
@@ -979,7 +1013,7 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
       score: sig.scores[m.slug], seconds: m.durationSec, fresh: inputs?.[m.slug]?.fresh, clips: inputs?.[m.slug]?.clips }));
     const plan = planAhead({ reels, networks: chosen.filter((n) => ready[n]), posts, timeZone: tz, line: { friends: spec.channels.find((c) => c.id === "line-oa")?.friends || 0 }, aheadDays: st.aheadDays,
       tiktokAheadDays: st.tiktokAheadDays, youtubeLeft: Math.max(0, YT_PER_DAY - autoReplaceState().yt), stalled: sig.stalled, unearned: sig.unearned || [], unseen: sig.unseen || [], themeDays: st.themeDays ?? 3,
-      slots: postSlots(spec, tz), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
+      slots: postSlots(spec, tz, sig.bestHour), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
     const waiting = chosen.filter((n) => n in ready && !ready[n]);  // Instagram without its connection is not waited on
     if (!confirm) return { dryRun: true, ...plan, waiting, approved: reels.length };
     for (const s of plan.skipped.filter((x) => x.stalled || x.unearned)) console.log(`[auto-plan] ${s.network} ${s.why}`);
@@ -1319,7 +1353,9 @@ function startHelper() {
   proc.stdin.on("error", () => {});  // a write racing the helper's exit must not crash the server
   proc.stderr.on("data", (c) => { helperTail = (helperTail + c).slice(-4000); });
 }
+const SHARED_CMDS = new Set(["overview", "posts"]);
 async function ask(req) {
+  if (!(SHARED_CMDS.has(req.cmd) && !req.action)) forgetSharedReads();
   if (!helper) startHelper();
   await helperReady;
   if (!helper) throw new Error(`The footage search is not running: ${helperError || "starting"}`);
@@ -1965,13 +2001,13 @@ function startHelperReplace({ slug, network, at, postId }) {
    (gone counts: nothing left there to remove). By-hand rows are left in the result for the person's checklist. */
 const STOP_KEY = "posts-stop";
 const STOP_NAMES = { x: "X", tiktok: "TikTok" };
-function startStopBookings({ from, networks = [], slugs = [] }) {
+function startStopBookings({ from, networks = [], slugs = [], overCap = 0 }) {
   const prev = jobs.get(STOP_KEY);
   if (prev && ["queued", "running"].includes(prev.status)) return prev;
   const job = { slug: STOP_KEY, kind: "stop", status: "running", queued: Date.now(), started: Date.now(), lines: [], stage: 1, stages: 2, done: 0, of: 0, label: "taking back what the studio holds" };
   jobs.set(STOP_KEY, job);
   broadcast("job", job, true);
-  const args = ["posts", "stop", "--from", from, ...(networks.length ? ["--networks", networks.join(",")] : []), ...(slugs.length ? ["--slugs", slugs.join(",")] : [])];
+  const args = ["posts", "stop", "--from", from, ...(networks.length ? ["--networks", networks.join(",")] : []), ...(slugs.length ? ["--slugs", slugs.join(",")] : []), ...(overCap ? ["--over-cap", String(overCap)] : [])];
   const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env: ENV, windowsHide: true });
   let buf = "", err = "", result = null;
   child.stdout.on("data", (c) => {
@@ -2161,6 +2197,7 @@ async function tickProblems() {
     // The numbers collector's last sign-in errors (YouTube's token refresh), read from its own files: no new request.
     let readErrs = {};
     try { readErrs = readErrors(DATA); } catch { /* no numbers read yet */ }
+    for (const id of supersededHelperRuns(PROBLEMS.open(), Array.isArray(posts) ? posts : [])) PROBLEMS.clear(id);  // over: the network booked fine since
     if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, parts, connections, perf: perfNow, reach, aiHealth, readErrors: readErrs }))) writeEvent("problems", { count: PROBLEMS.open().length });
   })().finally(() => { problemsRunning = null; });
   return problemsRunning;
@@ -2201,6 +2238,7 @@ function broadcast(event, job, now = false) {
   // an AI touch, a swap); a start, an end or an error goes out at once.
   if (event === "job" && !now && job.status === "running") { broadcastPending.set(job.slug, job); if (!broadcastTimer) broadcastTimer = setTimeout(flushBroadcast, 200); return; }
   broadcastPending.delete(job.slug);
+  if (event === "job") onJobEvent(job);  // an ended job changed reels or posts: the shared reads are asked again
   writeEvent(event, jobView(job));
 }
 const broadcastPending = new Map();
@@ -2503,6 +2541,7 @@ const server = createServer(async (req, res) => {
   res.setHeader("content-security-policy", "frame-ancestors 'none'");
   res.setHeader("x-content-type-options", "nosniff");
   const url = new URL(req.url, "http://127.0.0.1");
+  if (req.method !== "GET" && req.method !== "HEAD") forgetSharedReads();
   // /api/collect* was renamed /api/intake* (0.12): ad blockers drop any URL ending in /collect as analytics, and the page
   // then thought the studio was down. The old name keeps working for pages and scripts written before the rename.
   if (url.pathname === "/api/collect" || url.pathname.startsWith("/api/collect/")) url.pathname = "/api/intake" + url.pathname.slice(12);
@@ -2631,7 +2670,7 @@ const server = createServer(async (req, res) => {
       } catch { return send(res, 200, { slug, at: null, lines: [] }); }
     }
     if (req.method === "POST" && url.pathname === "/api/footage/scan") {
-      return send(res, 200, jobView(startTask("footage", "scan", ["library", "--ingest", "--scan"])));
+      return send(res, 200, jobView(startTask("footage", "scan", ["library", "--ingest", "--scan", "--look"])));
     }
     /* Footage folders: browse any drive, discover a folder before adding it, watch for new files. */
     if (req.method === "GET" && url.pathname === "/api/sources") {
@@ -2825,6 +2864,165 @@ const server = createServer(async (req, res) => {
       if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug" });
       try { return send(res, 200, await words("reword", { slug: b.slug, preview: b.preview === true, seed: Number.isInteger(b.seed) ? b.seed : undefined })); }
       catch (e) { return send(res, e.status || 500, { error: e.message }); }
+    }
+    /* Signs that copy reads as machine-written (py/studio/tells.py, BL-244): check any text, and this project's choice of
+       how strict to be. Nothing here changes a reel. */
+    if (req.method === "POST" && url.pathname === "/api/words/check") {
+      const b = await body(req);
+      const texts = (Array.isArray(b.texts) ? b.texts : typeof b.text === "string" ? [b.text] : []).filter((t) => typeof t === "string");
+      if (!texts.length || texts.length > 50) return send(res, 400, { error: "texts: a list of 1 to 50 strings (or text: one string)", code: "bad_input" });
+      try { return send(res, 200, await words("check", { texts: texts.map((t) => t.slice(0, 2000)) })); }
+      catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    if (url.pathname === "/api/words/tells" && (req.method === "GET" || req.method === "POST")) {
+      if (req.method === "GET") {
+        try { return send(res, 200, await words("tells")); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+      }
+      const b = await body(req);
+      const input = {};
+      if (b.level !== undefined) input.level = String(b.level);
+      if (b.off !== undefined) { if (!Array.isArray(b.off)) return send(res, 400, { error: "off: a list of pattern ids", code: "bad_input" }); input.off = b.off.map(String).slice(0, 100); }
+      if (b.extra !== undefined) { if (!Array.isArray(b.extra)) return send(res, 400, { error: "extra: a list of {phrase, why}", code: "bad_input" }); input.extra = b.extra.slice(0, 100); }
+      try { return send(res, 200, await words("tells-save", input)); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    /* A reel's plan before it renders (py/studio/plancheck.py, BL-243): lines too fast to read, repeated pictures, an even
+       rhythm, machine-written words; and this project's level and thresholds. Reads only, except the settings. */
+    if (req.method === "GET" && url.pathname === "/api/plan-check") {
+      const slug = url.searchParams.get("slug") || "";
+      if (!/^[a-z0-9-]+$/.test(slug)) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      try {
+        // The words-and-picture finding Approve stops at (wordsGate), shown with the rest so Review says it first.
+        const out = await planCheck("check", { slug }), why = wordsGate(slug);
+        if (why && Array.isArray(out?.parts)) { out.parts.push({ id: "picture", verdict: "fix", items: [], says: why, recut: recutSearched(slug) ? "none" : "ok" }); out.verdict = "fix"; }
+        const { review, stamp } = why ? {} : reviewAndStamp(slug), stale = why ? null : staleWordsNote(review, stamp);
+        if (stale && Array.isArray(out?.parts)) { out.parts.push({ id: "picture", verdict: "look", items: [], says: stale }); if (out.verdict === "ok") out.verdict = "look"; }
+        return send(res, 200, out);
+      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    if (url.pathname === "/api/plan-check/settings" && (req.method === "GET" || req.method === "POST")) {
+      try {
+        if (req.method === "GET") return send(res, 200, await planCheck("settings"));
+        const b = await body(req), keep = {};
+        for (const k of ["level", "ja_cps", "latin_cps", "same_look", "same_fix", "even_cv"]) if (b[k] !== undefined) keep[k] = b[k];
+        return send(res, 200, await planCheck("save", keep));
+      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    /* The footage map (py/studio/footmap.py, BL-247): every clip placed by what it shows, coloured by use, with what to
+       film next. Read-only; the layout is cached per set of clips (the first one takes seconds). */
+    if (req.method === "GET" && url.pathname === "/api/footage/map") {
+      const over = Number(url.searchParams.get("over") || 3);
+      if (!Number.isInteger(over) || over < 2 || over > 20) return send(res, 400, { error: "over: a whole number of reels, 2 to 20", code: "bad_input" });
+      try { return send(res, 200, await footMapPy({ over })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "footage_map" }); }
+    }
+    /* A closer look at each clip on the project's own vision model (py/studio/eyes.py, BL-246): opt-in, never paid.
+       Runs after each footage tagging when on; "run" looks at the next batch now. */
+    if (url.pathname === "/api/eyes" && req.method === "GET") {
+      try { return send(res, 200, await eyesPy("status")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "eyes" }); }
+    }
+    if (url.pathname === "/api/eyes/settings" && req.method === "POST") {
+      try {
+        const b = await body(req), keep = {};
+        for (const k of ["on", "perRun"]) if (b[k] !== undefined) keep[k] = b[k];
+        return send(res, 200, await eyesPy("save", keep));
+      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    /* Which engine draws a reel (py/studio/engines.py, BL-242): remotion (the built-in looks), hyperframes (the
+       person's own HTML composition; installed on demand, about 420 MB) or both (Remotion, plus a HyperFrames copy to
+       compare). GET reads it; POST {engine, template?} saves it; POST /install installs HyperFrames as a job. */
+    if (url.pathname === "/api/render-engine" && (req.method === "GET" || req.method === "POST")) {
+      try {
+        if (req.method === "GET") return send(res, 200, await enginePy("status"));
+        const b = await body(req);
+        if (!["remotion", "hyperframes", "both"].includes(b.engine)) return send(res, 400, { error: "engine: remotion, hyperframes or both", code: "bad_input" });
+        if (b.template != null && (typeof b.template !== "string" || b.template.length > 500)) return send(res, 400, { error: "template: a folder path, at most 500 characters", code: "bad_input" });
+        return send(res, 200, await enginePy("save", { engine: b.engine, ...(b.template != null ? { template: b.template } : {}) }));
+      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    if (url.pathname === "/api/render-engine/install" && req.method === "POST") {
+      return send(res, 200, jobView(startTask("engine-install", "install", ["engine", "install"])));
+    }
+    if (url.pathname === "/api/eyes/run" && req.method === "POST") {
+      return send(res, 200, jobView(startTask("eyes", "look", ["library", "--look"])));
+    }
+    /* For the project's own website (py/studio/website.py, BL-253): each reel on YouTube as an embed with its
+       VideoObject JSON-LD, and an llms.txt draft from the project's facts. Nothing is posted; the person pastes them. */
+    if (req.method === "GET" && (url.pathname === "/api/site/videos" || url.pathname === "/api/site/llms")) {
+      try { return send(res, 200, await websitePy(url.pathname.endsWith("llms") ? "llms" : "videos")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "website" }); }
+    }
+    /* Lighthouse on the home and booking pages (or ?url=, an https address) through PageSpeed Insights, with the
+       person's own free key (PAGESPEED_API_KEY, saved by POST /api/settings {pagespeed_key}). Read-only. */
+    if (req.method === "GET" && url.pathname === "/api/site/speed") {
+      const one = url.searchParams.get("url") || "";
+      if (one && !/^https:\/\/[^\s]{3,500}$/.test(one)) return send(res, 400, { error: "url: an https:// address", code: "bad_input" });
+      try { return send(res, 200, await websitePy("speed", one ? { urls: [one] } : {})); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "speed" }); }
+    }
+    /* What people searched before finding the website (py/studio/searchconsole.py): the main Google sign-in plus the
+       Search Console permission (/api/youtube/connect?extra=search). Read-only. */
+    if (req.method === "GET" && url.pathname === "/api/site/searches") {
+      const kind = url.searchParams.get("kind") || "web", days = Number(url.searchParams.get("days") || 28);
+      if (!["web", "video"].includes(kind) || !Number.isInteger(days) || days < 1 || days > 480) return send(res, 400, { error: "kind: web or video; days: 1 to 480", code: "bad_input" });
+      try { return send(res, 200, await searchesPy({ kind, days })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "searches" }); }
+    }
+    /* The Google Business Profile's own numbers around each update the studio posted (py/studio/gbp.py, BL-248). */
+    if (req.method === "GET" && url.pathname === "/api/gbp/performance") {
+      const days = Number(url.searchParams.get("days") || 90);
+      if (!Number.isInteger(days) || days < 14 || days > 540) return send(res, 400, { error: "days: 14 to 540", code: "bad_input" });
+      try { return send(res, 200, await gbpPy({ days })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: /pick the one/.test(e.message) ? "gbp_pick" : "gbp" }); }
+    }
+    // The listings the Google account manages, and the one this project uses (found by itself when there is one).
+    if (req.method === "GET" && url.pathname === "/api/gbp/listings") {
+      try { return send(res, 200, await gbpPy({}, "listings")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "gbp" }); }
+    }
+    if (req.method === "POST" && url.pathname === "/api/gbp/listing") {
+      try {
+        const b = await body(req);
+        if (!/^(locations\/)?\d{1,30}$/.test(String(b.location || ""))) return send(res, 400, { error: "location: the listing's number", code: "bad_input" });
+        return send(res, 200, await gbpPy({ location: String(b.location) }, "pick"));
+      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    /* The person applied for Google's Basic API Access (2 Dec 2026): remembered so the studio says "waiting on Google"
+       instead of offering the form again (Google asks for one request per project). {case?, on?} or {remove: true}. */
+    if (req.method === "POST" && url.pathname === "/api/gbp/applied") {
+      try {
+        const b = await body(req);
+        if (b.case != null && !/^[A-Za-z0-9-]{0,40}$/.test(String(b.case))) return send(res, 400, { error: "case: Google's case id (letters, digits, dashes)", code: "bad_input" });
+        if (b.on != null && !/^\d{4}-\d\d-\d\d$/.test(String(b.on))) return send(res, 400, { error: "on: a day, YYYY-MM-DD", code: "bad_input" });
+        return send(res, 200, await gbpPy({ case: String(b.case || ""), on: String(b.on || ""), remove: b.remove === true }, "applied"));
+      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    /* Short links through the project's own Shlink (py/studio/shortlinks.py, BL-249). The key stays in the project's
+       data folder and is never sent back. */
+    if (url.pathname === "/api/shortlinks" && (req.method === "GET" || req.method === "POST")) {
+      try {
+        if (req.method === "GET") return send(res, 200, await shortPy("view"));
+        const b = await body(req), keep = {};
+        for (const k of ["on", "url", "key"]) if (b[k] !== undefined) keep[k] = b[k];
+        return send(res, 200, await shortPy("save", keep));
+      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    if (req.method === "GET" && url.pathname === "/api/shortlinks/visits") {
+      try { return send(res, 200, await shortPy("visits")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "shortlinks" }); }
+    }
+    /* Who talks about the project on Bluesky and YouTube (py/studio/mentions.py, BL-251). Read-only; kept an hour. */
+    if (req.method === "GET" && url.pathname === "/api/mentions") {
+      try { return send(res, 200, await mentionsPy({ fresh: url.searchParams.get("fresh") === "1" })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "mentions" }); }
+    }
+    /* Website visits per reel (py/studio/visits.py, BL-209): the project's analytics (Umami, Plausible or GA4) read for
+       the utm_campaign every posted link carries. The key is written to the project's data folder, never sent back. */
+    if (url.pathname === "/api/visits/settings" && (req.method === "GET" || req.method === "POST")) {
+      try {
+        if (req.method === "GET") return send(res, 200, await visitsPy("view"));
+        const b = await body(req), keep = {};
+        for (const k of ["source", "url", "site", "property", "key"]) if (b[k] !== undefined) keep[k] = typeof b[k] === "string" ? b[k].slice(0, 6000) : b[k];
+        return send(res, 200, await visitsPy("save", keep));
+      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    if (req.method === "POST" && url.pathname === "/api/visits/test") {
+      try { return send(res, 200, await visitsPy("test")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "visits" }); }
+    }
+    if (req.method === "GET" && url.pathname === "/api/visits/reels") {
+      const days = /^\d{1,3}$/.test(url.searchParams.get("days") || "") ? Math.min(365, Math.max(1, Number(url.searchParams.get("days")))) : 30;
+      try { return send(res, 200, await visitsPy("reels", { days })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "visits" }); }
     }
     if (req.method === "POST" && url.pathname === "/api/channels/set") {
       const b = await body(req);
@@ -3502,7 +3700,11 @@ const server = createServer(async (req, res) => {
       if (!versionsCache || Date.now() - versionsCache.at > 60e3 || url.searchParams.get("fresh") === "1") {
         versionsCache = { at: Date.now(), data: await pyResult(["versions", "todo"], null, 120_000) };
       }
-      return send(res, 200, { ...versionsCache.data, making: jobView(jobs.get("versions") || null) });
+      // switching: reels whose "Switch to the new version" is still rendering (about 10 minutes), so a page opened or
+      // reloaded meanwhile shows the switch instead of offering the button again (2 Dec 2026: it answered 409).
+      const switching = {};
+      for (const [key, j] of jobs) if (j?.kind === "versions" && key.startsWith("ver-") && j.status === "running") switching[key.slice(4)] = { pct: j.pct || 0, label: j.label || "" };
+      return send(res, 200, { ...versionsCache.data, making: jobView(jobs.get("versions") || null), switching });
     }
     if (req.method === "GET" && url.pathname === "/api/versions") {
       const slug = url.searchParams.get("slug") || "";
@@ -3598,7 +3800,8 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/posts/stop") {
       /* Stop every booking from a day on (startStopBookings). {from: YYYY-MM-DD, networks?: [...], dryRun?: true}: the dry
          run (the default) lists per row what would happen and counts by how; dryRun: false starts the "posts-stop" job.
-         {from, done: [ids]}: by-hand bookings the person removed on the network, marked dropped ("stopped from <day>"). */
+         {from, done: [ids]}: by-hand bookings the person removed on the network, marked dropped ("stopped from <day>").
+         overCap: n stops only the bookings past n a week on their network (posting.over_cap_ids), e.g. after the limit fell. */
       const b = await body(req);
       if (typeof b.from !== "string" || !/^\d{4}-\d\d-\d\d$/.test(b.from)) return send(res, 400, { error: "from: a day, YYYY-MM-DD" });
       const nets = Array.isArray(b.networks) ? b.networks : b.networks == null ? [] : null;
@@ -3606,6 +3809,8 @@ const server = createServer(async (req, res) => {
       const slugs = Array.isArray(b.slugs) ? b.slugs.map((x) => String(x).replace(/^story-/, "")) : b.slugs == null ? [] : null;
       if (!slugs || slugs.length > 500 || !slugs.every((x) => SLUG_RX.test(x))) return send(res, 400, { error: "slugs: a list of reel slugs" });
       const clean = (e) => String(e.message || e).split(/\r?\n/)[0].replace(/^\w*Error: /, "").replace(/ \(posting\.py:\d+\)$/, "");
+      const overCap = b.overCap == null ? 0 : Number(b.overCap);
+      if (!Number.isInteger(overCap) || overCap < 0 || overCap > 50) return send(res, 400, { error: "overCap: posts a week, 1 to 50" });
       if (b.done != null) {
         if (!Array.isArray(b.done) || !b.done.length || b.done.length > 500 || !b.done.every((id) => Number.isInteger(id) && id > 0)) return send(res, 400, { error: "done: a list of booking ids" });
         const out = [];
@@ -3616,12 +3821,12 @@ const server = createServer(async (req, res) => {
         return send(res, 200, { stopped: out });
       }
       if (b.dryRun !== false) {
-        try { return send(res, 200, await ask({ cmd: "posts", action: "stop", from: b.from, networks: nets, slugs })); }
+        try { return send(res, 200, await ask({ cmd: "posts", action: "stop", from: b.from, networks: nets, slugs, ...(overCap ? { overCap } : {}) })); }
         catch (e) { return send(res, 400, { error: clean(e) }); }
       }
       const busy = jobs.get(STOP_KEY);
       if (busy && ["queued", "running"].includes(busy.status)) return send(res, 409, { error: "Stopping is already running.", job: jobView(busy) });
-      return send(res, 200, jobView(startStopBookings({ from: b.from, networks: nets, slugs })));
+      return send(res, 200, jobView(startStopBookings({ from: b.from, networks: nets, slugs, overCap })));
     }
     if (req.method === "POST" && url.pathname === "/api/library") {
       const b = await body(req);
@@ -3754,7 +3959,7 @@ const server = createServer(async (req, res) => {
     }
     /* ---------- performance: how reels did, what worked, what to try next (docs/perf-api.md); nothing here posts ---------- */
     const perfGet = { "/api/perf": "get", "/api/perf/summary": "summary", "/api/perf/suggest": "suggest", "/api/perf/status": "status", "/api/perf/predictions": "predictions",
-      "/api/perf/scores": "scores", "/api/perf/reach": "reach", "/api/perf/table": "table", "/api/perf/channel": "channel", "/api/perf/insights": "insights" }[url.pathname];
+      "/api/perf/scores": "scores", "/api/perf/reach": "reach", "/api/perf/table": "table", "/api/perf/channel": "channel", "/api/perf/insights": "insights", "/api/perf/times": "times" }[url.pathname];
     if (req.method === "GET" && perfGet) {
       // Scores and predictions need the whole reel list: the warm studio service has it cached (0.4 s); a fresh
       // Python process rebuilt it cold every time (17 s, and past the time limit while a long render ran).
@@ -3980,6 +4185,16 @@ const server = createServer(async (req, res) => {
       /* The Firecrawl key (Settings › Keys & AI): checked with Firecrawl's free credit call, then upserted into the
          studio's .env (every project shares it). Never echoed back. "" removes it. No restart: research reads .env each time. */
       let researchView = null;
+      // The PageSpeed Insights key (Research › For your website › Page speed): Google's own free API key, one .env line.
+      if (b.pagespeed_key !== undefined) {
+        if (typeof b.pagespeed_key !== "string" || b.pagespeed_key.length > 200 || /[^A-Za-z0-9_-]/.test(b.pagespeed_key.trim())) return send(res, 400, { error: "Paste the API key Google shows (letters, digits, - and _).", code: "bad_key" });
+        const pk = b.pagespeed_key.trim(), p = join(ROOT, ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
+        const i = lines.findIndex((l) => /^\s*PAGESPEED_API_KEY\s*=/.test(l));
+        if (!pk) { if (i >= 0) lines.splice(i, 1); } else if (i >= 0) lines[i] = `PAGESPEED_API_KEY=${pk}`; else lines.push(`PAGESPEED_API_KEY=${pk}`);
+        writeFileSync(p, lines.join("\n").replace(/\n*$/, "\n"));
+        // py/studio/website.py reads .env on each check: no restart.
+        if (b.firecrawl_key === undefined && b.tz === undefined && !AI_SETTINGS.some((k) => b[k] !== undefined)) return send(res, 200, { ok: true, pagespeed: !!pk });
+      }
       if (b.firecrawl_key !== undefined) {
         if (typeof b.firecrawl_key !== "string" || b.firecrawl_key.length > 300) return send(res, 400, { error: "Paste the Firecrawl key as text.", code: "bad_key" });
         const fk = b.firecrawl_key.replace(/[\r\n\0]/g, "").trim();  // one .env line: a line break must never add another setting
@@ -4087,7 +4302,7 @@ const server = createServer(async (req, res) => {
       return send(res, 200, await ask({ cmd: "diverse", k, lam, slugs, status }));
     }
     if (req.method === "GET" && url.pathname === "/api/overview") {
-      const o = await ask({ cmd: "overview" });
+      const o = structuredClone(await sharedRead("overview", () => ask({ cmd: "overview" })));  // a copy: the jobs are laid on it
       o.reels.forEach((r) => { r.job = jobView(jobs.get(r.slug)); });
       const known = new Set(o.reels.map((r) => r.slug));
       // Only a reel being built is a card; footage scans, folder checks and imports are not reels.
@@ -4184,9 +4399,12 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/youtube/connect") {
       // Google's account chooser always shows; ?hint=<email> preselects an account. Google returns to this port.
       // ?account=new connects another channel beside the main one (main, or a2, a3, ... signs that one in again).
-      const hint = url.searchParams.get("hint") || "", account = url.searchParams.get("account") || "main";
+      // ?extra=search,gbp also asks for Search Console and/or the Google Business Profile (main account only; when the
+      // channel is a Brand Account, Google refuses those, so the person's own account is asked for them instead).
+      const hint = url.searchParams.get("hint") || "", account = url.searchParams.get("account") || "main", extra = url.searchParams.get("extra") || "";
       if (!/^(main|new|a\d{1,3})$/.test(account)) return send(res, 400, { error: "account: main, new, or a2, a3, ..." });
-      const args = ["youtube", "auth-url", "--port", String(PORT), "--account", account, ...(/^[^\s@]+@[^\s@]+$/.test(hint) ? ["--hint", hint] : [])];
+      if (extra && (!/^(search|gbp)(,(search|gbp))?$/.test(extra) || account !== "main")) return send(res, 400, { error: "extra: search and/or gbp, on the main account" });
+      const args = ["youtube", "auth-url", "--port", String(PORT), "--account", account, ...(/^[^\s@]+@[^\s@]+$/.test(hint) ? ["--hint", hint] : []), ...(extra ? ["--extra", extra] : [])];
       try {
         const { url: to } = await pyResult(args);
         res.writeHead(302, { location: to, "cache-control": "no-store" });  // a fresh sign-in each press (Chrome kept an old error redirect)
@@ -4263,7 +4481,7 @@ const server = createServer(async (req, res) => {
       return send(res, 200, jobView(startUpload(b.slug, { at: b.at || null, privacy: b.privacy || "private" })));
     }
     if (req.method === "GET" && url.pathname === "/api/posts") {
-      return send(res, 200, await ask({ cmd: "posts" }));
+      return send(res, 200, await sharedRead("posts", () => ask({ cmd: "posts" })));
     }
     if (req.method === "POST" && url.pathname === "/api/posts/plan") {
       const b = await body(req);
@@ -4393,7 +4611,8 @@ const server = createServer(async (req, res) => {
         .map((m) => ({ slug: m.slug, headline: headlineOf(m, m.channels?.[0]), networks: nets.filter((n) => postFor(m, n)) }));
       const notApproved = asked ? asked.filter((s) => !approved.has(s)) : [];
       const tz = AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const r = planWeek({ reels, networks: nets, posts, start: b.start, days, timeZone: tz, slots: postSlots(channelsView(), tz) });
+      const band = (await perfCached("times", {}).catch(() => null))?.best?.hour || "";  // BL-250, as the daily plan
+      const r = planWeek({ reels, networks: nets, posts, start: b.start, days, timeZone: tz, slots: postSlots(channelsView(), tz, band) });
       if (b.confirm !== true) return send(res, 200, { dryRun: true, ...r, notApproved });
       const batch = { signin: new Set() };
       for (const p of r.plan) {
@@ -4460,11 +4679,7 @@ const server = createServer(async (req, res) => {
       // Options first and "--" before the slug and note, so a note that starts with "-" is still a note.
       if (act === "reject") args = ["reject", ...rejectOptions(payload), "--", payload.slug, String(payload.note || "").slice(0, 500)];
       if (act === "approve") {  // words over the wrong picture wait for a person who checked them (trust.mjs wordsRefusal)
-        const bare = payload.slug.replace(/^story-/, ""), mp4 = join(RENDERS, `story-${bare}`, `${bare}_9x16.mp4`);
-        let review = null, stamp = "";
-        try { review = JSON.parse(readFileSync(join(DATA, "ai", "reviews", `${bare}.json`), "utf8")); } catch { review = null; }
-        try { const st = statSync(mp4); stamp = `${st.size}-${Math.floor(st.mtimeMs / 1000)}`; } catch { stamp = ""; }
-        const why = wordsRefusal(review, stamp, payload.wordsChecked === true);
+        const why = wordsGate(payload.slug.replace(/^story-/, ""), payload.wordsChecked === true);
         if (why) return send(res, 409, why, "text/plain; charset=utf-8");
       }
       const result = await py(args, 600_000);  // approve copies the packages to Drive: room for a slow copy, never forever
@@ -4516,5 +4731,8 @@ server.once("listening", () => {
   // Work that runs before the port is free (a restart waiting for the old server to let go) may have started the
   // helper already: a second start orphaned the first, a whole Python with its model loaded (Kenya, 14 Nov).
   if (!helper) startHelper();
+  // The helper's first reel list loads its models and reads every reel (30 to 50 s on 2 Dec 2026, against 4 to 8 s after):
+  // asked now, so a page opened after a restart shares this call (sharedRead) or finds the helper warm.
+  sharedRead("overview", () => ask({ cmd: "overview" })).catch(() => {});
 });
 listen();

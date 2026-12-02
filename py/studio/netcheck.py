@@ -124,6 +124,9 @@ def _yt_checks() -> tuple[list[dict], str | None]:
                                   "Accounts › YouTube › Connect YouTube again.",
                                   "https://console.cloud.google.com/auth/audience"))
                 continue
+            if "tools" in a:  # a sign-in for Google tools only (Search Console, the Maps listing): no channel, no uploads
+                out.append(_check(f"signin-{a['id']}", True, f"{a.get('email') or label}: signed in for Google tools ({', '.join(a['tools']) or 'none yet'})."))
+                continue
             out.append(_check(f"signin-{a['id']}", True, f"{label}: signed in."))
             status, _, body = y._call("GET", "https://oauth2.googleapis.com/tokeninfo?" + urllib.parse.urlencode({"access_token": token}))
             if status != 200:
@@ -141,7 +144,7 @@ def _yt_checks() -> tuple[list[dict], str | None]:
                 out.append(_check(f"scopes-{a['id']}", True, f"{label}: every permission the studio uses is granted."))
     finally:
         y.ACCOUNT = keep
-    main = next((a for a in accts if a.get("id") == "main"), accts[0])
+    main = next((a for a in accts if a.get("id") == "main"), next((a for a in accts if "tools" not in a), accts[0]))
     return out, main.get("channel") or main.get("email")
 
 

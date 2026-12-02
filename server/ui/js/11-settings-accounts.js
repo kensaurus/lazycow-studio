@@ -172,6 +172,45 @@ function ksStatus(id, x) {
 /* Settings › Everyday: one row per everyday setting, each with its value and the one control or link that changes it.
    Every control is the one the studio already has (the level switch, the language button, the time zone the setup
    wizard saves, the posting-by-itself box, the start-with-the-computer switch), so nothing is set in two ways. */
+/* Settings › Everyday › Render engine (BL-242): Remotion (the built-in looks), HyperFrames (the person's own HTML
+   composition, installed on demand) or both (Remotion, plus a HyperFrames copy at 9:16 to compare). */
+let engineView = null, engineBusy = false;
+async function loadEngine() {
+  engineView = await api("/api/render-engine").catch((e) => ({ error: e.message }));
+  renderHome(true);
+}
+function engineRow(row) {
+  if (engineView === null) { engineView = false; loadEngine(); }
+  const v = engineView || {}, hf = v.hyperframes || {};
+  if (!v.engine) return row("film", tr("uix.engine"), esc(v.error || "…"));
+  const opts = ["remotion", "hyperframes", "both"].map((k) => `<option value="${k}" ${k === v.engine ? "selected" : ""} ${k !== "remotion" && !hf.installed ? "disabled" : ""}>${esc(tr(`uix.eng_${k}`))}</option>`).join("");
+  const design = hf.starter ? tr("uix.eng_starterd") : hf.template;
+  const note = !hf.installed ? tr("uix.eng_notyet") : v.engine === "remotion" ? tr("uix.eng_remn")
+    : tr(v.engine === "both" ? "uix.eng_bothn" : "uix.eng_hfn", { f: design });
+  const ctl = `<select data-engine="1" aria-label="${esc(tr("uix.engine"))}">${opts}</select>`
+    + (hf.installed ? "" : `<button type="button" data-engineinstall="1" ${engineBusy ? "disabled" : ""}>${engineBusy ? `<span class="spin"></span> ${esc(tr("uix.eng_installing"))}` : esc(tr("uix.eng_install"))}</button>`);
+  const own = hf.installed && v.engine !== "remotion"
+    ? `<li class="ev-row ev-sub"><span></span><b>${esc(tr("uix.eng_folder"))}</b><span class="ev-val">${hf.problem ? `${ico("alert", "sm")} ${esc(hf.problem)}` : esc(tr("uix.eng_folderhint"))}</span><span class="ev-ctl"><input type="text" data-enginetpl="1" value="${esc(v.template || "")}" placeholder="${esc(tr("uix.eng_starterph"))}" aria-label="${esc(tr("uix.eng_folder"))}"><button type="button" data-enginetplsave="1">${esc(tr("uix.tzsave"))}</button></span></li>` : "";
+  return row("film", tr("uix.engine"), esc(note), ctl) + own;
+}
+async function engineSave(change) {
+  try { engineView = await post("/api/render-engine", { engine: engineView?.engine || "remotion", ...change }); toast(`${ico("check", "sm")} ${esc(tr("uix.eng_saved"))}`, 5000); }
+  catch (e) { toast(`${ico("alert", "sm")} ${esc(e.message)}`, 9000); }
+  renderHome(true);
+}
+document.addEventListener("change", (e) => { const s = e.target.closest?.("[data-engine]"); if (s) engineSave({ engine: s.value }); });
+document.addEventListener("click", async (e) => {
+  if (e.target.closest?.("[data-enginetplsave]")) return engineSave({ template: document.querySelector("[data-enginetpl]")?.value.trim() || "" });
+  if (!e.target.closest?.("[data-engineinstall]") || engineBusy) return;
+  engineBusy = true; renderHome(true);
+  toast(`${ico("download", "sm")} ${esc(tr("uix.eng_installing"))}`, 8000);
+  try {
+    const j = await post("/api/render-engine/install", {});
+    const end = j.status === "running" ? await new Promise((res) => jobWaiters.set(j.slug || "engine-install", res)) : j;
+    toast(`${ico(end.status === "done" ? "check" : "alert", "sm")} ${esc(end.status === "done" ? tr("uix.eng_ready") : (end.lines || []).slice(-1)[0] || tr("uix.eng_failed"))}`, 10000);
+  } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+  engineBusy = false; await loadEngine();
+});
 function everydayCard(x) {
   if (autoView === null && !autoLoading) loadAuto();
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone, tzNow = AUD_TZ || "";
@@ -186,6 +225,7 @@ function everydayCard(x) {
       ${row("layers", tr("uix.footage"), esc(tr("uix.footn", { n: Number(lib.total || lib.ranch || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB") })), `<a class="btn" href="#/footage/sources">${esc(tr("uix.footadd"))} ›</a>`)}
       ${row("cal", tr("uix.post"), esc(!plan ? "…" : plan.on ? tr("uix.posthour", { h: `${String(plan.hour ?? 9).padStart(2, "0")}:00` }) : tr("uix.postoff")), `<a class="btn" href="#/posting" data-wnjump="auto">${esc(tr("uix.change"))} ›</a>`)}
       ${row("refresh", tr("uix.startup"), "", st?.other ? `<span class="meta">${esc(tr("ab.startupother"))}</span>` : st?.supported ? `<label class="switch"><input type="checkbox" data-startup ${st.on ? "checked" : ""}><span>${esc(tr(st.on ? "uix.on" : "uix.off"))}</span></label>` : `<span class="meta">${esc(st?.why || "…")}</span>`)}
+      ${engineRow(row)}
       ${row("shield", tr("uix.ai"), esc(tr("uix.aiset", { n: x.ready, m: x.keyCount })), `<a class="btn" href="#/keys/keys">${esc(tr("uix.change"))} ›</a>`)}
       ${row("wave", tr("uix.cap"), aiView && !aiView.unavailable ? esc(tr("uix.capv", { u: usd(x.spent.total ?? 0), c: usd(x.caps.total ?? 20) })) : "—", `<a class="btn" href="#/keys/caps">${esc(tr("uix.change"))} ›</a>`)}
       ${row("user", tr("nav.accounts"), esc(tr("uix.netsn", { n: (channelsSpec?.channels || []).filter((c) => !c.off).length })), `<a class="btn" href="#/accounts">${esc(tr("uix.change"))} ›</a>`)}

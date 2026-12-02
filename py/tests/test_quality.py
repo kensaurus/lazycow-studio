@@ -113,7 +113,7 @@ def test_captions_the_frame_does_not_show_are_dropped_and_titles_fixed(monkeypat
 
     seen = {}
 
-    def fake(images, system, prompt, slug, purpose, max_tokens):
+    def fake(images, system, prompt, slug, purpose, max_tokens, schema=None):
         seen["prompt"], seen["n"] = prompt, len(images)
         return {"verdicts": [{"n": 1, "true": True}, {"n": 2, "true": False}, {"n": 3, "true": False},
                              {"n": 4, "true": False, "fix": "A rhino resting in the bush"}]}
@@ -169,7 +169,7 @@ def test_captions_are_checked_in_batches_and_one_bad_reply_is_tried_again(monkey
 
     calls = []
 
-    def flaky(images, system, prompt, slug, purpose, max_tokens):
+    def flaky(images, system, prompt, slug, purpose, max_tokens, schema=None):
         calls.append(len(images))
         if len(calls) == 1:
             raise RuntimeError("The vision model sent back no JSON.")
@@ -191,7 +191,7 @@ def test_a_chapter_title_is_judged_on_its_whole_chapter_not_one_frame(monkeypatc
 
     seen = {}
 
-    def fake(images, system, prompt, slug, purpose, max_tokens):
+    def fake(images, system, prompt, slug, purpose, max_tokens, schema=None):
         seen["images"], seen["prompt"] = images, prompt
         return {"verdicts": [{"n": 1, "true": True}]}
     monkeypatch.setattr(ai, "vision_json", fake)

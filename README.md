@@ -175,6 +175,8 @@ The agent can check the studio, make reels, plan posts and publish approved reel
 
 ## How it works
 
+![How a reel is made: your footage, tagged on your computer, words then clips with the plan checked, rendered in every size, you approve, booked within the posting rules; results decide what to try next](docs/img/how-a-reel-is-made.svg)
+
 | | |
 |:--|:--|
 | ![The Footage page: days of posts left, a map of where the clips were filmed, and every clip marked used or unused](docs/img/tour/01-footage.webp) **1. A folder of footage.** Point the studio at it. It only reads the files, tags them on your computer and finds them by words. | ![The Make reels panel: pick themes, then make them](docs/img/make-reels.webp) **2. Make reels.** Pick a theme or two. Each reel gets clips that fit its words, licence-clean music and every size the networks want. |

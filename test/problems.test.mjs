@@ -6,7 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const { findProblems, createStore } = await import("../server/problems.mjs");
+const { findProblems, createStore, supersededHelperRuns } = await import("../server/problems.mjs");
 const NOW = Date.parse("2026-11-13T09:00:00+08:00");
 
 test("a booked reel that is not approved is red and cannot be dismissed (focus-1107)", () => {
@@ -336,4 +336,22 @@ test("a network paused for reaching almost no one says so once, not also as 'sto
     unearned: { posts: 22, measured: 20, perPost: 0.05, days: 30, metric: "reactions" } }] });
   assert.deepEqual(out.map((p) => p.id), ["earn:bluesky"]);
   assert.match(out[0].title, /reached almost no one: booking it is paused/);
+});
+
+test("a failed Chrome scheduling run is over once the same network booked fine after it (2 Dec: 20 such rows from 29-30 Nov)", () => {
+  const items = [
+    { id: "job:helper-ex-groups-line-oa", last: new Date("2026-11-29T20:00:00").toISOString() },
+    { id: "job:helper-ex-gym-x", last: new Date("2026-11-29T20:00:00").toISOString() },
+    { id: "job:helper-day-1129-4-pinterest", last: new Date("2026-12-01T10:00:00").toISOString() },
+    { id: "job:helper-perf", last: new Date("2026-11-29T20:00:00").toISOString() },
+    { id: "missed:35", last: new Date("2026-11-29T20:00:00").toISOString() },
+  ];
+  const posts = [
+    { network: "line-oa", status: "scheduled", created: "2026-11-30 09:23:20" },  // after the LINE failure: over
+    { network: "x", status: "dropped", created: "2026-11-30 10:00:00" },          // a stopped booking proves nothing
+    { network: "pinterest", status: "posted", created: "2026-11-30 10:00:00" },   // before the Pinterest failure: still open
+  ];
+  assert.deepEqual(supersededHelperRuns(items, posts), ["job:helper-ex-groups-line-oa"]);
+  assert.deepEqual(supersededHelperRuns(items, [...posts, { network: "x", status: "scheduled", created: "2026-11-30 08:00:00" }]),
+    ["job:helper-ex-groups-line-oa", "job:helper-ex-gym-x"], "numbers runs and missed posts are never cleared this way");
 });

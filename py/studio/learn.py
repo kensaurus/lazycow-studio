@@ -3,7 +3,7 @@ FILE: py/studio/learn.py
 PURPOSE: Learn which reel choices work from the readings in studio.perf, say so in plain words with their
          uncertainty, and suggest what to try next (Thompson sampling with a fixed share of exploration).
 OVERVIEW: 1. Features: each reel's theme, text layout, look, recipe, loop, length, clip count, music, effects,
-             hook line, cut, plus the post's weekday and hour (Japan time).
+             hook line, cut, plus the post's weekday and hour in the audience's time zone (zone()).
           2. One comparable number per post: the reading nearest 72 h old (at least 20 h), on the network's
              own scale (views; reach or impressions where a network has no views; else likes + comments +
              shares + saves), divided by that network's median. y = ln((value + 1) / (median + 1)).
@@ -195,14 +195,25 @@ def clips_bucket(n: int) -> str:
     return CLIPS[0] if n <= 6 else CLIPS[1] if n <= 9 else CLIPS[2] if n <= 12 else CLIPS[3]
 
 
+def zone():
+    """The clock posts are read in: the audience's zone (STUDIO_TZ, Settings), else this computer's own."""
+    from studio.posting import audience_tz
+
+    return audience_tz() or datetime.now().astimezone().tzinfo
+
+
+def zone_name() -> str:
+    return os.environ.get("STUDIO_TZ", "").strip() or "this computer's time"
+
+
 def hour_bucket(h: int) -> str:
     return HOURS[0] if h < 6 else HOURS[1] if h < 10 else HOURS[2] if h < 14 else HOURS[3] if h < 18 else HOURS[4] if h < 21 else HOURS[5]
 
 
 def reel_features(project: dict, post: dict | None) -> dict:
-    """The choices one reel was made with (and, with a post, when it went out in Japan time)."""
+    """The choices one reel was made with (and, with a post, when it went out on the audience's clock)."""
     from studio.assemble import THEMES
-    from studio.perf import JST, _when
+    from studio.perf import _when
     from studio.staging import staging
 
     project = project or {}
@@ -236,7 +247,7 @@ def reel_features(project: dict, post: dict | None) -> dict:
     }
     t = _when((post or {}).get("at"))
     if t:
-        j = t.astimezone(JST)
+        j = t.astimezone(zone())
         out.update(weekday=WEEKDAYS[j.weekday()], hour=hour_bucket(j.hour))
     else:
         out.update(weekday="unknown", hour="unknown")
@@ -446,7 +457,7 @@ def label(feature: str, level: str) -> str:
         "style": f"{level} text layout",
         "length": f"{level} long",
         "clips": f"{level} clips",
-        "hour": f"posting at {level} JST",
+        "hour": f"posting at {level} ({zone_name()})",
         "weekday": f"posting on {level}",
         "theme": f"{level} theme",
         "loop": "a looping ending" if level == "loop" else "no loop",
@@ -663,7 +674,36 @@ def suggest(network: str | None = None, n=3, explore=None, seed=None, data: dict
     if RANCH:  # the ranch's own posting rule; another project has no house time
         note += " The house posting time is 19:00 JST; move it only if another hour keeps winning."
     return {"ready": ready, "measured": len(units), "needed": MIN_POSTS, "explore": explore, "network": network, "metric": metric,
-            "suggestions": out, "distribution": best_shares(model, net, np.random.default_rng(seed)), "note": note}
+            "zone": zone_name(), "suggestions": out, "distribution": best_shares(model, net, np.random.default_rng(seed)), "note": note}
+
+
+def best_times(network: str | None = None, data: dict | None = None) -> dict:
+    """When to post (BL-250), from this project's own readings: every weekday and hour band with its effect against the
+    network's median, its posts and its uncertainty, on the audience's clock. "best" names a day or band only when it
+    has FINDING_MIN_POSTS posts a side and is probably better than the others (pBetter >= 0.75); else it says what is
+    missing. Read-only."""
+    data = data or comparable()
+    units = [u for u in data["units"] if not network or u["network"] == network]
+    model = fit(units) if units else None
+    net = network if network in data["networks"] else None
+    metric = _metric_for(data, net)
+    out = {"network": network, "zone": zone_name(), "measured": len(units), "need": FINDING_MIN_POSTS, "metric": metric}
+    if model is None:
+        return {**out, "days": [], "hours": [], "best": {}, "sentence": "No measured posts yet: post at different times and the readings will say."}
+    rows = {}
+    for feature, order in (("weekday", WEEKDAYS), ("hour", HOURS)):
+        rows[feature] = [describe(model, feature, lv, net, metric) for lv in order if model.count(feature, lv, net)]
+    best, says = {}, []
+    for feature, word in (("weekday", "day"), ("hour", "time")):
+        sure = [r for r in rows[feature] if r["enough"] and r["pBetter"] >= 0.75]
+        if sure:
+            top = max(sure, key=lambda r: r["mult"])
+            best[feature] = top["level"]
+            says.append(top["sentence"])
+        else:
+            most = max(rows[feature], key=lambda r: r["posts"], default=None)
+            says.append(f"No {word} stands out yet" + (f" (the most-used, {most['level']}, has {most['posts']} posts; a finding needs {FINDING_MIN_POSTS} a side)." if most else "."))
+    return {**out, "days": rows["weekday"], "hours": rows["hour"], "best": best, "sentence": " ".join(says)}
 
 
 def vary_draw(theme_style: str, rng, night: bool = False, looks: list | None = None, network: str | None = None,

@@ -59,6 +59,9 @@ def studio(tmp_path, monkeypatch):
     monkeypatch.setattr(youtube, "record", lambda *a, **k: None)
     monkeypatch.setattr(youtube, "posts", lambda: [{"slug": "vlog-1", "network": "youtube", "status": "posted", "url": f"https://youtu.be/{OLD}"}])
     monkeypatch.setattr(youtube, "_set_thumbnail", lambda vid, img: None)
+    from studio import brand  # a project with no website: these tests are about the series links (BL-252 link line: test_youtube_meta)
+
+    monkeypatch.setattr(brand, "brand", lambda: {"link": ""})
     uploads = iter(["NEW1", "NEW2"])
     monkeypatch.setattr(youtube, "_resumable", lambda video, resource: (fake.calls.append(("UPLOAD", "videos", {}, resource)), {"id": next(uploads), "status": {"privacyStatus": resource["status"]["privacyStatus"]}})[1])
     plan = {"name": "Highlands & Coast", "videos": [

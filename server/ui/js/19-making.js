@@ -135,7 +135,7 @@ document.addEventListener("click", (e) => {
    review's captions over the wrong picture and unlisted claims, words too long or too short for their time, missing or
    silent sound and black or frozen frames from the quality check, and clips enlarged from a small source (soft). */
 const cIss = { slug: "", ai: null };
-const C_CPS = 8, C_MINSEC = 1.0;  // Japanese characters a second people can read on a short; the least time on screen
+const C_MINSEC = 1.0;  // the least time a caption stays on screen (reading speed is the project's plan-check setting, 26-plain.js)
 function cAiLoad() {
   if (!edit || cIss.slug === edit.slug) return;
   cIss.slug = edit.slug; cIss.ai = null;
@@ -174,10 +174,11 @@ function edIssues() {
       out.push({ t: b >= 0 ? [edit.beats[b].startSec, edit.beats[b].endSec] : [0, T], sev: "look", kind: "ai", text: tr("c_is.claim", { c: String(c.text || "").replace(/\n/g, " "), w: c.why || "" }), beat: b >= 0 ? b : undefined });
     }
   }
+  out.push(...planIssues());
   edit.beats.forEach((b, i) => {
     if (b.kind === "end") return;
-    const chars = String(b.ja || "").replace(/\s/g, "").length, d = b.endSec - b.startSec;
-    if (d > 0 && chars / d > C_CPS) out.push({ t: [b.startSec, b.endSec], sev: "look", kind: "words", text: tr("c_is.toomany", { n: chars, d: d.toFixed(1) }), beat: i });
+    const d = b.endSec - b.startSec, fast = d > 0 ? planTooFast(b, d) : null;
+    if (fast) out.push({ t: [b.startSec, b.endSec], sev: "look", kind: "words", text: tr("c_is.toomany", { n: fast.n, d: d.toFixed(1), l: fast.lim }), beat: i });
     else if (d < C_MINSEC) out.push({ t: [b.startSec, b.endSec], sev: "look", kind: "words", text: tr("c_is.brief", { d: d.toFixed(1) }), beat: i });
   });
   if (edit.music === "off" && !(reel.audio?.sfx || []).length) out.push({ t: [0, T], sev: "note", kind: "sound", text: tr("c_is.nomusic") });

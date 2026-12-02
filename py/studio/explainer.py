@@ -925,7 +925,9 @@ def package(slug: str, only: list[str] | None = None) -> list[str]:
     for channel, spec in CHANNELS.items():
         if (only and channel not in only) or not wants({**spec, "id": channel}, seconds):
             continue
-        text = post_text(reel, channel)
+        from studio.shortlinks import shorten_text  # the project's own Shlink, when set up and on (BL-249)
+
+        text = shorten_text(post_text(reel, channel), channel, slug)
         assert_copy(text)
         folder = DRAFTS / slug / channel
         folder.mkdir(parents=True, exist_ok=True)
@@ -996,6 +998,21 @@ def _register(slug: str, master: Path, cover: Path, faces: int, caption: Path) -
         )
 
 
+def script_changed_at(manifest_path: Path, now_fp: str) -> str | None:
+    """When this explainer's script last changed between two renders: now, when the render before was of another
+    script (a new picture, line or number), else the time that render kept. A booking made before then holds the
+    earlier video on its network, so the automatic swap and the Posting page's Replace treat it like new words
+    (server/swap.mjs changedAt; 2 Dec 2026: ex-onsen-heights got a new opening picture after its YouTube booking).
+    The first render has nothing to differ from: None."""
+    try:
+        before = json.loads(manifest_path.read_text(encoding="utf-8")).get("explainer") or {}
+    except (OSError, ValueError):
+        return None
+    if before.get("fingerprint") and before["fingerprint"] != now_fp:
+        return datetime.now().astimezone().isoformat(timespec="seconds")
+    return before.get("changedAt")
+
+
 def build(slug: str) -> dict:
     """Render one explainer through the reel pipeline. Prints STAGE n/7 for the render queue."""
     from studio.reels import DRAFTS, _channel_info, _cover, _lufs, _qa, _wave, get_reel
@@ -1018,6 +1035,7 @@ def build(slug: str) -> dict:
     props, audio = stage(script, slug, lib=lib)
     out = DATA / "renders" / f"story-{slug}"
     out.mkdir(parents=True, exist_ok=True)
+    changed_at = script_changed_at(out / "manifest.json", fingerprint(script))
     pj = out / "props.json"
     pj.write_text(json.dumps(props, ensure_ascii=False, indent=1), encoding="utf-8")
     say(3, "drawing the explainer")
@@ -1042,7 +1060,8 @@ def build(slug: str) -> dict:
         "audio": {"wave": str(_wave(master, out)), **audio},
         "shots": [{"i": k, "file": Path(lib[m["id"]]["path"]).name, "path": lib[m["id"]]["path"], "role": script["scenes"][m["scene"]]["kind"],
                    "sec": m["sec"], "in": m.get("start", 0), "faces": int(lib[m["id"]].get("faces") or 0), "libId": m["id"]} for k, m in enumerate(res["media"])],
-        "explainer": {"scenes": [s["kind"] for s in script["scenes"]], "warnings": res["warnings"], "fingerprint": fingerprint(script)},
+        "explainer": {"scenes": [s["kind"] for s in script["scenes"]], "warnings": res["warnings"], "fingerprint": fingerprint(script),
+                      "changedAt": changed_at},
         "channels": [], "rules": [],
     }
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

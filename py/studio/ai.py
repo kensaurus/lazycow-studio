@@ -64,7 +64,7 @@ import urllib.parse
 from datetime import date, datetime
 from pathlib import Path
 
-from studio import fallback
+from studio import fallback, schemas
 from studio.config import DATA, RANCH, ROOT, SPEC, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data
 from studio.providers import async_task, base, fal_queue, normalise, openai_chat, registry, sync_http
 from studio.providers import http as phttp
@@ -1633,21 +1633,26 @@ def _vision_attempt(pid: str, mid: str, images: list[Path], system: str, prompt:
     return remote, est, call
 
 
-def vision_json(images: list[Path], system: str, prompt: str, slug: str, purpose: str = "vision", max_tokens: int = 1200) -> dict:
+def vision_json(images: list[Path], system: str, prompt: str, slug: str, purpose: str = "vision", max_tokens: int = 1200,
+                schema: dict | None = None) -> dict:
     """One question about a few pictures (JPEGs) to the reviewer's vision model, answered as JSON. Priced first, charged to
     the ledger as ai-<purpose> for `slug`, refused over a limit like every other AI call. With your own vision model set
-    (STUDIO_LLM_BASE_URL + STUDIO_LLM_VISION_MODEL, config.own_llm) it goes there instead: no key, nothing charged."""
+    (STUDIO_LLM_BASE_URL + STUDIO_LLM_VISION_MODEL, config.own_llm) it goes there instead: no key, nothing charged.
+    schema: the reply's JSON Schema; your own server is asked for exactly that shape (openai_chat.json_formats)."""
     from studio.config import own_llm
 
     own = own_llm(vision=True)
     if own:
         content = [{"type": "text", "text": prompt}] + [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(Path(p).read_bytes()).decode("ascii")}} for p in images]
         payload = {"model": own["model"], "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
-                   "response_format": {"type": "json_object"}, "max_tokens": max_tokens, "temperature": 0.2}
-        status, _, body = openai_chat.post(_http, own["url"], payload, "your model server", own["key"], timeout=600)
-        if status == 400:  # LM Studio refuses response_format json_object (it takes json_schema or text): ask in plain text
+                   "max_tokens": max_tokens, "temperature": 0.2}
+        for fmt in openai_chat.json_formats(schema, purpose.replace("-", "_")):  # the shape first; a 400 tries the next
             payload.pop("response_format", None)
+            if fmt:
+                payload["response_format"] = fmt
             status, _, body = openai_chat.post(_http, own["url"], payload, "your model server", own["key"], timeout=600)
+            if status != 400:
+                break
         if status >= 400 or body.get("error"):
             raise AiError(f"Your model server ({own['url']}) refused: {str(body.get('error') or status)[:200]}", "upstream", 502)
         try:
@@ -1756,7 +1761,7 @@ def _review_frames(slug: str, project: dict, mp4: Path, own: dict) -> tuple[dict
         prompt = (f"Review this reel from {len(frames)} still frames on {len(sheets)} contact sheet{'s' if len(sheets) != 1 else ''} "
                   "(left to right, each labelled #frame, time and shot). There is no sound and no motion. Data:\n"
                   + json.dumps(data, ensure_ascii=False))
-        answer = vision_json(sheets, _review_system(frames=True), prompt, slug, purpose="review", max_tokens=4000)
+        answer = vision_json(sheets, _review_system(frames=True), prompt, slug, purpose="review", max_tokens=4000, schema=schemas.REVIEW)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     try:

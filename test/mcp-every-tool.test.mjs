@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 36 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 54 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -30,6 +30,25 @@ test("every studio route the MCP server calls is in docs/openapi.yaml", () => {
   const missing = [...used].map((r) => r.split(" ")[1]).filter((p) => !specPaths.has(p.replace(/\/$/, "")));
   assert.deepEqual(missing, [], "MCP calls a route the API documents nowhere");
 });
+
+test("no tool switches a reel to a new version: that approves it, which stays a person's press", () => {
+  assert.doesNotMatch(code, /studio\("POST",\s*"\/api\/versions\/use"/);
+  assert.doesNotMatch(code, /studio\("POST",\s*"\/api\/approve"/);
+});
+
+/** The JSON Schema subset the outputSchemas use (type incl. a list of types, properties, required, items). [] = conforms. */
+function conforms(schema, v, at = "$") {
+  const types = [].concat(schema.type || []);
+  const kind = v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v;
+  if (types.length && !types.includes(kind) && !(kind === "integer" && types.includes("number"))) return [`${at}: ${kind}, not ${types.join("|")}`];
+  const out = [];
+  if (kind === "object") {
+    for (const k of schema.required || []) if (v[k] === undefined) out.push(`${at}.${k}: missing`);
+    for (const [k, s] of Object.entries(schema.properties || {})) if (v[k] !== undefined) out.push(...conforms(s, v[k], `${at}.${k}`));
+  }
+  if (kind === "array" && schema.items) v.forEach((x, i) => out.push(...conforms(schema.items, x, `${at}[${i}]`)));
+  return out;
+}
 
 /* ---------- a fake studio that answers every route the tools use ---------- */
 function fakeStudio() {
@@ -80,6 +99,32 @@ function fakeStudio() {
     "GET /api/perf/summary": () => ({ ready: false, measured: 3, needed: 15, sentences: ["Early hints only."] }),
     "GET /api/perf/table": () => ({ days: 30, networks: ["youtube"], rows: [{ slug: "fire-1107", network: "youtube", at: "2026-11-10T19:00+09:00", views: 10, likes: 1, comments: 0, measured: true, best: true }] }),
     "GET /api/perf/channel": () => ({ channels: [{ channel: "Test", subscribers: 1, views: 10, byKind: { short: { videos: 1, views: 10, median: 10 } }, items: [] }] }),
+    "GET /api/youtube/meta": () => ({ title: "Fog at dawn", description: "Fog.", tags: ["fog", "dawn"], lang: "en", localizations: { ja: { title: "朝霧", description: "霧" } }, video: null }),
+    "GET /api/footage/map": () => ({ count: 3, over: 3, points: [], groups: [{ id: 0, label: "fog", count: 3 }], seasons: { autumn: 3 }, filmNext: [{ kind: "season", says: "Spring: 0 of 3 clips." }], sentence: "3 clips in 1 group." }),
+    "GET /api/eyes": () => ({ on: false, perRun: 40, model: "gemma", looked: 0, noAnswer: 0, left: 3 }),
+    "POST /api/eyes/settings": () => ({ on: true, perRun: 40, model: "gemma", looked: 0, noAnswer: 0, left: 3 }),
+    "POST /api/eyes/run": () => ({ key: "eyes", kind: "look", state: "running" }),
+    "GET /api/render-engine": () => ({ engine: "remotion", template: "", engines: ["remotion", "hyperframes", "both"], hyperframes: { installed: "", template: "starter", starter: true, problem: "" } }),
+    "POST /api/gbp/applied": (q, b) => ({ applied: b.remove ? null : { on: "2026-12-02", case: b.case || "" } }),
+    "POST /api/render-engine": (q, b) => ({ engine: b.engine, template: "", engines: ["remotion", "hyperframes", "both"], hyperframes: { installed: "0.10.7", template: "starter", starter: true, problem: "" } }),
+    "GET /api/site/videos": () => ({ videos: [{ slug: "fire-1", url: "https://youtube.com/shorts/abcdefghijk", title: "Fire", jsonld: { "@type": "VideoObject" }, snippet: "<iframe></iframe>" }] }),
+    "GET /api/site/speed": () => ({ pages: [{ url: "https://a.example/", scores: { performance: 42, seo: 91 }, numbers: { lcp: "4 s" }, fixes: [{ title: "Smaller images", ms: 900 }] }], sentence: "Lowest: performance 42/100." }),
+    "GET /api/site/llms": () => ({ text: "# Fog Inn\n", facts: 0, videos: 0, missing: ["facts"] }),
+    "GET /api/site/searches": () => ({ site: "sc-domain:a.example", kind: "video", days: 28, rows: [{ query: "fog", clicks: 1, impressions: 9, ctr: 0.11, position: 3.2 }], sentence: "1 search." }),
+    "GET /api/gbp/performance": () => ({ days: [], totals: { seen: 9, website: 1, calls: 0, directions: 2 }, updates: [{ day: "2026-11-01", before: { seen: 3 }, after: { seen: 6 } }], updateDays: ["2026-11-01"], sentence: "1 update." }),
+    "GET /api/shortlinks/visits": () => ({ links: [{ reel: "fire-1", network: "x", short: "https://s.example/a", clicks: 4, day1: 1, week1: 3 }], byReel: [{ reel: "fire-1", clicks: 4 }], sentence: "4 clicks." }),
+    "GET /api/versions/todo": () => ({ ready: [{ slug: "fire-1107", n: 2, live: 1, why: "captions matched to their pictures", changes: [], verdict: "better",
+      before: { hook: 5, mismatches: [{ at: 3 }] }, after: { hook: 6, mismatches: [] }, qa: { ok: true }, first: "2026-12-14T12:00+09:00" }],
+      open: [{ slug: "lake-2", mismatches: 1, hook: 6 }], kept: [{ slug: "ex-1", n: null, status: "explainer", after: null }], booked: 3,
+      making: { slug: "versions", kind: "versions", status: "none" }, switching: {} }),
+    "GET /api/versions": (q) => ({ slug: q.get("slug"), versions: [{ n: 2, status: "candidate", verdict: "better", why: "captions matched to their pictures", review: { hook: 6, mismatches: [] } }, { n: 1, status: "live", why: "the reel as approved" }] }),
+    "POST /api/versions/recut": () => ({ slug: "versions", kind: "versions", status: "running", pct: 2, label: "starting", eta: 800 }),
+    "POST /api/versions/discard": (q, b) => ({ slug: `ver-${b.slug}`, kind: "versions", status: "running", pct: 2, label: "starting" }),
+    "GET /api/mentions": () => ({ terms: ["Fog Inn"], days: 14, items: [{ network: "bluesky", who: "a", text: "went to Fog Inn", url: "https://bsky.app/x", kind: "visit", todo: "nothing" }], count: { visit: 1 }, sorted: true, failed: [], sentence: "1 mention." }),
+    "GET /api/visits/reels": () => ({ source: "plausible", days: 30, total: 10, reels: [{ slug: "fire-1", visits: 10, keyEvents: 0, networks: { youtube: 9, bluesky: 1 } }], none: ["lake-2"], other: [], byNetwork: true, sentence: "10 visits in 30 days came from 1 reel." }),
+    "GET /api/perf/times": () => ({ network: "youtube", zone: "Asia/Tokyo", measured: 20, need: 8, days: [], hours: [{ level: "18-20", sentence: "posting at 18-20: about 1.4x" }], best: { hour: "18-20" }, sentence: "posting at 18-20: about 1.4x." }),
+    "GET /api/plan-check": () => ({ slug: "r1", level: "warn", verdict: "look", parts: [{ id: "reading", verdict: "look", says: "1 line too fast to read.", items: [{ says: "10 characters in 2.0 s" }] }] }),
+    "POST /api/words/check": () => ({ level: "warn", count: 1, items: [{ text: "Nestled in the hills", tells: [{ id: "en-travel-cliche", group: "sales", found: "nestled", why: "w", fix: "Name what only this place has." }] }] }),
     "GET /api/comments": () => ({ counts: { open: 1, questions: 1 }, networks: { youtube: { ok: true, count: 1 } }, items: [{ id: "youtube:1", network: "youtube", author: "A", text: "Is there Wi-Fi?", kind: "question", topics: ["work"], state: "open", draft: { text: "Fibre, 100 Mbps." } }] }),
     "POST /api/comments/check": () => ({ counts: { open: 1, questions: 1 }, networks: { youtube: { ok: true, count: 1 } }, items: [{ id: "youtube:1", network: "youtube", author: "A", text: "Is there Wi-Fi?", kind: "question", topics: ["work"], state: "open", draft: { text: "Fibre, 100 Mbps." } }] }),
     "POST /api/product/kits": (q, b) => ({ name: b.name || "demo-1-0", app: { name: "Demo" }, release: { version: "1.0" }, screens: [{ id: "home" }], recordings: [], warnings: [] }),
@@ -161,6 +206,24 @@ const CASES = {
   perf_posts: [{ days: 30 }, "GET /api/perf/table"],
   youtube_channel: [{}, "GET /api/perf/channel"],
   list_comments: [{ state: "open" }, "GET /api/comments"],
+  check_words: [{ texts: ["Nestled in the hills"] }, "POST /api/words/check"],
+  check_plan: [{ slug: "r1" }, "GET /api/plan-check"],
+  best_times: [{ network: "youtube" }, "GET /api/perf/times"],
+  visits_by_reel: [{ days: 30 }, "GET /api/visits/reels"],
+  youtube_metadata: [{ slug: "fire-1107" }, "GET /api/youtube/meta"],
+  footage_map: [{ over: 3 }, "GET /api/footage/map"],
+  closer_look: [{ on: true }, "POST /api/eyes/settings"],
+  closer_look_run: [{}, "POST /api/eyes/run"],
+  render_engine: [{ engine: "both" }, "POST /api/render-engine"],
+  website_snippets: [{ what: "llms" }, "GET /api/site/llms"],
+  website_searches: [{ kind: "video" }, "GET /api/site/searches"],
+  gbp_performance: [{ days: 90 }, "GET /api/gbp/performance"],
+  gbp_applied: [{ case: "2-1234567890123" }, "POST /api/gbp/applied"],
+  short_link_clicks: [{}, "GET /api/shortlinks/visits"],
+  mentions: [{ fresh: true }, "GET /api/mentions"],
+  reel_versions: [{}, "GET /api/versions/todo"],
+  recut_reels: [{ slugs: ["fire-1107", "lake-2"] }, "POST /api/versions/recut"],
+  keep_live_version: [{ slug: "fire-1107", n: 2 }, "POST /api/versions/discard"],
   ai_review: [{ slug: "fire-1107", last_only: true }, "GET /api/ai/review"],
   ai_run: [{ slug: "fire-1107", tools: ["sharpen"], into: "fire-1107-ai" }, "POST /api/ai/run"],
   perf_summary: [{ network: "tiktok" }, "GET /api/perf/summary"],
@@ -176,7 +239,9 @@ for (const [label, args] of [["server/mcp.mjs", [SERVER]], ["the npm package (la
     try {
       const init = await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
       assert.ok(init.result?.serverInfo, "initialize");
-      const tools = (await c.call("tools/list", {})).result.tools.map((t) => t.name).sort();
+      const listed = (await c.call("tools/list", {})).result.tools;
+      const tools = listed.map((t) => t.name).sort();
+      const outSchema = Object.fromEntries(listed.filter((t) => t.outputSchema).map((t) => [t.name, t.outputSchema]));
       assert.deepEqual(tools, Object.keys(CASES).sort(), "the test covers exactly the tools the server lists");
       const structured = {};
       for (const [name, [a, route]] of Object.entries(CASES)) {
@@ -191,10 +256,27 @@ for (const [label, args] of [["server/mcp.mjs", [SERVER]], ["the npm package (la
           assert.ok(sc && typeof sc === "object" && !Array.isArray(sc), `${name}: structuredContent must be an object`);
           assert.doesNotMatch(JSON.stringify(sc), /access_token|refresh_token|"app_password":"/, `${name}: no secrets`);
         }
+        // MCP 2025-06-18+: a tool that declares an outputSchema MUST give structured results that conform to it.
+        if (outSchema[name]) assert.deepEqual(conforms(outSchema[name], sc), [], `${name}: structuredContent does not match its outputSchema`);
         structured[name] = sc;
       }
       assert.ok(Array.isArray(structured.list_reels?.items) && structured.list_reels.items[0].slug === "fire-1107", "a list arrives as { items }");
       assert.equal(structured.plan_post?.id, 42, "an object arrives as itself");
+      assert.ok(Object.keys(outSchema).length >= 3, "the versions tools declare their output");
+      // One reel's versions, through the same tool.
+      const one = await c.call("tools/call", { name: "reel_versions", arguments: { slug: "fire-1107" } });
+      assert.match(one.result.content[0].text, /v2 candidate \(better\)/);
+      assert.deepEqual(conforms(outSchema.reel_versions, one.result.structuredContent), []);
+      // Throwing away a version that is not a candidate is refused before anything is deleted.
+      const n0 = calls.length;
+      const live = await c.call("tools/call", { name: "keep_live_version", arguments: { slug: "fire-1107", n: 1 } });
+      assert.ok(live.result.isError && /not a candidate/.test(live.result.content[0].text), "the live cut cannot be thrown away");
+      assert.ok(!calls.slice(n0).includes("POST /api/versions/discard"));
+      // A list of slugs is checked item by item, like one slug.
+      const n1 = calls.length;
+      const badList = await c.call("tools/call", { name: "recut_reels", arguments: { slugs: ["fire-1107", "-rf"] } });
+      assert.ok(badList.result?.isError, "a list item that is not a slug is refused");
+      assert.equal(calls.length, n1);
       assert.ok(Object.values(structured).filter(Boolean).length >= 20, "most tools give data a program can read");
       // A bad argument is refused by the server, never sent to the studio.
       const before = calls.length;

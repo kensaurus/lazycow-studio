@@ -352,10 +352,39 @@ def stop_how(row: dict) -> str:
     return "by-hand"
 
 
-def stop_rows(since: str, networks: list[str] | None = None, now: datetime | None = None, slugs: list[str] | None = None) -> list[dict]:
+HELD = ("planned", "queued", "scheduled", "posted")  # what counts toward a week's posts (server/helper.mjs HOLDS)
+
+
+def _week(at) -> str:
+    """The Monday of the week a booking falls in, in the audience's zone (server/helper.mjs weekOf)."""
+    t = aware(at)
+    tz = audience_tz()
+    day = (t.astimezone(tz) if tz else t).date()
+    return (day - timedelta(days=day.weekday())).isoformat()
+
+
+def over_cap_ids(per_week: int, rows: list[dict] | None = None) -> set[int]:
+    """The bookings past `per_week` on their network in their week (Monday to Sunday, audience zone): the earliest
+    `per_week` held ones are kept (what went out counts first), the later ones are over. Every network counts alone,
+    as the posting plan does (helper.mjs planWeek perWeek); "all" rows are not bookings."""
+    per_week = max(1, int(per_week))
+    seen: dict[tuple[str, str], int] = {}
+    over = set()
+    held = [r for r in (rows if rows is not None else posts()) if r["status"] in HELD and r["network"] != "all" and aware(r["at"])]
+    for r in sorted(held, key=lambda x: (aware(x["at"]), x["id"])):
+        k = (r["network"], _week(r["at"]))
+        seen[k] = seen.get(k, 0) + 1
+        if seen[k] > per_week:
+            over.add(int(r["id"]))
+    return over
+
+
+def stop_rows(since: str, networks: list[str] | None = None, now: datetime | None = None, slugs: list[str] | None = None,
+              over_cap: int | None = None) -> list[dict]:
     """Every booking from `since` on that has not gone out (planned, queued, failed, scheduled), oldest first, each with
     how it is taken back (stop_how) and, for by-hand ones, the link and the steps. slugs: only these reels' bookings
-    ("story-" or not), e.g. a reel found to show the wrong place after it was booked."""
+    ("story-" or not), e.g. a reel found to show the wrong place after it was booked. over_cap: only the bookings past
+    that many a week on their network (over_cap_ids), e.g. after the weekly limit went down."""
     start = stop_start(since, now)
     nets = set(networks or [])
     only = {str(s).removeprefix("story-") for s in slugs or []}
@@ -363,10 +392,14 @@ def stop_rows(since: str, networks: list[str] | None = None, now: datetime | Non
     if unknown:
         raise ValueError(f"networks: one of {', '.join(NETWORKS)} (not {', '.join(sorted(unknown))})")
     out = []
-    for r in posts():
+    every = posts()
+    over = over_cap_ids(over_cap, every) if over_cap else None
+    for r in every:
         if r["network"] == "all" or r["status"] not in STOP_OWN + ("scheduled",) or (nets and r["network"] not in nets):
             continue
         if only and str(r["slug"]).removeprefix("story-") not in only:
+            continue
+        if over is not None and int(r["id"]) not in over:
             continue
         when = aware(r["at"])
         if not when or when < start:
@@ -407,7 +440,8 @@ def stopped(post_id: int, since: str, how: str = "removed by hand") -> dict:
     return {"id": post_id, "status": "dropped"}
 
 
-def stop_from(since: str, networks: list[str] | None = None, dry_run: bool = True, on_step=None, slugs: list[str] | None = None) -> dict:
+def stop_from(since: str, networks: list[str] | None = None, dry_run: bool = True, on_step=None, slugs: list[str] | None = None,
+              over_cap: int | None = None) -> dict:
     """Stop every booking from `since` on. dry_run: only says what would happen, per row and in counts by how.
     A real run takes back what the studio can itself, one row at a time (a failure is kept on its row and the rest go on):
       drop      the studio's own rows (planned, queued, failed) are removed, as drop() does (a photo Story through
@@ -417,13 +451,13 @@ def stop_from(since: str, networks: list[str] | None = None, dry_run: bool = Tru
       facebook  publish.unbook (deleted on Facebook, the row "dropped").
     helper rows (X, TikTok) are left for the server's Chrome helper queue, which calls stopped() after each one;
     by-hand rows are left as they are until the person says each is done there (stopped())."""
-    rows = stop_rows(since, networks, slugs=slugs)
+    rows = stop_rows(since, networks, slugs=slugs, over_cap=over_cap)
     counts: dict[str, int] = {}
     for r in rows:
         counts[r["how"]] = counts.get(r["how"], 0) + 1
     day = stop_start(since).date().isoformat() if len(str(since)) > 10 else str(since)[:10]
     out = {"from": day, "start": stop_start(since).isoformat(timespec="minutes"), "dryRun": bool(dry_run), "total": len(rows),
-           "counts": counts, "rows": rows}
+           "counts": counts, "rows": rows, **({"overCap": int(over_cap)} if over_cap else {})}
     if dry_run:
         return out
     done = failed = 0

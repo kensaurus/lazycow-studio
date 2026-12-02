@@ -111,3 +111,39 @@ def test_a_server_that_refuses_json_mode_is_asked_again_in_plain_text(own, monke
         return 200, {}, json.dumps({"choices": [{"message": {"content": "Sure: {\"angles\": [1]}"}}]}).encode()
     monkeypatch.setattr(research, "_http", http)
     assert research._llm("sys", "user") == {"angles": [1]} and calls == [True, False]
+
+
+def test_a_question_with_a_shape_asks_your_server_for_that_schema_first(own, monkeypatch):
+    """Ollama maps json_object to its plain "json" mode (no shape); a JSON Schema is held to by its grammar engine (BL-245)."""
+    from studio.schemas import ANGLES
+
+    own(STUDIO_LLM_BASE_URL="http://127.0.0.1:11434/v1", STUDIO_LLM_MODEL="qwen3:8b")
+    monkeypatch.setattr(research, "_cache_get", lambda k: None)
+    monkeypatch.setattr(research, "_cache_put", lambda *a: None)
+    sent = []
+
+    def http(method, url, data=None, headers=None, timeout=60):
+        sent.append(json.loads(data).get("response_format"))
+        return 200, {}, json.dumps({"choices": [{"message": {"content": "{\"angles\": []}"}}]}).encode()
+    monkeypatch.setattr(research, "_http", http)
+    assert research._llm("sys", "user", schema=ANGLES) == {"angles": []}
+    assert sent == [{"type": "json_schema", "json_schema": {"name": "reply", "schema": ANGLES}}], "one call, the schema"
+
+
+def test_a_server_that_refuses_the_schema_is_asked_in_json_mode_then_plain_text(own, monkeypatch, tmp_path):
+    from studio.schemas import SIGN
+
+    own(STUDIO_LLM_BASE_URL="http://127.0.0.1:1234/v1", STUDIO_LLM_MODEL="m", STUDIO_LLM_VISION_MODEL="v")
+    pic = tmp_path / "a.jpg"
+    pic.write_bytes(b"\xff\xd8jpeg")
+    kinds = []
+
+    def http(method, url, who="", data=None, headers=None, timeout=60):
+        fmt = json.loads(data).get("response_format")
+        kinds.append(fmt and fmt["type"])
+        if fmt:
+            return 400, {}, b'{"error": "unsupported response_format"}'
+        return 200, {}, json.dumps({"choices": [{"message": {"content": "{\"place\": null, \"read\": null}"}}]}).encode()
+    monkeypatch.setattr(ai, "_http", http)
+    assert ai.vision_json([pic], "s", "p", "vlog-signs", purpose="vlog-signs", schema=SIGN) == {"place": None, "read": None}
+    assert kinds == ["json_schema", "json_object", None]

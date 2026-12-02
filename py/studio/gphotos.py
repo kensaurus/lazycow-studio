@@ -215,7 +215,10 @@ def import_session(session_id: str) -> dict:
     folder = IMPORTS / date.today().strftime("%Y%m%d")
     folder.mkdir(parents=True, exist_ok=True)
     new_paths, skipped = [], 0
-    print(f"STAGE 1/2 downloading {len(items)} picked items", flush=True)
+    from studio import eyes
+
+    n = 3 if eyes.settings()["on"] else 2  # the closer look, when on, follows the tagging (BL-246)
+    print(f"STAGE 1/{n} downloading {len(items)} picked items", flush=True)
     import threading
     from concurrent.futures import ThreadPoolExecutor
 
@@ -273,11 +276,14 @@ def import_session(session_id: str) -> dict:
         _api("DELETE", f"sessions/{session_id}")
     except RuntimeError:
         pass
-    print("STAGE 2/2 tagging the new footage", flush=True)
+    print(f"STAGE 2/{n} tagging the new footage", flush=True)
+    looked = None
     if new_paths:
         from studio import library
         from studio.ingest import ingest
 
         ingest(IMPORTS, do_hash=False, do_proxy=False, paths=new_paths)
         library.scan()
-    return {"picked": len(items), "downloaded": len(new_paths), "skipped": skipped, "folder": str(folder)}
+        looked = eyes.after_tagging(f"3/{n}")
+    return {"picked": len(items), "downloaded": len(new_paths), "skipped": skipped, "folder": str(folder),
+            **({"look": looked} if looked is not None else {})}

@@ -2,7 +2,8 @@
 // success counts while a failing booking waits and then stops instead of being tried forever.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, MAX_TRIES, YT_PER_DAY } from "../server/swap.mjs";
+import { readFileSync } from "node:fs";
+import { bookedBeforeNewWords, classify, changedAt, CHANGE_STAMPS, pickNext, noteStart, noteResult, MAX_TRIES, YT_PER_DAY } from "../server/swap.mjs";
 
 const NOW = Date.parse("2026-11-10T12:00:00Z");
 const reel = { wordsAt: "2026-11-10T09:00:00Z" };
@@ -28,6 +29,11 @@ test("a reel whose sound was fixed after a booking swaps it too; words or sound,
   assert.equal(classify(booking(), { wordsAt: "2026-11-08T09:00:00Z", soundAt: "2026-11-10T09:00:00Z" }, ctx), "ready");
   assert.equal(classify(booking(), {}, ctx), null, "nothing changed");
   assert.equal(classify(booking(), { versionAt: "2026-11-10T09:00:00Z" }, ctx), "ready", "a person chose a better version after the booking");
+  // 2 Dec 2026: ex-onsen-heights got a new opening picture after its YouTube booking; the old video stayed booked.
+  assert.equal(classify(booking(), { scriptAt: "2026-11-10T18:00:00+09:00" }, ctx), "ready", "an explainer's script changed after the booking");
+  assert.equal(classify(booking(), { scriptAt: "2026-11-09T18:00:00+09:00" }, ctx), null, "changed before the booking: it holds the new render");
+  assert.equal(changedAt({ wordsAt: "2026-11-08T09:00:00Z", scriptAt: "2026-11-10T09:00:00Z" }), Date.parse("2026-11-10T09:00:00Z"), "the later stamp counts");
+  assert.equal(changedAt({}), 0);
 });
 
 test("only a success counts; a failure waits, then stops after the last try", () => {
@@ -60,4 +66,11 @@ test("a post booked before its reel got new words cannot be proved missing by th
   assert.equal(bookedBeforeNewWords(booking({ created: "2026-11-10 10:00:00" }), reel), false, "booked after the new words");
   assert.equal(bookedBeforeNewWords(booking(), {}), false, "words never changed");
   assert.equal(bookedBeforeNewWords(undefined, reel), false, "a row the log no longer has");
+});
+
+test("the Posting page's Replace line reads the same change stamps as the automatic swap", () => {
+  const ui = readFileSync(new URL("../server/ui/js/18-editor.js", import.meta.url), "utf8");
+  const body = ui.slice(ui.indexOf("function staleBooking("), ui.indexOf("function staleLine("));
+  assert.ok(body.length > 0);
+  for (const k of CHANGE_STAMPS) assert.ok(body.includes(`"${k}"`), `staleBooking reads ${k}`);
 });

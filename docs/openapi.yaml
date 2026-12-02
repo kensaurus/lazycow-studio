@@ -273,6 +273,7 @@ paths:
               properties:
                 tz: { type: string, description: "An IANA zone, e.g. Asia/Tokyo." }
                 firecrawl_key: { type: string, maxLength: 300, writeOnly: true }
+                pagespeed_key: { type: string, maxLength: 200, writeOnly: true, description: "Google API key for PageSpeed Insights ('' removes it)." }
                 fal_key: { type: string, maxLength: 400, writeOnly: true }
                 openrouter_key: { type: string, maxLength: 400, writeOnly: true }
                 together_key: { type: string, maxLength: 400, writeOnly: true }
@@ -1298,6 +1299,163 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/words/check:
+    post:
+      tags: [Editing]
+      operationId: checkWords
+      summary: Signs that copy reads as machine-written (py/studio/tells.py), for any text. Changes nothing.
+      description: >-
+        Each text is read against the patterns in shared/tells.json (English patterns for text with Latin letters,
+        Japanese ones for text with kana or kanji) and this project's own phrases, under this project's level. A sign is a
+        reason to look again, not proof; `fix` says what a person would write instead.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                texts: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 2000 } }
+                text: { type: string, maxLength: 2000, description: One text, instead of texts. }
+      responses:
+        "200":
+          description: The signs found in each text.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  level: { type: string, enum: [warn, strict, "off"] }
+                  count: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        text: { type: string }
+                        tells: { type: array, items: { $ref: "#/components/schemas/Tell" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/words/tells:
+    get:
+      tags: [Editing]
+      operationId: getTells
+      summary: Every machine-writing pattern, whether it is on in this project, and how strict the project is.
+      responses:
+        "200":
+          description: The patterns and this project's settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TellSettings" }
+    post:
+      tags: [Editing]
+      operationId: saveTells
+      summary: Choose how strict this project is (only the keys sent change).
+      description: >-
+        level warn (default) drops AI-suggested lines with a sign and flags lines a person writes; strict also refuses a
+        person's line with a sign; off checks nothing. off lists pattern ids this project does not want; extra adds the
+        project's own phrases.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                level: { type: string, enum: [warn, strict, "off"] }
+                "off": { type: array, items: { type: string } }
+                extra:
+                  type: array
+                  maxItems: 100
+                  items: { type: object, properties: { phrase: { type: string, maxLength: 60 }, why: { type: string, maxLength: 200 } } }
+      responses:
+        "200":
+          description: The settings as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TellSettings" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/plan-check:
+    get:
+      tags: [Editing]
+      operationId: checkPlan
+      summary: What would make one reel's plan hard to watch or feel generated, before it renders (py/studio/plancheck.py). Changes nothing.
+      description: >-
+        Four parts, each ok, look or fix: reading (each line's characters per second against the project's limits;
+        defaults 4 for Japanese and 20 for Latin-script text, from Netflix's timed-text guides; the sign-off card is not
+        timed), same (shots whose picture description repeats an earlier shot's), rhythm (every shot the same length;
+        only ever look), words (machine-written signs, py/studio/tells.py). Under the project's level a render logs the
+        findings (warn), refuses a plan with a fix (refuse), or checks nothing (off). A fifth part, picture (always fix),
+        is added when the rendered reel's AI review found words over the wrong picture: the reason POST /api/approve
+        answers 409 with until a person checks the words.
+      parameters:
+        - { name: slug, in: query, required: true, schema: { $ref: "#/components/schemas/Slug" } }
+      responses:
+        "200":
+          description: The four parts and the worst of them.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  slug: { type: string }
+                  level: { type: string, enum: [warn, refuse, "off"] }
+                  verdict: { type: string, enum: [ok, look, fix] }
+                  parts:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        id: { type: string, description: "The part of the plan.", enum: [reading, same, rhythm, words] }
+                        verdict: { type: string, enum: [ok, look, fix] }
+                        says: { type: string }
+                        items: { type: array, items: { type: object, additionalProperties: true } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+  /api/plan-check/settings:
+    get:
+      tags: [Editing]
+      operationId: getPlanCheckSettings
+      summary: This project's plan-check level and thresholds, with the defaults and the allowed range of each.
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanCheckSettings" }
+    post:
+      tags: [Editing]
+      operationId: savePlanCheckSettings
+      summary: Set the level or a threshold (only the keys sent change).
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                level: { type: string, enum: [warn, refuse, "off"] }
+                ja_cps: { type: number, minimum: 1, maximum: 30, description: Characters a second for text with kana or kanji. }
+                latin_cps: { type: number, minimum: 5, maximum: 60, description: Characters a second for other text. }
+                same_look: { type: number, minimum: 0.05, maximum: 1, description: Share of shots repeating a picture that asks for a look. }
+                same_fix: { type: number, minimum: 0.05, maximum: 1, description: Share that asks for a fix; at least same_look. }
+                even_cv: { type: number, minimum: 0, maximum: 1, description: Shot lengths varying less than this (coefficient of variation) read as even. }
+      responses:
+        "200":
+          description: The settings as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanCheckSettings" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   # ---------------------------------------------------------------- Footage
   /api/footage/scan:
@@ -2870,7 +3028,7 @@ paths:
       operationId: versionsTodo
       summary: Better versions of booked reels waiting for a person (live and new side by side, with what changed and the review before and after), and booked reels whose AI review still finds captions over the wrong picture.
       responses:
-        "200": { description: "{ ready: [{ slug, n, live, why, changes, before, after, qa, first }], open: [{ slug, mismatches, hook }], booked, making }" }
+        "200": { description: "{ ready: [{ slug, n, live, why, changes, before, after, qa, first }], open: [{ slug, mismatches, hook }], kept: [{ slug, n, status: notbetter|discarded|nocut|explainer, after }], booked, making }. An explainer (pictures and text, no footage shots) is never re-cut: it is listed in kept with status explainer, to be changed in its editor." }
   /api/versions:
     get:
       tags: [Posting]
@@ -2906,7 +3064,7 @@ paths:
     post:
       tags: [Posting]
       operationId: versionsRecut
-      summary: Make a better cut of reels beside their live versions (the shots the AI review found under the wrong caption, searched again with the caption's words). Renders, then asks the reviewer inside the AI limits. The live reels are not changed.
+      summary: Make a better cut of reels beside their live versions (the shots the AI review found under the wrong caption, searched again with the caption's words). Renders, then asks the reviewer inside the AI limits. The live reels are not changed. Any reel can be named, booked or still in Review; GET /api/versions/todo lists each candidate (booked: false for one with no booking).
       requestBody:
         content:
           application/json:
@@ -3123,8 +3281,15 @@ paths:
           description: >-
             Which of the project's YouTube accounts: main (the channel Shorts post to), new (connect another channel beside
             it: it becomes a2, a3, ...), or an existing a2... to sign it in again.
+        - name: extra
+          in: query
+          schema: { type: string, pattern: "^(search|gbp)(,(search|gbp))?$" }
+          description: >-
+            Main account only: also ask for Search Console (search, read-only) and/or the Google Business Profile (gbp).
+            Earlier permissions are kept (include_granted_scopes).
       responses:
         "302": { description: "To Google's sign-in, or `/?ytError=<reason>#/keys`." }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /oauth/youtube:
     get:
@@ -3297,7 +3462,17 @@ paths:
                 properties:
                   title: { type: string, maxLength: 100 }
                   description: { type: string, maxLength: 4900 }
-                  tags: { type: array, items: { type: string }, maxItems: 15 }
+                  tags:
+                    type: array
+                    items: { type: string }
+                    description: Fitted to YouTube's 500-character limit (commas count; a tag with a space costs 2 more for its quotes).
+                  lang: { type: string, enum: [en, ja], description: The language of the title (snippet.defaultLanguage). }
+                  localizations:
+                    type: object
+                    description: The other language's title and description, when the reel has words in it; empty otherwise.
+                    additionalProperties:
+                      type: object
+                      properties: { title: { type: string }, description: { type: string } }
                   video: { type: [string, "null"] }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -4697,7 +4872,7 @@ paths:
     get:
       tags: [Results]
       operationId: listComments
-      summary: Comments on the project's YouTube videos, Bluesky posts and Facebook Page posts, each with its kind (question, praise, spam, reaction, other), topics, state (open, answered, skipped, quiet) and a reply drafted only from the owner's saved answers.
+      summary: Comments on the project's YouTube videos, Bluesky posts and Facebook Page posts, and the Google Maps listing's reviews (with stars), each with its kind (question, praise, spam, reaction, other), topics, state (open, answered, skipped, quiet) and a reply drafted only from the owner's saved answers.
       responses:
         "200": { description: "{items, counts: {open, answered, skipped, quiet, questions}, networks, checked, settings: {auto, cap, sentToday, wait}, answers: {topics, link}, topics, unsupported}" }
   /api/comments/check:
@@ -4711,7 +4886,7 @@ paths:
     post:
       tags: [Results]
       operationId: replyComment
-      summary: Send one reply to one comment on its network (YouTube comments.insert, a Bluesky reply post, a Facebook comment reply). Once per comment.
+      summary: Send one reply to one comment on its network (YouTube comments.insert, a Bluesky reply post, a Facebook comment reply, a Google review reply through reviews.updateReply, which Google moderates; at most 4,096 bytes). Once per comment.
       requestBody:
         required: true
         content: { application/json: { schema: { type: object, required: [id, text], properties: { id: { type: string }, text: { type: string, maxLength: 1000 } } } } }
@@ -4824,6 +4999,580 @@ paths:
                   suggestions: { type: array, items: { type: object, additionalProperties: true } }
                   distribution: { type: object, additionalProperties: true }
                   note: { type: string }
+        default: { $ref: "#/components/responses/CodedError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/visits/settings:
+    get:
+      tags: [Results]
+      operationId: getVisitsSettings
+      summary: Where this project's website counts visits (none, umami, plausible or ga4), without the key itself.
+      responses:
+        "200":
+          description: The choice, whether a key is set, and what each source needs.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitsSettings" }
+    post:
+      tags: [Results]
+      operationId: saveVisitsSettings
+      summary: Choose the source and its details (only the keys sent change; a new source starts empty).
+      description: >-
+        umami - url (your server, or https://api.umami.is/v1 for Umami Cloud), site (the website ID), key (API key or token).
+        plausible - url (default https://plausible.io), site (the domain), key (a Stats API key). ga4 - property (digits) and
+        key (the service account's JSON key, pasted whole; add its e-mail to the property as a Viewer). The key is kept in
+        the project's data folder and never returned.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source: { type: string, enum: [none, umami, plausible, ga4] }
+                url: { type: string }
+                site: { type: string }
+                property: { type: string }
+                key: { type: string, maxLength: 6000 }
+      responses:
+        "200":
+          description: The settings as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisitsSettings" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/visits/test:
+    post:
+      tags: [Results]
+      operationId: testVisits
+      summary: One read of the last 7 days with the saved settings, to show they work.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The read worked.
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean }, campaigns: { type: integer }, visits: { type: integer } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/footage/map:
+    get:
+      tags: [Footage]
+      operationId: getFootageMap
+      summary: Every clip placed by what it shows (t-SNE of its embedding), grouped into themes, coloured by use, with what to film next.
+      description: >-
+        Read-only. The layout is cached per set of clips; the first call after new footage takes seconds. Vetoed clips are
+        left out. `filmNext` holds at most five suggestions (a worn theme, the most over-used one, a season under a tenth
+        of the clips).
+      parameters:
+        - { name: over, in: query, schema: { type: integer, minimum: 2, maximum: 20, default: 3 }, description: Reels a clip is used in before it counts as over-used. }
+      responses:
+        "200":
+          description: The map.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  over: { type: integer }
+                  points:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        id: { type: integer }
+                        x: { type: number, minimum: 0, maximum: 1 }
+                        y: { type: number, minimum: 0, maximum: 1 }
+                        group: { type: integer }
+                        use: { type: string, enum: [unused, used, over] }
+                        uses: { type: integer }
+                        season: { type: [string, "null"] }
+                  groups: { type: array, items: { type: object, additionalProperties: true } }
+                  seasons: { type: object, additionalProperties: { type: integer } }
+                  filmNext:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind: { type: string, enum: [worn, most, season] }
+                        says: { type: string }
+                      additionalProperties: true
+                  sentence: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /api/eyes:
+    get:
+      tags: [Footage]
+      operationId: getCloserLook
+      summary: The closer look on the project's own vision model - on or off, the model, clips looked at, left, and without an answer.
+      responses:
+        "200":
+          description: Status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloserLook" }
+  /api/eyes/settings:
+    post:
+      tags: [Footage]
+      operationId: setCloserLook
+      summary: Turn the closer look on or off, or change how many clips each run looks at. On needs your own vision model; it never uses a paid service.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                on: { type: boolean }
+                perRun: { type: integer, minimum: 1, maximum: 500 }
+      responses:
+        "200":
+          description: The new status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CloserLook" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/eyes/run:
+    post:
+      tags: [Footage]
+      operationId: runCloserLook
+      summary: Look at the next batch of clips now (job key `eyes`, kind `look`; progress through /api/events).
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The job.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/render-engine:
+    get:
+      tags: [Reels and render queue]
+      operationId: getRenderEngine
+      summary: Which engine draws reels (remotion, hyperframes or both), whether HyperFrames is installed, and the composition folder it uses.
+      responses:
+        "200":
+          description: Status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RenderEngine" }
+    post:
+      tags: [Reels and render queue]
+      operationId: setRenderEngine
+      summary: Choose the render engine. hyperframes and both need HyperFrames installed; template is the folder of the person's own composition (an index.html with a `<!-- lazycow:scene -->` line), empty for the starter.
+      description: Explainers, long videos and product videos are always drawn by Remotion. With both, Remotion makes the reel and HyperFrames a 9:16 copy beside it (raw_9x16_hyperframes.mp4 in the reel's render folder), never posted.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [engine]
+              properties:
+                engine: { type: string, enum: [remotion, hyperframes, both] }
+                template: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: The new status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RenderEngine" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/render-engine/install:
+    post:
+      tags: [Reels and render queue]
+      operationId: installRenderEngine
+      summary: Install HyperFrames (pinned) and its headless browser into the studio, about 420 MB (job key `engine-install`, kind `install`; progress through /api/events).
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The job.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/site/videos:
+    get:
+      tags: [Research]
+      operationId: getSiteVideos
+      summary: Each reel out on YouTube as an embed with its schema.org VideoObject JSON-LD, ready to paste into the website.
+      description: Nothing is posted. A field the studio does not know (an upload time without an offset, a length) is left out.
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  videos:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        slug: { type: string }
+                        url: { type: [string, "null"] }
+                        title: { type: string }
+                        jsonld: { type: object, additionalProperties: true }
+                        snippet: { type: string }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /api/site/speed:
+    get:
+      tags: [Research]
+      operationId: getSiteSpeed
+      summary: Google Lighthouse (PageSpeed Insights v5, mobile) on the home and booking pages, or one https page.
+      description: >-
+        Needs the person's own free PageSpeed Insights key (PAGESPEED_API_KEY in .env, saved by POST /api/settings
+        {pagespeed_key}); Google gives the API no quota without one. Per page: the four scores (0-100), the loading
+        numbers and the fixes that save 100 ms or more. Read-only.
+      parameters:
+        - { name: url, in: query, schema: { type: string, pattern: "^https://" } }
+      responses:
+        "200":
+          description: Pages.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pages:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        url: { type: string }
+                        scores: { type: object, additionalProperties: { type: integer, minimum: 0, maximum: 100 } }
+                        numbers: { type: object, additionalProperties: { type: [string, "null"] } }
+                        fixes: { type: array, items: { type: object, properties: { title: { type: string }, ms: { type: integer } } } }
+                        error: { type: string }
+                  sentence: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/site/llms:
+    get:
+      tags: [Research]
+      operationId: getSiteLlmsTxt
+      summary: An llms.txt draft (llmstxt.org) from the project's name, link, unexpired facts with their sources, and videos.
+      responses:
+        "200":
+          description: The draft and what would make it better.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text: { type: string }
+                  facts: { type: integer }
+                  videos: { type: integer }
+                  missing: { type: array, items: { type: string } }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /api/site/searches:
+    get:
+      tags: [Research]
+      operationId: getSiteSearches
+      summary: The top Google searches that showed the website, from its own Search Console (read-only).
+      description: >-
+        Needs a Google sign-in with Search Console allowed (/api/youtube/connect?extra=search: the main sign-in, or,
+        when the channel is a Brand Account, the person's own account, which Google requires). The window ends 2 days
+        ago, as Search Console's numbers lag. `chance` and `next` name the search shown most often but clicked below the
+        site's own rate (place 3-20): worth a reel or a page. Search Console has no campaign dimension: it says which words find the
+        site, not which reel brought a visit (that is /api/visits/reels).
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [web, video], default: web } }
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 480, default: 28 } }
+      responses:
+        "200":
+          description: Queries.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  site: { type: string }
+                  kind: { type: string }
+                  days: { type: integer }
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        query: { type: string }
+                        clicks: { type: integer }
+                        impressions: { type: integer }
+                        ctr: { type: number }
+                        position: { type: number }
+                  sentence: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/gbp/performance:
+    get:
+      tags: [Results]
+      operationId: getGbpPerformance
+      summary: The Google Business Profile's daily numbers, and the 7 days after each update the studio posted against the 7 before.
+      description: >-
+        Business Profile Performance API (locations.fetchMultiDailyMetricsTimeSeries). Needs a Google sign-in (the person's own when the channel is a Brand Account) with
+        Business Profile allowed (/api/youtube/connect?extra=gbp) and STUDIO_GBP_LOCATION. The last 3 days are left out
+        while Google's numbers settle. Read-only.
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 14, maximum: 540, default: 90 } }
+      responses:
+        "200":
+          description: Days, totals and updates.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  days: { type: array, items: { type: object, additionalProperties: { type: [string, integer] } } }
+                  totals: { type: object, additionalProperties: { type: integer } }
+                  updates:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        day: { type: string, format: date }
+                        before: { type: object, additionalProperties: { type: integer } }
+                        after: { type: object, additionalProperties: { type: integer } }
+                  updateDays: { type: array, items: { type: string, format: date } }
+                  sentence: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/gbp/listings:
+    get:
+      tags: [Results]
+      operationId: getGbpListings
+      summary: The Business Profile listings the main Google account manages, and the one this project uses.
+      description: STUDIO_GBP_LOCATION wins; else the one picked; else, when the account has exactly one, it is used and kept.
+      responses:
+        "200":
+          description: Listings.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  listings:
+                    type: array
+                    items:
+                      type: object
+                      properties: { id: { type: string }, title: { type: string }, account: { type: string } }
+                  chosen: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/gbp/listing:
+    post:
+      tags: [Results]
+      operationId: pickGbpListing
+      summary: Pick the listing this project's numbers are read for.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [location]
+              additionalProperties: false
+              properties:
+                location: { type: string, pattern: "^(locations/)?[0-9]{1,30}$" }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema: { type: object, properties: { location: { type: string } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/gbp/applied:
+    post:
+      tags: [Results]
+      operationId: recordGbpApplication
+      summary: Remember (or forget) that the person applied for Google's Basic API Access, so the studio waits for Google instead of offering the form again.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                case: { type: string, pattern: "^[A-Za-z0-9-]{0,40}$", description: "The case id Google showed." }
+                on: { type: string, format: date, description: "The day of the application; today when left out." }
+                remove: { type: boolean }
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applied:
+                    nullable: true
+                    type: object
+                    properties: { on: { type: string, format: date }, case: { type: string } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/shortlinks:
+    get:
+      tags: [Results]
+      operationId: getShortLinks
+      summary: The project's Shlink settings, without the key.
+      responses:
+        "200":
+          description: Settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShortLinks" }
+    post:
+      tags: [Results]
+      operationId: setShortLinks
+      summary: Set the Shlink address and API key, and turn short links on or off. Only the fields sent change; the key is never sent back.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                url: { type: string, description: "https://, or http:// on this computer only." }
+                key: { type: string, maxLength: 200 }
+                on: { type: boolean }
+      responses:
+        "200":
+          description: The new settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShortLinks" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/shortlinks/visits:
+    get:
+      tags: [Results]
+      operationId: getShortLinkVisits
+      summary: Clicks (bots apart) on each short link the studio made, per reel and network, with the first day and week after each post and where the clicks came from (site, country).
+      responses:
+        "200":
+          description: Links and clicks.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        reel: { type: string }
+                        network: { type: string }
+                        short: { type: [string, "null"] }
+                        clicks: { type: integer }
+                        day1: { type: [integer, "null"] }
+                        week1: { type: [integer, "null"] }
+                        from: { type: array, description: "Top referring sites; none = the app sent no referrer (LINE, in-app browsers).", items: { type: object, properties: { name: { type: string }, clicks: { type: integer } } } }
+                        countries: { type: array, items: { type: object, properties: { name: { type: string }, clicks: { type: integer } } } }
+                  byReel: { type: array, items: { type: object, properties: { reel: { type: string }, clicks: { type: integer } } } }
+                  sentence: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/mentions:
+    get:
+      tags: [Research]
+      operationId: getMentions
+      summary: Bluesky posts and YouTube videos by others that name the project, sorted by the writing model (read-only; kept an hour).
+      parameters:
+        - { name: fresh, in: query, schema: { type: string, enum: ["1"] }, description: Read again now. }
+      responses:
+        "200":
+          description: Mentions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  terms: { type: array, items: { type: string } }
+                  days: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        network: { type: string, enum: [bluesky, youtube] }
+                        url: { type: string }
+                        who: { type: [string, "null"] }
+                        at: { type: [string, "null"] }
+                        text: { type: string }
+                        kind: { type: [string, "null"], enum: [praise, question, complaint, visit, mention, null] }
+                        todo: { type: [string, "null"] }
+                  count: { type: object, additionalProperties: { type: integer } }
+                  sorted: { type: boolean, description: False when no writing model answered; the items stay unsorted. }
+                  failed: { type: array, items: { type: string } }
+                  sentence: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/visits/reels:
+    get:
+      tags: [Results]
+      operationId: getVisitsByReel
+      summary: Website visits per posted reel (utm_campaign) and per network (utm_source), from the project's own analytics.
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 365, default: 30 } }
+      responses:
+        "200":
+          description: Reels with visits, posted reels with none, and campaigns that are not a reel.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  source: { type: string }
+                  days: { type: integer }
+                  total: { type: integer }
+                  byNetwork: { type: boolean, description: "True for every source (Umami is read one utm_source at a time, up to 20 networks)." }
+                  reels:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        slug: { type: string }
+                        visits: { type: integer }
+                        keyEvents: { type: integer, description: GA4 only. }
+                        networks: { type: object, additionalProperties: { type: integer } }
+                  none: { type: array, items: { type: string } }
+                  other: { type: array, items: { type: object, additionalProperties: true } }
+                  sentence: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/perf/times:
+    get:
+      tags: [Results]
+      operationId: getPerfTimes
+      summary: When to post, from this project's own readings - each weekday and hour band against the network's median, on the audience's clock.
+      description: >-
+        Weekday and hour come from the post's time in STUDIO_TZ (Settings), else this computer's zone. `best` names a day or
+        an hour band only when it has the finding minimum of posts on each side (`need`) and is probably better than the
+        others; `sentence` says what is missing otherwise. Read-only.
+      parameters:
+        - { $ref: "#/components/parameters/PerfNetwork" }
+      responses:
+        "200":
+          description: Days and hour bands with their effects.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                properties:
+                  network: { type: [string, "null"] }
+                  zone: { type: string }
+                  measured: { type: integer }
+                  need: { type: integer }
+                  metric: { type: string }
+                  days: { type: array, items: { type: object, additionalProperties: true } }
+                  hours: { type: array, items: { type: object, additionalProperties: true } }
+                  best: { type: object, properties: { weekday: { type: string }, hour: { type: string } } }
+                  sentence: { type: string }
         default: { $ref: "#/components/responses/CodedError" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/perf/status:
@@ -5492,6 +6241,90 @@ components:
         image/x-icon: { schema: { type: string, format: binary } }
 
   schemas:
+    RenderEngine:
+      type: object
+      properties:
+        engine: { type: string, enum: [remotion, hyperframes, both] }
+        template: { type: string, description: "The composition folder; empty for the starter." }
+        engines: { type: array, items: { type: string } }
+        hyperframes:
+          type: object
+          properties:
+            installed: { type: string, description: "The installed HyperFrames version, empty when not installed." }
+            template: { type: string }
+            starter: { type: boolean }
+            problem: { type: string, description: "Why the composition folder cannot be used, empty when it can." }
+        applies: { type: string }
+    CloserLook:
+      type: object
+      properties:
+        on: { type: boolean }
+        perRun: { type: integer }
+        model: { type: [string, "null"], description: Your own vision model; null when none is set. }
+        looked: { type: integer }
+        noAnswer: { type: integer }
+        left: { type: integer }
+    ShortLinks:
+      type: object
+      properties:
+        on: { type: boolean }
+        url: { type: string }
+        keySet: { type: boolean }
+        ready: { type: boolean }
+    Tell:
+      type: object
+      description: One sign that a text reads as machine-written (py/studio/tells.py).
+      properties:
+        id: { type: string, description: The pattern id in shared/tells.json, or "own" for a phrase on the project's own list. }
+        group: { type: string, enum: [inflated, sales, staging, vague, residue, rhythm, own] }
+        found: { type: string, description: The words in the text that matched. }
+        why: { type: string }
+        fix: { type: string }
+    VisitsSettings:
+      type: object
+      properties:
+        source: { type: string, enum: [none, umami, plausible, ga4] }
+        url: { type: string }
+        site: { type: string }
+        property: { type: string }
+        keySet: { type: boolean }
+        account: { type: [string, "null"], description: The GA4 service account's e-mail. }
+        sources: { type: array, items: { type: string } }
+        help: { type: object, additionalProperties: { type: string } }
+        defaults: { type: object, additionalProperties: { type: string } }
+    PlanCheckSettings:
+      type: object
+      properties:
+        level: { type: string, enum: [warn, refuse, "off"] }
+        ja_cps: { type: number }
+        latin_cps: { type: number }
+        same_look: { type: number }
+        same_fix: { type: number }
+        even_cv: { type: number }
+        levels: { type: array, items: { type: string } }
+        defaults: { type: object, additionalProperties: true }
+        limits: { type: object, additionalProperties: { type: array, items: { type: number } } }
+    TellSettings:
+      type: object
+      properties:
+        level: { type: string, enum: [warn, strict, "off"] }
+        "off": { type: array, items: { type: string } }
+        extra: { type: array, items: { type: object, properties: { phrase: { type: string }, why: { type: string } } } }
+        levels: { type: array, items: { type: string } }
+        groups: { type: object, additionalProperties: { type: object, properties: { en: { type: string }, ja: { type: string } } } }
+        tells:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              lang: { type: string, enum: [en, ja, any] }
+              group: { type: string }
+              why: { type: string }
+              fix: { type: string }
+              examples: { type: array, items: { type: string } }
+              "on": { type: boolean }
+        source: { type: string }
     Slug:
       type: string
       pattern: "^[a-z0-9-]+$"

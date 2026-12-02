@@ -219,7 +219,9 @@ function palItems() {
     const rec = recent().map((id) => cat.find((c) => c.id === id)).filter(Boolean).map((c) => ({ ...c, group: "recent" }));
     items = [...rec, ...cat.filter((c) => c.group === "act").slice(0, 6), ...cat.filter((c) => c.group === "page"&& c.id.startsWith("p:"))];
   } else {
-    items = cat.map((c) => ({ c, s: palScore(c, toks) + (recent().includes(c.id) ? 2 : 0) })).filter((x) => x.s > 0)
+    // A recent item gets a small lift only when it matches: it once came first for any word ("visits" → Review).
+    const rec = recent();
+    items = cat.map((c) => { const s = palScore(c, toks); return { c, s: s > 0 ? s + (rec.includes(c.id) ? 2 : 0) : s }; }).filter((x) => x.s > 0)
       .sort((a, b) => GROUP_ORDER.indexOf(a.c.group) - GROUP_ORDER.indexOf(b.c.group) || b.s - a.s).map((x) => x.c);
     const groups = {}; items = items.filter((c) => (groups[c.group] = (groups[c.group] || 0) + 1) <= 8);
     // A question leads with the best help article; anything else with the action the sentence asks for.

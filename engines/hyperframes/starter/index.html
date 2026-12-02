@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      Lazycow starter composition for HyperFrames (Settings › Render engine).
+      The studio copies this folder for each render and writes the reel at the lazycow:scene line below:
+        #root                      the reel: data-duration, data-width, data-height, data-aspect (9x16, 4x5, 16x9)
+        .lc-shot > video.clip      each shot, back to back, with its own sound; .lc-shot has data-at, data-sec, data-push
+        .lc-line.lc-hook|line|end  each line on screen, timed; inside: .lc-in > .lc-ja, .lc-en (and .lc-handle on the end)
+      media/ is the studio's public folder (fonts in media/fonts) and gsap/ is GSAP. Copy this folder, change the look,
+      and choose your copy in Settings › Render engine. Keep the lazycow:scene line.
+    -->
+    <script src="gsap/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Shippori Mincho"; src: url("media/fonts/ShipporiMincho-Bold.ttf"); font-weight: 700; }
+      @font-face { font-family: "Cormorant"; src: url("media/fonts/CormorantGaramond-Italic.ttf"); font-style: italic; font-weight: 300 700; }
+      html, body { margin: 0; background: #14160f; }
+      #root { position: relative; overflow: hidden; background: #14160f; }
+      .lc-shot { position: absolute; inset: 0; overflow: hidden; }
+      .lc-shot video { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .lc-line { position: absolute; inset: 0; pointer-events: none;
+        background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,0.5) 100%); }
+      .lc-in { position: absolute; left: 7%; right: 7%; bottom: 12%; color: #faf8f1;
+        text-shadow: 0 2px 22px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.5); }
+      .lc-ja { font-family: "Shippori Mincho", serif; font-weight: 700; font-size: 64px; line-height: 1.35; letter-spacing: 0.04em; }
+      .lc-en { font-family: "Cormorant", serif; font-style: italic; font-weight: 500; font-size: 44px; line-height: 1.2; margin-top: 18px; }
+      .lc-handle { font-family: "Cormorant", serif; font-size: 40px; margin-top: 28px; opacity: 0.85; }
+      /* The opening line stands in a vertical column at the right, as the house kit sets it. */
+      .lc-hook { background: linear-gradient(270deg, rgba(0,0,0,0.38) 0%, rgba(0,0,0,0) 30%); }
+      .lc-hook .lc-in { left: 0; right: 0; top: 0; bottom: 0; }
+      .lc-hook .lc-ja { position: absolute; right: 7%; top: 10%; writing-mode: vertical-rl; font-size: 84px; max-height: 70%; }
+      .lc-hook .lc-en { position: absolute; left: 7%; bottom: 14%; max-width: 70%; margin: 0; }
+      .lc-end { background: rgba(10,12,8,0.55); }
+      .lc-end .lc-in { top: 40%; bottom: auto; text-align: center; }
+      #root[data-aspect="16x9"] .lc-ja { font-size: 56px; }
+      #root[data-aspect="16x9"] .lc-hook .lc-ja { writing-mode: horizontal-tb; }
+      #root[data-aspect="16x9"] .lc-hook .lc-ja { right: auto; left: 7%; top: auto; bottom: 26%; }
+    </style>
+  </head>
+  <body>
+    <!-- lazycow:scene -->
+    <script>
+      // One paused timeline: each shot pushes in a little (its data-push), each line fades in and out.
+      const root = document.getElementById("root");
+      root.style.width = root.dataset.width + "px";
+      root.style.height = root.dataset.height + "px";
+      const tl = gsap.timeline({ paused: true });
+      document.querySelectorAll(".lc-shot").forEach((el) => {
+        const at = +el.dataset.at, sec = +el.dataset.sec, push = +el.dataset.push || 0.04;
+        tl.fromTo(el, { scale: 1 }, { scale: 1 + push, duration: sec, ease: "none" }, at);
+      });
+      document.querySelectorAll(".lc-line").forEach((el) => {
+        const at = +el.dataset.start, sec = +el.dataset.duration, inner = el.querySelector(".lc-in");
+        const fade = Math.min(0.4, sec / 4);
+        tl.fromTo(inner, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: fade, ease: "power2.out" }, at);
+        tl.to(inner, { opacity: 0, duration: Math.min(0.3, sec / 5), ease: "none" }, at + sec - Math.min(0.3, sec / 5));
+      });
+      window.__timelines = window.__timelines || {};
+      window.__timelines.main = tl;
+    </script>
+  </body>
+</html>

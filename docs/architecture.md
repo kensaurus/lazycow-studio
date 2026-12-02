@@ -141,7 +141,7 @@ sequenceDiagram
   P->>UI: Use the new version
   UI->>N: POST /api/versions/use
   N->>J: versions use: render every size, approve, record the time (versionAt)
-  Note over N: server/swap.mjs swaps bookings made before versionAt, at the same time slot
+  Note over N: server/swap.mjs swaps bookings made before versionAt (or wordsAt, soundAt, an explainer's scriptAt), at the same time slot
 ```
 
 Without a reviewer key the candidate is still made and kept for a person to judge (`py/studio/versions.py`).
@@ -233,9 +233,9 @@ So long files do hurt in this code. They are found by a blurred description, giv
 
 - **Sound.** Picking never listens. The clip's own sound is kept and mixed under the music, but whether it is speech, wind or a dog barking plays no part in the choice. Long videos measure wind and turn windy clips down (`quality.py`).
 - **Speech.** Words spoken in a clip are not used for picking. If `faster-whisper` (or `mlx-whisper` on a Mac with Apple silicon) is installed, long videos get subtitles, English by default (`speech.py`). Reels do not use it.
-- **What happens over time.** Each file is described by three still frames, and windows are judged by sharpness and motion. The studio does not know that someone lights a fire at 0:42.
+- **What happens over time.** Each file is described by three still frames, and windows are judged by sharpness and motion. The studio does not know that someone lights a fire at 0:42. With **a closer look** on (`eyes.py`, opt-in, your own vision model only), those three frames get one sentence of what happens, used by search, not by picking.
 - **Who someone is.** It counts faces and scores "a person" with CLIP. It does not recognise anyone.
-- **Text in the picture.** Signs and screens are not read for reels. A document or screenshot scores as filler. Long videos can send signboard pictures to the AI vision model if you added a key (`vlog.place_hints`).
+- **Text in the picture.** Signs and screens are not read for picking. A document or screenshot scores as filler. With **a closer look** on, your own vision model writes down the words it can read, and Library search finds them. Long videos can send signboard pictures to the AI vision model if you added a key (`vlog.place_hints`).
 - **Season and time of day from the picture.** Season comes from the capture month. Night comes from darkness or a "night" tag, dusk from a "sunset" tag. A wrong camera clock gives wrong marks.
 - **A wish to skip one moment.** A veto (Footage, "never auto-pick", `library.veto`) covers the whole file. To use a different moment, trim the shot in the editor.
 
@@ -349,7 +349,7 @@ STUDIO_LLM_API_KEY=                                # only if your server asks fo
 | AI reviewer: hook and look scores, captions over the wrong picture, unapproved claims, fixes | `STUDIO_LLM_VISION_MODEL`, from **still frames**, when there is no OpenRouter key, or when `STUDIO_AI_REVIEW_LOCAL=1` (with a key and without that line, OpenRouter watches the video as before). It sends 12 to 16 frames (the opening, the middle of every shot, evenly spaced moments), 540 px tall, as labelled contact sheets, with the captions and their times, the shot times and the approved facts. The answer has the same shape as the video review, marked `"partial": true, "basis": "frames"`: it hears nothing and sees no motion, so its look score leaves out sound and movement | `review_basis`, `frame_times`, `_review_frames` in `py/studio/ai.py` |
 | fal.ai tools, older paid tagging, gap fill | Unchanged | `py/studio/ai.py`, `tag.py`, `extras.py` |
 
-Calls to your own server are not priced or charged to the AI limits. Replies must be JSON; most servers honour `response_format: json_object`, and the studio also reads JSON wrapped in a sentence or a code fence. A model that answers poorly gives worse suggestions; nothing it writes reaches a reel until a person approves it. The setting lives in `config.own_llm` (`py/studio/config.py`); the `.env` file is read fresh on each call, so a change applies without a restart.
+Calls to your own server are not priced or charged to the AI limits. Replies must be JSON. Each call sends its reply's JSON Schema first (`response_format: json_schema`, `py/studio/schemas.py`): Ollama and LM Studio then constrain the reply to that shape. A server that refuses it (HTTP 400) is asked again with `json_object`, then with no format, and the studio also reads JSON wrapped in a sentence or a code fence. A model that answers poorly gives worse suggestions; nothing it writes reaches a reel until a person approves it. The setting lives in `config.own_llm` (`py/studio/config.py`); the `.env` file is read fresh on each call, so a change applies without a restart.
 
 **Other ways to use your own model:**
 

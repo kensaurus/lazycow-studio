@@ -512,8 +512,11 @@ const REPLACE_API = ["facebook", "youtube", "x", "tiktok"];  // replaced from th
 function staleBooking(p) {
   if (p.status !== "scheduled" || !p.created || p.network === "all") return false;  // queued: the studio sends the newest render
   const r = overview.reels.find((x) => x.slug === p.slug);
-  if (!r?.wordsAt) return false;  // only a reel that got new words after this booking was made
-  return new Date(r.wordsAt).getTime() > new Date(p.created.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(p.created) ? "" : "Z")).getTime() + 60e3;
+  // Only a reel that changed after this booking was made: the same four stamps as the automatic swap (server/swap.mjs
+  // changedAt), so the page and the swap agree on which bookings hold an older version.
+  const changed = Math.max(0, ...["wordsAt", "soundAt", "versionAt", "scriptAt"].map((k) => Date.parse(r?.[k] || "") || 0));
+  if (!changed) return false;
+  return changed > new Date(p.created.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(p.created) ? "" : "Z")).getTime() + 60e3;
 }
 function staleLine(p) {
   if (!staleBooking(p)) return "";

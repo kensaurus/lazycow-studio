@@ -176,13 +176,35 @@ Object.assign(I18N.ja, {
 });
 Object.assign(I18N.en, { "p30_fh.more": "The runway, cameras and where it was filmed" });
 Object.assign(I18N.ja, { "p30_fh.more": "素材の残り・カメラ・撮影場所" });
-/* BL-210 (30 Nov 2026): on a phone the checks and Runs by itself under the schedule fold (1,201 px of a 3,078 px page);
-   a desktop keeps them open. Jump links still reach them: a hash jump opens the fold (p30Open). */
+/* BL-210 (30 Nov 2026): on a phone the checks and Runs by itself under the schedule fold (1,201 px of a 3,078 px page).
+   BL-259 (2 Dec): a desktop folds them too (open, Posting was 2.2 screens; the summary still says how many to look at
+   and What needs you lists them), and it stays open once the person opens it. A jump link opens it (data-wnjump). */
+const P30_OPEN = "lc.posting.checksOpen";
 function p30Fold(inner, n) {
-  const phone = matchMedia("(max-width: 700px)").matches;
-  return `<details class="p30-fold" ${phone ? "" : "open"}><summary>${esc(tr(n ? "p30_ps.look" : "p30_ps.auto", { n }))}</summary>${inner}</details>`;
+  let open = false;
+  // open when the person left it open, or a jump link opened it in this tab (a redraw must not shut it under them)
+  try { open = localStorage.getItem(P30_OPEN) === "1" || sessionStorage.getItem(P30_OPEN) === "1"; } catch { /* private window */ }
+  return `<details class="p30-fold" ${open ? "open" : ""}><summary>${esc(tr(n ? "p30_ps.look" : "p30_ps.auto", { n }))}</summary>${inner}</details>`;
 }
-document.addEventListener("click", (e) => { const a = e.target.closest?.("[data-wnjump]"); if (a) setTimeout(() => document.querySelectorAll(".p30-fold").forEach((d) => { d.open = true; }), 300); });
+document.addEventListener("toggle", (e) => {
+  if (!e.target.matches?.(".p30-fold")) return;
+  try {
+    if (e.target.dataset.jump) { delete e.target.dataset.jump; sessionStorage.setItem(P30_OPEN, "1"); return; }  // a jump link: this tab only
+    localStorage.setItem(P30_OPEN, e.target.open ? "1" : "0");
+    if (!e.target.open) sessionStorage.removeItem(P30_OPEN);
+  } catch { /* private window */ }
+}, true);
+/* A jump link, or a Needs-you "See Posting" (2 Dec: the missed posts' Book again sit in this fold; on Posting already the
+   link changed nothing on screen), opens the fold and brings it into view. */
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.('[data-wnjump], a.wn-fix[href="#/posting"]');
+  if (!a) return;
+  setTimeout(() => {
+    const folds = [...document.querySelectorAll(".p30-fold")];
+    folds.forEach((d) => { if (!d.open) { d.dataset.jump = "1"; d.open = true; } });
+    if (!a.dataset.wnjump) folds[0]?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, 300);
+});
 Object.assign(I18N.en, { "p30_ps.look": "Before these go out: {n} to look at, and Runs by itself", "p30_ps.auto": "Runs by itself" });
 Object.assign(I18N.ja, { "p30_ps.look": "投稿の前に：確認{n}件と自動で動くこと", "p30_ps.auto": "自動で動くこと" });
 Object.assign(I18N.en, { "p30_sc.short": "AI score: not predictive yet",
