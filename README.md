@@ -404,7 +404,7 @@ Lazycow Studio is one of the apps made by [kensaurus](https://kensaur.us/?view=p
 | **[kenji skills](https://kensaur.us/notes/kenji-skills/en/?utm_source=lazycow&utm_medium=readme&utm_campaign=family)** | Step-by-step playbooks that keep AI coding assistants on track, for Claude Code, Cursor and Codex CLI. Free and open source. | [`@kensaurus/skills`](https://www.npmjs.com/package/@kensaurus/skills) · [GitHub](https://github.com/kensaurus/skills) |
 | **[Tsumagoi Work&Camp](https://tsumagoi.kensaur.us/?utm_source=lazycow&utm_medium=readme&utm_campaign=family)** | A 24-hour mountain lounge at 1,444 m in Gunma, run by us. Lazycow was built to post its reels every day. | [Visit](https://tsumagoi.kensaur.us/?utm_source=lazycow&utm_medium=readme&utm_campaign=family) · [How we built it](https://kensaur.us/notes/lazycow-studio/en/?utm_source=lazycow&utm_medium=readme&utm_campaign=family) |
 
-Every app, with the story of why it exists: [kensaur.us](https://kensaur.us/?view=portfolio&utm_source=lazycow&utm_medium=readme&utm_campaign=family) (Solo Boss for one-person companies' books, glot.it for Thai, yen-yen, help her take photo, lets-talk, the wanting mind and more).
+Every app, with the story of why it exists: [kensaur.us](https://kensaur.us/?view=portfolio&utm_source=lazycow&utm_medium=readme&utm_campaign=family) (Solo Boss for one-person companies' books, glot.it for Thai, yen-yen, Cheezu, lets-talk, the wanting mind and more).
 
 ## Licence
 
