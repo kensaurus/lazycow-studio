@@ -6,7 +6,8 @@ OVERVIEW: Reads one JSON request per line on stdin, writes one JSON reply per li
           overview (dashboard), review, audio_list, audio_fetch, autopilot, connections
           (list / connect / disconnect / start + finish a one-click sign-in / setup).
 DEPENDENCIES: studio.library, studio.assemble, studio.projects, studio.reels
-USAGE: started by server/review.mjs as `python -m studio service`
+USAGE: started by server/review.mjs as `python -c "from studio.service import main; main()"`.
+       CLIP loads on the first search that needs it, not before the posts log can be read.
 NOTES: Local only (stdin/stdout of a child process). Each request carries `_rid` (echoed in
        the reply) so a command's own `id` (an asset id) is never overwritten. Errors come
        back as {"error": ..., with file:line}.
@@ -869,9 +870,9 @@ def handle(req: dict) -> object:
 
 
 def main() -> None:
-    from studio.library import _model
-
-    _model()
+    # Ready before CLIP loads. studio.library imports it on the first search that needs the model.
+    # Importing it here exited the process when that import failed, and every read the page makes through this
+    # helper (the posts log, themes, overview, YouTube, connections) then answered 500 (6 Dec 2026).
     sys.stdout.write(json.dumps({"ready": True}) + "\n")
     sys.stdout.flush()
     for line in sys.stdin:

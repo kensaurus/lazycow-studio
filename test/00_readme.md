@@ -13,6 +13,7 @@
 | `product.test.mjs` | Product videos: one preset list (presets file, MCP enum, OpenAPI), each preset inside its store's spec, the `make_product_video` schema (`py/tests/test_product.py`: the kit check, safe download, timeline and file check) |
 | `profiles.test.mjs` | Profile kits |
 | `reels-count.test.mjs` | The Reels tab count leaves "…" when `/api/overview` fails, and shows the number once it arrives |
+| `posting-schedule.test.mjs` | Posting shows booked posts once the posts log arrives, even when YouTube or connections return 500; the helper answers that log before CLIP loads |
 | `ws-version.test.mjs` | The installed `ws` is 8.23.0 or newer |
 
 Run `npm test` (Node) and `cd py && PYTHONPATH=. <venv python> -m pytest -q` (Python). `npx tsc --noEmit -p .` has two known errors (`document.fonts.add` in `src/Story.tsx` and `src/brand.ts`).

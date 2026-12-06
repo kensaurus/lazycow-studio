@@ -1317,10 +1317,13 @@ let helperError = "";
 let helperTail = "";
 const pending = new Map();
 let seq = 0;
+/* studio.service directly, not `python -m studio service`: that runs the whole CLI first, which imports cv2
+   before the service loop, so a failed import killed every read (6 Dec 2026). */
+const HELPER_ARGS = ["-c", "from studio.service import main; main()"];
 function startHelper() {
   if (!existsSync(PY)) { helperState = "down"; helperError = `Python is not set up yet (nothing at ${PY}). Run "npm run setup" once, or double-click Start Lazycow.`; helperReady = Promise.reject(new Error(helperError)); helperReady.catch(() => {}); return; }
   helperState = "starting"; helperTail = "";
-  const proc = spawn(PY, ["-m", "studio", "service"], { cwd: ROOT, env: ENV, windowsHide: true });
+  const proc = spawn(PY, HELPER_ARGS, { cwd: ROOT, env: ENV, windowsHide: true });
   helper = proc;
   helperReady = new Promise((ok, fail) => {
     const rl = createInterface({ input: proc.stdout });
@@ -1374,7 +1377,7 @@ async function ask(req) {
 let worker = null, workerReady = null, workerSeq = 0, workerIdle = null;
 const workerPending = new Map();
 function startWorker() {
-  const proc = spawn(PY, ["-m", "studio", "service"], { cwd: ROOT, env: ENV, windowsHide: true });
+  const proc = spawn(PY, HELPER_ARGS, { cwd: ROOT, env: ENV, windowsHide: true });
   worker = proc;
   let tail = "";
   workerReady = new Promise((ok, fail) => {
