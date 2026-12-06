@@ -16,6 +16,7 @@ Every outside service the studio talks to, why it uses it, and what is worth add
 | fal.ai | Paid AI tools on a reel (slow motion, sharpen, music, voice); the music bed of a long video | API key, priced first, inside the limits | `.env` |
 | Together AI | Nothing yet: Settings checks and saves the key and the Log shows its balance, but no tool calls it | API key | `.env` |
 | Openverse | CC0 and public-domain music | No key, 200 searches a day | — |
+| Mushi Mushi (optional, off by default) | A bug-report button on the studio page: a report carries a screenshot, the console log and the page state to your own Mushi Mushi app, which explains it against this repo | The script tag from Mushi Mushi's Set up page, added to `<head>` only when both settings are set (`server/ui.mjs` `reportButton`) | `MUSHI_PROJECT_ID` and `MUSHI_API_KEY` in `.env` |
 
 ## Why Chrome, not the networks' APIs
 

@@ -2,6 +2,12 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## Unreleased
+
+### Added
+- **Bug-report button (optional):** set `MUSHI_PROJECT_ID` and `MUSHI_API_KEY` in `.env` and the studio page gets a Mushi
+  Mushi report button (screenshot, console log, page state go to your own Mushi Mushi app). Off when either is empty.
+
 ## 0.37.0 (2026-12-02)
 
 ### Added
