@@ -347,6 +347,7 @@ async function boot() {
   if (q.get("connected") || q.get("ytError")) window.history.replaceState(null, "", "/" + location.hash);
 }
 let overview = { reels: [] }, homeFilter = "all", audioLib = [], overviewLoaded = false;
+let overviewFailed = false, overviewError = "";  // a failed /api/overview is not still loading (the Reels count stayed on "…")
 /* "Synced 2 min ago" in the header: when the page last heard from the server, and a button to ask again. */
 let lastSync = 0;
 const jobWaiters = new Map();  // slug → resolve(job) when its job ends (the planner waits on YouTube uploads one by one)
@@ -502,7 +503,24 @@ async function refreshAll() {
   finally { b.classList.remove("spin"); b.disabled = false; }
 }
 async function loadOverview() {
-  overview = await api("/api/overview");
+  let data;
+  try { data = await api("/api/overview"); }
+  catch (err) {
+    // 6 Dec 2026: /api/overview returned 500 with the posting reads, and the Reels tab kept "…" because this count
+    // is written only after a successful read, and a failure was never asked again.
+    if (!overviewLoaded) {
+      overviewFailed = true;
+      overviewError = err && !err.offline && !err.blocked && err.message ? err.message : "";
+      const chip = $("#homeCount");
+      if (chip) { chip.textContent = "!"; chip.title = overviewError || tr("load.retry"); chip.className = "chip warn"; chip.hidden = false; }
+      if (typeof tdNavPaint === "function") tdNavPaint();  // the tab's name still said "…" if the page had painted first
+      if (!loadOverview.again) loadOverview.again = setTimeout(() => { loadOverview.again = 0; loadOverview().catch(() => {}); }, 4000);
+    }
+    throw err;
+  }
+  clearTimeout(loadOverview.again); loadOverview.again = 0;
+  overviewFailed = false; overviewError = "";
+  overview = data;
   // A server from before this change lists footage scans and folder checks as reels: they are not.
   overview.reels = overview.reels.filter((r) => r.rendered || !r.job?.kind || ["build", "remix"].includes(r.job.kind));
   overviewLoaded = true;

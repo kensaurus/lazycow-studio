@@ -33,6 +33,7 @@ function home(fail) {
   const names = Object.keys(env);
   const src = `let yt = {}, postsLog = [], connections = {}, postsHash = "", lastSync = 0, ytVideos = [];
     let postsLoaded = false, postsFailed = false, postsLogIn = false, postsError = "";
+    let overviewFailed = false, overviewError = "";
     ${body("loadPosting")}\n${body("loadingHtml")}
     return { loadPosting, loadingHtml, state: () => ({ postsFailed, postsError }) };`;
   return new Function(...names, src)(...names.map((k) => env[k]));
