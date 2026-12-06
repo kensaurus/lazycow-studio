@@ -31,6 +31,33 @@ export function assemblePage(root) {
   });
 }
 
+const MUSHI_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MUSHI_KEY = /^mushi_[A-Za-z0-9]{16,64}$/;
+
+/**
+ * The optional Mushi Mushi report button (docs/integrations.md): the script tag Mushi's setup page gives, when .env has
+ * both MUSHI_PROJECT_ID and MUSHI_API_KEY. Empty otherwise, so a clone sends nothing anywhere. Both values must be well
+ * formed: they are written into the page, so anything else is refused rather than escaped.
+ */
+export function reportButton(env) {
+  const id = String(env?.MUSHI_PROJECT_ID || "").trim(), key = String(env?.MUSHI_API_KEY || "").trim();
+  if (!MUSHI_ID.test(id) || !MUSHI_KEY.test(key)) return "";
+  return `<script async src="https://cdn.jsdelivr.net/npm/@mushi-mushi/web@1/dist/mushi.loader.global.js" data-project="${id}" data-key="${key}"></script>\n`;
+}
+
+/**
+ * The page with the report button in its head (unchanged when it is off): before </head>, or, as editor.html leaves
+ * the head implicit, right after </title>.
+ */
+export function withReportButton(html, env) {
+  const tag = reportButton(env);
+  if (!tag) return html;
+  const head = html.indexOf("</head>"), title = html.indexOf("</title>");
+  if (head >= 0) return html.slice(0, head) + tag + html.slice(head);
+  if (title >= 0) return html.slice(0, title + 8) + "\n" + tag + html.slice(title + 8);
+  return html;
+}
+
 /** Every file the page is made of: the shell first, then the parts in the order they are included. */
 export function pageFiles(root) {
   return [join(root, "server", "editor.html"), ...includes(root).map((p) => join(root, "server", "ui", p))];
