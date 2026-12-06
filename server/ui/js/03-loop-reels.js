@@ -779,12 +779,27 @@ function postDayLabel(day) {
   const today = wallOf(Date.now()).slice(0, 10), text = new Date(day + "T12:00Z").toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   return day === today ? `${tr("posting.today")} · ${text}` : day === nextDay(today) ? `${tr("posting.tomorrow")} · ${text}` : text;
 }
+/* A hard error from the posts log or the overview: the studio's answer and Try again, with no moving bar and no skeleton.
+   The wait box kept the title "Please wait…" around that answer, so Posting, Home and Reels read as still loading
+   (6 Dec 2026). A studio that is simply away has no answer yet and stays on the wait box. */
+function postsFailHtml(why) {
+  return `<div class="loading-block w9win w9wait w9err" role="alert"><div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${esc(tr("load.postsfail"))}</b></div>
+    <div class="w9waitbody"><span>${esc(tr("load.servererr", { e: why }))}</span><button type="button" class="w9btn" data-loadagain="1">${esc(tr("load.again"))}</button></div></div>`;
+}
+function retryLoad() {
+  const b = document.querySelector("[data-loadagain]");
+  if (b) b.disabled = true;
+  return Promise.all([loadOverview().catch(() => {}), loadPosting().catch(() => {})]).then(() => { if (atHome()) renderHome(true); });
+}
+document.addEventListener("click", (e) => { if (e.target.closest?.("[data-loadagain]")) retryLoad(); });
 function loadingHtml(what) {
   // A 1997 "Please wait" window (16 Nov): the line in a small silver window with a block bar that runs while it waits.
   // A failed overview is not still loading (6 Dec 2026: the Reels tab stayed on "…" after /api/overview returned 500).
-  const failed = postsFailed || overviewFailed, why = postsError || overviewError;
+  const why = postsError || overviewError;
+  if ((postsFailed || overviewFailed) && why) return postsFailHtml(why);
+  const failed = postsFailed || overviewFailed;
   return `<div class="loading-block w9win w9wait" role="status" aria-live="polite"><div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${esc(tr("wait.title"))}</b></div>
-    <div class="w9waitbody"><span class="w9hour" aria-hidden="true">⌛</span><span>${esc(failed ? (why ? tr("load.servererr", { e: why }) : tr("load.retry")) : tr("load.wait", { w: what }))}</span><span class="w9bar sm run"><i></i></span></div></div>
+    <div class="w9waitbody"><span class="w9hour" aria-hidden="true">⌛</span><span>${esc(failed ? tr("load.retry") : tr("load.wait", { w: what }))}</span><span class="w9bar sm run"><i></i></span></div></div>
     <div class="skel"><i></i><i></i><i></i></div>`;
 }
 /* ---------- Runs by itself (GET /api/autopost; py/studio/live.py settings, server/autoplan.mjs rules) ----------

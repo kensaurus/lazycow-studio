@@ -188,6 +188,8 @@
   .loading-block.w9wait { display: inline-grid; padding: 0; gap: 0; min-width: min(440px, 100%); margin: 8px 0 14px; background: #c0c0c0; }
   .w9wait .w9waitbody { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: center; padding: 10px 12px 12px; font-size: 13px; color: #000; }
   .w9wait .w9bar { grid-column: 1 / -1; overflow: hidden; }
+  .w9wait.w9err .w9waitbody { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .w9wait.w9err .w9waitbody .w9btn { justify-self: start; }
   .w9hour { font-size: 20px; line-height: 1; display: inline-block; animation: w9flip 2.4s steps(1) infinite; }
   .w9bar.run i { width: 28%; animation: w9run 1.8s steps(14) infinite; }
   @keyframes w9run { from { transform: translateX(-110%); } to { transform: translateX(370%); } }

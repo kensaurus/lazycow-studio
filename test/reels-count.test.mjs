@@ -43,6 +43,7 @@ function page(api) {
   const src = `let overview = { reels: [] }, overviewLoaded = false, overviewFailed = false, overviewError = "", lastSync = 0, reel = null;
     let postsFailed = false, postsError = "";
     ${body("loadOverview")}
+    ${body("postsFailHtml")}
     ${body("loadingHtml")}
     return { loadOverview, loadingHtml, flags: () => ({ overviewLoaded, overviewFailed, overviewError }) };`;
   return { ...new Function(...names, src)(...names.map((k) => env[k])), chip, timers };
