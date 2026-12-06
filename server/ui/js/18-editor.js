@@ -469,12 +469,15 @@ function nextSlot(hour = 19) {
 /* A failed read keeps what the page already had (a restart must never look like an empty studio), and says so. */
 // postsLogIn: the posting log itself has arrived once (postsLoaded also waits on YouTube and the connections, so a dead
 // YouTube sign-in kept it false). Until then a count of bookings is unknown, never 0 (the Accounts map said "0 booked").
-let postsLoaded = false, postsFailed = false, postsLogIn = false;
+// postsError: what the studio itself answered when a read failed while it was up (a 500 says why; Mushi report
+// e58a6fe2, 6 Dec 2026: Home said "not answering yet" for hours while every read said "Python not found").
+let postsLoaded = false, postsFailed = false, postsLogIn = false, postsError = "";
 async function loadPosting() {
-  let failed = false;
-  const keep = (old) => () => { failed = true; return old; };
+  let failed = false, answered = "";
+  const keep = (old) => (err) => { failed = true; if (err && !err.offline && !err.blocked && err.message) answered ||= err.message; return old; };
   [yt, postsLog, connections] = await Promise.all([api("/api/youtube").catch(keep(yt)), api("/api/posts").then((v) => { postsLogIn = true; return v; }).catch(keep(postsLog)), api("/api/connections").catch(keep(connections))]);
   postsFailed = failed && !postsLoaded;
+  postsError = failed ? answered : "";
   if (!failed) { postsLoaded = true; postsHash = JSON.stringify(postsLog.map((p) => [p.id, p.status, p.at, p.url, p.seen_at])); postNews(postsLog); loadStale(); if (page === "posting") loadAuto(); }
   if (failed) { setTimeout(() => loadPosting(), 4000); if (postsLoaded) toast(`${ico("alert", "sm")} ${tr("load.stale")}`, 4000); }
   lastSync = Date.now(); paintSync();
