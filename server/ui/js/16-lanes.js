@@ -290,6 +290,8 @@ function nodeHtml(n, i) {
     title: n.path || n.name, name: n.name, nums: nums + (n.fresh ? ` <strong>+${n.fresh}</strong>` : ""), after: n.checked ? ago(n.checked) : "" });
 }
 function sourceMap() {
+  // A failed read of the footage folders is the studio's answer, not a list that stays empty (6 Dec 2026).
+  if (foot.src?.answered && !foot.away && !sys.down) return `<div class="smap-wrap" role="status"><p>${ico("alert", "sm")} ${esc(tr("load.servererr", { e: foot.src.answered }))}</p></div>`;
   const m = mapNodes();
   if (!m || !srcKnown()) return `<div class="smap-wrap"><div class="skel skel-line" style="width:40%"></div></div>`;  // no answer: no "0 places" (BL-138)
   loadMapLib();
@@ -503,11 +505,21 @@ function includedHtml(r) {
 }
 async function loadFootage() {
   foot.loading = true;
+  clearTimeout(loadFootage.again); loadFootage.again = 0;
   const filters = { ranch: true, ...(foot.f === "video" || foot.f === "photo" ? { kind: foot.f } : {}), ...(foot.f === "unused" ? { unused: true } : {}), ...(foot.f === "360" ? { is360: true, ranch: false } : {}) };
   foot.loadedKey = JSON.stringify([foot.q, foot.f]);
-  try { const r = await post("/api/library", { query: foot.q, filters, limit: foot.q ? 300 : 5000 }); foot.items = foot.f === "used" ? r.items.filter((i) => i.usedIn.length || i.inVlogs?.length) : foot.f === "new" ? r.items.filter((i) => tdFoot.base != null && i.id > tdFoot.base) : r.items; foot.error = null; foot.itemsOk = true; }
-  // BL-138: no answer is no count ("…" until one comes, footKnown), and a studio that was away is asked again once back.
-  catch (err) { foot.error = err.message; foot.itemsOk = false; if (err.offline) foot.away = true; }
+  try {
+    const r = await post("/api/library", { query: foot.q, filters, limit: foot.q ? 300 : 5000 });
+    foot.items = foot.f === "used" ? r.items.filter((i) => i.usedIn.length || i.inVlogs?.length) : foot.f === "new" ? r.items.filter((i) => tdFoot.base != null && i.id > tdFoot.base) : r.items;
+    foot.error = null; foot.itemsOk = true;
+  } catch (err) {
+    // 6 Dec 2026: /api/library returned 500 and the folder list drew empty, as if no folder had been added.
+    // A 500 while the studio is up keeps its own words (foot.error). Away stays unknown and is asked again once back (BL-138).
+    foot.itemsOk = false;
+    foot.error = err && !err.offline && !err.blocked && err.message ? err.message : "";
+    if (err && err.offline) foot.away = true;
+    else loadFootage.again = setTimeout(() => { loadFootage.again = 0; foot.loadedKey = null; if (page === "footage") loadFootage(); }, 4000);
+  }
   foot.loading = false;
   if (atHome() && page === "footage") renderHome(true);
 }

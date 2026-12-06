@@ -354,7 +354,16 @@ function renderLog() {
 /* Footage: the whole tagged library as a portfolio, what is used and what is not. */
 const foot = { items: [], q: "", f: "all", open: null, loading: false, job: null, g: null, session: null, src: null, picker: null };
 async function loadSources() {
-  try { foot.src = await api("/api/sources"); } catch (err) { foot.src = { sources: [], last: {}, watch: {}, error: err.message }; if (err.offline) foot.away = true; }
+  clearTimeout(loadSources.again); loadSources.again = 0;
+  try { foot.src = await api("/api/sources"); }
+  catch (err) {
+    // 6 Dec 2026: a 500 stored sources as [] and the folder list looked empty. answered is what the studio said;
+    // error stays set either way, so the count is not "0 places" while the studio is away (BL-138).
+    const answered = err && !err.offline && !err.blocked && err.message ? err.message : "";
+    foot.src = { sources: [], last: {}, watch: {}, error: err?.message || answered || "error", answered };
+    if (err && err.offline) foot.away = true;
+    else loadSources.again = setTimeout(() => { loadSources.again = 0; if (page === "footage") loadSources(); }, 4000);
+  }
   if (atHome() && page === "footage") renderHome(true);
 }
 const ago = (iso) => {

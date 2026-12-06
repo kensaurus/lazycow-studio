@@ -74,11 +74,12 @@ test("BL-138: back again, everything that failed is asked again, and a real empt
 
 test("BL-138: every Footage count on screen goes through footKnown / srcKnown", () => {
   const strip = body("footStrip");
-  assert.match(strip, /tab\("lib", "layers", tr\("ly_f\.lib"\), !footKnown\(\) \|\| \(foot\.loading && !foot\.items\.length\) \? "…"/);
+  assert.match(body("footCount"), /!footKnown\(\) \|\| \(foot\.loading && !foot\.items\.length\)\) return "…"/);
+  assert.match(strip, /tab\("lib", "layers", tr\("ly_f\.lib"\), esc\(footCount\(\)\) \+ \(footKnown\(\) \? tdLibNew\(\) : ""\)\)/);
   assert.match(strip, /tab\("add", "plus", tr\("ly_f\.src"\), \(srcKnown\(\) \? esc\(tr\("fs\.placesinfo"/);
   const page = body("renderFootage");
   assert.match(page, /if \(sys\.down\) foot\.away = true;[^\n]*\n  footBack\(\);/, "a page drawn while away is drawn again once back");
-  assert.match(page, /<span class="meta">\$\{!footKnown\(\) \|\| \(foot\.loading && !foot\.items\.length\) \? "…" : tr\("f\.count"/);
+  assert.match(page, /<span class="meta">\$\{esc\(footCount\(\)\)\}/);
   assert.match(body("sourceMap"), /if \(!m \|\| !srcKnown\(\)\) return/);
   assert.match(script, /setInterval\(\(\) => \{ if \(foot\.away && !sys\.down && page === "footage" && atHome\(\)\) renderHome\(true\); \}, 2000\);/);
 });

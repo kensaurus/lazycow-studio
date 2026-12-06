@@ -321,8 +321,9 @@ function footGroupBar() {
     ${foot.place ? `<button class="mp placechip" data-plkey="${esc(foot.place.key)}" aria-pressed="true">${ico("x", "sm")}${esc(tr("pl.chip", { w: foot.place.label }))}</button>` : ""}</span></div>`;
 }
 function footGrid() {
-  if (foot.loading && !foot.items.length) return `<div class="fgrid">${'<div class="skel skel-tile"></div>'.repeat(18)}</div>`;
-  if (foot.error) return `<div class="empty"><b>${ico("alert")} ${esc(foot.error)}</b><button data-foot="${esc(foot.f)}">${ico("refresh", "sm")}${tr("sys.retry")}</button></div>`;
+  if (foot.loading && !foot.items.length && foot.itemsOk !== false) return `<div class="fgrid">${'<div class="skel skel-tile"></div>'.repeat(18)}</div>`;
+  // A failed read is the studio's answer, not "No footage yet" (that line reads as no folders).
+  if (foot.itemsOk === false) return `<div class="empty" role="status"><b>${ico("alert")} ${esc(foot.error && !foot.away && !sys.down ? tr("load.servererr", { e: foot.error }) : tr("load.retry"))}</b><button data-foot="${esc(foot.f)}">${ico("refresh", "sm")}${tr("sys.retry")}</button></div>`;
   const items = (foot.tag ? foot.items.filter((i) => footTags(i).some(([k]) => k === foot.tag)) : foot.items).filter((i) => !foot.place || foot.place.ids.has(i.id));
   if (!items.length) return `<div class="empty mascot">${kenji(foot.q || foot.tag || foot.place ? "worried" : "point")}<b>${tr(foot.q || foot.tag || foot.place ? "f.nomatch" : "f.empty")}</b><span>${tr(foot.q || foot.tag || foot.place ? "f.nomatchhint" : "f.emptyhint")}</span></div>`;
   if (foot.group === "none" || foot.q) {
@@ -354,8 +355,14 @@ const FOOT_TABS = { health: "health", library: "lib", map: "map", sources: "add"
 const footAttention = () => { const h = foot.h; return !!h && !h.loading && !h.error && (h.reelsLeft < 4 || (runwayOf(h)?.days ?? Infinity) < 30); };
 const footTabNow = () => (foot.drawer === "auto" ? (footAttention() ? "health" : "lib") : foot.drawer || "lib");
 /* BL-138: a count shows only once the studio has answered with it. Before that, or while the studio is away (restarting,
-   unreachable), "…" stands in: "0 clips · 0 places · 0 files" read as a lost library. A real empty library still says 0. */
+   unreachable), "…" stands in: "0 clips · 0 places · 0 files" read as a lost library. A real empty library still says 0.
+   A read that failed while the studio was up says what it answered (6 Dec 2026), not "…" and not 0. */
 function footKnown() { return foot.itemsOk === true && !sys.down; }
+function footCount() {
+  if (foot.itemsOk === false && foot.error && !foot.away && !sys.down) return tr("load.servererr", { e: foot.error });
+  if (!footKnown() || (foot.loading && !foot.items.length)) return "…";
+  return tr("f.count", { n: foot.items.length });
+}
 function srcKnown() { return !!foot.src && !foot.src.error && !sys.down; }
 /* Back after being away: what failed is asked again (the counts, the places, the map's clips, Health). */
 function footBack() {
@@ -377,9 +384,9 @@ function footStrip() {
       <b>${ico(icon, "sm")} ${label}</b><span>${info}</span></a>`;
   return `<nav class="footstrip" role="tablist" aria-label="${esc(tr("fs.label"))}">
     ${tab("health", "camera", tr("fs.health"), h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moreest", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() ? "warn" : "")}
-    ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? "…" : esc(tr("f.count", { n: foot.items.length })) + tdLibNew())}
+    ${tab("lib", "layers", tr("ly_f.lib"), esc(footCount()) + (footKnown() ? tdLibNew() : ""))}
     ${tab("map", "grid", tr("fm_m.tab"), fmap.v?.count ? esc(fmSum(fmap.v)) : esc(tr("fm_m.tabinfo")))}
-    ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) })) + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") : "…") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : ""), "addtab " + (d?.open ? "live" : ""))}
+    ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) })) + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") : foot.src?.answered && !foot.away && !sys.down ? esc(tr("load.servererr", { e: foot.src.answered })) : "…") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : ""), "addtab " + (d?.open ? "live" : ""))}
     <span class="grow"></span>
     <button id="srcWatch" title="${esc(tr("src.checknowtip"))}" ${foot.job?.status === "running" ? "disabled" : ""}>${ico("refresh", "sm")}${tr("src.checknow")}</button>
   </nav>`;
@@ -491,7 +498,7 @@ function renderFootage() {
   const it = foot.open ? foot.items.find((i) => i.id === foot.open) : null;
   const tab = footTabNow();
   $("#home").innerHTML = `
-    <div class="pagehead">${crumbs([tr("nav.footage")])}<span class="meta">${!footKnown() || (foot.loading && !foot.items.length) ? "…" : tr("f.count", { n: foot.items.length })}</span><span class="grow"></span>
+    <div class="pagehead">${crumbs([tr("nav.footage")])}<span class="meta">${esc(footCount())}</span><span class="grow"></span>
       <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" data-lyfocus="footq" value="${esc(foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
     ${footStrip()}
     ${tab === "map" ? footMapHtml() : ""}
