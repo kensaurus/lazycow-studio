@@ -50,7 +50,7 @@ import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore,
 import { newestLesson } from "./lessons.mjs";
 import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, QUEUE_DAYS, readDraftsState, writeDraftsState } from "./auto-drafts.mjs";
 import { checkFolder, typedFolder } from "./fspick.mjs";
-import { assemblePage, pageFiles } from "./ui.mjs";
+import { assemblePage, pageFiles, withReportButton } from "./ui.mjs";
 import { firstStartRead } from "./first-start.mjs";
 import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, staleWordsNote, wordsRefusal } from "./trust.mjs";
 
@@ -2571,7 +2571,9 @@ const server = createServer(async (req, res) => {
   if (why) return send(res, 403, { error: "the studio only answers its own page on this machine" });
   try {
     if (req.method === "GET" && url.pathname === "/") {
-      return sendText(res, 200, assemblePage(ROOT), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-studio-build": BUILD });
+      // The optional Mushi Mushi report button (docs/integrations.md): off unless .env names a Mushi app and its key.
+      const mushi = { MUSHI_PROJECT_ID: process.env.MUSHI_PROJECT_ID || FILE_ENV.MUSHI_PROJECT_ID, MUSHI_API_KEY: process.env.MUSHI_API_KEY || FILE_ENV.MUSHI_API_KEY };
+      return sendText(res, 200, withReportButton(assemblePage(ROOT), mushi), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-studio-build": BUILD });
     }
     /* The Lazycow icon set (server/brand): favicons, app icons, the mascot, and the web app manifest. */
     if (req.method === "GET" && (url.pathname === "/favicon.svg" || url.pathname === "/favicon.ico" || url.pathname.startsWith("/brand/"))) {
