@@ -567,8 +567,15 @@ document.addEventListener("click", async (e) => {
 let profilesKit = null, helperView = null;   // helperView: the browser helper, and which sites its window is signed in to
 async function loadAccounts() {
   const [c, k, h] = await Promise.all([api("/api/connections").catch(() => connections), api("/api/profiles").catch(() => null), api("/api/helper").catch(() => null)]);
-  connections = c || {}; profilesKit = k; helperView = h;
+  connections = c || {};
+  // null is "not asked yet", and drawAccounts starts a load when it sees null. A 500 stored back as null asked
+  // /api/profiles and /api/connections again on every paint (6 Dec 2026: both 500, the page never left "counting bookings…").
+  const kitOk = k && typeof k === "object";
+  if (kitOk) profilesKit = k;
+  else if (!profilesKit || typeof profilesKit !== "object") profilesKit = { networks: {} };
+  helperView = h;
   if (atHome() && page === "accounts") renderHome(true);
+  if (!kitOk) setTimeout(() => { if (page === "accounts" && atHome()) loadAccounts(); }, 4000);
 }
 /* Redraws (the page refreshes while it waits on Chrome or a sign-in) keep whatever sections the person opened. */
 const detailKey = (d) => [d.className, d.id, d.closest("article")?.querySelector("b")?.textContent || "", d.querySelector("summary")?.textContent || ""].join("|");
@@ -590,6 +597,10 @@ function renderAccounts() {
    upload it from a reminder), each network the project uses hanging off its way. A network waiting on a step hangs
    on a dashed wire with an amber dot; each one says its next booking and when its sign-in ends. Click a node for the
    details and the way to its card below. Same parts as Footage's source map (mapNode, wireMap, mapDetail). */
+function bookingsWait() {
+  if (postsFailed) return postsError ? tr("load.servererr", { e: postsError }) : tr("load.retry");
+  return tr("am.counting");
+}
 const AM_HOW = { studio: { cls: "k-api", icon: "send", name: "am.api", what: "am.api.d" }, helper: { cls: "k-chrome", icon: "link", name: "am.chrome", what: "am.chrome.d" }, hand: { cls: "k-hand", icon: "download", name: "am.hand", what: "am.hand.d" } };
 const accMap = { node: null, seen: new Set(), shown: null };
 function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
@@ -598,9 +609,10 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const ahead = (n) => postsLog.filter((p) => p.network === n && ["scheduled", "queued", "planned"].includes(p.status) && p.at && new Date(p.at).getTime() > now).sort((a, b) => new Date(a.at) - new Date(b.at));
   const sent = (n) => postsLog.filter((p) => p.network === n && p.status === "posted").length;
   // Seen live 29 Nov: "0 booked" and "nothing booked" on every network while /api/posts had not answered yet (a busy
-  // studio takes seconds) or kept failing. Until the log is in, the counts are unknown and say so.
+  // studio takes seconds). Until the log is in, the counts are unknown. A read that failed is not still counting
+  // (6 Dec 2026: every row stayed on "counting bookings…" after /api/posts, /api/profiles and /api/connections returned 500).
   const known = postsLogIn || postsLog.length > 0;
-  const bookedN = (n) => (known ? tr("am.booked", { n }) : tr("am.counting"));
+  const bookedN = (n) => (known ? tr("am.booked", { n }) : bookingsWait());
   const day = (iso) => new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { month: "short", day: "numeric" });
   const howName = (h) => (h === "helper" && !viaChrome ? "am.helper" : AM_HOW[h].name), howWhat = (h) => (h === "helper" && !viaChrome ? "am.helper.d" : AM_HOW[h].what);
   const netInfo = (n) => {
@@ -615,9 +627,9 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const fresh = (id) => !accMap.seen.has(id);
   const netNode = (o) => (i) => mapNode({ kcls: AM_HOW[o.x.how].cls, logo: netLogo(chOf(o.n)), name: o.name, status: o.status, i, fresh: fresh(o.n), on: accMap.node === o.n, attr: `data-accnode="${esc(o.n)}"`, controls: "amDetail",
     cls: o.x.group === "ready" ? "" : "wire-dash", title: o.name,
-    nums: o.next.length ? `${esc(tr("am.next", { t: whenText(o.next[0].at) }))}` : `<span class="meta">${esc(known ? tr("am.nonext") : tr("am.counting"))}</span>`,
+    nums: o.next.length ? `${esc(tr("am.next", { t: whenText(o.next[0].at) }))}` : `<span class="meta">${esc(known ? tr("am.nonext") : bookingsWait())}</span>`,
     after: o.x.expiring ? "" : o.c?.until ? tr("am.ends", { d: day(o.c.until) }) : o.next.length > 1 ? tr("am.booked", { n: o.next.length }) : "",
-    label: `${o.name}. ${tr(howName(o.x.how))}. ${o.status[1]}. ${o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) + ", " + tr("am.booked", { n: o.next.length }) : known ? tr("am.nonext") : tr("am.counting")}${o.c?.until ? ". " + tr("am.ends", { d: day(o.c.until) }) : ""}` });
+    label: `${o.name}. ${tr(howName(o.x.how))}. ${o.status[1]}. ${o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) + ", " + tr("am.booked", { n: o.next.length }) : known ? tr("am.nonext") : bookingsWait()}${o.c?.until ? ". " + tr("am.ends", { d: day(o.c.until) }) : ""}` });
   const howStatus = (g) => {
     const todo = g.list.filter((o) => o.x.group !== "ready").length;
     if (g.h === "helper" && viaChrome) return chromeOn ? (todo ? ["warn", tr("am.todo", { n: todo })] : ["ok", tr("am.linked")]) : ["bad", tr("am.unlinked")];
@@ -762,7 +774,7 @@ function amcPanel(o, { viaChrome, chromeOn, how, what, sent, day, fresh }) {
     : tr("amc.t.usual", { h: h.usual + tz }) + (h.others.length ? " · " + tr("amc.t.test", { list: h.others.join(", ") }) : "");
   // 5. Its posts: the next one, how many are booked, how many went out.
   const known = postsLogIn || postsLog.length > 0;
-  const posts = !known ? tr("am.counting") : [o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) : tr("am.nonext"), o.next.length ? tr("am.booked", { n: o.next.length }) : "", tr("amc.sent", { n: sent })].filter(Boolean).join(" · ");
+  const posts = !known ? bookingsWait() : [o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) : tr("am.nonext"), o.next.length ? tr("am.booked", { n: o.next.length }) : "", tr("amc.sent", { n: sent })].filter(Boolean).join(" · ");
   // 6. A rehearsal on the sites your Chrome schedules (approved reels only; nothing is posted).
   let tryRow = "";
   if (AMC_SCHED.includes(n) && x.how === "helper") {
