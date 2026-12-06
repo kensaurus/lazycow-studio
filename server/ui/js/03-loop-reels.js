@@ -779,14 +779,28 @@ function postDayLabel(day) {
   const today = wallOf(Date.now()).slice(0, 10), text = new Date(day + "T12:00Z").toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   return day === today ? `${tr("posting.today")} · ${text}` : day === nextDay(today) ? `${tr("posting.tomorrow")} · ${text}` : text;
 }
+/* A hard read (the studio answered 500) is this box: a title, the studio's own words, and Try again.
+   No progress bar and no skeleton rows (6 Dec 2026: Footage › Sources and Posting still looked like "Please wait"). */
+function loadFailHtml(what, why, retry) {
+  return `<div class="empty loadfail" role="alert"><b>${esc(tr("load.couldnt", { w: what }))}</b><span>${esc(why ? tr("load.servererr", { e: why }) : tr("load.retry"))}</span><button type="button" data-loadretry="${esc(retry || "")}">${esc(tr("sys.retry"))}</button></div>`;
+}
 function loadingHtml(what) {
   // A 1997 "Please wait" window (16 Nov): the line in a small silver window with a block bar that runs while it waits.
   // A failed overview is not still loading (6 Dec 2026: the Reels tab stayed on "…" after /api/overview returned 500).
-  const failed = postsFailed || overviewFailed, why = postsError || overviewError;
+  const why = postsError || overviewError;
+  if ((postsFailed && postsError) || (overviewFailed && overviewError)) return loadFailHtml(postsError ? tr("load.posts") : what, why, postsError ? "posts" : "overview");
+  const failed = postsFailed || overviewFailed;
   return `<div class="loading-block w9win w9wait" role="status" aria-live="polite"><div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${esc(tr("wait.title"))}</b></div>
-    <div class="w9waitbody"><span class="w9hour" aria-hidden="true">⌛</span><span>${esc(failed ? (why ? tr("load.servererr", { e: why }) : tr("load.retry")) : tr("load.wait", { w: what }))}</span><span class="w9bar sm run"><i></i></span></div></div>
+    <div class="w9waitbody"><span class="w9hour" aria-hidden="true">⌛</span><span>${esc(failed ? tr("load.retry") : tr("load.wait", { w: what }))}</span><span class="w9bar sm run"><i></i></span></div></div>
     <div class="skel"><i></i><i></i><i></i></div>`;
 }
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-loadretry]"); if (!b) return;
+  const k = b.dataset.loadretry;
+  if (k === "posts" || k === "overview") { if (postsFailed) loadPosting(); if (overviewFailed) loadOverview().catch(() => {}); }
+  else if (k === "sources") loadSources();
+  else if (k === "library") { foot.loadedKey = null; loadFootage(); }
+});
 /* ---------- Runs by itself (GET /api/autopost; py/studio/live.py settings, server/autoplan.mjs rules) ----------
    Every switch the studio uses when nobody is looking, when each part last ran, what it could not do, and the
    posts that need a person: not found after their time, or refused. */
