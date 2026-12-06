@@ -1318,7 +1318,7 @@ let helperTail = "";
 const pending = new Map();
 let seq = 0;
 function startHelper() {
-  if (!existsSync(PY)) { helperState = "down"; helperError = `Python not found at ${PY}`; helperReady = Promise.reject(new Error(helperError)); helperReady.catch(() => {}); return; }
+  if (!existsSync(PY)) { helperState = "down"; helperError = `Python is not set up yet (nothing at ${PY}). Run "npm run setup" once, or double-click Start Lazycow.`; helperReady = Promise.reject(new Error(helperError)); helperReady.catch(() => {}); return; }
   helperState = "starting"; helperTail = "";
   const proc = spawn(PY, ["-m", "studio", "service"], { cwd: ROOT, env: ENV, windowsHide: true });
   helper = proc;
