@@ -24,6 +24,9 @@ const EN = {
   "load.retry": "The studio is not answering yet. Trying again…",
   "load.wait": "Loading {w}…",
   "load.servererr": "The studio answered with a problem: {e}",
+  "load.couldnt": "Couldn't load {w}",
+  "load.posts": "posts",
+  "sys.retry": "Try again",
   "wait.title": "Please wait…",
 };
 const tr = (k, v = {}) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
@@ -43,6 +46,7 @@ function page(api) {
   const src = `let overview = { reels: [] }, overviewLoaded = false, overviewFailed = false, overviewError = "", lastSync = 0, reel = null;
     let postsFailed = false, postsError = "";
     ${body("loadOverview")}
+    ${body("loadFailHtml")}
     ${body("loadingHtml")}
     return { loadOverview, loadingHtml, flags: () => ({ overviewLoaded, overviewFailed, overviewError }) };`;
   return { ...new Function(...names, src)(...names.map((k) => env[k])), chip, timers };

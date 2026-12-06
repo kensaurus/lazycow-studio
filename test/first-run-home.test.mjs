@@ -74,7 +74,7 @@ test("BL-138: back again, everything that failed is asked again, and a real empt
 
 test("BL-138: every Footage count on screen goes through footKnown / srcKnown", () => {
   const strip = body("footStrip");
-  assert.match(strip, /tab\("lib", "layers", tr\("ly_f\.lib"\), !footKnown\(\) \|\| \(foot\.loading && !foot\.items\.length\) \? "…"/);
+  assert.match(strip, /tab\("lib", "layers", tr\("ly_f\.lib"\), !footKnown\(\) \|\| \(foot\.loading && !foot\.items\.length\) \? \(footHard\(\) \? esc\(tr\("load\.short"\)\) : "…"\)/);
   assert.match(strip, /tab\("add", "plus", tr\("ly_f\.src"\), \(srcKnown\(\) \? esc\(tr\("fs\.placesinfo"/);
   const page = body("renderFootage");
   assert.match(page, /if \(sys\.down\) foot\.away = true;[^\n]*\n  footBack\(\);/, "a page drawn while away is drawn again once back");
@@ -87,13 +87,13 @@ test("BL-138: every Footage count on screen goes through footKnown / srcKnown", 
 function addModel({ g = { connected: false, app: true }, sources = [], drop = {}, form = {}, addMore = "", otherOpen = false, phone = false, mapSaved = "" } = {}) {
   const foot = { g, src: { sources }, addMore, otherOpen, session: null };
   const env = {
-    foot, collect: { drop, form }, tr: (k) => k, trR: (k) => k, esc: (s) => String(s), ico: () => "", gpConnectHref: () => "#g",
+    foot, sys: { down: false }, collect: { drop, form }, tr: (k) => k, trR: (k) => k, esc: (s) => String(s), ico: () => "", gpConnectHref: () => "#g",
     AH_KIND: { cloud: { cls: "k-cloud", icon: "" }, people: { cls: "k-people", icon: "" }, pc: { cls: "k-pc", icon: "" } },
     srcKind: (x) => [x.kind], collectBody: () => "<COLLECT>", sourceMap: () => "<MAP>",
     lsGet: (k, d) => (k === "lc.ah.map" && mapSaved) || d, matchMedia: (q) => ({ matches: phone && q === "(max-width: 640px)" }),
   };
   const names = Object.keys(env);
-  const fns = new Function(...names, `${body("addCard")}\n${body("addDropHtml")}\n${body("addUsed")}\n${body("addMapOpen")}\n${body("addHub")}\nreturn { addHub };`)(...names.map((k) => env[k]));
+  const fns = new Function(...names, `${body("srcHard")}\n${body("loadFailHtml")}\n${body("addCard")}\n${body("addDropHtml")}\n${body("addUsed")}\n${body("addMapOpen")}\n${body("addHub")}\nreturn { addHub };`)(...names.map((k) => env[k]));
   const html = fns.addHub();
   const at = html.indexOf('<details class="ah-other"');
   return { html, top: html.slice(0, at), fold: html.slice(at), foot };

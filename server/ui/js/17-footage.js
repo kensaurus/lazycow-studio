@@ -321,6 +321,7 @@ function footGroupBar() {
     ${foot.place ? `<button class="mp placechip" data-plkey="${esc(foot.place.key)}" aria-pressed="true">${ico("x", "sm")}${esc(tr("pl.chip", { w: foot.place.label }))}</button>` : ""}</span></div>`;
 }
 function footGrid() {
+  if (footHard()) return loadFailHtml(tr("load.footage"), foot.error, "library");
   if (foot.loading && !foot.items.length) return `<div class="fgrid">${'<div class="skel skel-tile"></div>'.repeat(18)}</div>`;
   if (foot.error) return `<div class="empty"><b>${ico("alert")} ${esc(foot.error)}</b><button data-foot="${esc(foot.f)}">${ico("refresh", "sm")}${tr("sys.retry")}</button></div>`;
   const items = (foot.tag ? foot.items.filter((i) => footTags(i).some(([k]) => k === foot.tag)) : foot.items).filter((i) => !foot.place || foot.place.ids.has(i.id));
@@ -357,6 +358,9 @@ const footTabNow = () => (foot.drawer === "auto" ? (footAttention() ? "health" :
    unreachable), "…" stands in: "0 clips · 0 places · 0 files" read as a lost library. A real empty library still says 0. */
 function footKnown() { return foot.itemsOk === true && !sys.down; }
 function srcKnown() { return !!foot.src && !foot.src.error && !sys.down; }
+/* A 500 while the studio is up. Away stays unknown, so the counts stay "…" (BL-138). */
+function footHard() { return !!(foot.error && foot.itemsOk === false && !foot.away && !sys.down); }
+function srcHard() { return !!(foot.src?.error && !foot.away && !sys.down); }
 /* Back after being away: what failed is asked again (the counts, the places, the map's clips, Health). */
 function footBack() {
   if (!foot.away || sys.down) return false;
@@ -377,9 +381,9 @@ function footStrip() {
       <b>${ico(icon, "sm")} ${label}</b><span>${info}</span></a>`;
   return `<nav class="footstrip" role="tablist" aria-label="${esc(tr("fs.label"))}">
     ${tab("health", "camera", tr("fs.health"), h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moreest", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() ? "warn" : "")}
-    ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? "…" : esc(tr("f.count", { n: foot.items.length })) + tdLibNew())}
+    ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? (footHard() ? esc(tr("load.short")) : "…") : esc(tr("f.count", { n: foot.items.length })) + tdLibNew())}
     ${tab("map", "grid", tr("fm_m.tab"), fmap.v?.count ? esc(fmSum(fmap.v)) : esc(tr("fm_m.tabinfo")))}
-    ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) })) + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") : "…") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : ""), "addtab " + (d?.open ? "live" : ""))}
+    ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) })) + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "") : srcHard() ? esc(tr("load.short")) : "…" + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "")), "addtab " + (d?.open ? "live" : ""))}
     <span class="grow"></span>
     <button id="srcWatch" title="${esc(tr("src.checknowtip"))}" ${foot.job?.status === "running" ? "disabled" : ""}>${ico("refresh", "sm")}${tr("src.checknow")}</button>
   </nav>`;
@@ -441,6 +445,8 @@ document.addEventListener("toggle", (e) => {
   if (e.target.open) renderHome(true);
 }, true);
 function addHub() {
+  // Do not offer "Add footage" while the folder list itself cannot be read (6 Dec 2026).
+  if (srcHard()) return loadFailHtml(tr("load.footage"), foot.src.error, "sources");
   const g = foot.g || {}, d = collect?.drop, f = collect?.form, used = addUsed();
   const gp = !g.connected ? `<a class="btn" href="${gpConnectHref(g)}">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : "f.gconnect")}</a>`
     : `<button type="button" data-gpadd="1" ${foot.session ? "disabled" : ""}>${ico("image", "sm")}${tr("f.gphotos")}</button>`;
@@ -496,7 +502,7 @@ function renderFootage() {
     ${footStrip()}
     ${tab === "map" ? footMapHtml() : ""}
     ${tab === "add" ? addHub() : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
-    ${foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : foot.job.label || "")}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : ""}
+    ${srcHard() ? "" : (foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : foot.job.label || "")}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : "")}
     ${foot.session ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${tr("f.gwait")} <span class="meta">${trA("f.gpick")}</span> <a href="${escUrl(foot.session.pickerUri)}" target="_blank" rel="noopener">Google Photos ↗</a></div>` : ""}
     ${tab === "lib" ? `<div class="seg">${segs.map(([k, label]) => `<button class="${foot.f === k ? "on" : ""}" data-foot="${k}">${tr(label)}</button>`).join("")}</div>
     ${footGroupBar()}
