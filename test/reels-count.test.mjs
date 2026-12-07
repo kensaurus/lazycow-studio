@@ -36,7 +36,7 @@ function page(api) {
   const chip = { textContent: "…", title: "", className: "chip", hidden: false };
   const timers = [];
   const env = {
-    api, tr, esc, $: (s) => (s === "#homeCount" ? chip : null),
+    api, tr, esc, ico: () => "", $: (s) => (s === "#homeCount" ? chip : null),
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {},
     paintSync: () => {}, paintStatus: () => {}, needsReview: () => [], tdNavPaint: () => {}, setTitle: () => {},
