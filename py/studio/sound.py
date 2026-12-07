@@ -448,7 +448,10 @@ def choose_music(reel: dict, seconds: float) -> dict | None:
         if not hit:
             return None
         start = choice.get("start")
-        return {**hit, "start": float(lead_in(hit) if start is None else start), "volume": float(choice.get("volume", 1.0))}
+        from studio.premise import UNDER_VOLUME
+
+        under = reel.get("sound") == "under" and "volume" not in choice
+        return {**hit, "start": float(lead_in(hit) if start is None else start), "volume": UNDER_VOLUME if under else float(choice.get("volume", 1.0))}
     if not tracks:
         return None
     # A reel rendered before keeps its track on a new render (the ledger moves as other reels are made); "redraw" asks
@@ -461,7 +464,10 @@ def choose_music(reel: dict, seconds: float) -> dict | None:
     if kept and ledger().exposure("music", kept["id"], without=slug) >= WORN_MUSIC:
         kept = None  # worn: the track plays in that many other reels seen around now, so this render draws another
     pick = kept or draw_track(reel, seconds, tracks)
-    return {**pick, "start": lead_in(pick), "volume": 1.0}
+    # A reel whose sound is its clips' own with the track far under it (studio.premise "under")
+    from studio.premise import UNDER_VOLUME
+
+    return {**pick, "start": lead_in(pick), "volume": UNDER_VOLUME if reel.get("sound") == "under" else 1.0}
 
 
 MOOD_FIT, OTHER_FIT, MUSIC_TAU = 1.0, 0.75, 0.12

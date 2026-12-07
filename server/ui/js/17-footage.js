@@ -528,6 +528,7 @@ let footTimer = null, logTimer = null;
 document.addEventListener("change", (e) => {
   if (e.target.name === "autoCut") { autoCut = e.target.value; return renderHome(true); }
   if (e.target.id === "autoVary") { autoVary = e.target.checked; return; }
+  if (e.target.id === "autoMix") { autoMix = e.target.checked; return renderHome(true); }
   if (e.target.id !== "footGroup") return;
   foot.group = e.target.value; foot.more.clear(); foot.openG.clear(); foot.closedG.clear();
   try { localStorage.setItem("studio.footGroup", foot.group); } catch { /* private window: no memory, still works */ }
@@ -728,7 +729,9 @@ async function otherOpening(slug) {
 let autoChain = Promise.resolve(), autoWaiting = 0;
 function autopilot(list) {
   const pre = window.makerPreset, preset = pre && (pre.look || pre.style || pre.recipe) ? { look: pre.look, style: pre.style, recipe: pre.recipe, mode: pre.mode } : undefined;
-  const opts = { since: new Date(Date.now() - autoDays * 864e5).toISOString().slice(0, 10), faces: autoFaces, cut: autoCut, vary: autoVary, learned: lpaLearnedNow(), preset };
+  const opts = { since: new Date(Date.now() - autoDays * 864e5).toISOString().slice(0, 10), faces: autoFaces, cut: autoCut, vary: autoVary, learned: lpaLearnedNow(), preset,
+    // what kind of reel each one is (py/studio/premise.py): drawn per reel, the kinds seen least lately first
+    ...(autoMix ? { format: pre?.recipe ? undefined : "auto", sound: "auto", text: "auto" } : {}) };
   if (pre) window.makerPreset = null;  // used once: this batch is made like the suggestion
   autoWaiting++; renderHome(true);
   autoChain = autoChain.then(() => runAutopilot(list, opts)).finally(() => { autoWaiting--; renderHome(true); });
@@ -742,10 +745,10 @@ function makeWhy(line) {
   const few = /^only (\d+) usable assets? for this theme$/.exec(m[2]);
   return few ? tr("mk.fewclips", { t: themeTitle(m[1]), n: few[1] }) : `${themeTitle(m[1])}: ${m[2]}`;
 }
-async function runAutopilot(list, { since, faces, cut, vary, learned, preset }) {
+async function runAutopilot(list, { since, faces, cut, vary, learned, preset, format, sound, text }) {
   toast(`${ico("clapper", "sm")} ${esc(tr("mk.picking", { n: list.length }))}`, 5000);
   try {
-    const res = await post("/api/autopilot", { themes: list, since, faces, cut, vary, learned, preset });  // learned undefined: the setting decides
+    const res = await post("/api/autopilot", { themes: list, since, faces, cut, vary, learned, preset, format, sound, text });  // learned undefined: the setting decides
     // Nothing made (no usable footage for the theme, ...): say why, never "Queued ." for an empty list.
     const why = (res.failed || []).map(makeWhy).join(" ");
     // BL-145: a theme that found too few clips stays said under Make, with one press to an "Any place" story (the toast

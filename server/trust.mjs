@@ -308,6 +308,25 @@ export function wordsRefusal(review, stamp, checked = false, searched = false) {
 }
 
 /**
+ * Whether a reel's AI review should run again after a new render (7 Dec 2026: new words drawn for fire-1207-2 and
+ * re-rendered kept the review of the old words, and Approve let the unchecked words through, since a review of an
+ * earlier render does not hold approval). True when the review is of another render (its stamp) and either it found
+ * words over the wrong picture or the words on screen are no longer the ones it read (`words`, py/studio/ai.py
+ * words_key). A sound-only re-render with the same words and a clean review is not reviewed (and paid for) again.
+ */
+export function reviewIsStale(review, stamp, wordsKey = "") {
+  if (!review || !stamp || !review.stamp || review.stamp === stamp) return false;
+  const found = Array.isArray(review.mismatches) && review.mismatches.length > 0;
+  return found || Boolean(review.words && wordsKey && review.words !== wordsKey);
+}
+
+/** The words_key of py/studio/ai.py for a project: sha1 of its headline and lines (Japanese), 12 hex characters. */
+export function wordsKeyOf(project, sha1) {
+  const text = (project?.beats || []).filter((b) => b && (b.kind === "hook" || b.kind === "line")).map((b) => b.ja || "").join(String.fromCharCode(10));
+  return sha1(text).slice(0, 12);
+}
+
+/**
  * The same finding from a review of an earlier render (2 Dec 2026: blurring faces re-rendered lookup-1129-take, and its
  * "bring a torch" over indoor cooking stopped showing anywhere). It does not hold approval (the reel may have changed);
  * Review shows it as worth a look. Returns null, or one plain sentence.

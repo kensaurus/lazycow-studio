@@ -56,9 +56,11 @@ def _topic(theme: dict) -> str:
 
 
 def plan(theme: dict, shots: list[dict], used: set[str], rng: random.Random, allow_faces: bool = False,
-         end_at: float | None = None) -> list[dict]:
+         end_at: float | None = None,
+         kinds: tuple[str, ...] = KINDS) -> list[dict]:
     """Up to two V2 layers for a new reel. `shots` are the chosen main shots (src, sec), `used` the file names
-    already in the reel (lower case). Returns [] when nothing fits; a reel without layers is still a good reel."""
+    already in the reel (lower case). Returns [] when nothing fits; a reel without layers is still a good reel.
+    kinds: what a layer may be (words that stay on screen leave no room for an inset: cutaways only)."""
     from studio.assemble import JUNK_MAX, _src
     from studio.library import items
 
@@ -77,7 +79,7 @@ def plan(theme: dict, shots: list[dict], used: set[str], rng: random.Random, all
     for i in bases:
         if len(out) >= n:
             break
-        kind = rng.choice(KINDS)
+        kind = rng.choice(kinds)
         sec = 1.0 if kind == "cutaway" else min(2.0, round((total - starts[i] - 1.0) / GRID) * GRID)
         at = starts[i] + GRID  # the base shot shows first, then the layer comes in, then the base returns
         if kind == "cutaway" and shots[i]["sec"] < sec + 1.0:

@@ -293,3 +293,19 @@ test("a review of an earlier render still shows its finding as worth a look, wit
   assert.equal(staleWordsNote({ stamp: "1-1", mismatches: [] }, "2-2"), null);
   assert.equal(staleWordsNote(review, ""), null, "no render to compare");
 });
+
+test("a new render with other words, or after findings, is reviewed again; a sound-only re-render is not (7 Dec)", async () => {
+  const { reviewIsStale, wordsKeyOf } = await import("../server/trust.mjs");
+  const { createHash } = await import("node:crypto");
+  const sha1 = (t) => createHash("sha1").update(t, "utf8").digest("hex");
+  const project = { beats: [{ kind: "hook", ja: "朝の\nコーヒー。" }, { kind: "line", ja: "窓ぎわの席。" }, { kind: "end", ja: "Cafe Kumo" }] };
+  const key = wordsKeyOf(project, sha1);
+  assert.equal(key, sha1("朝の\nコーヒー。\n窓ぎわの席。").slice(0, 12), "headline and lines, joined by line breaks; the end card is left out");
+  assert.equal(reviewIsStale({ stamp: "1-1", words: key, mismatches: [] }, "2-2", key), false, "same words, clean review: no new review");
+  assert.equal(reviewIsStale({ stamp: "1-1", words: "aaaaaaaaaaaa", mismatches: [] }, "2-2", key), true, "other words on screen");
+  assert.equal(reviewIsStale({ stamp: "1-1", mismatches: [{ line: "x" }] }, "2-2", key), true, "findings of an earlier render");
+  assert.equal(reviewIsStale({ stamp: "1-1", mismatches: [] }, "2-2", key), false, "an old review without a words key and no findings");
+  assert.equal(reviewIsStale({ stamp: "2-2", words: "aaaaaaaaaaaa", mismatches: [{ line: "x" }] }, "2-2", key), false, "the same render");
+  assert.equal(reviewIsStale(null, "2-2", key), false, "no review: the queue's own rule");
+  assert.equal(reviewIsStale({ stamp: "1-1", mismatches: [{}] }, "", key), false, "no render yet");
+});

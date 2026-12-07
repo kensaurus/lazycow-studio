@@ -57,6 +57,14 @@ async function loadWords() {
   try { wordsView = await api("/api/words"); } catch (e) { wordsView = { error: e.message }; } finally { wordsLoading = false; }
   if (page === "words") renderHome(true);
 }
+/* 7 Dec 2026: how deep the bank is per topic (py/studio/wording.py depth): the thin and worn topics, five at most. */
+function wDepth(depth) {
+  if (!Array.isArray(depth)) return "";
+  const thin = depth.filter((d) => d.thin).slice(0, 5);
+  return `<div class="wdepth" data-wdepth="1"><h4>${esc(tr("w_d.h"))}</h4><p class="meta">${esc(tr("w_d.hint"))}</p>${thin.length
+    ? `<ul>${thin.map((d) => `<li>${esc(tr("w_d.row", { t: tr(`w_d.t.${d.topic}`), h: d.hooks, l: d.lines, p: d.perLine }))}</li>`).join("")}</ul>`
+    : `<p class="meta">${esc(tr("w_d.none"))}</p>`}</div>`;
+}
 function renderWords() {
   const head = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/"], [tr("nav.words")])}</div>`;
   if (!wordsView) { loadWords(); $("#home").innerHTML = head + `<p class="note">${ico("hourglass", "sm")} ${tr("w.loading")}</p>`; return; }
@@ -80,6 +88,7 @@ function renderWords() {
   const tabs = `<nav class="tabs posttabs ly-tabs" role="tablist" aria-label="${esc(tr("nav.words"))}">${W_TABS.map((t) => `<a role="tab" href="#/words/${t}" aria-selected="${wTab === t}" class="${wTab === t ? "on" : ""}">${esc(tr("ly_w.t." + t))}<span class="ly-n${tabWarn[t] ? " warn" : ""}">${tabN[t]}</span></a>`).join("")}</nav>`;
   const growHtml = `<section class="panel"><div class="row"><h3>${ico("type")} ${tr("w.grow")}</h3></div>
       <p class="note">${tr("w.growhint")}</p>
+      ${wDepth(W.depth)}
       ${ap.hook + ap.line ? "" : `<p class="note warnline">${ico("info", "sm")} ${tr("w.needfirst")}</p>`}
       <div class="row"><button class="${ap.hook + ap.line ? "primary" : ""}" data-wsug="1" ${wordsBusy || !(ap.hook + ap.line) ? "disabled" : ""} data-kind="ai">${ico("type", "sm")}${wordsBusy === "suggest" ? tr("w.thinking") : tr("w.suggest")}</button><button class="${ap.hook + ap.line ? "" : "primary"}" data-waddopen="1" data-kind="do">${ico("plus", "sm")}${tr("w.add")}</button></div>
       ${wordsAdd ? `<form class="wadd" data-waddform="1"><label>${tr("w.kind")} <select name="kind"><option value="hook">${tr("w.hook")}</option><option value="line" selected>${tr("w.line")}</option></select></label>
@@ -407,6 +416,10 @@ Object.assign(I18N.en, {
   "td_rv.sum": "Why reels were rejected (30 days)", "td_rv.sumnone": "No reel rejected in the last 30 days.",
   "td_rv.auto": "made by itself", "td_rv.autotip": "The studio made this reel by itself from new footage.",
   "td_rv.whyh": "Why this look", "td_rv.random": "The look was drawn at random.",
+  "w_d.h": "Where the reels repeat themselves", "w_d.hint": "Topics whose approved lines are few, or each used many times. Suggest lines aims at these first.", "w_d.row": "{t}: {h} headlines, {l} lines, each used {p}× on average", "w_d.none": "Every topic has enough lines.",
+  "w_d.t.work": "work", "w_d.t.view": "the view", "w_d.t.fire": "fire and food", "w_d.t.car": "the car", "w_d.t.field": "the field", "w_d.t.warm": "warmth", "w_d.t.night": "night", "w_d.t.loud": "noise", "w_d.t.people": "people", "w_d.t.autumn": "autumn", "w_d.t.sleep": "sleep",
+  "td_kind.h": "Kind of reel", "td_kind.fb": "the footage could not carry: {p} (set back to the plain one)", "td_kind.left": "{n} line place(s) left empty: no approved line suits those shots",
+  "td_kind.p.format": "format", "td_kind.p.sound": "sound", "td_kind.p.cut": "cut", "td_kind.p.text": "text",
   "td_cut.h": "How it is cut", "td_cut.calm": "Calm", "td_cut.steady": "Steady", "td_cut.lively": "Lively",
   "td_cut.build": "shots get shorter", "td_cut.settle": "quick cuts, then longer shots", "td_cut.pulse": "short and long shots in turn", "td_cut.even": "an even pace",
   "td_cut.t.reverse": "a reversed shot", "td_cut.t.slow": "a slow-motion shot", "td_cut.t.fast": "a sped-up shot", "td_cut.t.punch": "a push-in shot",
@@ -426,6 +439,10 @@ Object.assign(I18N.ja, {
   "td_rv.sum": "却下した理由（30日）", "td_rv.sumnone": "この30日に却下したリールはありません。",
   "td_rv.auto": "自動で作成", "td_rv.autotip": "新しい素材から、スタジオが自動で作ったリールです。",
   "td_rv.whyh": "この見た目の理由", "td_rv.random": "見た目はランダムに選ばれました。",
+  "w_d.h": "リールが同じ言葉をくり返している話題", "w_d.hint": "承認済みの文が少ない、または一文あたりの使用回数が多い話題です。「文を提案」はまずここを狙います。", "w_d.row": "{t}：見出し{h}・文{l}、平均{p}回ずつ使用", "w_d.none": "どの話題も文が足りています。",
+  "w_d.t.work": "仕事", "w_d.t.view": "景色", "w_d.t.fire": "火と食事", "w_d.t.car": "車", "w_d.t.field": "フィールド", "w_d.t.warm": "暖かさ", "w_d.t.night": "夜", "w_d.t.loud": "音", "w_d.t.people": "人", "w_d.t.autumn": "秋", "w_d.t.sleep": "眠り",
+  "td_kind.h": "リールの種類", "td_kind.fb": "素材に合わず通常に戻した部分：{p}", "td_kind.left": "合う承認済みの文がなく、{n}か所のテロップを空けました",
+  "td_kind.p.format": "形式", "td_kind.p.sound": "音", "td_kind.p.cut": "尺", "td_kind.p.text": "文字",
   "td_cut.h": "編集のしかた", "td_cut.calm": "ゆったり", "td_cut.steady": "ふつうのテンポ", "td_cut.lively": "テンポよく",
   "td_cut.build": "だんだん短いカットに", "td_cut.settle": "速いカットから長いカットへ", "td_cut.pulse": "短いカットと長いカットを交互に", "td_cut.even": "一定のテンポ",
   "td_cut.t.reverse": "逆再生1カット", "td_cut.t.slow": "スローモーション1カット", "td_cut.t.fast": "早送り1カット", "td_cut.t.punch": "ズームイン1カット",
@@ -455,9 +472,18 @@ function tdCut(made) {
     ...Object.entries(n).map(([t, k]) => tr(`td_cut.t.${t}${k > 1 ? "s" : ""}`, { n: k })),
     c.moments ? tr("td_cut.moments", { n: c.moments }) : ""].filter(Boolean).join(" · ");
 }
+/* 7 Dec 2026: what kind of reel it was drawn as (py/studio/premise.py), what its footage could not carry, and line
+   places left empty because no approved line suited the shots under them. */
+function tdKind(made) {
+  const k = made?.kind; if (!k && !made?.leftOut) return "";
+  const parts = (k?.fellBack || []).map((p) => tr(`td_kind.p.${p}`)).join(lang === "ja" ? "・" : ", ");
+  return [k ? (lang === "ja" ? k.wordsJa || k.words : k.words) : "", parts ? tr("td_kind.fb", { p: parts }) : "",
+    made.leftOut ? tr("td_kind.left", { n: made.leftOut }) : ""].filter(Boolean).join(" · ");
+}
 function tdWhyChip(slug) {
-  const made = tdMade(slug), w = tdWhy(made), cut = tdCut(made);
+  const made = tdMade(slug), w = tdWhy(made), cut = tdCut(made), kind = tdKind(made);
   return (w ? `<p class="td-why">${ico("flow", "sm")}<b>${esc(tr("td_rv.whyh"))}</b><span>${esc(w)}</span></p>` : "")
+    + (kind ? `<p class="td-why" data-tdkind="1" title="${esc((made.kind?.fellBackWhy || []).join(" · "))}">${ico("layers", "sm")}<b>${esc(tr("td_kind.h"))}</b><span>${esc(kind)}</span></p>` : "")
     + (cut ? `<p class="td-why" data-tdcut="1">${ico("film", "sm")}<b>${esc(tr("td_cut.h"))}</b><span>${esc(cut)}</span></p>` : "");
 }
 const tdAutoTag = (r) => r?.made?.by === "auto" ? `<span class="tag td-auto" title="${esc(tr("td_rv.autotip"))}">${ico("loop", "sm")}${esc(tr("td_rv.auto"))}</span>` : "";

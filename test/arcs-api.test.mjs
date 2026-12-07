@@ -33,5 +33,5 @@ test("mood and arc names match across the MCP tool, the route, the API docs and 
 test("the MCP tool passes mood, arc and treatments on to POST /api/autopilot", () => {
   const mcp = read("server/mcp.mjs");
   assert.match(mcp, /const shape = \{ \.\.\.\(a\.mood \? \{ mood: a\.mood \} : \{\}\), \.\.\.\(a\.arc \? \{ arc: a\.arc \} : \{\}\), \.\.\.\(a\.treatments === false \? \{ treatments: false \} : \{\}\) \};/);
-  assert.match(mcp, /"\/api\/autopilot", \{[^}]*\.\.\.preset, \.\.\.shape \}/);
+  assert.match(mcp, /"\/api\/autopilot", \{[^}]*\.\.\.preset, \.\.\.shape, \.\.\.kind \}/);  // kind: format, sound, text (7 Dec 2026)
 });
