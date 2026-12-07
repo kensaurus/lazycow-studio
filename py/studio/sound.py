@@ -264,7 +264,48 @@ def track_beats(path: str) -> list[float]:
     return times
 
 
-def fit_cuts(beats: list[float], n: int, grid: float = 0.5, rng=None) -> list[float] | None:
+def track_energy(path: str) -> dict:
+    """{"energy": loudness at each beat (0..1, the track's own range), "downbeats": the beats that start a bar}.
+    The bar's first beat is the phase of four whose beats are loudest on average (librosa has no downbeat tracker; a
+    bar of four is the common case). Cached in the licence sidecar next to the beats; {} when the track has no pulse."""
+    beats = track_beats(path)
+    if len(beats) < 8:
+        return {}
+    side = _sidecar(Path(path))
+    meta = json.loads(side.read_text(encoding="utf-8")) if side.exists() else {}
+    if isinstance(meta.get("energy"), list) and len(meta["energy"]) == len(beats) and "downbeats" in meta:
+        return {"energy": [float(e) for e in meta["energy"]], "downbeats": [float(b) for b in meta["downbeats"]]}
+    try:
+        import librosa
+        import numpy as np
+
+        samples, rate = librosa.load(path, sr=22050, mono=True)
+        rms = librosa.feature.rms(y=samples)[0]
+        times = librosa.times_like(rms, sr=rate)
+        at = np.interp(beats, times, rms)
+        lo, hi = float(at.min()), float(at.max())
+        energy = [round((float(e) - lo) / (hi - lo), 3) if hi > lo else 0.5 for e in at]
+    except Exception:
+        return {}
+    phase = max(range(4), key=lambda k: sum(energy[k::4]) / max(1, len(energy[k::4])))
+    shape = {"energy": energy, "downbeats": beats[phase::4]}
+    if side.exists() or meta:
+        meta.update(shape)
+        side.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return shape
+
+
+def track_bpm(beats: list[float]) -> float | None:
+    """The median tempo of the beats (beats 0.3 to 1.5 s apart), or None."""
+    gaps = sorted(b2 - b1 for b1, b2 in zip(beats, beats[1:]) if 0.3 < b2 - b1 < 1.5)
+    return round(60 / gaps[len(gaps) // 2]) if gaps else None
+
+
+ENERGY_SWAY = 0.35  # how far a loud passage shortens a shot (and a quiet one lengthens it): 1 +- ENERGY_SWAY / 2
+
+
+def fit_cuts(beats: list[float], n: int, grid: float = 0.5, rng=None, targets: list[float] | None = None,
+             energy: list[float] | None = None, downbeats: list[float] | None = None) -> list[float] | None:
     """n shot lengths on the grid whose cuts land on musical beats.
 
     Each length is 1 to 3 seconds. The total stays inside 8 to 25 seconds.
@@ -272,9 +313,20 @@ def fit_cuts(beats: list[float], n: int, grid: float = 0.5, rng=None) -> list[fl
     With `rng`, each cut picks among the lengths that land on a beat (not always the shortest), and one shot in the
     middle holds longer, so two reels on the same track do not share one rhythm (an even, template rhythm is the
     clearest sign of a machine edit: docs/research/2026-11-10-multilayer-editing.md).
+    targets (7 Dec 2026, studio.arcs): the length each shot aims for; each cut takes the on-beat length nearest it
+    (with `energy`, shorter where the track is loud and longer where it is quiet), and the longest-aimed shot and the
+    last one end on a bar's first beat (`downbeats`) when one is in reach. Without targets the cuts are as before.
     """
     marks = sorted(b for b in beats if b >= grid)
     if len(marks) < 4 or n < 4:
+        return None
+    if targets:
+        # Over 25 s (a quiet track stretches each aim; an off-beat step adds more): try without the stretch, then with
+        # shorter aims, before giving up the beat (assemble then cuts the shape's lengths on the 0.5 s grid).
+        for aims, feel in ((targets, energy), (targets, None), ([t * 0.85 for t in targets], None), ([t * 0.7 for t in targets], None)):
+            got = _fit_targets(marks, beats, n, grid, rng, aims, feel, downbeats)
+            if got:
+                return got
         return None
     hold = rng.randrange(2, n - 1) if rng is not None and n > 4 else None
     cuts = [0.0]
@@ -308,6 +360,36 @@ def fit_cuts(beats: list[float], n: int, grid: float = 0.5, rng=None) -> list[fl
     return lengths
 
 
+def _fit_targets(marks, beats, n, grid, rng, targets, energy, downbeats) -> list[float] | None:
+    import bisect
+
+    targets = (list(targets) + [targets[-1]] * n)[:n]
+    held = {max(range(n), key=lambda i: (targets[i], -i)), n - 1}
+    bars = sorted(downbeats or [])
+    cuts = [0.0]
+    for i in range(n):
+        t, aim = cuts[-1], targets[i]
+        if energy and beats:
+            k = min(len(energy) - 1, max(0, bisect.bisect_left(beats, t + aim / 2) - 1))
+            aim *= 1 + ENERGY_SWAY * (0.5 - float(energy[k]))
+        options = []
+        for step in (1.0, 1.5, 2.0, 2.5, 3.0, 3.5):
+            nxt = round((t + step) / grid) * grid
+            off = min(abs(nxt - b) for b in marks)
+            if off > grid / 4:
+                continue
+            bar = bool(bars) and min(abs(nxt - b) for b in bars) <= grid / 4
+            options.append((abs(step - aim) - (0.6 if bar and i in held else 0.0) + (rng.random() * 0.2 if rng else 0.0), nxt))
+        nxt = min(options)[1] if options else round((t + max(1.0, min(3.5, aim))) / grid) * grid
+        if nxt <= t:
+            nxt = t + grid
+        cuts.append(round(nxt, 2))
+        if cuts[-1] > 25:
+            return None
+    lengths = [round(cuts[i + 1] - cuts[i], 2) for i in range(n)]
+    return lengths if 8 <= sum(lengths) <= 25 else None
+
+
 def choose_music(reel: dict, seconds: float) -> dict | None:
     """The reel's bed. reel["music"]: None / "off" = none, {"id": ...} = that track, "auto" or missing = picked."""
     choice = reel.get("music", "auto")
@@ -338,6 +420,7 @@ def choose_music(reel: dict, seconds: float) -> dict | None:
 
 
 MOOD_FIT, OTHER_FIT, MUSIC_TAU = 1.0, 0.75, 0.12
+TEMPO_FIT = 0.2  # a track whose tempo suits the reel's mood (studio.arcs.tempo_fits)
 WORN_MUSIC = 3.0  # a track this exposed (studio.novelty) is not kept on a new render
 
 
@@ -355,7 +438,12 @@ def draw_track(reel: dict, seconds: float, tracks: list[dict] | None = None) -> 
     mood = _mood_of(reel)
     long_enough = [t for t in tracks if t.get("duration", 0) >= seconds + 1] or tracks
     led = novelty.ledger(skip=reel.get("slug"))
-    scored = [((MOOD_FIT if t.get("query") == mood else OTHER_FIT) - led.penalty("music", t["id"]), t) for t in long_enough]
+    # 7 Dec 2026 (studio.arcs): a reel cut in a mood also wants a track at that mood's tempo
+    from studio.arcs import tempo_fits
+
+    feel = reel.get("mood")
+    scored = [((MOOD_FIT if t.get("query") == mood else OTHER_FIT) + (TEMPO_FIT if feel and tempo_fits(track_bpm(t.get("beats") or []), feel) else 0.0)
+               - led.penalty("music", t["id"]), t) for t in long_enough]
     rng = random.Random(int(hashlib.sha1(str(reel.get("slug", "")).encode()).hexdigest(), 16))
     return scored[novelty.gumbel_pick(scored, rng, MUSIC_TAU, k=len(scored))][1]
 

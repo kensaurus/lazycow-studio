@@ -385,6 +385,9 @@ const TOOLS = [
         faces: { type: "boolean", default: false, description: "Allow clips with faces (they then need consent or Blur faces before approval)." },
         cut: { type: "string", enum: ["short", "long", "walk", "take"], default: "short", description: "short = the looping reel (16-25 s); take = one take: two held shots of about 12 s, one line (20-30 s), the closest to a camera time-lapse; long = a 40-60 s explainer for LinkedIn and Facebook; walk = a 25-40 s site walk: five long, calm shots (5-9 s each) like a camera time-lapse, for Shorts, Reels and TikTok." },
         vary: { type: "boolean", default: true, description: "Give each reel a different text layout and effects." },
+        mood: { type: "string", enum: ["calm", "steady", "lively"], description: "The pace of a short reel's cuts and the tempo of its track: calm = long shots and a slow track, lively = quick cuts. Leave out to let each reel draw one (what was seen least lately, and what worked once enough posts are measured)." },
+        arc: { type: "string", enum: ["build", "settle", "pulse", "even"], description: "How a short reel's shot lengths move: build = shots get shorter towards the end, settle = quick cuts first then longer shots, pulse = short and long in turn, even = an even pace. Every arc opens on a short hook shot and ends on a held shot. Leave out to draw one." },
+        treatments: { type: "boolean", default: true, description: "Let a short reel play one or two shots backwards (sky and landscape only), in slow motion (footage of 50 fps or more), sped up or pushed in. false keeps every shot as filmed." },
         recipe: {
           type: "string", enum: [...REEL_RECIPES, "none"],
           description: "Stage every new reel with this word recipe instead of its theme's (none = the plain house reel). countdown = numbered proof lines; timeline = morning-to-night rail; pov = typed headline; altitude = the headline is a counter climbing to the approved altitude; report = field report: shots of one capture day in clock order, each stamped with its capture date and time of day; myth = the headline (a common assumption) is struck through, then the lines answer it; packing = the lines build up as a checklist that stays on screen; route = a route line draws over aerial shots under the altitude counter; quiz = which one?: A/B badges on a split screen and a neutral reveal at the end (use with a split-look theme).",
@@ -395,7 +398,8 @@ const TOOLS = [
     annotations: { title: "Make reels (autopilot)", ...LOCAL_WRITE },
     async run(a) {
       const preset = REEL_RECIPES.includes(a.recipe) || a.recipe === "none" ? { preset: { recipe: a.recipe, mode: "asked" } } : {};
-      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, ...preset }, { timeoutMs: 600_000 });
+      const shape = { ...(a.mood ? { mood: a.mood } : {}), ...(a.arc ? { arc: a.arc } : {}), ...(a.treatments === false ? { treatments: false } : {}) };
+      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, ...preset, ...shape }, { timeoutMs: 600_000 });
       const made = r.made || [];
       if (!made.length) return reply("No reels were made: no theme matched, or there was no usable footage in that window. Try list_themes, or an earlier since date.");
       return reply(`Queued ${made.length} reel${made.length === 1 ? "" : "s"} to render: ${made.map((m) => m.slug).join(", ")}. Check progress with job_status.`, made);
@@ -1227,13 +1231,13 @@ const TOOLS = [
   {
     name: "footage_map",
     title: "Footage: what you filmed, as a map",
-    description: "Every clip in the footage library placed by what it shows and grouped into themes, with how often each was already used in reels, the seasons it covers, and up to five plain suggestions of what to film next (a worn theme, an over-used one, a missing season). Read-only.",
+    description: "Every clip in the footage library placed by what it shows and grouped into themes, with how often each was already used in reels, the seasons it covers, how many of its usable seconds reels have shown (a clip stays in use while it has stretches nobody saw), and up to five plain suggestions of what to film next (a worn theme, an over-used one, a missing season). Read-only.",
     inputSchema: { type: "object", properties: { over: { type: "integer", minimum: 2, maximum: 20, description: "A clip used in this many reels or more counts as over-used (default 3)." } }, additionalProperties: false },
     annotations: { title: "Footage map", ...RO },
     async run(a) {
       const v = await studio("GET", `/api/footage/map${a.over ? `?over=${a.over}` : ""}`);
       const groups = (v.groups || []).map((g) => `- ${g.label}: ${g.count ?? g.n ?? ""} clips`);
-      return reply([v.sentence, "", "Film next:", ...(v.filmNext || []).map((f) => `- ${f.says}`), "", "Groups:", ...groups].join("\n"), { count: v.count, over: v.over, groups: v.groups, seasons: v.seasons, filmNext: v.filmNext, sentence: v.sentence });
+      return reply([v.sentence, "", "Film next:", ...(v.filmNext || []).map((f) => `- ${f.says}`), "", "Groups:", ...groups].join("\n"), { count: v.count, over: v.over, groups: v.groups, seasons: v.seasons, filmNext: v.filmNext, sentence: v.sentence, seconds: v.seconds ?? null });
     },
   },
   {

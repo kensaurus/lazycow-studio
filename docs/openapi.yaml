@@ -681,6 +681,9 @@ paths:
                 cut: { type: string, enum: [short, long, walk, take], default: short, description: "short = the looping reel (16-25 s); take = one take, two held shots of about 12 s (20-30 s); long = the 40-60 s explainer for LinkedIn and Facebook; walk = the 25-40 s site walk (five long, calm shots, like a camera time-lapse)." }
                 vary: { type: boolean, default: true }
                 learned: { type: boolean, description: "Steer the look from measured results (docs/perf-api.md). Left out: the Use what worked setting (learn.steer, on by default; GET /api/loop). Steering starts at 15 measured posts; about 30 % of steered reels try something new." }
+                mood: { type: string, enum: [calm, steady, lively], description: "The pace of every short reel's cuts and the tempo of its track. Left out: each reel draws one (the least seen lately; past 15 measured posts, what worked gets a lead). An unknown value is a 400." }
+                arc: { type: string, enum: [build, settle, pulse, even], description: "How a short reel's shot lengths move: build = shorter towards the end, settle = quick then long, pulse = short and long in turn, even. Every arc opens on a short hook shot and ends on a held shot. Left out: drawn. The project keeps mood, arc and arcWhy." }
+                treatments: { type: boolean, default: true, description: "Up to two shots a reel are played backwards (sky and landscape only), slowed (footage of 50 fps or more), sped up or pushed in; each keeps treat on its shot. false keeps every shot as filmed." }
                 preset:
                   type: object
                   description: "Results › What to try next, \"Make a reel like this\": the look, text layout (style) and recipe it names replace the drawn ones; mode (learned | explore) is kept with the reel's why (made.steer). mode asked: an agent named them (the MCP tool make_reels), the why says \"Asked for\". A recipe also steers the picks: report takes one capture day's clips in clock order, myth keeps the headline up past its strike-through."
@@ -1491,6 +1494,7 @@ paths:
                   reelsLeft: { type: integer }
                   more: { type: object, properties: { low: { type: integer }, high: { type: integer }, cap: { type: integer } } }
                   reuse: { type: object, additionalProperties: { type: integer } }
+                  seconds: { type: object, description: "How much of the usable footage reels have shown (py/studio/footage.py coverage): usableSec and shownSec of usable videos, share (%), open (videos the picker still takes: a clip stays in use while it has 3 s nobody has seen, up to 8 reels), resting.", properties: { videos: { type: integer }, usableSec: { type: integer }, shownSec: { type: integer }, share: { type: integer }, open: { type: integer }, resting: { type: integer } } }
                   mostReused: { type: array, items: { type: object, properties: { file: { type: string }, uses: { type: integer }, camera: { type: string } } } }
                   cameras: { type: array, items: { type: object, additionalProperties: true } }
                   unknownCameras: { type: integer }
@@ -5102,6 +5106,7 @@ paths:
                         says: { type: string }
                       additionalProperties: true
                   sentence: { type: string }
+                  seconds: { oneOf: [{ type: object, description: "How much of the usable footage reels have shown (py/studio/footage.py coverage): usableSec and shownSec of usable videos, share (%), open (videos the picker still takes: a clip stays in use while it has 3 s nobody has seen, up to 8 reels), resting.", properties: { videos: { type: integer }, usableSec: { type: integer }, shownSec: { type: integer }, share: { type: integer }, open: { type: integer }, resting: { type: integer } } }, { type: "null" }] }
         "400": { $ref: "#/components/responses/BadRequest" }
         "500": { $ref: "#/components/responses/ServerError" }
   /api/eyes:

@@ -154,7 +154,20 @@ def footage_map(over: int = OVER_DEFAULT, k: int | None = None, items: list[tupl
     nxt = film_next(gs, seasons, len(points))
     sentence = (f"{len(points)} clips in {len(gs)} groups; {fresh} not used in a reel yet, "
                 f"{sum(p['use'] == 'over' for p in points)} used in {over} or more.")
-    return {"count": len(points), "over": over, "points": points, "groups": gs, "seasons": seasons, "filmNext": nxt, "sentence": sentence}
+    seconds = None
+    if items is None:  # the real library: how much of its usable seconds reels have shown (studio.footage.coverage)
+        try:
+            from studio.assemble import can_use
+            from studio.footage import coverage
+            from studio.library import items as library_items
+
+            seconds = coverage([r for r in library_items("", {}, limit=100000) if r.get("kind") == "video" and can_use(r)])
+            sentence += (f" Reels have shown {seconds['shownSec']:,} of {seconds['usableSec']:,} usable seconds ({seconds['share']} %); "
+                         f"{seconds['open']} of {seconds['videos']} videos still have unseen stretches.")
+        except Exception:  # noqa: BLE001 - the map stands without it
+            seconds = None
+    return {"count": len(points), "over": over, "points": points, "groups": gs, "seasons": seasons, "filmNext": nxt, "sentence": sentence,
+            "seconds": seconds}
 
 
 def main(argv: list[str]) -> int:
