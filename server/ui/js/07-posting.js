@@ -413,7 +413,7 @@ function paintDrawer() {
     ${spec?.blocker ? `<p class="dblock">${ico("alert", "sm")} ${esc(spec.blocker)}</p>` : ""}
     <div class="dbody">${liveHtml}${pubHtml}${body}</div>
     <div class="dfoot"><span class="meta">${tr("pd.left", { n: rest.length, c: esc(NET_NAME[net] || net) })}</span><span class="grow"></span>
-      ${rest.length ? `<button data-dnext="${esc(rest[0].slug)}">${tr("pd.next")} ${ico("chev-r", "sm")}</button>` : ""}</div>
+      ${rest.length ? `<button data-dnext="${esc(rest[0].slug)}" data-kind="open">${tr("pd.next")}</button>` : ""}</div>
   </aside>`;
   host.querySelector(".drawer button, .drawer a")?.focus({ preventScroll: true });
 }

@@ -44,6 +44,8 @@
   :is([data-kind], #_).primary:not([data-kind="open"], [data-kind="quiet"], .icon) > svg.i:first-child { background: var(--k-on); color: var(--k-fill); border-right-color: var(--k-on); }
   [data-kind]:is(.mini, .sm) { --k-w: 22px; }
   [data-kind].big { --k-w: 40px; }
+  header [data-kind] { --k-w: 24px; }  /* the editor's header has no room to spare: no wider than the icon it replaces */
+  header :is([data-kind], #_):has(> svg.i:first-child) { padding-left: 30px !important; }
   /* Third strength: a small block and underlined words. */
   :is([data-kind], #_):is(.linkbtn, .linkish, .aip-link) { color: var(--ink); gap: 6px; }
   :is([data-kind], #_):is(.linkbtn, .linkish, .aip-link):not([data-kind="open"], [data-kind="quiet"]) > svg.i:first-child { box-sizing: border-box; width: 18px; height: 18px; padding: 2px; background: var(--k); color: var(--k-on); border: 1px solid var(--k-edge); }
@@ -60,8 +62,8 @@
   .app:not(.at-home) [data-kind], :is(.rvacts, .rcard, .verside, .lb-card, .pv-stage) [data-kind] { --k-fill: light-dark(#1d1e19, #ecebdf); --k-type: light-dark(#ffffff, #10130c); }
   :is(.app:not(.at-home) :is([data-kind], #_), :is(.rvacts, .rcard, .verside, .lb-card, .pv-stage) :is([data-kind], #_)):not(.primary, .linkbtn, .linkish, :hover) { background: transparent; }
   :is(.app:not(.at-home) :is([data-kind], #_), :is(.rvacts, .rcard, .verside, .lb-card, .pv-stage) :is([data-kind], #_)).primary:not([data-kind="open"], [data-kind="quiet"], [data-kind="do"]) > svg.i:first-child { background: var(--k); color: var(--k-on); border-right-color: var(--k-edge); }
-  .rcard .card-acts .go.review[data-kind] { background: var(--k-fill); color: var(--k-type); border-color: var(--k-fill); }
-  .rcard .card-acts .go.review[data-kind] svg { color: inherit; }
+  .rcard .card-acts :is([data-kind], #_).go.review:not(#_) { background: var(--k-fill); color: var(--k-type); border-color: var(--k-fill); }
+  .rcard .card-acts :is([data-kind], #_).go.review svg { color: inherit; }
   header #approve.primary[data-kind] { background: var(--k-fill); color: var(--k-type); border-color: var(--k-fill) !important; }
   header :is(#reject, #consent)[data-kind] { border-color: var(--k-edge); }
 
@@ -77,7 +79,10 @@
   /* A phone's reel card shows its small actions as one glyph each. */
   @media (max-width: 640px) {
     .reels .rcard .card-acts :is([data-kind], #_).mini { padding: 0; width: 44px; min-height: 44px; }
-    .reels .rcard .card-acts :is([data-kind], #_).mini:not([data-kind="open"], [data-kind="quiet"]) > svg.i:first-child { width: 100%; height: 100%; padding: 0 13px; border: 0; }
+    .reels .rcard .card-acts :is([data-kind], #_).mini:not([data-kind="open"], [data-kind="quiet"]) > svg.i:first-child { width: 100%; height: 100%; padding: 0 13px; border: 0; background: none; color: var(--k-edge); }
+    /* Reels' head shares one row on a phone: narrow blocks, no arrow. */
+    .rhead > :is([data-kind], #_) { --k-w: 22px; flex: 1 1 0; min-width: min-content; padding-right: 6px; }
+    .rhead > :is([data-kind], #_)::after { content: none !important; }
     .reels .rcard .card-acts :is([data-kind], #_).go { min-height: 44px; }
   }
 
