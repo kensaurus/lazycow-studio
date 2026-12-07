@@ -237,6 +237,11 @@ def music_of(project: dict) -> str | None:
     return rendered_music(project.get("slug", ""))
 
 
+def shot_count_band(n: int) -> str:
+    """A reel's shot count, banded (studio.arcs.shot_plan): reels in one band read as built alike."""
+    return "few" if n <= 6 else "seven-eight" if n <= 8 else "nine" if n == 9 else "many"
+
+
 def uses(project: dict) -> dict[str, list[str]]:
     """What one reel puts in front of people, by kind."""
     beats = project.get("beats") or []
@@ -266,6 +271,7 @@ def uses(project: dict) -> dict[str, list[str]]:
                        for n in range(int(a // SEG_S), int(max(a, b - 1e-6) // SEG_S) + 1)}),
         "mood": [str(project["mood"])] if project.get("mood") else [],
         "arc": [str(project["arc"])] if project.get("arc") else [],
+        "count": [shot_count_band(len(project["shots"]))] if project.get("shots") else [],
         "treat": sorted({str(s["treat"]) for s in project.get("shots") or [] if isinstance(s, dict) and s.get("treat")}),
     }
     return out
@@ -565,8 +571,8 @@ def report(slugs: list[str] | None = None) -> dict:
 # when it is above SAME_MAX against one of the SAME_WINDOW booked reels nearest now, or above SAME_MEAN on average.
 # 7 Dec 2026: "seg" (the same source seconds, once rendered) joins, so a re-cut of the same clips from other seconds
 # reads as less alike than one that shows the same seconds again; the total stays 1.
-SAME_PARTS = {"theme": 0.15, "family": 0.15, "hook": 0.10, "music": 0.11, "first": 0.11, "clip": 0.13, "seg": 0.08, "look": 0.04, "style": 0.05,
-              "mood": 0.04, "arc": 0.04}
+SAME_PARTS = {"theme": 0.15, "family": 0.12, "hook": 0.10, "music": 0.11, "first": 0.11, "clip": 0.13, "seg": 0.08, "look": 0.04, "style": 0.05,
+              "mood": 0.04, "arc": 0.04, "count": 0.03}
 # Reels made before 0.39.0 have no mood or story shape: these parts count only when both reels have one, and the rest is
 # scaled up, so old reels read as alike to each other as before.
 SAME_IF_BOTH = ("mood", "arc")

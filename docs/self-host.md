@@ -252,6 +252,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_TRUST_PROXY` | `1` behind a reverse proxy: believe X-Forwarded-For and X-Forwarded-Proto from it. |
 | `LAZYCOW_FOOTAGE` | Docker Compose only: the footage folder mounted read-only at `/footage`. |
 | `LAZYCOW_DIR` | The studio folder the MCP server and `npx lazycow` read `.env` from. |
+| `LAZYCOW_BEAT_THIS` | Optional: a local Beat This! checkpoint (`pip install beat-this`), so cuts land on the bar's first beat. Empty: the package downloads its model once, else the loudest of four beats. |
 | `STUDIO_DROP_PORT` | The Wi-Fi drop box port (default 4319). |
 | `STUDIO_PICKUP_PORT` | The "Send to my phone" port (default 4320): one reel on the Wi-Fi only, for 30 minutes. In Docker, publish it like the drop box port to use it. |
 | `STUDIO_FB_APP_ID` | Your Meta app's ID, for Facebook Page posting. |
