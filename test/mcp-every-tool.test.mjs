@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 55 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 57 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -101,6 +101,8 @@ function fakeStudio() {
     "GET /api/perf/table": () => ({ days: 30, networks: ["youtube"], rows: [{ slug: "fire-1107", network: "youtube", at: "2026-11-10T19:00+09:00", views: 10, likes: 1, comments: 0, measured: true, best: true }] }),
     "GET /api/perf/channel": () => ({ channels: [{ channel: "Test", subscribers: 1, views: 10, byKind: { short: { videos: 1, views: 10, median: 10 } }, items: [] }] }),
     "GET /api/youtube/meta": () => ({ title: "Fog at dawn", description: "Fog.", tags: ["fog", "dawn"], lang: "en", localizations: { ja: { title: "朝霧", description: "霧" } }, video: null }),
+    "GET /api/footage/moments": () => ({ videos: 3, indexed: 2, moments: 17, model: "PE-Core-B-16/meta" }),
+    "POST /api/footage/moments": () => ({ id: "moments", status: "running" }),
     "GET /api/footage/map": () => ({ count: 3, over: 3, points: [], groups: [{ id: 0, label: "fog", count: 3 }], seasons: { autumn: 3 }, filmNext: [{ kind: "season", says: "Spring: 0 of 3 clips." }], sentence: "3 clips in 1 group." }),
     "GET /api/eyes": () => ({ on: false, perRun: 40, model: "gemma", looked: 0, noAnswer: 0, left: 3 }),
     "POST /api/eyes/settings": () => ({ on: true, perRun: 40, model: "gemma", looked: 0, noAnswer: 0, left: 3 }),
@@ -216,6 +218,8 @@ const CASES = {
   footage_map: [{ over: 3 }, "GET /api/footage/map"],
   closer_look: [{ on: true }, "POST /api/eyes/settings"],
   closer_look_run: [{}, "POST /api/eyes/run"],
+  moments: [{}, "GET /api/footage/moments"],
+  index_moments: [{ force: true }, "POST /api/footage/moments"],
   render_engine: [{ engine: "both" }, "POST /api/render-engine"],
   website_snippets: [{ what: "llms" }, "GET /api/site/llms"],
   website_searches: [{ kind: "video" }, "GET /api/site/searches"],

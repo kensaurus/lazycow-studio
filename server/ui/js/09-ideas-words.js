@@ -411,6 +411,8 @@ Object.assign(I18N.en, {
   "td_cut.build": "shots get shorter", "td_cut.settle": "quick cuts, then longer shots", "td_cut.pulse": "short and long shots in turn", "td_cut.even": "an even pace",
   "td_cut.t.reverse": "a reversed shot", "td_cut.t.slow": "a slow-motion shot", "td_cut.t.fast": "a sped-up shot", "td_cut.t.punch": "a push-in shot",
   "td_cut.t.reverses": "{n} reversed shots", "td_cut.t.slows": "{n} slow-motion shots", "td_cut.t.fasts": "{n} sped-up shots", "td_cut.t.punchs": "{n} push-in shots",
+  "td_cut.t.ramp": "a shot easing into slow motion", "td_cut.t.ramps": "{n} shots easing into slow motion",
+  "td_cut.shots": "{n} shots", "td_cut.moments": "{n} from the middle of a clip",
   "td_ed.random": "New reels draw these at random, and rarely repeat what the last few reels used. Change any of them here; Save & render to apply.",
   "td_ed.steer": "Why this look: {w} Change any of them here; Save & render to apply.",
   "td_f.new": "New", "td_f.newsince": "{n} new since {d}", "td_f.navnew": "{n} new clips since your last visit to Footage",
@@ -428,6 +430,8 @@ Object.assign(I18N.ja, {
   "td_cut.build": "だんだん短いカットに", "td_cut.settle": "速いカットから長いカットへ", "td_cut.pulse": "短いカットと長いカットを交互に", "td_cut.even": "一定のテンポ",
   "td_cut.t.reverse": "逆再生1カット", "td_cut.t.slow": "スローモーション1カット", "td_cut.t.fast": "早送り1カット", "td_cut.t.punch": "ズームイン1カット",
   "td_cut.t.reverses": "逆再生{n}カット", "td_cut.t.slows": "スローモーション{n}カット", "td_cut.t.fasts": "早送り{n}カット", "td_cut.t.punchs": "ズームイン{n}カット",
+  "td_cut.t.ramp": "スローに変わる1カット", "td_cut.t.ramps": "スローに変わる{n}カット",
+  "td_cut.shots": "{n}カット", "td_cut.moments": "{n}カットは動画の途中の場面",
   "td_ed.random": "新しいリールはこれらをランダムに選び、直近のリールと重なりにくくしています。ここで変えたら「保存して書き出す」で反映されます。",
   "td_ed.steer": "この見た目の理由：{w} ここで変えたら「保存して書き出す」で反映されます。",
   "td_f.new": "新着", "td_f.newsince": "{d}以降の新着 {n}点", "td_f.navnew": "前回「素材」を開いてから新しく{n}点入りました",
@@ -447,7 +451,9 @@ function tdWhy(made) {
 function tdCut(made) {
   const c = made?.cut; if (!c?.mood) return "";
   const n = {}; for (const t of c.treat || []) n[t] = (n[t] || 0) + 1;
-  return [tr(`td_cut.${c.mood}`), c.arc ? tr(`td_cut.${c.arc}`) : "", ...Object.entries(n).map(([t, k]) => tr(`td_cut.t.${t}${k > 1 ? "s" : ""}`, { n: k }))].filter(Boolean).join(" · ");
+  return [tr(`td_cut.${c.mood}`), c.shots ? tr("td_cut.shots", { n: c.shots }) : "", c.arc ? tr(`td_cut.${c.arc}`) : "",
+    ...Object.entries(n).map(([t, k]) => tr(`td_cut.t.${t}${k > 1 ? "s" : ""}`, { n: k })),
+    c.moments ? tr("td_cut.moments", { n: c.moments }) : ""].filter(Boolean).join(" · ");
 }
 function tdWhyChip(slug) {
   const made = tdMade(slug), w = tdWhy(made), cut = tdCut(made);

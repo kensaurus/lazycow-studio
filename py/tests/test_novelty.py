@@ -176,13 +176,16 @@ def test_facts_are_numbers_with_their_unit_whatever_the_words():
 def test_sameness_is_one_for_the_same_reel_and_zero_for_nothing_shared():
     a = {**reel("s1", ["a.mp4", "b.mp4"], hook="山で働く。", music="t1", look="punch"), "theme": "office", "style": "column"}
     b = {**reel("s2", ["c.mp4", "d.mp4"], hook="標高1,444mで働く？", music="t2", look="plain"), "theme": "night", "style": "stack"}
-    assert novelty.sameness(novelty.uses(a), novelty.uses(a)) == pytest.approx(1.0)
-    assert novelty.sameness(novelty.uses(a), novelty.uses(b)) == pytest.approx(0.0)
-    half = {**b, "shots": [{"src": "2026/a.mp4"}, {"src": "2026/d.mp4"}]}  # opens on a.mp4, one clip of three shared
-    # the opening clip (0.13) and a third of the clips (0.15 / 3); not rendered, so the clips stand in for the seconds (0.10 / 3)
     w = 1 - novelty.SAME_PARTS["mood"] - novelty.SAME_PARTS["arc"]  # neither has a mood or story shape: those parts sit out
+    count = novelty.SAME_PARTS["count"] / w  # both are two-shot reels: built alike, the one part they share
+    assert novelty.sameness(novelty.uses(a), novelty.uses(a)) == pytest.approx(1.0)
+    assert novelty.sameness(novelty.uses(a), novelty.uses(b)) == pytest.approx(count, abs=1e-3)
+    half = {**b, "shots": [{"src": "2026/a.mp4"}, {"src": "2026/d.mp4"}]}  # opens on a.mp4, one clip of three shared
+    # the opening clip and a third of the clips; not rendered, so the clips stand in for the seconds
     first, clip, seg = (novelty.SAME_PARTS[k] for k in ("first", "clip", "seg"))
-    assert novelty.sameness(novelty.uses(a), novelty.uses(half)) == pytest.approx((first + clip / 3 + seg / 3) / w, abs=1e-3)
+    assert novelty.sameness(novelty.uses(a), novelty.uses(half)) == pytest.approx((first + clip / 3 + seg / 3) / w + count, abs=1e-3)
+    nine = {**b, "shots": [{"src": f"2026/x{k}.mp4"} for k in range(9)]}
+    assert novelty.sameness(novelty.uses(a), novelty.uses(nine)) == pytest.approx(0.0, abs=1e-3), "two shots against nine: built differently"
 
 
 def test_the_same_clips_in_another_mood_and_story_shape_read_as_less_alike():
@@ -241,7 +244,8 @@ def test_pick_diverse_takes_the_different_reel_before_a_twin():
     twin = {**reel("twin", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"}
     other = {**reel("other", ["x.mp4", "y.mp4"], hook="標高1,444mで働く？", music="t9", look="punch"), "theme": "night"}
     picked = novelty.pick_diverse([a, twin, other], 2, led=led)
-    assert [p["slug"] for p in picked][1] == "other" and picked[1]["sameness"] == 0.0
+    # only their shot count (two each) is alike
+    assert [p["slug"] for p in picked][1] == "other" and picked[1]["sameness"] == pytest.approx(novelty.SAME_PARTS["count"] / (1 - novelty.SAME_PARTS["mood"] - novelty.SAME_PARTS["arc"]), abs=1e-3)
     assert len(novelty.pick_diverse([a, twin, other], 9, led=led)) == 3
 
 

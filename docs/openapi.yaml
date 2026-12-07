@@ -1495,6 +1495,7 @@ paths:
                   more: { type: object, properties: { low: { type: integer }, high: { type: integer }, cap: { type: integer } } }
                   reuse: { type: object, additionalProperties: { type: integer } }
                   seconds: { type: object, description: "How much of the usable footage reels have shown (py/studio/footage.py coverage): usableSec and shownSec of usable videos, share (%), open (videos the picker still takes: a clip stays in use while it has 3 s nobody has seen, up to 8 reels), resting.", properties: { videos: { type: integer }, usableSec: { type: integer }, shownSec: { type: integer }, share: { type: integer }, open: { type: integer }, resting: { type: integer } } }
+                  moments: { $ref: "#/components/schemas/MomentsStatus" }
                   mostReused: { type: array, items: { type: object, properties: { file: { type: string }, uses: { type: integer }, camera: { type: string } } } }
                   cameras: { type: array, items: { type: object, additionalProperties: true } }
                   unknownCameras: { type: integer }
@@ -1589,6 +1590,33 @@ paths:
         "400": { description: Zoom outside 3-17, or a tile outside the world. }
         "404": { description: The tile server has no such tile. }
         "502": { description: The tile server could not be reached and no copy is kept. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/footage/moments:
+    get:
+      tags: [Footage]
+      operationId: getMoments
+      summary: How much of the footage is read into moments (py/studio/moments.py `status`).
+      description: "Each video is read once a second and split into moments: the stretches that show one thing. Make reels searches the moments, so it can use a view from the middle of a long clip, and its render keeps the shot's window in the moment it picked."
+      responses:
+        "200":
+          description: The index's state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MomentsStatus" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Footage]
+      operationId: readMoments
+      summary: Read the videos not read yet into moments (job key `moments`); force reads every video again.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { force: { type: boolean } } }
+      responses:
+        "200": { $ref: "#/components/responses/JobView" }
+        "400": { description: "force is not true or false." }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/footage/cameras:
     post:
@@ -6247,6 +6275,13 @@ components:
         image/x-icon: { schema: { type: string, format: binary } }
 
   schemas:
+    MomentsStatus:
+      type: object
+      properties:
+        videos: { type: integer, description: "Catalogued videos." }
+        indexed: { type: integer, description: "Videos read into moments." }
+        moments: { type: integer }
+        model: { type: [string, "null"], description: "The picture model the moments were read with (open_clip name/weights)." }
     RenderEngine:
       type: object
       properties:

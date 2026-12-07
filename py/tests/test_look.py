@@ -243,3 +243,49 @@ def test_a_file_that_cannot_seek_is_never_reversed(monkeypatch):
     monkeypatch.setattr(shot, "measure", lambda src, t: WIDE)
     shot.render_shot(Path("C:/footage/00001.MTS"), 2.0, 3.2, Path("C:/out/00_t.mp4"), size=(1080, 1920), reverse=True)
     assert "reverse" not in " ".join(got[0])
+
+
+def test_a_speed_ramp_is_one_setpts_curve_and_lasts_the_shot(monkeypatch):
+    """7 Dec 2026 (studio.arcs "ramp"): the speed eases from 1x to half across the shot; the source read is the shot
+    times arcs.RAMP_AVG, and the output is the shot's length."""
+    from studio import arcs
+
+    cmd = _cmd(monkeypatch, WIDE, size=(1080, 1920), speed=arcs.RAMP_AVG, ramp=arcs.RAMP_TO)
+    vf = cmd[cmd.index("-vf") + 1]
+    assert "log(1+(" in vf and "*PTS" not in vf.split("crop=")[0].replace("STARTPTS", "")
+    assert shot.speed_filter(1.0, None, 3.0) == [] and shot.speed_filter(0.5, None, 1.5) == ["setpts=2.0000*PTS"]
+
+
+def test_a_rendered_speed_ramp_slows_down_and_keeps_its_length(tmp_path):
+    import subprocess
+
+    import cv2
+    import numpy as np
+    from studio import arcs
+    from studio.config import ffmpeg_bin, ffprobe_bin
+
+    src = tmp_path / "s60.mp4"
+    subprocess.run([str(ffmpeg_bin()), "-y", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=60:duration=8", "-c:v", "libx264",
+                    "-pix_fmt", "yuv420p", str(src)], check=True, capture_output=True)
+    out, ref = tmp_path / "r.mp4", tmp_path / "one.mp4"
+    shot.render_shot(src, 1.0, 3.0, out, (1080, 1920), speed=arcs.RAMP_AVG, ramp=arcs.RAMP_TO, keep_audio=False)
+    shot.render_shot(src, 1.0, 3.0, ref, (1080, 1920), keep_audio=False)
+    dur = float(subprocess.run([str(ffprobe_bin()), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)],
+                               capture_output=True, text=True).stdout)
+    assert abs(dur - 3.0) < 0.12, dur
+
+    def change(path):  # how much the picture changes per frame, in the first and the last half second
+        cap = cv2.VideoCapture(str(path))
+        grey = []
+        while True:
+            ok, f = cap.read()
+            if not ok:
+                break
+            grey.append(cv2.cvtColor(cv2.resize(f, (90, 160)), cv2.COLOR_BGR2GRAY).astype(np.int16))
+        d = [float(np.abs(b - a).mean()) for a, b in zip(grey, grey[1:])]
+        return np.mean(d[2:17]), np.mean(d[-16:-1])
+
+    (r0, r1), (o0, o1) = change(out), change(ref)
+    # testsrc2 changes faster late in a clip at any speed, so the ramp is measured against the same shot at 1x
+    assert r0 > 0.85 * o0, ("starts at full speed", r0, o0)
+    assert r1 < 0.7 * o1, ("ends slowed", r1, o1)

@@ -59,6 +59,7 @@ Others worth knowing: caniuse-lite (CC-BY-4.0, browser data used by the bundler)
 | pillow-heif | iPhone HEIC / AVIF photos | BSD-3-Clause (bundles libheif, LGPL-3.0) |
 | rawpy | Camera RAW and DNG | MIT (bundles LibRaw, LGPL-2.1 / CDDL-1.0) |
 | librosa | Beat tracking for cuts on the music | ISC |
+| beat-this (optional) | The bar's first beats, for cuts on the music | MIT ([CPJKU/beat_this](https://github.com/CPJKU/beat_this)) |
 | soundfile | Reading audio | BSD-3-Clause |
 | scenedetect | Finding cuts in long clips | BSD-3-Clause |
 | colour-science | Colour grading maths | BSD-3-Clause |
@@ -70,6 +71,7 @@ Others worth knowing: caniuse-lite (CC-BY-4.0, browser data used by the bundler)
 | Model | Used for | Licence and source |
 |---|---|---|
 | CLIP ViT-B/32, OpenAI weights, through OpenCLIP | Footage search, tags | MIT ([openai/CLIP](https://github.com/openai/CLIP), [mlfoundations/open_clip](https://github.com/mlfoundations/open_clip)) |
+| Perception Encoder PE-Core-B-16 (Meta), through OpenCLIP | Moments: each video read once a second, split where the picture changes, searched by text | Apache-2.0 ([timm/PE-Core-B-16](https://huggingface.co/timm/PE-Core-B-16), [facebookresearch/perception_models](https://github.com/facebookresearch/perception_models)); falls back to CLIP ViT-B/32 |
 | LAION aesthetic predictor v1 (`sa_0_4_vit_b_32_linear.pth`) | "How good does it look" tie-breaker | MIT ([LAION-AI/aesthetic-predictor](https://github.com/LAION-AI/aesthetic-predictor)) |
 | YuNet face detector (`face_detection_yunet_2023mar.onnx`) | Consent flags and Blur faces | MIT ([opencv/opencv_zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)) |
 

@@ -653,7 +653,42 @@ def items(query: str = "", filters: dict | None = None, limit: int = 400) -> lis
             if seen and _seen_hit(query, seen):  # words on a sign or what happens: the picture search cannot read them
                 item["match"] = round(item["match"] + SEEN_BOOST, 4)
         out.append(item)
+    if q is not None:
+        _lift_by_moments(out, search_form(query))
     return _filtered(out, filters, q is not None, limit)
+
+
+MOMENT_LIFT_MAX = 0.06  # at most about a good match's lead: a moment can bring a clip to the top, not far past it
+
+
+def _lift_by_moments(out: list[dict], query: str) -> None:
+    """7 Dec 2026 (studio.moments): a video whose best moment fits the query better than the whole clip's three
+    thumbnails did is lifted by the difference, both measured in standard deviations of their own scale (the moment
+    index uses another model) and given back in this match's units, at most MOMENT_LIFT_MAX. Each indexed video gets
+    "clipMatch" (the match before) and "moments" (its best few, for Make reels to pick a view from)."""
+    try:
+        from studio import moments
+
+        found = moments.search(query)
+    except Exception:  # noqa: BLE001 - no index, no model: the clip matches stand as they are
+        return
+    stats = found.pop("_stats", None) if found else None
+    if not stats:
+        return
+    matches = [i["match"] for i in out if "match" in i]
+    if len(matches) < 2:
+        return
+    mu, sd = float(np.mean(matches)), float(np.std(matches) + 1e-6)
+    for item in out:
+        ms = found.get(item.get("id")) if item.get("kind") == "video" else None
+        if not ms:
+            continue
+        z_moment = (ms[0]["sim"] - stats[0]) / stats[1]
+        z_clip = (item["match"] - mu) / sd
+        item["clipMatch"] = item["match"]
+        item["moments"] = [{**m, "z": round((m["sim"] - stats[0]) / stats[1], 2)} for m in ms]
+        if z_moment > z_clip:
+            item["match"] = round(item["match"] + min(MOMENT_LIFT_MAX, (z_moment - z_clip) * sd), 4)
 
 
 def _base_items() -> list[tuple[dict, "np.ndarray"]]:

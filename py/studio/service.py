@@ -207,7 +207,9 @@ def _made_view(made, reel: dict | None = None) -> dict | None:
     reel, also how it was cut (studio.arcs: mood, arc and the shots' treatments) for Review."""
     reel = reel or {}
     cut = ({"mood": reel["mood"], "arc": reel.get("arc"),
-            "treat": [s["treat"] for s in reel.get("shots") or [] if isinstance(s, dict) and s.get("treat")]}
+            "treat": [s["treat"] for s in reel.get("shots") or [] if isinstance(s, dict) and s.get("treat")],
+            "shots": len(reel.get("shots") or []),
+            "moments": sum(1 for s in reel.get("shots") or [] if isinstance(s, dict) and s.get("moment"))}
            if isinstance(reel.get("mood"), str) else None)
     if not isinstance(made, dict):
         return {"cut": cut} if cut else None
@@ -660,6 +662,10 @@ def handle(req: dict) -> object:
         if req.get("fresh") or not _FOOTAGE.get("data") or _t.time() - _FOOTAGE.get("at", 0) > 600 or _FOOTAGE.get("stamp") != stamp:
             _FOOTAGE.update(data=footage.health(), at=_t.time(), stamp=stamp)
         return _FOOTAGE["data"]
+    if cmd == "moments":  # how much of the footage is read into moments (studio.moments)
+        from studio import moments
+
+        return moments.status()
     if cmd == "footage_places":  # where the footage was filmed, on a ~100 m grid (read only, kept ten minutes)
         import time as _t
 

@@ -1241,6 +1241,29 @@ const TOOLS = [
     },
   },
   {
+    name: "moments",
+    title: "Footage: how much is read into moments",
+    description: "How many of the footage library's videos are read into moments (each video read once a second and split into the stretches that show one thing, so Make reels can use a view from the middle of a long clip, not only what its thumbnails showed), how many moments that made, and the picture model used. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    outputSchema: { type: "object", properties: { videos: { type: "integer" }, indexed: { type: "integer" }, moments: { type: "integer" }, model: { type: ["string", "null"] } } },
+    annotations: { title: "Moments: status", ...RO },
+    async run() {
+      const v = await studio("GET", "/api/footage/moments");
+      return reply(`${v.indexed ?? 0} of ${v.videos ?? 0} videos are read into ${v.moments ?? 0} moments${v.model ? ` (${v.model})` : ""}.`, v);
+    },
+  },
+  {
+    name: "index_moments",
+    title: "Footage: read videos into moments",
+    description: "Start reading the videos not read yet into moments (a background job on this computer; Footage shows the progress). Pass force: true to read every video again. Make reels then picks the moment of a clip that fits each shot and that other reels have not shown.",
+    inputSchema: { type: "object", properties: { force: { type: "boolean", description: "Read every video again, not only new ones." } }, additionalProperties: false },
+    annotations: { title: "Moments: read the footage", ...LOCAL_WRITE, idempotentHint: true },
+    async run(a) {
+      const v = await studio("POST", "/api/footage/moments", a.force ? { force: true } : {});
+      return reply(`Reading the footage into moments: job ${v.id || v.slug || "started"}. Footage shows the progress.`, v);
+    },
+  },
+  {
     name: "closer_look",
     title: "Footage: closer look on your own vision model",
     description: "Whether the closer look is on (your own vision model reads signs and says what happens in each clip, so the library search finds it; never a paid service), how many clips it has looked at and how many are left. Pass on (true/false) and/or perRun to change it; turning it on needs your own vision model set in Settings › Keys & AI.",

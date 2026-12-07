@@ -67,6 +67,8 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `footage_map` | Every clip placed by what it shows and grouped into themes, how often each was used, the seasons covered, and up to five suggestions of what to film next | no |
 | `closer_look` | Whether the closer look is on (the project's own vision model reads signs and says what happens in each clip; never a paid service), how many clips it has looked at; `on` and `perRun` change it | only its own setting |
 | `closer_look_run` | Start the closer look on the next batch of clips (a background job) | starts a job on your computer |
+| `moments` | How many videos are read into moments (each video split into the stretches that show one thing) | read-only |
+| `index_moments` | Read the videos not read yet into moments (a background job); `force` reads all again | starts a job on your computer |
 | `render_engine` | Which engine draws reels: `remotion` (the built-in looks, default), `hyperframes` (your own HTML composition; installed in Settings › Render engine) or `both` (Remotion, plus a HyperFrames copy at 9:16 to compare); `engine` and `template` change it | only its own setting |
 | `website_snippets` | For the project's own website: `videos` (each YouTube reel as an embed with its schema.org VideoObject), `llms` (an llms.txt draft from approved facts), `speed` (Lighthouse on the home and booking pages; needs a free PageSpeed key) | no |
 | `website_searches` | The top Google web or video searches that showed the website, from its own Search Console | no |
@@ -212,6 +214,6 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 55 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 57 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).

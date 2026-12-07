@@ -191,7 +191,46 @@ def test_a_late_split_look_takes_the_treatments_off():
 def test_review_gets_how_a_reel_was_cut_from_the_overview():
     from studio.service import _made_view
 
-    reel = {"mood": "calm", "arc": "settle", "shots": [{"src": "a"}, {"src": "b", "treat": "slow"}]}
-    assert _made_view({"by": "person", "steer": {"why": "x"}}, reel)["cut"] == {"mood": "calm", "arc": "settle", "treat": ["slow"]}
-    assert _made_view(None, reel) == {"cut": {"mood": "calm", "arc": "settle", "treat": ["slow"]}}
+    reel = {"mood": "calm", "arc": "settle", "shots": [{"src": "a"}, {"src": "b", "treat": "slow", "moment": [4.0, 9.0]}]}
+    cut = {"mood": "calm", "arc": "settle", "treat": ["slow"], "shots": 2, "moments": 1}
+    assert _made_view({"by": "person", "steer": {"why": "x"}}, reel)["cut"] == cut
+    assert _made_view(None, reel) == {"cut": cut}
     assert _made_view(None, {}) is None and "cut" not in _made_view({"by": "auto"}, {})
+
+
+def test_the_shot_count_follows_the_mood():
+    """7 Dec 2026: 87 of 135 reels had exactly nine shots. Calm drops some, lively films a slot twice."""
+    import random
+    from studio import arcs
+
+    for mood, (lo, hi) in (("calm", (6, 8)), ("steady", (8, 10)), ("lively", (10, 12))):
+        for seed in range(30):
+            plan = arcs.shot_plan(9, mood, random.Random(seed))
+            assert lo <= len(plan) <= hi, (mood, plan)
+            assert plan[0] == 0 and plan[-1] == 8, "the first and last slot stay where they are"
+            assert all(plan.count(n) <= 2 for n in plan), "a slot is filmed at most twice"
+            assert plan == sorted(plan), "slots keep their order (a twice-filmed one right after itself)"
+    assert arcs.shot_plan(5, "lively", random.Random(1)) == [0, 1, 2, 3, 4], "a short theme keeps its own"
+
+
+def test_a_speed_ramp_needs_smooth_footage_and_sets_its_mean_speed():
+    from studio import arcs
+
+    fast60 = {"kind": "video", "fps": 59.94, "duration": 10.0, "top": ["field"]}
+    assert arcs.can_treat("ramp", fast60, 3.0)
+    assert not arcs.can_treat("ramp", {**fast60, "fps": 30}, 3.0), "30 fps would stutter at half speed"
+    shot = arcs.apply({"sec": 3.0}, "ramp")
+    assert shot["ramp"] == arcs.RAMP_TO and shot["speed"] == pytest.approx(0.7213, abs=1e-3)
+    assert "ramp" not in arcs.strip({"shots": [shot]})["shots"][0]
+
+
+def test_tracked_bar_starts_replace_the_loudest_of_four_and_snap_to_the_beats(monkeypatch, tmp_path):
+    """7 Dec 2026: Beat This! (when its checkpoint loads) gives the bar's first beats; they snap onto librosa's beats.
+    Without it, the loudest of four as before."""
+    from studio import sound
+
+    beats = [0.5 * k for k in range(16)]
+    monkeypatch.setattr(sound, "_beat_this", lambda: (lambda path: ([], [0.03, 2.04, 3.98, 6.5, 9.0])))
+    assert sound.tracked_downbeats("x.mp3", beats) == [0.0, 2.0, 4.0, 6.5]
+    monkeypatch.setattr(sound, "_beat_this", lambda: None)
+    assert sound.tracked_downbeats("x.mp3", beats) is None

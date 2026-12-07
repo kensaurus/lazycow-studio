@@ -266,14 +266,15 @@ def track_beats(path: str) -> list[float]:
 
 def track_energy(path: str) -> dict:
     """{"energy": loudness at each beat (0..1, the track's own range), "downbeats": the beats that start a bar}.
-    The bar's first beat is the phase of four whose beats are loudest on average (librosa has no downbeat tracker; a
-    bar of four is the common case). Cached in the licence sidecar next to the beats; {} when the track has no pulse."""
+    The bar's first beats come from Beat This! when it is there (tracked_downbeats); otherwise the phase of four whose
+    beats are loudest on average (librosa has no downbeat tracker; a bar of four is the common case). Cached in the licence sidecar next to the beats; {} when the track has no pulse."""
     beats = track_beats(path)
     if len(beats) < 8:
         return {}
     side = _sidecar(Path(path))
     meta = json.loads(side.read_text(encoding="utf-8")) if side.exists() else {}
-    if isinstance(meta.get("energy"), list) and len(meta["energy"]) == len(beats) and "downbeats" in meta:
+    tracked_ok = meta.get("downbeatsBy") == "beat-this" or _beat_this() is None  # nothing better to recount with
+    if isinstance(meta.get("energy"), list) and len(meta["energy"]) == len(beats) and "downbeats" in meta and tracked_ok:
         return {"energy": [float(e) for e in meta["energy"]], "downbeats": [float(b) for b in meta["downbeats"]]}
     try:
         import librosa
@@ -288,11 +289,55 @@ def track_energy(path: str) -> dict:
     except Exception:
         return {}
     phase = max(range(4), key=lambda k: sum(energy[k::4]) / max(1, len(energy[k::4])))
-    shape = {"energy": energy, "downbeats": beats[phase::4]}
+    tracked = tracked_downbeats(path, beats)
+    shape = {"energy": energy, "downbeats": tracked or beats[phase::4]}
     if side.exists() or meta:
-        meta.update(shape)
+        meta.update(shape, downbeatsBy="beat-this" if tracked else "loudest")
         side.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     return shape
+
+
+_BEAT_THIS: list = []  # [tracker or None] once tried in this process
+
+
+def _beat_this():
+    """Beat This! (CPJKU, ISMIR 2024: beats and the bar's first beats from a small model on the CPU), or None when the
+    package or its checkpoint is not there. LAZYCOW_BEAT_THIS names a local checkpoint file; otherwise the package's
+    own "small0", which it downloads from its authors once. (7 Dec 2026: their server's certificate had expired, so
+    the studio fell back to the loudest of four beats; nothing is fetched from an unofficial copy.)"""
+    if not _BEAT_THIS:
+        try:
+            import os
+
+            from beat_this.inference import File2Beats
+
+            _BEAT_THIS.append(File2Beats(checkpoint_path=os.environ.get("LAZYCOW_BEAT_THIS") or "small0", device="cpu", dbn=False))
+        except Exception:  # noqa: BLE001 - not installed, offline or no checkpoint
+            _BEAT_THIS.append(None)
+    return _BEAT_THIS[0]
+
+
+SNAP_S = 0.12  # a tracked bar start this close to one of librosa's beats is that beat
+
+
+def tracked_downbeats(path: str, beats: list[float]) -> list[float] | None:
+    """The beats (of `beats`) that start a bar by Beat This!, None without it or when it finds fewer than two."""
+    tracker = _beat_this()
+    if tracker is None or not beats:
+        return None
+    try:
+        _, downs = tracker(path)
+    except Exception:  # noqa: BLE001
+        return None
+    import bisect
+
+    out = set()
+    for d in downs:
+        k = bisect.bisect_left(beats, float(d))
+        near = min((b for b in beats[max(0, k - 1):k + 1]), key=lambda b: abs(b - float(d)), default=None)
+        if near is not None and abs(near - float(d)) <= SNAP_S:
+            out.add(near)
+    return sorted(out) if len(out) >= 2 else None
 
 
 def track_bpm(beats: list[float]) -> float | None:

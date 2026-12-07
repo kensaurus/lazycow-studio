@@ -118,6 +118,16 @@ def health(now: datetime | None = None) -> dict:
         return _health(now)
 
 
+def _moments_status() -> dict:
+    """How much of the footage is read into moments (studio.moments): {"videos", "indexed", "moments", "model"}."""
+    try:
+        from studio import moments
+
+        return moments.status()
+    except Exception:  # noqa: BLE001
+        return {"videos": 0, "indexed": 0, "moments": 0, "model": None}
+
+
 def _cap_uses():
     """Per library row, the reels that use its clip up the way the picker counts them (studio.novelty.capped): approved,
     booked or posted reels of the last 90 days; a clip of a reel rejected for "repeats" counts as full."""
@@ -236,7 +246,7 @@ def _health(now: datetime | None = None) -> dict:
                        "short": bool(t), "camera": camera})
     shoot = sorted((t for t in themes if t["short"]), key=lambda t: (t["left"], t["theme"]))
     return {
-        **est, "reuse": reuse, "seconds": seconds,
+        **est, "reuse": reuse, "seconds": seconds, "moments": _moments_status(),
         "mostReused": [{"file": r["file"], "uses": len(r["usedIn"]), "camera": cam(r)} for r in most],
         "cameras": cameras, "unknownCameras": sum(1 for r in ranch if cams.get(r["path"]) is None),  # never read ('' = read, none recorded)
         "shoot": shoot, "themes": len(themes), "asOf": now.isoformat(),

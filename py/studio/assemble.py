@@ -587,7 +587,8 @@ class WornFootage(RuntimeError):
 
 def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str | None, rng: random.Random, variety: float,
                 emb_rows: dict, marks, walk: bool = False, shot_range: tuple = WALK_SHOT,
-                same_day: bool = False, theme_key: str | None = None, strict_cap: bool = False) -> tuple[list[dict], list[dict], set[str]]:
+                same_day: bool = False, theme_key: str | None = None, strict_cap: bool = False,
+                slot_plan: list[int] | None = None) -> tuple[list[dict], list[dict], set[str]]:
     """One asset per slot by the theme's search lines: the rule assemble() makes a reel by and theme_fit() counts by.
     walk (Site walk): moving pictures only, each clip long enough for a long shot, and the shot cut to what it holds.
     same_day (the field report, or a theme's "sameDay"): moving pictures only, all filmed on one day (Japan time): the
@@ -596,6 +597,8 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
     theme_key: the theme's name, so clips of its reels rejected for "wrong-clip" are left out (novelty.wrong_clip).
     strict_cap (the automatic draft loop): a slot that only clips over the cap could fill stays empty and its trace step
     says "worn": True, instead of taking a capped clip (a reel a person asks for still falls back to one).
+    slot_plan (studio.arcs.shot_plan): the theme's slots in the order and number this reel films them (one dropped, or
+    one filmed twice by two clips); rhythm then has one length per entry.
     Returns (chosen, trace, the file names used)."""
     from studio import novelty
 
@@ -604,7 +607,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
     used_names: set[str] = set()
     photos = 0
     # At most PHOTO_SHARE of the slots are photos (the rule reels.check_reel renders by); a theme may ask for fewer.
-    cap = min(theme.get("photoShare", PHOTO_SHARE), PHOTO_SHARE) * len(theme["slots"])
+    cap = min(theme.get("photoShare", PHOTO_SHARE), PHOTO_SHARE) * (len(slot_plan) if slot_plan else len(theme["slots"]))
     photo_full = lambda k: k + 1 > cap + 1e-9  # noqa: E731
     embs: list[np.ndarray] = []
     led = novelty.ledger()
@@ -634,7 +637,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
             pools[n] = pool
         return pools[n]
 
-    plan = list(enumerate(zip(theme["slots"], rhythm)))
+    plan = [(n, (theme["slots"][n], sec)) for n, sec in zip(slot_plan, rhythm)] if slot_plan else list(enumerate(zip(theme["slots"], rhythm)))
     day = None
     if same_day:
         day, slots_n = one_day(theme, rhythm, pool_of, walk, shot_range)
@@ -719,7 +722,10 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
         mark = mark_for(marks, cand.get("tod"), cand.get("season"), cand.get("captured")) if marks else None
         if walk:
             sec = max(shot_range[0], min(sec, shot_range[1], math.floor(((cand["duration"] or 0) - 0.8) * 2) / 2))
-        chosen.append({"cand": cand, "sec": min(sec, 2.0) if is_photo else sec, "slot": slot, "n": n, "mark": mark})
+        chosen.append({"cand": cand, "sec": min(sec, 2.0) if is_photo else sec, "slot": slot, "n": n, "mark": mark,
+                       **({"moment": m} if not is_photo and (m := _moment_for(cand, led, need=sec)) else {})})
+        if chosen[-1].get("moment"):
+            step["moment"] = chosen[-1]["moment"]
         used_names.add(cand["file"].lower())
         photos += int(is_photo)
         emb = emb_rows.get(cand["id"])
@@ -727,8 +733,36 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
             embs.append(emb)
     if day and len(chosen) < min(SAME_DAY_MIN, len(rhythm)):  # the day's clips were near-duplicates or capped: any day
         return _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk, shot_range, same_day=False,
-                           theme_key=theme_key, strict_cap=strict_cap)
+                           theme_key=theme_key, strict_cap=strict_cap, slot_plan=slot_plan)
     return chosen, trace, used_names
+
+
+MOMENT_SEEN_W = 1.0  # a moment other reels showed all of counts this many standard deviations of fit less
+
+
+def _moment_for(cand: dict, led, need: float = 1.0) -> list[float] | None:
+    """The moment of a video (studio.moments, via library.items' "moments") the shot shows: the best fit to the slot's
+    picture idea, less MOMENT_SEEN_W for the share of it other reels showed, inside the clip's usable span (a drone
+    flight's take-off and landing left out). The render keeps its window in it (studio.reels: best_window within).
+    Only a moment at least `need` seconds long (the shot's length) holds the shot. None for a photo or a video
+    without moments."""
+    from studio import novelty
+
+    if cand.get("kind") != "video" or not cand.get("moments"):
+        return None
+    dur = float(cand.get("duration") or 0)
+    lo, hi = novelty.usable_span(dur) if dur else (0.0, 0.0)
+    shown = led.shown(Path(cand["file"]).name.lower(), counted=False) if led else []
+    best, best_s = None, -1e9
+    for m in cand["moments"]:
+        a, b = max(float(m["start"]), lo), min(float(m["end"]), hi)
+        if b - a < max(1.0, need):
+            continue
+        seen = novelty._union(shown, a, b) / (b - a)
+        s = float(m.get("z", 0.0)) - MOMENT_SEEN_W * seen
+        if s > best_s:
+            best, best_s = [round(a, 2), round(b, 2)], s
+    return best
 
 
 SAME_DAY_MIN = MIN_SHOTS  # a field report from one day needs this many different clips of that day
@@ -821,10 +855,20 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     report = stage["recipe"] == "report" and not long_cut and not walk
     same_day = report or bool(theme.get("sameDay"))
     short = REPORT_RHYTHM if report else RHYTHM
+    # 7 Dec 2026: how many shots follows the mood (studio.arcs.shot_plan): 87 of 135 reels since 29 Nov had exactly
+    # nine, one per slot of the theme. Kept as the theme has it where the slots are pairs, a clock or a count.
+    slot_plan = None
+    if (shape and rhythm is None and not report and not same_day and stage["look"] != "split" and not theme.get("slot_season")
+            and stage["recipe"] not in (*CLOCK_RECIPES, "myth", "countdown")):
+        from studio.arcs import shot_plan, targets
+
+        slot_plan = shot_plan(len(theme["slots"]), shape["mood"], random.Random(seed ^ 0xC0DE))
+        rhythm = [max(1.0, round(t * 2) / 2) for t in targets(len(slot_plan), shape["mood"], shape["arc"])]
     rhythm = rhythm or (LONG_RHYTHM if long_cut else TAKE_RHYTHM if take else WALK_RHYTHM if walk else short)[: len(theme["slots"])]
     emb_rows = _emb_rows()
     chosen, trace, used_names = _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk,
-                                            TAKE_SHOT if take else WALK_SHOT, same_day=same_day, theme_key=key, strict_cap=strict_cap)
+                                            TAKE_SHOT if take else WALK_SHOT, same_day=same_day, theme_key=key, strict_cap=strict_cap,
+                                            slot_plan=slot_plan)
     if strict_cap and any(step.get("worn") for step in trace):
         from studio.novelty import CLIP_CAP
 
@@ -876,6 +920,8 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     shots = []
     for c in chosen:
         shot = {"src": _src(c["cand"]["path"]), "sec": c["sec"], "role": f"auto: {c['slot']} (match {c['cand'].get('match')})"}
+        if c.get("moment"):
+            shot["moment"] = c["moment"]  # the stretch of the clip the window stays in (studio.moments)
         if c.get("mark"):
             shot["label"], shot["labelEn"] = c["mark"]
         shots.append(shot)

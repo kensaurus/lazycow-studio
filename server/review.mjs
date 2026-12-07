@@ -3863,6 +3863,17 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/footage/places") {
       return send(res, 200, await ask({ cmd: "footage_places", fresh: url.searchParams.get("fresh") === "1" }));
     }
+    /* The moment index (7 Dec 2026, py/studio/moments.py): every video read once a second and split into the stretches
+       that show one thing, so Make reels finds a view in the middle of a long clip. POST starts it (a job; only the
+       videos not read yet, or force: true for all); GET says how far it is. */
+    if (req.method === "POST" && url.pathname === "/api/footage/moments") {
+      const opts = await readJson(req).catch(() => ({}));
+      if (opts && opts.force !== undefined && typeof opts.force !== "boolean") return send(res, 400, { error: "force must be true or false" });
+      return send(res, 200, jobView(startTask("moments", "moments", ["footage", "moments", ...(opts?.force ? ["--force"] : [])])));
+    }
+    if (req.method === "GET" && url.pathname === "/api/footage/moments") {
+      return send(res, 200, (await ask({ cmd: "moments" })) || {});
+    }
     if (req.method === "POST" && url.pathname === "/api/footage/cameras") {
       return send(res, 200, jobView(startTask("cameras", "cameras", ["footage", "cameras"])));
     }

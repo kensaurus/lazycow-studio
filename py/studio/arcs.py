@@ -8,8 +8,9 @@ viewer can feel, a loop ending).
 - mood (calm, steady, lively): the pace of the cuts and the tempo of the track (studio.sound.draw_track).
 - arc (build, settle, pulse, even): how the shot lengths move through the reel. Every arc opens on a short hook shot
   and ends on a held shot the loop can return from.
-- treatments (reverse, slow, fast, punch): at most MAX_TREATS shots a reel are played backwards, slowed, sped up or
-  pushed in, and only on subjects where that still reads as true (a reversed sky, never a reversed dog or car).
+- treatments (reverse, slow, fast, punch, ramp): at most MAX_TREATS shots a reel are played backwards, slowed, sped up,
+  pushed in or eased from full speed into slow motion, and only on subjects where that still reads as true (a reversed
+  sky, never a reversed dog or car).
 
 Mood and arc are drawn like the reel's track: each choice scores 1, minus novelty's penalty for how often it was seen
 around now, plus LEARNED_BONUS for the one studio.learn's posterior draw favours once enough posts are measured; one
@@ -42,15 +43,22 @@ LEARNED_BONUS = 0.2
 # --- treatments ---
 MAX_TREATS = 2
 SLOW_FPS = 50         # slow motion only from footage filmed at 50 fps or more (half speed stays smooth)
-TREATS = ("reverse", "slow", "fast", "punch")
+TREATS = ("reverse", "slow", "fast", "punch", "ramp")
+RAMP_TO = 0.5         # a speed ramp eases from 1x down to this (studio.shot.speed_filter)
+RAMP_AVG = round((RAMP_TO - 1) / __import__("math").log(RAMP_TO), 4)  # its mean speed: source seconds = shot x this
 PUNCH_PUSH = 0.14     # Remotion's push-in for a punch (a normal shot creeps in 0.04)
 # Subjects that read the same played backwards or sped up: landscape and sky. Anything with a direction people know
 # (a car, a walk, food going onto a grill, fire, falling snow) does not.
 SKY_TAGS = {"aerial", "mountains", "sky", "sunset", "forest", "field", "clouds", "landscape", "view"}
 NO_REVERSE = {"car", "road", "parking", "food", "pizza", "grill", "fire", "people", "working", "kitchen", "snow",
               "animal", "dog", "cat", "cow", "horse", "water", "river", "rain", "walking", "person"}
-TREAT_FOR_MOOD = {"calm": ("slow", "reverse"), "steady": ("reverse", "slow", "punch", "fast"), "lively": ("punch", "fast", "reverse")}
+TREAT_FOR_MOOD = {"calm": ("slow", "ramp", "reverse"), "steady": ("reverse", "ramp", "slow", "punch", "fast"),
+                  "lively": ("punch", "fast", "ramp", "reverse")}
 TREATS_FOR_MOOD = {"calm": 1, "steady": 1, "lively": 2}
+# How many shots a reel has, against its theme's slots (7 Dec 2026: 87 of 135 reels had exactly nine): a calm reel
+# drops a few, a lively one films a slot twice (two clips of one idea). Never fewer than PLAN_MIN or more than PLAN_MAX.
+SHOTS_FOR_MOOD = {"calm": (-3, -1), "steady": (-1, 1), "lively": (1, 3)}
+PLAN_MIN, PLAN_MAX = 5, 12
 
 
 def _gumbel(scored: list[tuple[float, str]], rng: random.Random) -> str:
@@ -103,6 +111,26 @@ def targets(n: int, mood: str = "steady", arc: str = "even") -> list[float]:
     return [round(t, 2) for t in out]
 
 
+def shot_plan(n_slots: int, mood: str, rng: random.Random) -> list[int]:
+    """The theme's slot numbers in the order the reel films them: the first and last slot always, the middle ones
+    dropped or filmed twice (the second right after the first) to reach the mood's count. A theme of fewer than
+    PLAN_MIN + 1 slots keeps its own."""
+    plan = list(range(n_slots))
+    if n_slots <= PLAN_MIN:
+        return plan
+    lo, hi = SHOTS_FOR_MOOD.get(mood, (0, 0))
+    want = max(PLAN_MIN, min(PLAN_MAX, n_slots + rng.randint(lo, hi)))
+    while len(plan) > want:
+        plan.pop(rng.randrange(1, len(plan) - 1))
+    while len(plan) < want:
+        once = [k for k in range(1, len(plan) - 1) if plan.count(plan[k]) == 1]
+        if not once:
+            break
+        k = rng.choice(once)
+        plan.insert(k + 1, plan[k])
+    return plan
+
+
 def tempo_fits(bpm: float | None, mood: str | None) -> bool:
     """A track's tempo suits the mood (half or double time counts: 70 bpm reads as 140 to a lively cut)."""
     if not bpm or mood not in MOODS:
@@ -122,6 +150,8 @@ def can_treat(kind: str, cand: dict, sec: float) -> bool:
     dur, tags = float(cand.get("duration") or 0), _tags(cand)
     if kind == "slow":
         return float(cand.get("fps") or 0) >= SLOW_FPS
+    if kind == "ramp":  # slows to half speed at its end: footage that stays smooth there, and room for the source
+        return float(cand.get("fps") or 0) >= SLOW_FPS and float(cand.get("duration") or 0) >= sec * RAMP_AVG + 1.0
     if kind == "punch":
         return sec <= 2.5
     if kind == "reverse":
@@ -156,7 +186,7 @@ def strip(project: dict) -> dict:
     """Take every treatment off a project's shots (a look chosen later, such as split, that must play as filmed)."""
     for s in project.get("shots") or []:
         if isinstance(s, dict) and s.pop("treat", None):
-            for k in ("reverse", "speed", "push"):
+            for k in ("reverse", "speed", "push", "ramp"):
                 s.pop(k, None)
     return project
 
@@ -172,4 +202,6 @@ def apply(shot: dict, kind: str) -> dict:
         shot["speed"] = 2.0
     elif kind == "punch":
         shot["push"] = PUNCH_PUSH
+    elif kind == "ramp":
+        shot["speed"], shot["ramp"] = RAMP_AVG, RAMP_TO
     return shot
