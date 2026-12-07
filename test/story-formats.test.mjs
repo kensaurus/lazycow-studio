@@ -44,7 +44,7 @@ test("Photo posts: a Format select makes Stories in that format, and a format se
   assert.match(html, /\? \{ n: 3, format: phFormat, \.\.\.\(phTheme \? \{ theme: phTheme \} : \{\}\) \}/, "the make button sends the format");
   assert.match(html, /if \(s\.format && !SF_TABS\.includes\(phTab\)\) phTab = "story";/);
   assert.match(html, /\$\{s\.format \? sfNote\(s\) : /);
-  assert.match(html, /\(s\.guides \|\| \[\]\)\.map\(\(g\) => `<a class="btn sm" download href="\$\{phFile\(s, g\)\}">/, "the guides can be downloaded");
+  assert.match(html, /\(s\.guides \|\| \[\]\)\.map\(\(g\) => `<a class="btn sm" download href="\$\{phFile\(s, g\)\}" data-kind="send">/, "the guides can be downloaded");
   for (const key of ["sf.format", "sf.carousel", "sf.formattip", "sf.make", "sf.frames", "sf.auto"]) {
     assert.equal([...html.matchAll(new RegExp(`"${key.replace(".", "\\.")}": "`, "g"))].length, 2, `${key} in English and Japanese`);
   }
