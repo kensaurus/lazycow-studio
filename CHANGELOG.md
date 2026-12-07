@@ -2,6 +2,36 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.39.0 (2026-12-07)
+
+New reels from the footage you already have: the studio counts footage by the seconds reels have shown, not by the
+file, and cuts each reel in its own mood and story shape, from the research on automatic editing, diversity and
+beat-synced cutting.
+
+### Added
+- **Mood and story shape:** each short reel is cut calm, steady or lively (the pace of its cuts and the tempo of its
+  track) and in one of four shapes: build (shots get shorter), settle (quick, then long), pulse (short and long in turn)
+  or even. Every shape opens on a short hook shot and ends on a held shot for the loop. Both are drawn against what was
+  seen lately and, once enough posts are measured, what worked; the project keeps `mood`, `arc` and `arcWhy`. Ask for
+  one with the MCP tool `make_reels` (`mood`, `arc`) or `POST /api/autopilot`.
+- **Shot treatments:** up to two shots a reel are played backwards (sky and landscape only, never a car, food, fire or
+  falling snow), in slow motion (footage of 50 fps or more), sped up (aerials with room for it) or pushed in. Never the
+  opening or the last shot. `treatments: false` keeps every shot as filmed.
+- **Cuts follow the music:** shot lengths aim for the shape's lengths on the beat, shorter where the track is loud and
+  longer where it is quiet; held shots end on a bar's first beat. The track's per-beat loudness is cached with its beats.
+- **How much footage is left, in seconds:** `GET /api/footage/health` and `/api/footage/map` carry `seconds` (usable and
+  shown seconds, videos still open and resting), the MCP tool `footage_map` says it, and Footage › Health shows it.
+- **Learning sees the new choices:** mood, story shape and treatment are measured like the look and the recipe.
+
+### Changed
+- **A clip stays in use while it has seconds nobody saw:** before, a clip in three reels of the last 90 days was left
+  out whatever those reels showed of it; now it stays in while 3 s of it are unseen, up to 8 reels. The render leaves
+  the seconds other reels showed for last, and the sameness check compares the seconds two reels show.
+- "About N more reels possible" counts the unseen seconds too.
+
+### Fixed
+- A slowed or sped-up shot reused the cached cut of the same shot at normal speed.
+
 ## 0.38.0 (2026-12-07)
 
 ### Added

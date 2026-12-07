@@ -182,7 +182,7 @@ const CASES = {
   pick_diverse_reels: [{ k: 3, status: "approved" }, "GET /api/reels/diverse"],
   reel_details: [{ slug: "fire-1107" }, "GET /api/reel"],
   list_themes: [{}, "GET /api/themes"],
-  make_reels: [{ themes: ["fire"], since: "2026-10-01" }, "POST /api/autopilot"],
+  make_reels: [{ themes: ["fire"], since: "2026-10-01", mood: "calm", arc: "build", treatments: false }, "POST /api/autopilot"],
   make_reel: [{ theme: "fire", slug: "fire-1114" }, "POST /api/assemble"],
   remix_reel: [{ slug: "fire-1107" }, "POST /api/remix"],
   make_product_video: [{ kitUrl: "https://kits.example/demo/manifest.json", preset: "social-9x16", name: "demo-1-0" }, "POST /api/product/render"],

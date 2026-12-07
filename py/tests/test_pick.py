@@ -49,3 +49,22 @@ def test_a_stretch_that_does_not_show_the_shots_picture_idea_is_left_out(tmp_pat
     assert fitted["fit"] == "a wooden deck"
     same = best_window(clip, 2.0, prompt="a wooden deck", fit=(times, [0.25] * len(times)))
     assert same["start"] == plain["start"], "a clip that looks the same all through keeps its sharpest moment"
+
+
+def test_an_unseen_stretch_a_little_less_on_the_idea_beats_a_shown_one(tmp_path):
+    """7 Dec 2026: a re-cut took a drone flight's shown best window while the unseen first seconds showed the same view,
+    0.03 less like the idea. Unseen stretches get UNSEEN_SLACK; one far off the idea is still left out."""
+    clip = tmp_path / "t.mp4"
+    subprocess.run(
+        [str(ffmpeg_bin()), "-y", "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30:duration=12", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)],
+        check=True, capture_output=True,
+    )
+    times = [0.5 * k + 0.25 for k in range(24)]
+    near = [0.30 if t >= 6.0 else 0.27 for t in times]   # the best of the idea is in the second half, shown already
+    got = best_window(clip, 2.0, prompt="hills", fit=(times, near), avoid=[(6.0, 12.0)])
+    assert got["start"] + 2.0 <= 6.05, got
+    far = [0.30 if t >= 6.0 else 0.20 for t in times]    # the first half is something else: the idea wins, repeating least
+    got = best_window(clip, 2.0, prompt="hills", fit=(times, far), avoid=[(6.0, 12.0)])
+    assert got["start"] + 1.0 >= 6.0, got
+    alone = best_window(clip, 2.0, prompt="hills", fit=(times, near))
+    assert alone["start"] >= 5.95, "nothing to avoid: the best of the idea, as before"

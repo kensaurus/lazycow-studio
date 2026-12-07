@@ -179,7 +179,8 @@ def test_sameness_is_one_for_the_same_reel_and_zero_for_nothing_shared():
     assert novelty.sameness(novelty.uses(a), novelty.uses(a)) == pytest.approx(1.0)
     assert novelty.sameness(novelty.uses(a), novelty.uses(b)) == pytest.approx(0.0)
     half = {**b, "shots": [{"src": "2026/a.mp4"}, {"src": "2026/d.mp4"}]}  # opens on a.mp4, one clip of three shared
-    assert novelty.sameness(novelty.uses(a), novelty.uses(half)) == pytest.approx(0.15 + 0.15 / 3, abs=1e-3)
+    # the opening clip (0.13) and a third of the clips (0.15 / 3); not rendered, so the clips stand in for the seconds (0.10 / 3)
+    assert novelty.sameness(novelty.uses(a), novelty.uses(half)) == pytest.approx(0.13 + 0.15 / 3 + 0.10 / 3, abs=1e-3)
 
 
 def test_the_gate_flags_a_reel_like_the_ones_booked_around_now():
@@ -322,7 +323,7 @@ def test_a_capped_clip_is_used_by_hand_but_never_by_the_automatic_loop(monkeypat
     monkeypatch.setattr(A, "can_use", lambda p, allow_faces=False: True)
     theme = {"slots": list(rows), "beats": [], "cues": []}
     worn = {f"worn{k}.mp4" for k in range(6)}
-    monkeypatch.setattr(novelty.Ledger, "capped", lambda self, kind, key: key in worn)
+    monkeypatch.setattr(novelty.Ledger, "capped", lambda self, kind, key, duration=None: key in worn)
     monkeypatch.setattr(novelty, "ledger", lambda *a, **k: novelty.Ledger([], [], NOW))
     chosen, trace, _ = A._pick_shots(theme, [2.0] * 6, False, None, random.Random(1), 0, {}, None, strict_cap=True)
     assert {c["cand"]["file"] for c in chosen} == {f"fresh{k}.mp4" for k in range(6)}, "fresh clips win over capped ones"
@@ -372,3 +373,66 @@ def test_the_automatic_loop_skips_a_theme_with_worn_footage_and_says_why(monkeyp
     asked.clear()
     by_hand = service._autopilot(["autumn"], None, False)
     assert by_hand[0]["slug"].startswith("autumn") and asked == [False], "a person's batch is never strict"
+
+
+# --- 7 Dec 2026: a clip is used up by its seconds, not by its name ----------------------------------------------------
+
+def _counted(n, windows, monkeypatch):
+    """n booked reels of walk.mp4, reel i showing windows[i] (source seconds) of it."""
+    projects = [reel(f"w{i}", ["walk.mp4"]) for i in range(n)]
+    shown = {f"w{i}": [("walk.mp4", a, b)] for i, (a, b) in enumerate(windows)}
+    monkeypatch.setattr(novelty, "rendered_windows", lambda slug: shown.get(slug, []))
+    return novelty.ledger(projects=projects, bookings=[booking(p["slug"], NOW.isoformat()) for p in projects], now=NOW)
+
+
+def test_a_long_clip_stays_open_while_it_has_unseen_seconds(monkeypatch):
+    led = _counted(3, [(0.3, 3.3), (0.3, 3.3), (3.0, 6.0)], monkeypatch)
+    assert led.cap_count("clip", "walk.mp4") == 3
+    assert led.free_seconds("walk.mp4", 30.0) == pytest.approx(29.4 - 5.7, abs=0.01)
+    assert not led.capped("clip", "walk.mp4", 30.0), "24 unseen seconds keep a 30 s clip open"
+    assert led.capped("clip", "walk.mp4"), "without its length (a photo) the old cap of three stands"
+    short = _counted(3, [(0.3, 2.0), (2.0, 3.5), (3.5, 4.7)], monkeypatch)
+    assert short.capped("clip", "walk.mp4", 5.0), "a 5 s clip shown end to end is used up"
+
+
+def test_a_clip_rests_after_the_ceiling_even_with_unseen_seconds(monkeypatch):
+    led = _counted(novelty.CLIP_CEILING, [(i, i + 1.0) for i in range(novelty.CLIP_CEILING)], monkeypatch)
+    assert led.free_seconds("walk.mp4", 120.0) > 60
+    assert led.capped("clip", "walk.mp4", 120.0)
+
+
+def test_seconds_shown_count_in_uses_and_in_what_a_render_avoids(monkeypatch):
+    led = _counted(2, [(4.5, 7.0), (10.0, 11.0)], monkeypatch)
+    assert led.uses["w0"]["seg"] == ["walk.mp4@2", "walk.mp4@3"]
+    assert sorted(led.shown("walk.mp4", counted=False, without="w0")) == [(10.0, 11.0)]
+    # a long drone file: its take-off (first 10 %) and landing (last 15 %) never count as unseen
+    assert novelty.usable_span(100.0) == (10.0, 85.0)
+
+
+def test_a_render_avoids_the_seconds_other_reels_showed_of_the_same_clip(monkeypatch):
+    from pathlib import Path
+
+    from studio import reels
+
+    led = _counted(3, [(4.0, 7.0), (10.0, 12.0), (0.5, 2.0)], monkeypatch)
+    built = []
+    monkeypatch.setattr(novelty, "ledger", lambda **k: built.append(k) or led)
+    memo = {}
+    got = reels._shown_elsewhere("w1", Path("C:/footage/2026/walk.mp4"), memo)
+    assert sorted(got) == [(0.5, 2.0), (4.0, 7.0)], "its own earlier render (w1) is not avoided"
+    reels._shown_elsewhere("w1", Path("C:/footage/2026/other.mp4"), memo)
+    assert len(built) == 1, "one ledger for every shot of the render"
+    monkeypatch.setattr(novelty, "ledger", lambda **k: (_ for _ in ()).throw(OSError("no catalog")))
+    assert reels._shown_elsewhere("w1", Path("C:/footage/walk.mp4")) == [], "no ledger: the window is picked as before"
+
+
+def test_a_window_past_the_usable_span_counts_nothing():
+    assert novelty._union([(12.0, 14.0)], 0.3, 9.7) == 0.0
+    assert novelty._union([(12.0, 14.0), (2.0, 4.0)], 0.3, 9.7) == pytest.approx(2.0)
+
+
+def test_a_new_draft_against_a_rendered_twin_still_reads_as_the_same(monkeypatch):
+    a = {**reel("s1", ["a.mp4", "b.mp4"], hook="山で働く。", music="t1", look="punch"), "theme": "office", "style": "column"}
+    monkeypatch.setattr(novelty, "rendered_windows", lambda slug: [("a.mp4", 1.0, 3.0)] if slug == "s1" else [])
+    draft = {**a, "slug": "s2"}
+    assert novelty.sameness(novelty.uses(draft), novelty.uses(a)) == pytest.approx(1.0)

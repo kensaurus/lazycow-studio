@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -215,7 +215,7 @@
     },
     {
       "name": "footage_map",
-      "description": "Every clip in the footage library placed by what it shows and grouped into themes, with how often each was already used in reels, the seasons it covers, and up to five plain suggestions of what to film next (a worn theme, an over-used one, a missing season). Read-only."
+      "description": "Every clip in the footage library placed by what it shows and grouped into themes, with how often each was already used in reels, the seasons it covers, how many of its usable seconds reels have shown (a clip stays in use while it has stretches nobody saw), and up to five plain suggestions of what to film next (a worn theme, an over-used one, a missing season). Read-only."
     },
     {
       "name": "closer_look",

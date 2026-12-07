@@ -267,6 +267,20 @@ def check_reel(reel: dict) -> list[str]:
     return problems + check_layers(reel)
 
 
+def _shown_elsewhere(slug: str, src: Path, memo: dict | None = None) -> list[tuple[float, float]]:
+    """The source seconds of `src` that other reels show (studio.novelty), for best_window's avoid; [] on any trouble.
+    memo: one render's dict, so its shots share one ledger."""
+    try:
+        from studio import novelty
+
+        memo = memo if memo is not None else {}
+        if "led" not in memo:
+            memo["led"] = novelty.ledger(skip=slug)
+        return memo["led"].shown(novelty.clip_key(str(src)), counted=False, without=slug)
+    except Exception:  # noqa: BLE001 - the window is still picked, just without knowing what others showed
+        return []
+
+
 def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
     from studio.pick import best_window, faces_at
 
@@ -274,6 +288,7 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
     if problems:
         raise RuntimeError(f"{reel['slug']}: " + "; ".join(problems))
     tall, wide, meta, plans = [], [], [], []
+    shown_memo: dict = {}  # one ledger for every shot's avoid (_shown_elsewhere)
     mezz = ROOT / "public" / "mezz" / reel["slug"]
     cache_path = mezz / "picks.json"
     cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
@@ -290,6 +305,8 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
         if is_output(src):
             raise RuntimeError(f"source gate: {src} is a finished edit, not footage")
         key = f"{shot['src']}|{shot['sec']}|{shot.get('start')}|fit"  # |fit: picked with the picture idea (an older pick did not look)
+        if float(shot.get("speed", 1.0) or 1.0) != 1.0:  # 7 Dec 2026: a slowed or sped shot reads another stretch of source
+            key += f"|x{float(shot['speed']):g}"
         is_photo = src.suffix.lower() in PHOTO_EXT
         if key not in cache:
             if is_photo:
@@ -299,8 +316,13 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
             else:
                 # the shot's picture idea from its role ("auto: a wooden deck … (match 0.26)"): the window shows it
                 idea = re.match(r"auto:\s*(.+?)\s*\(match", shot.get("role") or "")
-                pick = best_window(src, shot["sec"], shot.get("speed", 1.0), prompt=idea.group(1) if idea else None)
-            pick["faces"] = faces_at(src, pick["start"], shot["sec"])
+                # 7 Dec 2026: the seconds other reels showed of this clip are left for last (novelty.Ledger.shown), so a
+                # clip in its fourth reel shows a stretch nobody saw (before: the same best window every time).
+                avoid = _shown_elsewhere(reel["slug"], src, shown_memo)
+                pick = best_window(src, shot["sec"], shot.get("speed", 1.0), avoid=avoid, prompt=idea.group(1) if idea else None)
+                if avoid:
+                    pick["avoided"] = len(avoid)
+            pick["faces"] = faces_at(src, pick["start"], shot["sec"] * float(shot.get("speed", 1.0) or 1.0))  # the source it shows
             cache[key] = pick
             mezz.mkdir(parents=True, exist_ok=True)
             cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -332,6 +354,8 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
             stale = not out.exists() or out.stat().st_mtime < Path(__file__).with_name("shot.py").stat().st_mtime
             stamp = out.with_suffix(".key")
             mark = f"{key}|{pick['start']}|blur={BLUR_VERSION if reel.get('blurFaces') else 0}|move={move}"
+            if shot.get("reverse"):
+                mark += "|rev"
             if enh:
                 mark += f"|ai={enh.get('tool')}:{enh['file']}:{enh.get('start', 0.0)}:{enh.get('speed', 1.0)}"
             if color:
@@ -347,12 +371,15 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
                                 lut=lut_name, lut_strength=lut_strength)
                 else:
                     render_shot(src, pick["start"], shot["sec"], out, size, pan=shot.get("pan"), speed=shot.get("speed", 1.0), blur=bool(reel.get("blurFaces")), move=move,
-                                color=color, stab=trf, lut=lut_name, lut_strength=lut_strength)
+                                color=color, stab=trf, lut=lut_name, lut_strength=lut_strength, reverse=bool(shot.get("reverse")) and not move)
                 stamp.write_text(mark, encoding="utf-8")
             # A 360 shot already moves its own camera; Remotion's push-in would fight it. A living photo moves too.
             push = 0.0 if move else (0.09 if is_photo and not enh else 0.04)
+            if not move and shot.get("push") is not None:  # a treatment's own push-in (studio.arcs: "punch")
+                push = float(shot["push"])
             bucket.append({"src": f"mezz/{reel['slug']}/{out.name}", "durationSec": shot["sec"], "push": push})
-        meta.append({"i": i, "src": src, "rel": shot["src"], "sec": shot["sec"], "role": shot.get("role", ""), **pick, "color": color_meta, "stab": stab_meta})
+        meta.append({"i": i, "src": src, "rel": shot["src"], "sec": shot["sec"], "role": shot.get("role", ""), **pick, "color": color_meta, "stab": stab_meta,
+                     "speed": float(shot.get("speed", 1.0) or 1.0), "treat": shot.get("treat")})
     drop_stale_shots(mezz, len(reel["shots"]))
     return tall, wide, meta
 
@@ -1158,8 +1185,10 @@ def write_manifest(reel: dict, meta: list[dict], masters: dict[str, Path], bed: 
             },
             "source": info,
             "in": round(m["start"], 2),
-            "out": round(m["start"] + m["sec"], 2),
+            "out": round(m["start"] + m["sec"] * float(m.get("speed") or 1.0), 2),  # source seconds (sec x speed)
             "sec": m["sec"],
+            "speed": float(m.get("speed") or 1.0),
+            "treat": m.get("treat"),
             "timelineStart": round(t, 2),
             "pick": {"method": m.get("method"), "score": m.get("score")},
             "faces": m.get("faces"),

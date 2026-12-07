@@ -188,7 +188,7 @@ def _overview() -> dict:
             "scriptAt": (man.get("explainer") or {}).get("changedAt"),
             "hookText": next((b["ja"].replace("\n", " ") for b in reel.get("beats") or [] if b.get("kind") == "hook"), ""),
             # Who made it and why it looks this way (Track A writes made: {by, at, steer}); Review and the editor show it.
-            "made": _made_view(reel.get("made") or man.get("made")),
+            "made": _made_view(reel.get("made") or man.get("made"), reel),
         })
     out.sort(key=lambda r: (r["house"], -(r["updated"] or 0)))
     return {"reels": out, "library": _library_counts(), "filmNext": _film_next()}
@@ -202,12 +202,18 @@ def video_type(reel: dict) -> str:
     return {"site-walk": "walk", "one-take": "walk", "b-explainer": "long"}.get(reel.get("variant") or "", "reel")
 
 
-def _made_view(made) -> dict | None:
-    """The overview's short form of a reel's made data: who made it, and the steer's mode and why (EN and JA)."""
+def _made_view(made, reel: dict | None = None) -> dict | None:
+    """The overview's short form of a reel's made data: who made it, and the steer's mode and why (EN and JA); with the
+    reel, also how it was cut (studio.arcs: mood, arc and the shots' treatments) for Review."""
+    reel = reel or {}
+    cut = ({"mood": reel["mood"], "arc": reel.get("arc"),
+            "treat": [s["treat"] for s in reel.get("shots") or [] if isinstance(s, dict) and s.get("treat")]}
+           if isinstance(reel.get("mood"), str) else None)
     if not isinstance(made, dict):
-        return None
+        return {"cut": cut} if cut else None
     steer = made.get("steer") if isinstance(made.get("steer"), dict) else {}
-    return {"by": made.get("by"), "at": made.get("at"), "mode": steer.get("mode"), "why": steer.get("why"), "whyJa": steer.get("whyJa")}
+    out = {"by": made.get("by"), "at": made.get("at"), "mode": steer.get("mode"), "why": steer.get("why"), "whyJa": steer.get("whyJa")}
+    return {**out, "cut": cut} if cut else out
 
 
 _COUNTS: dict = {"at": 0.0, "data": {}, "rows": {}}
@@ -402,7 +408,7 @@ CUTS = {"short": None, "long": "b-explainer", "walk": "site-walk", "take": "one-
 
 
 def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "short", vary: bool = False, learned: bool = False,
-               by: str = "person", preset: dict | None = None) -> list[dict]:
+               by: str = "person", preset: dict | None = None, shape: dict | None = None) -> list[dict]:
     """Propose one reel per theme from the newest footage. Rendering is queued by the server.
     cut "long" makes the 40-60 s explainer for LinkedIn and Facebook instead of the short loop; cut "walk" the 25-40 s
     site walk (few long, calm shots, like a camera time-lapse: assemble.walk_theme);
@@ -412,7 +418,9 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     preset: a choice from Results › What to try next ("Make a reel like this": look, style, recipe, mode); what it names
     replaces the drawn choice, and the reel's why says so.
     30 Nov 2026: a run by "auto" never uses a clip over the cap (assemble strict_cap); a theme whose footage is worn out
-    is skipped and returned as {"theme", "skipped": why} (no slug), so review.mjs autoDrafts can record why."""
+    is skipped and returned as {"theme", "skipped": why} (no slug), so review.mjs autoDrafts can record why.
+    shape (7 Dec 2026, studio.arcs): {"mood", "arc", "treatments"} asked for every short reel of the run; a mood or arc
+    left out is drawn, treatments False keeps every shot plain."""
     import random
     from datetime import date, datetime, timedelta
 
@@ -444,7 +452,8 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
         def build() -> dict:
             project = assemble(THEMES[key], slug, allow_faces=faces, since=since, variant=CUTS[cut],
                                recipe=asked_recipe if asked_recipe in RECIPES else None,  # a preset's recipe picks and times the reel too
-                               strict_cap=by == "auto")
+                               strict_cap=by == "auto", mood=(shape or {}).get("mood"), arc=(shape or {}).get("arc"),
+                               treatments=(shape or {}).get("treatments", True) is not False)
             project.update({"theme": key, "music": project.get("music") or "auto", "sfx": cut == "short" and project.get("music") != "off", "made_by": project["made_by"].replace("assembler", "autopilot")})
             if vary:
                 night = bool({"night", "fire"} & set(THEMES[key].get("boost", {}).get("tags", [])))
@@ -458,6 +467,10 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
                     project["made"] = {"steer": asked}
             if cut in ("walk", "take") and project.get("look") not in WALK_LOOKS:
                 project["look"] = None  # Vary the look and presets draw punch, glitch or freeze too: a site walk stays calm
+            if project.get("look") == "split":  # a split pair plays as filmed (studio.arcs): Vary or a preset chose it late
+                from studio.arcs import strip
+
+                strip(project)
             return project
 
         # BL-186 sameness gate (novelty.same_as_recent): a reel too like the reels booked around now is drawn again
@@ -523,6 +536,23 @@ def _diversity(cmd: str, req: dict) -> object:
     pool = [projects[s] for s in (slugs or list(projects)) if s in projects]
     k = max(1, min(int(req.get("k") or 10), 200))
     return {"picked": novelty.pick_diverse(pool, k, float(req.get("lam") or 0.7), led), "from": len(pool), "k": k}
+
+
+def _shape_of(req: dict) -> dict:
+    """The mood, arc and treatments a make request asks for (studio.arcs); an unknown name is refused, not ignored."""
+    from studio.arcs import ARCS, MOODS
+
+    out = {}
+    for key, known in (("mood", tuple(MOODS)), ("arc", ARCS)):
+        v = req.get(key)
+        if v in (None, "", "any"):
+            continue
+        if v not in known:
+            raise ValueError(f"unknown {key} {v!r}: one of {', '.join(known)}, or leave it out to draw one")
+        out[key] = v
+    if req.get("treatments") is False:
+        out["treatments"] = False
+    return out
 
 
 def _apply_preset(project: dict, preset: dict) -> dict | None:
@@ -859,7 +889,7 @@ def handle(req: dict) -> object:
         learned = req.get("learned")
         return _autopilot(req.get("themes") or [], req.get("since"), bool(req.get("faces")), req.get("cut") if req.get("cut") in CUTS else "short", bool(req.get("vary")),
                           steer_on() if learned is None else bool(learned), "auto" if req.get("by") == "auto" else "person",
-                          req.get("preset") if isinstance(req.get("preset"), dict) else None)
+                          req.get("preset") if isinstance(req.get("preset"), dict) else None, _shape_of(req))
     if cmd == "fit":
         keys = req.get("themes")
         return _theme_fit([str(k) for k in keys] if isinstance(keys, list) else None, bool(req.get("faces")))

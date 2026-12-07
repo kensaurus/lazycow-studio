@@ -20,7 +20,10 @@ function runwayOf(h) {
 function runwayHtml(h) {
   const r = runwayOf(h); if (!r) return "";
   const L = lang === "ja" ? "ja-JP" : "en-GB", dd = (t) => new Date(t).toLocaleDateString(L, { weekday: "short", day: "numeric", month: "short" });
-  if (!r.pace) return `<section class="rw mo-gfx" data-gx="rw"><h4 class="rf-title">${esc(tr("rw.title"))}</h4><p class="meta">${esc(tr("rw.nopace", { n: r.reelsLeft }))}</p></section>`;
+  // 7 Dec 2026: how much of the usable footage reels have shown (py/studio/footage.py coverage): a clip stays in use
+  // while it has seconds nobody saw, so a library can read "worn" by reels and still be mostly unseen.
+  const s = h.seconds, seen = s && s.usableSec ? `<p class="meta" data-fseen="1">${esc(tr("rw.seen", { a: s.shownSec.toLocaleString(L), b: s.usableSec.toLocaleString(L), p: s.share, o: s.open, v: s.videos }))}</p>` : "";
+  if (!r.pace) return `<section class="rw mo-gfx" data-gx="rw"><h4 class="rf-title">${esc(tr("rw.title"))}</h4><p class="meta">${esc(tr("rw.nopace", { n: r.reelsLeft }))}</p>${seen}</section>`;
   const N = Math.round(r.days), low = r.days < 7, span = Math.min(56, Math.max(21, Math.ceil(Math.max(r.days, r.more?.[1] || 0) / 7) * 7));
   const W = fhVizW(), X0 = 14, X1 = W - 14, px = (d) => X0 + (Math.min(span, Math.max(0, d)) / span) * (X1 - X0), Y = 52, BH = 22;
   const fb = (r.filmBy - Date.now()) / 864e5;
@@ -41,6 +44,7 @@ function runwayHtml(h) {
     <h4 class="rf-title" id="rwTitle">${esc(tr("rw.title"))}</h4>
     <p class="rw-big">${tr("rw.days", { n: `<b data-count="${N}">${N}</b>` })}</p>
     <p class="meta">${esc(tr("rw.why", { r: r.reelsLeft, p: r.pace.toFixed(1), n: r.posts14, b: Math.round(r.booked) }))}</p>
+    ${seen}
     ${svg}
     <div class="px-foot"><span class="px-key"><i class="k-booked"></i>${esc(tr("rw.k.booked"))}</span><span class="px-key"><i class="k-foot"></i>${esc(tr("rw.k.foot", { n: r.reelsLeft }))}</span>${r.more ? `<span class="px-key"><i class="k-more"></i>${esc(tr("rw.k.more", { r: moreReels() }))}</span>` : ""}</div>
     <p class="rw-act"><button type="button" class="${low ? "primary" : ""}" data-fhshoot="1">${ico("camera", "sm")}${esc(tr("rw.filmby", { d: dd(r.filmBy) }))} · ${esc(tr("rw.shoot"))} ›</button></p>
