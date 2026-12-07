@@ -62,7 +62,9 @@ LENGTHS = ("under 12 s", "12-16 s", "16-22 s", "22-35 s", "35-60 s", "over 60 s"
 CLIPS = ("1-6", "7-9", "10-12", "13+")
 HOURS = ("00-05", "06-09", "10-13", "14-17", "18-20", "21-23")
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-FEATURES = ("theme", "style", "look", "recipe", "loop", "length", "clips", "music", "sfx", "hook", "cut", "weekday", "hour")
+FEATURES = ("theme", "style", "look", "recipe", "loop", "length", "clips", "music", "sfx", "hook", "cut", "weekday", "hour",
+            # 7 Dec 2026 (studio.arcs): the reel's mood, story shape and shot treatments
+            "mood", "arc", "treat")
 STEER = ("look", "recipe", "style", "length", "hour")
 # What suggestions may steer to: the short loop's lengths (the 40-60 s explainer is its own cut) and waking hours.
 STEER_LENGTHS = LENGTHS[:4]
@@ -182,6 +184,34 @@ def _hook_family(hook: str) -> str:
     return family(hook)
 
 
+def _treat_level(shots: list) -> str:
+    """none, the one treatment the reel used (reverse, slow, fast, punch), or "two" for two kinds."""
+    kinds = sorted({str(s["treat"]) for s in shots if isinstance(s, dict) and s.get("treat")})
+    return "none" if not kinds else kinds[0] if len(kinds) == 1 else "two"
+
+
+def pick_level(feature: str, choices, rng, network: str | None = None, data: dict | None = None) -> str | None:
+    """The choice of `feature` one posterior draw favours (Thompson sampling), among choices with a finding
+    (FINDING_MIN_POSTS posts with it and without it); None below MIN_POSTS measured posts, on an explore turn, or with
+    no finding yet. studio.arcs adds a bonus to it, so novelty still decides between near choices."""
+    try:
+        data = data or comparable()
+        if len(data["units"]) < MIN_POSTS:
+            return None
+        nrng = np.random.default_rng(rng.getrandbits(32))
+        if nrng.random() < explore_share():
+            return None
+        model = fit(data["units"])
+        net = network if network in data["networks"] and not data["networks"][network].get("silent") else None
+        found = [c for c in choices if model.count(feature, c, net) > 0 and model.enough(feature, c, net)]
+        if not found:
+            return None
+        beta = model.sample(nrng)
+        return max(found, key=lambda c: model.sampled_effect(beta, feature, c, net, nrng))
+    except Exception:  # noqa: BLE001 - learning never stops a reel being made
+        return None
+
+
 def length_bucket(sec: float) -> str:
     if not sec or sec <= 0:
         return "unknown"  # no shots on record (an explainer, a house reel): not "under 12 s"
@@ -241,6 +271,10 @@ def reel_features(project: dict, post: dict | None) -> dict:
         # The headline's pattern (〜からこそ, question, number, ...: studio.novelty.family), not its exact words: an
         # exact headline is posted once or twice, so its "effect" was noise, and from it からこそ looked like a winner.
         "hook": _hook_family(hook),
+        # a reel made before 7 Dec 2026 has no mood or arc on record: "unknown" (summary() leaves it out of the findings)
+        "mood": str(project.get("mood") or "unknown"),
+        "arc": str(project.get("arc") or "unknown"),
+        "treat": _treat_level(shots),
         "cut": "long" if project.get("variant") == "b-explainer" or slug.endswith("-long")
         else "walk" if project.get("variant") == "site-walk" else "take" if project.get("variant") == "one-take" else "short",
         "seconds": round(sec, 1),
@@ -340,7 +374,7 @@ class Model:
                 cols.append(("g", f, lv, None))
                 prior.append(TAU_GLOBAL)
                 for n in self.nets:
-                    if any(u["network"] == n and u["features"].get(f) == lv for u in units):
+                    if any(u["network"] == n and u["features"].get(f, "unknown") == lv for u in units):
                         cols.append(("n", f, lv, n))
                         prior.append(TAU_NET)
         self.cols = cols
@@ -465,6 +499,10 @@ def label(feature: str, level: str) -> str:
         "sfx": "sound effects" if level == "effects" else "no sound effects",
         "hook": f"hook \"{level}\"",
         "cut": f"{level} cut",
+        "mood": f"{level} mood",
+        "arc": {"build": "shots getting shorter", "settle": "quick cuts, then longer shots", "pulse": "short and long shots in turn",
+                "even": "an even pace"}.get(level, f"{level} story shape"),
+        "treat": "no shot treatments" if level == "none" else "two kinds of shot treatment" if level == "two" else f"a {level} shot",
     }.get(feature, f"{feature} {level}")
 
 

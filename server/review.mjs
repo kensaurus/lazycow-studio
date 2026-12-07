@@ -1294,7 +1294,14 @@ function startAi(input, render) {
 }
 /** The AI notes in a reel's project file and whether any needs the platform's AI label (read-only). */
 function madeOf(slug) {
-  try { const p = JSON.parse(readFileSync(join(PROJECTS_DIR, `${slug}.json`), "utf8")); return p.made && typeof p.made === "object" ? p.made : null; } catch { return null; }
+  try {
+    const p = JSON.parse(readFileSync(join(PROJECTS_DIR, `${slug}.json`), "utf8"));
+    const made = p.made && typeof p.made === "object" ? p.made : null;
+    // 7 Dec 2026 (py/studio/arcs.py): the mood, story shape and shot treatments the reel was cut with, for Review's why
+    const treat = (Array.isArray(p.shots) ? p.shots : []).map((s) => s && s.treat).filter((t) => typeof t === "string");
+    const cut = typeof p.mood === "string" ? { mood: p.mood, arc: typeof p.arc === "string" ? p.arc : null, treat } : null;
+    return made || cut ? { ...(made || {}), ...(cut ? { cut } : {}) } : null;
+  } catch { return null; }
 }
 const AI_LABEL_TOOLS = ["living", "voice", "music"];  // py/studio/ai.py LABEL_TOOLS
 function aiNotes(slug) {
@@ -4337,11 +4344,20 @@ const server = createServer(async (req, res) => {
       // Results' "Make a reel like this" (Track B → Track A): the look, layout and recipe it names; Python keeps only known ones.
       const preset = b.preset && typeof b.preset === "object" && !Array.isArray(b.preset)
         ? Object.fromEntries(["look", "style", "recipe", "mode"].filter((k) => typeof b.preset[k] === "string" && /^[a-z0-9 -]{1,40}$/.test(b.preset[k])).map((k) => [k, b.preset[k]])) : null;
+      // 7 Dec 2026 (studio.arcs): the mood and story shape of every short reel, and whether shots may be treated
+      // (reverse, slow, fast, punch-in); left out, each reel draws its own.
+      const shape = {};
+      for (const [k, known] of [["mood", ["calm", "steady", "lively"]], ["arc", ["build", "settle", "pulse", "even"]]]) {
+        if (b[k] === undefined || b[k] === null || b[k] === "" || b[k] === "any") continue;
+        if (!known.includes(b[k])) return send(res, 400, { error: `${k} must be one of ${known.join(", ")}` });
+        shape[k] = b[k];
+      }
+      if (b.treatments === false) shape.treatments = false;
       const mk = { slug: `make-${Date.now().toString(36)}`, kind: "make", status: "running", queued: Date.now(), started: Date.now(), lines: [], stage: 0, stages: 1, done: 0, of: themesIn.length, label: "picking footage" };
       jobs.set(mk.slug, mk); broadcast("job", mk, true);
       for (const t of themesIn) {
         mk.label = `picking footage for ${t}`; broadcast("job", mk, true);
-        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}) })) { made.push(m); startRender(m.slug); } }
+        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); startRender(m.slug); } }
         catch (e) { console.error(`[autopilot] ${t}: ${e.message || e}`); mk.lines.push(`${t}: ${String(e.message || e).split(/\r?\n/)[0]}`); }
         mk.done++; broadcast("job", mk, true);
       }

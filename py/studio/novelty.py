@@ -45,7 +45,9 @@ CAP_LOOKBACK_DAYS = 90
 # theme for WRONG_CLIP_DAYS; a reel rejected for "repeats" makes its clips count as capped for REPEATS_DAYS.
 WRONG_CLIP_DAYS = 60
 REPEATS_DAYS = 30
-LAMBDA = {"clip": 0.05, "music": 0.45, "family": 0.0, "line": 0.0, "look": 0.6}  # score units of each picker
+LAMBDA = {"clip": 0.05, "music": 0.45, "family": 0.0, "line": 0.0, "look": 0.6,  # score units of each picker
+          # 7 Dec 2026 (studio.arcs): a mood, story shape or treatment seen often lately is drawn less
+          "mood": 0.35, "arc": 0.35, "treat": 0.3}
 SHOWN = ("posted", "scheduled", "queued", "planned", "missing")
 
 # Headline patterns. Order matters: the first that matches names the family.
@@ -169,6 +171,65 @@ def rendered_music(slug: str) -> str | None:
     return None
 
 
+# 7 Dec 2026: the clip cap counted whole files, so a two-minute walk was "used up" after three reels that each showed
+# its first seconds: 993 of 6,341 usable seconds had ever been shown, 123 of 153 videos were capped and the studio said
+# the footage was exhausted. A clip now stays open while it has SEG_FREE_MIN unseen seconds, up to CLIP_CEILING reels.
+SEG_S = 2.0           # the window a reel's seconds are counted in (uses()["seg"]: clip@n covers n*SEG_S..)
+SEG_FREE_MIN = 3.0    # unseen seconds that keep a clip open past CLIP_CAP
+CLIP_CEILING = 8      # counted reels after which a clip rests anyway: the place itself gets familiar
+UNKNOWN_SHOT = 3.0    # source seconds a reel is taken to show of a clip when its render left no record of which
+SEC_PER_USE = 2.5     # source seconds a new reel typically takes of one clip (studio.footage's room estimate)
+_WINDOWS: dict[str, tuple[float, list]] = {}
+
+
+def rendered_windows(slug: str) -> list[tuple[str, float, float]]:
+    """(clip key, first and last source second) of each video shot of a rendered reel, from its manifest (a shot's
+    source runs sec x speed); [] when the reel was not rendered. Cached by the manifest's time."""
+    from studio.config import DATA
+
+    for folder in (DATA / "renders" / f"story-{slug}", DATA / "renders" / slug):
+        man = folder / "manifest.json"
+        try:
+            mtime = man.stat().st_mtime
+        except OSError:
+            continue
+        hit = _WINDOWS.get(str(man))
+        if hit and hit[0] == mtime:
+            return hit[1]
+        try:
+            shots = json.loads(man.read_text(encoding="utf-8")).get("shots") or []
+        except (OSError, ValueError):
+            shots = []
+        out = []
+        for s in shots:
+            src = (s.get("path") or s.get("src")) if isinstance(s, dict) else None
+            if not src or s.get("in") is None:
+                continue
+            a = float(s["in"])
+            out.append((clip_key(src), round(a, 2), round(a + float(s.get("sec") or 0) * float(s.get("speed") or 1.0), 2)))
+        _WINDOWS[str(man)] = (mtime, out)
+        return out
+    return []
+
+
+def usable_span(duration: float) -> tuple[float, float]:
+    """The part of a clip studio.pick.best_window may show: a long file (a drone flight) without its take-off and
+    landing, any other without its first and last 0.3 s."""
+    d = float(duration or 0)
+    return (0.10 * d, 0.85 * d) if d > 40 else (min(0.3, d / 2), max(d - 0.3, d / 2))
+
+
+def _union(spans: list[tuple[float, float]], lo: float, hi: float) -> float:
+    """Seconds of [lo, hi] the spans cover together."""
+    total, end = 0.0, lo
+    for a, b in sorted((max(lo, a), min(hi, b)) for a, b in spans):
+        if b <= a or b <= end:  # outside [lo, hi] (a window past the usable span's end) or already counted
+            continue
+        total += b - max(a, end)
+        end = b
+    return total
+
+
 def music_of(project: dict) -> str | None:
     m = project.get("music")
     if isinstance(m, dict) and m.get("id"):
@@ -198,6 +259,14 @@ def uses(project: dict) -> dict[str, list[str]]:
         # An explainer's visual style (BL-184): the one it was drawn or written with, so the next explainer's draw
         # (studio.explainer.pick_skin) prefers a skin people have not seen lately.
         "skin": [str(skin)] if project.get("kind") == "explainer" and (skin := project.get("skin") or (project.get("explainer") or {}).get("skin")) else [],
+        # 7 Dec 2026: the seconds a reel shows (each SEG_S window of each clip, once rendered), its mood and story shape
+        # (studio.arcs) and the treatments of its shots (reverse, slow, fast, punch), so a re-cut of the same clips
+        # from other seconds, in another mood, counts as different and the same seconds again count as the same.
+        "seg": sorted({f"{k}@{n}" for k, a, b in rendered_windows(str(project.get("slug") or ""))
+                       for n in range(int(a // SEG_S), int(max(a, b - 1e-6) // SEG_S) + 1)}),
+        "mood": [str(project["mood"])] if project.get("mood") else [],
+        "arc": [str(project["arc"])] if project.get("arc") else [],
+        "treat": sorted({str(s["treat"]) for s in project.get("shots") or [] if isinstance(s, dict) and s.get("treat")}),
     }
     return out
 
@@ -217,6 +286,7 @@ class Ledger:
         self.weight: dict[str, float] = {}
         self.captions: list[tuple[str, float, frozenset]] = []
         self.uses: dict[str, dict] = {}
+        self.wins: dict[str, list[tuple[str, float, float]]] = {}  # the source seconds each rendered reel shows
         self.booked: set[str] = set()  # reels with a booking (the rest weigh as drafts)
         self.counted: dict[str, datetime] = {}  # reels that use their clips up (capped()): approved, booked or posted
         statuses = statuses or {}
@@ -253,6 +323,7 @@ class Ledger:
             self.when[slug], self.weight[slug] = t, w
             u = uses(p)
             self.uses[slug] = u
+            self.wins[slug] = rendered_windows(slug)
             for kind, keys in u.items():
                 for k in set(keys):
                     self.exp[(kind, k)] = self.exp.get((kind, k), 0.0) + w
@@ -301,10 +372,47 @@ class Ledger:
         since = self.now.timestamp() - days * 86400
         return sum(1 for slug, t in self.counted.items() if t.timestamp() >= since and key in (self.uses.get(slug) or {}).get(kind, ()))
 
-    def capped(self, kind: str, key: str) -> bool:
+    def capped(self, kind: str, key: str, duration: float | None = None) -> bool:
         """Over the cap: in CLIP_CAP counted reels of the last CAP_LOOKBACK_DAYS, or a clip of a reel rejected for
-        "repeats" in the last REPEATS_DAYS."""
-        return (kind == "clip" and key in self.repeats) or self.cap_count(kind, key) >= CLIP_CAP
+        "repeats" in the last REPEATS_DAYS. With the clip's `duration` (a video), a clip over CLIP_CAP stays open while
+        it still has SEG_FREE_MIN seconds those reels did not show, up to CLIP_CEILING reels."""
+        if kind == "clip" and key in self.repeats:
+            return True
+        n = self.cap_count(kind, key)
+        if n < CLIP_CAP:
+            return False
+        if kind != "clip" or not duration or n >= CLIP_CEILING:
+            return True
+        return self.free_seconds(key, float(duration)) < SEG_FREE_MIN
+
+    def shown(self, key: str, counted: bool = True, days: float = CAP_LOOKBACK_DAYS, without: str | None = None) -> list[tuple[float, float]]:
+        """The source seconds of clip `key` reels show: counted reels of the last `days` (what people saw or will see),
+        or with counted=False every reel the ledger knows except `without` (what a new render should not repeat)."""
+        if counted:
+            since = self.now.timestamp() - days * 86400
+            slugs = [s for s, t in self.counted.items() if t.timestamp() >= since]
+        else:
+            slugs = [s for s in self.wins if s != without]
+        return [(a, b) for s in slugs for k, a, b in self.wins.get(s, ()) if k == key and b > a]
+
+    def free_seconds(self, key: str, duration: float) -> float:
+        """Seconds of the clip's usable span (usable_span) that no counted reel showed. A counted reel that uses the clip
+        but has no record of its seconds (not rendered, or rendered before manifests kept them) takes UNKNOWN_SHOT."""
+        lo, hi = usable_span(duration)
+        since = self.now.timestamp() - CAP_LOOKBACK_DAYS * 86400
+        unknown = sum(1 for s, t in self.counted.items() if t.timestamp() >= since and key in (self.uses.get(s) or {}).get("clip", ())
+                      and not any(k == key for k, _, _ in self.wins.get(s, ())))
+        return round(max(0.0, (hi - lo) - _union(self.shown(key), lo, hi) - UNKNOWN_SHOT * unknown), 2)
+
+    def room(self, key: str, duration: float | None = None) -> int:
+        """How many more counted reels this clip can be in before the picker leaves it out (capped()): CLIP_CAP for a
+        photo or a clip of unknown length; for a video also one per SEC_PER_USE unseen seconds, up to CLIP_CEILING."""
+        if self.capped("clip", key, duration):
+            return 0
+        n = self.cap_count("clip", key)
+        if not duration:
+            return max(0, CLIP_CAP - n)
+        return max(0, min(CLIP_CEILING - n, max(CLIP_CAP - n, int(self.free_seconds(key, float(duration)) // SEC_PER_USE))))
 
     def wrong_clip(self, theme: str | None, key: str) -> bool:
         """A clip of a reel of this theme rejected for "wrong-clip" in the last WRONG_CLIP_DAYS: not picked for it again."""
@@ -455,21 +563,33 @@ def report(slugs: list[str] | None = None) -> dict:
 
 # 4e.5 The sameness gate: how alike two reels are to someone who sees both, 0-1. A new reel is drawn again (a new seed)
 # when it is above SAME_MAX against one of the SAME_WINDOW booked reels nearest now, or above SAME_MEAN on average.
-SAME_PARTS = {"theme": 0.20, "family": 0.15, "hook": 0.10, "music": 0.15, "first": 0.15, "clip": 0.15, "look": 0.05, "style": 0.05}
+# 7 Dec 2026: "seg" (the same source seconds, once rendered) joins, so a re-cut of the same clips from other seconds
+# reads as less alike than one that shows the same seconds again; the total stays 1.
+SAME_PARTS = {"theme": 0.15, "family": 0.15, "hook": 0.10, "music": 0.11, "first": 0.11, "clip": 0.13, "seg": 0.08, "look": 0.04, "style": 0.05,
+              "mood": 0.04, "arc": 0.04}
+# Reels made before 0.39.0 have no mood or story shape: these parts count only when both reels have one, and the rest is
+# scaled up, so old reels read as alike to each other as before.
+SAME_IF_BOTH = ("mood", "arc")
 SAME_MAX, SAME_MEAN, SAME_WINDOW, SAME_TRIES = 0.45, 0.30, 5, 6
 
 
 def sameness(a: dict, b: dict) -> float:
     """S(a, b) over two reels' uses(): equal genre, headline pattern, headline, track, opening clip, look and layout,
-    plus the Jaccard overlap of their clips. A part neither reel has counts as different."""
-    s = 0.0
+    plus the Jaccard overlap of their clips and of the seconds they show, and their mood and story shape (SAME_IF_BOTH).
+    A part neither reel has counts as different."""
+    s, total = 0.0, 1.0
     for kind, w in SAME_PARTS.items():
         x, y = set(a.get(kind) or ()), set(b.get(kind) or ())
-        if kind == "clip":
+        if kind in SAME_IF_BOTH and not (x and y):
+            total -= w
+            continue
+        if kind == "seg" and not (x and y):  # one is not rendered yet (a new draft): the clips they share stand in
+            x, y = set(a.get("clip") or ()), set(b.get("clip") or ())
+        if kind in ("clip", "seg"):
             s += w * (len(x & y) / len(x | y) if x | y else 0.0)
         elif x and x == y:
             s += w
-    return round(s, 3)
+    return round(s / total, 3) if total > 0 else 0.0
 
 
 def same_as_recent(project: dict, led: Ledger | None = None, n: int = SAME_WINDOW) -> dict:

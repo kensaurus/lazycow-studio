@@ -53,7 +53,7 @@ def _run(cmd: list[str], timeout: int = 60 * 20) -> None:
         raise RuntimeError((exc.stderr or b"").decode("utf-8", "replace")[-1500:]) from exc
 
 
-from studio.formats import EIGHT_BIT, TONEMAP, deep, seek_input  # noqa: E402,F401  (kept here for callers)
+from studio.formats import EIGHT_BIT, SEEKLESS, TONEMAP, deep, seek_input  # noqa: E402,F401  (kept here for callers)
 
 
 class ShotError(RuntimeError):
@@ -858,6 +858,7 @@ def render_shot(
     natural: bool = False,
     lut: str | None = None,
     lut_strength: float = 1.0,
+    reverse: bool = False,
 ) -> Path:
     """One graded shot (_make_shot), read back at once (studio.formats.problem). A shot that came out black, white,
     short or empty while its source was fine is made again the plain way (no levels step, colour match, steadying or
@@ -866,7 +867,7 @@ def render_shot(
     from studio import formats
 
     kw = dict(pan=pan, speed=speed, keep_audio=keep_audio, blur=blur, move=move, color=color, stab=stab, natural=natural,
-              lut=lut, lut_strength=lut_strength)
+              lut=lut, lut_strength=lut_strength, reverse=reverse)
     m = _make_shot(src, start, seconds, out, size, **kw)
     why = formats.problem(out, seconds, m.mean if m else None)
     if not why:
@@ -899,6 +900,7 @@ def _make_shot(
     lut: str | None = None,
     lut_strength: float = 1.0,
     safe: bool = False,
+    reverse: bool = False,
 ) -> Measure:
     """safe: the retry (render_shot): every source brought to 8-bit first and the look without its levels step.
     Returns the source's Measure (its brightness judges the result).
@@ -909,7 +911,10 @@ def _make_shot(
     chain exactly as it was. stab: vidstab transforms from stab_transforms() for this window; None (the
     default) does not stabilise. A 360 source ignores both.
     lut: a colour preset (studio.lut) laid right after the look grade, at lut_strength (0..1); None (the
-    default) leaves the chain exactly as it was. A 360 source takes it too."""
+    default) leaves the chain exactly as it was. A 360 source takes it too.
+    reverse: play the window backwards (studio.arcs "reverse": clouds, a drone pull-back), silent. It is laid after the
+    crop and scale, so ffmpeg holds a few seconds of output frames, not of the full-size source. A photo or a 360
+    source ignores it."""
     from studio import lut as luts
     from studio import sphere
 
@@ -919,13 +924,15 @@ def _make_shot(
     original = src
     photo = src.suffix.lower() in PHOTO_EXT
     if photo:
-        src, start, speed, keep_audio = flat_photo(src), 0.0, 1.0, False
+        src, start, speed, keep_audio, reverse = flat_photo(src), 0.0, 1.0, False, False
+    if reverse and Path(src).suffix.lower() in SEEKLESS:  # its -t bounds the output, not the input: reverse would hold the file
+        reverse = False
     m = measure(src, start + (0.0 if photo else 0.3))
     if blur and m.faces is not None:
         # A still keeps its own boxes, padded; a 360 lens every face through the shot (faces_through); any other shot
         # each face in time (faces_timed), on the input's own clock: a source opened with a coarse seek first
         # (formats.SEEKLESS) starts its clock that much earlier.
-        from studio.formats import PRE_ROLL, SEEKLESS
+        from studio.formats import PRE_ROLL
         if photo:
             try:
                 still = cv2.imread(str(src))
@@ -963,6 +970,7 @@ def _make_shot(
     chain += [
         f"crop={cw}:{ch}:x='{x_expr}':y='{y_expr}'",
         f"scale={out_w}:{out_h}:flags=lanczos",
+        *(["reverse"] if reverse else []),
         *color_parts,
         look_chain(m, natural, safe),
         *lut_parts,
@@ -983,13 +991,13 @@ def _make_shot(
             f"[0:v]{head},split[a][b];"
             f"[a]scale={out_w}:{out_h}:force_original_aspect_ratio=increase,crop={out_w}:{out_h},boxblur=28:2,eq=brightness=-0.12:saturation=0.8[bg];"
             f"[b]scale=-2:{out_h}:flags=lanczos[fg];"
-            f"[bg][fg]overlay=(W-w)/2:0,{'' if natural else 'vignette=angle=PI/8:mode=forward,noise=alls=4:allf=t+u,'}fps=30,format=yuv420p[v]"
+            f"[bg][fg]overlay=(W-w)/2:0,{'reverse,' if reverse else ''}{'' if natural else 'vignette=angle=PI/8:mode=forward,noise=alls=4:allf=t+u,'}fps=30,format=yuv420p[v]"
         )
         if blur and m.faces:
             piece, last = blur_graph(m.faces)
             graph = piece + ";" + graph.replace("[0:v]", f"[{last}]", 1)
         cmd = [str(ffmpeg_bin()), "-y", *_input(src, start, source_len, photo), "-filter_complex", graph, "-map", "[v]"]
-        if keep_audio and speed == 1.0:
+        if keep_audio and speed == 1.0 and not reverse:
             cmd += ["-map", "0:a?"]
     elif blur and m.faces:
         piece, last = blur_graph(m.faces)
@@ -997,7 +1005,7 @@ def _make_shot(
         cmd = [str(ffmpeg_bin()), "-y", *_input(src, start, source_len, photo), "-filter_complex", graph, "-map", "[v]"]
     else:
         cmd = [str(ffmpeg_bin()), "-y", *_input(src, start, source_len, photo), "-vf", ",".join(chain)]
-    if keep_audio and speed == 1.0:
+    if keep_audio and speed == 1.0 and not reverse:
         cmd += ["-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "160k"]
     else:
         cmd += ["-an"]

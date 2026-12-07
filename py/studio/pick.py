@@ -56,6 +56,9 @@ def _frames(src: Path, fps: float, keyframes: bool) -> tuple[np.ndarray, list[fl
 
 FIT_FRAMES = 16    # colour frames read across a clip to see what each stretch shows
 FIT_SLACK = 0.02   # a stretch (on average) this much less like the shot's picture idea than the clip's best is not that picture
+# 7 Dec 2026: a stretch no other reel has shown may be this much less like the idea and still be taken over a shown one
+# (a re-cut picked the shown best window of a drone flight while 8 unseen seconds of the same view were 0.03 below it).
+UNSEEN_SLACK = 0.04
 
 
 def _colour_frames(src: Path, dur: float, n: int = FIT_FRAMES) -> tuple[list, list[float]]:
@@ -128,7 +131,7 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
     overlap = lambda a, b: sum(max(0.0, min(b, y) - max(a, x)) for x, y in spans)  # noqa: E731
     # Long files are drone flights: the first 10% is the take-off and the last 15% the landing.
     lo, hi = (0.10 * dur, 0.85 * dur) if long_file else (0.3, dur - 0.3)
-    unlike = lambda start: False  # noqa: E731
+    unlike = lambda start, unseen=False: False  # noqa: E731
     if fitted:
         ft, fs = np.array(fitted[0]), np.array(fitted[1])
 
@@ -137,9 +140,17 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
             return float(inside.mean()) if inside.size else float(fs[np.abs(ft - (start + need / 2)).argmin()])  # most of it, not one frame
 
         top = max(window_sim(float(s)) for s in t if lo <= s and s + need <= hi) if any(lo <= s and s + need <= hi for s in t) else fs.max()
-        unlike = lambda start: window_sim(start) < top - FIT_SLACK  # noqa: E731
+        unlike = lambda start, unseen=False: window_sim(start) < top - (UNSEEN_SLACK if unseen else FIT_SLACK)  # noqa: E731
     for i, start in enumerate(t):
-        if start < lo or start + need > hi or unlike(float(start)):
+        if start < lo or start + need > hi:
+            continue
+        unseen = bool(spans) and overlap(float(start), float(start) + need) <= 0.05
+        if unlike(float(start), unseen):
+            continue
+        if unseen and unlike(float(start)):  # a little less on the idea: only taken when no shown-free window fits better
+            s = float(score[(t >= start) & (t <= start + need)].mean()) - 10.0 if ((t >= start) & (t <= start + need)).any() else None
+            if s is not None and s > best_s:
+                best, best_s = float(start), s
             continue
         mask = (t >= start) & (t <= start + need)
         if mask.sum() == 0:

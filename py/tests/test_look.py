@@ -220,3 +220,26 @@ def test_shot_looks_never_fails_on_vidstab(monkeypatch):
     (_, trf, _, stab), = reels.shot_looks({"slug": "t"}, _plans(1))
     assert trf is None and not stab["on"] and "vidstab failed" in stab["reason"]
 
+
+
+def test_a_reversed_shot_plays_backwards_after_the_crop_and_has_no_sound(monkeypatch):
+    """7 Dec 2026 (studio.arcs treatments): reverse sits after the crop and scale (ffmpeg holds output-size frames,
+    not 4K source ones) and the shot goes silent; a portrait source in a wide frame reverses after its overlay."""
+    cmd = _cmd(monkeypatch, WIDE, size=(1080, 1920), reverse=True)
+    vf = cmd[cmd.index("-vf") + 1]
+    assert vf.index("scale=1080:1920") < vf.index("reverse") < vf.index("colorlevels")
+    assert "-an" in cmd and "aac" not in cmd
+    graph = _cmd(monkeypatch, TALL, size=(1920, 1080), reverse=True)
+    fc = graph[graph.index("-filter_complex") + 1]
+    assert "overlay=(W-w)/2:0,reverse," in fc and "0:a?" not in graph
+    assert _cmd(monkeypatch, WIDE, size=(1080, 1920)) == GOLDEN["wide_src_tall_out"][2], "off by default: unchanged"
+
+
+def test_a_file_that_cannot_seek_is_never_reversed(monkeypatch):
+    """Review 7 Dec: an .mts input reads to its end (its -t bounds the output), so reverse would hold the whole file."""
+    got = []
+    monkeypatch.setattr(shot, "_run", lambda cmd, timeout=0: got.append(cmd))
+    monkeypatch.setattr(shot, "hdr_prefix", lambda src: "")
+    monkeypatch.setattr(shot, "measure", lambda src, t: WIDE)
+    shot.render_shot(Path("C:/footage/00001.MTS"), 2.0, 3.2, Path("C:/out/00_t.mp4"), size=(1080, 1920), reverse=True)
+    assert "reverse" not in " ".join(got[0])

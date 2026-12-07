@@ -677,9 +677,11 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
             name = Path(cand["file"]).name.lower()
             if led.wrong_clip(theme_key, name):
                 continue  # 30 Nov 2026: a reviewer said this clip was wrong for this theme (rejected "wrong-clip")
-            if led.capped("clip", name):
+            if led.capped("clip", name, cand.get("duration") if cand["kind"] == "video" else None):
                 # 30 Nov 2026: in CLIP_CAP approved, booked or posted reels of the last 90 days (novelty.capped); before,
                 # every reel within two weeks either side counted, drafts too. Taken only if nothing else fits.
+                # 7 Dec 2026: a video over the cap stays open while it has unseen seconds (novelty.SEG_FREE_MIN); the
+                # render then shows those (reels: best_window avoids what other reels showed).
                 capped.append(cand)
                 continue
             is_photo = cand["kind"] == "photo"
@@ -778,13 +780,17 @@ def theme_fit(keys: list[str] | None = None, allow_faces: bool = False) -> dict[
 
 def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | None = None, rhythm: list[float] | None = None,
              seed: int | None = None, variety: float = VARIETY, variant: str | None = None, words: str = "fresh",
-             with_layers: bool = True, recipe: str | None = None, strict_cap: bool = False) -> dict:
+             with_layers: bool = True, recipe: str | None = None, strict_cap: bool = False, mood: str | None = None,
+             arc: str | None = None, treatments: bool = True) -> dict:
     """Pick one asset per slot and save a project. Returns the project.
     The seed makes a version reproducible; "New version" draws a new one. Every slot's search line,
     candidates and scores are kept in project["trace"] for the Log page.
     recipe: stage the reel with this word recipe instead of the theme's (a known one; Results' "Make a reel like this"),
     so the picks and timing follow it too (a field report's one day, a myth's long headline).
-    strict_cap (the automatic draft loop, 30 Nov 2026): raise WornFootage instead of using a clip over the cap."""
+    strict_cap (the automatic draft loop, 30 Nov 2026): raise WornFootage instead of using a clip over the cap.
+    mood / arc (7 Dec 2026, studio.arcs): cut a short reel in this mood (calm, steady, lively) and story shape (build,
+    settle, pulse, even); left out, each is drawn against what was seen lately and what worked. treatments=False
+    keeps every shot plain (no reverse, slow, fast or punch-in)."""
     seed = int(time.time() * 1000) % 2_147_483_647 if seed is None else seed
     rng = random.Random(seed)
     key = next((k for k, v in THEMES.items() if v is theme), None)
@@ -802,6 +808,16 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         if stage["look"] not in WALK_LOOKS:  # a calm picture: the theme's punchy look waits for its short loop
             stage = {**stage, "look": None}
     marks = mark_kind(stage)
+    # The reel's mood and story shape (studio.arcs), drawn from their own random stream so a seed still gives the same
+    # clips. A long explainer and a site walk keep their own calm pace.
+    shape = None
+    if not long_cut and not walk:
+        from studio import arcs, novelty
+        from studio.learn import pick_level
+
+        srng = random.Random(seed ^ 0x5EED)
+        learned = {} if (mood and arc) else {k: pick_level(k, v, srng) for k, v in (("mood", tuple(arcs.MOODS)), ("arc", arcs.ARCS))}
+        shape = arcs.draw(srng, novelty.ledger(skip=slug), learned, mood, arc)
     report = stage["recipe"] == "report" and not long_cut and not walk
     same_day = report or bool(theme.get("sameDay"))
     short = REPORT_RHYTHM if report else RHYTHM
@@ -849,8 +865,13 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     if theme.get("music") == "off":
         pass  # the theme plays its clips' own sound (night sound)
     elif any(t["kind"] == "music" and t.get("license") in ("CC0", "PDM") for t in sound_library()):
-        music_pick = draw_track({"slug": slug, "theme": key}, 12)
-    bpm = None if long_cut or walk else _on_the_beat(theme, chosen, rng, music_pick)
+        music_pick = draw_track({"slug": slug, "theme": key, **({"mood": shape["mood"]} if shape else {})}, 12)
+    bpm = None if long_cut or walk else _on_the_beat(theme, chosen, rng, music_pick, shape)
+    if shape and bpm is None:  # no beat to follow (no track, or one without a pulse): the arc's lengths on the 0.5 s grid
+        from studio.arcs import targets
+
+        for c, t in zip(chosen, targets(len(chosen), shape["mood"], shape["arc"])):
+            c["sec"] = round(max(1.0, min(t, _room(c))) * 2) / 2
     _reach_min_length(chosen, long_cut, variant)
     shots = []
     for c in chosen:
@@ -858,6 +879,13 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         if c.get("mark"):
             shot["label"], shot["labelEn"] = c["mark"]
         shots.append(shot)
+    # Shot treatments (studio.arcs): a reversed sky, a slowed 60 fps clip, a sped-up drone pass, a punch-in; never on
+    # a split pair or a clock-ordered day, where the picture has to read as it was filmed.
+    if shape and treatments and stage["look"] != "split" and stage["recipe"] not in CLOCK_RECIPES:
+        from studio import arcs, novelty
+
+        for i, kind in arcs.plan_treatments(chosen, shape["mood"], random.Random(seed ^ 0x7EA7), novelty.ledger(skip=slug)):
+            arcs.apply(shots[i], kind)
     # The second picture track: B-roll cutaways and paper-print insets over running shots (studio.layers).
     reel_layers = []
     # A site walk stays one continuous shot at a time; a field report shows only its one day (no cutaway from another).
@@ -918,6 +946,8 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         project["sfx"] = False
     if key:
         project["theme"] = key
+    if shape:
+        project.update(mood=shape["mood"], arc=shape["arc"], arcWhy=shape["why"])
     if any(stage.values()):
         project.update(stage)
     project["posts"] = posts_for(theme)
@@ -978,21 +1008,34 @@ def _reach_min_length(chosen: list[dict], long_cut: bool = False, variant: str |
         min(grow, key=lambda c: c["sec"])["sec"] += 0.5
 
 
-def _on_the_beat(theme: dict, chosen: list[dict], rng: random.Random | None = None, music: dict | None = None) -> float | None:
+def _room(c: dict) -> float:
+    """The longest a picked clip can play: 2 s for a photo, else what the clip holds (0.6 s spare), at most 4 s."""
+    return 2.0 if c["cand"]["kind"] == "photo" else min(4.0, max(1.0, (c["cand"]["duration"] or 4) - 0.6))
+
+
+def _on_the_beat(theme: dict, chosen: list[dict], rng: random.Random | None = None, music: dict | None = None,
+                 shape: dict | None = None) -> float | None:
     """Move the shot lengths onto the reel's music (`music`, else the theme's). Keeps the 0.5 s grid. None when the
-    track has no beat."""
-    from studio.sound import choose_music, fit_cuts, track_beats
+    track has no beat. shape (studio.arcs.draw): the cuts aim for the mood and arc's lengths, shorter where the track
+    is loud, the held shots ending on a bar's first beat."""
+    from studio.sound import choose_music, fit_cuts, track_beats, track_energy
 
     key = next((name for name, item in THEMES.items() if item is theme), "view")
     music = music or choose_music({"slug": key, "music": "auto"}, 12)
     if not music:
         return None
-    lengths = fit_cuts(track_beats(music["file"]), len(chosen), rng=rng)
+    if shape:
+        from studio.arcs import targets
+
+        feel = track_energy(music["file"])
+        lengths = fit_cuts(track_beats(music["file"]), len(chosen), rng=rng, targets=targets(len(chosen), shape["mood"], shape["arc"]),
+                           energy=feel.get("energy"), downbeats=feel.get("downbeats"))
+    else:
+        lengths = fit_cuts(track_beats(music["file"]), len(chosen), rng=rng)
     if not lengths:
         return None
     for cand, length in zip(chosen, lengths):
-        limit = 2.0 if cand["cand"]["kind"] == "photo" else min(4.0, max(1.0, (cand["cand"]["duration"] or 4) - 0.6))
-        cand["sec"] = round(max(1.0, min(length, limit)) * 2) / 2
+        cand["sec"] = round(max(1.0, min(length, _room(cand))) * 2) / 2
     gaps = [b2 - b1 for b1, b2 in zip(track_beats(music["file"]), track_beats(music["file"])[1:]) if 0.3 < b2 - b1 < 1.5]
     return round(60 / sorted(gaps)[len(gaps) // 2]) if gaps else None
 

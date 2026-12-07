@@ -407,6 +407,10 @@ Object.assign(I18N.en, {
   "td_rv.sum": "Why reels were rejected (30 days)", "td_rv.sumnone": "No reel rejected in the last 30 days.",
   "td_rv.auto": "made by itself", "td_rv.autotip": "The studio made this reel by itself from new footage.",
   "td_rv.whyh": "Why this look", "td_rv.random": "The look was drawn at random.",
+  "td_cut.h": "How it is cut", "td_cut.calm": "Calm", "td_cut.steady": "Steady", "td_cut.lively": "Lively",
+  "td_cut.build": "shots get shorter", "td_cut.settle": "quick cuts, then longer shots", "td_cut.pulse": "short and long shots in turn", "td_cut.even": "an even pace",
+  "td_cut.t.reverse": "a reversed shot", "td_cut.t.slow": "a slow-motion shot", "td_cut.t.fast": "a sped-up shot", "td_cut.t.punch": "a push-in shot",
+  "td_cut.t.reverses": "{n} reversed shots", "td_cut.t.slows": "{n} slow-motion shots", "td_cut.t.fasts": "{n} sped-up shots", "td_cut.t.punchs": "{n} push-in shots",
   "td_ed.random": "New reels draw these at random, and rarely repeat what the last few reels used. Change any of them here; Save & render to apply.",
   "td_ed.steer": "Why this look: {w} Change any of them here; Save & render to apply.",
   "td_f.new": "New", "td_f.newsince": "{n} new since {d}", "td_f.navnew": "{n} new clips since your last visit to Footage",
@@ -420,6 +424,10 @@ Object.assign(I18N.ja, {
   "td_rv.sum": "却下した理由（30日）", "td_rv.sumnone": "この30日に却下したリールはありません。",
   "td_rv.auto": "自動で作成", "td_rv.autotip": "新しい素材から、スタジオが自動で作ったリールです。",
   "td_rv.whyh": "この見た目の理由", "td_rv.random": "見た目はランダムに選ばれました。",
+  "td_cut.h": "編集のしかた", "td_cut.calm": "ゆったり", "td_cut.steady": "ふつうのテンポ", "td_cut.lively": "テンポよく",
+  "td_cut.build": "だんだん短いカットに", "td_cut.settle": "速いカットから長いカットへ", "td_cut.pulse": "短いカットと長いカットを交互に", "td_cut.even": "一定のテンポ",
+  "td_cut.t.reverse": "逆再生1カット", "td_cut.t.slow": "スローモーション1カット", "td_cut.t.fast": "早送り1カット", "td_cut.t.punch": "ズームイン1カット",
+  "td_cut.t.reverses": "逆再生{n}カット", "td_cut.t.slows": "スローモーション{n}カット", "td_cut.t.fasts": "早送り{n}カット", "td_cut.t.punchs": "ズームイン{n}カット",
   "td_ed.random": "新しいリールはこれらをランダムに選び、直近のリールと重なりにくくしています。ここで変えたら「保存して書き出す」で反映されます。",
   "td_ed.steer": "この見た目の理由：{w} ここで変えたら「保存して書き出す」で反映されます。",
   "td_f.new": "新着", "td_f.newsince": "{d}以降の新着 {n}点", "td_f.navnew": "前回「素材」を開いてから新しく{n}点入りました",
@@ -435,9 +443,16 @@ function tdWhy(made) {
   const w = lang === "ja" ? made.whyJa || made.why : made.why || made.whyJa;
   return w || (made.mode === "random" ? tr("td_rv.random") : "");
 }
+/* 7 Dec 2026: how the reel was cut (py/studio/arcs.py): "Calm · shots get shorter · 1 reversed shot". */
+function tdCut(made) {
+  const c = made?.cut; if (!c?.mood) return "";
+  const n = {}; for (const t of c.treat || []) n[t] = (n[t] || 0) + 1;
+  return [tr(`td_cut.${c.mood}`), c.arc ? tr(`td_cut.${c.arc}`) : "", ...Object.entries(n).map(([t, k]) => tr(`td_cut.t.${t}${k > 1 ? "s" : ""}`, { n: k }))].filter(Boolean).join(" · ");
+}
 function tdWhyChip(slug) {
-  const w = tdWhy(tdMade(slug));
-  return w ? `<p class="td-why">${ico("flow", "sm")}<b>${esc(tr("td_rv.whyh"))}</b><span>${esc(w)}</span></p>` : "";
+  const made = tdMade(slug), w = tdWhy(made), cut = tdCut(made);
+  return (w ? `<p class="td-why">${ico("flow", "sm")}<b>${esc(tr("td_rv.whyh"))}</b><span>${esc(w)}</span></p>` : "")
+    + (cut ? `<p class="td-why" data-tdcut="1">${ico("film", "sm")}<b>${esc(tr("td_cut.h"))}</b><span>${esc(cut)}</span></p>` : "");
 }
 const tdAutoTag = (r) => r?.made?.by === "auto" ? `<span class="tag td-auto" title="${esc(tr("td_rv.autotip"))}">${ico("loop", "sm")}${esc(tr("td_rv.auto"))}</span>` : "";
 const tdAutoQ = (r) => r?.made?.by === "auto" ? `<i class="rvq-f td-autoq" title="${esc(tr("td_rv.auto"))}">${ico("loop", "sm")}</i>` : "";

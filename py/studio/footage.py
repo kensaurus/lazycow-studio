@@ -129,7 +129,32 @@ def _cap_uses():
         key = novelty.clip_key(r.get("file") or r.get("path") or "")
         return VIDEO_REUSE_CAP if led.capped("clip", key) else led.cap_count("clip", key)
 
+    # 7 Dec 2026: how many more reels each video can still go into, the way the picker now decides (novelty.Ledger.room:
+    # a video over the cap stays open while it has unseen seconds). The count of uses (`used`) stays for the reuse chart.
+    used.led = led  # type: ignore[attr-defined]
+    used.room = lambda r: led.room(novelty.clip_key(r.get("file") or r.get("path") or ""),  # type: ignore[attr-defined]
+                                   r.get("duration") if r.get("kind") == "video" else None)
     return used
+
+
+def coverage(videos: list[dict], led=None) -> dict:
+    """How much of the usable footage reels have shown (7 Dec 2026): seconds of each usable video's usable span
+    (novelty.usable_span) that any rendered reel showed, against all of them; open: videos the picker still takes
+    (novelty.Ledger.capped with their length), resting: those it leaves out for now. 993 of 6,341 s (16 %) when this
+    was first counted, while the old whole-file cap called the footage worn out."""
+    from studio import novelty
+
+    led = led or novelty.ledger()
+    usable = shown = 0.0
+    resting = 0
+    for r in videos:
+        key, dur = novelty.clip_key(r.get("file") or r.get("path") or ""), float(r.get("duration") or 0)
+        lo, hi = novelty.usable_span(dur)
+        usable += hi - lo
+        shown += novelty._union(led.shown(key, counted=False), lo, hi)
+        resting += led.capped("clip", key, dur)
+    return {"videos": len(videos), "usableSec": round(usable), "shownSec": round(shown),
+            "share": round(100 * shown / usable) if usable else 0, "open": len(videos) - resting, "resting": resting}
 
 
 def estimate(rows: list[dict], used=None) -> dict:
@@ -150,7 +175,10 @@ def estimate(rows: list[dict], used=None) -> dict:
     videos = [r for r in usable if r["kind"] == "video"]
     photos = len(usable) - len(videos)
     fresh = sum(1 for r in videos if not r["usedIn"])
-    room = sum(max(0, VIDEO_REUSE_CAP - used(r)) for r in videos)  # uses left before each video reaches the cap
+    # uses left before each video is left out: the picker's own room (unseen seconds count) when `used` is the picker's
+    # count, else the plain cap of VIDEO_REUSE_CAP reels a video
+    left = getattr(used, "room", None) or (lambda r: max(0, VIDEO_REUSE_CAP - used(r)))
+    room = sum(left(r) for r in videos)
     with_photos = min(room // (CLIPS_PER_REEL - PHOTOS_IN_REEL), (room + photos * VIDEO_REUSE_CAP) // CLIPS_PER_REEL)
     more = None if len(usable) < FEW_CLIPS else {"low": room // CLIPS_PER_REEL, "high": max(room // CLIPS_PER_REEL, with_photos),
                                                    "cap": VIDEO_REUSE_CAP}
@@ -167,8 +195,10 @@ def _health(now: datetime | None = None) -> dict:
     with connect() as con:
         cams = {r["path"]: r["camera"] for r in con.execute("SELECT path, camera FROM assets")}
     ranch = [r for r in rows if str(r.get("place", "")).startswith("ranch")]
-    est = estimate(rows)
+    used = _cap_uses()
+    est = estimate(rows, used)
     clips = est.pop("_videos")
+    seconds = coverage(clips, used.led)
 
     def cam(r):
         return cams.get(r["path"]) or {"dji": "DJI drone", "phone": "Phone", "canon": "Canon", "gopro": "GoPro", "insta360": "Insta360"}.get(r["device"], "Unknown camera")
@@ -206,7 +236,7 @@ def _health(now: datetime | None = None) -> dict:
                        "short": bool(t), "camera": camera})
     shoot = sorted((t for t in themes if t["short"]), key=lambda t: (t["left"], t["theme"]))
     return {
-        **est, "reuse": reuse,
+        **est, "reuse": reuse, "seconds": seconds,
         "mostReused": [{"file": r["file"], "uses": len(r["usedIn"]), "camera": cam(r)} for r in most],
         "cameras": cameras, "unknownCameras": sum(1 for r in ranch if cams.get(r["path"]) is None),  # never read ('' = read, none recorded)
         "shoot": shoot, "themes": len(themes), "asOf": now.isoformat(),
