@@ -82,7 +82,7 @@ function fixFor(msg) {
 }
 function toast(msg, ms = 2600) {
   const el = $("#toast"), fix = fixFor(msg);
-  el.innerHTML = msg + (fix ? ` <button class="fixit" data-fixit="${fix[1]}">${ico("chev-r", "sm")}${tr("fix.it")}</button>` : "");
+  el.innerHTML = msg + (fix ? ` <button class="fixit" data-fixit="${fix[1]}" data-kind="open">${ico("chev-r", "sm")}${tr("fix.it")}</button>` : "");
   el.style.pointerEvents = fix ? "auto" : "";
   el.style.display = "block"; clearTimeout(toast.t);
   toast.t = setTimeout(() => (el.style.display = "none"), fix ? Math.max(ms, 10000) : ms);
@@ -210,23 +210,23 @@ const sys = {
     if (this.build && this.build !== h.build) {
       // The studio was updated: an old page would keep showing old (or empty) data. Reload by itself unless an edit is open.
       if (!(reel && edit && isDirty())) { toast(`${ico("refresh", "sm")} ${tr("sys.autoreload")}`, 2500); setTimeout(() => location.reload(), 1500); return; }
-      this.say("reload", "ok", tr("sys.newversion"), `<button class="primary" data-sysreload="1">${ico("refresh", "sm")}${tr("sys.reload")}</button>`);
+      this.say("reload", "ok", tr("sys.newversion"), `<button class="primary" data-sysreload="1" data-kind="bring">${ico("refresh", "sm")}${tr("sys.reload")}</button>`);
     }
     this.build ??= h.build;
     // The page itself was updated (no server restart needed): reload into it, unless an edit is open.
     this.page ??= h.pageBuild;
     if (h.pageBuild && this.page !== h.pageBuild) {
       if (!(reel && edit && isDirty())) { toast(`${ico("refresh", "sm")} ${tr("sys.pagereload")}`, 2500); setTimeout(() => location.reload(), 1500); return; }
-      this.say("reload", "ok", tr("sys.newversion"), `<button class="primary" data-sysreload="1">${ico("refresh", "sm")}${tr("sys.reload")}</button>`);
+      this.say("reload", "ok", tr("sys.newversion"), `<button class="primary" data-sysreload="1" data-kind="bring">${ico("refresh", "sm")}${tr("sys.reload")}</button>`);
     }
     if (h.stale && h.restartPending) this.say("stale", "ok", tr("sys.restartlater"), "");
-    else if (h.stale) this.say("stale", "warn", tr("sys.stale"), `<button data-sysrestart="1">${ico("refresh", "sm")}${tr("sys.restart")}</button>`);
+    else if (h.stale) this.say("stale", "warn", tr("sys.stale"), `<button data-sysrestart="1" data-kind="bring">${ico("refresh", "sm")}${tr("sys.restart")}</button>`);
     else this.clear("stale");
     this.browser ??= await browserChecks();
     const v = this.verdict();
     let seen = ""; try { seen = localStorage.getItem("studio.sysSeen") || ""; } catch { /* private mode */ }
     const screenOnly = v === "slow" && window.innerWidth < 900 && !document.body.classList.contains("in-editor");  // a phone browsing the pages is fine
-    if ((v === "slow" || v === "blocked") && !screenOnly && seen !== v + h.build) this.say("machine", v === "blocked" ? "bad" : "warn", tr(this.msgKey()), `<button data-sysopen="1">${tr("sys.why")}</button>`);
+    if ((v === "slow" || v === "blocked") && !screenOnly && seen !== v + h.build) this.say("machine", v === "blocked" ? "bad" : "warn", tr(this.msgKey()), `<button data-sysopen="1" data-kind="open">${tr("sys.why")}</button>`);
     this.paintDot();
     if ($("#sysModal").classList.contains("on")) this.render();
   },
@@ -317,7 +317,7 @@ async function boot() {
   let cfg;
   try { cfg = await api("/api/config"); }
   catch (err) {
-    $("#home").innerHTML = `<div class="empty" style="margin:40px auto;max-width:560px"><b>${ico("alert")} ${tr("sys.bootfail")}</b><span>${esc(err.message)}</span><span class="meta">${tr("sys.bootfix")}</span><button class="primary" onclick="location.reload()">${ico("refresh", "sm")}${tr("sys.reload")}</button></div>`;
+    $("#home").innerHTML = `<div class="empty" style="margin:40px auto;max-width:560px"><b>${ico("alert")} ${tr("sys.bootfail")}</b><span>${esc(err.message)}</span><span class="meta">${tr("sys.bootfix")}</span><button class="primary" onclick="location.reload()" data-kind="bring">${ico("refresh", "sm")}${tr("sys.reload")}</button></div>`;
     setTimeout(() => location.reload(), 8000);
     return;
   }
@@ -466,8 +466,8 @@ function paintNewsPanel() {
     ${up.length ? up.map((p) => `<a class="nrow" href="#/reel/${esc(p.slug)}">${netLogo(chOf(p.network), "sm")}<span class="ntext"><b lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b><span class="meta">${esc(NET_NAME[p.network] || p.network)} · ${esc(whenText(p.at))}</span></span><span class="chip">${esc(untilText(p.at))}</span></a>`).join("") : `<p class="meta">${tr("news.none")}</p>`}
     <h4>${ico("bell", "sm")} ${tr("news.happened")}</h4>
     ${news.length ? news.slice(0, 12).map((x) => `<${x.href ? `a href="${escUrl(x.href)}" ${x.href.startsWith("#") ? "" : 'target="_blank" rel="noopener"'}` : "div"} class="nrow n-${x.tone}">${ico(x.tone === "bad" ? "alert" : x.tone === "ok" ? "check" : "cal", "sm")}<span class="ntext"><span>${esc(x.text)}</span><span class="meta">${esc(new Date(x.t).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }))}</span></span></${x.href ? "a" : "div"}>`).join("") : `<p class="meta">${tr("news.empty")}</p>`}
-    <div class="row nfoot"><a class="btn" href="#/posting">${ico("send", "sm")}${tr("news.schedule")}</a><a class="btn" href="#/results">${ico("wave", "sm")}${tr("news.results")}</a>
-      ${perm === "default" ? `<button data-notifyon="1">${ico("bell", "sm")}${tr("news.desktop")}</button>` : perm === "granted" ? `<span class="meta">${ico("check", "sm")} ${tr("news.desktopon")}</span>` : ""}</div>`;
+    <div class="row nfoot"><a class="btn" href="#/posting" data-kind="open">${ico("send", "sm")}${tr("news.schedule")}</a><a class="btn" href="#/results" data-kind="open">${ico("wave", "sm")}${tr("news.results")}</a>
+      ${perm === "default" ? `<button data-notifyon="1" data-kind="do">${ico("bell", "sm")}${tr("news.desktop")}</button>` : perm === "granted" ? `<span class="meta">${ico("check", "sm")} ${tr("news.desktopon")}</span>` : ""}</div>`;
 }
 document.addEventListener("click", async (e) => {
   if (e.target.closest("#newsBtn")) {
@@ -569,7 +569,7 @@ function openAbout() {
         <br><a href="https://kensaur.us/?view=portfolio&utm_source=lazycow&utm_medium=app&utm_campaign=family" target="_blank" rel="noopener">${tr("about.familyall")} ↗</a></td></tr>
     </table>
     <p class="meta">${tr("about.built")}</p>
-    <div class="row wrap">${(a.docs || []).map((d) => `<button data-doc="${esc(d)}">${ico("list", "sm")}${esc(d)}</button>`).join("")}</div>
+    <div class="row wrap">${(a.docs || []).map((d) => `<button data-doc="${esc(d)}" data-kind="open">${ico("list", "sm")}${esc(d)}</button>`).join("")}</div>
     <pre class="doc" id="aboutDoc" hidden></pre>`;
 }
 /* Other kensaurus products, shown in About (owner, 17 Nov: "crosslink and upsell our other products"). Names and
@@ -930,11 +930,11 @@ function renderAudioTab() {
     </div>
     ${edit.music && typeof edit.music === "object" ? `<div class="row"><span class="meta" style="width:70px">Volume</span><input type="range" id="musVol" min="0.3" max="1.6" step="0.1" value="${vol}" style="flex:1"><span class="meta" id="musVolV">${Math.round(vol * 100)}%</span></div>
       <div class="row"><span class="meta" style="width:70px">Start at</span><input type="number" id="musStart" min="0" step="0.5" value="${edit.music.start ?? ""}" placeholder="auto" style="width:90px"><span class="meta">s into the track</span></div>` : ""}
-    <div class="row"><button class="primary" id="applySound" ${soundDirty() ? "" : "disabled"} title="Re-mix music and effects onto the rendered picture (~30 s), then re-package every network">${ico("refresh", "sm")}Apply sound</button>
+    <div class="row"><button class="primary" id="applySound" ${soundDirty() ? "" : "disabled"} title="Re-mix music and effects onto the rendered picture (~30 s), then re-package every network" data-kind="make">${ico("refresh", "sm")}Apply sound</button>
       <span class="meta">${soundDirty() ? "changed: apply to hear it in the player" : "the player has this sound"}</span></div>
     <h3>${ico("music")}Music (${music.length})</h3>${music.map(row).join("") || `<p class="note">No tracks yet: search below.</p>`}
     <div class="search">${ico("search")}<input id="audioQ" placeholder="Find more CC0 music: calm piano, folk guitar…"></div>
-    <div class="row"><button id="findMusic">${ico("download", "sm")}Find music</button><button id="findSfx">${ico("download", "sm")}Find effects</button><span class="meta" id="findState"></span></div>
+    <div class="row"><button id="findMusic" data-kind="bring">${ico("download", "sm")}Find music</button><button id="findSfx" data-kind="bring">${ico("download", "sm")}Find effects</button><span class="meta" id="findState"></span></div>
     <h3>${ico("volume")}Effects (${fx.length})</h3>${fx.map(row).join("")}`;
 }
 const soundKey = (e) => JSON.stringify([e.music, e.sfx]);

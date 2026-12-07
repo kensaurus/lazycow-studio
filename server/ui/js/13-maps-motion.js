@@ -3,7 +3,7 @@
    each network gets its post): a dark hub in the middle, branches left and right with their children hanging off
    them, one curve per link drawn after layout (drawWires), a colour per kind (.k-*), a status dot per node (.st-*),
    and a click that opens the node's details under the map. Under 640 px the CSS turns every map into a plain list.
-   mapNode(): one node, a <button>. wireMap(): the layout; each branch is { node: (i) => html, kids: [(i) => html] },
+   mapNode(): one node, a button. wireMap(): the layout; each branch is { node: (i) => html, kids: [(i) => html] },
    called in drawing order so the entrance delay (--i) runs in reading order. mapDetail(): the panel under a map.
    A node with the class "wire-dash" gets a dashed wire: the link is there but nothing flows yet. */
 /* ---------- Motion on the graphics (17 Nov; the CSS is the "motion on the graphics" block) ----------

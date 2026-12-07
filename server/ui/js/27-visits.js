@@ -39,7 +39,7 @@ function visitsHtml() {
   const form = !src ? "" : `<form class="vi-form" data-visform="1"><p class="note">${esc(C.help[src])}</p>
       ${src !== "ga4" ? field("url", tr("vi_r.url"), C.url, C.defaults[src]) + field("site", tr(src === "umami" ? "vi_r.siteid" : "vi_r.domain"), C.site) : field("property", tr("vi_r.prop"), C.property, "123456789")}
       <label>${esc(tr(src === "ga4" ? "vi_r.json" : "vi_r.keyl"))}${src === "ga4" ? `<textarea name="key" rows="3" data-lyfocus="vi-key" placeholder="${esc(C.keySet ? tr("vi_r.kept", { a: C.account || "" }) : "{ \"type\": \"service_account\", … }")}"></textarea>` : `<input name="key" type="password" data-lyfocus="vi-key" autocomplete="off" placeholder="${esc(C.keySet ? tr("vi_r.kept", { a: "" }) : "")}">`}</label>
-      <div class="row"><button class="primary" type="submit">${esc(tr("vi_r.save"))}</button>${C.keySet ? `<button type="button" data-vistest="1">${esc(tr("vi_r.test"))}</button>` : ""}
+      <div class="row"><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${esc(tr("vi_r.save"))}</button>${C.keySet ? `<button type="button" data-vistest="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("vi_r.test"))}</button>` : ""}
         <button type="button" class="linkbtn" data-vissrc="none">${esc(tr("vi_r.off"))}</button></div></form>`;
   return `<section class="sheet vi">${head}<p class="meta">${esc(tr("vi_r.why"))}</p><p>${esc(tr("vi_r.where"))}</p>${pick}${form}</section>`;
 }

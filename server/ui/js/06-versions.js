@@ -18,7 +18,7 @@ function versionsLineHtml() {
   return `<section class="stalebox"><div class="sb-head"><b>${ico("layers", "sm")} ${tr(v.open.length === 1 ? "ver.line1" : "ver.line", { r: v.ready.length, o: v.open.length })}</b>
     ${v.inline ? `<span class="chip">${ico("hourglass", "sm")} ${tr("ver.inline", { n: v.inline })}</span>` : ""}
     ${v.making?.status === "running" ? `<span class="meta"><span class="spin sm"></span> ${tr("ver.making", { p: v.making.pct || 0, l: esc(v.making.label || "") })}</span>` : ""}<span class="grow"></span>
-    <a class="btn ${v.ready.length ? "primary" : ""}" href="#/versions">${tr(v.ready.length ? "ver.compare" : "ver.see")}</a></div></section>`;
+    <a class="btn ${v.ready.length ? "primary" : ""}" href="#/versions" data-kind="open">${tr(v.ready.length ? "ver.compare" : "ver.see")}</a></div></section>`;
 }
 const pct2 = (x) => (x == null ? "–" : Number(x).toFixed(2));
 const VERDICT = { better: "ver.v.better", unknown: "ver.v.unknown" };
@@ -56,15 +56,15 @@ function renderVersions() {
       <ul class="verch">${x.changes.map((c) => `<li><b>${tr("ver.shot", { n: c.shot })}</b> <span>“${esc(c.line)}”</span>
         <span class="meta" title="${esc(tr("ver.match", { a: pct2(c.matchBefore), b: pct2(c.matchAfter) }))}">${tr("ver.swapped")}</span>${c.why ? `<span class="meta">${esc(c.why)}</span>` : ""}</li>`).join("")}</ul>
       ${v.switching?.[x.slug] ? `<p class="meta" role="status">${ico("hourglass", "sm")} ${esc(tr("ver.switching", { p: v.switching[x.slug].pct, l: v.switching[x.slug].label }))}</p>`
-        : `<div class="row wrap"><button class="primary" data-veruse="${esc(x.slug)}" data-vern="${x.n}">${ico("refresh", "sm")}${tr("ver.use")}</button>
-        <button data-verkeep="${esc(x.slug)}" data-vern="${x.n}">${tr("ver.keep")}</button><span class="meta">${tr("ver.usewhy")}</span></div>`}</div></div></article>`).join("");
+        : `<div class="row wrap"><button class="primary" data-veruse="${esc(x.slug)}" data-vern="${x.n}" data-kind="do">${ico("refresh", "sm")}${tr("ver.use")}</button>
+        <button data-verkeep="${esc(x.slug)}" data-vern="${x.n}" data-kind="quiet">${tr("ver.keep")}</button><span class="meta">${tr("ver.usewhy")}</span></div>`}</div></div></article>`).join("");
   const kept = keptHtml(v.kept), exFix = explainerFixHtml(v.kept), keptN = (v.kept || []).filter((k) => k.status !== "explainer").length;
   $("#home").innerHTML = `${head}
     <section class="vlsum"><div class="row wrap"><b class="vlsumh">${tr("ver.h")}</b>
       <span class="chip ok">${tr("ver.ready", { n: v.ready.length })}</span>${v.open.length ? `<span class="chip warn">${tr("ver.open", { n: v.open.length })}</span>` : ""}
       ${v.making?.status === "running" ? `<span class="chip">${tr("ver.making", { p: v.making.pct || 0, l: esc(v.making.label || "") })}</span>` : ""}
       ${v.inline ? `<span class="chip">${ico("hourglass", "sm")} ${tr("ver.inline", { n: v.inline })}</span>` : ""}<span class="grow"></span>
-      ${v.open.length && !busy ? `<button class="primary" data-verrecut="1">${ico("scissors", "sm")}${tr("ver.recutall", { n: v.open.length })}</button>` : ""}</div>
+      ${v.open.length && !busy ? `<button class="primary" data-verrecut="1" data-kind="make">${ico("scissors", "sm")}${tr("ver.recutall", { n: v.open.length })}</button>` : ""}</div>
       <p class="meta">${tr("ver.how")}</p>${exFix}${kept ? `<details class="ver-kept"><summary class="meta">${esc(tr("ly_v.kept", { n: keptN }))}</summary>${kept}</details>` : ""}</section>
     ${pick}${cards || (exFix && !busy && !v.open.length ? "" : `<p class="note">${tr(busy ? "ver.wait" : v.open.length ? "ver.notyet" : "ver.none")}</p>`)}`;
 }
@@ -99,7 +99,7 @@ function levelsHtml() {
   const quiet = v.off.filter((x) => x.lufs != null && x.lufs < x.target - 1).length, hot = v.off.filter((x) => x.truePeak != null && x.truePeak > -1).length;
   return `<section class="stalebox" aria-label="${esc(tr(v.off.length === 1 ? "lv.h1" : "lv.h", { n: v.off.length }))}"><div class="sb-head"><b>${ico("volume", "sm")} ${tr(v.off.length === 1 ? "lv.h1" : "lv.h", { n: v.off.length })}</b>
     <span class="meta">${[quiet ? tr("lv.quiet", { q: quiet }) : "", hot ? tr("lv.hot", { h: hot }) : ""].filter(Boolean).join(lang === "ja" ? "、" : ", ")}</span><span class="grow"></span>
-    ${v.fixing ? `<span class="meta"><span class="spin sm"></span> ${tr("lv.fixing")}</span>` : `<button data-levelfix title="${esc(tr("lv.tip"))}">${tr("lv.fix")}</button>`}</div>
+    ${v.fixing ? `<span class="meta"><span class="spin sm"></span> ${tr("lv.fixing")}</span>` : `<button data-levelfix title="${esc(tr("lv.tip"))}" data-kind="make">${ico("clapper", "sm")}${tr("lv.fix")}</button>`}</div>
     <p class="meta" title="${esc(v.off.map((x) => `${x.slug} ${x.lufs} LUFS${x.truePeak > -1 ? ` · ${x.truePeak} dBTP` : ""}`).join(" · "))}">${esc(v.off.map((x) => `${reelName(x.slug)} (${tr(x.truePeak > -1 ? "lv.l1" : "lv.q1")})`).join(" · "))}</p></section>`;
 }
 document.addEventListener("click", async (e) => {
@@ -121,13 +121,13 @@ function staleHtml() {
       ${v.done ? `<span class="meta">${tr("stl.done", { n: v.done })}</span>` : ""}
       ${v.busy ? `<span class="meta">${tr("stl.busy")}</span>` : v.last ? `<span class="meta">${tr("stl.last", { s: esc(reelName(v.last.slug)), n: esc(NET_NAME[v.last.network] || v.last.network), t: ago(v.last.when) })}</span>` : ""}</div>
     <ul>
-      ${row(ytNow, tr(v.on ? "stl.ready" : "stl.readyoff"), v.on ? "" : `<button data-autoreplace-now>${tr("stl.start")}</button>`)}
+      ${row(ytNow, tr(v.on ? "stl.ready" : "stl.readyoff"), v.on ? "" : `<button data-autoreplace-now data-kind="send">${ico("send", "sm")}${tr("stl.start")}</button>`)}
       ${row(v.youtubeLater, tr("stl.ytlater", { n: v.today?.perDay || 20 }))}
       ${row(g.review, tr("stl.review"), `<a href="#/review">${tr("stl.toreview")} ›</a>`)}
       ${row(g.rendering, tr("stl.rendering"), `<a href="#/making">${tr("stl.tomaking")} ›</a>`)}
       ${row(g.soon, tr("stl.soon"))}
       ${row(g.elsewhere, tr("stl.elsewhere"))}
-      ${row(g.failed, `${tr("stl.failed")} <span class="meta">${esc((v.list || []).filter((x) => x.why === "failed").map((x) => `${reelName(x.slug)} · ${NET_NAME[x.network] || x.network}: ${x.error || ""}`).join(" | "))}</span>`, `<button data-swapretry>${tr("stl.retry")}</button>`)}
+      ${row(g.failed, `${tr("stl.failed")} <span class="meta">${esc((v.list || []).filter((x) => x.why === "failed").map((x) => `${reelName(x.slug)} · ${NET_NAME[x.network] || x.network}: ${x.error || ""}`).join(" | "))}</span>`, `<button data-swapretry data-kind="bring">${ico("refresh", "sm")}${tr("stl.retry")}</button>`)}
     </ul></section>`;
 }
 document.addEventListener("change", async (e) => {

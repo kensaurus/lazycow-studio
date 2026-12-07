@@ -13,7 +13,7 @@ async function siteLoad(what) {
   site.busy = null; if (page === "ideas") renderHome(true);
 }
 const wsWait = (t) => `<div class="loading-block" role="status"><span class="spin"></span><span>${esc(t)}</span></div>`;
-const wsCopy = (key, label) => `<button data-wscopy="${esc(key)}">${ico("copy", "sm")}${esc(label)}</button>`;
+const wsCopy = (key, label) => `<button data-wscopy="${esc(key)}" data-kind="send">${ico("copy", "sm")}${esc(label)}</button>`;
 function webHtml() {
   const segs = [["videos", "ws_x.videos"], ["llms", "ws_x.llms"], ["searches", "ws_x.searches"], ["speed", "ws_x.speed"]];
   const s = site.seg, v = site[s];
@@ -23,8 +23,8 @@ function webHtml() {
   else if (v.error) {
     const allow = s === "searches" && /allowed yet|Connect Google/.test(v.error);
     const nokey = s === "speed" && /with a key/.test(v.error);
-    body = `<p class="meta warnline">${ico("alert", "sm")} ${esc(v.error)}</p>${allow ? `<a class="btn primary" href="/api/youtube/connect?extra=search">${esc(tr("ws_x.allow"))}</a>` : ""}
-      ${nokey ? `<form class="vi-form" data-psiform="1"><label>${esc(tr("ws_x.psikey"))}<input name="key" type="password" autocomplete="off" data-lyfocus="psi-key"></label><div class="row"><button class="primary" type="submit">${esc(tr("ws_x.psisave"))}</button></div></form>` : ""}`;
+    body = `<p class="meta warnline">${ico("alert", "sm")} ${esc(v.error)}</p>${allow ? `<a class="btn primary" href="/api/youtube/connect?extra=search" data-kind="bring">${ico("link", "sm")}${esc(tr("ws_x.allow"))}</a>` : ""}
+      ${nokey ? `<form class="vi-form" data-psiform="1"><label>${esc(tr("ws_x.psikey"))}<input name="key" type="password" autocomplete="off" data-lyfocus="psi-key"></label><div class="row"><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${esc(tr("ws_x.psisave"))}</button></div></form>` : ""}`;
   } else if (s === "speed") {
     const names = { performance: tr("ws_x.s.perf"), accessibility: tr("ws_x.s.a11y"), "best-practices": tr("ws_x.s.bp"), seo: "SEO" };
     body = `<p><b>${esc(v.sentence)}</b></p>${v.pages.map((p) => `<article class="sheet ws-page"><p><a href="${escUrl(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a></p>
@@ -63,7 +63,7 @@ function mnHtml() {
   if (site.mn === null && !site.mnBusy) setTimeout(() => mnLoad(false), 0);
   const v = site.mn, busy = site.mnBusy || v === null;
   const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 330 })}<div><h2>${esc(tr("ws_x.mn.h"))}</h2><p class="meta">${esc(tr("ws_x.mn.hint"))}</p></div>
-    <button data-mnfresh="1" ${busy ? "disabled" : ""}>${busy ? `<span class="spin sm"></span>${esc(tr("ws_x.reading"))}` : `${ico("refresh", "sm")}${esc(tr("bsr.refresh"))}`}</button></div>`;
+    <button data-mnfresh="1" ${busy ? "disabled" : ""} data-kind="bring">${busy ? `<span class="spin sm"></span>${esc(tr("ws_x.reading"))}` : `${ico("refresh", "sm")}${esc(tr("bsr.refresh"))}`}</button></div>`;
   let body;
   if (busy && !v?.items) body = wsWait(tr("ws_x.reading"));
   else if (v.error) body = `<p class="meta warnline">${ico("alert", "sm")} ${esc(v.error)}</p>`;
@@ -76,7 +76,7 @@ function mnHtml() {
       ${(v.failed || []).map((f) => `<p class="meta warnline">${ico("alert", "sm")} ${esc(f)}</p>`).join("")}
       ${items.length ? `<ol class="bsr-list">${items.slice(0, 30).map((m) => `<li class="bsr-post"><div class="bsr-who">${netLogo(chOf(m.network), "sm")}<b>${esc(m.who || m.handle || "")}</b>${m.kind ? `<span class="chip">${esc(tr("ws_x.mk." + m.kind))}</span>` : ""}</div>
         <p class="bsr-text">${esc(m.text)}</p>${m.todo && m.todo !== "nothing" ? `<p class="meta">${ico("check", "sm")} ${esc(m.todo)}</p>` : ""}
-        <div class="bsr-foot"><span class="meta">${esc(m.at ? ago(m.at) : "")}</span><a class="btn" href="${escUrl(m.url)}" target="_blank" rel="noopener">${ico("link", "sm")}${esc(tr("ws_x.open"))}</a></div></li>`).join("")}</ol>`
+        <div class="bsr-foot"><span class="meta">${esc(m.at ? ago(m.at) : "")}</span><a class="btn" href="${escUrl(m.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(tr("ws_x.open"))}</a></div></li>`).join("")}</ol>`
         : v.items.length ? `<div class="iempty"><p>${esc(tr("ws_x.mn.none"))}</p></div>` : ""}
       <p class="meta bsr-note">${ico("shield", "sm")} ${esc(tr("ws_x.mn.ro", { t: (v.terms || []).join(", ") }))}</p>`;
   }

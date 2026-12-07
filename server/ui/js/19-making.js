@@ -387,7 +387,7 @@ function cSwimDetail(j) {
   return `<div class="c-sw-detail s-${esc(j.status)}" role="region" aria-label="${esc(jobName(j.slug))}">
     <div class="row wrap"><b>${esc(jobName(j.slug))}</b>${mp(j.status === "done" ? "check" : j.status === "error" ? "alert" : "x", esc(tr(j.status === "done" ? "c_sw.done" : j.status === "error" ? "c_sw.error" : "c_sw.cancelled")), j.status === "done" ? "s-posted" : j.status === "error" ? "bad" : "")}
       <span class="meta">${esc(jobKind(j.kind))} · ${esc(tm(j.t0))} → ${esc(tm(j.t1))} · ${esc(span(j.seconds))}${j.stage && j.stages ? ` · ${esc(tr("c_sw.stopat", { k: j.stage, n: j.stages }))}` : ""}</span><span class="grow"></span>
-      ${reel ? `<a class="btn" href="#/reel/${esc(j.slug)}">${ico("film", "sm")}${tr("act.open")}</a>` : ""}<button data-cswclose="1">${ico("x", "sm")}${tr("src.close")}</button></div>
+      ${reel ? `<a class="btn" href="#/reel/${esc(j.slug)}" data-kind="open">${ico("film", "sm")}${tr("act.open")}</a>` : ""}<button data-cswclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
     ${j.last ? `<p class="c-sw-last${j.status === "error" ? " bad" : ""}">${esc(cause && cause !== j.last ? `${cause} (${j.last})` : j.last)}</p>` : ""}
     ${render ? (lg == null ? `<div class="skel skel-line"></div>` : lg.lines?.length ? `${stale ? `<p class="meta">${esc(tr("c_sw.newer", { t: tm(Date.parse(lg.at)) }))}</p>` : ""}<pre class="c-sw-lines">${esc(lg.lines.join("\n"))}</pre>` : `<p class="meta">${esc(tr("c_sw.nolines"))}</p>`)
       : `<p class="meta">${esc(tr("c_sw.onlylast"))}</p>`}</div>`;

@@ -47,7 +47,7 @@ function runwayHtml(h) {
     ${seen}
     ${svg}
     <div class="px-foot"><span class="px-key"><i class="k-booked"></i>${esc(tr("rw.k.booked"))}</span><span class="px-key"><i class="k-foot"></i>${esc(tr("rw.k.foot", { n: r.reelsLeft }))}</span>${r.more ? `<span class="px-key"><i class="k-more"></i>${esc(tr("rw.k.more", { r: moreReels() }))}</span>` : ""}</div>
-    <p class="rw-act"><button type="button" class="${low ? "primary" : ""}" data-fhshoot="1">${ico("camera", "sm")}${esc(tr("rw.filmby", { d: dd(r.filmBy) }))} · ${esc(tr("rw.shoot"))} ›</button></p>
+    <p class="rw-act"><button type="button" class="${low ? "primary" : ""}" data-fhshoot="1" data-kind="open">${ico("camera", "sm")}${esc(tr("rw.filmby", { d: dd(r.filmBy) }))} · ${esc(tr("rw.shoot"))}</button></p>
     ${(h.shoot || []).length ? `<ol class="rw-next">${h.shoot.slice(0, 3).map((t) => `<li>${ico(THEME_ICON[t.theme] || "film", "sm")}<span>${esc(mkNeed(t))}</span>${t.camera ? `<span class="meta">${esc(t.camera)}</span>` : ""}</li>`).join("")}</ol>` : ""}</section>`;
 }
 function fhShootGo() {
@@ -138,7 +138,7 @@ function geoNote(g, P) {
     <button type="button" class="geo-x" data-geoclose="1" aria-label="${esc(tr("geo.close"))}">${ico("x", "sm")}</button>
     <b>${esc(name)}</b>${sub ? `<span class="meta">${esc(sub)}</span>` : ""}
     <p>${esc(tr("geo.files", { n: g.clips, r: g.real, u: g.unused }))}</p>${est ? `<p class="meta">${esc(est)}</p>` : ""}${dates ? `<p class="meta">${esc(dates)}</p>` : ""}
-    <p class="geo-acts"><button type="button" data-plkey="${esc(g.key)}">${ico("film", "sm")}${esc(tr("geo.lib"))}</button><a href="https://www.google.com/maps?q=${g.lat.toFixed(5)},${g.lon.toFixed(5)}" target="_blank" rel="noopener noreferrer">${esc(tr("geo.gmaps"))} ↗</a></p></div>`;
+    <p class="geo-acts"><button type="button" data-plkey="${esc(g.key)}" data-kind="open">${ico("film", "sm")}${esc(tr("geo.lib"))}</button><a href="https://www.google.com/maps?q=${g.lat.toFixed(5)},${g.lon.toFixed(5)}" target="_blank" rel="noopener noreferrer">${esc(tr("geo.gmaps"))} ↗</a></p></div>`;
 }
 /* The inside of the map (#geoMap): tiles, home place, groups, labels, scale, zoom buttons, the open note and the credits. */
 function geoMapInner(P, W, H) {
@@ -197,7 +197,7 @@ function geoNamesBtn(P) {
   const N = P.names, j = foot.pjob;
   if (!N) return "";
   if (j && isActive(j)) return `<span class="meta geo-nm">${ico("clock", "sm")} ${esc(tr("geo.getting"))}${j.of ? ` ${j.done || 0}/${j.of} MB` : ""}</span>`;
-  const btn = (which, text) => `<button type="button" class="geo-nm" data-geoget="${esc(which)}" title="${esc(tr("geo.nameshint"))}">${ico("download", "sm")}${esc(text)}</button>`;
+  const btn = (which, text) => `<button type="button" class="geo-nm" data-geoget="${esc(which)}" title="${esc(tr("geo.nameshint"))}" data-kind="bring">${ico("download", "sm")}${esc(text)}</button>`;
   if (!N.world) return btn("world", tr("geo.getworld", { mb: N.mb?.world || 11 }));
   if (N.suggest) return btn(N.suggest, N.mb?.[N.suggest] ? tr("geo.getcc", { c: geoCountry(N.suggest), mb: N.mb[N.suggest] }) : tr("geo.getccx", { c: geoCountry(N.suggest) }));
   return "";
@@ -327,12 +327,12 @@ function footGroupBar() {
 function footGrid() {
   if (footHard()) return loadFailHtml(tr("load.footage"), foot.error, "library");
   if (foot.loading && !foot.items.length) return `<div class="fgrid">${'<div class="skel skel-tile"></div>'.repeat(18)}</div>`;
-  if (foot.error) return `<div class="empty"><b>${ico("alert")} ${esc(foot.error)}</b><button data-foot="${esc(foot.f)}">${ico("refresh", "sm")}${tr("sys.retry")}</button></div>`;
+  if (foot.error) return `<div class="empty"><b>${ico("alert")} ${esc(foot.error)}</b><button data-foot="${esc(foot.f)}" data-kind="bring">${ico("refresh", "sm")}${tr("sys.retry")}</button></div>`;
   const items = (foot.tag ? foot.items.filter((i) => footTags(i).some(([k]) => k === foot.tag)) : foot.items).filter((i) => !foot.place || foot.place.ids.has(i.id));
   if (!items.length) return `<div class="empty mascot">${kenji(foot.q || foot.tag || foot.place ? "worried" : "point")}<b>${tr(foot.q || foot.tag || foot.place ? "f.nomatch" : "f.empty")}</b><span>${tr(foot.q || foot.tag || foot.place ? "f.nomatchhint" : "f.emptyhint")}</span></div>`;
   if (foot.group === "none" || foot.q) {
     const all = foot.more.has("*");
-    return `<div class="fgrid">${items.slice(0, all ? items.length : 240).map(ftile).join("")}</div>${items.length > 240 && !all ? `<p class="row"><button data-fmore="*">${tr("f.showall", { n: items.length })}</button></p>` : ""}`;
+    return `<div class="fgrid">${items.slice(0, all ? items.length : 240).map(ftile).join("")}</div>${items.length > 240 && !all ? `<p class="row"><button data-fmore="*" data-kind="open">${tr("f.showall", { n: items.length })}</button></p>` : ""}`;
   }
   const groups = new Map();
   for (const i of items) { const k = footKey(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); }
@@ -343,8 +343,8 @@ function footGrid() {
   return `<div class="fgroups">${gShown.map(([k, list], gi) => {
     const all = foot.more.has(k), shown = all ? list : list.slice(0, 16);
     return `<details class="fgroup" data-fg="${esc(k)}" ${foot.openG.has(k) || (gi < 1 && !foot.closedG.has(k)) ? "open" : ""}>${footHead(k, list)}<div class="fgrid">${shown.map(ftile).join("")}</div>
-      ${list.length > shown.length ? `<p class="row"><button data-fmore="${esc(k)}">${tr("f.showall", { n: list.length })}</button></p>` : ""}</details>`;
-  }).join("")}</div>${order.length > gN ? `<p class="row"><button type="button" data-fgmore="1">${ico("plus", "sm")}${esc(tr("ly_f.moregroups", { n: Math.min(10, order.length - gN), of: order.length - gN }))}</button></p>` : ""}`;
+      ${list.length > shown.length ? `<p class="row"><button data-fmore="${esc(k)}" data-kind="open">${tr("f.showall", { n: list.length })}</button></p>` : ""}</details>`;
+  }).join("")}</div>${order.length > gN ? `<p class="row"><button type="button" data-fgmore="1" data-kind="open">${ico("plus", "sm")}${esc(tr("ly_f.moregroups", { n: Math.min(10, order.length - gN), of: order.length - gN }))}</button></p>` : ""}`;
 }
 foot.openG = new Set(); foot.closedG = new Set();
 /* The top of Footage is one line with two parts: Add footage (the ways in and the map of where footage comes from)
@@ -389,7 +389,7 @@ function footStrip() {
     ${tab("map", "grid", tr("fm_m.tab"), fmap.v?.count ? esc(fmSum(fmap.v)) : esc(tr("fm_m.tabinfo")))}
     ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) })) + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "") : srcHard() ? esc(tr("load.short")) : "…" + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "")), "addtab " + (d?.open ? "live" : ""))}
     <span class="grow"></span>
-    <button id="srcWatch" title="${esc(tr("src.checknowtip"))}" ${foot.job?.status === "running" ? "disabled" : ""}>${ico("refresh", "sm")}${tr("src.checknow")}</button>
+    <button id="srcWatch" title="${esc(tr("src.checknowtip"))}" ${foot.job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr("src.checknow")}</button>
   </nav>`;
 }
 /* Open a Footage tab from code (an upload, Film next): its address too, without a second redraw from the hash. */
@@ -417,8 +417,8 @@ function addDropHtml(title, sub, cls = "") {
   return `<div class="ah-drop ${cls}">
       <span class="ah-dropico" aria-hidden="true">${ico("download")}</span>
       <div><b>${title}</b><span class="meta">${sub}</span></div>
-      <div class="ah-dropbtns"><button type="button" class="primary" data-pickfolder="1">${ico("folder", "sm")}${esc(tr("hm.folder"))}</button>
-        <button type="button" data-choosefiles="1">${ico("plus", "sm")}${tr("ah.choose")}</button></div>
+      <div class="ah-dropbtns"><button type="button" class="primary" data-pickfolder="1" data-kind="bring">${ico("folder", "sm")}${esc(tr("hm.folder"))}</button>
+        <button type="button" data-choosefiles="1" data-kind="bring">${ico("plus", "sm")}${tr("ah.choose")}</button></div>
     </div>`;
 }
 /* Which ways in this project already uses (they stay in view): Google Photos connected or a Drive folder added; the drop
@@ -452,11 +452,11 @@ function addHub() {
   // Do not offer "Add footage" while the folder list itself cannot be read (6 Dec 2026).
   if (srcHard()) return loadFailHtml(tr("load.footage"), foot.src.error, "sources");
   const g = foot.g || {}, d = collect?.drop, f = collect?.form, used = addUsed();
-  const gp = !g.connected ? `<a class="btn" href="${gpConnectHref(g)}">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : "f.gconnect")}</a>`
-    : `<button type="button" data-gpadd="1" ${foot.session ? "disabled" : ""}>${ico("image", "sm")}${tr("f.gphotos")}</button>`;
+  const gp = !g.connected ? `<a class="btn" href="${gpConnectHref(g)}" data-kind="bring">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : "f.gconnect")}</a>`
+    : `<button type="button" data-gpadd="1" ${foot.session ? "disabled" : ""} data-kind="bring">${ico("image", "sm")}${tr("f.gphotos")}</button>`;
   const card = {
-    cloud: addCard("cloud", tr("ah.cloud"), tr("ah.cloud.d"), `<button type="button" data-srcadd="cloud">${ico("folder", "sm")}${tr("ah.drive")}</button>${gp}`),
-    people: addCard("people", tr("ah.people"), tr("ah.people.d"), `<button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore">${ico("wifi", "sm")}${d?.open ? tr("fs.dropopen") : tr("ah.dropbox")}</button><button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore">${ico("list", "sm")}${tr("col.form")}${f?.url ? ` ${ico("check", "sm")}` : ""}</button>`, d?.open ? "live" : ""),
+    cloud: addCard("cloud", tr("ah.cloud"), tr("ah.cloud.d"), `<button type="button" data-srcadd="cloud" data-kind="bring">${ico("folder", "sm")}${tr("ah.drive")}</button>${gp}`),
+    people: addCard("people", tr("ah.people"), tr("ah.people.d"), `<button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore" data-kind="bring">${ico("wifi", "sm")}${d?.open ? tr("fs.dropopen") : tr("ah.dropbox")}</button><button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore" data-kind="bring">${ico("list", "sm")}${tr("col.form")}${f?.url ? ` ${ico("check", "sm")}` : ""}</button>`, d?.open ? "live" : ""),
   };
   const shown = ["cloud", "people"].filter((k) => used[k]), folded = ["cloud", "people"].filter((k) => !used[k]);
   const more = foot.addMore === "people" ? `<div class="ah-more k-people ${foot.moreShown !== "people" ? "in" : ""}" id="ahMore"><div class="ah-morehead"><b>${ico("users", "sm")} ${tr("col.title")}</b><span class="meta">${tr("col.hint")}</span><span class="grow"></span><button type="button" class="icon" data-addmore="" aria-label="${esc(tr("src.close"))}" title="${esc(tr("src.close"))}">${ico("x", "sm")}</button></div>${collectBody()}</div>` : "";
@@ -519,8 +519,8 @@ function renderFootage() {
         <div class="mps">${footTags(it).map(([k, x]) => `<button class="mp h-tag" data-ftag="${esc(k)}">${ico("tag", "sm")}${esc(x)}</button>`).join("")}</div>
         <h3>${tr("f.usedby")}</h3>${it.usedIn.length ? it.usedIn.map((s) => `<a class="chip" href="#/reel/${esc(s)}">${esc(s)}</a>`).join(" ") : it.inVlogs?.length ? "" : `<p class="note">${tr("f.none")}</p>`}${it.inVlogs?.length ? " " + it.inVlogs.map((n) => `<a class="chip" href="#/videos">${ico("play", "sm")}${tr("f.invlog", { n })}</a>`).join(" ") : ""}
         <h3>${tr("f.addto")}</h3><div class="row"><select id="addToReel"><option value="">${tr("f.choose")}</option>${overview.reels.filter((r) => r.rendered && !r.house).map((r) => `<option value="${esc(r.slug)}">${esc(r.slug)} · ${esc(r.title)}</option>`).join("")}</select>
-          <button class="primary" data-addto="${it.id}">${ico("plus", "sm")}${tr("f.addto")}</button></div>
-        <p><button data-fclose="1">${ico("x", "sm")}Close</button></p></div></div></div>` : ""}
+          <button class="primary" data-addto="${it.id}" data-kind="do">${ico("plus", "sm")}${tr("f.addto")}</button></div>
+        <p><button data-fclose="1" data-kind="quiet">${ico("x", "sm")}Close</button></p></div></div></div>` : ""}
     ${pickerHtml()}`;
   if (tab === "add") { paintUploads(); watchWires(); }
 }
