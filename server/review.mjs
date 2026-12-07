@@ -4460,6 +4460,15 @@ const server = createServer(async (req, res) => {
       // Another day or time for a post the studio sends itself, or a reminder (posting.move refuses the rest).
       const b = await body(req);
       if (!Number.isInteger(b.id) || typeof b.at !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d([+-]\d\d:\d\d|Z)?$/.test(b.at)) return send(res, 400, { error: "id and at (YYYY-MM-DDTHH:MM)" });
+      /* A Short scheduled on YouTube moves there first (youtube.move: videos.update publishAt, then the same row), so the
+         log never holds a time YouTube does not (6 Dec 2026: five Shorts sat on Monday to Wednesday and could not be
+         spread over the week from here). */
+      const rows = await ask({ cmd: "posts" }).catch(() => []);
+      const row = Array.isArray(rows) ? rows.find((p) => p.id === b.id) : null;
+      if (row?.network === "youtube" && row.status === "scheduled" && row.remote_id) {
+        try { await pyResult(["youtube", "move", "--id", String(b.id), "--at", b.at], null, 120_000); forgetSharedReads(); return send(res, 200, await ask({ cmd: "posts" })); }
+        catch (e) { return send(res, 400, { error: String(e.message || e).replace(/^RuntimeError: /, "") }); }
+      }
       try { return send(res, 200, await ask({ cmd: "posts", action: "move", id: b.id, at: b.at })); }
       catch (e) { return send(res, 400, { error: String(e.message || e).replace(/^ValueError: /, "").replace(/ \(posting\.py:\d+\)$/, "") }); }
     }

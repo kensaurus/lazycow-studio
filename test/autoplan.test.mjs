@@ -11,7 +11,7 @@ import { setStartup, startupDir, startupScript, startupState } from "../scripts/
 
 const spec = { channels: [
   { id: "x", variant: "c-silent" }, { id: "tiktok", variant: "a-loop" }, { id: "linkedin", variant: "b-explainer" },
-  { id: "gbp", variant: "c-silent" }, { id: "facebook", variant: "b-explainer" }, { id: "youtube-shorts", variant: "a-loop" },
+  { id: "gbp", variant: "c-silent", maxSec: 30 }, { id: "facebook", variant: "b-explainer" }, { id: "youtube-shorts", variant: "a-loop" },
   { id: "bluesky", variant: "c-silent" }, { id: "line-oa", variant: "a-loop" }, { id: "instagram", off: true },
 ] };
 // Wednesday 2026-11-11 09:00 JST.
@@ -25,6 +25,8 @@ test("which reel may go where follows the page planner", () => {
   assert.equal(fitsNetwork(long, "tiktok", spec), false, "a long cut only where the channel takes explainers");
   assert.equal(fitsNetwork(long, "facebook", spec), true);
   assert.equal(fitsNetwork(people, "gbp", spec), false, "Google Maps never shows people");
+  assert.equal(fitsNetwork({ ...short, durationSec: 33 }, "gbp", spec), false, "longer than Maps takes (30 s)");
+  assert.equal(fitsNetwork({ ...short, durationSec: 20 }, "gbp", spec), true);
   assert.equal(fitsNetwork(short, "youtube", spec), true, "youtube reads the youtube-shorts channel");
   assert.equal(fitsNetwork(short, "instagram", spec), false, "a network switched off is never planned");
   assert.equal(fitsNetwork(short, "pinterest", spec), false, "a network missing from the spec is never planned");
@@ -237,7 +239,7 @@ test("a stalled network says it is paused until a post is seen", () => {
 // measured posts all have nothing books one a day until a post there is seen; the owner's per-day setting returns then.
 test("a network not seen yet books one post a day, and says why", () => {
   const reels = Array.from({ length: 40 }, (_, i) => ({ slug: `r${i}-1111`, headline: `h${i}`, networks: ["tiktok", "x"] }));
-  const opts = { reels, networks: ["tiktok", "x"], posts: [], now: NOW, aheadDays: 7, tiktokAheadDays: 7, perDay: { tiktok: 3 } };
+  const opts = { reels, networks: ["tiktok", "x"], posts: [], now: NOW, aheadDays: 7, tiktokAheadDays: 7, perDay: { tiktok: 3 }, perWeek: 21 };  // the day limits, not the week cap
   const busy = planAhead(opts).plan.filter((p) => p.network === "tiktok");
   assert.ok(busy.length > 7, "seen: three a day as set");
   const r = planAhead({ ...opts, unseen: ["tiktok"] });
@@ -359,6 +361,18 @@ test("LINE: a broadcast that would go past the month's free messages is not book
   assert.equal(r.over.length, 1);
   assert.match(r.over[0].why, /would use 47 messages \(one per friend\) and 188 of the 200 free in 2026-12/);
   assert.equal(lineRoom(plan, posts, {}).keep.length, 4, "friends unknown: booked as before");
+});
+
+// 6 Dec 2026: YouTube's five a week all fell on Monday to Wednesday, leaving Thursday to Sunday empty.
+test("five posts a week are spread over the week, not packed into its first days", () => {
+  const reels = Array.from({ length: 30 }, (_, i) => ({ slug: `t${i}-1130`, headline: `題${i}`, networks: ["youtube"] }));
+  const r = planAhead({ reels, networks: ["youtube"], posts: [], now: Date.parse("2026-11-29T20:00:00+09:00"), aheadDays: 7 });
+  const days = r.plan.filter((p) => p.day >= "2026-11-30" && p.day <= "2026-12-06").map((p) => p.day);
+  assert.deepEqual(days, ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-04", "2026-12-05"]);
+  assert.ok(r.skipped.some((s) => s.day === "2026-12-03" && /spreads its 5 posts a week over the week/.test(s.why)));
+  const early = [0, 1, 2].map((i) => ({ id: i + 1, slug: `t${20 + i}-1130`, network: "youtube", status: "scheduled", at: `2026-11-30T${12 + i}:00:00+09:00` }));
+  const r2 = planAhead({ reels, networks: ["youtube"], posts: early, now: Date.parse("2026-11-29T20:00:00+09:00"), aheadDays: 7 });
+  assert.deepEqual(r2.plan.filter((p) => p.day <= "2026-12-06").map((p) => p.day), ["2026-12-04", "2026-12-05"], "three on Monday already: the next two wait for their share of the week");
 });
 
 test("an explainer in its own slot counts once toward the week", () => {

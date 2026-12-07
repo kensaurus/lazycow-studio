@@ -763,14 +763,25 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
   // Posts in the week: the bookings already made and the ones this plan adds, each once (an explainer in its own slot too).
   const inWeek = (net, day) => { const w = weekOf(day);
     return posts.filter((r) => r.network === net && held(r) && weekOf(dayIn(r.at, timeZone)) === w).length + plan.filter((p) => p.network === net && weekOf(p.day) === w).length; };
-  const full = (net, day) => Number.isFinite(weekCap(net)) && inWeek(net, day) >= weekCap(net);
+  /* Paced through the week (6 Dec 2026: with five a week and the days filled in order, YouTube took its five on Monday
+     to Wednesday, explainers included, and had nothing Thursday to Sunday for three weeks running): by the end of the
+     k-th day of the week (Monday 0) a network holds at most ceil(cap × (k + 1) / 7) posts, so five a week fall on
+     Monday, Tuesday, Wednesday, Friday and Saturday rather than the first five days. */
+  const upTo = (net, day) => { const w = weekOf(day);
+    const inW = (d) => weekOf(d) === w && d <= day;
+    return posts.filter((r) => r.network === net && held(r) && inW(dayIn(r.at, timeZone))).length + plan.filter((p) => p.network === net && inW(p.day)).length; };
+  const paced = (net, day) => { const k = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7, cap = weekCap(net);
+    return cap < 7 && upTo(net, day) >= Math.ceil((cap * (k + 1)) / 7); };
+  const full = (net, day) => Number.isFinite(weekCap(net)) && (inWeek(net, day) >= weekCap(net) || paced(net, day));
+  const fullWhy = (net, day) => (inWeek(net, day) >= weekCap(net) ? `${NAMES[net] || net} has ${weekCap(net)} posts this week (${weekCap(net)} a week at most)`
+    : `${NAMES[net] || net} spreads its ${weekCap(net)} posts a week over the week: ${upTo(net, day)} by this day already`);
   const several = (day, net) => {
     const n = perNet(net), headOf = (r) => String(r.headline || "").trim(), scoreOf = (r) => (Number.isFinite(r.score) ? r.score : -1);
     const times = [...new Set([slots[net]?.usual, ...(slots[net]?.others || []), "12:00", "19:00", "21:30"].filter(Boolean))].slice(0, n).sort();
     const gap = Math.ceil((THEME_DAYS[net] ?? themeDays) / n);
     for (const hm of times) {
       if ((heads[net].get(day) || []).length >= n) break;
-      if (full(net, day)) { skipped.push({ day, network: net, why: `${NAMES[net] || net} has ${weekCap(net)} posts this week (${weekCap(net)} a week at most)` }); break; }
+      if (full(net, day)) { skipped.push({ day, network: net, why: fullWhy(net, day) }); break; }
       if ((hmsOn[net].get(day) || []).includes(hm)) continue;
       const at = zonedIso(day, hm, timeZone), t = Date.parse(at);
       if (t < now + 15 * 60e3) { skipped.push({ day, network: net, why: "already past" }); continue; }
@@ -835,7 +846,7 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       if (t < now + 15 * 60e3) { skipped.push({ day, network: net, why: "already past" }); continue; }
       if (t > now + limits[net] * 86400e3) { skipped.push({ day, network: net, why: `too far ahead for ${net}` }); continue; }
       if (days_[net].has(day)) { skipped.push({ day, network: net, why: "already has a post that day" }); continue; }
-      if (full(net, day)) { skipped.push({ day, network: net, why: `${NAMES[net] || net} has ${weekCap(net)} posts this week (${weekCap(net)} a week at most)` }); continue; }
+      if (full(net, day)) { skipped.push({ day, network: net, why: fullWhy(net, day) }); continue; }
       if (GAP[net] && [...days_[net].keys()].some((d) => apart(d, day) < GAP[net])) {
         skipped.push({ day, network: net, why: `${NAMES[net] || net} posts every ${GAP[net] === 2 ? "other day" : `${GAP[net]} days`}` }); continue;
       }
@@ -1620,6 +1631,19 @@ export function pinterestLabels(p, datePlaceholder = "DD/MM/YYYY", timeShown = "
   const time = /AM|PM/i.test(timeShown) ? `${p.hour12}:${pad(p.minute)} ${p.ampm.toUpperCase()}` : `${pad(p.hour)}:${pad(p.minute)}`;
   return { date, time };
 }
+/* The date box's real order, from the date it already holds (6 Dec 2026: the placeholder read MM/DD/YYYY while the box
+   took DD/MM, so "12/14/2026" was refused and it kept 07/12/2026, tomorrow). Pinterest fills in a day near today: the
+   order that reads the shown value as today or one of the next 3 days wins. null when it cannot tell (day and month
+   alike, or no date): the placeholder decides then. */
+export function pinterestDateOrder(shown, today) {
+  const m = /^\s*(\d{1,4})(\D)(\d{1,2})\2(\d{1,4})\s*$/.exec(String(shown || ""));
+  if (!m || !today) return null;
+  const [a, sep, b, c] = [m[1], m[2], m[3], m[4]];
+  const near = new Set([0, 1, 2, 3].map((k) => { const t = new Date(Date.UTC(today.year, today.month - 1, today.day + k)); return `${t.getUTCFullYear()}-${t.getUTCMonth() + 1}-${t.getUTCDate()}`; }));
+  const orders = a.length === 4 ? [["YYYY", "MM", "DD"], ["YYYY", "DD", "MM"]] : [["DD", "MM", "YYYY"], ["MM", "DD", "YYYY"]];
+  const fits = orders.filter((o) => { const v = Object.fromEntries(o.map((k, i) => [k[0], +[a, b, c][i]])); return near.has(`${v.Y}-${v.M}-${v.D}`); });
+  return fits.length === 1 ? fits[0].join(sep) : null;
+}
 async function pinDeleteDraft(page) {
   await page.getByRole("button", { name: /^(Pin draft actions|ピンの下書きのアクション)/ }).first().click({ timeout: 5000 }).catch(() => {});
   await page.getByRole("menuitem", { name: /^(Delete|削除)$/ }).first().click({ timeout: 5000 }).catch(() => {});
@@ -1663,7 +1687,8 @@ async function schedulePinterest(page, { file, text, at, extra, timeZone, rehear
   const dateBox = page.locator('[id^="pin-draft-schedule-date-field"]').first();
   const timeBox = page.locator('[id^="pin-draft-schedule-time-field"]').first();
   await dateBox.waitFor({ state: "visible", timeout: 10000 });
-  const L = pinterestLabels(p, await dateBox.getAttribute("placeholder").catch(() => null), await timeBox.inputValue().catch(() => ""));
+  const order = pinterestDateOrder(await dateBox.inputValue().catch(() => ""), localParts(new Date(), timeZone));
+  const L = pinterestLabels(p, order || await dateBox.getAttribute("placeholder").catch(() => null), await timeBox.inputValue().catch(() => ""));
   step(`setting ${L.date} ${L.time}`, 5);
   await dateBox.click();
   await dateBox.fill(L.date);
