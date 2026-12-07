@@ -20,7 +20,7 @@ direction, and a looping reel ends on a frame like its first.
 - **Cuts an editor would make:** the opening shot's window starts on movement; each later shot starts on a frame laid
   out like the end of the shot before it (a match cut) and moving the same way across the frame (optical flow); the
   last shot of a looping reel ends on a frame like the reel's first. These weigh in next to the clip's fit, never
-  instead of it.
+  instead of it, and only on video: a reel that opens on a photo has no movement to start on or to loop back to.
 - **Speed ramps:** a new treatment eases a shot from full speed into half speed (one `setpts` curve, footage of 50 fps
   or more). Review › How it is cut names it.
 - **Bar starts from Beat This!:** with the optional `beat-this` package (`pip install beat-this`; MIT, CPJKU), held

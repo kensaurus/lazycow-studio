@@ -3,7 +3,7 @@ FILE: py/studio/moments.py
 PURPOSE: Moments: every video read once a second and split into the stretches that show one thing, so Make reels can
          find a view in the middle of a long clip, not only what its three thumbnails showed (7 Dec 2026).
 OVERVIEW: build() samples each video at FPS (keyframes when the file has one at least every KEY_GAP s), embeds each
-          frame with MODEL (SigLIP 2 B/16; the library's CLIP B/32 when it cannot load), and cuts the frames into
+          frame with MODEL (Meta's PE-Core-B-16; the library's CLIP B/32 when it cannot load), and cuts the frames into
           moments where the picture moves away from the moment so far (SPLIT), each MIN_S to MAX_S long. One row per
           video in the table `moments`: the frame times, the frame embeddings (float16) and the moments.
           search(query) scores every moment of every indexed video against a text; fit_for() gives one video's
