@@ -22,7 +22,7 @@ function projCard(x) {
   const bar = (pct) => `<span class="sbar"><i style="width:${Math.max(2, pct || 0)}%"></i></span>`;
   const head = `<div class="pjhead"><span class="wsdot big"></span><b class="pjname">${esc(x.name)}</b>
     ${x.here ? `<span class="chip ok">${tr("pj.here")}</span>` : x.open === false ? `<span class="chip">${tr("pj.closed")}</span>` : `<span class="chip">${tr("pj.elsewhere")}</span>`}
-    <span class="grow"></span>${x.open === false ? `<button data-wsopen="1">${ico("folder", "sm")}${tr("pj.openit")}</button>` : x.here ? "" : `<a class="btn" href="${escUrl(x.url)}">${tr("pj.go")} ↗</a>`}</div>`;
+    <span class="grow"></span>${x.open === false ? `<button data-wsopen="1" data-kind="open">${ico("folder", "sm")}${tr("pj.openit")}</button>` : x.here ? "" : `<a class="btn" href="${escUrl(x.url)}" data-kind="open">${tr("pj.go")} ↗</a>`}</div>`;
   if (x.open === false) return `<article class="pjcard" style="--ws:${esc(x.color || "#888")}">${head}<p class="meta">${tr("pj.closedwhy")}</p></article>`;
   const q = x.queue || {}, v = x.vlogs, r = x.reels, ps = x.posts, pr = x.problems || {};
   const doneBy = q.left ? new Date(Date.now() + q.left * 1000).toLocaleTimeString(ja ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -71,19 +71,19 @@ function paintWs() {
   const swatches = (id, cur) => WS_SWATCH.map((c) => `<button class="sw ${c === cur ? "on" : ""}" style="--sw:${c}" data-wscolor="${esc(id)}|${c}" aria-label="${c}"></button>`).join("");
   host.innerHTML = `<div class="dscrim" data-wsclose="1"></div><div class="wsbox" role="dialog" aria-modal="true" aria-label="${esc(tr("ws.title"))}">
     <div class="dh"><b>${ico("folder", "sm")} ${tr("ws.title")}</b><span class="grow"></span><button class="icon" data-wsclose="1" aria-label="${esc(tr("src.close"))}">${ico("x", "sm")}</button></div>
-    <a class="btn primary pjall" href="#/projects" data-wsclose="1">${ico("folder", "sm")}${tr("pj.all")}</a>
+    <a class="btn primary pjall" href="#/projects" data-wsclose="1" data-kind="open">${ico("folder", "sm")}${tr("pj.all")}</a>
     <p class="meta">${tr("ws.note")} ${tr("ws.autonote")}</p>
-    ${wsView.pending ? `<div class="notice warn" role="status">${ico("clock", "sm")}<span>${tr("ws.pending", { n: esc(wsView.pending.name), k: wsView.pending.busy })}${wsView.pending.what ? " " + tr("ws.pendingwhat", { w: esc(wsView.pending.what) }) : ""}${wsView.elsewhere?.[wsView.pending.id] ? ` <a href="${escUrl(wsView.elsewhere[wsView.pending.id])}" target="_blank" rel="noopener">${tr("ws.there")} ↗</a>` : ""}</span><button data-wscancel="1">${tr("ws.cancel")}</button></div>` : ""}
+    ${wsView.pending ? `<div class="notice warn" role="status">${ico("clock", "sm")}<span>${tr("ws.pending", { n: esc(wsView.pending.name), k: wsView.pending.busy })}${wsView.pending.what ? " " + tr("ws.pendingwhat", { w: esc(wsView.pending.what) }) : ""}${wsView.elsewhere?.[wsView.pending.id] ? ` <a href="${escUrl(wsView.elsewhere[wsView.pending.id])}" target="_blank" rel="noopener">${tr("ws.there")} ↗</a>` : ""}</span><button data-wscancel="1" data-kind="quiet">${tr("ws.cancel")}</button></div>` : ""}
     <ul class="wslist">${wsView.list.map((w) => `<li class="${w.id === wsView.running ? "cur" : ""}" style="--ws:${esc(w.color)}"><span class="wsdot big"></span>
       <div style="flex:1;min-width:0"><label class="wsrename" title="${esc(tr("ws.renametip"))}"><input class="wsname-in" data-wsname="${esc(w.id)}" value="${esc(w.name)}" aria-label="${esc(tr("ws.rename"))}" maxlength="40">${ico("type", "sm")}</label>
         <div class="meta clamp" title="${esc(w.source || w.data)}">${ico("layers", "sm")} ${esc(w.source || w.data || "")}</div><div class="swrow"><span class="meta">${tr("ws.color")}</span>${swatches(w.id, w.color)}</div></div>
-      ${w.id === wsView.running ? `<span class="chip">${tr("ws.current")}</span><a class="btn" href="/api/workspaces/export" download title="${esc(tr("ws.sharetip"))}">${ico("download", "sm")}${tr("ws.share")}</a>` : `${wsView.elsewhere?.[w.id] ? `<a class="btn primary" href="${escUrl(wsView.elsewhere[w.id])}" target="_blank" rel="noopener">${tr("ws.there")} ↗</a><span class="meta">${esc(tr("ws.therenote", { m: (wsView.list.find((x) => x.id === wsView.running) || {}).name || "" }))}</span>` : `<button class="primary" data-wsgo="${esc(w.id)}">${tr("ws.switch")}</button>`}${w.main ? "" : `<button class="linkbtn" data-wsforget="${esc(w.id)}" title="${esc(tr("ws.askforget"))}">${tr("ws.forget")}</button>`}`}</li>`).join("")}</ul>
+      ${w.id === wsView.running ? `<span class="chip">${tr("ws.current")}</span><a class="btn" href="/api/workspaces/export" download title="${esc(tr("ws.sharetip"))}" data-kind="send">${ico("download", "sm")}${tr("ws.share")}</a>` : `${wsView.elsewhere?.[w.id] ? `<a class="btn primary" href="${escUrl(wsView.elsewhere[w.id])}" target="_blank" rel="noopener" data-kind="open">${tr("ws.there")} ↗</a><span class="meta">${esc(tr("ws.therenote", { m: (wsView.list.find((x) => x.id === wsView.running) || {}).name || "" }))}</span>` : `<button class="primary" data-wsgo="${esc(w.id)}" data-kind="open">${tr("ws.switch")}</button>`}${w.main ? "" : `<button class="linkbtn" data-wsforget="${esc(w.id)}" title="${esc(tr("ws.askforget"))}" data-kind="drop">${ico("x", "sm")}${tr("ws.forget")}</button>`}`}</li>`).join("")}</ul>
     ${wsNew ? `<form class="wsnew" data-wsnew="1"><label><span class="meta">${tr("ws.name")}</span><input name="name" required maxlength="40" placeholder="${esc(tr("ws.nameph"))}"></label>
       <label><span class="meta">${tr("ws.source")}</span><input name="source" placeholder="${esc(tr("ws.sourceph"))}"></label>
       <fieldset><legend class="meta">${tr("ws.nets")}</legend><div class="netpick">${POST_NETS.filter((n) => chanOf(n)).map((n) => `<label class="np">${netLogo(chOf(n), 18)}<input type="checkbox" name="net" value="${esc(chOf(n))}" ${["youtube", "tiktok"].includes(n) ? "checked" : ""}>${esc(NET_NAME[n] || n)}</label>`).join("")}</div></fieldset>
-      <div class="row"><button class="primary" type="submit">${ico("plus", "sm")}${tr("ws.create")}</button><button type="button" data-wsnewx="1">${tr("ws.cancel")}</button></div></form>`
-      : `<div class="row"><button class="big" data-wsnewopen="1">${ico("plus", "sm")}${tr("ws.new")}</button>
-        <label class="btn big">${ico("folder", "sm")}${tr("ws.import")}<input type="file" accept=".json,application/json" data-wsimport="1" hidden></label></div>
+      <div class="row"><button class="primary" type="submit" data-kind="do">${ico("plus", "sm")}${tr("ws.create")}</button><button type="button" data-wsnewx="1" data-kind="quiet">${tr("ws.cancel")}</button></div></form>`
+      : `<div class="row"><button class="big" data-wsnewopen="1" data-kind="do">${ico("plus", "sm")}${tr("ws.new")}</button>
+        <label class="btn big" data-kind="bring">${ico("folder", "sm")}${tr("ws.import")}<input type="file" accept=".json,application/json" data-wsimport="1" hidden></label></div>
         <p class="meta">${tr("ws.sharenote")}</p>`}</div>`;
 }
 document.addEventListener("click", async (e) => {
@@ -211,7 +211,7 @@ function renderYouTube() {
   };
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs(["YouTube"])}<span class="meta">${esc(yt.channel?.title || "")} ${esc(yt.channel?.handle || "")}</span><span class="grow"></span>
-      ${yt.playlists ? `<button id="ytSort">${ico("list", "sm")}${tr("yt.sort")}</button>` : `<a class="btn" href="/api/youtube/connect">${ico("list", "sm")}${tr("yt.allow")}</a>`}</div>
+      ${yt.playlists ? `<button id="ytSort" data-kind="do">${ico("list", "sm")}${tr("yt.sort")}</button>` : `<a class="btn" href="/api/youtube/connect" data-kind="bring">${ico("list", "sm")}${tr("yt.allow")}</a>`}</div>
     <div class="stats">${tile("s-posted", pub.length, tr("yt.public"))}${tile("s-scheduled", sched.length, tr("yt.sched"))}${tile("s-skip", priv.length, tr("yt.private"))}${tile("", views.toLocaleString(lang === "ja" ? "ja-JP" : "en-GB"), esc(tr("yt.totalnew", { n: V.length })))}</div>
     ${V.length ? `<p class="note ytscope">${ico("info", "sm")} ${esc(ytReach ? tr("yt.scope", { n: V.length, v: Number(ytReach.views).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB"), d: reachView.days || 60 }) : tr("yt.scopenone", { n: V.length }))}</p>` : ""}
     <section class="panel"><h3>${ico("list")} ${tr("yt.playlists")}</h3>
@@ -262,7 +262,7 @@ function jobName(slug) {
 function renderLog() {
   if (logData === null) { logData = undefined; loadLog(); }
   if (!logData) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("nav.log")])}</div><div class="stats">${'<div class="skel" style="height:78px"></div>'.repeat(4)}</div>${'<div class="skel skel-line"></div>'.repeat(6)}`; return; }
-  if (logData.error) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("nav.log")])}</div><div class="empty"><b>${ico("alert")} ${esc(logData.error)}</b><button id="logRefresh">${ico("refresh", "sm")}${tr("sys.retry")}</button></div>`; return; }
+  if (logData.error) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("nav.log")])}</div><div class="empty"><b>${ico("alert")} ${esc(logData.error)}</b><button id="logRefresh" data-kind="bring">${ico("refresh", "sm")}${tr("sys.retry")}</button></div>`; return; }
   const { spend, local, reels: made, jobs: J, youtube: Y } = logData;
   const tile = (cls, big, label, href) => href ? `<a class="tile-stat tlink ${cls}" href="${href}"><b>${big}</b><span>${label}</span>${ico("chev-r", "sm")}</a>` : `<div class="tile-stat ${cls}"><b>${big}</b><span>${label}</span></div>`;
   const reelRow = (r) => {
@@ -280,7 +280,7 @@ function renderLog() {
           <td class="meta">${s.candidates.filter((c) => c.file !== s.picked).map((c) => `${esc(c.file)} ${c.score != null ? c.score.toFixed(3) : c.match != null ? c.match.toFixed(3) : ""}`).join(" · ") || "—"}</td></tr>`).join("")}
       </tbody></table>
       <p class="meta">${tr("log.words")}: ${r.words.map((w) => esc(w.replace(/\n/g, " "))).join(" / ")}</p>
-      <div class="row"><a class="btn" href="#/reel/${esc(r.slug)}">${ico("eye", "sm")}${tr("act.open")}</a><button data-remake="${esc(r.theme)}">${ico("refresh", "sm")}${tr("log.remake")}</button></div></details>`;
+      <div class="row"><a class="btn" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("eye", "sm")}${tr("act.open")}</a><button data-remake="${esc(r.theme)}" data-kind="make">${ico("refresh", "sm")}${tr("log.remake")}</button></div></details>`;
   };
   /* The log in four tabs (#/log/<tab>), each a page of its own instead of one long scroll. */
   const tabs = [["overview", "list", tr("log.t.overview")], ["reels", "film", tr("log.t.reels", { n: made.length })], ["activity", "clock", tr("log.t.activity", { n: J.length })], ["posts", "send", tr("log.t.posts", { n: postsLog.length })]];
@@ -305,7 +305,7 @@ function renderLog() {
     body = `<div class="stats">
       ${tile(spend.total ? "s-topost" : "s-posted", usd(spend.total), tr("log.paid"), "#/keys/caps")}
       <div class="tile-stat capt">${capEdit
-        ? `<form class="capedit" data-logcap="1"><label><span>${tr("log.today")}</span><input name="cap" type="number" min="0" step="1" inputmode="decimal" value="${esc(spend.budget)}" autofocus></label><button class="primary" type="submit">${tr("log.capsave")}</button><button type="button" data-capcancel="1">${tr("log.capcancel")}</button></form>`
+        ? `<form class="capedit" data-logcap="1"><label><span>${tr("log.today")}</span><input name="cap" type="number" min="0" step="1" inputmode="decimal" value="${esc(spend.budget)}" autofocus></label><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("log.capsave")}</button><button type="button" data-capcancel="1" data-kind="quiet">${tr("log.capcancel")}</button></form>`
         : `<b>${usd(spend.today)} / ${usd(spend.budget)}</b><span>${tr("log.today")}</span><span class="capacts"><button class="linkbtn" data-capedit="1">${tr("log.capchange")}</button><a href="#/keys/caps">${tr("log.capall")}</a></span>`}</div>
       ${tile("s-posted", `${local.length} · $0`, tr("log.local"))}
       ${tile("s-scheduled", `${Y.uploadsToday} / ${Y.uploadLimit}`, tr("log.ytuploads"), "#/posting/schedule/youtube")}
@@ -344,7 +344,7 @@ function renderLog() {
       : `<p class="note">${tr("posting.none")}</p>`}`;
   }
   $("#home").innerHTML = `
-    <div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("nav.log")])}<span class="grow"></span><button id="logRefresh">${ico("refresh", "sm")}${tr("log.refresh")}</button></div>
+    <div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("nav.log")])}<span class="grow"></span><button id="logRefresh" data-kind="bring">${ico("refresh", "sm")}${tr("log.refresh")}</button></div>
     <nav class="tabs" role="tablist">${tabs.map(([k, i, label]) => `<a role="tab" aria-selected="${k === logTab}" class="${k === logTab ? "on" : ""}" href="#/log/${k}">${ico(i, "sm")}${esc(label)}</a>`).join("")}</nav>
     ${body}`;
   if (logTab === "activity") cSwimDraw();  // batch C: the swimlane is drawn at its measured width
@@ -383,20 +383,20 @@ function collectBody() {
     : d?.open ? `<div class="colopen">${qrImg(d.url, tr("col.qr"))}<div class="colbody">
         <p class="colstate"><i class="led"></i>${tr("col.isopen", { t: until })}</p>
         <p class="colurl" lang="en">${esc(d.url)}</p>
-        <div class="row wrap"><button data-colcopy="${esc(d.url)}">${ico("copy", "sm")}${tr("col.copylink")}</button><button data-colcopy="${esc(collectMsg(d.url))}">${ico("copy", "sm")}${tr("col.copymsg")}</button>
-          <button data-coldrop="0" ${collectBusy ? "disabled" : ""}>${ico("x", "sm")}${tr("col.close")}</button></div>
+        <div class="row wrap"><button data-colcopy="${esc(d.url)}" data-kind="send">${ico("copy", "sm")}${tr("col.copylink")}</button><button data-colcopy="${esc(collectMsg(d.url))}" data-kind="send">${ico("copy", "sm")}${tr("col.copymsg")}</button>
+          <button data-coldrop="0" ${collectBusy ? "disabled" : ""} data-kind="drop">${ico("x", "sm")}${tr("col.close")}</button></div>
         <p class="meta">${tr("col.received", { n: d.received || 0, b: bytes(d.bytes || 0) })}${d.received ? " · " + tr("col.where") : ""}</p>
         <p class="meta">${tr("col.wifi")}</p></div></div>`
     : `<p>${tr("col.drophow")}</p><div class="row wrap"><label class="meta">${tr("col.for")} <select id="colHours">${[1, 3, 8].map((h) => `<option value="${h}" ${h === 3 ? "selected" : ""}>${tr("col.hours", { n: h })}</option>`).join("")}</select></label>
-        <button class="primary" data-coldrop="1" ${collectBusy ? "disabled" : ""}>${ico("download", "sm")}${tr("col.open")}</button></div>
+        <button class="primary" data-coldrop="1" ${collectBusy ? "disabled" : ""} data-kind="bring">${ico("download", "sm")}${tr("col.open")}</button></div>
         <p class="meta">${tr("col.types", { t: (c.types || []).join(" ") })}</p>`;
   const form = !c ? "" : f?.url ? `<div class="colopen">${qrImg(f.url, tr("col.formqr"))}<div class="colbody">
         <p class="colurl" lang="en">${esc(f.url)}</p>
-        <div class="row wrap"><button data-colcopy="${esc(f.url)}">${ico("copy", "sm")}${tr("col.copylink")}</button><button data-colcopy="${esc(collectMsg(f.url))}">${ico("copy", "sm")}${tr("col.copymsg")}</button>
-          <button data-colform="" class="ghost">${ico("x", "sm")}${tr("col.forget")}</button></div>
+        <div class="row wrap"><button data-colcopy="${esc(f.url)}" data-kind="send">${ico("copy", "sm")}${tr("col.copylink")}</button><button data-colcopy="${esc(collectMsg(f.url))}" data-kind="send">${ico("copy", "sm")}${tr("col.copymsg")}</button>
+          <button data-colform="" class="ghost" data-kind="drop">${ico("x", "sm")}${tr("col.forget")}</button></div>
         <p class="meta">${tr("col.formwatch")}</p></div></div>`
-    : `<ol class="colsteps"><li>${tr("col.f1")} <a class="btn" href="https://forms.new" target="_blank" rel="noopener">forms.new ↗</a></li><li>${tr("col.f2")}</li><li>${trA("col.f3")}</li><li>${tr("col.f4")}</li></ol>
-        <form class="row wrap" data-colformsave="1"><input type="url" name="url" placeholder="https://forms.gle/…" aria-label="${esc(tr("col.formlink"))}" required><button class="primary" type="submit">${tr("key.save")}</button></form>`;
+    : `<ol class="colsteps"><li>${tr("col.f1")} <a class="btn" href="https://forms.new" target="_blank" rel="noopener" data-kind="open">forms.new ↗</a></li><li>${tr("col.f2")}</li><li>${trA("col.f3")}</li><li>${tr("col.f4")}</li></ol>
+        <form class="row wrap" data-colformsave="1"><input type="url" name="url" placeholder="https://forms.gle/…" aria-label="${esc(tr("col.formlink"))}" required><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.save")}</button></form>`;
   return `<div class="colgrid"><section><h4>${ico("wifi", "sm")} ${tr("col.drop")}</h4>${drop}</section><section><h4>${ico("list", "sm")} ${tr("col.form")}</h4>${form}</section></div>`;
 }
 document.addEventListener("click", async (e) => {

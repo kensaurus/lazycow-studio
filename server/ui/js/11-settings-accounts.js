@@ -97,9 +97,9 @@ function renderKeys() {
       ${on ? `<button type="button" class="kl-toggle" data-keyedit="${k}" aria-expanded="${open ? "true" : "false"}">${tr(open ? "key.close" : "key.change")}</button>` : "<span></span>"}
       ${open ? `<form class="kl-form" data-keyform="${k}">
         <label><span class="meta">${tr(on ? "key.replace" : "key.paste")}</span><input name="v" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(tr("key.ph"))}"></label>
-        <button class="primary" type="submit">${ico("check", "sm")}${tr("key.save")}</button>
-        <a class="btn" href="${escUrl(link)}" target="_blank" rel="noopener">${tr("key.get")} ↗</a>
-        ${on ? `<button type="button" class="linkish" data-keyoff="${k}">${tr("key.remove")}</button>` : ""}
+        <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.save")}</button>
+        <a class="btn" href="${escUrl(link)}" target="_blank" rel="noopener" data-kind="open">${tr("key.get")} ↗</a>
+        ${on ? `<button type="button" class="linkish" data-keyoff="${k}" data-kind="drop">${ico("x", "sm")}${tr("key.remove")}</button>` : ""}
         ${keyMsg[k] ? `<p class="${keyMsg[k].ok ? "okline" : "bad"}">${ico(keyMsg[k].ok ? "check" : "alert", "sm")} ${esc(keyMsg[k].text)}</p>` : ""}</form>` : ""}</li>`;
   };
   const meter = (used, cap, label) => { const f = cap > 0 ? Math.min(1, used / cap) : 1;
@@ -109,7 +109,7 @@ function renderKeys() {
   const ready = allKeys.filter(([k]) => keySet(k)).length, refused = allKeys.filter(([k]) => keySet(k) && keyRejected(k)).length;
   const keysBody = () => `<section class="sheet"><h2>${ico("shield", "sm")} ${tr("key.h")}<span class="count">${ready}/${allKeys.length}</span></h2>
       <p class="credhead"><span class="meta">${creditsAt() ? tr("key.checked", { t: ago(new Date(creditsAt()).toISOString()) }) : aiCredits?.providers ? "" : aiCredits?.error ? esc(aiCredits.error) : tr("key.checking")}</span>
-        <button data-credits="1" ${creditsBusy ? "disabled" : ""}>${tr(creditsBusy ? "key.checking" : "key.recheck")}</button></p>
+        <button data-credits="1" ${creditsBusy ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr(creditsBusy ? "key.checking" : "key.recheck")}</button></p>
       <ul class="kled">${allKeys.map(row).join("")}</ul>${aipMore(allKeys)}</section>`;
   const capsBody = () => aiView && !aiView.unavailable ? `<section class="sheet spend" data-anchor="caps"><h2>${ico("shield", "sm")} ${tr("key.caps")}</h2><p class="meta">${tr("key.capshint")} <a href="#/log/overview">${tr("key.seespend")} ›</a></p>
       <div class="meters">${meter(spent.today ?? 0, caps.daily ?? 0, tr("key.today"))}${meter(spent.total ?? 0, caps.total ?? 20, tr("key.alltime"))}</div>
@@ -117,10 +117,10 @@ function renderKeys() {
         <label><span class="meta">${tr("key.perreel")}</span><input name="ai_reel_cap_usd" type="number" min="0" max="100" required step="0.5" inputmode="decimal" value="${esc(caps.reel ?? 2)}"></label>
         <label><span class="meta">${tr("key.daily")}</span><input name="daily_usd_budget" type="number" min="0" max="500" required step="1" inputmode="decimal" value="${esc(caps.daily ?? 2)}"></label>
         <label><span class="meta">${tr("key.total")}</span><input name="ai_total_cap_usd" type="number" min="0" max="1000" required step="1" inputmode="decimal" value="${esc(caps.total ?? 20)}"></label>
-        <button class="primary" type="submit">${ico("check", "sm")}${tr("key.savecaps")}</button></form></section>`
+        <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.savecaps")}</button></form></section>`
     : `<section class="sheet"><h2>${ico("shield", "sm")} ${tr("key.caps")}</h2><p class="meta">${esc(tr("ly_ks.capsoff"))}</p></section>`;
   const fallbackBody = () => `<section class="sheet fbsheet">${fbCard()}</section>`;
-  const chromeBody = () => chromeLinkCard() || (helperView ? `<section class="sheet chromelink"><h2>${ico("link", "sm")} ${tr("cl.title")}</h2><p class="meta">${esc(tr("ly_ks.chromeoff"))}</p><p><a class="btn" href="#/accounts">${ico("user", "sm")}${esc(tr("nav.accounts"))} ›</a></p></section>` : "");
+  const chromeBody = () => chromeLinkCard() || (helperView ? `<section class="sheet chromelink"><h2>${ico("link", "sm")} ${tr("cl.title")}</h2><p class="meta">${esc(tr("ly_ks.chromeoff"))}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${esc(tr("nav.accounts"))}</a></p></section>` : "");
   const bodies = { general: () => everydayCard({ ready, keyCount: allKeys.length, spent, caps }), keys: keysBody, blocks: aiBlocksCard, llm: ownLlmCard, fallback: fallbackBody, caps: capsBody, studio: motionCard, brand: brandCard, chrome: chromeBody, google: ytGoogleCard, connect: connectCard, about: aboutUsageCard };
   const cur = KEYS_SECS.some((s) => s[0] === keysSec) ? keysSec : "general";
   // Every section's status shows in the side list, so each part's data is asked for now (its card asks when it is empty).
@@ -188,9 +188,9 @@ function engineRow(row) {
   const note = !hf.installed ? tr("uix.eng_notyet") : v.engine === "remotion" ? tr("uix.eng_remn")
     : tr(v.engine === "both" ? "uix.eng_bothn" : "uix.eng_hfn", { f: design });
   const ctl = `<select data-engine="1" aria-label="${esc(tr("uix.engine"))}">${opts}</select>`
-    + (hf.installed ? "" : `<button type="button" data-engineinstall="1" ${engineBusy ? "disabled" : ""}>${engineBusy ? `<span class="spin"></span> ${esc(tr("uix.eng_installing"))}` : esc(tr("uix.eng_install"))}</button>`);
+    + (hf.installed ? "" : `<button type="button" data-engineinstall="1" ${engineBusy ? "disabled" : ""} data-kind="bring">${ico("download", "sm")}${engineBusy ? `<span class="spin"></span> ${esc(tr("uix.eng_installing"))}` : esc(tr("uix.eng_install"))}</button>`);
   const own = hf.installed && v.engine !== "remotion"
-    ? `<li class="ev-row ev-sub"><span></span><b>${esc(tr("uix.eng_folder"))}</b><span class="ev-val">${hf.problem ? `${ico("alert", "sm")} ${esc(hf.problem)}` : esc(tr("uix.eng_folderhint"))}</span><span class="ev-ctl"><input type="text" data-enginetpl="1" value="${esc(v.template || "")}" placeholder="${esc(tr("uix.eng_starterph"))}" aria-label="${esc(tr("uix.eng_folder"))}"><button type="button" data-enginetplsave="1">${esc(tr("uix.tzsave"))}</button></span></li>` : "";
+    ? `<li class="ev-row ev-sub"><span></span><b>${esc(tr("uix.eng_folder"))}</b><span class="ev-val">${hf.problem ? `${ico("alert", "sm")} ${esc(hf.problem)}` : esc(tr("uix.eng_folderhint"))}</span><span class="ev-ctl"><input type="text" data-enginetpl="1" value="${esc(v.template || "")}" placeholder="${esc(tr("uix.eng_starterph"))}" aria-label="${esc(tr("uix.eng_folder"))}"><button type="button" data-enginetplsave="1" data-kind="do">${ico("check", "sm")}${esc(tr("uix.tzsave"))}</button></span></li>` : "";
   return row("film", tr("uix.engine"), esc(note), ctl) + own;
 }
 async function engineSave(change) {
@@ -221,14 +221,14 @@ function everydayCard(x) {
     <ul class="ev-list">
       ${row("grid", tr("uix.level"), esc(tr(uiLevel === "full" ? "uix.fullnote" : "uix.simplenote")), `<label class="switch"><input type="checkbox" data-uilevel="1" ${uiLevel === "full" ? "checked" : ""}><span>${esc(tr("uix.showall"))}</span></label>`)}
       ${row("globe", tr("uix.lang"), lang === "ja" ? "日本語" : "English", `<button type="button" data-uilang="${lang === "ja" ? "en" : "ja"}">${lang === "ja" ? "English" : "日本語"}</button>`)}
-      ${row("clock", tr("uix.tz"), esc(tzNow || tr("uix.tznone")), `<select data-uitz="1" aria-label="${esc(tr("uix.tz"))}">${tzOpts}</select><button type="button" data-uitzsave="1">${esc(tr("uix.tzsave"))}</button>`)}
-      ${row("layers", tr("uix.footage"), esc(tr("uix.footn", { n: Number(lib.total || lib.ranch || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB") })), `<a class="btn" href="#/footage/sources">${esc(tr("uix.footadd"))} ›</a>`)}
-      ${row("cal", tr("uix.post"), esc(!plan ? "…" : plan.on ? tr("uix.posthour", { h: `${String(plan.hour ?? 9).padStart(2, "0")}:00` }) : tr("uix.postoff")), `<a class="btn" href="#/posting" data-wnjump="auto">${esc(tr("uix.change"))} ›</a>`)}
+      ${row("clock", tr("uix.tz"), esc(tzNow || tr("uix.tznone")), `<select data-uitz="1" aria-label="${esc(tr("uix.tz"))}">${tzOpts}</select><button type="button" data-uitzsave="1" data-kind="do">${ico("check", "sm")}${esc(tr("uix.tzsave"))}</button>`)}
+      ${row("layers", tr("uix.footage"), esc(tr("uix.footn", { n: Number(lib.total || lib.ranch || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB") })), `<a class="btn" href="#/footage/sources" data-kind="open">${esc(tr("uix.footadd"))}</a>`)}
+      ${row("cal", tr("uix.post"), esc(!plan ? "…" : plan.on ? tr("uix.posthour", { h: `${String(plan.hour ?? 9).padStart(2, "0")}:00` }) : tr("uix.postoff")), `<a class="btn" href="#/posting" data-wnjump="auto" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("refresh", tr("uix.startup"), "", st?.other ? `<span class="meta">${esc(tr("ab.startupother"))}</span>` : st?.supported ? `<label class="switch"><input type="checkbox" data-startup ${st.on ? "checked" : ""}><span>${esc(tr(st.on ? "uix.on" : "uix.off"))}</span></label>` : `<span class="meta">${esc(st?.why || "…")}</span>`)}
       ${engineRow(row)}
-      ${row("shield", tr("uix.ai"), esc(tr("uix.aiset", { n: x.ready, m: x.keyCount })), `<a class="btn" href="#/keys/keys">${esc(tr("uix.change"))} ›</a>`)}
-      ${row("wave", tr("uix.cap"), aiView && !aiView.unavailable ? esc(tr("uix.capv", { u: usd(x.spent.total ?? 0), c: usd(x.caps.total ?? 20) })) : "—", `<a class="btn" href="#/keys/caps">${esc(tr("uix.change"))} ›</a>`)}
-      ${row("user", tr("nav.accounts"), esc(tr("uix.netsn", { n: (channelsSpec?.channels || []).filter((c) => !c.off).length })), `<a class="btn" href="#/accounts">${esc(tr("uix.change"))} ›</a>`)}
+      ${row("shield", tr("uix.ai"), esc(tr("uix.aiset", { n: x.ready, m: x.keyCount })), `<a class="btn" href="#/keys/keys" data-kind="open">${esc(tr("uix.change"))}</a>`)}
+      ${row("wave", tr("uix.cap"), aiView && !aiView.unavailable ? esc(tr("uix.capv", { u: usd(x.spent.total ?? 0), c: usd(x.caps.total ?? 20) })) : "—", `<a class="btn" href="#/keys/caps" data-kind="open">${esc(tr("uix.change"))}</a>`)}
+      ${row("user", tr("nav.accounts"), esc(tr("uix.netsn", { n: (channelsSpec?.channels || []).filter((c) => !c.off).length })), `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("uix.change"))}</a>`)}
     </ul></section>`;
 }
 document.addEventListener("click", async (e) => {
@@ -312,11 +312,11 @@ function chromeLinkCard() {
   const state = b.connected ? `<span class="kl-state ok">${ico("check", "sm")}${tr("cl.on")}</span>` : b.pending ? `<span class="kl-state">${tr("cl.wait")}</span>` : `<span class="kl-state todo">${ico("alert", "sm")}${tr("cl.off")}</span>`;
   return `<section class="sheet chromelink"><h2>${ico("link", "sm")} ${tr("cl.title")}</h2>
     <p class="cl-line">${state} ${b.autoConnect ? `<span class="meta">${tr("cl.auto")}</span>` : `<span class="meta">${tr("cl.manual")}</span>`}</p>
-    ${b.autoConnect ? "" : `<div class="row cl-quick"><button type="button" class="primary big" data-clclip="1">${ico("check", "sm")}${tr("cl.clip")}</button><span class="meta">${tr("cl.cliphint")}</span></div>`}
+    ${b.autoConnect ? "" : `<div class="row cl-quick"><button type="button" class="primary big" data-clclip="1" data-kind="do">${ico("check", "sm")}${tr("cl.clip")}</button><span class="meta">${tr("cl.cliphint")}</span></div>`}
     <form class="kl-form" data-clform="1"><label><span class="meta">${tr(b.autoConnect ? "cl.replace" : "cl.paste")}</span><input name="token" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(tr("cl.ph"))}"></label>
-      <button class="primary" type="submit">${ico("check", "sm")}${tr("key.save")}</button>
-      ${b.connected ? "" : `<button type="button" data-chromeconnect="1">${ico("link", "sm")}${tr("acc.chrome.go")}</button>`}
-      ${b.autoConnect ? `<button type="button" class="linkish" data-cloff="1">${tr("key.remove")}</button>` : ""}</form>
+      <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.save")}</button>
+      ${b.connected ? "" : `<button type="button" data-chromeconnect="1" data-kind="bring">${ico("link", "sm")}${tr("acc.chrome.go")}</button>`}
+      ${b.autoConnect ? `<button type="button" class="linkish" data-cloff="1" data-kind="drop">${ico("x", "sm")}${tr("key.remove")}</button>` : ""}</form>
     ${b.error && !b.connected ? `<p class="meta bad">${ico("alert", "sm")} ${esc(b.error)}</p>` : ""}
     ${clRecentHtml(b)}
   </section>`;
@@ -389,7 +389,7 @@ function brandCard() {
         <label><span class="meta">${tr("br.km")}</span><input name="radiusKm" type="number" min="0.1" step="0.1" value="${esc(place?.radiusKm ?? 2)}"></label></fieldset>
       <label class="wide"><span class="meta">${tr("br.banned")}</span><textarea name="banned" rows="3" placeholder="${esc(tr("br.bannedph"))}">${esc((b.rules?.banned || []).join("\n"))}</textarea></label>
       <label class="meta chk"><input type="checkbox" name="noPrices" ${b.rules?.noPrices ? "checked" : ""}> ${tr("br.noprices")}</label>
-      <button class="primary" type="submit">${ico("check", "sm")}${tr("br.save")}</button>
+      <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("br.save")}</button>
       ${brandMsg ? `<p class="${brandMsg.ok ? "okline" : "bad"}">${ico(brandMsg.ok ? "check" : "alert", "sm")} ${esc(brandMsg.key ? tr(brandMsg.key) : brandMsg.text)}</p>` : ""}</form></section>`;
 }
 let brandMsg = null;
@@ -411,7 +411,7 @@ function connectCard() {
   const env = { ...(c.port !== 4317 ? { STUDIO_PORT: String(c.port) } : {}) };
   const json = JSON.stringify({ mcpServers: { lazycow: { command: c.node, args: [c.mcp], ...(Object.keys(env).length ? { env } : {}) } } }, null, 2);
   const cli = `claude mcp add lazycow${c.port !== 4317 ? ` -e STUDIO_PORT=${c.port}` : ""} -- "${c.node}" "${c.mcp}"`;
-  const block = (id, text) => `<div class="codecopy"><pre id="${id}">${esc(text)}</pre><button type="button" data-copy="${id}">${ico("check", "sm")}${tr("cc.copy")}</button></div>`;
+  const block = (id, text) => `<div class="codecopy"><pre id="${id}">${esc(text)}</pre><button type="button" data-copy="${id}" data-kind="send">${ico("check", "sm")}${tr("cc.copy")}</button></div>`;
   return `<section class="sheet" data-anchor="connect"><h2>${ico("link", "sm")} ${tr("cc.h")}</h2>
     <p class="meta">${tr("cc.lead")}</p>
     <p><b>${tr("cc.claude")}</b></p>${block("ccCli", cli)}
@@ -440,8 +440,8 @@ function ytGoogleCard() {
       <dt>${tr("ytg.analytics")}</dt><dd>${yt.connected ? (yt.analytics ? `${ico("check", "sm")} ${tr("ytg.on")}` : tr("ytg.off")) : "–"}</dd>
     </dl>
     <form class="row" data-ytconnect="1"><label><span class="meta">${tr("ytg.which")}</span><input name="hint" type="email" placeholder="name@gmail.com" value="${esc(hint)}" autocomplete="email"></label>
-      <button class="primary" type="submit" ${a.set ? "" : "disabled"}>${ico("link", "sm")}${tr(yt.connected ? "ytg.switch" : "yt.connect")}</button>
-      ${yt.connected ? `<button type="button" data-ytoff="1">${tr("acc.disconnect")}</button>` : ""}</form>
+      <button class="primary" type="submit" ${a.set ? "" : "disabled"} data-kind="bring">${ico("link", "sm")}${tr(yt.connected ? "ytg.switch" : "yt.connect")}</button>
+      ${yt.connected ? `<button type="button" data-ytoff="1" data-kind="drop">${ico("x", "sm")}${tr("acc.disconnect")}</button>` : ""}</form>
     <p class="meta">${tr("ytg.chooser")}</p>
     <details class="ytown" ${a.set ? "" : "open"}><summary><b>${tr("ytg.own")}</b></summary>
       <ol class="idealist"><li>${tr("ytg.s1")} <a href="https://console.cloud.google.com/projectselector2/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">${tr("ytg.open")} ↗</a></li>
@@ -449,9 +449,9 @@ function ytGoogleCard() {
         <li>${tr("ytg.s3")} <a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener">${tr("ytg.open")} ↗</a></li>
         <li>${tr("ytg.s4")}</li></ol>
       <label class="row"><input type="file" accept=".json,application/json" data-ytapp="1"><span class="meta">${tr("ytg.pick")}</span></label>
-      ${a.set && a.source === "file" ? `<button type="button" class="linkish" data-ytforget="1">${tr("ytg.forget")}</button>` : ""}</details>
+      ${a.set && a.source === "file" ? `<button type="button" class="linkish" data-ytforget="1" data-kind="drop">${ico("x", "sm")}${tr("ytg.forget")}</button>` : ""}</details>
     ${a.set ? `<div class="row wrap">${a.source === "studio" ? `<span class="meta">${ico("check", "sm")} ${tr("ytg.fromstudio")}</span>`
-      : `<button type="button" data-ytshare="${a.shared ? "0" : "1"}">${ico("link", "sm")}${tr(a.shared ? "ytg.unshare" : "ytg.share")}</button><span class="meta">${tr(a.shared ? "ytg.sharedon" : "ytg.sharewhy")}</span>`}</div>` : ""}
+      : `<button type="button" data-ytshare="${a.shared ? "0" : "1"}" data-kind="do">${ico("link", "sm")}${tr(a.shared ? "ytg.unshare" : "ytg.share")}</button><span class="meta">${tr(a.shared ? "ytg.sharedon" : "ytg.sharewhy")}</span>`}</div>` : ""}
     ${ytOthersHtml()}
   </section>`;
 }
@@ -460,8 +460,8 @@ function ytOthersHtml() {
   if (ytAccounts == null) { loadYtAccounts(); return ""; }
   const others = ytAccounts.filter((x) => x.id !== "main");
   return `<div class="ytothers"><b>${tr("ytg.others")}</b>
-    ${others.length ? `<ul class="idealist">${others.map((x) => `<li>${esc(acctName(x))} <span class="meta">${esc(x.email || "")}</span> <button type="button" class="acoff" data-ytoffacct="${esc(x.id)}">${ico("x", "sm")}${tr("acc.disconnect")}</button></li>`).join("")}</ul>` : `<p class="meta">${tr("ytg.noothers")}</p>`}
-    <a class="btn" href="/api/youtube/connect?account=new">${ico("plus", "sm")}${tr("vyt.another")}</a></div>`;
+    ${others.length ? `<ul class="idealist">${others.map((x) => `<li>${esc(acctName(x))} <span class="meta">${esc(x.email || "")}</span> <button type="button" class="acoff" data-ytoffacct="${esc(x.id)}" data-kind="drop">${ico("x", "sm")}${tr("acc.disconnect")}</button></li>`).join("")}</ul>` : `<p class="meta">${tr("ytg.noothers")}</p>`}
+    <a class="btn" href="/api/youtube/connect?account=new" data-kind="bring">${ico("plus", "sm")}${tr("vyt.another")}</a></div>`;
 }
 document.addEventListener("submit", (e) => {
   const f = e.target.closest("[data-ytconnect]"); if (!f) return;
@@ -512,8 +512,8 @@ function ownLlmCard() {
       <label><span class="meta">${tr("llm.model")}</span><input name="model" spellcheck="false" autocomplete="off" placeholder="qwen3:8b" value="${esc(cur?.model || "")}"></label>
       <label><span class="meta">${tr("llm.vmodel")}</span><input name="vision_model" spellcheck="false" autocomplete="off" placeholder="qwen3-vl:8b" value="${esc(cur?.visionModel || "")}"></label>
       <label><span class="meta">${tr(cur?.hasKey ? "llm.keykeep" : "llm.key")}</span><input name="api_key" type="password" autocomplete="off" spellcheck="false"></label>
-      <button class="primary" type="submit">${ico("check", "sm")}${tr("llm.save")}</button>
-      ${cur ? `<button type="button" class="linkish" data-llmoff="1">${tr("llm.off")}</button>` : ""}</form>
+      <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("llm.save")}</button>
+      ${cur ? `<button type="button" class="linkish" data-llmoff="1" data-kind="drop">${ico("x", "sm")}${tr("llm.off")}</button>` : ""}</form>
     ${llmMsg ? `<p class="${llmMsg.ok ? "okline" : "bad"}">${ico(llmMsg.ok ? "check" : "alert", "sm")} ${esc(llmMsg.text)}</p>` : ""}
     <p class="meta">${tr("llm.what")} <a href="https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md" target="_blank" rel="noopener">${tr("llm.docs")} ↗</a></p></section>`;
 }
@@ -652,7 +652,7 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
     const g = groups.find((y) => "how:" + y.h === open);
     if (g) detail = mapDetail({ id: "amDetail", kcls: AM_HOW[g.h].cls, icon: AM_HOW[g.h].icon, name: tr(howName(g.h)), sub: tr("am.nets", { n: g.list.length }), status: howStatus(g), fresh: wasShown !== open, closeAttr: 'data-accnode=""',
       facts: [[tr("am.what"), esc(tr(howWhat(g.h)))], [tr("am.which"), `<span class="am-nets">${g.list.map((o) => `<button type="button" class="mp" data-accnode="${esc(o.n)}">${netLogo(chOf(o.n), "sm")}${esc(o.name)}<i class="dot st-${o.status[0]}" aria-hidden="true"></i></button>`).join("")}</span>`]],
-      acts: g.h === "helper" && viaChrome && !chromeOn ? `<button class="primary" data-chromeconnect="1">${ico("link", "sm")}${tr("acc.chrome.go")}</button>` : "" });
+      acts: g.h === "helper" && viaChrome && !chromeOn ? `<button class="primary" data-chromeconnect="1" data-kind="bring">${ico("link", "sm")}${tr("acc.chrome.go")}</button>` : "" });
   } else if (open) {
     const o = all.find((y) => y.n === open);
     // 24 Nov: the node opens the network's settings in place (amcPanel, below), not a read-only strip.
@@ -740,32 +740,32 @@ function amcPanel(o, { viaChrome, chromeOn, how, what, sent, day, fresh }) {
   const st = (k, text) => `<span class="amc-st st-${k}"><i class="dot" aria-hidden="true"></i>${esc(text)}</span>`;
   const row = (k, v, cls = "", forId = "") => `<div class="amc-row ${cls}">${forId ? `<label class="amc-k" for="${forId}">${esc(k)}</label>` : `<span class="amc-k">${esc(k)}</span>`}<div class="amc-v">${v}</div></div>`;
   // 1. The account this project posts as (networks.json "accounts").
-  const acct = `<form class="amc-acct" data-amcacct="${esc(id)}" data-amcnet="${esc(n)}"><input id="amc-acct-${nid}" name="account" value="${esc(amc.draft[n] ?? s.account ?? "")}" placeholder="${esc(tr("acc.acctph"))}" autocomplete="off" spellcheck="false"><button type="submit">${ico("check", "sm")}${esc(tr("amc.save"))}</button></form>`;
+  const acct = `<form class="amc-acct" data-amcacct="${esc(id)}" data-amcnet="${esc(n)}"><input id="amc-acct-${nid}" name="account" value="${esc(amc.draft[n] ?? s.account ?? "")}" placeholder="${esc(tr("acc.acctph"))}" autocomplete="off" spellcheck="false"><button type="submit" data-kind="do">${ico("check", "sm")}${esc(tr("amc.save"))}</button></form>`;
   // 2. On for this project; booked by itself (Plan posts' networks; the networks it can book only).
   const ps = autoView?.settings?.plan, auto = autoView ? (autoView.networks || []).includes(n) : n in AMC_LIMIT;
   const autoOn = ps ? !ps.networks.length || ps.networks.includes(n) : false;
   const ahead = ps ? Math.min(ps.aheadDays ?? 14, n === "tiktok" ? Math.min(AMC_LIMIT.tiktok, ps.tiktokAheadDays ?? 9) : AMC_LIMIT[n] ?? 60) : 0;
   const sw = amc.ask === n
-    ? `<div class="amc-ask" role="group" aria-label="${esc(tr("amc.offask", { n: name }))}"><span>${esc(tr("amc.offask", { n: name }))}</span><button type="button" class="danger" data-amcoff="${esc(n)}">${esc(tr("amc.offyes"))}</button><button type="button" data-amckeep="${esc(n)}">${esc(tr("amc.offno"))}</button></div>`
+    ? `<div class="amc-ask" role="group" aria-label="${esc(tr("amc.offask", { n: name }))}"><span>${esc(tr("amc.offask", { n: name }))}</span><button type="button" class="danger" data-amcoff="${esc(n)}" data-kind="drop">${ico("x", "sm")}${esc(tr("amc.offyes"))}</button><button type="button" data-amckeep="${esc(n)}" data-kind="quiet">${esc(tr("amc.offno"))}</button></div>`
     : `<label class="switch"><input type="checkbox" data-amcon="${esc(n)}" checked><span>${esc(tr("acc.use"))}</span></label>`
       + (auto ? `<label class="switch"><input type="checkbox" data-amcauto="${esc(n)}" ${autoOn ? "checked" : ""} ${ps ? "" : "disabled"}><span>${esc(tr("amc.auto"))}</span></label>${ps ? `<span class="meta">${esc(ps.on ? (autoOn ? tr("amc.ahead", { d: ahead }) : "") : tr("amc.planoff"))}</span>` : ""}` : "");
   // 3. The one sign-in step, the way its card does it.
   const ends = c?.until ? `<span class="meta">${esc(tr("am.ends", { d: day(c.until) }))}</span>` : "";
   let sign;
   if (x.how === "hand") sign = `<span class="meta">${esc(tr("amc.nosign"))}</span>`;
-  else if (x.how === "studio" && n === "youtube") sign = yt.connected ? st("ok", tr("amc.as", { a: x.who || "YouTube" })) : `<a class="btn primary" href="/api/youtube/connect">${ico("play", "sm")}${esc(tr("yt.connect"))}</a>`;
+  else if (x.how === "studio" && n === "youtube") sign = yt.connected ? st("ok", tr("amc.as", { a: x.who || "YouTube" })) : `<a class="btn primary" href="/api/youtube/connect" data-kind="bring">${ico("play", "sm")}${esc(tr("yt.connect"))}</a>`;
   else if (x.how === "studio" && c) {
     const good = c.connected && !c.error && !x.expiring, one = c.signin && (n === "bluesky" || c.signin.ready);
     sign = (good ? st("ok", c.account ? tr("amc.as", { a: c.account }) : tr("amc.connected")) : st(o.status[0], o.status[1])) + ends
-      + (one ? `<form class="signform amc-inl" data-signin="${esc(n)}"><input type="hidden" name="handle" value="${esc((c.account || "").replace(/^@/, ""))}"><button type="submit" class="${good ? "" : "primary"}">${ico("link", "sm")}${esc(tr(good ? "amc.again" : n === "bluesky" ? "acc.bsky.signin" : "acc.fb.connect"))}</button></form>`
-        : good ? "" : `<button type="button" class="primary" data-accjump="${esc(n)}">${ico("alert", "sm")}${esc(tr("acc.r.setup"))}</button>`);
+      + (one ? `<form class="signform amc-inl" data-signin="${esc(n)}"><input type="hidden" name="handle" value="${esc((c.account || "").replace(/^@/, ""))}"><button type="submit" class="${good ? "" : "primary"}" data-kind="bring">${ico("link", "sm")}${esc(tr(good ? "amc.again" : n === "bluesky" ? "acc.bsky.signin" : "acc.fb.connect"))}</button></form>`
+        : good ? "" : `<button type="button" class="primary" data-accjump="${esc(n)}" data-kind="open">${ico("alert", "sm")}${esc(tr("acc.r.setup"))}</button>`);
   } else if (x.how === "studio") sign = st(o.status[0], o.status[1]);
-  else if (viaChrome && !chromeOn) sign = st("warn", tr("am.unlinked")) + `<button type="button" class="primary" data-chromeconnect="1">${ico("link", "sm")}${esc(tr("acc.chrome.go"))}</button>`;
+  else if (viaChrome && !chromeOn) sign = st("warn", tr("am.unlinked")) + `<button type="button" class="primary" data-chromeconnect="1" data-kind="bring">${ico("link", "sm")}${esc(tr("acc.chrome.go"))}</button>`;
   else {
     const ready = x.group === "ready";
     sign = (ready ? st("ok", x.said ? tr("amc.said", { d: day(x.said) }) : tr("amc.signed")) : st("warn", tr(x.unknown ? "amc.cantell" : "amc.notsigned")))
-      + `<button type="button" class="${ready ? "" : "primary"}" data-helpsign="${esc(n)}">${ico("link", "sm")}${esc(tr(viaChrome ? "acc.chrome.open" : "acc.help.signin", { n: name }))}</button>`
-      + (x.unknown && !ready ? `<button type="button" data-saidsigned="${esc(n)}">${ico("check", "sm")}${esc(tr("acc.saidsigned"))}</button>` : "");
+      + `<button type="button" class="${ready ? "" : "primary"}" data-helpsign="${esc(n)}" data-kind="bring">${ico("link", "sm")}${esc(tr(viaChrome ? "acc.chrome.open" : "acc.help.signin", { n: name }))}</button>`
+      + (x.unknown && !ready ? `<button type="button" data-saidsigned="${esc(n)}" data-kind="do">${ico("check", "sm")}${esc(tr("acc.saidsigned"))}</button>` : "");
   }
   // 4. Posting times, as the planner books them.
   const h = amcHours(n), tz = audTz() === "Asia/Tokyo" ? " JST" : "";
@@ -783,13 +783,13 @@ function amcPanel(o, { viaChrome, chromeOn, how, what, sent, day, fresh }) {
     if (R?.busy) v = `<span class="amc-prog" role="status">${ico("refresh", "sm")}${esc(tr("amc.trying", { l: R.label || "" }))}</span>`;
     else {
       const why = viaChrome && !chromeOn ? tr("amc.trychrome") : x.group !== "ready" ? tr("amc.trysign") : !reel ? tr("amc.trynone", { n: name }) : !at ? tr("amc.trynone", { n: name }) : "";
-      v = `<button type="button" data-amctry="${esc(n)}" ${why ? "disabled" : ""} aria-describedby="amc-try-${nid}">${ico("eye", "sm")}${esc(tr("amc.trybtn"))}</button>
+      v = `<button type="button" data-amctry="${esc(n)}" ${why ? "disabled" : ""} aria-describedby="amc-try-${nid}" data-kind="open">${ico("eye", "sm")}${esc(tr("amc.trybtn"))}</button>
         <span class="meta" id="amc-try-${nid}">${esc(why || tr("amc.trywhat", { s: reelName(reel.slug), t: whenText(at) }))}</span>`
         + (R?.msg ? `<span class="amc-out ${R.ok ? "okline" : "bad"}" role="status">${ico(R.ok ? "check" : "alert", "sm")} ${esc(tr(R.ok ? "amc.tryok" : "amc.tryfail", { m: R.msg }))}</span>` : "");
     }
     tryRow = row(tr("amc.tryh"), v, "amc-try");
   }
-  const jump = `<button type="button" class="${x.group === "ready" ? "" : "primary"}" data-accjump="${esc(n)}">${ico(x.group === "ready" ? "chev-r" : "alert", "sm")}${esc(tr(x.group === "ready" ? "am.card" : "am.dostep"))}</button><a class="btn" href="#/posting/schedule/${encodeURIComponent(n)}">${ico("cal", "sm")}${esc(tr("am.posts"))}</a>`;
+  const jump = `<button type="button" class="${x.group === "ready" ? "" : "primary"}" data-accjump="${esc(n)}" data-kind="open">${ico(x.group === "ready" ? "chev-r" : "alert", "sm")}${esc(tr(x.group === "ready" ? "am.card" : "am.dostep"))}</button><a class="btn" href="#/posting/schedule/${encodeURIComponent(n)}" data-kind="open">${ico("cal", "sm")}${esc(tr("am.posts"))}</a>`;
   return `<section class="sn-detail amc ${AM_HOW[x.how].cls} ${fresh ? "in" : ""}" id="amDetail" aria-label="${esc(tr("amc.label", { n: name }))}" tabindex="-1">
     <div class="sn-head"><span class="sn-ico logo" aria-hidden="true">${netLogo(chOf(n))}</span><div><b>${esc(name)}</b><span class="meta" title="${esc(tr(what))}">${esc(tr(how))} · ${st(o.status[0], o.status[1])}</span></div>
       <span class="grow"></span><span class="amc-hacts">${jump}</span><button type="button" class="icon" data-accnode="" aria-label="${esc(tr("src.close"))}" title="${esc(tr("src.close"))}">${ico("x", "sm")}</button></div>
@@ -911,7 +911,7 @@ function netCheckHtml(once = [], inUse = []) {
   if ((ncView === null || ncKey !== inUse.join(",")) && !ncBusy) runNetCheck();
   const V = ncView;
   const head = (state, say) => `<div class="nchead"><h2>${ico(state === "ok" ? "check" : "alert", "sm")}${tr("nc.h")}</h2><span class="meta">${say}</span><span class="grow"></span>
-    <button class="linkish" data-netcheck="1" ${ncBusy ? "disabled" : ""}>${ico(ncBusy ? "hourglass" : "refresh", "sm")}${tr(ncBusy ? "nc.checking" : "nc.again")}</button></div>`;
+    <button class="linkish" data-netcheck="1" ${ncBusy ? "disabled" : ""} data-kind="bring">${ico(ncBusy ? "hourglass" : "refresh", "sm")}${tr(ncBusy ? "nc.checking" : "nc.again")}</button></div>`;
   if (!V) return `<section class="netcheck">${head("ok", tr("nc.checking"))}</section>`;
   if (V.error) return `<section class="netcheck warn">${head("warn", esc(V.error))}</section>`;
   const nets = V.networks || [];
@@ -955,25 +955,25 @@ function drawAccounts() {
         <label><span class="meta">${tr("acc.fb.appid")}</span><input name="app_id" inputmode="numeric" autocomplete="off" spellcheck="false" required placeholder="${esc(c.signin.fields?.[0]?.placeholder || "")}" value="${esc(signDraft[id] || "")}"></label>
         <label><span class="meta">${tr("acc.fb.secret")}</span><input name="app_secret" type="password" autocomplete="off" spellcheck="false" required></label>
         ${errBox(signErr[id + ":setup"])}
-        <div class="row acclinks"><button class="primary" type="submit">${ico("check", "sm")}${tr("acc.fb.save")}</button><a class="btn" href="${escUrl(c.signin.link || "https://developers.facebook.com/apps/")}" target="_blank" rel="noopener">${ico("link", "sm")}${tr("acc.fb.open")} ↗</a></div>
+        <div class="row acclinks"><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("acc.fb.save")}</button><a class="btn" href="${escUrl(c.signin.link || "https://developers.facebook.com/apps/")}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${tr("acc.fb.open")} ↗</a></div>
         <p class="meta">${tr("acc.fb.blocked", { u: esc(c.signin.redirect || "") })}</p></form>`;
   const oneClick = (id, c) => {
     if (!c.signin) return "";
     if (id === "bluesky") return `<form class="accform signform" data-signin="bluesky">
         <label><span class="meta">${tr("acc.bsky.handle")}</span><input name="handle" autocomplete="username" spellcheck="false" placeholder="name.bsky.social" value="${esc(signDraft[id] ?? (c.account || "").replace(/^@/, ""))}"></label>
         ${errBox(signErr[id])}
-        <button class="primary big" type="submit">${ico("link", "sm")}${tr("acc.bsky.signin")}</button><p class="meta">${tr("acc.bsky.note")}</p></form>`;
+        <button class="primary big" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.bsky.signin")}</button><p class="meta">${tr("acc.bsky.note")}</p></form>`;
     if (!c.signin.ready) return `<div class="fbsetup"><b>${tr("acc.fb.setup")}</b><p class="meta">${tr("acc.fb.setupnote")}</p>${fbSetup(id, c)}</div>`;
     return `<form class="accform signform" data-signin="${esc(id)}">${errBox(signErr[id])}
-        <button class="primary big" type="submit">${ico("link", "sm")}${tr("acc.fb.connect")}</button><p class="meta">${tr("acc.fb.note")}</p></form>
+        <button class="primary big" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.fb.connect")}</button><p class="meta">${tr("acc.fb.note")}</p></form>
       <details class="accother" ${signErr[id + ":setup"] ? "open" : ""}><summary class="meta">${tr("acc.fb.change")}</summary>${fbSetup(id, c)}</details>`;
   };
   /* The other way (keys pasted by hand) stays, folded away: an app password never runs out. */
   const manual = (id, c) => `<p class="meta">${esc(c.how || "")}</p>
-      ${(c.links || []).length ? `<div class="row acclinks">${c.links.map((l) => `<a class="btn" href="${escUrl(l.url)}" target="_blank" rel="noopener">${ico("link", "sm")}${esc(l.label)} ↗</a>`).join("")}</div>` : ""}
+      ${(c.links || []).length ? `<div class="row acclinks">${c.links.map((l) => `<a class="btn" href="${escUrl(l.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(l.label)} ↗</a>`).join("")}</div>` : ""}
       <form class="accform" data-accform="${esc(id)}">${(c.fields || []).map((f) => `<label><span class="meta">${esc(f.label)}</span><input name="${esc(f.key)}" type="${f.secret ? "password" : "text"}" autocomplete="off" spellcheck="false" placeholder="${esc(f.key === "handle" && c.account ? c.account.replace(/^@/, "") : f.placeholder || "")}" value="${esc(accDraft[id]?.[f.key] ?? (f.key === "handle" ? (c.account || "").replace(/^@/, "") : ""))}" ${f.optional ? "" : "required"}></label>`).join("")}
         ${errBox(accErr[id])}
-        <button class="primary" type="submit">${ico("link", "sm")}${tr("acc.connect")}</button></form>`;
+        <button class="primary" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.connect")}</button></form>`;
   const until = (c) => c.until ? `<p class="meta">${tr("acc.until", { d: esc(new Date(c.until).toLocaleDateString(lang === "ja" ? "ja-JP" : undefined, { month: "short", day: "numeric" })) })}</p>`
     : c.fallback ? `<p class="meta">${ico("check", "sm")} ${tr("acc.bsky.kept")}</p>` : "";
   /* Each network the project uses lands in one of three groups, by what the person has to do:
@@ -1030,11 +1030,11 @@ function drawAccounts() {
     const igs = connections["instagram-story"], storyBad = n === "facebook" && igs && !igs.connected;
     const igr = n === "instagram" && c?.connected;  // Instagram reels sent through the Facebook connection (instagram_reel.py)
     const line = igr ? tr("igr.line") : n === "facebook" && igs?.connected ? tr("acc.fbline") : x.how === "studio" ? tr(n === "youtube" || c?.canSchedule ? "acc.canhold" : "acc.studiosends") : x.how === "helper" ? tr(viaChrome ? (SCHED_NETS.includes(n) ? "acc.chrome.sched" : "acc.chrome.fill") : "acc.help.ready") : tr("acc.hand.ready");
-    const off = igr ? `<p class="meta">${ico("info", "sm")} ${tr("igr.via")}</p>` : c?.connected ? `<button type="button" class="acoff" data-accoff="${esc(n)}">${ico("x", "sm")}${tr("acc.disconnect")}</button>`  /* BL-067: a real button, not a link */ : x.how === "helper" && !viaChrome ? `<button class="linkish" data-helpsign="${esc(n)}">${tr("acc.help.again")}</button>` : "";
+    const off = igr ? `<p class="meta">${ico("info", "sm")} ${tr("igr.via")}</p>` : c?.connected ? `<button type="button" class="acoff" data-accoff="${esc(n)}" data-kind="drop">${ico("x", "sm")}${tr("acc.disconnect")}</button>`  /* BL-067: a real button, not a link */ : x.how === "helper" && !viaChrome ? `<button class="linkish" data-helpsign="${esc(n)}">${tr("acc.help.again")}</button>` : "";
     return `<article class="acard ready" id="acc-${esc(n)}" style="--nc:${CH_STYLE[n]?.bg || CH_STYLE[chOf(n)]?.bg || "var(--accent)"}">${headOf(n, x)}
       <p class="meta acline" title="${esc(line)}">${line}</p>
       ${igr ? igTrialHtml(c, s) : ""}
-      ${storyBad ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("acc.igs.off", { why: esc(igs.error || "") })}</p>${c?.signin?.ready ? `<form class="accform signform" data-signin="facebook"><button class="primary" type="submit">${ico("link", "sm")}${tr("acc.igs.again")}</button></form>` : ""}` : ""}
+      ${storyBad ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("acc.igs.off", { why: esc(igs.error || "") })}</p>${c?.signin?.ready ? `<form class="accform signform" data-signin="facebook"><button class="primary" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.igs.again")}</button></form>` : ""}` : ""}
       ${s.blocker ? `<p class="meta bad">${ico("alert", "sm")} ${esc(s.blocker)}</p>` : ""}
       ${n === "facebook" && c?.appMode?.mode === "development" ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("acc.fb.dev", { a: esc(c.appMode.name) })} <a href="${escUrl(c.appMode.publish)}" target="_blank" rel="noopener">${tr("acc.fb.publish")}</a></p>` : ""}
       <details class="acmore"><summary class="meta"><span class="acdots" aria-hidden="true">⋯</span>${tr("acc.more")}</summary><div class="acmore-b">
@@ -1044,10 +1044,10 @@ function drawAccounts() {
   const rowOf = (n) => { const x = st[n], c = connections[n], name = NET_NAME[n] || n;
     const open = accOpen.has(n) || !!accErr[n] || !!signErr[n] || !!signErr[n + ":setup"];
     const d = c?.until ? new Date(c.until).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { month: "short", day: "numeric" }) : "";
-    const toggle = (label, primary) => `<button type="button" class="${primary ? "primary" : "linkish"}" data-accopen="${esc(n)}" aria-expanded="${open}" aria-controls="accp-${esc(n)}">${primary ? ico("link", "sm") : ""}${open ? tr("acc.r.close") : label}</button>`;
-    const signLink = (label, primary) => `<form class="signform acr-form" data-signin="${esc(n)}"><input type="hidden" name="handle" value="${esc((c?.account || "").replace(/^@/, ""))}"><button type="submit" class="${primary ? "primary" : "linkish"}">${primary ? ico("link", "sm") : ""}${label}</button></form>`;
+    const toggle = (label, primary) => `<button type="button" class="${primary ? "primary" : "linkish"}" data-accopen="${esc(n)}" aria-expanded="${open}" aria-controls="accp-${esc(n)}" data-kind="bring">${primary ? ico("link", "sm") : ""}${open ? tr("acc.r.close") : label}</button>`;
+    const signLink = (label, primary) => `<form class="signform acr-form" data-signin="${esc(n)}"><input type="hidden" name="handle" value="${esc((c?.account || "").replace(/^@/, ""))}"><button type="submit" class="${primary ? "primary" : "linkish"}" data-kind="bring">${primary ? ico("link", "sm") : ""}${label}</button></form>`;
     let line = "", acts = "", panel = "";
-    if (x.act === "yt") { line = tr("acc.yt.why"); acts = `<a class="btn primary" href="/api/youtube/connect">${ico("play", "sm")}${tr("yt.connect")}</a>`; }
+    if (x.act === "yt") { line = tr("acc.yt.why"); acts = `<a class="btn primary" href="/api/youtube/connect" data-kind="bring">${ico("play", "sm")}${tr("yt.connect")}</a>`; }
     else if (x.act === "connect" && c && x.expiring) {
       const k = n === "bluesky" ? bskyAfter(c) : 0, a = c.account || name;
       line = esc(tr(k ? "acc.r.expiring" : "acc.r.expiring0", { a, d, k, n: name }));
@@ -1061,10 +1061,10 @@ function drawAccounts() {
     } else if (x.act === "helper" && viaChrome && !chromeOn) line = tr("acc.chrome.card");
     else if (x.act === "helper" && viaChrome) {
       line = tr(x.unknown ? "acc.chrome.unknown" : "acc.chrome.signin", { n: esc(name) });
-      acts = `<button class="primary" data-helpsign="${esc(n)}">${ico("link", "sm")}${tr("acc.chrome.open", { n: esc(name) })}</button>${x.unknown ? `<button data-saidsigned="${esc(n)}">${ico("check", "sm")}${tr("acc.saidsigned")}</button>` : ""}`;
+      acts = `<button class="primary" data-helpsign="${esc(n)}" data-kind="bring">${ico("link", "sm")}${tr("acc.chrome.open", { n: esc(name) })}</button>${x.unknown ? `<button data-saidsigned="${esc(n)}" data-kind="do">${ico("check", "sm")}${tr("acc.saidsigned")}</button>` : ""}`;
     } else if (x.act === "helper") {
       line = n === "threads" ? tr("acc.threads.q") : "";
-      acts = `<button class="primary" data-helpsign="${esc(n)}">${ico("link", "sm")}${tr("acc.help.signin", { n: esc(name) })}</button>`;
+      acts = `<button class="primary" data-helpsign="${esc(n)}" data-kind="bring">${ico("link", "sm")}${tr("acc.help.signin", { n: esc(name) })}</button>`;
       if (n === "threads") { acts += toggle(tr("acc.r.how"), false); panel = `<p class="meta">${tr("acc.threads.tip")}</p>`; }
     } else line = tr("acc.hand.why");
     const acct = x.who || c?.account || chanOf(n)?.account || "";
@@ -1105,8 +1105,8 @@ function drawAccounts() {
       ${helperTodo.length && helperView?.browser?.mode === "extension" && helperView.browser.connected && !helperView.browser.pending && !waitChrome.length
         // Connected: a status line, not a box among the steps (it has nothing to press).
         ? `<p class="meta chromeok">${ico("link", "sm")} <b>${tr("acc.chrome.on")}</b>${helperView.browser.note && !/^connected to your chrome\.?$/i.test(String(helperView.browser.note).trim()) ? ` · ${esc(helperView.browser.note)}` : ""}</p>`
-        : helperTodo.length && helperView?.browser?.mode === "extension" ? `<div class="helpnote">${ico("link", "sm")}<div><b>${tr(helperView.browser.connected ? "acc.chrome.on" : "acc.chrome.title")}</b><p class="meta">${esc(helperView.browser.pending?.message || (helperView.browser.connected ? helperView.browser.note : "") || helperView.browser.error || tr("acc.chrome.why"))}</p>${waitChrome.length ? `<ul class="waitnets">${waitChrome.map((n) => `<li>${netLogo(n, 18)}${esc(NET_NAME[n] || n)}</li>`).join("")}</ul>` : ""}${helperView.browser.autoConnect ? "" : `<p class="meta"><a href="#/keys/chrome">${tr("cl.nudge")}</a></p>`}</div>${helperView.browser.connected ? "" : `<button class="primary" data-chromeconnect="1">${ico("link", "sm")}${tr(helperView.browser.pending ? "acc.chrome.again" : "acc.chrome.go")}</button>`}</div>`
-        : helperTodo.length ? `<div class="helpnote">${ico("info", "sm")}<div><b>${tr("acc.help.title")}</b><p class="meta">${tr("acc.help.group")}</p></div>${helperTodo.length > 1 ? `<button class="primary" data-helpsign="*">${ico("link", "sm")}${tr("acc.help.all", { k: helperTodo.length })}</button>` : ""}</div>` : ""}
+        : helperTodo.length && helperView?.browser?.mode === "extension" ? `<div class="helpnote">${ico("link", "sm")}<div><b>${tr(helperView.browser.connected ? "acc.chrome.on" : "acc.chrome.title")}</b><p class="meta">${esc(helperView.browser.pending?.message || (helperView.browser.connected ? helperView.browser.note : "") || helperView.browser.error || tr("acc.chrome.why"))}</p>${waitChrome.length ? `<ul class="waitnets">${waitChrome.map((n) => `<li>${netLogo(n, 18)}${esc(NET_NAME[n] || n)}</li>`).join("")}</ul>` : ""}${helperView.browser.autoConnect ? "" : `<p class="meta"><a href="#/keys/chrome">${tr("cl.nudge")}</a></p>`}</div>${helperView.browser.connected ? "" : `<button class="primary" data-chromeconnect="1" data-kind="bring">${ico("link", "sm")}${tr(helperView.browser.pending ? "acc.chrome.again" : "acc.chrome.go")}</button>`}</div>`
+        : helperTodo.length ? `<div class="helpnote">${ico("info", "sm")}<div><b>${tr("acc.help.title")}</b><p class="meta">${tr("acc.help.group")}</p></div>${helperTodo.length > 1 ? `<button class="primary" data-helpsign="*" data-kind="bring">${ico("link", "sm")}${tr("acc.help.all", { k: helperTodo.length })}</button>` : ""}</div>` : ""}
       ${todoCards.length ? `<ul class="acrows">${todoCards.map(rowOf).join("")}</ul>` : ""}</section>` : ""}
     ${ready.length ? `<details class="accsec accfold acc-readyfold" ${todo.length ? "" : "open"}><summary><h2>${ico("check", "sm")}${tr("acc.g.ready")}<span class="count">${ready.length}</span></h2><span class="acc-readylogos" aria-hidden="true">${ready.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary><p class="meta">${tr("acc.g.readynote")}</p><div class="agrid acready">${ready.map(card).join("")}</div></details>`: ""}
     ${offCommon.length ? `<details class="accsec accfold"><summary><h2>${ico("eye", "sm")}${tr("acc.g.off")}<span class="count">${offCommon.length}</span></h2></summary><p class="meta">${tr("acc.g.offnote")}</p><ul class="offlist">${offRows}</ul></details>` : ""}

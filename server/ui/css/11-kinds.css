@@ -1,0 +1,99 @@
+  /* ---------- Button kinds (docs/button-kinds.md; owner, 7 Dec 2026: "add proper color or graphics or animations to each
+     button to differentiate for easier readability"). data-kind says what a button does; .primary, a framed button and
+     .linkbtn / .linkish stay the three strengths.
+       do    saves or confirms            ink      make  the studio makes a film    fireweed
+       send  goes out of the studio       lake     ai    an AI service answers      lupin
+       bring comes into the studio        spring   drop  removes or stops           the one red (--bad)
+       open  only takes you there: no block, an arrow      quiet  the way out: no block, no arrow
+     A button that does something leads with a mode block, like the status bar's: its own svg.i, square, full height.
+     Dark blocks go out or change something; bright ones bring something in. No hue here is a state, a video type or a
+     track colour (test/button-kinds.test.mjs measures it). Labels stay ink, so every label reads the same.
+     :is([data-kind], #_) gives these rules an id's weight: the older passes colour buttons from many places. ---------- */
+  [data-kind] { --k: transparent; --k-on: var(--ink); --k-edge: var(--edge); --k-fill: var(--k); --k-type: var(--k-on); --k-w: 28px; }
+  [data-kind="do"] { --k: light-dark(#1d1e19, #ecebdf); --k-on: light-dark(#ffffff, #10130c); --k-edge: var(--k); }
+  [data-kind="make"] { --k: light-dark(#b51c79, #e85fb4); --k-on: light-dark(#ffffff, #10130c); --k-edge: var(--k); }
+  [data-kind="send"] { --k: light-dark(#0d6277, #2a96a3); --k-on: light-dark(#ffffff, #10130c); --k-edge: var(--k); }
+  [data-kind="ai"] { --k: light-dark(#b9a6fb, #b9a6fb); --k-on: light-dark(#10130c, #10130c); --k-edge: light-dark(#6547c9, #b9a6fb); }
+  [data-kind="bring"] { --k: light-dark(#55dfe6, #55dfe6); --k-on: light-dark(#10130c, #10130c); --k-edge: light-dark(#00727a, #55dfe6); }
+  [data-kind="drop"] { --k: light-dark(#b3261e, #ff8070); --k-on: light-dark(#ffffff, #10130c); --k-edge: var(--k); }
+  [data-kind="open"] { --k-edge: var(--ink); --k-fill: light-dark(#1d1e19, #ecebdf); --k-type: light-dark(#ffffff, #10130c); }
+  [data-kind="quiet"] { --k-fill: light-dark(#4f5649, #b9b8aa); --k-type: light-dark(#ffffff, #10130c); }
+  /* The black frame is dark in both themes; the 90s windows are light in both. */
+  :is(header, .newspanel, .probpanel.dark) [data-kind] { color-scheme: dark; --ink: var(--t-fg); }
+  :is(#wz, .popwin, .w9win, .w9about, .sysmon) [data-kind] { color-scheme: light; }
+
+  :where([data-kind]) { position: relative; }
+  .codecopy [data-kind] { position: absolute; }
+  @media (max-width: 640px) { .codecopy [data-kind] { position: relative; } }
+
+  /* Second strength: a framed word on a wash of its hue. */
+  :is([data-kind], #_):not(.linkbtn, .linkish, .aip-link, .icon, .icon-only) { border: 1px solid var(--k-edge); color: var(--ink);
+    background: color-mix(in srgb, var(--k) 9%, transparent); }
+  :is([data-kind="quiet"], #_):not(.primary, .linkbtn, .linkish, .icon, .icon-only) { color: var(--mute); }
+  :is([data-kind], #_):not(.primary, .linkbtn, .linkish, .aip-link):hover:not(:disabled) { background: color-mix(in srgb, var(--k-edge) 16%, transparent); border-color: var(--k-edge); color: var(--ink); }
+  /* First strength: filled, one per area, the block inverted. */
+  :is([data-kind], #_).primary:not(.linkbtn, .linkish) { background: var(--k-fill); border-color: var(--k-fill); color: var(--k-type); }
+  :is([data-kind], #_).primary:hover:not(:disabled) { background: color-mix(in srgb, var(--k-fill) 86%, var(--k-type)); border-color: var(--k-edge); color: var(--k-type); }
+  :is([data-kind="ai"], [data-kind="bring"], #_).primary { border-color: var(--k-edge); }
+
+  /* The block. */
+  :is([data-kind], #_):not([data-kind="open"], [data-kind="quiet"], .linkbtn, .linkish, .aip-link, .icon, .icon-only):has(> svg.i:first-child) { padding-left: calc(var(--k-w) + 8px); }
+  :is([data-kind], #_):not([data-kind="open"], [data-kind="quiet"], .linkbtn, .linkish, .aip-link, .icon, .icon-only) > svg.i:first-child {
+    display: block; position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--k-w); height: 100%; padding: 0 calc(var(--k-w) / 2 - 7px); margin: 0;
+    background: var(--k); color: var(--k-on); border-right: 1px solid var(--k-edge); stroke-width: 2.4; opacity: 1; }
+  :is([data-kind], #_).primary:not([data-kind="open"], [data-kind="quiet"], .icon) > svg.i:first-child { background: var(--k-on); color: var(--k-fill); border-right-color: var(--k-on); }
+  [data-kind]:is(.mini, .sm) { --k-w: 22px; }
+  [data-kind].big { --k-w: 40px; }
+  /* Third strength: a small block and underlined words. */
+  :is([data-kind], #_):is(.linkbtn, .linkish, .aip-link) { color: var(--ink); gap: 6px; }
+  :is([data-kind], #_):is(.linkbtn, .linkish, .aip-link):not([data-kind="open"], [data-kind="quiet"]) > svg.i:first-child { box-sizing: border-box; width: 18px; height: 18px; padding: 2px; background: var(--k); color: var(--k-on); border: 1px solid var(--k-edge); }
+  :is([data-kind], #_):is(.icon, .icon-only) { color: var(--k-edge); }
+  /* Going somewhere: an arrow after the words. "↗" in a label already says it leaves the studio. */
+  :is([data-kind], #_)::after { content: none; }
+  :is([data-kind="open"], #_):not([target], .linkbtn, .linkish, .mini, .go, .icon)::after { content: "›" / ""; display: inline-block; color: inherit; font-weight: 700; margin-left: 2px; }
+  :is([data-kind="open"], #_).primary:not([target])::after { content: "→" / ""; }
+  :is([data-kind="open"], #_) > svg.i { color: inherit; }
+  :is([data-kind="quiet"], #_):not(.mini, .icon) > svg.i { display: none; }
+
+  /* Beside the picture (the editor, Review, a reel's card) nothing large is coloured: the main button is ink and only its
+     small block carries the hue, so it cannot tint how the film looks. */
+  .app:not(.at-home) [data-kind], :is(.rvacts, .rcard, .verside, .lb-card, .pv-stage) [data-kind] { --k-fill: light-dark(#1d1e19, #ecebdf); --k-type: light-dark(#ffffff, #10130c); }
+  :is(.app:not(.at-home) :is([data-kind], #_), :is(.rvacts, .rcard, .verside, .lb-card, .pv-stage) :is([data-kind], #_)):not(.primary, .linkbtn, .linkish, :hover) { background: transparent; }
+  :is(.app:not(.at-home) :is([data-kind], #_), :is(.rvacts, .rcard, .verside, .lb-card, .pv-stage) :is([data-kind], #_)).primary:not([data-kind="open"], [data-kind="quiet"], [data-kind="do"]) > svg.i:first-child { background: var(--k); color: var(--k-on); border-right-color: var(--k-edge); }
+  .rcard .card-acts .go.review[data-kind] { background: var(--k-fill); color: var(--k-type); border-color: var(--k-fill); }
+  .rcard .card-acts .go.review[data-kind] svg { color: inherit; }
+  header #approve.primary[data-kind] { background: var(--k-fill); color: var(--k-type); border-color: var(--k-fill) !important; }
+  header :is(#reject, #consent)[data-kind] { border-color: var(--k-edge); }
+
+  /* Pressed on, off, and unavailable. */
+  :is([data-kind], #_).on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  :is([data-kind], #_):disabled { --k: var(--panel3); --k-on: var(--mute); --k-edge: var(--edge); --k-fill: var(--panel3); --k-type: var(--mute); opacity: .7; }
+
+  @media (pointer: coarse) {
+    :is([data-kind], #_):not(.linkbtn, .linkish, .aip-link) { min-height: 44px; }
+    :is([data-kind], #_):is(.icon, .icon-only) { min-width: 44px; }
+    :is([data-kind], #_):is(.linkbtn, .linkish, .aip-link) { min-height: 44px; }
+  }
+  /* A phone's reel card shows its small actions as one glyph each. */
+  @media (max-width: 640px) {
+    .reels .rcard .card-acts :is([data-kind], #_).mini { padding: 0; width: 44px; min-height: 44px; }
+    .reels .rcard .card-acts :is([data-kind], #_).mini:not([data-kind="open"], [data-kind="quiet"]) > svg.i:first-child { width: 100%; height: 100%; padding: 0 13px; border: 0; }
+    .reels .rcard .card-acts :is([data-kind], #_).go { min-height: 44px; }
+  }
+
+  /* One short move per press (31-kinds.js adds .kp and takes it off). Transforms only; off with mo-calm. */
+  html:not(.mo-calm) [data-kind].kp > svg.i:first-child { animation: 200ms ease-out kp-do; }
+  html:not(.mo-calm) [data-kind="make"].kp > svg.i:first-child { animation-name: kp-make; transform-origin: 0 100%; }
+  html:not(.mo-calm) [data-kind="send"].kp > svg.i:first-child { animation-name: kp-send; }
+  html:not(.mo-calm) [data-kind="ai"].kp > svg.i:first-child { animation-name: kp-ai; }
+  html:not(.mo-calm) [data-kind="bring"].kp > svg.i:first-child { animation-name: kp-bring; }
+  html:not(.mo-calm) [data-kind="drop"].kp > svg.i:first-child { animation-name: kp-drop; }
+  html:not(.mo-calm) [data-kind="open"].kp > svg.i:first-child { animation: none; }
+  html:not(.mo-calm) [data-kind="open"].kp::after { animation: 160ms ease-out kp-open; }
+  @keyframes kp-do { 40% { transform: scale(.72); } 75% { transform: scale(1.08); } }          /* a stamp */
+  @keyframes kp-make { 35% { transform: rotate(-16deg); } 70% { transform: rotate(3deg); } }   /* the clapper claps */
+  @keyframes kp-send { 55% { transform: translate(5px, -5px); } }                              /* out */
+  @keyframes kp-ai { 50% { transform: scaleX(.1); } }                                          /* a card turns over */
+  @keyframes kp-bring { 0% { transform: translateY(-9px); } 70% { transform: translateY(2px); } }  /* drops in */
+  @keyframes kp-drop { 25% { transform: translateX(-3px); } 55% { transform: translateX(3px); } 80% { transform: translateX(-1px); } }
+  @keyframes kp-open { 50% { transform: translateX(4px); } }

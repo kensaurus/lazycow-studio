@@ -157,7 +157,7 @@ function offerDraft() {
   if (!d || d.edit === saved) return;
   if (d.base !== saved) { clearDraft(reel.slug); return; }  // the reel was re-rendered since: the draft no longer applies
   sys.say("draft", "warn", tr("draft.found", { t: new Date(d.at).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit", month: "short", day: "numeric" }) }),
-    `<button class="primary" data-draft="restore">${tr("draft.restore")}</button><button data-draft="drop">${tr("draft.drop")}</button>`);
+    `<button class="primary" data-draft="restore" data-kind="do">${ico("check", "sm")}${tr("draft.restore")}</button><button data-draft="drop" data-kind="drop">${ico("x", "sm")}${tr("draft.drop")}</button>`);
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-draft]"); if (!b || !reel) return;
@@ -337,7 +337,7 @@ function renderAiTab() {
   if (aiTab.slug !== reel.slug) aiTab = { slug: reel.slug, tools: new Set(["music"]), est: null, busy: false, err: "", into: "" };
   if (aiView === null) { aiView = undefined; api("/api/ai").then((a) => { aiView = a; }).catch(() => { aiView = { unavailable: true, slow: true }; }).finally(() => { if (ltab === "ai" && !atHome()) renderLeft(); }); }
   if (aiView === undefined) return loadingHtml("AI");
-  if (aiView.slow) return `<p class="note">${tr("ait.slow")} <button data-airetry>${tr("ait.retry")}</button></p>`;
+  if (aiView.slow) return `<p class="note">${tr("ait.slow")} <button data-airetry data-kind="bring">${ico("refresh", "sm")}${tr("ait.retry")}</button></p>`;
   if (aiView.unavailable || !aiView.ready) return `<p class="note">${tr("ait.nokey")} <a href="#/keys/keys">${tr("nav.keys")} ›</a></p>`;
   const what = Object.fromEntries((aiView.tools || []).map((t) => [t.tool, t.what]));
   aipTabHealth();
@@ -354,8 +354,8 @@ function renderAiTab() {
     ${e ? `<p class="aisum ${e.fits ? "" : "bad"}"><b>${usd(e.total)}</b> ${esc(e.fits ? tr("ait.fits") : e.refusal || "")}${e.labelRequired ? ` · ${tr("ait.label")}` : ""}</p>` : ""}
     ${aiTab.err ? `<p class="bad">${esc(aiTab.err)}</p>` : ""}
     <div class="row wrap">
-      <button data-aiprice ${aiTab.busy || !aiTab.tools.size ? "disabled" : ""}>${tr("ait.price")}</button>
-      <button class="primary" data-airun ${aiTab.busy || !e?.fits ? "disabled" : ""}>${tr(aiTab.busy ? "ait.running" : "ait.run")}</button></div>
+      <button data-aiprice ${aiTab.busy || !aiTab.tools.size ? "disabled" : ""} data-kind="open">${tr("ait.price")}</button>
+      <button class="primary" data-airun ${aiTab.busy || !e?.fits ? "disabled" : ""} data-kind="ai">${ico("chat", "sm")}${tr(aiTab.busy ? "ait.running" : "ait.run")}</button></div>
   </div>`;
 }
 /* aip (21 Nov): which service each touch runs on now (GET /api/ai/health, asked again after 30 s so a switch made in
@@ -491,8 +491,8 @@ async function loadPosting() {
   else if (reel && ltab === "exports") renderLeft();
 }
 function ytConnectHtml() {
-  if (!yt.app) return `<p class="note">${ico("info", "sm")} ${tr("x.ytsetup")}</p>${page === "keys" ? "" : `<p><a class="btn primary" href="#/keys/google">${ico("shield", "sm")}${tr("x.ytsetupgo")}</a></p>`}`;
-  return `<div class="row"><a class="btn primary" href="/api/youtube/connect">${ico("play", "sm")}${tr("yt.connect")}</a><span class="meta">${tr("x.ytconnecthint")}</span></div>`;
+  if (!yt.app) return `<p class="note">${ico("info", "sm")} ${tr("x.ytsetup")}</p>${page === "keys" ? "" : `<p><a class="btn primary" href="#/keys/google" data-kind="open">${ico("shield", "sm")}${tr("x.ytsetupgo")}</a></p>`}`;
+  return `<div class="row"><a class="btn primary" href="/api/youtube/connect" data-kind="bring">${ico("play", "sm")}${tr("yt.connect")}</a><span class="meta">${tr("x.ytconnecthint")}</span></div>`;
 }
 /* Bookings whose headline already goes out on the same network within 14 days: id → the other booking. */
 function repeatMap(list) {
@@ -527,7 +527,7 @@ function staleLine(p) {
   if (p.network === "bluesky") return `<div class="meta okline">${ico("check", "sm")} ${tr(r.status === "approved" ? "rp.bsky" : "rp.bskyhold")}</div>`;
   if (r.wordsPending || busyJob(r)) return `<div class="meta warnline">${ico("hourglass", "sm")} ${tr("rp.rendering")}</div>`;
   if (r.status !== "approved") return `<div class="meta warnline">${ico("eye", "sm")} ${tr("rp.review")} <a href="#/review">${tr("act.reviewone")}</a></div>`;
-  if (REPLACE_API.includes(p.network)) return `<div class="meta warnline">${ico("refresh", "sm")} ${tr("rp.old")} <button class="linkbtn" data-replace="${p.id}" data-slug="${esc(p.slug)}" data-net="${esc(p.network)}">${tr("rp.go")}</button></div>`;
+  if (REPLACE_API.includes(p.network)) return `<div class="meta warnline">${ico("refresh", "sm")} ${tr("rp.old")} <button class="linkbtn" data-replace="${p.id}" data-slug="${esc(p.slug)}" data-net="${esc(p.network)}" data-kind="send">${ico("send", "sm")}${tr("rp.go")}</button></div>`;
   return `<div class="meta warnline">${ico("refresh", "sm")} ${tr("rp.chrome", { n: esc(NET_NAME[p.network] || p.network) })}</div>`;
 }
 /* The time of day only, in the audience's zone (a day card already says the date). */
@@ -552,19 +552,19 @@ function postLine(p, compact = false, rep = null, inDay = false) {
   return `<div class="plan-row s-${p.status}">${compact ? "" : netLogo(chOf(p.network))}
     <div style="flex:1 1 140px">${compact ? `<span class="meta">${ico("cal", "sm")} ${when}</span>` : `<a href="#/reel/${esc(p.slug)}"><b>${esc(p.slug)}</b></a> <span class="meta">${esc(NET_NAME[p.network] || p.network)}</span><div class="meta">${when}</div>${rep ? `<div class="meta warnline">${ico("alert", "sm")} ${tr("w.repeatpost", { s: esc(rep.slug), t: esc(whenText(rep.at)) })}</div>` : ""}${staleLine(p)}`}</div>
     ${p.url ? `<a class="chip ok" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ico("eye", "sm")}${tr("act.open")}</a>` : ""}
-    ${p.status === "planned" ? `<a class="chip" href="/api/posts/ics?id=${p.id}" download title="${tr("x.calendartip")}">${ico("cal", "sm")}${tr("x.calendar")}</a><button data-posted="${p.id}">${ico("check", "sm")}${tr("x.markposted")}</button><button data-unplan="${p.id}" title="${tr("x.removeplan")}">${ico("x", "sm")}</button>` : ""}
+    ${p.status === "planned" ? `<a class="chip" href="/api/posts/ics?id=${p.id}" download title="${tr("x.calendartip")}">${ico("cal", "sm")}${tr("x.calendar")}</a><button data-posted="${p.id}" data-kind="do">${ico("check", "sm")}${tr("x.markposted")}</button><button data-unplan="${p.id}" title="${tr("x.removeplan")}">${ico("x", "sm")}</button>` : ""}
   </div>`;
 }
 function exportActions(cid, got) {
   const mine = postsLog.filter((p) => p.slug === reel.slug && p.network === netOf(cid));
   const v = got.videos[0];
   return `<div class="row" style="margin-top:6px">
-      ${v ? `<a class="btn" href="${file(got.dir + "\\" + v.file)}" download="${esc(v.file)}">${ico("download", "sm")}${tr("x.download")}</a>` : ""}
-      ${got.post ? `<button data-copy-post="${cid}">${ico("copy", "sm")}${tr("x.copy")}</button>` : ""}
+      ${v ? `<a class="btn" href="${file(got.dir + "\\" + v.file)}" download="${esc(v.file)}" data-kind="send">${ico("download", "sm")}${tr("x.download")}</a>` : ""}
+      ${got.post ? `<button data-copy-post="${cid}" data-kind="send">${ico("copy", "sm")}${tr("x.copy")}</button>` : ""}
     </div>
     ${got.post ? `<details><summary class="meta">${tr("x.posttext")}</summary><div class="post-txt">${esc(got.post)}</div></details>` : ""}
     ${mine.map((p) => postLine(p, true)).join("")}
-    ${cid === "youtube-shorts" ? ytBox() : `<div class="row" style="margin-top:6px"><input type="datetime-local" data-plan-at="${cid}" value="${nextSlot()}">${tzHint()}<button data-plan="${cid}" title="${tr("x.remindtip")}">${ico("cal", "sm")}${tr("x.remind")}</button></div>`}`;
+    ${cid === "youtube-shorts" ? ytBox() : `<div class="row" style="margin-top:6px"><input type="datetime-local" data-plan-at="${cid}" value="${nextSlot()}">${tzHint()}<button data-plan="${cid}" title="${tr("x.remindtip")}" data-kind="do">${ico("cal", "sm")}${tr("x.remind")}</button></div>`}`;
 }
 function ytBox() {
   if (!yt.connected) return `<div class="yt-box">${ytConnectHtml()}</div>`;
@@ -573,8 +573,8 @@ function ytBox() {
   if (busy?.kind === "youtube" && busy.status === "running") return `<div class="yt-box"><span class="chip warn">${ico("send", "sm")} ${esc(busy.label)} · ${busy.pct}%</span></div>`;
   if (done) return `<div class="yt-box meta">${ico("check", "sm")} ${tr("x.already", { c: yt.channel?.title || "YouTube" })}</div>`;
   return `<div class="yt-box"><div class="meta" style="margin-bottom:6px">${ico("play", "sm")} ${esc(yt.channel?.title || "")} · ${tr("x.ytmeta")}</div>
-    <div class="row"><input type="datetime-local" id="ytAt" value="${nextSlot()}">${tzHint()}<button class="primary" id="ytSchedule">${ico("cal", "sm")}${tr("x.schedule")}</button></div>
-    <div class="row"><select id="ytPrivacy"><option value="private">${tr("yt.private")}</option><option value="unlisted">unlisted</option><option value="public">${tr("yt.public")}</option></select><button id="ytNow">${ico("send", "sm")}${tr("x.uploadnow")}</button></div>
+    <div class="row"><input type="datetime-local" id="ytAt" value="${nextSlot()}">${tzHint()}<button class="primary" id="ytSchedule" data-kind="send">${ico("cal", "sm")}${tr("x.schedule")}</button></div>
+    <div class="row"><select id="ytPrivacy"><option value="private">${tr("yt.private")}</option><option value="unlisted">unlisted</option><option value="public">${tr("yt.public")}</option></select><button id="ytNow" data-kind="send">${ico("send", "sm")}${tr("x.uploadnow")}</button></div>
     <p class="note">${tr("x.schednote")}</p></div>`;
 }
 async function ytUpload(body) {
@@ -650,8 +650,8 @@ async function renderInspector() {
     if (sel?.type !== "asset" || sel.id !== a.id) return;
     const media = a.kind === "video" ? `<video class="proof" src="/proxy?id=${a.id}" controls muted preload="metadata"></video><p class="note">Preview proxy (540p). The first open of a long drone file takes a moment.</p>` : `<img class="proof" src="${file(a.thumbs[0] || "")}" alt="">`;
     el.innerHTML = `<h3>${ico(a.kind === "video" ? "film" : "image")}${esc(a.file)}</h3>${media}
-      <div class="row"><button class="primary" id="addAsset">${ico("plus")}Add at playhead</button>
-        <button id="vetoAsset" class="${lib.items.find((x) => x.id === a.id)?.vetoed ? "on" : ""}" title="Auto-made reels will never pick this clip (feet, a stranger, a bad take). You can still add it by hand.">${ico("x", "sm")}${lib.items.find((x) => x.id === a.id)?.vetoed ? "Hidden from auto-picks" : "Never auto-pick"}</button></div>
+      <div class="row"><button class="primary" id="addAsset" data-kind="do">${ico("plus")}Add at playhead</button>
+        <button id="vetoAsset" class="${lib.items.find((x) => x.id === a.id)?.vetoed ? "on" : ""}" title="Auto-made reels will never pick this clip (feet, a stranger, a bad take). You can still add it by hand." data-kind="quiet">${ico("x", "sm")}${lib.items.find((x) => x.id === a.id)?.vetoed ? "Hidden from auto-picks" : "Never auto-pick"}</button></div>
       ${kv([
         [`${ico("folder", "sm")} Event`, esc(a.event || "")],
         [`${ico(DEVICE_ICON[a.device] || "camera", "sm")} Camera`, esc(a.device || "unknown")],
@@ -698,7 +698,7 @@ async function renderInspector() {
     el.innerHTML = `<h3>${ico("layers")}V2 · ${x.kind === "inset" ? "Inset (paper print)" : "Cutaway (B-roll)"}</h3>
       <p class="note">${x.kind === "inset" ? "A second clip as a tilted print over the shot underneath. Both play; the sound is the shot underneath." : "A detail shot laid over the running shot. The shot underneath keeps its sound, so cutting away and back reads like an L-cut."}</p>
       ${kv([["File", esc(x.src.split("/").pop())], ["When", `${x.at.toFixed(2)} → ${(x.at + x.sec).toFixed(2)} s (${x.sec} s)`], ["Why", esc(x.role || "added by hand")], ...(m.faces ? [["Faces", `<span style="color:var(--warn)">${m.faces}: consent needed</span>`]] : [])])}
-      <div class="row"><button id="layerKind">${ico("refresh", "sm")}Make it ${x.kind === "inset" ? "a cutaway" : "an inset"}</button><button id="layerDel">${ico("trash", "sm")}Remove layer</button></div>
+      <div class="row"><button id="layerKind">${ico("refresh", "sm")}Make it ${x.kind === "inset" ? "a cutaway" : "an inset"}</button><button id="layerDel" data-kind="drop">${ico("trash", "sm")}Remove layer</button></div>
       <p class="note">Changes need Save &amp; render. Layers never sit on the opening half second, never overlap, and never reuse a clip already in the reel.</p>`;
     $("#layerDel").onclick = () => { const i = sel.i; sel = null; commit(() => { edit.layers.splice(i, 1); }, "Layer removed. Save & render to apply."); };
     $("#layerKind").onclick = () => commit(() => {
@@ -1058,7 +1058,7 @@ function wordsBlock() {
   return `<h3>${ico("type")}${tr("w.words")}</h3>
     <div class="wprev"><b>${esc((hook?.ja || "").replace(/\n/g, " "))}</b>${lines.map((b) => `<span>${esc(b.ja.replace(/\n/g, " "))}</span>`).join("")}</div>
     <p class="note">${same}. ${tr("w.edhint")}</p>
-    <div class="row"><button id="drawWords" ${edit.theme ? "" : "disabled"}>${ico("refresh", "sm")}${tr("w.draw")}</button><a class="btn" href="#/words">${ico("type", "sm")}${tr("w.bank")}</a></div>`;
+    <div class="row"><button id="drawWords" ${edit.theme ? "" : "disabled"}>${ico("refresh", "sm")}${tr("w.draw")}</button><a class="btn" href="#/words" data-kind="open">${ico("type", "sm")}${tr("w.bank")}</a></div>`;
 }
 function toProject() {
   return { slug: edit.slug, title_ja: edit.title_ja, season: edit.season, bed: edit.bed, tags: edit.tags, yt_title: edit.yt_title, ...(edit.posts ? { posts: edit.posts } : {}),
@@ -1156,8 +1156,8 @@ function timelineCard() {
   return `<details class="tlcard" ${has || homeName() ? "" : "open"}><summary>${ico("pin", "sm")} ${ja ? "行った場所を取り込む（Google マップのタイムライン）" : "Bring in where you went (Google Maps Timeline)"}${has ? ` <span class="meta">· ${ja ? `${t.days.length}日、${nVisits}か所` : `${t.days.length} day${t.days.length === 1 ? "" : "s"}, ${nVisits} place${nVisits === 1 ? "" : "s"}`}</span>` : ""}</summary>
     <p class="meta">${ja ? "地図に実際の道、場所タグに滞在時間、説明欄に「どこへ行ったか」が入ります。" : "The maps draw the real road, the place tags say how long you stayed, and the description lists where you went."}</p>
     ${steps}<p class="meta">${ico("shield", "sm")} ${esc(privacy)}</p>
-    <div class="row wrap"><label class="btn ${has ? "" : "primary"}">${TL.busy ? `<span class="spin sm"></span>${ja ? "読み込み中…" : "Reading…"}` : `${ico("folder", "sm")}${has ? (ja ? "別のファイルを取り込む" : "Import another file") : (ja ? "ファイルを選ぶ" : "Choose the file")}`}<input type="file" accept=".json,.gpx,application/json" data-tlfile="1" hidden ${TL.busy ? "disabled" : ""}></label>
-      ${has ? `<button type="button" data-tlsave="1">${ico("check", "sm")}${ja ? "名前と表示を保存" : "Save names and choices"}</button><button type="button" data-tlforget="1">${ico("trash", "sm")}${ja ? "タイムラインを削除" : "Remove the Timeline"}</button>` : ""}
+    <div class="row wrap"><label class="btn ${has ? "" : "primary"}" data-kind="bring">${TL.busy ? `<span class="spin sm"></span>${ja ? "読み込み中…" : "Reading…"}` : `${ico("folder", "sm")}${has ? (ja ? "別のファイルを取り込む" : "Import another file") : (ja ? "ファイルを選ぶ" : "Choose the file")}`}<input type="file" accept=".json,.gpx,application/json" data-tlfile="1" hidden ${TL.busy ? "disabled" : ""}></label>
+      ${has ? `<button type="button" data-tlsave="1" data-kind="do">${ico("check", "sm")}${ja ? "名前と表示を保存" : "Save names and choices"}</button><button type="button" data-tlforget="1" data-kind="drop">${ico("trash", "sm")}${ja ? "タイムラインを削除" : "Remove the Timeline"}</button>` : ""}
       ${has && t.hidden ? `<span class="meta">${ja ? `自宅・職場など ${t.hidden} か所は除きました` : `${t.hidden} home or work stop${t.hidden === 1 ? "" : "s"} left out`}</span>` : ""}</div>
     ${TL.error ? `<p class="bad">${ico("alert", "sm")} ${esc(TL.error)}</p>` : ""}${table}</details>`;
 }
@@ -1285,7 +1285,7 @@ const PROB = {
     const tone = (l) => ["red", "amber", "info"][worst(l)] || "info";
     const item = (i) => `<li class="${esc(i.level)}"><b>${esc(this.nice(i.title))}</b><span class="why">${esc(this.nice(i.detail))}</span>
         <span class="meta">${ja ? "最初" : "First seen"} ${esc(new Date(i.first).toLocaleString(ja ? "ja-JP" : "en-GB"))}</span>
-        <span class="row">${i.fix?.action?.ai === "retry" ? `<button type="button" class="primary" data-aitry="${esc(i.fix.action.provider)}">${ico("refresh", "sm")}${esc(i.fix.label)}</button>` : `<a class="btn primary" href="${escUrl(i.fix?.href || "#/")}" data-probclose="1">${esc(i.fix?.label || (ja ? "直す" : "Fix"))}</a>`}${i.also?.href ? `<a class="btn" href="${escUrl(i.also.href)}" target="_blank" rel="noopener">${ico("globe", "sm")}${esc(i.also.label || "")}</a>` : ""}${i.dismissable ? `<button data-probdismiss="${esc(i.id)}">${ja ? "閉じる" : "Dismiss"}</button>` : `<span class="meta">${ja ? "直すまで残ります" : "Stays until it is fixed"}</span>`}</span></li>`;
+        <span class="row">${i.fix?.action?.ai === "retry" ? `<button type="button" class="primary" data-aitry="${esc(i.fix.action.provider)}" data-kind="bring">${ico("refresh", "sm")}${esc(i.fix.label)}</button>` : `<a class="btn primary" href="${escUrl(i.fix?.href || "#/")}" data-probclose="1" data-kind="open">${esc(i.fix?.label || (ja ? "直す" : "Fix"))}</a>`}${i.also?.href ? `<a class="btn" href="${escUrl(i.also.href)}" target="_blank" rel="noopener" data-kind="open">${ico("globe", "sm")}${esc(i.also.label || "")}</a>` : ""}${i.dismissable ? `<button data-probdismiss="${esc(i.id)}" data-kind="quiet">${ja ? "閉じる" : "Dismiss"}</button>` : `<span class="meta">${ja ? "直すまで残ります" : "Stays until it is fixed"}</span>`}</span></li>`;
     const summary = order.length > 1 ? `<nav class="pgroups${opening && !moCalm() ? " in" : ""}" aria-label="${ja ? "原因別" : "By cause"}">
         <div class="pgbar" role="img" aria-label="${esc(order.map(([c, l]) => `${this.causeName(c, ja)} ${l.length}`).join(", "))}">${order.map(([c, l], i) => `<i class="${tone(l)}" style="flex:${l.length};--i:${i}" title="${esc(this.causeName(c, ja))}: ${l.length}"></i>`).join("")}</div>
         <div class="pgchips">${order.map(([c, l]) => `<button type="button" class="pgchip ${tone(l)}" data-probjump="${esc(c)}"><i aria-hidden="true"></i>${esc(this.causeName(c, ja))}<b>${l.length}</b></button>`).join("")}</div></nav>` : "";

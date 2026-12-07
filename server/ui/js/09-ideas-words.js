@@ -72,7 +72,7 @@ function renderWords() {
       <td title="${esc(`${l.ja.replace(/\n/g, " ")}\n${l.en || ""}`)}"><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en || "")}</div>${plainChip(l)}</td>
       <td class="meta">${l.reels ? tr("w.used", { n: l.reels }) : tr("w.unused")}${l.months ? ` · ${tr("w.months", { m: l.months.join(", ") })}` : ""}</td>
       <td class="meta" title="${esc([l.source, l.why].filter(Boolean).join("\n"))}">${esc(/\.(ts|tsx|js|json|md)\b/.test(l.source || "") ? tr("w.src.site") : l.source || "")}</td>
-      <td>${l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(l.ja)}">${tr("w.use")}</button>` : `<button class="linkbtn" data-wstatus="retired" data-ja="${esc(l.ja)}">${tr("w.retire")}</button>`}</td></tr>`;
+      <td>${l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.use")}</button>` : `<button class="linkbtn" data-wstatus="retired" data-ja="${esc(l.ja)}">${tr("w.retire")}</button>`}</td></tr>`;
   const kept = W.lines.filter((l) => l.status !== "suggested");
   const plainN = kept.filter((l) => l.tells?.length && l.status !== "retired").length;
   const tabN = { headlines: kept.filter((l) => l.kind === "hook").length, lines: kept.length, waiting: waiting.length, same: repeats.length, plain: plainN };
@@ -81,18 +81,18 @@ function renderWords() {
   const growHtml = `<section class="panel"><div class="row"><h3>${ico("type")} ${tr("w.grow")}</h3></div>
       <p class="note">${tr("w.growhint")}</p>
       ${ap.hook + ap.line ? "" : `<p class="note warnline">${ico("info", "sm")} ${tr("w.needfirst")}</p>`}
-      <div class="row"><button class="${ap.hook + ap.line ? "primary" : ""}" data-wsug="1" ${wordsBusy || !(ap.hook + ap.line) ? "disabled" : ""}>${ico("type", "sm")}${wordsBusy === "suggest" ? tr("w.thinking") : tr("w.suggest")}</button><button class="${ap.hook + ap.line ? "" : "primary"}" data-waddopen="1">${ico("plus", "sm")}${tr("w.add")}</button></div>
+      <div class="row"><button class="${ap.hook + ap.line ? "primary" : ""}" data-wsug="1" ${wordsBusy || !(ap.hook + ap.line) ? "disabled" : ""} data-kind="ai">${ico("type", "sm")}${wordsBusy === "suggest" ? tr("w.thinking") : tr("w.suggest")}</button><button class="${ap.hook + ap.line ? "" : "primary"}" data-waddopen="1" data-kind="do">${ico("plus", "sm")}${tr("w.add")}</button></div>
       ${wordsAdd ? `<form class="wadd" data-waddform="1"><label>${tr("w.kind")} <select name="kind"><option value="hook">${tr("w.hook")}</option><option value="line" selected>${tr("w.line")}</option></select></label>
         <label>${tr("w.ja")}<textarea name="ja" rows="2" maxlength="100" required></textarea></label><label>${tr("w.en")}<input name="en" maxlength="200"></label>
-        <div class="row"><button class="primary" type="submit">${tr("w.save")}</button><button type="button" data-waddopen="1">${tr("w.cancel")}</button></div><p class="note">${tr("w.addhint")}</p></form>` : ""}
+        <div class="row"><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("w.save")}</button><button type="button" data-waddopen="1" data-kind="quiet">${tr("w.cancel")}</button></div><p class="note">${tr("w.addhint")}</p></form>` : ""}
       ${waiting.length ? `<h4>${tr("w.waiting", { n: waiting.length })}</h4><div class="wwait">${waiting.map((l) => `<div class="wsug"><div><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en)}</div>${l.why ? `<div class="meta">${tr("w.from")}: ${esc(l.why)}</div>` : ""}</div>
-        <div class="row"><button class="primary" data-wstatus="approved" data-ja="${esc(l.ja)}">${ico("check", "sm")}${tr("w.approve")}</button><button data-wstatus="retired" data-ja="${esc(l.ja)}">${tr("w.reject")}</button></div></div>`).join("")}</div>` : `<p class="meta">${esc(tr("ly_w.nowaiting"))}</p>`}
+        <div class="row"><button class="primary" data-wstatus="approved" data-ja="${esc(l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.approve")}</button><button data-wstatus="retired" data-ja="${esc(l.ja)}" data-kind="drop">${ico("x", "sm")}${tr("w.reject")}</button></div></div>`).join("")}</div>` : `<p class="meta">${esc(tr("ly_w.nowaiting"))}</p>`}
     </section>`;
   const sameHtml = repeats.length || pending.length ? `<section class="panel"><div class="row"><h3>${ico("alert")} ${tr("w.dups", { n: repeats.length })}</h3><span class="grow"></span>
-        ${repeats.length ? `<button class="primary" data-rewordall="1" ${wordsBusy ? "disabled" : ""}>${wordsBusy === "all" ? tr("w.working") : tr("w.rewordall", { n: repeats.length })}</button>` : ""}
-        ${pending.length ? `<button data-renderall="1" ${wordsBusy ? "disabled" : ""}>${ico("clapper", "sm")}${tr("w.renderall", { n: pending.length, t: span(pending.length * 6 * 60) })}</button>` : ""}</div>
+        ${repeats.length ? `<button class="primary" data-rewordall="1" ${wordsBusy ? "disabled" : ""} data-kind="do">${ico("type", "sm")}${wordsBusy === "all" ? tr("w.working") : tr("w.rewordall", { n: repeats.length })}</button>` : ""}
+        ${pending.length ? `<button data-renderall="1" ${wordsBusy ? "disabled" : ""} data-kind="make">${ico("clapper", "sm")}${tr("w.renderall", { n: pending.length, t: span(pending.length * 6 * 60) })}</button>` : ""}</div>
       <p class="note">${tr("w.dupshint")}</p>
-      <div class="wdups">${repeats.slice(0, 40).map((r) => `<div class="wdup"><a href="#/reel/${esc(r.slug)}"><b>${esc(r.slug)}</b></a><span class="meta clamp">${esc(r.hookText || "")}</span><span class="warnline meta">${tr("w.same", { n: r.sameWords })}</span><button class="linkbtn" data-reword="${esc(r.slug)}">${tr("w.reword")}</button></div>`).join("")}</div>
+      <div class="wdups">${repeats.slice(0, 40).map((r) => `<div class="wdup"><a href="#/reel/${esc(r.slug)}"><b>${esc(r.slug)}</b></a><span class="meta clamp">${esc(r.hookText || "")}</span><span class="warnline meta">${tr("w.same", { n: r.sameWords })}</span><button class="linkbtn" data-reword="${esc(r.slug)}" data-kind="do">${ico("type", "sm")}${tr("w.reword")}</button></div>`).join("")}</div>
       ${repeats.length > 40 ? `<p class="meta">${esc(tr("rv.more", { n: repeats.length - 40 }))}</p>` : ""}</section>`
     : `<div class="empty">${ico("check")}<b>${esc(tr("ly_w.nosame"))}</b><span>${tr("w.dupshint")}</span></div>`;
   // Lines: every kept line, filtered by kind and words, a page at a time.
@@ -144,7 +144,7 @@ function wHeadlinesHtml() {
   if (fresh) moState().shown.add("c:wear");
   const res = (x) => x.ratio == null ? `<span class="cw-res none">${esc(tr(x.measured ? "c_wr.few" : "c_wr.nonum"))}</span>`
     : `<span class="cw-res ${x.ratio >= 1.15 ? "up" : x.ratio <= 0.85 ? "down" : "even"}" title="${esc(tr("c_wr.restip", { n: x.measured }))}">${x.ratio >= 1.15 ? "▲" : x.ratio <= 0.85 ? "▼" : "＝"} ${esc(tr("c_wr.ratio", { r: x.ratio.toFixed(1) }))}</span>`;
-  const act = (x) => x.l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(x.l.ja)}">${tr("w.use")}</button>` : x.worn ? `<button data-wstatus="retired" data-ja="${esc(x.l.ja)}">${tr("w.retire")}</button>` : "";
+  const act = (x) => x.l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(x.l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.use")}</button>` : x.worn ? `<button data-wstatus="retired" data-ja="${esc(x.l.ja)}" data-kind="drop">${ico("x", "sm")}${tr("w.retire")}</button>` : "";
   const mark = (x) => x.worn ? `<b class="cw-worn">${esc(tr("c_wr.worn"))}</b>` : !x.out && !x.booked ? `<b class="cw-fresh">${esc(tr("c_wr.fresh"))}</b>` : "";
   const th = (k, label) => `<th${wSort === k ? ' aria-sort="descending"' : ""}><button type="button" class="ly-sort${wSort === k ? " on" : ""}" data-wsort="${k}">${esc(label)}${wSort === k ? ico("chev-u", "sm") : ""}</button></th>`;
   const row = (x, i) => `<tr class="${x.worn ? "worn" : ""}${x === sel ? " on" : ""}" data-wsel="${esc(x.l.ja)}" tabindex="0" aria-selected="${x === sel}" style="--i:${i}">
@@ -298,7 +298,7 @@ function rvFresh() {
 }
 let rvAsk = null;  // {slug}: the approval that asked "Where should this go?"
 const rvNotNow = () => { try { return sessionStorage.getItem("rv.notnow") === "1"; } catch { return false; } };
-const rvConnectLinks = (nets) => nets.map((n) => `<a class="btn rv-conn" href="#/accounts" data-rvconnect="${esc(n)}">${netLogo(chOf(n), "sm")}${esc(tr("rv.ask.connect", { n: NET_NAME[n] || n }))}</a>`).join("");
+const rvConnectLinks = (nets) => nets.map((n) => `<a class="btn rv-conn" href="#/accounts" data-rvconnect="${esc(n)}" data-kind="bring">${netLogo(chOf(n), "sm")}${esc(tr("rv.ask.connect", { n: NET_NAME[n] || n }))}</a>`).join("");
 /* A row's "where it goes" line when no network can take it: kept, not booked, and where to connect. */
 function rvNoNetHtml(r, w) {
   return `<div class="rvgoes rv-nonet"><span class="meta">${ico("info", "sm")} ${esc(tr(r.status === "approved" ? "rv.nonet.kept" : "rv.nonet"))}</span>${w.missing.map((n) => netLogo(chOf(n), "sm")).join("")}
@@ -310,7 +310,7 @@ function rvAskHtml() {
   if (!rvAsk || !w || w.ready.length) return "";
   return `<section class="rv-ask panel" role="region" aria-labelledby="rvAskT" tabindex="-1"><h3 id="rvAskT">${ico("send", "sm")} ${esc(tr("rv.ask.h"))}</h3>
     <p class="meta">${esc(tr(autoView?.settings?.plan?.on === false ? "rv.ask.bodymanual" : "rv.ask.body", { s: reelName(rvAsk.slug) }))}</p>
-    <div class="rv-ask-acts">${w.missing.length ? rvConnectLinks(w.missing) : `<a class="btn" href="#/accounts">${esc(tr("rv.nonet.go"))} ›</a>`}
+    <div class="rv-ask-acts">${w.missing.length ? rvConnectLinks(w.missing) : `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("rv.nonet.go"))}</a>`}
       <button type="button" class="linkish" data-rvnotnow="1">${esc(tr("rv.ask.notnow"))}</button></div></section>`;
 }
 document.addEventListener("click", (e) => {
@@ -340,8 +340,8 @@ function renderReview() {
   if (!list.length) {
     const any = overview.reels.some((r) => !r.house);
     const elsewhere = !one && vxSel !== "all" ? reviewList().length : 0;  // waiting, but of another kind than the one chosen
-    if (elsewhere) { $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${esc(tr("rv.otherkind", { n: elsewhere }))}</b><button class="primary" data-vxtype="all">${esc(tr("rv.showall", { n: elsewhere }))}</button></div>`; return; }
-    $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${tr("rv.none")}</b><span>${tr("rv.nonehint")}</span>${any ? `<a class="btn" href="#/posting">${tr("rv.toposting")}</a>` : `<button class="primary" data-openmaker="1">${ico("clapper", "sm")}${tr("act.make")}</button>`}</div>`;
+    if (elsewhere) { $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${esc(tr("rv.otherkind", { n: elsewhere }))}</b><button class="primary" data-vxtype="all" data-kind="open">${esc(tr("rv.showall", { n: elsewhere }))}</button></div>`; return; }
+    $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${tr("rv.none")}</b><span>${tr("rv.nonehint")}</span>${any ? `<a class="btn" href="#/posting" data-kind="open">${tr("rv.toposting")}</a>` : `<button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>`}</div>`;
     return;
   }
   // Master-detail (layout pass, 18 Nov): the queue on the left, one reel in focus on the right. A reel that left the
@@ -373,10 +373,10 @@ function renderReview() {
         <div class="row-tight">${flags}</div>
         ${where && !where.ready.length ? rvNoNetHtml(r, where) : cLandsHtml(r)}</div>
       <div class="rvacts">${r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${tr("ed.st.approved")}</span>`
-          : rvWords[r.slug] ? rvWordsHtml(r.slug) : `<button class="primary" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""}>${revBusy === r.slug ? `<span class="spin sm"></span>${esc(tr("rv.approving"))}` : tr("rv.approve")}</button>`}
+          : rvWords[r.slug] ? rvWordsHtml(r.slug) : `<button class="primary" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${revBusy === r.slug ? `<span class="spin sm"></span>${esc(tr("rv.approving"))}` : tr("rv.approve")}</button>`}
         ${tdRejHtml(r)}
-        ${isEx ? "" : `<button data-reword="${esc(r.slug)}">${ico("type", "sm")}${tr("w.reword")}</button>`}
-        ${one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn" href="#/reel/${esc(r.slug)}">${ico("film", "sm")}${tr("rv.open")}</a>`}
+        ${isEx ? "" : `<button data-reword="${esc(r.slug)}" data-kind="do">${ico("type", "sm")}${tr("w.reword")}</button>`}
+        ${one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("film", "sm")}${tr("rv.open")}</a>`}
         <span class="meta rvkeys">${esc(tr("ly_rv.keys") + " · " + tr("td_rv.key"))}</span></div></article>`;
   };
   const qflags = (r) => [r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() ? `<i class="rvq-f warn" title="${esc(tr("rv.faces", { n: r.faces }))}">${ico("user", "sm")}</i>` : "",
@@ -466,12 +466,12 @@ const tdAutoQ = (r) => r?.made?.by === "auto" ? `<i class="rvq-f td-autoq" title
 function tdRejHtml(r) {
   if (r.status !== "rendered") return "";
   const open = tdRej.slug === r.slug, off = revBusy || tdRej.busy ? "disabled" : "";
-  const btn = `<button type="button" class="td-rejbtn" data-tdrej="${esc(r.slug)}" aria-expanded="${open}" title="${esc(tr("td_rv.rejecttip"))}" ${off}>${ico("x", "sm")}${esc(tr("td_rv.reject"))}</button>`;
+  const btn = `<button type="button" class="td-rejbtn" data-tdrej="${esc(r.slug)}" aria-expanded="${open}" title="${esc(tr("td_rv.rejecttip"))}" ${off} data-kind="drop">${ico("x", "sm")}${esc(tr("td_rv.reject"))}</button>`;
   if (!open) return btn;
   return btn + `<div class="td-rej" role="group" aria-label="${esc(tr("td_rv.why"))}"><span class="meta">${esc(tr("td_rv.why"))}</span>
     ${TD_REASONS.map((k) => `<button type="button" class="td-r${tdRej.reason === k ? " on" : ""}" data-tdreason="${k}" aria-pressed="${tdRej.reason === k}">${esc(tr("td_rv.r." + k))}</button>`).join("")}
     <input type="text" data-tdrejnote="1" maxlength="500" placeholder="${esc(tr("td_rv.note"))}" aria-label="${esc(tr("td_rv.note"))}" value="${esc(tdRej.note)}">
-    <div class="td-rejacts"><button type="button" class="td-go" data-tdrejgo="${esc(r.slug)}" ${off}>${esc(tr("td_rv.go"))}</button><button type="button" data-tdrejno="1">${esc(tr("td_rv.cancel"))}</button></div></div>`;
+    <div class="td-rejacts"><button type="button" class="td-go" data-tdrejgo="${esc(r.slug)}" ${off} data-kind="drop">${ico("x", "sm")}${esc(tr("td_rv.go"))}</button><button type="button" data-tdrejno="1" data-kind="quiet">${esc(tr("td_rv.cancel"))}</button></div></div>`;
 }
 function tdLoadReasons() {
   tdReasons = "loading";
@@ -628,12 +628,12 @@ function renderIdeas() {
   const waited = busy ? Math.round((Date.now() - (ideaStarted[k] || Date.now())) / 1000) : 0;
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting"), "#/posting"], [tr("nav.ideas")])}<span class="meta">${esc(lang === "ja" && researchView?.ready && researchView?.credits?.remaining != null ? tr("d_id.ready", { n: Number(researchView.credits.remaining).toLocaleString("ja-JP") }) : (researchView?.summary || "").replace(/Firecrawl credits/, tr("idea.credits")))}</span></div>
     <p class="intro">${trA("idea.intro")}</p>
-    ${researchView && !ready && !IDEA_OWN[k] ? `<div class="helpnote">${ico("shield", "sm")}<div><b>${tr("idea.nokey")}</b><p class="meta">${tr("idea.nokeyhint")}</p></div><a class="btn primary" href="#/keys/keys">${tr("sub.keys")}</a></div>` : ""}
+    ${researchView && !ready && !IDEA_OWN[k] ? `<div class="helpnote">${ico("shield", "sm")}<div><b>${tr("idea.nokey")}</b><p class="meta">${tr("idea.nokeyhint")}</p></div><a class="btn primary" href="#/keys/keys" data-kind="open">${tr("sub.keys")}</a></div>` : ""}
     <nav class="itabs" role="tablist">${IDEA_TOOLS.map(([t, ic, ti]) => `<a role="tab" href="#/ideas/${t}" class="${t === k ? "on" : ""}" aria-selected="${t === k}">${kTile({ icon: ic, hue: hue[t] }, "xs")}<span>${tr(ti)}</span>${ideasBusy[t] ? `<span class="spin sm"></span>` : ideasRes[t] && !ideasRes[t].error ? `<i class="idot"></i>` : ""}</a>`).join("")}</nav>
     ${IDEA_OWN[k] ? IDEA_OWN[k]() : `<section class="rtool ion" id="tool-${k}">
       <div class="rtool-head">${kTile({ icon, hue: hue[k] })}<div><h2>${tr(title)}</h2><p class="meta">${trA(hint)}</p></div>
         ${k === "page" ? `<input id="ideaUrl" type="url" placeholder="https://…" aria-label="${esc(tr("idea.urllabel"))}" value="${esc(ideasRes.page?.url || "")}">` : ""}
-        <button class="primary" data-idea="${k}" ${!ready || busy ? "disabled" : ""}>${busy ? `<span class="spin sm"></span>${tr("idea.working")}` : `${ico("search", "sm")}${tr(res ? "idea.again" : "idea.run")}`}</button></div>
+        <button class="primary" data-idea="${k}" ${!ready || busy ? "disabled" : ""} data-kind="ai">${busy ? `<span class="spin sm"></span>${tr("idea.working")}` : `${ico("search", "sm")}${tr(res ? "idea.again" : "idea.run")}`}</button></div>
       <div class="toolout" aria-live="polite">${busy
         ? `<div class="loading-block" role="status"><span class="spin"></span><span>${tr("idea.busy", { s: waited })}</span></div><div class="skel"><i></i><i></i><i></i></div>`
         : res ? ideaResult(k, res) : `<div class="iempty">${kTile({ icon, hue: hue[k] })}<p>${tr("idea.empty")}</p></div>`}</div>
@@ -670,11 +670,11 @@ function bsrHtml() {
   if (bsrView === null && !bsrBusy) setTimeout(() => bsrLoad(false), 0);
   const v = bsrView, busy = bsrBusy || bsrView === null;
   const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 210 })}<div><h2>${tr("bsr.title")}</h2><p class="meta">${tr("bsr.advice")}</p></div>
-    <button data-bsr="fresh" ${busy ? "disabled" : ""}>${busy ? `<span class="spin sm"></span>${tr("bsr.reading")}` : `${ico("refresh", "sm")}${tr("bsr.refresh")}`}</button></div>`;
+    <button data-bsr="fresh" ${busy ? "disabled" : ""} data-kind="bring">${busy ? `<span class="spin sm"></span>${tr("bsr.reading")}` : `${ico("refresh", "sm")}${tr("bsr.refresh")}`}</button></div>`;
   let body;
   if (busy && !v?.posts) body = `<div class="loading-block" role="status"><span class="spin"></span><span>${tr("bsr.reading")}</span></div><div class="skel"><i></i><i></i><i></i></div>`;
   else if (v.error) body = v.code === "connect"
-    ? `<div class="helpnote">${ico("user", "sm")}<div><b>${tr("bsr.connect")}</b><p class="meta">${esc(v.error)}</p></div><a class="btn primary" href="#/accounts">${tr("bsr.accounts")}</a></div>`
+    ? `<div class="helpnote">${ico("user", "sm")}<div><b>${tr("bsr.connect")}</b><p class="meta">${esc(v.error)}</p></div><a class="btn primary" href="#/accounts" data-kind="open">${tr("bsr.accounts")}</a></div>`
     : `<div class="accerr" role="alert">${ico("alert", "sm")}<div><b>${tr("bsr.fail")}</b><span>${esc(v.error)}</span></div></div>`;
   else {
     const posts = v.posts || [], follow = v.follow || [];
@@ -683,7 +683,7 @@ function bsrHtml() {
           <div class="bsr-who"><b>@${esc(p.handle)}</b>${p.name ? `<span class="meta bsr-one">${esc(p.name)}</span>` : ""}${p.followers != null ? `<span class="chip">${tr("bsr.followers", { n: bsrNum(p.followers) })}</span>` : ""}</div>
           <p class="bsr-text" lang="ja">${esc(p.text)}</p>
           <div class="bsr-foot"><span class="meta">${esc(ago(p.at))} · ${tr("bsr.counts", { l: p.likes || 0, r: p.replies || 0 })} · ${esc((p.topics || []).join(" · "))}</span>
-            <a class="btn" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ico("link", "sm")}${tr("bsr.open")}</a></div></li>`).join("")}</ol>`
+            <a class="btn" href="${escUrl(p.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${tr("bsr.open")}</a></div></li>`).join("")}</ol>`
         : `<div class="iempty"><p>${tr("bsr.none")}</p></div>`)
       + (follow.length ? `<h3 class="ih">${ico("users", "sm")} ${tr("bsr.follow")}</h3><div class="bsr-follow">${follow.map((a) => `<a class="bsr-acct" href="${escUrl(a.url)}" target="_blank" rel="noopener"><b>@${esc(a.handle)}</b><span class="meta">${tr("bsr.followers", { n: bsrNum(a.followers) })} · ${tr("bsr.posts", { n: a.posts })}</span>${a.about ? `<span class="meta bsr-one" lang="ja">${esc(a.about)}</span>` : ""}</a>`).join("")}</div>` : "")
       + `<p class="meta bsr-note">${ico("shield", "sm")} ${tr("bsr.readonly")}</p>`;

@@ -155,7 +155,7 @@ function wfRiskPanel() {
   const r = wfRisk;
   return `<div class="wfrisk" role="group" aria-label="${esc(tr("d_wf.riskh", { m: r.label }))}"><b>${ico("alert", "sm")} ${esc(tr("d_wf.riskh", { m: r.label }))} <i class="wtag warn">${esc(r.risk)}</i></b>
     ${r.note ? `<p>${esc(r.note)}</p>` : ""}<label class="wfrisk-ok"><input type="checkbox" data-wfriskok> ${esc(tr("d_wf.riskok"))}</label>
-    <div class="row wrap"><button type="button" class="primary" data-wfriskgo disabled>${esc(tr("d_wf.riskgo"))}</button><button type="button" data-wfriskx>${esc(tr("d_wf.cancel"))}</button></div></div>`;
+    <div class="row wrap"><button type="button" class="primary" data-wfriskgo disabled data-kind="do">${ico("check", "sm")}${esc(tr("d_wf.riskgo"))}</button><button type="button" data-wfriskx data-kind="quiet">${esc(tr("d_wf.cancel"))}</button></div></div>`;
 }
 /* A model with no price anywhere (Luma bills credits whose worth depends on your plan): enter yours, then it can be picked. */
 function wfPriceForm() {
@@ -163,7 +163,7 @@ function wfPriceForm() {
   return `<form class="wfprice" data-wfpriceform="1"><b>${esc(tr("d_wf.priceh", { m: mid }))}</b><p class="meta">${esc(tr("d_wf.pricewhy"))}</p>
     <div class="row wrap"><label><span class="meta">${esc(tr("d_wf.priceusd"))}</span><input name="usd" type="number" min="0" max="1000" step="0.0001" inputmode="decimal" required></label>
       <label><span class="meta">${esc(tr("d_wf.priceunit"))}</span><select name="unit">${units.map((u) => `<option${u === "seconds" ? " selected" : ""}>${esc(u)}</option>`).join("")}</select></label>
-      <button type="submit" class="primary">${ico("check", "sm")}${esc(tr("d_wf.pricesave"))}</button><button type="button" data-wfpricex>${esc(tr("d_wf.cancel"))}</button></div>
+      <button type="submit" class="primary" data-kind="do">${ico("check", "sm")}${esc(tr("d_wf.pricesave"))}</button><button type="button" data-wfpricex data-kind="quiet">${esc(tr("d_wf.cancel"))}</button></div>
     <input type="hidden" name="provider" value="${esc(pid)}"><input type="hidden" name="model" value="${esc(mid)}"></form>`;
 }
 document.addEventListener("change", (e) => { const c = e.target.closest?.("[data-wfriskok]"); if (c) { const go = c.closest(".wfrisk")?.querySelector("[data-wfriskgo]"); if (go) go.disabled = !c.checked; } });
@@ -290,9 +290,9 @@ function wfDetail(id) {
       [tr("d_wf.f.month"), spent ? `${usd(spent.usd)} <span class="meta">· ${esc(tr("d_wf.calls", { n: spent.calls.toLocaleString(L) }))}</span>` : usd(0)],
       ...(c.labelRequired ? [[tr("d_wf.f.label"), esc(tr("d_wf.labelyes"))]] : []),
     ];
-    const acts = `<button type="button" class="${c.on ? "" : "primary"}" data-wfon="${id}" ${wfBusy ? "disabled" : ""}>${ico(c.on ? "pause" : "play", "sm")}${esc(tr(c.on ? "d_wf.turnoff" : "d_wf.turnon"))}</button>
-      ${c.source === "workflow" ? `<button type="button" class="ghost" data-wfreset="${id}" ${wfBusy ? "disabled" : ""}>${ico("refresh", "sm")}${esc(tr("d_wf.reset"))}</button>` : ""}
-      <a class="btn ghost" href="#/keys/keys">${ico("shield", "sm")}${esc(tr("d_wf.keys"))}</a>`;
+    const acts = `<button type="button" class="${c.on ? "" : "primary"}" data-wfon="${id}" ${wfBusy ? "disabled" : ""} data-kind="do">${ico(c.on ? "pause" : "play", "sm")}${esc(tr(c.on ? "d_wf.turnoff" : "d_wf.turnon"))}</button>
+      ${c.source === "workflow" ? `<button type="button" class="ghost" data-wfreset="${id}" ${wfBusy ? "disabled" : ""} data-kind="quiet">${ico("refresh", "sm")}${esc(tr("d_wf.reset"))}</button>` : ""}
+      <a class="btn ghost" href="#/keys/keys" data-kind="open">${ico("shield", "sm")}${esc(tr("d_wf.keys"))}</a>`;
     return mapDetail({ id: "wfDetail", kcls: kind, icon: WF_ICON[id], name: capName(id), sub: `${tr("d_wf.s." + wfStageOf(id))}${c.labelRequired ? " · " + tr("d_wf.ailabel") : ""}`, status, facts, fresh, closeAttr: close,
       note: `${extra ? `<p class="meta wf-note">${ico("info", "sm")} ${esc(extra)}</p>` : ""}<h5 class="wf-h5">${esc(tr("d_wf.others"))}</h5>${wfChoices(id)}${fbSection(id)}`, acts });
   }
@@ -307,7 +307,7 @@ function wfDetail(id) {
   }[id];
   if (!S) return "";
   return mapDetail({ id: "wfDetail", kcls: "k-studio", icon: WF_ICON[id], name: tr("d_wf.n." + id), sub: tr("d_wf.s." + wfStageOf(id)), status: ["ok", tr("d_wf.local")],
-    facts: [...S[0], [tr("d_wf.f.cost"), `<b>${esc(tr("d_wf.free"))}</b>`]], fresh, closeAttr: close, acts: `<a class="btn" href="${S[1]}">${esc(tr(S[2]))} ›</a>` });
+    facts: [...S[0], [tr("d_wf.f.cost"), `<b>${esc(tr("d_wf.free"))}</b>`]], fresh, closeAttr: close, acts: `<a class="btn" href="${S[1]}" data-kind="open">${esc(tr(S[2]))}</a>` });
 }
 const wfStageOf = (id) => ({ footage: "footage", pick: "pick", llm: "words", voice: "sound", music: "sound", sfx: "sound", upscale: "picture", slowmo: "picture", img2video: "picture", "bg-cut": "picture", render: "render", vision: "review", you: "review", networks: "networks", results: "results" }[id] || "");
 /* A template's nine blocks as nine bricks: on this computer, in the cloud, or off. */
@@ -332,7 +332,7 @@ function wfTemplates() {
       <p class="wft-sum" title="${esc(t.summary[lang] || t.summary.en)}">${esc(t.summary[lang] || t.summary.en)}</p>
       ${wfLego(t)}
       <div class="wft-foot"><span class="wft-cost"><b>${t.perReel === 0 ? esc(tr("d_wf.free")) : usd(t.perReel)}</b> ${t.perReel === 0 ? "" : esc(tr("d_wf.areel"))} ${wfDelta(t.perReelNow, t.perReel)}</span>
-        <button type="button" data-wftpl="${esc(t.id)}" aria-expanded="${wfPrev === t.id}" aria-controls="wfPreview">${ico("eye", "sm")}${esc(tr(wfPrev === t.id ? "d_wf.hide" : "d_wf.preview"))}</button></div></li>`;
+        <button type="button" data-wftpl="${esc(t.id)}" aria-expanded="${wfPrev === t.id}" aria-controls="wfPreview" data-kind="open">${ico("eye", "sm")}${esc(tr(wfPrev === t.id ? "d_wf.hide" : "d_wf.preview"))}</button></div></li>`;
   // Track C (24 Nov): folded until opened (six cards made the page 2.2 screens); the one in use is named on the fold.
   const using = (v.templates || []).find((t) => t.id === cur);
   return `<details class="wf-tpls tc-tplfold" data-tctpl="1" ${tcTplOpen || wfPrev ? "open" : ""} aria-labelledby="wfTplTitle"><summary>
@@ -352,14 +352,14 @@ function wfPreview(t) {
     <p class="wfp-total">${esc(tr("d_wf.onereel"))} <b>${usd(t.perReelNow)}</b> → <b>${usd(t.perReel)}</b> ${wfDelta(t.perReelNow, t.perReel)}</p>
     ${(t.notes || []).map((n) => `<p class="warnline">${ico("info", "sm")} ${esc(n)}</p>`).join("")}
     ${(t.missingKeys || []).length ? `<p class="warnline">${ico("alert", "sm")} ${esc(tr("d_wf.needkeys", { list: t.missingKeys.join(", ") }))} <a href="#/keys/keys">${esc(tr("d_wf.keys"))} ›</a></p>` : ""}
-    <div class="row wrap"><button type="button" class="primary" data-wfapply="${esc(t.id)}" ${!t.diff.length || wfBusy ? "disabled" : ""}>${ico("check", "sm")}${esc(tr(wfBusy === "apply" ? "d_wf.applying" : "d_wf.apply"))}</button>
-      <button type="button" data-wfprevx="1">${esc(tr("d_wf.cancel"))}</button><span class="meta">${esc(tr("d_wf.undonote"))}</span></div></section>`;
+    <div class="row wrap"><button type="button" class="primary" data-wfapply="${esc(t.id)}" ${!t.diff.length || wfBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${esc(tr(wfBusy === "apply" ? "d_wf.applying" : "d_wf.apply"))}</button>
+      <button type="button" data-wfprevx="1" data-kind="quiet">${esc(tr("d_wf.cancel"))}</button><span class="meta">${esc(tr("d_wf.undonote"))}</span></div></section>`;
 }
 function renderWorkflow() {
   const head = `<div class="pagehead">${crumbs([tr("nav.settings"), "#/accounts"], [tr("d_nav.workflow")])}</div>`;
   if (!wfView || (Date.now() - (wfView.at || 0) > 120e3)) loadWf();
   if (!wfView) { $("#home").innerHTML = head + loadingHtml(tr("d_nav.workflow")); return; }
-  if (wfView.error) { $("#home").innerHTML = `${head}<div class="empty"><b>${ico("alert", "sm")} ${esc(tr("d_wf.err"))}</b><span class="meta">${esc(wfView.error)}</span><button type="button" data-wfretry="1">${ico("refresh", "sm")}${esc(tr("d_wf.retry"))}</button></div>`; return; }
+  if (wfView.error) { $("#home").innerHTML = `${head}<div class="empty"><b>${ico("alert", "sm")} ${esc(tr("d_wf.err"))}</b><span class="meta">${esc(wfView.error)}</span><button type="button" data-wfretry="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("d_wf.retry"))}</button></div>`; return; }
   const v = wfView, fresh = gxFresh("wf"), prev = wfPrev ? v.templates.find((t) => t.id === wfPrev) : null;
   const onCaps = WF_CAPS.filter((c) => v.capabilities[c].on), local = onCaps.filter((c) => v.capabilities[c].local).length;
   const cur = v.templates.find((t) => t.id === v.template);
@@ -370,7 +370,7 @@ function renderWorkflow() {
           <span class="wf-stat"><b>${onCaps.length}<small>/${WF_CAPS.length}</small></b><span>${esc(tr("d_wf.blockson"))}</span></span>
           <span class="wf-stat"><b>${local}</b><span>${esc(tr("d_wf.onpc"))}</span></span>
           ${cur ? `<span class="wf-stat tpl"><b>${esc(cur.name[lang] || cur.name.en)}</b><span>${esc(tr("d_wf.lasttpl"))}</span></span>` : ""}</div>
-        ${v.undo?.can ? `<p class="wf-undo">${ico("undo", "sm")} <span>${esc(tr("d_wf.canundo", { t: (v.templates.find((t) => t.id === v.undo.template)?.name?.[lang]) || v.undo.template || "" }))}</span> <button type="button" data-wfundo="1" ${wfBusy ? "disabled" : ""}>${esc(tr("d_wf.undo"))}</button></p>` : ""}</div>
+        ${v.undo?.can ? `<p class="wf-undo">${ico("undo", "sm")} <span>${esc(tr("d_wf.canundo", { t: (v.templates.find((t) => t.id === v.undo.template)?.name?.[lang]) || v.undo.template || "" }))}</span> <button type="button" data-wfundo="1" ${wfBusy ? "disabled" : ""} data-kind="quiet">${esc(tr("d_wf.undo"))}</button></p>` : ""}</div>
       <div class="wf-cost" role="region" aria-label="${esc(tr("d_cm.title"))}"><h3>${ico("wave", "sm")} ${esc(tr("d_cm.title"))}</h3>${costMeter(v.spend, { compact: true })}</div>
     </div>
     <div class="wf-canvas${prev ? " previewing" : ""}">
@@ -401,7 +401,7 @@ function aiBlocksCard() {
           <span class="wfc-tags">${c.provider ? `<i class="wtag ${c.local ? "local" : "cloud"}">${esc(wfWhere(c))}</i>` : ""}${c.provider && c.provider !== "own" ? (c.hasKey ? `<i class="wtag ok">${ico("check", "sm")}${esc(tr("d_wf.keyok"))}</i>` : `<a class="wtag warn" href="#/keys/keys" data-aipkey="${esc(c.provider)}">${ico("alert", "sm")}${esc(tr("aip_s.addkey"))} ›</a>`) + aipOutTag(c.provider) : ""}</span></div>
         <div class="ab-price">${c.on ? `<b>${esc(wfCost(c.perReel?.usd))}</b>${unit ? `<span class="meta">${esc(unit)}</span>` : ""}` : `<span class="meta">${esc(tr("d_wf.skipped"))}</span>`}</div>
         <div class="ab-acts"><button type="button" class="ab-sw${c.on ? " on" : ""}" role="switch" aria-checked="${c.on}" data-wfon="${cap}" ${wfBusy ? "disabled" : ""} aria-label="${esc(capName(cap))}"><i aria-hidden="true"></i><span>${esc(tr(c.on ? "d_wf.on" : "d_wf.off"))}</span></button>
-          <button type="button" data-abopen="${cap}" aria-expanded="${open}">${esc(tr(open ? "d_wf.hide" : "d_wf.change"))}</button></div>
+          <button type="button" data-abopen="${cap}" aria-expanded="${open}" data-kind="open">${esc(tr(open ? "d_wf.hide" : "d_wf.change"))}</button></div>
         ${open ? `<div class="ab-choices">${wfChoices(cap)}</div>` : ""}</li>`;
     }).join("")}</ul>`;
   return `<section class="sheet aiblocks" data-anchor="blocks"><h2>${ico("layers", "sm")} ${esc(tr("d_ab.h"))}${v && !v.error ? `<span class="count">${WF_CAPS.filter((c) => v.capabilities[c].on).length}/${WF_CAPS.length}</span>` : ""}</h2>
@@ -431,9 +431,9 @@ function aipOutBanner() {
       <span class="meta">${esc(tr("aip_s.uses", { c: list(mine) }))}</span>
       ${can.length ? `<span class="meta">${can.map((cap) => `${esc(capName(cap))} → <b>${esc(aipBest(cap, p.id).providerName)}</b>`).join(" · ")}</span>` : ""}
       ${cant.length ? `<span class="meta">${esc(tr("aip_s.none", { c: list(cant), p: p.name }))}</span>` : ""}
-      <div class="row wrap">${can.length ? `<button type="button" class="primary" data-aipswitch="${esc(p.id)}" ${wfBusy || fbBusy ? "disabled" : ""}>${ico("refresh", "sm")}${esc(tr("aip_s.switch", { n: can.length }))}</button>` : ""}
-        ${p.billing ? `<a class="btn ghost" href="${escUrl(p.billing)}" target="_blank" rel="noopener">${esc(tr(p.state === "auth" ? "d_wf.keys" : "fb_a.topup"))} ↗</a>` : ""}
-        <button type="button" data-fbtry="${esc(p.id)}" ${fbBusy ? "disabled" : ""}>${ico("refresh", "sm")}${esc(tr("fb_a.try"))}</button></div></div>`;
+      <div class="row wrap">${can.length ? `<button type="button" class="primary" data-aipswitch="${esc(p.id)}" ${wfBusy || fbBusy ? "disabled" : ""} data-kind="do">${ico("refresh", "sm")}${esc(tr("aip_s.switch", { n: can.length }))}</button>` : ""}
+        ${p.billing ? `<a class="btn ghost" href="${escUrl(p.billing)}" target="_blank" rel="noopener" data-kind="open">${esc(tr(p.state === "auth" ? "d_wf.keys" : "fb_a.topup"))} ↗</a>` : ""}
+        <button type="button" data-fbtry="${esc(p.id)}" ${fbBusy ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${esc(tr("fb_a.try"))}</button></div></div>`;
   }).join("");
 }
 document.addEventListener("click", async (e) => {
@@ -496,7 +496,7 @@ function fbStatus(cap) {
   if (u.backup && u.since) return `<p class="fb-st fb-onb" role="status">${ico("refresh", "sm")}<span>${esc(tr("fb_a.st.using", { b: u.providerName, t: fbWhen(u.since), p: u.fromName, why }))}</span></p>`;
   if (u.backup) return `<p class="fb-st fb-onb" role="status">${ico("refresh", "sm")}<span>${esc(tr("fb_a.st.next", { p: u.fromName, why, b: u.providerName }))}</span></p>`;
   return `<p class="fb-st fb-stk" role="status">${ico("alert", "sm")}<span>${esc(tr(u.auto ? "fb_a.st.stuck" : "fb_a.st.noauto", { p: u.fromName, why }))}</span>
-    <button type="button" data-fbtry="${esc(u.from)}">${esc(tr("fb_a.try"))}</button></p>`;
+    <button type="button" data-fbtry="${esc(u.from)}" data-kind="bring">${ico("refresh", "sm")}${esc(tr("fb_a.try"))}</button></p>`;
 }
 /** The detail panel's section: auto-switch, the ordered backups (move, add, remove), each with key, price a reel and docs. */
 function fbSection(cap) {
@@ -515,7 +515,7 @@ function fbSection(cap) {
       <span class="fb-who"><b>${esc(x.providerName)}</b><span class="wfmono">${esc(x.label)}</span></span>
       <span class="wfc-tags">${key}${skip}${health}</span>
       <span class="fb-cost">${x.perReel == null ? "—" : esc(tr("fb_a.reel", { n: x.perReel === 0 ? tr("d_wf.free") : usd(x.perReel) }))}</span>
-      <span class="fb-acts">${x.docs ? `<a class="btn ghost" href="${escUrl(x.docs)}" target="_blank" rel="noopener">${esc(tr("d_wf.docs"))} ↗</a>` : ""}
+      <span class="fb-acts">${x.docs ? `<a class="btn ghost" href="${escUrl(x.docs)}" target="_blank" rel="noopener" data-kind="open">${esc(tr("d_wf.docs"))} ↗</a>` : ""}
         <button type="button" class="icon" data-fbmove="${esc(cap)}|${i}|-1" ${i === 0 || fbBusy ? "disabled" : ""} aria-label="${esc(tr("fb_a.up"))}: ${esc(x.providerName)}" title="${esc(tr("fb_a.up"))}">${ico("chev-u", "sm")}</button>
         <button type="button" class="icon" data-fbmove="${esc(cap)}|${i}|1" ${i === rows.length - 1 || fbBusy ? "disabled" : ""} aria-label="${esc(tr("fb_a.down"))}: ${esc(x.providerName)}" title="${esc(tr("fb_a.down"))}"><span class="fb-flip">${ico("chev-u", "sm")}</span></button>
         <button type="button" class="icon" data-fbdel="${esc(cap)}|${i}" ${fbBusy ? "disabled" : ""} aria-label="${esc(tr("fb_a.remove"))}: ${esc(x.providerName)}" title="${esc(tr("fb_a.remove"))}">${ico("x", "sm")}</button></span></li>`;
@@ -524,7 +524,7 @@ function fbSection(cap) {
   const addable = (c.choices || []).filter((x) => x.provider !== "own" && !x.risk && !x.priceNeeded && !(x.voiceRequired && !x.voiceDefault)
     && !(x.provider === c.provider && x.model === c.model) && !listed.has(x.provider + "|" + x.model));
   const add = addable.length ? `<div class="fb-add"><label class="sr-only" for="fbAdd-${esc(cap)}">${esc(tr("fb_a.add"))}</label><select id="fbAdd-${esc(cap)}" data-fbaddsel="${esc(cap)}">${addable.map((x) => `<option value="${esc(x.provider + "|" + x.model)}">${esc(x.providerName)} · ${esc(x.label)}${x.perReel?.usd != null ? ` · ${esc(tr("fb_a.reel", { n: x.perReel.usd === 0 ? tr("d_wf.free") : usd(x.perReel.usd) }))}` : ""}${!x.hasKey ? ` · ${esc(tr("d_wf.nokey"))}` : ""}</option>`).join("")}</select>
-      <button type="button" data-fbadd="${esc(cap)}" ${fbBusy ? "disabled" : ""}>${ico("plus", "sm")}${esc(tr("fb_a.add"))}</button></div>` : "";
+      <button type="button" data-fbadd="${esc(cap)}" ${fbBusy ? "disabled" : ""} data-kind="do">${ico("plus", "sm")}${esc(tr("fb_a.add"))}</button></div>` : "";
   return `<section class="fb-sec${f.using?.backup ? " fb-onb" : ""}" aria-label="${esc(tr("fb_a.h"))}"><h5 class="wf-h5">${esc(tr("fb_a.h"))}</h5>
     ${fbStatus(cap)}
     <div class="fb-top"><button type="button" class="ab-sw${f.auto ? " on" : ""}" role="switch" aria-checked="${f.auto}" data-fbauto="${esc(cap)}" ${!master || fbBusy ? "disabled" : ""}><i aria-hidden="true"></i><span>${esc(tr("fb_a.auto"))}</span></button>
@@ -546,7 +546,7 @@ function fbCard() {
     return `<li class="fb-prov${bad ? " bad" : ""}"><i class="fb-dot ${esc(p.state)}" aria-hidden="true"></i><b>${esc(p.name)}</b>
       <span class="fb-state">${esc(tr("fb_a.h." + p.state))}${when ? ` · ${esc(when)}` : ""}</span>
       <span class="meta">${p.caps.length ? esc(tr("fb_a.uses", { c: p.caps.map(capName).join(lang === "ja" ? "、" : ", ") })) : ""}</span>
-      <span class="fb-acts">${bad && p.message ? `<details class="fb-why"><summary>${esc(tr("fb_a.why"))}</summary><span class="meta">${esc(p.message)}</span></details>` : ""}${bad ? `<button type="button" data-fbtry="${esc(p.id)}" ${fbBusy ? "disabled" : ""}>${ico("refresh", "sm")}${esc(tr("fb_a.try"))}</button>` : ""}${bad && p.billing ? `<a class="btn ghost" href="${escUrl(p.billing)}" target="_blank" rel="noopener">${esc(p.state === "out_of_credit" ? tr("fb_a.topup") : tr("d_wf.keys"))} ↗</a>` : ""}${!bad && p.hasKey && p.caps.length ? `<button type="button" class="aip-link" data-aipout="${esc(p.id)}" ${fbBusy ? "disabled" : ""}>${esc(tr("aip_s.markout"))}</button>` : ""}</span></li>`;
+      <span class="fb-acts">${bad && p.message ? `<details class="fb-why"><summary>${esc(tr("fb_a.why"))}</summary><span class="meta">${esc(p.message)}</span></details>` : ""}${bad ? `<button type="button" data-fbtry="${esc(p.id)}" ${fbBusy ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${esc(tr("fb_a.try"))}</button>` : ""}${bad && p.billing ? `<a class="btn ghost" href="${escUrl(p.billing)}" target="_blank" rel="noopener" data-kind="open">${esc(p.state === "out_of_credit" ? tr("fb_a.topup") : tr("d_wf.keys"))} ↗</a>` : ""}${!bad && p.hasKey && p.caps.length ? `<button type="button" class="aip-link" data-aipout="${esc(p.id)}" ${fbBusy ? "disabled" : ""}>${esc(tr("aip_s.markout"))}</button>` : ""}</span></li>`;
   };
   return `<div class="fb-card" data-anchor="fallback"><h3>${ico("refresh", "sm")} ${esc(tr("fb_a.card"))}</h3>
     <div class="fb-set"><button type="button" class="ab-sw${s.on ? " on" : ""}" role="switch" aria-checked="${!!s.on}" data-fbmaster="1" ${fbBusy ? "disabled" : ""}><i aria-hidden="true"></i><span>${esc(tr(s.on ? "d_wf.on" : "d_wf.off"))}</span></button>

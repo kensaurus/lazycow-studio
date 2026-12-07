@@ -33,7 +33,7 @@ function plainTabHtml(kept) {
   return `<section class="panel pl"><div class="row"><h3>${ico("type")} ${esc(tr("pl_w.h"))}</h3><span class="grow"></span>${seg}</div>
       <p class="note">${esc(tr("pl_w.l." + V.level + ".hint"))}</p>
       <form class="pl-try" data-pltry="1"><label>${esc(tr("pl_w.try"))}<textarea name="t" rows="2" maxlength="2000" data-pldraft="t" data-lyfocus="plt" placeholder="${esc(tr("pl_w.tryph"))}">${esc(plainDraft.t)}</textarea></label>
-        <button type="submit">${ico("search", "sm")}${esc(tr("pl_w.check"))}</button></form>${checked}
+        <button type="submit" data-kind="do">${ico("search", "sm")}${esc(tr("pl_w.check"))}</button></form>${checked}
       <h4>${esc(tr("pl_w.flagged", { n: flagged.length }))}</h4>
       ${flagged.length ? `<ul class="pl-found">${flagged.slice(0, 30).map((l) => `<li><span class="wja">${esc(l.ja.replace(/\n/g, " "))}</span> ${plainChip(l)}<br><span class="meta">${esc(l.tells[0].fix)}</span></li>`).join("")}</ul>`
         : `<p class="meta">${ico("check", "sm")} ${esc(tr("pl_w.none"))}</p>`}
@@ -42,7 +42,7 @@ function plainTabHtml(kept) {
       <details class="pl-more" ${V.extra.length ? "open" : ""}><summary>${esc(tr("pl_w.ownh", { n: V.extra.length }))}</summary>
         ${own ? `<ul class="pl-own">${own}</ul>` : ""}
         <form class="row wrap" data-pladd="1"><input name="phrase" maxlength="60" required data-pldraft="phrase" data-lyfocus="plp" value="${esc(plainDraft.phrase)}" placeholder="${esc(tr("pl_w.phrase"))}" aria-label="${esc(tr("pl_w.phrase"))}">
-          <input name="why" maxlength="200" data-pldraft="why" data-lyfocus="plw" value="${esc(plainDraft.why)}" placeholder="${esc(tr("pl_w.why"))}" aria-label="${esc(tr("pl_w.why"))}"><button type="submit">${ico("plus", "sm")}${esc(tr("pl_w.add"))}</button></form></details>
+          <input name="why" maxlength="200" data-pldraft="why" data-lyfocus="plw" value="${esc(plainDraft.why)}" placeholder="${esc(tr("pl_w.why"))}" aria-label="${esc(tr("pl_w.why"))}"><button type="submit" data-kind="do">${ico("plus", "sm")}${esc(tr("pl_w.add"))}</button></form></details>
     </section>${planSetHtml()}`;
 }
 async function plainSave(change) {
@@ -140,7 +140,7 @@ function rvPlanHtml(slug) {
   // own words, beside this reel; the new version waits in Posting › Versions to compare (2 Dec 2026: the hint pointed
   // there, but only booked reels could be re-cut).
   const pic = v.parts.find((p) => p.id === "picture" && p.verdict === "fix" && p.recut !== "none");  // "none": a re-cut found nothing better
-  const recut = pic ? `<button class="mini" data-rvrecut="${esc(slug)}">${ico("scissors", "sm")}${esc(tr("rv_p.recut"))}</button>` : "";
+  const recut = pic ? `<button class="mini" data-rvrecut="${esc(slug)}" data-kind="make">${ico("scissors", "sm")}${esc(tr("rv_p.recut"))}</button>` : "";
   return `<div class="rvplan rvplan-${v.verdict}"><b>${ico("alert", "sm")} ${esc(tr(v.verdict === "fix" ? "rv_p.fix" : "rv_p.look"))}</b><ul>${lines}</ul>${recut}</div>`;
 }
 document.addEventListener("click", async (e) => {
