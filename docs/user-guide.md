@@ -9,6 +9,9 @@ The README says what the studio is and how to install it. [architecture.md](arch
 
 Open the studio at **http://127.0.0.1:4317** on the studio computer. If the page does not load, open a terminal in the studio folder and run `npm run review`.
 
+
+![Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.](media/before-after.gif)
+
 ## Contents
 
 - [Your first day](#your-first-day)
