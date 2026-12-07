@@ -35,7 +35,7 @@
 <script>
   const ja = location.search === '?ja'
   const T = ja
-    ? { t0: 'これまで', t1: 'Lazycow なら', c0: 'たまった動画', c1: '短いリールに', c2: '予約か準備完了', ok: '承認', days: '月火水木金土日' }
+    ? { t0: 'これまで', t1: 'Lazycow なら', c0: 'たまった動画', c1: '短いリールに', c2: '予約・投稿準備', ok: '承認', days: '月火水木金土日' }
     : { t0: 'Today', t1: 'With Lazycow', c0: 'Unposted clips', c1: 'A short reel', c2: 'Booked or ready', ok: 'Approve', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
   const $ = (id) => document.getElementById(id)
   for (const k of ['t0', 't1', 'c0', 'c1', 'c2']) $(k).textContent = T[k]
