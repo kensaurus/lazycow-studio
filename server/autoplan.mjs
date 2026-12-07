@@ -107,6 +107,9 @@ export function fitsNetwork(manifest, network, spec) {
   if (long && ch.variant !== "b-explainer") return false;
   if (network === "linkedin" && !long) return false;
   if (network === "gbp" && (manifest?.stats?.faces || 0) > 0) return false;
+  // Longer than the network takes (channels.json maxSec, e.g. Google Maps 30 s): packaging makes no files for it, so
+  // Plan posts chose it and refused it every day (6 Dec 2026, a 33 s site walk on Maps).
+  if (ch.maxSec && Number(manifest?.durationSec) > ch.maxSec) return false;
   return true;
 }
 

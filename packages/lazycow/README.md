@@ -104,7 +104,7 @@ Claude Desktop or Cursor (`claude_desktop_config.json` / `.cursor/mcp.json`):
 
 The server finds the studio by itself: `STUDIO_PORT` and `STUDIO_API_TOKEN` when set, else the `.env` in `LAZYCOW_DIR`, else the folder the setup recorded. So your agent config never holds a copy of the token.
 
-The 54 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
+The 55 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
 
 | Area | Tools |
 |:--|:--|
@@ -115,7 +115,7 @@ The 54 tools ("reads" change nothing; "spends" means paid AI, priced first and k
 | Footage | `footage_map` (what was filmed, grouped, and what to film next), `closer_look` (reads; turns the opt-in look on your own vision model on or off), `closer_look_run` (starts it) |
 | Render engine | `render_engine` (reads; chooses Remotion, HyperFrames with your own HTML design, or both to compare) |
 | Jobs | `job_status`, `cancel_job` |
-| Posting | `list_posts`, `list_accounts`, `check_connections` (reads); `plan_post`, `publish_reel`, `schedule_reel` (approved reels only), `stop_bookings` (a day on; dry run unless confirmed) |
+| Posting | `list_posts`, `list_accounts`, `check_connections` (reads); `plan_post`, `move_post`, `publish_reel`, `schedule_reel` (approved reels only), `stop_bookings` (a day on; dry run unless confirmed) |
 | Research | `research_ideas`, `research_events`, `research_page`, `research_site_check`, `research_links` (reads the web through the studio; suggestions, never posted) |
 | Versions | `reel_versions` (reads); `recut_reels` (a better cut beside the live one, in the background); `keep_live_version` (throws one candidate away). Switching to a better cut approves it, so a person does that in the studio |
 | AI assist | `ai_estimate`, `ai_review` (reads); `ai_run` (spends, never changes an approved reel) |

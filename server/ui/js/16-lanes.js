@@ -22,7 +22,7 @@ function laneData(days, { only = "all", kind = "all" } = {}) {
     const ps = p.network === "youtube" ? postState(p.slug).youtube : null;
     const st = lnState(ps && ps.id === p.id ? { ...p, status: ps.status } : p), t = new Date(p.at).getTime();
     return { row: p.network, day: dayOf(p.at), state: st, id: p.id, slug: p.slug, at: p.at, t, hm: wallOf(t).slice(11, 16), name: reelName(p.slug), type: postType(p),
-      movable: MOVABLE.includes(p.status) && t > now + 15 * 60e3, raw: p.status, test: tcTestHour(p) };
+      movable: canMove(p) && t > now + 15 * 60e3, raw: p.status, test: tcTestHour(p) };
   }).filter((x) => x.state).sort((a, b) => a.t - b.t);
   const on = only === "all" ? PLAN_NETS() : PLAN_NETS().filter((n) => n === only);
   const nets = [...new Set([...on, ...items.map((x) => x.row)])].sort((a, b) => (WEEK_ORDER.indexOf(a) + 1 || 99) - (WEEK_ORDER.indexOf(b) + 1 || 99));

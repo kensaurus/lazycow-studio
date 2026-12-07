@@ -56,8 +56,9 @@ FB_PERMS = {
     "instagram_manage_insights": ("read Instagram Story numbers (they last 24 hours)", False),
     "business_management": ("find a Page kept in a business portfolio", False),
 }
-STUDIO_NETS = ("youtube", "facebook", "instagram-story", "bluesky")
-NAMES = {"youtube": "YouTube", "facebook": "Facebook", "instagram-story": "Instagram Stories", "bluesky": "Bluesky",
+STUDIO_NETS = ("youtube", "facebook", "instagram-story", "photo-story", "bluesky")
+NAMES = {"youtube": "YouTube", "facebook": "Facebook", "instagram-story": "Instagram Stories",
+         "photo-story": "Instagram Stories (photo posts)", "bluesky": "Bluesky",
          "tiktok": "TikTok", "x": "X", "linkedin": "LinkedIn", "gbp": "Google Maps", "line-oa": "LINE", "pinterest": "Pinterest",
          "threads": "Threads", "instagram": "Instagram"}
 FAIL_DAYS = 14
@@ -180,14 +181,26 @@ def _fb_checks() -> tuple[list[dict], str | None]:
     granted = set(d.get("scopes") or [])
     use_cases = f"https://developers.facebook.com/apps/{app[0]}/use_cases/"
     missing = [p for p in FB_PERMS if p not in granted]
-    for p in missing:
-        use, needed = FB_PERMS[p]
-        out.append(_check(f"perm-{p}", False if needed else None, f"Without {p} the studio cannot {use}.",
-                          f"Add {p} to your Meta app (Use cases › Customize › Permissions and features › Add), then Accounts › Facebook › Connect again.",
+    # One line per kind (6 Dec 2026: three missing Instagram permissions were three rows, each naming the Page again,
+    # above the Instagram rows they caused): the ones posting needs, then the ones a feature needs.
+    for needed, cid in ((True, "perm-needed"), (False, "perm-optional")):
+        these = [p for p in missing if FB_PERMS[p][1] is needed]
+        if not these:
+            continue
+        names = _and(these)
+        out.append(_check(cid, False if needed else None,
+                          f"The sign-in lacks {names}, so the studio cannot {_and([FB_PERMS[p][0] for p in these])}.",
+                          f"Add {'it' if len(these) == 1 else 'them'} to your Meta app (Use cases › Customize › Permissions and features › Add), "
+                          f"then Accounts › Facebook › Connect again and allow {'it' if len(these) == 1 else 'all of them'}.",
                           use_cases))
     if not missing:
         out.append(_check("permissions", True, "Every permission the studio uses is granted."))
     return out, st.get("account")
+
+
+def _and(items: list[str]) -> str:
+    items = list(items)
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def _ig_checks() -> tuple[list[dict], str | None]:
@@ -299,7 +312,8 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
     used = _in_use(posts, now)
     asked = {n for n in (req.get("nets") or []) if isinstance(n, str) and re.fullmatch(r"[a-z0-9-]{1,40}", n)}
     nets = used | asked
-    runners = {"youtube": _yt_checks, "facebook": _fb_checks, "instagram-story": _ig_checks, "bluesky": _bsky_checks}
+    # A photo post's Story goes out through the same Instagram account as a reel's (studio.stills, publish.py), not Chrome.
+    runners = {"youtube": _yt_checks, "facebook": _fb_checks, "instagram-story": _ig_checks, "photo-story": _ig_checks, "bluesky": _bsky_checks}
     out = []
     for net in sorted(nets | {n for n in STUDIO_NETS if n in nets or req.get("all")}, key=lambda n: (n not in STUDIO_NETS, n)):
         if net in runners:
@@ -316,8 +330,13 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
                         "Settings › Keys & AI › Chrome link key, or open the studio's Chrome helper.")] if chrome is False else [])
         fail = last_failure(posts, net, now)
         if fail:
-            checks.append(_check("lastpost", False, _scrub(f"The post booked for {str(fail.get('at'))[:16].replace('T', ' ')} did not go out"
-                                                          + (f": {fail.get('note')}" if fail.get("note") else ".")),
+            note = str(fail.get("note") or "")
+            # The failure a check on this network already names is not written out a second time.
+            same = note and any(c["ok"] is False and c["say"][:60] and c["say"][:60] in note for c in checks)
+            when = str(fail.get("at"))[:16].replace("T", " ")
+            checks.append(_check("lastpost", False, _scrub(f"The post booked for {when} did not go out"
+                                                          + (" because of the problem above." if same else f": {note}" if note else ".")),
+                                 "Fix that, then Posting › book it again (or post it by hand)." if same else
                                  "Fix what it says, then Posting › book it again (or post it by hand)."))
         out.append({"network": net, "name": NAMES.get(net, net), "via": via, "account": account, "state": _state(checks), "checks": checks})
     counts = {k: sum(1 for n in out if n["state"] == k) for k in ("ok", "warn", "bad")}

@@ -873,9 +873,12 @@ def collect(req: dict | None = None) -> dict:
         have.setdefault(r["post_id"], []).append(r)
     stored, skipped, problems, manual, notes = [], [], [], [], list(found)
     by_net: dict[str, list[dict]] = {}
+    since = account_since(_posts())
     for p in posts:
         mine = have.get(p["id"], [])
         if not collected(p):
+            if _old_account(p, since):
+                continue
             if checkpoint(p["age_h"]) and not any(r["checkpoint"] == checkpoint(p["age_h"]) for r in mine):
                 manual.append({"post_id": p["id"], "slug": p["slug"], "network": p["network"], "age_h": p["age_h"],
                                "checkpoint": checkpoint(p["age_h"]), "url": p.get("url")})
@@ -975,6 +978,14 @@ def manual(req: dict) -> dict:
     return {"stored": row, "post": {k: p[k] for k in ("id", "slug", "network", "at", "url")}}
 
 
+def _old_account(p: dict, since: dict) -> bool:
+    """Was this post made on the account the network used before (account_since)? It is not on the page of the account
+    signed in now, so looking for it there never finds it (7 Dec 2026: seven TikTok posts on the deleted Singapore
+    account were looked for every hour, "not found on its page")."""
+    t, start = _when(p.get("at")), since.get(p.get("network"))
+    return bool(t and start and t < start)
+
+
 def needs(req: dict | None = None) -> dict:
     """Read-only: live posts on networks without an API collector whose current checkpoint has no reading yet.
     The same list collect() returns as needsNumbers, without reading any network or moving the hourly timer."""
@@ -984,8 +995,9 @@ def needs(req: dict | None = None) -> dict:
     for r in readings():
         have.setdefault(r["post_id"], []).append(r)
     out = []
+    since = account_since(_posts())
     for p in live_posts(_now()):
-        if collected(p) or (nets and p["network"] not in nets):
+        if collected(p) or (nets and p["network"] not in nets) or _old_account(p, since):
             continue
         if p["network"] == "line-oa" and p.get("seen_at"):
             continue  # LINE has no numbers: once the message list shows it sent, there is nothing more to read

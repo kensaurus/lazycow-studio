@@ -884,7 +884,15 @@ function tcNcGroups(need) {
     if (!g.has(k)) g.set(k, { x, nets: [] });
     g.get(k).nets.push(n);
   }
-  return [...g.values()];
+  // Then one row per set of networks with all of its findings under it (6 Dec 2026: Facebook's name was written above
+  // each of its three findings).
+  const rows = new Map();
+  for (const { x, nets } of g.values()) {
+    const k = nets.map((n) => n.network).join(",");
+    if (!rows.has(k)) rows.set(k, { nets, xs: [] });
+    rows.get(k).xs.push(x);
+  }
+  return [...rows.values()];
 }
 /* The check's networks as the page shows them: fine, a step still to do under Needs one step (inStep), or a finding to
    list. A network in its step keeps only a failed post of its own as a finding (BL-135). */
@@ -923,8 +931,8 @@ function netCheckHtml(once = [], inUse = []) {
   const sum = [part(c.ok, "rv.nc.ok", "", fine.length ? tr("nc.fine", { list: names(fine) }) : ""), part(c.step, "rv.nc.step", "t-warn", tr("rv.nc.steptip", { list: names(steps) })),
     part(c.warn, "rv.nc.warn", "t-warn", ""), part(c.bad, "rv.nc.bad", "t-bad", "")].filter(Boolean).join(" · ");
   return `<section class="netcheck ${worst}" aria-live="polite">${head(worst, sum + (V.at ? ` · ${esc(whenText(V.at))}` : ""))}
-    ${need.length ? `<ul class="nclist">${tcNcGroups(need).map(({ x, nets: ns }) => `<li><span class="ncnet">${ns.map((n) => `<span class="tc-ncn">${netLogo(n.network, "sm")}${esc(n.name)}${n.account ? ` <span class="meta">${esc(n.account)}</span>` : ""}</span>`).join("")}</span>
-      <ul>${item(x)}</ul></li>`).join("")}</ul>` : ""}</section>`;
+    ${need.length ? `<ul class="nclist">${tcNcGroups(need).map(({ xs, nets: ns }) => `<li><span class="ncnet">${ns.map((n) => `<span class="tc-ncn">${netLogo(n.network, "sm")}${esc(n.name)}${n.account ? ` <span class="meta">${esc(n.account)}</span>` : ""}</span>`).join("")}</span>
+      <ul>${xs.sort((a, b) => (a.ok === false ? 0 : 1) - (b.ok === false ? 0 : 1)).map(item).join("")}</ul></li>`).join("")}</ul>` : ""}</section>`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-netcheck]")) runNetCheck(); });
 function drawAccounts() {

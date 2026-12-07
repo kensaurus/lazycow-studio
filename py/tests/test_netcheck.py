@@ -88,10 +88,10 @@ def test_facebook_permissions_come_from_debug_token_and_never_leak_the_token(mon
     checks, account = nc._fb_checks()
     assert seen["path"] == "debug_token" and seen["token"] == "1234567890123456|" + "s" * 32 and seen["input_token"] == SECRET_TOKEN
     bad = {c["id"]: c for c in checks if c["ok"] is not True}
-    assert bad["perm-pages_manage_posts"]["ok"] is False, "posting needs it"
-    assert bad["perm-instagram_manage_insights"]["ok"] is None, "a feature, not posting"
-    assert "developers.facebook.com/apps/1234567890123456/use_cases" in bad["perm-instagram_manage_insights"]["url"]
-    assert "Connect again" in bad["perm-instagram_manage_insights"]["fix"]
+    assert bad["perm-needed"]["ok"] is False and "pages_manage_posts" in bad["perm-needed"]["say"], "posting needs it"
+    assert bad["perm-optional"]["ok"] is None and "instagram_manage_insights" in bad["perm-optional"]["say"], "a feature, not posting"
+    assert "developers.facebook.com/apps/1234567890123456/use_cases" in bad["perm-optional"]["url"]
+    assert "Connect again" in bad["perm-optional"]["fix"]
     assert SECRET_TOKEN not in json.dumps(checks) and account == "Shop Page"
 
 
@@ -153,3 +153,27 @@ def test_a_google_tools_sign_in_is_not_checked_as_a_channel(monkeypatch):
     a2 = [c for c in checks if c["id"].endswith("a2") or "-a2-" in c["id"]]
     assert [c["ok"] for c in a2] == [True] and "Google tools (search)" in a2[0]["say"]
     assert account == "Shop"
+
+
+def test_one_line_for_missing_feature_permissions_and_photo_stories_checked_as_instagram(monkeypatch):
+    """6 Dec 2026: three missing Instagram permissions were three rows, photo-story was checked as a Chrome network under
+    its raw id, and its failed post repeated the Instagram account problem word for word."""
+    from studio.connectors import facebook as fb
+
+    monkeypatch.setattr(fb, "status", lambda: {"connected": True, "account": "Shop Page", "error": None})
+    monkeypatch.setattr(fb, "app", lambda: ("1234567890123456", "s" * 32))
+    monkeypatch.setattr(fb, "_load", lambda: {"token": SECRET_TOKEN, "page_id": "1"})
+    granted = [p for p in nc.FB_PERMS if not p.startswith("instagram_")]
+    monkeypatch.setattr(fb, "_get", lambda path, token, **kw: (200, {"data": {"is_valid": True, "expires_at": 0, "scopes": granted}}, b""))
+    checks, _ = nc._fb_checks()
+    open_ = [c for c in checks if c["ok"] is not True]
+    assert [c["id"] for c in open_] == ["perm-optional"]
+    assert "instagram_basic, instagram_content_publish and instagram_manage_insights" in open_[0]["say"]
+    gone = "Facebook does not show an Instagram account for this Page: link the Instagram professional account to the Page"
+    monkeypatch.setattr(nc, "_ig_checks", lambda: ([nc._check("account", False, gone, "Link it, then connect again.")], None))
+    posts = [{"network": "photo-story", "slug": "p1", "status": "failed", "at": at(-3), "note": gone + " in Meta Business Suite"}]
+    out = nc.check({"chrome": True, "nets": ["photo-story"]}, posts=posts)
+    ps = next(n for n in out["networks"] if n["network"] == "photo-story")
+    assert ps["name"] == "Instagram Stories (photo posts)" and ps["via"] == "studio"
+    assert [c["id"] for c in ps["checks"]] == ["account", "lastpost"]
+    assert ps["checks"][1]["say"].endswith("because of the problem above.") and gone not in ps["checks"][1]["say"]
