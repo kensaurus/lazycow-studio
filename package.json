@@ -17,6 +17,7 @@
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts",
     "review": "node server/review.mjs",
+    "readme:apps": "node scripts/gen-readme-apps.mjs README.md:en README.ja.md:ja",
     "setup": "node scripts/setup.mjs",
     "app": "node scripts/app.mjs",
     "holidays": "python scripts/holidays.py",
