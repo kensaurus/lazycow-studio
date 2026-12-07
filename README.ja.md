@@ -1,13 +1,15 @@
 <div align="center">
 
+<img src="server/brand/icon-192.png" width="88" height="88" alt="Lazycow Studio のアイコン: 眠そうな牛">
+
 # Lazycow Studio
 
 **撮ったのはあなた。編集は Lazycow。**
 
-スマホに撮りっぱなしの動画を、短い投稿にします。あなたが承認（Approve）を押すと、投稿します。<br/>
-無料で、あなたのパソコンの中で動きます。
+スマホに撮りっぱなしの動画を、短い投稿にします。あなたが承認（Approve）を押すと、投稿するか、あなたが投稿できるように用意します。<br/>
+無料です。投稿はすべてあなたが承認します。動画はあなたのパソコンの中に置いたままです。
 
-<img src="docs/media/before-after.ja.gif" width="720" alt="これまで：撮りっぱなしの動画でいっぱいのスマホ。Lazycow なら：良い場面を選び、短いリールを作り、あなたが承認を押すと、1週間のうち5日分の投稿が予約されます。">
+<img src="docs/media/before-after.ja.gif" width="720" alt="これまで：撮りっぱなしの動画でいっぱいのスマホ。Lazycow なら：良い場面を選んで短いリールを作ります。あなたが承認を押すと、1週間のうち5日分の投稿が、予約されるか、あなたが投稿できるように用意されます。">
 
 <a href="https://github.com/kensaurus/lazycow-studio/releases/latest"><img src="https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-4d6b45?style=for-the-badge" width="240" alt="Lazycow をダウンロード"></a>
 
@@ -23,7 +25,7 @@ Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です�
 |:--|:--|
 | スマホに動画が何百本。投稿はゼロ | フォルダの中から良い場面を見つけます |
 | 動画1本の編集に、ひと晩 | 無料の音楽に合わせた、縦型の短いリールに |
-| 何週間も投稿を忘れる | 1本ずつ承認したら、1週間分の投稿を予約 |
+| 何週間も投稿を忘れる | 1本ずつ承認したら、1週間分の投稿を予約か、投稿できるように用意 |
 | 何を撮ればいいかわからない | 次に撮るものを教えます |
 
 - **承認を押すまで、何も投稿されません。** AIは下書きを作れますが、承認はできません。
@@ -115,4 +117,16 @@ claude mcp add lazycow -- npx -y lazycow mcp
 
 Lazycow Studio は **[kensaurus](https://kensaur.us)** が作っています。使うだけなら、何もしなくて大丈夫です。https://kensaur.us へのリンクをいただけると、とてもうれしいです。
 
-同じ作者のアプリ: [Mushi Mushi](https://kensaur.us/mushi-mushi/?utm_source=lazycow&utm_medium=readme&utm_campaign=family) · [kenji skills](https://kensaur.us/notes/kenji-skills/?utm_source=lazycow&utm_medium=readme&utm_campaign=family) · [嬬恋牧場Work&Camp](https://tsumagoi.kensaur.us/?utm_source=lazycow&utm_medium=readme&utm_campaign=family) · [すべてのアプリ](https://kensaur.us/?view=portfolio&utm_source=lazycow&utm_medium=readme&utm_campaign=family)
+## 同じ作者のほかのアプリ
+
+<!-- apps:start (generated from kensaur.us/apps.json: node scripts/gen-readme-apps.mjs) -->
+| | |
+| --- | --- |
+| <img src="https://tsumagoi.kensaur.us/apple-touch-icon.png" width="20" height="20" alt="嬬恋牧場Work&Camp icon"> **[嬬恋牧場Work&Camp](https://tsumagoi.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 自分たちで運営する、山の24時間ラウンジ | <img src="https://kensaur.us/mushi-mushi/docs/apple-touch-icon.png" width="20" height="20" alt="Mushi Mushi icon"> **[Mushi Mushi](https://kensaur.us/mushi-mushi/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: AIで作ったアプリが壊れた理由を説明し、直し方をエディタに渡す |
+| <img src="https://solo-boss.kensaur.us/apple-touch-icon.png" width="20" height="20" alt="一人社長 icon"> **[一人社長](https://solo-boss.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 一人会社の帳簿づけから、決算・申告まで | <img src="https://kensaurus.github.io/skills/logo.png" width="20" height="20" alt="kenji skills icon"> **[kenji skills](https://github.com/kensaurus/skills?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: AIのコーディング助手を、最後まで正しく動かす手順書集 |
+| <img src="https://kensaur.us/tsumagoi-plan/cabbage-icon.svg" width="20" height="20" alt="牧場計画 icon"> **[牧場計画](https://kensaur.us/tsumagoi-plan/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 嬬恋牧場Work&Campの事業計画書 | <img src="https://kensaur.us/daily-reports/favicon.svg" width="20" height="20" alt="日報台帳 icon"> **[日報台帳](https://kensaur.us/daily-reports/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: チームの日々の作業を記録する日報アプリ |
+| <img src="https://kensaur.us/skin-analysis/apple-touch-icon.png" width="20" height="20" alt="肌診断 icon"> **[肌診断](https://kensaur.us/skin-analysis/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 自撮り1枚で、肌のスコアとケアのヒント | <img src="https://kensaur.us/project-flow/favicon.svg" width="20" height="20" alt="ProjectFlow icon"> **[ProjectFlow](https://kensaur.us/project-flow/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 案件・見積・請求・納品を、ひとつの画面で |
+| <img src="https://kensaur.us/glot-it/icon-512.png" width="20" height="20" alt="glot.it icon"> **[glot.it](https://kensaur.us/glot-it/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: AIの先生と話せる、タイ語学習アプリ | <img src="https://kensaur.us/cheezu/assets/apple-touch-icon.png" width="20" height="20" alt="Cheezu icon"> **[Cheezu](https://kensaur.us/cheezu/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: ゲスト全員に、使い捨てカメラを |
+| <img src="https://kensaur.us/yen-yen/apple-icon.png" width="20" height="20" alt="yen-yen icon"> **[yen-yen](https://kensaur.us/yen-yen/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 銀行ログイン不要、ふたりでつける家計簿 | <img src="https://kensaur.us/the-wanting-mind/pwa-512x512.png" width="20" height="20" alt="渇望する心 icon"> **[渇望する心](https://kensaur.us/the-wanting-mind/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 人はなぜ欲しがるのか。無料で読める本 |
+| <img src="https://talk.kensaur.us/pwa-192.png" width="20" height="20" alt="lets-talk icon"> **[lets-talk](https://talk.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 気まずい一文を送る前に採点 |  |
+<!-- apps:end -->

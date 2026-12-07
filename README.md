@@ -1,13 +1,15 @@
 <div align="center">
 
+<img src="server/brand/icon-192.png" width="88" height="88" alt="Lazycow Studio icon: a sleepy cow">
+
 # Lazycow Studio
 
 **You shot it. Lazycow edits it.**
 
-It turns the phone videos you never edited into short posts. You press Approve, and it posts them.<br/>
-Free, and it runs on your own computer.
+It turns the phone videos you never edited into short posts. You press Approve. It posts them, or gets them ready for you to post.<br/>
+Free. You approve every post. Your videos stay on your computer.
 
-<img src="docs/media/before-after.gif" width="720" alt="Today: a phone full of clips you never post. With Lazycow: it picks the good moments, makes a short reel, you press Approve, and posts are booked on five days of the week.">
+<img src="docs/media/before-after.gif" width="720" alt="Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.">
 
 <a href="https://github.com/kensaurus/lazycow-studio/releases/latest"><img src="https://img.shields.io/badge/Download_Lazycow-4d6b45?style=for-the-badge" width="300" alt="Download Lazycow"></a>
 
@@ -23,7 +25,7 @@ Made for small hotels, guesthouses, cafés, shops and creators · [日本語](RE
 |:--|:--|
 | Hundreds of clips on your phone, none posted | It finds the good moments in your folder |
 | An evening per video in an editor | Short vertical reels, cut to free music |
-| You forget to post for weeks | A week of posts, booked after you approve each one |
+| You forget to post for weeks | A week of posts after you approve each one: booked, or ready for you to post |
 | You don't know what to film | It tells you what to film next |
 
 - **Nothing is posted until you press Approve.** AI can make drafts. It cannot approve.
@@ -140,9 +142,22 @@ Lazycow Studio is made by **Kenji Sakuramoto ([kensaurus](https://kensaur.us))**
 - **Helping?** Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [Code of Conduct](.github/CODE_OF_CONDUCT.md). Security problems: [SECURITY.md](.github/SECURITY.md).
 - **Writing about it?** Use "Cite this repository" on GitHub ([CITATION.cff](CITATION.cff)).
 
-More from the same maker: [Mushi Mushi](https://kensaur.us/mushi-mushi/?utm_source=lazycow&utm_medium=readme&utm_campaign=family), the bug button for apps built with AI · [kenji skills](https://kensaur.us/notes/kenji-skills/en/?utm_source=lazycow&utm_medium=readme&utm_campaign=family) · [Tsumagoi Work&Camp](https://tsumagoi.kensaur.us/?utm_source=lazycow&utm_medium=readme&utm_campaign=family) · [all apps](https://kensaur.us/?view=portfolio&utm_source=lazycow&utm_medium=readme&utm_campaign=family)
+## More apps from the same maker
+
+<!-- apps:start (generated from kensaur.us/apps.json: node scripts/gen-readme-apps.mjs) -->
+| | |
+| --- | --- |
+| <img src="https://tsumagoi.kensaur.us/apple-touch-icon.png" width="20" height="20" alt="Tsumagoi Work&Camp icon"> **[Tsumagoi Work&Camp](https://tsumagoi.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A 24-hour mountain lounge, run by us | <img src="https://kensaur.us/mushi-mushi/docs/apple-touch-icon.png" width="20" height="20" alt="Mushi Mushi icon"> **[Mushi Mushi](https://kensaur.us/mushi-mushi/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: One place to improve your AI-built app |
+| <img src="https://solo-boss.kensaur.us/apple-touch-icon.png" width="20" height="20" alt="Solo Boss icon"> **[Solo Boss](https://solo-boss.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Bookkeeping through to tax filing, for one-person companies | <img src="https://kensaurus.github.io/skills/logo.png" width="20" height="20" alt="kenji skills icon"> **[kenji skills](https://github.com/kensaurus/skills?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Step-by-step playbooks that keep AI coding assistants on track |
+| <img src="https://kensaur.us/tsumagoi-plan/cabbage-icon.svg" width="20" height="20" alt="Ranch Plan icon"> **[Ranch Plan](https://kensaur.us/tsumagoi-plan/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: The business plan behind Tsumagoi Work&Camp | <img src="https://kensaur.us/daily-reports/favicon.svg" width="20" height="20" alt="Project Ledger icon"> **[Project Ledger](https://kensaur.us/daily-reports/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A daily work log for a team’s projects |
+| <img src="https://kensaur.us/skin-analysis/apple-touch-icon.png" width="20" height="20" alt="Skin Analysis icon"> **[Skin Analysis](https://kensaur.us/skin-analysis/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Skin scores and care tips from one selfie | <img src="https://kensaur.us/project-flow/favicon.svg" width="20" height="20" alt="ProjectFlow icon"> **[ProjectFlow](https://kensaur.us/project-flow/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Projects, estimates, invoices and delivery in one place |
+| <img src="https://kensaur.us/glot-it/icon-512.png" width="20" height="20" alt="glot.it icon"> **[glot.it](https://kensaur.us/glot-it/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A Thai learning app with an AI tutor | <img src="https://kensaur.us/cheezu/assets/apple-touch-icon.png" width="20" height="20" alt="Cheezu icon"> **[Cheezu](https://kensaur.us/cheezu/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Every guest gets a disposable camera |
+| <img src="https://kensaur.us/yen-yen/apple-icon.png" width="20" height="20" alt="yen-yen icon"> **[yen-yen](https://kensaur.us/yen-yen/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A shared household money book, no bank login | <img src="https://kensaur.us/the-wanting-mind/pwa-512x512.png" width="20" height="20" alt="the wanting mind icon"> **[the wanting mind](https://kensaur.us/the-wanting-mind/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A book about why we want, free to read online |
+| <img src="https://talk.kensaur.us/pwa-192.png" width="20" height="20" alt="lets-talk icon"> **[lets-talk](https://talk.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Score a tense text before you send |  |
+<!-- apps:end -->
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-4d6b45)](LICENSE)
 [![npm: lazycow](https://img.shields.io/npm/v/lazycow?label=npm%20lazycow&color=4d6b45)](https://www.npmjs.com/package/lazycow)
 [![MCP registry: io.github.kensaurus/lazycow](https://img.shields.io/badge/MCP%20registry-io.github.kensaurus%2Flazycow-4d6b45)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.kensaurus/lazycow)
 [![Latest release](https://img.shields.io/github/v/release/kensaurus/lazycow-studio?color=4d6b45)](https://github.com/kensaurus/lazycow-studio/releases/latest)
+[![kensaurus/lazycow-studio MCP server](https://glama.ai/mcp/servers/kensaurus/lazycow-studio/badges/score.svg)](https://glama.ai/mcp/servers/kensaurus/lazycow-studio)

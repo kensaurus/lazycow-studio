@@ -7,14 +7,15 @@
   @font-face { font-family: Maru; src: url(../../../public/fonts/ZenMaruGothic-Bold.ttf); font-weight: 700 }
   * { box-sizing: border-box; margin: 0 }
   html { background: linear-gradient(transparent, transparent) } /* keeps the corners clear */
-  body { width: 1200px; height: 630px; overflow: hidden; background: #f8f4ed; border: 3px solid #cfc5b4; border-radius: 22px; color: #26301f; font: 700 40px/1.1 Sans, Maru; letter-spacing: -.02em; position: relative }
+  body { width: 1200px; height: 630px; overflow: hidden; background: #f8f4ed; border: 3px solid #cfc5b4; border-radius: 22px; color: #26301f; font: 700 52px/1.1 Sans, Maru; letter-spacing: -.02em; position: relative }
   .abs { position: absolute }
-  .label { position: absolute; text-align: center; white-space: nowrap }
+  .label { position: absolute; text-align: center; white-space: nowrap; overflow: hidden; height: 62px }
+  /* At 390 px wide the page shows this at about 0.29x: 52 px type reads as about 15 px. */
   .tile { position: absolute; overflow: hidden; border-radius: 10px }
   .tile svg { display: block; width: 100%; height: 100% }
   .phone { position: absolute; background: #26301f; border-radius: 30px }
-  #approve { position: absolute; left: 487px; top: 412px; width: 226px; height: 72px; border-radius: 36px; background: #4d6b45; color: #fff; display: grid; place-items: center; font-size: 40px }
-  .day { position: absolute; width: 300px; height: 62px; border-radius: 12px; background: #ece5d8; display: flex; align-items: center; padding-left: 18px; font-size: 34px; color: #5f6b56 }
+  #approve { position: absolute; left: 487px; top: 412px; width: 226px; height: 72px; border-radius: 36px; background: #4d6b45; color: #fff; display: grid; place-items: center; font-size: 46px }
+  .day { position: absolute; width: 300px; height: 62px; border-radius: 12px; background: #ece5d8; display: flex; align-items: center; padding-left: 18px; font-size: 38px; color: #5f6b56 }
   .tick { position: absolute; right: 16px; width: 38px; height: 38px }
 </style>
 <body>
@@ -26,16 +27,16 @@
   <div id="approve"></div><svg class="abs" id="ring" style="left:470px;top:392px" width="260" height="112"><rect x="8" y="10" width="244" height="92" rx="46" fill="none" stroke="#4d6b45" stroke-width="6"/></svg></div>
 <svg class="abs" id="a2" style="left:748px;top:270px" width="70" height="60"><path d="M6 30h52M40 10l20 20-20 20" fill="none" stroke="#4d6b45" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <div id="week"></div>
-<div class="label" id="t0" style="left:4px;width:400px;top:30px;color:#7b7466"></div>
-<div class="label" id="t1" style="left:470px;width:690px;top:30px;color:#4d6b45"></div>
-<div class="label" id="c0" style="left:4px;width:400px;top:548px"></div>
-<div class="label" id="c1" style="left:400px;width:400px;top:548px"></div>
-<div class="label" id="c2" style="left:800px;width:390px;top:548px"></div>
+<div class="label" id="t0" data-fit style="left:4px;width:400px;top:16px;color:#7b7466"></div>
+<div class="label" id="t1" data-fit style="left:470px;width:690px;top:16px;color:#4d6b45"></div>
+<div class="label" id="c0" data-fit style="left:4px;width:400px;top:540px"></div>
+<div class="label" id="c1" data-fit style="left:410px;width:380px;top:540px"></div>
+<div class="label" id="c2" data-fit style="left:800px;width:390px;top:540px"></div>
 <script>
   const ja = location.search === '?ja'
   const T = ja
-    ? { t0: 'これまで', t1: 'Lazycow なら', c0: '撮りっぱなしの動画', c1: '短いリールに', c2: '1週間分の投稿', ok: '承認', days: '月火水木金土日' }
-    : { t0: 'Today', t1: 'With Lazycow', c0: 'Clips you never post', c1: 'A short reel', c2: 'A week of posts', ok: 'Approve', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
+    ? { t0: 'これまで', t1: 'Lazycow なら', c0: 'たまった動画', c1: '短いリールに', c2: '予約か準備完了', ok: '承認', days: '月火水木金土日' }
+    : { t0: 'Today', t1: 'With Lazycow', c0: 'Unposted clips', c1: 'A short reel', c2: 'Booked or ready', ok: 'Approve', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
   const $ = (id) => document.getElementById(id)
   for (const k of ['t0', 't1', 'c0', 'c1', 'c2']) $(k).textContent = T[k]
   $('approve').textContent = T.ok
@@ -53,7 +54,7 @@
   const picked = picks.map((p) => order[p])
   $('clips').innerHTML = order.map((n, i) => `<div class="tile" style="left:${60 + (i % 3) * 98}px;top:${108 + Math.floor(i / 3) * 101}px;width:92px;height:95px">${svg(n)}</div>`).join('')
   $('week').innerHTML = [0, 1, 2, 3, 4, 5, 6].map((d) => `<div class="day" style="left:846px;top:${84 + d * 64}px;height:56px">${T.days[d]}</div>`).join('')
-  // At most five posts a week, so two days stay free.
+  // At most five posts a week, so two days stay free. A tick is a post booked, or ready for you to post.
   const postDays = [0, 1, 3, 4, 5]
   const days = [...document.querySelectorAll('.day')]
   postDays.forEach((d, i) => { days[d].innerHTML += `<div class="post"><div class="tile" style="left:126px;top:4px;width:76px;height:48px;border-radius:8px">${svg(picked[i])}</div><svg class="tick" style="top:9px" viewBox="0 0 38 38"><circle cx="19" cy="19" r="18" fill="#4d6b45"/><path d="m11 20 6 6 11-13" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` })
@@ -68,6 +69,7 @@
   script.push({ ...ready, scene: 4, press: 1, ms: 350 }, { ...ready, scene: 4, press: 2, ms: 300 })
   for (let i = 0; i <= 5; i++) script.push({ ...end, scene: 4, posts: i, ms: i === 5 ? 1500 : 200 })
   window.storyboard = {
+    size: [1200, 630],
     frames: script.map((s) => s.ms),
     draw(n) {
       const s = script[n]
