@@ -104,7 +104,7 @@ test("BL-133: a first visit shows one drop zone with Choose a folder and Choose 
   const m = addModel();
   assert.equal(count(m.html, /class="ah-drop /g), 1, "one drop zone");
   assert.equal(count(m.top, /<button/g), 2, "two buttons above the fold");
-  assert.match(m.top, /<button type="button" class="primary" data-pickfolder="1">[^<]*hm\.folder<\/button>/);
+  assert.match(m.top, /<button type="button" class="primary" data-pickfolder="1" data-kind="bring">[^<]*hm\.folder<\/button>/);
   assert.match(m.top, /data-choosefiles="1"/);
   assert.doesNotMatch(m.top, /ah-card/, "no way-in cards above the fold");
   assert.match(m.fold, /^<details class="ah-other" >/, "folded by default");
@@ -177,7 +177,7 @@ test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose 
 
 test("BL-131: the starter stories row: one link to Make reels until the gallery's list is on the page, then its first four", () => {
   const none = homeModel(undefined).homeStoriesHtml();
-  assert.match(none, /<a class="btn" href="#\/reels" data-openmaker="1">hm\.st\.pick ›<\/a>/);
+  assert.match(none, /<a class="btn" href="#\/reels" data-openmaker="1" data-kind="make">hm.st.pick ›<\/a>/);
   assert.doesNotMatch(none, /hm-storyrow/);
   assert.doesNotMatch(homeModel(() => { throw new Error("not ready"); }).homeStoriesHtml(), /hm-storyrow/, "a list that fails is no list");
   const six = Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, title: `Story <${i}>` }));
@@ -207,7 +207,7 @@ test("Home with footage and no reel: one next step, Make your first reel, that o
   assert.match(withThemes, /^<section class="hm-first" aria-labelledby="hmFirstT">/);
   assert.match(withThemes, /<h3 id="hmFirstT">hm\.first\.title<\/h3><p class="meta">hm\.first\.sub\|32<\/p>/);
   assert.equal(count(withThemes, /<a /g), 1, "one action");
-  assert.match(withThemes, /<a class="btn primary hm-firstgo" href="#\/reels" data-openmaker="1">hm\.first\.go<\/a>/, "it opens Make reels on #/reels");
+  assert.match(withThemes, /<a class="btn primary hm-firstgo" href="#\/reels" data-openmaker="1" data-kind="make">hm\.first\.go<\/a>/, "it opens Make reels on #/reels");
   assert.doesNotMatch(withThemes, /hm-stories/, "a project with themes: no stories row");
   const none = firstModel({});
   assert.match(none, /hm\.first\.subnone\|32/);

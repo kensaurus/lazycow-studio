@@ -92,10 +92,10 @@ function cxNav() {
   const types = VX_TYPES.map((t) => `<button role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}${tc[t] ? "" : " zero"}" data-vxtype="${t}">${ico(VX_ICON[t], "sm")}${esc(tr(`vx.${t}`))}<span class="n">${tc[t] ?? 0}</span></button>`).join("");
   // The tools beside the types: the one that belongs to the chosen type, and Words (every reel's lines).
   const tool = { explainer: ["#/explainer", "type", "cx.scripts"], vlog: ["#/videos", "play", "cx.vlogs"], photo: ["#/photos", "image", "cx.photos"] }[vxSel];
-  const tools = [tool ? `<a class="btn sm" href="${tool[0]}">${ico(tool[1], "sm")}${esc(tr(tool[2]))} ›</a>` : "",
-    ftShown("words") && !["vlog", "photo"].includes(vxSel) ? `<a class="btn sm" href="#/words">${ico("type", "sm")}${esc(tr("nav.words"))}</a>` : "",
+  const tools = [tool ? `<a class="btn sm" href="${tool[0]}" data-kind="open">${ico(tool[1], "sm")}${esc(tr(tool[2]))}</a>` : "",
+    ftShown("words") && !["vlog", "photo"].includes(vxSel) ? `<a class="btn sm" href="#/words" data-kind="open">${ico("type", "sm")}${esc(tr("nav.words"))}</a>` : "",
     // Product videos (22-product.js) are made from an app's release kit, not from footage: a tool of their own.
-    ftShown("product") ? `<a class="btn sm" href="#/product">${ico("phone", "sm")}${esc(tr("nav.product"))}</a>` : ""].join("");
+    ftShown("product") ? `<a class="btn sm" href="#/product" data-kind="open">${ico("phone", "sm")}${esc(tr("nav.product"))}</a>` : ""].join("");
   const c = cxCounts(vxSel), other = ["vlog", "photo"].includes(vxSel);
   const stage = ([k, label, href]) => {
     if (href && !ftShown(k)) return "";
@@ -189,7 +189,7 @@ function vxOtherHtml() {
 }
 function vxEmptyHtml() {
   return `<div class="reels"><div class="empty mascot" style="grid-column:1/-1">${kenji("point")}<b>${esc(tr("vx.none"))}</b>
-    <button class="primary" data-vxmake="${vxSel === "all" ? "reel" : vxSel === "long" ? "reel" : vxSel}">${ico("plus", "sm")}${esc(tr("vx.make"))}</button></div></div>`;
+    <button class="primary" data-vxmake="${vxSel === "all" ? "reel" : vxSel === "long" ? "reel" : vxSel}" data-kind="make">${ico("plus", "sm")}${esc(tr("vx.make"))}</button></div></div>`;
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest?.("[data-vxtype]");

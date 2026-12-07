@@ -20,7 +20,7 @@ function homeStoriesHtml() {
     list = all.filter((s) => !s.any).slice(0, 4).concat(all.filter((s) => s.any).slice(0, 1));
   } catch { list = []; }
   const head = `<h3>${ico("film", "sm")}<span>${esc(tr("hm.st.title"))}</span></h3>`;
-  if (!list.length) return `<section class="hm-stories" aria-label="${esc(tr("hm.st.title"))}">${head}<p><a class="btn" href="#/reels" data-openmaker="1">${ico("clapper", "sm")}${esc(tr("hm.st.pick"))} ›</a><span class="meta">${esc(tr("hm.st.hint"))}</span></p></section>`;
+  if (!list.length) return `<section class="hm-stories" aria-label="${esc(tr("hm.st.title"))}">${head}<p><a class="btn" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("hm.st.pick"))} ›</a><span class="meta">${esc(tr("hm.st.hint"))}</span></p></section>`;
   return `<section class="hm-stories" aria-label="${esc(tr("hm.st.title"))}">${head}
     <ul class="hm-storyrow">${list.map((s) => `<li${s.any ? ' class="any"' : ""}><a href="#/reels" data-openmaker="1" data-starter="${esc(s.id)}"${s.any ? ` title="${esc(s.title)}"` : ""}>${ico(s.icon || "film", "sm")}<b>${esc(s.any ? tr("fr.any") : s.title)}</b></a></li>`).join("")}</ul>
     <p><a href="#/reels" data-openmaker="1">${esc(tr("hm.st.pick"))} ›</a></p></section>`;
@@ -45,7 +45,7 @@ function homeFoundHtml() {
   return `<section class="hm-first hm-found" aria-labelledby="hmFoundT"><span class="hm-firstico" aria-hidden="true">${ico("layers")}</span>
     <div><h3 id="hmFoundT">${esc(reading ? tr("fr.foundreading") : tr(n === 1 ? "fr.found1" : "fr.found", { n }))}</h3>
       <p class="meta" role="status">${reading ? `${ico("clock", "sm")} ${progress}` : esc(tr("fr.foundsub", { w: where || tr("src.l.rootAny") }))}</p></div>
-    ${reading ? "" : `<button type="button" class="primary hm-firstgo" data-srcwatch="1" data-srcread="1">${ico("download", "sm")}${esc(tr(n === 1 ? "fr.read1" : "fr.readn", { n }))}</button>`}</section>`;
+    ${reading ? "" : `<button type="button" class="primary hm-firstgo" data-srcwatch="1" data-srcread="1" data-kind="bring">${ico("download", "sm")}${esc(tr(n === 1 ? "fr.read1" : "fr.readn", { n }))}</button>`}</section>`;
 }
 /* The one box for a project with no footage: the Footage › Add drop zone, larger. A drop anywhere on the page uploads
    (takeFiles), and the upload bars show on Footage › Add, where uploadFiles goes. Files already in the project's folder
@@ -61,12 +61,12 @@ function homeFirstHtml() {
   const none = !!themes && !Object.keys(themes).length;
   return `<section class="hm-first" aria-labelledby="hmFirstT"><span class="hm-firstico" aria-hidden="true">${ico("clapper")}</span>
     <div><h3 id="hmFirstT">${esc(tr("hm.first.title"))}</h3><p class="meta">${esc(tr(none ? "hm.first.subnone" : "hm.first.sub", { n: n.toLocaleString() }))}</p></div>
-    <a class="btn primary hm-firstgo" href="#/reels" data-openmaker="1">${ico("clapper", "sm")}${esc(tr("hm.first.go"))}</a></section>${none ? homeStoriesHtml() : ""}`;
+    <a class="btn primary hm-firstgo" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("hm.first.go"))}</a></section>${none ? homeStoriesHtml() : ""}`;
 }
 function renderHomePage() {
   const L = lang === "ja" ? "ja-JP" : "en-GB";
   const head = `<div class="pagehead">${crumbs([tr("nav.home")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span><span class="grow"></span>
-    ${uiLevel === "simple" ? `<a class="btn ghost" href="#/more">${ico("grid", "sm")}${esc(tr("nav.more"))}</a>` : ""}</div>`;
+    ${uiLevel === "simple" ? `<a class="btn ghost" href="#/more" data-kind="open">${ico("grid", "sm")}${esc(tr("nav.more"))}</a>` : ""}</div>`;
   if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.home")); return; }
   if (!homeAsked) {
     homeAsked = true;

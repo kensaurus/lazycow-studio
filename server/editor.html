@@ -80,6 +80,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:css/08-explainer.css-->
 <!--ui:css/09-plain.css-->
 <!--ui:css/10-footmap.css-->
+<!--ui:css/11-kinds.css-->
 </style>
 <style>
   /* ---------- fx (24 Nov): Activity log › "Why each clip was picked" in one line a reel, like "Everything the studio did"
@@ -299,7 +300,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
       <span class="chip" id="qPos" title="Reels waiting for your review"></span>
       <button class="icon" id="qNext" title="Next reel waiting for review"><svg class="i"><use href="#i-chev-r"/></svg></button>
     </span>
-    <button id="newReel" title="Pick one theme and make one reel by hand" style="display:none">One reel…</button>
+    <button id="newReel" title="Pick one theme and make one reel by hand" style="display:none" data-kind="make"><svg class="i sm"><use href="#i-clapper"/></svg>One reel…</button>
     <span class="grow"></span>
     <button id="probBtn" class="langbtn probbtn" hidden aria-haspopup="dialog"></button>
     <div class="newswrap"><button id="newsBtn" class="langbtn" aria-haspopup="dialog" aria-expanded="false" title="What is happening with your posts"><svg class="i sm"><use href="#i-bell"/></svg><span id="newsNext">…</span><b id="newsDot" class="ndot" hidden></b></button>
@@ -313,9 +314,9 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <span class="chip edit-only" id="status">…</span>
     <a class="chip edit-only" id="linkMade" href="#/log/reels"></a>
     <a class="chip edit-only" id="linkPosts" href="#/log/posts"></a>
-    <button id="consent" class="edit-only" title="People are on camera and agreed to be shown"><svg class="i"><use href="#i-shield"/></svg>Consent OK</button>
-    <button id="reject" class="edit-only" title="Reject with a note, then go to the next reel"><svg class="i"><use href="#i-x"/></svg>Reject</button>
-    <button id="approve" class="primary edit-only" title="Copy every network's files to Drive ready/, then go to the next reel"><svg class="i"><use href="#i-check"/></svg>Approve</button>
+    <button id="consent" class="edit-only" title="People are on camera and agreed to be shown" data-kind="do"><svg class="i"><use href="#i-shield"/></svg>Consent OK</button>
+    <button id="reject" class="edit-only" title="Reject with a note, then go to the next reel" data-kind="drop"><svg class="i"><use href="#i-x"/></svg>Reject</button>
+    <button id="approve" class="primary edit-only" title="Copy every network's files to Drive ready/, then go to the next reel" data-kind="do"><svg class="i"><use href="#i-check"/></svg>Approve</button>
   </header>
   <div id="moreMenu" class="newspanel moremenu" role="menu" aria-label="More" hidden></div>
   <div class="probstrip" id="probStrip" role="status" hidden></div>
@@ -393,8 +394,8 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
       <span class="grow"></span>
       <span class="chip" id="rulesChip"></span>
       <span class="chip" id="dirty" style="display:none"><svg class="i sm"><use href="#i-alert"/></svg>Unsaved edits</span>
-      <button id="revert" title="Throw away unsaved edits"><svg class="i"><use href="#i-refresh"/></svg>Revert</button>
-      <button id="render" class="primary" title="Save the edit and render all sizes and channel packages"><svg class="i"><use href="#i-clapper"/></svg>Save & render</button>
+      <button id="revert" title="Throw away unsaved edits" data-kind="drop"><svg class="i"><use href="#i-refresh"/></svg>Revert</button>
+      <button id="render" class="primary" title="Save the edit and render all sizes and channel packages" data-kind="make"><svg class="i"><use href="#i-clapper"/></svg>Save & render</button>
     </div>
     <div class="tl-main">
       <div class="tl-head">
@@ -421,8 +422,8 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <label>Prefer footage taken since (optional)</label><input type="date" id="newSince">
     <label><input type="checkbox" id="newFaces"> Allow people's faces (needs consent before approval)</label>
     <div class="row" style="justify-content:flex-end;margin-top:14px">
-      <button id="newCancel"><svg class="i"><use href="#i-x"/></svg>Cancel</button>
-      <button id="newGo" class="primary"><svg class="i"><use href="#i-clapper"/></svg>Assemble & render</button>
+      <button id="newCancel" data-kind="quiet"><svg class="i"><use href="#i-x"/></svg>Cancel</button>
+      <button id="newGo" class="primary" data-kind="make"><svg class="i"><use href="#i-clapper"/></svg>Assemble & render</button>
     </div>
   </div>
 </div>
@@ -434,7 +435,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b data-t="about.wtitle">About Lazycow Studio</b><span class="grow"></span><button class="w9btn w9x-close" data-aboutx="1" aria-label="Close">×</button></div>
     <div class="about-head"><img src="/brand/icon-192.png" width="72" height="72" alt=""><div><h3 id="aboutTitle">Lazycow Studio</h3><div class="meta" id="aboutVer"></div><div class="meta" data-t="about.tag">Your footage, cut into shorts. Local-first.</div></div></div>
     <div id="aboutBody"></div>
-    <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="aboutClose" class="primary"><svg class="i sm"><use href="#i-check"/></svg><span data-t="src.close">Close</span></button></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="aboutClose" class="primary" data-kind="quiet"><svg class="i sm"><use href="#i-check"/></svg><span data-t="src.close">Close</span></button></div>
   </div>
 </div>
 <div class="modal" id="themeModal" role="dialog" aria-modal="true" aria-labelledby="themeTitle">
@@ -455,10 +456,10 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     </div>
     <p class="warnline" id="themeErr" role="alert" hidden></p>
     <div class="row" style="justify-content:flex-end;margin-top:10px">
-      <button type="button" id="themeDelete" hidden><svg class="i sm"><use href="#i-x"/></svg><span data-t="th.delete">Delete theme</span></button>
+      <button type="button" id="themeDelete" hidden data-kind="drop"><svg class="i sm"><use href="#i-x"/></svg><span data-t="th.delete">Delete theme</span></button>
       <span class="grow"></span>
-      <button type="button" id="themeCancel"><svg class="i sm"><use href="#i-x"/></svg><span data-t="th.cancel">Cancel</span></button>
-      <button type="submit" class="primary" id="themeSave"><svg class="i sm"><use href="#i-check"/></svg><span data-t="th.save">Save theme</span></button>
+      <button type="button" id="themeCancel" data-kind="quiet"><svg class="i sm"><use href="#i-x"/></svg><span data-t="th.cancel">Cancel</span></button>
+      <button type="submit" class="primary" id="themeSave" data-kind="do"><svg class="i sm"><use href="#i-check"/></svg><span data-t="th.save">Save theme</span></button>
     </div>
   </form>
 </div>
@@ -467,7 +468,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <h3 id="sysTitle"><svg class="i"><use href="#i-shield"/></svg><span data-t="sys.title">Can this computer run the studio?</span></h3>
     <div id="sysBody"></div>
     <p class="credit"><img src="/brand/icon-32.png" width="16" height="16" alt=""> <span data-t="about.credit">Lazycow Studio · made by kensaurus</span> · <a href="https://kensaur.us" target="_blank" rel="noopener author">kensaur.us</a><br><span class="meta" data-t="about.more">Open source. Credits and licences: THIRD_PARTY_NOTICES.md and NOTICE.</span></p>
-    <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="sysRecheck"><svg class="i sm"><use href="#i-refresh"/></svg><span data-t="sys.recheck">Check again</span></button><button id="sysClose" class="primary"><svg class="i sm"><use href="#i-check"/></svg><span data-t="src.close">Close</span></button></div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="sysRecheck" data-kind="bring"><svg class="i sm"><use href="#i-refresh"/></svg><span data-t="sys.recheck">Check again</span></button><button id="sysClose" class="primary" data-kind="quiet"><svg class="i sm"><use href="#i-check"/></svg><span data-t="src.close">Close</span></button></div>
   </div>
 </div>
 
@@ -505,4 +506,5 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:js/28-footmap.js-->
 <!--ui:js/29-reach.js-->
 <!--ui:js/30-site.js-->
+<!--ui:js/31-kinds.js-->
 </script>

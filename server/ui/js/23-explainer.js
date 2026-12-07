@@ -236,7 +236,7 @@ function exListHtml(rows) {
   const states = [["all", tr("st.all")], ["draft", tr("exe.s.draft")], ["making", tr("st.making")], ["review", tr("sub.review")], ["topost", tr("cx.ready")], ["scheduled", tr("st.scheduled")], ["posted", tr("st.posted")]]
     .filter(([k]) => k === "all" || rows.some((x) => st(x) === k));
   return `<aside class="ex-list panel" aria-label="${esc(tr("ex.scripts"))}">
-    <div class="ex-lhead"><b>${esc(tr("ex.scripts"))}</b><span class="meta">${shown.length}/${rows.length}</span><span class="grow"></span><button class="sm" data-exsel="new">${ico("plus", "sm")}${esc(tr("ex.new"))}</button></div>
+    <div class="ex-lhead"><b>${esc(tr("ex.scripts"))}</b><span class="meta">${shown.length}/${rows.length}</span><span class="grow"></span><button class="sm" data-exsel="new" data-kind="do">${ico("plus", "sm")}${esc(tr("ex.new"))}</button></div>
     <div class="ex-lfind">${ico("search", "sm")}<input type="search" data-exq value="${esc(EXE.q)}" placeholder="${esc(tr("exe.find"))}" aria-label="${esc(tr("exe.find"))}">
       <select data-exsort aria-label="${esc(tr("exe.sort"))}">${[["updated", "exe.sort.updated"], ["title", "exe.sort.title"], ["length", "exe.sort.length"]].map(([k, l]) => `<option value="${k}"${EXE.sort === k ? " selected" : ""}>${esc(tr(l))}</option>`).join("")}</select></div>
     <div class="ex-chips" role="toolbar" aria-label="${esc(tr("exe.status"))}">${states.map(([k, l]) => chip(k, l, k === "all" ? rows.length : rows.filter((x) => st(x) === k).length)).join("")}</div>
@@ -246,7 +246,7 @@ function exListHtml(rows) {
       <span class="ex-rt"><b class="clamp" lang="ja">${esc(vxTitle({ title: x.title, slug: x.slug }))}</b><span class="meta">${x.seconds ? `${x.seconds}s · ` : ""}<i class="dot s-${s.cls}"></i>${esc(s.text)}${x.topic ? ` · #${esc(x.topic)}` : ""}${x.facts ? ` · ${esc(tr("exe.nfacts", { n: x.facts }))}` : ""}</span></span></button></li>`; }).join("") || `<li class="meta ex-none">${esc(tr("exe.nomatch"))}</li>`}</ol>
     <details class="ex-add"${EX.added ? " open" : ""}><summary>${ico("folder", "sm")} ${esc(tr("ex.addfolder"))}</summary>
       <label class="meta" for="exFolder">${esc(tr("ex.folder"))}</label>
-      <div class="row-tight"><input id="exFolder" data-exfolder value="${esc(EX.folder)}" placeholder="C:\\explainers" spellcheck="false"><button data-exadd="1" ${EX.busy ? "disabled" : ""}>${esc(tr("ex.addgo"))}</button></div>
+      <div class="row-tight"><input id="exFolder" data-exfolder value="${esc(EX.folder)}" placeholder="C:\\explainers" spellcheck="false"><button data-exadd="1" ${EX.busy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${esc(tr("ex.addgo"))}</button></div>
       ${EX.added ? `<p class="meta">${esc(tr("ex.added", { n: EX.added.made.length }))}${EX.added.failed.length ? ` · <span class="warnline">${esc(tr("ex.failed", { n: EX.added.failed.length }))}</span>` : ""}</p>` : ""}
     </details></aside>`;
 }
@@ -263,10 +263,10 @@ function exHeadHtml(cur, r, doc) {
     <div class="exh-title"><b class="clamp" lang="ja">${esc(EX.sel === "new" ? tr("ex.new") : vxTitle({ title: doc?.title || cur?.title, slug: EX.sel }))}</b>${pill}</div>
     <div class="exh-meta" id="exHeadMeta">${len}<span class="exm">${ico("film", "sm")}${esc(tr("exe.nscenes", { n: sc.length }))}</span>${topic ? `<span class="exm">#${esc(topic)}</span>` : ""}<span class="exm">${ico("shield", "sm")}${esc(tr("exe.nfacts", { n: cited.length }))}</span>${exSumHtml()}</div>
     <div class="exh-acts">
-      <button data-excheck="1" ${EX.busy ? "disabled" : ""} title="${esc(tr("exe.checktip"))}">${ico("check", "sm")}${esc(tr("ex.check"))}</button>
-      <button data-expreview="1" ${EX.busy ? "disabled" : ""} title="${esc(tr("exe.previewtip"))}">${ico("eye", "sm")}${esc(tr("exe.frames"))}</button>
-      <button class="${reviewable ? "" : "primary"}" data-exsave="1" ${EX.busy || job ? "disabled" : ""} title="Ctrl+S">${ico("clapper", "sm")}${esc(tr("ex.save"))}</button>
-      ${reviewable ? `<button class="primary" data-exreview="${esc(r.slug)}">${ico("eye", "sm")}${esc(tr("exe.reviewgo"))}</button>` : ""}</div></div>`;
+      <button data-excheck="1" ${EX.busy ? "disabled" : ""} title="${esc(tr("exe.checktip"))}" data-kind="do">${ico("check", "sm")}${esc(tr("ex.check"))}</button>
+      <button data-expreview="1" ${EX.busy ? "disabled" : ""} title="${esc(tr("exe.previewtip"))}" data-kind="open">${ico("eye", "sm")}${esc(tr("exe.frames"))}</button>
+      <button class="${reviewable ? "" : "primary"}" data-exsave="1" ${EX.busy || job ? "disabled" : ""} title="Ctrl+S" data-kind="make">${ico("clapper", "sm")}${esc(tr("ex.save"))}</button>
+      ${reviewable ? `<button class="primary" data-exreview="${esc(r.slug)}" data-kind="open">${ico("eye", "sm")}${esc(tr("exe.reviewgo"))}</button>` : ""}</div></div>`;
 }
 /** The checker in one line: errors and warnings, or that it is reading, or that all is well. */
 function exSumHtml() {
@@ -456,7 +456,7 @@ function exBoardHtml(doc) {
 }
 function exReadHtml(doc) {
   const lines = exeReadLines(doc, EXE.facts?.available ? exFactMap() : null, (k) => tr(`exe.k.${k}`).toUpperCase());
-  return `<div class="exread"><div class="exread-h"><span class="meta">${esc(tr("exe.readhint"))}</span><span class="grow"></span><button type="button" data-excopyread="1">${ico("copy", "sm")}${esc(tr("exe.copy"))}</button></div>
+  return `<div class="exread"><div class="exread-h"><span class="meta">${esc(tr("exe.readhint"))}</span><span class="grow"></span><button type="button" data-excopyread="1" data-kind="send">${ico("copy", "sm")}${esc(tr("exe.copy"))}</button></div>
     <ol class="exread-l">${lines.map((l) => l === "" ? `<li class="gap"></li>` : `<li class="${/^ {4}/.test(l) ? "sub" : /^\[\d+\]/.test(l) ? "note" : ""}" lang="ja">${esc(l.trim()).replace(/(https:\/\/[^\s<]+)/g, (u) => `<a href="${escUrl(u.replace(/&amp;/g, "&"))}" target="_blank" rel="noopener">${u}</a>`)}</li>`).join("")}</ol></div>`;
 }
 function exCapHtml(doc) {
@@ -488,7 +488,7 @@ function exFactsTabHtml(doc) {
           <td>${f?.source ? `${esc(f.source.publisher || f.source.title || "")}${f.source.url ? `<br><a href="${escUrl(f.source.url)}" target="_blank" rel="noopener">${esc(f.source.title || f.source.url)} ↗</a>` : ""}` : "–"}</td>
           <td>${esc(f?.source?.read || "–")}</td><td>${whole(id) ? `<span class="meta">${esc(tr("exe.fx.whole"))}</span> ` : ""}${scenesOf(id).map((n) => `<button type="button" class="linkbtn" data-exgo="${n - 1}">${n}</button>`).join(" ") || (whole(id) ? "" : "–")}</td><td>${r ? `<span class="warnline">${esc(tr("exe.fx.used", { n: r.count }))}</span>` : "0"}</td></tr>`; }).join("")}</tbody></table>`
       : `<p class="meta">${esc(tr("exe.fx.none"))}</p>`}
-    ${EXE.facts.available ? `<details class="exfx-all"><summary>${esc(tr("exe.fx.all", { n: (EXE.facts.facts || []).length }))}</summary><ul>${(EXE.facts.facts || []).map((f) => `<li><b>${esc(f.id)}</b> <span class="meta">#${esc(f.topic || "")}</span> <span lang="ja">${esc(f.ja)}</span>${cited.includes(f.id) ? "" : ` <button type="button" class="sm" data-exfactadd="-1" data-id="${esc(f.id)}">${ico("plus", "sm")}${esc(tr("exe.fx.cite"))}</button>`}</li>`).join("")}</ul></details>` : ""}</div>`;
+    ${EXE.facts.available ? `<details class="exfx-all"><summary>${esc(tr("exe.fx.all", { n: (EXE.facts.facts || []).length }))}</summary><ul>${(EXE.facts.facts || []).map((f) => `<li><b>${esc(f.id)}</b> <span class="meta">#${esc(f.topic || "")}</span> <span lang="ja">${esc(f.ja)}</span>${cited.includes(f.id) ? "" : ` <button type="button" class="sm" data-exfactadd="-1" data-id="${esc(f.id)}" data-kind="do">${ico("plus", "sm")}${esc(tr("exe.fx.cite"))}</button>`}</li>`).join("")}</ul></details>` : ""}</div>`;
 }
 function exCodeHtml() {
   const text = EX.text, lines = text.split("\n").length, marks = new Map(), at = exeJsonLines(text);
@@ -518,7 +518,7 @@ function renderExplainer() {
   const tab = EX_TABS.some(([k]) => k === EXE.tab) ? EXE.tab : "board";
   const loading = EX.for !== EX.sel;
   if (loading || !EX.list) again();
-  const body = loading ? loadingHtml(tr("nav.explainer")) : tab === "code" ? exCodeHtml() : !doc ? `<div class="notice bad">${ico("alert", "sm")} ${esc(tr("exe.fixjson"))} <button type="button" data-extab="code">${esc(tr("exe.t.code"))}</button></div>`
+  const body = loading ? loadingHtml(tr("nav.explainer")) : tab === "code" ? exCodeHtml() : !doc ? `<div class="notice bad">${ico("alert", "sm")} ${esc(tr("exe.fixjson"))} <button type="button" data-extab="code" data-kind="open">${esc(tr("exe.t.code"))}</button></div>`
     : tab === "read" ? exReadHtml(doc) : tab === "captions" ? exCapHtml(doc) : tab === "facts" ? exFactsTabHtml(doc) : exBoardHtml(doc);
   const focus = exFocusKeep();
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/reels"], [tr("nav.explainer")])}<span class="meta">${esc(tr("ex.lead"))}</span></div>

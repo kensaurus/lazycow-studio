@@ -295,18 +295,18 @@ function paintWizard() {
       <div class="wzlang"><button class="${lang === "en" ? "primary" : ""} big" data-wzlang="en">English</button><button class="${lang === "ja" ? "primary" : ""} big" data-wzlang="ja">日本語</button></div>`;
   } else if (i > n) {
     inner = `<h2>${ico("check")} ${tr("wz.alldone")}</h2><div class="kenjisay"><img src="/brand/kenji-thumbs.png" alt=""><p>${tr("wz.allnote")}</p></div>
-      <div class="row">${steps.some((x) => x.key === "setup.vlogs") ? `<button class="primary big" data-wzgo="videos">${ico("play", "sm")}${tr("wz.videos")}</button>`
-        : `<button class="primary big" data-wzgo="make">${ico("clapper", "sm")}${tr("wz.make")}</button>`}<button data-wzx="1">${tr("wz.close")}</button></div>
+      <div class="row">${steps.some((x) => x.key === "setup.vlogs") ? `<button class="primary big" data-wzgo="videos" data-kind="open">${ico("play", "sm")}${tr("wz.videos")}</button>`
+        : `<button class="primary big" data-wzgo="make" data-kind="make">${ico("clapper", "sm")}${tr("wz.make")}</button>`}<button data-wzx="1" data-kind="quiet">${tr("wz.close")}</button></div>
       <p class="meta"><button class="linkbtn" data-pop="1">${tr("pop.link")}</button></p>`;
   } else {
     const st = steps[i - 1];
     const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const tzForm = st.key === "setup.tz" ? `<div class="row wztz"><select id="wzTz" aria-label="${esc(tr("setup.tz"))}">${[[here, tr("wz.tzhere", { z: here })], ...TZ_CHOICES.filter(([z]) => z !== here)].map(([z, l]) => `<option value="${esc(z)}" ${z === (AUD_TZ || "Asia/Tokyo") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
-        <button class="primary big" data-wztz="1">${ico("check", "sm")}${tr("wz.tzsave")}</button></div>` : "";
+        <button class="primary big" data-wztz="1" data-kind="do">${ico("check", "sm")}${tr("wz.tzsave")}</button></div>` : "";
     inner = `<p class="meta">${tr("wz.step", { i, n })}</p>
       <h2>${ico(st.ok ? "check" : "list")} ${tr(st.key)}</h2>
       <div class="kenjisay"><img src="/brand/kenji-bust.png" alt=""><p>${tr(st.key + ".why")}</p></div>
-      ${st.ok ? `<p class="good">${ico("check", "sm")} ${tr("wz.doneok")}</p>` : tzForm || `<div class="row"><button class="primary big" data-wzdo="1">${ico("chev-r", "sm")}${tr("wz.do")}</button></div>`}`;
+      ${st.ok ? `<p class="good">${ico("check", "sm")} ${tr("wz.doneok")}</p>` : tzForm || `<div class="row"><button class="primary big" data-wzdo="1" data-kind="open">${ico("chev-r", "sm")}${tr("wz.do")}</button></div>`}`;
   }
   /* The window is a 1997 InstallShield wizard (the owner, 16 Nov: "fun and retro, like the 90s exe style ... dense
      information"): a title bar, every step listed down the left with its state, a block progress bar, and bevelled

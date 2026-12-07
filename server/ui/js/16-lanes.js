@@ -362,17 +362,17 @@ function nodeDetail(n) {
   const busy = foot.job?.status === "running";
   const acts = [];
   if (n.src) {
-    acts.push(`<button type="button" class="primary" data-srcwatch="1" ${busy ? "disabled" : ""}>${ico("refresh", "sm")}${tr("src.checknow")}</button>`);
-    if (n.src.exists) acts.push(`<button type="button" data-srcbrowse="${esc(n.path)}">${ico("folder", "sm")}${tr("sm.browse")}</button>`);
-    acts.push(`<button type="button" data-colcopy="${esc(n.path)}">${ico("copy", "sm")}${tr("sm.copypath")}</button>`);
-    if (n.src.origin === "added") acts.push(`<button type="button" class="ghost danger" data-srcdel="${esc(n.path)}">${ico("x", "sm")}${tr("src.remove")}</button>`);
+    acts.push(`<button type="button" class="primary" data-srcwatch="1" ${busy ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr("src.checknow")}</button>`);
+    if (n.src.exists) acts.push(`<button type="button" data-srcbrowse="${esc(n.path)}" data-kind="open">${ico("folder", "sm")}${tr("sm.browse")}</button>`);
+    acts.push(`<button type="button" data-colcopy="${esc(n.path)}" data-kind="send">${ico("copy", "sm")}${tr("sm.copypath")}</button>`);
+    if (n.src.origin === "added") acts.push(`<button type="button" class="ghost danger" data-srcdel="${esc(n.path)}" data-kind="drop">${ico("x", "sm")}${tr("src.remove")}</button>`);
   } else if (n.id === "gphotos") {
-    acts.push(g.connected ? `<button type="button" class="primary" id="gpAdd" ${foot.session ? "disabled" : ""}>${ico("image", "sm")}${tr("f.gphotos")}</button><a class="btn" href="/api/gphotos/connect" title="${esc(tr("f.gswitchtip"))}">${ico("user", "sm")}${tr("f.gswitch")}</a>`
-      : `<a class="btn primary" href="${gpConnectHref(g)}">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : "f.gconnect")}</a>`);
+    acts.push(g.connected ? `<button type="button" class="primary" id="gpAdd" ${foot.session ? "disabled" : ""} data-kind="bring">${ico("image", "sm")}${tr("f.gphotos")}</button><a class="btn" href="/api/gphotos/connect" title="${esc(tr("f.gswitchtip"))}" data-kind="bring">${ico("user", "sm")}${tr("f.gswitch")}</a>`
+      : `<a class="btn primary" href="${gpConnectHref(g)}" data-kind="bring">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : "f.gconnect")}</a>`);
   } else if (n.id === "dropbox") {
-    acts.push(`<button type="button" class="primary" data-addmore="people">${ico("wifi", "sm")}${tr(collect?.drop?.open ? "sm.showqr" : "col.open")}</button>`);
+    acts.push(`<button type="button" class="primary" data-addmore="people" data-kind="bring">${ico("wifi", "sm")}${tr(collect?.drop?.open ? "sm.showqr" : "col.open")}</button>`);
   } else if (n.id === "uploads") {
-    acts.push(`<button type="button" class="primary" data-choosefiles="1">${ico("plus", "sm")}${tr("ah.choose")}</button>`);
+    acts.push(`<button type="button" class="primary" data-choosefiles="1" data-kind="bring">${ico("plus", "sm")}${tr("ah.choose")}</button>`);
   }
   return `<section class="sn-detail ${k.cls} ${fresh ? "in" : ""}" id="snDetail" aria-label="${esc(n.name)}" tabindex="-1">
     <div class="sn-head"><span class="sn-ico" aria-hidden="true">${ico(k.icon, "sm")}</span><div><b>${esc(n.name)}</b><span class="meta">${esc(n.sub)} · <span class="st-${n.status[0] || "plain"}"><i class="dot" aria-hidden="true"></i>${esc(n.status[1])}</span></span></div>
@@ -448,19 +448,19 @@ function pickerHtml() {
     return `<button class="pkc" data-fsgo="${esc(to)}">${esc(part)}</button>`;
   }).join(`<span class="sep">›</span>`) : "";
   return `<div class="lightbox picker" data-pclose="1"><div class="lb-card pk" role="dialog" aria-modal="true" aria-label="${esc(tr("src.pick"))}">
-    <div class="pk-head"><h3>${ico("folder")} ${tr("src.pick")}</h3><span class="grow"></span><button data-pclose="1">${ico("x", "sm")}${tr("src.close")}</button></div>
+    <div class="pk-head"><h3>${ico("folder")} ${tr("src.pick")}</h3><span class="grow"></span><button data-pclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
     <div class="pk-body">
       <nav class="pk-roots">${(p.roots || []).map((x) => `<button class="${l && l.path === x.path ? "on" : ""}" data-fsgo="${esc(x.path)}" title="${esc(x.path)}">${ico(x.kind === "cloud" ? "image" : x.kind === "source" ? "pin" : x.kind === "home" ? "folder" : "layers", "sm")}<span>${esc(x.label)}</span></button>`).join("") || (p.loading ? "…" : "")}</nav>
       <section class="pk-main">
         <div class="pk-type"><form id="fsType" role="search"><label class="sr-only" for="fsTyped">${esc(tr("hm.pk.typed"))}</label>
           <input id="fsTyped" data-lyfocus="fstyped" type="text" spellcheck="false" autocomplete="off" value="${esc(p.typed || "")}" placeholder="${esc(tr("hm.pk.typedph"))}">
-          <button type="submit">${esc(tr("hm.pk.go"))}</button></form>
+          <button type="submit" data-kind="open">${esc(tr("hm.pk.go"))}</button></form>
           <label class="pk-hid"><input type="checkbox" id="fsHidden" ${p.hidden ? "checked" : ""}> ${esc(tr("hm.pk.hidden"))}</label></div>
         ${p.error ? `<p class="bad" role="alert">${ico("alert", "sm")} ${esc(p.error)}</p>` : ""}
         ${l ? `<div class="pk-crumbs">${l.parent ? `<button data-fsgo="${esc(l.parent)}" title="${esc(tr("src.up"))}">${ico("chev-u", "sm")}</button>` : ""}${crumbsHtml}</div>
           <div class="pk-here"><span class="meta">${tr("src.here", { n: l.media, d: l.dirs.length })}</span><span class="grow"></span>
             ${l.included ? `<span class="chip ok">${ico("check", "sm")}${tr("fr.isfolder", { s: esc(srcName(l.included)) })}</span>` : ""}
-            <button class="primary" id="fsDiscover" data-path="${esc(l.path)}" ${job?.status === "running" ? "disabled" : ""}>${ico("search", "sm")}${tr(l.included ? "fr.lookin" : "src.look")}</button></div>
+            <button class="primary" id="fsDiscover" data-path="${esc(l.path)}" ${job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("search", "sm")}${tr(l.included ? "fr.lookin" : "src.look")}</button></div>
           ${job?.status === "running" ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${esc(job.label || "")}</div>` : ""}
           ${r ? reportHtml(r) : `<div class="pk-dirs">${l.dirs.map((d) => `<button ${d.hidden ? 'class="hid" ' : ""}data-fsgo="${esc(d.path)}" title="${esc(d.path)}">${ico("folder", "sm")}<span>${esc(d.name)}</span></button>`).join("") || `<p class="note">${tr("src.nodirs")}</p>`}</div>`}`
         : `<p class="note">${p.loading ? "…" : tr("src.start")}</p>`}
@@ -484,8 +484,8 @@ function reportHtml(r) {
       <label><input type="radio" name="srcMode" value="gps" ${mode === "gps" ? "checked" : ""}> <b>${tr("src.gps")}</b> <span class="meta">${tr("src.gpstip")}</span></label>
       <label><input type="radio" name="srcMode" value="trusted" ${mode === "trusted" ? "checked" : ""}> <b>${trR("src.trusted")}</b> <span class="meta">${trR("src.trustedtip")}</span></label>
     </fieldset>`}
-    <div class="row"><button data-fsgo="${esc(r.path)}">${ico("chev-l", "sm")}${tr("src.back")}</button><span class="grow"></span>
-      <button class="primary" id="fsInclude" data-path="${esc(r.path)}" ${r.total ? "" : 'disabled aria-describedby="fsNone"'}>${ico("plus", "sm")}${tr("src.include", { n: r.total })}</button></div>
+    <div class="row"><button data-fsgo="${esc(r.path)}" data-kind="quiet">${ico("chev-l", "sm")}${tr("src.back")}</button><span class="grow"></span>
+      <button class="primary" id="fsInclude" data-path="${esc(r.path)}" ${r.total ? "" : 'disabled aria-describedby="fsNone"'} data-kind="bring">${ico("plus", "sm")}${tr("src.include", { n: r.total })}</button></div>
     ${r.total ? "" : `<p class="note" id="fsNone">${ico("info", "sm")} ${tr("src.nofiles")}</p>`}`}
   </div>`;
 }
@@ -497,8 +497,8 @@ function srcName(s) { return s?.labelKey ? trR("src.l." + s.labelKey) : s?.label
 function includedHtml(r) {
   const n = r.new || 0;
   return `<p class="note">${ico("check", "sm")} ${tr("fr.isfolder", { s: esc(srcName(r.included)) })}</p>
-    <div class="row"><button data-fsgo="${esc(r.path)}">${ico("chev-l", "sm")}${tr("src.back")}</button><span class="grow"></span>
-      ${n ? `<button class="primary" id="fsRead" data-srcwatch="1" data-srcread="1">${ico("download", "sm")}${tr(n === 1 ? "fr.read1" : "fr.readn", { n })}</button>`
+    <div class="row"><button data-fsgo="${esc(r.path)}" data-kind="quiet">${ico("chev-l", "sm")}${tr("src.back")}</button><span class="grow"></span>
+      ${n ? `<button class="primary" id="fsRead" data-srcwatch="1" data-srcread="1" data-kind="bring">${ico("download", "sm")}${tr(n === 1 ? "fr.read1" : "fr.readn", { n })}</button>`
         : `<span class="meta">${ico("check", "sm")} ${tr("fr.allread", { n: r.total || 0 })}</span>`}</div>`;
 }
 async function loadFootage() {
@@ -628,7 +628,7 @@ function footHealth() {
     <div class="fh-cams">${h.cameras.map((c) => `<div class="fh-cam"><b>${esc(c.camera)}</b>
       <div class="bar"><i style="transform:scaleX(${(c.videos / maxV).toFixed(3)})"></i></div>
       <span class="meta">${tr("fh.camline", { v: c.videos, p: c.photos, m: c.minutes, u: c.unused, r: c.recent })} · ${tr("fh.newest")} ${day(c.newest)}</span></div>`).join("")}</div>
-    ${h.unknownCameras ? `<p class="meta">${trA("fh.unknown", { n: h.unknownCameras })} <button class="mini" data-fhcams="1">${ico("search", "sm")}${tr("fh.read")}</button></p>` : ""}
+    ${h.unknownCameras ? `<p class="meta">${trA("fh.unknown", { n: h.unknownCameras })} <button class="mini" data-fhcams="1" data-kind="bring">${ico("search", "sm")}${tr("fh.read")}</button></p>` : ""}
     </details>
   </section>`;
 }

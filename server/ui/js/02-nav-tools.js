@@ -339,7 +339,7 @@ function paintBoard() {
 }
 function renderMaking() {
   const head = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/"], [tr("nav.making")])}<span class="grow"></span>
-    <button class="primary" data-openmaker="1">${ico("clapper", "sm")}${tr("act.make")}</button></div>`;
+    <button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button></div>`;
   if (!overviewLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.making")); return; }
   const R = overview.reels;
   const q = queueHtml();
@@ -348,9 +348,9 @@ function renderMaking() {
   if (!board.at) loadJobs();
   psSig = "";
   $("#home").innerHTML = `${head}<p class="intro">${tr("mk.intro")}</p>
-    <div id="mkQueue">${q}</div>${q ? "" : `<div class="empty mascot" id="mkNone" ${[...board.jobs.values()].some(isActive) ? "hidden" : ""}>${kenji("nap")}<b>${tr("mk.nonet")}</b><span>${tr("mk.nonehint")}</span><button class="primary" data-openmaker="1">${ico("clapper", "sm")}${tr("act.make")}</button></div>`}
+    <div id="mkQueue">${q}</div>${q ? "" : `<div class="empty mascot" id="mkNone" ${[...board.jobs.values()].some(isActive) ? "hidden" : ""}>${kenji("nap")}<b>${tr("mk.nonet")}</b><span>${tr("mk.nonehint")}</span><button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button></div>`}
     <div id="board">${boardHtml()}</div>
-    ${fresh.length ? `<h3 class="sub">${ico("eye", "sm")} ${tr("mk.fresh", { n: needsReview().length })} <a class="btn" href="#/review">${tr("act.review")}</a></h3>
+    ${fresh.length ? `<h3 class="sub">${ico("eye", "sm")} ${tr("mk.fresh", { n: needsReview().length })} <a class="btn" href="#/review" data-kind="open">${tr("act.review")}</a></h3>
       <div class="rgroup mk-fresh"><div class="reels">${fresh.map(reelCard).join("")}</div></div>` : ""}`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest("[data-helpkeys]")) palOpen("keys"); });

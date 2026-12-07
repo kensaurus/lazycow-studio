@@ -65,7 +65,7 @@ function predHtml() {
   return `<section class="sheet predsheet"><h2>${tr("pa.h")}</h2>
     ${predChart(v) || `<p>${esc(v.summary || "")}${v.spearman != null ? " " + esc(tr(v.spearman >= 0.2 ? "pa.rankUp" : v.spearman <= -0.2 ? "pa.rankDown" : "pa.rankNone", { r: v.spearman })) : ""}</p>`}
     <p class="rb-does">${ico("info", "sm")} ${esc(tr(v.rankBy === "learned" ? "rb.pa.order" : v.spearman != null && v.spearman >= 0.3 ? "rb.pa.orderok" : v.rankBy || v.spearman == null ? "rb.pa.ordernone" : "rb.pa.order", { r: v.spearman != null ? signed(v.spearman) : "–" }))}</p>
-    ${todo.length ? `<p class="row wrap"><span class="meta">${tr("pa.unscored", { n: todo.length })}</span><button data-scoreall ${scoreBusy ? "disabled" : ""}>${scoreBusy ? esc(scoreBusy) : tr("pa.scoreall", { n: todo.length, u: usd(todo.length * 0.0075) })}</button></p>` : ""}
+    ${todo.length ? `<p class="row wrap"><span class="meta">${tr("pa.unscored", { n: todo.length })}</span><button data-scoreall ${scoreBusy ? "disabled" : ""} data-kind="ai">${ico("chat", "sm")}${scoreBusy ? esc(scoreBusy) : tr("pa.scoreall", { n: todo.length, u: usd(todo.length * 0.0075) })}</button></p>` : ""}
     ${done.length || next.length ? `<details class="pfold"><summary>${tr("pa.details", { n: done.length + next.length })}</summary><p class="meta">${tr("pa.how")}</p><table class="facts predtable"><thead><tr><th>${tr("pa.reel")}</th><th class="num">${tr("pa.score")}</th><th><span class="rscale"><span>0.1×</span><span>1×</span><span>10×</span></span></th><th class="num">${tr("pa.pred")}</th><th class="num">${tr("pa.act")}</th><th></th></tr></thead>
       <tbody>${done.map(row).join("")}${next.length ? `<tr class="sub"><td colspan="6">${tr("pa.next")}</td></tr>${next.map(row).join("")}` : ""}</tbody></table></details>` : ""}</section>`;
 }
@@ -227,8 +227,8 @@ function resFlowHtml(R, name, n, stall = "") {
       facts: [[tr("rf.why"), esc(why)], [tr("rf.f.out"), n(o.out)], [tr("rf.f.meas"), n(o.measured)], [tr("rf.f.views"), o.hasViews ? n(o.views) : "–"],
         [tr("rf.f.per"), o.hasViews && o.measured ? n(Math.round(o.avgViews ?? o.views / o.measured)) : "–"], [tr("rf.f.react"), n(o.reactions)],
         [tr("rf.f.best"), o.best ? `<a href="#/reel/${esc(o.best.slug)}" lang="ja">${esc(reelName(o.best.slug))}</a> <span class="meta">${o.best.views != null ? n(o.best.views) : n(o.best.reactions)}</span>` : ""]],
-      acts: `<a class="btn" href="#/posting/schedule/${esc(o.network)}" data-lanenet="${esc(o.network)}">${ico("cal", "sm")}${esc(tr("rf.golane"))} ›</a>`
-        + ((o.stalled || k === "unread") && openUrl ? `<a class="btn" href="${escUrl(openUrl)}" target="_blank" rel="noopener">${esc(tr("rs.stall.open", { net }))} ↗</a>` : "") });
+      acts: `<a class="btn" href="#/posting/schedule/${esc(o.network)}" data-lanenet="${esc(o.network)}" data-kind="open">${ico("cal", "sm")}${esc(tr("rf.golane"))}</a>`
+        + ((o.stalled || k === "unread") && openUrl ? `<a class="btn" href="${escUrl(openUrl)}" target="_blank" rel="noopener" data-kind="open">${esc(tr("rs.stall.open", { net }))} ↗</a>` : "") });
   }
   resFlow.shown = o ? o.network : null;
   const fold = folded.length ? `<p class="rf-fold" title="${esc(tr("rf.foldwhy"))}"><b>${esc(tr("rf.fold"))}</b>${folded.map((x) => `<a href="#/posting/schedule/${esc(x.network)}" data-lanenet="${esc(x.network)}" title="${esc(tr("rf.lane", { net: name(x.network) }))}">${netLogo(chOf(x.network), "sm")}${esc(name(x.network))} <span class="meta">${esc(tr("rf.foldn", { n: x.out }))}</span></a>`).join("")}<span class="meta">${esc(tr("rf.foldwhy"))}</span></p>` : "";
@@ -575,7 +575,7 @@ function channelHtml() {
     const bk = c.byKind || {};
     const sum = ["short", "long", "live"].filter((k) => bk[k]).map((k) => `<div class="kstat"><b>${tr(CH_KIND[k])}</b><span>${tr("ch.kline", { n: bk[k].videos, v: Number(bk[k].views).toLocaleString(), m: Number(bk[k].median).toLocaleString(), l: Number(bk[k].likes).toLocaleString(), c: Number(bk[k].comments).toLocaleString() })}</span></div>`).join("");
     return `<section class="sheet chsheet"><div class="row-tight sheethead"><h2>${ico("play", "sm")} ${esc(c.channel || tr("ch.h"))}</h2><span class="meta">${tr("ch.totals", { s: Number(c.subscribers || 0).toLocaleString(), v: Number(c.views || 0).toLocaleString(), n: Number(c.videos || 0).toLocaleString() })} (${esc(tr("ch.totalsscope"))})</span><span class="grow"></span>
-        <button class="linkish" data-chfresh="1" ${chanBusy ? "disabled" : ""}>${ico(chanBusy ? "hourglass" : "refresh", "sm")}${tr("ch.fresh")}</button></div>
+        <button class="linkish" data-chfresh="1" ${chanBusy ? "disabled" : ""} data-kind="bring">${ico(chanBusy ? "hourglass" : "refresh", "sm")}${tr("ch.fresh")}</button></div>
       <div class="kstats">${sum}</div>
       ${c.note ? `<p class="meta warnline">${ico("info", "sm")} ${esc(c.note)}</p>` : !c.analytics ? `<p class="meta">${tr("ch.noanalytics")}</p>` : ""}
       <div class="row-tight">${made ? `<div class="seg"><button data-chmine="1" class="${mine ? "on" : ""}">${tr("ch.mine")} <span>${made}</span></button><button data-chmine="0" class="${mine ? "" : "on"}">${tr("ch.whole")} <span>${(c.items || []).length}</span></button></div>` : ""}
@@ -628,7 +628,7 @@ const CM_NETS = ["youtube", "bluesky", "facebook", "gbp"];
 function renderComments() {
   if (cmView === null) { cmView = undefined; loadComments(); }
   const head = `<div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("sub.comments")])}<span class="grow"></span>
-    <button class="primary" data-cmcheck="1" ${cmBusy ? "disabled" : ""}>${ico(cmBusy ? "hourglass" : "refresh", "sm")}${tr(cmBusy ? "cm.checking" : "cm.check")}</button></div>`;
+    <button class="primary" data-cmcheck="1" ${cmBusy ? "disabled" : ""} data-kind="bring">${ico(cmBusy ? "hourglass" : "refresh", "sm")}${tr(cmBusy ? "cm.checking" : "cm.check")}</button></div>`;
   if (!cmView) { $("#home").innerHTML = head + loadingHtml(tr("sub.comments")); return; }
   const V = cmView, S = V.settings || {}, A = V.answers || { topics: {} };
   const netRow = (n) => {
@@ -659,14 +659,14 @@ function renderComments() {
       foot = `<form class="cmform" data-cmreply="${esc(x.id)}"><textarea name="text" rows="3" maxlength="1000" placeholder="${esc(tr("cm.ph"))}">${esc(d.text || "")}</textarea>
         <p class="meta">${esc(why)}${d.missing?.length ? ` <button type="button" class="linkish" data-cmanswersopen="1">${tr("cm.addanswer")}</button>` : ""}</p>
         ${x.autoError ? `<p class="warnline">${ico("alert", "sm")} ${esc(x.autoError)}</p>` : ""}
-        <div class="row-tight"><button class="primary" type="submit" ${x.canReply === false ? "disabled" : ""}>${ico("send", "sm")}${tr("cm.send")}</button>
-          <button type="button" data-cmskip="${esc(x.id)}">${tr("cm.skip")}</button>${open}</div></form>`;
+        <div class="row-tight"><button class="primary" type="submit" ${x.canReply === false ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${tr("cm.send")}</button>
+          <button type="button" data-cmskip="${esc(x.id)}" data-kind="quiet">${tr("cm.skip")}</button>${open}</div></form>`;
     } else if (x.reply) {
       foot = `<p class="cmreply">${ico("check", "sm")} ${esc(x.reply.text)}<span class="meta"> · ${tr(x.reply.auto ? "cm.sentauto" : "cm.sentyou")} · ${esc(whenText(x.reply.at))}</span></p><div class="row-tight">${open}</div>`;
     } else if (x.state === "answered") {
       foot = `<p class="meta">${ico("check", "sm")} ${tr("cm.answeredthere")}</p><div class="row-tight">${open}</div>`;
     } else if (x.state === "skipped") {
-      foot = `<div class="row-tight"><button type="button" data-cmskip="${esc(x.id)}" data-cmon="0">${tr("cm.unskip")}</button>${open}</div>`;
+      foot = `<div class="row-tight"><button type="button" data-cmskip="${esc(x.id)}" data-cmon="0" data-kind="quiet">${tr("cm.unskip")}</button>${open}</div>`;
     } else foot = `<div class="row-tight">${open}</div>`;
     return `<article class="cmcard st-${esc(x.state)}"><div class="cmhead">${netLogo(chOf(x.network), "sm")}<b>${esc(x.author || "—")}</b>${x.stars ? `<span class="cmstars" aria-label="${esc(tr("cm.stars", { n: x.stars }))}">${"★".repeat(x.stars)}${"☆".repeat(5 - x.stars)}</span>` : ""}<span class="meta">${esc(whenText(x.at))}</span>${chips}</div>
       <p class="cmtext">${esc(x.text)}</p>${on}${foot}</article>`;
@@ -678,7 +678,7 @@ function renderComments() {
     <form data-cmanswers="1">${(V.topics || []).map((t) => { const a = A.topics?.[t] || {}; return `<fieldset class="cmans"><legend>${esc(topicName(t))} <span class="meta">${a.saved ? `${ico("check", "sm")} ${tr("cm.saved")}` : tr("cm.unsavedtag")}</span></legend>
       <label><span class="meta">日本語</span><textarea name="${t}.ja" rows="2">${esc(a.ja || "")}</textarea></label><label><span class="meta">English</span><textarea name="${t}.en" rows="2">${esc(a.en || "")}</textarea></label></fieldset>`; }).join("")}
       <label class="cmlink"><span class="meta">${tr("cm.link")}</span><input name="link" type="url" value="${esc(A.link || "")}" placeholder="https://"></label>
-      <button class="primary" type="submit">${ico("save", "sm")}${tr("cm.saveanswers")}</button></form></details>`;
+      <button class="primary" type="submit" data-kind="do">${ico("save", "sm")}${tr("cm.saveanswers")}</button></form></details>`;
   $("#home").innerHTML = `${head}
     <p class="intro">${tr("cm.intro")}</p>
     ${V.error ? `<p class="warnline">${ico("alert", "sm")} ${esc(V.error)}</p>` : ""}
@@ -831,9 +831,9 @@ function insDetail(k) {
     const w = y.watch, box = (lab, x) => (x ? `<div><span class="meta">${lab}</span><b>${tr("in.watch.kept", { p: x.pct })}</b><span class="meta">${tr("in.watch.med", { v: insN(x.views), n: x.n })}</span></div>` : "");
     return `<div class="insplit">${box(tr("in.watch.le", { s: w.split }), w.short)}${box(tr("in.watch.gt", { s: w.split }), w.long)}</div><p>${tr("in.watch.why")}</p>`;
   }
-  if (k === "stories" && V.stories) return V.stories.need ? `<p>${tr("in.story.why")}</p><p><a class="btn" href="#/accounts">${ico("user", "sm")}${tr("nav.accounts")}</a></p>`
+  if (k === "stories" && V.stories) return V.stories.need ? `<p>${tr("in.story.why")}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("nav.accounts")}</a></p>`
     : `<p>${tr("in.story.sum", { v: insN(V.stories.views), r: insN(V.stories.reach), n: V.stories.read })}</p><p class="meta">${tr("in.story.how")}</p>`;
-  if (k.startsWith("acct-")) { const a = (V.accounts || []).find((x) => `acct-${x.network}` === k); return a ? `<p>${tr("in.acct.why", { net: esc(NET_NAME[a.network] || a.network), h: esc(a.handle) })}</p><p><a class="btn" href="#/accounts">${ico("user", "sm")}${tr("nav.accounts")}</a></p>` : ""; }
+  if (k.startsWith("acct-")) { const a = (V.accounts || []).find((x) => `acct-${x.network}` === k); return a ? `<p>${tr("in.acct.why", { net: esc(NET_NAME[a.network] || a.network), h: esc(a.handle) })}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("nav.accounts")}</a></p>` : ""; }
   if (k === "outside" && V.outside) return `<p>${tr("in.out.why", { n: V.outside.n, m: insN(V.outside.median), s: insN(V.outside.studio) })}</p>${V.outside.kept ? `<p>${tr("in.out.kept", { o: V.outside.kept.outside, s: V.outside.kept.studio })}</p>` : ""}`;
   if (k === "model" && predView) return `<p>${tr("in.model.why", { r: predView.spearman.toFixed(2), n: predView.measured })}</p>`;
   return "";
@@ -964,7 +964,7 @@ function rbTryList(max = 9) {
     if (seen.has(h) || out.length >= max) return;
     seen.add(h);
     const sent = x.look && rbRej?.looks?.[x.look] >= 2 ? `<span class="tag t-mismatch rb-rejtag">${esc(tr("rb.rej.tag", { n: rbRej.looks[x.look], d: rbRej.days || RB_REJ_DAYS }))}</span>` : "";
-    out.push(h.replace(/<\/p><\/li>$/, `${sent}</p></li>`).replace(/<\/li>$/, `<button type="button" class="rb-make" data-rbmake="${i}" title="${esc(Object.values(x.why || {}).join("\n"))}">${ico("clapper", "sm")}${esc(tr("rb.make"))}</button></li>`));
+    out.push(h.replace(/<\/p><\/li>$/, `${sent}</p></li>`).replace(/<\/li>$/, `<button type="button" class="rb-make" data-rbmake="${i}" title="${esc(Object.values(x.why || {}).join("\n"))}" data-kind="make">${ico("clapper", "sm")}${esc(tr("rb.make"))}</button></li>`));
   });
   return out.length ? `<ol class="trylist rb-try">${out.join("")}</ol>` : "";
 }
@@ -977,8 +977,8 @@ function rbTestHtml(k) {
   if (!steps) return "";
   return `<details class="rb-test"><summary>${ico("layers", "sm")}<b>${esc(tr("rb.test.h"))}</b><span class="meta">${esc(tr("rb.test.sub"))}</span></summary>
     <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol><p class="meta">${esc(tr("rb.test.read"))}</p>
-    <div class="row"><button type="button" class="primary" data-rbtest="${k === "hook" ? "hook" : "length"}">${ico("clapper", "sm")}${esc(tr("rb.test.go"))}</button>
-    <a class="btn" href="#/posting">${ico("cal", "sm")}${esc(tr("rb.test.week"))}</a></div></details>`;
+    <div class="row"><button type="button" class="primary" data-rbtest="${k === "hook" ? "hook" : "length"}" data-kind="make">${ico("clapper", "sm")}${esc(tr("rb.test.go"))}</button>
+    <a class="btn" href="#/posting" data-kind="open">${ico("cal", "sm")}${esc(tr("rb.test.week"))}</a></div></details>`;
 }
 /* What the studio already does about a card, said only where it is true. */
 const RB_DOES = { model: "rb.does.model" };
@@ -1028,7 +1028,7 @@ function rbOverviewHtml() {
   rbRejLoad();
   const sug = rbTryList(2);
   // BL-241 (30 Nov 2026): on a phone Try next is a link to its own tab (it repeats it), so Results fits two screens.
-  const next = matchMedia("(max-width: 700px)").matches ? `<p class="rb-nextlink"><a class="btn" href="#/results/next">${ico("clapper", "sm")} ${esc(tr("res.next"))} ›</a></p>`
+  const next = matchMedia("(max-width: 700px)").matches ? `<p class="rb-nextlink"><a class="btn" href="#/results/next" data-kind="open">${ico("clapper", "sm")} ${esc(tr("res.next"))}</a></p>`
     : `<section class="rb-next" aria-labelledby="rbNextH"><div class="rb-nexthead"><h2 id="rbNextH">${ico("clapper", "sm")} ${esc(tr("res.next"))}</h2>
       <a class="linkish" href="#/results/next">${esc(tr("rb.allnext"))} ›</a></div>
       ${sug || rbNoSug()}</section>`;
@@ -1038,7 +1038,7 @@ function rbOverviewHtml() {
    or no numbers yet. "After the first numbers come in" used to show in every case, even beside "61 measured posts". */
 function rbNoSug() {
   if (perfSuggest == null) return `<div class="loading-block" role="status"><span class="spin"></span><span>${esc(tr("res.reading"))}</span></div>`;
-  if (perfSuggest.failed) return `<p class="meta warnline">${ico("alert", "sm")} ${esc(tr("fx.res.failed"))} <button class="linkish" data-perfretry="1">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></p>`;
+  if (perfSuggest.failed) return `<p class="meta warnline">${ico("alert", "sm")} ${esc(tr("fx.res.failed"))} <button class="linkish" data-perfretry="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></p>`;
   const pv = perfView && !perfView.unavailable ? perfView : null;
   return `<p class="meta">${esc(tr(pv?.measured ? "fx.res.nonenow" : "res.nosug"))}</p>`;
 }
@@ -1092,7 +1092,7 @@ function renderResults() {
   const out = postsLog.filter((x) => x.network !== "all");
   if (!out.length) {
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results")])}</div>
-      <div class="empty mascot">${kenji("work")}<b>${tr("re.none")}</b><span>${tr("re.hint")}</span><a class="btn" href="#/posting">${ico("send", "sm")}${tr("nav.posting")}</a></div>
+      <div class="empty mascot">${kenji("work")}<b>${tr("re.none")}</b><span>${tr("re.hint")}</span><a class="btn" href="#/posting" data-kind="open">${ico("send", "sm")}${tr("nav.posting")}</a></div>
       ${channelHtml()}`;
     return;
   }
@@ -1118,7 +1118,7 @@ function renderResults() {
     <td class="nextcell">${nextAt[n] ? esc(whenText(nextAt[n])) : "–"}</td><td class="num">${esc(perfView?.networks?.[n]?.median != null ? String(perfView.networks[n].median) : "–")}</td></tr>`).join("");
   const pv = perfView && !perfView.unavailable ? perfView : null;
   const perfWait = perfView === undefined ? `<div class="loading-block" role="status"><span class="spin"></span><span>${tr("res.reading")}</span></div>`
-    : perfView?.unavailable ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("res.unread")} <button class="linkish" data-perfretry="1">${ico("refresh", "sm")}${tr("sys.retry")}</button></p>` : "";
+    : perfView?.unavailable ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("res.unread")} <button class="linkish" data-perfretry="1" data-kind="bring">${ico("refresh", "sm")}${tr("sys.retry")}</button></p>` : "";
   const pct = pv ? Math.min(100, Math.round(100 * (pv.measured || 0) / (pv.needed || 15))) : 0;
   const need = perfCollect?.needsNumbers || [];
   const sug = perfSuggest?.suggestions || [];
@@ -1126,7 +1126,7 @@ function renderResults() {
   const resTabs = Object.keys(RES_TABS).filter((k) => k === resTab || tabShown("results/" + k));  // simple mode: Overview alone, no tab row
   // lyKeepFocus: a field being typed in (Website visits setup) keeps its focus when a reading arrives and redraws.
   lyKeepFocus(() => { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results")])}<span class="grow"></span>
-      ${postsLog.some((x) => x.status === "posted") ? `<button class="primary" data-perfcollect="1" ${perfBusy ? "disabled" : ""}>${ico(perfBusy ? "hourglass" : "refresh", "sm")}${tr(perfBusy ? "res.collecting" : "res.collect")}</button>` : ""}</div>
+      ${postsLog.some((x) => x.status === "posted") ? `<button class="primary" data-perfcollect="1" ${perfBusy ? "disabled" : ""} data-kind="bring">${ico(perfBusy ? "hourglass" : "refresh", "sm")}${tr(perfBusy ? "res.collecting" : "res.collect")}</button>` : ""}</div>
     ${resTabs.length < 2 ? "" : `<nav class="itabs rb-tabs" aria-label="${esc(tr("nav.results"))}">${resTabs.map((k) => `<a href="${rbHash(k)}" class="${k === resTab ? "on" : ""}" ${k === resTab ? 'aria-current="page"' : ""}>${tr(RES_TABS[k])}${k === "posts" && tableView?.rows ? ` <span>${tableView.rows.filter((x) => !x.retired).length}</span>` : ""}</a>`).join("")}</nav>`}
     ${resTab === "overview" ? cmLine() : ""}
     ${perfCollect ? `<div class="sheet"><p class="lead">${esc(perfCollect.summary || "")}</p>
@@ -1143,10 +1143,10 @@ function renderResults() {
     ${resTab === "posts" ? `${need.length ? `<section class="sheet" style="margin-top:14px"><h2>${tr("res.typein")}</h2><p class="meta">${tr("res.typeinhint")}</p>
       ${need.map((x) => `<form class="numform" data-perfmanual="${x.post_id}"><span>${netLogo(x.network, "sm")} <b>${esc(x.slug)}</b> <span class="meta">${esc(NET_NAME[x.network] || x.network)} · ${x.url ? `<a href="${escUrl(x.url)}" target="_blank" rel="noopener">${tr("res.open")} ↗</a>` : ""}</span></span>
         ${["views", "likes", "comments", "shares", "saves"].map((f) => `<label><span class="meta">${esc(f)}</span><input name="${f}" type="number" min="0" inputmode="numeric"></label>`).join("")}
-        <button class="primary" type="submit">${tr("key.save")}</button></form>`).join("")}</section>` : ""}
+        <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.save")}</button></form>`).join("")}</section>` : ""}
     <details class="sheet importsheet"><summary><b>${tr("res.import")}</b> <span class="meta">${tr("res.importwhen")}</span></summary><p class="meta">${tr("res.importhint")}</p>
         <form data-perfimport="1" class="accform"><label><span class="meta">${tr("res.net")}</span><select name="network">${["tiktok", "x", "pinterest", "linkedin", "threads", "gbp"].map((n) => `<option value="${n}">${esc(NET_NAME[n])}</option>`).join("")}</select></label>
-          <label><span class="meta">${tr("res.csv")}</span><textarea name="csv" rows="4" spellcheck="false"></textarea></label><button class="primary" type="submit">${tr("res.importgo")}</button></form></details>` : ""}`; });
+          <label><span class="meta">${tr("res.csv")}</span><textarea name="csv" rows="4" spellcheck="false"></textarea></label><button class="primary" type="submit" data-kind="bring">${ico("download", "sm")}${tr("res.importgo")}</button></form></details>` : ""}`; });
 }
 document.addEventListener("click", async (e) => {
   if (!e.target.closest?.("[data-perfcollect]")) return;

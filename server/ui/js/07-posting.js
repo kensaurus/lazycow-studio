@@ -89,7 +89,7 @@ function lnConfirmHtml() {
     <span class="lc-th" style="background-image:url('${r?.hook ? thumb(r.hook, 120) : ""}')" aria-hidden="true"></span>
     <div class="lc-txt"><b>${esc(tr("ln.ask", { s: reelName(x.slug) }))}</b><span class="meta">${netLogo(chOf(x.net), "sm")} ${esc(n)} · ${esc(whenText(x.at))}</span><span class="meta">${esc(how)}</span>
       ${rep ? `<span class="meta warnline">${ico("alert", "sm")} ${esc(tr("ln.repeat", { n }))}</span>` : ""}</div>
-    <div class="lc-acts"><button type="button" class="primary" data-lnbook="1" ${x.busy ? "disabled" : ""}>${esc(x.busy ? tr("ln.booking") : tr("ln.book"))}</button><button type="button" data-lncancel="1">${esc(tr("ln.cancel"))}</button></div></div>`;
+    <div class="lc-acts"><button type="button" class="primary" data-lnbook="1" ${x.busy ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${esc(x.busy ? tr("ln.booking") : tr("ln.book"))}</button><button type="button" data-lncancel="1" data-kind="quiet">${esc(tr("ln.cancel"))}</button></div></div>`;
 }
 /* Book one reel in one slot, the way Plan posts books each of its rows. */
 async function lnBook() {
@@ -176,7 +176,7 @@ function renderPosting() {
     // Nothing made, nothing posted: one sentence and the way forward, not an empty calendar.
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting")])}</div>
       <div class="empty mascot">${kenji("point")}<b>${tr("pe.none")}</b><span>${tr("pe.hint")}</span>
-        <span class="row wrap"><button class="primary" data-openmaker="1">${ico("clapper", "sm")}${tr("act.make")}</button><a class="btn" href="#/videos">${ico("play", "sm")}${tr("vid.see")}</a><a class="btn" href="#/accounts">${ico("user", "sm")}${tr("pe.accounts")}</a></span></div>`;
+        <span class="row wrap"><button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button><a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("vid.see")}</a><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("pe.accounts")}</a></span></div>`;
     return;
   }
   if (!SEGMENTS.includes(homeFilter)) homeFilter = "all";
@@ -198,7 +198,7 @@ function renderPosting() {
     const nRep = list.filter((p) => repeats.has(p.id)).length;
     // One panel instead of five boxes: what to look at before these go out, then how posting runs by itself.
     const checks = [autoHtml("attention"), versionsLineHtml(), staleHtml(), levelsHtml(),
-      nRep ? `<div class="notice warn">${ico("alert", "sm")}<span>${nRep === 1 ? tr("w.repeatsum1") : tr("w.repeatsum", { n: nRep })}</span><a class="btn" href="#/words">${tr("w.fix")}</a></div>` : ""].filter((x) => x && x.trim());
+      nRep ? `<div class="notice warn">${ico("alert", "sm")}<span>${nRep === 1 ? tr("w.repeatsum1") : tr("w.repeatsum", { n: nRep })}</span><a class="btn" href="#/words" data-kind="open">${tr("w.fix")}</a></div>` : ""].filter((x) => x && x.trim());
     // What to look at is in "What needs you" under the header now; the panels it points to follow the schedule.
     body = `<div class="pfilters">${postNetBar(upcoming)}${vxPostBar(onNet)}</div>
       ${postView === "lanes" ? lanesWeekHtml() : postView === "cal" ? calHtml(list, repeats)
@@ -243,9 +243,9 @@ function renderPosting() {
   }
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.posting")])}<span class="meta">${tr("posting.sum", { n: upcoming.length })}</span><span class="grow"></span>
-      ${upcoming.length || stp ? `<button id="stpOpen" title="${esc(tr("stp.opentip"))}">${ico("pause", "sm")}${tr("stp.open")}</button>` : ""}
-      ${counts.topost ? `<button class="primary" id="openPlanner">${ico("cal", "sm")}${tr("plan.open")}</button>`
-        : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
+      ${upcoming.length || stp ? `<button id="stpOpen" title="${esc(tr("stp.opentip"))}" data-kind="drop">${ico("pause", "sm")}${tr("stp.open")}</button>` : ""}
+      ${counts.topost ? `<button class="primary" id="openPlanner" data-kind="send">${ico("cal", "sm")}${tr("plan.open")}</button>`
+        : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
     ${(postsFailed || overviewFailed) && (postsError || overviewError) ? `<div class="notice warn" role="status">${ico("alert", "sm")}<span>${esc(tr("load.servererr", { e: postsError || overviewError }))}</span></div>` : ""}${p30Health()}
     <nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}
       <span class="grow"></span>${ftShown("versions") ? `<a class="sidelink" href="#/versions">${tr("sub.versions")}${verView?.ready?.length ? ` <b class="subn">${verView.ready.length}</b>` : ""} ›</a>` : ""}${ftShown("youtube") ? `<a class="sidelink" href="#/youtube">${tr("sub.youtube")} ›</a>` : ""}${ftShown("ideas") ? `<a class="sidelink" href="#/ideas/ideas">${tr("sub.ideas")} ›</a>` : ""}</nav>
@@ -368,40 +368,40 @@ function paintDrawer() {
   const liveHtml = sendsHere ? `<p class="note">${ico("clock", "sm")} ${esc(tr("p30_ph.drawer", { t: whenText(p.at) }))}</p>` : !live ? "" : `<div class="dlive s-${p.status}">
       <div class="row">${ico(p.status === "posted" ? "check" : "cal", "sm")}<b>${tr(p.status === "posted" ? "pd.livetitle" : "pd.bookedtitle", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${p.at ? esc(whenText(p.at)) : ""}</span></div>
       ${p.url ? `<a class="dlive-link" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ytId ? `<img src="https://i.ytimg.com/vi/${esc(ytId)}/mqdefault.jpg" data-fallback="${r.hook ? esc(thumb(r.hook, 240)) : ""}" alt="" loading="lazy" onload="ytThumbCheck(this)" onerror="ytThumbMiss(this)">` : netLogo(cid)}<span><b>${tr("pd.view")} ↗</b><span class="meta clamp">${esc(p.url.replace(/^https:\/\/(www\.)?/, ""))}</span></span></a>` : `<p class="note">${tr("pd.nolink")}</p>`}
-      <div class="row"><input id="dFix" type="url" value="${esc(p.url || "")}" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button data-dlink="${p.id}">${ico("check", "sm")}${tr("pd.savelink")}</button></div>
+      <div class="row"><input id="dFix" type="url" value="${esc(p.url || "")}" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button data-dlink="${p.id}" data-kind="do">${ico("check", "sm")}${tr("pd.savelink")}</button></div>
     </div>`;
   /* Posting from the studio: a connected network posts (or schedules) with one button; a network the studio
      can connect to but is not connected says so; any other network gets a one-click hand-off. */
   const conn = connections[cid], sending = publishing.has(`post-${slug}-${net}`);
   const pubHtml = !ch || live ? "" : conn?.connected ? `<div class="dpub">
       <div class="row">${ico("send", "sm")}<b>${tr("pub.title", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${esc(conn.account || "")}</span></div>
-      <div class="row"><button class="primary big" data-dpub="now" ${sending ? "disabled" : ""}>${ico("send", "sm")}${sending && !bookingAt.has(`post-${slug}-${net}`) ? tr("pub.sending") : tr("pub.now")}</button>
+      <div class="row"><button class="primary big" data-dpub="now" ${sending ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${sending && !bookingAt.has(`post-${slug}-${net}`) ? tr("pub.sending") : tr("pub.now")}</button>
         <input type="datetime-local" id="dPubAt" value="${esc(p?.at && !["posted", "missing", "failed"].includes(p.status) && Date.parse(p.at) > Date.now() ? wallOf(new Date(p.at).getTime()) : freeSlot(net))}">
-        <button data-dpub="at" ${sending ? "disabled" : ""}>${ico("cal", "sm")}${sending && bookingAt.has(`post-${slug}-${net}`) ? tr("pub.booking") : tr("pub.at")}</button></div>
+        <button data-dpub="at" ${sending ? "disabled" : ""} data-kind="send">${ico("cal", "sm")}${sending && bookingAt.has(`post-${slug}-${net}`) ? tr("pub.booking") : tr("pub.at")}</button></div>
       <p class="meta">${tr(conn.canSchedule ? "pub.held" : "pub.studio", { n: esc(NET_NAME[net] || net) })}</p>
       ${["failed", "missing"].includes(p?.status) ? `<p class="bad">${ico("alert", "sm")} ${esc(p.note || p.status)}</p>` : ""}</div>`
     : conn ? `<a class="dconnect" href="#/accounts">${ico("link", "sm")}<span><b>${tr("pub.connect", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${tr("pub.connecthint")}</span></span>${ico("chev-r", "sm")}</a>`
-    : upload || helperMay(net) ? `<div class="dpub hand">${helperMay(net) ? `<button class="primary big" data-dhelp="1" ${helping.has(net) ? "disabled" : ""}>${ico("send", "sm")}${helping.has(net) ? tr("pub.helperbusy", { n: esc(NET_NAME[net] || net) }) : tr("pub.helper", { n: esc(NET_NAME[net] || net) })}</button><p class="meta">${tr("pub.helperhint", { n: esc(NET_NAME[net] || net) })}</p>` : `<p class="meta">${esc(tr(chanOf(net)?.chromeNever ? "p30_pub.nochrome" : "p30_pub.youpost", { n: NET_NAME[net] || net }))}</p>`}
-      ${upload ? `<button class="${helperMay(net) ? "ghost" : "primary big"}" data-dhand="1">${ico("copy", "sm")}${tr("pub.byhand")}</button>` : ""}
-      ${r.status === "approved" ? `<button class="ghost" data-dphone="1">${ico("send", "sm")}${esc(tr("p30_pk.btn"))}</button>${p30PickHtml(slug, net)}` : ""}</div>` : "";
+    : upload || helperMay(net) ? `<div class="dpub hand">${helperMay(net) ? `<button class="primary big" data-dhelp="1" ${helping.has(net) ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${helping.has(net) ? tr("pub.helperbusy", { n: esc(NET_NAME[net] || net) }) : tr("pub.helper", { n: esc(NET_NAME[net] || net) })}</button><p class="meta">${tr("pub.helperhint", { n: esc(NET_NAME[net] || net) })}</p>` : `<p class="meta">${esc(tr(chanOf(net)?.chromeNever ? "p30_pub.nochrome" : "p30_pub.youpost", { n: NET_NAME[net] || net }))}</p>`}
+      ${upload ? `<button class="${helperMay(net) ? "ghost" : "primary big"}" data-dhand="1" data-kind="send">${ico("copy", "sm")}${tr("pub.byhand")}</button>` : ""}
+      ${r.status === "approved" ? `<button class="ghost" data-dphone="1" data-kind="send">${ico("send", "sm")}${esc(tr("p30_pk.btn"))}</button>${p30PickHtml(slug, net)}` : ""}</div>` : "";
   const body = error ? `<p class="bad">${ico("alert", "sm")} ${esc(error)}</p>`
     : !d ? `<div class="skel" style="height:220px"></div><div class="skel skel-line"></div>`
     : !ch ? (notForLong(slug, net) ? `<p class="note">${ico("info", "sm")} ${tr("pd.longonly")}</p>`
-      : `<p class="note">${ico("info", "sm")} ${tr("pd.nofile")}</p><button class="primary" data-dprep="1" ${drawer.prepping ? "disabled" : ""}>${ico("layers", "sm")}${drawer.prepping ? tr("pd.prepping") : tr("pd.prep", { n: esc(NET_NAME[net] || net) })}</button>`)
+      : `<p class="note">${ico("info", "sm")} ${tr("pd.nofile")}</p><button class="primary" data-dprep="1" ${drawer.prepping ? "disabled" : ""} data-kind="make">${ico("layers", "sm")}${drawer.prepping ? tr("pd.prepping") : tr("pd.prep", { n: esc(NET_NAME[net] || net) })}</button>`)
     : `${live ? `<details class="dmore"><summary class="meta">${tr("pd.more")}</summary>` : ""}<video class="dvid ${(spec?.files?.[0]?.aspect || "9x16") === "16x9" ? "wide" : ""}" src="${file(ch.dir + "\\" + v.file)}" controls muted playsinline preload="metadata"></video>
       <div class="mps">${ch.videos.slice(0, 1).map((x) => `${pill("film", `${x.w}×${x.h}`)}${pill("clock", `${x.sec}s`, spec && x.sec > spec.maxSec ? "bad" : "")}${pill("layers", `${x.fps} fps`)}${pill("download", `${x.mb} MB`)}`).join("")}</div>
       <ol class="dsteps">
-        <li><b>${tr("pd.s1")}</b><div class="row">${ch.videos.map((x, i) => `<a class="btn ${i ? "" : "primary"}" href="${file(ch.dir + "\\" + x.file)}" download="${esc(x.file)}">${ico("download", "sm")}${i ? esc(x.file.replace(/^.*_/, "").replace(".mp4", "")) : tr("x.download")}</a>`).join("")}</div></li>
-        <li><b>${tr("pd.s2")}</b><div class="row"><button data-dcopy="1">${ico("copy", "sm")}${tr("x.copy")}</button><span class="meta">${tr("pd.chars", { n: (ch.post || "").length })}</span></div>
+        <li><b>${tr("pd.s1")}</b><div class="row">${ch.videos.map((x, i) => `<a class="btn ${i ? "" : "primary"}" href="${file(ch.dir + "\\" + x.file)}" download="${esc(x.file)}" data-kind="send">${ico("download", "sm")}${i ? esc(x.file.replace(/^.*_/, "").replace(".mp4", "")) : tr("x.download")}</a>`).join("")}</div></li>
+        <li><b>${tr("pd.s2")}</b><div class="row"><button data-dcopy="1" data-kind="send">${ico("copy", "sm")}${tr("x.copy")}</button><span class="meta">${tr("pd.chars", { n: (ch.post || "").length })}</span></div>
           ${postPreview(slug, net, ch.post || "", conn, p)}</li>
-        <li><b>${tr("pd.s3", { n: esc(NET_NAME[net] || net) })}</b><div class="row">${upload ? `<a class="btn" href="${escUrl(upload)}" target="_blank" rel="noopener">${ico("send", "sm")}${tr("pd.open", { n: esc(NET_NAME[net] || net) })} ↗</a>` : ""}<span class="meta">${esc(spec?.who || "")}</span></div></li>
-        <li><b>${tr("pd.s4")}</b><div class="row"><input id="dLink" type="url" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button class="primary" data-dposted="1" ${p?.status === "posted" || (p?.status === "scheduled" && Date.parse(p.at) > Date.now()) ? "disabled" : ""}>${ico("check", "sm")}${tr("x.markposted")}</button></div>
-          ${net !== "youtube" && p?.status !== "posted" ? `<div class="row"><button data-dbooked="1" ${p?.status === "scheduled" ? "disabled" : ""}>${ico("cal", "sm")}${tr("pd.booked", { n: esc(NET_NAME[net] || net) })}</button><span class="meta">${tr("pd.bookedhint")}</span></div>` : ""}</li>
+        <li><b>${tr("pd.s3", { n: esc(NET_NAME[net] || net) })}</b><div class="row">${upload ? `<a class="btn" href="${escUrl(upload)}" target="_blank" rel="noopener" data-kind="open">${ico("send", "sm")}${tr("pd.open", { n: esc(NET_NAME[net] || net) })} ↗</a>` : ""}<span class="meta">${esc(spec?.who || "")}</span></div></li>
+        <li><b>${tr("pd.s4")}</b><div class="row"><input id="dLink" type="url" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button class="primary" data-dposted="1" ${p?.status === "posted" || (p?.status === "scheduled" && Date.parse(p.at) > Date.now()) ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${tr("x.markposted")}</button></div>
+          ${net !== "youtube" && p?.status !== "posted" ? `<div class="row"><button data-dbooked="1" ${p?.status === "scheduled" ? "disabled" : ""} data-kind="do">${ico("cal", "sm")}${tr("pd.booked", { n: esc(NET_NAME[net] || net) })}</button><span class="meta">${tr("pd.bookedhint")}</span></div>` : ""}</li>
       </ol>
       ${live ? "" : `<div class="dplan"><span class="meta">${ico("cal", "sm")} ${tr(net === "youtube" ? "pd.ytplan" : "pd.plan")}</span>
         <div class="row"><input type="datetime-local" id="dAt" value="${esc(p?.at && p.status !== "posted" ? wallOf(new Date(p.at).getTime()) : freeSlot(net))}">${tzHint()}
-          ${net === "youtube" ? (yt.connected ? `<button class="primary" data-dyt="1">${ico("cal", "sm")}${tr("x.schedule")}</button>` : `<a class="btn" href="/api/youtube/connect">${ico("play", "sm")}${tr("yt.connect")}</a>`)
-            : `<button data-dplan="1">${ico("cal", "sm")}${tr("x.remind")}</button>`}
+          ${net === "youtube" ? (yt.connected ? `<button class="primary" data-dyt="1" data-kind="send">${ico("cal", "sm")}${tr("x.schedule")}</button>` : `<a class="btn" href="/api/youtube/connect" data-kind="bring">${ico("play", "sm")}${tr("yt.connect")}</a>`)
+            : `<button data-dplan="1" data-kind="do">${ico("cal", "sm")}${tr("x.remind")}</button>`}
           ${p?.status === "planned" ? `<button data-unplan="${p.id}" title="${tr("x.removeplan")}">${ico("x", "sm")}</button>` : ""}</div>
         ${net === "youtube" ? `<p class="note">${tr("x.schednote")}</p>` : ""}</div>`}${live ? "</details>" : ""}`;  /* 30 Nov 2026: a booked post offered Schedule again (a second booking) */
   host.innerHTML = `<div class="dscrim" data-dclose="1"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(`${NET_NAME[net] || net} · ${slug}`)}">
@@ -413,7 +413,7 @@ function paintDrawer() {
     ${spec?.blocker ? `<p class="dblock">${ico("alert", "sm")} ${esc(spec.blocker)}</p>` : ""}
     <div class="dbody">${liveHtml}${pubHtml}${body}</div>
     <div class="dfoot"><span class="meta">${tr("pd.left", { n: rest.length, c: esc(NET_NAME[net] || net) })}</span><span class="grow"></span>
-      ${rest.length ? `<button data-dnext="${esc(rest[0].slug)}">${tr("pd.next")} ${ico("chev-r", "sm")}</button>` : ""}</div>
+      ${rest.length ? `<button data-dnext="${esc(rest[0].slug)}" data-kind="open">${tr("pd.next")}</button>` : ""}</div>
   </aside>`;
   host.querySelector(".drawer button, .drawer a")?.focus({ preventScroll: true });
 }
@@ -591,7 +591,7 @@ function plannerHtml() {
   const P = planner, plan = plannerPlan(), days = [...new Set(plan.map((x) => x.day))];
   const ytN = plan.filter((x) => x.net === "youtube").length;
   return `<div class="lightbox" data-plclose="1"><div class="lb-card planner" role="dialog" aria-modal="true" aria-label="${esc(tr("plan.title"))}">
-    <div class="pk-head"><h3>${ico("cal")} ${tr("plan.title")}</h3><span class="grow"></span><button data-plclose="1">${ico("x", "sm")}${tr("src.close")}</button></div>
+    <div class="pk-head"><h3>${ico("cal")} ${tr("plan.title")}</h3><span class="grow"></span><button data-plclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
     <p class="note">${tr("plan.lead")}</p>
     <div class="row wrap">${PLAN_NETS().map((n) => planReady(n)
       ? `<label class="toggle ${P.nets.has(n) ? "on" : ""}"><input type="checkbox" data-plnet="${n}" ${P.nets.has(n) ? "checked" : ""}>${netLogo(n, "sm")} ${esc(NET_NAME[n])}${planBooks(n) ? "" : ` <span class="meta">${tr("plan.reminder")}</span>`}${tcStalled().has(n) ? ` <span class="tc-test">${esc(tr("tc.test.paused"))}</span>` : ""}</label>`
@@ -608,7 +608,7 @@ function plannerHtml() {
     ${ytN ? `<p class="note warnline">${ico("alert", "sm")} ${tr("plan.ytwarn", { n: ytN })}</p>` : ""}
     ${P.skippedRepeat ? `<p class="note warnline">${ico("alert", "sm")} ${tr("plan.repeatskip", { n: P.skippedRepeat })} <a href="#/words" data-plclose="1">${tr("w.fix")}</a></p>` : ""}
     <div class="row"><span class="meta">${tr("plan.sum", { n: plan.length, d: days.length })}${P.left ? ` · ${tr("plan.left", { n: P.left })}` : ""}</span><span class="grow"></span>
-      <button class="primary" id="plGo" ${plan.length && !P.busy ? "" : "disabled"}>${ico("cal", "sm")}${P.busy ? esc(P.busy) : tr(P.armed ? "plan.sure" : "plan.go", { n: plan.length })}</button></div>
+      <button class="primary" id="plGo" ${plan.length && !P.busy ? "" : "disabled"} data-kind="send">${ico("cal", "sm")}${P.busy ? esc(P.busy) : tr(P.armed ? "plan.sure" : "plan.go", { n: plan.length })}</button></div>
   </div></div>`;
 }
 /* Track C (24 Nov): the networks Plan posts pauses, by the same rule as Runs by itself and Needs you (perf.reach
@@ -759,9 +759,9 @@ function stpHandHtml(rows) {
   for (const r of rows) { if (!by.has(r.network)) by.set(r.network, []); by.get(r.network).push(r); }
   return `<div class="stp-hand"><p class="note">${ico("info", "sm")} ${tr("stp.hand.why", { list: esc([...by.keys()].map((n) => NET_NAME[n] || n).join(", ")) })}</p>
     ${[...by.entries()].map(([n, xs]) => { const left = xs.filter((x) => !stp.done.has(x.id));
-      return `<div class="stp-net"><div class="row wrap">${netLogo(n, "sm")}<b>${esc(NET_NAME[n] || n)}</b>${xs[0].url ? `<a class="btn" href="${escUrl(xs[0].url)}" target="_blank" rel="noopener">${ico("link", "sm")}${tr("stp.hand.open", { n: esc(NET_NAME[n] || n) })}</a>` : ""}<span class="grow"></span>${left.length > 1 ? `<button data-stpdonenet="${esc(n)}">${ico("check", "sm")}${tr("stp.hand.all", { n: left.length })}</button>` : ""}</div>
+      return `<div class="stp-net"><div class="row wrap">${netLogo(n, "sm")}<b>${esc(NET_NAME[n] || n)}</b>${xs[0].url ? `<a class="btn" href="${escUrl(xs[0].url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${tr("stp.hand.open", { n: esc(NET_NAME[n] || n) })}</a>` : ""}<span class="grow"></span>${left.length > 1 ? `<button data-stpdonenet="${esc(n)}" data-kind="do">${ico("check", "sm")}${tr("stp.hand.all", { n: left.length })}</button>` : ""}</div>
         <p class="meta">${esc(STP_STEP[n] ? tr(STP_STEP[n]) : xs[0].steps || "")}</p>
-        <ul class="stp-list">${xs.map((r) => `<li>${esc(whenText(r.at))} · <span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span><span class="grow"></span>${stp.done.has(r.id) ? `<span class="okline">${ico("check", "sm")}${tr("stp.hand.ticked")}</span>` : `<button data-stpdone="${r.id}">${tr("stp.hand.done")}</button>`}</li>`).join("")}</ul></div>`; }).join("")}</div>`;
+        <ul class="stp-list">${xs.map((r) => `<li>${esc(whenText(r.at))} · <span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span><span class="grow"></span>${stp.done.has(r.id) ? `<span class="okline">${ico("check", "sm")}${tr("stp.hand.ticked")}</span>` : `<button data-stpdone="${r.id}" data-kind="do">${ico("check", "sm")}${tr("stp.hand.done")}</button>`}</li>`).join("")}</ul></div>`; }).join("")}</div>`;
 }
 function stopHtml() {
   const S = stp, rows = stpRows(), busy = stpBusy(), j = S.job;
@@ -774,7 +774,7 @@ function stopHtml() {
     : `<p class="meta">${ico("check", "sm")} ${tr("stp.autooff")}</p>`;
   const finished = j && !busy && j.result ? `<p class="notice ${j.status === "done" ? "" : "warn"}">${ico(j.status === "done" ? "check" : "alert", "sm")}<span>${esc(stpResultText(j))}</span></p>` : "";
   return `<div class="lightbox" data-stpclose="1"><div class="lb-card planner stp" role="dialog" aria-modal="true" aria-label="${esc(tr("stp.title"))}">
-    <div class="pk-head"><h3>${ico("pause")} ${tr("stp.title")}</h3><span class="grow"></span><button data-stpclose="1">${ico("x", "sm")}${tr("src.close")}</button></div>
+    <div class="pk-head"><h3>${ico("pause")} ${tr("stp.title")}</h3><span class="grow"></span><button data-stpclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
     <p class="note">${tr("stp.lead")}</p>
     <div class="row wrap"><label class="meta">${tr("stp.from")} <input type="date" id="stpFrom" value="${esc(S.from)}" min="${esc(wallOf(Date.now()).slice(0, 10))}" ${busy ? "disabled" : ""}></label>${tzHint()}</div>
     ${nets.length > 1 ? `<div class="row wrap" role="group" aria-label="${esc(tr("stp.nets"))}">${nets.map((n) => `<label class="toggle ${S.off.has(n) ? "" : "on"}"><input type="checkbox" data-stpnet="${esc(n)}" ${S.off.has(n) ? "" : "checked"} ${busy ? "disabled" : ""}>${netLogo(n, "sm")} ${esc(NET_NAME[n] || n)} <span class="meta">${count(n)}</span></label>`).join("")}</div>` : ""}
@@ -787,8 +787,8 @@ function stopHtml() {
     ${auto}
     ${S.armed && todo.length && !busy ? `<div class="notice warn stp-ask">${ico("alert", "sm")}<span><b>${tr("stp.ask", { n: todo.length, d: esc(stpDay(S.from)) })}</b> ${tr("stp.askwhy")}</span></div>` : ""}
     <div class="row"><span class="meta">${S.preview && !busy ? tr("stp.sum", { n: todo.length, d: esc(stpDay(S.from)) }) : ""}</span><span class="grow"></span>
-      ${S.armed ? `<button id="stpCancel">${tr("stp.cancel")}</button>` : ""}
-      <button class="${S.armed ? "primary danger" : ""}" id="stpGo" ${todo.length && !busy && !S.loading ? "" : "disabled"}>${ico("pause", "sm")}${tr(S.armed ? "stp.yes" : "stp.go", { n: todo.length })}</button></div>
+      ${S.armed ? `<button id="stpCancel" data-kind="quiet">${tr("stp.cancel")}</button>` : ""}
+      <button class="${S.armed ? "primary danger" : ""}" id="stpGo" ${todo.length && !busy && !S.loading ? "" : "disabled"} data-kind="drop">${ico("pause", "sm")}${tr(S.armed ? "stp.yes" : "stp.go", { n: todo.length })}</button></div>
   </div></div>`;
 }
 document.addEventListener("change", (e) => {

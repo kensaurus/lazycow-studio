@@ -89,7 +89,7 @@ function pvAddHtml(first) {
       <input name="src" type="text" autocomplete="off" spellcheck="false" required placeholder="${esc(tr("pv.add.ph"))}" ${PV.adding ? "disabled" : ""}></label>
     <label class="pv-name"><span class="meta">${esc(tr("pv.add.name"))}</span>
       <input name="name" type="text" autocomplete="off" spellcheck="false" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-app-1-4" ${PV.adding ? "disabled" : ""}></label>
-    <button class="primary" type="submit" ${PV.adding ? "disabled" : ""}>${ico("download", "sm")}${esc(tr(PV.adding ? "pv.add.busy" : "pv.add.go"))}</button>
+    <button class="primary" type="submit" ${PV.adding ? "disabled" : ""} data-kind="bring">${ico("download", "sm")}${esc(tr(PV.adding ? "pv.add.busy" : "pv.add.go"))}</button>
     <p class="meta pv-addstate" role="status" aria-live="polite">${PV.adding ? `<span class="w9bar sm run"><i></i></span> ${esc(tr("pv.add.wait"))}` : ""}</p>
     ${PV.addErr ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(PV.addErr)}</p>` : ""}</form>`;
 }
@@ -259,12 +259,12 @@ function pvPaintAct() {
   const blocked = (PV.enc.check?.errors || []).length > 0 || Object.keys(PV.enc.local).length > 0;
   const prog = busy ? `<div class="pv-prog"><div class="bar"><i style="width:${j.pct || 0}%"></i></div>
       <span class="meta">${esc(j.status === "queued" ? tr("pv.job.queued", { n: j.position || 1 }) : j.label || tr("pv.job.running"))} · ${j.pct || 0}%${j.eta != null ? ` · ${esc(mins(j.eta))}` : ""}</span>
-      <button type="button" data-cancel="${esc(id)}">${ico("x", "sm")}${esc(tr("pv.job.stop"))}</button></div>` : "";
+      <button type="button" data-cancel="${esc(id)}" data-kind="drop">${ico("x", "sm")}${esc(tr("pv.job.stop"))}</button></div>` : "";
   const failed = j && j.status === "error" ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc((j.lines || []).slice(-1)[0] || j.label || tr("pv.job.failed"))}</p>` : "";
   const result = made && !busy ? pvResultHtml(k, PV.preset, made, id) : "";
   box.innerHTML = `<div class="pv-acthead"><b>${esc(p.label)}</b><span class="meta">${esc(tr("pv.act.spec", { w: p.width, h: p.height, f: pvEncSettings().fps || p.fps, a: p.minSec, b: p.maxSec }))}</span></div>
     ${fit?.ok ? `<section class="pv-enc" id="pvEnc" aria-labelledby="pvEncH"></section>` : ""}
-    ${busy ? "" : `<button type="button" class="primary" data-pvrender="1" ${fit?.ok && !blocked ? "" : "disabled"}>${ico("clapper", "sm")}${esc(tr(made ? "pv.act.again" : "pv.act.go"))}</button>
+    ${busy ? "" : `<button type="button" class="primary" data-pvrender="1" ${fit?.ok && !blocked ? "" : "disabled"} data-kind="make">${ico("clapper", "sm")}${esc(tr(made ? "pv.act.again" : "pv.act.go"))}</button>
       <span class="meta">${esc(!fit?.ok ? fit?.why || tr("pv.pre.nofit") : blocked ? tr("pv.act.blocked") : tr("pv.act.noai"))}</span>`}
     ${prog}${failed}${result}`;
   pvEncPaint(keep, busy);
@@ -290,9 +290,9 @@ function pvResultHtml(k, preset, r, id) {
       ${pvMeasuredHtml(p, r)}
       ${(r.warnings || []).length ? `<ul class="pv-elist" aria-label="${esc(tr("pv.res.warns"))}">${r.warnings.map((w) => `<li class="warn">${esc(w)}</li>`).join("")}</ul>` : ""}
       <p class="meta">${esc(tr("pv.res.made", { t: String(r.made || "").replace("T", " ").slice(0, 16) }))}</p>
-      <div class="row wrap"><a class="btn primary" href="${pvVideo(k.name, preset, r.made, true)}" download>${ico("download", "sm")}${esc(tr("pv.res.dl"))}</a>
-        <button type="button" data-pvcopy="${esc(r.file || "")}">${ico("copy", "sm")}${esc(tr("pv.res.copy"))}</button>
-        <button type="button" data-pvreview="${esc(id)}" ${rv?.busy ? "disabled" : ""} title="${esc(tr("pv.ai.tip"))}">${ico("eye", "sm")}${esc(tr("pv.ai.go"))}</button></div>
+      <div class="row wrap"><a class="btn primary" href="${pvVideo(k.name, preset, r.made, true)}" download data-kind="send">${ico("download", "sm")}${esc(tr("pv.res.dl"))}</a>
+        <button type="button" data-pvcopy="${esc(r.file || "")}" data-kind="send">${ico("copy", "sm")}${esc(tr("pv.res.copy"))}</button>
+        <button type="button" data-pvreview="${esc(id)}" ${rv?.busy ? "disabled" : ""} title="${esc(tr("pv.ai.tip"))}" data-kind="ai">${ico("eye", "sm")}${esc(tr("pv.ai.go"))}</button></div>
       ${p.store === "google-play" ? `<p class="meta">${ico("info", "sm")} ${esc(tr("pv.res.play"))}</p>` : p.store === "app-store" ? `<p class="meta">${ico("info", "sm")} ${esc(tr("pv.res.asc"))}</p>` : ""}
       ${review}</div></div>`;
 }

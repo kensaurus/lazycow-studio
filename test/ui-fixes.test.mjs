@@ -165,7 +165,7 @@ test("opening a reel that was never made says so instead of 'still being made: q
   const f = fn("openReel");
   assert.match(f, /const making = \["queued", "running"\]\.includes\(r\.job\?\.status\)/);
   assert.match(f, /tr\("card\.draft"\)/);
-  assert.match(html, /data-render="\$\{esc\(r\.slug\)\}">[^]*?data-remake="\$\{esc\(r\.theme\)\}"/, "a draft's card offers a new version too");
+  assert.match(html, /data-render="\$\{esc\(r\.slug\)\}" data-kind="make">[^]*?data-remake="\$\{esc\(r\.theme\)\}"/, "a draft's card offers a new version too");
 });
 
 test("Review offers a re-cut when captions sit over the wrong picture, for a reel not booked yet (2 Dec)", () => {

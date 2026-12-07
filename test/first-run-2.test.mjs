@@ -76,7 +76,7 @@ function pickerReport(r) {
 test("BL-144: the picker on a folder already added: Read these N files now, not a dead end", () => {
   const r = { path: "C:/footage", total: 9, new: 9, already: 0, kinds: { video: 7, photo: 2 }, formats: {}, years: {}, newest: [], included: { label: "Footage folder", labelKey: "root" } };
   const got = pickerReport(r);
-  assert.match(got, /<button class="primary" id="fsRead" data-srcwatch="1" data-srcread="1">fr\.readn\|\{"n":9\}<\/button>/);
+  assert.match(got, /<button class="primary" id="fsRead" data-srcwatch="1" data-srcread="1" data-kind="bring">fr\.readn\|\{"n":9\}<\/button>/);
   assert.match(got, /fr\.isfolder\|\{"s":"src\.l\.root"\}/, "the folder by the page's name for it");
   assert.doesNotMatch(got, /id="fsInclude"|name="srcMode"/, "nothing to add again");
   assert.match(pickerReport({ ...r, new: 1 }), /fr\.read1/);
@@ -108,7 +108,7 @@ test("BL-144: Home with no footage read yet says how many files are already in t
   assert.match(found, /^<section class="hm-first hm-found" aria-labelledby="hmFoundT">/);
   assert.match(found, /<h3 id="hmFoundT">fr\.found\|\{&quot;n&quot;:9\}<\/h3>/);
   assert.match(found, /fr\.foundsub\|\{&quot;w&quot;:&quot;Footage folder&quot;\}/, "only the folders with new files");
-  assert.match(found, /<button type="button" class="primary hm-firstgo" data-srcwatch="1" data-srcread="1">fr\.readn\|\{&quot;n&quot;:9\}<\/button>/);
+  assert.match(found, /<button type="button" class="primary hm-firstgo" data-srcwatch="1" data-srcread="1" data-kind="bring">fr\.readn\|\{&quot;n&quot;:9\}<\/button>/);
   assert.deepEqual(calls, [], "counted 0 s ago: not asked again");
   const reading = homeFound({ look: { at: Date.now(), new: 9, sources: [] }, job: { status: "running", kind: "watch", label: "adding 9 new files to the catalog", done: 1, of: 3 } });
   assert.match(reading, /fr\.foundreading/);
@@ -155,7 +155,7 @@ test("BL-145: Make is greyed while every ticked theme counts fewer than 4 clips 
   assert.equal(makeModel({ fit: { "day-here-2": 1 } }).mkMakeBlock(["day-here-2"]).why, 'fr.fewadd|{"t":"T:day-here-2","n":1,"need":4}', "and it asks for other footage, not for itself");
   const maker = body("makerHtml");
   assert.match(maker, /const block = mkMakeBlock\(\[\.\.\.\(autoThemes \|\| \[\]\)\]\.filter\(\(k\) => themes\?\.\[k\]\)\);/);
-  assert.match(maker, /\$\{mkWhyHtml\(block\)\}\s*<button class="primary big" id="autoGo" \$\{n && !block && sys\.health\?\.verdict !== "blocked" \? "" : "disabled"\}\$\{block \|\| MK\.fail \? ' aria-describedby="mkWhy"' : ""\}>/);
+  assert.match(maker, /\$\{mkWhyHtml\(block\)\}\s*<button class="primary big" id="autoGo" \$\{n && !block && sys\.health\?\.verdict !== "blocked" \? "" : "disabled"\}\$\{block \|\| MK\.fail \? ' aria-describedby="mkWhy"' : ""\} data-kind="make">/);
   assert.match(server, /url\.pathname === "\/api\/themes\/fit"\) \{[\s\S]{0,400}await ask\(\{ cmd: "fit", themes: keys, faces: url\.searchParams\.get\("faces"\) === "1" \}\)/);
 });
 

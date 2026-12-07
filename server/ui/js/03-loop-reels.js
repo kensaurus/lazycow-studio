@@ -123,18 +123,18 @@ function lpaStripHtml() {
         h.reelsLeft != null ? `<a href="#/footage">${esc(h.more ? tr("lpa_a.p.runway", { n: h.reelsLeft, a: h.more.low, b: h.more.high }) : tr("mk.est.runway", { n: h.reelsLeft }))}</a>` : "",
         h.fresh != null ? esc(tr("lpa_a.p.clips", { n: num(h.fresh) })) : "",
         thin ? `<button type="button" class="linkbtn" data-goto="footage">${esc(tr("lpa_a.p.thin", { n: thin }))}</button>` : esc(tr("lpa_a.p.nothin"))],
-        `<button type="button" class="primary lpa-go" data-openmaker="1">${ico("clapper", "sm")}${esc(tr("lpa_a.p.go"))}</button>`)}
+        `<button type="button" class="primary lpa-go" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("lpa_a.p.go"))}</button>`)}
       ${stage("do", "do", bigN(review, tr("lpa_a.d.big")), [
         esc(making ? tr("lpa_a.d.making", { n: making }) : tr("lpa_a.d.idle")),
         last ? `<a href="#/posting" data-pview="lanes">${esc(tr("lpa_a.d.booked", { n: ahead, d: postDayLabel(dayOf(last)) }))}</a>` : esc(tr("lpa_a.d.nobook")),
         esc(autoLine), paceDraftsLine(dr)],  // 30 Nov 2026: why drafts stopped (24-pace.js)
-        review ? `<a class="btn primary lpa-go" href="#/review">${ico("eye", "sm")}${esc(tr("lpa_a.d.review", { n: review }))}</a>`
-          : `<a class="btn lpa-go" href="#/posting" data-pview="lanes">${ico("cal", "sm")}${esc(tr("lpa_a.d.week"))}</a>`)}
+        review ? `<a class="btn primary lpa-go" href="#/review" data-kind="open">${ico("eye", "sm")}${esc(tr("lpa_a.d.review", { n: review }))}</a>`
+          : `<a class="btn lpa-go" href="#/posting" data-pview="lanes" data-kind="open">${ico("cal", "sm")}${esc(tr("lpa_a.d.week"))}</a>`)}
       ${stage("check", "check", wk ? bigN(num(wk.now), tr("lpa_a.c.big")) : `<div class="skel skel-line"></div>`, [
         trend ? `<span class="${tone}" title="${esc(wk.def || "")}">${esc(trend)}</span>` : "",
         m != null ? esc(tr("lpa_a.c.measured", { n: m })) : "",
         best && tot ? esc(tr("lpa_a.c.best", { net: NET_NAME[chOf(best.network)] || NET_NAME[best.network] || best.network, p: Math.round(100 * best.views / tot) })) : ""],
-        `<a class="btn lpa-go" href="#/results">${ico("wave", "sm")}${esc(tr("lpa_a.c.go"))}</a>`)}
+        `<a class="btn lpa-go" href="#/results" data-kind="open">${ico("wave", "sm")}${esc(tr("lpa_a.c.go"))}</a>`)}
       ${stage("act", "act", `<p class="lpa-big"><span class="lpa-tag ${ln.steer === false ? "off" : m != null && m < need ? "off" : "on"}">${esc(ln.steer === false ? tr("lpa_a.a.off") : m != null && m < need ? tr("lpa_a.a.wait", { need }) : tr("lpa_a.a.on"))}</span></p>`, [
         LPA.words ? `<a href="#/words">${esc(tr("lpa_a.a.retired", { n: retired }))}</a>` : "",
         // Looks sent back in review twice in 30 days are left out of learned picks (studio.learn.paused_looks).
@@ -145,7 +145,7 @@ function lpaStripHtml() {
         nt ? esc(tr("lpa_a.a.next", { net: NET_NAME[chOf(nt.network)] || NET_NAME[nt.network] || nt.network, h: nt.hm, u: nt.usual,
           d: new Date(nt.at).toLocaleDateString(L, { weekday: "short", day: "numeric", month: "short", timeZone: audTz() }) }))
           : ln.steer !== false ? esc(tr("lpa_a.a.explore", { x })) : ""],
-        `<a class="btn lpa-go" href="#/results/next">${ico("flow", "sm")}${esc(tr("lpa_a.a.go"))}</a>`)}
+        `<a class="btn lpa-go" href="#/results/next" data-kind="open">${ico("flow", "sm")}${esc(tr("lpa_a.a.go"))}</a>`)}
     </ol>
     <p class="lpa-back" aria-hidden="true"><i class="lpa-up">▲</i><span>↺ ${esc(tr("lpa_a.back"))}</span></p></section>`;
 }
@@ -289,9 +289,9 @@ function renderReels() {
     <div class="pagehead rhead">${crumbs([tr("nav.reels"), homeFilter === "all" ? null : "#/"], ...(homeFilter === "all" ? [] : [[tr(homeFilter === "ready" ? "cx.ready" : STATE_KEY[homeFilter])]]))}
       <span class="meta">${trR("home.sum", { n: counts.all, f: overview.library?.ranch ?? "…" })}${foot.h?.more ? ` · <a href="#/footage">${tr("fh.moreest", { r: moreReels() })}</a>` : ""}</span>
       <span class="grow"></span>
-      ${review.length ? `<button data-act="review">${ico("eye", "sm")}${review.length > REVIEW_BATCH ? tr("p30_a.reviewnext", { n: REVIEW_BATCH }) : tr("act.review")} <span class="meta">${review.length}</span></button>` : ""}
-      <button id="toggleMaker" class="${showMaker ? "on" : ""}">${ico("clapper", "sm")}${tr("act.make")}</button>
-      <button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}">${ico("plus", "sm")}${tr("vx.new")}</button>
+      ${review.length ? `<button data-act="review" data-kind="open">${ico("eye", "sm")}${review.length > REVIEW_BATCH ? tr("p30_a.reviewnext", { n: REVIEW_BATCH }) : tr("act.review")} <span class="meta">${review.length}</span></button>` : ""}
+      <button id="toggleMaker" class="${showMaker ? "on" : ""}" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
+      <button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}" data-kind="make">${ico("plus", "sm")}${tr("vx.new")}</button>
     </div>
     ${vxNewHtml()}
     ${homeFilter === "all" && !showMaker && vxSel === "all" ? (none ? firstHtml() : leadHtml()) : ""}
@@ -300,7 +300,7 @@ function renderReels() {
     ${homeFilter === "all" && vxSel === "all" ? vlogRowHtml() : ""}
     ${other ? vxOtherHtml() : none ? "" : `<div class="reeltools">${reelPickBar(R)}${shown.length ? groupBar() : ""}</div>
     ${shown.length ? groupReels(shown).map(groupHtml).join("") : vxSel !== "all" && !vxFilter(R, vxSel).some((r) => !r.house) ? vxEmptyHtml() : `<div class="reels"><div class="empty mascot" style="grid-column:1/-1">${kenji("point")}<b>${tr("home.emptyfilter")}</b><span>${tr("home.emptyfilterhint")}</span>
-        <button data-hf="all" data-rpickclear="1">${tr("st.all")}</button></div></div>`}`}
+        <button data-hf="all" data-rpickclear="1" data-kind="open">${tr("st.all")}</button></div></div>`}`}
     ${house.length ? groupHtml({ key: "house", items: house, house: true }, 99) : ""}`;
 }
 /* ---------- layout pass (18 Nov): Reels filters by theme and network (beside the state filter), and the groups past
@@ -444,7 +444,7 @@ function makerHtml() {
       <div style="flex:1;min-width:0">
         <h2>${tr("act.make")}</h2>
         <p class="mk-lead">${tr("make.lead")}</p>
-        ${tooLittle ? `<p class="warnline">${ico("alert", "sm")} ${tr("make.toolittle", { n: lib })} <button data-goto="footage">${tr("make.addfootage")}</button></p>` : ""}
+        ${tooLittle ? `<p class="warnline">${ico("alert", "sm")} ${tr("make.toolittle", { n: lib })} <button data-goto="footage" data-kind="bring">${ico("plus", "sm")}${tr("make.addfootage")}</button></p>` : ""}
         <div class="mk-step mk-picks"><span class="mk-num">1</span><b>${tr("make.step1")}</b><span class="meta">${tr("make.picked", { n, of: keys.length })}</span><span class="grow"></span>
           ${keys.length ? `<button class="chip" data-auto-pick="all">${ico("check", "sm")}${tr("make.all")}</button>
           ${thin.length ? `<button class="chip" data-auto-pick="fresh" title="${esc(tr("make.freshtip"))}">${ico("camera", "sm")}${tr("make.fresh")}</button>` : ""}
@@ -459,7 +459,7 @@ function makerHtml() {
         ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr("make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
-        <button class="primary big" id="autoGo" ${n && !block && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""}>${ico("clapper")}${n ? mkGoLabel(n) : tr("make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
+        <button class="primary big" id="autoGo" ${n && !block && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${n ? mkGoLabel(n) : tr("make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
         <details class="mk-more"><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
           <div class="row" role="radiogroup" aria-label="${esc(tr("make.cut"))}"><span class="meta">${tr("make.cut")}</span>
             <label class="toggle ${autoCut === "short" ? "on" : ""}"><input type="radio" name="autoCut" value="short" ${autoCut === "short" ? "checked" : ""}>${ico("film", "sm")}${tr("make.cutshort")}</label>
@@ -472,7 +472,7 @@ function makerHtml() {
             <label class="meta"><input type="checkbox" id="autoFaces" ${autoFaces ? "checked" : ""}> ${tr("make.faces")}</label>
             <span class="meta">${tr("make.since")}</span>
             <select id="autoDays">${[30, 60, 90, 365].map((d) => `<option value="${d}" ${d === autoDays ? "selected" : ""}>${tr(d === 365 ? "make.year" : "make.days", { n: d })}</option>`).join("")}</select>
-            <button id="newReelInline">${ico("plus", "sm")}${tr("act.one")}…</button></div>
+            <button id="newReelInline" data-kind="make">${ico("plus", "sm")}${tr("act.one")}…</button></div>
         </details>
       </div>
     </div>`;
@@ -500,11 +500,11 @@ function queueHtml() {
     return `<div class="qrow st-${st}"><span class="mthumb sm" style="background-image:url('${r.hook ? thumb(r.hook, 120) : ""}')"></span>
       <span class="grow" style="min-width:0" title="${esc(r.slug)}${st === "error" ? " · " + esc((j.lines || []).filter(Boolean).slice(-1)[0] || "") : ""}"><b lang="ja" class="clamp">${esc(reelName(r.slug))}</b>${psStrip(r) || `<span class="meta clamp">${st === "error" ? err : esc(jobLabel(j.label))}</span>`}</span>
       ${pill}<span class="meta qeta" title="${esc(j.typical ? tr("c_ps.usual", { t: mmss(j.typical) }) : "")}">${j.eta != null && st !== "error" && j.typical ? mins(j.eta) : ""}</span>
-      ${st === "error" ? `<button data-render="${esc(r.slug)}">${ico("refresh", "sm")}${tr("q.retry")}</button>` : j.cancellable ? `<button class="icon" data-cancel="${esc(r.slug)}" title="${tr("job.stop")}" aria-label="${tr("job.stop")}">${ico("x", "sm")}</button>` : ""}</div>`;
+      ${st === "error" ? `<button data-render="${esc(r.slug)}" data-kind="make">${ico("refresh", "sm")}${tr("q.retry")}</button>` : j.cancellable ? `<button class="icon" data-cancel="${esc(r.slug)}" title="${tr("job.stop")}" aria-label="${tr("job.stop")}">${ico("x", "sm")}</button>` : ""}</div>`;
   };
   return `<section class="panel queue"><div class="row"><h3>${ico("clapper")} ${tr("q.title")}</h3>
       <span class="mps">${live.length ? mp("film", tr("q.count", { n: live.length }), "s-scheduled") : ""}${left ? mp("clock", tr("q.left", { t: span(left) }), "") : ""}${finish ? mp("cal", tr("q.finish", { t: finish }), "") : ""}${failed.length ? mp("alert", tr("q.errors", { n: failed.length }), "bad") : ""}</span>
-      <span class="grow"></span>${live.length > 1 ? `<button data-stopall="1">${ico("x", "sm")}${tr("q.stopall")}</button>` : ""}</div>
+      <span class="grow"></span>${live.length > 1 ? `<button data-stopall="1" data-kind="drop">${ico("x", "sm")}${tr("q.stopall")}</button>` : ""}</div>
     ${run ? `<p class="meta">${tr("q.now", { s: esc(run.slug), l: esc(run.job.label || "") })}</p>` : ""}
     <details class="qlist" ${page === "making" || live.length + failed.length <= 6 ? "open" : ""}><summary class="meta">${tr("q.details")}</summary>${[...failed, ...order].map(row).join("")}</details>
     <p class="meta">${tr("make.keepworking")}</p></section>`;
@@ -620,7 +620,7 @@ function makerEstimate() {
   const blocked = h.verdict === "blocked";
   return `<div class="maker-foot">${ico("clock", "sm")}<span>${tr(n === 1 ? "make.eta1" : "make.eta", { n, t: span(total) })}${busy ? ` ${tr("make.ahead", { n: busy })}` : ""} · ${tr(h.buildSecondsSource === "measured" ? "sys.measured" : "sys.estimated")}</span>
     ${room && +room < n ? `<span class="warnline">${ico("alert", "sm")} ${tr("make.noroom", { n: room })}</span>` : ""}
-    ${blocked ? `<span class="warnline">${ico("alert", "sm")} ${tr("sys.blockedmsg")} <button data-sysopen="1">${tr("sys.why")}</button></span>` : ""}
+    ${blocked ? `<span class="warnline">${ico("alert", "sm")} ${tr("sys.blockedmsg")} <button data-sysopen="1" data-kind="open">${tr("sys.why")}</button></span>` : ""}
     <span class="meta">${tr("make.keepworking")}</span></div>`;
 }
 const NET_NAME = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", threads: "Threads", x: "X", linkedin: "LinkedIn", "line-voom": "LINE VOOM", "line-oa": "LINE", pinterest: "Pinterest", bluesky: "Bluesky", xiaohongshu: "小红书",
@@ -676,7 +676,7 @@ function reelCard(r) {
       ${busyJob(r) ? `<div class="ring"><div>${ico(j.status === "queued" ? "hourglass" : j.kind === "youtube" ? "send" : "clapper")}<div class="meta live-label" style="margin-top:6px">${esc(j.status === "queued" ? tr("job.queued", { n: j.position }) : j.label || "")}</div>
         ${j.status === "running" ? `<div class="sbar"><i class="live-bar" style="width:${j.pct || pct}%"></i></div>` : ""}
         <div class="meta live-sec eta">${j.eta != null ? `${j.status === "running" ? j.pct + "% · " : ""}${mins(j.eta)}` : j.status === "running" ? `${j.seconds || 0}s` : ""}</div>
-        ${j.cancellable ? `<button data-cancel="${esc(r.slug)}" style="margin-top:8px">${ico("x", "sm")}${tr("job.stop")}</button>` : ""}</div></div>` : ""}
+        ${j.cancellable ? `<button data-cancel="${esc(r.slug)}" style="margin-top:8px" data-kind="drop">${ico("x", "sm")}${tr("job.stop")}</button>` : ""}</div></div>` : ""}
       ${r.job?.status === "error" ? `<div class="ring"><div class="meta" style="color:var(--bad)" title="${esc((j.lines || []).slice(-1)[0] || "")}">${ico("alert")}<br>${esc(plainFail((j.lines || []).slice(-1)[0]))}</div></div>` : ""}
     </div>
     <div class="rcbar">${r.house ? "" : vxChip(r)}${r.rendered && !busyJob(r) ? scoreBadge(r.slug) : ""}${freshBadge(r)}<span class="grow"></span><span class="dur">${r.seconds}s</span></div>
@@ -686,20 +686,20 @@ function reelCard(r) {
       ${wordsLine(r)}
       ${r.rendered && !r.house ? netStrip(r) : ""}
       ${r.rendered && !r.house ? vxNumHtml(r) : ""}
-      ${s === "draft" ? `<div class="card-acts"><button class="go" data-render="${esc(r.slug)}">${ico("clapper", "sm")}${tr("act.makeit")}</button>${r.theme && vxType(r) !== "explainer" ? `<button class="mini" data-remake="${esc(r.theme)}" title="${esc(tr("act.newversiontip"))}">${ico("refresh", "sm")}${tr("act.newversion")}</button>` : ""}<button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}
+      ${s === "draft" ? `<div class="card-acts"><button class="go" data-render="${esc(r.slug)}" data-kind="make">${ico("clapper", "sm")}${tr("act.makeit")}</button>${r.theme && vxType(r) !== "explainer" ? `<button class="mini" data-remake="${esc(r.theme)}" title="${esc(tr("act.newversiontip"))}" data-kind="make">${ico("refresh", "sm")}${tr("act.newversion")}</button>` : ""}<button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}" data-kind="quiet">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}
       ${ready ? `<div class="card-acts">
-        <button class="go ${unreviewed ? "review" : ""}" data-go="${esc(r.slug)}">${ico(unreviewed ? "eye" : "send", "sm")}${tr(unreviewed ? "act.reviewone" : "act.post")}</button>
-        ${vxType(r) === "explainer" ? `<a class="btn mini" href="#/explainer/${esc(r.slug)}">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<button class="mini" data-remake="${esc(r.theme || "")}" title="${esc(tr("act.newversiontip"))}">${ico("refresh", "sm")}${tr("act.newversion")}</button>
-        <button class="mini" data-alt="${esc(r.slug)}" title="${esc(tr("act.openingtip"))}">${ico("clapper", "sm")}${tr("act.opening")}</button>`}
-        <button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}
+        <button class="go ${unreviewed ? "review" : ""}" data-go="${esc(r.slug)}" data-kind="${unreviewed ? "open" : "send"}">${ico(unreviewed ? "eye" : "send", "sm")}${tr(unreviewed ? "act.reviewone" : "act.post")}</button>
+        ${vxType(r) === "explainer" ? `<a class="btn mini" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<button class="mini" data-remake="${esc(r.theme || "")}" title="${esc(tr("act.newversiontip"))}" data-kind="make">${ico("refresh", "sm")}${tr("act.newversion")}</button>
+        <button class="mini" data-alt="${esc(r.slug)}" title="${esc(tr("act.openingtip"))}" data-kind="make">${ico("clapper", "sm")}${tr("act.opening")}</button>`}
+        <button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}" data-kind="quiet">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}
     </div></article>`;
 }
 
 /* What a reel says, against the others: new words waiting for a render, the same words as another reel, or a much-used headline. */
 function wordsLine(r) {
   if (r.house || busyJob(r)) return "";
-  if (r.wordsPending) return `<div class="meta row-tight words-line"><span class="w-new">${ico("type", "sm")} ${tr("w.pending")}</span><button class="linkbtn" data-render="${esc(r.slug)}">${tr("w.rendernow")}</button></div>`;
-  if (r.sameWords > 0) return `<div class="meta row-tight words-line"><span class="warnline" title="${esc(r.hookText || "")}">${ico("alert", "sm")} ${tr("w.same", { n: r.sameWords })}</span><button class="linkbtn" data-reword="${esc(r.slug)}">${tr("w.reword")}</button></div>`;
+  if (r.wordsPending) return `<div class="meta row-tight words-line"><span class="w-new">${ico("type", "sm")} ${tr("w.pending")}</span><button class="linkbtn" data-render="${esc(r.slug)}" data-kind="make">${ico("clapper", "sm")}${tr("w.rendernow")}</button></div>`;
+  if (r.sameWords > 0) return `<div class="meta row-tight words-line"><span class="warnline" title="${esc(r.hookText || "")}">${ico("alert", "sm")} ${tr("w.same", { n: r.sameWords })}</span><button class="linkbtn" data-reword="${esc(r.slug)}" data-kind="do">${ico("type", "sm")}${tr("w.reword")}</button></div>`;
   return "";
 }
 /* Posting: one row per reel, one square per network. */
@@ -782,7 +782,7 @@ function postDayLabel(day) {
 /* A hard read (the studio answered 500) is this box: a title, the studio's own words, and Try again.
    No progress bar and no skeleton rows (6 Dec 2026: Footage › Sources and Posting still looked like "Please wait"). */
 function loadFailHtml(what, why, retry) {
-  return `<div class="empty loadfail" role="alert"><b>${esc(tr("load.couldnt", { w: what }))}</b><span>${esc(why ? tr("load.servererr", { e: why }) : tr("load.retry"))}</span><button type="button" data-loadretry="${esc(retry || "")}">${esc(tr("sys.retry"))}</button></div>`;
+  return `<div class="empty loadfail" role="alert"><b>${esc(tr("load.couldnt", { w: what }))}</b><span>${esc(why ? tr("load.servererr", { e: why }) : tr("load.retry"))}</span><button type="button" data-loadretry="${esc(retry || "")}" data-kind="bring">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></div>`;
 }
 function loadingHtml(what) {
   // A 1997 "Please wait" window (16 Nov): the line in a small silver window with a block bar that runs while it waits.
@@ -866,16 +866,16 @@ function autoHtml(part = "") {
     : `<p class="meta">${tr("ab.prevnone")}</p>`}${paused.length ? `<p class="meta tc-paused">${ico("alert", "sm")} ${esc(tr("tc.prev.paused", { list: paused.join(", ") }))}</p>` : ""}` : "";
   const needs = look.length || bad.length || (plan?.refused?.length || 0) > 0;
   const open = autoOpen ?? false;
-  if (part === "attention") return `${bad.length ? `<ul class="ab-health">${bad.map((x) => `<li class="h-${esc(x.level)}">${netLogo(chOf(x.network), "sm")}<b>${netName(x.network)}</b><span>${esc(x.found)}</span>${x.fix ? `<button data-goto="accounts">${esc(x.fix)}</button>` : ""}</li>`).join("")}</ul>` : ""}${look.length ? `<div class="ab-look"><b>${ico("alert", "sm")} ${tr("ab.look", { n: look.length })}</b><ul>${look.map((p) => `<li>${netLogo(chOf(p.network), "sm")}<span class="grow"><b lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b> <span class="meta">${netName(p.network)} · ${short(p.at)} · ${tr(p.status === "missing" ? "st.missing" : "log.failed")}: ${esc(String(p.note || "").split(" · ").pop().replace(/^not found\s*/i, "").slice(0, 160))}</span></span>
-      <button data-net="${esc(p.slug)}" data-ch="${esc(chOf(p.network))}">${tr("ab.again")}</button>${p.status === "missing" ? `<button data-auto-out="${p.id}">${tr("ab.isout")}</button>` : ""}<button data-auto-aside="${p.id}">${tr("ab.aside")}</button></li>`).join("")}</ul></div>` : ""}`;
+  if (part === "attention") return `${bad.length ? `<ul class="ab-health">${bad.map((x) => `<li class="h-${esc(x.level)}">${netLogo(chOf(x.network), "sm")}<b>${netName(x.network)}</b><span>${esc(x.found)}</span>${x.fix ? `<button data-goto="accounts" data-kind="open">${esc(x.fix)}</button>` : ""}</li>`).join("")}</ul>` : ""}${look.length ? `<div class="ab-look"><b>${ico("alert", "sm")} ${tr("ab.look", { n: look.length })}</b><ul>${look.map((p) => `<li>${netLogo(chOf(p.network), "sm")}<span class="grow"><b lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b> <span class="meta">${netName(p.network)} · ${short(p.at)} · ${tr(p.status === "missing" ? "st.missing" : "log.failed")}: ${esc(String(p.note || "").split(" · ").pop().replace(/^not found\s*/i, "").slice(0, 160))}</span></span>
+      <button data-net="${esc(p.slug)}" data-ch="${esc(chOf(p.network))}" data-kind="send">${ico("send", "sm")}${tr("ab.again")}</button>${p.status === "missing" ? `<button data-auto-out="${p.id}" data-kind="do">${ico("check", "sm")}${tr("ab.isout")}</button>` : ""}<button data-auto-aside="${p.id}" data-kind="quiet">${tr("ab.aside")}</button></li>`).join("")}</ul></div>` : ""}`;
   const sum = [s.plan.on ? tr("ab.sumplan", { t: plan?.when ? when(plan) : tr("ab.never") }) : tr("ab.sumoff"),
     check?.when ? tr("ab.sumcheck", { t: when(check), n: check.seen || 0 }) : "", look.length ? tr("ab.look", { n: look.length }) : ""].filter(Boolean).join(" · ");
   return `<details class="stalebox autobox" ${open ? "open" : ""} data-autofold="1" aria-label="${esc(tr("ab.h"))}">
     <summary class="ab-sum"><b>${tr("ab.h")}</b><span class="meta ${needs ? "bad" : ""}">${esc(sum)}</span></summary>
     <div class="sb-head">
-      <span class="ab-acts"><button data-auto-run="check" ${v.checking ? "disabled" : ""}>${ico("refresh", "sm")}${tr(v.checking ? "ab.checking" : "ab.checknow")}</button>
-      <button data-auto-run="preview">${ico("eye", "sm")}${tr("ab.preview")}</button>
-      <button class="primary" data-auto-run="plan" ${v.planning ? "disabled" : ""}>${ico("cal", "sm")}${tr(v.planning ? "ab.running" : "ab.booknow")}</button></span></div>
+      <span class="ab-acts"><button data-auto-run="check" ${v.checking ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr(v.checking ? "ab.checking" : "ab.checknow")}</button>
+      <button data-auto-run="preview" data-kind="open">${ico("eye", "sm")}${tr("ab.preview")}</button>
+      <button class="primary" data-auto-run="plan" ${v.planning ? "disabled" : ""} data-kind="send">${ico("cal", "sm")}${tr(v.planning ? "ab.running" : "ab.booknow")}</button></span></div>
     <ul class="ab-list">
       <li>${box("plan.on", tr("ab.plan"))}<span class="ab-opts">${num("plan.hour", tr("ab.hour"), 0, 23)}${num("plan.aheadDays", tr("ab.ahead"), 1, 60)}${num("plan.tiktokAheadDays", tr("ab.tiktok"), 1, 10)}${num("plan.tiktokPerDay", tr("ab.tiktokday"), 1, 4)}</span><span class="meta">${planLine}</span></li>
       <li class="ab-nets" role="group" aria-label="${esc(tr("ab.nets"))}">${chips}</li>

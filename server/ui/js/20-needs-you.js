@@ -146,9 +146,9 @@ const WN = {
   },
   fixHtml(f, cls = "") {
     if (!f) return "";
-    const arrow = cls.includes("primary") ? "" : " ›";  // a primary button draws its own arrow
-    if (f.href && !f.attrs) return `<a class="btn wn-fix ${cls}" href="${escUrl(f.href)}">${esc(f.label)}${arrow}</a>`;
-    return `<button type="button" class="wn-fix ${cls}" ${f.attrs || ""} ${f.href ? `data-wnhref="${escUrl(f.href)}"` : ""}>${esc(f.label)}${arrow}</button>`;
+    const arrow = "";
+    if (f.href && !f.attrs) return `<a class="btn wn-fix ${cls}" href="${escUrl(f.href)}" data-kind="open">${esc(f.label)}${arrow}</a>`;
+    return `<button type="button" class="wn-fix ${cls}" ${f.attrs || ""} ${f.href ? `data-wnhref="${escUrl(f.href)}"` : ""} data-kind="open">${esc(f.label)}${arrow}</button>`;
   },
   draw() {
     const strip = $("#probStrip"); if (!strip) return;
@@ -176,7 +176,7 @@ const WN = {
       strip.innerHTML = `${lab}<p class="wn-calm"><span>${esc(tr("wn.calm"))}</span>${this.autoLine()}</p>`;
       this.place(); return;
     }
-    const it = (x) => `<li class="wn-it ${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span class="wn-t" title="${esc(x.detail || x.text)}"><b>${esc(x.text)}</b>${this.open && x.detail ? `<span class="meta">${esc(x.detail)}</span>` : ""}</span>${this.fixHtml(x.fix, x.lv === "red" ? "primary" : "")}${this.open && x.also?.href ? `<a class="btn wn-fix" href="${escUrl(x.also.href)}" target="_blank" rel="noopener">${esc(x.also.label || "")} ↗</a>` : ""}${this.open && x.dismiss ? `<button type="button" class="wn-fix" data-probdismiss="${esc(x.dismiss)}">${esc(tr("wn.dismiss"))}</button>` : ""}</li>`;
+    const it = (x) => `<li class="wn-it ${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span class="wn-t" title="${esc(x.detail || x.text)}"><b>${esc(x.text)}</b>${this.open && x.detail ? `<span class="meta">${esc(x.detail)}</span>` : ""}</span>${this.fixHtml(x.fix, x.lv === "red" ? "primary" : "")}${this.open && x.also?.href ? `<a class="btn wn-fix" href="${escUrl(x.also.href)}" target="_blank" rel="noopener" data-kind="open">${esc(x.also.label || "")} ↗</a>` : ""}${this.open && x.dismiss ? `<button type="button" class="wn-fix" data-probdismiss="${esc(x.dismiss)}" data-kind="quiet">${esc(tr("wn.dismiss"))}</button>` : ""}</li>`;
     const more = all.length > 1 ? `<button type="button" class="wn-more" data-wnmore="1" aria-expanded="${this.open}"><span class="wn-moret">${esc(this.open ? tr("wn.less") : tr("wn.all", { n: all.length }))}</span>${ico(this.open ? "chev-l" : "chev-r", "sm")}</button>` : "";
     strip.innerHTML = `${lab}<ul class="wn-list">${items.map(it).join("")}</ul>
       <span class="wn-side">${more}${this.open ? this.autoLine() : ""}<button type="button" class="icon wn-x" data-wnhide="1" title="${esc(tr("wn.hide"))}" aria-label="${esc(tr("wn.hide"))}">${ico("x", "sm")}</button></span>`;

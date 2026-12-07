@@ -19,7 +19,7 @@ function firstHtml() {
   if (!vlogView && !vlogLoading) loadVlogs();
   const built = (vlogView?.parts || []).some((p) => p.built);
   return `<div class="empty mascot first${built ? " slim" : ""}">${kenji(built ? "point" : "wave")}<b>${tr(built ? "home.noshort" : "home.first")}</b><span>${tr(built ? "home.noshorthint" : "home.firsthint")}</span>
-    <button class="primary" data-openmaker>${ico("clapper", "sm")}${tr("act.make")}</button></div>`;
+    <button class="primary" data-openmaker data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button></div>`;
 }
 /* Long videos on the Reels page, one row like a reel group, in every project that has any. Play opens the part on
    Long videos, already playing. */
@@ -175,24 +175,24 @@ function vlogYtHtml(v) {
   const s = v.youtube || {}, ready = v.parts.filter((p) => p.built && current(p) && !p.uploaded && !p.upload);
   const uploading = v.parts.filter((p) => p.upload && p.upload.status !== "error");
   if (!ytAccounts.length) return `<section class="vlyt"><div class="row wrap"><b>${ico("play", "sm")} ${tr("vyt.h")}</b><span class="meta">${tr("vyt.none")}</span>
-    <a class="btn primary" href="/api/youtube/connect?account=new">${ico("play", "sm")}${tr("vyt.connect")}</a></div></section>`;
+    <a class="btn primary" href="/api/youtube/connect?account=new" data-kind="bring">${ico("play", "sm")}${tr("vyt.connect")}</a></div></section>`;
   const on = ytAccounts.find((a) => a.id === s.account) || ytAccounts[0];
   return `<section class="vlyt" aria-label="${esc(tr("vyt.h"))}">
     <div class="row wrap"><b>${ico("play", "sm")} ${tr("vyt.h")}</b>
       <label class="meta">${tr("vyt.account")} <select data-vyt="account">${ytAccounts.map((a) => `<option value="${esc(a.id)}" ${a.id === on.id ? "selected" : ""}>${esc(acctName(a))}${a.shorts ? ` (${esc(tr("vyt.shorts"))})` : ""}</option>`).join("")}</select></label>
-      <a class="btn" href="/api/youtube/connect?account=new">${ico("plus", "sm")}${tr("vyt.another")}</a>
+      <a class="btn" href="/api/youtube/connect?account=new" data-kind="bring">${ico("plus", "sm")}${tr("vyt.another")}</a>
       <label class="meta">${tr("vyt.privacy")} <select data-vyt="privacy">${["private", "unlisted", "public"].map((x) => `<option value="${x}" ${s.privacy === x ? "selected" : ""}>${tr(VYT_P[x])}</option>`).join("")}</select></label></div>
     <div class="row wrap"><label class="meta"><input type="checkbox" data-vyt="schedule" ${s.schedule ? "checked" : ""}> ${tr("vyt.schedule")}</label>
       ${s.schedule ? `<label class="meta">${tr("vyt.from")} <input type="datetime-local" data-vyt="startAt" value="${esc(s.startAt || "")}"></label>
         <label class="meta">${tr("vyt.every")} <input type="number" min="1" max="60" data-vyt="everyDays" value="${s.everyDays || 2}" style="width:5em"> ${tr("vyt.days")}</label>` : ""}
       <span class="grow"></span>
-      ${uploading.length ? `<span class="chip warn">${tr("vyt.uploading", { n: uploading.length })}</span>` : ready.length ? `<button class="primary" data-vytall="1">${ico("play", "sm")}${tr("vyt.all", { n: ready.length })}</button>` : ""}</div>
+      ${uploading.length ? `<span class="chip warn">${tr("vyt.uploading", { n: uploading.length })}</span>` : ready.length ? `<button class="primary" data-vytall="1" data-kind="send">${ico("play", "sm")}${tr("vyt.all", { n: ready.length })}</button>` : ""}</div>
     <p class="meta">${tr(s.schedule ? "vyt.howsched" : VYT_HOW[s.privacy] || VYT_HOW.unlisted, { a: esc(acctName(on)) })}</p></section>`;
 }
 function vlogYtButton(p, plan) {
   if (p.uploaded || (p.upload && p.upload.status !== "error") || !ytAccounts?.length) return "";
   if (p.built?.made && plan?.made && p.built.made < plan.made) return "";  // an earlier plan's cut: build it again first
-  return `<button data-vyt1="${p.n}">${ico("play", "sm")}${tr("vyt.one")}</button>`;
+  return `<button data-vyt1="${p.n}" data-kind="send">${ico("play", "sm")}${tr("vyt.one")}</button>`;
 }
 function vlogYtState(p) {
   if (p.uploaded) {
@@ -233,8 +233,8 @@ function vlogStudioHtml(v) {
   const studio = (id, page) => `https://studio.youtube.com/video/${encodeURIComponent(id)}/${page}`;
   return `<section class="vlyt vlstudio" aria-label="${esc(tr("vst.h"))}">
     <div class="row wrap"><b>${ico("check", "sm")} ${tr("vst.h")}</b><span class="grow"></span>
-      ${all ? `<button data-vslink="1" title="${esc(tr("vst.linktip"))}">${ico("link", "sm")}${tr(pl ? "vst.relink" : "vst.link")}</button>
-        <button data-vscomments="1" title="${esc(tr("vst.commentstip"))}">${ico("send", "sm")}${tr("vst.comments")}</button>` : `<span class="meta">${tr(parts.length - up.length === 1 ? "vst.waitall1" : "vst.waitall", { n: parts.length - up.length })}</span>`}</div>
+      ${all ? `<button data-vslink="1" title="${esc(tr("vst.linktip"))}" data-kind="send">${ico("link", "sm")}${tr(pl ? "vst.relink" : "vst.link")}</button>
+        <button data-vscomments="1" title="${esc(tr("vst.commentstip"))}" data-kind="send">${ico("send", "sm")}${tr("vst.comments")}</button>` : `<span class="meta">${tr(parts.length - up.length === 1 ? "vst.waitall1" : "vst.waitall", { n: parts.length - up.length })}</span>`}</div>
     <p class="meta">${tr("vst.why")}</p>
     ${pl ? `<div class="row wrap">${tick("playlist", tr("vst.playlist"), "https://www.youtube.com/playlist?list=" + pl)} ${tick("series", tr("vst.official"))}</div>` : ""}
     <ul class="vlch">${up.map((p) => `<li><b>${tr("vst.part", { n: p.n, of: p.series.of })}</b> ${tick(`p${p.n}-end`, tr("vst.end"), studio(p.uploaded.id, "editor"))}
@@ -266,7 +266,7 @@ function renderVideos() {
     <div class="row wrap"><label>${tr("vid.parts")} <input name="parts" type="number" min="1" max="8" value="${v.plan?.parts || 4}"></label>
       <label>${tr("vid.minutes")} <input name="minutes" type="number" min="3" max="15" step="0.5" value="${v.plan?.minutes || 8}"></label>
       <label class="grow">${tr("vid.name")} <input name="name" maxlength="40" value="${esc(v.plan?.name || "")}" placeholder="${esc(tr("vid.nameph"))}"></label>
-      <button class="${v.plan ? "" : "primary"}" type="submit" ${busy ? "disabled" : ""} title="${esc(v.plan ? tr("vid.replantip") : "")}">${ico("cal", "sm")}${tr(v.plan ? "vid.replan" : "vid.plan")}</button></div>
+      <button class="${v.plan ? "" : "primary"}" type="submit" ${busy ? "disabled" : ""} title="${esc(v.plan ? tr("vid.replantip") : "")}" data-kind="do">${ico("cal", "sm")}${tr(v.plan ? "vid.replan" : "vid.plan")}</button></div>
     <p class="meta">${tr("vid.cost")}</p>
     ${v.planning ? `<p class="meta">${ico("clock", "sm")} ${esc(v.planning.label || tr("vid.planning"))}</p>` : ""}
     ${v.planError ? `<p class="bad">${ico("alert", "sm")} ${esc(v.planError)}</p>` : ""}</form>`;
@@ -293,12 +293,12 @@ function renderVideos() {
         <details class="vlchd"><summary>${tr("vid.chapters", { n: b ? b.chapters.length : p.chapters.length })}</summary><ul class="vlch">${chapters}</ul></details>
         ${status}${play}
         <div class="row wrap">
-          ${live ? `<button data-cancel="vlog-${p.n}" title="${esc(tr("vid.stoptip"))}">${ico("x", "sm")}${tr("vid.stop")}</button>` : ""}
-          ${live || busy ? "" : `<button class="${b && !old ? "" : "primary"}" data-vlbuild="${p.n}">${ico("clapper", "sm")}${tr(b && !old ? "vid.rebuild" : "vid.build")}</button>${(() => {
+          ${live ? `<button data-cancel="vlog-${p.n}" title="${esc(tr("vid.stoptip"))}" data-kind="drop">${ico("x", "sm")}${tr("vid.stop")}</button>` : ""}
+          ${live || busy ? "" : `<button class="${b && !old ? "" : "primary"}" data-vlbuild="${p.n}" data-kind="make">${ico("clapper", "sm")}${tr(b && !old ? "vid.rebuild" : "vid.build")}</button>${(() => {
             // BL-068: the same estimate as the summary line (~6 s of work per second of film on this PC)
             const est = Math.round((b?.seconds || p.estSec || 300) * 6);
             return `<span class="meta">${ico("clock", "sm")} ${tr("ux2.vl.est", { t: est >= 5400 ? tr("vid.hours", { n: Math.round(est / 1800) / 2 }) : tr("vid.mins", { n: Math.max(1, Math.round(est / 60)) }) })}</span>`; })()}`}
-          ${b ? `<button data-vlcopy="${p.n}">${ico("copy", "sm")}${tr("vid.copy")}</button><a class="btn" href="/api/vlogs/file?n=${p.n}&kind=master" download="${esc(p.slug)}.mp4">${ico("download", "sm")}${tr("vid.download")}</a>${b.subs ? `<a class="btn" href="/api/vlogs/file?n=${p.n}&kind=srt" download="${esc(p.slug)}.srt" title="${esc(tr("vid.srttip"))}">${ico("type", "sm")}${tr("vid.srt", { n: b.subs })}</a>` : ""}
+          ${b ? `<button data-vlcopy="${p.n}" data-kind="send">${ico("copy", "sm")}${tr("vid.copy")}</button><a class="btn" href="/api/vlogs/file?n=${p.n}&kind=master" download="${esc(p.slug)}.mp4" data-kind="send">${ico("download", "sm")}${tr("vid.download")}</a>${b.subs ? `<a class="btn" href="/api/vlogs/file?n=${p.n}&kind=srt" download="${esc(p.slug)}.srt" title="${esc(tr("vid.srttip"))}" data-kind="send">${ico("type", "sm")}${tr("vid.srt", { n: b.subs })}</a>` : ""}
             ${vlogYtButton(p, v.plan)}` : ""}
         </div>${vlogYtState(p)}</div></article>`;
   };
@@ -307,7 +307,7 @@ function renderVideos() {
     // say what long videos are first, and open the planner on request (fresh-user review, 15 Nov).
     if (!vlogShowPlanner && !v.planning) {
       $("#home").innerHTML = `${head}<div class="empty mascot">${kenji("point")}<b>${tr("vid.what")}</b><span>${tr("vid.whatwhy")}</span>
-        <button class="primary" data-vlshow="1">${ico("cal", "sm")}${tr("vid.start")}</button></div><p class="meta">${tr("vid.cost")}</p>`;
+        <button class="primary" data-vlshow="1" data-kind="make">${ico("cal", "sm")}${tr("vid.start")}</button></div><p class="meta">${tr("vid.cost")}</p>`;
       return;
     }
     $("#home").innerHTML = `${head}${vlogPlannerHtml(v, busy, form)}<p class="note">${tr("vid.none")}</p>`;
@@ -407,7 +407,7 @@ function vlogPlannerHtml(v, busy, form) {
       <ul class="vsparts">${o.parts.map((x, k) => `<li title="${esc(tr("vs.mix", { v: x.videos, p: x.photos, s: x.videoPct }))}"><span title="${o.looks ? esc(tr(LOOKN[(o.allLooks || o.looks)[k]][1])) : ""}">${o.looks ? `<b>${tr(LOOKN[(o.allLooks || o.looks)[k]][0])}</b>` : o.series ? tr("vs.ep", { n: k + 1, of: o.parts.length }) : tr("vid.part", { n: k + 1 })} <span class="meta">${esc(x.days.length > 1 ? `${dayRange(x.days[0], x.days.at(-1))}` : shortDay(x.days[0]))}</span></span><span class="mono">${x.minutes} min</span>${bar(x.videoPct)}<span class="mono vspct">${x.videoPct}%</span></li>`).join("")}</ul>
       <p class="meta">${tr("vs.total", { m: o.minutes, s: o.videoPct, u: o.usd.toFixed(2), b: o.buildMin })}</p>
       ${o.weak.length ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("vs.weak", { w: o.weak.map(esc).join(", ") })}</p>` : ""}
-      <button class="${best ? "primary" : ""}" data-vlmake="${i}" ${busy ? "hidden" : ""}>${ico("clapper", "sm")}${o.extend ? tr("vs.add", { n: o.parts.length }) : vs.arm === i && built ? tr("vs.makesure", { n: built }) : tr("vs.make")}</button></article>`;
+      <button class="${best ? "primary" : ""}" data-vlmake="${i}" ${busy ? "hidden" : ""} data-kind="make">${ico("clapper", "sm")}${o.extend ? tr("vs.add", { n: o.parts.length }) : vs.arm === i && built ? tr("vs.makesure", { n: built }) : tr("vs.make")}</button></article>`;
   };
   const placed = d ? d.have.filter((x) => x.place).length : 0;
   const order = d ? d.options.map((o, i) => [o, i]).sort(([x], [y]) => (y.id === d.best) - (x.id === d.best)) : [];
@@ -431,7 +431,7 @@ function vlogPlannerHtml(v, busy, form) {
         ${[["places", "vs.ov.places"], ["animals", "vs.ov.animals"], ["captions", "vs.ov.captions"]].map(([k, key]) => `<label class="chk"><input type="checkbox" name="ov-${k}" ${ov[k] ? "checked" : ""}> ${tr(key)}</label>`).join("")}
         <label class="chk" title="${esc(tr("vs.personal.why"))}"><input type="checkbox" name="personal" ${d.personal ? "checked" : ""}> ${tr("vs.personal")}</label>
         ${d.held?.count || d.privateOk ? `<label class="chk" title="${esc(tr("vs.private.why"))}"><input type="checkbox" name="privateOk" ${d.privateOk ? "checked" : ""}> ${tr("vs.private", { n: d.held?.count || 0 })}</label>` : ""}
-        <span class="grow"></span>${home ? "" : `<button type="button" data-vlsigns="1" ${vs.signs ? "disabled" : ""} title="${esc(tr("vs.signstip"))}">${vs.signs ? `<span class="spin sm"></span>${tr("vs.signing")}` : `${ico("eye", "sm")}${tr("vs.signs")}`}</button>`}<button class="primary" type="submit">${ico("check", "sm")}${tr("vs.save")}</button></div></form></details>
+        <span class="grow"></span>${home ? "" : `<button type="button" data-vlsigns="1" ${vs.signs ? "disabled" : ""} title="${esc(tr("vs.signstip"))}" data-kind="ai">${vs.signs ? `<span class="spin sm"></span>${tr("vs.signing")}` : `${ico("eye", "sm")}${tr("vs.signs")}`}</button>`}<button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("vs.save")}</button></div></form></details>
     ${d.coverage && d.coverage.videos ? vsYard(d.coverage) : ""}
     <div class="vsstep"><div class="vshead"><b class="vsno">2</b><b>${tr("vs.s2")}</b></div>
     <div class="row wrap"><label class="meta">${tr("vs.len")} <input type="number" min="5" max="15" step="0.5" data-vslen="1" value="${esc(String(target))}" style="width:5em"> ${tr("vs.min")}</label>

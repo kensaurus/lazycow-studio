@@ -5,8 +5,8 @@
 var rvWords = {};  // var: parts drawn before this one is read may ask for it  // slug -> the server's reason, until the reel is approved or leaves the queue
 function rvWordsHtml(slug) {
   return `<div class="rv-words" role="alert"><p class="meta">${ico("alert", "sm")} ${esc(rvWords[slug])}</p>
-    <a class="btn" href="#/versions">${ico("scissors", "sm")}${esc(tr("p30_rv.recut"))}</a>
-    <button class="primary" data-revok="${esc(slug)}" data-words="1" ${revBusy ? "disabled" : ""}>${esc(tr("p30_rv.checked"))}</button></div>`;
+    <a class="btn" href="#/versions" data-kind="open">${ico("scissors", "sm")}${esc(tr("p30_rv.recut"))}</a>
+    <button class="primary" data-revok="${esc(slug)}" data-words="1" ${revBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${esc(tr("p30_rv.checked"))}</button></div>`;
 }
 Object.assign(I18N.en, {
   "p30_a.reviewnext": "Review the next {n}",
@@ -57,7 +57,7 @@ function clRecentHtml(b) {
   const rows = clRecent || [];
   const st = (r) => (r.status === "done" ? "okline" : ["failed", "error"].includes(r.status) ? "bad" : "meta");
   return `<p class="meta">${esc(tr("p30_cl.may"))}</p>
-    ${b.connected || b.autoConnect ? `<div class="row"><button type="button" data-clunlink="1">${ico("x", "sm")}${esc(tr("p30_cl.unlink"))}</button><span class="meta">${esc(tr("p30_cl.unlinkhint"))}</span></div>` : ""}
+    ${b.connected || b.autoConnect ? `<div class="row"><button type="button" data-clunlink="1" data-kind="drop">${ico("x", "sm")}${esc(tr("p30_cl.unlink"))}</button><span class="meta">${esc(tr("p30_cl.unlinkhint"))}</span></div>` : ""}
     <details class="cl-recent"><summary>${esc(tr("p30_cl.recent", { n: rows.length }))}</summary>
       ${rows.length ? `<ol class="hm-list">${rows.map((r) => `<li><b class="hm-when">${esc(whenText(r.ended))}</b><span class="${st(r)}">${esc(r.what)}</span><span class="meta">${esc(WN.plain(r.last))}</span></li>`).join("")}</ol>` : `<p class="meta">${esc(tr("p30_cl.none"))}</p>`}</details>`;
 }

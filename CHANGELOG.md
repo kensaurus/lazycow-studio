@@ -2,6 +2,14 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## Unreleased
+
+### Changed
+- **Buttons show what they do:** each action button leads with a block in the colour of its kind (save, make, send, AI,
+  bring in, delete), with its own icon and one short move when pressed. Buttons that only open a page have an arrow and
+  no block. Beside the picture only the small block is coloured. Labels, keys and order are the same
+  (`docs/button-kinds.md`).
+
 ## 0.40.0 (2026-12-07)
 
 The whole length of every video: the studio reads each one once a second and splits it into moments, so a reel can

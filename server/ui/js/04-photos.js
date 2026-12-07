@@ -46,7 +46,7 @@ function phCaptionBox(s, net) {
   const n = net === "x" ? s.captions?._lengths?.x ?? text.length : net === "bluesky" ? s.captions?._lengths?.bluesky ?? text.length : text.length;
   const over = n > PH_LIMIT[net];
   return `<div class="ph-cap"><pre>${esc(text)}</pre><div class="row"><span class="meta ${over ? "bad" : ""}">${esc(tr("ph.len", { n, max: PH_LIMIT[net] }))}</span>
-    <button class="sm" data-phcopy="${net}">${ico("copy", "sm")}${tr("ph.copy")}</button></div></div>`;
+    <button class="sm" data-phcopy="${net}" data-kind="send">${ico("copy", "sm")}${tr("ph.copy")}</button></div></div>`;
 }
 /* A Story format set: how long it runs, and the sticker to add by hand (the publishing API takes none). */
 function sfNote(s) {
@@ -80,10 +80,10 @@ function phMock(s) {
       <div class="ph-side">${s.storyPosted ? `<div class="ph-res"><b>${tr("ph.res")}</b> ${s.storyResult ? `<span>${esc(tr("ph.res.line", { v: s.storyResult.views ?? "–", r: s.storyResult.reach ?? "–", p: s.storyResult.profile_visits ?? "–" }))}</span> <span class="meta">· ${esc(when(s.storyResult.at))}</span>` : `<span class="meta">${tr("ph.res.none")}</span>`}</div>` : ""}
         ${(phView.looks || []).length ? `<p class="meta">${tr("ph.looks")} ${(phView.looks || []).slice(0, 4).map((l) => `${esc((phView.templates?.styles || PH_STYLES).find((x) => x[0] === l.style)?.[lang === "ja" ? 2 : 1] || l.style)} (${esc(String(l.reach || l.views))}, ${l.stories})`).join(" · ")}</p>` : ""}
         ${s.format ? sfNote(s) : `<p class="meta">${vid ? esc(tr("ph.story.vnote", { s: Math.round(3 * s.slides.length + 1.5) })) : tr("ph.storynote")}</p>`}
-        <div class="row wrap">${vid ? `<a class="btn sm" download href="${vid}">${ico("download", "sm")}story.mp4</a>` : ""}<a class="btn sm" download href="${phFile(s, s.story)}">${ico("download", "sm")}story.jpg</a>${(s.guides || []).map((g) => `<a class="btn sm" download href="${phFile(s, g)}">${ico("download", "sm")}${esc(g)}</a>`).join("")}</div></div>`;
+        <div class="row wrap">${vid ? `<a class="btn sm" download href="${vid}" data-kind="send">${ico("download", "sm")}story.mp4</a>` : ""}<a class="btn sm" download href="${phFile(s, s.story)}" data-kind="send">${ico("download", "sm")}story.jpg</a>${(s.guides || []).map((g) => `<a class="btn sm" download href="${phFile(s, g)}" data-kind="send">${ico("download", "sm")}${esc(g)}</a>`).join("")}</div></div>`;
   }
   if (phTab === "all") return `<figure class="ph-all"><img src="${phFile(s, "strip.jpg")}" alt=""><figcaption class="meta">${tr("ph.all")}</figcaption>
-      <div class="ph-slides"><span class="meta">${tr("ph.dl")}</span>${s.slides.map((f, i) => `<a class="btn sm" download href="${phFile(s, f)}">${ico("download", "sm")}${i + 1}</a>`).join("")}</div></figure>`;
+      <div class="ph-slides"><span class="meta">${tr("ph.dl")}</span>${s.slides.map((f, i) => `<a class="btn sm" download href="${phFile(s, f)}" data-kind="send">${ico("download", "sm")}${i + 1}</a>`).join("")}</div></figure>`;
   if (phTab === "fb") {
     const more = s.slides.length - 4;
     return `<div class="ph-card"><div class="ph-top">${avatar}<div><b>${esc(name)}</b><div class="meta">· 🌐</div></div></div><p class="ph-txt">${esc((s.captions?.facebook || "").split("\n").slice(0, 3).join("\n"))}</p>
@@ -111,7 +111,7 @@ function renderPhotos() {
   const looks = [...new Map(sets.map((x) => [x.style, lang === "ja" ? x.styleJa : x.styleEn])).entries()];
   const themes = [...new Map(sets.map((x) => [x.theme, lang === "ja" ? x.themeJa : x.themeEn])).entries()];
   const bar = `<div class="ph-bar"><p class="note">${tr("ph.intro")}</p>
-    <div class="row wrap"><button class="primary" data-phmake ${busy ? "disabled" : ""}>${ico("image", "sm")}${tr(phFormat ? "sf.make" : "ph.make", { n: phLook || phFormat ? 3 : 10 })}</button>
+    <div class="row wrap"><button class="primary" data-phmake ${busy ? "disabled" : ""} data-kind="make">${ico("image", "sm")}${tr(phFormat ? "sf.make" : "ph.make", { n: phLook || phFormat ? 3 : 10 })}</button>
       <select data-phformat aria-label="${esc(tr("sf.format"))}" title="${esc(tr("sf.formattip"))}">${opt("", tr("sf.carousel"), phFormat)}${(tpl?.formats || []).map(([id, en, ja, kind]) => opt(id, `${lang === "ja" ? ja : en}${kind ? " ✋" : ""}`, phFormat)).join("")}</select>
       ${phFormat ? "" : `<select data-phlook aria-label="look">${opt("", tr("ph.anylook"), phLook)}${(tpl?.styles || PH_STYLES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phLook)).join("")}</select>`}
       <select data-phtheme aria-label="subject">${opt("", tr("ph.anytheme"), phTheme)}${(tpl?.themes || PH_THEMES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phTheme)).join("")}</select>
@@ -133,13 +133,13 @@ function renderPhotos() {
   const when = (iso) => { const w = wallOf(Date.parse(iso)); return `${shortDay(w.slice(0, 10))} ${w.slice(11, 16)}`; };  // in the audience's zone, whatever zone the time was stored in
   const storyBtn = s.storyPosted
     ? `<p class="meta ok">${ico("send", "sm")} ${esc(tr("ph.story.posted", { d: when(s.storyPosted.at) }))}${s.storyPosted.url ? ` · <a href="${escUrl(s.storyPosted.url)}" target="_blank" rel="noopener">${tr("ph.story.view")}</a>` : ""}</p>`
-    : sj ? `<button class="primary" disabled>${ico("clock", "sm")}${esc(tr("ph.story.posting"))} ${esc(sj.label || "")}</button>`
-    : s.storyQueued ? `<p class="meta ok">${ico("cal", "sm")} ${esc(tr("ph.booked", { d: when(s.storyQueued.at) }))}</p><button class="sm" data-phunbook="${esc(s.id)}">${tr("ph.unbook")}</button>`
-    : `${s.storyFailed ? `<p class="meta bad" title="${esc(s.storyFailed.why)}">${ico("alert", "sm")} ${esc(tr("ph.failed", { m: s.storyFailed.why.slice(0, 80) }))}</p>` : ""}<button class="primary" data-phsched="${esc(s.id)}" title="${esc(tr("ph.sched.tip"))}">${ico("cal", "sm")}${tr("ph.sched")}</button>
-       <button data-phstory="${esc(s.id)}" title="${esc(tr("ph.story.post"))}">${ico("send", "sm")}${tr("ph.now")}</button>`;
+    : sj ? `<button class="primary" disabled data-kind="send">${ico("clock", "sm")}${esc(tr("ph.story.posting"))} ${esc(sj.label || "")}</button>`
+    : s.storyQueued ? `<p class="meta ok">${ico("cal", "sm")} ${esc(tr("ph.booked", { d: when(s.storyQueued.at) }))}</p><button class="sm" data-phunbook="${esc(s.id)}" data-kind="drop">${ico("x", "sm")}${tr("ph.unbook")}</button>`
+    : `${s.storyFailed ? `<p class="meta bad" title="${esc(s.storyFailed.why)}">${ico("alert", "sm")} ${esc(tr("ph.failed", { m: s.storyFailed.why.slice(0, 80) }))}</p>` : ""}<button class="primary" data-phsched="${esc(s.id)}" title="${esc(tr("ph.sched.tip"))}" data-kind="send">${ico("cal", "sm")}${tr("ph.sched")}</button>
+       <button data-phstory="${esc(s.id)}" title="${esc(tr("ph.story.post"))}" data-kind="send">${ico("send", "sm")}${tr("ph.now")}</button>`;
   const ready = s.approved ? `<p class="meta ok">${ico("check", "sm")} ${esc(tr("ph.sent", { d: shortDay(String(s.approved.at).slice(0, 10)) }))} <span class="mono" title="${esc(s.approved.folder)}">${esc(String(s.approved.folder).split(/[\\/]/).pop())}</span></p>`
-    : `<button data-phok="${esc(s.id)}" title="${esc(tr("ph.sendtip"))}">${ico("folder", "sm")}${tr("ph.send")}</button>`;
-  const del = `<button class="icon-only" data-phdel="${esc(s.id)}" title="${esc(tr("ph.delete"))}" aria-label="${esc(tr("ph.delete"))}">${ico("trash", "sm")}</button>`;
+    : `<button data-phok="${esc(s.id)}" title="${esc(tr("ph.sendtip"))}" data-kind="send">${ico("folder", "sm")}${tr("ph.send")}</button>`;
+  const del = `<button class="icon-only" data-phdel="${esc(s.id)}" title="${esc(tr("ph.delete"))}" aria-label="${esc(tr("ph.delete"))}" data-kind="drop">${ico("trash", "sm")}</button>`;
   $("#home").innerHTML = head + subTabsHtml() + bar + `<div class="ph-wrap">${list}<section class="ph-main"><div class="ph-head"><h3>${esc(lang === "ja" ? s.styleJa : s.styleEn)} · ${esc(lang === "ja" ? s.themeJa : s.themeEn)} <span class="meta">· ${esc(tr("ph.slides", { n: s.panels }))}</span></h3><div class="ph-ok">${storyBtn}${ready}${del}</div></div>${tabs}<div class="ph-view">${phMock(s)}</div></section></div>`;
   document.querySelector(".ph-list button.on")?.scrollIntoView({ block: "nearest" });
 }

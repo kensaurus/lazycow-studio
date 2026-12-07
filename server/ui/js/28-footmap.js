@@ -26,7 +26,7 @@ function fmNext(f) {
 function footMapHtml() {
   if (!fmap.v) { fmLoad(); return `<section class="panel fm"><div class="loading-block" role="status"><span class="spin"></span><span>${esc(tr("fm_m.loading"))}</span></div></section>`; }
   const V = fmap.v;
-  if (V.error) return `<section class="panel fm"><p class="meta warnline">${ico("alert", "sm")} ${esc(V.error)}</p><button data-fmreload="1">${ico("refresh", "sm")}${esc(tr("fm_m.retry"))}</button></section>`;
+  if (V.error) return `<section class="panel fm"><p class="meta warnline">${ico("alert", "sm")} ${esc(V.error)}</p><button data-fmreload="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("fm_m.retry"))}</button></section>`;
   if (!V.count) return `<section class="panel fm"><p>${esc(tr("fm_m.empty"))}</p></section>`;
   const cls = (p) => (fmap.color === "use" ? `u-${p.use}` : `s-${p.season || "none"}`);
   const dim = (p) => fmap.group !== null && p.group !== fmap.group;
@@ -37,7 +37,7 @@ function footMapHtml() {
   const P = fmap.dot !== null ? V.points.find((p) => p.id === fmap.dot) : null;
   const card = P ? `<div class="fm-card"><img src="${file(P.thumb)}" alt="" loading="lazy"><div><b>${esc(P.file)}</b>
       <span class="meta">${esc(P.uses ? tr("fm_m.uses", { n: P.uses }) : tr("fm_m.k.unused"))}${P.season ? " · " + esc(tr("fm_m.s." + P.season)) : ""}</span>
-      <button data-fmfind="${esc(P.file)}">${ico("search", "sm")}${esc(tr("fm_m.find"))}</button></div></div>` : `<p class="meta">${esc(tr("fm_m.pick"))}</p>`;
+      <button data-fmfind="${esc(P.file)}" data-kind="open">${ico("search", "sm")}${esc(tr("fm_m.find"))}</button></div></div>` : `<p class="meta">${esc(tr("fm_m.pick"))}</p>`;
   const groups = [...V.groups].sort((a, b) => b.n - a.n).map((g) => `<li><button class="fm-g${fmap.group === g.id ? " on" : ""}" data-fmgroup="${g.id}" aria-pressed="${fmap.group === g.id}">
       <b>${esc(fmLabel(g))}</b><span class="meta">${esc(tr("fm_m.g", { n: g.n, f: g.fresh, o: g.over }))}</span></button></li>`).join("");
   return `<section class="panel fm">
@@ -60,9 +60,9 @@ function eyesLine() {
   const E = fmap.eyes;
   if (!E) return "";
   if (!E.model) return `<p class="fm-eyes meta">${ico("eye", "sm")} ${esc(tr("fm_e.nomodel"))} <a href="#/keys/llm">${esc(tr("fm_e.setup"))} ›</a></p>`;
-  if (!E.on) return `<p class="fm-eyes">${ico("eye", "sm")} ${esc(tr("fm_e.off", { m: E.model }))} <button data-eyeson="1">${esc(tr("fm_e.turnon"))}</button></p>`;
+  if (!E.on) return `<p class="fm-eyes">${ico("eye", "sm")} ${esc(tr("fm_e.off", { m: E.model }))} <button data-eyeson="1" data-kind="do">${ico("check", "sm")}${esc(tr("fm_e.turnon"))}</button></p>`;
   return `<p class="fm-eyes">${ico("eye", "sm")} ${esc(tr("fm_e.on", { m: E.model, n: E.looked, l: E.left }))}${E.noAnswer ? ` <span class="meta">${esc(tr("fm_e.noans", { n: E.noAnswer }))}</span>` : ""}
-    ${E.left ? `<button data-eyesrun="1">${esc(tr("fm_e.run", { n: Math.min(E.left, E.perRun) }))}</button>` : ""} <button class="linkbtn" data-eyesoff="1">${esc(tr("fm_e.turnoff"))}</button></p>`;
+    ${E.left ? `<button data-eyesrun="1" data-kind="ai">${ico("chat", "sm")}${esc(tr("fm_e.run", { n: Math.min(E.left, E.perRun) }))}</button>` : ""} <button class="linkbtn" data-eyesoff="1">${esc(tr("fm_e.turnoff"))}</button></p>`;
 }
 async function eyesSet(change) {
   try { fmap.eyes = await post("/api/eyes/settings", change); } catch (e) { toast(`${ico("alert", "sm")} ${esc(e.message)}`, 9000); }

@@ -42,7 +42,7 @@ function shortHtml() {
     <form class="vi-form" data-slform="1"><p class="note">${esc(tr("rc_x.short.steps"))}</p>
       ${f("url", tr("rc_x.short.url"), C.url, "https://s.example.com")}
       ${f("key", tr("vi_r.keyl"), "", C.keySet ? tr("vi_r.kept", { a: "" }) : "", "password")}
-      <div class="row"><button class="primary" type="submit">${esc(tr("rc_x.short.save"))}</button>${C.ready ? `<button type="button" class="linkbtn" data-rcedit="0">${esc(tr("wz.cancel"))}</button>` : ""}</div></form></section>`;
+      <div class="row"><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${esc(tr("rc_x.short.save"))}</button>${C.ready ? `<button type="button" class="linkbtn" data-rcedit="0">${esc(tr("wz.cancel"))}</button>` : ""}</div></form></section>`;
 }
 function gbpHtml() {
   if (!reach.gbp) { reachLoad("gbp"); return `<section class="sheet">${rcWait()}</section>`; }
@@ -50,10 +50,10 @@ function gbpHtml() {
   if (G.error) {
     const allow = /allowed yet|Connect Google/.test(G.error);
     return `<section class="sheet">${head}<p class="meta">${esc(tr("rc_x.gbp.why"))}</p><p class="meta warnline">${ico("alert", "sm")} ${esc(G.error)}</p>
-      ${allow ? `<a class="btn primary" href="/api/youtube/connect?extra=gbp">${esc(tr("rc_x.gbp.allow"))}</a>` : ""}
-      ${/Basic API Access/.test(G.error) ? `<a class="btn primary" href="https://support.google.com/business/contact/api_default" target="_blank" rel="noopener">${ico("link", "sm")}${esc(tr("rc_x.gbp.apply"))}</a>
+      ${allow ? `<a class="btn primary" href="/api/youtube/connect?extra=gbp" data-kind="bring">${ico("link", "sm")}${esc(tr("rc_x.gbp.allow"))}</a>` : ""}
+      ${/Basic API Access/.test(G.error) ? `<a class="btn primary" href="https://support.google.com/business/contact/api_default" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(tr("rc_x.gbp.apply"))}</a>
         <form class="vi-form" data-rcapplied="1"><label>${esc(tr("rc_x.gbp.case"))}<input name="case" autocomplete="off" maxlength="40" pattern="[A-Za-z0-9-]*" placeholder="2-1234567890123"></label>
-        <button type="submit">${esc(tr("rc_x.gbp.done"))}</button></form>` : ""}
+        <button type="submit" data-kind="do">${ico("check", "sm")}${esc(tr("rc_x.gbp.done"))}</button></form>` : ""}
       ${/you applied on/.test(G.error) ? `<button class="linkbtn" data-rcunapply="1">${esc(tr("rc_x.gbp.undo"))}</button>` : ""}
       ${(reach.gbpList || []).length && !allow ? `<div class="seg" role="radiogroup" aria-label="${esc(tr("rc_x.gbp.pick"))}">${reach.gbpList.map((l) => `<button role="radio" aria-checked="false" data-rcgbp="${esc(l.id)}">${esc(l.title || l.id)}</button>`).join("")}</div>` : ""}</section>`;
   }
