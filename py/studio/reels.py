@@ -939,7 +939,8 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     if fg and tall:
         tall[0]["fg"] = fg  # the headline goes behind the opening shot's subject (src/Story.tsx Behind; tall sizes only)
     props = {"shots9x16": tall, "shots16x9": wide, "layers9x16": ltall, "layers16x9": lwide, "beats": beats, "handle": _brand_handle(), "bed": bed, "style": reel.get("style", "column"), **stage_,
-             **{k: reel[k] for k in ("typeKit", "palette", "motion") if reel.get(k)}}
+             **{k: reel[k] for k in ("typeKit", "palette", "motion") if reel.get(k)},
+             **({"textMode": reel["textMode"]} if reel.get("textMode") in ("single", "stack", "topline") else {})}  # studio.premise
     out = out or DATA / "renders" / f"story-{slug}"
     out.mkdir(parents=True, exist_ok=True)
     props_path = out / "props.json"

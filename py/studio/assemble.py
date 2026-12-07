@@ -815,7 +815,7 @@ def theme_fit(keys: list[str] | None = None, allow_faces: bool = False) -> dict[
 def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | None = None, rhythm: list[float] | None = None,
              seed: int | None = None, variety: float = VARIETY, variant: str | None = None, words: str = "fresh",
              with_layers: bool = True, recipe: str | None = None, strict_cap: bool = False, mood: str | None = None,
-             arc: str | None = None, treatments: bool = True) -> dict:
+             arc: str | None = None, treatments: bool = True, sound: str | None = None, text: str | None = None) -> dict:
     """Pick one asset per slot and save a project. Returns the project.
     The seed makes a version reproducible; "New version" draws a new one. Every slot's search line,
     candidates and scores are kept in project["trace"] for the Log page.
@@ -824,7 +824,10 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     strict_cap (the automatic draft loop, 30 Nov 2026): raise WornFootage instead of using a clip over the cap.
     mood / arc (7 Dec 2026, studio.arcs): cut a short reel in this mood (calm, steady, lively) and story shape (build,
     settle, pulse, even); left out, each is drawn against what was seen lately and what worked. treatments=False
-    keeps every shot plain (no reverse, slow, fast or punch-in)."""
+    keeps every shot plain (no reverse, slow, fast or punch-in).
+    sound / text (7 Dec 2026, studio.premise): "ambient" plays the clips' own sound with no track, "under" keeps the track
+    far under it; text "single" or "topline" holds the headline over the whole reel with no lines (the end card stays),
+    "stack" keeps each line on screen as the next arrives (src/Story.tsx)."""
     seed = int(time.time() * 1000) % 2_147_483_647 if seed is None else seed
     rng = random.Random(seed)
     key = next((k for k, v in THEMES.items() if v is theme), None)
@@ -906,8 +909,8 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     from studio.sound import draw_track, library as sound_library
 
     music_pick = None
-    if theme.get("music") == "off":
-        pass  # the theme plays its clips' own sound (night sound)
+    if theme.get("music") == "off" or sound == "ambient":
+        pass  # the theme plays its clips' own sound (night sound), or this reel does (studio.premise "ambient")
     elif any(t["kind"] == "music" and t.get("license") in ("CC0", "PDM") for t in sound_library()):
         music_pick = draw_track({"slug": slug, "theme": key, **({"mood": shape["mood"]} if shape else {})}, 12)
     bpm = None if long_cut or walk else _on_the_beat(theme, chosen, rng, music_pick, shape)
@@ -936,9 +939,10 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     reel_layers = []
     # A site walk stays one continuous shot at a time; a field report shows only its one day (no cutaway from another).
     if with_layers and not long_cut and not walk and not report and stage["look"] != "split":
-        from studio.layers import plan as plan_layers
+        from studio.layers import KINDS, plan as plan_layers
 
-        reel_layers = plan_layers(theme, shots, set(used_names), rng, allow_faces, end_at=sum(s["sec"] for s in shots[:-1]))
+        reel_layers = plan_layers(theme, shots, set(used_names), rng, allow_faces, end_at=sum(s["sec"] for s in shots[:-1]),
+                                   kinds=("cutaway",) if text in ("single", "stack", "topline") else KINDS)
     # Fresh words: a headline and lines from the approved bank (studio.wording), least used first, fitting the shots
     # they sit on, and never a set another reel already has. words="theme" keeps the theme's own script.
     drawn = None
@@ -957,9 +961,19 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
                   "built": built(emb_rows.get(c["cand"]["id"]))} for c in chosen]
         drawn = draw_words(key, cue_slots, rng, n_lines=len(theme["beats"]) - 1, under=beat_shots(when, [{"sec": c["sec"]} for c in chosen], facts))
         theme = {**theme, "beats": [("hook", *drawn["hook"])] + [("line", ja, en) for ja, en in drawn["lines"]]}
-    beats = _beats({**theme, "cues": []} if even else theme, chosen, walk)
+    if drawn:
+        # The timing the lines were checked against. A place no approved line suits is left empty (studio.wording.draw
+        # leftOut) and the lines that stay keep their own time: timing them anew moved the next line onto those shots.
+        from studio.wording import drop_left_out
+
+        when[0].update(ja=drawn["hook"][0], en=drawn["hook"][1])
+        beats = drop_left_out(when, drawn.get("at") or list(range(len(drawn["lines"]))), drawn["lines"])
+    else:
+        beats = _beats({**theme, "cues": []} if even else theme, chosen, walk)
     if stage["recipe"] == "countdown":
         beats = number_lines(beats)
+    if text in ("single", "topline"):
+        beats = held_headline(beats, sum(s["sec"] for s in shots))
     for b in beats:
         assert_copy(b["ja"])
         assert_copy(b["en"])
@@ -987,9 +1001,17 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         project["captureDay"] = days.pop()  # every shot was filmed this day (Japan time)
     if music_pick:
         project["music"] = {"id": music_pick["id"], "start": None}
-    elif theme.get("music") == "off":
+        if sound == "under":
+            from studio.premise import UNDER_VOLUME
+
+            project["music"]["volume"] = UNDER_VOLUME
+    elif theme.get("music") == "off" or sound == "ambient":
         project["music"] = "off"
         project["sfx"] = False
+    if sound in ("music", "ambient", "under"):
+        project["sound"] = sound
+    if text in ("single", "stack", "topline"):
+        project["textMode"] = text
     if key:
         project["theme"] = key
     if shape:
@@ -999,7 +1021,7 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     project["posts"] = posts_for(theme)
     if drawn:
         project.update(vary_copy(project, theme, rng))
-        project["words"] = {"fresh": drawn["fresh"], "from": "bank"}
+        project["words"] = {"fresh": drawn["fresh"], "from": "bank", **({"leftOut": len(drawn["leftOut"])} if drawn.get("leftOut") else {})}
     if long_cut:
         project["variant"] = "b-explainer"
         project["made_by"] = "assembler, long explainer (vet in the editor)"
@@ -1009,6 +1031,18 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         project["made_by"] = "assembler, " + ("one take" if take else "site walk") + " (vet in the editor)"
     save(project)
     return project
+
+
+def held_headline(beats: list[dict], total: float) -> list[dict]:
+    """One line over the whole reel (studio.premise text "single" / "topline"): the headline stays up until the end card
+    and the proof lines are left out, so nothing on screen has to match a shot it was not written for."""
+    hook = next((b for b in beats if b.get("kind") == "hook"), None)
+    end = next((b for b in beats if b.get("kind") == "end"), None)
+    if not hook:
+        return beats
+    until = (end["startSec"] - 0.2) if end else total
+    held = {**hook, "endSec": round(max(hook.get("endSec", 0), until), 2)}
+    return [held] + ([end] if end else [])
 
 
 def keep_pairs(chosen: list[dict], slots: int) -> list[dict]:

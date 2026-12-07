@@ -959,7 +959,7 @@ export const DateStamp: React.FC<{ shots: Shot[]; beats: Beat[]; style: Style }>
  * Packing list: the lines become a checklist that stays on screen. Each line arrives as a row and its box is ticked
  * (one tick per cut, the line's cue); the rows before it stay, a little quieter. Gone under the end card.
  */
-export const Checklist: React.FC<{ beats: Beat[]; style: Style }> = ({ beats, style }) => {
+export const Checklist: React.FC<{ beats: Beat[]; style: Style; ticks?: boolean }> = ({ beats, style, ticks = true }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const items = beats.filter((b) => b.kind === "line");
@@ -983,11 +983,13 @@ export const Checklist: React.FC<{ beats: Beat[]; style: Style }> = ({ beats, st
         const tick = on ? interpolate(frame, [at + 5, at + 13], [0, 1], { ...CLAMP, easing: OUT }) : 0;
         return (
           <div key={k} style={{ display: "flex", alignItems: "flex-start", gap: Math.round(C.font * 0.5), marginBottom: C.font * 0.42, opacity: a * (b === last ? 1 : 0.8), transform: `translateY(${(1 - a) * 18}px)`, visibility: on ? "visible" : "hidden" }}>
-            <div style={{ position: "relative", flex: "none", width: C.tick, height: C.tick, marginTop: C.font * 0.14, border: `4px solid ${PAPER}`, borderRadius: 6, boxShadow: "0 1px 8px rgba(0,0,0,0.5)", boxSizing: "border-box" }}>
+            {/* textMode "stack" (py/studio/premise.py): the lines build a list without ticks, a short bar marks each one */}
+            {!ticks ? <div style={{ flex: "none", width: C.tick, height: Math.max(4, Math.round(C.font * 0.09)), marginTop: C.font * 0.62, background: PAPER, borderRadius: 3, opacity: 0.9, transform: `scaleX(${a})`, transformOrigin: "left center", boxShadow: "0 1px 6px rgba(0,0,0,0.5)" }} /> : null}
+            {ticks ? <div style={{ position: "relative", flex: "none", width: C.tick, height: C.tick, marginTop: C.font * 0.14, border: `4px solid ${PAPER}`, borderRadius: 6, boxShadow: "0 1px 8px rgba(0,0,0,0.5)", boxSizing: "border-box" }}>
               <svg viewBox="0 0 24 24" style={{ position: "absolute", inset: -4, width: C.tick, height: C.tick, transform: `scale(${0.4 + 0.6 * tick})`, opacity: tick, overflow: "visible" }}>
                 <path d="M4.5 12.5 L10 18 L20 5" fill="none" stroke={PAPER} strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-            </div>
+            </div> : null}
             <div>
               <div style={{ fontFamily: "Shippori Mincho", fontWeight: 700, fontSize: C.font, lineHeight: 1.32, letterSpacing: "0.04em", whiteSpace: "pre-line" }}>{C.flat[k] ? b.ja.replace(/\n/g, "") : b.ja}</div>
               {C.en ? <div style={{ fontFamily: "Cormorant", fontStyle: "italic", fontWeight: 500, fontSize: C.enFont, lineHeight: 1.3, opacity: 0.92 }}>{b.en}</div> : null}

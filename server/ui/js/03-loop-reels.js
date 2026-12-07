@@ -460,14 +460,16 @@ function makerHtml() {
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
         <button class="primary big" id="autoGo" ${n && !block && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${n ? mkGoLabel(n) : tr("make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
-        <details class="mk-more"><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
+        <details class="mk-more"><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoMix ? " · " + esc(tr("make.mix")) : ""}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
           <div class="row" role="radiogroup" aria-label="${esc(tr("make.cut"))}"><span class="meta">${tr("make.cut")}</span>
+            <label class="toggle ${autoCut === "auto" ? "on" : ""}"><input type="radio" name="autoCut" value="auto" ${autoCut === "auto" ? "checked" : ""}>${ico("layers", "sm")}${tr("make.cutauto")}</label>
             <label class="toggle ${autoCut === "short" ? "on" : ""}"><input type="radio" name="autoCut" value="short" ${autoCut === "short" ? "checked" : ""}>${ico("film", "sm")}${tr("make.cutshort")}</label>
             <label class="toggle ${autoCut === "walk" ? "on" : ""}"><input type="radio" name="autoCut" value="walk" ${autoCut === "walk" ? "checked" : ""}>${ico("camera", "sm")}${tr("make.cutwalk")}</label>
             <label class="toggle ${autoCut === "take" ? "on" : ""}"><input type="radio" name="autoCut" value="take" ${autoCut === "take" ? "checked" : ""}>${ico("camera", "sm")}${tr("make.cuttake")}</label>
             <label class="toggle ${autoCut === "long" ? "on" : ""}"><input type="radio" name="autoCut" value="long" ${autoCut === "long" ? "checked" : ""}>${ico("list", "sm")}${tr("make.cutlong")}</label>
             <span class="meta">${tr(cutKey(autoCut) + "hint")}</span></div>
           <div class="row">
+            <label class="meta" title="${esc(tr("make.mixtip"))}"><input type="checkbox" id="autoMix" ${autoMix ? "checked" : ""}> ${tr("make.mix")}</label>
             <label class="meta" title="${esc(tr("make.varytip"))}"><input type="checkbox" id="autoVary" ${autoVary ? "checked" : ""}> ${tr("make.vary")}</label>
             <label class="meta"><input type="checkbox" id="autoFaces" ${autoFaces ? "checked" : ""}> ${tr("make.faces")}</label>
             <span class="meta">${tr("make.since")}</span>
@@ -520,7 +522,7 @@ document.addEventListener("click", async (e) => {
       const n = Math.max(1, Math.min(from.length, 6 + Math.floor(Math.random() * Math.max(1, from.length - 5))));
       autoThemes = new Set([...from].sort(() => Math.random() - 0.5).slice(0, n));
       autoDays = [30, 60, 90, 365][Math.floor(Math.random() * 4)];
-      autoCut = Math.random() < 0.75 ? "short" : "long";
+      autoCut = Math.random() < 0.75 ? "auto" : "long";
       autoVary = true;
       pk.classList.remove("rolled"); void pk.offsetWidth; pk.classList.add("rolled");
       toast(`<span aria-hidden="true">⚄</span> ${esc(tr("make.rolled", { n: autoThemes.size, d: autoDays === 365 ? tr("make.year") : tr("make.days", { n: autoDays }), c: tr(cutKey(autoCut)) }))}`, 4000);
@@ -614,7 +616,7 @@ function makerEstimate() {
   const n = autoThemes?.size || 0, h = sys.health;
   if (!n || !h) return "";
   const busy = overview.reels.filter(busyJob).length;
-  const total = (n * (autoCut === "long" ? 2.2 : autoCut === "walk" || autoCut === "take" ? 1.8 : 1) + busy) * (h.buildSeconds || 400);
+  const total = (n * (autoCut === "long" ? 2.2 : autoCut === "walk" || autoCut === "take" ? 1.8 : autoCut === "auto" ? 1.2 : 1) + busy) * (h.buildSeconds || 400);
   const disk = h.checks.find((c) => c.id === "disk");
   const room = /about (\d+) more/.exec(disk?.found || "")?.[1];
   const blocked = h.verdict === "blocked";

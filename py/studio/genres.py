@@ -120,9 +120,10 @@ def apply(pid: str, key: str | None = None, lang: str = "en") -> dict:
 
 
 def cut_for(key: str, cut: str) -> str:
-    """The cut a reel of this theme is made in: the genre's (one take) when the run asked for the default short cut."""
+    """The cut a reel of this theme is made in: the genre's (one take) when the run asked for the default short cut or
+    left it to be drawn ("auto", studio.premise)."""
     g = defaults(key)
-    return g["cut"] if cut == "short" and g.get("cut") in CUTS else cut
+    return g["cut"] if cut in ("short", "auto") and g.get("cut") in CUTS else cut
 
 
 def apply_make(project: dict, key: str) -> list[str]:

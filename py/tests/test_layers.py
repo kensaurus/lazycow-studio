@@ -39,3 +39,17 @@ def test_the_beat_fit_varies_per_reel_but_stays_on_the_beat():
         assert 8 <= sum(lengths) <= 25 and max(lengths) >= 2.5  # one held shot
         seen.add(tuple(lengths))
     assert len(seen) >= 8
+
+
+def test_words_that_stay_on_screen_get_cutaways_but_no_inset(monkeypatch):
+    import random
+
+    from studio import layers, library
+
+    monkeypatch.setattr(library, "items", lambda q, f, limit=40: [{"file": "b.mp4", "path": "b.mp4", "top": [], "duration": 9.0}])
+    monkeypatch.setattr("studio.assemble._src", lambda p: p)
+    theme, shots = {"slots": ["a table", "a cup"], "tags": [], "title_ja": "Cafe Kumo"}, [{"src": f"{i}.mp4", "sec": 2.5} for i in range(6)]
+    monkeypatch.setattr(layers, "_topic", lambda t: "fire")
+    seen = {k: {x["kind"] for n in range(40) for x in layers.plan(theme, shots, set(), random.Random(n), kinds=k)}
+            for k in (layers.KINDS, ("cutaway",))}
+    assert seen[layers.KINDS] == {"cutaway", "inset"} and seen[("cutaway",)] == {"cutaway"}

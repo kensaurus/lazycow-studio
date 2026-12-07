@@ -1774,6 +1774,15 @@ def _review_frames(slug: str, project: dict, mp4: Path, own: dict) -> tuple[dict
     return out, 0.0, {"basis": "frames", "partial": True, "frames": len(frames), "server": own["url"].rsplit("/chat/completions", 1)[0]}
 
 
+def words_key(project: dict) -> str:
+    """The on-screen words a review judged (headline and lines, Japanese), as a short hash: the server reviews a reel
+    again when a new render carries other words (server/trust.mjs reviewIsStale), not after a sound-only re-render."""
+    import hashlib
+
+    text = chr(10).join((b.get("ja") or "") for b in project.get("beats") or [] if b.get("kind") in ("hook", "line"))
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
+
+
 def _finish_review(slug: str, project: dict, f: Path, notes: bool, model: str, stamp: str, out: dict, usd: float, how: dict) -> dict:
     """The review written to f with the studio's own fact-guard rows, and a note on the reel. how: {"basis": "video" |
     "frames", "partial": bool, ...}; a frames review (your own vision model on stills) is partial: no sound, no motion."""
@@ -1786,7 +1795,7 @@ def _finish_review(slug: str, project: dict, f: Path, notes: bool, model: str, s
                 guard.append({"text": (b.get(k) or "").replace("\n", " "), "problem": p})
     frames = how.get("basis") == "frames"
     res = {"slug": slug, "model": model, "usd": round(usd, 4), "at": datetime.now().isoformat(timespec="seconds"), "stamp": stamp,
-           **out, **how, "guard": guard, "cached": False,
+           "words": words_key(project), **out, **how, "guard": guard, "cached": False,
            "note": "Suggestions for a person; nothing is changed. The fact guard rows are the studio's own check of the words."
            + (f" Read from {how.get('frames')} still frames by your own model: no sound and no motion, so the look score leaves"
               " out sound and movement." if frames else "")}

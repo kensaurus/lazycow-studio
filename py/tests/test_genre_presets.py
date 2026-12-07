@@ -111,6 +111,7 @@ def test_applying_a_preset_saves_the_theme_and_its_genre_and_deleting_forgets_it
     assert again["key"] == "sound-2" and assemble.read_own_themes()["sound-2"]["hook"]["ja"].startswith("今日は音楽なし")
     take = genres.apply("take", "slow-view")
     assert take["key"] == "slow-view" and genres.cut_for("slow-view", "short") == "take"
+    assert genres.cut_for("slow-view", "auto") == "take", "a drawn cut (studio.premise) keeps the genre's one take"
     assert genres.cut_for("slow-view", "long") == "long", "a cut the run asks for wins"
     service.handle({"cmd": "theme_delete", "key": "sound"})
     assert genres.defaults("sound") == {} and "sound" not in json.loads((own / "theme-genres.json").read_text(encoding="utf-8"))

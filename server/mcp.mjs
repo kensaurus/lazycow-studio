@@ -383,14 +383,17 @@ const TOOLS = [
         themes: { type: "array", items: { type: "string" }, description: "Theme keys from list_themes. Leave out for every theme." },
         since: { type: "string", pattern: DATE, description: "Use footage shot on or after this date (YYYY-MM-DD). Default: the last 60 days." },
         faces: { type: "boolean", default: false, description: "Allow clips with faces (they then need consent or Blur faces before approval)." },
-        cut: { type: "string", enum: ["short", "long", "walk", "take"], default: "short", description: "short = the looping reel (16-25 s); take = one take: two held shots of about 12 s, one line (20-30 s), the closest to a camera time-lapse; long = a 40-60 s explainer for LinkedIn and Facebook; walk = a 25-40 s site walk: five long, calm shots (5-9 s each) like a camera time-lapse, for Shorts, Reels and TikTok." },
+        cut: { type: "string", enum: ["short", "long", "walk", "take", "auto"], default: "short", description: "auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take: two held shots of about 12 s, one line (20-30 s), the closest to a camera time-lapse; long = a 40-60 s explainer for LinkedIn and Facebook; walk = a 25-40 s site walk: five long, calm shots (5-9 s each) like a camera time-lapse, for Shorts, Reels and TikTok." },
         vary: { type: "boolean", default: true, description: "Give each reel a different text layout and effects." },
         mood: { type: "string", enum: ["calm", "steady", "lively"], description: "The pace of a short reel's cuts and the tempo of its track: calm = long shots and a slow track, lively = quick cuts. Leave out to let each reel draw one (what was seen least lately, and what worked once enough posts are measured)." },
         arc: { type: "string", enum: ["build", "settle", "pulse", "even"], description: "How a short reel's shot lengths move: build = shots get shorter towards the end, settle = quick cuts first then longer shots, pulse = short and long in turn, even = an even pace. Every arc opens on a short hook shot and ends on a held shot. Leave out to draw one." },
         treatments: { type: "boolean", default: true, description: "Let a short reel play one or two shots backwards (sky and landscape only), in slow motion (footage of 50 fps or more), sped up or pushed in. false keeps every shot as filmed." },
+        format: { type: "string", enum: ["auto", "none", "countdown", "timeline", "pov", "report"], default: "auto", description: "What kind of reel each one is, from the recipes that work on any footage: auto = drawn per reel, the kinds seen least lately first (one the footage cannot carry, such as a day with shots from fewer than three times of day, falls back to none); none = the plain reel. Ignored when recipe is given." },
+        sound: { type: "string", enum: ["auto", "music", "ambient", "under"], default: "auto", description: "music = a licence-clean track over everything; ambient = the clips' own sound only; under = the clips' own sound with the track quiet under it; auto = drawn per reel. ambient and under need clips that carry sound (60% of the reel), or the reel falls back to music." },
+        text: { type: "string", enum: ["auto", "captions", "single", "stack", "topline"], default: "auto", description: "How the words sit on screen: captions = headline, lines replacing each other, end card; single = the headline held over the whole reel; stack = the lines stay and build a list; topline = one plain line at the top, like a phone's text tool; auto = drawn per reel." },
         recipe: {
           type: "string", enum: [...REEL_RECIPES, "none"],
-          description: "Stage every new reel with this word recipe instead of its theme's (none = the plain house reel). countdown = numbered proof lines; timeline = morning-to-night rail; pov = typed headline; altitude = the headline is a counter climbing to the approved altitude; report = field report: shots of one capture day in clock order, each stamped with its capture date and time of day; myth = the headline (a common assumption) is struck through, then the lines answer it; packing = the lines build up as a checklist that stays on screen; route = a route line draws over aerial shots under the altitude counter; quiz = which one?: A/B badges on a split screen and a neutral reveal at the end (use with a split-look theme).",
+          description: "Stage every new reel with this word recipe instead of its theme's (none = the plain house reel); overrides format. countdown = numbered proof lines; timeline = morning-to-night rail; pov = typed headline; altitude = the headline is a counter climbing to the approved altitude; report = field report: shots of one capture day in clock order, each stamped with its capture date and time of day; myth = the headline (a common assumption) is struck through, then the lines answer it; packing = the lines build up as a checklist that stays on screen; route = a route line draws over aerial shots under the altitude counter; quiz = which one?: A/B badges on a split screen and a neutral reveal at the end (use with a split-look theme).",
         },
       },
       additionalProperties: false,
@@ -399,10 +402,11 @@ const TOOLS = [
     async run(a) {
       const preset = REEL_RECIPES.includes(a.recipe) || a.recipe === "none" ? { preset: { recipe: a.recipe, mode: "asked" } } : {};
       const shape = { ...(a.mood ? { mood: a.mood } : {}), ...(a.arc ? { arc: a.arc } : {}), ...(a.treatments === false ? { treatments: false } : {}) };
-      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, ...preset, ...shape }, { timeoutMs: 600_000 });
+      const kind = { format: preset.preset ? undefined : a.format || "auto", sound: a.sound || "auto", text: a.text || "auto" };
+      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, ...preset, ...shape, ...kind }, { timeoutMs: 600_000 });
       const made = r.made || [];
       if (!made.length) return reply("No reels were made: no theme matched, or there was no usable footage in that window. Try list_themes, or an earlier since date.");
-      return reply(`Queued ${made.length} reel${made.length === 1 ? "" : "s"} to render: ${made.map((m) => m.slug).join(", ")}. Check progress with job_status.`, made);
+      return reply(`Queued ${made.length} reel${made.length === 1 ? "" : "s"} to render: ${made.map((m) => `${m.slug}${m.premise ? ` (${m.premise})` : ""}`).join(", ")}. Check progress with job_status.`, made);
     },
   },
   {
@@ -1178,6 +1182,40 @@ const TOOLS = [
         ? `${i + 1}. ${it.tells.map((t) => `"${t.found}" (${t.group}): ${t.fix}`).join("; ")}`
         : `${i + 1}. no signs`);
       return reply([v.level === "off" ? "Checks are off in this project." : `${v.count} sign${v.count === 1 ? "" : "s"} in ${lines.length} text${lines.length === 1 ? "" : "s"}.`, ...lines].join("\n"), v);
+    },
+  },
+  /* ---------- words: how deep the bank is, and new lines for a person to approve (py/studio/wording.py) ---------- */
+  {
+    name: "word_bank",
+    title: "Words: how deep is the word bank?",
+    description: "Read the word bank the reels draw their on-screen words from: how many headlines and lines are approved, how many AI suggestions wait for a person, how repetitive the reels are (word sets, the most used headline), and per topic how many approved lines it has and how often each was used, the thin or worn topics first. Reels repeat themselves where a topic is thin: add lines there (suggest_lines, or a person on the Words page). Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Words: how deep is the word bank?", ...RO },
+    async run() {
+      const v = await studio("GET", "/api/words");
+      const thin = (v.depth || []).filter((d) => d.thin);
+      const out = { approved: v.approved, suggested: v.suggested, reels: v.reels, wordSets: v.wordSets, topHook: v.topHook, depth: v.depth };
+      return reply([`${v.approved?.hook ?? 0} approved headlines and ${v.approved?.line ?? 0} lines; ${v.suggested ?? 0} suggestions wait for a person. ${v.reels ?? 0} reels use ${v.wordSets ?? 0} word sets.`,
+        thin.length ? `Thin or worn topics: ${thin.map((d) => `${d.topic} (${d.hooks} headlines, ${d.lines} lines, each used ${d.perLine}x)`).join("; ")}.` : "No topic is thin."].join(String.fromCharCode(10)), out);
+    },
+  },
+  {
+    name: "suggest_lines",
+    title: "Words: suggest new lines (a person approves)",
+    description: "Ask the studio's line-writer (OpenRouter or the project's own model, inside the AI limits; a few cents) for new on-screen lines written only from the project's approved copy. Each is checked (numbers must be in the approved copy, the fact guard, already in the bank, machine-written signs) and saved as suggested: no reel uses it until a person approves it on the Words page. Without a topic it aims at the thin or worn topics (word_bank). Returns what was kept and what was dropped, with why.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        n: { type: "integer", minimum: 2, maximum: 12, default: 8, description: "How many lines to ask for." },
+        topic: { type: "string", maxLength: 60, description: "What the lines are about, in a few words. Leave out to aim at the thinnest topics." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Words: suggest new lines (a person approves)", ...LOCAL_WRITE, openWorldHint: true },
+    async run(a) {
+      const v = await studio("POST", "/api/words", { action: "suggest", n: a.n || 8, ...(a.topic ? { topic: a.topic } : {}) }, { timeoutMs: 150_000 });
+      return reply([`${(v.suggested || []).length} line${(v.suggested || []).length === 1 ? "" : "s"} saved as suggested (about: ${v.topic || "any"}); a person approves or rejects them on the Words page.`,
+        ...(v.dropped || []).map((d) => `dropped: ${d.ja} (${d.why})`)].join(String.fromCharCode(10)), v);
     },
   },
   {

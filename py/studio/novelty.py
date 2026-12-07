@@ -47,7 +47,9 @@ WRONG_CLIP_DAYS = 60
 REPEATS_DAYS = 30
 LAMBDA = {"clip": 0.05, "music": 0.45, "family": 0.0, "line": 0.0, "look": 0.6,  # score units of each picker
           # 7 Dec 2026 (studio.arcs): a mood, story shape or treatment seen often lately is drawn less
-          "mood": 0.35, "arc": 0.35, "treat": 0.3}
+          "mood": 0.35, "arc": 0.35, "treat": 0.3,
+          # 7 Dec 2026 (studio.premise): a format, cut, sound or text mode seen often lately is drawn less
+          "format": 0.6, "cut": 0.5, "sound": 0.5, "text": 0.5}
 SHOWN = ("posted", "scheduled", "queued", "planned", "missing")
 
 # Headline patterns. Order matters: the first that matches names the family.
@@ -274,6 +276,12 @@ def uses(project: dict) -> dict[str, list[str]]:
         "count": [shot_count_band(len(project["shots"]))] if project.get("shots") else [],
         "treat": sorted({str(s["treat"]) for s in project.get("shots") or [] if isinstance(s, dict) and s.get("treat")}),
     }
+    # 7 Dec 2026 (studio.premise): what kind of reel it is. An older reel reads as the plain premise (no format, the
+    # short loop, music, captions), which is what it was.
+    from studio import premise
+
+    p = premise.of(project)
+    out.update({"format": [p["format"]], "cut": [p["cut"]], "sound": [p["sound"]], "text": [p["text"]], "premise": [premise.key(p)]})
     return out
 
 
@@ -571,8 +579,12 @@ def report(slugs: list[str] | None = None) -> dict:
 # when it is above SAME_MAX against one of the SAME_WINDOW booked reels nearest now, or above SAME_MEAN on average.
 # 7 Dec 2026: "seg" (the same source seconds, once rendered) joins, so a re-cut of the same clips from other seconds
 # reads as less alike than one that shows the same seconds again; the total stays 1.
-SAME_PARTS = {"theme": 0.15, "family": 0.12, "hook": 0.10, "music": 0.11, "first": 0.11, "clip": 0.13, "seg": 0.08, "look": 0.04, "style": 0.05,
-              "mood": 0.04, "arc": 0.04, "count": 0.03}
+# 7 Dec 2026: "premise" (studio.premise: format, cut, sound, text) joins as the largest single part: two reels of the
+# same kind read as the same reel whatever their colours (docs/research/2026-12-07-reel-variety-formats.md); look and
+# layout, the skin, weigh less.
+SAME_PARTS = {"theme": 0.12, "family": 0.11, "hook": 0.10, "music": 0.10, "first": 0.10, "clip": 0.12, "seg": 0.08, "look": 0.02, "style": 0.03,
+              "mood": 0.04, "arc": 0.04, "count": 0.02, "premise": 0.12}
+PREMISE_RUN = 3  # a reel whose premise equals that of each of the PREMISE_RUN - 1 reels nearest now is drawn again
 # Reels made before 0.39.0 have no mood or story shape: these parts count only when both reels have one, and the rest is
 # scaled up, so old reels read as alike to each other as before.
 SAME_IF_BOTH = ("mood", "arc")
@@ -608,7 +620,11 @@ def same_as_recent(project: dict, led: Ledger | None = None, n: int = SAME_WINDO
         return {"max": 0.0, "mean": 0.0, "with": None, "too": False, "against": 0}
     top = max(vals)
     mean = round(sum(v for v, _ in vals) / len(vals), 3)
-    return {"max": top[0], "mean": mean, "with": top[1], "too": top[0] > SAME_MAX or mean > SAME_MEAN, "against": len(vals)}
+    # Three of a kind in a row (studio.premise): the same premise as each of the two reels nearest now.
+    nearest = [led.uses[s].get("premise") for s in near[: PREMISE_RUN - 1] if s in led.uses]
+    run = len(nearest) == PREMISE_RUN - 1 and all(x == me.get("premise") for x in nearest)
+    return {"max": top[0], "mean": mean, "with": top[1], "too": top[0] > SAME_MAX or mean > SAME_MEAN or run, "against": len(vals),
+            **({"run": True} if run else {})}
 
 
 # 4e.3 A DPP over a reel's shots: the gain of a clip is log of what is left of it once the clips already in front of

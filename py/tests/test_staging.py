@@ -126,9 +126,12 @@ def test_vary_look_picks_a_known_look_and_repeats_for_a_seed():
         assert a == b
         assert a["look"] in (None, *LOOKS) and a["style"] != "column"
         seen.add(a["look"])
-    assert seen == {None, *LOOKS} - {"mirror"}  # mirror folds people in two: never drawn at random
+    # mirror folds people in two, print sets shots on a background (a border, shown less on Instagram): never at random
+    assert seen == {None, *LOOKS} - {"mirror", "print"}
     day = {vary_look({}, "column", random.Random(seed), None, night=False)["look"] for seed in range(900)}
-    assert "ember" not in day and day == {None, *LOOKS} - {"ember", "mirror"}  # firelight only on night themes
+    assert "ember" not in day and day == {None, *LOOKS} - {"ember", "mirror", "print"}  # firelight only on night themes
+    # a theme whose own look is the photo dump keeps it (half the time), as before
+    assert any(vary_look({}, "column", random.Random(seed), "print")["look"] == "print" for seed in range(20))
 
 
 # ---- the genre recipes of 29 Nov 2026 (report, myth, packing, route, quiz) ----

@@ -205,14 +205,18 @@ def fact_words(ja: str) -> set[str]:
 # Words that only make sense over certain pictures (each clip has its season and time of day in the library).
 VIEW_WORDS = ("尾根", "景色", "見渡", "遠くまで", "草原", "眺め")
 WINTER_WORDS = ("冬", "氷点下", "寒い", "こたつ", "ぬくもり", "あたたか")
-NIGHT_WORDS = ("星", "照明", "灯り", "暗い", "外灯", "夜空", "夜のフィールド", "夜の")
+NIGHT_WORDS = ("星", "照明", "灯り", "暗い", "外灯", "夜空", "夜のフィールド", "夜の", "真っ暗", "日が落ち")
 AUTUMN_WORDS = ("紅葉",)
 # What a line says the picture shows, by the library's tags (studio.library RANCH_VOCAB). 13 Nov review: a tent in front
 # of the lodge under "no buildings outside the window", a lit lounge under "not a single light on the field at night",
 # zucchini under "the stars are sharp", a kite on a car park under "the next tent is not too close".
 NO_BUILDING_WORDS = ("建物は", "建物が見え", "建物はな", "建物もな")
 OUTDOOR_NIGHT_WORDS = ("夜のフィールド", "外灯", "照明は", "照明が", "夜空", "星")
-SKY_NIGHT_WORDS = ("星", "夜空", "外灯", "照明は", "照明が")  # every shot under them dusk or night (lookup-1114: a day road under the stars)
+SKY_NIGHT_WORDS = ("星", "夜空", "外灯", "照明は", "照明が", "真っ暗", "日が落ち")  # every shot under them dusk or night (lookup-1114: a day road under the stars)
+# 7 Dec review round: "no lamps outside" over a lit bulb on a wall; "mountains and grass as far as you can see" over a
+# car park from the air; "the fire pit is on the deck" running on into the kitchen.
+NO_LAMP_WORDS = ("外灯", "照明は", "照明が")
+PANORAMA_WORDS = ("見渡すかぎり", "見渡す限り")
 INDOOR_WORDS = ("ラウンジ", "こたつ", "室内")
 KITCHEN_WORDS = ("キッチン",)
 TENT_WORDS = ("テント",)
@@ -240,7 +244,7 @@ NEIGHBOUR_TENT_WORDS = ("となりのテント", "テントが近", "テント�
 WINTER_NIGHT_WORDS = ("冬の夜", "夜は氷点下", "夜は、氷点下")
 
 SHOWS = [(("駐車場",), {"parking", "car"}), (("デッキ",), {"deck", "fire", "grill"}),
-         (("車中泊", "車で来", "車で寝", "車とテント"), {"car", "parking"}),  # office-1114-3: "come by car" over a lawnmower
+         (("車中泊", "車で来", "車で寝", "車とテント", "車をとめ"), {"car", "parking"}),  # office-1114-3: "come by car" over a lawnmower
          (("張る", "張れる", "広げられる", "広げる", "好きな場所", "区画がない", "区画のない"), {"tent", "field", "aerial", "mountains"})]  # pitching (autumn-1114-2: over a kitchen)
 
 
@@ -296,10 +300,14 @@ def picture_fits(ja: str, shots: list[dict]) -> bool:
     if any(w in text for w in NO_BUILDING_WORDS) and (every & NEAR_BUILDING_TAGS or any(x.get("built") for x in known)
                                                        or any("aerial" in t and not t & OPEN_COUNTRY_TAGS for t in tagged)):
         return False
+    if any(w in text for w in NO_LAMP_WORDS) and any(x.get("built") for x in known):
+        return False
+    if any(w in text for w in PANORAMA_WORDS) and not all(t & (OPEN_COUNTRY_TAGS | {"field"}) and not t & {"building", "parking"} for t in tagged):
+        return False
     if any(w in text for w in WINTER_NIGHT_WORDS) and not all(x.get("tod") in ("night", "dusk") or "snow" in (x.get("tags") or ()) or x.get("season") == "winter" for x in known):
         return False
     # a landscape, tent or car park line: no shot that is only indoors (nightfire-1114: the lounge under "one open field")
-    if any(w in text for w in (*VIEW_WORDS, *TENT_WORDS, "駐車場")) and any(t & INSIDE_TAGS and not t & OUTSIDE_TAGS for t in tagged):
+    if any(w in text for w in (*VIEW_WORDS, *TENT_WORDS, "駐車場", "デッキ")) and any(t & INSIDE_TAGS and not t & OUTSIDE_TAGS for t in tagged):
         return False
     if any(w in text for w in OUTDOOR_NIGHT_WORDS) and every & INSIDE_TAGS:
         return False
@@ -427,7 +435,11 @@ def post_months(slug: str | None) -> set[int]:
 def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | None = None, skip_slug: str | None = None, tries: int = 40,
          avoid: set[str] | None = None, under: list[list[dict | None]] | None = None) -> dict:
     """A headline and proof lines for one reel of this theme. `slots` are the shot searches the lines sit on
-    (one per line, in order). Returns {hook: (ja, en), lines: [(ja, en)…], fresh: bool, signature}."""
+    (one per line, in order). Returns {hook: (ja, en), lines: [(ja, en)…], fresh: bool, signature, at, leftOut}.
+    under: what the library knows of the shots under the headline and each line. A line goes only over shots it suits
+    (picture_fits); where no approved line suits them, that place is left empty (7 Dec 2026: every seed put "park the
+    car, that is your bed" over kitchen shots, because the reel had no car in it). `at` gives, per line position, the
+    index into `lines` or None; leftOut the positions left empty."""
     from studio.assemble import THEMES
 
     theme = THEMES[theme_key]
@@ -521,35 +533,78 @@ def draw(theme_key: str, slots: list[str], rng: random.Random, n_lines: int | No
         if not h:
             break
         taken = {_key(h["ja"])}
-        chosen = []
+        chosen, at = [], []
         for k in range(n_lines):
             slot = slots[k] if k < len(slots) else None
             pool = lines
             if under and k + 1 < len(under):
-                pool = [r for r in lines if picture_fits(r["ja"], under[k + 1])] or lines
-            ln = pick(pool, slot, taken)
+                pool = [r for r in lines if picture_fits(r["ja"], under[k + 1])]
+            ln = pick(pool, slot, taken) if pool else None
             if not ln:
-                break
+                at.append(None)  # nothing approved suits these shots: the place stays empty
+                continue
+            at.append(len(chosen))
             chosen.append(ln)
             taken.add(_key(ln["ja"]))
         sig = _key(h["ja"]) + "|" + "|".join(sorted(_key(c["ja"]) for c in chosen))
         # The reel keeps its own story: at least one of its words is about what the theme is about (work for office,
         # the car for carstay, the fire for fire), or every filter above could leave a work reel about car parks.
         on_theme = not core or any(set(r["topics"]) & core for r in [h, *chosen])
-        score = (len(chosen) == n_lines, sig not in seen, on_theme)
+        score = (len(chosen) == n_lines, sig not in seen, on_theme, len(chosen))
         if best is None or score > best[3]:
-            best = (h, chosen, sig, score)
-        if score == (True, True, True):
+            best = (h, chosen, sig, score, at)
+        if score[:3] == (True, True, True):
             break
     if not best:  # nothing fits: the theme's own words, as before
         hook = theme["beats"][0]
-        return {"hook": (hook[1], hook[2]), "lines": [(ja, en) for _, ja, en in theme["beats"][1:]], "fresh": False, "signature": "",
-                "hookFits": not under or picture_fits(hook[1], under[0])}
-    h, chosen, sig, _ = best
+        own_lines = [(ja, en) for _, ja, en in theme["beats"][1:]]
+        return {"hook": (hook[1], hook[2]), "lines": own_lines, "fresh": False, "signature": "",
+                "hookFits": not under or picture_fits(hook[1], under[0]), "at": list(range(len(own_lines))), "leftOut": []}
+    h, chosen, sig, _, at = best
     for text in [h["ja"], h["en"], *[c["ja"] for c in chosen], *[c["en"] for c in chosen]]:
         assert_copy(text)
     return {"hook": (h["ja"], h["en"]), "lines": [(c["ja"], c["en"]) for c in chosen], "fresh": sig not in seen, "signature": sig,
-            "hookFits": hook_fits}
+            "hookFits": hook_fits, "at": at, "leftOut": [k for k, i in enumerate(at) if i is None]}
+
+
+def drop_left_out(beats: list[dict], at: list[int | None], lines: list[tuple[str, str]]) -> list[dict]:
+    """A reel's beats with new words: each line place gets its drawn line, and a place left empty (draw()["at"] None)
+    is taken out, the caption before it staying up through its time so the screen is never blank mid-reel."""
+    out, k = [], 0
+    for b in beats:
+        b = dict(b)
+        if b.get("kind") == "line":
+            i = at[k] if k < len(at) else None
+            k += 1
+            if i is None or i >= len(lines):
+                if out and out[-1].get("kind") in ("hook", "line"):
+                    out[-1]["endSec"] = b.get("endSec", out[-1].get("endSec"))
+                continue
+            b["ja"], b["en"] = lines[i]
+        out.append(b)
+    return out
+
+
+THIN_LINES = 3      # a topic with fewer approved lines than this is thin
+WORN_PER_LINE = 4   # or one whose approved lines were each used this many times on average
+
+
+def depth(rows: list[dict] | None = None, used: dict | None = None) -> list[dict]:
+    """How deep the bank is per topic (7 Dec 2026: 97% of line uses repeated another reel's text): approved headlines
+    and lines, how often they were used, and whether the topic is thin. The most worn come first, so a person (or the
+    line-writer, suggest_lines) adds lines where the reels repeat themselves most."""
+    rows = bank() if rows is None else rows
+    used = usage() if used is None else used
+    out = []
+    for topic in TOPICS:
+        mine = [r for r in rows if r["status"] == "approved" and topic in r["topics"]]
+        hooks = sum(1 for r in mine if r["kind"] == "hook")
+        lines = len(mine) - hooks
+        uses = sum(used.get(_key(r["ja"]), {}).get("reels", 0) for r in mine)
+        per = round(uses / max(1, len(mine)), 1)
+        out.append({"topic": topic, "hooks": hooks, "lines": lines, "uses": uses, "perLine": per,
+                    "thin": lines < THIN_LINES or per >= WORN_PER_LINE})
+    return sorted(out, key=lambda d: (not d["thin"], -d["perLine"], d["lines"]))
 
 
 def report() -> dict:
@@ -580,6 +635,7 @@ def report() -> dict:
         "topHook": hooks.most_common(1)[0] if hooks else None,
         "approved": {k: sum(1 for r in rows if r["kind"] == k and r["status"] == "approved") for k in ("hook", "line")},
         "suggested": sum(1 for r in rows if r["status"] == "suggested"),
+        "depth": depth(rows, used),
         "tells": {"level": cfg["level"], "lines": sum(1 for r in rows if r["tells"] and r["status"] != "retired")},
         "file": str(WORDS),
     }
@@ -655,19 +711,20 @@ def reword(slug: str, seed: int | None = None, save_it: bool = True) -> dict:
     cue_slots = [theme["slots"][c] if c < len(theme["slots"]) else theme["slots"][-1] for c in theme.get("cues", [])]
     under = beat_shots(project["beats"], project.get("shots") or [], shot_facts(project.get("shots") or []))
     drawn = draw(key, cue_slots, rng, n_lines=len(lines_at), skip_slug=slug, avoid=booked_near(slug), under=under)
-    beats, k = [], 0
+    beats = []
     for b in project["beats"]:
         b = dict(b)
         b.pop("side", None)
         if b["kind"] == "hook":
             b["ja"], b["en"] = drawn["hook"]
-        elif b["kind"] == "line" and k < len(drawn["lines"]):
-            b["ja"], b["en"] = drawn["lines"][k]
-            k += 1
         beats.append(b)
+    # Every line place gets a new line or is taken out (7 Dec 2026: a place the draw could not fill kept its old line,
+    # the one that was over the wrong picture).
+    beats = drop_left_out(beats, drawn.get("at") or list(range(len(drawn["lines"]))), drawn["lines"])
     project["beats"] = beats
     project.update(vary_copy(project, theme, rng))
-    project["words"] = {"fresh": drawn["fresh"], "from": "bank", "redrawn": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    project["words"] = {"fresh": drawn["fresh"], "from": "bank", "redrawn": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                        **({"leftOut": len(drawn["leftOut"])} if drawn.get("leftOut") else {})}
     if save_it:
         save(project)
     return {"slug": slug, "beats": beats, "fresh": drawn["fresh"], "style": project["style"], "yt_title": project["yt_title"],
@@ -712,6 +769,9 @@ def suggest_lines(req: dict) -> dict:
     already = [r["ja"].replace("\n", "") for r in bank()]
     n = max(2, min(12, int(req.get("n", 8))))
     topic = str(req.get("topic") or "")[:60]
+    if topic in ("", "thin"):  # aim at the topics the reels repeat themselves on most (depth())
+        thin = [d["topic"] for d in depth() if d["thin"]][:3]
+        topic = ", ".join(thin) if thin else ("" if topic == "" else "any")
     # The words that read as machine-written (studio.tells, this project's settings) go with every brief, the ranch's too.
     got = _llm((suggest_system() + " " + tells.brief()).strip(), json.dumps({"approved_copy": sorted(set(copy))[:120], "already": already, "how_many": n,
                                            "topic": topic or "any"}, ensure_ascii=False), purpose="words-suggest", max_tokens=2400,
@@ -737,7 +797,7 @@ def suggest_lines(req: dict) -> dict:
             dropped.append({"ja": ja, "why": why})
             continue
         kept.append(save_line(kind, ja, en, status="suggested", source="AI suggestion", why=str(s.get("from", ""))[:200]))
-    return {"suggested": kept, "dropped": dropped}
+    return {"suggested": kept, "dropped": dropped, "topic": topic or "any"}
 
 
 def main(argv: list[str]) -> int:

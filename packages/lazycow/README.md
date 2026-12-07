@@ -104,7 +104,7 @@ Claude Desktop or Cursor (`claude_desktop_config.json` / `.cursor/mcp.json`):
 
 The server finds the studio by itself: `STUDIO_PORT` and `STUDIO_API_TOKEN` when set, else the `.env` in `LAZYCOW_DIR`, else the folder the setup recorded. So your agent config never holds a copy of the token.
 
-The 57 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
+The 59 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
 
 | Area | Tools |
 |:--|:--|
@@ -119,7 +119,7 @@ The 57 tools ("reads" change nothing; "spends" means paid AI, priced first and k
 | Research | `research_ideas`, `research_events`, `research_page`, `research_site_check`, `research_links` (reads the web through the studio; suggestions, never posted) |
 | Versions | `reel_versions` (reads); `recut_reels` (a better cut beside the live one, in the background); `keep_live_version` (throws one candidate away). Switching to a better cut approves it, so a person does that in the studio |
 | AI assist | `ai_estimate`, `ai_review` (reads); `ai_run` (spends, never changes an approved reel) |
-| Words and plans | `check_words` (any text: does it read as machine-written?), `check_plan` (a reel's plan before it renders) (reads) |
+| Words and plans | `check_words` (any text: does it read as machine-written?), `check_plan` (a reel's plan before it renders), `word_bank` (how deep the bank is per topic) (reads); `suggest_lines` (new lines from the approved copy, saved as suggested for a person to approve; spends) |
 | Results | `perf_summary`, `perf_suggest`, `perf_posts`, `best_times`, `visits_by_reel`, `short_link_clicks`, `gbp_performance`, `gbp_applied`, `youtube_channel`, `list_comments`, `mentions` (reads) |
 | Your website | `website_snippets` (video embeds with schema.org data, an llms.txt draft, page speed), `website_searches` (Search Console), `youtube_metadata` (what a reel is uploaded with) (reads) |
 

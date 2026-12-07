@@ -52,8 +52,10 @@ import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, Q
 import { checkFolder, typedFolder } from "./fspick.mjs";
 import { assemblePage, pageFiles, withReportButton } from "./ui.mjs";
 import { firstStartRead } from "./first-start.mjs";
-import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, staleWordsNote, wordsRefusal } from "./trust.mjs";
+import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, staleWordsNote, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
 
+/** What kind of reel a make request may ask for (py/studio/premise.py PARTS, besides cut), each also "auto". */
+export const PREMISE_PARTS = { format: ["none", "countdown", "timeline", "pov", "report"], sound: ["music", "ambient", "under"], text: ["captions", "single", "stack", "topline"] };
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SELF = fileURLToPath(import.meta.url);
 // The Story formats a photo post set can be made in (shared/story-formats.json, BL-185): POST /api/stills/make format.
@@ -1656,7 +1658,8 @@ async function autoDrafts(why) {
   const pickThemes = Array.isArray(drawn) && drawn.length ? drawn.map((t) => t.theme) : turn;
   const since = new Date(Date.now() - 4 * 86400e3).toISOString().slice(0, 10);  // the new footage, not the whole library
   // learned left out: the learn.steer setting decides (studio.learn.steer_on); by "auto" marks each reel made: {by: "auto"}.
-  const res = await askWorker({ cmd: "autopilot", themes: pickThemes, since, faces: true, cut: "short", vary: true, by: "auto" }).catch((e) => { console.error(`[auto-drafts] ${e.message || e}`); return []; });
+  // Each draft draws what kind of reel it is (studio.premise, 7 Dec 2026): 75% of 141 reels had been the same kind.
+  const res = await askWorker({ cmd: "autopilot", themes: pickThemes, since, faces: true, cut: "auto", vary: true, by: "auto", format: "auto", sound: "auto", text: "auto" }).catch((e) => { console.error(`[auto-drafts] ${e.message || e}`); return []; });
   // A theme whose footage is worn out comes back as {theme, skipped: why} with no slug (py/studio/service.py _autopilot).
   const made = (Array.isArray(res) ? res : []).filter((m) => m?.slug), skipped = (Array.isArray(res) ? res : []).filter((m) => m && !m.slug && m.skipped);
   made.forEach((m) => startRender(m.slug));
@@ -1755,7 +1758,13 @@ const scoreQueue = [];
 let scoreRunning = false;
 function autoScore(slug) {
   if (!SLUG_RX.test(slug || "") || scoreQueue.includes(slug)) return;
-  if (existsSync(join(DATA, "ai", "reviews", `${slug}.json`))) return;
+  if (existsSync(join(DATA, "ai", "reviews", `${slug}.json`))) {
+    // A review of an earlier render with findings, or of other words, is read again (trust.mjs reviewIsStale).
+    const { review, stamp } = reviewAndStamp(slug);
+    let key = "";
+    try { key = wordsKeyOf(JSON.parse(readFileSync(join(PROJECTS_DIR, `${slug}.json`), "utf8")), (t) => createHash("sha1").update(t, "utf8").digest("hex")); } catch { key = ""; }
+    if (!reviewIsStale(review, stamp, key)) return;
+  }
   scoreQueue.push(slug);
   if (!scoreRunning) runScoreQueue();
 }
@@ -4364,11 +4373,18 @@ const server = createServer(async (req, res) => {
         shape[k] = b[k];
       }
       if (b.treatments === false) shape.treatments = false;
+      // 7 Dec 2026 (studio.premise): what kind of reel each one is. "auto" draws it against what was seen around now;
+      // a value asks for it; left out keeps the plain part (no format, music, captions).
+      for (const [k, known] of Object.entries(PREMISE_PARTS)) {
+        if (b[k] === undefined || b[k] === null || b[k] === "") continue;
+        if (b[k] !== "auto" && !known.includes(b[k])) return send(res, 400, { error: `${k} must be auto or one of ${known.join(", ")}` });
+        shape[k] = b[k];
+      }
       const mk = { slug: `make-${Date.now().toString(36)}`, kind: "make", status: "running", queued: Date.now(), started: Date.now(), lines: [], stage: 0, stages: 1, done: 0, of: themesIn.length, label: "picking footage" };
       jobs.set(mk.slug, mk); broadcast("job", mk, true);
       for (const t of themesIn) {
         mk.label = `picking footage for ${t}`; broadcast("job", mk, true);
-        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); startRender(m.slug); } }
+        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take", "auto"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); startRender(m.slug); } }
         catch (e) { console.error(`[autopilot] ${t}: ${e.message || e}`); mk.lines.push(`${t}: ${String(e.message || e).split(/\r?\n/)[0]}`); }
         mk.done++; broadcast("job", mk, true);
       }
