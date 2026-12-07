@@ -155,7 +155,7 @@ test("BL-145: Make is greyed while every ticked theme counts fewer than 4 clips 
   assert.equal(makeModel({ fit: { "day-here-2": 1 } }).mkMakeBlock(["day-here-2"]).why, 'fr.fewadd|{"t":"T:day-here-2","n":1,"need":4}', "and it asks for other footage, not for itself");
   const maker = body("makerHtml");
   assert.match(maker, /const block = mkMakeBlock\(\[\.\.\.\(autoThemes \|\| \[\]\)\]\.filter\(\(k\) => themes\?\.\[k\]\)\);/);
-  assert.match(maker, /\$\{mkWhyHtml\(block\)\}\s*<button class="primary big" id="autoGo" \$\{n && !block && sys\.health\?\.verdict !== "blocked" \? "" : "disabled"\}\$\{block \|\| MK\.fail \? ' aria-describedby="mkWhy"' : ""\}>/);
+  assert.match(maker, /\$\{mkWhyHtml\(block\)\}\s*<button class="primary big" id="autoGo" \$\{n && !block && sys\.health\?\.verdict !== "blocked" \? "" : "disabled"\}\$\{block \|\| MK\.fail \? ' aria-describedby="mkWhy"' : ""\} data-kind="make">/);
   assert.match(server, /url\.pathname === "\/api\/themes\/fit"\) \{[\s\S]{0,400}await ask\(\{ cmd: "fit", themes: keys, faces: url\.searchParams\.get\("faces"\) === "1" \}\)/);
 });
 
