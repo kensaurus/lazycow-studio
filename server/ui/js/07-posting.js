@@ -162,7 +162,11 @@ document.addEventListener("drop", (e) => {
 });
 document.addEventListener("dragend", () => { if (!LANES.dragSlug) return; LANES.dragSlug = null; document.querySelectorAll(".ln-svg").forEach((s) => lnShowDrop(s, null)); });
 function renderPosting() {
-  if (!postsLoaded || !overviewLoaded) {
+  // The schedule is the posts log. postsLoaded also waits for YouTube and the connections, so a 500 from either
+  // kept this page on the loading panel after the bookings had already arrived (6 Dec 2026). Overview names the
+  // reels; without it a booking still shows, under its slug. With no log yet, loadingHtml shows the studio's answer.
+  const booked = postsLog.some((x) => x.network !== "all");
+  if (!postsLogIn || (!overviewLoaded && !booked)) {
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting")])}</div>${loadingHtml(tr("nav.posting"))}`;
     return;
   }
@@ -242,7 +246,7 @@ function renderPosting() {
       ${upcoming.length || stp ? `<button id="stpOpen" title="${esc(tr("stp.opentip"))}">${ico("pause", "sm")}${tr("stp.open")}</button>` : ""}
       ${counts.topost ? `<button class="primary" id="openPlanner">${ico("cal", "sm")}${tr("plan.open")}</button>`
         : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
-    ${p30Health()}
+    ${(postsFailed || overviewFailed) && (postsError || overviewError) ? `<div class="notice warn" role="status">${ico("alert", "sm")}<span>${esc(tr("load.servererr", { e: postsError || overviewError }))}</span></div>` : ""}${p30Health()}
     <nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}
       <span class="grow"></span>${ftShown("versions") ? `<a class="sidelink" href="#/versions">${tr("sub.versions")}${verView?.ready?.length ? ` <b class="subn">${verView.ready.length}</b>` : ""} ›</a>` : ""}${ftShown("youtube") ? `<a class="sidelink" href="#/youtube">${tr("sub.youtube")} ›</a>` : ""}${ftShown("ideas") ? `<a class="sidelink" href="#/ideas/ideas">${tr("sub.ideas")} ›</a>` : ""}</nav>
     ${body}
