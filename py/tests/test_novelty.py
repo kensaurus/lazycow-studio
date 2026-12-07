@@ -180,7 +180,20 @@ def test_sameness_is_one_for_the_same_reel_and_zero_for_nothing_shared():
     assert novelty.sameness(novelty.uses(a), novelty.uses(b)) == pytest.approx(0.0)
     half = {**b, "shots": [{"src": "2026/a.mp4"}, {"src": "2026/d.mp4"}]}  # opens on a.mp4, one clip of three shared
     # the opening clip (0.13) and a third of the clips (0.15 / 3); not rendered, so the clips stand in for the seconds (0.10 / 3)
-    assert novelty.sameness(novelty.uses(a), novelty.uses(half)) == pytest.approx(0.13 + 0.15 / 3 + 0.10 / 3, abs=1e-3)
+    w = 1 - novelty.SAME_PARTS["mood"] - novelty.SAME_PARTS["arc"]  # neither has a mood or story shape: those parts sit out
+    first, clip, seg = (novelty.SAME_PARTS[k] for k in ("first", "clip", "seg"))
+    assert novelty.sameness(novelty.uses(a), novelty.uses(half)) == pytest.approx((first + clip / 3 + seg / 3) / w, abs=1e-3)
+
+
+def test_the_same_clips_in_another_mood_and_story_shape_read_as_less_alike():
+    """0.39.0: a re-cut of the same clips in a new mood and shape is a different reel to the gate, a little."""
+    a = {**reel("s1", ["a.mp4", "b.mp4"], hook="山で働く。", music="t1", look="punch"), "theme": "office", "style": "column",
+         "mood": "calm", "arc": "settle"}
+    twin, recut, old = {**a, "slug": "s2"}, {**a, "slug": "s3", "mood": "lively", "arc": "build"}, {**a, "slug": "s4"}
+    old.pop("mood"); old.pop("arc")
+    assert novelty.sameness(novelty.uses(twin), novelty.uses(a)) == pytest.approx(1.0)
+    assert novelty.sameness(novelty.uses(recut), novelty.uses(a)) == pytest.approx(1 - novelty.SAME_PARTS["mood"] - novelty.SAME_PARTS["arc"], abs=1e-3)
+    assert novelty.sameness(novelty.uses(old), novelty.uses(a)) == pytest.approx(1.0), "a reel from before moods: judged on the rest"
 
 
 def test_the_gate_flags_a_reel_like_the_ones_booked_around_now():

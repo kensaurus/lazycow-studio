@@ -565,23 +565,31 @@ def report(slugs: list[str] | None = None) -> dict:
 # when it is above SAME_MAX against one of the SAME_WINDOW booked reels nearest now, or above SAME_MEAN on average.
 # 7 Dec 2026: "seg" (the same source seconds, once rendered) joins, so a re-cut of the same clips from other seconds
 # reads as less alike than one that shows the same seconds again; the total stays 1.
-SAME_PARTS = {"theme": 0.15, "family": 0.15, "hook": 0.10, "music": 0.13, "first": 0.13, "clip": 0.15, "seg": 0.10, "look": 0.04, "style": 0.05}
+SAME_PARTS = {"theme": 0.15, "family": 0.15, "hook": 0.10, "music": 0.11, "first": 0.11, "clip": 0.13, "seg": 0.08, "look": 0.04, "style": 0.05,
+              "mood": 0.04, "arc": 0.04}
+# Reels made before 0.39.0 have no mood or story shape: these parts count only when both reels have one, and the rest is
+# scaled up, so old reels read as alike to each other as before.
+SAME_IF_BOTH = ("mood", "arc")
 SAME_MAX, SAME_MEAN, SAME_WINDOW, SAME_TRIES = 0.45, 0.30, 5, 6
 
 
 def sameness(a: dict, b: dict) -> float:
     """S(a, b) over two reels' uses(): equal genre, headline pattern, headline, track, opening clip, look and layout,
-    plus the Jaccard overlap of their clips and of the seconds they show. A part neither reel has counts as different."""
-    s = 0.0
+    plus the Jaccard overlap of their clips and of the seconds they show, and their mood and story shape (SAME_IF_BOTH).
+    A part neither reel has counts as different."""
+    s, total = 0.0, 1.0
     for kind, w in SAME_PARTS.items():
         x, y = set(a.get(kind) or ()), set(b.get(kind) or ())
+        if kind in SAME_IF_BOTH and not (x and y):
+            total -= w
+            continue
         if kind == "seg" and not (x and y):  # one is not rendered yet (a new draft): the clips they share stand in
             x, y = set(a.get("clip") or ()), set(b.get("clip") or ())
         if kind in ("clip", "seg"):
             s += w * (len(x & y) / len(x | y) if x | y else 0.0)
         elif x and x == y:
             s += w
-    return round(s, 3)
+    return round(s / total, 3) if total > 0 else 0.0
 
 
 def same_as_recent(project: dict, led: Ledger | None = None, n: int = SAME_WINDOW) -> dict:

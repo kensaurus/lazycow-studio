@@ -26,7 +26,9 @@ beat-synced cutting.
 ### Changed
 - **A clip stays in use while it has seconds nobody saw:** before, a clip in three reels of the last 90 days was left
   out whatever those reels showed of it; now it stays in while 3 s of it are unseen, up to 8 reels. The render leaves
-  the seconds other reels showed for last, and the sameness check compares the seconds two reels show.
+  the seconds other reels showed for last. The check for a reel too like recent ones compares the seconds two rendered
+  reels show (a new draft by its clips), and now also their mood and story shape, so the same clips re-cut in another
+  mood read as less alike.
 - "About N more reels possible" counts the unseen seconds too.
 
 ### Fixed
