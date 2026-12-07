@@ -18,9 +18,10 @@
   [data-kind="drop"] { --k: light-dark(#b3261e, #ff8070); --k-on: light-dark(#ffffff, #10130c); --k-edge: var(--k); }
   [data-kind="open"] { --k-edge: var(--ink); --k-fill: light-dark(#1d1e19, #ecebdf); --k-type: light-dark(#ffffff, #10130c); }
   [data-kind="quiet"] { --k-fill: light-dark(#4f5649, #b9b8aa); --k-type: light-dark(#ffffff, #10130c); }
-  /* The black frame is dark in both themes; the 90s windows are light in both. */
-  :is(header, .newspanel, .probpanel.dark) [data-kind] { color-scheme: dark; --ink: var(--t-fg); }
-  :is(#wz, .popwin, .w9win, .w9about, .sysmon) [data-kind] { color-scheme: light; }
+  /* The black frame, the windows' black title strips and a card that is rendering are dark in both themes; the 90s
+     windows are light in both. */
+  :is(header, .newspanel, .lb-card.planner > .pk-head, .wsbox > .dh, .rcard .ring) [data-kind] { color-scheme: dark; --ink: var(--t-fg); --mute: var(--t-dim); --edge: #8f9485; }
+  :is(#wz, #sysmon, .sysmon, .popwin, .w9win, .w9task, .w9about, .w9wait) [data-kind] { color-scheme: light; }
 
   :where([data-kind]) { position: relative; }
   .codecopy [data-kind] { position: absolute; }
@@ -34,7 +35,7 @@
   /* First strength: filled, one per area, the block inverted. */
   :is([data-kind], #_).primary:not(.linkbtn, .linkish) { background: var(--k-fill); border-color: var(--k-fill); color: var(--k-type); }
   :is([data-kind], #_).primary:hover:not(:disabled) { background: color-mix(in srgb, var(--k-fill) 86%, var(--k-type)); border-color: var(--k-edge); color: var(--k-type); }
-  :is([data-kind="ai"], [data-kind="bring"], #_).primary { border-color: var(--k-edge); }
+  :is([data-kind="ai"], [data-kind="bring"], #_).primary:not(.linkbtn, .linkish) { border-color: var(--k-edge); }
 
   /* The block. */
   :is([data-kind], #_):not([data-kind="open"], [data-kind="quiet"], .linkbtn, .linkish, .aip-link, .icon, .icon-only):has(> svg.i:first-child) { padding-left: calc(var(--k-w) + 8px); }
@@ -59,9 +60,9 @@
 
   /* Beside the picture (the editor, Review, a reel's card) nothing large is coloured: the main button is ink and only its
      small block carries the hue, so it cannot tint how the film looks. */
-  .app:not(.at-home) [data-kind], :is(.rvacts, .rcard, .verside, .lb-card, .pv-stage) [data-kind] { --k-fill: light-dark(#1d1e19, #ecebdf); --k-type: light-dark(#ffffff, #10130c); }
-  :is(.app:not(.at-home) :is([data-kind], #_), :is(.rvacts, .rcard, .verside, .lb-card, .pv-stage) :is([data-kind], #_)):not(.primary, .linkbtn, .linkish, :hover) { background: transparent; }
-  :is(.app:not(.at-home) :is([data-kind], #_), :is(.rvacts, .rcard, .verside, .lb-card, .pv-stage) :is([data-kind], #_)).primary:not([data-kind="open"], [data-kind="quiet"], [data-kind="do"]) > svg.i:first-child { background: var(--k); color: var(--k-on); border-right-color: var(--k-edge); }
+  .app:not(.at-home) [data-kind], :is(.rvacts, .rcard, .verside, .lb-card:not(.planner), .pv-stage) [data-kind] { --k-fill: light-dark(#1d1e19, #ecebdf); --k-type: light-dark(#ffffff, #10130c); }
+  :is(.app:not(.at-home) :is([data-kind], #_), :is(.rvacts, .rcard, .verside, .lb-card:not(.planner), .pv-stage) :is([data-kind], #_)):not(.primary, .linkbtn, .linkish, :hover) { background: transparent; }
+  :is(.app:not(.at-home) :is([data-kind], #_), :is(.rvacts, .rcard, .verside, .lb-card:not(.planner), .pv-stage) :is([data-kind], #_)).primary:not([data-kind="open"], [data-kind="quiet"], [data-kind="do"]) > svg.i:first-child { background: var(--k); color: var(--k-on); border-right-color: var(--k-edge); }
   .rcard .card-acts :is([data-kind], #_).go.review:not(#_) { background: var(--k-fill); color: var(--k-type); border-color: var(--k-fill); }
   .rcard .card-acts :is([data-kind], #_).go.review svg { color: inherit; }
   header #approve.primary[data-kind] { background: var(--k-fill); color: var(--k-type); border-color: var(--k-fill) !important; }

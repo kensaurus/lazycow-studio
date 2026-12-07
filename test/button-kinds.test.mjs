@@ -77,7 +77,7 @@ const dark = html.slice(html.indexOf(':root[data-theme="dark"] {'));
 const darkToken = (name) => new RegExp(`--${name}: (#[0-9a-f]{6})`).exec(dark)[1];
 const SAME = ["sky", "larch", "meadow", "ember", "fire", "vx-reel", "vx-explainer", "vx-walk", "vx-long", "vx-vlog", "vx-photo"];
 
-for (const [i, theme, pages] of [[0, "light", ["#faf8f1", "#fdfcf7", "#f3f1e8"]], [1, "dark", ["#13140f", "#1a1c16", "#22251d"]]]) {
+for (const [i, theme, pages] of [[0, "light", ["#faf8f1", "#fdfcf7", "#f3f1e8"]], [1, "dark", ["#13140f", "#1a1c16", "#22251d", "#1d1e19", "#262820"]]]) {
   test(`${theme}: each kind is readable, and no two look alike`, () => {
     for (const k of DOING) {
       const solid = pair(k, "k")[i], edge = (pair(k, "k-edge") || pair(k, "k"))[i];
