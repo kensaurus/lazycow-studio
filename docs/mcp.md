@@ -39,6 +39,7 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `cancel_job` | Stop a render or remix | yes, on this computer |
 | `list_posts` | The posting log | no |
 | `plan_post` | Add a "post this then" reminder (posts nothing) | yes, on this computer |
+| `move_post` | Move a booking to another time (a Short scheduled on YouTube moves there too) | yes, and on YouTube |
 | `stop_bookings` | Stop every booking from a day on (a dry run unless `confirm`; `done` for by-hand ones) | yes, on the networks |
 | `list_accounts` | Networks on or off, account names, which ones are connected. Never passwords, tokens or keys | no |
 | `check_connections` | Before posting: each sign-in still works, carries every permission the studio uses, Chrome is linked, and the latest failed post per network, each with its fix. Read-only | no |
@@ -211,6 +212,6 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 54 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 55 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).

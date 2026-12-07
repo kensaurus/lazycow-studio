@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 54 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 55 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -72,6 +72,7 @@ function fakeStudio() {
     "POST /api/job/cancel": (q, b) => job(b.slug, "cancelled"),
     "GET /api/posts": () => [{ id: 1, slug: "fire-1107", network: "bluesky", status: "posted", at: "2026-11-10T19:00", url: "https://bsky.app/x" }],
     "POST /api/posts/plan": () => ({ id: 42 }),
+    "POST /api/posts/move": () => [{ id: 7, slug: "fire-1107", network: "youtube", status: "scheduled", at: "2026-11-21T19:00+09:00" }],
     "POST /api/posts/stop": (q, b) => (b.done ? { stopped: b.done.map((id) => ({ id, status: "dropped" })) }
       : b.dryRun === false ? { job: { slug: "posts-stop", status: "running" } }
       : { from: b.from, rows: [{ id: 7, network: "bluesky", how: "drop" }, { id: 8, network: "youtube", how: "youtube" }] }),
@@ -190,6 +191,7 @@ const CASES = {
   list_posts: [{ network: "bluesky" }, "GET /api/posts"],
   plan_post: [{ slug: "fire-1107", network: "bluesky", at: "2026-11-20T19:00+09:00" }, "POST /api/posts/plan"],
   stop_bookings: [{ from: "2026-11-30" }, "POST /api/posts/stop"],
+  move_post: [{ id: 7, at: "2026-11-21T19:00+09:00" }, "POST /api/posts/move"],
   list_accounts: [{}, "GET /api/connections"],
   check_connections: [{}, "GET /api/connections/check"],
   publish_reel: [{ slug: "fire-1107", network: "bluesky" }, "POST /api/publish"],

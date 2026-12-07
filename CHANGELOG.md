@@ -2,11 +2,33 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
-## Unreleased
+## 0.38.0 (2026-12-07)
 
 ### Added
+- **Move a booked YouTube Short:** dragging a Short that YouTube itself holds scheduled moves it on YouTube too
+  (`POST /api/posts/move`, new MCP tool `move_post`, 55 tools).
 - **Bug-report button (optional):** set `MUSHI_PROJECT_ID` and `MUSHI_API_KEY` in `.env` and the studio page gets a Mushi
   Mushi report button (screenshot, console log, page state go to your own Mushi Mushi app). Off when either is empty.
+
+### Changed
+- **Plan posts spreads each network's weekly posts over the week** instead of filling the first days: by each weekday
+  at most its share of the week's posts, so a network set to five a week no longer goes quiet from Thursday.
+- **Plan posts skips reels longer than a network takes** (its `maxSec` in channels.json, e.g. 30 s on Google Business
+  Profile) instead of choosing them and refusing them every day.
+- **Connection check:** photo Stories are checked as Instagram, missing Facebook permissions show as one line per
+  kind, a failure is not repeated under the last post, and each network's findings sit under one header.
+- **Numbers read in your Chrome** skip posts made on a network's previous account (they are not on the page of the
+  account signed in now).
+
+### Fixed
+- **Pinterest scheduling** read the date box's order from its placeholder (MM/DD) while the box took DD/MM; the order
+  now comes from the date the box already holds.
+- **Pages that fail to load say so:** Footage, Posting, Home and Reels show "Couldn't load" with Try again on a server
+  error; Home says what the studio answered; Accounts and the Reels tab count stop showing a loading mark; Posting still
+  shows booked posts when only YouTube or the overview fail.
+
+### Security
+- `ws` 8.23.0 (was 8.21.0), `cross-spawn` 7.1.2 and `terser` 5.51.4.
 
 ## 0.37.0 (2026-12-02)
 

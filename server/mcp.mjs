@@ -717,6 +717,26 @@ const TOOLS = [
     },
   },
   {
+    name: "move_post",
+    title: "Move a post",
+    description: "Move one booking to another time: a post the studio sends itself, a reminder, or a Short scheduled on YouTube (moved on YouTube first, then in the log). Other posts booked on a network are refused: move them there. At least 15 minutes ahead. Get ids from list_posts.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "integer", minimum: 1, description: "The post's id (list_posts)." },
+        at: { type: "string", pattern: TIME, description: "The new time: YYYY-MM-DDTHH:MM, optionally with +HH:MM." },
+      },
+      required: ["id", "at"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Move a post", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    async run(a) {
+      const r = await studio("POST", "/api/posts/move", { id: a.id, at: a.at });
+      const row = Array.isArray(r) ? r.find((p) => p.id === a.id) : null;
+      return reply(`Post ${a.id}${row ? ` (${row.slug} on ${row.network})` : ""} now goes out at ${row?.at || a.at}.`, row ? scrub(row) : {});
+    },
+  },
+  {
     name: "list_accounts",
     title: "List accounts",
     description: "Which networks are switched on for this project and under which account name, which networks the studio can post to by itself and whether each is connected, and the YouTube connection. Never returns passwords, tokens or keys.",

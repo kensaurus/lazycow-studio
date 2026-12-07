@@ -3155,7 +3155,8 @@ paths:
   /api/posts/move:
     post:
       summary: Move a post the studio sends itself (queued) or a reminder (planned) to another time
-      description: One post per network per day; at least 15 minutes ahead. A post booked on a network is refused (move it there).
+      description: One post per network per day; at least 15 minutes ahead. A Short scheduled on YouTube is moved on YouTube first
+        (its publish time), then in the log. Any other post booked on a network is refused (move it there).
       requestBody:
         required: true
         content:

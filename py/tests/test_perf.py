@@ -1158,3 +1158,21 @@ def test_best_times_names_a_time_only_when_enough_posts_back_it():
     best = learn.best_times(data=d)
     assert best["best"].get("hour") == "06-09" and "06-09" in best["sentence"]
     assert learn.best_times(data={"units": [], "byPost": {}, "networks": {}, "tooNew": 0})["sentence"].startswith("No measured posts yet")
+
+
+def test_posts_on_the_previous_account_are_not_looked_for(monkeypatch):
+    """7 Dec 2026: TikTok posts made on the deleted account were looked for on the new account's page every hour."""
+    from studio import perf
+
+    now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+    day = lambda d: (now - timedelta(days=d)).isoformat()  # noqa: E731
+    posts = [{"id": 1, "slug": "old", "network": "tiktok", "status": "posted", "at": day(16)},
+             {"id": 2, "slug": "new", "network": "tiktok", "status": "posted", "at": day(6)},
+             {"id": 3, "slug": "x1", "network": "x", "status": "posted", "at": day(16)}]
+    monkeypatch.setattr(perf, "_now", lambda: now)
+    monkeypatch.setattr(perf, "_posts", lambda: posts)
+    monkeypatch.setattr(perf, "readings", lambda: [])
+    monkeypatch.setattr(perf, "collected", lambda p: False)
+    monkeypatch.setattr(perf, "account_since", lambda ps, saved=None: {"tiktok": now - timedelta(days=13)})
+    got = {n["post_id"] for n in perf.needs()["needsNumbers"]}
+    assert got == {2, 3}, "the TikTok post before the account change is skipped; other networks are not touched"

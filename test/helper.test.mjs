@@ -429,6 +429,18 @@ test("pinterest: date in the field's own order, time 12 h or 24 h as shown", () 
   assert.deepEqual(pinterestLabels(p, "MM/DD/YYYY", "1:30 AM"), { date: "11/05/2026", time: "9:00 PM" });
 });
 
+// 6 Dec 2026: the placeholder said MM/DD/YYYY, the box took DD/MM, and a 14 Dec booking was refused as 07/12/2026.
+test("pinterest: the date box's order is read from the near date it already holds", async () => {
+  const { pinterestDateOrder } = await import("../server/helper.mjs");
+  const today = { year: 2026, month: 12, day: 6 };
+  assert.equal(pinterestDateOrder("07/12/2026", today), "DD/MM/YYYY");
+  assert.equal(pinterestDateOrder("12/07/2026", today), "MM/DD/YYYY");
+  assert.equal(pinterestDateOrder("2026-12-07", today), "YYYY-MM-DD");
+  assert.equal(pinterestDateOrder("01/01/2027", { year: 2026, month: 12, day: 31 }), null, "day and month alike: the placeholder decides");
+  assert.equal(pinterestDateOrder("", today), null);
+  assert.equal(pinterestLabels({ year: 2026, month: 12, day: 14, hour: 21, minute: 0, hour12: 9, ampm: "pm" }, pinterestDateOrder("07/12/2026", today), "08:00 PM").date, "14/12/2026");
+});
+
 test("TikTok several a day (owner, 25 Nov): up to N posts a day at its listed hours, no reel twice, headlines and themes kept apart", () => {
   const themes = ["field", "fire", "aerial", "night", "autumn", "office", "pov", "warm", "loud"];
   const many = themes.flatMap((t) => [1, 2, 3].map((i) => ({ slug: `${t}-11${i}0`, headline: `${t} line ${i}`, networks: ["tiktok"], score: i })));

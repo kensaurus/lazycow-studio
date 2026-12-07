@@ -220,7 +220,7 @@ function calHtml(list, repeats) {
     if (!out) inMonth += ps.length;
     const cls = ["cday", d === today ? "today" : "", d < today ? "past" : "", out ? "out" : "", wd === 5 ? "sat" : "", wd === 6 || hol ? "sun" : ""].filter(Boolean).join(" ");
     return `<div class="${cls}" data-day="${d}"><div class="cnum"><span class="dn">${dt.getUTCDate()}</span>${hol ? `<span class="hol" title="${esc(holName(hol))}">${esc(holName(hol))}</span>` : ""}${ps.length ? `<b>${ps.length}</b>` : ""}</div>
-      ${calThumbs(ps)}${dayLine(ps)}<div class="cchips">${ps.map((p) => `<button class="cchip st-${esc(p.raw || p.status)} ty-${postType(p)}${repeats.has(p.id) ? " rep" : ""}${tcTestHour(p) ? " tc-testc" : ""}" data-net="${esc(p.slug)}" data-ch="${esc(p.network)}" data-pid="${p.id}" draggable="${MOVABLE.includes(p.raw || p.status)}"
+      ${calThumbs(ps)}${dayLine(ps)}<div class="cchips">${ps.map((p) => `<button class="cchip st-${esc(p.raw || p.status)} ty-${postType(p)}${repeats.has(p.id) ? " rep" : ""}${tcTestHour(p) ? " tc-testc" : ""}" data-net="${esc(p.slug)}" data-ch="${esc(p.network)}" data-pid="${p.id}" draggable="${canMove(p)}"
         title="${esc(`${NET_NAME[p.network] || p.network} · ${whenText(p.at)} · ${tr(`vx.one.${postType(p)}`)} · ${reelName(p.slug)}${tcTestHour(p) ? ` · ${tr("tc.testwhy", { h: tcTestHour(p) })}` : ""}`)}" aria-label="${esc(`${NET_NAME[p.network] || p.network} ${whenText(p.at)} ${reelName(p.slug)}`)}">${netLogo(chOf(p.network), "sm")}</button>`).join("")}</div></div>`;
   }).join("");
   const title = first.toLocaleDateString(L, { year: "numeric", month: "long", timeZone: "UTC" });
@@ -238,8 +238,11 @@ document.addEventListener("click", (e) => {
   renderHome(true);
 });
 /* Drag a dashed (studio-sent) or amber (reminder) square to another day: same time of day, one post per network a
-   day. Squares booked on a network do not move here (the network holds them). */
+   day. Squares booked on a network do not move here (the network holds them), except a Short scheduled on YouTube: the
+   studio moves it on YouTube too. */
 const MOVABLE = ["queued", "planned"];
+const canMove = (p) => { const r = postsLog.find((x) => x.id === p.id) || p;
+  return MOVABLE.includes(r.status) || (r.network === "youtube" && r.status === "scheduled" && !!r.remote_id); };
 let calDrag = null;
 document.addEventListener("dragstart", (e) => {
   const c = e.target.closest?.(".cchip[data-pid]"); if (!c) return;
