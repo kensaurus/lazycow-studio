@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 57 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 59 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -127,6 +127,8 @@ function fakeStudio() {
     "GET /api/visits/reels": () => ({ source: "plausible", days: 30, total: 10, reels: [{ slug: "fire-1", visits: 10, keyEvents: 0, networks: { youtube: 9, bluesky: 1 } }], none: ["lake-2"], other: [], byNetwork: true, sentence: "10 visits in 30 days came from 1 reel." }),
     "GET /api/perf/times": () => ({ network: "youtube", zone: "Asia/Tokyo", measured: 20, need: 8, days: [], hours: [{ level: "18-20", sentence: "posting at 18-20: about 1.4x" }], best: { hour: "18-20" }, sentence: "posting at 18-20: about 1.4x." }),
     "GET /api/plan-check": () => ({ slug: "r1", level: "warn", verdict: "look", parts: [{ id: "reading", verdict: "look", says: "1 line too fast to read.", items: [{ says: "10 characters in 2.0 s" }] }] }),
+    "GET /api/words": () => ({ approved: { hook: 4, line: 9 }, suggested: 2, reels: 30, wordSets: 28, topHook: null, depth: [{ topic: "view", hooks: 2, lines: 2, uses: 30, perLine: 7.5, thin: true }] }),
+    "POST /api/words": () => ({ suggested: [{ ja: "焼きたてのパン。", en: "Fresh bread." }], dropped: [], topic: "view" }),
     "POST /api/words/check": () => ({ level: "warn", count: 1, items: [{ text: "Nestled in the hills", tells: [{ id: "en-travel-cliche", group: "sales", found: "nestled", why: "w", fix: "Name what only this place has." }] }] }),
     "GET /api/comments": () => ({ counts: { open: 1, questions: 1 }, networks: { youtube: { ok: true, count: 1 } }, items: [{ id: "youtube:1", network: "youtube", author: "A", text: "Is there Wi-Fi?", kind: "question", topics: ["work"], state: "open", draft: { text: "Fibre, 100 Mbps." } }] }),
     "POST /api/comments/check": () => ({ counts: { open: 1, questions: 1 }, networks: { youtube: { ok: true, count: 1 } }, items: [{ id: "youtube:1", network: "youtube", author: "A", text: "Is there Wi-Fi?", kind: "question", topics: ["work"], state: "open", draft: { text: "Fibre, 100 Mbps." } }] }),
@@ -211,6 +213,8 @@ const CASES = {
   youtube_channel: [{}, "GET /api/perf/channel"],
   list_comments: [{ state: "open" }, "GET /api/comments"],
   check_words: [{ texts: ["Nestled in the hills"] }, "POST /api/words/check"],
+  word_bank: [{}, "GET /api/words"],
+  suggest_lines: [{ n: 4, topic: "bread" }, "POST /api/words"],
   check_plan: [{ slug: "r1" }, "GET /api/plan-check"],
   best_times: [{ network: "youtube" }, "GET /api/perf/times"],
   visits_by_reel: [{ days: 30 }, "GET /api/visits/reels"],

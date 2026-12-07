@@ -52,9 +52,10 @@ test("every headline the reel can open on reads the same rule", () => {
 test("Site walk is a cut on Make reels, in the API, the MCP tool and the Review card", () => {
   assert.match(read("server/ui/js/03-loop-reels.js"), /name="autoCut" value="walk"/);
   // One take (29 Nov 2026) is a cut beside it: two held shots of about 12 s.
-  assert.match(read("server/review.mjs"), /cut: \["long", "walk", "take"\]\.includes\(b\.cut\) \? b\.cut : "short"/);
-  assert.match(read("server/mcp.mjs"), /cut: \{ type: "string", enum: \["short", "long", "walk", "take"\]/);
-  assert.match(read("docs/openapi.yaml"), /cut: \{ type: string, enum: \[short, long, walk, take\]/);
+  // auto (7 Dec 2026, py/studio/premise.py): each reel draws its cut.
+  assert.match(read("server/review.mjs"), /cut: \["long", "walk", "take", "auto"\]\.includes\(b\.cut\) \? b\.cut : "short"/);
+  assert.match(read("server/mcp.mjs"), /cut: \{ type: "string", enum: \["short", "long", "walk", "take", "auto"\]/);
+  assert.match(read("docs/openapi.yaml"), /cut: \{ type: string, enum: \[short, long, walk, take, auto\]/);
   for (const key of ["make.cuttake", "make.cuttakehint"]) assert.equal(read("server/ui/js/01-i18n.js").split(`"${key}":`).length - 1, 2, `${key} in English and Japanese`);
   assert.deepEqual(JSON.parse(read("shared/spec.json")).variants["one-take"].targetSec, [20, 30]);
   assert.match(read("server/ui/js/09-ideas-words.js"), /tr\(cutKey\(r\.variant\)\)/, "the Review card names the reel's cut");

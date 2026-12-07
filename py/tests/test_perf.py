@@ -959,6 +959,8 @@ def test_autopilot_keeps_who_made_each_reel_and_why(monkeypatch, tmp_path):
     monkeypatch.setattr(assemble, "THEMES", {"autumn": {"title": "t", "style": "column"}})
     monkeypatch.setattr(assemble, "assemble", lambda theme, slug, **kw: {"slug": slug, "seed": 7, "shots": [{"src": "a.mp4", "sec": 2}], "made_by": "assembler"})
     monkeypatch.setattr(learn, "comparable", lambda *a, **k: synthetic(40, lift=3.0))
+    # an explore turn every time: which turn a seed lands on moves whenever the look list changes (7 Dec: print left out)
+    monkeypatch.setattr(learn, "explore_share", lambda *a, **k: 1.0)
     a = service._autopilot(["autumn"], None, False, vary=True, learned=True, by="auto")[0]
     p = projects.load(a["slug"])
     assert p["made"]["by"] == "auto" and p["made"]["at"] and p["made"]["steer"]["mode"] in ("learned", "explore")
@@ -1007,6 +1009,7 @@ def test_a_reel_made_from_a_lesson_shows_why_on_the_overview_and_is_logged(monke
     monkeypatch.setattr(assemble, "THEMES", {"autumn": {"title": "t", "style": "column"}})
     monkeypatch.setattr(assemble, "assemble", lambda theme, slug, **kw: {"slug": slug, "seed": 7, "shots": [{"src": "a.mp4", "sec": 2}], "made_by": "assembler"})
     monkeypatch.setattr(learn, "comparable", lambda *a, **k: synthetic(40, lift=3.0))
+    monkeypatch.setattr(learn, "explore_share", lambda *a, **k: 1.0)  # an explore turn every time (see above)
     slug = service._autopilot(["autumn"], None, False, vary=True, learned=True, by="auto")[0]["slug"]
     view = service._made_view(projects.load(slug)["made"])
     assert view["by"] == "auto" and view["mode"] in ("learned", "explore") and view["why"] and view["whyJa"]

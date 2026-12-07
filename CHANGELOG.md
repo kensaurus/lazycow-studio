@@ -2,9 +2,49 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
-## Unreleased
+## 0.41.0 (2026-12-07)
+
+Reels of different kinds, not one reel in different colours. Until now every reel was the same kind: a music track over
+everything, a headline, two or three captions replacing each other and the end card, mostly with no format. The look,
+type and colours varied, and viewers still saw one pattern. Now each reel also draws what kind of reel it is, the kinds
+seen least lately first, and the studio checks that its footage can carry it.
+
+### Added
+- **The kind of reel:** four parts, each drawn per reel against the last 20 reels made, this batch's own reels
+  included (a part used often there is drawn less, and so is one the footage tried and could not carry). The cut is
+  drawn first, then the format and text among what that cut allows:
+  - format: none, countdown, a day from morning to night (timeline), POV or field report (the recipes that work on
+    any footage; myth, quiz, route, altitude and packing stay with the themes that carry them);
+  - cut: the short loop, the site walk or one take;
+  - sound: `music`, `ambient` (the clips' own sound only) or `under` (the clips' own sound with the track quiet under
+    it, at 0.35);
+  - text: `captions`, `single` (the headline held over the whole reel), `stack` (the lines stay and build a list) or
+    `topline` (one plain line at the top in a white box, like a phone's text tool).
+  The parts agree with each other (a long cut keeps calm words: captions, one held line or the top line; a countdown
+  or POV keeps its captions, and so does the long explainer). After the reel is made, the studio checks what its footage
+  can carry: a day needs shots from three times of day, a field report one capture day, a countdown two lines, and the
+  clips' own sound needs 60 % of the reel on clips that have sound. A part that fails goes back to the plain one, and
+  the reel is made and checked again. `made.premise` keeps what was drawn, in words, and
+  why a part fell back; Review shows it under Kind of reel.
+- `POST /api/autopilot` takes `format`, `sound` and `text` (each `auto` or a value; an unknown value is a 400) and
+  `cut: "auto"`. The MCP tool `make_reels` takes the same: format, sound and text are `auto` by default, the cut is
+  `short` (a named `recipe` still wins). The daily drafts draw all four. Make reels › More has **Mix the kind of reel** (on by default) and a **Mixed** cut.
+- Health › Footage says how many kinds of reel the last 20 were, the effective number, and the share of plain ones.
+- **Word bank depth:** `GET /api/words` returns `depth`: per topic, the approved headlines and lines and how often each
+  was used, the thin or worn topics first. Words shows the five thinnest, and Suggest lines aims at them when no topic
+  is given. New MCP tools: `word_bank` (read) and `suggest_lines` (saves suggested lines only; a person approves each).
 
 ### Changed
+- **A line goes only over a picture it suits.** When no approved line suits the shots under a caption, that caption is
+  left out and the one before it stays up, instead of a line that does not match the picture. This applies to new
+  reels and to Reword; `words.leftOut` counts the places left empty, and Review says so.
+  Lines about the dark, a view "as far as you can see" and "no lamps outside" now ask more of the picture.
+- The novelty check counts the kind of reel: two reels of the same kind read as more alike, and a third of the same
+  kind in a row is drawn again.
+- Words that stay on screen (one held line, the stack, the top line) get no photo-print insert, which sat under them.
+- The `print` look (each shot set on a background like a photo print) is chosen by hand only; automatic draws leave it
+  out, as Instagram shows reels with borders less often.
+- A reel's AI review is redone when a render changes its words, not only when the review had findings.
 - **Buttons show what they do:** each action button leads with a block in the colour of its kind (save, make, send, AI,
   bring in, delete), with its own icon and one short move when pressed. Buttons that only open a page have an arrow and
   no block. Beside the picture only the small block is coloured. Labels, keys and order are the same

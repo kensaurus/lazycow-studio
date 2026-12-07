@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.40.0",
+  "version": "0.41.0",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -196,6 +196,14 @@
     {
       "name": "check_words",
       "description": "Read texts (on-screen lines, post captions, a reply) for the signs of generated copy: brochure phrases (\"hidden gem\", 特別なひととき), inflated words (\"delve\", 唯一無二), set-ups instead of facts (\"not just X, it's Y\", だけでなく…も), chat leftovers and punctuation habits, plus the project's own list. Each sign comes with why and what a person would write instead. Under the project's level (warn, strict or off; Settings › Words). Read-only: it changes nothing."
+    },
+    {
+      "name": "word_bank",
+      "description": "Read the word bank the reels draw their on-screen words from: how many headlines and lines are approved, how many AI suggestions wait for a person, how repetitive the reels are (word sets, the most used headline), and per topic how many approved lines it has and how often each was used, the thin or worn topics first. Reels repeat themselves where a topic is thin: add lines there (suggest_lines, or a person on the Words page). Read-only."
+    },
+    {
+      "name": "suggest_lines",
+      "description": "Ask the studio's line-writer (OpenRouter or the project's own model, inside the AI limits; a few cents) for new on-screen lines written only from the project's approved copy. Each is checked (numbers must be in the approved copy, the fact guard, already in the bank, machine-written signs) and saved as suggested: no reel uses it until a person approves it on the Words page. Without a topic it aims at the thin or worn topics (word_bank). Returns what was kept and what was dropped, with why."
     },
     {
       "name": "check_plan",

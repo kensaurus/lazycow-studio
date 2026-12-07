@@ -175,7 +175,9 @@ def test_facts_are_numbers_with_their_unit_whatever_the_words():
 
 def test_sameness_is_one_for_the_same_reel_and_zero_for_nothing_shared():
     a = {**reel("s1", ["a.mp4", "b.mp4"], hook="山で働く。", music="t1", look="punch"), "theme": "office", "style": "column"}
-    b = {**reel("s2", ["c.mp4", "d.mp4"], hook="標高1,444mで働く？", music="t2", look="plain"), "theme": "night", "style": "stack"}
+    # another kind of reel too (studio.premise: a countdown against the plain loop), so nothing is shared but the shot count
+    b = {**reel("s2", ["c.mp4", "d.mp4"], hook="標高1,444mで働く？", music="t2", look="plain"), "theme": "night", "style": "stack",
+         "recipe": "countdown"}
     w = 1 - novelty.SAME_PARTS["mood"] - novelty.SAME_PARTS["arc"]  # neither has a mood or story shape: those parts sit out
     count = novelty.SAME_PARTS["count"] / w  # both are two-shot reels: built alike, the one part they share
     assert novelty.sameness(novelty.uses(a), novelty.uses(a)) == pytest.approx(1.0)
@@ -204,7 +206,8 @@ def test_the_gate_flags_a_reel_like_the_ones_booked_around_now():
     bookings = [booking(f"o{i}", (NOW + timedelta(days=i)).isoformat()) for i in range(3)]
     led = novelty.ledger(projects=old, bookings=bookings, now=NOW)
     twin = {**reel("new", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"}
-    other = {**reel("new2", ["x.mp4", "y.mp4"], hook="標高1,444mで働く？", music="t9"), "theme": "night"}
+    # another kind of reel too: a plain reel after three plain ones is three of a kind in a row (studio.premise)
+    other = {**reel("new2", ["x.mp4", "y.mp4"], hook="標高1,444mで働く？", music="t9"), "theme": "night", "textMode": "single"}
     same = novelty.same_as_recent(twin, led)
     assert same["too"] and same["max"] > novelty.SAME_MAX and same["against"] == 3
     assert not novelty.same_as_recent(other, led)["too"]
@@ -242,7 +245,7 @@ def test_pick_diverse_takes_the_different_reel_before_a_twin():
     led = novelty.ledger(projects=[], bookings=[], now=NOW)
     a = {**reel("a", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"}
     twin = {**reel("twin", ["a.mp4", "b.mp4"], music="t1"), "theme": "office"}
-    other = {**reel("other", ["x.mp4", "y.mp4"], hook="標高1,444mで働く？", music="t9", look="punch"), "theme": "night"}
+    other = {**reel("other", ["x.mp4", "y.mp4"], hook="標高1,444mで働く？", music="t9", look="punch"), "theme": "night", "recipe": "pov"}
     picked = novelty.pick_diverse([a, twin, other], 2, led=led)
     # only their shot count (two each) is alike
     assert [p["slug"] for p in picked][1] == "other" and picked[1]["sameness"] == pytest.approx(novelty.SAME_PARTS["count"] / (1 - novelty.SAME_PARTS["mood"] - novelty.SAME_PARTS["arc"]), abs=1e-3)
@@ -453,3 +456,21 @@ def test_a_new_draft_against_a_rendered_twin_still_reads_as_the_same(monkeypatch
     monkeypatch.setattr(novelty, "rendered_windows", lambda slug: [("a.mp4", 1.0, 3.0)] if slug == "s1" else [])
     draft = {**a, "slug": "s2"}
     assert novelty.sameness(novelty.uses(draft), novelty.uses(a)) == pytest.approx(1.0)
+
+
+def test_two_reels_of_the_same_kind_share_their_premise_and_three_in_a_row_are_drawn_again():
+    """7 Dec 2026 (studio.premise): the kind of reel is the largest single part of the sameness, and a reel of the same
+    kind as each of the two reels nearest now is too alike, however different its clips and words."""
+    a = {**reel("p1", ["a.mp4"], hook="朝のコーヒー。", music="t1"), "theme": "cafe"}
+    b = {**reel("p2", ["b.mp4"], hook="窓ぎわの席？", music="t2"), "theme": "room"}
+    c = {**b, "slug": "p3", "recipe": "timeline"}
+    w = 1 - novelty.SAME_PARTS["mood"] - novelty.SAME_PARTS["arc"]
+    shared = (novelty.SAME_PARTS["premise"] + novelty.SAME_PARTS["count"] + novelty.SAME_PARTS["look"]) / w  # both plain pictures too
+    assert novelty.uses(a)["premise"] == ["none/short/music/captions"]
+    assert novelty.sameness(novelty.uses(a), novelty.uses(b)) == pytest.approx(shared, abs=1e-3)
+    assert novelty.sameness(novelty.uses(a), novelty.uses(c)) == pytest.approx((novelty.SAME_PARTS["count"] + novelty.SAME_PARTS["look"]) / w, abs=1e-3)
+    led = novelty.ledger(projects=[a, b], bookings=[booking("p1", NOW.isoformat()), booking("p2", NOW.isoformat())], now=NOW)
+    new = {**reel("p9", ["z.mp4"], hook="夜の灯り。", music="t9"), "theme": "night"}
+    assert novelty.same_as_recent(new, led)["too"] is True and novelty.same_as_recent(new, led)["run"] is True
+    other = {**new, "textMode": "single"}
+    assert not novelty.same_as_recent(other, led).get("run")

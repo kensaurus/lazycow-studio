@@ -215,6 +215,13 @@ def _made_view(made, reel: dict | None = None) -> dict | None:
         return {"cut": cut} if cut else None
     steer = made.get("steer") if isinstance(made.get("steer"), dict) else {}
     out = {"by": made.get("by"), "at": made.get("at"), "mode": steer.get("mode"), "why": steer.get("why"), "whyJa": steer.get("whyJa")}
+    kind = made.get("premise") if isinstance(made.get("premise"), dict) else None
+    if kind:  # what kind of reel it was drawn as (studio.premise), and any part its footage could not carry
+        out["kind"] = {"words": kind.get("words"), "wordsJa": kind.get("wordsJa"),
+                       "fellBack": [str(f).split(":", 1)[0] for f in kind.get("fellBack") or []], "fellBackWhy": kind.get("fellBack") or []}
+    left = (reel.get("words") or {}).get("leftOut") if isinstance(reel.get("words"), dict) else None
+    if left:  # line places left empty: no approved line suited the shots under them (studio.wording.draw)
+        out["leftOut"] = left
     return {**out, "cut": cut} if cut else out
 
 
@@ -367,7 +374,9 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
 
     project["style"] = rng.choice([s for s in TEXT_STYLES if s != theme_style])
     project["sfx"] = rng.random() < 0.75
-    looks = [k for k in LOOKS if (night or k != "ember") and k != "mirror"]  # mirror folds people in two: chosen by hand, for landscapes
+    # mirror folds people in two: chosen by hand, for landscapes. print (the photo dump) sets each shot as a print on a
+    # background, a border, and Instagram shows reels "with borders" less often (Help Center, read 7 Dec 2026): by hand only.
+    looks = [k for k in LOOKS if (night or k != "ember") and k not in ("mirror", "print")]
     # Any look or the plain picture, the ones seen least around now more often (studio.novelty: 0.6 x ln(1 + exposure),
     # one Gumbel draw at tau 0.35): a uniform choice let a look run three reels in a row.
     from studio import novelty
@@ -409,8 +418,15 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
 CUTS = {"short": None, "long": "b-explainer", "walk": "site-walk", "take": "one-take"}
 
 
+def drop_draft(slug: str) -> None:
+    """Remove the project file a first attempt saved when making the reel again then failed: it was never rendered."""
+    from studio import projects
+
+    (projects.DIR / f"{slug}.json").unlink(missing_ok=True)
+
+
 def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "short", vary: bool = False, learned: bool = False,
-               by: str = "person", preset: dict | None = None, shape: dict | None = None) -> list[dict]:
+               by: str = "person", preset: dict | None = None, shape: dict | None = None, kind: dict | None = None) -> list[dict]:
     """Propose one reel per theme from the newest footage. Rendering is queued by the server.
     cut "long" makes the 40-60 s explainer for LinkedIn and Facebook instead of the short loop; cut "walk" the 25-40 s
     site walk (few long, calm shots, like a camera time-lapse: assemble.walk_theme);
@@ -422,7 +438,10 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     30 Nov 2026: a run by "auto" never uses a clip over the cap (assemble strict_cap); a theme whose footage is worn out
     is skipped and returned as {"theme", "skipped": why} (no slug), so review.mjs autoDrafts can record why.
     shape (7 Dec 2026, studio.arcs): {"mood", "arc", "treatments"} asked for every short reel of the run; a mood or arc
-    left out is drawn, treatments False keeps every shot plain."""
+    left out is drawn, treatments False keeps every shot plain.
+    kind (7 Dec 2026, studio.premise): {"format", "sound", "text"}, each "auto" (drawn against what was seen around
+    now), a value, or left out (the plain one); cut "auto" draws the cut too. Each reel keeps made.premise: what was
+    drawn, in words, and any part its footage could not carry (set back to the plain one)."""
     import random
     from datetime import date, datetime, timedelta
 
@@ -431,7 +450,8 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     from studio.projects import load, save
     from studio.staging import RECIPES
 
-    cut = cut if cut in CUTS else "short"
+    cut = cut if cut in CUTS or cut == "auto" else "short"
+    from studio import premise as pm
     since = since or (date.today() - timedelta(days=60)).isoformat()
     made = []
     if not THEMES:
@@ -444,35 +464,73 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
         if key not in THEMES:
             continue
         cut = genres.cut_for(key, asked_cut)  # a genre preset's theme (BL-195): one take is made as one take
-        base = f"{key}-{date.today().strftime('%m%d')}" + {"long": "-long", "walk": "-walk", "take": "-take"}.get(cut, "")
+        base = f"{key}-{date.today().strftime('%m%d')}" + {"long": "-long", "walk": "-walk", "take": "-take"}.get(cut, "")  # "auto": no suffix
         slug, n = base, 2
         while load(slug):
             slug, n = f"{base}-{n}", n + 1
         # A preset's recipe, else the theme's genre recipe (BL-195 presets use BL-183's myth and quiz), picks and times the reel.
         asked_recipe = (preset or {}).get("recipe") or genres.defaults(key).get("recipe")
+        own_recipe = asked_recipe if asked_recipe in RECIPES else THEMES[key].get("recipe") if THEMES[key].get("recipe") in RECIPES else None
+        kind_asked = {**{k: (kind or {}).get(k) for k in ("format", "sound", "text")}, "cut": cut}  # a named cut stands, and the other parts are drawn to suit it
+
+        def draw_kind() -> dict:
+            from studio.projects import all_projects
+
+            return pm.draw(random.Random(), pm.recent(all_projects(), skip=slug), kind_asked, own_recipe)  # this batch's reels count too
+
+        def made_with(p: dict) -> dict:
+            recipe = asked_recipe if asked_recipe in RECIPES else (p["format"] if p["format"] in RECIPES and not own_recipe else None)
+            return assemble(THEMES[key], slug, allow_faces=faces, since=since, variant=CUTS[p["cut"]],
+                            recipe=recipe,  # a preset's recipe (or the drawn format) picks and times the reel too
+                            strict_cap=by == "auto", mood=(shape or {}).get("mood"), arc=(shape or {}).get("arc"),
+                            treatments=(shape or {}).get("treatments", True) is not False,
+                            sound=p["sound"] if p["sound"] != "music" else None, text=p["text"] if p["text"] != "captions" else None)
 
         def build() -> dict:
-            project = assemble(THEMES[key], slug, allow_faces=faces, since=since, variant=CUTS[cut],
-                               recipe=asked_recipe if asked_recipe in RECIPES else None,  # a preset's recipe picks and times the reel too
-                               strict_cap=by == "auto", mood=(shape or {}).get("mood"), arc=(shape or {}).get("arc"),
-                               treatments=(shape or {}).get("treatments", True) is not False)
-            project.update({"theme": key, "music": project.get("music") or "auto", "sfx": cut == "short" and project.get("music") != "off", "made_by": project["made_by"].replace("assembler", "autopilot")})
+            p = draw_kind()
+            fell, tried_cut = [], None
+            try:
+                project = made_with(p)
+            except RuntimeError as err:  # WornFootage too: worn long clips still leave the short loop
+                if p["cut"] not in ("walk", "take") or cut != "auto":
+                    raise
+                fell.append(f"cut: {err}")  # not enough long clips for a walk or one take: the short loop instead
+                tried_cut = p["cut"]
+                p = pm.fits({**p, "cut": "short"}, own_recipe)
+                project = made_with(p)
+            tried = {"cut": tried_cut} if tried_cut else {}
+            # What this footage could not carry goes back to the plain part, and the reel is made again, with other clips:
+            # so it is checked again too. A theme's own recipe has no plain part to go back to.
+            while bad := [b for b in pm.check(project, p) if not (own_recipe and b.startswith("format:"))]:
+                fell += bad
+                tried.update({line.split(":", 1)[0]: p[line.split(":", 1)[0]] for line in bad if line.split(":", 1)[0] in pm.PARTS})
+                p = pm.fallback(p, bad)
+                if own_recipe:
+                    p["format"] = own_recipe
+                project = made_with(p)
+            # The cut and format are the ones the reel was made with; its sound and text are read from what it became.
+            fixed = {"cut": p["cut"], "format": p["format"] if p["format"] in pm.FORMATS or p["format"] in RECIPES else "none"}
+            cut_now = fixed["cut"] if fixed["cut"] in CUTS else "short"
+            project.update({"theme": key, "music": project.get("music") or "auto", "sfx": cut_now == "short" and project.get("music") != "off", "made_by": project["made_by"].replace("assembler", "autopilot")})
             if vary:
                 night = bool({"night", "fire"} & set(THEMES[key].get("boost", {}).get("tags", [])))
                 vary_look(project, THEMES[key].get("style", "column"), random.Random(project["seed"]), THEMES[key].get("look"), night, learned)
-                if cut != "short" or project.get("music") == "off":
+                if cut_now != "short" or project.get("music") == "off":
                     project["sfx"] = False  # a long cut, a walk, one take, or a theme that plays its clips' own sound
             genres.apply_make(project, key)  # the genre's music off, look, recipe and kicker (after Vary: the genre is the point)
             if preset:
                 asked = _apply_preset(project, preset)
                 if asked:
                     project["made"] = {"steer": asked}
-            if cut in ("walk", "take") and project.get("look") not in WALK_LOOKS:
+            if cut_now in ("walk", "take") and project.get("look") not in WALK_LOOKS:
                 project["look"] = None  # Vary the look and presets draw punch, glitch or freeze too: a site walk stays calm
             if project.get("look") == "split":  # a split pair plays as filmed (studio.arcs): Vary or a preset chose it late
                 from studio.arcs import strip
 
                 strip(project)
+            used = {**pm.of(project), **fixed}  # read last: a genre can switch the music off above
+            project["premiseWhy"] = {**{k: used[k] for k in pm.PARTS}, "words": pm.words(used), "wordsJa": pm.words(used, ja=True), "drawn": p.get("drawn", []),
+                                     **({"fellBack": fell} if fell else {}), **({"tried": tried} if tried else {})}
             return project
 
         # BL-186 sameness gate (novelty.same_as_recent): a reel too like the reels booked around now is drawn again
@@ -484,21 +542,27 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
             except WornFootage as err:  # only by "auto": a slot only clips over the cap could fill
                 skipped = str(err)
                 break
-            same ={**novelty.same_as_recent(project), "tries": (best[1]["tries"] + 1) if best else 1}
-            if best is None or same["max"] + same["mean"] < best[1]["max"] + best[1]["mean"]:
+            except Exception:
+                drop_draft(slug)
+                raise
+            same = {**novelty.same_as_recent(project), "tries": (best[1]["tries"] + 1) if best else 1}
+            # One that passes the gate beats one that does not (a third of the same kind in a row fails it whatever its numbers).
+            if best is None or (same["too"], same["max"] + same["mean"]) < (best[1]["too"], best[1]["max"] + best[1]["mean"]):
                 best = (project, same)
             else:
                 best = (best[0], {**best[1], "tries": same["tries"]})
             if not same["too"]:
                 break
         if best is None:  # the first draw already needed a capped clip: no reel for this theme this time
+            drop_draft(slug)
             made.append({"theme": key, "cut": cut, "skipped": skipped})
             continue
         project, same = best
         steer = (project.get("made") or {}).get("steer") or {"mode": "theme", "why": "The theme's own look: Vary the look was off.",
                                                               "whyJa": "テーマ本来の見た目（「見た目を変える」がオフ）。"}
+        why_kind = project.pop("premiseWhy", None)
         project["made"] = {"by": "auto" if by == "auto" else "person", "at": datetime.now().astimezone().isoformat(timespec="seconds"), "steer": steer,
-                           "sameness": same}
+                           "sameness": same, **({"premise": why_kind} if why_kind else {})}
         save(project)
         novelty.forget()  # the next theme's reel is judged against this one too
         if steer.get("mode") in ("learned", "explore", "results"):
@@ -506,9 +570,26 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
 
             note_lesson("reel", slug, mode=steer.get("mode"), why=steer.get("why"), whyJa=steer.get("whyJa"), by=project["made"]["by"],
                               picks=steer.get("picks") or {})
-        made.append({"slug": slug, "theme": key, "cut": cut, "clips": len(project["shots"]), "style": project.get("style"), "sfx": project.get("sfx"),
-                     "steer": steer.get("mode")})
+        kind_made = {k: (why_kind or {}).get(k) or pm.of(project)[k] for k in pm.PARTS}
+        made.append({"slug": slug, "theme": key, "cut": kind_made["cut"], "clips": len(project["shots"]), "style": project.get("style"), "sfx": project.get("sfx"),
+                     "steer": steer.get("mode"), "premise": pm.key(kind_made)})
     return made
+
+
+def _kind_of(req: dict) -> dict:
+    """POST /api/autopilot format, sound, text (studio.premise): "auto", one of its values, or left out (the plain one).
+    An unknown name is refused, not ignored."""
+    from studio import premise as pm
+
+    out = {}
+    for part in ("format", "sound", "text"):
+        v = req.get(part)
+        if v in (None, ""):
+            continue
+        if v != "auto" and v not in pm.PARTS[part]:
+            raise ValueError(f"unknown {part} {v!r}: auto, or one of {', '.join(pm.PARTS[part])}")
+        out[part] = v
+    return out
 
 
 def _diversity(cmd: str, req: dict) -> object:
@@ -660,7 +741,11 @@ def handle(req: dict) -> object:
         # while reels were being made from the clips it counted).
         stamp = _reels_stamp()
         if req.get("fresh") or not _FOOTAGE.get("data") or _t.time() - _FOOTAGE.get("at", 0) > 600 or _FOOTAGE.get("stamp") != stamp:
-            _FOOTAGE.update(data=footage.health(), at=_t.time(), stamp=stamp)
+            from studio import premise
+            from studio.projects import all_projects
+
+            # what kinds of reel the last 20 were (studio.premise, 7 Dec 2026): the variety the look alone did not give
+            _FOOTAGE.update(data={**footage.health(), "kinds": premise.spread(all_projects())}, at=_t.time(), stamp=stamp)
         return _FOOTAGE["data"]
     if cmd == "moments":  # how much of the footage is read into moments (studio.moments)
         from studio import moments
@@ -893,9 +978,9 @@ def handle(req: dict) -> object:
 
         # learned: what the run says (Make reels' "Use what worked"); not said (MCP, API, older pages): the setting.
         learned = req.get("learned")
-        return _autopilot(req.get("themes") or [], req.get("since"), bool(req.get("faces")), req.get("cut") if req.get("cut") in CUTS else "short", bool(req.get("vary")),
+        return _autopilot(req.get("themes") or [], req.get("since"), bool(req.get("faces")), req.get("cut") if req.get("cut") in CUTS or req.get("cut") == "auto" else "short", bool(req.get("vary")),
                           steer_on() if learned is None else bool(learned), "auto" if req.get("by") == "auto" else "person",
-                          req.get("preset") if isinstance(req.get("preset"), dict) else None, _shape_of(req))
+                          req.get("preset") if isinstance(req.get("preset"), dict) else None, _shape_of(req), _kind_of(req))
     if cmd == "fit":
         keys = req.get("themes")
         return _theme_fit([str(k) for k in keys] if isinstance(keys, list) else None, bool(req.get("faces")))

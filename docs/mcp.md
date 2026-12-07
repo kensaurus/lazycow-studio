@@ -27,7 +27,7 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `pick_diverse_reels` | k reels that are fresh and unlike each other (MMR over freshness and sameness), from a review status or a list | no |
 | `list_themes` | Themes a reel can be made for (a theme made from a genre preset names its genre), and the genre presets any project can add | no |
 | `add_theme_preset` | Save a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
-| `make_reels` | One new reel per theme from the newest footage, queued to render; `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
+| `make_reels` | One new reel per theme from the newest footage, queued to render. Each reel draws what kind of reel it is (`format`, `sound`, `text`, all `auto` by default; `cut: "auto"` draws the cut too), the kinds seen least lately first, and falls back to the plain part where its footage cannot carry one. `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
 | `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
 | `remix_reel` | Re-render only a reel's sound | yes, on this computer |
 | `reel_versions` | Better cuts waiting beside their live reels (what changed, the AI review before and after, the first booking), reels a re-cut could help, and those that stay as they are; with `slug`, every version of one reel | no |
@@ -62,6 +62,8 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `list_comments` | Comments from YouTube, Bluesky and the Facebook Page, sorted into questions (by topic), praise and spam, with the reply drafted from the owner's saved answers | no (replying is a person's action in the studio) |
 | `best_times` | Which weekdays and hour bands have done best, from the project's own measured posts, on the audience's clock; names a best one only when enough posts back it; a named hour band becomes the usual posting hour in Plan posts | no |
 | `visits_by_reel` | Website visits per posted reel and network, from the project's own analytics (Umami, Plausible or GA4) reading the `utm_campaign` and `utm_source` on every posted link | no |
+| `word_bank` | How deep the word bank is: approved headlines and lines, suggestions waiting, word sets in use, and per topic the approved lines and how often each was used (thin or worn topics first) | no |
+| `suggest_lines` | New on-screen lines from the approved copy only (the project's AI line-writer, inside the AI limits), checked and saved as suggested; a person approves them on the Words page. Without a topic it aims at the thin topics | yes (suggested lines only) |
 | `check_words` | Signs that texts read as machine-written (brochure phrases, inflated words, set-ups, chat leftovers; English and Japanese), each with why and what to write instead, under the project's level | no |
 | `youtube_metadata` | The title, description, tags (fitted to YouTube's 500-character limit), language and localizations a reel would be uploaded with | no |
 | `footage_map` | Every clip placed by what it shows and grouped into themes, how often each was used, the seasons covered, and up to five suggestions of what to film next | no |
@@ -214,6 +216,6 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 57 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 59 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).

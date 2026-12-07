@@ -140,7 +140,13 @@ export type StoryProps = {
   typeKit?: string | null;
   palette?: string | null;
   motion?: string | null;
+  /** How the words sit on screen (py/studio/premise.py TEXTS): captions (the headline, then lines replacing each
+   *  other), single (the headline held, no lines), stack (lines stay and build a list), topline (one plain line at the
+   *  top, like a phone's text tool). Missing = captions. */
+  textMode?: TextMode | null;
 };
+
+export type TextMode = "captions" | "single" | "stack" | "topline";
 
 const ShotLayer: React.FC<{ shot: StoryShot; frames: number; first: boolean; look?: Look | null; index: number; len: number; last: boolean; start: number }> = ({ shot, frames, first, look, index, len, last, start }) => {
   const frame = useCurrentFrame();
@@ -500,7 +506,40 @@ const Behind: React.FC<{ shot: StoryShot; frames: number }> = ({ shot, frames })
   );
 };
 
-export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 = [], layers16x9 = [], beats, handle, bed, style = "column", look = null, recipe = null, kicker = null, loop = false, typeKit = null, palette = null, motion = null }) => {
+/**
+ * One plain line at the top, the way people type over a video on their phone: dark words in a white box with round
+ * corners, the reel's own Japanese face, the English small under it. Held from its start to its end (the whole reel
+ * but the end card, py/studio/assemble.py held_headline). textMode "topline".
+ */
+const TopLine: React.FC<{ beat: StoryBeat }> = ({ beat }) => {
+  const { width, height, fps } = useVideoConfig();
+  const frame = useCurrentFrame();
+  const { alpha, live } = headlineAlpha(beat, frame, fps, { tail: React.useContext(LoopTailCtx) });
+  const { k } = useDress();
+  if (!live) return null;
+  const NL = String.fromCharCode(10);
+  const L = storyLayout(width, height, beat.ja.split(NL), "centre");
+  const safeW = L.safe.right - L.safe.x;
+  const text = beat.ja.split(NL).join("");
+  const chars = [...text].length;
+  const font = Math.round(Math.max(40, Math.min(64, (safeW * 0.86) / Math.max(8, Math.min(chars, 16)) / 1.06)));
+  const pop = interpolate(frame - beat.startSec * fps, [0, 6], [0.92, 1], CLAMP);
+  return (
+    <div style={{ position: "absolute", left: L.safe.x, top: L.safe.y + Math.round((L.safe.bottom - L.safe.y) * 0.04), width: safeW,
+      display: "flex", justifyContent: "center", opacity: alpha }}>
+      <div style={{ maxWidth: Math.round(safeW * 0.9), background: "rgba(255,255,255,0.96)", color: "#111", borderRadius: Math.round(font * 0.42),
+        padding: `${Math.round(font * 0.32)}px ${Math.round(font * 0.5)}px`, boxShadow: "0 4px 18px rgba(0,0,0,0.25)", transform: `scale(${pop})`,
+        textAlign: "center", boxSizing: "border-box" }}>
+        <div style={{ fontFamily: k.jaFamily, fontWeight: k.hookWeight, fontSize: font, lineHeight: 1.28, letterSpacing: "0.02em",
+          whiteSpace: chars > 16 ? "pre-line" : "nowrap" }}>{chars > 16 ? beat.ja : text}</div>
+        {beat.en ? <div style={{ ...enFont(k), fontSize: Math.round(font * 0.5), lineHeight: 1.25, opacity: 0.75,
+          marginTop: Math.round(font * 0.12) }}>{beat.en}</div> : null}
+      </div>
+    </div>
+  );
+};
+
+export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 = [], layers16x9 = [], beats, handle, bed, style = "column", look = null, recipe = null, kicker = null, loop = false, typeKit = null, palette = null, motion = null, textMode = null }) => {
   const { fps, width, height } = useVideoConfig();
   const dress = React.useMemo(() => ({ k: kitOf(typeKit), p: paletteOf(palette), m: motionOf(motion) }), [typeKit, palette, motion]);
   useKitFonts(dress.k);
@@ -550,8 +589,10 @@ export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 =
       {recipe === "report" ? <DateStamp shots={shots} beats={beats} style={style} /> : null}
       {recipe === "quiz" ? <QuizMarks shots={shots} beats={beats} look={look} fade={fade} /> : null}
       {recipe === "packing" ? <Checklist beats={beats} style={style} /> : null}
+      {textMode === "stack" && recipe !== "packing" ? <Checklist beats={beats} style={style} ticks={false} /> : null}
       {beats.map((beat, i) => {
         if (beat.kind === "hook") {
+          if (textMode === "topline" && recipe !== "pov") return <TopLine key={i} beat={beat} />;
           if (recipe === "pov") return <TypedHook key={i} beat={beat} kicker={kicker} style={style} />;
           if ((recipe === "altitude" || recipe === "route") && parseMeter(beat.ja)) return <Meter key={i} beat={beat} />;
           // A field report's stamp is its kicker (src/looks.tsx DateStamp): the theme's own kicker would sit in its place.
@@ -564,7 +605,7 @@ export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 =
           );
         }
         if (beat.kind === "line") {
-          if (recipe === "packing") return null;  // the lines are the checklist (src/looks.tsx Checklist)
+          if (recipe === "packing" || textMode === "stack") return null;  // the lines are the checklist or the stack (src/looks.tsx Checklist)
           return (
             <React.Fragment key={i}>
               {recipe === "countdown" && beat.n ? <Numeral beat={beat} style={style} of={counted} /> : null}
