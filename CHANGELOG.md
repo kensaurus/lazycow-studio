@@ -2,6 +2,37 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.40.0 (2026-12-07)
+
+The whole length of every video: the studio reads each one once a second and splits it into moments, so a reel can
+use a view from the middle of a long clip, not only what its three thumbnails showed. Cuts are chosen the way an
+editor would choose them: the opening shot starts on movement, each cut carries on the last one's framing and
+direction, and a looping reel ends on a frame like its first.
+
+### Added
+- **Moments:** each video is read once a second with Meta's Perception Encoder (PE-Core-B-16, through OpenCLIP; CLIP
+  ViT-B/32 when it is not there) and split where the picture changes, into moments of 1.5 to 8 s. Library search lifts
+  a clip whose best moment fits the words better than its thumbnails (`clipMatch` keeps the old score, `moments` lists
+  the best three), and Make reels gives each shot the moment that fits it and that other reels have shown least. The
+  render keeps the shot's window in that moment. Read the footage with `POST /api/footage/moments` (a job;
+  `force: true` reads all again), `GET /api/footage/moments` for how far it is, the MCP tools `moments` and
+  `index_moments`, `python -m studio footage moments`, or Footage › Health › Read the rest. Unread videos work as before.
+- **Cuts an editor would make:** the opening shot's window starts on movement; each later shot starts on a frame laid
+  out like the end of the shot before it (a match cut) and moving the same way across the frame (optical flow); the
+  last shot of a looping reel ends on a frame like the reel's first. These weigh in next to the clip's fit, never
+  instead of it, and only on video: a reel that opens on a photo has no movement to start on or to loop back to.
+- **Speed ramps:** a new treatment eases a shot from full speed into half speed (one `setpts` curve, footage of 50 fps
+  or more). Review › How it is cut names it.
+- **Bar starts from Beat This!:** with the optional `beat-this` package (`pip install beat-this`; MIT, CPJKU), held
+  shots end on the bar's first beat as tracked, not on the loudest of four beats. `LAZYCOW_BEAT_THIS` names a local
+  checkpoint file; without one the package downloads its model once, and without either the studio uses the loudest
+  of four as before.
+
+### Changed
+- **The shot count follows the mood:** calm reels drop a few middle shots, lively ones film a slot twice in a row
+  (5 to 12 shots); before, most reels had nine. The check for a reel too like recent ones counts the shot count too.
+- Review › How it is cut says how many shots a reel has and how many come from the middle of a clip.
+
 ## 0.39.0 (2026-12-07)
 
 New reels from the footage you already have: the studio counts footage by the seconds reels have shown, not by the

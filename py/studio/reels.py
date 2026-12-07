@@ -298,6 +298,8 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
                 if not s.get("ai_clip") and (why := verdict(resolve(s["src"])))]
     if unusable:  # said before anything renders, every file at once
         raise RuntimeError(f"{reel['slug']}: " + "; ".join(unusable) + ". Swap these shots in the editor.")
+    chain: dict = {"prev": None, "head": None}  # the cut before (its last frame and movement) and the reel's first frame
+    n_shots = len(reel["shots"])
     for i, shot in enumerate(reel["shots"]):
         src = resolve(shot["src"])
         if off_site(src):
@@ -307,6 +309,8 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
         key = f"{shot['src']}|{shot['sec']}|{shot.get('start')}|fit"  # |fit: picked with the picture idea (an older pick did not look)
         if float(shot.get("speed", 1.0) or 1.0) != 1.0:  # 7 Dec 2026: a slowed or sped shot reads another stretch of source
             key += f"|x{float(shot['speed']):g}"
+        if shot.get("moment"):  # 7 Dec 2026: picked for one moment of the clip (studio.moments)
+            key += f"|m{shot['moment'][0]:g}-{shot['moment'][1]:g}"
         is_photo = src.suffix.lower() in PHOTO_EXT
         if key not in cache:
             if is_photo:
@@ -319,7 +323,17 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
                 # 7 Dec 2026: the seconds other reels showed of this clip are left for last (novelty.Ledger.shown), so a
                 # clip in its fourth reel shows a stretch nobody saw (before: the same best window every time).
                 avoid = _shown_elsewhere(reel["slug"], src, shown_memo)
-                pick = best_window(src, shot["sec"], shot.get("speed", 1.0), avoid=avoid, prompt=idea.group(1) if idea else None)
+                prompt = idea.group(1) if idea else None
+                fit = _moment_fit(src, prompt)
+                # How the cut reads (studio.pick): the opening starts on movement, each cut carries on from the one
+                # before, and a looping reel's last shot ends on a frame like its first.
+                looping = i == n_shots - 1 and i > 0 and bool(reel.get("loop", True)) and chain["head"]
+                pick = best_window(src, shot["sec"], shot.get("speed", 1.0), avoid=avoid, prompt=prompt, fit=fit,
+                                   within=tuple(shot["moment"]) if shot.get("moment") else None,
+                                   role="hook" if i == 0 else None, prev=None if shot.get("reverse") else chain["prev"],
+                                   loop_to=chain["head"] if looping and not shot.get("reverse") else None)
+                if fit:
+                    pick["fitBy"] = "moments"
                 if avoid:
                     pick["avoided"] = len(avoid)
             pick["faces"] = faces_at(src, pick["start"], shot["sec"] * float(shot.get("speed", 1.0) or 1.0))  # the source it shows
@@ -327,6 +341,9 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
             mezz.mkdir(parents=True, exist_ok=True)
             cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
         pick = cache[key]
+        chain["prev"] = _cut_end(pick, bool(shot.get("reverse")))
+        if i == 0:
+            chain["head"] = (pick.get("tail") if shot.get("reverse") else pick.get("head")) or None
         if "is360" not in pick:
             pick["is360"] = is_360(src)
             cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -356,6 +373,8 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
             mark = f"{key}|{pick['start']}|blur={BLUR_VERSION if reel.get('blurFaces') else 0}|move={move}"
             if shot.get("reverse"):
                 mark += "|rev"
+            if shot.get("ramp"):
+                mark += f"|ramp{shot['ramp']}"
             if enh:
                 mark += f"|ai={enh.get('tool')}:{enh['file']}:{enh.get('start', 0.0)}:{enh.get('speed', 1.0)}"
             if color:
@@ -371,7 +390,8 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
                                 lut=lut_name, lut_strength=lut_strength)
                 else:
                     render_shot(src, pick["start"], shot["sec"], out, size, pan=shot.get("pan"), speed=shot.get("speed", 1.0), blur=bool(reel.get("blurFaces")), move=move,
-                                color=color, stab=trf, lut=lut_name, lut_strength=lut_strength, reverse=bool(shot.get("reverse")) and not move)
+                                color=color, stab=trf, lut=lut_name, lut_strength=lut_strength, reverse=bool(shot.get("reverse")) and not move,
+                                ramp=shot.get("ramp") if not move else None)
                 stamp.write_text(mark, encoding="utf-8")
             # A 360 shot already moves its own camera; Remotion's push-in would fight it. A living photo moves too.
             push = 0.0 if move else (0.09 if is_photo and not enh else 0.04)
@@ -382,6 +402,30 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
                      "speed": float(shot.get("speed", 1.0) or 1.0), "treat": shot.get("treat")})
     drop_stale_shots(mezz, len(reel["shots"]))
     return tall, wide, meta
+
+
+def _moment_fit(src: Path, prompt: str | None):
+    """A video's per-second fit to the shot's picture idea from the moment index (studio.moments), None when the
+    video is not indexed (best_window then reads its 16 frames itself)."""
+    if not prompt:
+        return None
+    try:
+        from studio import moments
+
+        aid = moments.asset_id_of(str(src))
+        return moments.fit_for(aid, prompt) if aid is not None else None
+    except Exception:  # noqa: BLE001 - no index or no model: the window is picked as before
+        return None
+
+
+def _cut_end(pick: dict, reverse: bool) -> dict | None:
+    """What the next cut continues from (studio.pick best_window prev): the last frame the viewer sees and its
+    sideways movement; a reversed shot ends on its source's first frame, moving the other way. None for a photo."""
+    if not pick.get("tail"):
+        return None
+    if reverse:
+        return {"tail": pick.get("head"), "flowOut": -float(pick.get("flowIn") or 0.0)}
+    return {"tail": pick["tail"], "flowOut": float(pick.get("flowOut") or 0.0)}
 
 
 def _device(src: Path) -> str | None:
@@ -1190,7 +1234,9 @@ def write_manifest(reel: dict, meta: list[dict], masters: dict[str, Path], bed: 
             "speed": float(m.get("speed") or 1.0),
             "treat": m.get("treat"),
             "timelineStart": round(t, 2),
-            "pick": {"method": m.get("method"), "score": m.get("score")},
+            # 7 Dec 2026: and what chose the window: the moment it was kept in, its role, and the cut terms that won
+            "pick": {"method": m.get("method"), "score": m.get("score"),
+                     **{k: m[k] for k in ("within", "fitBy", "cut") if m.get(k)}},
             "faces": m.get("faces"),
             "thumb": str(thumb),
             "grade": str(proof) if proof else None,

@@ -190,7 +190,8 @@ def main() -> None:
     src.add_argument("--hidden", action="store_true", help="ls: list hidden folders too (dot folders, AppData...)")
 
     fo = sub.add_parser("footage", help="footage left, cameras, reuse and what to film next")
-    fo.add_argument("action", choices=["health", "cameras"])
+    fo.add_argument("action", choices=["health", "cameras", "moments"])
+    fo.add_argument("--force", action="store_true", help="moments: read every video again")
     fo.add_argument("--limit", type=int, default=5000)
     md = sub.add_parser("media", help="positions: backfill-gps fills empty ones from video tags and drone logs, then estimates the rest by time")
     md.add_argument("action", choices=["backfill-gps", "gps-report"])
@@ -588,7 +589,12 @@ def main() -> None:
     elif args.cmd == "footage":
         from studio import footage
 
-        out = footage.health() if args.action == "health" else footage.backfill_cameras(args.limit)
+        if args.action == "moments":  # 7 Dec 2026: every video read once a second into moments (studio.moments)
+            from studio import moments
+
+            out = {**moments.build(limit=args.limit if args.limit != 5000 else None, force=args.force), "status": moments.status()}
+        else:
+            out = footage.health() if args.action == "health" else footage.backfill_cameras(args.limit)
         print("RESULT " + json.dumps(out, ensure_ascii=False, default=str))
     elif args.cmd == "media":
         from studio import gps

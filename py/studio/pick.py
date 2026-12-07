@@ -98,12 +98,20 @@ def picture_fit(src: Path, prompt: str, dur: float, frames=None) -> tuple[list[f
 
 
 def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | None = None, prompt: str | None = None,
-                fit=None) -> dict:
+                fit=None, within: tuple[float, float] | None = None, role: str | None = None, prev: dict | None = None,
+                loop_to: list | None = None) -> dict:
     """Start time of the best window of `seconds` output (seconds*speed of source).
     prompt: the shot's picture idea ("a wooden deck with tables"). A long clip can show other things too: MVI_8180 was
     picked for its deck but the busiest stretch was a drive through town, and played under "no buildings outside"
     (13 Nov). With a prompt, stretches that look clearly less like it than the clip's best (FIT_SLACK) are left out.
-    fit: (times, sims) to use instead of measuring (tests).
+    fit: (times, sims) to use instead of measuring (tests; studio.moments.fit_for, once a second, for an indexed video).
+    7 Dec 2026, how an editor cuts (docs: Netflix "Match Cutting", WACV 2023; continuity editing; Shorts loops):
+    within: (start, end) of the moment the shot was picked for (studio.moments): the window stays in it when one fits.
+    role "hook": the reel's opening shot starts on movement (HOOK_W), not on a still frame.
+    prev: the shot before's "tail" and "flowOut" (this function's own result): a start whose layout is like the frame
+    the cut leaves (MATCH_W) and whose sideways movement runs the same way (FLOW_W) is preferred, so cuts flow.
+    loop_to: the reel's first frame ("head" of shot one): the closing shot ends on a frame like it (LOOP_W), so the
+    loop back to the start reads as one move. Every result has "head", "tail", "flowIn" and "flowOut" for the next.
     avoid: [(start, end), ...] of the source already shown elsewhere (another video of the same trip). The best window
     that does not overlap them wins; when every window overlaps, the one overlapping least. "free" is the start the
     window would have had without `avoid` (the caller can tell whether the moment moved)."""
@@ -127,10 +135,19 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
         motion_cap = np.percentile(motion, 90)
         score -= 1.5 * (motion > motion_cap * 1.5)
     t = np.array(times)
-    best, best_s, free, free_s, least = None, -1e9, None, -1e9, None
-    overlap = lambda a, b: sum(max(0.0, min(b, y) - max(a, x)) for x, y in spans)  # noqa: E731
+    parts: dict = {}
+    extra = _cut_terms(frames, t, need, lo_hi=(0.10 * dur, 0.85 * dur) if long_file else (0.3, dur - 0.3), motion=motion,
+                       role=role, prev=prev, loop_to=loop_to, parts=parts)
     # Long files are drone flights: the first 10% is the take-off and the last 15% the landing.
     lo, hi = (0.10 * dur, 0.85 * dur) if long_file else (0.3, dur - 0.3)
+    if within:
+        a_w, b_w = float(within[0]), float(within[1])
+        inside = [x for x in t if lo <= x and x + need <= hi and x >= a_w - 0.25 * need and x + need <= b_w + 0.25 * need]
+        lo_w, hi_w = (a_w - 0.25 * need, b_w + 0.25 * need) if inside else (None, None)
+    else:
+        lo_w = hi_w = None
+    best, best_s, free, free_s, least = None, -1e9, None, -1e9, None
+    overlap = lambda a, b: sum(max(0.0, min(b, y) - max(a, x)) for x, y in spans)  # noqa: E731
     unlike = lambda start, unseen=False: False  # noqa: E731
     if fitted:
         ft, fs = np.array(fitted[0]), np.array(fitted[1])
@@ -144,6 +161,8 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
     for i, start in enumerate(t):
         if start < lo or start + need > hi:
             continue
+        if lo_w is not None and (start < lo_w or start + need > hi_w):
+            continue
         unseen = bool(spans) and overlap(float(start), float(start) + need) <= 0.05
         if unlike(float(start), unseen):
             continue
@@ -155,7 +174,7 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
         mask = (t >= start) & (t <= start + need)
         if mask.sum() == 0:
             continue
-        s = float(score[mask].mean())
+        s = float(score[mask].mean()) + extra.get(i, 0.0)
         if s > free_s:
             free, free_s = float(start), s
         ov = overlap(float(start), float(start) + need) if spans else 0.0
@@ -165,10 +184,19 @@ def best_window(src: Path, seconds: float, speed: float = 1.0, avoid: list | Non
             least = ((ov, -s), float(start), s)
     if best is None and least is not None:  # every window was shown before: the one that repeats least
         best, best_s = least[1], least[2]
+    if best is None and lo_w is not None:  # nothing fits in the moment: the whole clip, as without one
+        return best_window(src, seconds, speed, avoid, prompt, fit, None, role, prev, loop_to)
     if best is None:
         best = 0.3
     out = {"start": round(best, 2), "score": round(best_s, 3), "duration": round(dur, 2), "method": "keyframes" if long_file else "4 fps",
-           "free": round(free if free is not None else best, 2)}
+           "free": round(free if free is not None else best, 2), **_ends(frames, t, best, need)}
+    if within and lo_w is not None:  # recorded only when the window was held to the moment
+        out["within"] = [round(float(within[0]), 2), round(float(within[1]), 2)]
+    if role:
+        out["role"] = role
+    chosen = parts.get(_at(t, best)) if len(t) else None
+    if chosen:  # what the cut terms added to the window that won: {"hook"|"match"|"flow"|"loop": score}
+        out["cut"] = {k: round(v, 2) for k, v in chosen.items()}
     if fitted:
         out["fit"] = prompt or "given"
     return out
@@ -212,3 +240,95 @@ def faces_at(src: Path, start: float, seconds: float) -> int:
         _, found = _FACE.detect(img)
         most = max(most, 0 if found is None else len(found))
     return most
+
+# --- how the cut reads (7 Dec 2026) ----------------------------------------------------------------------------------------
+HOOK_W = 0.5    # standard deviations of window score for movement in the opening shot's first second
+MATCH_W = 0.35  # for a start laid out like the frame the cut leaves (a soft match cut; most cuts stay free)
+FLOW_W = 0.25   # for sideways movement that carries on the way the shot before moved
+LOOP_W = 0.5    # for a closing shot that ends on a frame like the reel's first
+FLOW_MIN = 0.3  # px a frame (160 px wide) of sideways movement that counts as a direction
+
+
+def _layout(frame: np.ndarray) -> np.ndarray:
+    """A frame's layout: 16 x 9 cells of brightness, zero mean, unit spread (what a match cut matches)."""
+    x = cv2.resize(frame, (16, 9), interpolation=cv2.INTER_AREA).astype(np.float32)
+    return ((x - x.mean()) / (x.std() + 1e-6)).ravel()
+
+
+def _alike(a: np.ndarray, b) -> float:
+    b = np.asarray(b, np.float32)
+    return float(a @ b / len(a)) if b.size == a.size else 0.0
+
+
+def _flow_x(f0: np.ndarray, f1: np.ndarray) -> float:
+    """Mean sideways movement (px a frame step) from f0 to f1, Farneback optical flow."""
+    if f0.shape != f1.shape:
+        return 0.0
+    flow = cv2.calcOpticalFlowFarneback(f0, f1, None, 0.5, 2, 9, 2, 5, 1.1, 0)
+    return float(np.median(flow[..., 0]))
+
+
+def _at(t: np.ndarray, x: float) -> int:
+    return int(np.abs(t - x).argmin())
+
+
+def _z(values: dict) -> dict:
+    if len(values) < 2:
+        return {k: 0.0 for k in values}
+    v = np.array(list(values.values()), np.float32)
+    mu, sd = float(v.mean()), float(v.std())
+    return {k: ((x - mu) / sd if sd > 1e-6 else 0.0) for k, x in values.items()}
+
+
+def _cut_terms(frames, t, need, lo_hi, motion, role, prev, loop_to, parts: dict | None = None) -> dict:
+    """{frame index: score to add} for every start in reach: HOOK_W, MATCH_W, FLOW_W and LOOP_W (best_window).
+    parts, when given, gets {frame index: {term: score}} for the record."""
+    lo, hi = lo_hi
+    starts = [i for i, x in enumerate(t) if lo <= x and x + need <= hi]
+    out = _Terms({i: 0.0 for i in starts}, parts)
+    if not starts:
+        return out
+    if role == "hook":
+        first = {i: float(motion[(t >= t[i]) & (t <= t[i] + min(1.0, need))].mean() if ((t >= t[i]) & (t <= t[i] + min(1.0, need))).any() else 0.0)
+                 for i in starts}
+        for i, z in _z(first).items():
+            out.add(i, "hook", HOOK_W * z)
+    if prev and prev.get("tail"):
+        alike = _z({i: _alike(_layout(frames[i]), prev["tail"]) for i in starts})
+        for i, z in alike.items():
+            out.add(i, "match", MATCH_W * z)
+        before = float(prev.get("flowOut") or 0.0)
+        if abs(before) >= FLOW_MIN:
+            for i in starts:
+                j = min(i + 1, len(frames) - 1)
+                dx = _flow_x(frames[i], frames[j]) if j != i else 0.0
+                if abs(dx) >= FLOW_MIN:
+                    out.add(i, "flow", FLOW_W if (dx > 0) == (before > 0) else -FLOW_W)
+    if loop_to:
+        ends = _z({i: _alike(_layout(frames[_at(t, t[i] + need)]), loop_to) for i in starts})
+        for i, z in ends.items():
+            out.add(i, "loop", LOOP_W * z)
+    return out
+
+
+class _Terms(dict):
+    """A dict of totals that also files each addition under its term (out.add(i, "hook", x))."""
+
+    def __init__(self, base, parts):
+        super().__init__(base)
+        self.parts = parts if parts is not None else {}
+
+    def add(self, i, term, x):
+        self[i] += x
+        self.parts.setdefault(i, {})[term] = self.parts.get(i, {}).get(term, 0.0) + x
+
+
+def _ends(frames, t, start: float, need: float) -> dict:
+    """The chosen window's first and last frame layouts and sideways movement, for the next cut (best_window prev)."""
+    if len(frames) == 0:
+        return {}
+    i, j = _at(t, start), _at(t, start + need)
+    f_in = _flow_x(frames[i], frames[min(i + 1, len(frames) - 1)]) if i + 1 < len(frames) else 0.0
+    f_out = _flow_x(frames[max(j - 1, 0)], frames[j]) if j > 0 else 0.0
+    return {"head": [round(float(x), 2) for x in _layout(frames[i])], "tail": [round(float(x), 2) for x in _layout(frames[j])],
+            "flowIn": round(f_in, 2), "flowOut": round(f_out, 2)}

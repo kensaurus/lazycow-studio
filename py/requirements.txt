@@ -15,3 +15,5 @@ tzdata>=2026.1  # IANA time zones for zoneinfo on Windows (an audience in London
 # Installed separately from the CPU index so pip does not pull a CUDA wheel:
 #   pip install torch --index-url https://download.pytorch.org/whl/cpu
 #   pip install open_clip_torch
+# Optional: bar starts for cuts on the music (else the loudest of four beats):
+#   pip install beat-this

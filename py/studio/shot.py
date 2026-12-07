@@ -842,6 +842,17 @@ def _input(src: Path, start: float, length: float, photo: bool) -> list[str]:
     return seek_input(src, start, length)
 
 
+def speed_filter(speed: float, ramp: float | None, source_len: float) -> list[str]:
+    """The timing step of a shot: none at 1x, setpts at a steady speed, or a speed ramp (7 Dec 2026, studio.arcs
+    "ramp"): the speed eases from 1x down to `ramp` across the shot, linearly in source time, so the picture slows into
+    the cut with no step. Output time for source time u of D seconds: D/(r-1) * ln(1 + (r-1) u / D), which is the
+    shot's length when speed = (r-1)/ln(r) (arcs.RAMP_AVG)."""
+    if ramp and 0 < ramp < 1 and source_len > 0:
+        k = ramp - 1.0
+        return [f"setpts={source_len / k:.6f}*log(1+({k / source_len:.6f})*(PTS-STARTPTS)*TB)/TB"]
+    return [f"setpts={1 / speed:.4f}*PTS"] if speed != 1.0 else []
+
+
 def render_shot(
     src: Path,
     start: float,
@@ -859,6 +870,7 @@ def render_shot(
     lut: str | None = None,
     lut_strength: float = 1.0,
     reverse: bool = False,
+    ramp: float | None = None,
 ) -> Path:
     """One graded shot (_make_shot), read back at once (studio.formats.problem). A shot that came out black, white,
     short or empty while its source was fine is made again the plain way (no levels step, colour match, steadying or
@@ -867,7 +879,7 @@ def render_shot(
     from studio import formats
 
     kw = dict(pan=pan, speed=speed, keep_audio=keep_audio, blur=blur, move=move, color=color, stab=stab, natural=natural,
-              lut=lut, lut_strength=lut_strength, reverse=reverse)
+              lut=lut, lut_strength=lut_strength, reverse=reverse, ramp=ramp)
     m = _make_shot(src, start, seconds, out, size, **kw)
     why = formats.problem(out, seconds, m.mean if m else None)
     if not why:
@@ -901,6 +913,7 @@ def _make_shot(
     lut_strength: float = 1.0,
     safe: bool = False,
     reverse: bool = False,
+    ramp: float | None = None,
 ) -> Measure:
     """safe: the retry (render_shot): every source brought to 8-bit first and the look without its levels step.
     Returns the source's Measure (its brightness judges the result).
@@ -954,6 +967,7 @@ def _make_shot(
     cw, ch, x0, y0 = crop_for(m, out_w, out_h, a)
     _, _, x1, y1 = crop_for(m, out_w, out_h, b)
     source_len = seconds * speed
+    timing = speed_filter(speed, ramp if not photo else None, source_len)
     t_expr = f"t/{seconds:.3f}"
     x_expr = f"{x0}+({x1}-{x0})*{t_expr}"
     y_expr = f"{y0}+({y1}-{y0})*{t_expr}"
@@ -964,8 +978,7 @@ def _make_shot(
     # Stabilise the whole source frame before the moving crop picks its window.
     stab_parts = [stab_filter(stab)] if stab and not photo else []
     chain += stab_parts
-    if speed != 1.0:
-        chain.append(f"setpts={1/speed:.4f}*PTS")
+    chain += timing
     color_parts = [color] if color else []
     chain += [
         f"crop={cw}:{ch}:x='{x_expr}':y='{y_expr}'",
@@ -983,7 +996,7 @@ def _make_shot(
         # A phone held upright, shown in 16:9: the picture whole in the middle,
         # a soft, dark copy of itself behind. Cropping it to a strip would lose the subject.
         pre_parts = [p for p in chain[: 1 if pre else 0]]
-        speed_parts = [f"setpts={1/speed:.4f}*PTS"] if speed != 1.0 else []
+        speed_parts = list(timing)
         # An RGB still graded before split/boxblur crashes ffmpeg 8 (access violation); YUV first.
         photo_parts = ["format=yuv444p"] if photo else []
         head = ",".join(photo_parts + pre_parts + stab_parts + speed_parts + color_parts + [look_chain(m, natural, safe)] + lut_parts) or "null"
