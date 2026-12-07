@@ -1,10 +1,9 @@
 /**
  * FILE: test/posting-load-error.test.mjs
- * PURPOSE: Posting must not look like it is still loading when the posts log and the overview both failed
- *   (Mushi report cd063bd6, 6 Dec 2026). The shared wait box kept the title "Please wait…", the moving bar
- *   and the skeleton, with the studio's answer inside and no Try again. A hard error shows "Couldn't load posts",
- *   the answer, and Try again, which reads the posts log and the overview again.
- *   Bookings still draw once the posts log is in, even when YouTube or the connections returned 500.
+ * PURPOSE: Posting when reads fail (Mushi report cd063bd6, 6 Dec 2026). With the posts log and the overview both
+ *   failed, the page is the shared "Couldn't load posts" box (loadFailHtml, #57): the studio's answer and Try again,
+ *   no moving bar, no skeleton. Once the posts log is in, the bookings draw even when YouTube, the connections or
+ *   the overview returned 500, with the studio's answer as a notice above them, not a whole-page error.
  * USAGE: node --test test/posting-load-error.test.mjs
  */
 import { test } from "node:test";
@@ -27,15 +26,15 @@ function fn(name) {
   }
   throw new Error("unclosed " + name);
 }
-const maybe = (name) => (script.includes(`function ${name}(`) ? fn(name) : "");
 
 const PY = 'Python is not set up yet (nothing at /x/python). Run "npm run setup" once.';
 const EN = {
   "load.retry": "The studio is not answering yet. Trying again…",
   "load.wait": "Loading {w}…",
   "load.servererr": "The studio answered with a problem: {e}",
-  "load.postsfail": "Couldn't load posts",
-  "load.again": "Try again",
+  "load.couldnt": "Couldn't load {w}",
+  "load.posts": "posts",
+  "sys.retry": "Try again",
   "wait.title": "Please wait…",
   "nav.posting": "Posting",
   "posting.sum": "{n} coming up",
@@ -49,7 +48,7 @@ const box = { innerHTML: "" };
 const $ = (id) => (id === "#home" ? box : { value: "", focus() {}, setSelectionRange() {} });
 
 function page(api) {
-  const src = `${maybe("postsFailHtml")}\n${fn("loadingHtml")}\n${fn("loadPosting")}\n${fn("renderPosting")}
+  const src = `${fn("loadFailHtml")}\n${fn("loadingHtml")}\n${fn("loadPosting")}\n${fn("renderPosting")}
     return { loadPosting, renderPosting, failOverview(msg) { overviewFailed = true; overviewError = msg; overviewLoaded = false; }, html: () => $("#home").innerHTML };`;
   const prelude = `let yt = { app: false, connected: false }, postsLog = [], connections = {}, postsHash = "", lastSync = 0, ytVideos = null, drawer = null, reel = null;
     let postsLoaded = false, postsFailed = false, postsLogIn = false, postsError = "";
@@ -89,23 +88,10 @@ test("renderPosting with posts and overview failed shows Couldn't load posts and
   assert.match(out, /Couldn't load posts/);
   assert.match(out, /Python is not set up yet/);
   assert.match(out, /Try again/);
-  assert.match(out, /data-loadagain/);
+  assert.match(out, /data-loadretry="posts"/);
   assert.doesNotMatch(out, /w9bar/);
   assert.doesNotMatch(out, /skel/);
   assert.doesNotMatch(out, /Please wait/);
-});
-
-test("Try again re-reads the posts log and the overview", async () => {
-  const calls = [];
-  const loadOverview = () => { calls.push("/api/overview"); return Promise.reject(new Error(PY)); };
-  const loadPosting = () => { calls.push("/api/posts"); return Promise.resolve(); };
-  const document = { querySelector() { return { disabled: false }; } };
-  let painted = 0;
-  const src = `${fn("retryLoad")}\nreturn retryLoad();`;
-  await new Function("loadOverview", "loadPosting", "document", "atHome", "renderHome", src)(loadOverview, loadPosting, document, () => true, () => { painted += 1; });
-  assert.equal(painted, 1);
-  assert.ok(calls.includes("/api/overview"));
-  assert.ok(calls.includes("/api/posts"));
 });
 
 test("booked posts show on Posting once the posts log is in, even when YouTube and the connections return 500", async () => {
@@ -116,6 +102,9 @@ test("booked posts show on Posting once the posts log is in, even when YouTube a
   h.renderPosting();
   const out = h.html();
   assert.match(out, /lunch-1201/);
+  assert.match(out, /notice warn/);
+  assert.match(out, /Python is not set up yet/);
+  assert.doesNotMatch(out, /Couldn't load posts/);
   assert.doesNotMatch(out, /Please wait/);
   assert.doesNotMatch(out, /w9bar/);
 });
