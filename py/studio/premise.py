@@ -41,6 +41,7 @@ PRIOR = {
 }
 DRAW_TAU = 0.35
 ORDER = ("cut", "format", "sound", "text")  # drawn in this order: each part only among what the parts before it allow
+WALK_FORMATS = ("none", "countdown", "timeline", "pov", "report")  # one take shows too little for any of them
 LONG_TEXTS = ("captions", "single", "topline")  # a few long calm shots keep calm words (a stack needs a line per shot)
 RECENT = 20  # what a part is drawn against: the last 20 reels made (this batch's own reels too)
 UNDER_VOLUME = 0.35   # the track's level under the clips' own sound ("under"): about 9 dB down
@@ -86,6 +87,10 @@ def key(p: dict) -> str:
     return "/".join(str(p.get(k) or "") for k in PARTS)
 
 
+# Formats whose own lines are the text, so they always play as captions.
+CAPTIONED = ("countdown", "pov", "myth", "quiz", "packing", "altitude", "route")
+
+
 def fits(p: dict, theme_recipe: str | None = None) -> dict:
     """The premise with its parts made to agree. A long cut keeps a calm format and text; a countdown or POV keeps its
     own captions (their numbers and typed headline are the text); a theme's own recipe is never replaced."""
@@ -95,15 +100,20 @@ def fits(p: dict, theme_recipe: str | None = None) -> dict:
     if p["cut"] == "long":  # the long explainer is its proof lines: no drawn format, no held line
         p["format"], p["text"] = theme_recipe or "none", "captions"
     if p["cut"] in ("walk", "take"):
-        if p["format"] not in ("none", "timeline", "report") and not theme_recipe:
+        if p["format"] not in WALK_FORMATS and not theme_recipe:
             p["format"] = "none"
         if p["text"] not in LONG_TEXTS:
             p["text"] = "single"
-    if p["cut"] == "take" and p["format"] in ("timeline", "report") and not theme_recipe:
-        p["format"] = "none"  # two held shots cannot show a day
-    if p["format"] in ("countdown", "pov", "myth", "quiz", "packing", "altitude", "route"):
+    if p["cut"] == "take" and not theme_recipe:
+        p["format"] = "none"  # two held shots cannot show a day or count down
+    if p["format"] in CAPTIONED:
         p["text"] = "captions"
     return p
+
+
+def keeps_text(formats, text: str | None) -> list[str]:
+    """The formats that leave a text style somebody named (a stack, a held line, a top line) as it is."""
+    return [f for f in formats if text in (None, "auto", "captions") or f not in CAPTIONED]
 
 
 def allowed(part: str, p: dict, theme_recipe: str | None = None) -> tuple[str, ...]:
@@ -112,9 +122,9 @@ def allowed(part: str, p: dict, theme_recipe: str | None = None) -> tuple[str, .
     if part == "format":
         if theme_recipe:
             return (theme_recipe,)
-        return {"walk": ("none", "timeline", "report"), "take": ("none",), "long": ("none",)}.get(p.get("cut"), FORMATS)
+        return {"walk": WALK_FORMATS, "take": ("none",), "long": ("none",)}.get(p.get("cut"), FORMATS)
     if part == "text":
-        if p.get("format") in ("countdown", "pov", "myth", "quiz", "packing", "altitude", "route") or p.get("cut") == "long":
+        if p.get("format") in CAPTIONED or p.get("cut") == "long":
             return ("captions",)
         return LONG_TEXTS if p.get("cut") in ("walk", "take") else TEXTS
     return PARTS[part]
@@ -138,7 +148,8 @@ def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: 
             out[part] = plain()[part]
             continue
         scored = []
-        for o in allowed(part, out, theme_recipe):
+        options = allowed(part, out, theme_recipe)
+        for o in keeps_text(options, asked.get("text")) if part == "format" and not theme_recipe else options:
             score = math.log(PRIOR[part].get(o, 1.0))
             if led is not None:
                 score -= led.penalty(part, o)
@@ -235,6 +246,19 @@ def fallback(p: dict, bad: list[str]) -> dict:
         if part in PARTS:
             out[part] = plain()[part]
     return fits(out)
+
+
+def next_format(p: dict, failed: set[str], rng: random.Random, led=None) -> dict:
+    """The premise with another format drawn in place of one the footage could not carry. On 7 Dec a field report that
+    failed went straight to no format, seven times in a batch of 12. "none" is kept for when every other one failed."""
+    from studio.novelty import gumbel_pick
+
+    named = None if "text" in p.get("drawn", ()) else p.get("text")
+    left = [f for f in keeps_text(allowed("format", p), named) if f != "none" and f not in failed]
+    if not left:
+        return fits({**p, "format": "none"})
+    scored = [(math.log(PRIOR["format"][f]) - (led.penalty("format", f) if led is not None else 0.0), f) for f in left]
+    return fits({**p, "format": scored[gumbel_pick(scored, rng, DRAW_TAU, k=len(scored))][1] if len(scored) > 1 else left[0]})
 
 
 def words(p: dict, ja: bool = False) -> str:

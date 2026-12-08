@@ -69,7 +69,8 @@ def test_a_batch_is_drawn_against_the_last_reels_made_and_a_part_the_footage_fai
 
 def test_parts_agree_a_long_cut_keeps_calm_words_and_a_countdown_keeps_its_captions():
     assert premise.fits({"format": "countdown", "cut": "walk", "sound": "music", "text": "stack"}) == \
-        {"format": "none", "cut": "walk", "sound": "music", "text": "single"}
+        {"format": "countdown", "cut": "walk", "sound": "music", "text": "captions"}  # its numbers are the text
+    assert premise.fits({"format": "none", "cut": "walk", "sound": "music", "text": "stack"})["text"] == "single"
     assert premise.fits({"format": "timeline", "cut": "take", "sound": "under", "text": "captions"})["format"] == "none"
     assert premise.fits({"format": "pov", "cut": "short", "sound": "music", "text": "topline"})["text"] == "captions"
     # a theme that carries its own recipe keeps it
@@ -221,7 +222,7 @@ def test_a_named_cut_decides_what_the_other_parts_may_be():
     auto = {"format": "auto", "sound": "auto", "text": "auto"}
     for n in range(60):
         walk = premise.draw(random.Random(n), None, {**auto, "cut": "walk"})
-        assert walk["cut"] == "walk" and walk["format"] in ("none", "timeline", "report") and walk["text"] in premise.LONG_TEXTS
+        assert walk["cut"] == "walk" and walk["format"] in premise.FORMATS and walk["text"] in premise.LONG_TEXTS
         long = premise.draw(random.Random(n), None, {**auto, "cut": "long"})  # its proof lines are the point
         assert (long["cut"], long["format"], long["text"]) == ("long", "none", "captions")
 
@@ -255,6 +256,75 @@ def test_a_reel_made_again_is_checked_again_so_it_is_never_silent(monkeypatch, t
     reel = projects.load(out["slug"])
     assert out["premise"] == "none/short/music/captions" and reel["music"] != "off"
     assert [w.split(":")[0] for w in reel["made"]["premise"]["fellBack"]] == ["format", "sound"]
+
+
+def test_a_drawn_format_the_footage_cannot_carry_is_replaced_by_another_before_the_reel_goes_without():
+    walk = {**premise.plain(), "format": "report", "cut": "walk"}
+    got = {premise.next_format(walk, {"report", "timeline"}, random.Random(n))["format"] for n in range(40)}
+    assert got == {"countdown", "pov"}
+    assert premise.next_format(walk, set(premise.FORMATS) - {"none"}, random.Random(1))["format"] == "none"
+    # drawn one after another where a day fails more often than not and a field report nearly always: the share of
+    # reels with no format stays at 40% or under (it was 80% on 7 Dec)
+    rng, win, none = random.Random(8), [], 0
+    for i in range(300):
+        led, failed = premise.recent(win), set()
+        d = premise.draw(rng, led, {k: "auto" for k in premise.PARTS})
+        while rng.random() < {"report": 0.95, "timeline": 0.7}.get(d["format"], 0.0):
+            failed.add(d["format"])
+            d = premise.next_format(d, failed, rng, led)
+        none += d["format"] == "none"
+        win.append({"slug": f"n{i}", "made_at": f"{i:04d}", "shots": [{"sec": 1}], "recipe": None if d["format"] == "none" else d["format"],
+                    "variant": {"walk": "site-walk", "take": "one-take"}.get(d["cut"]), "textMode": d["text"],
+                    "made": {"premise": {"tried": {"format": sorted(failed)[0]} if failed else {}}}})
+    assert none / 300 <= 0.4, none / 300
+
+
+def test_the_autopilot_tries_another_format_only_when_the_format_was_left_to_it(monkeypatch, tmp_path):
+    import studio.projects as projects
+    from studio import novelty, service
+
+    monkeypatch.setattr(projects, "DIR", tmp_path)
+    monkeypatch.setattr(assemble, "THEMES", {"lunch": {"title": "t", "style": "column"}})
+    lines = [{"kind": "line"}, {"kind": "line"}]
+    monkeypatch.setattr(assemble, "assemble", lambda theme, slug, **kw: {"slug": slug, "seed": 7, "shots": [{"src": "a.jpg", "sec": 2}],
+                                                                        "made_by": "assembler", "beats": lines, "recipe": kw["recipe"]})
+    monkeypatch.setattr(premise, "draw", lambda *a: {**premise.plain(), "format": "report", "drawn": ["format"]})
+    monkeypatch.setattr(novelty, "same_as_recent", lambda *a, **k: {"max": 0, "mean": 0, "with": None, "too": False, "against": 0})
+    auto = service._autopilot(["lunch"], None, False, by="auto", kind={"format": "auto"})[0]
+    assert auto["premise"].split("/")[0] in ("countdown", "pov")  # no capture day, no times of day: one of the other two
+    named = service._autopilot(["lunch"], None, False, by="auto", kind={"format": "report"})[0]
+    assert named["premise"].split("/")[0] == "none"  # a person asked for a report: say it did not work, never swap it
+
+
+@pytest.mark.parametrize("error", [RuntimeError, assemble.WornFootage])
+def test_a_drawn_format_with_too_few_clips_costs_neither_the_reel_nor_the_batch(monkeypatch, tmp_path, error):
+    import studio.projects as projects
+    from studio import novelty, service
+
+    def made(theme, slug, **kw):
+        if kw["recipe"] in ("report", "countdown", "pov"):
+            raise error("only 2 usable assets")
+        return {"slug": slug, "seed": 7, "shots": [{"src": "a.jpg", "sec": 2}], "made_by": "assembler", "beats": [], "recipe": kw["recipe"]}
+
+    monkeypatch.setattr(projects, "DIR", tmp_path)
+    monkeypatch.setattr(assemble, "THEMES", {"lunch": {"title": "t", "style": "column"}, "tea": {"title": "t", "style": "column"}})
+    monkeypatch.setattr(assemble, "assemble", made)
+    monkeypatch.setattr(novelty, "same_as_recent", lambda *a, **k: {"max": 0, "mean": 0, "with": None, "too": False, "against": 0})
+    for first in ("timeline", "report"):  # one that is made and then fails its check, and one that cannot be made at all
+        monkeypatch.setattr(premise, "draw", lambda *a, first=first: {**premise.plain(), "format": first, "drawn": ["format", "text"]})
+        rows = service._autopilot(["lunch", "tea"], None, False, by="auto", kind={"format": "auto", "text": "auto"})
+        assert [(r["theme"], r["premise"].split("/")[0]) for r in rows] == [("lunch", "none"), ("tea", "none")]
+    if error is RuntimeError:  # a person named it: the error is the answer
+        with pytest.raises(RuntimeError):
+            service._autopilot(["lunch"], None, False, kind={"format": "report"})
+
+
+def test_a_text_style_somebody_named_is_kept_when_the_format_is_drawn_or_replaced():
+    for n in range(60):
+        p = premise.draw(random.Random(n), None, {"format": "auto", "text": "stack", "cut": "short"})
+        assert p["text"] == "stack"
+        assert premise.next_format({**p, "format": "report"}, {"report"}, random.Random(n))["text"] == "stack"
+    assert premise.draw(random.Random(1), None, {"format": "countdown", "text": "stack"})["format"] == "countdown"
 
 
 def test_worn_long_clips_still_leave_the_short_loop_and_a_skipped_theme_leaves_no_file(monkeypatch, tmp_path):

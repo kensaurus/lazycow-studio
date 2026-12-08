@@ -302,7 +302,7 @@
     #home summary { min-height: 28px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
   }
   .brandplace > label:not(.chk) { flex: 1 1 140px; }  /* a checkbox line is a whole row, not a squeezed grid cell */
-  .tpills { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  .tpills { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px 8px; }
   .tpwrap { position: relative; display: grid; } .tpwrap > .tpill { padding-right: 34px; }
   .tpwrap > .tedit { position: absolute; top: 6px; right: 6px; padding: 3px 5px; min-height: 0; }
   .themeform .tf { display: grid; gap: 4px; margin: 10px 0; } .themeform textarea, .themeform input, .themeform select { width: 100%; }
@@ -314,7 +314,7 @@
   .tpill .tcheck { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: none; background: hsl(var(--h) 45% 32%); color: #fff; }
   .tpill.on .tcheck { background: hsl(var(--h) 70% 50%); } .tpill:not(.on) { opacity: .7; }
   .tpill .tname { display: flex; flex-direction: column; min-width: 0; flex: 1; } .tpill .tname b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tpill .tname .meta { font-size: 11px; }
-  .tbadge { position: absolute; top: -7px; right: 6px; font-size: 10px; padding: 1px 6px; border-radius: 999px; display: inline-flex; gap: 3px; align-items: center; }
+  .tbadge { position: absolute; top: -12px; right: 6px; font-size: 10px; padding: 1px 6px; border-radius: 999px; display: inline-flex; gap: 3px; align-items: center; }
   .tbadge.bad { background: var(--bad); color: #1a0d0b; } .tbadge.warn { background: var(--warn); color: #1d1606; } .tbadge svg.i { width: 11px; height: 11px; }
   .mk-more { margin-top: 10px; } .mk-more summary { cursor: pointer; } .mk-more .row { margin: 8px 0; flex-wrap: wrap; }
   button.primary.big { padding: 14px 20px; font-size: 15px; align-self: center; }
