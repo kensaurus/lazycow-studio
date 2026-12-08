@@ -2,6 +2,22 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.41.1 (2026-12-08)
+
+### Changed
+- A drawn format the footage cannot carry (a field report with clips from several days, a day without three times of
+  day) is now replaced by another format; the reel goes without one only when every other format failed too. A format
+  you name yourself is never swapped. Site walks can now be a countdown or POV as well.
+- A text style you name (a list, one held line, a line at the top) is kept: formats that bring their own captions are
+  no longer drawn over it.
+
+### Fixed
+- Make reels: a drawn format with too few fitting clips no longer stops the batch or skips the theme; another is tried.
+- Editor: Consent OK shows at once instead of after the whole reel list has loaded again, and Consent, Reject and
+  Approve wait while one of them is working, so a press is never lost or sent twice.
+- Footage moments: a video the graphics card cannot decode is read by the processor, instead of counting as empty.
+- Make reels: the footage badge no longer covers the first line of a two-line theme title.
+
 ## 0.41.0 (2026-12-07)
 
 Reels of different kinds, not one reel in different colours. Until now every reel was the same kind: a music track over

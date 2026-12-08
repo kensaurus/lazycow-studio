@@ -1103,7 +1103,17 @@ $("#newGo").onclick = async () => {
   try { await post("/api/assemble", { theme, slug, faces: $("#newFaces").checked, since: $("#newSince").value || null }); homeFilter = "making"; await loadOverview(); go(""); }
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 5000); }
 };
+/* 8 Dec 2026: after "Consent OK" the status went on saying "say they agreed" while the whole reel list loaded again
+   (13 s measured), and Approve showed nothing while it copied. The pressed buttons now wait, and consent reads only
+   this reel before the list. */
+const ACT_BUTTONS = ["consent", "reject", "approve"];
 async function act(name) {
+  if ($("#" + name).disabled) return;
+  const wait = (on) => { for (const id of ACT_BUTTONS) { $("#" + id).disabled = on; } $("#" + name).toggleAttribute("aria-busy", on); };
+  wait(true);
+  try { await actNow(name); } finally { wait(false); }
+}
+async function actNow(name) {
   const slug = "story-" + reel.slug;
   const note = name === "reject" ? prompt("What is wrong with it? (kept with the reel)") : "";
   if (note === null) return;
@@ -1111,8 +1121,13 @@ async function act(name) {
     const out = await post("/api/" + name, { slug, note });
     toast(`${ico("check", "sm")} ${name === "approve" ? `Approved. Files are in Drive ready/${esc(String(out).trim().split(/[\\/]/).pop())}` : name}`, 4000);
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message.trim().split("\n").pop())}`, 5000); return; }
+  if (name === "consent") {
+    const bare = slug.slice(6), fresh = await api("/api/reel?slug=" + encodeURIComponent(bare));
+    if (reel?.slug === bare) { reel = fresh; renderStatus(); }
+    loadOverview().catch(() => {});  // the list catches up behind the editor
+    return;
+  }
   await loadOverview();
-  if (name === "consent") { reel = await api("/api/reel?slug=" + encodeURIComponent(reel.slug)); renderStatus(); return; }
   const q = needsReview();
   if (q.length) go(q[0].slug); else { toast(`${ico("check", "sm")} Nothing left to review`, 3000); go(""); }
 }

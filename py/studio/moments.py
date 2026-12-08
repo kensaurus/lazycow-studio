@@ -127,16 +127,22 @@ def shown_size(src: Path) -> tuple[int, int] | None:
 def sample(src: Path, duration: float) -> tuple[np.ndarray, list[float]]:
     """RGB frames (n, SIDE, w, 3) once every 1/FPS s and their times."""
     keys = _keyframe_gap(src) <= KEY_GAP
-    pre = ["-hwaccel", "auto", *(["-skip_frame", "nokey"] if keys else [])]  # the GPU decodes when it can: half the time on 4K
+    pre = ["-skip_frame", "nokey"] if keys else []
     vf = f"fps={FPS},scale=-2:{SIDE}"
     size = shown_size(src)
     if size is None:
         return np.zeros((0, SIDE, SIDE, 3), np.uint8), []
     w0, h0 = size
     w = int(round(w0 * SIDE / h0 / 2)) * 2
-    proc = subprocess.run([str(ffmpeg_bin()), "-v", "error", *pre, "-i", str(src), "-vf", vf, "-an", "-f", "rawvideo",
-                           "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=1800)
-    n = len(proc.stdout) // (w * SIDE * 3)
+    n = 0
+    # The GPU decodes when it can: half the time on 4K. Where it cannot even start (8 Dec 2026: "Failed to create
+    # Direct3D device", then ffmpeg crashed), the video read as empty: the processor reads it instead.
+    for gpu in (["-hwaccel", "auto"], []):
+        proc = subprocess.run([str(ffmpeg_bin()), "-v", "error", *gpu, *pre, "-i", str(src), "-vf", vf, "-an", "-f", "rawvideo",
+                               "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=1800)
+        n = len(proc.stdout) // (w * SIDE * 3)
+        if n and proc.returncode == 0:
+            break
     if n == 0:
         return np.zeros((0, SIDE, w, 3), np.uint8), []
     frames = np.frombuffer(proc.stdout[: n * w * SIDE * 3], np.uint8).reshape(n, SIDE, w, 3)

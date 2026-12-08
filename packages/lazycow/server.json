@@ -3,7 +3,7 @@
   "name": "io.github.kensaurus/lazycow",
   "title": "Lazycow Studio",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan and post them.",
-  "version": "0.41.0",
+  "version": "0.41.1",
   "websiteUrl": "https://github.com/kensaurus/lazycow-studio",
   "icons": [
     {
@@ -31,7 +31,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "lazycow",
-      "version": "0.41.0",
+      "version": "0.41.1",
       "transport": {
         "type": "stdio"
       },
@@ -62,9 +62,9 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/kensaurus/lazycow-studio/releases/download/v0.41.0/lazycow-0.41.0.mcpb",
-      "version": "0.41.0",
-      "fileSha256": "dabcfa30e2331d9957d6853e5071c6c8a108cb056e5f404996ace4a90f52e412",
+      "identifier": "https://github.com/kensaurus/lazycow-studio/releases/download/v0.41.1/lazycow-0.41.1.mcpb",
+      "version": "0.41.1",
+      "fileSha256": "acf4ba1684d1146cbdc4bd70ebefc83fd9b9650797e0361c697d4e586920e236",
       "transport": {
         "type": "stdio"
       }
