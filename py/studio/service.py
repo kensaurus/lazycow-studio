@@ -459,6 +459,8 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
                          "and what to film), or POST /api/themes, then make reels.")
     from studio import genres
 
+    from studio.projects import all_projects
+
     asked_cut = cut
     for key in themes or list(THEMES):
         if key not in THEMES:
@@ -474,8 +476,6 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
         kind_asked = {**{k: (kind or {}).get(k) for k in ("format", "sound", "text")}, "cut": cut}  # a named cut stands, and the other parts are drawn to suit it
 
         def draw_kind() -> dict:
-            from studio.projects import all_projects
-
             return pm.draw(random.Random(), pm.recent(all_projects(), skip=slug), kind_asked, own_recipe)  # this batch's reels count too
 
         def made_with(p: dict) -> dict:
@@ -487,27 +487,49 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
                             sound=p["sound"] if p["sound"] != "music" else None, text=p["text"] if p["text"] != "captions" else None)
 
         def build() -> dict:
-            p = draw_kind()
-            fell, tried_cut = [], None
-            try:
-                project = made_with(p)
-            except RuntimeError as err:  # WornFootage too: worn long clips still leave the short loop
-                if p["cut"] not in ("walk", "take") or cut != "auto":
-                    raise
-                fell.append(f"cut: {err}")  # not enough long clips for a walk or one take: the short loop instead
-                tried_cut = p["cut"]
-                p = pm.fits({**p, "cut": "short"}, own_recipe)
-                project = made_with(p)
-            tried = {"cut": tried_cut} if tried_cut else {}
+            fell, tried = [], {}
+            failed: set[str] = set()  # drawn formats this footage could not carry
+            worked: set[str] = set()  # cuts it had enough clips for
+
+            def another(p: dict) -> dict:
+                failed.add(p["format"])
+                return pm.next_format(p, failed, random.Random(), pm.recent(all_projects(), skip=slug))
+
+            def attempt(p: dict) -> tuple[dict, dict]:
+                """The reel made with p, or with what is left once a drawn cut or format has too few clips (WornFootage
+                too). A cut or format somebody named is not given up here: its error is the answer."""
+                while True:
+                    try:
+                        project = made_with(p)
+                        worked.add(p["cut"])
+                        return project, p
+                    except RuntimeError as err:
+                        swap = kind_asked["format"] == "auto" and not own_recipe and p["format"] != "none"
+                        if cut == "auto" and p["cut"] in ("walk", "take") and not (swap and p["cut"] in worked):
+                            fell.append(f"cut: {err}")  # not enough long clips for a walk or one take: the short loop instead
+                            tried["cut"] = p["cut"]
+                            p = pm.fits({**p, "cut": "short"}, own_recipe)
+                        elif swap:  # a field report wants longer videos of one day: too few of them is no reason to make no reel
+                            fell.append(f"format: {err}")
+                            tried["format"] = p["format"]
+                            p = another(p)
+                        else:
+                            raise
+
+            project, p = attempt(draw_kind())
             # What this footage could not carry goes back to the plain part, and the reel is made again, with other clips:
             # so it is checked again too. A theme's own recipe has no plain part to go back to.
+            # A drawn format that failed is replaced by another one before the reel goes without.
             while bad := [b for b in pm.check(project, p) if not (own_recipe and b.startswith("format:"))]:
                 fell += bad
                 tried.update({line.split(":", 1)[0]: p[line.split(":", 1)[0]] for line in bad if line.split(":", 1)[0] in pm.PARTS})
-                p = pm.fallback(p, bad)
+                lost = p["format"] if any(b.startswith("format:") for b in bad) else None
+                p = {**pm.fallback(p, [b for b in bad if not b.startswith("format:")]), "format": p["format"]}
+                if lost:
+                    p = another(p) if kind_asked["format"] == "auto" else pm.fits({**p, "format": "none"})
                 if own_recipe:
                     p["format"] = own_recipe
-                project = made_with(p)
+                project, p = attempt(p)
             # The cut and format are the ones the reel was made with; its sound and text are read from what it became.
             fixed = {"cut": p["cut"], "format": p["format"] if p["format"] in pm.FORMATS or p["format"] in RECIPES else "none"}
             cut_now = fixed["cut"] if fixed["cut"] in CUTS else "short"

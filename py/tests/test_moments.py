@@ -105,6 +105,22 @@ def test_a_portrait_phone_video_is_read_upright_and_whole(tmp_path):
     assert len(times) >= 5
 
 
+def test_a_video_the_gpu_cannot_read_is_read_by_the_processor(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    asked = []
+
+    def run(cmd, **kw):
+        asked.append("-hwaccel" in cmd)
+        return SimpleNamespace(returncode=3221225477, stdout=b"") if asked[-1] else SimpleNamespace(returncode=0, stdout=bytes(224 * 126 * 3 * 2))
+
+    monkeypatch.setattr(moments, "shown_size", lambda src: (180, 320))
+    monkeypatch.setattr(moments, "_keyframe_gap", lambda src: 99)
+    monkeypatch.setattr(moments.subprocess, "run", run)
+    frames, times = moments.sample(tmp_path / "a.mp4", 2.0)
+    assert asked == [True, False] and len(frames) == len(times) == 2
+
+
 def test_a_read_that_stopped_short_ends_its_last_moment_at_the_last_frame():
     lake = unit(0, 0, 1)
     segs = moments.segment(np.stack([lake] * 4), [0.0, 1.0, 2.0, 3.0], 60.0)
