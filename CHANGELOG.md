@@ -2,6 +2,14 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.41.3 (2026-12-09)
+
+### Fixed
+- Make reels: a field report keeps its own calm pace, like a site walk: its shots of one day run about 4 s each (19 s in
+  all). A lively mood or a fast track had cut them to 1-2.5 s, a 9 s reel with four lines to read.
+- Render check: a reel in the Letters look no longer fails for black at its start. Its headline over black is how the
+  look opens; it shows as a warning that says so, and black later in the reel is still a failure.
+
 ## 0.41.2 (2026-12-09)
 
 ### Fixed

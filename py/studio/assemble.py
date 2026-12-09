@@ -66,7 +66,7 @@ TAKE_SHOT = (10.0, 14.0)
 TAKE_LINES = 1
 # Field report (recipe "report", 29 Nov 2026 genres): a few calm shots of one capture day, in the order they were
 # filmed, each stamped with its own date and time of day. Moving picture only; a day needs SAME_DAY_MIN clips.
-REPORT_RHYTHM = [4.5, 4.0, 4.0, 4.5, 3.0]  # 20 s
+REPORT_RHYTHM = [4.0, 4.0, 4.0, 4.0, 3.0]  # 19 s: a short reel's shots run 4 s at most (reels.SHOT_MAX)
 
 
 def walk_theme(theme: dict) -> dict:
@@ -846,16 +846,17 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
             stage = {**stage, "look": None}
     marks = mark_kind(stage)
     # The reel's mood and story shape (studio.arcs), drawn from their own random stream so a seed still gives the same
-    # clips. A long explainer and a site walk keep their own calm pace.
+    # clips. A long explainer, a site walk and a field report keep their own calm pace: a field report has its five
+    # shots of one day, so a lively mood (or a fast track's beat) only made them shorter (9 Dec 2026: 9 s, four lines).
+    report = stage["recipe"] == "report" and not long_cut and not walk
     shape = None
-    if not long_cut and not walk:
+    if not long_cut and not walk and not report:
         from studio import arcs, novelty
         from studio.learn import pick_level
 
         srng = random.Random(seed ^ 0x5EED)
         learned = {} if (mood and arc) else {k: pick_level(k, v, srng) for k, v in (("mood", tuple(arcs.MOODS)), ("arc", arcs.ARCS))}
         shape = arcs.draw(srng, novelty.ledger(skip=slug), learned, mood, arc)
-    report = stage["recipe"] == "report" and not long_cut and not walk
     same_day = report or bool(theme.get("sameDay"))
     short = REPORT_RHYTHM if report else RHYTHM
     # 7 Dec 2026: how many shots follows the mood (studio.arcs.shot_plan): 87 of 135 reels since 29 Nov had exactly
@@ -903,7 +904,7 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     last = chosen[-1]
     if not walk and last["cand"]["kind"] == "video" and (last["cand"]["duration"] or 0) >= 3.8:
         last["sec"] = 3.0  # a held shot under the end card (a site walk keeps its long closing shot; the card takes its end)
-    # Fitting cuts to the music's beat would squeeze the explainer back to ~20 s, and a site walk to 1-4 s cuts; both keep their own pace.
+    # Fitting cuts to the music's beat would squeeze the explainer back to ~20 s, and a site walk or field report to 1-4 s cuts; each keeps its own pace.
     # The reel's own track, drawn once against what plays around it (studio.novelty) and kept on the reel: the cuts are
     # fitted to the track the reel will play (before 29 Nov they were fitted to the theme's track, another one).
     from studio.sound import draw_track, library as sound_library
@@ -913,7 +914,7 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         pass  # the theme plays its clips' own sound (night sound), or this reel does (studio.premise "ambient")
     elif any(t["kind"] == "music" and t.get("license") in ("CC0", "PDM") for t in sound_library()):
         music_pick = draw_track({"slug": slug, "theme": key, **({"mood": shape["mood"]} if shape else {})}, 12)
-    bpm = None if long_cut or walk else _on_the_beat(theme, chosen, rng, music_pick, shape)
+    bpm = None if long_cut or walk or report else _on_the_beat(theme, chosen, rng, music_pick, shape)
     if shape and bpm is None:  # no beat to follow (no track, or one without a pulse): the arc's lengths on the 0.5 s grid
         from studio.arcs import targets
 

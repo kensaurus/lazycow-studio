@@ -954,7 +954,7 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     stage(5, "mixing music and sound effects")
     masters, audio = _score(reel, out, total, sizes)
     report = verify_master(masters["9x16"])
-    gate = _qa(masters, audio, [{"src": m["src"], "start": m["start"], "sec": m["sec"]} for m in meta])
+    gate = _qa(masters, audio, [{"src": m["src"], "start": m["start"], "sec": m["sec"]} for m in meta], look=props.get("look"))
     if not candidate:
         stage(6, "cutting a copy for every network")
         package(slug)
@@ -1018,7 +1018,30 @@ def dark_by_nature(gate: dict, shots: list[dict], light=None) -> dict:
     return gate
 
 
-def _qa(masters: dict[str, Path], audio: dict | None, shots: list[dict] | None = None) -> dict:
+# s: src/looks.tsx LettersOpen, the headline in white over black (frames 0-62 at 30 fps) before the picture shows
+LETTERS_OPEN = 62 / 30
+
+
+def opens_on_letters(gate: dict) -> dict:
+    """The Letters look opens on its headline in white over black (src/looks.tsx LettersOpen): a black run inside those
+    first seconds is that opening, not a lost picture, and becomes a warning that says so. A run that reaches past the
+    opening stays a failure (fire-1209-2, 9 Dec 2026: "black 1.2 s at 0.0-1.2 s" failed two of its three sizes)."""
+    import re
+
+    for res in gate.values():
+        for c in res.get("checks", []):
+            if c.get("id") != "black" or c.get("level") != "bad":
+                continue
+            spans = [(float(a), float(b)) for a, b in re.findall(r"at ([\d.]+)-([\d.]+) s", c.get("found", ""))]
+            if spans and all(b <= LETTERS_OPEN + 0.05 for _, b in spans):
+                c["level"] = "warn"
+                c["found"] += " (the Letters look opens on its headline over black: by design)"
+                c["fix"] = "Nothing to fix, unless you want the reel to open on a picture: pick another look."
+        res["ok"] = not any(c.get("level") == "bad" for c in res.get("checks", []))
+    return gate
+
+
+def _qa(masters: dict[str, Path], audio: dict | None, shots: list[dict] | None = None, look: str | None = None) -> dict:
     """The quality gate (studio.verify.qa) on every aspect's master. It only flags: a "bad" check never stops or
     removes a render, and a failure of the gate itself is recorded, not raised."""
     from studio.verify import qa_all
@@ -1026,6 +1049,8 @@ def _qa(masters: dict[str, Path], audio: dict | None, shots: list[dict] | None =
     gate = qa_all(masters, music=bool((audio or {}).get("music")))
     if shots:
         gate = dark_by_nature(gate, shots)
+    if look == "letters":
+        gate = opens_on_letters(gate)
     for aspect, res in gate.items():
         flagged = [f"{c['id']} {c['level']}: {c['found']}" for c in res["checks"] if c["level"] != "ok"]
         print(f"QA {aspect} {'ok' if res['ok'] else 'BAD'}" + (" | " + " | ".join(flagged) if flagged else ""), flush=True)
@@ -1075,7 +1100,8 @@ def remix(slug: str) -> dict:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     manifest["audio"] = {"bed": manifest.get("audio", {}).get("bed"), "wave": str(_wave(masters["9x16"], out)), **audio}
     manifest["stats"]["lufs"] = _lufs(masters["9x16"])
-    manifest["qa"] = _qa(masters, audio, [{"src": x["path"], "start": x.get("in") or 0, "sec": x["sec"]} for x in manifest.get("shots", []) if x.get("path")])
+    manifest["qa"] = _qa(masters, audio, [{"src": x["path"], "start": x.get("in") or 0, "sec": x["sec"]} for x in manifest.get("shots", []) if x.get("path")],
+                         look=manifest.get("look"))
     manifest["channels"] = _channel_info(slug)
     manifest["outputs"] = {k: str(v) for k, v in masters.items()}
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
