@@ -160,3 +160,24 @@ def test_the_autopilot_takes_the_walk_cut(monkeypatch, tmp_path):
     assert p["sfx"] is False and p.get("look") in asm.WALK_LOOKS, "Vary the look never gives a site walk a punchy look"
     assert service.handle({"cmd": "autopilot", "themes": ["kumo"], "cut": "walk"})[0]["cut"] == "walk"
     assert service.handle({"cmd": "autopilot", "themes": ["kumo"], "cut": "odd"})[0]["cut"] == "short"
+
+
+@pytest.mark.parametrize("beat", [False, True])
+def test_a_field_report_keeps_its_own_calm_pace(library, monkeypatch, beat):
+    """9 Dec 2026: a field report drawn "lively" was cut to its mood's 1-2.5 s shots (or onto a fast track's beat), and
+    its five shots of one day made a 9 s reel with four lines to read. Like a site walk it keeps its own pace."""
+    from studio.assemble import REPORT_RHYTHM
+
+    if beat:  # a track with a pulse would move every cut onto its 1 s beat
+        def on_the_beat(theme, chosen, *a, **k):
+            for c in chosen:
+                c["sec"] = 1.0
+            return 150
+        monkeypatch.setattr(asm, "_on_the_beat", on_the_beat)
+    p = asm.assemble(dict(THEME), "report-test", recipe="report", mood="lively", seed=3, with_layers=False)
+    secs = [s["sec"] for s in p["shots"]]
+    assert len(secs) == len(REPORT_RHYTHM)
+    assert sum(secs) >= 16, f"a field report runs about {sum(REPORT_RHYTHM):g} s, not {sum(secs):g} s: {secs}"
+    assert min(secs) >= 3.0, secs
+    assert p.get("mood") in (None, "calm") and p["bpm"] is None
+    assert check_reel(p) == []
