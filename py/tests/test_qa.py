@@ -142,3 +142,31 @@ def test_a_black_run_inside_a_shot_that_is_dark_at_its_source_is_a_warning_not_a
     assert edge["ok"]  # 0.1 s into the planned end of a lit shot: a transition moved the cut, the run is the star photo
     unread = dark_by_nature(gate("black 0.9 s at 3.4-4.3 s"), shots, light=lambda m: None)["9x16"]
     assert not unread["ok"]  # a source that cannot be read keeps the failure
+
+
+def test_the_letters_opening_over_black_is_a_warning_but_black_after_it_stays_a_fault():
+    """9 Dec 2026: the Letters look opens on its headline in white over black (src/looks.tsx LettersOpen, about 2 s);
+    the final check read it as "black 1.2 s at 0.0-1.2 s" and failed two of the reel's three sizes."""
+    from studio.reels import LETTERS_OPEN, opens_on_letters
+
+    def gate(found):
+        return {"9x16": {"ok": False, "checks": [{"id": "black", "level": "bad", "found": found, "fix": "x"}, {"id": "loud", "level": "ok", "found": ""}]}}
+
+    opening = opens_on_letters(gate("black 1.2 s at 0.0-1.2 s"))["9x16"]
+    assert opening["ok"] and opening["checks"][0]["level"] == "warn" and "Letters" in opening["checks"][0]["found"]
+    later = opens_on_letters(gate("black 0.9 s at 5.0-5.9 s"))["9x16"]
+    assert not later["ok"]  # a lost picture later in the reel is still a fault
+    both = opens_on_letters(gate("black 1.2 s at 0.0-1.2 s; black 0.6 s at 8.0-8.6 s"))["9x16"]
+    assert not both["ok"]
+    past = opens_on_letters(gate(f"black 3.0 s at 0.0-{LETTERS_OPEN + 1:.1f} s"))["9x16"]
+    assert not past["ok"]  # black that runs on past the opening is more than the headline
+
+
+def test_only_a_letters_reel_gets_its_opening_excused(monkeypatch):
+    import studio.reels as reels
+    import studio.verify as verify
+
+    bad = lambda: {"9x16": {"ok": False, "checks": [{"id": "black", "level": "bad", "found": "black 1.2 s at 0.0-1.2 s", "fix": "x"}]}}
+    monkeypatch.setattr(verify, "qa_all", lambda masters, music=False: bad())
+    assert reels._qa({"9x16": "x.mp4"}, None, look="letters")["9x16"]["ok"]
+    assert not reels._qa({"9x16": "x.mp4"}, None, look="punch")["9x16"]["ok"]
