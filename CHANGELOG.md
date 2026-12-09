@@ -2,6 +2,14 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.41.2 (2026-12-09)
+
+### Fixed
+- Make reels: with a Mixed cut, a format or text style you name is kept; the cut is drawn among those that can show it.
+  Every format the footage could not carry now counts as tried, not only the last one.
+- Editor: Approve, Reject and Consent come back 30 seconds at most after the action is done, even if the reel list
+  never loads, and approving or rejecting a reel no longer pulls you away from another reel or page you opened meanwhile.
+
 ## 0.41.1 (2026-12-08)
 
 ### Changed

@@ -275,7 +275,7 @@ def test_a_drawn_format_the_footage_cannot_carry_is_replaced_by_another_before_t
         none += d["format"] == "none"
         win.append({"slug": f"n{i}", "made_at": f"{i:04d}", "shots": [{"sec": 1}], "recipe": None if d["format"] == "none" else d["format"],
                     "variant": {"walk": "site-walk", "take": "one-take"}.get(d["cut"]), "textMode": d["text"],
-                    "made": {"premise": {"tried": {"format": sorted(failed)[0]} if failed else {}}}})
+                    "made": {"premise": {"tried": {"format": sorted(failed)} if failed else {}}}})
     assert none / 300 <= 0.4, none / 300
 
 
@@ -314,6 +314,8 @@ def test_a_drawn_format_with_too_few_clips_costs_neither_the_reel_nor_the_batch(
         monkeypatch.setattr(premise, "draw", lambda *a, first=first: {**premise.plain(), "format": first, "drawn": ["format", "text"]})
         rows = service._autopilot(["lunch", "tea"], None, False, by="auto", kind={"format": "auto", "text": "auto"})
         assert [(r["theme"], r["premise"].split("/")[0]) for r in rows] == [("lunch", "none"), ("tea", "none")]
+        # every format that failed counts as tried, not only the last one
+        assert projects.load(rows[0]["slug"])["made"]["premise"]["tried"] == {"format": ["countdown", "pov", "report", "timeline"]}
     if error is RuntimeError:  # a person named it: the error is the answer
         with pytest.raises(RuntimeError):
             service._autopilot(["lunch"], None, False, kind={"format": "report"})
@@ -325,6 +327,13 @@ def test_a_text_style_somebody_named_is_kept_when_the_format_is_drawn_or_replace
         assert p["text"] == "stack"
         assert premise.next_format({**p, "format": "report"}, {"report"}, random.Random(n))["text"] == "stack"
     assert premise.draw(random.Random(1), None, {"format": "countdown", "text": "stack"})["format"] == "countdown"
+
+
+def test_a_mixed_cut_is_drawn_among_the_cuts_that_can_show_what_somebody_named():
+    for n in range(200):
+        assert premise.draw(random.Random(n), None, {"cut": "auto", "format": "countdown"})["format"] == "countdown"  # never one take
+        assert premise.draw(random.Random(n), None, {"cut": "auto", "format": "auto", "text": "stack"})["text"] == "stack"
+    assert {premise.draw(random.Random(n), None, {"cut": "auto", "format": "none"})["cut"] for n in range(200)} == set(premise.CUTS)
 
 
 def test_worn_long_clips_still_leave_the_short_loop_and_a_skipped_theme_leaves_no_file(monkeypatch, tmp_path):

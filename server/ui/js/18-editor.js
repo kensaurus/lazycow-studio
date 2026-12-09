@@ -1107,6 +1107,9 @@ $("#newGo").onclick = async () => {
    (13 s measured), and Approve showed nothing while it copied. The pressed buttons now wait, and consent reads only
    this reel before the list. */
 const ACT_BUTTONS = ["consent", "reject", "approve"];
+/* The read after an action: a failed one, or one never answered (the studio restarted), gives null after 30 s at most,
+   so it never keeps the buttons locked. The action itself has no limit here (Approve copies files to Drive). */
+const inTime = (read, ms = 30000) => Promise.race([read.catch(() => null), new Promise((r) => setTimeout(r, ms, null))]);
 async function act(name) {
   if ($("#" + name).disabled) return;
   const wait = (on) => { for (const id of ACT_BUTTONS) { $("#" + id).disabled = on; } $("#" + name).toggleAttribute("aria-busy", on); };
@@ -1114,7 +1117,7 @@ async function act(name) {
   try { await actNow(name); } finally { wait(false); }
 }
 async function actNow(name) {
-  const slug = "story-" + reel.slug;
+  const bare = reel.slug, slug = "story-" + bare;
   const note = name === "reject" ? prompt("What is wrong with it? (kept with the reel)") : "";
   if (note === null) return;
   try {
@@ -1122,13 +1125,14 @@ async function actNow(name) {
     toast(`${ico("check", "sm")} ${name === "approve" ? `Approved. Files are in Drive ready/${esc(String(out).trim().split(/[\\/]/).pop())}` : name}`, 4000);
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message.trim().split("\n").pop())}`, 5000); return; }
   if (name === "consent") {
-    const bare = slug.slice(6), fresh = await api("/api/reel?slug=" + encodeURIComponent(bare));
-    if (reel?.slug === bare) { reel = fresh; renderStatus(); }
+    const fresh = await inTime(api("/api/reel?slug=" + encodeURIComponent(bare)));
+    if (fresh && reel?.slug === bare) { reel = fresh; renderStatus(); }
     loadOverview().catch(() => {});  // the list catches up behind the editor
     return;
   }
-  await loadOverview();
-  const q = needsReview();
+  await inTime(loadOverview());
+  if (/^#\/reel\/([a-z0-9-]+)/.exec(location.hash)?.[1] !== bare) return;  // they went on to another reel or page: leave them there
+  const q = needsReview().filter((r) => r.slug !== bare);
   if (q.length) go(q[0].slug); else { toast(`${ico("check", "sm")} Nothing left to review`, 3000); go(""); }
 }
 $("#approve").onclick = () => (isDirty() ? toast("Save & render (or Apply sound) before approving") : act("approve"));

@@ -511,7 +511,6 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
                             p = pm.fits({**p, "cut": "short"}, own_recipe)
                         elif swap:  # a field report wants longer videos of one day: too few of them is no reason to make no reel
                             fell.append(f"format: {err}")
-                            tried["format"] = p["format"]
                             p = another(p)
                         else:
                             raise
@@ -530,6 +529,8 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
                 if own_recipe:
                     p["format"] = own_recipe
                 project, p = attempt(p)
+            if failed:
+                tried["format"] = sorted(failed)
             # The cut and format are the ones the reel was made with; its sound and text are read from what it became.
             fixed = {"cut": p["cut"], "format": p["format"] if p["format"] in pm.FORMATS or p["format"] in RECIPES else "none"}
             cut_now = fixed["cut"] if fixed["cut"] in CUTS else "short"
