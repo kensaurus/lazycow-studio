@@ -149,7 +149,12 @@ def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: 
             continue
         scored = []
         options = allowed(part, out, theme_recipe)
-        for o in keeps_text(options, asked.get("text")) if part == "format" and not theme_recipe else options:
+        if part == "format" and not theme_recipe:
+            options = keeps_text(options, asked.get("text"))
+        if part == "cut":  # only the cuts that can show a format or text somebody named (one take has no countdown)
+            named = [k for k in ("format", "text") if asked.get(k) in PARTS[k] and not (k == "format" and theme_recipe)]
+            options = [c for c in options if all(asked[k] in allowed(k, {"cut": c}) for k in named)]
+        for o in options:
             score = math.log(PRIOR[part].get(o, 1.0))
             if led is not None:
                 score -= led.penalty(part, o)
@@ -185,7 +190,8 @@ def recent(projects: list[dict], n: int = RECENT, skip: str | None = None) -> Re
         for part, value in of(p).items():
             counts[(part, value)] = counts.get((part, value), 0.0) + 1
         for part, value in (((p.get("made") or {}).get("premise") or {}).get("tried") or {}).items():
-            counts[(part, value)] = counts.get((part, value), 0.0) + 1
+            for v in [value] if isinstance(value, str) else value:  # every format that failed (one name until 9 Dec)
+                counts[(part, v)] = counts.get((part, v), 0.0) + 1
     return Recent(counts)
 
 
