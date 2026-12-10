@@ -228,36 +228,6 @@ function renderHome(force) {
   if (renderHome.shown !== page) { renderHome.shown = page; $("#home").classList.remove("enter"); void $("#home").offsetWidth; $("#home").classList.add("enter"); }
   else $("#home").classList.remove("enter");
 }
-/* "What should I do now?" — the studio reads its own state and offers the three most useful next steps,
-   most urgent first: a computer that cannot render, reels waiting for you, a gap in the posting plan,
-   renders under way, the shot the library is missing. Each one is a button that goes there. */
-function nextSteps() {
-  const out = [];
-  const add = (rank, tone, icon, text, attrs) => {
-    const to = /data-goto="([a-z]+)/.exec(attrs)?.[1]; if (to && !ftShown(to)) return;  // simple mode: no step into a hidden tool
-    out.push({ rank, html: `<button class="step ${tone}" ${attrs}>${ico(icon, "sm")}<span>${text}</span>${ico("chev-r", "sm")}</button>` });
-  };
-  const v = sys.verdict();
-  const phoneOnly = v === "slow" && window.innerWidth < 900;  // a phone looking at the pages is fine; the editor says so itself
-  if (v === "blocked" || (v === "slow" && !phoneOnly)) add(0, v === "blocked" ? "bad" : "warn", "alert", esc(tr(sys.msgKey())), `data-sysopen="1"`);
-  const review = needsReview();
-  if (review.length) add(1, "warn", "eye", tr(review.length === 1 ? "next.review1" : "next.review", { n: review.length, t: span(review.length * 60) }), `data-act="review"`);
-  const busy = overview.reels.filter(busyJob);
-  if (busy.length) {
-    const eta = Math.max(...busy.map((r) => r.job.eta || 0));
-    void eta;  // rendering is not a to-do: it lives in the status bar and on Reels › Being made
-  }
-  const approved = overview.reels.filter((r) => !r.house && r.status === "approved" && reelState(r) === "topost");
-  for (const [k, c] of Object.entries(connections)) if (c?.error && !c.connected) add(1, "bad", "alert", tr("next.reconnect", { n: esc(c.name || k) }), `data-goto="accounts"`);
-  const repeats = overview.reels.filter((r) => mayPost(r) && r.sameWords > 0 && reelState(r) !== "posted");
-  if (repeats.length) add(2, "warn", "type", tr("next.words", { n: repeats.length }), `data-goto="words"`);
-  if (approved.length) add(2, "ok", "send", tr("next.approved", { n: approved.length }), `data-goto="posting"`);
-  const thin = (overview.filmNext || []).filter((g) => !g.left);
-  if (thin.length) add(5, "info", "camera", tr("next.film", { t: esc(thin[0].title || thin[0].theme), w: esc(mkNeed(thin[0])), n: thin.length }), `data-goto="footage"`);
-  if (!out.length && !overview.reels.some((r) => !r.house)) return "";  // nothing made yet: the empty state asks once
-  if (!out.length) add(6, "ok", "clapper", tr("next.make"), `id="toggleMaker"`);
-  return `<nav class="nextsteps" aria-label="${tr("next.title")}"><span class="meta">${tr("next.title")}</span>${out.sort((a, b) => a.rank - b.rank).slice(0, 3).map((x) => x.html).join("")}</nav>`;
-}
 /* 30 Nov 2026: "Approve all N" is gone. An outside review found no reel rejected in 30 days with a button that approved
    28 at once beside a queue scored 40 to 100: approval is a look at each reel, five at a time (REVIEW_BATCH). */
 const REVIEW_BATCH = 5;

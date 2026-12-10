@@ -22,7 +22,7 @@ import json
 import os
 import re
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from studio import gapi
 from studio.config import DATA

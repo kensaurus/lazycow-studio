@@ -35,10 +35,7 @@ const { fontFamily: KLEE } = loadKlee("normal", { weights: ["600"] });
 const { fontFamily: KALAM } = loadKalam("normal", { weights: ["700"] });
 const { fontFamily: DELA } = loadDela("normal", { weights: ["400"] });
 
-const PAPER = "#f3ede1";
 const INK = "#1d1b18";
-const SOFT = "#5a534a";
-const MARK = "rgba(255, 214, 64, 0.85)";
 const CLAMP = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 type Words = { ja: string; en?: string };

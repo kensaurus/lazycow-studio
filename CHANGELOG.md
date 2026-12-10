@@ -2,6 +2,23 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.41.4 (2026-12-10)
+
+### Fixed
+- Setup on Windows: the Python packages the setup installs now include tzdata, so an audience in another country (London,
+  New York) is read in its own time zone. Without it the posting hours for such an audience came out wrong.
+
+### Changed
+- Updated: Remotion 4.0.549, playwright-core 1.65.2, TypeScript 7.0.2 (the native compiler), ws 8.23.2, and the setup's
+  Python packages (numpy 2.5.5, OpenCV 5.1, cryptography 51, open_clip 4.3 and their dependencies) on every system.
+- The optional HyperFrames render engine installs 0.10.29 with GSAP 3.15.1 (it needs Node 22.19 or newer).
+- @remotion/renderer and @remotion/bundler are listed as the studio's own packages (the photo-post stills use them);
+  the unused @remotion/captions is gone.
+
+### Removed
+- Code nothing used any more: the first prototype's grade module, a few helper functions, the old "Next" strip on Home
+  with its words and styles, and unused imports.
+
 ## 0.41.3 (2026-12-09)
 
 ### Fixed
