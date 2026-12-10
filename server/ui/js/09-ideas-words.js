@@ -270,14 +270,6 @@ async function loadRev(slug) { if (revCache[slug]) return; revCache[slug] = "loa
 function reviewList() { return overview.reels.filter((r) => !r.house && r.rendered && r.status === "rendered" && !busyJob(r) && !r.wordsPending); }
 /* What Approve leads to, in one sentence that follows the Runs by itself switch (fresh-user review: "the user can't
    tell if Approve posts now"). */
-/* What the studio does by itself, said where people see work happen without having pressed anything (fresh-user
-   review: "Being made went from 1 to 4 and nothing explains it"). Follows the Runs by itself switches. */
-function autoNote() {
-  if (autoView === null && !autoLoading) { autoLoading = true; api("/api/autopost").then((v) => { autoView = v; }).catch(() => {}).finally(() => { autoLoading = false; if (["reels", "making"].includes(page)) renderHome(true); }); }
-  const pl = autoView?.settings?.plan;
-  if (!pl) return "";
-  return `<p class="note autonote">${ico("clock", "sm")} ${pl.on ? tr("auto.on", { h: String(pl.hour ?? 9).padStart(2, "0") }) : tr("auto.off")}${autoView.settings.verify?.on ? " " + tr("auto.check") : ""} ${tr("auto.yours")} <a href="#/posting">${tr("auto.see")} ›</a></p>`;
-}
 function afterApprove() {
   rvFresh();
   const w = rvWhere(), manual = autoView?.settings?.plan?.on === false;

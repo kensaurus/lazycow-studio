@@ -19,7 +19,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from studio.providers.http import KIND_CODE, KIND_STATUS, AiError, _json, _provider_error
+from studio.providers.http import KIND_CODE, KIND_STATUS, AiError, _provider_error
 
 POLL_FIRST, POLL_MAX, POLL_GROWTH = 3.0, 15.0, 1.5   # seconds: 3 s, backing off to 15 s
 SUBMIT_TIMEOUT = 60
@@ -186,7 +186,3 @@ def with_kind(err: AiError, kind: str | None) -> AiError:
         err.kind = kind
         err.code = KIND_CODE.get(kind, err.code)
     return err
-
-
-def json_body(raw: bytes):
-    return _json(raw)

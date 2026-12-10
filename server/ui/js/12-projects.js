@@ -432,10 +432,6 @@ function srcKind(x) {
   if (/[\\/](My Drive|Shared drives|マイドライブ)[\\/]|Google ?Drive/i.test(pth)) return ["drive", "src.k.drive", "src.k.drive.tip"];
   return ["pc", "src.k.pc", "src.k.pc.tip"];
 }
-function srcPlace(pth) {
-  const parts = String(pth || "").split(/[\\/]/).filter(Boolean);
-  return parts.length > 3 ? `${parts[0]}\\…\\${parts.slice(-2).join("\\")}` : String(pth || "");
-}
 /* The source map: where footage comes from, drawn like a mind map. The project sits in the middle; each footage
    place is a branch, a folder inside another place hangs off it, and the studio inbox splits into what fills it
    (Google Photos picks, the drop box, files dropped on this page). Colour and icon say the kind of place, the same

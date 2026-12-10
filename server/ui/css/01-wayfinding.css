@@ -254,14 +254,7 @@ button.hchip { cursor: pointer; }
   .spill { left: 0; bottom: 0; border-radius: 0 var(--r-sm) 0 0 !important; padding: 4px 10px !important; font-size: 12px !important; letter-spacing: .02em; }
   .rcard, .acard, .kit, .accsum, .helpnote, .empty, .offlist li, .rtool, .sheet, .panel { border-radius: var(--r-md) !important; }
   button, a.btn, input, select, textarea { border-radius: var(--r-md); }
-  /* "What next" chips: one row each with room for the text, never spilling out of the box. */
-  .nextsteps { display: grid; grid-template-columns: auto repeat(auto-fit, minmax(260px, 1fr)); align-items: stretch; gap: 8px; margin: 0 0 14px; }
-  .nextsteps > .meta { align-self: center; white-space: nowrap; }
-  .step { max-width: none; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 9px 12px; border: 1px solid var(--rule); border-left-width: 4px; line-height: 1.4; }
-  .step > span { min-width: 0; overflow-wrap: anywhere; }
   }
-  @media (max-width: 680px) { @layer legacy { .nextsteps { grid-template-columns: 1fr; }
-  } }
   /* Sub-tabs inside a section: text tabs with a rule, the open one underlined in ink. */
   @layer legacy {
   .subtabs { display: flex; gap: 2px; margin: -4px 0 16px; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; }

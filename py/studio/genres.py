@@ -13,7 +13,6 @@ USAGE: from studio import genres; genres.presets(); genres.apply("sound", key=No
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from studio.config import DATA, ROOT
 

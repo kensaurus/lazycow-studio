@@ -29,7 +29,6 @@ def _unit(i, net, value, at):
 
 
 def test_thin_networks_leave_the_fit_and_outliers_are_clipped(monkeypatch):
-    from studio import perf
 
     posts = [{"id": i, "slug": f"r{i}", "network": "facebook" if i < 6 else "youtube", "at": "2026-11-20T19:00"} for i in range(12)]
     values = {0: 100, 1: 0, 2: 0, 3: 1, 4: 0, 5: 0, 6: 10, 7: 20, 8: 15, 9: 5000, 10: 12, 11: 18}

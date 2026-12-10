@@ -16,7 +16,7 @@ import subprocess
 from pathlib import Path
 
 from studio.config import DATA, RANCH_BRAND, ensure_dirs, ffmpeg_bin
-from studio.db import connect, connect_autocommit
+from studio.db import connect_autocommit
 from studio.media import PHOTO, VIDEO, captured_from_name, device_of, exif_photo, file_sha256, near_ranch, parse_srt, probe_video
 
 KEEP = VIDEO | PHOTO | {".srt"}
@@ -96,21 +96,6 @@ def _proxy(src: Path, asset_id: int) -> Path | None:
             dest.unlink()
         return None
     return dest
-
-
-def prepare_asset(asset_id: int, do_hash: bool = True, do_proxy: bool = True) -> None:
-    """Hash and proxy one already-catalogued video. Still read-only on the source."""
-    with connect() as con:
-        row = con.execute("SELECT * FROM assets WHERE id = ?", (asset_id,)).fetchone()
-        if not row:
-            return
-        path = Path(row["path"])
-        if do_hash and not row["sha256"] and path.exists():
-            con.execute("UPDATE assets SET sha256 = ? WHERE id = ?", (file_sha256(path), asset_id))
-        if do_proxy and row["kind"] == "video" and not row["proxy_path"]:
-            proxy = _proxy(path, asset_id)
-            if proxy:
-                con.execute("UPDATE assets SET proxy_path = ? WHERE id = ?", (str(proxy), asset_id))
 
 
 def ingest(

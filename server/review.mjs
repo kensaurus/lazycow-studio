@@ -27,7 +27,7 @@
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, resolve, sep } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 import { gzipSync } from "node:zlib";
@@ -884,12 +884,10 @@ setInterval(tickPerf, 60 * 60_000);
    myself", plain questions get the owner's own saved answers (rules in the module). Everything else waits for a person. */
 const COMMENTS_TIMEOUT = { check: 120_000, reply: 60_000 };
 const comments = (action, input = {}) => pyRun("studio.comments", action, input, COMMENTS_TIMEOUT[action] || 30_000, "Comments");
-let commentsCount = null;  // {open, questions}: the Comments tab's number
 async function tickComments() {
   if (QUIET) return;
   try {
     const v = await comments("check", { timer: true });
-    commentsCount = { open: v.counts?.open || 0, questions: v.counts?.questions || 0 };
     writeEvent("comments", { counts: v.counts, new: v.new || 0, autoSent: (v.autoSent || []).length });
   } catch { /* a network refused or the studio is offline: the next hour tries again */ }
 }
@@ -4014,7 +4012,7 @@ const server = createServer(async (req, res) => {
     /* ---------- comments: read them all in one place; a reply goes out only when a person sends it (or the owner's
        own saved answers, when they turned that on). docs/openapi.yaml #/paths/~1api~1comments ---------- */
     if (req.method === "GET" && url.pathname === "/api/comments") {
-      try { const v = await comments("view"); commentsCount = { open: v.counts?.open || 0, questions: v.counts?.questions || 0 }; return send(res, 200, v); }
+      try { return send(res, 200, await comments("view")); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
     const commentPost = { "/api/comments/check": "check", "/api/comments/reply": "reply", "/api/comments/skip": "skip",
@@ -4028,7 +4026,6 @@ const server = createServer(async (req, res) => {
         : {};
       try {
         const v = await comments(commentPost, input);
-        if (v?.counts) commentsCount = { open: v.counts.open || 0, questions: v.counts.questions || 0 };
         return send(res, 200, v);
       } catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }

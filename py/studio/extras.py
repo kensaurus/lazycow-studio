@@ -19,7 +19,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from studio.config import DATA, ROOT, daily_budget, openrouter_key
+from studio.config import DATA, daily_budget, openrouter_key
 from studio.db import connect, spent_today
 from studio.ingest import ingest
 from studio.media import file_sha256

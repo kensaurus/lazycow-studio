@@ -65,7 +65,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from studio import fallback, schemas
-from studio.config import DATA, RANCH, ROOT, SPEC, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data
+from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data
 from studio.providers import async_task, base, fal_queue, normalise, openai_chat, registry, sync_http
 from studio.providers import http as phttp
 from studio.providers.http import AiError, _call  # noqa: F401 - re-exported: tests patch ai._call, every provider call goes through it
@@ -896,9 +896,6 @@ def estimate(req: dict) -> dict:
 
 
 # ---------- fal ----------
-
-def fal_upload(path: Path, content_type: str) -> str:
-    return fal_queue.upload(_ctx("fal"), Path(path), content_type)
 
 
 def fal_run(endpoint: str, payload: dict, timeout: float = FAL_TIMEOUT) -> dict:

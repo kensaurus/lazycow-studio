@@ -555,19 +555,6 @@ def _measure(path: Path) -> dict:
     return parse_ebur128(err)
 
 
-def _regain(path: Path, af: str) -> bool:
-    tmp = path.with_name(path.stem + "_level" + path.suffix)
-    proc = subprocess.run([str(ffmpeg_bin()), "-y", "-hide_banner", "-loglevel", "error", "-i", str(path), "-map", "0:v:0?", "-map", "0:a:0", "-c:v", "copy",
-                           "-af", af, "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", str(tmp)], capture_output=True, timeout=900)
-    if proc.returncode:
-        tmp.unlink(missing_ok=True)
-        return False
-    from studio.held import replace
-
-    replace(tmp, path)  # a player or scan may hold the file for a moment
-    return True
-
-
 def trim_loudness(path: Path, target: float, tolerance: float = 0.5) -> float:
     """One-pass loudnorm lands 1-2 LU off its target, and its true-peak limit is not kept after the AAC encode (the QA
     gate, studio.verify, measured -0.7 dBTP on long films mixed for -2.5). Measure the finished mix; when its level is
