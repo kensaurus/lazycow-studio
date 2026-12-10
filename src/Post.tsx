@@ -435,7 +435,7 @@ const Guide: React.FC<PostProps> = (p) => {
 
 /* ---------- 10. Newspaper: masthead, headline, black and white photos, columns ---------- */
 const Newspaper: React.FC<PostProps> = (p) => {
-  const { w, h, panels } = p;
+  const { w, panels } = p;
   const ink = "#1b1b1b", bw = "grayscale(1) contrast(1.18) brightness(1.04)";
   const rule = (x: number, y: number, ww: number, t = 2) => <div style={{ position: "absolute", left: x, top: y, width: ww, height: t, background: ink }} />;
   return (
@@ -478,7 +478,6 @@ const lum = (hex: string) => {
   return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
 };
 const inkOn = (bg: string) => (lum(bg) > 0.6 ? "#141414" : "#ffffff");
-const pickOf = <T,>(r: () => number, list: T[]): T => list[Math.floor(r() * list.length) % list.length];
 const colours = (p: PostProps, r: () => number) => {
   const own = (p.photoPalette || []).filter(Boolean);
   const pops = [...POPS].sort(() => r() - 0.5);
@@ -583,7 +582,7 @@ const Shapes: React.FC<PostProps> = (p) => {
 
 /* 13. Neo-brutal */
 const Brutal: React.FC<PostProps> = (p) => {
-  const { w, h, panels } = p, r = rng(p.seed + 13), c = colours(p, r), facts = factsOf(p);
+  const { w, panels } = p, r = rng(p.seed + 13), c = colours(p, r), facts = factsOf(p);
   const hard = "16px 16px 0 #111", line = "8px solid #111";
   const fs = p.title.length > 18 ? 132 : p.title.length > 11 ? 168 : 210;
   const lines = Math.min(3, Math.ceil((p.title.length * fs * 0.47) / (w - 120)));
@@ -997,7 +996,7 @@ const Phone: React.FC<PostProps> = (p) => {
 
 /* 22. Pixel game */
 const Pixel: React.FC<PostProps> = (p) => {
-  const { w, h, panels } = p, r = rng(p.seed + 22);
+  const { w, panels } = p, r = rng(p.seed + 22);
   const px = (col: string) => `0 -8px 0 0 ${col}, 0 8px 0 0 ${col}, -8px 0 0 0 ${col}, 8px 0 0 0 ${col}`;
   const meters = [["あたたかさ", 0.9], ["しずけさ", 1], ["Wi-Fi", 0.8], ["ねむけ", 0.6 + r() * 0.3]] as [string, number][];
   return (

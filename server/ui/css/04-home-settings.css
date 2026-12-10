@@ -206,7 +206,6 @@
   :root[data-theme="dark"] .rcard .card-acts .go.review { background: var(--t-bg); color: var(--t-fg); border-color: var(--t-line); }
   :root[data-theme="dark"] .panel > .fh-head:first-child,
   :root[data-theme="dark"] .panel.collect > summary,
-  :root[data-theme="dark"] .nextsteps > .meta,
   :root[data-theme="dark"] :where(.wn-lab),
   :root[data-theme="dark"] :where(.subtabs .subn),
   :root[data-theme="dark"] .probstrip.wn.l-amber .wn-lab b,
@@ -319,7 +318,6 @@
   :root:not([data-theme="light"]) .rcard .card-acts .go.review { background: var(--t-bg); color: var(--t-fg); border-color: var(--t-line); }
   :root:not([data-theme="light"]) .panel > .fh-head:first-child,
   :root:not([data-theme="light"]) .panel.collect > summary,
-  :root:not([data-theme="light"]) .nextsteps > .meta,
   :root:not([data-theme="light"]) :where(.wn-lab),
   :root:not([data-theme="light"]) :where(.subtabs .subn),
   :root:not([data-theme="light"]) .probstrip.wn.l-amber .wn-lab b,

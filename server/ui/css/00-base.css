@@ -148,11 +148,6 @@
   .seg .flow-sep { align-self: center; color: var(--line); padding: 0 1px; }
   .seg .seg-gap { width: 1px; background: var(--line); margin: 4px 6px; }
   .maker-themes .toggle:not(.on) { opacity: .6; } .maker-themes .toggle:not(.on) svg { opacity: .5; }
-  /* Next steps: the studio's own suggestion of what to do now. */
-  .nextsteps { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: -2px 0 14px; }
-  .nextsteps > .meta { margin-right: 2px; }
-  .step { gap: 8px; padding: 7px 10px; background: var(--panel); border-left: 3px solid var(--dc, var(--line)); text-align: left; white-space: normal; max-width: 420px; }
-  .step svg:last-child { opacity: .5; } .step:hover svg:last-child { opacity: 1; }
   .maker-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; color: var(--mute); }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
   .panel h3 { margin: 0 0 8px; }

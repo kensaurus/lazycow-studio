@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from studio.config import DATA, ROOT, ffmpeg_bin
+from studio.config import DATA, ffmpeg_bin
 from studio.db import connect
 
 WINDOW = 4.0

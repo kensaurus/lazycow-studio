@@ -44,7 +44,6 @@ import {
 } from "./looks";
 import { LOOP_FRAMES, headlineAlpha } from "../shared/looks.mjs";
 
-const PAPER = "#faf8f1";
 /* Word-by-word captions: the word being said is warm amber, words still to come are dimmed, said words are paper. */
 const SAYING = "#f4c66b";
 const sayStyle = (state: string | undefined, accent = SAYING): React.CSSProperties =>
@@ -62,7 +61,6 @@ const SpokenText: React.FC<{ text: string; spoken?: { from: number; to: number }
   if (!states) return <>{text}</>;
   return <>{[...text].map((ch, k) => (ch === "\n" ? "\n" : <span key={k} style={sayStyle(states[k], p.accent)}>{ch}</span>))}</>;
 };
-const MOSS = "#4d6b52";
 /* Myth: the strike-through's red, drawn across the headline as a transform (scale) only. */
 const STRIKE = "#e0483e";
 const SHADOW = "0 2px 22px rgba(0,0,0,0.55), 0 1px 3px rgba(0,0,0,0.5)";

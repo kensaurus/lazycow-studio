@@ -474,7 +474,6 @@ def scan(force: bool = False, limit: int | None = None, workers: int = 8) -> dic
             when = row["captured_at"] or event_date
             month = int(when[5:7]) if when and len(when) >= 7 else None
             season = SEASON_BY_MONTH.get(month) if month else None
-            hour = int(when[11:13]) if when and len(when) >= 13 else None
             dark = result["expo"] < 0.22 or "night" in top
             tod = "night" if dark else "dusk" if "sunset" in top else "day"
             with connect() as con:

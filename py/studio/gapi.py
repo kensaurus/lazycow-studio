@@ -3,7 +3,7 @@ OVERVIEW: One call to a Google API with the project's Google sign-in that carrie
           (youtube.scope_account: the main one YouTube uses, or the person's own account kept for Google tools when the
           channel is a Brand Account), the token refreshed as needed, Google's error
           turned into a plain sentence. Used by studio.searchconsole and studio.gbp.
-DEPENDENCIES: studio.youtube (_call, access_token, has_scope, _google_error, _json)
+DEPENDENCIES: studio.youtube (_call, access_token, _google_error, _json)
 NAMED EXPORTS: call, NotAllowed
 """
 from __future__ import annotations

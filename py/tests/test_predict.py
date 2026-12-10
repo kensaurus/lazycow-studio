@@ -4,7 +4,6 @@ and freeze/report: one frozen prediction per booking, late ones never counted, a
 import math
 
 import numpy as np
-import pytest
 
 from studio import learn, predict
 

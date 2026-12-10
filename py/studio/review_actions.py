@@ -11,7 +11,6 @@ NOTES: The source tree is not modified. Ready is a new folder under the SNS edit
 """
 from __future__ import annotations
 
-import json
 import shutil
 from datetime import date
 from pathlib import Path
@@ -141,20 +140,3 @@ def approve(slug: str) -> Path:
     with connect() as con:
         con.execute("UPDATE drafts SET status = 'approved' WHERE slug = ?", (slug,))
     return folder
-
-
-def attach_renders(slug: str, natural: Path, scored: Path, cover: Path) -> None:
-    import sqlite3
-    import time
-
-    for _ in range(40):
-        try:
-            with connect() as con:
-                con.execute(
-                    "UPDATE drafts SET render_natural = ?, render_scored = ?, cover = ?, status = 'rendered' WHERE slug = ?",
-                    (str(natural), str(scored), str(cover), slug),
-                )
-            return
-        except sqlite3.OperationalError:
-            time.sleep(3)
-    raise SystemExit(f"catalog locked, could not attach {slug}")

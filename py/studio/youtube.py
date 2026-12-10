@@ -92,11 +92,6 @@ def scope_account(extra: str) -> str | None:
     return None
 
 
-def has_scope(extra: str) -> bool:
-    """Whether any connected Google sign-in carries this extra feature's scope (EXTRA_SCOPES)."""
-    return scope_account(extra) is not None
-
-
 def _tools_account() -> str | None:
     """Where Google tools (extra scopes) are asked for when the main sign-in is a Brand Account: the sign-in kept for
     tools if there is one, else a new id. None when the main sign-in can take them itself."""

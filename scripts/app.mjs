@@ -9,10 +9,8 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { startStudio } from "./launch.mjs";
 
-const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const PORT = Number(process.env.STUDIO_PORT || 4317);
 const URL_ = `http://127.0.0.1:${PORT}/`;
 const up = async () => { try { return (await fetch(URL_ + "api/health", { signal: AbortSignal.timeout(2000) })).ok; } catch { return false; } };

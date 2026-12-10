@@ -7,7 +7,6 @@ import json
 import pytest
 
 from studio import assemble, genres, guard, research
-from studio.config import ROOT
 from studio.staging import LOOKS, RECIPES
 
 JA = lambda s: any("぀" <= ch <= "鿿" for ch in s)  # noqa: E731
