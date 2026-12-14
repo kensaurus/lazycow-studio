@@ -40,6 +40,27 @@ MIN_POSTS = 15          # measured posts before the learned choice steers anythi
 # A finding is shown as a multiple, listed under what worked or did not, or used to steer only with at least this many
 # posts on each side: posts with the choice, and posts without it. Below it, the count is said instead ("4 of 10").
 FINDING_MIN_POSTS = 10
+# 14 Dec 2026 review: 122 reels were made "learned" from looks and layouts at about 1.1-1.3x, while posts spread about
+# x3 around their median (log sd 1.12): telling 1.3x from 1x takes about 280 posts a side. Steering on such a difference
+# is a coin toss that reads as a lesson. A learned change is now made only when its choice is at least STEER_SURE likely
+# to beat the feature's other choices (centre layout read 0.85 on YouTube, 0.67 pooled); below it the reel is drawn as usual and the sentence says what would settle it.
+STEER_SURE = 0.9  # the same bar describe() calls "fairly sure it helps"; with about 30 choices compared at once, 0.8 is often luck
+TELL_APART = 1.3        # the difference posts_needed() is worked out for ("tell 1.3x from 1x")
+
+
+def posts_needed(sigma: float, mult: float = TELL_APART, alpha_z: float = 1.96, power_z: float = 0.8416) -> int:
+    """Posts a side to tell `mult`x from 1x at 80 % power and 5 % two-sided, when posts spread with log sd `sigma`:
+    n = 2 (z_a + z_b)^2 (sigma / ln mult)^2. With the ranch's sigma 1.12 and 1.3x: about 290."""
+    d = math.log(max(mult, 1.0001))
+    return max(1, math.ceil(2 * (alpha_z + power_z) ** 2 * (sigma / d) ** 2))
+
+
+def p_better(model: "Model", feature: str, level: str, net: str | None) -> float:
+    """The chance this choice beats its feature's other choices (the contrast is above 0)."""
+    cm, cs = model.contrast(feature, level, net)
+    return _phi(cm / cs) if cs > 0 else 0.5
+
+
 MIN_AGE_H = 20.0        # a reading younger than this is not comparable yet
 REF_AGE_H = 72.0        # the reading nearest this age is the one compared
 # YouTube Shorts keep being tested in the feed for days: the 7-day reading ranks reels far better (29 Nov 2026 review:
@@ -203,7 +224,8 @@ def pick_level(feature: str, choices, rng, network: str | None = None, data: dic
             return None
         model = fit(data["units"])
         net = network if network in data["networks"] and not data["networks"][network].get("silent") else None
-        found = [c for c in choices if model.count(feature, c, net) > 0 and model.enough(feature, c, net)]
+        found = [c for c in choices if model.count(feature, c, net) > 0 and model.enough(feature, c, net)
+                 and p_better(model, feature, c, net) >= STEER_SURE]
         if not found:
             return None
         beta = model.sample(nrng)
@@ -615,8 +637,16 @@ def summary(network: str | None = None, data: dict | None = None) -> dict:
         head += f" Not counted: {', '.join(NET_NAMES.get(n, n) for n in silent)} (nobody was shown those posts)."
     if not worked and not didnt:
         head += " Nothing stands out yet: every choice is still within the noise."
+    sigma = math.sqrt(model.sigma2)
+    need = posts_needed(sigma)
     sentences = [head] + [r["sentence"] for r in worked] + [r["sentence"] for r in didnt]
-    out = {**base, "headline": head, "worked": worked, "didnt": didnt, "features": feats, "sentences": sentences}
+    out = {**base, "headline": head, "worked": worked, "didnt": didnt, "features": feats, "sentences": sentences,
+           # How much posts vary for no visible reason, and what that costs: what a finding of TELL_APART needs.
+           "noise": {"sigma": round(sigma, 2), "spread": round(math.exp(sigma), 1), "mult": TELL_APART, "postsNeeded": need,
+                     "steerSure": STEER_SURE,
+                     "sentence": (f"Posts vary about {math.exp(sigma):.1f}x around their typical result for reasons the studio cannot see, "
+                                  f"so telling a {TELL_APART}x difference apart takes about {need} posts a side. Small choices "
+                                  "(a look, a layout) rarely get there; bigger changes (the kind of video, the footage) do.")}}
     if network is None:
         zero = [n for n, i in data["networks"].items() if not i.get("silent") and i.get("median") == 0]
         if zero:
@@ -683,7 +713,8 @@ def suggest(network: str | None = None, n=3, explore=None, seed=None, data: dict
     out = []
     for _ in range(n):
         learned = ready and model is not None and rng.random() >= explore
-        pick, why = {}, {}
+        pick, why, followed = {}, {}, 0  # followed: features picked on the evidence (14 Dec 2026: a suggestion whose
+        # every feature was explored was still labelled "learned", shown as "Worked before")
         if learned:
             beta = model.sample(rng)
             for f in STEER:
@@ -694,16 +725,26 @@ def suggest(network: str | None = None, n=3, explore=None, seed=None, data: dict
                     pick[f] = lv
                     why[f] = f"exploring: no {f} has {FINDING_MIN_POSTS} measured posts a side yet; {label(f, lv)} has {c}"
                     continue
+                sure = [lv for lv in ok if p_better(model, f, lv, net) >= STEER_SURE]
+                if not sure:
+                    lv, c = _least_tried(model, f, net, rng)
+                    pick[f] = lv
+                    why[f] = (f"exploring: no {f} is clearly better yet (none is {round(STEER_SURE * 100)} % likely to beat the others; "
+                              f"telling {TELL_APART}x apart takes about {posts_needed(math.sqrt(model.sigma2))} posts a side); "
+                              f"{label(f, lv)} has {c}")
+                    continue
+                ok = sure
                 vals = {lv: model.sampled_effect(beta, f, lv, net, rng) for lv in ok}
                 lv = max(vals, key=vals.get)
                 pick[f] = lv
+                followed += 1
                 why[f] = describe(model, f, lv, net, metric)["sentence"]
         else:
             for f in STEER:
                 lv, c = _least_tried(model, f, net, rng)
                 pick[f] = lv
                 why[f] = f"exploring: {label(f, lv)} has {c} measured post{'s' if c != 1 else ''} so far"
-        out.append({"mode": "learned" if learned else "explore", **pick, "why": why})
+        out.append({"mode": "learned" if learned and followed else "explore", **pick, "why": why})
     note = (f"Learned from {len(units)} measured posts; about {round(explore * 100)} % of suggestions explore on purpose."
             if ready else f"Exploring only: {len(units)} of {MIN_POSTS} measured posts so far. Suggestions try the least-tested "
                           "choices until there is enough to learn from.")
@@ -794,16 +835,40 @@ def steer_draw(theme_style: str, rng, night: bool = False, looks: list | None = 
     # 29 Nov 2026) is the own layout of 7 themes. Variety comes from the random path and studio.novelty.
     # 30 Nov 2026: steering follows only findings with FINDING_MIN_POSTS posts a side; a layout below it stays random
     # (style None: service.vary_look keeps its own draw), and with no look past it the reel is drawn at random.
-    styles = [s for s in TEXT_STYLES if model.enough("style", s, net)]
-    style = max(styles, key=lambda s: model.sampled_effect(beta, "style", s, net, nrng)) if styles else None
+    # 14 Dec 2026: only a choice that is probably better (STEER_SURE) steers; enough posts alone is not a finding.
+    styles = [s for s in TEXT_STYLES if model.enough("style", s, net) and p_better(model, "style", s, net) >= STEER_SURE]
     tried = [lv for lv in _tried(model, "look", net, allowed) if model.enough("look", lv, net)]
-    if not tried:
+    if not tried and not styles:
         return {"mode": "random", "style": None, "look": None,
                 "why": f"Picked at random: no look has {FINDING_MIN_POSTS} measured posts with it and {FINDING_MIN_POSTS} without it yet.",
                 "whyJa": f"ランダム：使った投稿と使わなかった投稿がそれぞれ{FINDING_MIN_POSTS}件ある見た目は、まだありません。"}
+    # Looks people keep sending back are left out first (every one paused: the numbers decide after all), then only a
+    # look that is probably better than the others (STEER_SURE) may steer.
     paused = sorted(paused_looks() & set(tried))
-    pool = [lv for lv in tried if lv not in paused] or tried  # every tried look paused: the numbers decide after all
-    look = max(pool, key=lambda lv: model.sampled_effect(beta, "look", lv, net, nrng))
+    keep = [lv for lv in tried if lv not in paused] or tried
+    if len(keep) == len(tried):
+        paused = []
+    tried = [lv for lv in keep if p_better(model, "look", lv, net) >= STEER_SURE]
+    style = max(styles, key=lambda s: model.sampled_effect(beta, "style", s, net, nrng)) if styles else None
+    if not tried and not style:
+        need = posts_needed(math.sqrt(model.sigma2))
+        pct = round(STEER_SURE * 100)
+        out = {"mode": "random", "style": None, "look": None, "unsure": True,
+               "why": (f"Picked at random: no look or layout is clearly better yet (none is {pct} % likely to beat the others). "
+                       f"Posts vary so much that telling {TELL_APART}x from 1x takes about {need} posts a side."),
+               "whyJa": (f"ランダム：はっきり良いと言える見た目・レイアウトはまだありません（他に勝つ見込み{pct}％以上のものがない）。"
+                         f"投稿ごとの差が大きく、{TELL_APART}倍の違いを見分けるには片側約{need}件が必要です。")}
+        if paused:
+            names = ", ".join(p.capitalize() for p in paused)
+            out.update(paused=paused, why=out["why"] + f" Paused after rejections: {names}.", whyJa=out["whyJa"] + f"（却下が続いたため休止中：{names}）")
+        return out
+    if not tried:
+        sp = model.count("style", style, net)
+        ms = model.effect("style", style, net)[0]
+        return {"mode": "learned", "changes": "style", "style": style, "look": None, "picks": {"style": style},
+                "why": f"Learned, one change: the {style} layout did about {math.exp(ms):.1f}× a typical post ({sp} post{'s' if sp != 1 else ''}); the look is drawn as usual.",
+                "whyJa": f"学習（変えたのは1つ）：レイアウト {style} は、ふつうの投稿の約{math.exp(ms):.1f}倍（{sp}件）。見た目はいつも通り選びます。"}
+    look = max(tried, key=lambda lv: model.sampled_effect(beta, "look", lv, net, nrng))
     m, _ = model.effect("look", look, net)
     posts = model.count("look", look, net)
     en, ja = _look_words(look)

@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.41.4",
+  "version": "0.42.0",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -176,6 +176,14 @@
     {
       "name": "perf_summary",
       "description": "What worked and what did not across posted reels, by choice (look, recipe, text layout, length, hook, music, theme, posting weekday and hour), in plain sentences with their uncertainty, e.g. \"punch look: about 1.6x the median views on TikTok (5 posts; still uncertain)\". Each post is compared with its own network's median. Read-only; below 15 measured posts it says the numbers are early hints."
+    },
+    {
+      "name": "perf_predictions",
+      "description": "Every booking's frozen prediction (x the network's typical post, with an 80% range) beside what it actually did, and the honest verdict on them: how many landed inside their range, how wide the ranges are, and the skill that matters for planning: the rank correlation between predicted and actual results with its 90% range, overall and per network (verdict ranks / none / reversed / unknown). A model whose ranges are wide can land 95% inside them and still order posts no better than chance; this tool says which. Read-only."
+    },
+    {
+      "name": "perf_insights",
+      "description": "The takeaways behind Results › What the numbers say, worked out from the channel and the posting log: whether the channel's other uploads (not made by the studio) beat the studio's Shorts over the same 30 days, with a rank test; whether the main network's results are rising or falling (rank correlation with a 90% range); an opening phrase only when it beats chance across every phrase tried (permutation test); Shorts that stalled; how much of a Short people watch; subscribers per 1,000 views for Shorts vs a live stream; the Related-video checklist; small accounts; Instagram Story numbers. Read-only."
     },
     {
       "name": "perf_suggest",

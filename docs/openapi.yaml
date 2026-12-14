@@ -4865,7 +4865,7 @@ paths:
       operationId: perfInsights
       summary: The numbers behind Results › What the numbers say (docs/perf-api.md). The opening phrase that broke out, the Shorts that stalled, how much of a Short people watch, live stream vs Shorts subscribers per 1,000 views, the Related-video checklist, Shorts the studio did not make, small accounts, and Instagram Story numbers or what stops them.
       responses:
-        "200": { description: "{at, youtube?: {shorts, median, hook, stalled, top, watch}, convert?, related: {done, of, items}, outside?, accounts?, stories?}" }
+        "200": { description: "{at, youtube?: {shorts, median, hook (with p, a permutation test over every phrase tried), stalled, top, watch}, convert?, related: {done, of, items}, outside? ({n, median, studio, studioN, ratio, p, sure, seconds, top}: the channel's other Shorts vs the studio's over the same 30 days, Mann-Whitney p), trend? ({network, n, rho, low, high, verdict up|down|flat, first, last}: the main network's comparable results in posting order), accounts?, stories?}" }
   /api/perf/related:
     post:
       tags: [Results]
@@ -4987,7 +4987,7 @@ paths:
       summary: Every booking's prediction (frozen when made; x the network's typical post with an 80 % range) beside its actual result.
       responses:
         "200":
-          description: Rows, coverage of the ranges, and score-to-result rank correlation.
+          description: Rows, coverage of the ranges, their median width (hi/lo), score-to-result rank correlation, and skill (predicted-to-actual rank correlation with a 90 % range, overall and byNetwork; verdict ranks, none, reversed or unknown).
           content:
             application/json:
               schema:
@@ -4999,6 +4999,10 @@ paths:
                   coverage: { type: [number, "null"] }
                   aim: { type: number }
                   spearman: { type: [number, "null"] }
+                  width: { type: [number, "null"], description: "Median top-to-bottom ratio of the 80 % ranges (hi / lo)." }
+                  skill: { type: object, additionalProperties: true, description: "{n, rho, low, high, verdict: ranks|none|reversed|unknown, need, byNetwork}: predicted vs actual rank correlation with a 90 % range." }
+                  scoreSkill: { type: object, additionalProperties: true }
+                  rankBy: { type: string }
                   summary: { type: string }
   /api/perf/score-all:
     post:

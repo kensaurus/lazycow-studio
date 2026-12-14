@@ -789,13 +789,16 @@ def test_insights_find_the_opening_that_broke_out_the_stalled_short_and_how_much
               _short(16, "private booked", 0, privacy="private")]
     out = perf.insights_from({"channels": [{"items": shorts}]}, [], [], [], {}, {"vid00000002": "2026-11-18"}, NOW)
     y = out["youtube"]
-    assert y["shorts"] == 10 and y["hook"]["phrase"] == "からこそ"
-    assert y["hook"]["with"] == {"n": 7, "median": 943} and y["hook"]["without"] == {"n": 3, "median": 183}
+    # 14 Dec 2026: 7 Shorts with 「からこそ」 against 3 without is too few to call a phrase (PHRASE_MIN a side, and a
+    # permutation test over every phrase tried): no hook is claimed.
+    assert y["shorts"] == 10 and y["hook"] is None
     assert [s["slug"] for s in y["stalled"]] == ["nightfire-1109"]
     assert y["watch"]["short"]["pct"] > y["watch"]["long"]["pct"] and y["watch"]["long"]["views"] > y["watch"]["short"]["views"]
     assert out["convert"]["live"]["subs"] == 8 and out["convert"]["shorts"]["subs"] == 1
     assert out["related"]["done"] == 1 and out["related"]["of"] == 11 and out["related"]["items"][0]["slug"] == "s11", "newest first"
-    assert out["outside"] == {"n": 3, "median": 8, "studio": 234}, "(200 + 267) / 2, the studio's median"
+    o = out["outside"]
+    assert {k: o[k] for k in ("n", "median", "studio")} == {"n": 3, "median": 8, "studio": 234}, "(200 + 267) / 2, the studio's median"
+    assert o["sure"] is False, "3 other Shorts are too few to call a difference"
     assert perf.opener("寒いからこそ、こたつがうれしい。｜Cafe Kumo") == "寒いからこそ"
     assert perf.hook_phrase([{"title": s["title"], "views": s["views"]} for s in shorts[:3]]) is None, "too few Shorts: no pattern"
 
@@ -986,8 +989,11 @@ def test_a_look_sent_back_twice_in_30_days_is_left_out_of_learned_picks():
         assert learn.paused_looks(now=datetime.now().astimezone() + timedelta(days=31)) == set(), "it comes back after 30 days"
         draws = [learn.steer_draw("column", random.Random(s), data=data) for s in range(60)]
         learned = [d for d in draws if d["mode"] == "learned"]
-        assert learned and all(d["look"] != "punch" for d in learned)
-        assert all("Paused after rejections: Punch." in d["why"] and "休止中" in d["whyJa"] for d in learned)
+        assert all(d["look"] != "punch" for d in learned), "a paused look is never the learned pick"
+        # 14 Dec 2026: the other looks are no better than each other, so with punch paused nothing steers: the draw is
+        # random and says why, naming the pause.
+        said = [d for d in draws if d.get("paused")]
+        assert said and all("Paused after rejections: Punch." in d["why"] and "休止中" in d["whyJa"] for d in said)
         assert any(d["mode"] == "explore" for d in draws), "explore turns still run"
         from studio import service
         assert service.handle({"cmd": "paused_looks"}) == {"looks": ["punch"], "after": 2, "days": 30}
@@ -1057,16 +1063,14 @@ def test_insights_judge_shorts_by_engaged_views_and_the_share_of_viewers_kept():
               _short(10, "夕焼けの山、10時間を31秒で #shorts", 660, engaged=200, slug=None)]
     out = perf.insights_from({"channels": [{"items": shorts}]}, [], [], [], {}, {}, NOW)
     y = out["youtube"]
-    assert y["metric"] == "engaged" and y["hook"]["metric"] == "engaged" and y["hook"]["phrase"] == "からこそ"
-    assert y["hook"]["with"]["median"] == 85 and y["hook"]["without"]["median"] == 20, "medians of engaged views, not views"
-    assert y["hook"]["kept"] == {"with": 8.9, "without": 9.5}, "more engaged views, about the same share kept: shown wider"
+    assert y["metric"] == "engaged" and y["hook"] is None, "4 Shorts against 3: too few to call a phrase"
     assert [t["slug"] for t in y["top"]] == ["s3", "s1", "s2"], "ranked by engaged views: 226, 107, 63"
     assert y["kept"]["n"] == 7 and 8 < y["kept"]["pct"] < 11 and y["kept"]["outside"]["n"] == 3 and y["kept"]["outside"]["pct"] > 30
     assert out["outside"]["kept"] == {"outside": y["kept"]["outside"]["pct"], "studio": y["kept"]["pct"]}
     # without Analytics (no engaged views) everything stays on views, as before
     plain = [{k: v for k, v in s.items() if k != "engaged"} for s in shorts]
     y2 = perf.insights_from({"channels": [{"items": plain}]}, [], [], [], {}, {}, NOW)["youtube"]
-    assert y2["metric"] == "views" and "kept" not in y2 and y2["hook"]["metric"] == "views" and "kept" not in y2["hook"]
+    assert y2["metric"] == "views" and "kept" not in y2 and y2["hook"] is None
 
 
 def test_results_by_type_compares_reels_explainers_walks_and_photo_posts_and_says_when_a_type_has_none():
@@ -1179,3 +1183,90 @@ def test_posts_on_the_previous_account_are_not_looked_for(monkeypatch):
     monkeypatch.setattr(perf, "account_since", lambda ps, saved=None: {"tiktok": now - timedelta(days=13)})
     got = {n["post_id"] for n in perf.needs()["needsNumbers"]}
     assert got == {2, 3}, "the TikTok post before the account change is skipped; other networks are not touched"
+
+
+# ---------- 14 Dec 2026: honest numbers ----------
+
+def test_a_phrase_is_called_only_when_it_beats_chance_across_every_phrase_tried():
+    """The 18 Nov 「からこそ」 "win" (and 「お店がないか」 at 2.1x from 4 Shorts) had no control. Now: 10 a side and a
+    permutation test over every 2-6 character piece of every opener."""
+    rng = np.random.default_rng(5)
+    topics = ["尾根", "焚き火", "星空", "草原", "車中泊", "雲海", "朝焼け", "紅葉", "雪原", "夕焼け", "霧", "月夜"]
+    with_ = [{"title": f"{topics[i % 12]}だからこそ、来てほしい。｜Cafe Kumo", "views": float(900 + rng.normal(0, 120))} for i in range(12)]
+    without = [{"title": f"{topics[i % 12]}の一日、{i}時間を見る。｜Cafe Kumo", "views": float(150 + rng.normal(0, 40))} for i in range(14)]
+    h = perf.hook_phrase(with_ + without)
+    assert h and "からこそ" in h["phrase"] and h["p"] < 0.05 and h["with"]["n"] == 12
+    noise = [{"title": t["title"], "views": float(rng.lognormal(5, 1.1))} for t in with_ + without]
+    assert perf.hook_phrase(noise) is None, "with results unrelated to the words, no phrase is called"
+
+
+def test_rank_test_and_trend():
+    assert perf.rank_test([900, 1000, 1100, 950, 1050, 980], [150, 120, 180, 90, 200, 160]) < 0.01
+    assert perf.rank_test([1, 2, 3, 4], [1, 2, 3, 4]) > 0.5
+    assert perf.rank_test([1, 2], [3, 4, 5]) is None
+    down = perf.trend([(f"2026-11-{d:02d}", math.log(4.0) - d * 0.1 + (0.05 if d % 2 else -0.05)) for d in range(1, 21)])
+    assert down["verdict"] == "down" and down["high"] < 0 and down["first"] > down["last"]
+    flat = perf.trend([(f"2026-11-{d:02d}", (0.3 if d % 3 == 0 else -0.2 if d % 3 == 1 else 0.05)) for d in range(1, 21)])
+    assert flat["verdict"] == "flat"
+    assert perf.trend([("2026-11-01", 1.0)] * 5) is None
+
+
+def test_other_uploads_beating_the_studio_is_said_only_when_the_rank_test_agrees():
+    studio = [_short(i, f"作った{i}。｜Cafe Kumo", v) for i, v in enumerate([140, 90, 180, 160, 120, 110, 200, 95], 1)]
+    camera = [_short(20 + i, f"浅間山の一日、{i}時間を30秒で #shorts", v, slug=None, seconds=30) for i, v in enumerate([980, 1040, 1100, 870, 1010, 1060], 1)]
+    o = perf.insights_from({"channels": [{"items": studio + camera}]}, [], [], [], {}, {}, NOW)["outside"]
+    assert o["sure"] and o["ratio"] > 5 and o["p"] < 0.01 and o["n"] == 6 and o["studioN"] == 8 and o["top"][0]["views"] == 1100
+    close = [_short(20 + i, f"別{i} #shorts", v, slug=None) for i, v in enumerate([150, 100, 170, 130, 140], 1)]
+    o2 = perf.insights_from({"channels": [{"items": studio + close}]}, [], [], [], {}, {}, NOW)["outside"]
+    assert not o2["sure"]
+    # a video listed twice counts once
+    twice = perf.insights_from({"channels": [{"items": studio + camera + camera[:2]}]}, [], [], [], {}, {}, NOW)["outside"]
+    assert twice["n"] == 6
+
+
+def test_steering_waits_until_a_choice_is_probably_better_and_says_how_many_posts_it_takes(monkeypatch):
+    """14 Dec 2026: 122 reels were "learned" from 1.1-1.3x differences that the spread of posts could not tell apart."""
+    assert 280 <= learn.posts_needed(1.12) <= 300 and learn.posts_needed(1.12, 2.0) < 50
+    monkeypatch.setattr(learn, "explore_share", lambda: 0.0)
+    weak = synthetic(80, lift=1.05, seed=2)
+    for u in weak["units"]:  # spread posts like the ranch's (log sd about 1)
+        u["y"] += float(np.random.default_rng(u["post_id"]).normal(0, 1.0))
+    d = learn.steer_draw("column", random.Random(3), data=weak)
+    assert d["mode"] == "random" and d.get("unsure") and "posts a side" in d["why"] and "件が必要" in d["whyJa"]
+    assert learn.pick_level("look", ["punch", "plain", "film", "ember"], random.Random(3), data=weak) is None
+    s = learn.summary(data=weak)
+    assert s["noise"]["postsNeeded"] > 100 and "posts a side" in s["noise"]["sentence"]
+    strong = learn.steer_draw("column", random.Random(3), data=synthetic(80, lift=3.0))
+    assert strong["mode"] == "learned"
+
+
+def test_flat_one_reaction_a_post_is_no_audience_and_the_network_earns_no_place(monkeypatch):
+    """Every Pinterest Pin read exactly 1 save (the account's own save to its board): that kept it from being paused."""
+    from studio import posting
+
+    now = NOW
+    posts = [{"id": 900 + i, "slug": f"p{i}", "network": "pinterest", "status": "posted", "at": (now - timedelta(days=2 + i)).isoformat(), "url": ""}
+             for i in range(12)]
+    rows = [{"post_id": 900 + i, "network": "pinterest", "views": None, "likes": None, "comments": None, "shares": None, "saves": 1,
+             "reach": None, "extra": {}} for i in range(12)]
+    monkeypatch.setattr(posting, "posts", lambda: posts)
+    monkeypatch.setattr(perf, "readings", lambda: rows)
+    monkeypatch.setattr(perf, "retired", lambda p, index=None: {})
+    r = next(x for x in perf.reach(now=now, since={})["networks"] if x["network"] == "pinterest")
+    assert r["flat"] == {"posts": 12, "each": 1} and r["verdict"] == "none" and r["unearned"]["perPost"] == 0
+
+
+def test_an_auto_cut_leans_to_long_takes_only_when_other_uploads_win_for_sure(monkeypatch):
+    import random as _r
+
+    from studio import perf as P
+    from studio import premise as pm
+
+    monkeypatch.setattr(P, "outside_now", lambda now=None: {"sure": True, "ratio": 6.4})
+    lean = [pm.draw(_r.Random(s), None, {"cut": "auto"}) for s in range(300)]
+    monkeypatch.setattr(P, "outside_now", lambda now=None: {"sure": False, "ratio": 6.4})
+    plain = [pm.draw(_r.Random(s), None, {"cut": "auto"}) for s in range(300)]
+    long_ = lambda xs: sum(x["cut"] in ("walk", "take") for x in xs)  # noqa: E731
+    assert long_(lean) > long_(plain) + 40 and all(x.get("leaned") == "cut" for x in lean)
+    assert not any(x.get("leaned") for x in plain)
+    assert not any(x.get("leaned") for x in [pm.draw(_r.Random(1), None, {"cut": "short"})]), "a named cut is never leaned"

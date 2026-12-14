@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { AUTO_NETS, EXPLAINER_NOT_FOR, fitsNetwork, planAhead, postSlots, switchedOff, todayIn } from "../server/autoplan.mjs";
-import { EXPLORE_EVERY, explainerHour, openerOf, YT_GATE } from "../server/helper.mjs";
+import { EXPLORE_EVERY, EXPLORE_HOURS, explainerHour, openerOf, testHours, YT_GATE } from "../server/helper.mjs";
 import { setStartup, startupDir, startupScript, startupState } from "../scripts/autostart.mjs";
 
 const spec = { channels: [
@@ -175,8 +175,8 @@ test("one booking in four per network goes to another listed hour, in turn, mark
   const r = planAhead({ reels, networks: nets, posts: [], now: NOW, aheadDays: 14, slots, perWeek: 7 });  // the hour turn, not the week cap
   const by = (n) => r.plan.filter((p) => p.network === n);
   const hour = (p) => p.at.slice(11, 16);
-  // X: 14 days, bookings 4, 8 and 12 at 08:00, 12:00, 08:00; everything else at 19:00.
-  assert.deepEqual(by("x").map(hour), ["19:00", "19:00", "19:00", "08:00", "19:00", "19:00", "19:00", "12:00", "19:00", "19:00", "19:00", "08:00", "19:00", "19:00"]);
+  // X: 14 days, bookings 4, 8 and 12 at 08:00, 12:00, then 16:00 (14 Dec 2026: the turn goes on to other waking hours); the rest at 19:00.
+  assert.deepEqual(by("x").map(hour), ["19:00", "19:00", "19:00", "08:00", "19:00", "19:00", "19:00", "12:00", "19:00", "19:00", "19:00", "16:00", "19:00", "19:00"]);
   assert.deepEqual(by("x").filter((p) => p.test).map((p) => [p.test, p.usual]), [["hour", "19:00"], ["hour", "19:00"], ["hour", "19:00"]]);
   assert.match(by("x")[3].why, /test hour: 08:00 instead of the usual 19:00/);
   assert.ok(by("x").filter((p) => !p.test).every((p) => !("why" in p) && !("usual" in p)), "only test bookings carry the marks");
@@ -202,6 +202,18 @@ test("the test-hour turn counts the bookings a network already has, so it holds 
   const late = planAhead({ reels, networks: ["bluesky"], posts, now: Date.parse("2026-11-11T13:00:00+09:00"), aheadDays: 1, slots });
   assert.deepEqual(late.plan.map((p) => [p.at, p.test || null]), [["2026-11-11T19:00+09:00", null]]);
   assert.equal(EXPLORE_EVERY, 4);
+});
+
+test("test turns go round the listed hours, then other waking hours, never the usual one (14 Dec 2026)", () => {
+  // 30 of 39 YouTube Shorts went out at 19:00 and 2 at 12:00: one other hour could never tell hours apart.
+  assert.deepEqual(testHours({ usual: "19:00", others: ["12:00"] }), ["12:00", "08:00", "16:00", "21:00"]);
+  assert.deepEqual(testHours({ usual: "12:00", others: ["19:00"] }), ["19:00", "08:00", "16:00", "21:00"]);
+  assert.ok(EXPLORE_HOURS.every((h) => /^\d\d:00$/.test(h)));
+  const reels = Array.from({ length: 40 }, (_, i) => ({ slug: `r${i}-1111`, headline: `h${i}`, networks: ["bluesky"] }));
+  const r = planAhead({ reels, networks: ["bluesky"], posts: [], now: Date.parse("2026-11-11T00:30:00+09:00"), aheadDays: 20, slots: { bluesky: { usual: "19:00", others: ["12:00"] } } });
+  const tests = r.plan.filter((p) => p.test === "hour").map((p) => p.at.slice(11, 16));
+  assert.deepEqual(tests.slice(0, 4), ["12:00", "08:00", "16:00", "21:00"]);
+  assert.equal(r.plan.filter((p) => !p.test).every((p) => p.at.slice(11, 16) === "19:00"), true);
 });
 
 test("with no slots the planner books as before: 19:00 everywhere, no test marks", () => {

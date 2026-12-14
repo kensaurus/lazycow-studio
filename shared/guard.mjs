@@ -38,9 +38,3 @@ export function copyProblems(text) {
   if (REGISTERED && BARE && text.replaceAll(REGISTERED, "").includes(BARE)) problems.push("bare-bokujo");
   return problems;
 }
-
-export function assertCopy(text) {
-  const problems = copyProblems(text);
-  if (problems.length) throw new Error(`fact guard: ${problems.join(", ")}`);
-  return text;
-}

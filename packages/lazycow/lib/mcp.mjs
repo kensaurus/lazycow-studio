@@ -1092,7 +1092,43 @@ const TOOLS = [
     async run(a) {
       const s = await studio("GET", `/api/perf/summary${a.network ? `?network=${encodeURIComponent(a.network)}` : ""}`);
       const lines = Array.isArray(s.sentences) && s.sentences.length ? s.sentences : [s.headline || "No summary."];
-      return reply(lines.map((l, i) => (i ? `- ${l}` : l)).join("\n"), { ready: s.ready, measured: s.measured, needed: s.needed, networks: s.networks, worked: s.worked, didnt: s.didnt, method: s.method });
+      if (s.noise?.sentence) lines.push(s.noise.sentence);
+      return reply(lines.map((l, i) => (i ? `- ${l}` : l)).join("\n"), { ready: s.ready, measured: s.measured, needed: s.needed, networks: s.networks, worked: s.worked, didnt: s.didnt, method: s.method, noise: s.noise });
+    },
+  },
+  {
+    name: "perf_predictions",
+    title: "Performance: are the predictions any good",
+    description: "Every booking's frozen prediction (x the network's typical post, with an 80% range) beside what it actually did, and the honest verdict on them: how many landed inside their range, how wide the ranges are, and the skill that matters for planning: the rank correlation between predicted and actual results with its 90% range, overall and per network (verdict ranks / none / reversed / unknown). A model whose ranges are wide can land 95% inside them and still order posts no better than chance; this tool says which. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Performance: are the predictions any good", ...RO },
+    async run() {
+      const p = await studio("GET", "/api/perf/predictions");
+      const sk = p.skill || {};
+      const nets = Object.entries(sk.byNetwork || {}).map(([n, v]) => `- ${n}: rho ${v.rho ?? "–"} over ${v.n} posts (${v.verdict})`);
+      return reply([p.summary || "No predictions yet.", ...nets].join("\n"), { measured: p.measured, inside: p.inside, coverage: p.coverage, width: p.width, skill: p.skill, scoreSkill: p.scoreSkill, rankBy: p.rankBy });
+    },
+  },
+  {
+    name: "perf_insights",
+    title: "Performance: what the numbers say",
+    description: "The takeaways behind Results › What the numbers say, worked out from the channel and the posting log: whether the channel's other uploads (not made by the studio) beat the studio's Shorts over the same 30 days, with a rank test; whether the main network's results are rising or falling (rank correlation with a 90% range); an opening phrase only when it beats chance across every phrase tried (permutation test); Shorts that stalled; how much of a Short people watch; subscribers per 1,000 views for Shorts vs a live stream; the Related-video checklist; small accounts; Instagram Story numbers. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Performance: what the numbers say", ...RO },
+    async run() {
+      const v = await studio("GET", "/api/perf/insights");
+      const say = [];
+      const o = v.outside;
+      if (o) say.push(o.sure ? `Other uploads on the channel got ${o.ratio}x the studio's median views over 30 days (${o.n} vs ${o.studioN} Shorts, p = ${o.p}): make more like them.`
+        : `Other uploads: median ${o.median} views vs the studio's ${o.studio} (not a sure difference).`);
+      const t = v.trend;
+      if (t) say.push(`${t.network} results are ${t.verdict === "flat" ? "flat" : t.verdict === "up" ? "rising" : "falling"}: about ${t.first}x then ${t.last}x a typical post over ${t.n} posts (rho ${t.rho}, 90% range ${t.low} to ${t.high}).`);
+      const h = v.youtube?.hook;
+      if (h) say.push(`Openings with "${h.phrase}" did ${h.lift}x the others (${h.with.n} vs ${h.without.n} Shorts, permutation p = ${h.p}).`);
+      const c = v.convert;
+      if (c?.live && c.shorts?.views) say.push(`Subscribers per 1,000 views: Shorts ${(1000 * (c.shorts.subs || 0) / c.shorts.views).toFixed(1)}, live ${(1000 * (c.live.subs || 0) / Math.max(1, c.live.views)).toFixed(1)}.`);
+      if (v.related?.of) say.push(`Related video set on ${v.related.done} of ${v.related.of} Shorts.`);
+      return reply(say.length ? say.join("\n") : "Not enough on the channel yet to say anything.", v);
     },
   },
   {

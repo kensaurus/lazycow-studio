@@ -1340,6 +1340,7 @@ QUIET_H = 24
 # where the network gives no views), the planner pauses it. It comes back once its posts in the window fall under
 # EARN_POSTS, so a paused network is tried again a month on.
 EARN_DAYS, EARN_POSTS, EARN_MEASURED, EARN_VIEWS, EARN_REACT = 30, 10, 5, 2.0, 0.2
+FLAT_SELF = 1  # a reaction every post gets from the account itself (its own save or like): no audience signal
 # A booking dropped because the account it was on was deleted (24 Nov: the old Singapore-region TikTok was deleted and
 # its bookings were dropped with a note saying so): the posts before it went out on the old account.
 GONE_ACCOUNT = re.compile(r"deleted|削除", re.I)
@@ -1415,6 +1416,7 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
         if v is not None:
             n["hasViews"] = True
         eng = sum(int(r.get(k) or 0) for k in ("likes", "comments", "shares", "saves"))
+        n.setdefault("_r", []).append(eng)
         if (now - at).total_seconds() >= QUIET_H * 3600:
             n.setdefault("_seq", []).append((at, not v and not eng, p["at"]))
         for k in ("likes", "comments", "shares", "saves"):
@@ -1443,7 +1445,17 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
         # 16 Nov: TikTok 15 posts at 0 views, Facebook 6 reels at 0 plays, while YouTube had 130-1,265 views a Short.
         n["stalled"] = n["verdict"] == "none" and m >= STALL_POSTS and n["oldestH"] >= STALL_H
         e = n.pop("_e", None) or [0, 0, 0, 0]
-        per = (e[2] if n["hasViews"] else e[3]) / e[1] if e[1] else 0.0
+        # Flat readings (14 Dec 2026): every one of 18 Pinterest Pins read exactly 1 save, which is the account saving
+        # its own Pin to its board, not anyone seeing it; that "1 reaction a post" kept Pinterest from being paused. A
+        # network with no view count whose measured posts all read the same 1 reaction has its baseline taken off.
+        rs = n.pop("_r", [])
+        base = 0
+        if not n["hasViews"] and len(rs) >= EARN_MEASURED and len(set(rs)) == 1 and rs[0] == FLAT_SELF:
+            base = rs[0]
+            n["flat"] = {"posts": len(rs), "each": rs[0]}
+            if n["verdict"] != "none":
+                n["verdict"] = "none"
+        per = (e[2] if n["hasViews"] else max(0, e[3] - base * e[1])) / e[1] if e[1] else 0.0
         if not n["stalled"] and e[0] >= EARN_POSTS and e[1] >= EARN_MEASURED and per < (EARN_VIEWS if n["hasViews"] else EARN_REACT):
             n["unearned"] = {"posts": e[0], "measured": e[1], "perPost": round(per, 2), "days": EARN_DAYS,
                              "metric": "views" if n["hasViews"] else "reactions"}
@@ -1821,7 +1833,17 @@ def _channel_analytics(collector: "YouTube", vids: list[dict], since: str | None
 # them out each time, numbers only; the page says them in the owner's language (server/editor.html resInsights).
 
 INSIGHT_MIN_SHORTS = 4     # fewer Shorts than this: no pattern to speak of
-PHRASE_MIN = 3             # a phrase counts only with at least 3 Shorts that have it and 2 that do not
+# 14 Dec 2026 review: 「お店がないか」 was shown as a 2.1x winning opener from 4 Shorts against 36, picked as the best of every
+# 2-6 character piece of every opener. With that many pieces tried, one always "wins" by chance. A phrase now needs
+# PHRASE_MIN Shorts with it and as many without, and its lift has to beat what the best piece reaches when the results
+# are shuffled among the Shorts (a max-statistic permutation test, PHRASE_PERMS shuffles, p < PHRASE_P).
+PHRASE_MIN = 10
+PHRASE_PERMS = 300
+PHRASE_P = 0.05
+# Other uploads (the channel's videos the studio did not make) against the studio's Shorts, same window: called a finding
+# only with OUTSIDE_MIN of each and a two-sided rank test p < OUTSIDE_P.
+OUTSIDE_MIN, OUTSIDE_P = 5, 0.05
+TREND_MIN = 10             # comparable YouTube results before the trend is judged
 STALL_SHARE = 0.05         # a Short a day old with under 5 % of the median views was shown to almost nobody
 SHORT_SPLIT_S = 15         # "short" vs "long" Shorts for the watch comparison
 
@@ -1832,6 +1854,53 @@ def _median(xs: list[float]) -> float | None:
         return None
     mid = len(xs) // 2
     return float(xs[mid]) if len(xs) % 2 else (xs[mid - 1] + xs[mid]) / 2
+
+
+def rank_test(a: list[float], b: list[float]) -> float | None:
+    """Two-sided p of the Mann-Whitney U test (normal approximation with ties corrected): do values in `a` tend to be
+    larger or smaller than in `b`? None below 3 a side. Pure, no SciPy."""
+    a, b = [float(x) for x in a if x is not None], [float(x) for x in b if x is not None]
+    n1, n2 = len(a), len(b)
+    if n1 < 3 or n2 < 3:
+        return None
+    allv = sorted((v, i) for i, v in enumerate(a + b))
+    ranks = [0.0] * (n1 + n2)
+    ties, i = 0.0, 0
+    while i < len(allv):
+        j = i
+        while j + 1 < len(allv) and allv[j + 1][0] == allv[i][0]:
+            j += 1
+        for k in range(i, j + 1):
+            ranks[allv[k][1]] = (i + j) / 2.0 + 1
+        t = j - i + 1
+        ties += t ** 3 - t
+        i = j + 1
+    u = sum(ranks[:n1]) - n1 * (n1 + 1) / 2
+    n = n1 + n2
+    var = n1 * n2 / 12.0 * ((n + 1) - ties / (n * (n - 1)))
+    if var <= 0:
+        return 1.0
+    z = (abs(u - n1 * n2 / 2.0) - 0.5) / math.sqrt(var)
+    return round(max(0.0, min(1.0, math.erfc(max(z, 0.0) / math.sqrt(2)))), 4)
+
+
+def trend(points: list[tuple[str, float]]) -> dict | None:
+    """Is a series of (time, value) going up or down? Spearman rho of time against value with a 90 % range;
+    verdict up / down / flat. None below TREND_MIN points."""
+    from studio.predict import _spearman, rho_range
+
+    pts = sorted((str(t), float(v)) for t, v in points if t and v is not None)
+    if len(pts) < TREND_MIN:
+        return None
+    rho = _spearman(list(range(len(pts))), [v for _, v in pts])
+    rng = rho_range(rho, len(pts))
+    if rho is None or rng is None:
+        return None
+    verdict = "up" if rng[0] > 0 else "down" if rng[1] < 0 else "flat"
+    half = len(pts) // 2
+    first, last = _median([v for _, v in pts[:half]]), _median([v for _, v in pts[half:]])
+    return {"n": len(pts), "rho": rho, "low": rng[0], "high": rng[1], "verdict": verdict, "since": pts[0][0][:10],
+            "first": round(math.exp(first), 2) if first is not None else None, "last": round(math.exp(last), 2) if last is not None else None}
 
 
 def opener(title: str) -> str:
@@ -1854,23 +1923,48 @@ def hook_phrase(shorts: list[dict], key: str = "views") -> dict | None:
                 if re.search(r"[\s\W\d]", g):
                     continue
                 grams.setdefault(g, set()).add(i)
-    best = None
+    # The same set of Shorts reached by several pieces is one candidate (the longest piece names it).
+    cands: dict[frozenset, str] = {}
     for g, idx in grams.items():
-        if len(idx) < PHRASE_MIN or len(ops) - len(idx) < 2:
+        if len(idx) < PHRASE_MIN or len(ops) - len(idx) < PHRASE_MIN:
             continue
-        w = _median([ops[i][1][key] for i in idx])
-        wo = _median([ops[i][1][key] for i in range(len(ops)) if i not in idx])
-        lift = (w or 0) / max(1.0, wo or 0)
-        # Lifts within half a step are a tie: the phrase more Shorts share wins (「からこそ」 in 7, not 「いからこそ」 in 5),
-        # then the longest piece of that same set.
-        rank = (math.floor(lift * 2) / 2, len(idx), len(g))
-        if lift >= 2 and (best is None or rank > best[0]):
-            best = (rank, g, idx, w, wo)
-    if not best:
+        k = frozenset(idx)
+        if k not in cands or len(g) > len(cands[k]):
+            cands[k] = g
+    if not cands:
         return None
-    _, g, idx, w, wo = best
+    vals = [float(s[key]) for _, s in ops]
+
+    def best_of(v: list[float]):
+        top = None
+        for idx, g in cands.items():
+            w = _median([v[i] for i in idx])
+            wo = _median([v[i] for i in range(len(v)) if i not in idx])
+            lift = (w or 0) / max(1.0, wo or 0)
+            # Lifts within half a step are a tie: the phrase more Shorts share wins, then the longest piece.
+            rank = (math.floor(lift * 2) / 2, len(idx), len(g))
+            if top is None or rank > top[0]:
+                top = (rank, g, idx, w, wo, lift)
+        return top
+
+    best = best_of(vals)
+    if not best or best[5] < 2:
+        return None
+    # How often the best piece reaches this lift when results are shuffled among the Shorts: chance, with every piece tried.
+    import random
+
+    rnd = random.Random(1214)
+    hits = 0
+    for _ in range(PHRASE_PERMS):
+        sh = vals[:]
+        rnd.shuffle(sh)
+        hits += best_of(sh)[5] >= best[5]
+    p = (hits + 1) / (PHRASE_PERMS + 1)
+    if p >= PHRASE_P:
+        return None
+    _, g, idx, w, wo, _lift = best
     with_ = sorted((ops[i][1] for i in idx), key=lambda s: -s[key])
-    out = {"phrase": g, "metric": key, "lift": round((w or 0) / max(1.0, wo or 0), 1), "with": {"n": len(idx), "median": round(w or 0)},
+    out = {"phrase": g, "metric": key, "lift": round((w or 0) / max(1.0, wo or 0), 1), "p": round(p, 3), "with": {"n": len(idx), "median": round(w or 0)},
            "without": {"n": len(ops) - len(idx), "median": round(wo or 0)},
            "examples": [{"slug": s.get("slug"), "opener": opener(s.get("title")), "views": s["views"],
                          **({"engaged": s.get("engaged")} if key == "engaged" else {})} for s in with_[:4]]}
@@ -1997,7 +2091,11 @@ def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], 
     out: dict = {"at": now.isoformat(timespec="seconds")}
     items = [v for c in (chan or {}).get("channels") or [] for v in c.get("items") or []]
     day_old = lambda v: (_when(v.get("at")) or now) <= now - timedelta(hours=24)
-    pub = [v for v in items if v.get("privacy") == "public" and isinstance(v.get("views"), (int, float))]
+    pub, seen_ids = [], set()
+    for v in items:  # a video listed twice (two channel reads merged) counts once: 「お店がないから」's examples showed one Short twice
+        if v.get("privacy") == "public" and isinstance(v.get("views"), (int, float)) and (not v.get("id") or v["id"] not in seen_ids):
+            seen_ids.add(v.get("id"))
+            pub.append(v)
     mine = [v for v in pub if v.get("kind") == "short" and v.get("slug") and day_old(v)]
     if len(mine) >= INSIGHT_MIN_SHORTS:
         med = _median([v["views"] for v in mine]) or 0
@@ -2038,10 +2136,21 @@ def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], 
     out["related"] = {"done": sum(1 for v in todo if v.get("id") in related), "of": len(todo),
                       "items": [{"id": v.get("id"), "slug": v.get("slug"), "title": v.get("title"), "views": v["views"],
                                  "done": v.get("id") in related} for v in todo[:24]]}
-    others = [v for v in pub if v.get("kind") == "short" and not v.get("slug") and (_when(v.get("at")) or now) >= now - timedelta(days=30)]
+    month = lambda v: (_when(v.get("at")) or now) >= now - timedelta(days=30)  # noqa: E731
+    others = [v for v in pub if v.get("kind") == "short" and not v.get("slug") and month(v) and day_old(v)]
     if len(others) >= 3 and mine:
-        out["outside"] = {"n": len(others), "median": round(_median([v["views"] for v in others]) or 0),
-                          "studio": round(_median([v["views"] for v in mine]) or 0)}
+        # 14 Dec 2026: both sides over the same 30 days (the studio side was all-time), with a rank test, so "your other
+        # uploads do 5x" is said as a finding only when it is one.
+        mine30 = [v for v in mine if month(v)] or mine
+        om, sm = _median([v["views"] for v in others]) or 0, _median([v["views"] for v in mine30]) or 0
+        p = rank_test([v["views"] for v in others], [v["views"] for v in mine30])
+        out["outside"] = {"n": len(others), "median": round(om), "studio": round(sm), "studioN": len(mine30),
+                          "ratio": round(om / sm, 1) if sm else None, "p": p,
+                          "sure": bool(p is not None and p < OUTSIDE_P and min(len(others), len(mine30)) >= OUTSIDE_MIN),
+                          "seconds": {"outside": round(_median([v["seconds"] for v in others if v.get("seconds")]) or 0),
+                                      "studio": round(_median([v["seconds"] for v in mine30 if v.get("seconds")]) or 0)},
+                          "top": [{"id": v.get("id"), "title": v.get("title"), "views": v["views"]}
+                                  for v in sorted(others, key=lambda v: -v["views"])[:3]]}
         ko, km = kept_share(others), kept_share(mine)
         if ko is not None and km is not None:
             out["outside"]["kept"] = {"outside": round(ko, 1), "studio": round(km, 1)}
@@ -2103,9 +2212,42 @@ def insights(req: dict | None = None) -> dict:
             ig[int(r["post_id"])] = r  # readings come oldest first: the last one kept is the newest
     from studio import posting
 
-    return insights_from(chan, reach(now=now)["networks"], posting.posts(), list(latest.values()),
-                         _state().get("problems") or {}, related_done(), now, followers=_bsky_followers,
-                         types=_video_types(), ig_reads=ig)
+    out = insights_from(chan, reach(now=now)["networks"], posting.posts(), list(latest.values()),
+                        _state().get("problems") or {}, related_done(), now, followers=_bsky_followers,
+                        types=_video_types(), ig_reads=ig)
+    # Is the studio's main network getting better or worse? Each post's comparable result (studio.learn: the reading
+    # nearest 7 days on YouTube, against the network median) in posting order. 14 Dec 2026: the ranch's Shorts fell from
+    # a median of 581 views to about 150 over four weeks while the page showed only all-time medians.
+    try:
+        from studio import learn
+
+        units = learn.comparable(now=now)["units"]
+        nets = {}
+        for u in units:
+            nets.setdefault(u["network"], []).append(u)
+        main = max(nets, key=lambda n: len(nets[n]), default=None)
+        t = trend([(u.get("at"), u["y"]) for u in nets.get(main, [])]) if main else None
+        if t:
+            out["trend"] = {"network": main, **t}
+    except Exception:  # noqa: BLE001 - a side panel: the other takeaways still stand
+        pass
+    return out
+
+
+def outside_now(now: datetime | None = None) -> dict | None:
+    """The other-uploads comparison from the last channel read (no request): insights_from's "outside" block, or None.
+    What studio.premise leans the cut on: when the channel's own other Shorts beat the studio's for sure, the studio
+    makes more of the cuts closest to them (one take, site walk)."""
+    from studio.config import DATA
+
+    try:
+        chan = json.loads((DATA / "perf" / "channel.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    try:
+        return insights_from(chan, [], [], [], {}, {}, now or _now()).get("outside")
+    except Exception:  # noqa: BLE001 - a lean, never a stop
+        return None
 
 
 def _video_types() -> dict[str, str]:
