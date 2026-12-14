@@ -40,6 +40,12 @@ PRIOR = {
     "text": {"captions": 1.0, "single": 0.6, "stack": 0.6, "topline": 0.55},
 }
 DRAW_TAU = 0.35
+# 14 Dec 2026 review: on the ranch channel the camera's own time-lapse Shorts (one real moment, ~30 s, no message) got
+# 6.4x the studio's Shorts over 30 days (Mann-Whitney p 0.001) and kept 32 % of viewers against 11 %. The studio's
+# closest cuts are one take and the site walk. When the channel's other uploads beat the studio's for sure
+# (studio.perf.outside_now: sure and at least LEAN_RATIO), an "auto" cut leans to them by LEAN; novelty still spreads them.
+LEAN_RATIO = 2.0
+LEAN = {"walk": 2.0, "take": 2.5}
 ORDER = ("cut", "format", "sound", "text")  # drawn in this order: each part only among what the parts before it allow
 WALK_FORMATS = ("none", "countdown", "timeline", "pov", "report")  # one take shows too little for any of them
 LONG_TEXTS = ("captions", "single", "topline")  # a few long calm shots keep calm words (a stack needs a line per shot)
@@ -138,7 +144,7 @@ def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: 
     from studio.novelty import gumbel_pick
 
     asked = asked or {}
-    out, why = {}, []
+    out, why, leaned = {}, [], False
     for part in ORDER:
         want = asked.get(part)
         if want in PARTS[part] or (part == "cut" and want == "long"):  # the long explainer is asked for, never drawn
@@ -154,15 +160,28 @@ def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: 
         if part == "cut":  # only the cuts that can show a format or text somebody named (one take has no countdown)
             named = [k for k in ("format", "text") if asked.get(k) in PARTS[k] and not (k == "format" and theme_recipe)]
             options = [c for c in options if all(asked[k] in allowed(k, {"cut": c}) for k in named)]
+        lean = _lean() if part == "cut" else {}
+        leaned = leaned or bool(lean)
         for o in options:
-            score = math.log(PRIOR[part].get(o, 1.0))
+            score = math.log(PRIOR[part].get(o, 1.0) * lean.get(o, 1.0))
             if led is not None:
                 score -= led.penalty(part, o)
             scored.append((score, o))
         out[part] = scored[gumbel_pick(scored, rng, DRAW_TAU, k=len(scored))][1] if len(scored) > 1 else scored[0][1]
         why.append(part)
     agreed = fits(out, theme_recipe)
-    return {**agreed, "drawn": why}
+    return {**agreed, "drawn": why, **({"leaned": "cut"} if leaned else {})}
+
+
+def _lean() -> dict:
+    """LEAN when the channel's other uploads beat the studio's Shorts for sure (studio.perf.outside_now), else {}."""
+    try:
+        from studio.perf import outside_now
+
+        o = outside_now()
+    except Exception:  # noqa: BLE001 - a lean, never a stop
+        return {}
+    return LEAN if o and o.get("sure") and (o.get("ratio") or 0) >= LEAN_RATIO else {}
 
 
 class Recent:

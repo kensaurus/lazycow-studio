@@ -173,3 +173,33 @@ def test_one_rule_decides_learned_or_score_for_the_planner_and_the_page(monkeypa
 
     monkeypatch.setattr(P.learn, "fit", boom)
     assert P._learned_model(-0.10, [1]) is None
+
+
+def test_skill_says_whether_predictions_order_posts_better_than_chance():
+    """14 Dec 2026: 77 of 81 inside their range read as working while the predicted order was rho -0.06."""
+    import random
+
+    from studio import predict as P
+
+    rnd = random.Random(4)
+    good = [(m, m * rnd.uniform(0.8, 1.25)) for m in [0.2 + 0.1 * i for i in range(30)]]
+    assert P.skill(good)["verdict"] == "ranks" and P.skill(good)["low"] > 0
+    noise = [(rnd.uniform(0.5, 2), rnd.uniform(0.1, 5)) for _ in range(40)]
+    s = P.skill(noise)
+    assert s["verdict"] in ("none", "ranks", "reversed") and s["low"] < s["rho"] < s["high"]
+    flat = [(1.0 + 0.01 * i, 1.0 + 0.01 * ((i * 7) % 40)) for i in range(40)]
+    assert P.skill(flat)["verdict"] == "none"
+    assert P.skill(good[:6])["verdict"] == "unknown", "under SKILL_MIN pairs nothing is judged"
+    lo, hi = P.rho_range(0.0, 81)
+    assert -0.25 < lo < -0.15 and 0.15 < hi < 0.25
+    txt = P.honest_summary(77, 81, 30.0, {"verdict": "none", "rho": -0.06, "low": -0.25, "high": 0.13, "n": 81, "need": 10})
+    assert "77 of 81" in txt and "wide" in txt and "no better" not in txt and "not yet put posts in a better order than chance" in txt
+
+
+def test_plan_does_not_claim_to_follow_a_model_without_skill():
+    from studio import predict as P
+
+    out = {"a": {"score": 60}, "b": {"score": 40}}
+    got = P._rank_by([], out, {"spearman": -0.10, "skill": {"verdict": "none", "rho": 0.02, "n": 40}})
+    assert got["rankBy"] == "score" and "tie-break" in got["rankWhy"] and "目安" in got["rankWhyJa"]
+    assert out["a"]["rank"] == 60

@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 59 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 61 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -98,6 +98,11 @@ function fakeStudio() {
     "GET /api/ai/review": () => ({ slug: "fire-1107", review: { hook: { score: 7 }, summary: "Good.", fixes: [] } }),
     "POST /api/ai/review": () => ({ slug: "fire-1107", hook: { score: 7 }, summary: "Good.", fixes: [], usd: 0.01 }),
     "GET /api/perf/summary": () => ({ ready: false, measured: 3, needed: 15, sentences: ["Early hints only."] }),
+    "GET /api/perf/predictions": () => ({ rows: [], measured: 12, inside: 11, coverage: 0.92, width: 28.5, summary: "11 of 12 landed inside, but the ranges are wide.",
+      skill: { n: 12, rho: 0.05, low: -0.45, high: 0.53, verdict: "none", byNetwork: { youtube: { n: 12, rho: 0.05, verdict: "none" } } }, rankBy: "score" }),
+    "GET /api/perf/insights": () => ({ at: "2026-12-14T12:00:00+09:00", related: { done: 1, of: 3, items: [] },
+      outside: { n: 9, median: 980, studio: 150, studioN: 12, ratio: 6.5, p: 0.001, sure: true },
+      trend: { network: "youtube", n: 14, rho: -0.6, low: -0.83, high: -0.22, verdict: "down", first: 1.4, last: 0.6 } }),
     "GET /api/perf/table": () => ({ days: 30, networks: ["youtube"], rows: [{ slug: "fire-1107", network: "youtube", at: "2026-11-10T19:00+09:00", views: 10, likes: 1, comments: 0, measured: true, best: true }] }),
     "GET /api/perf/channel": () => ({ channels: [{ channel: "Test", subscribers: 1, views: 10, byKind: { short: { videos: 1, views: 10, median: 10 } }, items: [] }] }),
     "GET /api/youtube/meta": () => ({ title: "Fog at dawn", description: "Fog.", tags: ["fog", "dawn"], lang: "en", localizations: { ja: { title: "朝霧", description: "霧" } }, video: null }),
@@ -237,6 +242,8 @@ const CASES = {
   ai_review: [{ slug: "fire-1107", last_only: true }, "GET /api/ai/review"],
   ai_run: [{ slug: "fire-1107", tools: ["sharpen"], into: "fire-1107-ai" }, "POST /api/ai/run"],
   perf_summary: [{ network: "tiktok" }, "GET /api/perf/summary"],
+  perf_predictions: [{}, "GET /api/perf/predictions"],
+  perf_insights: [{}, "GET /api/perf/insights"],
   perf_suggest: [{ n: 1, seed: 1 }, "GET /api/perf/suggest"],
   make_photo_posts: [{ storyFormat: "poll", subject: "views" }, "POST /api/stills/make"],
   add_theme_preset: [{ preset: "sound" }, "POST /api/themes/presets/apply"],

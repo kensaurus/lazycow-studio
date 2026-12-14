@@ -227,8 +227,63 @@ def _spearman(xs: list[float], ys: list[float]) -> float | None:
     return round(num / den, 2) if den else None
 
 
+# Skill (14 Dec 2026 review): 77 of 81 posts landed inside their 80 % range, which read as a model that works, while the
+# predicted middle values ranked the posts at rho -0.06 against what happened, and the ranges were about 30x wide. Landing
+# inside a wide range says little; ranking posts in the right order is what steering needs. So the page reports both.
+SKILL_MIN = 10        # measured predictions before skill is judged at all
+SKILL_Z = 1.645       # a 90 % range for rho
+WIDE = 10.0           # a range whose top is this many times its bottom is called wide
+
+
+def rho_range(rho: float | None, n: int, z: float = SKILL_Z) -> tuple[float, float] | None:
+    """A 90 % range for a Spearman correlation over n pairs: Fisher z with the Spearman standard error 1.06/sqrt(n-3)
+    (Fieller, Hartley and Pearson 1957). None below 5 pairs."""
+    if rho is None or n < 5:
+        return None
+    f = math.atanh(max(-0.999, min(0.999, float(rho))))
+    se = 1.06 / math.sqrt(n - 3)
+    return round(math.tanh(f - z * se), 2), round(math.tanh(f + z * se), 2)
+
+
+def skill(pairs: list[tuple[float, float]]) -> dict:
+    """How well predicted middle values order the actual results: rho, its 90 % range and a verdict.
+    ranks: the range is above 0 (better than chance); reversed: below 0; none: it includes 0; unknown: too few pairs."""
+    n = len(pairs)
+    rho = _spearman([p for p, _ in pairs], [a for _, a in pairs]) if n >= 5 else None
+    rng = rho_range(rho, n)
+    if n < SKILL_MIN or rng is None:
+        verdict = "unknown"
+    elif rng[0] > 0:
+        verdict = "ranks"
+    elif rng[1] < 0:
+        verdict = "reversed"
+    else:
+        verdict = "none"
+    return {"n": n, "rho": rho, "low": rng[0] if rng else None, "high": rng[1] if rng else None, "verdict": verdict, "need": SKILL_MIN}
+
+
+def honest_summary(inside: int, counted: int, width: float | None, sk: dict) -> str:
+    """One sentence that does not let a wide range pass for a good forecast."""
+    if not counted:
+        return "No post has numbers old enough yet; the first comparisons come about 3 days after a post goes out."
+    head = f"{inside} of {counted} measured posts landed inside their predicted range (the aim is 8 in 10)"
+    wide = width is not None and width >= WIDE
+    if wide:
+        head += f", but the ranges are wide (the top is about {width:.0f}x the bottom), so landing inside says little"
+    v = sk.get("verdict")
+    if v == "unknown":
+        return head + f". Whether the predictions put posts in the right order is judged from {sk['need']} measured posts."
+    r = f"rho {sk['rho']:+.2f}, 90 % range {sk['low']:+.2f} to {sk['high']:+.2f}, {sk['n']} posts"
+    if v == "ranks":
+        return head + f". The predictions do put posts in the right order more often than chance ({r})."
+    if v == "reversed":
+        return head + f". The predictions put posts in the wrong order more often than not ({r}): do not plan by them."
+    return head + f". The predictions do not yet put posts in a better order than chance ({r}): treat them as a guess."
+
+
 def report(overview_rows: list[dict] | None = None) -> dict:
-    """Every frozen prediction with its actual result when measured; coverage of the 80 % ranges; score vs result."""
+    """Every frozen prediction with its actual result when measured; coverage of the 80 % ranges; score vs result;
+    skill: how well the predicted middle values order the actual results, overall and per network."""
     freeze()
     data = learn.comparable()
     from studio.projects import load
@@ -250,6 +305,9 @@ def report(overview_rows: list[dict] | None = None) -> dict:
         preds = [dict(r) for r in con.execute("SELECT * FROM predictions ORDER BY post_id DESC")]
     posts = {p["id"]: p for p in _bookings()}
     out, inside, counted, sc, act = [], 0, 0, [], []
+    pairs: list[tuple[float, float]] = []
+    by_net: dict[str, list[tuple[float, float]]] = {}
+    widths: list[float] = []
     for pr in preds:
         p = posts.get(pr["post_id"])
         if not p:
@@ -261,6 +319,10 @@ def report(overview_rows: list[dict] | None = None) -> dict:
             hit = pr["lo"] <= a <= pr["hi"]
             counted += 1
             inside += hit
+            pairs.append((float(pr["mid"]), a))
+            by_net.setdefault(pr["network"], []).append((float(pr["mid"]), a))
+            if pr["lo"] and pr["lo"] > 0:
+                widths.append(float(pr["hi"]) / float(pr["lo"]))
             if s is not None:
                 sc.append(s)
                 act.append(a)
@@ -268,12 +330,15 @@ def report(overview_rows: list[dict] | None = None) -> dict:
                     "predicted": {"mid": pr["mid"], "lo": pr["lo"], "hi": pr["hi"], "posts": pr["posts"], "made": pr["made_at"]},
                     "actual": round(a, 3) if a is not None else None, "inside": hit, "late": bool(pr["late"]), "score": s})
     rho = _spearman(sc, act)
+    sk = skill(pairs)
+    sk["byNetwork"] = {n: skill(v) for n, v in sorted(by_net.items()) if len(v) >= 5}
+    width = round(sorted(widths)[len(widths) // 2], 1) if widths else None
     # What Plan posts actually orders by (the rule _rank_by uses), so the page never says "learned" while it uses the score.
-    rank_by = "learned" if _learned_model(rho, data["units"]) is not None else "score"
+    rank_by = "learned" if _learned_model(rho, data["units"], sk) is not None else "score"
     return {"rows": out, "measured": counted, "inside": inside, "coverage": round(inside / counted, 2) if counted else None, "aim": 0.8,
-            "spearman": rho, "rankBy": rank_by, "minPosts": learn.MIN_POSTS,
-            "summary": (f"{inside} of {counted} measured posts landed inside their predicted range (the aim is 8 in 10)." if counted
-                        else "No post has numbers old enough yet; the first comparisons come about 3 days after a post goes out.")}
+            "spearman": rho, "scoreSkill": {"rho": rho, **dict(zip(("low", "high"), rho_range(rho, len(sc)) or (None, None))), "n": len(sc)},
+            "skill": sk, "width": width, "rankBy": rank_by, "minPosts": learn.MIN_POSTS,
+            "summary": honest_summary(inside, counted, width, sk)}
 
 
 def _hook(project: dict) -> str:
@@ -345,10 +410,14 @@ def scores(overview_rows: list[dict], report_data: dict | None = None) -> dict:
     return {"scores": out, **_rank_by(overview_rows, out, report_data)}
 
 
-def _learned_model(rho: float | None, units: list[dict]):
+def _learned_model(rho: float | None, units: list[dict], sk: dict | None = None):
     """The one rule for what Plan posts orders by: the learned model when the score goes with views below RANK_TRUST
-    and a model fits; else None (order by score). Used by _rank_by (the planner) and report() (the page's wording)."""
+    and a model fits; else None (order by score). Used by _rank_by (the planner) and report() (the page's wording).
+    14 Dec 2026: also None when the model's own predictions have been judged and do not order posts better than chance
+    (skill verdict none or reversed): following a model with no skill only looks like learning."""
     if rho is None or rho >= RANK_TRUST:
+        return None
+    if sk and sk.get("verdict") in ("none", "reversed"):
         return None
     try:
         return learn.fit(units)
@@ -369,12 +438,19 @@ def _rank_by(rows: list[dict], out: dict, rep: dict | None = None) -> dict:
         units = learn.comparable()["units"] if rho is not None and rho < RANK_TRUST else []
     except Exception:
         units = []
-    model = _learned_model(rho, units)
+    sk = rep.get("skill") or {}
+    model = _learned_model(rho, units, sk)
     if model is None:
         for v in out.values():
             v["rank"] = v.get("score")
-        why = "Ordered by score." if rho is None else f"Ordered by score: it goes with views at {rho:+.2f}."
-        why_ja = "スコアの順に並べています。" if rho is None else f"スコアの順に並べています（結果との順位の相関 {rho:+.2f}）。"
+        if rho is not None and rho < RANK_TRUST and sk.get("verdict") in ("none", "reversed"):
+            why = (f"Ordered by score, as a tie-break only: neither the score ({rho:+.2f}) nor the learned predictions "
+                   f"({sk['rho']:+.2f} over {sk['n']} posts) order posts better than chance yet.")
+            why_ja = (f"スコアの順ですが、目安にすぎません。スコア（{rho:+.2f}）も学習の予測（{sk['rho']:+.2f}、{sk['n']}件）も、"
+                      "まだ偶然より良い順には並べられていません。")
+        else:
+            why = "Ordered by score." if rho is None else f"Ordered by score: it goes with views at {rho:+.2f}."
+            why_ja = "スコアの順に並べています。" if rho is None else f"スコアの順に並べています（結果との順位の相関 {rho:+.2f}）。"
         return {"rankBy": "score", "spearman": rho, "rankWhy": why, "rankWhyJa": why_ja}
     for slug, v in out.items():
         try:

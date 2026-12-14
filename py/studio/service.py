@@ -553,7 +553,9 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
                 strip(project)
             used = {**pm.of(project), **fixed}  # read last: a genre can switch the music off above
             project["premiseWhy"] = {**{k: used[k] for k in pm.PARTS}, "words": pm.words(used), "wordsJa": pm.words(used, ja=True), "drawn": p.get("drawn", []),
-                                     **({"fellBack": fell} if fell else {}), **({"tried": tried} if tried else {})}
+                                     **({"fellBack": fell} if fell else {}), **({"tried": tried} if tried else {}),
+                                     # 14 Dec 2026: the cut leaned to long takes because the channel's other uploads beat the studio's
+                                     **({"leaned": p["leaned"]} if p.get("leaned") else {})}
             return project
 
         # BL-186 sameness gate (novelty.same_as_recent): a reel too like the reels booked around now is drawn again
