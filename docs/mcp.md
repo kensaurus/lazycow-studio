@@ -56,6 +56,8 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `ai_review` | A video model watches a rendered reel: hook and look scores, captions that do not match their shot, unapproved claims, 1-3 fixes | yes for the reel (suggestions only; one review costs about $0.01, cached per render) |
 | `ai_run` | Apply AI tools (sharpen, slowmo, living, foley, behind, music, voice) to a reel or an AI copy (`into`), then render; refuses over a limit | no (spends money inside the limits; never approves or posts) |
 | `perf_summary` | What worked and what did not across posted reels (look, recipe, layout, length, hook, posting time) in plain sentences with their uncertainty ([perf-api.md](perf-api.md)) | no |
+| `perf_predictions` | Every booking's frozen prediction beside its result, and whether the predictions order posts better than chance (rank correlation with a 90% range, per network) | no |
+| `perf_insights` | What the numbers say: other uploads vs the studio's (rank test), rising or falling results (trend), an opening phrase only when it beats chance (permutation test), live vs Shorts subscribers | no |
 | `perf_suggest` | Next-reel suggestions (look, recipe, layout, length, posting hour) by Thompson sampling, 30% exploring | no (suggestions only) |
 | `perf_posts` | Every post of the last days with its latest numbers (views, likes, comments, shares, saves, % watched); the best of each network marked | no |
 | `youtube_channel` | Each connected YouTube channel: totals, Shorts / long / live summed, the newest uploads with views, engaged views, watch time and % watched | no |
@@ -216,6 +218,6 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 59 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 61 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).

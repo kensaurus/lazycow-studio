@@ -313,7 +313,7 @@ function predChart(v) {
   }
   const H = y + 6;
   const ticks = [0.1, 0.3, 1, 3, 10].map((t) => `<path class="px-tick${t === 1 ? " one" : ""}" d="M${px(t).toFixed(1)},${TOP - 4}V${H}"/><text class="px-tl${t === 1 ? " one" : ""}" x="${px(t).toFixed(1)}" y="${TOP - 10}">${t === 1 && !narrow ? esc(tr("px.typical")) : fx(t)}</text>`).join("");
-  const measured = v.measured ?? rows.length, inside = v.inside ?? rows.filter((x) => side(x) === "in").length, r = v.spearman;
+  const measured = v.measured ?? rows.length, inside = v.inside ?? rows.filter((x) => side(x) === "in").length, r = v.skill?.rho ?? v.spearman;  // the predictions' own order (14 Dec 2026), not the score's
   const coin = r == null ? "" : Math.abs(r) < 0.3 || measured < 15 ? tr("px.coin", { r: signed(r) }) + (r <= -0.1 ? " " + tr("px.worse") : "") : r > 0 ? tr("px.ranks", { r: signed(r) }) : tr("px.opposite", { r: signed(r) });
   // Where the rank sits between "always the opposite" (−1) and "always right" (+1); the middle third is a coin toss.
   const gauge = r == null ? "" : (() => {
@@ -799,10 +799,24 @@ function insCards() {
     sub: st.exitPct != null ? tr("in.story.taps", { e: st.exitPct, o: st.onPct }) : tr("in.story.read", { r: st.read, n: st.out }), act: tr("in.story.do2") });
   for (const a of V.accounts || []) out.push({ k: `acct-${a.network}`, tone: "warn", icon: "user", t: tr("in.acct.t", { net: esc(NET_NAME[a.network] || a.network) }),
     big: `@${esc(a.handle)}`, sub: a.followers != null ? tr("in.acct.fol", { f: insN(a.followers), p: a.posts }) : tr("in.acct.sub", { p: a.posts, v: insN(a.views) }), act: tr("in.acct.do") });
-  if (V.outside) out.push({ k: "outside", tone: "info", icon: "film", t: tr("in.out.t"), big: insVs(V.outside.median, V.outside.studio), sub: tr("in.out.sub", { n: V.outside.n }), act: tr("in.out.do") });
-  const r = predView?.spearman;
-  if (typeof r === "number" && Math.abs(r) < 0.2 && (predView.measured || 0) >= 10) out.push({ k: "model", tone: "info", icon: "info", t: tr("in.model.t"),
-    big: `r = ${r.toFixed(2)}`, sub: tr("in.model.sub", { n: predView.measured }), act: tr("in.model.do", { tab: tr("rs.t.learn") }) });
+  if (V.outside) {
+    // 14 Dec 2026: said as a finding only when the rank test says so (sure); else the plain medians, as before.
+    const o = V.outside, sure = o.sure && o.ratio >= 1.5;
+    out[sure ? "unshift" : "push"]({ k: "outside", tone: sure ? "warn" : "info", icon: "film", t: tr(sure ? "p42_out.t" : "in.out.t", { x: o.ratio }), big: insVs(o.median, o.studio),
+      sub: sure ? tr("p42_out.sub", { n: o.n, s: o.studioN, p: o.p }) : tr("in.out.sub", { n: o.n }), act: tr(sure ? "p42_out.do" : "in.out.do") });
+  }
+  const tn = V.trend;
+  if (tn && tn.verdict !== "flat") out[tn.verdict === "down" ? "unshift" : "push"]({ k: "trend", tone: tn.verdict === "down" ? "bad" : "good", icon: "wave", t: tr(tn.verdict === "down" ? "p42_trend.down" : "p42_trend.up", { net: esc(NET_NAME[tn.network] || tn.network) }),
+    big: `${tn.first}×<small> → ${tn.last}×</small>`, sub: tr("p42_trend.sub", { n: tn.n, r: signed(tn.rho) }), act: tr(tn.verdict === "down" ? "p42_trend.dodown" : "p42_trend.doup") });
+  // The model card: the predictions' own skill (predicted order vs actual order, with its 90 % range), not the score's.
+  const sk = predView?.skill;
+  if (sk && ["none", "reversed"].includes(sk.verdict)) out.push({ k: "model", tone: "info", icon: "info", t: tr("in.model.t"),
+    big: `ρ = ${signed(sk.rho)}<small> (${signed(sk.low)} … ${signed(sk.high)})</small>`, sub: tr("in.model.sub", { n: sk.n }), act: tr("in.model.do", { tab: tr("rs.t.learn") }) });
+  else if (!sk) {
+    const r = predView?.spearman;
+    if (typeof r === "number" && Math.abs(r) < 0.2 && (predView.measured || 0) >= 10) out.push({ k: "model", tone: "info", icon: "info", t: tr("in.model.t"),
+      big: `r = ${r.toFixed(2)}`, sub: tr("in.model.sub", { n: predView.measured }), act: tr("in.model.do", { tab: tr("rs.t.learn") }) });
+  }
   return out;
 }
 function insDetail(k) {
@@ -834,7 +848,11 @@ function insDetail(k) {
   if (k === "stories" && V.stories) return V.stories.need ? `<p>${tr("in.story.why")}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("nav.accounts")}</a></p>`
     : `<p>${tr("in.story.sum", { v: insN(V.stories.views), r: insN(V.stories.reach), n: V.stories.read })}</p><p class="meta">${tr("in.story.how")}</p>`;
   if (k.startsWith("acct-")) { const a = (V.accounts || []).find((x) => `acct-${x.network}` === k); return a ? `<p>${tr("in.acct.why", { net: esc(NET_NAME[a.network] || a.network), h: esc(a.handle) })}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("nav.accounts")}</a></p>` : ""; }
-  if (k === "outside" && V.outside) return `<p>${tr("in.out.why", { n: V.outside.n, m: insN(V.outside.median), s: insN(V.outside.studio) })}</p>${V.outside.kept ? `<p>${tr("in.out.kept", { o: V.outside.kept.outside, s: V.outside.kept.studio })}</p>` : ""}`;
+  if (k === "outside" && V.outside) return `<p>${tr("in.out.why", { n: V.outside.n, m: insN(V.outside.median), s: insN(V.outside.studio) })}</p>${V.outside.kept ? `<p>${tr("in.out.kept", { o: V.outside.kept.outside, s: V.outside.kept.studio })}</p>` : ""}
+    ${V.outside.sure ? `<p>${tr("p42_out.why", { x: V.outside.ratio, p: V.outside.p, a: V.outside.seconds?.outside ?? "–", b: V.outside.seconds?.studio ?? "–" })}</p>` : ""}
+    ${(V.outside.top || []).length ? `<ul class="inlist">${V.outside.top.map((x) => row(`<span lang="ja">${esc(x.title || "")}</span>`, insN(x.views), yt(x.id))).join("")}</ul>` : ""}`;
+  if (k === "trend" && V.trend) return `<p>${tr("p42_trend.why", { n: V.trend.n, since: esc(V.trend.since), a: V.trend.first, b: V.trend.last, r: signed(V.trend.rho), lo: signed(V.trend.low), hi: signed(V.trend.high) })}</p>`;
+  if (k === "model" && predView?.skill?.rho != null) return `<p>${tr("p42_model.why", { r: signed(predView.skill.rho), lo: signed(predView.skill.low), hi: signed(predView.skill.high), n: predView.skill.n, w: predView.width ?? "–" })}</p>`;
   if (k === "model" && predView) return `<p>${tr("in.model.why", { r: predView.spearman.toFixed(2), n: predView.measured })}</p>`;
   return "";
 }
@@ -1059,6 +1077,7 @@ function rbNextHtml(perfWait, vlogOnly) {
         ${pv?.worked?.length ? `<h3>${tr("res.worked")}</h3><ul class="idealist">${pv.worked.map(effectRow).join("")}</ul>` : ""}
         ${pv?.didnt?.length ? `<h3>${tr("res.didnt")}</h3><ul class="idealist">${pv.didnt.map(effectRow).join("")}</ul>` : ""}
         ${pv && !pv.worked?.length && !pv.didnt?.length ? `<p class="meta">${tr("res.notyet")}</p>` : ""}
+        ${pv?.noise ? `<p class="rb-does">${ico("info", "sm")} ${esc(tr("p42_noise", { x: pv.noise.spread, m: pv.noise.mult, n: insN(pv.noise.postsNeeded), p: Math.round((pv.noise.steerSure || 0.8) * 100) }))}</p>` : ""}
         ${rbRejLine()}
         <p class="rb-does">${ico("check", "sm")} ${esc(tr("rb.does.worked"))}</p>
         ${pv?.method ? `<details class="meta"><summary>${tr("res.how")}</summary><p>${esc(pv.method)}</p></details>` : ""}</section>

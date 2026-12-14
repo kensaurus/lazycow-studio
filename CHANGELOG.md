@@ -2,6 +2,43 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.42.0 (2026-12-14)
+
+Results and the plan now say how sure they are, and act only on what the numbers show. Found by reading a project's own
+numbers after a few weeks of daily posts: the learner steered on differences smaller than its own noise, the
+predictions looked right only because their ranges were very wide, and a stronger signal (the channel's other uploads
+beating the studio's) was shown but not acted on.
+
+### Added
+- Results › What the numbers say: **Your other uploads get N× the views.** The channel's own other Shorts are compared
+  with the studio's over the same 30 days, with a rank test (Mann-Whitney). The card is a finding, shown first, only
+  when the test is sure (p under 0.05) and the gap is at least 1.5×; it lists the top uploads, their length and how
+  much of them people watch.
+- Results: **the trend** of the main network's results since its first measured post (Spearman rank correlation with
+  a 90 % range). A falling trend is shown first; a flat one says nothing.
+- Results › What to try next: one line that says how much posts vary for reasons the studio cannot see, and how many
+  posts a side it takes to tell a 1.3× difference apart (about 129 on the project this was built from).
+- Predictions: **skill**, whether predicted ranges put posts in a better order than chance (Spearman with a 90 %
+  range; by network when a network has 5 measured posts), and the median width of the ranges. The summary says
+  plainly when landing inside a range says little because the ranges are wide.
+- MCP: `perf_insights` (other uploads, trend, hook words, subscribers per 1,000 views) and `perf_predictions`
+  (predicted against actual, with skill). `perf_summary` now returns the noise sentence. 61 tools.
+- Make reels: with the cut on Mixed, one take and the site walk are drawn more often (2-2.5×) while the channel's other
+  uploads beat the studio's for sure by at least 2×; the reel's premise says so.
+- Posting: test hours go round the listed hours, then other waking hours (08:00, 12:00, 16:00, 21:00), so a project
+  with one other listed hour still learns which hour works.
+
+### Changed
+- What to try next and the "Use what worked" draw follow a look, layout or other choice only when it is at least 90 %
+  likely to beat the others; otherwise they try something less tested and say why. A suggestion is labelled "Worked
+  before" only when at least one of its choices was picked on the numbers.
+- Plan posts orders reels by the predictions only when the predictions show skill; otherwise by the reel score, and
+  it says that this is a tie-break.
+- Hook words: a phrase is called out only with 10 Shorts on each side and when it beats chance across every phrase
+  tried (a permutation test, p under 0.05).
+- Reach: a network where every measured post reads exactly one reaction (the account's own) has no audience yet; it
+  is marked flat and does not earn its place in the plan.
+
 ## 0.41.4 (2026-12-10)
 
 ### Fixed

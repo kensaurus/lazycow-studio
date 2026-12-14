@@ -697,6 +697,13 @@ export const themeClash = (slug, near, day, gap) => !(gap > 0) ? false : isExpla
    far, so it holds across runs) at one of its other hours, in turn; the rest stay at the usual hour. The weekly
    networks (LINE, LinkedIn) and Google Maps keep their fixed hours. */
 export const EXPLORE_EVERY = 4;
+/* 14 Dec 2026 review: the test turns only ever tried the one other listed hour (YouTube: 12:00), so 30 of 39 Shorts went
+   out at 19:00 and two at 12:00: the learner still could not tell hours apart. A test turn now goes round the
+   network's listed other hours and then these waking hours (each in a different band of studio.learn HOURS), skipping
+   the usual hour. Three in four posts stay at the usual hour. */
+export const EXPLORE_HOURS = ["12:00", "08:00", "16:00", "21:00"];
+/** The hours a network's test turns go round: its listed others first, then EXPLORE_HOURS, never the usual hour. */
+export const testHours = (s) => [...new Set([...(s?.others || []), ...EXPLORE_HOURS])].filter((h) => h !== (s?.usual || "19:00"));
 /* BL-186 (29 Nov 2026: "the footage ... really repetitive"): a network never takes a reel whose clips overlap one it
    has the day before, that day or the day after by more than CLIP_SPACING (Jaccard of clip names) while another reel
    would do, and a worn reel (freshness under STALE_FRESH, studio.novelty) goes after the fresh ones. footage: clip
@@ -838,7 +845,8 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       const hours = net === "gbp" || net in weekly ? null : slots[net];
       let hm = net === "gbp" ? "12:00" : net === "line-oa" ? "10:00" : hours?.usual || "19:00", test = null;
       if (hours?.others?.length && (booked[net] + 1) % EXPLORE_EVERY === 0) {
-        const alt = hours.others[Math.floor(booked[net] / EXPLORE_EVERY) % hours.others.length];
+        const alts = testHours(hours);
+        const alt = alts[Math.floor(booked[net] / EXPLORE_EVERY) % alts.length];
         if (Date.parse(zonedIso(day, alt, timeZone)) >= now + 15 * 60e3) { hm = alt; test = "hour"; }  // today's has passed: the usual hour
       }
       const at = zonedIso(day, hm, timeZone);

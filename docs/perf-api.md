@@ -165,13 +165,22 @@ is left out when there is too little to say:
 - **`youtube`** covers the studio's public Shorts at least a day old, when there are at least 4:
   - `shorts`, `median`.
   - `hook`: the 2–6 character phrase in the first clause of the titles whose Shorts got the highest median views
-    compared with the rest: `phrase`, `lift`, `with` and `without` (`n` and `median` each), and `examples`. A
-    phrase needs at least 3 Shorts with it and 2 without, and a lift of at least 2.
+    compared with the rest: `phrase`, `lift`, `with` and `without` (`n` and `median` each), `examples` and `p`. A
+    phrase needs at least 10 Shorts with it and 10 without, a lift of at least 2, and to beat chance across every
+    phrase tried: 300 shuffles of the views over the titles, p under 0.05 for the best lift found in any shuffle.
   - `stalled`: Shorts under 5 % of the median.
   - `top`: the best 3.
   - `watch`: the median % and seconds watched, split at 15 s, from YouTube Analytics.
 - **`convert`**: views, subscribers, likes and comments for all public Shorts and for the live videos. It also names
   the live video with the most views.
+- **`outside`**: the channel's other Shorts (not made by the studio) against the studio's, over the same last 30 days,
+  each at least a day old: `n` and `median` (other uploads), `studio` and `studioN`, `ratio`, `p` (Mann-Whitney rank
+  test, two-sided), `sure` (p under 0.05 with 5 on each side), `seconds` and `kept` (median length and % kept for
+  each side) and `top` (the best 3 other uploads). Results shows it as a finding only when `sure` and `ratio` ≥ 1.5;
+  Make reels leans its Mixed cut to one take and the site walk when `sure` and `ratio` ≥ 2.
+- **`trend`**: the main network's results (each post against its network's typical result) in order of posting:
+  `n`, `rho` (Spearman), `low` and `high` (its 90 % range), `verdict` (`up`, `down` or `flat`: the range must leave
+  0), `since`, and `first` and `last` (median of the first and last ten). Needs 10 measured posts.
 - **`related`**: the studio's public Shorts, newest first. `done` marks the ones whose Related video the owner ticked
   as set.
 - **`outside`**: Shorts on the channel that the studio did not post, from the last 30 days. Gives their median views
@@ -214,7 +223,10 @@ Next-reel suggestions.
 `mode` is one of two:
 
 - `explore`: the least-tried choice for each feature (ties are broken at random).
-- `learned`: one draw from the posterior, taking the best choice under it (Thompson sampling).
+- `learned`: one draw from the posterior, taking the best choice under it (Thompson sampling). A feature is followed
+  only when a choice has 10 measured posts and is at least 90 % likely to beat the feature's other choices
+  (`learn.STEER_SURE`); otherwise that feature explores and its `why` says how many posts a side it would take. A
+  suggestion is `learned` only when at least one feature was followed.
 
 Below `needed`, every suggestion explores.
 
@@ -382,11 +394,15 @@ Since 24 Nov it is a setting, on by default: **Settings › Workflow › Runs by
 
 Below 15 measured posts nothing changes. Above it, `service.vary_look` first makes its usual random choice. Then on 70 %
 of reels it replaces the text layout and picture look with one Thompson draw from `learn.steer_draw`; the other 30 %
-explore: they take the look with the fewest measured posts. Firelight (`ember`) still stays for night and fire themes.
+explore: they take the look with the fewest measured posts. A look or layout is drawn only when it is at least 90 %
+likely to beat the others (a paused look never); when none is, the reel keeps its random choice and says how many
+posts a side it would take to tell a 1.3× difference apart (`summary().noise.postsNeeded`). Firelight (`ember`) still stays for night and fire themes.
 Without the flag, the random draw is exactly what it was. Each reel keeps why in its project as
 `made: {by, at, steer: {mode, why, whyJa, picks}}` (`GET /api/reel` returns it).
 
 ## MCP
 
-`perf_summary {network?}` and `perf_suggest {network?, n?, explore?, seed?}` are read-only tools in `server/mcp.mjs`.
-They call `GET /api/perf/summary` and `GET /api/perf/suggest`.
+`perf_summary {network?}`, `perf_suggest {network?, n?, explore?, seed?}`, `perf_predictions` and `perf_insights` are
+read-only tools in `server/mcp.mjs`. They call `GET /api/perf/summary`, `/suggest`, `/predictions` and `/insights`.
+`perf_summary` adds the noise sentence: how much posts vary for reasons the studio cannot see, and how many posts a
+side a 1.3× difference takes.
