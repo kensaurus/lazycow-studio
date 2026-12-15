@@ -67,22 +67,22 @@ test("a failed overview read replaces the Reels tab's … and is asked again", a
   assert.ok(p.timers.some((t) => t.ms === 4000), "the read is asked again");
 });
 
-test("the Reels tab counts reels to review only once the posting log says which are shelved", async () => {
+test("the Make tab counts reels to review only once the posting log says which are shelved", async () => {
   // 15 Dec 2026: a shelved reel showed as "1 to review" beside Reels all day.
   const reels = ["a", "b", "c"].map((slug) => ({ slug, house: false, rendered: true, status: "rendered" }));
   const p = page(async () => ({ reels }), [reels[0]]);
   await p.loadOverview();
-  assert.equal(String(p.chip.textContent), "3");
+  assert.equal(p.chip.hidden, true, "nothing until it is known what waits");
   p.postsCame();
   assert.equal(String(p.chip.textContent), "1");
   assert.equal(p.chip.className, "chip warn");
 });
 
-test("once overview arrives, the Reels tab shows how many reels are not house reels", async () => {
+test("once overview arrives, the Make tab has no number while nothing waits for a review", async () => {
   const p = page(async () => ({ reels: [{ slug: "a", house: false, rendered: true, status: "approved" }, { slug: "h", house: true, rendered: true, status: "rendered" }] }));
   await p.loadOverview();
-  assert.equal(String(p.chip.textContent), "1");
-  assert.equal(p.chip.hidden, false);
+  assert.equal(String(p.chip.textContent), "", "the size of the library is not news");
+  assert.equal(p.chip.hidden, true);
   assert.equal(p.flags().overviewLoaded, true);
   assert.equal(p.flags().overviewFailed, false);
 });

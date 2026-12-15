@@ -5,11 +5,11 @@
    combobox pattern (focus stays in the input, aria-activedescendant follows the arrow keys). */
 const HELP = [
   { id: "flow", icon: "list", go: () => goPage("reels"), kw: "how start overview flow 使い方 流れ はじめ",
-    en: ["How the studio works", "Footage comes in (Footage), the studio makes reels from it (Reels › Make reels), you watch and approve each one, then post it on every network (Posting). Accounts says what can post by itself."],
-    ja: ["スタジオの流れ", "素材を取り込み（素材）、そこからリールを作り（リール › リールを作る）、1本ずつ確認して承認し、各ネットワークに投稿します（投稿）。アカウント画面で自動投稿できる先を確認できます。"] },
+    en: ["How the studio works", "Footage comes in (Footage), the studio makes reels from it (Make › Make reels), you watch and approve each one, then post it on every network (Posting). Accounts says what can post by itself."],
+    ja: ["スタジオの流れ", "素材を取り込み（素材）、そこからリールを作り（作る › リールを作る）、1本ずつ確認して承認し、各ネットワークに投稿します（投稿）。アカウント画面で自動投稿できる先を確認できます。"] },
   { id: "make", icon: "clapper", go: () => openMaker(), kw: "make create generate reels theme 作る 生成 テーマ",
-    en: ["Make reels", "Reels › Make reels: tick the themes, press Make. Each reel takes a few minutes; the queue panel shows time left. More options: long explainer cut, faces, how far back to look."],
-    ja: ["リールを作る", "リール › リールを作る：テーマを選んで「作る」。1本数分かかり、キューに残り時間が出ます。詳細設定：長尺の解説版、顔あり、素材の期間。"] },
+    en: ["Make reels", "Make › Make reels: tick the themes, press Make. Each reel takes a few minutes; the queue panel shows time left. More options: long explainer cut, faces, how far back to look."],
+    ja: ["リールを作る", "作る › リールを作る：テーマを選んで「作る」。1本数分かかり、キューに残り時間が出ます。詳細設定：長尺の解説版、顔あり、素材の期間。"] },
   { id: "projects", icon: "folder", go: () => { location.hash = "#/projects"; }, kw: "projects all overview status progress every project プロジェクト 一覧 すべて 進み具合",
     en: ["All projects at once", "Every project on one page: what is rendering and how far, reels to review, the next post, long videos and what needs you. From the project menu (top left) or here."],
     ja: ["すべてのプロジェクト", "全プロジェクトを1ページで：書き出しの進み具合、確認待ちのリール、次の投稿、長い動画、対応が必要なこと。左上のプロジェクトメニューからも開けます。"] },
@@ -20,7 +20,7 @@ const HELP = [
     en: ["Post a reel", "Posting: each square is one network. Click it for that network's file and text. Connected networks have Post now / Schedule; the others have a one-click hand-off (text copied, file saved, upload page open). Then Mark posted."],
     ja: ["リールを投稿する", "投稿：各マスが1つのネットワーク。クリックするとファイルと文章が出ます。接続済みは「今すぐ投稿／予約」、それ以外は1クリック受け渡し（文章コピー・保存・投稿ページ）。最後に「投稿済みにする」。"] },
   { id: "plan", icon: "cal", go: () => { goPage("posting"); openPlanner(); }, kw: "plan week schedule calendar slots 計画 予定 一週間",
-    en: ["Plan a week of posts", "Posting › Plan posts fills every network's free slots for 3–14 days with approved reels, one reel per slot. YouTube is a real schedule; the rest become reminders or studio posts."],
+    en: ["Plan a week of posts", "Post › Plan posts fills every network's free slots for 3–14 days with approved reels, one reel per slot. YouTube is a real schedule; the rest become reminders or studio posts."],
     ja: ["一週間の投稿を計画", "投稿 › 投稿を計画：承認済みリールで各ネットワークの空き枠を3〜14日分埋めます。YouTubeは本予約、他はリマインダーかスタジオ投稿になります。"] },
   { id: "time", icon: "clock", go: () => openAbout(), kw: "time zone jst timezone 時間 タイムゾーン 日本時間",
     en: ["Times and time zones", "Every time is shown in your audience's zone (STUDIO_TZ, e.g. Japan), even when this computer is abroad. Network schedulers may show your local time: the studio's hint under each time box says which."],
@@ -38,8 +38,8 @@ const HELP = [
     en: ["Edit a reel", "In a reel: Space plays, ← → step a frame (Shift: 10), Q / W trim the clip's start / end, Ctrl+B splits, Delete removes, Ctrl+Z undoes. Changes save as you go."],
     ja: ["リールを編集する", "リール内：スペースで再生、← →で1コマ（Shiftで10）、Q／Wでクリップの頭／尻を詰め、Ctrl+Bで分割、Deleteで削除、Ctrl+Zで元に戻す。変更は自動保存。"] },
   { id: "motion", icon: "wave", go: () => { location.hash = "#/keys/motion"; }, kw: "motion animation animate reduced still moving dead graphics 動き アニメーション 止まる グラフィック",
-    en: ["Motion on the graphics", "Settings › Keys & AI › This studio: Auto follows your system's reduced-motion setting; On moves the maps, wires and dots anyway; Reduced keeps everything still."],
-    ja: ["グラフィックの動き", "設定 › キーとAI › このスタジオ：「自動」はパソコンの設定に合わせ、「オン」はマップや配線や点をいつも動かし、「減らす」はすべて止めます。"] },
+    en: ["Motion on the graphics", "Settings › General & AI › This studio: Auto follows your system's reduced-motion setting; On moves the maps, wires and dots anyway; Reduced keeps everything still."],
+    ja: ["グラフィックの動き", "設定 › 全般とAI › このスタジオ：「自動」はパソコンの設定に合わせ、「オン」はマップや配線や点をいつも動かし、「減らす」はすべて止めます。"] },
   { id: "trouble", icon: "alert", go: () => $("#sysBtn").click(), kw: "error failed slow problem broken help エラー 失敗 遅い 問題",
     en: ["When something fails", "System (top right) checks this computer. A failed render shows its reason and Try again in the queue panel; Log › Activity lists every job. A refused post stays in Posting with Facebook's or Bluesky's reason."],
     ja: ["うまくいかないとき", "右上の「システム」でPCを確認。失敗したレンダーはキューに理由と再試行が出ます。ログ › アクティビティに全ジョブ。拒否された投稿は理由付きで投稿画面に残ります。"] },
@@ -438,7 +438,7 @@ async function palRun(i) {
   if (!keepOpen) palClose();
   try { await it.run(); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
 }
-/* Keys like a program: 1-7 open the seven sections (Home to More tools), [ and ] step through a section's tabs; on the review board J/K move,
+/* Keys like a program: 1-6 open the four places, Settings and More tools, [ and ] step through a section's tabs; on the review board J/K move,
    A approves, N draws new words, Space plays, Enter opens. Never while typing, never with a modifier. */
 let revFocus = "";  // the slug of the outlined reel on To review
 const revSlug = (row) => row?.querySelector("[data-revok]")?.dataset.revok || "";
@@ -447,7 +447,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || pal || !atHome()) return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.isContentEditable) return;
   if (document.querySelector(".lightbox, .modal.on, #wsModal .wsbox, .ctxmenu")) return;
-  if (/^[1-7]$/.test(e.key)) { const sec = SECTIONS[+e.key - 1]; if (sec) { e.preventDefault(); location.hash = "#/" + sec[1][0]; } return; }
+  if (/^[1-6]$/.test(e.key)) { const b = document.querySelector(`.topnav [data-sec="${SECTIONS[+e.key - 1][0]}"]`); if (b) { e.preventDefault(); location.hash = "#/" + b.dataset.page; } return; }
   if (e.key === "[" || e.key === "]") {
     // Every tab of the current section, sub-tabs included (Posting's three, Results' log tabs, Ideas' tools); in simple
     // mode only the tools it shows, and the one open now.

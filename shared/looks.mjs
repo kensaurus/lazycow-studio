@@ -1,19 +1,17 @@
 /**
  * FILE: shared/looks.mjs
- * PURPOSE: The look and recipe names (shared/looks.json) and the pure helpers src/looks.tsx uses,
+ * PURPOSE: The pure helpers for the looks and recipes (shared/looks.json) that src/looks.tsx uses,
  *          so node tests can check them without a renderer.
  * OVERVIEW: parseMeter splits the altitude line into label, number and unit; splitGroups pairs shots
  *           for the split look; opensShown and headlineAlpha say how the headline stands on the first frame
  *           and comes back under the loop ending. strikeAt, quizReveal, checklistAt, routePoints and routePath time
  *           and draw the genre recipes (myth, quiz, packing, route).
  * DEPENDENCIES: shared/looks.json
- * USAGE: import { LOOKS, RECIPES, parseMeter, splitGroups } from "../shared/looks.mjs"
+ * USAGE: import { parseMeter, splitGroups } from "../shared/looks.mjs"
  * NOTES: py/studio/staging.py reads the same JSON.
  */
 import spec from "./looks.json" with { type: "json" };
 
-export const LOOKS = Object.keys(spec.looks);
-export const RECIPES = Object.keys(spec.recipes);
 
 /** "標高1,444m。" → { label: "標高", value: 1444, unit: "m" }; null when the line has no number. */
 export function parseMeter(ja) {

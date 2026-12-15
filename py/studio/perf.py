@@ -4,7 +4,7 @@ PURPOSE: How each reel did on each network: a metrics store with snapshots over 
          networks the studio can read (YouTube, Facebook, Bluesky, Instagram Stories, Instagram reels the studio
          sent), manual entry and CSV import for the rest (TikTok, X, Pinterest, Google Maps, LINE, LinkedIn, Threads,
          Instagram reels posted by hand); and
-         insights(), the numbers behind Results › What the numbers say.
+         insights(), the numbers behind Learn › What the numbers say.
 OVERVIEW: One `metrics` table in the catalog. A row is one reading of one post (posts.id) at one time:
           views, likes, comments, shares, saves, watch time, average % viewed, followers gained, reach,
           plus `source` (api | manual | csv) and the post's age when read. Readings are kept, never
@@ -1280,7 +1280,7 @@ def import_csv(req: dict) -> dict:
 # ---------- per reel ----------
 
 def reel(slug: str) -> dict:
-    from studio.learn import comparable, reel_features
+    from studio.learn import comparable, reel_features, same_choice
     from studio.projects import load
 
     if not slug or not re.fullmatch(r"[a-z0-9-]+", slug):
@@ -1304,7 +1304,8 @@ def reel(slug: str) -> dict:
                     "vsMedian": unit and {"metric": unit["metric"], "value": unit["value"], "median": unit["median"], "ratio": unit["ratio"],
                                           "sentence": unit["sentence"]},
                     "canCollect": collected(p)})
-    return {"slug": slug, "features": reel_features(project, None) if project else None, "posts": out}
+    features = reel_features(project, None) if project else None
+    return {"slug": slug, "features": features, "posts": out, "choices": same_choice(comp, slug, features) if features else []}
 
 
 def status() -> dict:
@@ -1455,6 +1456,12 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
             n["flat"] = {"posts": len(rs), "each": rs[0]}
             if n["verdict"] != "none":
                 n["verdict"] = "none"
+            # and out of the counts people read: 19 of "39 likes, comments and saves" were this, the account's own saves
+            n["flat"]["own"] = n["reactions"]
+            n["reactions"] = 0
+            n["best"] = None
+            for k in ("likes", "comments", "shares", "saves"):
+                n[k] = 0
         per = (e[2] if n["hasViews"] else max(0, e[3] - base * e[1])) / e[1] if e[1] else 0.0
         if not n["stalled"] and e[0] >= EARN_POSTS and e[1] >= EARN_MEASURED and per < (EARN_VIEWS if n["hasViews"] else EARN_REACT):
             n["unearned"] = {"posts": e[0], "measured": e[1], "perPost": round(per, 2), "days": EARN_DAYS,
@@ -1478,7 +1485,7 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
 
 
 def _channel_index() -> dict | None:
-    """From the last channel read (Results › YouTube channel, no new request): every listed video's title, how far back
+    """From the last channel read (Learn › YouTube channel, no new request): every listed video's title, how far back
     the list reaches, and when it was read. None when there is no read, or a channel in it could not be read."""
     from studio.config import DATA
 
@@ -1553,8 +1560,18 @@ def _photo_title(slug: str) -> dict:
     ja = " · ".join(x for x in (m.get("themeJa"), m.get("styleJa")) if x)
     return {"title": en or None, **({"titleJa": ja} if ja else {})} if en or ja else {}
 
+def _units_by_post() -> dict:
+    """learn.comparable's posts by id; empty when there is nothing to compare yet."""
+    from studio.learn import comparable
+
+    try:
+        return comparable()["byPost"]
+    except Exception:  # noqa: BLE001 - the table still lists every post without the comparison
+        return {}
+
+
 def table(days: int = 90, now: datetime | None = None) -> dict:
-    """Every post that went out in the last `days`, newest first, with its latest numbers: Results › Every post.
+    """Every post that went out in the last `days`, newest first, with its latest numbers: Learn › Every post.
     One row per post (a reel on five networks is five rows); `best` marks the top post of each network by views,
     else by reactions. Owner, 14 Nov: "make sure all the above performance should be able to see on the console"."""
     from studio import posting
@@ -1587,11 +1604,16 @@ def table(days: int = 90, now: datetime | None = None) -> dict:
         top = max(mine, key=lambda x: (x["views"] or 0, x["reactions"] or 0), default=None)
         if top and ((top["views"] or 0) or (top["reactions"] or 0)):
             top["best"] = True
+    # How many times a typical post on its network (learn.comparable, read near the same age): the same number the one-reel
+    # answer gives as vsMedian.ratio. None while a post is under 20 h old or its network is silent.
+    units = _units_by_post()
+    for x in rows:
+        x["times"] = (units.get(x["id"]) or {}).get("ratio")
     rows.sort(key=lambda x: x["at"] or "", reverse=True)
     return {"days": days, "rows": rows, "networks": sorted({x["network"] for x in rows}), "week": week_views(posts, gone, now)}
 
 
-# WEEKLY VIEWS: the one definition (Track B, 24 Nov). Reels › Today said "2,181, ▼54% vs 4,782" while Results said
+# WEEKLY VIEWS: the one definition (Track B, 24 Nov). Today said "2,181, ▼54% vs 4,782" while Results said
 # "3,146, ▼23% vs 4,064": two sums (calendar days vs 7×24 h, replaced uploads in or out) and both compared a week still
 # gaining views with a week that had finished. Both pages now show this one number (editor.html weekViews()).
 WEEK_MIN_SEEN = 3  # under 3 posts with views last week there is no base for a percentage (16 Nov: "▲ 1307%" on one post)
@@ -1826,7 +1848,7 @@ def _channel_analytics(collector: "YouTube", vids: list[dict], since: str | None
     return None
 
 
-# ---------- what the numbers say (Results › How reels did) ----------
+# ---------- what the numbers say (Learn › How reels did) ----------
 # The owner, 18 Nov: "check if the reels are doing well … any other optimisation". The answers came from reading the
 # channel table by hand: which openings broke out, how much of a Short people watch, that the live converts and the
 # Shorts do not, which networks post to a small personal account, the Story numbers nobody reads. insights() works
@@ -2028,7 +2050,7 @@ def mark_related(req: dict) -> dict:
     return {"id": vid, "done": vid in done, "count": len(done)}
 
 
-# ---------- Results › By type (console pass, 27 Nov 2026; owner: "Results is not split by type") ----------
+# ---------- Learn › By type (console pass, 27 Nov 2026; owner: "Results is not split by type") ----------
 BY_TYPE_ORDER = ("reel", "explainer", "walk", "photo", "long")  # the four the owner compares, then long cuts when any
 BY_TYPE_DAYS = 90
 IG_NETS = ("instagram", "instagram-story", "photo-story")
@@ -2080,6 +2102,36 @@ def by_type(types: dict[str, str], posts: list[dict], shorts: list[dict], ig_rea
         row["instagram"] = {"n": len(plays), **({"plays": round(_median(plays) or 0)} if plays else {})}
         out.append(row)
     return out
+
+
+# What an upload the studio did not make is, read from its title: a time-lapse says so, or says how much time it packs
+# into how many seconds ("71 minutes of clouds in 24 seconds", 「約10時間を31秒で」). Anything else stays "other".
+TIMELAPSE = re.compile(r"time-?\s?lapse|hyper-?\s?lapse|タイムラプス|微速度|早回し"
+                       r"|\d+(?:\.\d+)?\s*(?:時間半?|分)を\s*\d+\s*秒"
+                       r"|\b\d+(?:\.\d+)?\s*(?:hours?|hrs?|minutes?|mins?|days?)\b.{0,60}?\b(?:in|into)\s+\d+\s*(?:s|secs?|seconds?)\b", re.I)
+KIND_SHARE = 0.6  # this share of the other uploads makes one kind "what they are"
+
+
+def upload_kind(title: str | None) -> str:
+    return "timelapse" if TIMELAPSE.search(str(title or "")) else "other"
+
+
+def outside_kinds(others: list[dict]) -> list[dict]:
+    """The channel's other Shorts by kind, most first: {kind, n, median, engaged?, engagedN?, kept?}."""
+    out = []
+    for k in ("timelapse", "other"):
+        vs = [v for v in others if upload_kind(v.get("title")) == k]
+        if not vs:
+            continue
+        row = {"kind": k, "n": len(vs), "median": round(_median([v["views"] for v in vs]) or 0)}
+        eng = [v for v in vs if isinstance(v.get("engaged"), (int, float)) and v.get("views")]
+        if eng:
+            row["engaged"], row["engagedN"] = round(_median([v["engaged"] for v in eng]) or 0), len(eng)
+            kept = kept_share(eng)
+            if kept is not None:
+                row["kept"] = round(kept, 1)
+        out.append(row)
+    return sorted(out, key=lambda r: -r["n"])
 
 
 def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], story_rows: list[dict], problems: dict,
@@ -2138,6 +2190,14 @@ def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], 
                                  "done": v.get("id") in related} for v in todo[:24]]}
     month = lambda v: (_when(v.get("at")) or now) >= now - timedelta(days=30)  # noqa: E731
     others = [v for v in pub if v.get("kind") == "short" and not v.get("slug") and month(v) and day_old(v)]
+    every, kinds, kind = len(others), outside_kinds(others), None
+    if others:
+        # 15 Dec 2026: the page called a camera's time-lapses "your other uploads" and told the owner to copy them with
+        # one-take and site-walk cuts. Name what they are when most of them are that, and then compare only those: "time-
+        # lapses get 6.8x" over all the other uploads could be up to 40 % something else.
+        kind = kinds[0]["kind"] if kinds[0]["n"] >= KIND_SHARE * every else "mixed"
+        if kind != "mixed":
+            others = [v for v in others if upload_kind(v.get("title")) == kind]
     if len(others) >= 3 and mine:
         # 14 Dec 2026: both sides over the same 30 days (the studio side was all-time), with a rank test, so "your other
         # uploads do 5x" is said as a finding only when it is one.
@@ -2151,6 +2211,7 @@ def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], 
                                       "studio": round(_median([v["seconds"] for v in mine30 if v.get("seconds")]) or 0)},
                           "top": [{"id": v.get("id"), "title": v.get("title"), "views": v["views"]}
                                   for v in sorted(others, key=lambda v: -v["views"])[:3]]}
+        out["outside"].update(all=every, kinds=kinds, kind=kind)
         ko, km = kept_share(others), kept_share(mine)
         if ko is not None and km is not None:
             out["outside"]["kept"] = {"outside": round(ko, 1), "studio": round(km, 1)}
@@ -2176,6 +2237,10 @@ def insights_from(chan: dict | None, reach_rows: list[dict], posts: list[dict], 
         out["accounts"] = accts
     if types is not None:
         out["byType"] = by_type(types, posts, [v for v in pub if v.get("kind") == "short" and v.get("slug")], ig_reads or {}, now)
+        # The same table's rows for what the studio did not make, over the same days: which kind of video wins is the
+        # question, whoever made it.
+        out["outsideTypes"] = outside_kinds([v for v in pub if v.get("kind") == "short" and not v.get("slug") and day_old(v)
+                                             and (_when(v.get("at")) or now) >= now - timedelta(days=BY_TYPE_DAYS)])
     # Instagram Stories: what the last 7 days' Stories did, or what stops the studio reading them.
     week = [p for p in posts if p.get("network") == "instagram-story" and p.get("status") == "posted"
             and (_when(p.get("at")) or now) >= now - timedelta(days=7)]
@@ -2236,8 +2301,8 @@ def insights(req: dict | None = None) -> dict:
 
 def outside_now(now: datetime | None = None) -> dict | None:
     """The other-uploads comparison from the last channel read (no request): insights_from's "outside" block, or None.
-    What studio.premise leans the cut on: when the channel's own other Shorts beat the studio's for sure, the studio
-    makes more of the cuts closest to them (one take, site walk)."""
+    What studio.premise leans the cut on: when hand-made other Shorts beat the studio's for sure, the studio makes more
+    of the cuts closest to them (one take, site walk). A time-lapse win says nothing about those cuts (kind)."""
     from studio.config import DATA
 
     try:

@@ -20,7 +20,7 @@
   }
   *, *::before, *::after { border-radius: 0 !important; }
   @layer legacy {
-  .sysdot, .ndot, .idot, .wsdot, .dot, .spin, .status-dot, i.dot, .avatar, .sw, .rec { border-radius: 50% !important; }
+  .sysdot, .ndot, .idot, .wsdot, .dot, .spin, i.dot, .avatar, .sw, .rec { border-radius: 50% !important; }
   .ndot { border-radius: 8px !important; }
   }
   body *:not(.newspanel):not(.lb-card):not(.wsbox):not(.dbox):not(.palette):not(.toast):not(.sysmsg) { box-shadow: none; }
@@ -58,7 +58,7 @@
   .seg { background: transparent; border: 0; border-bottom: 1px solid var(--line); padding: 0 0 8px; gap: 0; }
   .seg button { border: 1px solid var(--line); margin-right: -1px; }
   .subtabs a, .itabs a, .pnets a { border: 1px solid var(--line); margin-right: -1px; background: transparent; padding: 7px 12px; }
-  .subtabs { gap: 0; border-bottom: 1px solid var(--ink); }
+  .subtabs { gap: 0; }
   .itabs { gap: 0; } .pnets { gap: 0; flex-wrap: wrap; }
 
   /* Tags and chips: square, mono, small. Status tags sit on a 10% wash of their hue. */
@@ -68,10 +68,10 @@
   .tag.t-mismatch, .chip.bad { background: color-mix(in srgb, var(--bad) 10%, transparent); border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
   .tag.t-unsure, .chip.warn { background: color-mix(in srgb, var(--warn) 10%, transparent); border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); }
   /* Mono for figures and labels only (counts, times, tags); sentences stay in the UI face. */
-  .count, time, .num, .dur, .chip.dur, #syncInfo, #newsNext, .edate small, .secno, .wtile b, .tile-stat b, .seg button span, .pnets a span, .itabs .chip { font-family: var(--mono); }
+  .count, time, .num, .dur, .chip.dur, #syncInfo, #newsNext, .edate small, .wtile b, .tile-stat b, .seg button span, .pnets a span, .itabs .chip { font-family: var(--mono); }
 
   /* Surfaces: no floating cards. A section is a ruled block: an ink rule on top, hairlines inside. */
-  .panel, .sheet, .rtool, .pday, .fgroup, .tile-stat, .ytc, .icard, .ievent, .ipage, .rpost, .wtile, .wsug, .verdict, .helpnote, .notice, .ifold, .wdup, .accerr {
+  .panel, .sheet, .rtool, .pday, .fgroup, .tile-stat, .ytc, .icard, .ievent, .ipage, .wtile, .wsug, .verdict, .helpnote, .notice, .ifold, .wdup, .accerr {
     background: transparent; border: 1px solid var(--line); }
   .wtile, .tile-stat { border-left: 0; border-right: 0; border-bottom: 0; border-top: 2px solid var(--ink); padding: 10px 2px; }
   .wtile b, .tile-stat b { font: 600 28px/1.1 var(--mono); letter-spacing: -.02em; }
@@ -79,7 +79,7 @@
   .rcard { border: 1px solid var(--line); background: var(--panel); }
   .rcard:hover { border-color: var(--ink); }
   }
-  .newspanel, .lb-card, .wsbox, .dbox, .palette { border: 1px solid var(--ink); box-shadow: 8px 8px 0 color-mix(in srgb, var(--ink) 10%, transparent); background: var(--bg); }
+  .newspanel, .lb-card, .wsbox, .palette { border: 1px solid var(--ink); box-shadow: 8px 8px 0 color-mix(in srgb, var(--ink) 10%, transparent); background: var(--bg); }
   .toast, .sysmsg { border: 1px solid var(--ink); box-shadow: 4px 4px 0 color-mix(in srgb, var(--ink) 12%, transparent); background: var(--bg); }
   @layer legacy {
   .sbar, .sbar i, .sbar.big { border-radius: 0; } .sbar i { background: var(--moss); }
@@ -90,7 +90,7 @@
   }
   @keyframes rule { from { transform: scaleX(0); } to { transform: scaleX(.08); } }
   @layer legacy {
-  .bc .secno { font: 600 12px/1 var(--mono); color: var(--verm); letter-spacing: .08em; margin-right: 2px; align-self: center; }
+
   h2, h3, h4 { letter-spacing: .01em; }
   h3, .ih, .newspanel h4 { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
   }
@@ -102,7 +102,7 @@
 
   /* The header: a ruled bar, not a floating strip of buttons. */
   @layer legacy {
-  .topbar, header.top, #top { border-bottom: 1px solid var(--ink); background: var(--bg); }
+  header.top, #top { border-bottom: 1px solid var(--ink); background: var(--bg); }
   /* ---- Second pass (every page and dialog reviewed at 1366 and 390 px, 2026-11-10) ---- */
   /* State colours from the house palette, not a rainbow: booked = ink, out = moss, to post = amber, being made = vermilion. */
   .app { --s-scheduled: var(--ink); --s-planned: var(--ink); --s-posted: var(--moss); --s-topost: var(--warn); --s-making: var(--verm); --s-skip: #8a8f84; --s-house: #6b6f64; --s-all: var(--ink); --blue: var(--ink); --text-track: var(--panel2); }
@@ -151,7 +151,7 @@
      stray text selection or image dragging, no rubber-band scroll, thin ink scrollbars inside panes. ---- */
   @layer legacy {
   html, body { cursor: default; -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
-  input, textarea, select, [contenteditable], .selectable, .wja, pre, code, .rvwords, .ilead, .icard p, .ipage, .meta.clamp, td, .note { -webkit-user-select: text; user-select: text; }
+  input, textarea, select, [contenteditable], .wja, pre, code, .rvwords, .ilead, .icard p, .ipage, .meta.clamp, td, .note { -webkit-user-select: text; user-select: text; }
   button, a.btn, .btn, label, summary, [data-open], [data-goto], .tile, .rcard, .blk, .cell, .nrow { cursor: default; }
   a[href^="http"], a[target="_blank"] { cursor: pointer; }
   img, a { -webkit-user-drag: none; }
@@ -289,7 +289,7 @@
   .reeltools > * { margin: 0; }
   .appfoot #sbState[data-hf] { cursor: default; } .appfoot #sbState[data-hf]:hover .sbm { filter: brightness(1.12); }
   .rg-head { background: var(--ink); color: var(--bg); padding: 7px 12px; gap: 10px; border: 0; width: 100%; }
-  .rg-head h2 { font: 700 12.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--bg); margin: 0; }
+  .rg-head h2 { font: 700 12.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: inherit; margin: 0; }
   .rg-head .ktile { background: transparent; border-color: color-mix(in srgb, var(--bg) 40%, transparent); color: var(--t-amber); }
   .rg-head .rg-n { background: transparent; color: var(--t-amber); border: 1px solid var(--t-amber); font: 700 11px/1.4 var(--mono); padding: 0 6px; }
   .rg-head .rg-mix { color: var(--t-dim); background: transparent; font: 600 11.5px/1 var(--mono); }
@@ -348,7 +348,6 @@
   .rcard .card-acts .go.review:hover { background: var(--t-bg2); }
   .rcard .card-acts .go.review svg { color: var(--t-amber); }
   /* Posting calendar: a week grid under ink day names; today framed in amber; past days faded; one square per booking. */
-  .pviewseg { margin: 0 0 10px; }
   .calgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--ink); }
   .chead { background: var(--ink); color: var(--bg); font: 700 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 7px 8px; }
   .cday { min-height: 92px; padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
@@ -459,10 +458,7 @@
   html.mo-calm .appfoot * { transition: none !important; }
   /* ==== Anti-slop pass (docs/plan-antislop.md). V3: icons only where they carry information (network logos,
      states, icon-only buttons); text tabs, segment buttons, strip headings and text buttons read on their own. ==== */
-  :is(.subtabs a, nav.tabs a, .seg button, .grpbar button, .itabs a, .itabs button, .ptabs button, .pviewseg button) > svg.i,
-  :is(.panel > h3:first-child, .sheet > h2:first-child, .pk-head h3, .modal .dialog > h3, .fh-head h3, .panel.collect > summary h3, .colgrid h4, h3.sub, h3.ih) > svg.i,
-  .wsbox > .dh > b > svg.i, .rg-head .ktile, .pagehead > :is(button, .btn):not(.icon) > svg.i,
-  .quietline > svg.i, .notice > svg.i:first-child { display: none; }
+  :is(.subtabs a, nav.tabs a, .seg button, .grpbar button, .itabs a, .itabs button, .ptabs button) > svg.i, :is(.panel > h3:first-child, .sheet > h2:first-child, .pk-head h3, .modal .dialog > h3, .fh-head h3, .panel.collect > summary h3, .colgrid h4, h3.sub, h3.ih) > svg.i, .wsbox > .dh > b > svg.i, .rg-head .ktile, .pagehead > :is(button, .btn):not(.icon) > svg.i, .notice > svg.i:first-child { display: none; }
   /* P3: strip headings in sentence case, the UI face, short. */
   :is(.panel > h3:first-child, .sheet > h2:first-child, .pk-head h3, .wsbox > .dh b, .modal .dialog > h3, .panel > .fh-head:first-child h3, .panel.collect > summary h3, .colgrid h4) {
     text-transform: none !important; letter-spacing: 0 !important; font: 700 13.5px/1.3 var(--ui, system-ui); }
@@ -470,12 +466,10 @@
   .rcard .netsum .nwords { display: none; } .rcard .netsum { padding: 4px 6px; min-height: 0; }
   .rcard .body { gap: 6px; }
   /* S3: the replace backlog, quietly. */
-  .quietline { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font: 600 12.5px/1.3 var(--mono); color: var(--mute); }
-  .quietline button { font-size: 12.5px !important; padding: 4px 10px !important; }
   /* S4: the page title alone, after its section number. */
   .bc b { font-family: var(--title); font-weight: 700; }
   /* V5: reel words in the reels' face. */
-  :is(.rcard .t, .rvwords, .rvwords .rvhook, .wja, .pvtext, .blk.text, .mtitle, .matrix .mt, .nrow .ntext b + .meta) { font-family: var(--title); }
+  :is(.rcard .t, .rvwords, .rvwords .rvhook, .wja, .pvtext, .blk.text, .matrix .mt, .nrow .ntext b + .meta) { font-family: var(--title); }
   .rcard .t { font-weight: 700; font-size: 15px; line-height: 1.45; }
   /* V2: only the page's focal panel keeps the ink strip; the rest are a ruled heading on paper. */
   #home :is(.panel, .sheet):not(.focal) { border-color: var(--line); }
@@ -488,9 +482,8 @@
   .iempty { display: block; text-align: left; padding: 14px 16px; border: 1px dashed var(--line); color: var(--mute); }
   .iempty > svg.i, .iempty > .ktile { display: none; } .iempty p { margin: 0; }
   /* S1: one row of Posting views; YouTube and Research as side links; a way back from them. */
-  .posttabs { align-items: stretch; } .posttabs .sidelink { align-self: center; padding: 0 10px; font-size: 13.5px; color: var(--mute); text-decoration: none; }
-  .posttabs .sidelink:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-  .backlink { font: 600 13px/1 var(--mono); color: var(--mute); text-decoration: none; margin-right: 10px; } .backlink:hover { color: var(--ink); }
+  .posttabs { align-items: stretch; }
+
   /* S2: the bell is an icon (and its dot); the countdown lives in the status bar. */
   #newsBtn #newsNext { display: none; } #newsBtn { padding: 4px 9px; }
   /* V7: the lead, then a denser sheet. */
@@ -518,34 +511,17 @@
   .fh .n0, .fh-key i.n0 { background: var(--meadow); } .fh .n1, .fh-key i.n1 { background: var(--sky); }
   .fh .n2, .fh-key i.n2 { background: var(--ember); } .fh .n3, .fh-key i.n3 { background: var(--fire); }
   /* Footage: the sources map. */
-  .sources .srchead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
-  .srctable { width: 100%; } .srctable td, .srctable th { vertical-align: middle; }
-  .srctable .srcname { display: inline-flex; align-items: center; gap: 6px; } .srctable .srcpath { font: 12.5px var(--mono); color: var(--mute); }
-  .srctable tr.gone td { opacity: .55; } .srctable tr.gprow td { border-top: 1px dashed var(--line); }
-  .srctable td:nth-child(2) { white-space: nowrap; }
   /* Phones and small tablets: each place is a small block: name and files, then kind, then where (as a table it ran
      about 80 px past a 768 px screen and the whole page slid sideways). Words' table scrolls inside itself instead. */
   @media (max-width: 760px) {  /* a phone: one card per line, nothing to scroll sideways */
     .wtable, .wtable tbody, .wtable tr, .wtable td { display: block; } .wtable thead { display: none; }
     .wtable tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
     .wtable td { padding: 0; min-width: 0; } .wtable td:nth-child(n+2) { grid-column: 2; } .wtable td:last-child { justify-self: start; } }
-  @media (max-width: 900px) {
-    .srctable thead { display: none; }
-    .srctable, .srctable tbody { display: block; }
-    .srctable tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
-    .srctable td { display: block; padding: 0; border: 0 !important; }
-    .srctable td:nth-child(1) { grid-column: 1; } .srctable td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
-    .srctable td:nth-child(2), .srctable td:nth-child(3), .srctable td:nth-child(5) { grid-column: 1 / -1; font-size: 13px; color: var(--mute); }
-    .srctable td:nth-child(3) .srcpath { word-break: break-all; white-space: normal; display: block; }
-    .srctable td:nth-child(1) { min-width: 0; } .srctable .srcname { display: flex; align-items: flex-start; } .srctable .srcname b { overflow-wrap: anywhere; }
-    .srctable td:nth-child(6) { grid-column: 2; grid-row: 2; justify-self: end; }
-    .srctable td:empty { display: none; }
-  }
   /* Results: suggestions as sentences. */
   .trylist { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
   .trylist li { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: baseline; padding: 0 0 10px; border-bottom: 1px solid var(--line); }
   .trylist li:last-child { border-bottom: 0; } .trylist p { margin: 0; line-height: 1.55; } .trylist p::first-letter { text-transform: uppercase; } .trylist b[title] { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
-  /* Keys & AI: spend and balance under each key. */
+  /* General & AI: spend and balance under each key. */
   .kl-use { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; font-size: 13.5px; }
   .kl-use .bar { flex: 0 0 140px; height: 8px; background: var(--panel3); overflow: hidden; } .kl-use .bar i { display: block; height: 100%; background: var(--moss); transform-origin: left; }
   .kl-use .bar.low i { background: var(--bad); }

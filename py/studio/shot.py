@@ -53,7 +53,7 @@ def _run(cmd: list[str], timeout: int = 60 * 20) -> None:
         raise RuntimeError((exc.stderr or b"").decode("utf-8", "replace")[-1500:]) from exc
 
 
-from studio.formats import EIGHT_BIT, SEEKLESS, TONEMAP, deep, seek_input  # noqa: E402,F401  (kept here for callers)
+from studio.formats import EIGHT_BIT, SEEKLESS, seek_input  # noqa: E402
 
 
 class ShotError(RuntimeError):
@@ -1031,7 +1031,7 @@ def _render_360(src, start, seconds, out, size, m, speed, keep_audio, blur, move
                 safe=False) -> Path:
     """A 360 source reframed to a flat (or tiny-planet) shot with an eased virtual-camera move.
     move = (name, direction) or (name, direction, head, tail): head / tail a sphere transition
-    (whip, rollx, tilt, planetx) the shot starts / ends with, or None (sphere.transitions_for).
+    (whip, rollx, tilt, planetx) the shot starts / ends with, or None.
     Faces are blurred on the sphere before reprojection, so the blur follows the move.
     rough: stitched here from dual fisheye without lens calibration, so the seams and poles
     do not line up; the camera then stays inside one lens (a pan, no planet).

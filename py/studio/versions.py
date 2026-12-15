@@ -460,7 +460,7 @@ def todo() -> dict:
     slugs = booked(approved_only=False)  # a reel a failed "Use" left unapproved stays here, so it can be pressed again
     ready, open_, kept = [], [], []
     inline = queued()
-    # A reel still in Review can be re-cut too (2 Dec 2026: its plan check said "Re-cut it in Posting › Versions", where
+    # A reel still in Review can be re-cut too (2 Dec 2026: its plan check said "Re-cut it in Post › Versions", where
     # only booked reels were listed): its candidate is offered here as well, with no booking to move.
     others = sorted(p.name for p in VERS.glob("*") if p.is_dir() and p.name not in set(slugs)) if VERS.exists() else []
     if others:  # not one marked "Don't post" or rejected: nobody is going to choose a cut of it

@@ -3,8 +3,8 @@
  * PURPOSE: Safe-zone math shared by Remotion and the unit tests.
  * OVERVIEW: 9:16 numbers are Meta's ads guide. Other aspects are in spec.json.
  * DEPENDENCIES: shared/spec.json
- * USAGE: import { captionBox, insideSafe } from "./layout.mjs"
- * NOTES: Two lines of type, centered, above the bottom UI.
+ * USAGE: import { formatOf, safeOf } from "./layout.mjs"
+ * NOTES: shared/story-layout.mjs places the words inside the box.
  */
 import spec from "./spec.json" with { type: "json" };
 
@@ -17,21 +17,4 @@ export function formatOf(w, h) {
 
 export function safeOf(w, h) {
   return spec.formats[formatOf(w, h)].safe;
-}
-
-export function captionBox(text, w, h) {
-  const safe = safeOf(w, h);
-  const font = w >= 1600 ? 54 : 64;
-  const lineH = Math.round(font * 1.25);
-  const lines = Math.max(1, String(text).split("\n").length);
-  const boxH = lines * lineH;
-  const boxW = Math.min(900, safe.right - safe.x - 8);
-  const x = Math.round((w - boxW) / 2);
-  const y = Math.min(safe.bottom - boxH - 8, Math.round(safe.y + (safe.bottom - safe.y) * 0.62));
-  return { x, y, w: boxW, h: boxH, bottom: y + boxH, right: x + boxW };
-}
-
-export function insideSafe(box, w, h) {
-  const s = safeOf(w, h);
-  return box.x >= s.x && box.y >= s.y && box.right <= s.right && box.bottom <= s.bottom;
 }

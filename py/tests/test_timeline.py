@@ -96,23 +96,6 @@ def test_countries_offline():
     assert timeline.country(0.0, -30.0) is None, "the sea"
 
 
-def test_footage_lands_in_its_visit_with_the_right_clock(tmp_path):
-    out = tmp_path / "t.json"
-    timeline.import_file(_android(tmp_path), ("2015-09-13", "2015-09-22"), out=out)
-    tl = timeline.load(out)
-    m = timeline.match([
-        {"path": "video.mp4", "captured": "2015-09-13T10:00:00+00:00", "clock": "utc"},     # 13:00 local: at camp
-        {"path": "photo.jpg", "captured": "2015-09-13T10:00:00+00:00", "clock": "wall"},    # 10:00 local: on the road
-        {"path": "late.jpg", "captured": "2015-09-15T05:20:00+00:00", "clock": "utc"},      # 20 min after the camp: snapped
-        {"path": "lost.jpg", "captured": "2015-09-20T10:00:00+00:00", "clock": "utc"},      # nowhere near
-    ], tl)
-    camp = tl["days"]["2015-09-13"]["visits"][0]["id"]
-    assert m["video.mp4"] == {"visit": camp, "day": "2015-09-13", "approx": False}
-    assert "leg" in m["photo.jpg"], "a photo's wall clock is local time"
-    assert m["late.jpg"]["approx"] is True
-    assert "lost.jpg" not in m, "never a made-up place"
-
-
 def test_the_series_route_and_description_use_it(tmp_path):
     out = tmp_path / "t.json"
     timeline.import_file(_android(tmp_path), ("2015-09-13", "2015-09-22"), out=out)

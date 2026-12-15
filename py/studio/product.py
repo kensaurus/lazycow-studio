@@ -105,21 +105,11 @@ class KitError(ValueError):
 
 # ---------- names ----------
 
-def video_id(name: str, preset: str) -> str:
-    return f"pv-{name}--{preset}"
-
-
 def parse_video_id(vid: str) -> tuple[str, str] | None:
     m = VIDEO_RX.match(str(vid or ""))
     if not m or m.group(2) not in PRESETS:
         return None
     return m.group(1), m.group(2)
-
-
-def is_product(vid: str) -> bool:
-    """A product video id whose kit is here (a reel could be called pv-… too)."""
-    p = parse_video_id(vid)
-    return bool(p) and (HOME / p[0] / "kit.json").is_file()
 
 
 def kit_name(raw) -> str:
@@ -388,12 +378,6 @@ def check_spec(pid: str, seconds: float, fps: float, width: int, height: int, wa
     if (width, height) != (p["width"], p["height"]):
         out.append(f"{p['label']} is {p['width']}x{p['height']}; this would be {width}x{height}")
     return out
-
-
-def verify_file(pid: str, probe: dict, size_bytes: int, settings: dict | None = None) -> list[str]:
-    """The rendered file against the preset, its store's required rules and the settings it was made with, from
-    ffprobe's JSON (-show_streams -show_format): what breaks them ([] when it fits). verify_report adds the warnings."""
-    return verify_report(pid, probe, size_bytes, settings)["errors"]
 
 
 def verify_report(pid: str, probe: dict, size_bytes: int, settings: dict | None = None) -> dict:

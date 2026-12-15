@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.42.1",
+  "version": "0.43.0",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -79,7 +79,7 @@
     },
     {
       "name": "reel_versions",
-      "description": "Better cuts of reels beside their live ones (Posting › Versions). Without slug: the candidates waiting for a person (ready: each with what changed, the AI review before and after, and the first booking), the reels a re-cut could still help (open: captions the AI review found over the wrong picture, or a weak opening), the ones that stay as they are (kept: notbetter, discarded, nocut = the footage has nothing clearly better, explainer = change its pictures in the explainer editor), the re-cut job (making) and switches still rendering (switching). With slug: every version of that reel (live, candidate, earlier, failed, notbetter, discarded). Read-only. Switching to a candidate approves it, so a person does that in the studio."
+      "description": "Better cuts of reels beside their live ones (Post › Versions). Without slug: the candidates waiting for a person (ready: each with what changed, the AI review before and after, and the first booking), the reels a re-cut could still help (open: captions the AI review found over the wrong picture, or a weak opening), the ones that stay as they are (kept: notbetter, discarded, nocut = the footage has nothing clearly better, explainer = change its pictures in the explainer editor), the re-cut job (making) and switches still rendering (switching). With slug: every version of that reel (live, candidate, earlier, failed, notbetter, discarded). Read-only. Switching to a candidate approves it, so a person does that in the studio."
     },
     {
       "name": "recut_reels",
@@ -155,7 +155,7 @@
     },
     {
       "name": "research_events",
-      "description": "Find upcoming events near the open project's home place (Settings › Keys & AI › This project) in the next N days, with their dates and a suggested post-by date, as ideas for when to post. Dates come from search text: confirm on the event page. Read-only."
+      "description": "Find upcoming events near the open project's home place (Settings › General & AI › This project) in the next N days, with their dates and a suggested post-by date, as ideas for when to post. Dates come from search text: confirm on the event page. Read-only."
     },
     {
       "name": "research_links",
@@ -183,7 +183,7 @@
     },
     {
       "name": "perf_insights",
-      "description": "The takeaways behind Results › What the numbers say, worked out from the channel and the posting log: whether the channel's other uploads (not made by the studio) beat the studio's Shorts over the same 30 days, with a rank test; whether the main network's results are rising or falling (rank correlation with a 90% range); an opening phrase only when it beats chance across every phrase tried (permutation test); Shorts that stalled; how much of a Short people watch; subscribers per 1,000 views for Shorts vs a live stream; the Related-video checklist; small accounts; Instagram Story numbers. Read-only."
+      "description": "The takeaways behind Learn › What the numbers say, worked out from the channel and the posting log: whether the channel's other uploads (not made by the studio) beat the studio's Shorts over the same 30 days, with a rank test; whether the main network's results are rising or falling (rank correlation with a 90% range); an opening phrase only when it beats chance across every phrase tried (permutation test); Shorts that stalled; how much of a Short people watch; subscribers per 1,000 views for Shorts vs a live stream; the Related-video checklist; small accounts; Instagram Story numbers. Read-only."
     },
     {
       "name": "perf_suggest",
@@ -192,6 +192,10 @@
     {
       "name": "perf_posts",
       "description": "Every post that went out in the last days (default 90), newest first, one row per network: views, likes, comments, shares, saves, average % watched and engaged views, from each post's latest reading; the best post of each network is marked. Read-only."
+    },
+    {
+      "name": "perf_reel",
+      "description": "How one reel did and what it was made of: each post with its views and how many times a typical post on that network it got, and for each choice it was made with (look, text layout, recipe, length, cut, mood) how the other reels with that choice did. It says what happened, not why; perf_summary has what is proven. Read-only."
     },
     {
       "name": "youtube_channel",
@@ -243,7 +247,7 @@
     },
     {
       "name": "closer_look",
-      "description": "Whether the closer look is on (your own vision model reads signs and says what happens in each clip, so the library search finds it; never a paid service), how many clips it has looked at and how many are left. Pass on (true/false) and/or perRun to change it; turning it on needs your own vision model set in Settings › Keys & AI."
+      "description": "Whether the closer look is on (your own vision model reads signs and says what happens in each clip, so the library search finds it; never a paid service), how many clips it has looked at and how many are left. Pass on (true/false) and/or perRun to change it; turning it on needs your own vision model set in Settings › General & AI."
     },
     {
       "name": "closer_look_run",

@@ -4,7 +4,6 @@
  *          where \b was meant, and the page still parsed (15 Nov).
  * USAGE: npm test
  */
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assemblePage } from "../server/ui.mjs";

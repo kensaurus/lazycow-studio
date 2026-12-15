@@ -1,4 +1,4 @@
-"""Comments on the project's posts and videos, and replies to them (Results › Comments, /api/comments).
+"""Comments on the project's posts and videos, and replies to them (Today › Comments, /api/comments).
 
 What people write under the reels on YouTube, Bluesky and the Facebook Page, in one list, with a reply ready where
 the studio can answer from the owner's own words. Nothing here is generated: a reply is made only from "Your answers"
@@ -606,7 +606,7 @@ def check(req: dict | None = None) -> dict:
     """Read every network's new comments, then (when the owner turned it on) answer the plain questions."""
     req = req or {}
     data = _load()
-    found_total = new_total = 0
+    new_total = 0
     for net, fetch in FETCH.items():
         try:
             found, state = fetch()
@@ -615,7 +615,6 @@ def check(req: dict | None = None) -> dict:
         except Exception as err:  # noqa: BLE001 - one network down never stops the others
             found, state = [], {"ok": False, "say": f"{type(err).__name__}: {str(err)[:160]}"}
         new_total += _merge(data, found)
-        found_total += len(found)
         # what the list keeps (the last KEEP_DAYS): "100 comments" read on old videos showed beside an empty list
         cut = _now() - timedelta(days=KEEP_DAYS)
         kept = sum(1 for c in found if (_when(c.get("at")) or _now()) >= cut)

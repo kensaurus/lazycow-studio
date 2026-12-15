@@ -51,6 +51,7 @@ import { newestLesson } from "./lessons.mjs";
 import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, QUEUE_DAYS, readDraftsState, writeDraftsState } from "./auto-drafts.mjs";
 import { checkFolder, typedFolder } from "./fspick.mjs";
 import { assemblePage, pageFiles, withReportButton } from "./ui.mjs";
+import { lastError, pythonRunner, resultOf, shareRuns } from "./py.mjs";
 import { firstStartRead } from "./first-start.mjs";
 import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, staleWordsNote, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
 
@@ -160,7 +161,7 @@ const TOOLS_DIR = pick("STUDIO_TOOLS", join(DATA, "bin"));
 const FFMPEG = resolveTool("ffmpeg", { env: { STUDIO_FFMPEG: pick("STUDIO_FFMPEG", "") }, toolsDir: TOOLS_DIR }).path
   || join(TOOLS_DIR, process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
 const RENDERS = join(DATA, "renders");
-/* Map tiles for Footage › Where it was filmed (server/tiles.mjs): OpenStreetMap unless STUDIO_TILE_URL names another
+/* Map tiles for Make › Footage › Where it was filmed (server/tiles.mjs): OpenStreetMap unless STUDIO_TILE_URL names another
    provider ({z}/{x}/{y}); STUDIO_TILE_CREDIT is that provider's attribution line. Kept in DATA/tiles. */
 const TILE_URL = validTemplate(pick("STUDIO_TILE_URL", "")) ? pick("STUDIO_TILE_URL", "") : DEFAULT_TILE_URL;
 const TILE_CREDIT = TILE_URL === DEFAULT_TILE_URL ? "" : String(pick("STUDIO_TILE_CREDIT", "")).replace(/[<>\u0000-\u001f]/g, "").slice(0, 120);
@@ -189,6 +190,7 @@ const TYPES = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".jpg": "image/j
   ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".flac": "audio/flac", ".json": "application/json" };
 const ENV = { ...process.env, PYTHONPATH: join(ROOT, "py"), PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" };
 for (const [key, value] of Object.entries(FILE_ENV)) if (key.startsWith("STUDIO_") && !process.env[key]) ENV[key] = value;
+const PYTHON = pythonRunner({ py: PY, cwd: ROOT, env: ENV, kill: killTree });  // ENV is read at each call: saving a key changes it
 
 /** The long videos of this project: the plan (parts, days, chapters) and, per part, what was built and any job. */
 const vlogBusy = () => [...jobs.values()].some((j) => j.kind === "vlog" && ["queued", "running"].includes(j.status));
@@ -551,107 +553,41 @@ function setNetwork(id, { on, account, trial, chrome, friends }) {
 
 /* A one-off studio CLI call in its own process. It never blocks the server (other requests, the live updates and
    the page keep going while it runs) and is stopped after timeoutMs; a stopped call reads as failed. */
-function py(args, timeoutMs = 60_000) {
-  return new Promise((ok) => {
-    const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env: ENV, windowsHide: true });
-    child.stdout.setEncoding("utf8"); child.stderr.setEncoding("utf8");
-    let out = "", err = "", late = false;
-    const timer = setTimeout(() => { late = true; killTree(child); }, timeoutMs);
-    child.stdout.on("data", (c) => { out += c; });
-    child.stderr.on("data", (c) => { err += c; });
-    child.on("error", (e) => { clearTimeout(timer); ok({ code: null, out, err: `studio ${args[0]} could not start Python: ${e.message}` }); });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      ok({ code: late ? null : code, out, err: late ? `studio ${args[0]} took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped` : err });
-    });
-  });
+async function py(args, timeoutMs = 60_000) {
+  const r = await PYTHON.run(["studio", ...args], { timeoutMs });
+  if (r.startError) return { code: null, out: r.out, err: `studio ${args[0]} could not start Python: ${r.startError.message}` };
+  return { code: r.late ? null : r.code, out: r.out, err: r.late ? `studio ${args[0]} took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped` : r.err };
 }
 /** A CLI call that prints `RESULT {json}`; does not block the server while Python starts. Stopped after timeoutMs. */
-function pyResult(args, input, timeoutMs = 180_000, env = ENV) {
-  return new Promise((ok, fail) => {
-    const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env, windowsHide: true });
-    child.stdin.on("error", () => {});
-    if (input != null) child.stdin.end(input); // secrets go on stdin, never on the command line
-    let out = "", err = "", late = false;
-    const timer = setTimeout(() => { late = true; killTree(child); }, timeoutMs);
-    child.stdout.on("data", (c) => { out += c; });
-    child.stderr.on("data", (c) => { err += c; });
-    child.on("error", (e) => { clearTimeout(timer); fail(Object.assign(new Error(`studio ${args[0]} could not start Python: ${e.message}`), { status: 500 })); });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      if (late) return fail(Object.assign(new Error(`studio ${args[0]} took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped. Try again.`), { status: 504 }));
-      const line = out.split(/\r?\n/).reverse().find((l) => l.startsWith("RESULT "));
-      if (code === 0 && line) { try { return ok(JSON.parse(line.slice(7))); } catch { /* a cut-off line is a failure */ } }
-      fail(new Error(lastError(err) || `studio ${args[0]} failed`));
-    });
-  });
+async function pyResult(args, input, timeoutMs = 180_000, env = ENV) {
+  const r = await PYTHON.run(["studio", ...args], { input, timeoutMs, env });
+  if (r.startError) throw Object.assign(new Error(`studio ${args[0]} could not start Python: ${r.startError.message}`), { status: 500 });
+  if (r.late) throw Object.assign(new Error(`studio ${args[0]} took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped. Try again.`), { status: 504 });
+  const said = r.code === 0 ? resultOf(r.out) : undefined;
+  if (said !== undefined) return said;
+  throw new Error(lastError(r.err) || `studio ${args[0]} failed`);
 }
-const lastError = (text) => text.split(/\r?\n/).filter((l) => l && !/Warning|warn\(|installation-guide|^\s/.test(l)).pop() || "";
 
 /* ---------- research (Firecrawl, py/studio/research.py) ----------
    Each request is its own short Python process (the request JSON on stdin, `RESULT {...}` on stdout), so a
    slow web read never holds up the footage helper. Synchronous with a timeout per action; the same request
    asked twice while it runs shares one run (a double click does not spend credits twice). */
 const RESEARCH = { ideas: 120_000, "site-check": 150_000, page: 120_000, events: 120_000, links: 150_000, status: 30_000, "check-key": 30_000 };
-const researchRuns = new Map();
+const researchOnce = shareRuns();
 function research(action, input = {}) {
-  const key = action + " " + JSON.stringify(input);
-  if (researchRuns.has(key)) return researchRuns.get(key);
-  const run = new Promise((ok, fail) => {
-    const child = spawn(PY, ["-m", "studio.research", action], { cwd: ROOT, env: ENV, windowsHide: true });
-    let out = "", err = "", late = false;
-    const timer = setTimeout(() => { late = true; killTree(child); }, RESEARCH[action] || 120_000);
-    child.stdout.on("data", (c) => { out += c; });
-    child.stderr.on("data", (c) => { err += c; });
-    child.stdin.on("error", () => {});
-    child.on("error", (e) => { clearTimeout(timer); fail(Object.assign(new Error(`Research could not start Python: ${e.message}`), { status: 500 })); });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      if (late) return fail(Object.assign(new Error(`Research took longer than ${Math.round((RESEARCH[action] || 120_000) / 1000)} seconds and was stopped. Try again; pages already read come back from the cache.`), { status: 504, code: "timeout" }));
-      const line = out.split(/\r?\n/).reverse().find((l) => l.startsWith("RESULT "));
-      let r = null;
-      try { r = line ? JSON.parse(line.slice(7)) : null; } catch { r = null; }
-      if (!r) return fail(Object.assign(new Error(lastError(err) || `research ${action} failed (exit ${code})`), { status: 500 }));
-      if (!r.ok) return fail(Object.assign(new Error(r.error), { status: r.status || 500, code: r.code || "error" }));
-      ok(r.data);
-    });
-    child.stdin.end(JSON.stringify(input));
-  });
-  researchRuns.set(key, run);
-  const clear = () => researchRuns.delete(key);
-  run.then(clear, clear);
-  return run;
+  const timeoutMs = RESEARCH[action] || 120_000;
+  return researchOnce(action + " " + JSON.stringify(input), () => PYTHON.result("studio.research", action, input, {
+    timeoutMs, start: "Research", name: "research",
+    late: `Research took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped. Try again; pages already read come back from the cache.`,
+  }));
 }
 /* Reply to these today (BL-100, py/studio/engage.py): recent Japanese Bluesky posts in the project's topics worth a reply by
    hand, and accounts worth following. Read-only (GETs to Bluesky; nothing is posted, liked or followed); cached an hour in
    <data>/engage. One run at a time: a second ask while one runs shares it. */
-let engageRun = null;
-function engage(action, input = {}) {
-  if (engageRun) return engageRun;
-  engageRun = new Promise((ok, fail) => {
-    const child = spawn(PY, ["-m", "studio.engage", action], { cwd: ROOT, env: ENV, windowsHide: true });
-    let out = "", err = "", late = false;
-    const timer = setTimeout(() => { late = true; killTree(child); }, 90_000);
-    child.stdout.on("data", (c) => { out += c; });
-    child.stderr.on("data", (c) => { err += c; });
-    child.stdin.on("error", () => {});
-    child.on("error", (e) => { clearTimeout(timer); fail(Object.assign(new Error(`The reply list could not start Python: ${e.message}`), { status: 500 })); });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      if (late) return fail(Object.assign(new Error("Reading Bluesky took longer than 90 seconds and was stopped. Try again."), { status: 504, code: "timeout" }));
-      const line = out.split(/\r?\n/).reverse().find((l) => l.startsWith("RESULT "));
-      let r = null;
-      try { r = line ? JSON.parse(line.slice(7)) : null; } catch { r = null; }
-      if (!r) return fail(Object.assign(new Error(lastError(err) || `engage ${action} failed (exit ${code})`), { status: 500 }));
-      if (!r.ok) return fail(Object.assign(new Error(r.error), { status: r.status || 500, code: r.code || "error" }));
-      ok(r.data);
-    });
-    child.stdin.end(JSON.stringify(input));
-  });
-  const clear = () => { engageRun = null; };
-  engageRun.then(clear, clear);
-  return engageRun;
-}
+const engageOnce = shareRuns();
+const engage = (action, input = {}) => engageOnce("engage", () => PYTHON.result("studio.engage", action, input, {
+  timeoutMs: 90_000, start: "The reply list", name: "engage", late: "Reading Bluesky took longer than 90 seconds and was stopped. Try again.",
+}));
 /* One short Python process per call, JSON on stdin; its last stdout line is the JSON answer ({error} is a 400).
    words: the approved words (py/studio/wording.py): the bank, a fresh draw for a reel, lines the owner adds, AI
    suggestions a person must approve. planCheck: a reel's plan before it renders (py/studio/plancheck.py). */
@@ -686,26 +622,14 @@ const searchesPy = (input) => pyJson("studio.searchconsole", "Search Console", "
 const gbpPy = (input, action = "performance") => pyJson("studio.gbp", "The Google Maps listing numbers", action, input, 60_000);
 const shortPy = (action, input = {}) => pyJson("studio.shortlinks", "Short links", action, input, 120_000);
 const mentionsPy = (input) => pyJson("studio.mentions", "Mentions", "read", input, 180_000);
-function pyJson(mod, what, action, input, timeoutMs) {
-  return new Promise((ok, fail) => {
-    const child = spawn(PY, ["-m", mod, action], { cwd: ROOT, env: ENV, windowsHide: true });
-    let out = "", err = "";
-    const timer = setTimeout(() => killTree(child), timeoutMs);
-    child.stdout.on("data", (c) => { out += c; });
-    child.stderr.on("data", (c) => { err += c; });
-    child.stdin.on("error", () => {});
-    child.on("error", (e) => { clearTimeout(timer); fail(Object.assign(new Error(`${what} could not start Python: ${e.message}`), { status: 500 })); });
-    child.on("exit", () => {
-      clearTimeout(timer);
-      const line = out.trim().split(/\r?\n/).pop() || "";
-      let r = null;
-      try { r = JSON.parse(line); } catch { r = null; }
-      if (!r) return fail(Object.assign(new Error(lastError(err) || `${mod} ${action} failed`), { status: 500 }));
-      if (r.error) return fail(Object.assign(new Error(r.error), { status: 400 }));
-      ok(r);
-    });
-    child.stdin.end(JSON.stringify(input));
-  });
+async function pyJson(mod, what, action, input, timeoutMs) {
+  const run = await PYTHON.run([mod, action], { input: JSON.stringify(input), timeoutMs });
+  if (run.startError) throw Object.assign(new Error(`${what} could not start Python: ${run.startError.message}`), { status: 500 });
+  let r = null;
+  try { r = JSON.parse(run.out.trim().split(/\r?\n/).pop() || ""); } catch { r = null; }
+  if (!r) throw Object.assign(new Error(lastError(run.err) || `${mod} ${action} failed`), { status: 500 });
+  if (r.error) throw Object.assign(new Error(r.error), { status: 400 });
+  return r;
 }
 /** The body fields each research action takes (anything else is dropped before Python sees it). */
 function researchInput(action, b) {
@@ -736,62 +660,21 @@ function researchInput(action, b) {
    runs shares one run. Read-only towards the networks: nothing here posts, suggestions only steer drafts. */
 const PERF_TIMEOUT = { collect: 180_000, import: 60_000 };
 const PERF_NUMBERS = ["views", "likes", "comments", "shares", "saves", "watch_time_s", "avg_view_pct", "avg_view_s", "completion_pct", "followers_gained", "reach"];
-const perfRuns = new Map();
 const perf = (action, input = {}) => pyRun("studio.perf", action, input, PERF_TIMEOUT[action] || 60_000, "Performance");
 /* One short Python module call: request JSON on stdin, `RESULT {...}` on stdout; the same call asked twice while it
    runs shares one run. Used by performance (studio.perf) and comments (studio.comments). */
-function pyRun(module, action, input, limit, what) {
-  const key = module + " " + action + " " + JSON.stringify(input);
-  if (perfRuns.has(key)) return perfRuns.get(key);
-  const run = new Promise((ok, fail) => {
-    const child = spawn(PY, ["-m", module, action], { cwd: ROOT, env: ENV, windowsHide: true });
-    let out = "", err = "", late = false;
-    const timer = setTimeout(() => { late = true; killTree(child); }, limit);
-    child.stdout.on("data", (c) => { out += c; });
-    child.stderr.on("data", (c) => { err += c; });
-    child.stdin.on("error", () => {});
-    child.on("error", (e) => { clearTimeout(timer); fail(Object.assign(new Error(`${what} could not start Python: ${e.message}`), { status: 500 })); });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      if (late) return fail(Object.assign(new Error(`Reading the numbers took longer than ${Math.round(limit / 1000)} seconds and was stopped. Try again.`), { status: 504, code: "timeout" }));
-      const line = out.split(/\r?\n/).reverse().find((l) => l.startsWith("RESULT "));
-      let r = null;
-      try { r = line ? JSON.parse(line.slice(7)) : null; } catch { r = null; }
-      if (!r) return fail(Object.assign(new Error(lastError(err) || `${module} ${action} failed (exit ${code})`), { status: 500 }));
-      if (!r.ok) return fail(Object.assign(new Error(r.error), { status: r.status || 500, code: r.code || "error" }));
-      ok(r.data);
-    });
-    child.stdin.end(JSON.stringify(input));
-  });
-  perfRuns.set(key, run);
-  const clear = () => perfRuns.delete(key);
-  run.then(clear, clear);
-  return run;
-}
+const runOnce = shareRuns();
+const pyRun = (module, action, input, limit, what) => runOnce(module + " " + action + " " + JSON.stringify(input), () => PYTHON.result(module, action, input, {
+  timeoutMs: limit, start: what, name: module, late: `Reading the numbers took longer than ${Math.round(limit / 1000)} seconds and was stopped. Try again.`,
+}));
 /* Product videos (py/studio/product.py): one short Python call per request, the request JSON on stdin and `RESULT {...}`
    on stdout, like research. A kit's download can take minutes (its recordings are re-encoded), so fetch waits longest. */
 const PV_TIMEOUT = { fetch: 15 * 60_000, review: 320_000 };
 function pvRun(action, input = {}) {
-  const limit = PV_TIMEOUT[action] || 60_000;
-  return new Promise((ok, fail) => {
-    const child = spawn(PY, ["-m", "studio.product", action], { cwd: ROOT, env: ENV, windowsHide: true });
-    let out = "", err = "", late = false;
-    const timer = setTimeout(() => { late = true; killTree(child); }, limit);
-    child.stdout.on("data", (c) => { out += c; });
-    child.stderr.on("data", (c) => { err += c; });
-    child.stdin.on("error", () => {});
-    child.on("error", (e) => { clearTimeout(timer); fail(Object.assign(new Error(`Product videos could not start Python: ${e.message}`), { status: 500 })); });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      if (late) return fail(Object.assign(new Error(`The product video step "${action}" took longer than ${Math.round(limit / 60_000)} minutes and was stopped. Try again.`), { status: 504, code: "timeout" }));
-      const line = out.split(/\r?\n/).reverse().find((l) => l.startsWith("RESULT "));
-      let r = null;
-      try { r = line ? JSON.parse(line.slice(7)) : null; } catch { r = null; }
-      if (!r) return fail(Object.assign(new Error(lastError(err) || `studio.product ${action} failed (exit ${code})`), { status: 500 }));
-      if (!r.ok) return fail(Object.assign(new Error(r.error), { status: r.status || 500, code: r.code || "error", ...(Array.isArray(r.errors) ? { errors: r.errors } : {}) }));
-      ok(r.data);
-    });
-    child.stdin.end(JSON.stringify(input));
+  const timeoutMs = PV_TIMEOUT[action] || 60_000;
+  return PYTHON.result("studio.product", action, input, {
+    timeoutMs, start: "Product videos", name: "studio.product",
+    late: `The product video step "${action}" took longer than ${Math.round(timeoutMs / 60_000)} minutes and was stopped. Try again.`,
   });
 }
 /* A product render's encoding (py/studio/product_encoding.py) as sent by the page, the API or MCP: only its shape here
@@ -918,7 +801,7 @@ async function tickComments() {
 setTimeout(tickComments, 7 * 60_000);
 setInterval(tickComments, 60 * 60_000);
 
-/* ---------- Runs by itself (Posting › Runs by itself; settings in py/studio/live.py, plan rules in server/autoplan.mjs) ----------
+/* ---------- Runs by itself (Post › Runs by itself; settings in py/studio/live.py, plan rules in server/autoplan.mjs) ----------
    Hourly: tidy failures a newer booking replaced, ask YouTube and Facebook whether due posts went out. Daily: check the
    sign-ins posts depend on, and book the next days' posts from the approved reels. Every run leaves a line in
    autopost-runs.json (shown on the page) and a note on the Log; nothing here approves a reel, except explainers that
@@ -955,7 +838,7 @@ function runChecks({ health = false } = {}) {
     if (st.verify.on) out.check = await liveTask("check");
     noteRun("check", { seen: out.check?.seen?.length || 0, missing: out.check?.missing || [], failed: out.check?.failed || [],
       replaced: out.tidy?.replaced?.length || 0, error: out.check?.error || out.tidy?.error || null });
-    for (const id of [...(out.check?.missing || []), ...(out.check?.failed || [])]) writeEvent("note", { text: `Post ${id} did not go out as booked: see Posting › Needs a look.` });
+    for (const id of [...(out.check?.missing || []), ...(out.check?.failed || [])]) writeEvent("note", { text: `Post ${id} did not go out as booked: see Post › Needs a look.` });
     const last = autoRuns().health;
     // Once a day, or every hour while something is red: 24 Nov a YouTube "sign-in refused" from the morning stayed in
     // the Needs-you bar all day after YouTube was connected again.
@@ -976,7 +859,7 @@ async function autoReady() {
   const [conns, yt] = await Promise.all([ask({ cmd: "connections", port: PORT }).catch(() => ({})), ask({ cmd: "yt_status" }).catch(() => ({}))]);
   return readyMap({ conns, ytConnected: !!yt.connected, chrome: extensionConnected(), chromeNets: chromeNets() });
 }
-/* What the planner ranks and skips by (BL-055): each reel's score (/api/perf/scores) and the networks Results › Reach
+/* What the planner ranks and skips by (BL-055): each reel's score (/api/perf/scores) and the networks Learn › Reach
    marks stalled. Either can be missing (no numbers yet, a slow read): the plan then runs as it did. */
 async function planSignals(st) {
   const [sc, reach, times] = await Promise.all([
@@ -1006,7 +889,7 @@ async function approveExplainers(why = "timer") {
     const r = await pyResult(["explainer", "approve-checked", ...(rendering.length ? ["--rendering", rendering.join(",")] : [])], null, 20 * 60_000);
     const approved = r.approved || [], held = (r.held || []).slice(0, 60);
     const run = noteRun("approve", { why, approved, held, error: null });
-    if (approved.length) writeEvent("note", { text: `Approved ${approved.length} explainer${approved.length === 1 ? "" : "s"} that pass the fact check by itself${held.length ? `; ${held.length} wait in Review (Posting › Runs by itself)` : ""}.` });
+    if (approved.length) writeEvent("note", { text: `Approved ${approved.length} explainer${approved.length === 1 ? "" : "s"} that pass the fact check by itself${held.length ? `; ${held.length} wait in Review (Post › Runs by itself)` : ""}.` });
     return run;
   } catch (e) {
     console.error(`[auto-approve] ${e.message || e}`);
@@ -1077,7 +960,7 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
     }
     const refused = plan.plan.filter((p) => p.refused).map((p) => ({ slug: p.slug, network: p.network, at: p.at, why: String(p.refused).slice(0, 200) }));
     const r = noteRun("plan", { why, booked, refused, waiting, open: plan.skipped.filter((s) => /no approved reel/.test(s.why)).length });
-    if (booked || refused.length) writeEvent("note", { text: `Booked ${booked} post${booked === 1 ? "" : "s"} by itself${refused.length ? `; ${refused.length} not booked (Posting › Runs by itself)` : ""}.` });
+    if (booked || refused.length) writeEvent("note", { text: `Booked ${booked} post${booked === 1 ? "" : "s"} by itself${refused.length ? `; ${refused.length} not booked (Post › Runs by itself)` : ""}.` });
     return r;
   })();
   planning = run.finally(() => { planning = null; });
@@ -1201,35 +1084,12 @@ async function uiView() {
   return { level: saved.level, defaulted: !saved.chosen, usage: USAGE.view(), picks: uiQuietPicks || readPicks(UI_FILE) };
 }
 let uiQuietPicks = null;  // a look-only studio keeps Make reels' ticks in memory (BL-136)
-const aiRuns = new Map();
+const aiOnce = shareRuns();
 function ai(action, input = {}) {
-  const key = action + " " + JSON.stringify(input);
-  if (aiRuns.has(key)) return aiRuns.get(key);
-  const limit = AI_TIMEOUT[action] || 120_000;
-  const run = new Promise((ok, fail) => {
-    const child = spawn(PY, ["-m", "studio.ai", action], { cwd: ROOT, env: ENV, windowsHide: true });
-    let out = "", err = "", late = false;
-    const timer = setTimeout(() => { late = true; killTree(child); }, limit);
-    child.stdout.on("data", (c) => { out += c; });
-    child.stderr.on("data", (c) => { err += c; });
-    child.stdin.on("error", () => {});
-    child.on("error", (e) => { clearTimeout(timer); fail(Object.assign(new Error(`AI assist could not start Python: ${e.message}`), { status: 500 })); });
-    child.on("exit", (code) => {
-      clearTimeout(timer);
-      if (late) return fail(Object.assign(new Error(`AI assist took longer than ${Math.round(limit / 1000)} seconds and was stopped. Try again.`), { status: 504, code: "timeout" }));
-      const line = out.split(/\r?\n/).reverse().find((l) => l.startsWith("RESULT "));
-      let r = null;
-      try { r = line ? JSON.parse(line.slice(7)) : null; } catch { r = null; }
-      if (!r) return fail(Object.assign(new Error(lastError(err) || `AI ${action} failed (exit ${code})`), { status: 500 }));
-      if (!r.ok) return fail(Object.assign(new Error(r.error), { status: r.status || 500, code: r.code || "error" }));
-      ok(r.data);
-    });
-    child.stdin.end(JSON.stringify(input));
-  });
-  aiRuns.set(key, run);
-  const clear = () => aiRuns.delete(key);
-  run.then(clear, clear);
-  return run;
+  const timeoutMs = AI_TIMEOUT[action] || 120_000;
+  return aiOnce(action + " " + JSON.stringify(input), () => PYTHON.result("studio.ai", action, input, {
+    timeoutMs, start: "AI assist", name: "AI", late: `AI assist took longer than ${Math.round(timeoutMs / 1000)} seconds and was stopped. Try again.`,
+  }));
 }
 /** {slug, tools, options} checked before Python sees it; anything else is dropped. */
 function aiInput(b, { needTools = true } = {}) {
@@ -1293,9 +1153,7 @@ function startAi(input, render) {
   const finish = (code) => {
     if (job.ended) return;
     job.ended = Date.now();
-    const line = out.split(/\r?\n/).reverse().find((l) => l.startsWith("RESULT "));
-    let r = null;
-    try { r = line ? JSON.parse(line.slice(7)) : null; } catch { r = null; }
+    const r = resultOf(out);
     if (r?.ok) {
       job.result = r.data;
       Object.assign(job, { status: "done", stage: job.stages, done: 1, of: 1, label: r.data.summary || "finished" });
@@ -1568,8 +1426,7 @@ function pump() {
     if (job.cancelled) job.label = "stopped: some files may be half-made, render again before approving";
     else if (code === 0) { job.stage = job.stages; job.done = 1; job.of = 1; job.label = job.kind === "product" ? "ready: the file meets the preset's spec" : "ready to review"; }
     if (job.kind === "product") {
-      const line = out.split(/\r?\n/).reverse().find((l) => l.startsWith("RESULT "));
-      try { job.result = line ? JSON.parse(line.slice(7)) : null; } catch { job.result = null; }
+      job.result = resultOf(out) ?? null;
     }
     if (job.kind === "product" && job.result?.file) {
       // The finished file as a path and a link (job_status shows both); a second render of the same id replaces it.
@@ -1980,7 +1837,7 @@ function chromeSized(file, sec, onLabel) {
   const kbps = Math.max(1500, Math.floor((44 * 8e3) / Math.max(1, sec || 30)) - 160);
   return lighterCopy(file, lite, kbps);
 }
-function startHelperSchedule({ slug, network, at, what, postId, rehearse = false, batch = null }) {
+function startHelperSchedule({ slug, network, at, postId, rehearse = false, batch = null }) {
   const key = `helper-${slug}-${network}`;
   const job = { slug: key, kind: "helper", status: "queued", queued: Date.now(), lines: [], stage: 0, stages: 7, done: 0, of: 0, label: "waiting for the helper" };
   jobs.set(key, job);
@@ -2689,7 +2546,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/log") {
       return send(res, 200, await ask({ cmd: "log" }));
     }
-    /* Batch C, read only: the job swimlane on Results › Activity log. Every finished job of the last `days` (1-30) from
+    /* Batch C, read only: the job swimlane on Today › Activity log. Every finished job of the last `days` (1-30) from
        jobs.jsonl, oldest first; and one render's own log lines (renders/job-<slug>.log, the newest run of that reel). */
     if (req.method === "GET" && url.pathname === "/api/log/jobs") {
       const days = Math.max(1, Math.min(30, Number(url.searchParams.get("days")) || 1)), since = Date.now() - days * 864e5;
@@ -2741,7 +2598,7 @@ const server = createServer(async (req, res) => {
       if (!path) return send(res, 400, { error: "folder path" });
       return send(res, 200, jobView(startTask("discover", "discover", ["sources", "discover", path])));
     }
-    /* Collect footage from other people (Footage › Collect footage): the drop box for phones on this Wi-Fi, and a
+    /* Collect footage from other people (Make › Footage › Collect footage): the drop box for phones on this Wi-Fi, and a
        Google Form whose uploads land in the owner's Drive. Neither uses the senders' storage. */
     if (req.method === "GET" && url.pathname === "/api/intake") {
       const saved = readCollect();
@@ -3692,7 +3549,7 @@ const server = createServer(async (req, res) => {
     }
     /* Bookings holding older words, grouped by why; the switch that swaps them by itself. */
     /* Runs by itself: what it does, when it last ran, what it found; change it; run a part now. */
-    /* The making side of the loop (Track A, 24 Nov): drafts from new footage and learned looks, as Reels › Today's loop
+    /* The making side of the loop (Track A, 24 Nov): drafts from new footage and learned looks, as Today's loop
        strip and Settings › Workflow show them. Changed with POST /api/autopost {set: {drafts|learn: {...}}}. */
     if (req.method === "GET" && url.pathname === "/api/loop") {
       const st = await liveSettings(), d = draftsState(), today = draftsToday();
@@ -4018,7 +3875,7 @@ const server = createServer(async (req, res) => {
         try { return send(res, 200, await ask({ cmd: "perf_read", action: perfGet })); }
         catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
       }
-      // One reel's readings: the warm service too (Results › Latest posts asks for six); a cold process if it is busy.
+      // One reel's readings: the warm service too (Learn › Latest posts asks for six); a cold process if it is busy.
       if (perfGet === "get" && SLUG_RX.test(url.searchParams.get("slug") || "")) {
         try { return send(res, 200, await ask({ cmd: "perf_read", action: "get", slug: url.searchParams.get("slug") })); }
         catch { /* fall through to a fresh process, which says what is wrong in its own words */ }
@@ -4079,7 +3936,7 @@ const server = createServer(async (req, res) => {
       try { return send(res, 200, await ai("llm-presets")); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
-    /* The provider registry for Settings › AI: capabilities with this project's choice, providers (key saved or not, never
+    /* The provider registry for Settings › General & AI: capabilities with this project's choice, providers (key saved or not, never
        the key), models with licence, risk and price (py/studio/ai.py providers_view; docs/ai-api.md). */
     if (req.method === "GET" && url.pathname === "/api/ai/providers") {
       try { return send(res, 200, await ai("providers")); }
@@ -4232,7 +4089,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/settings") {
       // Plain settings from the setup wizard, written where this project keeps them (no .env editing by hand).
       const b = await body(req);
-      /* The Firecrawl key (Settings › Keys & AI): checked with Firecrawl's free credit call, then upserted into the
+      /* The Firecrawl key (Settings › General & AI): checked with Firecrawl's free credit call, then upserted into the
          studio's .env (every project shares it). Never echoed back. "" removes it. No restart: research reads .env each time. */
       let researchView = null;
       // The PageSpeed Insights key (Research › For your website › Page speed): Google's own free API key, one .env line.
@@ -4263,7 +4120,7 @@ const server = createServer(async (req, res) => {
         researchView = { ready: !!fk || !!process.env.FIRECRAWL_API_KEY, credits: checked?.credits || null };
         if (b.tz === undefined && !AI_SETTINGS.some((k) => b[k] !== undefined)) return send(res, 200, { ok: true, research: researchView });
       }
-      /* AI keys (Settings › AI): each checked with the provider's free call, then upserted into the studio's .env by
+      /* AI keys (Settings › General & AI): each checked with the provider's free call, then upserted into the studio's .env by
          py/studio/ai.py under the name the AI tools read (fal_key -> FAL_KEY, together_key -> TOGETHER_API_KEY,
          openrouter_key -> OPENROUTER_API_KEY_PARKED, which keeps the old paid tagging off). Never echoed; "" removes
          it; a wrong key leaves .env untouched. Caps: ai_reel_cap_usd / ai_total_cap_usd in US dollars. No restart.

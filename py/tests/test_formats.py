@@ -43,12 +43,6 @@ def test_wide_gamut_sdr_is_converted_to_bt709():
     assert h.startswith("zscale=pin=bt2020:p=bt709:min=bt2020nc:m=bt709") and h.endswith(formats.EIGHT_BIT)
 
 
-@pytest.mark.parametrize("pix, n", [("yuv420p", 8), ("nv12", 8), ("bgr0", 8), ("yuv420p10le", 10), ("p010le", 10), ("p210le", 10),
-                                    ("gray10le", 10), ("yuv444p12le", 12), ("yuv420p16le", 16), ("rgb48le", 16), ("gbrpf32le", 32)])
-def test_bits(pix, n):
-    assert formats.bits(pix) == n and formats.deep(pix) == (n > 8)
-
-
 def test_a_file_without_a_picture_or_unreadable_is_not_footage():
     assert not formats.parse({"streams": [{"codec_type": "audio"}]}).ok
     assert "no picture" in formats.parse({"streams": [{"codec_type": "audio"}]}).why

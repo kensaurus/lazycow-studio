@@ -17,7 +17,7 @@ def test_a_draw_is_known_and_repeats_for_a_seed():
     a = typekits.pick(random.Random(7))
     assert a == typekits.pick(random.Random(7))
     for field, value in a.items():
-        assert value in typekits.ids(field)
+        assert value in [x["id"] for x in typekits.table()[typekits.FIELDS[field]]]
 
 
 def test_what_the_last_reels_used_is_drawn_less():

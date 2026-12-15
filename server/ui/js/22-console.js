@@ -18,7 +18,7 @@ function vxType(r) {
 }
 /* ---------- The type of every post (console pass, 27 Nov 2026; owner: "what type is scheduled is invisible") ----------
    A posting-log row is a photo post when its network is the photo Story or its slug is a photo set's id; otherwise it
-   is its reel's type. The Monitor's Next out and week, Posting (Week, Month, List, Sent) and Reels › Today show it. */
+   is its reel's type. Posting (Week, Month, List, Sent) shows it. */
 var vxMapFor = null, vxMap = new Map();
 /** A reel record's type by slug (null when no reel has that slug); the map is rebuilt when the overview changes. */
 function vxTypeOf(slug) {
@@ -62,12 +62,11 @@ document.addEventListener("click", (e) => {
 });
 /* ---------- One navigation for Reels (console pass, 27 Nov 2026) ----------
    Two tab rows said "Explainers", "Long videos" and "Photo posts" twice (a page row and a type row) and a third row of
-   states sat lower down. Now: what kind (the type row) and where it stands (the stage row: All, Today, Being made, To
-   review, Approved, Scheduled, Posted). Today, Being made and To review are their own views; the rest filter the grid.
+   states sat lower down. Now: what kind (the type row) and where it stands (the stage row: All, Being made, To review, Approved, Scheduled, Posted). Today, Being made and To review are their own views; the rest filter the grid.
    The type applies on every view. The tools that are not stages (Words, the explainer scripts, the long-video and
    photo pages) are buttons at the end of the type row, so nothing is listed twice. */
-var CX_VIEWS = ["reels", "today", "making", "review"];
-var CX_STAGES = [["all", "st.all"], ["today", "nav.today", "#/today"], ["making", "nav.making", "#/making"], ["review", "sub.review", "#/review"],
+var CX_VIEWS = ["reels", "making", "review"];
+var CX_STAGES = [["all", "st.all"], ["making", "nav.making", "#/making"], ["review", "sub.review", "#/review"],
   ["ready", "cx.ready"], ["scheduled", "st.scheduled"], ["posted", "st.posted"]];
 /** Is this reel in the grid's stage filter? "ready": approved and not booked anywhere yet. */
 function cxKeep(r, f) {
@@ -80,7 +79,6 @@ function cxReels(type = vxSel) { return vxFilter(overview.reels, type).filter((r
 function cxCounts(type = vxSel) {
   const R = cxReels(type), c = { all: R.length, making: R.filter(busyJob).length, review: needsReview().filter((r) => type === "all" || vxType(r) === type).length };
   for (const k of ["ready", "scheduled", "posted", "skip", "draft"]) c[k] = R.filter((r) => cxKeep(r, k)).length;
-  c.today = postsLoaded ? laneData([wallOf(Date.now()).slice(0, 10)]).items.filter((x) => type === "all" || x.type === type).length : 0;
   return c;
 }
 function cxStageOn(k) { return page === "reels" ? homeFilter === k || (k === "all" && !CX_STAGES.some(([s]) => s === homeFilter)) : page === k; }
@@ -90,12 +88,6 @@ function cxNav() {
   if (!vlogView && !vlogLoading) loadVlogs();
   const R = overview.reels, tc = vxCounts(R, (vlogView?.parts || []).filter((p) => p.built).length, (phView?.sets || []).length);
   const types = VX_TYPES.map((t) => `<button role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}${tc[t] ? "" : " zero"}" data-vxtype="${t}">${ico(VX_ICON[t], "sm")}${esc(tr(`vx.${t}`))}<span class="n">${tc[t] ?? 0}</span></button>`).join("");
-  // The tools beside the types: the one that belongs to the chosen type, and Words (every reel's lines).
-  const tool = { explainer: ["#/explainer", "type", "cx.scripts"], vlog: ["#/videos", "play", "cx.vlogs"], photo: ["#/photos", "image", "cx.photos"] }[vxSel];
-  const tools = [tool ? `<a class="btn sm" href="${tool[0]}" data-kind="open">${ico(tool[1], "sm")}${esc(tr(tool[2]))}</a>` : "",
-    ftShown("words") && !["vlog", "photo"].includes(vxSel) ? `<a class="btn sm" href="#/words" data-kind="open">${ico("type", "sm")}${esc(tr("nav.words"))}</a>` : "",
-    // Product videos (22-product.js) are made from an app's release kit, not from footage: a tool of their own.
-    ftShown("product") ? `<a class="btn sm" href="#/product" data-kind="open">${ico("phone", "sm")}${esc(tr("nav.product"))}</a>` : ""].join("");
   const c = cxCounts(vxSel), other = ["vlog", "photo"].includes(vxSel);
   const stage = ([k, label, href]) => {
     if (href && !ftShown(k)) return "";
@@ -105,7 +97,7 @@ function cxNav() {
   };
   const side = ["skip", "draft"].filter((k) => c[k] || (page === "reels" && homeFilter === k)).map((k) => `<button type="button" class="side${page === "reels" && homeFilter === k ? " on" : ""}" data-hf="${k}" aria-pressed="${page === "reels" && homeFilter === k}">${esc(tr(STATE_KEY[k]))}<span class="n">${c[k]}</span></button>`).join("");
   return `<nav class="cxnav" aria-label="${esc(tr("nav.reels"))}">
-    <div class="cxrow"><span class="cxlab">${esc(tr("cx.what"))}</span><div class="vxtypes" role="radiogroup" aria-label="${esc(tr("vx.types"))}">${types}</div>${tools ? `<span class="cxtools">${tools}</span>` : ""}</div>
+    <div class="cxrow"><span class="cxlab">${esc(tr("cx.what"))}</span><div class="vxtypes" role="radiogroup" aria-label="${esc(tr("vx.types"))}">${types}</div></div>
     ${other ? "" : `<div class="cxrow"><span class="cxlab">${esc(tr("cx.stage"))}</span><div class="cxstages" role="toolbar" aria-label="${esc(tr("cx.stage"))}">${CX_STAGES.map(stage).join("")}${side ? `<span class="cxgap" aria-hidden="true"></span>${side}` : ""}</div></div>`}</nav>`;
 }
 /** A card's title without its hashtags ("… #Shorts"): the cover already says what it is, so two lines show more words. */
@@ -134,6 +126,7 @@ function vxNumbers(rows) {
     if (x.network === "youtube") {
       const y = o.yt || (o.yt = { views: 0, engaged: 0, seen: false });
       y.views += Number(x.views) || 0;
+      if (x.times != null) y.times = Math.max(y.times || 0, x.times);
       if (Number.isFinite(x.engaged)) { y.engaged += x.engaged; y.seen = true; }
     } else if (x.network === "instagram") {
       const g = o.ig || (o.ig = { plays: 0 });
@@ -159,7 +152,7 @@ function vxChip(r) {
 function vxNumHtml(r, links = false) {
   const n = vxPerf?.[r.slug], st = postState(r.slug);
   const out = links ? POST_NETS.filter((k) => st[k]?.status === "posted" && st[k].url) : [];
-  const nums = [n?.yt ? `<span title="${esc(tr("vx.kepttip"))}">${ico("play", "sm")}${esc(tr("vx.yt", { n: vxNum(n.yt.views) }))}${n.yt.kept != null ? ` · <b>${esc(tr("vx.kept", { n: n.yt.kept }))}</b>` : ""}</span>` : "",
+  const nums = [n?.yt ? `<span title="${esc(tr("vx.kepttip"))}">${ico("play", "sm")}${esc(tr("vx.yt", { n: vxNum(n.yt.views) }))}${n.yt.kept != null ? ` · <b>${esc(tr("vx.kept", { n: n.yt.kept }))}</b>` : ""}${n.yt.times ? ` · <b class="vxtimes ${timesTone(n.yt.times)}" title="${esc(tr("t43_tb.timestip"))}">${esc(timesText(n.yt.times))}×</b>` : ""}</span>` : "",
     n?.ig ? `<span>${ico("image", "sm")}${esc(tr("vx.ig", { n: vxNum(n.ig.plays) }))}</span>` : ""].filter(Boolean);
   if (!nums.length && !out.length) return "";
   return `<div class="vxnum meta">${nums.join("")}${out.length ? `<span class="vxlinks" aria-label="${esc(tr("vx.outon"))}">${out.map((k) => `<a href="${escUrl(st[k].url)}" target="_blank" rel="noopener" title="${esc(NET_NAME[k] || k)}">${netLogo(k, "xs")}</a>`).join("")}</span>` : ""}</div>`;
@@ -332,7 +325,7 @@ document.addEventListener("click", async (e) => {
   } finally { EX.busy = ""; renderHome(true); }
 });
 
-/* ---------- Results › By type (console pass, 27 Nov 2026; GET /api/perf/insights byType, py/studio/perf.py by_type) ----------
+/* ---------- Learn › By type (console pass, 27 Nov 2026; GET /api/perf/insights byType, py/studio/perf.py by_type) ----------
    Reels, explainers, site walks and photo posts side by side: how many went out, the median engaged views and the
    share kept per YouTube Short, the median Instagram plays. A type with no numbers says so ("no data yet"); nothing
    is guessed. One small table on Overview (no long pages). */
@@ -341,22 +334,24 @@ function btRows(rows) {
     eng: r.youtube?.engaged ?? null, views: r.youtube?.views ?? null, ytN: r.youtube?.n || 0, kept: r.youtube?.kept ?? null,
     plays: r.instagram?.plays ?? null, igN: r.instagram?.n || 0 }));
 }
-/** The type with the highest median share kept, when two or more types have one (else null). */
+/** The type with the highest median share kept, among types with ten Shorts or more, when two or more have that many
+    (else null). 15 Dec 2026: "Most kept: Site walks" rested on four Shorts. */
 function btBest(rows) {
-  const k = rows.filter((r) => r.kept != null);
+  const k = rows.filter((r) => r.kept != null && r.ytN >= 10);
   return k.length >= 2 ? k.reduce((a, b) => (b.kept > a.kept ? b : a)).type : null;
 }
 function btHtml() {
   const V = insView;
   if (!V || V.error || !Array.isArray(V.byType)) return "";
-  const rows = btRows(V.byType), best = btBest(rows), num = (n) => Number(n).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
+  const out = (V.outsideTypes || []).map((r) => ({ type: r.kind === "timelapse" ? "lapse" : "elsewhere", posted: r.n, posts: r.n, eng: r.engaged ?? null, views: r.median, ytN: r.engagedN ?? r.n, kept: r.kept ?? null, plays: null, igN: 0, out: true }));
+  const rows = [...btRows(V.byType), ...out].sort((a, b) => (b.eng ?? -1) - (a.eng ?? -1)), best = btBest(rows), num = (n) => Number(n).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
   const none = `<span class="meta">${esc(tr("bty.none"))}</span>`;
   const cell = (v, n, fmt = num) => (v == null ? none : `<b>${esc(fmt(v))}</b><span class="meta">${esc(tr("bty.med", { n }))}</span>`);
   // BL-241 (30 Nov 2026): on a phone By type folds to its title (681 px of a 2,424 px Results page).
   const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))}</h2><span class="meta">${esc(tr("bty.note"))}</span></div>
     <div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}"><th scope="row">${vxTag(r.type)}</th>
-      ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b>${r.posted}</b><span class="meta">${esc(tr("bty.posts", { n: r.posts }))}</span></td>
+      ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b>${r.posted}</b><span class="meta">${esc(r.out ? tr("t43_bt.out") : tr("bty.posts", { n: r.posts }))}</span></td>
       <td data-l="${esc(tr("bty.eng"))}">${r.eng == null && r.views != null ? `<span class="meta">${esc(tr("bty.views", { n: num(r.views) }))}</span>` : cell(r.eng, r.ytN)}</td>
       <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.ytN, (v) => `${v} %`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN)}</td>`
       : `<td colspan="4" class="meta">${esc(tr("bty.nopost"))}</td>`}</tr>`).join("")}</tbody></table></div>

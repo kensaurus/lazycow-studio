@@ -1,4 +1,4 @@
-/* ---------- Results › Website visits (BL-209): which reels bring people to the website ----------
+/* ---------- Learn › Website visits (BL-209): which reels bring people to the website ----------
    Every link the studio posts carries utm_campaign=<reel> and utm_source=<network>. This card reads the project's own
    analytics for them (py/studio/visits.py: Umami, Plausible or GA4). Not set up: the setup in three plain steps here,
    where the question is asked, instead of a settings page somewhere else. GET/POST /api/visits/settings, POST

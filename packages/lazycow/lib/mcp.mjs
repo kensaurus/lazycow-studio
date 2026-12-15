@@ -76,9 +76,9 @@ const INSTRUCTIONS = [
   "research_* tools read the web through the studio (Firecrawl) and return suggestions with their source URLs; they never post, and their words are not approved copy.",
   "ai_* tools spend money (fal.ai, OpenRouter) only inside the studio's AI limits: call ai_estimate first; ai_run refuses over a limit and never changes an approved reel (use into: a new slug); ai_review only suggests.",
   "perf_summary and perf_suggest are read-only: how posted reels did per network and what to try next; suggestions only steer how drafts are made.",
-  "perf_posts, youtube_channel and list_comments are read-only: every post's numbers, every video on the YouTube channel, and the comments people left. Replying to a comment is a person's action in the studio (Results › Comments).",
+  "perf_posts, perf_reel, youtube_channel and list_comments are read-only: every post's numbers, one reel's numbers beside its recipe, every video on the YouTube channel, and the comments people left. Replying to a comment is a person's action in the studio (Today › Comments).",
   "make_photo_posts draws carousels or 9:16 Story formats (poll, quiz, ...) from the project's photos as a job (job_status slug stills); a sticker format names the sticker a person adds by hand in the Instagram app, since the publishing API cannot add one; nothing is posted.",
-  "reel_versions, recut_reels and keep_live_version handle better cuts beside a reel's live one: a re-cut is a background job (job_status slug versions) and changes nothing live; switching to a better cut approves it, so that stays a person's press in the studio (Posting › Versions).",
+  "reel_versions, recut_reels and keep_live_version handle better cuts beside a reel's live one: a re-cut is a background job (job_status slug versions) and changes nothing live; switching to a better cut approves it, so that stays a person's press in the studio (Post › Versions).",
   "make_product_video turns an app's release kit (screenshots before and after, recordings, changelog, brand) into a store preview or social cut on this computer: it downloads the kit, queues the render and returns a video id for job_status; it uses no AI and posts nothing (ai_review can review the result, priced first).",
   `The studio must be running (npm run review in the studio folder) at ${BASE}.`,
 ].join(" ");
@@ -348,7 +348,7 @@ const TOOLS = [
       const keys = Object.keys(themes || {});
       const presets = (p?.presets || []).map((x) => ({ id: x.id, kind: x.kind?.en, about: x.about?.en, hook: x.theme?.hook?.en, make: x.make || {} }));
       const offer = presets.length ? ` Genre presets to add with add_theme_preset: ${presets.map((x) => `${x.id} (${x.about})`).join("; ")}.` : "";
-      if (!keys.length) return reply(`This project has no themes yet. A person adds one in the studio (Reels › Make reels › New theme), or add a genre preset.${offer}`, { themes: {}, presets });
+      if (!keys.length) return reply(`This project has no themes yet. A person adds one in the studio (Make › Make reels › New theme), or add a genre preset.${offer}`, { themes: {}, presets });
       return reply(`${keys.length} theme${keys.length === 1 ? "" : "s"}: ${keys.join(", ")}.${offer}`, { themes, presets });
     },
   },
@@ -503,7 +503,7 @@ const TOOLS = [
   {
     name: "reel_versions",
     title: "Versions: better cuts waiting",
-    description: "Better cuts of reels beside their live ones (Posting › Versions). Without slug: the candidates waiting for a person (ready: each with what changed, the AI review before and after, and the first booking), the reels a re-cut could still help (open: captions the AI review found over the wrong picture, or a weak opening), the ones that stay as they are (kept: notbetter, discarded, nocut = the footage has nothing clearly better, explainer = change its pictures in the explainer editor), the re-cut job (making) and switches still rendering (switching). With slug: every version of that reel (live, candidate, earlier, failed, notbetter, discarded). Read-only. Switching to a candidate approves it, so a person does that in the studio.",
+    description: "Better cuts of reels beside their live ones (Post › Versions). Without slug: the candidates waiting for a person (ready: each with what changed, the AI review before and after, and the first booking), the reels a re-cut could still help (open: captions the AI review found over the wrong picture, or a weak opening), the ones that stay as they are (kept: notbetter, discarded, nocut = the footage has nothing clearly better, explainer = change its pictures in the explainer editor), the re-cut job (making) and switches still rendering (switching). With slug: every version of that reel (live, candidate, earlier, failed, notbetter, discarded). Read-only. Switching to a candidate approves it, so a person does that in the studio.",
     inputSchema: {
       type: "object",
       properties: {
@@ -539,7 +539,7 @@ const TOOLS = [
       const open = (v.open || []).map((x) => `- ${x.slug}: ${x.mismatches} caption(s) over the wrong picture, hook ${x.hook ?? "–"}`);
       const switching = Object.keys(v.switching || {});
       const parts = [
-        ready.length ? `${ready.length} better cut${ready.length === 1 ? "" : "s"} waiting for a person (Posting › Versions › Switch to the new version, which approves it; keep_live_version discards one):\n${ready.join("\n")}` : "No better cut is waiting.",
+        ready.length ? `${ready.length} better cut${ready.length === 1 ? "" : "s"} waiting for a person (Post › Versions › Switch to the new version, which approves it; keep_live_version discards one):\n${ready.join("\n")}` : "No better cut is waiting.",
         open.length ? `${open.length} reel${open.length === 1 ? "" : "s"} a re-cut could help (recut_reels):\n${open.join("\n")}` : "",
         switching.length ? `Switching now: ${switching.join(", ")}.` : "",
         v.making && v.making.status && v.making.status !== "none" ? `Re-cut job: ${jobLine(v.making)} (job_status slug versions).` : "",
@@ -974,7 +974,7 @@ const TOOLS = [
   {
     name: "research_events",
     title: "Research: local events",
-    description: "Find upcoming events near the open project's home place (Settings › Keys & AI › This project) in the next N days, with their dates and a suggested post-by date, as ideas for when to post. Dates come from search text: confirm on the event page. Read-only.",
+    description: "Find upcoming events near the open project's home place (Settings › General & AI › This project) in the next N days, with their dates and a suggested post-by date, as ideas for when to post. Dates come from search text: confirm on the event page. Read-only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1112,14 +1112,14 @@ const TOOLS = [
   {
     name: "perf_insights",
     title: "Performance: what the numbers say",
-    description: "The takeaways behind Results › What the numbers say, worked out from the channel and the posting log: whether the channel's other uploads (not made by the studio) beat the studio's Shorts over the same 30 days, with a rank test; whether the main network's results are rising or falling (rank correlation with a 90% range); an opening phrase only when it beats chance across every phrase tried (permutation test); Shorts that stalled; how much of a Short people watch; subscribers per 1,000 views for Shorts vs a live stream; the Related-video checklist; small accounts; Instagram Story numbers. Read-only.",
+    description: "The takeaways behind Learn › What the numbers say, worked out from the channel and the posting log: whether the channel's other uploads (not made by the studio) beat the studio's Shorts over the same 30 days, with a rank test; whether the main network's results are rising or falling (rank correlation with a 90% range); an opening phrase only when it beats chance across every phrase tried (permutation test); Shorts that stalled; how much of a Short people watch; subscribers per 1,000 views for Shorts vs a live stream; the Related-video checklist; small accounts; Instagram Story numbers. Read-only.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Performance: what the numbers say", ...RO },
     async run() {
       const v = await studio("GET", "/api/perf/insights");
       const say = [];
       const o = v.outside;
-      if (o) say.push(o.sure ? `Other uploads on the channel got ${o.ratio}x the studio's median views over 30 days (${o.n} vs ${o.studioN} Shorts, p = ${o.p}): make more like them.`
+      if (o) say.push(o.sure ? `Other uploads on the channel got ${o.ratio}x the studio's median views over 30 days (${o.n} vs ${o.studioN} Shorts, p = ${o.p}).${o.kind === "timelapse" ? ` They are time-lapses (${o.kinds[0].n} of ${o.n}).` : ""} This says what did better, not why.`
         : `Other uploads: median ${o.median} views vs the studio's ${o.studio} (not a sure difference).`);
       const t = v.trend;
       if (t) say.push(`${t.network} results are ${t.verdict === "flat" ? "flat" : t.verdict === "up" ? "rising" : "falling"}: about ${t.first}x then ${t.last}x a typical post over ${t.n} posts (rho ${t.rho}, 90% range ${t.low} to ${t.high}).`);
@@ -1165,6 +1165,20 @@ const TOOLS = [
       const rows = t.rows || [];
       const line = (x) => `${x.best ? "* " : "- "}${x.slug} on ${x.network} (${String(x.at || "").slice(0, 10)}): ${x.measured ? `${x.views ?? "–"} views, ${x.likes ?? 0} likes, ${x.comments ?? 0} comments` : "no numbers yet"}`;
       return reply([`${rows.length} posts in ${t.days} days (* = best on its network)`, ...rows.slice(0, 60).map(line)].join("\n"), { days: t.days, rows });
+    },
+  },
+  {
+    name: "perf_reel",
+    title: "Performance: one reel and its recipe",
+    description: "How one reel did and what it was made of: each post with its views and how many times a typical post on that network it got, and for each choice it was made with (look, text layout, recipe, length, cut, mood) how the other reels with that choice did. It says what happened, not why; perf_summary has what is proven. Read-only.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", pattern: "^[a-z0-9-]+$", description: "The reel's name (list_reels)" } }, required: ["slug"], additionalProperties: false },
+    annotations: { title: "Performance: one reel and its recipe", ...RO },
+    async run(a) {
+      const v = await studio("GET", `/api/perf?slug=${encodeURIComponent(a.slug)}`);
+      const posts = (v.posts || []).filter((p) => p.live);
+      const line = (p) => `- ${p.network}: ${p.latest ? `${p.latest.views ?? "–"} views` : "no numbers yet"}${p.vsMedian ? `, ${p.vsMedian.sentence}` : ""}`;
+      const made = (v.choices || []).map((c) => `- ${c.label}: ${c.ratio == null ? "no other measured reel has it" : `${c.reels} other ${c.reels === 1 ? "reel" : "reels"}, typically ${c.ratio}x`}`);
+      return reply([posts.length ? `${a.slug}, ${posts.length} posts out` : `${a.slug} has not gone out yet`, ...posts.map(line), ...(made.length ? ["Made with:", ...made] : [])].join("\n"), v);
     },
   },
   {
@@ -1341,13 +1355,13 @@ const TOOLS = [
   {
     name: "closer_look",
     title: "Footage: closer look on your own vision model",
-    description: "Whether the closer look is on (your own vision model reads signs and says what happens in each clip, so the library search finds it; never a paid service), how many clips it has looked at and how many are left. Pass on (true/false) and/or perRun to change it; turning it on needs your own vision model set in Settings › Keys & AI.",
+    description: "Whether the closer look is on (your own vision model reads signs and says what happens in each clip, so the library search finds it; never a paid service), how many clips it has looked at and how many are left. Pass on (true/false) and/or perRun to change it; turning it on needs your own vision model set in Settings › General & AI.",
     inputSchema: { type: "object", properties: { on: { type: "boolean" }, perRun: { type: "integer", minimum: 1, maximum: 500, description: "Clips looked at after each footage check." } }, additionalProperties: false },
     annotations: { title: "Closer look: status and settings", ...LOCAL_WRITE, idempotentHint: true },
     async run(a) {
       const change = a.on !== undefined || a.perRun !== undefined;
       const v = change ? await studio("POST", "/api/eyes/settings", { ...(a.on !== undefined ? { on: a.on } : {}), ...(a.perRun ? { perRun: a.perRun } : {}) }) : await studio("GET", "/api/eyes");
-      const line = !v.model ? "No own vision model yet: set one in Settings › Keys & AI to use the closer look." : `Closer look on ${v.model}: ${v.on ? "on" : "off"}, ${v.looked} clips looked at, ${v.left} left (${v.perRun} per run)${v.noAnswer ? `, ${v.noAnswer} gave no answer` : ""}.`;
+      const line = !v.model ? "No own vision model yet: set one in Settings › General & AI to use the closer look." : `Closer look on ${v.model}: ${v.on ? "on" : "off"}, ${v.looked} clips looked at, ${v.left} left (${v.perRun} per run)${v.noAnswer ? `, ${v.noAnswer} gave no answer` : ""}.`;
       return reply(line, v);
     },
   },

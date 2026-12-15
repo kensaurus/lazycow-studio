@@ -52,12 +52,11 @@ test("the wizard's title-bar close stays a small button on a phone, and its coun
   assert.match(wiz, /tr\("wz\.ready", \{ d: done, n: en \}\)/);
 });
 
-test("phone pages fit 390 px: the explainer list, AI blocks, the Words table, a folder path and the Reels tools", () => {
+test("phone pages fit 390 px: the explainer list, AI blocks, the Words table, a folder path and the page tabs", () => {
   assert.match(html, /\.ex-md \{ height: auto; min-height: 0; grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(html, /@media \(max-width: 760px\) \{ \.ks-body \.ab \{ grid-template-columns: 30px minmax\(0, 1fr\); \} \}/);
   assert.match(html, /\.wt th:last-child, \.wt td:last-child \{ display: none; \}/);
   assert.match(html, /\.sn-facts \.srcpath \{[^}]*white-space: normal; overflow-wrap: anywhere;/);
-  assert.match(html, /\.cxtools \{ order: 3; flex: 1 1 100%; flex-wrap: wrap; min-width: 0; \}/);
 });
 
 test("plain words: the restart note, the wizard's greeting, and Remotion's licence in About", () => {
@@ -97,18 +96,17 @@ test("the AI score shows no number while it does not go with views (BL-208)", as
   assert.match(html, /if \(scoreTrust\) return !full \? "" : `<span class="scorebadge muted"/);
 });
 
-test("full mode on a phone: Reels folds the Studio Monitor, Results folds By type and links Try next (BL-241)", async () => {
+test("full mode on a phone: Reels leads with two reels to review, Results folds By type and links Try next (BL-241)", async () => {
   const { assemblePage } = await import("../server/ui.mjs");
   const { fileURLToPath } = await import("node:url");
   const html = assemblePage(fileURLToPath(new URL("..", import.meta.url)));
-  assert.match(html, /wait = waiting\.slice\(0, phone \? 2 : 4\)/);
-  assert.match(html, /<details class="p30-fold mon-fold">/);
+  assert.match(html, /wait = waiting\.slice\(0, matchMedia\("\(max-width: 700px\)"\)\.matches \? 2 : 4\)/);
   assert.match(html, /<details class="p30-fold"><summary>\$\{esc\(tr\("bty\.h"\)\)\}<\/summary>/);
   assert.match(html, /class="rb-nextlink"/);
 });
 
 test("the page's undo list is called `history`, so address changes go through window.history (2 Dec: Find in Library threw)", () => {
-  assert.match(html, /\blet reels = \[\][^\n]*\bhistory = \[\]/, "the global undo list is still named history: if renamed, this guard can go");
+  assert.match(html, /\blet reel = null[^\n]*\bhistory = \[\]/, "the global undo list is still named history: if renamed, this guard can go");
   const bare = html.split("\n").filter((l) => /(^|[^.\w])history\.(replaceState|pushState|back|forward|go)\(/.test(l));
   assert.deepEqual(bare, [], "use window.history: the bare name is the editor's undo list");
 });

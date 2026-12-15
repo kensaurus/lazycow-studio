@@ -126,6 +126,10 @@ One reel: its features and every post of it, with readings.
   `{ "metric": "views", "value": 812, "median": 300, "ratio": 2.7, "sentence": "2.7x the median views on YouTube (3 measured posts there)" }`.
 - `canCollect` is false for networks that need numbers by hand or a CSV: show the entry form for those.
 - Reel-level `weekday` and `hour` are `unknown`, because the time belongs to each post.
+- `choices` puts the result beside the recipe: one row per choice the reel was made with (look, style, recipe, length,
+  cut, mood), `{ "feature": "look", "level": "film", "label": "film look", "reels": 6, "ratio": 1.2 }`. `ratio` is the
+  median result of the **other** reels made with that choice, as a multiple of a typical post (`null` with none
+  measured). It says what happened, not why: a reel mixes all its choices, so use `/api/perf/summary` for what is proven.
 
 ## `GET /api/perf/summary[?network=<net>]`
 
@@ -137,12 +141,15 @@ What worked and what did not. Leave out `network` to pool all networks; with it,
   "headline": "Not enough data yet: 4 of 15 measured posts. Read these as early hints, not findings.",
   "worked": [ "Effect", "..." ],
   "didnt":  [ "Effect", "..." ],
+  "hints":  [ "Effect", "..." ],
   "features": { "look": [ "Effect", "..." ], "recipe": [ "..." ] },
   "sentences": [ "<headline>", "<worked sentences>", "<didn't sentences>" ],
   "method": "Each post's reading nearest 72 h old is compared with its network's median ..." }
 ```
 
-- `worked` holds up to 6 effects with pBetter ≥ 0.75 and at least 2 posts. `didnt` holds up to 6 with pBetter ≤ 0.25.
+- `worked` holds up to 6 effects with pBetter ≥ 0.9 (`learn.STEER_SURE`, the bar steering acts on) and at least 2 posts.
+  `didnt` holds up to 6 with pBetter ≤ 0.1. `hints` holds up to 6 that lean one way without reaching either bar (≥ 0.75 or
+  ≤ 0.25): show them apart, and never as findings.
 - Each list in `features` is sorted by `mult`, highest first.
 - `sentences` is ready to show as-is.
 - With no measured posts, `headline` says so and `worked`, `didnt` and `features` are empty.
@@ -155,11 +162,13 @@ What worked and what did not. Leave out `network` to pool all networks; with it,
 Per network, over posts that went out in the last `days`: `out`, `measured`, `views`, `reactions`, `zero`, `best`
 and `verdict` (`working`, `some`, `few`, `none` or `unmeasured`). `oldestH` is the age in hours of the oldest
 measured post and `since` its time. `stalled` is true when the verdict is `none`, at least 3 posts are measured and
-the oldest is at least 48 h out: the network is not showing the posts, and Results says so first.
+the oldest is at least 48 h out: the network is not showing the posts, and Results says so first. `flat` is there when every
+measured post of a network without view counts reads the same one reaction, which is the account's own (a Pin saved to its
+own board): `own` of them are taken out of `reactions` and the counts.
 
 ## `GET /api/perf/insights`
 
-The numbers behind Results › What the numbers say. It returns numbers only; the page writes the sentences. Each part
+The numbers behind Learn › What the numbers say. It returns numbers only; the page writes the sentences. Each part
 is left out when there is too little to say:
 
 - **`youtube`** covers the studio's public Shorts at least a day old, when there are at least 4:
@@ -177,7 +186,12 @@ is left out when there is too little to say:
   each at least a day old: `n` and `median` (other uploads), `studio` and `studioN`, `ratio`, `p` (Mann-Whitney rank
   test, two-sided), `sure` (p under 0.05 with 5 on each side), `seconds` and `kept` (median length and % kept for
   each side) and `top` (the best 3 other uploads). Results shows it as a finding only when `sure` and `ratio` ≥ 1.5;
-  Make reels leans its Mixed cut to one take and the site walk when `sure` and `ratio` ≥ 2.
+  Make reels leans its Mixed cut to one take and the site walk when `sure`, `ratio` ≥ 2 and the other uploads are not
+  time-lapses. `kinds` splits the other uploads by what their titles say they are, most first (`kind`: `timelapse` or
+  `other`, `n`, `median`, and `engaged`, `engagedN`, `kept` where YouTube Analytics has them); `kind` is the one that makes
+  up at least 60 % of them, else `mixed`. With one kind named, every other number here is about that kind only; `all` counts
+  every other upload.
+- **`outsideTypes`**: the same split over 90 days, for the By type table.
 - **`trend`**: the main network's results (each post against its network's typical result) in order of posting:
   `n`, `rho` (Spearman), `low` and `high` (its 90 % range), `verdict` (`up`, `down` or `flat`: the range must leave
   0), `since`, and `first` and `last` (median of the first and last ten). Needs 10 measured posts.
@@ -197,6 +211,12 @@ is left out when there is too little to say:
 `{ "id": "<YouTube video id>", "done": true }` records that the owner set this Short's Related video in YouTube
 Studio; `done: false` clears the record. Returns `{ id, done, count }`. YouTube's Data API can neither set nor read a
 Related video (`videos.update` writes only snippet and status fields, read 2026-11-18).
+
+## `GET /api/perf/table[?days=90]`
+
+Every post that went out in the last `days`, newest first, with its latest numbers; `best` marks the top post of each
+network. `times` is the post's result as a multiple of a typical post on its network, read near the same age (the same
+number as `vsMedian.ratio` above); `null` while a post is under 20 h old or its network shows posts to no one.
 
 ## `GET /api/perf/suggest[?network=&n=3&explore=0.3&seed=]`
 

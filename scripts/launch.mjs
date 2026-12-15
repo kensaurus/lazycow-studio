@@ -1,7 +1,7 @@
 /**
  * FILE: scripts/launch.mjs
  * PURPOSE: Start the studio in the background if it is not running yet, and return at once. Used at sign-in
- *          (Posting › Runs by itself › Start with Windows, scripts/autostart.mjs) and by `npm run app`.
+ *          (Post › Schedule › Runs by itself › Start with Windows, scripts/autostart.mjs) and by `npm run app`.
  * OVERVIEW: Asks /api/health first, so a second start does nothing. The server runs detached with its output
  *           appended to server.log in the studio's home folder (STUDIO_HOME, else ~/.lazycow), through a file
  *           handle it shares, so the in-app restart can keep writing there (the same way server/review.mjs

@@ -19,7 +19,6 @@ from studio.config import DATA, ROOT
 PRESETS = ROOT / "shared" / "genre-presets.json"
 GENRE_FILE = DATA / "theme-genres.json"
 CUTS = ("short", "long", "walk", "take")  # service.CUTS
-MAKE_KEYS = ("cut", "music", "look", "recipe", "kicker")
 
 
 def presets() -> list[dict]:

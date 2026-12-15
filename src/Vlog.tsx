@@ -929,7 +929,7 @@ export const Vlog: React.FC<VlogProps> = ({ shots, chapters, title, subtitle, ti
         ) : null;
       })}
       <Sequence from={total - outroFrames} durationInFrames={outroFrames}>
-        {series && next ? <NextCard next={next} route={route} frames={outroFrames} /> : <Outro text={outro} look={look} />}
+        {series && next ? <NextCard next={next} route={route} /> : <Outro text={outro} look={look} />}
       </Sequence>
     </AbsoluteFill>
   );

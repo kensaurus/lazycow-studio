@@ -164,7 +164,7 @@ test("simple mode never links to Workflow, a tool it hides: every #/workflow lin
   const links = [...script.matchAll(/href="#\/workflow[^"]*"/g)].map((m) => m.index);
   assert.ok(links.length >= 3, `${links.length} links found`);
   // The workflow page's own renderer may link to itself; everywhere else the link sits in a ftShown("workflow") guard
-  // on the same line (Reels' loop strip, Use what worked, AI blocks on Keys & AI).
+  // on the same line (Reels' loop strip, Use what worked, AI blocks on General & AI).
   for (const at of links) {
     const line = script.slice(script.lastIndexOf("\n", at) + 1, script.indexOf("\n", at));
     const before = script.slice(Math.max(0, at - 400), at);

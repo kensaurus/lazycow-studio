@@ -12,7 +12,7 @@ The render uses no AI and posts nothing. You get a file to upload yourself.
 
 ## Make one
 
-- **In the studio:** Reels › **Product videos** (`#/product`). Paste the kit's link, or the path of a kit folder. Look through the screens; drag the before/after slider on a screen to compare. Pick a preset, press **Render**, then download the file.
+- **In the studio:** Make › **Product videos** (`#/product`). Paste the kit's link, or the path of a kit folder. Look through the screens; drag the before/after slider on a screen to compare. Pick a preset, press **Render**, then download the file.
 - **From an agent (MCP):** `make_product_video({ kitUrl, preset, name? })` returns a video id such as `pv-quiet-notes-1-4-0--appstore-iphone`.
   - Follow it with `job_status`. When it is done, the result holds the file's path and its link.
   - `ai_estimate` (tools `["review"]`) and `ai_review` take the same id. They let the studio's AI reviewer watch the result, priced first and inside your AI limits. This is optional.
@@ -136,7 +136,7 @@ Each render's encoding is set in four layers. A layer changes only the fields it
 ### The sound
 
 - **`dither`** (the default) is a quiet bed, not digital silence. Silence encodes to about 2 kbps whatever the encoder is told, and Apple lists 256 kbps AAC. So the studio lays one-step TPDF dither (about -90 dBFS, below hearing), with the encoder's intensity and mid/side stereo off. The track measures about 253 kbps.
-- **`music`** mixes a track from the audio library (Reels › Audio, by its file name) over that bed, at `volume` (0-1, default 0.5), with a 0.4 s fade in and a 1.5 s fade out. The bed keeps the bit rate up through the track's quiet moments.
+- **`music`** mixes a track from the audio library (Make › Audio, by its file name) over that bed, at `volume` (0-1, default 0.5), with a 0.4 s fade in and a 1.5 s fade out. The bed keeps the bit rate up through the track's quiet moments.
   - A track whose licence is not CC0 or public domain gets a warning: make sure you may use it in a store listing.
   - A kit can name a library track but cannot send one. A named track that is not in the library falls back to the quiet bed, with a warning.
 

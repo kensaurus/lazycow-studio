@@ -81,4 +81,5 @@ export function createClient(opts = {}) {
   };
 }
 
+/** @alias the same function, for `import createClient from "lazycow"` */
 export default createClient;

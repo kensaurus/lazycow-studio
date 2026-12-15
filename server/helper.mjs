@@ -880,7 +880,7 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have within ${HEADLINE_DAYS} days${themeGap ? ` and a theme it did not have within ${themeGap} days` : ""}${yt ? ` and a title it did not have within ${YT_GATE.titleDays} days` : ""}` }); continue; }
       plan.push({ slug: pick.slug, network: net, at, day, headline: String(pick.headline || "").trim(),
         ...(test ? { test, usual: hours.usual, why: `test hour: ${hm} instead of the usual ${hours.usual}, so Results can compare hours` }
-          : hours?.learned && hm === hours.usual ? { why: `${hm}: your posts at ${hours.learned} did better (Results › best time)` } : {}) });
+          : hours?.learned && hm === hours.usual ? { why: `${hm}: your posts at ${hours.learned} did better (Learn › best time)` } : {}) });
       booked[net]++;
       used[net].add(pick.slug);
       days_[net].set(day, String(pick.headline || "").trim());
@@ -2325,7 +2325,7 @@ async function readPinterest(page, items, account = "") {
     if (!id && it.hint) id = pinByTitle(await profilePins(), it.hint);
     // Still no pin: the helper cannot look, which says nothing about whether it is out. "unreadable", not "missing":
     // 25-26 Nov two pins turned red 6 hours after their time only because the log had no link.
-    if (!id) { out.push({ ...it, state: "unreadable", message: "Pinterest: the posting log has no pin link for this post and no pin on the account's page has its title, so it cannot be checked. Add the pin's address (Posting › the post › It's out) so it can be read." }); continue; }
+    if (!id) { out.push({ ...it, state: "unreadable", message: "Pinterest: the posting log has no pin link for this post and no pin on the account's page has its title, so it cannot be checked. Add the pin's address (Post › the post › It's out) so it can be read." }); continue; }
     try {
       const url = `https://www.pinterest.com/pin/${id}/`;
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });

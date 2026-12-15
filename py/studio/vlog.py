@@ -39,7 +39,6 @@ from studio.config import DATA, ROOT, ffmpeg_bin
 
 SIZE = (1920, 1080)
 FPS = 30
-FADE_SEC = 12 / FPS          # src/Vlog.tsx VLOG_FADE: each dissolve overlaps two shots
 PHOTO_SEC = 3.4
 VIDEO_MIN, VIDEO_MAX = 2.8, 12.0  # a moving shot may run long: it carries the trip's own sound
 CLEAR_MIN = 0.05             # a picture "clearly shows" one of CONCEPTS when its best match beats its average by this
@@ -307,7 +306,6 @@ ROAD = {"Game drives", "The coast", "Old town streets", "Markets", "Food", "Camp
         "Us"}  # the journey itself: vehicles, camps, towns, people (a wide view of the plains usually has animals in it)
 MORE_THUMB = {"fieldguide": "A Field Guide", "monochrome": "In Black and White", "slow": "Slow Safari", "roadmovie": "The Road"}
 LOOK_ALIAS = {"calm": "documentary", "lively": "energetic", "photos": "journal"}  # the planner's first three names
-STYLES = LOOKS
 REEL_LOOKS = ["energetic", "cinematic", "documentary", "retro", "journal"]  # a showreel: one video in each
 
 
@@ -1975,7 +1973,7 @@ def music_beds(slug: str, seconds: float, moods: list[str] | None = None) -> Pat
     each = min(180, math.ceil(seconds / parts) + 6)
     files: list[Path] = []
     credits: list[dict] = []
-    try:  # the project's music block (Settings › AI; the registry's default without one), priced by the price chain
+    try:  # the project's music block (Settings › General & AI; the registry's default without one), priced by the price chain
         item = ai.music_item(each)
     except ai.AiError as exc:  # switched off, or no price known: free music fills in
         print(f"music: {exc}", flush=True)
@@ -2895,7 +2893,7 @@ def build(n: int, music: bool = True, workers: int = 6) -> dict:
         {"id": "captions", "level": "ok" if captions.get("checked") else "warn",
          "found": (f"{captions['checked']} labels and titles checked against their frames: {captions['dropped']} dropped, {captions['fixed']} titles fixed"
                    if captions.get("checked") else f"captions not checked ({captions.get('error') or 'nothing to check'})"),
-         "fix": "" if captions.get("checked") else "Add an AI key in Settings › Keys & AI (or raise its limit) and build again."},
+         "fix": "" if captions.get("checked") else "Add an AI key in Settings › General & AI (or raise its limit) and build again."},
         {"id": "wind", "level": "ok", "found": f"{len(cleaned)} clips cleaned: {quiet} windy with nobody speaking turned down, {windy_speech} windy under speech cleaned", "fix": ""},
         {"id": "music-source", "level": "ok" if bed else ("bad" if wants_music else "ok"), "found": (bed_info or {}).get("creator") or "no music", "fix": ""},
     ])

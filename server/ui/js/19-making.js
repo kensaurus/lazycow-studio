@@ -3,7 +3,7 @@
    2 Review: where a reel would land if approved, by the Plan posts rules (cLandsHtml). Read only: it books nothing.
    3 Editor: the Issues lane under the ruler, from ONE list (edIssues) that the rules chip and Properties read too.
    4 Words: how worn each headline is (cWearData; drawn by wHeadlinesHtml). 5 Versions: the shot diff (cVerDiffHtml). 6 Hover-scrub on reel
-   cards (cScrub*, beside the quick player). 7 Results › Activity log: the job swimlane, with the other project's jobs
+   cards (cScrub*, beside the quick player). 7 Today › Activity log: the job swimlane, with the other project's jobs
    hidden by default (cSwim*). */
 
 /* 1. Being made. The stages are the ones the renderer prints (py/studio/reels.py, STAGE n/7): best moments, the three
@@ -330,7 +330,7 @@ function cVerDiffHtml(x) {
     <p class="meta c-vd-key"><i class="k-clip"></i>${esc(tr("c_vd.kclip"))} <i class="k-time"></i>${esc(tr("c_vd.ktime"))} <i class="k-words"></i>${esc(tr("c_vd.kwords"))}</p></div>`;
 }
 
-/* 7. Results › Activity log: every finished job of the last 24 hours (or 7 days) as bars on one lane per kind of job,
+/* 7. Today › Activity log: every finished job of the last 24 hours (or 7 days) as bars on one lane per kind of job,
    coloured by how it ended. A bar opens that job: when, how long, its last line, and a reel render's own log lines.
    The other project's due-post runs (they go out from this studio every five minutes) are hidden by default. */
 const cSwim = { days: lsGet("lc.c.swimDays", "1") === "7" ? 7 : 1, data: {}, at: {}, loading: false, pick: null, cur: -1, lines: {}, bars: [] };

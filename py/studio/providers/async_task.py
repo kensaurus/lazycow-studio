@@ -34,7 +34,6 @@ from pathlib import Path
 from studio.providers.base import SUBMIT_TIMEOUT, Ctx, backoff, body_error, dig, fill, first_url, kind_for_code, with_kind
 from studio.providers.http import AiError, _json, multipart, send
 
-UPLOAD_KINDS = ("multipart", "data_uri", "base64", "json_base64", "presigned")
 
 
 def _answer(ctx: Ctx, status: int, headers: dict, raw: bytes, spec: dict) -> dict:
@@ -100,7 +99,7 @@ def run(ctx: Ctx, model_id: str, model: dict, payload: dict, deadline: float) ->
     """Submit, wait, return {"output": the result (a URL or a list), "cost": what the provider says it charged
     (in USD) or None, "headers": what the result's download needs (the key, when outputAuth), "raw": the last answer}."""
     if not ctx.key:
-        raise AiError(f"Add your {ctx.name} key in Settings › AI.", "no_key", 400)
+        raise AiError(f"Add your {ctx.name} key in Settings › General & AI.", "no_key", 400)
     t = {**(ctx.provider.get("task") or {}), **(model.get("task") or {})}
     sub = t.get("submit") or {}
     values = {"model": model_id, "input": payload, **(model.get("values") or {})}

@@ -470,7 +470,7 @@ def auth_url(port: int | str | None = None, hint: str | None = None, account: st
         acct = tools  # a Brand Account cannot hold Search Console or the Business Profile: ask the person's own account
     c = client()
     if not c:
-        raise RuntimeError("No Google app yet: open Settings › Keys & AI › YouTube and add the app file from your own Google Cloud project.")
+        raise RuntimeError("No Google app yet: open Settings › General & AI › YouTube and add the app file from your own Google Cloud project.")
     verifier = secrets.token_urlsafe(64)[:96]
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(24)

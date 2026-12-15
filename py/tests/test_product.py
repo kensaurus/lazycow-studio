@@ -108,10 +108,8 @@ def test_the_device_comes_from_the_shape_when_not_given():
 
 # ---------- names and ids ----------
 
-def test_video_ids_round_trip_and_refuse_anything_else():
-    vid = product.video_id("quiet-notes-1-4-0", "appstore-iphone")
-    assert vid == "pv-quiet-notes-1-4-0--appstore-iphone"
-    assert product.parse_video_id(vid) == ("quiet-notes-1-4-0", "appstore-iphone")
+def test_video_ids_are_read_and_anything_else_is_refused():
+    assert product.parse_video_id("pv-quiet-notes-1-4-0--appstore-iphone") == ("quiet-notes-1-4-0", "appstore-iphone")
     for bad in ("pv-x--nope", "pv--x--social-1x1", "pv-a--b--social-1x1", "fire-1107", "pv-A--social-1x1", "", None):
         assert product.parse_video_id(bad) is None, bad
     with pytest.raises(product.KitError):
@@ -319,6 +317,10 @@ def test_check_spec_says_what_breaks_the_preset():
         product.check_spec("tiktok-8k", 10, 30, 1, 1)
 
 
+def _errors(*a) -> list[str]:
+    return product.verify_report(*a)["errors"]
+
+
 def _probe(**over):
     v = {"codec_type": "video", "codec_name": "h264", "profile": "High", "level": 40, "pix_fmt": "yuv420p", "width": 886, "height": 1920,
          "avg_frame_rate": "30/1", "duration": "24.000"}
@@ -330,21 +332,21 @@ def _probe(**over):
 
 
 def test_the_rendered_file_is_checked_against_the_preset():
-    assert product.verify_file("appstore-iphone", _probe(), 30 * 1024 * 1024) == []
-    bad = product.verify_file("appstore-iphone", _probe(v={"level": 51, "pix_fmt": "yuv444p", "avg_frame_rate": "60/1", "profile": "High 4:4:4 Predictive"},
+    assert _errors("appstore-iphone", _probe(), 30 * 1024 * 1024) == []
+    bad = _errors("appstore-iphone", _probe(v={"level": 51, "pix_fmt": "yuv444p", "avg_frame_rate": "60/1", "profile": "High 4:4:4 Predictive"},
                                                      a={"channels": 1}), 600 * 1024 * 1024)
     text = " | ".join(bad)
     for words in ("level must be 4.0", "yuv420p", "30 fps", "High or lower", "stereo AAC", "at most 500 MB"):
         assert words in text, words
-    assert "stereo sound track" in " ".join(product.verify_file("appstore-iphone", _probe(no_audio=True), 1))
+    assert "stereo sound track" in " ".join(_errors("appstore-iphone", _probe(no_audio=True), 1))
 
 
 def test_a_silent_track_below_apples_256_kbps_is_refused():
     # Digital silence: ffmpeg's aac wrote 2275 bit/s for -b:a 256k (27 Nov 2026), which Apple's 256 kbps AAC does not allow.
     for rate in ("2275", "0", None):
-        problems = product.verify_file("appstore-iphone", _probe(a={"bit_rate": rate}), 1)
+        problems = _errors("appstore-iphone", _probe(a={"bit_rate": rate}), 1)
         assert any("256 kbps AAC" in p for p in problems), rate
-    assert product.verify_file("appstore-iphone", _probe(a={"bit_rate": "240000"}), 1) == []  # inside the encoder's own rate control
+    assert _errors("appstore-iphone", _probe(a={"bit_rate": "240000"}), 1) == []  # inside the encoder's own rate control
 
 
 def test_the_encoder_is_told_the_presets_spec():
@@ -497,7 +499,6 @@ def test_the_reviewer_is_priced_inside_the_ai_limits(home, monkeypatch):
     proj = product.review_project(pl)
     assert proj["shots"][0]["role"] == "title card" and proj["shots"][-1]["role"] == "end card"
     assert abs(sum(s["sec"] for s in proj["shots"]) - pl["seconds"]) < 3  # the scenes overlap, so a little longer than the video
-    assert product.is_product("pv-demo--social-9x16") and not product.is_product("pv-other--social-9x16")
     shutil.rmtree(home)
 
 

@@ -49,8 +49,8 @@ flowchart LR
 
 | Piece | File | What it does |
 |:--|:--|:--|
-| Web page | `server/editor.html` (shell), `server/ui/css/*.css`, `server/ui/js/*.js`, `server/ui.mjs` | The whole interface: Home, Footage, Reels, Posting, Results and Settings, More tools, the reel editor, English and Japanese. Vanilla JS. The shell holds the head and header markup and one `<!--ui:…-->` line per part; `server/ui.mjs` joins the parts, in name order, into one `<style>` and one `<script>` on every load, so all parts share one script scope (a function in one part may call one in another) and a page reload shows a change. One file per page or tool: `js/10-results.js` is Results, `js/17-footage.js` is Footage, `js/01-i18n.js` holds the English and Japanese labels, `js/02-nav-tools.js` the `FEATURES` registry (simple or full, More tools). `test/ui-parts.test.mjs` checks every part is included once. |
-| Node server | `server/review.mjs`, `server/health.mjs`, `server/trust.mjs` | Serves the page and the HTTP API (`docs/openapi.yaml`). Runs one render queue and pushes progress over `/api/events` (server-sent events). Accepts only loopback requests and only POSTs from its own page. |
+| Web page | `server/editor.html` (shell), `server/ui/css/*.css`, `server/ui/js/*.js`, `server/ui.mjs` | The whole interface: the four places (Today, Make, Post, Learn), Settings, More tools, the reel editor, English and Japanese. Vanilla JS. The shell holds the head and header markup and one `<!--ui:…-->` line per part; `server/ui.mjs` joins the parts, in name order, into one `<style>` and one `<script>` on every load, so all parts share one script scope (a function in one part may call one in another) and a page reload shows a change. One file per page or tool: `js/10-results.js` is Results, `js/17-footage.js` is Footage, `js/01-i18n.js` holds the English and Japanese labels, `js/02-nav-tools.js` the `FEATURES` registry (simple or full, More tools). `test/ui-parts.test.mjs` checks every part is included once. |
+| Node server | `server/review.mjs`, `server/py.mjs`, `server/health.mjs`, `server/trust.mjs` | Serves the page and the HTTP API (`docs/openapi.yaml`). Runs one render queue and pushes progress over `/api/events` (server-sent events). Accepts only loopback requests and only POSTs from its own page. `py.mjs` runs one short Python process per question and turns its answer, refusal, crash or timeout into one result. |
 | Runs by itself | `server/autoplan.mjs`, `server/swap.mjs`, `py/studio/live.py`, `scripts/autostart.mjs` | Books the next days' posts, checks they went out, sends late posts, and swaps older bookings for the newest approved render (`/api/autopost`, `/api/posts/autoreplace`). Every 5 minutes the server also sends due studio-sent posts (Bluesky, queued) for every other project (`tickOtherPosts`). |
 | Python helper | `py/studio/service.py` | Keeps the CLIP model loaded, so searching, assembling and the overview are instant. It talks JSON lines on stdin and stdout. |
 | Python jobs | `py/studio/__main__.py` and modules | Each render, upload, post, research call or AI call runs as its own process with its own log, so one failure cannot take down the server. |
@@ -92,7 +92,7 @@ Step by step, with the code that does it:
 | Catalog | `py/studio/ingest.py`, `sources.py` | Walks every footage folder, records each file in `catalog.sqlite`, makes 720p proxies, reads GPS and capture time. Finished edits and the studio's own renders are kept out (`is_output`). `sources watch` repeats this every `STUDIO_WATCH_MINUTES` (30). |
 | Tag | `py/studio/library.py`, `aesthetic.py` | Three keyframes per clip go through OpenCLIP: one embedding per clip, zero-shot tags from a word list (scene, subject, time of day, season), a "person" and a "filler" score. YuNet counts faces. The LAION head scores how good a frame looks (1-10). |
 | Pick clips | `py/studio/assemble.py`, `pick.py` | A theme is a headline, two or three lines and the kind of shot each needs. Each slot is one plain-word CLIP text search over the library, ranked with small nudges (recent, season, aesthetic, already used), filtered (no people unless allowed, no filler, no vetoed clips, photos at most 30 %), then one of the best four is drawn with a seeded random number. `pick.py` finds the best 1-2 s of each clip by sharpness and motion. The project stores the seed and a trace of every candidate and score. |
-| Words | `py/studio/wording.py`, `guard.py`, `shared/guard.mjs` | Every on-screen line comes from the word bank: approved copy only. `draw()` takes the least-used lines that fit the shots. The fact guard refuses banned claims and prices. |
+| Words | `py/studio/wording.py`, `guard.py` | Every on-screen line comes from the word bank: approved copy only. `draw()` takes the least-used lines that fit the shots. The fact guard refuses banned claims and prices. |
 | Render | `py/studio/reels.py`, `shot.py`, `sound.py`, `remotion.py`, `src/Story.tsx` | `check_reel` enforces the rules (shot lengths, 0.5 s grid, hook in the first 0.5 s, location and source gates). ffmpeg grades and crops each shot (following a face or the sharpest area), Remotion draws the words, `sound.py` places CC0 music, whooshes and hits, ducks the music under clip sound and normalises to −14 LUFS. One master per size, plus a network folder per channel. Seven stages, reported as `STAGE n/7`. |
 | Review | `server/editor.html`, `py/studio/review_actions.py` | A person watches, edits and presses Approve. A reel with faces cannot be approved without Consent OK or Blur faces. |
 | Book and post | `server/autoplan.mjs`, `py/studio/posting.py`, `publish.py`, `connectors/`, `youtube.py`, `server/helper.mjs` | One post a day per network. YouTube, Facebook and Bluesky through their APIs; X, TikTok, Google Maps, LINE and LinkedIn through the site's own scheduler in your Chrome; Instagram by hand from the approved folder. Every route refuses a reel that is not approved. |
@@ -118,7 +118,7 @@ sequenceDiagram
   P->>UI: watch, edit, Approve
   UI->>N: POST /api/approve
   N->>J: copy packages to Drive ready/
-  P->>UI: Posting › Plan posts
+  P->>UI: Post › Plan posts
   UI->>N: POST /api/publish (Facebook, Bluesky) and /api/helper/* (Chrome sites)
   N-->>UI: posting log (/api/posts)
   Note over N,J: Bluesky rows are "queued": the server runs publish --due when their time comes
@@ -133,7 +133,7 @@ sequenceDiagram
   participant UI as editor.html
   participant N as review.mjs
   participant J as job (Python)
-  P->>UI: Posting › Versions › Re-cut these N
+  P->>UI: Post › Versions › Re-cut these N
   UI->>N: POST /api/versions/recut
   N->>J: versions recut (one reel at a time)
   J-->>N: candidate v<n>: 9:16 render, quality check, AI review
@@ -184,7 +184,7 @@ A theme is a list of slots. Each slot is a plain-word description of a shot ("an
 2. Drops files not shot at the project's home place, files with faces or a high person score (unless the theme allows faces), filler, vetoed files, and files from another camera when the theme names one (`device`).
 3. Ranks by match. Then come small nudges, none of which can beat a clearly better match: −0.06 for each reel already using the file, up to ±0.02 for picture quality, +0.02 for recent footage, +0.04 for the theme's season or tag.
 4. Skips a file already in this reel, a photo once photos would pass 30 % of the slots, a video shorter than the shot plus 0.8 s, and a near-duplicate of a picked file (CLIP cosine over 0.93).
-5. Draws one of the best four with a seeded random number, weighted by exp((score − best) / 0.03). The seed, every candidate and every score are kept in the project's `trace` (Results › Log).
+5. Draws one of the best four with a seeded random number, weighted by exp((score − best) / 0.03). The seed, every candidate and every score are kept in the project's `trace` (Today › Activity log).
 
 Then shot lengths are fitted to the music. `sound.fit_cuts()` finds the beats with librosa and gives each shot 1-3 s that lands on a beat, on the 0.5 s grid. A shot is capped at 4 s, at 2 s for a photo, and at the clip's length minus 0.6 s. If the reel is under 8 s, `_reach_min_length()` lengthens shots. The words are drawn from the approved bank to suit the picked shots' tags (`wording.draw`). If the headline does not suit the first shot, a better-suited shot moves to the front (`_open_on_hook`).
 
@@ -257,28 +257,28 @@ Every model the code loads or calls. "Local" means it runs on your processor; no
 | Scene cuts | PySceneDetect | `py/studio/shots.py` | Signal processing. |
 | What worked, predictions | Bayesian additive model with Thompson sampling | `py/studio/learn.py`, `predict.py` | numpy, closed form. Steers only when switched on. |
 
-The studio's **Results › Log** page lists the local models too (`LOCAL_MODELS` in `py/studio/activity.py`).
+The studio's **Today › Activity log** page lists the local models too (`LOCAL_MODELS` in `py/studio/activity.py`).
 
 ### Cloud (only with your key; priced first, inside your limits)
 
 | Task | Provider and model | Code | Key in `.env` | Change the model |
 |:--|:--|:--|:--|:--|
-| AI reviewer: watches the rendered reel (video and sound) and suggests fixes; judges a new version; gives the hook and look scores | OpenRouter, `google/gemini-3.8-flash` | `py/studio/ai.py` (`REVIEW_MODEL`, `review`) | `OPENROUTER_API_KEY_PARKED` (what **Settings › Keys & AI** saves), else `OPENROUTER_API_KEY` | `STUDIO_AI_REVIEW_MODEL` (another OpenRouter model that accepts video), or `STUDIO_LLM_VISION_MODEL` on [your own server](#use-your-own-llm): it then reviews still frames for free, and the result is marked partial |
+| AI reviewer: watches the rendered reel (video and sound) and suggests fixes; judges a new version; gives the hook and look scores | OpenRouter, `google/gemini-3.8-flash` | `py/studio/ai.py` (`REVIEW_MODEL`, `review`) | `OPENROUTER_API_KEY_PARKED` (what **Settings › General & AI** saves), else `OPENROUTER_API_KEY` | `STUDIO_AI_REVIEW_MODEL` (another OpenRouter model that accepts video), or `STUDIO_LLM_VISION_MODEL` on [your own server](#use-your-own-llm): it then reviews still frames for free, and the result is marked partial |
 | Long videos: chapter and video titles from pictures, a check of map labels and captions, place names read from signs | OpenRouter, `google/gemini-3.8-flash` | `py/studio/ai.py` (`vision_json`), `vlog.py` | same as the reviewer | `REVIEW_MODEL`, or `STUDIO_LLM_VISION_MODEL` on [your own server](#use-your-own-llm) |
 | Suggested new lines for the word bank (saved as "suggested"; a person approves each) | OpenRouter, `google/gemini-3.8-flash` | `py/studio/wording.py` (`suggest_lines`), `research.py` (`_llm`) | `OPENROUTER_API_KEY`, else the reviewer key | `openrouter.edlModel` in `shared/spec.json` (update `usdPerMInput` and `usdPerMOutput` with it), or `STUDIO_LLM_MODEL` on [your own server](#use-your-own-llm) |
 | Post angles in **Ideas** (research) | OpenRouter, same model | `py/studio/research.py` (`_llm_angles`) | same | same |
 | Older paid tagging and tag check (command line only, off by default) | OpenRouter, `openrouter.tagModel` (`google/gemini-3.8-flash`) | `py/studio/tag.py`, `tagcheck.py` | `OPENROUTER_API_KEY`, or the reviewer key with `STUDIO_PAID_TAGGING=on` | `openrouter.tagModel` in `shared/spec.json` |
-| Sharpen and upscale | fal.ai, `topaz/upscale/video/precision` (was `fal-ai/topaz/upscale/video`, which fal's catalogue no longer lists) | `py/studio/ai.py` | `FAL_KEY` | per project in **Settings › AI** (`POST /api/ai/select`): Replicate `topazlabs/video-upscale`, kie.ai `topaz/video-upscale`, fal SeedVR2 |
-| Slow motion | fal.ai, `fal-ai/rife/video` | `py/studio/ai.py` | `FAL_KEY` | Settings › AI: fal FILM |
-| Living photo (a slow camera move on a still; labelled as AI) | fal.ai, `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` | `py/studio/ai.py` | `FAL_KEY` | Settings › AI: Kling 2.6 on Replicate or kie.ai |
-| Sound for silent shots | fal.ai, `fal-ai/mmaudio-v2` | `py/studio/ai.py` | `FAL_KEY` | Settings › AI: ElevenLabs sound effects v3, Stable Audio 2.5 (both from a description of the shot) |
-| Headline behind the subject (cut-out of the opening shot) | fal.ai, `fal-ai/birefnet/v2/video` | `py/studio/ai.py` | `FAL_KEY` | Settings › AI: Bria on Replicate |
-| Music for one reel; music bed of a long video | fal.ai, `fal-ai/stable-audio-25/text-to-audio` | `py/studio/ai.py`, `vlog.py` (`music_beds`) | `FAL_KEY` | Settings › AI: Stable Audio 2.5 direct from Stability or on Replicate (kie.ai's Suno only knowingly: unofficial). The credit line follows the choice. Without the music provider's key, long videos use free CC0 tracks. |
-| Japanese voice reading the approved words (labelled as AI) | fal.ai, `fal-ai/minimax/speech-02-hd` | `py/studio/ai.py` | `FAL_KEY` | Settings › AI: ElevenLabs `eleven_v3`, `eleven_multilingual_v2`, `eleven_flash_v2_5` with a voice from its list (`ELEVENLABS_API_KEY`); MiniMax Speech 2.8 Turbo on Replicate; ElevenLabs through kie.ai |
+| Sharpen and upscale | fal.ai, `topaz/upscale/video/precision` (was `fal-ai/topaz/upscale/video`, which fal's catalogue no longer lists) | `py/studio/ai.py` | `FAL_KEY` | per project in **Settings › General & AI** (`POST /api/ai/select`): Replicate `topazlabs/video-upscale`, kie.ai `topaz/video-upscale`, fal SeedVR2 |
+| Slow motion | fal.ai, `fal-ai/rife/video` | `py/studio/ai.py` | `FAL_KEY` | Settings › General & AI: fal FILM |
+| Living photo (a slow camera move on a still; labelled as AI) | fal.ai, `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` | `py/studio/ai.py` | `FAL_KEY` | Settings › General & AI: Kling 2.6 on Replicate or kie.ai |
+| Sound for silent shots | fal.ai, `fal-ai/mmaudio-v2` | `py/studio/ai.py` | `FAL_KEY` | Settings › General & AI: ElevenLabs sound effects v3, Stable Audio 2.5 (both from a description of the shot) |
+| Headline behind the subject (cut-out of the opening shot) | fal.ai, `fal-ai/birefnet/v2/video` | `py/studio/ai.py` | `FAL_KEY` | Settings › General & AI: Bria on Replicate |
+| Music for one reel; music bed of a long video | fal.ai, `fal-ai/stable-audio-25/text-to-audio` | `py/studio/ai.py`, `vlog.py` (`music_beds`) | `FAL_KEY` | Settings › General & AI: Stable Audio 2.5 direct from Stability or on Replicate (kie.ai's Suno only knowingly: unofficial). The credit line follows the choice. Without the music provider's key, long videos use free CC0 tracks. |
+| Japanese voice reading the approved words (labelled as AI) | fal.ai, `fal-ai/minimax/speech-02-hd` | `py/studio/ai.py` | `FAL_KEY` | Settings › General & AI: ElevenLabs `eleven_v3`, `eleven_multilingual_v2`, `eleven_flash_v2_5` with a voice from its list (`ELEVENLABS_API_KEY`); MiniMax Speech 2.8 Turbo on Replicate; ElevenLabs through kie.ai |
 | Gap fill (experimental, command line only, a dry run unless `--confirm`) | OpenRouter, `bytedance/seedance-2.0` | `py/studio/extras.py` (`gap_fill`) | `OPENROUTER_API_KEY` | in code |
 
 Every paid model above is an entry in `shared/ai-providers.json` (`py/studio/providers/registry.py`), not code. A project picks
-per job in **Settings › AI**, saved in `<data>/workflow.json`; without one, the defaults in this table. Keys: `FAL_KEY`,
+per job in **Settings › General & AI**, saved in `<data>/workflow.json`; without one, the defaults in this table. Keys: `FAL_KEY`,
 `ELEVENLABS_API_KEY`, `STABILITY_API_KEY`, `REPLICATE_API_TOKEN`, `KIE_API_KEY`. Prices, the four protocols and the rules
 (closed capability list, no text-to-video, commercial licences only): `docs/ai-api.md`, "The provider registry".
 
@@ -330,7 +330,7 @@ Subtitles for long videos come from `py/studio/speech.py`, on your computer. It 
 
 **Yes, since 0.18.0,** for the writing jobs and the picture questions, and for the AI reviewer from still frames. Point the studio at any server that speaks the OpenAI chat API: a local one (Ollama, LM Studio, vLLM, llama.cpp server) or a hosted one (OpenAI, Groq, OpenRouter with any model).
 
-**In the app:** Settings › Keys & AI › **Your own AI model**. Pick a preset, type the model name, press **Check and save**. Before saving, the studio asks the server for its `/models` list, so a wrong address or model name is caught there. **Stop using it** goes back to OpenRouter.
+**In the app:** Settings › General & AI › **Your own AI model**. Pick a preset, type the model name, press **Check and save**. Before saving, the studio asks the server for its `/models` list, so a wrong address or model name is caught there. **Stop using it** goes back to OpenRouter.
 
 **Or in `.env`:**
 
@@ -392,7 +392,7 @@ A second studio can run beside the first: `STUDIO_PROJECT=<id> STUDIO_PORT=4318 
 | Versions | `%STUDIO_DATA%\versions\<slug>\v<n>\` | Each version's three masters, cover, manifest, reel definition and review (about 60 MB each) |
 | Long videos | `%STUDIO_DATA%\vlog-plan.json`, `%STUDIO_DATA%\renders\vlogs\vlog-<n>\`, `%STUDIO_DATA%\vlog-youtube.json` | The plan; each part's `master.mp4`, `youtube.json`, `description.txt`, `thumbnail.jpg`, `uploaded.json`; the project's YouTube choice for long videos |
 | Secrets | `%STUDIO_DATA%\secrets\` | YouTube tokens (`youtube_token.bin` for main, `youtube_token-a2.bin` and on for more accounts; DPAPI-encrypted on Windows), the project's Google app, connector sessions. Never in git. |
-| Shared Google app | `%STUDIO_HOME%\youtube_client.json` | The Google app every project without its own uses (Settings › Keys & AI › Use this Google app in every project) |
+| Shared Google app | `%STUDIO_HOME%\youtube_client.json` | The Google app every project without its own uses (Settings › General & AI › Use this Google app in every project) |
 | Reel projects | `%STUDIO_DATA%\projects\<slug>.json` (the original ranch workspace: `projects/` in its private git) | Shots, words, look, seed, music: enough to rebuild the reel |
 | Settings | `.env` (not in git), `shared/*.json` (in git) | Keys and paths; sizes, safe zones, looks, playbooks, the OpenRouter model ids (`shared/spec.json`) |
 | Projects list | `%STUDIO_HOME%` (default `~/.lazycow`) | One folder per brand or client |
@@ -422,7 +422,7 @@ The cost: sign-ins expire, and a site redesign can break a step. The helper chec
 - Renders take minutes and use a lot of memory, so each runs alone and can be stopped (`/api/job/cancel`).
 
 **Why only approved words?**
-- Every on-screen line comes from the website's approved copy, and `shared/guard.mjs` refuses banned claims.
+- Every on-screen line comes from the website's approved copy, and `py/studio/guard.py` refuses banned claims (`shared/guard.mjs` is the same rule for the Node tests).
 - The studio never writes new claims about the place. AI-suggested lines wait as "suggested" until a person approves them.
 
 **Why one render at a time?**

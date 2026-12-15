@@ -27,32 +27,32 @@ const W = 1440, H = 900, GW = 960, GH = 600, FPS = 8;
 
 /* Each scene: a window title, a status-bar line, and steps. Step kinds: go (hash route; `ready` names an element to wait for), hold (frames), scroll (px over
    frames), hover / click (CSS selector, first visible match), sweep (move the pointer across an element over frames, for
-   hover-scrub), moveto (glide the pointer onto an element over frames and leave it there, never pressing it), text (a
+   hover-scrub; `to`: how far across, so a reel's last card, with the project's name, never shows), moveto (glide the pointer onto an element over frames and leave it there, never pressing it), text (a
    button by its label), js (page code), key. A scene's `theme` ("dark"/"light", light by default) sets the studio's
    colours; `statusJa` is its status line for --lang ja; `vw`/`vh` change the page size (1440x900 by default); `pointer`
    draws the arrow; `hero` scenes are recorded only when named in --only. Only safe controls are named; UNSAFE below refuses a click on any control whose label or data attributes say
    it changes the studio. */
 const UNSAFE = /approve|data-revok|book it|apply|data-wfapply|post now|send|save|delete|remove|reject|render|make reels|try again|reset|connect|承認|予約する|適用|保存|削除/i;
 const SCENES = {
-  today: { title: "TODAY.EXE", status: "Today: what goes out today, what waits for you, what finished overnight, and this week's views", statusJa: "今日：今日出る投稿、あなたを待っているもの、夜のうちに終わったこと、今週の再生数", steps: [
-    { go: "#/today" }, { hold: 30 }] },
-  reels: { title: "REELS.EXE", status: "Reels: the Studio Monitor, then every reel; point at one to scrub through it", statusJa: "リール：スタジオ モニターと、すべてのリール。カードにポインターを乗せると中身を早送り", steps: [
-    { go: "#/" }, { hold: 12 }, { sweep: ".rcard[data-vid] .thumb", frames: 18 }, { hold: 4 },
+  today: { title: "TODAY.EXE", status: "Today: what needs you, what happened since yesterday evening, what goes out next, and this week's views", statusJa: "今日：あなたの対応待ち、昨日の夕方からの出来事、次に出る投稿、今週の再生数", steps: [
+    { go: "#/today", settle: 6000 }, { hold: 30 }] },
+  reels: { title: "REELS.EXE", status: "Reels: what to show and at which stage, then every reel; point at one to scrub through it", statusJa: "リール：種類と段階を選んで、すべてのリール。カードにポインターを乗せると中身を早送り", steps: [
+    { go: "#/reels" }, { hold: 12 }, { sweep: ".rcard[data-vid] .thumb", frames: 18, to: 0.6 }, { hold: 4 },
     { scroll: 520, frames: 10 }, { hold: 6 }, { scroll: 700, frames: 10 }, { hold: 6 }] },
   workflow: { title: "WORKFLOW.EXE", status: "Workflow: every step a reel goes through, which AI service runs it, and what it costs", statusJa: "ワークフロー：リールが通る工程ごとに、動かすAIサービスと費用", steps: [
     { go: "#/workflow" }, { hold: 18 }, { click: "[data-wfnode]" }, { hold: 14 }, { scroll: 760, frames: 12 }, { hold: 6 },
-    { click: "[data-wftpl]" }, { hold: 16 }] },
+    { click: "[data-tctpl] > summary h3" }, { click: "[data-wftpl]" }, { hold: 16 }] },
   review: { title: "REVIEW.EXE", status: "Review: watch each reel, see its clips and words, then Approve (it books itself)", statusJa: "確認：1本ずつ見て、クリップと言葉を確かめて承認（予約は自動）", steps: [
     { go: "#/review", settle: 3000 }, { hold: 10 }, { click: "[data-revplay]" }, { hold: 24 }, { hover: "[data-revok]" }, { hold: 8 }] },
   editor: { title: "EDITOR.EXE", status: "The reel editor: library, player, properties and the timeline, all on one screen", statusJa: "リール編集：素材、プレーヤー、設定、タイムラインを1画面に", steps: [
-    { go: "#/reel/carstay-1108", ready: "#play" }, { hold: 10 }, { click: "#play" }, { hold: 30 }] },
+    { go: "#/reel/carstay-1108", ready: "#play" }, { click: "[data-f=noFaces]", wait: 4000 }, { hold: 10 }, { click: "#play" }, { hold: 30 }] },
   posting: { title: "POSTING.EXE", status: "Posting: a lane per network, a column per day, each post by its state; approved reels wait in the tray", statusJa: "投稿：SNSごとに1行、日ごとに1列。承認済みのリールは右の置き場で待つ", steps: [
     { go: "#/posting" }, { hold: 14 }, { scroll: 520, frames: 10 }, { hold: 10 }, { scroll: 520, frames: 10 }, { hold: 8 }] },
   results: { title: "RESULTS.EXE", status: "Results: views by network, predicted against actual, and the best time to post from your own numbers", statusJa: "結果：SNS別の再生、予測と実際、あなたの数字から割り出す投稿に向く時間", steps: [
-    { go: "#/results" }, { hold: 10 }, { scroll: 420, frames: 8 }, { hold: 10 }, { click: "[data-restab='learn']" }, { hold: 6 },
+    { go: "#/results" }, { hold: 10 }, { scroll: 420, frames: 8 }, { hold: 10 }, { go: "#/results/next" }, { hold: 6 },
     { scroll: 260, frames: 6 }, { hold: 14 }, { scroll: 1000, frames: 14 }, { hold: 14 }] },
-  footage: { title: "FOOTAGE.EXE", status: "Footage: days of posts left, where you filmed, and every clip marked used or unused", statusJa: "素材：あと何日分投稿できるか、撮った場所、使用済み・未使用のクリップ", steps: [
-    { go: "#/footage" }, { hold: 18 }, { scroll: 400, frames: 8 }, { hold: 8 }, { go: "#/footage/library" }, { hold: 10 }, { scroll: 500, frames: 8 }, { hold: 6 }] },
+  footage: { title: "FOOTAGE.EXE", status: "Footage: what to film next, how many reels are left, and what you filmed, each clip a dot", statusJa: "素材：次に撮るもの、あと何本作れるか、何を撮ったか（点1つがクリップ1本）", steps: [
+    { go: "#/footage" }, { hold: 18 }, { scroll: 400, frames: 8 }, { hold: 8 }, { go: "#/footage/map", settle: 2000 }, { hold: 20 }] },
   versions: { title: "VERSIONS.EXE", status: "Versions: a better cut of a booked reel, shot by shot, with what changed lit up", statusJa: "バージョン：予約済みリールのもっと良い版を、カットごとに比べる", steps: [
     { go: "#/versions" }, { hold: 8 }, { scroll: 600, frames: 12 }, { hold: 18 }] },
   words: { title: "WORDS.EXE", status: "Words: every headline and line, how worn each one is, and how the reels using it did", statusJa: "言葉：見出しとセリフ、それぞれの使い古し具合と、使ったリールの反応", steps: [
@@ -191,8 +191,10 @@ async function record(browser, name, scene) {
     // The page's own scroller (the tallest scrollable box), not whatever panel sits under the pointer.
     else if (s.scroll) for (let i = 0; i < s.frames; i++) {
       await page.evaluate((dy) => { const all = [document.scrollingElement, ...document.querySelectorAll("main,section,div")]
-        .filter((e) => e && e.scrollHeight > e.clientHeight + 40 && (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY)));
-        all.sort((a, b) => b.clientHeight - a.clientHeight)[0]?.scrollBy(0, dy); }, s.scroll / s.frames).catch(() => {});
+        .filter((e) => e && e.scrollHeight > e.clientHeight + 40);
+        // A real scroller first: pushing the document when the page scrolls inside it moved the top bar out of the picture.
+        const own = all.filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY));
+        (own.length ? own : all.filter((e) => e === document.scrollingElement)).sort((a, b) => b.clientHeight - a.clientHeight)[0]?.scrollBy(0, dy); }, s.scroll / s.frames).catch(() => {});
       await page.waitForTimeout(40); await shot(); }
     else if (s.hover || s.click) {
       const el = await visibleFirst(page, s.hover || s.click);
@@ -203,12 +205,12 @@ async function record(browser, name, scene) {
         if (UNSAFE.test(what)) throw new Error(`${name}: refusing to click "${what.trim().slice(0, 60)}": it changes the studio`);
       }
       if (s.hover) await el.hover().catch(() => {}); else await el.click().catch(() => {});
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(s.wait || 500);
     } else if (s.sweep) {
       const el = await visibleFirst(page, s.sweep);
       if (!el) { console.log(`  ${name}: nothing matches ${s.sweep}`); continue; }
       await el.scrollIntoViewIfNeeded().catch(() => {}); const b = await el.boundingBox();
-      if (b) for (let i = 0; i < s.frames; i++) { px = b.x + 6 + (b.width - 12) * i / (s.frames - 1); py = b.y + b.height / 2; await page.mouse.move(px, py); await page.waitForTimeout(140); await shot(); }
+      if (b) for (let i = 0; i < s.frames; i++) { px = b.x + 6 + (b.width - 12) * (s.to || 1) * i / (s.frames - 1); py = b.y + b.height / 2; await page.mouse.move(px, py); await page.waitForTimeout(140); await shot(); }
     } else if (s.moveto) {
       // Glide the pointer onto a control and leave it there. Nothing is pressed.
       const el = await visibleFirst(page, s.moveto);

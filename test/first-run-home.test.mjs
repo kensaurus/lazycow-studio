@@ -1,7 +1,7 @@
 /**
  * FILE: test/first-run-home.test.mjs
  * PURPOSE: The first-run rows for Home and Footage from the walk of 26 Nov: Footage never reads "0 clips · 0 places ·
- *   0 files" while the studio is away (BL-138), Footage › Add is one drop zone and Choose a folder with the rest under
+ *   0 files" while the studio is away (BL-138), Make › Footage › Add is one drop zone and Choose a folder with the rest under
  *   Other ways (BL-133), and Home for a project with no footage is one box with starter stories under it, the setup
  *   cards folding into the header chip once footage is in (BL-131).
  * USAGE: npm test
@@ -83,7 +83,7 @@ test("BL-138: every Footage count on screen goes through footKnown / srcKnown", 
   assert.match(script, /setInterval\(\(\) => \{ if \(foot\.away && !sys\.down && page === "footage" && atHome\(\)\) renderHome\(true\); \}, 2000\);/);
 });
 
-/* ---------- BL-133: Footage › Add is one drop zone and Choose a folder; the rest under Other ways ---------- */
+/* ---------- BL-133: Make › Footage › Add is one drop zone and Choose a folder; the rest under Other ways ---------- */
 function addModel({ g = { connected: false, app: true }, sources = [], drop = {}, form = {}, addMore = "", otherOpen = false, phone = false, mapSaved = "" } = {}) {
   const foot = { g, src: { sources }, addMore, otherOpen, session: null };
   const env = {
@@ -125,7 +125,7 @@ test("BL-133: a returning project keeps what it uses in view (Google Photos or a
   assert.match(folded.fold, /^<details class="ah-other" open>[\s\S]*id="ahMore"/, "a folded way opened by a click opens the fold");
 });
 
-test("Footage › Add on a phone: with Other ways open the map folds on its own until opened, and is remembered", () => {
+test("Make › Footage › Add on a phone: with Other ways open the map folds on its own until opened, and is remembered", () => {
   const map = (o) => /<details class="ah-map" (open)?>/.exec(addModel({ otherOpen: true, ...o }).fold)?.[1] === "open";
   const drawn = (o) => addModel({ otherOpen: true, ...o }).html.includes("<MAP>");
   assert.ok(map({}) && drawn({}), "a wide screen: open and drawn");
@@ -190,8 +190,8 @@ test("BL-131: once footage is in, the setup cards are the header chip's, never c
   const page = body("renderHomePage");
   assert.ok(!script.includes("function homeSetupHtml("), "no setup cards renderer left");
   assert.doesNotMatch(page, /hm-setup|fw-steps|homeSetupHtml/);
-  assert.match(page, /\? `\$\{head\}\$\{first \? homeFirstHtml\(\) : ""\}<div class="hm-grid">\$\{needBox\}\$\{nextBox\}<\/div>`/);
-  assert.match(page, /: `\$\{head\}\$\{lpaStripHtml\(\)\}<div class="hm-grid">\$\{nextBox\}\$\{needBox\}<\/div>\$\{week\}`;/);
+  assert.match(page, /\? `\$\{head\}\$\{first \? homeFirstHtml\(\) : ""\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`/);
+  assert.match(page, /: `\$\{head\}<div class="hm-grid"><div class="td-col">\$\{needBox\}\$\{nightHtml\(\)\}<\/div><div class="td-col">\$\{nextBox\}\$\{week\}<\/div><\/div>\$\{lpaStripHtml\(\)\}`;/);
   assert.match(body("paintStartChip"), /const s = essentialSteps\(\)/, "the chip still counts the same steps");
 });
 

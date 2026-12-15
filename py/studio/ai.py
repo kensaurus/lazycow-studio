@@ -73,11 +73,8 @@ from studio.providers.http import AiError, _call  # noqa: F401 - re-exported: te
 HOME = DATA / "ai"
 ENV_FILE = ROOT / ".env"
 WORKFLOW = DATA / "workflow.json"   # this project's choice of provider per capability (missing: the registry's defaults)
-FAL_QUEUE = "https://queue.fal.run"
 FAL_PRICING = "https://api.fal.ai/v1/models/pricing"
-FAL_TOKEN = "https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3"
 OPENROUTER = "https://openrouter.ai/api/v1"
-TOGETHER = "https://api.together.xyz/v1"
 PRICE_TTL = 24 * 3600
 POLL = 3.0                      # seconds before the first status check, growing to 15 s (tests set 0)
 FAL_TIMEOUT = 20 * 60
@@ -98,11 +95,10 @@ def _registry_constants():
     # Your own model server's key is saved with its address (save_llm), not here.
     keys = {pid: p["keyEnv"] for pid, p in reg["providers"].items() if p.get("keyEnv") and p.get("settings") != "llm"}
     names = {pid: p.get("name") or pid for pid, p in reg["providers"].items()}
-    fallback = {mid: (m["price"]["usd"], m["price"]["unit"]) for mid, m in reg["providers"]["fal"]["models"].items() if m.get("price")}
-    return tools, keys, names, fallback
+    return tools, keys, names
 
 
-TOOLS, KEY_NAMES, PROVIDER_NAMES, FALLBACK_PRICES = _registry_constants()
+TOOLS, KEY_NAMES, PROVIDER_NAMES = _registry_constants()
 # tool: (provider, endpoint/model, label_required, what it does), the registry's default per tool's capability
 REVIEW_MODEL = TOOLS["review"][1]   # video + audio in, $0.825 / $4.125 per M tokens (OpenRouter, 2026-11-09)
 ORDER = ["review", "sharpen", "slowmo", "living", "foley", "behind", "music", "voice"]
@@ -154,12 +150,8 @@ def fal_key() -> str:
     return _env("FAL_KEY")
 
 
-def together_key() -> str:
-    return _env("TOGETHER_API_KEY")
-
-
 def reviewer_key() -> str:
-    """OPENROUTER_API_KEY_PARKED (what Settings › AI saves), else an ordinary OPENROUTER_API_KEY."""
+    """OPENROUTER_API_KEY_PARKED (what Settings › General & AI saves), else an ordinary OPENROUTER_API_KEY."""
     return _env("OPENROUTER_API_KEY_PARKED") or _env("OPENROUTER_API_KEY")
 
 
@@ -223,10 +215,10 @@ def over_caps(slug: str, usd: float, used: dict | None = None) -> str | None:
     c, s = caps(), used or spent(slug)
     if slug and s["reel"] + usd > c["reel"] + 1e-9:  # a call for no reel (research, word ideas) has no per-reel limit
         return (f"That would spend {_usd(usd)} on {slug}, which already used {_usd(s['reel'])} of its {_usd(c['reel'])} AI limit. "
-                "Pick fewer tools, or raise the per-reel limit in Settings › AI.")
+                "Pick fewer tools, or raise the per-reel limit in Settings › General & AI.")
     if s["total"] + usd > c["total"] + 1e-9:
         return (f"That would take AI spend to {_usd(s['total'] + usd)}, over the {_usd(c['total'])} AI limit "
-                f"({_usd(s['total'])} spent so far). Raise the AI limit in Settings › AI to go on.")
+                f"({_usd(s['total'])} spent so far). Raise the AI limit in Settings › General & AI to go on.")
     if s["today"] + usd > c["daily"] + 1e-9:
         return (f"That would take today's paid AI to {_usd(s['today'] + usd)}, over the daily budget of {_usd(c['daily'])}. "
                 "It resets at midnight; STUDIO_DAILY_USD_BUDGET in .env changes it.")
@@ -427,10 +419,10 @@ def list_price(provider: str, model: str) -> dict | None:
         # A list price the provider said would change on a known day (Gemini's Flash doubles on 2027-01-01).
         out["stale"] = True
         out["warning"] = (f"{PROVIDER_NAMES.get(provider, provider)}'s list price for {model} held until {p['validUntil']}. "
-                          "Check today's price, or enter it in Settings › AI.")
+                          "Check today's price, or enter it in Settings › General & AI.")
     elif stale:
         out["warning"] = (f"{PROVIDER_NAMES.get(provider, provider)}'s list price for {model} was read on {p['asOf']}, over "
-                          f"{registry.load().get('staleDays') or 90} days ago. Check it, or enter today's price in Settings › AI.")
+                          f"{registry.load().get('staleDays') or 90} days ago. Check it, or enter today's price in Settings › General & AI.")
     return out
 
 
@@ -460,7 +452,7 @@ def prices_for(pairs) -> dict:
 
 def no_price(provider: str, model: str) -> AiError:
     return AiError(f"No price is known for {model} on {PROVIDER_NAMES.get(provider, provider)}, and the AI limits need one. "
-                   "Enter its price in Settings › AI (what the provider charges, and per what), then try again.", "no_price", 409)
+                   "Enter its price in Settings › General & AI (what the provider charges, and per what), then try again.", "no_price", 409)
 
 
 # Units that count an amount (seconds, characters …); any other unit is one per call (generations, audios, videos).
@@ -584,7 +576,7 @@ def _choice(tool: str) -> tuple[str, str]:
     cap = registry.tools()[tool]["capability"]
     b = block(cap)
     if not b["on"]:
-        raise AiError(f"{tool}: {cap} is switched off in this project's workflow (Settings › AI).", "off", 409)
+        raise AiError(f"{tool}: {cap} is switched off in this project's workflow (Settings › General & AI).", "off", 409)
     return b["provider"], b["model"]
 
 
@@ -898,11 +890,6 @@ def estimate(req: dict) -> dict:
 # ---------- fal ----------
 
 
-def fal_run(endpoint: str, payload: dict, timeout: float = FAL_TIMEOUT) -> dict:
-    """Submit to fal's queue, wait, return the output (studio.providers.fal_queue). Raises AiError in plain words."""
-    return fal_queue.run(_ctx("fal"), endpoint, payload, timeout)
-
-
 def download(url: str, dest: Path, who: str = "fal.ai") -> Path:
     """Save an output at once (studio.providers.http.download), through this module's HTTP."""
     return phttp.download(url, Path(dest), who, http=_http)
@@ -937,7 +924,7 @@ def _generate(item: dict, values: dict, files: dict | None = None) -> dict:
         if not files or kind not in files:
             raise AiError(f"{m.get('label') or mid} needs a {kind}, which this step does not have.", "bad_input", 400)
         if not ctx.key:
-            raise AiError(f"Add your {ctx.name} key in Settings › AI.", "no_key", 400)
+            raise AiError(f"Add your {ctx.name} key in Settings › General & AI.", "no_key", 400)
         vals[name] = _upload(ctx, *files[kind], proto=proto)
     deadline = float(registry.capability(cap).get("deadline") or FAL_TIMEOUT)
     if proto == "fal_queue":
@@ -1291,7 +1278,7 @@ def tool_voice(item: dict, project: dict) -> tuple[dict, float]:
         return it.get("voice") or mm.get("voiceDefault") or (None if mm.get("voiceRequired") else VOICE_ID)
 
     if m.get("voiceRequired") and not (b["voice"] and (b["provider"], b["model"]) == (item["provider"], item["model"])):
-        raise AiError(f"Pick a voice for {m.get('label') or item['model']} in Settings › AI first (it has no default voice).", "no_voice", 409)
+        raise AiError(f"Pick a voice for {m.get('label') or item['model']} in Settings › General & AI first (it has no default voice).", "no_voice", 409)
 
     def make(item):  # the chosen provider, or a backup (only when auto-switch is on for voice: it changes the voice)
         m, voice_id = _model(item["provider"], item["model"]), voice_of(item)
@@ -1614,7 +1601,7 @@ def _vision_attempt(pid: str, mid: str, images: list[Path], system: str, prompt:
 
     def call():
         if not key:
-            raise AiError(f"No {name} key: add one in Settings › Keys & AI, or pick another vision model.", "no_key", 400)
+            raise AiError(f"No {name} key: add one in Settings › General & AI, or pick another vision model.", "no_key", 400)
         status, headers, body = openai_chat.post(_http, url, payload, name, key, timeout=180, openrouter=pid == "openrouter")
         if status >= 400 or body.get("error"):
             raise _provider_error(pid, status if status >= 400 else 502, body.get("error") if isinstance(body.get("error"), dict) else body, headers)
@@ -1660,11 +1647,11 @@ def vision_json(images: list[Path], system: str, prompt: str, slug: str, purpose
     if t and t["on"] and t["provider"] != "openrouter" and t["source"] == "workflow":
         pid, mid = t["provider"], t["model"]
         if not key_for(pid) and not fallback.enabled("vision"):
-            raise AiError(f"No {PROVIDER_NAMES.get(pid, pid)} key: add one in Settings › AI, or pick another vision model.", "no_key", 400)
+            raise AiError(f"No {PROVIDER_NAMES.get(pid, pid)} key: add one in Settings › General & AI, or pick another vision model.", "no_key", 400)
     else:
         pid, mid = "openrouter", _review_model({}, env=False)
         if not reviewer_key() and not fallback.enabled("vision"):
-            raise AiError("No OpenRouter key: add one in Settings › Keys & AI.", "no_key", 400)
+            raise AiError("No OpenRouter key: add one in Settings › General & AI.", "no_key", 400)
     remote, est, call = _vision_attempt(pid, mid, images, system, prompt, max_tokens)
 
     def backup(provider: str, model: str, voice: str | None = None):  # another chat provider's vision model
@@ -1709,7 +1696,7 @@ def _review(slug: str, project: dict, mp4: Path, f: Path, req: dict, notes: bool
         return _finish_review(slug, project, f, notes, model, stamp, *_review_frames(slug, project, mp4, own))
     key = reviewer_key()
     if not key:
-        raise AiError("Add your OpenRouter key in Settings › AI to use the reviewer (or set your own vision model: it reviews still frames).", "no_key", 400)
+        raise AiError("Add your OpenRouter key in Settings › General & AI to use the reviewer (or set your own vision model: it reviews still frames).", "no_key", 400)
     small = HOME / "reviews" / f"{slug}_small.mp4"
     small.parent.mkdir(parents=True, exist_ok=True)
     _ffmpeg(["-i", str(mp4), "-vf", "scale=360:640,fps=15", "-c:v", "libx264", "-preset", "fast", "-crf", "30",
@@ -2222,7 +2209,7 @@ def llm_presets(req: dict | None = None) -> dict:
     return {"presets": LLM_PRESETS, "ownLlm": own_llm_view()}
 
 
-# ---------- the provider registry for Settings › AI: view, choose per capability, prices, voices ----------
+# ---------- the provider registry for Settings › General & AI: view, choose per capability, prices, voices ----------
 
 def _cached_fal_prices() -> dict:
     """fal's live price table as last read (no network): {endpoint: {unit_price, unit, at, source}}."""
@@ -2251,7 +2238,7 @@ def _price_view(provider: str, model: str, live: dict | None = None) -> dict:
 
 
 def providers_view(req: dict | None = None) -> dict:
-    """Everything the Settings › AI card needs: each capability (its label rule and this project's choice), each
+    """Everything the Settings › General & AI card needs: each capability (its label rule and this project's choice), each
     provider (protocol, whether its key is saved, its models with licence, risk and price) and the prices you
     entered. Never a key: only whether one is saved."""
     from studio.config import own_llm
@@ -2356,7 +2343,7 @@ def select(req: dict) -> dict:
         if note:
             warnings.append(note)
     if p.get("keyEnv") and not p.get("keyOptional") and not key_for(pid):
-        warnings.append(f"No {name} key yet: add it in Settings › AI before this runs.")
+        warnings.append(f"No {name} key yet: add it in Settings › General & AI before this runs.")
     if m and not (list_price(pid, mid) or user_price(pid, mid)) and not p.get("priceApi") and not p.get("free"):
         warnings.append(f"No price is known for {mid}: enter one, or every run of it is refused (no_price).")
     w["blocks"][cap] = {"on": on, "provider": pid, "model": mid, **({"voice": voice} if voice else {})}
@@ -2406,7 +2393,7 @@ def voices(req: dict) -> dict:
         return {"provider": pid, "voices": out, "next": None, **({"note": spec["note"]} if spec.get("note") else {})}
     ctx = _ctx(pid)
     if not ctx.key:
-        raise AiError(f"Add your {ctx.name} key in Settings › AI to see its voices.", "no_key", 400)
+        raise AiError(f"Add your {ctx.name} key in Settings › General & AI to see its voices.", "no_key", 400)
     url = ctx.url(spec["url"])
     for field, value in ((spec.get("search"), req.get("search")), (spec.get("nextParam"), req.get("next"))):
         if field and isinstance(value, str) and value.strip():

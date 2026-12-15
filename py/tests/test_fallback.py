@@ -210,7 +210,7 @@ def test_rate_limits_and_outages_rest_ten_minutes_and_a_key_problem_lasts_until_
 def test_a_key_never_saved_switches_but_is_not_remembered_as_a_problem(penv):
     b = Backups({"elevenlabs": ok("elevenlabs")})
     def no_key():
-        raise AiError("Add your fal.ai key in Settings › AI.", "no_key", 400)
+        raise AiError("Add your fal.ai key in Settings › General & AI.", "no_key", 400)
     got, _ = ai.charge(*MUSIC, "music", "reel-a", 0.2, no_key, cap="music", backup=b)
     assert got == {"provider": "elevenlabs"} and fallback.state("fal") is None
 

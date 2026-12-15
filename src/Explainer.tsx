@@ -102,7 +102,6 @@ export type SkinTokens = {
   weight: number; boil: number; texture: string; motion: string; frame: string; cover: string; pencil: boolean; misregister?: number;
 };
 const SKIN_FILE = SKIN_TABLE as unknown as { default: string; skins: Record<string, SkinTokens> };
-export const SKINS = Object.keys(SKIN_FILE.skins);
 /* Faces kept in public/fonts (OFL, licences beside them), loaded only by the skins that use them. */
 const LOCAL_FONTS: Partial<Record<FontKey, [string, string, string]>> = {
   zenkaku: ["LC Zen Kaku Gothic New", "ZenKakuGothicNew-Bold.ttf", "700"], zenmaru: ["LC Zen Maru Gothic", "ZenMaruGothic-Bold.ttf", "700"],

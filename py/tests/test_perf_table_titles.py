@@ -1,4 +1,4 @@
-"""Results › Every post names a photo post by its set's theme and look, not by the set's id (studio.perf._photo_title)."""
+"""Learn › Every post names a photo post by its set's theme and look, not by the set's id (studio.perf._photo_title)."""
 import json
 
 from studio import perf, stills

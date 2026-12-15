@@ -18,8 +18,6 @@ import { pipeline } from "node:stream/promises";
 
 const RELEASE = JSON.parse(readFileSync(new URL("./release.json", import.meta.url), "utf8"));
 
-export function release() { return RELEASE; }
-
 export function defaultDir() {
   return join(homedir(), "Lazycow Studio");
 }

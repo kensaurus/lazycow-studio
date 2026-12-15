@@ -47,11 +47,11 @@ HTTP status + `{ "error": "<one plain sentence>", "code": "<code>" }`. A key nev
 
 | code | HTTP | example `error` |
 | --- | --- | --- |
-| `cap` | 402 | That would spend $0.35 on day-1108-ai, which already used $1.90 of its $2.00 AI limit. Pick fewer tools, or raise the per-reel limit in Settings › AI. |
+| `cap` | 402 | That would spend $0.35 on day-1108-ai, which already used $1.90 of its $2.00 AI limit. Pick fewer tools, or raise the per-reel limit in Settings › General & AI. |
 | `locked` | 409 | day-1108 is approved or scheduled, so AI tools will not change it. Send options.into with a new slug (e.g. day-1108-ai). |
 | `not_rendered` | 409 | Render day-1108 first: the reviewer watches the finished reel. |
-| `no_key` | 400 | Add your fal.ai key in Settings › AI. / Add your OpenRouter key in Settings › AI to use the reviewer. |
-| `bad_key` | 400 | fal.ai did not accept the key. Paste a fresh key in Settings › AI. |
+| `no_key` | 400 | Add your fal.ai key in Settings › General & AI. / Add your OpenRouter key in Settings › General & AI to use the reviewer. |
+| `bad_key` | 400 | fal.ai did not accept the key. Paste a fresh key in Settings › General & AI. |
 | `no_credits` | 402 | fal.ai says the account is out of credit. Top it up on fal.ai's billing page, then try again. |
 | `rate_limited` | 429 | OpenRouter says too many requests right now. Wait a minute, then try again. |
 | `refused` | 422 | Runway refused this request on content or safety grounds: The image did not pass moderation. Another service is not asked in its place; change the input instead. |
@@ -195,7 +195,7 @@ daily limits, reserved, settled):
 2. else the registry's list price, with its `source` and `asOf`, and a `warning` when it is over 90 days old or past
    its `validUntil` (a price the provider said would change on a known day);
 3. else a price you entered (`POST /api/ai/price`);
-4. else the call is refused: 409 `no_price` ("No price is known for … Enter its price in Settings › AI").
+4. else the call is refused: 409 `no_price` ("No price is known for … Enter its price in Settings › General & AI").
 
 The actual cost replaces the estimate when the provider reports it: OpenRouter's `usage.cost` (chat and video),
 kie.ai's `creditsConsumed` (tasks) and `credits_consumed` (chat), × $0.005 a credit, ElevenLabs' `character-cost` header and MiniMax's
@@ -224,7 +224,7 @@ over the rendered shot. A model marked `conforms` already gives that shape and i
 
 ### GET /api/ai/providers (free)
 
-Everything the Settings › AI card needs. Never a key: only `hasKey`.
+Everything the Settings › General & AI card needs. Never a key: only `hasKey`.
 
 ```json
 { "asOf": "2026-11-17", "staleDays": 90, "units": ["seconds", "compute seconds", "minutes", "1000 characters", "…"],
@@ -342,7 +342,7 @@ documented error shape, not captured from a live failure).
 
 ## The workflow: blocks, templates, undo, this month's spend (py/studio/workflow.py)
 
-Settings › Workflow and Settings › Keys & AI › AI blocks read one view. Nothing here asks a provider anything: prices
+Settings › Workflow and Settings › General & AI › AI blocks read one view. Nothing here asks a provider anything: prices
 come from the same chain as `/api/ai/providers` (fal's last live table, the registry's list price, a price you entered).
 
 ### GET /api/workflow (free)
@@ -385,7 +385,10 @@ was none), once; 409 `nothing` when there is nothing to undo.
 
 Paid AI this calendar month (this computer's clock) from the `spend` table: `{ "month", "total", "calls",
 "byCapability": [{capability, usd, calls}], "byProvider": [{provider, name, usd, calls}], "rows": [{capability,
-provider, usd, calls}], "budget": {daily, month (daily × days), dayOfMonth, days, aiCap, aiSpent, aiLeft} }`. Rows
+provider, usd, calls}], "ever", "outsideLimit", "posted", "perPosted", "budget": {daily, month, dayOfMonth, days, aiCap, aiSpent, aiLeft} }`. `ever` is all
+paid AI so far and `outsideLimit` the part the AI limit does not count (footage tagging, word ideas); `perPosted` is `ever`
+over the reels and photo posts that went out. `budget.month` is what this month can still reach: spent so far plus the
+smaller of the limit's remainder and the daily budget times the days left. Rows
 written by `charge()` (`ai-<tool>`) map to their tool's capability; the tagger (`tagcheck`) counts as vision and word
 suggestions as llm. The status bar shows the total as **AI $…**.
 
