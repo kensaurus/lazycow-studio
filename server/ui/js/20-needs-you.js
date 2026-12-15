@@ -33,7 +33,7 @@ const WN = {
       (staleView.list || []).filter((x) => x.why === "failed").map((x) => `${reelName(x.slug)} · ${NET_NAME[x.network] || x.network}`).join(" | "));
     if (levelsView?.off?.length && !levelsView.fixing) add("amber", "levels", tr(levelsView.off.length === 1 ? "lv.h1" : "lv.h", { n: levelsView.off.length }), { label: tr("lv.fix"), attrs: "data-levelfix" },
       levelsView.off.map((x) => reelName(x.slug)).join(" · "));
-    const refused = autoView?.runs?.plan?.refused || [];
+    const refused = planRefused();
     if (refused.length) add("amber", "refused", tr("wn.refused", { n: refused.length }), { label: tr("wn.see"), href: "#/posting", attrs: 'data-wnjump="auto"' },
       refused.map((x) => `${NET_NAME[x.network] || x.network}: ${this.plain(x.why, x.network)}`).slice(0, 3).join(" | "));
     if (!overviewLoaded) return out;
@@ -91,6 +91,7 @@ const WN = {
     const local = this.local().filter((x) => !held || this.grp(x.key) !== "signin"), rank = { red: 0, amber: 1, todo: 2 };
     const at = (x) => (held && x.key === "review" ? 0.5 : rank[x.lv]);  // the first review, above the amber ones
     server.forEach((x) => { x.list = groups.get(x.key.slice(2)); });
+    for (const x of server) if (x.list.length === 1) { const b = stillBooked(x.list[0]); if (b) { x.detail += b.say; x.also = { label: x.fix.label, href: x.fix.href }; x.fix = b.fix; } }
     return [...server, ...local].map((x, i) => ({ ...x, i, grp: this.grp(x.key) })).sort((a, b) => at(a) - at(b) || (b.n || 1) - (a.n || 1) || a.i - b.i);
   },
   /** How many networks need a sign-in or a connect: the sign-in group of this same list, so Posting's "N need
@@ -110,7 +111,8 @@ const WN = {
   /** One line per problem: a server group of several is opened into its problems, each with its own fix. */
   expand(rows) {
     const ja = lang === "ja";
-    return rows.flatMap((x) => (!x.list || x.list.length < 2 ? [x] : x.list.map((i, k) => ({ lv: i.level === "red" ? "red" : "amber", key: `p1:${i.id}`, grp: x.grp, i: x.i + k / 100,
+    const booked = (i, row) => { const b = stillBooked(i); return b ? { ...row, detail: row.detail + b.say, also: { label: row.fix.label, href: row.fix.href }, fix: b.fix } : row; };
+    return rows.flatMap((x) => (!x.list || x.list.length < 2 ? [x] : x.list.map((i, k) => booked(i, { lv: i.level === "red" ? "red" : "amber", key: `p1:${i.id}`, grp: x.grp, i: x.i + k / 100,
       text: PROB.nice(i.title), detail: this.plain(PROB.nice(i.detail)), first: i.first || "", also: i.also, dismiss: i.dismissable ? i.id : "",
       fix: i.fix?.action?.ai === "retry" ? { label: i.fix.label, attrs: `data-aitry="${esc(i.fix.action.provider)}"` } : { label: i.fix?.label || (ja ? "開く" : "Open"), href: i.fix?.href || "#/" } }))));
   },
@@ -170,15 +172,16 @@ const WN = {
     strip.className = `probstrip wn l-${worst || "clear"}${this.open ? " open" : ""}`;
     strip.setAttribute("aria-label", tr("wn.label"));
     if (this.open && all.length) { strip.innerHTML = this.openHtml(all, worst); this.place(); return; }
-    const lab = items.length ? `<span class="wn-lab" title="${esc(tr("tc.ib.lab", { n: this.live(all).length }))}"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${this.live(all).length}</b></span>`
+    const live = this.live(all), older = all.length - live.length;
+    const lab = live.length ? `<span class="wn-lab" title="${esc(tr("tc.ib.lab", { n: live.length }))}"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${live.length}</b></span>`
       : `<span class="wn-lab">${ico("check", "sm")}<span class="wn-labt">${esc(tr("wn.clear"))}</span></span>`;
-    if (!items.length) {
-      strip.innerHTML = `${lab}<p class="wn-calm"><span>${esc(tr("wn.calm"))}</span>${this.autoLine()}</p>`;
+    const more = all.length > 1 || !live.length ? `<button type="button" class="wn-more" data-wnmore="1" aria-expanded="${this.open}"><span class="wn-moret">${esc(this.open ? tr("wn.less") : live.length ? tr("wn.all", { n: live.length }) : tr("p30_wn.older", { n: older }))}</span>${ico(this.open ? "chev-l" : "chev-r", "sm")}</button>` : "";
+    if (!live.length) {  // nothing new for a week: the older lines stay one press away, out of the count
+      strip.innerHTML = `${lab}<p class="wn-calm"><span>${esc(tr("wn.calm"))}</span>${this.autoLine()}</p>${older ? `<span class="wn-side">${more}</span>` : ""}`;
       this.place(); return;
     }
     const it = (x) => `<li class="wn-it ${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span class="wn-t" title="${esc(x.detail || x.text)}"><b>${esc(x.text)}</b>${this.open && x.detail ? `<span class="meta">${esc(x.detail)}</span>` : ""}</span>${this.fixHtml(x.fix, x.lv === "red" ? "primary" : "")}${this.open && x.also?.href ? `<a class="btn wn-fix" href="${escUrl(x.also.href)}" target="_blank" rel="noopener" data-kind="open">${esc(x.also.label || "")} ↗</a>` : ""}${this.open && x.dismiss ? `<button type="button" class="wn-fix" data-probdismiss="${esc(x.dismiss)}" data-kind="quiet">${esc(tr("wn.dismiss"))}</button>` : ""}</li>`;
-    const more = all.length > 1 ? `<button type="button" class="wn-more" data-wnmore="1" aria-expanded="${this.open}"><span class="wn-moret">${esc(this.open ? tr("wn.less") : tr("wn.all", { n: all.length }))}</span>${ico(this.open ? "chev-l" : "chev-r", "sm")}</button>` : "";
-    strip.innerHTML = `${lab}<ul class="wn-list">${items.map(it).join("")}</ul>
+    strip.innerHTML = `${lab}<ul class="wn-list">${live.map(it).join("")}</ul>
       <span class="wn-side">${more}${this.open ? this.autoLine() : ""}<button type="button" class="icon wn-x" data-wnhide="1" title="${esc(tr("wn.hide"))}" aria-label="${esc(tr("wn.hide"))}">${ico("x", "sm")}</button></span>`;
     this.place();
   },
@@ -214,7 +217,7 @@ const WN = {
     if (old.length) body += `<li class="tc-ib-h wn-old" role="presentation"><details><summary>${esc(tr("p30_wn.older", { n: old.length }))}</summary><ul class="wn-list">${old.map(line).join("")}</ul></details></li>`;
     void worst;
     return `<span class="wn-lab"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${this.live(all).length}</b></span>
-      <span class="wn-fbar" role="group" aria-label="${esc(tr("tc.ib.f"))}">${chip("", tr("tc.ib.f.all"), all.length)}${chip("red", tr("tc.ib.f.red"), n("red"))}${chip("amber", tr("tc.ib.f.amber"), n("amber"))}${chip("todo", tr("tc.ib.f.todo"), n("todo"))}</span>
+      <span class="wn-fbar" role="group" aria-label="${esc(tr("tc.ib.f"))}">${chip("", tr("tc.ib.f.all"), this.live(all).length)}${chip("red", tr("tc.ib.f.red"), n("red"))}${chip("amber", tr("tc.ib.f.amber"), n("amber"))}${chip("todo", tr("tc.ib.f.todo"), n("todo"))}</span>
       <span class="wn-side"><button type="button" class="wn-more" data-wnmore="1" aria-expanded="true"><span class="wn-moret">${esc(tr("wn.less"))}</span>${ico("chev-l", "sm")}</button>${this.autoLine()}<button type="button" class="icon wn-x" data-wnhide="1" title="${esc(tr("wn.hide"))}" aria-label="${esc(tr("wn.hide"))}">${ico("x", "sm")}</button></span>
       <ul class="wn-list">${body || `<li class="tc-ib-none">${esc(tr("tc.ib.none"))}</li>`}</ul>`;
   },

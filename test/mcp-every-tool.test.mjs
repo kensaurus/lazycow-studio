@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 61 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 62 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -103,6 +103,8 @@ function fakeStudio() {
     "GET /api/perf/insights": () => ({ at: "2026-12-14T12:00:00+09:00", related: { done: 1, of: 3, items: [] },
       outside: { n: 9, median: 980, studio: 150, studioN: 12, ratio: 6.5, p: 0.001, sure: true },
       trend: { network: "youtube", n: 14, rho: -0.6, low: -0.83, high: -0.22, verdict: "down", first: 1.4, last: 0.6 } }),
+    "GET /api/perf": (q) => ({ slug: q.get("slug"), features: {}, posts: [{ post_id: 1, network: "youtube", live: true, latest: { views: 10 }, vsMedian: { ratio: 2, sentence: "2.0x the median views on YouTube (3 measured posts there)" } }],
+      choices: [{ feature: "look", level: "film", label: "film look", reels: 6, ratio: 1.2 }, { feature: "mood", level: "calm", label: "calm mood", reels: 0, ratio: null }] }),
     "GET /api/perf/table": () => ({ days: 30, networks: ["youtube"], rows: [{ slug: "fire-1107", network: "youtube", at: "2026-11-10T19:00+09:00", views: 10, likes: 1, comments: 0, measured: true, best: true }] }),
     "GET /api/perf/channel": () => ({ channels: [{ channel: "Test", subscribers: 1, views: 10, byKind: { short: { videos: 1, views: 10, median: 10 } }, items: [] }] }),
     "GET /api/youtube/meta": () => ({ title: "Fog at dawn", description: "Fog.", tags: ["fog", "dawn"], lang: "en", localizations: { ja: { title: "朝霧", description: "霧" } }, video: null }),
@@ -214,6 +216,7 @@ const CASES = {
   research_events: [{ days: 30 }, "POST /api/research/events"],
   research_links: [{}, "POST /api/research/links"],
   ai_estimate: [{ slug: "fire-1107", tools: ["sharpen"] }, "POST /api/ai/estimate"],
+  perf_reel: [{ slug: "cafe-1" }, "GET /api/perf"],
   perf_posts: [{ days: 30 }, "GET /api/perf/table"],
   youtube_channel: [{}, "GET /api/perf/channel"],
   list_comments: [{ state: "open" }, "GET /api/comments"],

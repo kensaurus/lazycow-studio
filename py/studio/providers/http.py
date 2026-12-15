@@ -219,7 +219,7 @@ def _provider_error(name: str, status: int, body, headers: dict | None = None, s
         return AiError(f"{name} refused this request on content or safety grounds: {said or f'HTTP {status}'}. Another service is not "
                        "asked in its place; change the input instead.", "refused", 422, kind="refused")
     if kind == "auth":
-        return AiError(f"{name} did not accept the key. Paste a fresh key in Settings › AI.", "bad_key", 400)
+        return AiError(f"{name} did not accept the key. Paste a fresh key in Settings › General & AI.", "bad_key", 400)
     if kind == "out_of_credit":
         return AiError(f"{name} says the account is out of credit. Top it up on {name}'s billing page, then try again.", "no_credits", 402)
     if status == 429:

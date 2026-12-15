@@ -4,7 +4,6 @@
  *          article and plain-language rule stays bilingual.
  * USAGE: npm test
  */
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assemblePage } from "../server/ui.mjs";

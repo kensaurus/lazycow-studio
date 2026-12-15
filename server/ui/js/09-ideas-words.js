@@ -47,7 +47,7 @@ function ideaResult(tool, r) {
   }
   return head;
 }
-/* Reels › Words: the approved lines every reel draws from, how often each is used, lines the owner adds,
+/* Make › Words: the approved lines every reel draws from, how often each is used, lines the owner adds,
    AI suggestions waiting for a yes, and the reels that repeat another reel's words. */
 let wordsView = null, wordsBusy = "", wordsAdd = false;
 let wordsLoading = false;
@@ -263,7 +263,7 @@ document.addEventListener("submit", async (e) => {
 });
 let ideaTab = "ideas";
 const ideaStarted = {};
-/* Reels › Review: every reel waiting for a person, one row each: its shots, its words and checks, a player, and the
+/* Make › Review: every reel waiting for a person, one row each: its shots, its words and checks, a player, and the
    three decisions (approve, new words, open in the editor). Rows load their details as they come into view. */
 const revCache = {}; let revBusy = "", revPlay = "";
 async function loadRev(slug) { if (revCache[slug]) return; revCache[slug] = "loading"; try { revCache[slug] = await api("/api/reel?slug=" + encodeURIComponent(slug)); } catch { revCache[slug] = { error: true }; } if (page === "review") renderHome(true); }
@@ -565,7 +565,7 @@ function tdLibNew() {
 function tdNavPaint() {
   if (!tdFoot) return;  // painted before this block ran (start-up): the next paint fills it
   if (page !== "footage") tdFoot.inside = false;
-  const fb = document.querySelector('.topnav [data-page="footage"]');
+  const fb = document.querySelector('.topnav [data-sec="make"]');
   if (fb) {
     const seen = tdSeen(), n = page === "footage" || !seen ? 0 : tdNewCount(seen.id);
     let c = fb.querySelector(".td-navnew");
@@ -594,7 +594,7 @@ function tdPhNext(sets) {
   const q = (sets || []).filter((x) => x.storyQueued && !x.storyPosted).map((x) => x.storyQueued.at).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   return `<span class="meta td-phnext">${ico("cal", "sm")} ${esc(q ? tr("td_ph.next", { d: tdPhWhen(q) }) : tr("td_ph.nonext"))}</span>`;
 }
-/* Reels › All reels (landing): with the monitor at the top, every day starts folded to one line (counts and first
+/* Make › All reels (landing): with the monitor at the top, every day starts folded to one line (counts and first
    pictures), so the page stays within two screens; a day opened by hand stays open for the visit. */
 const tdOpenGroups = () => (page === "reels" && homeFilter === "all" && vxSel === "all" && !showMaker && overview?.reels?.some((r) => !r.house) ? 0 : 2);
 /* ===== end Track D block ===== */
@@ -640,15 +640,17 @@ document.addEventListener("click", async (e) => {
 });
 function renderIdeas() {
   if (researchView === null) { researchView = undefined; loadResearch(); }
-  const ready = researchView?.ready;
+  const left = researchView?.credits?.remaining, spentOut = !!researchView?.ready && left != null && Number(left) <= 0;
+  const ready = researchView?.ready && !spentOut;  // 15 Dec 2026: "Research is ready. 0 credits left" with the button on
   const tool = IDEA_TOOLS.find((t) => t[0] === ideaTab) || IDEA_TOOLS[0];
   const [k, icon, title, hint] = tool;
   const hue = { ideas: 45, events: 200, "site-check": 145, page: 265, links: 15, bluesky: 210, website: 160, mentions: 330 };
   const busy = ideasBusy[k], res = ideasRes[k];
   const waited = busy ? Math.round((Date.now() - (ideaStarted[k] || Date.now())) / 1000) : 0;
-  $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting"), "#/posting"], [tr("nav.ideas")])}<span class="meta">${esc(lang === "ja" && researchView?.ready && researchView?.credits?.remaining != null ? tr("d_id.ready", { n: Math.max(0, Number(researchView.credits.remaining)).toLocaleString("ja-JP") }) : (researchView?.summary || "").replace(/Firecrawl credits/, tr("idea.credits")))}</span></div>
+  $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting"), "#/posting"], [tr("nav.ideas")])}<span class="meta">${esc(spentOut ? "" : lang === "ja" && researchView?.ready && researchView?.credits?.remaining != null ? tr("d_id.ready", { n: Math.max(0, Number(researchView.credits.remaining)).toLocaleString("ja-JP") }) : (researchView?.summary || "").replace(/Firecrawl credits/, tr("idea.credits")))}</span></div>
     <p class="intro">${trA("idea.intro")}</p>
-    ${researchView && !ready && !IDEA_OWN[k] ? `<div class="helpnote">${ico("shield", "sm")}<div><b>${tr("idea.nokey")}</b><p class="meta">${tr("idea.nokeyhint")}</p></div><a class="btn primary" href="#/keys/keys" data-kind="open">${tr("sub.keys")}</a></div>` : ""}
+    ${spentOut && !IDEA_OWN[k] ? `<div class="helpnote">${ico("clock", "sm")}<div><b>${esc(tr("t43_credits"))}</b><p class="meta">${esc(creditsBack(researchView.credits.periodEnd))}</p></div></div>` : ""}
+    ${researchView && !ready && !spentOut && !IDEA_OWN[k] ? `<div class="helpnote">${ico("shield", "sm")}<div><b>${tr("idea.nokey")}</b><p class="meta">${tr("idea.nokeyhint")}</p></div><a class="btn primary" href="#/keys/keys" data-kind="open">${tr("sub.keys")}</a></div>` : ""}
     <nav class="itabs" role="tablist">${IDEA_TOOLS.map(([t, ic, ti]) => `<a role="tab" href="#/ideas/${t}" class="${t === k ? "on" : ""}" aria-selected="${t === k}">${kTile({ icon: ic, hue: hue[t] }, "xs")}<span>${tr(ti)}</span>${ideasBusy[t] ? `<span class="spin sm"></span>` : ideasRes[t] && !ideasRes[t].error ? `<i class="idot"></i>` : ""}</a>`).join("")}</nav>
     ${IDEA_OWN[k] ? IDEA_OWN[k]() : `<section class="rtool ion" id="tool-${k}">
       <div class="rtool-head">${kTile({ icon, hue: hue[k] })}<div><h2>${tr(title)}</h2><p class="meta">${trA(hint)}</p></div>

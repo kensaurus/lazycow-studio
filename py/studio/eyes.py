@@ -1,13 +1,13 @@
 """
 OVERVIEW: A closer look at each clip on your own vision model (BL-246, opt-in, off by default). CLIP tags say roughly
           what a clip shows; it cannot read a sign, tell what happens in it, or see dawn from dusk. When this project
-          turns it on and has its own vision model (Settings › Keys & AI: STUDIO_LLM_BASE_URL + STUDIO_LLM_VISION_MODEL,
+          turns it on and has its own vision model (Settings › General & AI: STUDIO_LLM_BASE_URL + STUDIO_LLM_VISION_MODEL,
           e.g. Ollama), each clip's three keyframes go to that model once, after tagging, for: the words in the picture,
           what happens, and the time of day. Never to a paid service: no own model, no look. The answers feed the
           Library search (a clip whose sign says "rental" is found by "rental") and the time-of-day mark.
 DEPENDENCIES: studio.ai (vision_json), studio.config (own_llm, DATA), studio.db (connect)
 NAMED EXPORTS: settings, save_settings, status, look, run, after_tagging, seen_of, SCHEMA, main
-PHASE: after every tagging of new footage: Footage › scan (python -m studio library --look), the folder watch
+PHASE: after every tagging of new footage: Make › Footage › scan (python -m studio library --look), the folder watch
        (sources watch) and Google Photos picks (studio.gphotos), through after_tagging; GET/POST /api/eyes, POST /api/eyes/run; MCP closer_look, closer_look_run
 """
 from __future__ import annotations
@@ -64,7 +64,7 @@ def save_settings(change: dict) -> dict:
         if not isinstance(change["on"], bool):
             raise EyesError("on: true or false")
         if change["on"] and not own_llm(vision=True):
-            raise EyesError("Add your own vision model first (Settings › Keys & AI: your model server's address and a model that "
+            raise EyesError("Add your own vision model first (Settings › General & AI: your model server's address and a model that "
                             "reads pictures, e.g. Ollama with qwen2.5vl or gemma). This look never uses a paid service.")
         cur["on"] = change["on"]
     if "perRun" in change:

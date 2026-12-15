@@ -7,7 +7,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { RECIPES } from "../shared/looks.mjs";
+
+const RECIPES = Object.keys(JSON.parse(readFileSync(new URL("../shared/looks.json", import.meta.url), "utf8")).recipes);
 
 test("agents can name every recipe: the MCP tool's list (both copies) and docs/openapi.yaml match shared/looks.json", () => {
   const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");

@@ -33,6 +33,5 @@ test("STUDIO_RANCH decides when set", () => {
 test("Python reads the same marker", () => {
   const py = readFileSync(new URL("../py/studio/config.py", import.meta.url), "utf8");
   assert.equal(RANCH_MARKER, join("shared", "reels.json"));
-  assert.match(py, /RANCH_MARKER = ROOT \/ "shared" \/ "reels\.json"/);
   assert.match(py, /\(root \/ "shared" \/ "reels\.json"\)\.is_file\(\)/);
 });

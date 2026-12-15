@@ -1,6 +1,6 @@
 /* ---------- Home (#/home and #/, BL-115, BL-131) ----------
    What a person needs first. A project with no footage yet gets one box (BL-131, 26 Nov: "Drop your videos here and we
-   make your first reel": drop, Choose a folder or Choose files, the same way in as Footage › Add) and a row of starter
+   make your first reel": drop, Choose a folder or Choose files, the same way in as Make › Footage › Add) and a row of starter
    stories under it. Once footage is in, the setup steps live in the header chip (paintStartChip: the same essentials of
    startSteps) and never stack on Home as cards: someone new sees what needs them and what goes out next, someone
    returning the loop, what goes out next, what needs them and last week in one line. Built from the renderers and data
@@ -47,8 +47,8 @@ function homeFoundHtml() {
       <p class="meta" role="status">${reading ? `${ico("clock", "sm")} ${progress}` : esc(tr("fr.foundsub", { w: where || tr("src.l.rootAny") }))}</p></div>
     ${reading ? "" : `<button type="button" class="primary hm-firstgo" data-srcwatch="1" data-srcread="1" data-kind="bring">${ico("download", "sm")}${esc(tr(n === 1 ? "fr.read1" : "fr.readn", { n }))}</button>`}</section>`;
 }
-/* The one box for a project with no footage: the Footage › Add drop zone, larger. A drop anywhere on the page uploads
-   (takeFiles), and the upload bars show on Footage › Add, where uploadFiles goes. Files already in the project's folder
+/* The one box for a project with no footage: the Make › Footage › Add drop zone, larger. A drop anywhere on the page uploads
+   (takeFiles), and the upload bars show on Make › Footage › Add, where uploadFiles goes. Files already in the project's folder
    come first (BL-144). */
 function homeOneHtml() {
   return `${homeFoundHtml()}<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("hm.one.title"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeStoriesHtml()}`;
@@ -65,39 +65,38 @@ function homeFirstHtml() {
 }
 function renderHomePage() {
   const L = lang === "ja" ? "ja-JP" : "en-GB";
-  const head = `<div class="pagehead">${crumbs([tr("nav.home")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span><span class="grow"></span>
+  const head = `<div class="pagehead">${crumbs([tr("nav.today")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span><span class="grow"></span>
     ${uiLevel === "simple" ? `<a class="btn ghost" href="#/more" data-kind="open">${ico("grid", "sm")}${esc(tr("nav.more"))}</a>` : ""}</div>`;
-  if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.home")); return; }
+  if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.today")); return; }
   if (!homeAsked) {
     homeAsked = true;
     if (!Object.keys(connections || {}).length) api("/api/connections").then((c) => { connections = c || {}; if (page === "home" && atHome()) renderHome(true); }).catch(() => {});
   }
-  loadToday();
+  loadToday(); loadFootHealth(); if (!board.at) loadJobs();
   const steps = homeSteps(), isNew = steps.slice(0, -1).some((s) => !s.ok);  // all but the last (booking / YouTube) done = returning
   // No footage yet: the one box (BL-131); the header chip counts the steps.
   if (!steps.find((s) => s.id === "footage")?.ok) { $("#home").innerHTML = head + homeOneHtml(); return; }
-  // Next posts: what goes out today, else the next few booked.
-  const today = wallOf(Date.now()).slice(0, 10), outs = laneData([today]).items.filter((x) => !["out", "bad"].includes(x.state));  // lnState's words: out = already sent, bad = failed (What needs you shows those)
-  const next = outs.length ? outs.slice(0, 4).map((x) => ({ at: null, hm: x.hm, network: x.row, slug: x.slug }))
-    : upcomingPosts(4).map((p) => ({ at: p.at, network: p.network, slug: p.slug }));
-  const postRow = (p) => `<li><a href="#/posting"><b class="hm-when">${esc(p.hm ? `${tr("hm.today")} ${p.hm}` : whenText(p.at))}</b>${netLogo(chOf(p.network), "sm")}<span class="hm-net">${esc(NET_NAME[p.network] || p.network)}</span><span class="hm-reel" lang="ja">${esc(reelName(p.slug))}</span></a></li>`;
+  // Goes out: what is left of today with where it stands (a failed one too), then the next ones booked, five lines in all.
+  const today = wallOf(Date.now()).slice(0, 10), outs = laneData([today]).items.filter((x) => x.state !== "out"), more = upcomingPosts(9).filter((p) => dayOf(p.at) !== today).slice(0, Math.max(0, 5 - outs.length));
+  const outRow = (x) => `<li><a href="#/posting" class="hm-out s-${x.state}" data-tdpost="${x.id}" data-slug="${esc(x.slug)}" data-net="${esc(x.row)}"><b class="hm-when">${esc(`${tr("hm.today")} ${x.hm}`)}</b>${netLogo(chOf(x.row), "sm")}<span class="hm-net">${esc(NET_NAME[x.row] || x.row)}</span><span class="hm-reel" lang="ja">${esc(reelName(x.slug))}</span><span class="td-st"><i class="k s-${x.state}" aria-hidden="true"></i>${esc(lnStateName(x.state))}</span></a></li>`;
+  const postRow = (p) => `<li><a href="#/posting"><b class="hm-when">${esc(whenText(p.at))}</b>${netLogo(chOf(p.network), "sm")}<span class="hm-net">${esc(NET_NAME[p.network] || p.network)}</span><span class="hm-reel" lang="ja">${esc(reelName(p.slug))}</span></a></li>`;
   const nextBox = `<section class="hm-box"><h3>${ico("send", "sm")}<span>${esc(tr("hm.next"))}</span><a class="hm-link" href="#/posting">${esc(tr("nav.posting"))} ›</a></h3>
-    ${next.length ? `<ol class="hm-list">${next.map(postRow).join("")}</ol>` : `<p class="meta">${esc(tr("hm.nonext"))}</p>`}</section>`;
-  // What needs you: the same list as the strip under the header (problems first, then to-dos), its first four.
-  // One number with the strip and the header (30 Nov 2026): the live lines, less the ones these four rows already show.
-  const wn = WN.items(), wnRest = WN.live(WN.expand(wn)).length - WN.expand(wn.slice(0, 4)).length;
-  const needBox = `<section class="hm-box"><h3>${ico("alert", "sm")}<span>${esc(tr("hm.needs"))}</span>${wnRest > 0 ? `<span class="meta">${esc(tr("hm.more", { n: wnRest }))}</span>` : ""}</h3>
-    ${wn.length ? `<ul class="hm-list hm-needs">${wn.slice(0, 4).map((x) => `<li class="${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span title="${esc(x.detail || x.text)}">${esc(x.text)}</span>${WN.fixHtml(x.fix)}</li>`).join("")}</ul>` : `<p class="meta">${ico("check", "sm")} ${esc(tr("hm.noneeds"))}</p>`}</section>`;
-  // Last week in one line (the same number as Today and Results: weekViews).
+    ${outs.length || more.length ? `<ol class="hm-list">${outs.slice(0, 5).map(outRow).join("")}${more.map(postRow).join("")}</ol>` : `<p class="meta">${esc(tr("hm.nonext"))}</p>`}</section>`;
+  // What needs you: the same lines as the strip under the header and its count (WN.live), each named with its cause.
+  const wn = WN.live(WN.expand(WN.items())), shown = wn.slice(0, 4);
+  const needBox = `<section class="hm-box"><h3>${ico("alert", "sm")}<span>${esc(tr("hm.needs"))}</span>${wn.length ? `<b class="td-n">${wn.length}</b>` : ""}${wn.length > shown.length ? `<button type="button" class="hm-link hm-all" data-hmall="1" data-kind="open">${esc(tr("wn.all", { n: wn.length }))} ›</button>` : ""}</h3>
+    ${wn.length ? `<ul class="hm-list hm-needs">${shown.map((x) => `<li class="${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span title="${esc(x.detail || x.text)}"><b>${esc(x.text)}</b>${x.detail ? `<span class="meta hm-why">${esc(x.detail)}</span>` : ""}</span>${WN.fixHtml(x.fix)}</li>`).join("")}</ul>` : `<p class="meta">${ico("check", "sm")} ${esc(tr("hm.noneeds"))}</p>`}</section>`;
+  // Last week in one line (the same number as Results: weekViews).
   const wk = weekViews(), num = (n) => Math.round(n || 0).toLocaleString(L);
   const week = `<a class="hm-week" href="#/results">${ico("wave", "sm")}<b>${esc(tr("hm.week"))}</b><span>${wk ? `${esc(tr("hm.weekline", { n: num(wk.now) }))} · <span class="td-delta ${wk.tone}">${esc(wk.label)}</span>` : todayPerf ? esc(tr("hm.noweek")) : "…"}</span><span class="grow"></span>${esc(tr("nav.results"))} ›</a>`;
   // Footage is in: the setup steps are the header chip's, not cards here (BL-131), whatever is still to do; with no reel
   // of the project's own yet, the one next step on top.
   const first = steps.some((s) => s.id === "reel") && !overview.reels.some((r) => !r.house);
   $("#home").innerHTML = isNew
-    ? `${head}${first ? homeFirstHtml() : ""}<div class="hm-grid">${needBox}${nextBox}</div>`
-    : `${head}${lpaStripHtml()}<div class="hm-grid">${nextBox}${needBox}</div>${week}`;
+    ? `${head}${first ? homeFirstHtml() : ""}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`
+    : `${head}<div class="hm-grid"><div class="td-col">${needBox}${nightHtml()}</div><div class="td-col">${nextBox}${week}</div></div>${lpaStripHtml()}`;
 }
+document.addEventListener("click", (e) => { if (e.target.closest?.("[data-hmall]")) WN.openAt(""); });
 /* ---------- More tools (#/more, BL-118): the full-mode tools, one step away ----------
    One card per tool from FEATURES: its icon, name, one line on what it is for and how often this project used it
    (the private counts, BL-120). The "Show all tools" switch puts them back in the menus. */
@@ -113,10 +112,10 @@ function uiSwitchHtml() {
 }
 function renderMore() {
   const ids = Object.keys(FEATURES).filter((id) => FEATURES[id].level === "full");
-  const card = (id) => `<li><a class="mt-card" href="${ftHref(id)}">${kTile({ icon: ftIcon(id), hue: { reels: 28, posting: 215, results: 145, settings: 262 }[FEATURES[id].sec] ?? 198 })}
+  const card = (id) => `<li><a class="mt-card" href="${ftHref(id)}">${kTile({ icon: ftIcon(id), hue: { today: 198, make: 28, post: 215, learn: 145, settings: 262 }[FEATURES[id].sec] ?? 198 })}
     <span class="mt-txt"><b>${esc(ftName(id))}</b><span class="meta mt-help">${esc(tr(FEATURES[id].help))}</span><span class="meta mt-use">${esc(uiUsedLine(id))}</span></span></a></li>`;
   // BL-139: one short group per section (its name said once, not on every card), so the page fits two phone screens.
-  const SECS = ["reels", "posting", "results", "settings"];
+  const SECS = ["today", "make", "post", "learn", "settings"];
   const groups = SECS.map((s) => [s, ids.filter((id) => FEATURES[id].sec === s)]).concat([["", ids.filter((id) => !SECS.includes(FEATURES[id].sec))]]).filter(([, l]) => l.length);
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.more")])}<span class="meta">${esc(tr("mt.lead"))}</span></div>
     ${uiSwitchHtml()}
@@ -134,7 +133,7 @@ function ftNote() {
 /* The level from the server (GET /api/ui), a switch (POST /api/ui), and the usage counts (POST /api/ui/usage). */
 function uiApply(v) {
   if (!v || !["simple", "full"].includes(v.level)) return;
-  uiDefaulted = !!v.defaulted; uiUsage = v.usage || {};
+  uiUsage = v.usage || {};
   const changed = v.level !== uiLevel;
   uiLevel = v.level; lsSet("lc.ui.level", uiLevel); uiChrome();
   if (changed && atHome()) renderHome(true);

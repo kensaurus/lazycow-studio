@@ -452,19 +452,6 @@ def _open_on_hook(key: str, chosen: list[dict], emb_rows: dict, kicker: str | No
     return chosen
 
 
-def draw(scored: list[tuple[float, dict]], rng: random.Random, variety: float = VARIETY, k: int = 4) -> int:
-    """Index of the candidate to use: the top k by score, weighted by exp((score - best) / variety).
-    Near-ties vary between versions; a clearly better clip still wins almost every time."""
-    if not scored:
-        raise ValueError("nothing to draw")
-    if variety <= 0:
-        return 0
-    top = scored[:k]
-    best = top[0][0]
-    weights = [math.exp((s - best) / variety) for s, _ in top]
-    return rng.choices(range(len(top)), weights=weights, k=1)[0]
-
-
 def _src(path: str) -> str:
     """Footage under the media root is stored relative to it; footage from another folder stays absolute."""
     try:

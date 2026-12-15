@@ -62,7 +62,7 @@ function netLogo(id, size = "") {
   return `<span class="logo-ch ${size}" style="background:${color}" title="${esc(NET_NAME[id] || NET_NAME[netOf(id)] || id)}">${inner}</span>`;
 }
 
-let reels = [], reel = null, edit = null, saved = "", history = [], future = [];
+let reel = null, edit = null, saved = "", history = [], future = [];
 let aspect = "9x16", pps = 70, snapOn = true, sel = null, ltab = "library";
 let lib = { items: [], events: [] }, libQuery = "", libFilters = { ranch: true }, libSel = null, channelsSpec = null, playbooks = [];
 /* The network's playbook (shared/playbooks.json), by channel id. */
@@ -227,8 +227,8 @@ const sys = {
     this.browser ??= await browserChecks();
     const v = this.verdict();
     let seen = ""; try { seen = localStorage.getItem("studio.sysSeen") || ""; } catch { /* private mode */ }
-    const screenOnly = v === "slow" && window.innerWidth < 900 && !document.body.classList.contains("in-editor");  // a phone browsing the pages is fine
-    if ((v === "slow" || v === "blocked") && !screenOnly && seen !== v + h.build) this.say("machine", v === "blocked" ? "bad" : "warn", tr(this.msgKey()), `<button data-sysopen="1" data-kind="open">${tr("sys.why")}</button>`);
+    const listed = !document.body.classList.contains("in-editor");  // the pages say it once, in What needs you (20-needs-you.js)
+    if ((v === "slow" || v === "blocked") && !listed && seen !== v + h.build) this.say("machine", v === "blocked" ? "bad" : "warn", tr(this.msgKey()), `<button data-sysopen="1" data-kind="open">${tr("sys.why")}</button>`);
     this.paintDot();
     if ($("#sysModal").classList.contains("on")) this.render();
   },
@@ -595,10 +595,10 @@ const mayPost = (r) => !r.house && !["rejected", "draft"].includes(r.status) && 
    and the 1 stayed there all day (15 Dec 2026). */
 function paintReelCount() {
   const waiting = postsLogIn ? needsReview().length : 0;
-  $("#homeCount").textContent = waiting || overview.reels.filter((r) => !r.house).length;  // the same count as the Reels page (house reels are not counted there)
+  $("#homeCount").textContent = waiting || "";  // only what waits for you: "438" on the tab was the size of the library
   $("#homeCount").title = waiting ? `${waiting} to review` : "";
   $("#homeCount").className = "chip " + (waiting ? "warn" : "");
-  $("#homeCount").hidden = !waiting && !overview.reels.some((r) => !r.house);  // no boxed 0 next to Reels
+  $("#homeCount").hidden = !waiting;
 }
 // House reels are the old hand-made set: never queued for review (same rule as the card's review dot).
 // 2 Dec 2026: a reel marked "Don't post" (nightsound-1129-walk-3, since 29 Nov) still waited for review; it never posts.
@@ -617,7 +617,7 @@ function route() {
   if (ex?.[1] && typeof exOpen === "function") exOpen(ex[1]);
   // #/ and an unknown address open Home (BL-115); Reels has its own address, #/reels.
   const p = /^#\/(home|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product)(?![a-z])/.exec(location.hash);
-  const next = p ? (p[1] === "settings" ? "accounts" : p[1]) : "home";
+  const next = p ? ({ settings: "accounts", today: "home" }[p[1]] || p[1]) : "home";  // #/today is Home's other name
   if (next !== page) homeFilter = "all";
   page = next;
   const lt = /^#\/log\/(\w+)(?:\/([\w-]+))?/.exec(location.hash);

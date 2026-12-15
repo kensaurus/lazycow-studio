@@ -31,7 +31,7 @@ def test_a_commands_own_id_is_not_overwritten_by_the_request_number(monkeypatch)
 
 
 def test_perf_read_answers_one_reels_numbers_warm_and_refuses_other_actions(monkeypatch):
-    """Results › Latest posts asks for six reels' numbers; a cold process each took seconds, so the warm service reads them."""
+    """Learn › Latest posts asks for six reels' numbers; a cold process each took seconds, so the warm service reads them."""
     from studio import perf
     seen = []
     monkeypatch.setattr(perf, "run", lambda action, req: seen.append((action, req)) or {"posts": []})

@@ -374,7 +374,7 @@ async function loadCollect() {
 }
 const qrImg = (u, label) => `<img class="qr" src="/api/intake/qr?u=${encodeURIComponent(u)}" width="168" height="168" alt="${esc(label)}">`;
 function collectMsg(u) { return trA("col.msg", { u, name: brandView?.name || WORKSPACE || "" }); }
-/* The two ways other people send footage (shown in Footage › Add footage, under "Phones and other people"). */
+/* The two ways other people send footage (shown in Make › Footage › Add footage, under "Phones and other people"). */
 function collectBody() {
   if (collect === null) { collect = undefined; loadCollect(); }
   const c = collect, d = c?.drop, f = c?.form;

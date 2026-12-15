@@ -7,7 +7,7 @@ OVERVIEW: The footage map (BL-247): every catalogued clip placed on a flat pictu
 DEPENDENCIES: numpy, scikit-learn (comes with librosa), studio.library (_base_items), studio.config (DATA)
 NAMED EXPORTS: footage_map, layout, groups, film_next, main
 KEY FUNCTIONS: footage_map(over) -> {count, points, groups, seasons, filmNext, sentence}
-PHASE: Footage › What you filmed; GET /api/footage/map; MCP footage_map
+PHASE: Make › Footage › What you filmed; GET /api/footage/map; MCP footage_map
 """
 from __future__ import annotations
 

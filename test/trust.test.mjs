@@ -7,9 +7,9 @@
  */
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import test from "node:test";
-import { approvalRefusal, AUTH_LIMIT, authFailLine, authLimiter, clientIp, COOKIE_DAYS, insideRoots, isNet, isSlug, MIN_TOKEN, overHttps, pathKey, proxyPeer, parseRange, readJson, refusal, serverMode, strayPath, tokenAttempt, tokenCookie, tokenOk, TOKEN_COOKIE, trustRules } from "../server/trust.mjs";
+import { approvalRefusal, AUTH_LIMIT, authFailLine, authLimiter, clientIp, COOKIE_DAYS, insideRoots, isSlug, MIN_TOKEN, NET_RX, overHttps, pathKey, proxyPeer, parseRange, readJson, refusal, serverMode, strayPath, tokenAttempt, tokenCookie, tokenOk, TOKEN_COOKIE, trustRules } from "../server/trust.mjs";
 
 const rules = trustRules(4317);
 const req = (method, headers) => ({ method, headers: { host: "127.0.0.1:4317", ...headers } });
@@ -51,8 +51,8 @@ test("another site's page cannot make the studio work through a GET, but may lin
 test("a slug or network id can never be read as a command-line option", () => {
   for (const s of ["fire-1110", "a", "0day", "story-fire-1110"]) assert.ok(isSlug(s), s);
   for (const s of ["--due", "-h", "-", "", "Fire", "fire_1", "../x", "a b", "a".repeat(121), null, 5]) assert.ok(!isSlug(s), String(s));
-  for (const n of ["x", "youtube-shorts", "line-oa"]) assert.ok(isNet(n), n);
-  for (const n of ["--due", "-x", "", "X", "x1"]) assert.ok(!isNet(n), n);
+  for (const n of ["x", "youtube-shorts", "line-oa"]) assert.ok(NET_RX.test(n), n);
+  for (const n of ["--due", "-x", "", "X", "x1"]) assert.ok(!NET_RX.test(n), n);
 });
 
 /* A request stand-in: emits the chunks, then end. */
@@ -271,7 +271,7 @@ test("words over the wrong picture hold approval until a person checks them; an 
   const searched = wordsRefusal(review, "100-200", false, true);
   assert.match(searched, /A re-cut found no clearly better shot in your footage/, "2 Dec: no second re-cut offered after one found nothing");
   assert.doesNotMatch(searched, /Re-cut it in Posting/);
-  assert.match(why, /Re-cut it in Posting › Versions/);
+  assert.match(why, /Re-cut it in Post › Versions/);
   assert.equal(wordsRefusal(review, "999-200"), null, "a review of an older render");
   assert.equal(wordsRefusal({ stamp: "1-2", mismatches: [] }, "1-2"), null);
   assert.equal(wordsRefusal(null, ""), null, "no review: nothing to hold on");

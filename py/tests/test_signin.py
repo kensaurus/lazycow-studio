@@ -356,7 +356,7 @@ def test_facebook_login_link_asks_for_the_page_permissions_and_business_on_local
     assert q["client_id"] == APP_ID and q["redirect_uri"] == "http://localhost:4317/oauth/facebook" and q["response_type"] == "code"
     # business_management too: a Page kept in a business portfolio is not listed without it;
     # read_insights so studio.perf can read each reel's plays and watch time; the last two read and answer comments
-    # (Results › Comments: GET and POST /{comment-id}/comments need them); the Instagram two post stories to the
+    # (Today › Comments: GET and POST /{comment-id}/comments need them); the Instagram two post stories to the
     # Instagram account linked to the Page (studio.connectors.instagram_story); instagram_manage_insights reads each
     # Story's views, reach and taps while it is up (studio.perf.InstagramStory).
     assert q["scope"] == ("pages_show_list,pages_read_engagement,pages_manage_posts,business_management,read_insights,"

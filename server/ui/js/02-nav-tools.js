@@ -1,6 +1,6 @@
 /* ---------- pages: Reels, Posting, YouTube, Footage ---------- */
 let page = "reels";
-const PAGES = { making: ["clapper", "nav.making"], reels: ["film", "nav.reels"], today: ["clock", "nav.today"], posting: ["send", "nav.posting"], youtube: ["play", "nav.youtube"], footage: ["layers", "nav.footage"], log: ["list", "nav.log"], accounts: ["user", "nav.accounts"],
+const PAGES = { making: ["clapper", "nav.making"], reels: ["film", "nav.reels"], posting: ["send", "nav.posting"], youtube: ["play", "nav.youtube"], footage: ["layers", "nav.footage"], log: ["list", "nav.log"], accounts: ["user", "nav.accounts"],
   ideas: ["search", "nav.ideas"], results: ["wave", "nav.results"], keys: ["shield", "nav.keys"], words: ["type", "nav.words"], review: ["eye", "nav.review"], videos: ["play", "nav.videos"], photos: ["image", "nav.photos"],
   explainer: ["info", "nav.explainer"], versions: ["layers", "nav.versions"], projects: ["folder", "nav.projects"], comments: ["chat", "nav.comments"], workflow: ["flow", "d_nav.workflow"], product: ["phone", "nav.product"],
   home: ["home", "nav.home"], more: ["grid", "nav.more"] };
@@ -13,29 +13,28 @@ const PAGES = { making: ["clapper", "nav.making"], reels: ["film", "nav.reels"],
    label (name). Hidden tools still open by their address: nothing a link or bookmark points to ever breaks. */
 /* FEATURES-BEGIN */
 const FEATURES = {
-  home: { level: "simple", sec: "home" },
-  footage: { level: "simple", sec: "footage" },
-  reels: { level: "simple", sec: "reels", acts: ["make"] },
-  today: { level: "full", sec: "reels", help: "ft.today" },
-  making: { level: "full", sec: "reels", help: "ft.making" },
-  review: { level: "simple", sec: "reels", acts: ["approve"] },
-  explainer: { level: "simple", sec: "reels", help: "ft.explainer" },
-  words: { level: "full", sec: "reels", help: "ft.words" },
-  videos: { level: "full", sec: "reels", help: "ft.videos" },
-  product: { level: "full", sec: "reels", help: "ft.product" },
-  photos: { level: "full", sec: "reels", help: "ft.photos" },
-  posting: { level: "simple", sec: "posting", acts: ["book"] },
-  versions: { level: "full", sec: "posting", help: "ft.versions" },
-  youtube: { level: "full", sec: "posting", help: "ft.youtube" },
-  ideas: { level: "full", sec: "posting", help: "ft.ideas" },
-  bluesky: { level: "full", sec: "posting", help: "ft.bluesky", href: "#/ideas/bluesky", icon: "chat", name: "ft.bskyname" },
-  results: { level: "simple", sec: "results" },
-  resnext: { level: "full", sec: "results", help: "ft.resnext", href: "#/results/next", icon: "flow", name: "rs.t.learn" },
-  reswhere: { level: "full", sec: "results", help: "ft.reswhere", href: "#/results/where", icon: "globe", name: "rb.t.where" },
-  resposts: { level: "full", sec: "results", help: "ft.resposts", href: "#/results/posts", icon: "list", name: "rs.t.posts" },
-  resyt: { level: "full", sec: "results", help: "ft.resyt", href: "#/results/youtube", icon: "play", name: "ft.resytname" },
-  comments: { level: "full", sec: "results", help: "ft.comments" },
-  log: { level: "full", sec: "results", help: "ft.log" },
+  home: { level: "simple", sec: "today" },
+  comments: { level: "full", sec: "today", help: "ft.comments" },
+  log: { level: "full", sec: "today", help: "ft.log" },
+  footage: { level: "simple", sec: "make" },
+  reels: { level: "simple", sec: "make", acts: ["make"] },
+  making: { level: "full", sec: "make", help: "ft.making" },
+  review: { level: "simple", sec: "make", acts: ["approve"] },
+  explainer: { level: "simple", sec: "make", help: "ft.explainer" },
+  words: { level: "full", sec: "make", help: "ft.words" },
+  videos: { level: "full", sec: "make", help: "ft.videos" },
+  product: { level: "full", sec: "make", help: "ft.product" },
+  photos: { level: "full", sec: "make", help: "ft.photos" },
+  posting: { level: "simple", sec: "post", acts: ["book"] },
+  versions: { level: "full", sec: "post", help: "ft.versions" },
+  youtube: { level: "full", sec: "post", help: "ft.youtube" },
+  results: { level: "simple", sec: "learn" },
+  resnext: { level: "full", sec: "learn", help: "ft.resnext", href: "#/results/next", icon: "flow", name: "rs.t.learn" },
+  reswhere: { level: "full", sec: "learn", help: "ft.reswhere", href: "#/results/where", icon: "globe", name: "rb.t.where" },
+  resposts: { level: "full", sec: "learn", help: "ft.resposts", href: "#/results/posts", icon: "list", name: "rs.t.posts" },
+  resyt: { level: "full", sec: "learn", help: "ft.resyt", href: "#/results/youtube", icon: "play", name: "ft.resytname" },
+  ideas: { level: "full", sec: "learn", help: "ft.ideas" },
+  bluesky: { level: "full", sec: "learn", help: "ft.bluesky", href: "#/ideas/bluesky", icon: "chat", name: "ft.bskyname" },
   accounts: { level: "simple", sec: "settings" },
   workflow: { level: "full", sec: "settings", help: "ft.workflow" },
   keys: { level: "simple", sec: "settings" },
@@ -45,7 +44,7 @@ const FEATURES = {
 /* FEATURES-END */
 /* Simple (a new project's start: the few tools most people use) or full (everything). Saved per project on the server
    (GET/POST /api/ui); the last value seen is kept in the browser so the first paint does not flicker. */
-let uiLevel = (() => { try { return localStorage.getItem("lc.ui.level") === "simple" ? "simple" : "full"; } catch { return "full"; } })(), uiUsage = {}, uiDefaulted = false;
+let uiLevel = (() => { try { return localStorage.getItem("lc.ui.level") === "simple" ? "simple" : "full"; } catch { return "full"; } })(), uiUsage = {};
 const ftShown = (id) => uiLevel === "full" || !FEATURES[id] || FEATURES[id].level !== "full";
 const ftHref = (id) => FEATURES[id]?.href || "#/" + id;
 const ftName = (id) => tr(FEATURES[id]?.name || PAGES[id]?.[1] || "nav." + id);
@@ -103,30 +102,34 @@ function ftNow() {
   if (page === "ideas" && ideaTab === "bluesky") return "bluesky";
   return page;
 }
-/* The site map: sections in the order work moves (home, footage in, reels made, posted, results back, settings, more
-   tools); a section with more than one page shows them as tabs under its title. Read from FEATURES. */
-const SECTIONS = ["home", "footage", "reels", "posting", "results", "settings", "more"].map((s) => [s, Object.keys(FEATURES).filter((id) => FEATURES[id].sec === s && PAGES[id])]);
+/* The site map (15 Dec 2026, the console audit: seven tabs in five tab styles, "all over the place"). Four places in the
+   order work moves: Today (what is happening, what needs you), Make (footage in, videos out), Post (where and when) and
+   Learn (what came back). Settings and More tools are the two icons after them. A place with more than one page shows
+   them as one row of tabs beside its name, the same on all four. Read from FEATURES; every old address still opens. */
+const SECTIONS = ["today", "make", "post", "learn", "settings", "more"].map((s) => [s, Object.keys(FEATURES).filter((id) => FEATURES[id].sec === s && PAGES[id])]);
 /* What [ and ] step through: every tab and sub-tab of a section, as their addresses (filtered by ftShown when used). */
-const TAB_CYCLE = [["footage"], ["reels", "today", "making", "review", "explainer", "words", "videos", "product", "photos"], ["posting", "posting/calendar", "posting/list", "posting/reels", "posting/sent", "versions", "youtube", "ideas/ideas", "ideas/site-check", "ideas/page", "ideas/links"], ["results", "results/next", "results/where", "results/posts", "results/youtube", "comments", "log/activity", "log/posts", "log/reels"], ["accounts", "workflow", "keys"]];
+const TAB_CYCLE = [["home", "comments", "log/activity", "log/posts", "log/reels"], ["footage", "reels", "making", "review", "explainer", "words", "videos", "product", "photos"], ["posting", "posting/calendar", "posting/list", "posting/reels", "posting/sent", "versions", "youtube"], ["results", "results/next", "results/where", "results/posts", "results/youtube", "ideas/ideas", "ideas/site-check", "ideas/page", "ideas/links"], ["accounts", "workflow", "keys"]];
 const tabShown = (addr) => { const [pg, sub] = addr.split("/"); const id = pg === "results" ? ({ next: "resnext", where: "reswhere", posts: "resposts", youtube: "resyt" }[sub] || pg) : pg; return ftShown(id); };
-const secOf = (pg) => (SECTIONS.find(([, ps]) => ps.includes(pg)) || ["reels"])[0];
-const SUBTAB = { reels: "sub.reels", today: "sub.today", making: "sub.making", review: "sub.review", explainer: "sub.explainer", words: "sub.words", videos: "sub.videos", product: "sub.product", photos: "sub.photos", posting: "sub.plan", versions: "sub.versions", youtube: "sub.youtube", ideas: "sub.ideas", results: "sub.results", comments: "sub.comments", log: "sub.log", accounts: "sub.accounts", keys: "sub.keys", workflow: "d_sub.workflow" };
+const secOf = (pg) => (SECTIONS.find(([, ps]) => ps.includes(pg)) || ["make"])[0];
+const SUBTAB = { home: "t43_nav.overview", footage: "nav.footage", reels: "nav.reels", explainer: "sub.explainer", words: "sub.words", videos: "sub.videos", product: "sub.product", photos: "sub.photos", posting: "t43_nav.schedule", versions: "sub.versions", youtube: "sub.youtube", ideas: "sub.ideas", results: "nav.results", comments: "sub.comments", log: "sub.log", accounts: "sub.accounts", keys: "sub.keys", workflow: "d_sub.workflow" };
 function subCount(pg) {
   if (!overviewLoaded) return "";
-  const n = pg === "making" ? overview.reels.filter(busyJob).length : pg === "review" ? needsReview().length : pg === "versions" ? (verView?.ready?.length || 0)
+  const n = pg === "reels" ? needsReview().length : pg === "versions" ? (verView?.ready?.length || 0)
     : pg === "comments" ? (cmView?.counts?.open || 0) : 0;
   return n ? ` <b class="subn">${n}</b>` : "";
 }
+/* Being made and To review are stages of Reels (its stage row, 22-console.js), not tabs of their own. */
+const REEL_STAGES = ["making", "review"];
 function subTabs() {
-  const sec = SECTIONS.find(([, ps]) => ps.includes(page));
+  const sec = SECTIONS.find(([, ps]) => ps.includes(page)), head = $("#home .pagehead"), here = REEL_STAGES.includes(page) ? "reels" : page;
   // Simple mode: only the tools it shows, and the page open now when it was reached by its address.
-  const tabs = sec ? sec[1].filter((pg) => pg === page || ftShown(pg)) : [];
-  if (!sec || tabs.length < 2 || sec[0] === "posting") return;  // Posting carries its own single row of views
-  // Reels: one navigation, the type and the stage (server/ui/js/22-console.js cxNav); its tools (Words, the explainer
-  // scripts, long videos, photo posts) open from there and lead back with "‹ Reels".
-  const html = sec[0] === "reels" ? (CX_VIEWS.includes(page) ? cxNav() : "") :`<nav class="subtabs" aria-label="${esc(tr(PAGES[sec[1][0]][1]))}">${tabs.map((pg) => `<a href="#/${pg}" class="${pg === page ? "on" : ""}" ${pg === page ? 'aria-current="page"' : ""}>${ico(PAGES[pg][0], "sm")}${esc(tr(SUBTAB[pg]))}${subCount(pg)}</a>`).join("")}</nav>`;
-  const head = $("#home .pagehead");
-  if (head) head.insertAdjacentHTML("afterend", html); else $("#home").insertAdjacentHTML("afterbegin", html);
+  const tabs = sec ? sec[1].filter((pg) => !REEL_STAGES.includes(pg) && (pg === here || ftShown(pg))) : [];
+  if (tabs.length > 1) {
+    const html = `<nav class="subtabs" aria-label="${esc(tr("nav." + sec[0]))}">${tabs.map((pg) => `<a href="#/${pg}" class="${pg === here ? "on" : ""}" ${pg === here ? 'aria-current="page"' : ""}>${esc(tr(SUBTAB[pg]))}${subCount(pg)}</a>`).join("")}</nav>`;
+    const name = head?.querySelector(".bc");
+    if (name) name.insertAdjacentHTML("afterend", html); else $("#home").insertAdjacentHTML("afterbegin", html);
+  }
+  if (CX_VIEWS.includes(page) && head) head.insertAdjacentHTML("afterend", cxNav());  // what kind and which stage
 }
 function paintNav() {
   uiChrome();
@@ -134,7 +137,7 @@ function paintNav() {
   // 30 Nov 2026: a page in no section (Projects, opened from the project chip) lights no tab; secOf()'s fallback lit Reels.
   const noSec = FEATURES[page]?.sec === "";
   document.querySelectorAll(".topnav [data-page]").forEach((b) => {
-    const on = atHome() ? !noSec && b.dataset.sec === secOf(page) : b.dataset.sec === "reels";
+    const on = atHome() ? !noSec && b.dataset.sec === secOf(page) : b.dataset.sec === "make";
     b.classList.toggle("on", on);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");  // screen readers hear which page is open
   });
@@ -143,12 +146,11 @@ function paintNav() {
   navFades();
   tdNavPaint();
 }
+/* The page's name: its place (Make) when the tabs beside it name the page, else the page itself. */
 function crumbs(...parts) {
-  const no = String(SECTIONS.findIndex(([sec]) => sec === secOf(page)) + 1).padStart(2, "0");
+  const sec = secOf(page), place = FEATURES[page]?.sec && SECTIONS.find(([s]) => s === sec)?.[1].some((pg, i, all) => (i === 0 && pg === page) || all.filter((y) => ftShown(y)).length > 1);
   const [label] = parts[parts.length - 1] || [""];
-  const back = secOf(page) === "posting" && page !== "posting" ? `<a class="backlink" href="#/posting">‹ ${esc(tr("nav.posting"))}</a>`
-    : secOf(page) === "reels" && !CX_VIEWS.includes(page) ? `<a class="backlink" href="#/reels">‹ ${esc(tr("nav.reels"))}</a>` : "";
-  return `<nav class="bc" aria-label="${esc(parts.map(([l]) => l).join(" › "))}"><span class="secno" aria-hidden="true">${no}</span>${back}<b>${esc(label)}</b></nav>`;
+  return `<nav class="bc" aria-label="${esc((place ? [tr("nav." + sec)] : []).concat(parts.map(([l]) => l)).join(" › "))}"><b>${esc(place ? tr("nav." + sec) : label)}</b></nav>`;
 }
 
 /* Posting state per reel and network: the log, corrected by what YouTube reports
@@ -211,7 +213,7 @@ function renderHome(force) {
   paintNav();
   ({ log: renderLog, posting: renderPosting, youtube: renderYouTube, footage: renderFootage, accounts: renderAccounts,
      ideas: renderIdeas, results: renderResults, keys: renderKeys, words: renderWords, review: renderReview, making: renderMaking, videos: renderVideos, product: renderProduct, photos: renderPhotos, explainer: renderExplainer, versions: renderVersions,
-     projects: renderProjects, comments: renderComments, today: renderToday, workflow: renderWorkflow, home: renderHomePage, more: renderMore }[page] || renderReels)();
+     projects: renderProjects, comments: renderComments, workflow: renderWorkflow, home: renderHomePage, more: renderMore }[page] || renderReels)();
   subTabs();
   ftNote();  // a full-mode tool opened by its address in simple mode says so, with the switch
   WN.draw();  // "What needs you" under the header follows what the page knows now
@@ -231,7 +233,7 @@ function renderHome(force) {
 /* 30 Nov 2026: "Approve all N" is gone. An outside review found no reel rejected in 30 days with a button that approved
    28 at once beside a queue scored 40 to 100: approval is a look at each reel, five at a time (REVIEW_BATCH). */
 const REVIEW_BATCH = 5;
-/* Reels › Being made: the render queue as a page (what is rendering now, what waits, time left, stop or retry) and
+/* Make › Being made: the render queue as a page (what is rendering now, what waits, time left, stop or retry) and
    the reels that just finished, waiting for review. Reached from the sub-tab, the Next strip and the status bar. */
 /* The live board: every piece of work the studio is doing or did in the last 6 hours. GET /api/jobs gives the whole
    list; each live "job" event updates one entry in place; on a reconnect, and every 15 s while the page is visible,
@@ -303,7 +305,6 @@ function boardHtml() {
 }
 function paintBoard() {
   const el = document.getElementById("board"); if (el) el.innerHTML = boardHtml();
-  paintMonitor();
   const none = document.getElementById("mkNone"); if (none) none.hidden = [...board.jobs.values()].some(isActive);  // never "nothing is being made" over a running job
   psTick();  // batch C: the stage strips' clocks, or the queue when a stage moved
 }
@@ -328,77 +329,10 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest("[data-openmaker]")) return;
   showMaker = true; if (location.hash === "#/reels") renderHome(); else location.hash = "#/reels";
 });
-/* The lead of Reels: the reel that goes out next (and when), and the reels waiting for you; the groups below are a
-   denser contact sheet whose card actions appear on hover or focus. */
+/* The lead of Reels: the reels waiting for you. What goes out next is on Today and Post. The Studio Monitor that stood
+   here repeated the stage row above it, the status bar and Post's week in a window of its own (15 Dec 2026 audit). */
 function leadHtml() {
-  // Only what needs you: the reels waiting for review. What goes out next is in the status bar and on Posting already,
-  // so it is not repeated here as a big card.
-  // BL-241 (30 Nov 2026): on a phone two waiting reels and the Studio Monitor folded (Reels was 2,906 px at 390).
-  const phone = matchMedia("(max-width: 700px)").matches;
-  const waiting = needsReview(), wait = waiting.slice(0, phone ? 2 : 4);
-  const mon = phone ? `<details class="p30-fold mon-fold"><summary>${esc(tr("p30_mon.h"))}</summary><div id="sysmon" class="w9win sysmon">${monitorHtml()}</div></details>`
-    : `<div id="sysmon" class="w9win sysmon">${monitorHtml()}</div>`;
-  if (!wait.length) return `<section class="lead monlead">${mon}</section>`;
-  return `<section class="lead monlead"><div class="leadcol wide"><h3 class="leadh">${esc(tr("lead.review", { n: waiting.length }))} <a href="#/review">${tr("act.review")} ›</a></h3><div class="reels">${wait.map(reelCard).join("")}</div></div>${mon}</section>`;
+  const waiting = needsReview(), wait = waiting.slice(0, matchMedia("(max-width: 700px)").matches ? 2 : 4);
+  if (!wait.length) return "";
+  return `<section class="lead revlead"><div class="leadcol wide"><h3 class="leadh">${esc(tr("lead.review", { n: waiting.length }))} <a href="#/review">${tr("act.review")} ›</a></h3><div class="reels">${wait.map(reelCard).join("")}</div></div></section>`;
 }
-/* The Studio Monitor beside the reels waiting for you (the owner, 16 Nov: "enhance the other parts ... with these kind
-   of creativity"; the row was two cards and an empty two-thirds). A 90s system-monitor window, made only of what the
-   studio already knows: the reels at each stage of the flow, the work running now with block progress bars, and the
-   next posts. Repainted with the job board (paintBoard), so it stays live without its own timer. */
-function blockBar(pct, label) {
-  const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
-  return `<span class="w9bar sm" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="${esc(label)}"><i style="width:${p}%"></i></span>`;
-}
-function monitorHtml() {
-  // The same stages as Reels' stage row (cxNav), for every type: being made, to review, approved, booked, out.
-  const MON_FLOW = [["making", "nav.making", "#/making"], ["review", "sub.review", "#/review"], ["ready", "cx.ready"], ["scheduled", "st.scheduled"], ["posted", "st.posted"]];
-  const c = cxCounts("all"), top = Math.max(1, ...MON_FLOW.map(([k]) => c[k] || 0));
-  const jobs = [...board.jobs.values()].filter(isActive).sort((a, b) => (a.status === "running" ? 0 : 1) - (b.status === "running" ? 0 : 1)).slice(0, 4);
-  const ahead = postsLoaded ? upcomingPosts(9999) : [];
-  // Next out: every post of the next time slot (17 Nov: three of six were shown, the rest looked missing), then the
-  // slots after it while there is room.
-  const next = [];
-  for (let i = 0, lastT = null; i < ahead.length; i++) {
-    const t = new Date(ahead[i].at).getTime();
-    if (t !== lastT) { if (next.length >= 6) break; lastT = t; }
-    next.push(ahead[i]);
-  }
-  const flow = MON_FLOW.map(([k, label, href]) => `<li>${href ? `<a class="linkbtn" href="${href}">${esc(tr(label))}</a>` : `<button class="linkbtn" data-hf="${k}">${esc(tr(label))}</button>`}${blockBar(100 * (c[k] || 0) / top, tr(label))}<b>${c[k] || 0}</b></li>`).join("");
-  const work = jobs.length ? jobs.map((j) => {
-    const pct = j.of ? 100 * (j.done || 0) / j.of : j.pct || 0;
-    return `<li><span class="clamp" title="${esc(j.slug)}">${esc(boardName(j))}</span>${blockBar(j.status === "running" ? pct : 0, boardName(j))}<b>${j.status === "running" ? `${Math.round(pct)}%` : esc(tr("mon.queued"))}</b></li>`;
-  }).join("") : `<li class="idle">${esc(tr("mon.idle"))}</li>`;
-  // The time once per slot (a header row), then each network and its reel at full width.
-  const out = next.length ? next.map((p, i) => {
-    const t = new Date(p.at).getTime(), head = i === 0 || t !== new Date(next[i - 1].at).getTime();
-    // Each post says its type too (an icon in the type's colour, its name on hover): which reel is not which kind.
-    const ty = postType(p);
-    return `${head ? `<li class="slot"><b>${esc(wallOf(t, audTz()).slice(11))}</b><span>${esc(untilText(p.at))}</span></li>` : ""}<li class="np"><span class="clamp" title="${esc(`${NET_NAME[p.network] || p.network} · ${tr(`vx.one.${ty}`)} · ${reelName(p.slug)}`)}">${netLogo(chOf(p.network), "sm")}${vxTag(ty, true)} <span lang="ja">${esc(reelName(p.slug))}</span></span></li>`;
-  }).join("")
-    : `<li class="idle">${esc(tr(postsLoaded ? "mon.nonext" : "mon.reading"))}</li>`;
-  return `<div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${tr("mon.title")}</b><span class="grow"></span><i class="led ${jobs.length ? "busy" : ""}" aria-hidden="true"></i></div>
-    <div class="monbody">
-      <fieldset><legend>${tr("mon.flow")}</legend><ul class="monl">${flow}</ul></fieldset>
-      <fieldset><legend>${tr("mon.work")} <span>${jobs.length}</span></legend><ul class="monl">${work}</ul></fieldset>
-      <fieldset><legend>${tr("mon.next")}</legend><ul class="monl">${out}</ul></fieldset>
-      ${postsLoaded ? weekGridHtml() : ""}
-    </div>
-    <div class="monfoot"><span>${esc(tr("mon.clips", { n: (overview.library?.ranch ?? 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB") }))}</span><span>${esc(tr("mon.review", { n: needsReview().length }))}</span><span>${esc(tr("mon.booked", { n: postsLoaded ? upcomingPosts(9999).length : "…" }))}</span></div>`;
-}
-/* The next 7 days, one row per network, each cell filled by its state (batch A: booked on the site, the studio sends it,
-   a reminder, failed or missing, out, an empty slot): one laneSvg in "cells" mode. Point at a cell for its posts; a
-   click opens Posting's week at that network and day. The same bookings as Posting, read from the posting log. */
-const WEEK_ORDER = ["youtube", "instagram-story", "photo-story", ...POST_NETS.filter((n) => n !== "youtube")];
-function weekGridHtml() {
-  const days = Array.from({ length: 7 }, (_, i) => wallOf(Date.now() + i * 864e5).slice(0, 10)), d = laneData(days);
-  const rows = d.rows.filter((r) => d.items.some((x) => x.row === r.key) || [...d.gaps.keys()].some((k) => k.startsWith(r.key + "|")));
-  const model = { id: "lnMon", mode: "cells", rows, days, items: d.items, gaps: d.gaps, today: days[0], counts: true, label: tr("mon.week"), hint: tr("ln.monhint"),
-    sig: JSON.stringify([lang, d.items.map((x) => [x.id, x.day, x.state]), [...d.gaps.keys()]]),
-    act: (kind, c) => { LANES.focus = { net: c.net, day: c.day }; postView = "lanes"; postTab = "schedule"; postNet = "all"; if (location.hash !== "#/posting") location.hash = "#/posting"; else renderHome(true); } };
-  const ahead = d.items.filter((x) => x.state !== "out"), n = ahead.length;
-  // What kind of video goes out this week, in one line (each day's own mix is on its head's hover).
-  const mix = vxTypeCounts(ahead);
-  const types = mix.length ? `<p class="monmix" aria-label="${esc(tr("cx.weekmix", { list: vxTypeLine(ahead) }))}">${mix.map(([t, k]) => `<span>${vxTag(t, true)}${esc(tr(`vx.${t}`))} <b>${k}</b></span>`).join("")}</p>` : "";
-  return `<fieldset class="monwk"><legend>${esc(tr("mon.week"))} <span>${n}</span> <a href="#/posting" data-pview="lanes">${esc(tr("mon.weekopen"))} ›</a></legend>${rows.length ? types + laneSvg(model) + lnKey() : `<p class="idle">${esc(tr("mon.weeknone"))}</p>`}</fieldset>`;
-}
-function paintMonitor() { const el = document.getElementById("sysmon"); if (el) { el.innerHTML = monitorHtml(); drawLanes(); } }

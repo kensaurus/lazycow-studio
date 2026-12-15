@@ -146,6 +146,11 @@ def test_this_months_spend_by_capability_and_provider(wenv):
     assert provs == {"fal": pytest.approx(0.4), "openrouter": pytest.approx(0.018)}
     assert s["budget"]["aiCap"] == ai.caps()["total"] and s["budget"]["days"] >= 28
     assert workflow.spend_month({"month": "2020-01"})["total"] == pytest.approx(9.0)
+    # All paid AI so far, and the part the AI limit does not count (15 Dec 2026: the console showed two totals).
+    assert s["ever"] == pytest.approx(9.418) and s["outsideLimit"] == pytest.approx(0.003)
+    assert s["perPosted"] is None or s["perPosted"] == pytest.approx(s["ever"] / s["posted"], abs=1e-3)
+    b = s["budget"]
+    assert b["month"] <= s["total"] + b["aiLeft"] + 0.01, "what this month can reach never passes the limit's remainder"
     with pytest.raises(ai.AiError):
         workflow.spend_month({"month": "last"})
 

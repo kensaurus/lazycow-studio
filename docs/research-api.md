@@ -28,8 +28,8 @@ HTTP status + `{ "error": "<one plain sentence with the fix>", "code": "<code>" 
 
 | code | HTTP | `error` (as sent) |
 | --- | --- | --- |
-| `no_key` | 400 | Add your Firecrawl key in Settings › Keys & AI. |
-| `bad_key` | 400 | Firecrawl did not accept the key. Paste a fresh key from firecrawl.dev/app/api-keys in Settings › Keys & AI. |
+| `no_key` | 400 | Add your Firecrawl key in Settings › General & AI. |
+| `bad_key` | 400 | Firecrawl did not accept the key. Paste a fresh key from firecrawl.dev/app/api-keys in Settings › General & AI. |
 | `no_credits` | 402 | Firecrawl is out of credits for this month. Top up at firecrawl.dev/app or wait for the monthly reset; results already cached still work. |
 | `rate_limited` | 429 | Firecrawl says too many requests right now. Wait 30 seconds, then try again. (seconds from `Retry-After` when sent) |
 | `cap` | 429 | The studio's daily research limit (60 Firecrawl requests) is used up. It resets at midnight; set STUDIO_RESEARCH_DAILY_CAP in .env to change it. Results already cached still work. |
@@ -59,7 +59,7 @@ HTTP status + `{ "error": "<one plain sentence with the fix>", "code": "<code>" 
 }
 ```
 
-- No key: `ready: false`, `credits: null`, `summary: "Add your Firecrawl key in Settings › Keys & AI."` (still HTTP 200).
+- No key: `ready: false`, `credits: null`, `summary: "Add your Firecrawl key in Settings › General & AI."` (still HTTP 200).
 - Key present but rejected or Firecrawl down: `ready: true`, `credits: null`, plus `creditsError` (the sentence) and
   `creditsCode` (`bad_key`, `network`, …). Show the sentence beside the key field.
 - `llm`: true when an OpenRouter key is set, so post angles can come from AI (inside the studio's daily USD budget).
@@ -83,7 +83,7 @@ The key in `.env` wins over a machine-wide `FIRECRAWL_API_KEY` environment varia
 ## POST /api/research/ideas — ideas and trends
 
 Request (all optional): `{ "topic": "冬キャンプ", "days": 30, "fresh": false }`. `topic` ≤ 120 characters; default:
-the open project's name and its home place's names (Settings › Keys & AI › This project). Where it searches follows the
+the open project's name and its home place's names (Settings › General & AI › This project). Where it searches follows the
 home place, as events do: a place in Japan gets a Japanese and an English search in Japan's results; elsewhere one English
 search in that country's results; no home place, one English search with no country. `days` 1–365 (default 30).
 Cost: 1 or 2 searches (web + news, 8 each) ≈ 4–8 credits. The example below is illustrative: the example business
@@ -202,7 +202,7 @@ because Firecrawl bills them through paid providers). Cost: about 5 credits (Mar
 ## POST /api/research/events — local events
 
 Request (optional): `{ "days": 30, "fresh": false }` (`days` 1–90). One web search per home-place name (up to 3,
-Settings › Keys & AI › This project) naming the months in the window: in Japanese and Japan's results for a place in
+Settings › General & AI › This project) naming the months in the window: in Japanese and Japan's results for a place in
 Japan, in English and that country's results elsewhere. Without a home place name it answers 400 with the sentence that
 says where to set one. Cost: ≈ 2 credits a search. The example below is illustrative: Cafe Kumo with three home-place
 names (吉祥寺, 三鷹, 武蔵野).

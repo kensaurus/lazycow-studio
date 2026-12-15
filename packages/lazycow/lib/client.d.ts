@@ -36,4 +36,5 @@ export interface StudioClient {
 }
 
 export declare function createClient(opts?: ClientOptions): StudioClient;
+/** @alias the same function, for `import createClient from "lazycow"` */
 export default createClient;

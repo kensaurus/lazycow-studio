@@ -10,7 +10,7 @@ OVERVIEW: Short links through the project's own Shlink server (BL-249; shlink.io
           header X-Api-Key. Not set up, or the server unreachable: the long link stays. A build never fails on it.
 DEPENDENCIES: studio.config (DATA), studio.research (_call), studio.posting (posts, for the checkpoints)
 NAMED EXPORTS: settings, view, save_settings, shorten_text, visits, main
-PHASE: Results › Where views come from › Short links; GET/POST /api/shortlinks, GET /api/shortlinks/visits; MCP short_link_clicks
+PHASE: Learn › Where views come from › Short links; GET/POST /api/shortlinks, GET /api/shortlinks/visits; MCP short_link_clicks
 """
 from __future__ import annotations
 
@@ -146,7 +146,7 @@ def visits(limit: int = 60, s: dict | None = None, call=None) -> dict:
 
     s = s or settings()
     if not (s["url"] and s["key"]):
-        raise ShortError("Short links are not set up: add your Shlink address and API key (Results › Where views come from › Short links).")
+        raise ShortError("Short links are not set up: add your Shlink address and API key (Learn › Where views come from › Short links).")
     got = _http("GET", "/short-urls", s, query=[("tags[]", TAG), ("itemsPerPage", str(max(1, min(limit, 200)))), ("orderBy", "dateCreated-DESC")], call=call)
     items = ((got or {}).get("shortUrls") or {}).get("data") or []
     posted = {(p["slug"], NET.get(p["network"], p["network"])): _when(p.get("at")) for p in posts() if p["status"] == "posted"}

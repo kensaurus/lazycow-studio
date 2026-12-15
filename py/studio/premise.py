@@ -174,14 +174,15 @@ def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: 
 
 
 def _lean() -> dict:
-    """LEAN when the channel's other uploads beat the studio's Shorts for sure (studio.perf.outside_now), else {}."""
+    """LEAN when the channel's other uploads beat the studio's Shorts for sure (studio.perf.outside_now), else {}.
+    Not when those uploads are time-lapses: their win is no evidence for a one-take or a site walk (15 Dec 2026)."""
     try:
         from studio.perf import outside_now
 
         o = outside_now()
     except Exception:  # noqa: BLE001 - a lean, never a stop
         return {}
-    return LEAN if o and o.get("sure") and (o.get("ratio") or 0) >= LEAN_RATIO else {}
+    return LEAN if o and o.get("sure") and o.get("kind") != "timelapse" and (o.get("ratio") or 0) >= LEAN_RATIO else {}
 
 
 class Recent:

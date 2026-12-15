@@ -4,7 +4,7 @@ PURPOSE: The approved words, and a fresh draw of them for every reel, so reels a
 OVERVIEW: The bank holds every approved headline (hook) and proof line:
           - the themes' own lines;
           - lines from the website SSOT (place-line.ts, autumn-leaves-copy.ts);
-          - lines the owner adds in the studio (Reels › Words);
+          - lines the owner adds in the studio (Make › Words);
           - AI suggestions the owner approved.
           A line is used on screen only when its status is "approved". The fact guard checks every line on the
           way in and again on the way out.
@@ -138,17 +138,6 @@ def signatures(skip: str | None = None) -> Counter:
     from studio.projects import all_projects
 
     return Counter(signature(p.get("beats") or []) for p in all_projects() if p.get("slug") != skip)
-
-
-def same_words(slug: str) -> list[str]:
-    """Other reels with exactly this reel's words."""
-    from studio.projects import all_projects, load
-
-    me = load(slug)
-    if not me:
-        return []
-    sig = signature(me.get("beats") or [])
-    return [p["slug"] for p in all_projects() if p.get("slug") != slug and signature(p.get("beats") or []) == sig]
 
 
 def _recent_lines(skip: str | None = None, n: int = 8) -> list[str]:
@@ -777,7 +766,7 @@ def suggest_lines(req: dict) -> dict:
                                            "topic": topic or "any"}, ensure_ascii=False), purpose="words-suggest", max_tokens=2400,
                schema=schemas.LINES)
     if got is None:
-        raise ValueError("No AI answer: add an OpenRouter key in Settings › Keys & AI, or today's AI budget is used up.")
+        raise ValueError("No AI answer: add an OpenRouter key in Settings › General & AI, or today's AI budget is used up.")
     kept, dropped = [], []
     for s in (got.get("lines") or [])[:n]:
         ja, en, kind = str(s.get("ja", "")).strip(), str(s.get("en", "")).strip(), s.get("kind", "line")

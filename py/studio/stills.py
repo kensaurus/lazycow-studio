@@ -1101,15 +1101,6 @@ def list_sets() -> list[dict]:
     return out
 
 
-def file_path(set_id: str, name: str) -> Path | None:
-    """The file of a set the server may send: only slides, a Story format's sticker guides, the strip and the Story
-    inside <data>/stills/<id>/."""
-    if not ID_RX.match(set_id or "") or not re.match(r"^(slide-\d{2}|guide-\d{2}|strip|story)\.jpg$|^story\.mp4$", name or ""):
-        return None
-    p = OUT / set_id / name
-    return p if p.is_file() else None
-
-
 def approve(set_id: str) -> dict:
     """Send a set to the ready folder the person who posts opens (the ranch's Drive; another project's data/ready):
     one folder per set with the slides in order, the Story, and one caption file per network. The meta remembers it."""

@@ -65,7 +65,6 @@ SOURCE = Path(os.environ.get("STUDIO_SOURCE", str(DATA / "footage")))
 # The ranch overlay: the owner's original workspace's own files (its reel plan, word bank, profile kit, reel
 # projects, house reels and shared/ranch data). Its reel plan is the marker. The owner's private checkout has it; a public clone does not,
 # so a clone starts brand-neutral.
-RANCH_MARKER = ROOT / "shared" / "reels.json"
 
 
 def ranch_overlay(root: Path = ROOT, flag: str | None = None) -> bool:
@@ -307,7 +306,7 @@ def own_llm(vision: bool = False) -> dict | None:
       STUDIO_LLM_VISION_MODEL  optional: a model that reads pictures, e.g. qwen2.5vl:7b (long-video titles, chapters)
       STUDIO_LLM_API_KEY       optional: only if your server asks for one
     Returns {url, model, key} or None (not set; for vision, no vision model). Calls to it cost nothing in the ledger.
-    The .env file is read fresh and wins (Settings › Keys & AI saves there while the studio runs), like ai._env."""
+    The .env file is read fresh and wins (Settings › General & AI saves there while the studio runs), like ai._env."""
     fresh = _llm_file()
     get = lambda name: (fresh[name] if name in fresh else os.environ.get(name, "")).strip()  # noqa: E731
     base = get("STUDIO_LLM_BASE_URL").rstrip("/")

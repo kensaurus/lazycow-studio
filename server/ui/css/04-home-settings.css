@@ -1,7 +1,7 @@
   /* ---- BL-114/115/118/119 (24 Nov): Home, More tools, simple or full, Settings › Everyday ---- */
   .hm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin: 14px 0 0; align-items: start; }
   .hm-box { min-width: 0; border: 1px solid var(--ink); background: var(--panel); }
-  .hm-box > h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 12px; background: var(--ink); color: var(--pop); font: 700 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+  .hm-box > h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 12px; background: var(--t-bg); color: var(--pop); font: 700 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
   .hm-box > h3 > span:first-of-type { flex: 1 1 auto; min-width: 0; }
   .hm-box > h3 a, .hm-box > h3 .meta { color: #e9e6da; font: 400 12px/1.3 var(--ui); text-transform: none; letter-spacing: 0; white-space: nowrap; }
   .hm-box > p { margin: 0; padding: 12px; }
@@ -17,6 +17,20 @@
   .hm-needs .wn-fix { flex: none; }
   .hm-week { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
   .hm-week:hover { border-color: var(--ink); }
+  /* Today (15 Dec 2026): what needs you and what happened on the left, what goes out and the week on the right. */
+  .td-col { display: grid; gap: 14px; min-width: 0; align-content: start; } .td-col .hm-week { margin: 0; flex-wrap: wrap; }
+  .hm-box > h3 .hm-link { all: unset; cursor: pointer; color: #e9e6da; font: 400 12px/1.3 var(--ui); text-transform: none; letter-spacing: 0; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+  .hm-box > h3 .hm-link:hover { color: var(--pop); } .hm-box > h3 .hm-link:focus-visible { outline: 2px solid var(--pop); outline-offset: 2px; }
+  .hm-box > h3 :is(.hm-all, #_) { color: #e9e6da; border: 0; background: none; min-height: 0; padding: 0; box-shadow: none; } .hm-box > h3 :is(.hm-all, #_)::after { content: none; }
+  .hm-grid + .lpa { margin-top: 14px; }
+  .td-n { font: 700 12px/1.5 var(--mono); padding: 0 6px; background: var(--pop); color: var(--pop-ink); }
+  .hm-out.s-bad .td-st { color: var(--bad); }
+  .hm-needs li { min-height: 48px; } .hm-needs li > span > b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .hm-why { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .td-night span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .footleft { color: var(--mute); text-underline-offset: 2px; }
+  /* Takes only the room left in the head: at full length it pushed New video onto a line of its own. The rest is its title. */
+  @media (min-width: 901px) { .pagehead > .footleft { flex: 1 1 0; min-width: 120px; max-width: max-content; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
   /* Footage is in and no reel yet: the one next step (homeFirstHtml). */
   .hm-first { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; margin-top: 14px; padding: 16px 18px; border: 2px solid var(--ink); background: var(--panel); }
   .hm-first > div { flex: 1 1 280px; min-width: 0; }
@@ -83,7 +97,6 @@
   .appfoot #sbAi { flex: none; } .appfoot #sbAi > span { overflow: visible; }
   @media (max-width: 1240px) {
     .wf-cols { gap: 0 18px; } .wfg .snode { padding: 8px 8px 7px; } .wf-col h4 { font-size: 10px; letter-spacing: .04em; }
-    .fw-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   @media (max-width: 1100px) {
     .wf-head, .ab-head { grid-template-columns: minmax(0, 1fr); }
@@ -105,8 +118,6 @@
     .wf-stats { width: 100%; } .wf-stat { flex: 1 1 40%; padding: 6px 10px; border-left: 0; border-top: 1px solid var(--line); } .wf-stat b { font-size: 18px; }
     .wfp-list li { grid-template-columns: minmax(0, 1fr) auto; } .wfp-cap, .wfp-usd { grid-column: 1 / -1; } .wfp-arrow { display: none; }
     .wf-tplgrid { grid-template-columns: minmax(0, 1fr); }
-    .fw-head { grid-template-columns: auto minmax(0, 1fr) auto; } .fw-bar { grid-column: 1 / -1; grid-row: 2; }
-    .fw-steps { grid-template-columns: minmax(0, 1fr); }
     .ab { grid-template-columns: 34px minmax(0, 1fr); } .ab-acts { grid-column: 2; grid-row: auto; justify-content: flex-start; }
   }
   /* ---- fallback (18 Nov): the automatic switch to a backup AI service (the graph's chips, the detail's backups, the
@@ -166,16 +177,15 @@
   .topnav button, header .langbtn, header .palbtn, #wsBtn, .wschip, .aspects .toggle, .stage .mode.chip { min-height: 24px; }
   header .langbtn, header .palbtn, #sysBtn, #newsBtn, #syncBtn { min-width: 24px; justify-content: center; }
   .netsum, .rcard .netsum { min-height: 24px; }
-  .checkbtn, .linkbtn, .linkish, .chip, a.chip, a.btn, .sidelink, summary, .ab-sum { min-height: 24px; }
-  :is(.checkbtn, .linkbtn, .linkish, a.chip, .sidelink) { display: inline-flex; align-items: center; }
+  .checkbtn, .linkbtn, .linkish, .chip, a.chip, a.btn, summary, .ab-sum { min-height: 24px; }
+  :is(.checkbtn, .linkbtn, .linkish, a.chip) { display: inline-flex; align-items: center; }
   .appfoot .linkbtn { min-height: 0; }  /* the status bar's own row is the target's height */
   button.grip, button.foldbtn, #home :is(.grip, .foldbtn) { box-sizing: border-box; min-width: 24px; min-height: 24px; display: inline-flex; align-items: center; justify-content: center; }
   .switch input, .sb-auto input, label.chk input, .chk input { width: 18px; height: 18px; }
   .ab-num input, input.ab-num, .ab-num { min-height: 24px; }
   /* Links that stand alone in a line (a "more ›", a crumb, a back link): taller hit box, same line. */
-  .backlink, .td-h-link, .crumb a, .leadh a, .best a, .meta > a, a.meta, .pagehead .meta a, .row-tight a, .sm-hint a, .monwk legend a {
+  .crumb a, .leadh a, .best a, .meta > a, a.meta, .pagehead .meta a, .row-tight a, .sm-hint a {
     display: inline-block; padding-block: 5px; margin-block: -5px; }
-  .backlink { padding-block: 6px; margin-block: -6px; }
   /* ---- batch D: dark mode. Light is the house paper; dark is warm near-black paper with the same frame, palette and
      square corners. Data-theme "dark" forces it, "light" forces light, no attribute (Auto) follows the system. Every
      colour is a token; the overrides below are the few places that had a light colour written in. ---- */
@@ -211,7 +221,6 @@
   :root[data-theme="dark"] :where(.wn-lab),
   :root[data-theme="dark"] :where(.subtabs .subn),
   :root[data-theme="dark"] .probstrip.wn.l-amber .wn-lab b,
-  :root[data-theme="dark"] .td-card h3,
   :root[data-theme="dark"] .tray h4,
   :root[data-theme="dark"] .ln-days,
   :root[data-theme="dark"] .ln-corner { background: var(--t-bg); }
@@ -227,7 +236,6 @@
   :root[data-theme="dark"] a.btn.primary:hover { background: #a3d462; border-color: #a3d462; color: #10130c; }
   :root[data-theme="dark"] button.primary:disabled { background: var(--t-bg2); color: var(--t-dim); border-color: var(--t-bg2); }
   :root[data-theme="dark"] .mp.on { color: #10130c; }
-  :root[data-theme="dark"] .pstatus > .pstatus-h { background: #3a2f12 !important; color: #ffe2a0; }
   :root[data-theme="dark"] .fx { background: #4a3a14; border-color: #c99a1e; color: #ffe2a0; }
   :root[data-theme="dark"] .pill.used { background: #4a3a14; color: #ffd88a; }
   :root[data-theme="dark"] .pill.away { background: #4a1e18; color: #ffb4a8; }
@@ -241,12 +249,10 @@
   :root[data-theme="dark"] .probstrip.amber,
   :root[data-theme="dark"] .wn-it.amber { background: #3a2f12; color: #ffe2a0; }
   :root[data-theme="dark"] .wn-it.red,
-  :root[data-theme="dark"] .td-row.s-bad,
   :root[data-theme="dark"] .td-night li.bad a { background: #3c1c1a; }
   :root[data-theme="dark"] .acrow.warn { background: #33290f; border-color: #8a6a1c; }
   :root[data-theme="dark"] :where(.lnkey .k),
-  :root[data-theme="dark"] :where(.td-st .k),
-  :root[data-theme="dark"] :where(.td-row .k) { background: var(--panel); }
+  :root[data-theme="dark"] :where(.td-st .k) { background: var(--panel); }
   :root[data-theme="dark"] .sbar { background: rgba(255,255,255,.12); }
   :root[data-theme="dark"] .sysmsg { box-shadow: 0 8px 28px rgba(0,0,0,.6); }
   :root[data-theme="dark"] .ch.s-booked text,
@@ -279,8 +285,6 @@
   :root[data-theme="dark"] .wn.l-red .wn-lab b,
   :root[data-theme="dark"] .probstrip.wn.l-red .wn-lab b { background: #1c0805; color: var(--bad); }
   :root[data-theme="dark"] .tick span { color: var(--text); }
-  :root[data-theme="dark"] .sysmon,
-  :root[data-theme="dark"] #sysmon,
   :root[data-theme="dark"] .w9win,
   :root[data-theme="dark"] .w9task,
   :root[data-theme="dark"] .w9about,
@@ -323,7 +327,6 @@
   :root:not([data-theme="light"]) :where(.wn-lab),
   :root:not([data-theme="light"]) :where(.subtabs .subn),
   :root:not([data-theme="light"]) .probstrip.wn.l-amber .wn-lab b,
-  :root:not([data-theme="light"]) .td-card h3,
   :root:not([data-theme="light"]) .tray h4,
   :root:not([data-theme="light"]) .ln-days,
   :root:not([data-theme="light"]) .ln-corner { background: var(--t-bg); }
@@ -339,7 +342,6 @@
   :root:not([data-theme="light"]) a.btn.primary:hover { background: #a3d462; border-color: #a3d462; color: #10130c; }
   :root:not([data-theme="light"]) button.primary:disabled { background: var(--t-bg2); color: var(--t-dim); border-color: var(--t-bg2); }
   :root:not([data-theme="light"]) .mp.on { color: #10130c; }
-  :root:not([data-theme="light"]) .pstatus > .pstatus-h { background: #3a2f12 !important; color: #ffe2a0; }
   :root:not([data-theme="light"]) .fx { background: #4a3a14; border-color: #c99a1e; color: #ffe2a0; }
   :root:not([data-theme="light"]) .pill.used { background: #4a3a14; color: #ffd88a; }
   :root:not([data-theme="light"]) .pill.away { background: #4a1e18; color: #ffb4a8; }
@@ -353,12 +355,10 @@
   :root:not([data-theme="light"]) .probstrip.amber,
   :root:not([data-theme="light"]) .wn-it.amber { background: #3a2f12; color: #ffe2a0; }
   :root:not([data-theme="light"]) .wn-it.red,
-  :root:not([data-theme="light"]) .td-row.s-bad,
   :root:not([data-theme="light"]) .td-night li.bad a { background: #3c1c1a; }
   :root:not([data-theme="light"]) .acrow.warn { background: #33290f; border-color: #8a6a1c; }
   :root:not([data-theme="light"]) :where(.lnkey .k),
-  :root:not([data-theme="light"]) :where(.td-st .k),
-  :root:not([data-theme="light"]) :where(.td-row .k) { background: var(--panel); }
+  :root:not([data-theme="light"]) :where(.td-st .k) { background: var(--panel); }
   :root:not([data-theme="light"]) .sbar { background: rgba(255,255,255,.12); }
   :root:not([data-theme="light"]) .sysmsg { box-shadow: 0 8px 28px rgba(0,0,0,.6); }
   :root:not([data-theme="light"]) .ch.s-booked text,
@@ -391,8 +391,6 @@
   :root:not([data-theme="light"]) .wn.l-red .wn-lab b,
   :root:not([data-theme="light"]) .probstrip.wn.l-red .wn-lab b { background: #1c0805; color: var(--bad); }
   :root:not([data-theme="light"]) .tick span { color: var(--text); }
-  :root:not([data-theme="light"]) .sysmon,
-  :root:not([data-theme="light"]) #sysmon,
   :root:not([data-theme="light"]) .w9win,
   :root:not([data-theme="light"]) .w9task,
   :root:not([data-theme="light"]) .w9about,

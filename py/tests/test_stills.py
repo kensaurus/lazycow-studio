@@ -89,16 +89,6 @@ def test_prepare_drops_all_metadata(tmp_path):
         assert not dict(out.getexif())
 
 
-def test_files_are_only_sent_from_inside_a_set(tmp_path, monkeypatch):
-    monkeypatch.setattr(stills, "OUT", tmp_path)
-    (tmp_path / "1121-084552-01-pano-night").mkdir()
-    (tmp_path / "1121-084552-01-pano-night" / "slide-01.jpg").write_bytes(b"x")
-    assert stills.file_path("1121-084552-01-pano-night", "slide-01.jpg")
-    assert stills.file_path("1121-084552-01-pano-night", "meta.json") is None
-    assert stills.file_path("../secrets", "slide-01.jpg") is None
-    assert stills.file_path("1121-084552-01-pano-night", "../../x.jpg") is None
-
-
 def test_list_and_delete(tmp_path, monkeypatch):
     monkeypatch.setattr(stills, "OUT", tmp_path)
     for i, when in enumerate(["2026-11-20T10:00:00+09:00", "2026-11-21T10:00:00+09:00"]):
@@ -253,7 +243,7 @@ def test_the_story_video_steps_through_every_slide_in_9_16(tmp_path, monkeypatch
     assert any(s["codec_type"] == "audio" for s in info["streams"])  # a silent track: Instagram wants one
     assert 9.0 <= float(info["format"]["duration"]) <= 12.0  # 3 slides, about 3 s each
     assert not (d / "_story").exists()  # the frames are cleaned up
-    assert stills.file_path(d.name, "story.mp4") == video
+    assert video == d / "story.mp4" and video.is_file()
 
 
 def test_a_story_goes_once_and_the_set_remembers_it(tmp_path, monkeypatch):

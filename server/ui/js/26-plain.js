@@ -137,7 +137,7 @@ function rvPlanHtml(slug) {
     return `<li class="${p.verdict === "fix" ? "bad" : ""}">${esc(p.says)}${worst ? ` <span class="meta" lang="ja">「${esc(worst.text)}」 ${esc(worst.says)}</span>` : ""}</li>`;
   }).join("");
   // Captions over the wrong picture: the re-cut (py/studio/versions.py) searches those shots again with each caption's
-  // own words, beside this reel; the new version waits in Posting › Versions to compare (2 Dec 2026: the hint pointed
+  // own words, beside this reel; the new version waits in Post › Versions to compare (2 Dec 2026: the hint pointed
   // there, but only booked reels could be re-cut).
   const pic = v.parts.find((p) => p.id === "picture" && p.verdict === "fix" && p.recut !== "none");  // "none": a re-cut found nothing better
   const recut = pic ? `<button class="mini" data-rvrecut="${esc(slug)}" data-kind="make">${ico("scissors", "sm")}${esc(tr("rv_p.recut"))}</button>` : "";

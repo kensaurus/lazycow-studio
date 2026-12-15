@@ -97,7 +97,7 @@ function effectRow(e) {
   return `<li><span class="tag ${VERDICT_TONE(e.verdict || "")}">${esc(e.mult ? `${e.mult.toFixed(1)}×` : "–")}</span> <b>${esc(findLabel(e))}</b><span>${esc(findSentence(e))}</span></li>`;
 }
 /* Why the page is still thin: rbWaitLine() (one count with What worked, BL-108). */
-/* ---------- Results › How reels did: the answer first ----------
+/* ---------- Learn › How reels did: the answer first ----------
    The owner, 15 Nov: "the results page are long and hard to understand intuitively". Four numbers answer "is it
    working?", one sentence says it in words, one bar per network says where the views come from; the detail sits behind
    four tabs instead of seven stacked panels. Numbers: /api/perf/reach (per network, 60 days) and /api/perf/table. */
@@ -105,7 +105,7 @@ function effectRow(e) {
 const RES_TABS = { overview: "rb.t.overview", next: "rs.t.learn", where: "rb.t.where", posts: "rs.t.posts", youtube: "rs.t.youtube" };
 let resTab = "overview", rbFoldOpen = false;
 document.addEventListener("toggle", (e) => { if (e.target.dataset?.rbfold) rbFoldOpen = e.target.open; }, true);
-/* The week's views: weekViews() (Track B, one definition shared with Reels › Today). */
+/* The week's views: weekViews() (Track B, one definition shared with Today). */
 function resTopHtml() {
   const R = reachView, wv = weekViews(), ja = lang === "ja";
   if (!R && !wv) return `<div class="rtiles">${loadingHtml(tr("nav.results"))}</div>`;  // BL-067: not "Loading Reading the numbers…"
@@ -168,7 +168,7 @@ function resNetsHtml(part = "") {  // "say": the sentence and the stall line (Ov
     ${unread.length && !flow ? `<p class="meta rfold">${tr("rs.unread", { list: unread.map((x) => name(x.network)).join(sep) })}</p>` : ""}
     ${resNetTable(R, name, n)}`;
 }
-/* Results › posts in, views out: one band per network, from its posts (left, height by posts out in 60 days) to the
+/* Learn › posts in, views out: one band per network, from its posts (left, height by posts out in 60 days) to the
    views they brought (right, height by views). The story in one picture: YouTube's thin band of posts fans out into
    nearly every view, while TikTok and Bluesky take as many posts and end in nothing. A network that shows its posts
    to nobody ends on a dashed band in red; one whose numbers the studio cannot read on a dashed grey one. Hover or
@@ -274,7 +274,7 @@ const netColor = (k) => (CH_STYLE[chOf(k)] || CH_STYLE[k] || ["", "#555"])[1];
 const netName = (k) => NET_NAME[chOf(k)] || NET_NAME[k] || k;
 const PX_S = { up: "px.s.up", in: "px.s.in", down: "px.s.down" };
 const signed = (r) => (r < 0 ? "−" : r > 0 ? "+" : "") + Math.abs(r).toFixed(2);
-/* Results › What we learned: every measured post's 80% range as a grey band (frozen when it was booked), its expected
+/* Learn › What we learned: every measured post's 80% range as a grey band (frozen when it was booked), its expected
    value as a tick and what it did as a dot, on one log scale from 0.1× to 10× a typical post on that network. Grouped
    by network, oldest first; the dot is green above the range, ink inside it, orange below. A post whose range was made
    after it went out ("late") is left out: that is no test. Click a row to open the reel. */
@@ -368,7 +368,7 @@ function weeklyCell(net, fmt) {
   const label = tr("wk.aria", { net: netName(net), list: w.wk.map(fmt).join(", ") });
   return `<td class="rn-wk" title="${esc(label)}">${spark(w.wk, { w: 96, h: 24, label, cls: "rn-spark" })}${ch}</td>`;
 }
-/* Results › What we learned › Best time to post, from the studio's own numbers: day of the week × hour (the audience's
+/* Learn › What we learned › Best time to post, from the studio's own numbers: day of the week × hour (the audience's
    clock), each cell the views per post that went out then; hover or focus for how many posts. "All networks" compares
    each post with its own network's median (×), so YouTube's big numbers do not drown the rest; a network whose posts
    are shown to nobody is left out of it. "Usual" is the network's average views per post. The slots Plan posts books (slotsOf) are outlined, so the owner sees whether
@@ -444,7 +444,7 @@ function bestTimeHtml() {
     ${say.length ? `<p class="bt-say">${say.map((s) => esc(s)).join(" ")}</p>` : ""}${rbExperimentsHtml()}</section>`;
 }
 document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-btnet]"); if (!b) return; BT.net = b.dataset.btnet; renderHome(true); });
-/* Results › a band's network name opens Posting's Week with only that network (its lane). */
+/* Learn › a band's network name opens Posting's Week with only that network (its lane). */
 document.addEventListener("click", (e) => {
   const a = e.target.closest?.("[data-lanenet]"); if (!a) return;
   e.preventDefault();
@@ -485,7 +485,7 @@ document.addEventListener("click", (e) => {
   const k = { learn: "next", schedule: "where" }[t.dataset.restab] || t.dataset.restab;
   if (RES_TABS[k]) location.hash = rbHash(k);
 });
-/* ---------- Results › Every post and the YouTube channel (GET /api/perf/table, /api/perf/channel) ----------
+/* ---------- Learn › Every post and the YouTube channel (GET /api/perf/table, /api/perf/channel) ----------
    Every post's latest numbers in one table, and every video on the connected YouTube channels (Shorts, long videos,
    live), the ones the studio did not make too. The owner, 14 Nov: "make sure all the above performance should be
    able to see on the console". */
@@ -527,6 +527,8 @@ function tableHtml() {
   const cols = [["likes", "tb.likes"], ["comments", "tb.comments"], ["shares", "tb.shares"], ["saves", "tb.saves"], ["avg_view_pct", "tb.pct"]]
     .filter(([k]) => rows.some((x) => x.measured && Number(x[k]) > 0));
   const vmax = Math.max(1, ...rows.map((x) => Number(x.views) || 0));
+  const hasTimes = rows.some((x) => x.times != null);
+  const timesCell = (x) => (!hasTimes ? "" : `<td class="num ${x.times == null ? "meta" : "vxtimes " + timesTone(x.times)}">${x.times == null ? "–" : esc(timesText(x.times)) + "×"}</td>`);
   const RETIRED = { replaced: "tb.r.replaced", removed: "tb.r.removed" };
   const post = (x) => {
     const r = overview.reels.find((y) => y.slug === x.slug);
@@ -544,18 +546,18 @@ function tableHtml() {
       ${old ? `<button class="linkish" data-tblold="1">${tr(tblOld ? "tb.oldhide" : "tb.old", { n: old })}</button>` : ""}
       <label class="meta">${tr("tb.sort")} <select data-tblsort>${["at", "views", "reactions"].map((k) => `<option value="${k}" ${k === tblSort ? "selected" : ""}>${tr(TB_SORT[k])}</option>`).join("")}</select></label></div>`;
   return `<section class="sheet tbsheet">${head}
-    <div class="tscroll"><table class="facts ptable"><thead><tr><th>${tr("tb.reel")}</th>${nets.length > 1 ? `<th>${tr("res.net")}</th>` : ""}<th>${tr("tb.when")}</th><th class="num">${tr("tb.views")}</th>
+    <div class="tscroll"><table class="facts ptable"><thead><tr><th>${tr("tb.reel")}</th>${nets.length > 1 ? `<th>${tr("res.net")}</th>` : ""}<th>${tr("tb.when")}</th><th class="num">${tr("tb.views")}</th>${hasTimes ? `<th class="num" title="${esc(tr("t43_tb.timestip"))}">${esc(tr("t43_tb.times"))}</th>` : ""}
       ${cols.map(([k, label]) => `<th class="num" ${k === "avg_view_pct" ? `title="${esc(tr("tb.pcthint"))}"` : ""}>${tr(label)}</th>`).join("")}<th></th></tr></thead>
     <tbody>${shown.map((x) => {
       const open = x.url && /^https?:/.test(x.url) && !/compose|studio|admin|manager|business\.google/.test(x.url) && x.retired !== "removed";
       return `<tr class="${x.best ? "best" : ""}${x.measured ? "" : " unread"}${x.retired ? " retired" : ""}"><td class="reelcell">${post(x)}</td>
         ${nets.length > 1 ? `<td class="netcell">${netLogo(chOf(x.network), "sm")} ${esc(NET_NAME[chOf(x.network)] || NET_NAME[x.network] || x.network)}</td>` : ""}<td class="meta">${esc(whenText(x.at))}</td>
-        ${x.measured ? `<td class="num vcell">${x.views == null ? '<span class="meta">–</span>' : `<span class="vwrap" aria-hidden="true"><i style="width:${(100 * (Number(x.views) || 0) / vmax).toFixed(1)}%"></i></span>${Number(x.views).toLocaleString()}`}</td>`
+        ${x.measured ? `<td class="num vcell">${x.views == null ? '<span class="meta">–</span>' : `<span class="vwrap" aria-hidden="true"><i style="width:${(100 * (Number(x.views) || 0) / vmax).toFixed(1)}%"></i></span>${Number(x.views).toLocaleString()}`}</td>${timesCell(x)}`
           + cols.map(([k]) => numCell(x[k], k === "avg_view_pct" ? pct : undefined)).join("")
-          : `<td class="waitcell">${tr("tb.waiting")}</td>${cols.map(() => '<td class="num"><span class="meta">–</span></td>').join("")}`}
+          : `<td class="waitcell">${tr("tb.waiting")}</td>${timesCell(x)}${cols.map(() => '<td class="num"><span class="meta">–</span></td>').join("")}`}
         <td>${open ? `<a class="linkish" href="${escUrl(x.url)}" target="_blank" rel="noopener">${tr("act.open")} ↗</a>` : ""}</td></tr>`;
     }).join("")}</tbody>
-    <tfoot><tr><td colspan="${nets.length > 1 ? 3 : 2}"><b>${tr("tb.total", { n: live.length })}</b></td><td class="num"><b>${total("views").toLocaleString()}</b></td>${cols.map(([k]) => `<td class="num">${k === "avg_view_pct" ? "" : `<b>${total(k).toLocaleString()}</b>`}</td>`).join("")}<td></td></tr></tfoot></table></div>
+    <tfoot><tr><td colspan="${nets.length > 1 ? 3 : 2}"><b>${tr("tb.total", { n: live.length })}</b></td><td class="num"><b>${total("views").toLocaleString()}</b></td>${hasTimes ? "<td></td>" : ""}${cols.map(([k]) => `<td class="num">${k === "avg_view_pct" ? "" : `<b>${total(k).toLocaleString()}</b>`}</td>`).join("")}<td></td></tr></tfoot></table></div>
     ${rows.length > 12 ? `<button class="linkish" data-tblall="1">${tblAll ? tr("tb.less") : tr("tb.more", { n: rows.length })}</button>` : ""}
     <p class="meta">${tr("tb.hint", { d: tableView.days })}</p></section>`;
 }
@@ -607,7 +609,7 @@ document.addEventListener("change", (e) => {
   if (e.target.matches?.("[data-chpriv]")) { chanPriv = e.target.checked; renderHome(true); }
 });
 
-/* ---------- Results › Comments (GET/POST /api/comments…, py/studio/comments.py) ----------
+/* ---------- Today › Comments (GET/POST /api/comments…, py/studio/comments.py) ----------
    Every comment from YouTube, Bluesky and the Facebook Page in one list. A reply is drafted only from the owner's own
    answers; the owner sends it, or turns on "Answer plain questions by myself" for saved answers only. */
 let cmView = null, cmBusy = false, cmFilter = "open";
@@ -759,7 +761,7 @@ document.addEventListener("submit", async (e) => {
   renderComments.answersOpen = true;
   if (await cmPost("/api/comments/answers", { topics: changed, link: String(new FormData(f).get("link") || "") }, tr("cm.answerssaved"))) await loadComments();
 });
-/* ---------- Results › what the numbers say (GET /api/perf/insights, py/studio/perf.py insights) ----------
+/* ---------- Learn › what the numbers say (GET /api/perf/insights, py/studio/perf.py insights) ----------
    The owner, 18 Nov: "check if the reels are doing well … any other optimization or enhancement we can make?". What
    answered it was read off the channel table by hand: the opening that broke out, the Short that stalled, how much of a
    Short people watch, that the live stream gains followers and the Shorts do not, posts going to an account few people
@@ -790,8 +792,8 @@ function insCards() {
   }
   if (y?.stalled?.length) out.push({ k: "stalled", tone: "bad", icon: "alert", t: tr(y.stalled.length === 1 ? "in.stall.t1" : "in.stall.t", { n: y.stalled.length }),
     big: `<span lang="ja">${esc(reelName(y.stalled[0].slug))}</span>`, sub: tr("in.stall.sub", { v: insN(y.stalled[0].views), m: insN(y.median) }), act: tr("in.stall.do") });
-  if (y?.watch) out.push({ k: "watch", tone: "info", icon: "eye", t: tr("in.watch.t"), big: tr("in.watch.big", { s: y.watch.avgS, of: y.watch.seconds }),
-    sub: tr("in.watch.sub", { p: y.watch.pct, n: y.watch.n }), act: tr("in.watch.do") });
+  if (y?.watch) out.push({ k: "watch", tone: "info", icon: "eye", t: tr("in.watch.t"), big: `${y.watch.pct} %`,
+    sub: tr("in.watch.sub", { n: y.watch.n, of: y.watch.seconds }), act: tr("in.watch.do") });
   const st = V.stories;
   if (st?.need) out.push({ k: "stories", tone: "warn", icon: "camera", t: tr("in.story.t"), big: tr(st.need === "permission" ? "in.story.perm" : "in.story.conn"),
     sub: tr("in.story.lost", { n: st.out }), act: tr("in.story.do") });
@@ -802,8 +804,8 @@ function insCards() {
   if (V.outside) {
     // 14 Dec 2026: said as a finding only when the rank test says so (sure); else the plain medians, as before.
     const o = V.outside, sure = o.sure && o.ratio >= 1.5;
-    out[sure ? "unshift" : "push"]({ k: "outside", tone: sure ? "warn" : "info", icon: "film", t: tr(sure ? "p42_out.t" : "in.out.t", { x: o.ratio }), big: insVs(o.median, o.studio),
-      sub: sure ? tr("p42_out.sub", { n: o.n, s: o.studioN, p: pText(o.p) }) : tr("in.out.sub", { n: o.n }), act: tr(sure ? "p42_out.do" : "in.out.do") });
+    out[sure ? "unshift" : "push"]({ k: "outside", tone: sure ? "warn" : "info", icon: o.kind === "timelapse" ? "clock" : "film", t: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.t" : "p42_out.t") : "in.out.t", { x: o.ratio }), big: insVs(o.median, o.studio),
+      sub: sure ? tr(o.kind === "timelapse" ? "t43_lapse.sub" : "p42_out.sub", { n: o.n, s: o.studioN, p: pText(o.p) }) : tr("in.out.sub", { n: o.n }), act: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.do" : "p42_out.do") : "in.out.do") });
   }
   const tn = V.trend;
   if (tn && tn.verdict !== "flat") out[tn.verdict === "down" ? "unshift" : "push"]({ k: "trend", tone: tn.verdict === "down" ? "bad" : "good", icon: "wave", t: tr(tn.verdict === "down" ? "p42_trend.down" : "p42_trend.up", { net: esc(NET_NAME[tn.network] || tn.network) }),
@@ -849,7 +851,7 @@ function insDetail(k) {
     : `<p>${tr("in.story.sum", { v: insN(V.stories.views), r: insN(V.stories.reach), n: V.stories.read })}</p><p class="meta">${tr("in.story.how")}</p>`;
   if (k.startsWith("acct-")) { const a = (V.accounts || []).find((x) => `acct-${x.network}` === k); return a ? `<p>${tr("in.acct.why", { net: esc(NET_NAME[a.network] || a.network), h: esc(a.handle) })}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("nav.accounts")}</a></p>` : ""; }
   if (k === "outside" && V.outside) return `<p>${tr("in.out.why", { n: V.outside.n, m: insN(V.outside.median), s: insN(V.outside.studio) })}</p>${V.outside.kept ? `<p>${tr("in.out.kept", { o: V.outside.kept.outside, s: V.outside.kept.studio })}</p>` : ""}
-    ${V.outside.sure ? `<p>${tr("p42_out.why", { x: V.outside.ratio, p: pText(V.outside.p), a: V.outside.seconds?.outside ?? "–", b: V.outside.seconds?.studio ?? "–" })}</p>` : ""}
+    ${V.outside.sure ? `<p>${tr(V.outside.kind === "timelapse" ? "t43_lapse.why" : "p42_out.why", { x: V.outside.ratio, p: pText(V.outside.p), a: V.outside.seconds?.outside ?? "–", b: V.outside.seconds?.studio ?? "–" })}</p>` : ""}
     ${(V.outside.top || []).length ? `<ul class="inlist">${V.outside.top.map((x) => row(`<span lang="ja">${esc(x.title || "")}</span>`, insN(x.views), yt(x.id))).join("")}</ul>` : ""}`;
   if (k === "trend" && V.trend) return `<p>${tr("p42_trend.why", { n: V.trend.n, since: esc(V.trend.since), a: V.trend.first, b: V.trend.last, r: signed(V.trend.rho), lo: signed(V.trend.low), hi: signed(V.trend.high) })}</p>`;
   if (k === "model" && predView?.skill?.rho != null) return `<p>${tr("p42_model.why", { r: signed(predView.skill.rho), lo: signed(predView.skill.low), hi: signed(predView.skill.high), n: predView.skill.n, w: predView.width ?? "–" })}</p>`;
@@ -894,7 +896,7 @@ document.addEventListener("change", async (e) => {
    each network, website visits, link clicks and the Maps listing, out and booked), Every post (#/results/posts, with
    predicted vs actual), YouTube channel (#/results/youtube). */
 const rbHash = (k) => (k === "overview" ? "#/results" : "#/results/" + k);
-// WEEKLY VIEWS: the one definition (Track B). Results › Views this week and Reels › Today both call this; no page
+// WEEKLY VIEWS: the one definition (Track B). Learn › Views this week and Today both call this; no page
 // recomputes it. The numbers come from the server (py/studio/perf.py week_views, in every /api/perf/table answer as
 // `week`): views so far on the posts that went out in the last 7×24 hours, against what the posts of the 7 days before
 // had at this same point last week (like with like: young posts are still gaining views); replaced or removed uploads
@@ -1000,7 +1002,7 @@ function rbTestHtml(k) {
 }
 /* What the studio already does about a card, said only where it is true. */
 const RB_DOES = { model: "rb.does.model" };
-/* Results › Best time › Experiments running (BL-109). Plan posts books every 4th post on a network with more than one
+/* Learn › Best time › Experiments running (BL-109). Plan posts books every 4th post on a network with more than one
    listed hour at one of its other hours (helper.mjs EXPLORE_EVERY; the plan item says test: "hour", the posting row does
    not keep it), so a test is a booking or post at a listed hour other than the network's usual one (amcHours). Read when
    RB_TEST_N posts there are about 3 days old; until then an early ratio against the usual hour, from 2 measured posts. */
@@ -1074,10 +1076,12 @@ function rbNextHtml(perfWait, vlogOnly) {
       <section class="sheet" data-anchor="worked"><h2>${tr("res.learned")}</h2>
         ${pv ? `<div class="learnprog">${pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? `<p><b>${esc(findHead(pv))}</b></p>` : ""}<div class="sbar big" role="progressbar" aria-valuenow="${pv.measured || 0}" aria-valuemax="${pv.needed || 15}"><i style="width:${pct}%"></i></div>
           <p class="meta">${tr((pv.measured || 0) >= (pv.needed || 15) ? "res.measuredok" : "res.measured", { n: pv.measured || 0, of: pv.needed || 15 })}</p></div>` : perfWait || `<p class="meta">${tr("res.soon")}</p>`}
+        ${pv?.measured >= (pv?.needed || 15) && !pv.worked?.length ? `<p class="t43-none">${ico("info", "sm")} <b>${esc(tr("t43_none"))}</b></p>` : ""}
         ${pv?.worked?.length ? `<h3>${tr("res.worked")}</h3><ul class="idealist">${pv.worked.map(effectRow).join("")}</ul>` : ""}
         ${pv?.didnt?.length ? `<h3>${tr("res.didnt")}</h3><ul class="idealist">${pv.didnt.map(effectRow).join("")}</ul>` : ""}
-        ${pv && !pv.worked?.length && !pv.didnt?.length ? `<p class="meta">${tr("res.notyet")}</p>` : ""}
-        ${pv?.noise ? `<p class="rb-does">${ico("info", "sm")} ${esc(tr("p42_noise", { x: pv.noise.spread, m: pv.noise.mult, n: insN(pv.noise.postsNeeded), p: Math.round((pv.noise.steerSure || 0.8) * 100) }))}</p>` : ""}
+        ${pv?.hints?.length ? `<details class="t43-hints"><summary>${esc(tr("t43_hints", { n: pv.hints.length }))}</summary><p class="meta">${esc(tr("t43_hintsnote", { p: learnBar() }))}</p><ul class="idealist">${pv.hints.map(effectRow).join("")}</ul></details>` : ""}
+        ${pv && !pv.worked?.length && !pv.didnt?.length && !pv.hints?.length ? `<p class="meta">${tr("res.notyet")}</p>` : ""}
+        ${pv?.noise ? `<p class="rb-does">${ico("info", "sm")} ${esc(tr("p42_noise", { x: pv.noise.spread, m: pv.noise.mult, n: insN(pv.noise.postsNeeded), p: learnBar() }))}</p>` : ""}
         ${rbRejLine()}
         <p class="rb-does">${ico("check", "sm")} ${esc(tr("rb.does.worked"))}</p>
         ${pv?.method ? `<details class="meta"><summary>${tr("res.how")}</summary><p>${esc(pv.method)}</p></details>` : ""}</section>
@@ -1099,7 +1103,7 @@ const RB_FIND = [
   ["posts", "list", "rs.t.posts", "rb.f.postssub", rbGo("#/results/posts"), "every post table all posts numbers すべての投稿 表"],
   ["runs", "refresh", "ab.h", "rb.f.runssub", rbGo("#/posting", "checks"), "runs by itself automation auto booking autopilot 自動 ひとりでに"],
   ["learnedlooks", "clapper", "rb.f.looks", "rb.f.lookssub", () => openMaker(), "learned looks use what worked steer steering learned 学習 効いた見た目"],
-  ["loop", "refresh", "rb.f.loop", "rb.f.loopsub", rbGo("#/today", "loop"), "loop pdca plan do check act cycle ループ サイクル"],
+  ["loop", "refresh", "rb.f.loop", "rb.f.loopsub", rbGo("#/home", "loop"), "loop pdca plan do check act cycle ループ サイクル"],
   ["map", "user", "rb.f.map", "rb.f.mapsub", rbGo("#/accounts"), "accounts map connections networks map アカウント マップ 接続"],
   ["photos", "camera", "sub.photos", "rb.f.photossub", rbGo("#/photos"), "photo posts photos carousel stories 写真 投稿 カルーセル"],
 ];
@@ -1135,12 +1139,9 @@ function renderResults() {
   }
   const rows = POST_NETS.filter((n) => by[n].posted + by[n].scheduled).map((n) => `<tr><td class="netcell">${netLogo(n, "sm")} ${esc(NET_NAME[n])}</td>${bar(n)}<td class="num">${by[n].posted}</td><td class="num">${by[n].scheduled}</td>
     <td class="nextcell">${nextAt[n] ? esc(whenText(nextAt[n])) : "–"}</td><td class="num">${esc(perfView?.networks?.[n]?.median != null ? String(perfView.networks[n].median) : "–")}</td></tr>`).join("");
-  const pv = perfView && !perfView.unavailable ? perfView : null;
   const perfWait = perfView === undefined ? `<div class="loading-block" role="status"><span class="spin"></span><span>${tr("res.reading")}</span></div>`
     : perfView?.unavailable ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("res.unread")} <button class="linkish" data-perfretry="1" data-kind="bring">${ico("refresh", "sm")}${tr("sys.retry")}</button></p>` : "";
-  const pct = pv ? Math.min(100, Math.round(100 * (pv.measured || 0) / (pv.needed || 15))) : 0;
   const need = perfCollect?.needsNumbers || [];
-  const sug = perfSuggest?.suggestions || [];
   const vlogOnly = !!tableView?.rows?.length && tableView.rows.every((x) => /^vlog-\d+$/.test(x.slug));  // long videos: the suggestions are reel recipes
   const resTabs = Object.keys(RES_TABS).filter((k) => k === resTab || tabShown("results/" + k));  // simple mode: Overview alone, no tab row
   // lyKeepFocus: a field being typed in (Website visits setup) keeps its focus when a reading arrives and redraws.

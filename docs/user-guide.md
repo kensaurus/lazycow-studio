@@ -43,14 +43,14 @@ tour" with Ctrl K): pop-up windows explain every page, 1999 style. Esc, or **MAK
 The page shows a **Getting started** list until each step is done. The steps, in order:
 
 1. **System** (top bar). Every line is green or amber. A red line says what is missing.
-2. **Footage › Choose a folder** (or drop your videos on Home). Pick the folder or drive with your videos, or press **Add from Google Photos** under **Other ways**. Tagging starts by itself.
-3. **Settings › Keys & AI › This project**. Type your name, link and hashtags, and the words the studio must never use.
-4. **Reels › Make reels**. A new project has no themes yet: pick the ready-made story closest to your place (cafe, guesthouse or inn, campsite, shop, restaurant, or one for any place) and its first reel is made. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
+2. **Make › Footage › Choose a folder** (or drop your videos on Today). Pick the folder or drive with your videos, or press **Add from Google Photos** under **Other ways**. Tagging starts by itself.
+3. **Settings › General & AI › This project**. Type your name, link and hashtags, and the words the studio must never use.
+4. **Make › Make reels**. A new project has no themes yet: pick the ready-made story closest to your place (cafe, guesthouse or inn, campsite, shop, restaurant, or one for any place) and its first reel is made. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
 5. **Make reels**. Each reel takes about six minutes. You can keep working.
    Under **More**, the length: the short loop (13-25 s), the long explainer (40-60 s) or **Site walk (25-40 s)**: five long, slow moving shots with the headline from the first frame and the loop ending, the cut that keeps viewers like a camera time-lapse. A site walk needs at least three video clips of about 6 s or more; film slow, steady shots of 10 s or longer for it.
-6. **Reels › To review**. Watch each reel. Press **Approve** or **Reject**.
+6. **Make › To review**. Watch each reel. Press **Approve** or **Reject**.
 7. **Settings › Accounts**. Connect each network once.
-8. **Posting › Plan posts**. The studio books your approved reels, one post a day per network.
+8. **Post › Plan posts**. The studio books your approved reels, one post a day per network.
 
 ```mermaid
 flowchart LR
@@ -63,29 +63,40 @@ flowchart LR
 
 ## A tour, page by page
 
-The top bar starts at **Home**, then the five sections in the order work moves: **Footage**, **Reels**, **Posting**, **Results** and **Settings**, and ends with **More tools**. Keys 1 to 7 open them. A section with more than one page shows its pages as tabs. On a phone (420 px wide or less) they show as icons that share the width, each a full finger's height; their names show when you point at them, and screen readers read them. A number beside **Footage** counts the clips that came in since you last opened it.
+The top bar has four places, in the order work moves: **Today** (what needs you, what happened, what goes out next), **Make** (footage in, videos out), **Post** (when and where) and **Learn** (what came back). **Settings** and **More tools** are the two icons after them. Keys 1 to 6 open them. A place with more than one page shows its pages as one row of tabs beside its name: Today has Overview, Comments and Activity log; Make has Footage, Reels, Explainers, Words, Long videos, Product videos and Photo posts; Post has Schedule, Versions and YouTube channel; Learn has Results and Research. Every older address and bookmark still opens its page.
 
-**Simple or all tools.** A new project starts **simple**: the menus show the everyday tools (Home, Footage, Reels and To review, Posting, Results' overview, Accounts and Settings), and everything else waits one click away on **More tools**. A project that has already made reels, long videos or posts shows **all tools** until you choose. Switch with **Show all tools** on More tools or in **Settings › General & AI › Everyday settings**; it is saved per project. A hidden tool still opens from its link, a bookmark or Ctrl K, with one line saying it is hidden in simple mode. In simple mode the top bar keeps five controls: the setup chip (until setup is done), **?** Help, the bell, the language and **⋯ More**, which holds search (Ctrl K), Refresh, the colours, the system check, About and **Show all tools**; the version chip, the search box, Refresh, the colours button, the system dot and the status bar's key hints come back in all-tools mode. Problems show as a dot on the bell and in the strip under the bar. Every keyboard shortcut works in both.
+**Simple or all tools.** A new project starts **simple**: the menus show the everyday tools (Today, Footage, Reels and Explainers, the schedule, Results' overview, Accounts and General & AI), and everything else waits one click away on **More tools**. A project that has already made reels, long videos or posts shows **all tools** until you choose. Switch with **Show all tools** on More tools or in **Settings › General & AI › Everyday settings**; it is saved per project. A hidden tool still opens from its link, a bookmark or Ctrl K, with one line saying it is hidden in simple mode. In simple mode the top bar keeps five controls: the setup chip (until setup is done), **?** Help, the bell, the language and **⋯ More**, which holds search (Ctrl K), Refresh, the colours, the system check, About and **Show all tools**; the version chip, the search box, Refresh, the colours button, the system dot and the status bar's key hints come back in all-tools mode. Problems show as a dot on the bell and in the strip under the bar. Every keyboard shortcut works in both.
 
 **What the buttons' colours mean:** black saves or confirms, pink makes a video, dark blue-green sends something out (post, book, download, copy), lilac asks an AI service, light blue-green brings something in, red removes or stops. In dark colours black turns white. A button with an arrow and no coloured block only takes you somewhere.
 
-### Home
+### Today
 
-`#/` opens Home. A project with no footage yet shows one box: **Drop your videos here and we make your first reel**. Drop files on it, press **Choose a folder** (the folder picker, on Footage › Add) or **Choose files**. When the project's footage folder already holds photos or videos the studio has not read, a box above it says how many, with **Read these N files now** (a new studio reads its folder by itself a few seconds after it first starts; a look-only studio never reads by itself, so there the button is the way). In the folder picker, a folder that is already one of your footage folders offers **Check for new files here**, then **Read these N files now**. Under the drop box, **Pick a starter story** opens Make reels and its ready-made story ideas; the cards are Cafe, Guesthouse or inn, Campsite, Shop and **Any place**, for a place that is none of those. Once footage is in, the setup steps live in the chip in the header (add footage, make the first reel, connect a network, book the first post; no sign-in stands before the first reel: until you approve your first reel, What needs you and Posting hold back sign-in and connect reminders for networks, and the first review comes first). Each ticks itself when the studio sees it happen, and the chip goes away when all four are done. Until the project has a reel of its own, Home puts one next step on top: **Make your first reel** (**Open Make reels**; a project with no themes yet gets the starter stories under it). Home then shows what needs you and the next posts, and once the first steps are done, the loop (what runs by itself) and the last 7 days' views in one line.
+![Today: what needs you, what happened since yesterday evening, what goes out next, and the loop](img/pages/today.gif)
+
+`#/` opens Today. A project with no footage yet shows one box: **Drop your videos here and we make your first reel**. Drop files on it, press **Choose a folder** (the folder picker, on Make › Footage › Add) or **Choose files**. When the project's footage folder already holds photos or videos the studio has not read, a box above it says how many, with **Read these N files now** (a new studio reads its folder by itself a few seconds after it first starts; a look-only studio never reads by itself, so there the button is the way). In the folder picker, a folder that is already one of your footage folders offers **Check for new files here**, then **Read these N files now**. Under the drop box, **Pick a starter story** opens Make reels and its ready-made story ideas; the cards are Cafe, Guesthouse or inn, Campsite, Shop and **Any place**, for a place that is none of those. Once footage is in, the setup steps live in the chip in the header (add footage, make the first reel, connect a network, book the first post; no sign-in stands before the first reel: until you approve your first reel, What needs you and Posting hold back sign-in and connect reminders for networks, and the first review comes first). Each ticks itself when the studio sees it happen, and the chip goes away when all four are done. Until the project has a reel of its own, Today puts one next step on top: **Make your first reel** (**Open Make reels**; a project with no themes yet gets the starter stories under it).
+
+Once there are reels, Today answers four questions, top to bottom:
+
+- **What needs you**: each thing in words, with its cause and one button that fixes it. A network that reaches almost no one says how many posts are still booked there and offers **Stop the N booked**; nothing stops until you confirm.
+- **Since yesterday evening**: what went out, what was made, and what stopped, each failed job named with its reason.
+- **Going out next**: the next posts with their time, network and reel, and the last 7 days' views.
+- **The loop**: four tiles, **Plan → Do → Check → Act**, and a line back from Act to Plan. The line above them says what the studio does by itself and when it last did it, for example "makes up to 2 draft reels a day when new footage comes in (last time: 2 on Sun 29 Nov)". **Plan** counts the themes with fresh footage and the reels your unused footage is enough for. **Do** is reels to review, what is being made, and how far the bookings reach. **Check** is this week's views (the same number as in Results) and how many posts are measured. **Act** says whether anything is proven enough for new reels to use it, which headlines were retired, and the next test hour. **Settings** opens the switches.
+
+**Comments** and **Activity log** are the other two tabs.
 
 ### More tools
 
-Every tool that simple mode keeps off the menus, grouped by section (Reels, Posting, Results, Settings), one card each with what it is for: Today, Being made, Words, Long videos, Photo posts, Versions, YouTube, Research, Reply on Bluesky, What to try next, Where views come from, Every post, YouTube numbers, Comments, Activity log and Workflow. Each card says how often this project used it and when last. These counts stay on your computer (`<data>/usage.json`) and are never sent anywhere; **Settings › General & AI › About and usage** shows them as a table.
+Every tool that simple mode keeps off the menus, grouped by place (Today, Make, Post, Learn, Settings), one card each with what it is for: Being made, Words, Long videos, Photo posts, Versions, YouTube, Research, Reply on Bluesky, What to try next, Where views come from, Every post, YouTube numbers, Comments, Activity log and Workflow. Each card says how often this project used it and when last. These counts stay on your computer (`<data>/usage.json`) and are never sent anywhere; **Settings › General & AI › About and usage** shows them as a table.
 
 Under the top bar, on every page, **What needs you** says in one row what to do, worst first, each with one button that fixes it. Red means something is broken: a post or a render will not happen until you fix it. Amber means it will become a problem, for example a sign-in that ends in a few days. A plain item is a to-do, such as reels waiting for review. **All N** opens the whole list in place, with each item's detail; × hides the row until something new comes up. When nothing needs you, it says so, and how posting runs by itself.
 
-The maps, the lanes and the other graphics move a little: footage and posts flow along the wires, dots breathe, entrances play once. **Settings › Keys & AI › This studio › Motion on the graphics** sets it: **Auto** follows your system's reduced-motion setting, **On** moves them anyway, **Reduced** keeps everything still. When Auto keeps them still, a note above the first graphic says so, with **turn them on**.
+The maps, the lanes and the other graphics move a little: footage and posts flow along the wires, dots breathe, entrances play once. **Settings › General & AI › This studio › Motion on the graphics** sets it: **Auto** follows your system's reduced-motion setting, **On** moves them anyway, **Reduced** keeps everything still. When Auto keeps them still, a note above the first graphic says so, with **turn them on**.
 
 ### Footage
 
-![Footage: days of posts left, a map of where the clips were filmed, then every clip and photo marked used or unused, filtered to videos](img/pages/footage.gif)
+![Footage: what to film next, how many reels are left, then what you filmed, each clip a dot coloured by how often it was used](img/pages/footage.gif)
 
-Every photo and video the studio can use, with its tags, in three tabs: **Fresh footage** (how long it lasts, where it was filmed, reuse, cameras, what to film next), **Library** (the filters and every clip, grouped, the newest group open and the rest folded, ten groups at a time) and **Sources** (every way in, and where footage comes from). The **Library** tab says how many clips came in since your last visit (for example "8 new since 21 Nov"; this browser remembers the visit), and the **New** filter beside **All** shows just those. Opening Footage shows Fresh footage when footage is running low, otherwise the Library; each tab has its own address (`#/footage/health`, `#/footage/library`, `#/footage/sources`), and typing in the search box opens the Library. **Sources** holds every way in, and under it **Where footage comes from**: a map with the project in the middle and each place it reads as a branch (a Drive folder, the Google Photos picks, the drop box, files dropped on the page, a Google Form), with its clips, how many are unused, when it was last checked and whether it is watched. A soft pulse moves along the line of each place the studio watches, towards the project; a dashed line means nothing comes in from there yet (red: the studio cannot read it). If your computer is set to reduce motion, nothing on the maps moves. Click a place for its details, **Look for new files**, **Browse this folder** or **Stop reading this folder**. **Fresh footage** says how many more reels your unused clips can make, and what to film next. Three "unused" numbers count different things, and each says which: Fresh footage counts usable ranch videos never in a reel (about 9 make one reel); a place on the Sources map counts all its files, photos too, not in any reel or long video; **Settings › Workflow** counts every ranch file not in a reel. At its top:
+Every photo and video the studio can use, with its tags, in three tabs: **Fresh footage** (how long it lasts, where it was filmed, reuse, cameras, what to film next), **Library** (the filters and every clip, grouped, the newest group open and the rest folded, ten groups at a time) and **Sources** (every way in, and where footage comes from). The **Library** tab says how many clips came in since your last visit (for example "8 new since 21 Nov"; this browser remembers the visit), and the **New** filter beside **All** shows just those. Opening Footage shows Fresh footage when footage is running low, otherwise the Library; each tab has its own address (`#/footage/health`, `#/footage/library`, `#/footage/sources`), and typing in the search box opens the Library. **Sources** holds every way in, and under it **Where footage comes from**: a map with the project in the middle and each place it reads as a branch (a Drive folder, the Google Photos picks, the drop box, files dropped on the page, a Google Form), with its clips, how many are unused, when it was last checked and whether it is watched. A soft pulse moves along the line of each place the studio watches, towards the project; a dashed line means nothing comes in from there yet (red: the studio cannot read it). If your computer is set to reduce motion, nothing on the maps moves. Click a place for its details, **Look for new files**, **Browse this folder** or **Stop reading this folder**. **Fresh footage** says how many more reels your unused clips can make, and what to film next. What to film next comes first, then how many reels are left and how often clips were reused. Reels, Today and **Settings › Workflow** show the same number of reels left; a place on the Sources map counts all its files, photos too, not in any reel or long video. Open **The runway, cameras and where it was filmed** for:
 
 - **Footage runway**: about how many days of posts are left. It counts the days already booked, then how long the reels your fresh footage can still make would last at the pace the schedule uses new reels (different reels booked over the next 14 days). The bar shows booked days (solid), days from fresh footage (hatched) and what reusing clips could add (dashed). The yellow **Film by** flag is three days before it runs out; press it (or the button) to jump to **Film next**, whose first three lines are shown under it.
 - **Where it was filmed**: a real map (OpenStreetMap) with your home place as a dashed circle. Each dot is the footage filmed within about 100 m of one spot (no file's own position is shown), bigger for more files; the green part is not used in a reel yet, the grey part is. Dots close together on screen merge; zoom in to split them. Drag the map (or use the arrow keys) to move it, **+** and **−** to zoom; **Whole area** fits every dot, **Close up** the home place. Click a dot for a note on the map: its place, how many files (with their own GPS, estimated), how many are unused, the days it was filmed, **Open in Google Maps** and **Show in Library** (only its files in the Library tab; the yellow **Filmed** chip beside the tags clears it).
@@ -95,24 +106,21 @@ Every photo and video the studio can use, with its tags, in three tabs: **Fresh 
   - **The map squares** come from OpenStreetMap through the studio, which keeps each one at least 7 days in its data folder (`tiles`) and never downloads more than the views you look at; offline, the squares you saw before still show. To use another map provider, see [self-host](self-host.md#map-tiles).
 
 - **What you filmed** (`#/footage/map`): every clip as a dot, placed by what it shows, so clips of the same kind of thing sit together, with a name on each group (*kitchen*, *night*, *tent*). **How often used** colours a dot by how many reels used it (not yet, once, three or more); **Season** by the month it was filmed. Point at a dot for the clip; a crowd of red dots is a subject the reels have worn out, a green one is footage still waiting. The groups come from the same picture tags the search uses, on your computer.
-- **A closer look** (the line above the map): the tags say roughly what a clip shows, but cannot read a sign or say what happens. Turn this on and each clip's three frames go once to **your own vision model** (Settings › Keys & AI › Your own AI model, for example Ollama with a vision model): it writes down the words in the picture, what happens in one sentence, and the time of day. A clip whose sign says "rental" is then found by *rental*, and the clip card shows what was seen. It never uses a paid service: without your own model the line says so and links to the setting. **Look at N now** does the next batch (40 by default); new footage gets its look after tagging.
+- **A closer look** (the line above the map): the tags say roughly what a clip shows, but cannot read a sign or say what happens. Turn this on and each clip's three frames go once to **your own vision model** (Settings › General & AI › Your own AI model, for example Ollama with a vision model): it writes down the words in the picture, what happens in one sentence, and the time of day. A clip whose sign says "rental" is then found by *rental*, and the clip card shows what was seen. It never uses a paid service: without your own model the line says so and links to the setting. **Look at N now** does the next batch (40 by default); new footage gets its look after tagging.
 
 **Add from Google Photos** opens Google's picker: since March 2025 an app can only read the photos you pick there, so a renamed or new album is not seen until you pick its items. Search does not find album names in the picker; open the album in Google Photos to see what is in it.
 
 ### Reels
 
-![Reels: the reels waiting for review beside the Studio Monitor (reels by stage, work running now, the next posts, a 7-day grid coloured by state); pointing at a reel scrubs through it](img/pages/reels.gif)
+![Reels: what to show and at which stage, then every reel; pointing at a reel scrubs through it](img/pages/reels.gif)
 
-![Reels › Today: what goes out today, what waits for you, what finished overnight, and this week's views against last week's](img/pages/today.gif)
+The page opens on the reels waiting for you. Two rows above them choose what is listed: **Show** (reels, site walks, explainers, long cuts, long videos, photo posts) and **Stage** (being made, to review, approved, scheduled, posted, not posting), each with its count. The line beside the tabs says how many reels your unused footage is still enough for, and how many more by reusing clips. Then every reel. A card of a measured reel says how it did as a multiple of a typical post (**1.4×**). **Group by** sorts them by kind, by stage, or by **When made** (today, yesterday, then each day of the last week, then by month; the default). With no filter on, every group folds to one line with its counts and first pictures, so the page stays within two screens; click a line to open it (it stays open while you are on the page). With a filter or **Make reels** open, the two newest groups are open with one row of cards each (**Show all** for the rest), and the later groups and the house reels fold. Beside the state filter, **Every theme** and **Every network** narrow the reels to one theme or to those booked or out on one network. A card shows where the reel is booked or out; hover it for **Post**, **New version**, **Other opening** and **Don't post**. Move the mouse across a card's picture to scrub through the reel (it loads only while you point at it; a click still opens the reel, and the play button plays it with sound). A reel that is not posting says why: rejected in review, replaced by a new cut, or set aside. A person badge means someone can be recognised and has not agreed yet.
 
-The page opens on the reels waiting for you and the **Studio Monitor**: how many reels are at each stage, what is being made now, every post of the next time slot, and **Next 7 days on the networks**: one row per network, one cell per day, filled by its state (solid = booked on the site, hatched = the studio sends it, amber outline = a reminder, red = failed or missing, green = out, dashed = an empty slot that network posts in). Point at a cell for its posts; click it to open that network and day on **Posting**. Below, every reel. **Group by** sorts them by kind, by stage, or by **When made** (today, yesterday, then each day of the last week, then by month; the default). Under the Studio Monitor every group folds to one line with its counts and first pictures, so the page stays within two screens; click a line to open it (it stays open while you are on the page). With a filter or **Make reels** open, the two newest groups are open with one row of cards each (**Show all** for the rest), and the later groups and the house reels fold. Beside the state filter, **Every theme** and **Every network** narrow the reels to one theme or to those booked or out on one network. A card shows where the reel is booked or out; hover it for **Post**, **New version**, **Other opening** and **Don't post**. Move the mouse across a card's picture to scrub through the reel (it loads only while you point at it; a click still opens the reel, and the play button plays it with sound). A reel that is not posting says why: rejected in review, replaced by a new cut, or set aside. A person badge means someone can be recognised and has not agreed yet.
-
-![Reels › Make reels: pick themes, then make them; the reels waiting for review below](img/make-reels.webp)
+![Make › Make reels: pick themes, then make them; the reels waiting for review below](img/make-reels.webp)
 
 | Tab | What it is for |
 |:--|:--|
 | **All reels** | Every reel, with its words, its state and its booked time |
-| **Today** | **The loop** on top: four tiles, **Plan → Do → Check → Act**, and a line back from Act to Plan. **Plan**: how many themes have fresh footage, how many reels it is enough for, which themes need new shots, and **Make reels**. **Do**: reels to review (**Review N**), what is being made, how far the bookings reach (opens the week on Posting), and the drafts the studio made by itself. **Check**: this week's views against the week before (the same number as Results), how many posts are measured, and which network brings most views (**See results**). **Act**: whether new reels **use what worked**, worn headlines retired on Words, the test hours booked and the next one, and **What to try next** (Results). The line above the tiles says what runs by itself (drafts a day, the booking hour, numbers every hour, learning) or what is off; **Settings** opens the switches. Below: what goes out today (time, network, reel, state), what waits for you, what finished overnight and this week's views against last week's. Every row opens its place. On a new project, **Your first week** sits on top: add footage, connect a network, make the first reel, review it, book the first post, read the first numbers, and (optional) set an AI service or your own model. Each step ticks itself when the studio sees it happen (never by hand) and links to where it is done; once all are done it folds into one line, and **×** hides it for this project. |
 | **Being made** | Reels that render now, and those waiting their turn. Each has a strip of its real stages (in line, best moments, 9:16, 4:5, 16:9, sound, network copies, review sheet, ready): the live one moves, with the time in that stage, the time so far and, once there are past runs to go by, the time left. A sound-only remix skips the picture stages. A failed reel shows the stage it stopped at in red, the cause in plain words and **Try again** |
 | **To review** | Reels waiting for your yes or no. **Start reviewing** opens the first one. |
 | **Words** | The word bank: every approved headline and line, and how often reels repeat them |
@@ -122,7 +130,7 @@ The page opens on the reels waiting for you and the **Studio Monitor**: how many
 
 ![To review: a reel plays beside its clips and its words; Approve, New words and Open on the right](img/pages/review.gif)
 
-The queue of reels waiting for you is on the left (picture, headline, score, and a mark for faces, clips to look at or repeated words); the one you pick fills the right: the reel (press it to play), its score, its words, every clip it uses, and notes such as clips to look at or faces that need consent. After **Approve** the next reel in the queue takes its place. **Would land on** shows, for each network Plan posts books on, the first free day and time that would be left for this reel if you approved it now: the reels already approved take their slots first, then the Plan posts rules apply (one post per network a day, each site's booking limit, its posting times, no headline twice on a network within two weeks, no people on Google Maps, LinkedIn only for the long cut). **later** means no free slot within that site's limit yet; **not suited** lists the networks it will not go to. Click a day to see it in **Posting › Week**. It is a preview only: nothing is booked from here. Only networks the studio can post to now get a day; the others show as **not connected**. **With no network connected**, Review says so: **Approve** still approves the reel and copies its files to the ready folder, but nothing is booked or posted. The first approval then asks **Where should this go?** with a **Connect** button for each of your networks (each opens Settings › Accounts at that network) and **Not now (keep it approved)**, which keeps the approval and does not ask again this visit. Once a network is connected, the posting plan books the approved reels from its next run. Move the mouse across the reel's picture to scrub through it. **Approve**, **Reject**, **New words** or **Open**. **Reject** opens three one-tap reasons (**Hook is weak**, **Wrong clip**, **Repeats another reel**) and a note; pick one, or write a note, and press **Reject**. The reel leaves the queue and the reason is kept with it, with its look, so the studio and you can see what goes wrong; the foot of the queue sums up **Why reels were rejected** over the last 30 days. **Why this look** under the score says why the reel looks the way it does (a look that did well on your posts, one being tried out, or one drawn at random), and a reel the studio made by itself from new footage carries **made by itself** (a loop mark in the queue). Keys: J and K move through the queue, A approves, R opens Reject, N draws new words, Space plays, Enter opens.
+The queue of reels waiting for you is on the left (picture, headline, score, and a mark for faces, clips to look at or repeated words); the one you pick fills the right: the reel (press it to play), its score, its words, every clip it uses, and notes such as clips to look at or faces that need consent. After **Approve** the next reel in the queue takes its place. **Would land on** shows, for each network Plan posts books on, the first free day and time that would be left for this reel if you approved it now: the reels already approved take their slots first, then the Plan posts rules apply (one post per network a day, each site's booking limit, its posting times, no headline twice on a network within two weeks, no people on Google Maps, LinkedIn only for the long cut). **later** means no free slot within that site's limit yet; **not suited** lists the networks it will not go to. Click a day to see it in **Post › Week**. It is a preview only: nothing is booked from here. Only networks the studio can post to now get a day; the others show as **not connected**. **With no network connected**, Review says so: **Approve** still approves the reel and copies its files to the ready folder, but nothing is booked or posted. The first approval then asks **Where should this go?** with a **Connect** button for each of your networks (each opens Settings › Accounts at that network) and **Not now (keep it approved)**, which keeps the approval and does not ask again this visit. Once a network is connected, the posting plan books the approved reels from its next run. Move the mouse across the reel's picture to scrub through it. **Approve**, **Reject**, **New words** or **Open**. **Reject** opens three one-tap reasons (**Hook is weak**, **Wrong clip**, **Repeats another reel**) and a note; pick one, or write a note, and press **Reject**. The reel leaves the queue and the reason is kept with it, with its look, so the studio and you can see what goes wrong; the foot of the queue sums up **Why reels were rejected** over the last 30 days. **Why this look** under the score says why the reel looks the way it does (a look that did well on your posts, one being tried out, or one drawn at random), and a reel the studio made by itself from new footage carries **made by itself** (a loop mark in the queue). Keys: J and K move through the queue, A approves, R opens Reject, N draws new words, Space plays, Enter opens.
 
 #### The reel editor
 
@@ -131,6 +139,8 @@ The queue of reels waiting for you is on the left (picture, headline, score, and
 Open a reel to edit it. The editor has the clips on a timeline, the words, the music and the reel's style.
 
 **Where this reel is** sits at the top of **Properties**: made, approved, booked and live, each with its date, and the step it waits on marked in yellow. Under it is one small logo for each network the reel is booked on or out on, with a dot for its state (green: out, blue: booked, amber: a reminder, red: not found). Click a logo to open **Exports** at that network.
+
+**How it did, and what it was made of** follows once the reel is out: its views on each network as a multiple of a typical post there, the choices it was made with (look, text, recipe, length, cut, pace), and how the other reels with each choice did. **Make another like this** opens Make reels with those choices kept. One reel mixes all its choices, so this shows what happened, not which choice did it; the studio acts on a choice only once it is 90% sure (Learn › What to try next).
 
 **Issues** is the lane right under the time ruler: every issue at its place in the reel. Red stops **Save & render** (a rule: a clip used twice, too many photos, a shot over 4 s, no headline in the first half second, the wrong length). Yellow is worth a look before approving: the clip checks (the same warning signs as on the clips), the AI review's captions over the wrong picture or claims not among the approved facts, words too many to read in their time or on screen for under a second, black, frozen or silent stretches from the quality check, and clips enlarged from a small source. A thin band along the lane is a whole-reel issue. Click an issue: the playhead jumps there, its clip or caption is selected and a note says what it is. The chip in the timeline's tool row (**3 to look at**, **All clear**, or the first red rule) and the **Rules** line in **Properties** count the same list; click the chip to go to the first one.
 
@@ -145,30 +155,29 @@ Open a reel to edit it. The editor has the clips on a timeline, the words, the m
 
 The draw rarely repeats what the last four reels used. Night and fire reels keep the house grade, so their dark stays dark. To change a style, open the reel and find **Type, colours and motion**. Pick from each list, or press **Surprise me** for a new set. Then press **Save & render**. Reels made before styles existed look as they did. When the studio kept why it chose a reel's look (a look that did well, one being tried, or a random draw), **Why this look** says so at the top of **Properties** and under **Type, colours and motion**.
 
-### Posting
+### Post
 
-![Posting › Week: one lane per network and a column per day, each post shown by state, and approved reels waiting in the tray](img/pages/posting.gif)
+![Post › Week: one lane per network and a column per day, each post shown by state, and approved reels waiting in the tray](img/pages/posting.gif)
 
-**Posting › Week** opens first: one row per network, one column per day, today in yellow, holidays and events over their day. Each post is a chip with its time and reel: solid = booked on the site, hatched = the studio sends it, amber outline = a reminder, red = failed or missing, green = out, and a dashed box is an empty slot from that network's posting times.
+**Post › Week** opens first: one row per network, one column per day, today in yellow, holidays and events over their day. Each post is a chip with its time and reel: solid = booked on the site, hatched = the studio sends it, amber outline = a reminder, red = failed or missing, green = out, and a dashed box is an empty slot from that network's posting times.
 
 - **Move a post**: drag a hatched or outlined chip to another day of its row (the same time of day). It moves at once; **Undo** in the note moves it back. A post booked on the site itself says why it does not move (move it there). Keyboard: arrow keys move between cells, Enter opens a post, Alt+← and Alt+→ move the focused post a day.
 - **Book a reel**: drag an approved reel from **Approved, waiting** beside the lanes onto an empty slot (or press the reel, then a green slot). A card says what will happen (for example "Booked on TikTok through your Chrome"), and nothing is booked until you press **Book it**. The rules of **Plan posts** apply: one post per network a day, how far ahead each site takes bookings, no reel twice on one network, no people on Google Maps.
 
-*Posting › Calendar. Each icon is one booked post. A solid border means the network holds it; a dashed border means the studio sends it. Each day shows its post times and the reel it uses on the most networks; past weeks with nothing in them are left out.*
+*Post › Calendar. Each icon is one booked post. A solid border means the network holds it; a dashed border means the studio sends it. Each day shows its post times and the reel it uses on the most networks; past weeks with nothing in them are left out.*
 
 | Tab or link | What it is for |
 |:--|:--|
-| **Week**, **Calendar** and **List** | Every booked post by day: the week as lanes, a month, or a list three days at a time (‹ › walk on; the line between them says which days and how many pages). Each has its own address (`#/posting/week`, `#/posting/calendar`, `#/posting/list`; add a network, `#/posting/list/tiktok`). Filter by network with the row of network buttons. A post with a dashed **test** badge goes out at one of its network's other listed hours instead of the usual one: every 4th booking does, so Results › Best time can compare the hours. |
+| **Week**, **Calendar** and **List** | Every booked post by day: the week as lanes, a month, or a list three days at a time (‹ › walk on; the line between them says which days and how many pages). Each has its own address (`#/posting/week`, `#/posting/calendar`, `#/posting/list`; add a network, `#/posting/list/tiktok`). Filter by network with the row of network buttons. A post with a dashed **test** badge goes out at one of its network's other listed hours instead of the usual one: every 4th booking does, so Learn › Best time can compare the hours. |
 | **All reels** | One square per network for each reel: posted, booked, a reminder, or not yet. 12 reels a page, the soonest to go out first |
 | **Sent** | What is out, by the reel's headline (its file name shows on hover) |
 | **Versions** | Better cuts of booked reels, side by side with the live ones |
-| **YouTube channel** | Your channel's videos and playlists: the newest seven open, the rest under **N more videos**. Each card has a views bar. Its total is YouTube's own count now for the newest 15 uploads (any video, the studio's or not); Results counts only the Shorts the studio posted in the last 60 days, as last read, so the two numbers differ. Results › **YouTube channel** shows the channel's all-time total |
-| **Research** | Ideas and trends, events nearby, your website against your reels, broken links (needs a Firecrawl key), and **Reply on Bluesky** (needs Bluesky connected; see below) |
+| **YouTube channel** | Your channel's videos and playlists: the newest seven open, the rest under **N more videos**. Each card has a views bar. Its total is YouTube's own count now for the newest 15 uploads (any video, the studio's or not); Results counts only the Shorts the studio posted in the last 60 days, as last read, so the two numbers differ. Learn › **YouTube channel** shows the channel's all-time total |
 | **Plan posts** | Books every approved reel that is not booked yet |
 
 Under the schedule: the swap of older bookings, booked reels whose sound is off the level (**Fix their sound**), better versions, and **Runs by itself**. What needs a look among them is also in **What needs you** at the top, counted by the same rule (a post that did not go out in the last two weeks and was not booked again on that network since). **Runs by itself › Preview** lists each booking it would make in columns (when, where, the reel's headline, a **test hour** badge) and names any network it leaves out because nobody sees its posts.
 
-**Plan posts** leaves out a network whose posts nobody sees: every post measured on the account in use now at 0, three or more of them, the oldest two days out (Results › Reach calls it stalled). Its button says **paused** and a line says why; tick it to book anyway. It books there again by itself once a post is seen. When you replace an account (a new name on Settings › Accounts), only the new account's posts count; the old ones stay in the log as history. Bookings dropped with a note that the old account was deleted count the same way.
+**Plan posts** leaves out a network whose posts nobody sees: every post measured on the account in use now at 0, three or more of them, the oldest two days out (Learn › Reach calls it stalled). Its button says **paused** and a line says why; tick it to book anyway. It books there again by itself once a post is seen. When you replace an account (a new name on Settings › Accounts), only the new account's posts count; the old ones stay in the log as history. Bookings dropped with a note that the old account was deleted count the same way.
 
 **Research › For your website** (`#/ideas/website`) makes things to paste into your own website. Nothing here is posted.
 
@@ -181,23 +190,31 @@ Under the schedule: the swap of older bookings, booked reels whose sound is off 
 
 **Research › Reply on Bluesky** (`#/ideas/bluesky`, or Ctrl K and type *reply*) is a short list for growing on Bluesky, where a new account is found by replying and following in its niche, not by posting more. **Reply to these today** shows up to 12 recent Japanese posts from the last 48 hours on your project's topics (its own hashtags and place names), one per person, from accounts with 10 to 5,000 followers where a reply is read. Each card has the author and their follower count, the text, how long ago, likes and replies, and **Open on Bluesky**. Under it, **Accounts worth following** names a few more people in the same niche you do not follow yet. Spend 10 to 15 minutes a day: a real reply in Japanese, no links, and follow the people you reply to. The studio only reads: it never posts, likes or follows, and you reply on Bluesky yourself. The list is kept for an hour; **Read again** reads Bluesky now (about 15 requests, through your connected Bluesky account, because Bluesky's search needs a signed-in account). If Bluesky is not connected, the page says so and links to **Settings › Accounts**. Ads, announcements, drawings, games and news are left out, and posts that use more of the niche's words come first.
 
-### Results
+### Learn
 
 ![Results: views this week; views by network; the networks that show posts to nobody; What to try next with each post's predicted range against its real views and the best time to post](img/pages/results.gif)
 
-**How reels did** has five tabs, each with its own address, so a link or Ctrl K lands on the right one: **Overview** (`#/results`), **What to try next** (`#/results/next`), **Where views come from** (`#/results/where`), **Every post** (`#/results/posts`) and **YouTube channel** (`#/results/youtube`). Each fits in about two screens. Ctrl K finds these parts by name too: try next, what worked, best time, experiments, predicted, where views come from, every post, and the Act settings elsewhere (runs by itself, learned looks, the loop, accounts map, photo posts).
+Two tabs: **Results**, described here, and **Research** (ideas and trends, events nearby, your website against your reels and broken links, which need a Firecrawl key, and **Reply on Bluesky**; described under [Post](#post)).
 
-**Overview** answers "is it working?": the four numbers, one sentence on where the views come from, **What the numbers say** (the insight cards) and the top two **Try next** suggestions. **Views this week** is one number, the same on Reels › Today: the views so far on the posts that went out in the last 7 days (7 × 24 hours), against what the posts of the 7 days before had at this same point last week. New posts keep gaining views for days, so like is compared with like; replaced or deleted uploads are not counted. With fewer than 3 posts with views last week it says so instead of a percentage. Open an insight card for its detail; a card with a fair test (an opening phrase that broke out, how long people watch) has **Set up this test**: two reels alike but for that one thing, booked at the same hour on two days next to each other. **Open Make reels for this test** only opens Make reels with the test noted; nothing is made or booked until you press Make and book them yourself. A card also says what the studio already does about it where that is true (for example, Plan posts uses the score only to break ties).
+**Results** has five tabs, each with its own address, so a link or Ctrl K lands on the right one: **Overview** (`#/results`), **What to try next** (`#/results/next`), **Where views come from** (`#/results/where`), **Every post** (`#/results/posts`) and **YouTube channel** (`#/results/youtube`). Each fits in about two screens. Ctrl K finds these parts by name too: try next, what worked, best time, experiments, predicted, where views come from, every post, and the Act settings elsewhere (runs by itself, learned looks, the loop, accounts map, photo posts).
+
+**Overview** answers "is it working?": the four numbers, one sentence on where the views come from, **What the numbers say** (the insight cards) and the top two **Try next** suggestions. **Views this week** is one number, the same as on Today: the views so far on the posts that went out in the last 7 days (7 × 24 hours), against what the posts of the 7 days before had at this same point last week. New posts keep gaining views for days, so like is compared with like; replaced or deleted uploads are not counted. With fewer than 3 posts with views last week it says so instead of a percentage. Open an insight card for its detail; a card with a fair test (an opening phrase that broke out, how long people watch) has **Set up this test**: two reels alike but for that one thing, booked at the same hour on two days next to each other. **Open Make reels for this test** only opens Make reels with the test noted; nothing is made or booked until you press Make and book them yourself. A card also says what the studio already does about it where that is true (for example, Plan posts uses the score only to break ties).
+
+**What the numbers say** compares the kinds of video first. When your other uploads do better than the studio's reels it names them (for example time-lapses) and says by how much. **By type** under it has one row per kind, uploads made outside the studio too.
+
+**Only what is proven is called a finding.** A choice counts as proven when it has 10 measured posts and is at least 90% likely to beat the others; the studio acts on nothing less. Everything else is folded under **early hints, not findings**.
 
 **What to try next** is where results turn into the next reel. **Try next** lists the suggestions (look, recipe, text layout, length and hour; "Worked before" or "Not tried yet"), each with **Make a reel like this**: it opens Make reels with the suggestion kept, and says what it was. **What worked** sits beside it: what helped and what held back, how many posts are measured, and how sure each finding is. Then **Best time to post** (below). If fewer posts are measured than the findings need, one line says how many and about when there will be enough; once there are enough, that line goes.
 
-**Where views come from** holds the picture of posts in and views out, each network side by side, then where people went after a reel (**Website visits**, **Short links** and **Google Maps listing**, one switch each; see below), and **Out and booked** (folded: posts out and booked per network, with each one's next post). **Every post** is the table of every post with its latest numbers, then **Predicted and actual**; typing numbers in by hand and **Import a CSV** sit under it.
+**Where views come from** holds the picture of posts in and views out, each network side by side, then where people went after a reel (**Website visits**, **Short links** and **Google Maps listing**, one switch each; see below), and **Out and booked** (folded: posts out and booked per network, with each one's next post). **Every post** is the table of every post with its latest numbers and a **vs typical** column (how many times a typical post on that network), then **Predicted and actual**; typing numbers in by hand and **Import a CSV** sit under it.
 
-The top of Overview says how many people saw your posts this week and on which networks. **Each network, side by side** is one line naming the network with the most views per post; click it for the table (posts, views per post, reactions, views by week, best post). **Posts in, views out** draws it as one band per network: from its posts on the left to the views they brought on the right. A dashed red band means the network shows your posts to nobody; a dashed grey one means the studio cannot read its numbers. Point at a band to lift it, or click it (or press Enter) for the reason and the numbers. On a phone the same shows as bars. Under the picture's legend, one red line names any network that shows your posts to nobody; press **why?** for what to check there. A network's name on the left opens its row in **Posting › Week**; so does **See its week in Posting** in its details. Networks that give the studio no numbers at all (Instagram Stories, Google Maps, LINE) are not drawn as bands: they sit in one short **No numbers to read** line under the picture. The views column counts only posts the studio sent, over the last 60 days. **Each network, side by side** compares posts, views per post, reactions, **Views by week** (a small line of the views on each week's posts, with last week's change against the week before; with too few views it shows both numbers instead of a percentage) and the best post. **Every post** lists each post with its latest numbers.
+The top of Overview says how many people saw your posts this week and on which networks. **Each network, side by side** is one line naming the network with the most views per post; click it for the table (posts, views per post, reactions, views by week, best post). **Posts in, views out** draws it as one band per network: from its posts on the left to the views they brought on the right. A dashed red band means the network shows your posts to nobody; a dashed grey one means the studio cannot read its numbers. Point at a band to lift it, or click it (or press Enter) for the reason and the numbers. On a phone the same shows as bars. Under the picture's legend, one red line names any network that shows your posts to nobody; press **why?** for what to check there. A network's name on the left opens its row in **Post › Week**; so does **See its week in Posting** in its details. Networks that give the studio no numbers at all (Instagram Stories, Google Maps, LINE) are not drawn as bands: they sit in one short **No numbers to read** line under the picture. The views column counts only posts the studio sent, over the last 60 days. **Each network, side by side** compares posts, views per post, reactions, **Views by week** (a small line of the views on each week's posts, with last week's change against the week before; with too few views it shows both numbers instead of a percentage) and the best post. **Every post** lists each post with its latest numbers.
 
 On **Every post**, **Predicted and actual** shows each measured post as a grey band (the 80% range frozen when it was booked), a tick for what was expected and a dot for what it did, on one scale from 0.1× to 10× a typical post on that network, grouped by network and oldest first. The dot is green above the range, black inside it and orange below. The line above it says plainly how good the predictions are, from the rank correlation (−1 always the opposite, 0 a coin toss, +1 always right): in November 2026 it was −0.22, about as good as a coin toss, even though 18 of 20 posts landed inside their range. It improves with more posts. Point at a row for its numbers; click it to open the reel. On **What to try next**, **Best time to post** is a day × hour grid of your own numbers: views per post at each hour (point at a cell for how many posts), with tabs per network. **All networks** compares each post with its own network's average, so YouTube does not drown the rest. The slots **Plan posts** books are outlined, so you can see whether they sit where the numbers are good. A network with fewer than about 10 posts says there is not enough data yet. Under the grid, **Experiments running** lists each hour being tested: a booking or post at one of a network's listed hours other than its usual one (booking by itself puts every 4th post there; ones booked there by hand count too), for example "Testing 12:00 on X against the usual 19:00: 3 of 8 posts out, read about Sat 5 Dec", with an early "so far 2.6× the usual hour" once two posts there have numbers. Under the predictions, one line says what the score is used for: Plan posts uses it only to choose between reels that fit a slot equally well, and while it tracks views this weakly that choice is close to random.
 
-**How reels did** compares cut styles, themes and lengths on each network. Numbers come about 3 days after a post. They mean little before about 15 measured posts. **Activity log** (its heading says so) lists every finished job, one line each, with how long it took and why it failed (point at a cut-off message for all of it). Above the list, **Jobs over time** draws the last 24 hours (or **7 days**) as one lane per kind of job, each job a bar from its start to its end: green done, red failed, grey stopped. Point at a bar for what it was; click it (or use the arrow keys and Enter) for its times, its last line and, for a reel's make, its own log lines, with **Open** for the reel. The other project's due-post runs (they go out from this studio every few minutes) are hidden by default, in the lanes and in the list; tick **Show … jobs** to see them.
+Numbers come about 3 days after a post. They mean little before about 15 measured posts.
+
+**Today › Activity log** lists every finished job, one line each, with how long it took and why it failed (point at a cut-off message for all of it). Above the list, **Jobs over time** draws the last 24 hours (or **7 days**) as one lane per kind of job, each job a bar from its start to its end: green done, red failed, grey stopped. Point at a bar for what it was; click it (or use the arrow keys and Enter) for its times, its last line and, for a reel's make, its own log lines, with **Open** for the reel. The other project's due-post runs (they go out from this studio every few minutes) are hidden by default, in the lanes and in the list; tick **Show … jobs** to see them.
 
 ### Settings
 
@@ -236,7 +253,7 @@ are on.
 
 Click a block for its details: what it does, its service and model, its key, its price per reel and what it cost this
 month, and every other service that can do the same job, each with a link to its own documentation and the date its
-entry was checked. **Use** switches to it (the same as Keys & AI › AI blocks). A service marked **unofficial** asks you
+entry was checked. **Use** switches to it (the same as General & AI › AI blocks). A service marked **unofficial** asks you
 to read why and tick **I accept the risk** first; one with **no price yet** (Luma bills in credits) asks for your price
 before it can be picked. **Switch off** / **Switch on** and **Back to the default** are under the details. **Not offered,
 and why** lists the services the studio looked at and left out, with the reason.
@@ -258,7 +275,7 @@ block's **Auto-switch**, its backups in order (each with its key, price per reel
 remove, or go back to the studio's order: services with a key and a price, the default first, then the cheapest) and a
 line such as "Using Runway since 14:02: fal.ai is out of credit". **Voice-over** does not switch until you turn it on,
 because another service reads in another voice. A backup that would cost more than twice the first choice (you can
-change this in Keys & AI) is skipped, and each attempt still keeps to your AI limits; one result is never paid twice.
+change this in General & AI) is skipped, and each attempt still keeps to your AI limits; one result is never paid twice.
 **Needs you** then says, for example, "fal.ai is out of credit, so 3 jobs used Runway instead" (amber), or in red which
 blocks have no backup, with **Try fal.ai again** and **Top up**.
 
@@ -267,26 +284,26 @@ calendar month, by job and by service, against the month's budget (the daily bud
 mark for an even pace to today and the AI limit that is left. On this page the top shows the total and the bar; the
 section at the bottom (folded to one line; click it) adds the month's pace and the split by service.
 
-![Settings › Keys & AI: AI keys, the spending limits per reel, per day and in total, and what has been spent](img/keys-ai.webp)
+![Settings › General & AI › Spending limits: the limit per reel, per day and in total, and what has been spent](img/keys-ai.webp)
 
 ## Every week (10 minutes)
 
-1. **Reels › To review**: play each reel, then press **Approve** or **Reject** (say why).
-2. **Posting › Versions**: compare any better cuts, and choose (see [Versions of a booked reel](#versions-of-a-booked-reel)).
-3. **Posting › Week**: check the coming days. A red post failed. Open it to see why, fix the cause (usually a sign-in), and book it again.
+1. **Make › To review**: play each reel, then press **Approve** or **Reject** (say why).
+2. **Post › Versions**: compare any better cuts, and choose (see [Versions of a booked reel](#versions-of-a-booked-reel)).
+3. **Post › Week**: check the coming days. A red post failed. Open it to see why, fix the cause (usually a sign-in), and book it again.
 4. **Settings › Accounts**: anything under **Needs one step** has one button. Press it.
 
-If **Runs by itself** is off, also press **Posting › Plan posts › Everything** once a week. TikTok accepts bookings only 10 days ahead.
+If **Runs by itself** is off, also press **Post › Plan posts › Everything** once a week. TikTok accepts bookings only 10 days ahead.
 
 ## Every month (20 minutes)
 
-1. **Results**: which cut styles, themes and lengths did better on each network.
-2. **Footage**: **Fresh footage**. When it is low, the list under it says what to film next and with which camera.
-3. **Posting › Research**: **What is on nearby** (events to post about) and **Check links** (broken links in posts and profiles).
+1. **Learn › Results**: which cut styles, themes and lengths did better on each network.
+2. **Make › Footage**: **Fresh footage**. When it is low, the list under it says what to film next and with which camera.
+3. **Learn › Research**: **What is on nearby** (events to post about) and **Check links** (broken links in posts and profiles).
 
 ## What runs by itself
 
-**Posting › Runs by itself** shows every job the studio does on its own, with a switch for each one and the time it last ran.
+**Post › Runs by itself** shows every job the studio does on its own, with a switch for each one and the time it last ran.
 
 | Job | What it does | How often |
 |:--|:--|:--|
@@ -321,15 +338,15 @@ Two more jobs run with no switch on that list:
 
 ### Make new reels
 
-**Reels › Make reels**: tick themes, choose how recent the footage should be, then press **Make N reels**. **Surprise me** picks a random set of themes, a footage window and a cut. Each card shows its progress; you can keep working. A reel takes about six minutes. The themes you tick stay ticked for this project, after a reload too.
+**Make › Make reels**: tick themes, choose how recent the footage should be, then press **Make N reels**. **Surprise me** picks a random set of themes, a footage window and a cut. Each card shows its progress; you can keep working. A reel takes about six minutes. The themes you tick stay ticked for this project, after a reload too.
 
 **Start from a story** shows eight ready-made stories by kind of place, in English and Japanese. One press saves the story as your own theme (headline and lines in the page's language; change any word later with the pencil) and makes its first reel when at least four different clips fit it, or ticks it ready to make. **Make N reels** stays grey, with the reason under it, while the library holds fewer than four clips or none of the ticked themes finds four that fit; the reason stays on the page (also after a press that made nothing) with **Use an Any place story** and **Add footage**. What to film next shows each story's shots in Japanese on the Japanese page, whichever language you picked the story in. A project with no themes shows them straight away; Home's first-run stories open the same thing.
 
-**What to film** can be written in Japanese. The studio's picture search reads English, so each Japanese line gets an English search form when the theme is saved: written by your AI service when a key is set, otherwise from a built-in list of common filming words (it works with no key). The page keeps your own words, and Footage › Film next shows them on the Japanese page. A Japanese word typed in the footage search box is read the same way. Headlines and lines stop at 80 characters (120 in the second language); a longer one is refused by name.
+**What to film** can be written in Japanese. The studio's picture search reads English, so each Japanese line gets an English search form when the theme is saved: written by your AI service when a key is set, otherwise from a built-in list of common filming words (it works with no key). The page keeps your own words, and Make › Footage › Film next shows them on the Japanese page. A Japanese word typed in the footage search box is read the same way. Headlines and lines stop at 80 characters (120 in the second language); a longer one is refused by name.
 
-The reel estimate (Reels header, Footage › Fresh footage) counts the clips Make reels can actually use and is counted again after each new reel. Under 40 usable clips it shows no number: Make reels says reels will repeat instead.
+The reel estimate (Reels header, Make › Footage › Fresh footage) counts the clips Make reels can actually use and is counted again after each new reel. Under 40 usable clips it shows no number: Make reels says reels will repeat instead.
 
-Each theme shows its full headline on two lines and a badge for how its posts did: **1.4×** means about 1.4 times a typical post on the same network (green when it beats the other themes, red when it trails them; point at it for the number of posts and how sure that is), **new** means no measured post yet, **worn** means its headline is already out on most networks within two weeks (rest it, or give it new words on Words). Two themes with the same headline show their names. The best themes come first. **Ideas for new themes** opens Posting › Research (shown with every tool on; simple mode offers **Start from a story** instead).
+Each theme shows its full headline on two lines and a badge for how its posts did: **1.4×** means about 1.4 times a typical post on the same network (green when it beats the other themes, red when it trails them; point at it for the number of posts and how sure that is), **new** means no measured post yet, **worn** means its headline is already out on most networks within two weeks (rest it, or give it new words on Words). Two themes with the same headline show their names. The best themes come first. **Ideas for new themes** opens Learn › Research (shown with every tool on; simple mode offers **Start from a story** instead).
 
 **Use what worked** (beside **Make them**, on once 15 posts are measured) makes the new reels take the look and text layout that did best so far, once one is at least 90 % likely to beat the others (until then they keep a random choice, and Results says how many posts it would take); about 30 % of them try a look with few results on purpose, so the studio keeps learning. Untick it for one batch; the default is in **Settings › Workflow › Runs by itself: making reels** (in simple mode, where Workflow is hidden, the same default is a switch on that line: **every batch by default: on / off**). A reel made from **Make a reel like this** on Results says so above the button and takes that look, layout and recipe (**Not this time** drops it). Every reel made this way remembers who made it (you, or the studio by itself) and why it looks the way it does ("Learned: the Ember look did about 1.7× a typical post", "Trying something new: the Ridge look is not tried yet", or "Picked at random"); the review page shows that line.
 
@@ -351,7 +368,7 @@ To change only the music, use the **Audio** tab, then **Apply sound** (about 30 
 
 A booked reel keeps posting while the studio makes a better cut beside it. A re-cut keeps the words, music and length. It changes only the shots the AI review found under the wrong caption. Each of those shots is searched again with the caption's own words, and a new shot is kept only when it matches clearly better.
 
-1. Open **Posting › Versions**. Booked reels with captions over the wrong picture are listed at the top. Press **Re-cut these N**. A reel still waiting in **Review** can be re-cut too: when its plan check finds words over the wrong picture, press **Re-cut the wrong pictures** there, and the new cut appears in Versions (nothing to move, since it has no bookings yet). An explainer is made of your pictures and text, not footage, so it is never re-cut: when its review finds a caption over the wrong picture, Versions links to it, and you pick another picture for that line in its editor.
+1. Open **Post › Versions**. Booked reels with captions over the wrong picture are listed at the top. Press **Re-cut these N**. A reel still waiting in **Review** can be re-cut too: when its plan check finds words over the wrong picture, press **Re-cut the wrong pictures** there, and the new cut appears in Versions (nothing to move, since it has no bookings yet). An explainer is made of your pictures and text, not footage, so it is never re-cut: when its review finds a caption over the wrong picture, Versions links to it, and you pick another picture for that line in its editor.
 2. Each new cut is rendered at 9:16, checked, and watched by the AI reviewer. It is offered only when the reviewer finds it better.
 3. One reel is shown at a time; the row above it lists every reel with a better cut ready, a click away. Booked reels kept as they are fold into one line under the summary. Watch **Live** and **New** side by side. Each changed shot shows its caption, the old and new file, and how well each matches. Beside the players, **What changed** lines up both versions as shot strips on one time axis, with their words under them: a new clip is outlined in yellow, the same clip at a new time is dashed blue, new words are yellow. The chips above say which of clips, words, timing, look and music changed. Each version's review score says what it was based on (**watched the video** or **from still frames**); when the two differ, the studio cannot say which is better and says so.
 4. Choose:
@@ -368,13 +385,13 @@ From a terminal in the `py` folder, with the studio's Python: `python -m studio 
 
 ### A booking holds an older version
 
-After a reel gets new words, a sound fix, a better version, or (for an explainer) a changed script rendered again, **Posting › Calendar** marks its earlier bookings "An older version is booked here". With the swap on, the studio replaces them by itself. To do it now, press **Replace with the new version**. A reel waiting for review is replaced after you approve it.
+After a reel gets new words, a sound fix, a better version, or (for an explainer) a changed script rendered again, **Post › Calendar** marks its earlier bookings "An older version is booked here". With the swap on, the studio replaces them by itself. To do it now, press **Replace with the new version**. A reel waiting for review is replaced after you approve it.
 
 ### Reels say the same thing
 
-![Reels › Words: every headline with its wear bar, last and next use, and how the reels using it did](img/pages/words.gif)
+![Make › Words: every headline with its wear bar, last and next use, and how the reels using it did](img/pages/words.gif)
 
-**Reels › Words** shows how many reels repeat another reel's words, in four tabs, each at its own address: **Headlines** (`#/words/headlines`), **Lines** (`#/words/lines`: every kept line, filtered by kind or by a word, 20 at a time), **Suggestions waiting** (`#/words/waiting`: ask for new lines, add your own, approve or reject suggestions) and **Same words** (`#/words/same`). Headlines is a table, 20 headlines a page, sorted by wear (click a column to sort by uses, last time out, result or the words); click a headline, or move with the arrow keys, and its reels, its numbers and every post that carries it open in the panel beside the table.
+**Make › Words** shows how many reels repeat another reel's words, in four tabs, each at its own address: **Headlines** (`#/words/headlines`), **Lines** (`#/words/lines`: every kept line, filtered by kind or by a word, 20 at a time), **Suggestions waiting** (`#/words/waiting`: ask for new lines, add your own, approve or reject suggestions) and **Same words** (`#/words/same`). Headlines is a table, 20 headlines a page, sorted by wear (click a column to sort by uses, last time out, result or the words); click a headline, or move with the arrow keys, and its reels, its numbers and every post that carries it open in the panel beside the table.
 
 **How worn each headline is** gives every headline one bar: its posts already out (solid) and booked (hatched), when it last went out and next goes out, how many networks show it within two weeks either side of today, and how its posts did against a typical post on the same network (once at least two have numbers). **Worn** (red) means it is on most of your networks in those two weeks; Plan posts keeps a headline off a network for two weeks, so a worn one barely gets a slot. Pick fresh words for new reels, or press **Stop using**. Click a row for the reels that use it.
 
@@ -385,7 +402,7 @@ In the editor, **Properties › Words › Draw new words** does the same for one
 
 ### Words that read as machine-written
 
-**Reels › Words › Plain words** (`#/words/plain`) lists the lines in your bank that read as if a machine wrote them: brochure phrases ("hidden gem", 特別なひととき), inflated words ("delve", 唯一無二), set-ups instead of facts ("not just X, it's Y", だけでなく…も), chat leftovers ("I hope this helps") and punctuation habits. Each comes with why, and what a person would write instead. Paste any caption, line or reply into **Check** to read it the same way.
+**Make › Words › Plain words** (`#/words/plain`) lists the lines in your bank that read as if a machine wrote them: brochure phrases ("hidden gem", 特別なひととき), inflated words ("delve", 唯一無二), set-ups instead of facts ("not just X, it's Y", だけでなく…も), chat leftovers ("I hope this helps") and punctuation habits. Each comes with why, and what a person would write instead. Paste any caption, line or reply into **Check** to read it the same way.
 
 - **How strict**: **Warn** (the default) keeps AI-suggested lines with a sign out of the bank and marks the lines you write; **Strict** also refuses to save one of your lines until you rewrite it; **Off** checks nothing.
 - **Patterns checked**: switch off a pattern whose word is right for your trade (a "journey" on a hiking site).
@@ -400,7 +417,7 @@ Before a render, the studio reads the reel's plan for what makes a reel hard to 
 
 ### Website visits from each reel
 
-Every link the studio posts carries the reel and the network (`utm_campaign` and `utm_source`). **Results › Where views come from › Website visits** reads them from the tool that counts your website's visits: pick **Umami**, **Plausible** or **Google Analytics 4**, fill in what it asks for, and press **Save and check**. It then lists visits per reel over 30 days (GA4 adds key events such as bookings) and the posted reels that brought nobody. The key stays in this project's data folder and is never shown again.
+Every link the studio posts carries the reel and the network (`utm_campaign` and `utm_source`). **Learn › Where views come from › Website visits** reads them from the tool that counts your website's visits: pick **Umami**, **Plausible** or **Google Analytics 4**, fill in what it asks for, and press **Save and check**. It then lists visits per reel over 30 days (GA4 adds key events such as bookings) and the posted reels that brought nobody. The key stays in this project's data folder and is never shown again.
 
 - **Umami**: your Umami address (or `https://api.umami.is/v1` for Umami Cloud), the website ID and an API key or login token. Visits are counted per network (`utm_source`) and per reel (`utm_campaign`); a visit whose link had no network shows as *no network in the link*.
 - **Plausible**: the address (`https://plausible.io` or your own), the site's domain and a Stats API key.
@@ -408,17 +425,17 @@ Every link the studio posts carries the reel and the network (`utm_campaign` and
 
 ### Clicks on each reel's links (short links)
 
-Website analytics miss the clicks made inside apps (a LINE message, a Pin). **Results › Where views come from › Short links** counts every click on the links the studio posts through your own **Shlink** server (free, open source: one Docker container, or a host that offers it). Make an API key there (`shlink api-key:generate`), paste the server's address and the key, and new posts get short links from then on. Each link is tagged with the reel and the network; the panel shows clicks per reel, on the first day and in the first week, bots left out. If Shlink cannot be reached when a post is made, the post keeps its long link: a short link never stops a post.
+Website analytics miss the clicks made inside apps (a LINE message, a Pin). **Learn › Where views come from › Short links** counts every click on the links the studio posts through your own **Shlink** server (free, open source: one Docker container, or a host that offers it). Make an API key there (`shlink api-key:generate`), paste the server's address and the key, and new posts get short links from then on. Each link is tagged with the reel and the network; the panel shows clicks per reel, on the first day and in the first week, bots left out. If Shlink cannot be reached when a post is made, the post keeps its long link: a short link never stops a post.
 
 ### Your Google Maps listing around each update
 
-**Results › Where views come from › Google Maps listing** shows how often your Google Business Profile was seen on Google Search and Maps, and how often people pressed **Website**, **Call** or **Directions**, as a bar per day with a dot on each day you posted an update. Under it: the week after each update against the week before. With fewer than 3 updates it says it is too soon to tell. Press **Allow Google Business Profile** once (it adds that permission to your YouTube sign-in, or, when the channel is a Brand Account, to your own Google account). With one listing the studio uses it; with several it asks which. Google gives this API to a Cloud project only after its **Application for Basic API Access** is approved; until then the panel says so. Google's numbers arrive about 3 days late.
+**Learn › Where views come from › Google Maps listing** shows how often your Google Business Profile was seen on Google Search and Maps, and how often people pressed **Website**, **Call** or **Directions**, as a bar per day with a dot on each day you posted an update. Under it: the week after each update against the week before. With fewer than 3 updates it says it is too soon to tell. Press **Allow Google Business Profile** once (it adds that permission to your YouTube sign-in, or, when the channel is a Brand Account, to your own Google account). With one listing the studio uses it; with several it asks which. Google gives this API to a Cloud project only after its **Application for Basic API Access** is approved; until then the panel says so. Google's numbers arrive about 3 days late.
 
-The listing's **reviews** come into **Results › Comments** with their stars, beside the YouTube, Bluesky and Facebook comments. A reply is drafted only from your saved answers, as for any comment, and goes out only when you press **Send**: a reply to a review is public on Maps, so *Answer questions by myself* never sends one. Google checks each reply before it shows.
+The listing's **reviews** come into **Today › Comments** with their stars, beside the YouTube, Bluesky and Facebook comments. A reply is drafted only from your saved answers, as for any comment, and goes out only when you press **Send**: a reply to a review is public on Maps, so *Answer questions by myself* never sends one. Google checks each reply before it shows.
 
 ### When to post
 
-**Results › best time** colours each hour of the week by how its posts did. Under it, the model's reading holds each post's other choices apart (its look, length, network) and names a best day or hour only when at least 10 posts on each side back it. When it names a best hour band and one of a network's listed hours falls in it, **Plan posts** makes that hour the network's usual one; each such booking says why ("12:00: your posts at 10-13 did better"), and every 4th booking still goes to another hour, so the finding keeps being checked. Days and hours are read on your audience's clock: set it under **Settings › time zone** (`STUDIO_TZ`), or the studio uses this computer's zone.
+**Learn › best time** colours each hour of the week by how its posts did. Under it, the model's reading holds each post's other choices apart (its look, length, network) and names a best day or hour only when at least 10 posts on each side back it. When it names a best hour band and one of a network's listed hours falls in it, **Plan posts** makes that hour the network's usual one; each such booking says why ("12:00: your posts at 10-13 did better"), and every 4th booking still goes to another hour, so the finding keeps being checked. Days and hours are read on your audience's clock: set it under **Settings › time zone** (`STUDIO_TZ`), or the studio uses this computer's zone.
 
 ### Your own reel design (HyperFrames)
 
@@ -447,13 +464,13 @@ The V2 row on the timeline holds cutaways (a detail shot for about a second) and
 
 ### Explainers: facts and drawn graphics
 
-**Reels › Explainers** makes short explainers (15-60 s, 9:16) from a script: a paper page with lines that draw
+**Make › Explainers** makes short explainers (15-60 s, 9:16) from a script: a paper page with lines that draw
 themselves, numbers with their source, and a few of your own pictures. **New video › Explainer** opens a new script;
 the scripts you have are listed on the left. **Check** says what is wrong in plain words, **Preview frames** draws every
 scene once on one picture (about half a minute), and **Save & render** puts it in the render queue. A made explainer
 waits in **Review** like every reel: only the ones you approve are planned and posted (Shorts, Instagram Reels and
 Stories, Facebook, Bluesky), and their numbers show on their cards with every other video's. To have the studio approve
-the ones that pass every check, turn on **Posting › Runs by itself › Approve explainers that pass the fact check**.
+the ones that pass every check, turn on **Post › Runs by itself › Approve explainers that pass the fact check**.
 
 A script is one JSON file:
 
@@ -466,7 +483,7 @@ A script is one JSON file:
   "yt": "The YouTube description (hashtags go in tags)", "ig": "The Instagram and Facebook caption", "tags": ["cafe", "lunch"] }
 ```
 
-Pictures come from the library: `lib:<id>` for a photo, `lib:<id>@<start>+<seconds>` for a clip (**Footage › Library**
+Pictures come from the library: `lib:<id>` for a photo, `lib:<id>@<start>+<seconds>` for a clip (**Make › Footage › Library**
 shows each id). Words between `*` get the highlighter. Every scene has `kind`, `sec` (2-10), `ja`, optional `en` and
 `kicker`; then, by kind: `cover` (src, big?, source?, mascot?), `number` (value, unit?, decimals?, source?), `tally`
 (count 1-45), `checklist` / `nogo` (items 1-4, note?), `card` (src, label?), `route` (from, to, via?), `pair` (left,
@@ -531,7 +548,7 @@ its own in its brand overlay under the same key.
 
 ### Photo posts: carousels from your photos
 
-**Reels › Photo posts › Make 10, all different** draws ten carousels (and a Story that shares each) from your photos, in
+**Make › Photo posts › Make 10, all different** draws ten carousels (and a Story that shares each) from your photos, in
 ten of 22 looks: seamless panorama, polaroids, film strip, magazine, photo dump, scrapbook, gallery, vertical poem, a
 numbered guide, newspaper, bento grid, arch windows, neo-brutal, risograph zine, photo in the letters, travel tickets,
 contact sheet (the roll, then the picks), aura, poster grid, "in numbers", phone widgets and a pixel game. It takes about a minute and a half.
@@ -566,7 +583,7 @@ For a trip, not a reel: 16:9 parts of about 5 to 10 minutes, made from the trip'
 ![All projects: every project on this computer on one page, here the author's studio and a trip project (its name blurred), which stays closed until you open it](img/long-videos-trip.webp)
 
 1. **Make a project for the trip.** Press the project name beside the logo, then **New project**. Add the footage, or pick an album with **Add from Google Photos**. Wait until the scan has finished.
-2. **Open Reels › Long videos.** The top says what your footage can become: videos, moving minutes, photos and days.
+2. **Open Make › Long videos.** The top says what your footage can become: videos, moving minutes, photos and days.
 3. **Write the trip notes.** One row per day:
    - **Where were you?** goes on screen with the day and into the YouTube description. Leave it blank to show no place.
    - **Country** (for a series): the country that day was in, as on a map (Kenya, Tanzania, Qatar). The map pin follows the place by itself; pins are approximate park, gate and airport positions.
@@ -599,7 +616,7 @@ Each part's files are in `renders/vlogs/vlog-<n>/` in the project's data folder:
 A series tells the trip in order, in parts of the same length. Each day of the trip is in exactly one part, and every
 part has the same look (documentary).
 
-1. **Set the length.** On **Reels › Long videos**, step 2, type **Length of each episode** (5 to 15 minutes, 10 by
+1. **Set the length.** On **Make › Long videos**, step 2, type **Length of each episode** (5 to 15 minutes, 10 by
    default). The page shows how many episodes that makes ("≈ 4 episodes") and saves the length with the trip.
 2. **Check the trip notes.** Places and countries draw the maps. Days are counted in the trip's own time: clips keep
    UTC and photos keep their camera's clock, so a camera set to another country's time is moved back to the trip's
@@ -656,7 +673,7 @@ you chose is deleted after reading. Countries are worked out on this computer. N
 
 ### Upload long videos to YouTube
 
-On **Reels › Long videos**, the YouTube box uploads one part (**Upload to YouTube**) or every ready part (**Upload N ready parts**).
+On **Make › Long videos**, the YouTube box uploads one part (**Upload to YouTube**) or every ready part (**Upload N ready parts**).
 
 1. **Account**: the channel. "Shorts post here" marks the main one. **Connect another account** adds a channel (a2, a3, ...).
 2. **Who can see them**:
@@ -674,7 +691,7 @@ is, and its record is kept beside the new one (`uploaded-<id>.json`).
 
 ### Link a series on YouTube
 
-Once every part is on YouTube, the box **Do in YouTube Studio** appears on **Reels › Long videos**.
+Once every part is on YouTube, the box **Do in YouTube Studio** appears on **Make › Long videos**.
 
 1. **Link the series.** Makes the playlist "<trip> · the series" with the parts in order, then puts the links to the
    part before, the part after and the playlist into every description. Only the parts this plan uploaded are changed.
@@ -694,7 +711,7 @@ and `python -m studio youtube series-comments --account main`.
 
 ### Several YouTube accounts in one project
 
-**Settings › Keys & AI › YouTube: Google account and app**:
+**Settings › General & AI › YouTube: Google account and app**:
 
 - **Connect YouTube** connects the main channel. Shorts post there.
 - **Connect another account** adds more channels (a2, a3, ...). They are listed under **Other YouTube accounts**, each with **Disconnect**.
@@ -740,7 +757,7 @@ Without those permissions the studio does not post to Instagram. Approved reels 
 
 ### Add new footage
 
-**Footage › Add footage** starts with one drop zone:
+**Make › Footage › Add footage** starts with one drop zone:
 
 - Drag photos and videos onto it (or press **Choose files**), up to 8 GB each. They land in the studio inbox and are catalogued about 20 s after the last one.
 - Or press **Choose a folder**: a folder the studio keeps watching. In the folder picker, type or paste a path (quotes from Windows' **Copy as path** are fine, `~` is your home folder) and press **Open**; the studio checks that it exists and is a folder. **Show hidden folders** also lists folders whose name starts with a dot and ones the system hides, such as AppData. Before a folder is added, the studio shows what is in it. It asks **Placed by GPS** or **Shot here** only when the project has a home place; without one, every photo and video in the folder is used.
@@ -778,7 +795,7 @@ Each shot in `manifest.json` records what was done: `shots[].color` (measured va
 
 ## When something goes wrong
 
-![Results › Activity log: every job of the last day, one lane per kind, coloured by result; a bar opens its log lines](img/pages/log.gif)
+![Today › Activity log: every job of the last day, one lane per kind, coloured by result; a bar opens its log lines](img/pages/log.gif)
 
 First look at **What needs you** under the top bar. It is the one list of everything that needs you, and it stays until
 each thing is fixed, even if the page was closed when it happened. The **red or amber button** next to the bell counts the
@@ -854,7 +871,7 @@ Posts that came due while the computer was off go out when the studio starts, if
 Read the message on the post or the part.
 
 - "Quota" or "limit": YouTube's daily allowance is used up. It resets at midnight Pacific time. Each Google app may upload 100 videos a day.
-- A sign-in error: connect that account again in **Settings › Keys & AI › YouTube: Google account and app**.
+- A sign-in error: connect that account again in **Settings › General & AI › YouTube: Google account and app**.
 - A long video "already on YouTube": the part was uploaded before. The link shows on the part.
 
 </details>
@@ -862,7 +879,7 @@ Read the message on the post or the part.
 <details>
 <summary><b>X, TikTok, Google Maps, LINE or LinkedIn did not book</b></summary>
 
-These go through the Chrome link. Check **Settings › Keys & AI › Chrome link** says "Linked to your Chrome". If a small Chrome window titled "Welcome" is open, press **Allow & select** in it, and keep that window open. To skip that click for good, save the Chrome link key there once. More in [helper.md](helper.md).
+These go through the Chrome link. Check **Settings › General & AI › Chrome link** says "Linked to your Chrome". If a small Chrome window titled "Welcome" is open, press **Allow & select** in it, and keep that window open. To skip that click for good, save the Chrome link key there once. More in [helper.md](helper.md).
 
 </details>
 
@@ -876,7 +893,7 @@ A re-cut renders one reel at a time, a few minutes each. If its run stopped (the
 <details>
 <summary><b>Research says "Add your Firecrawl key"</b></summary>
 
-Paste your Firecrawl key in **Settings › Keys & AI**. Research reads the web through Firecrawl.
+Paste your Firecrawl key in **Settings › General & AI**. Research reads the web through Firecrawl.
 
 </details>
 
@@ -902,7 +919,7 @@ When the AI review of a reel finds words that do not fit the picture at that mom
 - Post to Instagram without the Instagram permissions on your Facebook connection, or to a network switched off in Settings.
 - Write new claims about your place or business. Every line comes from your approved words.
 - Change or delete your original footage.
-- Spend money on AI over the limits in **Settings › Keys & AI**.
+- Spend money on AI over the limits in **Settings › General & AI**.
 
 ## Words used in the studio
 
@@ -920,7 +937,7 @@ The same word can sit on different counts (30 Nov 2026: an outside review found 
 
 | Count | Where | What it counts |
 |:--|:--|:--|
-| Files in the library | Footage › Library, Settings | Every photo and video the studio has catalogued, from every folder, at any place |
+| Files in the library | Make › Footage › Library, Settings | Every photo and video the studio has catalogued, from every folder, at any place |
 | Files filmed here | Reels header, Footage health | The library files whose place (GPS, or a folder marked as this place) is your place; only these make reels |
 | Usable videos | Footage health | Files filmed here that are videos, long enough, not vetoed and not junk |
 | Clips | Make reels, reel cards | Pieces of video the picker can use, after cuts; one file can give several |
@@ -929,7 +946,7 @@ The same word can sit on different counts (30 Nov 2026: an outside review found 
 | Approved | Reels chips, Workflow | Reels a person approved; the chip counts those still waiting to be booked, Workflow counts every one ever approved |
 | Channels switched on | Settings | Each on switch in Settings › Accounts; a network's Stories count as their own channel |
 | Networks with a way out | Accounts map | The switched-on networks the studio can post to or reminds you about |
-| Networks in Results | Results › Where | Networks with at least one post in the window, including ones switched off since |
+| Networks in Results | Learn › Where | Networks with at least one post in the window, including ones switched off since |
 | AI tools on reels so far | Spending limit | Money spent on AI tools used on reels (what the limit stops) |
 | Every paid AI call this month | Workflow, status bar | Every paid AI call this calendar month: reviews, words, moving photos, music |
 | Headlines in use | Words | Headlines that at least one reel carries; "approved" counts the approved lines in the word bank, used or not |
@@ -940,5 +957,5 @@ The same word can sit on different counts (30 Nov 2026: an outside review found 
 | Long video | A 16:9 YouTube video from a trip, in parts with chapters |
 | Main / a2, a3 | A project's YouTube channels: main gets the Shorts, the others are extra channels |
 | House reel | One of four fixed reels (view, fire, field, winter) that you review one by one (the original ranch workspace only) |
-| Word bank | Every approved headline and line (Reels › Words) |
+| Word bank | Every approved headline and line (Make › Words) |
 | V2 / layer | A second picture over the main shots: a cutaway or an inset |

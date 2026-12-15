@@ -481,8 +481,9 @@ def test_suggest_inputs_are_clamped():
 
 # ---------- steering vary_look (opt-in) ----------
 
-def test_vary_draw_waits_for_enough_posts():
-    assert learn.vary_draw("column", random.Random(1), data=synthetic(10)) is None
+def test_steer_draw_waits_for_enough_posts():
+    d = learn.steer_draw("column", random.Random(1), data=synthetic(10))
+    assert d["mode"] == "random" and d["style"] is None and d["look"] is None
 
 
 def test_vary_look_is_unchanged_without_the_flag_and_steers_with_it(monkeypatch):
@@ -508,7 +509,7 @@ def test_steer_switch(monkeypatch, tmp_path):
 
     monkeypatch.setattr(live, "SETTINGS_FILE", tmp_path / "autopost.json")
     monkeypatch.delenv("STUDIO_PERF_STEER", raising=False)
-    assert learn.steer_on() and learn.steering_on is learn.steer_on
+    assert learn.steer_on()
     live.save_settings({"learn": {"steer": False}})
     assert not learn.steer_on()
     monkeypatch.setenv("STUDIO_PERF_STEER", "1")
@@ -552,11 +553,8 @@ def test_steer_draw_says_why_in_each_mode():
     learned = [d for d in draws if d["mode"] == "learned"]
     assert sum(d["look"] == "punch" for d in learned) / len(learned) > 0.6
     assert "Punch look did about" in next(d["why"] for d in learned if d["look"] == "punch")
-    # the same seed gives the same draw, and vary_draw keeps its old answer (the learned pick, else None)
+    # the same seed gives the same draw
     assert learn.steer_draw("column", random.Random(7), data=data) == learn.steer_draw("column", random.Random(7), data=data)
-    for s in range(20):
-        d, v = learn.steer_draw("column", random.Random(s), data=data), learn.vary_draw("column", random.Random(s), data=data)
-        assert v == ({"style": d["style"], "look": d["look"], "changes": d["changes"]} if d["mode"] == "learned" else None)
 
 
 def test_vary_look_keeps_why_on_the_reel(monkeypatch):
@@ -944,7 +942,7 @@ def test_a_results_preset_sets_what_it_names_and_says_so():
     st = _apply_preset(p, {"look": look, "style": "lower", "recipe": recipe, "mode": "explore"})
     assert p["look"] == look and p["style"] == "lower" and p["recipe"] == recipe
     assert st["mode"] == "explore" and st["picks"] == {"look": look, "style": "lower", "recipe": recipe} and st["from"] == "results"
-    assert st["why"].startswith("Made from Results › What to try next: ") and st["whyJa"].startswith("結果の")
+    assert st["why"].startswith("Made from Learn › What to try next: ") and st["whyJa"].startswith("結果の")
     q = {"look": "punch", "recipe": "r"}
     assert _apply_preset(q, {"look": "plain", "recipe": "none", "mode": "odd"})["mode"] == "learned"
     assert q["look"] is None and "recipe" not in q
@@ -1019,7 +1017,7 @@ def test_a_reel_made_from_a_lesson_shows_why_on_the_overview_and_is_logged(monke
     slug = service._autopilot(["autumn"], None, False, vary=True, learned=True, by="auto")[0]["slug"]
     view = service._made_view(projects.load(slug)["made"])
     assert view["by"] == "auto" and view["mode"] in ("learned", "explore") and view["why"] and view["whyJa"]
-    lines = learn.lessons()
+    lines = [json.loads(x) for x in (tmp_path / "lessons.jsonl").read_text(encoding="utf-8").splitlines()][::-1]
     assert lines and lines[0]["kind"] == "reel" and lines[0]["slug"] == slug and lines[0]["by"] == "auto"
 
 
@@ -1216,12 +1214,26 @@ def test_other_uploads_beating_the_studio_is_said_only_when_the_rank_test_agrees
     camera = [_short(20 + i, f"浅間山の一日、{i}時間を30秒で #shorts", v, slug=None, seconds=30) for i, v in enumerate([980, 1040, 1100, 870, 1010, 1060], 1)]
     o = perf.insights_from({"channels": [{"items": studio + camera}]}, [], [], [], {}, {}, NOW)["outside"]
     assert o["sure"] and o["ratio"] > 5 and o["p"] < 0.01 and o["n"] == 6 and o["studioN"] == 8 and o["top"][0]["views"] == 1100
+    assert o["kind"] == "timelapse" and o["kinds"] == [{"kind": "timelapse", "n": 6, "median": 1025}], "what they are, not just \"other\""
     close = [_short(20 + i, f"別{i} #shorts", v, slug=None) for i, v in enumerate([150, 100, 170, 130, 140], 1)]
     o2 = perf.insights_from({"channels": [{"items": studio + close}]}, [], [], [], {}, {}, NOW)["outside"]
-    assert not o2["sure"]
+    assert not o2["sure"] and o2["kind"] == "other"
+    half = perf.insights_from({"channels": [{"items": studio + camera[3:] + close[:3]}]}, [], [], [], {}, {}, NOW)["outside"]
+    assert half["kind"] == "mixed" and half["n"] == half["all"] == 6, "half and half: no one kind is named"
+    # most are time-lapses: the numbers are the time-lapses' own, not diluted by what else went up
+    most = perf.insights_from({"channels": [{"items": studio + camera + [_short(40 + i, f"別{i} #shorts", v, slug=None) for i, v in enumerate([150, 100])]}]}, [], [], [], {}, {}, NOW)["outside"]
+    assert most["kind"] == "timelapse" and most["n"] == 6 and most["all"] == 8 and most["median"] == 1025 and most["ratio"] == o["ratio"]
     # a video listed twice counts once
     twice = perf.insights_from({"channels": [{"items": studio + camera + camera[:2]}]}, [], [], [], {}, {}, NOW)["outside"]
     assert twice["n"] == 6
+
+
+def test_an_upload_is_a_time_lapse_only_when_its_title_says_so():
+    for t in ("浅間山の雲、71分を24秒で", "朝焼けから始まる一日、約10時間を31秒で", "約4時間半を25秒で", "71 minutes of clouds in 24 seconds",
+              "Sunrise timelapse", "星空タイムラプス"):
+        assert perf.upload_kind(t) == "timelapse", t
+    for t in ("Lunch on the deck", "10 minutes from the station", "駅から10分のカフェ", "カフェの1日を時計で", "3 hours in Kyoto", "", None):
+        assert perf.upload_kind(t) == "other", t
 
 
 def test_steering_waits_until_a_choice_is_probably_better_and_says_how_many_posts_it_takes(monkeypatch):
@@ -1253,7 +1265,39 @@ def test_flat_one_reaction_a_post_is_no_audience_and_the_network_earns_no_place(
     monkeypatch.setattr(perf, "readings", lambda: rows)
     monkeypatch.setattr(perf, "retired", lambda p, index=None: {})
     r = next(x for x in perf.reach(now=now, since={})["networks"] if x["network"] == "pinterest")
-    assert r["flat"] == {"posts": 12, "each": 1} and r["verdict"] == "none" and r["unearned"]["perPost"] == 0
+    assert r["flat"] == {"posts": 12, "each": 1, "own": 12} and r["verdict"] == "none" and r["unearned"]["perPost"] == 0
+    assert r["reactions"] == 0 and r["saves"] == 0, "its own saves are not counted as anyone's (19 of 78 were)"
+
+
+def test_a_choice_is_listed_as_working_only_at_the_bar_steering_acts_on():
+    """15 Dec 2026: "Helped: Saturday 1.4x" at 80 % sure read as a lesson the studio itself would not act on."""
+    s = learn.summary(data=synthetic(40, lift=2.0))
+    assert s["noise"]["steerSure"] == learn.STEER_SURE
+    assert all(r["pBetter"] >= learn.STEER_SURE for r in s["worked"]) and all(r["pBetter"] <= 1 - learn.STEER_SURE for r in s["didnt"])
+    assert all(1 - learn.STEER_SURE < r["pBetter"] < learn.STEER_SURE for r in s["hints"])
+    listed = {(r["feature"], r["level"]) for k in ("worked", "didnt") for r in s[k]}
+    assert not listed & {(r["feature"], r["level"]) for r in s["hints"]}
+
+
+def test_a_reels_choices_say_how_the_other_reels_with_each_did():
+    def unit(slug, ratio, **f):
+        return {"slug": slug, "ratio": ratio, "features": {"look": "plain", "style": "column", **f}}
+
+    units = [unit("a", 5.0, look="film"), unit("b", 1.0, look="film"), unit("b", 3.0, look="film"), unit("c", 0.5, look="film"), unit("d", 9.0)]
+    got = {c["feature"]: c for c in learn.same_choice({"units": units}, "a", {"look": "film", "style": "lower", "mood": "unknown"})}
+    assert got["look"] == {"feature": "look", "level": "film", "label": "film look", "reels": 2, "ratio": 1.25}, "itself left out; b counts once"
+    assert got["style"]["reels"] == 0 and got["style"]["ratio"] is None
+    assert "mood" not in got, "a choice with no record is not shown"
+
+
+def test_every_post_says_how_many_times_a_typical_post_it_got(monkeypatch):
+    from studio import posting
+
+    at = (datetime.now().astimezone() - timedelta(days=3)).isoformat()
+    monkeypatch.setattr(posting, "posts", lambda: [{"id": i, "slug": f"p{i}", "network": "x", "status": "posted", "at": at, "url": ""} for i in (1, 2)])
+    monkeypatch.setattr(perf, "readings", lambda **k: [{"post_id": 1, "views": 50, "extra": {}}, {"post_id": 2, "views": 5, "extra": {}}])
+    monkeypatch.setattr(learn, "comparable", lambda *a, **k: {"byPost": {1: {"ratio": 4.2}}})
+    assert {r["id"]: r["times"] for r in perf.table(30)["rows"]} == {1: 4.2, 2: None}
 
 
 def test_an_auto_cut_leans_to_long_takes_only_when_other_uploads_win_for_sure(monkeypatch):
@@ -1267,6 +1311,9 @@ def test_an_auto_cut_leans_to_long_takes_only_when_other_uploads_win_for_sure(mo
     monkeypatch.setattr(P, "outside_now", lambda now=None: {"sure": False, "ratio": 6.4})
     plain = [pm.draw(_r.Random(s), None, {"cut": "auto"}) for s in range(300)]
     long_ = lambda xs: sum(x["cut"] in ("walk", "take") for x in xs)  # noqa: E731
+    monkeypatch.setattr(P, "outside_now", lambda now=None: {"sure": True, "ratio": 6.4, "kind": "timelapse"})
+    lapse = [pm.draw(_r.Random(s), None, {"cut": "auto"}) for s in range(300)]
+    assert lapse == plain, "a time-lapse win is no reason to make more one-takes"
     assert long_(lean) > long_(plain) + 40 and all(x.get("leaned") == "cut" for x in lean)
     assert not any(x.get("leaned") for x in plain)
     assert not any(x.get("leaned") for x in [pm.draw(_r.Random(1), None, {"cut": "short"})]), "a named cut is never leaned"

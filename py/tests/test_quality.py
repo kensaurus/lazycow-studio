@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from studio import quality, sphere, vlog
+from studio import quality, vlog
+from tests.test_sphere import MOVES
 
 RATE = 16000
 
@@ -217,7 +218,7 @@ def test_360_moments_join_their_own_day_once_each_and_raw_files_wait_for_a_stitc
     assert [s["path"] for s in added] == ["C:/f/hot-air.mp4", "C:/f/IMG_9_PureShot.jpg"]
     # The film's first 360 moment opens from a tiny planet; a photo never carries a whip or roll in or out.
     assert added[0]["move"][:2] == ["unroll", 1] and added[1]["move"][2:] == [None, None]
-    assert added[1]["move"][0] in sphere.MOVES and added[0]["move"][2] in (None, "whip") and added[0]["move"][3] in (None, "whip", "rollx")
+    assert added[1]["move"][0] in MOVES and added[0]["move"][2] in (None, "whip") and added[0]["move"][3] in (None, "whip", "rollx")
     assert video["chapters"][0]["shots"][0]["path"] == "C:/f/a0.jpg", "never the very first shot of a chapter"
     assert not vlog.sphere_ok(lib["C:/f/VID_1.insv"])
 

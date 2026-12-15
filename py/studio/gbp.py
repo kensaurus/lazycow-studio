@@ -10,10 +10,10 @@ OVERVIEW: The Google Business Profile's own daily numbers (BL-248): how often th
           Google gives these APIs to a Cloud project only after it applies (Application for Basic API Access); until
           then the quota is 0 and every call fails: studio.gapi says so in plain words.
 DEPENDENCIES: studio.gapi, studio.posting
-          Reviews of the listing are read by studio.comments (Results › Comments) through review_parent(): the v4
+          Reviews of the listing are read by studio.comments (Today › Comments) through review_parent(): the v4
           reviews API names the listing under its account (accounts/{a}/locations/{l}).
 NAMED EXPORTS: METRICS, listings, save_listing, applied, save_applied, location, review_parent, series, around_posts, performance, main
-PHASE: Results › Where views come from › Google Maps listing; GET /api/gbp/performance, POST /api/gbp/applied;
+PHASE: Learn › Where views come from › Google Maps listing; GET /api/gbp/performance, POST /api/gbp/applied;
        MCP gbp_performance, gbp_applied
 """
 from __future__ import annotations

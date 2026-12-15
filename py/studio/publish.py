@@ -204,10 +204,6 @@ def publish(slug: str, net: str, at: str | None = None, post_id: int | None = No
     return {"id": post_id, "status": status, "url": out.get("url", ""), "network": net, "slug": slug}
 
 
-# Networks the studio replaces itself; the others are booked in your Chrome (studio.helper, server/helper.mjs).
-REPLACE_API = ("facebook", "youtube", "bluesky")
-
-
 def replace(post_id: int) -> dict:
     """Swap one booking for the reel's current render, at the same time: delete it on the network, book the new
     file, and mark the old row "replaced". Only approved reels; only bookings that have not gone out yet."""

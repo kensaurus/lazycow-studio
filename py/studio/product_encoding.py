@@ -34,7 +34,6 @@ PRESETS: dict = _FILE["presets"]
 FIELDS: dict = _FILE["encoding"]["fields"]
 STORES: dict = _FILE["encoding"]["stores"]
 PROJECT_FILE = DATA / "product-encoding.json"
-MODES = ("cbr", "vbr", "crf")
 MODE_FIELDS = ("minKbps", "maxKbps", "bufsizeKbits", "crf")  # dropped from lower layers when a layer changes the mode
 KEYS = tuple(FIELDS)
 NAMES = {"rateControl": "rate control", "videoKbps": "target bit rate", "minKbps": "floor (min bit rate)", "maxKbps": "max bit rate",
@@ -134,7 +133,7 @@ def _check_bed(v, where: str) -> tuple[dict | None, list[dict]]:
         return {"kind": "dither"}, []
     tid = v.get("id")
     if not isinstance(tid, str) or not tid or len(tid) > 200 or "/" in tid or "\\" in tid or tid.startswith("."):
-        return None, [_issue("audioBed", f"{where}: a music bed needs id, the name of a music file in the audio library (Reels › Audio)")]
+        return None, [_issue("audioBed", f"{where}: a music bed needs id, the name of a music file in the audio library (Make › Audio)")]
     vol = v.get("volume", 0.5)
     lo, hi = spec["volume"]["min"], spec["volume"]["max"]
     if not _number(vol) or not lo <= vol <= hi:
@@ -305,7 +304,7 @@ def _music(bed: dict) -> tuple[dict | None, list[dict], list[dict]]:
 
     track = next((t for t in sound.library() if t["kind"] == "music" and t["id"] == bed["id"]), None)
     if not track:
-        return None, [_issue("audioBed", f"The music {bed['id']} is not in the audio library (Reels › Audio lists its music files)")], []
+        return None, [_issue("audioBed", f"The music {bed['id']} is not in the audio library (Make › Audio lists its music files)")], []
     lic = str(track.get("license") or "UNKNOWN")
     warn = [] if lic in ("CC0", "PDM") else [_issue("audioBed", f"The music {bed['id']} has the licence {lic}: make sure you may use it in a store listing or an ad")]
     return track, [], warn
@@ -453,7 +452,7 @@ def measure(probe: dict, size_bytes: int) -> dict:
 
 def check_file(pid: str, m: dict, s: dict | None = None) -> tuple[list[dict], list[dict]]:
     """The measured file (measure()) against the store's rules and the settings it was made with: (errors, warnings).
-    The structure checks (codec, profile, level, pixels, stereo, size) stay in studio.product.verify_file."""
+    The structure checks (codec, profile, level, pixels, stereo, size) stay in studio.product.verify_report."""
     st = store_of(pid)
     s = s or finish(pid, defaults(pid))[0]
     errs, warns = [], []

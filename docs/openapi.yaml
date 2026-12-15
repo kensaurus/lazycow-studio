@@ -689,7 +689,7 @@ paths:
                 treatments: { type: boolean, default: true, description: "Up to two shots a reel are played backwards (sky and landscape only), slowed (footage of 50 fps or more), sped up or pushed in; each keeps treat on its shot. false keeps every shot as filmed." }
                 preset:
                   type: object
-                  description: "Results › What to try next, \"Make a reel like this\": the look, text layout (style) and recipe it names replace the drawn ones; mode (learned | explore) is kept with the reel's why (made.steer). mode asked: an agent named them (the MCP tool make_reels), the why says \"Asked for\". A recipe also steers the picks: report takes one capture day's clips in clock order, myth keeps the headline up past its strike-through."
+                  description: "Learn › What to try next, \"Make a reel like this\": the look, text layout (style) and recipe it names replace the drawn ones; mode (learned | explore) is kept with the reel's why (made.steer). mode asked: an agent named them (the MCP tool make_reels), the why says \"Asked for\". A recipe also steers the picks: report takes one capture day's clips in clock order, myth keeps the headline up past its strike-through."
                   properties:
                     look: { type: string }
                     style: { type: string }
@@ -4202,7 +4202,7 @@ paths:
     get:
       tags: [AI]
       operationId: getAiProviders
-      summary: The AI provider registry (shared/ai-providers.json) for Settings › AI. Each capability (voice, music, sfx, upscale, slowmo, img2video, bg-cut, llm, vision) with its label rule and this project's choice; each provider with its protocol, whether a key is saved (never the key) and its models with licence, risk and price (the price chain, without asking anyone); the prices you entered. Free.
+      summary: The AI provider registry (shared/ai-providers.json) for Settings › General & AI. Each capability (voice, music, sfx, upscale, slowmo, img2video, bg-cut, llm, vision) with its label rule and this project's choice; each provider with its protocol, whether a key is saved (never the key) and its models with licence, risk and price (the price chain, without asking anyone); the prices you entered. Free.
       responses:
         "200":
           description: The registry view (docs/ai-api.md, "The provider registry").
@@ -4471,6 +4471,10 @@ paths:
                 properties:
                   month: { type: string }
                   total: { type: number }
+                  ever: { type: number, description: All paid AI so far, whatever it was for. }
+                  outsideLimit: { type: number, description: "The part of ever the AI limit does not count (footage tagging, word ideas)." }
+                  posted: { type: integer, description: Reels and photo posts that went out. }
+                  perPosted: { type: [number, "null"], description: ever divided by posted. }
                   calls: { type: integer }
                   byCapability: { type: array, items: { type: object, properties: { capability: { type: string }, usd: { type: number }, calls: { type: integer } } } }
                   byProvider: { type: array, items: { type: object, properties: { provider: { type: string }, name: { type: string }, usd: { type: number }, calls: { type: integer } } } }
@@ -4479,7 +4483,7 @@ paths:
                     type: object
                     properties:
                       daily: { type: number }
-                      month: { type: number, description: the daily budget times the days of the month }
+                      month: { type: number, description: "What this month can still reach: spent so far plus the smaller of the AI limit's remainder and the daily budget times the days left." }
                       dayOfMonth: { type: integer }
                       days: { type: integer }
                       aiCap: { type: number }
@@ -4820,6 +4824,17 @@ paths:
                   slug: { type: string }
                   features: { type: object, additionalProperties: true }
                   posts: { type: array, items: { type: object, additionalProperties: true } }
+                  choices:
+                    type: array
+                    description: How the other reels made with each of this reel's choices did, as a multiple of a typical post.
+                    items:
+                      type: object
+                      properties:
+                        feature: { type: string, example: look }
+                        level: { type: string, example: film }
+                        label: { type: string, example: film look }
+                        reels: { type: integer, example: 6 }
+                        ratio: { type: number, nullable: true, example: 1.2 }
         default: { $ref: "#/components/responses/CodedError" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/perf/summary:
@@ -4847,6 +4862,7 @@ paths:
                   headline: { type: string }
                   worked: { type: array, items: { type: object, additionalProperties: true } }
                   didnt: { type: array, items: { type: object, additionalProperties: true } }
+                  hints: { type: array, description: Choices that lean one way but are not proven (under 90 % sure). Not findings., items: { type: object, additionalProperties: true } }
                   features: { type: object, additionalProperties: true }
                   sentences: { type: array, items: { type: string } }
                   method: { type: string }
@@ -4858,14 +4874,14 @@ paths:
       operationId: perfReach
       summary: Is it working - per network over the last 60 days, posts out and measured, views, reactions, posts that got nothing, the best post and a plain verdict (working, some, few, none, unmeasured).
       responses:
-        "200": { description: "{days, networks: [{network, out, measured, views, reactions, likes, comments, shares, saves, zero, avgViews, reactedPct, best, verdict}], totals}" }
+        "200": { description: "{days, networks: [{network, out, measured, views, reactions, likes, comments, shares, saves, zero, avgViews, reactedPct, best, verdict, flat?}], totals}" }
   /api/perf/insights:
     get:
       tags: [Results]
       operationId: perfInsights
-      summary: The numbers behind Results › What the numbers say (docs/perf-api.md). The opening phrase that broke out, the Shorts that stalled, how much of a Short people watch, live stream vs Shorts subscribers per 1,000 views, the Related-video checklist, Shorts the studio did not make, small accounts, and Instagram Story numbers or what stops them.
+      summary: The numbers behind Learn › What the numbers say (docs/perf-api.md). The opening phrase that broke out, the Shorts that stalled, how much of a Short people watch, live stream vs Shorts subscribers per 1,000 views, the Related-video checklist, Shorts the studio did not make, small accounts, and Instagram Story numbers or what stops them.
       responses:
-        "200": { description: "{at, youtube?: {shorts, median, hook (with p, a permutation test over every phrase tried), stalled, top, watch}, convert?, related: {done, of, items}, outside? ({n, median, studio, studioN, ratio, p, sure, seconds, top}: the channel's other Shorts vs the studio's over the same 30 days, Mann-Whitney p), trend? ({network, n, rho, low, high, verdict up|down|flat, first, last}: the main network's comparable results in posting order), accounts?, stories?}" }
+        "200": { description: "{at, youtube?: {shorts, median, hook (with p, a permutation test over every phrase tried), stalled, top, watch}, convert?, related: {done, of, items}, outside? ({n, median, studio, studioN, ratio, p, sure, seconds, top, all, kind, kinds}: the channel's other Shorts (only those of `kind` when it is not mixed; all counts every one) vs the studio's over the same 30 days, Mann-Whitney p), outsideTypes?, trend? ({network, n, rho, low, high, verdict up|down|flat, first, last}: the main network's comparable results in posting order), accounts?, stories?}" }
   /api/perf/related:
     post:
       tags: [Results]
@@ -4894,7 +4910,7 @@ paths:
       parameters:
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 365, default: 90 } }
       responses:
-        "200": { description: "{days, networks, rows: [{id, slug, network, at, url, views, likes, comments, shares, saves, watch_time_s, avg_view_pct, avg_view_s, reach, engaged, reactions, read, source, measured, best}]}" }
+        "200": { description: "{days, networks, rows: [{id, slug, network, at, url, views, likes, comments, shares, saves, watch_time_s, avg_view_pct, avg_view_s, reach, engaged, reactions, read, source, measured, best, times}]} (times: a multiple of a typical post on that network, null while it is too new)" }
   /api/perf/channel:
     get:
       tags: [Results]

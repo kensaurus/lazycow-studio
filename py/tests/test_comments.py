@@ -1,4 +1,4 @@
-"""Results › Comments: read, sorted, answered only from the owner's own words (studio.comments)."""
+"""Today › Comments: read, sorted, answered only from the owner's own words (studio.comments)."""
 import json
 from datetime import datetime, timedelta, timezone
 

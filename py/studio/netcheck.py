@@ -327,7 +327,7 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
             chrome = req.get("chrome") if via == "chrome" else None  # posted by hand: nothing to check here
             checks = [_check("chrome", True, "Your Chrome is linked: the studio posts here through it.")] if chrome is True else (
                 [_check("chrome", False, "Your Chrome is not linked, so posts booked here wait.",
-                        "Settings › Keys & AI › Chrome link key, or open the studio's Chrome helper.")] if chrome is False else [])
+                        "Settings › General & AI › Chrome link key, or open the studio's Chrome helper.")] if chrome is False else [])
         fail = last_failure(posts, net, now)
         if fail:
             note = str(fail.get("note") or "")
@@ -336,8 +336,8 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
             when = str(fail.get("at"))[:16].replace("T", " ")
             checks.append(_check("lastpost", False, _scrub(f"The post booked for {when} did not go out"
                                                           + (" because of the problem above." if same else f": {note}" if note else ".")),
-                                 "Fix that, then Posting › book it again (or post it by hand)." if same else
-                                 "Fix what it says, then Posting › book it again (or post it by hand)."))
+                                 "Fix that, then Post › book it again (or post it by hand)." if same else
+                                 "Fix what it says, then Post › book it again (or post it by hand)."))
         out.append({"network": net, "name": NAMES.get(net, net), "via": via, "account": account, "state": _state(checks), "checks": checks})
     counts = {k: sum(1 for n in out if n["state"] == k) for k in ("ok", "warn", "bad")}
     return {"at": now.isoformat(timespec="seconds"), "networks": out, "counts": counts}

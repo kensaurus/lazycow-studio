@@ -68,9 +68,9 @@ def pytest_collection_modifyitems(config, items):
     """A test marked `ranch` reads the owner's own ranch files (the ranch overlay: shared/reels.json, shared/ranch/*.json,
     words, house reels). A public clone has none, so it is skipped there with the reason; in the owner's checkout every one runs."""
     import pytest
-    from studio.config import RANCH_MARKER
+    from studio.config import ROOT
 
-    if RANCH_MARKER.is_file():
+    if (ROOT / "shared" / "reels.json").is_file():
         return
     skip = pytest.mark.skip(reason="needs the ranch overlay files (shared/reels.json); not in a public clone")
     for item in items:

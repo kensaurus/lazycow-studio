@@ -30,6 +30,7 @@ npm run setup
 ```
 npm test                         # layout, copy, server, helper and docs tests
 npm run typecheck                # types (tsc --noEmit -p .); it passes with no errors
+npm run knip                     # unused files, exports and packages; it passes with none
 cd py && python -m pytest -q     # the Python pipeline; set STUDIO_TOOLS to your ffmpeg folder
 ```
 
@@ -45,6 +46,7 @@ CI runs the same on Ubuntu (`.github/workflows/ci.yml`). Add or change tests wit
 |:--|:--|
 | `test/openapi-routes.test.mjs` | Every route in `server/review.mjs` is in `docs/openapi.yaml`, and back |
 | `test/env-example.test.mjs` | Every environment variable the code reads is in `.env.example` |
+| `test/ui-dead.test.mjs` | Every label, style class and top-level name of the page is used |
 
 - A new route goes into `docs/openapi.yaml` in the same change.
 - A new environment variable goes into `.env.example`, with a one-line comment.

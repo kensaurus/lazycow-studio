@@ -93,7 +93,7 @@ def test_a_neutral_process_keeps_everything_in_its_data_folder(tmp_path):
 def test_this_checkout_with_the_overlay_is_still_the_ranch():
     import studio.config as config
 
-    assert config.RANCH_MARKER.is_file() and config.OVERLAY
+    assert (config.ROOT / "shared" / "reels.json").is_file() and config.OVERLAY
     assert config.RANCH and config.PROJECTS.resolve() == (config.ROOT / "projects").resolve()
     assert config.PLAN == config.ROOT / "shared" / "reels.json" and wording.WORDS == config.ROOT / "shared" / "words.json"
 

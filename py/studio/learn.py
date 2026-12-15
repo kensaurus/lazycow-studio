@@ -15,13 +15,13 @@ OVERVIEW: 1. Features: each reel's theme, text layout, look, recipe, loop, lengt
           5. suggest(): each suggestion either explores (30 % by default: the least-tried choice) or draws one
              sample of the effects from the posterior and takes the best choice under it (Thompson sampling).
              Until MIN_POSTS measured posts exist every suggestion explores.
-          6. vary_draw()/steer_draw(): what service.vary_look uses when steering is on (the `learned` flag on
+          6. steer_draw(): what service.vary_look uses when steering is on (the `learned` flag on
              autopilot; when a run does not say, steer_on(): the Settings › Workflow switch or STUDIO_PERF_STEER).
              Below MIN_POSTS the old uniform random choice stands; an explore turn takes the least-measured look.
              steer_draw also says why, in plain words, for the reel's made.steer. A look sent back in review
              PAUSE_AFTER times within PAUSE_DAYS days (paused_looks) is left out of learned picks.
 DEPENDENCIES: numpy, studio.perf, studio.posting, studio.projects, studio.staging, studio.assemble (theme defaults)
-USAGE: summary(network=None); suggest(network=None, n=3, explore=0.3, seed=None); vary_draw(...)
+USAGE: summary(network=None); suggest(network=None, n=3, explore=0.3, seed=None); steer_draw(...)
 NOTES: Research and reasoning: docs/research/2026-11-09-reel-learning.md. The model is additive (no
        interactions) on purpose: with about one post a day per network there is not enough data for more.
        Suggestions only steer how drafts are made; a person still approves every reel and nothing posts.
@@ -112,28 +112,10 @@ def note_lesson(kind: str, slug: str | None = None, **detail) -> None:
         pass
 
 
-def lessons(limit: int = 200) -> list[dict]:
-    """The newest lesson lines, newest first."""
-    import json
-
-    from studio.config import DATA
-
-    f = DATA / "lessons.jsonl"
-    if not f.is_file():
-        return []
-    out = []
-    for line in f.read_text(encoding="utf-8").splitlines()[-limit:]:
-        try:
-            out.append(json.loads(line))
-        except ValueError:
-            continue
-    return out[::-1]
-
-
 def steer_on() -> bool:
     """Whether new reels use what worked when a run does not say: .env STUDIO_PERF_STEER when it is set (1/0), else the
     setting a person switches in Settings › Workflow (studio.live learn.steer, on by default since 24 Nov). Below
-    MIN_POSTS measured posts the choice stays random either way (vary_draw)."""
+    MIN_POSTS measured posts the choice stays random either way (steer_draw)."""
     env = os.environ.get("STUDIO_PERF_STEER", "").strip().lower()
     if env:
         return env in ("1", "true", "on", "yes")
@@ -143,9 +125,6 @@ def steer_on() -> bool:
         return bool(settings()["learn"]["steer"])
     except Exception:  # an unreadable settings file never stops a reel
         return False
-
-
-steering_on = steer_on
 
 
 PAUSE_AFTER = 2   # a look sent back in review this many times ...
@@ -378,6 +357,24 @@ def comparable(now: datetime | None = None, posts: list[dict] | None = None, row
         u["sentence"] = (f"{u['ratio']:.1f}x the median {METRIC_WORDS[u['metric']]} on {NET_NAMES.get(u['network'], u['network'])} "
                          f"({networks[u['network']]['posts']} measured posts there)")
     return {"units": units, "byPost": {u["post_id"]: u for u in units}, "networks": networks, "tooNew": too_new}
+
+
+def same_choice(comp: dict, slug: str, features: dict) -> list[dict]:
+    """A reel's result beside its recipe: for each choice it was made with, how the other reels with that same choice did
+    (their median ratio to a typical post on their network; None with none measured). Reels are counted once, at their
+    median, so one reel on five networks is not five votes. It says what happened, not why: one reel mixes every choice."""
+    out = []
+    for f in ("look", "style", "recipe", "length", "cut", "mood"):
+        level = str(features.get(f) or "unknown")
+        if level == "unknown":
+            continue
+        by: dict[str, list[float]] = {}
+        for u in comp["units"]:
+            if u["slug"] != slug and u["features"].get(f) == level:
+                by.setdefault(u["slug"], []).append(u["ratio"])
+        each = [statistics.median(v) for v in by.values()]
+        out.append({"feature": f, "level": level, "label": label(f, level), "reels": len(each), "ratio": round(statistics.median(each), 2) if each else None})
+    return out
 
 
 # ---------- the model ----------
@@ -614,13 +611,13 @@ def summary(network: str | None = None, data: dict | None = None) -> dict:
     if network and network in silent:
         return {**base, "headline": f"Every measured post on {NET_NAMES.get(network, network)} got nothing: it is not showing "
                                     "them to anyone yet, so there is nothing to learn from there.",
-                "worked": [], "didnt": [], "features": {}, "sentences": []}
+                "worked": [], "didnt": [], "hints": [], "features": {}, "sentences": []}
     if network and network not in data["networks"]:
-        return {**base, "headline": f"No measured posts on {NET_NAMES.get(network, network)} yet.", "worked": [], "didnt": [], "features": {}, "sentences": []}
+        return {**base, "headline": f"No measured posts on {NET_NAMES.get(network, network)} yet.", "worked": [], "didnt": [], "hints": [], "features": {}, "sentences": []}
     if not units:
         return {**base, "headline": "No measured posts yet. Numbers arrive from the hourly check (YouTube, Facebook, Bluesky) "
                                     "or by hand / CSV for the other networks, from a day after posting.",
-                "worked": [], "didnt": [], "features": {}, "sentences": []}
+                "worked": [], "didnt": [], "hints": [], "features": {}, "sentences": []}
     model = fit(units)
     metric = _metric_for(data, network)
     feats = {}
@@ -629,18 +626,22 @@ def summary(network: str | None = None, data: dict | None = None) -> dict:
         rows = [describe(model, f, lv, network, metric) for lv in lvls if lv != "unknown"]
         feats[f] = sorted(rows, key=lambda r: -r["mult"])
     flat = [r for rows in feats.values() for r in rows if r["enough"]]  # 30 Nov 2026: 10 posts a side, was 2 posts
-    worked = sorted((r for r in flat if r["pBetter"] >= 0.75), key=lambda r: -r["pBetter"])[:6]
-    didnt = sorted((r for r in flat if r["pBetter"] <= 0.25), key=lambda r: r["pBetter"])[:6]
+    # 15 Dec 2026: "Helped: Saturday 1.4x" at 12 posts and 80 % read as a lesson. A choice is listed as working (or not)
+    # only at the bar steering acts on (STEER_SURE); what merely leans is a hint, shown apart and never called a finding.
+    worked = sorted((r for r in flat if r["pBetter"] >= STEER_SURE), key=lambda r: -r["pBetter"])[:6]
+    didnt = sorted((r for r in flat if r["pBetter"] <= 1 - STEER_SURE), key=lambda r: r["pBetter"])[:6]
+    hints = sorted((r for r in flat if 1 - STEER_SURE < r["pBetter"] < STEER_SURE and abs(r["pBetter"] - 0.5) >= 0.25),
+                   key=lambda r: -abs(r["pBetter"] - 0.5))[:6]
     head = (f"{measured} measured post{'s' if measured != 1 else ''}." if ready else
             f"Not enough data yet: {measured} of {MIN_POSTS} measured posts. Read these as early hints, not findings.")
     if silent:
         head += f" Not counted: {', '.join(NET_NAMES.get(n, n) for n in silent)} (nobody was shown those posts)."
     if not worked and not didnt:
-        head += " Nothing stands out yet: every choice is still within the noise."
+        head += " Nothing is clearly better yet: every choice is still within the noise."
     sigma = math.sqrt(model.sigma2)
     need = posts_needed(sigma)
     sentences = [head] + [r["sentence"] for r in worked] + [r["sentence"] for r in didnt]
-    out = {**base, "headline": head, "worked": worked, "didnt": didnt, "features": feats, "sentences": sentences,
+    out = {**base, "headline": head, "worked": worked, "didnt": didnt, "hints": hints, "features": feats, "sentences": sentences,
            # How much posts vary for no visible reason, and what that costs: what a finding of TELL_APART needs.
            "noise": {"sigma": round(sigma, 2), "spread": round(math.exp(sigma), 1), "mult": TELL_APART, "postsNeeded": need,
                      "steerSure": STEER_SURE,
@@ -654,7 +655,7 @@ def summary(network: str | None = None, data: dict | None = None) -> dict:
             out["method"] += (f" The typical post on {', '.join(NET_NAMES.get(n, n) for n in zero)} got nothing (median 0), so a "
                               "few views there read as a big multiple: each network that shows its posts is also fitted on its "
                               "own (byNetwork).")
-        out["byNetwork"] = {n: {k: v for k, v in summary(n, data).items() if k in ("ready", "measured", "headline", "worked", "didnt", "sentences")}
+        out["byNetwork"] = {n: {k: v for k, v in summary(n, data).items() if k in ("ready", "measured", "headline", "worked", "didnt", "hints", "sentences")}
                             for n, i in data["networks"].items() if not i.get("silent") and (i.get("median") or 0) > 0}
     return out
 
@@ -785,15 +786,6 @@ def best_times(network: str | None = None, data: dict | None = None) -> dict:
     return {**out, "days": rows["weekday"], "hours": rows["hour"], "best": best, "sentence": " ".join(says)}
 
 
-def vary_draw(theme_style: str, rng, night: bool = False, looks: list | None = None, network: str | None = None,
-              data: dict | None = None) -> dict | None:
-    """For service.vary_look when steering is on: {"style", "look"} drawn from what has worked, or None
-    (not enough data, or an explore turn) so the uniform random choice stands. `rng` is the caller's
-    random.Random, so a seed gives the same reel again."""
-    d = steer_draw(theme_style, rng, night, looks, network, data)
-    return {"style": d["style"], "look": d["look"], "changes": d.get("changes", "look")} if d["mode"] == "learned" else None
-
-
 def _look_words(look: str | None) -> tuple[str, str]:
     if not look or look == "plain":
         return "the plain picture (no look)", "加工なしの画"
@@ -802,11 +794,11 @@ def _look_words(look: str | None) -> tuple[str, str]:
 
 def steer_draw(theme_style: str, rng, night: bool = False, looks: list | None = None, network: str | None = None,
                data: dict | None = None) -> dict:
-    """What vary_draw decides, with why, for the reel's `made.steer` (Track A, 24 Nov: "why does this reel look like
+    """For service.vary_look when steering is on: what was decided, with why, for the reel's `made.steer` (Track A, 24 Nov: "why does this reel look like
     this?"). mode "learned": style and look drawn from what worked (Thompson sampling); "explore": an explore turn,
     which takes the least-measured look (style stays random); "random": fewer than MIN_POSTS measured posts.
     `why` is one plain sentence (EN), `whyJa` the same in Japanese; `look` None means the plain picture.
-    The draw order matches the pre-24 Nov vary_draw, so a seed gives the same learned reel as before."""
+    `rng` is the caller's random.Random, so a seed gives the same reel again."""
     from studio.service import TEXT_STYLES
     from studio.staging import LOOKS
 

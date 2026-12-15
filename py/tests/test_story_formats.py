@@ -178,11 +178,6 @@ def test_the_ready_folder_has_the_frames_the_guides_and_the_sticker_to_add(tmp_p
     assert "Nothing to add" in readme2.read_text(encoding="utf-8")
 
 
-def test_a_set_files_route_serves_its_guides_and_nothing_else_new(tmp_path, monkeypatch):
-    monkeypatch.setattr(stills, "OUT", tmp_path)
-    d = _format_set(tmp_path)
-    assert stills.file_path(d.name, "guide-01.jpg") == d / "guide-01.jpg"
-    assert stills.file_path(d.name, "guide-1.jpg") is None and stills.file_path(d.name, "../guide-01.jpg") is None
 
 
 def test_formats_rotate_subjects_like_carousels():

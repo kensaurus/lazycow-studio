@@ -4,10 +4,12 @@
    (holidays, events, the day's count); drawLanes() fills the svg after layout at its measured width, as drawWires does
    for the maps, and again when it changes size. Each chart keeps its model in LANES.m[id]: rows, days, items (one per
    post: row, day, state, time, reel), gaps ("net|day" → the slot time of an empty slot that network posts in) and
-   act(kind, cell) for a click, Enter, a drag or a drop. mode "cells" fills each cell by its state (the Monitor's week);
+   act(kind, cell) for a click, Enter, a drag or a drop. mode "cells" fills each cell by its state (Posting's week);
    "chips" draws one chip per post with its time and reel (Posting's week lanes). States: booked (on the site, solid),
    studio (the studio sends it, hatched), hand (a reminder, outline), bad (failed or missing, red), out (went out),
    gap (an empty slot, dashed). spark(): a small line of numbers, one svg. */
+/* Posting's week, top to bottom: the networks that post every day first. */
+const WEEK_ORDER = ["youtube", "instagram-story", "photo-story", ...POST_NETS.filter((n) => n !== "youtube")];
 const LN_ORDER = ["bad", "booked", "studio", "hand", "out"];
 const lnState = (p) => (["failed", "missing"].includes(p.status) ? "bad" : p.status === "posted" || isLive(p) ? "out" : p.status === "scheduled" ? "booked" : p.status === "queued" ? "studio" : p.status === "planned" ? "hand" : "");
 const LANES = { m: {}, ro: null, cur: {}, start: "", pick: null, pending: null, focus: null, drag: null, dragSlug: null };
@@ -178,7 +180,7 @@ function lnShowDrop(svg, c, good) {
   box.setAttribute("width", (m.geo.cw - 2).toFixed(1)); box.setAttribute("height", m.geo.rh - 2);
   box.classList.toggle("no", !good);
 }
-/* A cell asked for from elsewhere (the Monitor's week, Today): bring its week into view, focus it and say what is there. */
+/* A cell asked for from elsewhere (Today): bring its week into view, focus it and say what is there. */
 function lnApplyFocus() {
   const f = LANES.focus, m = Object.values(LANES.m).find((x) => x.mode === "chips" && document.getElementById(x.id));
   if (!f || !m) return;
@@ -347,7 +349,7 @@ function drawMapWires(map) {
 }
 let wireObs = null;
 function watchWires() {
-  drawLanes();  // lanes (Posting's week, the Monitor's week) are drawn at their measured width
+  drawLanes();  // lanes (Posting's week) are drawn at their measured width
   moAfter();  // motion bookkeeping for every graphic on the page: fresh copies, the picked node, off-screen pauses
   const maps = document.querySelectorAll("#home .smap, #app .smap, #home .wfg"); if (!maps.length) return;
   drawWires(); requestAnimationFrame(drawWires);
@@ -493,7 +495,7 @@ function reportHtml(r) {
 function srcName(s) { return s?.labelKey ? trR("src.l." + s.labelKey) : s?.label || ""; }
 /* BL-144: a folder that is already one of the project's footage folders. Adding it again did nothing ("Choose this
    folder" ended on "Already read through Footage folder" over 9 files new to the studio); its button reads the new
-   files now (POST /api/sources/watch, the same as Footage › Look for new files). */
+   files now (POST /api/sources/watch, the same as Make › Footage › Look for new files). */
 function includedHtml(r) {
   const n = r.new || 0;
   return `<p class="note">${ico("check", "sm")} ${tr("fr.isfolder", { s: esc(srcName(r.included)) })}</p>
@@ -604,7 +606,7 @@ function footHealth() {
   const h = foot.h;
   if (!h || h.loading) return "";
   if (h.error) return `<p class="meta">${esc(h.error)}</p>`;
-  const r = h.reuse || {}, total = (r.never || 0) + (r.once || 0) + (r.twice || 0) + (r["3+"] || 0) || 1;
+  const r = h.reuse || {};
   const low = h.reelsLeft < 4;
   const seg = (k, cls) => (r[k] ? `<i class="${cls}" style="flex:${r[k]}" title="${esc(tr("fh." + (k === "3+" ? "more" : k)))}: ${r[k]}"></i>` : "");
   const maxV = Math.max(1, ...h.cameras.map((c) => c.videos));

@@ -41,8 +41,7 @@ Others worth knowing: caniuse-lite (CC-BY-4.0, browser data used by the bundler)
 | @remotion/paths | The explainer's drawn arcs and paths (evolvePath) | MIT |
 | @remotion/noise (with simplex-noise) | The explainer mascot's idle wobble | MIT |
 | react, react-dom | Remotion compositions | MIT |
-| zod | Checking reel files | MIT |
-| budoux (Google) | Natural Japanese line breaks | Apache-2.0 |
+| zod | Not used by the studio's own code; Remotion checks that one fixed version is installed | MIT |
 | typescript (dev) | Type checking | Apache-2.0 |
 | world-atlas 2.0.2 (dev; Mike Bostock) | Country outlines for the long-video maps, cut once by `scripts/geo-crop.mjs` | ISC |
 | topojson-client 3.1.0 (dev; Mike Bostock) | Reading world-atlas's TopoJSON in that script | ISC |
@@ -126,7 +125,7 @@ The interface itself uses your operating system's own font.
 
 The long-video series maps (`src/SeriesMap.tsx`) draw country outlines from [Natural Earth](https://www.naturalearthdata.com) 1:50m Admin 0 countries, which is in the **public domain** (crediting is optional; the YouTube description says "Map data: Natural Earth"). The outlines come through [world-atlas](https://github.com/topojson/world-atlas) 2.0.2 (ISC, © 2013-2019 Michael Bostock; the licence text is `public/geo/LICENSE-world-atlas.txt`), cut down to East Africa and the Gulf by `scripts/geo-crop.mjs` into `public/geo/east-africa-50m.json`. `shared/countries.json` lists the country names and ISO numbers from the same file. `shared/geo/world-110m.json` (made by `scripts/geo-world.mjs` from the same package's 1:110m countries) lets a Google Maps Timeline import name the country of any place offline. Place pins are approximate park, gate and airport positions the studio keeps in `py/studio/vlog.py` (`PINS`), or the ones you type in the trip notes.
 
-Footage › Where it was filmed shows map squares © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (data ODbL, squares from the OpenStreetMap Foundation's tile servers under its [tile policy](https://operations.osmfoundation.org/policies/tiles/); nothing is shipped, they are fetched as you look and kept in `<data>/tiles`). Its place names come from [GeoNames](https://www.geonames.org/) (CC BY 4.0), downloaded into `<data>/places` only when you press **Get place names**; the map credits both.
+Make › Footage › Where it was filmed shows map squares © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (data ODbL, squares from the OpenStreetMap Foundation's tile servers under its [tile policy](https://operations.osmfoundation.org/policies/tiles/); nothing is shipped, they are fetched as you look and kept in `<data>/tiles`). Its place names come from [GeoNames](https://www.geonames.org/) (CC BY 4.0), downloaded into `<data>/places` only when you press **Get place names**; the map credits both.
 
 ## Icons
 
@@ -136,7 +135,7 @@ The social-network marks (YouTube, Instagram, TikTok, Facebook, Threads, X, LINE
 
 ## Brand artwork (`server/brand`)
 
-The Lazycow app icon and the two mascot illustrations were generated on 2026-11-08 with **Recraft V3** through [fal.ai](https://fal.ai), then recoloured to the studio's moss green. The SVG files keep their C2PA content credentials, which record that they are AI-generated. The PNG, ICO and maskable sizes are exported from those SVGs with ffmpeg. Check fal.ai's and Recraft's current terms for generated output before registering "Lazycow" or the icon as a trademark.
+The Lazycow mark is `server/brand/lazycow-mark.svg`, drawn by hand as SVG shapes. The PNG, ICO and maskable sizes are drawn from it by `scripts/brand-icons.mjs`. (An earlier icon, replaced before this version, was made with Recraft V3; none of it is left in the files.)
 
 ## Music and sound effects
 

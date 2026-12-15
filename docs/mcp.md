@@ -59,6 +59,7 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `perf_predictions` | Every booking's frozen prediction beside its result, and whether the predictions order posts better than chance (rank correlation with a 90% range, per network) | no |
 | `perf_insights` | What the numbers say: other uploads vs the studio's (rank test), rising or falling results (trend), an opening phrase only when it beats chance (permutation test), live vs Shorts subscribers | no |
 | `perf_suggest` | Next-reel suggestions (look, recipe, layout, length, posting hour) by Thompson sampling, 30% exploring | no (suggestions only) |
+| `perf_reel` | One reel's result beside its recipe: each post as a multiple of a typical post, and how other reels with the same look, layout, recipe, length, cut and mood did. |
 | `perf_posts` | Every post of the last days with its latest numbers (views, likes, comments, shares, saves, % watched); the best of each network marked | no |
 | `youtube_channel` | Each connected YouTube channel: totals, Shorts / long / live summed, the newest uploads with views, engaged views, watch time and % watched | no |
 | `list_comments` | Comments from YouTube, Bluesky and the Facebook Page, sorted into questions (by topic), praise and spam, with the reply drafted from the owner's saved answers | no (replying is a person's action in the studio) |
@@ -94,17 +95,17 @@ comes back as a note ([product-kit.md › Encoding](product-kit.md#encoding)). `
 same id, inside the AI limits. Presets, the kit's schema and the App Store and Google Play rules: [product-kit.md](product-kit.md).
 
 **Research is read-only.** The `research_*` tools return suggestions with their source URLs; their words are not
-approved copy and nothing is posted. They need a Firecrawl key in the studio (Settings › Keys & AI); answers are cached
+approved copy and nothing is posted. They need a Firecrawl key in the studio (Settings › General & AI); answers are cached
 24 h. Shapes and errors: `docs/research-api.md`.
 
 **Some work stays in the studio's page.** The agent has no tool for these; a person does them in the studio:
 
 | Work | Where |
 |:--|:--|
-| Approve or reject a reel | Reels › To review |
-| Make a better version live (**Use the new version**) or keep the live one | Posting › Versions |
-| Plan, build and upload long videos | Reels › Long videos |
-| Connect YouTube accounts, share a Google app with every project | Settings › Keys & AI |
+| Approve or reject a reel | Make › To review |
+| Make a better version live (**Use the new version**) or keep the live one | Post › Versions |
+| Plan, build and upload long videos | Make › Long videos |
+| Connect YouTube accounts, share a Google app with every project | Settings › General & AI |
 
 **AI tools spend money only inside the studio's limits.** `ai_run` prices the tools first and refuses (nothing spent)
 over the per-reel, total or daily limit, or above its own `max_usd`; it never changes an approved or scheduled reel (pass
@@ -113,7 +114,7 @@ over the per-reel, total or daily limit, or above its own `max_usd`; it never ch
 **Approving stays with a person.** There is no approve tool. `publish_reel` checks the reel's review
 status first and refuses anything that is not "approved". Approve reels in the studio's page.
 
-Switching a reel to a better cut approves it, and approving stays a person's press in the studio (Posting › Versions › **Switch to the new version**), so no tool does it. `reel_versions`, `recut_reels` and `keep_live_version` declare an `outputSchema`: their `structuredContent` follows it, so a program can read the answer without parsing the text (MCP 2025-06-18 and later).
+Switching a reel to a better cut approves it, and approving stays a person's press in the studio (Post › Versions › **Switch to the new version**), so no tool does it. `reel_versions`, `recut_reels` and `keep_live_version` declare an `outputSchema`: their `structuredContent` follows it, so a program can read the answer without parsing the text (MCP 2025-06-18 and later).
 
 ## Install it in one click
 
@@ -129,7 +130,7 @@ The same server is in the official MCP Registry as `io.github.kensaurus/lazycow`
 
 ## Add it to Claude Code
 
-The quickest way: open the studio's **Settings › Keys & AI › Use with Claude or Cursor**. It shows the lines below
+The quickest way: open the studio's **Settings › General & AI › Use with Claude or Cursor**. It shows the lines below
 with this computer's paths already filled in, each with a Copy button.
 
 Run this once in a terminal. It needs Node 20 or newer and nothing else: the `lazycow` npm package carries the
@@ -218,6 +219,6 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 61 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 62 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).

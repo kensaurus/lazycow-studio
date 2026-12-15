@@ -60,25 +60,6 @@ class Source:
     audio: bool = False
 
 
-def bits(pix_fmt: str) -> int:
-    """Bits a channel of an ffmpeg pixel format: yuv420p 8, yuv420p10le 10, p010le 10, rgb48le 16, gbrpf32le 32."""
-    p = pix_fmt.lower()
-    for n in ("f32", "f16"):
-        if n in p:
-            return int(n[1:])
-    for n in (16, 14, 12, 10, 9):
-        if f"p{n}" in p or f"{n}le" in p or f"{n}be" in p or p.startswith(f"p0{n}") or p.startswith(f"p{n}"):
-            return n
-    if p.startswith(("rgb48", "bgr48", "rgba64", "bgra64", "ya16")):
-        return 16
-    return 8
-
-
-def deep(pix_fmt: str) -> bool:
-    """A pixel format with more than 8 bits a channel (yuv420p10le, p010le, gbrp12le, rgb48le ...)."""
-    return bits(pix_fmt) > 8
-
-
 def parse(data: dict) -> Source:
     """A Source from ffprobe's JSON (-show_streams -show_format)."""
     streams = data.get("streams") or []

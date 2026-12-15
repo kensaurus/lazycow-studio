@@ -64,7 +64,7 @@ def run(ctx: Ctx, model_id: str, model: dict, values: dict, deadline: float | No
     """{"bytes": the file or None, "url": the file's URL or None, "type": its content type, "billed": the quantity the
     provider reported or None}. deadline: seconds a model that answers later (`poll`) may take."""
     if not ctx.key:
-        raise AiError(f"Add your {ctx.name} key in Settings › AI.", "no_key", 400)
+        raise AiError(f"Add your {ctx.name} key in Settings › General & AI.", "no_key", 400)
     values = {"model": model_id, **values}
     fields = finish(model.get("input") or {}, values)
     if model.get("body") == "multipart":

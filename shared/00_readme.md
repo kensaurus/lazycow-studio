@@ -2,7 +2,8 @@
 
 - `spec.json`: frame sizes, safe zones, the ranch point (2 km radius), loudness target, tag-model prices, banned phrases.
 - `channels.json`: which file goes to which network (size, frame rate, length limit, cover, who posts). Read by the packager and the editor's Exports tab.
-- `layout.mjs`, `guard.mjs`: caption safe box and the fact guard.
+- `layout.mjs`: which format a canvas is, and its safe box.
+- `guard.mjs`: the fact guard for the tests, which check the shipped words with it (the studio itself uses `py/studio/guard.py`, the same rules).
 - `story-layout.mjs`: where Story puts the hook, the lines and the end card, in four text styles (`column`, `centre`, `lower`, `split`); `lineBox(L, side)` places one caption on the left or right. Every box is checked against the safe zone by `test/story.test.mjs`.
 - `looks.json`, `looks.mjs`: the picture looks and word recipes Story can layer (read by `py/studio/staging.py` and `src/looks.tsx`); `story-layout.mjs` also places their kicker, countdown number, rail, meter and season marks.
 - `reels.json`: the reels' on-screen words, written by `python -m studio reels --plan` and checked by `test/story.test.mjs`.
