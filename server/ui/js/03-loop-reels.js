@@ -203,8 +203,8 @@ function renderToday() {
   // "Overnight": since 18:00 yesterday in the audience's zone.
   const now = Date.now(), today = wallOf(now).slice(0, 10), since = Date.parse(zonedIso(`${wallOf(now - 864e5).slice(0, 10)}T18:00`)), L = lang === "ja" ? "ja-JP" : "en-GB";
   const num = (n) => Math.round(n).toLocaleString(L);
-  const reelLink = (slug, cls = "") => { const r = overview.reels.find((x) => x.slug === slug);
-    return `<span class="td-th ${cls}" style="background-image:url('${r?.hook ? thumb(r.hook, 60) + "&v=" + (r.updated || 0) : ""}')" aria-hidden="true"></span><span class="td-name" lang="ja">${esc(reelName(slug))}</span>`; };
+  const reelLink = (slug, cls = "") => { const r = overview.reels.find((x) => x.slug === slug), set = r ? null : (globalThis.PH_SETS || []).find((x) => x.id === slug);  // a photo post: its first slide
+    return `<span class="td-th ${cls}" style="background-image:url('${r?.hook ? thumb(r.hook, 60) + "&v=" + (r.updated || 0) : set?.slides?.[0] ? phFile(set, set.slides[0]) : ""}')" aria-hidden="true"></span><span class="td-name" lang="ja">${esc(reelName(slug))}</span>`; };
   // Goes out today: every post of today, in time order, with its state (out, booked, the studio sends it, a reminder, failed).
   const outs = laneData([today], { kind: ["vlog", "all"].includes(vxSel) ? "all" : vxSel }).items;  // the type picked on Reels applies here too
   const goes = outs.length ? `<ol class="td-list">${outs.map((x) => `<li><button type="button" class="td-row s-${x.state}" data-tdpost="${x.id}" data-slug="${esc(x.slug)}" data-net="${esc(x.row)}">

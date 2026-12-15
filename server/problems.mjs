@@ -206,10 +206,13 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
   }
   // 2. Posts that did not go out in the last two weeks, unless the same reel was booked again on the same network and
   //    that booking stands or went out (24 Nov: focus-1108-3 stayed red on Bluesky after it was booked again as row 343).
+  // Booked again: for the same time or later, or logged later (a booking refused before its day can be moved to an earlier one).
+  const rebooked = (p, o) => o !== p && o.slug === p.slug && o.network === p.network && HOLDS.has(o.status) && (Date.parse(o.at) >= Date.parse(p.at) || Number(o.id) > Number(p.id));
   for (const p of posts) {
     const t = Date.parse(p.at);
-    if (!MISSED.has(p.status) || !(t > now - 14 * DAY) || t > now) continue;
-    if (posts.some((o) => o !== p && o.slug === p.slug && o.network === p.network && HOLDS.has(o.status) && Date.parse(o.at) >= t)) continue;
+    // A booking the network already refused ("failed" before its day: live.refused) shows now, while it can be booked again.
+    if (!MISSED.has(p.status) || !(t > now - 14 * DAY) || (t > now && p.status !== "failed")) continue;
+    if (posts.some((o) => rebooked(p, o))) continue;
     const missing = p.status === "missing", look = /^https?:\/\//.test(p.url || "") ? p.url : LOOK[p.network];
     out.push({
       id: `missed:${p.id ?? `${p.slug}:${p.network}:${p.at}`}`, level: "red",
@@ -225,6 +228,33 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
           ? `${whenJa(p.at)}に予約していましたが、公開を確認できていません${p.note ? `（${String(p.note).slice(0, 140)}）` : ""}。${netName(p.network)}で確かめて、出ていれば「投稿」で「公開済み」を押し、出ていなければ予約し直してください。`
           : `${whenJa(p.at)}に予約していました${p.note ? `：${String(p.note).slice(0, 160)}` : ""}。予約し直すか、手動で投稿してください。`,
         fix: "投稿を見る", also: `${netName(p.network)}で見る` },
+    });
+  }
+  // 2b. A network that keeps losing posts. Booking the same reel again hides each single miss above, so three losses in
+  //     a row on LinkedIn raised nothing (22 Nov to 13 Dec 2026).
+  const lost = new Map();
+  for (const p of posts) {
+    const t = Date.parse(p.at);
+    if (!MISSED.has(p.status) || !(t > now - 30 * DAY) || t > now) continue;
+    const again = posts.filter((o) => rebooked(p, o));
+    // Only what nothing else shows: booked again and still waiting. A reel that went out the second time is not lost.
+    if (again.length && !again.some((o) => o.status === "posted")) lost.set(p.network, [...(lost.get(p.network) || []), p]);
+  }
+  for (const [network, list] of lost) {
+    if (list.length < 2) continue;
+    const tried = posts.filter((p) => p.network === network && (MISSED.has(p.status) || p.status === "posted") && Date.parse(p.at) > now - 30 * DAY && Date.parse(p.at) <= now).length;
+    if (list.length / tried < 0.25) continue;
+    const days = list.map((p) => String(p.at).slice(0, 10)).sort().join(", ");
+    out.push({
+      id: `losing:${network}:${list.length}`, level: "red",
+      title: `${netName(network)} lost ${list.length} of ${tried} posts in 30 days`,
+      detail: `Booked but never out: ${days}. Something keeps going wrong there, not just once: check its sign-in and its own list of scheduled posts before booking more.`,
+      fix: { label: "See Posting", href: "#/posting" },
+      ...(LOOK[network] ? { also: { label: `Look on ${netName(network)}`, href: LOOK[network] } } : {}),
+      dismissable: true,
+      ja: { title: `${netName(network)}：30日間で${tried}件中${list.length}件が公開されませんでした`,
+        detail: `予約したのに出ていない日：${days}。一度きりではないので、次を予約する前に、ログイン状態と${netName(network)}側の予約一覧を確かめてください。`,
+        fix: "投稿を見る", also: `${netName(network)}で見る` },
     });
   }
   // 3. Long videos that repeat the same days, or vary a lot in length: viewers see the same moments again, and a

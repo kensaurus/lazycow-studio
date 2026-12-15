@@ -764,8 +764,26 @@ def _post_text(reel: dict, channel: str) -> str:
     raise KeyError(channel)
 
 
+# The most of a picture's width a cover may lose. The words of a wide cut sit close to its sides.
+COVER_SIDE_LOSS = 0.06
+
+
+def cover_filter(src: tuple[int, int], size: tuple[int, int]) -> str:
+    """How a frame becomes a cover: filled and cropped; or, when that would cut the sides of the picture (and the words
+    that stand there), the whole frame over a blurred copy of itself. 15 Dec 2026: Google Maps covers (4:3 from the 16:9
+    cut) lost the first or last characters of every headline set to one side."""
+    (sw, sh), (w, h) = src, size
+    if sw > 0 and sh > 0 and 1 - (w / h) / (sw / sh) > COVER_SIDE_LOSS:
+        fill = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"
+        return f"split[a][b];[a]{fill},gblur=sigma={max(8, w // 40)},eq=brightness=-0.08[bg];[b]scale={w}:-2:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2"
+    return f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"
+
+
 def _cover(video: Path, t: float, dest: Path, size: tuple[int, int] | None = None) -> Path:
-    vf = ["-vf", f"scale={size[0]}:{size[1]}:force_original_aspect_ratio=increase,crop={size[0]}:{size[1]}"] if size else []
+    vf = []
+    if size:
+        info = _probe(video)
+        vf = ["-vf", cover_filter((int(info.get("width") or 0), int(info.get("height") or 0)), size)]
     subprocess.run([str(ffmpeg_bin()), "-y", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", *vf, "-update", "1", "-q:v", "2", str(dest)], check=True, capture_output=True, timeout=120)
     return dest
 

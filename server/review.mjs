@@ -34,7 +34,7 @@ import { gzipSync } from "node:zlib";
 import { homedir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
 import { withLimit, tiktokVideoUrl } from "./helper.mjs";
-import { setLinkWanted, autoReconnect, beginConnect, browserState, cancelConnect, closeHelper, configureHelper, extensionConnected, setExtensionToken, headlineOf, helperStatus, inLane, openSignin, PER_WEEK, PERF_NETWORKS, readPerf, planWeek, postFor, prepare as helperPrepare, schedule as helperSchedule, scheduleRefusal, SCHEDULERS, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
+import { setLinkWanted, autoReconnect, beginConnect, browserState, cancelConnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, setExtensionToken, headlineOf, helperStatus, inLane, openSignin, PER_WEEK, PERF_NETWORKS, readPerf, planWeek, postFor, prepare as helperPrepare, schedule as helperSchedule, scheduleRefusal, SCHEDULERS, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
 import { buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, resolveTool, systemFacts } from "./health.mjs";
 import { openDrop, closeDrop, dropState, DROP_TYPES, saveUpload } from "./dropbox.mjs";
 import { closePickup, openPickup, pickupState } from "./pickup.mjs";
@@ -330,12 +330,13 @@ const SUMMARY_CACHE = { at: 0, data: null };
 async function summaryView() {
   if (Date.now() - SUMMARY_CACHE.at < 15_000 && SUMMARY_CACHE.data) return { ...SUMMARY_CACHE.data, queue: queueSummary(), vlogs: vlogSummary() };
   const ws = workspacesView(), id = ACTIVE_WS?.id || "main", me = ws.list.find((x) => x.id === id) || {};
-  let reels = null, posts = null, own = null;
+  let reels = null, posts = null, own = null, toReview = [];
   try {
     const o = await ask({ cmd: "overview" });
     own = new Set((o.reels || []).map((r) => r.slug));
     const mine = (o.reels || []).filter((r) => !r.house);
-    reels = { total: mine.length, review: mine.filter((r) => r.status === "rendered").length, approved: mine.filter((r) => r.status === "approved").length,
+    toReview = mine.filter((r) => r.rendered && r.status === "rendered" && !r.wordsPending && ![...jobs.values()].some((j) => j.slug === r.slug && ["queued", "running"].includes(j.status)));
+    reels = { total: mine.length, review: toReview.length, approved: mine.filter((r) => r.status === "approved").length,
       rejected: mine.filter((r) => r.status === "rejected").length };
   } catch { /* the helper is starting: no counts this time */ }
   try {
@@ -343,6 +344,9 @@ async function summaryView() {
     // the posting log is one for every project: count this project's reels and long videos only
     try { for (const v of vlogsView().parts || []) own?.add(v.slug); } catch { /* no long videos */ }
     const list = (Array.isArray(rows) ? rows : rows?.posts || []).filter((x) => !own || own.has(x.slug));
+    // A reel marked Don't post never waits for review: the same rule as the page's own count (needsReview, 00-core.js).
+    const off = new Set(list.filter((x) => x.status === "skipped").map((x) => x.slug));
+    if (reels) reels.review = toReview.filter((r) => !off.has(r.slug)).length;
     const ahead = list.filter((x) => ["scheduled", "queued", "planned"].includes(x.status) && Date.parse(x.at) > Date.now()).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     const week = Date.now() - 7 * 864e5;
     posts = { booked: ahead.length, next: ahead[0] ? { slug: ahead[0].slug, network: ahead[0].network, at: ahead[0].at } : null,
@@ -874,7 +878,27 @@ async function tickPerf() {
   warmPerf();
   // The networks without an API (TikTok, X, Pinterest, Google Maps, LinkedIn): read in your Chrome, but only while the
   // helper is already connected to it. The timer never opens a connect page or asks for a click.
-  if (extensionConnected()) startPerfBrowser({ why: "timer" });
+  if (extensionConnected()) { startPerfBrowser({ why: "timer" }); checkBooked().catch(() => {}); }
+}
+/* Once a day: are the LinkedIn bookings still good on LinkedIn? It drops a post whose video it could not keep and only
+   its own scheduled list says so (three lost between 22 Nov and 13 Dec 2026, one more caught before its day). */
+let bookedChecked = 0;
+async function checkBooked() {
+  const pageId = LINKEDIN_PAGE;
+  if (!pageId || Date.now() - bookedChecked < 20 * 3600e3) return null;
+  const all = (await ask({ cmd: "posts" })).filter((p) => p.network === "linkedin");
+  const rows = all.filter((p) => p.status === "scheduled" && Date.parse(p.at) > Date.now() + 10 * 60e3);
+  if (!rows.length) return null;
+  const ms = manifests();
+  const items = rows.map((p) => ({ post_id: p.id, slug: p.slug, at: p.at, hint: postFor(ms.find((m) => m.slug === p.slug), "linkedin")?.text || "",
+    known: all.filter((o) => o !== p && o.slug === p.slug && !["planned", "queued", "scheduled", "posted"].includes(o.status)).length })).filter((x) => x.hint);
+  if (!items.length) return null;  // every booking is another project's
+  bookedChecked = Date.now() - 18 * 3600e3;  // not read (signed out, a timeout): again in two hours
+  const out = await inLane(() => withLimit(checkLinkedInBooked({ home: HOME_DIR, items, pageId }), 5 * 60e3, "Checking LinkedIn's bookings"));
+  if (out.some((r) => ["booked", "error", "unseen"].includes(r.state))) bookedChecked = Date.now();
+  console.log(`[linkedin] bookings on its own list: ${out.map((r) => `${r.slug} ${r.state}${r.message ? ` (${r.message})` : ""}`).join(", ")}`);
+  for (const r of out) if (r.state === "error") await ask({ cmd: "live", action: "refused", id: r.post_id, why: "LinkedIn's scheduled list says it could not keep the video, so this post will not go out" });
+  return out.map(({ post_id, slug, at, state, message }) => ({ post_id, slug, at, state, message }));
 }
 setTimeout(tickPerf, 5 * 60_000);
 setInterval(tickPerf, 60 * 60_000);

@@ -369,8 +369,22 @@ let wizardTried = false;
 function otherDialogOpen() {
   return !!(wsPanel || pal || drawer || planner) || [...document.querySelectorAll("[role=dialog], [aria-modal=true]")].some((d) => !d.closest("#wz") && d.getClientRects().length > 0);
 }
+/* Whether this studio is set up also depends on its accounts and its posts, and those arrive after the reels: judged on
+   the reels alone, a finished studio showed "2/4" and opened the setup wizard over the page in every new browser and
+   phone (15 Dec 2026). Asked once; a failed answer leaves the chip and the wizard away. */
+let startKnown = false, startAsking = false;
+async function askStartFacts() {
+  if (startAsking) return; startAsking = true;
+  try {
+    const [c, y, p] = await Promise.all([api("/api/connections"), api("/api/youtube"), api("/api/posts"),
+      overview.reels.some((r) => !r.house) || vlogView ? null : api("/api/vlogs").then((v) => { vlogView = v; })]);  // a project of long videos has steps of its own
+    connections = c || {}; yt = y || yt; if (Array.isArray(p) && !postsLog.length) postsLog = p;
+    startKnown = true; paintStartChip();
+  } catch { setTimeout(() => { startAsking = false; }, 60_000); }
+}
 function paintStartChip() {
   const b = $("#startBtn"); if (!b || !overviewLoaded) return;
+  if (!startKnown && essentialSteps().some((x) => !x.ok)) { b.hidden = true; askStartFacts(); return; }
   const s = essentialSteps(), done = s.filter((x) => x.ok).length;  // the same count as Home's setup cards
   b.hidden = done === s.length;
   if (!wizardTried) { wizardTried = true; let seen = "1"; try { seen = localStorage.getItem("lc.wz.seen"); } catch { /* private window */ } if (!seen && done < 4) setTimeout(() => { if (!wz && !otherDialogOpen()) openWizard(); }, 600); }
