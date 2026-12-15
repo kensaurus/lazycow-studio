@@ -1583,7 +1583,7 @@ def status(req: dict | None = None) -> dict:
             out["creditsError"] = str(err)
             out["creditsCode"] = err.code
     out["summary"] = (NO_KEY if not key else
-                      f"Research is ready. {out['credits']['remaining']:,} Firecrawl credits left." if out["credits"] and isinstance(out["credits"].get("remaining"), (int, float)) else
+                      f"Research is ready. {max(0, out['credits']['remaining']):,} Firecrawl credits left." if out["credits"] and isinstance(out["credits"].get("remaining"), (int, float)) else
                       f"Research has a key. {out.get('creditsError', '')}".strip())
     return out
 

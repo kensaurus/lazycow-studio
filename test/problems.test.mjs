@@ -355,3 +355,29 @@ test("a failed Chrome scheduling run is over once the same network booked fine a
   assert.deepEqual(supersededHelperRuns(items, [...posts, { network: "x", status: "scheduled", created: "2026-11-30 08:00:00" }]),
     ["job:helper-ex-groups-line-oa", "job:helper-ex-gym-x"], "numbers runs and missed posts are never cleared this way");
 });
+
+test("a network that keeps losing posts is red, even when each reel was booked again", () => {
+  const at = (d) => `2026-11-${d}T19:00+09:00`;
+  const rows = [
+    { id: 1, slug: "a", network: "linkedin", status: "missing", at: at("02") }, { id: 2, slug: "b", network: "linkedin", status: "missing", at: at("09") },
+    { id: 3, slug: "a", network: "linkedin", status: "scheduled", at: at("25") }, { id: 4, slug: "b", network: "linkedin", status: "scheduled", at: at("26") },
+  ];
+  const now = Date.parse(at("12"));
+  const reviews = ["a", "b"].map((slug) => ({ slug, status: "approved" }));
+  assert.deepEqual(findProblems({ posts: rows, reviews, now }).map((f) => f.id), ["losing:linkedin:2"]);
+  const fine = Array.from({ length: 10 }, (_, i) => ({ id: 10 + i, slug: `p${i}`, network: "linkedin", status: "posted", at: at("05") }));
+  assert.deepEqual(findProblems({ posts: [...rows, ...fine], reviews, now }).map((f) => f.id), [], "two of twelve is not a pattern");
+});
+test("a booking its network already refused shows before its day", () => {
+  const p = { id: 5, slug: "c", network: "linkedin", status: "failed", at: "2026-11-25T19:00+09:00", note: "refused" };
+  assert.deepEqual(findProblems({ posts: [p], now: Date.parse("2026-11-12T19:00+09:00") }).map((f) => f.id), ["missed:5"]);
+});
+
+test("a refused booking moved to an earlier day is not asked for again", () => {
+  const p = { id: 5, slug: "c", network: "linkedin", status: "failed", at: "2026-11-25T19:00+09:00", note: "refused" };
+  const earlier = { id: 6, slug: "c", network: "linkedin", status: "scheduled", at: "2026-11-24T19:00+09:00" };
+  for (const now of [Date.parse("2026-11-23T10:00+09:00"), Date.parse("2026-11-26T10:00+09:00")]) {
+    const ids = findProblems({ posts: [p, { ...earlier, status: now > Date.parse(earlier.at) ? "posted" : "scheduled" }], reviews: [{ slug: "c", status: "approved" }], now }).map((f) => f.id);
+    assert.ok(!ids.includes("missed:5"), String(ids));
+  }
+});

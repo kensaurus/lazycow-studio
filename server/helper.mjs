@@ -1497,6 +1497,101 @@ async function liPressNext(page) {
 export function linkedinLabel(p) {
   return `${p.weekday}, ${MON[p.month - 1]} ${p.day} at ${p.hour12}:${pad(p.minute)} ${p.ampm.toUpperCase()}`;
 }
+/* What LinkedIn's own scheduled list says about one post: "booked" (a row with its time and its first line), "error"
+   (LinkedIn could not keep its video: "an error occurred with your video and this post cannot be shared as scheduled")
+   or "unseen". A good row wins over an older failed one with the same words, also one at another time ("unseen").
+   known: failed rows with these words that belong to earlier bookings. LinkedIn keeps a failed row until someone deletes
+   it, so only one more than that is this booking's: a good booking called lost would be booked a second time. */
+const LI_ROW = /(Sorry, an error occurred with your video[^\n]*?(?:Please try again|$)|Posting [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}(?:, \d{4})? at \d{1,2}:\d{2} [AP]M)/gm;
+/* A failed row is this post's only when all the text LinkedIn shows of it agrees: two reels can open with the same words. */
+function sameWords(row, text) {
+  const bare = (t) => String(t || "").replace(/\s+/g, "");
+  const full = bare(text), from = bare(row).indexOf(full.slice(0, 20));
+  if (!full || from < 0) return false;
+  const shown = bare(row).slice(from);
+  let n = 0; while (n < full.length && shown[n] === full[n]) n++;
+  return n === full.length || n >= 150 || n === shown.length || /^(…|\.\.\.|(?:see)?more|もっと見る|hashtag)/i.test(shown.slice(n));
+}
+export function linkedinListed(listText, want, text, known = 0) {
+  const flat = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  const first = flat(String(text || "").split("\n").find((l) => l.trim()) || "").slice(0, 24);
+  const parts = String(listText || "").replace(/\u00a0|\u202f/g, " ").split(LI_ROW);
+  let failed = 0, elsewhere = false;
+  for (let i = 1; i < parts.length; i += 2) {
+    if (!first || !flat(parts[i + 1]).includes(first)) continue;
+    if (parts[i].replace(/, \d{4}(?= at )/, "") === `Posting ${want}`) return "booked";
+    if (!parts[i].startsWith("Sorry")) elsewhere = true;
+    else if (sameWords(parts[i + 1], text)) failed++;
+  }
+  return failed > known && !elsewhere ? "error" : "unseen";
+}
+/** How many failed rows on LinkedIn's list carry these words. */
+export function linkedinFailedRows(listText, text) {
+  const parts = String(listText || "").replace(/\u00a0|\u202f/g, " ").split(LI_ROW);
+  let n = 0;
+  for (let i = 1; i < parts.length; i += 2) if (parts[i].startsWith("Sorry") && sameWords(parts[i + 1], text)) n++;
+  return n;
+}
+/* LinkedIn sends the video after Schedule is pressed, behind the closed box. Closing the page then cuts it off, and
+   LinkedIn drops the post at its time (22 and 29 Nov, 13 Dec 2026: "scheduled" here, never out). Counts the uploads
+   still running: wait() resolves when none has run for a few seconds. */
+const LI_UPLOAD = /\/dms-uploads\/|\/dms\/|media-upload|\/ambry/i;
+function uploadsOf(page) {
+  const open = new Set(); let last = Date.now();
+  const on = (r) => { if (/^(PUT|POST)$/.test(r.method()) && LI_UPLOAD.test(r.url())) { open.add(r); last = Date.now(); } };
+  const off = (r) => { if (open.delete(r)) last = Date.now(); };
+  page.on("request", on); page.on("requestfinished", off); page.on("requestfailed", off);
+  return {
+    wait: (most) => { last = Date.now(); return until(async () => !open.size && Date.now() - last > 12000, most, 1000); },
+    stop: () => { page.off("request", on); page.off("requestfinished", off); page.off("requestfailed", off); },
+  };
+}
+async function linkedinScheduledList(page, pageId) {
+  await page.goto(`https://www.linkedin.com/company/${pageId}/admin/page-posts/published/`, { waitUntil: "domcontentloaded", timeout: 45000 });
+  await sleep(4000);
+  await page.getByRole("button", { name: /^(Start a post|投稿を開始)/ }).first().click({ timeout: 20000 });
+  await liDialog(page).waitFor({ state: "visible", timeout: 20000 });
+  await liDialog(page).getByRole("button", { name: /^(Schedule post|投稿を予約)$/ }).first().click({ timeout: 10000 });
+  await page.getByRole("button", { name: /View all scheduled posts|予約済みの投稿をすべて表示/ }).first().click({ timeout: 10000 });
+  await sleep(4000);
+  // Not .last(): LinkedIn keeps an empty "Media player" dialog after the list (15 Dec 2026).
+  const list = page.locator('[role="dialog"]').filter({ hasText: /scheduled posts|予約済み/i }).first();
+  // The list loads in parts: scroll until its text has not grown twice running.
+  let text = "", still = 0;
+  for (let i = 0; i < 12 && still < 2; i++) {
+    const now = await list.innerText({ timeout: 10000 });
+    still = now.length === text.length ? still + 1 : 0;
+    text = now;
+    await list.evaluate((d) => { for (const e of d.querySelectorAll("*")) if (e.scrollHeight > e.clientHeight + 40) e.scrollTop = e.scrollHeight; }).catch(() => {});
+    await sleep(1500);
+  }
+  return text;
+}
+/* Bookings whose day has not come yet, looked up on LinkedIn's own scheduled list (read only). LinkedIn drops a post
+   whose video it could not keep and tells nobody, so the studio has to look. items: [{post_id, slug, at, hint, known}]
+   (known: earlier losses of the same reel); each comes back with state "booked" | "error" | "unseen" | "signin" |
+   "failed". "error" only when two reads of the list agree. */
+export async function checkLinkedInBooked({ home, items, pageId }) {
+  const c = await context(home);
+  if (browserMode.using === "extension") {
+    const live = await liveSignins(c).catch(() => ({}));
+    if (live.linkedin === false) return items.map((it) => ({ ...it, state: "signin" }));
+  }
+  const page = await c.newPage();
+  try {
+    await page.bringToFront().catch(() => {});
+    const list = await linkedinScheduledList(page, pageId);
+    const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const stateIn = (text, it) => linkedinListed(text, linkedinLabel(localParts(it.at, zone)), it.hint, it.known || 0);
+    const out = items.map((it) => ({ ...it, state: stateIn(list, it) }));
+    if (!out.some((it) => it.state === "error")) return out;
+    const second = await linkedinScheduledList(page, pageId);
+    return out.map((it) => (it.state === "error" ? { ...it, state: stateIn(second, it) } : it));
+  } catch (err) {
+    return items.map((it) => ({ ...it, state: "failed", message: String(err.message || err).split("\n")[0] }));
+  } finally { await page.close({ runBeforeUnload: false }).catch(() => {}); }
+}
+
 async function scheduleLinkedIn(page, { file, text, at, extra, timeZone, rehearse, step }) {
   const pageId = String(extra?.linkedinPage || "").replace(/\D/g, "");
   if (!pageId) return fail("LinkedIn: no company page is set (STUDIO_LINKEDIN_PAGE in .env, the number in linkedin.com/company/<number>/admin), so nothing was scheduled.");
@@ -1504,6 +1599,9 @@ async function scheduleLinkedIn(page, { file, text, at, extra, timeZone, rehears
   const time = `${p.hour12}:${pad(p.minute)} ${p.ampm.toUpperCase()}`;
   const want = linkedinLabel(p);
   const dayLabel = `${MONTH[p.month - 1]} ${p.day}, ${p.year}`;
+  // The failed rows already there with these words are earlier bookings'. Not readable: no failed row is held against this one.
+  step("reading LinkedIn's scheduled list", 2);
+  const earlier = await linkedinScheduledList(page, pageId).then((t) => linkedinFailedRows(t, text)).catch(() => Infinity);
   step("opening the company page's post box", 2);
   await page.goto(`https://www.linkedin.com/company/${pageId}/admin/page-posts/published/`, { waitUntil: "domcontentloaded", timeout: 45000 });
   await sleep(4000);
@@ -1516,6 +1614,7 @@ async function scheduleLinkedIn(page, { file, text, at, extra, timeZone, rehears
     return fail("LinkedIn: the company page's post box already holds a draft, so nothing was changed or scheduled. Post or discard that draft on LinkedIn, then schedule again.");
   }
   step("attaching the video", 3);
+  const uploads = uploadsOf(page);  // from here: LinkedIn may start sending before Schedule is pressed
   const chooser = page.waitForEvent("filechooser", { timeout: 15000 }).catch(() => null);
   await box.getByRole("button", { name: /^(Add media|メディアを追加|Add a video|動画を追加)/ }).first().click();
   let fc = await chooser;
@@ -1591,8 +1690,19 @@ async function scheduleLinkedIn(page, { file, text, at, extra, timeZone, rehears
   await btn.click();
   const gone = await until(async () => !(await liDialog(page).isVisible().catch(() => false)), 90000);
   if (!gone) return fail("LinkedIn: Schedule was pressed but the post box is still open, so it may not have been scheduled. Check the window before trying again.");
-  step("checking", 7);
-  return { state: "scheduled", message: `LinkedIn: scheduled on the company page for ${onSite(at, want)}.`, proof: { url: page.url(), shown: want } };
+  step("waiting for LinkedIn to take the whole video", 7);
+  const sent = await uploads.wait(12 * 60e3);
+  uploads.stop();
+  if (!sent) return fail("LinkedIn: the video was still uploading after 12 minutes, so the post will probably not go out. Look at the page's scheduled posts before trying again.");
+  step("checking LinkedIn's scheduled list", 7);
+  let listed = "unseen";
+  for (let i = 0; i < 3 && listed !== "booked"; i++) {
+    if (i) await sleep(8000);
+    listed = linkedinListed(await linkedinScheduledList(page, pageId).catch(() => ""), want, text, earlier);  // the new row can come late: all three reads
+  }
+  if (listed === "error") return fail("LinkedIn: its scheduled list says an error occurred with the video, so this post will not go out. Delete it there (Start a post › the clock › View all scheduled posts), then schedule again.");
+  const seen = listed === "booked";
+  return { state: "scheduled", message: `LinkedIn: scheduled on the company page for ${onSite(at, want)}${seen ? "; its scheduled list shows it" : ". Its scheduled list could not be read, so look there once"}.`, proof: { url: page.url(), shown: want, seen } };
 }
 /* ---------- Pinterest: https://www.pinterest.com/pin-creation-tool/ ----------
    Only a business account has "Publish at a later date" (24 Nov 2026: the owner's personal account had none; the
@@ -1766,12 +1876,17 @@ export function capped(work, ms, why) {
   const limit = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error(why), { plain: true })), ms); });
   return Promise.race([Promise.resolve(work), limit]).finally(() => clearTimeout(timer));
 }
-export async function schedule({ home, network, file, text, at, extra = {}, rehearse = false, onStep = () => {} }) {
+/* A click that timed out before the last button was pressed booked nothing: another tab came to the front and Chrome
+   paused this one (LINE, 15 Dec 2026). Safe to try once more on a fresh page; from stage 6 on it never is. */
+export const retryable = (why, reached) => reached < 6 && /(click|fill|press|check|waitFor)[^]*Timeout \d+ms exceeded/i.test(String(why || ""));
+
+export async function schedule({ home, network, file, text, at, extra = {}, rehearse = false, onStep = () => {}, again = false }) {
   const name = NAMES[network] || network;
   if (!SCHEDULERS.includes(network)) return fail(`The helper schedules on X, TikTok, Google Maps, LINE, LinkedIn and Pinterest only, not ${network}.`);
   if (!AT_RX.test(String(at || ""))) return fail("The time needs a date, a time and a zone, e.g. 2026-11-13T19:00+09:00.");
   if (!file || !existsSync(file)) return fail(`${name}: the file to post is missing; press Prepare files on the reel, then try again.`);
-  const step = (label, stage) => { try { onStep(label, stage, 7); } catch { /* progress is a convenience */ } };
+  let reached = 0;
+  const step = (label, stage) => { reached = stage; try { onStep(label, stage, 7); } catch { /* progress is a convenience */ } };
   if (!ctx && wantsExtension()) step("waiting for you to press \"Allow & select\" in the Chrome window titled \"Welcome\"", 1);
   const c = await context(home);
   step(`opening ${name}`, 1);
@@ -1803,7 +1918,8 @@ export async function schedule({ home, network, file, text, at, extra = {}, rehe
   } catch (err) {
     const why = err.plain ? err.message : String(err.message || err).split(/\r?\n/)[0].replace(/^\w*Error: /, "");
     await keepPictureAndClose(page, home, network, "failed");
-    return fail(`${name}: the helper stopped (${why}). The page stays open: check there whether anything was scheduled before trying again.`);
+    if (!again && retryable(why, reached)) return schedule({ home, network, file, text, at, extra, rehearse, onStep, again: true });
+    return fail(`${name}: the helper stopped (${why}). ${reached < 6 ? "Nothing was scheduled." : `Check on ${name} whether it was scheduled before trying again.`}`);
   }
 }
 

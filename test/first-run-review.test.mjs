@@ -131,7 +131,7 @@ test("BL-139: Settings, More tools and Review fold or tighten on a phone without
   assert.match(map, /const mapOpen = accMap\.open \?\? !matchMedia\("\(max-width: 760px\)"\)\.matches;/);
   assert.match(map, /<details class="panel ammap am-fold" data-amfold \$\{mapOpen \? "open" : ""\}><summary class="fh-head">/);
   assert.match(script, /if \(!e\.target\.matches\?\.\("\[data-amfold\]"\)\) return;\s*accMap\.open = e\.target\.open;/);
-  assert.match(phone, /\.nchead \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto; \}/, "Check again sits on the check's title row");
+  assert.match(phone, /\.nchead \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\); \}/, "Check again sits on the check's title row");
   // More tools: one group per section, every full-mode tool still a card.
   const more = body("renderMore");
   assert.match(more, /const SECS = \["reels", "posting", "results", "settings"\];/);

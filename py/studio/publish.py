@@ -108,13 +108,28 @@ def _module(net: str):
 BORROW = {"instagram-story": ("instagram", "tiktok", "youtube-shorts")}
 
 
+def _borrowed(slug: str, have: list[str], chans: dict) -> str | None:
+    """The first lender whose copy is of the current render. A network switched off after a reel was packaged keeps its
+    old copy for good (15 Dec 2026: with the Instagram feed off, a reworded reel's Story would have gone out with the
+    words of 29 Nov); when no copy is current, the newest one."""
+    from studio.config import DATA
+
+    def made(n: str) -> float:
+        f = Path(chans[n]["dir"]) / chans[n]["videos"][0]["file"]
+        return f.stat().st_mtime if f.exists() else 0.0
+
+    master = DATA / "renders" / f"story-{slug}" / f"{slug}_9x16.mp4"
+    since = master.stat().st_mtime - 60 if master.exists() else 0.0
+    return next((n for n in have if made(n) >= since), None) or max(have, key=made, default=None)
+
+
 def file_for(slug: str, net: str) -> tuple[Path, str]:
     """The network's video (the first full-size one; a lighter "_web" copy only when nothing else fits) and post text."""
     from studio.reels import CHANNELS, _channel_info
 
     if net in BORROW:
         chans = {c["name"]: c for c in _channel_info(slug)}
-        src = next((n for n in BORROW[net] if chans.get(n, {}).get("videos")), None)
+        src = _borrowed(slug, [n for n in BORROW[net] if chans.get(n, {}).get("videos")], chans)
         if not src:
             raise ValueError(f"{slug} has no 9:16 file for {net} yet: open the reel's post panel and press Prepare files")
         video, _ = file_for(slug, src) if chans[src]["post"].strip() else (Path(chans[src]["dir"]) / chans[src]["videos"][0]["file"], "")

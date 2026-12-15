@@ -77,7 +77,7 @@ function renderHomePage() {
   // No footage yet: the one box (BL-131); the header chip counts the steps.
   if (!steps.find((s) => s.id === "footage")?.ok) { $("#home").innerHTML = head + homeOneHtml(); return; }
   // Next posts: what goes out today, else the next few booked.
-  const today = wallOf(Date.now()).slice(0, 10), outs = laneData([today]).items.filter((x) => x.state !== "posted");
+  const today = wallOf(Date.now()).slice(0, 10), outs = laneData([today]).items.filter((x) => !["out", "bad"].includes(x.state));  // lnState's words: out = already sent, bad = failed (What needs you shows those)
   const next = outs.length ? outs.slice(0, 4).map((x) => ({ at: null, hm: x.hm, network: x.row, slug: x.slug }))
     : upcomingPosts(4).map((p) => ({ at: p.at, network: p.network, slug: p.slug }));
   const postRow = (p) => `<li><a href="#/posting"><b class="hm-when">${esc(p.hm ? `${tr("hm.today")} ${p.hm}` : whenText(p.at))}</b>${netLogo(chOf(p.network), "sm")}<span class="hm-net">${esc(NET_NAME[p.network] || p.network)}</span><span class="hm-reel" lang="ja">${esc(reelName(p.slug))}</span></a></li>`;

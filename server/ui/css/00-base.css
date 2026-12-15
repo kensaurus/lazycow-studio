@@ -586,6 +586,7 @@
   .rbig { font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .rtile .up { color: var(--moss2); font-weight: 700; } .rtile .down { color: var(--bad); font-weight: 700; }
   .rbest { display: flex; gap: 10px; align-items: center; min-width: 0; text-decoration: none; color: var(--text); }
+  .rbest > span:last-child { min-width: 0; }  /* its words end in "…" inside the tile; they ran past it on a phone */
   .rbest .mini { width: 34px; height: 60px; background: var(--line) center/cover; flex: none; }
   .rbest b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rsay { font-size: 15px; margin: 0 0 10px; max-width: 75ch; }

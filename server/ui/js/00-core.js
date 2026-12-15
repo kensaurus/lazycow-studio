@@ -27,9 +27,11 @@ const JOB_JA = [[/^finished$/, "完了"], [/^waiting its turn$/, "順番待ち"]
   [/^finished$/, "完了"], [/^waiting for the helper$/, "ヘルパー待ち"], [/^stopped: some files may be half-made, render again before approving$/, "止めました：途中のファイルがあるかもしれません。承認の前に書き出し直してください"]];
 const jobLabel = (l) => { const t = String(l || ""); if (lang !== "ja") return t; for (const [rx, ja] of JOB_JA) if (rx.test(t)) return t.replace(rx, ja); return t; };
 let revOnly = null;  // a phone opened one reel: Review shows just that one
+/* A photo post's id (a set on Photo posts), as it stands in the posting log beside reels' slugs. */
+const PHOTO_SET_RX = /^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$/;
 function reelName(slug) {
   const r = (typeof overview !== "undefined" && overview?.reels || []).find((x) => x.slug === slug);
-  if (!r && /^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$/.test(slug || "")) {  // a photo post's Story (network photo-story)
+  if (!r && PHOTO_SET_RX.test(slug || "")) {  // a photo post's Story (network photo-story)
     const s = (globalThis.PH_SETS || []).find((x) => x.id === slug);
     if (!globalThis.PH_SETS && !reelName.askedSets) {  // names live with the sets: read them once, then draw again
       reelName.askedSets = true;
@@ -530,11 +532,7 @@ async function loadOverview() {
     if (bare() && !overview.reels.some((r) => !r.house)) api("/api/vlogs").then((v) => { if (v?.parts?.some((p) => p.built) && bare()) location.hash = "#/videos"; }).catch(() => {});
   }
   lastSync = Date.now(); paintSync(); paintStatus();
-  const waiting = needsReview().length;
-  $("#homeCount").textContent = waiting || overview.reels.filter((r) => !r.house).length;  // the same count as the Reels page (house reels are not counted there)
-  $("#homeCount").title = waiting ? `${waiting} to review` : "";
-  $("#homeCount").className = "chip " + (waiting ? "warn" : "");
-  $("#homeCount").hidden = !waiting && !overview.reels.some((r) => !r.house);  // no boxed 0 next to Reels
+  paintReelCount();
   tdNavPaint();  // Track D: Footage's new count, and names for the phone nav
   setTitle();
   if (atHome()) renderHome();
@@ -585,7 +583,7 @@ async function showDoc(name) {
   box.hidden = false; box.scrollIntoView({ block: "nearest" });
 }
 function setTitle() {
-  const waiting = needsReview().length;
+  const waiting = postsLogIn ? needsReview().length : 0;  // what is shelved is known once the posting log is in
   const where = !atHome() && reel ? `${reel.slug} · ${tr("nav.reels")}` : tr(PAGES[page]?.[1] || "nav.reels");
   document.title = `${waiting ? `(${waiting}) ` : ""}${where} · Lazycow Studio`;
 }
@@ -593,12 +591,23 @@ const busyJob = (r) => r.job && (r.job.status === "queued" || r.job.status === "
 /* A reel that can still go out: not a house reel, not rejected, not a draft, not skipped. Warnings about repeated
    words count only these (two rejected reels and a draft were nagging "3 reels repeat"). */
 const mayPost = (r) => !r.house && !["rejected", "draft"].includes(r.status) && reelState(r) !== "skip";
+/* The number beside Reels. Drawn again when the posting log arrives: until then a shelved reel looked like one to review,
+   and the 1 stayed there all day (15 Dec 2026). */
+function paintReelCount() {
+  const waiting = postsLogIn ? needsReview().length : 0;
+  $("#homeCount").textContent = waiting || overview.reels.filter((r) => !r.house).length;  // the same count as the Reels page (house reels are not counted there)
+  $("#homeCount").title = waiting ? `${waiting} to review` : "";
+  $("#homeCount").className = "chip " + (waiting ? "warn" : "");
+  $("#homeCount").hidden = !waiting && !overview.reels.some((r) => !r.house);  // no boxed 0 next to Reels
+}
 // House reels are the old hand-made set: never queued for review (same rule as the card's review dot).
 // 2 Dec 2026: a reel marked "Don't post" (nightsound-1129-walk-3, since 29 Nov) still waited for review; it never posts.
-const needsReview = () => overview.reels.filter((r) => r.rendered && r.status === "rendered" && !r.house && !busyJob(r) && !isSkipped(r.slug));
+const needsReview = () => overview.reels.filter((r) => r.rendered && r.status === "rendered" && !r.house && !busyJob(r) && !r.wordsPending && !isSkipped(r.slug));
 const atHome = () => $("#app").classList.contains("at-home");
 function route() {
   const m = /^#\/reel\/([a-z0-9-]+)/.exec(location.hash);
+  // The lists link every post as a reel; a photo post's page is its set on Photo posts (it opened "no such reel", 15 Dec 2026).
+  if (m && PHOTO_SET_RX.test(m[1])) { phSel = m[1]; location.replace("#/photos"); return; }
   if (m && matchMedia("(max-width: 700px)").matches) { revOnly = m[1]; page = "review"; homeFilter = "all"; showHome(); paintNav(); return; }
   revOnly = null;
   // An explainer has no clip timeline: its page is the script, its preview and its video (server/ui/js/22-console.js).

@@ -875,6 +875,15 @@ def _link(channel: str) -> str:
     return f"{b['link']}{'&' if '?' in b['link'] else '?'}utm_source={channel}&utm_medium=social&utm_campaign=explainer" if b.get("link") else ""
 
 
+# A caption line that only sends people to the profile's link ("くわしくはプロフィールのリンクから。", "Link in bio.").
+PROFILE_LINK = re.compile(r"^[^\n]{0,30}(?:プロフィール[^\n]{0,8}リンク|link in (?:the |our |my )?(?:bio|profile))[^\n]{0,12}$", re.I | re.M)
+
+
+def without_profile_link(text: str) -> str:
+    """The caption without a line that points at the profile's link, for a post that carries the link itself."""
+    return re.sub(r"\n{3,}", "\n\n", PROFILE_LINK.sub("", text)).strip() or text.strip()
+
+
 def post_text(reel: dict, channel: str) -> str:
     """Each network's text from the script: the title and the YouTube description for Shorts, the caption for Instagram,
     Facebook, TikTok and Threads, a short line with the link for Bluesky and X."""
@@ -885,6 +894,8 @@ def post_text(reel: dict, channel: str) -> str:
     ig = sc["ig"].strip()
     cap = ig if "#" in ig else "\n\n".join(p for p in (ig, " ".join(tags[:5])) if p)
     link = _link(channel)
+    if link and channel in ("threads", "pinterest", "line-voom", "line-oa"):  # the link is in the post (or its first reply)
+        ig = without_profile_link(ig)
     if channel == "youtube-shorts":
         from studio.facts import sources_block
 

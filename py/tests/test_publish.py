@@ -408,3 +408,44 @@ def test_a_waiting_retry_is_not_marked_missed_by_the_catch_up(monkeypatch):
     posting.requeue(wait, 1, 2, datetime.now(timezone.utc).astimezone() + timedelta(minutes=5), ABORTED)
     out = live.catch_up()
     assert old in out["missed"] and wait in out["send"] and _row(wait)["status"] == "queued"
+
+
+def test_a_story_never_borrows_a_copy_older_than_the_render(tmp_path, monkeypatch):
+    """15 Dec 2026: the Instagram feed was off, so a new render no longer refreshed its folder; the Story took that copy."""
+    import os
+
+    from studio import config
+
+    monkeypatch.setattr(config, "DATA", tmp_path)
+    chans = {}
+    for n in ("instagram", "tiktok", "youtube-shorts"):
+        (tmp_path / n).mkdir()
+        (tmp_path / n / "v.mp4").write_bytes(b"v")
+        chans[n] = {"dir": str(tmp_path / n), "videos": [{"file": "v.mp4"}]}
+    master = tmp_path / "renders" / "story-a" / "a_9x16.mp4"
+    master.parent.mkdir(parents=True)
+    master.write_bytes(b"m")
+
+    def at(f, t):
+        os.utime(f, (t, t))
+
+    have = ["instagram", "tiktok", "youtube-shorts"]
+    at(master, 10_000)
+    for n, t in (("instagram", 1_000), ("tiktok", 10_005), ("youtube-shorts", 10_006)):
+        at(tmp_path / n / "v.mp4", t)
+    assert publish._borrowed("a", have, chans) == "tiktok"          # the old Instagram copy is passed over
+    at(tmp_path / "instagram" / "v.mp4", 10_001)
+    assert publish._borrowed("a", have, chans) == "instagram"       # current again: the usual first choice
+    at(master, 90_000)
+    assert publish._borrowed("a", have, chans) == "youtube-shorts"  # none current: the newest
+    assert publish._borrowed("a", [], chans) is None
+
+
+def test_a_cover_keeps_the_sides_of_a_wide_frame():
+    """15 Dec 2026: 4:3 covers cut from the 16:9 master lost the first or last characters of the headline."""
+    from studio.reels import cover_filter
+
+    assert "overlay" in cover_filter((1920, 1080), (1200, 900)), "a 4:3 cover of a wide frame keeps the whole frame"
+    assert "overlay" not in cover_filter((1920, 1080), (1280, 720)), "the same shape is only scaled"
+    assert "overlay" not in cover_filter((1080, 1920), (1080, 1350)), "a tall frame loses top and bottom, never its sides"
+    assert "overlay" not in cover_filter((0, 0), (1200, 900)), "an unreadable size falls back to fill and crop"

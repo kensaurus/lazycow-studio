@@ -116,3 +116,39 @@ def test_the_explainer_list_says_when_each_script_changed_its_facts_and_topic(tm
     monkeypatch.delattr(studio, "facts", raising=False)
     assert service.handle({"cmd": "explainer_facts"}) == {"available": False, "facts": [], "topics": []}
     assert service._explainer_rows(explainer)[0]["facts"] == 2 and "topic" not in service._explainer_rows(explainer)[0]
+
+
+def test_a_fresh_helper_shows_the_kept_filming_hint_and_does_not_wait_for_the_searches(monkeypatch):
+    """The reel list waited about 20 s for this hint after every restart (15 Dec 2026: Home was blank for 37 s)."""
+    import studio.assemble as assemble
+
+    now = [1_000_000.0]
+    monkeypatch.setattr("time.time", lambda: now[0])
+    monkeypatch.setattr(service, "_FILM", {"at": 0.0, "data": [], "asked": False, "child": 0.0})
+    monkeypatch.setattr(assemble, "film_next", lambda: [{"theme": "old", "left": 1}])
+    service.film_refresh()  # what the helper before the restart kept
+    ran, started = [], []
+    monkeypatch.setattr(assemble, "film_next", lambda: ran.append(1) or [{"theme": "new", "left": 0}])
+    monkeypatch.setattr(service.subprocess, "Popen", lambda *a, **k: started.append(a))
+    assert service._film_next() == [{"theme": "old", "left": 1}] and not ran and len(started) == 1
+    service.film_refresh()  # the process of its own finishes
+    os_time = service._film_file().stat().st_mtime
+    service._FILM["child"] = os_time - 1
+    ran.clear()
+    now[0] += 100
+    assert service._film_next() == [{"theme": "new", "left": 0}] and not ran, "picked up from disk, not searched again"
+    now[0] += 700
+    assert service._film_next() == [{"theme": "new", "left": 0}] and ran, "later it is worked out here, the models being loaded by then"
+    service._film_file().unlink()
+
+
+def test_a_theme_edited_after_a_restart_drops_the_hint_begun_before_it(monkeypatch):
+    import studio.assemble as assemble
+
+    monkeypatch.setattr(service, "_FILM", {"at": 1.0, "data": [], "asked": True, "child": 1.0})
+    monkeypatch.setattr(assemble, "film_next", lambda: [{"theme": "before", "left": 1}])
+    service.film_refresh()  # the process begun before the edit finished
+    monkeypatch.setattr(assemble, "film_next", lambda: [{"theme": "after", "left": 0}])
+    service._themes_changed()
+    assert service._film_next() == [{"theme": "after", "left": 0}]
+    service._film_file().unlink()

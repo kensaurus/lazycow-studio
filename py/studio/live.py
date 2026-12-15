@@ -154,6 +154,19 @@ def missing(post_id: int, why: str, now: datetime | None = None) -> bool:
     return True
 
 
+def refused(post_id: int, why: str, now: datetime | None = None) -> bool:
+    """The network itself says a booking will not go out (LinkedIn's scheduled list: an error with the video): "failed"
+    at once, also before its day, so there is time to book it again."""
+    now = now or _now()
+    with posting.connect() as con:
+        posting._ready(con)
+        row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not row or row["status"] not in HOLDS:
+            return False
+        con.execute("UPDATE posts SET status = 'failed', note = ? WHERE id = ?", (_note(row["note"], f"refused {now:%m/%d %H:%M}: {why}"), post_id))
+    return True
+
+
 def aside(post_id: int) -> bool:
     """A person set a missing or failed post aside: "replaced" (history; never deleted, never booked again by this)."""
     with posting.connect() as con:
@@ -377,11 +390,13 @@ def run(action: str, req: dict | None = None) -> object:
         return {"changed": seen(int(req["id"]), str(req.get("url") or ""), str(req.get("source") or "browser"))}
     if action == "missing":
         return {"changed": missing(int(req["id"]), str(req.get("why") or "not found on the network"))}
+    if action == "refused":
+        return {"changed": refused(int(req["id"]), str(req.get("why") or "the network refused it"))}
     if action == "waiting":
         return waiting()
     if action == "aside":
         return {"changed": aside(int(req["id"]))}
-    raise ValueError("action: check, catch-up, tidy, health, settings, seen, missing, aside or waiting")
+    raise ValueError("action: check, catch-up, tidy, health, settings, seen, missing, refused, aside or waiting")
 
 
-__all__ = ["settings", "save_settings", "seen", "missing", "waiting", "check_api", "catch_up", "tidy", "health", "run"]
+__all__ = ["settings", "save_settings", "seen", "missing", "refused", "waiting", "check_api", "catch_up", "tidy", "health", "run"]

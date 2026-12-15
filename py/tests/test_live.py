@@ -188,3 +188,10 @@ def test_approving_explainers_by_itself_is_off_until_the_person_turns_it_on(fres
     import pytest
     with pytest.raises(ValueError, match="not a setting"):
         live.save_settings({"explainers": {"post": True}})
+
+
+def test_refused_marks_a_future_booking_failed(fresh):
+    pid = posting.record("a-1", "linkedin", "scheduled", iso(NOW + timedelta(days=3)))
+    assert live.refused(pid, "could not keep the video", NOW)
+    assert row(pid)["status"] == "failed" and "could not keep the video" in row(pid)["note"]
+    assert not live.refused(pid, "again", NOW)

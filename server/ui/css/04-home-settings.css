@@ -74,7 +74,9 @@
     .hm-grid, .mt-grid { grid-template-columns: minmax(0, 1fr); }
     .hm-first { padding: 14px; } .hm-firstico { display: none; } .hm-firstgo { flex: 1 1 100%; justify-content: center; }
     .ev-row { grid-template-columns: 18px minmax(0, 1fr); } .ev-val, .ev-ctl { grid-column: 2; justify-content: flex-start; }
-    .ks-adv { display: contents; } .ks-adv > summary { display: none; }
+    /* The fold's links stand in the same row. Its inner box must go too (15 Dec 2026): closed, it kept every advanced
+       setting out of reach on a phone; open, it stacked them and the search box grew to 320 px. */
+    .ks-adv, .ks-adv::details-content { display: contents; } .ks-adv > summary { display: none; } .ks-adv > a { display: flex; }
   }
   /* The status bar: this month's AI spend. */
   .appfoot #sbAi[hidden] { display: none; } .appfoot #sbAi .sbm { background: var(--m-yellow); color: #000; }

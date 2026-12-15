@@ -538,3 +538,44 @@ test("Pinterest: titles that share an opening still find their own pin", () => {
   assert.equal(pinByTitle(pins, "TITLE: 区画がないからこそ、気の向くまま張れる。窓の外を眺めても、建物は見えません。｜Mountain Camp"), "b");
   assert.equal(pinByTitle(pins, "TITLE: 区画がないからこそ、気の向くまま張れる。標高1,444m。｜Mountain Camp"), "a");
 });
+
+/* 15 Dec 2026: three LinkedIn posts were "scheduled" here and never went out: the page was closed while the video was
+   still uploading, and nothing read LinkedIn's list back. */
+import { linkedinFailedRows, linkedinListed, retryable } from "../server/helper.mjs";
+const LI_LIST = `A company’s scheduled posts
+Sorry, an error occurred with your video and this post cannot be shared as scheduled. Please try again
+This one lost its video.
+A second line.
+Scheduled by someone
+Posting Sun, Dec 27 at 6:00 PM
+A quiet place to work?
+Fast internet in the lounge.`;
+test("LinkedIn's own list decides whether a booking holds", () => {
+  assert.equal(linkedinListed(LI_LIST, "Sun, Dec 27 at 6:00 PM", "A quiet place to work?\nFast"), "booked");
+  assert.equal(linkedinListed(LI_LIST, "Sun, Dec 20 at 6:00 PM", "This one lost its video."), "error");
+  assert.equal(linkedinListed(LI_LIST, "Sun, Dec 20 at 6:00 PM", "A quiet place to work?"), "unseen", "another day's row is not this booking");
+  assert.equal(linkedinListed("", "Sun, Dec 20 at 6:00 PM", "a"), "unseen");
+  assert.equal(linkedinListed(LI_LIST, "Sun, Dec 27 at 6:00 PM", ""), "unseen");
+  const moved = `Sorry, an error occurred with your video and this post cannot be shared as scheduled. Please try again\nHello there\nPosting Sun, Jan 3, 2027 at 6:00 PM\nHello there`;
+  assert.equal(linkedinListed(moved, "Sun, Jan 3 at 6:00 PM", "Hello there"), "booked", "a year in the label");
+  assert.equal(linkedinListed(moved, "Mon, Jan 4 at 6:00 PM", "Hello there"), "unseen", "a good row at another time: never called lost");
+  const both = `Sorry, an error occurred with your video and this post cannot be shared as scheduled. Please try again\nHello there\nPosting Sun, Dec 20 at 6:00 PM\nHello there`;
+  assert.equal(linkedinListed(both, "Sun, Dec 20 at 6:00 PM", "Hello there"), "booked", "a new good row wins over the failed one");
+});
+test("an older failed row never condemns a new LinkedIn booking", () => {
+  const sorry = "Sorry, an error occurred with your video and this post cannot be shared as scheduled. Please try again";
+  const old = `${sorry}\nHello there`, want = "Sun, Dec 20 at 6:00 PM";
+  assert.equal(linkedinFailedRows(old, "Hello there"), 1);
+  assert.equal(linkedinListed(old, want, "Hello there", 1), "unseen", "booked again, its new row not listed yet");
+  assert.equal(linkedinListed(`${old}\n${old}`, want, "Hello there", 1), "error", "one more failed row than before: this one");
+  assert.equal(linkedinListed(old, want, "Hello there", Infinity), "unseen", "the list could not be read before: nothing is held against it");
+  const other = `${sorry}\nNo fixed pitches, so camp where you like. Open the window to the lake.`;
+  assert.equal(linkedinListed(other, want, "No fixed pitches, so camp where you like. Bring the dog."), "unseen", "another reel with the same opening");
+  assert.equal(linkedinListed(`${sorry}\nNo fixed pitches, so camp …more`, want, "No fixed pitches, so camp where you like."), "error", "LinkedIn shortens a long text");
+});
+test("a swallowed click is tried again only before anything was pressed", () => {
+  assert.equal(retryable("locator.click: Timeout 5000ms exceeded.", 2), true);
+  assert.equal(retryable("locator.click: Timeout 5000ms exceeded.", 6), false, "the last button may have been pressed");
+  assert.equal(retryable("LINE: the 追加 button to add the video bubble was not found.", 2), false);
+  assert.equal(retryable("net::ERR_INTERNET_DISCONNECTED", 1), false);
+});

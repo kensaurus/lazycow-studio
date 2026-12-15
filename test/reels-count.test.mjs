@@ -32,23 +32,24 @@ const EN = {
 const tr = (k, v = {}) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
 const esc = (s) => String(s ?? "");
 
-function page(api) {
+function page(api, waiting = []) {
   const chip = { textContent: "…", title: "", className: "chip", hidden: false };
   const timers = [];
   const env = {
     api, tr, esc, ico: () => "", $: (s) => (s === "#homeCount" ? chip : null),
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {},
-    paintSync: () => {}, paintStatus: () => {}, needsReview: () => [], tdNavPaint: () => {}, setTitle: () => {},
+    paintSync: () => {}, paintStatus: () => {}, needsReview: () => waiting, tdNavPaint: () => {}, setTitle: () => {},
     atHome: () => false, renderHome: () => {}, renderQueue: () => {}, location: { hash: "#/" },
   };
   const names = Object.keys(env);
   const src = `let overview = { reels: [] }, overviewLoaded = false, overviewFailed = false, overviewError = "", lastSync = 0, reel = null;
-    let postsFailed = false, postsError = "";
+    let postsFailed = false, postsError = "", postsLogIn = false;
+    ${body("paintReelCount")}
     ${body("loadOverview")}
     ${body("loadFailHtml")}
     ${body("loadingHtml")}
-    return { loadOverview, loadingHtml, flags: () => ({ overviewLoaded, overviewFailed, overviewError }) };`;
+    return { loadOverview, loadingHtml, postsCame: () => { postsLogIn = true; paintReelCount(); }, flags: () => ({ overviewLoaded, overviewFailed, overviewError }) };`;
   return { ...new Function(...names, src)(...names.map((k) => env[k])), chip, timers };
 }
 
@@ -64,6 +65,17 @@ test("a failed overview read replaces the Reels tab's … and is asked again", a
   assert.match(p.loadingHtml("Reels"), /The studio answered with a problem: Python is not set up yet/);
   assert.doesNotMatch(p.loadingHtml("Reels"), /Loading Reels/);
   assert.ok(p.timers.some((t) => t.ms === 4000), "the read is asked again");
+});
+
+test("the Reels tab counts reels to review only once the posting log says which are shelved", async () => {
+  // 15 Dec 2026: a shelved reel showed as "1 to review" beside Reels all day.
+  const reels = ["a", "b", "c"].map((slug) => ({ slug, house: false, rendered: true, status: "rendered" }));
+  const p = page(async () => ({ reels }), [reels[0]]);
+  await p.loadOverview();
+  assert.equal(String(p.chip.textContent), "3");
+  p.postsCame();
+  assert.equal(String(p.chip.textContent), "1");
+  assert.equal(p.chip.className, "chip warn");
 });
 
 test("once overview arrives, the Reels tab shows how many reels are not house reels", async () => {
