@@ -27,9 +27,7 @@
   .vxtag .i { width: 11px; height: 11px; }
   .vxtag.vx-explainer { background: var(--vx-explainer); } .vxtag.vx-walk { background: var(--vx-walk); } .vxtag.vx-long { background: var(--vx-long); }
   .vxtag.vx-vlog { background: var(--vx-vlog); } .vxtag.vx-photo { background: var(--vx-photo); }
-  .sysmon .monl li.np .clamp { gap: 5px; }
-  .monmix { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 6px; font-size: 12px; }
-  .monmix > span { display: inline-flex; align-items: center; gap: 5px; }
+
   .lanes .ch rect.ch-ty { stroke: none; fill: var(--vx-reel); }
   .lanes .ch rect.ch-ty.vx-explainer { fill: var(--vx-explainer); } .lanes .ch rect.ch-ty.vx-walk { fill: var(--vx-walk); } .lanes .ch rect.ch-ty.vx-long { fill: var(--vx-long); }
   .lanes .ch rect.ch-ty.vx-photo { fill: var(--vx-photo); }
@@ -48,7 +46,7 @@
   .cxrow { display: flex; align-items: center; gap: 8px 10px; min-width: 0; }
   .cxlab { flex: 0 0 64px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
   .cxnav .vxtypes { margin: 0; flex: 1 1 auto; min-width: 0; }
-  .cxtools { display: inline-flex; gap: 6px; flex: none; }
+
   .cxstages { display: flex; flex-wrap: wrap; align-items: center; flex: 1 1 auto; min-width: 0; }
   .cxstages > a, .cxstages > button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; margin-right: -1px; border: 1px solid var(--line); border-radius: 0;
     background: transparent; color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -90,25 +88,11 @@
   .ex-rt .dot.s-posted { background: var(--moss2); } .ex-rt .dot.s-making { background: #7a2f8f; } .ex-rt .dot.s-skip { background: var(--bad); }
   .ex-add { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
   .ex-add input { flex: 1; min-width: 0; }
-  .ex-fails { margin: 4px 0 0; padding-left: 18px; max-height: 120px; overflow: auto; font-size: var(--fs-xs); }
   .ex-detail { display: flex; flex-direction: column; min-height: 0; padding: 10px 12px; }
   .ex-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   .ex-head > b { font-size: var(--fs-lg); min-width: 0; max-width: 46%; }
-  .ex-body { display: grid; grid-template-columns: minmax(220px, 0.8fr) minmax(0, 1.2fr); gap: 12px; flex: 1; min-height: 0; padding-top: 10px; }
-  .ex-view { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-  .ex-tabs { display: flex; gap: 4px; }
-  .ex-tabs button.on { background: var(--text); color: var(--bg); }
-  .ex-pic { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; background: #1b1916; border-radius: var(--r-md); overflow: hidden; }
-  .ex-video, .ex-sheet { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-  .ex-wait { display: grid; justify-items: center; gap: 8px; color: #e8e2d6; padding: 16px; text-align: center; }
   .ex-out { display: grid; gap: 4px; }
   .ex-rule { margin: 0; }
-  .ex-edit { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-  .ex-edit textarea { flex: 1; min-height: 160px; width: 100%; resize: none; font: 12.5px/1.45 var(--mono, ui-monospace, Consolas, monospace); padding: 8px; border-radius: var(--r-md);
-    border: 1px solid var(--line); background: var(--panel); color: var(--text); tab-size: 1; }
-  .ex-msgs { max-height: 30%; overflow: auto; font-size: var(--fs-sm); }
-  .ex-msgs ul { margin: 2px 0 6px; padding-left: 18px; }
-  .ex-errs b { color: var(--bad); } .ex-warns b { color: var(--warn); }
   .ex-kinds table { font-size: var(--fs-xs); border-collapse: collapse; }
   .ex-kinds th { text-align: left; padding: 1px 8px 1px 0; font-family: var(--mono, ui-monospace, monospace); }
   @media (max-width: 700px) {
@@ -120,7 +104,7 @@
     .cxstages { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
     .cxstages > a, .cxstages > button { flex: none; min-height: 38px; }
     /* 30 Nov 2026: the Explainers type adds "Scripts ›" to the tools; on one unbroken line they ran the page to 412 px. */
-    .cxtools { order: 3; flex: 1 1 100%; flex-wrap: wrap; min-width: 0; }
+
     .cxnav .vxtypes { flex-basis: 100%; }
     /* The reel as a row: the cover on the left over both lines, the type strip and the body on the right. */
     .reels .rcard { grid-template-rows: auto 1fr; }
@@ -134,9 +118,6 @@
   @media (max-width: 900px) {
     .ex-md { grid-template-columns: 1fr; height: auto; min-height: 0; }
     .ex-list { max-height: 260px; }
-    .ex-body { grid-template-columns: 1fr; }
-    .ex-pic { height: 56vh; flex: none; }
-    .ex-edit textarea { height: 46vh; flex: none; }
     .ex-head > b { max-width: 100%; flex-basis: 100%; }
   }
   /* Results › By type: one small table, one row per type. */

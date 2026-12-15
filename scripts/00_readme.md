@@ -1,3 +1,15 @@
 # scripts
 
-`prepare-props.mjs` breaks Japanese caption lines with BudouX before a Remotion render. Lines of 12 characters or fewer stay one line. The render command calls it.
+Each file starts with what it does and how to run it.
+
+| File | What it is for |
+|:--|:--|
+| `setup.mjs` (`npm run setup`) | From a fresh clone to a studio that starts: checks Node, Python, ffmpeg and disk, writes `.env` |
+| `bootstrap/` | The one-click installers' steps on Windows, Mac and Linux, and the versions they install |
+| `launch.mjs`, `autostart.mjs`, `app.mjs` (`npm run app`) | Start the studio in the background, at sign-in, or in its own window |
+| `post-stills.mjs` | Draws photo posts; called by `py/studio/stills.py` |
+| `holidays.py` (`npm run holidays`) | Refreshes the public-holiday table the planner reads |
+| `geo-crop.mjs`, `geo-world.mjs` | Rebuild the map outlines in `public/geo` and `shared/geo` (the output is committed) |
+| `brand-icons.mjs`, `docs-gifs.mjs`, `gen-readme-apps.mjs` | Redraw the app icons, the docs' page GIFs and the README's app list |
+| `build-packages.mjs`, `build-mcpb.mjs`, `release-zip.mjs` | Build the npm package, the Claude Desktop extension and the release zip |
+| `public-export.mjs` | Makes the public repository's files, without the owner's own workspace |

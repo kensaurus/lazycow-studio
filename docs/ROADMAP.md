@@ -44,7 +44,7 @@ Risk first: something wrong going out, or a post silently missing. Then manual w
 | 8 | Layers phase 2 | Text behind the ridge, sky text and parallax photos with Depth Anything V2 Small (Apache-2.0, 99 MB), and sticker cut-outs with BiRefNet_lite (MIT, 178 MB). People always stay whole and unchanged. | M–L |
 | 9 | J/L audio and layered ambience | Lead each shot's sound in or out by a few frames, and lay a continuous ambience bed. | S |
 | 10 | Cuts on a grid look machine-made | Cut on motion peaks (OpenCV optical flow at tag time), with irregular lengths. | M |
-| 11 | Research angles (Posting › Research) are weak without AI | Build angles from the studio's own data: "this week last year", "worked before", "never posted", "event in N days". | S–M |
+| 11 | Research angles (Learn › Research) are weak without AI | Build angles from the studio's own data: "this week last year", "worked before", "never posted", "event in N days". | S–M |
 | 12 | Public-release blockers | `LICENSE` (Apache-2.0), CI (tests, link check, prose lint), and a route-coverage test against `docs/openapi.yaml`. | S–M |
 | 13 | No way to plug in other tools | One outbound webhook (`reel.ready`, `post.failed`, `post.missing`, `signin.expiring`). | S |
 | 14 | Editors cannot fine-tune a reel elsewhere | Export an OpenTimelineIO (.otio) timeline per reel. | M |
@@ -56,14 +56,14 @@ Also do, size S: retarget `line-voom` to LINE 投稿 in `shared/channels.json`, 
 
 | Step | Look at | Where | Decide |
 |:--|:--|:--|:--|
-| 1 | Failed or missed posts, per network | Posting › Sent, Results › Activity log | Any network failing more than twice? Fix it or pause it. |
+| 1 | Failed or missed posts, per network | Post › Schedule, Today › Activity log | Any network failing more than twice? Fix it or pause it. |
 | 2 | Sign-ins | Settings › Accounts | Sign in again before a post fails. |
-| 3 | What worked | Results › What worked, Try next | Change one thing for next month. |
-| 4 | Networks that earn nothing | Results per network | Two months under the median with no booking visits: post weekly or pause. |
-| 5 | Footage runway | Footage › Fresh footage | Pick next month's shoot list. |
-| 6 | Words | Reels › Words | Fewer than 2 approved lines per 10 reels? Add lines, or approve suggestions. |
-| 7 | Review backlog | Reels › To review | More than 30 waiting? Make fewer per run. |
-| 8 | AI spend | Settings › Keys & AI | Adjust the limits. |
+| 3 | What worked | Learn › Results | Change one thing for next month. |
+| 4 | Networks that earn nothing | Learn › Results | Two months under the median with no booking visits: post weekly or pause. |
+| 5 | Footage runway | Make › Footage | Pick next month's shoot list. |
+| 6 | Words | Make › Words | Fewer than 2 approved lines per 10 reels? Add lines, or approve suggestions. |
+| 7 | Review backlog | Make › Reels › To review | More than 30 waiting? Make fewer per run. |
+| 8 | AI spend | Settings › General & AI | Adjust the limits. |
 | 9 | Platform changes | The changelogs listed in the integrations research, section 1b | Has an API opened, or a helper step broken? Add a row here. |
 
 Keep one line per month: the date, misses, the top reel, the networks changed, and the shoot list.

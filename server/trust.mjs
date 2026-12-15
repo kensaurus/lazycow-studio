@@ -16,7 +16,6 @@ import { resolve, sep } from "node:path";
 export const SLUG_RX = /^[a-z0-9][a-z0-9-]*$/;
 export const NET_RX = /^[a-z][a-z-]*$/;
 export const isSlug = (s) => typeof s === "string" && s.length <= 120 && SLUG_RX.test(s);
-export const isNet = (s) => typeof s === "string" && s.length <= 40 && NET_RX.test(s);
 
 /**
  * The Host and Origin patterns for this port, and the API token when the owner set one (STUDIO_API_TOKEN).
@@ -304,7 +303,7 @@ export function wordsRefusal(review, stamp, checked = false, searched = false) {
   return `The AI review found words over the wrong picture${at ? ` at ${at}` : ""}${line ? ` ("${line}")` : ""}${m.why ? `: ${String(m.why).slice(0, 160).replace(/[.。\s]+$/, "")}` : ""}`
     + `${list.length > 1 ? ` (${list.length} places)` : ""}. `
     + (searched ? `A re-cut found no clearly better shot in your footage: watch it and approve with "I checked the words", or reject it.`
-      : `Re-cut it in Posting › Versions, or watch it and approve with "I checked the words".`);
+      : `Re-cut it in Post › Versions, or watch it and approve with "I checked the words".`);
 }
 
 /**

@@ -1,4 +1,4 @@
-/* ---------- Results › Where views come from › where people went: one card, three switches (no longer page) ----------
+/* ---------- Learn › Where views come from › where people went: one card, three switches (no longer page) ----------
    Website visits (27-visits.js, BL-209), Short links (py/studio/shortlinks.py, BL-249: the project's own Shlink counts
    each reel's clicks, bots apart) and the Google Maps listing (py/studio/gbp.py, BL-248: the listing's own numbers, the
    week after each update against the week before). GET/POST /api/shortlinks, GET /api/shortlinks/visits,

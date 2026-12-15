@@ -5,8 +5,8 @@ PURPOSE: Where the trip went, from Google Maps Timeline: the places visited (whe
          "Masai Mara · Kenya · 2 nights" and draw the road it took.
 OVERVIEW: import_file() reads an export from the phone (Android on-device Timeline.json, iPhone location-history.json),
           an older Takeout (Semantic Location History, Records.json) or a GPX, keeps only the trip's days, drops home and
-          work and every raw signal, and writes the slim DATA/vlog-timeline.json. match() places each photo and video in
-          the visit or leg it was taken in, with the right clock for each. route() gives the series map its places.
+          work and every raw signal, and writes the slim DATA/vlog-timeline.json. The series map
+          (studio.vlog with_timeline) takes its places from it.
 PRIVACY: local only; the file the person gives is deleted after reading (by the server); nothing outside the trip
          window, no home or work, no raw GPS or Wi-Fi scans, no Google place names (the file has none). Names come from
          the person. Coordinates never reach titles, descriptions or AI prompts.
@@ -450,59 +450,6 @@ def forget(path: Path | None = None) -> bool:
 
 
 # ---------- footage -> visits and legs --------------------------------------------------------------------------------
-def match(items: list[dict], tl: dict | None = None, snap_min: int = 30) -> dict:
-    """{path: {visit|leg, day, approx}} for each item {path, captured, clock: 'utc'|'wall'}.
-    A video's creation time is UTC; a photo's EXIF time is the camera's wall clock stamped +00:00 in the catalog, so it is
-    read as local time in the timeline's offset for that moment."""
-    tl = tl if tl is not None else load()
-    if not tl:
-        return {}
-    segs = []
-    for day, d in tl["days"].items():
-        off = d.get("offsetMin", 0)
-        for v in d["visits"]:
-            if v.get("show", True):
-                segs.append((_time(v["start"]), _time(v["end"]), "visit", v["id"], day, off))
-        for l in d["legs"]:
-            segs.append((_time(l["start"]), _time(l["end"]), "leg", l["id"], day, off))
-    segs.sort(key=lambda s: s[0])
-    out = {}
-    for it in items:
-        t = _time(it.get("captured"))
-        if not t or not segs:
-            continue
-        if it.get("clock") == "wall":
-            wall = t.replace(tzinfo=None)
-            near = min(segs, key=lambda s: abs((_local(s[0], s[5]) - wall).total_seconds()))
-            t = (wall - timedelta(minutes=near[5])).replace(tzinfo=timezone.utc)
-        hit = next((s for s in segs if s[0] <= t <= s[1] and s[2] == "visit"), None) or next((s for s in segs if s[0] <= t <= s[1]), None)
-        approx = False
-        if not hit:
-            near = min(segs, key=lambda s: min(abs((t - s[0]).total_seconds()), abs((t - s[1]).total_seconds())))
-            gap = min(abs((t - near[0]).total_seconds()), abs((t - near[1]).total_seconds())) / 60
-            if gap > snap_min:
-                continue
-            hit, approx = near, True
-        out[it["path"]] = {hit[2]: hit[3], "day": hit[4], "approx": approx}
-    return out
-
-
-def route(tl: dict | None = None) -> dict:
-    """{day: [{place, country, lat, lon, min, start, end}]}: the shown visits, for the series map and place tags.
-    The place is the person's name for it, or none (the map then shows the country only)."""
-    tl = tl if tl is not None else load()
-    if not tl:
-        return {}
-    out = {}
-    for day, d in tl["days"].items():
-        stops = [{"place": v.get("name"), "country": v.get("country"), "lat": v["lat"], "lon": v["lon"], "min": v["min"],
-                  "start": v["start"], "end": v["end"]} for v in d["visits"] if v.get("show")]
-        legs = [{"mode": l["mode"], "km": l["km"], "min": l["min"], "path": l["path"]} for l in d["legs"]]
-        if stops or legs:
-            out[day] = {"stops": stops, "legs": legs}
-    return out
-
-
 def stay_words(minutes: int) -> str:
     """'3 h 10 min', '2 nights' (a stay over 10 hours that crosses nights counts nights)."""
     if minutes >= 20 * 60:

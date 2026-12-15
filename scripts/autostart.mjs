@@ -1,7 +1,7 @@
 /**
  * FILE: scripts/autostart.mjs
  * PURPOSE: Start the studio when you sign in to Windows, so booked posts the studio sends itself (Bluesky) and the
- *          daily checks run without anyone opening it. Switched on and off on Posting › Runs by itself.
+ *          daily checks run without anyone opening it. Switched on and off on Post › Schedule › Runs by itself.
  * OVERVIEW: A small "Lazycow Studio.cmd" in your Startup folder (shell:startup) runs scripts/launch.mjs, which starts
  *           the server in the background only if it is not running. It needs no administrator rights and no
  *           scheduled task; deleting the file (or the switch) undoes it. Other systems: not offered yet (the state

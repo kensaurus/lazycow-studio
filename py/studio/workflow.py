@@ -1,6 +1,6 @@
 """
 FILE: py/studio/workflow.py
-PURPOSE: The Workflow page and Settings › AI blocks: the whole pipeline as blocks (on or off, which service, on this
+PURPOSE: The Workflow page and Settings › General & AI › AI blocks: the whole pipeline as blocks (on or off, which service, on this
          computer or in the cloud, what one reel costs), the templates in shared/workflows/*.json with a preview of what
          each would change and its cost per reel, applying one (only when asked, with a backup so Undo works), and this
          month's AI spend by capability and provider from the real ledger (the `spend` table that ai.charge() writes).
@@ -294,7 +294,7 @@ def resolve(t: dict, live: dict | None = None) -> tuple[dict, list[str]]:
             own = _own(cap)
             if not own:
                 out[cap] = {"on": False}
-                notes.append(f"{cap}: set your own model server in Settings › Keys & AI to switch this on (it stays off until then).")
+                notes.append(f"{cap}: set your own model server in Settings › General & AI to switch this on (it stays off until then).")
                 continue
             pid, mid = "own", own["model"]
         out[cap] = {"on": on, "provider": pid, "model": mid, **({"voice": b["voice"]} if b.get("voice") else {})}
@@ -469,6 +469,9 @@ def spend_month(req: dict | None = None) -> dict:
     days = calendar.monthrange(y, mo)[1]
     c = ai.caps()
     s = {"total": float((_ledger("SELECT COALESCE(SUM(usd), 0) AS t FROM spend WHERE purpose LIKE ?", (ai.PURPOSE + "%",)) or [{"t": 0}])[0]["t"])}
+    ever = float((_ledger("SELECT COALESCE(SUM(usd), 0) AS t FROM spend", ()) or [{"t": 0}])[0]["t"])
+    posted = int((_ledger("SELECT COUNT(DISTINCT slug) AS n FROM posts WHERE status = 'posted' AND network != 'all'", ()) or [{"n": 0}])[0]["n"])
+    left = round(max(0.0, c["total"] - s["total"]), 4)
     today = date.today()
     day_no = today.day if today.strftime("%Y-%m") == month else days
     return {"month": month, "total": total, "calls": sum(x["calls"] for x in by_cap.values()),
@@ -476,5 +479,10 @@ def spend_month(req: dict | None = None) -> dict:
             "byProvider": sorted(({"provider": k, "name": ai.PROVIDER_NAMES.get(k, k), "usd": round(v["usd"], 4), "calls": v["calls"]} for k, v in by_prov.items()),
                                  key=lambda x: -x["usd"]),
             "rows": sorted(({"capability": k[0], "provider": k[1], "usd": round(v["usd"], 4), "calls": v["calls"]} for k, v in pairs.items()), key=lambda x: -x["usd"]),
-            "budget": {"daily": c["daily"], "month": round(c["daily"] * days, 2), "dayOfMonth": day_no, "days": days,
-                       "aiCap": c["total"], "aiSpent": s["total"], "aiLeft": round(max(0.0, c["total"] - s["total"]), 4)}}
+            # 15 Dec 2026: one set of numbers for every page. ever: all paid AI, whatever it was for; outsideLimit: the part
+            # the AI limit does not count (footage tagging, word ideas); month: what this month can still reach, which is
+            # the limit's remainder, not the daily budget times 31 ("of $620.00" beside a limit that stops $12.72 later).
+            "ever": round(ever, 4), "outsideLimit": round(max(0.0, ever - s["total"]), 4),
+            "posted": posted, "perPosted": round(ever / posted, 4) if posted else None,
+            "budget": {"daily": c["daily"], "month": round(total + min(left, c["daily"] * (days - day_no + 1)), 2), "dayOfMonth": day_no, "days": days,
+                       "aiCap": c["total"], "aiSpent": s["total"], "aiLeft": left}}

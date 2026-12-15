@@ -83,7 +83,7 @@ test("Home is one drop box with no footage and has no setup cards once footage i
   assert.equal((body("homeOneHtml").match(/addDropHtml\(/g) || []).length, 1, "one drop box");
   assert.doesNotMatch(page, /hm-setup|hm-steps|fw-steps|homeSetupHtml/, "no setup cards once footage is in");
   assert.doesNotMatch(css, /\.hm-setup|\.hm-steps/, "the setup cards' styles are gone");
-  // Words no page shows any more (the setup cards; Footage › Add before BL-133): gone from both dictionaries.
+  // Words no page shows any more (the setup cards; Make › Footage › Add before BL-133): gone from both dictionaries.
   for (const l of ["en", "ja"]) for (const k of ["hm.title", "hm.sub", "hm.go", "ah.hint", "src.add"]) assert.ok(!strings(l).includes(`"${k}": "`), `${l} ${k} is gone`);
 });
 

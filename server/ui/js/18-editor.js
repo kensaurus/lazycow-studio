@@ -725,6 +725,7 @@ async function renderInspector() {
     <p class="note">${esc(edit.slug)} · ${isDirty() ? `<b style='color:var(--warn)'>${tr("ux2.pr.unsaved")}</b>` : tr("ux2.pr.asrendered")}${lang === "ja" ? "。" : ". "}${tr("ux2.pr.click")}</p>
     ${tdWhyChip(edit.slug)}${tdAutoTag(overview?.reels?.find((r) => r.slug === edit.slug))}
     ${reelJourney(edit.slug)}
+    ${reelHowHtml(edit.slug)}
     ${kv([
       [`${ico("clock", "sm")} ${tr("ux2.pr.length")}`, tr("ux2.pr.lengthv", { s: total().toFixed(1), n: edit.shots.length })],
       [`${ico("scissors", "sm")} ${tr("ux2.pr.pace")}`, (() => { const lo = Math.min(...edit.shots.map((s) => s.sec)), hi = Math.max(...edit.shots.map((s) => s.sec)); return lo === hi ? tr("ux2.pr.pace1", { a: lo }) : tr("ux2.pr.pace2", { a: lo, b: hi }); })()],

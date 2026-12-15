@@ -264,6 +264,10 @@ def test_the_encoder_mixes_music_over_the_quiet_bed(project):
 
 # ---------- the finished file ----------
 
+def _errors(*a) -> list[str]:
+    return product.verify_report(*a)["errors"]
+
+
 def _probe(vk=None, ak="253141", rate="48000", fps="30/1", level=40, w=886, h=1920):
     v = {"codec_type": "video", "codec_name": "h264", "profile": "High", "level": level, "pix_fmt": "yuv420p", "width": w, "height": h,
          "avg_frame_rate": fps, "duration": "24.000", **({"bit_rate": vk} if vk else {})}
@@ -284,12 +288,12 @@ def test_verify_file_judges_the_file_by_its_stores_rules(project):
     low = product.verify_report("appstore-iphone", _probe(vk="5500000"), 1, s)
     assert low["errors"] == [] and "10-12 Mbps" in " ".join(low["warnings"]) and "holds 5500 kbps" in " ".join(low["warnings"])
     # Apple's 256 kbps AAC is required: a silent track is refused.
-    assert any("256 kbps AAC" in e for e in product.verify_file("appstore-iphone", _probe(ak="2275"), 1, s))
-    assert product.verify_file("appstore-iphone", _probe(ak="240000"), 1, s) == []  # inside the encoder's own rate control
+    assert any("256 kbps AAC" in e for e in _errors("appstore-iphone", _probe(ak="2275"), 1, s))
+    assert _errors("appstore-iphone", _probe(ak="240000"), 1, s) == []  # inside the encoder's own rate control
     # A file at another frame rate than it was set to.
     s24 = pe.resolve("appstore-iphone", render={"fps": 24})["settings"]
-    assert any("24 fps" in e for e in product.verify_file("appstore-iphone", _probe(), 1, s24))
-    assert product.verify_file("appstore-iphone", _probe(fps="24/1"), 1, s24) == []
+    assert any("24 fps" in e for e in _errors("appstore-iphone", _probe(), 1, s24))
+    assert _errors("appstore-iphone", _probe(fps="24/1"), 1, s24) == []
 
 
 def test_google_play_rules_on_the_file_are_warnings_only(project):
@@ -302,8 +306,8 @@ def test_google_play_rules_on_the_file_are_warnings_only(project):
 
 def test_a_social_cut_at_60_fps_is_checked_at_its_own_level(project):
     s = pe.resolve("social-9x16", render={"fps": 60})["settings"]
-    assert product.verify_file("social-9x16", _probe(fps="60/1", level=42, w=1080, h=1920), 1, s) == []
-    assert any("level must be 4.2" in e for e in product.verify_file("social-9x16", _probe(fps="60/1", level=50, w=1080, h=1920), 1, s))
+    assert _errors("social-9x16", _probe(fps="60/1", level=42, w=1080, h=1920), 1, s) == []
+    assert any("level must be 4.2" in e for e in _errors("social-9x16", _probe(fps="60/1", level=50, w=1080, h=1920), 1, s))
 
 
 def test_the_floor_re_encodes_as_constrained_cbr_at_the_floor(project):

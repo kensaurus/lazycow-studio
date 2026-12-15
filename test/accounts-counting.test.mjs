@@ -33,7 +33,7 @@ function mapHtml(state) {
   const wait = script.includes("function bookingsWait(") ? body("bookingsWait") + "\n" : "";
   const AM_HOW = { studio: { cls: "k-api", icon: "send", name: "am.api", what: "am.api.d" }, helper: { cls: "k-chrome", icon: "link", name: "am.chrome", what: "am.chrome.d" }, hand: { cls: "k-hand", icon: "download", name: "am.hand", what: "am.hand.d" } };
   const env = {
-    ...state, tr, esc, connections: {}, NET_NAME: { youtube: "YouTube" }, chanOf: () => ({ account: "me" }), chOf: (n) => n,
+    unseenNet: () => null, ...state, tr, esc, connections: {}, NET_NAME: { youtube: "YouTube" }, chanOf: () => ({ account: "me" }), chOf: (n) => n,
     netLogo: () => "", AM_HOW, accMap: { node: null, seen: new Set(), shown: null, open: true }, ico: () => "", WORKSPACE: "Cafe",
     whenText: (s) => s, bookedAhead: () => state.postsLog.filter((p) => ["scheduled", "queued", "planned"].includes(p.status)),
     mapNode: (o) => `[${o.nums || ""}|${o.label || ""}]`,
@@ -81,4 +81,11 @@ test("a failed profiles read does not ask /api/profiles and /api/connections aga
   assert.deepEqual(got.paths, ["/api/connections", "/api/profiles", "/api/helper"]);
   assert.notEqual(got.profilesKit, null);
   assert.equal(typeof got.profilesKit, "object");
+});
+
+test("a network that posts but is shown to no one says so on the map, not Ready", () => {
+  const seen = mapHtml({ postsLog: [], postsLogIn: true, postsFailed: false, postsError: "" });
+  assert.match(seen, /YouTube\. am\.api\. ready\./);
+  const unseen = mapHtml({ postsLog: [], postsLogIn: true, postsFailed: false, postsError: "", unseenNet: () => ({ measured: 6 }) });
+  assert.match(unseen, /YouTube\. am\.api\. t43_acc\.unseen\./);
 });

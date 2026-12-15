@@ -424,7 +424,7 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
     a theme with its own look keeps it half the time, else any look or the plain house picture
     (firelight, `ember`, only for night and fire themes).
     Clips and words already differ by seed.
-    learned (opt-in): the layout and look are drawn from what has worked (studio.learn.vary_draw) once
+    learned (opt-in): the layout and look are drawn from what has worked (studio.learn.steer_draw) once
     enough posts are measured; until then, and on its explore turns, the random choice above stands."""
     from studio.staging import LOOKS
 
@@ -489,7 +489,7 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     vary gives each reel a different text layout and effects (vary_look).
     by: "auto" when the studio made it by itself from new footage (review.mjs autoDrafts), else "person". Every reel
     keeps made: {by, at, steer: {mode, why, whyJa, picks}} (the Review page says why it looks the way it does).
-    preset: a choice from Results › What to try next ("Make a reel like this": look, style, recipe, mode); what it names
+    preset: a choice from Learn › What to try next ("Make a reel like this": look, style, recipe, mode); what it names
     replaces the drawn choice, and the reel's why says so.
     30 Nov 2026: a run by "auto" never uses a clip over the cap (assemble strict_cap); a theme whose footage is worn out
     is skipped and returned as {"theme", "skipped": why} (no slug), so review.mjs autoDrafts can record why.
@@ -511,7 +511,7 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     since = since or (date.today() - timedelta(days=60)).isoformat()
     made = []
     if not THEMES:
-        raise ValueError("This project has no themes yet. Add one in Reels › Make reels › New theme (a headline, a few lines "
+        raise ValueError("This project has no themes yet. Add one in Make › Make reels › New theme (a headline, a few lines "
                          "and what to film), or POST /api/themes, then make reels.")
     from studio import genres
 
@@ -751,7 +751,7 @@ def _apply_preset(project: dict, preset: dict) -> dict | None:
     if preset.get("mode") == "asked":
         return {"mode": "asked", "picks": picks, "from": "asked", "why": "Asked for: " + ", ".join(en) + ".", "whyJa": "指定：" + "、".join(ja) + "。"}
     return {"mode": preset.get("mode") if preset.get("mode") in ("learned", "explore") else "learned", "picks": picks, "from": "results",
-            "why": "Made from Results › What to try next: " + ", ".join(en) + ".", "whyJa": "結果の「次に試すこと」から：" + "、".join(ja) + "。"}
+            "why": "Made from Learn › What to try next: " + ", ".join(en) + ".", "whyJa": "結果の「次に試すこと」から：" + "、".join(ja) + "。"}
 
 
 _FOOTAGE: dict = {}
@@ -882,7 +882,7 @@ def handle(req: dict) -> object:
 
         if req.get("action") not in ("scores", "predictions", "get"):
             raise ValueError("action: scores, predictions or get")
-        # get: one reel's posts and readings (Results › Latest posts asks for six; a cold process each took seconds).
+        # get: one reel's posts and readings (Learn › Latest posts asks for six; a cold process each took seconds).
         return perf.run(req["action"], {"slug": str(req.get("slug") or "")} if req["action"] == "get" else {})
     if cmd == "live":
         from studio import live
@@ -900,7 +900,7 @@ def handle(req: dict) -> object:
         from studio.assemble import THEMES, assemble
 
         if req.get("theme") not in THEMES:
-            raise ValueError(f"no theme {req.get('theme')} in this project: GET /api/themes lists them, or add one in Reels › Make reels › New theme")
+            raise ValueError(f"no theme {req.get('theme')} in this project: GET /api/themes lists them, or add one in Make › Make reels › New theme")
         from studio import genres
 
         variant = CUTS.get(genres.cut_for(req["theme"], "short"))

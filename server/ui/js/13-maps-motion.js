@@ -1,5 +1,5 @@
 /* ---------- Node-and-wire maps, shared ----------
-   One look for every "how this connects" picture in the studio (Footage › where footage comes from, Settings › how
+   One look for every "how this connects" picture in the studio (Make › Footage › where footage comes from, Settings › how
    each network gets its post): a dark hub in the middle, branches left and right with their children hanging off
    them, one curve per link drawn after layout (drawWires), a colour per kind (.k-*), a status dot per node (.st-*),
    and a click that opens the node's details under the map. Under 640 px the CSS turns every map into a plain list.
@@ -35,7 +35,7 @@ matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", () =
 function moHint() {
   const old = document.querySelector("#home .mohint");
   const want = moPref() === "auto" && moSys() && lsGet("studio.motionHint", "") !== "1";
-  const g = want && document.querySelector("#home :is(.smap, .rflow, #sysmon, .lanes, .tdy-grid)");
+  const g = want && document.querySelector("#home :is(.smap, .rflow, .lanes)");
   if (!g) { old?.remove(); return; }
   let top = g; while (top.parentElement && top.parentElement.id !== "home") top = top.parentElement;
   if (old && old.nextElementSibling === top) return;
@@ -52,7 +52,7 @@ document.addEventListener("change", (e) => {
   lsSet("studio.motionHint", "1"); moSet(r.value);
   toast(`${ico("check", "sm")} ${esc(tr("mo.saved", { v: tr("mo." + r.value) }))}`, 3000);
 });
-/* Settings › Keys & AI › This studio: the switch itself, with what the system says and what the page does now. */
+/* Settings › General & AI › This studio: the switch itself, with what the system says and what the page does now. */
 function motionCard() {
   const p = moPref();
   const opt = (v) => `<label class="moopt${p === v ? " on" : ""}"><input type="radio" name="studio-motion" value="${v}" data-motionpick ${p === v ? "checked" : ""}><b>${esc(tr("mo." + v))}</b><span class="meta">${esc(tr("mo." + v + "d"))}</span></label>`;
@@ -76,8 +76,6 @@ function moAfter() {
     const on = map.querySelector(".snode.on"), key = on ? on.dataset.snode || on.dataset.accnode || "on" : "";
     if (s.on.get(map.id) !== key) { s.on.set(map.id, key); if (on && !calm) on.classList.add("ping"); }
   }
-  const mon = document.getElementById("sysmon");
-  if (mon && !s.shown.has("mon")) { s.shown.add("mon"); if (!calm) { mon.classList.add("in"); setTimeout(() => mon.classList.remove("in"), 900); } }
   if (!calm && !s.tick && document.querySelector(moLoops())) s.tick = setInterval(moFlowTick, 83);
   moHint();
 }

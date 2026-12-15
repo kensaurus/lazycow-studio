@@ -248,7 +248,7 @@ export const END_BOXES = { video: { x: 1236, y: 150, w: 576, h: 324 }, playlist:
 /** The next-part card (the last seconds): the next part's opening plays on the left, its name and its leg of the
  *  map; the right stays clear in faint frames sized for YouTube's end-screen elements. The last part points back
  *  to Part 1. */
-export const NextCard: React.FC<{ next: SeriesNext; route: RouteDay[]; frames: number }> = ({ next, route, frames }) => {
+export const NextCard: React.FC<{ next: SeriesNext; route: RouteDay[] }> = ({ next, route }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const a = interpolate(frame, [0, fps * 1.0], [0, 1], OUT);

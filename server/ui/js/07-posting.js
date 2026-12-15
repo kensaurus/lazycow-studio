@@ -1,4 +1,4 @@
-/* ---------- Posting › Week (batch A): the default Posting view ----------
+/* ---------- Post › Week (batch A): the default Posting view ----------
    The week's posts as lanes (laneSvg): one row per network, one column per day, today in yellow, holidays and events
    over their day. Drag a post the studio holds to another day (optimistic, with Undo); drag an approved reel from the
    tray onto an empty slot, or pick one and then a slot, and a confirm chip says what will happen before anything is
@@ -247,8 +247,7 @@ function renderPosting() {
       ${counts.topost ? `<button class="primary" id="openPlanner" data-kind="send">${ico("cal", "sm")}${tr("plan.open")}</button>`
         : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
     ${(postsFailed || overviewFailed) && (postsError || overviewError) ? `<div class="notice warn" role="status">${ico("alert", "sm")}<span>${esc(tr("load.servererr", { e: postsError || overviewError }))}</span></div>` : ""}${p30Health()}
-    <nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}
-      <span class="grow"></span>${ftShown("versions") ? `<a class="sidelink" href="#/versions">${tr("sub.versions")}${verView?.ready?.length ? ` <b class="subn">${verView.ready.length}</b>` : ""} ›</a>` : ""}${ftShown("youtube") ? `<a class="sidelink" href="#/youtube">${tr("sub.youtube")} ›</a>` : ""}${ftShown("ideas") ? `<a class="sidelink" href="#/ideas/ideas">${tr("sub.ideas")} ›</a>` : ""}</nav>
+    <nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}</nav>
     ${body}
     ${planner ? plannerHtml() : ""}${stp ? stopHtml() : ""}`;
   const qi = $("#postQ"); if (qi && postFocus) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
@@ -614,16 +613,16 @@ function plannerHtml() {
 /* Track C (24 Nov): the networks Plan posts pauses, by the same rule as Runs by itself and Needs you (perf.reach
    "stalled", counted on the account in use now). Read now and then; the server keeps the answer. */
 let tcReach = null, tcReachAt = 0;
+const unseenNet = (n) => { tcStalled(); return (tcReach?.networks || []).find((x) => x.stalled && x.network === n); };  // it posts, nobody is shown it
 function tcStalled() {
   if (Date.now() - tcReachAt > 10 * 60e3) {
     tcReachAt = Date.now();
-    api("/api/perf/reach").then((r) => { tcReach = r; if (planner) { const s = tcStalled(); for (const n of s.keys()) if (!planner.touched?.has(n)) planner.nets.delete(n); renderHome(true); } }).catch(() => {});
+    api("/api/perf/reach").then((r) => { tcReach = r; if (planner) { const s = tcStalled(); for (const n of s.keys()) if (!planner.touched?.has(n)) planner.nets.delete(n); renderHome(true); } else if (page === "accounts" && atHome()) renderHome(true); }).catch(() => {});
   }
   if (autoView?.settings?.plan?.skipStalled === false) return new Map();
   return new Map((tcReach?.networks || []).filter((x) => x.stalled).map((x) => [x.network, x]));
 }
 function openPlanner() {
-  const start = nextSlot(19).slice(0, 10);
   const quiet = tcStalled();
   planner = { nets: new Set(PLAN_NETS().filter((n) => planBooks(n) && planReady(n) && !quiet.has(n))), start: wallOf(Date.now()).slice(0, 10), days: 14, approvedOnly: true, busy: "", armed: false, left: 0, touched: new Set() };
   renderHome(true);
@@ -692,8 +691,9 @@ const stpDay = (d) => whenText(zonedIso(d + "T12:00")).replace(/[,、\s]*\d{1,2}
 const stpRows = () => (stp?.preview?.rows || []).filter((r) => !stp.off.has(r.network));
 const stpBusy = () => !!stp?.job && ["queued", "running"].includes(stp.job.status);
 const stpAutoOn = () => autoView?.settings?.plan?.on !== false;
-function openStop() {
-  stp = { from: wallOf(Date.now() + 86400000).slice(0, 10), off: new Set(), preview: null, loading: true, armed: false, job: null, error: "", done: new Set(), autoOff: true };
+/** only: one network (What needs you › Stop the N booked): the others start unticked, and Plan posts is left as it is. */
+function openStop(only = "") {
+  stp = { from: wallOf(Date.now() + (only ? 0 : 86400000)).slice(0, 10), off: new Set(), preview: null, loading: true, armed: false, job: null, error: "", done: new Set(), autoOff: !only, only };
   if (autoView === null && !autoLoading) loadAuto().then(() => { if (stp) renderHome(true); });
   renderHome(true);
   stpPreview();
@@ -701,11 +701,17 @@ function openStop() {
 }
 async function stpPreview() {
   if (!stp) return;
-  Object.assign(stp, { loading: true, armed: false, error: "" });
+  // Only the newest question may answer: the dialog closed and opened again for one network, or another day picked, while
+  // an earlier dry run was still on its way, got that run's list and its ticks.
+  const mine = stp, seq = (mine.seq = (mine.seq || 0) + 1), late = () => stp !== mine || mine.seq !== seq;
+  Object.assign(mine, { loading: true, armed: false, error: "" });
   renderHome(true);
-  try { const p = await post("/api/posts/stop", { from: stp.from, dryRun: true }); if (stp) stp.preview = p; }
-  catch (err) { if (stp) { stp.preview = null; stp.error = err.message; } }
-  if (stp) { stp.loading = false; renderHome(true); }
+  try {
+    const p = await post("/api/posts/stop", { from: mine.from, dryRun: true }); if (late()) return;
+    mine.preview = p;
+    if (mine.only) { mine.off = new Set((p.rows || []).map((r) => r.network).filter((n) => n !== mine.only)); mine.only = ""; }
+  } catch (err) { if (late()) return; mine.preview = null; mine.error = err.message; }
+  mine.loading = false; renderHome(true);
 }
 async function stpFollow() {
   while (stp && stpBusy()) {

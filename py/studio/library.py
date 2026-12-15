@@ -631,7 +631,7 @@ def items(query: str = "", filters: dict | None = None, limit: int = 400) -> lis
         if _BATCH is not None:
             _BATCH["base"] = base
     # The picture search reads English: a Japanese query goes through the shot glossary first (BL-137, studio.shotwords).
-    # A file name (Footage › What you filmed › Find in Library, or typed) finds that file, not pictures that look like
+    # A file name (Make › Footage › What you filmed › Find in Library, or typed) finds that file, not pictures that look like
     # the words in it: the picture search reads "IMG_0412.jpg" as text.
     name = query.strip().lower()
     if name and " " not in name and re.search(r"\.[a-z0-9]{2,4}$", name):

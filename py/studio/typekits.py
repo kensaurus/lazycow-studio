@@ -24,10 +24,6 @@ def table() -> dict:
     return json.loads((ROOT / "shared" / "type-kits.json").read_text(encoding="utf-8"))
 
 
-def ids(field: str) -> list[str]:
-    return [x["id"] for x in table()[FIELDS[field]]]
-
-
 def grade_filter(grade: str | None) -> str:
     """The ffmpeg filter of a grade; "" for the house grade or an unknown name."""
     return next((g["filter"] for g in table()["grades"] if g["id"] == grade), "")

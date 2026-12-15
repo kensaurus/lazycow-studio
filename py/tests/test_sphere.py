@@ -10,6 +10,8 @@ import pytest
 
 from studio import sphere
 
+MOVES = {"pan", "reveal", "planet", "unroll", "rabbit", "morph", "crystal", "roll", "flip", "drone", "lookaround"}
+
 
 def test_a_two_to_one_frame_or_an_insta360_photo_is_360():
     assert sphere.is_equirect(5760, 2880)
@@ -92,7 +94,7 @@ def test_each_shot_gets_a_varied_move_the_opening_unrolls_and_the_last_is_a_plan
         names = [m for m, _ in moves]
         assert names[0] == "unroll" and names[-1] == "planet"
         assert all(a != b for a, b in zip(names, names[1:]))  # never the same move twice running
-        assert set(names) <= set(sphere.MOVES)
+        assert set(names) <= MOVES
         for i in range(total - 3):  # planets and rolls sparingly: at most one in any four shots
             window = names[i:i + 4]
             assert sum(m in sphere.PLANETS for m in window) <= 1, names
@@ -288,25 +290,6 @@ def test_a_tilt_transition_meets_on_the_ground_and_a_planet_match_turns_the_shot
     assert sphere.projection("pan") == "flat" and sphere.projection("pan", head="planetx") == "sg"
     # a transition never takes more than 40% of a short shot
     assert sphere.transition_seconds("planetx", 1.0) == 0.4 and sphere.transition_seconds(None, 3.0) == 0.0
-
-
-def test_transitions_vary_and_join_neighbouring_shots():
-    for total in (2, 5, 12, 30):
-        joins = [sphere.transition_for(i, total) for i in range(total - 1)]
-        assert all(a != b for a, b in zip(joins, joins[1:]))
-        assert set(joins) <= set(sphere.TRANSITIONS) | {None}
-        for i in range(len(joins) - 3):
-            assert joins[i:i + 4].count("planetx") <= 1
-        moves = sphere.move_plan(total)
-        for i, t in enumerate(joins):
-            if t == "rollx":
-                assert not {moves[i], moves[i + 1]} & sphere.SPINS
-        heads_tails = [sphere.transitions_for(i, total) for i in range(total)]
-        assert heads_tails[0][0] is None and heads_tails[-1][1] is None
-        assert all(heads_tails[i][0] == heads_tails[i - 1][1] for i in range(1, total))
-    long = [sphere.transition_for(i, 30) for i in range(29)]
-    assert {"whip", "tilt", "rollx"} <= set(long) and None in long  # varied, with some plain cuts
-    assert sphere.transition_for(5, 3) is None and sphere.transition_for(-1, 3) is None
 
 
 # ---------- raw pairs (one lens per file) ----------

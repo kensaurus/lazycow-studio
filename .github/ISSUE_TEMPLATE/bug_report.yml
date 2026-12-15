@@ -19,7 +19,7 @@ body:
     attributes:
       label: Steps to see it again
       placeholder: |
-        1. Open Reels › Make reels
+        1. Open Make › Reels and press Make reels
         2. Tick one theme and press Make 1 reel
         3. The card says failed
     validations:

@@ -1,4 +1,4 @@
-/* ---------- Keys & AI: paste a key once; the studio checks it, keeps it on this computer, never shows it again. ---------- */
+/* ---------- General & AI: paste a key once; the studio checks it, keeps it on this computer, never shows it again. ---------- */
 let aiView = null; const keyMsg = {};
 const KEY_FIELDS = [["firecrawl_key", "search", "key.firecrawl", "key.firecrawlhint", "https://www.firecrawl.dev/app/api-keys"],
   ["fal_key", "film", "key.fal", "key.falhint", "https://fal.ai/dashboard/keys"],
@@ -113,6 +113,7 @@ function renderKeys() {
       <ul class="kled">${allKeys.map(row).join("")}</ul>${aipMore(allKeys)}</section>`;
   const capsBody = () => aiView && !aiView.unavailable ? `<section class="sheet spend" data-anchor="caps"><h2>${ico("shield", "sm")} ${tr("key.caps")}</h2><p class="meta">${tr("key.capshint")} <a href="#/log/overview">${tr("key.seespend")} ›</a></p>
       <div class="meters">${meter(spent.today ?? 0, caps.daily ?? 0, tr("key.today"))}${meter(spent.total ?? 0, caps.total ?? 20, tr("key.alltime"))}</div>
+      ${spendEver(aiMonth)}
       <form class="capgrid" data-capform="1">
         <label><span class="meta">${tr("key.perreel")}</span><input name="ai_reel_cap_usd" type="number" min="0" max="100" required step="0.5" inputmode="decimal" value="${esc(caps.reel ?? 2)}"></label>
         <label><span class="meta">${tr("key.daily")}</span><input name="daily_usd_budget" type="number" min="0" max="500" required step="1" inputmode="decimal" value="${esc(caps.daily ?? 2)}"></label>
@@ -134,7 +135,7 @@ function renderKeys() {
   ksFilter();
   if (typing) { const s = document.querySelector("[data-kssearch]"); s?.focus(); try { s?.setSelectionRange(typing[0], typing[1]); } catch { /* type=search */ } }
 }
-/* ---------- layout pass (18 Nov): Settings › Keys & AI as a settings page — a side list of its sections, each with a
+/* ---------- layout pass (18 Nov): Settings › General & AI as a settings page — a side list of its sections, each with a
    one-line status, and one section open at a time at its own address (#/keys/<section>). The owner: "stop making long
    page like settings key and ai". Old addresses land on their section: #/keys/motion and #/keys/theme open This studio
    and mark that switch, #/keys/caps opens Spending limits, #/keys/google YouTube, #/keys/llm Your own AI model. ---------- */
@@ -159,7 +160,7 @@ function ksStatus(id, x) {
     const down = (fbView.providers || []).filter((p) => p.state !== "ok").length;
     return fbView.settings?.on === false ? [L("ly_ks.st.off"), ""] : down ? [L("ly_ks.st.down", { n: down }), "warn"] : [L("ly_ks.st.allok"), "ok"];
   }
-  if (id === "caps") return aiView && !aiView.unavailable ? [L("ly_ks.st.caps", { u: usd(x.spent.total ?? 0), c: usd(x.caps.total ?? 20) }), (x.spent.total ?? 0) >= (x.caps.total ?? 20) * 0.8 ? "warn" : ""] : ["—", ""];
+  if (id === "caps") return aiView && !aiView.unavailable ? [L("ly_ks.st.caps", { l: usd(Math.max(0, (x.caps.total ?? 20) - (x.spent.total ?? 0))) }), (x.spent.total ?? 0) >= (x.caps.total ?? 20) * 0.8 ? "warn" : ""] : ["—", ""];
   if (id === "studio") return [L("ly_ks.st.studio", { t: tr("d_th." + themePref()), m: tr("mo." + moPref()) }), ""];
   if (id === "brand") return [brandView ? brandView.name || "—" : "…", ""];
   if (id === "chrome") { if (!helperView) return ["…", ""]; const b = helperView.browser || {}; return b.mode !== "extension" ? [L("ly_ks.st.notused"), ""] : b.connected ? [L("ly_ks.st.linked"), "ok"] : [L("ly_ks.st.notlinked"), "warn"]; }
@@ -227,7 +228,7 @@ function everydayCard(x) {
       ${row("refresh", tr("uix.startup"), "", st?.other ? `<span class="meta">${esc(tr("ab.startupother"))}</span>` : st?.supported ? `<label class="switch"><input type="checkbox" data-startup ${st.on ? "checked" : ""}><span>${esc(tr(st.on ? "uix.on" : "uix.off"))}</span></label>` : `<span class="meta">${esc(st?.why || "…")}</span>`)}
       ${engineRow(row)}
       ${row("shield", tr("uix.ai"), esc(tr("uix.aiset", { n: x.ready, m: x.keyCount })), `<a class="btn" href="#/keys/keys" data-kind="open">${esc(tr("uix.change"))}</a>`)}
-      ${row("wave", tr("uix.cap"), aiView && !aiView.unavailable ? esc(tr("uix.capv", { u: usd(x.spent.total ?? 0), c: usd(x.caps.total ?? 20) })) : "—", `<a class="btn" href="#/keys/caps" data-kind="open">${esc(tr("uix.change"))}</a>`)}
+      ${row("wave", tr("uix.cap"), aiView && !aiView.unavailable ? esc(tr("uix.capv", { l: usd(Math.max(0, (x.caps.total ?? 20) - (x.spent.total ?? 0))), c: usd(x.caps.total ?? 20) })) : "—", `<a class="btn" href="#/keys/caps" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("user", tr("nav.accounts"), esc(tr("uix.netsn", { n: (channelsSpec?.channels || []).filter((c) => !c.off).length })), `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("uix.change"))}</a>`)}
     </ul></section>`;
 }
@@ -618,7 +619,7 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const netInfo = (n) => {
     const x = st[n], c = connections[n], next = ahead(n);
     const acct = x.who || c?.account || chanOf(n)?.account || "";
-    const status = x.group === "ready" ? ["ok", tr("am.ready")] : ["warn", tr(x.how === "helper" ? (!viaChrome ? "acc.st.signin" : !chromeOn ? "acc.st.chrome" : x.unknown ? "acc.st.check" : "acc.st.chromesign") : x.how === "studio" ? "acc.st.connect" : "am.step")];
+    const status = x.group === "ready" ? (unseenNet(n) ? ["warn", tr("t43_acc.unseen")] : ["ok", tr("am.ready")]) : ["warn", tr(x.how === "helper" ? (!viaChrome ? "acc.st.signin" : !chromeOn ? "acc.st.chrome" : x.unknown ? "acc.st.check" : "acc.st.chromesign") : x.how === "studio" ? "acc.st.connect" : "am.step")];
     if (c?.error && !c.connected) status[0] = "bad";
     if (x.expiring) status[1] = tr("acc.st.expires", { d: day(c.until) });
     return { n, x, c, next, acct, status, name: NET_NAME[n] || n };
@@ -1016,6 +1017,7 @@ function drawAccounts() {
     const sub = x.who ? `${ico("check", "sm")} ${esc(x.who)}` : esc(named);
     return `<div class="row">${netLogo(n === "youtube" ? "youtube" : n, 28)}<div class="acname"><b>${esc(NET_NAME[n] || n)}</b><div class="meta" title="${esc(x.who || named)}">${sub}</div></div>${pillOf(n, x)}</div>`; };
   const pillOf = (n, x) => {
+    if (x.group === "ready" && unseenNet(n)) return mp("eye", tr("t43_acc.unseen"), "s-topost");  // connected is not the same as seen (TikTok, 33 posts at 0 views)
     if (x.expiring) return mp("clock", tr("acc.st.expires", { d: new Date(connections[n].until).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { month: "short", day: "numeric" }) }), "s-topost");
     return x.group === "ready" ? mp(x.how === "studio" ? "send" : x.how === "helper" ? (viaChrome ? "link" : "globe") : "download", tr({ studio: "acc.st.studio", helper: viaChrome ? "acc.st.mychrome" : "acc.st.helper", hand: "acc.st.hand" }[x.how]), HOW_TONE[x.how])
       : mp("alert", tr(x.how === "helper" ? (!viaChrome ? "acc.st.signin" : !chromeOn ? "acc.st.chrome" : x.unknown ? "acc.st.check" : "acc.st.chromesign") : "acc.st.connect"), "s-topost"); };
@@ -1033,6 +1035,7 @@ function drawAccounts() {
     const off = igr ? `<p class="meta">${ico("info", "sm")} ${tr("igr.via")}</p>` : c?.connected ? `<button type="button" class="acoff" data-accoff="${esc(n)}" data-kind="drop">${ico("x", "sm")}${tr("acc.disconnect")}</button>`  /* BL-067: a real button, not a link */ : x.how === "helper" && !viaChrome ? `<button class="linkish" data-helpsign="${esc(n)}">${tr("acc.help.again")}</button>` : "";
     return `<article class="acard ready" id="acc-${esc(n)}" style="--nc:${CH_STYLE[n]?.bg || CH_STYLE[chOf(n)]?.bg || "var(--accent)"}">${headOf(n, x)}
       <p class="meta acline" title="${esc(line)}">${line}</p>
+      ${unseenNet(n) ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(tr("t43_acc.unseenwhy", { n: unseenNet(n).measured }))} <a href="#/results/where">${esc(tr("rs.stall.why"))}</a></p>` : ""}
       ${igr ? igTrialHtml(c, s) : ""}
       ${storyBad ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("acc.igs.off", { why: esc(igs.error || "") })}</p>${c?.signin?.ready ? `<form class="accform signform" data-signin="facebook"><button class="primary" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.igs.again")}</button></form>` : ""}` : ""}
       ${s.blocker ? `<p class="meta bad">${ico("alert", "sm")} ${esc(s.blocker)}</p>` : ""}

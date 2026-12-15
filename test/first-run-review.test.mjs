@@ -134,7 +134,7 @@ test("BL-139: Settings, More tools and Review fold or tighten on a phone without
   assert.match(phone, /\.nchead \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\); \}/, "Check again sits on the check's title row");
   // More tools: one group per section, every full-mode tool still a card.
   const more = body("renderMore");
-  assert.match(more, /const SECS = \["reels", "posting", "results", "settings"\];/);
+  assert.match(more, /const SECS = \["today", "make", "post", "learn", "settings"\];/);
   assert.match(more, /\.concat\(\[\["", ids\.filter\(\(id\) => !SECS\.includes\(FEATURES\[id\]\.sec\)\)\]\]\)/, "a tool in another section is never dropped");
   assert.match(more, /<ul class="mt-grid">\$\{l\.map\(card\)\.join\(""\)\}<\/ul>/);
   // Review: the queue is one row to swipe; the picture and its clips are smaller; Approve and the rest stay.

@@ -50,8 +50,6 @@
   /* The 90s pop-up tour (POP below): 1999 browser pop-ups, in the page. */
   @font-face { font-family: "VT323"; src: url(/fonts/VT323-Regular.ttf); font-display: swap; }
   @font-face { font-family: "DotGothic16"; src: url(/fonts/DotGothic16-Regular.ttf); font-display: swap; }
-  .donot { background: #e0001b; color: #fff; border: 3px outset #ff7a85; font: 700 15px/1.2 "VT323", "DotGothic16", monospace; letter-spacing: .06em; padding: 8px 14px; display: inline-grid; text-align: center; cursor: pointer; animation: popblink 1.1s steps(1) infinite; }
-  .donot small { font-size: 12px; letter-spacing: 0; font-weight: 400; }
   .popwin { position: fixed; z-index: 400; width: min(340px, calc(100vw - 24px)); background: #c0c0c0; color: #000; border: 2px solid; border-color: #fff #404040 #404040 #fff; box-shadow: 3px 3px 0 #000; font: 18px/1.15 "VT323", "DotGothic16", monospace; }
   .popwin .ptitle { display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 6px; color: #fff; background: linear-gradient(90deg, #000080, #1084d0); font-weight: 700; }
   .popwin .ptitle span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -72,7 +70,7 @@
   .popwarn .popwin { position: static; width: min(420px, calc(100vw - 24px)); }
   @keyframes popblink { 50% { visibility: hidden; } }
   @keyframes popmarquee { to { transform: translateX(-100%); } }
-  html.mo-calm :is(.donot, .popwin.hot .body b, .popwin .news i) { animation: none !important; } html.mo-calm .popwin .news i { padding-left: 0; }
+  html.mo-calm :is(.popwin.hot .body b, .popwin .news i) { animation: none !important; } html.mo-calm .popwin .news i { padding-left: 0; }
   /* Phones, last so they win: Help and the search prompt left the first row (search finds help), so the project's name
      gets their room and wraps at its spaces onto two short lines instead of being cut to three letters. */
   @media (max-width: 480px) {
@@ -131,7 +129,6 @@
     /* 30 Nov 2026: only the footer's buttons share the row; "#wz .w9btn" also stretched the title bar's × into a wide bar. */
     #wz .w9foot .w9btn { min-width: 0; flex: 1; }
   }
-
   /* ===== 16 Nov: one Win95 window for any page (.w9win): silver bevels, navy title bar, a block progress bar (.w9bar).
      The setup wizard (#wz) has its own copy above; these are the page-level ones. ===== */
   .w9win { background: #c0c0c0; color: #000; border: 2px solid; border-color: #fff #404040 #404040 #fff; box-shadow: 1px 1px 0 #000; min-width: 0; }
@@ -143,40 +140,7 @@
   .w9bar { display: block; height: 18px; background: #fff; border: 2px solid; border-color: #404040 #fff #fff #404040; padding: 2px; min-width: 0; }
   .w9bar.sm { height: 14px; padding: 1px; }
   .w9bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #000080 0 8px, transparent 8px 10px); }
-  /* The Studio Monitor beside "Waiting for you" on Reels. */
-  .lead.monlead { grid-template-columns: minmax(0, 1fr) minmax(380px, 1.25fr); }
-  .lead.monlead > .sysmon:only-child { grid-column: 1 / -1; }
-  .sysmon .monbody { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; padding: 8px; }
-  .sysmon fieldset { margin: 0; padding: 4px 8px 8px; border: 2px groove #fff; min-width: 0; background: #c0c0c0; }
-  .sysmon legend { padding: 0 4px; font: 700 13px/1.2 var(--ui); } .sysmon legend span { font-weight: 400; color: #404040; }
-  .sysmon .monl { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 13px; }
-  .sysmon .monl li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(48px, 1fr) auto; gap: 8px; align-items: center; }
-  .sysmon .monl li.idle { display: block; color: #404040; }
-  .sysmon .monl b { font-variant-numeric: tabular-nums; text-align: right; min-width: 3ch; }
-  .sysmon .monl .linkbtn { color: #000080; text-align: left; padding: 0; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
-  .sysmon .clamp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 4px; }
-  .sysmon .monfoot { display: flex; gap: 2px; padding: 0 4px 4px; font-size: 12px; }
-  .sysmon .monfoot span { flex: 1; padding: 2px 6px; border: 1px solid; border-color: #808080 #fff #fff #808080; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }  /* the 90s status-bar panes */
-  @media (max-width: 1100px) { .lead.monlead { grid-template-columns: 1fr; } }
-  /* The 7-day grid inside the Monitor: sunken white cells, a network's colour where it posts that day. */
-  .sysmon .monl li.np { grid-template-columns: minmax(0, 1fr); }
-  .sysmon .monl li.slot { grid-template-columns: auto 1fr; padding: 1px 4px; background: #000080; color: #fff; font-size: 12px; }
-  .sysmon .monl li.slot span { text-align: right; } .sysmon .monl li.slot b { text-align: left; }
-  .sysmon .monwk { grid-column: 1 / -1; }
-  .sysmon .monwk legend a { font-weight: 400; color: #000080; margin-left: 6px; }
-  .sysmon .wkgrid { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; font-size: 12px; }
-  .sysmon .wkgrid th { font-weight: 700; padding: 1px 4px; white-space: nowrap; }
-  .sysmon .wkgrid thead th { text-align: center; font-variant-numeric: tabular-nums; }
-  .sysmon .wkgrid thead th span { font-weight: 400; margin-right: 3px; }
-  .sysmon .wkgrid thead th.today { background: #000080; color: #fff; }
-  .sysmon .wkgrid thead th:first-child, .sysmon .wkgrid tbody th, .sysmon .wkgrid tfoot th { width: 150px; text-align: left; }
-  .sysmon .wkgrid tbody th { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
-  .sysmon .wkgrid tbody th > * { vertical-align: middle; } .sysmon .wkgrid tbody th span { margin-left: 4px; }
-  .sysmon .wkgrid td { height: 18px; background: #fff; border: 1px solid; border-color: #808080 #fff #fff #808080; text-align: center; font: 700 11px/1 var(--ui); color: #fff; }
-  .sysmon .wkgrid td.on { background: var(--nc); cursor: help; }
-  .sysmon .wkgrid tfoot td { background: none; border: 0; color: #000; font-variant-numeric: tabular-nums; }
-  .sysmon .monwk .idle { margin: 0; color: #404040; font-size: 13px; }
-
+  .lead.revlead { grid-template-columns: minmax(0, 1fr); }
   /* ===== 16 Nov, second retro pass: the whole app speaks one 1997 dialect. Messages are Windows 98 message boxes,
      "Loading…" is a Please-wait window with a running block bar, About is an About box, and the work board on
      Being made is a Task Manager. All the same silver bevel, navy title bar and VT323 title type. ===== */
@@ -220,7 +184,6 @@
   .bj-bar { height: 12px; background: #fff; border: 1px solid; border-color: #808080 #fff #fff #808080; padding: 1px; }
   .bj-bar i { transform: none; background: repeating-linear-gradient(90deg, #000080 0 6px, transparent 6px 8px); transition: width .4s steps(6); }
   html.mo-calm .w9bar.run i { animation: none; width: 100%; opacity: .45; } html.mo-calm .w9hour { animation: none; }
-
   /* ===== Results: the flow, the bars and the table each take the full width (17 Nov: no second column). ===== */
   /* Per-network comparison under the bars: a sunken 90s list view. */
   .rntable { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 13px; background: var(--panel); border: 2px solid; border-color: #808080 #fff #fff #808080; }
@@ -538,7 +501,7 @@
   .rjourney.in .rj-steps li i { animation: moPop 260ms var(--ease-enter) backwards; animation-delay: calc(var(--s, 0) * 140ms + 60ms); }
   .rj-steps li.now i::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--pop); pointer-events: none; --ping: 1.5;
     opacity: var(--mo-po, 0); transform: scale(calc(1 + (var(--ping) - 1) * var(--mo-pp, 0))); }
-  /* The motion switch (Settings › Keys & AI › This studio) and the one-time note above the first graphic under Auto. */
+  /* The motion switch (Settings › General & AI › This studio) and the one-time note above the first graphic under Auto. */
   .mohint { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 7px 10px 7px 12px; border: 1px solid var(--ink); border-left: 4px solid var(--pop); background: var(--panel); font-size: 13.5px; line-height: 1.35; }
   .mohint > span { flex: 1 1 280px; min-width: 0; } .mohint .linkbtn { font-weight: 700; text-decoration: underline; }
   .mohint > a.meta { white-space: nowrap; } .mohint .icon { margin-left: auto; }
@@ -607,8 +570,7 @@
   .lnkey .k.s-booked { background: var(--ink); } .lnkey .k.s-studio { background: repeating-linear-gradient(45deg, var(--ink) 0 1.5px, #fff 1.5px 5px); }
   .lnkey .k.s-hand { border: 2px solid #c99a1f; } .lnkey .k.s-bad { background: var(--bad); border-color: var(--bad); }
   .lnkey .k.s-out { background: color-mix(in srgb, var(--moss) 40%, #fff); border-color: var(--moss); } .lnkey .k.s-gap { border-style: dashed; border-color: var(--mute); }
-  .monwk .lnkey { font-size: 11.5px; gap: 2px 10px; margin-top: 6px; }
-  /* Posting › Week: the lanes, and the tray of approved reels beside them. */
+  /* Post › Schedule: the lanes, and the tray of approved reels beside them. */
   .lnwrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 6px 0 18px; align-items: start; }
   .lnwrap.withtray { grid-template-columns: minmax(0, 1fr) 232px; }
   .lnmain { min-width: 0; }
@@ -637,63 +599,24 @@
     .lanes.cells .ln-days li { padding: 4px 3px; } .lanes.cells .ln-hol, .lanes.cells .ln-n { display: none; }
   }
   /* Reels › Today (batch A): the runway in one line, then four cards with black title bars, like the tray and the lanes. */
-  .td-runway { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin: 2px 0 14px; padding: 9px 12px; border: 1px solid var(--ink); border-left: 5px solid var(--larch, #8a6d1f); background: var(--panel); color: var(--text); text-decoration: none; font-size: 14px; }
-  .td-runway:hover { background: var(--panel2); }
-  .tdy-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; align-items: start; } .td-col { display: grid; gap: 14px; align-content: start; min-width: 0; }
-  .td-card { min-width: 0; border: 1px solid var(--ink); background: var(--panel); }
-  .tdy-grid.in .td-card { animation: moRise var(--motion-enter) var(--ease-enter) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
-  .td-card h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 12px; background: var(--ink); color: var(--pop); font: 700 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
-  .td-card h3 > span:first-of-type { flex: 1 1 auto; min-width: 0; }
-  .td-card h3 .td-n { min-width: 22px; padding: 1px 6px; background: var(--pop); color: var(--ink); text-align: center; }
-  .td-card h3 a, .td-card h3 .meta { color: #e9e6da; font: 400 12px/1.3 var(--ui); text-transform: none; letter-spacing: 0; white-space: nowrap; }
-  .td-empty { margin: 0; padding: 14px 12px; color: var(--mute); }
-  .td-list { list-style: none; margin: 0; padding: 0; }
-  .td-row { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 52px auto 110px auto 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 7px 12px; border-top: 1px solid var(--line); cursor: pointer; }
-  .td-list li:first-child .td-row { border-top: 0; }
-  .td-row:hover { background: var(--panel2); } .td-row:focus-visible { box-shadow: inset var(--focus); }
-  .td-time { font: 700 14px/1 var(--mono); }
-  .td-net { font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .td-th { width: 30px; aspect-ratio: 9 / 16; background: #262626 center / cover no-repeat; border: 1px solid var(--ink); }
-  .td-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+ .td-col { display: grid; gap: 14px; align-content: start; min-width: 0; }
   .td-st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mute); white-space: nowrap; }
-  .td-st .k, .td-row .k { display: inline-block; width: 16px; height: 10px; border: 1.5px solid var(--ink); background: #fff; }
+  .td-st .k { display: inline-block; width: 16px; height: 10px; border: 1.5px solid var(--ink); background: #fff; }
   .td-st .k.s-booked { background: var(--ink); } .td-st .k.s-studio { background: repeating-linear-gradient(45deg, var(--ink) 0 1.5px, #fff 1.5px 5px); }
   .td-st .k.s-hand { border: 2px solid #c99a1f; } .td-st .k.s-bad { background: var(--bad); border-color: var(--bad); } .td-st .k.s-out { background: color-mix(in srgb, var(--moss) 40%, #fff); border-color: var(--moss); }
-  .td-row.s-out .td-time, .td-row.s-out .td-name { color: var(--mute); } .td-row.s-bad { background: #fff1f2; }
-  .td-big { display: flex; align-items: baseline; gap: 8px; padding: 12px 12px 6px; color: var(--text); text-decoration: none; }
-  .td-big b { font: 700 32px/1 var(--mono); } .td-big span { font-size: 13.5px; color: var(--mute); }
-  a.td-big:hover b { text-decoration: underline; }
-  .td-thumbs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 4px 12px 12px; }
-  .td-thumbs a { aspect-ratio: 9 / 16; background: #262626 center / cover no-repeat; border: 1px solid var(--ink); transition: transform .12s ease-out; }
-  .td-thumbs a:hover { transform: translateY(-2px); }
-  .td-more { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border-top: 1px solid var(--line); cursor: pointer; font-size: 13.5px; }
-  .td-more:hover { background: var(--panel2); } .td-more:focus-visible { box-shadow: inset var(--focus); }
-  .td-more .wn-dot.red { background: var(--bad); } .td-more .wn-dot.amber { background: #d79b16; border-radius: 2px; transform: rotate(45deg); } .td-more .wn-dot.todo { background: transparent; border: 2px solid var(--ink); }
   .td-night { list-style: none; margin: 0; padding: 0; }
   .td-night a { display: flex; align-items: baseline; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 13.5px; line-height: 1.4; }
   .td-night li:first-child a { border-top: 0; } .td-night a:hover { background: var(--panel2); }
   .td-night b { flex: none; min-width: 26px; font: 700 16px/1 var(--mono); }
   .td-night li.bad a { background: #fff1f2; } .td-night li.bad b { color: var(--bad); }
-  .td-views { display: grid; gap: 6px; padding-bottom: 12px; color: var(--text); text-decoration: none; }
-  .td-views:hover .td-big b { text-decoration: underline; }
   .td-delta { padding: 0 12px; font: 600 13px/1.3 var(--mono); color: var(--mute); } .td-delta.up { color: var(--moss2); } .td-delta.down { color: var(--bad); }
-  .td-spark { display: block; margin: 4px 12px 0; width: calc(100% - 24px); height: 44px; } .td-spark .sp-d { display: none; }
   .spark .sp-l, .spark .sp-d { vector-effect: non-scaling-stroke; } .spark .sp-l { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; } .spark .sp-a { fill: color-mix(in srgb, var(--pop) 45%, transparent); } .spark .sp-d { fill: var(--ink); }
-  .td-nets { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 2px 12px 0; font: 12.5px/1.4 var(--mono); }
-  .td-nets span { display: inline-flex; align-items: center; gap: 5px; }
-  @media (max-width: 1100px) { .tdy-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-  @media (max-width: 760px) {
-    .tdy-grid { grid-template-columns: minmax(0, 1fr); }
-    .td-row { grid-template-columns: 46px auto auto 30px minmax(0, 1fr); } .td-net { display: none; } .td-st { grid-column: 2 / -1; }
-  }
   /* Phones (batch A overflow check at 390): a reel group's header wraps instead of running off the page, and a calendar
      day keeps its thumbnails but drops the time-and-headline line that did not fit its column. */
   @media (max-width: 640px) {
     .rg-head { flex-wrap: wrap; row-gap: 4px; } .rg-head .rg-rule { display: none; } .rg-head .rg-mix { white-space: nowrap; }
     .cday { min-width: 0; overflow: hidden; } .cday .cline { display: none; }
   }
-  /* Studio Monitor: its block bars fill in blocks, once per visit. */
-  .sysmon.in .w9bar:not(.run) i { animation: moBlocks 560ms steps(8, end) backwards; }
   /* ===== Batch B (17 Nov): Results › expected against actual, views by week, best time to post; Footage › runway and
      where it was filmed; YouTube's views bars. One svg per chart, the house tokens; entrances once per visit (.mo-gfx.in,
      held by .mo-off off screen), hover or focus lifts one row, cell or dot while the rest dim. html.mo-calm: end states. */
@@ -795,28 +718,19 @@
   #fhShoot.flash { animation: moFlash 700ms ease-out 2; box-shadow: 0 0 0 3px var(--pop); }
   /* Where it was filmed */
   .pl-head { display: flex; align-items: center; gap: 10px; } .pl-zoom { margin: 0; }
-  .pl-svg { display: block; width: 100%; max-height: 380px; height: auto; margin-top: 6px; font: 11px var(--mono); }
-  .pl-bg { fill: color-mix(in srgb, var(--meadow) 7%, var(--panel)); } .pl-grid { stroke: color-mix(in srgb, var(--edge) 28%, transparent); stroke-width: 1; fill: none; }
-  .pl-fence { fill: color-mix(in srgb, var(--meadow) 9%, transparent); stroke: var(--moss2); stroke-width: 1.6; stroke-dasharray: .012 .008; }
-  .pl-fl { fill: var(--moss2); text-anchor: middle; font-weight: 700; }
-  .pl-dot, .pl-away { cursor: pointer; outline: none; }
-  .pl-dot, .pl-away { transform-box: fill-box; transform-origin: center; transition: transform var(--motion-fast, .12s) ease-out, opacity var(--motion-base, .2s); }
+  .pl-dot { cursor: pointer; outline: none; }
+  .pl-dot { transform-box: fill-box; transform-origin: center; transition: transform var(--motion-fast, .12s) ease-out, opacity var(--motion-base, .2s); }
   .pl-used { fill: color-mix(in srgb, var(--edge) 55%, var(--bg)); stroke: var(--ink); stroke-width: 1; }
   .pl-unused { fill: none; stroke: var(--meadow); transform-box: fill-box; transform-origin: center; transform: rotate(-90deg); }  /* the wedge starts at 12 o'clock */
   .pl-ring { fill: none; stroke: transparent; stroke-width: 2.5; }
   .pl-dot:hover, .pl-dot:focus-visible { transform: scale(1.18); }
   .pl-dot:is(:hover, :focus-visible) .pl-ring { stroke: var(--ink); }
-  .pl-dot.on .pl-ring, .pl-away.on .pl-arrow { stroke: var(--pop); stroke-width: 4; }
-  .pl-svg:has(:is(.pl-dot, .pl-away):is(:hover, :focus-visible)) :is(.pl-dot, .pl-away):not(:hover):not(:focus-visible) { opacity: .45; }
-  .pl-arrow { fill: var(--meadow); stroke: var(--ink); stroke-width: 1; } .pl-at { fill: var(--ink); font-weight: 700; }
-  .pl-away:hover .pl-at, .pl-away:focus-visible .pl-at { text-decoration: underline; }
-  .pl-home path { fill: var(--ink); stroke: var(--panel); stroke-width: 1.5; } .pl-home text, .pl-at, .pl-fl { paint-order: stroke; stroke: var(--panel); stroke-width: 3.5px; stroke-linejoin: round; } .pl-home text { fill: var(--ink); font-weight: 700; }
+  .pl-dot.on .pl-ring { stroke: var(--pop); stroke-width: 4; }
+  .pl-home path { fill: var(--ink); stroke: var(--panel); stroke-width: 1.5; } .pl-home text { paint-order: stroke; stroke: var(--panel); stroke-width: 3.5px; stroke-linejoin: round; } .pl-home text { fill: var(--ink); font-weight: 700; }
   .pl-scale path { fill: none; stroke: var(--ink); stroke-width: 1.5; } .pl-scale text { fill: var(--ink); text-anchor: middle; }
-  .pl-north path { fill: var(--ink); } .pl-north text { fill: var(--ink); text-anchor: middle; font-weight: 700; }
   .px-key .k-unused { width: 11px; height: 11px; border-radius: 50%; background: var(--meadow); box-shadow: 0 0 0 1px var(--ink); }
   .px-key .k-used { width: 11px; height: 11px; border-radius: 50%; background: color-mix(in srgb, var(--edge) 55%, var(--bg)); box-shadow: 0 0 0 1px var(--ink); }
-  .pl.in .pl-fence { animation: moDraw 900ms var(--ease-enter) backwards; }
-  .pl.in :is(.pl-dot, .pl-away) { animation: moPop 420ms var(--ease-enter) backwards; animation-delay: calc(500ms + min(var(--i, 0), 30) * 30ms); transform-box: fill-box; transform-origin: center; }
+  .pl.in .pl-dot { animation: moPop 420ms var(--ease-enter) backwards; animation-delay: calc(500ms + min(var(--i, 0), 30) * 30ms); transform-box: fill-box; transform-origin: center; }
   .mp.placechip { background: var(--pop); color: var(--pop-ink); border-color: var(--ink); }
   /* Where it was filmed, on a real map (24 Nov): OpenStreetMap squares through /api/tiles under an SVG of the groups */
   .geo-view { position: relative; overflow: hidden; max-width: 100%; margin-top: 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--meadow) 7%, var(--panel)); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -999,13 +913,11 @@
   .cm-budget { margin-left: auto; }
   .cm-bar { display: block; width: 100%; height: 14px; overflow: visible; }
   .cm-track { fill: var(--panel2); stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-  .cm-pace { stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
   .cmeter.over .cm-track { fill: color-mix(in srgb, var(--bad) 22%, var(--panel2)); }
   .cm-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; }
   .cm-key li { display: inline-flex; align-items: center; gap: 5px; } .cm-key i { width: 10px; height: 10px; flex: none; } .cm-key b { font: 700 12.5px var(--mono); }
   .cm-foot { margin: 2px 0 0; line-height: 1.6; } .cm-foot b { font-family: var(--mono); color: var(--text); }
-  .cm-tick { display: inline-block; width: 2px; height: 11px; background: var(--ink); vertical-align: -1px; }
-  /* Settings › AI blocks. */
+  /* Settings › General & AI › AI blocks. */
   .ab-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); gap: 12px 28px; align-items: start; margin: 0 0 10px; }
   .ab-head > p { margin: 0; }
   .ab-list { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -1025,24 +937,7 @@
   .ab-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 9px; height: 9px; background: var(--edge); transition: transform var(--motion-fast, .12s) var(--ease-standard, ease-out); }
   .ab-sw.on i { background: var(--meadow); } .ab-sw.on i::after { transform: translateX(14px); background: #000; }
   /* Reels › Today: the first week. */
-  .fw { margin: 0 0 14px; padding: 12px 14px 14px; background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--meadow); }
-  .fw-head { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(120px, 280px) auto; gap: 12px 14px; align-items: center; }
-  .fw-head h3 { margin: 0; font: 700 18px/1.3 var(--title); } .fw-head .meta { display: block; }
-  .fw-ring { position: relative; width: 42px; height: 42px; display: grid; place-items: center; flex: none; border-radius: 50% !important; background: conic-gradient(var(--meadow) calc(var(--p) * 1%), var(--panel3) 0); font: 700 15px var(--mono); }
-  .fw-ring::before { content: ""; position: absolute; inset: 5px; border-radius: 50% !important; background: var(--panel); } .fw-ring > * { position: relative; }
-  .fw-bar { height: 8px; background: var(--panel3); overflow: hidden; } .fw-bar i { display: block; height: 100%; background: var(--meadow); transform-origin: left; transition: transform .4s var(--ease-enter, ease-out); }
-  .fw-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-  .fw-steps a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; height: 100%; min-height: 44px; padding: 9px 9px 9px 10px; color: var(--text); text-decoration: none; background: var(--bg); border: 1px solid var(--line);
-    transition: transform var(--motion-fast, .12s) var(--ease-standard, ease-out), border-color var(--motion-fast, .12s); }
-  .fw-steps a:hover { border-color: var(--ink); transform: translateY(-1px); }
-  .fw-tick { width: 22px; height: 22px; display: grid; place-items: center; font: 700 12px var(--mono); border: 1.5px solid var(--ink); }
-  .fw-steps li.ok .fw-tick { background: var(--meadow); color: #000; border-color: var(--meadow); }
-  .fw-steps li.ok .fw-txt b { color: var(--mute); }
-  .fw-steps li.next a { border: 2px solid var(--ink); padding: 8px 8px 8px 9px; }
-  .fw-steps li.next .fw-tick { background: var(--pop); color: var(--pop-ink); }
-  .fw-steps li.opt:not(.ok) a { border-style: dashed; }
-  .fw-txt { display: grid; min-width: 0; } .fw-txt b { font-size: 13px; line-height: 1.3; } .fw-txt .meta { font-size: 12px; line-height: 1.4; }
-  /* ---- Stop bookings (Posting › Stop bookings…, 29 Nov 2026): a dialog with the dry run grouped by how, the confirm, progress and the by-hand checklist. Classes stp-*. ---- */
+  /* ---- Stop bookings (Post › Schedule › Stop bookings…, 29 Nov 2026): a dialog with the dry run grouped by how, the confirm, progress and the by-hand checklist. Classes stp-*. ---- */
   .lb-card.planner.stp { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
   .stp-groups { display: grid; gap: 6px; margin: 8px 0; }
   .stp-g { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }

@@ -165,7 +165,7 @@ export function todayIn(timeZone, now = Date.now()) {
 /** The bookings to make: planWeek over every chosen network from today, `aheadDays` long, each network capped at
     its own limit (TikTok at `tiktokAheadDays`, a day inside its 10 so a slow upload never lands past it).
     YouTube takes at most `youtubeLeft` new uploads (its daily upload allowance, shared with the automatic swap).
-    stalled: networks Results › Reach marks stalled (every measured post at 0 views, days out: perf.reach), not booked
+    stalled: networks Learn › Reach marks stalled (every measured post at 0 views, days out: perf.reach), not booked
     at all (BL-055: TikTok showed nobody anything and kept being booked). unearned: perf.reach's `unearned` rows
     ({network, posts, perPost, metric, days}): ten posts in a month that reached almost no one, paused the same way. themeDays: the theme rule for every network.
     slots: each network's hours (postSlots); a booking at a test hour carries test: "hour", usual and why. perWeek: posts a
@@ -187,9 +187,9 @@ export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZo
   let yt = 0;
   // Said the same way as Needs you (server/problems.mjs reachProblems): one rule, one sentence, so the page shows why.
   const plan = [], skipped = [...networks.filter((n) => n in limits && quiet.has(n)).map((n) => earn[n] ? ({ day: start, network: n, unearned: true,
-    why: `${NET_NAMES[n] || n} paused: ${earn[n].posts} posts in ${earn[n].days} days reached about ${earn[n].perPost} ${earn[n].metric} each (Results › Reach); the studio tries it again when fewer than 10 of its posts are in the last ${earn[n].days} days` })
+    why: `${NET_NAMES[n] || n} paused: ${earn[n].posts} posts in ${earn[n].days} days reached about ${earn[n].perPost} ${earn[n].metric} each (Learn › Reach); the studio tries it again when fewer than 10 of its posts are in the last ${earn[n].days} days` })
     : ({ day: start, network: n, stalled: true,
-    why: `${NET_NAMES[n] || n} paused until a post is seen: every post measured on the account in use now is at 0 views (Results › Reach: stalled); the studio books it again when one is seen` })),
+    why: `${NET_NAMES[n] || n} paused until a post is seen: every post measured on the account in use now is at 0 views (Learn › Reach: stalled); the studio books it again when one is seen` })),
   ...[...fresh].filter((n) => (perDay[n] ?? 1) > 1).map((n) => ({ day: start, network: n, unseen: true,
     why: `${NET_NAMES[n] || n}: one post a day until a post there is seen (every measured post on the account in use now has nothing yet)` })),
   ...r.skipped.filter((s) => s.why !== "already past" && s.why !== "already has a post that day")];

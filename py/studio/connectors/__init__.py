@@ -17,9 +17,3 @@ from studio.connectors import bluesky, facebook, instagram_reel, instagram_story
 # "instagram" is the Instagram Reels channel (shared/channels.json); Stories are their own network.
 REGISTRY: dict[str, ModuleType] = {"bluesky": bluesky, "facebook": facebook, "instagram-story": instagram_story, "instagram": instagram_reel}
 
-
-def get(net: str) -> ModuleType:
-    try:
-        return REGISTRY[net]
-    except KeyError:
-        raise ValueError(f"the studio cannot post to {net!r} by itself; known: {', '.join(REGISTRY)}") from None

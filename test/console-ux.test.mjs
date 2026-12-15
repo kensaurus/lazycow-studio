@@ -50,15 +50,17 @@ test("the stage filter: approved means approved and not booked; to review means 
   assert.ok([a, w, s].every((r) => vx.cxKeep(r, "all")));
 });
 
-test("Reels has one navigation: the type row and the stage row, and no page tab says a type twice", () => {
-  assert.match(body("subTabs"), /sec\[0\] === "reels" \? \(CX_VIEWS\.includes\(page\) \? cxNav\(\) : ""\)/);
+test("Reels has one navigation under its tabs: the type row and the stage row", () => {
+  assert.match(body("subTabs"), /if \(CX_VIEWS\.includes\(page\) && head\) head\.insertAdjacentHTML\("afterend", cxNav\(\)\);/);
   const nav = body("cxNav");
   assert.match(nav, /VX_TYPES\.map/, "every type once");
   assert.match(nav, /CX_STAGES\.map\(stage\)/, "every stage once");
-  assert.match(script, /var CX_STAGES = \[\["all", "st\.all"\], \["today", "nav\.today", "#\/today"\], \["making", "nav\.making", "#\/making"\], \["review", "sub\.review", "#\/review"\],\s*\["ready", "cx\.ready"\], \["scheduled", "st\.scheduled"\], \["posted", "st\.posted"\]\];/);
-  // Explainer scripts, long videos and photo posts open from the type they belong to; Words beside them.
-  assert.match(nav, /explainer: \["#\/explainer", "type", "cx\.scripts"\], vlog: \["#\/videos", "play", "cx\.vlogs"\], photo: \["#\/photos", "image", "cx\.photos"\]/);
-  assert.match(nav, /href="#\/words"/);
+  assert.match(script, /var CX_STAGES = \[\["all", "st\.all"\], \["making", "nav\.making", "#\/making"\], \["review", "sub\.review", "#\/review"\],\s*\["ready", "cx\.ready"\], \["scheduled", "st\.scheduled"\], \["posted", "st\.posted"\]\];/);
+  // Explainers, long videos, photo posts and Words are tabs of Make (15 Dec 2026), so the rows hold no links to them.
+  assert.doesNotMatch(nav, /href="#\/(words|explainer|videos|photos)"/);
+  const SECTIONS = new Function(`${script.match(/const PAGES = \{[\s\S]*?\};/)[0]}\n${script.match(/const FEATURES = \{[\s\S]*?\n\};/)[0]}\n${script.match(/const SECTIONS = [^\n]+/)[0]}\nreturn SECTIONS;`)();
+  const make = SECTIONS.find(([s]) => s === "make")[1];
+  for (const pg of ["footage", "reels", "words", "explainer", "videos", "photos", "product"]) assert.ok(make.includes(pg), `${pg} is a tab of Make`);
   const reels = body("renderReels");
   assert.doesNotMatch(reels, /segBar\(|vxTypeBar\(/, "no third row of states, no second row of types");
   assert.match(reels, /cxKeep\(r, homeFilter\)/);
@@ -77,10 +79,7 @@ test("a card leaves the cover whole: type, score and length sit under the pictur
   assert.equal(vx.vxTitle({ title: "#Shorts", slug: "cafe-a" }), "cafe-a");
 });
 
-test("the Monitor, the week and Posting say each post's type", () => {
-  assert.match(body("monitorHtml"), /const ty = postType\(p\);/);
-  assert.match(body("monitorHtml"), /vxTag\(ty, true\)/);
-  assert.match(body("weekGridHtml"), /vxTypeCounts\(ahead\)/);
+test("Posting's week and list say each post's type", () => {
   assert.match(body("laneData"), /type: postType\(p\)/);
   assert.match(body("laneData"), /\(kind === "all" \|\| postType\(p\) === kind\)/);
   assert.match(body("lnDayHead"), /vxTypeLine\(mine\)/);
@@ -90,13 +89,14 @@ test("the Monitor, the week and Posting say each post's type", () => {
   assert.match(body("postLine"), /vxTag\(postType\(p\)\)/);
 });
 
-test("Results by type: each row from the server, honest when a type has nothing, the best kept named only with two", () => {
+test("Results by type: each row from the server, honest when a type has nothing, the best kept named only with ten Shorts each in two", () => {
   const rows = vx.btRows([{ type: "reel", posted: 12, posts: 40, youtube: { n: 10, views: 700, engaged: 80, kept: 12.5 }, instagram: { n: 8, plays: 40 } },
     { type: "explainer", posted: 2, posts: 3, youtube: { n: 1, views: 300, engaged: 90, kept: 30 }, instagram: { n: 0 } },
     { type: "walk", posted: 0, posts: 0, youtube: { n: 0 }, instagram: { n: 0 } }]);
   assert.deepEqual(rows[2], { type: "walk", posted: 0, posts: 0, eng: null, views: null, ytN: 0, kept: null, plays: null, igN: 0 });
   assert.equal(rows[1].plays, null, "no Instagram reading: no number");
-  assert.equal(vx.btBest(rows), "explainer");
+  assert.equal(vx.btBest(rows), null, "one explainer is not the kind people keep watching");
+  assert.equal(vx.btBest([rows[0], { ...rows[1], ytN: 12 }]), "explainer");
   assert.equal(vx.btBest(rows.slice(0, 1)), null);
   assert.match(body("rbOverviewHtml"), /\$\{resInsightsHtml\(\)\}\$\{btHtml\(\)\}/);
   assert.match(body("btHtml"), /tr\("bty\.none"\)/);

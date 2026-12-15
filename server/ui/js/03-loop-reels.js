@@ -1,6 +1,6 @@
 /* ---------- Track A (24 Nov): the loop, Plan → Do → Check → Act, and back to Plan ----------
    The owner, 24 Nov: automate "footage collect to generation to posting and analyzing and optimizing — a PDCA cycle, so
-   we know what went good and what didn't and feed it to the loop". One strip on Reels › Today: each stage a tile with its
+   we know what went good and what didn't and feed it to the loop". One strip on Today: each stage a tile with its
    live numbers and one next step, and one line saying what runs by itself (or what is off). Its switches live in
    Settings › Workflow › Runs by itself: making reels (lpaFoldHtml); Make reels has the per-batch "Use what worked" box.
    Data: GET /api/loop (drafts by itself, learn settings), /api/autopost (Plan posts), /api/perf/summary (measured posts,
@@ -18,7 +18,7 @@ function lpaLoad(force) {
     tableView === null ? got("/api/perf/table?days=90", (v) => { if (!tableView) tableView = v; }) : null,
     LPA.words ? null : got("/api/words", (v) => { LPA.words = v; }),
     autoView === null && !autoLoading ? got("/api/autopost", (v) => { if (!autoView) autoView = v; }) : null,
-  ]).finally(() => { LPA.busy = false; if (["today", "reels", "workflow", "home"].includes(page) && atHome()) renderHome(true); });
+  ]).finally(() => { LPA.busy = false; if (["reels", "workflow", "home"].includes(page) && atHome()) renderHome(true); });
 }
 const lpaNeed = () => perfView?.needed || 15;
 const lpaMeasured = () => (typeof perfView?.measured === "number" ? perfView.measured : null);
@@ -67,7 +67,7 @@ function lpaUseHtml() {
   const m = lpaMeasured(), need = lpaNeed(), ready = m != null && m >= need, on = !!lpaLearnedNow();
   if (m == null) return "";
   return `<div class="lpa-use"><label class="${ready ? "" : "dis"}" title="${esc(tr("lpa_a.use.tip"))}"><input type="checkbox" id="lpaUse" ${on ? "checked" : ""} ${ready ? "" : "disabled"}> ${esc(tr("lpa_a.use"))}</label>
-    <span class="meta">${esc(ready ? tr("lpa_a.use.n", { m, x: lpaExplore() }) : tr("lpa_a.use.wait", { need, m }))}${lpaDefaultHtml()}</span></div>`;
+    <span class="meta">${esc(ready ? tr(learnProven() ? "lpa_a.use.n" : "t43_use.none", { m, x: lpaExplore() }) : tr("lpa_a.use.wait", { need, m }))}${lpaDefaultHtml()}</span></div>`;
 }
 function lpaDefaultHtml() {
   if (ftShown("workflow")) return ` · <a href="#/workflow" data-lpafold="1">${esc(tr("lpa_a.use.how"))}</a>`;
@@ -95,9 +95,9 @@ function lpaStripHtml() {
   const dr = LPA.loop.drafts || {}, ln = LPA.loop.learn || {}, plan = autoView?.settings?.plan;
   const m = lpaMeasured(), need = lpaNeed(), x = lpaExplore();
   // The one line: what runs by itself, or what is off.
-  const make = dr.perDayNow > 0 ? tr("lpa_a.make.on", { n: dr.perDayNow }) : tr("lpa_a.make.off");
+  const make = dr.perDayNow > 0 ? tr("lpa_a.make.on", { n: dr.perDayNow, last: dr.last ? tr("t43_last", { n: dr.lastN || 0, d: postDayLabel(dayOf(dr.last)) }) : tr("t43_lastnone") }) : tr("lpa_a.make.off");
   const book = plan ? (plan.on ? tr("lpa_a.book.on", { h: `${String(plan.hour ?? 9).padStart(2, "0")}:00` }) : tr("lpa_a.book.off")) : tr("lpa_a.book.on", { h: "09:00" });
-  const learn = ln.steer === false ? tr("lpa_a.learn.off") : m != null && m < need ? tr("lpa_a.learn.wait", { need, m }) : tr("lpa_a.learn.on", { m: m ?? "…", x });
+  const learn = ln.steer === false ? tr("lpa_a.learn.off") : m != null && m < need ? tr("lpa_a.learn.wait", { need, m }) : tr(learnProven() ? "lpa_a.learn.on" : "t43_learn.none", { m: m ?? "…", x, n: learnProven() });
   const offs = [dr.perDayNow > 0, !plan || plan.on, ln.steer !== false].filter((b) => !b).length;
   // Plan: themes with fresh footage, the runway, what to film.
   const keys = Object.keys(themes || {}), ready = keys.filter((k) => footageOf(k)?.left !== 0).length, thin = keys.length - ready, h = foot.h || {};
@@ -120,8 +120,7 @@ function lpaStripHtml() {
       ${ftShown("workflow") ? `<a href="#/workflow" data-lpafold="1">${ico("shield", "sm")} ${esc(tr("lpa_a.settings"))} ›</a>` : ""}</div>
     <ol class="lpa-row">
       ${stage("plan", "plan", themes ? bigN(`${ready}`, tr("lpa_a.p.big", { of: keys.length })) : `<div class="skel skel-line"></div>`, [
-        h.reelsLeft != null ? `<a href="#/footage">${esc(h.more ? tr("lpa_a.p.runway", { n: h.reelsLeft, a: h.more.low, b: h.more.high }) : tr("mk.est.runway", { n: h.reelsLeft }))}</a>` : "",
-        h.fresh != null ? esc(tr("lpa_a.p.clips", { n: num(h.fresh) })) : "",
+        footLeftHtml(),
         thin ? `<button type="button" class="linkbtn" data-goto="footage">${esc(tr("lpa_a.p.thin", { n: thin }))}</button>` : esc(tr("lpa_a.p.nothin"))],
         `<button type="button" class="primary lpa-go" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("lpa_a.p.go"))}</button>`)}
       ${stage("do", "do", bigN(review, tr("lpa_a.d.big")), [
@@ -135,7 +134,7 @@ function lpaStripHtml() {
         m != null ? esc(tr("lpa_a.c.measured", { n: m })) : "",
         best && tot ? esc(tr("lpa_a.c.best", { net: NET_NAME[chOf(best.network)] || NET_NAME[best.network] || best.network, p: Math.round(100 * best.views / tot) })) : ""],
         `<a class="btn lpa-go" href="#/results" data-kind="open">${ico("wave", "sm")}${esc(tr("lpa_a.c.go"))}</a>`)}
-      ${stage("act", "act", `<p class="lpa-big"><span class="lpa-tag ${ln.steer === false ? "off" : m != null && m < need ? "off" : "on"}">${esc(ln.steer === false ? tr("lpa_a.a.off") : m != null && m < need ? tr("lpa_a.a.wait", { need }) : tr("lpa_a.a.on"))}</span></p>`, [
+      ${stage("act", "act", `<p class="lpa-big"><span class="lpa-tag ${ln.steer === false || (m != null && m < need) || !learnProven() ? "off" : "on"}">${esc(ln.steer === false ? tr("lpa_a.a.off") : m != null && m < need ? tr("lpa_a.a.wait", { need }) : tr(learnProven() ? "lpa_a.a.on" : "t43_none.short"))}</span></p>`, [
         LPA.words ? `<a href="#/words">${esc(tr("lpa_a.a.retired", { n: retired }))}</a>` : "",
         // Looks sent back in review twice in 30 days are left out of learned picks (studio.learn.paused_looks).
         // 30 Nov 2026: the newest change the loop applied and why, not a count of "lessons" (24-pace.js paceLessonHtml).
@@ -184,86 +183,52 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", (e) => { const s = e.target.closest?.("select[data-lpaset]"); if (s && !LPA.saving) lpaSave(s.dataset.lpaset, Number(s.value)); });
 document.addEventListener("toggle", (e) => { if (e.target.classList?.contains("lpa-fold")) lsSet("lc.lpa.fold", e.target.open ? "1" : "0"); }, true);
-/* ---------- Reels › Today (batch A, 17 Nov) ----------
-   The day on one page: what goes out today (time, network, reel, state), what waits for you, what finished overnight
-   (renders, AI touches, imports, and anything that failed), this week's views against last week's, and the footage
-   runway in one line. Every row is a link or a button. Read from the posting log, the job board and /api/log, and
-   /api/perf/table for the views (by the day each post went out). */
+/* ---------- what Today reads (the page itself: renderHomePage in 15-home-more.js) ----------
+   The posting log, the job board and /api/log, and /api/perf/table for the views (by the day each post went out). */
 let todayLog = null, todayPerf = null, todayAt = 0;
 function loadToday() {
   if (todayLog === undefined || (todayLog && Date.now() - todayAt < 5 * 60e3)) return;
   todayLog = undefined; todayAt = Date.now();
   Promise.all([api("/api/log").catch(() => ({ jobs: [] })), api("/api/perf/table?days=14").catch(() => ({ rows: [] }))])
-    .then(([l, p]) => { todayLog = l || { jobs: [] }; todayPerf = p || { rows: [] }; if ((page === "today" || page === "home") && atHome()) renderHome(true); });
+    .then(([l, p]) => { todayLog = l || { jobs: [] }; todayPerf = p || { rows: [] }; if (page === "home" && atHome()) renderHome(true); });
 }
-function renderToday() {
-  const head = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/"], [tr("nav.today")])}<span class="meta">${esc(new Date().toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span></div>`;
-  if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.today")); return; }
-  loadToday(); loadFootHealth(); if (!board.at) loadJobs();
-  // "Overnight": since 18:00 yesterday in the audience's zone.
-  const now = Date.now(), today = wallOf(now).slice(0, 10), since = Date.parse(zonedIso(`${wallOf(now - 864e5).slice(0, 10)}T18:00`)), L = lang === "ja" ? "ja-JP" : "en-GB";
-  const num = (n) => Math.round(n).toLocaleString(L);
-  const reelLink = (slug, cls = "") => { const r = overview.reels.find((x) => x.slug === slug), set = r ? null : (globalThis.PH_SETS || []).find((x) => x.id === slug);  // a photo post: its first slide
-    return `<span class="td-th ${cls}" style="background-image:url('${r?.hook ? thumb(r.hook, 60) + "&v=" + (r.updated || 0) : set?.slides?.[0] ? phFile(set, set.slides[0]) : ""}')" aria-hidden="true"></span><span class="td-name" lang="ja">${esc(reelName(slug))}</span>`; };
-  // Goes out today: every post of today, in time order, with its state (out, booked, the studio sends it, a reminder, failed).
-  const outs = laneData([today], { kind: ["vlog", "all"].includes(vxSel) ? "all" : vxSel }).items;  // the type picked on Reels applies here too
-  const goes = outs.length ? `<ol class="td-list">${outs.map((x) => `<li><button type="button" class="td-row s-${x.state}" data-tdpost="${x.id}" data-slug="${esc(x.slug)}" data-net="${esc(x.row)}">
-      <b class="td-time">${esc(x.hm)}</b>${netLogo(chOf(x.row), "sm")}<span class="td-net">${esc(NET_NAME[x.row] || x.row)}</span>${vxTag(x.type, true)}${reelLink(x.slug)}<span class="td-st"><i class="k s-${x.state}" aria-hidden="true"></i>${esc(lnStateName(x.state))}</span></button></li>`).join("")}</ol>`
-    : `<p class="td-empty">${esc(tr("td.nonetoday"))}</p>`;
-  const tomorrow = laneData([nextDay(today)], { kind: ["vlog", "all"].includes(vxSel) ? "all" : vxSel }).items.length;
-  // Waits for you: the reels to review, and how many other things the strip under the header holds.
-  const review = needsReview().filter((r) => vxSel === "all" || vxType(r) === vxSel), strip = WN.items().filter((x) => x.key !== "review");
-  const waits = `${review.length ? `<a class="td-big" href="#/review"><b>${review.length}</b><span>${esc(tr("td.toreview", { t: span(review.length * 60) }))}</span></a>
-      <div class="td-thumbs">${review.slice(0, 5).map((r) => `<a href="#/reel/${esc(r.slug)}" title="${esc(reelName(r.slug))}" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></a>`).join("")}</div>`
-      : `<p class="td-empty">${esc(tr("td.noreview"))}</p>`}
-    ${strip.length ? `<button type="button" class="td-more" data-tdstrip="1"><i class="wn-dot ${strip[0].lv}" aria-hidden="true"></i>${esc(tr("td.strip", { n: strip.length }))} ›</button>` : ""}`;
-  // Finished overnight: the job board (last 6 hours) and the job log, since yesterday evening.
+/* "Overnight": since 18:00 yesterday in the audience's zone. */
+const nightSince = () => Date.parse(zonedIso(`${wallOf(Date.now() - 864e5).slice(0, 10)}T18:00`));
+/** What ended since a time, newest first, from the job board (last 6 hours) and the job log, each run once. */
+function jobsSince(since) {
   const seen = new Set(), jobs = [];
   for (const j of [...board.jobs.values()].filter((x) => x.ended).map((x) => ({ ...x, endedAt: x.ended })).concat((todayLog?.jobs || []).map((x) => ({ ...x, endedAt: Date.parse(x.ended) })))) {
     const k = `${j.slug}|${Math.round((j.endedAt || 0) / 60e3)}`;
     if (!j.endedAt || j.endedAt < since || seen.has(k)) continue;
     seen.add(k); jobs.push(j);
   }
+  return jobs.sort((a, b) => b.endedAt - a.endedAt);
+}
+const jobWhy = (j) => WN.plain(plainFail(j.last || (j.lines || []).slice(-1)[0] || j.label || ""), j.slug?.replace(/^helper-/, "").match(/(line-voom|line-oa|tiktok|youtube|instagram|facebook|pinterest|linkedin|bluesky|threads|xiaohongshu|gbp|x)$/)?.[1] || "");
+/** Today's "since yesterday evening": what stopped first, each job once with its name, how often and why, then what got
+    done. A job that worked on its last try is not a failure any more. */
+function nightHtml(max = 4) {
+  const since = nightSince(), now = Date.now(), jobs = jobsSince(since), by = new Map();
+  for (const j of jobs) by.set(j.slug, [...(by.get(j.slug) || []), j]);
+  const failed = [...by.values()].filter((js) => js[0].status === "error");
   const made = jobs.filter((j) => j.kind === "build" && j.status === "done"), ai = jobs.filter((j) => j.kind === "ai" && j.status === "done");
-  const imported = jobs.filter((j) => ["import", "gphotos"].includes(j.kind) && j.status === "done"), failed = jobs.filter((j) => j.status === "error");
+  const imported = jobs.filter((j) => ["import", "gphotos"].includes(j.kind) && j.status === "done");
   const went = postsLog.filter((p) => p.network !== "all" && isLive(p) && p.at && new Date(p.at).getTime() >= since && new Date(p.at).getTime() <= now);
-  const night = [
-    went.length ? `<li><a href="#/posting/sent"><b>${went.length}</b>${esc(tr("td.went", { list: [...new Set(went.map((p) => NET_NAME[p.network] || p.network))].join(", ") }))}</a></li>` : "",
-    made.length ? `<li><a href="#/reel/${esc(made[0].slug)}"><b>${made.length}</b>${esc(tr("td.made", { list: made.slice(0, 3).map((j) => reelName(j.slug)).join(" · ") }))}</a></li>` : "",
-    ai.length ? `<li><a href="#/log/activity"><b>${ai.length}</b>${esc(tr("td.ai"))}</a></li>` : "",
-    imported.length ? `<li><a href="#/footage"><b>${imported.length}</b>${esc(tr("td.imported"))}</a></li>` : "",
-    // one line per job that failed, however often it ran
-    ...[...failed.reduce((m, j) => m.set(j.slug, [...(m.get(j.slug) || []), j]), new Map()).values()].slice(0, 3).map((js) => `<li class="bad"><a href="#/log/activity"><b>${js.length > 1 ? js.length + "×" : "!"}</b>${esc(tr("td.failed", { s: boardName(js[0]), w: plainFail(js[0].last || (js[0].lines || []).slice(-1)[0] || js[0].label || "") }))}</a></li>`),
+  const rows = [
+    ...failed.slice(0, max).map((js) => { const n = js.filter((j) => j.status === "error").length, why = jobWhy(js[0]);
+      return `<li class="bad"><a href="#/log/activity" title="${esc(why)}"><b>${n > 1 ? n + "×" : "!"}</b><span>${esc(tr("td.failed", { s: boardName(js[0]), w: why }))}</span></a></li>`; }),
+    failed.length > max ? `<li class="bad"><a href="#/log/activity"><b>+${failed.length - max}</b><span>${esc(tr("t43_morefailed"))}</span></a></li>` : "",
+    went.length ? `<li><a href="#/posting/sent"><b>${went.length}</b><span>${esc(tr("td.went", { list: [...new Set(went.map((p) => NET_NAME[p.network] || p.network))].join(", ") }))}</span></a></li>` : "",
+    made.length ? `<li><a href="#/reel/${esc(made[0].slug)}"><b>${made.length}</b><span>${esc(tr("td.made", { list: made.slice(0, 3).map((j) => reelName(j.slug)).join(" · ") }))}</span></a></li>` : "",
+    ai.length ? `<li><a href="#/log/activity"><b>${ai.length}</b><span>${esc(tr("td.ai"))}</span></a></li>` : "",
+    imported.length ? `<li><a href="#/footage"><b>${imported.length}</b><span>${esc(tr("td.imported"))}</span></a></li>` : "",
   ].filter(Boolean);
-  const nightHtml = todayLog === undefined && !night.length ? `<div class="skel skel-line"></div>` : night.length ? `<ul class="td-night">${night.join("")}</ul>` : `<p class="td-empty">${esc(tr("td.quiet"))}</p>`;
-  // This week against last week: views on the posts that went out in each week (the numbers come in over a few days).
-  const rows = todayPerf?.rows || [], dayMs = 864e5, start = Date.parse(today + "T00:00:00Z");
-  const daily = Array.from({ length: 14 }, (_, i) => { const d = wallOf(start - (13 - i) * dayMs, "UTC").slice(0, 10); return rows.filter((r) => dayOf(r.at) === d).reduce((a, r) => a + (+r.views || 0), 0); });
-  const wv = weekViews(), thisW = wv ? wv.now : 0, lastW = wv ? wv.before : 0, delta = wv ? wv.pct : null;  // WEEKLY VIEWS: weekViews() (Track B)
-  const byNet = {}; for (const r of rows) { const t = Date.parse(r.at); if (t >= now - 7 * dayMs) byNet[r.network] = (byNet[r.network] || 0) + (+r.views || 0); }
-  const top = Object.entries(byNet).sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const views = todayPerf === null || todayPerf === undefined ? `<div class="skel skel-line"></div>` : `<a class="td-views" href="#/results">
-      <span class="td-big"><b>${num(thisW)}</b><span>${esc(tr("td.viewsweek"))}</span></span>
-      <span class="td-delta ${delta == null ? "" : delta >= 0 ? "up" : "down"}">${delta == null ? esc(tr("td.nolast")) : `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta)}% · ${esc(tr("td.lastweek", { n: num(lastW) }))}`}</span>
-      ${spark(daily, { w: 220, h: 40, label: tr("td.sparkl"), cls: "td-spark" })}
-      ${top.length ? `<span class="td-nets">${top.map(([n, v]) => `<span>${netLogo(chOf(n), "sm")}${num(v)}</span>`).join("")}</span>` : ""}</a>`;
-  // The runway: fresh footage left, and how far the bookings reach.
-  const h = foot.h || {}, last = bookedAhead().map((p) => p.at).sort().pop();
-  const runway = `<a class="td-runway" href="#/footage">${ico("layers", "sm")}<span>${h.reelsLeft != null ? esc(h.more ? tr("td.runway", { n: h.reelsLeft, a: h.more.low, b: h.more.high }) : tr("mk.est.td", { n: h.reelsLeft })) : esc(tr("td.runwayread"))}</span>${last ? `<span class="meta">· ${esc(tr("td.bookedto", { d: postDayLabel(dayOf(last)) }))}</span>` : ""}<span class="grow"></span>${ico("chev-r", "sm")}</a>`;
-  const fresh = !moCalm() && !moState().shown.has("today");
-  if (fresh) moState().shown.add("today");
-  const card = (i, cls, icon, title, body, extra = "") => `<section class="td-card ${cls}" style="--i:${i}"><h3>${ico(icon, "sm")}<span>${esc(title)}</span>${extra}</h3>${body}</section>`;
-  $("#home").innerHTML = `${head}${lpaStripHtml() || runway}
-    <div class="tdy-grid${fresh ? " in" : ""}">
-      <div class="td-col">${card(0, "td-goes", "send", tr("td.goes"), goes, `<b class="td-n">${outs.length}</b><a class="td-h-link" href="#/posting" data-pview="lanes">${esc(tomorrow ? tr("td.tomorrow", { n: tomorrow }) : tr("td.week"))} ›</a>`)}
-        ${card(2, "td-week", "wave", tr("td.vs"), views)}</div>
-      <div class="td-col">${card(1, "td-wait", "eye", tr("td.waits"), waits)}
-        ${card(3, "td-night", "clock", tr("td.night"), nightHtml, `<span class="meta td-since">${esc(tr("td.since", { t: whenText(new Date(since).toISOString()) }))}</span>`)}</div>
-    </div>`;
+  return `<section class="hm-box"><h3>${ico("clock", "sm")}<span>${esc(tr("t43_since"))}</span><a class="hm-link" href="#/log/activity">${esc(tr("sub.log"))} ›</a></h3>
+    ${todayLog == null && !rows.length ? `<div class="skel skel-line"></div>` : rows.length ? `<ul class="td-night">${rows.join("")}</ul>` : `<p class="meta">${esc(tr("td.quiet"))}</p>`}</section>`;
 }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest?.("[data-tdpost], [data-tdstrip]"); if (!t) return;
-  if (t.dataset.tdstrip) { WN.open = true; WN.draw(); return; }
+  const t = e.target.closest?.("[data-tdpost]"); if (!t) return;
+  e.preventDefault();
   const slug = t.dataset.slug, net = t.dataset.net;
   LANES.focus = { net, day: wallOf(Date.now()).slice(0, 10) }; postView = "lanes"; postTab = "schedule"; postNet = "all";
   location.hash = "#/posting";
@@ -287,7 +252,7 @@ function renderReels() {
   const house = homeFilter === "all" && !rTheme && !rNet && vxSel === "all" ? R.filter((r) => r.house) : [];
   $("#home").innerHTML = `
     <div class="pagehead rhead">${crumbs([tr("nav.reels"), homeFilter === "all" ? null : "#/"], ...(homeFilter === "all" ? [] : [[tr(homeFilter === "ready" ? "cx.ready" : STATE_KEY[homeFilter])]]))}
-      <span class="meta">${trR("home.sum", { n: counts.all, f: overview.library?.ranch ?? "…" })}${foot.h?.more ? ` · <a href="#/footage">${tr("fh.moreest", { r: moreReels() })}</a>` : ""}</span>
+      ${footLeftHtml()}
       <span class="grow"></span>
       ${review.length ? `<button data-act="review" data-kind="open">${ico("eye", "sm")}${review.length > REVIEW_BATCH ? tr("p30_a.reviewnext", { n: REVIEW_BATCH }) : tr("act.review")} <span class="meta">${review.length}</span></button>` : ""}
       <button id="toggleMaker" class="${showMaker ? "on" : ""}" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
@@ -735,7 +700,7 @@ let postTab = "schedule", postNet = "all", postQ = "", postPage = 0, postFocus =
 /* Track C (24 Nov): each schedule view's address word, and back. */
 const TC_POST_VIEWS = { week: "lanes", calendar: "cal", list: "days" };
 const tcViewSlug = (v) => Object.keys(TC_POST_VIEWS).find((k) => TC_POST_VIEWS[k] === v) || "week";
-/* Posting › List, three days at a time with a pager (Track C, 24 Nov: seven open days ran 3.9 screens; owner: no long
+/* Post › List, three days at a time with a pager (Track C, 24 Nov: seven open days ran 3.9 screens; owner: no long
    pages). The first page is today and the next two days; ‹ › walk on, and the count says how far the list goes. */
 let tcListPage = 0;
 function tcListHtml(all, dayCard) {
@@ -755,7 +720,7 @@ document.addEventListener("click", (e) => {
   tcListPage = Math.max(0, +b.dataset.tclist || 0); renderHome(true);
 });
 /** A booking at one of its network's other listed hours (channels.json postTimesJst; the usual one is 19:00 when listed,
-    else the first: server/autoplan.mjs postSlots): the hour test that Results › Best time compares (BL-102, BL-109).
+    else the first: server/autoplan.mjs postSlots): the hour test that Learn › Best time compares (BL-102, BL-109).
     Returns the usual hour, or "" when it is not a test. */
 function tcTestHour(p) {
   const hours = [...new Set((chanOf(p?.network)?.postTimesJst || []).filter((h) => /^\d{2}:\d{2}$/.test(h)))];
@@ -782,7 +747,7 @@ function postDayLabel(day) {
   return day === today ? `${tr("posting.today")} · ${text}` : day === nextDay(today) ? `${tr("posting.tomorrow")} · ${text}` : text;
 }
 /* A hard read (the studio answered 500) is this box: a title, the studio's own words, and Try again.
-   No progress bar and no skeleton rows (6 Dec 2026: Footage › Sources and Posting still looked like "Please wait"). */
+   No progress bar and no skeleton rows (6 Dec 2026: Make › Footage › Sources and Posting still looked like "Please wait"). */
 function loadFailHtml(what, why, retry) {
   return `<div class="empty loadfail" role="alert"><b>${esc(tr("load.couldnt", { w: what }))}</b><span>${esc(why ? tr("load.servererr", { e: why }) : tr("load.retry"))}</span><button type="button" data-loadretry="${esc(retry || "")}" data-kind="bring">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></div>`;
 }
@@ -855,7 +820,7 @@ function autoHtml(part = "") {
   const netName = (n) => esc(NET_NAME[n] || n);
   const chips = v.networks.map((n) => { const on = !s.plan.networks.length || s.plan.networks.includes(n);
     return `<button class="chip ${on ? "on" : ""}" aria-pressed="${on}" data-auto-net="${esc(n)}">${netLogo(chOf(n), "sm")}${netName(n)}</button>`; }).join("");
-  const planLine = plan ? [tr("ab.lastplan", { t: when(plan), n: plan.booked || 0 }), plan.refused?.length ? tr("ab.notbooked", { n: plan.refused.length }) : "",
+  const planLine = plan ? [tr("ab.lastplan", { t: when(plan), n: plan.booked || 0 }), planRefused().length ? tr("ab.notbooked", { n: planRefused().length }) : "",
     plan.open ? tr("ab.openslots", { n: plan.open }) : "", plan.waiting?.length ? tr("ab.waitchrome", { list: plan.waiting.map((n) => NET_NAME[n] || n).join(", ") }) : ""].filter(Boolean).join(" · ") : tr("ab.never");
   const bad = (health?.items || []).filter((x) => x.level !== "ok");
   const look = autoNeedsLook();
@@ -866,7 +831,7 @@ function autoHtml(part = "") {
   const prev = autoPreview ? `${autoPreview.plan?.length
     ? `<div class="ab-prev"><b>${tr("ab.prevh", { n: autoPreview.plan.length })}</b><ul class="tc-prev">${autoPreview.plan.map((p) => `<li><span class="tc-prev-at">${short(p.at)}</span><span class="tc-prev-net">${netLogo(chOf(p.network), "sm")}${netName(p.network)}</span><span class="tc-prev-h" lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</span>${p.test === "hour" ? `<span class="tc-test" title="${esc(tr("tc.testwhy", { h: p.usual || "19:00" }))}">${esc(tr("tc.test"))}</span>` : "<span></span>"}</li>`).join("")}</ul></div>`
     : `<p class="meta">${tr("ab.prevnone")}</p>`}${paused.length ? `<p class="meta tc-paused">${ico("alert", "sm")} ${esc(tr("tc.prev.paused", { list: paused.join(", ") }))}</p>` : ""}` : "";
-  const needs = look.length || bad.length || (plan?.refused?.length || 0) > 0;
+  const needs = look.length || bad.length || (planRefused().length) > 0;
   const open = autoOpen ?? false;
   if (part === "attention") return `${bad.length ? `<ul class="ab-health">${bad.map((x) => `<li class="h-${esc(x.level)}">${netLogo(chOf(x.network), "sm")}<b>${netName(x.network)}</b><span>${esc(x.found)}</span>${x.fix ? `<button data-goto="accounts" data-kind="open">${esc(x.fix)}</button>` : ""}</li>`).join("")}</ul>` : ""}${look.length ? `<div class="ab-look"><b>${ico("alert", "sm")} ${tr("ab.look", { n: look.length })}</b><ul>${look.map((p) => `<li>${netLogo(chOf(p.network), "sm")}<span class="grow"><b lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b> <span class="meta">${netName(p.network)} · ${short(p.at)} · ${tr(p.status === "missing" ? "st.missing" : "log.failed")}: ${esc(String(p.note || "").split(" · ").pop().replace(/^not found\s*/i, "").slice(0, 160))}</span></span>
       <button data-net="${esc(p.slug)}" data-ch="${esc(chOf(p.network))}" data-kind="send">${ico("send", "sm")}${tr("ab.again")}</button>${p.status === "missing" ? `<button data-auto-out="${p.id}" data-kind="do">${ico("check", "sm")}${tr("ab.isout")}</button>` : ""}<button data-auto-aside="${p.id}" data-kind="quiet">${tr("ab.aside")}</button></li>`).join("")}</ul></div>` : ""}`;
@@ -891,7 +856,7 @@ function autoHtml(part = "") {
     </ul>
     ${v.waiting?.length ? `<p class="meta">${tr("ab.unseen", { n: v.waiting.length })}</p>` : ""}
     ${exr?.held?.length ? `<details class="pfold"><summary>${tr("ab.exheld", { n: exr.held.length })}</summary><ul class="ab-prev">${exr.held.map((x) => `<li><span lang="ja" title="${esc(x.slug)}">${esc(reelName(x.slug))}</span>: <span class="meta">${esc(x.why)}</span></li>`).join("")}</ul></details>` : ""}
-    ${plan?.refused?.length ? `<details class="pfold"><summary>${tr("ab.notbooked", { n: plan.refused.length })}</summary><ul class="ab-prev">${plan.refused.map((x) => `<li>${short(x.at)} · ${netName(x.network)} · ${esc(x.slug)}: <span class="meta">${esc(x.why)}</span></li>`).join("")}</ul></details>` : ""}
+    ${planRefused().length ? `<details class="pfold"><summary>${tr("ab.notbooked", { n: planRefused().length })}</summary><ul class="ab-prev">${planRefused().map((x) => `<li>${short(x.at)} · ${netName(x.network)} · ${esc(x.slug)}: <span class="meta">${esc(x.why)}</span></li>`).join("")}</ul></details>` : ""}
     ${prev}
   </details>`;
 }

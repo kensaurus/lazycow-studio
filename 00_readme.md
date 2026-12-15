@@ -6,7 +6,7 @@ A local reel studio. What it is and how to install it: [README.md](README.md). D
 |---|---|
 | `py/studio` | Library and tags, assembler and themes, build and package, sound, review actions, the editor's helper |
 | `server` | The studio server on 127.0.0.1:4317 and the editor page (home dashboard + CapCut-style editor) |
-| `src` | Remotion compositions (`Story.tsx`; older first-cut recipes in `recipes/`) |
+| `src` | Remotion compositions (`Story.tsx`, `Vlog.tsx`, `Post.tsx`, `Explainer.tsx`, `ProductPreview.tsx`) |
 | `shared` | Sizes, safe zones, text layouts, channel specs, fact guard |
 | `examples` | A made-up brand (Cafe Kumo) to try the studio with |
 | `test`, `py/tests` | Layout and copy tests (`npm test`), pipeline tests (`pytest`) |

@@ -11,7 +11,7 @@ Every outside service the studio talks to, why it uses it, and what is worth add
 | Bluesky (atproto) | Video posts. The studio sends each at its time. | "Sign in with Bluesky" (OAuth, about 2 weeks) or an app password | `%STUDIO_DATA%\secrets` |
 | The owner's Chrome (Playwright extension) | Book X, TikTok, Google Maps, LINE and LinkedIn in each site's own scheduler | `server/helper.mjs`, [helper.md](helper.md) | `PLAYWRIGHT_MCP_EXTENSION_TOKEN` in `.env` |
 | Google Photos Picker API | Import picked photos and videos | OAuth, read-only scope | `%STUDIO_DATA%\secrets` |
-| Firecrawl | Posting › Research: web research, read-only | API key | `FIRECRAWL_API_KEY` in `.env` |
+| Firecrawl | Learn › Research: web research, read-only | API key | `FIRECRAWL_API_KEY` in `.env` |
 | OpenRouter | The AI reviewer (also the judge of a new version), Research angles, Words suggestions (the owner approves each), long-video chapter names | API key, inside the daily budget | `.env` |
 | fal.ai | Paid AI tools on a reel (slow motion, sharpen, music, voice); the music bed of a long video | API key, priced first, inside the limits | `.env` |
 | Together AI | Nothing yet: Settings checks and saves the key and the Log shows its balance, but no tool calls it | API key | `.env` |

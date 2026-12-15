@@ -1,8 +1,8 @@
   /* ---------- colour and wayfinding (0.4.0): each page has its own hue, the project its own colour ---------- */
   .app { --ws: #2f7d4f; }
-  .topnav button[data-page="reels"] { --pg: #16a34a; } .topnav button[data-page="footage"] { --pg: #2563eb; }
-  .topnav button[data-page="posting"] { --pg: #d97706; } .topnav button[data-page="youtube"] { --pg: #dc2626; }
-  .topnav button[data-page="accounts"] { --pg: #7c3aed; } .topnav button[data-page="log"] { --pg: #0d9488; } .topnav button[data-page="home"] { --pg: #475569; } .topnav button[data-page="more"] { --pg: #78716c; }
+  .topnav button[data-sec="today"] { --pg: #475569; } .topnav button[data-sec="make"] { --pg: #16a34a; }
+  .topnav button[data-sec="post"] { --pg: #d97706; } .topnav button[data-sec="learn"] { --pg: #0d9488; }
+  .topnav button[data-sec="settings"] { --pg: #7c3aed; } .topnav button[data-sec="more"] { --pg: #475569; }
   .topnav button.on { color: var(--pop-ink); background: var(--pop); border-color: #e0b100; box-shadow: inset 0 -3px 0 var(--pg); font-weight: 700; }
   .wschip { display: inline-flex; align-items: center; gap: 7px; max-width: 220px; padding: 4px 10px 4px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ws) 24%, var(--panel2)); border: 1px solid color-mix(in srgb, var(--ws) 70%, transparent); color: var(--text); font-weight: 600; }
   .wschip .wsname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -37,10 +37,6 @@
   .accerr { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--bad); background: color-mix(in srgb, var(--bad) 14%, var(--panel)); color: var(--text); }
   .accerr svg { color: var(--bad); flex: none; margin-top: 2px; } .accerr div { display: grid; gap: 2px; line-height: 1.55; }
   .acclinks { gap: 6px; } .acclinks .btn { font-size: var(--fs-sm); padding: 4px 9px; }
-  .nettable { width: 100%; border-collapse: collapse; }
-  .nettable td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  .nettable tr.off td { opacity: .55; }
-  .nettable tr.off td:nth-child(3) { opacity: 1; }
   .switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
   .switch input { width: 18px; height: 18px; accent-color: var(--moss2); }
   .acct { width: 180px; max-width: 40vw; }
@@ -97,8 +93,6 @@
 .helpnote { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; margin: 0 0 12px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
 .helpnote > div { flex: 1 1 320px; min-width: 0; }
 .helpnote p { margin: 2px 0 0; max-width: 90ch; }
-.tipbox summary { cursor: pointer; }
-.tipbox p { margin: 6px 0 0; }
 .accintro { max-width: 75ch; margin: 0 0 10px; }
 .accsum { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; margin: 0 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .accnum { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); }
@@ -110,11 +104,6 @@
 .acard .acname { flex: 1; min-width: 0; }
 .acard .linkish { justify-self: start; background: none; border: 0; padding: 4px 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; min-height: 32px; }
 .acoff { justify-self: start; align-self: start; width: auto; }  /* BL-067: Disconnect is a plain button, sized to its words */
-.acset { border-top: 1px dashed var(--line); padding-top: 6px; }
-.acset summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
-.acset[open] { display: grid; gap: 8px; }
-.acset .acct { width: 100%; }
-.tipbox { margin: 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 10%, var(--panel)); font-size: .85rem; }
 .accfold > summary { cursor: pointer; list-style: none; }
 .accfold > summary::-webkit-details-marker { display: none; }
 .accfold > summary h2::after { content: "▸"; margin-left: 6px; font-size: .8em; opacity: .7; }
@@ -139,13 +128,9 @@ button.hchip { cursor: pointer; }
 #wz .wzbox { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; z-index: 90; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 80px rgba(0,0,0,.35); padding: 18px 20px; display: grid; gap: 12px; }
 @layer legacy {
 #wz .dscrim { position: fixed; inset: 0; z-index: 89; background: rgba(10,12,20,.55); }
-#wz .wzhead, #wz .wzfoot { display: flex; align-items: center; gap: 8px; }
+#wz .wzfoot { display: flex; align-items: center; gap: 8px; }
 #wz .wzbody h2 { font-size: 1.35rem; line-height: 1.3; margin: 4px 0 8px; display: flex; gap: 8px; align-items: center; }
 #wz .wzbody p { font-size: 1rem; line-height: 1.6; margin: 0 0 12px; }
-#wz .wzdots { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0; }
-#wz .wzdots li { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
-#wz .wzdots li.ok { background: var(--moss); }
-#wz .wzdots li.on { background: var(--accent); }
 #wz .wzlang { display: flex; gap: 12px; flex-wrap: wrap; }
 #wz .wztz select { min-height: 44px; font-size: 1rem; flex: 1; min-width: 200px; }
 #wz .good { color: var(--moss2); font-weight: 600; }
@@ -155,7 +140,6 @@ button.hchip { cursor: pointer; }
   :root { --title: "Shippori Mincho", "Yu Mincho", "Hiragino Mincho ProN", serif; --rule: #d8d1bf; --hl: #ffe14d;
     --lift: 0 1px 0 rgba(40,30,10,.05), 0 10px 24px -18px rgba(40,30,10,.45); }
   .home { background: var(--bg); }
-  .brand-text { font-family: var(--title); font-size: 15px; }
   .bc b { font-family: var(--title); font-size: 26px; font-weight: 700; line-height: 1.15; }
   .accsec h2, .home h2 { font-family: var(--title); font-weight: 700; }
   /* Highlighter under the current page and the current filter, like a marked-up notebook. */
@@ -207,7 +191,7 @@ button.hchip { cursor: pointer; }
     .topnav button { padding: 6px 8px; }
   }
   }
-  @media (max-width: 1180px) { @layer legacy { .brand-text { display: none; } .wschip { max-width: 240px; } .wschip .wsname { overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 1180px) { @layer legacy { .wschip { max-width: 240px; } .wschip .wsname { overflow: hidden; text-overflow: ellipsis; }
   } }
   @media (min-width: 681px) and (max-width: 900px) {  /* a tablet: the steps get their own row, as on a phone, so the project name keeps its room */
     @layer legacy {
@@ -257,7 +241,10 @@ button.hchip { cursor: pointer; }
   }
   /* Sub-tabs inside a section: text tabs with a rule, the open one underlined in ink. */
   @layer legacy {
-  .subtabs { display: flex; gap: 2px; margin: -4px 0 16px; border-bottom: 1px solid var(--rule); overflow-x: auto; scrollbar-width: none; }
+  /* One row of tabs for every place, beside its name (15 Dec 2026: five tab styles on seven sections were one too many). */
+  .subtabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+  .navico span[data-t] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 900px) { .pagehead > * { order: 2; } .pagehead > :is(.bc, .meta) { order: 0; } .pagehead > .subtabs { order: 1; flex: 1 0 100%; } }
   .subtabs a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; color: var(--mute); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
   .subtabs a:hover { color: var(--text); }
   /* Ideas and Results */

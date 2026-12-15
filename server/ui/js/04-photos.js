@@ -108,8 +108,6 @@ function renderPhotos() {
   const busy = phView.job && isActive(phView.job);
   const sets = phView.sets || [], s = sets.find((x) => x.id === phSel) || sets[0];
   const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`;
-  const looks = [...new Map(sets.map((x) => [x.style, lang === "ja" ? x.styleJa : x.styleEn])).entries()];
-  const themes = [...new Map(sets.map((x) => [x.theme, lang === "ja" ? x.themeJa : x.themeEn])).entries()];
   const bar = `<div class="ph-bar"><p class="note">${tr("ph.intro")}</p>
     <div class="row wrap"><button class="primary" data-phmake ${busy ? "disabled" : ""} data-kind="make">${ico("image", "sm")}${tr(phFormat ? "sf.make" : "ph.make", { n: phLook || phFormat ? 3 : 10 })}</button>
       <select data-phformat aria-label="${esc(tr("sf.format"))}" title="${esc(tr("sf.formattip"))}">${opt("", tr("sf.carousel"), phFormat)}${(tpl?.formats || []).map(([id, en, ja, kind]) => opt(id, `${lang === "ja" ? ja : en}${kind ? " ✋" : ""}`, phFormat)).join("")}</select>

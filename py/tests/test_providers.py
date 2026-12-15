@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from studio import ai, projects
-from studio.providers import base, normalise, registry
+from studio.providers import base, fal_queue, normalise, registry
 from tests.test_ai import FAL, OR, Fake, env, fal_routes, make_reel, rows  # noqa: F401 - the shared fixture and fakes
 
 FIX = Path(__file__).parent / "fixtures" / "providers"
@@ -38,6 +38,10 @@ LU = "luma-api-0123456789abcdef0123456789abcdef"
 NEW_KEYS = {"RUNWAY_API_KEY": RW, "MINIMAX_API_KEY": MM, "HIGGSFIELD_API_KEY": HF, "GEMINI_API_KEY": GM, "PIAPI_API_KEY": PI,
             "LUMA_AGENTS_API_KEY": LU}
 SLEPT: list = []   # the seconds ai._sleep was asked to wait, per test
+
+
+def _fal_run(endpoint, payload):
+    return fal_queue.run(ai._ctx("fal"), endpoint, payload, ai.FAL_TIMEOUT)
 
 
 def fx(name: str):
@@ -132,7 +136,6 @@ def test_phase_0_constants_come_from_the_registry_with_todays_fal_tools():
         "behind": ("fal", "fal-ai/birefnet/v2/video", False)}
     assert ai.KEY_NAMES["fal"] == "FAL_KEY" and ai.KEY_NAMES["openrouter"] == "OPENROUTER_API_KEY_PARKED" and ai.KEY_NAMES["elevenlabs"] == "ELEVENLABS_API_KEY"
     assert "own" not in ai.KEY_NAMES, "your own server's key is saved with its address (save_llm)"
-    assert ai.FALLBACK_PRICES["fal-ai/kling-video/v2.5-turbo/pro/image-to-video"] == (0.07, "seconds")
     assert ai.PROVIDER_NAMES["kie"] == "kie.ai" and ai.VOICE_ID == "Japanese_CalmLady"
 
 
@@ -320,7 +323,7 @@ def test_a_json_answer_where_a_file_was_expected_is_an_error(penv, monkeypatch):
 def test_a_submit_that_timed_out_is_never_sent_again_and_counts_as_billed(penv, monkeypatch):
     fake = use(monkeypatch, [("POST", "queue.fal.run/fal-ai/rife/video", [socket.timeout("timed out")])])
     with pytest.raises(ai.AiError) as err:
-        ai.fal_run("fal-ai/rife/video", {"video_url": "https://x"})
+        _fal_run("fal-ai/rife/video", {"video_url": "https://x"})
     assert err.value.code == "timeout" and err.value.charged and len(fake.calls) == 1
     m = registry.model("replicate", "stability-ai/stable-audio-2.5")
     fake = use(monkeypatch, [("POST", "api.replicate.com", [socket.timeout("timed out")])])
@@ -337,7 +340,7 @@ def test_a_submit_that_timed_out_is_never_sent_again_and_counts_as_billed(penv, 
     # Through the ledger: the estimate stays, since the provider may have made it.
     use(monkeypatch, [("POST", "queue.fal.run/fal-ai/rife/video", [socket.timeout("timed out")])])
     with pytest.raises(ai.AiError):
-        ai.charge("fal", "m", "music", "s", 0.2, lambda: ai.fal_run("fal-ai/rife/video", {}))
+        ai.charge("fal", "m", "music", "s", 0.2, lambda: _fal_run("fal-ai/rife/video", {}))
     assert rows()[-1]["usd"] == 0.2
 
 
@@ -347,7 +350,7 @@ def test_status_checks_back_off_from_3_to_15_seconds_and_a_lost_one_is_just_aske
     use(monkeypatch, [("POST", "queue.fal.run/fal-ai/rife/video", [(200, fx("fal/submit.json"))]),
                       ("GET", "requests/r1/status", [(200, q), (503, {}), socket.timeout("timed out"), (200, q), (200, q), (200, q), (200, fx("fal/completed.json"))]),
                       ("GET", "queue.fal.run/fal-ai/rife/requests/r1", [(200, {"video": {"url": "https://cdn.example/v.mp4"}})])])
-    out = ai.fal_run("fal-ai/rife/video", {"video_url": "https://x"})
+    out = _fal_run("fal-ai/rife/video", {"video_url": "https://x"})
     assert out["video"]["url"] == "https://cdn.example/v.mp4"
     assert SLEPT == [3.0, 4.5, 6.75, 10.125, 15.0, 15.0]
 

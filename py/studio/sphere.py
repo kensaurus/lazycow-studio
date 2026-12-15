@@ -23,7 +23,7 @@ OVERVIEW: ffmpeg's v360 filter reprojects the sphere to a normal (rectilinear) v
           planetx (A ends as a tiny planet, B starts as one and unrolls).
 DEPENDENCIES: ffmpeg with v360 and sendcmd (ffmpeg 5+)
 USAGE: is_equirect(w, h, path); chain(move, seconds, (w, h), script, head=, tail=) -> list of
-       filter strings; move_for(index, kind, total) and transitions_for(index, total) plan a
+       filter strings; move_for(index, kind, total) plans a
        sequence. studio.shot calls these for 360 sources.
 NOTES: Insta360 cameras that write one lens per file (VID_..._00_n.insv + VID_..._10_n.insv, X3 /
        ONE RS) are stitched here from the pair: both lenses turned over (hflip,vflip), side by
@@ -40,11 +40,8 @@ import math
 import re
 from pathlib import Path
 
-RAW_360 = {".insv", ".360"}  # dual-fisheye originals (stitched here, roughly: no lens calibration)
 PHOTO_360 = {".insp"}       # Insta360 photos: already stitched equirect JPEGs
-MOVES = ("pan", "reveal", "planet", "unroll", "rabbit", "morph", "crystal", "roll", "flip", "drone", "lookaround")
 SG_MOVES = {"planet", "unroll", "rabbit", "morph", "crystal"}  # rendered stereographic
-TRANSITIONS = ("whip", "rollx", "tilt", "planetx")
 WHIP_FRAMES = 7  # a whip pan's half: about a quarter second at 30 fps
 
 
@@ -625,7 +622,7 @@ def chain(move: str, seconds: float, size: tuple[int, int], script_path: Path, d
           head: str | None = None, tail: str | None = None) -> list[str]:
     """Filters that turn an equirect stream into a moving flat (or tiny-planet) shot of `size`.
     The per-frame camera keyframes go to `script_path` (a sendcmd file): inline they would pass
-    the Windows command-line limit on a long shot. head / tail: a 360 transition (TRANSITIONS)
+    the Windows command-line limit on a long shot. head / tail: a 360 transition (whip, rollx, tilt, planetx)
     the shot starts or ends with; whip adds a motion blur over its frames."""
     out_w, out_h = size
     keys = path_for(move, seconds, direction, yaw0, head, tail, fps)
@@ -669,7 +666,6 @@ def chain(move: str, seconds: float, size: tuple[int, int], script_path: Path, d
 PLANETS = {"planet", "unroll", "rabbit", "morph", "crystal"}  # used sparingly: one in any four shots
 SPINS = {"roll", "flip"}  # dizzying: one in any four shots
 MIDDLE = (("pan", 3), ("reveal", 3), ("drone", 2), ("lookaround", 2), ("crystal", 1), ("rabbit", 1), ("morph", 1), ("roll", 1), ("flip", 1))
-JOINS = (("whip", 3), ("tilt", 2), ("rollx", 2), ("planetx", 1), (None, 2))
 
 
 def _pick(rng, pool):
@@ -711,39 +707,6 @@ def move_for(index: int, kind: str, total: int) -> tuple[str, int]:
     """A move per shot (see move_plan), with the direction alternating shot to shot."""
     direction = 1 if index % 2 == 0 else -1
     return move_plan(max(total, index + 1))[index], direction
-
-
-@functools.lru_cache(maxsize=128)
-def transition_plan(total: int) -> tuple[str | None, ...]:
-    """The transition at each join of a sequence (join i is between shots i and i+1): seeded,
-    never the same twice running, a planet match at most once in four joins, no roll next to a
-    rolling shot, no tilt next to a rabbit hole (a 170-degree swing), some plain cuts."""
-    import random
-
-    moves = move_plan(max(1, total))
-    rng = random.Random(f"sphere-joins-{total}")
-    plan: list[str | None] = []
-    for i in range(max(0, total - 1)):
-        near = {moves[i], moves[i + 1]}
-        last = plan[-1] if plan else "none"
-        pool = [(t, w) for t, w in JOINS if t != last
-                and not (t == "planetx" and "planetx" in plan[-3:])
-                and not (t == "rollx" and near & SPINS)
-                and not (t == "tilt" and near & {"rabbit", "morph"})]
-        plan.append(_pick(rng, pool))
-    return tuple(plan)
-
-
-def transition_for(index: int, total: int) -> str | None:
-    """The transition from shot `index` into shot `index + 1` (None: a plain cut, or no next shot)."""
-    if index < 0 or index >= total - 1:
-        return None
-    return transition_plan(total)[index]
-
-
-def transitions_for(index: int, total: int) -> tuple[str | None, str | None]:
-    """(head, tail) for shot `index`: how it starts (the join before it) and ends (the join after)."""
-    return transition_for(index - 1, total), transition_for(index, total)
 
 
 SEAMS = (90.0, -90.0)  # where the two lenses of a stitch made here meet (no lens calibration)

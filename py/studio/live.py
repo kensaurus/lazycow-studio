@@ -2,7 +2,7 @@
 FILE: py/studio/live.py
 PURPOSE: Did every booked post really go out? Confirm it, flag the ones that never appeared, send late ones the
          studio holds itself after a restart, tidy failures a newer booking replaced, and check sign-ins before a
-         post fails. The settings the person controls on Posting › Runs by itself live here too.
+         post fails. The settings the person controls on Post › Runs by itself live here too.
 OVERVIEW: A post is "scheduled" (a network holds it) or "queued" (the studio sends it) until it is seen live:
           - seen(): a reading of its numbers (studio.perf.store), or the network's own API (check_api: YouTube's
             privacyStatus turns public; Facebook's publishing_phase.publish_status turns "published", per Meta's Reels
@@ -27,10 +27,10 @@ from studio import posting
 from studio.config import DATA
 
 SETTINGS_FILE = DATA / "autopost.json"
-# What runs by itself, and how. Every key can be changed on Posting › Runs by itself (POST /api/autopost).
+# What runs by itself, and how. Every key can be changed on Post › Runs by itself (POST /api/autopost).
 DEFAULTS: dict = {
     # themeDays: no reel of the same theme within this many days on any network (0: Facebook's own rule only);
-    # skipStalled: a network Results › Reach marks stalled is not booked; rankByScore: best score first (BL-055).
+    # skipStalled: a network Learn › Reach marks stalled is not booked; rankByScore: best score first (BL-055).
     # tiktokPerDay: TikTok posts a day (1-4), each at one of its listed hours (owner, 25 Nov: "2-3 videos a day").
     "plan": {"on": True, "networks": [], "aheadDays": 14, "tiktokAheadDays": 9, "tiktokPerDay": 1, "hour": 9, "themeDays": 3,
              "skipStalled": True, "rankByScore": True},
@@ -357,7 +357,7 @@ def health(now: datetime | None = None) -> dict:
             access_token()  # refreshes; raises when Google refuses the refresh token
             out.append({"network": "youtube", "level": "ok", "found": "signed in", "fix": ""})
     except Exception as err:  # noqa: BLE001
-        out.append({"network": "youtube", "level": "bad", "found": f"sign-in refused: {str(err)[:120]}", "fix": "Settings › Keys & AI › YouTube: switch Google account / connect again"})
+        out.append({"network": "youtube", "level": "bad", "found": f"sign-in refused: {str(err)[:120]}", "fix": "Settings › General & AI › YouTube: switch Google account / connect again"})
     try:
         from studio.connectors import bluesky
 

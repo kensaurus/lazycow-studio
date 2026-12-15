@@ -9,10 +9,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync, readFileSync } from "node:fs";
 import { STYLES, abBoxes, checklistBox, chipBoxes, inside, kickerBox, lineBox, meterBox, numeralBox, overlaps, railBox, revealBox, routeBand, stampBoxes, storyLayout } from "../shared/story-layout.mjs";
-import { LOOKS, RECIPES, REVEAL_SEC, STRIKE_SEC, checklistAt, parseMeter, quizReveal, routePath, routePoints, splitGroups, strikeAt } from "../shared/looks.mjs";
+import { REVEAL_SEC, STRIKE_SEC, checklistAt, parseMeter, quizReveal, routePath, routePoints, splitGroups, strikeAt } from "../shared/looks.mjs";
 
 // A neutral sample always; the ranch's real reels too where the ranch overlay is (the owner's checkout).
 const read = (u) => JSON.parse(readFileSync(u, "utf8"));
+const TABLE = read(new URL("../shared/looks.json", import.meta.url));
+const LOOKS = Object.keys(TABLE.looks), RECIPES = Object.keys(TABLE.recipes);
 const OWN = new URL("../shared/reels.json", import.meta.url);
 const reels = [...read(new URL("./fixtures/reels.sample.json", import.meta.url)), ...(existsSync(OWN) ? read(OWN) : [])];
 const canvases = [[1080, 1920], [1080, 1350], [1920, 1080]];

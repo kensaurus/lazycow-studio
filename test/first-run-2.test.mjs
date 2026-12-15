@@ -224,7 +224,7 @@ test("BL-145: Home shows an Any place card after Cafe, Guesthouse, Campsite and 
 function wnModel({ approved = false, booked = false } = {}) {
   const prob = [{ id: "check:tiktok", level: "amber", title: "TikTok needs a one-time sign-in check" }, { id: "check:x", level: "amber", title: "X needs a one-time sign-in check" }];
   const PROB = { items: prob, cause: (id) => (String(id).startsWith("check:") ? "signin" : String(id).split(":")[0]), nice: (t) => t, causeName: (c) => c };
-  const env = { PROB, lang: "en", tr: trV, esc, overviewLoaded: true,
+  const env = { PROB, lang: "en", tr: trV, esc, stillBooked: () => null, overviewLoaded: true,
     overview: { reels: [{ slug: "a-1127", status: approved ? "approved" : "rendered", rendered: true }] },
     postsLog: booked ? [{ network: "youtube", status: "scheduled", at: "2026-12-01T10:00:00Z" }] : [] };
   const WN = make(Object.keys(env), env, object("WN"), "WN");

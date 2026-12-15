@@ -1,4 +1,4 @@
-/* ---------- batch D (18 Nov): Settings › Workflow, Settings › AI blocks, the AI cost meter, the first-week checklist, the theme ----------
+/* ---------- batch D (18 Nov): Settings › Workflow, Settings › General & AI › AI blocks, the AI cost meter, the first-week checklist, the theme ----------
    One view feeds the Workflow page and the AI blocks card: GET /api/workflow (py/studio/workflow.py): every AI block as it
    really runs (on or off, which service, on this computer or in the cloud, key saved or not, never the key, what one 15 s
    reel costs) with the other services that can do it, the templates in shared/workflows/*.json with what each changes,
@@ -41,16 +41,17 @@ function costMeter(sp, { compact = false } = {}) {
   const segs = [...top.map((x) => [x.capability, x.usd]), ...(rest > 0 ? [["other", rest]] : [])];
   let x = 0;
   const rects = segs.map(([c, v]) => { const w = (100 * v) / cap, r = `<rect x="${x.toFixed(2)}" y="0" width="${Math.max(0.4, w).toFixed(2)}" height="10" style="fill:${WF_COLOR[c] || WF_COLOR.other}"><title>${esc(c === "other" ? tr("d_cm.other") : capName(c))}: ${usd(v)}</title></rect>`; x += w; return r; }).join("");
-  const pace = b.month ? (100 * (b.dayOfMonth || 0)) / (b.days || 30) : null, over = b.month && sp.total > b.month;
+  const over = b.aiCap && !(b.aiLeft > 0);
   const month = new Date(sp.month + "-15").toLocaleDateString(L, { month: "long" });
   const onPace = b.dayOfMonth ? (sp.total / b.dayOfMonth) * (b.days || 30) : 0;
   return `<div class="cmeter${compact ? " compact" : ""}${over ? " over" : ""}">
     <div class="cm-top"><b class="cm-total">${usd(sp.total)}</b><span class="meta">${esc(tr("d_cm.month", { m: month, n: (sp.calls || 0).toLocaleString(L) }))}</span>
-      ${b.month ? `<span class="cm-budget meta">${esc(tr("d_cm.of", { n: usd(b.month) }))}</span>` : ""}</div>
+      ${b.aiCap ? `<span class="cm-budget meta">${esc(tr("d_cm.of", { n: usd(b.aiLeft) }))}</span>` : ""}</div>
     <svg class="cm-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="${esc(tr("d_cm.barl", { n: usd(sp.total), b: usd(b.month || 0) }))}">
-      <rect class="cm-track" x="0" y="0" width="100" height="10"/>${rects}${pace != null ? `<line class="cm-pace" x1="${pace.toFixed(2)}" x2="${pace.toFixed(2)}" y1="-2" y2="12"/>` : ""}</svg>
+      <rect class="cm-track" x="0" y="0" width="100" height="10"/>${rects}</svg>
     ${segs.length ? `<ul class="cm-key">${segs.map(([c, v]) => `<li><i style="background:${WF_COLOR[c] || WF_COLOR.other}" aria-hidden="true"></i>${esc(c === "other" ? tr("d_cm.other") : capName(c))} <b>${usd(v)}</b></li>`).join("")}</ul>` : `<p class="meta">${esc(tr("d_cm.none"))}</p>`}
-    ${compact ? "" : `<p class="meta cm-foot">${esc(tr("d_cm.pace", { n: usd(onPace) }))}${pace != null ? ` · <span class="cm-tick" aria-hidden="true"></span> ${esc(tr("d_cm.today"))}` : ""}${b.aiCap ? ` · ${esc(tr("d_cm.limit", { n: usd(b.aiLeft), c: usd(b.aiCap) }))}` : ""}
+    ${spendEver(sp)}
+    ${compact ? "" : `<p class="meta cm-foot">${esc(tr("d_cm.pace", { n: usd(onPace) }))}${b.aiCap ? ` · ${esc(tr("d_cm.limit", { n: usd(b.aiLeft), c: usd(b.aiCap) }))}` : ""}
       ${(sp.byProvider || []).length ? `<br>${(sp.byProvider || []).map((p) => `${esc(p.name)} <b>${usd(p.usd)}</b>`).join(" · ")}` : ""}</p>`}
   </div>`;
 }
@@ -73,12 +74,12 @@ function wfStages(fresh, prev) {
   const lib = overview.library || {}, L = lang === "ja" ? "ja-JP" : "en-GB";
   const chg = new Map((prev?.diff || []).map((d) => [d.capability, d.after.on ? `→ ${d.after.provider === "own" ? tr("d_wf.ownname") : d.after.providerName || ""}` : `→ ${tr("d_wf.off")}`]));
   const nets = (typeof PLAN_NETS === "function" ? PLAN_NETS() : []).length, made = overview.reels.filter((r) => !r.house && r.rendered).length;
-  const approved = overview.reels.filter((r) => !r.house && r.status === "approved").length, waiting = needsReview().length;
+  const approved = cxCounts("all").ready, waiting = needsReview().length;
   let i = 0;
   const cap = (c) => wfCapNode(c, i++, fresh, chg.get(c));
   const own = (id, nums, st) => wfStudioNode(id, i++, fresh, nums, st);
   return [
-    ["footage", [own("footage", `<b>${(lib.ranch || 0).toLocaleString(L)}</b> ${esc(tr("d_wf.clips"))}`, [lib.ranch ? "ok" : "warn", lib.ranch ? tr("d_wf.unused", { n: (lib.unused || 0).toLocaleString(L) }) : tr("d_wf.addfootage")])]],
+    ["footage", [own("footage", `<b>${(lib.ranch || 0).toLocaleString(L)}</b> ${esc(tr("d_wf.clips"))}`, [lib.ranch ? "ok" : "warn", lib.ranch ? footLeftNow() : tr("d_wf.addfootage")])]],
     ["pick", [own("pick", `<em>${esc(tr("d_wf.free"))}</em>`, ["ok", tr("d_wf.local")])]],
     ["words", [cap("llm")]],
     ["sound", ["voice", "music", "sfx"].map(cap)],
@@ -298,7 +299,7 @@ function wfDetail(id) {
   }
   const lib = overview.library || {}, nets = typeof PLAN_NETS === "function" ? PLAN_NETS() : [];
   const S = {
-    footage: [[[tr("d_wf.f.does"), esc(tr("d_wf.w.footage"))], [tr("d_wf.f.clips"), `${(lib.ranch || 0).toLocaleString(L)} · ${esc(tr("d_wf.unused", { n: (lib.unused || 0).toLocaleString(L) }))}`]], "#/footage", "nav.footage"],
+    footage: [[[tr("d_wf.f.does"), esc(tr("d_wf.w.footage"))], [tr("d_wf.f.clips"), `${(lib.ranch || 0).toLocaleString(L)} ${footLeftHtml()}`]], "#/footage", "nav.footage"],
     pick: [[[tr("d_wf.f.does"), esc(tr("d_wf.w.pick"))]], "#/making", "nav.making"],
     render: [[[tr("d_wf.f.does"), esc(tr("d_wf.w.render"))]], "#/making", "nav.making"],
     you: [[[tr("d_wf.f.does"), esc(tr("d_wf.w.you"))], [tr("d_wf.f.waiting"), String(needsReview().length)]], "#/review", "nav.review"],
@@ -358,7 +359,9 @@ function wfPreview(t) {
 function renderWorkflow() {
   const head = `<div class="pagehead">${crumbs([tr("nav.settings"), "#/accounts"], [tr("d_nav.workflow")])}</div>`;
   if (!wfView || (Date.now() - (wfView.at || 0) > 120e3)) loadWf();
-  if (!wfView) { $("#home").innerHTML = head + loadingHtml(tr("d_nav.workflow")); return; }
+  loadFootHealth();  // opened directly (a bookmark), the Footage block said "nothing waiting" instead of the count
+  // The map counts clips, approved and waiting reels: before both lists are in it said "0 clips, add footage first".
+  if (!wfView || (!wfView.error && (!overviewLoaded || !(postsLogIn || postsFailed)))) { $("#home").innerHTML = head + loadingHtml(tr("d_nav.workflow")); return; }
   if (wfView.error) { $("#home").innerHTML = `${head}<div class="empty"><b>${ico("alert", "sm")} ${esc(tr("d_wf.err"))}</b><span class="meta">${esc(wfView.error)}</span><button type="button" data-wfretry="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("d_wf.retry"))}</button></div>`; return; }
   const v = wfView, fresh = gxFresh("wf"), prev = wfPrev ? v.templates.find((t) => t.id === wfPrev) : null;
   const onCaps = WF_CAPS.filter((c) => v.capabilities[c].on), local = onCaps.filter((c) => v.capabilities[c].local).length;
@@ -385,7 +388,7 @@ function renderWorkflow() {
     <details class="sheet wf-month ly-fold" data-anchor="spend"><summary><h2>${ico("wave", "sm")} ${esc(tr("d_cm.title"))}</h2><span class="meta">${esc(tr("ly_wf.more"))}</span></summary>${costMeter(v.spend)}</details>`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-wfretry]")) { wfView = null; renderHome(true); } });
-/* ---------- Settings › Keys & AI › AI blocks: one block per capability, the service, key, price and on/off ---------- */
+/* ---------- Settings › General & AI › AI blocks: one block per capability, the service, key, price and on/off ---------- */
 function aiBlocksCard() {
   if (!wfView || Date.now() - (wfView.at || 0) > 120e3) loadWf();
   const v = wfView;
@@ -459,7 +462,7 @@ document.addEventListener("click", (e) => {  // "Add your key" on a job: open th
 /* ---------- fallback (18 Nov): when an AI service runs out, the next one takes over (py/studio/fallback.py) ----------
    GET /api/ai/health: each service's health, each block's backup list and what it runs on now. The Workflow graph shows
    "backup: X" on each AI block and an amber "switched" block while it runs on its backup; the detail panel has the
-   block's auto-switch and its ordered backups; Settings › AI blocks has the master switch, the max price rise and the
+   block's auto-switch and its ordered backups; Settings › General & AI › AI blocks has the master switch, the max price rise and the
    services' health with Try again. Every change goes through POST /api/ai/fallback or /api/ai/health/reset. */
 let fbView = null, fbBusy = false, fbAt = 0;
 function loadFb(force) {
@@ -532,7 +535,7 @@ function fbSection(cap) {
     <div class="fb-listhead"><b>${esc(tr("fb_a.list"))}</b><span class="meta">${esc(tr(f.source === "yours" ? "fb_a.src.yours" : "fb_a.src.auto"))}</span>${f.source === "yours" ? `<button type="button" class="linkbtn" data-fbreset="${esc(cap)}" ${fbBusy ? "disabled" : ""}>${esc(tr("fb_a.reset"))}</button>` : ""}</div>
     ${rows.length ? `<ol class="fb-list">${rows.map(row).join("")}</ol>` : `<p class="meta">${esc(tr(f.source === "yours" ? "fb_a.empty" : "fb_a.none", { p }))}</p>`}${add}</section>`;
 }
-/** Settings › AI blocks: the master switch, the max price rise, and every service's health with Try again and Top up. */
+/** Settings › General & AI › AI blocks: the master switch, the max price rise, and every service's health with Try again and Top up. */
 function fbCard() {
   if (!fbView || Date.now() - fbAt > 60e3) loadFb();
   if (!fbView) return `<div class="fb-card"><div class="skel skel-line"></div></div>`;

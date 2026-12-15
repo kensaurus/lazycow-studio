@@ -58,7 +58,7 @@ def test_the_five_genres_are_there_and_each_sets_what_its_genre_needs():
     assert genres.make_settings(ps["myth"])["kicker"] == {"en": "A common myth", "ja": "よくある誤解"}
     for p in ps.values():
         m = p.get("make") or {}
-        assert set(m) <= set(genres.MAKE_KEYS), p["id"]
+        assert set(m) <= {"cut", "music", "look", "recipe", "kicker"}, p["id"]
         assert m.get("cut", "short") in genres.CUTS and m.get("music") in (None, "off")
         assert m.get("look") in (None, *LOOKS) and m.get("recipe") in (None, *RECIPES), p["id"]
 

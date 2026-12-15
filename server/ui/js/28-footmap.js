@@ -1,4 +1,4 @@
-/* ---------- Footage › What you filmed (BL-247): the footage map ----------
+/* ---------- Make › Footage › What you filmed (BL-247): the footage map ----------
    Every clip as a dot, placed by what it shows (py/studio/footmap.py: the search's CLIP embeddings laid out in 2D), so
    clips of the same kind of thing sit together. Coloured by how often each was used in reels (or by season), with each
    group named by its commonest tag, and "Film next": what is used up or missing. A dot opens a small card with the

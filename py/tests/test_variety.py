@@ -1,32 +1,8 @@
-"""Each version differs on near-ties, a clearly better clip still wins, a seed repeats a version,
-and footage from a vouched-for folder counts as ranch footage."""
-import random
+"""Footage from a vouched-for folder counts as the project's own, the taste nudge stays small, and older reels get a trace."""
 from pathlib import Path
 
 from studio.activity import _trace_from_roles
-from studio.assemble import draw
 from studio.config import DATA, trusted_folder
-
-
-def _scored(*scores):
-    return [(s, {"file": f"c{i}.mp4"}) for i, s in enumerate(scores)]
-
-
-def test_near_ties_are_shared_out():
-    picks = {draw(_scored(0.300, 0.299, 0.298, 0.297), random.Random(s)) for s in range(200)}
-    assert picks == {0, 1, 2, 3}
-
-
-def test_a_clearly_better_clip_wins():
-    wins = sum(draw(_scored(0.40, 0.25, 0.24, 0.23), random.Random(s)) == 0 for s in range(500))
-    assert wins >= 495
-
-
-def test_the_same_seed_gives_the_same_version_and_zero_variety_takes_the_best():
-    a = [draw(_scored(0.3, 0.299, 0.298), random.Random(42)) for _ in range(5)]
-    b = [draw(_scored(0.3, 0.299, 0.298), random.Random(42)) for _ in range(5)]
-    assert a == b
-    assert draw(_scored(0.3, 0.31), random.Random(1), variety=0) == 0
 
 
 def test_imports_and_listed_folders_are_trusted(monkeypatch):

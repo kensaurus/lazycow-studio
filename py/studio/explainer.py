@@ -237,7 +237,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
 
             music_ids = {t["id"] for t in library() if t["kind"] == "music" and t.get("license") in ("CC0", "PDM")}
         if music["id"] not in music_ids:
-            errors.append(f"music: {music['id']} is not a CC0 or public-domain track in the audio library (Reels › Audio lists them)")
+            errors.append(f"music: {music['id']} is not a CC0 or public-domain track in the audio library (Make › Audio lists them)")
     if isinstance(script.get("yt"), str) and re.search(r"(^|\s)#\S", script["yt"]):
         warnings.append("yt: hashtags go in tags; the studio adds them under the description (here they would show twice)")
     scenes = script.get("scenes")
@@ -316,7 +316,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             at = f"scene {m['scene'] + 1} {m['field']}"
             row = rows.get(m["id"])
             if not row:
-                errors.append(f"{at}: library id {m['id']} is not in the library (Footage › Library shows each clip's id)")
+                errors.append(f"{at}: library id {m['id']} is not in the library (Make › Footage › Library shows each clip's id)")
                 continue
             m["kind"] = row.get("kind")
             if row.get("kind") == "photo" and "start" in m:

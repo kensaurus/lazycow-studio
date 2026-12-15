@@ -91,8 +91,11 @@ test("one setup list: Home's cards and the header chip count the same essentials
   assert.doesNotMatch(script.replace(steps, ""), /ok: [^,]*postsLog\.some|ok: [^,]*connected\) \|\|/, "no second copy of a step's test outside startSteps");
   for (const id of ["network", "footage", "reel", "book", "vlogs", "ytvlog"]) {
     assert.ok(steps.includes(`id: "${id}"`), id);
-    for (const k of [`d_fw.s.${id}`, `d_fw.d.${id}`]) assert.ok(html.includes(`"${k}":`), `${k} has a label`);
   }
+  // What the cards, the wizard and the palette show: tr(step.key), and the wizard's tr(step.key + ".why").
+  const keys = [...steps.matchAll(/\bkey: "([\w.]+)"/g)].map((m) => m[1]);
+  assert.ok(keys.length >= 9, "every step names its label");
+  for (const k of new Set(keys)) for (const x of [k, `${k}.why`]) assert.equal(html.split(`"${x}":`).length, 3, `${x} has an English and a Japanese label`);
 });
 
 test("choosing a language in the setup wizard redraws the whole page, as the header toggle does", () => {
@@ -158,9 +161,9 @@ test("phones: one header row with the project's name, tab rows show a fade when 
   assert.match(html, /:is\(header \.topnav, \.subtabs, \.posttabs\)\.more-r \{ mask-image/);
 });
 
-test("a swapped-out booking is history: never counted as sent or listed twice (Posting › Sent, Results)", () => {
+test("a swapped-out booking is history: never counted as sent or listed twice (Post › Sent, Results)", () => {
   // The owner's posting log had 137 rows "replaced by a new render"; they took their replacement's state, so Sent said 36
-  // (21 real) and Results › Out and booked said 65 booked on YouTube (29 real).
+  // (21 real) and Learn › Out and booked said 65 booked on YouTube (29 real).
   const pick = (re) => { const m = script.match(re); assert.ok(m, `not found: ${re}`); return m[0]; };
   const src = [pick(/const isHistory = [^\n]+\n/), pick(/function recentPosts\(limit = 10\) \{[\s\S]*?\n\}\n/)].join("\n");
   const postsLog = [
@@ -172,7 +175,7 @@ test("a swapped-out booking is history: never counted as sent or listed twice (P
   const postState = (slug) => ({ youtube: { status: "posted" }, facebook: { status: "posted" } });
   const recentPosts = new Function("postsLog", "postState", `${src}; return recentPosts;`)(postsLog, postState);
   assert.deepEqual(recentPosts(Infinity).map((p) => `${p.slug}/${p.network}/${p.status}`), ["a/youtube/posted", "b/facebook/posted"]);
-  assert.match(script, /for \(const x of out\) \{\n\s+if \(isHistory\(x\)\) continue;/, "Results › Out and booked skips history rows");
+  assert.match(script, /for \(const x of out\) \{\n\s+if \(isHistory\(x\)\) continue;/, "Learn › Out and booked skips history rows");
 });
 
 test("a project already open in its own studio opens there at once, not by a switch that waits (owner, 13 Nov)", () => {
@@ -214,12 +217,17 @@ test("the Review page lists the reels its count says, and neither counts a shelv
   assert.match(script.slice(script.indexOf("async function loadPosting(")).slice(0, 2500), /paintReelCount\(\); setTitle\(\);/, "the number beside Reels follows the posting log");
 });
 
-test("a row of Today has a column for each of its parts", () => {
-  const css = readFileSync(new URL("../server/ui/css/03-pages.css", import.meta.url), "utf8");
-  const cols = (s) => s.replace(/minmax\([^)]*\)/g, "x").trim().split(/\s+/).length;
-  const [wide, phone] = [...css.matchAll(/\.td-row \{[^}]*grid-template-columns: ([^;]+);/g)].map((m) => cols(m[1]));
-  assert.equal(wide, 7, "time, logo, network, kind, picture, name, state");
-  assert.equal(phone, 5, "on a phone the network's name is hidden and the state takes its own line");
+test("Today names each job that stopped, with how often and why, and drops one that worked on its last try", () => {
+  // 15 Dec 2026: "22 jobs failed" beside 1 listed. One line per job, the reason in plain words, what worked since left out.
+  const at = script.indexOf("function nightHtml("), src = script.slice(at, script.indexOf("\n}\n", at) + 2);
+  const job = (slug, status, min, last = "") => ({ slug, kind: "build", status, last, endedAt: Date.now() - min * 60e3 });
+  const run = (jobs, max) => new Function("jobsSince", "nightSince", "postsLog", "isLive", "NET_NAME", "tr", "esc", "ico", "boardName", "jobWhy", "reelName", "todayLog", `${src}\nreturn nightHtml(${max ?? ""});`)(
+    () => jobs, () => Date.now() - 864e5, [], () => false, {}, (k, v) => `${k}${v ? " " + Object.values(v).join(" ") : ""}`, String, () => "", (j) => j.slug, (j) => j.last, (s) => s, {});
+  const html = run([job("a", "error", 5, "no room on the disk"), job("a", "error", 9), job("b", "done", 3), job("b", "error", 20, "old"), job("c", "error", 30, "signed out")]);
+  assert.match(html, /<b>2×<\/b><span>td\.failed a no room on the disk<\/span>/);
+  assert.match(html, /<b>!<\/b><span>td\.failed c signed out<\/span>/);
+  assert.doesNotMatch(html, /td\.failed b/, "b worked after it failed");
+  assert.match(run([1, 2, 3, 4, 5, 6].map((n) => job("j" + n, "error", n, "x")), 4), /<b>\+2<\/b><span>t43_morefailed/, "the rest are counted, not dropped");
 });
 
 test("a p value is never written as p = 0", () => {

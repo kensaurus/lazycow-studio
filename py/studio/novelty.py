@@ -564,15 +564,6 @@ def freshness(project: dict, led: Ledger | None = None) -> dict:
             "music": u["music"][0] if u["music"] else None}
 
 
-def report(slugs: list[str] | None = None) -> dict:
-    """Freshness of many reels at once (Review, Posting, the CLI)."""
-    from studio.projects import all_projects
-
-    projects = {p["slug"]: p for p in all_projects() if p.get("slug")}
-    led = ledger()
-    return {slug: freshness(projects[slug], led) for slug in (slugs or list(projects)) if slug in projects}
-
-
 # --- BL-186: diversity extras (docs/research/2026-11-29-reel-genres-and-variety.md §4e) ---------------------------------
 
 # 4e.5 The sameness gate: how alike two reels are to someone who sees both, 0-1. A new reel is drawn again (a new seed)

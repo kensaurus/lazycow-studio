@@ -2,6 +2,57 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.43.0 (2026-12-16)
+
+The console, gone through as someone who installs it and wants to know what went well, what it costs and what to do next.
+It has four places instead of seven sections, says only what its numbers prove, and puts a reel's result beside what the
+reel was made of. A clean-up of the code and the package came first.
+
+### Added
+- The reel editor: how a reel did on each network as a multiple of a typical post, the choices it was made with, how the
+  other reels with each choice did, and **Make another like this**. Reel cards and Every post (a **vs typical** column)
+  show the same multiple. Also `choices` in `GET /api/perf?slug=`, `times` in `/api/perf/table`, and the MCP tool
+  `perf_reel`.
+- Results names the kind of video that does best when it is not one the studio made, and By type has a row for those
+  uploads. A time-lapse is recognised by its title.
+- What needs you: a network that reaches almost no one offers to stop the posts still booked there. Nothing stops until
+  you confirm.
+- Today: what happened since yesterday evening, with each failed job named and its reason.
+- `npm run knip`, in CI too: it fails on an unused file, export or package. Tests do the same for the console's labels,
+  styles and names (`test/ui-dead.test.mjs`), plain JavaScript (`test/node-dead.test.mjs`) and the Python package
+  (`py/tests/test_dead_code.py`).
+
+### Changed
+- Four places in the order work moves: **Today**, **Make**, **Post** and **Learn**, with Settings and More tools as icons,
+  and one style of tabs. Keys 1 to 6 open them. Home and the old Today page are one page. Every older address still works.
+- The Reels page opens on the reels and their stages. The Studio Monitor, which repeated them, is gone.
+- What worked lists only what is at least 90% likely to beat the other choices, the bar the studio itself acts on. Weaker
+  signs are folded as early hints (`hints` in `GET /api/perf/summary`).
+- AI spending is one set of numbers on every page: this month, all time, per post that went out, and what is left before
+  the limit. The month's ceiling is what the limit still allows, not the daily budget times 31. New in
+  `GET /api/ai/spend`: `ever`, `outsideLimit`, `posted`, `perPosted`.
+- The footage left is counted one way everywhere: how many reels the unused clips are enough for.
+- "Runs by itself" says when drafts were last made, and that looks are still random while nothing is proven.
+- A network that posts but is shown to no one reads "Connected, not shown to anyone" on Accounts, not "Ready".
+- Research says when web search credits are gone and when they come back, and turns **Look it up** off until then.
+- The server asks Python through one module (`server/py.mjs`); the same code stood in six places. Japanese text in an
+  answer can no longer be broken where two chunks of output meet.
+
+### Fixed
+- Pinterest's saves of the account's own Pins were counted as reactions.
+- Make reels leaned towards one-take reels and site walks because the channel's time-lapses did well.
+- A new, empty project could show another project's post that was not booked, and "No unused footage left".
+- Footage said nothing was booked while the bookings were still loading.
+- Every text that sent you to "Keys & AI" now says General & AI, the tab's name.
+- Workflow, opened directly, said no footage was waiting before it had counted.
+- Stop bookings: a list that arrived late could tick networks in a dialog opened after it.
+- Reels: with reels to review, **New video** dropped onto a line of its own.
+- Dark colours: some headings on Today and on Accounts could not be read.
+
+### Removed
+- Code nothing used: about 40 Python names, exports, a script, more than 150 labels in each language, about 190 styles and 18
+  pictures. The `budoux` package and the 21 it brought are gone from the install.
+
 ## 0.42.1 (2026-12-15)
 
 Every page of the studio was opened and read, on a desktop in English and on a phone in Japanese, after a month of

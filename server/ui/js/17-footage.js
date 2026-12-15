@@ -1,4 +1,4 @@
-/* ---------- Footage › Health: the runway and where it was filmed (batch B, 17 Nov) ----------
+/* ---------- Make › Footage › Health: the runway and where it was filmed (batch B, 17 Nov) ----------
    Runway: the reels of fresh footage left (/api/footage/health reelsLeft) against the pace the schedule uses new reels
    (different reels booked over the next 14 days, from the posting log), after the days already booked. "Film by" is
    when the last of it would have to be cut and booked (3 days before it runs out); it opens "Film next". */
@@ -13,6 +13,7 @@ function runwayOf(h) {
   const in14 = ahead.filter((p) => new Date(p.at).getTime() <= now + 14 * D);
   const reels14 = new Set(in14.map((p) => p.slug)).size, pace = reels14 / 14;
   const booked = ahead.length ? Math.max(0, (Math.max(...ahead.map((p) => new Date(p.at).getTime())) - now) / D) : 0;
+  if (!postsLogIn && !postsLog.length) return { pace: 0, wait: true, reelsLeft: h.reelsLeft };  // not asked yet is not "nothing booked"
   if (!pace) return { pace: 0, posts14: in14.length, booked, reelsLeft: h.reelsLeft };
   const days = booked + h.reelsLeft / pace, more = h.more ? [booked + (h.reelsLeft + h.more.low) / pace, booked + (h.reelsLeft + h.more.high) / pace] : null;
   return { pace, reels14, posts14: in14.length, booked, days, more, reelsLeft: h.reelsLeft, filmBy: now + Math.max(0, days - RW_LEAD) * D, end: now + days * D };
@@ -23,7 +24,7 @@ function runwayHtml(h) {
   // 7 Dec 2026: how much of the usable footage reels have shown (py/studio/footage.py coverage): a clip stays in use
   // while it has seconds nobody saw, so a library can read "worn" by reels and still be mostly unseen.
   const s = h.seconds, seen = s && s.usableSec ? `<p class="meta" data-fseen="1">${esc(tr("rw.seen", { a: s.shownSec.toLocaleString(L), b: s.usableSec.toLocaleString(L), p: s.share, o: s.open, v: s.videos }))}</p>` : "";
-  if (!r.pace) return `<section class="rw mo-gfx" data-gx="rw"><h4 class="rf-title">${esc(tr("rw.title"))}</h4><p class="meta">${esc(tr("rw.nopace", { n: r.reelsLeft }))}</p>${seen}</section>`;
+  if (!r.pace) return `<section class="rw mo-gfx" data-gx="rw"><h4 class="rf-title">${esc(tr("rw.title"))}</h4><p class="meta">${esc(r.wait ? bookingsWait() : tr("rw.nopace", { n: r.reelsLeft }))}</p>${seen}</section>`;
   const N = Math.round(r.days), low = r.days < 7, span = Math.min(56, Math.max(21, Math.ceil(Math.max(r.days, r.more?.[1] || 0) / 7) * 7));
   const W = fhVizW(), X0 = 14, X1 = W - 14, px = (d) => X0 + (Math.min(span, Math.max(0, d)) / span) * (X1 - X0), Y = 52, BH = 22;
   const fb = (r.filmBy - Date.now()) / 864e5;
@@ -411,7 +412,7 @@ function addCard(kind, title, desc, actions, extra = "") {
   return `<li class="ah-card ${k.cls} ${extra}"><span class="sn-ico ah-ico" aria-hidden="true">${ico(k.icon)}</span>
     <div class="ah-body"><h4>${title}</h4><p>${desc}</p><div class="ah-acts">${actions}</div></div></li>`;
 }
-/* The one drop zone (Footage › Add, and Home for a project with no footage yet): Choose a folder opens the folder picker,
+/* The one drop zone (Make › Footage › Add, and Home for a project with no footage yet): Choose a folder opens the folder picker,
    Choose files the system file dialog; a drop anywhere on the page goes the same way (takeFiles). */
 function addDropHtml(title, sub, cls = "") {
   return `<div class="ah-drop ${cls}">
@@ -435,7 +436,7 @@ document.addEventListener("toggle", (e) => {
   foot.otherShown = foot.otherOpen = e.target.open; lsSet("lc.ah.other", foot.otherOpen ? "1" : "");
   if (foot.otherOpen) renderHome(true);
 }, true);
-/* The map of where footage comes from folds on its own (Footage › Add with Other ways open was 2.6 screens on a phone):
+/* The map of where footage comes from folds on its own (Make › Footage › Add with Other ways open was 2.6 screens on a phone):
    open on a wide screen, folded on a phone until opened; the person's choice is remembered on this browser. It is drawn
    only when open (it reads the whole library). */
 function addMapOpen() {
@@ -477,7 +478,7 @@ function addHub() {
     <div class="ah-dropmsg" aria-hidden="true"><div class="ah-dmbox"><span class="ah-dmico">${ico("download")}</span><b>${tr("dz.title")}</b><span class="meta">${tr("dz.where")}</span></div></div>
   </section>`;
 }
-/* Choose a folder (the drop zone's button, here and on Home): the folder picker, on Footage › Add. */
+/* Choose a folder (the drop zone's button, here and on Home): the folder picker, on Make › Footage › Add. */
 document.addEventListener("click", (e) => {
   if (!e.target.closest?.("[data-pickfolder]")) return;
   e.preventDefault();
@@ -688,7 +689,7 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("#newReelInline")) return $("#newReel").click();
   if (alt) { e.stopPropagation(); return otherOpening(alt.dataset.alt); }
   if (rm) { e.stopPropagation(); if (!rm.dataset.remake) return; return autopilot([rm.dataset.remake]); }
-  // From another page (Today, Being made, the Monitor on Home): the page is Reels before the address changes, so the
+  // From another page (Today, Being made): the page is Reels before the address changes, so the
   // router keeps the stage picked instead of resetting it for a new page.
   if (hf) { homeFilter = hf.dataset.hf; if (!atHome() || page !== "reels") { page = "reels"; location.hash = "#/reels"; } return renderHome(); }
   const thEdit = e.target.closest("[data-theme-edit], [data-theme-new]");

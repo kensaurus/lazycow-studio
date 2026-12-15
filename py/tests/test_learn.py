@@ -1,3 +1,4 @@
+import json
 
 
 def test_each_lesson_the_loop_acts_on_is_written_down(tmp_path, monkeypatch):
@@ -8,10 +9,9 @@ def test_each_lesson_the_loop_acts_on_is_written_down(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA", tmp_path)
     learn.note_lesson("reel", "fire-1124", mode="learned", why="Learned: Punch look 1.7×")
     learn.note_lesson("retired", None, ja="区画がないから、好きな場所に張る。")
-    got = learn.lessons()
-    assert [g["kind"] for g in got] == ["retired", "reel"], "newest first"
-    assert got[1]["slug"] == "fire-1124" and got[1]["mode"] == "learned"
-    assert (tmp_path / "lessons.jsonl").read_text(encoding="utf-8").count("\n") == 2
+    got = [json.loads(x) for x in (tmp_path / "lessons.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [g["kind"] for g in got] == ["reel", "retired"]
+    assert got[0]["slug"] == "fire-1124" and got[0]["mode"] == "learned"
 
 
 def test_a_lesson_line_never_stops_the_work(monkeypatch):

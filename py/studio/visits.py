@@ -3,7 +3,7 @@ FILE: py/studio/visits.py
 PURPOSE: Which reels bring people to the website (BL-209). Every link the studio posts carries utm_source=<network>,
          utm_medium=social and utm_campaign=<reel slug> (studio.reels._utm); this module reads the website's own
          analytics for those tags, from whichever tool the project uses.
-OVERVIEW: One project, one source (Results › Where views come from › Website visits; DATA/visits.json):
+OVERVIEW: One project, one source (Learn › Where views come from › Website visits; DATA/visits.json):
             umami      GET  {url}/api/websites/{site}/utm/metrics?type=utm_campaign|utm_source  -> [{utm, views}]
                        (self-hosted: url is the instance; Umami Cloud: https://api.umami.is/v1). Bearer token or API key.
             plausible  POST {url}/api/v2/query {site_id, metrics: [visitors, visits], date_range, dimensions:
@@ -145,7 +145,7 @@ def _http(method: str, url: str, *, body: dict | bytes | None = None, headers: d
 def _need(s: dict, *keys: str) -> None:
     missing = [k for k in keys if not s.get(k)]
     if missing:
-        raise VisitsError(f"Website visits: {', '.join(missing)} not set yet (Results › Where views come from › Website visits)")
+        raise VisitsError(f"Website visits: {', '.join(missing)} not set yet (Learn › Where views come from › Website visits)")
 
 
 UMAMI_SOURCES = 20  # one call per network that sent visits (utm_source), the busiest first
@@ -219,7 +219,7 @@ READERS = {"umami": _umami, "plausible": _plausible, "ga4": _ga4}
 def campaigns(days: int = 30, s: dict | None = None) -> list[dict]:
     s = s or settings()
     if s["source"] == "none":
-        raise VisitsError("Website visits are off: choose where your website counts visits (Results › Where views come from › Website visits)")
+        raise VisitsError("Website visits are off: choose where your website counts visits (Learn › Where views come from › Website visits)")
     until = datetime.now(timezone.utc)
     return READERS[s["source"]](s, until - timedelta(days=max(1, min(365, int(days)))), until)
 

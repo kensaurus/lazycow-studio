@@ -37,7 +37,7 @@ def call(method: str, url: str, need: str, body: dict | None = None, params: dic
 
     youtube.use("main")
     if not youtube._load_token():
-        raise NotAllowed(f"Connect Google first (Settings › Keys & AI › YouTube), then allow {FEATURE[need]}.")
+        raise NotAllowed(f"Connect Google first (Settings › General & AI › YouTube), then allow {FEATURE[need]}.")
     acct = youtube.scope_account(need)  # main, or the person's own account kept for Google tools (a Brand Account cannot)
     if not acct:
         raise NotAllowed(f"{FEATURE[need]} is not allowed yet: press \"Allow {FEATURE[need]}\" and tick it on Google's page.")

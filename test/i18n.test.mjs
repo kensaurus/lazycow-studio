@@ -3,7 +3,6 @@
  * PURPOSE: The studio's two languages stay in step: every English label has a Japanese one, and back.
  * USAGE: npm test
  */
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assemblePage } from "../server/ui.mjs";
