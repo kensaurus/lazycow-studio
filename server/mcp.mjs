@@ -1571,13 +1571,15 @@ async function onLine(line) {
     } finally {
       if (m && m.id !== undefined) cancelled.delete(m.id);
       inflight--;
-      if (stdinClosed && inflight === 0) process.exit(0);
+      if (stdinClosed && inflight === 0) leave();
     }
   }));
 }
 
 const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
 rl.on("line", (line) => { onLine(line).catch((err) => console.error(err)); });
-rl.on("close", () => { stdinClosed = true; if (inflight === 0) process.exit(0); });
+// Only once every reply is out: a pipe on macOS takes 64 KB at a time, and leaving at once cut a long reply short.
+const leave = () => process.stdout.write("", () => process.exit(0));
+rl.on("close", () => { stdinClosed = true; if (inflight === 0) leave(); });
 process.stdout.on("error", () => process.exit(0));  // the client went away
 console.error(`lazycow mcp ${VERSION}: talking to the studio at ${BASE}`);

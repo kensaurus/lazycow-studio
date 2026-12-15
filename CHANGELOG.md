@@ -25,6 +25,8 @@ daily posting. The worst find was not on a page: LinkedIn had dropped three book
   Connection check no longer run out of their place.
 - Japanese: what worked, the p value and the note about the Chrome window are in Japanese. A p value is never "0".
 - Research credits never show below 0.
+- MCP server: on macOS a long reply could be cut short when the client closed its side right after asking.
+- Security: css-what 8.1.0 (three moderate advisories; it reaches the studio through the Japanese line breaker).
 
 ### Added
 - Once a day, the LinkedIn bookings still to come are looked up on LinkedIn's own list.
