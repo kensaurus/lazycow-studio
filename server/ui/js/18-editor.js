@@ -475,12 +475,13 @@ let postsLoaded = false, postsFailed = false, postsLogIn = false, postsError = "
 async function loadPosting() {
   let failed = false, answered = "";
   const keep = (old) => (err) => { failed = true; if (err && !err.offline && !err.blocked && err.message) answered ||= err.message; return old; };
-  [yt, postsLog, connections] = await Promise.all([api("/api/youtube").catch(keep(yt)), api("/api/posts").then((v) => { postsLogIn = true; return v; }).catch(keep(postsLog)), api("/api/connections").catch(keep(connections))]);
+  [yt, postsLog, connections] = await Promise.all([api("/api/youtube").catch(keep(yt)), api("/api/posts").then((v) => { postsLogIn = true; postsLog = v; return v; }).catch(keep(postsLog)), api("/api/connections").catch(keep(connections))]);
   postsFailed = failed && !postsLoaded;
   postsError = failed ? answered : "";
   if (!failed) { postsLoaded = true; postsHash = JSON.stringify(postsLog.map((p) => [p.id, p.status, p.at, p.url, p.seen_at])); postNews(postsLog); loadStale(); if (page === "posting") loadAuto(); }
   if (failed) { setTimeout(() => loadPosting(), 4000); if (postsLoaded) toast(`${ico("alert", "sm")} ${tr("load.stale")}`, 4000); }
   lastSync = Date.now(); paintSync();
+  if (overviewLoaded) { paintReelCount(); setTitle(); }
   if (drawer) paintDrawer();
   if (yt.connected && ytVideos === null) {
     ytVideos = undefined;
@@ -541,8 +542,9 @@ function postLine(p, compact = false, rep = null, inDay = false) {
   const when = `${verb} ${p.at ? esc(whenText(p.at)) : ""}${due ? ` · <b style="color:var(--warn)">${tr("x.due")}</b>` : ""}`;
   // In a day card: the reel's first frame and its words, the network and the time; its file name stays small.
   const r = inDay ? overview.reels.find((x) => x.slug === p.slug) : null;
+  const set = r ? null : (globalThis.PH_SETS || []).find((x) => x.id === p.slug);  // a photo post: its first slide
   if (inDay) return `<div class="plan-row pcard s-${p.status}">
-    <a class="pthumb" href="#/reel/${esc(p.slug)}" style="background-image:url('${r?.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')" aria-label="${esc(r?.title || p.slug)}"></a>
+    <a class="pthumb" href="#/reel/${esc(p.slug)}" style="background-image:url('${r?.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : set?.slides?.[0] ? phFile(set, set.slides[0]) : ""}')" aria-label="${esc(r?.title || reelName(p.slug))}"></a>
     <div class="pbody"><div class="ptop">${netLogo(chOf(p.network), "sm")}<span>${esc(NET_NAME[p.network] || p.network)}</span>${vxTag(postType(p))}<span class="ptime">${p.at ? esc(timeOnly(p.at)) : ""}</span>${due ? `<b class="pdue">${tr("x.due")}</b>` : ""}</div>
       <a class="ptitle" href="#/reel/${esc(p.slug)}">${esc(r?.title || reelName(p.slug))}</a>${r?.title ? `<span class="pslug">${esc(p.slug)}</span>` : ""}
       ${rep ? `<div class="meta warnline">${ico("alert", "sm")} ${tr("w.repeatpost", { s: esc(rep.slug), t: esc(whenText(rep.at)) })}</div>` : ""}${staleLine(p)}</div>

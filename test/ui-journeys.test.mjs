@@ -182,3 +182,63 @@ test("a project already open in its own studio opens there at once, not by a swi
   assert.match(script, /wsView\.elsewhere\?\.\[w\.id\] \? `<a class="btn primary"[^`]*target="_blank"/, "Open its studio is the main button");
   assert.match(script, /tr\("ws\.pendingwhat"/, "a waiting switch says what it waits for");
 });
+
+test("the setup wizard waits for the accounts and posts before it calls a studio unfinished", () => {
+  // 15 Dec 2026: judged before they arrived, it covered a finished studio in every new browser.
+  const at = script.indexOf("function paintStartChip("), body = script.slice(at, at + 900);
+  const gate = body.indexOf("!startKnown"), opens = body.indexOf("wizardTried = true");
+  assert.ok(at > 0 && gate > 0 && opens > gate, "the facts are asked for before the wizard can open");
+  assert.match(script.slice(script.indexOf("async function askStartFacts(")), /api\("\/api\/connections"\), api\("\/api\/youtube"\), api\("\/api\/posts"\)/);
+});
+
+test("Home's Next posts leaves out what already went out today", () => {
+  // It asked for the state "posted", a word lnState never gives, so every post sent today stayed listed as next.
+  const states = script.match(/const lnState = \(p\) => \(([^;]+);/)[1];
+  const at = script.indexOf("function renderHomePage("), line = script.slice(at).match(/outs = laneData\(\[today\]\)\.items\.filter\(([^;]+);/)[1];
+  for (const word of line.match(/"(\w+)"/g)) assert.ok(states.includes(word), `${word} is a state lnState gives`);
+  assert.match(line, /"out"/);
+});
+
+test("a photo post linked like a reel opens its set on Photo posts", () => {
+  const at = script.indexOf("function route()"), body = script.slice(at, at + 700);
+  assert.match(body, /PHOTO_SET_RX\.test\(m\[1\]\)\) \{ phSel = m\[1\]; location\.replace\("#\/photos"\); return; \}/);
+  const rx = new RegExp(script.match(/const PHOTO_SET_RX = \/(.+)\/;/)[1]);
+  assert.ok(rx.test("1129-121452-09-polaroid-night") && !rx.test("day-1129-take") && !rx.test("ex-three-ways"));
+});
+
+test("the Review page lists the reels its count says, and neither counts a shelved one", () => {
+  // 15 Dec 2026: "To review 0" stood over "1 waiting": the list had its own rule and offered a reel marked Don't post.
+  assert.match(script, /function reviewList\(\) \{ return needsReview\(\); \}/);
+  assert.match(script, /const needsReview = [^\n]*!r\.wordsPending && !isSkipped\(r\.slug\)/);
+  assert.match(script, /const known = overviewLoaded && \(one \|\| postsLogIn \|\| postsFailed\);/, "what is shelved comes with the posting log");
+  assert.match(script.slice(script.indexOf("async function loadPosting(")).slice(0, 2500), /paintReelCount\(\); setTitle\(\);/, "the number beside Reels follows the posting log");
+});
+
+test("a row of Today has a column for each of its parts", () => {
+  const css = readFileSync(new URL("../server/ui/css/03-pages.css", import.meta.url), "utf8");
+  const cols = (s) => s.replace(/minmax\([^)]*\)/g, "x").trim().split(/\s+/).length;
+  const [wide, phone] = [...css.matchAll(/\.td-row \{[^}]*grid-template-columns: ([^;]+);/g)].map((m) => cols(m[1]));
+  assert.equal(wide, 7, "time, logo, network, kind, picture, name, state");
+  assert.equal(phone, 5, "on a phone the network's name is hidden and the state takes its own line");
+});
+
+test("a p value is never written as p = 0", () => {
+  const src = script.match(/function pText\(p\) \{[^\n]+/)[0], pText = new Function(`${src}; return pText;`)();
+  assert.deepEqual([pText(0), pText(0.0004), pText(0.012), pText(null)], ["< 0.001", "< 0.001", "= 0.012", "–"]);
+});
+
+test("what worked reads in Japanese on a Japanese page, from the same numbers", () => {
+  const src = script.slice(script.indexOf("const DAY_JA = "), script.indexOf("function findHead("));
+  const ja = Object.fromEntries([...script.matchAll(/"?(p43_[\w.]+)"?: "([^"]*)"/g)].map((m) => [m[1], m[2]]));  // ja comes second, so it wins
+  const tr = (k, v = {}) => (ja[k] || k).replace(/\{(\w+)\}/g, (_, x) => v[x]);
+  const make = (lang) => new Function("lang", "I18N", "tr", "nameOf", "rbLen", `${src}; return { findLabel, findSentence };`)(lang, { ja }, tr, (_, x) => x, (x) => x);
+  const e = { feature: "weekday", level: "Saturday", label: "posting on Saturday", mult: 1.24, posts: 11, pBetter: 0.8, sentence: "posting on Saturday: about 1.2x" };
+  assert.equal(make("ja").findLabel(e), "土曜の投稿");
+  assert.equal(make("ja").findSentence(e), "ふつうの投稿の約1.2倍（11件、たぶん効いている、まだ不確か）");
+  assert.equal(make("en").findSentence(e), e.sentence);
+});
+
+test("on a phone every settings section is in the row, also those of the Advanced fold", () => {
+  const css = readFileSync(new URL("../server/ui/css/04-home-settings.css", import.meta.url), "utf8");
+  assert.match(css, /\.ks-adv, \.ks-adv::details-content \{ display: contents; \}/);
+});

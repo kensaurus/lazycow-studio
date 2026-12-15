@@ -267,7 +267,8 @@ const ideaStarted = {};
    three decisions (approve, new words, open in the editor). Rows load their details as they come into view. */
 const revCache = {}; let revBusy = "", revPlay = "";
 async function loadRev(slug) { if (revCache[slug]) return; revCache[slug] = "loading"; try { revCache[slug] = await api("/api/reel?slug=" + encodeURIComponent(slug)); } catch { revCache[slug] = { error: true }; } if (page === "review") renderHome(true); }
-function reviewList() { return overview.reels.filter((r) => !r.house && r.rendered && r.status === "rendered" && !busyJob(r) && !r.wordsPending); }
+/* The same reels the "To review" count says (it listed shelved ones too: "To review 0" over "1 waiting", 15 Dec 2026). */
+function reviewList() { return needsReview(); }
 /* What Approve leads to, in one sentence that follows the Runs by itself switch (fresh-user review: "the user can't
    tell if Approve posts now"). */
 function afterApprove() {
@@ -333,10 +334,11 @@ document.addEventListener("click", (e) => {
 function renderReview() {
   const one = revOnly && overviewLoaded ? overview.reels.find((r) => r.slug === revOnly) : null;
   // The kind chosen in the row above (Reels, Explainers, ...) applies here too, as its count says (22-console.js).
+  const known = overviewLoaded && (one || postsLogIn || postsFailed);  // until the posting log is in, a shelved reel would be offered for approval
   const list = one ? [one] : vxFilter(reviewList(), vxSel);
-  const head = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/"], [tr("nav.review")])}<span class="meta">${overviewLoaded ? tr("rv.count", { n: list.length }) : "…"}</span></div>`
-    + (list.length ? `<p class="note rvafter">${ico("info", "sm")} ${afterApprove()}</p>` : "") + rvAskHtml();
-  if (!overviewLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.review")); return; }
+  const head = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/"], [tr("nav.review")])}<span class="meta">${known ? tr("rv.count", { n: list.length }) : "…"}</span></div>`
+    + (known && list.length ? `<p class="note rvafter">${ico("info", "sm")} ${afterApprove()}</p>` : "") + rvAskHtml();
+  if (!known) { $("#home").innerHTML = head + loadingHtml(tr("nav.review")); return; }
   const where = rvWhere();
   if (!list.length) {
     const any = overview.reels.some((r) => !r.house);
@@ -644,7 +646,7 @@ function renderIdeas() {
   const hue = { ideas: 45, events: 200, "site-check": 145, page: 265, links: 15, bluesky: 210, website: 160, mentions: 330 };
   const busy = ideasBusy[k], res = ideasRes[k];
   const waited = busy ? Math.round((Date.now() - (ideaStarted[k] || Date.now())) / 1000) : 0;
-  $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting"), "#/posting"], [tr("nav.ideas")])}<span class="meta">${esc(lang === "ja" && researchView?.ready && researchView?.credits?.remaining != null ? tr("d_id.ready", { n: Number(researchView.credits.remaining).toLocaleString("ja-JP") }) : (researchView?.summary || "").replace(/Firecrawl credits/, tr("idea.credits")))}</span></div>
+  $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting"), "#/posting"], [tr("nav.ideas")])}<span class="meta">${esc(lang === "ja" && researchView?.ready && researchView?.credits?.remaining != null ? tr("d_id.ready", { n: Math.max(0, Number(researchView.credits.remaining)).toLocaleString("ja-JP") }) : (researchView?.summary || "").replace(/Firecrawl credits/, tr("idea.credits")))}</span></div>
     <p class="intro">${trA("idea.intro")}</p>
     ${researchView && !ready && !IDEA_OWN[k] ? `<div class="helpnote">${ico("shield", "sm")}<div><b>${tr("idea.nokey")}</b><p class="meta">${tr("idea.nokeyhint")}</p></div><a class="btn primary" href="#/keys/keys" data-kind="open">${tr("sub.keys")}</a></div>` : ""}
     <nav class="itabs" role="tablist">${IDEA_TOOLS.map(([t, ic, ti]) => `<a role="tab" href="#/ideas/${t}" class="${t === k ? "on" : ""}" aria-selected="${t === k}">${kTile({ icon: ic, hue: hue[t] }, "xs")}<span>${tr(ti)}</span>${ideasBusy[t] ? `<span class="spin sm"></span>` : ideasRes[t] && !ideasRes[t].error ? `<i class="idot"></i>` : ""}</a>`).join("")}</nav>

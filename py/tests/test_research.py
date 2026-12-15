@@ -414,3 +414,9 @@ def test_the_link_check_never_reaches_this_computer_by_name_or_redirect(monkeypa
     monkeypatch.setattr(socket, "getaddrinfo", lambda host, port: [(2, 1, 6, "", ("93.184.216.34", 0))])
     assert research._ping("https://example.com/")["status"] == "ok" and called
     assert research._NoRedirect().redirect_request(None, None, 302, "Found", {}, "http://127.0.0.1/") is None
+
+
+def test_an_overdrawn_account_has_no_credits_left_not_minus_500(env, monkeypatch):
+    # 15 Dec 2026: Firecrawl answers below zero once a plan is overdrawn, and the page said "-500 web search credits left".
+    use(monkeypatch, [("GET", "/v2/team/credit-usage", [(200, {"success": True, "data": {"remainingCredits": -500, "planCredits": 1000}})])])
+    assert research.run("status", {})["summary"] == "Research is ready. 0 Firecrawl credits left."

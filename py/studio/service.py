@@ -14,6 +14,8 @@ NOTES: Local only (stdin/stdout of a child process). Each request carries `_rid`
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -250,24 +252,78 @@ def _library_rows() -> dict:
     return _COUNTS["rows"]
 
 
-_FILM = {"at": 0.0, "data": []}
+_FILM = {"at": 0.0, "data": [], "asked": False, "child": 0.0}
 
 
 def _themes_changed() -> None:
     """A theme saved or deleted: what to film next and the footage health (both per theme, kept ten minutes) are worked
     out again on the next ask, so the theme badges and the runway show the new theme at once, not ten minutes later."""
-    _FILM["at"] = 0.0
+    _FILM.update(at=0.0, asked=True, child=0.0)  # worked out now: not the kept answer, nor one begun before the change
     _FOOTAGE.pop("data", None)
 
 
+def _film_file() -> Path:
+    from studio.config import DATA
+
+    return DATA / "film-next.json"
+
+
+def _film_kept() -> list | None:
+    """The last answer on disk, when it was for the same themes."""
+    from studio.assemble import THEMES
+
+    try:
+        kept = json.loads(_film_file().read_text(encoding="utf-8"))
+        return kept["data"] if kept["themes"] == sorted(THEMES) and isinstance(kept["data"], list) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def film_refresh() -> list:
+    """Work out what to film next (one picture search per theme) and keep the answer on disk."""
+    from studio.assemble import THEMES, film_next
+
+    data = film_next()
+    try:
+        tmp = _film_file().with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({"themes": sorted(THEMES), "data": data}, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(_film_file())
+    except OSError:
+        pass  # a full or read-only disk: the answer still shows, only the next start is slower
+    return data
+
+
 def _film_next() -> list:
+    """What to film next, kept ten minutes. Its searches load the picture models, about 20 s in a fresh helper, and the
+    reel list carries it: every page was blank for half a minute after a restart (37 s on 15 Dec 2026). So a fresh helper
+    answers with what the last one kept, and a process of its own works out the new answer."""
     import time
 
-    if time.time() - _FILM["at"] > 600:
-        from studio.assemble import film_next
-
-        _FILM["data"] = film_next()
-        _FILM["at"] = time.time()
+    now = time.time()
+    if now - _FILM["at"] <= 600:
+        return _FILM["data"]
+    if not _FILM["asked"]:
+        _FILM["asked"] = True
+        kept = _film_kept()
+        if kept is not None:
+            try:
+                subprocess.Popen([sys.executable, "-c", "from studio.service import film_refresh; film_refresh()"],
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                _FILM.update(data=kept, at=now - 600 + 90, child=now)  # looked at again in 90 s
+                return kept
+            except OSError:
+                pass
+    if _FILM["child"]:
+        begun, _FILM["child"] = _FILM["child"], 0.0
+        try:
+            fresh = _film_kept() if _film_file().stat().st_mtime >= begun else None
+        except OSError:
+            fresh = None
+        if fresh is not None:
+            _FILM.update(data=fresh, at=now)
+            return fresh
+    _FILM.update(data=film_refresh(), at=now)
     return _FILM["data"]
 
 

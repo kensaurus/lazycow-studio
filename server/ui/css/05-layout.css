@@ -435,7 +435,7 @@
     .uix-switch { padding: 6px 10px; } .uix-switch > .meta { display: none; }  /* the page's lead says the same */
     .mt-private { font-size: 12px; margin-top: 8px; }
     /* Settings: the connection check's button on its title row. */
-    .nchead { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .nchead { display: grid; grid-template-columns: auto minmax(0, 1fr); } .nchead > button { justify-self: end; min-width: 0; white-space: normal; }
     .nchead > .meta { grid-column: 1 / -1; order: 3; }
     .nchead > .grow { display: none; }
     .netcheck { margin-bottom: 12px; }

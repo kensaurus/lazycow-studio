@@ -345,3 +345,17 @@ def test_a_render_of_a_changed_script_records_when_it_changed(tmp_path):
     assert ex.script_changed_at(m, "fp-b") == at, "rendering it again keeps when it changed"
     m.write_text("{not json", encoding="utf-8")
     assert ex.script_changed_at(m, "fp-b") is None
+
+
+def test_a_post_that_carries_the_link_does_not_send_people_to_the_profile(monkeypatch):
+    """15 Dec 2026: a LINE message said "see the link in our profile" right above the link itself."""
+    monkeypatch.setattr(ex, "_link", lambda ch: f"https://example.com/?utm_source={ch}")
+    reel = {"slug": "ex-a", "tags": [], "explainer": {"slug": "ex-a", "title": "T", "yt": "Y", "ig": "本文です。\n\nくわしくはプロフィールのリンクから。"}}
+    for ch in ("line-oa", "line-voom", "pinterest", "threads"):
+        text = ex.post_text(reel, ch)
+        assert "プロフィール" not in text and "本文です。" in text and "https://example.com/" in text, ch
+    assert "プロフィールのリンク" in ex.post_text(reel, "instagram")  # links do not open there: the profile carries it
+    assert ex.without_profile_link("Body.\n\nMore at the link in bio.") == "Body."
+    assert ex.without_profile_link("くわしくはプロフィールのリンクから。") == "くわしくはプロフィールのリンクから。"  # never an empty post
+    monkeypatch.setattr(ex, "_link", lambda ch: "")
+    assert "プロフィール" in ex.post_text(reel, "line-oa")  # no link of its own: the line is still true

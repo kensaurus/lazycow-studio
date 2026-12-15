@@ -93,8 +93,8 @@ function tryRow(x) {
 }
 function effectRow(e) {
   // 30 Nov 2026: under 10 posts a side the tag says the count, not a multiple (studio.learn FINDING_MIN_POSTS; 24-pace.js).
-  if (!paceEnough(e)) return `<li><span class="tag t-unsure" title="${esc(tr("pace_r.fewtip", { n: e.posts || 0, m: paceNeed(e) }))}">${esc(tr("pace_r.few", { n: e.posts || 0, m: paceNeed(e) }))}</span> <b>${esc(e.label || "")}</b><span>${esc(tr("pace_r.notyet", { n: e.posts || 0, m: paceNeed(e) }))}</span></li>`;
-  return `<li><span class="tag ${VERDICT_TONE(e.verdict || "")}">${esc(e.mult ? `${e.mult.toFixed(1)}×` : "–")}</span> <b>${esc(e.label || "")}</b><span>${esc(e.sentence || "")}</span></li>`;
+  if (!paceEnough(e)) return `<li><span class="tag t-unsure" title="${esc(tr("pace_r.fewtip", { n: e.posts || 0, m: paceNeed(e) }))}">${esc(tr("pace_r.few", { n: e.posts || 0, m: paceNeed(e) }))}</span> <b>${esc(findLabel(e))}</b><span>${esc(tr("pace_r.notyet", { n: e.posts || 0, m: paceNeed(e) }))}</span></li>`;
+  return `<li><span class="tag ${VERDICT_TONE(e.verdict || "")}">${esc(e.mult ? `${e.mult.toFixed(1)}×` : "–")}</span> <b>${esc(findLabel(e))}</b><span>${esc(findSentence(e))}</span></li>`;
 }
 /* Why the page is still thin: rbWaitLine() (one count with What worked, BL-108). */
 /* ---------- Results › How reels did: the answer first ----------
@@ -803,7 +803,7 @@ function insCards() {
     // 14 Dec 2026: said as a finding only when the rank test says so (sure); else the plain medians, as before.
     const o = V.outside, sure = o.sure && o.ratio >= 1.5;
     out[sure ? "unshift" : "push"]({ k: "outside", tone: sure ? "warn" : "info", icon: "film", t: tr(sure ? "p42_out.t" : "in.out.t", { x: o.ratio }), big: insVs(o.median, o.studio),
-      sub: sure ? tr("p42_out.sub", { n: o.n, s: o.studioN, p: o.p }) : tr("in.out.sub", { n: o.n }), act: tr(sure ? "p42_out.do" : "in.out.do") });
+      sub: sure ? tr("p42_out.sub", { n: o.n, s: o.studioN, p: pText(o.p) }) : tr("in.out.sub", { n: o.n }), act: tr(sure ? "p42_out.do" : "in.out.do") });
   }
   const tn = V.trend;
   if (tn && tn.verdict !== "flat") out[tn.verdict === "down" ? "unshift" : "push"]({ k: "trend", tone: tn.verdict === "down" ? "bad" : "good", icon: "wave", t: tr(tn.verdict === "down" ? "p42_trend.down" : "p42_trend.up", { net: esc(NET_NAME[tn.network] || tn.network) }),
@@ -849,7 +849,7 @@ function insDetail(k) {
     : `<p>${tr("in.story.sum", { v: insN(V.stories.views), r: insN(V.stories.reach), n: V.stories.read })}</p><p class="meta">${tr("in.story.how")}</p>`;
   if (k.startsWith("acct-")) { const a = (V.accounts || []).find((x) => `acct-${x.network}` === k); return a ? `<p>${tr("in.acct.why", { net: esc(NET_NAME[a.network] || a.network), h: esc(a.handle) })}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("nav.accounts")}</a></p>` : ""; }
   if (k === "outside" && V.outside) return `<p>${tr("in.out.why", { n: V.outside.n, m: insN(V.outside.median), s: insN(V.outside.studio) })}</p>${V.outside.kept ? `<p>${tr("in.out.kept", { o: V.outside.kept.outside, s: V.outside.kept.studio })}</p>` : ""}
-    ${V.outside.sure ? `<p>${tr("p42_out.why", { x: V.outside.ratio, p: V.outside.p, a: V.outside.seconds?.outside ?? "–", b: V.outside.seconds?.studio ?? "–" })}</p>` : ""}
+    ${V.outside.sure ? `<p>${tr("p42_out.why", { x: V.outside.ratio, p: pText(V.outside.p), a: V.outside.seconds?.outside ?? "–", b: V.outside.seconds?.studio ?? "–" })}</p>` : ""}
     ${(V.outside.top || []).length ? `<ul class="inlist">${V.outside.top.map((x) => row(`<span lang="ja">${esc(x.title || "")}</span>`, insN(x.views), yt(x.id))).join("")}</ul>` : ""}`;
   if (k === "trend" && V.trend) return `<p>${tr("p42_trend.why", { n: V.trend.n, since: esc(V.trend.since), a: V.trend.first, b: V.trend.last, r: signed(V.trend.rho), lo: signed(V.trend.low), hi: signed(V.trend.high) })}</p>`;
   if (k === "model" && predView?.skill?.rho != null) return `<p>${tr("p42_model.why", { r: signed(predView.skill.rho), lo: signed(predView.skill.low), hi: signed(predView.skill.high), n: predView.skill.n, w: predView.width ?? "–" })}</p>`;
@@ -1072,7 +1072,7 @@ function rbNextHtml(perfWait, vlogOnly) {
         ${vlogOnly ? `<p class="meta">${tr("rs.notry")}</p>` : rbTryList() || rbNoSug()}
         ${perfSuggest?.note && !vlogOnly ? `<p class="meta">${esc(perfSuggest.note)}</p>` : ""}</section>
       <section class="sheet" data-anchor="worked"><h2>${tr("res.learned")}</h2>
-        ${pv ? `<div class="learnprog">${pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? `<p><b>${esc(pv.headline)}</b></p>` : ""}<div class="sbar big" role="progressbar" aria-valuenow="${pv.measured || 0}" aria-valuemax="${pv.needed || 15}"><i style="width:${pct}%"></i></div>
+        ${pv ? `<div class="learnprog">${pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? `<p><b>${esc(findHead(pv))}</b></p>` : ""}<div class="sbar big" role="progressbar" aria-valuenow="${pv.measured || 0}" aria-valuemax="${pv.needed || 15}"><i style="width:${pct}%"></i></div>
           <p class="meta">${tr((pv.measured || 0) >= (pv.needed || 15) ? "res.measuredok" : "res.measured", { n: pv.measured || 0, of: pv.needed || 15 })}</p></div>` : perfWait || `<p class="meta">${tr("res.soon")}</p>`}
         ${pv?.worked?.length ? `<h3>${tr("res.worked")}</h3><ul class="idealist">${pv.worked.map(effectRow).join("")}</ul>` : ""}
         ${pv?.didnt?.length ? `<h3>${tr("res.didnt")}</h3><ul class="idealist">${pv.didnt.map(effectRow).join("")}</ul>` : ""}

@@ -2,6 +2,39 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.42.1 (2026-12-15)
+
+Every page of the studio was opened and read, on a desktop in English and on a phone in Japanese, after a month of
+daily posting. The worst find was not on a page: LinkedIn had dropped three booked posts and told nobody.
+
+### Fixed
+- LinkedIn: the helper closed the page while LinkedIn was still taking the video, so LinkedIn dropped the post at its
+  time. It now waits for the upload, then reads LinkedIn's own scheduled list. A booking with a failed video is marked
+  failed at once, while there is still time to book it again.
+- Instagram Stories: a Story could be sent from an older render when the Instagram feed is switched off. It now uses
+  the copy of the current render.
+- Google Maps covers: a 4:3 cover made from the wide cut lost the first or last letters of the headline. The whole
+  frame is now kept, over a blurred copy of itself.
+- Captions: the "link in our profile" line is left out where the post carries the link itself.
+- Review: a reel marked Don't post was still offered for approval. The count beside Reels, on Home, on Review and in
+  `/api/summary` now follow one rule.
+- Home: posts already sent were listed as next.
+- Photo posts in Posting and Results have their picture and name, and open on Photo posts.
+- The setup guide no longer covers a finished studio in a new browser.
+- Phone: the advanced settings can be reached again; the rows on Today, the best post in Results and the button on
+  Connection check no longer run out of their place.
+- Japanese: what worked, the p value and the note about the Chrome window are in Japanese. A p value is never "0".
+- Research credits never show below 0.
+
+### Added
+- Once a day, the LinkedIn bookings still to come are looked up on LinkedIn's own list.
+- What needs you: a network that loses posts again and again is named, even when each post was booked again.
+
+### Changed
+- A booking that timed out before its last button was pressed is tried once more on a fresh page. The message says
+  whether anything was scheduled.
+- The first page after a restart shows sooner: what to film next is kept on disk and worked out again beside it.
+
 ## 0.42.0 (2026-12-14)
 
 Results and the plan now say how sure they are, and act only on what the numbers show. Found by reading a project's own
