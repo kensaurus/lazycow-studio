@@ -936,6 +936,15 @@ def enough_photos(style: dict, found: int) -> bool:
     return found >= max(min(2, want), want // 2)
 
 
+def clear_half_made() -> int:
+    """Remove what a stopped run left: a set's folder (its name starts with the run, 1216-104530-) with no meta.json,
+    so nothing lists it. Returns how many. The studio draws one batch at a time, so none of them is in use."""
+    halves = [d for d in OUT.glob("*") if d.is_dir() and re.match(r"\d{4}-\d{6}-\d{2}-", d.name) and not (d / "meta.json").exists()]
+    for d in halves:
+        shutil.rmtree(d, ignore_errors=True)
+    return len(halves)
+
+
 def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: int | None = None, format_id: str | None = None) -> dict:
     """Draw n sets. format_id (shared/story-formats.json): every set is that 9:16 Story format instead of a carousel."""
     from studio.brand import brand
@@ -953,6 +962,7 @@ def make(n: int = 10, style: str | None = None, theme: str | None = None, seed: 
         plan = [(format_style(fmt), th) for _, th in plan]
     width, height = (STORY_W, STORY_H) if fmt else (SLIDE_W, SLIDE_H)
     print(f"STAGE 1/3 picking photos for {len(plan)} posts", flush=True)
+    clear_half_made()
     if (PUB / "sets").exists():
         shutil.rmtree(PUB / "sets", ignore_errors=True)
     _fonts()

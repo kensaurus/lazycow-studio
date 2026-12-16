@@ -1125,7 +1125,7 @@ async function actNow(name) {
   if (note === null) return;
   try {
     const out = await post("/api/" + name, { slug, note });
-    toast(`${ico("check", "sm")} ${name === "approve" ? `Approved. Files are in Drive ready/${esc(String(out).trim().split(/[\\/]/).pop())}` : name}`, 4000);
+    toast(`${ico("check", "sm")} ${name === "approve" ? `Approved. Its files are being copied to ready/${esc(String(out).trim().split(/[\\/]/).pop())}` : name}`, 4000);
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message.trim().split("\n").pop())}`, 5000); return; }
   if (name === "consent") {
     const fresh = await inTime(api("/api/reel?slug=" + encodeURIComponent(bare)));

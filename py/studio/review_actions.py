@@ -110,25 +110,38 @@ def _copy_readable(src, dst):
         return dst
 
 
-def approve(slug: str) -> Path:
+def approve(slug: str, copy: bool = True) -> Path:
+    """Approve a draft and copy its files to the ready folder (returned). copy=False approves at once and leaves the copy
+    to copy_ready: posting reads the reel's own files, never this folder, so nothing waits for Drive."""
     row = _row(slug)
     if row["faces"] and not row["consent"] and not _blurred(slug):
         raise SystemExit("faces on camera: tick consent before approve, or turn on Blur faces and render again")
-    natural = Path(row["render_natural"] or "")
-    if not natural.exists():
+    if not Path(row["render_natural"] or "").is_file():
         raise SystemExit("natural master is not rendered yet")
+    folder = copy_ready(slug) if copy else _ready_folder(slug)
+    with connect() as con:
+        con.execute("UPDATE drafts SET status = 'approved' WHERE slug = ?", (slug,))
+    return folder
+
+
+def _ready_folder(slug: str) -> Path:
+    from studio.reels import DRAFTS
+
+    bare = slug[len("story-"):] if slug.startswith("story-") else ""
+    return READY / f"{date.today().strftime('%Y%m%d')}_{bare if bare and (DRAFTS / bare).is_dir() else slug}"
+
+
+def copy_ready(slug: str) -> Path:
+    row, folder = _row(slug), _ready_folder(slug)
+    natural = Path(row["render_natural"] or "")
     if slug.startswith("story-"):
         from studio.reels import DRAFTS
 
         drafts = DRAFTS / slug[len("story-"):]
         if drafts.is_dir():
             # One folder per network, ready to post: video(s), cover, post text, credits.
-            folder = READY / f"{date.today().strftime('%Y%m%d')}_{slug[len('story-'):]}"
             shutil.copytree(drafts, folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("desktop.ini", "*.old-*"), copy_function=_copy_readable)
-            with connect() as con:
-                con.execute("UPDATE drafts SET status = 'approved' WHERE slug = ?", (slug,))
             return folder
-    folder = READY / f"{date.today().strftime('%Y%m%d')}_{slug}"
     folder.mkdir(parents=True, exist_ok=True)
     shutil.copy2(natural, folder / f"{slug}_9x16.mp4")
     if row["render_scored"] and Path(row["render_scored"]).exists():
@@ -137,6 +150,4 @@ def approve(slug: str) -> Path:
         shutil.copy2(row["cover"], folder / "cover.jpg")
     if row["caption_txt"] and Path(row["caption_txt"]).exists():
         shutil.copy2(row["caption_txt"], folder / "caption.txt")
-    with connect() as con:
-        con.execute("UPDATE drafts SET status = 'approved' WHERE slug = ?", (slug,))
     return folder

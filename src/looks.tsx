@@ -20,7 +20,7 @@ import React from "react";
 import { AbsoluteFill, Audio, Easing, Freeze, OffthreadVideo, Sequence, interpolate, random, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { CameraMotionBlur } from "@remotion/motion-blur";
 import { evolvePath, getLength, getPointAtLength } from "@remotion/paths";
-import { abBoxes, checklistBox, chipBoxes, kickerBox, meterBox, numeralBox, railBox, revealBox, routeBand, stampBoxes, storyLayout } from "../shared/story-layout.mjs";
+import { abBoxes, checklistBox, chipBoxes, kickerBox, meterBox, numeralBox, railBox, revealBox, routeBand, splitChips, stampBoxes, storyLayout } from "../shared/story-layout.mjs";
 import { LOOP_FRAMES, checklistAt, headlineAlpha, parseMeter, quizReveal, routePath, routePoints, splitGroups, strikeAt } from "../shared/looks.mjs";
 
 export { parseMeter, splitGroups, strikeAt };
@@ -537,11 +537,14 @@ const Chip: React.FC<{ box: { x: number; y: number; w: number; h: number }; ja?:
  * Split: each pair plays at once, top and bottom (left and right on wide), slowed so both clips fill the
  * pair's time. The halves wipe in from opposite sides and a paper rule draws between them.
  */
-export const SplitShots: React.FC<{ shots: Shot[]; other: Shot[]; fade: number }> = ({ shots, other, fade }) => {
+export const SplitShots: React.FC<{ shots: Shot[]; other: Shot[]; fade: number; beats: Beat[]; style: Style; recipe?: string | null; stacked?: boolean }> = ({ shots, other, fade, beats, style, recipe, stacked }) => {
   const { fps, width, height } = useVideoConfig();
   const tall = height > width;
-  const L = storyLayout(width, height);
+  const hook = beats.find((b) => b.kind === "hook");
+  const L = storyLayout(width, height, hook ? hook.ja.split("\n") : undefined, style);
   const chips = chipBoxes(L, width, height);
+  const may = splitChips(L, width, height, { recipe: recipe || "", rows: stacked ? beats.filter((b) => b.kind === "line").map((b) => b.ja) : [] });
+  const chipsFrom = !may.show ? Infinity : may.afterHook && hook ? Math.round(hook.endSec * fps) : 0;
   const frames = shots.map((s) => Math.round(s.durationSec * fps));
   let from = 0;
   return (
@@ -553,7 +556,7 @@ export const SplitShots: React.FC<{ shots: Shot[]; other: Shot[]; fade: number }
         from = start + len;
         return (
           <Sequence key={k} from={start} durationInFrames={len}>
-            <SplitGroup idx={g} shots={shots} other={other} len={len} first={k === 0} fade={fade} tall={tall} chips={chips} />
+            <SplitGroup idx={g} shots={shots} other={other} len={len} first={k === 0} fade={fade} tall={tall} chips={chips} chipsFrom={chipsFrom - start} />
           </Sequence>
         );
       })}
@@ -561,7 +564,7 @@ export const SplitShots: React.FC<{ shots: Shot[]; other: Shot[]; fade: number }
   );
 };
 
-const SplitGroup: React.FC<{ idx: number[]; shots: Shot[]; other: Shot[]; len: number; first: boolean; fade: number; tall: boolean; chips: { x: number; y: number; w: number; h: number }[] }> = ({ idx, shots, other, len, first, fade, tall, chips }) => {
+const SplitGroup: React.FC<{ idx: number[]; shots: Shot[]; other: Shot[]; len: number; first: boolean; fade: number; tall: boolean; chips: { x: number; y: number; w: number; h: number }[]; chipsFrom: number }> = ({ idx, shots, other, len, first, fade, tall, chips, chipsFrom }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const opacity = first ? 1 : interpolate(frame, [0, fade], [0, 1], CLAMP);
@@ -595,8 +598,11 @@ const SplitGroup: React.FC<{ idx: number[]; shots: Shot[]; other: Shot[]; len: n
     );
   };
   const rule = interpolate(frame, [6, 20], [0, 1], { ...CLAMP, easing: OUT });
-  const chipA = interpolate(frame, [16, 26], [0, 1], CLAMP) * interpolate(frame, [len - 8, len], [1, 0], CLAMP);
   const [a, b] = idx;
+  // The chips tell the halves apart: with the same words on both, there is nothing to tell.
+  const chipIn = Math.max(16, chipsFrom);
+  const chipA = !Number.isFinite(chipIn) || shots[a].label === shots[b].label ? 0
+    : interpolate(frame, [chipIn, chipIn + 10], [0, 1], CLAMP) * interpolate(frame, [len - 8, len], [1, 0], CLAMP);
   return (
     <AbsoluteFill style={{ opacity, background: "#14160f" }}>
       {half(a, 0)}
@@ -611,8 +617,8 @@ const SplitGroup: React.FC<{ idx: number[]; shots: Shot[]; other: Shot[]; len: n
             : { top: 0, bottom: 0, left: "50%", width: 4, marginLeft: -2, transform: `scaleY(${rule})` }),
         }}
       />
-      <Chip box={chips[0]} ja={shots[a].label} en={shots[a].labelEn} alpha={chipA} />
-      <Chip box={chips[1]} ja={shots[b].label} en={shots[b].labelEn} alpha={chipA} />
+      {chipA > 0 ? <Chip box={chips[0]} ja={shots[a].label} en={shots[a].labelEn} alpha={chipA} /> : null}
+      {chipA > 0 ? <Chip box={chips[1]} ja={shots[b].label} en={shots[b].labelEn} alpha={chipA} /> : null}
     </AbsoluteFill>
   );
 };

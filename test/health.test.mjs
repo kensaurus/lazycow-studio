@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { etaSeconds, guessBuildSeconds, judgeSystem, medianSeconds } from "../server/health.mjs";
+import { addJob, etaSeconds, guessBuildSeconds, judgeSystem, medianSeconds, recentJobs, REFERENCE_SECONDS } from "../server/health.mjs";
 
 const strong = {
   threads: 32, cpuModel: "x", ramGb: 32, freeRamGb: 20, diskFreeGb: 400, reelGb: 0.5, dataDir: "E:\\studio",
@@ -62,5 +62,28 @@ test("median and ETA use real history and stay positive", () => {
 
 test("a machine with no history gets a longer guess the fewer threads it has", () => {
   assert.ok(guessBuildSeconds(4) > guessBuildSeconds(16));
-  assert.equal(guessBuildSeconds(32), 400);
+  assert.equal(guessBuildSeconds(32), REFERENCE_SECONDS, "the same reference as npx lazycow doctor");
+});
+
+test("hourly readings never push the real builds out of the history the typical time comes from", () => {
+  const build = (seconds) => ({ kind: "build", status: "done", seconds }), read = { kind: "helper", status: "done", seconds: 20 };
+  const rows = [...Array(120).fill(0).map(() => build(350)), ...Array(499).fill(read), build(580)];
+  const kept = recentJobs(rows);
+  assert.equal(medianSeconds(kept, "build"), 350, "not the 580 s of the one build left in the last 500");
+  assert.equal(kept.filter((r) => r.kind === "build").length, 30);
+  assert.equal(kept.at(-1), rows.at(-1), "oldest first, as before");
+  assert.deepEqual(recentJobs(rows.slice(-10)), rows.slice(-10));
+});
+
+test("the renders stay in the history while the studio runs, not only when it starts", () => {
+  const rows = [...Array(40).fill(0).map(() => ({ kind: "build", status: "done", seconds: 350 })), ...Array(500).fill(0).map(() => ({ kind: "post", status: "done", seconds: 2 }))];
+  const history = recentJobs(rows);
+  for (let i = 0; i < 1200; i++) addJob(history, { kind: "watch", status: "done", seconds: 5 });
+  assert.equal(history.filter((r) => r.kind === "build").length, 30);
+  assert.equal(history.length, 530, "and it does not grow");
+  assert.equal(medianSeconds(history, "build"), 350);
+  const run = { kind: "build", status: "done", seconds: 400 };
+  addJob(history, run);
+  assert.equal(history.at(-1), run);
+  assert.equal(history.filter((r) => r.kind === "build").length, 30, "a new render replaces the oldest");
 });

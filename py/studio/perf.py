@@ -877,7 +877,7 @@ def collect(req: dict | None = None) -> dict:
     for p in posts:
         mine = have.get(p["id"], [])
         if not collected(p):
-            if _old_account(p, since):
+            if _old_account(p, since) or p["network"] in NO_NUMBERS:
                 continue
             if checkpoint(p["age_h"]) and not any(r["checkpoint"] == checkpoint(p["age_h"]) for r in mine):
                 manual.append({"post_id": p["id"], "slug": p["slug"], "network": p["network"], "age_h": p["age_h"],
@@ -986,9 +986,19 @@ def _old_account(p: dict, since: dict) -> bool:
     return bool(t and start and t < start)
 
 
+# Networks that show no numbers per post: LINE's message list and Google's "From the owner". The helper only looks there
+# to see that the post is out. Maps keeps just the newest posts, so after GBP_LOOK_H an unseen one cannot be found.
+NO_NUMBERS = ("line-oa", "gbp")
+GBP_LOOK_H = 168
+
+
+def _nothing_to_read(p: dict) -> bool:
+    return p["network"] in NO_NUMBERS and bool(p.get("seen_at") or (p["network"] == "gbp" and p["age_h"] > GBP_LOOK_H))
+
+
 def needs(req: dict | None = None) -> dict:
-    """Read-only: live posts on networks without an API collector whose current checkpoint has no reading yet.
-    The same list collect() returns as needsNumbers, without reading any network or moving the hourly timer."""
+    """Read-only: live posts on networks without an API collector whose current checkpoint has no reading yet. The list
+    collect() returns as needsNumbers (numbers a person can type in), plus LINE and Google posts not seen live yet."""
     req = req or {}
     nets = {str(n) for n in req.get("networks") or [] if isinstance(n, str)}
     have: dict[int, list[dict]] = {}
@@ -999,8 +1009,8 @@ def needs(req: dict | None = None) -> dict:
     for p in live_posts(_now()):
         if collected(p) or (nets and p["network"] not in nets) or _old_account(p, since):
             continue
-        if p["network"] == "line-oa" and p.get("seen_at"):
-            continue  # LINE has no numbers: once the message list shows it sent, there is nothing more to read
+        if _nothing_to_read(p):
+            continue
         cp = checkpoint(p["age_h"])
         if cp and not any(r["checkpoint"] == cp for r in have.get(p["id"], [])):
             out.append({"post_id": p["id"], "slug": p["slug"], "network": p["network"], "age_h": p["age_h"], "checkpoint": cp,

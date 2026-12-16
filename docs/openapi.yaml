@@ -802,7 +802,7 @@ paths:
       tags: [Reels and render queue]
       operationId: cancelJob
       summary: Drop a queued render or stop a running one (its whole process tree).
-      description: 'Only `build` and `remix` jobs can be stopped. No job under that key answers `{status: "none"}`.'
+      description: 'Renders (`build`, `remix`, `product`), long videos and a batch of photo posts (`stills`) can be stopped; any other job answers 409. No job under that key answers `{status: "none"}`.'
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody:
         required: true
@@ -835,7 +835,7 @@ paths:
       tags: [Reels and render queue]
       operationId: approveReel
       summary: Approve a reel (a person's action in the studio; python -m studio approve).
-      description: Matched by the POST /api/<action> catch-all. Approve is blocked while faces are on camera without consent, unless the render blurred faces.
+      description: Matched by the POST /api/<action> catch-all. Approve is blocked while faces are on camera without consent, unless the render blurred faces. Answers once the reel is approved; its files are then copied to the ready folder by a job of their own (`ready-<slug>`).
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody: { $ref: "#/components/requestBodies/ReviewSlug" }
       responses:

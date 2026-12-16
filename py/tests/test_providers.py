@@ -57,8 +57,8 @@ class Raw(Fake):
         return out
 
 
-@pytest.fixture
-def penv(env, monkeypatch):  # noqa: F811
+@pytest.fixture(name="penv")  # imported by its function's name elsewhere, so a test's `penv` argument shadows nothing
+def provider_env(env, monkeypatch):  # noqa: F811
     """test_ai's env with every provider's key, a workflow file in the temp folder, and a sleep that only records."""
     with env.joinpath(".env").open("a", encoding="utf-8") as f:
         f.write(f"ELEVENLABS_API_KEY={EL}\nREPLICATE_API_TOKEN={RP}\nKIE_API_KEY={KIE}\nSTABILITY_API_KEY={ST}\n")

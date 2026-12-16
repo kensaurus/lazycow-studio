@@ -39,7 +39,7 @@ function phStoryJob(j) {
 function phProgress(j) {
   if (!j || !isActive(j)) return `<div id="phProg" hidden></div>`;
   const pct = j.of ? Math.round(100 * ((j.stage - 1) / (j.stages || 3) + (j.done / j.of) / (j.stages || 3))) : Math.round(100 * Math.max(0, (j.stage || 1) - 1) / (j.stages || 3));
-  return `<div id="phProg" class="ph-prog"><div class="bar"><i style="width:${Math.max(4, pct)}%"></i></div><span class="meta">${ico("clock", "sm")} ${esc(tr("ph.making"))} · ${esc(j.label || "")}${j.of ? ` · ${j.done}/${j.of}` : ""}</span></div>`;
+  return `<div id="phProg" class="ph-prog"><div class="bar"><i style="width:${Math.max(4, pct)}%"></i></div><span class="meta">${ico("clock", "sm")} ${esc(tr("ph.making"))} · ${esc(j.label || "")}${j.of ? ` · ${j.done}/${j.of}` : ""}</span>${j.cancellable ? `<button class="sm" data-cancel="${esc(j.slug)}" data-ask="ph.stopask" data-kind="drop">${ico("x", "sm")}${esc(tr("job.stop"))}</button>` : ""}</div>`;
 }
 function phCaptionBox(s, net) {
   const text = s.captions?.[net] || "";
@@ -109,7 +109,7 @@ function renderPhotos() {
   const sets = phView.sets || [], s = sets.find((x) => x.id === phSel) || sets[0];
   const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`;
   const bar = `<div class="ph-bar"><p class="note">${tr("ph.intro")}</p>
-    <div class="row wrap"><button class="primary" data-phmake ${busy ? "disabled" : ""} data-kind="make">${ico("image", "sm")}${tr(phFormat ? "sf.make" : "ph.make", { n: phLook || phFormat ? 3 : 10 })}</button>
+    <div class="row wrap"><button class="primary" data-phmake ${busy ? `disabled title="${esc(tr("ph.busytip"))}"` : ""} data-kind="make">${ico("image", "sm")}${tr(phFormat ? "sf.make" : "ph.make", { n: phLook || phFormat ? 3 : 10 })}</button>
       <select data-phformat aria-label="${esc(tr("sf.format"))}" title="${esc(tr("sf.formattip"))}">${opt("", tr("sf.carousel"), phFormat)}${(tpl?.formats || []).map(([id, en, ja, kind]) => opt(id, `${lang === "ja" ? ja : en}${kind ? " ✋" : ""}`, phFormat)).join("")}</select>
       ${phFormat ? "" : `<select data-phlook aria-label="look">${opt("", tr("ph.anylook"), phLook)}${(tpl?.styles || PH_STYLES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phLook)).join("")}</select>`}
       <select data-phtheme aria-label="subject">${opt("", tr("ph.anytheme"), phTheme)}${(tpl?.themes || PH_THEMES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phTheme)).join("")}</select>

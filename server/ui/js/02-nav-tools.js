@@ -278,6 +278,7 @@ function boardName(j) {
   if (s === "vlog-plan") return tr("bd.vlogplan");
   if (/^live-/.test(s)) return tr("job.livecheck");
   if (s === "helper-perf") return tr("job.readnumbers");
+  const rd = /^ready-(?:story-)?(.+)$/.exec(s); if (rd) return tr("job.ready", { s: rd[1] });
   if (s === "footage") return tr("job.foldercheck");
   if (s === "places") return tr("geo.job");
   return s.replace(/^(ai|post|replace|helper|make)-/, "").replace(/^score-all$/, tr("bd.scoreall"));

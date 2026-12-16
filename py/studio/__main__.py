@@ -72,6 +72,9 @@ def main() -> None:
     sub.add_parser("review-list")
     ok = sub.add_parser("approve")
     ok.add_argument("slug")
+    ok.add_argument("--copy-later", action="store_true", help="approve now; `ready <slug>` copies the files")
+    rdy = sub.add_parser("ready", help="copy an approved reel's files to the ready folder")
+    rdy.add_argument("slug")
     no = sub.add_parser("reject")
     no.add_argument("slug")
     no.add_argument("note")
@@ -295,7 +298,11 @@ def main() -> None:
     elif args.cmd == "review-list":
         print(json.dumps(list_drafts(), ensure_ascii=False))
     elif args.cmd == "approve":
-        print(approve(args.slug))
+        print(approve(args.slug, copy=not args.copy_later))
+    elif args.cmd == "ready":
+        from studio.review_actions import copy_ready
+
+        print(copy_ready(args.slug))
     elif args.cmd == "reject":
         from studio.review_actions import reject
 

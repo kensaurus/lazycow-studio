@@ -277,7 +277,7 @@ Body: `{ "fresh": false, "post_ids": [1, 12] }`. Both fields are optional.
 ```
 
 - A network that fails goes in `problems` and the others still run.
-- `needsNumbers` is the to-do list for manual entry or CSV import.
+- `needsNumbers` is the to-do list for manual entry or CSV import. LINE and Google posts are never on it: neither shows numbers per post.
 - The hourly timer sends `{ "timer": true }`. That call returns `{ "ran": false, "why": "checked less than an hour ago", "lastRun": "..." }`
   inside the gap. The page never needs to send it.
 
@@ -329,7 +329,9 @@ Progress comes over `/api/events` (`job`) and `GET /api/job?slug=helper-perf`. W
 ```
 
 - `left[].state` is one of:
-  - `missing`: not found, or no counts shown yet;
+  - `missing`: not found;
+  - `found`: the post is out. With `unread: true` its counts could not be read (the site changed its page), and the job
+    ends in an error when nothing else was read either. LINE and Google posts stop here, because they show no numbers;
   - `signin`: Chrome is signed out of that site;
   - `failed`: the page broke, with the reason.
 - A post read for the first time also gets its own link in the posting log (X status, pin, video), so the next read goes straight to it.
@@ -337,8 +339,9 @@ Progress comes over `/api/events` (`job`) and `GET /api/job?slug=helper-perf`. W
   connect page or asks for a click.
 - `400 bad_input` when `networks` names none of the five.
 
-Python's read-only list behind it: `python -m studio.perf needs` (`{networks?}` → `{needsNumbers}`, the same rows
-`collect` lists, without reading any network or moving the hourly timer).
+Python's read-only list behind it: `python -m studio.perf needs` (`{networks?}` → `{needsNumbers}`: the rows
+`collect` lists, plus LINE posts, and Google posts up to 7 days old, not yet seen live. It reads no network and does not
+move the hourly timer).
 
 ## `POST /api/perf/import`
 

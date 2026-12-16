@@ -137,13 +137,16 @@ if (check) {
   process.exit(0);
 }
 
-if (manifestStale) writeFileSync(manifestPath, manifestText);
-if (serverStale) writeFileSync(serverPath, serverText);
+// A build into another folder (--out: the tests, a trial) leaves the repo's own files alone, so a stale manifest keeps
+// failing --check until this script is run plainly.
+const sync = !args.includes("--out");
+if (sync && manifestStale) writeFileSync(manifestPath, manifestText);
+if (sync && serverStale) writeFileSync(serverPath, serverText);
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, name), bundle);
 writeFileSync(join(outDir, `${name}.sha256`), `${sha}  ${name}\n`);
 writeFileSync(join(outDir, "lazycow.mcpb"), bundle);
-console.log(`${join(outDir, name)}\n  ${files.size} files, ${bundle.length} bytes, SHA-256 ${sha}${stale.length ? `\nUpdated:\n  ${stale.join("\n  ")}` : ""}`);
+console.log(`${join(outDir, name)}\n  ${files.size} files, ${bundle.length} bytes, SHA-256 ${sha}${sync && stale.length ? `\nUpdated:\n  ${stale.join("\n  ")}` : ""}`);
 
 if (validate) {
   const tmp = mkdtempSync(join(tmpdir(), "lazycow-mcpb-"));

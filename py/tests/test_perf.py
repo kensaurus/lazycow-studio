@@ -1183,6 +1183,16 @@ def test_posts_on_the_previous_account_are_not_looked_for(monkeypatch):
     assert got == {2, 3}, "the TikTok post before the account change is skipped; other networks are not touched"
 
 
+def test_posts_whose_network_shows_no_numbers_are_looked_for_only_until_seen(world):
+    """16 Dec 2026: ten Google posts, some a month old and confirmed out, were looked up every hour and listed under
+    "type in the numbers", although Google and LINE show none."""
+    world += [{**post(50, "gbp", slug="r50", hours_ago=26), "seen_at": "2026-12-15T12:00+08:00"}, post(51, "gbp", slug="r51", hours_ago=26),
+              post(52, "gbp", slug="r52", hours_ago=24 * 19, status="scheduled"),
+              {**post(53, "line-oa", slug="r53", hours_ago=26), "seen_at": "2026-12-15T12:00+08:00"}, post(54, "line-oa", slug="r54", hours_ago=26), post(55, "x", slug="r55", hours_ago=26)]
+    assert [n["post_id"] for n in perf.needs({})["needsNumbers"]] == [51, 54, 55], "seen, or too old for Maps to show: not looked for"
+    assert [n["post_id"] for n in perf.collect({})["needsNumbers"]] == [55], "nobody can type in numbers that do not exist"
+
+
 # ---------- 14 Dec 2026: honest numbers ----------
 
 def test_a_phrase_is_called_only_when_it_beats_chance_across_every_phrase_tried():

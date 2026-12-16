@@ -29,4 +29,6 @@ def test_milky_way_and_price(kumo_rules):
     assert "banned:天の川" in problems("夜の天の川")
     assert "banned:milky way" in problems("the Milky Way")
     assert "price" in problems("ランチ ¥1200")
+    assert "price" in problems("大人1人500円") and "price" in problems("５００円")  # BL-161: yen in words passed
+    assert "price" not in problems("円い月が出ました。")
     assert "banned:食べ放題" in problems("食べ放題です")
