@@ -84,8 +84,42 @@ def test_several_listings_are_offered_to_pick_from(monkeypatch, tmp_path):
         gbp.location(two)
     gbp.save_listing("locations/2")
     assert gbp.location(two) == "2"
+    monkeypatch.setenv("STUDIO_GBP_LOCATION", "1")
+    assert gbp.location(two) == "1", "the .env setting wins when it names one of the account's listings"
+
+
+def test_the_web_pages_listing_number_does_not_block_the_listing(monkeypatch, tmp_path):
+    """16 Dec 2026: .env held business.google.com's number (the browser helper posts with it); the APIs know the same
+    listing by another, so every read was a 404 and Comments asked for another Google sign-in."""
     monkeypatch.setenv("STUDIO_GBP_LOCATION", "77")
-    assert gbp.location(two) == "77", "the .env setting wins"
+    monkeypatch.setattr(gbp, "SAVED", tmp_path / "gbp.json")
+    one, two = _accounts([("4242", "Fog Inn")]), _accounts([("1", "Fog Inn"), ("2", "Fog Inn Annex")])
+    assert gbp.review_parent(one) == "accounts/1/locations/4242"
+    assert gbp.location(lambda *a, **k: pytest.fail("asked Google again")) == "4242", "kept after the first time"
+    gbp.SAVED.unlink()
+    with pytest.raises(gbp.PickListing, match="2 listings"):
+        gbp.location(two)
+    gbp.save_listing("2")
+    assert gbp.location(lambda *a, **k: pytest.fail("asked Google again")) == "2", "the one picked on the page stays picked"
+    monkeypatch.setenv("STUDIO_GBP_LOCATION", "88")  # now another listing's web page number
+    with pytest.raises(gbp.PickListing, match="2 listings"):
+        gbp.location(two)
+    gbp.SAVED.write_text('{"location": "2"}')  # picked before the .env number was kept beside it
+    assert gbp.location(two) == "2" and gbp._saved("env") == "88"
+
+
+def test_a_listing_on_googles_second_page_is_found(monkeypatch, tmp_path):
+    monkeypatch.setenv("STUDIO_GBP_LOCATION", "102")
+    monkeypatch.setattr(gbp, "SAVED", tmp_path / "gbp.json")
+
+    def call(method, url, need, body=None, params=None):
+        second = params.get("pageToken") == "p2"
+        if url == gbp.ACCOUNTS:
+            return {"accounts": [{"name": "accounts/2"}]} if second else {"accounts": [{"name": "accounts/1"}], "nextPageToken": "p2"}
+        n = (100 if url.endswith("accounts/2/locations") else 0) + (2 if second else 1)
+        return {"locations": [{"name": f"locations/{n}", "title": f"Inn {n}"}], **({} if second else {"nextPageToken": "p2"})}
+    assert [l["id"] for l in gbp.listings(call)] == ["1", "2", "101", "102"]
+    assert gbp.location(call) == "102" and gbp._saved("account") == "2"
 
 
 def _signed_in(monkeypatch, tmp_path, scopes, account="owner@example.com"):

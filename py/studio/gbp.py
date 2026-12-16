@@ -4,9 +4,11 @@ OVERVIEW: The Google Business Profile's own daily numbers (BL-248): how often th
           Performance API (locations.fetchMultiDailyMetricsTimeSeries). Set against the days the studio posted an
           update to the listing, so the person sees whether the 7 days after an update did better than the 7 before.
           Read-only, with the main Google sign-in plus the Business Profile permission (studio.gapi). The listing is
-          STUDIO_GBP_LOCATION when set, else the one picked here (DATA/gbp.json), else found by itself: the account's
-          listings (Account Management accounts.list, Business Information accounts.locations.list readMask=name,title);
-          one listing is used as it is, several are offered to pick from (listings(), save_listing()).
+          found by itself: the account's listings (Account Management accounts.list, Business Information
+          accounts.locations.list readMask=name,title); one listing is used as it is, several are offered to pick from
+          (listings(), save_listing(), kept in DATA/gbp.json). STUDIO_GBP_LOCATION names it only when it is one of them:
+          business.google.com shows another number for the same listing (the browser helper posts with that one), and
+          these APIs answer 404 to it (16 Dec 2026).
           Google gives these APIs to a Cloud project only after it applies (Application for Basic API Access); until
           then the quota is 0 and every call fails: studio.gapi says so in plain words.
 DEPENDENCIES: studio.gapi, studio.posting
@@ -46,14 +48,26 @@ class PickListing(ValueError):
     """Several listings and none picked yet."""
 
 
+def _pages(call, url: str, key: str, params: dict) -> list[dict]:
+    """Every row of a Google list: it comes in pages, the next one named by nextPageToken."""
+    out, token, seen = [], "", set()
+    while True:
+        got = call("GET", url, "gbp", params={**params, **({"pageToken": token} if token else {})}) or {}
+        out += got.get(key) or []
+        token = got.get("nextPageToken") or ""
+        if not token or token in seen:
+            return out
+        seen.add(token)
+
+
 def listings(call=None) -> list[dict]:
     """[{id, title, account, accountId}] of every listing the Google account manages."""
     call = call or gapi.call
     out = []
-    for acc in (call("GET", ACCOUNTS, "gbp") or {}).get("accounts") or []:
-        got = call("GET", f"{INFO}/{acc['name']}/locations", "gbp", params={"readMask": "name,title", "pageSize": "100"}) or {}
+    for acc in _pages(call, ACCOUNTS, "accounts", {}):
         out += [{"id": str(l.get("name", "")).split("/")[-1], "title": l.get("title") or "", "account": acc.get("accountName") or "",
-                 "accountId": str(acc.get("name", "")).split("/")[-1]} for l in got.get("locations") or []]
+                 "accountId": str(acc.get("name", "")).split("/")[-1]}
+                for l in _pages(call, f"{INFO}/{acc['name']}/locations", "locations", {"readMask": "name,title", "pageSize": "100"})]
     return [l for l in out if l["id"].isdigit()]
 
 
@@ -62,6 +76,11 @@ def _saved(key: str = "location") -> str:
         return re.sub(r"\D", "", str(json.loads(SAVED.read_text(encoding="utf-8")).get(key) or ""))
     except (OSError, ValueError, AttributeError):
         return ""
+
+
+def _env() -> str:
+    """STUDIO_GBP_LOCATION's digits: the number on business.google.com, which these APIs may not know."""
+    return re.sub(r"\D", "", os.environ.get("STUDIO_GBP_LOCATION", ""))
 
 
 def _all() -> dict:
@@ -82,8 +101,9 @@ def save_listing(loc: str, account: str = "") -> dict:
     if not loc:
         raise ValueError("location: the listing's number")
     account = re.sub(r"\D", "", str(account or ""))
-    keep = {k: v for k, v in _all().items() if k not in ("location", "account")}  # the access application stays
-    _write({**keep, "location": loc, **({"account": account} if account else {})})
+    keep = {k: v for k, v in _all().items() if k not in ("location", "account", "env")}  # the access application stays
+    env = _env()  # the .env number this choice was made beside: it is looked at again only when it changes
+    _write({**keep, "location": loc, **({"account": account} if account else {}), **({"env": env} if env else {})})
     return {"location": loc, **({"account": account} if account else {})}
 
 
@@ -115,13 +135,18 @@ def save_applied(case: str = "", on: str = "", remove: bool = False) -> dict:
 
 
 def location(call=None) -> str:
-    """The listing's number: STUDIO_GBP_LOCATION, the one picked, or the only one the account has."""
-    loc = re.sub(r"\D", "", os.environ.get("STUDIO_GBP_LOCATION", "")) or _saved()
-    if loc:
-        return loc
+    """The listing's number in Google's APIs: the one kept or picked, else STUDIO_GBP_LOCATION when the account has a
+    listing of that number, else the only one the account has. With several, a .env number that changed since the pick
+    asks again: the old listing would answer for another one. A file from before 0.43.3 names no .env number; its pick
+    stays."""
+    env, kept = _env(), _saved()
+    if kept and env in ("", kept, _saved("env")):
+        return kept
     found = listings(call)
-    if len(found) == 1:
-        return save_listing(found[0]["id"], found[0].get("accountId", ""))["location"]
+    ids = {l["id"]: l for l in found}
+    one = ids.get(env) or (found[0] if len(found) == 1 else None) or (None if _saved("env") else ids.get(kept))
+    if one:
+        return save_listing(one["id"], one.get("accountId", ""))["location"]
     if not found:
         raise ValueError("This Google account manages no Business Profile listing: sign in with the account that owns it.")
     raise PickListing(f"This Google account manages {len(found)} listings: pick the one this project posts to.")
@@ -229,7 +254,7 @@ def main(argv: list[str]) -> int:
     req = json.loads(sys.stdin.read() or "{}")
     try:
         if action == "listings":
-            out = {"listings": listings(), "chosen": re.sub(r"\D", "", os.environ.get("STUDIO_GBP_LOCATION", "")) or _saved() or None}
+            out = {"listings": listings(), "chosen": _saved() or _env() or None}
         elif action == "pick":
             out = save_listing(req.get("location"))
         elif action == "applied":
