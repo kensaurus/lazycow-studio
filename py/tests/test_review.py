@@ -96,3 +96,30 @@ def test_approve_with_no_network_keeps_the_reel_and_books_nothing(tmp_path, monk
     assert (folder / "instagram" / "post.txt").read_text(encoding="utf-8") == "caption", "kept ready: its files are in the ready folder"
     assert folder.parent == tmp_path / "ready"
     assert [p for p in posting.posts() if p.get("slug") in ("unit-none", "story-unit-none")] == before == [], "nothing booked or posted"
+
+
+def test_approve_can_leave_the_copy_for_later(tmp_path, monkeypatch):
+    """BL-261: approving answered only after Drive had taken every file (70 to 90 s). copy=False approves at once, and
+    `ready` copies the same folder afterwards; a copy that fails leaves the approval as it is."""
+    from studio import review_actions as ra
+    from studio import reels
+
+    drafts, ready = tmp_path / "drafts", tmp_path / "ready"
+    (drafts / "unit-ready" / "x").mkdir(parents=True)
+    master = drafts / "unit-ready" / "x" / "reel.mp4"
+    master.write_bytes(b"video")
+    monkeypatch.setattr(reels, "DRAFTS", drafts)
+    monkeypatch.setattr(ra, "READY", ready)
+    with connect() as con:
+        con.execute("DELETE FROM drafts WHERE slug = 'story-unit-ready'")
+        con.execute("INSERT INTO drafts (slug, status, faces, render_natural, created_at) VALUES ('story-unit-ready', 'rendered', 0, ?, '2026-12-16')", (str(master),))
+    status = lambda: ra._row("story-unit-ready")["status"]  # noqa: E731
+    folder = approve("story-unit-ready", copy=False)
+    assert status() == "approved" and not folder.exists()
+    assert ra.copy_ready("story-unit-ready") == folder and (folder / "x" / "reel.mp4").read_bytes() == b"video"
+    with connect() as con:
+        con.execute("UPDATE drafts SET status = 'rendered' WHERE slug = 'story-unit-ready'")
+    monkeypatch.setattr(ra.shutil, "copytree", lambda *a, **k: (_ for _ in ()).throw(OSError("Drive is full")))
+    with pytest.raises(OSError):
+        approve("story-unit-ready")
+    assert status() == "rendered", "with the copy inside the approval, a failed copy still stops it"

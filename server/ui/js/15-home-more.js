@@ -134,6 +134,7 @@ function ftNote() {
 function uiApply(v) {
   if (!v || !["simple", "full"].includes(v.level)) return;
   uiUsage = v.usage || {};
+  if (v.undecided) setTimeout(uiLoad, 3000);  // the studio is still starting: ask again
   const changed = v.level !== uiLevel;
   uiLevel = v.level; lsSet("lc.ui.level", uiLevel); uiChrome();
   if (changed && atHome()) renderHome(true);

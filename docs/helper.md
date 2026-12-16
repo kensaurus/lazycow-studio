@@ -103,7 +103,7 @@ in your Chrome. It runs as one helper job, read-only. Each reading is stored lik
 
 | Network | Where it reads | How it finds the post |
 | --- | --- | --- |
-| X | the post's page, or your profile's timeline | its link, else its time (within 20 min) and opening words. The counts come from the post's action bar (views, likes, replies, reposts, bookmarks), in English or Japanese |
+| X | the post's page, or your profile's timeline | its link, else its time (within 20 min) and opening words. The counts come from the post's buttons and its views link (views, likes, replies, reposts, bookmarks), in English or Japanese. A post with no counts at all is reported as a failed read |
 | TikTok | the TikTok Studio content list, then the video's analytics page when its id is known | the list's own data, by video id, time or caption |
 | Pinterest | the pin's page | the pin id in the log's link; the page's data, else its stats panel (impressions, saves) |
 | Google Maps | the listing's posts page | the page's data, by time or text |

@@ -547,7 +547,7 @@ export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 =
   let from = 0;
   const layers =
     look === "split" ? (
-      <SplitShots shots={shots} other={other} fade={fade} />
+      <SplitShots shots={shots} other={other} fade={fade} beats={beats} style={style} recipe={recipe} stacked={recipe === "packing" || textMode === "stack"} />
     ) : (
       shots.map((shot, i) => {
         const frames = Math.round(shot.durationSec * fps);

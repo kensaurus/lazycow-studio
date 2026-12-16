@@ -2060,16 +2060,27 @@ export function countOf(s) {
 }
 
 /** X's action bar label on a post -> Numbers. English ("3 replies, 2 reposts, 10 likes, 1 bookmark, 456 views")
-    or Japanese ("3 件の返信、2 件のリポスト、10 件のいいね、1 件のブックマーク、456 件の表示"). Reposts count as shares. */
+    or Japanese ("3 件の返信、2 件のリポスト、10 件のいいね、1 件のブックマーク、456 件の表示"). Reposts count as shares.
+    Since 11 Dec 2026 the counts sit on the buttons and the views link instead ("0件の件のリポスト", "64 表示回数"). */
 export function parseXLabel(label) {
   const s = String(label || "");
   const grab = (en, ja) => {
-    const a = new RegExp(`([\\d.,]+[KkMm万]?)\\s*${en}`, "i").exec(s) || new RegExp(`([\\d.,]+[KkMm万]?)\\s*件の${ja}`).exec(s) || new RegExp(`${ja}\\s*([\\d.,]+[KkMm万]?)`).exec(s);
+    const a = new RegExp(`([\\d.,]+[KkMm万]?)\\s*${en}`, "i").exec(s) || new RegExp(`([\\d.,]+[KkMm万]?)\\s*(?:件の)*${ja}`).exec(s) || new RegExp(`${ja}\\s*([\\d.,]+[KkMm万]?)`).exec(s);
     return a ? countOf(a[1]) : null;
   };
   const out = { comments: grab("repl(?:y|ies)", "返信"), shares: grab("reposts?", "リポスト"), likes: grab("likes?", "いいね"),
     saves: grab("bookmarks?", "ブックマーク"), views: grab("views?", "表示") };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== null));
+}
+
+/** The networks whose pages showed posts but no numbers the studio understands, and not one post read: [id]. */
+export const blindNetworks = (stored, left) => [...new Set(left.filter((x) => x.unread).map((x) => x.network))].filter((n) => !stored.some((x) => x.network === n));
+
+/** Everything on an X post that can carry its counts, as one line for parseXLabel: the labels of its groups and buttons
+    and the views link. The first labelled group is not enough: on a video post it is the player ("動画"), which read as
+    "no counts yet" for every post from 11 to 16 Dec 2026. " | " keeps one label's number from the next label's word. */
+export function xCountText({ labels = [], links = [] } = {}) {
+  return [...labels, ...links.filter((t) => /views?\b|表示/i.test(t))].map((t) => String(t || "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" | ");
 }
 
 /* Synonyms seen in sites' own JSON for each Numbers field (lower case, no _ ). Impressions go to reach. */
@@ -2206,20 +2217,22 @@ async function readX(page, items) {
   };
   // 30 Nov: X dropped <time> and data-testid from posts. The post's own link is "/name/status/<id>" (its text is the
   // date), its words sit in a div[lang], and the time comes from the id (xIdTime) when there is no <time>.
-  const articles = () => page.evaluate(() => [...document.querySelectorAll("article")].map((a) => {
+  const articles = async () => (await page.evaluate(() => [...document.querySelectorAll("article")].map((a) => {
     const links = [...a.querySelectorAll('a[href*="/status/"]')];
     const link = links.find((l) => l.querySelector("time")) || links.find((l) => /^\/[^/]+\/status\/\d+$/.test(l.getAttribute("href") || ""));
     return { href: link?.getAttribute("href") || "", time: link?.querySelector("time")?.getAttribute("datetime") || "",
       text: a.querySelector('[data-testid="tweetText"]')?.innerText || a.querySelector("div[lang]")?.innerText || "",
-      label: a.querySelector('[role="group"][aria-label]')?.getAttribute("aria-label") || "" };
-  }));
+      labels: [...a.querySelectorAll('[role="group"][aria-label], button[aria-label], a[href*="/status/"][aria-label]')].map((e) => e.getAttribute("aria-label")),
+      links: links.map((l) => l.innerText || "") };
+  }))).map((a) => ({ ...a, label: xCountText(a) }));
+  const counted = (a) => Object.keys(parseXLabel(a.label)).length > 0;
   for (const it of items) {
     try {
       const id = /\/status\/(\d+)/.exec(it.url || "")?.[1] || (/^\d{10,}$/.test(String(it.remote_id || "")) ? String(it.remote_id) : null);
       let hit = null;
       if (id) {
         await page.goto(`https://x.com/i/status/${id}`, { waitUntil: "domcontentloaded", timeout: 45000 });
-        await until(async () => (await articles()).some((a) => a.href.includes(id) && a.label), 20000);
+        await until(async () => (await articles()).some((a) => a.href.includes(id) && counted(a)), 20000);
         const a = (await articles()).find((x) => x.href.includes(id));
         if (a) hit = { id, href: a.href, label: a.label };
       } else {
@@ -2239,8 +2252,9 @@ async function readX(page, items) {
       }
       if (!hit) { out.push({ ...it, state: "missing", message: "X: the post was not found on the profile (deleted, or older than the first few screens)." }); continue; }
       const numbers = parseXLabel(hit.label);
-      // Found but no counts yet: it is out (studio.live confirms it), its numbers come on the next round.
-      if (!Object.keys(numbers).length) { out.push({ ...it, state: "found", remote_id: hit.id, page: `https://x.com${hit.href.replace(/\/analytics$/, "")}`, message: "X: found; no counts yet." }); continue; }
+      // X shows a count on every post, 0 too, so none at all means the page changed: the post is out (studio.live
+      // confirms it), but the read failed and the job says so (`unread`), never "no counts yet".
+      if (!Object.keys(numbers).length) { out.push({ ...it, state: "found", unread: true, remote_id: hit.id, page: `https://x.com${hit.href.replace(/\/analytics$/, "")}`, message: "X: the post is there, but its numbers could not be read (X may have changed its page)." }); continue; }
       out.push({ ...it, state: "read", numbers, remote_id: hit.id, page: `https://x.com${hit.href.replace(/\/analytics$/, "")}` });
     } catch (err) { out.push({ ...it, state: "failed", message: `X: ${String(err.message || err).split("\n")[0]}` }); }
   }
@@ -2392,13 +2406,14 @@ const PERF_POST = {
 /** Read the numbers of these log entries off their networks' own pages, in your Chrome. Read only.
     items: [{post_id, network, at, url, remote_id, hint (the post's first line)}].
     Returns [{...item, state: "read"|"missing"|"signin"|"failed", numbers?, page?, remote_id?, message?}]. */
-export async function readPerf({ home, items, accounts = {}, onStep = () => {} }) {
+export async function readPerf({ home, items, accounts = {}, onStep = () => {}, stopped = () => false }) {
   if (!ctx && wantsExtension()) { try { onStep("waiting for you to press \"Allow & select\" in the Chrome window titled \"Welcome\"", 0, 1); } catch { /* progress only */ } }
   const c = await context(home);
   const out = [];
   const nets = [...new Set(items.map((i) => i.network))].filter((n) => PERF_NETWORKS.includes(n));
   let k = 0;
   for (const net of nets) {
+    if (stopped()) break;  // past its time limit: the next Chrome job has the browser now
     const mine = items.filter((i) => i.network === net);
     try { onStep(`reading ${NAMES[net] || net} (${mine.length})`, ++k, nets.length); } catch { /* progress only */ }
     const page = await c.newPage();

@@ -88,7 +88,11 @@ function tryRow(x) {
   const recipe = x.recipe && x.recipe !== "none" ? `<b title="${esc(NAMES.recipes[x.recipe]?.what || "")}">${esc(nameOf("recipes", x.recipe))}</b>` : "";
   const STYLE_LABEL = { column: "res.s.column", centre: "res.s.centre", lower: "res.s.lower", split: "res.s.split" };
   const style = x.style ? (STYLE_LABEL[x.style] ? tr(STYLE_LABEL[x.style]) : esc(x.style)) : "";
-  const parts = [look && tr("res.p.look", { v: look }), recipe && tr("res.p.recipe", { v: recipe }), style, x.length && tr("res.p.len", { v: esc(rbLen(x.length)) }), x.hour && tr("res.p.hour", { v: esc(x.hour), z: esc(perfSuggest?.zone || "") })].filter(Boolean);
+  // An hour (or look…) with no proof yet, in a suggestion that follows something else, says it is a test (BL-264): beside
+  // "Worked before" it read as one more thing that worked.
+  const part = (k, html) => html && x.mode === "learned" && /^exploring/.test(x.why?.[k] || "") ? tr("res.p.test", { v: html }) : html;
+  const parts = [part("look", look && tr("res.p.look", { v: look })), part("recipe", recipe && tr("res.p.recipe", { v: recipe })), part("style", style), part("length", x.length && tr("res.p.len", { v: esc(rbLen(x.length)) })),
+    part("hour", x.hour && tr("res.p.hour", { v: esc(x.hour), z: esc(perfSuggest?.zone || "") }))].filter(Boolean);
   return `<li><span class="tag ${x.mode === "learned" ? "t-match" : "t-unsure"}">${tr(x.mode === "learned" ? "res.m.learned" : "res.m.explore")}</span><p>${parts.join(lang === "ja" ? "、" : ", ")}${lang === "ja" ? "" : "."}</p></li>`;
 }
 function effectRow(e) {

@@ -193,3 +193,15 @@ test("Versions sends an explainer with a wrong-picture caption to its editor, no
   assert.match(html, /cards \|\| \(exFix && !busy && !v\.open\.length \? "" :/);
   assert.match(html, /"ver\.explainer": "The AI review found a caption over the wrong picture in these explainers/);
 });
+
+test("16 Dec: photo posts can be stopped, the footage count says what it counts, and a starting studio opens simple", () => {
+  const prog = fn("phProgress"), count = fn("footCount"), apply = fn("uiApply");
+  assert.match(prog, /j\.cancellable \? `<button[^`]*data-cancel="\$\{esc\(j\.slug\)\}" data-ask="ph\.stopask"/);
+  assert.match(html, /data-phmake \$\{busy \? `disabled title="\$\{esc\(tr\("ph\.busytip"\)\)\}"`/, "the greyed Make button says why");
+  assert.match(count, /foot\.q \|\| foot\.f !== "all"/, "only the whole library is compared with the map");
+  assert.match(count, /f\.counthere/);
+  assert.match(apply, /if \(v\.undecided\) setTimeout\(uiLoad, 3000\)/, "BL-151: asked again once the studio has started");
+  assert.match(readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8"), /level: level \|\| "simple"/, "BL-151: simple meanwhile, never full and back");
+  assert.match(html, /for \(const m of res\.made\) autoThemes\?\.delete\(m\.theme\)/, "BL-152: queued themes are unticked");
+  assert.match(fn("tryRow"), /\^exploring/, "BL-264: a choice with no proof says it is a test, beside ones that worked");
+});

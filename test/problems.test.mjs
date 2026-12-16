@@ -6,7 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const { findProblems, createStore, supersededHelperRuns } = await import("../server/problems.mjs");
+const { findProblems, createStore, setZone, supersededHelperRuns } = await import("../server/problems.mjs");
 const NOW = Date.parse("2026-11-13T09:00:00+08:00");
 
 test("a booked reel that is not approved is red and cannot be dismissed (focus-1107)", () => {
@@ -380,4 +380,17 @@ test("a refused booking moved to an earlier day is not asked for again", () => {
     const ids = findProblems({ posts: [p, { ...earlier, status: now > Date.parse(earlier.at) ? "posted" : "scheduled" }], reviews: [{ slug: "c", status: "approved" }], now }).map((f) => f.id);
     assert.ok(!ids.includes("missed:5"), String(ids));
   }
+});
+
+test("a problem's times are the audience's, like the bookings on the page (BL-171)", (t) => {
+  t.after(() => setZone(""));
+  const posts = [{ id: 130, slug: "focus-1107", network: "line-oa", status: "scheduled", at: "2026-12-05T21:00+09:00" }];
+  const say = () => { const p = findProblems({ posts, reviews: [{ slug: "story-focus-1107", status: "rendered" }], now: NOW })[0]; return JSON.stringify(p); };
+  setZone("Asia/Tokyo");
+  assert.match(say(), /21:00/);
+  setZone("Asia/Singapore");
+  assert.match(say(), /20:00/);
+  assert.doesNotMatch(say(), /21:00/);
+  setZone("Asia/Toyko");  // a mistyped zone in .env never stops the list
+  assert.match(say(), /focus-1107/);
 });

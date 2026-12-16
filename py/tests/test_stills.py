@@ -347,3 +347,15 @@ def test_story_numbers_are_kept_per_set_and_stay_out_of_the_reel_model():
     assert looks == [{"style": "shapes", "stories": 1, "reach": 70.0, "views": 90.0, "profile_visits": 4.0}]
     post = {"id": 1, "slug": "a", "network": "photo-story", "status": "posted", "at": "2026-11-21T13:00+09:00", "out_at": "2026-11-21T13:00+09:00", "age_h": 30}
     assert learn.comparable(posts=[post], rows=[{**rows[1], "post_id": 1, "source": "api"}])["units"] == []
+
+
+def test_a_stopped_runs_half_made_folders_are_cleared(tmp_path, monkeypatch):
+    """BL-194: photo posts can be stopped; the next run removes the folders the stopped one left, and nothing else."""
+    from studio import stills
+
+    monkeypatch.setattr(stills, "OUT", tmp_path)
+    for name in ("1216-104530-01-pano-night", "1216-104530-02-riso-food", "_bundle", "_pub", "my-own-folder"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "1216-104530-02-riso-food" / "meta.json").write_text("{}", encoding="utf-8")
+    assert stills.clear_half_made() == 1
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["1216-104530-02-riso-food", "_bundle", "_pub", "my-own-folder"]

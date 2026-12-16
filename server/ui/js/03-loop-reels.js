@@ -421,7 +421,7 @@ function makerHtml() {
           : `<div class="tpills lpa-2" role="group" aria-label="${tr("make.themes")}">${themes ? lpaSortThemes(Object.entries(themes)).map(([k, v]) => themePill(k, v)).join("") : `<span class="skel skel-line" style="width:320px"></span>`}</div>${MK.gallery && keys.length ? mkStoriesHtml(false) : ""}`}
         ${foot.h?.more ? `<p class="note">${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: foot.h.more.cap })}</p>` : ""}
         ${themes && perfView?.features?.theme ? `<p class="note">${esc(tr("lpa_a.r.key"))}</p>` : ""}
-        ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr("make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
+        ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr(thin.length === 1 ? "make.thinnote1" : "make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
         <button class="primary big" id="autoGo" ${n && !block && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${n ? mkGoLabel(n) : tr("make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>

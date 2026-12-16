@@ -25,7 +25,7 @@
     "usdPerMInput": 0.825,
     "usdPerMOutput": 4.125
   },
-  "pricePattern": "[¥$]|\\\\d+円",
+  "pricePattern": "[¥$]|[0-9０-９]円",
   "slop": {
     "_documentation": "Stock filler the explainer checker warns about (studio.facts.slop_rules; docs/user-guide.md 'Facts, repeats and filler'). ja / en: phrases (Latin ones match whole words); patterns: {re, say} for shapes. A project adds its own in its brand overlay ('slop', same shape). Warnings only: say the plain fact instead.",
     "ja": ["魅力たっぷり", "贅沢な", "最高の", "非日常", "心もからだも", "心も体も", "癒やし", "癒し", "満喫", "絶景", "必見", "いかがでしたか", "大自然に包まれ", "至福の"],

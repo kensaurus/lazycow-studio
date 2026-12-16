@@ -375,6 +375,13 @@ function footBack() {
   return true;
 }
 setInterval(() => { if (foot.away && !sys.down && page === "footage" && atHome()) renderHome(true); }, 2000);
+/* The library lists the clips of the home place, the map every clip: 1,732 beside 2,185 read as a mistake (BL-260), so
+   where they differ the library says which clips it counts. */
+function footCount() {
+  const n = foot.items.length, all = fmap.v?.count || 0, p = homeName();
+  if (foot.q || foot.f !== "all" || !p || all <= n) return esc(tr("f.count", { n: n.toLocaleString() }));
+  return `<span title="${esc(tr("f.countheretip", { p, m: all.toLocaleString() }))}">${esc(tr("f.counthere", { n: n.toLocaleString(), p }))}</span>`;
+}
 function footStrip() {
   const s = foot.src, last = s?.last || {}, counts = new Map((last.sources || []).map((x) => [x.path, x]));
   const files = s ? s.sources.reduce((n, x) => n + (counts.get(x.path)?.files || 0), 0) : null;
@@ -386,7 +393,7 @@ function footStrip() {
       <b>${ico(icon, "sm")} ${label}</b><span>${info}</span></a>`;
   return `<nav class="footstrip" role="tablist" aria-label="${esc(tr("fs.label"))}">
     ${tab("health", "camera", tr("fs.health"), h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moreest", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() ? "warn" : "")}
-    ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? (footHard() ? esc(tr("load.short")) : "…") : esc(tr("f.count", { n: foot.items.length })) + tdLibNew())}
+    ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? (footHard() ? esc(tr("load.short")) : "…") : footCount() + tdLibNew())}
     ${tab("map", "grid", tr("fm_m.tab"), fmap.v?.count ? esc(fmSum(fmap.v)) : esc(tr("fm_m.tabinfo")))}
     ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) })) + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "") : srcHard() ? esc(tr("load.short")) : "…" + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "")), "addtab " + (d?.open ? "live" : ""))}
     <span class="grow"></span>
@@ -759,6 +766,7 @@ async function runAutopilot(list, { since, faces, cut, vary, learned, preset, fo
     if (few) showMaker = true;
     if (!res.made?.length) throw new Error(tr("mk.nonemade", { why: why || "-" }));
     homeFilter = "making";
+    for (const m of res.made) autoThemes?.delete(m.theme);  // queued: left ticked, a second press made the same themes again (BL-152)
     toast(`${ico("check", "sm")} ${esc(tr("mk.queued", { list: res.made.map((m) => themeTitle(m.theme) || m.slug).join(", ") }))}${res.failed?.length ? `<br>${ico("alert", "sm")} ${esc(tr("mk.somefailed", { why }))}` : ""}`, res.failed?.length ? 9000 : 5000);
     await loadOverview();
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }

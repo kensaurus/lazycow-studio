@@ -48,7 +48,11 @@ test("the bundle, its manifest and the registry's mcpb entry are in step (build-
 test("two builds give the same bytes, and server.json names their SHA-256 and release URL", (t) => {
   const a = mkdtempSync(join(tmpdir(), "mcpb-a-")), b = mkdtempSync(join(tmpdir(), "mcpb-b-"));
   t.after(() => { rmSync(a, { recursive: true, force: true }); rmSync(b, { recursive: true, force: true }); });
+  const own = [join(ROOT, "packages", "mcpb", "manifest.json"), join(ROOT, "packages", "lazycow", "server.json")].map((p) => [p, readFileSync(p, "utf8")]);
+  t.after(() => { for (const [p, text] of own) writeFileSync(p, text); });
+  writeFileSync(own[0][0], own[0][1].replace(/"version": "[^"]+"/, '"version": "0.0.1"'));
   const one = build(a), two = build(b);
+  assert.match(readFileSync(own[0][0], "utf8"), /"version": "0\.0\.1"/, "a build with --out never repairs the repo's manifest (BL-258)");
   const sha = createHash("sha256").update(one).digest("hex");
   assert.equal(createHash("sha256").update(two).digest("hex"), sha);
   assert.equal(readFileSync(join(a, `${NAME}.sha256`), "utf8"), `${sha}  ${NAME}\n`);

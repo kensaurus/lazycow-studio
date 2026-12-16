@@ -179,6 +179,16 @@ export function chipBoxes(L, w, h) {
   ];
 }
 
+/**
+ * When the split look may show its chips: { show, afterHook }. Not beside a field report's own stamp (the same date twice,
+ * 16 Dec 2026), and not on rows of words that stay (`rows`: the checklist's or the stack's lines); `afterHook` when they
+ * would sit on the headline, so they wait until it has left.
+ */
+export function splitChips(L, w, h, { recipe = "", rows = /** @type {string[]} */ ([]) } = {}) {
+  const chips = chipBoxes(L, w, h), on = (box) => chips.some((c) => overlaps(c, box));
+  return { show: recipe !== "report" && !(rows.length && on(checklistBox(L, rows))), afterHook: on(L.hook) };
+}
+
 /* ---------- the genre recipes of 29 Nov 2026 (report, packing, quiz) ---------- */
 
 /**

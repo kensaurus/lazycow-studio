@@ -2,6 +2,35 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.43.1 (2026-12-16)
+
+### Fixed
+- X numbers are read again. X changed its page on 11 December, and from then on every post read as "no counts yet" while
+  the hourly job reported that it was done. The counts now come from the post's buttons and its views link, and when
+  none of a network's posts can be read, the hourly job ends as an error that names the network.
+- Google posts are no longer looked up every hour once they are confirmed out or a week old, and LINE and Google posts are
+  no longer listed under "type in the numbers": neither shows numbers per post.
+- **Approve** answers at once. The copy to the ready folder, up to a minute and a half on Google Drive, runs as a job of
+  its own, and a copy that fails shows in What needs you.
+- The time a reel takes comes from the last 30 renders. Hourly jobs had pushed all but one of them out of the history, so
+  one slow render set every estimate. The studio and `npx lazycow doctor` now start from the same measured time.
+- Split screen: the date is no longer printed twice on a field report, and the labels on the two halves wait until the
+  headline has left instead of sitting under it.
+- The price rule catches yen written as `500円`, not only `¥500`.
+- What needs you shows times in your audience's time zone, like the bookings.
+- A new project no longer opens on every tool for a moment before the simple view.
+- A reason Facebook or Instagram gives for a failed video upload is shown, also when it comes in the upload's own format.
+- A number reading stopped at its time limit is no longer logged a second time as done when it finishes late, and it
+  leaves your Chrome to the next job.
+
+### Changed
+- Photo posts can be stopped while they are being made, and the greyed **Make** button says why it waits.
+- Footage says what each number counts: the library lists clips from your home place, the map every clip.
+- What to try next marks a choice that has no proof yet as a test.
+- Make reels unticks the themes it has queued, so a second press does not make them again.
+- `node scripts/build-mcpb.mjs --out <folder>` writes only to that folder.
+- CI checks the Python code for unused imports and undefined or shadowed names (ruff `F`), with none allowed.
+
 ## 0.43.0 (2026-12-16)
 
 The console, gone through as someone who installs it and wants to know what went well, what it costs and what to do next.

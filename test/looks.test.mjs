@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync, readFileSync } from "node:fs";
-import { STYLES, abBoxes, checklistBox, chipBoxes, inside, kickerBox, lineBox, meterBox, numeralBox, overlaps, railBox, revealBox, routeBand, stampBoxes, storyLayout } from "../shared/story-layout.mjs";
+import { STYLES, abBoxes, checklistBox, chipBoxes, inside, kickerBox, lineBox, meterBox, numeralBox, overlaps, railBox, revealBox, routeBand, splitChips, stampBoxes, storyLayout } from "../shared/story-layout.mjs";
 import { REVEAL_SEC, STRIKE_SEC, checklistAt, parseMeter, quizReveal, routePath, routePoints, splitGroups, strikeAt } from "../shared/looks.mjs";
 
 // A neutral sample always; the ranch's real reels too where the ranch overlay is (the owner's checkout).
@@ -101,6 +101,21 @@ test("the report stamp, the checklist, the A/B badges and the reveal stay in the
       }
     }
   }
+});
+
+test("the split look's chips never double a field report's stamp, and never sit on the headline or on rows that stay", () => {
+  const rows = ["レストランも\n店員もいません。", "近くにコンビニはない。\n買い物は来る前に。", "ライトを忘れずに。"];
+  let waited = 0, hidden = 0;
+  for (const ja of hooks) for (const [w, h] of canvases) for (const style of STYLES) {
+    const L = storyLayout(w, h, ja.split("\n"), style), chips = chipBoxes(L, w, h), at = `${w}x${h} ${style} (${ja})`;
+    assert.equal(splitChips(L, w, h, { recipe: "report" }).show, false, `${at}: the report's stamp already says the date`);
+    const plain = splitChips(L, w, h), stacked = splitChips(L, w, h, { rows });
+    assert.equal(plain.show, true, at);
+    assert.equal(plain.afterHook, chips.some((c) => overlaps(c, L.hook)), `${at} waits for the headline`);
+    assert.equal(stacked.show, !chips.some((c) => overlaps(c, checklistBox(L, rows))), `${at} rows`);
+    waited += plain.afterHook; hidden += !stacked.show;
+  }
+  assert.ok(waited > 0 && hidden > 0, "the cases this guards do happen");
 });
 
 test("a long checklist shrinks its type to fit instead of leaving the safe zone", () => {
