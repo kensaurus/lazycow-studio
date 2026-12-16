@@ -2,6 +2,13 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.43.2 (2026-12-16)
+
+### Security
+- `semver`, which Remotion's command line and preview server load, is 7.8.6 instead of 7.5.3. The older version could hang
+  on specially made version text ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6), moderate).
+  Remotion still asks for 7.5.3, so the studio overrides it, and a test fails if an older copy comes back (#74).
+
 ## 0.43.1 (2026-12-16)
 
 ### Fixed
