@@ -321,9 +321,9 @@ function renderVideos() {
 }
 document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-vsmore]")) vs.moreOpen = e.target.open; if (e.target.matches?.("[data-vslooks]")) vs.looksOpen = e.target.open; }, true);
 document.addEventListener("click", (e) => { const d = e.target.closest?.("[data-vsdays] > summary")?.parentElement; if (d) vs.daysOpen = !d.open; });
-/* The project's home place in words (Make › Footage › brand), or "" for a project without one (a trip). */
+/* The project's home place in words (Make › Footage › brand; the footage library's count uses it too), or "" for a project without one (a trip). */
 function homeName() {
-  if (!brandView) { if (!homeName.asked) { homeName.asked = true; api("/api/brand").then((b) => { brandView = b; if (page === "videos") renderHome(true); }).catch(() => {}); } return ""; }
+  if (!brandView) { if (!homeName.asked) { homeName.asked = true; api("/api/brand").then((b) => { brandView = b; if (page === "videos" || page === "footage") renderHome(true); }).catch(() => {}); } return ""; }
   const names = brandView.place?.names || [];
   const n = (lang === "ja" ? names.find((x) => /[^\x00-\x7f]/.test(x)) : names.find((x) => /^[\x00-\x7f]+$/.test(x))) || names[0] || "";
   return n && /^[a-z]/.test(n) ? n[0].toUpperCase() + n.slice(1) : n;

@@ -14,7 +14,7 @@ from studio import ai, fallback
 from studio.providers import async_task, base
 from studio.providers.http import KIND_CODE, AiError
 from tests.test_ai import Fake, env, make_reel  # noqa: F401 - the shared fixture
-from tests.test_providers import FIX, fx, penv  # noqa: F401 - every provider's key, a workflow file per test
+from tests.test_providers import FIX, fx, provider_env  # noqa: F401 - every provider's key, a workflow file per test
 
 CASES = json.loads((FIX / "errors" / "http_errors.json").read_text(encoding="utf-8"))
 MUSIC = ("fal", "fal-ai/stable-audio-25/text-to-audio")

@@ -202,6 +202,23 @@ export function medianSeconds(rows, kind) {
   return xs.length % 2 ? xs[mid] : Math.round((xs[mid - 1] + xs[mid]) / 2);
 }
 
+/** The newest jobs to keep in memory: the last `n`, and the last `makes` renders and sound remixes however old. Hourly
+    number readings and folder checks filled the last 500 (16 Dec 2026: one build left in them), so the "typical" time of
+    a reel came from a single slow one: 10 minutes, where 686 builds had a median of 6. 30 is enough for a steady median
+    and still today's renderer (the last 100 reached back to a slower one: 571 s against 366). */
+export function recentJobs(rows, n = 500, makes = 30) {
+  const made = new Set(rows.filter((r) => ["build", "remix"].includes(r.kind)).slice(-makes));
+  return rows.filter((r, i) => i >= rows.length - n || made.has(r));
+}
+
+/** Add a finished job to the history in memory, trimmed by the same rule: dropping the oldest row let the next thirty
+    hourly jobs push out every render recentJobs had kept. */
+export function addJob(history, row) {
+  history.push(row);
+  const kept = recentJobs(history);
+  if (kept.length < history.length) history.splice(0, history.length, ...kept);
+}
+
 /** Seconds left for a running job: history first, progress once the job is past its typical length. */
 export function etaSeconds({ elapsed, pct, typical }) {
   const byPct = pct >= 8 && pct < 100 ? Math.round(elapsed * (100 - pct) / pct) : null;
@@ -212,9 +229,13 @@ export function etaSeconds({ elapsed, pct, typical }) {
   return byPct ?? (typical ? 30 : null);
 }
 
+/** The measured desktop time of one reel: the median of 364 builds on 32 threads (`npx lazycow doctor` scales from it too,
+    so the studio and the doctor never give two answers for the same computer). */
+export const REFERENCE_SECONDS = 357;
+
 /** A rough reel time for a machine with no history yet: the measured desktop time scaled by threads. */
 export function guessBuildSeconds(threads) {
-  return Math.round(400 * Math.max(1, 32 / Math.max(1, threads)) ** 0.7);
+  return Math.round(REFERENCE_SECONDS * Math.max(1, 32 / Math.max(1, threads)) ** 0.7);
 }
 
 const level = (value, { min, slow }) => (value == null ? "unknown" : value < min ? "blocked" : value < slow ? "slow" : "ok");

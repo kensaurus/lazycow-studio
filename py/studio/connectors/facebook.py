@@ -203,6 +203,10 @@ def _fb_error(status: int, body: bytes) -> str:
         return f"Facebook {status}: {err.get('message', '')}{hint}".strip()
     if isinstance(err, str):
         return f"Facebook {status}: {err}"
+    # The video upload endpoint answers in another shape: {"debug_info": {"type", "message", "retriable"}}.
+    info = _json(body).get("debug_info")
+    if isinstance(info, dict) and (info.get("message") or info.get("type")):
+        return f"Facebook {status}: {info.get('message') or info.get('type')}"
     return f"Facebook {status}"
 
 

@@ -370,3 +370,10 @@ def test_instagram_stories_with_facebook_never_connected_is_not_an_error(monkeyp
         raise ValueError("bad padding")
     monkeypatch.setattr(facebook, "_load", unreadable)
     assert "could not be read" in instagram_story.status()["error"]
+
+
+def test_facebook_error_reads_the_upload_endpoints_own_shape():
+    """BL-170: the video upload endpoint says why in debug_info, which was lost (26 Nov 2026: only "did not finish")."""
+    assert facebook._fb_error(400, b'{"debug_info": {"retriable": false, "type": "ProcessingFailedError", "message": "Request processing failed"}}') == "Facebook 400: Request processing failed"
+    assert facebook._fb_error(400, b'{"debug_info": {"type": "PartialRequestError"}}') == "Facebook 400: PartialRequestError"
+    assert facebook._fb_error(500, b"not json") == "Facebook 500"

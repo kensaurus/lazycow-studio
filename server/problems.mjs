@@ -34,14 +34,21 @@ const REACH = { tiktok: { label: "Open TikTok Studio", href: "https://www.tiktok
   x: { label: "Open X analytics", href: "https://x.com/i/account_analytics" } };
 const DAY = 86400e3;
 
+/* Times are the audience's (STUDIO_TZ), like every booking on the page: a 21:00 booking in Japan read "20:00" here on a
+   computer in Singapore (BL-171). Empty = this computer's zone. */
+let zone;
+export const setZone = (tz) => {
+  zone = undefined;
+  try { if (tz) { new Intl.DateTimeFormat("en", { timeZone: tz }); zone = tz; } } catch { /* a mistyped zone in .env: this computer's */ }
+};
 const when = (iso) => {
   const t = Date.parse(iso);
-  return Number.isFinite(t) ? new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : String(iso || "");
+  return Number.isFinite(t) ? new Date(t).toLocaleString("en-GB", { timeZone: zone, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : String(iso || "");
 };
 /* The same in Japanese: every problem carries `ja` {title, detail, fix, also} and the page shows it when it is in Japanese. */
 const whenJa = (iso) => {
   const t = Date.parse(iso);
-  return Number.isFinite(t) ? new Date(t).toLocaleString("ja-JP", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" }) : String(iso || "");
+  return Number.isFinite(t) ? new Date(t).toLocaleString("ja-JP", { timeZone: zone, month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" }) : String(iso || "");
 };
 const REACH_JA = { tiktok: "TikTok Studioを開く", facebook: "Meta Business Suiteのインサイトを開く", bluesky: "Blueskyのプロフィールを開く", x: "Xのアナリティクスを開く" };
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
@@ -80,7 +87,7 @@ export function aiHealthProblems(health) {
     const titleJa = red ? `${name}${whatJa}。${capList(p.noBackup, true)}にはほかのサービスがありません`
       : usedJa.length ? `${name}${whatJa}。代わりに${usedJa.join("、")}作りました` : `${name}${whatJa}。${backups.join("、") || "予備のサービス"}が代わりに動きます`;
     const until = credit && p.until ? new Date(p.until * 1000) : null;
-    const hm = (L) => until.toLocaleTimeString(L, { hour: "2-digit", minute: "2-digit" });
+    const hm = (L) => until.toLocaleTimeString(L, { timeZone: zone, hour: "2-digit", minute: "2-digit" });
     const detail = `${capList(p.caps, false)} ${p.caps?.length === 1 ? "uses" : "use"} ${name}. ${red ? `Until it is back, ${capList(p.noBackup, false)} will not run: choose another service for them, give one a key, or turn them off on Settings › General & AI › AI blocks${(p.noBackup || []).includes("voice") ? " (Voice-over switches only when you turn it on, because another service changes the voice)" : ""}.` : "Every block that uses it goes straight to its backup."} ${credit ? `${name} is asked first again ${until ? `after ${hm("en-GB")}` : "later"}, or now with Try again.` : "Paste a fresh key on Settings › General & AI; the studio asks it again once the key changes."}`;
     const detailJa = `${capList(p.caps, true)}は${name}を使っています。${red ? `戻るまで${capList(p.noBackup, true)}は動きません。設定 › 全般とAI › AIブロックで、ほかのサービスを選ぶ、キーを入れる、またはオフにしてください${(p.noBackup || []).includes("voice") ? "（ナレーションは声が変わるので、自分でオンにしたときだけ切り替わります）" : ""}。` : "使っているブロックはすべて、そのまま予備のサービスで動きます。"}${credit ? `${until ? `${hm("ja-JP")}以降は` : "しばらくしたら"}また${name}を先に使います。「もう一度試す」ですぐ戻すこともできます。` : "設定 › 全般とAIで新しいキーを貼ってください。キーが変わると、また使います。"}`;
     // Red: some blocks have no other service, so "try again" leads nowhere. Send the person to AI blocks, where each

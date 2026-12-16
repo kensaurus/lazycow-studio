@@ -626,10 +626,10 @@ const TOOLS = [
   {
     name: "cancel_job",
     title: "Stop a render",
-    description: "Stop a queued or running render or sound remix. A stopped render may leave half-made files: render the reel again before anyone approves it. Uploads, posts and footage scans cannot be stopped.",
+    description: "Stop a queued or running render or sound remix, or a batch of photo posts being made (slug \"stills\"). A stopped render may leave half-made files: render the reel again before anyone approves it. Uploads, posts and footage scans cannot be stopped.",
     inputSchema: {
       type: "object",
-      properties: { slug: { type: "string", pattern: SLUG, description: "The reel slug of the render to stop." } },
+      properties: { slug: { type: "string", pattern: SLUG, description: "The reel slug of the render to stop, or \"stills\" for photo posts." } },
       required: ["slug"],
       additionalProperties: false,
     },

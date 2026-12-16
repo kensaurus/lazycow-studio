@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects,
+  blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects, xCountText,
   lineRadios, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
@@ -36,6 +36,16 @@ test("X's action bar label gives replies, reposts, likes, bookmarks and views, i
   assert.deepEqual(parseXLabel("12 likes, 1.2K views"), { likes: 12, views: 1200 });
   assert.deepEqual(parseXLabel("3 件の返信、2 件のリポスト、10 件のいいね、1 件のブックマーク、456 件の表示"), { comments: 3, shares: 2, likes: 10, saves: 1, views: 456 });
   assert.deepEqual(parseXLabel(""), {});
+});
+
+test("X's page since 11 Dec: counts on the buttons and the views link, after the video player's own label", () => {
+  // Read off a post of 7 Dec on 16 Dec 2026 (X's own doubled "件の" included).
+  const ja = { labels: ["もっと見る", "動画", "一時停止", "ミュートを解除", "64回", "0件の返信。返信する\n", "0件の件のリポスト。リポストする", "3件のいいね。いいねする\n", "0 件のブックマーク。ブックマーク", "共有"],
+    links: ["19:00 · 2026年12月7日", "64 表示回数"] };
+  assert.deepEqual(parseXLabel(xCountText(ja)), { comments: 0, shares: 0, likes: 3, saves: 0, views: 64 });
+  const en = { labels: ["Video", "0 Replies. Reply", "2 reposts. Repost", "1 Like. Like", "0 Bookmarks. Bookmark", "Share post"], links: ["7:00 PM · Dec 7, 2026", "1.2K\nViews"] };
+  assert.deepEqual(parseXLabel(xCountText(en)), { comments: 0, shares: 2, likes: 1, saves: 0, views: 1200 });
+  assert.deepEqual(parseXLabel(xCountText({ labels: ["動画", "共有"], links: ["19:00 · 2026年12月7日"] })), {}, "only the player's label: no counts, not zeros");
 });
 
 test("post objects are found in a site's own data, with counts one level down and rates as percentages", () => {
@@ -578,4 +588,10 @@ test("a swallowed click is tried again only before anything was pressed", () => 
   assert.equal(retryable("locator.click: Timeout 5000ms exceeded.", 6), false, "the last button may have been pressed");
   assert.equal(retryable("LINE: the 追加 button to add the video bubble was not found.", 2), false);
   assert.equal(retryable("net::ERR_INTERNET_DISCONNECTED", 1), false);
+});
+
+test("a network that went unreadable is named, also in an hour when another network was read", () => {
+  const left = [{ network: "x", unread: true }, { network: "x", unread: true }, { network: "tiktok", unread: true }, { network: "note", state: "missing" }];
+  assert.deepEqual(blindNetworks([{ network: "tiktok" }], left), ["x"]);
+  assert.deepEqual(blindNetworks([{ network: "x" }, { network: "tiktok" }], left), []);
 });

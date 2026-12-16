@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { aiHealthProblems } from "../server/problems.mjs";
+import { aiHealthProblems, setZone } from "../server/problems.mjs";
 
 const health = (noBackup) => ({
   providers: [{ id: "fal", name: "fal.ai" }, { id: "stability", name: "Stability AI" }],
@@ -30,4 +30,14 @@ test("amber: every block has a backup, so trying the service again is the action
   assert.equal(p.level, "amber");
   assert.equal(p.fix.label, "Try fal.ai again");
   assert.deepEqual(p.fix.action, { ai: "retry", provider: "fal" });
+});
+
+test("the hour a service is tried again is the audience's, like every other time in the list", (t) => {
+  t.after(() => setZone(""));
+  const h = health([]);
+  h.problems[0].until = Date.parse("2026-12-16T20:00:00+09:00") / 1000;
+  setZone("Asia/Tokyo");
+  assert.match(aiHealthProblems(h)[0].detail, /20:00/);
+  setZone("Asia/Singapore");
+  assert.match(aiHealthProblems(h)[0].detail, /19:00/);
 });

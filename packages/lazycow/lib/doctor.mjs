@@ -16,7 +16,7 @@ import os from "node:os";
 import { dirname, join, parse, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Worker } from "node:worker_threads";
-import { checkCpu, checkRam, ffmpegFix, guessBuildSeconds, LIMITS, minFfmpegText, probeEncoders, resolveTool } from "./health.mjs";
+import { checkCpu, checkRam, ffmpegFix, guessBuildSeconds, LIMITS, minFfmpegText, probeEncoders, REFERENCE_SECONDS, resolveTool } from "./health.mjs";
 
 const GB = 1024 ** 3;
 
@@ -52,7 +52,7 @@ export const HOSTS = [
  * `single` and `multi` are the best of 28 runs of runBenchmark() on that PC (Node 26.13, 17 Nov 2026), in loops/s,
  * taken as it is used every day: a WSL virtual machine busy beside it, like during those builds.
  */
-export const REFERENCE = { cpu: "AMD Ryzen 9 5950X", threads: 32, seconds: 357, builds: 364, single: 134000, multi: 2780000 };
+export const REFERENCE = { cpu: "AMD Ryzen 9 5950X", threads: 32, seconds: REFERENCE_SECONDS, builds: 364, single: 134000, multi: 2780000 };
 
 /* Share of a build that waits on one core (Python glue, CLIP on few threads, muxing); the rest scales with every core.
    0.45 makes 8 threads of the same speed take 2.6x the 32-thread time, close to guessBuildSeconds' measured curve. */

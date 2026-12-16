@@ -748,7 +748,7 @@ function busyChip(j, what) {
 document.addEventListener("click", async (e) => {
   const c = e.target.closest("[data-cancel]"); if (!c) return;
   e.preventDefault();  // the card under the button must not open
-  if (!confirm(tr("job.stopask", { s: c.dataset.cancel }))) return;
+  if (!confirm(tr(c.dataset.ask || "job.stopask", { s: c.dataset.cancel }))) return;
   c.disabled = true;
   try { await post("/api/job/cancel", { slug: c.dataset.cancel }); toast(`${ico("x", "sm")} ${esc(tr("job.stopping", { s: c.dataset.cancel }))}`); }
   catch (err) { c.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
