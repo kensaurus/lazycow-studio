@@ -642,6 +642,7 @@ function renderComments() {
     const say = !st ? `<span class="meta">${tr("cm.notyet")}</span>`
       : st.need === "scope" ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")} <a href="#/accounts">${tr("nav.accounts")}</a></span>`
       : st.need === "connect" && n === "gbp" ? `<span class="meta">${esc(st.say || "")} <a class="linkish" href="/api/youtube/connect?extra=gbp">${esc(tr("rc_x.gbp.allow"))}</a></span>`
+      : st.need === "pick" ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")} <a class="linkish" href="#/results/where" data-rcseg="gbp">${esc(tr("rc_x.gbp.pick"))}</a></span>`
       : st.need === "connect" ? `<span class="meta">${tr("cm.notconnected")} <a href="#/accounts">${tr("nav.accounts")}</a></span>`
       : st.need === "wait" ? `<span class="meta">${ico("clock", "sm")} ${esc(st.say || "")}</span>`
       : st.need === "apply" ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")} ${esc(tr("cm.applyhow"))} <a class="linkish" href="${escUrl(st.form || "")}" target="_blank" rel="noopener">${esc(tr("rc_x.gbp.apply"))} ↗</a></span>`
