@@ -81,7 +81,8 @@ text.
 
 **Which listing (Google Maps).** Put the listing's id in `.env` as `STUDIO_GBP_LOCATION` (business.google.com/locations
 shows it, and it is in the address of the listing's pages). Without it, the helper reads the locations page and
-uses the id when there is exactly one listing; with several it stops and asks for the setting.
+uses the id when there is exactly one listing; with several it stops and asks for the setting. The listing's numbers and
+reviews do not use this id: Google's API has another one for the same listing, found through your Google sign-in.
 
 ## Rules it keeps
 

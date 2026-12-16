@@ -520,11 +520,19 @@ async function tdSendBack(slug) {
   delete revCache[slug]; if (revPlay === slug) revPlay = "";
   await loadOverview(); renderHome(true);
 }
+/* Brings the Reject form that just opened onto the screen. On a phone the bar sticks to the bottom once its card fills
+   the screen, so the card is scrolled; on wider screens the form is an ordinary row and is scrolled to itself. */
+function tdRejShow() {
+  const bar = document.querySelector(".rvacts");
+  if (bar && getComputedStyle(bar).position !== "sticky") bar.querySelector(".td-rej")?.scrollIntoView({ block: "nearest" });
+  else if (bar?.getBoundingClientRect().bottom > $("#home").getBoundingClientRect().bottom) bar.closest(".rvfocus").scrollIntoView();
+  document.querySelector("[data-tdreason]")?.focus({ preventScroll: true });
+}
 document.addEventListener("click", (e) => {
   const open = e.target.closest?.("[data-tdrej]"), why = e.target.closest?.("[data-tdreason]"), go = e.target.closest?.("[data-tdrejgo]"), no = e.target.closest?.("[data-tdrejno]");
   if (!open && !why && !go && !no) return;
   const note = document.querySelector("[data-tdrejnote]"); if (note) tdRej.note = note.value;
-  if (open) { const s = open.dataset.tdrej; tdRej = tdRej.slug === s ? { slug: "", reason: "", note: "", busy: false } : { slug: s, reason: "", note: "", busy: false }; renderHome(true); if (tdRej.slug) document.querySelector("[data-tdreason]")?.focus(); }
+  if (open) { const s = open.dataset.tdrej; tdRej = tdRej.slug === s ? { slug: "", reason: "", note: "", busy: false } : { slug: s, reason: "", note: "", busy: false }; renderHome(true); if (tdRej.slug) tdRejShow(); }
   else if (why) { tdRej.reason = tdRej.reason === why.dataset.tdreason ? "" : why.dataset.tdreason; renderHome(true); document.querySelector(`[data-tdreason="${why.dataset.tdreason}"]`)?.focus(); }
   else if (go) tdSendBack(go.dataset.tdrejgo);
   else { tdRej = { slug: "", reason: "", note: "", busy: false }; renderHome(true); }

@@ -205,3 +205,33 @@ test("16 Dec: photo posts can be stopped, the footage count says what it counts,
   assert.match(html, /for \(const m of res\.made\) autoThemes\?\.delete\(m\.theme\)/, "BL-152: queued themes are unticked");
   assert.match(fn("tryRow"), /\^exploring/, "BL-264: a choice with no proof says it is a test, beside ones that worked");
 });
+
+test("on a phone Review's Approve and Reject stay on the screen while the reel scrolls (BL-150)", () => {
+  // Measured 16 Dec 2026: at 390 x 844 Approve was 1,669 px down, two screens below the reel.
+  const phone = html.slice(html.indexOf("/* Review: the queue is one row of reels to swipe"));
+  const bar = /\.rv-md \.rvfocus \.rvacts \{([^}]*)\}/.exec(phone.slice(0, 2000))?.[1] || "";
+  assert.match(bar, /position: sticky; bottom: 0/);
+  assert.match(bar, /background: var\(--panel\)/, "the reel would show through the bar");
+  assert.match(bar, /max-height: \d+vh; overflow-y: auto/, "an open Reject form must not cover the whole screen");
+});
+
+test("an opened Reject form comes onto the screen: the card scrolls on a phone, the form itself on wider screens", () => {
+  // Review, 17 Dec 2026: at 768 x 1024 and on a phone held sideways the card scrolled and the form went off the screen.
+  const run = (position, barBottom) => {
+    const did = [];
+    const form = { scrollIntoView: (o) => did.push(`form ${o?.block}`) }, card = { scrollIntoView: () => did.push("card") };
+    const bar = { querySelector: () => form, closest: () => card, getBoundingClientRect: () => ({ bottom: barBottom }) };
+    const document = { querySelector: (q) => (q === ".rvacts" ? bar : { focus: (o) => did.push(`focus ${o.preventScroll}`) }) };
+    new Function("document", "$", "getComputedStyle", `${fn("tdRejShow")}\n}\ntdRejShow();`)(
+      document, () => ({ getBoundingClientRect: () => ({ bottom: 800 }) }), () => ({ position }));
+    return did;
+  };
+  assert.deepEqual(run("sticky", 1200), ["card", "focus true"]);
+  assert.deepEqual(run("sticky", 790), ["focus true"]);
+  assert.deepEqual(run("static", 1200), ["form nearest", "focus true"]);
+});
+
+test("Comments sends a Google account with several listings to the listing picker, not to another sign-in", () => {
+  const line = html.split("\n").find((l) => l.includes('st.need === "pick"')) || "";
+  assert.match(line, /href="#\/results\/where" data-rcseg="gbp"/);
+});

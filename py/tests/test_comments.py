@@ -206,6 +206,15 @@ def test_a_long_video_uploaded_since_the_channel_read_keeps_its_title(tmp_path, 
     assert perf._upload_title("vlog-4", "AAAAAAAAAAA") is None  # an older upload of the same part keeps no borrowed title
 
 
+def test_several_google_listings_ask_for_a_pick_not_another_sign_in(monkeypatch):
+    from studio import gbp
+
+    def several(call=None):
+        raise gbp.PickListing("This Google account manages 2 listings: pick the one this project posts to.")
+    monkeypatch.setattr(gbp, "review_parent", several)
+    assert c.gbp_fetch(call=lambda *a, **k: {})[1]["need"] == "pick"
+
+
 def _fake_gbp(reviews, seen):
     """Google's answers for one listing under account 42: accounts, locations, then the reviews page."""
     def call(method, url, need, body=None, params=None):

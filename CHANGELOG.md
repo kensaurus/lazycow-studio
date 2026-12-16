@@ -2,6 +2,19 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.43.3 (2026-12-17)
+
+### Fixed
+- On a phone, **Approve** and **Reject** stay at the bottom of the screen while you look through a reel. Approve was about
+  two screens down. On any screen size, an open Reject form is brought onto the screen.
+- Google Maps numbers and reviews load when `STUDIO_GBP_LOCATION` holds the number business.google.com shows. Google's API
+  knows the same listing by another number, so every read failed and Comments asked you to sign in with another account.
+  The studio now finds the listing through your sign-in; the browser helper still posts with the number in `.env`.
+  If your account has several listings and that number names none of them, the studio asks you to pick one, and asks
+  again when the number changes.
+- Comments links to the listing picker when a Google account has several listings. It offered another sign-in, which
+  could not help.
+
 ## 0.43.2 (2026-12-16)
 
 ### Security

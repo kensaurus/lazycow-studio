@@ -565,7 +565,9 @@ def gbp_fetch(call=None) -> tuple[list[dict], dict]:
                         "say": f"You applied on {err.applied['on']}{case}; Google reviews in about 7 to 10 business days."}
         return [], {"ok": False, "need": "apply", "form": gapi.ACCESS_FORM, "project": err.project,
                     "say": f"Google has not opened its Business Profile tools to your Google Cloud project{n} yet."}
-    except (gbp.PickListing, ValueError) as err:
+    except gbp.PickListing as err:  # signed in already: the listing is picked on Learn, not by another sign-in
+        return [], {"ok": False, "need": "pick", "say": str(err)}
+    except ValueError as err:
         return [], {"ok": False, "need": "connect", "say": str(err)}
     out = []
     for r in got.get("reviews") or []:
