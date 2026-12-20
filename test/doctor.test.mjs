@@ -125,7 +125,43 @@ test("exit codes: 0 ready, 1 slow, 2 blocked", () => {
   assert.equal(exitCodeFor("nonsense"), 2);
 });
 
-test("probeHosts asks each host once with HEAD and counts any HTTP answer as reachable", async () => {
+test("a site that answers with a server error is not ready: it blocks like silence, and says the error", async () => {
+  const asked = {};
+  const fake = async (url) => {
+    const host = new URL(url).host; asked[host] = (asked[host] || 0) + 1;
+    if (host === "github.com") return { status: 503 };
+    if (host === "nodejs.org") return { status: asked[host] === 1 ? 502 : 200 };  // a moment's trouble
+    return { status: host === "pypi.org" ? 407 : 403 };
+  };
+  const r = await probeHosts(HOSTS.filter((h) => ["github.com", "nodejs.org", "pypi.org", "files.pythonhosted.org"].includes(h.host)), { fetchImpl: fake, retryMs: 0 });
+  assert.deepEqual(Object.fromEntries(r.map((x) => [x.host, x.ok])), { "github.com": false, "nodejs.org": true, "pypi.org": false, "files.pythonhosted.org": true });
+  assert.deepEqual(asked, { "github.com": 2, "nodejs.org": 2, "pypi.org": 1, "files.pythonhosted.org": 1 });
+  const bad = judgeDoctor({ ...pc, hosts: pc.hosts.map((h) => (h.host === "github.com" ? { host: h.host, ok: false, status: 503 } : h)) });
+  assert.equal(bad.verdict, "BLOCKED");
+  assert.match(bad.reason, /not working right now: github\.com \(.*HTTP 503\)/);
+  assert.match(bad.fix, /Try again in a few minutes/);
+  const later = judgeDoctor({ ...pc, hosts: pc.hosts.map((h) => (h.host === "huggingface.co" ? { host: h.host, ok: false, status: 500 } : h)) });
+  assert.equal(later.verdict, "SLOW");
+});
+
+test("5.9 GB of memory reads 5.9 GB, never '6 GB' beside 'the minimum is 6 GB'; the same for free disk", () => {
+  const r = judgeDoctor({ ...pc, ramGb: 5.96 });
+  assert.equal(r.verdict, "BLOCKED");
+  assert.match(r.reason, /Memory: 5\.9 GB/);
+  assert.match(r.header, /5\.9 GB RAM/);
+  assert.match(judgeDoctor({ ...pc, ramGb: 11.97 }).checks.find((c) => c.id === "ram").found, /^11\.9 GB/);
+  assert.match(judgeDoctor({ ...pc, ramGb: 31.9 }).header, /32 GB RAM/);
+  assert.match(judgeDoctor({ ...pc, diskFreeGb: 5.96 }).reason, /5\.9 GB \(needs 6 GB/);
+});
+
+test("an old ffmpeg set in STUDIO_FFMPEG blocks, because the studio uses it before its own", () => {
+  const r = judgeDoctor({ ...pc, ffmpeg: { path: "/old/ffmpeg", usable: false, tooOld: true, version: "4.4.2", source: "env" } });
+  assert.equal(r.verdict, "BLOCKED");
+  assert.match(r.reason, /4\.4\.2 set in STUDIO_FFMPEG is older than 5\.1/);
+  assert.match(r.fix, /clear it/);
+});
+
+test("probeHosts asks each host once with HEAD and counts an answer such as 404 as reachable", async () => {
   const asked = [];
   const fake = async (url, opts) => {
     asked.push([url, opts.method]);

@@ -31,6 +31,7 @@ import math
 import re
 import time
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 HALF_LIFE_DAYS = 14.0      # a use two weeks away counts half
@@ -133,6 +134,7 @@ def _key(ja: str) -> str:
     return re.sub(r"\s+", "", (ja or "")).strip()
 
 
+@lru_cache(maxsize=4096)
 def grams(text: str, n: int = 3) -> frozenset:
     """Character n-grams: Japanese has no spaces, so word overlap would see nothing."""
     t = re.sub(r"[\s#＃]+", "", text or "")
@@ -141,6 +143,10 @@ def grams(text: str, n: int = 3) -> frozenset:
 
 def jaccard(a: frozenset, b: frozenset) -> float:
     return len(a & b) / len(a | b) if a and b else 0.0
+
+
+# The overview compares every caption with every other one each time a page opens; the captions rarely change between two.
+_jaccard_kept = lru_cache(maxsize=1 << 18)(jaccard)
 
 
 def clip_key(src: str) -> str:
@@ -344,6 +350,7 @@ class Ledger:
             cap = ((p.get("posts") or {}).get("ja") or "")
             if cap:
                 self.captions.append((slug, w, grams(cap)))
+        self.captions.sort(key=lambda c: -c[1])  # the heaviest first: caption_overlap stops when no other can beat it
         # What rejections say about clips (30 Nov 2026): "wrong-clip" for the reel's theme, "repeats" for every theme.
         self.wrong_for: dict[str, set[str]] = {}
         self.repeats: set[str] = set()
@@ -459,9 +466,13 @@ class Ledger:
         g = grams(text)
         best = 0.0
         for slug, w, other in self.captions:
-            if slug == without:
+            top = min(1.0, w * 2)  # the most this caption and every later one can add
+            if top <= best:
+                break
+            # Two sets share at most the smaller over the larger: a caption of another length is skipped uncompared.
+            if slug == without or not other or min(len(g), len(other)) / max(len(g), len(other)) * top <= best:
                 continue
-            best = max(best, jaccard(g, other) * min(1.0, w * 2))
+            best = max(best, _jaccard_kept(g, other) * top)
         return best
 
 

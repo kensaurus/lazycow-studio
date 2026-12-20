@@ -90,9 +90,11 @@ export function runVersion(exe) {
 
 /**
  * Where the studio finds ffmpeg or ffprobe. The one rule (py/studio/config.py `_resolve_tool` is the same):
- *   1. STUDIO_FFMPEG / STUDIO_FFPROBE when set (your choice, used as it is);
+ *   1. STUDIO_FFMPEG / STUDIO_FFPROBE when set (your choice);
  *   2. the studio tools folder (STUDIO_TOOLS, else <data>/bin): ffmpeg.exe on Windows, ffmpeg elsewhere;
- *   3. PATH, only when its version is MIN_FFMPEG or newer. An older one is reported (`tooOld`), never used silently.
+ *   3. PATH.
+ * Wherever it is, one older than MIN_FFMPEG is reported (`tooOld`), never used silently: the studio's renders need what
+ * came with it. On PATH an unreadable version counts as old; in the first two a person put it there, so it is trusted.
  * Pure apart from its defaults: `exists`, `which` and `run` are injected by the tests, so they need no ffmpeg.
  * @returns {{ name: string, path: string|null, source: "env"|"tools"|"path"|null, found: boolean, version: string|null,
  *             tooOld: boolean, usable: boolean, toolsDir: string }}
@@ -104,11 +106,15 @@ export function resolveTool(name, { env = process.env, toolsDir = "", platform =
     const r = { name, path, source, found: !!path, version: null, tooOld: false, toolsDir, ...extra };
     return { ...r, usable: r.found && !r.tooOld };
   };
+  const read = (path) => { const v = parseFfmpegVersion(run(path)); return v ? { version: v.text, tooOld: versionTooOld(v, min) } : {}; };
   const chosen = String(env?.[`STUDIO_${name.toUpperCase()}`] || "").trim();
-  if (chosen) return remember(out(chosen, "env", { found: exists(chosen) || (!/[\\/]/.test(chosen) && !!which(chosen)) }));
+  if (chosen) {
+    const found = exists(chosen) || (!/[\\/]/.test(chosen) && !!which(chosen));
+    return remember(out(chosen, "env", { found, ...(found ? read(chosen) : {}) }));
+  }
   if (toolsDir) {
     const local = (platform === "win32" ? win32 : posix).join(toolsDir, exe);
-    if (exists(local)) return remember(out(local, "tools"));
+    if (exists(local)) return remember(out(local, "tools", read(local)));
   }
   const onPath = which(exe);
   if (!onPath) return out(null, null);
@@ -122,10 +128,16 @@ function remember(r) { if (r.path) RESOLVED.set(r.path, r); return r; }
 
 export const minFfmpegText = (min = MIN_FFMPEG) => `${min.major}.${min.minor}`;
 
+/** Where a tool was found, in words that follow its name: "on PATH", "in the studio's tools folder", "set in STUDIO_FFMPEG". */
+export const toolSource = (tool) => (tool?.source === "env" ? `set in STUDIO_${String(tool.name || "ffmpeg").toUpperCase()}`
+  : tool?.source === "tools" ? "in the studio's tools folder" : "on PATH");
+
 /** What to do about a missing or too-old ffmpeg, in this computer's own terms. `tool` is a resolveTool result. */
 export function ffmpegFix(platform = process.platform, toolsDir = "", tool = null) {
   const where = toolsDir || "the studio's tools folder";
-  const old = tool?.tooOld ? `The ${tool.name || "ffmpeg"} on PATH (${tool.path}, version ${tool.version || "unknown"}) is older than ${minFfmpegText()}, which the studio needs. ` : "";
+  const old = tool?.tooOld ? `The ${tool.name || "ffmpeg"} ${toolSource(tool)} (${tool.path}, version ${tool.version || "unknown"}) is older than ${minFfmpegText()}, which the studio needs. ` : "";
+  if (tool?.tooOld && tool.source === "env") return `${old}Set it to an ffmpeg ${minFfmpegText()} or newer, or clear it: the studio then uses its own.`;
+  if (tool?.tooOld && tool.source === "tools") return `${old}Delete it and ffprobe beside it, then run the setup again: it downloads a current one.`;
   if (platform === "win32") {
     return `${old}Run the setup again (double-click "Start Lazycow"): it downloads a current ffmpeg into the studio's tools folder (${where}). `
       + `Or set STUDIO_FFMPEG and STUDIO_FFPROBE to an ffmpeg ${minFfmpegText()} or newer.`;
@@ -249,11 +261,15 @@ export function checkCpu(threads, cpuModel = "") {
       : t < LIMITS.threads.slow ? "Reels render, slowly. Close other heavy apps while the studio renders." : "" };
 }
 
+/** An amount for a person: whole GB, but one decimal (rounded down) below `limit`, so 5.9 GB never reads "6 GB" beside
+ *  "the minimum is 6 GB". */
+export const gbText = (gb, limit = 0) => `${gb < limit ? Math.floor(gb * 10) / 10 : Math.round(gb)} GB`;
+
 /** The memory check, shared with `npx lazycow doctor`. `freeRamGb` is optional. */
 export function checkRam(ramGb, freeRamGb = null) {
   const ram = ramGb;
   return { id: "ram", level: level(ram, LIMITS.ramGb), label: "Memory",
-    found: `${ram.toFixed(0)} GB${freeRamGb == null ? "" : ` (${freeRamGb.toFixed(1)} GB free now)`}`,
+    found: `${gbText(ram, LIMITS.ramGb.slow)}${freeRamGb == null ? "" : ` (${freeRamGb.toFixed(1)} GB free now)`}`,
     fix: ram < LIMITS.ramGb.min ? "The footage search and the renderer need about 4 GB together. The minimum is 6 GB: use a computer with more memory."
       : ram < LIMITS.ramGb.slow ? "Close browser tabs and other apps before making several reels at once." : "" };
 }

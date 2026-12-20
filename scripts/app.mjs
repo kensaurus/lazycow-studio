@@ -6,16 +6,29 @@
  *           sign-ins (and the Chrome link) are the same as in your browser.
  * USAGE: npm run app   (or make a desktop shortcut to it: see README › "Open it as an app")
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { setupIsOld } from "./bootstrap/installed.mjs";
 import { startStudio } from "./launch.mjs";
 
 const PORT = Number(process.env.STUDIO_PORT || 4317);
 const URL_ = `http://127.0.0.1:${PORT}/`;
 const up = async () => { try { return (await fetch(URL_ + "api/health", { signal: AbortSignal.timeout(2000) })).ok; } catch { return false; } };
 
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 if (!(await up())) {
+  if (setupIsOld(ROOT)) {
+    console.log("These are a new version's files. Setting up what they need first…");
+    const boot = join(ROOT, "scripts", "bootstrap");
+    if (process.platform === "win32") {  // in a window of its own: the setup may replace the node.exe that runs this line
+      spawn("cmd.exe", ["/c", "start", "\"Lazycow Studio setup\"", "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", `"${join(boot, "windows.ps1")}"`],
+        { detached: true, stdio: "ignore", windowsVerbatimArguments: true }).unref();
+      process.exit(0);
+    }
+    process.exit(spawnSync("bash", [join(boot, process.platform === "darwin" ? "mac.sh" : "linux.sh")], { stdio: "inherit" }).status ?? 1);  // it opens the studio at its end
+  }
   console.log("Starting the studio…");
   startStudio();  // scripts/launch.mjs: in the background, its output kept in server.log
   for (let i = 0; i < 60 && !(await up()); i++) await new Promise((r) => setTimeout(r, 1000));

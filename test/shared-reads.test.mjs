@@ -5,6 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { sharedRead, forgetSharedReads, onJobEvent, SHARED_MS } from "../server/shared-reads.mjs";
 
 test("the same read asked while one is under way shares its answer, and is reused for a short while only", async () => {
@@ -38,7 +39,8 @@ test("the server shares its reads and warms the reel list as it starts (review.m
   assert.match(src, /structuredClone\(await sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\)/, "a copy: jobs are laid on it");
   assert.match(src, /await sharedRead\("posts", \(\) => ask\(\{ cmd: "posts" \}\)\)/);
   assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD"\) forgetSharedReads\(\);/, "a write forgets them");
-  assert.match(src, /if \(!\(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\)\) forgetSharedReads\(\);/, "so does any other helper command");
+  assert.match(src, /if \(!changesNothing\(req\)\) forgetSharedReads\(\);/, "so does any other helper command");
+  assert.match(src, /const changesNothing = \(req\) => \(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\) \|\| \(req\.cmd === "storyboard" && req\.action !== "swap"\);/, "a swap changes a reel; reading its storyboard does not");
   assert.match(src, /server\.once\("listening"[^]*?sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\.catch/, "warmed at start");
 });
 
@@ -56,4 +58,12 @@ test("a job that ends makes the next read ask the helper again; a running one do
   assert.equal((await sharedRead("overview", fn)).n, 3, "an error ends it too");
   const src = (await import("node:fs")).readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
   assert.match(src, /if \(event === "job"\) onJobEvent\(job\);/, "every job event reaches it");
+});
+
+test("asking which accounts are connected keeps the shared reel list; a command that writes drops it", () => {
+  const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  const set = /const SHARED_CMDS = new Set\(\[([^\]]+)\]\)/.exec(src)[1];
+  assert.match(set, /"connections"/);
+  for (const writes of ["package", "veto", "cover", "alternate", "audio_fetch", "autopilot"]) assert.ok(!set.includes(`"${writes}"`), writes);
+  assert.match(src, /SHARED_CMDS\.has\(req\.cmd\) && !req\.action/, "the same command with an action is a write");
 });

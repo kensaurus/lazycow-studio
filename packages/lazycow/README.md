@@ -8,6 +8,7 @@
 |:--|:--|
 | Check this computer first (nothing is downloaded) | `npx lazycow doctor` |
 | Install the studio (no terminal skills needed after this line) | `npx lazycow install` |
+| Put a new version over the studio you have | `npx lazycow@latest update` |
 | Let Claude Code, Claude Desktop or Cursor drive it | `claude mcp add lazycow -- npx -y lazycow mcp` |
 | Script it from Node | `import { createClient } from "lazycow"` |
 
@@ -15,7 +16,17 @@ Approving a reel stays a person's job in the studio. Agents and scripts can make
 
 ![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/approve.gif)
 
-[Watch the 40-second demo](https://github.com/kensaurus/lazycow-studio/blob/main/docs/media/lazycow-demo.mp4) · [See the studio's pages](https://github.com/kensaurus/lazycow-studio#every-page-in-motion)
+[Watch the 40-second demo](https://github.com/kensaurus/lazycow-studio/blob/main/docs/media/lazycow-demo.mp4) · [See the studio's pages](#every-page-in-motion)
+
+**First time here?** Run `npx lazycow install`. When the studio opens, press **Try it with a sample cafe** on Today: it makes a reel from ten ready clips, so you need no footage of your own. Then follow [your first reel](https://github.com/kensaurus/lazycow-studio/blob/main/docs/first-reel.md), about ten minutes.
+
+| You are… | Start with |
+|:--|:--|
+| The owner of a small business, or a creator | [The studio's own page](https://github.com/kensaurus/lazycow-studio#three-steps): download, unzip, double-click |
+| Using an AI agent | [Connect an AI agent](#connect-an-ai-agent-mcp) |
+| Writing a script | [Use the API from code](#use-the-api-from-code) |
+
+Free under Apache-2.0. One part has its own licence: [Remotion](https://www.remotion.dev/license), which draws the words, is free for people and for companies of up to 3 employees; **a larger company needs a Remotion company licence**.
 
 ## How it works
 
@@ -32,19 +43,6 @@ your agent ──MCP──▶ npx lazycow mcp ──HTTP──▶ studio server 
 Read more: [architecture and diagrams](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md), [every AI and ML model](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#ai-and-ml-models), [run it fully local](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#run-it-fully-local), [use your own LLM](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#use-your-own-llm), [what leaves your computer](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#what-leaves-your-computer).
 
 Filming for it: each file gives at most one 1-4 s shot per reel, so film many short takes (5-15 s). [How it picks which moments to use](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#how-it-picks-which-moments-to-use) · [Filming guide](https://github.com/kensaurus/lazycow-studio/blob/main/docs/filming-guide.md) · [撮影ガイド](https://github.com/kensaurus/lazycow-studio/blob/main/docs/filming-guide.ja.md)
-
-## Every page, in motion
-
-Recorded in the author's own studio (everyone on camera agreed). Each GIF opens, scrolls and plays a page; none presses Approve, Book or Apply.
-
-| | |
-|:--|:--|
-| ![Today: what needs you, what happened since yesterday evening, what goes out next](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/today.gif) **Today.** What needs you and how to fix it, what happened since yesterday evening, what goes out next, and this week's views. | ![Settings › Workflow: every step as blocks, with each AI service and its cost per reel](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/workflow.gif) **Workflow.** Every step as blocks: which AI service runs it, local or cloud, the cost per reel, and templates you preview before applying. |
-| ![Reels: every reel by kind and stage; point at a reel to scrub through it](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/reels.gif) **Reels.** Every reel by kind and stage, with how it did against a typical post; point at a reel to scrub through it. | ![Review: a reel plays beside its clips and words](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/review.gif) **Review.** Each reel beside its clips and words, and the networks Approve books it on. |
-| ![The reel editor: library, player, properties and timeline](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/editor.gif) **The reel editor.** Library, player, properties and a timeline of words, clips, music and effects. | ![Post › Week: a lane per network, a column per day, approved reels in a tray](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/posting.gif) **Posting.** A lane per network and a column per day; drop an approved reel on a slot, then press Book it. |
-| ![Results: views by network, predicted against actual, best time to post](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/results.gif) **Results.** Views by network, each post's predicted range against its real views, and the best time to post. | ![Footage: what to film next, how many reels are left, and a map of what you filmed](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/footage.gif) **Footage.** What to film next, how many reels your unused clips are enough for, and what you filmed. |
-| ![Settings › Accounts: each network and the one step left](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/accounts.gif) **Accounts.** Each network, how it gets posted, and the one step left. | ![The InstallShield-style setup wizard](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/setup.gif) **Setup.** A 1998 InstallShield-style wizard, step by step. |
-| ![The DO NOT CLICK 1999 pop-up tour](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/popups.gif) **DO NOT CLICK.** The opt-in 1999 pop-up tour of every page. Esc stops it. | More in the [user guide](https://github.com/kensaurus/lazycow-studio/blob/main/docs/user-guide.md#a-tour-page-by-page). |
 
 ## Check this computer first
 
@@ -80,9 +78,22 @@ npx lazycow install
 
 Step 1 is the check above. When it says BLOCKED, nothing is downloaded; `--force` installs anyway.
 
-It downloads this version's release zip from GitHub, checks it against the SHA-256 built into the package, unpacks it to `~/Lazycow Studio`, and starts the double-click setup (on Linux it runs in the same terminal). The setup installs Node, Python and ffmpeg for Lazycow only, in about 10 minutes. Options: `--dir <empty folder>`, `--yes` (take every suggestion).
+It downloads this version's release zip from GitHub, checks it against the SHA-256 built into the package, unpacks it to `~/Lazycow Studio`, and starts the double-click setup (on Linux, and on a Mac with `--yes`, it runs in the same terminal). The setup installs Node, Python and ffmpeg for Lazycow only, in about 10 minutes. Options: `--dir <new or empty folder>`, `--yes` (take every suggestion).
+
+It never deletes or overwrites anything: a folder with something in it, or a file of that name, is refused. If unpacking fails, the checked download is kept and the message has the command that uses it. When the setup runs in the terminal and stops, the command exits 1.
 
 Prefer to click? Download the zip from [Releases](https://github.com/kensaurus/lazycow-studio/releases), unzip it, read `README.TXT`, and double-click **Start Lazycow**.
+
+## Update, repair, remove
+
+Close the studio first. Then:
+
+```
+npx lazycow@latest update            # the newest version over the studio you have
+npx lazycow@latest update --force    # a repair: the program files as they were released
+```
+
+Only the program's files change. Your reels, settings, sign-ins and footage are not in a release, so they stay. The files it replaced are kept in `before-update-<old version>` in the studio folder until you delete them, and are put back if a step fails. To remove Lazycow, see [Update, repair, remove](https://github.com/kensaurus/lazycow-studio/blob/main/docs/reference.md#update-repair-remove).
 
 ## Connect an AI agent (MCP)
 
@@ -106,12 +117,13 @@ The server finds the studio by itself: `STUDIO_PORT` and `STUDIO_API_TOKEN` when
 
 Your agent sees 12 everyday tools, plus `find_tools`, `use_read_tool` and `use_write_tool`, which reach the others when it needs them. Set `LAZYCOW_MCP_TOOLS=all` to list every tool at once.
 
-The 63 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
+The 68 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
 
 | Area | Tools |
 |:--|:--|
 | The studio | `studio_status`, `list_projects`, `switch_project`, `read_log` (reads, except switching); `back_up` (how the backups are, or one now) |
-| Reels | `list_reels`, `reel_details`, `list_themes` (reads, with the genre presets), `pick_diverse_reels` (reads); `add_theme_preset` (a genre such as a common myth, which one? or just the sound, as a theme); `make_reels`, `make_reel`, `remix_reel` (render in the background) |
+| Reels | `list_reels`, `reel_details`, `list_themes` (reads, with the genre presets), `pick_diverse_reels`, `reel_storyboard` (each line beside the picture it is read over, and other pictures for a shot) (reads); `swap_shot` (puts one of those in), `render_reel` (a reel planned with `render: false`); `add_theme_preset` (a genre such as a common myth, which one? or just the sound, as a theme); `make_reels`, `make_reel`, `remix_reel` (render in the background) |
+| Trip films | `trip_films` (reads: the films planned and built, and what the footage can become), `make_trip_films` (plans or builds long videos in the background; music spends) |
 | Photo posts | `make_photo_posts` (carousels, or 9:16 Story formats such as a poll or a quiz frame that leave room for a sticker added by hand; posts nothing) |
 | Product videos | `make_product_video` (an App Store preview, Play promo or social cut from an app's release kit; no AI, posts nothing) |
 | Footage | `footage_map` (what was filmed, grouped, and what to film next), `closer_look` (reads; turns the opt-in look on your own vision model on or off), `closer_look_run` (starts it), `moments` (how much footage is read into moments), `index_moments` (reads the rest: each video split into the stretches that show one thing) |
@@ -124,6 +136,8 @@ The 63 tools ("reads" change nothing; "spends" means paid AI, priced first and k
 | Words and plans | `check_words` (any text: does it read as machine-written?), `check_plan` (a reel's plan before it renders), `word_bank` (how deep the bank is per topic) (reads); `suggest_lines` (new lines from the approved copy, saved as suggested for a person to approve; spends) |
 | Results | `perf_summary`, `perf_insights` (what the numbers say, each with its test), `perf_predictions` (are the predictions better than chance), `perf_suggest`, `perf_posts`, `perf_reel` (one reel beside its recipe), `best_times`, `visits_by_reel`, `short_link_clicks`, `gbp_performance`, `gbp_applied`, `youtube_channel`, `list_comments`, `mentions` (reads) |
 | Your website | `website_snippets` (video embeds with schema.org data, an llms.txt draft, page speed), `website_searches` (Search Console), `youtube_metadata` (what a reel is uploaded with) (reads) |
+
+`find_tools` takes a few words in English or Japanese ("re-edit a reel", 「予約をずらしたい」), or a tool's name. It answers with the best match in full and the names of others, and marks every tool that can cost money.
 
 Every tool, its inputs and examples: [docs/mcp.md](https://github.com/kensaurus/lazycow-studio/blob/main/docs/mcp.md).
 
@@ -143,15 +157,28 @@ const { reels } = await studio.overview();
 const anything = await studio.request("GET", "/api/posts");
 ```
 
-Every route is in the studio's [OpenAPI document](https://github.com/kensaurus/lazycow-studio/blob/main/docs/openapi.yaml). Errors are `StudioError` with `status`, `path` and `body`. Types are included.
+Every route is in the studio's [OpenAPI document](https://github.com/kensaurus/lazycow-studio/blob/main/docs/openapi.yaml). Every failure is a `StudioError` with `status`, `path` and `body`: a refusal, a studio that is not running (`status` is 0), and an answer that was cut off or is not valid JSON (`status` is what the studio sent, such as 200). The answers are typed (`Health`, `Overview`, `Reel`, `Post` and more); for any other route, name the type: `studio.get<MyType>("/api/…")`.
 
 From a shell:
 
 ```
-npx lazycow status
+npx lazycow status            # or --json: only JSON on stdout, exit 1 when it is not running
 npx lazycow api GET /api/posts
 npx lazycow open
 ```
+
+## Every page, in motion
+
+Recorded in the author's own studio (everyone on camera agreed). Each GIF opens, scrolls and plays a page; none presses Approve, Book or Apply.
+
+| | |
+|:--|:--|
+| ![Today: what needs you, what happened since yesterday evening, what goes out next](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/today.gif) **Today.** What needs you and how to fix it, what happened since yesterday evening, what goes out next, and this week's views. | ![Settings › Workflow: every step as blocks, with each AI service and its cost per reel](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/workflow.gif) **Workflow.** Every step as blocks: which AI service runs it, local or cloud, the cost per reel, and templates you preview before applying. |
+| ![Reels: every reel by kind and stage; point at a reel to scrub through it](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/reels.gif) **Reels.** Every reel by kind and stage, with how it did against a typical post; point at a reel to scrub through it. | ![Review: a reel plays beside its clips and words](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/review.gif) **Review.** Each reel beside its clips and words, and the networks Approve books it on. |
+| ![The reel editor: library, player, properties and timeline](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/editor.gif) **The reel editor.** Library, player, properties and a timeline of words, clips, music and effects. | ![Post › Week: a lane per network, a column per day, approved reels in a tray](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/posting.gif) **Posting.** A lane per network and a column per day; drop an approved reel on a slot, then press Book it. |
+| ![Results: views by network, predicted against actual, best time to post](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/results.gif) **Results.** Views by network, each post's predicted range against its real views, and the best time to post. | ![Footage: what to film next, how many reels are left, and a map of what you filmed](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/footage.gif) **Footage.** What to film next, how many reels your unused clips are enough for, and what you filmed. |
+| ![Settings › Accounts: each network and the one step left](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/accounts.gif) **Accounts.** Each network, how it gets posted, and the one step left. | ![The InstallShield-style setup wizard](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/setup.gif) **Setup.** A 1998 InstallShield-style wizard, step by step. |
+| ![The DO NOT CLICK 1999 pop-up tour](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/popups.gif) **DO NOT CLICK.** The opt-in 1999 pop-up tour of every page. Esc stops it. | More in the [user guide](https://github.com/kensaurus/lazycow-studio/blob/main/docs/user-guide.md#a-tour-page-by-page). |
 
 ## More from kensaurus
 

@@ -1,0 +1,76 @@
+/* ---------- The storyboard in Review (0.45.0): each line under the picture it is read over ----------
+   Most reels sent back had a line over a picture that does not show it, and the words and the pictures stood in two
+   separate rows. Here each shot carries its own line. Press a shot: three other clips from the library that suit the
+   line (GET /api/storyboard/others), and one press puts a clip in and renders the reel again (POST /api/storyboard/swap,
+   py/studio/storyboard.py). An approved or booked reel only shows; Post › Versions makes a new cut of it. */
+const sbBoards = {}, sbOthers = {};
+let sbOpen = null, sbBusy = false;  // sbOpen: {slug, shot}
+const sbKey = (slug, shot) => `${slug}|${shot}`;
+function sbLoad(slug) {
+  if (sbBoards[slug]) return;
+  sbBoards[slug] = "loading";
+  api("/api/storyboard?slug=" + encodeURIComponent(slug)).then((v) => { sbBoards[slug] = v; }).catch(() => { sbBoards[slug] = { error: true }; })
+    .finally(() => { if (page === "review") renderHome(true); });
+}
+/** A reel that was made again (here, in the editor or by an agent) is read again. */
+function sbForget(slug) { delete sbBoards[slug]; for (const k of Object.keys(sbOthers)) if (k.startsWith(`${slug}|`)) delete sbOthers[k]; }
+/** The shots with their lines, or "" until the board is here (the plain strip stands in). */
+function sbHtml(slug, shots) {
+  sbLoad(slug);
+  const v = sbBoards[slug];
+  if (!v || v === "loading" || v.error || !v.shots?.length) return "";
+  let last = "";
+  const cards = v.shots.map((x, i) => {
+    const line = x.lines.map((l) => l.ja || l.en).join(" / "), same = line && line === last;
+    last = line;
+    const on = sbOpen?.slug === slug && sbOpen.shot === x.shot, m = shots?.[i];
+    const tip = [tr("sb.shot", { n: x.shot, s: x.sec }), x.shows, x.missing ? tr("sb.missing") : "", x.wrong ? tr("sb.wrong", { w: x.wrong }) : "", v.locked ? "" : tr("sb.tip")].filter(Boolean).join("\n");
+    return `<button type="button" class="sbcard${on ? " sel" : ""}${x.wrong || x.missing ? " bad" : ""}" data-sbshot="${x.shot}" data-sbslug="${esc(slug)}" ${v.locked ? "disabled" : ""} aria-expanded="${on}" title="${esc(tip)}" data-kind="open">
+      <span class="rvshot" style="background-image:url('${thumb(m?.thumb || x.thumb || "", 120)}')">${x.wrong || x.missing ? `<i class="rvface">${ico("alert", "sm")}</i>` : m?.faces ? `<i class="rvface" title="${esc(tr("rv.face"))}">${ico("user", "sm")}</i>` : ""}</span>
+      <span class="sbline${same ? " same" : ""}" lang="ja">${same ? "″" : esc(line) || `<i>${esc(tr("sb.nowords"))}</i>`}</span></button>`;
+  }).join("");
+  return `<div class="sbrow" role="group" aria-label="${esc(tr("sb.h"))}">${cards}</div>${sbPanel(slug, v)}`;
+}
+function sbPanel(slug, v) {
+  if (sbOpen?.slug !== slug || v.locked) return "";
+  const x = v.shots.find((s) => s.shot === sbOpen.shot), o = sbOthers[sbKey(slug, sbOpen.shot)];
+  if (!x) return "";
+  const body = !o || o === "loading" ? `<p class="meta"><span class="spin sm"></span> ${esc(tr("sb.looking"))}</p>` : o.error ? `<p class="meta">${esc(o.error)}</p>`
+    : !o.others.length ? `<p class="meta">${esc(tr("sb.none"))}</p>`
+      : `<div class="sbothers">${o.others.map((p) => `<button type="button" data-sbuse="${p.id}" ${sbBusy ? "disabled" : ""} title="${esc([p.file, p.shows, p.usedIn ? tr("sb.used", { n: p.usedIn }) : ""].filter(Boolean).join("\n"))}" data-kind="make">
+        <span class="rvshot" style="background-image:url('${thumb(p.thumb || "", 240)}')"></span><span>${esc(tr("sb.use"))}</span></button>`).join("")}</div>`;
+  return `<div class="sbpanel"><div class="row-tight"><b>${esc(tr("sb.others", { n: x.shot }))}</b><button type="button" class="mini" data-sbclose="1" data-kind="open">${esc(tr("sb.keep"))}</button></div>
+    ${x.missing ? `<p class="meta">${esc(tr("sb.missing"))}</p>` : ""}${x.wrong ? `<p class="meta">${esc(tr("sb.wrong", { w: x.wrong }))}</p>` : ""}${body}<p class="meta">${esc(tr("sb.after"))}</p></div>`;
+}
+async function sbAsk(slug, shot) {
+  const k = sbKey(slug, shot);
+  if (sbOthers[k] && !sbOthers[k].error) return;
+  sbOthers[k] = "loading"; renderHome(true);
+  sbOthers[k] = await api(`/api/storyboard/others?slug=${encodeURIComponent(slug)}&shot=${shot}`).catch((e) => ({ error: e.message }));
+  if (page === "review") renderHome(true);
+}
+document.addEventListener("click", async (e) => {
+  const card = e.target.closest?.("[data-sbshot]");
+  if (card) {
+    const slug = card.dataset.sbslug, shot = Number(card.dataset.sbshot);
+    const closing = sbOpen?.slug === slug && sbOpen.shot === shot;
+    sbOpen = closing ? null : { slug, shot };
+    renderHome(true);
+    document.querySelector(`[data-sbshot="${shot}"]`)?.focus();  // the redraw made a new button: the keyboard stays on it
+    if (!closing) sbAsk(slug, shot);
+    return;
+  }
+  if (e.target.closest?.("[data-sbclose]")) { const at = sbOpen?.shot; sbOpen = null; renderHome(true); document.querySelector(`[data-sbshot="${at}"]`)?.focus(); return; }
+  const use = e.target.closest?.("[data-sbuse]");
+  if (!use || !sbOpen || sbBusy) return;
+  const { slug, shot } = sbOpen;
+  sbBusy = true; renderHome(true);
+  try {
+    await post("/api/storyboard/swap", { slug, shot, id: Number(use.dataset.sbuse) });
+    sbOpen = null;
+    await loadOverview();  // it is being made again, so it leaves Review until the new picture is in
+    sbForget(slug); delete revCache[slug]; delete rvPlan[slug];
+    toast(`${ico("check", "sm")} ${esc(tr("sb.done", { n: shot }))}`, 7000);
+  } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+  sbBusy = false; renderHome(true);
+});

@@ -158,6 +158,7 @@ def main() -> None:
     story = sub.add_parser("reels")
     story.add_argument("--plan", action="store_true")
     story.add_argument("--build", default=None)
+    story.add_argument("--unless-approved", action="store_true", help="with --build: leave a reel that was approved, booked or posted since it was asked for")
     story.add_argument("--package", default=None, help="slug or all; re-copies masters into Drive drafts")
     story.add_argument("--channels", default=None, help="comma list, e.g. x,tiktok,threads,xiaohongshu")
     story.add_argument("--remix", default=None, help="slug: re-mix music and effects only (no re-render)")
@@ -341,6 +342,12 @@ def main() -> None:
         if args.build:
             slugs = [r["slug"] for r in story_reels.REELS] if args.build == "all" else [args.build]
             for slug in slugs:
+                if args.unless_approved:
+                    from studio.ai import locked
+
+                    if locked(slug):
+                        print("SKIPPED approved while this waited its turn: left as it is")
+                        continue
                 print(json.dumps(story_reels.build(slug), ensure_ascii=False))
     elif args.cmd == "audio":
         import time

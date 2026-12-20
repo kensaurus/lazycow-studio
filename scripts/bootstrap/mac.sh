@@ -4,9 +4,18 @@
 # SHA-256 in versions.json; keeps them in ~/Library/Application Support/Lazycow. No admin password, nothing system-wide.
 # Apple silicon (M1 or newer) and macOS 14 or newer: torch has no builds for Intel Macs any more.
 # Not yet tested on a real Mac (13 Nov 2026): if a step fails, the log says which, and please tell us on GitHub.
+# --yes takes every suggestion and asks nothing (npx lazycow install --yes).
 # --force (or LAZYCOW_FORCE=1) carries on when the step 1 check (doctor.sh) says BLOCKED.
 set -u
-FORCE=0; [ "${1:-}" = "--force" ] && FORCE=1; [ "${LAZYCOW_FORCE:-}" = 1 ] && FORCE=1
+YES=0; FORCE=0; [ "${LAZYCOW_FORCE:-}" = 1 ] && FORCE=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --yes|-y) YES=1 ;;
+    --force) FORCE=1 ;;
+    *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
+  esac
+  shift
+done
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LC="$HOME/Library/Application Support/Lazycow"
 LOG="$LC/setup.log"
@@ -23,9 +32,11 @@ ok() { say "\033[32m      OK  $1\033[0m"; }
 fail() {
   say ""; say "\033[31m  !!  $1\033[0m"
   [ -n "${2:-}" ] && say "\033[36m      What to do: $2\033[0m"
-  say "      The whole story is in $LOG"; read -r -p "Press Enter to close this window " _; exit 1
+  say "      The whole story is in $LOG"
+  [ "$YES" = 1 ] || [ ! -t 0 ] || read -r -p "Press Enter to close this window " _
+  exit 1
 }
-ask() { local a; read -r -p "      $1 [$2] " a; printf '%s' "${a:-$2}"; }
+ask() { local a; [ "$YES" = 1 ] && { printf '%s' "$2"; return; }; read -r -p "      $1 [$2] " a; printf '%s' "${a:-$2}"; }
 fetch() {  # url sha name
   local out="$LC/download/$3"
   if [ -f "$out" ] && [ "$(shasum -a 256 "$out" | cut -d' ' -f1)" = "$2" ]; then ok "$3 (already downloaded)"; return; fi
@@ -35,7 +46,7 @@ fetch() {  # url sha name
   ok "$3 (fingerprint checked)"
 }
 
-clear
+[ "$YES" = 1 ] || clear
 say "\033[36m  +------------------------------------------------------------------+"
 say "  |    L A Z Y C O W   S T U D I O          S E T U P                |"
 say "  |    Your footage. Your Mac. You just say yes.                     |"
@@ -116,7 +127,8 @@ STUDIO_PY="$PY" STUDIO_TOOLS="$BIN" node "${args[@]}" 2>&1 | tee -a "$LOG" | sed
 step 8 "A shortcut"
 ln -sf "$ROOT/Start Lazycow.command" "$HOME/Desktop/Lazycow Studio"
 ok "Lazycow Studio on your Desktop"
-printf '{"root":"%s","data":"%s","node":"%s","uv":"%s"}\n' "$ROOT" "$DATA" "$(val node.version)" "$(val uv.version)" > "$LC/installed.json"
+VERSION=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -n 1)
+printf '{"root":"%s","version":"%s","data":"%s","node":"%s","uv":"%s"}\n' "$ROOT" "$VERSION" "$DATA" "$(val node.version)" "$(val uv.version)" > "$LC/installed.json"
 
 say ""
 say "\033[32m  SETUP COMPLETE. No serial number. No CD key. No crack. It is free. Really.\033[0m"

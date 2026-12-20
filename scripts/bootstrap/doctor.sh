@@ -47,6 +47,8 @@ check() {
   JCHECKS="$JCHECKS${JCHECKS:+,}{\"id\":\"$1\",\"level\":\"$2\",\"label\":\"$3\",\"found\":\"$esc_found\",\"fix\":\"$esc_fix\"}"
 }
 lt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a < b) }'; }
+# gb <amount> <limit>: whole GB, but one decimal below the limit, so 5.9 never reads "6 GB" beside "the minimum is 6 GB".
+gb() { awk -v g="$1" -v l="$2" 'BEGIN { if (g < l) printf "%g GB", int(g * 10 + 0.0001) / 10; else printf "%.0f GB", g }'; }
 
 OS=$(uname -s)
 ARCH=$(uname -m)
@@ -65,7 +67,7 @@ case "$OS" in
       check system ok "System" "$NAME, Apple silicon"
     fi
     THREADS=$(sysctl -n hw.ncpu 2>/dev/null)
-    RAM_GB=$(awk -v b="$(sysctl -n hw.memsize 2>/dev/null)" 'BEGIN { printf "%.1f", b / 1073741824 }')
+    RAM_GB=$(awk -v b="$(sysctl -n hw.memsize 2>/dev/null)" 'BEGIN { printf "%.2f", b / 1073741824 }')
     ;;
   Linux)
     NAME=$( (. /etc/os-release 2>/dev/null && printf '%s' "$PRETTY_NAME") )
@@ -75,7 +77,7 @@ case "$OS" in
       *) check system blocked "System" "$NAME, $ARCH" "Lazycow needs a 64-bit x86 or ARM Linux." ;;
     esac
     THREADS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null)
-    RAM_GB=$(awk '/^MemTotal:/ { printf "%.1f", $2 / 1048576 }' /proc/meminfo 2>/dev/null)
+    RAM_GB=$(awk '/^MemTotal:/ { printf "%.2f", $2 / 1048576 }' /proc/meminfo 2>/dev/null)
     ;;
   *)
     NAME="$OS"
@@ -92,7 +94,7 @@ elif [ "$THREADS" -lt "$THREADS_SLOW" ]; then check cpu slow "Processor" "$THREA
 else check cpu ok "Processor" "$THREADS threads"; fi
 
 # Memory
-RAM_TXT=$(awk -v g="$RAM_GB" 'BEGIN { printf "%.0f GB", g }')
+RAM_TXT=$(gb "$RAM_GB" "$RAM_SLOW")
 if lt "$RAM_GB" "$RAM_MIN"; then check ram blocked "Memory" "$RAM_TXT" "The footage search and the renderer need about 4 GB together. The minimum is 6 GB: use a computer with more memory."
 elif lt "$RAM_GB" "$RAM_SLOW"; then check ram slow "Memory" "$RAM_TXT" "Close browser tabs and other apps before making several reels at once."
 else check ram ok "Memory" "$RAM_TXT"; fi
@@ -100,11 +102,11 @@ else check ram ok "Memory" "$RAM_TXT"; fi
 # Free disk where the studio goes (the nearest folder that exists)
 D="$DIR"
 while [ ! -d "$D" ] && [ "$D" != "/" ]; do D=$(dirname "$D"); done
-FREE_GB=$(df -Pk "$D" 2>/dev/null | awk 'NR == 2 { printf "%.1f", $4 / 1048576 }')
+FREE_GB=$(df -Pk "$D" 2>/dev/null | awk 'NR == 2 { printf "%.2f", $4 / 1048576 }')
 NEEDS="(needs $INSTALL_GB GB to install, $RENDERS_GB GB for renders)"
 if [ -z "$FREE_GB" ]; then check disk ok "Free space in $D" "unknown $NEEDS"
 else
-  FREE_TXT=$(awk -v g="$FREE_GB" 'BEGIN { printf "%.0f GB", g }')
+  FREE_TXT=$(gb "$FREE_GB" "$((INSTALL_GB + RENDERS_GB))")
   if lt "$FREE_GB" "$INSTALL_GB"; then check disk blocked "Free space in $D" "$FREE_TXT $NEEDS" "Free at least $INSTALL_GB GB there, or install to a bigger drive."
   elif lt "$FREE_GB" "$((INSTALL_GB + RENDERS_GB))"; then check disk slow "Free space in $D" "$FREE_TXT $NEEDS" "It installs, with room for only a few reels. Free up space, or put the studio's data on a bigger drive."
   else check disk ok "Free space in $D" "$FREE_TXT $NEEDS"; fi
@@ -128,23 +130,32 @@ if command -v curl >/dev/null 2>&1; then
   # A here-document, not a pipe: the loop runs in this shell, so `wait` waits for every curl it started.
   while read -r host url need what; do
     n=$((n + 1))
-    ( code=$(curl -s -I -o /dev/null -m 5 -w '%{http_code}' "$url" 2>/dev/null); printf '%s %s %s %s\n' "$host" "${code:-000}" "$need" "$what" > "$TMP/$n" ) &
+    ( code=$(curl -s -I -o /dev/null -m 5 -w '%{http_code}' "$url" 2>/dev/null)
+      case "$code" in 5??) sleep 1; code=$(curl -s -I -o /dev/null -m 5 -w '%{http_code}' "$url" 2>/dev/null) ;; esac
+      printf '%s %s %s %s\n' "$host" "${code:-000}" "$need" "$what" > "$TMP/$n" ) &
   done <<EOF
 $HOSTS
 EOF
   wait
-  OK=0; ALL=0; DOWN=""; HARD=0
+  OK=0; ALL=0; DOWN=""; BAD=""; HARD=0
   for f in "$TMP"/*; do
     [ -f "$f" ] || continue
     read -r host code need what < "$f"
     ALL=$((ALL + 1))
-    if [ "$code" != "000" ]; then OK=$((OK + 1))
-    else DOWN="$DOWN${DOWN:+, }$host ($(printf '%s' "$what" | tr '-' ' '))"; [ "$need" = 1 ] && HARD=$((HARD + 1)); fi
+    what=$(printf '%s' "$what" | tr '-' ' ')
+    # A start page may answer 403 or 404 and still serve the files; a server error or a proxy's sign-in does not.
+    case "$code" in
+      000) DOWN="$DOWN${DOWN:+, }$host ($what)" ;;
+      5??|407) BAD="$BAD${BAD:+, }$host ($what, HTTP $code)" ;;
+      *) OK=$((OK + 1)); continue ;;
+    esac
+    [ "$need" = 1 ] && HARD=$((HARD + 1))
   done
+  DOWN="${DOWN:+no answer from $DOWN}${BAD:+${DOWN:+; }not working right now: $BAD}"
   rm -rf "$TMP"
   if [ -z "$DOWN" ]; then check net ok "Downloads reachable" "github.com, nodejs.org, pypi.org, ... ($OK of $ALL)"
-  elif [ "$HARD" -gt 0 ]; then check net blocked "Downloads" "no answer from $DOWN" "The install cannot finish without these. Check the internet connection; on a work or school network, ask for these sites to be allowed, or set HTTPS_PROXY."
-  else check net slow "Downloads" "no answer from $DOWN" "The install works; the features named wait until these answer. Check a firewall or proxy."; fi
+  elif [ "$HARD" -gt 0 ]; then check net blocked "Downloads" "$DOWN" "The install cannot finish without these. Check the internet connection; on a work or school network, ask for these sites to be allowed, or set HTTPS_PROXY. If they answer with an error, try again in a few minutes."
+  else check net slow "Downloads" "$DOWN" "The install works; the features named wait until these answer. Check a firewall or proxy."; fi
 else
   check net blocked "Downloads" "curl is missing" "Install curl (the setup downloads with it), then run this again."
 fi

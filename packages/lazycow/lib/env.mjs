@@ -15,7 +15,7 @@ import { join } from "node:path";
 export function setupHome() {
   if (process.platform === "win32") return join(process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local"), "Lazycow");
   if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "Lazycow");
-  return join(homedir(), ".local", "share", "lazycow");
+  return join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "Lazycow");  // scripts/bootstrap/linux.sh's LC: a capital L, which Linux tells apart
 }
 
 /** The studio folder this computer knows about, or "" when none. */

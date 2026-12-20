@@ -43,6 +43,12 @@ function Add-LcCheck([string]$id, [string]$level, [string]$label, [string]$found
   [void]$LcChecks.Add([pscustomobject]@{ id = $id; level = $level; label = $label; found = $found; fix = $fix })
 }
 
+# Whole GB, but one decimal below the limit, so 5.9 never reads "6 GB" beside "the minimum is 6 GB".
+function Format-LcGb([double]$gb, [double]$limit) {
+  if ($gb -lt $limit) { return ("{0} GB" -f ([Math]::Floor($gb * 10) / 10)) }
+  return ("{0:N0} GB" -f $gb)
+}
+
 # System
 $build = [Environment]::OSVersion.Version.Build
 $osName = if ($build -ge 22000) { "Windows 11" } else { "Windows 10" }
@@ -64,7 +70,7 @@ else { Add-LcCheck "cpu" "ok" "Processor" "$threads threads $cpu" "" }
 # Memory
 $ramGb = 0
 try { $ramGb = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB } catch { }
-$ramText = "{0:N0} GB" -f $ramGb
+$ramText = Format-LcGb $ramGb $RamSlow
 if ($ramGb -eq 0) { Add-LcCheck "ram" "ok" "Memory" "unknown" "" }
 elseif ($ramGb -lt $RamMin) { Add-LcCheck "ram" "blocked" "Memory" $ramText "The footage search and the renderer need about 4 GB together. The minimum is 6 GB: use a computer with more memory." }
 elseif ($ramGb -lt $RamSlow) { Add-LcCheck "ram" "slow" "Memory" $ramText "Close browser tabs and other apps before making several reels at once." }
@@ -75,14 +81,16 @@ $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($LcDir))
 $freeGb = $null
 try { $freeGb = (New-Object IO.DriveInfo($root)).AvailableFreeSpace / 1GB } catch { }
 $drive = $root.TrimEnd('\')
+$freeText = if ($null -eq $freeGb) { "" } else { Format-LcGb $freeGb ($InstallGb + $RendersGb) }
 $needs = "(needs $InstallGb GB to install, $RendersGb GB for renders)"
 if ($null -eq $freeGb) { Add-LcCheck "disk" "ok" "Free space on $drive" "unknown $needs" "" }
-elseif ($freeGb -lt $InstallGb) { Add-LcCheck "disk" "blocked" "Free space on $drive" ("{0:N0} GB $needs" -f $freeGb) "Free at least $InstallGb GB there, or install to a bigger drive." }
-elseif ($freeGb -lt ($InstallGb + $RendersGb)) { Add-LcCheck "disk" "slow" "Free space on $drive" ("{0:N0} GB $needs" -f $freeGb) "It installs, with room for only a few reels. Free up space, or put the studio's data on a bigger drive." }
-else { Add-LcCheck "disk" "ok" "Free space on $drive" ("{0:N0} GB $needs" -f $freeGb) "" }
+elseif ($freeGb -lt $InstallGb) { Add-LcCheck "disk" "blocked" "Free space on $drive" "$freeText $needs" "Free at least $InstallGb GB there, or install to a bigger drive." }
+elseif ($freeGb -lt ($InstallGb + $RendersGb)) { Add-LcCheck "disk" "slow" "Free space on $drive" "$freeText $needs" "It installs, with room for only a few reels. Free up space, or put the studio's data on a bigger drive." }
+else { Add-LcCheck "disk" "ok" "Free space on $drive" "$freeText $needs" "" }
 
-# Download hosts: one HEAD each, all at once, 5 s. Any HTTP answer counts; only silence does not.
-$down = @(); $hardDown = 0; $okCount = 0
+# Download hosts: one HEAD each, all at once, 5 s. A start page may answer 403 or 404 and still serve the files, so any
+# answer counts but a server error (5xx, asked once more) or a proxy that wants a sign-in (407).
+$down = @(); $bad = @(); $hardDown = 0; $okCount = 0
 try {
   Add-Type -AssemblyName System.Net.Http
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -94,13 +102,21 @@ try {
   foreach ($h in $LcHosts) { $tasks += $client.SendAsync((New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Head, $h[1]))) }
   try { [void][System.Threading.Tasks.Task]::WaitAll([System.Threading.Tasks.Task[]]$tasks, 7000) } catch { }
   for ($k = 0; $k -lt $LcHosts.Count; $k++) {
-    if ($tasks[$k].Status -eq "RanToCompletion") { $okCount++ }
-    else { $down += ($LcHosts[$k][0] + " (" + $LcHosts[$k][2] + ")"); if ($LcHosts[$k][3] -eq 1) { $hardDown++ } }
+    $code = if ($tasks[$k].Status -eq "RanToCompletion") { [int]$tasks[$k].Result.StatusCode } else { 0 }
+    if ($code -ge 500) {
+      Start-Sleep -Seconds 1
+      try { $code = [int]$client.SendAsync((New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Head, $LcHosts[$k][1]))).Result.StatusCode } catch { $code = 0 }
+    }
+    if ($code -gt 0 -and $code -lt 500 -and $code -ne 407) { $okCount++; continue }
+    if ($code -eq 0) { $down += ($LcHosts[$k][0] + " (" + $LcHosts[$k][2] + ")") }
+    else { $bad += ($LcHosts[$k][0] + " (" + $LcHosts[$k][2] + ", HTTP $code)") }
+    if ($LcHosts[$k][3] -eq 1) { $hardDown++ }
   }
 } catch { $down = @("(could not test: " + $_.Exception.Message + ")"); $hardDown = 0 }
-if ($down.Count -eq 0) { Add-LcCheck "net" "ok" "Downloads reachable" ("github.com, nodejs.org, pypi.org, ... ({0} of {1})" -f $okCount, $LcHosts.Count) "" }
-elseif ($hardDown -gt 0) { Add-LcCheck "net" "blocked" "Downloads" ("no answer from " + ($down -join ", ")) "The install cannot finish without these. Check the internet connection; on a work or school network, ask for these sites to be allowed." }
-else { Add-LcCheck "net" "slow" "Downloads" ("no answer from " + ($down -join ", ")) "The install works; the features named wait until these answer. Check a firewall or proxy." }
+$netText = (@($(if ($down.Count) { "no answer from " + ($down -join ", ") }), $(if ($bad.Count) { "not working right now: " + ($bad -join ", ") })) | Where-Object { $_ }) -join "; "
+if (-not $netText) { Add-LcCheck "net" "ok" "Downloads reachable" ("github.com, nodejs.org, pypi.org, ... ({0} of {1})" -f $okCount, $LcHosts.Count) "" }
+elseif ($hardDown -gt 0) { Add-LcCheck "net" "blocked" "Downloads" $netText "The install cannot finish without these. Check the internet connection; on a work or school network, ask for these sites to be allowed. If they answer with an error, try again in a few minutes." }
+else { Add-LcCheck "net" "slow" "Downloads" $netText "The install works; the features named wait until these answer. Check a firewall or proxy." }
 
 # Verdict
 $rank = @{ ok = 0; slow = 1; blocked = 2 }
@@ -114,7 +130,7 @@ $fixText = ($worst | Where-Object { $_.fix } | ForEach-Object { $_.fix }) -join 
 if ($LcJson) {
   [pscustomobject]@{ verdict = $verdict; exitCode = $top; checks = $LcChecks; threads = $threads; ramGb = [Math]::Round($ramGb, 1); freeGb = $freeGb } | ConvertTo-Json -Depth 4
 } else {
-  Write-Host ("Lazycow check - {0} {1} - {2} threads - {3:N0} GB RAM" -f $osName, $archName, $threads, $ramGb)
+  Write-Host ("Lazycow check - {0} {1} - {2} threads - {3} RAM" -f $osName, $archName, $threads, $ramText)
   foreach ($c in $LcChecks) {
     $mark = switch ($c.level) { "ok" { "[ok]" } "slow" { "[! ]" } default { "[XX]" } }
     $color = switch ($c.level) { "ok" { "Green" } "slow" { "Yellow" } default { "Red" } }

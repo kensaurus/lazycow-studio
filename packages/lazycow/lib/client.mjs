@@ -10,8 +10,8 @@
 import { studioTarget } from "./env.mjs";
 
 export class StudioError extends Error {
-  constructor(message, { status = 0, path = "", body } = {}) {
-    super(message);
+  constructor(message, { status = 0, path = "", body, cause } = {}) {
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "StudioError";
     this.status = status;
     this.path = path;
@@ -46,11 +46,23 @@ export function createClient(opts = {}) {
       });
     } catch (err) {
       const why = err?.name === "TimeoutError" ? `no answer within ${Math.round(timeoutMs / 1000)} s` : (err?.cause?.code || err?.message || "unreachable");
-      throw new StudioError(`Lazycow Studio is not answering at ${base} (${why}). Start it (double-click Start Lazycow, or npm run review) and try again.`, { path });
+      throw new StudioError(`Lazycow Studio is not answering at ${base} (${why}). Start it (double-click Start Lazycow, or npm run review) and try again.`, { path, cause: err });
     }
-    const text = await res.text();
+    let text;
+    try { text = await res.text(); }
+    catch (err) {
+      const why = err?.name === "TimeoutError" ? `it took longer than ${Math.round(timeoutMs / 1000)} s` : (err?.cause?.code || err?.message || "cut off");
+      throw new StudioError(`The studio's answer stopped part way (${why}) on ${method} ${path}. ${method === "GET" ? "Try again." : "Look at the studio before you try again: the change may have been made."}`,
+        { status: res.status, path, cause: err });
+    }
     let data = text;
-    if (/json/.test(res.headers.get("content-type") || "")) { try { data = JSON.parse(text); } catch { /* keep text */ } }
+    if (/json/.test(res.headers.get("content-type") || "")) {
+      try { data = JSON.parse(text); }
+      catch (err) {
+        // An error page keeps its text below; a success that cannot be read is not a success.
+        if (res.ok) throw new StudioError(`The studio's answer to ${method} ${path} is not valid JSON (${text.length} characters).`, { status: res.status, path, body: text, cause: err });
+      }
+    }
     if (!res.ok) {
       const why = (data && typeof data === "object" && data.error) || String(text).trim().slice(0, 300) || `HTTP ${res.status}`;
       const hint = res.status === 401 ? " Set STUDIO_API_TOKEN (or pass token) to the studio's API token." : "";

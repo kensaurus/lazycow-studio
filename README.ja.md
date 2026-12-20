@@ -61,7 +61,7 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
    - Linux は、展開したフォルダで `bash scripts/bootstrap/linux.sh` を実行します。
 4. 動画の場所を聞かれたあと、必要なものをダウンロードします（約1.3GB、10〜30分）。
 
-途中で止まったら、もう一度 Start Lazycow をダブルクリックしてください。続きから始まります。
+途中で止まったら、もう一度 Start Lazycow をダブルクリックしてください。続きから始まります。更新・修復・削除の方法は[こちら（英語）](docs/reference.md#update-repair-remove)です。
 
 ### 3. 最初のリールを承認する
 

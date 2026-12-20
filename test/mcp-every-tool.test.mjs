@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 63 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 68 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -62,6 +62,14 @@ function fakeStudio() {
     "GET /api/config": () => ({ workspace: "Test", audienceTz: "Asia/Tokyo" }),
     "GET /api/overview": () => ({ reels: [reel], library: {}, filmNext: [] }),
     "GET /api/reels/diverse": () => ({ picked: [{ slug: "fire-1107", fresh: 80, sameness: 0, mmr: 0.56 }], from: 1, k: 3 }),
+    "GET /api/storyboard": (q) => ({ slug: q.get("slug"), locked: false, reviewed: true, shots: [{ shot: 1, id: 5, path: "C:/f/a.mp4", file: "a.mp4", at: 0, sec: 2, shows: "a lake", lines: [{ kind: "hook", ja: "朝", en: "Morning", sec: 1.8 }], wrong: "a car" }] }),
+    "GET /api/storyboard/others": (q) => ({ slug: q.get("slug"), shot: Number(q.get("shot")), for: q.get("words") || "Morning", now: 0.2, others: [{ id: 12, path: "C:/f/b.mp4", file: "b.mp4", kind: "video", seconds: 9, shows: "a sunrise", match: 0.31, usedIn: 1 }] }),
+    "POST /api/storyboard/swap": (q, b) => ({ slug: b.slug, shot: b.shot, from: "a.mp4", to: "b.mp4", job: b.render === false ? null : job(b.slug, "queued") }),
+    "POST /api/render": (q, b) => job(b.slug, "queued"),
+    "GET /api/vlogs": () => ({ plan: { name: "Trip", parts: 1 }, parts: [{ n: 1, title: "The coast", days: ["2026-11-01"], estSec: 600, chapters: [{}], built: null, job: null }], planning: null, planError: null }),
+    "GET /api/vlogs/suggest": () => ({ videos: 12, photos: 30, videoMin: 40, have: [{}], best: "series", options: [{ id: "series", groups: [[], []], minutes: 20, usd: 0.82 }] }),
+    "POST /api/vlogs/plan": () => ({ ...job("vlog-plan"), kind: "vlog" }),
+    "POST /api/vlogs/build": (q, b) => ({ ...job(`vlog-${b.n}`), kind: "vlog" }),
     "GET /api/drafts": () => [{ slug: "story-fire-1107", status: "approved", faces: 0, consent: 0, notes: "" }],
     "GET /api/job": (q) => (q.get("slug") === "fire-1107" ? job("fire-1107") : { status: "none" }),
     "GET /api/reel": () => ({ slug: "fire-1107", shots: [{ path: "a.mp4" }], words: ["Hello"] }),
@@ -241,6 +249,11 @@ const CASES = {
   short_link_clicks: [{}, "GET /api/shortlinks/visits"],
   mentions: [{ fresh: true }, "GET /api/mentions"],
   reel_versions: [{}, "GET /api/versions/todo"],
+  reel_storyboard: [{ slug: "fire-1107", shot: 1, words: "a sunrise" }, "GET /api/storyboard/others"],
+  swap_shot: [{ slug: "fire-1107", shot: 1, id: 12 }, "POST /api/storyboard/swap"],
+  render_reel: [{ slug: "fire-1107" }, "POST /api/render"],
+  trip_films: [{ ideas: true }, "GET /api/vlogs/suggest"],
+  make_trip_films: [{ replace: true, films: 2, minutes: 8 }, "POST /api/vlogs/plan"],
   recut_reels: [{ slugs: ["fire-1107", "lake-2"] }, "POST /api/versions/recut"],
   keep_live_version: [{ slug: "fire-1107", n: 2 }, "POST /api/versions/discard"],
   ai_review: [{ slug: "fire-1107", last_only: true }, "GET /api/ai/review"],
@@ -298,6 +311,30 @@ test("by default an agent sees a short list, and every other tool runs through f
       ["how much would the AI steps cost, the price", "ai_estimate"], ["backups", "back_up"], ["research events nearby", "research_events"]]) {
       assert.equal((await run("find_tools", { query })).structuredContent.tools[0].name, name, query);
     }
+    // The same in Japanese, and in words no tool's own text uses (20 Dec 2026 review: "re-edit reel" missed recut_reels,
+    // and any Japanese query listed every tool).
+    for (const [query, name] of [["re-edit reel", "recut_reels"], ["which caption is over which shot", "reel_storyboard"], ["replace one clip with another", "swap_shot"], ["クリップを差し替えたい", "swap_shot"], ["字幕と映像が合っているか見たい", "reel_storyboard"], ["reschedule a post", "move_post"], ["cancel all posts from Friday", "stop_bookings"],
+      ["vlog from my trip", "make_trip_films"], ["carousel", "make_photo_posts"], ["trending topics", "research_ideas"], ["is my youtube login still working", "check_connections"], ["how many views did every post get", "perf_posts"],
+      ["リールを再編集したい", "recut_reels"], ["予約の日時を変えたい", "move_post"], ["投稿を止めて", "stop_bookings"], ["コメントを読む", "list_comments"], ["バックアップを取って", "back_up"], ["旅行動画を作って", "make_trip_films"],
+      ["AIの費用はいくら？", "ai_estimate"], ["ﾄﾚﾝﾄﾞを調べて", "research_ideas"], ["写真のカルーセル", "make_photo_posts"], ["字幕を直したい", "suggest_lines"], ["いつ投稿するのがいい？", "best_times"], ["プロジェクトを切り替える", "switch_project"], ["近くのイベント", "research_events"]]) {
+      assert.equal((await run("find_tools", { query })).structuredContent.tools[0].name, name, query);
+    }
+    // One full answer and names for the rest, so a search stays small; detail: "full" gives them all.
+    const best = await run("find_tools", { query: "versions better cut" }), full = await run("find_tools", { query: "versions better cut", detail: "full" });
+    const [first, ...rest] = best.structuredContent.tools;
+    assert.ok(first.inputSchema && rest.length >= 2 && rest.every((t) => !t.inputSchema && t.title && t.run_with));
+    assert.ok(full.structuredContent.tools.every((t) => t.inputSchema));
+    assert.ok(best.content[0].text.length * 2 < full.content[0].text.length, `${best.content[0].text.length} of ${full.content[0].text.length} characters`);
+    // A name finds exactly that tool; money is marked where it can be spent, and nowhere else.
+    const named = await run("find_tools", { query: "ai_run" });
+    assert.deepEqual(named.structuredContent.tools.map((t) => [t.name, t.costs_money]), [["ai_run", true]]);
+    assert.match(named.content[0].text, /can cost money/);
+    const costs = all.filter((t) => t.costs_money).map((t) => t.name).sort();
+    assert.deepEqual(costs, ["ai_review", "ai_run", "make_trip_films", "mentions", "research_events", "research_ideas", "research_links", "research_page", "research_site_check", "suggest_lines"]);
+    assert.ok(costs.every((n) => !reads.includes(n)), "what can cost money never runs as a read");
+    // A plan that is there is never replaced without being asked.
+    const keep = calls.length, refused = await run("use_write_tool", { name: "make_trip_films", arguments: { films: 3 } });
+    assert.ok(refused.isError && /replace: true/.test(refused.content[0].text) && !calls.slice(keep).includes("POST /api/vlogs/plan"));
     const found = await run("find_tools", { query: "move a booking" });
     assert.equal(found.structuredContent.tools[0].name, "move_post");
     assert.match(found.content[0].text, /"required":\["id","at"\]/, "the arguments are in the text the agent reads");
@@ -340,7 +377,7 @@ for (const [label, args] of [["server/mcp.mjs", [SERVER]], ["the npm package (la
       }
       assert.ok(Array.isArray(structured.list_reels?.items) && structured.list_reels.items[0].slug === "fire-1107", "a list arrives as { items }");
       assert.equal(structured.plan_post?.id, 42, "an object arrives as itself");
-      assert.ok(Object.keys(outSchema).length >= 3, "the versions tools declare their output");
+      for (const n of SHORT.filter((x) => CASES[x])) assert.ok(outSchema[n], `${n}: an everyday tool says what it answers with`);
       // One reel's versions, through the same tool.
       const one = await c.call("tools/call", { name: "reel_versions", arguments: { slug: "fire-1107" } });
       assert.match(one.result.content[0].text, /v2 candidate \(better\)/);

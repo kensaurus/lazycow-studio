@@ -16,8 +16,10 @@ const HELP = `lazycow ${PKG.version}: Lazycow Studio from the command line. By k
                                                  (exit 0 ready, 1 slow, 2 blocked)
   npx lazycow install [--dir <folder>] [--yes]   Check (doctor), download, check (SHA-256) and set up the studio
                       [--force]                  install even when the check says BLOCKED
+  npx lazycow update [--dir <folder>]            This version over the studio you have; your reels and settings stay
+                     [--force]                   put the program files back even when it is this version (a repair)
   npx lazycow open                               Open the studio in your browser
-  npx lazycow status                             Is the studio running, and is this computer ready
+  npx lazycow status [--json]                    Is the studio running, and is this computer ready
   npx -y lazycow mcp                             MCP server for Claude Code, Claude Desktop, Cursor
   npx lazycow api <GET|POST> <path> [json]       Call any studio API route (docs/openapi.yaml)
 
@@ -28,16 +30,25 @@ Approving a reel stays a person's job in the studio. Agents and scripts cannot a
 Code:     https://github.com/kensaurus/lazycow-studio  (Apache-2.0, keep the NOTICE)
 Support:  https://github.com/kensaurus/lazycow-studio/blob/main/docs/SUPPORTING.md`;
 
-function flag(name) {
-  const i = rest.indexOf(name);
-  if (i < 0) return undefined;
-  const v = rest[i + 1];
-  return v && !v.startsWith("--") ? v : true;
+function fail(err, code = 1) {
+  process.stderr.write(`lazycow: ${err?.message || err}\n`);
+  process.exit(code);
 }
 
-function fail(err) {
-  process.stderr.write(`lazycow: ${err?.message || err}\n`);
-  process.exit(1);
+/** The options of one command: `{ dir: "text", yes: "switch" }`. One it does not know, or a folder left out, stops here:
+ *  a mistyped --dir must never install to the usual place. */
+function options(spec) {
+  const out = {};
+  for (let i = 0; i < rest.length; i++) {
+    const [, name, , joined] = /^--([a-z-]+)(=(.*))?$/s.exec(rest[i]) || [];
+    const key = name || (rest[i] === "-y" && spec.yes ? "yes" : "");
+    if (!Object.hasOwn(spec, key)) fail(`${cmd} does not know "${rest[i]}". It takes: ${Object.keys(spec).map((k) => `--${k}${spec[k] === "text" ? " <path>" : ""}`).join(" ")}`, 2);
+    if (spec[key] === "switch") { out[key] = true; continue; }
+    const v = joined ?? rest[++i];
+    if (!v || v.startsWith("--")) fail(`--${key} needs a path after it`, 2);
+    out[key] = v;
+  }
+  return out;
 }
 
 function openUrl(url) {
@@ -46,45 +57,64 @@ function openUrl(url) {
   spawn(c, a, { detached: true, stdio: "ignore" }).on("error", () => {}).unref();
 }
 
+// `lazycow install --help` asks; it must never start an install.
+if (cmd !== "api" && cmd !== "mcp" && rest.some((a) => a === "--help" || a === "-h")) {
+  process.stdout.write(HELP + "\n");
+  process.exit(0);
+}
+
 try {
   switch (cmd) {
     case "mcp":
       await import("../lib/mcp.mjs");
       break;
     case "doctor": {
+      const o = options({ dir: "text", json: "switch", offline: "switch" });
       const { doctor } = await import("../lib/doctor.mjs");
-      const dir = flag("--dir");
-      const { result } = await doctor({ dir: typeof dir === "string" ? dir : undefined, json: !!flag("--json"), offline: !!flag("--offline") });
+      const { result } = await doctor({ dir: o.dir, json: !!o.json, offline: !!o.offline });
       process.exitCode = result.exitCode;
       break;
     }
     case "install": {
-      const dir = flag("--dir"), zip = flag("--zip"), force = !!flag("--force");
+      const o = options({ dir: "text", zip: "text", yes: "switch", force: "switch", "no-start": "switch" });
       // Step 1: the doctor, before anything is downloaded. A local --zip needs no download hosts.
       const { doctor } = await import("../lib/doctor.mjs");
       const { install, defaultDir, precheck } = await import("../lib/install.mjs");
       // A full folder or a wrong local zip is said first: the machine check would hide it behind its own verdict.
-      try { await precheck({ dir: typeof dir === "string" ? dir : undefined, zip: typeof zip === "string" ? zip : undefined }); }
+      try { await precheck({ dir: o.dir, zip: o.zip }); }
       catch (e) { process.stderr.write(`${e.message}\n`); process.exit(1); }
-      const { result } = await doctor({ dir: typeof dir === "string" ? dir : defaultDir(), offline: typeof zip === "string", out: process.stderr });
-      if (result.verdict === "BLOCKED" && !force) {
+      const { result } = await doctor({ dir: o.dir || defaultDir(), offline: !!o.zip, out: process.stderr });
+      if (result.verdict === "BLOCKED" && !o.force) {
         process.stderr.write("Nothing was downloaded. Fix the above and run this again, or install anyway with: npx lazycow install --force\n");
         process.exit(2);
       }
       // The setup it starts (scripts/bootstrap) skips its own check, or is told to carry on past it.
       process.env.LAZYCOW_CHECKED = result.verdict;
-      if (force) process.env.LAZYCOW_FORCE = "1";
-      await install({ dir: typeof dir === "string" ? dir : undefined, zip: typeof zip === "string" ? zip : undefined,
-        yes: !!flag("--yes"), noStart: !!flag("--no-start") });
+      if (o.force) process.env.LAZYCOW_FORCE = "1";
+      const done = await install({ dir: o.dir, zip: o.zip, yes: !!o.yes, force: !!o.force, noStart: !!o["no-start"] });
+      if (done.failed) process.exitCode = 1;  // unpacked, but the setup stopped: a script must not read that as done
+      break;
+    }
+    case "update": {
+      const o = options({ dir: "text", zip: "text", yes: "switch", force: "switch", "no-start": "switch" });
+      const { update } = await import("../lib/install.mjs");
+      process.env.LAZYCOW_CHECKED = "READY";  // it ran here before: the setup skips its machine check
+      const done = await update({ dir: o.dir, zip: o.zip, yes: !!o.yes, force: !!o.force, noStart: !!o["no-start"] });
+      if (done.failed) process.exitCode = 1;
       break;
     }
     case "status": {
+      const { json } = options({ json: "switch" });
       const { createClient } = await import("../lib/client.mjs");
       const c = createClient();
+      if (json) {  // only JSON on stdout, whether it runs or not
+        const h = await c.health().catch((e) => { process.exitCode = 1; return { ok: false, error: e.message }; });
+        process.stdout.write(JSON.stringify(h, null, 2) + "\n");
+        break;
+      }
       const h = await c.health();
       const ok = h && (h.ok ?? true);
       process.stdout.write(`Lazycow Studio ${h?.version || "?"} is running at ${c.base}${ok ? "" : " (it reports a problem)"}\n`);
-      if (rest.includes("--json")) process.stdout.write(JSON.stringify(h, null, 2) + "\n");
       break;
     }
     case "open": {

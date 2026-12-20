@@ -235,7 +235,8 @@ foreach ($where in @([Environment]::GetFolderPath("Desktop"), (Join-Path $env:AP
 }
 Ok "Lazycow Studio on your desktop and in the Start menu"
 }
-Set-Content -Path (Join-Path $LC "installed.json") -Value (@{ root = $Root; data = $Data; node = $V.node.version; uv = $V.uv.version; at = (Get-Date -Format s) } | ConvertTo-Json)
+# UTF-8 without a BOM: Set-Content's own encoding wrote "?" for a folder name with Japanese in it.
+[IO.File]::WriteAllText((Join-Path $LC "installed.json"), (@{ root = $Root; version = (Get-Content (Join-Path $Root "package.json") -Raw | ConvertFrom-Json).version; data = $Data; node = $V.node.version; uv = $V.uv.version; at = (Get-Date -Format s) } | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
 
 Say ""
 Bar $Steps

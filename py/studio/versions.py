@@ -171,16 +171,57 @@ def _at(reel: dict, t: float) -> int:
     return len(reel["shots"]) - 1
 
 
+# What belongs to the old picture of a shot and goes with it when the picture is exchanged. start and moment are seconds
+# of the old clip: kept, a shot pinned at 12 s would ask a 5 s clip for a second it does not have.
+OF_THE_PICTURE = ("ai_clip", "ai_foley", "ai_behind", "pan", "start", "moment")
+
+
+def swapped(shot: dict, src: str, role: str) -> dict:
+    return {**{x: v for x, v in shot.items() if x not in OF_THE_PICTURE}, "src": src, "role": role}
+
+
+def used_in(reel: dict) -> set[str]:
+    """The files a reel shows already, in shots and in layers (30 Nov 2026: warm-1129-4's re-cut took a clip already used
+    as a layer, and the render gate refused it, "a layer uses a file that is already in the reel")."""
+    from studio.reels import resolve
+
+    return {resolve(s["src"]).name.lower() for s in [*reel["shots"], *(reel.get("layers") or [])] if s.get("src")}
+
+
+def pool(reel: dict, k: int, query: str, opening: bool = False, used: set[str] | None = None, embs: dict | None = None) -> tuple[float | None, list[dict]]:
+    """How well shot k matches the words now, and the library's clips that could take its place: long enough, footage
+    the reel may use, not in it already, not set aside, of its season, and without people when it allows no faces."""
+    from studio.assemble import JUNK_MAX
+    from studio.library import _base_items, items, text_embedding
+    from studio.reels import resolve
+
+    used = used_in(reel) if used is None else used
+    embs = {str(i["path"]).lower(): e for i, e in _base_items()} if embs is None else embs
+    shot = reel["shots"][k]
+    try:
+        old = resolve(shot["src"])
+    except FileNotFoundError:  # moved or deleted: its place can still be filled
+        old = Path(str(shot["src"]).replace("\\", "/"))
+    e = embs.get(str(old).lower())
+    before = float(e @ text_embedding(query)) if e is not None else None
+    season = str(reel.get("season") or "")  # "mixed" (or none): any season
+    filters = {"ranch": True, "noFaces": not reel.get("allowFaces")}
+    if opening or old.suffix.lower() not in (".jpg", ".jpeg", ".png", ".heic", ".dng"):
+        filters["kind"] = "video"
+    return before, [p for p in items(query, filters, limit=120)
+                    if p["file"].lower() not in used and "people" not in p["top"] and not p.get("vetoed") and p.get("junk", 0) < JUNK_MAX
+                    and (p["kind"] != "video" or (p.get("duration") or 0) >= float(shot["sec"]) * float(shot.get("speed") or 1.0) + 0.8)
+                    and (season not in SEASONS or not p.get("season") or p.get("season") == season)]
+
+
 def recut_plan(slug: str, review: dict | None = None) -> tuple[dict | None, list[dict]]:
     """A new cut of the reel and what changed in it, or (None, []) when nothing would clearly be better.
     For each caption the review found over the wrong picture, the shot under it is searched again with the caption's
     English words (the library's own search: ranch footage, no faces, not vetoed, not junk); a picture of the same kind
     and season, not already in the reel, that matches the caption clearly better (BETTER) takes its place. A weak
     opening (hook score WEAK_HOOK or lower) gets the clip that best matches the hook line among those that look best."""
-    import numpy as np
-
-    from studio.assemble import JUNK_MAX, _src
-    from studio.library import _base_items, items, text_embedding
+    from studio.assemble import _src
+    from studio.library import _base_items
     from studio.projects import load
     from studio.reels import resolve
 
@@ -198,42 +239,25 @@ def recut_plan(slug: str, review: dict | None = None) -> tuple[dict | None, list
             review = {}
     embs = {str(i["path"]).lower(): e for i, e in _base_items()}
     new = json.loads(json.dumps(reel))
-    # The reel's layers count too (30 Nov 2026: warm-1129-4's re-cut took a clip already used as a layer, and the render
-    # gate refused it, "a layer uses a file that is already in the reel").
-    used = {resolve(s["src"]).name.lower() for s in new["shots"]} | {resolve(x["src"]).name.lower() for x in new.get("layers") or [] if x.get("src")}
+    used = used_in(new)
     changes: list[dict] = []
     beats = reel.get("beats") or []
 
     def line_at(t: float) -> dict | None:
         return next((b for b in beats if b.get("kind") != "end" and float(b.get("startSec", 0)) <= t <= float(b.get("endSec", 0)) + 0.3), None)
 
-    def match_of(path: Path, q: np.ndarray) -> float | None:
-        e = embs.get(str(path).lower())
-        return float(e @ q) if e is not None else None
-
     def replace(k: int, query: str, why: str, opening: bool = False) -> None:
         shot = new["shots"][k]
         old = resolve(shot["src"])
-        q = text_embedding(query)
-        season = str(reel.get("season") or "")  # "mixed" (or none): any season
-        before = match_of(old, q)
-        filters = {"ranch": True, "noFaces": not reel.get("allowFaces")}
-        old_kind = "photo" if old.suffix.lower() in (".jpg", ".jpeg", ".png", ".heic", ".dng") else "video"
-        if opening or old_kind == "video":
-            filters["kind"] = "video"
-        pool = [p for p in items(query, filters, limit=120)
-                if p["file"].lower() not in used and "people" not in p["top"] and not p.get("vetoed") and p.get("junk", 0) < JUNK_MAX
-                and (p["kind"] != "video" or (p.get("duration") or 0) >= float(shot["sec"]) + 0.8)
-                and (season not in SEASONS or not p.get("season") or p.get("season") == season)]
-        pool = [p for p in pool if before is None or p.get("match", 0) >= before + BETTER]  # clearly better words-to-picture only
-        if not pool:
+        before, found = pool(new, k, query, opening, used, embs)
+        found = [p for p in found if before is None or p.get("match", 0) >= before + BETTER]  # clearly better words-to-picture only
+        if not found:
             return
-        best = max(pool, key=lambda p: _rank(p, opening))
+        best = max(found, key=lambda p: _rank(p, opening))
         _PICKED[best["file"].lower()] = _PICKED.get(best["file"].lower(), 0) + 1
         used.discard(old.name.lower())
         used.add(best["file"].lower())
-        new["shots"][k] = {**{x: v for x, v in shot.items() if x not in ("ai_clip", "ai_foley", "ai_behind", "pan")},
-                           "src": _src(best["path"]), "role": f"recut: {query[:80]} (match {best.get('match')})"}
+        new["shots"][k] = swapped(shot, _src(best["path"]), f"recut: {query[:80]} (match {best.get('match')})")
         changes.append({"shot": k + 1, "why": why, "line": query, "from": old.name, "to": Path(best["path"]).name,
                         "matchBefore": round(before, 3) if before is not None else None, "matchAfter": best.get("match")})
 

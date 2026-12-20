@@ -25,7 +25,7 @@ ones (`studio_status`, `list_reels`, `reel_details`, `make_reels`, `job_status`,
 
 | Tool | What it does | Changes anything? |
 | --- | --- | --- |
-| `find_tools` | Finds the studio's other tools by a few words ("move a booking"), with their arguments | no |
+| `find_tools` | Finds the studio's other tools by a few words, in English or Japanese ("move a booking", 「予約をずらしたい」), or by name. The best match comes in full, up to five others by name; `detail: "full"` gives every match's arguments. Tools that can cost money are marked | no |
 | `use_read_tool` | Runs one of them that only reads and costs nothing (the research tools spend search credits, so they run with the next one) | no |
 | `use_write_tool` | Runs one of them that makes, changes, posts, stops or pays for something | as that tool |
 
@@ -40,6 +40,9 @@ Every tool:
 | `studio_status` | Is the studio up, which project, can this computer render, what is rendering | no |
 | `list_reels` | Reels with their review status (draft, rendered, approved, rejected, reroll, making) | no |
 | `reel_details` | One reel: shots, music, network files, review notes, render job | no |
+| `reel_storyboard` | Each line of a reel beside the picture it is read over, before or after a render, with what the AI review saw there; with `shot`, the clips that would suit that line best | no |
+| `swap_shot` | Put one of those clips in, and render again (`render: false` saves the plan only). Refused for an approved, booked or posted reel | yes, on this computer |
+| `render_reel` | Render a reel planned with `render: false` | yes, on this computer |
 | `pick_diverse_reels` | k reels that are fresh and unlike each other (MMR over freshness and sameness), from a review status or a list | no |
 | `list_themes` | Themes a reel can be made for (a theme made from a genre preset names its genre), and the genre presets any project can add | no |
 | `add_theme_preset` | Save a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
@@ -49,6 +52,8 @@ Every tool:
 | `reel_versions` | Better cuts waiting beside their live reels (what changed, the AI review before and after, the first booking), reels a re-cut could help, and those that stay as they are; with `slug`, every version of one reel | no |
 | `recut_reels` | Make a better cut beside the live one (`slug`, `slugs` or `booked: true`) as a background job (`job_status` slug `versions`); nothing live changes | yes, on this computer |
 | `keep_live_version` | Throw away one candidate cut (`slug`, `n`) and keep the live one; its files are deleted | yes, on this computer |
+| `trip_films` | The long videos planned and built from a trip's footage; with `ideas: true`, what the footage can become, with minutes and price | no |
+| `make_trip_films` | Plan long videos, or build one (`build_film`), in the background. A plan that is there is replaced only with `replace: true` | yes, on this computer (chapter names and music cost a little, inside the AI limits) |
 | `make_product_video` | An app's release kit (screens before and after, recordings, changelog, brand) made into an App Store preview, a Play promo or a social cut ([product-kit.md](product-kit.md)); returns the video id for `job_status` | yes, on this computer (downloads the kit; no AI; posts nothing) |
 | `make_photo_posts` | Photo posts from the project's own photos: carousels in the studio's looks, or 9:16 Instagram Stories in one format (`storyFormat`: poll, quiz, sequence, slider, trio, countdown, addyours). A sticker format leaves an empty zone and names the sticker to add by hand in the Instagram app (the publishing API cannot add one); follow with `job_status` slug `stills` | yes, on this computer (posts nothing) |
 | `job_status` | Progress of a render, remix, upload or post | no |
@@ -121,8 +126,13 @@ approved copy and nothing is posted. They need a Firecrawl key in the studio (Se
 |:--|:--|
 | Approve or reject a reel | Make › To review |
 | Make a better version live (**Use the new version**) or keep the live one | Post › Versions |
-| Plan, build and upload long videos | Make › Long videos |
+| Upload long videos to YouTube | Make › Long videos |
 | Connect YouTube accounts, share a Google app with every project | Settings › General & AI |
+
+**Look before a render.** `make_reels({ render: false })` plans without rendering. `reel_storyboard` then shows which line is
+read over which picture, `reel_storyboard({ shot: 3 })` offers other clips for a shot, `swap_shot` puts one in, and
+`render_reel` makes the reel. The match number only orders the offers: on 605 lines an AI reviewer had judged, it could not
+tell the good pairs from the bad ones. So the agent should look at the pictures, or ask.
 
 **AI tools spend money only inside the studio's limits.** `ai_run` prices the tools first and refuses (nothing spent)
 over the per-reel, total or daily limit, or above its own `max_usd`; it never changes an approved or scheduled reel (pass
@@ -228,6 +238,7 @@ revision (2026-07-28: the version is sent on every request, `server/discover`) a
 to the studio's HTTP API on `127.0.0.1` (see `server/00_readme.md`), so the studio enforces every rule
 the page does: disk space, render rules, consent before approval, network connections.
 
+The everyday tools, the storyboard, versions and trip films also declare the shape of their answer (`outputSchema`).
 Every tool answers with text for the model: one plain sentence, then the data as JSON. The same data also comes as
 `structuredContent` (an object; a list arrives as `{ "items": [...] }`), so a program can read it without parsing the
 text. Account secrets are removed from both. A failed call answers `isError: true` with a sentence that says what to do.
@@ -236,6 +247,6 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 63 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 68 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
