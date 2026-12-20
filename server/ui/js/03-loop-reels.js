@@ -666,7 +666,7 @@ function reelCard(r) {
 /* What a reel says, against the others: new words waiting for a render, the same words as another reel, or a much-used headline. */
 function wordsLine(r) {
   if (r.house || busyJob(r)) return "";
-  if (r.wordsPending) return `<div class="meta row-tight words-line"><span class="w-new">${ico("type", "sm")} ${tr("w.pending")}</span><button class="linkbtn" data-render="${esc(r.slug)}" data-kind="make">${ico("clapper", "sm")}${tr("w.rendernow")}</button></div>`;
+  if (r.wordsPending || r.picturesPending) return `<div class="meta row-tight words-line"><span class="w-new">${ico(r.wordsPending ? "type" : "refresh", "sm")} ${tr(r.wordsPending ? "w.pending" : "sb.pending")}</span><button class="linkbtn" data-render="${esc(r.slug)}" data-kind="make">${ico("clapper", "sm")}${tr("w.rendernow")}</button></div>`;
   if (r.sameWords > 0) return `<div class="meta row-tight words-line"><span class="warnline" title="${esc(r.hookText || "")}">${ico("alert", "sm")} ${tr("w.same", { n: r.sameWords })}</span><button class="linkbtn" data-reword="${esc(r.slug)}" data-kind="do">${ico("type", "sm")}${tr("w.reword")}</button></div>`;
   return "";
 }

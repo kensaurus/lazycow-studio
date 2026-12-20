@@ -23,7 +23,7 @@ test("every post state counts the same on the page and in the summary", () => {
     "a late post the studio has still to send is not out");
 });
 test("what waits for review counts the same", () => {
-  for (const status of ["rendered", "approved", "rejected", "draft"]) for (const flag of [null, "house", "wordsPending", "busy", "shelved"]) for (const rendered of [true, false]) {
+  for (const status of ["rendered", "approved", "rejected", "draft"]) for (const flag of [null, "house", "wordsPending", "picturesPending", "busy", "shelved"]) for (const rendered of [true, false]) {
     const r = { status, rendered, [flag || "x"]: true }, is = { busy: flag === "busy", shelved: flag === "shelved" };
     assert.equal(page.waitsForReview(r, is), server.waitsForReview(r, is));
     assert.equal(server.waitsForReview(r, is), status === "rendered" && rendered && !flag, JSON.stringify(r));

@@ -11,7 +11,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const SYSTEM = new Set(["HOME", "USER", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMFILES", "PATH", "TEMP", "TMP", "NODE_ENV"]);
+const SYSTEM = new Set(["HOME", "USER", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "PROGRAMFILES", "PATH", "TEMP", "TMP", "NODE_ENV"]);
 const READS = [
   /process\.env\.([A-Z][A-Z0-9_]{2,})/g, /process\.env\[["']([A-Z][A-Z0-9_]{2,})["']\]/g, /\bpick\(["']([A-Z][A-Z0-9_]{2,})["']/g,
   /FILE_ENV\.([A-Z][A-Z0-9_]{2,})/g, /environ\.get\(["']([A-Z][A-Z0-9_]{2,})["']/g, /environ\[["']([A-Z][A-Z0-9_]{2,})["']\]/g,

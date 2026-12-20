@@ -47,7 +47,7 @@ function studioEnv() {
   const dirs = [fileURLToPath(new URL("..", import.meta.url))];
   if (process.env.LAZYCOW_DIR) dirs.unshift(process.env.LAZYCOW_DIR);
   const home = process.platform === "win32" ? join(process.env.LOCALAPPDATA || "", "Lazycow")
-    : process.platform === "darwin" ? join(homedir(), "Library", "Application Support", "Lazycow") : join(homedir(), ".local", "share", "lazycow");
+    : process.platform === "darwin" ? join(homedir(), "Library", "Application Support", "Lazycow") : join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "Lazycow");  // scripts/bootstrap/linux.sh's LC, capital L
   try { const root = JSON.parse(readFileSync(join(home, "installed.json"), "utf8")).root; if (root) dirs.push(root); } catch { /* not installed that way */ }
   for (const d of dirs) {
     try { return readFileSync(join(d, ".env"), "utf8"); } catch { /* next */ }
@@ -85,8 +85,9 @@ const INSTRUCTIONS = [
   "perf_posts, perf_reel, youtube_channel and list_comments are read-only: every post's numbers, one reel's numbers beside its recipe, every video on the YouTube channel, and the comments people left. Replying to a comment is a person's action in the studio (Today › Comments).",
   "make_photo_posts draws carousels or 9:16 Story formats (poll, quiz, ...) from the project's photos as a job (job_status slug stills); a sticker format names the sticker a person adds by hand in the Instagram app, since the publishing API cannot add one; nothing is posted.",
   "reel_versions, recut_reels and keep_live_version handle better cuts beside a reel's live one: a re-cut is a background job (job_status slug versions) and changes nothing live; switching to a better cut approves it, so that stays a person's press in the studio (Post › Versions).",
+  "trip_films and make_trip_films handle long videos for YouTube from a trip's footage: ask before a plan is replaced or a film is built (music costs money); a person uploads them in the studio.",
   "make_product_video turns an app's release kit (screenshots before and after, recordings, changelog, brand) into a store preview or social cut on this computer: it downloads the kit, queues the render and returns a video id for job_status; it uses no AI and posts nothing (ai_review can review the result, priced first).",
-  ...(LIST_ALL ? [] : ["Only the everyday tools are listed. Others named here (research, AI steps, versions, photo posts, product videos, projects, comments, website and more) run through use_read_tool or use_write_tool: call find_tools with a few words first, it gives their names and arguments."]),
+  ...(LIST_ALL ? [] : ["Only the everyday tools are listed. Others named here (research, AI steps, versions, trip films, photo posts, product videos, projects, comments, website and more) run through use_read_tool or use_write_tool: call find_tools with a few words first, it gives their names and arguments."]),
   `The studio must be running (npm run review in the studio folder) at ${BASE}.`,
 ].join(" ");
 
@@ -112,7 +113,11 @@ function studio(method, path, payload, { timeoutMs = 120_000 } = {}) {
       res.on("end", () => {
         const text = Buffer.concat(chunks).toString("utf8");
         let body = text;
-        if (/json/.test(res.headers["content-type"] || "")) { try { body = JSON.parse(text); } catch { /* keep text */ } }
+        if (/json/.test(res.headers["content-type"] || "")) {
+          try { body = JSON.parse(text); } catch {
+            if (res.statusCode < 300) return reject(new ToolError(`The studio's answer to ${method} ${path} is not valid JSON (${text.length} characters). Check studio_status, then try again.`));
+          }
+        }
         if (res.statusCode >= 200 && res.statusCode < 300) return resolve(body);
         const why = (body && typeof body === "object" && body.error) || String(text || "").trim().slice(0, 500) || `HTTP ${res.statusCode}`;
         if (res.statusCode === 401) return reject(new ToolError(`The studio at ${BASE} asks for its API token (${why}). Set STUDIO_API_TOKEN in this MCP server's env, or in the studio's .env.`));
@@ -150,6 +155,8 @@ function reply(lead, data) {
   const structured = Array.isArray(data) ? { items: data } : data && typeof data === "object" ? data : undefined;
   return { text, structured };
 }
+/** A text that already says everything in the data: the data goes along as structuredContent only, not a second time. */
+const lean = (text, structured) => ({ text, structured });
 /* Keys that would hold a credential. Booleans (e.g. a field descriptor's "secret": true) are kept. */
 const SECRET_KEY = /(token|secret|password|passwd|cookie|credential|bearer|api[_-]?key|private[_-]?key|refresh|session)/i;
 function scrub(x) {
@@ -248,6 +255,12 @@ const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, o
 const RO_WEB = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
 const LOCAL_WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const noArgs = { type: "object", properties: {}, additionalProperties: false };
+/* Output shapes of the everyday tools: the fields a script or an agent can count on. Other fields may be there too. */
+const S = { type: "string" }, N = { type: ["number", "null"] }, B = { type: "boolean" }, SN = { type: ["string", "null"] }, O = { type: "object" }, L = { type: "array" };
+const shape = (properties, required = []) => ({ type: "object", properties, ...(required.length ? { required } : {}) });
+const listOf = (properties, required) => shape({ items: { type: "array", items: shape(properties, required) } }, ["items"]);
+const JOB = { status: S, kind: S, pct: N, label: S, eta: N };
+const JOB_OR_NONE = { type: ["object", "null"], properties: JOB };
 
 const TOOLS = [
   {
@@ -255,6 +268,7 @@ const TOOLS = [
     title: "Studio status",
     description: "Check that Lazycow Studio is running and healthy: version, which project is open, whether this computer can render (with a fix for each problem), and what the render queue is doing. Call this first if anything else fails.",
     inputSchema: noArgs,
+    outputSchema: shape({ version: S, verdict: S, stale: B, queue: shape({ running: SN, queued: N }), checks: { type: "array", items: shape({ id: S, level: S, label: S, found: S, fix: S }) }, workspace: SN }, ["version", "queue"]),
     annotations: { title: "Studio status", ...RO },
     async run() {
       const [health, about, config] = await Promise.all([studio("GET", "/api/health"), studio("GET", "/api/about"), studio("GET", "/api/config").catch(() => ({}))]);
@@ -281,6 +295,7 @@ const TOOLS = [
       },
       additionalProperties: false,
     },
+    outputSchema: listOf({ slug: S, title: SN, theme: SN, status: S, rendered: B, seconds: N, clips: N, fresh: N, updated: SN, job: JOB_OR_NONE }, ["slug", "status"]),
     annotations: { title: "List reels", ...RO },
     async run(a) {
       const o = await studio("GET", "/api/overview");
@@ -331,6 +346,7 @@ const TOOLS = [
       required: ["slug"],
       additionalProperties: false,
     },
+    outputSchema: shape({ overview: { type: ["object", "null"] }, review: { type: ["object", "null"], properties: { status: S, notes: SN } }, job: JOB_OR_NONE, manifest: { type: ["object", "null"] } }, ["job"]),
     annotations: { title: "Reel details", ...RO },
     async run(a) {
       const slug = bare(a.slug);
@@ -390,6 +406,7 @@ const TOOLS = [
       type: "object",
       properties: {
         themes: { type: "array", items: { type: "string" }, description: "Theme keys from list_themes. Leave out for every theme." },
+        render: { type: "boolean", default: true, description: "false: plan only, nothing is rendered. Look at it with reel_storyboard, exchange a picture with swap_shot, then render_reel." },
         since: { type: "string", pattern: DATE, description: "Use footage shot on or after this date (YYYY-MM-DD). Default: the last 60 days." },
         faces: { type: "boolean", default: false, description: "Allow clips with faces (they then need consent or Blur faces before approval)." },
         cut: { type: "string", enum: ["short", "long", "walk", "take", "auto"], default: "short", description: "auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take: two held shots of about 12 s, one line (20-30 s), the closest to a camera time-lapse; long = a 40-60 s explainer for LinkedIn and Facebook; walk = a 25-40 s site walk: five long, calm shots (5-9 s each) like a camera time-lapse, for Shorts, Reels and TikTok." },
@@ -407,15 +424,16 @@ const TOOLS = [
       },
       additionalProperties: false,
     },
+    outputSchema: listOf({ slug: S, theme: S }, ["slug"]),
     annotations: { title: "Make reels (autopilot)", ...LOCAL_WRITE },
     async run(a) {
       const preset = REEL_RECIPES.includes(a.recipe) || a.recipe === "none" ? { preset: { recipe: a.recipe, mode: "asked" } } : {};
       const shape = { ...(a.mood ? { mood: a.mood } : {}), ...(a.arc ? { arc: a.arc } : {}), ...(a.treatments === false ? { treatments: false } : {}) };
       const kind = { format: preset.preset ? undefined : a.format || "auto", sound: a.sound || "auto", text: a.text || "auto" };
-      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, ...preset, ...shape, ...kind }, { timeoutMs: 600_000 });
+      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, render: a.render !== false, ...preset, ...shape, ...kind }, { timeoutMs: 600_000 });
       const made = r.made || [];
-      if (!made.length) return reply("No reels were made: no theme matched, or there was no usable footage in that window. Try list_themes, or an earlier since date.");
-      return reply(`Queued ${made.length} reel${made.length === 1 ? "" : "s"} to render: ${made.map((m) => `${m.slug}${m.premise ? ` (${m.premise})` : ""}`).join(", ")}. Check progress with job_status.`, made);
+      if (!made.length) return reply("No reels were made: no theme matched, or there was no usable footage in that window. Try list_themes, or an earlier since date.", []);
+      return reply(`${a.render === false ? "Planned" : "Queued"} ${made.length} reel${made.length === 1 ? "" : "s"}${a.render === false ? "" : " to render"}: ${made.map((m) => `${m.slug}${m.premise ? ` (${m.premise})` : ""}`).join(", ")}. ${a.render === false ? "Nothing is rendered yet: look at each with reel_storyboard, then render_reel." : "Check progress with job_status."}`, made);
     },
   },
   {
@@ -429,14 +447,85 @@ const TOOLS = [
         slug: { type: "string", pattern: SLUG, description: "A new name: lowercase letters, digits and dashes, e.g. \"fire-1108\"." },
         faces: { type: "boolean", default: false, description: "Allow clips with faces." },
         since: { type: "string", pattern: DATE, description: "Use footage shot on or after this date (YYYY-MM-DD)." },
+        render: { type: "boolean", default: true, description: "false: plan only, nothing is rendered. Look at it with reel_storyboard, exchange a picture with swap_shot, then render_reel." },
       },
       required: ["theme", "slug"],
       additionalProperties: false,
     },
     annotations: { title: "Make one reel", ...LOCAL_WRITE },
     async run(a) {
-      const r = await studio("POST", "/api/assemble", { theme: a.theme, slug: a.slug, faces: !!a.faces, since: a.since || null }, { timeoutMs: 600_000 });
+      const r = await studio("POST", "/api/assemble", { theme: a.theme, slug: a.slug, faces: !!a.faces, since: a.since || null, ...(a.render === false ? { render: false } : {}) }, { timeoutMs: 600_000 });
+      if (a.render === false) return reply(`Planned ${a.slug}; nothing is rendered yet. Look at it with reel_storyboard, then render_reel.`, { slug: a.slug, theme: a.theme, clips: r.project?.shots?.length, job: null });
       return reply(`Made ${a.slug} and queued it to render (${r.job?.status || "queued"}). Check progress with job_status slug=${a.slug}.`, { slug: a.slug, theme: a.theme, clips: r.project?.shots?.length, job: r.job });
+    },
+  },
+  {
+    name: "reel_storyboard",
+    title: "Storyboard: the words beside the pictures",
+    description: "Which line is read over which picture in one reel, before or after it renders: each shot's time, what the library sees in it and the lines over it, with what the AI review said when it watched this render. With shot: the clips that would suit the line over that shot best (swap_shot takes one). The match number only orders that list: look at the pictures, or ask the person, before choosing.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG, description: "The reel's slug." },
+        shot: { type: "integer", minimum: 1, maximum: 60, description: "Offer other pictures for this shot." },
+        words: { type: "string", maxLength: 200, description: "With shot: what the picture should show, in English. Leave out to search with the line over the shot." },
+        limit: { type: "integer", minimum: 1, maximum: 12, default: 3, description: "With shot: how many to offer." },
+      },
+      required: ["slug"],
+      additionalProperties: false,
+    },
+    outputSchema: shape({ slug: S, locked: B, shots: { type: "array", items: shape({ shot: { type: "integer" }, file: S, at: N, sec: N, shows: S, lines: L, wrong: SN, missing: B }, ["shot", "file"]) },
+      shot: { type: "integer" }, for: S, others: { type: "array", items: shape({ id: { type: "integer" }, file: S, shows: S, match: N, usedIn: N }, ["id", "file"]) } }, ["slug"]),
+    annotations: { title: "Storyboard", ...RO },
+    async run(a) {
+      const slug = bare(a.slug);
+      if (a.shot) {
+        const q = new URLSearchParams({ slug, shot: String(a.shot), limit: String(a.limit || 3) });
+        if (a.words) q.set("words", a.words);
+        const r = await studio("GET", `/api/storyboard/others?${q}`);
+        const rows = (r.others || []).map((o) => `- ${o.id}: ${o.file}, ${o.shows || "nothing named"}${o.usedIn ? `, in ${o.usedIn} reel${o.usedIn === 1 ? "" : "s"} already` : ""} (match ${o.match})`);
+        return reply(rows.length ? `For shot ${a.shot} of ${slug}, "${r.for}" (the picture now matches ${r.now ?? "unknown"}):\n${rows.join("\n")}` : `No other clip suits shot ${a.shot} of ${slug}.`, r);
+      }
+      const r = await studio("GET", `/api/storyboard?slug=${encodeURIComponent(slug)}`);
+      const rows = (r.shots || []).map((x) => `${x.shot}. ${x.at}-${Math.round((x.at + x.sec) * 100) / 100} s, ${x.file}: ${x.shows || "nothing named"} | ${(x.lines || []).map((l) => `"${l.en || l.ja}"`).join(" / ") || "no words"}${x.wrong ? ` | the AI review saw something else here: ${x.wrong}` : ""}`);
+      return reply(`${slug}, ${rows.length} shots${r.locked ? " (approved, booked or out: its pictures stay)" : ""}:\n${rows.join("\n")}`, r);
+    },
+  },
+  {
+    name: "swap_shot",
+    title: "Storyboard: exchange one picture",
+    description: "Put another clip in one shot of a reel that is not approved yet, then render it again (minutes; job_status with the slug). Only a clip reel_storyboard offers for that shot. The words, the lengths and the music stay, and a person still approves the reel. An approved, booked or posted reel is refused: recut_reels makes a new cut beside it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG, description: "The reel's slug." },
+        shot: { type: "integer", minimum: 1, maximum: 60, description: "Which shot (reel_storyboard numbers them)." },
+        id: { type: "integer", minimum: 1, description: "The clip, from reel_storyboard with the same shot and words." },
+        words: { type: "string", maxLength: 200, description: "The words the clip was found with, when you gave any." },
+        render: { type: "boolean", default: true, description: "false: save the plan only, to exchange more pictures first; render_reel then makes it." },
+      },
+      required: ["slug", "shot", "id"],
+      additionalProperties: false,
+    },
+    outputSchema: shape({ slug: S, shot: { type: "integer" }, from: S, to: S, job: JOB_OR_NONE }, ["slug", "to"]),
+    annotations: { title: "Exchange one picture", ...LOCAL_WRITE },
+    async run(a) {
+      const slug = bare(a.slug);
+      const r = await studio("POST", "/api/storyboard/swap", { slug, shot: a.shot, id: a.id, ...(a.words ? { words: a.words } : {}), ...(a.render === false ? { render: false } : {}) });
+      return reply(`Shot ${r.shot} of ${slug} now shows ${r.to} instead of ${r.from}. ${r.job ? `Rendering again: ${jobLine(r.job)}.` : "Not rendered yet: render_reel makes it."}`, { ...r, job: slimJob(r.job) });
+    },
+  },
+  {
+    name: "render_reel",
+    title: "Render a planned reel",
+    description: "Render a reel's plan as it is: one made with render: false, or changed with swap_shot. Takes minutes; follow it with job_status. A person still approves the reel. An approved, booked or posted reel is refused.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", pattern: SLUG, description: "The reel's slug." } }, required: ["slug"], additionalProperties: false },
+    outputSchema: shape({ slug: S, ...JOB }, ["slug", "status"]),
+    annotations: { title: "Render a planned reel", ...LOCAL_WRITE },
+    async run(a) {
+      const slug = bare(a.slug);
+      const job = await studio("POST", "/api/render", { slug });
+      return reply(`${slug}: ${jobLine(job)}. Check progress with job_status slug=${slug}.`, { slug, ...slimJob(job) });
     },
   },
   {
@@ -481,6 +570,68 @@ const TOOLS = [
       return reply(`Kit ${kit.name} (${kit.app?.name || "app"}${kit.release?.version ? ` ${kit.release.version}` : ""}: ${(kit.screens || []).length} screens, ${(kit.recordings || []).length} recordings) is in. ` +
         `Queued ${r.id}: ${r.plan?.seconds ?? "?"} s, ${r.plan?.scenes ?? "?"} scenes, ${jobLine(r.job)}.${enc} Follow it with job_status slug=${r.id}; its result holds the measured bit rates.${warn.length ? ` Notes: ${warn.join(" ")}` : ""}`,
         { id: r.id, kit: kit.name, preset: a.preset, job: slimJob(r.job), plan: r.plan, encoding: s || null, warnings: warn });
+    },
+  },
+  {
+    name: "trip_films",
+    title: "Trip films: the plan, and what the footage can become",
+    description: "The project's long videos for YouTube (3 to 15 minutes each, cut from a trip's footage): the films planned, what is built, its length and quality check, and any job. With ideas: true also what the footage can become (days, places, a series or single films), read from this computer for free; the first time takes a minute or two.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ideas: { type: "boolean", default: false, description: "Also work out what the footage can become." },
+        minutes: { type: "number", minimum: 5, maximum: 15, description: "With ideas: the length of each episode of a series." },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: shape({ plan: { type: ["object", "null"] }, films: { type: "array", items: shape({ n: { type: "integer" }, title: S, estSec: N, built: { type: ["object", "null"] } }, ["n", "title"]) }, ideas: { type: "array", items: O } }, ["plan", "films"]),
+    annotations: { title: "Trip films", ...RO },
+    async run(a) {
+      const v = await studio("GET", "/api/vlogs");
+      const films = (v.parts || []).map((p) => ({ n: p.n, title: p.title, days: p.days, estSec: p.estSec, chapters: (p.chapters || []).length, built: p.built ? { seconds: p.built.seconds, qaOk: p.built.qaOk, made: p.built.made } : null,
+        uploaded: !!p.uploaded, job: p.job ? { status: p.job.status, label: p.job.label } : null }));
+      const s = a.ideas ? await studio("GET", `/api/vlogs/suggest${a.minutes ? `?target=${a.minutes}` : ""}`, undefined, { timeoutMs: 310_000 }) : null;
+      const SAYS = { series: "a series in story order", highlights: "one film of the highlights", even: "films split evenly by day", looks: "a showreel, each film in its own look", more: "more looks for the films there are", fresh: "films from footage no film shows yet" };
+      const ideas = (s?.options || []).map((o) => ({ id: o.id, what: SAYS[o.id] || o.id, films: (o.groups || []).length, minutes: o.minutes, titles: o.titles, usd: o.usd, buildMin: o.buildMin, best: o.id === s.best }));
+      const lines = films.map((f) => `- ${f.n}. ${f.title}: ${f.built ? `built, ${Math.round(f.built.seconds / 60)} min${f.built.qaOk ? "" : ", its quality check found something"}` : `planned, about ${Math.round((f.estSec || 0) / 60)} min`}${f.uploaded ? ", on YouTube" : ""}${f.job ? ` (${f.job.status}: ${f.job.label || ""})` : ""}`);
+      const lead = [films.length ? `${films.length} film${films.length === 1 ? "" : "s"} planned:` : "No trip films are planned yet.", ...lines,
+        v.planning ? `Planning now: ${jobLine(v.planning)}.` : "", v.planError ? `The last plan failed: ${v.planError}` : "",
+        s ? `The footage: ${s.videos ?? "?"} videos (${Math.round(s.videoMin || 0)} min) and ${s.photos ?? "?"} photos over ${(s.have || []).length} days. It can become: ${ideas.map((i) => `${i.what} (${i.films} film${i.films === 1 ? "" : "s"}${i.minutes ? `, ${i.minutes} min` : ""}${i.usd ? `, about $${i.usd}` : ""})`).join("; ") || "nothing yet"}.` : ""].filter(Boolean).join("\n");
+      return reply(lead, { plan: v.plan || null, films, ...(s ? { ideas } : {}) });
+    },
+  },
+  {
+    name: "make_trip_films",
+    title: "Trip films: plan or build them",
+    description: "Plan long videos from a trip's footage and build them, as a background job (job_status slug \"vlog-plan\", then \"vlog-<n>\"; a film takes long to render). Costs money inside the studio's AI limits: about $0.01 a film for chapter names, and about $0.60 a film for music when it is built. A new plan replaces the one there is, so with one it needs replace: true. Nothing is uploaded: a person watches the film and puts it on YouTube in the studio.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        films: { type: "integer", minimum: 1, maximum: 8, description: "How many films to split the trip into. Leave out for a series: even episodes in story order, as many as the footage holds." },
+        minutes: { type: "number", minimum: 3, maximum: 15, default: 10, description: "Minutes per film (a series: 5 to 15)." },
+        name: { type: "string", maxLength: 60, description: "The trip's name, for the titles." },
+        style: { type: "string", enum: ["documentary", "cinematic", "energetic", "journal", "retro"], description: "The look (with films; a series is a documentary)." },
+        build: { type: "boolean", default: false, description: "Also build every film once planned. false: look at the plan first (trip_films)." },
+        replace: { type: "boolean", default: false, description: "Replace the plan there is. Its films are built over when the new ones are built." },
+        build_film: { type: "integer", minimum: 1, maximum: 40, description: "Instead of planning: build this film of the plan there is." },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: shape({ job: S, ...JOB }, ["job", "status"]),
+    annotations: { title: "Make trip films", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    async run(a) {
+      const had = (await studio("GET", "/api/vlogs")).parts || [];
+      if (a.build_film) {
+        const film = had.find((p) => p.n === a.build_film);
+        if (!film) throw new ToolError(had.length ? `The plan has no film ${a.build_film}; trip_films lists them.` : "No trip films are planned yet: leave build_film out to plan them.");
+        const job = await studio("POST", "/api/vlogs/build", { n: a.build_film });
+        return reply(`Building film ${film.n} (${film.title}): ${jobLine(job)}. Follow it with job_status slug=vlog-${film.n}.`, { job: `vlog-${film.n}`, ...slimJob(job) });
+      }
+      if (had.length && !a.replace) throw new ToolError(`There is a plan already (${had.length} film${had.length === 1 ? "" : "s"}, ${had.filter((p) => p.built).length} built). Build one with build_film, or ask the person, then call again with replace: true for a new plan.`);
+      if (!a.films && a.minutes !== undefined && a.minutes < 5) throw new ToolError("An episode of a series is 5 to 15 minutes; say how many films you want for shorter ones.");
+      const body = a.films ? { parts: a.films, minutes: a.minutes ?? 10, ...(a.style ? { style: a.style } : {}) } : { series: true, ...(a.minutes ? { target: a.minutes } : {}) };
+      const job = await studio("POST", "/api/vlogs/plan", { ...body, ...(a.name ? { name: a.name } : {}), build: a.build === true });
+      return reply(`Planning ${a.films ? `${a.films} film${a.films === 1 ? "" : "s"}` : "a series"}${a.build ? " and then building every one" : ""}: ${jobLine(job)}. Follow it with job_status slug=vlog-plan; trip_films then shows the films.`, { job: "vlog-plan", ...slimJob(job) });
     },
   },
   {
@@ -617,11 +768,12 @@ const TOOLS = [
       properties: { slug: { type: "string", pattern: SLUG, description: "Job key; leave out to list active renders." } },
       additionalProperties: false,
     },
+    outputSchema: shape({ slug: S, ...JOB, items: { type: "array", items: shape({ slug: S, ...JOB }, ["slug"]) } }),
     annotations: { title: "Job status", ...RO },
     async run(a) {
       if (a.slug) {
         const job = await studio("GET", `/api/job?slug=${encodeURIComponent(a.slug)}`);
-        if (!job || job.status === "none") return reply(`No job for ${a.slug} since the studio last started. Finished jobs are in read_log.`);
+        if (!job || job.status === "none") return reply(`No job for ${a.slug} since the studio last started. Finished jobs are in read_log.`, { slug: a.slug, status: "none" });
         const done = job.status === "done" && job.result?.file ? ` File: ${job.result.file} (${job.result.width}x${job.result.height}, ${job.result.seconds} s; in the studio: ${job.result.url}).` : "";
         return reply(`${a.slug}: ${jobLine(job)}.${done}`, job);
       }
@@ -661,6 +813,7 @@ const TOOLS = [
       },
       additionalProperties: false,
     },
+    outputSchema: listOf({ id: { type: "integer" }, slug: S, network: S, status: S, at: SN, url: SN, note: SN }, ["id", "slug", "network", "status"]),
     annotations: { title: "List posts", ...RO },
     async run(a) {
       let rows = await studio("GET", "/api/posts");
@@ -724,6 +877,7 @@ const TOOLS = [
       required: ["slug", "network", "at"],
       additionalProperties: false,
     },
+    outputSchema: shape({ id: { type: "integer" } }, ["id"]),
     annotations: { title: "Plan a post", ...LOCAL_WRITE },
     async run(a) {
       const slug = bare(a.slug);
@@ -758,6 +912,7 @@ const TOOLS = [
     title: "List accounts",
     description: "Which networks are switched on for this project and under which account name, which networks the studio can post to by itself and whether each is connected, and the YouTube connection. Never returns passwords, tokens or keys.",
     inputSchema: noArgs,
+    outputSchema: shape({ networks: { type: ["array", "object"], items: shape({ id: S, name: S, on: B, account: SN }) }, direct: O, youtube: O }, ["networks", "direct", "youtube"]),
     annotations: { title: "List accounts", ...RO },
     async run() {
       const [conn, chans, yt] = await Promise.allSettled([studio("GET", "/api/connections"), studio("GET", "/api/channels"), studio("GET", "/api/youtube")]);
@@ -805,6 +960,7 @@ const TOOLS = [
       required: ["slug", "network"],
       additionalProperties: false,
     },
+    outputSchema: shape({ job: S, ...JOB }, ["job", "status"]),
     annotations: { title: "Publish a reel", readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     async run(a) {
       const slug = bare(a.slug);
@@ -815,7 +971,7 @@ const TOOLS = [
       }
       if (a.network === "youtube" || a.network === "youtube-shorts") {
         const job = await studio("POST", "/api/youtube/upload", { slug, at: a.at || undefined, privacy: a.privacy || "private" });
-        return reply(`YouTube upload of ${slug} started${a.at ? `, scheduled for ${a.at}` : ""} (${a.privacy || "private"}): ${jobLine(job)}. Follow it with job_status slug=${slug}.`, slimJob(job));
+        return reply(`YouTube upload of ${slug} started${a.at ? `, scheduled for ${a.at}` : ""} (${a.privacy || "private"}): ${jobLine(job)}. Follow it with job_status slug=${slug}.`, { job: slug, ...slimJob(job) });
       }
       if (a.privacy) throw new ToolError("privacy applies to YouTube only; leave it out for other networks.");
       const job = await studio("POST", "/api/publish", { slug, network: a.network, at: a.at || undefined, id: Number.isInteger(a.post_id) ? a.post_id : undefined });
@@ -1098,6 +1254,7 @@ const TOOLS = [
       properties: { network: { type: "string", pattern: NETWORK, description: "One network (youtube, tiktok, facebook, bluesky, x, ...). Leave out for all networks pooled." } },
       additionalProperties: false,
     },
+    outputSchema: shape({ ready: B, measured: N, needed: N, worked: L, didnt: L }),
     annotations: { title: "Performance: what worked", ...RO },
     async run(a) {
       const s = await studio("GET", `/api/perf/summary${a.network ? `?network=${encodeURIComponent(a.network)}` : ""}`);
@@ -1155,6 +1312,7 @@ const TOOLS = [
       },
       additionalProperties: false,
     },
+    outputSchema: shape({ ready: B, measured: N, needed: N, suggestions: { type: "array", items: shape({ mode: S, look: S, recipe: S, style: S, hour: {} }) } }),
     annotations: { title: "Performance: what to try next", ...RO },
     async run(a) {
       const q = new URLSearchParams();
@@ -1236,6 +1394,7 @@ const TOOLS = [
       required: ["texts"],
       additionalProperties: false,
     },
+    outputSchema: shape({ level: S, count: N, items: { type: "array", items: shape({ tells: { type: "array", items: shape({ found: S, group: S, fix: S }) } }, ["tells"]) } }),
     annotations: { title: "Words: does it read as machine-written?", ...RO },
     async run(a) {
       const v = await studio("POST", "/api/words/check", { texts: a.texts });
@@ -1505,19 +1664,102 @@ const TOOLS = [
 /* ---------- the short list, and the way to the rest ---------- */
 const CORE = new Set(["studio_status", "list_reels", "reel_details", "make_reels", "job_status", "list_posts", "plan_post", "publish_reel",
   "list_accounts", "perf_summary", "perf_suggest", "check_words"]);
+/* What people ask for, in words the tools' own texts do not use, and in Japanese (the studio's two languages). Only
+   find_tools reads it: these never go into a tool list, so they cost an agent nothing. */
+const ASKED_AS = {
+  studio_status: "health running computer ready version | 状態 動いて 起動 確認 調子",
+  list_reels: "videos drafts approved waiting review | リール一覧 動画一覧 下書き 承認待ち リールを見",
+  pick_diverse_reels: "choose which next different variety | 選ぶ 選んで 似ていない 重複",
+  reel_details: "shots music info one reel | リールの詳細 詳しく 中身",
+  list_themes: "genre topic subject | テーマ一覧 テーマ 題材",
+  add_theme_preset: "new theme genre | テーマを追加 新しいテーマ",
+  make_reels: "create generate new video automatic | リールを作 動画を作 新しいリール 自動で作 生成",
+  make_reel: "create one video | リールを1本 一本だけ作",
+  reel_storyboard: "words captions match pictures frames alternatives which line shot other clip before rendering mismatch | 絵コンテ 文字と映像 字幕と映像 場面ごと 別の映像 映像が合",
+  swap_shot: "replace exchange picture clip footage shot another different | 映像を差し替 クリップを差し替 別のクリップに 映像を入れ替",
+  render_reel: "start build export plan | レンダリングして 書き出 レンダリングを始",
+  remix_reel: "audio volume mix music change louder quieter song | 音を直 音量 音だけ 曲を変 音楽を変 bgm",
+  make_product_video: "app store preview play promo demo release screenshots | アプリ紹介 製品動画 商品動画 プロモーション動画",
+  trip_films: "vlog long video youtube travel episodes | 旅行動画 長い動画 旅の動画 vlog 一覧",
+  make_trip_films: "vlog long video youtube travel episodes series create | 旅行動画を作 長い動画を作 旅の動画を作 vlogを作",
+  make_photo_posts: "carousel image slideshow story stories poll quiz pictures instagram | 写真 カルーセル ストーリーズ 画像 投票 クイズ",
+  reel_versions: "compare candidates better cut | バージョン 別版 比べ 候補",
+  recut_reels: "re-edit reedit edit again redo improve fix wrong picture pictures approved booked automatic | 再編集 編集し直 作り直 編集 直して カットを変 映像を変",
+  keep_live_version: "discard candidate reject new cut | 今の版のまま 新しい版を捨て 候補を捨て",
+  job_status: "progress render done finished how long | 進み 進捗 終わった レンダリング状況 あと何分",
+  cancel_job: "abort stop rendering | レンダリングを止 中止 キャンセル 作成を止",
+  list_posts: "schedule calendar booked upcoming when | 投稿一覧 予約一覧 投稿予定 カレンダー 予定",
+  stop_bookings: "cancel unschedule pause posting delete bookings posts | 予約を止 投稿を止 予約を取り消 予約をキャンセル 投稿を停止",
+  plan_post: "remind book calendar | 投稿を計画 予定に入れ リマインダー",
+  move_post: "reschedule change time postpone date later earlier | 日時を変 予約を変 時間を変 日程を変 延期 ずらし 移動",
+  list_accounts: "networks connected social | アカウント 連携 接続先",
+  check_connections: "sign in login expired token broken test permission | ログイン サインイン 接続を確認 期限切れ 権限",
+  publish_reel: "upload post now share send | 公開 投稿して アップロード 今すぐ投稿",
+  schedule_reel: "tiktok google maps book | tiktok 予約投稿 予約する ティックトック",
+  list_projects: "brands workspaces | プロジェクト一覧 ブランド",
+  switch_project: "change brand workspace open another | プロジェクトを切り替 プロジェクトを変 ブランドを変",
+  read_log: "errors history failed what happened activity | ログ 履歴 エラー 失敗",
+  research_ideas: "trend trending topic inspiration web | アイデア トレンド 流行 ネタ 調べ",
+  research_site_check: "prices facts website correct outdated | サイトの内容 料金が合って 事実確認",
+  research_page: "competitor url read website | ページを読 競合 url",
+  research_events: "festival nearby local what is on | イベント 近く 祭り 催し",
+  research_links: "dead broken url 404 | リンク切れ リンクを確認",
+  ai_estimate: "cost price how much money budget | 見積 費用 いくら 料金 値段",
+  ai_review: "critique feedback score quality watch judge | レビュー 評価 採点 感想 良し悪し",
+  ai_run: "enhance upscale sharpen slow motion voice narration foley | 高画質 鮮明 ナレーション スローモーション 読み上げ",
+  perf_summary: "analytics statistics what worked best results | 成績 分析 結果 何が効いた うまくいった",
+  perf_predictions: "forecast accuracy | 予測",
+  perf_insights: "analytics takeaways numbers | 数字から 傾向 気づき",
+  perf_suggest: "recommend next ideas try | 次に何 おすすめ 提案",
+  perf_posts: "views likes statistics numbers every post | 再生数 いいね 数字 投稿ごとの成績",
+  perf_reel: "views one reel how did | このリールの成績 リールの再生数",
+  youtube_channel: "subscribers views channel uploads | 登録者 チャンネル youtubeの動画",
+  list_comments: "replies reviews audience say messages | コメント 口コミ 返信 レビューを読",
+  check_words: "ai slop copy caption text natural proofread | 文章を確認 ai っぽい 不自然 言い回し 文を直",
+  word_bank: "headlines lines approved vocabulary | ことば 言葉の在庫 見出し 台詞",
+  suggest_lines: "write caption captions subtitles copywriting headline new text | 文を考え キャッチコピー 新しい言葉 セリフを提案 字幕 字幕を直 字幕を変 言葉を変",
+  check_plan: "before render quality caption reading speed | 構成を確認 レンダリング前 下見",
+  best_times: "hour day when to post schedule | 何時 いつ投稿 時間帯 曜日",
+  visits_by_reel: "traffic website clicks bookings came | サイト訪問 アクセス 流入",
+  youtube_metadata: "title description tags seo hashtag | タイトル 説明文 タグ ハッシュタグ",
+  footage_map: "library clips what to film next missing | 素材 撮影 何を撮 映像の地図",
+  moments: "index progress clips | 素材の読み込み 場面",
+  index_moments: "scan analyse clips again | 素材を読み込 素材を解析",
+  closer_look: "vision model ollama signs settings | 画像認識 看板",
+  closer_look_run: "vision scan now | 画像認識を実行",
+  render_engine: "remotion hyperframes template | エンジン テンプレート",
+  website_snippets: "embed html schema json-ld seo | 埋め込み 構造化データ サイトに載せ",
+  website_searches: "seo google keywords queries search console | 検索 キーワード 検索語",
+  gbp_performance: "google maps business profile calls directions views | グーグルマップ マップの成績 googleマップ ビジネスプロフィール",
+  gbp_applied: "google api access application | googleの申請 api申請",
+  back_up: "save export restore copy safe | バックアップ 保存 控え",
+  short_link_clicks: "url shortener counts | 短縮url リンクのクリック クリック数",
+  mentions: "people talk about us brand bluesky youtube | 話題 誰かが 言及 評判",
+};
 // These change no file but spend: an AI call, or credits of the web search service. They run as writes, so an app that lets
 // reading tools through without asking still asks here (test/mcp-every-tool.test.mjs makes a new web tool choose).
 const SPENDS = new Set(["ai_review", "mentions", "research_ideas", "research_site_check", "research_page", "research_events", "research_links"]);
+/** Every tool that can cost money, the ones above and the ones that also make something. find_tools marks each. */
+const COSTS = new Set([...SPENDS, "ai_run", "suggest_lines", "make_trip_films"]);
 const readsOnly = (t) => t.annotations.readOnlyHint === true && !SPENDS.has(t.name);
 const runnerOf = (t) => (readsOnly(t) ? "use_read_tool" : "use_write_tool");
-/** The tools that match a few words, best first: a word in the name counts most, then the title, then the description,
- *  and a word few tools use ("move") counts more than one half of them do ("booking"). */
+const FILLER = new Set("the and for with from that this these those what which how does can could would should want need please help some any into out our your their his her its was were are has have had get make made use using do to of in on at is it my me we you an or as by be".split(" "));
+/** The tools that match a few words, best first: a word in the name counts most, then the ways people ask (ASKED_AS),
+ *  the title and the description, and a word few tools use ("move") counts more than one half of them do ("booking").
+ *  Japanese has no spaces, so there the ways people ask are looked for inside the query. A tool's own name finds it. */
 function findTools(query) {
-  const words = [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => w.replace(/(?<=..)s$/, "")))];
-  const at = new Map(TOOLS.map((t) => [t, [t.name, t.title.toLowerCase(), t.description.toLowerCase()]]));
+  const q = String(query || "").normalize("NFKC").toLowerCase().trim();
+  const exact = TOOLS.filter((t) => t.name === q);
+  if (exact.length) return exact;
+  const all = [...new Set(q.split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => w.replace(/(?<=..)s$/, "")))];
+  const words = all.some((w) => !FILLER.has(w)) ? all.filter((w) => !FILLER.has(w)) : all;
+  const asked = new Map(TOOLS.map((t) => [t, (ASKED_AS[t.name] || "").split("|").map((x) => x.trim())]));
+  const at = new Map(TOOLS.map((t) => [t, [t.name, asked.get(t)[0], t.title.toLowerCase(), t.description.toLowerCase()]]));
+  const tight = q.replace(/\s+/g, "");
+  const inJapanese = (t) => (asked.get(t)[1] || "").split(/\s+/).reduce((n, term) => n + (/[^\x00-\x7f]/.test(term) && tight.includes(term) ? 2 * term.length : 0), 0);
   const starts = (text, w) => new RegExp(`(^|[^a-z0-9])${w}`).test(text);
   const worth = Object.fromEntries(words.map((w) => [w, Math.log(1 + TOOLS.length / (1 + TOOLS.filter((t) => at.get(t).some((x) => starts(x, w))).length))]));
-  const score = (t) => words.reduce((n, w) => n + worth[w] * [5, 3, 1].reduce((m, by, i) => m + (starts(at.get(t)[i], w) ? by : 0), 0), 0);
+  const score = (t) => words.reduce((n, w) => n + worth[w] * [5, 4, 3, 1].reduce((m, by, i) => m + (starts(at.get(t)[i], w) ? by : 0), 0), 0) + inJapanese(t);
   return TOOLS.map((t) => ({ t, n: score(t) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.t);
 }
 const runnerSchema = { type: "object", properties: {
@@ -1539,15 +1781,22 @@ const MORE = [
   {
     name: "find_tools",
     title: "Find another studio tool",
-    description: "The studio has more tools than the ones listed: research on the web, AI steps and their prices, better cuts of a reel (versions), photo posts and Stories, product videos, moving or stopping bookings, comments, posting times, website, projects, the log. Say what you want to do in a few English words (\"move booking\", \"photo posts\") and get the best matches with their arguments and which runner to use. Without a query: every tool, one line each.",
-    inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 200 } }, additionalProperties: false },
+    description: "The studio has more tools than the ones listed: research on the web, AI steps and their prices, better cuts of a reel (versions), trip films, photo posts and Stories, product videos, moving or stopping bookings, comments, posting times, website, projects, the log. Say what you want to do in a few words, in English or Japanese (\"move booking\", \"予約をずらしたい\"), or give a tool's exact name; the answer has the best match with its arguments, and the names of others that may fit. Then run it with use_read_tool or use_write_tool, as it says. Without a query: the name of every tool.",
+    inputSchema: { type: "object", properties: {
+      query: { type: "string", maxLength: 200 },
+      detail: { type: "string", enum: ["best", "full"], default: "best", description: "full: the arguments of every match, not only of the best one (a longer answer)." },
+    }, additionalProperties: false },
+    outputSchema: shape({ tools: { type: "array", items: shape({ name: S, title: S, run_with: S, costs_money: B, inputSchema: O, returns: O }, ["name", "title", "run_with"]) } }, ["tools"]),
     annotations: { title: "Find a tool", ...RO },
     async run(a) {
       const hits = findTools(a.query).slice(0, 6);
-      const line = (t) => `- ${t.name} (${runnerOf(t)}): ${t.title}`;
-      if (!hits.length) return reply([a.query ? `Nothing matches "${a.query}". Every tool:` : "Every tool:", ...TOOLS.map(line)].join("\n"), { tools: TOOLS.map((t) => ({ name: t.name, title: t.title, run_with: runnerOf(t) })) });
-      return reply(hits.map((t) => `${line(t)}\n  ${t.description}\n  arguments: ${JSON.stringify(t.inputSchema)}`).join("\n"),
-        { tools: hits.map((t) => ({ name: t.name, title: t.title, run_with: runnerOf(t), inputSchema: t.inputSchema })) });
+      const line = (t) => `- ${t.name} (${runnerOf(t)}${COSTS.has(t.name) ? ", can cost money" : ""}): ${t.title}`;
+      const short = (t) => ({ name: t.name, title: t.title, run_with: runnerOf(t), costs_money: COSTS.has(t.name) });
+      if (!hits.length) return lean([a.query ? `Nothing matches "${a.query}". Try other words, in English or Japanese. Every tool:` : "Every tool:", ...TOOLS.map(line)].join("\n"), { tools: TOOLS.map(short) });
+      const told = a.detail === "full" ? hits : hits.slice(0, 1), rest = hits.slice(told.length);
+      return lean([...told.map((t) => `${line(t)}\n  ${t.description}\n  arguments: ${JSON.stringify(t.inputSchema)}${t.outputSchema ? `\n  answers with: ${Object.keys(t.outputSchema.properties || {}).join(", ")}` : ""}`),
+        ...(rest.length ? ["These may fit too (find_tools with the exact name shows its arguments):", ...rest.map(line)] : [])].join("\n"),
+      { tools: [...told.map((t) => ({ ...short(t), inputSchema: t.inputSchema, ...(t.outputSchema ? { returns: t.outputSchema } : {}) })), ...rest.map(short)] });
     },
   },
   {

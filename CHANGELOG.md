@@ -2,6 +2,45 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.45.0 (2026-12-20)
+
+### Added
+- **Each line under its picture, in To review.** Press a shot that does not fit its words: the studio offers three other
+  clips from your footage, and **Use this** makes the reel again with one of them. Also `GET /api/storyboard`,
+  `GET /api/storyboard/others`, `POST /api/storyboard/swap`, and the MCP tools `reel_storyboard` and `swap_shot`.
+- **Plan first, render later.** `render: false` on `make_reels`, `make_reel`, `POST /api/autopilot` and `POST /api/assemble`
+  plans a reel without rendering it; `render_reel` and `POST /api/render` make it.
+- `npx lazycow update` puts a new version over the studio you have. Your reels and settings stay, and the files it replaced
+  are kept until you delete them. `--force` repairs a damaged install.
+- MCP tools for long videos from a trip: `trip_films` and `make_trip_films`.
+- **Start Lazycow** sees a new version's files in an old folder and runs the setup they need, so an update works without
+  Node too. See how to [update, repair and remove](docs/reference.md#update-repair-remove) the studio.
+- A reel whose plan has a new picture that is not rendered yet says so, and cannot be approved until it is made.
+
+### Changed
+- **`find_tools` understands what you ask for.** "Re-edit a reel" finds `recut_reels`, and it reads Japanese; before, any
+  Japanese question listed every tool. It gives the best match in full and the others by name, so an answer is 3 to 15
+  times shorter. Tools that can cost money are marked.
+- The everyday MCP tools declare the shape of their answers, and the npm package's answers are typed.
+- Pages open faster with many reels. On 438 reels the reel list takes about 1.3 s instead of 2.9 s, and the check for
+  bookings that hold an older cut takes 0.05 s instead of 3 s.
+- The npm page starts with the first steps. The moving pictures of every page come after them.
+
+### Fixed
+- **`npx lazycow install` deleted a file that stood where the studio should go.** It now refuses, and never deletes anything
+  at that place.
+- A download that could not be unpacked was deleted, and the message said to unzip it yourself. The download is kept now.
+- Installing to a folder on another drive failed on the last step.
+- `npx lazycow install --help` started an install. A mistyped option or a missing folder name now stops the command.
+- `install` said it was done when the setup in the terminal had stopped. It exits 1 now.
+- `--yes` did nothing on a Mac.
+- **On Linux the npm package did not find the studio** the setup had installed, so it missed a port or a token of your own.
+- `npx lazycow doctor` said READY with an old ffmpeg set in `STUDIO_FFMPEG`, showed 5.9 GB of memory as "6 GB" beside "too
+  little", and counted a download site that answered with an error as reachable.
+- `npx lazycow status --json` mixed a sentence into its JSON.
+- An answer cut off part way, or one that is not valid JSON, reached scripts as a bare `TypeError` or as text. It is a
+  `StudioError` now.
+
 ## 0.44.0 (2026-12-20)
 
 ### Added

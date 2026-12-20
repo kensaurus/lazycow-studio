@@ -16,7 +16,7 @@ import os from "node:os";
 import { dirname, join, parse, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Worker } from "node:worker_threads";
-import { checkCpu, checkRam, ffmpegFix, guessBuildSeconds, LIMITS, minFfmpegText, probeEncoders, REFERENCE_SECONDS, resolveTool } from "./health.mjs";
+import { checkCpu, checkRam, ffmpegFix, gbText, guessBuildSeconds, LIMITS, minFfmpegText, probeEncoders, REFERENCE_SECONDS, resolveTool, toolSource } from "./health.mjs";
 
 const GB = 1024 ** 3;
 
@@ -116,13 +116,14 @@ export function checkDisk(freeGb, where = "", need = INSTALL) {
   const label = `Free space${where ? ` on ${where}` : ""}`;
   const needs = `(needs ${need.diskGb} GB to install, ${need.rendersGb} GB for renders)`;
   if (freeGb == null) return { id: "disk", level: "note", label, found: `unknown ${needs}`, fix: "" };
-  const found = `${freeGb.toFixed(0)} GB ${needs}`;
+  const found = `${gbText(freeGb, need.diskGb + need.rendersGb)} ${needs}`;
   if (freeGb < need.diskGb) return { id: "disk", level: "blocked", label, found, fix: `Free at least ${need.diskGb} GB there, or install to a bigger drive: npx lazycow install --dir "<folder on that drive>".` };
   if (freeGb < need.diskGb + need.rendersGb) return { id: "disk", level: "slow", label, found, fix: `It installs, with room for only a few reels. Free up space, or put the studio's data on a bigger drive later (STUDIO_DATA).` };
   return { id: "disk", level: "ok", label, found, fix: "" };
 }
 
-/** Which hosts answered. A host needed by the install that does not answer BLOCKS; a later one only warns. Pure. */
+/** Which hosts are ready. A host needed by the install that gives no answer, or a server error, BLOCKS; a later one only
+ *  warns. Pure. */
 export function checkHosts(results, platform) {
   if (!results) return { id: "net", level: "note", label: "Downloads", found: "not checked (offline)", fix: "" };
   const wanted = HOSTS.filter((h) => !h.platforms || h.platforms.includes(platform));
@@ -133,9 +134,12 @@ export function checkHosts(results, platform) {
     return { id: "net", level: "ok", label: "Downloads reachable", found: `${okHosts.slice(0, 4).join(", ")}${okHosts.length > 4 ? ", …" : ""} (${okHosts.length} of ${wanted.length})`, fix: "" };
   }
   const hard = down.filter((h) => h.need === "install");
-  const list = down.map((h) => `${h.host} (${h.what})`).join(", ");
-  return { id: "net", level: hard.length ? "blocked" : "slow", label: "Downloads", found: `no answer from ${list}`,
-    fix: hard.length ? "The install cannot finish without these. Check the internet connection; on a work or school network, ask for these sites to be allowed, or set HTTPS_PROXY."
+  const named = (xs, status) => xs.map((h) => `${h.host} (${h.what}${status ? `, HTTP ${byHost.get(h.host).status}` : ""})`).join(", ");
+  const silent = down.filter((h) => !byHost.get(h.host)?.status), broken = down.filter((h) => byHost.get(h.host)?.status);
+  const found = [silent.length && `no answer from ${named(silent)}`, broken.length && `not working right now: ${named(broken, true)}`].filter(Boolean).join("; ");
+  return { id: "net", level: hard.length ? "blocked" : "slow", label: "Downloads", found,
+    fix: hard.length && hard.every((h) => broken.includes(h)) ? "These sites answer with an error, so the install would stop part way. Try again in a few minutes."
+      : hard.length ? "The install cannot finish without these. Check the internet connection; on a work or school network, ask for these sites to be allowed, or set HTTPS_PROXY."
       : "The install works; the features named wait until these answer. Check a firewall or proxy." };
 }
 
@@ -161,7 +165,11 @@ export function checkTools(f) {
     found: f.python ? `${f.python} found (the setup still makes its own 3.13)` : "not installed. The setup brings its own 3.13.", fix: "" });
   const ff = f.ffmpeg || {};
   if (ff.usable) out.push({ id: "ffmpeg", level: "ok", label: "ffmpeg", found: `${ff.version || "found"} (${ff.source === "tools" ? "the studio's tools folder" : ff.source === "env" ? "STUDIO_FFMPEG" : "PATH"})`, fix: "" });
-  else if (ff.tooOld) {
+  else if (ff.tooOld && ff.source !== "path" && ff.source) {
+    // One that is set or in the tools folder is used before the setup's own, so no reel would come out.
+    out.push({ id: "ffmpeg", level: "blocked", label: "ffmpeg", found: `${ff.version || "unknown version"} ${toolSource({ name: "ffmpeg", ...ff })} is older than ${minFfmpegText()}`,
+      fix: ffmpegFix(f.platform, ff.toolsDir || "", { name: "ffmpeg", ...ff }) });
+  } else if (ff.tooOld) {
     out.push({ id: "ffmpeg", level: "warn", label: "ffmpeg", found: `${ff.version || "unknown version"} on PATH is older than ${minFfmpegText()}, so the studio will not use it`,
       fix: f.platform === "linux" ? ffmpegFix("linux", ff.toolsDir || "", null) : "The setup downloads its own current ffmpeg into the studio's tools folder." });
   } else out.push({ id: "ffmpeg", level: "note", label: "ffmpeg", found: "not installed. The setup downloads its own.", fix: "" });
@@ -194,7 +202,7 @@ export function judgeDoctor(f) {
   const worst = checks.filter((c) => RANK[c.level] === top && top > 0);
   const reason = worst.map(labelled).join("; ");
   const fix = worst.map((c) => c.fix).filter(Boolean).join(" ");
-  const header = `Lazycow check · ${f.osName || f.platform} ${f.arch} · ${f.threads} threads · ${Math.round(f.ramGb)} GB RAM`;
+  const header = `Lazycow check · ${f.osName || f.platform} ${f.arch} · ${f.threads} threads · ${gbText(f.ramGb, LIMITS.ramGb.slow)} RAM`;
   return { verdict, exitCode: exitCodeFor(verdict), checks, seconds: speed.seconds, secondsSource: speed.source, header, reason, fix, install: INSTALL };
 }
 
@@ -257,13 +265,16 @@ export async function runBenchmark({ threads = os.availableParallelism?.() || os
   return { single: Math.round(single), multi: Math.round(multi), threads };
 }
 
-/** HEAD each host, all at once, 5 s each. Any HTTP answer counts as reachable; only no answer does not. */
-export async function probeHosts(hosts = HOSTS, { timeoutMs = 5000, fetchImpl = fetch } = {}) {
+/** HEAD each host, all at once, 5 s each. A start page may answer 403 or 404 and still serve the files, so any answer
+ *  counts as ready but a server error (5xx, asked once more after a second) or a proxy that wants a sign-in (407). */
+export async function probeHosts(hosts = HOSTS, { timeoutMs = 5000, retryMs = 1000, fetchImpl = fetch } = {}) {
   return Promise.all(hosts.map(async (h) => {
     const t0 = Date.now();
+    const ask = async () => (await fetchImpl(h.url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(timeoutMs) })).status;
     try {
-      const res = await fetchImpl(h.url, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(timeoutMs) });
-      return { host: h.host, ok: true, status: res.status, ms: Date.now() - t0 };
+      let status = await ask();
+      if (status >= 500) { await new Promise((r) => setTimeout(r, retryMs)); status = await ask(); }
+      return { host: h.host, ok: status < 500 && status !== 407, status, ms: Date.now() - t0 };
     } catch (err) {
       return { host: h.host, ok: false, error: err?.cause?.code || err?.name || String(err), ms: Date.now() - t0 };
     }
@@ -315,7 +326,7 @@ function pythonVersion(platform) {
 function knownToolsDir() {
   if (process.env.STUDIO_TOOLS) return process.env.STUDIO_TOOLS;
   const home = process.platform === "win32" ? join(process.env.LOCALAPPDATA || join(os.homedir(), "AppData", "Local"), "Lazycow")
-    : process.platform === "darwin" ? join(os.homedir(), "Library", "Application Support", "Lazycow") : join(os.homedir(), ".local", "share", "lazycow");
+    : process.platform === "darwin" ? join(os.homedir(), "Library", "Application Support", "Lazycow") : join(process.env.XDG_DATA_HOME || join(os.homedir(), ".local", "share"), "Lazycow");
   try { const data = JSON.parse(readFileSync(join(home, "installed.json"), "utf8")).data; return data ? join(data, "bin") : ""; } catch { return ""; }
 }
 

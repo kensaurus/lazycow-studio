@@ -34,6 +34,30 @@ No terminal, no Node, no Python to install first. Just like 1997, minus the CD.
 
 Windows 10/11 (64-bit), a Mac with Apple silicon and macOS 14+, or 64-bit Linux (x86_64 or ARM) with glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 or newer; no sudo, and the menu entry goes in `~/.local/share/applications`). If anything goes wrong, double-click Start Lazycow again: it carries on where it stopped, and `setup.log` says what happened. How it works: [scripts/bootstrap/README.md](../scripts/bootstrap/README.md).
 
+### Update, repair, remove
+
+**Update.** Close the studio, then run this where Node 20 or newer is installed:
+
+```
+npx lazycow@latest update
+```
+
+It downloads the newest version, checks it, and replaces the program's own files. Your reels, settings (`.env`), sign-ins and footage are not in a release, so they stay. The files it replaced are kept in `before-update-<old version>` in the studio folder; delete that folder once the studio opens and works. If a step fails, they are put back. It says where it looked; `--dir "<folder>"` names another folder.
+
+**Without Node:** unzip the new version to a new folder, then copy everything in it into your studio folder and let the new files replace the old ones. On a Mac, do not drag the new folder over the old one: Finder then deletes what was in it, your settings and reels too. Copy from the terminal instead: `ditto "<new folder>" "<studio folder>"`. Then double-click **Start Lazycow**: it sees the new version, runs the setup for it, and opens the studio.
+
+**Repair.** `npx lazycow@latest update --force` puts every program file back and runs the setup again, which checks every part and downloads what is missing. Without Node, run the setup yourself from the studio folder: right-click `scripts\bootstrap\windows.ps1` › **Run with PowerShell**, or `bash scripts/bootstrap/mac.sh` (`linux.sh` on Linux).
+
+**Remove.** Nothing is installed for the whole computer. **First find your reels.** Open `.env` in the studio folder: the line `STUDIO_DATA=` names the folder that holds your reels, bookings and settings. With the suggested folders it is `Lazycow Studio` in your user folder, which can be **the same folder as the program**. Copy out what you want to keep: `renders` has the finished videos, and a [backup](user-guide.md#backups-and-putting-one-back) has the plans, bookings and settings. Look for a `footage` or `imports` folder there too: the setup can make one for videos you bring in.
+
+Then close the studio and delete:
+
+1. The studio folder, and the folder `STUDIO_DATA` named if it is another one.
+2. The runtimes: `%LOCALAPPDATA%\Lazycow` on Windows, `~/Library/Application Support/Lazycow` on a Mac, `~/.local/share/Lazycow` on Linux.
+3. The shortcut **Lazycow Studio**: on the desktop (Windows, Mac), in the Start menu (Windows), or `~/.local/share/applications/lazycow-studio.desktop` (Linux).
+
+Videos you keep in other folders are not touched. Posts already booked on a network stay there: take them back first with **Post › Schedule**.
+
 ### For developers: the terminal way
 
 You need Node 20+, Python 3.12+ and a current ffmpeg ([details](#what-you-need)).

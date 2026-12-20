@@ -783,6 +783,7 @@ function live() {
     if (j.slug === "score-all") { scoreBusy = isActive(j) ? tr("pa.scoring", { i: (j.done || 0) + (j.status === "running" ? 1 : 0), n: j.of || "…" }) : ""; if (page === "results") renderHome(true); if (!isActive(j)) { scoreMap = null; predView = null; loadScores(); loadPerf(); toast(`${ico(j.status === "done" ? "check" : "alert", "sm")} ${esc(jobLabel(j.label))}`, 8000); } }
     if (j.kind === "make" && !isActive(j)) loadOverview().catch(() => {});
     if (j.slug === "stills") phJob(j);
+    if (j.kind === "build" && !isActive(j)) sbForget(j.slug);  // 36-storyboard.js
     if (j.kind === "product") pvJob(j);  // Product videos (22-product.js): its progress panel
     if (j.slug === "stills-story") phStoryJob(j);
     if (["done", "error", "cancelled"].includes(j.status)) { const w = jobWaiters.get(j.slug); if (w) { jobWaiters.delete(j.slug); w(j); } }

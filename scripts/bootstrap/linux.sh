@@ -185,7 +185,8 @@ else
   chmod +x "$apps/lazycow-studio.desktop"
   ok "Lazycow Studio in your applications menu"
 fi
-printf '{"root":"%s","data":"%s","node":"%s","uv":"%s"}\n' "$ROOT" "$DATA" "$(val node.version)" "$(val uv.version)" > "$LC/installed.json"
+VERSION=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -n 1)
+printf '{"root":"%s","version":"%s","data":"%s","node":"%s","uv":"%s"}\n' "$ROOT" "$VERSION" "$DATA" "$(val node.version)" "$(val uv.version)" > "$LC/installed.json"
 
 say ""
 say "\033[32m  SETUP COMPLETE. No serial number. No CD key. No crack. It is free. Really.\033[0m"

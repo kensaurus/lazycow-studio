@@ -1279,9 +1279,12 @@ function startHelper() {
   proc.stdin.on("error", () => {});  // a write racing the helper's exit must not crash the server
   proc.stderr.on("data", (c) => { helperTail = (helperTail + c).slice(-4000); });
 }
-const SHARED_CMDS = new Set(["overview", "posts"]);
+// These change neither the reels nor the posts, so the answers shared-reads.mjs keeps stay good. Asking which accounts are
+// connected used to drop them, and every page that opens asks that: the reel list was then worked out again (20 Dec 2026).
+const SHARED_CMDS = new Set(["overview", "posts", "connections", "profiles", "themes", "footage", "moments", "audio_list", "log"]);
+const changesNothing = (req) => (SHARED_CMDS.has(req.cmd) && !req.action) || (req.cmd === "storyboard" && req.action !== "swap");
 async function ask(req) {
-  if (!(SHARED_CMDS.has(req.cmd) && !req.action)) forgetSharedReads();
+  if (!changesNothing(req)) forgetSharedReads();
   if (!helper) startHelper();
   await helperReady;
   if (!helper) throw new Error(`The footage search is not running: ${helperError || "starting"}`);
@@ -1352,7 +1355,7 @@ const QUEUE_FILE = join(RENDERS, "queue.json");
 let queueFrozen = false;
 function saveQueue() {
   if (queueFrozen) return;
-  const list = [...(running && !running.cancelled ? [running] : []), ...queue].filter((j) => ["build", "remix", "product"].includes(j.kind)).map((j) => ({ slug: j.slug, kind: j.kind }));
+  const list = [...(running && !running.cancelled ? [running] : []), ...queue].filter((j) => ["build", "remix", "product"].includes(j.kind)).map((j) => ({ slug: j.slug, kind: j.kind, ...(j.unlessApproved ? { unlessApproved: true } : {}) }));
   try { mkdirSync(RENDERS, { recursive: true }); writeFileSync(QUEUE_FILE, JSON.stringify(list)); } catch { /* resuming is a convenience */ }
 }
 function restoreQueue() {
@@ -1361,7 +1364,7 @@ function restoreQueue() {
   try { list = JSON.parse(readFileSync(QUEUE_FILE, "utf8")); } catch { return; }
   let n = 0;
   for (const e of Array.isArray(list) ? list : []) {
-    try { if (isSlug(e.slug) && ["build", "remix", "product"].includes(e.kind) && (e.kind !== "product" || pvParse(e.slug))) { startRender(e.slug, e.kind); n++; } } catch { /* a reel that cannot render now is skipped */ }
+    try { if (isSlug(e.slug) && ["build", "remix", "product"].includes(e.kind) && (e.kind !== "product" || pvParse(e.slug))) { startRender(e.slug, e.kind, { unlessApproved: !!e.unlessApproved }); n++; } } catch { /* a reel that cannot render now is skipped */ }
   }
   if (n) console.log(`resumed ${n} render${n === 1 ? "" : "s"} from before the restart`);
 }
@@ -1414,14 +1417,20 @@ function cancelJob(slug) {
 function slugGuard(slug) {
   if (!isSlug(slug)) throw Object.assign(new Error(`slug: lowercase letters, digits and dashes, starting with a letter or digit (got ${JSON.stringify(String(slug).slice(0, 40))})`), { status: 400 });
 }
-function startRender(slug, kind = "build") {
+/* fresh: the plan has just changed, so a render that runs already may have read the old one: another follows it.
+   unlessApproved: asked for by a page or a tool that must not touch an approved reel, also when it was approved while the
+   job waited its turn (py/studio/__main__.py --unless-approved). */
+function startRender(slug, kind = "build", { fresh = false, unlessApproved = false } = {}) {
   slugGuard(slug);
   diskGuard();
   const prev = jobs.get(slug);
   // A job being stopped is not busy: a new render asked for meanwhile queues behind it instead of vanishing.
-  if (prev && !prev.cancelled && (prev.status === "queued" || prev.status === "running") && prev.kind === kind) return prev;
+  if (prev && !prev.cancelled && (prev.status === "queued" || prev.status === "running") && prev.kind === kind) {
+    if (fresh && prev.status === "running") prev.again = { unlessApproved };
+    return prev;
+  }
   if (prev?.status === "queued") queue.splice(queue.indexOf(prev), 1);
-  const job = { slug, kind, status: "queued", queued: Date.now(), lines: [], stage: 0, stages: kind === "product" ? 4 : 7, done: 0, of: 0, label: kind === "remix" ? "waiting to mix sound" : "waiting its turn" };
+  const job = { slug, kind, status: "queued", queued: Date.now(), lines: [], stage: 0, stages: kind === "product" ? 4 : 7, done: 0, of: 0, label: kind === "remix" ? "waiting to mix sound" : "waiting its turn", ...(unlessApproved ? { unlessApproved } : {}) };
   jobs.set(slug, job);
   queue.push(job);
   pump();
@@ -1435,7 +1444,7 @@ function pump() {
   saveQueue();
   mkdirSync(RENDERS, { recursive: true });
   // A product video (py/studio/product.py) waits in the same line: one render at a time, whatever it is.
-  const args = job.kind === "remix" ? ["reels", "--remix", job.slug] : job.kind === "product" ? ["product", "build", job.slug] : ["reels", "--build", job.slug];
+  const args = job.kind === "remix" ? ["reels", "--remix", job.slug] : job.kind === "product" ? ["product", "build", job.slug] : ["reels", "--build", job.slug, ...(job.unlessApproved ? ["--unless-approved"] : [])];
   const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env: ENV, detached: process.platform !== "win32", windowsHide: true });
   Object.defineProperty(job, "child", { value: child, enumerable: false, configurable: true });
   Object.assign(job, { status: "running", started: Date.now(), label: job.kind === "remix" ? "mixing sound" : "starting" });
@@ -1448,6 +1457,7 @@ function pump() {
       if (stage) { job.stage = +stage[1]; job.stages = +stage[2]; job.done = 0; job.of = 0; job.label = stage[3]; (job.stageAt ||= {})[job.stage] ??= Date.now(); moved = true; continue; }
       const step = /^PROGRESS (\d+)\/(\d+) (.*)$/.exec(line);
       if (step) { job.done = +step[1]; job.of = +step[2]; job.label = step[3]; moved = true; continue; }
+      if (line.startsWith("SKIPPED ")) { job.skipped = line.slice(8); continue; }  // --unless-approved: nothing was made
       if (line.startsWith("RESULT ")) continue;  // a product video's result: read whole from its stdout at the end
       if (line && !/Matplotlib|colour-science|warn\(|setPreferableTarget|graph engine|HF Hub|QuickGELU|installation-guide/.test(line)) job.lines.push(line);
     }
@@ -1466,7 +1476,7 @@ function pump() {
     finished = true;
     job.status = job.cancelled ? "cancelled" : code === 0 ? "done" : "error"; job.ended = Date.now();
     if (job.cancelled) job.label = "stopped: some files may be half-made, render again before approving";
-    else if (code === 0) { job.stage = job.stages; job.done = 1; job.of = 1; job.label = job.kind === "product" ? "ready: the file meets the preset's spec" : "ready to review"; }
+    else if (code === 0) { job.stage = job.stages; job.done = 1; job.of = 1; job.label = job.kind === "product" ? "ready: the file meets the preset's spec" : job.skipped || "ready to review"; }
     if (job.kind === "product") {
       job.result = resultOf(out) ?? null;
     }
@@ -1479,6 +1489,9 @@ function pump() {
     recordJob(job);
     if (jobs.get(job.slug) === job) broadcast("job", job);  // a newer job for this reel speaks for it now
     if (running === job) running = null;
+    if (job.again && !job.cancelled && jobs.get(job.slug) === job) {
+      try { startRender(job.slug, job.kind, job.again); } catch (e) { job.lines.push(String(e.message || e)); }
+    }
     pump();
     saveQueue();
   };
@@ -1690,7 +1703,7 @@ function autoReplaceState() {
 function saveAutoReplace(s) { try { writeFileSync(AUTO_REPLACE_FILE, JSON.stringify(s)); } catch { /* best effort */ } }
 /* Every booking still holding older words, and why it has not been swapped yet (server/swap.mjs classify). */
 async function staleBookings() {
-  const [rows, o, review] = await Promise.all([ask({ cmd: "posts" }), ask({ cmd: "overview" }), reviewRows()]);
+  const [rows, o, review] = await Promise.all([sharedRead("posts", () => ask({ cmd: "posts" })), sharedRead("overview", () => ask({ cmd: "overview" })), reviewRows()]);
   const reels = new Map((o.reels || []).map((r) => [r.slug, r]));
   const fails = autoReplaceState().fails || {}, now = Date.now();
   const out = [];
@@ -3811,6 +3824,7 @@ const server = createServer(async (req, res) => {
       if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits, dashes" });
       diskGuard();
       const project = await ask({ cmd: "assemble", theme: b.theme, slug: b.slug, faces: !!b.faces, since: b.since || null });
+      if (b.render === false) return send(res, 200, { project, job: null });  // the plan only: POST /api/render makes it
       const job = startRender(b.slug);
       return send(res, 200, { project, job: { slug: job.slug, status: job.status } });
     }
@@ -3822,6 +3836,31 @@ const server = createServer(async (req, res) => {
       if (saved.problems.length) return send(res, 200, { ...saved, rendering: false });
       if (b.render) startRender(b.project.slug);
       return send(res, 200, { ...saved, rendering: !!b.render });
+    }
+    /* A reel's words beside its pictures (py/studio/storyboard.py): each shot with the lines read over it, other clips
+       for one shot, and the swap, which renders again unless render is false. Approved, booked and posted reels stay. */
+    if (req.method === "GET" && (url.pathname === "/api/storyboard" || url.pathname === "/api/storyboard/others")) {
+      const slug = url.searchParams.get("slug") || "";
+      if (!SLUG_RX.test(slug)) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if (url.pathname === "/api/storyboard") return send(res, 200, await ask({ cmd: "storyboard", action: "board", slug }));
+      return send(res, 200, await ask({ cmd: "storyboard", action: "others", slug, shot: Number(url.searchParams.get("shot")), words: String(url.searchParams.get("words") || "").slice(0, 200), limit: Number(url.searchParams.get("limit")) || 3 }));
+    }
+    if (req.method === "POST" && url.pathname === "/api/storyboard/swap") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if (!Number.isInteger(b.id)) return send(res, 400, { error: "id: the clip's number, from /api/storyboard/others", code: "bad_input" });
+      const busy = jobs.get(b.slug);
+      if (busy && busy.status === "running") return send(res, 409, { error: `${b.slug} is being made right now. Swap the picture when it is done.`, code: "busy" });
+      if (b.render !== false) diskGuard();
+      const done = await ask({ cmd: "storyboard", action: "swap", slug: b.slug, shot: b.shot, id: b.id, words: String(b.words || "").slice(0, 200) });
+      return send(res, 200, { ...done, job: b.render === false ? null : jobView(startRender(b.slug, "build", { fresh: true, unlessApproved: true })) });
+    }
+    /* Render a reel's plan as it is: for one made with render: false, looked at first. */
+    if (req.method === "POST" && url.pathname === "/api/render") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if ((await ask({ cmd: "storyboard", action: "board", slug: b.slug })).locked) return send(res, 409, { error: `${b.slug} is approved, booked or already out, so it is not made again.`, code: "locked" });
+      return send(res, 200, jobView(startRender(b.slug, "build", { unlessApproved: true })));
     }
     if (req.method === "GET" && url.pathname === "/api/project") {
       if (!SLUG_RX.test(url.searchParams.get("slug") || "")) return send(res, 400, { error: "bad slug" });  // never a path ("../x")
@@ -4240,11 +4279,11 @@ const server = createServer(async (req, res) => {
       jobs.set(mk.slug, mk); broadcast("job", mk, true);
       for (const t of themesIn) {
         mk.label = `picking footage for ${t}`; broadcast("job", mk, true);
-        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take", "auto"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); startRender(m.slug); } }
+        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take", "auto"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); if (b.render !== false) startRender(m.slug); } }
         catch (e) { console.error(`[autopilot] ${t}: ${e.message || e}`); mk.lines.push(`${t}: ${String(e.message || e).split(/\r?\n/)[0]}`); }
         mk.done++; broadcast("job", mk, true);
       }
-      Object.assign(mk, { status: made.length || !themesIn.length ? "done" : "error", ended: Date.now(), label: `${made.length} new reel${made.length === 1 ? "" : "s"} queued`, result: { made } });
+      Object.assign(mk, { status: made.length || !themesIn.length ? "done" : "error", ended: Date.now(), label: `${made.length} new reel${made.length === 1 ? "" : "s"} ${b.render === false ? "planned" : "queued"}`, result: { made } });
       broadcast("job", mk, true);
       return send(res, 200, { made, failed: mk.lines });  // failed: "theme: why" for each theme that made nothing
     }
@@ -4591,6 +4630,9 @@ const server = createServer(async (req, res) => {
       if (act === "approve") {  // words over the wrong picture wait for a person who checked them (trust.mjs wordsRefusal)
         const why = wordsGate(payload.slug.replace(/^story-/, ""), payload.wordsChecked === true);
         if (why) return send(res, 409, why, "text/plain; charset=utf-8");
+        // A shot with a new picture: the video a person watched is not the reel's plan any more.
+        const { reels } = await sharedRead("overview", () => ask({ cmd: "overview" }));
+        if (reels.find((r) => r.slug === payload.slug.replace(/^story-/, ""))?.picturesPending) return send(res, 409, "A shot of this reel has a new picture that is not in the video yet. Make the reel again, watch it, then approve it.", "text/plain; charset=utf-8");
       }
       // Approved at once; the copy to the ready folder (Drive: 20 s a reel, BL-261) goes on as a job of its own, and a
       // copy that fails shows in What needs you.
