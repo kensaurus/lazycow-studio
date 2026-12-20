@@ -8,6 +8,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { assemblePage } from "../server/ui.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -42,7 +43,8 @@ function mapHtml(state) {
   };
   globalThis.window = globalThis;
   const names = Object.keys(env);
-  const src = `${wait}${body("accMapHtml")}\nreturn accMapHtml(["youtube"], { youtube: { how: "studio", group: "ready", who: "" } }, { viaChrome: false, chromeOn: false, ws: { name: "Cafe" } });`;
+  const src = `${readFileSync(new URL("../server/ui/js/00-counts.js", import.meta.url), "utf8")}
+${wait}${body("accMapHtml")}\nreturn accMapHtml(["youtube"], { youtube: { how: "studio", group: "ready", who: "" } }, { viaChrome: false, chromeOn: false, ws: { name: "Cafe" } });`;
   return new Function(...names, src)(...names.map((k) => env[k]));
 }
 

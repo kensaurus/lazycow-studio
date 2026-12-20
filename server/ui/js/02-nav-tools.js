@@ -171,6 +171,13 @@ function postState(slug) {
   }
   return out;
 }
+/* A post's state in words: the catalog's nine states (py/studio/db.py POST_STATUSES) as the six a person needs, in one
+   place. Each page had its own list, and the log called a failed, a missing and a replaced post "Reminder" (20 Dec 2026). */
+const POST_WORD = { planned: "st.reminder", scheduled: "st.scheduled", queued: "st.scheduled", posted: "st.posted",
+  failed: "st.failed", missing: "st.missing", replaced: "st.gone", dropped: "st.gone", skipped: "st.skip" };
+const postWord = (status) => tr(POST_WORD[status] || "st.reminder");
+const postPill = (status) => (["failed", "missing"].includes(status) ? ["alert", "s-skip"] : ["replaced", "dropped", "skipped"].includes(status) ? ["x", "s-house"]
+  : status === "posted" ? ["check", "s-posted"] : ["scheduled", "queued"].includes(status) ? ["cal", "s-scheduled"] : ["clock", "s-topost"]);
 const isSkipped = (slug) => postsLog.some((p) => p.slug === slug && p.status === "skipped");
 /* One state per reel, in the order a person cares about: is it out, is it booked, is it shelved, or waiting. */
 function reelState(r) {
@@ -312,17 +319,17 @@ function paintBoard() {
 function renderMaking() {
   const head = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/"], [tr("nav.making")])}<span class="grow"></span>
     <button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button></div>`;
-  if (!overviewLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.making")); return; }
-  const R = overview.reels;
-  const q = queueHtml();
-  const fresh = R.filter((r) => !r.house && r.rendered && r.status === "rendered" && !busyJob(r))
+  // What is set aside is known once the posting log is in: before that this said "6 waiting" beside Review's 0 (20 Dec 2026).
+  if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.making")); return; }
+  const q = queueHtml(), review = needsReview();
+  const fresh = [...review]
     .sort((a, b) => (b.updated || 0) - (a.updated || 0)).slice(0, 8);
   if (!board.at) loadJobs();
   psSig = "";
   $("#home").innerHTML = `${head}<p class="intro">${tr("mk.intro")}</p>
     <div id="mkQueue">${q}</div>${q ? "" : `<div class="empty mascot" id="mkNone" ${[...board.jobs.values()].some(isActive) ? "hidden" : ""}>${kenji("nap")}<b>${tr("mk.nonet")}</b><span>${tr("mk.nonehint")}</span><button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button></div>`}
     <div id="board">${boardHtml()}</div>
-    ${fresh.length ? `<h3 class="sub">${ico("eye", "sm")} ${tr("mk.fresh", { n: needsReview().length })} <a class="btn" href="#/review" data-kind="open">${tr("act.review")}</a></h3>
+    ${fresh.length ? `<h3 class="sub">${ico("eye", "sm")} ${tr("mk.fresh", { n: review.length })} <a class="btn" href="#/review" data-kind="open">${tr("act.review")}</a></h3>
       <div class="rgroup mk-fresh"><div class="reels">${fresh.map(reelCard).join("")}</div></div>` : ""}`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest("[data-helpkeys]")) palOpen("keys"); });

@@ -104,11 +104,13 @@ Claude Desktop or Cursor (`claude_desktop_config.json` / `.cursor/mcp.json`):
 
 The server finds the studio by itself: `STUDIO_PORT` and `STUDIO_API_TOKEN` when set, else the `.env` in `LAZYCOW_DIR`, else the folder the setup recorded. So your agent config never holds a copy of the token.
 
-The 62 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
+Your agent sees 12 everyday tools, plus `find_tools`, `use_read_tool` and `use_write_tool`, which reach the others when it needs them. Set `LAZYCOW_MCP_TOOLS=all` to list every tool at once.
+
+The 63 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
 
 | Area | Tools |
 |:--|:--|
-| The studio | `studio_status`, `list_projects`, `switch_project`, `read_log` (reads, except switching) |
+| The studio | `studio_status`, `list_projects`, `switch_project`, `read_log` (reads, except switching); `back_up` (how the backups are, or one now) |
 | Reels | `list_reels`, `reel_details`, `list_themes` (reads, with the genre presets), `pick_diverse_reels` (reads); `add_theme_preset` (a genre such as a common myth, which one? or just the sound, as a theme); `make_reels`, `make_reel`, `remix_reel` (render in the background) |
 | Photo posts | `make_photo_posts` (carousels, or 9:16 Story formats such as a poll or a quiz frame that leave room for a sticker added by hand; posts nothing) |
 | Product videos | `make_product_video` (an App Store preview, Play promo or social cut from an app's release kit; no AI, posts nothing) |

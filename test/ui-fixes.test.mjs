@@ -176,7 +176,7 @@ test("Review offers a re-cut when captions sit over the wrong picture, for a ree
 });
 
 test("a reel marked Don't post does not wait for review (2 Dec: nightsound-1129-walk-3)", () => {
-  assert.match(html, /const needsReview = \(\) => overview\.reels\.filter\(\(r\) => [^\n]*&& !isSkipped\(r\.slug\)\);/);
+  assert.match(html, /const needsReview = \(\) => overview\.reels\.filter\(\(r\) => [^\n]*shelved: isSkipped\(r\.slug\) \}\)\);/);
 });
 
 test("a draft can be put aside with Don't post, so a failed make you do not want stops waiting (2 Dec: carstay-1129-4)", () => {

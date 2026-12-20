@@ -5,7 +5,8 @@ OVERVIEW: ingest, shots, tag, luts, reels (build / package / remix), explainer (
           product (build: a product video, studio.product), vlog, review, extras, verify,
           youtube (connect / upload / schedule / list), posts (posting log and reminders),
           gphotos (pick and import footage from Google Photos), media backfill-gps (positions from video tags,
-          drone logs and time), places (offline place names: status / download).
+          drone logs and time), places (offline place names: status / download),
+          backup (now / status / settings / restore: studio.backup).
 DEPENDENCIES: the studio package
 USAGE: python -m studio <command>
 NOTES: Paid calls stay inside the daily budget. Gap-fill stays dry without --confirm.
@@ -13,6 +14,7 @@ NOTES: Paid calls stay inside the daily budget. Gap-fill stays dry without --con
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -129,6 +131,11 @@ def main() -> None:
     sp.add_argument("action", choices=["scan"])
     qu = sub.add_parser("quality", help="blurry pictures, shaky clips and wind, measured once per file: scan")
     qu.add_argument("action", choices=["scan"])
+    bk = sub.add_parser("backup", help="the catalog, reel plans, words and settings in one zip: now, status, restore FILE (stop the studio first)")
+    bk.add_argument("action", choices=["now", "status", "settings", "restore"])
+    bk.add_argument("file", nargs="?", default=None)
+    bk.add_argument("--project", default=None, help="restore into this project (its id) instead of the one the backup names")
+    bk.add_argument("--inside", default=None, help=argparse.SUPPRESS)  # this process already has that project's folders
     lv = sub.add_parser("live", help="did booked posts go out: check, catch-up, tidy, health, settings, waiting")
     lv.add_argument("action", choices=["check", "catch-up", "tidy", "health", "settings", "waiting"])
     asm = sub.add_parser("assemble")
@@ -464,6 +471,14 @@ def main() -> None:
         from studio.vlog import speech_hint
 
         print("RESULT " + json.dumps(speech.scan(vids, speech_hint())), flush=True)
+    elif args.cmd == "backup":
+        from studio import backup
+
+        try:
+            out = backup.command(args.action, args.file, args.project, args.inside)
+        except backup.BackupError as err:
+            out = {"error": str(err), "code": "backup_failed"}
+        print("RESULT " + json.dumps(out, ensure_ascii=False))
     elif args.cmd == "live":
         from studio import live
 
@@ -581,6 +596,18 @@ def main() -> None:
                 looked = eyes.after_tagging(f"4/{n}")
                 state = {**sources.diff(), "added": state["new"], "tagged": state.get("tagged"),
                          **({"look": looked} if looked is not None else {})}
+            else:  # an update can change the words and limits the clips are judged by: judge them again, once (20 Dec 2026)
+                from studio import library as lib_mod
+
+                if (left := lib_mod.waiting()):  # an earlier look was cut off between the catalog and the tags
+                    print(f"STAGE 3/{n} tagging {left} files an earlier look did not finish", flush=True)
+                    tagged = lib_mod.scan()
+                    looked = eyes.after_tagging(f"4/{n}")
+                    state = {**state, "tagged": tagged, "added": tagged["tagged"], **({"look": looked} if looked is not None else {})}
+                else:
+                    with contextlib.suppress(Exception):  # no model yet (offline): the next look tries again
+                        if (again := lib_mod.retag()["retagged"]):
+                            state["retagged"] = again
             out = state
         else:
             out = {

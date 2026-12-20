@@ -77,7 +77,7 @@ async function deadPort() {
   return port;
 }
 function mcp(port) {
-  const child = spawn(process.execPath, [MCP], { env: { ...process.env, STUDIO_PORT: String(port), STUDIO_API_TOKEN: "", LAZYCOW_DIR: "" }, stdio: ["pipe", "pipe", "ignore"] });
+  const child = spawn(process.execPath, [MCP], { env: { ...process.env, STUDIO_PORT: String(port), STUDIO_API_TOKEN: "", LAZYCOW_DIR: "", LAZYCOW_MCP_TOOLS: "all" }, stdio: ["pipe", "pipe", "ignore"] });
   const waiting = new Map();
   createInterface({ input: child.stdout }).on("line", (line) => { const m = JSON.parse(line); waiting.get(m.id)?.(m); waiting.delete(m.id); });
   let id = 0;

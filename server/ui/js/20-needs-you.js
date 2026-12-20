@@ -42,11 +42,11 @@ const WN = {
     const none = (() => { const w = typeof rvWhere === "function" ? rvWhere() : null; return !!w && !w.ready.length; })();
     if (postsLoaded) {
       const now = Date.now(), soon = now + 36 * 3600e3;
-      const booked = postsLog.some((p) => ["planned", "scheduled", "queued"].includes(p.status) && p.at && new Date(p.at).getTime() > now && new Date(p.at).getTime() < soon);
+      const booked = postsLog.some((p) => stillToGo(p, now) && new Date(p.at).getTime() < soon);
       // Only when an approved reel could go out: a first reel still waiting for review is not "schedule a post" yet
       // (Plan posts books approved reels only; the review to-do already asks for it).
-      if (!booked && !none && overview.reels.some((r) => !r.house && r.status === "approved" && reelState(r) === "topost")) add("amber", "gap", tr("next.gap"), { label: tr("wn.plan"), attrs: "data-wnplan" });
-      const ahead = postsLog.filter((p) => ["planned", "scheduled", "queued"].includes(p.status) && p.network !== "all" && p.at && new Date(p.at).getTime() > now);
+      if (!booked && !none && overview.reels.some(readyToPost)) add("amber", "gap", tr("next.gap"), { label: tr("wn.plan"), attrs: "data-wnplan" });
+      const ahead = postsLog.filter((p) => stillToGo(p, now));
       const rep = repeatMap(ahead).size;
       if (rep) add("amber", "rephook", tr(rep === 1 ? "w.repeatsum1" : "w.repeatsum", { n: rep }), { label: tr("w.fix"), href: "#/words" });
     }
@@ -55,7 +55,7 @@ const WN = {
     const review = needsReview().length;
     if (review) add("todo", "review", tr(review === 1 ? "next.review1" : "next.review", { n: review, t: span(review * 60) }), { label: tr("wn.review"), href: "#/review" });
     if (verView?.ready?.length) add("todo", "versions", tr("wn.versions", { n: verView.ready.length }), { label: tr("ver.compare"), href: "#/versions" });
-    const approved = overview.reels.filter((r) => !r.house && r.status === "approved" && reelState(r) === "topost").length;
+    const approved = overview.reels.filter(readyToPost).length;
     if (approved && none) add("todo", "approved", tr("rv.wn.kept", { n: approved }), { label: tr("rv.nonet.go"), href: "#/accounts" });
     else if (approved) add("todo", "approved", tr(autoView?.settings?.plan?.on ? "wn.approvedauto" : "next.approved", { n: approved, h: String(autoView?.settings?.plan?.hour ?? 9).padStart(2, "0") }), { label: tr("wn.plan"), attrs: "data-wnplan" });
     const thin = (overview.filmNext || []).filter((g) => !g.left);
@@ -167,6 +167,7 @@ const WN = {
     const sig = [lang, keys, all.map((x) => x.text + (x.fix?.label || "")).join("|"), this.open, this.filter, hide, this.autoLine()].join("§");
     if (sig === this.sig) { this.place(); return; }
     this.sig = sig;
+    homeNeedsPaint();  // Today's box and the red button say one number, also when a problem arrives after the page was drawn
     if (hide) { strip.hidden = true; strip.innerHTML = ""; this.place(); return; }
     strip.hidden = false;
     strip.className = `probstrip wn l-${worst || "clear"}${this.open ? " open" : ""}`;

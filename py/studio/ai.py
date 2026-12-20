@@ -618,7 +618,6 @@ def review_status(slug: str) -> str | None:
 
     with connect() as con:
         row = con.execute("SELECT status FROM drafts WHERE slug = ?", (f"story-{slug}",)).fetchone()
-        con.execute("CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY, slug TEXT, network TEXT, status TEXT, at TEXT, remote_id TEXT, url TEXT, note TEXT, created TEXT)")
         posted = con.execute("SELECT COUNT(*) FROM posts WHERE slug IN (?, ?) AND status IN ('queued', 'scheduled', 'posted')", (slug, f"story-{slug}")).fetchone()[0]
     if posted:
         return "scheduled"

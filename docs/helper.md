@@ -6,7 +6,7 @@
 > permanent suspension for scripting its website; X is "You post it". A project from before keeps the networks it had,
 > except X.
 
-X, TikTok, Google Maps (Business Profile) and LINE (a message to all friends) give the studio no posting API. For these, the studio drives
+TikTok, Google Maps (Business Profile) and LINE (a message to all friends) give the studio no posting API. For these, the studio drives
 your own, signed-in Chrome (`server/helper.mjs`) and schedules the post the way you would by hand: it attaches the
 reel's file, writes the approved text, sets the date and time, checks what the site shows, presses
 Schedule, and checks that the site took it. Then it marks the post **scheduled** in the posting log with a
@@ -18,8 +18,8 @@ Only **approved** reels are scheduled. Approving stays with a person in the stud
 
 ## Which browser: your own Chrome
 
-The helper works in **your own Chrome**, the one already signed in to X, TikTok, Google, Facebook, LINE and
-Pinterest. It connects through the **Playwright extension** ("Playwright MCP Bridge",
+The helper works in **your own Chrome**, the one already signed in to TikTok, Google, Facebook, LINE and
+Pinterest, and to X if you want its numbers read. It connects through the **Playwright extension** ("Playwright MCP Bridge",
 [Chrome Web Store](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm)),
 the same one Playwright MCP's `--extension` mode uses. It opens no second browser.
 
@@ -116,8 +116,8 @@ in the to-do list for typing or a CSV.
 
 ## Plan a week
 
-`POST /api/helper/schedule-week` spreads approved reels over the next days (7 by default, up to 14): one post
-per network per day at 19:00 in the audience's zone (`STUDIO_TZ`), Google Maps at 12:00 on Fridays and
+`POST /api/helper/schedule-week` spreads approved reels over the next days (7 by default, up to 14): at most one post
+per network per day, and five a week, at 19:00 in the audience's zone (`STUDIO_TZ`), Google Maps at 12:00 on Fridays and
 Saturdays only. It skips days a network already has a post, never gives a network the same reel twice, and
 never puts the same headline (the reel's title) on one network on two days in a row. It answers with the plan
 first; nothing happens until it is sent again with `confirm: true`, which queues one helper job per row.

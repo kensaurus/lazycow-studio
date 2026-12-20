@@ -78,7 +78,7 @@ function cLandTaken() {
   if (cLandMemo.key === key) return cLandMemo;
   // Only where the daily plan can book now (GET /api/autopost "ready", BL-132): planReady alone counted every network
   // Chrome posts as ready, so an unlinked TikTok and X showed "Would land on Thu 19:00".
-  const nets = PLAN_NETS().filter((n) => planBooks(n) && planReady(n) && (!autoView?.ready || autoView.ready[n] === true));
+  const nets = netsInUse().filter((n) => planBooks(n) && planReady(n) && (!autoView?.ready || autoView.ready[n] === true));
   const P = { nets: new Set(nets), start: wallOf(Date.now()).slice(0, 10), days: 60, approvedOnly: true };
   const plan = plannerPlan(P, plannerPool(true));
   cLandMemo = { key, nets, taken: new Set(plan.map((x) => `${x.net}|${x.day}`)) };
@@ -201,8 +201,8 @@ function cIssueLane() {
   const list = edIssues(), groups = new Map();
   list.forEach((x, k) => { const key = `${x.t[0].toFixed(2)}|${x.t[1].toFixed(2)}`; (groups.get(key) || groups.set(key, []).get(key)).push(k); });
   cIss.list = list;
-  const head = document.getElementById("issHead");
-  if (head) head.innerHTML = `${ico("alert", "sm")}${esc(tr("c_is.h"))}${list.length ? ` <b class="iss-n ${list.some((x) => x.sev === "block") ? "bad" : "look"}">${list.length}</b>` : ""}`;
+  const head = document.getElementById("issHead"), count = list.filter((x) => x.sev !== "note").length;  // as the rules chip counts: a note ("no music") is drawn, not counted
+  if (head) head.innerHTML = `${ico("alert", "sm")}${esc(tr("c_is.h"))}${count ? ` <b class="iss-n ${list.some((x) => x.sev === "block") ? "bad" : "look"}">${count}</b>` : ""}`;
   if (!list.length) return `<span class="iss-clear">${ico("check", "sm")} ${esc(tr("c_is.clear"))}</span>`;
   const T = Math.max(0.1, total());
   return [...groups.values()].map((ks) => {
@@ -265,7 +265,7 @@ function cWearData() {
     cWear.loading = true;
     api("/api/perf/table?days=120").then((p) => { cWear.perf = p?.rows || []; }).catch(() => { cWear.perf = []; }).finally(() => { cWear.loading = false; if (page === "words") renderHome(true); });
   }
-  const W = wordsView, now = Date.now(), DAY = 864e5, nets = Math.max(1, PLAN_NETS().length), wornAt = Math.max(2, Math.ceil(nets * 0.6));
+  const W = wordsView, now = Date.now(), DAY = 864e5, nets = Math.max(1, netsInUse().length), wornAt = Math.max(2, Math.ceil(nets * 0.6));
   const med = {};
   for (const [n, xs] of Object.entries((cWear.perf || []).filter((p) => p.views != null).reduce((m, p) => ((m[p.network] ||= []).push(+p.views), m), {}))) {
     const s = xs.sort((a, b) => a - b); med[n] = s[s.length >> 1];

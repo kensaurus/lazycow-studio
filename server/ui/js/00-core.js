@@ -251,7 +251,7 @@ const SYS_JA = {
   "cpu.label": "プロセッサ", "ram.label": "メモリ", "disk.label": "書き出し用の空き容量", "python.label": "スタジオのエンジン（Python）",
   "ffmpeg.label": "動画ツール（ffmpeg）", "data.label": "スタジオのデータフォルダ", "media.label": "素材フォルダ", "helper.label": "素材検索", "gpu.label": "動画のエンコード",
   "cpu.fix.blocked": "1本の書き出しに30分以上かかります。4コア／8スレッド以上のパソコンを使ってください。", "cpu.fix.slow": "書き出しは遅めです。書き出し中はほかの重いアプリを閉じてください。",
-  "ram.fix.blocked": "素材検索と書き出しで約4GB使います。8GB以上のパソコンを使ってください。", "ram.fix.slow": "何本もまとめて作る前に、ブラウザのタブやほかのアプリを閉じてください。",
+  "ram.fix.blocked": "素材検索と書き出しで約4GB使います。最低6GBです。メモリの多いパソコンを使ってください。", "ram.fix.slow": "何本もまとめて作る前に、ブラウザのタブやほかのアプリを閉じてください。",
   "disk.fix.blocked": "新しい書き出しを止めています。データフォルダのあるドライブの空きを増やすか、STUDIO_DATAを大きなドライブにしてください。", "disk.fix.slow": "空きが少なくなっています。投稿しない古い下書きを消してください。",
   "python.fix.blocked": "README の「First run」の手順で、スタジオ用の venv を作ってください。", "ffmpeg.fix.blocked": "ffmpeg.exe と ffprobe.exe を STUDIO_DATA\\bin に置いてください（README の「First run」）。",
   "data.fix.blocked": "STUDIO_DATA のフォルダが存在し、書き込める必要があります。", "media.fix.slow": "Googleドライブは起動・ログインしていますか？リールの編集はできますが、新しい素材は読めません。",
@@ -398,7 +398,7 @@ let news = []; try { news = JSON.parse(localStorage.getItem(NEWS_KEY) || "[]") |
 let postSnap = null, newsOpen = false;
 // A row that was swapped for a new version, dropped or failed is history, not a post: it never counts as sent or booked.
 const isHistory = (p) => ["replaced", "dropped", "failed"].includes(p.status);
-const isLive = (p) => p.status === "posted" || (p.status === "scheduled" && p.at && new Date(p.at).getTime() <= Date.now());
+const isLive = (p) => wentOut(p);
 function addNews(tone, text, href, notify = true) {
   news.unshift({ t: Date.now(), tone, text, href });
   news = news.slice(0, 40); lsSet(NEWS_KEY, JSON.stringify(news));
@@ -443,7 +443,7 @@ function bookedAhead() {
 }
 function upcomingPosts(n = 5) {
   const now = Date.now();
-  return postsLog.filter((p) => p.network !== "all" && ["scheduled", "queued", "planned"].includes(p.status) && p.at && new Date(p.at).getTime() > now)
+  return postsLog.filter((p) => stillToGo(p, now))
     .sort((a, b) => new Date(a.at) - new Date(b.at)).slice(0, n);
 }
 function untilText(at) {
@@ -471,16 +471,22 @@ function paintNewsPanel() {
     <div class="row nfoot"><a class="btn" href="#/posting" data-kind="open">${ico("send", "sm")}${tr("news.schedule")}</a><a class="btn" href="#/results" data-kind="open">${ico("wave", "sm")}${tr("news.results")}</a>
       ${perm === "default" ? `<button data-notifyon="1" data-kind="do">${ico("bell", "sm")}${tr("news.desktop")}</button>` : perm === "granted" ? `<span class="meta">${ico("check", "sm")} ${tr("news.desktopon")}</span>` : ""}</div>`;
 }
+/* Open or shut the bell's panel: under its button, its right edge on the button's (phones: the sheet in 02-retro.css). */
+function newsShow(on, focus) {
+  newsOpen = on;
+  const panel = $("#newsPanel"), btn = $("#newsBtn"), r = btn.getBoundingClientRect();
+  if (on) { panel.style.setProperty("--np-top", `${Math.round(r.bottom + 8)}px`); panel.style.setProperty("--np-right", `${Math.max(8, Math.round(innerWidth - r.right))}px`); }
+  panel.hidden = !on; btn.setAttribute("aria-expanded", String(on));
+  if (on) { lsSet(NEWS_SEEN, String(Date.now())); paintNews(); }
+  else if (focus) btn.focus();
+}
 document.addEventListener("click", async (e) => {
-  if (e.target.closest("#newsBtn")) {
-    newsOpen = !newsOpen; $("#newsPanel").hidden = !newsOpen; $("#newsBtn").setAttribute("aria-expanded", String(newsOpen));
-    if (newsOpen) { lsSet(NEWS_SEEN, String(Date.now())); paintNews(); }
-    return;
-  }
+  if (e.target.closest("#newsBtn")) { newsShow(!newsOpen); return; }
   if (e.target.closest("[data-notifyon]")) { try { await Notification.requestPermission(); } catch { /* blocked */ } paintNewsPanel(); return; }
-  if (newsOpen && !e.target.closest("#newsPanel")) { newsOpen = false; $("#newsPanel").hidden = true; $("#newsBtn").setAttribute("aria-expanded", "false"); }
+  if (newsOpen && (!e.target.closest("#newsPanel") || e.target.closest("#newsPanel a[href^='#']"))) newsShow(false);
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && newsOpen) { newsOpen = false; $("#newsPanel").hidden = true; } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && newsOpen) newsShow(false, true); });
+addEventListener("resize", () => { if (newsOpen) newsShow(false); });
 /* A light check every minute: only when the log changed does the page redraw (never while you type). */
 let postsHash = "";
 async function pollPosts() {
@@ -602,7 +608,7 @@ function paintReelCount() {
 }
 // House reels are the old hand-made set: never queued for review (same rule as the card's review dot).
 // 2 Dec 2026: a reel marked "Don't post" (nightsound-1129-walk-3, since 29 Nov) still waited for review; it never posts.
-const needsReview = () => overview.reels.filter((r) => r.rendered && r.status === "rendered" && !r.house && !busyJob(r) && !r.wordsPending && !isSkipped(r.slug));
+const needsReview = () => overview.reels.filter((r) => waitsForReview(r, { busy: busyJob(r), shelved: isSkipped(r.slug) }));
 const atHome = () => $("#app").classList.contains("at-home");
 function route() {
   const m = /^#\/reel\/([a-z0-9-]+)/.exec(location.hash);

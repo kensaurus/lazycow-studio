@@ -6,8 +6,32 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const { findProblems, createStore, setZone, supersededHelperRuns } = await import("../server/problems.mjs");
+const { backupDue, backupsDue, findProblems, createStore, setZone, supersededHelperRuns } = await import("../server/problems.mjs");
 const NOW = Date.parse("2026-11-13T09:00:00+08:00");
+
+test("a backup is due once a day, sooner after a failure, and never when it is turned off", () => {
+  const ago = (h) => new Date(NOW - h * 3600e3).toISOString();
+  assert.equal(backupDue({}, {}, NOW), true, "never made");
+  assert.equal(backupDue({}, { ok: true, at: ago(23) }, NOW), false);
+  assert.equal(backupDue({}, { ok: true, at: ago(24) }, NOW), true);
+  assert.equal(backupDue({}, { ok: false, at: ago(5) }, NOW), false);
+  assert.equal(backupDue({}, { ok: false, at: ago(6) }, NOW), true);
+  assert.equal(backupDue({}, { ok: true, at: ago(-48) }, NOW), true, "a date in the future must not stop backups for good");
+  assert.equal(backupDue({ on: false }, {}, NOW), false);
+  // Every project on its own clock, not only the open one; one with nothing in it, and an id that is not one, are left out.
+  const files = { "/a/backup-last.json": { ok: true, at: ago(30) }, "/b/backup-last.json": { ok: true, at: ago(2) }, "/c/backup.json": { on: false } };
+  const all = [{ id: "main", dir: "/a" }, { id: "cafe", dir: "/b" }, { id: "inn", dir: "/c" }, { id: "new", dir: "/d" }, { id: "empty", dir: "/e" }, { id: "../x", dir: "/a" }];
+  assert.deepEqual(backupsDue(all, (dir, name) => files[`${dir}/${name}`] || {}, (dir) => dir !== "/e", NOW).map((p) => p.id), ["main", "new"]);
+});
+
+test("a backup that failed is a problem until one works or backups are off", () => {
+  const failed = { ok: false, error: "The backup folder E:/usb is not there. Is its disk connected?" };
+  const [p] = findProblems({ backup: failed, now: NOW });
+  assert.equal(p.id, "backup");
+  assert.match(p.detail, /Is its disk connected/);
+  assert.ok(p.ja.title && p.ja.detail && p.ja.fix);
+  for (const fine of [null, {}, { ok: true }, { ...failed, on: false }]) assert.deepEqual(findProblems({ backup: fine, now: NOW }), []);
+});
 
 test("a booked reel that is not approved is red and cannot be dismissed (focus-1107)", () => {
   const posts = [

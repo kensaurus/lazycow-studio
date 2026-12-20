@@ -89,7 +89,7 @@ function closedPort() {
 
 /* ---------- a minimal MCP client over stdio ---------- */
 function startMcp(port, env = {}) {
-  const child = spawn(process.execPath, [MCP], { env: { ...process.env, STUDIO_PORT: String(port), ...env }, stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [MCP], { env: { ...process.env, STUDIO_PORT: String(port), LAZYCOW_MCP_TOOLS: "all", ...env }, stdio: ["pipe", "pipe", "pipe"] });
   const waiting = new Map();
   const stray = [];
   createInterface({ input: child.stdout }).on("line", (line) => {
@@ -213,14 +213,14 @@ test("mcp: schedule_reel (browser helper) refuses a reel that is not approved, a
     const tool = tools.find((t) => t.name === "schedule_reel");
     assert.ok(tool, "schedule_reel is listed");
     assert.deepEqual(tool.inputSchema.required, ["slug", "network", "at"]);
-    assert.deepEqual(tool.inputSchema.properties.network.enum, ["x", "tiktok", "gbp"]);
+    assert.deepEqual(tool.inputSchema.properties.network.enum, ["tiktok", "gbp"], "X forbids posting by a script, and the studio refuses it: never offered");
     assert.match(tool.description, /approved/i);
-    const refused = await c.tool("schedule_reel", { slug: "view-1107", network: "x", at: "2026-11-16T19:00+09:00" });
+    const refused = await c.tool("schedule_reel", { slug: "view-1107", network: "tiktok", at: "2026-11-16T19:00+09:00" });
     assert.equal(refused.isError, true);
     assert.match(refused.content[0].text, /Refused.*"rendered".*not "approved"/);
     const unknown = await c.tool("schedule_reel", { slug: "ghost-1", network: "tiktok", at: "2026-11-16T19:00+09:00" });
     assert.equal(unknown.isError, true, "no review record: fail closed");
-    const naive = await c.tool("schedule_reel", { slug: "fire-1107", network: "x", at: "2026-11-16T19:00" });
+    const naive = await c.tool("schedule_reel", { slug: "fire-1107", network: "tiktok", at: "2026-11-16T19:00" });
     assert.equal(naive.isError, true, "a time without its zone is refused");
     assert.ok(!studio.calls.some((x) => x.path === "/api/helper/schedule"), "nothing was sent to the helper");
 

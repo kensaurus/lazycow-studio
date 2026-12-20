@@ -93,7 +93,7 @@ else check cpu ok "Processor" "$THREADS threads"; fi
 
 # Memory
 RAM_TXT=$(awk -v g="$RAM_GB" 'BEGIN { printf "%.0f GB", g }')
-if lt "$RAM_GB" "$RAM_MIN"; then check ram blocked "Memory" "$RAM_TXT" "The footage search and the renderer need about 4 GB together. Use a computer with 8 GB or more."
+if lt "$RAM_GB" "$RAM_MIN"; then check ram blocked "Memory" "$RAM_TXT" "The footage search and the renderer need about 4 GB together. The minimum is 6 GB: use a computer with more memory."
 elif lt "$RAM_GB" "$RAM_SLOW"; then check ram slow "Memory" "$RAM_TXT" "Close browser tabs and other apps before making several reels at once."
 else check ram ok "Memory" "$RAM_TXT"; fi
 

@@ -29,6 +29,8 @@ Open the studio at **http://127.0.0.1:4317** on the studio computer. If the page
 
 *The whole idea in one loop: review, Approve, booked. The [40-second demo](media/lazycow-demo.mp4) shows the rest, from the footage to the results. Both are recorded in the author's own studio for the author's own business (everyone on camera agreed).*
 
+Only want one reel to start with? [Your first reel](first-reel.md) is the short way: about ten minutes of your time.
+
 New here, with no terminal? Download the release zip, unzip it, read **README.TXT** and double-click **Start Lazycow**
 ([how it works](../scripts/bootstrap/README.md)). Lazy Kenji, on the cow-print bean bag, walks you through the rest. If
 you like your tours loud, press the blinking **DO NOT CLICK** button at the end of the setup guide (or find "90s pop-up
@@ -50,7 +52,7 @@ The page shows a **Getting started** list until each step is done. The steps, in
    Under **More**, the length: the short loop (13-25 s), the long explainer (40-60 s) or **Site walk (25-40 s)**: five long, slow moving shots with the headline from the first frame and the loop ending, the cut that keeps viewers like a camera time-lapse. A site walk needs at least three video clips of about 6 s or more; film slow, steady shots of 10 s or longer for it.
 6. **Make › To review**. Watch each reel. Press **Approve** or **Reject**.
 7. **Settings › Accounts**. Connect each network once.
-8. **Post › Plan posts**. The studio books your approved reels, one post a day per network.
+8. **Post › Plan posts**. The studio books your approved reels: at most one post a day and five a week per network.
 
 ```mermaid
 flowchart LR
@@ -793,6 +795,30 @@ Two project settings change how shots are graded (both are plain fields in the p
 
 Each shot in `manifest.json` records what was done: `shots[].color` (measured values, the target, the gains) and `shots[].stab` (the measured shake, the threshold, and whether it was steadied, with the reason).
 
+### Backups, and putting one back
+
+The studio copies its own records once a day while it is on: bookings, results, reel plans, words and settings. It keeps
+the newest seven copies of each project. Footage, finished videos, keys and sign-ins are not in a copy.
+
+**Settings › General & AI › Everyday › Backups** says when the last copy was made, and has **Back up now**. The copies
+are made beside the studio's data, so a dead disk would take both. Type a folder on another disk, or one that a cloud
+drive copies, and press **Save**. If a copy fails, **What needs you** says so.
+
+To put one back:
+
+1. Close the studio. The command refuses to run while it is open.
+2. Open a terminal in the studio's folder and run `npm run backup -- restore "<the zip>"`. If you installed with **Start
+   Lazycow** on Windows, run `"%LOCALAPPDATA%\Lazycow\node\node.exe" scripts\backup.mjs restore "<the zip>"` in a Command
+   Prompt instead.
+3. Start the studio again. On a new computer, connect your accounts, short links and website visits again, because
+   sign-ins and keys are not in the copy.
+
+The copy goes back into the project it was made from, whichever one is open. On a new computer, make that project in the
+studio first, then add `--project` and its id (the command lists them). Either everything is put back or nothing is.
+
+What was there before is kept in a zip named `before-restore-…`, in the same folder. `npm run backup -- status`
+lists the copies of the main project.
+
 ## When something goes wrong
 
 ![Today › Activity log: every job of the last day, one lane per kind, coloured by result; a bar opens its log lines](img/pages/log.gif)
@@ -877,7 +903,7 @@ Read the message on the post or the part.
 </details>
 
 <details>
-<summary><b>X, TikTok, Google Maps, LINE or LinkedIn did not book</b></summary>
+<summary><b>TikTok, Google Maps, LINE or LinkedIn did not book</b></summary>
 
 These go through the Chrome link. Check **Settings › General & AI › Chrome link** says "Linked to your Chrome". If a small Chrome window titled "Welcome" is open, press **Allow & select** in it, and keep that window open. To skip that click for good, save the Chrome link key there once. More in [helper.md](helper.md).
 
@@ -944,7 +970,7 @@ The same word can sit on different counts (30 Nov 2026: an outside review found 
 | Reels and videos | Reels header | Every reel, Site walk, explainer and long video of the project; photo posts are counted on their own |
 | Reels made | Workflow | Reels with a finished render, set aside or not; drafts not yet rendered are not counted |
 | Approved | Reels chips, Workflow | Reels a person approved; the chip counts those still waiting to be booked, Workflow counts every one ever approved |
-| Channels switched on | Settings | Each on switch in Settings › Accounts; a network's Stories count as their own channel |
+| Networks in use | Settings, Accounts | The networks switched on in Settings › Accounts: the ones under Ready and Needs one step together. Stories belong to their network and are not counted again |
 | Networks with a way out | Accounts map | The switched-on networks the studio can post to or reminds you about |
 | Networks in Results | Learn › Where | Networks with at least one post in the window, including ones switched off since |
 | AI tools on reels so far | Spending limit | Money spent on AI tools used on reels (what the limit stops) |

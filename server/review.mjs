@@ -26,7 +26,7 @@
  */
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
@@ -43,7 +43,10 @@ import { AUTO_NETS, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, OP
 import { setStartup, startupState } from "../scripts/autostart.mjs";
 import qrcode from "qrcode-generator";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
-import { createStore as problemStore, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, supersededHelperRuns } from "./problems.mjs";
+import { extraRoutes } from "./routes/extras.mjs";
+import { sampleMaker } from "./sample.mjs";
+import { stillToGo, waitsForReview } from "./counts.mjs";
+import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, supersededHelperRuns } from "./problems.mjs";
 import { sharedRead, forgetSharedReads, onJobEvent } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
@@ -71,7 +74,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "routes/extras.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -113,8 +116,8 @@ const WS_COLORS = ["#2f7d4f", "#2563eb", "#c2410c", "#9333ea", "#0e7490", "#be12
 function readWorkspaces() {
   try {
     const w = JSON.parse(readFileSync(WS_FILE, "utf8"));
-    return { active: typeof w.active === "string" ? w.active : "main", list: Array.isArray(w.list) ? w.list : [] };
-  } catch { return { active: "main", list: [] }; }
+    return { active: typeof w.active === "string" ? w.active : "main", list: Array.isArray(w.list) ? w.list : [], gone: Array.isArray(w.gone) ? w.gone : [] };  // gone: taken off the list, files kept
+  } catch { return { active: "main", list: [], gone: [] }; }
 }
 function writeWorkspaces(w) { mkdirSync(HOME_DIR, { recursive: true }); writeFileSync(WS_FILE, JSON.stringify(w, null, 2)); }
 const WS = readWorkspaces();
@@ -317,13 +320,13 @@ function workspacesView() {
     data: SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data"), source: SHELL_ENV.STUDIO_SOURCE || FILE_ENV_BASE.STUDIO_SOURCE || "" }];
   for (const x of w.list) {
     if (x.id === "main") continue;
-    out.push({ id: x.id, name: x.name, color: x.color, consentAll: !!x.consentAll, data: x.env?.STUDIO_DATA || "", source: x.env?.STUDIO_SOURCE || "", created: x.created || null });
+    out.push({ id: x.id, name: x.name, color: x.color, consentAll: !!x.consentAll, ...(x.sample ? { sample: true } : {}), data: x.env?.STUDIO_DATA || "", source: x.env?.STUDIO_SOURCE || "", created: x.created || null });
   }
   const busyJobs = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
   const pend = pendingSwitch ? { id: pendingSwitch.id, name: out.find((x) => x.id === pendingSwitch.id)?.name || pendingSwitch.id, since: pendingSwitch.since,
     busy: busyJobs.length, what: busyJobs[0] ? `${busyJobs[0].slug}: ${busyJobs[0].label || busyJobs[0].kind}`.slice(0, 120) : "" } : null;
   const active = PINNED || w.active;  // a pinned studio shows its own project as the open one
-  return { active: out.some((x) => x.id === active) ? active : "main", running: ACTIVE_WS?.id || "main", home: HOME_DIR, list: out, pending: pend, pinned: PINNED,
+  return { active: out.some((x) => x.id === active) ? active : "main", running: ACTIVE_WS?.id || "main", home: HOME_DIR, list: out, pending: pend, pinned: PINNED, canSample: !PINNED && !QUIET,
     elsewhere: { ...otherStudios } };
 }
 /* ---------- All projects at once (owner, 14 Nov: "really bad uiux and user journey to keep pressing between different
@@ -338,7 +341,7 @@ async function summaryView() {
     const o = await ask({ cmd: "overview" });
     own = new Set((o.reels || []).map((r) => r.slug));
     const mine = (o.reels || []).filter((r) => !r.house);
-    toReview = mine.filter((r) => r.rendered && r.status === "rendered" && !r.wordsPending && ![...jobs.values()].some((j) => j.slug === r.slug && ["queued", "running"].includes(j.status)));
+    toReview = mine.filter((r) => waitsForReview(r, { busy: [...jobs.values()].some((j) => j.slug === r.slug && ["queued", "running"].includes(j.status)) }));
     reels = { total: mine.length, review: toReview.length, approved: mine.filter((r) => r.status === "approved").length,
       rejected: mine.filter((r) => r.status === "rejected").length };
   } catch { /* the helper is starting: no counts this time */ }
@@ -347,10 +350,10 @@ async function summaryView() {
     // the posting log is one for every project: count this project's reels and long videos only
     try { for (const v of vlogsView().parts || []) own?.add(v.slug); } catch { /* no long videos */ }
     const list = (Array.isArray(rows) ? rows : rows?.posts || []).filter((x) => !own || own.has(x.slug));
-    // A reel marked Don't post never waits for review: the same rule as the page's own count (needsReview, 00-core.js).
+    // A reel marked Don't post never waits for review: the same rules as the page's own counts (counts.mjs, ui/js/00-counts.js).
     const off = new Set(list.filter((x) => x.status === "skipped").map((x) => x.slug));
     if (reels) reels.review = toReview.filter((r) => !off.has(r.slug)).length;
-    const ahead = list.filter((x) => ["scheduled", "queued", "planned"].includes(x.status) && Date.parse(x.at) > Date.now()).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    const ahead = list.filter((x) => stillToGo(x)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     const week = Date.now() - 7 * 864e5;
     posts = { booked: ahead.length, next: ahead[0] ? { slug: ahead[0].slug, network: ahead[0].network, at: ahead[0].at } : null,
       postedWeek: list.filter((x) => x.status === "posted" && Date.parse(x.at) > week).length };
@@ -432,14 +435,30 @@ setInterval(() => {
   setPending(null);
   restartSelf();
 }, 5000);
-/** A new project: its own data folder under STUDIO_HOME/projects/<id>, sharing this studio's Python and ffmpeg. */
-function createWorkspace(b) {
+/** A new project: its own data folder under STUDIO_HOME/projects/<id>, sharing this studio's Python and ffmpeg.
+ *  `fill` writes more into it before it is on the list: when that fails, neither the project nor its folder is left.
+ *  `back`: a person asks for a project by the exact name of one taken off the list: that one comes back as it was.
+ *  Otherwise a new project never goes into a folder that is there already: every name without Latin letters has the id
+ *  "project", and one business must never open another's reels and sign-ins.
+ *  @param {any} b @param {((data: string, source: string) => Record<string, unknown>)|null} [fill] returns more for its entry
+ *  @param {{back?: boolean}} [how] */
+function createWorkspace(b, fill, { back } = {}) {
   const name = cleanName(b.name);
   if (!name) throw Object.assign(new Error("name: a short name for the project"), { status: 400 });
   const w = readWorkspaces();
+  const old = back ? w.gone.findLast((x) => x.name === name && existsSync(x.env?.STUDIO_DATA || "") && !w.list.some((y) => y.id === x.id)) : null;
+  if (old) {
+    if (b.source && !existsSync(resolve(String(b.source)))) throw Object.assign(new Error("footage folder not found: " + b.source), { status: 400 });
+    if (b.source) old.env.STUDIO_SOURCE = resolve(String(b.source));
+    w.gone = w.gone.filter((x) => x !== old);
+    w.list.push(old);
+    writeWorkspaces(w);
+    return { ...old, back: true };
+  }
   let id = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "project";
-  if (id === "main") id = "main-2";
-  for (let n = 2; w.list.some((x) => x.id === id); n++) id = id.replace(/-\d+$/, "") + "-" + n;
+  if (id === "main" || id === "sample") id += "-2";  // "sample" is how an agent asks for the sample cafe (mcp.mjs)
+  const taken = () => [...w.list, ...w.gone].some((x) => x.id === id) || existsSync(join(HOME_DIR, "projects", id));
+  for (let n = 2; taken(); n++) id = id.replace(/-\d+$/, "") + "-" + n;
   const data = join(HOME_DIR, "projects", id);
   const source = b.source ? resolve(String(b.source)) : join(data, "footage");
   if (b.source && !existsSync(source)) throw Object.assign(new Error("footage folder not found: " + source), { status: 400 });
@@ -455,10 +474,24 @@ function createWorkspace(b) {
   const entry = { id, name, color: WS_COLORS.includes(b.color) ? b.color : WS_COLORS[(w.list.length + 1) % WS_COLORS.length], created: new Date().toISOString(),
     env: { STUDIO_DATA: data, STUDIO_SOURCE: source, STUDIO_DRAFTS: join(data, "drafts"), STUDIO_READY: join(data, "ready"), STUDIO_PROJECTS: join(data, "projects"),
       STUDIO_WORKSPACE: name, STUDIO_TZ: tz, STUDIO_PY: PY, STUDIO_TOOLS: TOOLS_DIR } };
+  if (fill) {
+    try { Object.assign(entry, fill(data, source)); }
+    catch (err) { try { rmSync(data, { recursive: true, force: true }); } catch { /* a file is held: it stays, off the list */ } throw err; }
+  }
   w.list.push(entry);
   writeWorkspaces(w);
   return entry;
 }
+/** Takes a project off the list; its folders and files stay where they are, and its entry is kept to bring it back. */
+function forgetWorkspace(id) {
+  const w = readWorkspaces(), x = w.list.find((y) => y.id === id);
+  if (!x) return;
+  w.list = w.list.filter((y) => y !== x);
+  w.gone = [...w.gone.filter((y) => y.id !== id), x];
+  writeWorkspaces(w);
+}
+/* The sample cafe (server/sample.mjs): made once, then the same one again. */
+const sampleProject = sampleMaker({ root: ROOT, ffmpeg: FFMPEG, home: HOME_DIR, projects: () => readWorkspaces().list, create: createWorkspace });
 /* Share a project: one JSON file with what makes it this brand (name, networks, profile kit, word bank, reel plans).
    Never secrets, sign-ins, keys, footage or renders: those stay on this computer. Import makes a new project from it. */
 const SHARE_FORMAT = "lazycow-project";
@@ -1334,10 +1367,10 @@ function restoreQueue() {
 }
 setTimeout(restoreQueue, 2500);
 /* Refuse to start a render that would fill the disk halfway through (a half-written reel is worse than none). */
-function diskGuard() {
-  const free = freeDiskBytes(DATA);
+function diskGuard(dir = DATA) {
+  const free = freeDiskBytes(dir);
   if (free != null && free < LIMITS.diskGb.min * 1024 ** 3) {
-    const err = new Error(`Only ${(free / 1024 ** 3).toFixed(1)} GB free where the studio keeps renders (${DATA}). A reel needs about ${LIMITS.diskGb.min} GB while it renders: free some space, then try again.`);
+    const err = new Error(`Only ${(free / 1024 ** 3).toFixed(1)} GB free where the studio keeps renders (${dir}). A reel needs about ${LIMITS.diskGb.min} GB while it renders: free some space, then try again.`);
     err.status = 507;
     throw err;
   }
@@ -1490,12 +1523,13 @@ function startTask(key, kind, args, onDone = null, env = ENV) {
    renders or another footage job runs, so it never slows a build. */
 const WATCH_MINUTES = Number.isFinite(+process.env.STUDIO_WATCH_MINUTES) && process.env.STUDIO_WATCH_MINUTES !== "" ? +process.env.STUDIO_WATCH_MINUTES : 30;
 const watch = { every: WATCH_MINUTES, last: null, why: null, next: null };
+const SAMPLE_WHY = "the sample's clips";
 function startWatch(why) {
   const busy = jobs.get("footage");
   if (busy?.status === "running") return busy;
   watch.last = Date.now();
   watch.why = why;
-  return startTask("footage", "watch", ["sources", "watch"], (job) => { if ((job.result?.added || 0) > 0) autoDrafts(`${job.result.added} new files`); });
+  return startTask("footage", "watch", ["sources", "watch"], (job) => { if ((job.result?.added || 0) > 0 || why === "sample") autoDrafts(why === "sample" ? SAMPLE_WHY : `${job.result.added} new files`); });
 }
 /* Drafts from new footage, by themselves: when the watcher or a Google Photos import brings in new clips, the
    studio proposes a few reels from the last days' footage (different looks, the learned choices) and renders
@@ -1526,7 +1560,7 @@ async function draftsCoverage() {
 }
 async function autoDrafts(why) {
   if (QUIET) return;  // STUDIO_QUIET: a look-only studio catalogues what a person adds, but never makes reels by itself
-  const perDay = await draftsPerDay(), today = draftsToday();
+  const perDay = why === SAMPLE_WHY ? 1 : await draftsPerDay(), today = draftsToday();
   const state = { themeAt: 0, ...draftsState() };
   const room = draftsRoom({ quiet: QUIET, perDay, state, today });
   if (room <= 0) return;
@@ -1612,6 +1646,33 @@ function tickOtherPosts() {
   }
 }
 setInterval(tickOtherPosts, 5 * 60_000).unref();
+
+/* Backups (py/studio/backup.py; BL-006): once a day, while the studio is on, each project's catalog, reel plans, words
+   and settings go into one zip. Every project, not only the open one. A backup that failed is tried again after 6 hours;
+   the open project's failure is a problem on Needs you (problems.mjs backupProblem) until one works. */
+const backupOnce = shareRuns();
+const backupPy = (action, input, ws = ACTIVE_WS, env = ENV) => backupOnce(`${ws?.id || "main"} ${action} ${JSON.stringify(input ?? "")}`,
+  () => pyResult(["backup", action, "--inside", ws?.id || "main"], input === undefined ? undefined : JSON.stringify(input), 15 * 60_000, env));
+const backupFile = (dir, name) => { try { return JSON.parse(readFileSync(join(dir, name), "utf8")) || {}; } catch { return {}; } };
+let backingUp = null;
+async function tickBackup() {
+  if (QUIET || backingUp) return backingUp;
+  backingUp = (async () => {
+    const open = ACTIVE_WS?.id || "main";
+    const all = [{ id: "main", ws: null }, ...readWorkspaces().list.filter((w) => w.id !== "main").map((w) => ({ id: w.id, ws: w }))].map((o) => {
+      const env = o.id === open ? ENV : projectEnv(o.ws);
+      return { ...o, env, dir: o.id === open ? DATA : String(env.STUDIO_DATA || join(ROOT, "data")) };
+    });
+    for (const o of backupsDue(all, backupFile, (dir) => existsSync(join(dir, "catalog")))) {
+      const r = await backupPy("now", undefined, o.ws, o.env).catch((e) => ({ error: e.message }));
+      if (r.error) console.error(`[backup] ${o.id}: ${r.error}`);
+      if (o.id === open) tickProblems().catch(() => {});
+    }
+  })().finally(() => { backingUp = null; });
+  return backingUp;
+}
+setTimeout(() => tickBackup().catch((e) => console.error(`[backup] ${e.message || e}`)), 10 * 60_000).unref();
+setInterval(() => tickBackup().catch((e) => console.error(`[backup] ${e.message || e}`)), 60 * 60_000).unref();
 /* Keep bookings on the newest render (owner, 2026-11-10: "86 bookings use an older render - fix this"). A booking
    made before its reel got new words carries the old words on the network. Once the reel is re-rendered and approved,
    the studio swaps it at the same time slot by itself, one at a time: Facebook and YouTube by API, X and TikTok in
@@ -1743,6 +1804,8 @@ setTimeout(tickReplace, 120_000);
 // BL-144: a project never read before (a new one, its folder already full) is read a few seconds after start, so Home
 // does not say "Drop your videos here" over footage that is already there (server/first-start.mjs).
 if (firstStartRead({ quiet: QUIET, watchMinutes: WATCH_MINUTES, data: DATA }).read) setTimeout(() => startWatch("first start"), 5_000);
+// The sample cafe, with no reel made yet: a person pressed for one, so it is made also where nothing is drafted by itself.
+if (ACTIVE_WS?.sample && !QUIET && !draftsState().total) setTimeout(() => startWatch("sample"), 3000);
 if (WATCH_MINUTES > 0) {
   setTimeout(tickWatch, 90_000);  // first look shortly after start, once the helper has loaded
   setInterval(tickWatch, WATCH_MINUTES * 60_000);
@@ -2109,7 +2172,7 @@ async function tickProblems() {
     let readErrs = {};
     try { readErrs = readErrors(DATA); } catch { /* no numbers read yet */ }
     for (const id of supersededHelperRuns(PROBLEMS.open(), Array.isArray(posts) ? posts : [])) PROBLEMS.clear(id);  // over: the network booked fine since
-    if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, parts, connections, perf: perfNow, reach, aiHealth, readErrors: readErrs }))) writeEvent("problems", { count: PROBLEMS.open().length });
+    if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, parts, connections, perf: perfNow, reach, aiHealth, readErrors: readErrs, backup: { ...backupFile(DATA, "backup-last.json"), on: backupFile(DATA, "backup.json").on !== false } }))) writeEvent("problems", { count: PROBLEMS.open().length });
   })().finally(() => { problemsRunning = null; });
   return problemsRunning;
 }
@@ -2320,7 +2383,12 @@ function sendText(res, code, text, headers) {
   res.writeHead(code, { ...headers, "content-length": buf.length });
   res.end(buf);
 }
+/* Every JSON error carries a short `code` beside its sentence, so a script or an agent never has to read prose: the
+   route's own (bad_input, faces, no_key, ...), else one for its HTTP status. The sentences may change; the codes do not. */
+const STATUS_CODES = { 400: "bad_input", 401: "no_token", 402: "cap", 403: "forbidden", 404: "not_found", 409: "conflict", 413: "too_big", 415: "bad_type",
+  422: "unprocessable", 429: "rate_limited", 500: "error", 502: "upstream", 503: "unavailable", 504: "timeout", 507: "disk_full" };
 function send(res, code, body, type = "application/json") {
+  if (code >= 400 && body && typeof body === "object" && body.error && !body.code) body = { ...body, code: STATUS_CODES[code] || "error" };
   sendText(res, code, typeof body === "string" ? body : JSON.stringify(body), { "content-type": type });
 }
 function allowed(path) {
@@ -2444,12 +2512,16 @@ function serveShare(req, res, url) {
   return sendFile(req, res, s.path);
 }
 
+const extras = extraRoutes({ send, body, footMapPy, eyesPy, enginePy, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy });
 const server = createServer(async (req, res) => {
   // No other site may show the studio inside a frame: a see-through frame could line Approve or Post up under a decoy
   // button (security review 13 Nov). The studio never frames itself.
   res.setHeader("x-frame-options", "DENY");
   res.setHeader("content-security-policy", "frame-ancestors 'none'");
   res.setHeader("x-content-type-options", "nosniff");
+  // /api/v1/... is /api/...: the address to build on (docs/openapi.yaml). Rewritten before anything looks at it, so every
+  // rule below (host, origin, token) sees the one real path.
+  if (req.url.startsWith("/api/v1/")) req.url = "/api/" + req.url.slice(8);
   const url = new URL(req.url, "http://127.0.0.1");
   if (req.method !== "GET" && req.method !== "HEAD") forgetSharedReads();
   // /api/collect* was renamed /api/intake* (0.12): ad blockers drop any URL ending in /collect as analytics, and the page
@@ -2819,123 +2891,7 @@ const server = createServer(async (req, res) => {
         return send(res, 200, await planCheck("save", keep));
       } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
     }
-    /* The footage map (py/studio/footmap.py, BL-247): every clip placed by what it shows, coloured by use, with what to
-       film next. Read-only; the layout is cached per set of clips (the first one takes seconds). */
-    if (req.method === "GET" && url.pathname === "/api/footage/map") {
-      const over = Number(url.searchParams.get("over") || 3);
-      if (!Number.isInteger(over) || over < 2 || over > 20) return send(res, 400, { error: "over: a whole number of reels, 2 to 20", code: "bad_input" });
-      try { return send(res, 200, await footMapPy({ over })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "footage_map" }); }
-    }
-    /* A closer look at each clip on the project's own vision model (py/studio/eyes.py, BL-246): opt-in, never paid.
-       Runs after each footage tagging when on; "run" looks at the next batch now. */
-    if (url.pathname === "/api/eyes" && req.method === "GET") {
-      try { return send(res, 200, await eyesPy("status")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "eyes" }); }
-    }
-    if (url.pathname === "/api/eyes/settings" && req.method === "POST") {
-      try {
-        const b = await body(req), keep = {};
-        for (const k of ["on", "perRun"]) if (b[k] !== undefined) keep[k] = b[k];
-        return send(res, 200, await eyesPy("save", keep));
-      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
-    }
-    /* Which engine draws a reel (py/studio/engines.py, BL-242): remotion (the built-in looks), hyperframes (the
-       person's own HTML composition; installed on demand, about 420 MB) or both (Remotion, plus a HyperFrames copy to
-       compare). GET reads it; POST {engine, template?} saves it; POST /install installs HyperFrames as a job. */
-    if (url.pathname === "/api/render-engine" && (req.method === "GET" || req.method === "POST")) {
-      try {
-        if (req.method === "GET") return send(res, 200, await enginePy("status"));
-        const b = await body(req);
-        if (!["remotion", "hyperframes", "both"].includes(b.engine)) return send(res, 400, { error: "engine: remotion, hyperframes or both", code: "bad_input" });
-        if (b.template != null && (typeof b.template !== "string" || b.template.length > 500)) return send(res, 400, { error: "template: a folder path, at most 500 characters", code: "bad_input" });
-        return send(res, 200, await enginePy("save", { engine: b.engine, ...(b.template != null ? { template: b.template } : {}) }));
-      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
-    }
-    if (url.pathname === "/api/render-engine/install" && req.method === "POST") {
-      return send(res, 200, jobView(startTask("engine-install", "install", ["engine", "install"])));
-    }
-    if (url.pathname === "/api/eyes/run" && req.method === "POST") {
-      return send(res, 200, jobView(startTask("eyes", "look", ["library", "--look"])));
-    }
-    /* For the project's own website (py/studio/website.py, BL-253): each reel on YouTube as an embed with its
-       VideoObject JSON-LD, and an llms.txt draft from the project's facts. Nothing is posted; the person pastes them. */
-    if (req.method === "GET" && (url.pathname === "/api/site/videos" || url.pathname === "/api/site/llms")) {
-      try { return send(res, 200, await websitePy(url.pathname.endsWith("llms") ? "llms" : "videos")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "website" }); }
-    }
-    /* Lighthouse on the home and booking pages (or ?url=, an https address) through PageSpeed Insights, with the
-       person's own free key (PAGESPEED_API_KEY, saved by POST /api/settings {pagespeed_key}). Read-only. */
-    if (req.method === "GET" && url.pathname === "/api/site/speed") {
-      const one = url.searchParams.get("url") || "";
-      if (one && !/^https:\/\/[^\s]{3,500}$/.test(one)) return send(res, 400, { error: "url: an https:// address", code: "bad_input" });
-      try { return send(res, 200, await websitePy("speed", one ? { urls: [one] } : {})); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "speed" }); }
-    }
-    /* What people searched before finding the website (py/studio/searchconsole.py): the main Google sign-in plus the
-       Search Console permission (/api/youtube/connect?extra=search). Read-only. */
-    if (req.method === "GET" && url.pathname === "/api/site/searches") {
-      const kind = url.searchParams.get("kind") || "web", days = Number(url.searchParams.get("days") || 28);
-      if (!["web", "video"].includes(kind) || !Number.isInteger(days) || days < 1 || days > 480) return send(res, 400, { error: "kind: web or video; days: 1 to 480", code: "bad_input" });
-      try { return send(res, 200, await searchesPy({ kind, days })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "searches" }); }
-    }
-    /* The Google Business Profile's own numbers around each update the studio posted (py/studio/gbp.py, BL-248). */
-    if (req.method === "GET" && url.pathname === "/api/gbp/performance") {
-      const days = Number(url.searchParams.get("days") || 90);
-      if (!Number.isInteger(days) || days < 14 || days > 540) return send(res, 400, { error: "days: 14 to 540", code: "bad_input" });
-      try { return send(res, 200, await gbpPy({ days })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: /pick the one/.test(e.message) ? "gbp_pick" : "gbp" }); }
-    }
-    // The listings the Google account manages, and the one this project uses (found by itself when there is one).
-    if (req.method === "GET" && url.pathname === "/api/gbp/listings") {
-      try { return send(res, 200, await gbpPy({}, "listings")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "gbp" }); }
-    }
-    if (req.method === "POST" && url.pathname === "/api/gbp/listing") {
-      try {
-        const b = await body(req);
-        if (!/^(locations\/)?\d{1,30}$/.test(String(b.location || ""))) return send(res, 400, { error: "location: the listing's number", code: "bad_input" });
-        return send(res, 200, await gbpPy({ location: String(b.location) }, "pick"));
-      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
-    }
-    /* The person applied for Google's Basic API Access (2 Dec 2026): remembered so the studio says "waiting on Google"
-       instead of offering the form again (Google asks for one request per project). {case?, on?} or {remove: true}. */
-    if (req.method === "POST" && url.pathname === "/api/gbp/applied") {
-      try {
-        const b = await body(req);
-        if (b.case != null && !/^[A-Za-z0-9-]{0,40}$/.test(String(b.case))) return send(res, 400, { error: "case: Google's case id (letters, digits, dashes)", code: "bad_input" });
-        if (b.on != null && !/^\d{4}-\d\d-\d\d$/.test(String(b.on))) return send(res, 400, { error: "on: a day, YYYY-MM-DD", code: "bad_input" });
-        return send(res, 200, await gbpPy({ case: String(b.case || ""), on: String(b.on || ""), remove: b.remove === true }, "applied"));
-      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
-    }
-    /* Short links through the project's own Shlink (py/studio/shortlinks.py, BL-249). The key stays in the project's
-       data folder and is never sent back. */
-    if (url.pathname === "/api/shortlinks" && (req.method === "GET" || req.method === "POST")) {
-      try {
-        if (req.method === "GET") return send(res, 200, await shortPy("view"));
-        const b = await body(req), keep = {};
-        for (const k of ["on", "url", "key"]) if (b[k] !== undefined) keep[k] = b[k];
-        return send(res, 200, await shortPy("save", keep));
-      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
-    }
-    if (req.method === "GET" && url.pathname === "/api/shortlinks/visits") {
-      try { return send(res, 200, await shortPy("visits")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "shortlinks" }); }
-    }
-    /* Who talks about the project on Bluesky and YouTube (py/studio/mentions.py, BL-251). Read-only; kept an hour. */
-    if (req.method === "GET" && url.pathname === "/api/mentions") {
-      try { return send(res, 200, await mentionsPy({ fresh: url.searchParams.get("fresh") === "1" })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "mentions" }); }
-    }
-    /* Website visits per reel (py/studio/visits.py, BL-209): the project's analytics (Umami, Plausible or GA4) read for
-       the utm_campaign every posted link carries. The key is written to the project's data folder, never sent back. */
-    if (url.pathname === "/api/visits/settings" && (req.method === "GET" || req.method === "POST")) {
-      try {
-        if (req.method === "GET") return send(res, 200, await visitsPy("view"));
-        const b = await body(req), keep = {};
-        for (const k of ["source", "url", "site", "property", "key"]) if (b[k] !== undefined) keep[k] = typeof b[k] === "string" ? b[k].slice(0, 6000) : b[k];
-        return send(res, 200, await visitsPy("save", keep));
-      } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
-    }
-    if (req.method === "POST" && url.pathname === "/api/visits/test") {
-      try { return send(res, 200, await visitsPy("test")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "visits" }); }
-    }
-    if (req.method === "GET" && url.pathname === "/api/visits/reels") {
-      const days = /^\d{1,3}$/.test(url.searchParams.get("days") || "") ? Math.min(365, Math.max(1, Number(url.searchParams.get("days")))) : 30;
-      try { return send(res, 200, await visitsPy("reels", { days })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "visits" }); }
-    }
+    if (await extras(req, res, url)) return;  // server/routes/extras.mjs
     if (req.method === "POST" && url.pathname === "/api/channels/set") {
       const b = await body(req);
       if (!NET_RX.test(b.id || "") || !channelsView().channels.some((c) => c.id === b.id)) return send(res, 400, { error: "network id" });
@@ -3420,8 +3376,18 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/workspaces") {
       const b = await body(req);
-      const made = createWorkspace(b);
-      return send(res, 200, { made: made.id, ...workspacesView() });
+      const made = createWorkspace(b, null, { back: true });
+      return send(res, 200, { made: made.id, ...(made.back ? { back: true } : {}), ...workspacesView() });
+    }
+    /* The sample cafe: a project with footage in it, to try the studio before adding a folder of your own. Opening it is
+       the caller's next step (/api/workspaces/switch); the studio then reads its clips and drafts one reel by itself. */
+    if (req.method === "POST" && url.pathname === "/api/workspaces/sample") {
+      if (PINNED) return send(res, 409, { error: `This studio is pinned to the project ${PINNED} (STUDIO_PROJECT); make the sample in the main studio.` });
+      if (QUIET) return send(res, 409, { error: "This studio is for looking only (STUDIO_QUIET=1), so it would never make the sample's reel." });
+      const b = await body(req);
+      mkdirSync(HOME_DIR, { recursive: true });
+      diskGuard(HOME_DIR);
+      return send(res, 200, { ...await sampleProject(b.lang === "ja" ? "ja" : "en"), ...workspacesView() });
     }
     if (req.method === "GET" && url.pathname === "/api/workspaces/export") {
       const out = exportProject();
@@ -3454,12 +3420,9 @@ const server = createServer(async (req, res) => {
       return send(res, 200, workspacesView());
     }
     if (req.method === "POST" && url.pathname === "/api/workspaces/forget") {
-      // Takes the project off the list; its folders and files stay where they are.
       const b = await body(req);
-      const w = readWorkspaces();
       if (b.id === "main" || b.id === (ACTIVE_WS?.id || "main")) return send(res, 400, { error: "switch to another project first; the main one stays" });
-      w.list = w.list.filter((y) => y.id !== b.id);
-      writeWorkspaces(w);
+      forgetWorkspace(b.id);
       return send(res, 200, workspacesView());
     }
     /* Switch project. A render or upload in flight is never cut off: with jobs running the switch waits for them

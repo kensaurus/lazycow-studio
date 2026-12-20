@@ -150,7 +150,7 @@ claude mcp add lazycow -- ssh you@your-server docker exec -i lazycow-studio-1 no
 
 ## What does not work in a container
 
-- **X, TikTok, Google Maps, LINE and LinkedIn scheduling, and the Pinterest and Threads helper.** The browser helper
+- **TikTok, Google Maps, LINE and LinkedIn scheduling, and the Pinterest and Threads helper.** The browser helper
   ([helper.md](helper.md)) drives your own Chrome through the Playwright extension, or opens a Chrome or Edge window
   on screen; a container has neither. Book those from the studio on your own computer, or post them by hand from the
   approved files. YouTube, Facebook Page and Bluesky post from the server as usual.
@@ -162,7 +162,7 @@ claude mcp add lazycow -- ssh you@your-server docker exec -i lazycow-studio-1 no
 
 ## What it needs
 
-The same as on a desktop (README › What you need): at least 4 threads and 6 GB of memory, 8+ threads and 12 GB
+The same as on a desktop ([what you need](reference.md#what-you-need)): at least 4 threads and 6 GB of memory, 8+ threads and 12 GB
 recommended; 20 GB or more of free disk for renders. A 9-clip reel takes about 6 to 7 minutes on a 32-thread
 desktop processor (median 357 s over 364 builds) and roughly twice that on 8 threads. The image takes about 3.4 GB of
 disk. On the first start the footage-search model (about 0.6 GB) downloads into `/data/cache`; until it is in, pages
@@ -200,6 +200,16 @@ Restore, with the studio stopped (the volume is made if it does not exist):
 docker compose stop
 docker run --rm -v lazycow_studio-data:/data -v "$PWD":/backup debian:bookworm-slim \
   sh -c 'tar xzf /backup/lazycow-data.tgz -C /data && chown -R 10001:10001 /data'
+docker compose start
+```
+
+The studio also makes a small daily copy of its own (catalog, reel plans, words, settings; no videos, keys or sign-ins) in
+`/data/backups`. To put one of those back:
+
+```sh
+docker compose stop
+docker compose run --rm studio node scripts/backup.mjs status
+docker compose run --rm studio node scripts/backup.mjs restore /data/backups/<the zip>
 docker compose start
 ```
 
@@ -247,6 +257,7 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_FFPROBE` | One particular ffprobe, used as it is. |
 | `STUDIO_TAKEOUT` | Where Google Takeout zips are read from. |
 | `STUDIO_API_TOKEN` | A token every caller must carry; required in server mode (24+ characters). |
+| `LAZYCOW_MCP_TOOLS` | `all` shows an AI agent every tool at once. Empty: the everyday tools, plus one that finds the others ([MCP](mcp.md)). |
 | `STUDIO_HOST` | The address the studio listens on (empty = this computer only). |
 | `STUDIO_ALLOWED_HOSTS` | Every name a browser reaches the studio by, comma-separated. |
 | `STUDIO_TRUST_PROXY` | `1` behind a reverse proxy: believe X-Forwarded-For and X-Forwarded-Proto from it. |

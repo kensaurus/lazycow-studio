@@ -2,6 +2,55 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.44.0 (2026-12-20)
+
+### Added
+- **Try it with a sample cafe.** No videos at hand? One press on Today opens a separate project with ten ready clips and makes
+  a reel from them. On the PC it was built on, the reel was ready seven minutes after the press. Every network is off in
+  the sample. Also `POST /api/workspaces/sample`, and `switch_project` with the id `sample` for an AI agent.
+- **Backups.** Once a day the studio copies each project's bookings, results, reel plans, words and settings into one zip
+  and keeps the newest seven. Settings › General & AI › Everyday has the switch, the folder and **Back up now**;
+  `npm run backup -- restore <zip>` puts one back, into the project it came from. Keys and sign-ins are never in a copy. Also `GET` and
+  `POST /api/backup`, and the MCP tool `back_up`.
+- [Your first reel](docs/first-reel.md), a ten-minute guide, in English and Japanese.
+- **Copy the report** in Settings › About and usage: how far setup got, as text for a bug report. It is sent nowhere.
+- `/api/v1/…` answers every `/api/…` path, and every error has a stable `code` beside its sentence.
+- Tests that open the page in a real Chrome.
+
+### Changed
+- **An AI agent sees 15 MCP tools at first instead of 62.** Twelve are the everyday ones. The other three find and run the
+  rest. `LAZYCOW_MCP_TOOLS=all` shows every tool at once, as before. A tool's name still works when it is not listed.
+- **Today opens with the Loop.** On a phone, what needs you comes first.
+- A post's state has the same words on every page. A failed, missing or replaced post was called "Reminder" in the log.
+- Results cards say what was found in plain words. The statistics behind it are in each card's details.
+- The minimum computer is the same everywhere: 6 GB of memory and 9 GB of free disk. README.TXT asked for 8 and 20.
+- The README says which networks your own Chrome can post to, and that it is off until you turn it on.
+
+### Fixed
+- **Make reels refused most clips that were not landscapes.** It judged every clip by a list made on a campsite, so a cup of
+  coffee counted as "a close-up of the ground" and the hands around it as "a person". Of 88 cafe photos it would have used
+  30; it now uses 81, and it still finds blurred pictures and people. Food, drinks, products, tables and hands at work
+  have tags of their own. The clips you already have are judged again the first time the studio looks for new files.
+- The bell opened a panel that the header cut off, so nothing showed.
+- A button's tip stayed over the page after a click.
+- The number in **What needs you** on Today was the one from when the page was drawn. It now follows the red button.
+- Accounts: "3 Not used" stood over a list of 1. The numbers at the top are the lists below, and Settings gives the same
+  count of networks.
+- Being made counted reels you had set aside as waiting for review.
+- The editor's issue list counted notes, so it said 11 beside a chip that said 8.
+- Key hints in the status bar were cut in the middle of a word.
+- The catalog's `posts` table was created in three places with different rules. It has one definition now, the catalog has a
+  version number, and the database refuses a post state it does not know.
+- Every page and the list of all projects count booked and waiting reels by the same rules.
+- A project you take off the list comes back as it was when you add one with the same name: its networks, profiles and
+  footage folder used to be reset. A project with another name never opens its folder. Before, names with no Latin letters
+  could share one. A project removed before this version stays in its folder under `projects`, but does not come back by name.
+- Clips whose tagging was cut off, because the studio closed or the model was not there yet, are tagged at the next look.
+
+### Removed
+- The Pinokio installer. It was never tested inside Pinokio.
+- The table of other apps in the README.
+
 ## 0.43.3 (2026-12-17)
 
 ### Fixed

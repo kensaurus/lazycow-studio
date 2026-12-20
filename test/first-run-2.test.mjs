@@ -61,7 +61,7 @@ test("BL-144: a project never read before is read a few seconds after the studio
   firstStartRead({ quiet: false, watchMinutes: 30, data, exists: (p) => { asked = p; return false; } });
   assert.equal(asked, join(data, "sources_state.json"), "the file every read writes (py/studio/sources.py STATE)");
   assert.match(server, /if \(firstStartRead\(\{ quiet: QUIET, watchMinutes: WATCH_MINUTES, data: DATA \}\)\.read\) setTimeout\(\(\) => startWatch\("first start"\), 5_000\);/);
-  assert.match(server, /"first-start\.mjs"\]/, "a change to it marks the server stale");
+  assert.match(server, /const SERVED = \[SELF, [^\n]*"first-start\.mjs"/, "a change to it marks the server stale");
 });
 
 test("BL-144: GET /api/sources?look=1 diffs the folders now, so Home can count what is not read yet", () => {

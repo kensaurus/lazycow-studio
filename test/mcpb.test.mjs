@@ -78,7 +78,7 @@ test("the bundle holds the manifest, icon, licence and a server that starts with
   assert.equal(m.server.type, "node");
   assert.ok(files.has(m.server.entry_point) && files.has(m.icon));
   assert.deepEqual(m.server.mcp_config.args, ["${__dirname}/server/index.js"]);
-  assert.deepEqual(Object.keys(m.server.mcp_config.env).sort(), ["LAZYCOW_DIR", "STUDIO_API_TOKEN", "STUDIO_PORT"]);
+  assert.deepEqual(Object.keys(m.server.mcp_config.env).sort(), ["LAZYCOW_DIR", "LAZYCOW_MCP_TOOLS", "STUDIO_API_TOKEN", "STUDIO_PORT"]);
   for (const [key, c] of Object.entries(m.user_config)) {
     assert.equal(c.required, false, `${key} is optional: the studio's .env is found by itself`);
     assert.ok(Object.values(m.server.mcp_config.env).includes(`\${user_config.${key}}`), `${key} reaches the server`);
@@ -94,7 +94,7 @@ test("the bundle holds the manifest, icon, licence and a server that starts with
   mkdirSync(studio);
   writeFileSync(join(studio, ".env"), "STUDIO_PORT=49999\n");  // never called: the handshake and tools/list need no studio
   const child = spawn(process.execPath, [join(dir, "server", "index.js")], {
-    env: { ...process.env, STUDIO_PORT: "${user_config.studio_port}", STUDIO_API_TOKEN: "", LAZYCOW_DIR: studio }, stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, STUDIO_PORT: "${user_config.studio_port}", STUDIO_API_TOKEN: "", LAZYCOW_DIR: studio, LAZYCOW_MCP_TOOLS: "${user_config.all_tools}" }, stdio: ["pipe", "pipe", "pipe"],
   });
   let stdout = "", stderr = "";
   child.stdout.on("data", (c) => { stdout += c; });

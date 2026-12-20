@@ -2,7 +2,9 @@
 let wsView = null, wsPanel = false, wsNew = false;
 const WS_SWATCH = ["#2f7d4f", "#2563eb", "#c2410c", "#9333ea", "#0e7490", "#be123c", "#a16207", "#4d7c0f"];
 async function loadWorkspaces() {
+  const first = !wsView;
   try { wsView = await api("/api/workspaces"); } catch { wsView = null; }
+  if (first && wsView && overview && atHome() && page === "home") renderHome(true);  // the sample cafe's button waits for this answer
   paintWsChip(); if (wsPanel) paintWs();
 }
 /* ---------- All projects at once (owner, 14 Nov: "would be helpful if we can see all projects status and progress at
@@ -170,7 +172,7 @@ document.addEventListener("submit", async (e) => {
   try {
     wsView = await post("/api/workspaces", { name: fd.get("name"), source: String(fd.get("source") || "").trim() || undefined, networks: fd.getAll("net") });
     wsNew = false; paintWs();
-    toast(`${ico("check", "sm")} ${tr("ws.made", { n: String(fd.get("name")) })}`, 6000);
+    toast(`${ico("check", "sm")} ${tr(wsView.back ? "ws.back" : "ws.made", { n: String(fd.get("name")) })}`, 6000);
     if (wsView.made) await switchProject(wsView.made, String(fd.get("name")));  // a new project is made to be used: open it
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
 });
@@ -339,7 +341,7 @@ function renderLog() {
     body = `<div class="row">${search(tr("log.findpost"))}</div>
       ${list.length ? `<table class="kvt"><thead><tr><th>${tr("log.when")}</th><th></th><th>${tr("posting.reel")}</th><th>${tr("posting.state")}</th><th></th></tr></thead><tbody>
       ${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map((p) => `<tr><td class="meta">${p.at ? esc(whenText(p.at)) : ""}</td><td>${netLogo(chOf(p.network), "sm")}</td><td><a href="#/reel/${esc(p.slug)}" title="${esc(p.slug)}" lang="ja">${esc(reelName(p.slug))}</a></td>
-        <td>${mp(p.status === "posted" ? "check" : p.status === "scheduled" ? "cal" : "clock", esc(tr(p.status === "posted" ? "st.posted" : p.status === "scheduled" ? "st.scheduled" : "st.reminder")), p.status === "posted" ? "s-posted" : p.status === "scheduled" ? "s-scheduled" : "s-topost")}</td>
+        <td>${mp(postPill(p.status)[0], esc(postWord(p.status)), postPill(p.status)[1])}</td>
         <td>${p.url ? `<a class="chip" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ico("eye", "sm")}${tr("act.open")}</a>` : ""}</td></tr>`).join("")}</tbody></table>${pager(list.length)}`
       : `<p class="note">${tr("posting.none")}</p>`}`;
   }

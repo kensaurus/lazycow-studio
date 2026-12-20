@@ -4,7 +4,7 @@
    the spend line, when the research credits come back. */
 Object.assign(I18N.en, {
   "t43_lapse.t": "Time-lapses get {x}× the views of studio reels",
-  "t43_lapse.sub": "median views, last 30 days: {n} time-lapses made outside the studio vs {s} studio Shorts (rank test p {p})",
+  "t43_lapse.sub": "median views, last 30 days: {n} time-lapses made outside the studio vs {s} studio Shorts",
   "t43_lapse.do": "Keep posting them, and test one as a reel's opening shot.",
   "t43_lapse.why": "Not chance: over the same 30 days they got {x}× the studio's median views (Mann-Whitney p {p}). They run about {a} s against the studio's {b} s. This says what did better, not why: what they show, their length and their titles all differ. Nothing here says one-take reels or site walks would do the same.",
   t43_none: "Nothing is clearly better yet.", "t43_none.short": "No look proven yet",
@@ -22,7 +22,7 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N.ja, {
   "t43_lapse.t": "タイムラプスの再生はスタジオのリールの{x}倍",
-  "t43_lapse.sub": "直近30日の再生数の中央値：スタジオ以外で作ったタイムラプス{n}本 対 スタジオのショート{s}本（順位検定 p {p}）",
+  "t43_lapse.sub": "直近30日の再生数の中央値：スタジオ以外で作ったタイムラプス{n}本 対 スタジオのショート{s}本",
   "t43_lapse.do": "投稿を続け、1本をリールの最初のカットに使って試してください。",
   "t43_lapse.why": "偶然ではありません。同じ30日間で、スタジオの中央値の{x}倍の再生でした（Mann-Whitney p {p}）。長さは約{a}秒（スタジオは{b}秒）です。わかるのは「どちらが伸びたか」で、「なぜか」ではありません。映っているもの、長さ、タイトルがすべて違います。ワンテイクやサイトウォークなら同じように伸びる、という意味でもありません。",
   t43_none: "はっきり良いと言えるものは、まだありません。", "t43_none.short": "効くとわかった見た目はまだなし",

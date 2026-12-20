@@ -9,7 +9,7 @@ const fhVizW = () => { const hw = document.getElementById("home")?.clientWidth |
 function runwayOf(h) {
   if (!h || h.reelsLeft == null) return null;
   const now = Date.now(), D = 864e5;
-  const ahead = postsLog.filter((p) => p.network !== "all" && p.at && ["scheduled", "queued", "planned"].includes(p.status) && new Date(p.at).getTime() > now);
+  const ahead = postsLog.filter((p) => stillToGo(p, now));
   const in14 = ahead.filter((p) => new Date(p.at).getTime() <= now + 14 * D);
   const reels14 = new Set(in14.map((p) => p.slug)).size, pace = reels14 / 14;
   const booked = ahead.length ? Math.max(0, (Math.max(...ahead.map((p) => new Date(p.at).getTime())) - now) / D) : 0;

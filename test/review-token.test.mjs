@@ -77,6 +77,18 @@ test("/api/health: {ok: true} without the token, the whole report with it (a hea
   const viaCookie = JSON.parse((await call("GET", "/api/health", { cookie: `lazycow_token=${TOKEN}` })).body);
   assert.equal(viaCookie.build, full.build);
   assert.equal((await call("GET", "/api/about")).status, 401, "everything else still needs the token");
+  // /api/v1 is the same door, not a way around it.
+  assert.deepEqual(JSON.parse((await call("GET", "/api/v1/health")).body), { ok: true });
+  const shut = await call("GET", "/api/v1/about");
+  assert.equal(shut.status, 401);
+  assert.equal(JSON.parse(shut.body).code, "no_token", "an error says which one it is, beside its sentence");
+  assert.deepEqual(JSON.parse((await call("GET", "/api/v1/about", bearer(TOKEN))).body), JSON.parse((await call("GET", "/api/about", bearer(TOKEN))).body));
+  // Backups: behind the token, the list (here the studio has no Python, so it says so), and a folder must be a full path.
+  assert.equal((await call("GET", "/api/backup")).status, 401);
+  const list = await call("GET", "/api/backup", bearer(TOKEN));
+  assert.ok(list.status >= 400 && /Python/.test(JSON.parse(list.body).error) && JSON.parse(list.body).code, list.body);
+  const bad = await call("GET", "/api/v1/reel?slug=-x", bearer(TOKEN));
+  assert.ok(bad.status >= 400 && typeof JSON.parse(bad.body).code === "string", `${bad.status} ${bad.body}`);
 });
 
 test("/?token= sets a 30-day HttpOnly cookie; plain HTTP is not Secure, and X-Forwarded-Proto from anyone changes nothing", async () => {
