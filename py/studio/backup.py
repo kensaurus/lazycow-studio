@@ -1,0 +1,548 @@
+"""
+FILE: py/studio/backup.py
+PURPOSE: A copy of what the studio cannot make again: the catalog (footage index, approvals, bookings, results), every
+         reel's plan, the word bank and the project's settings, in one zip a person can keep on another disk.
+OVERVIEW: make() copies the catalog through SQLite's own backup call (safe while the studio writes), adds the project's
+          JSON files, checks the copy, then puts the zip in place and removes the oldest ones. restore() checks a zip,
+          keeps a backup of what is there now, and puts the files back.
+DEPENDENCIES: studio.config, studio.db
+USAGE: npm run backup -- now | status | restore FILE [--project ID] (scripts/backup.mjs finds the studio's Python). The
+       studio runs `now` once a day (server/review.mjs tickBackup).
+NOTES: Not in a backup: footage and finished videos (large, and the footage is yours already), and keys and sign-ins
+       (.env, <data>/secrets): they are locked to this computer, so a restored studio asks you to sign in again.
+       The catalog is never copied as a plain file: a copy taken in the middle of a write can be broken.
+       A backup belongs to a project by its id ("main", or the id in workspaces.json), never by its name: two names in
+       Japanese look the same once they are made safe for a file name. A restore goes to the project the zip names.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import shutil
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import zipfile
+import zlib
+from contextlib import contextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from studio.config import DATA, PLAN, PROJECTS, ROOT
+from studio.db import catalog_path
+
+SETTINGS_FILE = DATA / "backup.json"
+LAST_FILE = DATA / "backup-last.json"
+DEFAULTS = {"on": True, "folder": "", "keep": 7}
+FORMAT = "lazycow-backup"
+BUSY = 20.0  # seconds to wait for another program that is writing to the catalog
+PROJECT_ID = re.compile(r"[a-z0-9-]{1,60}")
+PROJECT = "main"  # whose folders this process works on (command() sets it)
+# What .env says about the main project only: never another project's (server/review.mjs MAIN_ONLY).
+MAIN_ONLY = ("STUDIO_EXTRA_SOURCES", "STUDIO_TAKEOUT", "STUDIO_YT_CHANNEL", "STUDIO_GBP_LOCATION", "STUDIO_LINKEDIN_PAGE", "STUDIO_WEBSITE_ENV")
+# State kept in folders under the data folder. Everything else there is a cache, a render or footage.
+STATE_DIRS = ("ai/reviews", "engage", "explainers", "imports", "perf", "stills", "versions")
+# Never in a backup: sign-ins and keys. They are files right in the data folder (<data>/secrets is in no list above). Only
+# those names are looked at: a reel may be called "secret-garden", and its plan must be in the backup.
+# shortlinks.json and visits.json hold the API key of the person's own Shlink, Umami, Plausible or Google Analytics.
+PRIVATE = re.compile(r"secret|token|credential|password|oauth|facebook_app|\.env|^(shortlinks|visits)\.json$", re.I)
+
+
+def _private(name: str) -> bool:
+    parts = name.split("/")
+    return parts[0] == "data" and len(parts) == 2 and bool(PRIVATE.search(parts[1]))
+
+
+class BackupError(RuntimeError):
+    """A reason a person can act on."""
+
+
+def settings() -> dict:
+    try:
+        saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        saved = {}
+    out = {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}} if isinstance(saved, dict) else dict(DEFAULTS)
+    out["keep"] = max(1, min(60, int(out["keep"]))) if str(out["keep"]).isdigit() else DEFAULTS["keep"]
+    return out
+
+
+def _raw_settings() -> dict:
+    try:
+        saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return saved if isinstance(saved, dict) else {}
+
+
+def _own_name(create: bool = False) -> str | None:
+    """How this studio's backups of this project start. The six characters are this data folder's own: two computers may
+    keep their backups in one cloud folder, and neither may prune the other's."""
+    raw = _raw_settings()
+    tag = str(raw.get("tag") or "")
+    if not re.fullmatch(r"[0-9a-f]{6}", tag):
+        if not create:
+            return None
+        tag = secrets.token_hex(3)
+        _write_json(SETTINGS_FILE, {**raw, "tag": tag})
+    return f"{PROJECT}-{tag}"
+
+
+def save_settings(change: dict) -> dict:
+    new = settings()
+    if "on" in change:
+        if not isinstance(change["on"], bool):
+            raise BackupError("on: true or false")
+        new["on"] = change["on"]
+    if "keep" in change:
+        if isinstance(change["keep"], bool) or not isinstance(change["keep"], int) or not 1 <= change["keep"] <= 60:
+            raise BackupError("keep: how many backups to keep, 1 to 60")
+        new["keep"] = change["keep"]
+    if "folder" in change:
+        raw = str(change["folder"] or "").strip()
+        if raw:
+            at = Path(raw)
+            if not at.is_absolute() or not at.is_dir():
+                raise BackupError(f"There is no folder at {raw}. Make it first, or pick another.")
+        new["folder"] = raw
+    _write_json(SETTINGS_FILE, {**_raw_settings(), **new})
+    return new
+
+
+def folder() -> Path:
+    own = settings()["folder"]
+    return Path(own) if own else DATA / "backups"
+
+
+def _write_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _words() -> Path:
+    from studio.wording import WORDS
+
+    return WORDS
+
+
+def _state_files() -> list[tuple[str, Path]]:
+    """(name in the zip, file) for every state file there is now."""
+    out: list[tuple[str, Path]] = []
+    skip = {SETTINGS_FILE.name, LAST_FILE.name}
+    for f in sorted(DATA.glob("*.json")) + sorted(DATA.glob("*.jsonl")):
+        if f.name not in skip and f.is_file():
+            out.append((f"data/{f.name}", f))
+    for d in STATE_DIRS:
+        for f in sorted((DATA / d).rglob("*.json")) + sorted((DATA / d).rglob("*.jsonl")):
+            if f.is_file():
+                out.append((f"data/{f.relative_to(DATA).as_posix()}", f))
+    out += [(f"projects/{f.name}", f) for f in sorted(PROJECTS.glob("*.json")) if f.is_file()]
+    if _words().is_file() and _words().parent != DATA:
+        out.append(("words.json", _words()))
+    if PLAN.is_file() and PLAN.parent != DATA:
+        out.append(("reels.json", PLAN))
+    return [(name, f) for name, f in out if not _private(name)]
+
+
+def _places() -> dict[str, Path]:
+    """Where each part of a zip goes back to."""
+    return {"data/": DATA, "projects/": PROJECTS, "words.json": _words(), "reels.json": PLAN}
+
+
+def _check_catalog(path: Path) -> int:
+    """Open a copied catalog read-only, let SQLite check it, and say how many posts it holds."""
+    con = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        said = con.execute("PRAGMA integrity_check").fetchone()[0]
+        if said != "ok":
+            raise BackupError(f"The copied catalog did not pass SQLite's check: {said}")
+        has = con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'posts'").fetchone()
+        return int(con.execute("SELECT COUNT(*) FROM posts").fetchone()[0]) if has else 0
+    finally:
+        con.close()
+
+
+def _locked(err: sqlite3.Error) -> bool:
+    return (getattr(err, "sqlite_errorcode", 0) & 0xFF) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
+
+
+def _sqlite_copy(src: sqlite3.Connection, dst: sqlite3.Connection, wait: float) -> None:
+    """SQLite's own copy, whole or not at all. By itself Python asks a locked catalog again for ever: this stops."""
+    end = time.monotonic() + wait
+
+    def asked(state: int, _left: int, _all: int) -> None:
+        if state in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) and time.monotonic() > end:
+            raise sqlite3.OperationalError("another program is writing to the catalog")
+
+    src.backup(dst, progress=asked)
+
+
+def _copy_catalog(to: Path) -> None:
+    src = sqlite3.connect(f"{catalog_path().resolve().as_uri()}?mode=ro", uri=True, timeout=1)
+    dst = sqlite3.connect(to)
+    try:
+        _sqlite_copy(src, dst, 120)
+    finally:
+        dst.close()
+        src.close()
+
+
+def backups() -> list[dict]:
+    """This project's backups, newest first."""
+    at, own = folder(), _own_name()
+    if not own or not at.is_dir():
+        return []
+    mine = [f for f in at.iterdir() if re.fullmatch(rf"lazycow-backup-{own}-\d{{8}}-\d{{6}}\.zip", f.name) and f.is_file()]
+    return [{"file": str(f), "name": f.name, "bytes": f.stat().st_size,
+             "at": datetime.strptime(f.name[-19:-4], "%Y%m%d-%H%M%S").astimezone().isoformat(timespec="seconds")}
+            for f in sorted(mine, key=lambda f: f.name[-19:], reverse=True)]
+
+
+def status() -> dict:
+    try:
+        last = json.loads(LAST_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        last = None
+    have, own = backups(), settings()
+    # On the disk that holds the originals, a backup survives a mistake but not a dead disk.
+    same = os.path.splitdrive(str(folder().resolve()))[0].lower() == os.path.splitdrive(str(DATA.resolve()))[0].lower() if os.name == "nt" \
+        else _device(folder()) == _device(DATA)
+    return {"settings": own, "folder": str(folder()), "sameDisk": same, "backups": have, "last": last}
+
+
+def _device(path: Path) -> int | None:
+    while not path.exists() and path != path.parent:
+        path = path.parent
+    try:
+        return path.stat().st_dev
+    except OSError:
+        return None
+
+
+def make() -> dict:
+    """One backup now. Raises BackupError with the reason; the last result is kept either way."""
+    started = datetime.now().astimezone()
+    try:
+        out = _make(started)
+    except (BackupError, OSError, sqlite3.Error, zipfile.BadZipFile) as err:
+        why = str(err) or type(err).__name__
+        _write_json(LAST_FILE, {"ok": False, "at": started.isoformat(timespec="seconds"), "error": why[:300]})
+        raise BackupError(why) from err
+    _write_json(LAST_FILE, {"ok": True, "at": started.isoformat(timespec="seconds"), **out})
+    return out
+
+
+def _make(started: datetime) -> dict:
+    own = settings()["folder"]
+    if own and not Path(own).is_dir():
+        raise BackupError(f"The backup folder {own} is not there. Is its disk connected?")
+    final = _free(folder(), f"lazycow-backup-{_own_name(create=True)}-", started)
+    added, posts = _write_zip(final, started)
+    gone = 0
+    # The one just made always stays, also when an older one carries a later date (the computer's clock was wrong once).
+    for old in [b for b in backups() if b["name"] != final.name][settings()["keep"] - 1:]:
+        Path(old["file"]).unlink(missing_ok=True)
+        gone += 1
+    return {"file": str(final), "name": final.name, "bytes": final.stat().st_size, "files": added, "posts": posts, "removed": gone}
+
+
+def _free(at: Path, start: str, when: datetime) -> Path:
+    """A name with the time in it that no file has yet: two in one second must not write over each other."""
+    while (at / f"{start}{when:%Y%m%d-%H%M%S}.zip").exists():
+        when += timedelta(seconds=1)
+    return at / f"{start}{when:%Y%m%d-%H%M%S}.zip"
+
+
+def _write_zip(final: Path, started: datetime, catalog: bool = True) -> tuple[int, int | None]:
+    """Everything as it is now, checked, then put in place whole: (state files in it, posts in its catalog)."""
+    final.parent.mkdir(parents=True, exist_ok=True)
+    part = final.with_suffix(".zip.part")
+    added, posts = 0, None
+    with tempfile.TemporaryDirectory(prefix="lazycow-backup-") as tmp:
+        copied = Path(tmp) / "catalog.sqlite"
+        if catalog and catalog_path().is_file():
+            _copy_catalog(copied)
+            posts = _check_catalog(copied)
+        try:
+            with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+                if posts is not None:
+                    z.write(copied, "catalog.sqlite")
+                for name, f in _state_files():
+                    try:
+                        z.writestr(name, f.read_bytes())
+                        added += 1
+                    except FileNotFoundError:
+                        continue  # removed since it was listed: the studio is working
+                z.writestr("backup.json", json.dumps({"format": FORMAT, "version": 1, "made": started.isoformat(timespec="seconds"),
+                                                      "project": PROJECT, "name": os.environ.get("STUDIO_WORKSPACE", ""), "studio": _studio_version(), "files": added, "posts": posts}, indent=2))
+            with zipfile.ZipFile(part) as z:
+                bad = z.testzip()
+            if bad:
+                raise BackupError(f"The backup could not be read back ({bad}).")
+            os.replace(part, final)
+        finally:
+            part.unlink(missing_ok=True)
+    return added, posts
+
+
+def _studio_version() -> str:
+    try:
+        return str(json.loads((ROOT / "package.json").read_text(encoding="utf-8")).get("version") or "")
+    except (OSError, ValueError):
+        return ""
+
+
+def _target(name: str) -> Path | None:
+    """Where a file in the zip goes, or None for one that has no business there (a path that climbs out, a key)."""
+    if _private(name) or "\\" in name or ":" in name or name.startswith("/") or ".." in name.split("/"):
+        return None
+    if name.startswith("data/") and "/" in name[5:] and not name[5:].startswith(tuple(f"{d}/" for d in STATE_DIRS)):
+        return None
+    for start, to in _places().items():
+        if name == start:
+            return to
+        if start.endswith("/") and name.startswith(start) and name.endswith((".json", ".jsonl")):
+            return to / name[len(start):]
+    return None
+
+
+def refuse_while_running() -> None:
+    """A running studio would write over what is put back (and its Python helper holds the catalog open)."""
+    port = int(os.environ.get("STUDIO_PORT", "") if os.environ.get("STUDIO_PORT", "").isdigit() else "4317")
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=10).close()
+    except ConnectionRefusedError:
+        return  # nobody there; a studio that hangs and answers nothing is still running
+    except OSError:
+        pass
+    raise BackupError(f"Lazycow Studio is running (port {port} is in use). Close it first, then restore.")
+
+
+@contextmanager
+def _finish_first():
+    """Ctrl+C waits for the end of this: stopped in the middle, a restore would leave old plans beside a new catalog. A
+    handler that does nothing, not SIG_IGN: the process started inside would inherit that."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    before = signal.signal(signal.SIGINT, lambda *_: None)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, before)
+
+
+def _read_info(z: zipfile.ZipFile) -> dict:
+    try:
+        info = json.loads(z.read("backup.json"))
+    except (KeyError, ValueError) as err:
+        raise BackupError("This is not a Lazycow backup (it has no backup.json).") from err
+    except (zipfile.BadZipFile, zlib.error, EOFError) as err:
+        raise BackupError("The backup is damaged: a file inside it cannot be read.") from err
+    if not isinstance(info, dict) or info.get("format") != FORMAT or info.get("version") != 1:
+        raise BackupError("This backup was made by a newer Lazycow Studio. Update the studio, then restore it.")
+    return info
+
+
+def _open(file: str) -> zipfile.ZipFile:
+    src = Path(file)
+    if not src.is_file():
+        raise BackupError(f"There is no file at {file}.")
+    try:
+        return zipfile.ZipFile(src)
+    except zipfile.BadZipFile as err:
+        raise BackupError("This is not a Lazycow backup (the file is not a zip, or it is damaged).") from err
+
+
+def restore(file: str, *, other_project: bool = False) -> dict:
+    """Put a backup back. What is there now is backed up first; files made since the backup stay. Either all of it is put
+    back or nothing is. `other_project`: the person named the project to restore into, so the zip may be of another."""
+    with _open(file) as z, tempfile.TemporaryDirectory(prefix="lazycow-restore-") as tmp:
+        info, names = _read_info(z), z.namelist()
+        if info.get("project") != PROJECT and not other_project:
+            raise BackupError(f"This backup is of the project \"{info.get('project')}\", not \"{PROJECT}\".")
+        try:
+            bad = z.testzip()
+        except (zipfile.BadZipFile, zlib.error, EOFError) as err:
+            bad = str(err)
+        if bad:
+            raise BackupError("The backup is damaged: a file inside it cannot be read.")
+        copied = None
+        if "catalog.sqlite" in names:
+            copied = Path(tmp) / "catalog.sqlite"
+            with z.open("catalog.sqlite") as a, copied.open("wb") as b:
+                shutil.copyfileobj(a, b)
+            try:
+                _check_catalog(copied)
+            except sqlite3.Error as err:
+                raise BackupError("The backup is damaged: its catalog cannot be read.") from err
+        put = [(n, _target(n)) for n in names if n not in ("catalog.sqlite", "backup.json") and not n.endswith("/")]
+        refused = [n for n, to in put if to is None]
+        if refused:
+            raise BackupError(f"The backup holds a file that does not belong in one ({refused[0]}). Nothing was restored.")
+        # Its own name, outside the rotation: pruning must not delete the very file being restored.
+        now = datetime.now().astimezone()
+        broken = _broken_catalog()
+        try:
+            kept = _free(folder(), f"before-restore-{PROJECT}-", now)
+            _write_zip(kept, now, catalog=not broken)
+        except (OSError, sqlite3.Error) as err:
+            raise BackupError(f"What is there now could not be saved first ({err}). Nothing was restored.") from err
+        try:
+            ready = [(to, z.read(name)) for name, to in put]
+            with _finish_first():
+                aside = _put_back(ready, copied, broken, now)
+        except (OSError, sqlite3.Error) as err:
+            raise BackupError(f"The restore stopped: {err}. Everything is as it was before. A copy of that is in {kept}.") from err
+        except _HalfDone as err:
+            raise BackupError(f"The restore stopped half way: {err}. What was there before is in {kept}: restore that file to go back.") from err
+    return {"restored": len(put) + (1 if copied else 0), "project": PROJECT, "made": info.get("made"), "before": str(kept),
+            **({"damaged": str(aside)} if aside else {})}
+
+
+class _HalfDone(RuntimeError):
+    """A restore that failed, and whose undo failed too."""
+
+
+def _broken_catalog() -> bool:
+    """The catalog that is there now cannot be read: the very reason to restore one, so it must not stop the restore."""
+    if not catalog_path().is_file():
+        return False
+    try:
+        # As a writer, for a moment: SQLite then undoes a write that a crash cut short, and another program that is writing
+        # is found here, before any file is changed.
+        con = sqlite3.connect(catalog_path(), timeout=BUSY)
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.rollback()
+        finally:
+            con.close()
+        _check_catalog(catalog_path())
+    except sqlite3.OperationalError as err:
+        if _locked(err):
+            raise BackupError("Another program is writing to the catalog: a job of the studio, or a second studio. Close it, then restore. "
+                              "Nothing was changed.") from err
+        raise BackupError(f"The catalog cannot be opened ({err}). Nothing was changed.") from err
+    except (BackupError, sqlite3.DatabaseError):
+        return True
+    return False
+
+
+def _put_back(files: list[tuple[Path, bytes]], copied: Path | None, broken: bool, now: datetime) -> Path | None:
+    """Every file, then the catalog; on any failure everything goes back to how it was, and the failure is raised. Returns
+    where a damaged catalog was moved to."""
+    staged = [(to, to.with_name(to.name + ".restoring")) for to, _ in files]
+    done: list[tuple[Path, bytes | None]] = []
+    aside: list[tuple[Path, Path]] = []
+    live = catalog_path()
+    try:
+        for (to, part), (_, content) in zip(staged, files, strict=True):  # all written before one is swapped: a full disk changes nothing
+            to.parent.mkdir(parents=True, exist_ok=True)
+            part.write_bytes(content)
+        for to, part in staged:
+            done.append((to, to.read_bytes() if to.is_file() else None))
+            os.replace(part, to)
+        if copied:
+            if broken:  # set aside with its journal, never written into
+                for end in ("", "-journal", "-wal", "-shm"):
+                    f = live.with_name(live.name + end)
+                    if f.is_file():
+                        to = live.with_name(f"{live.name}.damaged-{now:%Y%m%d-%H%M%S}{end}")
+                        aside.append((f, to))
+                        os.replace(f, to)
+            _replace_catalog(copied, live)
+    except BaseException:
+        try:
+            for to, was in reversed(done):
+                if was is None:
+                    to.unlink(missing_ok=True)
+                elif not to.is_file() or to.read_bytes() != was:  # the one that could not be swapped is still itself
+                    to.write_bytes(was)
+            for f, to in aside:
+                if to.is_file():
+                    os.replace(to, f)
+        except OSError as err:
+            raise _HalfDone(str(err)) from err
+        raise
+    finally:
+        for _, part in staged:
+            part.unlink(missing_ok=True)
+    return aside[0][1] if aside else None
+
+
+def _replace_catalog(copied: Path, live: Path) -> None:
+    """SQLite's own copy, the other way: one transaction, so a failure leaves the catalog as it was."""
+    live.parent.mkdir(parents=True, exist_ok=True)
+    new, old = sqlite3.connect(copied), sqlite3.connect(live, timeout=1)
+    try:
+        _sqlite_copy(new, old, BUSY)
+    finally:
+        old.close()
+        new.close()
+
+
+def _projects_file() -> Path:
+    return Path(os.environ.get("STUDIO_HOME") or Path.home() / ".lazycow") / "workspaces.json"
+
+
+def project_env(project: str) -> dict:
+    """The environment of another project of this studio, as server/review.mjs projectEnv makes it."""
+    try:
+        listed = json.loads(_projects_file().read_text(encoding="utf-8")).get("list") or []
+    except (OSError, ValueError, AttributeError):
+        listed = []
+    found = {str(w.get("id")): w.get("env") or {} for w in listed if isinstance(w, dict) and w.get("id") != "main"}
+    if project not in found:
+        raise BackupError(f"This studio has no project \"{project}\". Make it in the studio first. Then run this again with --project and "
+                          f"the id of the project to restore into ({', '.join(['main', *found])}).")
+    own = {k: str(v) for k, v in found[project].items() if re.fullmatch(r"STUDIO_[A-Z_]+", k) and k != "STUDIO_HOME"}
+    if not own.get("STUDIO_DATA"):
+        raise BackupError(f"The project \"{project}\" has no data folder in {_projects_file()}.")
+    return {**os.environ, **dict.fromkeys(MAIN_ONLY, ""), **own}
+
+
+def command(action: str, file: str | None = None, project: str | None = None, inside: str | None = None) -> dict:
+    """`python -m studio backup`. `inside`: this process already has that project's folders (the studio and the second run
+    below say so). Otherwise the project is the one asked for, the one the zip names, or the main one."""
+    global PROJECT
+    for given in (project, inside):
+        if given is not None and not PROJECT_ID.fullmatch(given):
+            raise BackupError("--project: a project's id, as in workspaces.json (small letters, numbers and -).")
+    if inside is None:
+        target = project
+        if target is None and action == "restore":
+            with _open(file or "") as z:
+                target = str(_read_info(z).get("project"))
+        target = target or "main"
+        if target != "main":  # the folders are read when Python starts (studio.config): run again with that project's
+            args = [sys.executable, "-m", "studio", "backup", action, *([str(Path(file).resolve())] if file else []), "--inside", target,
+                    *(["--project", project] if project else [])]
+            env = project_env(target)
+            with _finish_first():  # Ctrl+C reaches the second process too, which knows when it may stop
+                ran = subprocess.run(args, env=env, capture_output=True, encoding="utf-8", errors="replace")
+            said = [line for line in ran.stdout.splitlines() if line.startswith("RESULT ")]
+            if not said:
+                raise BackupError((ran.stderr.strip().splitlines() or ["It stopped without an answer."])[-1][:300])
+            out = json.loads(said[-1][7:])
+            if out.get("error"):
+                raise BackupError(out["error"])
+            return out
+        inside = "main"
+    PROJECT = inside
+    if action == "now":
+        return make()
+    if action == "restore":
+        refuse_while_running()
+        return restore(file or "", other_project=project is not None)
+    if action == "settings":  # the change as JSON on stdin (POST /api/backup/settings)
+        save_settings(json.loads(sys.stdin.read() or "{}"))
+    return status()

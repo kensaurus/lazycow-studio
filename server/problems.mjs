@@ -188,8 +188,32 @@ export function numbersJobProblem(slug, { detail = "", detailJa = "" } = {}) {
   };
 }
 
-export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, now = Date.now() } = {}) {
-  const out = [];
+/** Is a backup due? `settings` is <data>/backup.json ({on}), `last` <data>/backup-last.json ({at, ok}). Once in 24 hours; a failed one again after 6. */
+export function backupDue(settings = {}, last = {}, now = Date.now()) {
+  if (settings.on === false) return false;
+  const at = Date.parse(last.at || "");
+  if (!Number.isFinite(at) || at > now + 60_000) return true;  // never, or a date from a clock that was wrong
+  return now - at >= (last.ok === false ? 6 : 24) * 3600e3;
+}
+
+/** The projects whose daily backup is due. `projects`: [{id, dir}], dir = its data folder; `read(dir, name)` one of its JSON
+ *  files; `has(dir)` whether there is anything in it yet. An id that is not one (a hand-edited list) is left out. */
+export function backupsDue(projects, read, has, now = Date.now()) {
+  return projects.filter((p) => /^[a-z0-9-]{1,60}$/.test(p.id) && has(p.dir) && backupDue(read(p.dir, "backup.json"), read(p.dir, "backup-last.json"), now));
+}
+/** The last backup failed (<data>/backup-last.json with `on`): there until one works or backups are turned off. */
+export function backupProblem(backup) {
+  if (!backup || backup.on === false || backup.ok !== false) return null;
+  return {
+    id: "backup", level: "amber", title: "The last backup did not work",
+    detail: `${backup.error || "It stopped with an error."} Nothing is lost: the studio's own files are fine. It tries again by itself every few hours.`,
+    fix: { label: "Open Backups", href: "#/keys/general" }, dismissable: false,
+    ja: { title: "前回のバックアップができませんでした", detail: `${backup.error || "エラーで止まりました。"} 元のデータは無事です。数時間ごとに自動でやり直します。`, fix: "バックアップを開く" },
+  };
+}
+
+export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, now = Date.now() } = {}) {
+  const out = [backupProblem(backup)].filter(Boolean);
   // 1. Booked, but the reel is not approved: the studio posts and swaps only approved reels. Photo-post Stories are not
   //    reels and have no review: their gate is the face check at booking (py/studio/stills.py, BL-095), and they go out
   //    without an approval (24 Nov: every booked photo set showed as "booked but not approved").

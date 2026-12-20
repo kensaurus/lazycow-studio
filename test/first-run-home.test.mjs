@@ -155,12 +155,13 @@ test("BL-133: Placed by GPS or Shot here is asked only when the project has a ho
 });
 
 /* ---------- BL-131: Home is one box for a project with no footage; the setup cards never stack on Home ---------- */
-function homeModel(mkStarterStories) {
+const line = (name) => { const at = script.indexOf(`\nconst ${name} = `); assert.ok(at >= 0, name); return script.slice(at + 1, script.indexOf(";\n", at) + 1); };
+function homeModel(mkStarterStories, wsView = { canSample: true, running: "main", list: [{ id: "main", main: true }] }) {
   // foot.look: the folder was looked at and holds nothing new (BL-144's card is then not drawn; test/first-run-2.test.mjs).
-  const env = { tr: (k) => k, esc: (s) => String(s).replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", mkStarterStories,
+  const env = { tr: (k) => k, esc: (s) => String(s).replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", mkStarterStories, wsView, sampleBusy: false,
     foot: { look: { at: Date.now(), new: 0, sources: [] } }, api: () => new Promise(() => {}), atHome: () => true, page: "home", renderHome: () => {}, srcName: (s) => s.label };
   const names = Object.keys(env);
-  return new Function(...names, `${body("addDropHtml")}\n${body("homeStoriesHtml")}\n${body("homeLookLoad")}\n${body("homeFoundHtml")}\n${body("homeOneHtml")}\nreturn { homeStoriesHtml, homeOneHtml };`)(...names.map((k) => env[k]));
+  return new Function(...names, `${line("inSample")}\n${body("homeTrySampleHtml")}\n${body("homeInSampleHtml")}\n${body("addDropHtml")}\n${body("homeStoriesHtml")}\n${body("homeLookLoad")}\n${body("homeFoundHtml")}\n${body("homeOneHtml")}\nreturn { homeStoriesHtml, homeOneHtml, homeInSampleHtml };`)(...names.map((k) => env[k]));
 }
 
 test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose files) and the starter stories under it", () => {
@@ -173,6 +174,16 @@ test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose 
   assert.equal((one.match(/class="ah-drop /g) || []).length, 1, "one box");
   assert.match(one, /<section class="hm-stories"/, "the stories row is under the box");
   for (const l of ["en", "ja"]) for (const k of ["hm.one.title", "hm.one.sub", "hm.st.title", "hm.st.pick", "hm.st.hint"]) assert.ok(has(l, k), `${l} ${k}`);
+});
+
+test("the sample cafe is offered where there is no footage, and only there", () => {
+  const main = homeModel(undefined), one = main.homeOneHtml();
+  assert.match(one, /<\/section><p class="hm-try"><button type="button" class="btn" id="hmTry"[^>]*>hm\.try\.go<\/button>/);
+  assert.equal(main.homeInSampleHtml(), "", "a person's own project says nothing about a sample");
+  const sample = homeModel(undefined, { running: "sample-cafe", list: [{ id: "main", main: true }, { id: "sample-cafe", sample: true }] });
+  assert.doesNotMatch(sample.homeOneHtml(), /hmTry/, "not offered inside itself");
+  assert.match(sample.homeInSampleHtml(), /hm\.try\.in[\s\S]*id="hmTryBack"/, "what it is, and the way back");
+  assert.doesNotMatch(homeModel(undefined, { pinned: "shop", running: "shop", list: [] }).homeOneHtml(), /hmTry/, "a pinned or look-only studio cannot");
 });
 
 test("BL-131: the starter stories row: one link to Make reels until the gallery's list is on the page, then its first four", () => {
@@ -191,7 +202,8 @@ test("BL-131: once footage is in, the setup cards are the header chip's, never c
   assert.ok(!script.includes("function homeSetupHtml("), "no setup cards renderer left");
   assert.doesNotMatch(page, /hm-setup|fw-steps|homeSetupHtml/);
   assert.match(page, /\? `\$\{head\}\$\{first \? homeFirstHtml\(\) : ""\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`/);
-  assert.match(page, /: `\$\{head\}<div class="hm-grid"><div class="td-col">\$\{needBox\}\$\{nightHtml\(\)\}<\/div><div class="td-col">\$\{nextBox\}\$\{week\}<\/div><\/div>\$\{lpaStripHtml\(\)\}`;/);
+  assert.match(page, /const grid = `<div class="hm-grid"><div class="td-col">\$\{needBox\}\$\{nightHtml\(\)\}<\/div><div class="td-col">\$\{nextBox\}\$\{week\}<\/div><\/div>`;/);
+  assert.match(page, /: phone \? `\$\{head\}\$\{grid\}\$\{lpaStripHtml\(\)\}` : `\$\{head\}\$\{lpaStripHtml\(\)\}\$\{grid\}`;/, "the loop first, what needs you first on a phone");
   assert.match(body("paintStartChip"), /const s = essentialSteps\(\)/, "the chip still counts the same steps");
 });
 

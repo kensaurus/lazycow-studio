@@ -18,6 +18,10 @@ The code in this repository (`server/`, `py/studio/`, `src/`, `shared/`, `test/`
 
 Remotion is a dependency you install with `npm ci`, not part of this code, so its licence applies to you as the person running it, not to this repository's licence.
 
+## The sample cafe's photos
+
+The ten photos in [`examples/sample-cafe/photos`](../examples/sample-cafe/photos/SOURCES.md) are CC0 1.0 (public domain) from Wikimedia Commons. That file names each photo, its page and its photographer.
+
 ## Copyleft and other notes
 
 Checked on 2026-11-11 with `npx license-checker@25.0.1 --summary` (npm) and the studio venv's package metadata (Python). No GPL or AGPL package is installed. Weak copyleft only, all used unmodified and installed by you, never shipped in this repository:

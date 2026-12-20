@@ -73,7 +73,7 @@ function wfStudioNode(id, i, fresh, nums, st) {
 function wfStages(fresh, prev) {
   const lib = overview.library || {}, L = lang === "ja" ? "ja-JP" : "en-GB";
   const chg = new Map((prev?.diff || []).map((d) => [d.capability, d.after.on ? `→ ${d.after.provider === "own" ? tr("d_wf.ownname") : d.after.providerName || ""}` : `→ ${tr("d_wf.off")}`]));
-  const nets = (typeof PLAN_NETS === "function" ? PLAN_NETS() : []).length, made = overview.reels.filter((r) => !r.house && r.rendered).length;
+  const nets = netsInUse().length, made = overview.reels.filter((r) => !r.house && r.rendered).length;
   const approved = cxCounts("all").ready, waiting = needsReview().length;
   let i = 0;
   const cap = (c) => wfCapNode(c, i++, fresh, chg.get(c));
@@ -297,7 +297,7 @@ function wfDetail(id) {
     return mapDetail({ id: "wfDetail", kcls: kind, icon: WF_ICON[id], name: capName(id), sub: `${tr("d_wf.s." + wfStageOf(id))}${c.labelRequired ? " · " + tr("d_wf.ailabel") : ""}`, status, facts, fresh, closeAttr: close,
       note: `${extra ? `<p class="meta wf-note">${ico("info", "sm")} ${esc(extra)}</p>` : ""}<h5 class="wf-h5">${esc(tr("d_wf.others"))}</h5>${wfChoices(id)}${fbSection(id)}`, acts });
   }
-  const lib = overview.library || {}, nets = typeof PLAN_NETS === "function" ? PLAN_NETS() : [];
+  const lib = overview.library || {}, nets = netsInUse();
   const S = {
     footage: [[[tr("d_wf.f.does"), esc(tr("d_wf.w.footage"))], [tr("d_wf.f.clips"), `${(lib.ranch || 0).toLocaleString(L)} ${footLeftHtml()}`]], "#/footage", "nav.footage"],
     pick: [[[tr("d_wf.f.does"), esc(tr("d_wf.w.pick"))]], "#/making", "nav.making"],

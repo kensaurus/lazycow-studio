@@ -27,7 +27,7 @@ test("a look-only studio never drafts: no room whatever the setting, and autoDra
   assert.ok(body.indexOf("if (QUIET) return;") < body.indexOf('cmd: "autopilot"'), "before any reel is asked for");
   assert.match(body, /draftsRoom\(\{ quiet: QUIET,/);
   // Both person-pressed paths still end in autoDrafts (they catalogue footage in a quiet studio too); the guard is in it.
-  assert.match(server, /startTask\("footage", "watch", \["sources", "watch"\], \(job\) => \{ if \(\(job\.result\?\.added \|\| 0\) > 0\) autoDrafts\(/);
+  assert.match(server, /startTask\("footage", "watch", \["sources", "watch"\], \(job\) => \{ if \(\(job\.result\?\.added \|\| 0\) > 0 \|\| why === "sample"\) autoDrafts\(/);
 });
 
 test("the day's cap: room is what is left today, a new day starts again, off is off", () => {

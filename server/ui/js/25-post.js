@@ -212,8 +212,8 @@ Object.assign(I18N.en, { "p30_sc.short": "AI score: not predictive yet",
 Object.assign(I18N.ja, { "p30_sc.short": "AIスコア：まだ当てになりません",
   "p30_sc.untrusted": "AIレビューのスコアは、ここでは再生数と連動していません（順位相関 {r}、0.3 から使います）。そのため数字は出しません。言葉と映像についての指摘は有効です。" });
 /* BL-218 (30 Nov 2026): counts named for what they count (docs/user-guide.md › What each count counts). */
-Object.assign(I18N.en, { "uix.netsn": "{n} channels switched on (Stories count on their own)", "am.hub": "{n} networks with a way out" });
-Object.assign(I18N.ja, { "uix.netsn": "オンのチャンネル{n}（ストーリーズは別に数えます）", "am.hub": "投稿先のあるSNS {n}" });
+Object.assign(I18N.en, { "am.hub": "{n} networks with a way out" });
+Object.assign(I18N.ja, { "am.hub": "投稿先のあるSNS {n}" });
 /* Send to my phone (BL-239): the reel's file and words on a page a phone on the same Wi-Fi opens by QR
    (server/pickup.mjs, closed after 30 minutes). Shown in the post drawer for an approved reel. */
 var p30Pick = null;  // {slug, net, url, until} | {slug, net, error}

@@ -44,7 +44,7 @@ flowchart LR
   H --> C
   J -. "only with your keys" .-> AI["Cloud AI, optional<br/>OpenRouter, fal.ai"]
   J -. "only if you connect them" .-> NET["YouTube, Facebook, Bluesky,<br/>Google Photos, Firecrawl, Openverse"]
-  C -- "each site's own scheduler" --> W["X, TikTok, Google Maps,<br/>LINE, LinkedIn"]
+  C -- "each site's own scheduler" --> W["TikTok, Google Maps,<br/>LINE, LinkedIn"]
 ```
 
 | Piece | File | What it does |
@@ -95,7 +95,7 @@ Step by step, with the code that does it:
 | Words | `py/studio/wording.py`, `guard.py` | Every on-screen line comes from the word bank: approved copy only. `draw()` takes the least-used lines that fit the shots. The fact guard refuses banned claims and prices. |
 | Render | `py/studio/reels.py`, `shot.py`, `sound.py`, `remotion.py`, `src/Story.tsx` | `check_reel` enforces the rules (shot lengths, 0.5 s grid, hook in the first 0.5 s, location and source gates). ffmpeg grades and crops each shot (following a face or the sharpest area), Remotion draws the words, `sound.py` places CC0 music, whooshes and hits, ducks the music under clip sound and normalises to −14 LUFS. One master per size, plus a network folder per channel. Seven stages, reported as `STAGE n/7`. |
 | Review | `server/editor.html`, `py/studio/review_actions.py` | A person watches, edits and presses Approve. A reel with faces cannot be approved without Consent OK or Blur faces. |
-| Book and post | `server/autoplan.mjs`, `py/studio/posting.py`, `publish.py`, `connectors/`, `youtube.py`, `server/helper.mjs` | One post a day per network. YouTube, Facebook and Bluesky through their APIs; X, TikTok, Google Maps, LINE and LinkedIn through the site's own scheduler in your Chrome; Instagram by hand from the approved folder. Every route refuses a reel that is not approved. |
+| Book and post | `server/autoplan.mjs`, `py/studio/posting.py`, `publish.py`, `connectors/`, `youtube.py`, `server/helper.mjs` | At most one post a day and five a week per network. YouTube, Facebook and Bluesky through their APIs; TikTok, Google Maps, LINE and LinkedIn through the site's own scheduler in your Chrome; X and Instagram by hand from the approved folder (X forbids posting by a script in the browser). Every route refuses a reel that is not approved. |
 | Measure | `py/studio/perf.py` | Collects views and reactions from YouTube, Facebook and Bluesky; manual entry or CSV import for the rest (`docs/perf-api.md`). |
 | Learn | `py/studio/learn.py`, `predict.py` | A Bayesian additive model (closed form, numpy) over theme, layout, look, length, weekday and hour, with Thompson sampling for what to try next. `predict.py` gives each booking an 80 % range and later checks it against the result. It steers new reels after 15 measured posts while **Use what worked** is on (Settings › Workflow, on by default; the `learned` flag on autopilot or `STUDIO_PERF_STEER` override it), and each reel keeps why in `made.steer`. |
 
@@ -172,7 +172,7 @@ flowchart TD
 `library.scan()` in `py/studio/library.py` runs once per new file (`python -m studio library --ingest --scan`, or by itself every 30 minutes through `sources watch`).
 
 - **Three frames per video, whatever its length.** `_keyframes()` grabs one frame at 15 %, 50 % and 85 % of the duration. A photo is one frame. There is no scene-by-scene index of a video in this pass.
-- **One description per file.** `_clip()` runs OpenCLIP on the three frames and stores their **mean** embedding. Search compares the slot's words with that one vector. The same frames give the zero-shot tags (scene, subject, season, time of day), a "person" score (`PERSON_MAX` 0.35) and a "filler" score (ground, blur, screenshots, paper, a hand; `JUNK_MAX` 0.4 in `assemble.py`). The tags come from the mean; the person and filler scores take the worst of the three frames.
+- **One description per file.** `_clip()` runs OpenCLIP on the three frames and stores their **mean** embedding. Search compares the slot's words with that one vector. The same frames give the zero-shot tags (scene, subject, season, time of day), a "person" score (`PERSON_MAX` 0.35) and a "filler" score (ground, blur, screenshots, paper; `JUNK_MAX` 0.4 in `assemble.py`). The tags come from the mean; the person and filler scores take the worst of the three frames.
 - **Measured from the same frames:** faces (YuNet, the most in any one frame), sharpness (variance of the Laplacian), exposure and orientation (`_analyse()`). The LAION head turns the embedding into a 1-10 picture-quality score (`aesthetic.py`).
 - **From the file, not the picture:** capture time (metadata, else a date in the file name, `media.captured_from_name`), season (from the month), the event (the dated folder), and the place (`place_from()`: the file's GPS, then its folder's, then its event folder's, then the folder name).
 

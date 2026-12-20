@@ -241,7 +241,7 @@ function renderStatus() {
   const st = reel.review?.status || "rendered";
   const faces = reel.stats.faces > 0 && !edit.blurFaces;
   const now = Date.now(), mine = (typeof postsLog !== "undefined" ? postsLog : []).filter((p) => p.slug === reel.slug && p.network !== "all" && p.at);
-  const booked = mine.filter((p) => ["scheduled", "queued"].includes(p.status) && new Date(p.at).getTime() > now).sort((a, b) => new Date(a.at) - new Date(b.at));
+  const booked = mine.filter((p) => isBooked(p, now)).sort((a, b) => new Date(a.at) - new Date(b.at));
   const out = [...new Set(mine.filter((p) => p.status === "posted").map((p) => NET_NAME[chOf(p.network)] || p.network))];
   const where = booked.length ? " · " + tr("ed.booked", { nets: [...new Set(booked.map((p) => NET_NAME[chOf(p.network)] || p.network))].join(", "), t: whenText(booked[0].at) })
     : out.length ? " · " + tr("ed.out", { nets: out.join(", ") }) : "";
@@ -777,9 +777,8 @@ function reelJourney(slug) {
     { k: "live", done: !!live.length, label: tr("rj.live"), sub: live.length ? tr("rj.netsn", { n: live.length }) + "\n" + day(live[0][1].at) : tr("rj.none") },
   ];
   const now = steps.findIndex((s) => !s.done);
-  const ST = { posted: "st.posted", scheduled: "st.scheduled", planned: "st.reminder", missing: "st.missing", failed: "st.missing" };
   const chips = [...live, ...booked, ...ps.filter(([, p]) => p.status === "missing" || p.status === "failed")].map(([n, p]) => {
-    const t = `${NET_NAME[n] || n} · ${tr(ST[p.status])}${p.at ? " · " + whenText(p.at) : ""}`;
+    const t = `${NET_NAME[n] || n} · ${postWord(p.status)}${p.at ? " · " + whenText(p.at) : ""}`;
     return `<button type="button" class="rj-chip s-${esc(p.status)}" data-rjnet="${esc(n)}" title="${esc(t)}" aria-label="${esc(t)}">${netLogo(chOf(n), "sm")}<i aria-hidden="true"></i></button>`;
   }).join("");
   const said = steps.map((s, i) => `${s.label}${s.sub ? " " + s.sub : ""}${i === now ? " ←" : ""}`).join(" › ");
@@ -1230,6 +1229,7 @@ const PROB_CAUSE = {
   numbers: ["Reading numbers", "数字の読み取り", "Numbers are read again every hour. See the log for the post that was not read; for TikTok, X and the other Chrome networks keep Chrome open with the helper linked (Settings › Accounts).", "数字は1時間ごとに読み直します。読めなかった投稿はログで確かめてください。TikTokやXなどChromeで読むSNSは、ヘルパーをつないだままChromeを開いておいてください（設定 › アカウント）。"],
   switch: ["Project notes", "プロジェクトのお知らせ", "Nothing to fix: a note that the studio changed project.", "直すことはありません。プロジェクトを切り替えたお知らせです。"],
   ai: ["AI services", "AIサービス", "Top up the service, or give the block a backup on the Workflow page. Try again asks it first once more.", "サービスにチャージするか、ワークフローでブロックに予備を追加してください。「もう一度試す」で、またそのサービスを先に使います。"],
+  backup: ["Backups", "バックアップ", "", ""],
   other: ["Other", "その他", "", ""],
 };
 const sort3 = (items) => [...items].sort((a, b) => ({ red: 0, amber: 1, info: 2 }[a.level] ?? 3) - ({ red: 0, amber: 1, info: 2 }[b.level] ?? 3));

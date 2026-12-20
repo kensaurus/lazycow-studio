@@ -90,6 +90,11 @@ ANY_VOCAB = {
     "car": ("a car or a jeep", "車", "subject"),
     "boat": ("a boat on the water", "ボート", "subject"),
     "food": ("a plate of food on a table", "料理", "subject"),
+    "drink": ("a cup of coffee or a drink", "飲みもの", "subject"),
+    "ingredients": ("ingredients, fruit or coffee beans", "食材", "subject"),
+    "table": ("a table and chairs", "席", "scene"),
+    "product": ("a product on display on a shelf", "商品", "subject"),
+    "hands": ("hands making or holding something", "手元", "subject"),
     "fire": ("a campfire with flames", "焚き火", "subject"),
     "aerial": ("an aerial drone view from above", "空撮", "subject"),
     "people": ("a group of people", "人", "subject"),
@@ -147,7 +152,7 @@ def _model():
         with torch.no_grad():
             text = model.encode_text(tok([v[0] for v in VOCAB.values()]))
             text = text / text.norm(dim=-1, keepdim=True)
-            who = model.encode_text(tok(PERSON_PROMPTS + SCENE_PROMPTS))
+            who = model.encode_text(tok(WHO + WHO_SCENES))
             who = who / who.norm(dim=-1, keepdim=True)
         _MODEL = (model, preprocess, tok, text, torch, who.numpy().astype("float32"))
     return _MODEL
@@ -166,34 +171,59 @@ JUNK_PROMPTS = [
     "a close-up of the ground, weeds, grass or dirt", "a blurry out of focus photo", "a screenshot of a phone screen",
     "a document, a paper or a printed sign", "a close-up of a hand", "a photo of a ceiling or a plain wall",
 ]
+# Any other project (20 Dec 2026). The lists above were made on one campsite: with nothing but landscapes to compare with, a
+# cup of coffee was "a close-up of the ground" and the hands around it were "a person", so Make reels refused 62% of 88
+# cafe photos (41% as filler, 47% as a person). These compare with what a small business films as well. Hands are not
+# filler here, and not a person either: nobody is known by them, and a starter story asks for "hands making coffee".
+# Measured on the same photos: 1% filler, 8% a person (the ones with people in them). Of 88 blurred ones 95% are still
+# filler (was 80%), and of 300 clips with a face in them 83% are still "a person" (was 59%).
+ANY_SCENES = SCENE_PROMPTS + [
+    "a photo of a cup of coffee or a drink", "a close-up photo of food", "a photo of ingredients, fruit or coffee beans", "a photo of a table and chairs",
+    "a photo of a shop counter or shelves", "a photo of a product on display", "a photo of plants or flowers", "a photo of an animal",
+    "a photo of water, a lake or the sea", "a photo of a street", "a photo of a room with a bed or a sofa", "a photo of a wooden deck or a garden",
+]
+ANY_JUNK = [p for p in JUNK_PROMPTS if "hand" not in p] + [
+    "grass and weeds seen from above", "an accidental photo of the floor", "a dark photo with nothing in it", "a blurry smear of motion",
+    "a computer screen with text", "a page of text",
+]
+ANY_PERSON = [p for p in PERSON_PROMPTS if "hands" not in p] + [
+    "a photo of a man", "a photo of a woman", "a photo of a child", "a photo of a person standing outdoors", "a photo of a person at work",
+    "a photo of a person walking away", "a photo of a crowd", "a portrait",
+]
+# More scenes to compare with lower every score: this much (in log-odds) brings them back to the limits the rest of the
+# studio uses (JUNK_MAX, PERSON_MAX).
+ANY_SHIFT = 0.7
+JUNK, JUNK_SCENES, WHO, WHO_SCENES, SHIFT = ((JUNK_PROMPTS, SCENE_PROMPTS, PERSON_PROMPTS, SCENE_PROMPTS, 0.0) if RANCH
+                                             else (ANY_JUNK, ANY_SCENES, ANY_PERSON, ANY_SCENES, ANY_SHIFT))
 _JUNK = None
 
 
+def _share(vecs: np.ndarray, n: int, emb: np.ndarray) -> float:
+    """The chance that a picture is one of the first n phrases rather than one of the others."""
+    logits = 100.0 * vecs @ emb
+    logits[:n] += SHIFT
+    p = np.exp(logits - logits.max())
+    return float(p[:n].sum() / p.sum())
+
+
 def junk_score(emb: np.ndarray) -> float:
-    """Zero-shot chance a frame is filler (ground close-up, blur, screenshot, paper, a hand) rather than a scene."""
+    """Zero-shot chance a frame is filler (ground close-up, blur, screenshot, paper) rather than a scene."""
     global _JUNK
     if _JUNK is None:
         model, _, tok, _, torch, _ = _model()
         with torch.no_grad():
-            v = model.encode_text(tok(JUNK_PROMPTS + SCENE_PROMPTS))
+            v = model.encode_text(tok(JUNK + JUNK_SCENES))
             v = v / v.norm(dim=-1, keepdim=True)
         _JUNK = v.numpy().astype("float32")
-    logits = 100.0 * _JUNK @ emb
-    p = np.exp(logits - logits.max())
-    p /= p.sum()
-    return float(p[: len(JUNK_PROMPTS)].sum())
+    return _share(_JUNK, len(JUNK), emb)
 
 
 PERSON_MAX = 0.35  # "no faces" also means no one in frame. People from behind scored 0.58-0.79, drone views 0.01-0.18.
 
 
 def person_score(emb: np.ndarray) -> float:
-    """Zero-shot chance that a person (or hands) is in frame, for one image embedding."""
-    who = _model()[5]
-    logits = 100.0 * who @ emb
-    p = np.exp(logits - logits.max())
-    p /= p.sum()
-    return float(p[: len(PERSON_PROMPTS)].sum())
+    """Zero-shot chance that a person is in frame, for one image embedding."""
+    return _share(_model()[5], len(WHO), emb)
 
 
 @functools.lru_cache(maxsize=2048)
@@ -405,12 +435,14 @@ def _clip(frames: list[str]) -> tuple[np.ndarray, list[tuple[str, float]], float
 def _vocab_id() -> str:
     import hashlib
 
-    return hashlib.sha1(json.dumps([[k, v[0]] for k, v in VOCAB.items()]).encode()).hexdigest()[:12]
+    words = [[k, v[0]] for k, v in VOCAB.items()]
+    return hashlib.sha1(json.dumps(words if RANCH else [words, JUNK, WHO, WHO_SCENES, SHIFT]).encode()).hexdigest()[:12]
 
 
 def retag(force: bool = False) -> dict:
-    """Tag every clip again from its saved embedding when this project's word list changed (seconds; no footage is
-    read). A ranch library with no record yet was tagged with the ranch's list already: it is only recorded."""
+    """Tag every clip again from its saved embedding when this project's word list changed (no footage is read), and score
+    again from its saved keyframes whether it is filler or shows a person (about a minute for 1,000 clips).
+    A ranch library with no record yet was tagged with the ranch's list already: it is only recorded."""
     want = _vocab_id()
     try:
         have = json.loads(VOCAB_FILE.read_text(encoding="utf-8")).get("id")
@@ -420,39 +452,64 @@ def retag(force: bool = False) -> dict:
         if have is None:
             VOCAB_FILE.write_text(json.dumps({"id": want}), encoding="utf-8")
         return {"retagged": 0, "vocab": want}
+    from studio.tagcheck import apply as fix_tags, fixes
+
+    with connect() as con:
+        _migrate(con)
+        rows = [dict(r) for r in con.execute("SELECT asset_id, emb, expo, thumbs, person, junk FROM library WHERE emb IS NOT NULL")]
+    if not rows:  # an empty project: nothing to judge again, so no model to load
+        VOCAB_FILE.write_text(json.dumps({"id": want}), encoding="utf-8")
+        return {"retagged": 0, "vocab": want}
     text = _model()[3]
     t = (text.numpy() if hasattr(text, "numpy") else np.asarray(text)).astype("float32")
     labels = list(VOCAB.keys())
-    done = 0
-    from studio.tagcheck import apply as fix_tags, fixes
+    out = []  # worked out first, written at once: looking at the keyframes must not hold the catalog
+    for r in rows:
+        logits = 100.0 * (t @ np.frombuffer(r["emb"], dtype="float32"))  # as _clip: softmax over the mean embedding
+        p = np.exp(logits - logits.max())
+        p /= p.sum()
+        scored = sorted(((labels[i], float(p[i])) for i in range(len(labels))), key=lambda x: -x[1])
+        top = [label for label, score in scored[:5] if score >= 0.06][:4] or [scored[0][0]]
+        person, junk = r["person"], r["junk"]
+        frames = [] if RANCH else [f for f in json.loads(r["thumbs"] or "[]") if Path(f).exists()]
+        if frames:
+            with contextlib.suppress(Exception):  # an unreadable keyframe: the scores stay as they were
+                person, junk = _clip(frames)[2:]
+        out.append((r, scored[:8], top, person, junk))
+    fx = fixes()  # tags a person or the picture check corrected stay corrected, also one made while this ran
 
-    fx = fixes()  # tags a person or the picture check corrected stay corrected
+    def row(r: dict, scored: list, top: list[str], person: float, junk: float) -> tuple:
+        top = fix_tags(r["asset_id"], top, fx)
+        dark = (r["expo"] or 1) < 0.22 or "night" in top
+        return json.dumps(scored), json.dumps(top), "night" if dark else "dusk" if "sunset" in top else "day", person, junk, r["asset_id"]
+
+    with connect() as con:
+        con.executemany("UPDATE library SET tags = ?, top = ?, tod = ?, person = ?, junk = ? WHERE asset_id = ?", [row(*o) for o in out])
+    VOCAB_FILE.write_text(json.dumps({"id": want}), encoding="utf-8")
+    return {"retagged": len(out), "vocab": want}
+
+
+def _untagged(force: bool = False) -> tuple[list[dict], list[dict]]:
+    """Every clip in the catalog, and the ones with no tags yet (force: all of them)."""
+    from studio.ingest import is_output
+
     with connect() as con:
         _migrate(con)
-        for r in [dict(r) for r in con.execute("SELECT asset_id, emb, expo FROM library WHERE emb IS NOT NULL")]:
-            logits = 100.0 * (t @ np.frombuffer(r["emb"], dtype="float32"))  # as _clip: softmax over the mean embedding
-            p = np.exp(logits - logits.max())
-            p /= p.sum()
-            scored = sorted(((labels[i], float(p[i])) for i in range(len(labels))), key=lambda x: -x[1])
-            top = fix_tags(r["asset_id"], [label for label, score in scored[:5] if score >= 0.06][:4] or [scored[0][0]], fx)
-            dark = (r["expo"] or 1) < 0.22 or "night" in top
-            con.execute("UPDATE library SET tags = ?, top = ?, tod = ? WHERE asset_id = ?",
-                        (json.dumps(scored[:8]), json.dumps(top), "night" if dark else "dusk" if "sunset" in top else "day", r["asset_id"]))
-            done += 1
-    VOCAB_FILE.write_text(json.dumps({"id": want}), encoding="utf-8")
-    return {"retagged": done, "vocab": want}
+        done = {r[0] for r in con.execute("SELECT asset_id FROM library")} if not force else set()
+        rows = [dict(r) for r in con.execute("SELECT id, path, kind, duration, captured_at FROM assets WHERE kind IN ('video', 'photo') ORDER BY id")]
+    return rows, [r for r in rows if r["id"] not in done and Path(r["path"]).suffix.lower() in VIDEO | PHOTO and not is_output(Path(r["path"]))]
+
+
+def waiting() -> int:
+    """How many clips are in the catalog without tags: the tagging was cut off (the studio closed, no model yet). A file that
+    is gone, or on a drive that is not plugged in, is not waiting: it cannot be tagged now."""
+    return sum(Path(r["path"]).exists() for r in _untagged()[1])
 
 
 def scan(force: bool = False, limit: int | None = None, workers: int = 8) -> dict:
     with contextlib.suppress(Exception):  # tags made with another word list are made again first (cheap)
         retag()
-    with connect() as con:
-        _migrate(con)
-        done = {r[0] for r in con.execute("SELECT asset_id FROM library")} if not force else set()
-        rows = [dict(r) for r in con.execute("SELECT id, path, kind, duration, captured_at FROM assets WHERE kind IN ('video', 'photo') ORDER BY id")]
-    from studio.ingest import is_output
-
-    todo = [r for r in rows if r["id"] not in done and Path(r["path"]).suffix.lower() in VIDEO | PHOTO and not is_output(Path(r["path"]))]
+    rows, todo = _untagged(force)
     if limit:
         todo = todo[:limit]
     tagged = errors = 0

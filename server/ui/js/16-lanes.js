@@ -26,7 +26,7 @@ function laneData(days, { only = "all", kind = "all" } = {}) {
     return { row: p.network, day: dayOf(p.at), state: st, id: p.id, slug: p.slug, at: p.at, t, hm: wallOf(t).slice(11, 16), name: reelName(p.slug), type: postType(p),
       movable: canMove(p) && t > now + 15 * 60e3, raw: p.status, test: tcTestHour(p) };
   }).filter((x) => x.state).sort((a, b) => a.t - b.t);
-  const on = only === "all" ? PLAN_NETS() : PLAN_NETS().filter((n) => n === only);
+  const on = only === "all" ? netsInUse() : netsInUse().filter((n) => n === only);
   const nets = [...new Set([...on, ...items.map((x) => x.row)])].sort((a, b) => (WEEK_ORDER.indexOf(a) + 1 || 99) - (WEEK_ORDER.indexOf(b) + 1 || 99));
   const today = wallOf(now).slice(0, 10), gaps = new Map();
   for (const n of on) {
@@ -533,7 +533,7 @@ const SEASON_KEY = { spring: "f.s.spring", summer: "f.s.summer", autumn: "f.s.au
 /* A clip's tags as [key, label] in the page's language (studio.library: tags are the keys, tagsJa the same in
    Japanese). An older server sends tagsJa only: those stay as they are. */
 const TAG_EN = { desk: "desk work", pizza: "pizza oven", fire: "campfire", sky: "blue sky", sign: "a sign", working: "people working",
-  animal: "animals", bird: "birds", pet: "pets", water: "lakes and rivers", city: "city", market: "market", airport: "airport", boat: "boats", beach: "beach" };
+  animal: "animals", bird: "birds", pet: "pets", water: "lakes and rivers", city: "city", market: "market", airport: "airport", boat: "boats", beach: "beach", drink: "drinks", table: "tables", product: "products", hands: "hands at work" };
 const footTags = (i) => i.tags ? i.tags.map((k, n) => [k, lang === "ja" ? (i.tagsJa?.[n] || k) : (TAG_EN[k] || k)]) : (i.tagsJa || []).map((j) => [j, j]);
 const tagLabel = (key) => { for (const i of foot.items) { const t = footTags(i).find(([k]) => k === key); if (t) return t[1]; } return key; };
 function footKey(i) {

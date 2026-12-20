@@ -179,7 +179,7 @@ function wHeadlinesHtml() {
       ${posts.length ? `<ul class="ly-posts">${posts.slice(0, 40).map((p) => `<li><b>${esc(NET_NAME[p.network] || p.network)}</b><span class="meta">${esc(new Date(p.at).toLocaleDateString(L, { day: "numeric", month: "short", weekday: "short" }))}</span><span class="ly-pst ${isLive(p) ? "o" : "b"}">${esc(tr(isLive(p) ? "c_wr.out" : "c_wr.booked"))}</span></li>`).join("")}</ul>` : `<p class="meta">${esc(tr("ly_w.noposts"))}</p>`}</aside>`;
   return `<div class="ly-md"><section class="panel cw ly-wt${fresh ? " in" : ""}"><div class="row wrap">${worn ? `<span class="chip warn">${esc(tr("c_wr.nworn", { n: worn }))}</span>` : `<span class="chip ok">${esc(tr("c_wr.noworn"))}</span>`}
       <span class="cw-key meta"><i class="o"></i>${esc(tr("c_wr.out"))} <i class="b"></i>${esc(tr("c_wr.booked"))}</span><span class="grow"></span>${lyPager(at, rows.length, PER, "data-wpage")}</div>
-    <p class="note">${esc(tr("c_wr.how", { k: Math.max(2, Math.ceil(Math.max(1, PLAN_NETS().length) * 0.6)), m: PLAN_NETS().length }))}</p>
+    <p class="note">${esc(tr("c_wr.how", { k: Math.max(2, Math.ceil(Math.max(1, netsInUse().length) * 0.6)), m: netsInUse().length }))}</p>
     <div class="tablewrap"><table class="ly-table wt"><thead><tr><th></th>${th("text", tr("w.text"))}${th("uses", tr("ly_w.used"))}<th>${esc(tr("ly_w.nets"))}</th>${th("last", tr("ly_w.last"))}${th("result", tr("ly_w.result"))}<th></th></tr></thead>
       <tbody>${rows.slice(at * PER, at * PER + PER).map(row).join("")}</tbody></table></div>
     ${wSort !== "wear" ? `<p class="meta"><button type="button" class="linkbtn" data-wsort="wear">${esc(tr("ly_w.bywear"))}</button></p>` : ""}</section>${side}</div>`;
@@ -279,7 +279,7 @@ function afterApprove() {
 }
 /* Where an approved reel is booked: the project's posting networks, and Instagram Stories when they are connected.
    Shown on each review row so Approve says what it leads to (17 Nov design pass). */
-function goesNets() { return [...PLAN_NETS(), ...(connections?.["instagram-story"]?.connected ? ["instagram-story"] : [])]; }
+function goesNets() { return [...netsInUse(), ...(connections?.["instagram-story"]?.connected ? ["instagram-story"] : [])]; }
 /* ---------- BL-132 (first-run walk 26 Nov): what Approve does with no network connected ----------
    Approve (POST /api/approve, py/studio/review_actions.approve) marks the reel approved and copies its files to the
    ready folder; it books nothing. The daily plan (server/review.mjs autoPlan) then books approved reels only on the

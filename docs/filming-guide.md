@@ -39,7 +39,7 @@ So: **5 to 15 seconds a take, one subject or one move per take, and keep takes u
 - **One slow, steady move per take:** a slow pan, a walk forward, a tilt up. Fast whips and shaky bursts are marked down in long files. A handheld clip that measures shaky (`SHAKE_AUTO` 0.20) is steadied automatically if your ffmpeg has vidstab (`py/studio/shot.py`). Steadying crops a little; a steady take is still better.
 - **No zoom.** The studio already crops landscape footage to 9:16, and digital zoom throws away more of the picture (general practice).
 - **Avoid nearly black or blown-out frames.** Windows whose brightness is under 6 % or over 96 % are marked down (`best_window`).
-- **Point the camera at something.** Close-ups of the ground, weeds, a hand, paper or a screen score as filler and are never auto-picked (`JUNK_PROMPTS` in `library.py`, `JUNK_MAX` 0.4).
+- **Point the camera at something.** Close-ups of the ground or weeds, blur, paper or a screen score as filler and are never auto-picked (`ANY_JUNK` in `library.py`, `JUNK_MAX` 0.4). A cup, a dish or hands at work are fine.
 
 ## Orientation and framing
 
@@ -81,7 +81,7 @@ The studio renders three sizes from every reel: **9:16 at 1080×1920, 4:5 at 108
 
 ## People and consent
 
-- **Reels made by themselves skip people.** Clips with a detected face, or that CLIP scores as showing a person (people seen from behind or hands included), are left out unless the theme allows faces (`PERSON_MAX` 0.35 in `library.py`, `noFaces` in `assemble.py`). Scenery, places, food and things are what get picked.
+- **Reels made by themselves skip people.** Clips with a detected face, or that CLIP scores as showing a person (people seen from behind included; hands at work are fine), are left out unless the theme allows faces (`PERSON_MAX` 0.35 in `library.py`, `noFaces` in `assemble.py`). Scenery, places, food and things are what get picked.
 - **A reel with a face cannot be approved** until someone ticks Consent OK, or the reel is rendered with **Blur faces** (`py/studio/review_actions.py`). Ask people before you film them.
 - Face detection needs the YuNet model file; see [Run it fully local](architecture.md#run-it-fully-local).
 

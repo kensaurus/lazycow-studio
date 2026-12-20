@@ -25,28 +25,6 @@ from studio.db import connect
 
 NETWORKS = ("youtube", "instagram", "instagram-story", "photo-story", "threads", "facebook", "tiktok", "x", "linkedin", "gbp", "line-voom", "line-oa", "pinterest", "bluesky", "xiaohongshu", "kensaurus", "zenn", "note")
 
-POSTS_SQL = """
-CREATE TABLE IF NOT EXISTS posts (
-  id INTEGER PRIMARY KEY,
-  slug TEXT NOT NULL,
-  network TEXT NOT NULL,
-  status TEXT NOT NULL,          -- planned | scheduled | queued | posted | missing | failed | replaced | dropped | skipped
-  at TEXT,                       -- planned or scheduled time (local ISO), or when it went out
-  remote_id TEXT,
-  url TEXT,
-  note TEXT,
-  created TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
-);
-CREATE INDEX IF NOT EXISTS posts_slug ON posts(slug, network);
-"""
-
-
-def _ready(con) -> None:
-    con.executescript(POSTS_SQL)
-    # seen_at: when the post was seen live on the network (studio.live); empty = not confirmed yet.
-    if "seen_at" not in {r[1] for r in con.execute("PRAGMA table_info(posts)")}:
-        con.execute("ALTER TABLE posts ADD COLUMN seen_at TEXT")
-
 
 def audience_tz():
     """The audience's time zone (STUDIO_TZ, the same setting as server/review.mjs AUDIENCE_TZ), or None when unset.
@@ -100,7 +78,6 @@ def aware(at: str | None) -> datetime | None:
 def record(slug: str, network: str, status: str, at: str | None = None, remote_id: str | None = None, url: str | None = None, note: str = "") -> int:
     at = with_offset(at)
     with connect() as con:
-        _ready(con)
         cur = con.execute("INSERT INTO posts (slug, network, status, at, remote_id, url, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
                           (slug, network, status, at, remote_id, url, note))
         return int(cur.lastrowid)
@@ -108,7 +85,6 @@ def record(slug: str, network: str, status: str, at: str | None = None, remote_i
 
 def posts() -> list[dict]:
     with connect() as con:
-        _ready(con)
         return [dict(r) for r in con.execute("SELECT * FROM posts ORDER BY COALESCE(at, created) DESC, id DESC")]
 
 
@@ -142,7 +118,6 @@ def done(post_id: int, url: str = "", at: str | None = None) -> None:
     if url and not url.startswith("https://"):
         raise ValueError("the link must start with https://")
     with connect() as con:
-        _ready(con)
         row = con.execute("SELECT status, at FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
@@ -155,7 +130,6 @@ def link(post_id: int, url: str) -> None:
     if not url.startswith("https://"):
         raise ValueError("the link must start with https://")
     with connect() as con:
-        _ready(con)
         row = con.execute("SELECT status FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
@@ -167,7 +141,6 @@ def booked(post_id: int, url: str = "", at: str | None = None) -> None:
     if url and not url.startswith("https://"):
         raise ValueError("the link must start with https://")
     with connect() as con:
-        _ready(con)
         row = con.execute("SELECT status, at FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
@@ -185,7 +158,6 @@ def move(post_id: int, at: str) -> str:
     if when.timestamp() < datetime.now(timezone.utc).timestamp() + 15 * 60:
         raise ValueError("pick a time at least 15 minutes from now")
     with connect() as con:
-        _ready(con)
         row = con.execute("SELECT status, network, slug FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
@@ -213,7 +185,6 @@ def retire(post_id: int) -> None:
     """Make room for a new booking of the same reel: a planned, queued or failed row is removed (as drop); a missing
     one (studio.live: not seen after its time) stays as history, "replaced", so the log keeps what happened."""
     with connect() as con:
-        _ready(con)
         row = con.execute("SELECT status, note FROM posts WHERE id = ?", (post_id,)).fetchone()
     if row and row["status"] == "missing":
         note = (row["note"] or "").strip()
@@ -224,7 +195,6 @@ def retire(post_id: int) -> None:
 
 def drop(post_id: int) -> None:
     with connect() as con:
-        _ready(con)
         row = con.execute("SELECT status FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
@@ -261,7 +231,6 @@ def settle(post_id: int, status: str, url: str = "", remote_id: str = "", note: 
     if status not in ("posted", "scheduled", "failed", "replaced", "missing", "dropped"):
         raise ValueError("status: posted, scheduled, failed, replaced, missing or dropped")
     with connect() as con:
-        _ready(con)
         con.execute("UPDATE posts SET status = ?, url = COALESCE(NULLIF(?, ''), url), remote_id = COALESCE(NULLIF(?, ''), remote_id), note = ? WHERE id = ?",
                     (status, url, remote_id, note, post_id))
 
@@ -287,7 +256,6 @@ def requeue(post_id: int, tries: int, of: int, after: datetime, why: str) -> Non
     booking), the reason kept in the note so the Posting page says what happened."""
     note = f"retry {tries}/{of} after {after.isoformat(timespec='minutes')}: {why}"[:400]
     with connect() as con:
-        _ready(con)
         con.execute("UPDATE posts SET status = 'queued', note = ? WHERE id = ?", (note, post_id))
 
 
@@ -425,7 +393,6 @@ def stopped(post_id: int, since: str, how: str = "removed by hand") -> dict:
     """A booking taken back on the network (by hand, or by the Chrome helper): "dropped", with a note saying from when;
     the row stays as history. One the studio holds itself (planned, queued, failed) is removed as drop() does."""
     with connect() as con:
-        _ready(con)
         row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
     if not row:
         raise KeyError(post_id)
@@ -493,7 +460,6 @@ def _stop_one(r: dict, day: str) -> str:
 
         got = youtube.unschedule(str(r["remote_id"]))
         with connect() as con:
-            _ready(con)
             old = con.execute("SELECT note FROM posts WHERE id = ?", (r["id"],)).fetchone()
         settle(int(r["id"]), "dropped", note=stop_note(day, "kept private on YouTube, no publish time", old["note"] if old else ""))
         return f"private on YouTube (was {got.get('was') or 'already off its schedule'})"
@@ -511,7 +477,6 @@ def skip(slug: str, on: bool = True) -> None:
     Plan posts, which matches the bare slug, so two pulled reels could have been booked again)."""
     slug = slug.removeprefix("story-")
     with connect() as con:
-        _ready(con)
         con.execute("DELETE FROM posts WHERE slug IN (?, ?) AND network = 'all' AND status = 'skipped'", (slug, "story-" + slug))
         if on:
             con.execute("INSERT INTO posts (slug, network, status, at) VALUES (?, 'all', 'skipped', ?)",

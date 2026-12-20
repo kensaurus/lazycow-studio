@@ -160,7 +160,7 @@ function ksStatus(id, x) {
     const down = (fbView.providers || []).filter((p) => p.state !== "ok").length;
     return fbView.settings?.on === false ? [L("ly_ks.st.off"), ""] : down ? [L("ly_ks.st.down", { n: down }), "warn"] : [L("ly_ks.st.allok"), "ok"];
   }
-  if (id === "caps") return aiView && !aiView.unavailable ? [L("ly_ks.st.caps", { l: usd(Math.max(0, (x.caps.total ?? 20) - (x.spent.total ?? 0))) }), (x.spent.total ?? 0) >= (x.caps.total ?? 20) * 0.8 ? "warn" : ""] : ["—", ""];
+  if (id === "caps") return aiView && !aiView.unavailable ? [tr("uix.capv", { l: usd(Math.max(0, (x.caps.total ?? 20) - (x.spent.total ?? 0))), c: usd(x.caps.total ?? 20) }), (x.spent.total ?? 0) >= (x.caps.total ?? 20) * 0.8 ? "warn" : ""] : ["—", ""];
   if (id === "studio") return [L("ly_ks.st.studio", { t: tr("d_th." + themePref()), m: tr("mo." + moPref()) }), ""];
   if (id === "brand") return [brandView ? brandView.name || "—" : "…", ""];
   if (id === "chrome") { if (!helperView) return ["…", ""]; const b = helperView.browser || {}; return b.mode !== "extension" ? [L("ly_ks.st.notused"), ""] : b.connected ? [L("ly_ks.st.linked"), "ok"] : [L("ly_ks.st.notlinked"), "warn"]; }
@@ -227,9 +227,10 @@ function everydayCard(x) {
       ${row("cal", tr("uix.post"), esc(!plan ? "…" : plan.on ? tr("uix.posthour", { h: `${String(plan.hour ?? 9).padStart(2, "0")}:00` }) : tr("uix.postoff")), `<a class="btn" href="#/posting" data-wnjump="auto" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("refresh", tr("uix.startup"), "", st?.other ? `<span class="meta">${esc(tr("ab.startupother"))}</span>` : st?.supported ? `<label class="switch"><input type="checkbox" data-startup ${st.on ? "checked" : ""}><span>${esc(tr(st.on ? "uix.on" : "uix.off"))}</span></label>` : `<span class="meta">${esc(st?.why || "…")}</span>`)}
       ${engineRow(row)}
+      ${backupRow(row)}
       ${row("shield", tr("uix.ai"), esc(tr("uix.aiset", { n: x.ready, m: x.keyCount })), `<a class="btn" href="#/keys/keys" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("wave", tr("uix.cap"), aiView && !aiView.unavailable ? esc(tr("uix.capv", { l: usd(Math.max(0, (x.caps.total ?? 20) - (x.spent.total ?? 0))), c: usd(x.caps.total ?? 20) })) : "—", `<a class="btn" href="#/keys/caps" data-kind="open">${esc(tr("uix.change"))}</a>`)}
-      ${row("user", tr("nav.accounts"), esc(tr("uix.netsn", { n: (channelsSpec?.channels || []).filter((c) => !c.off).length })), `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("uix.change"))}</a>`)}
+      ${row("user", tr("nav.accounts"), esc(tr("uix.netsn", { n: netsInUse().length })), `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("uix.change"))}</a>`)}
     </ul></section>`;
 }
 document.addEventListener("click", async (e) => {
@@ -248,6 +249,7 @@ function aboutUsageCard() {
   const name = (id) => { const [f, act] = id.split(":"); return act ? tr(`uix.act.${act}`) : ftName(f); };
   return `<section class="sheet" data-anchor="about"><h2>${ico("info", "sm")} ${esc(tr("uix.about"))}</h2>
     <p class="meta">${esc(about?.version ? `Lazycow Studio v${about.version}${about.build ? ` · build ${about.build}` : ""}` : "Lazycow Studio")} · <button type="button" class="linkbtn" data-about="1">${esc(tr("uix.credits"))}</button></p>
+    ${setupReportHtml()}
     <h3 class="ev-h">${esc(tr("uix.usageh"))}</h3><p class="meta">${esc(tr("mt.private"))}</p>
     ${rows.length ? `<table class="uix-usage"><thead><tr><th>${esc(tr("uix.col.tool"))}</th><th class="num">${esc(tr("uix.col.n"))}</th><th>${esc(tr("uix.col.last"))}</th></tr></thead>
       <tbody>${rows.slice(0, 12).map(([id, c]) => `<tr><td>${esc(name(id))}</td><td class="num">${c.n}</td><td>${esc(uiAgo(c.last))}</td></tr>`).join("")}</tbody></table>` : `<p class="meta">${esc(tr("uix.usagenone"))}</p>`}</section>`;
@@ -607,8 +609,8 @@ const accMap = { node: null, seen: new Set(), shown: null };
 function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   if (!nets.length) return "";
   const now = Date.now();
-  const ahead = (n) => postsLog.filter((p) => p.network === n && ["scheduled", "queued", "planned"].includes(p.status) && p.at && new Date(p.at).getTime() > now).sort((a, b) => new Date(a.at) - new Date(b.at));
-  const sent = (n) => postsLog.filter((p) => p.network === n && p.status === "posted").length;
+  const ahead = (n) => postsLog.filter((p) => p.network === n && stillToGo(p, now)).sort((a, b) => new Date(a.at) - new Date(b.at));
+  const sent = (n) => postsLog.filter((p) => p.network === n && p.status === "posted").length;  // confirmed out, not only past its time
   // Seen live 29 Nov: "0 booked" and "nothing booked" on every network while /api/posts had not answered yet (a busy
   // studio takes seconds). Until the log is in, the counts are unknown. A read that failed is not still counting
   // (6 Dec 2026: every row stayed on "counting bookings…" after /api/posts, /api/profiles and /api/connections returned 500).
@@ -990,7 +992,7 @@ function drawAccounts() {
     if (c) {
       if (c.connected && !c.error) {
         const left = c.until ? new Date(c.until).getTime() - Date.now() : Infinity;
-        const after = c.until ? postsLog.some((p) => p.network === n && ["scheduled", "queued"].includes(p.status) && new Date(p.at) > new Date(c.until)) : false;
+        const after = c.until ? postsLog.some((p) => p.network === n && isBooked(p, Date.parse(c.until))) : false;
         const soon = left < 3 * 864e5 || (after && left < 14 * 864e5);  // posts booked past the end would not go out
         return { group: soon ? "todo" : "ready", how: "studio", who: c.account, until: c.until, act: soon ? "connect" : "", expiring: soon };
       }
@@ -1022,7 +1024,7 @@ function drawAccounts() {
     return x.group === "ready" ? mp(x.how === "studio" ? "send" : x.how === "helper" ? (viaChrome ? "link" : "globe") : "download", tr({ studio: "acc.st.studio", helper: viaChrome ? "acc.st.mychrome" : "acc.st.helper", hand: "acc.st.hand" }[x.how]), HOW_TONE[x.how])
       : mp("alert", tr(x.how === "helper" ? (!viaChrome ? "acc.st.signin" : !chromeOn ? "acc.st.chrome" : x.unknown ? "acc.st.check" : "acc.st.chromesign") : "acc.st.connect"), "s-topost"); };
   // Bluesky posts booked after its two-week sign-in ends: an app password (folded under "Other way") keeps them going.
-  const bskyAfter = (c) => postsLog.filter((p) => p.network === "bluesky" && ["scheduled", "queued"].includes(p.status) && new Date(p.at) > new Date(c.until)).length;
+  const bskyAfter = (c) => postsLog.filter((p) => p.network === "bluesky" && isBooked(p, Date.parse(c.until))).length;
   /* Ready: one compact card each (logo, name, account, how it posts, one line); how to post there, the settings and
      Disconnect fold into one "More" per card, so the cards line up and the map above stays the overview. */
   const settingsInner = (n) => { const s = chanOf(n); return `<div class="acset-in"><b class="meta">${ico("list", "sm")}${tr("acc.settings")}</b>
@@ -1083,13 +1085,11 @@ function drawAccounts() {
   const waitChrome = viaChrome && !chromeOn ? helperTodo : [];
   const todoCards = todo.filter((n) => !waitChrome.includes(n));
   const OFF_WHY = { instagram: tr("off.instagram"), threads: tr("off.threads"), "line-voom": tr("off.linevoom") };
-  /* BL-116: the common networks first; the rest fold under "More networks (N)", open by itself only when one is on.
-     Off common networks stay under Not used, as before. */
-  const offCommon = off.filter((n) => netTier(n) === "common"), moreNets = nets.filter((n) => netTier(n) !== "common"), moreOn = moreNets.filter((n) => st[n].group !== "off");
+  /* Not used: every network that is off, the common ones first (BL-116; `nets` is in that order). One that is on is in
+     its own row above, so the three numbers at the top are the three lists below (20 Dec 2026: "3 not used" over a list of 1). */
   const offWhy = (n) => OFF_WHY[chOf(n)] || OFF_WHY[n] || chanOf(n)?.who || "";
   const offRow = (n) => `<li>${netLogo(n === "youtube" ? "youtube" : n, 22)}<span title="${esc(offWhy(n))}"><b>${esc(NET_NAME[n] || n)}</b> <span class="meta">${esc(offWhy(n))}</span></span>
       <label class="switch"><input type="checkbox" data-neton="${esc(chOf(n))}" ${st[n].group === "off" ? "" : "checked"}><span>${tr("acc.use")}</span></label></li>`;
-  const offRows = offCommon.map(offRow).join("");
   const kit = profilesKit?.networks || {};
   const KIT_LABEL = { name: tr("acc.k.name"), bio: tr("acc.k.bio"), link: tr("acc.k.link") };
   const kitHtml = Object.keys(kit).length ? Object.entries(kit).map(([n, k]) => `<article class="kit">${netLogo(chOf(n) || n, 22)}<b>${esc(NET_NAME[n] || n)}</b>
@@ -1112,8 +1112,7 @@ function drawAccounts() {
         : helperTodo.length ? `<div class="helpnote">${ico("info", "sm")}<div><b>${tr("acc.help.title")}</b><p class="meta">${tr("acc.help.group")}</p></div>${helperTodo.length > 1 ? `<button class="primary" data-helpsign="*" data-kind="bring">${ico("link", "sm")}${tr("acc.help.all", { k: helperTodo.length })}</button>` : ""}</div>` : ""}
       ${todoCards.length ? `<ul class="acrows">${todoCards.map(rowOf).join("")}</ul>` : ""}</section>` : ""}
     ${ready.length ? `<details class="accsec accfold acc-readyfold" ${todo.length ? "" : "open"}><summary><h2>${ico("check", "sm")}${tr("acc.g.ready")}<span class="count">${ready.length}</span></h2><span class="acc-readylogos" aria-hidden="true">${ready.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary><p class="meta">${tr("acc.g.readynote")}</p><div class="agrid acready">${ready.map(card).join("")}</div></details>`: ""}
-    ${offCommon.length ? `<details class="accsec accfold"><summary><h2>${ico("eye", "sm")}${tr("acc.g.off")}<span class="count">${offCommon.length}</span></h2></summary><p class="meta">${tr("acc.g.offnote")}</p><ul class="offlist">${offRows}</ul></details>` : ""}
-    ${moreNets.length ? `<details class="accsec accfold acc-more" ${moreOn.length && !matchMedia("(max-width: 700px)").matches ? "open" : ""}><summary><h2>${ico("grid", "sm")}${esc(tr("acc.g.more", { n: moreNets.length }))}${moreOn.length ? `<span class="count">${esc(tr("acc.g.moreon", { n: moreOn.length }))}</span>` : ""}</h2><span class="acc-readylogos" aria-hidden="true">${moreNets.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary><p class="meta">${esc(tr("acc.g.morenote"))}</p><ul class="offlist">${moreNets.map(offRow).join("")}</ul></details>` : ""}
+    ${off.length ? `<details class="accsec accfold acc-more"><summary><h2>${ico("eye", "sm")}${tr("acc.g.off")}<span class="count">${off.length}</span></h2><span class="acc-readylogos" aria-hidden="true">${off.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary><p class="meta">${tr("acc.g.offnote")}</p><ul class="offlist">${off.map(offRow).join("")}</ul></details>` : ""}
     ${playbooks.length ? `<details class="accsec accfold" id="strategy"><summary><h2>${ico("info", "sm")}${tr("pb.all")}</h2></summary><p class="meta">${tr("pb.allnote")}</p>
       <div class="agrid pbgrid">${nets.filter((n) => st[n].group !== "off" && pbOf(n)).map((n) => `<article class="acard pbcard">${`<div class="row">${netLogo(n === "youtube" ? "youtube" : n, 24)}<div class="acname"><b>${esc(NET_NAME[n] || n)}</b><div class="meta">${esc(pbOf(n).role || "")}</div></div></div>`}${playbookHtml(n).replace('<details class="pb">', '<details class="pb pball" open>')}</article>`).join("")}</div></details>` : ""}
     <details class="accsec accfold"><summary><h2>${ico("user", "sm")}${tr("acc.h3")}</h2></summary><p class="meta">${tr("acc.h3note")}</p><div class="kits">${kitHtml}</div></details>`;

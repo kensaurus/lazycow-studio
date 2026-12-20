@@ -1,0 +1,39 @@
+{
+  "themes": {
+    "morning": {
+      "title": "Coffee, made slowly",
+      "hook": {
+        "en": "Coffee, made slowly.",
+        "ja": "コーヒーは、\nゆっくり淹れる。"
+      },
+      "lines": [
+        {
+          "en": "Beans picked by hand.",
+          "ja": "豆は、手で選ぶ。"
+        },
+        {
+          "en": "Every cup by hand.",
+          "ja": "一杯ずつ、手で。"
+        },
+        {
+          "en": "Stay as long as you like.",
+          "ja": "好きなだけ、ゆっくりどうぞ。"
+        }
+      ],
+      "shots": [
+        "steam rising from a white cup of coffee",
+        "a hand sorting coffee beans",
+        "hands holding roasted coffee beans",
+        "latte art in a cup held in two hands",
+        "an orange glass of coffee on a wooden tray",
+        "a cafe counter with a cup of coffee",
+        "a wooden table in the sunlight"
+      ],
+      "tags": [
+        "#cafe",
+        "#coffee"
+      ],
+      "style": "lower"
+    }
+  }
+}

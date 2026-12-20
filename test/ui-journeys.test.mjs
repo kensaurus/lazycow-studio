@@ -212,7 +212,7 @@ test("a photo post linked like a reel opens its set on Photo posts", () => {
 test("the Review page lists the reels its count says, and neither counts a shelved one", () => {
   // 15 Dec 2026: "To review 0" stood over "1 waiting": the list had its own rule and offered a reel marked Don't post.
   assert.match(script, /function reviewList\(\) \{ return needsReview\(\); \}/);
-  assert.match(script, /const needsReview = [^\n]*!r\.wordsPending && !isSkipped\(r\.slug\)/);
+  assert.match(script, /const waitsForReview = [^\n]*!r\.wordsPending && !shelved;/);
   assert.match(script, /const known = overviewLoaded && \(one \|\| postsLogIn \|\| postsFailed\);/, "what is shelved comes with the posting log");
   assert.match(script.slice(script.indexOf("async function loadPosting(")).slice(0, 2500), /paintReelCount\(\); setTitle\(\);/, "the number beside Reels follows the posting log");
 });

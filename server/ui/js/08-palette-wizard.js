@@ -387,6 +387,7 @@ function paintStartChip() {
   if (!startKnown && essentialSteps().some((x) => !x.ok)) { b.hidden = true; askStartFacts(); return; }
   const s = essentialSteps(), done = s.filter((x) => x.ok).length;  // the same count as Home's setup cards
   b.hidden = done === s.length;
+  setupSeen();
   if (!wizardTried) { wizardTried = true; let seen = "1"; try { seen = localStorage.getItem("lc.wz.seen"); } catch { /* private window */ } if (!seen && done < 4) setTimeout(() => { if (!wz && !otherDialogOpen()) openWizard(); }, 600); }
   b.querySelector(".n").textContent = `${done}/${s.length}`;
   b.style.setProperty("--p", `${Math.round((100 * done) / s.length)}%`);
@@ -857,6 +858,9 @@ const tipEl = document.createElement("div");
 tipEl.id = "tip"; tipEl.setAttribute("role", "tooltip"); tipEl.hidden = true;
 document.body.appendChild(tipEl);
 let tipFor = null, tipShowT = 0, tipHideT = 0;
+/* Where the last press was. A press often redraws the page, and the new button under a still pointer is not a hover: its
+   tip opened over the page and stayed (20 Dec 2026). No tip until the pointer has moved away from that spot. */
+let tipPress = null;
 function tipText(el) {
   if (el.hasAttribute("title")) { const t = el.getAttribute("title"); el.removeAttribute("title"); if (t) el.dataset.tip = t; }
   return el.dataset.tip || "";
@@ -885,6 +889,8 @@ document.addEventListener("pointerover", (e) => {
   if (e.pointerType === "touch") return;
   if (tipFor && !tipFor.isConnected) tipHide(true);  // its button was re-drawn away: the tip goes with it
   if (e.target === tipEl) { clearTimeout(tipHideT); return; }
+  if (tipPress && Math.hypot(e.clientX - tipPress.x, e.clientY - tipPress.y) < 6) return;
+  tipPress = null;
   const el = e.target.closest?.("[title], [data-tip]");
   if (!el || el === tipFor) return;
   tipText(el);
@@ -898,6 +904,7 @@ document.addEventListener("pointerout", (e) => {
 document.addEventListener("focusin", (e) => { const el = e.target.closest?.("[title], [data-tip]"); if (el && el.matches(":focus-visible")) { clearTimeout(tipShowT); tipShowT = setTimeout(() => tipShow(el), 300); } });
 document.addEventListener("focusout", () => tipHide(true));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !tipEl.hidden) tipHide(true); });
-document.addEventListener("pointerdown", () => tipHide(true));
+document.addEventListener("pointerdown", (e) => { tipPress = { x: e.clientX, y: e.clientY }; tipHide(true); });
+addEventListener("hashchange", () => tipHide(true));
 
 

@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 62 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 63 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -72,6 +72,7 @@ function fakeStudio() {
     "POST /api/job/cancel": (q, b) => job(b.slug, "cancelled"),
     "GET /api/posts": () => [{ id: 1, slug: "fire-1107", network: "bluesky", status: "posted", at: "2026-11-10T19:00", url: "https://bsky.app/x" }],
     "POST /api/posts/plan": () => ({ id: 42 }),
+    "POST /api/backup": () => ({ file: "C:/data/backups/lazycow-backup-main-20261220-030000.zip", name: "lazycow-backup-main-20261220-030000.zip", bytes: 33000000, files: 460, posts: 846, removed: 0 }),
     "POST /api/posts/move": () => [{ id: 7, slug: "fire-1107", network: "youtube", status: "scheduled", at: "2026-11-21T19:00+09:00" }],
     "POST /api/posts/stop": (q, b) => (b.done ? { stopped: b.done.map((id) => ({ id, status: "dropped" })) }
       : b.dryRun === false ? { job: { slug: "posts-stop", status: "running" } }
@@ -166,8 +167,8 @@ function fakeStudio() {
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ server, port: server.address().port, calls })));
 }
 
-function client(args, port) {
-  const child = spawn(process.execPath, args, { env: { ...process.env, STUDIO_PORT: String(port), STUDIO_API_TOKEN: "", LAZYCOW_DIR: "" }, stdio: ["pipe", "pipe", "pipe"] });
+function client(args, port, tools = "all") {
+  const child = spawn(process.execPath, args, { env: { ...process.env, STUDIO_PORT: String(port), STUDIO_API_TOKEN: "", LAZYCOW_DIR: "", LAZYCOW_MCP_TOOLS: tools }, stdio: ["pipe", "pipe", "pipe"] });
   const waiting = new Map();
   createInterface({ input: child.stdout }).on("line", (line) => {
     const msg = JSON.parse(line);
@@ -206,7 +207,7 @@ const CASES = {
   list_accounts: [{}, "GET /api/connections"],
   check_connections: [{}, "GET /api/connections/check"],
   publish_reel: [{ slug: "fire-1107", network: "bluesky" }, "POST /api/publish"],
-  schedule_reel: [{ slug: "fire-1107", network: "x", at: "2026-11-20T19:00+09:00" }, "POST /api/helper/schedule"],
+  schedule_reel: [{ slug: "fire-1107", network: "tiktok", at: "2026-11-20T19:00+09:00" }, "POST /api/helper/schedule"],
   list_projects: [{}, "GET /api/workspaces"],
   switch_project: [{ id: "trip" }, "POST /api/workspaces/switch"],
   read_log: [{ section: "jobs", failed_only: true }, "GET /api/log"],
@@ -250,7 +251,64 @@ const CASES = {
   perf_suggest: [{ n: 1, seed: 1 }, "GET /api/perf/suggest"],
   make_photo_posts: [{ storyFormat: "poll", subject: "views" }, "POST /api/stills/make"],
   add_theme_preset: [{ preset: "sound" }, "POST /api/themes/presets/apply"],
+  back_up: [{ now: true }, "POST /api/backup"],
 };
+
+/** The short list an agent sees unless LAZYCOW_MCP_TOOLS=all. */
+const SHORT = ["studio_status", "list_reels", "reel_details", "make_reels", "job_status", "list_posts", "plan_post", "publish_reel", "list_accounts",
+  "perf_summary", "perf_suggest", "check_words", "find_tools", "use_read_tool", "use_write_tool"];
+
+test("by default an agent sees a short list, and every other tool runs through find_tools and the two runners", { timeout: 120_000 }, async () => {
+  const { server, port, calls } = await fakeStudio();
+  const c = client([SERVER], port, ""), every = client([SERVER], port, "all");
+  try {
+    await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
+    const run = async (name, a) => (await c.call("tools/call", { name, arguments: a })).result;
+    const listed = (await c.call("tools/list", {})).result.tools;
+    assert.deepEqual(listed.map((t) => t.name).sort(), [...SHORT].sort());
+    const by = Object.fromEntries(listed.map((t) => [t.name, t]));
+    // A client may always allow the reading runner; the other one must never look harmless.
+    assert.equal(by.use_read_tool.annotations.readOnlyHint, true);
+    assert.equal(by.use_write_tool.annotations.readOnlyHint, false);
+    assert.equal(by.use_write_tool.annotations.destructiveHint, true);
+
+    // Every tool that is not listed is found by find_tools without a query, with the runner that takes it, and only that one.
+    const all = (await run("find_tools", {})).structuredContent.tools;
+    assert.deepEqual(all.map((t) => t.name).sort(), Object.keys(CASES).sort());
+    for (const { name, run_with: runner } of all) {
+      const [args, route] = CASES[name], before = calls.length;
+      const ok = await run(runner, { name, arguments: args });
+      assert.ok(!ok.isError, `${runner} ${name}: ${ok.content[0].text}`);
+      assert.ok(calls.slice(before).includes(route), `${name} did not call ${route}`);
+      const n = calls.length, wrong = await run(runner === "use_read_tool" ? "use_write_tool" : "use_read_tool", { name, arguments: args });
+      assert.ok(wrong.isError && wrong.content[0].text.includes(runner), `${name} must be refused by the other runner`);
+      assert.equal(calls.length, n, `${name}: a refused run must not reach the studio`);
+    }
+    const reads = all.filter((t) => t.run_with === "use_read_tool").map((t) => t.name);
+    for (const paidOrPosting of ["ai_review", "ai_run", "publish_reel", "schedule_reel", "move_post", "stop_bookings", "recut_reels"]) assert.ok(!reads.includes(paidOrPosting), paidOrPosting);
+    // A tool that goes out to the web may spend credits. These three are free (Google's own numbers, the short links' own
+    // counts); a new one is added here only after looking, else to SPENDS in server/mcp.mjs.
+    await every.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
+    const goesOut = new Set((await every.call("tools/list", {})).result.tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name));
+    const web = reads.filter((n) => goesOut.has(n)).sort();
+    assert.deepEqual(web, ["gbp_performance", "short_link_clicks", "website_searches"]);
+
+    // What a person would ask for, in their words, comes first.
+    for (const [query, name] of [["photo posts", "make_photo_posts"], ["switch project", "switch_project"], ["read comments", "list_comments"],
+      ["how much would the AI steps cost, the price", "ai_estimate"], ["backups", "back_up"], ["research events nearby", "research_events"]]) {
+      assert.equal((await run("find_tools", { query })).structuredContent.tools[0].name, name, query);
+    }
+    const found = await run("find_tools", { query: "move a booking" });
+    assert.equal(found.structuredContent.tools[0].name, "move_post");
+    assert.match(found.content[0].text, /"required":\["id","at"\]/, "the arguments are in the text the agent reads");
+    const bad = await run("use_write_tool", { name: "move_post", arguments: { id: "seven" } });
+    assert.ok(bad.isError && /Invalid arguments for move_post/.test(bad.content[0].text));
+    const none = await run("use_read_tool", { name: "no_such_tool" });
+    assert.ok(none.isError && /find_tools/.test(none.content[0].text));
+    // A tool named in an older setup or script keeps working although it is not listed.
+    assert.ok(!(await run("list_projects", {})).isError);
+  } finally { await c.stop(); await every.stop(); server.close(); }
+});
 
 for (const [label, args] of [["server/mcp.mjs", [SERVER]], ["the npm package (lazycow mcp)", [BIN, "mcp"]]]) {
   test(`every tool answers through ${label}`, { timeout: 120_000 }, async () => {

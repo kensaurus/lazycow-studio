@@ -121,7 +121,6 @@ def seen(post_id: int, url: str = "", source: str = "", when: datetime | None = 
     """The post is out: "posted", its own link if this is one, and when it was seen. True if that changed anything."""
     when = when or _now()
     with posting.connect() as con:
-        posting._ready(con)
         row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             return False
@@ -143,7 +142,6 @@ def missing(post_id: int, why: str, now: datetime | None = None) -> bool:
         return False
     after = timedelta(hours=st["missingAfterH"])
     with posting.connect() as con:
-        posting._ready(con)
         row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row or row["status"] not in HOLDS:
             return False
@@ -159,7 +157,6 @@ def refused(post_id: int, why: str, now: datetime | None = None) -> bool:
     at once, also before its day, so there is time to book it again."""
     now = now or _now()
     with posting.connect() as con:
-        posting._ready(con)
         row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row or row["status"] not in HOLDS:
             return False
@@ -170,7 +167,6 @@ def refused(post_id: int, why: str, now: datetime | None = None) -> bool:
 def aside(post_id: int) -> bool:
     """A person set a missing or failed post aside: "replaced" (history; never deleted, never booked again by this)."""
     with posting.connect() as con:
-        posting._ready(con)
         row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row or row["status"] not in ("missing", "failed"):
             return False

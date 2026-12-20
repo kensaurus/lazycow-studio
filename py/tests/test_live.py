@@ -19,7 +19,6 @@ def fresh(tmp_path, monkeypatch):
     """Empty posts table and settings for each test."""
     monkeypatch.setattr(live, "SETTINGS_FILE", tmp_path / "autopost.json")
     with posting.connect() as con:
-        posting._ready(con)
         con.execute("DELETE FROM posts")
     yield
     with posting.connect() as con:

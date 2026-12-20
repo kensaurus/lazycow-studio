@@ -90,7 +90,6 @@ def _jobs() -> list[dict]:
 
 def _youtube() -> dict:
     with connect() as con:
-        con.execute("CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY, slug TEXT, network TEXT, status TEXT, at TEXT, remote_id TEXT, url TEXT, note TEXT, created TEXT)")
         uploads = con.execute("SELECT COUNT(*) FROM posts WHERE network = 'youtube' AND status IN ('scheduled', 'posted')").fetchone()[0]
         today = con.execute("SELECT COUNT(*) FROM posts WHERE network = 'youtube' AND created LIKE ?", (date.today().isoformat() + "%",)).fetchone()[0]
     # YouTube Data API since 1 June 2026: uploads (videos.insert) have their own allowance, 100 a day per Google app at

@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.43.3",
+  "version": "0.44.0",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -28,7 +28,8 @@
       "env": {
         "STUDIO_PORT": "${user_config.studio_port}",
         "STUDIO_API_TOKEN": "${user_config.studio_api_token}",
-        "LAZYCOW_DIR": "${user_config.lazycow_dir}"
+        "LAZYCOW_DIR": "${user_config.lazycow_dir}",
+        "LAZYCOW_MCP_TOOLS": "${user_config.all_tools}"
       }
     }
   },
@@ -42,244 +43,56 @@
       "description": "List the reels in the open project, newest first, with their review status (draft = not made yet, rendered = waiting for a person to review, approved = ready to post, rejected, reroll = asked to be remade), length, music, faces/consent, freshness (0-100: how new the reel is next to the reels people see around it, with what is already seen: clips, music, headline pattern, lines, caption) and any render job in progress. Filter by status or theme."
     },
     {
-      "name": "pick_diverse_reels",
-      "description": "Pick k reels that are fresh and unlike each other (maximal marginal relevance over freshness and sameness: same theme, headline pattern, headline, track, opening clip, shared clips, look, layout). Use it to choose which reels of a batch to keep, approve or book. Reads only."
-    },
-    {
       "name": "reel_details",
       "description": "Everything about one reel: title, review status and notes, every shot (file, timing, role), music and sound, the files prepared for each network, and its current render job."
-    },
-    {
-      "name": "list_themes",
-      "description": "The themes the studio can make a reel for (each is one story with a number of shot slots; a theme made from a genre preset names its genre), and the genre presets any project can add with add_theme_preset (a common myth, before you come, which one?, just the sound with no music, one take). Use a theme key with make_reels or make_reel."
-    },
-    {
-      "name": "add_theme_preset",
-      "description": "Save one of the genre presets (list_themes lists them) as this project's own theme, in neutral words true of any small business, editable later in the studio: myth (a common myth about us), before (before you come: three things to know, counted down), which (which one? two pictures side by side), sound (just the sound: no music, the clips' own sound only), take (one take: two long, steady shots). The genre's settings (music off, the one-take cut, the split look, the countdown recipe, a small label) are then used by make_reels and make_reel for that theme. Renders and posts nothing; returns the theme key to pass to make_reels."
     },
     {
       "name": "make_reels",
       "description": "Start making new reels: one per theme from the newest footage (clips picked by the studio, approved words, licence-clean music), each queued to render one after another. Returns the new slugs; follow each with job_status. Rendering takes minutes per reel. The new reels still need a person's review and approval in the studio before they can be published."
     },
     {
-      "name": "make_reel",
-      "description": "Make one reel for a theme under a slug you choose, from the tagged footage, and queue it to render. Use make_reels to make one per theme automatically."
-    },
-    {
-      "name": "remix_reel",
-      "description": "Re-render only the sound of a reel (music and effects mix), keeping the picture. Queued behind any running render; follow it with job_status."
-    },
-    {
-      "name": "make_product_video",
-      "description": "Turn an app's release kit (a JSON manifest with screenshots before and after, short screen recordings, changelog lines, brand colours, font and logo: docs/product-kit.md) into a product video on this computer, and queue it to render. Presets: appstore-iphone (886x1920), appstore-iphone-55 (1080x1920), appstore-ipad (1200x1600): App Store app previews, 15-30 s, 30 fps, H.264, the app full screen with captions (App Review Guideline 2.3.4); play-promo (1920x1080, for the YouTube link Google Play takes); social-9x16 and social-1x1 (drawn devices, a before -> after reveal, an end card). The kit is downloaded first (https only, size-capped, every file checked; nothing in it is run); a kit of the same name and its earlier renders are replaced. Returns the video id: follow it with job_status slug=<id>; when it is done its result holds the file path and a /api/product/file link. Uses no AI and posts nothing; ai_estimate and ai_review take the id to review the result inside the AI limits."
-    },
-    {
-      "name": "make_photo_posts",
-      "description": "Draw photo posts from the project's own photos as a background job: carousels in the studio's looks (1080x1350 slides, a caption per network), or with storyFormat, 9:16 Instagram Stories in one format: poll (photos A and B under a question), quiz (a close crop of a photo, then the whole photo as the answer frame), sequence (three photos in the order they were taken), slider (one photo with the day it was taken), trio (three points: the project's registered facts, else the subject's notes), countdown (for your own dated event), addyours (an invitation to share a photo back). The Instagram publishing API cannot add stickers, so poll, quiz, slider, countdown and addyours leave an empty zone for the sticker; each set says which sticker to add by hand in the Instagram app and keeps a guide copy of the frame with the zone marked. Booked or sent by the studio, a Story goes out without the sticker. Follow the job with job_status slug=stills; its result lists the new set ids. Sets wait for a person on the Photo posts page; nothing is posted."
-    },
-    {
-      "name": "reel_versions",
-      "description": "Better cuts of reels beside their live ones (Post › Versions). Without slug: the candidates waiting for a person (ready: each with what changed, the AI review before and after, and the first booking), the reels a re-cut could still help (open: captions the AI review found over the wrong picture, or a weak opening), the ones that stay as they are (kept: notbetter, discarded, nocut = the footage has nothing clearly better, explainer = change its pictures in the explainer editor), the re-cut job (making) and switches still rendering (switching). With slug: every version of that reel (live, candidate, earlier, failed, notbetter, discarded). Read-only. Switching to a candidate approves it, so a person does that in the studio."
-    },
-    {
-      "name": "recut_reels",
-      "description": "Make a better cut beside a reel's live one, as a background job (job_status slug \"versions\", a few minutes per reel): every shot the AI review found under the wrong caption is searched again in the footage, and a weak opening gets the clip that best fits its hook line. The live reel, its approval and its bookings do not change; the new cut waits in reel_versions until a person switches to it. A reel with nothing clearly better is remembered and not offered again until its review or footage changes; an explainer (pictures and text) is never re-cut. Give slug, slugs, or booked: true for every booked reel with such captions. One re-cut job runs at a time."
-    },
-    {
-      "name": "keep_live_version",
-      "description": "Keep a reel's live cut and throw away one candidate version: its video files are deleted (the cut can be made again with recut_reels) and it is not offered again. The live reel, its approval and its bookings do not change. Runs as a short job (job_status slug \"ver-<slug>\"). n: the candidate's number from reel_versions."
-    },
-    {
       "name": "job_status",
       "description": "Progress of background jobs. With a slug: that job (a render or remix uses the reel slug; a product video uses its id \"pv-<kit>--<preset>\" and, when done, its result holds the file and its link; a post uses \"post-<slug>-<network>\"; a YouTube upload uses the reel slug; footage scans use \"footage\"; photo posts use \"stills\"). Without a slug: every render that is queued or running."
-    },
-    {
-      "name": "cancel_job",
-      "description": "Stop a queued or running render or sound remix, or a batch of photo posts being made (slug \"stills\"). A stopped render may leave half-made files: render the reel again before anyone approves it. Uploads, posts and footage scans cannot be stopped."
     },
     {
       "name": "list_posts",
       "description": "The posting log: every planned reminder, queued, scheduled, posted, failed or dropped post, newest first, with network, time and link. Filter by reel, network or status."
     },
     {
-      "name": "stop_bookings",
-      "description": "Take back every booking from a day on (YYYY-MM-DD, audience time zone), on all or some networks. Without confirm it is a dry run: each booking with how it would be taken back (removed here for what the studio sends itself; YouTube Shorts made private with no publish time, never deleted; Facebook bookings deleted there; X and TikTok taken off in your Chrome; others listed as by-hand steps). With confirm: true it starts the stop job (follow it with job_status slug \"posts-stop\"). After removing a by-hand booking on the network, pass its ids as done to mark it stopped. Turn off booking by itself first, or it books them again."
-    },
-    {
       "name": "plan_post",
       "description": "Add a reminder to the posting log: post this reel on this network at this time. Nothing is posted; a person (or publish_reel later) does the posting. Times are in the audience's time zone unless an offset is given."
-    },
-    {
-      "name": "move_post",
-      "description": "Move one booking to another time: a post the studio sends itself, a reminder, or a Short scheduled on YouTube (moved on YouTube first, then in the log). Other posts booked on a network are refused: move them there. At least 15 minutes ahead. Get ids from list_posts."
     },
     {
       "name": "list_accounts",
       "description": "Which networks are switched on for this project and under which account name, which networks the studio can post to by itself and whether each is connected, and the YouTube connection. Never returns passwords, tokens or keys."
     },
     {
-      "name": "check_connections",
-      "description": "Before posting: checks each network in use. Does each sign-in still work (YouTube, Facebook, Instagram Stories, Bluesky)? Does it carry every permission the studio uses (YouTube scopes, Meta permissions such as instagram_manage_insights)? Is Chrome linked for TikTok, X, LinkedIn and the other networks your Chrome posts to? What was the latest post that failed in the last 14 days? Each problem comes with the exact fix and, where there is one, the page to open. Read-only: it never signs in or changes a connection."
-    },
-    {
       "name": "publish_reel",
       "description": "Post an APPROVED reel to a network now, or schedule it with `at`. Only reels a person has approved in the studio can be published: this tool checks the review status first and refuses anything that is not \"approved\". Networks the studio posts to itself: youtube (or youtube-shorts), and any connected network in list_accounts (e.g. bluesky, facebook). Runs as a background job; follow it with job_status."
-    },
-    {
-      "name": "schedule_reel",
-      "description": "Schedule an APPROVED reel on X, TikTok or Google Maps (gbp) through the studio's browser helper, which has no API: it attaches the reel's file, writes its approved text, sets the date and time, checks what the site shows, presses Schedule, and records the post as scheduled in the posting log with a proof link. Refuses any reel whose review status is not \"approved\", a second copy of the same reel on the same network at the same time, and times outside the site's window. Runs as a background helper job, one at a time; follow it with job_status slug=helper-<slug>-<network>. If the helper window is not signed in to the site, the job ends asking the owner to sign in once (Accounts in the studio)."
-    },
-    {
-      "name": "list_projects",
-      "description": "The studio's projects (one per brand or account: its own reels, posts and logins) and which one is open."
-    },
-    {
-      "name": "switch_project",
-      "description": "Open another project. The studio restarts on that project's folders (a few seconds); it refuses while any job is still running. Every later tool call works on the new project."
-    },
-    {
-      "name": "read_log",
-      "description": "The studio's activity log, newest first: finished jobs (renders, remixes, uploads, posts, footage scans, with how long they took and the last line on failure), paid AI spend, how each reel was assembled, or YouTube quota use."
-    },
-    {
-      "name": "research_ideas",
-      "description": "Search recent web pages and news (Japanese and English) about a topic (default: the open project's name and home place) and return the pages with their URLs, frequent hashtags and keywords, and 3-5 suggested post angles, each citing the pages it came from. Read-only: suggestions for a person, never post copy, never posted. Uses Firecrawl credits (cached 24 h)."
-    },
-    {
-      "name": "research_site_check",
-      "description": "Read the brand website (the project's profile link and its booking page) and compare its prices, key facts, inclusions and booking link with the facts the studio's approved copy uses. Returns each fact as match, mismatch, not on the site or only on the site, in plain words (e.g. \"the website says ¥5,500; your copy says ¥5,200\"). Read-only: it changes no copy and posts nothing."
-    },
-    {
-      "name": "research_page",
-      "description": "Read one public web page (a competitor, an inspiration) and return its summary, key selling points, amenities, prices it states, and what it says that the studio's approved facts do not. Read-only; their words are for ideas, never to be copied into a post. X and LinkedIn pages are refused (Firecrawl bills them through paid providers)."
-    },
-    {
-      "name": "research_events",
-      "description": "Find upcoming events near the open project's home place (Settings › General & AI › This project) in the next N days, with their dates and a suggested post-by date, as ideas for when to post. Dates come from search text: confirm on the event page. Read-only."
-    },
-    {
-      "name": "research_links",
-      "description": "Check that every link in planned or scheduled posts (their post text and live link) and in the profile kit still loads. Reports broken links with where each is used; sites that refuse automatic checks are listed as unsure. Read-only."
-    },
-    {
-      "name": "ai_estimate",
-      "description": "Price AI tools on one reel before anything is spent: review (a video model watches the reel and suggests fixes), sharpen (soft or low-res clips), slowmo (smooth slow motion), living (a real still gets a slow camera move), foley (natural sound made from the picture for shots that have none), behind (the headline sits behind the opening shot's subject), music (an instrumental bed made for the reel), voice (a Japanese AI voice reads the approved words). A product video id (pv-<kit>--<preset>, from make_product_video) takes review only. Returns the cost per tool, the total, the per-reel / total / daily limits and whether it fits. Spends nothing."
-    },
-    {
-      "name": "ai_review",
-      "description": "A video model watches the rendered reel (picture, sound, captions with their times) and returns a hook score for the first 3 seconds, a look score, captions that do not match their shot, on-screen claims that are not approved facts, and 1-3 concrete fixes. Suggestions only: nothing in the reel is changed. Costs about $0.01-0.03 (OpenRouter), inside the studio's AI limits; the same render is reviewed once and then answered free from its cache."
-    },
-    {
-      "name": "ai_run",
-      "description": "Apply AI tools to a reel as a background job, only inside the studio's AI limits: it prices the tools first and refuses (nothing spent) when the cost would pass the per-reel, total or daily limit. Tools never change an approved or scheduled reel: pass `into` to make an AI copy under a new slug. The result stays a draft for a person to review; nothing is approved or posted. Voice and living photo need the platform's AI label when posted. Poll job_status with the returned slug."
     },
     {
       "name": "perf_summary",
       "description": "What worked and what did not across posted reels, by choice (look, recipe, text layout, length, hook, music, theme, posting weekday and hour), in plain sentences with their uncertainty, e.g. \"punch look: about 1.6x the median views on TikTok (5 posts; still uncertain)\". Each post is compared with its own network's median. Read-only; below 15 measured posts it says the numbers are early hints."
     },
     {
-      "name": "perf_predictions",
-      "description": "Every booking's frozen prediction (x the network's typical post, with an 80% range) beside what it actually did, and the honest verdict on them: how many landed inside their range, how wide the ranges are, and the skill that matters for planning: the rank correlation between predicted and actual results with its 90% range, overall and per network (verdict ranks / none / reversed / unknown). A model whose ranges are wide can land 95% inside them and still order posts no better than chance; this tool says which. Read-only."
-    },
-    {
-      "name": "perf_insights",
-      "description": "The takeaways behind Learn › What the numbers say, worked out from the channel and the posting log: whether the channel's other uploads (not made by the studio) beat the studio's Shorts over the same 30 days, with a rank test; whether the main network's results are rising or falling (rank correlation with a 90% range); an opening phrase only when it beats chance across every phrase tried (permutation test); Shorts that stalled; how much of a Short people watch; subscribers per 1,000 views for Shorts vs a live stream; the Related-video checklist; small accounts; Instagram Story numbers. Read-only."
-    },
-    {
       "name": "perf_suggest",
       "description": "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (on the audience's clock, Settings › time zone), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted."
-    },
-    {
-      "name": "perf_posts",
-      "description": "Every post that went out in the last days (default 90), newest first, one row per network: views, likes, comments, shares, saves, average % watched and engaged views, from each post's latest reading; the best post of each network is marked. Read-only."
-    },
-    {
-      "name": "perf_reel",
-      "description": "How one reel did and what it was made of: each post with its views and how many times a typical post on that network it got, and for each choice it was made with (look, text layout, recipe, length, cut, mood) how the other reels with that choice did. It says what happened, not why; perf_summary has what is proven. Read-only."
-    },
-    {
-      "name": "youtube_channel",
-      "description": "Each connected YouTube channel: subscribers and total views, Shorts / long videos / live summed separately, and the newest uploads (including ones the studio did not make) with views, engaged views, likes, comments, watch time and % watched. Cached 3 hours; fresh=true reads YouTube again (about 10 quota units). Read-only."
-    },
-    {
-      "name": "list_comments",
-      "description": "Comments on the project's YouTube videos, Bluesky posts and Facebook Page posts, and the reviews on its Google Maps listing (with stars): who, what, when, on which reel, whether it is a question (and on what topic: price, booking, access, Wi-Fi...), praise or spam, and the reply drafted from the owner's saved answers. Read-only: it never replies; sending is a person's action in the studio. check=true reads the networks again first."
     },
     {
       "name": "check_words",
       "description": "Read texts (on-screen lines, post captions, a reply) for the signs of generated copy: brochure phrases (\"hidden gem\", 特別なひととき), inflated words (\"delve\", 唯一無二), set-ups instead of facts (\"not just X, it's Y\", だけでなく…も), chat leftovers and punctuation habits, plus the project's own list. Each sign comes with why and what a person would write instead. Under the project's level (warn, strict or off; Settings › Words). Read-only: it changes nothing."
     },
     {
-      "name": "word_bank",
-      "description": "Read the word bank the reels draw their on-screen words from: how many headlines and lines are approved, how many AI suggestions wait for a person, how repetitive the reels are (word sets, the most used headline), and per topic how many approved lines it has and how often each was used, the thin or worn topics first. Reels repeat themselves where a topic is thin: add lines there (suggest_lines, or a person on the Words page). Read-only."
+      "name": "find_tools",
+      "description": "The studio has more tools than the ones listed: research on the web, AI steps and their prices, better cuts of a reel (versions), photo posts and Stories, product videos, moving or stopping bookings, comments, posting times, website, projects, the log. Say what you want to do in a few English words (\"move booking\", \"photo posts\") and get the best matches with their arguments and which runner to use. Without a query: every tool, one line each."
     },
     {
-      "name": "suggest_lines",
-      "description": "Ask the studio's line-writer (OpenRouter or the project's own model, inside the AI limits; a few cents) for new on-screen lines written only from the project's approved copy. Each is checked (numbers must be in the approved copy, the fact guard, already in the bank, machine-written signs) and saved as suggested: no reel uses it until a person approves it on the Words page. Without a topic it aims at the thin or worn topics (word_bank). Returns what was kept and what was dropped, with why."
+      "name": "use_read_tool",
+      "description": "Run one of the tools find_tools names that only reads: nothing on this computer or on a network changes and nothing is spent. Tools that change something are refused here."
     },
     {
-      "name": "check_plan",
-      "description": "Read one reel's plan (shots and words) and say what would make it hard to watch or feel generated, before minutes go into a render: lines on screen too fast to read (characters a second against the project's limits), shots that repeat an earlier picture, every shot the same length, and machine-written words. Each part is ok, look or fix, with what to change. Once rendered, a part `picture` (fix) is added when the AI review found words over the wrong picture: Approve (a person's action in Review) refuses it until that person checks the words. The project's level decides what a render does with it (warn: logs it; refuse: stops a plan with a fix; off). Read-only."
-    },
-    {
-      "name": "best_times",
-      "description": "Which weekdays and hour bands have done best for this project, from its own measured posts, on the audience's clock (Settings › time zone): each with its effect against the network's typical post, how many posts it rests on and how sure that is. Names a best day or time only when enough posts back it (the same minimum as every finding); otherwise says what is missing. A named best hour band also becomes each network's usual posting hour when one of its listed hours falls in it (Plan posts), with test hours kept. Read-only."
-    },
-    {
-      "name": "visits_by_reel",
-      "description": "Which posted reels brought people to the website, from the project's own analytics (Umami, Plausible or GA4, chosen in Settings): every link the studio posts carries utm_campaign=<reel> and utm_source=<network>. Visits per reel and per network (GA4 adds key events such as bookings), posted reels that brought none, and campaigns that are not a reel. Read-only; says how to set it up when no source is chosen."
-    },
-    {
-      "name": "youtube_metadata",
-      "description": "The title, description, tags (fitted to YouTube's 500-character tag limit), language and any English or Japanese localization a reel would be uploaded to YouTube with. Read-only; nothing is uploaded."
-    },
-    {
-      "name": "footage_map",
-      "description": "Every clip in the footage library placed by what it shows and grouped into themes, with how often each was already used in reels, the seasons it covers, how many of its usable seconds reels have shown (a clip stays in use while it has stretches nobody saw), and up to five plain suggestions of what to film next (a worn theme, an over-used one, a missing season). Read-only."
-    },
-    {
-      "name": "moments",
-      "description": "How many of the footage library's videos are read into moments (each video read once a second and split into the stretches that show one thing, so Make reels can use a view from the middle of a long clip, not only what its thumbnails showed), how many moments that made, and the picture model used. Read-only."
-    },
-    {
-      "name": "index_moments",
-      "description": "Start reading the videos not read yet into moments (a background job on this computer; Footage shows the progress). Pass force: true to read every video again. Make reels then picks the moment of a clip that fits each shot and that other reels have not shown."
-    },
-    {
-      "name": "closer_look",
-      "description": "Whether the closer look is on (your own vision model reads signs and says what happens in each clip, so the library search finds it; never a paid service), how many clips it has looked at and how many are left. Pass on (true/false) and/or perRun to change it; turning it on needs your own vision model set in Settings › General & AI."
-    },
-    {
-      "name": "closer_look_run",
-      "description": "Start the closer look on the next batch of clips now (a background job; Footage shows the progress). Needs the closer look on."
-    },
-    {
-      "name": "render_engine",
-      "description": "Which engine draws a reel's words and picture. remotion: the built-in looks (every look, type kit, layer and end card; the default). hyperframes: your own HTML composition (HyperFrames; a starter ships with the studio, or give the folder of your own copy in template); install it first in Settings › Render engine (about 420 MB). both: Remotion makes the reel and HyperFrames makes a 9:16 copy beside it to compare, never posted. Explainers, long videos and product videos always use Remotion. Pass engine (and template) to change it; with neither it only reads."
-    },
-    {
-      "name": "website_snippets",
-      "description": "Ready-to-paste snippets for the project's own website. what=videos: each reel out on YouTube as an embed with its schema.org VideoObject JSON-LD (search engines read it to show a video result). what=llms: an llms.txt draft (what AI assistants read about the place) from the project's name, link, facts with their sources and videos, with what is missing. what=speed: Google Lighthouse (PageSpeed Insights, mobile) on the home and booking pages: scores, loading numbers and the fixes worth most; needs the person's free PageSpeed key. Nothing is posted."
-    },
-    {
-      "name": "website_searches",
-      "description": "The top Google searches (web or video search) that showed the project's website, with clicks, impressions and position, from its own Search Console, plus `chance`/`next`: the search shown most often but clicked below the site's own rate (place 3-20), worth a reel or a page. Needs a Google sign-in with Search Console allowed (the main one, or the person's own account when the channel is a Brand Account). Read-only."
-    },
-    {
-      "name": "gbp_performance",
-      "description": "The Google Business Profile's own daily numbers (seen on Search and Maps; website, call, directions, message and booking presses) and, for each update the studio posted to the listing, the 7 days after against the 7 before. Needs a Google sign-in with Business Profile allowed (the main one, or the person's own account when the channel is a Brand Account) and STUDIO_GBP_LOCATION. Read-only."
-    },
-    {
-      "name": "gbp_applied",
-      "description": "Tell the studio the person has applied for Google's Basic API Access (the Business Profile tools stay closed to a Cloud project until Google approves it, usually 7 to 10 business days). The studio then says it is waiting on Google instead of sending the person to the form again; Google asks for one request per project. case: the case id Google showed; remove: true forgets it (for example after Google turned the request down)."
-    },
-    {
-      "name": "short_link_clicks",
-      "description": "Clicks (bots apart) on the short links the studio made through the project's own Shlink server, per reel and network, with the clicks in the first day and week after each post and where they came from (referring site, country). Read-only; says how to set it up when it is not."
-    },
-    {
-      "name": "mentions",
-      "description": "Recent Bluesky posts and YouTube videos by other people that name the project, its handle or its website, each sorted (praise, question, complaint, visit, mention) with what the owner could do. Read-only: nothing is answered or liked. Kept an hour unless fresh is true."
+      "name": "use_write_tool",
+      "description": "Run one of the tools find_tools names that makes, changes, posts, stops or pays for something. Read its description first and say what it will do. The studio's own rules stay: only reels a person approved can be published, and AI steps stop at the spending limits."
     }
   ],
   "tools_generated": false,
@@ -326,6 +139,13 @@
       "type": "directory",
       "title": "Studio folder",
       "description": "Only if the studio is not where the double-click setup put it. The extension reads the port and token from its .env.",
+      "required": false
+    },
+    "all_tools": {
+      "type": "boolean",
+      "title": "List every tool",
+      "description": "Off: Claude sees the everyday tools and finds the others when it needs them. On: it sees all of them at once.",
+      "default": false,
       "required": false
     }
   }

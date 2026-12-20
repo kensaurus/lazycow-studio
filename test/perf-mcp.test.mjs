@@ -42,7 +42,7 @@ function fakeStudio() {
 }
 
 function startMcp(port) {
-  const child = spawn(process.execPath, [MCP], { env: { ...process.env, STUDIO_PORT: String(port) }, stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [MCP], { env: { ...process.env, STUDIO_PORT: String(port), LAZYCOW_MCP_TOOLS: "all" }, stdio: ["pipe", "pipe", "pipe"] });
   const waiting = new Map();
   createInterface({ input: child.stdout }).on("line", (line) => {
     const msg = JSON.parse(line);

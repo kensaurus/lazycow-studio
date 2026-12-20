@@ -254,7 +254,7 @@ export function checkRam(ramGb, freeRamGb = null) {
   const ram = ramGb;
   return { id: "ram", level: level(ram, LIMITS.ramGb), label: "Memory",
     found: `${ram.toFixed(0)} GB${freeRamGb == null ? "" : ` (${freeRamGb.toFixed(1)} GB free now)`}`,
-    fix: ram < LIMITS.ramGb.min ? "The footage search and the renderer need about 4 GB together. Use a computer with 8 GB or more."
+    fix: ram < LIMITS.ramGb.min ? "The footage search and the renderer need about 4 GB together. The minimum is 6 GB: use a computer with more memory."
       : ram < LIMITS.ramGb.slow ? "Close browser tabs and other apps before making several reels at once." : "" };
 }
 

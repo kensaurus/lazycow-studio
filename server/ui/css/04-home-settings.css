@@ -23,6 +23,7 @@
   .hm-box > h3 .hm-link:hover { color: var(--pop); } .hm-box > h3 .hm-link:focus-visible { outline: 2px solid var(--pop); outline-offset: 2px; }
   .hm-box > h3 :is(.hm-all, #_) { color: #e9e6da; border: 0; background: none; min-height: 0; padding: 0; box-shadow: none; } .hm-box > h3 :is(.hm-all, #_)::after { content: none; }
   .hm-grid + .lpa { margin-top: 14px; }
+  .hm-loopwait { min-height: 232px; margin-top: 14px; }  /* the loop's room while its numbers are read, so nothing jumps when it arrives */
   .td-n { font: 700 12px/1.5 var(--mono); padding: 0 6px; background: var(--pop); color: var(--pop-ink); }
   .hm-out.s-bad .td-st { color: var(--bad); }
   .hm-needs li { min-height: 48px; } .hm-needs li > span > b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
@@ -40,6 +41,9 @@
   .hm-firstgo { min-height: 44px; padding-inline: 18px; }
   /* BL-131: Home for a project with no footage: one big drop box, starter stories under it. */
   .hm-one { margin-top: 14px; }
+  .hm-try { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 12px 0 0; }
+  .hm-insample { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px; }
+  .hm-insample > span { flex: 1 1 320px; }
   .ah-drop.hm-drop { flex-direction: column; justify-content: center; text-align: center; gap: 14px; min-height: 300px; padding: 32px 20px; border-width: 3px; background: var(--panel); }
   .ah-drop.hm-drop > div { flex: 0 1 auto; max-width: 620px; }
   .ah-drop.hm-drop b { font: 700 clamp(22px, 3vw, 30px)/1.2 var(--title); color: var(--ink); }

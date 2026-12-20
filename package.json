@@ -1,7 +1,7 @@
 {
   "name": "lazycow-studio",
   "private": true,
-  "version": "0.43.3",
+  "version": "0.44.0",
   "description": "Turn your own footage into short vertical videos (Reels, Shorts, TikTok) on your own computer: auto-picked clips, beat cuts, approved words, CC0 music, review and scheduling.",
   "author": "Kenji Sakuramoto (https://kensaur.us)",
   "contributors": [
@@ -17,11 +17,11 @@
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts",
     "review": "node server/review.mjs",
-    "readme:apps": "node scripts/gen-readme-apps.mjs README.md:en README.ja.md:ja",
     "setup": "node scripts/setup.mjs",
     "app": "node scripts/app.mjs",
     "holidays": "python scripts/holidays.py",
     "mcp": "node server/mcp.mjs",
+    "backup": "node scripts/backup.mjs",
     "test": "node --test test/*.test.mjs",
     "typecheck": "tsc --noEmit -p .",
     "knip": "knip && knip --production"

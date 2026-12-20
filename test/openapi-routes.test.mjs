@@ -1,16 +1,17 @@
 /**
  * FILE: test/openapi-routes.test.mjs
- * PURPOSE: docs/openapi.yaml describes the API the server really has: every route server/review.mjs answers is in the
+ * PURPOSE: docs/openapi.yaml describes the API the server really has: every route server/review.mjs and server/routes/ answer is in the
  *          spec, and every fixed path in the spec is a route the server answers (docs/ROADMAP.md #12).
  * USAGE: npm test
  * NOTES: Paths are read from the spec's top-level `paths:` keys, so no YAML library is needed.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const spec = readFileSync(new URL("../docs/openapi.yaml", import.meta.url), "utf8");
-const code = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+const routes = new URL("../server/routes/", import.meta.url);
+const code = [new URL("../server/review.mjs", import.meta.url), ...readdirSync(routes).map((f) => new URL(f, routes))].map((f) => readFileSync(f, "utf8")).join("\n");
 const specPaths = new Set([...spec.matchAll(/^ {2}(\/[^\s:]*):\s*$/gm)].map((m) => m[1]));
 // The old /api/collect* names are rewritten to /api/intake* before routing (kept for scripts written before 0.12).
 const ALIASES = new Set(["/api/collect"]);

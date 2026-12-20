@@ -18,6 +18,10 @@
  *           place that decides anything. Dual-era MCP: answers the legacy `initialize`
  *           handshake (2025-11-25 and earlier) and modern per-request `_meta` versions
  *           (2026-07-28, with `server/discover`).
+ *           Agents see a short list by default (20 Dec 2026: a client puts every listed tool in the model's context, and a
+ *           long list makes it choose worse): CORE, find_tools, and two runners for the rest, use_read_tool and
+ *           use_write_tool, kept apart so a client that always allows reading does not also allow writing.
+ *           LAZYCOW_MCP_TOOLS=all lists every tool. A tool that is not listed still answers when it is called by name.
  * DEPENDENCIES: node:http, node:readline (Node >= 20)
  * USAGE: npm run mcp (an MCP client starts it; see docs/mcp.md), with the studio running (npm run review).
  * NOTES: stdout carries only MCP messages; anything else goes to stderr. Approving a reel stays a
@@ -58,6 +62,9 @@ const BASE = `http://127.0.0.1:${PORT}`;
 /* The studio's optional API token (server/trust.mjs): this process's STUDIO_API_TOKEN, else the studio's .env. Empty =
    the studio asks for none. */
 const TOKEN = (process.env.STUDIO_API_TOKEN || fromEnv("STUDIO_API_TOKEN")).trim();
+/* "core" (the default) or "all": this process's LAZYCOW_MCP_TOOLS, else the studio's .env. "true" is the Claude Desktop
+   extension's switch. */
+const LIST_ALL = /^(all|true|1)$/i.test((process.env.LAZYCOW_MCP_TOOLS || fromEnv("LAZYCOW_MCP_TOOLS")).trim());
 let VERSION = "0.0.0";
 try { VERSION = JSON.parse(readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8")).version || VERSION; } catch { /* optional */ }
 const SERVER_INFO = { name: "lazycow-studio", title: "Lazycow Studio", version: VERSION };
@@ -79,6 +86,7 @@ const INSTRUCTIONS = [
   "make_photo_posts draws carousels or 9:16 Story formats (poll, quiz, ...) from the project's photos as a job (job_status slug stills); a sticker format names the sticker a person adds by hand in the Instagram app, since the publishing API cannot add one; nothing is posted.",
   "reel_versions, recut_reels and keep_live_version handle better cuts beside a reel's live one: a re-cut is a background job (job_status slug versions) and changes nothing live; switching to a better cut approves it, so that stays a person's press in the studio (Post › Versions).",
   "make_product_video turns an app's release kit (screenshots before and after, recordings, changelog, brand) into a store preview or social cut on this computer: it downloads the kit, queues the render and returns a video id for job_status; it uses no AI and posts nothing (ai_review can review the result, priced first).",
+  ...(LIST_ALL ? [] : ["Only the everyday tools are listed. Others named here (research, AI steps, versions, photo posts, product videos, projects, comments, website and more) run through use_read_tool or use_write_tool: call find_tools with a few words first, it gives their names and arguments."]),
   `The studio must be running (npm run review in the studio folder) at ${BASE}.`,
 ].join(" ");
 
@@ -109,7 +117,8 @@ function studio(method, path, payload, { timeoutMs = 120_000 } = {}) {
         const why = (body && typeof body === "object" && body.error) || String(text || "").trim().slice(0, 500) || `HTTP ${res.statusCode}`;
         if (res.statusCode === 401) return reject(new ToolError(`The studio at ${BASE} asks for its API token (${why}). Set STUDIO_API_TOKEN in this MCP server's env, or in the studio's .env.`));
         if (res.statusCode === 403) return reject(new ToolError(`The studio at ${BASE} refused the request (${why}). Is STUDIO_PORT the port the studio prints when it starts?`));
-        reject(new ToolError(`The studio said: ${why} (HTTP ${res.statusCode} on ${method} ${path})`));
+        const code = body && typeof body === "object" && body.code;
+        reject(new ToolError(`The studio said: ${why} (HTTP ${res.statusCode} on ${method} ${path}${code ? `, code ${code}` : ""})`));
       });
       res.on("error", (err) => reject(new ToolError(`The studio's answer was cut off: ${err.message}`)));
     });
@@ -817,12 +826,12 @@ const TOOLS = [
   {
     name: "schedule_reel",
     title: "Schedule a reel (browser helper)",
-    description: "Schedule an APPROVED reel on X, TikTok or Google Maps (gbp) through the studio's browser helper, which has no API: it attaches the reel's file, writes its approved text, sets the date and time, checks what the site shows, presses Schedule, and records the post as scheduled in the posting log with a proof link. Refuses any reel whose review status is not \"approved\", a second copy of the same reel on the same network at the same time, and times outside the site's window. Runs as a background helper job, one at a time; follow it with job_status slug=helper-<slug>-<network>. If the helper window is not signed in to the site, the job ends asking the owner to sign in once (Accounts in the studio).",
+    description: "Schedule an APPROVED reel on TikTok or Google Maps (gbp) through the site's own page in the owner's Chrome (the studio's browser helper): it attaches the reel's file, writes its approved text, sets the date and time, checks what the site shows, presses Schedule, and records the post as scheduled in the posting log with a proof link. Refuses any reel whose review status is not \"approved\", a second copy of the same reel on the same network at the same time, and times outside the site's window. Runs as a background helper job, one at a time; follow it with job_status slug=helper-<slug>-<network>. If the helper window is not signed in to the site, the job ends asking the owner to sign in once (Accounts in the studio).",
     inputSchema: {
       type: "object",
       properties: {
         slug: { type: "string", pattern: SLUG, description: "The approved reel's slug." },
-        network: { type: "string", enum: ["x", "tiktok", "gbp"], description: "x, tiktok or gbp (Google Maps / Business Profile)." },
+        network: { type: "string", enum: ["tiktok", "gbp"], description: "tiktok or gbp (Google Maps / Business Profile). X is posted by hand: it forbids posting by a script." },
         at: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$", description: "When, with its zone: e.g. 2026-11-16T19:00+09:00 (19:00 JST). The helper converts it to the browser's clock." },
         rehearse: { type: "boolean", description: "Do every step but the final press (nothing is scheduled or logged)." },
       },
@@ -858,16 +867,18 @@ const TOOLS = [
   {
     name: "switch_project",
     title: "Switch project",
-    description: "Open another project. The studio restarts on that project's folders (a few seconds); it refuses while any job is still running. Every later tool call works on the new project.",
+    description: "Open another project. The studio restarts on that project's folders (a few seconds); it refuses while any job is still running. Every later tool call works on the new project. The id \"sample\" makes and opens the sample cafe: ten public-domain clips and no networks, to try the studio without footage of your own; it then drafts one reel by itself.",
     inputSchema: {
       type: "object",
-      properties: { id: { type: "string", pattern: "^[a-z0-9-]+$", description: "Project id from list_projects (\"main\" is the first one)." } },
+      properties: { id: { type: "string", pattern: "^[a-z0-9-]+$", description: "Project id from list_projects (\"main\" is the first one), or \"sample\" for the sample cafe." } },
       required: ["id"],
       additionalProperties: false,
     },
     annotations: { title: "Switch project", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     async run(a) {
       const before = await studio("GET", "/api/workspaces");
+      if (a.id === "sample" && !before.list?.some((/** @type {{id: string}} */ w) => w.id === "sample"))  // a project of that name comes first
+        a = { id: (await studio("POST", "/api/workspaces/sample", {}, { timeoutMs: 5 * 60_000 })).made };
       if (before.running === a.id) return reply(`${a.id} is already open.`);
       await studio("POST", "/api/workspaces/switch", { id: a.id });
       // The studio hands its port to a fresh copy of itself: wait for that copy to answer.
@@ -1453,6 +1464,22 @@ const TOOLS = [
     },
   },
   {
+    name: "back_up",
+    title: "Backups: how they are, or make one now",
+    description: "The open project's backups (catalog, reel plans, words and settings in one zip; no footage, videos, keys or sign-ins): when the last one was made, whether it worked, where they are and whether that is another disk. With now: true, make one. The studio makes one a day by itself. Putting one back is a person's job, with the studio closed.",
+    inputSchema: { type: "object", properties: { now: { type: "boolean", description: "Make a backup now; otherwise only report." } }, additionalProperties: false },
+    annotations: { title: "Backups", ...LOCAL_WRITE },
+    async run(a) {
+      if (a.now === true) {
+        const m = await studio("POST", "/api/backup", {}, { timeoutMs: 15 * 60_000 });
+        return reply(`Backed up: ${m.file} (${(m.bytes / 1e6).toFixed(1)} MB, ${m.files} files${m.posts != null ? `, ${m.posts} posts in the catalog` : ""}).`, m);
+      }
+      const v = await studio("GET", "/api/backup"), n = v.backups?.length || 0;
+      return reply([v.last ? (v.last.ok ? `Last backup: ${v.last.at}.` : `The last backup failed at ${v.last.at}: ${v.last.error}`) : "No backup has been made yet.",
+        `${n} kept in ${v.folder}${v.sameDisk ? ", on the same disk as the originals: another disk would survive a dead one" : ""}. Daily backup: ${v.settings?.on === false ? "off" : "on"}.`].join("\n"), v);
+    },
+  },
+  {
     name: "short_link_clicks",
     title: "Results: clicks on each reel's short links",
     description: "Clicks (bots apart) on the short links the studio made through the project's own Shlink server, per reel and network, with the clicks in the first day and week after each post and where they came from (referring site, country). Read-only; says how to set it up when it is not.",
@@ -1475,7 +1502,73 @@ const TOOLS = [
     },
   },
 ];
-const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
+/* ---------- the short list, and the way to the rest ---------- */
+const CORE = new Set(["studio_status", "list_reels", "reel_details", "make_reels", "job_status", "list_posts", "plan_post", "publish_reel",
+  "list_accounts", "perf_summary", "perf_suggest", "check_words"]);
+// These change no file but spend: an AI call, or credits of the web search service. They run as writes, so an app that lets
+// reading tools through without asking still asks here (test/mcp-every-tool.test.mjs makes a new web tool choose).
+const SPENDS = new Set(["ai_review", "mentions", "research_ideas", "research_site_check", "research_page", "research_events", "research_links"]);
+const readsOnly = (t) => t.annotations.readOnlyHint === true && !SPENDS.has(t.name);
+const runnerOf = (t) => (readsOnly(t) ? "use_read_tool" : "use_write_tool");
+/** The tools that match a few words, best first: a word in the name counts most, then the title, then the description,
+ *  and a word few tools use ("move") counts more than one half of them do ("booking"). */
+function findTools(query) {
+  const words = [...new Set(String(query || "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1).map((w) => w.replace(/(?<=..)s$/, "")))];
+  const at = new Map(TOOLS.map((t) => [t, [t.name, t.title.toLowerCase(), t.description.toLowerCase()]]));
+  const starts = (text, w) => new RegExp(`(^|[^a-z0-9])${w}`).test(text);
+  const worth = Object.fromEntries(words.map((w) => [w, Math.log(1 + TOOLS.length / (1 + TOOLS.filter((t) => at.get(t).some((x) => starts(x, w))).length))]));
+  const score = (t) => words.reduce((n, w) => n + worth[w] * [5, 3, 1].reduce((m, by, i) => m + (starts(at.get(t)[i], w) ? by : 0), 0), 0);
+  return TOOLS.map((t) => ({ t, n: score(t) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.t);
+}
+const runnerSchema = { type: "object", properties: {
+  name: { type: "string", pattern: "^[a-z_]{2,60}$", description: "A tool name from find_tools." },
+  arguments: { type: "object", description: "That tool's own arguments, as find_tools shows them.", properties: {}, additionalProperties: true },
+}, required: ["name"], additionalProperties: false };
+/** Run another tool by name, after the same argument check it gets when called directly. */
+function runOther(runner) {
+  return async (a) => {
+    const tool = TOOLS.find((t) => t.name === a.name);
+    if (!tool) throw new ToolError(`There is no tool called ${a.name}. Call find_tools with a few words for what you want to do.`);
+    if (runnerOf(tool) !== runner) throw new ToolError(`${tool.name} ${readsOnly(tool) ? "only reads" : "changes something, posts or costs money"}: run it with ${runnerOf(tool)}.`);
+    const problem = checkArgs(tool.inputSchema, a.arguments);
+    if (problem) throw new ToolError(`Invalid arguments for ${tool.name}: ${problem}. Its arguments: ${JSON.stringify(tool.inputSchema)}`);
+    return tool.run(a.arguments || {});
+  };
+}
+const MORE = [
+  {
+    name: "find_tools",
+    title: "Find another studio tool",
+    description: "The studio has more tools than the ones listed: research on the web, AI steps and their prices, better cuts of a reel (versions), photo posts and Stories, product videos, moving or stopping bookings, comments, posting times, website, projects, the log. Say what you want to do in a few English words (\"move booking\", \"photo posts\") and get the best matches with their arguments and which runner to use. Without a query: every tool, one line each.",
+    inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 200 } }, additionalProperties: false },
+    annotations: { title: "Find a tool", ...RO },
+    async run(a) {
+      const hits = findTools(a.query).slice(0, 6);
+      const line = (t) => `- ${t.name} (${runnerOf(t)}): ${t.title}`;
+      if (!hits.length) return reply([a.query ? `Nothing matches "${a.query}". Every tool:` : "Every tool:", ...TOOLS.map(line)].join("\n"), { tools: TOOLS.map((t) => ({ name: t.name, title: t.title, run_with: runnerOf(t) })) });
+      return reply(hits.map((t) => `${line(t)}\n  ${t.description}\n  arguments: ${JSON.stringify(t.inputSchema)}`).join("\n"),
+        { tools: hits.map((t) => ({ name: t.name, title: t.title, run_with: runnerOf(t), inputSchema: t.inputSchema })) });
+    },
+  },
+  {
+    name: "use_read_tool",
+    title: "Run a studio tool that only reads",
+    description: "Run one of the tools find_tools names that only reads: nothing on this computer or on a network changes and nothing is spent. Tools that change something are refused here.",
+    inputSchema: runnerSchema,
+    annotations: { title: "Run a reading tool", ...RO_WEB },
+    run: runOther("use_read_tool"),
+  },
+  {
+    name: "use_write_tool",
+    title: "Run a studio tool that changes something",
+    description: "Run one of the tools find_tools names that makes, changes, posts, stops or pays for something. Read its description first and say what it will do. The studio's own rules stay: only reels a person approved can be published, and AI steps stop at the spending limits.",
+    inputSchema: runnerSchema,
+    annotations: { title: "Run a changing tool", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    run: runOther("use_write_tool"),
+  },
+];
+const LISTED = LIST_ALL ? TOOLS : [...TOOLS.filter((t) => CORE.has(t.name)), ...MORE];
+const BY_NAME = new Map([...TOOLS, ...MORE].map((t) => [t.name, t]));
 
 /* ---------- argument check (the subset of JSON Schema the tools above use) ---------- */
 function checkArgs(schema, args, at = "") {
@@ -1545,10 +1638,10 @@ async function handle(msg) {
     case "ping":
       return done({});
     case "tools/list":
-      return done({ tools: TOOLS.map(publicTool) });
+      return done({ tools: LISTED.map(publicTool) });
     case "tools/call": {
       const tool = BY_NAME.get(params.name);
-      if (!tool) return rpcError(id, -32602, `Unknown tool: ${params.name}. Available: ${TOOLS.map((t) => t.name).join(", ")}`);
+      if (!tool) return rpcError(id, -32602, `Unknown tool: ${params.name}. Available: ${LISTED.map((t) => t.name).join(", ")}`);
       const problem = checkArgs(tool.inputSchema, params.arguments);
       if (problem) return done({ content: [{ type: "text", text: `Invalid arguments for ${tool.name}: ${problem}.` }], isError: true });
       try {
