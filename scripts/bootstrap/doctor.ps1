@@ -66,7 +66,7 @@ $ramGb = 0
 try { $ramGb = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB } catch { }
 $ramText = "{0:N0} GB" -f $ramGb
 if ($ramGb -eq 0) { Add-LcCheck "ram" "ok" "Memory" "unknown" "" }
-elseif ($ramGb -lt $RamMin) { Add-LcCheck "ram" "blocked" "Memory" $ramText "The footage search and the renderer need about 4 GB together. Use a computer with 8 GB or more." }
+elseif ($ramGb -lt $RamMin) { Add-LcCheck "ram" "blocked" "Memory" $ramText "The footage search and the renderer need about 4 GB together. The minimum is 6 GB: use a computer with more memory." }
 elseif ($ramGb -lt $RamSlow) { Add-LcCheck "ram" "slow" "Memory" $ramText "Close browser tabs and other apps before making several reels at once." }
 else { Add-LcCheck "ram" "ok" "Memory" $ramText "" }
 

@@ -9,7 +9,7 @@ Every outside service the studio talks to, why it uses it, and what is worth add
 | YouTube Data API v3 | Upload and schedule Shorts; upload long videos (private, unlisted, public or scheduled); read views. Several channels per project: `main` for Shorts, `a2`, `a3`, ... for more. Uploads have their own allowance since 1 June 2026: 100 a day per Google app; the swap uses at most 20 ([getting started](https://developers.google.com/youtube/v3/getting-started)). | The owner's own Google app (OAuth, PKCE, loopback). One app can be shared with every project. | `%STUDIO_DATA%\secrets\youtube_token.bin` and `youtube_token-a<N>.bin` (DPAPI on Windows); a shared app in `%STUDIO_HOME%\youtube_client.json` |
 | Meta Graph API | Schedule Facebook Page Reels up to 29 days ahead; read views | The owner's own Meta app; the Page token has no expiry date | `%STUDIO_DATA%\secrets` |
 | Bluesky (atproto) | Video posts. The studio sends each at its time. | "Sign in with Bluesky" (OAuth, about 2 weeks) or an app password | `%STUDIO_DATA%\secrets` |
-| The owner's Chrome (Playwright extension) | Book X, TikTok, Google Maps, LINE and LinkedIn in each site's own scheduler | `server/helper.mjs`, [helper.md](helper.md) | `PLAYWRIGHT_MCP_EXTENSION_TOKEN` in `.env` |
+| The owner's Chrome (Playwright extension) | Book TikTok, Google Maps, LINE and LinkedIn in each site's own scheduler (never X, which forbids it) | `server/helper.mjs`, [helper.md](helper.md) | `PLAYWRIGHT_MCP_EXTENSION_TOKEN` in `.env` |
 | Google Photos Picker API | Import picked photos and videos | OAuth, read-only scope | `%STUDIO_DATA%\secrets` |
 | Firecrawl | Learn › Research: web research, read-only | API key | `FIRECRAWL_API_KEY` in `.env` |
 | OpenRouter | The AI reviewer (also the judge of a new version), Research angles, Words suggestions (the owner approves each), long-video chapter names | API key, inside the daily budget | `.env` |
@@ -37,10 +37,10 @@ Only the networks' own schedulers book ahead and still post while this PC is off
 
 | Integration | Value | Plan |
 |:--|:--|:--|
-| Tracking links (`utm_campaign=<reel>`) | High: count bookings per reel, not just views | ROADMAP 6 |
-| One outbound webhook | Medium: plug in Zapier, n8n, Make or a phone push | ROADMAP 13 |
-| Google reviews | High: answer reviews quickly, with replies approved by the owner | ROADMAP 15 |
-| OpenTimelineIO export | Medium: fine-tune a reel in Premiere 25.6+ or DaVinci Resolve 18.5+ | ROADMAP 14 |
+| Tracking links (`utm_campaign=<reel>`) | High: count bookings per reel, not just views | Done: `visits.py` |
+| One outbound webhook | Medium: plug in Zapier, n8n, Make or a phone push | [Roadmap](ROADMAP.md) |
+| Google reviews | High: answer reviews quickly, with replies approved by the owner | Done: Today › Comments |
+| OpenTimelineIO export | Medium: fine-tune a reel in Premiere 25.6+ or DaVinci Resolve 18.5+ | [Roadmap](ROADMAP.md) |
 | iCloud, Drive or Dropbox folders | High and nearly free: the folder watcher already catalogues any folder | A how-to in the user guide |
 | A calendar feed of bookings | Medium-low | Later |
 

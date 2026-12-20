@@ -50,7 +50,7 @@ test("lazycow --version and help", () => {
 });
 
 test("lazycow mcp answers the MCP handshake and lists tools without a studio running", async () => {
-  const child = spawn(process.execPath, [BIN, "mcp"], { env: { ...process.env, STUDIO_PORT: "1", LAZYCOW_DIR: tmpdir() }, stdio: ["pipe", "pipe", "ignore"] });
+  const child = spawn(process.execPath, [BIN, "mcp"], { env: { ...process.env, STUDIO_PORT: "1", LAZYCOW_DIR: tmpdir(), LAZYCOW_MCP_TOOLS: "all" }, stdio: ["pipe", "pipe", "ignore"] });
   let out = "";
   child.stdout.on("data", (c) => { out += c; });
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } }) + "\n");

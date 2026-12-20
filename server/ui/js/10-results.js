@@ -54,7 +54,7 @@ function predHtml() {
   if (!v?.rows) return "";
   const done = v.rows.filter((x) => x.actual != null && !x.late).slice(0, 12);
   const now = Date.now();
-  const next = v.rows.filter((x) => ["scheduled", "queued"].includes(x.status) && new Date(x.at).getTime() > now).sort((a, b) => new Date(a.at) - new Date(b.at)).slice(0, 6);
+  const next = v.rows.filter((x) => isBooked(x, now)).sort((a, b) => new Date(a.at) - new Date(b.at)).slice(0, 6);
   const row = (x) => `<tr><td>${netLogo(x.network, "sm")} <a href="#/reel/${esc(x.slug)}">${esc(x.slug)}</a></td><td class="num" title="${esc(scoreMap?.[x.slug] ? scoreTitle(scoreMap[x.slug]) + "\n" + tr("sc.how") : "")}">${x.score ?? "–"}${scoreMap?.[x.slug]?.partial ? "*" : ""}</td>
     <td>${rangeBar(x.predicted, x.actual, x.inside)}</td>
     <td class="num">${x.predicted.lo.toFixed(1)}–${x.predicted.hi.toFixed(1)}×</td><td class="num">${x.actual != null ? x.actual.toFixed(1) + "×" : `<span class="meta">${esc(postDayLabel(dayOf(x.at)))}</span>`}</td>
@@ -120,7 +120,7 @@ function resTopHtml() {
   const best = (R?.networks || []).filter((x) => x.best).map((x) => ({ ...x.best, network: x.network })).sort((a, b) => (b.score || 0) - (a.score || 0))[0];
   const br = best && overview.reels.find((y) => y.slug === best.slug);
   const now = Date.now();
-  const booked = postsLog.filter((x) => x.network !== "all" && ["scheduled", "queued"].includes(x.status) && x.at && new Date(x.at).getTime() > now)
+  const booked = postsLog.filter((x) => isBooked(x, now))
     .sort((a, b) => new Date(a.at) - new Date(b.at));
   const first = booked[0], firstT = first ? new Date(first.at).getTime() : 0;
   // One moment however it is written: YouTube and its Instagram Story are stored as 18:00+08:00, the rest as 19:00+09:00.
@@ -407,7 +407,7 @@ function bestTimeHtml() {
   const W = gxWidth(330, 1180, 80), LW = 40, TOP = 22, RH = 28, cw = (W - LW) / 24, H = TOP + RH * 7 + 4;
   const top = Math.max(...[...d.cells.values()].map(val), rel ? 2 : 1);
   // The slots Plan posts uses: one network's, or every planned network's on "All".
-  const slotNets = rel ? PLAN_NETS() : [net], slots = new Set();
+  const slotNets = rel ? netsInUse() : [net], slots = new Set();
   for (const k of slotNets) for (const s of slotsOf(k)) for (const w of s.dow < 0 ? DOW : [s.dow]) slots.add(`${w}|${+s.hm.slice(0, 2)}`);
   let cells = "", outl = "";
   DOW.forEach((w, r) => {
@@ -810,19 +810,19 @@ function insCards() {
     // 14 Dec 2026: said as a finding only when the rank test says so (sure); else the plain medians, as before.
     const o = V.outside, sure = o.sure && o.ratio >= 1.5;
     out[sure ? "unshift" : "push"]({ k: "outside", tone: sure ? "warn" : "info", icon: o.kind === "timelapse" ? "clock" : "film", t: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.t" : "p42_out.t") : "in.out.t", { x: o.ratio }), big: insVs(o.median, o.studio),
-      sub: sure ? tr(o.kind === "timelapse" ? "t43_lapse.sub" : "p42_out.sub", { n: o.n, s: o.studioN, p: pText(o.p) }) : tr("in.out.sub", { n: o.n }), act: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.do" : "p42_out.do") : "in.out.do") });
+      sub: sure ? tr(o.kind === "timelapse" ? "t43_lapse.sub" : "p42_out.sub", { n: o.n, s: o.studioN }) : tr("in.out.sub", { n: o.n }), act: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.do" : "p42_out.do") : "in.out.do") });
   }
   const tn = V.trend;
   if (tn && tn.verdict !== "flat") out[tn.verdict === "down" ? "unshift" : "push"]({ k: "trend", tone: tn.verdict === "down" ? "bad" : "good", icon: "wave", t: tr(tn.verdict === "down" ? "p42_trend.down" : "p42_trend.up", { net: esc(NET_NAME[tn.network] || tn.network) }),
-    big: `${tn.first}×<small> → ${tn.last}×</small>`, sub: tr("p42_trend.sub", { n: tn.n, r: signed(tn.rho) }), act: tr(tn.verdict === "down" ? "p42_trend.dodown" : "p42_trend.doup") });
+    big: `${tn.first}×<small> → ${tn.last}×</small>`, sub: tr("p42_trend.sub", { n: tn.n }), act: tr(tn.verdict === "down" ? "p42_trend.dodown" : "p42_trend.doup") });
   // The model card: the predictions' own skill (predicted order vs actual order, with its 90 % range), not the score's.
   const sk = predView?.skill;
   if (sk && ["none", "reversed"].includes(sk.verdict)) out.push({ k: "model", tone: "info", icon: "info", t: tr("in.model.t"),
-    big: `ρ = ${signed(sk.rho)}<small> (${signed(sk.low)} … ${signed(sk.high)})</small>`, sub: tr("in.model.sub", { n: sk.n }), act: tr("in.model.do", { tab: tr("rs.t.learn") }) });
+    big: `<small>${esc(tr("p42_model.big"))}</small>`, sub: tr("p42_model.sub", { n: sk.n }), act: tr("in.model.do", { tab: tr("rs.t.learn") }) });
   else if (!sk) {
     const r = predView?.spearman;
     if (typeof r === "number" && Math.abs(r) < 0.2 && (predView.measured || 0) >= 10) out.push({ k: "model", tone: "info", icon: "info", t: tr("in.model.t"),
-      big: `r = ${r.toFixed(2)}`, sub: tr("in.model.sub", { n: predView.measured }), act: tr("in.model.do", { tab: tr("rs.t.learn") }) });
+      big: `<small>${esc(tr("p42_model.big"))}</small>`, sub: tr("p42_model.sub", { n: predView.measured }), act: tr("in.model.do", { tab: tr("rs.t.learn") }) });
   }
   return out;
 }
@@ -1044,7 +1044,7 @@ function rbWaitLine() {
   if (!pv) return "";
   const have = pv.measured || 0, want = pv.needed || 15;
   if (have >= want) return "";
-  const now = Date.now(), next = postsLog.filter((x) => x.network !== "all" && x.at && ["scheduled", "queued"].includes(x.status)).map((x) => new Date(x.at).getTime()).filter((t) => t > now).sort((a, b) => a - b);
+  const now = Date.now(), next = postsLog.filter((x) => isBooked(x, now)).map((x) => new Date(x.at).getTime()).sort((a, b) => a - b);
   const nth = next[Math.min(next.length - 1, want - have - 1)];
   return `<p class="note">${ico("clock", "sm")} ${esc(tr(nth ? "rb.wait" : "rb.waitnone", { n: have, of: want, when: nth ? postDayLabel(wallOf(nth + 3 * 864e5).slice(0, 10)) : "" }))}</p>`;
 }

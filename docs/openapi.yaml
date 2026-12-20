@@ -42,8 +42,14 @@ info:
     (`/api/helper/schedule`, `/api/helper/schedule-week`) refuse them too, and so do the MCP tools `publish_reel`
     and `schedule_reel`.
 
-    **Errors.** JSON routes answer errors as `{"error": "<one plain sentence>"}`, and the research, AI and
-    performance routes add `"code"`. A request the Python helper rejects as a person's mistake (ValueError) is 400;
+    **Version.** Every path below also answers under `/api/v1/` (`/api/v1/health` is `/api/health`). Build on that one: a
+    change that would break a program gets a new number, while the unnumbered paths follow the studio's own page.
+
+    **Errors.** JSON routes answer errors as `{"error": "<one plain sentence>", "code": "<short id>"}`. Branch on `code`:
+    the sentence is for a person and may change. A route with several reasons gives its own (`faces`, `no_key`, `bad_input`);
+    any other error gets the one for its status: 400 `bad_input`, 401 `no_token`, 402 `cap`, 403 `forbidden`, 404 `not_found`,
+    409 `conflict`, 413 `too_big`, 415 `bad_type`, 422 `unprocessable`, 429 `rate_limited`, 500 `error`, 502 `upstream`, 503 `unavailable`,
+    504 `timeout`, 507 `disk_full`. A request the Python helper rejects as a person's mistake (ValueError) is 400;
     anything else that throws is 500 (or the error's own status, e.g. 507 when the disk is too full to render).
     A few routes answer errors in plain text (noted per route). An unknown path answers 404 `no` (text/plain).
 
@@ -3752,8 +3758,9 @@ paths:
     post:
       tags: [Chrome helper]
       operationId: helperSchedule
-      summary: Schedule an approved reel on X, TikTok, Google Maps, LINE or LinkedIn end to end (job key `helper-<slug>-<network>`).
+      summary: Schedule an approved reel on TikTok, Google Maps, LINE or LinkedIn end to end (job key `helper-<slug>-<network>`).
       description: |
+        X is always refused: it forbids posting by a script in the browser.
         Refused with 409 and a plain sentence when the reel is not approved, already held at that moment, the time is
         under 15 minutes ahead or past the site's limit, there is no file, or it is already being scheduled. When the job
         ends, `result` is `{state: scheduled|rehearsed|signin|failed, message, proof: {url, shown, seen}, postId}`.
@@ -3767,7 +3774,7 @@ paths:
               required: [slug, network, at]
               properties:
                 slug: { $ref: "#/components/schemas/Slug" }
-                network: { type: string, enum: [x, tiktok, gbp, line-oa, linkedin] }
+                network: { type: string, enum: [tiktok, gbp, line-oa, linkedin] }
                 at: { type: string, description: "With its zone, e.g. 2026-11-16T19:00+09:00.", example: "2026-11-16T19:00+09:00" }
                 id: { type: integer, description: A planned post this fulfils. }
                 rehearse: { type: boolean, description: Every step but the final press. }
@@ -5241,6 +5248,63 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RenderEngine" }
         "400": { $ref: "#/components/responses/BadRequest" }
+  /api/backup:
+    get:
+      tags: [System]
+      operationId: getBackup
+      summary: The open project's backups (newest first), how the last one went, the folder, and whether it is on the same disk as the originals.
+      responses:
+        "200":
+          description: Status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Backup" }
+        "409": { $ref: "#/components/responses/CodedError" }
+    post:
+      tags: [System]
+      operationId: backUpNow
+      summary: Make one backup now. The catalog (copied through SQLite's own backup call and checked), the reel plans, the words and the settings in one zip; no footage, no videos, no keys or sign-ins.
+      description: The studio does this by itself once a day while it is on, for every project. Putting a backup back is a command, with the studio closed - `npm run backup -- restore FILE` (docs/user-guide.md).
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The backup made.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  file: { type: string }
+                  name: { type: string }
+                  bytes: { type: integer }
+                  files: { type: integer, description: "State files in it, besides the catalog." }
+                  posts: { type: [integer, "null"], description: "Posts in its catalog; null when there is no catalog yet." }
+                  removed: { type: integer, description: "Older backups removed to keep only the newest." }
+        "409": { $ref: "#/components/responses/CodedError" }
+  /api/backup/settings:
+    post:
+      tags: [System]
+      operationId: setBackup
+      summary: Turn the daily backup on or off, choose its folder (empty = a backups folder in the project's data), and how many to keep.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                on: { type: boolean }
+                folder: { type: string, maxLength: 1024, description: "A folder that exists. Another disk, or a folder a cloud drive copies, survives a dead disk." }
+                keep: { type: integer, minimum: 1, maximum: 60 }
+      responses:
+        "200":
+          description: The new status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Backup" }
+        "400": { $ref: "#/components/responses/BadRequest" }
   /api/render-engine/install:
     post:
       tags: [Reels and render queue]
@@ -5871,7 +5935,7 @@ paths:
     post:
       tags: [Projects]
       operationId: createProject
-      summary: Make a new project with its own data folder (every network off but the ones asked for).
+      summary: Make a new project with its own data folder (every network off but the ones asked for). A project taken off the list comes back as it was when its exact name is used again (`back` is then true); any other name gets a new folder.
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody:
         required: true
@@ -5938,6 +6002,33 @@ paths:
         "200": { $ref: "#/components/responses/Workspaces" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/workspaces/sample:
+    post:
+      tags: [Projects]
+      operationId: sampleProject
+      summary: Make the sample cafe (ten public-domain clips, one theme, every network off), or return the one there is. About half a minute.
+      description: Then open it with `/api/workspaces/switch`. The studio reads the clips and drafts one reel by itself. 409 in a studio pinned with STUDIO_PROJECT, or look-only with STUDIO_QUIET.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { lang: { type: string, enum: [en, ja], default: en, description: The language the reel is written in. } } }
+      responses:
+        "200":
+          description: The sample project's id plus the list.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Workspaces"
+                  - type: object
+                    properties:
+                      made: { type: string }
+                      name: { type: string }
+                      clips: { type: integer, description: Clips made (only when it was made now). }
+                      fresh: { type: boolean, description: false when the project was already there. }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/workspaces/export:
     get:
       tags: [Projects]
@@ -6305,6 +6396,23 @@ components:
         indexed: { type: integer, description: "Videos read into moments." }
         moments: { type: integer }
         model: { type: [string, "null"], description: "The picture model the moments were read with (open_clip name/weights)." }
+    Backup:
+      type: object
+      properties:
+        settings:
+          type: object
+          properties: { on: { type: boolean }, folder: { type: string }, keep: { type: integer } }
+        folder: { type: string, description: "Where the backups go now." }
+        sameDisk: { type: boolean, description: "The backups are on the disk that holds the originals." }
+        backups:
+          type: array
+          items:
+            type: object
+            properties: { file: { type: string }, name: { type: string }, bytes: { type: integer }, at: { type: string, format: date-time } }
+        last:
+          type: [object, "null"]
+          description: The last try, also one that failed (ok false, with the reason in error).
+          properties: { ok: { type: boolean }, at: { type: string, format: date-time }, error: { type: string }, file: { type: string } }
     RenderEngine:
       type: object
       properties:
@@ -6406,10 +6514,10 @@ components:
       example: "2026-11-16T19:00"
     Error:
       type: object
-      required: [error]
+      required: [error, code]
       properties:
-        error: { type: string, description: One plain sentence. }
-        code: { type: string, description: "Research, AI and performance routes only." }
+        error: { type: string, description: One plain sentence for a person. It may change. }
+        code: { type: string, description: "A short id that does not change: the route's own reason, else the one for its HTTP status (see Errors above)." }
     ProductPreset:
       type: string
       enum: [appstore-iphone, appstore-iphone-55, appstore-ipad, play-promo, social-9x16, social-1x1]
@@ -6565,6 +6673,7 @@ components:
         active: { type: string }
         running: { type: string }
         home: { type: string }
+        canSample: { type: boolean, description: This studio can make the sample cafe (not pinned, not look-only). }
         list:
           type: array
           items:
@@ -6577,6 +6686,7 @@ components:
               data: { type: string }
               source: { type: string }
               created: { type: [string, "null"] }
+              sample: { type: boolean, description: The sample cafe. }
     ResearchCommon:
       type: object
       additionalProperties: true

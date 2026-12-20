@@ -118,7 +118,7 @@ The agent can check the studio, make reels, plan posts and publish approved reel
 |:--|:--|
 | ![What you filmed: every clip a dot, placed by what it shows and coloured by how often reels used it](img/tour/01-footage.webp) **1. A folder of footage.** Point the studio at it. It only reads the files, tags them on your computer and finds them by words. | ![The Make reels panel: pick themes, then make them](img/make-reels.webp) **2. Make reels.** Pick a theme or two. Each reel gets clips that fit its words, licence-clean music and every size the networks want. |
 | ![The review editor: the reel, its timeline of text, clips, music and effects](img/review.webp) **3. You review.** Watch it, trim it, swap a clip, change the words. The timeline shows every clip, caption, sound and effect. | ![Approve on a reel](img/tour/05-approve.webp) **4. You approve.** Nothing goes anywhere before this. Faces need Consent OK first. |
-| ![Post › Week: a lane per network, a column per day, and approved reels waiting in a tray](img/posting-calendar.webp) **5. Booked.** One post a day per network at the hour your audience is awake. Results come back a few days later. | ![Lazy Kenji's 1999-style pop-up tour over the Reels page](img/tour/08-tour.webp) **6. Help when you want it.** A guided tour, the Getting started list, Ctrl K to find anything, and a Problems list that says what went wrong. |
+| ![Post › Week: a lane per network, a column per day, and approved reels waiting in a tray](img/posting-calendar.webp) **5. Booked.** At most one post a day and five a week per network, at the hour your audience is awake. Results come back a few days later. | ![Lazy Kenji's 1999-style pop-up tour over the Reels page](img/tour/08-tour.webp) **6. Help when you want it.** A guided tour, the Getting started list, Ctrl K to find anything, and a Problems list that says what went wrong. |
 
 ```mermaid
 flowchart LR
@@ -127,7 +127,7 @@ flowchart LR
   M --> R{A person<br/>reviews}
   R -- Reject or edit --> M
   R -- Approve --> B[Book<br/>one post a day<br/>per network]
-  B --> P[Posted<br/>YouTube, Facebook, Bluesky,<br/>X, TikTok, LINE ...]
+  B --> P[Posted<br/>YouTube, Facebook, Bluesky,<br/>TikTok, LINE ...]
   B -. a better cut is made .-> V{Versions:<br/>a person picks}
   V -- Use the new version --> S[Swap the bookings<br/>same time slot]
   S --> P
@@ -165,6 +165,7 @@ This is the one rule the studio never breaks.
 | Memory | 6 GB | 12 GB or more |
 | Free disk to install | 6 GB | |
 | Free disk for renders | 3 GB | 20 GB or more |
+| Free disk in all | 9 GB | 26 GB or more |
 | Screen | 1280 px wide | 1440 px or more |
 
 Software: **Node 20** or newer, **Python 3.12** or newer, and **ffmpeg 5.1** or newer (`-fps_mode`, which frame sampling uses, arrived in 5.1, and the music ducking needs 5.0's `sidechaincompress`; Ubuntu 22.04's 4.4 and the 2021 builds still on many PATHs are too old). A current Chrome, Edge or Safari for the studio page. A Mac needs Apple silicon: PyTorch, which the footage search runs on, has had no Intel-Mac builds since 2.2.
@@ -185,7 +186,7 @@ A 9-clip reel takes about 6 to 7 minutes on a 32-thread desktop, and roughly twi
 3. **Settings › General & AI › This project**: your name, link, hashtags, and words the studio must never use.
 4. **Make › Make reels › New theme**: a headline, two or three true lines, and the kind of shots each line needs.
 5. **Make reels**, then **Review** each one: watch, trim, swap clips, then **Approve** or **Reject**.
-6. **Settings › Accounts**: connect each network once. **Post › Plan posts** books approved reels, one a day per network.
+6. **Settings › Accounts**: connect each network once. **Post › Plan posts** books approved reels: at most one a day and five a week per network.
 
 The step-by-step guide is [docs/user-guide.md](user-guide.md).
 

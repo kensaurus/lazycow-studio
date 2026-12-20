@@ -1,0 +1,12 @@
+{
+  "name": "Sample Cafe",
+  "nameEn": "Sample Cafe",
+  "handle": "",
+  "link": "",
+  "tags": [
+    "#cafe",
+    "#coffee"
+  ],
+  "banned": [],
+  "noPrices": true
+}

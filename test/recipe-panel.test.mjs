@@ -2,6 +2,7 @@
    paused says how many of its posts are still booked, with Stop bookings for that network alone. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { assemblePage } from "../server/ui.mjs";
 
@@ -14,6 +15,7 @@ const fn = (name) => {
   return script.slice(at + 1, script.indexOf("\n}", at + 1) + 2);
 };
 const line = (name) => { const at = script.indexOf(`\nconst ${name} = `); assert.ok(at >= 0, name); return script.slice(at + 1, script.indexOf(";\n", at) + 1); };
+const counts = readFileSync(new URL("../server/ui/js/00-counts.js", import.meta.url), "utf8");  // the page's own rules, not a copy
 const run = (env, src, ret) => new Function(...Object.keys(env), `${src}\nreturn ${ret};`)(...Object.values(env));
 const tr = (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k);
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
@@ -48,7 +50,7 @@ test("a paused network with posts still booked says how many, with Stop for that
   const at = (h) => new Date(Date.now() + h * 3600e3).toISOString();
   const env = { tr, esc, postsLoaded: true, postsLog: [{ network: "pinterest", status: "scheduled", at: at(5) }, { network: "pinterest", status: "queued", at: at(50) },
     { network: "pinterest", status: "posted", at: at(-5) }, { network: "pinterest", status: "dropped", at: at(9) }, { network: "youtube", status: "scheduled", at: at(5) }] };
-  const f = run(env, `${line("stillAhead")}\n${fn("stillBooked")}`, "stillBooked");
+  const f = run(env, `${counts}\n${line("stillAhead")}\n${fn("stillBooked")}`, "stillBooked");
   const got = f({ id: "earn:pinterest" });
   assert.match(got.say, /"n":2/);
   assert.equal(got.fix.attrs, 'data-stopnet="pinterest"');
@@ -78,7 +80,7 @@ test("what the automatic plan could not book is said for this project's reels on
 
 test("the footage runway does not say nothing is booked before the posting log is in", () => {
   const at = new Date(Date.now() + 5 * 864e5).toISOString(), h = { reelsLeft: 2 };
-  const days = (postsLog, postsLogIn) => run({ postsLog, postsLogIn, RW_LEAD: 3 }, fn("runwayOf"), "runwayOf")(h);
+  const days = (postsLog, postsLogIn) => run({ postsLog, postsLogIn, RW_LEAD: 3 }, `${counts}\n${fn("runwayOf")}`, "runwayOf")(h);
   assert.equal(days([], false).wait, true);
   assert.equal(days([], true).wait, undefined, "an empty log that has arrived does mean nothing is booked");
   assert.ok(days([{ network: "youtube", slug: "cafe-1", status: "scheduled", at }], true).days > 5);

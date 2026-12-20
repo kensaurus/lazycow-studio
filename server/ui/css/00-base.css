@@ -499,7 +499,7 @@
   .newswrap { position: relative; } #newsBtn { gap: 6px; } #newsNext { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ndot { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; line-height: 16px; text-align: center; padding: 0 4px; }
   .ndot.bad { background: var(--bad); }
-  .newspanel { position: absolute; right: 0; top: calc(100% + 8px); width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow: auto; z-index: 60;
+  .newspanel { position: fixed; right: var(--np-right, 12px); top: var(--np-top, 56px); width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow: auto; z-index: 60;
     background: var(--bg, #fff); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 48px rgba(0,0,0,.18); padding: 10px 12px; animation: rise .16s ease-out; }
   .newspanel h4 { display: flex; align-items: center; gap: 6px; margin: 8px 2px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
   .nrow { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 8px; color: var(--text); text-decoration: none; }

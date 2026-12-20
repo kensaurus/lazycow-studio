@@ -380,7 +380,8 @@
   .appfoot > * { min-width: 0; flex-shrink: 1; margin: 0; }
   .appfoot > .sb > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .appfoot #sbNext:empty { display: none; }
-  .appfoot .sb.keys { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+  .appfoot .sb.keys { overflow: hidden; flex-wrap: wrap; height: 25px; }  /* a hint that does not fit drops to a line nobody sees, whole: "sectio", "fi" and "hel" were cut in half (20 Dec 2026) */
+  .appfoot .sb.keys > .kp { flex: none; height: 25px; }
   .appfoot .linkbtn { flex-shrink: 0; }
   @media (max-width: 1280px) { .appfoot .sbx { display: none; } }
   @media (max-width: 760px) { .appfoot #sbNext span { max-width: 34vw; } .appfoot .linkbtn { display: none; } }

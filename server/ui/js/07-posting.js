@@ -13,7 +13,7 @@ function lnSlotAt(net, day) {
 function lnWhyNot(slug, net, day) {
   const r = overview.reels.find((x) => x.slug === slug), n = NET_NAME[net] || net;
   if (!r) return tr("ln.w.gone");
-  if (!PLAN_NETS().includes(net)) return tr("ln.w.off", { n });
+  if (!netsInUse().includes(net)) return tr("ln.w.off", { n });
   if (!planReady(net)) return tr("ln.w.connect", { n });
   if (!planFits(r, net)) return net === "gbp" && r.faces > 0 ? tr("ln.w.faces") : postState(r.slug)[net] ? tr("ln.w.already", { n }) : net === "linkedin" ? tr("ln.w.long") : tr("ln.w.fit", { n });
   const today = wallOf(Date.now()).slice(0, 10);
@@ -216,7 +216,7 @@ function renderPosting() {
     const RP = 12, pager = postPager(rows.length, RP);
     const pageRows = rows.slice(postPage * RP, postPage * RP + RP);
     // only the networks in use: a network turned off with nothing on it was a faded column nobody could explain
-    const MNETS = POST_NETS.filter((n) => !chanOf(n)?.off || pageRows.some((r) => postState(r.slug)[n]));
+    const MNETS = POST_NETS.filter((n) => netsInUse().includes(n) || pageRows.some((r) => postState(r.slug)[n]));
     body = `<div class="row ptools">${segBar(counts)}${vxPostBar(R)}<div class="search" style="width:min(280px,100%);margin:0">${ico("search", "sm")}<input id="postQ" value="${esc(postQ)}" placeholder="${esc(tr("posting.find"))}" aria-label="${esc(tr("posting.find"))}"></div></div>
       <p class="meta">${ico("info", "sm")} ${tr("posting.reelsvsposts")}</p>
       <details class="pfold plegend"><summary>${tr("posting.legend")}</summary><p class="note">${tr("posting.hint")}</p></details>
@@ -232,7 +232,7 @@ function renderPosting() {
             return `<tr class="st-${s}"><td><a class="mrow" href="#/reel/${r.slug}"><span class="mthumb" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span><span><b class="clamp">${esc(r.title || r.slug)}</b><span class="meta kindline">${why}</span></span></a></td>
               <td><span class="spill s-${s} inline">${esc(stateLine(r, s))}</span></td>
               ${MNETS.map((n) => { const p = st[n]; const off = (chanOf(n)?.off || notForLong(r.slug, n)) && !p; const cls = (p ? p.status : skipped ? "skip" : "none") + (off ? " off" : "");
-                return `<td><button class="cell ${cls}" data-net="${r.slug}" data-ch="${n}" ${off ? "disabled" : ""} aria-label="${esc(n)}" title="${esc(`${n}: ${p ? tr(p.status === "posted" ? "st.posted" : p.status === "scheduled" ? "st.scheduled" : "st.reminder") + (p.at ? " " + whenText(p.at) : "") : tr(skipped ? "st.skip" : "st.notyet")}`)}">${p?.status === "posted" ? ico("check", "sm") : p?.status === "scheduled" ? ico("cal", "sm") : p?.status === "planned" ? ico("clock", "sm") : ""}</button></td>`; }).join("")}</tr>`;
+                return `<td><button class="cell ${cls}" data-net="${r.slug}" data-ch="${n}" ${off ? "disabled" : ""} aria-label="${esc(n)}" title="${esc(`${n}: ${p ? postWord(p.status) + (p.at ? " " + whenText(p.at) : "") : tr(skipped ? "st.skip" : "st.notyet")}`)}">${p?.status === "posted" ? ico("check", "sm") : p?.status === "scheduled" ? ico("cal", "sm") : p?.status === "planned" ? ico("clock", "sm") : ""}</button></td>`; }).join("")}</tr>`;
           }).join("") || `<tr><td colspan="${MNETS.length + 2}" class="note">${overview.reels.some((r) => !r.house) ? tr("home.empty") : `${tr("pl.noreels")} <a href="#/reels">${tr("act.make")} ›</a>`}</td></tr>`}</tbody>
         </table>
       </div>${pager}`;
@@ -355,7 +355,7 @@ function paintDrawer() {
   const p = postState(slug)[net], cid = chOf(net), spec = chanOf(net), ch = d?.channels?.find((c) => c.name === cid);
   const v = ch?.videos?.[0], upload = spec?.upload || "";
   const pill = mp;
-  const status = p ? pill(p.status === "posted" ? "check" : p.status === "scheduled" ? "cal" : "clock", `${tr(p.status === "posted" ? "st.posted" : p.status === "scheduled" ? "st.scheduled" : "st.reminder")}${p.at ? " " + esc(whenText(p.at)) : ""}`, `s-${p.status === "planned" ? "topost" : p.status}`)
+  const status = p ? pill(postPill(p.status)[0], `${esc(postWord(p.status))}${p.at ? " " + esc(whenText(p.at)) : ""}`, postPill(p.status)[1])
     : pill("clock", tr("st.notyet"));
   const rest = openFor(net).filter((x) => x.slug !== slug);
   /* Out (or booked) already: lead with the live post, one click to see it; the files fold away below. */
@@ -528,7 +528,6 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drawer) 
    have a post on that network are left alone. YouTube is a real schedule (uploaded now, public at the time,
    one upload after another); every other network becomes a reminder with its files ready. */
 let planner = null;
-const PLAN_NETS = () => POST_NETS.filter((n) => chanOf(n) && !chanOf(n).off);  // "off": true in channels.json = this account does not post there
 /* Every free slot of every chosen network over the days, each filled with the next reel that network has
    not had (approved first; unreviewed ones only when "Approved only" is off). A reel is not used twice on
    one network, and a day's slots on one network get different reels. */
@@ -592,7 +591,7 @@ function plannerHtml() {
   return `<div class="lightbox" data-plclose="1"><div class="lb-card planner" role="dialog" aria-modal="true" aria-label="${esc(tr("plan.title"))}">
     <div class="pk-head"><h3>${ico("cal")} ${tr("plan.title")}</h3><span class="grow"></span><button data-plclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
     <p class="note">${tr("plan.lead")}</p>
-    <div class="row wrap">${PLAN_NETS().map((n) => planReady(n)
+    <div class="row wrap">${netsInUse().map((n) => planReady(n)
       ? `<label class="toggle ${P.nets.has(n) ? "on" : ""}"><input type="checkbox" data-plnet="${n}" ${P.nets.has(n) ? "checked" : ""}>${netLogo(n, "sm")} ${esc(NET_NAME[n])}${planBooks(n) ? "" : ` <span class="meta">${tr("plan.reminder")}</span>`}${tcStalled().has(n) ? ` <span class="tc-test">${esc(tr("tc.test.paused"))}</span>` : ""}</label>`
       : `<button class="toggle warnline" data-plclose="1" data-goto="accounts">${netLogo(n, "sm")} ${esc(NET_NAME[n])} <span class="meta">${tr("plan.connect")}</span></button>`).join("")}</div>
     <div class="row"><label class="meta">${tr("plan.from")} <input type="date" id="plStart" value="${P.start}"></label>
@@ -624,7 +623,7 @@ function tcStalled() {
 }
 function openPlanner() {
   const quiet = tcStalled();
-  planner = { nets: new Set(PLAN_NETS().filter((n) => planBooks(n) && planReady(n) && !quiet.has(n))), start: wallOf(Date.now()).slice(0, 10), days: 14, approvedOnly: true, busy: "", armed: false, left: 0, touched: new Set() };
+  planner = { nets: new Set(netsInUse().filter((n) => planBooks(n) && planReady(n) && !quiet.has(n))), start: wallOf(Date.now()).slice(0, 10), days: 14, approvedOnly: true, busy: "", armed: false, left: 0, touched: new Set() };
   renderHome(true);
 }
 async function runPlanner() {

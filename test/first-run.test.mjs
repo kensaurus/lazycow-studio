@@ -74,7 +74,8 @@ test("'ready to review' names the reel by its headline", () => {
 test("'schedule a post' waits until a reel is approved (Plan posts books approved reels only)", () => {
   const gap = script.split("\n").filter((l) => l.includes('tr("next.gap")'));
   assert.ok(gap.length >= 1);
-  for (const l of gap) assert.match(l, /r\.status === "approved"/, l.trim().slice(0, 120));
+  for (const l of gap) assert.match(l, /overview\.reels\.some\(readyToPost\)/, l.trim().slice(0, 120));
+  assert.match(script, /const readyToPost = \(r\) => !r\.house && r\.status === "approved" && reelState\(r\) === "topost";/);
 });
 
 test("Home is one drop box with no footage and has no setup cards once footage is in; their styles and words are gone (BL-131)", () => {

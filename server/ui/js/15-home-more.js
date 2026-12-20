@@ -51,8 +51,31 @@ function homeFoundHtml() {
    (takeFiles), and the upload bars show on Make › Footage › Add, where uploadFiles goes. Files already in the project's folder
    come first (BL-144). */
 function homeOneHtml() {
-  return `${homeFoundHtml()}<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("hm.one.title"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeStoriesHtml()}`;
+  return `${homeFoundHtml()}<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("hm.one.title"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeTrySampleHtml()}${homeStoriesHtml()}`;
 }
+/* No videos at hand: the sample cafe (server/sample.mjs), a project of its own with ten clips in it. In it, Today says what
+   it is and offers the way back. */
+let sampleBusy = false;
+const inSample = () => !!wsView?.list?.find((w) => w.id === wsView.running)?.sample;
+function homeTrySampleHtml() {
+  if (inSample() || !wsView?.canSample) return "";
+  return `<p class="hm-try"><button type="button" class="btn" id="hmTry" data-kind="open" ${sampleBusy ? "disabled" : ""}>${ico("eye", "sm")}${esc(tr(sampleBusy ? "hm.try.busy" : "hm.try.go"))}</button><span class="meta">${esc(tr("hm.try.sub"))}</span></p>`;
+}
+function homeInSampleHtml() {
+  return inSample() ? `<div class="notice hm-insample">${ico("bulb", "sm")}<span>${esc(tr("hm.try.in"))}</span>${wsView.pinned ? "" : `<button type="button" class="btn" id="hmTryBack" data-kind="open">${esc(tr("hm.try.back"))}</button>`}</div>` : "";
+}
+document.addEventListener("click", async (e) => {
+  if (e.target.closest?.("#hmTryBack")) {
+    const from = wsView?.list?.find((w) => w.id === lsGet("lc.tryfrom", "main")) || wsView?.list?.find((w) => w.main);  // the project the sample was opened from
+    try { await switchProject(from?.id || "main", from?.name || "Main"); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+    return;
+  }
+  if (!e.target.closest?.("#hmTry") || sampleBusy) return;
+  sampleBusy = true; lsSet("lc.tryfrom", wsView?.running || "main"); renderHome(true);
+  try { wsView = await post("/api/workspaces/sample", { lang }); await switchProject(wsView.made, wsView.name); }
+  catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+  finally { sampleBusy = false; renderHome(true); }
+});
 /* The next step once footage is in and no reel is made yet (the setup cards are the header chip's, BL-131): one box,
    "Make your first reel", that opens the maker on Reels. A project with no themes gets the starter stories under it (the
    maker shows them too). It goes once any reel of the project's own exists, made or being made. */
@@ -63,10 +86,25 @@ function homeFirstHtml() {
     <div><h3 id="hmFirstT">${esc(tr("hm.first.title"))}</h3><p class="meta">${esc(tr(none ? "hm.first.subnone" : "hm.first.sub", { n: n.toLocaleString() }))}</p></div>
     <a class="btn primary hm-firstgo" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("hm.first.go"))}</a></section>${none ? homeStoriesHtml() : ""}`;
 }
+/* What needs you: the same lines as the strip under the header and its count (WN.live), each named with its cause. */
+function homeNeedsHtml() {
+  const wn = WN.live(WN.expand(WN.items())), shown = wn.slice(0, 4);
+  return `<section class="hm-box" id="hmNeeds"><h3>${ico("alert", "sm")}<span>${esc(tr("hm.needs"))}</span>${wn.length ? `<b class="td-n">${wn.length}</b>` : ""}${wn.length > shown.length ? `<button type="button" class="hm-link hm-all" data-hmall="1" data-kind="open">${esc(tr("wn.all", { n: wn.length }))} ›</button>` : ""}</h3>
+    ${wn.length ? `<ul class="hm-list hm-needs">${shown.map((x) => `<li class="${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span title="${esc(x.detail || x.text)}"><b>${esc(x.text)}</b>${x.detail ? `<span class="meta hm-why">${esc(x.detail)}</span>` : ""}</span>${WN.fixHtml(x.fix)}</li>`).join("")}</ul>` : `<p class="meta">${ico("check", "sm")} ${esc(tr("hm.noneeds"))}</p>`}</section>`;
+}
+/* Only that box, when the list changes under it (the rest of Today stays as it is). */
+function homeNeedsPaint() {
+  const box = page === "home" && atHome() && document.getElementById("hmNeeds");
+  if (!box) return;
+  homeNeedsLate = box.contains(document.activeElement);  // never under somebody's hands: once the focus leaves it
+  if (!homeNeedsLate) box.outerHTML = homeNeedsHtml();
+}
+let homeNeedsLate = false;
+document.addEventListener("focusout", (e) => { if (homeNeedsLate && e.target.closest?.("#hmNeeds")) setTimeout(homeNeedsPaint, 0); });
 function renderHomePage() {
   const L = lang === "ja" ? "ja-JP" : "en-GB";
   const head = `<div class="pagehead">${crumbs([tr("nav.today")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span><span class="grow"></span>
-    ${uiLevel === "simple" ? `<a class="btn ghost" href="#/more" data-kind="open">${ico("grid", "sm")}${esc(tr("nav.more"))}</a>` : ""}</div>`;
+    ${uiLevel === "simple" ? `<a class="btn ghost" href="#/more" data-kind="open">${ico("grid", "sm")}${esc(tr("nav.more"))}</a>` : ""}</div>${homeInSampleHtml()}`;
   if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.today")); return; }
   if (!homeAsked) {
     homeAsked = true;
@@ -82,19 +120,19 @@ function renderHomePage() {
   const postRow = (p) => `<li><a href="#/posting"><b class="hm-when">${esc(whenText(p.at))}</b>${netLogo(chOf(p.network), "sm")}<span class="hm-net">${esc(NET_NAME[p.network] || p.network)}</span><span class="hm-reel" lang="ja">${esc(reelName(p.slug))}</span></a></li>`;
   const nextBox = `<section class="hm-box"><h3>${ico("send", "sm")}<span>${esc(tr("hm.next"))}</span><a class="hm-link" href="#/posting">${esc(tr("nav.posting"))} ›</a></h3>
     ${outs.length || more.length ? `<ol class="hm-list">${outs.slice(0, 5).map(outRow).join("")}${more.map(postRow).join("")}</ol>` : `<p class="meta">${esc(tr("hm.nonext"))}</p>`}</section>`;
-  // What needs you: the same lines as the strip under the header and its count (WN.live), each named with its cause.
-  const wn = WN.live(WN.expand(WN.items())), shown = wn.slice(0, 4);
-  const needBox = `<section class="hm-box"><h3>${ico("alert", "sm")}<span>${esc(tr("hm.needs"))}</span>${wn.length ? `<b class="td-n">${wn.length}</b>` : ""}${wn.length > shown.length ? `<button type="button" class="hm-link hm-all" data-hmall="1" data-kind="open">${esc(tr("wn.all", { n: wn.length }))} ›</button>` : ""}</h3>
-    ${wn.length ? `<ul class="hm-list hm-needs">${shown.map((x) => `<li class="${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span title="${esc(x.detail || x.text)}"><b>${esc(x.text)}</b>${x.detail ? `<span class="meta hm-why">${esc(x.detail)}</span>` : ""}</span>${WN.fixHtml(x.fix)}</li>`).join("")}</ul>` : `<p class="meta">${ico("check", "sm")} ${esc(tr("hm.noneeds"))}</p>`}</section>`;
+  const needBox = homeNeedsHtml();
   // Last week in one line (the same number as Results: weekViews).
   const wk = weekViews(), num = (n) => Math.round(n || 0).toLocaleString(L);
   const week = `<a class="hm-week" href="#/results">${ico("wave", "sm")}<b>${esc(tr("hm.week"))}</b><span>${wk ? `${esc(tr("hm.weekline", { n: num(wk.now) }))} · <span class="td-delta ${wk.tone}">${esc(wk.label)}</span>` : todayPerf ? esc(tr("hm.noweek")) : "…"}</span><span class="grow"></span>${esc(tr("nav.results"))} ›</a>`;
   // Footage is in: the setup steps are the header chip's, not cards here (BL-131), whatever is still to do; with no reel
   // of the project's own yet, the one next step on top.
   const first = steps.some((s) => s.id === "reel") && !overview.reels.some((r) => !r.house);
+  // The loop says what the studio does, so it opens the page. On a phone it is three screens tall: what needs you comes first there.
+  const phone = matchMedia("(max-width: 700px)").matches;
+  const grid = `<div class="hm-grid"><div class="td-col">${needBox}${nightHtml()}</div><div class="td-col">${nextBox}${week}</div></div>`;
   $("#home").innerHTML = isNew
     ? `${head}${first ? homeFirstHtml() : ""}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`
-    : `${head}<div class="hm-grid"><div class="td-col">${needBox}${nightHtml()}</div><div class="td-col">${nextBox}${week}</div></div>${lpaStripHtml()}`;
+    : phone ? `${head}${grid}${lpaStripHtml()}` : `${head}${lpaStripHtml()}${grid}`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-hmall]")) WN.openAt(""); });
 /* ---------- More tools (#/more, BL-118): the full-mode tools, one step away ----------

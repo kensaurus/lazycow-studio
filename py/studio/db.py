@@ -4,7 +4,12 @@ PURPOSE: SQLite catalog of source media, shots, spend, and review drafts.
 OVERVIEW: One file on the data disk. Sources are rows, never rewritten.
 DEPENDENCIES: studio.config
 USAGE: with connect() as con
-NOTES: sha256 is stored once. Re-ingest skips a file whose size and mtime match.
+NOTES: sha256 is stored once. Re-ingest skips a file whose size and mtime match. Tables live in SCHEMA, later columns in
+       LATER_COLUMNS, anything else in MIGRATIONS (numbered, PRAGMA user_version).
+       Not in WAL mode, on purpose (20 Dec 2026): SQLite 3.7.0 to 3.51.2 can corrupt a WAL database when two connections
+       write or checkpoint at the same instant (sqlite.org/wal.html, the WAL-reset bug; fixed in 3.51.3, 3.50.7 and
+       3.44.6). The studio writes from several processes and its pinned Python 3.13 carries SQLite 3.50.4. Look again
+       when `python -c "import sqlite3; print(sqlite3.sqlite_version)"` prints a fixed one.
 """
 from __future__ import annotations
 
@@ -92,7 +97,25 @@ CREATE TABLE IF NOT EXISTS rejections (
   look TEXT,
   at TEXT NOT NULL
 );
+-- Every booking and post, one row per reel and network (studio.posting). It was also created, with looser columns, by
+-- studio.activity and studio.ai until 20 Dec 2026: on a new install whichever ran first decided the table.
+CREATE TABLE IF NOT EXISTS posts (
+  id INTEGER PRIMARY KEY,
+  slug TEXT NOT NULL,
+  network TEXT NOT NULL,
+  status TEXT NOT NULL,          -- one of POST_STATUSES
+  at TEXT,                       -- planned or scheduled time (ISO with its offset), or when it went out
+  remote_id TEXT,
+  url TEXT,
+  note TEXT,
+  created TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+  seen_at TEXT                   -- when the post was seen live on the network (studio.live); empty = not confirmed yet
+);
+CREATE INDEX IF NOT EXISTS posts_slug ON posts(slug, network);
 """
+
+# Every state a post may have. The migration below makes the database refuse any other, so a typo is an error, not a new state.
+POST_STATUSES = ("planned", "scheduled", "queued", "posted", "missing", "failed", "replaced", "dropped", "skipped")
 
 
 def catalog_path():
@@ -106,7 +129,22 @@ LATER_COLUMNS = [("spend", "provider", "TEXT"), ("spend", "slug", "TEXT"), ("ass
                  ("spend", "fell_back_from", "TEXT"), ("spend", "fallback_reason", "TEXT"),
                  # A position estimated from a GPS file filmed close in time (studio.gps.estimate); never a real one.
                  ("assets", "est_lat", "REAL"), ("assets", "est_lon", "REAL"), ("assets", "est_from", "INTEGER"),
-                 ("assets", "est_gap_min", "INTEGER")]
+                 ("assets", "est_gap_min", "INTEGER"),
+                 ("posts", "seen_at", "TEXT")]
+
+
+def _post_status_guard(con: sqlite3.Connection) -> None:
+    """1: posts.status is one of POST_STATUSES. Triggers, not a CHECK: SQLite can only add a CHECK by rebuilding the table."""
+    known = ", ".join(f"'{s}'" for s in POST_STATUSES)
+    for name, when in (("posts_status_new", "INSERT"), ("posts_status_set", "UPDATE OF status")):
+        con.execute(f"DROP TRIGGER IF EXISTS {name}")
+        con.execute(f"CREATE TRIGGER {name} BEFORE {when} ON posts WHEN NEW.status NOT IN ({known}) "
+                    "BEGIN SELECT RAISE(ABORT, 'posts.status: not a known state'); END")
+
+
+# Changes a new column cannot express, in order: (number, what to run). PRAGMA user_version holds the last one a catalog
+# has had. Add to the end with the next number; never edit or renumber one that has shipped.
+MIGRATIONS = [(1, _post_status_guard)]
 
 
 def _migrate(con: sqlite3.Connection) -> None:
@@ -115,6 +153,21 @@ def _migrate(con: sqlite3.Connection) -> None:
         if column not in have:
             con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
             con.commit()
+    if con.execute("PRAGMA user_version").fetchone()[0] >= MIGRATIONS[-1][0]:
+        return
+    # One process at a time, each change whole or not at all: the write lock is taken first, then the number is read again
+    # (another process may have just done it).
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        have = con.execute("PRAGMA user_version").fetchone()[0]
+        for number, change in MIGRATIONS:
+            if number > have:
+                change(con)
+                con.execute(f"PRAGMA user_version = {number}")
+        con.execute("COMMIT")
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
 
 
 @contextmanager

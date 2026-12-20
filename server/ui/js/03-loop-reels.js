@@ -11,14 +11,15 @@ function lpaLoad(force) {
   if (LPA.busy || (!force && LPA.at && Date.now() - LPA.at < 5 * 60e3)) return;
   LPA.busy = true; LPA.at = Date.now();
   const got = (p, set) => api(p).then(set, () => {});
+  const draw = () => { if (["reels", "workflow", "home"].includes(page) && atHome()) renderHome(true); };
   Promise.all([
-    got("/api/loop", (v) => { LPA.loop = v; }),
+    got("/api/loop", (v) => { LPA.loop = v; draw(); }),  // the loop itself at once; the slower numbers fill in below
     perfView === null ? got("/api/perf/summary", (v) => { if (!perfView) perfView = v; }) : null,
     reachView === null ? got("/api/perf/reach", (v) => { if (!reachView) reachView = v; }) : null,
     tableView === null ? got("/api/perf/table?days=90", (v) => { if (!tableView) tableView = v; }) : null,
     LPA.words ? null : got("/api/words", (v) => { LPA.words = v; }),
     autoView === null && !autoLoading ? got("/api/autopost", (v) => { if (!autoView) autoView = v; }) : null,
-  ]).finally(() => { LPA.busy = false; if (["reels", "workflow", "home"].includes(page) && atHome()) renderHome(true); });
+  ]).finally(() => { LPA.busy = false; LPA.failed = !LPA.loop; draw(); });
 }
 const lpaNeed = () => perfView?.needed || 15;
 const lpaMeasured = () => (typeof perfView?.measured === "number" ? perfView.measured : null);
@@ -35,7 +36,7 @@ function lpaTests() {
 /* Each theme's result for Make reels: its measured multiple (studio.learn, all networks), "not tried", or "worn" when its
    headline is worn by Words' rule (cWearData: out on 60 % of the networks within two weeks either side of today). */
 function lpaThemeRes(k, v) {
-  const nets = Math.max(1, PLAN_NETS().length), wornAt = Math.max(2, Math.ceil(nets * 0.6)), now = Date.now();
+  const nets = Math.max(1, netsInUse().length), wornAt = Math.max(2, Math.ceil(nets * 0.6)), now = Date.now();
   const key = cNorm(v?.title || ""), slugs = new Set(key ? overview.reels.filter((r) => !r.house && cNorm(r.hookText) === key).map((r) => r.slug) : []);
   const near = new Set(postsLog.filter((p) => slugs.has(p.slug) && p.network !== "all" && holdsSlot(p) && Math.abs(new Date(p.at).getTime() - now) <= 14 * 864e5).map((p) => p.network));
   if (near.size >= wornAt) return { cls: "worn", text: tr("lpa_a.r.worn"), tip: tr("lpa_a.r.worntip", { k: wornAt }), rank: -1 };
@@ -87,10 +88,10 @@ function lpaPresetHtml() {
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-lpapreclear]")) { window.makerPreset = null; renderHome(true); } });
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-lpafold]")) lsSet("lc.lpa.fold", "1"); });
-/* The strip. Null until the first numbers are in (the Footage runway line stands in until then). */
+/* The strip. Its room is kept while the first numbers are read; nothing when they cannot be. */
 function lpaStripHtml() {
   lpaLoad();
-  if (!LPA.loop || !overviewLoaded || !postsLoaded) return "";
+  if (!LPA.loop || !overviewLoaded || !postsLoaded) return LPA.failed && !LPA.loop ? "" : `<div class="skel hm-loopwait" role="status" aria-label="${esc(tr("lpa_a.title"))}"></div>`;
   const L = lang === "ja" ? "ja-JP" : "en-GB", num = (n) => Math.round(n || 0).toLocaleString(L);
   const dr = LPA.loop.drafts || {}, ln = LPA.loop.learn || {}, plan = autoView?.settings?.plan;
   const m = lpaMeasured(), need = lpaNeed(), x = lpaExplore();
@@ -599,8 +600,8 @@ function netStrip(r) {
   const st = postState(r.slug);
   const posted = POST_NETS.filter((n) => st[n]?.status === "posted").length;
   const next = POST_NETS.map((n) => st[n] && st[n].status !== "posted" ? { n, ...st[n] } : null).filter(Boolean).sort((a, b) => (a.at || "").localeCompare(b.at || ""))[0];
-  const words = next ? `${NET_NAME[next.n]} ${next.at ? whenText(next.at) : ""}` : posted ? tr("card.postedof", { n: posted, of: POST_NETS.filter((n) => !chanOf(n)?.off).length }) : tr("card.notposted");
-  const tip = POST_NETS.map((n) => `${NET_NAME[n]}: ${st[n] ? tr(st[n].status === "posted" ? "st.posted" : st[n].status === "scheduled" ? "st.scheduled" : "st.reminder") + (st[n].at ? " " + whenText(st[n].at) : "") : tr("st.notyet")}`).join("\n");
+  const words = next ? `${NET_NAME[next.n]} ${next.at ? whenText(next.at) : ""}` : posted ? tr("card.postedof", { n: posted, of: netsInUse().length }) : tr("card.notposted");
+  const tip = POST_NETS.map((n) => `${NET_NAME[n]}: ${st[n] ? postWord(st[n].status) + (st[n].at ? " " + whenText(st[n].at) : "") : tr("st.notyet")}`).join("\n");
   return `<button class="netsum" data-net="${r.slug}" title="${esc(tip)}" aria-label="${esc(tr("card.netlabel") + ": " + words)}">
     ${POST_NETS.some((n) => st[n]) ? `<span class="sq" aria-hidden="true">${POST_NETS.filter((n) => st[n]).map((n) => netLogo(n, "xs").replace('class="logo-ch xs"', `class="logo-ch xs ${st[n].status || ""}"`)).join("")}</span>` : ""}<span class="nwords">${esc(words)}</span></button>`;
 }
@@ -674,7 +675,7 @@ function wordsLine(r) {
    attention" is What needs you's sign-in count (WN.signinCount, BL-146): the two said 2 and 3 for the same networks. */
 function healthStrip() {
   const DAY = 864e5, now = Date.now();
-  const chips = POST_NETS.filter((n) => !chanOf(n)?.off).map((n) => {
+  const chips = netsInUse().map((n) => {
     const c = connections[n === "youtube" ? "youtube" : n];
     const out = postsLog.filter((p) => p.network === n && (p.status === "posted" || p.status === "scheduled" || p.status === "queued") && p.at);
     const next = out.filter((p) => new Date(p.at).getTime() > now).map((p) => p.at).sort()[0];

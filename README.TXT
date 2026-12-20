@@ -30,8 +30,8 @@
 
   [x] Windows 10 or 11, 64-bit           (or a Mac with Apple
                                            silicon, macOS 14+)
-  [x] 8 GB of memory (16 GB is happier)
-  [x] 20 GB of free disk space
+  [x] 6 GB of memory (12 GB is happier)
+  [x] 9 GB of free disk space (26 GB is happier)
   [x] An internet connection for the first setup (about 1.3 GB)
   [x] Google Chrome or Microsoft Edge
   [ ] A floppy drive                     (NOT required. Phew.)

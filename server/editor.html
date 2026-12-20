@@ -303,7 +303,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <span class="grow"></span>
     <button id="probBtn" class="langbtn probbtn" hidden aria-haspopup="dialog"></button>
     <div class="newswrap"><button id="newsBtn" class="langbtn" aria-haspopup="dialog" aria-expanded="false" title="What is happening with your posts"><svg class="i sm"><use href="#i-bell"/></svg><span id="newsNext">…</span><b id="newsDot" class="ndot" hidden></b></button>
-      <div id="newsPanel" class="newspanel" role="dialog" aria-label="Posts" hidden></div></div>
+</div>
     <button id="syncBtn" class="langbtn" title="Refresh: reels, posts and YouTube" aria-label="Refresh"><svg class="i sm"><use href="#i-refresh"/></svg><span id="syncInfo">…</span></button>
     <button id="themeBtn" class="langbtn themebtn" type="button" title="Colours" aria-label="Colours"><svg class="i sm"><use href="#i-moon"/></svg></button>
     <button id="sysBtn" class="langbtn" title="Can this computer run the studio?" aria-label="System check"><span class="sysdot" id="sysDot"></span><span data-t="sys.short">System</span></button>
@@ -317,6 +317,8 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <button id="reject" class="edit-only" title="Reject with a note, then go to the next reel" data-kind="drop"><svg class="i"><use href="#i-x"/></svg>Reject</button>
     <button id="approve" class="primary edit-only" title="Copy every network's files to Drive ready/, then go to the next reel" data-kind="do"><svg class="i"><use href="#i-check"/></svg>Approve</button>
   </header>
+  <!-- Outside the header, like the More menu: the header cuts off what sticks out of it (20 Dec 2026: the bell opened nothing you could see). -->
+  <div id="newsPanel" class="newspanel" role="dialog" aria-label="Posts" hidden></div>
   <div id="moreMenu" class="newspanel moremenu" role="menu" aria-label="More" hidden></div>
   <div class="probstrip" id="probStrip" role="status" hidden></div>
 
@@ -473,6 +475,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 
 <script>
 <!--ui:js/00-core.js-->
+<!--ui:js/00-counts.js-->
 <!--ui:js/01-i18n.js-->
 <!--ui:js/02-nav-tools.js-->
 <!--ui:js/03-loop-reels.js-->
@@ -509,4 +512,5 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:js/32-honest.js-->
 <!--ui:js/33-truth.js-->
 <!--ui:js/34-recipe.js-->
+<!--ui:js/35-backup.js-->
 </script>

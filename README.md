@@ -73,15 +73,19 @@ If anything goes wrong, double-click Start Lazycow again. It carries on where it
 
 *Our own studio, making reels for Tsumagoi Work&Camp in Gunma (everyone on camera agreed). [Watch the 40-second demo](docs/media/lazycow-demo.mp4).*
 
-Next: the [user guide](docs/user-guide.md), page by page, and the [filming guide](docs/filming-guide.md).
+No videos at hand? Press **Try it with a sample cafe** on Today: it makes a reel from ten ready clips.
+
+Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then the [user guide](docs/user-guide.md), page by page, and the [filming guide](docs/filming-guide.md).
 
 ## What it posts for you
 
-| It posts these, after you approve | You post these (the file and the words are ready) |
+| Network | Who posts it, after you approve |
 |:--|:--|
-| YouTube Shorts, Facebook Page, Instagram Stories, Bluesky | X, TikTok, LinkedIn, Pinterest, Google Maps, LINE |
+| YouTube Shorts, Facebook Page, Instagram Stories, Bluesky | The studio |
+| TikTok, LinkedIn, Pinterest, Google Maps, LINE | You: the file and the words are ready. Your own Chrome can fill in the form instead. That is off until you turn it on, because those sites' terms forbid scripts. |
+| X | You |
 
-At most five posts a week on each network. Leave the computer on at posting times. Why some are yours to post: [how each network is posted](docs/network-rules.md).
+At most one post a day on each network, and five a week. Leave the computer on at posting times. Why some are yours to post: [how each network is posted](docs/network-rules.md).
 
 ## What it costs
 
@@ -141,20 +145,6 @@ Lazycow Studio is made by **Kenji Sakuramoto ([kensaurus](https://kensaur.us))**
 - **Forking it?** Keep `LICENSE` and [`NOTICE`](NOTICE), give your fork its own name and icon, and please keep "Based on Lazycow Studio by kensaurus" in your About screen.
 - **Helping?** Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [Code of Conduct](.github/CODE_OF_CONDUCT.md). Security problems: [SECURITY.md](.github/SECURITY.md).
 - **Writing about it?** Use "Cite this repository" on GitHub ([CITATION.cff](CITATION.cff)).
-
-## More apps from the same maker
-
-<!-- apps:start (generated from kensaur.us/apps.json: node scripts/gen-readme-apps.mjs) -->
-| | |
-| --- | --- |
-| <img src="https://tsumagoi.kensaur.us/apple-touch-icon.png" width="20" height="20" alt="Tsumagoi Work&Camp icon"> **[Tsumagoi Work&Camp](https://tsumagoi.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A 24-hour mountain lounge, run by us | <img src="https://kensaur.us/mushi-mushi/docs/apple-touch-icon.png" width="20" height="20" alt="Mushi Mushi icon"> **[Mushi Mushi](https://kensaur.us/mushi-mushi/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: The bug button for apps built with AI |
-| <img src="https://solo-boss.kensaur.us/apple-touch-icon.png" width="20" height="20" alt="Solo Boss icon"> **[Solo Boss](https://solo-boss.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Bookkeeping through to tax filing, for one-person companies | <img src="https://kensaurus.github.io/skills/logo.png" width="20" height="20" alt="kenji skills icon"> **[kenji skills](https://github.com/kensaurus/skills?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Step-by-step playbooks that keep AI coding assistants on track |
-| <img src="https://kensaur.us/tsumagoi-plan/cabbage-icon.svg" width="20" height="20" alt="Ranch Plan icon"> **[Ranch Plan](https://kensaur.us/tsumagoi-plan/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: The business plan behind Tsumagoi Work&Camp | <img src="https://kensaur.us/daily-reports/favicon.svg" width="20" height="20" alt="Project Ledger icon"> **[Project Ledger](https://kensaur.us/daily-reports/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A daily work log for a team’s projects |
-| <img src="https://kensaur.us/skin-analysis/apple-touch-icon.png" width="20" height="20" alt="Skin Analysis icon"> **[Skin Analysis](https://kensaur.us/skin-analysis/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Skin scores and care tips from one selfie | <img src="https://kensaur.us/project-flow/favicon.svg" width="20" height="20" alt="ProjectFlow icon"> **[ProjectFlow](https://kensaur.us/project-flow/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Projects, estimates, invoices and delivery in one place |
-| <img src="https://kensaur.us/glot-it/icon-512.png" width="20" height="20" alt="glot.it icon"> **[glot.it](https://kensaur.us/glot-it/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A Thai learning app with an AI tutor | <img src="https://kensaur.us/cheezu/assets/apple-touch-icon.png" width="20" height="20" alt="Cheezu icon"> **[Cheezu](https://kensaur.us/cheezu/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Every guest gets a disposable camera |
-| <img src="https://kensaur.us/yen-yen/apple-icon.png" width="20" height="20" alt="yen-yen icon"> **[yen-yen](https://kensaur.us/yen-yen/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A shared household money book, no bank login | <img src="https://kensaur.us/the-wanting-mind/pwa-512x512.png" width="20" height="20" alt="the wanting mind icon"> **[the wanting mind](https://kensaur.us/the-wanting-mind/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: A book about why we want, free to read online |
-| <img src="https://talk.kensaur.us/pwa-192.png" width="20" height="20" alt="lets-talk icon"> **[lets-talk](https://talk.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: Score a tense text before you send |  |
-<!-- apps:end -->
 
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-4d6b45)](LICENSE)
 [![npm: lazycow](https://img.shields.io/npm/v/lazycow?label=npm%20lazycow&color=4d6b45)](https://www.npmjs.com/package/lazycow)

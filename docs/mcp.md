@@ -19,6 +19,22 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 
 ## What the agent can do
 
+The agent does not see every tool at once: a long list fills its context and makes it choose worse. It sees the everyday
+ones (`studio_status`, `list_reels`, `reel_details`, `make_reels`, `job_status`, `list_posts`, `plan_post`, `publish_reel`,
+`list_accounts`, `perf_summary`, `perf_suggest`, `check_words`) and three that reach the rest:
+
+| Tool | What it does | Changes anything? |
+| --- | --- | --- |
+| `find_tools` | Finds the studio's other tools by a few words ("move a booking"), with their arguments | no |
+| `use_read_tool` | Runs one of them that only reads and costs nothing (the research tools spend search credits, so they run with the next one) | no |
+| `use_write_tool` | Runs one of them that makes, changes, posts, stops or pays for something | as that tool |
+
+They are two runners so that a client set to always allow reading does not also allow writing: each refuses the other's
+tools. To list every tool instead, set `LAZYCOW_MCP_TOOLS=all` (in the client's `env` or the studio's `.env`; in Claude
+Desktop the extension's **List every tool** switch). Either way a tool still answers when a script calls it by its own name.
+
+Every tool:
+
 | Tool | What it does | Changes anything? |
 | --- | --- | --- |
 | `studio_status` | Is the studio up, which project, can this computer render, what is rendering | no |
@@ -44,8 +60,9 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 | `list_accounts` | Networks on or off, account names, which ones are connected. Never passwords, tokens or keys | no |
 | `check_connections` | Before posting: each sign-in still works, carries every permission the studio uses, Chrome is linked, and the latest failed post per network, each with its fix. Read-only | no |
 | `publish_reel` | Post an **approved** reel now, or schedule it | yes, **posts to the internet** |
-| `schedule_reel` | Schedule an **approved** reel on X, TikTok or Google Maps through the browser helper ([helper.md](helper.md)) | yes, **schedules on the internet** |
-| `list_projects` / `switch_project` | See projects, open another one (the studio restarts on it). A switch is refused while a job runs, and always in a studio pinned with `STUDIO_PROJECT` | switch: yes |
+| `schedule_reel` | Schedule an **approved** reel on TikTok or Google Maps through the browser helper ([helper.md](helper.md)) | yes, **schedules on the internet** |
+| `list_projects` / `switch_project` | See projects, open another one (the studio restarts on it). The id `sample` makes and opens the sample cafe, to try the studio without footage of your own. A switch is refused while a job runs, and always in a studio pinned with `STUDIO_PROJECT` | switch: yes |
+| `back_up` | The project's backups: the last one, where they are, whether that is another disk; `now: true` makes one | yes with `now`, on this computer |
 | `read_log` | Finished jobs, AI spend, how reels were made, YouTube uploads (today's count against the 100-a-day upload allowance) | no |
 | `research_ideas` | Recent web pages and news on a topic, hashtags, keywords, 3-5 post angles with sources | no (reads the web, uses Firecrawl credits) |
 | `research_site_check` | The brand website's prices, altitude, inclusions and booking link against the approved copy's facts | no (reads the web) |
@@ -120,7 +137,7 @@ Switching a reel to a better cut approves it, and approving stays a person's pre
 
 | Tool | How |
 |:--|:--|
-| Claude Desktop | Download [lazycow.mcpb](https://github.com/kensaurus/lazycow-studio/releases/latest/download/lazycow.mcpb) from the latest release and open it. Claude Desktop installs it as an extension. Its three settings are optional: **Studio port**, **Studio API token** and **Studio folder**. Leave them empty when the double-click setup installed the studio; otherwise pick the studio folder, and the extension reads the port and token from its `.env`. |
+| Claude Desktop | Download [lazycow.mcpb](https://github.com/kensaurus/lazycow-studio/releases/latest/download/lazycow.mcpb) from the latest release and open it. Claude Desktop installs it as an extension. Its settings are optional: **Studio port**, **Studio API token**, **Studio folder** and **List every tool**. Leave them empty when the double-click setup installed the studio; otherwise pick the studio folder, and the extension reads the port and token from its `.env`. |
 | Cursor | [Add lazycow to Cursor](https://cursor.com/install-mcp?name=lazycow&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImxhenljb3ciLCJtY3AiXX0%3D) |
 | VS Code | [Install lazycow in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522lazycow%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522lazycow%2522%252C%2522mcp%2522%255D%257D) |
 | Claude Code | `claude mcp add lazycow -- npx -y lazycow mcp` (below) |
@@ -219,6 +236,6 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 62 tools, each called once against a fake studio, through `server/mcp.mjs` and
-  through the npm package (`npx lazycow mcp`); and every route the tools call is in `docs/openapi.yaml`.
+- `test/mcp-every-tool.test.mjs`: all 63 tools, each called once against a fake studio, through `server/mcp.mjs` and
+  through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).

@@ -73,7 +73,7 @@ document.addEventListener("click", (e) => {
     brand-new project said "1 post could not be booked" about another project's reel. */
 const planRefused = () => (autoView?.runs?.plan?.refused || []).filter((x) => (overview.reels || []).some((r) => r.slug === x.slug));
 /** Bookings still ahead on one network (not test hours' own question: every post there waits or is sent the same). */
-const stillAhead = (net) => (postsLog || []).filter((p) => p.network === net && ["scheduled", "queued", "planned"].includes(p.status) && p.at && new Date(p.at).getTime() > Date.now()).length;
+const stillAhead = (net) => (postsLog || []).filter((p) => p.network === net && stillToGo(p)).length;
 /** The studio pauses a network that reaches almost no one, but what was booked before stays booked: say so on the same
     line, with Stop bookings for that network alone. Nothing is stopped until the person confirms there. */
 function stillBooked(item) {

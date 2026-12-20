@@ -73,15 +73,19 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
 
 *群馬の嬬恋牧場Work&Campのリールを作っている、私たちのスタジオです（映っている人は全員了承済み）。[40秒のデモ動画](docs/media/lazycow-demo.mp4)*
 
-次は、[くわしい使い方](docs/reference.ja.md)と[撮影ガイド](docs/filming-guide.ja.md)へ。
+手元に動画がないときは、**今日**の**サンプルのカフェで試す**を押すと、用意済みの10本のクリップからリールが1本できます。
+
+次は、[はじめての1本](docs/first-reel.ja.md)（作業は10分ほど）へ。そのあと、[くわしい使い方](docs/reference.ja.md)と[撮影ガイド](docs/filming-guide.ja.md)をどうぞ。
 
 ## 投稿できるSNS
 
-| 承認のあと、Lazycow が投稿 | あなたが投稿（ファイルと文章は用意します） |
+| SNS | 承認のあと、誰が投稿するか |
 |:--|:--|
-| YouTube ショート、Facebook ページ、Instagram ストーリーズ、Bluesky | X、TikTok、LinkedIn、Pinterest、Google マップ、LINE |
+| YouTube ショート、Facebook ページ、Instagram ストーリーズ、Bluesky | スタジオ |
+| TikTok、LinkedIn、Pinterest、Google マップ、LINE | あなた（ファイルと文章は用意します）。あなたの Chrome に入力させることもできます。各サイトの規約がスクリプトを禁じているため、はじめはオフです。 |
+| X | あなた |
 
-各SNSへの投稿は週5本までです。投稿の時間には、パソコンをつけておいてください。理由と規約: [How each network is posted](docs/network-rules.md)（英語）。
+各SNSへの投稿は1日1本、週5本までです。投稿の時間には、パソコンをつけておいてください。理由と規約: [How each network is posted](docs/network-rules.md)（英語）。
 
 ## 費用
 
@@ -117,16 +121,3 @@ claude mcp add lazycow -- npx -y lazycow mcp
 
 Lazycow Studio は **[kensaurus](https://kensaur.us)** が作っています。使うだけなら、何もしなくて大丈夫です。https://kensaur.us へのリンクをいただけると、とてもうれしいです。
 
-## 同じ作者のほかのアプリ
-
-<!-- apps:start (generated from kensaur.us/apps.json: node scripts/gen-readme-apps.mjs) -->
-| | |
-| --- | --- |
-| <img src="https://tsumagoi.kensaur.us/apple-touch-icon.png" width="20" height="20" alt="嬬恋牧場Work&Camp icon"> **[嬬恋牧場Work&Camp](https://tsumagoi.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 自分たちで運営する、山の24時間ラウンジ | <img src="https://kensaur.us/mushi-mushi/docs/apple-touch-icon.png" width="20" height="20" alt="Mushi Mushi icon"> **[Mushi Mushi](https://kensaur.us/mushi-mushi/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: AIで作ったアプリが壊れた理由を説明し、直し方をエディタに渡す |
-| <img src="https://solo-boss.kensaur.us/apple-touch-icon.png" width="20" height="20" alt="一人社長 icon"> **[一人社長](https://solo-boss.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 一人会社の帳簿づけから、決算・申告まで | <img src="https://kensaurus.github.io/skills/logo.png" width="20" height="20" alt="kenji skills icon"> **[kenji skills](https://github.com/kensaurus/skills?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: AIのコーディング助手を、最後まで正しく動かす手順書集 |
-| <img src="https://kensaur.us/tsumagoi-plan/cabbage-icon.svg" width="20" height="20" alt="牧場計画 icon"> **[牧場計画](https://kensaur.us/tsumagoi-plan/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 嬬恋牧場Work&Campの事業計画書 | <img src="https://kensaur.us/daily-reports/favicon.svg" width="20" height="20" alt="日報台帳 icon"> **[日報台帳](https://kensaur.us/daily-reports/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: チームの日々の作業を記録する日報アプリ |
-| <img src="https://kensaur.us/skin-analysis/apple-touch-icon.png" width="20" height="20" alt="肌診断 icon"> **[肌診断](https://kensaur.us/skin-analysis/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 自撮り1枚で、肌のスコアとケアのヒント | <img src="https://kensaur.us/project-flow/favicon.svg" width="20" height="20" alt="ProjectFlow icon"> **[ProjectFlow](https://kensaur.us/project-flow/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 案件・見積・請求・納品を、ひとつの画面で |
-| <img src="https://kensaur.us/glot-it/icon-512.png" width="20" height="20" alt="glot.it icon"> **[glot.it](https://kensaur.us/glot-it/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: AIの先生と話せる、タイ語学習アプリ | <img src="https://kensaur.us/cheezu/assets/apple-touch-icon.png" width="20" height="20" alt="Cheezu icon"> **[Cheezu](https://kensaur.us/cheezu/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: ゲスト全員に、使い捨てカメラを |
-| <img src="https://kensaur.us/yen-yen/apple-icon.png" width="20" height="20" alt="yen-yen icon"> **[yen-yen](https://kensaur.us/yen-yen/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 銀行ログイン不要、ふたりでつける家計簿 | <img src="https://kensaur.us/the-wanting-mind/pwa-512x512.png" width="20" height="20" alt="渇望する心 icon"> **[渇望する心](https://kensaur.us/the-wanting-mind/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 人はなぜ欲しがるのか。無料で読める本 |
-| <img src="https://talk.kensaur.us/pwa-192.png" width="20" height="20" alt="lets-talk icon"> **[lets-talk](https://talk.kensaur.us/?utm_source=lazycow-studio&utm_medium=referral&utm_campaign=kensaurus-family)**: 気まずい一文を送る前に採点 |  |
-<!-- apps:end -->
