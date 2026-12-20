@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.44.0",
+  "version": "0.45.0",
   "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
@@ -84,7 +84,7 @@
     },
     {
       "name": "find_tools",
-      "description": "The studio has more tools than the ones listed: research on the web, AI steps and their prices, better cuts of a reel (versions), photo posts and Stories, product videos, moving or stopping bookings, comments, posting times, website, projects, the log. Say what you want to do in a few English words (\"move booking\", \"photo posts\") and get the best matches with their arguments and which runner to use. Without a query: every tool, one line each."
+      "description": "The studio has more tools than the ones listed: research on the web, AI steps and their prices, better cuts of a reel (versions), trip films, photo posts and Stories, product videos, moving or stopping bookings, comments, posting times, website, projects, the log. Say what you want to do in a few words, in English or Japanese (\"move booking\", \"予約をずらしたい\"), or give a tool's exact name; the answer has the best match with its arguments, and the names of others that may fit. Then run it with use_read_tool or use_write_tool, as it says. Without a query: the name of every tool."
     },
     {
       "name": "use_read_tool",

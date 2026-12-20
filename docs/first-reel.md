@@ -61,4 +61,6 @@ Nothing has been posted. Approving only says that the reel may go out.
   [a new issue](https://github.com/kensaurus/lazycow-studio/issues). It holds your studio version, your computer's size
   and the steps that are done. It holds no names, files or accounts.
 
+A new version, or a fresh start: [update, repair, remove](reference.md#update-repair-remove).
+
 Next: the [user guide](user-guide.md), page by page.

@@ -9,7 +9,7 @@ const isBooked = (p, now = Date.now()) => stillToGo(p, now) && p.status !== "pla
 /* Out: posted, or booked on a site whose time has passed (until a check says otherwise). */
 const wentOut = (p, now = Date.now()) => p.status === "posted" || (p.status === "scheduled" && !!p.at && Date.parse(p.at) <= now);
 /* Waits for a person's yes or no. */
-const waitsForReview = (r, { busy, shelved } = {}) => !!r.rendered && r.status === "rendered" && !r.house && !busy && !r.wordsPending && !shelved;
+const waitsForReview = (r, { busy, shelved } = {}) => !!r.rendered && r.status === "rendered" && !r.house && !busy && !r.wordsPending && !r.picturesPending && !shelved;
 /* Approved, with nowhere to go yet. */
 const readyToPost = (r) => !r.house && r.status === "approved" && reelState(r) === "topost";
 /* The networks this project uses: Accounts' "Ready" and "Needs one step" together, and the number on Settings. */

@@ -99,8 +99,9 @@ def _record() -> dict:
         return {}
 
 
-def fixed_at(slug: str) -> str | None:
-    r = _record().get(slug) or {}
+def fixed_at(slug: str, record: dict | None = None) -> str | None:
+    """record: _record(), read once by a caller that asks about every reel."""
+    r = (_record() if record is None else record).get(slug) or {}
     return r.get("at") if r.get("noticeable") else None
 
 

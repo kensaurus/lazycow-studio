@@ -474,3 +474,20 @@ def test_two_reels_of_the_same_kind_share_their_premise_and_three_in_a_row_are_d
     assert novelty.same_as_recent(new, led)["too"] is True and novelty.same_as_recent(new, led)["run"] is True
     other = {**new, "textMode": "single"}
     assert not novelty.same_as_recent(other, led).get("run")
+
+
+def test_caption_overlap_skips_only_what_cannot_win():
+    # The short cuts (heaviest first, the length bound) must never change the answer.
+    import random
+
+    from studio import novelty
+
+    rng = random.Random(4)
+    words = ["朝の山", "焚き火", "夜の森", "静かな湖", "coffee", "deck", "星空の下", "薪を割る音"]
+    led = novelty.Ledger([], [])
+    led.captions = sorted(((f"r{i}", rng.random(), novelty.grams("".join(rng.choices(words, k=rng.randint(0, 9))))) for i in range(120)), key=lambda c: -c[1])
+    for i in range(0, 120, 7):
+        text = "".join(rng.choices(words, k=rng.randint(0, 9)))
+        g = novelty.grams(text)
+        full = max((novelty.jaccard(g, o) * min(1.0, w * 2) for s, w, o in led.captions if s != f"r{i}"), default=0.0)
+        assert led.caption_overlap(text, without=f"r{i}") == pytest.approx(full)

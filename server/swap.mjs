@@ -46,7 +46,7 @@ export function classify(p, reel, { needsReview, busy, now = Date.now(), fails =
   if (!changed || !(changed > stampMs(p.created) + 60e3)) return null;
   if (!REPLACEABLE.includes(p.network)) return "elsewhere";
   if (needsReview) return "review";
-  if (reel.wordsPending || busy) return "rendering";
+  if (reel.wordsPending || reel.picturesPending || busy) return "rendering";
   if (at < now + SOON_MS) return "soon";
   if ((fails[p.id]?.n || 0) >= MAX_TRIES) return "failed";
   return "ready";

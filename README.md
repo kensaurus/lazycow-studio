@@ -61,7 +61,7 @@ You can skip this. The setup runs the same check first.
    - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
 4. The setup asks where your videos are, then downloads what it needs (about 1.3 GB, 10 to 30 minutes).
 
-If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped.
+If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).
 
 ### 3. Approve your first reel
 

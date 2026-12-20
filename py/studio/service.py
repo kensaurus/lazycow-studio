@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -105,6 +106,31 @@ def _explainer_rows(explainer) -> list[dict]:
     return rows
 
 
+_KEPT: dict[str, tuple[int, int, dict]] = {}
+
+
+def _read_kept(path: Path) -> tuple[float | None, dict]:
+    """(when it changed, its JSON), or (None, {}) when it is not there. Read again only when the file's time or size
+    changed: the overview reads two files a reel, 900 of them, every time a page opens. Never change what it returns."""
+    try:
+        st = path.stat()
+    except OSError:
+        _KEPT.pop(str(path), None)
+        return None, {}
+    hit = _KEPT.get(str(path))
+    if not hit or hit[:2] != (st.st_mtime_ns, st.st_size):
+        hit = _KEPT[str(path)] = (st.st_mtime_ns, st.st_size, json.loads(path.read_text(encoding="utf-8")))
+    return st.st_mtime, hit[2]
+
+
+def pictures_pending(reel: dict, manifest: dict) -> bool:
+    """The plan shows other files than the render does. An explainer has no shots, and an old render may list none."""
+    def names(shots: list[dict], key: str) -> list[str]:
+        return [re.split(r"[\\/]", str(s.get(key) or ""))[-1].lower() for s in shots]
+    plan, made = reel.get("shots"), manifest.get("shots")
+    return bool(plan and made and names(plan, "src") != names(made, "path"))
+
+
 def _overview() -> dict:
     """Every reel the studio knows, newest first, with where it stands in the review flow."""
     from studio.config import DATA
@@ -120,7 +146,7 @@ def _overview() -> dict:
     rows = _library_rows()
     from collections import Counter
 
-    from studio.levels import fixed_at
+    from studio.levels import _record, fixed_at
     from studio.versions import used_at
     from studio.wording import signature
 
@@ -131,6 +157,7 @@ def _overview() -> dict:
     from studio import novelty
 
     led = novelty.ledger()  # one ledger for every card's freshness (how new it is next to the reels seen around it)
+    sound_fixes = _record()
     for reel in reels_all:
         slug = reel["slug"]
         try:
@@ -139,11 +166,10 @@ def _overview() -> dict:
             fresh = None
         folder = DATA / "renders" / f"story-{slug}"
         manifest = folder / "manifest.json"
-        audio_path = folder / "audio.json"
-        audio = json.loads(audio_path.read_text(encoding="utf-8")) if audio_path.exists() else {}
+        _, audio = _read_kept(folder / "audio.json")
         row = status.get(slug) or {}
-        rendered = manifest.exists()
-        man = json.loads(manifest.read_text(encoding="utf-8")) if rendered else {}
+        rendered_at, man = _read_kept(manifest)
+        rendered = rendered_at is not None
         stats = man.get("stats", {})
         faces_used = {s["file"].lower(): s.get("faces") or 0 for s in man.get("shots", [])}
         out.append({
@@ -158,7 +184,7 @@ def _overview() -> dict:
             "type": video_type(reel),
             "fresh": fresh and fresh["score"], "freshParts": fresh and fresh["parts"], "family": fresh and fresh["family"],
             "rendered": rendered,
-            "updated": manifest.stat().st_mtime if rendered else None,
+            "updated": rendered_at,
             "hook": str(folder / "hook.jpg") if (folder / "hook.jpg").exists() else None,
             "end": str(folder / "end.jpg") if (folder / "end.jpg").exists() else None,
             "status": row.get("status") or ("rendered" if rendered else "draft"),
@@ -180,10 +206,12 @@ def _overview() -> dict:
             "sameWords": sigs[signature(reel.get("beats") or [])] - 1,
             "sameHook": hooks[next((b["ja"].replace("\n", "") for b in reel.get("beats") or [] if b.get("kind") == "hook"), "")] - 1,
             "wordsPending": bool(rendered and man.get("beats") and signature(man["beats"]) != signature(reel.get("beats") or [])),
+            # Other pictures in the plan than in the render (a swapped shot that is not rendered yet): not ready to approve.
+            "picturesPending": rendered and pictures_pending(reel, man),
             # When this reel last got new words: a booking made before then holds the old words on its network.
             "wordsAt": (reel.get("words") or {}).get("redrawn"),
             # When its sound was last moved onto the level by a noticeable amount (studio.levels): the same rule.
-            "soundAt": fixed_at(slug),
+            "soundAt": fixed_at(slug, sound_fixes),
             # When a person made another version the reel (studio.versions): bookings made before hold the earlier one.
             "versionAt": used_at(slug),
             # When an explainer's script last changed between renders (studio.explainer.script_changed_at): the same rule.
@@ -940,6 +968,10 @@ def handle(req: dict) -> object:
                     issues.append(f"caption '{b.get(key)}': {p}")
         save(project)
         return {"saved": project["slug"], "problems": issues}
+    if cmd == "storyboard":  # a reel's words beside its pictures, other pictures for a shot, and the swap
+        from studio import storyboard
+
+        return storyboard.handle(req)
     if cmd == "project":
         from studio.reels import get_reel
 

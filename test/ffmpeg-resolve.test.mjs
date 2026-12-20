@@ -65,7 +65,7 @@ test("order: STUDIO_FFMPEG first, then the tools folder, then PATH", () => {
   assert.deepEqual([r.source, r.path, r.usable], ["tools", "/tools/ffmpeg", true]);
   r = resolveTool("ffmpeg", { ...base, env: {}, toolsDir: "/empty" });
   assert.deepEqual([r.source, r.path, r.version, r.usable], ["path", "/usr/bin/ffmpeg", "7.1.1", true]);
-  assert.deepEqual(m.ran, ["/usr/bin/ffmpeg"], "only a PATH ffmpeg is run to read its version");
+  assert.deepEqual(m.ran, ["/env/ffmpeg", "/tools/ffmpeg", "/usr/bin/ffmpeg"], "the one that is used is asked its version, and no other");
   r = resolveTool("ffprobe", { ...base, env: { STUDIO_FFMPEG: "/env/ffmpeg" }, toolsDir: "/empty" });
   assert.equal(r.found, false, "ffprobe has its own STUDIO_FFPROBE; STUDIO_FFMPEG does not choose it");
 });
@@ -132,4 +132,18 @@ test("no fix on the System page names Windows paths on a Mac or Linux", () => {
   }
   const win = judgeSystem({ ...strong, os: "win32", ffmpeg: false, toolsDir: "E:\\studio\\bin" });
   assert.match(win.checks.find((c) => c.id === "ffmpeg").fix, /Start Lazycow.*E:\\studio\\bin/);
+});
+
+test("an old ffmpeg is refused wherever it is: set in STUDIO_FFMPEG or in the tools folder too, each with its own fix", () => {
+  const old = machine({ files: ["/env/ffmpeg", "/tools/ffmpeg"], versions: { "/env/ffmpeg": OUT.ubuntu2204, "/tools/ffmpeg": OUT.ubuntu2204 } });
+  const base = { toolsDir: "/tools", platform: "linux", exists: old.exists, which: old.which, run: old.run };
+  const env = resolveTool("ffmpeg", { ...base, env: { STUDIO_FFMPEG: "/env/ffmpeg" } });
+  assert.deepEqual([env.source, env.version, env.tooOld, env.usable], ["env", "4.4.2", true, false]);
+  assert.match(ffmpegFix("linux", "/tools", env), /set in STUDIO_FFMPEG \(\/env\/ffmpeg, version 4\.4\.2\) is older than 5\.1.*clear it/);
+  const tools = resolveTool("ffmpeg", { ...base, env: {} });
+  assert.deepEqual([tools.source, tools.tooOld, tools.usable], ["tools", true, false]);
+  assert.match(ffmpegFix("linux", "/tools", tools), /in the studio's tools folder .*run the setup again/);
+  // A build of one's own may print no version that can be read: it was chosen on purpose, so it is used.
+  const own = machine({ files: ["/env/ffmpeg"], versions: { "/env/ffmpeg": "ffmpeg version custom" } });
+  assert.equal(resolveTool("ffmpeg", { ...base, env: { STUDIO_FFMPEG: "/env/ffmpeg" }, exists: own.exists, run: own.run }).usable, true);
 });

@@ -45,7 +45,23 @@ def test_order_env_then_tools_then_path():
     assert (r["source"], r["path"]) == ("tools", str(Path("/tools") / "ffmpeg"))
     r = resolve_tool("ffmpeg", env={}, tools="/empty", windows=False, **m)
     assert (r["source"], r["path"], r["version"], r["too_old"]) == ("path", "/usr/bin/ffmpeg", "7.1.1", False)
-    assert ran == ["/usr/bin/ffmpeg"], "only a PATH ffmpeg is run to read its version"
+    assert ran == ["/env/ffmpeg", str(Path("/tools") / "ffmpeg"), "/usr/bin/ffmpeg"], "the one that is used is asked its version, and no other"
+
+
+def test_an_old_ffmpeg_is_refused_wherever_it_is(monkeypatch, tmp_path):
+    mine = tmp_path / "ffmpeg"
+    mine.write_text("")
+    local = str(Path("/tools") / "ffmpeg")
+    m, _ = _machine(files={local}, versions={str(mine): UBUNTU_2204, local: UBUNTU_2204})
+    r = resolve_tool("ffmpeg", env={"STUDIO_FFMPEG": str(mine)}, tools="/tools", windows=False, **m)
+    assert (r["source"], r["version"], r["too_old"]) == ("env", "4.4.2", True)
+    assert resolve_tool("ffmpeg", env={}, tools="/tools", windows=False, **m)["too_old"] is True
+    real = config.resolve_tool
+    monkeypatch.setattr(config, "resolve_tool", lambda name, **kw: real(name, env={"STUDIO_FFMPEG": str(mine)}, run=lambda _p: UBUNTU_2204))
+    config._PATH_CHECKED.clear()
+    with pytest.raises(FfmpegTooOld, match="set in STUDIO_FFMPEG"):
+        config.ffmpeg_bin()
+    config._PATH_CHECKED.clear()
 
 
 def test_tools_folder_uses_exe_only_on_windows():

@@ -162,7 +162,7 @@ _LAVC = [((62, 11), (8, 0)), ((61, 19), (7, 1)), ((61, 3), (7, 0)), ((60, 31), (
 
 
 class FfmpegTooOld(FileNotFoundError):
-    """The only ffmpeg found is one on PATH older than MIN_FFMPEG. A FileNotFoundError, so code that already copes
+    """The ffmpeg the studio would use is older than MIN_FFMPEG. A FileNotFoundError, so code that already copes
     with a missing ffmpeg copes with this one the same way, and says why."""
 
 
@@ -191,7 +191,8 @@ def parse_ffmpeg_version(text: str) -> tuple[int, int, str] | None:
 def resolve_tool(name: str, env: dict | None = None, tools: Path | str | None = None, windows: bool | None = None,
                  exists=None, which=None, run=None, minimum: tuple[int, int] = MIN_FFMPEG) -> dict:
     """Where ffmpeg or ffprobe is. 1. STUDIO_FFMPEG / STUDIO_FFPROBE; 2. the tools folder (STUDIO_TOOLS, else
-    <data>/bin), .exe on Windows; 3. PATH, but only at MIN_FFMPEG or newer (an older one comes back `too_old`).
+    <data>/bin), .exe on Windows; 3. PATH. One older than MIN_FFMPEG comes back `too_old`, wherever it is; an unreadable
+    version counts as old only on PATH (in the first two a person put it there).
     Everything that touches the machine is injectable, so the tests need no ffmpeg."""
     import shutil
     import subprocess
@@ -212,11 +213,12 @@ def resolve_tool(name: str, env: dict | None = None, tools: Path | str | None = 
     exe = f"{name}.exe" if windows else name
     out = {"name": name, "path": None, "source": None, "version": None, "too_old": False, "tools": str(tools)}
     chosen = str(env.get(f"STUDIO_{name.upper()}", "") or "").strip()
-    if chosen:
-        return {**out, "path": chosen, "source": "env"}
     local = str(tools / exe)
-    if exists(local):
-        return {**out, "path": local, "source": "tools"}
+    for path, source in ((chosen, "env"), (local, "tools")):
+        if path and (source == "env" or exists(path)):
+            parsed = parse_ffmpeg_version(run(path))
+            return {**out, "path": path, "source": source, "version": parsed[2] if parsed else None,
+                    "too_old": bool(parsed) and parsed[:2] < tuple(minimum)}
     found = which(exe) or which(name)
     if not found:
         return out
@@ -225,15 +227,14 @@ def resolve_tool(name: str, env: dict | None = None, tools: Path | str | None = 
     return {**out, "path": found, "source": "path", "version": parsed[2] if parsed else None, "too_old": too_old}
 
 
+_WHERE = {"env": "set in STUDIO_{}", "tools": "in the studio's tools folder", "path": "on PATH"}
 _PATH_CHECKED: dict[tuple[str, float], dict] = {}
 
 
 def _tool(name: str) -> Path:
-    # A tools-folder or STUDIO_* hit costs one stat; a PATH hit runs `-version` once per file (cached by mtime).
+    # `-version` runs once per file (cached by path and mtime); after that a call costs one stat.
     first = resolve_tool(name, run=lambda _p: "")
-    if first["source"] != "path":
-        if first["path"]:
-            return Path(first["path"])
+    if not first["path"]:
         return Path(name)  # nothing anywhere: the call fails with "not found", as it always did
     try:
         key = (first["path"], os.stat(first["path"]).st_mtime)
@@ -244,7 +245,7 @@ def _tool(name: str) -> Path:
     r = _PATH_CHECKED[key]
     if r["too_old"]:
         raise FfmpegTooOld(
-            f"The {name} on PATH ({r['path']}, version {r['version'] or 'unknown'}) is older than "
+            f"The {name} {_WHERE[r['source']].format(name.upper())} ({r['path']}, version {r['version'] or 'unknown'}) is older than "
             f"{MIN_FFMPEG[0]}.{MIN_FFMPEG[1]}, which the studio needs (-fps_mode, sidechaincompress), so it is not used. "
             + _tool_fix(r["tools"]))
     return Path(r["path"])

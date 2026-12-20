@@ -19,6 +19,7 @@ test("which bookings still need a swap, and why not yet", () => {
   assert.equal(classify(booking({ network: "line-oa" }), reel, ctx), "elsewhere");
   assert.equal(classify(booking(), reel, { ...ctx, needsReview: true }), "review");
   assert.equal(classify(booking(), { ...reel, wordsPending: true }, ctx), "rendering");
+  assert.equal(classify(booking(), { ...reel, picturesPending: true }, ctx), "rendering");
   assert.equal(classify(booking(), reel, { ...ctx, fails: { 1: { n: MAX_TRIES } } }), "failed");
 });
 

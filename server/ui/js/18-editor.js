@@ -526,7 +526,7 @@ function staleLine(p) {
   if (!staleBooking(p)) return "";
   const r = overview.reels.find((x) => x.slug === p.slug) || {};
   if (p.network === "bluesky") return `<div class="meta okline">${ico("check", "sm")} ${tr(r.status === "approved" ? "rp.bsky" : "rp.bskyhold")}</div>`;
-  if (r.wordsPending || busyJob(r)) return `<div class="meta warnline">${ico("hourglass", "sm")} ${tr("rp.rendering")}</div>`;
+  if (r.wordsPending || r.picturesPending || busyJob(r)) return `<div class="meta warnline">${ico("hourglass", "sm")} ${tr("rp.rendering")}</div>`;
   if (r.status !== "approved") return `<div class="meta warnline">${ico("eye", "sm")} ${tr("rp.review")} <a href="#/review">${tr("act.reviewone")}</a></div>`;
   if (REPLACE_API.includes(p.network)) return `<div class="meta warnline">${ico("refresh", "sm")} ${tr("rp.old")} <button class="linkbtn" data-replace="${p.id}" data-slug="${esc(p.slug)}" data-net="${esc(p.network)}" data-kind="send">${ico("send", "sm")}${tr("rp.go")}</button></div>`;
   return `<div class="meta warnline">${ico("refresh", "sm")} ${tr("rp.chrome", { n: esc(NET_NAME[p.network] || p.network) })}</div>`;

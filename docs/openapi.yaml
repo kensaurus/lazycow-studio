@@ -682,6 +682,7 @@ paths:
               type: object
               properties:
                 themes: { type: array, items: { type: string } }
+                render: { type: boolean, default: true, description: "false: plan only; POST /api/render makes it." }
                 since: { type: [string, "null"], description: Only footage from this date on. }
                 faces: { type: boolean }
                 cut: { type: string, enum: [short, long, walk, take, auto], default: short, description: "auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take, two held shots of about 12 s (20-30 s); long = the 40-60 s explainer for LinkedIn and Facebook; walk = the 25-40 s site walk (five long, calm shots, like a camera time-lapse)." }
@@ -732,6 +733,7 @@ paths:
                 theme: { type: string }
                 faces: { type: boolean }
                 since: { type: [string, "null"] }
+                render: { type: boolean, default: true, description: "false: plan only; POST /api/render makes it." }
       responses:
         "200":
           description: The project made and its render job.
@@ -748,6 +750,86 @@ paths:
                       status: { type: string }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "507": { $ref: "#/components/responses/DiskFull" }
+  /api/storyboard:
+    get:
+      tags: [Editing]
+      operationId: storyboard
+      summary: A reel's words beside its pictures - each shot with its time, what the library sees in it and the lines read over it. Changes nothing.
+      parameters:
+        - { name: slug, in: query, required: true, schema: { $ref: "#/components/schemas/Slug" } }
+      responses:
+        "200":
+          description: >-
+            `{ slug, locked, reviewed, shots: [{ shot, id, path, thumb, file, at, sec, shows, lines: [{ kind, ja, en, sec }], wrong, missing }] }`.
+            locked: the reel is approved, booked or out, so its pictures stay. reviewed: the AI review watched this very render;
+            wrong is then what it saw in a shot whose line does not fit, else null.
+          content:
+            application/json: { schema: { type: object, additionalProperties: true } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/storyboard/others:
+    get:
+      tags: [Editing]
+      operationId: storyboardOthers
+      summary: The clips that would suit one shot's line best, best first. Never one already in the reel, set aside, of another season, or with people the reel does not allow.
+      description: >-
+        The match number orders the list. It does not say whether a picture is right, so a person (or an agent that looks at
+        the pictures) chooses.
+      parameters:
+        - { name: slug, in: query, required: true, schema: { $ref: "#/components/schemas/Slug" } }
+        - { name: shot, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: words, in: query, schema: { type: string, maxLength: 200, description: "What the picture should show. Left out: the line over the shot." } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 12, default: 3 } }
+      responses:
+        "200":
+          description: "`{ slug, shot, for, now, others: [{ id, path, thumb, file, kind, seconds, shows, match, usedIn }] }`; now is how the picture there matches today."
+          content:
+            application/json: { schema: { type: object, additionalProperties: true } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/storyboard/swap:
+    post:
+      tags: [Editing]
+      operationId: storyboardSwap
+      summary: Put another clip in one shot and render the reel again. The words, the lengths and the music stay.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, shot, id]
+              properties:
+                slug: { $ref: "#/components/schemas/Slug" }
+                shot: { type: integer, minimum: 1 }
+                id: { type: integer, description: "A clip GET /api/storyboard/others offers for this shot (with the same words)." }
+                words: { type: string, maxLength: 200 }
+                render: { type: boolean, default: true, description: "false: save the plan only." }
+      responses:
+        "200":
+          description: "`{ slug, shot, from, to, job }`; job is null with render false."
+          content:
+            application/json: { schema: { type: object, additionalProperties: true } }
+        "400": { description: "Not a clip that was offered, a picture that breaks a rule of the reel, or a reel that is approved, booked or out." }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: The reel is being made right now. }
+        "507": { $ref: "#/components/responses/DiskFull" }
+  /api/render:
+    post:
+      tags: [Reels and render queue]
+      operationId: renderReel
+      summary: Render a reel's plan as it is - one made with render false, or changed since.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SlugBody" }
+      responses:
+        "200": { description: The render job. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: The reel is approved, booked or out. }
         "507": { $ref: "#/components/responses/DiskFull" }
   /api/alternate:
     post:
@@ -848,6 +930,7 @@ paths:
         "200": { $ref: "#/components/responses/ReviewOk" }
         "400": { $ref: "#/components/responses/ReviewFailed" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "The AI review found words over the wrong picture and nobody checked them (`wordsChecked`), or a shot has a new picture that is not in the video yet." }
   /api/consent:
     post:
       tags: [Reels and render queue]
