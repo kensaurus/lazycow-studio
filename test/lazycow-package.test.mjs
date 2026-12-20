@@ -241,8 +241,17 @@ test("lazycow update replaces the program's files only, keeps what it replaced, 
     // A file that cannot be put in place (here a folder stands where it goes): everything is as it was.
     put(dir, { "server/a.mjs": "old", "z/in/the/way.txt": "mine" });
     put(next, { "server/a.mjs": "newer", "server/c.mjs": "added", z: "a file" });
-    await assert.rejects(replaceFiles(next, dir, join(dir, "kept2")), /as it was before|could not be put back|EISDIR|EPERM/);
+    await assert.rejects(replaceFiles(next, dir, join(dir, "kept2")), /The studio is as it was before\./);
+    assert.equal(existsSync(join(dir, "kept2")), false, "no half-made copy stays");
     assert.deepEqual([read(dir, "server/a.mjs"), existsSync(join(dir, "server/c.mjs")), read(dir, "z/in/the/way.txt")], ["old", false, "mine"]);
+
+    // One that fails after others were replaced (a file stands where its folder goes): those are put back, the new ones go.
+    const next2 = join(box, "next2");
+    put(dir, { w: "a file of mine" });
+    put(next2, { "server/a.mjs": "newer", "server/c.mjs": "added", "w/x.txt": "new" });
+    await assert.rejects(replaceFiles(next2, dir, join(dir, "kept3")), /The studio is as it was before\./);
+    assert.deepEqual([read(dir, "server/a.mjs"), existsSync(join(dir, "server/c.mjs")), read(dir, "w")], ["old", false, "a file of mine"]);
+    assert.equal(existsSync(join(next2, "server", "a.mjs")), false, "it had been put in place before the failure");
 
     // Cut off half way (the window closed): the folder still says the old version, so the next update does not call it done.
     assert.deepEqual(versionLast(["package.json", "a.txt", "z.txt"]), ["a.txt", "z.txt", "package.json"]);

@@ -214,7 +214,12 @@ export async function replaceFiles(from, dir, kept) {
   // e.path: Node before 20.12 has no parentPath.
   const files = versionLast(readdirSync(from, { recursive: true, withFileTypes: true }).filter((e) => !e.isDirectory()).map((e) => relative(from, join(e.parentPath ?? e.path, e.name))));
   const old = files.filter((f) => existsSync(join(dir, f))), added = [];
-  for (const f of old) { mkdirSync(dirname(join(kept, f)), { recursive: true }); copyFileSync(join(dir, f), join(kept, f)); }
+  try {
+    for (const f of old) { mkdirSync(dirname(join(kept, f)), { recursive: true }); copyFileSync(join(dir, f), join(kept, f)); }
+  } catch (e) {  // nothing is replaced yet; the system's own words differ on Windows, Mac and Linux, so say that here
+    try { rmSync(kept, { recursive: true, force: true }); } catch { /* a spare copy */ }
+    throw new Error(`${e.message}\nThe studio is as it was before.`, { cause: e });
+  }
   try {
     for (const f of files) {
       mkdirSync(dirname(join(dir, f)), { recursive: true });
