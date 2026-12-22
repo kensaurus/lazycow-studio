@@ -291,7 +291,7 @@ def main() -> None:
     elif args.cmd == "tag":
         print(json.dumps(tag_shots(limit=args.limit, like=args.like)))
     elif args.cmd == "luts":
-        print(json.dumps([str(p) for p in write_luts(ROOT / "luts")]))
+        print(json.dumps([str(p) for p in write_luts(ROOT / "shared" / "luts")]))
     elif args.cmd == "lut":
         from studio import lut as luts
 

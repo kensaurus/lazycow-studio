@@ -436,5 +436,8 @@ The cost: sign-ins expire, and a site redesign can break a step. The helper chec
 | `py/studio/` | `py/studio/00_readme.md`: one line per module |
 | `src/` | `src/00_readme.md`: the Remotion compositions |
 | `scripts/` | `scripts/00_readme.md`: setup, packaging, release |
+| `shared/` | Sizes, safe zones, text layouts, channel specs, the fact guard, `.cube` colour looks |
+| `test/`, `py/tests/` | Layout and copy tests (`npm test`), pipeline tests (`pytest`) |
+| `examples/` | A made-up brand (Cafe Kumo) to try the studio with |
 | `packages/lazycow/` | The npm package: installer, MCP server, API client |
 | API | `docs/openapi.yaml` (every route), `docs/ai-api.md`, `docs/perf-api.md`, `docs/research-api.md` |
