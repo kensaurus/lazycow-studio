@@ -3,7 +3,7 @@
     "morning": {
       "title": "Coffee, made slowly",
       "hook": {
-        "en": "Coffee, made slowly.",
+        "en": "Coffee,\nmade slowly.",
         "ja": "コーヒーは、\nゆっくり淹れる。"
       },
       "lines": [

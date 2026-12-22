@@ -27,6 +27,7 @@
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
@@ -44,6 +45,7 @@ import { setStartup, startupState } from "../scripts/autostart.mjs";
 import qrcode from "qrcode-generator";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
 import { extraRoutes } from "./routes/extras.mjs";
+import { projectRoutes } from "./routes/projects.mjs";
 import { sampleMaker } from "./sample.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, supersededHelperRuns } from "./problems.mjs";
@@ -74,7 +76,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "routes/extras.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "routes/extras.mjs", "routes/projects.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -187,6 +189,12 @@ const HOUSE = ["view", "fire", "field", "winter"];
    presets (size, fps, length) in shared/product-presets.json. A video id is pv-<kit name>--<preset>, a slug and a job key. */
 const PRODUCT = join(DATA, "product");
 const PV_PRESETS = JSON.parse(readFileSync(join(ROOT, "shared", "product-presets.json"), "utf8")).presets;
+/* An upload's temporary copy goes before the answer does. A refused one is still being closed (or even opened) when
+   pipeline() rejects, and a file deleted that early comes back. */
+async function dropUpload(out, file) {
+  if (!out.closed) await new Promise((ok) => { out.once("close", ok); out.destroy(); });
+  try { unlinkSync(file); } catch { /* never written */ }
+}
 const PV_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PV_ID = /^pv-([a-z0-9]+(?:-[a-z0-9]+)*)--([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 const pvParse = (id) => { const m = PV_ID.exec(String(id || "")); return m && PV_PRESETS[m[2]] && m[1].length <= 40 ? { name: m[1], preset: m[2] } : null; };
@@ -315,12 +323,19 @@ function uploadVlogs(plan, s) {
 function workspacesView() {
   const w = readWorkspaces();
   const main = w.list.find((x) => x.id === "main") || {};
-  const out = [{ id: "main", main: true, name: main.name || FILE_ENV_BASE.STUDIO_WORKSPACE || "Main", color: main.color || WS_COLORS[0], consentAll: !!main.consentAll,
+  // What each one holds, from its folder: a closed project has no studio to ask.
+  const holds = (data, plans) => {
+    const names = (dir, rx) => { try { return readdirSync(dir).filter((f) => rx.test(f)); } catch { return []; } };
+    const apps = names(join(data, "product"), /^[a-z0-9]/).map((k) => shareJson(join(data, "product", k, "kit.json"))?.app?.name).filter(Boolean);
+    return { apps, reels: plans ? names(plans, /^[a-z0-9-]+\.json$/).length : null };
+  };
+  const mainData = SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data");
+  const out = [{ id: "main", main: true, ...holds(mainData, ""), name: main.name || FILE_ENV_BASE.STUDIO_WORKSPACE || "Main", color: main.color || WS_COLORS[0], consentAll: !!main.consentAll,
     // as the studio was started (a shell export wins over .env, as everywhere): switching back to Main restarts from SHELL_ENV
-    data: SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data"), source: SHELL_ENV.STUDIO_SOURCE || FILE_ENV_BASE.STUDIO_SOURCE || "" }];
+    data: mainData, source: SHELL_ENV.STUDIO_SOURCE || FILE_ENV_BASE.STUDIO_SOURCE || "" }];
   for (const x of w.list) {
     if (x.id === "main") continue;
-    out.push({ id: x.id, name: x.name, color: x.color, consentAll: !!x.consentAll, ...(x.sample ? { sample: true } : {}), data: x.env?.STUDIO_DATA || "", source: x.env?.STUDIO_SOURCE || "", created: x.created || null });
+    out.push({ id: x.id, name: x.name, color: x.color, consentAll: !!x.consentAll, ...(x.sample ? { sample: true } : {}), ...holds(x.env?.STUDIO_DATA || "", x.env?.STUDIO_PROJECTS || ""), tz: x.env?.STUDIO_TZ || "", data: x.env?.STUDIO_DATA || "", source: x.env?.STUDIO_SOURCE || "", created: x.created || null });
   }
   const busyJobs = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
   const pend = pendingSwitch ? { id: pendingSwitch.id, name: out.find((x) => x.id === pendingSwitch.id)?.name || pendingSwitch.id, since: pendingSwitch.since,
@@ -513,7 +528,11 @@ function importProject(bundle, name) {
   const all = Array.isArray(bundle.reels) ? bundle.reels.filter((r) => r && typeof r === "object" && /^[a-z0-9-]{1,80}$/.test(r.slug || "")).slice(0, 2000) : [];
   const reels = all.filter((r) => !strayPath(r));  // a network share or a path outside the footage folder: left out (trust.mjs)
   const nets = Array.isArray(bundle.networks?.on) ? bundle.networks.on.filter((n) => /^[a-z-]+$/.test(n)) : [];
-  const made = createWorkspace({ name: cleanName(name || bundle.name || "Imported") || "Imported", color: bundle.color, tz: bundle.tz, networks: nets });
+  // The project it came from may be on the list too: two of one name cannot be told apart.
+  const wanted = cleanName(name || bundle.name || "Imported") || "Imported", taken = new Set(workspacesView().list.map((x) => x.name));
+  let label = wanted;
+  for (let n = 2; taken.has(label); n++) label = `${wanted.slice(0, 36)} ${n}`;
+  const made = createWorkspace({ name: label, color: bundle.color, tz: bundle.tz, networks: nets });
   const data = made.env.STUDIO_DATA;
   const clean = (o) => JSON.parse(JSON.stringify(o ?? null));
   if (bundle.networks && typeof bundle.networks === "object") writeFileSync(join(data, "networks.json"), JSON.stringify({ on: nets, off: (bundle.networks.off || []).filter((n) => /^[a-z-]+$/.test(n)), accounts: clean(bundle.networks.accounts || {}) }, null, 2));
@@ -703,7 +722,17 @@ const pyRun = (module, action, input, limit, what) => runOnce(module + " " + act
 }));
 /* Product videos (py/studio/product.py): one short Python call per request, the request JSON on stdin and `RESULT {...}`
    on stdout, like research. A kit's download can take minutes (its recordings are re-encoded), so fetch waits longest. */
-const PV_TIMEOUT = { fetch: 15 * 60_000, review: 320_000 };
+const PV_TIMEOUT = { fetch: 15 * 60_000, add: 15 * 60_000, review: 320_000, mushi: 12 * 60_000 };
+/** The kits a product video is being made of now: they are not changed under their render. */
+const pvBusy = () => [...new Set([...jobs.values()].filter((j) => j.kind === "product" && ["queued", "running"].includes(j.status)).map((j) => pvParse(j.slug)?.name).filter(Boolean))];
+/* One change to the product kits at a time: a kit being filled is not edited, replaced or rendered half way. A step that
+   fails lets the next one go on. */
+let pvTail = Promise.resolve();
+function pvTurn(step) {
+  const mine = pvTail.then(step);
+  pvTail = mine.catch(() => {});
+  return mine;
+}
 function pvRun(action, input = {}) {
   const timeoutMs = PV_TIMEOUT[action] || 60_000;
   return PYTHON.result("studio.product", action, input, {
@@ -1601,7 +1630,7 @@ async function autoDrafts(why) {
   made.forEach((m) => startRender(m.slug));
   writeDraftsState(AUTO_DRAFTS_FILE, { ...nextDraftsState(state, { today, made, picked: pickThemes.length, themeCount: themes.length, why, skipped }), held: null });
   if (skipped.length) console.log(`[auto-drafts] skipped ${skipped.map((m) => `${m.theme} (${m.skipped})`).join(", ")}`);
-  if (made.length) writeEvent("note", { text: `${made.length} new draft reel${made.length > 1 ? "s" : ""} from ${why}: ${made.map((m) => m.slug).join(", ")}. Review them in Reels.` });
+  if (made.length) writeEvent("note", { text: `${made.length} new reel${made.length > 1 ? "s" : ""} from ${why}, being made now. Each comes to Make › To review when it is finished.` });
   console.log(`[auto-drafts] ${why}: ${made.map((m) => m.slug).join(", ") || "none"}`);
 }
 function watchView() {
@@ -2525,6 +2554,11 @@ function serveShare(req, res, url) {
   return sendFile(req, res, s.path);
 }
 
+const wsOf = (id) => readWorkspaces().list.find((w) => w.id === id && w.id !== "main") || null;
+const wsEnv = (id) => (id === (ACTIVE_WS?.id || "main") ? ENV : projectEnv(wsOf(id)));
+const projectFiles = projectRoutes({ home: HOME_DIR, result: PYTHON.result, envOf: wsEnv, list: () => workspacesView().list, elsewhere: () => otherStudios, create: createWorkspace, bring: importProject,
+  forget: forgetWorkspace, backup: (id) => backupPy("now", undefined, wsOf(id), wsEnv(id)), body, send, turn: pvTurn, color: () => WS_COLORS[readWorkspaces().list.length % WS_COLORS.length],
+  path: folderArg, busy: (id) => (id === (ACTIVE_WS?.id || "main") ? [...jobs.values()].filter((j) => ["product", "explainer", "build", "remix"].includes(j.kind)) : []) });
 const extras = extraRoutes({ send, body, footMapPy, eyesPy, enginePy, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy });
 const server = createServer(async (req, res) => {
   // No other site may show the studio inside a frame: a see-through frame could line Approve or Post up under a decoy
@@ -2626,6 +2660,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/api/reel") {
       const slug = url.searchParams.get("slug");
+      if (!slug) return send(res, 400, { error: "slug is missing: /api/reel?slug=<the reel>" });
       const m = manifests().find((x) => x.slug === slug);
       if (!m) return send(res, 404, { error: "no such reel" });
       // AI notes from the project (py/studio/ai.py): aiLabel = some note needs the platform's AI label when posted.
@@ -2732,18 +2767,21 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/pickup") {
       const b = await body(req);
       if (b.close === true) return send(res, 200, closePickup());
-      if (!SLUG_RX.test(b.slug || "") || !NET_RX.test(b.network || "")) return send(res, 400, { error: "Pick a reel and a network first." });
+      // network left out: the person has not chosen one yet (a first reel), so the phone gets the best file there is.
+      if (!SLUG_RX.test(b.slug || "") || (b.network && !NET_RX.test(b.network))) return send(res, 400, { error: "Pick a reel first." });
       const no = approvalRefusal(await reviewRows(), b.slug);
       if (no) return send(res, 409, { error: no });
       const slug = b.slug.replace(/^story-/, ""), m = manifests().find((x) => x.slug === slug);
       if (!m) return send(res, 404, { error: "That reel has no files yet: open it and press Prepare files." });
-      const net = b.network, own = net === "youtube" ? "youtube-shorts" : net;
+      const net = b.network || "", own = net === "youtube" ? "youtube-shorts" : net;
       const ch = [own, "instagram", "tiktok", "facebook"].map((n) => m.channels?.find((c) => c.name === n && c.videos?.length)).find(Boolean);
-      if (!ch) return send(res, 404, { error: `This reel has no file for ${net} yet: open it and press Prepare files.` });
-      const file = join(ch.dir, ch.videos[0].file);
+      if (!ch && net) return send(res, 404, { error: `This reel has no file for ${net} yet: open it and press Prepare files.` });
+      // With every network off no network files are cut: the finished vertical reel itself, and its own words.
+      const file = ch ? join(ch.dir, ch.videos[0].file) : m.outputs?.["9x16"] || "";
       if (!allowed(file) || !existsSync(file)) return send(res, 404, { error: "The video file is missing; press Prepare files again." });
       const name = channelsView().channels.find((c) => c.id === own)?.name || net;
-      try { return send(res, 200, openPickup({ file, title: headlineOf(m, own) || slug, text: String(ch.post || "").replace(/utm_source=[a-z-]+/g, `utm_source=${net}`), network: name })); }
+      const words = ch ? String(ch.post || "") : (m.beats || []).filter((x) => x.kind !== "end").map((x) => String(x.ja || "").replace(/\s*\n\s*/g, /[\u3000-\u9fff]/.test(x.ja) ? "" : " ")).join("\n");
+      try { return send(res, 200, openPickup({ file, title: headlineOf(m, own) || slug, text: net ? words.replace(/utm_source=[a-z-]+/g, `utm_source=${net}`) : words, network: name })); }
       catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }
     if (req.method === "GET" && url.pathname === "/api/intake/qr") {
@@ -2905,6 +2943,7 @@ const server = createServer(async (req, res) => {
       } catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
     }
     if (await extras(req, res, url)) return;  // server/routes/extras.mjs
+    if (await projectFiles(req, res, url)) return;  // server/routes/projects.mjs
     if (req.method === "POST" && url.pathname === "/api/channels/set") {
       const b = await body(req);
       if (!NET_RX.test(b.id || "") || !channelsView().channels.some((c) => c.id === b.id)) return send(res, 400, { error: "network id" });
@@ -3171,8 +3210,12 @@ const server = createServer(async (req, res) => {
       const name = url.searchParams.get("name") || "", preset = url.searchParams.get("preset") || "";
       if (!PV_NAME.test(name) || name.length > 40 || !PV_PRESETS[preset]) return send(res, 400, { error: `name and preset (${Object.keys(PV_PRESETS).join(", ")}).` });
       // fps: the render's frame rate when its encoding changes it (Python keeps only one of the encoding's choices).
+      // film: other settings to look at (JSON, as POST /api/product/render takes them); nothing is saved.
       const fps = Number(url.searchParams.get("fps")) || undefined;
-      try { return send(res, 200, await pvRun("plan", { name, preset, ...(fps ? { fps } : {}) })); }
+      let film;
+      try { film = url.searchParams.get("film") ? JSON.parse(url.searchParams.get("film")) : undefined; }
+      catch { return send(res, 400, { error: "film: the settings as JSON.", code: "bad_input" }); }
+      try { return send(res, 200, await pvRun("plan", { name, preset, ...(fps ? { fps } : {}), ...(film ? { film } : {}) })); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
     if (req.method === "POST" && url.pathname === "/api/product/kits") {
@@ -3185,14 +3228,49 @@ const server = createServer(async (req, res) => {
       } else if (typeof b.kitPath === "string" && b.kitPath.trim()) {
         if (b.kitPath.length > 1000) return send(res, 400, { error: "kitPath: a folder on this computer.", code: "bad_input" });
         input.kitPath = b.kitPath.trim();
-      } else return send(res, 400, { error: "kitUrl: the release kit's https:// link (or kitPath: a kit folder on this computer).", code: "bad_input" });
+      } else if (Array.isArray(b.files) && b.files.length) {
+        // Screenshots and screen recordings already on this computer (the page sends their bytes to /api/product/files).
+        if (b.files.length > 24 || b.files.some((f) => typeof f !== "string" || !f.trim() || f.length > 1000)) return send(res, 400, { error: "files: up to 24 paths of pictures or recordings on this computer.", code: "bad_input" });
+        input.files = b.files;
+        for (const k of ["app", "tagline"]) if (typeof b[k] === "string") input[k] = b[k].slice(0, 200);
+      } else return send(res, 400, { error: "kitUrl: the app's App Store or Google Play link, or a release kit's https:// link (or files: screenshots and recordings on this computer, or kitPath: a kit folder).", code: "bad_input" });
       if (b.name !== undefined && b.name !== null && b.name !== "") {
         if (typeof b.name !== "string" || !PV_NAME.test(b.name) || b.name.length > 40) return send(res, 400, { error: "name: lowercase letters, digits and single dashes (at most 40).", code: "bad_input" });
         input.name = b.name;
       }
-      // A kit being rendered is never replaced under its render.
-      input.busy = [...new Set([...jobs.values()].filter((j) => j.kind === "product" && ["queued", "running"].includes(j.status)).map((j) => pvParse(j.slug)?.name).filter(Boolean))];
-      try { return send(res, 200, await pvRun("fetch", input)); }
+      // A kit being rendered is never replaced under its render (looked up when this step's turn comes).
+      try { return send(res, 200, await pvTurn(() => pvRun(input.files ? "add" : "fetch", { ...input, busy: pvBusy() }))); }
+      catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
+    }
+    if (req.method === "POST" && url.pathname === "/api/product/files") {
+      // One dropped screenshot or recording, its bytes as the body, into a new kit (app=) or one there is (name=).
+      const q = url.searchParams, name = q.get("name") || "", MAX = 250 * 1024 * 1024;
+      if (name && (!PV_NAME.test(name) || name.length > 40)) return send(res, 400, { error: "name: a kit's name from GET /api/product.", code: "bad_input" });
+      if (Number(req.headers["content-length"] || 0) > MAX) return send(res, 413, { error: "That file is over 250 MB. Trim the recording first: 30 seconds is plenty.", code: "too_big" });
+      const inbox = join(DATA, "product-inbox"), file = join(inbox, randomBytes(8).toString("hex"));
+      mkdirSync(inbox, { recursive: true });
+      const out = createWriteStream(file);
+      let answer;
+      try {
+        let got = 0;
+        await pipeline(req, async function* (chunks) {
+          for await (const c of chunks) { got += c.length; if (got > MAX) throw Object.assign(new Error("That file is over 250 MB."), { status: 413 }); yield c; }
+        }, out);  // closes the file also when the page goes away half way
+        answer = [200, await pvTurn(() => pvRun("add", { files: [file], labels: [(q.get("file") || "screen").slice(0, 120)], app: (q.get("app") || "").slice(0, 200), ...(name ? { name } : {}), busy: pvBusy() }))];
+      } catch (e) { answer = [e.status || 500, { error: e.message, code: e.code || "error" }]; }
+      await dropUpload(out, file);
+      return send(res, ...answer);
+    }
+    if (req.method === "POST" && url.pathname === "/api/product/kit") {
+      // What the video says and shows: the app's name and line, the button's words, a line per picture, pictures left out.
+      const b = await body(req);
+      if (typeof b.name !== "string" || !PV_NAME.test(b.name) || b.name.length > 40) return send(res, 400, { error: "name: a kit's name from GET /api/product.", code: "bad_input" });
+      const input = { name: b.name };
+      for (const k of ["app", "tagline", "cta"]) if (typeof b[k] === "string") input[k] = b[k].slice(0, 200);
+      if (b.captions && typeof b.captions === "object" && !Array.isArray(b.captions)) input.captions = Object.fromEntries(Object.entries(b.captions).slice(0, 40).map(([k, v]) => [k, String(v ?? "").slice(0, 300)]));
+      if (Array.isArray(b.remove)) input.remove = b.remove.slice(0, 40).map(String);
+      if (b.film !== undefined) input.film = b.film;
+      try { return send(res, 200, await pvTurn(() => pvRun("edit", { ...input, busy: pvBusy() }))); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
     if (req.method === "POST" && url.pathname === "/api/product/render") {
@@ -3204,12 +3282,50 @@ const server = createServer(async (req, res) => {
       try {
         // First: the encoding against the preset and its store (a rule the store requires refuses the render here, each
         // error with its field), and the timeline at its frame rate. Python keeps the encoding for the queued render.
-        const ready = await pvRun("prepare", { name: b.name, preset: b.preset, ...(enc.value ? { encoding: enc.value } : {}) });
-        diskGuard();
         const id = `pv-${b.name}--${b.preset}`;
-        const job = startRender(id, "product");
+        const { ready, job } = await pvTurn(async () => {
+          // film: another take, the length, the look, music, effects and voice (kept with the app, checked by Python).
+          if (b.film) await pvRun("edit", { name: b.name, film: b.film, busy: pvBusy() });
+          const ok = await pvRun("prepare", { name: b.name, preset: b.preset, ...(enc.value ? { encoding: enc.value } : {}) });
+          diskGuard();
+          return { ready: ok, job: startRender(id, "product") };
+        });
         return send(res, 200, { id, job: jobView(job), plan: ready.plan, encoding: { settings: ready.settings, warnings: ready.warnings, sources: ready.sources } });
       } catch (e) { return pvFail(res, e); }
+    }
+    if (req.method === "POST" && url.pathname === "/api/product/voice") {
+      // The person's own voice for one line: the recording's bytes as the body. An empty body removes it.
+      const q = url.searchParams, name = q.get("name") || "", line = (q.get("line") || "").trim(), MAX = 20 * 1024 * 1024;
+      if (!PV_NAME.test(name) || name.length > 40) return send(res, 400, { error: "name: a kit's name from GET /api/product.", code: "bad_input" });
+      if (!line || line.length > 400) return send(res, 400, { error: "line: the words this recording says, as voiceLines in the plan lists them.", code: "bad_input" });
+      const inbox = join(DATA, "product-inbox"), file = join(inbox, randomBytes(8).toString("hex"));
+      mkdirSync(inbox, { recursive: true });
+      const out = createWriteStream(file);
+      let answer;
+      try {
+        let got = 0;
+        await pipeline(req, async function* (chunks) {
+          for await (const c of chunks) { got += c.length; if (got > MAX) throw Object.assign(new Error("That recording is over 20 MB. One line is a few seconds."), { status: 413 }); yield c; }
+        }, out);
+        answer = [200, await pvTurn(() => pvRun("voice", { name, line, ...(got ? { file } : {}) }))];
+      } catch (e) { answer = [e.status || 500, { error: e.message, code: e.code || "error" }]; }
+      await dropUpload(out, file);
+      return send(res, ...answer);
+    }
+    // An app's Mushi project: connect with the code Mushi gives, send a finished video, send by itself or not, forget.
+    if (req.method === "POST" && url.pathname === "/api/product/mushi") {
+      const b = await body(req);
+      if (typeof b.name !== "string" || !PV_NAME.test(b.name) || b.name.length > 40) return send(res, 400, { error: "name: a kit's name from GET /api/product.", code: "bad_input" });
+      if (!["connect", "send", "auto", "forget"].includes(b.do)) return send(res, 400, { error: "do: one of connect, send, auto, forget.", code: "bad_input" });
+      const input = { name: b.name, do: b.do, ...(typeof b.code === "string" ? { code: b.code } : {}), ...(typeof b.auto === "boolean" ? { auto: b.auto } : {}), ...(typeof b.preset === "string" ? { preset: b.preset } : {}), ...(typeof b.version === "string" ? { version: b.version } : {}), ...(typeof b.explainer === "string" ? { explainer: b.explainer } : {}) };
+      try { return send(res, 200, await (b.do === "send" ? pvRun("mushi", input) : pvTurn(() => pvRun("mushi", input)))); }
+      catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
+    }
+    if (req.method === "POST" && url.pathname === "/api/product/version/delete") {
+      const b = await body(req);
+      if (typeof b.name !== "string" || !PV_NAME.test(b.name) || b.name.length > 40 || typeof b.version !== "string") return send(res, 400, { error: "name and version (from the kit's versions).", code: "bad_input" });
+      try { return send(res, 200, await pvTurn(() => pvRun("drop-version", { name: b.name, version: b.version }))); }
+      catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
     if (req.method === "POST" && url.pathname === "/api/product/encoding/check") {
       const b = await body(req);
@@ -3237,6 +3353,17 @@ const server = createServer(async (req, res) => {
         if (!PV_PRESETS[preset]) return send(res, 400, "preset", "text/plain");
         if (url.searchParams.get("download") === "1") res.setHeader("content-disposition", `attachment; filename="${name}-${preset}.mp4"`);
         return sendFile(req, res, join(PRODUCT, name, "renders", `${preset}.mp4`));
+      }
+      if (kind === "version") {
+        const v = url.searchParams.get("version") || "";
+        if (!/^[a-z0-9-]{1,30}~\d{14}$/.test(v)) return send(res, 400, "version", "text/plain");
+        if (url.searchParams.get("download") === "1") res.setHeader("content-disposition", `attachment; filename="${name}-${v.replace("~", "-")}.mp4"`);
+        return sendFile(req, res, join(PRODUCT, name, "versions", `${v}.mp4`));
+      }
+      if (kind === "voice") {
+        const id = url.searchParams.get("file") || "";
+        if (!/^[0-9a-f]{12}$/.test(id)) return send(res, 400, "file", "text/plain");
+        return sendFile(req, res, join(PRODUCT, name, "voice", `own-${id}.wav`));
       }
       // A kit's own files, by the names py/studio/product.py gives them (never a name from the kit).
       const f = url.searchParams.get("file") || "";
@@ -3424,6 +3551,12 @@ const server = createServer(async (req, res) => {
         const n = cleanName(b.name);
         if (!n) return send(res, 400, { error: "A project needs a name.", code: "no_name" });
         x.name = n; if (x.id !== "main") x.env.STUDIO_WORKSPACE = n;
+      }
+      if (b.source !== undefined) {
+        if (x.id === "main") return send(res, 400, { error: "The first project's footage folder is set in .env (STUDIO_SOURCE).", code: "bad_input" });
+        const at = folderArg(b.source);
+        if (!at || !existsSync(at) || !statSync(at).isDirectory()) return send(res, 400, { error: `There is no folder at ${String(b.source).slice(0, 200)}.`, code: "bad_input" });
+        x.env.STUDIO_SOURCE = at;  // used when the project is opened next: the page opens it again
       }
       if (WS_COLORS.includes(b.color)) x.color = b.color;
       // The person's word that everyone in this project's footage agreed to be filmed: no consent reminder on each
@@ -4255,7 +4388,9 @@ const server = createServer(async (req, res) => {
       const made = [];
       let themesIn = (Array.isArray(b.themes) ? b.themes : []).filter((x) => typeof x === "string").slice(0, 40);
       // No themes named: every theme (the MCP tool and docs/openapi.yaml say so). Before 13 Nov an empty list made nothing.
-      if (!themesIn.length) themesIn = Object.keys((await ask({ cmd: "themes" })) || {}).slice(0, 40);
+      const themesHere = Object.keys((await ask({ cmd: "themes" })) || {});
+      const unknown = themesIn.filter((t) => !themesHere.includes(t));  // said in "failed": a mistyped key answered made [] and failed []
+      if (!themesIn.length) themesIn = themesHere.slice(0, 40);
       // Results' "Make a reel like this" (Track B → Track A): the look, layout and recipe it names; Python keeps only known ones.
       const preset = b.preset && typeof b.preset === "object" && !Array.isArray(b.preset)
         ? Object.fromEntries(["look", "style", "recipe", "mode"].filter((k) => typeof b.preset[k] === "string" && /^[a-z0-9 -]{1,40}$/.test(b.preset[k])).map((k) => [k, b.preset[k]])) : null;
@@ -4279,6 +4414,7 @@ const server = createServer(async (req, res) => {
       jobs.set(mk.slug, mk); broadcast("job", mk, true);
       for (const t of themesIn) {
         mk.label = `picking footage for ${t}`; broadcast("job", mk, true);
+        if (unknown.includes(t)) { mk.lines.push(`${t}: no such theme. ${themesHere.length ? `Themes here: ${themesHere.slice(0, 20).join(", ")}` : "This project has none yet"}`); mk.done++; continue; }
         try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take", "auto"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); if (b.render !== false) startRender(m.slug); } }
         catch (e) { console.error(`[autopilot] ${t}: ${e.message || e}`); mk.lines.push(`${t}: ${String(e.message || e).split(/\r?\n/)[0]}`); }
         mk.done++; broadcast("job", mk, true);
@@ -4620,7 +4756,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname.startsWith("/api/")) {
       const payload = await body(req);
       const act = url.pathname.slice(5);
-      if (!["approve", "consent", "reject", "reroll"].includes(act)) return send(res, 404, "unknown action", "text/plain");
+      if (!["approve", "consent", "reject", "reroll"].includes(act)) return send(res, 404, { error: `no such route: POST ${url.pathname} (every route: docs/openapi.yaml)` });
       if (!SLUG_RX.test(payload.slug || "")) return send(res, 400, "bad slug", "text/plain");
       let args = [act, payload.slug];
       if (act === "reject" || act === "reroll") args.push(String(payload.note || "").slice(0, 500));
@@ -4645,7 +4781,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname.startsWith("/api/")) return send(res, 404, { error: `no such route: ${req.method} ${url.pathname} (every route: docs/openapi.yaml)` });
     send(res, 404, "no", "text/plain");
   } catch (err) {
-    if (!res.headersSent) send(res, err.status || 500, { error: String(err.message || err) });
+    if (!res.headersSent) send(res, err.status || 500, { error: String(err.message || err), ...(err.code === "bad_json" ? { code: err.code } : {}) });
   }
 });
 

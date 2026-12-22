@@ -78,6 +78,8 @@ _SUBDIRS: dict[str, tuple[float, int]] = {}
 def _explainer_rows(explainer) -> list[dict]:
     """The script library with what the editor's list sorts and filters by: when each file last changed, how many facts
     it cites, and its topic (the script's own "topic", else the topic most of its cited facts have)."""
+    from studio import mushi_link
+
     rows = explainer.scripts()
     try:
         from studio import facts as fx
@@ -94,6 +96,8 @@ def _explainer_rows(explainer) -> list[dict]:
             continue
         if not isinstance(data, dict):
             continue
+        if state := mushi_link.explainer_state(data, str(row.get("slug") or "")):
+            row["mushi"] = state
         cited = [x for x in (data.get("facts") or []) if isinstance(x, str)]
         for sc in data.get("scenes") or []:
             if isinstance(sc, dict):
@@ -822,7 +826,10 @@ def handle(req: dict) -> object:
             return explainer.add(str(req["path"]))
         if cmd == "explainer_script":
             return {"slug": req.get("slug"), "script": explainer.script_of(str(req.get("slug") or ""))}
-        return {"scripts": _explainer_rows(explainer)}
+        from studio import sound, voice
+
+        tracks = [{"id": t["id"], "title": t.get("title") or t["id"]} for t in sound.library() if t["kind"] == "music" and t.get("license") in ("CC0", "PDM")]
+        return {"scripts": _explainer_rows(explainer), "voices": voice.voices(), "music": tracks}
     if cmd == "explainer_facts":
         # The fact registry scripts cite (studio.facts), read only, for the explainer editor's fact chips and its Facts
         # tab. A studio without the registry (an older one, or a public clone with no facts) says so.

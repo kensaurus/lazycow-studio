@@ -32,7 +32,7 @@
  */
 import { request } from "node:http";
 import { createInterface } from "node:readline";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -77,6 +77,7 @@ const META_VERSION = "io.modelcontextprotocol/protocolVersion";
 
 const INSTRUCTIONS = [
   "Lazycow Studio makes short vertical videos (reels) from the owner's footage on this computer.",
+  "Nothing in it yet (no footage, no themes)? Two ways to a first reel. With no videos at hand: use_write_tool switch_project {\"id\":\"sample\"} opens a sample cafe that makes one reel by itself. With the owner's videos: use_write_tool add_footage_folder {\"path\":\"...\"}, then use_write_tool add_theme_preset {\"preset\":\"cafe\"} (or another starter story), then make_reels with that one theme. Then follow job_status, and give the owner the review link.",
   "Flow: make_reels (or make_reel) renders drafts -> a person reviews and approves them in the studio -> plan_post or publish_reel.",
   "Renders and uploads are background jobs: poll job_status with the slug the tool returns.",
   "Only reels whose review status is \"approved\" can be published; approving is done by a person in the studio, never by an agent.",
@@ -89,23 +90,24 @@ const INSTRUCTIONS = [
   "trip_films and make_trip_films handle long videos for YouTube from a trip's footage: ask before a plan is replaced or a film is built (music costs money); a person uploads them in the studio.",
   "make_product_video turns an app's release kit (screenshots before and after, recordings, changelog, brand) into a store preview or social cut on this computer: it downloads the kit, queues the render and returns a video id for job_status; it uses no AI and posts nothing (ai_review can review the result, priced first).",
   ...(LIST_ALL ? [] : ["Only the everyday tools are listed. Others named here (research, AI steps, versions, trip films, photo posts, product videos, projects, comments, website and more) run through use_read_tool or use_write_tool: call find_tools with a few words first, it gives their names and arguments."]),
-  `The studio must be running (npm run review in the studio folder) at ${BASE}.`,
+  `The studio must be installed (npx lazycow install) and running (Start Lazycow, or npm run review in its folder) at ${BASE}. A person reviews at ${BASE}/#/review.`,
 ].join(" ");
 
 /* ---------- the studio's HTTP API ---------- */
 class ToolError extends Error {}
-const NOT_RUNNING = `Lazycow Studio is not running at ${BASE}. Start it with \`npm run review\` in the studio folder, wait until it prints its address, then try again.`;
+const NOT_RUNNING = `Lazycow Studio is not running at ${BASE}. Installed already? Start it: double-click Start Lazycow, or \`npm run review\` in the studio folder, and try again once it prints its address. Not installed yet? \`npx lazycow doctor\` says whether this computer can run it, and \`npx lazycow install\` sets it up (a download of about 1.3 GB, usually 10 to 30 minutes).`;
+const REVIEW = `${BASE}/#/review`;  // where a person watches a finished reel and approves it
 
 /** One call to the studio. Resolves with parsed JSON (or text); rejects with a plain-English ToolError. */
 function studio(method, path, payload, { timeoutMs = 120_000 } = {}) {
   return new Promise((resolve, reject) => {
-    const data = payload === undefined ? null : Buffer.from(JSON.stringify(payload), "utf8");
+    const raw = Buffer.isBuffer(payload), data = payload === undefined ? null : raw ? payload : Buffer.from(JSON.stringify(payload), "utf8");
     const headers = { accept: "application/json" };
     if (TOKEN) headers.authorization = `Bearer ${TOKEN}`;
     if (method !== "GET") {
       // The studio answers a POST only from its own origin (fromStudio in review.mjs).
       headers.origin = BASE;
-      headers["content-type"] = "application/json";
+      headers["content-type"] = raw ? "application/octet-stream" : "application/json";
       headers["content-length"] = data ? data.length : 0;
     }
     const req = request(`${BASE}${path}`, { method, headers, agent: false }, (res) => {
@@ -211,9 +213,30 @@ const KIT_NAME = "^[a-z0-9]+(-[a-z0-9]+)*$";
 const STORY_FORMATS = ["poll", "quiz", "sequence", "slider", "trio", "countdown", "addyours"];
 /* The genre presets (shared/genre-presets.json, BL-195; inlined for the same reason: test/genre-presets.test.mjs). */
 const GENRE_PRESETS = ["myth", "before", "which", "sound", "take"];
+const STARTER_STORIES = ["cafe", "guesthouse", "campsite", "shop", "restaurant", "day-here", "how-made", "come-visit"];  // shared/starter-stories.json
 /* A product render's encoding (shared/product-presets.json encoding.fields, inlined for the same reason; test/product.test.mjs
    keeps the ranges in step). The studio checks each value again, and the preset's store rules: a rule the store requires
    refuses the render with the field named, one it recommends comes back as a note. */
+const PRODUCT_FILM = {
+  type: "object",
+  description: "How the film looks and sounds (not for the App Store presets). Each app gets its own look, music and effects by itself; name only what to change, the rest stays as it was. The video before is kept, to compare.",
+  properties: {
+    take: { description: "\"next\" for another idea: new type, colours, cuts and music.", anyOf: [{ type: "string", enum: ["next"] }, { type: "integer", minimum: 0, maximum: 9999 }] },
+    length: { type: "string", enum: ["short", "full"], description: "short: about 15 seconds. full: up to 34, with every picture." },
+    music: { type: "string", description: "auto: music made for this film. off: none. Or the id of a track in the studio's audio library." },
+    musicVolume: { type: "number", minimum: 0.1, maximum: 1 },
+    effects: { type: "string", enum: ["full", "soft", "off"], description: "The sounds under cuts and moves." },
+    voice: {
+      type: "object", description: "off, computer (a voice this computer has: free, nothing is sent) or own (the person's recordings, made on the App videos page).",
+      properties: { kind: { type: "string", enum: ["off", "computer", "own"] }, id: { type: "string", maxLength: 300, description: "A voice from the kit's filmChoices.voices; left out, the clearest one for the language." },
+        speed: { type: "number", minimum: 0.6, maximum: 1.6 }, volume: { type: "number", minimum: 0.2, maximum: 1.5 } },
+      additionalProperties: false,
+    },
+    look: { type: "object", description: "Parts of the look held still, by the names in the kit's filmChoices; \"auto\" lets one go.",
+      properties: Object.fromEntries(["type", "words", "pattern", "texture", "opening", "ending", "song"].map((k) => [k, { type: "string", maxLength: 40 }])), additionalProperties: false },
+  },
+  additionalProperties: false,
+};
 const PRODUCT_ENCODING = {
   type: "object",
   description: "Optional encoding for this render; every field is optional and anything left out keeps the preset's store-compliant default (the App Store presets: constrained CBR at 11 Mbps, 30 fps, AAC 256 kbps at 48 kHz). rateControl cbr = one held rate (target = min = max, still screens padded so the rate never drops); vbr = a target with a ceiling and an optional floor (minKbps: a file under it is encoded again as CBR at the floor); crf = a quality (0-51, lower is better) with an optional ceiling.",
@@ -367,6 +390,7 @@ const TOOLS = [
     title: "List themes",
     description: "The themes the studio can make a reel for (each is one story with a number of shot slots; a theme made from a genre preset names its genre), and the genre presets any project can add with add_theme_preset (a common myth, before you come, which one?, just the sound with no music, one take). Use a theme key with make_reels or make_reel.",
     inputSchema: noArgs,
+    outputSchema: shape({ themes: O, presets: { type: "array", items: shape({ id: S }, ["id"]) } }, ["themes", "presets"]),
     annotations: { title: "List themes", ...RO },
     async run() {
       const [themes, p] = await Promise.all([studio("GET", "/api/themes"), studio("GET", "/api/themes/presets")]);
@@ -379,12 +403,12 @@ const TOOLS = [
   },
   {
     name: "add_theme_preset",
-    title: "Add a genre preset as a theme",
-    description: "Save one of the genre presets (list_themes lists them) as this project's own theme, in neutral words true of any small business, editable later in the studio: myth (a common myth about us), before (before you come: three things to know, counted down), which (which one? two pictures side by side), sound (just the sound: no music, the clips' own sound only), take (one take: two long, steady shots). The genre's settings (music off, the one-take cut, the split look, the countdown recipe, a small label) are then used by make_reels and make_reel for that theme. Renders and posts nothing; returns the theme key to pass to make_reels.",
+    title: "Add a starter story or genre preset as a theme",
+    description: "For a first reel, save a ready-made starter story as this project's own theme: cafe, guesthouse, campsite, shop, restaurant, or for any place day-here, how-made, come-visit. Or save one of the genre presets (list_themes lists them) as this project's own theme, in neutral words true of any small business, editable later in the studio: myth (a common myth about us), before (before you come: three things to know, counted down), which (which one? two pictures side by side), sound (just the sound: no music, the clips' own sound only), take (one take: two long, steady shots). The genre's settings (music off, the one-take cut, the split look, the countdown recipe, a small label) are then used by make_reels and make_reel for that theme. Renders and posts nothing; returns the theme key to pass to make_reels.",
     inputSchema: {
       type: "object",
       properties: {
-        preset: { type: "string", enum: GENRE_PRESETS, description: `One of: ${GENRE_PRESETS.join(", ")}.` },
+        preset: { type: "string", enum: [...STARTER_STORIES, ...GENRE_PRESETS], description: `A starter story (${STARTER_STORIES.join(", ")}) or a genre preset (${GENRE_PRESETS.join(", ")}).` },
         key: { type: "string", pattern: "^[a-z][a-z0-9-]{0,23}$", description: "The theme key to save it under. Leave out for the preset's id (with -2, -3 ... when taken)." },
         lang: { type: "string", enum: ["en", "ja"], default: "en", description: "The language the words go in first (ja keeps English as the second language)." },
       },
@@ -393,10 +417,44 @@ const TOOLS = [
     },
     annotations: { title: "Add a genre preset", ...LOCAL_WRITE },
     async run(a) {
+      if (STARTER_STORIES.includes(a.preset)) {
+        // The same words the studio's own story cards save (server/ui/js/21-make.js mkStoryTheme).
+        const [{ stories = [] }, themes] = await Promise.all([studio("GET", "/api/themes/stories"), studio("GET", "/api/themes")]);
+        const t = stories.find((s) => s.id === a.preset)?.theme;
+        if (!t) throw new ToolError(`This studio has no starter story called ${a.preset}. Update it, or pick a genre preset.`);
+        const ja = a.lang === "ja", one = (x) => (ja ? x?.ja : x?.en) || "", other = (x) => (ja ? x?.en || "" : "");
+        let key = a.key || a.preset;
+        for (let n = 2; themes?.[key]; n++) {
+          if (a.key) throw new ToolError(`This project already has a theme called ${a.key}. Leave key out, or pick another.`);
+          key = `${a.preset}-${n}`;
+        }
+        const saved = await studio("POST", "/api/themes", { key, theme: { title: one(t.title), hook: { ja: one(t.hook), en: other(t.hook) }, lines: (t.lines || []).map((l) => ({ ja: one(l), en: other(l) })),
+          shots: ja && t.shotsJa?.length === t.shots.length ? t.shotsJa : t.shots, shotsEn: t.shots, tags: t.tags || [], style: t.style || "column" } });
+        return reply(`Saved the ${a.preset} story as theme ${key}. Make its reel with make_reels themes=["${key}"]; a person can change its words in the studio.`, { ...saved, key });
+      }
       const r = await studio("POST", "/api/themes/presets/apply", { id: a.preset, ...(a.key ? { key: a.key } : {}), lang: a.lang === "ja" ? "ja" : "en" });
       const g = r.genre || {};
       const sets = [g.cut && `the ${g.cut} cut`, g.music === "off" && "no music", g.look && `the ${g.look} look`, g.recipe && `the ${g.recipe} recipe`, g.kicker && "a label"].filter(Boolean);
       return reply(`Saved the ${a.preset} preset as theme ${r.key}${sets.length ? ` (each reel: ${sets.join(", ")})` : ""}. Make its first reel with make_reels themes=["${r.key}"]; a person can change its words in the studio.`, r);
+    },
+  },
+  {
+    name: "add_footage_folder",
+    title: "Add a footage folder",
+    description: "Add a folder on this computer with the owner's own photos and videos. The studio reads what is in it now (follow it with job_status slug footage) and keeps watching it for new files; the files stay where they are and are never changed. Only a folder the owner named.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        path: { type: "string", minLength: 2, maxLength: 1000, description: "The full folder path, like C:\\Users\\me\\Videos\\Shop or /Users/me/Movies/Shop." },
+        label: { type: "string", maxLength: 80, description: "A name for it in the studio. Optional." },
+      },
+      required: ["path"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Add a footage folder", ...LOCAL_WRITE },
+    async run(a) {
+      const r = await studio("POST", "/api/sources/add", { path: a.path, mode: "trusted", ...(a.label ? { label: a.label } : {}) });
+      return reply(`Added ${a.path}. The studio is reading it now: follow it with job_status slug=footage, then make_reels.`, r);
     },
   },
   {
@@ -433,8 +491,13 @@ const TOOLS = [
       const kind = { format: preset.preset ? undefined : a.format || "auto", sound: a.sound || "auto", text: a.text || "auto" };
       const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, render: a.render !== false, ...preset, ...shape, ...kind }, { timeoutMs: 600_000 });
       const made = r.made || [];
-      if (!made.length) return reply("No reels were made: no theme matched, or there was no usable footage in that window. Try list_themes, or an earlier since date.", []);
-      return reply(`${a.render === false ? "Planned" : "Queued"} ${made.length} reel${made.length === 1 ? "" : "s"}${a.render === false ? "" : " to render"}: ${made.map((m) => `${m.slug}${m.premise ? ` (${m.premise})` : ""}`).join(", ")}. ${a.render === false ? "Nothing is rendered yet: look at each with reel_storyboard, then render_reel." : "Check progress with job_status."}`, made);
+      if (!made.length) {
+        const why = (r.failed || []).join(" ");
+        const known = Object.keys((await studio("GET", "/api/themes").catch(() => null)) || {});
+        const missing = (a.themes || []).filter((t) => !known.includes(t));
+        throw new ToolError(`No reels were made. ${why}${missing.length ? ` There is no theme called ${missing.join(", ")}.` : ""} ${known.length ? `Themes here: ${known.join(", ")}. With the right theme, add footage (add_footage_folder) or try an earlier since date.` : "This project has no themes yet: add a starter story with add_theme_preset, or try the sample cafe with switch_project {\"id\":\"sample\"}."}`.replace(/ {2,}/g, " "));
+      }
+      return reply(`${a.render === false ? "Planned" : "Queued"} ${made.length} reel${made.length === 1 ? "" : "s"}${a.render === false ? "" : " to render"}: ${made.map((m) => `${m.slug}${m.premise ? ` (${m.premise})` : ""}`).join(", ")}. ${a.render === false ? "Nothing is rendered yet: look at each with reel_storyboard, then render_reel." : `Check progress with job_status; when it is done, the owner watches and approves it at ${REVIEW}.`}`, made);
     },
   },
   {
@@ -548,29 +611,96 @@ const TOOLS = [
   },
   {
     name: "make_product_video",
-    title: "Make a product video from a release kit",
-    description: "Turn an app's release kit (a JSON manifest with screenshots before and after, short screen recordings, changelog lines, brand colours, font and logo: docs/product-kit.md) into a product video on this computer, and queue it to render. Presets: appstore-iphone (886x1920), appstore-iphone-55 (1080x1920), appstore-ipad (1200x1600): App Store app previews, 15-30 s, 30 fps, H.264, the app full screen with captions (App Review Guideline 2.3.4); play-promo (1920x1080, for the YouTube link Google Play takes); social-9x16 and social-1x1 (drawn devices, a before -> after reveal, an end card). The kit is downloaded first (https only, size-capped, every file checked; nothing in it is run); a kit of the same name and its earlier renders are replaced. Returns the video id: follow it with job_status slug=<id>; when it is done its result holds the file path and a /api/product/file link. Uses no AI and posts nothing; ai_estimate and ai_review take the id to review the result inside the AI limits.",
+    title: "Make an app's intro video",
+    description: "Make an app's intro video on this computer, and queue it to render. Give one of: link, the app's App Store or Google Play page (its name, icon and store pictures are read from it) or its website (a phone-sized visit is filmed); files, screenshots and screen recordings on this computer, with app, the app's name (or with name, to add them to a kit there is); kitUrl, a release kit (a JSON manifest with screenshots before and after, recordings, changelog lines and brand: docs/product-kit.md). Store pictures are finished artwork, so a link alone makes the play-promo and social presets; the appstore ones need a screen recording added. Presets: appstore-iphone (886x1920), appstore-iphone-55 (1080x1920), appstore-ipad (1200x1600): App Store app previews, 15-30 s, 30 fps, H.264, the app full screen with captions (App Review Guideline 2.3.4); play-promo (1920x1080, for the YouTube link Google Play takes); social-9x16 and social-1x1. All but the App Store ones are films with a look, music and effects made for this app; film changes them, and film.take \"next\" makes another idea. With only name, an app that is already here is made again. Downloads are https only, size-capped and checked; nothing in them is run; a kit of the same name is replaced, and its last five videos of each format are kept as earlier versions. Returns the video id: follow it with job_status slug=<id>; when it is done its result holds the file path and a /api/product/file link. Uses no AI and posts nothing; ai_estimate and ai_review take the id to review the result inside the AI limits.",
     inputSchema: {
       type: "object",
       properties: {
+        link: { type: "string", pattern: "^https://", description: "The app's App Store or Google Play page, or its own website." },
+        files: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 24, description: "Full paths of screenshots (PNG, JPEG, WebP) and screen recordings (MP4, MOV, WebM) on this computer." },
+        app: { type: "string", maxLength: 60, description: "With files: the app's name." },
         kitUrl: { type: "string", pattern: "^(https://|file:)", description: "The release kit's manifest: an https:// link (a release kit's signed link) or file:///path/to/kit/manifest.json on this computer." },
         preset: { type: "string", enum: PRODUCT_PRESETS, description: `One of: ${PRODUCT_PRESETS.join(", ")}.` },
         name: { type: "string", pattern: KIT_NAME, description: "A name for the kit, e.g. \"my-app-1-4\" (lowercase, digits, single dashes). Leave out for the app's name and version." },
+        film: PRODUCT_FILM,
         encoding: PRODUCT_ENCODING,
       },
-      required: ["kitUrl", "preset"],
+      required: ["preset"],
       additionalProperties: false,
     },
     annotations: { title: "Make a product video", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     async run(a) {
-      const kit = await studio("POST", "/api/product/kits", { kitUrl: a.kitUrl, ...(a.name ? { name: a.name } : {}) }, { timeoutMs: 16 * 60_000 });
-      const r = await studio("POST", "/api/product/render", { name: kit.name, preset: a.preset, ...(a.encoding ? { encoding: a.encoding } : {}) });
+      const again = !a.link && !a.kitUrl && !a.files && a.name;
+      if (!again && [a.link, a.kitUrl, a.files].filter(Boolean).length !== 1) throw new Error("Give one of link (the app's store page or website), files (screenshots and recordings on this computer) or kitUrl (a release kit); or only name, to make a video of an app that is already here.");
+      if (a.files && !a.app && !a.name) throw new Error("With files, say what the app is called: app.");
+      const kit = again ? await studio("GET", `/api/product/kit?name=${encodeURIComponent(a.name)}`) : await studio("POST", "/api/product/kits", { ...(a.files ? { files: a.files, ...(a.app ? { app: a.app } : {}) } : { kitUrl: a.link || a.kitUrl }), ...(a.name ? { name: a.name } : {}) }, { timeoutMs: 16 * 60_000 });
+      const r = await studio("POST", "/api/product/render", { name: kit.name, preset: a.preset, ...(a.film ? { film: a.film } : {}), ...(a.encoding ? { encoding: a.encoding } : {}) });
       const warn = [...(kit.warnings || []), ...(r.plan?.warnings || []), ...(r.encoding?.warnings || []).map((w) => w.text)];
       const s = r.encoding?.settings;
       const enc = s ? ` Encoding: ${s.rateControl === "crf" ? `CRF ${s.crf}` : `${s.rateControl.toUpperCase()} ${s.videoKbps} kbps`}, ${s.fps} fps, AAC ${s.audioKbps} kbps at ${s.audioRate} Hz, H.264 level ${s.level}.` : "";
       return reply(`Kit ${kit.name} (${kit.app?.name || "app"}${kit.release?.version ? ` ${kit.release.version}` : ""}: ${(kit.screens || []).length} screens, ${(kit.recordings || []).length} recordings) is in. ` +
         `Queued ${r.id}: ${r.plan?.seconds ?? "?"} s, ${r.plan?.scenes ?? "?"} scenes, ${jobLine(r.job)}.${enc} Follow it with job_status slug=${r.id}; its result holds the measured bit rates.${warn.length ? ` Notes: ${warn.join(" ")}` : ""}`,
         { id: r.id, kit: kit.name, preset: a.preset, job: slimJob(r.job), plan: r.plan, encoding: s || null, warnings: warn });
+    },
+  },
+  {
+    name: "app_video_extras",
+    title: "An app's earlier videos and own voice",
+    description: "With only name: the earlier videos kept for an app, and with preset the lines its video says and which have the person's own recording. With line and recording: keep a recording (a sound file on this computer) of that line, used when film.voice is own; recording \"\" removes it. With delete_version: delete one earlier video for good; ask the person first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", pattern: KIT_NAME, description: "The app's kit name." },
+        preset: { type: "string", enum: PRODUCT_PRESETS, description: "Also list this video's lines." },
+        line: { type: "string", minLength: 1, maxLength: 400, description: "The words the recording says, exactly as listed." },
+        recording: { type: "string", description: "Full path of the sound file (20 MB at most), or \"\" to remove the one there is." },
+        delete_version: { type: "string", pattern: "^[a-z0-9-]+~[0-9]+$", description: "The id of an earlier video, as listed." },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    annotations: { title: "An app's earlier videos and own voice", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    async run(a) {
+      if ((a.line === undefined) !== (a.recording === undefined)) throw new ToolError("Give line and recording together.");
+      if (a.delete_version) {
+        const v = await studio("POST", "/api/product/version/delete", { name: a.name, version: a.delete_version });
+        return reply(`Deleted ${a.delete_version} of ${a.name}.`, v);
+      }
+      if (a.line !== undefined) {
+        let bytes = Buffer.alloc(0);
+        if (a.recording) {
+          try { if (statSync(a.recording).size > 20 * 1024 * 1024) throw new ToolError("That recording is over 20 MB. One line is a few seconds."); bytes = readFileSync(a.recording); }
+          catch (e) { throw e instanceof ToolError ? e : new ToolError(`That file cannot be read: ${a.recording}`); }
+          if (!bytes.length) throw new ToolError("That file is empty.");
+        }
+        const v = await studio("POST", `/api/product/voice?name=${encodeURIComponent(a.name)}&line=${encodeURIComponent(a.line)}`, bytes);
+        return reply(a.recording ? `Kept your recording of "${a.line}". It is used when film.voice is own.` : `Removed the recording of "${a.line}".`, v);
+      }
+      const kit = await studio("GET", `/api/product/kit?name=${encodeURIComponent(a.name)}`), earlier = (kit.versions || []).map((v) => ({ id: v.id, preset: v.preset, seconds: v.seconds, made: v.made }));
+      const lines = a.preset ? (await studio("GET", `/api/product/plan?name=${encodeURIComponent(a.name)}&preset=${a.preset}`)).voiceLines || [] : [];
+      return reply([`${earlier.length} earlier videos of ${a.name}${earlier.length ? ":" : "."}`, ...earlier.map((v) => `- ${v.id} (${v.preset}, ${v.seconds} s, ${v.made})`),
+        ...(a.preset ? [lines.length ? "It says:" : "It says nothing: its voice is off.", ...lines.map((l) => `- ${l.line}${l.recorded ? " (your recording)" : ""}`)] : [])].join("\n"), { name: a.name, versions: earlier, lines });
+    },
+  },
+  {
+    name: "send_video_to_mushi",
+    title: "Send an app video to Mushi",
+    description: "Put a finished app video into the app's Mushi project (mushi.kensaur.us, or a Mushi you run), where the team can watch it under App videos. The app must be connected first: a person does that on the page (Make, App videos, Send to Mushi) with the code Mushi shows, because it is a key. Connected apps send every new video by themselves unless that is switched off. Mushi keeps one copy of a file, so sending it again is safe.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", pattern: KIT_NAME, description: "The app's kit name." },
+        preset: { type: "string", enum: PRODUCT_PRESETS, description: "Which finished video." },
+        explainer: { type: "string", pattern: SLUG, description: "Instead of preset: the slug of a rendered explainer that shows this app." },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Send an app video to Mushi", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    async run(a) {
+      if (!a.preset === !a.explainer) throw new Error("Say which video: preset, or explainer.");
+      const r = await studio("POST", "/api/product/mushi", { name: a.name, do: "send", ...(a.preset ? { preset: a.preset } : { explainer: bare(a.explainer) }) }, { timeoutMs: 12 * 60_000 });
+      return reply(`The ${a.preset || "explainer"} video of ${a.name} is in Mushi${r.project ? `, project ${r.project}` : ""}.${r.view ? ` Watch it: ${r.view}` : ""}`, r);
     },
   },
   {
@@ -776,7 +906,8 @@ const TOOLS = [
         const job = await studio("GET", `/api/job?slug=${encodeURIComponent(a.slug)}`);
         if (!job || job.status === "none") return reply(`No job for ${a.slug} since the studio last started. Finished jobs are in read_log.`, { slug: a.slug, status: "none" });
         const done = job.status === "done" && job.result?.file ? ` File: ${job.result.file} (${job.result.width}x${job.result.height}, ${job.result.seconds} s; in the studio: ${job.result.url}).` : "";
-        return reply(`${a.slug}: ${jobLine(job)}.${done}`, job);
+        const see = job.status === "done" && ["build", "remix"].includes(job.kind) ? ` The owner watches and approves it at ${REVIEW}.` : "";
+        return reply(`${a.slug}: ${jobLine(job)}.${done}${see}`, job);
       }
       const [health, o] = await Promise.all([studio("GET", "/api/health"), studio("GET", "/api/overview")]);
       const active = (o.reels || []).filter((r) => ["queued", "running"].includes(r.job?.status)).map((r) => ({ slug: r.slug, ...slimJob(r.job) }));
@@ -966,9 +1097,9 @@ const TOOLS = [
     async run(a) {
       const slug = bare(a.slug);
       const draft = await draftRow(slug);
-      if (!draft) throw new ToolError(`Refused: no review record for ${slug}, so it cannot be confirmed as approved. Only approved reels can be published; check the slug with list_reels.`);
+      if (!draft) throw new ToolError(`Refused: ${slug} has no review yet: it is still rendering, or there is no reel of that name (check with list_reels). A person approves a finished reel at ${REVIEW}; only then can it be published.`);
       if (draft.status !== "approved") {
-        throw new ToolError(`Refused: ${slug} is "${draft.status}", not "approved". Only reels a person has approved in the studio can be published. Ask the owner to review and approve it in the studio first.`);
+        throw new ToolError(`Refused: ${slug} is "${draft.status}", not "approved". Only reels a person has approved in the studio can be published. Ask the owner to review and approve it first: ${REVIEW}`);
       }
       if (a.network === "youtube" || a.network === "youtube-shorts") {
         const job = await studio("POST", "/api/youtube/upload", { slug, at: a.at || undefined, privacy: a.privacy || "private" });
@@ -1011,12 +1142,12 @@ const TOOLS = [
   {
     name: "list_projects",
     title: "List projects",
-    description: "The studio's projects (one per brand or account: its own reels, posts and logins) and which one is open.",
+    description: "The studio's projects (one per brand or account: its own reels, posts and logins), the apps in each, and which one is open.",
     inputSchema: noArgs,
     annotations: { title: "List projects", ...RO },
     async run() {
       const w = await studio("GET", "/api/workspaces");
-      const list = (w.list || []).map((p) => ({ id: p.id, name: p.name, main: !!p.main, open: p.id === w.running, footage: p.source || null }));
+      const list = (w.list || []).map((p) => ({ id: p.id, name: p.name, main: !!p.main, open: p.id === w.running, footage: p.source || null, apps: p.apps || [] }));
       const open = list.find((p) => p.open);
       return reply(`${list.length} project${list.length === 1 ? "" : "s"}; open: ${open ? `${open.name} (${open.id})` : w.running}.`, list);
     },
@@ -1048,6 +1179,52 @@ const TOOLS = [
         } catch { /* restarting */ }
       }
       return reply(`Asked the studio to switch to ${a.id}, but it has not come back within 30 s. Check studio_status; if it stays down, start it again with \`npm run review\`.`);
+    },
+  },
+  {
+    name: "export_project",
+    title: "Save a project as a file",
+    description: "Save a whole project as one file on this computer, to keep or to give to someone: its reel plans, words, networks, profile, and its apps with their videos and explainers. Never footage, sign-ins or keys. Returns the file's path. The newest five are kept. Any project, open or not.",
+    inputSchema: { type: "object", properties: { id: { type: "string", pattern: "^[a-z0-9-]+$", description: "Project id from list_projects." }, videos: { type: "boolean", description: "false leaves the finished videos out, for a small file." } }, required: ["id"], additionalProperties: false },
+    annotations: { title: "Save a project as a file", ...LOCAL_WRITE },
+    async run(a) {
+      const v = await studio("POST", "/api/workspaces/pack", a, { timeoutMs: 20 * 60_000 });
+      return reply(`Saved ${v.file} (${(v.bytes / 1e6).toFixed(1)} MB): ${v.apps} apps, ${v.reels} reel plans and explainers.`, v);
+    },
+  },
+  {
+    name: "import_project",
+    title: "Import a project file",
+    description: "Make a new project from a file that export_project (or Save as a file in the studio) wrote. The projects that are there stay as they are; open the new one with switch_project. Only a file the person chose.",
+    inputSchema: { type: "object", properties: { file: { type: "string", maxLength: 1024, description: "Full path of the .lazycow.zip file on this computer." }, name: { type: "string", maxLength: 40, description: "Another name for it." } }, required: ["file"], additionalProperties: false },
+    annotations: { title: "Import a project file", ...LOCAL_WRITE },
+    async run(a) {
+      const v = await studio("POST", "/api/workspaces/unpack", a, { timeoutMs: 20 * 60_000 });
+      return reply(`Imported ${v.name} (${v.made}): ${v.apps.length} apps, ${v.reels} reel plans and explainers.`, v);
+    },
+  },
+  {
+    name: "merge_projects",
+    title: "Merge a project into another",
+    description: "Copy everything in one project into another: apps with their videos, reel plans, words, explainers and footage folders. Nothing in the other is replaced, what it has already is not added twice, and the first project stays as it is. It is backed up first. Accounts, bookings and finished reels do not move.",
+    inputSchema: { type: "object", properties: { from: { type: "string", pattern: "^[a-z0-9-]+$", description: "The project to copy." }, to: { type: "string", pattern: "^[a-z0-9-]+$", description: "The project it goes into." } }, required: ["from", "to"], additionalProperties: false },
+    annotations: { title: "Merge a project into another", ...LOCAL_WRITE, idempotentHint: true },
+    async run(a) {
+      const v = await studio("POST", "/api/workspaces/merge", a, { timeoutMs: 20 * 60_000 });
+      return reply(`${v.to} now has everything from ${v.from}: added ${v.apps.length} apps, ${v.reels} reel plans, ${v.explainers} explainers, ${v.words} words; ${v.same} were there already.${v.backup?.error ? ` No backup was made first: ${v.backup.error}` : ""}`, v);
+    },
+  },
+  {
+    name: "move_app",
+    title: "Move an app to another project",
+    description: "Move an app (its pictures, videos and the explainers that show it) to another project, or give it a new project of its own; copy: true leaves it here too. Explainers that were posted stay where they are.",
+    inputSchema: { type: "object", properties: { from: { type: "string", pattern: "^[a-z0-9-]+$", description: "The project it is in." }, app: { type: "string", maxLength: 60, description: "The app's name, as list_projects gives it." },
+      to: { type: "string", pattern: "^[a-z0-9-]+$", description: "The project it goes to. Leave it out for a new one." }, name: { type: "string", maxLength: 40, description: "The new project's name." }, copy: { type: "boolean" } }, required: ["from", "app"], additionalProperties: false },
+    annotations: { title: "Move an app to another project", ...LOCAL_WRITE },
+    async run(a) {
+      if (!a.to && !a.name) throw new ToolError("Give to (a project id) or name (for a new project).");
+      const v = await studio("POST", "/api/workspaces/move-app", a, { timeoutMs: 20 * 60_000 });
+      return reply(`${a.app} is ${v.copied ? "also " : ""}in ${v.to} (${v.id}) now.${v.stayed ? ` ${v.stayed} posted explainers stayed in ${v.from}.` : ""}`, v);
     },
   },
   {
@@ -1627,9 +1804,14 @@ const TOOLS = [
     name: "back_up",
     title: "Backups: how they are, or make one now",
     description: "The open project's backups (catalog, reel plans, words and settings in one zip; no footage, videos, keys or sign-ins): when the last one was made, whether it worked, where they are and whether that is another disk. With now: true, make one. The studio makes one a day by itself. Putting one back is a person's job, with the studio closed.",
-    inputSchema: { type: "object", properties: { now: { type: "boolean", description: "Make a backup now; otherwise only report." } }, additionalProperties: false },
+    inputSchema: { type: "object", properties: { now: { type: "boolean", description: "Make a backup now; otherwise only report." }, project: { type: "string", pattern: "^[a-z0-9-]+$", description: "With now: another project to back up (an id from list_projects), instead of the open one." } }, additionalProperties: false },
     annotations: { title: "Backups", ...LOCAL_WRITE },
     async run(a) {
+      if (a.project) {
+        if (a.now !== true) throw new ToolError("The report is on the open project. For another one, give now: true to back it up.");
+        const m = await studio("POST", "/api/workspaces/backup", { id: a.project }, { timeoutMs: 15 * 60_000 });
+        return reply(`Backed up ${a.project}: ${m.name}.`, m);
+      }
       if (a.now === true) {
         const m = await studio("POST", "/api/backup", {}, { timeoutMs: 15 * 60_000 });
         return reply(`Backed up: ${m.file} (${(m.bytes / 1e6).toFixed(1)} MB, ${m.files} files${m.posts != null ? `, ${m.posts} posts in the catalog` : ""}).`, m);
@@ -1664,7 +1846,7 @@ const TOOLS = [
 ];
 /* ---------- the short list, and the way to the rest ---------- */
 const CORE = new Set(["studio_status", "list_reels", "reel_details", "make_reels", "job_status", "list_posts", "plan_post", "publish_reel",
-  "list_accounts", "perf_summary", "perf_suggest", "check_words"]);
+  "list_accounts", "perf_summary", "perf_suggest", "check_words", "list_themes"]);
 /* What people ask for, in words the tools' own texts do not use, and in Japanese (the studio's two languages). Only
    find_tools reads it: these never go into a tool list, so they cost an agent nothing. */
 const ASKED_AS = {
@@ -1673,14 +1855,16 @@ const ASKED_AS = {
   pick_diverse_reels: "choose which next different variety | 選ぶ 選んで 似ていない 重複",
   reel_details: "shots music info one reel | リールの詳細 詳しく 中身",
   list_themes: "genre topic subject | テーマ一覧 テーマ 題材",
-  add_theme_preset: "new theme genre | テーマを追加 新しいテーマ",
+  add_theme_preset: "new theme genre starter story first cafe shop restaurant inn guesthouse campsite | テーマを追加 新しいテーマ",
+  add_footage_folder: "add my videos photos footage folder import load drive directory | 素材を追加 フォルダを追加 動画を追加 写真を追加 動画を取り込 フォルダを読",
   make_reels: "create generate new video automatic | リールを作 動画を作 新しいリール 自動で作 生成",
   make_reel: "create one video | リールを1本 一本だけ作",
   reel_storyboard: "words captions match pictures frames alternatives which line shot other clip before rendering mismatch | 絵コンテ 文字と映像 字幕と映像 場面ごと 別の映像 映像が合",
   swap_shot: "replace exchange picture clip footage shot another different | 映像を差し替 クリップを差し替 別のクリップに 映像を入れ替",
   render_reel: "start build export plan | レンダリングして 書き出 レンダリングを始",
   remix_reel: "audio volume mix music change louder quieter song | 音を直 音量 音だけ 曲を変 音楽を変 bgm",
-  make_product_video: "app store preview play promo demo release screenshots | アプリ紹介 製品動画 商品動画 プロモーション動画",
+  send_video_to_mushi: "mushi console app video share team watch upload send | Mushi 送る 共有 アプリ動画",
+  make_product_video: "app intro video from app store google play link screenshots recording app store preview play promo demo release screenshots | アプリ紹介 製品動画 商品動画 プロモーション動画",
   trip_films: "vlog long video youtube travel episodes | 旅行動画 長い動画 旅の動画 vlog 一覧",
   make_trip_films: "vlog long video youtube travel episodes series create | 旅行動画を作 長い動画を作 旅の動画を作 vlogを作",
   make_photo_posts: "carousel image slideshow story stories poll quiz pictures instagram | 写真 カルーセル ストーリーズ 画像 投票 クイズ",
@@ -1698,7 +1882,11 @@ const ASKED_AS = {
   publish_reel: "upload post now share send | 公開 投稿して アップロード 今すぐ投稿",
   schedule_reel: "tiktok google maps book | tiktok 予約投稿 予約する ティックトック",
   list_projects: "brands workspaces | プロジェクト一覧 ブランド",
-  switch_project: "change brand workspace open another | プロジェクトを切り替 プロジェクトを変 ブランドを変",
+  export_project: "share hand over invite someone give save download copy zip | 招待 共有 書き出し ファイルに保存",
+  import_project: "open shared project file zip restore from someone | 読み込み 取り込み",
+  merge_projects: "combine join two projects together | まとめる 統合 合体",
+  move_app: "convert app into its own project copy transfer | 移動 コピー 専用プロジェクト",
+  switch_project: "change brand workspace open another sample demo try test example cafe first without | サンプル お試し 試し 体験 デモ プロジェクトを切り替 プロジェクトを変 ブランドを変",
   read_log: "errors history failed what happened activity | ログ 履歴 エラー 失敗",
   research_ideas: "trend trending topic inspiration web | アイデア トレンド 流行 ネタ 調べ",
   research_site_check: "prices facts website correct outdated | サイトの内容 料金が合って 事実確認",
@@ -1733,6 +1921,7 @@ const ASKED_AS = {
   website_searches: "seo google keywords queries search console | 検索 キーワード 検索語",
   gbp_performance: "google maps business profile calls directions views | グーグルマップ マップの成績 googleマップ ビジネスプロフィール",
   gbp_applied: "google api access application | googleの申請 api申請",
+  app_video_extras: "own voice recording narrate line earlier old video delete remove version | 自分の声 録音 前の動画 削除",
   back_up: "save export restore copy safe | バックアップ 保存 控え",
   short_link_clicks: "url shortener counts | 短縮url リンクのクリック クリック数",
   mentions: "people talk about us brand bluesky youtube | 話題 誰かが 言及 評判",

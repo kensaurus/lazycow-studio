@@ -31,25 +31,25 @@ function webHtml() {
       ${p.error ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(p.error)}</p>` : `<p class="ws-scores">${Object.entries(p.scores).map(([k, n]) => `<span class="chip ${n < 50 ? "warn" : n >= 90 ? "ok" : ""}">${esc(names[k] || k)} <b>${n}</b></span>`).join("")}</p>
         <p class="meta">${esc(tr("ws_x.nums", { l: p.numbers.lcp || "–", c: p.numbers.cls || "–", t: p.numbers.tbt || "–" }))}</p>
         ${p.fixes.length ? `<ul class="idealist">${p.fixes.map((f) => `<li>${esc(f.title)} <span class="meta">${esc(tr("ws_x.save", { s: (f.ms / 1000).toFixed(1) }))}</span></li>`).join("")}</ul>` : ""}`}</article>`).join("")}
-      <p class="meta">${esc(tr("ws_x.speedwhy"))} <button class="linkbtn" data-wsrun="1">${esc(tr("idea.again"))}</button></p>`;
+      <p class="meta"><button class="linkbtn" data-wsrun="1">${esc(tr("idea.again"))}</button>${why("ws_x.speedwhy")}</p>`;
   } else if (s === "videos") {
     const list = v.videos || [], cur = list[Math.min(site.pick, list.length - 1)];
     body = !list.length ? `<div class="iempty"><p>${esc(tr("ws_x.novideos"))}</p></div>` : `<div class="ws-md">
       <ol class="ws-list" role="listbox" aria-label="${esc(tr("ws_x.videos"))}">${list.map((x, i) => `<li><button role="option" aria-selected="${x === cur}" class="${x === cur ? "on" : ""}" data-wspick="${i}">${esc(x.title)}</button></li>`).join("")}</ol>
       <div class="ws-detail"><p><b>${esc(cur.title)}</b> <a href="${escUrl(cur.url || "")}" target="_blank" rel="noopener">${ico("link", "sm")}</a></p>
-        <p class="meta">${esc(tr("ws_x.howpaste"))}</p>
+        ${why("ws_x.howpaste")}
         <textarea readonly rows="12" class="ws-code" aria-label="${esc(tr("ws_x.snippet"))}">${esc(cur.snippet)}</textarea>
         <div class="row">${wsCopy("video", tr("ws_x.copy"))}</div></div></div>`;
   } else if (s === "llms") {
-    body = `<p class="meta">${esc(tr("ws_x.llmswhy"))}</p>${(v.missing || []).length ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(tr("ws_x.missing", { list: v.missing.join("; ") }))}</p>` : ""}
+    body = `${why("ws_x.llmswhy")}${(v.missing || []).length ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(tr("ws_x.missing", { list: v.missing.join("; ") }))}</p>` : ""}
       <textarea readonly rows="14" class="ws-code" aria-label="llms.txt">${esc(v.text)}</textarea><div class="row">${wsCopy("llms", tr("ws_x.copy"))}</div>`;
   } else {
     const kinds = `<div class="seg" role="radiogroup">${["web", "video"].map((k) => `<button role="radio" aria-checked="${site.kind === k}" class="${site.kind === k ? "on" : ""}" data-wskind="${k}">${esc(tr("ws_x.k." + k))}</button>`).join("")}</div>`;
     body = `${kinds}<p><b>${esc(v.sentence)}</b></p>${v.next ? `<p class="meta">${ico("clapper", "sm")} ${esc(v.next)}</p>` : ""}${(v.rows || []).length ? `<div class="tablewrap"><table class="ly-table"><thead><tr><th>${esc(tr("ws_x.query"))}</th><th>${esc(tr("rc_x.clicks"))}</th><th>${esc(tr("ws_x.shown"))}</th><th>${esc(tr("ws_x.pos"))}</th></tr></thead><tbody>
       ${v.rows.slice(0, 25).map((r) => `<tr><td>${esc(r.query)}</td><td>${r.clicks}</td><td>${r.impressions}</td><td>${r.position}</td></tr>`).join("")}</tbody></table></div>` : ""}
-      <p class="meta">${esc(tr("ws_x.searchwhy"))}</p>`;
+      ${why("ws_x.searchwhy")}`;
   }
-  return `<section class="rtool ion" id="tool-website"><div class="rtool-head">${kTile({ icon: "globe", hue: 160 })}<div><h2>${esc(tr("ws_x.h"))}</h2><p class="meta">${esc(tr("ws_x.hint"))}</p></div></div>
+  return `<section class="rtool ion" id="tool-website"><div class="rtool-head">${kTile({ icon: "globe", hue: 160 })}<div><h2>${esc(tr("ws_x.h"))}</h2>${why("ws_x.hint")}</div></div>
     <div class="seg ws-seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${s === k}" class="${s === k ? "on" : ""}" data-wsseg="${k}">${esc(tr(l))}</button>`).join("")}</div>
     <div class="toolout" aria-live="polite">${body}</div></section>`;
 }
@@ -62,7 +62,7 @@ async function mnLoad(fresh) {
 function mnHtml() {
   if (site.mn === null && !site.mnBusy) setTimeout(() => mnLoad(false), 0);
   const v = site.mn, busy = site.mnBusy || v === null;
-  const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 330 })}<div><h2>${esc(tr("ws_x.mn.h"))}</h2><p class="meta">${esc(tr("ws_x.mn.hint"))}</p></div>
+  const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 330 })}<div><h2>${esc(tr("ws_x.mn.h"))}</h2>${why("ws_x.mn.hint")}</div>
     <button data-mnfresh="1" ${busy ? "disabled" : ""} data-kind="bring">${busy ? `<span class="spin sm"></span>${esc(tr("ws_x.reading"))}` : `${ico("refresh", "sm")}${esc(tr("bsr.refresh"))}`}</button></div>`;
   let body;
   if (busy && !v?.items) body = wsWait(tr("ws_x.reading"));
@@ -78,7 +78,7 @@ function mnHtml() {
         <p class="bsr-text">${esc(m.text)}</p>${m.todo && m.todo !== "nothing" ? `<p class="meta">${ico("check", "sm")} ${esc(m.todo)}</p>` : ""}
         <div class="bsr-foot"><span class="meta">${esc(m.at ? ago(m.at) : "")}</span><a class="btn" href="${escUrl(m.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(tr("ws_x.open"))}</a></div></li>`).join("")}</ol>`
         : v.items.length ? `<div class="iempty"><p>${esc(tr("ws_x.mn.none"))}</p></div>` : ""}
-      <p class="meta bsr-note">${ico("shield", "sm")} ${esc(tr("ws_x.mn.ro", { t: (v.terms || []).join(", ") }))}</p>`;
+      ${why("ws_x.mn.ro", { t: (v.terms || []).join(", ") })}`;
   }
   return `<section class="rtool ion" id="tool-mentions">${head}<div class="toolout" aria-live="polite">${body}</div></section>`;
 }

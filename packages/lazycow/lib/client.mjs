@@ -46,7 +46,7 @@ export function createClient(opts = {}) {
       });
     } catch (err) {
       const why = err?.name === "TimeoutError" ? `no answer within ${Math.round(timeoutMs / 1000)} s` : (err?.cause?.code || err?.message || "unreachable");
-      throw new StudioError(`Lazycow Studio is not answering at ${base} (${why}). Start it (double-click Start Lazycow, or npm run review) and try again.`, { path, cause: err });
+      throw new StudioError(`Lazycow Studio is not answering at ${base} (${why}). Installed already? Start it (double-click Start Lazycow, or npm run review) and try again. Not installed yet? Run: npx lazycow install`, { path, cause: err });
     }
     let text;
     try { text = await res.text(); }

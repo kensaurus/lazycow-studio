@@ -7,7 +7,7 @@
    server/ui/js/23-explainer.js. Their review, the daily plan, posting and Results are the reels' own
    (py/studio/explainer.py); approving stays in Review. State is `var` (a render can run before this part loads). ---------- */
 var VX_TYPES = ["all", "reel", "walk", "explainer", "long", "vlog", "photo"];
-var VX_ICON = { all: "grid", reel: "film", walk: "camera", explainer: "info", long: "list", vlog: "play", photo: "image" };
+var VX_ICON = { all: "grid", reel: "film", walk: "camera", explainer: "info", long: "list", vlog: "play", photo: "image", app: "phone" };
 var vxSel = (() => { try { const v = localStorage.getItem("lc.vx.type"); return VX_TYPES.includes(v) ? v : "all"; } catch { return "all"; } })();
 var vxNewOpen = false, vxPerf = null, vxPerfAt = 0;
 
@@ -53,7 +53,7 @@ function vxPostKeep(p) { return vxPostSel === "all" || postType(p) === vxPostSel
 function vxPostBar(list) {
   const c = vxTypeCounts(list);
   if (c.length < 2 && vxPostSel === "all") return "";
-  const btn = (t, label, n) => `<button type="button" class="${vxPostSel === t ? "on" : ""}" aria-pressed="${vxPostSel === t}" data-ptype="${t}">${t === "all" ? "" : ico(VX_ICON[t] || "film", "sm")}${esc(label)}<span>${n}</span></button>`;
+  const btn = (t, label, n) => `<button type="button" class="${vxPostSel === t ? "on" : ""}" aria-pressed="${vxPostSel === t}" data-ptype="${t}" title="${esc(label)}">${t === "all" ? esc(label) : `${ico(VX_ICON[t] || "film", "sm")}<span class="sr">${esc(label)}</span>`}<span>${n}</span></button>`;
   return `<div class="ptypes" role="toolbar" aria-label="${esc(tr("vx.types"))}">${btn("all", tr("vx.all"), (list || []).length)}${c.map(([t, n]) => btn(t, tr(`vx.${t}`), n)).join("")}${vxPostSel !== "all" && !c.some(([t]) => t === vxPostSel) ? btn(vxPostSel, tr(`vx.${vxPostSel}`), 0) : ""}</div>`;
 }
 document.addEventListener("click", (e) => {
@@ -87,7 +87,11 @@ function cxNav() {
   if (!phView && !phLoading) loadPhotos().then(() => { if (CX_VIEWS.includes(page) && atHome()) renderHome(true); });
   if (!vlogView && !vlogLoading) loadVlogs();
   const R = overview.reels, tc = vxCounts(R, (vlogView?.parts || []).filter((p) => p.built).length, (phView?.sets || []).length);
-  const types = VX_TYPES.map((t) => `<button role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}${tc[t] ? "" : " zero"}" data-vxtype="${t}">${ico(VX_ICON[t], "sm")}${esc(tr(`vx.${t}`))}<span class="n">${tc[t] ?? 0}</span></button>`).join("");
+  if (!tc.all && !tc.vlog && !tc.photo) return "";  // nothing made yet: two rows of zeros sort nothing
+  if (uiLevel === "simple" && tc.all <= 3 && !tc.vlog && !tc.photo && (page === "review" || homeFilter === "all") && vxSel === "all") return "";  // up to three reels: all on the page
+  // Simple mode shows the kinds this project has (New video makes the others), and no row at all for one kind.
+  const kinds = VX_TYPES.filter((t) => uiLevel !== "simple" || tc[t] || vxSel === t);
+  const types = kinds.map((t) => `<button role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}${tc[t] ? "" : " zero"}" data-vxtype="${t}">${ico(VX_ICON[t], "sm")}${esc(tr(`vx.${t}`))}<span class="n">${tc[t] ?? 0}</span></button>`).join("");
   const c = cxCounts(vxSel), other = ["vlog", "photo"].includes(vxSel);
   const stage = ([k, label, href]) => {
     if (href && !ftShown(k)) return "";
@@ -97,8 +101,8 @@ function cxNav() {
   };
   const side = ["skip", "draft"].filter((k) => c[k] || (page === "reels" && homeFilter === k)).map((k) => `<button type="button" class="side${page === "reels" && homeFilter === k ? " on" : ""}" data-hf="${k}" aria-pressed="${page === "reels" && homeFilter === k}">${esc(tr(STATE_KEY[k]))}<span class="n">${c[k]}</span></button>`).join("");
   return `<nav class="cxnav" aria-label="${esc(tr("nav.reels"))}">
-    <div class="cxrow"><span class="cxlab">${esc(tr("cx.what"))}</span><div class="vxtypes" role="radiogroup" aria-label="${esc(tr("vx.types"))}">${types}</div></div>
-    ${other ? "" : `<div class="cxrow"><span class="cxlab">${esc(tr("cx.stage"))}</span><div class="cxstages" role="toolbar" aria-label="${esc(tr("cx.stage"))}">${CX_STAGES.map(stage).join("")}${side ? `<span class="cxgap" aria-hidden="true"></span>${side}` : ""}</div></div>`}</nav>`;
+    ${kinds.length < 3 && vxSel === "all" ? "" : `<div class="cxrow"><div class="vxtypes" role="radiogroup" aria-label="${esc(tr("vx.types"))}">${types}</div></div>`}
+    ${other ? "" : `<div class="cxrow"><div class="cxstages" role="toolbar" aria-label="${esc(tr("cx.stage"))}">${CX_STAGES.map(stage).join("")}${side ? `<span class="cxgap" aria-hidden="true"></span>${side}` : ""}</div></div>`}</nav>`;
 }
 /** A card's title without its hashtags ("… #Shorts"): the cover already says what it is, so two lines show more words. */
 function vxTitle(r) {
@@ -160,7 +164,7 @@ function vxNumHtml(r, links = false) {
 /** New video: what to make, in plain words. Reel and site walk open Make reels with that cut; the rest open their page. */
 function vxNewHtml() {
   if (!vxNewOpen) return "";
-  return `<section class="vxnew panel" aria-label="${esc(tr("vx.newh"))}"><h3>${esc(tr("vx.newh"))}</h3><div class="vxnew-grid">${["reel", "walk", "explainer", "vlog", "photo"].map((t) =>
+  return `<section class="vxnew panel" aria-label="${esc(tr("vx.newh"))}"><h3>${esc(tr("vx.newh"))}</h3><div class="vxnew-grid">${["reel", "walk", "explainer", "vlog", "photo", "app"].map((t) =>
     `<button class="vxpick vx-${t}" data-vxmake="${t}">${ico(VX_ICON[t])}<b>${esc(tr(`vx.one.${t}`))}</b><span class="meta">${esc(tr(`vx.new.${t}`))}</span></button>`).join("")}</div></section>`;
 }
 /** Long videos and photo posts in the console: one tile each, opening their own page. */
@@ -199,29 +203,63 @@ document.addEventListener("click", (e) => {
   const what = m.dataset.vxmake;
   vxNewOpen = false;
   if (what === "reel" || what === "walk") { autoCut = what === "walk" ? "walk" : "short"; showMaker = true; if (page !== "reels") location.hash = "#/reels"; renderHome(true); return; }
-  location.hash = what === "explainer" ? "#/explainer/new" : what === "vlog" ? "#/videos" : "#/photos";
+  location.hash = what === "explainer" ? "#/explainer/new" : what === "vlog" ? "#/videos" : what === "app" ? "#/product" : "#/photos";
 });
 
 /* ---------- Explainers (#/explainer/<slug> | new) ---------- */
 var EX = { list: null, loading: false, sel: null, text: "", for: null, res: null, busy: "", sheetAt: 0, sheetSlug: null, view: "video", folder: "", added: null, poll: null };
-/* A new script starts from this: every field the format has, a cover and an end that need two library ids. */
-var EX_TEMPLATE = {
-  slug: "explainer-new", title: "タイトル｜テーマ #Shorts", accent: "#c8321f", snow: false, music: "auto",
-  scenes: [
-    { kind: "cover", sec: 4, src: "lib:0@0+8", kicker: "解説 · Explained", ja: "見出しは2行まで\n*大事な言葉*に印", en: "The headline in English", big: "1,444m" },
-    { kind: "number", sec: 5, kicker: "1 / 2", value: 10, unit: "km", ja: "数字の説明\n*約10km*", en: "What the number means", source: "出典 / where it comes from" },
-    { kind: "icons", sec: 5.5, kicker: "2 / 2", ja: "ここに*あるもの*", en: "What is here", items: [{ icon: "tent", ja: "テント", en: "tents" }, { icon: "wifi", ja: "光回線", en: "fibre" }, { icon: "fire", ja: "焚き火", en: "campfire" }] },
-    { kind: "end", sec: 4.5, src: "lib:0@0+8", mascot: "tr", ja: "最後のひとこと", en: "The last line", lines: ["検索の言葉 · search words"] },
-  ],
-  yt: "YouTube の説明文（ハッシュタグは tags に）", ig: "Instagram・Facebook の投稿文", tags: ["キャンプ"],
+/* A new script starts from this, in the page's language: it passes the check as it stands, so the first press of
+   Save & render makes a film; every line says what to write in its place. */
+var EX_TEMPLATES = {
+  en: {
+    slug: "my-explainer", title: "How it works #Shorts", accent: "#c8321f", music: "auto",
+    scenes: [
+      { kind: "cover", sec: 4, kicker: "How it works", ja: "Say the *one thing*\nthey will learn", en: "" },
+      { kind: "steps", sec: 6, kicker: "The steps", ja: "How it *works*", en: "", steps: [{ ja: "First, this", en: "" }, { ja: "Then this", en: "" }, { ja: "And it is done", en: "" }] },
+      { kind: "myth", sec: 6, kicker: "Good to know", ja: "What people *get wrong*", en: "", myth: { ja: "What people think", en: "" }, fact: { ja: "What is *true*", en: "" } },
+      { kind: "end", sec: 4.5, ja: "Try it *today*", en: "", lines: ["Your name or link"] },
+    ],
+    yt: "What this video explains, in two or three sentences.", ig: "What this video explains, in one or two lines.", tags: ["howto"],
+  },
+  ja: {
+    slug: "my-explainer", title: "使い方がわかる #Shorts", accent: "#c8321f", music: "auto",
+    scenes: [
+      { kind: "cover", sec: 4, kicker: "使い方", ja: "伝えたいことを\n*ひとつだけ*", en: "" },
+      { kind: "steps", sec: 6, kicker: "手順", ja: "*使い方*の流れ", en: "", steps: [{ ja: "はじめにすること", en: "" }, { ja: "次にすること", en: "" }, { ja: "これで完了", en: "" }] },
+      { kind: "myth", sec: 6, kicker: "知っておきたいこと", ja: "よくある*誤解*", en: "", myth: { ja: "よくある思い込み", en: "" }, fact: { ja: "*ほんとう*のこと", en: "" } },
+      { kind: "end", sec: 4.5, ja: "*今日*から\nためしてみて", en: "", lines: ["お店やサービスの名前"] },
+    ],
+    yt: "この動画で説明することを、2〜3文で書きます。", ig: "この動画で説明することを、1〜2行で書きます。", tags: ["使い方"],
+  },
 };
+/** The script a new explainer opens with; for an app (App videos), its own pictures stand between the cover and the end. */
+function exStart(kit) {
+  const s = exStartFor(kit);
+  return { ...s, slug: exFree(s.slug) };
+}
+/** A name no explainer here has yet: a new script never replaces one that is there. */
+function exFree(slug) {
+  const has = new Set((EX.list?.scripts || []).map((x) => x.slug)), base = String(slug || "my-explainer");
+  let name = base;
+  for (let n = 2; has.has(name); n += 1) name = `${base.slice(0, 56).replace(/-+$/, "")}-${n}`;
+  return name;
+}
+function exStartFor(kit) {
+  const t = EX_TEMPLATES[lang === "ja" ? "ja" : "en"];
+  if (!kit) return t;
+  const ref = (s) => `app:${kit.name}/${s.id}`, pics = (kit.screens || []).filter((s) => s.after), name = kit.app?.name || "", [cover, , , end] = t.scenes;
+  const steps = (pics.length > 1 ? pics.slice(1, 5) : pics).map((s, i) => ({ kind: "screen", sec: 4.5, src: ref(s), kicker: `${i + 1}`, ja: s.caption || tr("pv_a.exline"), en: "" }));
+  const accent = kit.brand?.colors?.primary && steps.length ? kit.brand.colors.background || t.accent : t.accent;
+  return { ...t, slug: `${kit.name}-explained`.slice(0, 60), title: `${name}: ${t.title}`.slice(0, 100), accent,
+    scenes: [{ ...cover, ...(pics[0] ? { src: ref(pics[0]) } : {}) }, ...steps, ...(steps.length < 2 ? [t.scenes[1]] : []), { ...end, lines: name ? [name] : [] }] };
+}
 /* The scene kinds and their fields, for the help under the editor (py/studio/explainer.py SCENES is the rule). */
 var EX_KINDS = [
-  ["cover", "src, kicker?, big?, source?, mascot?"], ["number", "value, unit?, decimals?, source?"], ["tally", "count (1-45), source?"],
+  ["cover", "src?, kicker?, big?, source?, mascot?"], ["number", "value, unit?, decimals?, source?"], ["tally", "count (1-45), source?"],
   ["checklist", "items: [{ja, en}] 1-4, note?"], ["nogo", "items: [{ja, en}] 1-4, note?"], ["card", "src, label?: {ja, en}"],
   ["route", "from: {ja, en}, to: {ja, en}, via?"], ["pair", "left / right: {ja, en, icon | src}"], ["thermo", "value, unit?, label?, compare?: {value, label}, min?, max?, source?"],
   ["compare", "left / right: {value, ja, en}, vs?, source?"], ["clock", "hours: [{at: \"07:00\", ja, en}] 3-6"], ["bars", "bars: [{value, ja, en, shown?}] 2-5, unit?, source?"],
-  ["icons", "items: [{icon, ja, en}] 3-6, note?"], ["steps", "steps: [{ja, en}] 2-4"], ["quote", "ja (the line), en?, by?"], ["end", "src, lines: [..] up to 3, mascot?"],
+  ["icons", "items: [{icon, ja, en}] 3-6, note?"], ["steps", "steps: [{ja, en}] 2-4"], ["quote", "ja (the line), en?, by?"], ["end", "src?, lines: [..] up to 3, mascot?"],
 ];
 var EX_ICONS = "tent car kotatsu laptop wifi shower fire star snowflake mountain mug sun moon toilet dumbbell parking";
 function exLoad(force) {
@@ -234,7 +272,7 @@ function exLoad(force) {
 function exOpen(sel) {
   if (EX.sel === sel && EX.for === sel) return;
   EX.sel = sel; EX.res = null; EX.view = "video"; EX.sheetAt = 0; EX.sheetSlug = null;
-  if (sel === "new") { EX.text = JSON.stringify(EX_TEMPLATE, null, 1); EX.for = sel; return; }
+  if (sel === "new") { EX.text = JSON.stringify(exStart(EX.app), null, 1); EX.app = null; EX.for = sel; return; }
   EX.text = ""; EX.for = null;
   api(`/api/explainers/script?slug=${encodeURIComponent(sel)}`).then((v) => {
     if (EX.sel !== sel) return;
@@ -312,6 +350,7 @@ document.addEventListener("click", async (e) => {
     renderHome(true);
     return;
   }
+  if (EX.sel === "new") p.script.slug = exFree(p.script.slug);
   EX.busy = "save"; renderHome(true);
   try {
     const r = await post("/api/explainers/save", { script: p.script, render: true });
@@ -345,15 +384,16 @@ function btHtml() {
   if (!V || V.error || !Array.isArray(V.byType)) return "";
   const out = (V.outsideTypes || []).map((r) => ({ type: r.kind === "timelapse" ? "lapse" : "elsewhere", posted: r.n, posts: r.n, eng: r.engaged ?? null, views: r.median, ytN: r.engagedN ?? r.n, kept: r.kept ?? null, plays: null, igN: 0, out: true }));
   const rows = [...btRows(V.byType), ...out].sort((a, b) => (b.eng ?? -1) - (a.eng ?? -1)), best = btBest(rows), num = (n) => Number(n).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
-  const none = `<span class="meta">${esc(tr("bty.none"))}</span>`;
-  const cell = (v, n, fmt = num) => (v == null ? none : `<b>${esc(fmt(v))}</b><span class="meta">${esc(tr("bty.med", { n }))}</span>`);
+  const none = `<span class="meta" title="${esc(tr("bty.none"))}">–</span>`;
+  const most = (f) => Math.max(1, ...rows.map((r) => r[f] || 0));
+  const cell = (v, n, top, fmt = num) => (v == null ? none : `<span class="bt-bar" title="${esc(tr("bty.med", { n }))}">${meterHtml(v, top)}<b>${esc(fmt(v))}</b></span>`);
   // BL-241 (30 Nov 2026): on a phone By type folds to its title (681 px of a 2,424 px Results page).
-  const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))}</h2><span class="meta">${esc(tr("bty.note"))}</span></div>
+  const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))}</h2>${why("bty.note")}</div>
     <div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}"><th scope="row">${vxTag(r.type)}</th>
-      ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b>${r.posted}</b><span class="meta">${esc(r.out ? tr("t43_bt.out") : tr("bty.posts", { n: r.posts }))}</span></td>
-      <td data-l="${esc(tr("bty.eng"))}">${r.eng == null && r.views != null ? `<span class="meta">${esc(tr("bty.views", { n: num(r.views) }))}</span>` : cell(r.eng, r.ytN)}</td>
-      <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.ytN, (v) => `${v} %`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN)}</td>`
+      ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b title="${esc(r.out ? tr("t43_bt.out") : tr("bty.posts", { n: r.posts }))}">${r.posted}</b></td>
+      <td data-l="${esc(tr("bty.eng"))}">${r.eng == null && r.views != null ? `<span class="meta">${esc(tr("bty.views", { n: num(r.views) }))}</span>` : cell(r.eng, r.ytN, most("eng"))}</td>
+      <td data-l="${esc(tr("bty.kept"))}">${cell(r.kept, r.ytN, most("kept"), (v) => `${v}%`)}</td><td data-l="${esc(tr("bty.ig"))}">${cell(r.plays, r.igN, most("plays"))}</td>`
       : `<td colspan="4" class="meta">${esc(tr("bty.nopost"))}</td>`}</tr>`).join("")}</tbody></table></div>
     ${best ? `<p class="meta bt-best">${ico("eye", "sm")} ${esc(tr("bty.best", { t: tr(`vx.${best}`) }))}</p>` : ""}</section>`;
   return matchMedia("(max-width: 700px)").matches ? `<details class="p30-fold"><summary>${esc(tr("bty.h"))}</summary>${bt}</details>` : bt;

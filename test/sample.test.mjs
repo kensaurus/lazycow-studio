@@ -27,7 +27,7 @@ test("every network is off in the sample, and it makes one reel a day at most", 
 test("the reel is written in the language of the page", () => inTemp((d) => {
   sampleFiles({ root: ROOT, data: d, lang: "en" });
   const en = made(d, "themes.json").themes.morning;
-  assert.deepEqual(en.hook, { ja: "Coffee, made slowly.", en: "" });
+  assert.deepEqual(en.hook, { ja: "Coffee,\nmade slowly.", en: "" });
   assert.ok(en.lines.every((/** @type {{ja: string}} */ l) => /^[\x20-\x7e]+$/.test(l.ja)));
   sampleFiles({ root: ROOT, data: d, lang: "ja" });
   assert.match(made(d, "themes.json").themes.morning.hook.ja, /コーヒー/);

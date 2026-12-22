@@ -87,7 +87,7 @@ test("BL-138: every Footage count on screen goes through footKnown / srcKnown", 
 function addModel({ g = { connected: false, app: true }, sources = [], drop = {}, form = {}, addMore = "", otherOpen = false, phone = false, mapSaved = "" } = {}) {
   const foot = { g, src: { sources }, addMore, otherOpen, session: null };
   const env = {
-    foot, sys: { down: false }, collect: { drop, form }, tr: (k) => k, trR: (k) => k, esc: (s) => String(s), ico: () => "", gpConnectHref: () => "#g",
+    foot, sys: { down: false }, collect: { drop, form }, tr: (k) => k, trR: (k) => k, why: (k) => `[?${k}]`, esc: (s) => String(s), ico: () => "", gpConnectHref: () => "#g",
     AH_KIND: { cloud: { cls: "k-cloud", icon: "" }, people: { cls: "k-people", icon: "" }, pc: { cls: "k-pc", icon: "" } },
     srcKind: (x) => [x.kind], collectBody: () => "<COLLECT>", sourceMap: () => "<MAP>",
     lsGet: (k, d) => (k === "lc.ah.map" && mapSaved) || d, matchMedia: (q) => ({ matches: phone && q === "(max-width: 640px)" }),
@@ -143,7 +143,7 @@ test("Make › Footage › Add on a phone: with Other ways open the map folds on
 });
 
 test("BL-133: Placed by GPS or Shot here is asked only when the project has a home place", () => {
-  const env = { foot: { picker: { mode: "gps" } }, tr: (k) => k, trR: (k) => k, esc: (s) => String(s), ico: () => "", bytes: (n) => `${n} B` };
+  const env = { foot: { picker: { mode: "gps" } }, tr: (k) => k, trR: (k) => k, why: (k) => `[?${k}]`, esc: (s) => String(s), ico: () => "", bytes: (n) => `${n} B` };
   const names = Object.keys(env);
   const reportHtml = new Function(...names, `${body("reportHtml")}\nreturn reportHtml;`)(...names.map((k) => env[k]));
   const r = { path: "C:/cafe", total: 3, kinds: { video: 3 }, formats: {}, years: {}, newest: [] };
@@ -201,9 +201,9 @@ test("BL-131: once footage is in, the setup cards are the header chip's, never c
   const page = body("renderHomePage");
   assert.ok(!script.includes("function homeSetupHtml("), "no setup cards renderer left");
   assert.doesNotMatch(page, /hm-setup|fw-steps|homeSetupHtml/);
-  assert.match(page, /\? `\$\{head\}\$\{first \? homeFirstHtml\(\) : ""\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`/);
-  assert.match(page, /const grid = `<div class="hm-grid"><div class="td-col">\$\{needBox\}\$\{nightHtml\(\)\}<\/div><div class="td-col">\$\{nextBox\}\$\{week\}<\/div><\/div>`;/);
-  assert.match(page, /: phone \? `\$\{head\}\$\{grid\}\$\{lpaStripHtml\(\)\}` : `\$\{head\}\$\{lpaStripHtml\(\)\}\$\{grid\}`;/, "the loop first, what needs you first on a phone");
+  assert.match(page, /\? `\$\{head\}\$\{first \? fjHtml\(\{ at: "pick" \}\) : `\$\{fjHtml\(fj\)\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`\}`/, "before the first reel: its one step alone");
+  assert.match(page, /const grid = `<div class="hm-grid"><div class="td-col">\$\{needBox\}\$\{nightHtml\(\)\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`;/);
+  assert.match(page, /: phone \? `\$\{head\}\$\{fjHtml\(fj\)\}\$\{grid\}\$\{lpaStripHtml\(\)\}` : `\$\{head\}\$\{fjHtml\(fj\)\}\$\{lpaStripHtml\(\)\}\$\{grid\}`;/, "the loop first, what needs you first on a phone");
   assert.match(body("paintStartChip"), /const s = essentialSteps\(\)/, "the chip still counts the same steps");
 });
 

@@ -128,7 +128,7 @@ async function api(path, opts) {
     try { data = JSON.parse(text); msg = data.error || text; } catch { /* plain text */ }
     if (r.status === 404 && msg === "no") msg = tr("sys.oldserver");
     // A refusal that names its fields (a product render's encoding: [{field, text}]) keeps them for the page.
-    throw Object.assign(new Error(msg || `${r.status}`), Array.isArray(data?.errors) ? { errors: data.errors } : {});
+    throw Object.assign(new Error(msg || `${r.status}`), { code: typeof data?.code === "string" ? data.code : "" }, Array.isArray(data?.errors) ? { errors: data.errors } : {});
   }
   return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
 }
@@ -382,11 +382,24 @@ function paintStatus() {
   if (next) { nx.dataset.goto = "posting"; nx.title = tr("sb.t.next"); } else delete nx.dataset.goto;
   nx.innerHTML = next ? `<b class="sbm">${esc(tr("sb.mode.next"))}</b><span><em>${esc(NET_NAME[next.network] || next.network)}</em> ${esc(untilText(next.at))} · ${esc(reelName(next.slug))}</span>` : "";
   // "key|what · key|what": the key in a keycap, what it does beside it.
-  const keys = atHome() ? (page === "review" ? tr("sb.keysreview") : tr("sb.keys")) : tr("sb.keyseditor");
+  const keys = atHome() ? (page === "review" ? tr("sb.keysreview") : "") : tr("sb.keyseditor");
   ks.dataset.helpkeys = "1"; ks.title = tr("sb.t.keys");
-  ks.innerHTML = keys.split(" · ").map((x) => { const [k, w] = x.split("|"); return `<span class="kp"><kbd>${esc(k)}</kbd>${esc(w || "")}</span>`; }).join("");
+  ks.innerHTML = !keys ? "" : keys.split(" · ").map((x) => { const [k, w] = x.split("|"); return `<span class="kp"><kbd>${esc(k)}</kbd>${esc(w || "")}</span>`; }).join("");
   paintAiMonth();  // batch D: this month's AI spend, in the language of the moment
 }
+/** What explains something and is not needed to use it: a "?" that says it on hover, focus or a press. Prices, warnings,
+    errors and steps stay on the page. A span, because it also stands inside buttons and folds. */
+const why = (key, vars) => whyText(tr(key, vars));
+/* Small pictures that say what a sentence used to: a filled bar, a number beside an icon, one bar per day. The words are the tip. */
+const meterHtml = (n, max, tip = "", tone = "") => `<span class="mtr ${tone}" role="img" ${tip ? `tabindex="0"` : ""} aria-label="${esc(tip)}" title="${esc(tip)}"><i style="width:${max ? Math.min(100, Math.round(100 * n / max)) : 0}%"></i></span>`;
+const countHtml = (icon, n, tip, href = "", tone = "", word = "") => `<${href ? `a href="${href}"` : `span role="img" tabindex="0"`} class="cnt ${tone}" title="${esc(tip)}" aria-label="${esc(tip)}">${ico(icon, "sm")}<b>${esc(String(n))}</b>${word ? `<em>${esc(word)}</em>` : ""}</${href ? "a" : "span"}>`;
+const daysHtml = (days, tip = "") => { const top = Math.max(1, ...days.map((d) => d.n)); return `<span class="dys" role="img" ${tip ? `tabindex="0" title="${esc(tip)}"` : ""} aria-label="${esc(tip)}">${days.map((d) => `<i class="${d.n ? "" : "none"}" title="${esc(d.tip)}"><u style="height:${d.n ? 25 + Math.round(75 * d.n / top) : 0}%"></u></i>`).join("")}</span>`; };
+/* Where the views come from: one bar, a network's mark in its share. nets: [{network, views}] */
+const netShareHtml = (nets) => { const seen = (nets || []).filter((n) => n.views > 0).sort((a, b) => b.views - a.views), tot = seen.reduce((a, n) => a + n.views, 0);
+  return seen.length ? `<span class="nshare">${seen.slice(0, 6).map((n) => { const p = Math.round(100 * n.views / tot), name = NET_NAME[chOf(n.network)] || NET_NAME[n.network] || n.network; const said = esc(`${name} ${p}% · ${tr("rs.where", { d: reachView?.days || 60 })}`); return `<span role="img" tabindex="0" aria-label="${said}" title="${said}" style="flex:${Math.max(p, 4)}">${netLogo(n.network, "sm")}${p >= 20 ? `<b>${p}%</b>` : ""}</span>`; }).join("")}</span>` : ""; };
+/* Two numbers against each other, as bars. */
+const versusHtml = (rows) => { const top = Math.max(...rows.map((r) => Math.abs(r[1])), 1e-9); return `<span class="vsb">${rows.map(([name, v, text]) => `<span><em>${esc(name)}</em><i><u style="width:${Math.max(2, Math.round(100 * Math.abs(v) / top))}%"></u></i><b>${esc(text)}</b></span>`).join("")}</span>`; };
+const whyText = (text) => { const t = esc(String(text).replace(/<[^>]+>/g, "")); return `<span class="why" role="button" tabindex="0" aria-label="${t}" data-tip="${t}">?</span>`; };
 setInterval(paintStatus, 5000);
 setTimeout(loadJobs, 1500);
 /* ---------- Posting news: what goes out next, what just went out, what failed ----------

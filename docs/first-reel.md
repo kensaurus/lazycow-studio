@@ -9,12 +9,11 @@ clips, each about 5 seconds or longer. Not sure your clips will do? Read the [fi
 
 ## 1. Install it (2 minutes, then wait)
 
-1. Download the zip from the [latest release](https://github.com/kensaurus/lazycow-studio/releases/latest) and unzip it.
+1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) and unzip it.
 2. Double-click **Start Lazycow**.
 3. Windows may say "Windows protected your PC", because the studio is not signed by a company Windows knows. Press
    **More info**, then **Run anyway**. The code is open, if you want to read it first.
-4. Say where to keep the studio's work and where your footage is. Setup downloads about 1.3 GB and opens the studio in
-   your browser.
+4. Press Enter at each question to take the suggestion. Setup downloads about 1.3 GB and opens the studio in your browser.
 
 ![The setup guide: the step list on the left, Back and Next, a progress bar](img/pages/setup.gif)
 
@@ -24,19 +23,20 @@ you back.
 
 ## 2. Show it your footage (1 minute, then wait)
 
-In **Make › Footage**, press **Choose a folder** and pick the folder with your clips. The studio only reads them. It never
-changes or moves a file. It looks at each clip on your computer, so it can find "the door" or "the coffee" later.
+On **Today**, drop your clips on the page, or press **Choose a folder**. The studio only reads them. It never changes or
+moves a file. It looks at each clip on your computer, so it can find "the door" or "the coffee" later.
 
 ## 3. Make a reel (1 minute, then wait)
 
-Open **Make › Make reels** and pick the ready-made story closest to your place: a cafe, a guesthouse or inn, a campsite, a
-shop, a restaurant, or the one for any place. The first reel starts by itself.
+Pick the ready-made story closest to your place: a cafe, a guesthouse or inn, a campsite, a shop, a restaurant, or the one
+for any place. The first reel starts by itself, and **Today** shows how far it is. You can close the page. Leave the
+computer on.
 
 ![The Make reels panel: pick themes, then make them](img/make-reels.webp)
 
 ## 4. Watch it, then decide (5 minutes)
 
-Open **Make › To review** and play the reel. Read every line on the screen: is it true for your place?
+When **Today** says "Your first reel is ready", press **Watch it**. Read every line on the screen: is it true for your place?
 
 - Good: press **Approve**.
 - One thing is wrong: change the words, swap the clip, or trim it, then approve.
@@ -50,7 +50,7 @@ Nothing has been posted. Approving only says that the reel may go out.
 
 ## 5. Post it, when you are ready (2 minutes)
 
-- **The quick way:** open the approved reel and download it. Post it from your phone, with the words the studio wrote.
+- **The quick way:** press **Send to my phone** and scan the code. Post it from your phone, with the words the studio wrote.
 - **The way that keeps going:** connect a network once in **Settings › Accounts**, then press **Post › Plan posts**. The
   studio sends at most one post a day, and five a week, to each network. Leave the computer on at posting times.
 

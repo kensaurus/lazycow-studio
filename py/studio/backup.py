@@ -49,6 +49,8 @@ PROJECT = "main"  # whose folders this process works on (command() sets it)
 MAIN_ONLY = ("STUDIO_EXTRA_SOURCES", "STUDIO_TAKEOUT", "STUDIO_YT_CHANNEL", "STUDIO_GBP_LOCATION", "STUDIO_LINKEDIN_PAGE", "STUDIO_WEBSITE_ENV")
 # State kept in folders under the data folder. Everything else there is a cache, a render or footage.
 STATE_DIRS = ("ai/reviews", "engage", "explainers", "imports", "perf", "stills", "versions")
+APP_PARTS = ("files", "voice")  # of an app video (data/product/<app>): its pictures, recordings and own voice; the videos are made again
+APP_KINDS = (".json", ".png", ".jpg", ".mp4", ".wav", ".woff2", ".woff", ".ttf", ".otf")
 # Never in a backup: sign-ins and keys. They are files right in the data folder (<data>/secrets is in no list above). Only
 # those names are looked at: a reel may be called "secret-garden", and its plan must be in the backup.
 # shortlinks.json and visits.json hold the API key of the person's own Shlink, Umami, Plausible or Google Analytics.
@@ -145,6 +147,8 @@ def _state_files() -> list[tuple[str, Path]]:
         for f in sorted((DATA / d).rglob("*.json")) + sorted((DATA / d).rglob("*.jsonl")):
             if f.is_file():
                 out.append((f"data/{f.relative_to(DATA).as_posix()}", f))
+    for kit in sorted((DATA / "product").glob("[a-z0-9]*/kit.json")):
+        out += [(f"data/{f.relative_to(DATA).as_posix()}", f) for f in [kit, *(f for part in APP_PARTS for f in sorted((kit.parent / part).glob("*")))] if f.is_file() and f.suffix in APP_KINDS]
     out += [(f"projects/{f.name}", f) for f in sorted(PROJECTS.glob("*.json")) if f.is_file()]
     if _words().is_file() and _words().parent != DATA:
         out.append(("words.json", _words()))
@@ -305,6 +309,10 @@ def _target(name: str) -> Path | None:
     """Where a file in the zip goes, or None for one that has no business there (a path that climbs out, a key)."""
     if _private(name) or "\\" in name or ":" in name or name.startswith("/") or ".." in name.split("/"):
         return None
+    if name.startswith("data/product/"):
+        p = name.split("/")
+        fits = (len(p) == 4 and p[3] == "kit.json") or (len(p) == 5 and p[3] in APP_PARTS and p[4].endswith(APP_KINDS))
+        return DATA.joinpath(*p[1:]) if fits else None
     if name.startswith("data/") and "/" in name[5:] and not name[5:].startswith(tuple(f"{d}/" for d in STATE_DIRS)):
         return None
     for start, to in _places().items():

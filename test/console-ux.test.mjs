@@ -53,7 +53,8 @@ test("the stage filter: approved means approved and not booked; to review means 
 test("Reels has one navigation under its tabs: the type row and the stage row", () => {
   assert.match(body("subTabs"), /if \(CX_VIEWS\.includes\(page\) && head\) head\.insertAdjacentHTML\("afterend", cxNav\(\)\);/);
   const nav = body("cxNav");
-  assert.match(nav, /VX_TYPES\.map/, "every type once");
+  assert.match(nav, /const kinds = VX_TYPES\.filter\(\(t\) => uiLevel !== "simple" \|\| tc\[t\] \|\| vxSel === t\)/, "every type once; simple mode only the ones this project has");
+  assert.match(nav, /if \(!tc\.all && !tc\.vlog && !tc\.photo\) return "";/, "nothing made yet: no rows of zeros");
   assert.match(nav, /CX_STAGES\.map\(stage\)/, "every stage once");
   assert.match(script, /var CX_STAGES = \[\["all", "st\.all"\], \["making", "nav\.making", "#\/making"\], \["review", "sub\.review", "#\/review"\],\s*\["ready", "cx\.ready"\], \["scheduled", "st\.scheduled"\], \["posted", "st\.posted"\]\];/);
   // Explainers, long videos, photo posts and Words are tabs of Make (15 Dec 2026), so the rows hold no links to them.

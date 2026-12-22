@@ -26,22 +26,25 @@ V="$ROOT/scripts/bootstrap/versions.json"
 # versions.json without jq: plutil reads JSON on every Mac.
 val() { plutil -extract "$1" raw -o - "$V"; }
 
+# English, or Japanese on a Mac set to Japanese (LAZYCOW_LANG=en or ja overrides): t "<English>" "<Japanese>".
+JA=0; case "${LAZYCOW_LANG:-$(defaults read -g AppleLanguages 2>/dev/null | sed -n '2s/[^a-z]*\([a-z]*\).*/\1/p')}" in ja*) JA=1 ;; esac
+t() { if [ "$JA" = 1 ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 say() { printf '%b\n' "$1" | tee -a "$LOG"; }
 step() { say ""; say "\033[33m[$1/$STEPS] $2\033[0m"; }
 ok() { say "\033[32m      OK  $1\033[0m"; }
 fail() {
   say ""; say "\033[31m  !!  $1\033[0m"
-  [ -n "${2:-}" ] && say "\033[36m      What to do: $2\033[0m"
-  say "      The whole story is in $LOG"
-  [ "$YES" = 1 ] || [ ! -t 0 ] || read -r -p "Press Enter to close this window " _
+  [ -n "${2:-}" ] && say "\033[36m      $(t "What to do" "直し方"): $2\033[0m"
+  say "      $(t "The whole story is in" "くわしい記録:") $LOG"
+  [ "$YES" = 1 ] || [ ! -t 0 ] || read -r -p "$(t "Press Enter to close this window" "Enter を押すと閉じます") " _
   exit 1
 }
 ask() { local a; [ "$YES" = 1 ] && { printf '%s' "$2"; return; }; read -r -p "      $1 [$2] " a; printf '%s' "${a:-$2}"; }
 fetch() {  # url sha name
   local out="$LC/download/$3"
   if [ -f "$out" ] && [ "$(shasum -a 256 "$out" | cut -d' ' -f1)" = "$2" ]; then ok "$3 (already downloaded)"; return; fi
-  say "      downloading $3 ..."
-  curl -L --fail --retry 3 -# -o "$out" "$1" || fail "Could not download $3." "Check the internet connection, then open Start Lazycow again. It carries on where it stopped."
+  say "      $(t "downloading $3 ..." "$3 をダウンロードしています…")"
+  curl -L --fail --retry 3 -# -o "$out" "$1" || fail "$(t "Could not download $3." "$3 をダウンロードできませんでした。")" "$(t "Check the internet connection, then open Start Lazycow again. It carries on where it stopped." "インターネットの接続を確認して、もう一度 Start Lazycow を開いてください。続きから始まります。")"
   if [ "$(shasum -a 256 "$out" | cut -d' ' -f1)" != "$2" ]; then rm -f "$out"; fail "$3 did not match its fingerprint (SHA-256), so it was deleted and not used." "Try again later; if it keeps happening, tell us on GitHub."; fi
   ok "$3 (fingerprint checked)"
 }
@@ -51,25 +54,25 @@ say "\033[36m  +----------------------------------------------------------------
 say "  |    L A Z Y C O W   S T U D I O          S E T U P                |"
 say "  |    Your footage. Your Mac. You just say yes.                     |"
 say "  +------------------------------------------------------------------+\033[0m"
-say "   Did you read README.TXT first? Good. This takes 10 to 30 minutes (about 1.3 GB)."
+say "   $(t "Did you read README.TXT first? Good. This takes 10 to 30 minutes (about 1.3 GB)." "10〜30分かかり、約1.3GBをダウンロードします。このウィンドウは閉じずにお待ちください。")"
 
-step 1 "Looking at this Mac"
+step 1 "$(t "Looking at this Mac" "このMacを確認しています")"
 # The check before anything is downloaded (doctor.sh, the same rules as `npx lazycow doctor`); skipped when
 # npx lazycow install has already run it (LAZYCOW_CHECKED).
 if [ -z "${LAZYCOW_CHECKED:-}" ]; then
   sh "$ROOT/scripts/bootstrap/doctor.sh" --dir "$HOME" 2>&1 | tee -a "$LOG" | sed 's/^/      /'
   [ "${PIPESTATUS[0]}" = 2 ] && [ "$FORCE" != 1 ] && fail "This Mac cannot run Lazycow Studio yet (BLOCKED, above). Nothing was downloaded." "Fix what it says, then open Start Lazycow again. To install anyway: bash scripts/bootstrap/mac.sh --force"
 fi
-[ "$(uname -m)" = "arm64" ] || fail "This Mac has an Intel processor." "Lazycow Studio needs Apple silicon (M1 or newer) for its search model. Sorry!"
+[ "$(uname -m)" = "arm64" ] || fail "$(t "This Mac has an Intel processor." "このMacはIntelプロセッサです。")" "$(t "Lazycow Studio needs Apple silicon (M1 or newer) for its search model. Sorry!" "Lazycow Studio には Appleシリコン（M1以降）のMacが必要です。")"
 major=$(sw_vers -productVersion | cut -d. -f1)
-[ "$major" -ge 14 ] || fail "macOS $major is too old." "Update to macOS 14 (Sonoma) or newer."
+[ "$major" -ge 14 ] || fail "$(t "macOS $major is too old." "macOS $major は古すぎます。")" "$(t "Update to macOS 14 (Sonoma) or newer." "macOS 14（Sonoma）以降に更新してください。")"
 ok "Apple silicon, macOS $(sw_vers -productVersion)"
 
-step 2 "Choosing folders"
+step 2 "$(t "Choosing folders" "フォルダを決めます")"
 DATA=$(grep -E '^STUDIO_DATA=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)
-[ -n "$DATA" ] || DATA=$(ask "Data folder (what the studio makes)" "$HOME/Lazycow Studio")
+[ -n "$DATA" ] || DATA=$(ask "$(t "Data folder (what the studio makes)" "できたリールの保存先（そのままでよければ Enter）")" "$HOME/Lazycow Studio")
 FOOTAGE=""
-[ -f "$ROOT/.env" ] || FOOTAGE=$(ask "Footage folder (only read, never changed)" "$HOME/Movies")
+[ -f "$ROOT/.env" ] || FOOTAGE=$(ask "$(t "Footage folder (only read, never changed)" "写真と動画のフォルダ。読むだけで変更しません（そのままでよければ Enter）")" "$HOME/Movies")
 mkdir -p "$DATA"; ok "data: $DATA"; [ -n "$FOOTAGE" ] && ok "footage: $FOOTAGE"
 
 step 3 "Node $(val node.version)"
@@ -94,7 +97,7 @@ if [ ! -x "$PY" ]; then
   "$UV" python install "$(val python)" >>"$LOG" 2>&1
   "$UV" venv "$DATA/venv" --python "$(val python)" >>"$LOG" 2>&1 || fail "Could not make the Python environment." "See the log."
 fi
-say "      installing the studio's Python packages ..."
+say "      $(t "installing the studio's Python packages ..." "Pythonの部品を入れています（数分かかります）…")"
 "$UV" pip sync --python "$PY" --require-hashes "$ROOT/py/requirements-mac.lock" >>"$LOG" 2>&1 || fail "The Python packages did not install." "Check the internet connection and open it again; it resumes."
 ok "python $("$PY" --version | cut -d' ' -f2), packages checked against their hashes"
 
@@ -103,7 +106,7 @@ BIN="$DATA/bin"; mkdir -p "$BIN"
 if [ -x "$BIN/ffmpeg" ]; then ok "ffmpeg already in $BIN"
 else
   say "      ffmpeg is free software under the GPL (this build includes x264), built by Martin Riedl."
-  a=$(ask "Download ffmpeg $(val ffmpeg.version)? (Y/n)" "Y")
+  a=$(ask "$(t "Download ffmpeg $(val ffmpeg.version)? (Y/n)" "リールを作るのに必要な ffmpeg をダウンロードしますか？（Enter = はい、n = いいえ）")" "Y")
   if [[ "$a" =~ ^[Nn] ]]; then say "      Skipped. Put ffmpeg and ffprobe in $BIN before making reels."
   else
     for t in ffmpeg ffprobe; do
@@ -115,22 +118,22 @@ else
   fi
 fi
 
-step 6 "The studio's packages (npm)"
+step 6 "$(t "The studio's packages (npm)" "スタジオの部品（npm）")"
 cd "$ROOT" || exit 1
 npm ci --omit=dev --no-audit --no-fund --loglevel=error >>"$LOG" 2>&1 || fail "npm could not install the studio's packages." "Check the internet connection and try again."
 ok "packages installed"
 
-step 7 "Settings, the picture-quality model and some free music"
+step 7 "$(t "Settings, the picture-quality model and some free music" "設定と、無料の音楽の用意")"
 args=(scripts/setup.mjs --data "$DATA"); [ -n "$FOOTAGE" ] && args+=(--footage "$FOOTAGE")
 STUDIO_PY="$PY" STUDIO_TOOLS="$BIN" node "${args[@]}" 2>&1 | tee -a "$LOG" | sed 's/^/      /'
 
-step 8 "A shortcut"
+step 8 "$(t "A shortcut" "ショートカット")"
 ln -sf "$ROOT/Start Lazycow.command" "$HOME/Desktop/Lazycow Studio"
-ok "Lazycow Studio on your Desktop"
+ok "$(t "Lazycow Studio on your Desktop" "デスクトップに Lazycow Studio を置きました")"
 VERSION=$(sed -n 's/^  "version": "\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -n 1)
 printf '{"root":"%s","version":"%s","data":"%s","node":"%s","uv":"%s"}\n' "$ROOT" "$VERSION" "$DATA" "$(val node.version)" "$(val uv.version)" > "$LC/installed.json"
 
 say ""
 say "\033[32m  SETUP COMPLETE. No serial number. No CD key. No crack. It is free. Really.\033[0m"
-say "   Opening the studio... Lazy Kenji will show you around."
+say "   $(t "Opening the studio... Lazy Kenji will show you around." "セットアップが終わりました。次からは、デスクトップの Lazycow Studio を開いてください。スタジオを開いています…")"
 node "$ROOT/scripts/app.mjs"

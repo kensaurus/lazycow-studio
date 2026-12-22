@@ -306,7 +306,7 @@ const Hook: React.FC<{ beat: StoryBeat; style: TextStyle; strike?: boolean }> = 
   return (
     <>
       <Scrim x={L.hook.x} y={L.hook.y} w={L.hook.w} h={L.hook.h} alpha={alpha} strength={0.42} />
-      <Scrim x={L.hookEn.x} y={L.hookEn.y} w={L.hookEn.w} h={L.hookEn.h * 0.7} alpha={alpha} strength={0.5} />
+      {beat.en ? <Scrim x={L.hookEn.x} y={L.hookEn.y} w={L.hookEn.w} h={L.hookEn.h * 0.7} alpha={alpha} strength={0.5} /> : null}
       <div
         style={{
           position: "absolute",
@@ -339,6 +339,7 @@ const Hook: React.FC<{ beat: StoryBeat; style: TextStyle; strike?: boolean }> = 
                   key={index}
                   style={{
                     display: "inline-block",
+                    whiteSpace: "pre",  // a space in a box of its own has no width: "Coffee,madeslowly."
                     opacity: opacity * (state === "next" ? 0.58 : 1) * dim,
                     color: state === "now" ? p.accent : undefined,
                     transform,

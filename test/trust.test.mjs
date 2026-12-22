@@ -66,7 +66,8 @@ function fakeReq(chunks, headers = {}) {
 
 test("a JSON body is an object, and a runaway body stops at the limit with 413", async () => {
   assert.deepEqual(await readJson(fakeReq(['{"slug":', '"fire-1"}'])), { slug: "fire-1" });
-  assert.deepEqual(await readJson(fakeReq(["not json"])), {});
+  await assert.rejects(readJson(fakeReq(["not json"])), (e) => e.status === 400 && e.code === "bad_json");  // read as {}, it meant "every theme" to /api/autopilot
+  assert.deepEqual(await readJson(fakeReq([" \n"])), {});
   assert.deepEqual(await readJson(fakeReq(["null"])), {});  // used to crash a route reading b.slug
   assert.deepEqual(await readJson(fakeReq(["[1,2]"])), {});
   assert.deepEqual(await readJson(fakeReq([])), {});

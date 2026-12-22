@@ -75,6 +75,7 @@
           "viewport": { "$ref": "#/$defs/viewport" },
           "before": { "$ref": "#/$defs/asset", "description": "The screen before the release (optional). PNG, JPEG or WebP." },
           "after": { "$ref": "#/$defs/asset", "description": "The screen in this release. PNG, JPEG or WebP, at most 25 MB and 12000 px a side." },
+          "art": { "type": "boolean", "description": "Finished store artwork with its own words and drawn phone: the video finds the app's screen in it, uses its words when there is no caption, and never puts it in an App Store preview. Default false." },
           "caption": { "type": "string", "maxLength": 120, "description": "Otherwise a changelog line for this surface, else the next unused one." },
           "focus": {
             "type": "object",
@@ -113,7 +114,7 @@
           { "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "maxLength": 140 }, "surface": { "type": "string", "maxLength": 40 } } }
         ]
       },
-      "description": "One change per line, in plain words. A line with a surface captions that screen; the rest caption screens in order, and up to four left over make a What's new card (not in App Store previews)."
+      "description": "One change per line, in plain words. A line with a surface captions that screen; the rest caption screens in order, and up to three left over are shown on their own when there is room (not in App Store previews)."
     },
     "expiresAt": { "type": "string", "format": "date-time", "description": "When the kit's signed links stop working." },
     "source": { "type": "object", "description": "Who made the kit (ignored by the studio).", "properties": { "name": { "type": "string" }, "url": { "type": "string" } } },

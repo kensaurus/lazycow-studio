@@ -38,7 +38,7 @@ function shortHtml() {
       <p class="meta">${esc(tr("rc_x.short.how", { u: C.url }))} <button class="linkbtn" data-rcedit="1">${esc(tr("rc_x.change"))}</button> <button class="linkbtn" data-rcslon="0">${esc(tr("rc_x.off"))}</button></p></section>`;
   }
   const f = (name, label, val, ph, type = "text") => `<label>${esc(label)}<input name="${name}" type="${type}" autocomplete="off" data-lyfocus="sl-${name}" value="${esc(slDraft[name] ?? val ?? "")}" placeholder="${esc(ph)}"></label>`;
-  return `<section class="sheet">${head}<p class="meta">${esc(tr("rc_x.short.why"))}</p>
+  return `<section class="sheet">${head}${why("rc_x.short.why")}
     <form class="vi-form" data-slform="1"><p class="note">${esc(tr("rc_x.short.steps"))}</p>
       ${f("url", tr("rc_x.short.url"), C.url, "https://s.example.com")}
       ${f("key", tr("vi_r.keyl"), "", C.keySet ? tr("vi_r.kept", { a: "" }) : "", "password")}
@@ -49,7 +49,7 @@ function gbpHtml() {
   const G = reach.gbp, head = `<h2>${ico("pin", "sm")} ${esc(tr("rc_x.gbp.h"))}</h2>`;
   if (G.error) {
     const allow = /allowed yet|Connect Google/.test(G.error);
-    return `<section class="sheet">${head}<p class="meta">${esc(tr("rc_x.gbp.why"))}</p><p class="meta warnline">${ico("alert", "sm")} ${esc(G.error)}</p>
+    return `<section class="sheet">${head}${why("rc_x.gbp.why")}<p class="meta warnline">${ico("alert", "sm")} ${esc(G.error)}</p>
       ${allow ? `<a class="btn primary" href="/api/youtube/connect?extra=gbp" data-kind="bring">${ico("link", "sm")}${esc(tr("rc_x.gbp.allow"))}</a>` : ""}
       ${/Basic API Access/.test(G.error) ? `<a class="btn primary" href="https://support.google.com/business/contact/api_default" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(tr("rc_x.gbp.apply"))}</a>
         <form class="vi-form" data-rcapplied="1"><label>${esc(tr("rc_x.gbp.case"))}<input name="case" autocomplete="off" maxlength="40" pattern="[A-Za-z0-9-]*" placeholder="2-1234567890123"></label>

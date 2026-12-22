@@ -56,8 +56,8 @@ function clRecentHtml(b) {
   if (clRecent === null) { clRecent = undefined; api("/api/helper/recent").then((r) => { clRecent = r.rows || []; if (page === "keys") renderHome(true); }, () => { clRecent = []; }); }
   const rows = clRecent || [];
   const st = (r) => (r.status === "done" ? "okline" : ["failed", "error"].includes(r.status) ? "bad" : "meta");
-  return `<p class="meta">${esc(tr("p30_cl.may"))}</p>
-    ${b.connected || b.autoConnect ? `<div class="row"><button type="button" data-clunlink="1" data-kind="drop">${ico("x", "sm")}${esc(tr("p30_cl.unlink"))}</button><span class="meta">${esc(tr("p30_cl.unlinkhint"))}</span></div>` : ""}
+  return `${why("p30_cl.may")}
+    ${b.connected || b.autoConnect ? `<div class="row"><button type="button" data-clunlink="1" data-kind="drop">${ico("x", "sm")}${esc(tr("p30_cl.unlink"))}</button>${why("p30_cl.unlinkhint")}</div>` : ""}
     <details class="cl-recent"><summary>${esc(tr("p30_cl.recent", { n: rows.length }))}</summary>
       ${rows.length ? `<ol class="hm-list">${rows.map((r) => `<li><b class="hm-when">${esc(whenText(r.ended))}</b><span class="${st(r)}">${esc(r.what)}</span><span class="meta">${esc(WN.plain(r.last))}</span></li>`).join("")}</ol>` : `<p class="meta">${esc(tr("p30_cl.none"))}</p>`}</details>`;
 }
@@ -163,13 +163,13 @@ function p30Health() {
   return `<p class="note p30-health ${bad ? "warn" : "ok"}" role="status">${ico(bad ? "alert" : "check", "sm")} ${esc(line)}</p>`;
 }
 Object.assign(I18N.en, {
-  "p30_ph.here": "{n} posts in the next 7 days go out from this computer (the next {t}): keep it on with the studio running then; late ones are sent when it is back.",
+  "p30_ph.here": "Keep this computer on: {n} posts to send, next {t}",
   "p30_ph.bad": "{n} posts failed or went missing in the last 7 days: see What needs you.",
   "p30_ph.ok": "Every booked post has its way out; the networks that hold their own schedule post even with this computer off.",
   "p30_ph.drawer": "This computer sends it {t}: keep it on with the studio running then.",
 });
 Object.assign(I18N.ja, {
-  "p30_ph.here": "この7日で{n}件はこのPCから送ります（次は{t}）。その時刻にPCとスタジオを起動しておいてください。遅れた分は再開時に送ります。",
+  "p30_ph.here": "このPCをつけたままに：これから{n}件を送信、次は{t}",
   "p30_ph.bad": "この7日で{n}件が失敗または未確認です。「対応が必要」を見てください。",
   "p30_ph.ok": "予約はすべて送り先があります。予約を相手側で持つSNSは、PCが止まっていても投稿されます。",
   "p30_ph.drawer": "このPCが{t}に送ります。その時刻にPCとスタジオを起動しておいてください。",

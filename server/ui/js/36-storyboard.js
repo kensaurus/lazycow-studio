@@ -40,7 +40,7 @@ function sbPanel(slug, v) {
       : `<div class="sbothers">${o.others.map((p) => `<button type="button" data-sbuse="${p.id}" ${sbBusy ? "disabled" : ""} title="${esc([p.file, p.shows, p.usedIn ? tr("sb.used", { n: p.usedIn }) : ""].filter(Boolean).join("\n"))}" data-kind="make">
         <span class="rvshot" style="background-image:url('${thumb(p.thumb || "", 240)}')"></span><span>${esc(tr("sb.use"))}</span></button>`).join("")}</div>`;
   return `<div class="sbpanel"><div class="row-tight"><b>${esc(tr("sb.others", { n: x.shot }))}</b><button type="button" class="mini" data-sbclose="1" data-kind="open">${esc(tr("sb.keep"))}</button></div>
-    ${x.missing ? `<p class="meta">${esc(tr("sb.missing"))}</p>` : ""}${x.wrong ? `<p class="meta">${esc(tr("sb.wrong", { w: x.wrong }))}</p>` : ""}${body}<p class="meta">${esc(tr("sb.after"))}</p></div>`;
+    ${x.missing ? `<p class="meta">${esc(tr("sb.missing"))}</p>` : ""}${x.wrong ? `<p class="meta">${esc(tr("sb.wrong", { w: x.wrong }))}</p>` : ""}${body}${why("sb.after")}</div>`;
 }
 async function sbAsk(slug, shot) {
   const k = sbKey(slug, shot);

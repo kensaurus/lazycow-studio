@@ -54,8 +54,8 @@ export function pythonRunner({ py, cwd, env, kill, before = ["-m"] }) {
     });
   }
 
-  async function result(module, action, input, { timeoutMs, start, late, name }) {
-    const r = await run([module, action], { input: JSON.stringify(input), timeoutMs });
+  async function result(module, action, input, { timeoutMs, start, late, name, env: own = env }) {
+    const r = await run([module, action], { input: JSON.stringify(input), timeoutMs, env: own });
     if (r.startError) throw failure(`${start} could not start Python: ${r.startError.message}`, { status: 500 });
     if (r.late) throw failure(late, { status: 504, code: "timeout" });
     const said = resultOf(r.out);

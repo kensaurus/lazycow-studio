@@ -70,6 +70,6 @@ function setupReport() {
 }
 function setupReportHtml() {
   if (!overviewLoaded) return "";
-  return `<h3 class="ev-h">${esc(tr("sr.h"))}</h3><p class="meta">${esc(tr("sr.note"))}</p>
+  return `<h3 class="ev-h">${esc(tr("sr.h"))}${why("sr.note")}</h3>
     <p><button type="button" data-srcopy="1" data-kind="do">${ico("copy", "sm")}${esc(tr("sr.copy"))}</button></p><details><summary>${esc(tr("sr.show"))}</summary><pre class="doc">${esc(setupReport())}</pre></details>`;
 }

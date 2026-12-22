@@ -61,6 +61,10 @@ if (zipArg) {
 const releaseJson = { version, zip: zipName, url: `https://github.com/${REPO}/releases/download/v${version}/${zipName}`, sha256: sha };
 want.set(join(PKG, "lib", "release.json"), JSON.stringify(releaseJson, null, 2) + "\n");
 
+// 5. "Cite this repository" on GitHub names the version (it said 0.7.1 for six weeks).
+const cite = lf(read(join(ROOT, "CITATION.cff")) || "");
+if (cite) want.set(join(ROOT, "CITATION.cff"), cite.replace(/^version: .*$/m, `version: ${version}`));
+
 const stale = [];
 for (const [p, text] of want) {
   const now = read(p);

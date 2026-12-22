@@ -269,6 +269,9 @@ def test_an_explainer_is_approved_by_itself_only_when_every_check_holds():
     assert "face" in ex.why_not_approve(script=s, library=s, faces=True, **c)
     assert ex.why_not_approve(script=s, library=s, faces=True, consent=True, **c) is None
     assert ex.why_not_approve(script=None, library=None, **c) == "its script is missing"
+    for left in ({"yt": "What this video explains, in two or three sentences."}, {"scenes": [{"kind": "steps", "steps": [{"ja": "はじめにすること"}]}]}):
+        sample = {**s, **left}
+        assert "sample words" in ex.why_not_approve(script=sample, library=sample, **_clean(sample)), "the studio's own sample words never go out by themselves"
     assert ex.why_not_approve(script=s, library=s, manifest=None, res=c["res"]) == "it is not rendered yet"
 
 

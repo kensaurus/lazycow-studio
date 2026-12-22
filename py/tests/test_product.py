@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from studio import product
+from studio import film, pictures, product
 from studio.config import ROOT
 
 SCHEMA = json.loads((ROOT / "docs" / "product-kit.schema.json").read_text(encoding="utf-8"))
@@ -211,6 +211,7 @@ def _kit_folder(tmp_path: Path, **over) -> Path:
 def home(tmp_path, monkeypatch):
     h = tmp_path / "product"
     monkeypatch.setattr(product, "HOME", h)
+    monkeypatch.setattr(pictures, "words_in", lambda paths, lang="en": {})  # Windows' own reader: slow, and other words on another computer
     return h
 
 
@@ -221,7 +222,8 @@ def test_fetch_keeps_clean_copies_under_names_the_studio_gives(tmp_path, home):
     files = home / "quiet-notes-1-4-0" / "files"
     assert sorted(p.name for p in files.iterdir()) == sorted([
         "s-home-before.png", "s-home-before.thumb.jpg", "s-home-after.png", "s-home-after.thumb.jpg",
-        "s-search-after.png", "s-search-after.thumb.jpg", "s-web-after.png", "s-web-after.thumb.jpg", "logo.png"])
+        "s-search-after.png", "s-search-after.thumb.jpg", "s-web-after.png", "s-web-after.thumb.jpg", "logo.png",
+        "s-home-after.look.json", "s-search-after.look.json", "s-web-after.look.json"])  # what studio.pictures saw, kept beside each picture
     from PIL import Image
 
     with Image.open(files / "s-search-after.png") as im:  # was a JPEG with camera tags
@@ -388,30 +390,32 @@ def _kit(screens, recordings=(), changelog=(), **brand):
             "changelog": [{"text": t, "surface": s} for t, s in changelog]}
 
 
-def test_a_social_cut_has_a_title_reveals_cards_and_an_end():
+def _said(pl) -> list[str]:
+    return [film.spoken(s["lines"], pl["film"]["lang"]) for s in pl["film"]["shots"] if s["lines"]]
+
+
+def test_a_social_cut_is_a_film_that_opens_on_the_first_line_and_ends_on_the_app(home):
     kit = _kit([_shot("home"), _shot("search", before=False), _shot("web", 2880, 1800, "desktop", before=False, vw=1440, vh=900)],
                changelog=[("A calmer home", "Home"), ("Faster search", ""), ("Widgets", ""), ("Dark mode", "")])
+    kit["film"] = {"length": "full"}
     pl = product.plan(kit, "social-9x16")
-    assert pl["preset"]["width"] == 1080 and pl["title"]["from"] == 0
-    assert [s["kind"] for s in pl["scenes"]] == ["compare", "screen", "screen"]
-    assert pl["scenes"][0]["caption"] == "A calmer home"  # its surface's line first
-    assert pl["scenes"][1]["caption"] == "Faster search"  # then the next unused line
-    assert pl["news"]["lines"] == ["Dark mode"] and pl["end"]["kind"] == "card"
-    assert pl["scenes"][0]["before"].endswith("s-home-before.png") and pl["scenes"][0]["src"].startswith("product-kits/demo/files/")
-    # Each scene starts one overlap before the last one ends; the video ends with the end card.
-    ov = pl["overlap"]
-    seq = [pl["title"]] + pl["scenes"] + [pl["news"], pl["end"]]
-    for a, b in zip(seq, seq[1:]):
-        assert b["from"] == a["from"] + a["dur"] - ov
-    assert pl["durationInFrames"] == pl["end"]["from"] + pl["end"]["dur"]
-    assert 6 <= pl["seconds"] <= 60 and pl["seconds"] >= 20 - 0.1  # held toward the 20 s target
+    assert pl["preset"]["width"] == 1080 and pl["end"]["kind"] == "card"
+    # Its surface's line first, then the next unused one; a line no picture took is said on its own before the end.
+    assert _said(pl)[0].startswith("A calmer") and [x for x in _said(pl) if x in ("Faster search", "Widgets", "Dark mode")] == ["Faster search", "Widgets", "Dark mode"]
+    assert _said(pl)[-1] == "Demo" and pl["app"]["cta"] == "Get Demo"
+    both = [s for s in pl["film"]["shots"] if s["stage"] == "compare"]
+    assert all([q["src"].rsplit("/", 1)[1] for q in s["pics"]] == ["s-home-after.png", "s-home-before.png"] for s in both)
+    # The page reads the same shots as scenes: joined end to end, the last one the end.
+    assert [(s["from"], s["dur"]) for s in pl["scenes"]] == [(s["from"], s["dur"]) for s in pl["film"]["shots"]]
+    assert pl["durationInFrames"] == pl["end"]["from"] + pl["end"]["dur"] and 6 <= pl["seconds"] <= 60
+    assert {f["family"] for f in pl["fonts"]} >= {pl["film"]["type"]["display"], pl["film"]["type"]["body"]} & set(product.BUNDLED)
 
 
 def test_an_app_store_preview_shows_only_the_app_itself():
     kit = _kit([_shot("home"), _shot("web", 2880, 1800, "desktop", vw=1440, vh=900), _shot("ipad", 2048, 2732, "tablet", vw=1024, vh=1366)],
                changelog=[("A calmer home", "Home"), ("Faster search", "")])
     pl = product.plan(kit, "appstore-iphone")
-    assert pl["title"] is None and pl["news"] is None and pl["end"]["kind"] == "overlay"
+    assert pl["end"]["kind"] == "overlay" and "film" not in pl
     assert [s["id"] for s in pl["scenes"]] == ["home"] and pl["scenes"][0]["kind"] == "screen" and pl["scenes"][0]["before"] is None
     assert 15 <= pl["seconds"] <= 30
     assert any("web" in w and "ipad" in w for w in pl["warnings"])
@@ -434,14 +438,20 @@ def test_a_long_kit_leaves_out_its_last_screens_and_a_short_one_holds_longer():
     assert one["seconds"] >= 15 and product.check_spec("appstore-iphone", one["seconds"], 30, 886, 1920) == []
 
 
-def test_a_recording_follows_its_surface_and_holds_its_last_frame():
+def test_a_recording_follows_its_surface_and_holds_its_last_frame(home):
     rec = {"id": "flow", "surface": "Search", "viewport": {"width": 393, "height": 852, "device": "phone", "platform": ""},
            "file": {"file": "r-flow.mp4", "thumb": "r-flow.thumb.jpg", "width": 886, "height": 1920, "seconds": 1.2}, "caption": "Results as you type"}
-    kit = _kit([_shot("home", surface="Home"), _shot("search", surface="Search", before=False), _shot("settings", surface="Settings")], recordings=[rec])
-    pl = product.plan(kit, "social-1x1")
+    kit = _kit([_shot("home", surface="Home"), _shot("search", surface="Search", before=False), _shot("settings", surface="Settings")], recordings=[rec],
+               changelog=[("A calmer home", "Home"), ("Faster search", "Search"), ("New settings", "Settings")])
+    pl = product.plan(kit, "appstore-iphone")
     assert [s["id"] for s in pl["scenes"]] == ["home", "search", "flow", "settings"]
     flow = pl["scenes"][2]
     assert flow["kind"] == "recording" and flow["clipFrames"] == 36 and flow["dur"] >= flow["clipFrames"]  # 2.5 s at least
+    # A film keeps the same order (src/Film.tsx holds a clip on its last frame too).
+    kit["film"] = {"length": "full", "look": {"opening": "wall"}}
+    shots = [s for s in product.plan(kit, "social-1x1")["film"]["shots"][1:-1] if s["lines"]]
+    assert [s["pics"][0]["src"].rsplit("/", 1)[1] for s in shots] == ["s-search-after.png", "r-flow.mp4", "s-settings-after.png"]
+    assert shots[1]["pics"][0]["clip"] == 36 and shots[1]["dur"] >= 36
 
 
 def test_words_stay_readable_on_the_brands_colours():
@@ -486,7 +496,7 @@ def test_the_reviewer_is_priced_inside_the_ai_limits(home, monkeypatch):
     from studio import ai
 
     (home / "demo" / "renders").mkdir(parents=True)
-    pl = product.plan(_kit([_shot("home")]), "social-9x16")
+    pl = product.plan(_kit([_shot("home")], changelog=[("A calmer home", "")]), "social-9x16")
     (home / "demo" / "renders" / "social-9x16-props.json").write_text(json.dumps(pl), encoding="utf-8")
     (home / "demo" / "renders" / "social-9x16.mp4").write_bytes(b"\x00\x00\x00\x20ftypisom")
     (home / "demo" / "kit.json").write_text("{}", encoding="utf-8")
@@ -496,10 +506,32 @@ def test_the_reviewer_is_priced_inside_the_ai_limits(home, monkeypatch):
     assert e["total"] > 0 and e["fits"] in (True, False) and "caps" in e
     with pytest.raises(product.KitError):
         product.estimate({"slug": "pv-demo--social-9x16", "tools": ["music"]})
-    proj = product.review_project(pl)
-    assert proj["shots"][0]["role"] == "title card" and proj["shots"][-1]["role"] == "end card"
-    assert abs(sum(s["sec"] for s in proj["shots"]) - pl["seconds"]) < 3  # the scenes overlap, so a little longer than the video
+    assert abs(sum(s["sec"] for s in product.review_project(pl)["shots"]) - pl["seconds"]) < 0.01, "what is priced is as long as the video"
     shutil.rmtree(home)
+
+
+def test_the_reviewer_is_told_what_each_shot_of_a_film_shows(home):
+    kit = _kit([_shot("home"), _shot("search", before=False), _shot("web", 2880, 1800, "desktop", before=False, vw=1440, vh=900)], changelog=[("A calmer home", "Home"), ("Faster search", "Search")])
+    kit["app"]["tagline"] = "Notes that wait"
+    kit["film"] = {"length": "full", "look": {"opening": "type"}}
+    pl = product.plan(kit, "social-9x16")
+    got = product.review_project(pl)
+    assert got["shots"][0]["role"] == "opening: words alone" and got["shots"][0]["label"] == "A calmer home"
+    assert got["shots"][1]["role"] == "phone wiping from the old screen to the new one" and got["shots"][1]["src"] == "s-home-after.png"
+    assert got["shots"][-1]["role"] == "end card" and got["shots"][-1]["label"] == "Demo. Notes that wait. Get Demo"
+    assert not any(ch.isdigit() for s in got["shots"] for ch in s["role"]), "words, never a shot's id"
+    assert [b["en"] for b in got["beats"]] == [s["label"] for s in got["shots"] if s["label"]] and got["beats"][-1]["endSec"] == round(pl["seconds"], 2)
+    pic = {"src": "a.png", "w": 1179, "h": 2556, "crop": {"x": 0, "y": 0, "w": 1, "h": 1}}
+    assert film.seen({"stage": "hero", "pics": [pic], "pops": [{"tap": 9}]}) == "phone with the app's screen, a piece lifting out of it and pressed"
+    assert film.seen({"stage": "hero", "pics": [{**pic, "w": 2880, "h": 1800, "clip": 40}]}) == "computer screen with the app's screen, a recording playing"
+
+
+def test_the_reviewer_reads_an_app_store_preview_and_a_video_from_before_films(home):
+    pl = product.plan(_kit([_shot("home")], changelog=[("A calmer home", "Home")]), "appstore-iphone")
+    got = product.review_project(pl)
+    assert [s["role"] for s in got["shots"]] == ["Home", "end card"] and got["beats"][0]["en"] == "A calmer home"
+    old = product.review_project({**pl, "title": {"from": 0, "dur": 60}, "news": {"from": 90, "dur": 90, "lines": ["x"]}})  # its kept timeline still has these cards
+    assert [s["role"] for s in old["shots"]] == ["title card", "Home", "what's new card", "end card"]
 
 
 # ---------- a kit over https (the release-kit link path), with the network faked ----------
@@ -521,13 +553,16 @@ def test_an_https_kit_resolves_relative_files_and_never_stores_the_token(tmp_pat
     assert "SECRET" not in stored and json.loads(stored)["source"]["from"] == "https://kits.example/apps/qn/1.4.0/manifest.json"
 
 
-def test_a_second_kit_of_the_same_name_drops_the_old_renders(tmp_path, home):
+def test_a_second_kit_of_the_same_name_keeps_the_old_videos_as_earlier_ones(tmp_path, home):
     d = _kit_folder(tmp_path)
     product.fetch({"kitPath": str(d), "name": "qn"}, say=lambda *a, **k: None)
     (home / "qn" / "renders").mkdir()
-    (home / "qn" / "renders" / "social-1x1.json").write_text("{}", encoding="utf-8")
+    (home / "qn" / "renders" / "social-1x1.json").write_text(json.dumps({"preset": "social-1x1", "seconds": 14.2, "made": "2026-12-22T10:11:12"}), encoding="utf-8")
+    (home / "qn" / "renders" / "social-1x1.mp4").write_bytes(b"the first video")
     view = product.fetch({"kitPath": str(d), "name": "qn"}, say=lambda *a, **k: None)
-    assert view["renders"] == {} and not (home / "qn" / "renders").exists()
+    assert view["renders"] == {} and not (home / "qn" / "renders").exists(), "it was made from the kit this one replaces: never shown as current"
+    assert [(v["id"], v["preset"], v["seconds"]) for v in view["versions"]] == [("social-1x1~20261222101112", "social-1x1", 14.2)]
+    assert (home / "qn" / "versions" / "social-1x1~20261222101112.mp4").read_bytes() == b"the first video"
 
 
 def test_a_redirect_to_this_computer_is_refused():

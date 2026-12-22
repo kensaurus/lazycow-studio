@@ -55,9 +55,10 @@ after(async () => {
 const reel = (slug, status) => ({ slug, title: slug, hookText: slug, theme: "cafe", house: false, seconds: 15, clips: 5, type: "reel", rendered: true, updated: "2026-12-01T00:00:00Z", status, checks: [], faces: 0, channels: 0, notes: "" });
 const problem = (id) => ({ id, level: "red", title: `Cafe Kumo: ${id}`, detail: "It did not finish.", fix: { label: "See the log", href: "#/log" }, dismissable: true, first: new Date().toISOString() });
 /** A page on this studio. `stubs`: {"/api/path": answer}, changed by the test as it goes. */
-async function open({ width = 1440, height = 900, stubs = {}, seen = true } = {}) {
+async function open({ width = 1440, height = 900, stubs = {}, seen = true, full = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
   if (seen) await ctx.addInitScript(() => localStorage.setItem("lc.wz.seen", "1"));
+  if (full) { await ctx.addInitScript(() => localStorage.setItem("lc.ui.level", "full")); stubs = { ...stubs, "/api/ui": { level: "full", usage: {} } }; }
   const page = await ctx.newPage(), errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await ctx.route("**/api/**", (r) => {
@@ -117,7 +118,7 @@ test("first run: the sample cafe is offered, also when the list of projects answ
 test("the bell's panel is on the screen, under its button, and Escape gives the keyboard back", async (t) => {
   if (!browser) return t.skip(why);
   for (const width of [1440, 900, 390]) {
-    const { ctx, page } = await open({ width, stubs: returning() });
+    const { ctx, page } = await open({ width, stubs: returning(), full: true });
     await page.goto(`${base}/#/home`); await page.locator("#home .hm-grid").waitFor({ timeout: 30_000 });
     await page.click("#newsBtn");
     const seen = await page.evaluate(() => { const r = document.querySelector("#newsPanel").getBoundingClientRect(); return { top: !!document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(40, r.height / 2))?.closest("#newsPanel"), inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 }; });

@@ -129,7 +129,8 @@ function drawLanes() {
           const y = y0 + j * (h + 2), big = h >= 40 && w >= 96, th = big ? Math.round(h * 9 / 16) : 0;
           const r = overview.reels.find((z) => z.slug === p.slug), img = big && r?.hook ? thumb(r.hook, 60) : "";
           const tx = x0 + (img ? th + 9 : 8), cap = Math.max(0, Math.floor((w - (tx - x0) - 4) / 6.6));
-          const name = p.name.length > cap ? p.name.slice(0, Math.max(0, cap - 1)) + "…" : p.name;
+          // A Japanese letter is as wide as two Latin ones: count widths, or the name runs into the next day.
+          let name = "", used = 0; for (const ch of p.name) { const cw2 = ch.charCodeAt(0) > 0x2e7f ? 1.9 : 1; if (used + cw2 > cap - 1.5) { name += "…"; break; } name += ch; used += cw2; }
           m.hit.push({ x: x0, y, w, h, p });
           const drag = LANES.drag?.p?.id === p.id ? " dragging" : "";
           body += `<g class="ch s-${p.state}${p.movable ? " mov" : ""}${drag}" style="--c:${di.get(day)}">
@@ -357,7 +358,7 @@ function watchWires() {
   wireObs?.disconnect(); maps.forEach((m) => wireObs?.observe(m));
 }
 function nodeDetail(n) {
-  if (!n) { foot.detailShown = null; return `<p class="meta sm-hint">${ico("info", "sm")} ${tr("sm.hint")}</p>`; }
+  if (!n) { foot.detailShown = null; return `${why("sm.hint")}`; }
   const k = AH_KIND[n.kind], g = foot.g || {}, fresh = foot.detailShown !== n.id;  // it slides in when opened, not on every repaint
   foot.detailShown = n.id;
   const fact = (label, val) => `<div><dt>${label}</dt><dd>${val}</dd></div>`;
@@ -387,7 +388,7 @@ function nodeDetail(n) {
       ${n.clips != null ? fact(tr("sm.inlib"), n.clips.toLocaleString()) + fact(tr("sm.unusedh"), n.unused.toLocaleString()) : ""}
       ${n.src || n.checked ? fact(tr("sm.checkedh"), esc(ago(n.checked))) : ""}
     </dl>
-    ${n.id === "gphotos" ? `<p class="meta">${tr("src.gpnote")}</p>` : ""}
+    ${n.id === "gphotos" ? `${why("src.gpnote")}` : ""}
     ${n.src && !n.src.exists ? `<p class="bad">${ico("alert", "sm")} ${tr("src.missing")}</p>` : ""}
     <div class="row wrap">${acts.join("")}</div></section>`;
 }
@@ -483,7 +484,7 @@ function reportHtml(r) {
     ${(r.newest || []).length ? `<p class="meta">${tr("src.r.newest")}: ${r.newest.slice(0, 4).map((x) => esc(x.path.split(/[\\/]/).pop())).join(", ")}</p>` : ""}
     ${r.included ? includedHtml(r) : `
     ${r.homePlace === false ? `<p class="meta">${ico("info", "sm")} ${esc(tr("hm.noplace"))}</p>` : `<fieldset class="modes"><legend>${tr("src.how")}</legend>
-      <label><input type="radio" name="srcMode" value="gps" ${mode === "gps" ? "checked" : ""}> <b>${tr("src.gps")}</b> <span class="meta">${tr("src.gpstip")}</span></label>
+      <label><input type="radio" name="srcMode" value="gps" ${mode === "gps" ? "checked" : ""}> <b>${tr("src.gps")}</b> ${why("src.gpstip")}</label>
       <label><input type="radio" name="srcMode" value="trusted" ${mode === "trusted" ? "checked" : ""}> <b>${trR("src.trusted")}</b> <span class="meta">${trR("src.trustedtip")}</span></label>
     </fieldset>`}
     <div class="row"><button data-fsgo="${esc(r.path)}" data-kind="quiet">${ico("chev-l", "sm")}${tr("src.back")}</button><span class="grow"></span>
@@ -614,13 +615,16 @@ function footHealth() {
   return `<section class="panel fh" aria-label="${esc(tr("fh.title"))}">
     <div class="fh-head"><h3>${ico("camera")} ${tr("fh.title")}</h3><span class="meta">${trA("fh.hint")}</span></div>
     <h4 id="fhShoot" tabindex="-1">${tr("fh.shoot")} · ${h.shoot.length}</h4>
-    ${h.shoot.length ? `<div class="fh-shoot">${(foot.shootAll ? h.shoot : h.shoot.slice(0, 5)).map((t) => `<div class="fh-row"><b>${ico(THEME_ICON[t.theme] || "film", "sm")} ${esc(t.theme)}</b><span class="${t.left ? "" : "bad"}">${t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft")}</span><span>${esc(mkNeed(t))}</span><span class="meta">${t.camera ? tr("fh.with", { c: esc(t.camera) }) : ""}</span></div>`).join("")}</div>${h.shoot.length > 5 ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: h.shoot.length })}</button>` : ""}` : `<p class="meta">${tr("fh.allgood")}</p>`}
+    ${h.shoot.length ? `<div class="fh-shoot">${(foot.shootAll ? h.shoot : h.shoot.slice(0, 6)).map((t) => `<div class="fh-card">${ico(THEME_ICON[t.theme] || "film")}<b>${esc(t.theme)}</b>${countHtml("film", t.left || 0, t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"), "", t.left ? "" : "bad")}<span>${esc(mkNeed(t))}</span>${t.camera ? `<i title="${esc(tr("fh.with", { c: t.camera }))}">${ico(/dji|drone|mavic/i.test(t.camera) ? "drone" : /iphone|phone|pixel/i.test(t.camera) ? "phone" : "camera", "sm")}</i>` : ""}</div>`).join("")}</div>${h.shoot.length > 6 ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: h.shoot.length })}</button>` : ""}` : `<p class="meta">${tr("fh.allgood")}</p>`}
     <div class="fh-stats">
-      <div class="fh-stat ${low ? "warn" : ""}"><b>${h.reelsLeft}</b><span>${tr(h.reelsLeft === 1 ? "fh.reel1" : "fh.reels")}</span><span class="meta">${trA("fh.fresh", { n: h.fresh, all: h.clips })}</span>${h.more ? `<span class="meta"><b>${tr("fh.moreest", { r: moreReels() })}</b> ${tr("fh.morewhy", { c: h.more.cap })}</span>` : ""}${h.seconds?.usableSec ? `<span class="meta" data-fhseen="1">${esc(tr("rw.seen", { a: h.seconds.shownSec.toLocaleString(), b: h.seconds.usableSec.toLocaleString(), p: h.seconds.share, o: h.seconds.open, v: h.seconds.videos }))}</span>` : ""}${h.moments?.videos ? `<span class="meta" data-fhmoments="1">${esc(tr("fh.moments", { i: h.moments.indexed.toLocaleString(), v: h.moments.videos.toLocaleString(), m: h.moments.moments.toLocaleString() }))}${h.moments.indexed < h.moments.videos ? ` <button class="linkbtn" data-readmoments="1">${tr("fh.readmoments")}</button>` : ""}</span>` : ""}${h.kinds?.reels ? `<span class="meta" data-fhkinds="1">${esc(tr("fh.kinds", { r: h.kinds.reels, k: h.kinds.kinds, e: h.kinds.effective, p: Math.round(h.kinds.plainShare * 100) }))}</span>` : ""}</div>
-      <div class="fh-stat fh-reuse"><span>${tr("fh.reuse")}</span>
+      <div class="fh-stat ${low ? "warn" : ""}"><span>${tr(h.reelsLeft === 1 ? "fh.reel1" : "fh.reels")}${whyText([tr("fh.fresh", { n: h.fresh, all: h.clips }), h.more ? `${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: h.more.cap })}` : "",
+        h.seconds?.usableSec ? tr("rw.seen", { a: h.seconds.shownSec.toLocaleString(), b: h.seconds.usableSec.toLocaleString(), p: h.seconds.share, o: h.seconds.open, v: h.seconds.videos }) : "", h.kinds?.reels ? tr("fh.kinds", { r: h.kinds.reels, k: h.kinds.kinds, e: h.kinds.effective, p: Math.round(h.kinds.plainShare * 100) }) : ""].filter(Boolean).join(" "))}</span>
+        <span class="fh-num"><b>${h.reelsLeft}</b>${h.more ? countHtml("refresh", `+${moreReels()}`, tr("fh.moreest", { r: moreReels() })) : ""}</span>${meterHtml(h.fresh, h.clips, tr("fh.fresh", { n: h.fresh, all: h.clips }).replace(/<[^>]+>/g, ""), low ? "bad" : "")}
+        ${h.moments?.videos && h.moments.indexed < h.moments.videos ? `<span class="fh-read" data-fhmoments="1">${meterHtml(h.moments.indexed, h.moments.videos, tr("fh.moments", { i: h.moments.indexed.toLocaleString(), v: h.moments.videos.toLocaleString(), m: h.moments.moments.toLocaleString() }))}<button class="linkbtn" data-readmoments="1" title="${esc(tr("fh.moments", { i: h.moments.indexed.toLocaleString(), v: h.moments.videos.toLocaleString(), m: h.moments.moments.toLocaleString() }))}">${tr("fh.readmoments")}</button></span>` : ""}</div>
+      <div class="fh-stat fh-reuse"><span>${tr("fh.reuse")}${(h.mostReused || []).length ? whyText(`${tr("fh.top")}: ${h.mostReused.slice(0, 3).map((m) => `${m.file} ×${m.uses}`).join(" · ")}`) : ""}</span>
         <div class="fh-stack" role="img" aria-label="${esc(tr("fh.reuse"))}: ${r.never || 0} / ${r.once || 0} / ${r.twice || 0} / ${r["3+"] || 0}">${seg("never", "n0")}${seg("once", "n1")}${seg("twice", "n2")}${seg("3+", "n3")}</div>
         <span class="meta fh-key"><i class="n0"></i>${tr("fh.never")} ${r.never || 0} <i class="n1"></i>${tr("fh.once")} ${r.once || 0} <i class="n2"></i>${tr("fh.twice")} ${r.twice || 0} <i class="n3"></i>${tr("fh.more")} ${r["3+"] || 0}</span>
-        ${(h.mostReused || []).length ? `<span class="meta">${tr("fh.top")}: ${h.mostReused.slice(0, 3).map((m) => `${esc(m.file)} ×${m.uses}`).join(" · ")}</span>` : ""}</div>
+</div>
     </div>
     <!-- BL-210 (30 Nov 2026): what to film next leads (the review: "the best idea in the product is hidden"); cameras and
          the places map fold, so the panel is not three phone screens long. -->

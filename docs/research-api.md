@@ -1,7 +1,7 @@
 # Research API (Firecrawl): request and response shapes
 
 For the Research page. Server: `server/review.mjs`; logic: `py/studio/research.py`; tests: `py/tests/test_research.py`,
-`test/mcp.test.mjs`. Sources and costs: `docs/research/2026-11-09-firecrawl.md`.
+`test/mcp.test.mjs`.
 
 Everything here is **read-only**: results are suggestions for a person, never post copy, and nothing is posted.
 Every successful answer has `summary` (one plain sentence to show first) and `sources` (the URLs it came from).

@@ -81,6 +81,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:css/09-plain.css-->
 <!--ui:css/10-footmap.css-->
 <!--ui:css/11-kinds.css-->
+<!--ui:css/12-first-reel.css-->
 </style>
 <style>
   /* ---------- fx (24 Nov): Activity log › "Why each clip was picked" in one line a reel, like "Everything the studio did"
@@ -98,7 +99,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
   /* ---------- Track A (24 Nov): the loop strip on Today (Plan → Do → Check → Act, and back to Plan), Make reels'
      "Use what worked" box and theme results, Settings › Workflow › Runs by itself: making reels. Prefix lpa-. ---------- */
   .lpa { margin: 2px 0 14px; border: 1px solid var(--ink); background: var(--panel); }
-  .lpa-head { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 7px 12px; background: var(--ink); color: #e9e6da; font-size: 13px; }
+  .lpa-head { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 7px 12px; background: var(--t-bg); color: #e9e6da; font-size: 13px; }
   .lpa-head b.lpa-t { color: var(--pop); font: 700 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
   .lpa-head .lpa-say { flex: 1 1 360px; min-width: 0; }
   .lpa-head a { color: #e9e6da; white-space: nowrap; }
@@ -253,6 +254,11 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
     <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
     <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12h2M6 8v8M10 5v14M14 9v6M18 7v10M22 12h-2"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/></symbol>
+    <symbol id="i-low" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path d="M9 3h6v11H9zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+    <symbol id="i-robot" viewBox="0 0 24 24"><path d="M4 8h16v11H4zM12 4v4M9 12v2M15 12v2M9.5 16.5h5M2 12v3M22 12v3"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4"/></symbol>
     <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
@@ -291,7 +297,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
       <button class="navico" data-page="more" data-sec="more"><svg class="i sm"><use href="#i-grid"/></svg><span data-t="nav.more">More tools</span></button>
     </nav>
     <button id="palBtn" class="palbtn" title="Search reels, pages, networks and help, or type what you want to do"><svg class="i sm"><use href="#i-search"/></svg><span data-t="pal.btn">Search or do…</span><kbd>Ctrl K</kbd></button>
-    <button id="startBtn" class="startbtn" hidden title="Getting started: what to set up next"><span class="ring"></span><span class="n">0/7</span></button>
+    <button id="startBtn" class="startbtn" hidden title="Getting started: what to set up next"><span class="ring"></span><span class="stlab" data-t="fj.setup">Setup</span><span class="n">0/7</span></button>
     <button id="helpBtn" class="icon helpbtn" title="Help and keyboard shortcuts (?)" aria-label="Help"><span aria-hidden="true">?</span></button>
     <span class="crumb edit-only"><a href="#/reels" data-t="nav.reels">Reels</a><svg class="i sm"><use href="#i-chev-r"/></svg><b id="crumbTitle"></b></span>
     <span class="edit-only" style="display:inline-flex;gap:4px">
@@ -514,4 +520,8 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:js/34-recipe.js-->
 <!--ui:js/35-backup.js-->
 <!--ui:js/36-storyboard.js-->
+<!--ui:js/37-first-reel.js-->
+<!--ui:js/38-app-film.js-->
+<!--ui:js/39-app-mushi.js-->
+<!--ui:js/40-projects-move.js-->
 </script>

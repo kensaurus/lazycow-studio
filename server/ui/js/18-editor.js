@@ -493,7 +493,7 @@ async function loadPosting() {
 }
 function ytConnectHtml() {
   if (!yt.app) return `<p class="note">${ico("info", "sm")} ${tr("x.ytsetup")}</p>${page === "keys" ? "" : `<p><a class="btn primary" href="#/keys/google" data-kind="open">${ico("shield", "sm")}${tr("x.ytsetupgo")}</a></p>`}`;
-  return `<div class="row"><a class="btn primary" href="/api/youtube/connect" data-kind="bring">${ico("play", "sm")}${tr("yt.connect")}</a><span class="meta">${tr("x.ytconnecthint")}</span></div>`;
+  return `<div class="row"><a class="btn primary" href="/api/youtube/connect" data-kind="bring">${ico("play", "sm")}${tr("yt.connect")}</a>${why("x.ytconnecthint")}</div>`;
 }
 /* Bookings whose headline already goes out on the same network within 14 days: id → the other booking. */
 function repeatMap(list) {
@@ -577,7 +577,7 @@ function ytBox() {
   return `<div class="yt-box"><div class="meta" style="margin-bottom:6px">${ico("play", "sm")} ${esc(yt.channel?.title || "")} · ${tr("x.ytmeta")}</div>
     <div class="row"><input type="datetime-local" id="ytAt" value="${nextSlot()}">${tzHint()}<button class="primary" id="ytSchedule" data-kind="send">${ico("cal", "sm")}${tr("x.schedule")}</button></div>
     <div class="row"><select id="ytPrivacy"><option value="private">${tr("yt.private")}</option><option value="unlisted">unlisted</option><option value="public">${tr("yt.public")}</option></select><button id="ytNow" data-kind="send">${ico("send", "sm")}${tr("x.uploadnow")}</button></div>
-    <p class="note">${tr("x.schednote")}</p></div>`;
+    ${why("x.schednote")}</div>`;
 }
 async function ytUpload(body) {
   const what = body.at ? `goes public ${whenText(body.at)}` : `uploads now as ${body.privacy}`;
@@ -746,7 +746,7 @@ async function renderInspector() {
     ${wordsBlock()}
     <h3>${ico("type")}${tr("ux2.pr.layout")}</h3>
     <div class="row">${Object.entries(STYLE_LABEL).map(([k, [icon, label, tip]]) => `<button class="toggle ${edit.style === k ? "on" : ""}" data-style="${k}" title="${tip}">${ico(icon, "sm")}${label}</button>`).join("")}</div>
-    <p class="note">${tr("ux2.pr.layoutnote")}</p>
+    ${why("ux2.pr.layoutnote")}
     ${dressBlock()}
     <h3>${ico("info")}${tr("ux2.pr.icons")}</h3>
     <div class="legend">

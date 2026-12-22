@@ -323,7 +323,10 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
                 checks, account = [_check("error", None, _scrub(f"The check could not finish: {type(err).__name__}: {err}"), "Press Check again.")], None
             via = "studio"
         else:
-            via, account = ("chrome" if net in used or net in CHROME_POSTS else "hand"), None
+            # Nothing booked here and no Chrome linked: the person posts it by hand, which needs no Chrome. Someone new
+            # read "Problem: Your Chrome is not linked" about three networks the same page calls Ready (22 Dec 2026).
+            by_chrome = net in used or (net in CHROME_POSTS and req.get("chrome") is not False)
+            via, account = ("chrome" if by_chrome else "hand"), None
             chrome = req.get("chrome") if via == "chrome" else None  # posted by hand: nothing to check here
             checks = [_check("chrome", True, "Your Chrome is linked: the studio posts here through it.")] if chrome is True else (
                 [_check("chrome", False, "Your Chrome is not linked, so posts booked here wait.",

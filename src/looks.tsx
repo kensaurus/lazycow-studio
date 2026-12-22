@@ -807,7 +807,7 @@ export const TypedHook: React.FC<{ beat: Beat; kicker?: Kicker | null; style: St
   return (
     <>
       <Pool x={L.hook.x} y={L.hook.y} w={L.hook.w} h={L.hook.h} alpha={alpha} strength={0.42} />
-      <Pool x={L.hookEn.x} y={L.hookEn.y} w={L.hookEn.w} h={L.hookEn.h * 0.7} alpha={alpha} strength={0.5} />
+      {beat.en ? <Pool x={L.hookEn.x} y={L.hookEn.y} w={L.hookEn.w} h={L.hookEn.h * 0.7} alpha={alpha} strength={0.5} /> : null}
       {kicker ? <Pool x={K.x} y={K.y} w={K.w * 0.8} h={K.h} alpha={alpha} strength={0.45} /> : null}
       {kicker ? (
         <div style={{ position: "absolute", left: K.x, top: K.y, width: K.w, color: PAPER, textShadow: SHADOW, opacity: alpha }}>

@@ -29,7 +29,7 @@
      when a browser reports "reduce" without the person asking for it (17 Nov: the owner's Chrome did). */
   html.mo-calm *, html.mo-calm *::before, html.mo-calm *::after { transition: none !important; animation: none !important; }
   @layer legacy {
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sr, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* Loading placeholders: the shape of what is coming, never a bare "…". */
   .skel { background: linear-gradient(90deg, var(--panel2) 0 40%, var(--panel3) 50%, var(--panel2) 60% 100%) 0 0 / 300% 100%; animation: skel 1.4s linear infinite; border-radius: var(--r-md); }
   }
@@ -419,10 +419,9 @@
   .fh-key i:first-child { margin-left: 0; }
   .fh-cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 14px; }
   .fh-cam { display: grid; gap: 3px; } .fh-cam .bar i { display: block; height: 100%; background: var(--moss); transform-origin: left; }
-  .fh-shoot { display: grid; } .fh-row { display: grid; grid-template-columns: 110px 80px 1fr minmax(120px, auto); gap: 8px; font-size: 13px; padding: 5px 0; border-top: 1px solid var(--line); align-items: baseline; }
-  .fh-row .bad { color: var(--bad); font-weight: 600; }
+  .fh-shoot { display: grid; }
   }
-  @media (max-width: 640px) { @layer legacy { .fh-stats { grid-template-columns: 1fr; } .fh-row { grid-template-columns: 1fr 70px; } .fh-row > span:nth-child(3), .fh-row > span:nth-child(4) { grid-column: 1 / -1; }
+  @media (max-width: 640px) { @layer legacy { .fh-stats { grid-template-columns: 1fr; }
   } }
   @layer legacy {
   details.panel summary { cursor: pointer; list-style: none; } details.panel summary::-webkit-details-marker { display: none; }
@@ -507,9 +506,6 @@
   .nrow > :not(.ntext) { flex: none; }
   .nrow.n-bad svg { color: var(--bad); } .nrow.n-ok svg { color: var(--accent); }
   .nfoot { margin-top: 10px; gap: 6px; flex-wrap: wrap; }
-  .wsrename { display: flex; align-items: center; gap: 6px; border-bottom: 1px dashed var(--line); cursor: text; }
-  .wsrename:hover, .wsrename:focus-within { border-bottom-color: var(--accent); } .wsrename svg { opacity: .55; flex: none; }
-  .wsrename input { border: 0; background: transparent; font: inherit; font-weight: 600; padding: 4px 0; width: 100%; }
   .rvrow { display: grid; grid-template-columns: 132px 1fr auto; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: start; }
   .rv2 { display: grid; grid-template-columns: 22px 8.5em 9.5em minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
   .rv2 > .meta:not(.rv2why) { grid-column: 3 / -1; }
@@ -671,10 +667,9 @@
   .pjcard .pjhead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .pjcard .pjname { font-size: 1.05rem; }
   .pjcard dl { display: grid; gap: 8px; margin: 0; } .pjrow { display: grid; grid-template-columns: 9.5em 1fr; gap: 8px; align-items: start; }
   .pjrow dt { color: var(--mute); display: flex; align-items: center; gap: 5px; font-size: var(--fs-sm); } .pjrow dd { margin: 0; min-width: 0; }
-  .pjrow .sbar { display: block; margin: 4px 0; } .pjall { margin: 4px 0 8px; }
+  .pjrow .sbar { display: block; margin: 4px 0; }
   @media (max-width: 480px) { .pjrow { grid-template-columns: 1fr; gap: 2px; } }
   .rvconsent { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0; font-weight: 600; }
-  .rvconsentwhy { margin: 2px 0 12px; max-width: 72ch; }
   .rvposter, .rvvid { width: 132px; height: 234px; background: var(--line) center/cover; border: 1px solid var(--ink); display: grid; place-items: center; color: #fff; padding: 0; }
   .rvvid { background: #111; }  /* a playing film letterboxes on black */
   /* the play mark sits at the foot of the frame: the middle of a hook frame is its headline */

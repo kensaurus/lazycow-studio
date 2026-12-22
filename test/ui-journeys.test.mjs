@@ -104,10 +104,10 @@ test("choosing a language in the setup wizard redraws the whole page, as the hea
   assert.match(script, /closest\("#lang"\)\) \{ setLang\(/);
 });
 
-test("the setup wizard never opens by itself on top of another dialog (it opened over the Projects panel)", () => {
+test("the setup wizard opens only when asked: a new user's first sight is Today's one step (22 Dec 2026)", () => {
   const at = script.indexOf("function paintStartChip()");
-  assert.match(script.slice(at, script.indexOf("\n}", at)), /setTimeout\(\(\) => \{ if \(!wz && !otherDialogOpen\(\)\) openWizard\(\); \}/);
-  assert.match(script, /function otherDialogOpen\(\) \{\n  return !!\(wsPanel \|\| pal \|\| drawer \|\| planner\)/);
+  assert.doesNotMatch(script.slice(at, script.indexOf("\n}", at)), /openWizard\(/, "the chip is drawn, nothing is opened");
+  assert.match(script, /closest\("#startBtn"\)\) \{ openWizard\(\); return; \}/, "one press on the Setup chip opens it");
 });
 
 test("the header's project chip always shows the project name, Main included", () => {
@@ -182,15 +182,15 @@ test("a project already open in its own studio opens there at once, not by a swi
   const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
   assert.match(server, /pinned: PINNED,\s+\/\/ a studio started for one project/, "a pinned studio says which project it holds");
   assert.match(server, /elsewhere: \{ \.\.\.otherStudios \}/, "the main studio lists projects open in other studios");
-  assert.match(script, /wsView\.elsewhere\?\.\[w\.id\] \? `<a class="btn primary"[^`]*target="_blank"/, "Open its studio is the main button");
+  assert.match(script, /there \? `<a class="wsmain" href="\$\{escUrl\(there\)\}" target="_blank"/, "its row opens that studio");
   assert.match(script, /tr\("ws\.pendingwhat"/, "a waiting switch says what it waits for");
 });
 
-test("the setup wizard waits for the accounts and posts before it calls a studio unfinished", () => {
-  // 15 Dec 2026: judged before they arrived, it covered a finished studio in every new browser.
+test("the setup chip waits for the accounts and posts before it calls a studio unfinished", () => {
+  // 15 Dec 2026: judged before they arrived, a finished studio read "2/4" in every new browser.
   const at = script.indexOf("function paintStartChip("), body = script.slice(at, at + 900);
-  const gate = body.indexOf("!startKnown"), opens = body.indexOf("wizardTried = true");
-  assert.ok(at > 0 && gate > 0 && opens > gate, "the facts are asked for before the wizard can open");
+  const gate = body.indexOf("!startKnown"), counts = body.indexOf("done === s.length");
+  assert.ok(at > 0 && gate > 0 && counts > gate, "the facts are asked for before the chip counts");
   assert.match(script.slice(script.indexOf("async function askStartFacts(")), /api\("\/api\/connections"\), api\("\/api\/youtube"\), api\("\/api\/posts"\)/);
 });
 

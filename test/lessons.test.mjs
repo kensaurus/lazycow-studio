@@ -34,7 +34,7 @@ test("Home shows one sentence, not a count, and the stages are renamed in Englis
   const server = read("../server/review.mjs"), strip = read("../server/ui/js/03-loop-reels.js"), pace = read("../server/ui/js/24-pace.js");
   assert.match(server, /lesson: lastLesson\(\)/);
   assert.doesNotMatch(server, /lessonsWeek/);
-  assert.match(strip, /paceLessonHtml\(LPA\.loop\?\.lesson\)/);
+  assert.match(strip, /paceLessonText\(LPA\.loop\?\.lesson\)/);
   assert.doesNotMatch(strip, /lpa_a\.a\.lessons/);
   assert.match(pace, /"lpa_a\.plan": "Film", "lpa_a\.do": "Make & approve", "lpa_a\.check": "See", "lpa_a\.act": "Next"/);
   assert.match(pace, /"lpa_a\.plan": "撮る", "lpa_a\.do": "作って承認", "lpa_a\.check": "見る", "lpa_a\.act": "次へ"/);

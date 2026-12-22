@@ -2,6 +2,66 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.46.0 (2026-12-22)
+
+### Added
+- **An intro video for your app, from its store link.** Make › App videos: paste an App Store or Google Play link, or the
+  app's own website. The studio reads the name, icon and pictures and makes a tall, a wide or a square video. A website
+  with no store link is photographed at phone size. Also `make_product_video` with `link`, and `POST /api/product/kits`.
+- **Your own screenshots, screen recordings and app icon.** Drop them on the same page; no store page needed. App
+  Store previews are made only from these: Apple allows nothing but the app itself in them. Also `files` and `app` on
+  `make_product_video`, and `POST /api/product/files`.
+- **Every app gets a video with its own look**: lettering, colours, opening, ending, cuts, music and sound effects are chosen from
+  its pictures and words. **Try another style** makes a different one. Also `film` on `make_product_video`.
+- **A voice in app videos**: your own, recorded line by line on the page, or one your computer already has.
+- Music, sound effects and length can be set for each app video.
+- **Voice, music and sound effects for explainers**, in one row in the editor: a computer voice that reads each scene, a
+  piece of music written for the film, and effects that suit each scene. Also `voice`, `music: "made"` and `effects` in a script.
+- **Keep, share and rearrange projects** from the Projects window (the dots beside a project): **Save as a file**, **Invite
+  someone** (the file and a message to send with it), **Back up now**, **Merge into another**, and its footage folder.
+  Each project says which apps are in it. Also `export_project`, `import_project`, `merge_projects`, and `POST /api/workspaces/pack`, `/unpack`, `/merge` and `/backup`.
+- **Move or copy an app to another project**, or give it one of its own, on the app's page. Also `move_app` and `POST /api/workspaces/move-app`.
+- **Earlier app videos are kept**, the last five of each format, to compare, download or delete. Also `app_video_extras`,
+  which keeps your own recording of a line too.
+- **Send an app video to Mushi**, or an explainer that shows the app, where the app's team can watch it, once you connect the app. Also `send_video_to_mushi` and
+  `POST /api/product/mushi`.
+- `make_product_video` works with only `name`, for an app that is already in the studio.
+- The app's name, its line, the button and each picture's words can be changed on the page (`POST /api/product/kit`).
+- **Explainers can show an app's screens.** The new scene kind `screen` shows one whole, and `app:<app>/<picture>` names it.
+  **Write an explainer with these pictures**, on the app's page, starts one.
+- **One card on Today shows the way to the first reel**: add videos, it is made, you watch it, you post it.
+- [Use the studio from a program](docs/api.md), a short start for the HTTP API, and a list of every MCP tool in
+  [docs/mcp.md](docs/mcp.md#every-tool).
+
+### Changed
+- **Far fewer words on every page.** Results, Today, Footage health, Accounts, AI blocks, the schedule and More tools show bars,
+  meters, thumbnails, network logos and icons with a number. The explanation is behind a small **?** beside each title.
+- The problems button is in the simple view too, in place of the bell.
+- An explainer shows an app's screen as wide as its words, and a tall one moves while it is read. It was a small card.
+- The README starts with one download button and three steps.
+- **A new explainer starts in the page's language and passes its check as it stands.** It opened with Japanese words and two
+  errors before. A cover and an end card need no picture now, and a film written in English has no Japanese labels.
+- "Product videos" is called **App videos**.
+- **Projects is one row per project: press it to open it.** Each row says how many posts are booked and when the
+  next one goes out. Name, colour, folder and sharing are behind the dots.
+- Accounts asks which networks you use when none is on yet, with the list open. It showed three zeros and a closed list.
+
+### Fixed
+- Words meant only for screen readers showed on some pages, the week's network column was too wide in Japanese, and the
+  header of Today's four cards could not be read in dark colours.
+- An upload that is refused half way no longer leaves a copy behind.
+- App videos are in the daily backup: their pictures, recordings, brand font, words and your own voice. They were left out.
+- A voice read at normal speed is no longer cut or moved off its line.
+- Accounts showed notes about one person's own Instagram and Threads accounts in everybody's studio.
+- **Every product video failed its own spec check**, because the file kept the full colour range. Files now carry the
+  colours the stores ask for, and say so, so a brand colour looks the same in every player.
+- The starter music arrives in parallel. One mood after another took over five minutes.
+- **A sample explainer never goes out by itself.** With automatic approval on, a script that still holds the studio's own
+  sample words waits in To review.
+- App previews made from a release kit no longer take screens the kit marks as Android or web. Apple rejects those.
+- Two apps with Japanese names no longer share one kit, and reading a store page again keeps the words you changed.
+- Networks you post to by hand are no longer reported as a problem when Chrome is not linked.
+
 ## 0.45.0 (2026-12-20)
 
 ### Added

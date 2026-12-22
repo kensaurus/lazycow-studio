@@ -1,0 +1,96 @@
+{
+  "_about": "The words of app videos (py/studio/film.py picks, src/Film.tsx draws). Nothing here is a finished template: each entry has a character on five scales (-1 to 1) and the planner draws from the ones close to the app's own, away from the ones its last videos used. Add an entry of a kind that exists and it is used; a new way to move or cut also needs its drawing in src/Film.tsx.",
+  "scales": { "warm": "cool to warm", "energy": "calm to lively", "soft": "sharp to soft", "retro": "modern to retro", "play": "serious to playful" },
+  "topics": {
+    "camera": { "words": ["camera", "photo", "photos", "film", "shutter", "selfie", "snap", "roll", "album", "カメラ", "写真", "フィルム", "撮", "アルバム", "現像"], "shift": { "retro": 0.3, "play": 0.2 }, "cuts": { "shutter": 3, "flash": 2, "develop": 2 }, "sounds": { "cut": "shutter", "land": "winder" } },
+    "music": { "words": ["music", "song", "playlist", "beat", "piano", "guitar", "audio", "podcast", "音楽", "曲", "ピアノ"], "shift": { "energy": 0.4 }, "cuts": { "bars": 2, "zoom": 1.5 }, "sounds": { "land": "chime" } },
+    "money": { "words": ["money", "budget", "bank", "invoice", "expense", "spending", "savings", "pay", "家計", "お金", "請求", "支払", "予算"], "shift": { "energy": -0.2, "soft": -0.3, "play": -0.4 }, "cuts": { "push": 2 }, "sounds": { "land": "coin" } },
+    "chat": { "words": ["chat", "message", "friends", "together", "guest", "guests", "party", "invite", "community", "dating", "みんな", "友だち", "招待", "ゲスト", "パーティ"], "shift": { "play": 0.4, "warm": 0.2, "energy": 0.2 }, "cuts": { "shape": 1.6 }, "sounds": { "land": "pop" } },
+    "travel": { "words": ["travel", "trip", "map", "route", "hotel", "flight", "hike", "camp", "旅", "地図", "ルート", "宿", "キャンプ"], "shift": { "energy": 0.1, "soft": 0.2 }, "cuts": { "whip": 2 }, "sounds": { "cut": "whoosh" } },
+    "body": { "words": ["workout", "fitness", "run", "running", "gym", "steps", "training", "筋トレ", "運動", "ランニング", "歩数"], "shift": { "energy": 0.7, "soft": -0.5 }, "cuts": { "whip": 2, "zoom": 2 }, "sounds": { "land": "thud" } },
+    "calm": { "words": ["sleep", "meditation", "calm", "journal", "diary", "breathe", "mindful", "relax", "睡眠", "瞑想", "日記", "癒"], "shift": { "energy": -0.8, "soft": 0.6 }, "cuts": { "develop": 2, "shape": 1.5 }, "sounds": { "land": "chime" } },
+    "food": { "words": ["recipe", "cook", "cooking", "restaurant", "food", "coffee", "kitchen", "レシピ", "料理", "食", "カフェ"], "shift": { "warm": 0.5, "soft": 0.3 }, "cuts": { "shape": 1.5 }, "sounds": { "land": "pop" } },
+    "learn": { "words": ["learn", "learning", "study", "language", "words", "quiz", "school", "practice", "学習", "勉強", "単語", "練習", "英語"], "shift": { "play": 0.3 }, "cuts": { "push": 1.5 }, "sounds": { "land": "tap" } },
+    "game": { "words": ["game", "games", "puzzle", "play", "arcade", "level", "ゲーム", "パズル"], "shift": { "play": 0.8, "energy": 0.5 }, "cuts": { "bars": 2, "zoom": 2 }, "sounds": { "land": "coin" } },
+    "work": { "words": ["team", "project", "task", "tasks", "code", "developer", "bug", "report", "deploy", "dashboard", "calendar", "仕事", "タスク", "チーム", "開発", "予定"], "shift": { "soft": -0.4, "retro": -0.4, "play": -0.3 }, "cuts": { "push": 2, "whip": 1.4 }, "sounds": { "land": "tap" } },
+    "past": { "words": ["disposable", "vintage", "retro", "analog", "classic", "polaroid", "cassette", "使い捨て", "レトロ", "昭和", "フィルム"], "shift": { "retro": 0.8, "warm": 0.3 }, "cuts": {}, "sounds": {} }
+  },
+  "type": {
+    "en": {
+      "storybook": { "at": { "warm": 0.6, "energy": 0.1, "soft": 0.5, "retro": 0.7, "play": 0.5 }, "display": "Fraunces", "weight": 800, "body": "DM Sans", "track": -0.035, "lead": 0.98 },
+      "poster": { "at": { "warm": 0.1, "energy": 0.9, "soft": -0.6, "retro": 0.1, "play": 0.1 }, "display": "Anton", "weight": 400, "body": "DM Sans", "track": -0.005, "lead": 1.02, "upper": true },
+      "marquee": { "at": { "warm": 0.2, "energy": 0.6, "soft": -0.3, "retro": 0.5, "play": 0.3 }, "display": "Bebas Neue", "weight": 400, "body": "Barlow Condensed", "track": 0.005, "lead": 0.94, "upper": true },
+      "plain": { "at": { "warm": 0, "energy": 0.2, "soft": 0, "retro": -0.8, "play": 0 }, "display": "DM Sans", "weight": 850, "body": "DM Sans", "track": -0.045, "lead": 1.0 },
+      "geometric": { "at": { "warm": 0.1, "energy": 0, "soft": 0.4, "retro": -0.2, "play": 0.4 }, "display": "Jost", "weight": 700, "body": "Jost", "track": -0.035, "lead": 1.0 },
+      "editorial": { "at": { "warm": 0.1, "energy": -0.7, "soft": 0.2, "retro": 0.3, "play": -0.7 }, "display": "Playfair Display", "weight": 700, "body": "DM Sans", "track": -0.025, "lead": 1.04 },
+      "fashion": { "at": { "warm": -0.1, "energy": -0.3, "soft": -0.4, "retro": 0, "play": -0.8 }, "display": "Bodoni Moda", "weight": 700, "body": "Jost", "track": -0.03, "lead": 1.02 },
+      "terminal": { "at": { "warm": -0.6, "energy": 0, "soft": -0.8, "retro": 0.2, "play": -0.2 }, "display": "IBM Plex Mono", "weight": 500, "body": "IBM Plex Mono", "track": -0.05, "lead": 1.08 }
+    },
+    "ja": {
+      "poster": { "at": { "warm": 0.4, "energy": 0.8, "soft": -0.1, "retro": 0.5, "play": 0.5 }, "display": "Dela Gothic One", "weight": 400, "body": "Zen Kaku Gothic New", "track": -0.02, "lead": 1.16 },
+      "round": { "at": { "warm": 0.4, "energy": 0, "soft": 0.8, "retro": 0, "play": 0.6 }, "display": "Zen Maru Gothic", "weight": 700, "body": "Zen Maru Gothic", "track": -0.02, "lead": 1.2 },
+      "plain": { "at": { "warm": 0, "energy": 0.2, "soft": 0, "retro": -0.8, "play": -0.1 }, "display": "Zen Kaku Gothic New", "weight": 700, "body": "Zen Kaku Gothic New", "track": -0.02, "lead": 1.2 },
+      "festival": { "at": { "warm": 0.6, "energy": 0.1, "soft": 0.4, "retro": 0.8, "play": 0.5 }, "display": "Kaisei Decol", "weight": 700, "body": "Zen Kaku Gothic New", "track": -0.02, "lead": 1.18 },
+      "book": { "at": { "warm": 0, "energy": -0.7, "soft": 0.2, "retro": 0.4, "play": -0.7 }, "display": "Zen Old Mincho", "weight": 700, "body": "Zen Kaku Gothic New", "track": 0, "lead": 1.24 },
+      "pixel": { "at": { "warm": -0.2, "energy": 0.3, "soft": -0.7, "retro": 0.6, "play": 0.6 }, "display": "DotGothic16", "weight": 400, "body": "Zen Kaku Gothic New", "track": -0.02, "lead": 1.18 }
+    }
+  },
+  "words": {
+    "rise": { "at": { "warm": 0, "energy": -0.1, "soft": 0, "retro": -0.2, "play": -0.3 } },
+    "slam": { "at": { "warm": 0.1, "energy": 0.9, "soft": -0.6, "retro": 0, "play": 0.2 } },
+    "mark": { "at": { "warm": 0.2, "energy": 0.3, "soft": -0.2, "retro": 0.3, "play": 0.2 } },
+    "wave": { "at": { "warm": 0.4, "energy": 0.4, "soft": 0.7, "retro": 0.2, "play": 0.9 } },
+    "tabs": { "at": { "warm": 0.4, "energy": 0.3, "soft": 0, "retro": 0.7, "play": 0.6 } },
+    "keys": { "at": { "warm": -0.5, "energy": 0, "soft": -0.7, "retro": 0.4, "play": -0.1 } }
+  },
+  "cuts": {
+    "hard": { "at": { "warm": 0, "energy": 0.6, "soft": -0.4, "retro": 0, "play": 0 }, "frames": 0, "sound": "tick" },
+    "push": { "at": { "warm": 0, "energy": 0, "soft": 0, "retro": -0.4, "play": 0 }, "frames": 13, "sound": "swish" },
+    "whip": { "at": { "warm": 0, "energy": 0.8, "soft": -0.3, "retro": 0, "play": 0.2 }, "frames": 9, "sound": "whoosh" },
+    "zoom": { "at": { "warm": 0, "energy": 0.8, "soft": -0.2, "retro": -0.4, "play": 0.3 }, "frames": 11, "sound": "whoosh" },
+    "shape": { "at": { "warm": 0.3, "energy": 0.1, "soft": 0.7, "retro": 0.1, "play": 0.7 }, "frames": 14, "sound": "pop" },
+    "bars": { "at": { "warm": 0.1, "energy": 0.6, "soft": -0.4, "retro": 0.4, "play": 0.5 }, "frames": 14, "sound": "swish" },
+    "flash": { "at": { "warm": 0.1, "energy": 0.5, "soft": -0.2, "retro": 0.3, "play": 0.2 }, "frames": 8, "sound": "shutter", "most": 2, "rare": true },
+    "shutter": { "at": { "warm": 0.2, "energy": 0.3, "soft": -0.2, "retro": 0.7, "play": 0.3 }, "frames": 12, "sound": "shutter", "rare": true },
+    "develop": { "at": { "warm": 0.4, "energy": -0.4, "soft": 0.6, "retro": 0.7, "play": 0 }, "frames": 18, "sound": "winder", "rare": true }
+  },
+  "patterns": {
+    "rays": { "at": { "warm": 0.6, "energy": 0.6, "soft": -0.1, "retro": 0.8, "play": 0.7 } },
+    "rings": { "at": { "warm": 0, "energy": 0.2, "soft": 0.6, "retro": 0, "play": 0.3 } },
+    "stripes": { "at": { "warm": 0.2, "energy": 0.4, "soft": -0.4, "retro": 0.6, "play": 0.3 } },
+    "dots": { "at": { "warm": 0.3, "energy": 0.3, "soft": 0.3, "retro": 0.4, "play": 0.8 } },
+    "disc": { "at": { "warm": 0.2, "energy": -0.3, "soft": 0.4, "retro": 0.2, "play": -0.1 } },
+    "grid": { "at": { "warm": -0.5, "energy": 0, "soft": -0.7, "retro": -0.2, "play": -0.4 } },
+    "plain": { "at": { "warm": 0, "energy": -0.5, "soft": 0, "retro": -0.7, "play": -0.6 } }
+  },
+  "textures": {
+    "grain": { "at": { "warm": 0.4, "energy": 0, "soft": 0.2, "retro": 0.8, "play": 0 } },
+    "halftone": { "at": { "warm": 0.3, "energy": 0.4, "soft": 0, "retro": 0.6, "play": 0.8 } },
+    "scan": { "at": { "warm": -0.5, "energy": 0.1, "soft": -0.6, "retro": 0.4, "play": 0 } },
+    "none": { "at": { "warm": 0, "energy": 0, "soft": 0, "retro": -0.8, "play": -0.1 } }
+  },
+  "openings": {
+    "burst": { "at": { "warm": 0, "energy": 0.8, "soft": -0.4, "retro": 0, "play": 0.2 }, "needs": 3, "photo": true },
+    "pile": { "at": { "warm": 0.5, "energy": 0.3, "soft": 0.2, "retro": 0.7, "play": 0.6 }, "needs": 3 },
+    "window": { "at": { "warm": 0.1, "energy": 0.4, "soft": 0, "retro": 0.1, "play": 0.1 }, "needs": 1, "photo": true },
+    "wall": { "at": { "warm": 0, "energy": 0.3, "soft": 0, "retro": -0.4, "play": 0.1 }, "needs": 4 },
+    "macro": { "at": { "warm": 0.1, "energy": -0.2, "soft": 0.1, "retro": 0, "play": -0.2 }, "needs": 1, "photo": true },
+    "storm": { "at": { "warm": 0, "energy": 0.5, "soft": 0, "retro": -0.2, "play": 0.4 }, "needs": 2, "pieces": 5 },
+    "roll": { "at": { "warm": 0.1, "energy": 0.2, "soft": 0, "retro": 0.3, "play": 0 }, "needs": 3 },
+    "type": { "at": { "warm": 0, "energy": 0.6, "soft": -0.3, "retro": -0.1, "play": 0 }, "needs": 0 }
+  },
+  "endings": {
+    "pieces": { "at": { "warm": 0.1, "energy": 0.3, "soft": 0.1, "retro": 0.1, "play": 0.5 }, "pieces": 3 },
+    "icon": { "at": { "warm": 0.1, "energy": 0.4, "soft": 0, "retro": 0, "play": 0.2 }, "icon": 400 },
+    "name": { "at": { "warm": 0, "energy": 0.3, "soft": -0.4, "retro": 0.4, "play": -0.1 } },
+    "phone": { "at": { "warm": 0.1, "energy": -0.2, "soft": 0.2, "retro": -0.2, "play": -0.1 }, "needs": 1 }
+  },
+  "songs": {
+    "sunday": { "at": { "warm": 0.7, "energy": 0, "soft": 0.6, "retro": 0.7, "play": 0.4 }, "bpm": [88, 98], "mode": "major", "chords": [[0, 5, 3, 4], [0, 2, 3, 4], [3, 4, 2, 5]], "keys": "epiano", "lead": "pluck", "drums": "dusty", "swing": 0.16, "colour": 7 },
+    "parade": { "at": { "warm": 0.5, "energy": 0.7, "soft": 0.1, "retro": 0.5, "play": 0.9 }, "bpm": [112, 122], "mode": "major", "chords": [[0, 3, 0, 4], [0, 4, 5, 3], [0, 3, 1, 4]], "keys": "organ", "lead": "marimba", "drums": "clap", "swing": 0.08, "colour": 0 },
+    "neon": { "at": { "warm": -0.4, "energy": 0.7, "soft": -0.3, "retro": 0.3, "play": 0.1 }, "bpm": [108, 118], "mode": "minor", "chords": [[0, 5, 2, 6], [0, 3, 5, 6], [5, 6, 0, 0]], "keys": "saw", "lead": "square", "drums": "four", "swing": 0, "colour": 7 },
+    "sprint": { "at": { "warm": -0.1, "energy": 1, "soft": -0.7, "retro": -0.3, "play": 0.1 }, "bpm": [126, 136], "mode": "minor", "chords": [[0, 0, 5, 6], [0, 5, 0, 6]], "keys": "saw", "lead": "pluck", "drums": "break", "swing": 0, "colour": 0 },
+    "glass": { "at": { "warm": 0, "energy": -0.8, "soft": 0.7, "retro": -0.2, "play": -0.3 }, "bpm": [74, 84], "mode": "major", "chords": [[0, 4, 5, 3], [3, 0, 4, 5]], "keys": "pad", "lead": "bell", "drums": "soft", "swing": 0, "colour": 9 },
+    "desk": { "at": { "warm": -0.1, "energy": 0.1, "soft": -0.1, "retro": -0.6, "play": -0.2 }, "bpm": [100, 110], "mode": "major", "chords": [[0, 4, 5, 3], [0, 5, 3, 4], [5, 3, 0, 4]], "keys": "pad", "lead": "pluck", "drums": "clap", "swing": 0.05, "colour": 9 }
+  }
+}

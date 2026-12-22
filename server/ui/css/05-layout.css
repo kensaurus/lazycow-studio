@@ -30,7 +30,6 @@
   button.c-land:hover > span, button.c-land:focus-visible > span { color: var(--pop-ink); }
   .c-land.later { border-style: dashed; border-color: var(--edge); color: var(--mute); }
   .c-land.skip { border: 1px dashed var(--line); color: var(--mute); padding-left: 4px; } .c-land.skip .logo-ch { filter: grayscale(1); opacity: .6; }
-  .c-land-note { flex-basis: 100%; font-size: 12px; margin-top: 2px; }
   /* The editor's Issues lane, right under the ruler */
   .h-issues { height: 30px; }
   .tl-head .h-issues { color: var(--text); font-weight: 600; }
@@ -129,7 +128,6 @@
   .c-sw-now { stroke: var(--pop); stroke-width: 2; }
   .c-sw-cur { fill: none; stroke: var(--ink); stroke-width: 2; pointer-events: none; }
   .c-sw-svg.in .c-b { transform-box: fill-box; transform-origin: left center; animation: moBar 520ms var(--ease-enter) backwards; animation-delay: 120ms; }
-  .c-sw-read { margin: 0; padding: 5px 10px; min-height: 28px; border-top: 1px solid var(--line); background: var(--panel2); font: 12.5px/1.45 var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .c-sw-detail { display: grid; gap: 6px; padding: 10px; border-top: 1px solid var(--ink); }
   .c-sw-detail.s-error { box-shadow: inset 4px 0 0 var(--bad); }
   .c-sw-last { margin: 0; font-size: 13px; overflow-wrap: anywhere; } .c-sw-last.bad { color: var(--bad); }
@@ -381,7 +379,7 @@
   /* ---- BL-140 (26 Nov): simple mode's top bar keeps at most five controls (setup chip while unfinished, Help, the
      bell, the language, More); the rest live in the More menu and show in full mode. The status bar's key hints too
      (the keys still work). <html data-ui> is set before the first paint and by uiChrome(). ---- */
-  :root[data-ui="simple"] header :is(#aboutBtn, #palBtn, #syncBtn, #themeBtn, #sysBtn, #probBtn) { display: none !important; }
+  :root[data-ui="simple"] header :is(#aboutBtn, #palBtn, #syncBtn, #themeBtn, #sysBtn, #newsBtn) { display: none !important; }
   :root[data-ui="simple"] #sbKeys, :root[data-ui="simple"] .rvkeys { display: none !important; }
   :root:not([data-ui="simple"]) .morewrap { display: none !important; }
   :root[data-ui="simple"] .app.at-home header #helpBtn { display: inline-flex; }  /* the search it stood in for is in More now */
@@ -395,9 +393,6 @@
   .moremenu kbd { font-size: 11px; }
   .moremenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
   /* The bell carries the problems dot in simple mode (WN.paintBtn sets data-prob). */
-  :root[data-ui="simple"] #newsBtn { position: relative; }
-  :root[data-ui="simple"] #newsBtn[data-prob="red"]::after, :root[data-ui="simple"] #newsBtn[data-prob="amber"]::after { content: ""; position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
-  :root[data-ui="simple"] #newsBtn[data-prob="amber"]::after { background: var(--warn); }
   /* ---- BL-132 (26 Nov): Review with no network connected: the row says the reel is kept, not booked; the first
      approval asks "Where should this go?" inline (Connect each network, or Not now). ---- */
   .rv-nonet { align-items: center; }
@@ -427,9 +422,8 @@
     .mt-card { padding: 6px 8px; gap: 8px; align-items: start; }
     .mt-card .ktile { width: 26px; height: 26px; margin-top: 2px; }
     .mt-txt { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 0; }
-    .mt-txt b { flex: 1 1 auto; font-size: 14px; } .mt-use { order: 1; font-size: 11px; } .mt-help { order: 2; flex: 1 1 100%; font-size: 12px; line-height: 1.3; }
+    .mt-txt b { flex: 1 1 auto; font-size: 14px; } .mt-use { order: 1; font-size: 11px; }
     .uix-switch { padding: 6px 10px; } .uix-switch > .meta { display: none; }  /* the page's lead says the same */
-    .mt-private { font-size: 12px; margin-top: 8px; }
     /* Settings: the connection check's button on its title row. */
     .nchead { display: grid; grid-template-columns: auto minmax(0, 1fr); } .nchead > button { justify-self: end; min-width: 0; white-space: normal; }
     .nchead > .meta { grid-column: 1 / -1; order: 3; }

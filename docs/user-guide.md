@@ -50,7 +50,7 @@ The page shows a **Getting started** list until each step is done. The steps, in
 4. **Make › Make reels**. A new project has no themes yet: pick the ready-made story closest to your place (cafe, guesthouse or inn, campsite, shop, restaurant, or one for any place) and its first reel is made. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
 5. **Make reels**. Each reel takes about six minutes. You can keep working.
    Under **More**, the length: the short loop (13-25 s), the long explainer (40-60 s) or **Site walk (25-40 s)**: five long, slow moving shots with the headline from the first frame and the loop ending, the cut that keeps viewers like a camera time-lapse. A site walk needs at least three video clips of about 6 s or more; film slow, steady shots of 10 s or longer for it.
-6. **Make › To review**. Watch each reel. Press **Approve** or **Reject**.
+6. **Make › Reels › To review**. Watch each reel. Press **Approve** or **Reject**.
 7. **Settings › Accounts**. Connect each network once.
 8. **Post › Plan posts**. The studio books your approved reels: at most one post a day and five a week per network.
 
@@ -65,9 +65,11 @@ flowchart LR
 
 ## A tour, page by page
 
-The top bar has four places, in the order work moves: **Today** (what needs you, what happened, what goes out next), **Make** (footage in, videos out), **Post** (when and where) and **Learn** (what came back). **Settings** and **More tools** are the two icons after them. Keys 1 to 6 open them. A place with more than one page shows its pages as one row of tabs beside its name: Today has Overview, Comments and Activity log; Make has Footage, Reels, Explainers, Words, Long videos, Product videos and Photo posts; Post has Schedule, Versions and YouTube channel; Learn has Results and Research. Every older address and bookmark still opens its page.
+The top bar has four places, in the order work moves: **Today** (what needs you, what happened, what goes out next), **Make** (footage in, videos out), **Post** (when and where) and **Learn** (what came back). **Settings** and **More tools** are the two icons after them. Keys 1 to 6 open them. A place with more than one page shows its pages as one row of tabs beside its name: Today has Overview, Comments and Activity log; Make has Footage, Reels, Explainers, Words, Long videos, App videos and Photo posts; Post has Schedule, Versions and YouTube channel; Learn has Results and Research. Every older address and bookmark still opens its page.
 
 **Simple or all tools.** A new project starts **simple**: the menus show the everyday tools (Today, Footage, Reels and Explainers, the schedule, Results' overview, Accounts and General & AI), and everything else waits one click away on **More tools**. A project that has already made reels, long videos or posts shows **all tools** until you choose. Switch with **Show all tools** on More tools or in **Settings › General & AI › Everyday settings**; it is saved per project. A hidden tool still opens from its link, a bookmark or Ctrl K, with one line saying it is hidden in simple mode. In simple mode the top bar keeps five controls: the setup chip (until setup is done), **?** Help, the bell, the language and **⋯ More**, which holds search (Ctrl K), Refresh, the colours, the system check, About and **Show all tools**; the version chip, the search box, Refresh, the colours button, the system dot and the status bar's key hints come back in all-tools mode. Problems show as a dot on the bell and in the strip under the bar. Every keyboard shortcut works in both.
+
+**The small ?** beside a title says what the thing is and how it is counted: point at it, or tap it. Numbers and icons say their name the same way.
 
 **What the buttons' colours mean:** black saves or confirms, pink makes a video, dark blue-green sends something out (post, book, download, copy), lilac asks an AI service, light blue-green brings something in, red removes or stops. In dark colours black turns white. A button with an arrow and no coloured block only takes you somewhere.
 
@@ -290,7 +292,7 @@ section at the bottom (folded to one line; click it) adds the month's pace and t
 
 ## Every week (10 minutes)
 
-1. **Make › To review**: play each reel, then press **Approve** or **Reject** (say why).
+1. **Make › Reels › To review**: play each reel, then press **Approve** or **Reject** (say why).
 2. **Post › Versions**: compare any better cuts, and choose (see [Versions of a booked reel](#versions-of-a-booked-reel)).
 3. **Post › Week**: check the coming days. A red post failed. Open it to see why, fix the cause (usually a sign-in), and book it again.
 4. **Settings › Accounts**: anything under **Needs one step** has one button. Press it.
@@ -412,7 +414,7 @@ In the editor, **Properties › Words › Draw new words** does the same for one
 
 ### Change a picture that does not fit its words
 
-In **Make › To review**, each shot shows the words read over it. A red frame means the AI review saw something else there. Press a shot: the studio looks through your footage and offers three other clips for those words. **Use this** puts a clip in and makes the reel again; it comes back to To review when it is done. **Keep this one** closes the row. The words, the lengths and the music stay as they are. An approved or booked reel does not change here: **Post › Versions** makes a new cut beside it.
+In **Make › Reels › To review**, each shot shows the words read over it. A red frame means the AI review saw something else there. Press a shot: the studio looks through your footage and offers three other clips for those words. **Use this** puts a clip in and makes the reel again; it comes back to To review when it is done. **Keep this one** closes the row. The words, the lengths and the music stay as they are. An approved or booked reel does not change here: **Post › Versions** makes a new cut beside it.
 
 ### Check a plan before it renders
 
@@ -489,20 +491,21 @@ A script is one JSON file:
   "yt": "The YouTube description (hashtags go in tags)", "ig": "The Instagram and Facebook caption", "tags": ["cafe", "lunch"] }
 ```
 
-Pictures come from the library: `lib:<id>` for a photo, `lib:<id>@<start>+<seconds>` for a clip (**Make › Footage › Library**
-shows each id). Words between `*` get the highlighter. Every scene has `kind`, `sec` (2-10), `ja`, optional `en` and
-`kicker`; then, by kind: `cover` (src, big?, source?, mascot?), `number` (value, unit?, decimals?, source?), `tally`
+`ja` is the main line on screen, in any language; `en` is a smaller line under it, and can stay empty. A cover and an end
+need no picture. Pictures come from the library: `lib:<id>` for a photo, `lib:<id>@<start>+<seconds>` for a clip (**Make › Footage › Library**
+shows each id). `app:<app>/<picture>` is a picture of an app you added under **Make › App videos**. Words between `*` get the highlighter. Every scene has `kind`, `sec` (2-10), `ja`, optional `en` and
+`kicker`; then, by kind: `cover` (src?, big?, source?, mascot?), `number` (value, unit?, decimals?, source?), `tally`
 (count 1-45), `checklist` / `nogo` (items 1-4, note?), `card` (src, label?), `route` (from, to, via?), `pair` (left,
 right: a photo or one of the icons), `thermo` (value, unit?, label?, compare?, min?, max?, source?), `compare` (left,
 right: value and words, vs?), `clock` (hours: 3-6 of `{at: "07:00", ja, en}`), `bars` (2-5 of `{value, ja, en, shown?}`,
 unit?), `icons` (3-6 of `{icon, ja, en}`: tent, car, kotatsu, laptop, wifi, shower, fire, star, snowflake, mountain,
-mug, sun, moon, toilet, dumbbell, parking), `steps` (2-4), `quote` (by?) and `end` (src, lines? up to 3, mascot?).
-Seven more: `capacity` (value of `of` 1-12 slots fill with a drawn icon?, unit?, source?), `elevation` (value, unit?,
+mug, sun, moon, toilet, dumbbell, parking), `steps` (2-4), `quote` (by?) and `end` (src?, lines? up to 3, mascot?).
+Eight more: `capacity` (value of `of` 1-12 slots fill with a drawn icon?, unit?, source?), `elevation` (value, unit?,
 base?, from?, to?, source?: a line climbs to the height), `plan` (1-6 pins `{ja, en, x?, y?}` on a drawn site plan, a
 numbered key under it), `myth` (myth and fact, each `{ja, en}`: the myth struck through, the fact stamped), `type` (one
 big phrase, up to 3 lines), `report` (src: the picture full screen with the date it was shot and 朝 昼 夕 夜 from the
-library; tod? and stamp? override them) and `inout` (left and right, each `{ja, en, icon | src, items?}` with up to 3
-short lines). Their numbers are held to the cited facts like every other scene's.
+library; tod? and stamp? override them) `inout` (left and right, each `{ja, en, icon | src, items?}` with up to 3
+short lines) and `screen` (src: an app's screen, as wide as the words above it; a tall one moves up while it is read). Their numbers are held to the cited facts like every other scene's.
 A whole explainer runs 15 to 60 seconds with 3 to 12 scenes.
 
 **The look.** `"skin"` picks one of seven visual styles: `paper` (hand drawn on paper, the first one), `contour`
@@ -511,6 +514,14 @@ A whole explainer runs 15 to 60 seconds with 3 to 12 scenes.
 type, line weight and the way a scene comes in, and treats the cover's title its own way. Leave `skin` out (or choose
 **Auto** in the Storyboard's Look row) and the studio picks the style people have seen least in the explainers around
 now, then keeps it for that explainer, so a new render looks the same and explainers posted the same weeks differ.
+
+**The sound.** The row under the look has three settings; a script can hold them too, and every one can be left out.
+
+| Setting | In a script | What it does |
+|---|---|---|
+| Voice | `"voice": "off"` (the default), or `{ "kind": "computer", "id": "", "speed": 1 }` | Reads each scene's main line aloud with a voice Windows or macOS already has. Free, and nothing is sent. The music steps back while it speaks. A line too long for its scene is read a little faster; if it still does not fit, that scene stays silent and **Check** says so beforehand. |
+| Music | `"music": "auto"` (the default), `"made"`, `"off"` or `{ "id": "<file name>" }` | A track from your audio library (CC0 or public domain only), or a piece written on your computer for this explainer. With no track in the library, `auto` writes one. |
+| Sound effects | `"effects": "full"` (the default), `"soft"` or `"off"` | A sound at each change of scene that suits what the scene does, never the same one twice in a row. |
 
 To add many at once, put the script files in one folder and use **Add a folder of scripts** on the page, or run
 `python -m studio explainer add <folder> --queue http://127.0.0.1:4317`: each script that passes becomes a draft and
@@ -551,6 +562,16 @@ result's `repeats`.
 …" and others), an exclamation mark or an emoji on screen are notes: say the plain fact instead. The list is
 `shared/spec.json` `slop` (`ja`, `en`: phrases, Latin ones as whole words; `patterns`: `{re, say}`); a project adds
 its own in its brand overlay under the same key.
+
+### An intro video for your app
+
+**Make › App videos** makes one from the app's store page, its website, or your own screenshots and recordings. Nothing is posted: you get a file to upload yourself.
+
+1. Paste the link and press **Use this app**, or drop the files and type the app's name.
+2. Choose where the video will go: tall, wide or square. An App Store preview needs a screen recording.
+3. Press **Make the video**.
+
+The look, the music and the sound effects are made for that app. Beside the picture you can add a voice (your own or the computer's), change the music and choose the length. **Try another style** makes a different one, and the video before it stays under **Earlier videos**. More: [App videos](product-kit.md).
 
 ### Photo posts: carousels from your photos
 
@@ -737,9 +758,22 @@ Then open http://127.0.0.1:4318. With `STUDIO_QUIET=1` it does not post, book, c
 
 The bell in the top bar shows the next post and counts down. Open it for the next five posts (by headline) and what happened; its dot counts posts that went out since you last looked. Problems are not counted here: they are in **What needs you**, and the bell's panel links to them. Allow desktop notifications there to hear about a post that goes live or fails while the studio tab is in the background.
 
-### Rename or share a project
+### Switch, keep, share or merge a project
 
-Press the project name beside the logo. Click the name to rename it. **Share** saves the project as a file to send to someone or move to another computer. **Import a project file** opens one. Footage, renders, sign-ins and keys are not in the file.
+Press the project name beside the logo. **Projects** shows one row for each project, with the apps in it, how many posts are booked and when the next one goes out. Press a row to open that project. Posts the studio sends itself go out whichever project is open; new bookings and checks wait until you open the project again.
+
+The dots at the end of a row show what you can do with that project, whether it is open or not:
+
+- **Save as a file**: one file with its reel plans, words, explainers, and apps with their videos. Footage, finished reels, sign-ins and keys are not in it.
+- **Invite someone**: that file, and a message to send with it. They get their own copy; later changes are not shared.
+- **Back up now**: a backup you can put back (see *Backups, and putting one back*).
+- **Merge into another**: copies everything in it into the project you choose. Nothing there is replaced, and the first project stays as it is. Accounts, bookings and finished reels do not move.
+- **Name, colour and footage folder**: change them there.
+- **Take off the list** hides a project you do not need; its files stay.
+
+**Import a project file**, at the bottom, makes a new project from a file someone sent you.
+
+**Move an app to its own project.** On the app's page (Make › App videos), press **Move or copy**, choose a project or **a new project of its own**, then **Move** or **Copy**. Its pictures, videos and explainers go with it.
 
 ### Never use a clip again
 

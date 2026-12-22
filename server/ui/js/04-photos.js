@@ -41,12 +41,12 @@ function phProgress(j) {
   const pct = j.of ? Math.round(100 * ((j.stage - 1) / (j.stages || 3) + (j.done / j.of) / (j.stages || 3))) : Math.round(100 * Math.max(0, (j.stage || 1) - 1) / (j.stages || 3));
   return `<div id="phProg" class="ph-prog"><div class="bar"><i style="width:${Math.max(4, pct)}%"></i></div><span class="meta">${ico("clock", "sm")} ${esc(tr("ph.making"))} · ${esc(j.label || "")}${j.of ? ` · ${j.done}/${j.of}` : ""}</span>${j.cancellable ? `<button class="sm" data-cancel="${esc(j.slug)}" data-ask="ph.stopask" data-kind="drop">${ico("x", "sm")}${esc(tr("job.stop"))}</button>` : ""}</div>`;
 }
-function phCaptionBox(s, net) {
+function phCaptionBox(s, net, tip = "") {
   const text = s.captions?.[net] || "";
   const n = net === "x" ? s.captions?._lengths?.x ?? text.length : net === "bluesky" ? s.captions?._lengths?.bluesky ?? text.length : text.length;
   const over = n > PH_LIMIT[net];
   return `<div class="ph-cap"><pre>${esc(text)}</pre><div class="row"><span class="meta ${over ? "bad" : ""}">${esc(tr("ph.len", { n, max: PH_LIMIT[net] }))}</span>
-    <button class="sm" data-phcopy="${net}" data-kind="send">${ico("copy", "sm")}${tr("ph.copy")}</button></div></div>`;
+    <button class="sm" data-phcopy="${net}" data-kind="send">${ico("copy", "sm")}${tr("ph.copy")}</button>${tip}</div></div>`;
 }
 /* A Story format set: how long it runs, and the sticker to add by hand (the publishing API takes none). */
 function sfNote(s) {
@@ -65,19 +65,19 @@ function phMock(s) {
       <div class="ph-dots">${s.slides.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>
       <div class="ph-acts">♡ 💬 ↗<span style="flex:1"></span>🔖</div>
       <p class="ph-txt"><b>${esc(handle)}</b> ${capShort(s.captions?.instagram)} <span class="meta">… ${tr("ph.more")}</span></p></div>
-    <div class="ph-side">${phCaptionBox(s, "instagram")}<p class="meta">${ico("music", "sm")} ${tr("ph.music")}</p></div>`;
+    <div class="ph-side">${phCaptionBox(s, "instagram", why("ph.music"))}</div>`;
   if (phTab === "grid") {
     const others = (phView?.sets || []).filter((x) => x.id !== s.id).slice(0, 8);
     return `<div class="ph-phone"><div class="ph-top">${avatar}<b>${esc(handle)}</b></div><div class="ph-grid">
       <img class="me" src="${phFile(s, s.slides[0])}" alt="">${others.map((o) => `<img src="${phFile(o, o.slides[0])}" alt="" loading="lazy">`).join("")}</div></div>
-      <div class="ph-side"><p class="meta">${tr("ph.gridnote")}</p></div>`;
+      <div class="ph-side">${why("ph.gridnote")}</div>`;
   }
   if (phTab === "story") {
     const vid = s.storyVideo ? phFile(s, s.storyVideo) : "";
     const when = (iso) => { const w = wallOf(Date.parse(iso)); return `${shortDay(w.slice(0, 10))} ${w.slice(11, 16)}`; };  // in the audience's zone, whatever zone the time was stored in
     return `<div class="ph-phone story"><div class="ph-bars"><i></i></div><div class="ph-top over">${avatar}<b>${esc(handle)}</b></div>${vid
         ? `<video src="${vid}" autoplay muted loop playsinline aria-label="${esc(s.themeJa)}"></video>` : `<img src="${phFile(s, s.story)}" alt="">`}</div>
-      <div class="ph-side">${s.storyPosted ? `<div class="ph-res"><b>${tr("ph.res")}</b> ${s.storyResult ? `<span>${esc(tr("ph.res.line", { v: s.storyResult.views ?? "–", r: s.storyResult.reach ?? "–", p: s.storyResult.profile_visits ?? "–" }))}</span> <span class="meta">· ${esc(when(s.storyResult.at))}</span>` : `<span class="meta">${tr("ph.res.none")}</span>`}</div>` : ""}
+      <div class="ph-side">${s.storyPosted ? `<div class="ph-res"><b>${tr("ph.res")}</b> ${s.storyResult ? `<span>${esc(tr("ph.res.line", { v: s.storyResult.views ?? "–", r: s.storyResult.reach ?? "–", p: s.storyResult.profile_visits ?? "–" }))}</span> <span class="meta">· ${esc(when(s.storyResult.at))}</span>` : `${why("ph.res.none")}`}</div>` : ""}
         ${(phView.looks || []).length ? `<p class="meta">${tr("ph.looks")} ${(phView.looks || []).slice(0, 4).map((l) => `${esc((phView.templates?.styles || PH_STYLES).find((x) => x[0] === l.style)?.[lang === "ja" ? 2 : 1] || l.style)} (${esc(String(l.reach || l.views))}, ${l.stories})`).join(" · ")}</p>` : ""}
         ${s.format ? sfNote(s) : `<p class="meta">${vid ? esc(tr("ph.story.vnote", { s: Math.round(3 * s.slides.length + 1.5) })) : tr("ph.storynote")}</p>`}
         <div class="row wrap">${vid ? `<a class="btn sm" download href="${vid}" data-kind="send">${ico("download", "sm")}story.mp4</a>` : ""}<a class="btn sm" download href="${phFile(s, s.story)}" data-kind="send">${ico("download", "sm")}story.jpg</a>${(s.guides || []).map((g) => `<a class="btn sm" download href="${phFile(s, g)}" data-kind="send">${ico("download", "sm")}${esc(g)}</a>`).join("")}</div></div>`;
@@ -108,7 +108,7 @@ function renderPhotos() {
   const busy = phView.job && isActive(phView.job);
   const sets = phView.sets || [], s = sets.find((x) => x.id === phSel) || sets[0];
   const opt = (v, label, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`;
-  const bar = `<div class="ph-bar"><p class="note">${tr("ph.intro")}</p>
+  const bar = `<div class="ph-bar">
     <div class="row wrap"><button class="primary" data-phmake ${busy ? `disabled title="${esc(tr("ph.busytip"))}"` : ""} data-kind="make">${ico("image", "sm")}${tr(phFormat ? "sf.make" : "ph.make", { n: phLook || phFormat ? 3 : 10 })}</button>
       <select data-phformat aria-label="${esc(tr("sf.format"))}" title="${esc(tr("sf.formattip"))}">${opt("", tr("sf.carousel"), phFormat)}${(tpl?.formats || []).map(([id, en, ja, kind]) => opt(id, `${lang === "ja" ? ja : en}${kind ? " ✋" : ""}`, phFormat)).join("")}</select>
       ${phFormat ? "" : `<select data-phlook aria-label="look">${opt("", tr("ph.anylook"), phLook)}${(tpl?.styles || PH_STYLES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phLook)).join("")}</select>`}

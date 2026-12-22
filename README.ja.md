@@ -11,7 +11,7 @@
 
 <img src="docs/media/before-after.ja.gif" width="720" alt="これまで：撮ったままの動画でいっぱいのスマホ。Lazycow なら：良い場面を選んで短いリールを作ります。承認を押すと、1週間のうち5日分の投稿が予約されます（自分で投稿するSNSは準備まで）。">
 
-<a href="https://github.com/kensaurus/lazycow-studio/releases/latest"><img src="https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-4d6b45?style=for-the-badge" width="240" alt="Lazycow をダウンロード"></a>
+<a href="https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip"><img src="https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-4d6b45?style=for-the-badge" width="240" alt="Lazycow をダウンロード"></a>
 
 Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です。ダウンロードして、展開して、ダブルクリック。
 
@@ -33,9 +33,21 @@ Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です�
 
 ## 3つのステップ
 
-### 1. パソコンを確認する（10秒）
+### 1. ダウンロードして、ダブルクリック
 
-1行を貼り付けます。READY（使えます）、SLOW（遅めです）、BLOCKED（使えません）と、その理由が出ます。何もインストールしません。
+1. [Lazycow をダウンロード](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip)して、ずっと置いておく場所に展開します。
+2. **Start Lazycow** をダブルクリックします。
+   - 「WindowsによってPCが保護されました」と出たら、**詳細情報**、**実行** の順に押します。新しいファイルなので出る表示です。[中身はすべて読めます](scripts/bootstrap/windows.ps1)。
+   - Mac の初回は、**Start Lazycow.command** を右クリックして「開く」。
+   - Linux は、展開したフォルダで `bash scripts/bootstrap/linux.sh` を実行します。
+3. 質問にはそのまま Enter を押して、あとは待つだけです。必要なものをダウンロードし（約1.3GB、10〜30分）、ブラウザで開きます。
+
+途中で止まったら、もう一度 Start Lazycow をダブルクリックしてください。続きから始まります。困ったとき、更新、削除の方法は[こちら](docs/reference.ja.md#困ったとき)です。
+
+<details>
+<summary>このパソコンで使えるか不安な方へ：何もインストールしない、10秒の確認</summary>
+
+READY（使えます）、SLOW（遅めです）、BLOCKED（使えません）と、その理由が出ます。セットアップの最初に同じ確認をするので、飛ばしても大丈夫です。
 
 Windows（PowerShell）:
 
@@ -49,31 +61,21 @@ Mac・Linux（ターミナル）:
 curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.sh | sh
 ```
 
-飛ばしても大丈夫です。セットアップの最初に、同じ確認をします。
+</details>
 
-### 2. ダウンロードして、ダブルクリック
+### 2. 動画を入れる
 
-1. スマホの動画を、パソコンのフォルダにコピーします。
-2. [最新リリース](https://github.com/kensaurus/lazycow-studio/releases/latest)から **Lazycow-Studio-&lt;version&gt;.zip** をダウンロードし、ずっと置いておく場所に展開します。
-3. **Start Lazycow** をダブルクリックします。
-   - Mac の初回は、**Start Lazycow.command** を右クリックして「開く」。
-   - 「WindowsによってPCが保護されました」と出たら、**詳細情報**、**実行** の順に押します。新しいファイルなので出る表示です。[中身はすべて読めます](scripts/bootstrap/windows.ps1)。
-   - Linux は、展開したフォルダで `bash scripts/bootstrap/linux.sh` を実行します。
-4. 動画の場所を聞かれたあと、必要なものをダウンロードします（約1.3GB、10〜30分）。
+画面に動画をドラッグするか、フォルダを選びます。カフェ、宿、キャンプ場、お店など、いちばん近い物語を選ぶと、1本目のリールが自動で始まります。
 
-途中で止まったら、もう一度 Start Lazycow をダブルクリックしてください。続きから始まります。更新・修復・削除の方法は[こちら（英語）](docs/reference.md#update-repair-remove)です。
+手元に動画がないときは、**サンプルのカフェで試す**を押すと、用意済みの10本のクリップからリールが1本できます。
 
-### 3. 最初のリールを承認する
+### 3. 見て、承認を押す
 
-1. **Make reels** を押して、テーマを選びます。
-2. リールを見ます。長さ、カット、言葉も変えられます。
-3. **Approve**（承認）を押します。SNSを一度つなげば、投稿を予約します。
+長さ、カット、言葉も変えられます。そのあとは、スマホに送って自分で投稿するか、SNSをつないで Lazycow に投稿させます。YouTube と Facebook は、最初に一度だけ設定が必要です（YouTube は10分ほど）。
 
 ![確認でリールを再生し、ポインターを承認ボタンに置いたところ。続いて、各SNSに1日1本ずつ予約済みの投稿の週表](docs/img/approve.gif)
 
 *群馬の嬬恋牧場Work&Campのリールを作っている、私たちのスタジオです（映っている人は全員了承済み）。[40秒のデモ動画](docs/media/lazycow-demo.mp4)*
-
-手元に動画がないときは、**今日**の**サンプルのカフェで試す**を押すと、用意済みの10本のクリップからリールが1本できます。
 
 次は、[はじめての1本](docs/first-reel.ja.md)（作業は10分ほど）へ。そのあと、[くわしい使い方](docs/reference.ja.md)と[撮影ガイド](docs/filming-guide.ja.md)をどうぞ。
 

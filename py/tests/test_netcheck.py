@@ -65,7 +65,9 @@ def test_the_networks_the_project_uses_are_in_use_before_anything_is_booked(monk
     by = {n["network"]: n for n in out["networks"]}
     assert sorted(by) == ["facebook", "instagram", "linkedin", "tiktok", "x", "youtube"]
     assert by["facebook"]["state"] == "bad" and by["youtube"]["via"] == "studio"
-    assert by["tiktok"]["via"] == "chrome" and "not linked" in by["tiktok"]["checks"][0]["say"]
+    # Nothing is booked on TikTok and no Chrome is linked: posted by hand, no problem to report (22 Dec 2026).
+    assert by["tiktok"]["via"] == "hand" and by["tiktok"]["checks"] == [] and by["tiktok"]["state"] == "ok"
+    assert {n["network"]: n["via"] for n in nc.check({"chrome": True, "nets": nets}, posts=[])["networks"]}["tiktok"] == "chrome"
     assert by["instagram"]["via"] == "hand" and by["instagram"]["checks"] == [] and by["instagram"]["state"] == "ok"
     assert sum(out["counts"].values()) == 6
     assert nc.check({"chrome": None}, posts=[])["networks"] == [], "no list and nothing booked: still nothing in use"

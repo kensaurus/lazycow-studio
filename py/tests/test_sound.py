@@ -136,3 +136,18 @@ def test_loudness_is_read_from_a_clip_with_japanese_in_its_name_and_tags(tmp_pat
                    check=True, capture_output=True, timeout=60)
     assert mean_volume(clip, 0.0, 3.0) is not None
     assert trim_loudness(clip, SPEC["loudnessLufs"]) != 0.0, "measured, so the level was trimmed"
+
+
+def test_a_voice_at_its_own_speed_is_not_run_through_the_tempo_filter(tmp_path, monkeypatch):
+    """ffmpeg's atempo drops about 0.1 s at each end of a line, also when it is asked for 1.0."""
+    from studio import sound
+
+    line, seen = tmp_path / "line.wav", []
+    line.write_bytes(b"x")
+    monkeypatch.setattr(sound, "ffmpeg_bin", lambda: "ffmpeg")
+    monkeypatch.setattr(sound, "_has_audio", lambda path: False)
+    monkeypatch.setattr(sound, "trim_loudness", lambda path, level: 0.0)
+    monkeypatch.setattr(sound.subprocess, "run", lambda cmd, **k: seen.append(cmd[cmd.index("-filter_complex") + 1]) or subprocess.CompletedProcess(cmd, 0))
+    for tempo in ({}, {"tempo": 1.0}, {"tempo": 1.2}):
+        mix(tmp_path / "in.mp4", tmp_path / "out.mp4", 4.0, None, [], {"lines": [{"file": str(line), "at": 0.5, **tempo}]})
+    assert ["atempo" in g for g in seen] == [False, False, True] and "atempo=1.200" in seen[2] and "adelay=500|500" in seen[0]

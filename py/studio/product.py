@@ -34,6 +34,9 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
+import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -41,6 +44,7 @@ import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
+from studio import applink, film, pictures, voice
 from studio import product_encoding as pe
 from studio.config import DATA, ROOT, ffmpeg_bin, ffprobe_bin
 
@@ -85,15 +89,22 @@ BUNDLED = {
     "IBM Plex Mono": [("IBMPlexMono-Medium.ttf", "500", "normal")],
     "Zen Kaku Gothic New": [("ZenKakuGothicNew-Medium.ttf", "500", "normal"), ("ZenKakuGothicNew-Bold.ttf", "700", "normal")],
     "Zen Maru Gothic": [("ZenMaruGothic-Medium.ttf", "500", "normal"), ("ZenMaruGothic-Bold.ttf", "700", "normal")],
+    "Zen Old Mincho": [("ZenOldMincho-Medium.ttf", "500", "normal"), ("ZenOldMincho-Bold.ttf", "700", "normal")],
+    "Kaisei Decol": [("KaiseiDecol-Bold.ttf", "700", "normal")],
+    "Dela Gothic One": [("DelaGothicOne-Regular.ttf", "400", "normal")],
+    "DotGothic16": [("DotGothic16-Regular.ttf", "400", "normal")],
 }
 DEFAULT_FAMILY = "DM Sans"
 CJK_FAMILY = "Zen Kaku Gothic New"
 KIT_FAMILY = "KitBrand"  # a kit's own font file is loaded under this name; its family name never reaches CSS
 DEFAULT_BRAND = {"background": "#0d0f14", "text": "#f5f6f8", "primary": "#7c9cff", "accent": "#7c9cff"}
 
-# Seconds on screen (docs/product-kit.md › Timing).
-SEC_COMPARE, SEC_SCREEN, SEC_INTRO, SEC_NEWS, SEC_END, SEC_HOLD = 4.6, 3.4, 2.0, 3.2, 2.6, 2.0
+# Seconds on screen in an App Store preview (docs/product-kit.md › Timing). A film's shots are timed by studio.film.
+SEC_SCREEN, SEC_HOLD = 3.4, 2.0  # a still screen of an App Store preview; its last one, held under the app's name
 SEC_CLIP = (2.5, 10.0)
+# Every file says its colours outright: a player that has to guess shows the brand colour wrong.
+BT709 = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+MAX_OWN_SEC = 30.0  # a screen recording the person drops in: its first seconds are used, however long it is
 OVERLAP = 0.5  # scenes cross-fade over this much
 
 
@@ -120,15 +131,23 @@ def kit_name(raw) -> str:
 
 
 def _slugify(text: str) -> str:
-    s = re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-")
+    plain = "".join(c for c in unicodedata.normalize("NFKD", str(text or "")) if not unicodedata.combining(c))
+    s = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
     return re.sub(r"-{2,}", "-", s)[:40].strip("-")
 
 
-def default_name(kit: dict) -> str:
-    base = _slugify(kit["app"]["name"]) or "app"
-    ver = _slugify(kit.get("release", {}).get("version", ""))
-    name = f"{base[: 40 - len(ver) - 1]}-{ver}".strip("-") if ver else base
-    return re.sub(r"-{2,}", "-", name).strip("-") or "app"
+def _short_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:6]
+
+
+def default_name(kit: dict, other: str = "", room: int = 40) -> str:
+    """The kit's folder name, from the app's name and version. A name whose letters a folder name cannot hold (天気) gets
+    a short code of the whole name, so two such apps never share one kit. other: a second code to add (two apps of one name)."""
+    app = unicodedata.normalize("NFKC", kit["app"]["name"])
+    base = _slugify(app) or "app"
+    lost = any(ord(c) > 127 and c.isalnum() for c in unicodedata.normalize("NFKD", app))
+    tail = "".join(f"-{x}" for x in (_short_hash(app) if lost else "", other, _slugify(kit.get("release", {}).get("version", ""))[:16]) if x)
+    return re.sub(r"-{2,}", "-", f"{base[: room - len(tail)].strip('-')}{tail}").strip("-")
 
 
 # ---------- the manifest (docs/product-kit.schema.json) ----------
@@ -160,9 +179,10 @@ def validate_manifest(m) -> dict:
     app = app or {}
     stores = [s for s in (app.get("stores") or []) if s in STORES] if isinstance(app.get("stores"), list) else []
     url = str(app.get("url") or "")
-    host = urllib.parse.urlsplit(url).hostname if url.startswith("https://") else None
+    host = (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.") if url.startswith("https://") else None
     out = {"schema": SCHEMA, "version": MAJOR,
-           "app": {"name": _text(app.get("name"), 60), "tagline": _text(app.get("tagline"), 90), "host": host or "", "stores": stores}}
+           "app": {"name": _text(app.get("name"), 60), "tagline": _text(app.get("tagline"), 90), "host": host or "", "stores": stores,
+                   "about": _text(app.get("about"), 1200)}}
 
     rel = m.get("release") if isinstance(m.get("release"), dict) else {}
     out["release"] = {"version": _text(rel.get("version"), 24), "date": _text(rel.get("date"), 10), "title": _text(rel.get("title"), 80)}
@@ -229,7 +249,7 @@ def validate_manifest(m) -> dict:
         if not all(isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 for v in (fx, fy)):
             errs.append(f"{where}.focus: x and y from 0 to 1")
             fx, fy = 0.5, 0.35
-        out["screens"].append({"id": sid, "surface": _text(s.get("surface"), 40), "viewport": vp, "after": after, "before": before,
+        out["screens"].append({"id": sid, "surface": _text(s.get("surface"), 40), "viewport": vp, "after": after, "before": before, "art": s.get("art") is True,
                                "caption": _text(s.get("caption"), CAPTION_MAX), "focus": {"x": float(fx), "y": float(fy)}})
     out["recordings"] = []
     for i, r in enumerate(recs[:MAX_RECORDINGS]):
@@ -453,7 +473,7 @@ def _public_https(url: str) -> str:
         raise KitError(f"Could not find {host}. Check the kit link, or your internet connection.", "unreachable", 502) from None
     for info in infos:
         ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+        if not ip.is_global or ip.is_multicast or ip.is_reserved:  # not global: private, this computer, and a VPN's 100.64.0.0/10
             raise KitError("That link points at this computer or this network; a kit link must be a public https address.", "bad_url")
     return url
 
@@ -486,7 +506,7 @@ def _download(url: str, limit: int, what: str) -> bytes:
                 chunks.append(c)
             return b"".join(chunks)
     except urllib.error.HTTPError as err:
-        hint = " The kit's links may have expired: export a fresh kit." if err.code in (400, 401, 403, 404, 410) else ""
+        hint = "" if err.code not in (400, 401, 403, 404, 410) else " Check the address." if what == "That page" else " The kit's links may have expired: export a fresh kit."
         raise KitError(f"{what} could not be downloaded ({err.code} from {_shown(url)}).{hint}", "download", 502) from None
     except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as err:
         if isinstance(err, KitError):
@@ -498,8 +518,8 @@ def _download(url: str, limit: int, what: str) -> bytes:
 class _Source:
     """Where a kit's files come from: https links (relative ones against the manifest's link) or one folder here."""
 
-    def __init__(self, kit_url: str | None = None, folder: Path | None = None):
-        self.url, self.folder = kit_url, folder
+    def __init__(self, kit_url: str | None = None, folder: Path | None = None, temp: bool = False):
+        self.url, self.folder, self.temp = kit_url, folder.resolve() if folder else None, temp
 
     def read(self, ref: str, limit: int, what: str) -> bytes:
         if self.folder is not None:
@@ -594,7 +614,7 @@ def _probe(path: Path) -> dict:
         return {}
 
 
-def _clean_video(raw: bytes, dest: Path, poster: Path, trim: dict, what: str) -> dict:
+def _clean_video(raw: bytes, dest: Path, poster: Path, trim: dict, what: str, longest: float = MAX_CLIP_SEC) -> dict:
     """A recording re-encoded for the composition: H.264 at 30 fps, even sizes, no sound, no metadata."""
     tmp = dest.with_suffix(".in")
     tmp.write_bytes(raw)
@@ -610,14 +630,14 @@ def _clean_video(raw: bytes, dest: Path, poster: Path, trim: dict, what: str) ->
             dur = 0.0
         if not (16 <= w <= MAX_VIDEO_SIDE and 16 <= h <= MAX_VIDEO_SIDE):
             raise KitError(f"{what} is {w}x{h}; recordings may be at most {MAX_VIDEO_SIDE} px a side.", "too_big", 413)
-        if dur <= 0.3 or dur > MAX_CLIP_SEC:
-            raise KitError(f"{what} is {dur:.1f} s; recordings may be up to {MAX_CLIP_SEC:.0f} s.", "too_big", 413)
+        if dur <= 0.3 or dur > longest:
+            raise KitError(f"{what} is {dur:.1f} s; recordings may be up to {longest:.0f} s.", "too_big", 413)
         t0 = min(trim.get("from") or 0.0, max(0.0, dur - 0.5))
         t1 = min(trim.get("to") or dur, dur)
         ff = str(ffmpeg_bin())
         cmd = [ff, "-y", "-v", "error", "-protocol_whitelist", "file", "-ss", f"{t0:.3f}", "-i", str(tmp), "-t", f"{max(0.5, t1 - t0):.3f}",
                "-map", "0:v:0", "-an", "-sn", "-dn", "-map_metadata", "-1",
-               "-vf", "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
+               "-vf", f"fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2:out_range=tv:out_color_matrix=bt709,format=yuv420p,{BT709}",
                "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-movflags", "+faststart", str(dest)]
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60 * 10)
         if r.returncode != 0 or not dest.exists():
@@ -633,6 +653,37 @@ def _clean_video(raw: bytes, dest: Path, poster: Path, trim: dict, what: str) ->
         return {"width": int(ov.get("width") or w), "height": int(ov.get("height") or h), "seconds": round(seconds, 3)}
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def _from_store(url: str) -> tuple[_Source, dict, str]:
+    try:
+        return _Source(kit_url=url), applink.manifest(url, _download), _shown(url)
+    except applink.LinkError as err:
+        raise KitError(str(err), "no_app", 404) from None
+
+
+def _from_web(url: str) -> tuple[_Source, dict, str]:
+    """A web app: its own page, opened at phone size and photographed (scripts/film-web.mjs)."""
+    folder = Path(tempfile.mkdtemp(prefix="lazycow-web-"))
+    said = ""
+    for _ in range(2):  # a slow first visit is common: once more before saying no
+        try:
+            r = subprocess.run([shutil.which("node") or "node", str(ROOT / "scripts" / "film-web.mjs"), url, str(folder)], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=100, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            said = (r.stderr or "").strip().splitlines()[-1][:300] if (r.stderr or "").strip() else ""
+            if r.returncode == 0:
+                got = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+                own: list[dict] = []
+                for s in got["screens"]:  # a page that stays put however far it is scrolled gives one picture, not seven
+                    if not any(pictures.same(folder / s["after"]["url"], folder / o["after"]["url"]) for o in own):
+                        own.append(s)
+                return _Source(folder=folder, temp=True), {**got, "screens": own}, _shown(url)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            said = "That page took too long to open."
+        if "sign-in" in said or "answered with" in said:
+            break
+    shutil.rmtree(folder, ignore_errors=True)
+    raise KitError(said or "That page could not be filmed. Drop screenshots and screen recordings in instead.", "not_app", 422)
 
 
 def _locate(req: dict) -> tuple[_Source, dict, str]:
@@ -651,9 +702,19 @@ def _locate(req: dict) -> tuple[_Source, dict, str]:
             raise KitError("The kit's manifest is over 1 MB.", "too_big", 413)
         raw = p.read_bytes()
         source, shown = _Source(folder=p.parent.resolve()), str(p)
+    elif isinstance(url, str) and applink.parse(url):
+        return _from_store(url.strip())
     elif isinstance(url, str) and url.strip():
         url = url.strip()
-        raw = _download(url, MAX_MANIFEST, "The kit's manifest")
+        raw = _download(url, applink.MAX_PAGE, "That page")
+        if re.match(rb"(?:\xef\xbb\xbf)?(?:\s|<!--.*?-->|<\?xml.*?\?>)*<(?:!doctype\s+html|html)", raw[:20_000], re.I | re.S):
+            # An app's own website: the one store page it links to is the app.
+            store = applink.on_page(raw)
+            if store:
+                return _from_store(store)
+            return _from_web(url)
+        if len(raw) > MAX_MANIFEST:
+            raise KitError("The kit's manifest is over 1 MB.", "too_big", 413)
         source, shown = _Source(kit_url=url), _shown(url)
     else:
         raise KitError("kitUrl: the release kit's https link (or a kit folder on this computer).", "bad_input")
@@ -667,14 +728,33 @@ def _locate(req: dict) -> tuple[_Source, dict, str]:
 def fetch(req: dict, say=print) -> dict:
     """Check and download a kit into <data>/product/<name>/ (a kit of the same name is replaced)."""
     source, manifest, shown = _locate(req)
+    try:
+        return _fetch(req, source, manifest, shown, say)
+    finally:
+        if source.temp:
+            shutil.rmtree(source.folder, ignore_errors=True)
+
+
+def _fetch(req: dict, source: _Source, manifest: dict, shown: str, say) -> dict:
     kit = validate_manifest(manifest)
-    name = kit_name(req["name"]) if req.get("name") else default_name(kit)
+    at = applink.parse(source.url or "")  # the store page itself, also when a website led to it
+    other = f"-{at['lang']}" if at and at["lang"] not in ("", "en") else ""  # the Japanese page's video stands beside the English one
+    store_id = f"{at['store']}:{at['id']}" if at else ""
+    if req.get("name"):
+        name = kit_name(req["name"])
+    else:
+        name = kit_name(default_name(kit, room=36) + other)
+        held = (_had(HOME / name).get("source") or {}).get("app", "")
+        if store_id and held.split(":")[0] == at["store"] and held != store_id:  # another app of the same name
+            name = kit_name(default_name(kit, _short_hash(store_id), 36) + other)
     if name in (req.get("busy") or []):
         raise KitError(f"A video of the kit {name} is rendering now; add this kit when it is done, or under another name.", "busy", 409)
     home = HOME / name
-    files = home / "files.new"
-    shutil.rmtree(files, ignore_errors=True)
-    files.mkdir(parents=True)
+    home.mkdir(parents=True, exist_ok=True)
+    for old in home.glob("files.new*"):  # left by a run that was cut off; a running one is younger than an hour
+        if time.time() - old.stat().st_mtime > 3600:
+            shutil.rmtree(old, ignore_errors=True)
+    files = Path(tempfile.mkdtemp(prefix="files.new-", dir=home))  # its own, so two adds of one app cannot spoil each other
     total = 0
 
     def get(asset: dict, limit: int, allowed: set[str], what: str) -> tuple[bytes, str]:
@@ -718,15 +798,398 @@ def fetch(req: dict, say=print) -> dict:
     except Exception:
         shutil.rmtree(files, ignore_errors=True)
         raise
+    if any(s["art"] for s in kit["screens"]) and not kit["brand"]["colors"]:
+        kit["brand"]["colors"] = art_colors([files / s["after"]["file"] for s in kit["screens"] if s["art"]])
     old = home / "files"
+    if any(s["art"] for s in kit["screens"]):
+        _keep_own(home, files, kit, store_id)
     shutil.rmtree(old, ignore_errors=True)
     files.rename(old)
-    shutil.rmtree(home / "renders", ignore_errors=True)  # made from the kit this one replaces: never shown as current
+    _shelve(home)  # made from the kit this one replaces: never shown as current
+    shutil.rmtree(home / "renders", ignore_errors=True)
     kit["name"] = name
-    kit["source"] = {"from": shown, "fetched": datetime.now().isoformat(timespec="seconds"), "bytes": total}
+    if (kept := _had(home).get("film")) and "film" not in kit:  # the person's sound and look stay when the pictures are new
+        kit["film"] = {k: v for k, v in kept.items() if k != "direction"}
+    kit["source"] = {"from": shown, "fetched": datetime.now().isoformat(timespec="seconds"), "bytes": total, **({"app": store_id} if store_id else {})}
+    _keep_mushi(kit, _had(home))
     (home / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2), encoding="utf-8")
     say(f"PROGRESS {steps}/{steps} kit ready", flush=True)
     return kit_view(name)
+
+
+# ---------- a kit from the person's own files, and its words ----------
+
+def art_colors(paths: list[Path]) -> dict:
+    """The colour the store pictures share along their edges, as the video's background, so they sit on it with no seam.
+    {} when they share none."""
+    from collections import Counter
+
+    from PIL import Image
+
+    votes: Counter = Counter()
+    for p in paths:
+        with Image.open(p) as im:
+            im = im.convert("RGB")
+            w, h = im.size
+            edge = [im.getpixel((x, y)) for x in (2, w - 3) for y in range(2, h // 2, max(1, h // 60))] + [im.getpixel((x, 2)) for x in range(2, w - 2, max(1, w // 40))]
+        flat = Counter(tuple(c // 6 for c in px) for px in edge)
+        top, n = flat.most_common(1)[0]
+        if n >= 0.7 * len(edge):
+            votes[tuple(sorted(px for px in edge if tuple(c // 6 for c in px) == top)[n // 2])] += 1
+    if not votes:
+        return {}
+    near = lambda a, b: max(abs(x - y) for x, y in zip(a, b)) <= 10  # noqa: E731
+    best = max(votes, key=lambda c: sum(n for o, n in votes.items() if near(c, o)))
+    if sum(n for o, n in votes.items() if near(best, o)) * 2 < len(paths):
+        return {}
+    bg = "#%02x%02x%02x" % best
+    ink = "#ffffff" if contrast("#ffffff", bg) >= contrast("#14121a", bg) else "#14121a"
+    return {"background": bg, "text": ink, "primary": ink, "accent": ink}
+
+
+def _square(path: Path) -> bool:
+    from PIL import Image
+
+    try:
+        with Image.open(path) as im:
+            return im.width == im.height <= 1024
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return False  # what is wrong with it is said when it is read in full
+
+
+def _own_viewport(w: int, h: int) -> dict:
+    dev = infer_device(w, h)
+    vw = {"phone": 390, "tablet": 820, "desktop": 1440}[dev]
+    return {"width": vw, "height": max(100, min(8000, round(vw * h / w))), "device": dev, "platform": ""}
+
+
+def add_files(req: dict, say=print) -> dict:
+    """Screenshots and screen recordings from this computer, into a new kit or one there is. {files: [path], labels: [the
+    files' own names], app, tagline, name}. An exactly square picture of at most 1024 px is the app's icon: no screen is. The files are copied and
+    cleaned; the originals are never touched."""
+    paths = [Path(str(p)).expanduser() for p in (req.get("files") or [])]
+    if not paths:
+        raise KitError("files: the screenshots (PNG, JPEG, WebP) or screen recordings (MP4, MOV, WebM) to use.", "bad_input")
+    labels = req.get("labels") or []
+    named = _text(req.get("app"), 60)
+    if req.get("name") and (HOME / kit_name(req["name"]) / "kit.json").is_file():
+        kit = load_kit(req["name"])
+    else:
+        if not named:
+            raise KitError("app: what is the app called?", "bad_input")
+        kit = validate_manifest({"schema": SCHEMA, "version": MAJOR, "app": {"name": named, "tagline": req.get("tagline") or ""},
+                                 "screens": [{"id": "x", "viewport": {"width": 390, "height": 844}, "after": {"url": "x"}}]})
+        kit["screens"], kit["warnings"] = [], []
+        kit["name"] = kit_name(req["name"]) if req.get("name") else default_name(kit)
+        if (HOME / kit["name"] / "kit.json").is_file():
+            kit = load_kit(kit["name"])
+        else:
+            _keep_mushi(kit)
+    name = kit["name"]
+    if name in (req.get("busy") or []):
+        raise KitError(f"A video of {kit['app']['name']} is rendering now; add these when it is done.", "busy", 409)
+    files = HOME / name / "files"
+    files.mkdir(parents=True, exist_ok=True)
+    taken = {x["id"] for x in kit["screens"] + kit["recordings"]}
+    for i, p in enumerate(paths):
+        shown = _text(labels[i] if i < len(labels) and labels[i] else p.name, 80)
+        if not p.is_file():
+            raise KitError(f"{shown} is not on this computer.", "missing", 404)
+        with p.open("rb") as f:
+            kind = sniff(f.read(64))
+        if kind not in IMAGE_TYPES | VIDEO_TYPES:
+            raise KitError(f"{shown} is not a picture (PNG, JPEG, WebP) or a video (MP4, MOV, WebM).", "bad_file", 415)
+        film = kind in VIDEO_TYPES
+        if p.stat().st_size > (MAX_VIDEO if film else MAX_IMAGE):
+            raise KitError(f"{shown} is over {(MAX_VIDEO if film else MAX_IMAGE) // 1024 // 1024} MB.", "too_big", 413)
+        if not film and _square(p):
+            say(f"PROGRESS {i + 1}/{len(paths)} icon", flush=True)
+            w, h = _clean_image(p.read_bytes(), files / "logo.png", shown, max_side=1024)
+            kit["brand"]["logo"] = {"file": "logo.png", "width": w, "height": h}
+            continue
+        if len(kit["recordings"] if film else kit["screens"]) >= (MAX_RECORDINGS if film else MAX_SCREENS):
+            raise KitError(f"At most {MAX_SCREENS} pictures and {MAX_RECORDINGS} recordings.", "too_many", 413)
+        base = re.sub(r"[^a-z0-9]+", "-", Path(shown).stem.lower()).strip("-")[:32].strip("-") or ("recording" if film else "screen")
+        ident, n = base, 2
+        while ident in taken:
+            ident, n = f"{base}-{n}", n + 1
+        taken.add(ident)
+        say(f"PROGRESS {i + 1}/{len(paths)} {ident}", flush=True)
+        raw = p.read_bytes()
+        if film:
+            meta = _clean_video(raw, files / f"r-{ident}.mp4", files / f"r-{ident}.thumb.jpg", {"from": 0.0, "to": MAX_OWN_SEC}, shown, longest=30 * 60.0)
+            kit["recordings"].append({"id": ident, "surface": "", "viewport": _own_viewport(meta["width"], meta["height"]), "caption": "", "trim": {"from": 0.0, "to": None},
+                                      "file": {"file": f"r-{ident}.mp4", "thumb": f"r-{ident}.thumb.jpg", **meta}})
+        else:
+            w, h = _clean_image(raw, files / f"s-{ident}-after.png", shown)
+            _thumb(files / f"s-{ident}-after.png", files / f"s-{ident}-after.thumb.jpg")
+            kit["screens"].append({"id": ident, "surface": "", "viewport": _own_viewport(w, h), "before": None, "art": False, "caption": "", "focus": {"x": 0.5, "y": 0.35},
+                                   "after": {"file": f"s-{ident}-after.png", "thumb": f"s-{ident}-after.thumb.jpg", "width": w, "height": h}})
+    kit.setdefault("source", {"from": "", "fetched": datetime.now().isoformat(timespec="seconds"), "bytes": 0})
+    return _save_kit(kit)
+
+
+def _keep_mushi(kit: dict, *had: dict) -> None:
+    """An app that is connected to Mushi already stays so: a new release or new pictures need no new code. Another app
+    under the same folder name starts without. Where only the name says that it is the same app, nothing is sent by itself."""
+    kit.pop("mushi", None)
+    linked = [(k["mushi"], same_app(k, kit)) for k in [*had, *kits()] if k.get("mushi")]
+    if link := next((m for m, same in linked if same == "sure"), None):
+        kit["mushi"] = link
+    elif link := next((m for m, same in linked if same), None):
+        kit["mushi"] = {**link, "auto": False, "sent": {}}
+
+
+def kits() -> list[dict]:
+    """Every kit in this project, the one changed last first."""
+    return [k for f in sorted(HOME.glob("*/kit.json"), key=lambda f: -f.stat().st_mtime) if (k := _had(f.parent)).get("app")]
+
+
+def same_app(a: dict, b: dict) -> str:
+    """Whether two kits are of one app: "sure" (the same store page or website, or one name with nothing else known of
+    either), "maybe" (the same name, in the other store or on a website: another maker's app may have it too) or ""."""
+    ids = [str((k.get("source") or {}).get("app") or "").split(":") for k in (a, b)]  # "app-store:123"
+    if ids[0][0] and ids[0][0] == ids[1][0]:
+        return "sure" if ids[0] == ids[1] else ""
+    names, hosts = ([unicodedata.normalize("NFKC", str((k.get("app") or {}).get(x) or "")).strip().casefold() for k in (a, b)] for x in ("name", "host"))
+    if all(hosts):
+        return "sure" if hosts[0] == hosts[1] and names[0] == names[1] else ""
+    if not names[0] or names[0] != names[1]:
+        return ""
+    return "maybe" if any(hosts) or ids[0][0] or ids[1][0] else "sure"
+
+
+def _had(home: Path) -> dict:
+    try:
+        return json.loads((home / "kit.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _keep_own(home: Path, files: Path, kit: dict, store_id: str = "") -> None:
+    """A store page read again brings new store pictures. What the person did stays: the screenshots and recordings they
+    added, the words they changed, and the store pictures they took out. Another app under this name starts clean."""
+    had = _had(home)
+    was = (had.get("source") or {}).get("app", "")
+    if not had or (was and store_id and was.split(":")[0] == store_id.split(":")[0] and was != store_id):
+        return
+    mine = had.get("edited") or {}
+    for key, box, field in (("app", "app", "name"), ("tagline", "app", "tagline"), ("cta", "brand", "cta")):
+        if key in mine:
+            kit[box][field] = mine[key]
+    out = set(mine.get("removed") or [])
+    stay = [s for s in kit["screens"] if not (s["art"] and _file_hash(files / s["after"]["file"]) in out)]
+    kit["screens"] = stay or kit["screens"]
+    if mine:
+        kit["edited"] = mine
+    for key, prefix in (("screens", "s-"), ("recordings", "r-")):
+        for x in had.get(key) or []:
+            got = [f for f in (home / "files").glob(f"{prefix}{x['id']}[-.]*") if f.is_file()]
+            if x.get("art") or not got or x["id"] in {y["id"] for y in kit[key]}:
+                continue
+            for f in got:
+                shutil.copy2(f, files / f.name)
+            kit[key].append(x)
+
+
+def _file_hash(path: Path) -> str:
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    except OSError:
+        return ""
+
+
+VERSIONS_KEPT = 5  # earlier videos of one format; older ones are removed, the newest first to stay
+_VERSION = re.compile(r"[a-z0-9-]{1,30}~\d{14}")
+
+
+def versions(name: str) -> list[dict]:
+    """The earlier videos of an app, newest first: every new take keeps the one before it, to compare."""
+    out = []
+    for f in (HOME / name / "versions").glob("*.json"):
+        try:
+            if f.with_suffix(".mp4").is_file():
+                out.append({**json.loads(f.read_text(encoding="utf-8")), "id": f.stem})
+        except (OSError, ValueError):
+            continue
+    return sorted(out, key=lambda v: str(v.get("made")), reverse=True)
+
+
+def _shelve(home: Path, only: str = "") -> None:
+    """Move the finished videos (or one format's) out of the way of a new one instead of deleting them."""
+    shelf = home / "versions"
+    for res in sorted((home / "renders").glob("*.json")):
+        pid, mp4 = res.stem, res.with_suffix(".mp4")
+        if pid not in PRESETS or (only and pid != only) or not mp4.is_file():
+            continue
+        try:
+            r = json.loads(res.read_text(encoding="utf-8"))
+            stamp = re.sub(r"\D", "", str(r.get("made")))[:14].ljust(14, "0")
+            shelf.mkdir(exist_ok=True)
+            mp4.replace(shelf / f"{pid}~{stamp}.mp4")
+            keep = {k: r.get(k) for k in ("preset", "seconds", "width", "height", "bytes", "made", "ok", "film")}
+            (shelf / f"{pid}~{stamp}.json").write_text(json.dumps(keep, ensure_ascii=False), encoding="utf-8")
+            res.unlink()
+        except (OSError, ValueError) as err:  # open in a player: it stays where it is and is written over
+            print(f"WARN the earlier video of {pid} could not be kept ({err})", flush=True)
+    for pid in {v["preset"] for v in versions(home.name)}:
+        for v in [x for x in versions(home.name) if x["preset"] == pid][VERSIONS_KEPT:]:
+            for ext in (".mp4", ".json"):
+                (shelf / f"{v['id']}{ext}").unlink(missing_ok=True)
+
+
+def drop_version(req: dict) -> dict:
+    """Delete one earlier video: {name, version}."""
+    kit, vid = load_kit(str(req.get("name") or "")), str(req.get("version") or "")
+    if not _VERSION.fullmatch(vid) or not (HOME / kit["name"] / "versions" / f"{vid}.mp4").is_file():
+        raise KitError("There is no such earlier video.", "not_found", 404)
+    for ext in (".mp4", ".json"):
+        (HOME / kit["name"] / "versions" / f"{vid}{ext}").unlink(missing_ok=True)
+    return kit_view(kit["name"])
+
+
+def _write_kit(kit: dict) -> None:
+    f = HOME / kit["name"] / "kit.json"
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(kit, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(f)
+
+
+def _save_kit(kit: dict) -> dict:
+    home = HOME / kit["name"]
+    _shelve(home)  # made from the kit as it was: kept as earlier videos
+    shutil.rmtree(home / "renders", ignore_errors=True)
+    (home / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2), encoding="utf-8")
+    return kit_view(kit["name"])
+
+
+def _edit_film(kit: dict, want) -> None:
+    """How the film looks and sounds, changed part by part (what is not named stays): {take: "next" or a number, length,
+    look: {part: value or "auto"}, music, musicVolume, effects, voice: {kind, id, speed, volume}}."""
+    if not isinstance(want, dict):
+        raise KitError("film must be an object: take, length, look, music, musicVolume, effects, voice.", "bad_input")
+    had, f = film_settings(kit), dict(kit.get("film") or {})
+    wrong: list[str] = [f"film.{k} is not a setting" for k in want if k not in ("take", "length", "look", "music", "musicVolume", "effects", "voice")]
+
+    def one_of(key: str, v, allowed) -> object:
+        if v not in allowed:
+            wrong.append(f"film.{key} must be one of {', '.join(allowed)}")
+        return v
+
+    def number(key: str, v, lo: float, hi: float) -> float:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not lo <= v <= hi:
+            wrong.append(f"film.{key} must be a number from {lo:g} to {hi:g}")
+            return lo
+        return round(float(v), 2)
+
+    look = dict(had["look"])
+    if "look" in want:
+        good, bad = film.check_direction(want["look"])
+        wrong += [f"film.{b}" for b in bad]
+        look = {k: v for k, v in {**look, **good}.items() if (want["look"] if isinstance(want["look"], dict) else {}).get(k, v) not in (None, "", "auto")}
+    take = had["take"]
+    if want.get("take") == "next":
+        take += 1
+    elif "take" in want:
+        take = int(number("take", want["take"], 0, 9999))
+    sound = {**had["sound"], "voice": dict(had["sound"]["voice"])}
+    if "music" in want:
+        sound["music"] = str(want["music"] or "off")
+        if sound["music"] not in ("auto", "off") and sound["music"] not in {m["id"] for m in pe.view()["music"]}:
+            wrong.append("film.music must be auto (made for this film), off, or the id of a track in the audio library")
+    if "musicVolume" in want:
+        sound["musicVolume"] = number("musicVolume", want["musicVolume"], 0.1, 1)
+    if "effects" in want:
+        sound["effects"] = one_of("effects", want["effects"], ("full", "soft", "off"))
+    if "voice" in want:
+        v = want["voice"] if isinstance(want["voice"], dict) else {"kind": want["voice"]}
+        if "kind" in v:
+            sound["voice"]["kind"] = one_of("voice.kind", v["kind"], ("off", "computer", "own"))
+        if "id" in v:
+            sound["voice"]["id"] = str(v["id"] or "")[:300]
+        for k, lo, hi in (("speed", 0.6, 1.6), ("volume", 0.2, 1.5)):
+            if k in v:
+                sound["voice"][k] = number(f"voice.{k}", v[k], lo, hi)
+    length = one_of("length", want["length"], tuple(film.LENGTHS)) if "length" in want else had["length"]
+    if wrong:
+        raise KitError(". ".join(wrong) + ".", "bad_input")
+    now = {"take": take, "length": length, "look": look, "sound": sound}
+    if {k: had[k] for k in now} == now:
+        return  # nothing changed: the finished videos stay as they are
+    if f.get("direction") and take != had["take"]:
+        f["past"] = [f["direction"], *(f.get("past") or [])][:6]
+    kit["film"] = {**f, **now}
+
+
+def keep_voice(req: dict) -> dict:
+    """The person's own recording of one line the film says: {name, line, file}; without file, the recording is removed."""
+    kit, line = load_kit(str(req.get("name") or "")), " ".join(str(req.get("line") or "").split())
+    folder = HOME / kit["name"] / "voice"
+    if not line or len(line) > 400:
+        raise KitError("line: the words this recording says, as the plan lists them.", "bad_input")
+    if req.get("file"):
+        try:
+            voice.keep(folder, line, Path(str(req["file"])))
+        except (ValueError, OSError, subprocess.SubprocessError) as err:
+            raise KitError(str(err) if isinstance(err, ValueError) else "That recording could not be read. Try again.", "bad_input", 422) from None
+    else:
+        (folder / f"own-{voice.key(line)}.wav").unlink(missing_ok=True)
+    return {"line": line, "recorded": bool(req.get("file")), "id": voice.key(line)}
+
+
+def plan_view(req: dict) -> dict:
+    """The plan of one format as the page and the tools see it, with the lines a voice would read."""
+    kit = load_kit(str(req.get("name") or ""))
+    if req.get("film") is not None:
+        _edit_film(kit, req["film"])  # only for this answer: nothing is saved
+    pl = plan(kit, str(req.get("preset") or ""), _fps(req.get("fps")))
+    if pl.get("film"):
+        lines = said_lines(pl)
+        got = voice.own(HOME / kit["name"] / "voice", lines)
+        pl["voiceLines"] = [{"id": voice.key(x), "line": x, "recorded": x in got, "seconds": got[x]["seconds"] if x in got else None} for x in lines]
+    return pl
+
+
+def edit_kit(req: dict) -> dict:
+    """What the video says, shows and sounds like: {name, app, tagline, cta, captions: {id: line}, remove: [id], film}."""
+    kit = load_kit(str(req.get("name") or ""))
+    if kit["name"] in (req.get("busy") or []):
+        raise KitError(f"A video of {kit['app']['name']} is rendering now; change it when it is done.", "busy", 409)
+    before = json.dumps(kit, sort_keys=True)
+    mine = dict(kit.get("edited") or {})  # what the person set themselves: kept when the store page is read again
+    for key, box, field, limit in (("app", "app", "name", 60), ("tagline", "app", "tagline", 90), ("cta", "brand", "cta", 40)):
+        if key not in req:
+            continue
+        said = _text(req[key], limit)
+        if (said or key != "app") and said != (kit[box].get(field) or ""):
+            kit[box][field] = mine[key] = said
+    captions = req.get("captions") if isinstance(req.get("captions"), dict) else {}
+    remove = set(map(str, req.get("remove") or [])) if isinstance(req.get("remove"), list) else set()
+    if req.get("film") is not None:
+        _edit_film(kit, req["film"])
+    known = {x["id"] for x in kit["screens"] + kit["recordings"]}
+    unknown = sorted((set(captions) | remove) - known)
+    if unknown:
+        raise KitError(f"Not in this kit: {', '.join(unknown[:5])}.", "bad_input")
+    if known and not known - remove:
+        raise KitError("A video needs at least one picture or recording.", "bad_input")
+    for x in kit["screens"] + kit["recordings"]:
+        if x["id"] in captions:
+            x["caption"] = _text(captions[x["id"]], CAPTION_MAX)
+    gone = [_file_hash(HOME / kit["name"] / "files" / x["after"]["file"]) for x in kit["screens"] if x["id"] in remove and x.get("art") and x.get("after")]
+    if gone:
+        mine["removed"] = sorted({*(mine.get("removed") or []), *filter(None, gone)})
+    if mine:
+        kit["edited"] = mine
+    kit["screens"] = [x for x in kit["screens"] if x["id"] not in remove]
+    kit["recordings"] = [x for x in kit["recordings"] if x["id"] not in remove]
+    after = json.dumps(kit, sort_keys=True)
+    if after == before:
+        return kit_view(kit["name"])
+    if json.dumps({**kit, "film": None}, sort_keys=True) == json.dumps({**json.loads(before), "film": None}, sort_keys=True):
+        _write_kit(kit)  # another look or sound: the videos made so far still say what is true
+        return kit_view(kit["name"])
+    return _save_kit(kit)
 
 
 # ---------- reading kits ----------
@@ -756,7 +1219,11 @@ def kit_view(name: str) -> dict:
             fits[pid] = {"ok": True, "seconds": pl["seconds"], "scenes": len(pl["scenes"]), "warnings": pl["warnings"]}
         except KitError as err:
             fits[pid] = {"ok": False, "why": str(err)}
-    return {**kit, "renders": renders, "fits": fits}
+    lang = ((kit.get("film") or {}).get("direction") or {}).get("lang") or film.language(kit, [])
+    looks = _film_looks(kit) if any(s.get("art") for s in kit["screens"]) else {}
+    reads = {x: film.spoken(film.mend(lk["headline"], kit["app"].get("about") or ""), lang) for x, lk in looks.items() if lk["headline"]}
+    return {**kit, "renders": renders, "fits": fits, "versions": versions(name), "reads": reads,
+            "filmSettings": film_settings(kit), "filmChoices": {"voices": voice.voices(lang), "lang": lang, **film.choices(lang)}}
 
 
 def list_kits() -> list[dict]:
@@ -771,8 +1238,9 @@ def list_kits() -> list[dict]:
         rendered = sorted(p.stem for p in (d / "renders").glob("*.json") if p.stem in PRESETS) if (d / "renders").is_dir() else []
         thumb = next((s["after"]["thumb"] for s in kit.get("screens", []) if s.get("after")), None) \
             or next((r["file"]["thumb"] for r in kit.get("recordings", [])), None)
-        out.append({"name": d.name, "app": kit["app"]["name"], "version": kit.get("release", {}).get("version", ""), "screens": len(kit.get("screens", [])),
-                    "recordings": len(kit.get("recordings", [])), "rendered": rendered, "thumb": thumb, "fetched": kit.get("source", {}).get("fetched")})
+        out.append({"name": d.name, "app": kit["app"]["name"], "tagline": kit["app"].get("tagline", ""), "version": kit.get("release", {}).get("version", ""), "screens": len(kit.get("screens", [])),
+                    "recordings": len(kit.get("recordings", [])), "rendered": rendered, "thumb": thumb,
+                    "pics": [{"id": s["id"], "thumb": s["after"]["thumb"]} for s in kit.get("screens", []) if s.get("after")], "fetched": kit.get("source", {}).get("fetched")})
     return out
 
 
@@ -821,12 +1289,140 @@ def _aspect_ok(w: int, h: int, cw: int, ch: int) -> bool:
     return abs((w / h) / (cw / ch) - 1) <= 0.18
 
 
-def plan(kit: dict, pid: str, fps: float | None = None) -> dict:
-    """The timeline for one preset at its frame rate (or the render's, fps). Raises KitError when nothing in the kit fits
-    or the result breaks the spec."""
+def _foreign(item: dict, p: dict) -> bool:
+    """A screen known to be another platform's: an Android or web screen has no place in an App Store preview."""
+    return p["store"] == "app-store" and item["viewport"].get("platform") in ("android", "web")
+
+
+def film_settings(kit: dict) -> dict:
+    """What the person chose for this app's film, with the defaults filled in."""
+    f = kit.get("film") or {}
+    s = f.get("sound") or {}
+    v = s.get("voice") or {}
+    return {"take": int(f.get("take") or 0), "length": f.get("length") if f.get("length") in film.LENGTHS else "short", "look": f.get("look") or {},
+            "sound": {"music": s.get("music") or "auto", "musicVolume": s.get("musicVolume", 0.7), "effects": s.get("effects") or "full",
+                      "voice": {"kind": v.get("kind") or "off", "id": v.get("id") or "", "speed": v.get("speed", 1.0), "volume": v.get("volume", 1.0)}}}
+
+
+def _film_looks(kit: dict) -> dict[str, dict]:
+    """studio.pictures' record of each picture, by the screen's id. A picture that cannot be studied is shown whole."""
+    files = HOME / kit["name"] / "files"
+    lang = "ja" if (kit.get("labels") or {}).get("before") == applink.JA["labels"]["before"] or film.CJK.search(kit["app"].get("tagline") or "") else "en"
+    screens = [s for s in kit.get("screens", []) if s.get("after")]
+    try:
+        got = pictures.read([(files / s["after"]["file"], bool(s.get("art"))) for s in screens], lang)
+    except (OSError, ValueError) as err:
+        print(f"WARN the pictures could not be studied ({err}); they are shown whole", flush=True)
+        got = [pictures.PLAIN for _ in screens]
+    return {s["id"]: g for s, g in zip(screens, got)}
+
+
+def direction(kit: dict, looks: dict[str, dict] | None = None) -> dict:
+    """This app's creative direction: the one its current take was given, or a new one away from what was used lately."""
+    want = film_settings(kit)
+    had = (kit.get("film") or {}).get("direction")
+    if had and had.get("take") == want["take"]:
+        was = had.get("held") or {}
+        if was == want["look"]:
+            return had
+        if set(was) <= set(want["look"]):  # one part chosen by hand: the rest of this take stays as it is
+            return {**film.held(had, {k: v for k, v in want["look"].items() if was.get(k) != v}), "held": want["look"]}
+    looks = looks if looks is not None else _film_looks(kit)
+    past = list((kit.get("film") or {}).get("past") or [])
+    for f in sorted(HOME.glob("*/kit.json"), key=lambda q: -q.stat().st_mtime):  # other apps' films: this one should not look like them
+        if f.parent.name != kit["name"]:
+            try:
+                other = (json.loads(f.read_text(encoding="utf-8")).get("film") or {}).get("direction")
+            except (OSError, ValueError):
+                continue
+            # The same app in another language shares its look on purpose.
+            if other and other.get("app") != kit["app"]["name"].lower():
+                past.append(other)
+    d = film.direct(kit, list(looks.values()), want["take"], past, want["look"])
+    return {**d, "held": want["look"], "app": kit["app"]["name"].lower()}
+
+
+def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, lines: list[dict], used: set[int], voices: dict | None) -> dict:
+    """The timeline of a film (studio.film): every preset but the App Store's own, which may only show the app itself."""
+    W, H = p["width"], p["height"]
+    warn: list[str] = []
+    looks = _film_looks(kit)
+    d = direction(kit, looks)
+    lang = d["lang"]
+    items, skipped = [], []
+    screens = [s for s in kit.get("screens", []) if s.get("after")]
+    for s in screens:
+        a = s["after"]
+        lk = looks[s["id"]]
+        said = caption_for(s) if not s.get("art") or s.get("caption") else ""
+        items.append({"id": s["id"], "surface": s.get("surface", ""), "src": f"{base}/{a['file']}", "w": a["width"], "h": a["height"], "look": lk, "device": s["viewport"]["device"],
+                      "lines": film.wrap(said, 3, lang) if said else film.mend(lk["headline"], kit["app"].get("about") or ""), "before": f"{base}/{s['before']['file']}" if s.get("before") else None})
+    dim = [x for x in items if x["look"].get("full", 1) < 0.2 and x["look"]["light"] < 0.2]
+    if dim:
+        if len(items) - len(dim) >= 3:
+            items = [x for x in items if x not in dim]
+        warn.append(f"Too dark or empty to read on a phone{', so not used' if len(dim) and not any(x in items for x in dim) else ''}: {', '.join(x['id'] for x in dim)}. A picture of a full, bright screen works best.")
+    for r in kit.get("recordings", []):
+        a = r["file"]
+        said = caption_for(r)
+        it = {"id": r["id"], "surface": r.get("surface", ""), "src": f"{base}/{a['file']}", "w": a["width"], "h": a["height"], "look": pictures.PLAIN, "device": r["viewport"]["device"],
+              "lines": film.wrap(said, 3, lang) if said else [], "clip": float(a["seconds"]), "before": None}
+        at = next((i for i, x in enumerate(items) if x["surface"] and x["surface"] == it["surface"]), None)
+        items.insert(len(items) if at is None else at + 1, it)
+    if not items:
+        raise KitError(f"Nothing in this kit fits {p['label']}: it needs a screenshot or recording.", "no_fit", 422)
+    # A store page may hold the same screens for a tablet: one device's pictures make one film. What a person chose is all used.
+    kinds = [x["device"] for x in items]
+    if len(set(kinds)) > 1 and (kit["app"].get("store") or any(s.get("art") for s in screens)):
+        main = max(dict.fromkeys(kinds), key=kinds.count)
+        skipped = [x["id"] for x in items if x["device"] != main]
+        items = [x for x in items if x["device"] == main]
+        warn.append(f"Not used (another device): {', '.join(skipped)}.")
+    stores = [STORES[s] for s in kit["app"].get("stores", []) if s in STORES]
+    cta = kit.get("brand", {}).get("cta") or (f"{kit['app']['name']}を入手" if lang == "ja" else f"Get {kit['app']['name']}")[:40]
+    end = {"cta": cta, "say": f"{kit['app']['name']}{'。' if lang == 'ja' else '. '}{kit['app'].get('tagline', '')}".strip(), "news": [ln["text"] for i, ln in enumerate(lines) if i not in used]}
+    want = film_settings(kit)
+    logo = HOME / kit["name"] / "files" / "logo.png"
+    brand = palette(kit) if (kit.get("brand", {}).get("colors") or {}).get("background") else {}
+    seen = [pictures.colors_of(logo)] if not brand and logo.is_file() else []
+    colors = film.paints(brand, seen + [looks[s["id"]] for s in screens] or [pictures.PLAIN])
+    f = film.storyboard(kit, items, d, colors, p, fps, want["length"], end, voices, p["maxSec"] - 0.25)
+    f["fps"] = fps
+    family, faces = fonts(kit, base)
+    need = [f["type"]["display"], f["type"]["body"]]
+    if family == KIT_FAMILY and "type" not in want["look"]:
+        f["type"].update(display=KIT_FAMILY, weight=800, upper=None)  # the app's own font says more than any of ours
+    elif family in BUNDLED and family == ((kit.get("brand") or {}).get("font") or {}).get("family") and "type" not in want["look"]:
+        f["type"].update(display=family, weight=800, upper=None)  # and so does one the kit asks for by name
+    for fam in dict.fromkeys(need):
+        if fam in BUNDLED and not any(x["family"] == fam for x in faces):
+            faces += [{"family": fam, "src": f"fonts/{file}", "weight": w, "style": st} for file, w, st in BUNDLED[fam]]
+    f["sounds"] = film.sounds(f, d)
+    seconds = round(f["durationInFrames"] / fps, 3)
+    problems = check_spec(pid, seconds, fps, W, H, fps)
+    if problems:
+        raise KitError("The video would not fit the preset: " + "; ".join(problems) + ".", "spec", 422)
+    left = [x["id"] for x in items if not any(q["src"] == x["src"] for sh in f["shots"] for q in sh.get("pics") or [])]
+    if left:
+        warn.append(f"Left out to keep it short: {', '.join(left)}.{'' if want['length'] == 'full' else ' The longer length shows more of them.'}")
+    scenes = [{"kind": "film", "id": s["id"], "src": (s.get("pics") or [{"src": ""}])[0]["src"], "caption": film.spoken(s["lines"], lang), "from": s["from"], "dur": s["dur"]} for s in f["shots"]]
+    return {
+        "preset": {"id": pid, "label": p["label"], "width": W, "height": H, "fps": fps, "frame": p["frame"], "orientation": p["orientation"], "store": p["store"]},
+        "durationInFrames": f["durationInFrames"], "seconds": seconds, "overlap": 0,
+        "app": {"name": kit["app"]["name"], "tagline": kit["app"].get("tagline", ""), "host": kit["app"].get("host", ""), "version": kit.get("release", {}).get("version", ""), "cta": cta, "stores": stores},
+        "brand": {**palette(kit), "family": family}, "fonts": faces, "logo": f"{base}/{kit['brand']['logo']['file']}" if kit.get("brand", {}).get("logo") else None,
+        "labels": kit.get("labels") or {"before": "Before", "after": "Now", "news": "What's new"},
+        "scenes": scenes, "end": {"from": scenes[-1]["from"], "dur": scenes[-1]["dur"], "kind": "card"},
+        "film": f, "direction": d, "warnings": warn,
+    }
+
+
+def plan(kit: dict, pid: str, fps: float | None = None, voices: dict | None = None) -> dict:
+    """The timeline for one preset at its frame rate (or the render's, fps): a film (_film_plan), or for the App Store's
+    presets (frame "none") the app's own screens and recordings, full screen, one after another. Raises KitError when
+    nothing in the kit fits or the result breaks the spec."""
     p = preset(pid)
     W, H, fps = p["width"], p["height"], int(fps or p["fps"])
-    full = p["frame"] == "none"
     warn: list[str] = []
     base = f"product-kits/{kit['name']}/files"
     lines = list(kit.get("changelog") or [])
@@ -846,27 +1442,27 @@ def plan(kit: dict, pid: str, fps: float | None = None) -> dict:
                 return ln["text"]
         return ""
 
+    if p["frame"] != "none":
+        return _film_plan(kit, pid, p, fps, base, caption_for, lines, used, voices)
     items: list[dict] = []
     skipped = []
     for s in kit.get("screens", []):
-        if not s.get("after"):
+        if not s.get("after") or s.get("art"):
             continue
         dev = s["viewport"]["device"]
         w, h = s["after"]["width"], s["after"]["height"]
-        if dev not in p["screens"] or (full and not _aspect_ok(w, h, W, H)):
+        if dev not in p["screens"] or not _aspect_ok(w, h, W, H) or _foreign(s, p):
             skipped.append(s["id"])
             continue
-        compare = bool(p["compare"] and s.get("before"))
-        items.append({"kind": "compare" if compare else "screen", "id": s["id"], "surface": s.get("surface", ""), "device": dev,
-                      "platform": s["viewport"].get("platform", ""), "src": f"{base}/{s['after']['file']}",
-                      "before": f"{base}/{s['before']['file']}" if compare else None, "w": w, "h": h,
+        items.append({"kind": "screen", "id": s["id"], "surface": s.get("surface", ""), "device": dev,
+                      "platform": s["viewport"].get("platform", ""), "src": f"{base}/{s['after']['file']}", "before": None, "w": w, "h": h,
                       "vw": s["viewport"]["width"], "vh": s["viewport"]["height"], "focus": s.get("focus") or {"x": 0.5, "y": 0.35},
-                      "sec": SEC_COMPARE if compare else SEC_SCREEN, "_item": s})
+                      "sec": SEC_SCREEN, "_item": s})
     recs = []
     for r in kit.get("recordings", []):
         dev = r["viewport"]["device"]
         w, h = r["file"]["width"], r["file"]["height"]
-        if dev not in p["screens"] or (full and not _aspect_ok(w, h, W, H)):
+        if dev not in p["screens"] or not _aspect_ok(w, h, W, H) or _foreign(r, p):
             skipped.append(r["id"])
             continue
         clip = float(r["file"]["seconds"])
@@ -880,47 +1476,50 @@ def plan(kit: dict, pid: str, fps: float | None = None) -> dict:
             items.append(r)
         else:
             items.insert(at + 1, r)
+    if items and not recs:
+        warn.append("Apple asks for video captured in the app (App Review Guideline 2.3.4), and this is made from still screenshots. A screen recording is safer.")
+    if not items and any(s.get("art") and s.get("after") for s in kit.get("screens", [])):
+        raise KitError(f"{p['label']} may only show the app itself (App Review Guideline 2.3.4), not store artwork. Add a screen recording or plain screenshots from your phone.", "no_fit", 422)
     if not items:
-        need = {"app-store": f"captures from the {' or '.join(p['screens'])} app, close to {W}x{H} in shape"}.get(p["store"], "a screenshot or recording")
+        need = f"captures from the {' or '.join(p['screens'])} app, close to {W}x{H} in shape"
+        named = {"android": "Android", "web": "website"}
+        other = sorted({named[x["viewport"]["platform"]] for x in kit["screens"] + kit["recordings"] if _foreign(x, p)})
+        if other:
+            need = f"captures from the iPhone or iPad app itself; this kit marks some as {' and '.join(other)} screens, which Apple does not accept"
         raise KitError(f"Nothing in this kit fits {p['label']}: it needs {need}." + (f" Skipped: {', '.join(skipped)}." if skipped else ""), "no_fit", 422)
     if skipped:
         warn.append(f"Not used in this preset (wrong shape or device): {', '.join(skipped)}.")
 
-    intro = 0.0 if full else SEC_INTRO
-    def total(xs: list[dict], news: float) -> float:
-        body = sum(x["sec"] for x in xs)
-        n = len(xs) + (1 if intro else 0) + (1 if news else 0) + 1  # the end overlaps the last scene too
-        return intro + body + news + (SEC_HOLD if full else SEC_END) - OVERLAP * max(0, n - 1)
+    def total(xs: list[dict]) -> float:  # each scene overlaps the one before it, and the end overlaps the last
+        return sum(x["sec"] for x in xs) + SEC_HOLD - OVERLAP * len(xs)
 
     top = p["maxSec"] - 0.25  # a margin under the limit: the encoder may pad the sound by a few milliseconds
     # Too long: drop from the end (a store preview keeps its first screens, which carry the most).
-    while len(items) > 1 and total(items, 0.0) > top:
+    while len(items) > 1 and total(items) > top:
         gone = items.pop()
         warn.append(f"{gone['id']} left out: {p['label']} is at most {p['maxSec']} s.")
     for it in items:
         it["caption"] = caption_for(it["_item"])
-    rest = [ln["text"] for i, ln in enumerate(lines) if i not in used][:4]
-    news = SEC_NEWS if rest and not full and total(items, SEC_NEWS) <= top else 0.0
-    if rest and not news:
-        warn.append(f"{len(rest)} changelog line{'s' if len(rest) != 1 else ''} not shown." + (" App Store previews show the app itself (Guideline 2.3.4), so lines without a screen stay out." if full else ""))
-        rest = []
+    rest = [ln for i, ln in enumerate(lines) if i not in used][:4]
+    if rest:
+        warn.append(f"{len(rest)} changelog line{'s' if len(rest) != 1 else ''} not shown. App Store previews show the app itself (Guideline 2.3.4), so lines without a screen stay out.")
     # Too short: screens hold longer (up to 1.8x toward the target, then whatever reaching the minimum takes); a
     # recording holds its last frame.
-    t = total(items, news)
+    t = total(items)
     if t < p["targetSec"]:
-        stretch = [x for x in items if x["kind"] != "recording"] or items
-        room = sum(x["sec"] for x in stretch)
+        stretch = [x for x in items if x["kind"] != "recording"]
+        room = sum(x["sec"] for x in stretch) or 1.0
         k = min(1.8, 1 + (p["targetSec"] - t) / room)
         for x in stretch:
             x["sec"] *= k
-        t = total(items, news)
+        t = total(items)
     if t < p["minSec"]:
         stretch = [x for x in items if x["kind"] != "recording"] or items
         room = sum(x["sec"] for x in stretch)
         k = 1 + (p["minSec"] - t + 0.05) / room
         for x in stretch:
             x["sec"] *= k
-        t = total(items, news)
+        t = total(items)
 
     def frames(sec: float) -> int:
         return max(1, round(sec * fps))
@@ -928,10 +1527,6 @@ def plan(kit: dict, pid: str, fps: float | None = None) -> dict:
     ov = frames(OVERLAP)
     at = 0
     scenes = []
-    title = None
-    if intro:
-        title = {"from": 0, "dur": frames(intro)}
-        at = title["dur"] - ov
     for it in items:
         d = frames(it["sec"])
         sc = {k: v for k, v in it.items() if k not in ("_item", "sec")}
@@ -940,11 +1535,7 @@ def plan(kit: dict, pid: str, fps: float | None = None) -> dict:
             sc["clipFrames"] = max(1, math.floor(it["clipSec"] * fps))
         scenes.append(sc)
         at += d - ov
-    news_scene = None
-    if news:
-        news_scene = {"from": at, "dur": frames(news), "lines": rest}
-        at += news_scene["dur"] - ov
-    end = {"from": at, "dur": frames(SEC_HOLD if full else SEC_END), "kind": "overlay" if full else "card"}
+    end = {"from": at, "dur": frames(SEC_HOLD), "kind": "overlay"}
     duration = end["from"] + end["dur"]
     seconds = round(duration / fps, 3)
     problems = check_spec(pid, seconds, fps, W, H, fps)
@@ -961,7 +1552,7 @@ def plan(kit: dict, pid: str, fps: float | None = None) -> dict:
         "brand": {**palette(kit), "family": family}, "fonts": faces,
         "logo": f"{base}/{kit['brand']['logo']['file']}" if kit.get("brand", {}).get("logo") else None,
         "labels": kit.get("labels") or {"before": "Before", "after": "Now", "news": "What's new"},
-        "title": title, "scenes": scenes, "news": news_scene, "end": end, "warnings": warn,
+        "scenes": scenes, "end": end, "warnings": warn,
     }
 
 
@@ -989,6 +1580,10 @@ def _link_kits() -> None:
     elif link.exists():
         raise KitError(f"{link} is in the way of the kit link; remove it and render again.", "bad_setup", 500)
     _link_dir(HOME.resolve(), link)
+
+
+def _has_sound(path: Path) -> bool:
+    return any(x.get("codec_type") == "audio" for x in _probe(path).get("streams") or [])
 
 
 def _silence(path: Path, seconds: float, rate: int) -> None:
@@ -1021,7 +1616,7 @@ def _silence(path: Path, seconds: float, rate: int) -> None:
             frames -= n
 
 
-def encode_args(pid: str, src: Path, wav: Path, dest: Path, seconds: float, settings: dict | None = None, music: dict | None = None) -> list[str]:
+def encode_args(pid: str, src: Path, wav: Path, dest: Path, seconds: float, settings: dict | None = None, music: dict | None = None, own: bool = False) -> list[str]:
     """ffmpeg arguments for the render's encoding (studio.product_encoding: finished settings; the preset's own when
     None). music: {"file", "volume"} from the audio library, mixed over the quiet bed (which keeps the sound's bit rate
     up through the track's own quiet moments) with a short fade in and out."""
@@ -1029,7 +1624,10 @@ def encode_args(pid: str, src: Path, wav: Path, dest: Path, seconds: float, sett
     s = settings or pe.finish(pid, pe.defaults(pid))[0]
     rate = s["audioRate"]
     args = [str(ffmpeg_bin()), "-y", "-v", "error", "-protocol_whitelist", "file", "-i", str(src), "-i", str(wav)]
-    if music:
+    if own:  # the film's finished mix, over the quiet bed
+        args += ["-filter_complex", f"[0:a]aresample={rate},aformat=sample_fmts=fltp:channel_layouts=stereo[m];[1:a]aformat=sample_fmts=fltp:sample_rates={rate}:channel_layouts=stereo[d];"
+                 "[d][m]amix=inputs=2:duration=first:normalize=0[a]", "-map", "0:v:0", "-map", "[a]"]
+    elif music:
         fade = max(0.0, seconds - 1.5)
         mix = (f"[2:a]aformat=sample_fmts=fltp:sample_rates={rate}:channel_layouts=stereo,volume={float(music['volume']):.3f},"
                f"afade=t=in:d=0.4,afade=t=out:st={fade:.3f}:d=1.5[m];"
@@ -1037,7 +1635,8 @@ def encode_args(pid: str, src: Path, wav: Path, dest: Path, seconds: float, sett
         args += ["-stream_loop", "-1", "-i", str(music["file"]), "-filter_complex", mix, "-map", "0:v:0", "-map", "[a]"]
     else:
         args += ["-map", "0:v:0", "-map", "1:a:0"]
-    return args + ["-t", f"{seconds:.3f}", "-r", str(s["fps"]), "-vf", f"scale={p['width']}:{p['height']}:flags=lanczos,setsar=1,format=yuv420p",
+    return args + ["-t", f"{seconds:.3f}", "-r", str(s["fps"]), "-vf", f"scale={p['width']}:{p['height']}:flags=lanczos:out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p,{BT709}",
+                   "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",  # Remotion's frames are full range
                    *pe.video_args(s),
                    # Intensity and mid/side stereo off: they fold the quiet bed's two channels together and the track falls
                    # to about 240 kbps (_silence).
@@ -1104,11 +1703,92 @@ def save_encoding(req: dict) -> dict:
     return {"project": saved, **pe.resolve(pid, render={})}
 
 
+def remember(kit: dict, d: dict) -> dict:
+    """Keep the direction with the kit, so every shape of this take is one film."""
+    if (kit.get("film") or {}).get("direction") == d:
+        return kit
+    kit = {**kit, "film": {**(kit.get("film") or {}), "direction": d}}
+    _write_kit(kit)
+    return kit
+
+
+def said_lines(pl: dict) -> list[str]:
+    """What a voice reads, in order."""
+    return list(dict.fromkeys(s["say"] for s in pl["film"]["shots"] if s.get("say")))
+
+
+def _say(kit: dict, pl: dict) -> tuple[dict, list[str]]:
+    """The voice's lines, made or recorded: ({line: {"file", "seconds"}}, what went wrong in plain words)."""
+    want = film_settings(kit)["sound"]["voice"]
+    if want["kind"] == "off":
+        return {}, []
+    folder, lines, lang = HOME / kit["name"] / "voice", said_lines(pl), pl["film"]["lang"]
+    if want["kind"] == "own":
+        got = voice.own(folder, lines)
+        gone = [x for x in lines if x not in got]
+        return got, [f"No recording yet for: {'; '.join(gone[:3])}{' and more' if len(gone) > 3 else ''}. Those shots have no voice."] if gone else []
+    who = voice.pick(lang, want["id"])
+    if not who:
+        return {}, [f"This computer has no {'Japanese' if lang == 'ja' else 'English'} voice, so the video has none. Record your own lines, or add a voice in the computer's speech settings."]
+    got, gone = voice.speak(lines, who, float(want["speed"]), folder)
+    return got, [f"{len(gone)} line(s) could not be read aloud and stay silent."] if gone else []
+
+
+def _sound(kit: dict, pl: dict, raw: Path, mixed: Path, voices: dict, chosen: dict | None) -> list[str]:
+    """Music, effects and voice under the picture. If any part fails the video still comes out, without that part, and
+    says so: a missing sound is never worth a lost render."""
+    from studio import score, sound
+
+    want, f, notes = film_settings(kit)["sound"], pl["film"], []
+    work = mixed.parent
+    music = None
+    if chosen:
+        music = {**chosen, "id": Path(chosen["file"]).name, "title": Path(chosen["file"]).stem, "creator": "", "license": "", "start": 0.0}
+    elif want["music"] not in ("off", "auto"):
+        track = next((t for t in sound.library() if t["kind"] == "music" and t["id"] == want["music"]), None)
+        if track:
+            music = {**track, "start": sound.lead_in(track), "volume": float(want["musicVolume"]) / 0.7}
+        else:
+            notes.append(f"The music {want['music']} is no longer in the audio library, so this film has its own music instead.")
+
+    def part(what: str, make):
+        """One part of the sound. A fault leaves out that part only: the others are still heard."""
+        try:
+            return make()
+        except Exception as err:  # noqa: BLE001 - named in the result
+            notes.append(f"The {what} could not be made ({type(err).__name__}: {str(err)[-160:]}), so this film has none. The rest of its sound is there.")
+            return None
+
+    try:
+        if music is None and want["music"] != "off":
+            music = part("music", lambda: {**score.compose(pl["direction"], f, work / f"{mixed.stem}.music.wav"), "volume": float(want["musicVolume"]) / 0.7})
+        lines = [{"file": voices[s["say"]]["file"], "at": s["from"] / f["fps"] + 0.12, "to": s["from"] / f["fps"] + 0.12 + voices[s["say"]]["seconds"]} for s in f["shots"] if s.get("say") in voices]
+        hits = f["sounds"]
+        if lines:  # sound.mix dips the music far under a voice, so it starts louder; an effect under a word is softer
+            if music:
+                music["volume"] = music.get("volume", 1.0) * 1.5
+            hits = [{**x, "gain": x["gain"] * (0.6 if any(ln["at"] - 0.1 < x["at"] < ln["to"] for ln in lines) else 1.0)} for x in hits]
+        fx = []
+        if want["effects"] != "off":
+            track = part("sound effects", lambda: score.effects(hits, pl["seconds"], work / f"{mixed.stem}.fx.wav", f["seed"], 0.55 if want["effects"] == "soft" else 1.0))
+            fx = [{"name": "effects", "file": str(track), "at": 0.0, "gain": 0.5}] if track else []
+        if not music and not fx and not lines:
+            return notes
+        sound.mix(raw, mixed, pl["seconds"], music, fx, {"lines": lines, "gain": 1.6 * float(want["voice"]["volume"])} if lines else None)
+        mixed.replace(raw)
+    except Exception as err:  # noqa: BLE001 - any fault in the sound leaves a silent film, named in the result
+        notes.append(f"The sound could not be made ({type(err).__name__}: {str(err)[-160:]}), so this file is silent. Make it again; the picture is fine.")
+    finally:
+        for x in work.glob(f"{mixed.stem}*"):
+            x.unlink(missing_ok=True)
+    return notes
+
+
 def _encode(pid: str, raw: Path, final: Path, pl: dict, s: dict, music: dict | None) -> None:
     wav = final.with_suffix(".silence.wav")
     _silence(wav, pl["seconds"], s["audioRate"])
     try:
-        r = subprocess.run(encode_args(pid, raw, wav, final, pl["seconds"], s, music), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60 * 20)
+        r = subprocess.run(encode_args(pid, raw, wav, final, pl["seconds"], s, music, own=_has_sound(raw)), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60 * 20)
     finally:
         wav.unlink(missing_ok=True)
     if r.returncode != 0 or not final.exists():
@@ -1132,23 +1812,39 @@ def build(vid: str) -> dict:
     if s["audioBed"].get("kind") == "music":
         track = pe._music(s["audioBed"])[0]
         music = {"file": track["file"], "volume": s["audioBed"]["volume"]} if track else None
-    pl = plan(kit, pid, s["fps"])
     out = HOME / name / "renders"
     out.mkdir(parents=True, exist_ok=True)
+    pl = plan(kit, pid, s["fps"])
+    voices, notes = {}, []
+    if pl.get("film"):
+        kit = remember(kit, pl["direction"])
+        voices, notes = _say(kit, pl)
+        if voices:  # the shots wait for the voice
+            pl = plan(kit, pid, s["fps"], {x: v["seconds"] for x, v in voices.items()})
     props = out / f"{pid}-props.json"
     props.write_text(json.dumps(pl, ensure_ascii=False), encoding="utf-8")
     raw = out / f"{pid}.raw.mp4"
     final = out / f"{pid}.mp4"
     _stage(2, 4, "rendering the product video")
     _link_kits()
-    if not _remotion("ProductPreview", props, raw, "--crf=14", "--pixel-format=yuv420p"):
+    drawn = _remotion("ProductPreview", props, raw, "--crf=14", "--pixel-format=yuv420p")
+    if not drawn:  # a browser that ran out of memory or time once usually manages the second time
+        _stage(2, 4, "rendering the product video again after a problem")
+        raw.unlink(missing_ok=True)
+        drawn = _remotion("ProductPreview", props, raw, "--crf=14", "--pixel-format=yuv420p")
+    if not drawn:
         log = raw.with_suffix(".log")
         tail = log.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-3:] if log.exists() else []
         raise KitError("The render failed: " + (" | ".join(tail)[-400:] or "see the render log"), "render", 500)
     mode = {"cbr": "constrained CBR", "vbr": "VBR", "crf": "CRF"}[s["rateControl"]]
+    if pl.get("film"):
+        _stage(3, 4, "making the music and effects")
+        notes += _sound(kit, pl, raw, out / f"{pid}.mix.mp4", voices, music)
+        music = None
     _stage(3, 4, f"encoding to the {pl['preset']['label']} spec ({mode})")
+    _shelve(HOME / name, pid)  # the video before this one stays, to compare
     _encode(pid, raw, final, pl, s, music)
-    warnings = list(pl["warnings"]) + [w["text"] for w in enc["warnings"]]
+    warnings = list(pl["warnings"]) + notes + [w["text"] for w in enc["warnings"]]
     # A floor under VBR or CRF: a picture too still to reach it is encoded again as constrained CBR at the floor.
     if s.get("minKbps") and s["rateControl"] != "cbr":
         got = pe.measure(_probe(final), final.stat().st_size).get("videoKbps")
@@ -1169,9 +1865,19 @@ def build(vid: str) -> dict:
            "fps": v.get("avg_frame_rate"), "profile": v.get("profile"), "level": v.get("level"), "ok": not problems, "problems": problems,
            "warnings": warnings + rep["warnings"], "encoding": {k: s[k] for k in s if k != "profile"}, "measured": rep["measured"],
            "store": pe.store_of(pid)["name"], "made": datetime.now().isoformat(timespec="seconds")}
+    if pl.get("film"):
+        want, d = film_settings(kit), pl["direction"]
+        res["film"] = {"take": want["take"], "length": want["length"], "sound": want["sound"], "voiceLines": len(voices), "look": {k: d[k] for k in film.PARTS}}
     (out / f"{pid}.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     if problems:
         raise KitError("The file does not meet the spec: " + "; ".join(problems) + ".", "spec", 500)
+    if (_had(HOME / name).get("mushi") or {}).get("auto"):  # as it is now: it may have been switched off during the render
+        from studio import mushi_link
+
+        print("STAGE 4/4 sending the video to Mushi", flush=True)
+        if note := mushi_link.after_build(name, pid):
+            res["warnings"] = res["warnings"] + note
+            (out / f"{pid}.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     return res
 
 
@@ -1193,6 +1899,17 @@ def review_project(pl: dict) -> dict:
     """The timeline in the shape studio.ai's reviewer reads (shots with seconds, captions with times)."""
     fps = pl["preset"]["fps"]
     shots, beats = [], []
+    if pl.get("film"):
+        lang = pl["film"]["lang"]
+        for i, s in enumerate(pl["film"]["shots"]):
+            words = film.spoken(s["lines"], lang)
+            if s["stage"] == "end":
+                words = ". ".join(x for x in (words, pl["app"]["tagline"], pl["app"]["cta"]) if x)
+            shots.append({"sec": s["dur"] / fps, "src": Path((s.get("pics") or [{"src": "words.png"}])[0]["src"]).name, "role": ("opening: " if i == 0 else "") + film.seen(s), "label": words or None})
+            if words:
+                beats.append({"kind": "line", "en": "" if lang == "ja" else words, "ja": words if lang == "ja" else "", "startSec": round(s["from"] / fps, 2), "endSec": round((s["from"] + s["dur"]) / fps, 2)})
+        return {"shots": shots, "beats": beats}
+    # A plain walk through the screens (App Store). A title and a news card are in videos made before 22 Dec 2026.
     if pl.get("title"):
         shots.append({"sec": pl["title"]["dur"] / fps, "src": "title.png", "role": "title card", "label": pl["app"]["name"]})
     for s in pl["scenes"]:
@@ -1260,12 +1977,22 @@ def presets_view() -> dict:
     return {"presets": PRESETS, "schema": SCHEMA, "version": MAJOR}
 
 
+def to_mushi(req: dict) -> dict:
+    from studio import mushi_link
+
+    return mushi_link.run(req)
+
+
 ACTIONS = {
     "presets": lambda req: presets_view(),
     "fetch": lambda req: fetch(req),
+    "add": lambda req: add_files(req),
+    "edit": edit_kit,
     "kits": lambda req: {"kits": list_kits()},
     "kit": lambda req: kit_view(str(req.get("name") or "")),
-    "plan": lambda req: plan(load_kit(str(req.get("name") or "")), str(req.get("preset") or ""), _fps(req.get("fps"))),
+    "plan": plan_view,
+    "voice": keep_voice,
+    "drop-version": drop_version,
     "encoding": check_encoding,
     "encoding-info": lambda req: pe.view(),
     "encoding-save": save_encoding,
@@ -1273,6 +2000,7 @@ ACTIONS = {
     "estimate": estimate,
     "review": review,
     "last-review": last_review,
+    "mushi": to_mushi,
 }
 
 
