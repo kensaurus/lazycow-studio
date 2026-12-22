@@ -194,7 +194,7 @@ def test_every_sound_of_a_film_is_one_the_score_can_make():
 
 def test_every_stage_cut_and_way_of_moving_is_drawn():
     drawn = (ROOT / "src" / "Film.tsx").read_text(encoding="utf-8")
-    made = set(re.findall(r'b\.add\("(\w+)"', (ROOT / "py" / "studio" / "film.py").read_text(encoding="utf-8")))
+    made = set(re.findall(r'b\.add\("(\w+)"', (ROOT / "py" / "studio" / "film.py").read_text(encoding="utf-8"))) | {"demo"}  # demo: studio.film_story
     assert made == set(film.STAGES), "a new stage needs its plain words in film.STAGES"
     for stage in made - {"end"}:  # the end is what Stage draws when nothing else matched
         assert f's.stage === "{stage}"' in drawn, stage

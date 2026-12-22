@@ -129,6 +129,7 @@ def main() -> None:
     eng.add_argument("action", choices=["status", "install"])
     nv = sub.add_parser("voice", help="the natural read-aloud voice (App videos, Voice): status, install, remove")
     nv.add_argument("action", choices=["status", "install", "remove"])
+    nv.add_argument("--engine", default="", help="aivis or irodori (Japanese) or phonon (English); left out: the voice in 31 languages")
     sp = sub.add_parser("speech", help="what people say in the footage (local, free): scan")
     sp.add_argument("action", choices=["scan"])
     qu = sub.add_parser("quality", help="blurry pictures, shaky clips and wind, measured once per file: scan")
@@ -471,7 +472,18 @@ def main() -> None:
     elif args.cmd == "voice":
         from studio import natural_voice as nat
 
-        if args.action == "install":
+        if args.engine:
+            from studio import voice_models as vm
+
+            one = next((s for s in vm.status() if s["id"] == args.engine), None)
+            if args.action == "install":
+                print(f"STAGE 1/1 downloading {one['name'] if one else 'the voice'} (about {one['megabytes'] if one else 0} MB)", flush=True)
+                out = vm.install(args.engine, lambda done, of: print(f"PROGRESS {done}/{of} MB downloaded", flush=True))
+            else:
+                if args.action == "remove":
+                    vm.remove(args.engine)
+                out = next((s for s in vm.status() if s["id"] == args.engine), {"error": f"{args.engine} does not run on this computer"})
+        elif args.action == "install":
             print(f"STAGE 1/1 downloading the voice (about {round(nat.BYTES / 1e6)} MB)", flush=True)
             out = nat.install(lambda done, of: print(f"PROGRESS {done}/{of} MB downloaded", flush=True))
         else:

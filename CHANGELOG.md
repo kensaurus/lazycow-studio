@@ -2,6 +2,38 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.48.0 (2026-12-23)
+
+### Added
+- **Films that explain your app.** Next to the short intro, an app can now have films told scene by scene: a tour of
+  about a minute, or one feature in about half a minute. In each scene a pointer presses or types, and the screen after it
+  appears. Make them on the new Scenes tab: choose a picture, click where it is pressed, write what the voice says. Also
+  `app_stories` for AI tools, and `stories` in `POST /api/product/kit`.
+- **Choose a voice by ear.** Press **Compare voices**, and every voice reads a line of your own video. Tick the one you
+  like, for this video or for every new one.
+- **Choose the voice in Mushi.** For an app connected to Mushi, **Compare in Mushi** sends one line of the video in every voice
+  that is here. The team plays them there and picks one; the next video uses it. A later choice here, or your own recording, wins.
+- **More natural voices.** AivisSpeech (2.1 GB) and Irodori (1.8 GB) read Japanese and get the kanji right far more
+  often; a voice you add in AivisSpeech is in the list too. Phonon (75 MB) reads English and sounds less like a machine.
+  All are free, run on your own computer and send nothing. Tested on Windows; the macOS and Linux versions are offered
+  but not tried yet.
+- **Voices of an AI service, if you want them.** With your OpenRouter key, Google Gemini and ElevenLabs can read a video.
+  The price is shown first, each line is paid once, and your spending limits hold. None is ever used unless you pick it.
+- **How a name is said.** The voice row lists the names in your film, and you can write how each one is read. "live" in
+  "a live show" is now said as in "alive".
+
+### Changed
+- **Make › App videos is simpler.** One row holds every film of the app, the video stands in the middle, and what you can
+  change is on three tabs beside it. It fits a laptop, a tablet and a phone.
+- An app video may be up to 90 seconds long.
+- An app read from its website is no longer offered the App Store's video sizes.
+- The first frame of a film already shows the app, so its cover in a feed is not empty.
+
+### Fixed
+
+- **A voice that is not on this computer is said.** A video whose chosen voice is missing is read by another one, and the video now says so. A line that came out with no sound is made again instead of staying silent (one that was paid for only when you press play).
+- **A picture added to an app keeps its video open**, and reading an app's kit again keeps the pictures its own videos show.
+
 ## 0.47.1 (2026-12-22)
 
 ### Fixed

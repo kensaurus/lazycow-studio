@@ -14,7 +14,7 @@ const PV = { view: null, loading: false, err: null, kit: null, kitName: null, ki
 const pvHex = (c) => (/^#[0-9a-fA-F]{6}$/.test(String(c || "")) ? c : "#0d0f14");
 const pvFile = (name, f) => `/api/product/file?name=${encodeURIComponent(name)}&kind=file&file=${encodeURIComponent(f)}`;
 const pvVideo = (name, preset, v, dl) => `/api/product/file?name=${encodeURIComponent(name)}&kind=video&preset=${encodeURIComponent(preset)}${v ? `&v=${encodeURIComponent(v)}` : ""}${dl ? "&download=1" : ""}`;
-const pvId = () => (PV.kit && PV.preset ? `pv-${PV.kit.name}--${PV.preset}` : "");
+const pvId = () => (PV.kit && PV.preset ? `pv-${PV.kit.name}--${pvKey()}` : "");
 const pvActive = (j) => !!j && (j.status === "queued" || j.status === "running");
 const pvSec = (s) => `${Math.round(Number(s) * 10) / 10} s`;
 
@@ -33,12 +33,15 @@ async function pvLoad() {
   if (page === "product") renderHome(true);
 }
 async function pvOpen(name, draw = true) {
+  if (PV.kit && PV.kit.name !== name) await stKeep();  // scenes typed in the app that is left
   PV.kitName = name; PV.kitBusy = true;
   if (draw && page === "product") renderHome(true);
   try {
     const kit = await api(`/api/product/kit?name=${encodeURIComponent(name)}`);
     if (PV.kitName !== name) return;  // another app was picked meanwhile
+    if (PV.kit?.name !== kit.name) { PV.story = PV.wantStory || ""; PV.wantStory = ""; PV.st = null; }
     PV.kit = kit;
+    if (PV.story && !(kit.stories || []).some((s) => s.id === PV.story)) PV.story = "";
     for (const j of Object.values(PV.kit.jobs || {})) PV.jobs[j.slug] = j;
     const fits = PV.kit.fits || {};
     if (!PV.preset || !fits[PV.preset]?.ok) PV.preset = (fits["social-9x16"]?.ok ? "social-9x16" : Object.keys(fits).find((p) => fits[p].ok)) || PV.preset || Object.keys(PV.view?.presets || {})[0] || null;
@@ -46,17 +49,18 @@ async function pvOpen(name, draw = true) {
   } catch (err) { if (PV.kitName !== name) return; PV.kit = null; PV.err = err.message; }
   PV.kitBusy = false;
   if (draw && page === "product") renderHome(true);
+  vcPicked();
   pvPlan();
 }
 async function pvPlan() {
-  if (!PV.kit || !PV.preset || !PV.kit.fits?.[PV.preset]?.ok) { PV.plan = null; pvAnimStop(); if (page === "product") pvPaintPreview(); return; }
+  if (!PV.kit || !PV.preset || !PV.kit.fits?.[pvKey()]?.ok) { PV.plan = null; pvAnimStop(); if (page === "product") pvPaintPreview(); return; }
   const film = pfHas() && PV.filmOf === PV.kit.name && PV.film.length ? { length: PV.film.length } : null;
-  const key = `${PV.kit.name}|${PV.preset}|${film?.length || ""}`;
+  const key = `${PV.kit.name}|${pvKey()}|${film?.length || ""}`;
   if (PV.planOf === key && PV.plan) return;
   PV.planOf = key; PV.planErr = null; PV.plan = null;
   if (page === "product") pvPaintPreview();
   try {
-    const pl = await api(`/api/product/plan?name=${encodeURIComponent(PV.kit.name)}&preset=${encodeURIComponent(PV.preset)}${film ? `&film=${encodeURIComponent(JSON.stringify(film))}` : ""}`);
+    const pl = await api(`/api/product/plan?name=${encodeURIComponent(PV.kit.name)}&preset=${encodeURIComponent(pvKey())}${film ? `&film=${encodeURIComponent(JSON.stringify(film))}` : ""}`);
     if (PV.planOf === key) { PV.plan = pl; PV.at = 0; PV.playing = !moCalm(); PV.t0 = performance.now(); }
   } catch (err) { if (PV.planOf === key) PV.planErr = err.message; }
   if (page === "product") { pvPaintPreview(); pfPaint(); }
@@ -81,9 +85,9 @@ Object.assign(I18N.en, {
   "pv_a.name": "What is the app called?", "pv_a.files": "{n} files ready", "pv_a.usefiles": "Use these", "pv_a.adding": "Adding {i} of {n}…", "pv_a.other": "Add app",
   "pv_a.where": "Format", "pv_a.asc": "For App Store previews, add a screen recording or plain screenshots: Apple allows only the app itself.",
   "pv_a.addrec": "Add recordings", "pv_a.make": "Make the video", "pv_a.again": "Make it again", "pv_a.music": "Music", "pv_a.nomusic": "No music",
-  "pv_a.words": "Pictures and words", "pv_a.wordsub": "Give each picture one short line.", "pv_a.line": "What this shows",
+  "pv_a.line": "What this shows",
   "pv_a.appname": "App name", "pv_a.tagline": "Line under the name", "pv_a.cta": "Button", "pv_a.save": "Save", "pv_a.clears": "The videos made so far show the old words, so they move to Earlier videos when you save.", "pv_a.saved": "Saved.", "pv_a.drop1": "Leave this one out",
-  "pv_a.file": "File settings", "pv_a.done": "Your video", "pv_a.plan": "Storyboard", "pv_a.back": "Video", "pv_a.time": "About {n} seconds of video. Nothing is posted.", "pv_a.exq": "Explain the app step by step with these pictures.", "pv_a.exgo": "Explainer", "pv_a.exline": "Say what *happens here*", "pv_a.madeit": "made", "pv_a.backkit": "Back to your videos",
+  "pv_a.tab.video": "Video", "pv_a.tab.words": "Words", "pv_a.tab.file": "File", "pv_a.addpic": "Add pictures", "pv_a.time": "About {n} seconds of video. Nothing is posted.", "pv_a.exq": "Explain the app step by step with these pictures.", "pv_a.exgo": "Explainer", "pv_a.exline": "Say what *happens here*", "pv_a.backkit": "Back to your videos",
   "pv_a.p.play-promo": "Wide", "pv_a.p.social-9x16": "Tall", "pv_a.p.social-1x1": "Square",
   "pv_a.from": "From {f}. Press the button to read it.", "pv_a.bad": "{f}: {e}" });
 Object.assign(I18N.ja, {
@@ -93,9 +97,9 @@ Object.assign(I18N.ja, {
   "pv_a.name": "アプリの名前は？", "pv_a.files": "{n}件のファイル", "pv_a.usefiles": "これを使う", "pv_a.adding": "追加中（{i}/{n}）…", "pv_a.other": "アプリを追加",
   "pv_a.where": "サイズ", "pv_a.asc": "App Storeのプレビュー用には、画面収録か加工していないスクリーンショットを追加してください。Appleが認めるのはアプリの画面だけです。",
   "pv_a.addrec": "画面収録を追加", "pv_a.make": "動画を作る", "pv_a.again": "もう一度作る", "pv_a.music": "音楽", "pv_a.nomusic": "音楽なし",
-  "pv_a.words": "画像と言葉", "pv_a.wordsub": "画像ごとに、短い一行を付けてください。", "pv_a.line": "この画面の説明",
+  "pv_a.line": "この画面の説明",
   "pv_a.appname": "アプリの名前", "pv_a.tagline": "名前の下の一行", "pv_a.cta": "ボタン", "pv_a.save": "保存", "pv_a.clears": "これまでの動画は前の言葉のままなので、保存すると「前に作った動画」に移ります。", "pv_a.saved": "保存しました。", "pv_a.drop1": "これは使わない",
-  "pv_a.file": "ファイルの設定", "pv_a.done": "できた動画", "pv_a.plan": "絵コンテ", "pv_a.back": "動画", "pv_a.time": "約{n}秒の動画です。投稿はしません。", "pv_a.exq": "この画像で、使い方を順番に説明する動画を作ります。", "pv_a.exgo": "解説動画", "pv_a.exline": "ここで*できること*", "pv_a.madeit": "作成済み", "pv_a.backkit": "作った動画に戻る",
+  "pv_a.tab.video": "動画", "pv_a.tab.words": "言葉", "pv_a.tab.file": "ファイル", "pv_a.addpic": "画像を追加", "pv_a.time": "約{n}秒の動画です。投稿はしません。", "pv_a.exq": "この画像で、使い方を順番に説明する動画を作ります。", "pv_a.exgo": "解説動画", "pv_a.exline": "ここで*できること*", "pv_a.backkit": "作った動画に戻る",
   "pv_a.p.play-promo": "横長", "pv_a.p.social-9x16": "縦長", "pv_a.p.social-1x1": "正方形",
   "pv_a.from": "{f}のリンクです。ボタンを押すと読み込みます。", "pv_a.bad": "{f}：{e}" });
 const PV_ACCEPT = "image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.mov,.m4v";
@@ -114,7 +118,7 @@ function renderProduct() {
     ${PV.err ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(PV.err)} <button type="button" class="chip" data-pvretry="1">${ico("refresh", "sm")}${esc(tr("pv.retry"))}</button></p>` : ""}
     ${WM.appDone && !WM.appDone.copied ? wmAppHtml(null) : ""}
     ${adding ? pvAddHtml() : ""}
-    ${kits.length && !adding ? `${pvKitsHtml(kits)}${pvKitHtml()}` : ""}
+    ${kits.length && !adding ? `<div class="ve">${pvKitsHtml(kits)}${pvKitHtml()}</div>` : ""}
     <input type="file" id="pvFiles" accept="${PV_ACCEPT}" multiple hidden></div>`;
   pvPaintPreview();
   pfPaint();
@@ -137,36 +141,40 @@ function pvAddHtml() {
     ${PV.addErr ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(PV.addErr)}</p>` : ""}
     <p class="meta">${esc(tr("pv_a.kit"))} <a href="https://github.com/kensaurus/lazycow-studio/blob/main/docs/product-kit.md" target="_blank" rel="noopener">${esc(tr("pv.howkit"))}</a></p></section>`;
 }
+/** Every app, one under the other: they are all in view, and the open one is marked. */
 function pvKitsHtml(kits) {
-  if (kits.length < 2) return "";
-  return `<nav class="pv-kits" aria-label="${esc(tr("pv.kits"))}">${kits.map((k) => `<button type="button" class="pv-kitbtn${k.name === PV.kitName ? " on" : ""}" data-pvkit="${esc(k.name)}" ${k.name === PV.kitName ? 'aria-current="true"' : ""}>
-    ${k.thumb ? `<img src="${pvFile(k.name, k.thumb)}" alt="" loading="lazy">` : `<span class="pv-kitph">${ico("phone", "sm")}</span>`}
-    <span><b>${esc(k.app)}</b><span class="meta">${esc(k.version ? `v${k.version}` : k.tagline || k.name)}</span></span></button>`).join("")}</nav>`;
+  return `<nav class="ve-apps" aria-label="${esc(tr("pv.kits"))}"><div class="ve-list">${kits.map((k) => `<button type="button" class="ve-app" data-pvkit="${esc(k.name)}" title="${esc(k.app)}" ${k.name === PV.kitName ? 'aria-current="true"' : ""}>
+    ${k.logo || k.thumb ? `<img src="${pvFile(k.name, k.logo || k.thumb)}" alt="" loading="lazy">` : `<span class="ve-ph">${ico("phone", "sm")}</span>`}<b>${esc(k.app)}${kits.some((x) => x !== k && x.app === k.app) ? `<small>${esc(k.tagline || k.name)}</small>` : ""}</b></button>`).join("")}</div>
+    <button type="button" class="ve-add" data-pvmore="1" data-kind="bring">${ico("plus", "sm")}${esc(tr("pv_a.other"))}</button></nav>`;
 }
 function pvKitHtml() {
   const k = PV.kit;
-  if (!k) return PV.kitBusy ? `<div class="skel pv-skel" role="status" aria-label="${esc(tr("pv.loading"))}"></div>` : "";
+  if (!k) return PV.kitBusy ? `<div class="skel pv-skel ve-mid" role="status" aria-label="${esc(tr("pv.loading"))}"></div>` : "";
   const all = [...(k.screens || []), ...(k.recordings || [])], bare = all.some((x) => !x.art && !x.caption) && !(k.changelog || []).length;
   const shots = (k.screens || []).map((s) => pvShotHtml(k, s)).join("") + (k.recordings || []).map((r) => pvRecHtml(k, r)).join("");
   const lines = (k.changelog || []).map((l) => `<li>${l.surface ? `<b>${esc(l.surface)}</b> ` : ""}${esc(l.text)}</li>`).join("");
   const asc = Object.entries(PV.view?.presets || {}).some(([id, p]) => p.store === "app-store" && k.fits?.[id]?.ok);
   const field = (n, key, v, max, ph = "") => `<label><span>${esc(tr(key))}</span><input name="${n}" type="text" maxlength="${max}" autocomplete="off" value="${esc(v || "")}" placeholder="${esc(ph)}"></label>`;
-  return `<section class="pv-kit" aria-labelledby="pvKitTitle">
-    <div class="pv-khead">${k.brand?.logo ? `<img class="pv-logo" src="${pvFile(k.name, "logo.png")}" alt="" width="52" height="52">` : ""}
-      <div><h2 id="pvKitTitle">${esc(k.app?.name)} ${k.release?.version ? `<span class="chip">v${esc(k.release.version)}</span>` : ""}</h2><p class="meta">${esc(k.app?.tagline || "")}</p></div>${PV.more || PV.adding ? "" : `<button type="button" data-pvmore="1" data-kind="bring">${ico("plus", "sm")}${esc(tr("pv_a.other"))}</button><button type="button" data-wmapp="ask" data-kind="open">${ico("folder", "sm")}${esc(tr("wm.move"))}</button>`}</div>
-    ${WM.appDone && !WM.appDone.copied ? "" : wmAppHtml(k)}
-    ${(k.warnings || []).length ? `<p class="warnline">${ico("alert", "sm")} ${esc(k.warnings.join(" "))}</p>` : ""}
-    <div class="pv-work"><section class="pv-prev" id="pvPreview" aria-label="${esc(tr("pv.prev.h"))}"></section>
-      <div class="pv-side">${pvPresetsHtml(k)}<section class="pf" id="pvFilm"></section><section class="pv-act" id="pvAct" aria-live="polite"></section>
-        <div class="pv-more">${(k.screens || []).some((s) => s.after) ? `<button type="button" data-pvexplain="1" data-kind="open" title="${esc(tr("pv_a.exq"))}">${ico("list", "sm")}${esc(tr("pv_a.exgo"))}</button>` : ""}
-          <button type="button" data-pvpick="1" data-kind="bring" title="${esc(asc ? "" : tr("pv_a.asc"))}">${ico("phone", "sm")}${esc(tr("pv_a.addrec"))}</button></div></div></div>
-    <details class="pv-fold" data-pvfold="words" ${PV.fold?.words ?? bare ? "open" : ""}><summary><b>${esc(tr("pv_a.words"))}</b><span class="pv-strip" aria-hidden="true">${all.slice(0, 8).map((x) => `<img src="${pvFile(k.name, (x.after || x.file)?.thumb || "")}" alt="" loading="lazy">`).join("")}</span></summary>
-      <form data-pvwords="1" class="pv-words"><div class="pv-names">${field("app", "pv_a.appname", k.app?.name, 60)}${field("tagline", "pv_a.tagline", k.app?.tagline, 90)}${field("cta", "pv_a.cta", k.brand?.cta, 40, `Get ${k.app?.name || ""}`)}
-        <button type="submit" class="primary" data-kind="do">${ico("check", "sm")}${esc(tr("pv_a.save"))}</button><button type="button" data-pvpick="1" data-kind="bring">${ico("plus", "sm")}${esc(tr("pv_a.addrec"))}</button></div>
-        <p class="meta">${esc(tr(all.some((x) => x.art) ? "pf_a.read" : "pv_a.wordsub"))}${Object.keys(k.renders || {}).length ? ` <b>${esc(tr("pv_a.clears"))}</b>` : ""}</p><div class="pv-grid">${shots}</div></form>
-      ${lines ? `<p><b>${esc(tr("pv.changelog", { n: k.changelog.length }))}</b></p><ul>${lines}</ul>` : ""}</details>
-    <details class="pv-fold" id="pvEncD" data-pvfold="file" ${PV.fold?.file ? "open" : ""}><summary><b>${esc(tr("pv_a.file"))}</b></summary><section class="pv-enc" id="pvEnc" aria-labelledby="pvEncH"></section><div id="pvMeasured"></div></details>
-  </section>`;
+  const tab = PV.tab || (bare ? "words" : "video"), tabs = [["video", "clapper"], ["words", "type"], ["file", "gear"]];
+  const pane = (id, inner) => `<div class="ve-pane" id="ve-${id}" role="tabpanel" aria-labelledby="vet-${id}" ${tab === id ? "" : "hidden"}>${inner}</div>`;
+  return `<section class="ve-mid" aria-labelledby="pvKitTitle">
+      <div class="ve-head">${k.brand?.logo ? `<img src="${pvFile(k.name, "logo.png")}" alt="" width="40" height="40">` : ""}
+        <h2 id="pvKitTitle">${esc(k.app?.name)}${k.release?.version ? ` <span class="chip">v${esc(k.release.version)}</span>` : ""}</h2>${pvPresetsHtml(k)}</div>
+      ${(k.stories || []).length || !(k.screens || []).every((s) => s.art) ? stFilmsHtml(k) : ""}
+      ${WM.appDone && !WM.appDone.copied ? "" : wmAppHtml(k)}
+      ${(k.warnings || []).length ? `<p class="warnline">${ico("alert", "sm")} ${esc(k.warnings.join(" "))}</p>` : ""}
+      <section class="pv-prev" id="pvPreview" aria-label="${esc(tr("pv.prev.h"))}"></section></section>
+    <aside class="ve-side"><div class="ve-tabs" role="tablist">${tabs.map(([id, i]) => `<button type="button" role="tab" id="vet-${id}" aria-controls="ve-${id}" aria-selected="${tab === id}" tabindex="${tab === id ? 0 : -1}" data-vetab="${id}">${ico(id === "words" && PV.story ? "clapper" : i, "sm")}${esc(tr(id === "words" && PV.story ? "st.tab" : `pv_a.tab.${id}`))}</button>`).join("")}</div>
+      <div class="ve-panes">
+      ${pane("video", `<section class="pf" id="pvFilm"></section>
+        <div class="pv-more"><button type="button" data-pvpick="1" data-kind="bring" title="${esc(asc ? "" : tr("pv_a.asc"))}">${ico("phone", "sm")}${esc(tr("pv_a.addrec"))}</button>
+          ${(k.screens || []).some((s) => s.after) ? `<button type="button" data-pvexplain="1" data-kind="open" title="${esc(tr("pv_a.exq"))}">${ico("list", "sm")}${esc(tr("pv_a.exgo"))}</button>` : ""}
+          <button type="button" data-wmapp="ask" data-kind="open">${ico("folder", "sm")}${esc(tr("wm.move"))}</button></div>`)}
+      ${pane("words", PV.story ? stHtml() : `<form data-pvwords="1" class="pv-words"><div class="pv-names">${field("app", "pv_a.appname", k.app?.name, 60)}${field("tagline", "pv_a.tagline", k.app?.tagline, 90)}${field("cta", "pv_a.cta", k.brand?.cta, 40, `Get ${k.app?.name || ""}`)}</div>
+        <div class="pv-grid">${shots}</div><div class="ve-save"><button type="submit" class="primary" data-kind="do">${ico("check", "sm")}${esc(tr("pv_a.save"))}</button>${Object.keys(k.renders || {}).length ? why("pv_a.clears") : ""}<button type="button" data-pvpick="1" data-kind="bring">${ico("plus", "sm")}${esc(tr("pv_a.addpic"))}</button></div></form>
+        ${lines ? `<p><b>${esc(tr("pv.changelog", { n: k.changelog.length }))}</b></p><ul>${lines}</ul>` : ""}`)}
+      ${pane("file", `<div id="pvChecks"></div><section class="pv-enc" id="pvEnc" aria-labelledby="pvEncH"></section><div id="pvMeasured"></div>`)}</div>
+      <section class="pv-act" id="pvAct" aria-live="polite"></section></aside>`;
 }
 const pvRatio = (vp, fallback) => (vp?.width && vp?.height ? `${vp.width} / ${vp.height}` : fallback);
 function pvShotHtml(k, s) {
@@ -199,12 +207,11 @@ const PV_NETS = { "play-promo": ["youtube"], "social-9x16": ["instagram", "youtu
 /** A format in plain words, in the page's language; the App Store sizes keep their store names. */
 const pvPreName = (id, p) => (I18N.en[`pv_a.p.${id}`] ? tr(`pv_a.p.${id}`) : p.label);
 function pvPresetsHtml(k) {
-  const fits = Object.entries(PV.view?.presets || {}).filter(([id]) => k.fits?.[id]?.ok);
-  const cards = fits.map(([id, p]) => `<label class="pv-pre">
-      <input type="radio" name="pvpreset" value="${esc(id)}" ${PV.preset === id ? "checked" : ""}>
-      <span class="pv-sil"><i style="aspect-ratio:${p.width} / ${p.height};${p.height >= p.width ? "height:100%;width:auto" : "width:100%"}">${k.renders?.[id] ? `<em title="${esc(tr("pv_a.madeit"))}">${ico("check", "sm")}</em>` : ""}</i></span>
-      <b>${esc(pvPreName(id, p))}</b><span class="pv-nets">${(PV_NETS[id] || []).map((n) => netLogo(n, "sm")).join("")}</span></label>`).join("");
-  return `<fieldset class="pv-presets"><legend class="sr">${esc(tr("pv_a.where"))}</legend><div class="pv-pregrid">${cards}</div></fieldset>`;
+  const fits = Object.entries(PV.view?.presets || {}).filter(([id, p]) => (PV.story ? p.frame !== "none" : k.fits?.[id]?.ok))
+    .filter(([, p]) => !(p.store === "app-store" && k.app?.host && !(k.app.stores || []).length));  // read from a website: there is no store page to put it on
+  return `<fieldset class="ve-fits"><legend class="sr">${esc(tr("pv_a.where"))}</legend>${fits.map(([id, p]) => `<label title="${esc(p.label)}">
+      <input type="radio" name="pvpreset" value="${esc(id)}" ${PV.preset === id ? "checked" : ""}><span><i style="aspect-ratio:${p.width} / ${p.height};${p.height >= p.width ? "height:22px" : "width:26px"}" class="${k.renders?.[PV.story ? `${id}--${PV.story}` : id] ? "made" : ""}"></i>${esc(I18N.en[`pv_a.p.${id}`] ? pvPreName(id, p) : p.label.split(" · ").pop())}
+      <b class="pv-nets">${(PV_NETS[id] || []).map((n) => netLogo(n, "sm")).join("")}</b></span></label>`).join("")}</fieldset>`;
 }
 
 /* ---------- the moving storyboard: the render's own timeline, drawn with the kit's pictures (an approximation) ---------- */
@@ -222,29 +229,31 @@ function pvPaintPreview() {
   if (!box) return;
   const p = PV.view?.presets?.[PV.preset];
   if (!PV.kit || !p) { box.innerHTML = ""; return; }
-  if (!PV.kit.fits?.[PV.preset]?.ok) { box.innerHTML = `<p class="meta">${esc(tr("pv.prev.nofit"))}</p>`; return; }
-  const made = PV.kit.renders?.[PV.preset], turn = made ? `<button type="button" data-pvturn="1" data-kind="open">${ico(PV.board ? "play" : "grid", "sm")}${esc(tr(PV.board ? "pv_a.back" : "pv_a.plan"))}</button>` : "";
+  const row = document.querySelector(".ve-films"), on = row?.querySelector('[aria-checked="true"]');
+  if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - 8;  // on a small screen the open film may be further along
+  if (!PV.kit.fits?.[pvKey()]?.ok) { box.innerHTML = `<p class="meta">${esc(tr("pv.prev.nofit"))}</p>`; return; }
+  const made = PV.kit.renders?.[pvKey()];
   if (pfHas() && pfOldShow(box, p)) { pvAnimStop(); return; }
-  if (made && !PV.board && !pvActive(PV.jobs[pvId()])) {
+  if (made && !pvActive(PV.jobs[pvId()])) {
     pvAnimStop();
-    const src = pvVideo(PV.kit.name, PV.preset, made.made);
-    if (box.querySelector("video")?.getAttribute("src") === src) return;  // it may be playing
-    box.innerHTML = `<div class="pv-prevhead"><b class="${made.ok ? "pv-okh" : ""}" title="${esc(made.ok ? tr("pv.res.ok", { l: pvPreName(PV.preset, p) }) : "")}">${made.ok ? ico("check", "sm") : ""}${esc(tr("pv_a.done"))}</b>${turn}</div><video class="pv-vid" controls preload="metadata" playsinline style="aspect-ratio:${p.width} / ${p.height};--ar:${(p.width / p.height).toFixed(4)}" src="${src}"></video>${pfOldHtml()}`;
+    const src = pvVideo(PV.kit.name, pvKey(), made.made);
+    if (box.querySelector("video.pv-vid")?.getAttribute("src") !== src) box.innerHTML = `<video class="pv-vid" controls preload="metadata" playsinline style="aspect-ratio:${p.width} / ${p.height};--ar:${(p.width / p.height).toFixed(4)}" src="${src}"></video><div id="pvUnder"></div>`;
+    document.getElementById("pvUnder").innerHTML = `${pfStripHtml(made)}${pfOldHtml()}`;  // the player itself stays: it may be playing
     return;
   }
   if (PV.planErr) { box.innerHTML = `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(PV.planErr)}</p>`; return; }
   if (!PV.plan) { box.innerHTML = `<div class="skel pv-skel" role="status" aria-label="${esc(tr("pv.loading"))}" style="aspect-ratio:${p.width} / ${p.height}"></div>`; return; }
-  if (PV.plan.film) { pvAnimStop(); box.innerHTML = `${turn ? `<div class="pv-prevhead">${turn}</div>` : ""}${pfBoardHtml(PV.plan)}${pfOldHtml()}`; return; }
+  if (PV.plan.film) { pvAnimStop(); box.innerHTML = `${pfBoardHtml(PV.plan)}${pfOldHtml()}`; return; }
   const pl = PV.plan, fps = pl.preset.fps, total = pl.durationInFrames;
   const segs = [...pl.scenes.map((x) => ({ from: x.from, dur: x.dur, name: x.surface || x.id })), { from: pl.end.from, dur: pl.end.dur, name: tr("pv.prev.end") }];
-  box.innerHTML = `<div class="pv-prevhead"><b>${esc(tr("pv.prev.h"))}</b>${turn || `<span class="meta">${esc(tr("pv.prev.note"))}</span>`}</div>
+  box.innerHTML = `<div class="pv-prevhead"><b>${esc(tr("pv.prev.h"))}</b><span class="meta">${esc(tr("pv.prev.note"))}</span></div>
     ${pvStageHtml(pl)}
     <div class="pv-ctrl">
       <button type="button" class="icon" data-pvplay="1" aria-pressed="${PV.playing}" aria-label="${esc(tr(PV.playing ? "pv.prev.pause" : "pv.prev.play"))}" title="${esc(tr(PV.playing ? "pv.prev.pause" : "pv.prev.play"))}">${ico(PV.playing ? "pause" : "play")}</button>
       <span class="tc mono" id="pvTc">0:00 / ${mmss(total / fps)}</span>
       <div class="pv-tl" role="group" aria-label="${esc(tr("pv.prev.scenes"))}">${segs.map((s, i) => `<button type="button" class="pv-seg" style="flex:${s.dur}" data-pvseek="${s.from}" aria-label="${esc(tr("pv.prev.seek", { n: i + 1, s: s.name, t: pvSec(s.dur / fps) }))}" title="${esc(s.name)}"></button>`).join("")}<i class="pv-head" id="pvHead"></i></div>
     </div>
-    ${(pl.warnings || []).length ? `<p class="meta">${ico("info", "sm")} ${esc(pl.warnings.join(" "))}</p>` : ""}`;
+    ${(pl.warnings || []).some((w) => !/^Left out/.test(w)) ? `<p class="meta">${ico("info", "sm")} ${esc(pl.warnings.filter((w) => !/^Left out/.test(w)).join(" "))}</p>` : ""}`;
   pvAnimStart();
   pvDraw();
 }
@@ -289,7 +298,7 @@ function pvPaintAct() {
   if (!box) return;
   const k = PV.kit, p = PV.view?.presets?.[PV.preset];
   if (!k || !p) { box.innerHTML = ""; return; }
-  const id = pvId(), j = PV.jobs[id], fit = k.fits?.[PV.preset], made = k.renders?.[PV.preset];
+  const id = pvId(), j = PV.jobs[id], fit = k.fits?.[pvKey()], made = k.renders?.[pvKey()];
   const busy = pvActive(j);
   const keep = pvEncFocus();
   if (PV.enc.of !== pvEncKey()) pvEncStart();
@@ -298,17 +307,17 @@ function pvPaintAct() {
       <span class="meta">${esc(j.status === "queued" ? tr("pv.job.queued", { n: j.position || 1 }) : j.label || tr("pv.job.running"))} · ${j.pct || 0}%${j.eta != null ? ` · ${esc(mins(j.eta))}` : ""}</span>
       <button type="button" data-cancel="${esc(id)}" data-kind="drop">${ico("x", "sm")}${esc(tr("pv.job.stop"))}</button></div>` : "";
   const failed = j && j.status === "error" ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc((j.lines || []).slice(-1)[0] || j.label || tr("pv.job.failed"))}</p>` : "";
-  const result = made && !busy ? pvResultHtml(k, PV.preset, made, id) : "";
+  const result = made && !busy ? pvResultHtml(k, pvKey(), made, id) : "";
   const bed = PV.enc.values.audioBed || pvEncSettings().audioBed || { kind: "dither" }, tracks = pvEncInfo().music || [];
   const music = busy || !fit?.ok || !tracks.length || pfHas() ? "" : `<label class="pv-music"><span>${esc(tr("pv_a.music"))}</span><select id="pve-audioBed" data-pvenc="audioBed">${[["dither", tr("pv_a.nomusic")], ...tracks.map((m) => [`music:${m.id}`, m.title])].map(([v, t]) => `<option value="${esc(v)}" ${v === (bed.kind === "music" ? `music:${bed.id}` : "dither") ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
   const redo = made && !busy && pfHas() && pfChanged();  // new settings: the page's one main button makes it again
-  box.parentElement.classList.toggle("made", !!made && !busy && !redo);  // a finished video's Download comes before the settings
   box.innerHTML = `${redo ? `<p class="meta">${ico("info", "sm")} ${esc(tr("pf_a.changed"))}</p>` : result}${music}
     ${busy || (made && !blocked && !redo) ? "" : `<button type="button" class="primary big" data-pvrender="1" ${fit?.ok && !blocked ? "" : "disabled"} data-kind="make">${ico("clapper", "sm")}${esc(tr(made ? "pv_a.again" : "pv_a.make"))}</button>
       <span class="meta">${esc(!fit?.ok ? fit?.why || tr("pv.pre.nofit") : blocked ? tr("pv.act.blocked") : tr("pv_a.time", { n: Math.round(fit.seconds) }))}</span>`}
     ${prog}${failed}`;
-  const fold = document.getElementById("pvEncD"), num = document.getElementById("pvMeasured");
-  if (fold && blocked) fold.open = true;
+  const num = document.getElementById("pvMeasured"), checks = document.getElementById("pvChecks");
+  document.getElementById("vet-file")?.classList.toggle("bad", blocked);
+  if (checks) checks.innerHTML = made && !busy ? pvChecksHtml(p, made) : "";
   if (num) num.innerHTML = made && !busy ? pvMeasuredHtml(p, made) : "";
   pvEncPaint(keep, busy);
   if (made && PV.review[id] === undefined) {
@@ -316,10 +325,15 @@ function pvPaintAct() {
     api(`/api/ai/review?slug=${encodeURIComponent(id)}`).then((r) => { PV.review[id] = r?.review ? r.review : null; if (r?.review) pvPaintAct(); }).catch(() => {});
   }
 }
-function pvResultHtml(k, preset, r, id) {
-  const p = PV.view.presets[preset];
+/** What the finished file measures, against its format: in the File tab, for who needs it. */
+function pvChecksHtml(p, r) {
   const checks = [[`${r.width}×${r.height}`, r.width === p.width && r.height === p.height], [pvSec(r.seconds), r.seconds >= p.minSec && r.seconds <= p.maxSec],
     [`${String(r.fps || "").replace("/1", "")} fps`, true], [`H.264 ${r.profile || ""} ${r.level ? (r.level / 10).toFixed(1) : ""}`.trim(), true], [`${(r.bytes / 1024 / 1024).toFixed(1)} MB`, true]];
+  return `<ul class="pv-checks">${checks.map(([t, ok]) => `<li class="${ok ? "ok" : "bad"}">${ico(ok ? "check" : "x", "sm")}${esc(t)}</li>`).join("")}</ul>
+    <div class="pv-acts"><button type="button" data-pvcopy="${esc(r.file || "")}" data-kind="do">${ico("copy", "sm")}${esc(tr("pv.res.copy"))}</button><button type="button" data-pvreview="${esc(pvId())}" ${PV.review[pvId()]?.busy ? "disabled" : ""} data-kind="make" title="${esc(tr("pv.ai.tip"))}">${ico("eye", "sm")}${esc(tr("pv.ai.go"))}</button></div>`;
+}
+function pvResultHtml(k, preset, r, id) {
+  const p = PV.view.presets[preset.split("--")[0]];
   const rv = PV.review[id];
   const review = rv?.busy ? `<p class="meta" role="status">${ico("hourglass", "sm")} ${esc(tr("pv.ai.busy"))}</p>`
     : rv?.error ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(rv.error)}</p>`
@@ -327,21 +341,19 @@ function pvResultHtml(k, preset, r, id) {
         ${(rv.fixes || []).length ? `<ul>${rv.fixes.map((x) => `<li>${esc(typeof x === "string" ? x : x.fix || x.what || JSON.stringify(x))}</li>`).join("")}</ul>` : ""}</div>` : "";
   return `<div class="pv-result"><div class="pv-rmeta">
       ${r.ok ? "" : `<p class="warnline">${ico("alert", "sm")} ${esc((r.problems || []).join(" "))}</p>`}
-      ${uiLevel === "simple" && r.ok ? "" : `<ul class="pv-checks">${checks.map(([t, ok]) => `<li class="${ok ? "ok" : "bad"}">${ico(ok ? "check" : "x", "sm")}${esc(t)}</li>`).join("")}</ul>`}
-      ${(r.warnings || []).length ? `<ul class="pv-elist" aria-label="${esc(tr("pv.res.warns"))}">${r.warnings.map(pvNote).join("")}</ul>` : ""}
-      ${r.film?.madeVoice ? `<p class="meta">${ico("robot", "sm")} ${esc(tr("pf_a.nat.say"))}</p>` : ""}
+      ${(r.warnings || []).some((w) => !/^Left out/.test(w)) ? `<ul class="pv-elist" aria-label="${esc(tr("pv.res.warns"))}">${r.warnings.filter((w) => !/^Left out/.test(w)).map(pvNote).join("")}</ul>` : ""}
       <div class="pv-acts"><a class="btn primary big" href="${pvVideo(k.name, preset, r.made, true)}" download data-kind="send">${ico("download", "sm")}${esc(tr("pv.res.dl"))}</a>${p.store === "google-play" ? why("pv.res.play") : p.store === "app-store" ? why("pv.res.asc") : ""}
         ${pfHas() ? `<button type="button" class="big" data-pfnext="1" data-kind="make" title="${esc(tr("pf_a.nexttip"))}">${ico("sparkle", "sm")}${esc(tr("pf_a.next"))}</button>` : `<button type="button" data-pvrender="1" data-kind="make" ${k.fits?.[preset]?.ok ? "" : "disabled"}>${ico("refresh", "sm")}${esc(tr("pv_a.again"))}</button>`}
-        <button type="button" class="icon" data-pvcopy="${esc(r.file || "")}" title="${esc(tr("pv.res.copy"))}" aria-label="${esc(tr("pv.res.copy"))}">${ico("copy")}</button>
-        <button type="button" class="icon" data-pvreview="${esc(id)}" ${rv?.busy ? "disabled" : ""} title="${esc(`${tr("pv.ai.go")} ${tr("pv.ai.tip")}`)}" aria-label="${esc(tr("pv.ai.go"))}">${ico("eye")}</button></div>
+        ${pmIcon(k, r)}</div>
       ${r.ok ? pmHtml(k, preset, r) : ""}
       ${review}</div></div>`;
 }
 async function pvRender(film = {}) {
   if (!PV.kit || !PV.preset) return;
+  if (!(await stKeep())) return;  // a story still being edited is kept first
   const values = PV.enc.values, look = { ...(pfHas() ? PV.film : {}), ...film };
   try {
-    const r = await post("/api/product/render", { name: PV.kit.name, preset: PV.preset, ...(Object.keys(look).length ? { film: look } : {}), ...(Object.keys(values).length ? { encoding: values } : {}) });
+    const r = await post("/api/product/render", { name: PV.kit.name, preset: pvKey(), ...(Object.keys(look).length ? { film: look } : {}), ...(Object.keys(values).length ? { encoding: values } : {}) });
     PV.jobs[r.id] = r.job;
     pfTaken(); pfPaint();
     toast(`${ico("clapper", "sm")} ${esc(tr("pv.job.queuedt", { s: pvSec(r.plan?.seconds || 0) }))}`, 5000);
@@ -517,7 +529,7 @@ function pvEncLocal(f) {
   if (m) m.innerHTML = pvEncIssues(f);
   if (el) el.setAttribute("aria-invalid", String(pvEncBad(f)));
   const btn = document.querySelector("[data-pvrender]");
-  if (btn && PV.kit?.fits?.[PV.preset]?.ok) btn.disabled = Object.keys(PV.enc.local).length > 0 || (PV.enc.check?.errors || []).length > 0;
+  if (btn && PV.kit?.fits?.[pvKey()]?.ok) btn.disabled = Object.keys(PV.enc.local).length > 0 || (PV.enc.check?.errors || []).length > 0;
 }
 async function pvEncSave(clear) {
   try {
@@ -583,6 +595,7 @@ async function pvAdd(form) {
   PV.adding = false; renderHome(true);
 }
 async function pvAdded(kit) {
+  PV.wantStory = PV.kit?.name === kit.name ? PV.story : "";  // a picture added for a story: that story stays open
   Object.assign(PV, { kit: null, kitName: kit.name, plan: null, planOf: "", preset: PV.wantPreset || null, wantPreset: null, adding: false, more: false, src: "", files: null, addErr: null, board: false, fold: null });
   if (location.hash.includes("?")) window.history.replaceState(null, "", "#/product");
   await pvLoad();
@@ -595,7 +608,7 @@ async function pvSendFiles(files, { name = "", app = "" }) {
     PV.addSay = tr("pv_a.adding", { i: i + 1, n: files.length });
     if (name) toast(esc(PV.addSay), 20000); else renderHome(true);
     try {
-      const q = new URLSearchParams({ file: f.name, ...(kit || name ? { name: kit?.name || name } : { app }) });
+      const q = new URLSearchParams({ file: f.name, ...(kit || name ? { name: kit?.name || name } : { app }), ...(name && PV.story ? { storyOnly: "1" } : {}) });
       const r = await fetch(`/api/product/files?${q}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: f });
       const v = await r.json();
       if (!r.ok) throw new Error(v.error || `HTTP ${r.status}`);
@@ -627,14 +640,25 @@ async function pvWords(form) {
 document.addEventListener("dragover", (e) => { if (page === "product" && e.dataTransfer?.types?.includes("Files")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 document.addEventListener("drop", (e) => { if (page !== "product" || !e.dataTransfer?.files?.length) return; e.preventDefault(); e.stopImmediatePropagation(); pvTake(e.dataTransfer.files); }, true);
 document.addEventListener("change", (e) => { if (e.target.id === "pvFiles") { pvTake(e.target.files); e.target.value = ""; } });
-document.addEventListener("toggle", (e) => { const d = e.target.closest?.("[data-pvfold]"); if (d) PV.fold = { ...(PV.fold || {}), [d.dataset.pvfold]: d.open }; }, true);
+/** The settings' three tabs. The arrow keys move between them, as in any tab list. */
+function pvTab(id, focus) {
+  PV.tab = id;
+  for (const b of document.querySelectorAll("[data-vetab]")) { const on = b.dataset.vetab === id; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); }
+  for (const x of document.querySelectorAll(".ve-pane")) x.hidden = x.id !== `ve-${id}`;
+}
+document.addEventListener("keydown", (e) => {
+  const b = e.target.closest?.("[data-vetab]"), way = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!b || !way) return;
+  const all = [...document.querySelectorAll("[data-vetab]")];
+  e.preventDefault(); pvTab(all[(all.indexOf(b) + way + all.length) % all.length].dataset.vetab, true);
+});
 document.addEventListener("click", (e) => {
   if (page !== "product") return;
   if (e.target.closest?.("[data-pvpick]")) document.getElementById("pvFiles")?.click();
   else if (e.target.closest?.("[data-pvmore]")) { PV.more = true; PV.files = null; renderHome(true); document.querySelector("[data-pvadd] input")?.focus(); }
   else if (e.target.closest?.("[data-pvexplain]")) { Object.assign(EX, { app: PV.kit, sel: null, for: null }); location.hash = "#/explainer/new"; }
   else if (e.target.closest?.("[data-pvless]")) { Object.assign(PV, { more: false, files: null, addErr: null, src: "" }); if (location.hash.includes("?")) window.history.replaceState(null, "", "#/product"); renderHome(true); }
-  else if (e.target.closest?.("[data-pvturn]")) { PV.board = !PV.board; document.getElementById("pvPreview").innerHTML = ""; pvPaintPreview(); }
+  else if (e.target.closest?.("[data-vetab]")) pvTab(e.target.closest("[data-vetab]").dataset.vetab);
 });
 document.addEventListener("submit", (e) => {
   const own = e.target.closest?.("[data-pvown]"), words = e.target.closest?.("[data-pvwords]");
@@ -661,6 +685,8 @@ document.addEventListener("change", (e) => {
   if (enc) return pvEncInput(enc);
   const r = e.target.closest?.("input[name=pvpreset]"); if (!r) return;
   PV.preset = r.value; PV.plan = null; PV.old = null;
+  const row = document.querySelector(".ve-films");
+  if (row && PV.kit) row.outerHTML = stFilmsHtml(PV.kit);  // each length is the one in this format
   pfPaint(); pvPaintAct(); pvPlan();
 });
 document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-pvadv]")) PV.enc.advOpen = e.target.open; }, true);

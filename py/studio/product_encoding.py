@@ -59,12 +59,19 @@ def _fmt(field: str, v) -> str:
     return f"{v}{UNITS.get(field, '')}"
 
 
+def base(pid) -> str:
+    """The preset of a film's own id: "social-9x16--scan" is the story "scan" in the preset social-9x16."""
+    return str(pid or "").partition("--")[0]
+
+
 def store_of(pid: str) -> dict:
+    pid = base(pid)
     return STORES.get(PRESETS[pid]["store"]) or {"name": PRESETS[pid]["store"], "rules": []}
 
 
 def defaults(pid: str) -> dict:
     """The preset's own encoding: every field set (mode fields only for its mode)."""
+    pid = base(pid)
     p = PRESETS[pid]
     e = p["encode"]
     out = {k: e[k] for k in KEYS if k in e}
@@ -185,6 +192,7 @@ def _limits(name: str) -> tuple:
 def finish(pid: str, s: dict) -> tuple[dict, list[dict]]:
     """Fill the fields the mode needs from the ones given, and check how they fit together. Returns the settings ready for
     the encoder (with "level") and the errors."""
+    pid = base(pid)
     p = PRESETS[pid]
     st = store_of(pid)
     errs: list[dict] = []
@@ -347,6 +355,7 @@ def resolve(pid: str, kit: dict | None = None, project: dict | None = None, rend
     kit: the kit's "encoding" ({default?, presets?}); project: this project's defaults (None = read the file);
     render: this render's fields. Returns {"settings", "errors", "warnings", "sources"}: errors and warnings are
     [{"field", "text"}]; sources says which layer set each field (preset, kit, project, render)."""
+    pid = base(pid)
     if pid not in PRESETS:
         raise ValueError(f"preset: one of {', '.join(PRESETS)}")
     s = defaults(pid)

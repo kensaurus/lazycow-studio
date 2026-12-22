@@ -2704,7 +2704,7 @@ paths:
       parameters:
         - { name: name, in: query, required: true, schema: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 40 } }
       responses:
-        "200": { description: "The cleaned kit plus {fits: {<preset>: {ok, seconds, scenes, warnings} | {ok: false, why}}, renders: {<preset>: result}, jobs: {<preset>: Job}, versions: [{id, preset, seconds, width, height, bytes, made, ok, film}] (earlier videos, newest first, at most five a preset), reads: {<screen id>: the words read from that store picture (Windows only)}, filmSettings: {take, length, look, sound: {music, musicVolume, effects, voice}} (as set now), filmChoices: {voices: [{id, name, lang, gender}] (this computer's, for the video's language), lang, type, words, pattern, texture, opening, ending, song, cuts} (the names each part can have)}" }
+        "200": { description: "The cleaned kit plus {folder: where its pictures are on this computer, fits: {<preset>: {ok, seconds, scenes, warnings} | {ok: false, why}}, renders: {<preset>: result}, jobs: {<preset>: Job}, versions: [{id, preset, seconds, width, height, bytes, made, ok, film}] (earlier videos, newest first, at most five a preset), reads: {<screen id>: the words read from that store picture (Windows only)}, filmSettings: {take, length, look, sound: {music, musicVolume, effects, voice}} (as set now), filmChoices: {voices: [{id, name, lang, gender}] (this computer's, for the video's language), lang, type, words, pattern, texture, opening, ending, song, cuts} (the names each part can have)}" }
         default: { $ref: "#/components/responses/CodedError" }
     post:
       tags: [Product videos]
@@ -2725,6 +2725,8 @@ paths:
                 captions: { type: object, additionalProperties: { type: string, maxLength: 300 }, description: "A line per screen or recording id. On store artwork it takes the place of the words read from the picture." }
                 remove: { type: array, maxItems: 40, items: { type: string }, description: Screen and recording ids to leave out. }
                 film: { $ref: "#/components/schemas/ProductFilm" }
+                stories: { type: array, maxItems: 8, items: { $ref: "#/components/schemas/ProductStory" }, description: "The app's own films, scene by scene. Replaces the ones there are." }
+                storyOnly: { type: object, additionalProperties: { type: boolean }, description: "Screen or recording id: whether only the stories show it, and never the short intro." }
       responses:
         "200": { description: "The kit as GET /api/product/kit answers it. When its words or pictures changed, the videos made so far move to `versions`; a change of film alone leaves them where they are." }
         default: { $ref: "#/components/responses/CodedError" }
@@ -2760,6 +2762,7 @@ paths:
                 files: { type: array, maxItems: 24, items: { type: string, maxLength: 1000 }, description: "Screenshots, screen recordings and the app icon (an exactly square picture up to 1024 px) on this computer, instead of kitUrl. With app for a new kit, or name to add to one there is." }
                 app: { type: string, maxLength: 200, description: "With files: the app's name." }
                 tagline: { type: string, maxLength: 200, description: "With files: the line under the name." }
+                storyOnly: { type: boolean, description: "With files: only the app's stories show them, never the short intro." }
                 kitPath: { type: string, maxLength: 1000, description: A kit folder on this computer (manifest.json beside its files), instead of kitUrl. }
                 name: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 40, description: "Default: the app's name and version, e.g. my-app-1-4-0." }
       responses:
@@ -2778,6 +2781,7 @@ paths:
         - { name: file, in: query, schema: { type: string, maxLength: 120 }, description: The file's own name. }
         - { name: app, in: query, schema: { type: string, maxLength: 200 }, description: "The app's name, for a new kit." }
         - { name: name, in: query, schema: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 40 }, description: The kit to add it to. }
+        - { name: storyOnly, in: query, schema: { type: string, enum: ["1"] }, description: "Only the app's stories show it, never the short intro." }
       requestBody:
         required: true
         content:
@@ -2847,8 +2851,8 @@ paths:
     post:
       tags: [Product videos]
       operationId: productMushi
-      summary: Connect an app to its Mushi project, send a finished video there, switch sending by itself on or off, or disconnect.
-      description: "Nothing is sent before a person connects the app with the code Mushi shows. The code holds a key, which is kept sealed on this computer and never answered back. Mushi keeps one copy of a file, so sending it again is safe."
+      summary: Connect an app to its Mushi project, send a finished video there, switch sending by itself on or off, let people compare its voices there, or disconnect.
+      description: "Nothing is sent before a person connects the app with the code Mushi shows. The code holds a key, which is kept sealed on this computer and never answered back. Mushi keeps one copy of a file, so sending it again is safe. voices (needs preset): one line of the video in up to 16 voices that are here goes to Mushi, where people play them and pick one; it never costs anything. picks: the voice picked there becomes this app's; making a video asks by itself."
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody:
         required: true
@@ -2859,14 +2863,14 @@ paths:
               required: [name, do]
               properties:
                 name: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 40 }
-                do: { type: string, enum: [connect, send, auto, forget] }
+                do: { type: string, enum: [connect, send, auto, forget, voices, picks] }
                 code: { type: string, description: "connect: the code from Mushi's App videos page." }
                 explainer: { type: string, description: "send: the slug of a rendered explainer that shows this app, instead of preset." }
                 auto: { type: boolean, description: "auto: send each new video of this app by itself. connect: the same (default true)." }
                 preset: { $ref: "#/components/schemas/ProductPreset" }
                 version: { type: string, description: "send: an earlier video (an id from the kit's versions), instead of preset." }
       responses:
-        "200": { description: "send: {sent: {id, preset, at}, view, project}. The others: the kit as GET /api/product/kit answers it." }
+        "200": { description: "send: {sent: {id, preset, at}, view, project}. voices: {voices: how many, ref, view, project}. picks: {picked: {id, name} or null}. The others: the kit as GET /api/product/kit answers it." }
         "409": { description: The app is not connected to Mushi yet. }
         "502": { description: Mushi could not be reached or refused the video; `error` says why. }
         default: { $ref: "#/components/responses/CodedError" }
@@ -5519,7 +5523,7 @@ paths:
     get:
       tags: [Product videos]
       operationId: getNaturalVoice
-      summary: Whether the natural read-aloud voice (Supertonic 3; app videos and explainers) is on this computer, its size and its licence.
+      summary: "The natural read-aloud voices (app videos and explainers): whether each is on this computer, its size and its licence. The fields are Supertonic 3's; `engines` lists AivisSpeech and Irodori (Japanese) and Phonon (English); `voices` every voice that can read now; `paid` the AI services with voices, their price and whether their key is here; `liked` the project's own voice per language."
       responses:
         "200":
           description: Status.
@@ -5530,8 +5534,12 @@ paths:
     post:
       tags: [Product videos]
       operationId: installNaturalVoice
-      summary: Download the natural voice, about 400 MB from Hugging Face, one pinned version, each file checked (job key `voice-install`, kind `install`; progress through /api/events). Kept once for all projects.
+      summary: Download a natural voice, one pinned version, each file checked (job key `voice-install`, kind `install`; progress through /api/events). Kept once for all projects.
       parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { engine: { type: string, enum: [aivis, irodori, phonon], description: "aivis: Japanese, about 2.1 GB. irodori: Japanese, about 1.8 GB. phonon: English, about 75 MB. Left out: Supertonic 3, 31 languages, about 400 MB." } } }
       responses:
         "200":
           description: The job.
@@ -5542,8 +5550,12 @@ paths:
     post:
       tags: [Product videos]
       operationId: removeNaturalVoice
-      summary: Remove the natural voice's files. Videos already made keep their sound.
+      summary: Remove a natural voice's files. Videos already made keep their sound.
       parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { engine: { type: string, enum: [aivis, irodori, phonon], description: "Left out: Supertonic 3." } } }
       responses:
         "200":
           description: The new status.
@@ -5555,7 +5567,7 @@ paths:
     get:
       tags: [Product videos]
       operationId: hearVoice
-      summary: One short line in any voice of the kit's filmChoices.voices, to hear it before a video is made.
+      summary: One short line in any free voice, to hear it before a video is made.
       parameters:
         - { name: id, in: query, required: true, schema: { type: string, maxLength: 300 } }
         - { name: lang, in: query, schema: { type: string, enum: [en, ja], default: en } }
@@ -5565,6 +5577,51 @@ paths:
           content:
             audio/wav:
               schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    post:
+      tags: [Product videos]
+      operationId: compareVoice
+      summary: "A line of your own in any voice. With an app, its names are said its way and the sound is kept for its video. A voice of an AI service is read only with paid: true: it costs, inside the spending limits."
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, lang]
+              properties:
+                id: { type: string, maxLength: 300, description: "From `voices` of GET /api/voice or filmChoices.voices of GET /api/product/kit." }
+                say: { type: object, additionalProperties: { type: string }, description: "With app: how names are said, before it is saved. Left out: as the app has it." }
+                speed: { type: number, minimum: 0.6, maximum: 1.6 }
+                lang: { type: string, enum: [en, ja] }
+                line: { type: string, maxLength: 300 }
+                app: { type: string, maxLength: 80, description: "The app's name in the address, such as my-app." }
+                paid: { type: boolean, description: "true: yes, this line may cost money." }
+      responses:
+        "200":
+          description: The sound.
+          content:
+            audio/wav:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/voice/like:
+    post:
+      tags: [Product videos]
+      operationId: likeVoice
+      summary: Keep one voice as the project's own for a language. A new app video starts with it; a video with a voice of its own keeps that.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [lang, id], properties: { lang: { type: string, enum: [en, ja] }, id: { type: string, maxLength: 300, description: "Empty: forget it." } } }
+      responses:
+        "200":
+          description: The project's voices per language.
+          content:
+            application/json:
+              schema: { type: object, properties: { liked: { type: object, additionalProperties: { type: string } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
   /api/site/videos:
     get:
@@ -6808,6 +6865,7 @@ components:
         page: { type: string }
         label: { type: string, description: "The words that say so." }
         folder: { type: string }
+        engines: { type: array, items: { type: object, additionalProperties: true }, description: "AivisSpeech, Irodori and Phonon, where they run: {id, name, lang, installed, megabytes, license, page, label, folder}." }
     CloserLook:
       type: object
       properties:
@@ -6901,8 +6959,38 @@ components:
         code: { type: string, description: "A short id that does not change: the route's own reason, else the one for its HTTP status (see Errors above)." }
     ProductPreset:
       type: string
-      enum: [appstore-iphone, appstore-iphone-55, appstore-ipad, play-promo, social-9x16, social-1x1]
-      description: A key of shared/product-presets.json (docs/product-kit.md › Presets).
+      pattern: "^(appstore-iphone|appstore-iphone-55|appstore-ipad|(play-promo|social-9x16|social-1x1)(--[a-z0-9]+(-[a-z0-9]+)*)?)$"
+      description: "A key of shared/product-presets.json (docs/product-kit.md › Presets). For one of the app's stories: the key, two dashes and the story's id, such as social-9x16--scan. The App Store's formats have no stories."
+    ProductStory:
+      type: object
+      additionalProperties: false
+      required: [id, scenes]
+      description: "One film of an app, told scene by scene (docs/product-kit.md › Stories). A press or typing needs `at` and the screen after it, `to`."
+      properties:
+        id: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 30 }
+        kind: { type: string, enum: [feature, tour, teaser] }
+        title: { type: string, maxLength: 60 }
+        scenes:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              pic: { type: string, description: A screen or recording id of the app. }
+              to: { type: string, description: The screen after the press or the typing. }
+              do: { type: string, enum: [tap, type, look] }
+              at: { type: object, additionalProperties: { type: number }, description: "Where it is pressed: {x, y, w, h}, each from 0 to 1 of the picture." }
+              look: { type: object, additionalProperties: { type: number }, description: "Where the result is: {x, y, w, h}." }
+              words: { type: string, maxLength: 60 }
+              say: { type: string, maxLength: 220 }
+              as: { type: string, enum: [app, full, words] }
+              from: { type: number }
+              sec: { type: number }
+              speed: { type: number }
+              hold: { type: number }
+        end: { type: object, additionalProperties: false, properties: { say: { type: string, maxLength: 220 } } }
     ProductFilm:
       type: object
       additionalProperties: false
@@ -6929,9 +7017,10 @@ components:
           type: object
           additionalProperties: false
           properties:
-            kind: { type: string, enum: ["off", computer, own], description: "computer: a voice Windows or macOS has (nothing is sent). own: the recordings from POST /api/product/voice." }
+            kind: { type: string, enum: ["off", computer, own], description: "computer: a voice this computer has (free, nothing is sent), or with an id that starts with paid: a voice of an AI service, which costs and gets the words. own: the recordings from POST /api/product/voice." }
             id: { type: string, maxLength: 300, description: "computer: a voice's id from the kit's filmChoices.voices." }
             speed: { type: number, minimum: 0.6, maximum: 1.6 }
+            say: { type: object, additionalProperties: { type: string, maxLength: 60 }, description: "How names are said, word to reading. The words on the screen stay." }
             volume: { type: number, minimum: 0.2, maximum: 1.5 }
     ProductEncoding:
       type: object

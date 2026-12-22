@@ -633,7 +633,7 @@ SMALL = {"a", "an", "the", "to", "of", "in", "on", "for", "and", "or", "with", "
 # Every kind of shot the storyboard makes (src/Film.tsx draws each), as someone watching would name it.
 STAGES = {"macro": "close-up of the app's screen", "hero": "phone with the app's screen", "compare": "phone wiping from the old screen to the new one", "piece": "one piece of the app on its own",
           "card": "the app's screen on its own", "spread": "pieces of the app side by side", "pile": "pictures of the app thrown on a pile", "wall": "wall of the app's screens",
-          "storm": "pieces of the app flying past the words", "roll": "lines running past like a wheel that stops on the words", "window": "words as a window onto the app's screen", "type": "words alone", "end": "end card"}
+          "storm": "pieces of the app flying past the words", "roll": "lines running past like a wheel that stops on the words", "window": "words as a window onto the app's screen", "type": "words alone", "demo": "the app in use", "end": "end card"}
 
 
 def seen(shot: dict) -> str:
@@ -643,6 +643,9 @@ def seen(shot: dict) -> str:
         what = what.replace("phone", "computer screen", 1)
     if pics and pics[0].get("clip"):
         what += ", a recording playing"
+    if shot.get("act"):
+        what += ", a pointer types into it" if shot["act"]["kind"] == "type" else ", a pointer presses a button in it"
+        what += " and the screen changes" if len(pics) > 1 else ""
     for x in (shot.get("pops") or [])[:1]:
         what += ", a piece lifting out of it" + (" and pressed" if x.get("tap") else "")
     return what
@@ -684,7 +687,7 @@ def sounds(film: dict, d: dict) -> list[dict]:
 
     for i, s in enumerate(film["shots"]):
         cut = LANG["cuts"][s["cut"]["how"]]
-        if i:
+        if i and (s["stage"] != "demo" or s.get("enter")):  # the next screen of the same app is not a cut
             put(cut["sound"], s["from"], 0.5 if s["cut"]["how"] != "hard" else 0.3)
         if s["stage"] in ("pile", "spread"):
             for k, h in enumerate(s.get("hits", [])[: len(s["pics"])]):
@@ -695,6 +698,12 @@ def sounds(film: dict, d: dict) -> list[dict]:
                 put("tap", s["from"] + q["tap"], 0.5)
         if s["stage"] in ("macro", "window") and len(s.get("cam") or []) > 1:
             put("swish", s["from"] + s["cam"][1]["at"], 0.26)
+        if act := s.get("act"):
+            put("tap", s["from"] + act["at"] + 2, 0.6)
+            for k in range(6 if act["kind"] == "type" else 0):
+                put("tick", s["from"] + act["at"] + 6 + act["len"] * k / 6, 0.32)
+            if len(s["pics"]) > 1:
+                put("pop" if land in ("winder", "shutter") else land, s["from"] + act["at"] + act["len"] + 10, 0.4)
         if s["stage"] == "storm":
             put("whoosh", s["from"], 0.45)
             put("thud", s["from"] + film["beat"], 0.4)

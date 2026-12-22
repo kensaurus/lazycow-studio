@@ -16,13 +16,15 @@ import { AbsoluteFill, Easing, Freeze, Img, interpolate, OffthreadVideo, Sequenc
 import type { ProductProps } from "./ProductPreview";
 
 type Rect = { x: number; y: number; w: number; h: number };
-type Pic = { src: string; w: number; h: number; crop: Rect; clip?: number };
+type Pic = { src: string; w: number; h: number; crop: Rect; clip?: number; start?: number; rate?: number };
 type Paint = { bg: string; ink: string; mate: string; wash?: string; onMate: string };
 type Key = { at: number; rect: Rect; z: number };
 type Shot = {
   id: string; stage: string; from: number; dur: number; paint: Paint; cut: { how: string; frames: number; way: number };
   lines: string[]; how: string; big?: boolean; pics?: Pic[]; cam?: Key[]; pops?: { rect: Rect; at: number; tilt: number; tap?: number }[];
   clip?: number; still?: boolean; hits?: number[]; flips?: string[]; side?: number; tilt?: number; roll?: string[]; ending?: string;
+  // a scene of a story (py/studio/film_story.py): the app in use
+  sub?: { text: string; at: number; to: number }[]; device?: string; act?: { kind: string; rect: Rect; at: number; len: number }; step?: number; enter?: boolean; prev?: { pic: Pic; rect: Rect }; high?: boolean;
 };
 export type FilmProps = {
   bpm: number; beat: number; fps: number; durationInFrames: number; lang: string; seed: number; pattern: string; texture: string; paints: Paint[]; shots: Shot[];
@@ -111,7 +113,7 @@ const Part: React.FC<{ pic: Pic; w: number; h: number; x?: number; y?: number; k
   const full = cw / pic.crop.w, tall = (full * pic.h) / pic.w;
   const left = -pic.crop.x * full - x - (k ? 0 : (cw - w) / 2), top = -pic.crop.y * tall - y;
   const style: React.CSSProperties = { position: "absolute", left, top, width: full, height: tall, display: "block", maxWidth: "none" };
-  const film = pic.clip ? <OffthreadVideo src={staticFile(pic.src)} muted style={style} /> : null;
+  const film = pic.clip ? <OffthreadVideo src={staticFile(pic.src)} muted style={style} startFrom={pic.start || 0} playbackRate={pic.rate || 1} /> : null;
   return (
     <div style={{ position: "absolute", left: 0, top: 0, width: w, height: h, overflow: "hidden" }}>
       {pic.clip ? (f < pic.clip ? film : <Freeze frame={Math.max(0, pic.clip - 1)}>{film}</Freeze>) : <Img src={staticFile(pic.src)} style={style} />}
@@ -243,6 +245,99 @@ const Heading: React.FC<{ c: Ctx; s: Shot; f: number; paint?: Paint /* its own s
     <Words c={c} lines={s.lines} how={s.how} f={f} w={z.words.w} h={z.words.h} most={z.top} paint={paint || s.paint} align={z.align} even={!!paint} /></div>;
 };
 
+/* ---------- the app in use: the pointer goes to a control, presses or types, and the screen changes ---------- */
+const HAND = "M9 2.2c-1 0-1.7.8-1.7 1.8v9.2l-1.5-1.4c-.8-.7-2-.6-2.6.2-.6.7-.5 1.6.1 2.3l4.3 5.2c1 1.2 2.4 1.9 4 1.9h1.6c3 0 5.3-2.4 5.3-5.3v-4.3c0-.9-.7-1.6-1.6-1.6-.4 0-.8.1-1.1.4-.2-.7-.8-1.2-1.5-1.2-.5 0-.9.2-1.2.5-.3-.6-.8-1-1.5-1-.3 0-.6.1-.9.2V4c0-1-.7-1.8-1.7-1.8Z";
+const ARROW = "M4 2.5v17.2l4.4-4.1 2.8 6.1 2.9-1.3-2.8-6 6-.6L4 2.5Z";
+
+const Demo: React.FC<{ c: Ctx; s: Shot; f: number }> = ({ c, s, f }) => {
+  const { W, H, u, tall, wide, film } = c;
+  const pics = s.pics || [], pic = pics[0], after = pics[1], act = s.act, paint = s.paint;
+  const lying = pic.w > pic.h * 1.1;
+  // The glass: a phone's screen fills it from side to side and the camera goes up and down in it.
+  const box = tall ? (lying ? { x: W * 0.035, y: H * 0.29, w: W * 0.93, h: H * 0.48 } : { x: W * 0.105, y: H * 0.25, w: W * 0.79, h: H * 0.535 })
+    : wide ? (lying ? { x: W * 0.335, y: H * 0.09, w: W * 0.635, h: H * 0.8 } : { x: W * 0.565, y: H * 0.055, w: W * 0.33, h: H * 0.89 })
+      : lying ? { x: W * 0.04, y: H * 0.27, w: W * 0.92, h: H * 0.58 } : { x: W * 0.2, y: H * 0.245, w: W * 0.6, h: H * 0.615 };
+  const edge = Math.max(4, Math.min(W, H) * (lying ? 0.007 : 0.011)), round = Math.min(W, H) * (lying ? 0.018 : 0.045);
+  const view = (p: Pic, r: Rect) => {
+    const cover = Math.max(box.w, (box.h * p.w) / p.h), a = p.w / p.h;
+    // Close enough to read, never so close that the screen turns soft or the rest of it is lost.
+    const near = Math.min((box.w * 0.9) / r.w, (box.h * 0.6 * a) / r.h, cover * (lying ? 1.8 : 1.25), Math.max(cover, p.w * 1.7));
+    const k = Math.max(cover, r.w > 0.98 && r.h > 0.98 ? cover : near), high = k / a;
+    return { k, x: Math.min(Math.max((r.x + r.w / 2) * k - box.w / 2, 0), k - box.w), y: Math.min(Math.max((r.y + r.h / 2) * high - box.h * 0.46, 0), Math.max(0, high - box.h)) };
+  };
+  const cam = s.cam || [], turned = act && after ? act.at + act.len + 4 : Infinity;
+  const shown = (p: Pic, at: number) => {
+    // A whole screen that does not fit the glass (a computer's, in a tall film) starts where the camera is going, or at
+    // its left edge, where an app begins; never in its empty middle.
+    let now = view(p, cam[0].rect);
+    if (cam[0].rect.w > 0.98) {
+      const next = cam.find((key) => key.rect.w <= 0.98)?.rect;
+      now = { ...now, x: Math.min(Math.max(next ? (next.x + next.w / 2) * now.k - box.w / 2 : 0, 0), now.k - box.w) };
+    }
+    for (const key of cam.slice(1)) {
+      const t = run(at, key.at, key.at + 22, GLIDE), to = view(p, key.rect);
+      now = { k: lerp(now.k, to.k, t), x: lerp(now.x, to.x, t), y: lerp(now.y, to.y, t) };
+    }
+    return now;
+  };
+  const v = shown(pic, f), high = (v.k * pic.h) / pic.w;
+  const turn = after ? run(f, turned, turned + 9, GLIDE) : 0;
+  const first = s.from === 0;  // the first frame is the cover in a feed: the app and its words are there from the start
+  const rise = s.enter && !first ? run(f, 0, 20) : 1, slide = s.prev && !s.enter ? run(f, 0, 14, GLIDE) : 1;
+  const old = s.prev && slide < 1 ? view(s.prev.pic, s.prev.rect) : null;
+  // Where the control is on the frame, now that the camera moved.
+  const spot = act ? { x: act.rect.x * v.k - v.x, y: act.rect.y * high - v.y, w: act.rect.w * v.k, h: act.rect.h * high } : null;
+  const typed = act?.kind === "type" ? interpolate(f, [act.at + 5, act.at + 5 + act.len], [0, 1], CLAMP) : 0, stepped = Math.floor(typed * 14) / 14;
+  const press = act ? Math.max(0, 1 - Math.abs(f - act.at - 2) / 4) : 0;
+  const come = act ? run(f, act.at - 22, act.at - 3, GLIDE) : 0, gone = act ? run(f, act.at + act.len + 12, act.at + act.len + 22) : 0;
+  const size = Math.min(W, H) * (lying ? 0.052 : 0.1);
+  const px = spot ? lerp(box.w * 0.86, spot.x + spot.w * (act?.kind === "type" ? 0.12 : 0.5), come) : 0, py = spot ? lerp(box.h * 1.05, spot.y + spot.h * 0.5, come) : 0;
+  const dark = lumin(paint.bg) < 0.05 ? "#4b4957" : "#15131b";
+  const z = tall ? { x: W * 0.07, y: H * 0.105, w: W * 0.86, h: H * (lying ? 0.18 : 0.135) } : wide ? { x: W * 0.045, y: H * 0.16, w: lying ? W * 0.245 : W * 0.46, h: H * 0.44 } : { x: W * 0.06, y: H * 0.05, w: W * 0.88, h: H * 0.17 };
+  const align = wide ? "left" as const : "center" as const, chip = Math.min(W, H) * 0.062;
+  return (
+    <AbsoluteFill>
+      <Ground c={c} paint={paint} f={f + (s.enter ? 0 : 60) + s.from} at={{ x: (box.x + box.w / 2) / W, y: (box.y + box.h / 2) / H }} />
+      <AbsoluteFill style={{ background: paint.bg, opacity: 0.45 }} />
+      <div style={{ position: "absolute", left: box.x, top: box.y + (1 - rise) * H * 0.7, width: box.w, height: box.h, borderRadius: round, overflow: "hidden", background: "#fff", boxShadow: `0 0 0 ${edge}px ${dark}, 0 ${edge * 5}px ${edge * 14}px rgba(0,0,0,0.38)` }}>
+        {old && s.prev ? <div style={{ position: "absolute", inset: 0, transform: `translateX(${-slide * 34}%)` }}><Part pic={s.prev.pic} w={box.w} h={box.h} k={old.k} x={old.x} y={old.y} /><div style={{ position: "absolute", inset: 0, background: "#000", opacity: slide * 0.35 }} /></div> : null}
+        <div style={{ position: "absolute", inset: 0, transform: slide < 1 ? `translateX(${(1 - slide) * 100}%)` : undefined }}>
+          <Part pic={pic} w={box.w} h={box.h} k={v.k} x={v.x} y={v.y} />
+          {/* Typing: the next screen's own letters, uncovered from the left. */}
+          {after && spot && act?.kind === "type" && f > act.at ? <>
+            <div style={{ position: "absolute", inset: 0, clipPath: `polygon(${spot.x}px ${spot.y}px, ${spot.x + spot.w * stepped}px ${spot.y}px, ${spot.x + spot.w * stepped}px ${spot.y + spot.h}px, ${spot.x}px ${spot.y + spot.h}px)` }}><Part pic={after} w={box.w} h={box.h} {...(() => { const q = shown(after, f); return { k: q.k, x: q.x, y: q.y }; })()} /></div>
+            {typed < 1 ? <div style={{ position: "absolute", left: spot.x + spot.w * stepped, top: spot.y + spot.h * 0.18, width: Math.max(2, 4 * u), height: spot.h * 0.64, background: paint.mate, opacity: f % 12 < 8 ? 1 : 0.2 }} /> : null}
+          </> : null}
+          {after && turn > 0 ? (() => { const q = shown(after, f); return <div style={{ position: "absolute", inset: 0, opacity: turn }}><Part pic={after} w={box.w} h={box.h} k={q.k} x={q.x} y={q.y} /></div>; })() : null}
+          {spot && act ? <>
+            <div style={{ position: "absolute", left: spot.x - 6 * u, top: spot.y - 6 * u, width: spot.w + 12 * u, height: spot.h + 12 * u, borderRadius: 14 * u, boxShadow: `0 0 0 ${5 * u}px ${paint.mate}`, opacity: run(f, act.at - 12, act.at - 4) * (1 - run(f, act.at + act.len + 4, act.at + act.len + 12)), transform: `scale(${1 - press * 0.03})` }} />
+            <div style={{ position: "absolute", left: px - size, top: py - size, width: size * 2, height: size * 2, borderRadius: "50%", border: `${5 * u}px solid ${paint.mate}`, opacity: f > act.at + 2 ? 1 - run(f, act.at + 2, act.at + 16) : 0, transform: `scale(${0.3 + run(f, act.at + 2, act.at + 16) * 0.9})` }} />
+            <svg viewBox="0 0 24 24" width={size} height={size} style={{ position: "absolute", left: px - size * (lying ? 0.17 : 0.37), top: py - size * (lying ? 0.1 : 0.09), opacity: come > 0.02 ? 1 - gone : 0, transform: `scale(${1 - press * 0.14})`, transformOrigin: "30% 10%", filter: `drop-shadow(0 ${4 * u}px ${7 * u}px rgba(0,0,0,0.4))` }}><path d={lying ? ARROW : HAND} fill="#fff" stroke="#17151d" strokeWidth={1.3} strokeLinejoin="round" /></svg>
+          </> : null}
+        </div>
+      </div>
+      <div style={{ position: "absolute", left: z.x, top: z.y, width: z.w, height: z.h, display: "flex", flexDirection: wide ? "column" : "row", gap: chip * 0.4, alignItems: wide ? "flex-start" : "center", justifyContent: wide ? "flex-end" : "center" }}>
+        {s.step ? <div style={{ flex: "none", width: chip * 1.25, height: chip * 1.25, borderRadius: "50%", background: paint.mate, color: paint.onMate, display: "grid", placeItems: "center", fontFamily: face(film.type.body), fontWeight: 800, fontSize: chip * 0.72, transform: `scale(${run(f, 0, 12, BACK)})` }}>{s.step}</div> : null}
+        <Words c={c} lines={s.lines} how={s.how === "slam" || s.how === "keys" ? "rise" : s.how} f={first ? f + 40 : f} w={z.w - (s.step && !wide ? chip * 1.7 : 0)} h={z.h - (s.step && wide ? chip * 1.7 : 0)} most={W * (tall ? 0.088 : wide ? (lying ? 0.042 : 0.06) : 0.075)} paint={paint} align={align} />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+/* What the voice says, small, under the picture: most people watch without sound. */
+const Subs: React.FC<{ c: Ctx; s: Shot }> = ({ c, s }) => {
+  const f = useCurrentFrame(), { W, H, tall, wide } = c;
+  const now = (s.sub || []).find((x) => f >= x.at && f < x.to);
+  if (!now) return null;
+  const demo = s.stage === "demo", side = demo && wide, narrow = side && (s.pics?.[0].w || 0) > (s.pics?.[0].h || 0) * 1.1;
+  const size = W * (tall ? 0.04 : wide ? (narrow ? 0.0165 : 0.021) : 0.034);
+  return (
+    <div style={{ position: "absolute", left: side ? W * 0.045 : W * 0.05, width: side ? (narrow ? W * 0.265 : W * 0.46) : W * 0.9, ...(side ? { top: H * 0.66 } : { bottom: H * (tall ? 0.165 : 0.045) }), display: "flex", justifyContent: side ? "flex-start" : "center" }}>
+      <div lang={c.film.lang} style={{ padding: `${size * 0.32}px ${size * 0.62}px`, borderRadius: size * 0.4, background: "rgba(14,13,18,0.82)", color: "#fff", fontFamily: face(c.film.type.body), fontWeight: 600, fontSize: size, lineHeight: 1.35, textAlign: side ? "left" : "center", textWrap: "balance", wordBreak: "auto-phrase" as "normal", opacity: run(f, now.at, now.at + 4) }}>{now.text}</div>
+    </div>
+  );
+};
+
 /* ---------- the stages ---------- */
 const Stage: React.FC<{ c: Ctx; s: Shot }> = ({ c, s }) => {
   const f = useCurrentFrame();
@@ -262,13 +357,15 @@ const Stage: React.FC<{ c: Ctx; s: Shot }> = ({ c, s }) => {
             <Words c={c} lines={s.lines} how="tabs" f={f + 3} w={W * 0.88} h={H * 0.3} most={W * (tall ? 0.24 : 0.17)} paint={s.paint} />
           </AbsoluteFill>
         ) : has ? (
-          <div style={{ position: "absolute", left: W * 0.07, width: W * 0.86, top: tall ? H * 0.135 : undefined, bottom: tall ? undefined : H * 0.08, display: "flex", justifyContent: tall ? "center" : "flex-start" }}>
-            <Words c={c} lines={s.lines} how={s.how} f={f} w={W * (wide ? 0.6 : 0.86)} h={H * (tall ? 0.2 : 0.3)} most={W * (tall ? 0.115 : wide ? 0.062 : 0.09)} paint={s.paint} align={tall ? "center" : "left"} />
+          <div style={{ position: "absolute", left: W * 0.07, width: W * 0.86, top: tall ? H * 0.135 : s.high ? H * 0.08 : undefined, bottom: tall || s.high ? undefined : H * 0.08, display: "flex", justifyContent: tall ? "center" : "flex-start" }}>
+            <Words c={c} lines={s.lines} how={s.how} f={s.from === 0 && s.high ? f + 40 : f /* the cover in a feed has its words */} w={W * (wide ? 0.6 : 0.86)} h={H * (tall ? 0.2 : 0.3)} most={W * (tall ? 0.115 : wide ? 0.062 : 0.09)} paint={s.paint} align={tall ? "center" : "left"} />
           </div>
         ) : null}
       </AbsoluteFill>
     );
   }
+
+  if (s.stage === "demo") return <Demo c={c} s={s} f={f} />;
 
   if (s.stage === "hero" || s.stage === "compare") {
     const side = s.side || 1;
@@ -422,12 +519,13 @@ const Stage: React.FC<{ c: Ctx; s: Shot }> = ({ c, s }) => {
   if (s.stage === "roll") {
     // Everything the app does runs past like a fruit machine and stops on the one thing to remember.
     const others = cased(s.roll || [], c), stop = s.hits?.[0] || film.beat * 2;
+    const t0 = f < 3 ? stop + 40 : f;  // the first frame is the cover in a feed: the words standing still, then they roll
     const lines = cased(s.lines, c), { display, weight, track, lead } = film.type;
     const size = fit(lines, c, W * 0.88, H * (tall ? 0.36 : 0.52), W * (tall ? 0.17 : wide ? 0.1 : 0.13)), high = lines.length * size * lead + size * 0.5;
     const small = Math.min(size * 0.62, fit(others, c, W * 0.9, H, W)), row = small * Math.max(1.25, lead * 1.2);
-    const ends = run(f, 0, stop, Easing.bezier(0.12, 0.75, 0.25, 1.06)), left = 1 - ends, runs = others.length * (tall ? 4 : 3);
-    const blur = Math.min(small * 0.12, Math.abs(run(f + 1, 0, stop, Easing.bezier(0.12, 0.75, 0.25, 1.06)) - ends) * runs * row * 0.06);
-    const said = run(f, stop - 2, stop + 5), hit = 1 + 0.12 * Math.max(0, 1 - Math.abs(f - stop - 2) / 6);
+    const ends = run(t0, 0, stop, Easing.bezier(0.12, 0.75, 0.25, 1.06)), left = 1 - ends, runs = others.length * (tall ? 4 : 3);
+    const blur = Math.min(small * 0.12, Math.abs(run(t0 + 1, 0, stop, Easing.bezier(0.12, 0.75, 0.25, 1.06)) - ends) * runs * row * 0.06);
+    const said = run(t0, stop - 2, stop + 5), hit = 1 + 0.12 * Math.max(0, 1 - Math.abs(t0 - stop - 2) / 6);
     const line = (k: number, y: number) => <div key={k} style={{ position: "absolute", left: 0, width: W, top: y - row / 2, height: row, lineHeight: `${row}px`, textAlign: "center", whiteSpace: "pre", fontFamily: face(display), fontWeight: weight, fontSize: small, letterSpacing: `${track}em`, color: s.paint.ink, opacity: lerp(0.95, 0.2, said) }}>{others[((k % others.length) + others.length) % others.length]}</div>;
     return (
       <AbsoluteFill style={{ overflow: "hidden" }}>
@@ -437,7 +535,7 @@ const Stage: React.FC<{ c: Ctx; s: Shot }> = ({ c, s }) => {
           {Array.from({ length: Math.ceil(H / row / 2) }, (_, k) => line(-k - 1, H / 2 - high / 2 - (k + 0.5) * row))}
           <div style={{ position: "absolute", left: 0, width: W, top: H / 2 - high / 2, height: high, display: "grid", placeItems: "center", transform: `scale(${hit * (1 + slow * 0.04)})` }}>
             <div style={{ textAlign: "center", whiteSpace: "pre", fontFamily: face(display), fontWeight: weight, fontSize: size, letterSpacing: `${track}em`, lineHeight: lead, color: s.paint.ink }}>
-              {lines.map((t, i) => <div key={i} style={{ position: "relative" }}>{t}{i === lines.length - 1 ? <span style={{ position: "absolute", left: 0, right: 0, bottom: -size * 0.06, height: size * 0.1, background: s.paint.mate, transform: `scaleX(${run(f, stop + 2, stop + 12)})`, transformOrigin: "0 50%" }} /> : null}</div>)}
+              {lines.map((t, i) => <div key={i} style={{ position: "relative" }}>{t}{i === lines.length - 1 ? <span style={{ position: "absolute", left: 0, right: 0, bottom: -size * 0.06, height: size * 0.1, background: s.paint.mate, transform: `scaleX(${run(t0, stop + 2, stop + 12)})`, transformOrigin: "0 50%" }} /> : null}</div>)}
             </div>
           </div>
         </AbsoluteFill>
@@ -478,7 +576,7 @@ const Stage: React.FC<{ c: Ctx; s: Shot }> = ({ c, s }) => {
       <AbsoluteFill>
         <Ground c={c} paint={paint} f={f} at={{ x: 0.5, y: 0.5 }} under />
         <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", transform: `scale(${1 + slow * 0.06})` }}>
-          <Words c={c} lines={s.lines} how={s.how} f={f + (s.big ? 1 : 0)} w={W * (s.big ? 0.92 : 0.84)} h={H * (tall ? 0.5 : 0.74)} most={W * (s.big ? (tall ? 0.3 : 0.17) : tall ? 0.16 : 0.09)} paint={paint} pace={s.big ? film.beat * 2 : undefined} />
+          <Words c={c} lines={s.lines} how={s.how} f={f + (s.from === 0 ? 40 : s.big ? 1 : 0) /* the cover in a feed has its words */} w={W * (s.big ? 0.92 : 0.84)} h={H * (tall ? 0.5 : 0.74)} most={W * (s.big ? (tall ? 0.3 : 0.17) : tall ? 0.16 : 0.09)} paint={paint} pace={s.big ? film.beat * 2 : undefined} />
         </AbsoluteFill>
       </AbsoluteFill>
     );
@@ -509,12 +607,13 @@ const End: React.FC<{ c: Ctx; s: Shot; f: number }> = ({ c, s, f }) => {
   const big = s.ending === "icon" && p.logo, rows = s.ending === "name", phone = s.ending === "phone" ? s.pics?.[0] : undefined;
   const beside = wide && !!(big || phone), above = !wide && !!(big || phone);  // the words make room for what is large
   const room = (W * (beside ? 0.375 : 0.78)) / unit - 3;  // the button stays on one line
+  const mark = above ? (tall ? 3.6 : 2.6) : 5.4;  // the icon over the name; a square has the least height for it
   const align = beside ? "left" as const : "center" as const;
   const words = (
     <div style={{ display: "grid", justifyItems: beside ? "start" : "center", textAlign: align, gap: unit * 0.55, ...(rows ? { background: paint.bg, padding: `${unit * 1.3}px ${unit * 1.8}px` } : {}) }}>
-      {p.logo && !big ? <div style={{ width: unit * (above ? 3.6 : 5.4), height: unit * (above ? 3.6 : 5.4), borderRadius: unit * (above ? 0.8 : 1.22), overflow: "hidden", transform: `scale(${lerp(0.1, 1, icon)}) rotate(${(1 - icon) * -50}deg)`, boxShadow: `0 ${unit * 0.5}px ${unit * 1.5}px rgba(0,0,0,0.35)` }}><Img src={staticFile(p.logo)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></div> : null}
-      <Words asIs c={own} lines={s.lines} how={s.how === "tabs" || s.how === "mark" ? "wave" : s.how} f={f + 4} w={W * (beside ? 0.375 : wide ? 0.5 : 0.78)} h={unit * 5} most={unit * 4.4} paint={paint} align={align} />
-      {p.app.tagline ? <div style={{ fontFamily: face(film.type.body), fontWeight: 600, fontSize: unit * 1.02, color: paint.ink, opacity: run(f, b, b + 9), transform: `translateY(${(1 - run(f, b, b + 12)) * unit}px)`, maxWidth: W * (beside ? 0.375 : wide ? 0.44 : 0.74), lineHeight: 1.25, textWrap: "balance", wordBreak: "auto-phrase" as "normal" }} lang={film.lang}>{p.app.tagline}</div> : null}
+      {p.logo && !big ? <div style={{ width: unit * mark, height: unit * mark, borderRadius: unit * mark * 0.226, overflow: "hidden", transform: `scale(${lerp(0.1, 1, icon)}) rotate(${(1 - icon) * -50}deg)`, boxShadow: `0 ${unit * 0.5}px ${unit * 1.5}px rgba(0,0,0,0.35)` }}><Img src={staticFile(p.logo)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></div> : null}
+      <Words asIs c={own} lines={s.lines} how={s.how === "tabs" || s.how === "mark" ? "wave" : s.how} f={f + 4} w={W * (beside ? 0.375 : wide ? 0.5 : 0.78)} h={unit * 5} most={unit * (above && !tall ? 2.8 : 4.4)} paint={paint} align={align} />
+      {p.app.tagline ? <div style={{ fontFamily: face(film.type.body), fontWeight: 600, fontSize: unit * (above && widthOf(p.app.tagline, 1, film.type.body, 600, 0) > 27 ? 0.82 : 1.02), color: paint.ink, opacity: run(f, b, b + 9), transform: `translateY(${(1 - run(f, b, b + 12)) * unit}px)`, maxWidth: W * (beside ? 0.375 : wide ? 0.44 : 0.74), lineHeight: 1.25, textWrap: "balance", wordBreak: "auto-phrase" as "normal" }} lang={film.lang}>{p.app.tagline}</div> : null}
       <div style={{ marginTop: unit * 0.35, padding: `${unit * 0.55}px ${unit * 1.5}px`, borderRadius: 999, background: paint.ink, color: paint.bg, fontFamily: face(film.type.body), fontWeight: 800, fontSize: unit * Math.min(1.05, room / Math.max(1, widthOf(p.app.cta, 1, film.type.body, 800, 0))), whiteSpace: "nowrap", transform: `scale(${cta * press})` }}>{p.app.cta}</div>
       {stores ? <div style={{ fontFamily: face(film.type.body), fontWeight: 600, fontSize: unit * 0.68, color: paint.ink, opacity: run(f, b * 2.5, b * 2.5 + 10) }}>{stores}</div> : null}
     </div>
@@ -522,7 +621,7 @@ const End: React.FC<{ c: Ctx; s: Shot; f: number }> = ({ c, s, f }) => {
   const rise = run(f, 2, 20), size = wide ? H * 0.98 : W * 0.94, step = H / 9;
   return (
     <AbsoluteFill>
-      <Ground c={c} paint={paint} f={f} at={{ x: beside ? 0.74 : 0.5, y: above ? 0.72 : 0.42 }} under={!big && !phone} />
+      <Ground c={c} paint={paint} f={f} at={{ x: beside ? 0.74 : 0.5, y: above ? (tall ? 0.9 : 1.02) : 0.42 }} under={!big && !phone} />
       {big || phone || rows ? null : (s.pics || []).map((pic, i) => {
         const a = (pic.crop.w * pic.w) / (pic.crop.h * pic.h), w = Math.min(W * (tall ? 0.52 : wide ? 0.25 : 0.38), H * (tall ? 0.2 : 0.32) * a);
         const t = run(f, 3 + i * 3, 21 + i * 3), [sx, sy, turn] = seats[i % 4], out = sx < 0.5 ? -1 : 1;
@@ -535,7 +634,7 @@ const End: React.FC<{ c: Ctx; s: Shot; f: number }> = ({ c, s, f }) => {
         transform: `translate(${beside ? (1 - rise) * W * 0.5 : 0}px, ${beside ? 0 : (1 - rise) * H * 0.5}px) rotate(${lerp(16, -5, rise) + slow * 3}deg) scale(${1 + 0.02 * Math.max(0, 1 - Math.abs(f - b * 3.5) / 6)})` }}><Img src={staticFile(p.logo as string)} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /></div> : null}
       {phone ? (() => {
         const lying = phone.crop.w * phone.w > phone.crop.h * phone.h, w = wide ? (lying ? W * 0.5 : W * 0.27) : lying ? W * 0.9 : W * (tall ? 0.66 : 0.46);
-        return <div style={{ position: "absolute", left: beside ? W * 0.74 - w / 2 : (W - w) / 2, top: beside ? (lying ? H * 0.26 : H * 0.12) : H * (lying ? 0.62 : tall ? 0.545 : 0.58), transform: `translateY(${(1 - rise) * H * 0.6 - slow * 14 * u}px) rotate(${lerp(9, beside ? 5 : -3, rise)}deg)` }}><Phone c={c} pic={phone} w={w} ink={lumin(paint.bg) < 0.05 ? "#3a3844" : "#16131c"} /></div>;
+        return <div style={{ position: "absolute", left: beside ? W * 0.74 - w / 2 : (W - w) / 2, top: beside ? (lying ? H * 0.26 : H * 0.12) : H * (lying ? 0.62 : tall ? 0.57 : 0.6), transform: `translateY(${(1 - rise) * H * 0.6 - slow * 14 * u}px) rotate(${lerp(9, beside ? 5 : -3, rise)}deg)` }}><Phone c={c} pic={phone} w={w} ink={lumin(paint.bg) < 0.05 ? "#3a3844" : "#16131c"} /></div>;
       })() : null}
       <AbsoluteFill style={beside ? { left: W * 0.07, width: W * 0.4, justifyContent: "center" } : above ? { alignItems: "center", justifyContent: "center", height: H * (tall ? 0.42 : 0.5), top: H * (tall ? 0.095 : 0.01) } : { alignItems: "center", justifyContent: "center" }}>{words}</AbsoluteFill>
     </AbsoluteFill>
@@ -590,7 +689,7 @@ const Held: React.FC<{ c: Ctx; s: Shot; next?: Shot }> = ({ c, s, next }) => {
   const f = useCurrentFrame();
   const going = goingOut(next?.cut, f - s.dur, c);
   const barsIn = s.cut.how === "bars" && s.cut.frames && f < s.cut.frames * 0.3 ? { opacity: 0 } : {};
-  return <AbsoluteFill style={{ ...comingIn(s.cut, f, c), ...going, ...barsIn, overflow: "hidden", willChange: "transform" }}><Stage c={c} s={s} /></AbsoluteFill>;
+  return <AbsoluteFill style={{ ...comingIn(s.cut, f, c), ...going, ...barsIn, overflow: "hidden", willChange: "transform" }}><Stage c={c} s={s} />{s.sub?.length && s.stage !== "end" ? <Subs c={c} s={s} /> : null}</AbsoluteFill>;
 };
 
 export const Film: React.FC<{ p: ProductProps; film: FilmProps }> = ({ p, film }) => {

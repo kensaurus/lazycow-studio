@@ -185,6 +185,24 @@
           "voiceDefault": "sarah", "maxChars": 5000,
           "path": "/audio/speech", "accept": "audio/mpeg",
           "input": {"model": "{model}", "input": "{text}", "voice": "{voice}", "response_format": "mp3"}
+        },
+        "google/gemini-3.8-flash-tts": {
+          "capability": "voice", "protocol": "sync_http", "label": "Google Gemini 3.8 Flash TTS (through OpenRouter)", "licence": "commercial",
+          "note": "Billed by sound, $9 per M audio tokens at 25 tokens a second; the price here is that for 1,000 slowly read Japanese letters, so an English line costs about half of it. The voices are Google's own list; whether each is a woman's or a man's is from its documentation (ai.google.dev/gemini-api/docs/speech-generation).",
+          "price": {"usd": 0.05, "unit": "1000 characters", "source": "openrouter.ai/google/gemini-3.8-flash-tts ($0.50 per M text tokens in, $9 per M audio tokens out)", "asOf": "2026-12-22"},
+          "voiceDefault": "Kore", "maxChars": 5000, "langs": ["ja", "en"],
+          "speakers": {"Kore": "Female", "Charon": "Male", "Aoede": "Female", "Puck": "Male", "Sulafat": "Female", "Algieba": "Male", "Zephyr": "Female", "Fenrir": "Male", "Leda": "Female", "Orus": "Male", "Callirrhoe": "Female", "Autonoe": "Female", "Enceladus": "Male", "Iapetus": "Male", "Umbriel": "Male", "Despina": "Female", "Erinome": "Female", "Algenib": "Male", "Rasalgethi": "Male", "Laomedeia": "Female", "Achernar": "Female", "Alnilam": "Male", "Schedar": "Male", "Gacrux": "Female", "Pulcherrima": "Female", "Achird": "Male", "Zubenelgenubi": "Male", "Vindemiatrix": "Female", "Sadachbia": "Male", "Sadaltager": "Male"},
+          "path": "/audio/speech", "accept": "audio/wav",
+          "input": {"model": "{model}", "input": "{text}", "voice": "{voice}", "response_format": "wav",
+                    "instructions": "Read this as a warm, natural narrator in a short video. Friendly, clear, with real feeling. Not like an advert."}
+        },
+        "elevenlabs/eleven-v4": {
+          "capability": "voice", "protocol": "sync_http", "label": "ElevenLabs v4 (through OpenRouter)", "licence": "commercial",
+          "price": {"usd": 0.08, "unit": "1000 characters", "source": "openrouter.ai/elevenlabs/eleven-v4 ($80 per M characters)", "asOf": "2026-12-22"},
+          "voiceDefault": "sarah", "maxChars": 5000, "langs": ["ja", "en"],
+          "speakers": {"george": "Male", "sarah": "Female", "adam": "Male", "alice": "Female", "bella": "Female", "bill": "Male", "brian": "Male", "callum": "Male", "charlie": "Male", "chris": "Male", "daniel": "Male", "eric": "Male", "harry": "Male", "jessica": "Female", "laura": "Female", "liam": "Male", "lily": "Female", "matilda": "Female", "river": "", "roger": "Male", "will": "Male"},
+          "path": "/audio/speech", "accept": "audio/mpeg",
+          "input": {"model": "{model}", "input": "{text}", "voice": "{voice}", "response_format": "mp3"}
         }
       }
     },

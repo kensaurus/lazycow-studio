@@ -117,7 +117,7 @@ The server finds the studio by itself: `STUDIO_PORT` and `STUDIO_API_TOKEN` when
 
 Your agent sees 13 everyday tools, plus `find_tools`, `use_read_tool` and `use_write_tool`, which reach the others when it needs them. Set `LAZYCOW_MCP_TOOLS=all` to list every tool at once.
 
-The 76 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
+The 77 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
 
 | Area | Tools |
 |:--|:--|
@@ -125,7 +125,7 @@ The 76 tools ("reads" change nothing; "spends" means paid AI, priced first and k
 | Reels | `list_reels`, `reel_details`, `list_themes` (reads, with the genre presets), `pick_diverse_reels`, `reel_storyboard` (each line beside the picture it is read over, and other pictures for a shot) (reads); `swap_shot` (puts one of those in), `render_reel` (a reel planned with `render: false`); `add_theme_preset` (a genre such as a common myth, which one? or just the sound, as a theme); `make_reels`, `make_reel`, `remix_reel` (render in the background) |
 | Trip films | `trip_films` (reads: the films planned and built, and what the footage can become), `make_trip_films` (plans or builds long videos in the background; music spends) |
 | Photo posts | `make_photo_posts` (carousels, or 9:16 Story formats such as a poll or a quiz frame that leave room for a sticker added by hand; posts nothing) |
-| App videos | `make_product_video` (an app's intro video for Google Play, YouTube, social or an App Store preview, from its store page or website, screenshots and recordings, or a release kit; `film` changes the look, music, voice and length; no AI, posts nothing), `app_video_extras` (earlier videos, and your own recording of a line), `natural_voice` (reads; downloads a natural read-aloud voice that runs on your computer), `send_video_to_mushi` (puts a finished one in the app's Mushi project, once a person has connected it) |
+| App videos | `make_product_video` (an app's intro video for Google Play, YouTube, social or an App Store preview, from its store page or website, screenshots and recordings, or a release kit; `film` changes the look, music, voice and length; no AI, posts nothing), `app_stories` (explanation films told scene by scene: press this, and that appears), `app_video_extras` (earlier videos, and your own recording of a line), `natural_voice` (reads; downloads natural read-aloud voices that run on your computer), `send_video_to_mushi` (puts a finished one in the app's Mushi project, once a person has connected it) |
 | Footage | `add_footage_folder` (a folder with your photos and videos; they stay where they are), `footage_map` (what was filmed, grouped, and what to film next), `closer_look` (reads; turns the opt-in look on your own vision model on or off), `closer_look_run` (starts it), `moments` (how much footage is read into moments), `index_moments` (reads the rest: each video split into the stretches that show one thing) |
 | Render engine | `render_engine` (reads; chooses Remotion, HyperFrames with your own HTML design, or both to compare) |
 | Jobs | `job_status`, `cancel_job` |

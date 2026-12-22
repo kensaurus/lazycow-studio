@@ -572,3 +572,34 @@ def test_a_redirect_to_this_computer_is_refused():
     with pytest.raises(product.KitError) as e:
         product._Hop().redirect_request(req, None, 302, "Found", {}, "https://127.0.0.1/admin")
     assert e.value.code == "bad_url"
+
+
+def _with_story(tmp_path, home):
+    d = _kit_folder(tmp_path)
+    quiet = lambda *a, **k: None  # noqa: E731
+    name = product.fetch({"kitPath": str(d)}, say=quiet)["name"]
+    product.edit_kit({"name": name, "stories": [{"id": "find", "kind": "feature", "title": "Find it", "scenes": [{"pic": "search", "words": "Find it"}]}]})
+    return d, name, quiet
+
+
+def test_a_kit_read_again_keeps_the_stories_and_the_pictures_they_show(tmp_path, home):
+    d, name, quiet = _with_story(tmp_path, home)
+    m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+    m["screens"] = [s for s in m["screens"] if s["id"] != "search"]
+    (d / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    view = product.fetch({"kitPath": str(d), "name": name}, say=quiet)
+    assert [s["id"] for s in view["stories"]] == ["find"] and view["fits"]["social-9x16--find"]["ok"]
+    kept = next(s for s in view["screens"] if s["id"] == "search")
+    assert kept["storyOnly"] is True and (home / name / "files" / kept["after"]["file"]).is_file()
+
+
+def test_a_deleted_storys_video_is_never_shown_as_another_storys(tmp_path, home):
+    _, name, _ = _with_story(tmp_path, home)
+    renders = home / name / "renders"
+    renders.mkdir(exist_ok=True)
+    (renders / "social-9x16--find.mp4").write_bytes(b"x")
+    (renders / "social-9x16--find.json").write_text(json.dumps({"preset": "social-9x16--find", "made": "2026-12-22T10:00:00", "ok": True}), encoding="utf-8")
+    with pytest.raises(product.KitError, match="shown in the video Find it, scene 1"):
+        product.edit_kit({"name": name, "remove": ["search"]})
+    view = product.edit_kit({"name": name, "stories": []})
+    assert view["renders"] == {} and [v["preset"] for v in view["versions"]] == ["social-9x16--find"]

@@ -119,11 +119,20 @@ def made_voice(script: dict) -> str:
     from studio import voice as V
 
     who = V.pick(lang_of(script), settings(script)["voice"]["id"])
-    return natural_voice.LABEL if who and who.get("natural") else ""
+    return who.get("label") or natural_voice.LABEL if who and who.get("natural") else ""
 
 
 def voice(script: dict, scenes: list[dict], folder: Path) -> tuple[list[dict], list[str]]:
     """[{"file", "at", "sec"}] for every scene whose words fit, and what went wrong in plain words."""
+    from studio import voice_models
+
+    try:
+        return _voice(script, scenes, folder)
+    finally:
+        voice_models.quiet()  # its engine holds gigabytes the renderer needs
+
+
+def _voice(script: dict, scenes: list[dict], folder: Path) -> tuple[list[dict], list[str]]:
     from studio import voice as V
 
     want, lang = settings(script)["voice"], lang_of(script)
@@ -133,7 +142,8 @@ def voice(script: dict, scenes: list[dict], folder: Path) -> tuple[list[dict], l
     if not who:
         return [], [f"This computer has no {'Japanese' if lang == 'ja' else 'English'} voice, so the explainer has none. Add one in the computer's speech settings."]
     keep, notes, out = folder / "voice", [], []
-    said, gone = V.speak([words(s) for s in scenes], who, want["speed"], keep)
+    why: list[str] = []
+    said, gone = V.speak([words(s) for s in scenes], who, want["speed"], keep, None, why)
     for i, (s, t) in enumerate(zip(scenes, _starts(scenes)), 1):
         text = words(s)
         if text not in said:
@@ -149,5 +159,5 @@ def voice(script: dict, scenes: list[dict], folder: Path) -> tuple[list[dict], l
         shutil.copy2(got["file"], dest)
         out.append({"file": str(dest), "at": round(t + LEAD, 3), "sec": got["seconds"]})
     if gone:
-        notes.append(f"{len(gone)} scene(s) could not be read aloud and stay silent.")
+        notes.append(" ".join([f"{len(gone)} scene(s) could not be read aloud and stay silent.", *why]))
     return out, notes

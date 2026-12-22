@@ -32,6 +32,11 @@ def mushi():
                 seen["asked"] = json.loads(raw)
                 have = seen["asked"]["file"]["sha256"] in seen["files"].values()  # Mushi keeps one copy of a file
                 out = {"ok": True, "data": {"video": {"id": "v1"}, "upload": None if have else {"url": f"http://127.0.0.1:{self.server.server_port}/store/v1", "method": "PUT", "headers": {}}}}
+            elif self.path.endswith("/videos/voices"):
+                seen["voices"] = json.loads(raw)
+                out = {"ok": True, "data": {"voices": {"ref": seen["voices"]["ref"], "count": len(seen["voices"]["options"])}}}
+            elif self.path.endswith("/voices/picks"):
+                out = {"ok": True, "data": {"picks": seen.get("picks", [])}}
             else:
                 out = {"ok": True, "data": {"video": {"id": "v1"}, "videos": []}}
             self.send_response(status)
@@ -243,3 +248,102 @@ def test_a_key_that_cannot_be_read_asks_for_a_new_code(app, mushi, monkeypatch):
 
 def test_each_studio_project_has_its_own_entry_in_the_key_store(tmp_path):
     assert ml._entry(PROJECT, tmp_path / "a") != ml._entry(PROJECT, tmp_path / "b")
+
+
+VOICES = [{"id": "a:1", "name": "Aoi", "lang": "ja", "natural": "1", "engine": "aivis"}, {"id": "b:2", "name": "Ken", "lang": "ja", "natural": "1", "engine": "irodori"},
+          {"id": "paid:x:y:z", "name": "Kore", "lang": "ja", "natural": "1", "engine": "paid:x:y", "paid": True}]
+
+
+@pytest.fixture
+def voices(app, mushi, monkeypatch, tmp_path):
+    """A connected app whose film has two lines, and three voices; what is read aloud is a stand-in."""
+    said = tmp_path / "said.wav"
+    said.write_bytes(b"wav")
+    ml.connect({"name": "demo", "code": code(mushi["api"])})
+    monkeypatch.setattr(ml, "plan", lambda kit, pid: {"film": {"lang": "ja"}})
+    monkeypatch.setattr(ml, "said_lines", lambda pl: ["短い。", "これは少し長い行です。"])
+    monkeypatch.setattr(ml.voice, "voices", lambda lang="", paid=False: [v for v in VOICES if paid or not v.get("paid")])
+    monkeypatch.setattr(ml.voice, "speak", lambda lines, who, speed, folder, say=None, why=None, buy=True: ({lines[0]: {"file": str(said), "seconds": 2.0}}, []))
+    monkeypatch.setattr(ml.paid_voice, "voices", lambda lang: [VOICES[2]])
+    monkeypatch.setattr(ml.paid_voice, "services", lambda lang: [])
+
+    def mp3(cmd, **_):
+        ml.Path(cmd[-1]).write_bytes(b"ID3 sound")
+        return type("R", (), {"returncode": 0})()
+
+    monkeypatch.setattr(ml, "ffmpeg_bin", lambda: "ffmpeg")
+    monkeypatch.setattr(ml.subprocess, "run", mp3)
+    return mushi["seen"]
+
+
+def test_the_voices_that_are_here_go_to_mushi_and_none_that_costs(voices):
+    ml.edit_kit({"name": "demo", "film": {"voice": {"kind": "computer"}}})
+    assert ml.run({"name": "demo", "do": "voices", "preset": "social-9x16"})["voices"] == 2
+    sent = voices["voices"]
+    assert sent["ref"] == "demo/social-9x16" and sent["line"] == "これは少し長い行です。" and sent["lang"] == "ja"
+    assert [o["id"] for o in sent["options"]] == ["a:1", "b:2"] and sent["current"] == "a:1"
+    assert base64.b64decode(sent["options"][0]["audio"]) == b"ID3 sound"
+
+
+def test_a_voice_picked_in_mushi_is_used_once_and_a_later_choice_here_stays(voices):
+    ml.run({"name": "demo", "do": "voices", "preset": "social-9x16"})
+    now = lambda: (((ml.load_kit("demo").get("film") or {}).get("sound") or {}).get("voice") or {}).get("id")  # noqa: E731
+    voices["picks"] = [{"ref": "demo/social-9x16", "pick": None, "pickedAt": None}, {"ref": "other/social-9x16", "pick": "a:1", "pickedAt": "2026-12-22T11:00:00Z"}]
+    assert ml.run({"name": "demo", "do": "picks"}) == {"picked": None}, "nothing picked, or for another app"
+    voices["picks"] = [{"ref": "demo/social-9x16", "pick": "b:2", "pickedAt": "2026-12-22T10:00:00Z"}]
+    ml.before_build("demo")
+    assert now() == "b:2"
+    ml.edit_kit({"name": "demo", "film": {"voice": {"kind": "computer", "id": "a:1"}}})
+    assert ml.run({"name": "demo", "do": "picks"}) == {"picked": None} and now() == "a:1"
+    voices["picks"][0].update(pick="gone:9", pickedAt="2026-12-22T12:00:00Z")
+    assert ml.run({"name": "demo", "do": "picks"}) == {"picked": None} and now() == "a:1", "a voice that is no longer here changes nothing"
+
+
+def _voice():
+    return ml.film_settings(ml.load_kit("demo"))["sound"]["voice"]
+
+
+def test_a_newer_choice_here_and_the_persons_own_recording_win(voices):
+    ml.run({"name": "demo", "do": "voices", "preset": "social-9x16"})
+    voices["picks"] = [{"ref": "demo/social-9x16", "pick": "b:2", "pickedAt": "2020-01-01T10:00:00Z"}]
+    ml.edit_kit({"name": "demo", "film": {"voice": {"kind": "computer", "id": "a:1"}}})  # later than that pick, which was not read yet
+    ml.before_build("demo")
+    assert _voice()["id"] == "a:1"
+    ml.edit_kit({"name": "demo", "film": {"voice": {"kind": "own"}}})
+    voices["picks"][0].update(pickedAt="2099-01-01T10:00:00Z")
+    ml.before_build("demo")
+    assert _voice()["kind"] == "own"
+    ml.edit_kit({"name": "demo", "film": {"voice": {"kind": "computer"}}})
+    ml.before_build("demo")
+    assert _voice()["id"] == "b:2", "picked after the choice here"
+
+
+def test_mushi_cannot_name_a_voice_that_was_not_sent(voices):
+    ml.edit_kit({"name": "demo", "film": {"voice": {"kind": "computer", "id": "a:1"}}})
+    ml.run({"name": "demo", "do": "voices", "preset": "social-9x16"})
+    voices["picks"] = [{"ref": "demo/social-9x16", "pick": VOICES[2]["id"], "pickedAt": "2099-01-01T10:00:00Z"}]
+    ml.before_build("demo")
+    assert VOICES[2]["paid"] and _voice()["id"] == "a:1"
+
+
+def test_a_new_code_for_the_same_project_keeps_the_pick(voices, mushi):
+    ml.run({"name": "demo", "do": "voices", "preset": "social-9x16"})
+    ml.connect({"name": "demo", "code": code(mushi["api"])})
+    voices["picks"] = [{"ref": "demo/social-9x16", "pick": "b:2", "pickedAt": "2099-01-01T10:00:00Z"}]
+    assert ml.run({"name": "demo", "do": "picks"})["picked"]["id"] == "b:2"
+
+
+def test_an_older_mushi_without_voices_never_stops_a_video(voices):
+    ml.run({"name": "demo", "do": "voices", "preset": "social-9x16"})
+    voices["status"] = 404
+    ml.before_build("demo")
+    assert ml.after_build("demo", "social-9x16")[0].startswith("Not sent to Mushi")
+
+
+def test_the_voice_for_new_videos_is_only_taken_when_a_voice_is_switched_on(app, monkeypatch):
+    monkeypatch.setattr(ml.voice, "liked", lambda: {"en": "paid:x:y:z", "ja": "paid:x:y:z"})
+    ml.edit_kit({"name": "demo", "film": {"voice": {"kind": "computer"}}})
+    assert _voice()["id"] == "paid:x:y:z", "a new video: the person asked for this start"
+    ml.edit_kit({"name": "demo", "film": {"voice": {"id": ""}}})
+    ml.edit_kit({"name": "demo", "film": {"voice": {"kind": "computer", "speed": 1.1}}})
+    assert _voice()["id"] == "", "a video that has a voice already does not begin to cost"

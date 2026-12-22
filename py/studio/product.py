@@ -44,7 +44,7 @@ import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
-from studio import applink, film, natural_voice, pictures, voice
+from studio import applink, film, film_story, natural_voice, paid_voice, pictures, reading, voice, voice_models
 from studio import product_encoding as pe
 from studio.config import DATA, ROOT, ffmpeg_bin, ffprobe_bin
 
@@ -55,7 +55,7 @@ MAJOR = 1
 
 NAME_RX = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ID_RX = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
-VIDEO_RX = re.compile(r"^pv-([a-z0-9]+(?:-[a-z0-9]+)*)--([a-z0-9]+(?:-[a-z0-9]+)*)$")
+VIDEO_RX = re.compile(r"^pv-([a-z0-9]+(?:-[a-z0-9]+)*)--([a-z0-9]+(?:-[a-z0-9]+)*(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?)$")
 COLOR_RX = re.compile(r"^#[0-9a-fA-F]{6}$")
 FAMILY_RX = re.compile(r"^[A-Za-z0-9 ]{1,60}$")
 SHA_RX = re.compile(r"^[0-9a-f]{64}$")
@@ -118,7 +118,7 @@ class KitError(ValueError):
 
 def parse_video_id(vid: str) -> tuple[str, str] | None:
     m = VIDEO_RX.match(str(vid or ""))
-    if not m or m.group(2) not in PRESETS:
+    if not m or pe.base(m.group(2)) not in PRESETS:
         return None
     return m.group(1), m.group(2)
 
@@ -373,7 +373,7 @@ def infer_device(w: int, h: int) -> str:
 # ---------- spec checks (shared/product-presets.json) ----------
 
 def preset(pid) -> dict:
-    p = PRESETS.get(str(pid or ""))
+    p = PRESETS.get(pe.base(pid))
     if not p:
         raise KitError(f"preset: one of {', '.join(PRESETS)}.", "bad_input")
     return p
@@ -803,6 +803,7 @@ def _fetch(req: dict, source: _Source, manifest: dict, shown: str, say) -> dict:
     old = home / "files"
     if any(s["art"] for s in kit["screens"]):
         _keep_own(home, files, kit, store_id)
+    stories = _keep_stories(home, files, kit, store_id)
     shutil.rmtree(old, ignore_errors=True)
     files.rename(old)
     _shelve(home)  # made from the kit this one replaces: never shown as current
@@ -811,6 +812,8 @@ def _fetch(req: dict, source: _Source, manifest: dict, shown: str, say) -> dict:
     if (kept := _had(home).get("film")) and "film" not in kit:  # the person's sound and look stay when the pictures are new
         kit["film"] = {k: v for k, v in kept.items() if k != "direction"}
     kit["source"] = {"from": shown, "fetched": datetime.now().isoformat(timespec="seconds"), "bytes": total, **({"app": store_id} if store_id else {})}
+    if stories:
+        kit["stories"] = stories
     _keep_mushi(kit, _had(home))
     (home / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2), encoding="utf-8")
     say(f"PROGRESS {steps}/{steps} kit ready", flush=True)
@@ -891,6 +894,7 @@ def add_files(req: dict, say=print) -> dict:
     files = HOME / name / "files"
     files.mkdir(parents=True, exist_ok=True)
     taken = {x["id"] for x in kit["screens"] + kit["recordings"]}
+    had, aside = set(taken), bool(req.get("storyOnly"))
     for i, p in enumerate(paths):
         shown = _text(labels[i] if i < len(labels) and labels[i] else p.name, 80)
         if not p.is_file():
@@ -926,6 +930,12 @@ def add_files(req: dict, say=print) -> dict:
             kit["screens"].append({"id": ident, "surface": "", "viewport": _own_viewport(w, h), "before": None, "art": False, "caption": "", "focus": {"x": 0.5, "y": 0.35},
                                    "after": {"file": f"s-{ident}-after.png", "thumb": f"s-{ident}-after.thumb.jpg", "width": w, "height": h}})
     kit.setdefault("source", {"from": "", "fetched": datetime.now().isoformat(timespec="seconds"), "bytes": 0})
+    if aside and had:  # for a story only: the videos there are do not change
+        for x in kit["screens"] + kit["recordings"]:
+            if x["id"] not in had:
+                x["storyOnly"] = True
+        _write_kit(kit)
+        return kit_view(name)
     return _save_kit(kit)
 
 
@@ -992,6 +1002,31 @@ def _keep_own(home: Path, files: Path, kit: dict, store_id: str = "") -> None:
             kit[key].append(x)
 
 
+def _keep_stories(home: Path, files: Path, kit: dict, store_id: str = "") -> list[dict]:
+    """The films told scene by scene stay when the kit is read again, each with every picture it shows: one the new kit
+    does not have is carried over, for the stories only. Another app under this name starts without."""
+    had = _had(home)
+    a, b = str((had.get("source") or {}).get("app") or ""), store_id
+    hosts = [str((k.get("app") or {}).get("host") or "").casefold() for k in (had, kit)]
+    if not had.get("stories") or (a and b and a != b and a.split(":")[0] == b.split(":")[0]) or (all(hosts) and hosts[0] != hosts[1]):
+        return []
+    shown = {x for s in had["stories"] for c in s["scenes"] for x in (c.get("pic"), c.get("to")) if x}
+    here = {x["id"] for x in kit["screens"] + kit["recordings"]}
+    for key, sides in (("screens", ("before", "after")), ("recordings", ("file",))):
+        for x in had.get(key) or []:
+            names = [n for side in sides for n in ((x.get(side) or {}).get("file"), (x.get(side) or {}).get("thumb")) if n]
+            if x["id"] not in shown or x["id"] in here or not all((home / "files" / n).is_file() for n in names):
+                continue
+            for n in names:
+                shutil.copy2(home / "files" / n, files / n)
+            kit[key].append({**x, "storyOnly": True})
+    kept = [s for s in had["stories"] if not film_story.check(kit, [s])[1]]
+    for s in had["stories"]:
+        if s not in kept:
+            print(f"WARN the video {s.get('title') or s['id']} was left out: a picture it shows is gone", flush=True)
+    return kept
+
+
 def _file_hash(path: Path) -> str:
     try:
         return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
@@ -1000,7 +1035,7 @@ def _file_hash(path: Path) -> str:
 
 
 VERSIONS_KEPT = 5  # earlier videos of one format; older ones are removed, the newest first to stay
-_VERSION = re.compile(r"[a-z0-9-]{1,30}~\d{14}")
+_VERSION = re.compile(r"[a-z0-9-]{1,64}~\d{14}")
 
 
 def versions(name: str) -> list[dict]:
@@ -1020,7 +1055,7 @@ def _shelve(home: Path, only: str = "") -> None:
     shelf = home / "versions"
     for res in sorted((home / "renders").glob("*.json")):
         pid, mp4 = res.stem, res.with_suffix(".mp4")
-        if pid not in PRESETS or (only and pid != only) or not mp4.is_file():
+        if pe.base(pid) not in PRESETS or (only and pid != only) or not mp4.is_file():
             continue
         try:
             r = json.loads(res.read_text(encoding="utf-8"))
@@ -1061,6 +1096,10 @@ def _save_kit(kit: dict) -> dict:
     shutil.rmtree(home / "renders", ignore_errors=True)
     (home / "kit.json").write_text(json.dumps(kit, ensure_ascii=False, indent=2), encoding="utf-8")
     return kit_view(kit["name"])
+
+
+def _lang(kit: dict) -> str:
+    return ((kit.get("film") or {}).get("direction") or {}).get("lang") or film.language(kit, [])
 
 
 def _edit_film(kit: dict, want) -> None:
@@ -1107,6 +1146,12 @@ def _edit_film(kit: dict, want) -> None:
             sound["voice"]["kind"] = one_of("voice.kind", v["kind"], ("off", "computer", "own"))
         if "id" in v:
             sound["voice"]["id"] = str(v["id"] or "")[:300]
+        if sound["voice"]["kind"] == "computer" and had["sound"]["voice"]["kind"] != "computer" and not sound["voice"]["id"]:
+            sound["voice"]["id"] = voice.liked().get(_lang(kit), "")  # the project's own voice, also one that costs: only here, where a voice is switched on
+        elif (sound["voice"]["kind"], sound["voice"]["id"]) != (had["sound"]["voice"]["kind"], had["sound"]["voice"]["id"]):
+            f["voiceAt"] = datetime.now(timezone.utc).isoformat(timespec="seconds")  # a voice picked in Mushi before this does not take its place
+        if "say" in v:  # how this app's names are said: {word: reading}
+            sound["voice"]["say"] = reading.own(v["say"])
         for k, lo, hi in (("speed", 0.6, 1.6), ("volume", 0.2, 1.5)):
             if k in v:
                 sound["voice"][k] = number(f"voice.{k}", v[k], lo, hi)
@@ -1146,6 +1191,7 @@ def plan_view(req: dict) -> dict:
     if pl.get("film"):
         lines = said_lines(pl)
         got = voice.own(HOME / kit["name"] / "voice", lines)
+        pl["names"] = reading.names(lines, pl["film"]["lang"], film_settings(kit)["sound"]["voice"]["say"])
         pl["voiceLines"] = [{"id": voice.key(x), "line": x, "recorded": x in got, "seconds": got[x]["seconds"] if x in got else None} for x in lines]
     return pl
 
@@ -1168,7 +1214,8 @@ def edit_kit(req: dict) -> dict:
     if req.get("film") is not None:
         _edit_film(kit, req["film"])
     known = {x["id"] for x in kit["screens"] + kit["recordings"]}
-    unknown = sorted((set(captions) | remove) - known)
+    aside = req.get("storyOnly") if isinstance(req.get("storyOnly"), dict) else {}
+    unknown = sorted((set(captions) | remove | set(aside)) - known)
     if unknown:
         raise KitError(f"Not in this kit: {', '.join(unknown[:5])}.", "bad_input")
     if known and not known - remove:
@@ -1176,6 +1223,8 @@ def edit_kit(req: dict) -> dict:
     for x in kit["screens"] + kit["recordings"]:
         if x["id"] in captions:
             x["caption"] = _text(captions[x["id"]], CAPTION_MAX)
+        if x["id"] in aside:  # seen in a story only, not in the short intro
+            x["storyOnly"] = bool(aside[x["id"]])
     gone = [_file_hash(HOME / kit["name"] / "files" / x["after"]["file"]) for x in kit["screens"] if x["id"] in remove and x.get("art") and x.get("after")]
     if gone:
         mine["removed"] = sorted({*(mine.get("removed") or []), *filter(None, gone)})
@@ -1183,10 +1232,24 @@ def edit_kit(req: dict) -> dict:
         kit["edited"] = mine
     kit["screens"] = [x for x in kit["screens"] if x["id"] not in remove]
     kit["recordings"] = [x for x in kit["recordings"] if x["id"] not in remove]
+    was = {s["id"] for s in kit.get("stories") or []}
+    if remove and req.get("stories") is None:
+        for s in kit.get("stories") or []:
+            for n, c in enumerate(s["scenes"], 1):
+                if used := remove & {c.get("pic"), c.get("to")}:
+                    raise KitError(f"{sorted(used)[0]} is shown in the video {s.get('title') or s['id']}, scene {n}. Give that scene another picture first.", "bad_input")
+    if req.get("stories") is not None or remove:
+        kit["stories"], wrong = film_story.check(kit, req["stories"] if req.get("stories") is not None else kit.get("stories") or [])
+        if wrong:
+            raise KitError(". ".join(wrong[:6]) + ".", "bad_input")
+        for sid in was - {s["id"] for s in kit["stories"]}:  # its videos move to the earlier ones: never shown as a new story's
+            for pid in PRESETS:
+                _shelve(HOME / kit["name"], f"{pid}--{sid}")
     after = json.dumps(kit, sort_keys=True)
     if after == before:
         return kit_view(kit["name"])
-    if json.dumps({**kit, "film": None}, sort_keys=True) == json.dumps({**json.loads(before), "film": None}, sort_keys=True):
+    still = {"film": None, "stories": None}
+    if json.dumps({**kit, **still}, sort_keys=True) == json.dumps({**json.loads(before), **still}, sort_keys=True):
         _write_kit(kit)  # another look or sound: the videos made so far still say what is true
         return kit_view(kit["name"])
     return _save_kit(kit)
@@ -1202,28 +1265,45 @@ def load_kit(name: str) -> dict:
         raise KitError(f"There is no product kit called {name}. Add it first (kitUrl).", "not_found", 404) from None
 
 
+def _board(props: Path) -> dict | None:
+    """The shots a finished film was made of, for the row of frames under it."""
+    try:
+        pl = json.loads(props.read_text(encoding="utf-8"))
+        return {"preset": {k: pl["preset"][k] for k in ("width", "height", "fps", "orientation")}, "app": pl["app"], "logo": bool(pl.get("logo")),
+                "film": {"lang": pl["film"]["lang"], "shots": [{k: s.get(k) for k in ("stage", "from", "dur", "lines", "paint", "pics")} for s in pl["film"]["shots"]]}}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def films(kit: dict) -> list[str]:
+    """Every film this app can have: the short intro in each format, and each story in the formats that are not a store's own."""
+    return [*PRESETS, *(f"{pid}--{s['id']}" for s in kit.get("stories") or [] for pid, p in PRESETS.items() if p["frame"] != "none")]
+
+
 def kit_view(name: str) -> dict:
     kit = load_kit(name)
     renders = {}
-    for pid in PRESETS:
+    for pid in films(kit):
         res = HOME / name / "renders" / f"{pid}.json"
         if res.is_file():
             try:
                 renders[pid] = json.loads(res.read_text(encoding="utf-8"))
+                if renders[pid].get("film"):
+                    renders[pid]["board"] = _board(HOME / name / "renders" / f"{pid}-props.json")
             except ValueError:
                 pass
     fits = {}
-    for pid in PRESETS:
+    for pid in films(kit):
         try:
             pl = plan(kit, pid)
             fits[pid] = {"ok": True, "seconds": pl["seconds"], "scenes": len(pl["scenes"]), "warnings": pl["warnings"]}
         except KitError as err:
             fits[pid] = {"ok": False, "why": str(err)}
-    lang = ((kit.get("film") or {}).get("direction") or {}).get("lang") or film.language(kit, [])
+    lang = _lang(kit)
     looks = _film_looks(kit) if any(s.get("art") for s in kit["screens"]) else {}
     reads = {x: film.spoken(film.mend(lk["headline"], kit["app"].get("about") or ""), lang) for x, lk in looks.items() if lk["headline"]}
-    return {**kit, "renders": renders, "fits": fits, "versions": versions(name), "reads": reads,
-            "filmSettings": film_settings(kit), "filmChoices": {"voices": voice.voices(lang), "natural": natural_voice.status(), "lang": lang, **film.choices(lang)}}
+    return {**kit, "folder": str(HOME / name / "files"), "renders": renders, "fits": fits, "versions": versions(name), "reads": reads,
+            "filmSettings": film_settings(kit), "filmChoices": {"voices": voice.voices(lang, paid=True), "liked": voice.liked().get(lang, ""), "paid": paid_voice.services(lang), "natural": natural_voice.status(), "engines": voice_models.status(), "lang": lang, **film.choices(lang)}}
 
 
 def list_kits() -> list[dict]:
@@ -1235,11 +1315,11 @@ def list_kits() -> list[dict]:
             kit = json.loads((d / "kit.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        rendered = sorted(p.stem for p in (d / "renders").glob("*.json") if p.stem in PRESETS) if (d / "renders").is_dir() else []
+        rendered = sorted(p.stem for p in (d / "renders").glob("*.json") if pe.base(p.stem) in PRESETS and not p.stem.endswith(("-props", "-encoding"))) if (d / "renders").is_dir() else []
         thumb = next((s["after"]["thumb"] for s in kit.get("screens", []) if s.get("after")), None) \
             or next((r["file"]["thumb"] for r in kit.get("recordings", [])), None)
         out.append({"name": d.name, "app": kit["app"]["name"], "tagline": kit["app"].get("tagline", ""), "version": kit.get("release", {}).get("version", ""), "screens": len(kit.get("screens", [])),
-                    "recordings": len(kit.get("recordings", [])), "rendered": rendered, "thumb": thumb,
+                    "recordings": len(kit.get("recordings", [])), "rendered": rendered, "thumb": thumb, "logo": "logo.png" if (kit.get("brand") or {}).get("logo") else None,
                     "pics": [{"id": s["id"], "thumb": s["after"]["thumb"]} for s in kit.get("screens", []) if s.get("after")], "fetched": kit.get("source", {}).get("fetched")})
     return out
 
@@ -1301,7 +1381,7 @@ def film_settings(kit: dict) -> dict:
     v = s.get("voice") or {}
     return {"take": int(f.get("take") or 0), "length": f.get("length") if f.get("length") in film.LENGTHS else "short", "look": f.get("look") or {},
             "sound": {"music": s.get("music") or "auto", "musicVolume": s.get("musicVolume", 0.7), "effects": s.get("effects") or "full",
-                      "voice": {"kind": v.get("kind") or "off", "id": v.get("id") or "", "speed": v.get("speed", 1.0), "volume": v.get("volume", 1.0)}}}
+                      "voice": {"kind": v.get("kind") or "off", "id": v.get("id") or "", "speed": v.get("speed", 1.0), "volume": v.get("volume", 1.0), "say": reading.own(v.get("say"))}}}
 
 
 def _film_looks(kit: dict) -> dict[str, dict]:
@@ -1342,6 +1422,17 @@ def direction(kit: dict, looks: dict[str, dict] | None = None) -> dict:
     return {**d, "held": want["look"], "app": kit["app"]["name"].lower()}
 
 
+def _story(kit: dict, pid: str) -> dict | None:
+    """The story a film's id names, or None for the short intro."""
+    sid = pid.partition("--")[2]
+    if not sid:
+        return None
+    got = next((s for s in kit.get("stories") or [] if s["id"] == sid), None)
+    if not got:
+        raise KitError(f"{kit['app']['name']} has no story called {sid}.", "not_found", 404)
+    return got
+
+
 def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, lines: list[dict], used: set[int], voices: dict | None) -> dict:
     """The timeline of a film (studio.film): every preset but the App Store's own, which may only show the app itself."""
     W, H = p["width"], p["height"]
@@ -1350,7 +1441,8 @@ def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, l
     d = direction(kit, looks)
     lang = d["lang"]
     items, skipped = [], []
-    screens = [s for s in kit.get("screens", []) if s.get("after")]
+    story = _story(kit, pid)
+    screens = [s for s in kit.get("screens", []) if s.get("after") and (story or not s.get("storyOnly"))] or [s for s in kit.get("screens", []) if s.get("after")]
     for s in screens:
         a = s["after"]
         lk = looks[s["id"]]
@@ -1358,11 +1450,13 @@ def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, l
         items.append({"id": s["id"], "surface": s.get("surface", ""), "src": f"{base}/{a['file']}", "w": a["width"], "h": a["height"], "look": lk, "device": s["viewport"]["device"],
                       "lines": film.wrap(said, 3, lang) if said else film.mend(lk["headline"], kit["app"].get("about") or ""), "before": f"{base}/{s['before']['file']}" if s.get("before") else None})
     dim = [x for x in items if x["look"].get("full", 1) < 0.2 and x["look"]["light"] < 0.2]
-    if dim:
+    if dim and not story:
         if len(items) - len(dim) >= 3:
             items = [x for x in items if x not in dim]
         warn.append(f"Too dark or empty to read on a phone{', so not used' if len(dim) and not any(x in items for x in dim) else ''}: {', '.join(x['id'] for x in dim)}. A picture of a full, bright screen works best.")
     for r in kit.get("recordings", []):
+        if r.get("storyOnly") and not story:
+            continue
         a = r["file"]
         said = caption_for(r)
         it = {"id": r["id"], "surface": r.get("surface", ""), "src": f"{base}/{a['file']}", "w": a["width"], "h": a["height"], "look": pictures.PLAIN, "device": r["viewport"]["device"],
@@ -1373,7 +1467,7 @@ def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, l
         raise KitError(f"Nothing in this kit fits {p['label']}: it needs a screenshot or recording.", "no_fit", 422)
     # A store page may hold the same screens for a tablet: one device's pictures make one film. What a person chose is all used.
     kinds = [x["device"] for x in items]
-    if len(set(kinds)) > 1 and (kit["app"].get("store") or any(s.get("art") for s in screens)):
+    if not story and len(set(kinds)) > 1 and (kit["app"].get("store") or any(s.get("art") for s in screens)):
         main = max(dict.fromkeys(kinds), key=kinds.count)
         skipped = [x["id"] for x in items if x["device"] != main]
         items = [x for x in items if x["device"] == main]
@@ -1386,7 +1480,13 @@ def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, l
     brand = palette(kit) if (kit.get("brand", {}).get("colors") or {}).get("background") else {}
     seen = [pictures.colors_of(logo)] if not brand and logo.is_file() else []
     colors = film.paints(brand, seen + [looks[s["id"]] for s in screens] or [pictures.PLAIN])
-    f = film.storyboard(kit, items, d, colors, p, fps, want["length"], end, voices, p["maxSec"] - 0.25)
+    if story:
+        try:
+            f = film_story.board(story, {x["id"]: x for x in items}, d, colors, p, fps, kit["app"], end, voices, p["maxSec"] - 0.25)
+        except ValueError as err:
+            raise KitError(str(err), "spec", 422) from None
+    else:
+        f = film.storyboard(kit, items, d, colors, p, fps, want["length"], end, voices, p["maxSec"] - 0.25)
     f["fps"] = fps
     family, faces = fonts(kit, base)
     need = [f["type"]["display"], f["type"]["body"]]
@@ -1403,7 +1503,7 @@ def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, l
     if problems:
         raise KitError("The video would not fit the preset: " + "; ".join(problems) + ".", "spec", 422)
     left = [x["id"] for x in items if not any(q["src"] == x["src"] for sh in f["shots"] for q in sh.get("pics") or [])]
-    if left:
+    if left and not story:
         warn.append(f"Left out to keep it short: {', '.join(left)}.{'' if want['length'] == 'full' else ' The longer length shows more of them.'}")
     scenes = [{"kind": "film", "id": s["id"], "src": (s.get("pics") or [{"src": ""}])[0]["src"], "caption": film.spoken(s["lines"], lang), "from": s["from"], "dur": s["dur"]} for s in f["shots"]]
     return {
@@ -1442,12 +1542,14 @@ def plan(kit: dict, pid: str, fps: float | None = None, voices: dict | None = No
                 return ln["text"]
         return ""
 
+    if p["frame"] == "none" and "--" in pid:
+        raise KitError("The App Store's own preview shows the app's screens only. Make this video in the tall, square or wide format.", "bad_input")
     if p["frame"] != "none":
         return _film_plan(kit, pid, p, fps, base, caption_for, lines, used, voices)
     items: list[dict] = []
     skipped = []
     for s in kit.get("screens", []):
-        if not s.get("after") or s.get("art"):
+        if not s.get("after") or s.get("art") or s.get("storyOnly"):
             continue
         dev = s["viewport"]["device"]
         w, h = s["after"]["width"], s["after"]["height"]
@@ -1730,8 +1832,12 @@ def _say(kit: dict, pl: dict) -> tuple[dict, list[str]]:
     who = voice.pick(lang, want["id"])
     if not who:
         return {}, [f"This computer has no {'Japanese' if lang == 'ja' else 'English'} voice, so the video has none. Record your own lines, or add a voice in the computer's speech settings."]
-    got, gone = voice.speak(lines, who, float(want["speed"]), folder)
-    return got, [f"{len(gone)} line(s) could not be read aloud and stay silent."] if gone else []
+    why: list[str] = []
+    got, gone = voice.speak(lines, who, float(want["speed"]), folder, want["say"], why)
+    notes = [" ".join([f"{len(gone)} line(s) could not be read aloud and stay silent.", *why])] if gone else []
+    if want["id"] and who["id"] != want["id"]:
+        notes.append(f"The voice chosen for this video is not on this computer, or does not speak {'Japanese' if lang == 'ja' else 'English'}. {who['name']} reads it instead.")
+    return got, notes
 
 
 def voiced(kit: dict, pid: str, fps: float, pl: dict) -> tuple[dict, dict, list[str]]:
@@ -1822,6 +1928,11 @@ def build(vid: str) -> dict:
     name, pid = parsed
     kit = load_kit(name)
     _stage(1, 4, "planning the product video")
+    if (kit.get("mushi") or {}).get("voices"):  # someone may have chosen another voice in Mushi
+        from studio import mushi_link
+
+        mushi_link.before_build(name)
+        kit = load_kit(name)
     enc = encoding_for(name, pid, kit=kit)
     _refuse(enc)
     s = enc["settings"]
@@ -1835,10 +1946,14 @@ def build(vid: str) -> dict:
     voices, notes, made_voice = {}, [], ""
     if pl.get("film"):
         kit = remember(kit, pl["direction"])
-        pl, voices, notes = voiced(kit, pid, s["fps"], pl)
+        try:
+            pl, voices, notes = voiced(kit, pid, s["fps"], pl)
+        finally:
+            voice_models.quiet()  # its engine holds gigabytes the renderer needs
         spoke = film_settings(kit)["sound"]["voice"]
-        if voices and spoke["kind"] == "computer" and (voice.pick(pl["film"]["lang"], spoke["id"]) or {}).get("natural"):
-            made_voice = natural_voice.LABEL
+        who = voice.pick(pl["film"]["lang"], spoke["id"]) if voices and spoke["kind"] == "computer" else None
+        if who and who.get("natural"):
+            made_voice = who.get("label") or natural_voice.LABEL
     props = out / f"{pid}-props.json"
     props.write_text(json.dumps(pl, ensure_ascii=False), encoding="utf-8")
     raw = out / f"{pid}.raw.mp4"

@@ -4,7 +4,8 @@ PURPOSE: Finished app videos in the app's Mushi project, so the person (and thei
 OVERVIEW: Mushi's App videos page gives a connect code once ("mushi1." and base64url JSON: its address, the project and a
           key for that project's videos). connect() checks the code against Mushi and keeps the key sealed in the secrets
           folder; the kit holds only the project's id, name and page. send() asks Mushi where to put the file, puts it
-          there and has it checked. Mushi keeps one copy of a file, so sending it again only makes sure it is there. Nothing is sent before someone connects an app.
+          there and has it checked. voices() sends one line in every voice that is here, and picks() brings back the voice
+          someone chose for it in Mushi. Mushi keeps one copy of a file, so sending it again only makes sure it is there. Nothing is sent before someone connects an app.
 DEPENDENCIES: studio.product (kits, renders, the public-address check), studio.youtube (sealing for this user),
               studio.providers.http.
 USAGE: the action "mushi" of python -m studio.product (run below); build() sends by itself for a connected app unless that
@@ -16,14 +17,20 @@ import base64
 import hashlib
 import json
 import re
+import subprocess
+import sys
+import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
-from studio.config import DATA
-from studio.product import HOME, KitError, _Hop, _public_https, _write_kit, kit_view, kits, load_kit, same_app, versions, PRESETS
+from studio import paid_voice, voice, voice_models
+from studio.config import DATA, ffmpeg_bin
+from studio.product_encoding import base
+from studio.product import HOME, KitError, _Hop, _public_https, _write_kit, edit_kit, film_settings, kit_view, kits, load_kit, plan, said_lines, same_app, versions, PRESETS
 
 UUID = re.compile(r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$", re.I)
 FORMATS = {"social-9x16": "tall", "play-promo": "wide", "social-1x1": "square"}
@@ -152,7 +159,7 @@ def connect(req: dict) -> dict:
             continue  # a release that was never connected is not connected by another one's code
         before.add(had.get("project"))
         k["mushi"] = {"api": c["api"], "project": c["project"], "name": c["name"], "view": c["view"], "auto": req.get("auto") is not False,
-                      "sent": had.get("sent") or {} if had.get("project") == c["project"] else {}}
+                      "sent": {}, **({k2: had[k2] for k2 in ("sent", "voices", "picked") if had.get(k2)} if had.get("project") == c["project"] else {})}
         _write_kit(k)
     for project in before - {None, c["project"]}:
         _drop_key(project)
@@ -181,8 +188,8 @@ def auto(req: dict) -> dict:
 
 
 def run(req: dict) -> dict:
-    """{name, do: connect | send | auto | forget, ...}: one door for the page, the API and the tools."""
-    steps = {"connect": connect, "send": send, "auto": auto, "forget": forget}
+    """{name, do: connect | send | auto | forget | voices | picks, ...}: one door for the page, the API and the tools."""
+    steps = {"connect": connect, "send": send, "auto": auto, "forget": forget, "voices": voices, "picks": picks}
     if req.get("do") not in steps:
         raise KitError(f"do: one of {', '.join(steps)}.", "bad_input")
     return steps[req["do"]](req)
@@ -214,24 +221,24 @@ def send(req: dict) -> dict:
     else:
         pid = str(req.get("preset") or "")
         file, about = home / "renders" / f"{pid}.mp4", home / "renders" / f"{pid}.json"
-        if pid not in PRESETS or not file.is_file() or not about.is_file():
+        if base(pid) not in PRESETS or not file.is_file() or not about.is_file():
             raise KitError("Make this video first, then send it.", "not_found", 404)
         facts = json.loads(about.read_text(encoding="utf-8"))
     raw = file.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     sent = link.setdefault("sent", {})
-    base = f"{link['api']}/v1/admin/projects/{link['project']}/videos"
+    home = f"{link['api']}/v1/admin/projects/{link['project']}/videos"
     key = _key(link["project"])
-    body = {"title": title[:120], "app": kit["app"]["name"][:80], "format": "tall" if ref else FORMATS.get(pid, "store"), "source": "lazycow", "ref": (ref or f"{kit['name']}/{pid}")[:120],
+    body = {"title": title[:120], "app": kit["app"]["name"][:80], "format": "tall" if ref else FORMATS.get(base(pid), "store"), "source": "lazycow", "ref": (ref or f"{kit['name']}/{pid}")[:120],
             "take": int((facts.get("film") or {}).get("take") or 0),
             "file": {"name": f"{kit['name']}-{pid}.mp4", "mime": "video/mp4", "bytes": len(raw), "sha256": digest, "width": int(facts["width"]), "height": int(facts["height"]), "durationMs": round(float(facts["seconds"]) * 1000)}}
-    got = _ask("POST", base, key, json.dumps(body).encode(), {"Content-Type": "application/json"})
+    got = _ask("POST", home, key, json.dumps(body).encode(), {"Content-Type": "application/json"})
     video, up = got.get("video") or {}, got.get("upload")
     if up:
         if urllib.parse.urlsplit(up["url"]).hostname in LOCAL and urllib.parse.urlsplit(link["api"]).hostname not in LOCAL:
             raise KitError("Mushi named an address on this computer for the file, so nothing was sent.", "mushi", 502)
         _ask(up.get("method") or "PUT", up["url"], "", raw, {"Content-Type": "video/mp4", **(up.get("headers") or {})}, timeout=600)
-        video = _ask("POST", f"{base}/{video['id']}/finalize", key, b"{}", {"Content-Type": "application/json"}).get("video") or video
+        video = _ask("POST", f"{home}/{video['id']}/finalize", key, b"{}", {"Content-Type": "application/json"}).get("video") or video
     sent[digest] = {"id": video.get("id"), "preset": ref or pid, "at": datetime.now().isoformat(timespec="seconds")}
     for k in list(sent)[:-40]:
         del sent[k]
@@ -240,6 +247,117 @@ def send(req: dict) -> dict:
         fresh["mushi"]["sent"] = {**(fresh["mushi"].get("sent") or {}), digest: sent[digest]}
         _write_kit(fresh)
     return {"sent": sent[digest], "view": link["view"], "project": link["name"]}
+
+
+MOST = 16  # voices in one comparison (Mushi's own limit)
+
+
+def voices(req: dict, within: float = 0) -> dict:
+    """{name, preset}: one line of that video in every voice that is here, so that whoever watches it in Mushi can compare
+    them and pick one (picks). A voice that costs is only in it when the video already uses it and has read this line:
+    this never costs anything. within: seconds after which no further voice is begun."""
+    kit = load_kit(str(req.get("name") or ""))
+    link, pid = kit.get("mushi"), str(req.get("preset") or "")
+    if not link:
+        raise KitError("Connect this app to Mushi first.", "not_connected", 409)
+    pl = plan(kit, pid)
+    lines = said_lines(pl) if pl.get("film") else []
+    if not lines:
+        raise KitError("This video has no words to read.", "bad_input")
+    lang, want, line = pl["film"]["lang"], film_settings(kit)["sound"]["voice"], max(lines, key=len)[:300]
+    now = voice.pick(lang, want["id"]) if want["kind"] == "computer" else None
+    here = [v for v in voice.voices(lang) if v.get("natural")] or voice.voices(lang)
+    here = [*([now] if now else []), *(v for v in here if not now or v["id"] != now["id"])][:MOST]
+    groups = {e["id"]: e["name"] for e in [*voice_models.status(), *paid_voice.services(lang)]}
+    ref, options, end = f"{kit['name']}/{pid}"[:120], [], time.monotonic() + (within or 1e9)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            for v in here:
+                if len(options) > 1 and time.monotonic() > end:
+                    break
+                got, _ = voice.speak([line], v, float(want["speed"]), HOME / kit["name"] / "voice", want["say"], buy=False)
+                mp3 = Path(tmp) / "v.mp3"
+                if not got or subprocess.run([str(ffmpeg_bin()), "-y", "-v", "error", "-i", got[line]["file"], "-ac", "1", "-b:a", "48k", "-t", "14.5", "-map_metadata", "-1", str(mp3)], capture_output=True, timeout=60).returncode:
+                    continue
+                options.append({"id": v["id"], "name": _called(v)[:80], "group": groups.get(v.get("engine") or "", "Supertonic 3" if v.get("natural") else "This computer")[:60], "paid": bool(v.get("paid")), "audio": base64.b64encode(mp3.read_bytes()).decode()})
+    finally:
+        voice_models.quiet()
+    if len(options) < 2:
+        raise KitError("There is only one voice here. Add another one in Compare voices first.", "bad_input")
+    body = {"ref": ref, "app": kit["app"]["name"][:80], "lang": lang, "line": line, "current": now["id"] if now and any(o["id"] == now["id"] for o in options) else None, "options": options}
+    _ask("PUT", f"{link['api']}/v1/admin/projects/{link['project']}/videos/voices", _key(link["project"]), json.dumps(body).encode(), {"Content-Type": "application/json"}, timeout=120)
+    fresh = load_kit(kit["name"])
+    if (fresh.get("mushi") or {}).get("project") == link["project"]:
+        fresh["mushi"]["voices"] = {**(fresh["mushi"].get("voices") or {}), ref: [o["id"] for o in options]}
+        _write_kit(fresh)
+    return {"voices": len(options), "ref": ref, "view": link["view"], "project": link["name"]}
+
+
+def _called(v: dict) -> str:
+    """Its name under its engine's: the person's, or "Woman 2"."""
+    if not v.get("natural") or v.get("paid") or v.get("engine") == "aivis" or not v.get("gender"):
+        return v["name"]
+    return f"{'Man' if v['gender'] == 'Male' else 'Woman'} {v.get('n') or str(v['natural'])[1:]}"
+
+
+def picks(req: dict) -> dict:
+    """{name}: the voice someone chose for this app in Mushi becomes the app's own, once: {"picked": {id, name} or None}.
+    Choosing another one here afterwards wins until someone chooses again there, and so does the person's own recording.
+    Only a voice that was sent there can be picked: nothing Mushi answers can make this app use one that costs."""
+    kit = load_kit(str(req.get("name") or ""))
+    link = kit.get("mushi")
+    if not link or not link.get("voices"):
+        return {"picked": None}
+    got = _ask("GET", f"{link['api']}/v1/admin/projects/{link['project']}/videos/voices/picks", _key(link["project"]), timeout=int(req.get("wait") or 20)).get("picks") or []
+    if film_settings(kit)["sound"]["voice"]["kind"] == "own":
+        return {"picked": None}
+    seen = max(_when(link.get("picked")), _when((kit.get("film") or {}).get("voiceAt")))
+    new = [p for p in got if isinstance(p, dict) and p.get("pick") and p["pick"] in (link["voices"].get(p.get("ref")) or []) and _when(p.get("pickedAt")) > seen]
+    if not new:
+        return {"picked": None}
+    last = max(new, key=lambda p: _when(p["pickedAt"]))
+    who = next((v for v in voice.voices(paid=False) + [v for lang in ("ja", "en") for v in paid_voice.voices(lang)] if v["id"] == last["pick"]), None)
+    fresh = load_kit(kit["name"])
+    if (fresh.get("mushi") or {}).get("project") != link["project"]:
+        return {"picked": None}
+    fresh["mushi"]["picked"] = str(last["pickedAt"])
+    _write_kit(fresh)
+    if not who:  # it was removed from this computer meanwhile
+        return {"picked": None}
+    edit_kit({"name": kit["name"], "film": {"voice": {"kind": "computer", "id": who["id"]}}})
+    fresh = load_kit(kit["name"])
+    if (fresh.get("film") or {}).pop("voiceAt", None):  # this choice was made there, by Mushi's clock
+        _write_kit(fresh)
+    return {"picked": {"id": who["id"], "name": who["name"]}}
+
+
+def _when(at) -> datetime:
+    """A time as Mushi or this computer wrote it; the beginning of time when there is none."""
+    try:
+        got = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+        return got if got.tzinfo else got.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return datetime.min.replace(tzinfo=timezone.utc)
+
+
+def before_build(name: str) -> None:
+    """The newest choice in Mushi counts for the video that is made now. Mushi being away never stops a video."""
+    try:
+        picks({"name": name, "wait": 6})
+    except Exception as err:  # noqa: BLE001
+        print(f"WARN the voice chosen in Mushi was not read: {err}", file=sys.stderr, flush=True)
+
+
+def _offer(kit: dict, pid: str) -> None:
+    """With a new video, its voices to compare, when they are not there yet. An older Mushi has no place for them."""
+    if film_settings(kit)["sound"]["voice"]["kind"] != "computer" or f"{kit['name']}/{pid}"[:120] in ((kit.get("mushi") or {}).get("voices") or {}):
+        return
+    try:
+        link = kit["mushi"]
+        _ask("GET", f"{link['api']}/v1/admin/projects/{link['project']}/videos/voices/picks", _key(link["project"]), timeout=6)  # is there a place for them?
+        voices({"name": kit["name"], "preset": pid}, within=90)
+    except Exception as err:  # noqa: BLE001 - the video is there; the comparison is an extra
+        print(f"WARN the voices were not sent to Mushi: {err}", file=sys.stderr, flush=True)
 
 
 def apps_in(script: dict) -> list[str]:
@@ -281,6 +399,8 @@ def after_build(name: str, what: str | dict) -> list[str]:
         return []
     try:
         send({"name": kit["name"], **(what if isinstance(what, dict) else {"preset": what})})
+        if isinstance(what, str):
+            _offer(load_kit(name), what)
         return []
     except KitError as err:
         return [f"Not sent to Mushi: {err}"]
