@@ -200,6 +200,8 @@ function research(action, args) {
   const payload = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined));
   return studio("POST", `/api/research/${action}`, payload, { timeoutMs: 170_000 });
 }
+/** A video's format and, for one of the app's own films, which one: "social-9x16--scan". */
+const withStory = (a) => (a.story ? `${a.preset}--${a.story}` : a.preset);
 const AI_TOOLS = ["review", "sharpen", "slowmo", "living", "foley", "behind", "music", "voice"];
 /* Product video presets: the keys of shared/product-presets.json (inlined: this file is copied into the npm package, which
    has no shared/; test/product.test.mjs keeps the two in step). */
@@ -208,6 +210,16 @@ const AI_TOOLS = ["review", "sharpen", "slowmo", "living", "foley", "behind", "m
 const REEL_RECIPES = ["countdown", "timeline", "pov", "altitude", "report", "myth", "packing", "route", "quiz"];
 const PRODUCT_PRESETS = ["appstore-iphone", "appstore-iphone-55", "appstore-ipad", "play-promo", "social-9x16", "social-1x1"];
 const KIT_NAME = "^[a-z0-9]+(-[a-z0-9]+)*$";
+/* An app's own film, told scene by scene (py/studio/film_story.py checks it; docs/product-kit.md, "Stories"). */
+const STORY = { type: "string", pattern: KIT_NAME, maxLength: 30, description: "One of the app's own films (app_stories), such as \"scan\". Leave out for the short intro." };
+const BOX = (description) => ({ type: "object", description, properties: { x: { type: "number" }, y: { type: "number" }, w: { type: "number" }, h: { type: "number" } }, required: ["x", "y", "w", "h"], additionalProperties: false });
+const STORY_SCENE = { type: "object", additionalProperties: false, properties: {
+  pic: { type: "string", description: "The id of a screen or recording of this app." }, to: { type: "string", description: "The screen after the press or the typing." },
+  do: { type: "string", enum: ["tap", "type", "look"], description: "What happens. tap and type need at and to." },
+  at: BOX("Where it is pressed or typed: x, y, w, h from 0 to 1 of the picture."), look: BOX("Where the result is: the camera settles there."),
+  words: { type: "string", maxLength: 60, description: "On the screen: 2 to 5 words." }, say: { type: "string", maxLength: 220, description: "What the voice says: one short sentence." },
+  as: { type: "string", enum: ["app", "full", "words"], description: "app: inside a frame. full: the picture fills the film (photos, places). words: only words." },
+  from: { type: "number", description: "Recordings: start at this second." }, sec: { type: "number", description: "Length in seconds; the voice sets it when left out." }, speed: { type: "number" }, hold: { type: "number" } } };
 /* The Story formats of photo posts (shared/story-formats.json, BL-185; inlined for the npm package, which has no shared/:
    test/story-formats.test.mjs keeps the two in step). */
 const STORY_FORMATS = ["poll", "quiz", "sequence", "slider", "trio", "countdown", "addyours"];
@@ -227,9 +239,10 @@ const PRODUCT_FILM = {
     musicVolume: { type: "number", minimum: 0.1, maximum: 1 },
     effects: { type: "string", enum: ["full", "soft", "off"], description: "The sounds under cuts and moves." },
     voice: {
-      type: "object", description: "off, computer (a voice this computer has: free, nothing is sent) or own (the person's recordings, made on the App videos page).",
-      properties: { kind: { type: "string", enum: ["off", "computer", "own"] }, id: { type: "string", maxLength: 300, description: "A voice from the kit's filmChoices.voices; left out, the clearest one for the language." },
-        speed: { type: "number", minimum: 0.6, maximum: 1.6 }, volume: { type: "number", minimum: 0.2, maximum: 1.5 } },
+      type: "object", description: "off, computer (a voice this computer has: free, nothing is sent; an id that starts with paid: is a voice of an AI service, which costs and gets the words) or own (the person's recordings, made on the App videos page).",
+      properties: { kind: { type: "string", enum: ["off", "computer", "own"] }, id: { type: "string", maxLength: 300, description: "A voice from the kit's filmChoices.voices. Left out: the voice the person chose for new videos when the voice is switched on (it may be one that costs), else the clearest free one." },
+        speed: { type: "number", minimum: 0.6, maximum: 1.6 }, volume: { type: "number", minimum: 0.2, maximum: 1.5 },
+        say: { type: "object", additionalProperties: { type: "string", maxLength: 60 }, description: "How names are said, word to reading: {\"Solo App\": \"ソロアップ\"}. The words on the screen stay." } },
       additionalProperties: false,
     },
     look: { type: "object", description: "Parts of the look held still, by the names in the kit's filmChoices; \"auto\" lets one go.",
@@ -612,7 +625,7 @@ const TOOLS = [
   {
     name: "make_product_video",
     title: "Make an app's intro video",
-    description: "Make an app's intro video on this computer, and queue it to render. Give one of: link, the app's App Store or Google Play page (its name, icon and store pictures are read from it) or its website (a phone-sized visit is filmed); files, screenshots and screen recordings on this computer, with app, the app's name (or with name, to add them to a kit there is); kitUrl, a release kit (a JSON manifest with screenshots before and after, recordings, changelog lines and brand: docs/product-kit.md). Store pictures are finished artwork, so a link alone makes the play-promo and social presets; the appstore ones need a screen recording added. Presets: appstore-iphone (886x1920), appstore-iphone-55 (1080x1920), appstore-ipad (1200x1600): App Store app previews, 15-30 s, 30 fps, H.264, the app full screen with captions (App Review Guideline 2.3.4); play-promo (1920x1080, for the YouTube link Google Play takes); social-9x16 and social-1x1. All but the App Store ones are films with a look, music and effects made for this app; film changes them, and film.take \"next\" makes another idea. With only name, an app that is already here is made again. Downloads are https only, size-capped and checked; nothing in them is run; a kit of the same name is replaced, and its last five videos of each format are kept as earlier versions. Returns the video id: follow it with job_status slug=<id>; when it is done its result holds the file path and a /api/product/file link. Uses no AI and posts nothing; ai_estimate and ai_review take the id to review the result inside the AI limits.",
+    description: "Make an app's intro video on this computer, and queue it to render. Give one of: link, the app's App Store or Google Play page (its name, icon and store pictures are read from it) or its website (a phone-sized visit is filmed); files, screenshots and screen recordings on this computer, with app, the app's name (or with name, to add them to a kit there is); kitUrl, a release kit (a JSON manifest with screenshots before and after, recordings, changelog lines and brand: docs/product-kit.md). Store pictures are finished artwork, so a link alone makes the play-promo and social presets; the appstore ones need a screen recording added. Presets: appstore-iphone (886x1920), appstore-iphone-55 (1080x1920), appstore-ipad (1200x1600): App Store app previews, 15-30 s, 30 fps, H.264, the app full screen with captions (App Review Guideline 2.3.4); play-promo (1920x1080, for the YouTube link Google Play takes); social-9x16 and social-1x1. All but the App Store ones are films with a look, music and effects made for this app; film changes them, and film.take \"next\" makes another idea. With only name, an app that is already here is made again. Downloads are https only, size-capped and checked; nothing in them is run; a kit of the same name is replaced, and its last five videos of each format are kept as earlier versions. Returns the video id: follow it with job_status slug=<id>; when it is done its result holds the file path and a /api/product/file link. Uses no AI, unless the app reads with a voice of an AI service (film.voice.id paid:…, which costs), and posts nothing; ai_estimate and ai_review take the id to review the result inside the AI limits.",
     inputSchema: {
       type: "object",
       properties: {
@@ -621,6 +634,7 @@ const TOOLS = [
         app: { type: "string", maxLength: 60, description: "With files: the app's name." },
         kitUrl: { type: "string", pattern: "^(https://|file:)", description: "The release kit's manifest: an https:// link (a release kit's signed link) or file:///path/to/kit/manifest.json on this computer." },
         preset: { type: "string", enum: PRODUCT_PRESETS, description: `One of: ${PRODUCT_PRESETS.join(", ")}.` },
+        story: STORY,
         name: { type: "string", pattern: KIT_NAME, description: "A name for the kit, e.g. \"my-app-1-4\" (lowercase, digits, single dashes). Leave out for the app's name and version." },
         film: PRODUCT_FILM,
         encoding: PRODUCT_ENCODING,
@@ -634,13 +648,13 @@ const TOOLS = [
       if (!again && [a.link, a.kitUrl, a.files].filter(Boolean).length !== 1) throw new Error("Give one of link (the app's store page or website), files (screenshots and recordings on this computer) or kitUrl (a release kit); or only name, to make a video of an app that is already here.");
       if (a.files && !a.app && !a.name) throw new Error("With files, say what the app is called: app.");
       const kit = again ? await studio("GET", `/api/product/kit?name=${encodeURIComponent(a.name)}`) : await studio("POST", "/api/product/kits", { ...(a.files ? { files: a.files, ...(a.app ? { app: a.app } : {}) } : { kitUrl: a.link || a.kitUrl }), ...(a.name ? { name: a.name } : {}) }, { timeoutMs: 16 * 60_000 });
-      const r = await studio("POST", "/api/product/render", { name: kit.name, preset: a.preset, ...(a.film ? { film: a.film } : {}), ...(a.encoding ? { encoding: a.encoding } : {}) });
+      const r = await studio("POST", "/api/product/render", { name: kit.name, preset: withStory(a), ...(a.film ? { film: a.film } : {}), ...(a.encoding ? { encoding: a.encoding } : {}) });
       const warn = [...(kit.warnings || []), ...(r.plan?.warnings || []), ...(r.encoding?.warnings || []).map((w) => w.text)];
       const s = r.encoding?.settings;
       const enc = s ? ` Encoding: ${s.rateControl === "crf" ? `CRF ${s.crf}` : `${s.rateControl.toUpperCase()} ${s.videoKbps} kbps`}, ${s.fps} fps, AAC ${s.audioKbps} kbps at ${s.audioRate} Hz, H.264 level ${s.level}.` : "";
       return reply(`Kit ${kit.name} (${kit.app?.name || "app"}${kit.release?.version ? ` ${kit.release.version}` : ""}: ${(kit.screens || []).length} screens, ${(kit.recordings || []).length} recordings) is in. ` +
         `Queued ${r.id}: ${r.plan?.seconds ?? "?"} s, ${r.plan?.scenes ?? "?"} scenes, ${jobLine(r.job)}.${enc} Follow it with job_status slug=${r.id}; its result holds the measured bit rates.${warn.length ? ` Notes: ${warn.join(" ")}` : ""}`,
-        { id: r.id, kit: kit.name, preset: a.preset, job: slimJob(r.job), plan: r.plan, encoding: s || null, warnings: warn });
+        { id: r.id, kit: kit.name, preset: withStory(a), job: slimJob(r.job), plan: r.plan, encoding: s || null, warnings: warn });
     },
   },
   {
@@ -652,6 +666,7 @@ const TOOLS = [
       properties: {
         name: { type: "string", pattern: KIT_NAME, description: "The app's kit name." },
         preset: { type: "string", enum: PRODUCT_PRESETS, description: "Also list this video's lines." },
+        story: STORY,
         line: { type: "string", minLength: 1, maxLength: 400, description: "The words the recording says, exactly as listed." },
         recording: { type: "string", description: "Full path of the sound file (20 MB at most), or \"\" to remove the one there is." },
         delete_version: { type: "string", pattern: "^[a-z0-9-]+~[0-9]+$", description: "The id of an earlier video, as listed." },
@@ -677,21 +692,52 @@ const TOOLS = [
         return reply(a.recording ? `Kept your recording of "${a.line}". It is used when film.voice is own.` : `Removed the recording of "${a.line}".`, v);
       }
       const kit = await studio("GET", `/api/product/kit?name=${encodeURIComponent(a.name)}`), earlier = (kit.versions || []).map((v) => ({ id: v.id, preset: v.preset, seconds: v.seconds, made: v.made }));
-      const lines = a.preset ? (await studio("GET", `/api/product/plan?name=${encodeURIComponent(a.name)}&preset=${a.preset}`)).voiceLines || [] : [];
+      const lines = a.preset ? (await studio("GET", `/api/product/plan?name=${encodeURIComponent(a.name)}&preset=${withStory(a)}`)).voiceLines || [] : [];
       return reply([`${earlier.length} earlier videos of ${a.name}${earlier.length ? ":" : "."}`, ...earlier.map((v) => `- ${v.id} (${v.preset}, ${v.seconds} s, ${v.made})`),
         ...(a.preset ? [lines.length ? "It says:" : "It says nothing: its voice is off.", ...lines.map((l) => `- ${l.line}${l.recorded ? " (your recording)" : ""}`)] : [])].join("\n"), { name: a.name, versions: earlier, lines });
     },
   },
   {
+    name: "app_stories",
+    title: "An app's feature films, scene by scene",
+    description: "Films that explain an app: feature (one thing it does, step by step, about 25 to 45 s), tour (several, up to 90 s) or teaser (15 s). With only name: the stories there are, and the app's screens and recordings to build them from. With stories: replace them all (checked; what is wrong is said in words). Look at each picture (file) before you point at it: at and look are fractions of the picture. Show a press only with the real screen that comes after it. Then make_product_video with name, preset and story renders one. readings says how a Japanese voice says names in Latin letters, such as {\"Solo App\": \"ソロアップ\"}. files adds screenshots only the stories use.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", pattern: KIT_NAME, description: "The app's kit name." },
+        stories: { type: "array", maxItems: 8, items: { type: "object", additionalProperties: false, required: ["id", "scenes"], properties: {
+          id: { type: "string", pattern: KIT_NAME, maxLength: 30 }, kind: { type: "string", enum: ["feature", "tour", "teaser"] }, title: { type: "string", maxLength: 60 },
+          scenes: { type: "array", minItems: 1, maxItems: 16, items: STORY_SCENE }, end: { type: "object", additionalProperties: false, properties: { say: { type: "string", maxLength: 220 } } } } } },
+        readings: { type: "object", additionalProperties: { type: "string", maxLength: 60 }, description: "Word to how it is said. Replaces the ones there are." },
+        files: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 24, description: "Full paths of screenshots or recordings on this computer to add for the stories." },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    annotations: { title: "An app's feature films", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    async run(a) {
+      if (a.files) await studio("POST", "/api/product/kits", { files: a.files, name: a.name, storyOnly: true }, { timeoutMs: 16 * 60_000 });
+      if (a.stories || a.readings) await studio("POST", "/api/product/kit", { name: a.name, ...(a.stories ? { stories: a.stories } : {}), ...(a.readings ? { film: { voice: { say: a.readings } } } : {}) });
+      const kit = await studio("GET", `/api/product/kit?name=${encodeURIComponent(a.name)}`);
+      const full = (f) => (f && kit.folder ? join(kit.folder, f) : f);
+      const stories = kit.stories || [], screens = (kit.screens || []).map((s) => ({ id: s.id, caption: s.caption || "", width: s.after?.width, height: s.after?.height, file: full(s.after?.file) })), recordings = (kit.recordings || []).map((r) => ({ id: r.id, seconds: r.file?.seconds, file: full(r.file?.file) }));
+      return reply([stories.length ? `${kit.app?.name || a.name} has ${stories.length} stories:` : `${kit.app?.name || a.name} has no stories yet.`,
+        ...stories.map((s) => { const f = Object.entries(kit.fits || {}).find(([k]) => k.endsWith(`--${s.id}`))?.[1]; return `- ${s.id} (${s.kind}): ${s.title}, ${s.scenes.length} scenes${f ? (f.ok ? `, ${f.seconds} s` : `; ${f.why}`) : ""}`; }),
+        `Pictures: ${screens.map((s) => s.id).join(", ") || "none"}.${recordings.length ? ` Recordings: ${recordings.map((r) => r.id).join(", ")}.` : ""}`].join("\n"), { name: a.name, stories, screens, recordings, readings: kit.filmSettings?.sound?.voice?.say || {} });
+    },
+  },
+  {
     name: "send_video_to_mushi",
     title: "Send an app video to Mushi",
-    description: "Put a finished app video into the app's Mushi project (mushi.kensaur.us, or a Mushi you run), where the team can watch it under App videos. The app must be connected first: a person does that on the page (Make, App videos, Send to Mushi) with the code Mushi shows, because it is a key. Connected apps send every new video by themselves unless that is switched off. Mushi keeps one copy of a file, so sending it again is safe.",
+    description: "Put a finished app video into the app's Mushi project (mushi.kensaur.us, or a Mushi you run), where the team can watch it under App videos. The app must be connected first: a person does that on the page (Make, App videos, Send to Mushi) with the code Mushi shows, because it is a key. Connected apps send every new video by themselves unless that is switched off. Mushi keeps one copy of a file, so sending it again is safe. voices true sends one line of that video in every voice that is here instead: the team compares them in Mushi, and the one they pick reads the next video.",
     inputSchema: {
       type: "object",
       properties: {
         name: { type: "string", pattern: KIT_NAME, description: "The app's kit name." },
         preset: { type: "string", enum: PRODUCT_PRESETS, description: "Which finished video." },
+        story: STORY,
         explainer: { type: "string", pattern: SLUG, description: "Instead of preset: the slug of a rendered explainer that shows this app." },
+        voices: { type: "boolean", description: "With preset: send its voices to compare, not the video." },
       },
       required: ["name"],
       additionalProperties: false,
@@ -699,8 +745,13 @@ const TOOLS = [
     annotations: { title: "Send an app video to Mushi", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     async run(a) {
       if (!a.preset === !a.explainer) throw new Error("Say which video: preset, or explainer.");
-      const r = await studio("POST", "/api/product/mushi", { name: a.name, do: "send", ...(a.preset ? { preset: a.preset } : { explainer: bare(a.explainer) }) }, { timeoutMs: 12 * 60_000 });
-      return reply(`The ${a.preset || "explainer"} video of ${a.name} is in Mushi${r.project ? `, project ${r.project}` : ""}.${r.view ? ` Watch it: ${r.view}` : ""}`, r);
+      if (a.voices) {
+        if (!a.preset) throw new Error("voices goes with preset: an explainer's voice is chosen in the studio.");
+        const v = await studio("POST", "/api/product/mushi", { name: a.name, do: "voices", preset: withStory(a) }, { timeoutMs: 12 * 60_000 });
+        return reply(`${v.voices} voices of ${a.name} are in Mushi to compare. The one picked there reads the next video.${v.view ? ` ${v.view}` : ""}`, v);
+      }
+      const r = await studio("POST", "/api/product/mushi", { name: a.name, do: "send", ...(a.preset ? { preset: withStory(a) } : { explainer: bare(a.explainer) }) }, { timeoutMs: 12 * 60_000 });
+      return reply(`The ${a.preset ? withStory(a) : "explainer"} video of ${a.name} is in Mushi${r.project ? `, project ${r.project}` : ""}.${r.view ? ` Watch it: ${r.view}` : ""}`, r);
     },
   },
   {
@@ -1742,18 +1793,27 @@ const TOOLS = [
   },
   {
     name: "natural_voice",
-    title: "App videos and explainers: the natural voice",
-    description: "Whether the natural read-aloud voice (Supertonic 3, ten voices, runs on this computer, free) is here. install: true downloads it (about 400 MB from Hugging Face, OpenRAIL-M licence, once for all projects; a background job: follow job_status slug=voice-install). remove: true frees the space. Once here it is the first choice of film.voice {kind: computer} and of an explainer's voice; a kit's filmChoices.voices lists the ids. Whoever posts the video must say the voice is made by a computer.",
-    inputSchema: { type: "object", properties: { install: { type: "boolean" }, remove: { type: "boolean" } }, additionalProperties: false },
-    annotations: { title: "Natural voice: status, download, remove", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    title: "App videos and explainers: the voices",
+    description: "Every read-aloud voice for app videos. With nothing: the voices that can read now, what can be fetched, and the project's own voice per language. install downloads one once for all projects as a background job (job_status slug=voice-install): aivis (Japanese, several speakers, about 2.1 GB), irodori (Japanese, about 1.8 GB), phonon (English, about 75 MB), supertonic (31 languages, about 400 MB); all free, on this computer. remove frees the space. like keeps one voice as the start for new videos in a language. For one video, give the id as film.voice.id in make_product_video. An id that starts with paid: belongs to an AI service and costs money per line: ask the person first. The person compares voices by ear in Make, App videos, Compare voices. When a video is read by one, say in the post that the voice is made by a computer.",
+    inputSchema: { type: "object", properties: { install: { enum: ["aivis", "irodori", "phonon", "supertonic", true], description: "true: supertonic." }, remove: { enum: ["aivis", "irodori", "phonon", "supertonic", true] }, like: { type: "object", properties: { lang: { enum: ["ja", "en"] }, id: { type: "string", maxLength: 300, description: "A voice's id; empty: forget it." } }, required: ["lang", "id"], additionalProperties: false } }, additionalProperties: false },
+    annotations: { title: "Voices: list, choose, download, remove", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     async run(a) {
-      if (a.install && a.remove) throw new ToolError("Give install or remove, not both.");
-      if (a.install) {
-        const j = await studio("POST", "/api/voice/install", {});
-        return reply(`Downloading the natural voice (${j.status || "queued"}). Follow it with job_status slug=voice-install.`, j);
+      if ([a.install, a.remove, a.like].filter(Boolean).length > 1) throw new ToolError("Give one of install, remove or like.");
+      const which = a.install || a.remove, engine = which && which !== true && which !== "supertonic" ? { engine: which } : {};
+      if (a.like) {
+        const r = await studio("POST", "/api/voice/like", a.like);
+        return reply(a.like.id ? `New ${a.like.lang === "ja" ? "Japanese" : "English"} videos start with ${a.like.id}.` : "Forgotten.", r);
       }
-      const v = a.remove ? await studio("POST", "/api/voice/remove", {}) : await studio("GET", "/api/voice");
-      return reply(v.installed ? `The natural voice (${v.name}) is here.` : `The natural voice is not here: install: true downloads it (${v.megabytes} MB, ${v.license}).`, v);
+      if (a.install) {
+        const j = await studio("POST", "/api/voice/install", engine);
+        return reply(`Downloading ${a.install === true ? "supertonic" : a.install} (${j.status || "queued"}). Follow it with job_status slug=voice-install.`, j);
+      }
+      const v = a.remove ? await studio("POST", "/api/voice/remove", engine) : await studio("GET", "/api/voice");
+      return reply([...(v.engines || []).map((e) => `- ${e.id} (${e.lang === "ja" ? "Japanese" : "English"}, ${e.megabytes} MB, ${e.license}): ${e.installed ? "here" : "not here"}`),
+        `- supertonic (31 languages, ${v.megabytes} MB, ${v.license}): ${v.installed ? "here" : "not here"}`,
+        ...(v.paid || []).map((p) => `- ${p.name} through ${p.through}: about $${p.usd} per 1,000 letters, ${p.key ? "key here" : "no key"}`),
+        `Voices: ${(v.voices || []).filter((x) => !x.paid).map((x) => x.id).join(", ") || "none yet"}`,
+        ...Object.entries(v.liked || {}).map(([l, id]) => `New ${l} videos start with ${id}.`)].join("\n"), v);
     },
   },
   {
@@ -1933,6 +1993,7 @@ const ASKED_AS = {
   closer_look: "vision model ollama signs settings | 画像認識 看板",
   closer_look_run: "vision scan now | 画像認識を実行",
   render_engine: "remotion hyperframes template | エンジン テンプレート",
+  app_stories: "feature explainer walkthrough tutorial how to demo tour steps scenes storyboard app video pronunciation reading | 機能紹介 使い方 解説 手順 チュートリアル 読み方 発音",
   natural_voice: "voiceover narrator speak read aloud tts download human | 自然な声 ナレーション 読み上げ 音声をダウンロード",
   website_snippets: "embed html schema json-ld seo | 埋め込み 構造化データ サイトに載せ",
   website_searches: "seo google keywords queries search console | 検索 キーワード 検索語",

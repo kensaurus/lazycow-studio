@@ -27,9 +27,10 @@ def _ai_health_per_test(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_natural_voice(tmp_path_factory, monkeypatch):
     """The natural voice may be downloaded on this computer (it is shared by every project); a test starts without it."""
-    from studio import natural_voice
+    from studio import natural_voice, voice_models
 
     monkeypatch.setattr(natural_voice, "HOME", tmp_path_factory.getbasetemp() / "no-voice" / "supertonic-3")
+    monkeypatch.setattr(voice_models, "HOME", tmp_path_factory.getbasetemp() / "no-voice")
 
 
 @pytest.fixture(autouse=True)

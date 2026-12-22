@@ -13,6 +13,8 @@ Object.assign(I18N.ja, {
   "pm.auto": "新しい動画は自動で送る", "pm.forget": "接続を解除", "pm.gone": "接続を解除しました。Mushiに送った動画はそのまま残ります。キーも無効にするには、Mushiで「Lazycow videos」を取り消してください。", "pm.busy": "送信中…", "pm.done": "Mushiに送りました。",
 });
 const PM = { open: false, busy: false, err: "", code: "" };
+/** The way in, before a Mushi project is connected: one small button beside Download. */
+const pmIcon = (k, r) => (r.ok && !k.mushi && !PM.open && !PM.busy ? `<button type="button" class="icon" data-pmopen="1" title="${esc(`${tr("pm.send")}. ${tr("pm.why")}`)}" aria-label="${esc(tr("pm.send"))}">${ico("send")}</button>` : "");
 function pmHtml(k, preset, r) {
   const link = k.mushi, sent = link && Object.values(link.sent || {}).some((x) => x.preset === preset && String(x.at) >= String(r.made));
   const err = PM.err ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(PM.err)}</p>` : "";
@@ -20,13 +22,13 @@ function pmHtml(k, preset, r) {
   if (link) return `<div class="pm"><div class="pm-row"><span>${ico(sent ? "check" : "info", "sm")} ${esc(sent ? tr("pm.in", { p: link.name || "Mushi" }) : tr("pm.not", { p: link.name || "Mushi" }))}</span>
       ${sent ? (link.view ? `<a href="${escUrl(link.view)}" target="_blank" rel="noopener">${esc(tr("pm.open"))}</a>` : "") + `<button type="button" class="linkbtn" data-pmsend="1">${esc(tr("pm.again"))}</button>` : `<button type="button" data-pmsend="1" data-kind="send">${esc(tr("pm.send"))}</button>`}</div>${err}
       <div class="pm-row meta"><label><input type="checkbox" id="pmAuto" ${link.auto ? "checked" : ""}> ${esc(tr("pm.auto"))}</label><button type="button" class="linkbtn" data-pmforget="1">${esc(tr("pm.forget"))}</button></div></div>`;
-  if (!PM.open) return `<div class="pm"><div class="pm-row"><button type="button" data-pmopen="1" data-kind="send" title="${esc(tr("pm.why"))}">${ico("users", "sm")}${esc(tr("pm.send"))}</button></div></div>`;
+  if (!PM.open) return "";  // its button is one of the row's: pmIcon
   return `<div class="pm open"><p>${esc(tr("pm.how"))}</p>
       <div class="pm-row"><input id="pmCode" aria-label="${esc(tr("pm.code"))}" placeholder="mushi1.…" autocomplete="off" spellcheck="false" value="${esc(PM.code)}">
       <button type="button" class="primary" data-pmconnect="1" data-kind="send">${esc(tr("pm.connect"))}</button><button type="button" class="linkbtn" data-pmcancel="1">${esc(tr("pm.cancel"))}</button></div>${err}</div>`;
 }
 async function pmDo(what, more = {}) {
-  const name = PV.kit?.name, preset = PV.preset;
+  const name = PV.kit?.name, preset = pvKey();
   if (!name || PM.busy) return;
   const kitNow = (kit) => { if (PV.kit?.name === name && kit?.name === name) PV.kit.mushi = kit.mushi; };
   Object.assign(PM, { busy: true, err: "" }); pvPaintAct();

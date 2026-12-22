@@ -37,14 +37,14 @@
     },
     "social-9x16": {
       "label": "Social 9:16 (Reels, Shorts, TikTok)",
-      "store": "social", "width": 1080, "height": 1920, "fps": 30, "minSec": 6, "maxSec": 60, "targetSec": 20,
+      "store": "social", "width": 1080, "height": 1920, "fps": 30, "minSec": 6, "maxSec": 90, "targetSec": 20,
       "frame": "device", "compare": true, "orientation": "portrait", "screens": ["phone", "tablet", "desktop"],
       "encode": { "profile": "high", "level": "4.0", "maxMb": 1000, "rateControl": "vbr", "videoKbps": 10000, "maxKbps": 12000, "bufsizeKbits": 24000,
                   "keyframeSec": 2, "audioKbps": 256, "audioRate": 48000, "audioBed": { "kind": "dither" } }
     },
     "social-1x1": {
       "label": "Social 1:1 (feeds)",
-      "store": "social", "width": 1080, "height": 1080, "fps": 30, "minSec": 6, "maxSec": 60, "targetSec": 16,
+      "store": "social", "width": 1080, "height": 1080, "fps": 30, "minSec": 6, "maxSec": 90, "targetSec": 16,
       "frame": "device", "compare": true, "orientation": "square", "screens": ["phone", "tablet", "desktop"],
       "encode": { "profile": "high", "level": "4.0", "maxMb": 1000, "rateControl": "vbr", "videoKbps": 8000, "maxKbps": 10000, "bufsizeKbits": 20000,
                   "keyframeSec": 2, "audioKbps": 256, "audioRate": 48000, "audioBed": { "kind": "dither" } }

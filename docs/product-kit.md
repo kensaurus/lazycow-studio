@@ -1,6 +1,6 @@
 # App videos
 
-Make an intro video for your app on your own computer: for Google Play and YouTube (16:9), for Reels, Shorts and TikTok (9:16), for feeds (1:1), or an App Store preview. It uses no AI and posts nothing. You get a file to upload yourself.
+Make an intro video for your app on your own computer: for Google Play and YouTube (16:9), for Reels, Shorts and TikTok (9:16), for feeds (1:1), or an App Store preview. It uses no AI unless you choose a voice of an AI service, and posts nothing. You get a file to upload yourself.
 
 ## Make one
 
@@ -28,21 +28,43 @@ This part is for every format except the App Store previews, which show only the
 
 | Setting | What you can choose |
 |---|---|
-| Voice | **None** (the default). **Computer voice**: a voice Windows or macOS already has, or one of ten **natural voices** (one download of 401 MB, English and Japanese); free, and nothing is sent. Say in your post that a natural voice is made by a computer. **My own voice**: record each line on the page, up to 20 seconds each. A line without a recording has no voice. |
+| Voice | **None** (the default). **Computer voice**: press **Compare voices**, and every voice reads a line of your own video; tick the one you like. Free, on your computer, nothing is sent: [AivisSpeech](https://github.com/Aivis-Project/AivisSpeech-Engine) (Japanese, 2.1 GB, also with the voices you add in AivisSpeech), [Irodori](https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-PDD-4step-GGUF) (Japanese, 1.8 GB, faster with a graphics card), [Phonon](https://huggingface.co/gradium/phonon-31m-en) (English, 75 MB), Supertonic (31 languages) and the voices Windows or macOS has. With an OpenRouter key also Google Gemini and ElevenLabs: the window shows the price, a line is paid once, and your spending limits hold. Say in your post that a natural voice is made by a computer. **My own voice**: record each line on the page, up to 20 seconds each. A line without a recording has no voice. |
 | Music | **Made for this video** (the default): written on your computer, on the beat of the cuts, with nothing to pay or credit. You can pick its mood. Or a track from your music library, or **No music**. |
 | Sound effects | **On**, **Soft** or **Off** |
 | Length | **Short, about 15 s** (up to about 18 s with a voice). **Longer, about 30 s**: as many pictures as fit in about 34 s; the page names any that are left out. |
 
 **Earlier videos.** When you make a video again, or change its words or pictures, the one before moves to **Earlier videos**. The studio keeps the last five for each app and format. Press one to compare it, download it or delete it.
 
-**Send to Mushi (optional).** If the app has a project in [Mushi Mushi](https://kensaur.us/mushi-mushi/), your team can watch its videos there. In Mushi, open the project's **App videos**, press **Connect Lazycow** and copy the code. Under a finished video, press **Send to Mushi** and paste it. After that, each new video of this app is sent by itself until you untick **Send new videos by themselves**. So is each explainer that shows the app's pictures. If the key is removed in Mushi, the studio asks for a new code. Nothing is sent before you connect. One code covers all of the app's releases. If you deleted a video in Mushi, **Send again** puts it back. The code holds a key, so do not share it. The studio keeps the key encrypted on Windows and in the system's key store on a Mac or Linux; on Linux without one, in a file only your user can read. **Disconnect** removes it from this computer; to end the key itself, revoke "Lazycow videos" in Mushi.
+**Send to Mushi (optional).** If the app has a project in [Mushi Mushi](https://kensaur.us/mushi-mushi/), your team can watch its videos there. In Mushi, open the project's **App videos**, press **Connect Lazycow** and copy the code. Under a finished video, press **Send to Mushi** and paste it. After that, each new video of this app is sent by itself until you untick **Send new videos by themselves**. So is each explainer that shows the app's pictures. To let the team choose the voice, press **Compare in Mushi** in **Compare voices**: one line of the video in every voice that is here goes to Mushi, and the voice picked there reads the next video. If the key is removed in Mushi, the studio asks for a new code. Nothing is sent before you connect. One code covers all of the app's releases. If you deleted a video in Mushi, **Send again** puts it back. The code holds a key, so do not share it. The studio keeps the key encrypted on Windows and in the system's key store on a Mac or Linux; on Linux without one, in a file only your user can read. **Disconnect** removes it from this computer; to end the key itself, revoke "Lazycow videos" in Mushi.
+
+## Stories
+
+The intro shows an app. A **story** explains it: what a person presses, and what comes of it. An app can have up to eight.
+
+1. On **Make › App videos**, press **New video** above the picture. It starts as a tour of your pictures.
+2. Open **Scenes**. Pick a scene, then choose **Show**, **Press** or **Type**.
+3. For a press, click the picture where the app is pressed. Then choose the picture that comes after it, and click where the result is.
+4. Write 2 to 5 words for the screen, and one short sentence for the voice. The voice sets how long a scene lasts, and its words also show as subtitles.
+5. Press **Make the video**.
+
+| Kind | Length | What it does |
+|---|---|---|
+| Teaser | about 15 s | One promise |
+| Feature | about 25 to 45 s | One thing the app does, step by step |
+| Tour | about 60 to 90 s | The main things, one scene each |
+
+A press always needs the real screen that comes after it, so a video cannot show something the app does not do. Typed words are the letters of the next picture.
+
+**How names are said.** A Japanese voice reads names in Latin letters badly. Under **Voice**, write such a name in kana (`Solo App`: `ソロアップ`). The words on the screen stay as they are. Common words, such as PDF and e-Tax, are already known ([shared/readings.json](../shared/readings.json)).
+
+For agents: MCP `app_stories` reads and writes them, and `make_product_video` with `story` renders one. In the API, `POST /api/product/kit` takes `stories`, and a story's video has the format `social-9x16--<story id>` wherever a preset is named.
 
 ## Other ways to make one
 
 - **From an agent (MCP):** `make_product_video({ link, preset })`, or `files` with `app`, or `kitUrl`. With only `name`, it makes a video of an app that is already in the studio. It returns a video id such as `pv-quiet-notes--social-9x16`.
   - `film` changes the look and sound (below), for example `film: { take: "next" }`.
   - Follow it with `job_status`. When it is done, the result holds the file's path and its link.
-  - `send_video_to_mushi({ name, preset })`, or `explainer` instead of `preset`, sends a finished video to the Mushi project a person connected on the page.
+  - `send_video_to_mushi({ name, preset })`, or `explainer` instead of `preset`, sends a finished video to the Mushi project a person connected on the page. With `voices: true` it sends the voices to compare instead.
   - `ai_estimate` (tools `["review"]`) and `ai_review` take the same id. They let the studio's AI reviewer watch the result, priced first and inside your AI limits. This is optional.
   - See [mcp.md](mcp.md).
 - **From another tool:** open `http://127.0.0.1:4317/#/product?link=<your store link>` or `?kit=<a kit's link>&preset=social-9x16`. The box is filled in; the person presses the button.
@@ -130,8 +152,8 @@ Every preset is in [shared/product-presets.json](../shared/product-presets.json)
 | `appstore-iphone-55` | 1080×1920 | 15-30 s | iPhone 5.5" (Home button). The app full screen. |
 | `appstore-ipad` | 1200×1600 | 15-30 s | iPad 13" and 11". The app full screen. |
 | `play-promo` | 1920×1080 | 15-120 s | A film with its own look, music and effects ([above](#look-sound-and-length)), and an end card. |
-| `social-9x16` | 1080×1920 | 6-60 s | The same, with captions inside the networks' safe zone. |
-| `social-1x1` | 1080×1080 | 6-60 s | The same, square. |
+| `social-9x16` | 1080×1920 | 6-90 s | The same, with captions inside the networks' safe zone. |
+| `social-1x1` | 1080×1080 | 6-90 s | The same, square. |
 
 Every preset renders H.264 High profile, yuv420p, with a stereo AAC track. Its default encoding meets its store (next section).
 

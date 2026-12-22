@@ -28,8 +28,12 @@ test("one preset list: shared/product-presets.json, the MCP tool's enum (in both
     assert.ok(inline, `${file} has no PRODUCT_PRESETS`);
     assert.deepEqual([...inline.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]), IDS, file);
   }
-  const spec = /ProductPreset:\s*\n\s*type: string\s*\n\s*enum: \[([^\]]+)\]/.exec(read("docs/openapi.yaml"))?.[1];
-  assert.deepEqual(spec.split(",").map((s) => s.trim()), IDS);
+  const spec = /ProductPreset:\s*\n\s*type: string\s*\n\s*pattern: "([^"]+)"/.exec(read("docs/openapi.yaml"))[1], ok = (id) => new RegExp(spec).test(id);
+  assert.deepEqual(spec.split("(--")[0].match(/[a-z]+(-[a-z0-9]+)+/g), IDS);
+  for (const id of IDS) {  // a format, or a format and a story of the app; the App Store's own previews have no stories
+    assert.ok(ok(id) && !ok(`${id}--`) && !ok(`${id}x`), id);
+    assert.equal(ok(`${id}--scan-2`), !id.startsWith("appstore"), id);
+  }
   for (const id of IDS) assert.match(read("docs/product-kit.md"), new RegExp("`" + id + "`"), `docs/product-kit.md names ${id}`);
 });
 
@@ -98,7 +102,7 @@ test("make_product_video: its schema, and a bad call refused before it reaches t
     assert.equal(tool.inputSchema.additionalProperties, false);
     assert.deepEqual(tool.inputSchema.properties.preset.enum, IDS);
     // encoding (0.32.0) and film (22 Dec 2026: the look, music, effects and voice) are optional and closed.
-    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ["app", "encoding", "film", "files", "kitUrl", "link", "name", "preset"].sort());
+    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ["app", "encoding", "film", "files", "kitUrl", "link", "name", "preset", "story"].sort());
     assert.equal(tool.inputSchema.properties.encoding.additionalProperties, false);
     const film = tool.inputSchema.properties.film;
     assert.equal(film.additionalProperties, false);
@@ -185,7 +189,7 @@ test("each preset's default encoding is complete, and the App Store holds 10-12 
 
 test("the console sends the film's settings and the Encoding panel's fields with the render, and checks those as they are typed", () => {
   const ui = read("server/ui/js/22-product.js");
-  assert.ok(ui.includes('post("/api/product/render", { name: PV.kit.name, preset: PV.preset, ...(Object.keys(look).length ? { film: look } : {}), ...(Object.keys(values).length ? { encoding: values } : {}) })'));
+  assert.ok(ui.includes('post("/api/product/render", { name: PV.kit.name, preset: pvKey(), ...(Object.keys(look).length ? { film: look } : {}), ...(Object.keys(values).length ? { encoding: values } : {}) })'));
   assert.ok(ui.includes("const values = PV.enc.values, look = { ...(pfHas() ? PV.film : {}), ...film };"), "what was changed on the page, then what this button adds");
   assert.ok(ui.includes('"/api/product/encoding/check"') && ui.includes('"/api/product/encoding/defaults"'));
   assert.ok(ui.includes('class="pv-adv"'), "an Advanced disclosure");

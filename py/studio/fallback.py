@@ -151,8 +151,8 @@ def chain(cap: str, first: tuple[str, str] | None = None, *, w: dict | None = No
                          "skip": why_not(cap, pid, mid, x.get("voice"), x.get("acceptRisk") is True)})
     else:
         for pid, mid, m in registry.models_for(cap):
-            if pid == first[0] or pid == "own":
-                continue  # the same service is out with it; your own server stands in through its own setting
+            if pid == first[0] or pid == "own" or m.get("speakers"):
+                continue  # the same service is out with it; your own server stands in through its own setting; a voice with speakers is picked by ear
             why = why_not(cap, pid, mid)
             if why and (m.get("risk") or "price" in why):
                 continue  # the automatic list never offers an unofficial route or an unpriced model

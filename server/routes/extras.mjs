@@ -10,11 +10,20 @@
  *        handler before them. test/openapi-routes.test.mjs reads server/routes/ too, so each path stays in docs/openapi.yaml.
  */
 import { readFileSync } from "node:fs";
+import { shareRuns } from "../py.mjs";
 
 /** @param {Record<string, any>} use */
 export function extraRoutes(use) {
   const { body, footMapPy, eyesPy, enginePy, voicePy, jobs, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy } = use;
   const send = (/** @type {any[]} */ ...answer) => { use.send(...answer); return true; };
+  const ENGINES = ["aivis", "irodori", "phonon"], badEngine = (/** @type {any} */ e) => e != null && !ENGINES.includes(e);
+  const once = shareRuns();  // the same line asked twice at the same moment is read, and paid for, once
+  const sound = async (/** @type {any} */ res, /** @type {any} */ ask) => {
+    const wav = readFileSync((await once(JSON.stringify(ask), () => voicePy("sample", ask))).file);
+    res.writeHead(200, { "content-type": "audio/wav", "content-length": wav.length, "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    res.end(wav);
+    return true;
+  };
   return async function handle(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
   /* The footage map (py/studio/footmap.py, BL-247): every clip placed by what it shows, coloured by use, with what to
      film next. Read-only; the layout is cached per set of clips (the first one takes seconds). */
@@ -50,27 +59,42 @@ export function extraRoutes(use) {
   if (url.pathname === "/api/render-engine/install" && req.method === "POST") {
     return send(res, 200, jobView(startTask("engine-install", "install", ["engine", "install"])));
   }
-  /* The natural read-aloud voice (py/studio/natural_voice.py): is it here; download it as a job (about 400 MB, once for
-     all projects); remove it; hear one line of any voice before a video is made. */
+  /* The natural read-aloud voice (py/studio/natural_voice.py): is it here; download it as a job (once for all projects;
+     engine: aivis or irodori for Japanese, about 2 GB each, or phonon for English, 75 MB; none: Supertonic, 31 languages, 400 MB); remove it;
+     hear a line in any voice before a video is made; keep one as the project's own. A voice of an AI service costs, so it is only read by POST with paid: true. */
   if (url.pathname === "/api/voice" && req.method === "GET") {
     try { return send(res, 200, await voicePy("status")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
   }
   if (url.pathname === "/api/voice/install" && req.method === "POST") {
-    return send(res, 200, jobView(startTask("voice-install", "install", ["voice", "install"])));
+    const b = await body(req);
+    if (badEngine(b.engine)) return send(res, 400, { error: "engine: aivis or irodori (Japanese) or phonon (English); leave it out for the voice in 31 languages", code: "bad_input" });
+    return send(res, 200, jobView(startTask("voice-install", "install", ["voice", "install", ...(b.engine ? ["--engine", b.engine] : [])])));
   }
   if (url.pathname === "/api/voice/remove" && req.method === "POST") {
     if (["queued", "running"].includes(jobs.get("voice-install")?.status)) return send(res, 409, { error: "The voice is being downloaded. Wait until it is ready, then remove it.", code: "busy" });
-    try { return send(res, 200, await voicePy("remove")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
+    if ([...jobs.values()].some((j) => ["product", "explainer"].includes(j.kind) && ["queued", "running"].includes(j.status))) return send(res, 409, { error: "A video is being made and may speak with this voice. Remove it when the video is done.", code: "busy" });
+    const b = await body(req);
+    if (badEngine(b.engine)) return send(res, 400, { error: "engine: aivis, irodori or phonon", code: "bad_input" });
+    try { return send(res, 200, await voicePy("remove", b.engine ? { engine: b.engine } : {})); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
   }
   if (url.pathname === "/api/voice/sample" && req.method === "GET") {
     const id = url.searchParams.get("id") || "", lang = url.searchParams.get("lang") || "en";
     if (!id || id.length > 300 || !/^(en|ja)$/.test(lang)) return send(res, 400, { error: "id: a voice from the app's filmChoices; lang: en or ja", code: "bad_input" });
-    try {
-      const sound = readFileSync((await voicePy("sample", { id, lang })).file);
-      res.writeHead(200, { "content-type": "audio/wav", "content-length": sound.length, "cache-control": "no-store", "x-content-type-options": "nosniff" });
-      res.end(sound);
-      return true;
-    } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
+    try { return await sound(res, { id, lang }); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
+  }
+  if (url.pathname === "/api/voice/sample" && req.method === "POST") {
+    const b = await body(req);
+    if (typeof b.id !== "string" || !b.id || b.id.length > 300 || !["en", "ja"].includes(b.lang)) return send(res, 400, { error: "id: a voice from GET /api/voice; lang: en or ja", code: "bad_input" });
+    if (b.line != null && (typeof b.line !== "string" || b.line.length > 300)) return send(res, 400, { error: "line: at most 300 letters", code: "bad_input" });
+    if (b.app != null && (typeof b.app !== "string" || b.app.length > 80)) return send(res, 400, { error: "app: an app's name in the address, such as my-app", code: "bad_input" });
+    if (b.say != null && (typeof b.say !== "object" || Array.isArray(b.say) || JSON.stringify(b.say).length > 8000)) return send(res, 400, { error: "say: how names are said, word to reading", code: "bad_input" });
+    if (b.speed != null && !(b.speed >= 0.6 && b.speed <= 1.6)) return send(res, 400, { error: "speed: 0.6 to 1.6", code: "bad_input" });
+    try { return await sound(res, { id: b.id, lang: b.lang, line: b.line || "", app: b.app || "", paid: b.paid === true, ...(b.say ? { say: b.say } : {}), ...(b.speed ? { speed: b.speed } : {}) }); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
+  }
+  if (url.pathname === "/api/voice/like" && req.method === "POST") {
+    const b = await body(req);
+    if (!["en", "ja"].includes(b.lang) || typeof b.id !== "string" || b.id.length > 300) return send(res, 400, { error: 'lang: en or ja; id: a voice from GET /api/voice, or "" for none', code: "bad_input" });
+    try { return send(res, 200, await voicePy("like", { lang: b.lang, id: b.id })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
   }
   /* Backups: what there is and how the last one went; one now; on/off, the folder and how many to keep. Putting one
      back is a command (npm run backup -- restore FILE) with the studio closed, never a route. */

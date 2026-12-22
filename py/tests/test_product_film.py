@@ -68,7 +68,7 @@ def test_good_settings_are_saved_and_what_is_not_named_stays(kit):
     _edit(length="full", music="off", effects="soft", voice={"kind": "own", "speed": 1.2}, look={"opening": "type", "song": "glass"})
     got = _edit(musicVolume=0.4, voice={"volume": 0.5}, look={"song": "auto"})["filmSettings"]
     assert got == {"take": 0, "length": "full", "look": {"opening": "type"},
-                   "sound": {"music": "off", "musicVolume": 0.4, "effects": "soft", "voice": {"kind": "own", "id": "", "speed": 1.2, "volume": 0.5}}}
+                   "sound": {"music": "off", "musicVolume": 0.4, "effects": "soft", "voice": {"kind": "own", "id": "", "speed": 1.2, "volume": 0.5, "say": {}}}}
     assert product.plan(product.load_kit("demo"), "social-9x16")["film"]["shots"][0]["stage"] == "type"
 
 

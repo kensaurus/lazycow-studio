@@ -166,7 +166,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 76 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 77 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -193,6 +193,7 @@ Tests (`npm test`):
 | `trip_films` | The long videos planned and built from a trip's footage; with `ideas: true`, what the footage can become, with minutes and price | no |
 | `make_trip_films` | Plan long videos, or build one (`build_film`), in the background. A plan that is there is replaced only with `replace: true` | yes, on this computer (chapter names and music cost a little, inside the AI limits) |
 | `make_product_video` | An intro video for an app, from its store page or website (`link`), your own `files`, or a release kit; with only `name`, for an app that is already in. Tall, wide, square, or an App Store preview from screen recordings; `film` changes its look, music, effects, voice and length ([product-kit.md](product-kit.md)). Returns the video id for `job_status` | yes, on this computer |
+| `app_stories` | An app's feature films, scene by scene: which screen, what is pressed, where the result is, the words and the voice. Read them, or replace them; `readings` says how a Japanese voice says names; `files` adds screenshots. Then `make_product_video` with `story` ([product-kit.md](product-kit.md#stories)) | yes, on this computer |
 | `app_video_extras` | An app's earlier videos and the lines its video says; keep your own recording of a line, or delete an earlier video | yes, on this computer |
 | `send_video_to_mushi` | Send a finished app video (`name`, `preset`), or an explainer that shows the app (`explainer`), to the app's Mushi project, where the team can watch it. A person connects the app first, on the App videos page. Mushi keeps one copy of a file, so sending it again is safe | yes (uploads the video to Mushi) |
 | `make_photo_posts` | Photo posts from the project's own photos: carousels in the studio's looks, or 9:16 Instagram Stories in one format (`storyFormat`: poll, quiz, sequence, slider, trio, countdown, addyours). A sticker format leaves an empty zone and names the sticker to add by hand in the Instagram app (the publishing API cannot add one); follow with `job_status` slug `stills` | yes, on this computer (posts nothing) |
@@ -240,7 +241,7 @@ Tests (`npm test`):
 | `moments` | How many videos are read into moments (each video split into the stretches that show one thing) | read-only |
 | `index_moments` | Read the videos not read yet into moments (a background job); `force` reads all again | starts a job on your computer |
 | `render_engine` | Which engine draws reels: `remotion` (the built-in looks, default), `hyperframes` (your own HTML composition; installed in Settings › Render engine) or `both` (Remotion, plus a HyperFrames copy at 9:16 to compare); `engine` and `template` change it | only its own setting |
-| `natural_voice` | Whether the natural read-aloud voice is on this computer; `install: true` downloads it (about 400 MB, once for all projects), `remove: true` frees the space | downloads or deletes its own files |
+| `natural_voice` | The read-aloud voices: with nothing, what can read now and which one new videos start with. `like` chooses that one per language. `install`: `aivis` (Japanese, 2.1 GB), `irodori` (Japanese, 1.8 GB), `phonon` (English, 75 MB) or `supertonic` (31 languages, 400 MB), once for all projects; `remove` frees the space | downloads or deletes its own files |
 | `website_snippets` | For the project's own website: `videos` (each YouTube reel as an embed with its schema.org VideoObject), `llms` (an llms.txt draft from approved facts), `speed` (Lighthouse on the home and booking pages; needs a free PageSpeed key) | no |
 | `website_searches` | The top Google web or video searches that showed the website, from its own Search Console | no |
 | `gbp_performance` | The Google Business Profile's daily numbers and each update's 7 days after against the 7 before | no |

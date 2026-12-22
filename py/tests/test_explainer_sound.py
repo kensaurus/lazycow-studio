@@ -46,7 +46,7 @@ def test_no_effect_is_heard_twice_running_and_a_script_always_sounds_the_same():
 def test_a_line_is_hurried_to_fit_and_left_out_when_it_cannot(monkeypatch, tmp_path):
     asked = []
 
-    def speak(lines, who, speed, folder):
+    def speak(lines, who, speed, folder, *_):
         asked.append(speed)
         folder.mkdir(parents=True, exist_ok=True)
         out = {}

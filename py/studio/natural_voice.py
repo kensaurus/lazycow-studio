@@ -93,11 +93,16 @@ def _sha(path: Path) -> str:
 
 
 def _fetch(name: str, size: int, sha: str, moved) -> None:
+    fetch(f"{PAGE}/resolve/{VERSION}/{name}", HOME / name, size, sha, moved)
+
+
+def fetch(url: str, dest: Path, size: int, sha: str, moved) -> None:
+    """One file of a voice, taken only when it is the size and has the SHA-256 that were written down for it."""
     import ssl
 
     import certifi
 
-    dest = HOME / name
+    name = dest.name
     dest.parent.mkdir(parents=True, exist_ok=True)
     part, why = dest.with_name(f"{dest.name}.{os.getpid()}.part"), ""  # its own, so that two downloads at once do not write into one file
     for _ in range(3):
@@ -105,7 +110,7 @@ def _fetch(name: str, size: int, sha: str, moved) -> None:
             return moved(size)
         got = 0
         try:
-            with urllib.request.urlopen(f"{PAGE}/resolve/{VERSION}/{name}", timeout=60, context=ssl.create_default_context(cafile=certifi.where())) as src, part.open("wb") as out:
+            with urllib.request.urlopen(url, timeout=60, context=ssl.create_default_context(cafile=certifi.where())) as src, part.open("wb") as out:
                 while (block := src.read(1 << 20)) and got + len(block) <= size:
                     out.write(block)
                     got += len(block)
@@ -116,7 +121,7 @@ def _fetch(name: str, size: int, sha: str, moved) -> None:
             why = "it is not the file that was asked for"
         except (OSError, http.client.HTTPException) as err:
             if getattr(err, "errno", None) == errno.ENOSPC:
-                _clear_parts()
+                part.unlink(missing_ok=True)
                 raise RuntimeError("The disk is full. Free some space and press the button again: what is here is kept.") from None
             why = str(getattr(err, "reason", "") or err) or type(err).__name__
         moved(-got)
@@ -412,24 +417,77 @@ HELLO = {"en": "Hello. This is how I sound in your video.", "ja": "こんにち�
 
 
 def sample(req: dict) -> dict:
-    """One short line in any voice of studio.voice, to hear it before a video is made: {"file"}."""
-    from studio import voice
+    """One line in any voice of studio.voice, to hear it before a video is made: {"file"}. {id, lang, line?, app?, say?, speed?, paid?}:
+    with an app its names are said its way (say, speed: as the page has them now, before they are saved), and the line is
+    kept in its folder, so its video uses it as it is. paid: true is
+    needed for a voice of an AI service: it costs."""
+    from studio import aivis, voice, voice_models
 
     lang = "ja" if str(req.get("lang") or "").startswith("ja") else "en"
-    here = voices(lang) if str(req.get("id")).startswith("natural:") else voice.voices(lang)  # asking Windows for its list takes seconds
-    who = next((v for v in here if v["id"] == req.get("id")), None)
+    who_id = str(req.get("id") or "")
+    if who_id.startswith("paid:") and req.get("paid") is not True:
+        return {"error": "That voice costs money. Send paid: true to hear it."}
+    line = " ".join(str(req.get("line") or "").split())[:300] or HELLO[lang]
+    ours = voice_models.voices(lang) + voices(lang)
+    here = ours if who_id.partition(":")[0] in ("natural", *voice_models.ENGINES) else voice.voices(lang, paid=who_id.startswith("paid:"))  # asking Windows for its list takes seconds
+    who = next((v for v in here if v["id"] == who_id), None)
     if not who:
         return {"error": "That voice is not on this computer."}
-    got, _ = voice.speak([HELLO[lang]], who, 1.0, TOOLS / "voice" / "samples")
-    return {"file": got[HELLO[lang]]["file"]} if got else {"error": "That voice could not be played. Choose another one."}
+    folder, say, speed = TOOLS / "voice" / "samples", None, 1.0
+    if req.get("app"):
+        from studio import product
+
+        try:
+            kit = product.load_kit(str(req["app"]))
+        except product.KitError as err:
+            return {"error": str(err)}
+        want = product.film_settings(kit)["sound"]["voice"]
+        folder, say, speed = product.HOME / kit["name"] / "voice", want["say"], float(want["speed"])
+    if isinstance(req.get("say"), dict):
+        from studio import reading
+
+        say = reading.own(req["say"])
+    if isinstance(req.get("speed"), (int, float)) and 0.6 <= req["speed"] <= 1.6:
+        speed = round(float(req["speed"]), 2)
+    why: list[str] = []
+    try:
+        got, _ = voice.speak([line], who, speed, folder, say, why, again=True)
+    finally:
+        if who.get("engine") == "aivis":
+            aivis.stay()
+    return {"file": got[line]["file"]} if got else {"error": " ".join(["That voice could not be played.", *(why or ["Choose another one."])])}
+
+
+def like(req: dict) -> dict:
+    from studio import voice
+
+    try:
+        return {"liked": voice.like(str(req.get("lang") or ""), str(req.get("id") or ""))}
+    except ValueError as err:
+        return {"error": str(err)}
+
+
+def everything() -> dict:
+    """What there is, for a page or an assistant: every voice that can read now, per language, and what can be fetched."""
+    from studio import paid_voice, voice
+
+    return {"voices": voice.voices(paid=False) + [v for lang in ("ja", "en") for v in paid_voice.voices(lang)], "liked": voice.liked(), "paid": paid_voice.services()}
 
 
 def main(argv: list[str]) -> int:
-    """python -m studio.natural_voice status|remove|sample, JSON on stdin (server/review.mjs pyJson). Installing is a
+    """python -m studio.natural_voice status|remove|sample|like, JSON on stdin (server/review.mjs pyJson). Installing is a
     job: python -m studio voice install."""
     action = argv[0] if argv else "status"
     req = json.loads((sys.stdin.read() if not sys.stdin.isatty() else "") or "{}")
-    print(json.dumps(sample(req) if action == "sample" else remove() if action == "remove" else status(), ensure_ascii=False))
+    from studio import voice_models
+
+    if action in ("sample", "like"):
+        print(json.dumps({"sample": sample, "like": like}[action](req), ensure_ascii=False))
+        return 0
+    if action == "remove" and req.get("engine") in voice_models.ENGINES:
+        voice_models.remove(req["engine"])
+    out = remove() if action == "remove" and not req.get("engine") else status()
+    print(json.dumps({**out, "engines": voice_models.status(), **everything()}, ensure_ascii=False))
     return 0
 
 

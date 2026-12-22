@@ -502,7 +502,7 @@ const I18N = {
    
     "pv.job.queued": "Waiting its turn (number {n})", "pv.job.running": "Rendering", "pv.job.stop": "Stop", "pv.job.failed": "The render did not finish.", "pv.job.done": "Product video ready: it meets the preset's spec.",
     "pv.job.queuedt": "Queued: about {s} of video.",
-    "pv.res.ok": "Right size and format for {l}.", "pv.res.dl": "Download", "pv.res.copy": "Copy file path", "pv.res.copied": "File path copied",
+    "pv.res.dl": "Download", "pv.res.copy": "Copy file path", "pv.res.copied": "File path copied",
     "pv.res.play": "Google Play takes its promo video as a YouTube link: upload this file to YouTube, then paste the link in Play Console › Main store listing.", "pv.res.asc": "Upload it in App Store Connect › your app › App Previews and Screenshots.",
     "pv.ai.go": "Review with AI…", "pv.ai.tip": "The studio's AI reviewer watches it and suggests fixes. Priced first, inside your AI limits.", "pv.ai.ask": "The AI review costs about ${usd}, inside your AI limits. Go ahead?",
     "pv.ai.busy": "The reviewer is watching it…", "pv.ai.scores": "Hook {h}/10 · look {l}/10",
@@ -1018,7 +1018,7 @@ const I18N = {
    
     "pv.job.queued": "順番待ち（{n}番目）", "pv.job.running": "書き出し中", "pv.job.stop": "止める", "pv.job.failed": "書き出しが最後まで終わりませんでした。", "pv.job.done": "プロダクト動画ができました。プリセットの仕様に合っています。",
     "pv.job.queuedt": "書き出しに入れました：約{s}の動画。",
-    "pv.res.ok": "{l}の仕様に合っています。", "pv.res.dl": "ダウンロード", "pv.res.copy": "ファイルの場所をコピー", "pv.res.copied": "ファイルの場所をコピーしました",
+    "pv.res.dl": "ダウンロード", "pv.res.copy": "ファイルの場所をコピー", "pv.res.copied": "ファイルの場所をコピーしました",
     "pv.res.play": "Google Playのプロモ動画はYouTubeのリンクで登録します。このファイルをYouTubeに上げて、Play Console › メインのストアの掲載情報にリンクを貼ってください。", "pv.res.asc": "App Store Connect › アプリ › Appプレビューとスクリーンショットからアップロードしてください。",
     "pv.ai.go": "AIで確認…", "pv.ai.tip": "スタジオのAIレビューが動画を見て、直すとよい点を提案します。先に料金を出し、AIの上限の中で動きます。", "pv.ai.ask": "AIの確認は約${usd}かかります（AIの上限の中）。進めますか？",
     "pv.ai.busy": "AIが動画を確認しています…", "pv.ai.scores": "つかみ {h}/10・見た目 {l}/10",

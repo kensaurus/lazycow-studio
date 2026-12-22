@@ -262,8 +262,8 @@ def _template(tid: str) -> dict:
 def _cheapest(cap: str, live: dict) -> tuple[str, str] | None:
     rows = []
     for pid, mid, m in registry.models_for(cap):
-        if m.get("risk") or m.get("voiceRequired") or registry.FORBIDDEN.search(mid):
-            continue
+        if m.get("risk") or m.get("voiceRequired") or m.get("speakers") or registry.FORBIDDEN.search(mid):
+            continue  # speakers: a person hears these and picks one (studio.paid_voice); never chosen by price
         c = per_reel(cap, pid, mid, live)["usd"]
         if c is not None:
             rows.append((not _key(pid), c, not m.get("default"), pid, mid))

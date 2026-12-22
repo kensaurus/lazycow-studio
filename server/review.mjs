@@ -196,8 +196,11 @@ async function dropUpload(out, file) {
   try { unlinkSync(file); } catch { /* never written */ }
 }
 const PV_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const PV_ID = /^pv-([a-z0-9]+(?:-[a-z0-9]+)*)--([a-z0-9]+(?:-[a-z0-9]+)*)$/;
-const pvParse = (id) => { const m = PV_ID.exec(String(id || "")); return m && PV_PRESETS[m[2]] && m[1].length <= 40 ? { name: m[1], preset: m[2] } : null; };
+const PV_ID = /^pv-([a-z0-9]+(?:-[a-z0-9]+)*)--([a-z0-9]+(?:-[a-z0-9]+)*(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?)$/;
+/** The format of "social-9x16" or, for an app's own story, of "social-9x16--scan"; undefined when there is none. */
+const PV_FORMAT = /^([a-z0-9]+(?:-[a-z0-9]+)*)(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?$/;
+const pvFormat = (id) => { const m = PV_FORMAT.exec(String(id || "")); return m && id.length <= 64 && Object.hasOwn(PV_PRESETS, m[1]) && !(PV_PRESETS[m[1]].frame === "none" && m[1] !== id) ? PV_PRESETS[m[1]] : undefined; };
+const pvParse = (id) => { const m = PV_ID.exec(String(id || "")); return m && pvFormat(m[2]) && m[1].length <= 40 ? { name: m[1], preset: m[2] } : null; };
 const TYPES = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".m4a": "audio/mp4",
   ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".flac": "audio/flac", ".json": "application/json" };
 const ENV = { ...process.env, PYTHONPATH: join(ROOT, "py"), PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" };
@@ -670,7 +673,7 @@ const visitsPy = (action, input = {}) => pyJson("studio.visits", "Website visits
 const footMapPy = (input = {}) => pyJson("studio.footmap", "The footage map", "map", input, 180_000);
 const eyesPy = (action, input = {}) => pyJson("studio.eyes", "The closer look", action, input, 30_000);
 const enginePy = (action, input = {}) => pyJson("studio.engines", "The render engine", action, input, 30_000);
-const voicePy = (action, input = {}) => pyJson("studio.natural_voice", "The voice", action, input, 60_000);
+const voicePy = (action, input = {}) => pyJson("studio.natural_voice", "The voice", action, input, action === "sample" ? 240_000 : 60_000);
 const websitePy = (action, input = {}) => pyJson("studio.website", "The website snippets", action, input, 400_000);
 const searchesPy = (input) => pyJson("studio.searchconsole", "Search Console", "queries", input, 60_000);
 const gbpPy = (input, action = "performance") => pyJson("studio.gbp", "The Google Maps listing numbers", action, input, 60_000);
@@ -3206,13 +3209,13 @@ const server = createServer(async (req, res) => {
       if (!PV_NAME.test(name) || name.length > 40) return send(res, 400, { error: "name: a kit's name from GET /api/product." });
       try {
         const kit = await pvRun("kit", { name });
-        const jobsOf = Object.fromEntries(Object.keys(PV_PRESETS).map((p) => [p, jobs.get(`pv-${name}--${p}`)]).filter(([, j]) => j).map(([p, j]) => [p, jobView(j)]));
+        const jobsOf = Object.fromEntries([...jobs.values()].filter((j) => j.kind === "product" && pvParse(j.slug)?.name === name).map((j) => [pvParse(j.slug).preset, jobView(j)]));
         return send(res, 200, { ...kit, jobs: jobsOf });
       } catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
     if (req.method === "GET" && url.pathname === "/api/product/plan") {
       const name = url.searchParams.get("name") || "", preset = url.searchParams.get("preset") || "";
-      if (!PV_NAME.test(name) || name.length > 40 || !PV_PRESETS[preset]) return send(res, 400, { error: `name and preset (${Object.keys(PV_PRESETS).join(", ")}).` });
+      if (!PV_NAME.test(name) || name.length > 40 || !pvFormat(preset)) return send(res, 400, { error: `name and preset (${Object.keys(PV_PRESETS).join(", ")}).` });
       // fps: the render's frame rate when its encoding changes it (Python keeps only one of the encoding's choices).
       // film: other settings to look at (JSON, as POST /api/product/render takes them); nothing is saved.
       const fps = Number(url.searchParams.get("fps")) || undefined;
@@ -3237,6 +3240,7 @@ const server = createServer(async (req, res) => {
         if (b.files.length > 24 || b.files.some((f) => typeof f !== "string" || !f.trim() || f.length > 1000)) return send(res, 400, { error: "files: up to 24 paths of pictures or recordings on this computer.", code: "bad_input" });
         input.files = b.files;
         for (const k of ["app", "tagline"]) if (typeof b[k] === "string") input[k] = b[k].slice(0, 200);
+        if (b.storyOnly === true) input.storyOnly = true;
       } else return send(res, 400, { error: "kitUrl: the app's App Store or Google Play link, or a release kit's https:// link (or files: screenshots and recordings on this computer, or kitPath: a kit folder).", code: "bad_input" });
       if (b.name !== undefined && b.name !== null && b.name !== "") {
         if (typeof b.name !== "string" || !PV_NAME.test(b.name) || b.name.length > 40) return send(res, 400, { error: "name: lowercase letters, digits and single dashes (at most 40).", code: "bad_input" });
@@ -3260,7 +3264,7 @@ const server = createServer(async (req, res) => {
         await pipeline(req, async function* (chunks) {
           for await (const c of chunks) { got += c.length; if (got > MAX) throw Object.assign(new Error("That file is over 250 MB."), { status: 413 }); yield c; }
         }, out);  // closes the file also when the page goes away half way
-        answer = [200, await pvTurn(() => pvRun("add", { files: [file], labels: [(q.get("file") || "screen").slice(0, 120)], app: (q.get("app") || "").slice(0, 200), ...(name ? { name } : {}), busy: pvBusy() }))];
+        answer = [200, await pvTurn(() => pvRun("add", { files: [file], labels: [(q.get("file") || "screen").slice(0, 120)], ...(q.get("storyOnly") === "1" ? { storyOnly: true } : {}), app: (q.get("app") || "").slice(0, 200), ...(name ? { name } : {}), busy: pvBusy() }))];
       } catch (e) { answer = [e.status || 500, { error: e.message, code: e.code || "error" }]; }
       await dropUpload(out, file);
       return send(res, ...answer);
@@ -3274,13 +3278,16 @@ const server = createServer(async (req, res) => {
       if (b.captions && typeof b.captions === "object" && !Array.isArray(b.captions)) input.captions = Object.fromEntries(Object.entries(b.captions).slice(0, 40).map(([k, v]) => [k, String(v ?? "").slice(0, 300)]));
       if (Array.isArray(b.remove)) input.remove = b.remove.slice(0, 40).map(String);
       if (b.film !== undefined) input.film = b.film;
+      // The app's own films, scene by scene (py/studio/film_story.py checks them), and pictures only they show.
+      if (b.stories !== undefined) input.stories = b.stories;
+      if (b.storyOnly !== undefined) input.storyOnly = b.storyOnly;
       try { return send(res, 200, await pvTurn(() => pvRun("edit", { ...input, busy: pvBusy() }))); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
     if (req.method === "POST" && url.pathname === "/api/product/render") {
       const b = await body(req);
       if (typeof b.name !== "string" || !PV_NAME.test(b.name) || b.name.length > 40) return send(res, 400, { error: "name: a kit's name from GET /api/product.", code: "bad_input" });
-      if (typeof b.preset !== "string" || !PV_PRESETS[b.preset]) return send(res, 400, { error: `preset: one of ${Object.keys(PV_PRESETS).join(", ")}.`, code: "bad_input" });
+      if (typeof b.preset !== "string" || !pvFormat(b.preset)) return send(res, 400, { error: `preset: one of ${Object.keys(PV_PRESETS).join(", ")}.`, code: "bad_input" });
       const enc = pvEncoding(b.encoding);
       if (!enc.ok) return send(res, 400, { error: enc.error, code: "bad_input" });
       try {
@@ -3320,9 +3327,9 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/product/mushi") {
       const b = await body(req);
       if (typeof b.name !== "string" || !PV_NAME.test(b.name) || b.name.length > 40) return send(res, 400, { error: "name: a kit's name from GET /api/product.", code: "bad_input" });
-      if (!["connect", "send", "auto", "forget"].includes(b.do)) return send(res, 400, { error: "do: one of connect, send, auto, forget.", code: "bad_input" });
+      if (!["connect", "send", "auto", "forget", "voices", "picks"].includes(b.do)) return send(res, 400, { error: "do: one of connect, send, auto, forget, voices, picks.", code: "bad_input" });
       const input = { name: b.name, do: b.do, ...(typeof b.code === "string" ? { code: b.code } : {}), ...(typeof b.auto === "boolean" ? { auto: b.auto } : {}), ...(typeof b.preset === "string" ? { preset: b.preset } : {}), ...(typeof b.version === "string" ? { version: b.version } : {}), ...(typeof b.explainer === "string" ? { explainer: b.explainer } : {}) };
-      try { return send(res, 200, await (b.do === "send" ? pvRun("mushi", input) : pvTurn(() => pvRun("mushi", input)))); }
+      try { return send(res, 200, await (["send", "voices"].includes(b.do) ? pvRun("mushi", input) : pvTurn(() => pvRun("mushi", input)))); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
     if (req.method === "POST" && url.pathname === "/api/product/version/delete") {
@@ -3333,7 +3340,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/product/encoding/check") {
       const b = await body(req);
-      if (typeof b.preset !== "string" || !PV_PRESETS[b.preset]) return send(res, 400, { error: `preset: one of ${Object.keys(PV_PRESETS).join(", ")}.`, code: "bad_input" });
+      if (typeof b.preset !== "string" || !pvFormat(b.preset)) return send(res, 400, { error: `preset: one of ${Object.keys(PV_PRESETS).join(", ")}.`, code: "bad_input" });
       if (b.name !== undefined && b.name !== null && (typeof b.name !== "string" || !PV_NAME.test(b.name) || b.name.length > 40)) return send(res, 400, { error: "name: a kit's name from GET /api/product.", code: "bad_input" });
       const enc = pvEncoding(b.encoding);
       if (!enc.ok) return send(res, 400, { error: enc.error, code: "bad_input" });
@@ -3342,7 +3349,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname === "/api/product/encoding/defaults") {
       const b = await body(req);
-      if (typeof b.preset !== "string" || !PV_PRESETS[b.preset]) return send(res, 400, { error: `preset: one of ${Object.keys(PV_PRESETS).join(", ")}.`, code: "bad_input" });
+      if (typeof b.preset !== "string" || !pvFormat(b.preset)) return send(res, 400, { error: `preset: one of ${Object.keys(PV_PRESETS).join(", ")}.`, code: "bad_input" });
       const enc = pvEncoding(b.encoding);
       if (!enc.ok) return send(res, 400, { error: enc.error, code: "bad_input" });
       // This project's default for the preset (encoding: null clears it); refused when a rule the store requires breaks.
@@ -3354,13 +3361,13 @@ const server = createServer(async (req, res) => {
       if (!PV_NAME.test(name) || name.length > 40) return send(res, 400, "name", "text/plain");
       if (kind === "video") {
         const preset = url.searchParams.get("preset") || "";
-        if (!PV_PRESETS[preset]) return send(res, 400, "preset", "text/plain");
+        if (!pvFormat(preset)) return send(res, 400, "preset", "text/plain");
         if (url.searchParams.get("download") === "1") res.setHeader("content-disposition", `attachment; filename="${name}-${preset}.mp4"`);
         return sendFile(req, res, join(PRODUCT, name, "renders", `${preset}.mp4`));
       }
       if (kind === "version") {
         const v = url.searchParams.get("version") || "";
-        if (!/^[a-z0-9-]{1,30}~\d{14}$/.test(v)) return send(res, 400, "version", "text/plain");
+        if (!/^[a-z0-9-]{1,64}~\d{14}$/.test(v)) return send(res, 400, "version", "text/plain");
         if (url.searchParams.get("download") === "1") res.setHeader("content-disposition", `attachment; filename="${name}-${v.replace("~", "-")}.mp4"`);
         return sendFile(req, res, join(PRODUCT, name, "versions", `${v}.mp4`));
       }
