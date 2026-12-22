@@ -1,6 +1,4 @@
 """Explainers without a photo library: a cover and an end with no picture, and an app's own screens (app:<kit>/<screen>)."""
-import json
-
 import pytest
 from PIL import Image
 

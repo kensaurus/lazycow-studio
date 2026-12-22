@@ -350,8 +350,6 @@ def main() -> None:
                         continue
                 print(json.dumps(story_reels.build(slug), ensure_ascii=False))
     elif args.cmd == "audio":
-        import time
-
         from studio import sound
 
         if args.synth:
