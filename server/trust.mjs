@@ -9,7 +9,8 @@
  * NOTES: Pure functions, so test/trust.test.mjs checks each rule without starting the server.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
-import { resolve, sep } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
 
 /* A slug or network id goes on Python's command line (`studio reels --build <slug>`, `studio publish <slug> <net>`).
    It must never start with "-", or argparse reads it as an option (`--due`, `--force`, `-h`). */
@@ -243,6 +244,21 @@ export function readJson(req, limit = BODY_LIMIT) {
   });
 }
 
+/**
+ * A video's record with its own files where they are now. A project that was moved, restored or merged can name them
+ * by their name only, or by the folder they were made in; the page would then ask for a file "outside studio folders"
+ * and show a player that never starts (22 Dec 2026). The record on disk stays as it is.
+ */
+export function ownFiles(record, folder) {
+  const here = (p) => {
+    if (typeof p !== "string" || !p || dirname(p) === folder) return p;
+    const near = join(folder, p.split(/[\\/]/).pop());
+    return existsSync(near) ? near : p;
+  };
+  if (record?.outputs) for (const k of Object.keys(record.outputs)) record.outputs[k] = here(record.outputs[k]);
+  if (record?.audio?.wave) record.audio.wave = here(record.audio.wave);
+  return record;
+}
 /**
  * A Range header against a file of `size` bytes: null (no usable range: send the whole file),
  * {start, end} (inclusive), or "unsatisfiable" (answer 416). Handles "bytes=a-b", "bytes=a-" and "bytes=-n".

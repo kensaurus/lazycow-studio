@@ -71,6 +71,12 @@ def _portable(text: str) -> str:
         return re.split(r"[\\/]", text)[-1]
 
 
+def _beside(text: str, home: Path) -> str:
+    """A video that was made in another folder and moved here: its own files are the ones beside it."""
+    name = re.split(r"[\\/]", text)[-1]
+    return str(home / name) if FILE.fullmatch(name) and Path(name).suffix in KINDS and (home / name).is_file() else text
+
+
 def _local(text: str) -> str:
     return str(DATA / PurePosixPath(text[len(HERE) + 1:])) if text.startswith(HERE + "/") and ".." not in text else text
 
@@ -136,7 +142,7 @@ def pack(req: dict) -> dict:
         for slug, r in reels.items():
             for f in _files(DATA / "renders" / f"story-{slug}") if movies and r.get("kind") == "explainer" else []:
                 if f.suffix == ".json":
-                    put(f"explainers/{slug}/{f.name}", _each(_read(f), _portable))
+                    put(f"explainers/{slug}/{f.name}", _each(_read(f), lambda s, home=f.parent: _portable(_beside(s, home))))
                 else:
                     z.write(f, f"explainers/{slug}/{f.name}")
     return {"file": str(out), "bytes": out.stat().st_size, "apps": len(mine), "reels": len(reels), "footage": [str(p) for p in roots],

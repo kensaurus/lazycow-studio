@@ -170,6 +170,10 @@ def handle(req: dict) -> dict:
     act, slug = req.get("action"), str(req.get("slug") or "")
     if act == "board":
         return board(slug)
+    if act == "locked":  # any video, an explainer too: may it be made again?
+        from studio.ai import locked
+
+        return {"slug": slug, "locked": locked(slug)}
     if act == "others":
         return others(slug, req.get("shot"), str(req.get("words") or ""), req.get("limit") or 3)
     if act == "swap":

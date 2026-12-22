@@ -144,3 +144,10 @@ def test_a_render_asked_for_by_a_page_leaves_a_reel_approved_meanwhile(monkeypat
     monkeypatch.setattr("sys.argv", ["studio", "reels", "--build", "deck-1"])  # a person's own press in the studio
     cli.main()
     assert made == ["deck-1"]
+
+
+def test_an_explainer_can_be_asked_whether_it_may_be_made_again(monkeypatch):
+    from studio import ai, storyboard
+
+    monkeypatch.setattr(ai, "review_status", lambda slug: {"how-1": "review", "how-2": "approved"}[slug])
+    assert [storyboard.handle({"action": "locked", "slug": s})["locked"] for s in ("how-1", "how-2")] == [False, True]
