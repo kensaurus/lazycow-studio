@@ -36,12 +36,14 @@ async function pvOpen(name, draw = true) {
   PV.kitName = name; PV.kitBusy = true;
   if (draw && page === "product") renderHome(true);
   try {
-    PV.kit = await api(`/api/product/kit?name=${encodeURIComponent(name)}`);
+    const kit = await api(`/api/product/kit?name=${encodeURIComponent(name)}`);
+    if (PV.kitName !== name) return;  // another app was picked meanwhile
+    PV.kit = kit;
     for (const j of Object.values(PV.kit.jobs || {})) PV.jobs[j.slug] = j;
     const fits = PV.kit.fits || {};
     if (!PV.preset || !fits[PV.preset]?.ok) PV.preset = (fits["social-9x16"]?.ok ? "social-9x16" : Object.keys(fits).find((p) => fits[p].ok)) || PV.preset || Object.keys(PV.view?.presets || {})[0] || null;
     PV.plan = null; PV.planOf = ""; PV.err = null;
-  } catch (err) { PV.kit = null; PV.err = err.message; }
+  } catch (err) { if (PV.kitName !== name) return; PV.kit = null; PV.err = err.message; }
   PV.kitBusy = false;
   if (draw && page === "product") renderHome(true);
   pvPlan();
@@ -99,14 +101,13 @@ Object.assign(I18N.ja, {
 const PV_ACCEPT = "image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.mov,.m4v";
 function renderProduct() {
   const head = `<div class="pagehead">${crumbs([tr("nav.product")])}</div>`;
-  if (!PV.view) { $("#home").innerHTML = head + loadingHtml(tr("nav.product")); pvLoad(); return; }
+  // #/product/<name> opens that app; pressing an app puts its name there, so a reload and the back button keep it.
+  const named = /^#\/product\/([a-z0-9-]{1,40})(?:\?|$)/.exec(location.hash)?.[1];
+  if (!PV.view) { PV.kitName = named || PV.kitName; $("#home").innerHTML = head + loadingHtml(tr("nav.product")); pvLoad(); return; }
   const kits = PV.view.kits || [];
   // A link handed over by another tool (#/product?link=…) only fills the box: the person presses the button.
   const q = new URLSearchParams(location.hash.split("?")[1] || ""), handed = q.get("link") || q.get("kit") || "";
-  // #/product/<name> opens that app; pressing an app puts its name there, so a reload and the back button keep it.
-  const named = /^#\/product\/([a-z0-9-]{1,40})(?:\?|$)/.exec(location.hash)?.[1];
   if (named && named !== PV.kitName && (PV.view?.kits || []).some((k) => k.name === named)) setTimeout(() => pvOpen(named));
-  else if (named && !PV.view) PV.kitName = named;
   if (handed && handed !== PV.handed) { PV.handed = handed; PV.src = handed.slice(0, 4000); PV.more = true; PV.wantPreset = q.get("preset") || null; }
   const adding = !kits.length || PV.more || PV.adding;
   $("#home").innerHTML = `${head}<div class="pv">

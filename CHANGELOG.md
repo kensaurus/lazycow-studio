@@ -2,6 +2,19 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.47.1 (2026-12-22)
+
+### Fixed
+- **An explainer did not play after its project was moved, merged or imported.** Its record had lost the folder of its
+  video. A project this happened to repairs itself: nothing to do.
+- **With several Lazycow tabs open, videos stopped loading and the next tab stayed empty.** A browser keeps at most six
+  connections to one address, and every tab and every paused video held one. All tabs now share one for live updates, and
+  a video is sent in pieces.
+- A video that cannot be loaded says so. It looked as if it was still loading.
+- A link to an app on Make › App videos opens that app straight away. Another app was loaded first.
+- The voice reads "m", "km", "kg" and "&" as words, and leaves Japanese letters out of an English line.
+- `render_reel` and `POST /api/render` make an explainer again. They were refused since 0.45.0.
+
 ## 0.47.0 (2026-12-22)
 
 ### Added

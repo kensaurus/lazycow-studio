@@ -772,8 +772,31 @@ document.addEventListener("click", async (e) => {
   try { await post("/api/job/cancel", { slug: c.dataset.cancel }); toast(`${ico("x", "sm")} ${esc(tr("job.stopping", { s: c.dataset.cancel }))}`); }
   catch (err) { c.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
 });
+/* The studio's live updates, once for all open tabs. A browser opens at most six connections to one address, and an
+   EventSource keeps one for as long as its tab is open: with a few Lazycow tabs open, videos stopped loading and the
+   next tab stayed empty (22 Dec 2026). The tab that holds the lock listens and tells the others; when it closes, the
+   next one takes over. Where there are no locks (plain http on a network), each tab listens by itself. */
+function sharedEvents(url) {
+  const on = new Map(), hub = { onopen: null, onerror: null, addEventListener: (name, fn) => on.set(name, fn) };
+  const got = (m) => (m.name === "open" ? hub.onopen?.() : m.name === "error" ? hub.onerror?.() : on.get(m.name)?.({ data: m.data }));
+  const listen = (tell) => {
+    const es = new EventSource(url);
+    es.onopen = () => tell({ name: "open" });
+    // Any answer but 200 (a proxy while the studio restarts) ends an EventSource for good: open another.
+    es.onerror = () => { tell({ name: "error" }); if (es.readyState === EventSource.CLOSED) setTimeout(() => listen(tell), 5000); };
+    for (const name of on.keys()) es.addEventListener(name, (e) => tell({ name, data: e.data }));
+  };
+  setTimeout(() => {  // after live() has said what it listens to
+    if (!navigator.locks || !window.BroadcastChannel) return listen(got);
+    const tabs = new BroadcastChannel("lc.events");
+    tabs.onmessage = (e) => got(e.data);
+    hub.onopen?.();  // another tab may be listening already: this one catches up now
+    navigator.locks.request("lc.events", () => { listen((m) => { tabs.postMessage(m); got(m); }); return new Promise(() => {}); });
+  });
+  return hub;
+}
 function live() {
-  const es = new EventSource("/api/events");
+  const es = sharedEvents("/api/events");
   // The browser reconnects by itself; meanwhile the page says the server is away, and catches up when it is back.
   es.onerror = () => { sys.check(); };
   es.onopen = () => { board.live = true; loadJobs(); if (sys.down) { sys.offline(false); loadOverview().catch(() => {}); } };

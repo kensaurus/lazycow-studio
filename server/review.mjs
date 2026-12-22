@@ -58,7 +58,7 @@ import { checkFolder, typedFolder } from "./fspick.mjs";
 import { assemblePage, pageFiles, withReportButton } from "./ui.mjs";
 import { lastError, pythonRunner, resultOf, shareRuns } from "./py.mjs";
 import { firstStartRead } from "./first-start.mjs";
-import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, staleWordsNote, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
+import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, ownFiles, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, staleWordsNote, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
 
 /** What kind of reel a make request may ask for (py/studio/premise.py PARTS, besides cut), each also "auto". */
 export const PREMISE_PARTS = { format: ["none", "countdown", "timeline", "pov", "report"], sound: ["music", "ambient", "under"], text: ["captions", "single", "stack", "topline"] };
@@ -2400,7 +2400,7 @@ function manifests() {
   if (!existsSync(RENDERS)) return [];
   const all = readdirSync(RENDERS)
     .filter((d) => d.startsWith("story-") && existsSync(join(RENDERS, d, "manifest.json")))
-    .map((d) => JSON.parse(readFileSync(join(RENDERS, d, "manifest.json"), "utf8")));
+    .map((d) => ownFiles(JSON.parse(readFileSync(join(RENDERS, d, "manifest.json"), "utf8")), join(RENDERS, d)));
   return all.sort((a, b) => {
     const ia = HOUSE.indexOf(a.slug), ib = HOUSE.indexOf(b.slug);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.slug.localeCompare(b.slug);
@@ -2491,7 +2491,10 @@ function sendFile(req, res, path) {
     return res.end();
   }
   if (range) {
-    const { start, end } = range;
+    // A player gets a video in pieces and asks for the next one when it needs it. Sent whole, a paused video kept its
+    // connection open, and a browser has six for the studio (see sharedEvents in 00-core.js).
+    const piece = ["video", "audio"].includes(req.headers["sec-fetch-dest"]) ? 1 << 20 : Infinity;
+    const start = range.start, end = Math.min(range.end, start + piece - 1);
     res.writeHead(206, { "content-type": type, "content-range": `bytes ${start}-${end}/${size}`, "accept-ranges": "bytes", "content-length": end - start + 1 });
     createReadStream(full, { start, end }).pipe(res);
     return;
@@ -3993,7 +3996,7 @@ const server = createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/render") {
       const b = await body(req);
       if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
-      if ((await ask({ cmd: "storyboard", action: "board", slug: b.slug })).locked) return send(res, 409, { error: `${b.slug} is approved, booked or already out, so it is not made again.`, code: "locked" });
+      if ((await ask({ cmd: "storyboard", action: "locked", slug: b.slug })).locked) return send(res, 409, { error: `${b.slug} is approved, booked or already out, so it is not made again.`, code: "locked" });
       return send(res, 200, jobView(startRender(b.slug, "build", { unlessApproved: true })));
     }
     if (req.method === "GET" && url.pathname === "/api/project") {

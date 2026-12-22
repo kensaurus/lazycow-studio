@@ -181,11 +181,14 @@ WHOSE = {"US": ("US ", "米"), "A": ("Australian ", "オーストラリア"), "A
 SCALE = {"K": 3, "THOUSAND": 3, "M": 6, "MILLION": 6, "BN": 9, "B": 9, "BILLION": 9}
 PER = {"mo": "month", "mth": "month", "yr": "year", "y": "year", "wk": "week", "hr": "hour", "h": "hour", "d": "day", "min": "minute", "sec": "second", "s": "second"}
 JA_PER = {"月": "ひと月", "年": "一年", "週": "一週間", "日": "一日", "人": "一人"}
+METRES = {"km": ("kilometers", "キロメートル"), "m": ("meters", "メートル"), "kg": ("kilograms", "キログラム"), "cm": ("centimeters", "センチ"), "mm": ("millimeters", "ミリ")}
 ENDS = {"one": "first", "two": "second", "three": "third", "five": "fifth", "eight": "eighth", "nine": "ninth", "twelve": "twelfth"}
 HALVES = {"1/2": "one half", "1/3": "one third", "2/3": "two thirds", "1/4": "one quarter", "3/4": "three quarters"}
+READING = 2  # raise it when spoken() reads something in another way: lines made before are then made again
 _N = r"(?:\d{1,3}(?:,\d{3})+|\d{1,12})(?:\.\d+)?"
 NUMBER = re.compile(r"(?:(?<![A-Za-z0-9_.,:/-])((?:US|AU?|CA?|NZ|S|HK)?\$|[€£¥])?|((?:US|AU?|CA?|NZ|S|HK)?\$|[€£¥]))(\d{1,3}(?:,\d{3})+|\d{1,12})(\.\d+)?"
                     r"(?:(%)|(?: ?(million|billion|thousand)|(K|M|Bn?))(?![A-Za-z0-9]))?(?!\d|[:/-]\d|\.\d|,\d)", re.I)
+LENGTH = re.compile(rf"(?<![\d.,A-Za-z])({_N})(\s?)(km|m|kg|cm|mm)(?![A-Za-z0-9/²³])")
 ORDINAL = re.compile(r"(?<![A-Za-z0-9_.,:/$€£¥-])(\d{1,3}(?:,\d{3})+|\d{1,6})(?:st|nd|rd|th)\b", re.I)
 UNSURE = re.compile(r"[$€£¥]\s*\d|\d\s*[€£]|\d,\d{3}|\d[.,]\d+\s*(?:%|dollars?|euros?|pounds?|yen|USD|EUR|GBP|JPY|円|ドル)", re.I)
 WIDE = str.maketrans("０１２３４５６７８９％＄￥／．＋−", "0123456789%$¥/.+-")
@@ -250,11 +253,28 @@ def _plain(text: str, lang: str) -> str:
     return re.sub(r"(?<=[\dKMBkmbn%])((?:\s?/\s?[A-Za-z]+)+)\b(\.?)", per, text)
 
 
+def _length(m: re.Match, lang: str) -> str:
+    """"1,444 m" and "5km" in words. An "m" is also a million or a minute: after a currency sign it is never a length
+    ("$5m", "$3-5m"), and in English only "5 m" and "1,444m" are ("5m users", "in 5m")."""
+    n, gap, unit = m[1], m[2], m[3]
+    if re.search(r"[$€£¥]\s?[\d.,]*\s?[-–~〜]?\s?$", m.string[:m.start()]) or re.match(r"\s?(?:USD|EUR|GBP|JPY|dollars?|euros?|pounds?|yen|円|ドル|ユーロ)", m.string[m.end():]):
+        return m[0]
+    if lang == "ja":
+        return n + METRES[unit][1]
+    if unit == "m" and not gap and "," not in n:
+        return m[0]
+    return f"{n} {METRES[unit][0][:-1] if n == '1' else METRES[unit][0]}"
+
+
 def spoken(text: str, lang: str) -> str:
     """The numbers of an English or Japanese line in words. Times, dates, versions and phone numbers stay as they are."""
     if lang not in ("en", "ja"):
         return re.sub(r"(?<=\d),(?=\d{3})", "", text)
+    if lang == "en":
+        text = re.sub(r"[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]+", " ", text)  # an English voice cannot read Japanese: "Acme合同会社" is "Acme"
+    text = re.sub(r"\s*[&＆]\s*", "アンド" if lang == "ja" else " and ", text)
     text = _plain(text, lang)
+    text = LENGTH.sub(lambda m: _length(m, lang), text)
     if lang == "en":
         text = ORDINAL.sub(lambda m: _ordinal(int(m[1].replace(",", ""))), text)
 

@@ -16,9 +16,10 @@ PLAN = {"film": {"lang": "en", "shots": [{"say": "Every guest gets a camera"}, {
 
 
 @pytest.fixture
-def listed(monkeypatch):
+def listed(monkeypatch, tmp_path):
     """voice._installed asked afresh, on the computer a test says it is."""
     voice._installed.cache_clear()
+    monkeypatch.setattr(voice, "KEPT", tmp_path / "voices.json")
     yield lambda platform, run: (monkeypatch.setattr(voice.sys, "platform", platform), monkeypatch.setattr(voice.subprocess, "run", run))
     voice._installed.cache_clear()
 
@@ -32,6 +33,22 @@ def test_windows_voices_are_listed_the_clearest_first(listed):
     listed("win32", lambda cmd, **k: Path(cmd[-1]).write_text(json.dumps(have), encoding="utf-8"))
     assert [v["name"] for v in voice.voices("en")] == ["Zira", "David"] and [v["name"] for v in voice.voices("ja")] == ["Haruka"]
     assert voice.pick("en", "a")["name"] == "David" and voice.pick("en", "c")["name"] == "Zira", "a voice of another language is not used"
+
+
+def test_the_computer_is_not_asked_for_its_voices_every_time(listed):
+    asked = []
+    have = [{"id": "b", "name": "Zira", "lang": "en-US", "gender": "Female"}]
+    listed("win32", lambda cmd, **k: (asked.append(1), Path(cmd[-1]).write_text(json.dumps(have), encoding="utf-8")))
+    for _ in range(3):
+        voice._installed.cache_clear()  # another process
+        assert [v["name"] for v in voice.voices("en")] == ["Zira"]
+    assert len(asked) == 1
+    voice.os.utime(voice.KEPT, (1, 1))
+    voice._installed.cache_clear()
+    assert voice.voices("en") and len(asked) == 2
+    have.append({"id": "c", "name": "Haruka", "lang": "ja-JP", "gender": "Female"})  # added in the computer's settings just now
+    voice._installed.cache_clear()
+    assert voice.pick("ja")["name"] == "Haruka" and len(asked) == 3
 
 
 def test_a_macs_voices_are_read_from_its_list(listed):

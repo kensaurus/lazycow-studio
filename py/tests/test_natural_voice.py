@@ -131,6 +131,7 @@ def test_youtube_is_told(monkeypatch, tmp_path):
 
 
 def test_a_sample_of_a_voice_that_is_not_here(monkeypatch):
+    monkeypatch.setattr(natural_voice, "installed", lambda: False)  # also on a computer that has it
     monkeypatch.setattr(voice, "voices", lambda lang="": [])
     assert "not on this computer" in natural_voice.sample({"id": "natural:F1", "lang": "en"})["error"]
 
@@ -172,6 +173,17 @@ def test_the_posts_of_an_explainer_say_a_computer_reads_it(tmp_path, monkeypatch
     ("Only $4.99: today", "en", "Only four dollars ninety-nine: today."),
     ("1st, 2nd, 3rd, 12th, 20th and 21st", "en", "first, second, third, twelfth, twentieth and twenty-first."),
     ("Rated 4.8/5, 24/7, shot in 4K", "en", "Rated four point eight out of five, 24 7, shot in four K."),
+    ("Acme合同会社. We make apps", "en", "Acme. We make apps."),
+    ("Reply & Rehearse, 1,444 m up", "en", "Reply and Rehearse, one thousand four hundred forty-four meters up."),
+    ("Sea&Hill 1,444m", "ja", "SeaアンドHill 千四百四十四メートル."),
+    ("10M users", "en", "ten M users."),
+    ("Raised $5m last year", "en", "Raised five million dollars last year."),
+    ("€2.5m in sales", "en", "two point five million euros in sales."),
+    ("$5m/yr", "en", "five million dollars per year."),
+    ("$5m調達", "ja", "五百万ドル調達."),
+    ("¥5m", "ja", "五百万円."),
+    ("Ready in 5m", "en", "Ready in five m."),
+    ("1 km away, 12km round", "en", "one kilometer away, twelve kilometers round."),
     ("月額¥480/月", "ja", "月額四百八十円、ひと月."),
     ("１２，４８０円", "ja", "一万二千四百八十円."),
     ("$5Mと¥500〜1,000", "ja", "五百万ドルと五百円から千円."),

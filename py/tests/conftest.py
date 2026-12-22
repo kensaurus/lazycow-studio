@@ -25,6 +25,14 @@ def _ai_health_per_test(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_natural_voice(tmp_path_factory, monkeypatch):
+    """The natural voice may be downloaded on this computer (it is shared by every project); a test starts without it."""
+    from studio import natural_voice
+
+    monkeypatch.setattr(natural_voice, "HOME", tmp_path_factory.getbasetemp() / "no-voice" / "supertonic-3")
+
+
+@pytest.fixture(autouse=True)
 def _no_real_keys(tmp_path_factory, monkeypatch):
     """No test sees the owner's real API keys: studio.ai reads <repo>/.env before the environment, so a saved key turned
     a free-music test into a paid AI-music call (21 Nov, the day a Stability key was saved). Each test gets an empty

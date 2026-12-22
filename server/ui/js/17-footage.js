@@ -570,6 +570,14 @@ document.addEventListener("input", (e) => {
   footTimer = setTimeout(() => { foot.q = e.target.value; foot.items = []; loadFootage(); }, 450);
 });
 
+/* A video that cannot be loaded says so: an empty player looks like one that is still loading (22 Dec 2026). */
+const vidBad = new Set();
+document.addEventListener("error", (e) => {
+  const v = e.target, src = v instanceof HTMLVideoElement ? v.currentSrc || v.src : "";
+  if (!src || !v.error || vidBad.has(src)) return;
+  vidBad.add(src); setTimeout(() => vidBad.delete(src), 60_000);
+  toast(`${ico("alert", "sm")} ${esc(tr(/\/proxy\?/.test(src) ? "vid.badclip" : "vid.bad"))}`, 9000);
+}, true);
 /* A private video's signed thumbnail expires; fall back to the public one, then to a play tile. */
 document.addEventListener("error", (e) => {
   const img = e.target;

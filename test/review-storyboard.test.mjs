@@ -32,7 +32,7 @@ if box and args[:2] == ["-m", "studio"]:
             q = json.loads(line); s = state(); cmd = q.get("cmd"); data = {}
             if cmd == "overview": data = {"reels": s["reels"]}
             elif cmd == "posts": data = []
-            elif cmd == "storyboard" and q["action"] == "board": data = {"slug": q["slug"], "locked": s["locked"], "shots": []}
+            elif cmd == "storyboard" and q["action"] in ("board", "locked"): data = {"slug": q["slug"], "locked": s["locked"], "shots": []}
             elif cmd == "storyboard" and q["action"] == "swap":
                 while "start --build " + q["slug"] + " --unless-approved" not in open(os.path.join(box, "runs.log"), encoding="utf-8").read(): time.sleep(0.02)
                 note("swap " + q["slug"]); data = {"slug": q["slug"], "shot": q["shot"], "from": "a.mp4", "to": "b.mp4"}

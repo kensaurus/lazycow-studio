@@ -65,6 +65,16 @@ def test_a_file_for_someone_else_holds_no_key_and_no_path_of_this_computer(at, t
     assert not any("secret" in n or "footage" in n or "props" in n for n in names)
 
 
+def test_an_explainer_made_in_another_folder_keeps_its_own_files(at, tmp_path):
+    fill(one := at("one"))
+    put(one / "renders" / "story-demo-how" / "manifest.json", {"outputs": {"9x16": "D:\\made\\elsewhere\\demo-how_9x16.mp4"}, "title": "demo-how", "music": "C:\\x\\song.mp3"})
+    bundle.pack({"out": str(tmp_path / "p.zip"), "name": "One", "near": True})
+    two = at("two")
+    bundle.unpack({"file": str(tmp_path / "p.zip"), "plans": True})
+    got = json.loads((two / "renders" / "story-demo-how" / "manifest.json").read_text(encoding="utf-8"))
+    assert got == {"outputs": {"9x16": str(two / "renders" / "story-demo-how" / "demo-how_9x16.mp4")}, "title": "demo-how", "music": "song.mp3"}
+
+
 def test_a_merge_adds_everything_once_and_replaces_nothing(at, tmp_path, monkeypatch):
     monkeypatch.setattr(mushi_link, "_key", lambda project: "a-long-enough-key")
     kept = []

@@ -7,9 +7,11 @@
  */
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { approvalRefusal, AUTH_LIMIT, authFailLine, authLimiter, clientIp, COOKIE_DAYS, insideRoots, isSlug, MIN_TOKEN, NET_RX, overHttps, pathKey, proxyPeer, parseRange, readJson, refusal, serverMode, strayPath, tokenAttempt, tokenCookie, tokenOk, TOKEN_COOKIE, trustRules } from "../server/trust.mjs";
+import { approvalRefusal, AUTH_LIMIT, authFailLine, authLimiter, clientIp, COOKIE_DAYS, insideRoots, isSlug, MIN_TOKEN, NET_RX, overHttps, ownFiles, pathKey, proxyPeer, parseRange, readJson, refusal, serverMode, strayPath, tokenAttempt, tokenCookie, tokenOk, TOKEN_COOKIE, trustRules } from "../server/trust.mjs";
 
 const rules = trustRules(4317);
 const req = (method, headers) => ({ method, headers: { host: "127.0.0.1:4317", ...headers } });
@@ -309,4 +311,14 @@ test("a new render with other words, or after findings, is reviewed again; a sou
   assert.equal(reviewIsStale({ stamp: "2-2", words: "aaaaaaaaaaaa", mismatches: [{ line: "x" }] }, "2-2", key), false, "the same render");
   assert.equal(reviewIsStale(null, "2-2", key), false, "no review: the queue's own rule");
   assert.equal(reviewIsStale({ stamp: "1-1", mismatches: [{}] }, "", key), false, "no render yet");
+});
+
+test("a video's record finds its own files after its project moved", () => {
+  const dir = mkdtempSync(join(tmpdir(), "own-")), mp4 = join(dir, "a_9x16.mp4");
+  try {
+    writeFileSync(mp4, "x");
+    for (const p of ["a_9x16.mp4", "D:\\old\\story-a\\a_9x16.mp4", "/old/story-a/a_9x16.mp4", mp4]) assert.equal(ownFiles({ outputs: { "9x16": p } }, dir).outputs["9x16"], mp4);
+    assert.equal(ownFiles({ outputs: { "9x16": "gone.mp4" } }, dir).outputs["9x16"], "gone.mp4");  // nothing is made up
+    assert.deepEqual(ownFiles({ slug: "a" }, dir), { slug: "a" });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
