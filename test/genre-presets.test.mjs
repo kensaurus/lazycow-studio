@@ -88,7 +88,9 @@ test("the MCP server's inlined preset ids are the file's (the npm package has no
   const m = /const GENRE_PRESETS = (\[[^\]]*\]);/.exec(mcp);
   assert.ok(m, "GENRE_PRESETS in server/mcp.mjs");
   assert.deepEqual(JSON.parse(m[1]), presets.map((p) => p.id));
-  assert.match(mcp, /preset: \{ type: "string", enum: GENRE_PRESETS,/);
+  assert.match(mcp, /preset: \{ type: "string", enum: \[\.\.\.STARTER_STORIES, \.\.\.GENRE_PRESETS\],/);
+  const st = /const STARTER_STORIES = (\[[^\]]*\]);/.exec(mcp);
+  assert.deepEqual(JSON.parse(st[1]), JSON.parse(read("shared/starter-stories.json")).stories.map((s) => s.id), "the starter stories too");
   assert.match(mcp, /studio\("GET", "\/api\/themes\/presets"\)/, "list_themes lists them");
 });
 

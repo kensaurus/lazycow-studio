@@ -24,6 +24,7 @@ import hashlib
 import json
 import ssl
 import subprocess
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -96,6 +97,32 @@ def _get(url: str) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+_taken: set[Path] = set()  # files a download already has in hand: two searches at once may find the same track
+_take = threading.Lock()
+
+
+def seed_music(each: int = 4, say=print) -> int:
+    """The first free music: `each` tracks for every mood, the moods side by side. One after another took over five minutes
+    of a new user's install (22 Dec 2026): the hosts are slow, the PC is not. The searches start 3.5 s apart (Openverse
+    allows 20 a minute without a key). Returns how many arrived; a mood that fails leaves the others alone."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    moods = SEED_QUERIES["music"]
+
+    def one(at: int) -> int:
+        time.sleep(3.5 * at)
+        try:
+            got = len(fetch("music", moods[at], n=each))
+        except (OSError, ValueError) as e:
+            say(f"    {moods[at]}: could not be fetched ({e})")
+            return 0
+        say(f"    {moods[at]}: {got} track{'' if got == 1 else 's'}")
+        return got
+
+    with ThreadPoolExecutor(max_workers=max(1, len(moods))) as pool:
+        return sum(pool.map(one, range(len(moods))))
+
+
 def fetch(kind: str, query: str, n: int = 6) -> list[dict]:
     """Download up to n new CC0 / public-domain tracks for one query. kind: music | sfx."""
     if kind not in ("music", "sfx"):
@@ -128,20 +155,25 @@ def fetch(kind: str, query: str, n: int = 6) -> list[dict]:
         if ext not in AUDIO_EXT:
             ext = ".mp3"
         dest = folder / f"ov_{r['id']}{ext}"
-        if dest.exists():
-            continue
+        with _take:
+            if dest.exists() or dest in _taken:
+                continue
+            _taken.add(dest)
         try:
             with _open(r["url"]) as resp:
                 blob = resp.read()
+            if len(blob) < 2000:
+                continue
+            dest.write_bytes(blob)
+            real = _duration(dest)
+            if real <= 0:
+                dest.unlink()
+                continue
         except OSError:
             continue
-        if len(blob) < 2000:
-            continue
-        dest.write_bytes(blob)
-        real = _duration(dest)
-        if real <= 0:
-            dest.unlink()
-            continue
+        finally:
+            with _take:
+                _taken.discard(dest)  # a track that failed may be tried again; one that arrived is on the disk
         meta = {
             "kind": kind,
             "title": r.get("title") or dest.stem,
@@ -655,7 +687,7 @@ def mix(video: Path, dest: Path, seconds: float, music: dict | None, sfx: list[d
             inputs += ["-i", str(v["file"])]
             ms = int(float(v["at"]) * 1000)
             tempo = min(2.0, max(0.5, float(v.get("tempo", 1.0))))
-            graph.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,atempo={tempo:.3f},volume={gain:.2f},adelay={ms}|{ms}[vl{n}]")
+            graph.append(f"[{n}:a]aresample=48000,aformat=channel_layouts=stereo,{f'atempo={tempo:.3f},' if abs(tempo - 1) > 0.004 else ''}volume={gain:.2f},adelay={ms}|{ms}[vl{n}]")
             parts.append(f"[vl{n}]")
             n += 1
         graph.append(f"{''.join(parts)}amix=inputs={len(parts)}:duration=longest:normalize=0,apad,atrim=0:{seconds:.3f},asplit=3[vo][vokey][vokey2]")

@@ -1,0 +1,77 @@
+"""The read-aloud voice (studio.voice): the computer's own voices listed, the person's own recordings kept, and a plain
+sentence when there is neither."""
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from studio import product, voice
+from studio.config import ffmpeg_bin
+
+PLAN = {"film": {"lang": "en", "shots": [{"say": "Every guest gets a camera"}, {"say": ""}, {"say": "No app to install"}, {"say": "Every guest gets a camera"}]}}
+
+
+@pytest.fixture
+def listed(monkeypatch):
+    """voice._installed asked afresh, on the computer a test says it is."""
+    voice._installed.cache_clear()
+    yield lambda platform, run: (monkeypatch.setattr(voice.sys, "platform", platform), monkeypatch.setattr(voice.subprocess, "run", run))
+    voice._installed.cache_clear()
+
+
+def _kit(**v) -> dict:
+    return {"name": "demo", "app": {"name": "Demo"}, "film": {"sound": {"voice": v}}}
+
+
+def test_windows_voices_are_listed_the_clearest_first(listed):
+    have = [{"id": "a", "name": "David", "lang": "en-US", "gender": "Male"}, {"id": "b", "name": "Zira", "lang": "en-US", "gender": "Female"}, {"id": "c", "name": "Haruka", "lang": "ja-JP", "gender": "Female"}]
+    listed("win32", lambda cmd, **k: Path(cmd[-1]).write_text(json.dumps(have), encoding="utf-8"))
+    assert [v["name"] for v in voice.voices("en")] == ["Zira", "David"] and [v["name"] for v in voice.voices("ja")] == ["Haruka"]
+    assert voice.pick("en", "a")["name"] == "David" and voice.pick("en", "c")["name"] == "Zira", "a voice of another language is not used"
+
+
+def test_a_macs_voices_are_read_from_its_list(listed):
+    said = "Albert              en_US    # Hello! My name is Albert.\nSamantha            en_US    # Hello!\nKyoko               ja_JP    # こんにちは！\nEddy (German (Germany)) de_DE    # Hallo!\n"
+    listed("darwin", lambda cmd, **k: SimpleNamespace(stdout=said))
+    assert [(v["name"], v["lang"]) for v in voice.voices("en")] == [("Samantha", "en-US"), ("Albert", "en-US")]
+    assert [v["name"] for v in voice.voices("ja")] == ["Kyoko"]
+
+
+def test_a_computer_whose_voices_cannot_be_read_has_none(listed):
+    def broken(cmd, **k):
+        raise OSError("no such program")
+    listed("win32", broken)
+    assert voice.voices() == [] and voice.pick("en") is None
+
+
+def test_without_a_voice_the_film_says_so_plainly(monkeypatch, tmp_path):
+    monkeypatch.setattr(voice, "_installed", lambda: ())
+    monkeypatch.setattr(product, "HOME", tmp_path)
+    got, notes = product._say(_kit(kind="computer"), PLAN)
+    assert got == {} and len(notes) == 1 and "This computer has no English voice" in notes[0] and "Record your own lines" in notes[0]
+    assert "no Japanese voice" in product._say(_kit(kind="computer"), {"film": {**PLAN["film"], "lang": "ja"}})[1][0]
+    assert product._say(_kit(kind="off"), PLAN) == ({}, [])
+    got, notes = product._say(_kit(kind="own"), PLAN)
+    assert got == {} and "No recording yet for: Every guest gets a camera; No app to install" in notes[0]
+
+
+def _wav(dest: Path, source: str) -> Path:
+    subprocess.run([str(ffmpeg_bin()), "-y", "-v", "error", "-f", "lavfi", "-i", source, "-t", "2", str(dest)], check=True, timeout=60)
+    return dest
+
+
+def test_a_recording_is_kept_without_the_silence_round_it(tmp_path):
+    src = _wav(tmp_path / "in.wav", "aevalsrc=if(between(t\\,0.6\\,1.4)\\,0.3*sin(2*PI*220*t)\\,0):s=48000")
+    got = voice.keep(tmp_path / "voice", "No  app to\ninstall", src)
+    assert 0.6 < got["seconds"] < 1.1
+    assert voice.own(tmp_path / "voice", ["No app to install", "Another line"]) == {"No app to install": got}, "the line's spaces do not matter"
+
+
+def test_a_silent_recording_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="no sound in it"):
+        voice.keep(tmp_path / "voice", "Hello", _wav(tmp_path / "in.wav", "anullsrc=r=48000:cl=mono"))
+    assert not list((tmp_path / "voice").glob("own-*"))

@@ -119,7 +119,7 @@ function cLandsHtml(r) {
     ? `<button type="button" class="c-land" data-cland="${esc(n)}|${hit.day}" title="${esc(tr("c_land.tip", { n: NET_NAME[n] || n, t: `${postDayLabel(hit.day)} ${hit.hm}` }))}">${netLogo(chOf(n), "sm")}<b>${esc(dayTxt(hit.day))}</b><span>${esc(hit.hm)}</span></button>`
     : `<span class="c-land later" title="${esc(tr("c_land.latertip", { n: NET_NAME[n] || n, d: lim }))}">${netLogo(chOf(n), "sm")}<b>${esc(tr("c_land.later"))}</b></span>`).join("");
   const sk = skip.length ? `<span class="c-land skip" title="${esc(tr("c_land.skiptip", { list: skip.map((n) => NET_NAME[n] || n).join(", ") }))}">${skip.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(tr("c_land.skip", { n: skip.length }))}</b></span>` : "";
-  return `<div class="rvgoes c-lands"><span class="meta">${esc(tr("c_land.h"))}</span>${chips || `<span class="meta">${esc(tr("c_land.none"))}</span>`}${sk}${off}<span class="c-land-note meta">${esc(tr("c_land.note"))}</span></div>`;
+  return `<div class="rvgoes c-lands"><span class="meta">${esc(tr("c_land.h"))}</span>${chips || `<span class="meta">${esc(tr("c_land.none"))}</span>`}${sk}${off}${why("c_land.note")}</div>`;
 }
 document.addEventListener("click", (e) => {
   const c = e.target.closest?.("[data-cland]"); if (!c) return;
@@ -367,7 +367,7 @@ function cSwimHtml() {
   return `<section class="c-swim">${head}
     <div class="c-sw-body" style="--lanes:${kinds.length}"><div class="c-sw-corner"></div><ul class="c-sw-names">${kinds.map((k) => `<li title="${esc(jobKind(k))}">${esc(jobKind(k))} <span class="meta">${cSwim.model.rows.filter((j) => j.kind === k).length}</span></li>`).join("")}</ul>
       <div class="c-sw-plot"><svg class="c-sw-svg${fresh ? " in" : ""}" tabindex="0" role="img" focusable="true" aria-label="${esc(tr("c_sw.aria", { n: cSwim.model.rows.length, k: kinds.length }))}" aria-describedby="cSwRead"></svg></div></div>
-    <p class="c-sw-read meta" id="cSwRead" aria-live="polite">${esc(tr("c_sw.hint"))}</p>
+    ${why("c_sw.hint")}
     ${pick ? cSwimDetail(pick) : ""}</section>`;
 }
 function cSwimText(j) {

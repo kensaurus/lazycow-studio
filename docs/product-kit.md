@@ -1,32 +1,74 @@
-# Product videos from a release kit
+# App videos
 
-A **release kit** is a folder of what changed in an app's release: screenshots of each screen before and after, a few short screen recordings, the changelog lines, and the brand's colours, font and logo. Lazycow Studio turns one into a product video on your own computer:
-
-- an **App Store app preview** (iPhone or iPad, 15-30 s);
-- a **Google Play promo** (16:9); or
-- a **social cut**, 9:16 or 1:1.
-
-Any tool can write a kit. [Mushi Mushi](https://kensaur.us/mushi-mushi/) exports one per release (`export_release_kit`). You can also make the folder by hand.
-
-The render uses no AI and posts nothing. You get a file to upload yourself.
+Make an intro video for your app on your own computer: for Google Play and YouTube (16:9), for Reels, Shorts and TikTok (9:16), for feeds (1:1), or an App Store preview. It uses no AI and posts nothing. You get a file to upload yourself.
 
 ## Make one
 
-- **In the studio:** Make › **Product videos** (`#/product`). Paste the kit's link, or the path of a kit folder. Look through the screens; drag the before/after slider on a screen to compare. Pick a preset, press **Render**, then download the file.
-- **From an agent (MCP):** `make_product_video({ kitUrl, preset, name? })` returns a video id such as `pv-quiet-notes-1-4-0--appstore-iphone`.
+1. In the studio, open **Make › Another kind of video › App video** (`#/product`).
+2. Paste your app's link and press **Use this app**. The link can be:
+   - its **App Store or Google Play page**: the studio reads the name, icon and pictures.
+   - its **website**: when the site links to one app in a store, the studio reads that store page. Otherwise it opens the site once, at phone size, and takes up to seven pictures of it. A page that only asks you to sign in is refused, and the studio says why.
+3. Choose where the video will go and press **Make the video**.
+
+**No public page?** Drop screenshots, screen recordings and the app's icon on the same page and type the app's name. An exactly square picture of up to 1024 px is taken as the icon. The first 30 seconds of a recording are used.
+
+**Change the words** under **Pictures and words**. On Windows the studio reads the words on store pictures by itself. On a Mac or Linux it cannot, so type a short line for each picture.
+
+**App Store previews need a screen recording.** Apple allows only video captured in the app ([App Review Guideline 2.3.4](https://developer.apple.com/app-store/review/guidelines/#2.3.4)). The pictures on a store page are finished artwork, and pictures of a website are not the app. On an iPhone, record with Control Centre › Screen Recording, then press **Add recordings or screenshots**. Plain screenshots work too, but Apple may refuse a preview made from stills, and the studio says so.
+
+Only use a link to an app that is yours, or whose pictures you may use.
+
+## Look, sound and length
+
+This part is for every format except the App Store previews, which show only the app itself.
+
+**Each app gets its own look.** The studio measures the colours in the app's pictures and reads its words. From these it picks the lettering, colours, background, cuts, music, one of eight openings and one of four endings. In one opening, pieces of the app fly past; in another, headlines spin like a slot machine. It stays away from what your other apps' videos used. If you change nothing, making the video again gives the same video.
+
+**Try another style** makes the next idea: a new look, new cuts and new music.
+
+| Setting | What you can choose |
+|---|---|
+| Voice | **None** (the default). **Computer voice**: a voice Windows or macOS already has; it is free and nothing is sent. **My own voice**: record each line on the page, up to 20 seconds each. A line without a recording has no voice. |
+| Music | **Made for this video** (the default): written on your computer, on the beat of the cuts, with nothing to pay or credit. You can pick its mood. Or a track from your music library, or **No music**. |
+| Sound effects | **On**, **Soft** or **Off** |
+| Length | **Short, about 15 s** (up to about 24 s with a voice). **Longer, about 30 s**: as many pictures as fit in about 34 s; the page names any that are left out. |
+
+**Earlier videos.** When you make a video again, or change its words or pictures, the one before moves to **Earlier videos**. The studio keeps the last five for each app and format. Press one to compare it, download it or delete it.
+
+**Send to Mushi (optional).** If the app has a project in [Mushi Mushi](https://kensaur.us/mushi-mushi/), your team can watch its videos there. In Mushi, open the project's **App videos**, press **Connect Lazycow** and copy the code. Under a finished video, press **Send to Mushi** and paste it. After that, each new video of this app is sent by itself until you untick **Send new videos by themselves**. So is each explainer that shows the app's pictures. If the key is removed in Mushi, the studio asks for a new code. Nothing is sent before you connect. One code covers all of the app's releases. If you deleted a video in Mushi, **Send again** puts it back. The code holds a key, so do not share it. The studio keeps the key encrypted on Windows and in the system's key store on a Mac or Linux; on Linux without one, in a file only your user can read. **Disconnect** removes it from this computer; to end the key itself, revoke "Lazycow videos" in Mushi.
+
+## Other ways to make one
+
+- **From an agent (MCP):** `make_product_video({ link, preset })`, or `files` with `app`, or `kitUrl`. With only `name`, it makes a video of an app that is already in the studio. It returns a video id such as `pv-quiet-notes--social-9x16`.
+  - `film` changes the look and sound (below), for example `film: { take: "next" }`.
   - Follow it with `job_status`. When it is done, the result holds the file's path and its link.
+  - `send_video_to_mushi({ name, preset })`, or `explainer` instead of `preset`, sends a finished video to the Mushi project a person connected on the page.
   - `ai_estimate` (tools `["review"]`) and `ai_review` take the same id. They let the studio's AI reviewer watch the result, priced first and inside your AI limits. This is optional.
   - See [mcp.md](mcp.md).
+- **From another tool:** open `http://127.0.0.1:4317/#/product?link=<your store link>` or `?kit=<a kit's link>&preset=social-9x16`. The box is filled in; the person presses the button.
 - **Over HTTP:**
-  1. `POST /api/product/kits {kitUrl}` adds the kit.
-  2. `GET /api/product/plan?name=&preset=` shows the timeline without rendering.
-  3. `POST /api/product/render {name, preset}` queues the render.
-  4. `GET /api/product/file?name=&kind=video&preset=` fetches the file.
+  1. `POST /api/product/kits {kitUrl}` adds the app from its link, or a release kit.
+  2. `GET /api/product/plan?name=&preset=` shows the timeline without rendering. `film=` (as JSON) tries other settings and saves nothing.
+  3. `POST /api/product/render {name, preset, film}` queues the render.
+  4. `GET /api/product/file?name=&kind=video&preset=` fetches the file. `kind=version&version=` fetches an earlier one.
   - See [openapi.yaml](openapi.yaml) › Product videos.
+
+`film` names only what to change; the rest stays as it was. The App Store presets do not use it.
+
+| Field | Values |
+|---|---|
+| `take` | `"next"` for another style, or a take's number. An old number draws again and may not give the same video; the earlier video itself is kept. |
+| `length` | `short`, `full` |
+| `music`, `musicVolume` | `auto`, `off`, or the file name of a track in the audio library; 0.1-1 |
+| `effects` | `full`, `soft`, `off` |
+| `voice` | `{kind: off, computer or own, id, speed: 0.6-1.6, volume: 0.2-1.5}` |
+| `look` | Parts to keep between styles: `type`, `words`, `pattern`, `texture`, `opening`, `ending`, `song`. The names to use are in the kit's `filmChoices`; `auto` lets a part go. |
 
 A product video waits in the same render queue as reels, one render at a time.
 
-## The kit
+## The release kit
+
+For a video of what changed in a release, a tool can hand over a **release kit**: a folder with screenshots of each screen before and after, a few short screen recordings, the changelog lines, and the brand's colours, font and logo. [Mushi Mushi](https://kensaur.us/mushi-mushi/) exports one per release (`export_release_kit`). You can also make the folder by hand, then paste its path or link in the same box.
 
 `manifest.json` follows [product-kit.schema.json](product-kit.schema.json). The same contract as a TypeScript type is [src/release-kit.ts](../src/release-kit.ts), which you can copy into the exporting side. The schema's `examples` entry is a complete kit.
 
@@ -52,17 +94,17 @@ A product video waits in the same render queue as reels, one render at a time.
 | Field | Rules |
 |---|---|
 | `schema`, `version` | Must be `lazycow.release-kit`, version `1`. Unknown fields are ignored; another version is refused. |
-| Screens | At most 24. Each has an `id` (lowercase, digits, dashes) and a `viewport` (size; `device` phone, tablet or desktop; `platform` ios, android or web) and an `after` picture. `before`, `caption` and `focus` are optional. |
+| Screens | At most 24. Each has an `id` (lowercase, digits, dashes) and a `viewport` (size; `device` phone, tablet or desktop; `platform` ios, android or web) and an `after` picture. A screen marked android or web is never used in an App Store preview. `before`, `caption` and `focus` are optional. |
 | Recordings | At most 8, each up to 120 s and 250 MB. Their sound is dropped. |
 | Pictures | PNG, JPEG or WebP, at most 25 MB and 12000 px a side. A long page capture scrolls inside the device. |
 | Logo | PNG, JPEG or WebP. No SVG. |
-| Font | A file (woff2, woff, ttf, otf, at most 8 MB), or the name of a face the studio already has (below). |
-| Colours | `#rrggbb`. Text whose contrast with the background is under 4.5:1 is shown white or near-black instead. |
-| Captions | A screen's own `caption` comes first. Otherwise the changelog line for its `surface`, else the next line not yet used. Up to four lines left over make a "What's new" card. |
-| `labels` | `before`, `after` and `news` change the words the video shows, for a kit in another language. |
+| Font | A file (woff2, woff, ttf, otf, at most 8 MB), which is used for the headlines; or the name of a face the studio already has (below). |
+| Colours | `#rrggbb`. `background`, `primary` and `accent` lead; the video adds colours from the app's own pictures. Text is always in a colour that reads on its background (4.5:1). `text` is used in App Store previews. |
+| Captions | A screen's own `caption` comes first. Otherwise the changelog line for its `surface`, else the next line not yet used. Up to three lines left over come on their own when there is room; an App Store preview leaves them out. |
+| `labels` | `before` and `after` change the words on a before and after picture, for a kit in another language. |
 | Links | `https://` only, on the public internet. A relative URL is read against the manifest's own link but inherits nothing from its query string: a kit served from signed links must give each file its own absolute signed URL. In a kit folder on the computer, files are paths inside that folder. |
 
-**Fonts the studio already has:** DM Sans (the default), Jost, Fraunces, Playfair Display, Bodoni Moda, Cinzel, Anton, Bebas Neue, Barlow Condensed, IBM Plex Mono, Zen Kaku Gothic New (for Japanese and other wide scripts) and Zen Maru Gothic.
+**Fonts the studio already has:** DM Sans (the default), Jost, Fraunces, Playfair Display, Bodoni Moda, Cinzel, Anton, Bebas Neue, Barlow Condensed, IBM Plex Mono and, for Japanese, Zen Kaku Gothic New, Zen Maru Gothic, Zen Old Mincho, Kaisei Decol, Dela Gothic One and DotGothic16.
 
 ## What the studio does with a kit
 
@@ -72,11 +114,11 @@ Nothing in a kit is ever run. The studio:
 - Checks `bytes` and `sha256` when the kit gives them.
 - Re-saves pictures as PNG, which drops their metadata.
 - Re-encodes recordings to H.264 at 30 fps, with no sound and no metadata.
-- Never runs SVG, HTML or a script.
+- Never runs SVG, HTML or a script from a kit. A website is different: it opens in a closed browser with no sign-ins, which can reach only public `https://` addresses. Nothing is typed or pressed there.
 - Re-checks each redirect, so a link cannot lead to this computer or your network.
 - Never stores a link's query string, which holds a signed link's token.
 
-A kit lives in `<data>/product/<name>/`, apart from your footage, which it never touches. Adding a kit of the same name replaces it and its renders.
+A kit lives in `<data>/product/<name>/`, apart from your footage, which it never touches. Adding a kit of the same name replaces its files; the videos made from it move to **Earlier videos**.
 
 ## Presets
 
@@ -87,7 +129,7 @@ Every preset is in [shared/product-presets.json](../shared/product-presets.json)
 | `appstore-iphone` | 886×1920 | 15-30 s | iPhone with Face ID or Dynamic Island. The app full screen, captions on a glass band. |
 | `appstore-iphone-55` | 1080×1920 | 15-30 s | iPhone 5.5" (Home button). The app full screen. |
 | `appstore-ipad` | 1200×1600 | 15-30 s | iPad 13" and 11". The app full screen. |
-| `play-promo` | 1920×1080 | 15-120 s | Drawn devices, a before → after reveal, a What's new card, an end card. |
+| `play-promo` | 1920×1080 | 15-120 s | A film with its own look, music and effects ([above](#look-sound-and-length)), and an end card. |
 | `social-9x16` | 1080×1920 | 6-60 s | The same, with captions inside the networks' safe zone. |
 | `social-1x1` | 1080×1080 | 6-60 s | The same, square. |
 
@@ -135,6 +177,8 @@ Each render's encoding is set in four layers. A layer changes only the fields it
 
 ### The sound
 
+This is `audioBed`. In the videos with their own music and effects it lies under them. Choosing `music` here also replaces the video's own music.
+
 - **`dither`** (the default) is a quiet bed, not digital silence. Silence encodes to about 2 kbps whatever the encoder is told, and Apple lists 256 kbps AAC. So the studio lays one-step TPDF dither (about -90 dBFS, below hearing), with the encoder's intensity and mid/side stereo off. The track measures about 253 kbps.
 - **`music`** mixes a track from the audio library (Make › Audio, by its file name) over that bed, at `volume` (0-1, default 0.5), with a 0.4 s fade in and a 1.5 s fade out. The bed keeps the bit rate up through the track's quiet moments.
   - A track whose licence is not CC0 or public domain gets a warning: make sure you may use it in a store listing.
@@ -150,19 +194,19 @@ Each render's encoding is set in four layers. A layer changes only the fields it
 
 ## Timing
 
+**App Store previews** walk through the screens in order:
+
 | Part | Length |
 |---|---|
-| Title card (not in App Store presets) | 2.0 s |
-| Screen with a before → after reveal | 4.6 s |
 | Screen | 3.4 s |
 | Recording | Its own length, 2.5-10 s |
-| What's new card | 3.2 s |
-| End card | 2.6 s |
-| App Store last screen with the app name and call to action | 2.0 s |
+| Last screen, with the app name and call to action | 2.0 s |
 
 - Scenes dissolve over 0.5 s.
 - A short kit holds its screens longer, toward the preset's target length and at least its minimum.
 - A long kit leaves out its last screens, and the plan's warnings name them.
+
+**The other presets** cut on the beat of their music. Each shot stays long enough to read its words, or to hear them when there is a voice. A before and after pair gets at least 4.2 s, and a recording at most about 9 s unless its words need longer.
 
 ## Licence
 

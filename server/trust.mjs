@@ -215,8 +215,9 @@ export function refusal({ method, headers, url = "" }, rules) {
 export const BODY_LIMIT = 8 * 1024 * 1024;
 
 /**
- * The request body as a JSON object. Bad JSON, or JSON that is not an object (null, a list, a number), is {}
- * as before. Over `limit` bytes rejects with status 413 and stops reading.
+ * The request body as a JSON object. An empty body, or JSON that is not an object (null, a list, a number), is {}.
+ * A body that is not JSON rejects with status 400: read as {}, a cut-off request to /api/autopilot meant "every theme"
+ * (22 Dec 2026). Over `limit` bytes rejects with status 413 and stops reading.
  */
 export function readJson(req, limit = BODY_LIMIT) {
   return new Promise((ok, fail) => {
@@ -234,7 +235,8 @@ export function readJson(req, limit = BODY_LIMIT) {
     req.on("end", () => {
       if (over) return;
       let v = null;
-      try { v = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); } catch { v = null; }
+      try { v = JSON.parse(Buffer.concat(chunks).toString("utf8").trim() || "{}"); }
+      catch { return fail(Object.assign(new Error("The request body is not valid JSON."), { status: 400, code: "bad_json" })); }
       ok(v && typeof v === "object" && !Array.isArray(v) ? v : {});
     });
     req.on("error", (e) => { if (!over) fail(e); });

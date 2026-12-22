@@ -10,6 +10,15 @@ import pytest
 from studio import quality, vlog
 from tests.test_sphere import MOVES
 
+
+@pytest.fixture(autouse=True, scope="module")
+def _ffmpeg_found_first():
+    """Where ffmpeg is gets looked up once and kept: before a test stands in for subprocess.run, not inside it."""
+    from studio.config import ffmpeg_bin, ffprobe_bin
+
+    ffmpeg_bin(), ffprobe_bin()
+
+
 RATE = 16000
 
 

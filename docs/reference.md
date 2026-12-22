@@ -26,7 +26,7 @@ Already have Node? `npx lazycow doctor` does the same and adds a 3-second proces
 
 No terminal, no Node, no Python to install first. Just like 1997, minus the CD.
 
-1. Download **Lazycow-Studio-&lt;version&gt;.zip** from the [latest release](https://github.com/kensaurus/lazycow-studio/releases/latest) and unzip it somewhere you will keep it.
+1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) (or a named version from [Releases](https://github.com/kensaurus/lazycow-studio/releases)) and unzip it somewhere you will keep it.
 2. Open **README.TXT** first. Yes, really. It has the steps, and some jokes.
 3. Double-click **Start Lazycow** (Mac: right-click **Start Lazycow.command** › Open, the first time). If Windows says "Windows protected your PC", choose **More info › Run anyway**: the file is new, not bad. You can read every line in [`scripts/bootstrap/windows.ps1`](../scripts/bootstrap/windows.ps1). On Linux, open a terminal in the unzipped folder and run `bash scripts/bootstrap/linux.sh` (or skip the zip: `npx lazycow install` does all of it).
 4. A blue 1997-style setup screen asks where to keep the studio's work and where your footage is, then downloads pinned copies of Node, Python and ffmpeg (each checked against its SHA-256, kept in your user folder, no admin rights). It takes 10 to 30 minutes and downloads about 1.3 GB in all: about 0.65 GB during setup, and the 0.6 GB footage-search model the first time it searches.
@@ -121,7 +121,7 @@ The agent can check the studio, make reels, plan posts and publish approved reel
 | Building block | In plain words | You use it by… |
 |:--|:--|:--|
 | **Project** | One brand, client or trip, with its own footage, words, accounts and reels | pressing the project name beside the logo, then **New project** |
-| **Footage** | Your photos and videos. The studio reads them and never changes them. | **Make › Footage › Add a folder**, or **Add from Google Photos** |
+| **Footage** | Your photos and videos. The studio reads them and never changes them. | **Make › Footage › Choose a folder**, or **Add from Google Photos** |
 | **Theme** | The story of a reel: a headline, two or three true lines, and the kind of shots each line needs | **Make › Make reels › New theme** |
 | **Reel** | One short vertical video (9:16), with files cut for each network | **Make reels**, then **Review** |
 | **Reel style** | The type pairing, colours, how the words arrive, and the colour grade. Each new reel draws its own. | the reel editor's **Type, colours and motion**, or **Surprise me** |
@@ -129,6 +129,7 @@ The agent can check the studio, make reels, plan posts and publish approved reel
 | **Booking** | A post held for a set time, on the network or by the studio | **Post › Plan posts**, or **Runs by itself** |
 | **Version** | A better cut of a reel that is already booked, made beside the live one | **Post › Versions › Use the new version** or **Keep the live one** |
 | **Swap** | The studio replaces an older booking with the newest approved render, at the same time slot | **Swap them by themselves** on the Posting page |
+| **App video** | An intro video for an app, from its store page, its website or your screenshots ([how](product-kit.md)) | **Make › App videos** |
 | **Long video** | A 5 to 15 minute (10 by default), 16:9 YouTube video from a trip, in parts with chapters | **Make › Long videos** |
 | **Photo post** | A carousel (and a Story to share it) made from your photos in one of 22 looks, previewed per network with its captions | **Make › Photo posts** |
 | **Chrome link** | Off on a new install. Where you turn it on, at your own risk, the studio fills in the TikTok, Google Maps, LINE, LinkedIn or Pinterest scheduler in your signed-in Chrome; never X ([why](network-rules.md)) | **Settings › Accounts › a network › Who posts it** ([how](helper.md)) |
@@ -206,9 +207,9 @@ A 9-clip reel takes about 6 to 7 minutes on a 32-thread desktop, and roughly twi
 <summary><b>First run, in order</b></summary>
 
 1. **System** (top bar): every line green or amber. A red line says what is missing.
-2. **Make › Footage › Add a folder**: pick your footage. Tagging starts by itself.
+2. **Make › Footage › Choose a folder**: pick your footage. Tagging starts by itself.
 3. **Settings › General & AI › This project**: your name, link, hashtags, and words the studio must never use.
-4. **Make › Make reels › New theme**: a headline, two or three true lines, and the kind of shots each line needs.
+4. **Make › Make reels**: pick the ready-made story closest to your place. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
 5. **Make reels**, then **Review** each one: watch, trim, swap clips, then **Approve** or **Reject**.
 6. **Settings › Accounts**: connect each network once. **Post › Plan posts** books approved reels: at most one a day and five a week per network.
 
@@ -255,7 +256,7 @@ Nothing, unless you choose it. The studio, its search model, the music and the p
 | TikTok, Google Maps, LINE, LinkedIn, Pinterest | You post it; or, where you turn it on at your own risk, the studio fills in the site's scheduler in your Chrome ([rules](network-rules.md)) | Nothing, or the Chrome link ([docs/helper.md](helper.md)) |
 
 - The studio posts only to accounts you connected, and only approved reels.
-- Turn each network on or off for a project in **Settings › Accounts**. A new project starts with all of them off.
+- Turn each network on or off for a project in **Settings › Accounts**. A new project starts with the six most people post to switched on; nothing goes out until you connect an account and approve a reel.
 - Posts the studio sends itself (Bluesky, and posts marked "the studio sends it") go out for every project, whichever project is open. Leave the computer on at those times.
 - **YouTube's upload allowance.** Since 1 June 2026, YouTube gives each Google Cloud app its own allowance of 100 uploads a day ([YouTube Data API](https://developers.google.com/youtube/v3/getting-started)). The automatic swap uses at most 20 of them a day. The rest are for new posts and long videos.
 

@@ -65,8 +65,8 @@ function predHtml() {
   return `<section class="sheet predsheet"><h2>${tr("pa.h")}</h2>
     ${predChart(v) || `<p>${esc(v.summary || "")}${v.spearman != null ? " " + esc(tr(v.spearman >= 0.2 ? "pa.rankUp" : v.spearman <= -0.2 ? "pa.rankDown" : "pa.rankNone", { r: v.spearman })) : ""}</p>`}
     <p class="rb-does">${ico("info", "sm")} ${esc(tr(v.rankBy === "learned" ? "rb.pa.order" : v.spearman != null && v.spearman >= 0.3 ? "rb.pa.orderok" : v.rankBy || v.spearman == null ? "rb.pa.ordernone" : "rb.pa.order", { r: v.spearman != null ? signed(v.spearman) : "–" }))}</p>
-    ${todo.length ? `<p class="row wrap"><span class="meta">${tr("pa.unscored", { n: todo.length })}</span><button data-scoreall ${scoreBusy ? "disabled" : ""} data-kind="ai">${ico("chat", "sm")}${scoreBusy ? esc(scoreBusy) : tr("pa.scoreall", { n: todo.length, u: usd(todo.length * 0.0075) })}</button></p>` : ""}
-    ${done.length || next.length ? `<details class="pfold"><summary>${tr("pa.details", { n: done.length + next.length })}</summary><p class="meta">${tr("pa.how")}</p><table class="facts predtable"><thead><tr><th>${tr("pa.reel")}</th><th class="num">${tr("pa.score")}</th><th><span class="rscale"><span>0.1×</span><span>1×</span><span>10×</span></span></th><th class="num">${tr("pa.pred")}</th><th class="num">${tr("pa.act")}</th><th></th></tr></thead>
+    ${todo.length ? `<p class="row wrap">${why("pa.unscored", { n: todo.length })}<button data-scoreall ${scoreBusy ? "disabled" : ""} data-kind="ai">${ico("chat", "sm")}${scoreBusy ? esc(scoreBusy) : tr("pa.scoreall", { n: todo.length, u: usd(todo.length * 0.0075) })}</button></p>` : ""}
+    ${done.length || next.length ? `<details class="pfold"><summary>${tr("pa.details", { n: done.length + next.length })}</summary>${why("pa.how")}<table class="facts predtable"><thead><tr><th>${tr("pa.reel")}</th><th class="num">${tr("pa.score")}</th><th><span class="rscale"><span>0.1×</span><span>1×</span><span>10×</span></span></th><th class="num">${tr("pa.pred")}</th><th class="num">${tr("pa.act")}</th><th></th></tr></thead>
       <tbody>${done.map(row).join("")}${next.length ? `<tr class="sub"><td colspan="6">${tr("pa.next")}</td></tr>${next.map(row).join("")}` : ""}</tbody></table></details>` : ""}</section>`;
 }
 document.addEventListener("click", async (e) => {
@@ -97,8 +97,8 @@ function tryRow(x) {
 }
 function effectRow(e) {
   // 30 Nov 2026: under 10 posts a side the tag says the count, not a multiple (studio.learn FINDING_MIN_POSTS; 24-pace.js).
-  if (!paceEnough(e)) return `<li><span class="tag t-unsure" title="${esc(tr("pace_r.fewtip", { n: e.posts || 0, m: paceNeed(e) }))}">${esc(tr("pace_r.few", { n: e.posts || 0, m: paceNeed(e) }))}</span> <b>${esc(findLabel(e))}</b><span>${esc(tr("pace_r.notyet", { n: e.posts || 0, m: paceNeed(e) }))}</span></li>`;
-  return `<li><span class="tag ${VERDICT_TONE(e.verdict || "")}">${esc(e.mult ? `${e.mult.toFixed(1)}×` : "–")}</span> <b>${esc(findLabel(e))}</b><span>${esc(findSentence(e))}</span></li>`;
+  if (!paceEnough(e)) return `<li class="er"><span class="tag t-unsure" title="${esc(tr("pace_r.fewtip", { n: e.posts || 0, m: paceNeed(e) }))}">${esc(tr("pace_r.few", { n: e.posts || 0, m: paceNeed(e) }))}</span> <b>${esc(findLabel(e))}</b></li>`;
+  return `<li class="er"><span class="tag ${VERDICT_TONE(e.verdict || "")}">${esc(e.mult ? `${e.mult.toFixed(1)}×` : "–")}</span> <b>${esc(findLabel(e))}${whyText(findSentence(e))}</b></li>`;
 }
 /* Why the page is still thin: rbWaitLine() (one count with What worked, BL-108). */
 /* ---------- Learn › How reels did: the answer first ----------
@@ -128,17 +128,18 @@ function resTopHtml() {
   // 30 Nov 2026 (an outside review): views are not the goal; how many viewers stay is. "Viewers kept" leads when YouTube
   // Analytics gives engaged views (perf.py kept_share), with the channel's other Shorts beside it; views come second.
   const kept = typeof insView !== "undefined" ? insView?.youtube?.kept : null;
-  const keptTile = kept ? tile(tr("p30_rs.kept"), `<b class="rbig">${kept.pct} %</b>`, kept.outside ? tr("p30_rs.keptvs", { o: kept.outside.pct, n: kept.n }) : tr("p30_rs.keptn", { n: kept.n }), tr("p30_rs.kepthint")) : "";
+  const keptTile = kept ? tile(tr("p30_rs.kept"), `<b class="rbig">${kept.pct} %</b>`, kept.outside ? versusHtml([[tr("in.l.studio"), kept.pct, `${kept.pct}%`], [tr("in.l.other"), kept.outside.pct, `${kept.outside.pct}%`]]) : "", `${kept.outside ? tr("p30_rs.keptvs", { o: kept.outside.pct, n: kept.n }) : tr("p30_rs.keptn", { n: kept.n })}. ${tr("p30_rs.kepthint")}`) : "";
   return `<div class="rtiles">
     ${keptTile}
-    ${tile(tr("rs.week"), `<b class="rbig">${wv ? n(wv.now) : "–"}</b>`, wv ? `<span class="${wv.tone}">${esc(wv.label)}</span><span class="rb-def">${esc(wv.foot)}</span>` : "", wv?.def || tr("rs.weekhint"))}
-    ${tile(tr("rs.reactions"), `<b class="rbig">${R ? n(R.totals.reactions) : "–"}</b>`, R ? tr("rs.reactsub", { v: n(R.totals.views), p: n(R.totals.measured), d: R.days || 60 }) : "")}
+    ${tile(tr("rs.week"), `<b class="rbig">${wv ? n(wv.now) : "–"}</b>`, wv ? (wv.pct == null ? `<span class="${wv.tone}">${esc(wv.label)}</span>` : `<span class="${wv.tone}">${wv.pct >= 0 ? "▲" : "▼"} ${Math.abs(wv.pct)}%</span>${versusHtml([[tr("in.l.now"), wv.now, n(wv.now)], [tr("in.l.before"), wv.before, n(wv.before)]])}${netShareHtml(R?.networks)}`) : "", wv ? `${wv.label}. ${wv.foot}. ${wv.def || ""}` : tr("rs.weekhint"))}
+    ${tile(tr("rs.reactions"), `<b class="rbig">${R ? n(R.totals.reactions) : "–"}</b>`, "", R ? `${tr("rs.reactsub", { v: n(R.totals.views), p: n(R.totals.measured), d: R.days || 60 })}. ${resSayText()}` : "")}
     ${tile(tr("rs.best"), best ? `<a class="rbest" href="#/reel/${esc(best.slug)}"><span class="mini" style="background-image:url('${br?.hook ? thumb(br.hook, 80) : ""}')"></span>
         <span><b lang="ja" title="${esc(best.slug)}">${esc(reelName(best.slug))}</b><span class="meta">${netLogo(chOf(best.network), "sm")} ${tr(best.views != null ? "rs.bestv" : "rs.bestr", { v: n(best.views ?? best.reactions), net: esc(name(best.network)) })}</span></span></a>` : `<b class="rbig">–</b>`, best ? "" : tr("rs.nobest"))}
     ${tile(tr("rs.next"), first ? `<b>${esc(whenText(first.at))}</b><span class="row-tight">${firstNets.map((k) => netLogo(k, "sm")).join("")}</span>` : `<b class="rbig">–</b>`,
       first ? tr("rs.booked", { n: booked.length }) : tr("rs.nonext"))}
   </div>`;
 }
+const resSayText = () => resNetsHtml("text");  // the same as a sentence, for the tip
 /** One sentence, then one bar per network that has views; the networks with none, or no numbers to read, on one line each. */
 function resNetsHtml(part = "") {  // "say": the sentence and the stall line (Overview); "where": the rest (Where views come from)
   const R = reachView;
@@ -160,7 +161,8 @@ function resNetsHtml(part = "") {  // "say": the sentence and the stall line (Ov
   // big card beside the flow repeated its dashed red bands and squeezed it into half the width). The flow and the
   // table take the full width.
   const stall = resStallHtml(stalled);
-  if (part === "say" || one) return part === "where" ? "" : `<p class="rsay">${esc(say)}</p>${stall}`;
+  if (part === "text") return say;
+  if (part === "say" || one) return part === "where" ? "" : stall;
   const flow = resFlowHtml(R, name, n, stall);
   return `${part === "where" ? "" : `<p class="rsay">${esc(say)}</p>`}
     ${flow || stall}
@@ -235,8 +237,8 @@ function resFlowHtml(R, name, n, stall = "") {
         + ((o.stalled || k === "unread") && openUrl ? `<a class="btn" href="${escUrl(openUrl)}" target="_blank" rel="noopener" data-kind="open">${esc(tr("rs.stall.open", { net }))} ↗</a>` : "") });
   }
   resFlow.shown = o ? o.network : null;
-  const fold = folded.length ? `<p class="rf-fold" title="${esc(tr("rf.foldwhy"))}"><b>${esc(tr("rf.fold"))}</b>${folded.map((x) => `<a href="#/posting/schedule/${esc(x.network)}" data-lanenet="${esc(x.network)}" title="${esc(tr("rf.lane", { net: name(x.network) }))}">${netLogo(chOf(x.network), "sm")}${esc(name(x.network))} <span class="meta">${esc(tr("rf.foldn", { n: x.out }))}</span></a>`).join("")}<span class="meta">${esc(tr("rf.foldwhy"))}</span></p>` : "";
-  return `<section class="rflow ${first ? "in" : ""}" aria-labelledby="rfTitle"><h3 id="rfTitle" class="rf-title">${esc(tr("rf.title"))}</h3><p class="meta rf-hint">${esc(tr("rf.hint"))}</p>${stall}${svg}${fold}${detail}</section>`;
+  const fold = folded.length ? `<p class="rf-fold" title="${esc(tr("rf.foldwhy"))}"><b>${esc(tr("rf.fold"))}</b>${folded.map((x) => `<a href="#/posting/schedule/${esc(x.network)}" data-lanenet="${esc(x.network)}" title="${esc(tr("rf.lane", { net: name(x.network) }))}">${netLogo(chOf(x.network), "sm")}${esc(name(x.network))} <span class="meta">${esc(tr("rf.foldn", { n: x.out }))}</span></a>`).join("")}${why("rf.foldwhy")}</p>` : "";
+  return `<section class="rflow ${first ? "in" : ""}" aria-labelledby="rfTitle"><h3 id="rfTitle" class="rf-title">${esc(tr("rf.title"))}</h3>${why("rf.hint")}${stall}${svg}${fold}${detail}</section>`;
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest?.("[data-rfnet]"); if (!t || e.target.closest("[data-lanenet]")) return;
@@ -331,12 +333,12 @@ function predChart(v) {
   return `<section class="pxwrap mo-gfx ${fresh ? "in" : ""}" data-gx="pred" aria-labelledby="pxTitle">
     <div class="px-top"><div class="px-num"><b><span data-count="${inside}">${inside}</span><small>/${measured}</small></b><span class="meta">${esc(tr("px.inrange"))}</span></div>
       <div class="px-num"><b class="${r != null && r < 0 ? "neg" : ""}">${r == null ? "–" : signed(r)}</b><span class="meta">${esc(tr("px.rank"))}</span></div>${gauge}
-      <p class="px-say"><b>${esc(coin)}</b> <span class="meta">${esc(tr("px.cover", { i: inside, n: measured }))}</span></p></div>
+      <p class="px-say"><b>${esc(coin)}</b> ${why("px.cover", { i: inside, n: measured })}</p></div>
     <details class="px-fold ly-fold" ${pxOpen ? "open" : ""}><summary><h3 id="pxTitle" class="rf-title">${esc(tr("px.title"))}</h3><span class="meta">${esc(tr("ly_px.sum", { i: inside, n: measured }))}</span></summary>
     <svg class="px-svg" viewBox="0 0 ${W} ${H}" style="max-width:${W}px" role="group" aria-label="${esc(tr("px.title"))}" preserveAspectRatio="xMinYMin meet">${ticks}${body}</svg>
     <div class="px-foot"><span class="px-key"><i class="k-band"></i>${esc(tr("px.k.band"))}</span><span class="px-key"><i class="k-mid"></i>${esc(tr("px.k.mid"))}</span>
       <span class="px-key"><i class="k-dot s-up"></i>${esc(tr("px.s.up"))}</span><span class="px-key"><i class="k-dot s-in"></i>${esc(tr("px.s.in"))}</span><span class="px-key"><i class="k-dot s-down"></i>${esc(tr("px.s.down"))}</span>
-      <span class="grow"></span><span class="meta px-read" aria-live="polite">${esc(tr("px.hint"))}</span></div></details></section>`;
+      <span class="grow"></span>${why("px.hint")}</div></details></section>`;
 }
 let pxOpen = false;  // the per-post chart folds to its title line (layout pass); opening it is remembered this visit
 document.addEventListener("toggle", (e) => { if (e.target.classList?.contains("px-fold")) pxOpen = e.target.open; }, true);
@@ -439,13 +441,12 @@ function bestTimeHtml() {
   ].filter(Boolean);
   const tabs = ["all", ...d.nets].map((k) => `<button type="button" role="tab" aria-selected="${k === net}" class="${k === net ? "on" : ""}" data-btnet="${esc(k)}">${k === "all" ? esc(tr("bt.all")) : `${netLogo(chOf(k), "sm")}${esc(netName(k))}`} <span>${k === "all" ? d.nets.reduce((a, x) => a + d.counts[x], 0) : d.counts[k]}</span></button>`).join("");
   const fresh = gxFresh("bt");
-  return `<section class="sheet btwrap mo-gfx ${fresh ? "in" : ""}${thin ? " thin" : ""}" data-gx="bt" aria-labelledby="btTitle"><h2 id="btTitle">${ico("clock", "sm")} ${esc(tr("bt.title"))}</h2>
-    <p class="meta">${esc(tr(rel ? "bt.hintall" : "bt.hint"))}</p>
+  return `<section class="sheet btwrap mo-gfx ${fresh ? "in" : ""}${thin ? " thin" : ""}" data-gx="bt" aria-labelledby="btTitle"><h2 id="btTitle">${ico("clock", "sm")} ${esc(tr("bt.title"))}${why(rel ? "bt.hintall" : "bt.hint")}</h2>
     <div class="seg bt-tabs" role="tablist" aria-label="${esc(tr("bt.pick"))}">${tabs}</div>
     <svg class="bt-svg" viewBox="0 0 ${W} ${H}" style="max-width:${W}px" role="group" aria-label="${esc(tr("bt.title"))}" preserveAspectRatio="xMinYMin meet">${heads}${rows}${cells}${outl}${thinBox}</svg>
     <div class="px-foot"><span class="px-key"><i class="k-ramp"></i>${esc(tr(rel ? "bt.k.rel" : "bt.k.views"))}</span><span class="px-key"><i class="k-slot"></i>${esc(tr("bt.k.slot"))}</span>
       <span class="grow"></span><span class="meta bt-read" aria-live="polite">${esc(tr("bt.hover"))}</span></div>
-    ${say.length ? `<p class="bt-say">${say.map((s) => esc(s)).join(" ")}</p>` : ""}${rbExperimentsHtml()}</section>`;
+    ${say.length ? `<p class="bt-say">${esc(say[0])}${say.length > 1 ? whyText(say.slice(1).join(" ")) : ""}</p>` : ""}${rbExperimentsHtml()}</section>`;
 }
 document.addEventListener("click", (e) => { const b = e.target.closest?.("[data-btnet]"); if (!b) return; BT.net = b.dataset.btnet; renderHome(true); });
 /* Learn › a band's network name opens Posting's Week with only that network (its lane). */
@@ -563,7 +564,7 @@ function tableHtml() {
     }).join("")}</tbody>
     <tfoot><tr><td colspan="${nets.length > 1 ? 3 : 2}"><b>${tr("tb.total", { n: live.length })}</b></td><td class="num"><b>${total("views").toLocaleString()}</b></td>${hasTimes ? "<td></td>" : ""}${cols.map(([k]) => `<td class="num">${k === "avg_view_pct" ? "" : `<b>${total(k).toLocaleString()}</b>`}</td>`).join("")}<td></td></tr></tfoot></table></div>
     ${rows.length > 12 ? `<button class="linkish" data-tblall="1">${tblAll ? tr("tb.less") : tr("tb.more", { n: rows.length })}</button>` : ""}
-    <p class="meta">${tr("tb.hint", { d: tableView.days })}</p></section>`;
+    ${why("tb.hint", { d: tableView.days })}</section>`;
 }
 const CH_SHOWN = 12;  // videos listed before "Show all" (layout pass, 18 Nov: 20 two-line rows were 2 screens alone)
 function channelHtml() {
@@ -593,7 +594,7 @@ function channelHtml() {
           <span class="meta">${tr(CH_KIND1[v.kind] || "ch.k1.long")}${v.seconds ? ` · ${fmtS(v.seconds)}` : ""}${v.privacy !== "public" ? ` · ${v.booked ? tr("ch.booked", { t: whenText(v.booked) }) : tr(CH_PRIV[v.privacy] || "ch.p.private")}` : ""}${v.slug ? ` · <a href="#/reel/${esc(v.slug)}">${esc(v.slug)}</a>` : ""}</span></td>
           <td class="meta">${esc(whenText(v.at))}</td>${numCell(v.views)}${numCell(v.engaged)}${numCell(v.likes)}${numCell(v.comments)}${numCell(v.watchMin, (m) => tr("ch.min", { m: Number(m).toLocaleString() }))}${numCell(v.avgPct, (x) => `${Math.round(x)}%`)}</tr>`).join("")}</tbody></table></div>
       ${items.length > CH_SHOWN ? `<button class="linkish" data-chall="1">${chanAll ? tr("tb.less") : tr("tb.more", { n: items.length })}</button>` : ""}
-      <p class="meta">${tr("ch.hint", { n: c.listed })}</p></section>`;
+      ${why("ch.hint", { n: c.listed })}</section>`;
   }).join("");
 }
 document.addEventListener("click", (e) => {
@@ -627,8 +628,8 @@ async function loadComments() {
 function cmLine() {
   if (cmView === null) { cmView = undefined; loadComments(); }
   const n = cmView?.counts?.open || 0, q = cmView?.counts?.questions || 0;
-  if (!cmView) return "";
-  return `<p class="cmline">${ico("chat", "sm")} ${n ? `<a href="#/comments"><b>${tr(q ? "cm.line.q" : "cm.line", { n, q })}</b></a>` : `<span class="meta">${tr("cm.line.none")}</span> <a class="linkish" href="#/comments">${tr("cm.open")}</a>`}</p>`;
+  if (!cmView || !n) return "";
+  return `<p class="cmline">${ico("chat", "sm")} <a href="#/comments"><b>${tr(q ? "cm.line.q" : "cm.line", { n, q })}</b></a></p>`;
 }
 const CM_NETS = ["youtube", "bluesky", "facebook", "gbp"];
 function renderComments() {
@@ -647,7 +648,7 @@ function renderComments() {
       : st.need === "wait" ? `<span class="meta">${ico("clock", "sm")} ${esc(st.say || "")}</span>`
       : st.need === "apply" ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")} ${esc(tr("cm.applyhow"))} <a class="linkish" href="${escUrl(st.form || "")}" target="_blank" rel="noopener">${esc(tr("rc_x.gbp.apply"))} ↗</a></span>`
       : st.ok === false ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")}</span>`
-      : `<span class="meta">${tr(st.older ? "cm.netold" : "cm.netok", { n: st.count || 0, o: st.older || 0, t: whenText(st.checked) })}</span>`;
+      : countHtml("chat", st.count || 0, tr(st.older ? "cm.netold" : "cm.netok", { n: st.count || 0, o: st.older || 0, t: whenText(st.checked) }));
     return `<li>${netLogo(n, "sm")} <b>${esc(NET_NAME[n] || n)}</b> ${say}</li>`;
   };
   const states = ["open", "answered", "skipped", "quiet"];
@@ -679,9 +680,8 @@ function renderComments() {
       <p class="cmtext">${esc(x.text)}</p>${on}${foot}</article>`;
   };
   const savedN = (V.topics || []).filter((t) => A.topics?.[t]?.saved).length;
-  const ansForm = `<details class="sheet cmanswers" ${renderComments.answersOpen ? "open" : ""}><summary><b>${tr("cm.answers")}</b> <span class="meta">${tr("cm.answers.count", { n: savedN, of: (V.topics || []).length })} · ${tr("cm.answers.sub")}</span></summary>
+  const ansForm = `<details class="sheet cmanswers" ${renderComments.answersOpen ? "open" : ""}><summary><b>${tr("cm.answers")}</b> <span class="meta">${tr("cm.answers.count", { n: savedN, of: (V.topics || []).length })} </span>${why("cm.answers.hint")}</summary>
     ${A.link ? "" : `<p class="warnline">${ico("info", "sm")} ${tr("cm.answers.nolink")}</p>`}
-    <p class="meta">${tr("cm.answers.hint")}</p>
     <form data-cmanswers="1">${(V.topics || []).map((t) => { const a = A.topics?.[t] || {}; return `<fieldset class="cmans"><legend>${esc(topicName(t))} <span class="meta">${a.saved ? `${ico("check", "sm")} ${tr("cm.saved")}` : tr("cm.unsavedtag")}</span></legend>
       <label><span class="meta">日本語</span><textarea name="${t}.ja" rows="2">${esc(a.ja || "")}</textarea></label><label><span class="meta">English</span><textarea name="${t}.en" rows="2">${esc(a.en || "")}</textarea></label></fieldset>`; }).join("")}
       <label class="cmlink"><span class="meta">${tr("cm.link")}</span><input name="link" type="url" value="${esc(A.link || "")}" placeholder="https://"></label>
@@ -692,13 +692,11 @@ function renderComments() {
     <div class="seg cmfilter">${states.map((k) => `<button data-cmf="${k}" class="${k === cmFilter ? "on" : ""}">${tr(CM_STATE[k])} <b>${V.counts?.[k] || 0}</b></button>`).join("")}</div>
     <div class="cmlist">${items.length ? items.map(card).join("") : `<div class="empty">${ico("chat")}<b>${tr(cmFilter === "open" ? "cm.none.open" : "cm.none")}</b>${cmFilter === "open" ? `<span>${tr("cm.none.hint")}</span>` : ""}</div>`}</div>
     <h2 class="cmsettings">${tr("cm.settings")}</h2>
-    <div class="twocol cmtop"><section class="sheet"><h2>${tr("cm.where")}</h2><ul class="cmnets">${CM_NETS.map(netRow).join("")}</ul>
-      <p class="meta">${tr("cm.unsupported")}</p>${V.checked ? `<p class="meta">${tr("cm.checked", { t: whenText(V.checked) })}</p>` : ""}</section>
-    <section class="sheet"><h2>${tr("cm.auto.h")}</h2>
+    <div class="twocol cmtop"><section class="sheet"><h2>${tr("cm.where")}${whyText(`${tr("cm.unsupported")}${V.checked ? ` ${tr("cm.checked", { t: whenText(V.checked) })}` : ""}`)}</h2><ul class="cmnets">${CM_NETS.map(netRow).join("")}</ul></section>
+    <section class="sheet"><h2>${tr("cm.auto.h")}${why("cm.auto.rules", { w: S.wait || 20, c: S.cap || 6 })}</h2>
       <label class="cmswitch"><input type="checkbox" data-cmauto="1" ${S.auto ? "checked" : ""}> <b>${tr("cm.auto.on")}</b></label>
-      <p class="meta">${tr("cm.auto.rules", { w: S.wait || 20, c: S.cap || 6 })}</p>
       <label class="meta">${tr("cm.cap")} <input type="number" min="1" max="30" value="${S.cap || 6}" data-cmcap="1" style="width:5em"></label>
-      <p class="meta">${tr("cm.today", { n: S.sentToday || 0, c: S.cap || 6 })}</p></section></div>
+      ${meterHtml(S.sentToday || 0, S.cap || 6, tr("cm.today", { n: S.sentToday || 0, c: S.cap || 6 }))}</section></div>
     ${ansForm}`;
 }
 async function cmPost(path, body, okMsg) {
@@ -783,15 +781,16 @@ function insCards() {
   // Engaged views when YouTube Analytics gives them (a plain view is any start or replay since March 2025).
   if (y?.kept) {
     const o = y.kept.outside, low = o ? y.kept.pct * 1.5 < o.pct : y.kept.pct < 15;
-    out.push({ k: "kept", tone: low ? "warn" : "info", icon: "eye", t: tr(low ? "in.keep.t" : "in.keep.tok"),
+    out.push({ pair: o && [[tr("in.l.studio"), y.kept.pct, `${y.kept.pct}%`], [tr("in.l.other"), o.pct, `${o.pct}%`]], k: "kept", tone: low ? "warn" : "info", icon: "eye", t: tr(low ? "in.keep.t" : "in.keep.tok"),
       big: o ? `${y.kept.pct} %<small> ${tr("in.vs")} ${o.pct} %</small>` : `${y.kept.pct} %`,
       sub: tr(o ? "in.keep.sub" : "in.keep.subnone", { n: y.kept.n, o: o?.n || 0 }), act: tr("in.keep.do") });
   }
-  if (y?.hook) out.push({ k: "hook", tone: "good", icon: "type", t: tr("in.hook.t", { p: esc(y.hook.phrase) }), big: insVs(y.hook.with.median, y.hook.without.median),
+  if (y?.hook) out.push({ pair: [[tr("in.l.with"), y.hook.with.median, insN(y.hook.with.median)], [tr("in.l.without"), y.hook.without.median, insN(y.hook.without.median)]], k: "hook", tone: "good", icon: "type", t: tr("in.hook.t", { p: esc(y.hook.phrase) }), big: insVs(y.hook.with.median, y.hook.without.median),
     sub: tr(y.hook.metric === "engaged" ? "in.hook.subeng" : "in.hook.sub", { a: y.hook.with.n, b: y.hook.without.n }), act: tr("in.hook.do", { p: esc(y.hook.phrase) }) });
   const per = (subs, views) => (views ? (1000 * subs) / views : 0);
   if (cv?.live && cv.shorts.views && cv.live.views && per(cv.live.subs, cv.live.views) > per(cv.shorts.subs, cv.shorts.views)) {
-    out.push({ k: "live", tone: rel.of && rel.done >= rel.of ? "good" : "warn", icon: "users", t: tr("in.live.t"),
+    const sp = per(cv.shorts.subs, cv.shorts.views), lp = per(cv.live.subs, cv.live.views);
+    out.push({ pair: [["Shorts", sp, sp.toFixed(1)], [tr("in.l.live"), lp, lp.toFixed(1)]], k: "live", tone: rel.of && rel.done >= rel.of ? "good" : "warn", icon: "users", t: tr("in.live.t"),
       big: `${per(cv.shorts.subs, cv.shorts.views).toFixed(1)}<small> ${tr("in.vs")} ${per(cv.live.subs, cv.live.views).toFixed(1)}</small>`,
       sub: tr("in.live.sub"), act: tr("in.live.do", { d: rel.done, n: rel.of }) });
   }
@@ -809,11 +808,11 @@ function insCards() {
   if (V.outside) {
     // 14 Dec 2026: said as a finding only when the rank test says so (sure); else the plain medians, as before.
     const o = V.outside, sure = o.sure && o.ratio >= 1.5;
-    out[sure ? "unshift" : "push"]({ k: "outside", tone: sure ? "warn" : "info", icon: o.kind === "timelapse" ? "clock" : "film", t: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.t" : "p42_out.t") : "in.out.t", { x: o.ratio }), big: insVs(o.median, o.studio),
+    out[sure ? "unshift" : "push"]({ pair: [[tr(o.kind === "timelapse" ? "vx.one.lapse" : "in.l.other"), o.median, insN(o.median)], [tr("in.l.studio"), o.studio, insN(o.studio)]], k: "outside", tone: sure ? "warn" : "info", icon: o.kind === "timelapse" ? "clock" : "film", t: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.t" : "p42_out.t") : "in.out.t", { x: o.ratio }), big: insVs(o.median, o.studio),
       sub: sure ? tr(o.kind === "timelapse" ? "t43_lapse.sub" : "p42_out.sub", { n: o.n, s: o.studioN }) : tr("in.out.sub", { n: o.n }), act: tr(sure ? (o.kind === "timelapse" ? "t43_lapse.do" : "p42_out.do") : "in.out.do") });
   }
   const tn = V.trend;
-  if (tn && tn.verdict !== "flat") out[tn.verdict === "down" ? "unshift" : "push"]({ k: "trend", tone: tn.verdict === "down" ? "bad" : "good", icon: "wave", t: tr(tn.verdict === "down" ? "p42_trend.down" : "p42_trend.up", { net: esc(NET_NAME[tn.network] || tn.network) }),
+  if (tn && tn.verdict !== "flat") out[tn.verdict === "down" ? "unshift" : "push"]({ pair: [[tr("in.l.before"), tn.first, `${tn.first}×`], [tr("in.l.now"), tn.last, `${tn.last}×`]], k: "trend", tone: tn.verdict === "down" ? "bad" : "good", icon: "wave", t: tr(tn.verdict === "down" ? "p42_trend.down" : "p42_trend.up", { net: esc(NET_NAME[tn.network] || tn.network) }),
     big: `${tn.first}×<small> → ${tn.last}×</small>`, sub: tr("p42_trend.sub", { n: tn.n }), act: tr(tn.verdict === "down" ? "p42_trend.dodown" : "p42_trend.doup") });
   // The model card: the predictions' own skill (predicted order vs actual order, with its 90 % range), not the score's.
   const sk = predView?.skill;
@@ -853,7 +852,7 @@ function insDetail(k) {
     return `<div class="insplit">${box(tr("in.watch.le", { s: w.split }), w.short)}${box(tr("in.watch.gt", { s: w.split }), w.long)}</div><p>${tr("in.watch.why")}</p>`;
   }
   if (k === "stories" && V.stories) return V.stories.need ? `<p>${tr("in.story.why")}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("nav.accounts")}</a></p>`
-    : `<p>${tr("in.story.sum", { v: insN(V.stories.views), r: insN(V.stories.reach), n: V.stories.read })}</p><p class="meta">${tr("in.story.how")}</p>`;
+    : `<p>${tr("in.story.sum", { v: insN(V.stories.views), r: insN(V.stories.reach), n: V.stories.read })}${why("in.story.how")}</p>`;
   if (k.startsWith("acct-")) { const a = (V.accounts || []).find((x) => `acct-${x.network}` === k); return a ? `<p>${tr("in.acct.why", { net: esc(NET_NAME[a.network] || a.network), h: esc(a.handle) })}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("nav.accounts")}</a></p>` : ""; }
   if (k === "outside" && V.outside) return `<p>${tr("in.out.why", { n: V.outside.n, m: insN(V.outside.median), s: insN(V.outside.studio) })}</p>${V.outside.kept ? `<p>${tr("in.out.kept", { o: V.outside.kept.outside, s: V.outside.kept.studio })}</p>` : ""}
     ${V.outside.sure ? `<p>${tr(V.outside.kind === "timelapse" ? "t43_lapse.why" : "p42_out.why", { x: V.outside.ratio, p: pText(V.outside.p), a: V.outside.seconds?.outside ?? "–", b: V.outside.seconds?.studio ?? "–" })}</p>` : ""}
@@ -870,11 +869,11 @@ function resInsightsHtml() {
   const open = cards.find((c) => c.k === insOpen);
   const shown = insMore ? cards : cards.slice(0, 4);
   if (open && !shown.includes(open)) shown.push(open);
-  return `<section class="ins" aria-labelledby="ins-h"><div class="inshead"><h2 id="ins-h">${tr("in.h")}</h2><span class="meta">${tr("in.note")}</span></div>
-    <div class="incards">${shown.map((c) => `<button type="button" class="incard ${c.tone}" data-ins="${esc(c.k)}" aria-expanded="${c === open}" aria-controls="ins-detail">
-      <span class="inlabel">${ico(c.icon, "sm")}<span>${c.t}</span></span><b class="inbig">${c.big}</b><span class="meta">${c.sub}</span><span class="indo">${c.act}</span>${RB_DOES[c.k] ? `<span class="rb-does">${ico("check", "sm")} ${esc(tr(RB_DOES[c.k]))}</span>` : ""}</button>`).join("")}</div>
+  return `<section class="ins" aria-labelledby="ins-h"><div class="inshead"><h2 id="ins-h">${tr("in.h")}</h2>${why("in.note")}</div>
+    <div class="incards">${shown.map((c) => `<button type="button" class="incard ${c.tone}" data-ins="${esc(c.k)}" title="${esc(String(c.sub).replace(/<[^>]+>/g, ""))}" aria-expanded="${c === open}" aria-controls="ins-detail">
+      <span class="inlabel">${ico(c.icon, "sm")}<span>${c.t}</span></span>${c.pair ? versusHtml(c.pair) : `<b class="inbig">${c.big}</b>`}<span class="indo">${ico("sparkle", "sm")}<span>${c.act}</span></span>${RB_DOES[c.k] ? `<span class="rb-does">${ico("check", "sm")} ${esc(tr(RB_DOES[c.k]))}</span>` : ""}</button>`).join("")}</div>
     ${cards.length > 4 ? `<button type="button" class="linkish inmore" data-insmore="1">${insMore ? tr("tb.less") : tr("in.more", { n: cards.length - 4 })}</button>` : ""}
-    ${open ? `<div class="indetail" id="ins-detail" role="region" aria-label="${esc(open.t.replace(/<[^>]+>/g, ""))}"><h3>${ico(open.icon, "sm")}<span>${open.t}</span><span class="grow"></span><button type="button" class="linkish" data-ins="${esc(open.k)}">${ico("x", "sm")}${tr("wz.close")}</button></h3>${insDetail(open.k)}${rbTestHtml(open.k)}</div>` : ""}</section>`;
+    ${open ? `<div class="indetail" id="ins-detail" role="region" aria-label="${esc(open.t.replace(/<[^>]+>/g, ""))}"><h3>${ico(open.icon, "sm")}<span>${open.t}</span><span class="grow"></span><button type="button" class="linkish" data-ins="${esc(open.k)}">${ico("x", "sm")}${tr("wz.close")}</button></h3><p class="meta">${open.sub}</p>${insDetail(open.k)}${rbTestHtml(open.k)}</div>` : ""}</section>`;
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest?.("[data-ins],[data-insmore]");
@@ -1000,8 +999,8 @@ function rbTestHtml(k) {
   const steps = k === "hook" && y?.hook ? [tr("rb.test.s1"), tr("rb.test.hook2", { p: esc(y.hook.phrase) }), tr("rb.test.s3")]
     : k === "watch" && y?.watch ? [tr("rb.test.s1"), tr("rb.test.len2", { s: y.watch.split }), tr("rb.test.s3")] : null;
   if (!steps) return "";
-  return `<details class="rb-test"><summary>${ico("layers", "sm")}<b>${esc(tr("rb.test.h"))}</b><span class="meta">${esc(tr("rb.test.sub"))}</span></summary>
-    <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol><p class="meta">${esc(tr("rb.test.read"))}</p>
+  return `<details class="rb-test"><summary>${ico("layers", "sm")}<b>${esc(tr("rb.test.h"))}</b>${why("rb.test.sub")}</summary>
+    <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>${why("rb.test.read")}
     <div class="row"><button type="button" class="primary" data-rbtest="${k === "hook" ? "hook" : "length"}" data-kind="make">${ico("clapper", "sm")}${esc(tr("rb.test.go"))}</button>
     <a class="btn" href="#/posting" data-kind="open">${ico("cal", "sm")}${esc(tr("rb.test.week"))}</a></div></details>`;
 }
@@ -1034,8 +1033,8 @@ function rbExperiments() {
 }
 function rbExperimentsHtml() {
   const list = rbExperiments(), day = (t) => postDayLabel(wallOf(t).slice(0, 10));
-  return `<div class="rb-exp" data-anchor="experiments"><p class="rb-exph"><b>${ico("layers", "sm")} ${esc(tr("rb.exp.h"))}</b><span class="meta">${esc(tr("rb.exp.does", { k: 4 }))}</span></p>
-    ${list.length ? `<ul>${list.map((x) => `<li>${netLogo(chOf(x.n), "sm")}<span>${esc(tr("rb.exp.row", { h: x.hm, net: netName(x.n), u: x.usual, o: x.out, of: RB_TEST_N, d: day(x.readAt) }))}${x.booked ? " " + esc(tr("rb.exp.booked", { n: x.booked })) : ""}${x.early != null ? ` <b class="${x.early >= 1 ? "up" : "down"}">${esc(tr("rb.exp.early", { r: x.early.toFixed(1), n: x.measured }))}</b>` : ""}</span></li>`).join("")}</ul>` : `<p class="meta">${esc(tr("rb.exp.none"))}</p>`}</div>`;
+  return `<div class="rb-exp" data-anchor="experiments"><p class="rb-exph"><b>${ico("layers", "sm")} ${esc(tr("rb.exp.h"))}</b>${why("rb.exp.does", { k: 4 })}</p>
+    ${list.length ? `<ul>${list.map((x) => `<li title="${esc(tr("rb.exp.row", { h: x.hm, net: netName(x.n), u: x.usual, o: x.out, of: RB_TEST_N, d: day(x.readAt) }))}">${netLogo(chOf(x.n), "sm")}<b>${esc(x.hm)}</b><span class="meta">${esc(tr("rb.exp.vs", { u: x.usual }))}</span>${meterHtml(x.out, RB_TEST_N, tr("rb.exp.row", { h: x.hm, net: netName(x.n), u: x.usual, o: x.out, of: RB_TEST_N, d: day(x.readAt) }) + (x.booked ? " " + tr("rb.exp.booked", { n: x.booked }) : ""))}<b>${x.out}/${RB_TEST_N}</b>${x.early != null ? `<b class="${x.early >= 1 ? "up" : "down"}" title="${esc(tr("rb.exp.early", { r: x.early.toFixed(1), n: x.measured }))}">${x.early.toFixed(1)}×</b>` : `<span class="meta">${ico("cal", "sm")} ${esc(day(x.readAt))}</span>`}</li>`).join("")}</ul>` : `<p class="meta">${esc(tr("rb.exp.none"))}</p>`}</div>`;
 }
 /* Why the page is still thin, said once: the same count as "What worked" (perf summary measured / needed), so the page
    never says both "the first real comparison is around Fri" and "enough for firm findings" (BL-108). */
@@ -1079,16 +1078,15 @@ function rbNextHtml(perfWait, vlogOnly) {
         ${vlogOnly ? `<p class="meta">${tr("rs.notry")}</p>` : rbTryList() || rbNoSug()}
         ${perfSuggest?.note && !vlogOnly ? `<p class="meta">${esc(perfSuggest.note)}</p>` : ""}</section>
       <section class="sheet" data-anchor="worked"><h2>${tr("res.learned")}</h2>
-        ${pv ? `<div class="learnprog">${pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? `<p><b>${esc(findHead(pv))}</b></p>` : ""}<div class="sbar big" role="progressbar" aria-valuenow="${pv.measured || 0}" aria-valuemax="${pv.needed || 15}"><i style="width:${pct}%"></i></div>
-          <p class="meta">${tr((pv.measured || 0) >= (pv.needed || 15) ? "res.measuredok" : "res.measured", { n: pv.measured || 0, of: pv.needed || 15 })}</p></div>` : perfWait || `<p class="meta">${tr("res.soon")}</p>`}
+        ${pv ? `<div class="learnprog">${pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? `<p><b>${esc(findHead(pv))}</b>${(pv.measured || 0) >= (pv.needed || 15) ? whyText(tr("res.measuredok", { n: pv.measured || 0, of: pv.needed || 15 })) : ""}</p>` : ""}<div class="sbar big" role="progressbar" aria-valuenow="${pv.measured || 0}" aria-valuemax="${pv.needed || 15}"><i style="width:${pct}%"></i></div>
+          ${(pv.measured || 0) >= (pv.needed || 15) ? "" : `<p class="meta">${tr("res.measured", { n: pv.measured || 0, of: pv.needed || 15 })}</p>`}</div>` : perfWait || `<p class="meta">${tr("res.soon")}</p>`}
         ${pv?.measured >= (pv?.needed || 15) && !pv.worked?.length ? `<p class="t43-none">${ico("info", "sm")} <b>${esc(tr("t43_none"))}</b></p>` : ""}
-        ${pv?.worked?.length ? `<h3>${tr("res.worked")}</h3><ul class="idealist">${pv.worked.map(effectRow).join("")}</ul>` : ""}
+        ${pv?.worked?.length ? `<h3>${tr("res.worked")}${why("rb.does.worked")}</h3><ul class="idealist">${pv.worked.map(effectRow).join("")}</ul>` : ""}
         ${pv?.didnt?.length ? `<h3>${tr("res.didnt")}</h3><ul class="idealist">${pv.didnt.map(effectRow).join("")}</ul>` : ""}
         ${pv?.hints?.length ? `<details class="t43-hints"><summary>${esc(tr("t43_hints", { n: pv.hints.length }))}</summary><p class="meta">${esc(tr("t43_hintsnote", { p: learnBar() }))}</p><ul class="idealist">${pv.hints.map(effectRow).join("")}</ul></details>` : ""}
         ${pv && !pv.worked?.length && !pv.didnt?.length && !pv.hints?.length ? `<p class="meta">${tr("res.notyet")}</p>` : ""}
-        ${pv?.noise ? `<p class="rb-does">${ico("info", "sm")} ${esc(tr("p42_noise", { x: pv.noise.spread, m: pv.noise.mult, n: insN(pv.noise.postsNeeded), p: learnBar() }))}</p>` : ""}
+        ${pv?.noise ? `<p class="rb-does">${ico("info", "sm")} ${esc(tr("p42_short", { n: insN(pv.noise.postsNeeded) }))}${whyText(tr("p42_noise", { x: pv.noise.spread, m: pv.noise.mult, n: insN(pv.noise.postsNeeded), p: learnBar() }))}</p>` : ""}
         ${rbRejLine()}
-        <p class="rb-does">${ico("check", "sm")} ${esc(tr("rb.does.worked"))}</p>
         ${pv?.method ? `<details class="meta"><summary>${tr("res.how")}</summary><p>${esc(pv.method)}</p></details>` : ""}</section>
     </div>
     <div data-anchor="besttime">${bestTimeHtml()}</div>`;
@@ -1165,11 +1163,11 @@ function renderResults() {
     <div data-anchor="visits">${reachHtml()}</div>
     <details class="rb-fold"${rbFoldOpen ? " open" : ""} data-rbfold="1"><summary><b>${tr("rs.t.schedule")}</b> <span class="meta">${esc(tr("rb.outsum", { n: out.filter((x) => !isHistory(x) && ["posted", "scheduled", "queued"].includes(x.status)).length }))}</span></summary><section class="sheet outbooked"><h2>${tr("res.where")}</h2><table class="facts"><thead><tr><th>${tr("res.net")}</th><th class="barcell"><span class="hkey"><i class="p"></i>${tr("st.posted")} <i class="s"></i>${tr("st.scheduled")}</span></th><th class="num">${tr("st.posted")}</th><th class="num">${tr("st.scheduled")}</th><th>${tr("res.nextout")}</th><th class="num">${tr("res.median")}</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="meta">${tr("res.none")}</td></tr>`}</tbody></table></section></details>
 ` : ""}
-    ${resTab === "posts" ? `${need.length ? `<section class="sheet" style="margin-top:14px"><h2>${tr("res.typein")}</h2><p class="meta">${tr("res.typeinhint")}</p>
+    ${resTab === "posts" ? `${need.length ? `<section class="sheet" style="margin-top:14px"><h2>${tr("res.typein")}</h2>${why("res.typeinhint")}
       ${need.map((x) => `<form class="numform" data-perfmanual="${x.post_id}"><span>${netLogo(x.network, "sm")} <b>${esc(x.slug)}</b> <span class="meta">${esc(NET_NAME[x.network] || x.network)} · ${x.url ? `<a href="${escUrl(x.url)}" target="_blank" rel="noopener">${tr("res.open")} ↗</a>` : ""}</span></span>
         ${["views", "likes", "comments", "shares", "saves"].map((f) => `<label><span class="meta">${esc(f)}</span><input name="${f}" type="number" min="0" inputmode="numeric"></label>`).join("")}
         <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.save")}</button></form>`).join("")}</section>` : ""}
-    <details class="sheet importsheet"><summary><b>${tr("res.import")}</b> <span class="meta">${tr("res.importwhen")}</span></summary><p class="meta">${tr("res.importhint")}</p>
+    <details class="sheet importsheet"><summary><b>${tr("res.import")}</b> ${why("res.importwhen")}</summary>${why("res.importhint")}
         <form data-perfimport="1" class="accform"><label><span class="meta">${tr("res.net")}</span><select name="network">${["tiktok", "x", "pinterest", "linkedin", "threads", "gbp"].map((n) => `<option value="${n}">${esc(NET_NAME[n])}</option>`).join("")}</select></label>
           <label><span class="meta">${tr("res.csv")}</span><textarea name="csv" rows="4" spellcheck="false"></textarea></label><button class="primary" type="submit" data-kind="bring">${ico("download", "sm")}${tr("res.importgo")}</button></form></details>` : ""}`; });
 }

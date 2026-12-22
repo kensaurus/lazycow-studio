@@ -31,6 +31,7 @@ from studio.aesthetic import nudge
 from studio.config import DATA, RANCH, RANCH_BRAND, SOURCE, ranch_data
 from studio.guard import assert_copy
 from studio.library import items
+from studio.onerow import one_row
 from studio.projects import save
 from studio.staging import CLOCK_RECIPES, DAY_ORDER, capture_day, clock_order, mark_for, mark_kind, number_lines, staging
 
@@ -199,7 +200,7 @@ def clean_theme(key: str, t: dict, check_copy: bool = True) -> dict:
         for text in [hook_ja, hook_en] + [x for ln in lines for x in (ln["ja"], ln["en"])]:
             if text:
                 assert_copy(text)
-    return {"title": _one(t.get("title"))[:60] or hook_ja.replace("\n", ""), "hook": {"ja": hook_ja, "en": hook_en}, "lines": lines,
+    return {"title": _one(t.get("title"))[:60] or one_row(hook_ja), "hook": {"ja": hook_ja, "en": hook_en}, "lines": lines,
             "shots": shots, "shotsEn": shots_en, "tags": tags, "style": style}
 
 
@@ -245,7 +246,7 @@ def theme_from_json(key: str, t: dict) -> dict:
     from studio.brand import brand
 
     t = clean_theme(key, t, check_copy=False)
-    one = lambda s: s.replace("\n", "")  # noqa: E731
+    one = one_row
     name = brand()["name"]
     hook = t["hook"]
     beats = [("hook", hook["ja"], hook["en"])] + [("line", ln["ja"], ln["en"]) for ln in t["lines"]]
@@ -509,7 +510,7 @@ def vary_copy(project: dict, theme: dict, rng: random.Random) -> dict:
 
     hook = next(b for b in project["beats"] if b["kind"] == "hook")
     lines = [b for b in project["beats"] if b["kind"] == "line"]
-    one = lambda s: s.replace("\n", "")  # noqa: E731
+    one = one_row
     shape = caption_shape(rng)
     ja, en = shape_caption(shape, one(hook["ja"]), hook["en"], [one(b["ja"]) for b in lines], [b["en"] for b in lines], rng)
     post = dict(project.get("posts") or {})
@@ -1169,7 +1170,7 @@ def posts_for(theme: dict) -> dict:
 
     if not RANCH or theme.get("posts_from", "view") not in POSTS:
         # A project made in the studio (or a clone without the ranch's house posts): only its own words. No borrowed ranch prices, LinkedIn charter or link path.
-        one = lambda s: s.replace("\n", "")  # noqa: E731
+        one = one_row
         hook = theme["beats"][0]
         post = dict(theme.get("post") or {"ja": "\n".join(one(b[1]) for b in theme["beats"]),
                                           "en": "\n".join(b[2] for b in theme["beats"] if b[2]), "x": one(hook[1])})

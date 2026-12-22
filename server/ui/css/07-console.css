@@ -44,7 +44,6 @@
   /* Reels' one navigation: what kind (types), then where it stands (stages); the tools of the kind at the row's end. */
   .cxnav { display: grid; gap: 6px; margin: 2px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .cxrow { display: flex; align-items: center; gap: 8px 10px; min-width: 0; }
-  .cxlab { flex: 0 0 64px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
   .cxnav .vxtypes { margin: 0; flex: 1 1 auto; min-width: 0; }
 
   .cxstages { display: flex; flex-wrap: wrap; align-items: center; flex: 1 1 auto; min-width: 0; }
@@ -92,14 +91,12 @@
   .ex-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
   .ex-head > b { font-size: var(--fs-lg); min-width: 0; max-width: 46%; }
   .ex-out { display: grid; gap: 4px; }
-  .ex-rule { margin: 0; }
   .ex-kinds table { font-size: var(--fs-xs); border-collapse: collapse; }
   .ex-kinds th { text-align: left; padding: 1px 8px 1px 0; font-family: var(--mono, ui-monospace, monospace); }
   @media (max-width: 700px) {
     .vxtypes { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
     .vxtypes button { flex: 0 0 auto; }
     /* A phone: each row scrolls sideways on its own; the labels go (the rows read as kind, then stage). */
-    .cxlab { display: none; }
     .cxrow { flex-wrap: wrap; }
     .cxstages { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
     .cxstages > a, .cxstages > button { flex: none; min-height: 38px; }

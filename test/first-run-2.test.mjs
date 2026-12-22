@@ -69,7 +69,7 @@ test("BL-144: GET /api/sources?look=1 diffs the folders now, so Home can count w
 });
 
 function pickerReport(r) {
-  const env = { foot: { picker: { mode: "gps" } }, tr: trV, trR: (k) => k, esc, ico: () => "", bytes: (n) => `${n} B` };
+  const env = { foot: { picker: { mode: "gps" } }, tr: trV, trR: (k) => k, why: (k) => `[?${k}]`, esc, ico: () => "", bytes: (n) => `${n} B` };
   return make(Object.keys(env), env, `${body("reportHtml")}\n${body("srcName")}\n${body("includedHtml")}`, "reportHtml")(r);
 }
 
@@ -187,13 +187,15 @@ test("BL-145: a too-few failure after Make stays on the page (not only a toast)"
   const MK = { need: 4, fit: null, stories: STORIES, fail: null };
   const toasts = [];
   const env = { MK, overview: { library: { ranch: 9 }, reels: [] }, tr: trV, esc, ico: () => "", themeTitle: (k) => `T:${k}`, toast: (t) => toasts.push(t),
-    post: async () => ({ made: [], failed: ["cafe: only 2 usable assets for this theme"] }), loadOverview: async () => {}, homeFilter: "", showMaker: false };
+    post: async () => ({ made: [], failed: ["cafe: only 2 usable assets for this theme"] }), loadOverview: async () => {}, homeFilter: "", showMaker: false, stopped: 0 };
+  env.fjStop = () => { env.stopped++; };
   env.mkIsAny = () => false;
   const run = make(Object.keys(env), env, `${body("makeWhy")}\n${body("mkFew")}\n${body("runAutopilot")}`, "runAutopilot");
   await run(["cafe"], {});
   assert.equal(MK.fail?.key, "cafe");
   assert.equal(MK.fail.why, 'mk.fewclips|{"t":"T:cafe","n":"2"}');
   assert.equal(MK.fail.any, true);
+  assert.equal(env.stopped, 1, "Today's first-reel card gives way to the reason");
   assert.ok(toasts.some((t) => t.includes("mk.nonemade")), "the toast still says it too");
   const html2 = make(["MK", "tr", "esc", "ico", "mkAnyId"], { MK, tr: trV, esc, ico: () => "", mkAnyId: () => "day-here" }, body("mkWhyHtml"), "mkWhyHtml")(null);
   assert.match(html2, /<p class="mk-why warnline" id="mkWhy" role="alert">/);

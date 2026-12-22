@@ -43,7 +43,7 @@ function footMapHtml() {
   return `<section class="panel fm">
     <div class="row"><h2>${ico("grid", "sm")} ${esc(tr("fm_m.h"))}</h2><span class="meta">${esc(fmSum(V))}</span><span class="grow"></span>
       <div class="seg" role="radiogroup" aria-label="${esc(tr("fm_m.colour"))}">${[["use", "fm_m.byuse"], ["season", "fm_m.byseason"]].map(([k, l]) => `<button role="radio" aria-checked="${fmap.color === k}" class="${fmap.color === k ? "on" : ""}" data-fmcolor="${k}">${esc(tr(l))}</button>`).join("")}</div></div>
-    <p class="meta">${esc(tr("fm_m.why"))}</p>
+    ${why("fm_m.why")}
     ${eyesLine()}
     <div class="fm-body">
       <div class="fm-mapwrap"><svg class="fm-map" viewBox="0 0 ${FM_W} ${FM_H}" role="img" aria-label="${esc(tr("fm_m.aria", { n: V.count }))}">${dots}${labels}</svg>

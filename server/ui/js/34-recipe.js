@@ -59,7 +59,7 @@ function reelHowHtml(slug) {
   const rows = (v.choices || []).filter((c) => !(c.feature === "recipe" && c.level === "none"));
   const made = rows.length ? `<table class="how-made"><thead><tr><th scope="col">${esc(tr("t43_how.made"))}</th><th scope="col"></th><th scope="col">${esc(tr("t43_how.others"))}</th></tr></thead><tbody>${rows.map((c) =>
     `<tr><th scope="row">${esc(tr("t43_f." + c.feature))}</th><td>${esc(choiceName(c.feature, c.level))}</td><td class="${c.ratio == null ? "" : timesTone(c.ratio)}">${esc(c.ratio == null ? tr("t43_how.otherno") : tr("t43_how.other", { x: timesText(c.ratio), n: c.reels }))}</td></tr>`).join("")}</tbody></table>
-    <p class="meta">${esc(tr("t43_how.note", { p: learnBar() }))}</p>` : "";
+    ${why("t43_how.note", { p: learnBar() })}` : "";
   return `<section class="how" aria-label="${esc(tr("t43_how"))}"><h4>${esc(tr("t43_how"))}</h4>${lead}${made}
     ${rows.length ? `<button type="button" data-howlike="${esc(slug)}" data-kind="make">${ico("clapper", "sm")}${esc(tr("t43_how.like"))}</button>` : ""}</section>`;
 }

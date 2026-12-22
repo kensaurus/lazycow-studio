@@ -66,7 +66,7 @@ function lpaLearnedNow() {
 function lpaUseHtml() {
   lpaLoad();
   const m = lpaMeasured(), need = lpaNeed(), ready = m != null && m >= need, on = !!lpaLearnedNow();
-  if (m == null) return "";
+  if (m == null || (!ready && uiLevel === "simple")) return "";  // nothing to learn from yet: simple mode does not say so
   return `<div class="lpa-use"><label class="${ready ? "" : "dis"}" title="${esc(tr("lpa_a.use.tip"))}"><input type="checkbox" id="lpaUse" ${on ? "checked" : ""} ${ready ? "" : "disabled"}> ${esc(tr("lpa_a.use"))}</label>
     <span class="meta">${esc(ready ? tr(learnProven() ? "lpa_a.use.n" : "t43_use.none", { m, x: lpaExplore() }) : tr("lpa_a.use.wait", { need, m }))}${lpaDefaultHtml()}</span></div>`;
 }
@@ -112,42 +112,38 @@ function lpaStripHtml() {
   const trend = wk ? wk.label : "", tone = wk?.tone || "";
   // Act: the lesson in use, headlines retired, the hours being tested, the next test.
   const retired = (LPA.words?.lines || []).filter((l) => l.kind === "hook" && l.status === "retired").length, tests = lpaTests(), nt = tests[0];
-  const stage = (cls, key, big, lines, btn) => `<li class="lpa-st ${cls}"><h3>${esc(tr("lpa_a." + key))} <span class="lpa-k">${esc(tr("lpa_a.k." + key))}</span></h3>
-    ${big}<ul class="lpa-lines">${lines.filter(Boolean).map((l) => `<li>${l}</li>`).join("")}</ul>${btn}</li>`;
+  const stage = (cls, key, icon, big, pic, btn, more) => `<li class="lpa-st ${cls}"><h3>${ico(icon, "sm")}${esc(tr("lpa_a." + key))}${more.filter(Boolean).length ? whyText(more.filter(Boolean).join(" · ")) : ""}</h3>
+    ${big}<div class="lpa-pic">${pic}</div>${btn}</li>`;
   const bigN = (n, words) => `<p class="lpa-big"><b>${esc(String(n))}</b><span title="${esc(words)}">${esc(words)}</span></p>`;
+  const skel = `<div class="skel skel-line"></div>`;
+  // The next 14 days, one bar each: an empty one is a day with nothing booked.
+  const perDay = {}; for (const p of bookedAhead()) perDay[dayOf(p.at)] = (perDay[dayOf(p.at)] || 0) + 1;
+  const days = Array.from({ length: 14 }, (_, i) => { const d = wallOf(Date.now() + i * 864e5).slice(0, 10); return { n: perDay[d] || 0, tip: `${postDayLabel(d)}: ${perDay[d] || 0}` }; });
+  const nextName = nt ? NET_NAME[chOf(nt.network)] || NET_NAME[nt.network] || nt.network : "";
   return `<section class="lpa" aria-label="${esc(tr("lpa_a.aria"))}">
-    <div class="lpa-head"><i class="lpa-dot ${offs === 0 ? "" : offs >= 3 ? "off" : "part"}" aria-hidden="true"></i><b class="lpa-t">${esc(tr("lpa_a.title"))}</b>
-      <span class="lpa-say">${esc(tr("lpa_a.say", { make, book, learn }))}${dr.quiet ? ` <span class="meta">${esc(tr("lpa_a.quiet"))}</span>` : ""}</span>
+    <div class="lpa-head"><i class="lpa-dot ${offs === 0 ? "" : offs >= 3 ? "off" : "part"}" aria-hidden="true"></i><b class="lpa-t">${esc(tr("lpa_a.title"))}</b>${whyText(tr("lpa_a.say", { make, book, learn }))}
+      ${dr.quiet ? `<span class="lpa-say">${esc(tr("lpa_a.quiet"))}</span>` : `<span class="grow"></span>`}
       ${ftShown("workflow") ? `<a href="#/workflow" data-lpafold="1">${ico("shield", "sm")} ${esc(tr("lpa_a.settings"))} ›</a>` : ""}</div>
     <ol class="lpa-row">
-      ${stage("plan", "plan", themes ? bigN(`${ready}`, tr("lpa_a.p.big", { of: keys.length })) : `<div class="skel skel-line"></div>`, [
-        footLeftHtml(),
-        thin ? `<button type="button" class="linkbtn" data-goto="footage">${esc(tr("lpa_a.p.thin", { n: thin }))}</button>` : esc(tr("lpa_a.p.nothin"))],
-        `<button type="button" class="primary lpa-go" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("lpa_a.p.go"))}</button>`)}
-      ${stage("do", "do", bigN(review, tr("lpa_a.d.big")), [
-        esc(making ? tr("lpa_a.d.making", { n: making }) : tr("lpa_a.d.idle")),
-        last ? `<a href="#/posting" data-pview="lanes">${esc(tr("lpa_a.d.booked", { n: ahead, d: postDayLabel(dayOf(last)) }))}</a>` : esc(tr("lpa_a.d.nobook")),
-        esc(autoLine), paceDraftsLine(dr)],  // 30 Nov 2026: why drafts stopped (24-pace.js)
+      ${stage("plan", "plan", "camera", themes ? bigN(`${ready}/${keys.length}`, tr("lpa_a.p.big")) : skel,
+        `${themes ? meterHtml(ready, keys.length, tr("lpa_a.p.thin", { n: thin }), ready < keys.length / 3 ? "low" : "") : ""}${thin ? countHtml("camera", thin, tr("lpa_a.p.thin", { n: thin }), "#/footage", "warn", tr("lpa_a.w.thin")) : ""}`,
+        `<button type="button" class="primary lpa-go" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("lpa_a.p.go"))}</button>`, [footLeftWords()])}
+      ${stage("do", "do", "eye", bigN(review, tr("lpa_a.d.big")),
+        `${daysHtml(days, last ? tr("lpa_a.d.booked", { n: ahead, d: postDayLabel(dayOf(last)) }) : tr("lpa_a.d.nobook"))}${making ? countHtml("hourglass", making, tr("lpa_a.d.making", { n: making }), "", "", tr("lpa_a.w.making")) : ""}`,
         review ? `<a class="btn primary lpa-go" href="#/review" data-kind="open">${ico("eye", "sm")}${esc(tr("lpa_a.d.review", { n: review }))}</a>`
-          : `<a class="btn lpa-go" href="#/posting" data-pview="lanes" data-kind="open">${ico("cal", "sm")}${esc(tr("lpa_a.d.week"))}</a>`)}
-      ${stage("check", "check", wk ? bigN(num(wk.now), tr("lpa_a.c.big")) : `<div class="skel skel-line"></div>`, [
-        trend ? `<span class="${tone}" title="${esc(wk.def || "")}">${esc(trend)}</span>` : "",
-        m != null ? esc(tr("lpa_a.c.measured", { n: m })) : "",
-        best && tot ? esc(tr("lpa_a.c.best", { net: NET_NAME[chOf(best.network)] || NET_NAME[best.network] || best.network, p: Math.round(100 * best.views / tot) })) : ""],
-        `<a class="btn lpa-go" href="#/results" data-kind="open">${ico("wave", "sm")}${esc(tr("lpa_a.c.go"))}</a>`)}
-      ${stage("act", "act", `<p class="lpa-big"><span class="lpa-tag ${ln.steer === false || (m != null && m < need) || !learnProven() ? "off" : "on"}">${esc(ln.steer === false ? tr("lpa_a.a.off") : m != null && m < need ? tr("lpa_a.a.wait", { need }) : tr(learnProven() ? "lpa_a.a.on" : "t43_none.short"))}</span></p>`, [
-        LPA.words ? `<a href="#/words">${esc(tr("lpa_a.a.retired", { n: retired }))}</a>` : "",
-        // Looks sent back in review twice in 30 days are left out of learned picks (studio.learn.paused_looks).
-        // 30 Nov 2026: the newest change the loop applied and why, not a count of "lessons" (24-pace.js paceLessonHtml).
-        paceLessonHtml(LPA.loop?.lesson),
-        ln.paused?.looks?.length ? `<a href="#/review" title="${esc(tr("lpa_a.a.pausedtip", { list: ln.paused.looks.join(", "), n: ln.paused.after, d: ln.paused.days }))}">${esc(tr("lpa_a.a.paused", { n: ln.paused.looks.length }))}</a>` : "",
-        esc(tests.length ? tr("lpa_a.a.tests", { n: tests.length }) : tr("lpa_a.a.notests")),
-        nt ? esc(tr("lpa_a.a.next", { net: NET_NAME[chOf(nt.network)] || NET_NAME[nt.network] || nt.network, h: nt.hm, u: nt.usual,
-          d: new Date(nt.at).toLocaleDateString(L, { weekday: "short", day: "numeric", month: "short", timeZone: audTz() }) }))
-          : ln.steer !== false ? esc(tr("lpa_a.a.explore", { x })) : ""],
-        `<a class="btn lpa-go" href="#/results/next" data-kind="open">${ico("flow", "sm")}${esc(tr("lpa_a.a.go"))}</a>`)}
-    </ol>
-    <p class="lpa-back" aria-hidden="true"><i class="lpa-up">▲</i><span>↺ ${esc(tr("lpa_a.back"))}</span></p></section>`;
+          : `<a class="btn lpa-go" href="#/posting" data-pview="lanes" data-kind="open">${ico("cal", "sm")}${esc(tr("lpa_a.d.week"))}</a>`,
+        [last ? tr("lpa_a.d.booked", { n: ahead, d: postDayLabel(dayOf(last)) }) : tr("lpa_a.d.nobook"), autoLine, paceDraftsLine(dr)])}
+      ${stage("check", "check", "wave", wk ? bigN(num(wk.now), tr("lpa_a.c.big")) : skel,
+        `${wk?.pct != null ? `<span class="lpa-trend ${tone}" title="${esc(trend)}">${wk.pct >= 0 ? "▲" : "▼"} ${Math.abs(wk.pct)}%</span>` : ""}${netShareHtml(nets)}`,
+        `<a class="btn lpa-go" href="#/results" data-kind="open">${ico("wave", "sm")}${esc(tr("lpa_a.c.go"))}</a>`,
+        [trend, m != null ? tr("lpa_a.c.measured", { n: m }) : "", best && tot ? tr("lpa_a.c.best", { net: NET_NAME[chOf(best.network)] || NET_NAME[best.network] || best.network, p: Math.round(100 * best.views / tot) }) : ""])}
+      ${stage("act", "act", "flow", `<p class="lpa-big"><span class="lpa-tag ${ln.steer === false || (m != null && m < need) || !learnProven() ? "off" : "on"}">${esc(ln.steer === false ? tr("lpa_a.a.off") : m != null && m < need ? tr("lpa_a.a.wait", { need }) : tr(learnProven() ? "lpa_a.a.on" : "t43_none.short"))}</span></p>`,
+        `${LPA.words && retired ? countHtml("type", retired, tr("lpa_a.a.retired", { n: retired }), "#/words", "", tr("lpa_a.w.retired")) : ""}
+        ${ln.paused?.looks?.length ? countHtml("pause", ln.paused.looks.length, `${tr("lpa_a.a.paused", { n: ln.paused.looks.length })}. ${tr("lpa_a.a.pausedtip", { list: ln.paused.looks.join(", "), n: ln.paused.after, d: ln.paused.days })}`, "#/review", "", tr("lpa_a.w.paused")) : ""}
+        ${countHtml("clock", tests.length, nt ? tr("lpa_a.a.next", { net: nextName, h: nt.hm, u: nt.usual, d: new Date(nt.at).toLocaleDateString(L, { weekday: "short", day: "numeric", month: "short", timeZone: audTz() }) }) : tr("lpa_a.a.notests"), "", "", tr("lpa_a.w.tests"))}`,
+        `<a class="btn lpa-go" href="#/results/next" data-kind="open">${ico("flow", "sm")}${esc(tr("lpa_a.a.go"))}</a>`,
+        [paceLessonText(LPA.loop?.lesson), !nt && ln.steer !== false ? tr("lpa_a.a.explore", { x }) : ""])}
+    </ol></section>`;
 }
 /* Settings › Workflow › Runs by itself: making reels. One fold; the controls write POST /api/autopost {set: {drafts|learn}}
    (py/studio/live.py validates). A .env line, when set, wins and is said here. */
@@ -164,11 +160,11 @@ function lpaFoldHtml() {
     <div class="lpa-set">
       <div class="row"><b>${esc(tr("lpa_a.f.drafts"))}</b>${sw("drafts.on", dr.on !== false, tr("lpa_a.f.drafts"))}
         <label class="meta">${esc(tr("lpa_a.f.perday"))} <select data-lpaset="drafts.perDay" ${dis}>${[1, 2, 3, 4, 5, 6, 8, 10].map((n) => `<option value="${n}" ${n === dr.perDay ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        <span class="meta">${esc(tr("lpa_a.f.today", { n: dr.today || 0, m: dr.perDayNow || 0 }))}</span></div>
-      <p class="meta">${esc(tr("lpa_a.f.draftshint"))}${dr.env ? ` <b>${esc(tr("lpa_a.f.env", { k: "STUDIO_AUTO_DRAFTS" }))}</b>` : ""}${dr.quiet ? ` ${esc(tr("lpa_a.quiet"))}` : ""}</p>
+        <span class="meta">${esc(tr("lpa_a.f.today", { n: dr.today || 0, m: dr.perDayNow || 0 }))}</span>${why("lpa_a.f.draftshint")}</div>
+      <p class="meta">${dr.env ? ` <b>${esc(tr("lpa_a.f.env", { k: "STUDIO_AUTO_DRAFTS" }))}</b>` : ""}${dr.quiet ? ` ${esc(tr("lpa_a.quiet"))}` : ""}</p>
       <div class="row"><b>${esc(tr("lpa_a.f.use"))}</b>${sw("learn.steer", !!ln.steer, tr("lpa_a.f.use"))}
-        <label class="meta">${esc(tr("lpa_a.f.explore"))} <select data-lpaset="learn.explore" ${dis}>${[0, 10, 20, 30, 40, 50].map((n) => `<option value="${n}" ${n === ln.explore ? "selected" : ""}>${n}%</option>`).join("")}</select></label></div>
-      <p class="meta">${esc(tr("lpa_a.f.usehint", { need }))} ${esc(tr("lpa_a.f.explorehint"))}${ln.env ? ` <b>${esc(tr("lpa_a.f.env", { k: "STUDIO_PERF_STEER" }))}</b>` : ""}</p>
+        <label class="meta">${esc(tr("lpa_a.f.explore"))} <select data-lpaset="learn.explore" ${dis}>${[0, 10, 20, 30, 40, 50].map((n) => `<option value="${n}" ${n === ln.explore ? "selected" : ""}>${n}%</option>`).join("")}</select></label>${whyText(`${tr("lpa_a.f.usehint", { need })} ${tr("lpa_a.f.explorehint")}`)}</div>
+      <p class="meta">${ln.env ? ` <b>${esc(tr("lpa_a.f.env", { k: "STUDIO_PERF_STEER" }))}</b>` : ""}</p>
     </div></details>`;
 }
 async function lpaSave(path, value) {
@@ -251,20 +247,22 @@ function renderReels() {
   const shown = vxFilter(R, vxSel).filter((r) => !r.house && cxKeep(r, homeFilter) && reelPicked(r))
     .sort((a, b) => STATE_ORDER.indexOf(reelState(a)) - STATE_ORDER.indexOf(reelState(b)));
   const house = homeFilter === "all" && !rTheme && !rNet && vxSel === "all" ? R.filter((r) => r.house) : [];
+  const simple = uiLevel === "simple";
+  const few = simple && !none && R.filter((r) => !r.house).length <= 3;  // up to three reels: the reels themselves, nothing to sort them with
   $("#home").innerHTML = `
     <div class="pagehead rhead">${crumbs([tr("nav.reels"), homeFilter === "all" ? null : "#/"], ...(homeFilter === "all" ? [] : [[tr(homeFilter === "ready" ? "cx.ready" : STATE_KEY[homeFilter])]]))}
       ${footLeftHtml()}
       <span class="grow"></span>
       ${review.length ? `<button data-act="review" data-kind="open">${ico("eye", "sm")}${review.length > REVIEW_BATCH ? tr("p30_a.reviewnext", { n: REVIEW_BATCH }) : tr("act.review")} <span class="meta">${review.length}</span></button>` : ""}
-      <button id="toggleMaker" class="${showMaker ? "on" : ""}" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
-      <button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}" data-kind="make">${ico("plus", "sm")}${tr("vx.new")}</button>
+      ${none ? "" : `<button id="toggleMaker" class="${simple ? "primary " : ""}${showMaker ? "on" : ""}" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
+      ${simple ? `<button type="button" class="linkbtn" data-vxnew="1" aria-expanded="${vxNewOpen}">${esc(tr("fj_c.other"))}</button>` : `<button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}" data-kind="make">${ico("plus", "sm")}${tr("vx.new")}</button>`}`}
     </div>
     ${vxNewHtml()}
-    ${homeFilter === "all" && !showMaker && vxSel === "all" ? (none ? firstHtml() : leadHtml()) : ""}
+    ${homeFilter === "all" && !showMaker && vxSel === "all" ? (none ? (fjState() ? fjHtml(fjState()) : firstHtml()) : few ? (fjState()?.at === "make" ? fjHtml(fjState()) : "") : leadHtml()) : ""}
     ${showMaker ? makerHtml() : ""}
     <div id="queueBox">${queueBoxHtml()}</div>
     ${homeFilter === "all" && vxSel === "all" ? vlogRowHtml() : ""}
-    ${other ? vxOtherHtml() : none ? "" : `<div class="reeltools">${reelPickBar(R)}${shown.length ? groupBar() : ""}</div>
+    ${other ? vxOtherHtml() : none ? "" : few && shown.length ? (fjState()?.at === "make" ? "" : groupCards("none", shown)) : `<div class="reeltools">${reelPickBar(R)}${shown.length ? groupBar() : ""}</div>
     ${shown.length ? groupReels(shown).map(groupHtml).join("") : vxSel !== "all" && !vxFilter(R, vxSel).some((r) => !r.house) ? vxEmptyHtml() : `<div class="reels"><div class="empty mascot" style="grid-column:1/-1">${kenji("point")}<b>${tr("home.emptyfilter")}</b><span>${tr("home.emptyfilterhint")}</span>
         <button data-hf="all" data-rpickclear="1" data-kind="open">${tr("st.all")}</button></div></div>`}`}
     ${house.length ? groupHtml({ key: "house", items: house, house: true }, 99) : ""}`;
@@ -409,10 +407,10 @@ function makerHtml() {
   return `<div class="hero maker">
       <div style="flex:1;min-width:0">
         <h2>${tr("act.make")}</h2>
-        <p class="mk-lead">${tr("make.lead")}</p>
+        ${why("make.lead")}
         ${tooLittle ? `<p class="warnline">${ico("alert", "sm")} ${tr("make.toolittle", { n: lib })} <button data-goto="footage" data-kind="bring">${ico("plus", "sm")}${tr("make.addfootage")}</button></p>` : ""}
         <div class="mk-step mk-picks"><span class="mk-num">1</span><b>${tr("make.step1")}</b><span class="meta">${tr("make.picked", { n, of: keys.length })}</span><span class="grow"></span>
-          ${keys.length ? `<button class="chip" data-auto-pick="all">${ico("check", "sm")}${tr("make.all")}</button>
+          ${keys.length > 2 ? `<button class="chip" data-auto-pick="all">${ico("check", "sm")}${tr("make.all")}</button>
           ${thin.length ? `<button class="chip" data-auto-pick="fresh" title="${esc(tr("make.freshtip"))}">${ico("camera", "sm")}${tr("make.fresh")}</button>` : ""}
           <button class="chip" data-auto-pick="none">${ico("x", "sm")}${tr("make.clear")}</button>
           <button class="chip dice" data-auto-pick="dice" title="${esc(tr("make.dicetip"))}"><span class="die" aria-hidden="true">⚄</span>${tr("make.dice")}</button>` : ""}
@@ -421,7 +419,7 @@ function makerHtml() {
         ${themes && !keys.length ? mkStoriesHtml(true)
           : `<div class="tpills lpa-2" role="group" aria-label="${tr("make.themes")}">${themes ? lpaSortThemes(Object.entries(themes)).map(([k, v]) => themePill(k, v)).join("") : `<span class="skel skel-line" style="width:320px"></span>`}</div>${MK.gallery && keys.length ? mkStoriesHtml(false) : ""}`}
         ${foot.h?.more ? `<p class="note">${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: foot.h.more.cap })}</p>` : ""}
-        ${themes && perfView?.features?.theme ? `<p class="note">${esc(tr("lpa_a.r.key"))}</p>` : ""}
+        ${themes && perfView?.features?.theme ? `${why("lpa_a.r.key")}` : ""}
         ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr(thin.length === 1 ? "make.thinnote1" : "make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
@@ -647,7 +645,7 @@ function reelCard(r) {
         ${j.cancellable ? `<button data-cancel="${esc(r.slug)}" style="margin-top:8px" data-kind="drop">${ico("x", "sm")}${tr("job.stop")}</button>` : ""}</div></div>` : ""}
       ${r.job?.status === "error" ? `<div class="ring"><div class="meta" style="color:var(--bad)" title="${esc((j.lines || []).slice(-1)[0] || "")}">${ico("alert")}<br>${esc(plainFail((j.lines || []).slice(-1)[0]))}</div></div>` : ""}
     </div>
-    <div class="rcbar">${r.house ? "" : vxChip(r)}${r.rendered && !busyJob(r) ? scoreBadge(r.slug) : ""}${freshBadge(r)}<span class="grow"></span><span class="dur">${r.seconds}s</span></div>
+    <div class="rcbar">${r.house ? "" : vxChip(r)}${r.rendered && !busyJob(r) ? scoreBadge(r.slug) : ""}${uiLevel === "simple" ? "" : freshBadge(r)}<span class="grow"></span><span class="dur">${r.seconds}s</span></div>
     <div class="body">
       <div class="t clamp" lang="ja" title="${esc(r.title || r.slug)}">${esc(vxTitle(r))}</div>
       ${flags ? `<div class="meta row-tight">${flags}</div>` : ""}
@@ -741,7 +739,7 @@ function postNetBar(list) {
   if (nets.length < 2 && postNet === "all") return "";
   const tab = postTab === "schedule" ? tcViewSlug(postView) : postTab;  // a network inside Week/Calendar/List keeps the view
   const link = (key, label, n) => `<a class="${postNet === key ? "on" : ""}" aria-current="${postNet === key}" href="#/posting/${tab}${key === "all" ? "" : "/" + key}">${label}<span>${n}</span></a>`;
-  return `<div class="pnets" role="toolbar" aria-label="${esc(tr("posting.bynet"))}">${link("all", esc(tr("st.all")), list.length)}${nets.map((n) => link(n, `${netLogo(chOf(n), "sm")}${esc(NET_NAME[n] || n)}`, list.filter((p) => p.network === n).length)).join("")}</div>`;
+  return `<div class="pnets" role="toolbar" aria-label="${esc(tr("posting.bynet"))}">${link("all", esc(tr("st.all")), list.length)}${nets.map((n) => link(n, `${netLogo(chOf(n), "sm")}<span class="sr">${esc(NET_NAME[n] || n)}</span>`, list.filter((p) => p.network === n).length)).join("")}</div>`;
 }
 function postDayLabel(day) {
   const today = wallOf(Date.now()).slice(0, 10), text = new Date(day + "T12:00Z").toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });

@@ -13,7 +13,9 @@ const block = (name) => {
   const start = html.indexOf(`  ${name}: {`, html.indexOf("const I18N = {"));
   const end = html.indexOf("\n  },", start);
   assert.ok(start > 0 && end > start, `no ${name} block`);
-  return new Set([...html.slice(start, end).matchAll(/"([a-z]+\.[a-zA-Z.]+)":/g)].map((m) => m[1]));
+  // Labels kept beside their feature (Object.assign(I18N.en, {...}) in a page part) count too.
+  const beside = [...html.matchAll(new RegExp(`Object\\.assign\\(I18N\\.${name}, \\{[\\s\\S]*?\\n\\}\\);`, "g"))].map((m) => m[0]);
+  return new Set([html.slice(start, end), ...beside].flatMap((x) => [...x.matchAll(/"([a-z]+(?:_[a-z]+)?\.[a-zA-Z0-9.]+)":/g)].map((m) => m[1])));
 };
 
 test("every label exists in English and Japanese", () => {
@@ -25,12 +27,13 @@ test("every label exists in English and Japanese", () => {
 
 test("every label the page asks for is defined", () => {
   const en = block("en");
-  const used = new Set([...html.matchAll(/\btr\("([a-z]+\.[a-zA-Z.]+)"/g)].map((m) => m[1]));
+  const used = new Set([...html.matchAll(/\btr\("([a-z]+(?:_[a-z]+)?\.[a-zA-Z0-9.]+)"/g)].map((m) => m[1]));
   for (const m of html.matchAll(/data-t="([a-z]+\.[a-zA-Z.]+)"/g)) used.add(m[1]);
   // Both labels of a choice, tr(on ? "a.b" : "c.d"): four swap labels had gone missing inside one (one even showed the
   // status bar's sentence instead).
   for (const m of html.matchAll(/\btr\([^()"]{1,60}\?\s*"([a-z]+\.[a-zA-Z.]+)"\s*:\s*"([a-z]+\.[a-zA-Z.]+)"/g)) { used.add(m[1]); used.add(m[2]); }
-  assert.deepEqual([...used].filter((k) => !en.has(k)), []);
+  // tr("a.b." + kind): some label starts that way.
+  assert.deepEqual([...used].filter((k) => (k.endsWith(".") ? ![...en].some((x) => x.startsWith(k)) : !en.has(k))), []);
 });
 
 test("no label is defined twice (a later copy would silently replace the first wording)", () => {

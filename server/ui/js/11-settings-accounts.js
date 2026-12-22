@@ -33,8 +33,7 @@ function creditLine(k) {
   const sp = c.spent || {};
   return `<div class="kl-use">
     ${f != null ? `<div class="bar ${f < 0.1 ? "low" : ""}" role="meter" aria-valuemin="0" aria-valuemax="${c.limit}" aria-valuenow="${c.left}" aria-label="${esc(tr("key.leftlabel"))}"><i style="transform:scaleX(${f.toFixed(3)})"></i></div>` : ""}
-    <span>${left}${left ? " · " : ""}${c.unit === "credits" ? (c.renews ? tr("key.renews", { d: new Date(c.renews).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short" }) }) : "") : tr("key.studiospent", { n: usd(sp.total || 0), t: usd(sp.today || 0), c: sp.calls || 0 })}</span>
-    ${c.error || c.note ? `<span class="meta">${esc(c.error || c.note)}</span>` : ""}
+    <span>${left || `<span class="meta">${esc(tr("key.spentshort", { n: usd(sp.total || 0) }))}</span>`}${whyText([c.unit === "credits" ? (c.renews ? tr("key.renews", { d: new Date(c.renews).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short" }) }) : "") : tr("key.studiospent", { n: usd(sp.total || 0), t: usd(sp.today || 0), c: sp.calls || 0 }), c.error || c.note || ""].filter(Boolean).join(". "))}</span>
     <a class="meta" href="${escUrl(c.dashboard)}" target="_blank" rel="noopener">${tr("key.billing")} ↗</a>${aipMarkBits(pv, c.left == null)}</div>`;
 }
 /* aip: a key that cannot read its balance (fal without billing access) never tells the studio it is empty, so the
@@ -92,7 +91,7 @@ function renderKeys() {
     const on = keySet(k), open = keyOpen[k] || !on || (keyMsg[k] && !keyMsg[k].ok);
     return `<li class="kl ${on ? "on" : "off"}">
       ${kTile({ icon, hue: on ? 140 : 25 })}
-      <div class="kl-main"><b>${tr(title)}</b><span class="meta">${trA(hint)}</span>${k === "openrouter_key" && aiView?.reviewBasis === "frames" ? `<span class="meta aiframes">${ico("image", "sm")} ${esc(tr("ai.frames", { n: "12–16" }))}</span>` : ""}${on ? creditLine(k) : ""}</div>
+      <div class="kl-main"><b>${tr(title)}${whyText(tr(hint))}</b>${k === "openrouter_key" && aiView?.reviewBasis === "frames" ? `<span class="meta aiframes">${ico("image", "sm")} ${esc(tr("ai.frames", { n: "12–16" }))}</span>` : ""}${on ? creditLine(k) : ""}</div>
       <span class="kl-state">${on && keyRejected(k) ? `${ico("alert", "sm")}${tr("key.rejected")}` : on ? `${ico("check", "sm")}${tr("key.saved")}` : `${ico("alert", "sm")}${tr("key.missing")}`}</span>
       ${on ? `<button type="button" class="kl-toggle" data-keyedit="${k}" aria-expanded="${open ? "true" : "false"}">${tr(open ? "key.close" : "key.change")}</button>` : "<span></span>"}
       ${open ? `<form class="kl-form" data-keyform="${k}">
@@ -111,7 +110,7 @@ function renderKeys() {
       <p class="credhead"><span class="meta">${creditsAt() ? tr("key.checked", { t: ago(new Date(creditsAt()).toISOString()) }) : aiCredits?.providers ? "" : aiCredits?.error ? esc(aiCredits.error) : tr("key.checking")}</span>
         <button data-credits="1" ${creditsBusy ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr(creditsBusy ? "key.checking" : "key.recheck")}</button></p>
       <ul class="kled">${allKeys.map(row).join("")}</ul>${aipMore(allKeys)}</section>`;
-  const capsBody = () => aiView && !aiView.unavailable ? `<section class="sheet spend" data-anchor="caps"><h2>${ico("shield", "sm")} ${tr("key.caps")}</h2><p class="meta">${tr("key.capshint")} <a href="#/log/overview">${tr("key.seespend")} ›</a></p>
+  const capsBody = () => aiView && !aiView.unavailable ? `<section class="sheet spend" data-anchor="caps"><h2>${ico("shield", "sm")} ${tr("key.caps")}${why("key.capshint")}</h2><p class="meta"><a href="#/log/overview">${tr("key.seespend")} ›</a></p>
       <div class="meters">${meter(spent.today ?? 0, caps.daily ?? 0, tr("key.today"))}${meter(spent.total ?? 0, caps.total ?? 20, tr("key.alltime"))}</div>
       ${spendEver(aiMonth)}
       <form class="capgrid" data-capform="1">
@@ -250,7 +249,7 @@ function aboutUsageCard() {
   return `<section class="sheet" data-anchor="about"><h2>${ico("info", "sm")} ${esc(tr("uix.about"))}</h2>
     <p class="meta">${esc(about?.version ? `Lazycow Studio v${about.version}${about.build ? ` · build ${about.build}` : ""}` : "Lazycow Studio")} · <button type="button" class="linkbtn" data-about="1">${esc(tr("uix.credits"))}</button></p>
     ${setupReportHtml()}
-    <h3 class="ev-h">${esc(tr("uix.usageh"))}</h3><p class="meta">${esc(tr("mt.private"))}</p>
+    <h3 class="ev-h">${esc(tr("uix.usageh"))}</h3>${why("mt.private")}
     ${rows.length ? `<table class="uix-usage"><thead><tr><th>${esc(tr("uix.col.tool"))}</th><th class="num">${esc(tr("uix.col.n"))}</th><th>${esc(tr("uix.col.last"))}</th></tr></thead>
       <tbody>${rows.slice(0, 12).map(([id, c]) => `<tr><td>${esc(name(id))}</td><td class="num">${c.n}</td><td>${esc(uiAgo(c.last))}</td></tr>`).join("")}</tbody></table>` : `<p class="meta">${esc(tr("uix.usagenone"))}</p>`}</section>`;
 }
@@ -314,7 +313,7 @@ function chromeLinkCard() {
   if (b.mode !== "extension") return "";
   const state = b.connected ? `<span class="kl-state ok">${ico("check", "sm")}${tr("cl.on")}</span>` : b.pending ? `<span class="kl-state">${tr("cl.wait")}</span>` : `<span class="kl-state todo">${ico("alert", "sm")}${tr("cl.off")}</span>`;
   return `<section class="sheet chromelink"><h2>${ico("link", "sm")} ${tr("cl.title")}</h2>
-    <p class="cl-line">${state} ${b.autoConnect ? `<span class="meta">${tr("cl.auto")}</span>` : `<span class="meta">${tr("cl.manual")}</span>`}</p>
+    <p class="cl-line">${state} ${b.autoConnect ? `${why("cl.auto")}` : `<span class="meta">${tr("cl.manual")}</span>`}</p>
     ${b.autoConnect ? "" : `<div class="row cl-quick"><button type="button" class="primary big" data-clclip="1" data-kind="do">${ico("check", "sm")}${tr("cl.clip")}</button><span class="meta">${tr("cl.cliphint")}</span></div>`}
     <form class="kl-form" data-clform="1"><label><span class="meta">${tr(b.autoConnect ? "cl.replace" : "cl.paste")}</span><input name="token" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(tr("cl.ph"))}"></label>
       <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.save")}</button>
@@ -372,13 +371,12 @@ function brandCard() {
   if (!brandView) { api("/api/brand").then((b) => { brandView = b; if (page === "keys") renderHome(true); }).catch(() => {}); return ""; }
   const b = brandView, place = b.place;
   if (!b.editable) {
-    return `<section class="sheet" data-anchor="brand"><h2>${ico("user", "sm")} ${tr("br.h")}</h2>
-      <p class="meta">${tr("br.fixed", { n: esc(b.name) })}</p>
+    return `<section class="sheet" data-anchor="brand"><h2>${ico("user", "sm")} ${tr("br.h")}${why("br.fixed", { n: b.name })}</h2>
       <dl class="kv"><dt>${tr("br.link")}</dt><dd>${esc(b.link || "—")}</dd><dt>${tr("br.tags")}</dt><dd>${esc((b.tags || []).join(" ") || "—")}</dd>
         <dt>${tr("br.place")}</dt><dd>${place ? `${esc(tr("br.placeis", { km: place.radiusKm }))} <a class="linkish" href="https://www.google.com/maps?q=${encodeURIComponent(`${place.lat},${place.lon}`)}" target="_blank" rel="noopener" title="${esc(`${place.lat}, ${place.lon}`)}">${tr("br.map")} ↗</a>` : esc(tr("br.noplace"))}</dd></dl></section>`;
   }
   return `<section class="sheet" data-anchor="brand"><h2>${ico("user", "sm")} ${tr("br.h")}</h2>
-    <p class="meta">${tr("br.lead")}</p>
+    ${why("br.lead")}
     <form class="capgrid brandform" data-brandform="1">
       <label><span class="meta">${tr("br.name")}</span><input name="name" maxlength="60" value="${esc(b.name || "")}"></label>
       <label><span class="meta">${tr("br.nameen")}</span><input name="nameEn" maxlength="60" value="${esc(b.nameEn || "")}"></label>
@@ -415,8 +413,7 @@ function connectCard() {
   const json = JSON.stringify({ mcpServers: { lazycow: { command: c.node, args: [c.mcp], ...(Object.keys(env).length ? { env } : {}) } } }, null, 2);
   const cli = `claude mcp add lazycow${c.port !== 4317 ? ` -e STUDIO_PORT=${c.port}` : ""} -- "${c.node}" "${c.mcp}"`;
   const block = (id, text) => `<div class="codecopy"><pre id="${id}">${esc(text)}</pre><button type="button" data-copy="${id}" data-kind="send">${ico("check", "sm")}${tr("cc.copy")}</button></div>`;
-  return `<section class="sheet" data-anchor="connect"><h2>${ico("link", "sm")} ${tr("cc.h")}</h2>
-    <p class="meta">${tr("cc.lead")}</p>
+  return `<section class="sheet" data-anchor="connect"><h2>${ico("link", "sm")} ${tr("cc.h")}${why("cc.lead")}</h2>
     <p><b>${tr("cc.claude")}</b></p>${block("ccCli", cli)}
     <p><b>${tr("cc.desktop")}</b> <span class="meta">${tr("cc.desktopwhere")}</span></p>${block("ccJson", json)}
     <p class="meta">${tr("cc.after")}</p>
@@ -444,8 +441,7 @@ function ytGoogleCard() {
     </dl>
     <form class="row" data-ytconnect="1"><label><span class="meta">${tr("ytg.which")}</span><input name="hint" type="email" placeholder="name@gmail.com" value="${esc(hint)}" autocomplete="email"></label>
       <button class="primary" type="submit" ${a.set ? "" : "disabled"} data-kind="bring">${ico("link", "sm")}${tr(yt.connected ? "ytg.switch" : "yt.connect")}</button>
-      ${yt.connected ? `<button type="button" data-ytoff="1" data-kind="drop">${ico("x", "sm")}${tr("acc.disconnect")}</button>` : ""}</form>
-    <p class="meta">${tr("ytg.chooser")}</p>
+      ${yt.connected ? `<button type="button" data-ytoff="1" data-kind="drop">${ico("x", "sm")}${tr("acc.disconnect")}</button>` : ""}${why("ytg.chooser")}</form>
     <details class="ytown" ${a.set ? "" : "open"}><summary><b>${tr("ytg.own")}</b></summary>
       <ol class="idealist"><li>${tr("ytg.s1")} <a href="https://console.cloud.google.com/projectselector2/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">${tr("ytg.open")} ↗</a></li>
         <li>${tr("ytg.s2")} <a href="https://console.cloud.google.com/auth/audience" target="_blank" rel="noopener">${tr("ytg.open")} ↗</a></li>
@@ -506,8 +502,7 @@ let llmPresets = null, llmMsg = null;
 function ownLlmCard() {
   if (llmPresets === null) { llmPresets = undefined; api("/api/ai/llm").then((v) => { llmPresets = v || { presets: [] }; if (page === "keys") renderHome(true); }).catch(() => { llmPresets = { presets: [] }; }); }
   const cur = aiView?.ownLlm || llmPresets?.ownLlm || null, ps = llmPresets?.presets || [];
-  return `<section class="sheet ownllm" data-anchor="llm"><h2>${ico("layers", "sm")} ${tr("llm.h")}${cur ? ` <span class="kl-state ok">${ico("check", "sm")}${tr("llm.on")}</span>` : ""}</h2>
-    <p class="meta">${tr("llm.lead")}</p>
+  return `<section class="sheet ownllm" data-anchor="llm"><h2>${ico("layers", "sm")} ${tr("llm.h")}${cur ? ` <span class="kl-state ok">${ico("check", "sm")}${tr("llm.on")}</span>` : ""}${whyText(`${tr("llm.lead")} ${tr("llm.what")}`)}</h2>
     ${cur ? `<p class="okline">${ico("check", "sm")} ${esc(tr("llm.using", { m: cur.model, u: cur.url }))}${cur.visionModel ? " · " + esc(tr("llm.vision", { m: cur.visionModel })) : ""}</p>` : ""}
     <form class="capgrid llmform" data-llmform="1">
       <label><span class="meta">${tr("llm.preset")}</span><select data-llmpreset="1"><option value="">${tr("llm.pick")}</option>${ps.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join("")}</select></label>
@@ -518,7 +513,7 @@ function ownLlmCard() {
       <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("llm.save")}</button>
       ${cur ? `<button type="button" class="linkish" data-llmoff="1" data-kind="drop">${ico("x", "sm")}${tr("llm.off")}</button>` : ""}</form>
     ${llmMsg ? `<p class="${llmMsg.ok ? "okline" : "bad"}">${ico(llmMsg.ok ? "check" : "alert", "sm")} ${esc(llmMsg.text)}</p>` : ""}
-    <p class="meta">${tr("llm.what")} <a href="https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md" target="_blank" rel="noopener">${tr("llm.docs")} ↗</a></p></section>`;
+    <p class="meta"><a href="https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md" target="_blank" rel="noopener">${tr("llm.docs")} ↗</a></p></section>`;
 }
 document.addEventListener("change", (e) => {
   const s = e.target.closest?.("[data-llmpreset]"); if (!s || s.value === "") return;
@@ -630,7 +625,7 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const fresh = (id) => !accMap.seen.has(id);
   const netNode = (o) => (i) => mapNode({ kcls: AM_HOW[o.x.how].cls, logo: netLogo(chOf(o.n)), name: o.name, status: o.status, i, fresh: fresh(o.n), on: accMap.node === o.n, attr: `data-accnode="${esc(o.n)}"`, controls: "amDetail",
     cls: o.x.group === "ready" ? "" : "wire-dash", title: o.name,
-    nums: o.next.length ? `${esc(tr("am.next", { t: whenText(o.next[0].at) }))}` : `<span class="meta">${esc(known ? tr("am.nonext") : bookingsWait())}</span>`,
+    nums: o.next.length ? `${ico("cal", "sm")} ${esc(whenText(o.next[0].at).replace(/ JST$/, ""))}` : `<span class="meta">${esc(known ? "–" : bookingsWait())}</span>`,
     after: o.x.expiring ? "" : o.c?.until ? tr("am.ends", { d: day(o.c.until) }) : o.next.length > 1 ? tr("am.booked", { n: o.next.length }) : "",
     label: `${o.name}. ${tr(howName(o.x.how))}. ${o.status[1]}. ${o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) + ", " + tr("am.booked", { n: o.next.length }) : known ? tr("am.nonext") : bookingsWait()}${o.c?.until ? ". " + tr("am.ends", { d: day(o.c.until) }) : ""}` });
   const howStatus = (g) => {
@@ -644,12 +639,9 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const hub = `<div class="sm-hub ${fresh("_hub") ? "in" : ""}" role="group" aria-label="${esc(ws?.name || WORKSPACE || tr("sm.project"))}">
       <span class="sm-hubico" aria-hidden="true">${ico("send")}</span>
       <b>${esc(ws?.name || WORKSPACE || tr("sm.project"))}</b>
-      <span class="meta">${esc(tr("am.hub", { n: all.length }))}</span>
-      <span class="meta">${esc(bookedN(bookedAhead().length))}</span>
-      ${bookedAhead().some((p) => p.network === "instagram-story") ? `<span class="meta">${esc(tr("am.stories", { n: bookedAhead().filter((p) => p.network === "instagram-story").length }))}</span>` : ""}
-      ${soonest ? `<span class="meta">${esc(tr("am.hubnext", { t: whenText(soonest.at) }))}</span>` : ""}</div>`;
+      <span class="sm-hubn">${countHtml("globe", all.length, tr("am.hub", { n: all.length }))}${countHtml("cal", known ? bookedAhead().length : "…", `${bookedN(bookedAhead().length)}${soonest ? ` · ${tr("am.hubnext", { t: whenText(soonest.at) })}` : ""}`)}</span></div>`;
   // Details for the open node.
-  let detail = `<p class="meta sm-hint">${ico("info", "sm")} ${tr("am.hint")}</p>`;
+  let detail = "";
   const open = accMap.node, wasShown = accMap.shown;
   if (open?.startsWith("how:")) {
     const g = groups.find((y) => "how:" + y.h === open);
@@ -913,7 +905,7 @@ function netCheckHtml(once = [], inUse = []) {
   ncNets = inUse;
   if ((ncView === null || ncKey !== inUse.join(",")) && !ncBusy) runNetCheck();
   const V = ncView;
-  const head = (state, say) => `<div class="nchead"><h2>${ico(state === "ok" ? "check" : "alert", "sm")}${tr("nc.h")}</h2><span class="meta">${say}</span><span class="grow"></span>
+  const head = (state, say) => `<div class="nchead"><h2>${ico(state === "ok" ? "check" : "alert", "sm")}${tr("nc.h")}</h2>${state === "bad" || V?.error || !V ? `<span class="meta">${say}</span>` : whyText(say)}<span class="grow"></span>
     <button class="linkish" data-netcheck="1" ${ncBusy ? "disabled" : ""} data-kind="bring">${ico(ncBusy ? "hourglass" : "refresh", "sm")}${tr(ncBusy ? "nc.checking" : "nc.again")}</button></div>`;
   if (!V) return `<section class="netcheck">${head("ok", tr("nc.checking"))}</section>`;
   if (V.error) return `<section class="netcheck warn">${head("warn", esc(V.error))}</section>`;
@@ -965,10 +957,10 @@ function drawAccounts() {
     if (id === "bluesky") return `<form class="accform signform" data-signin="bluesky">
         <label><span class="meta">${tr("acc.bsky.handle")}</span><input name="handle" autocomplete="username" spellcheck="false" placeholder="name.bsky.social" value="${esc(signDraft[id] ?? (c.account || "").replace(/^@/, ""))}"></label>
         ${errBox(signErr[id])}
-        <button class="primary big" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.bsky.signin")}</button><p class="meta">${tr("acc.bsky.note")}</p></form>`;
+        <button class="primary big" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.bsky.signin")}</button>${why("acc.bsky.note")}</form>`;
     if (!c.signin.ready) return `<div class="fbsetup"><b>${tr("acc.fb.setup")}</b><p class="meta">${tr("acc.fb.setupnote")}</p>${fbSetup(id, c)}</div>`;
     return `<form class="accform signform" data-signin="${esc(id)}">${errBox(signErr[id])}
-        <button class="primary big" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.fb.connect")}</button><p class="meta">${tr("acc.fb.note")}</p></form>
+        <button class="primary big" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.fb.connect")}</button>${why("acc.fb.note")}</form>
       <details class="accother" ${signErr[id + ":setup"] ? "open" : ""}><summary class="meta">${tr("acc.fb.change")}</summary>${fbSetup(id, c)}</details>`;
   };
   /* The other way (keys pasted by hand) stays, folded away: an app password never runs out. */
@@ -978,7 +970,7 @@ function drawAccounts() {
         ${errBox(accErr[id])}
         <button class="primary" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.connect")}</button></form>`;
   const until = (c) => c.until ? `<p class="meta">${tr("acc.until", { d: esc(new Date(c.until).toLocaleDateString(lang === "ja" ? "ja-JP" : undefined, { month: "short", day: "numeric" })) })}</p>`
-    : c.fallback ? `<p class="meta">${ico("check", "sm")} ${tr("acc.bsky.kept")}</p>` : "";
+    : c.fallback ? `${why("acc.bsky.kept")}` : "";
   /* Each network the project uses lands in one of three groups, by what the person has to do:
      needs one step (connect or sign in once), ready (and how it gets posted), or not used. */
   freshYt();
@@ -1043,7 +1035,7 @@ function drawAccounts() {
       ${s.blocker ? `<p class="meta bad">${ico("alert", "sm")} ${esc(s.blocker)}</p>` : ""}
       ${n === "facebook" && c?.appMode?.mode === "development" ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("acc.fb.dev", { a: esc(c.appMode.name) })} <a href="${escUrl(c.appMode.publish)}" target="_blank" rel="noopener">${tr("acc.fb.publish")}</a></p>` : ""}
       <details class="acmore"><summary class="meta"><span class="acdots" aria-hidden="true">⋯</span>${tr("acc.more")}</summary><div class="acmore-b">
-        ${n === "facebook" && igs?.connected ? `<p class="meta">${ico("check", "sm")} ${tr("acc.igs.on", { a: esc(igs.account || "") })}</p>` : ""}${x.until ? until(c) : ""}
+        ${n === "facebook" && igs?.connected ? `${why("acc.igs.on", { a: esc(igs.account || "") })}` : ""}${x.until ? until(c) : ""}
         ${n === "facebook" && c?.igReels ? `<p class="meta">${ico("info", "sm")} ${tr("igr.hand", { why: esc(c.igReels.error || "") })}</p>` : ""}
         ${playbookHtml(n).replace('<details class="pb">', '<details class="pb" open>')}${settingsInner(n)}${off}</div></details></article>`; };
   const rowOf = (n) => { const x = st[n], c = connections[n], name = NET_NAME[n] || n;
@@ -1065,12 +1057,12 @@ function drawAccounts() {
       else { acts = toggle(tr("acc.connect"), true); panel = manual(n, c); }
     } else if (x.act === "helper" && viaChrome && !chromeOn) line = tr("acc.chrome.card");
     else if (x.act === "helper" && viaChrome) {
-      line = tr(x.unknown ? "acc.chrome.unknown" : "acc.chrome.signin", { n: esc(name) });
+      line = x.unknown ? "" : tr("acc.chrome.signin", { n: esc(name) });
       acts = `<button class="primary" data-helpsign="${esc(n)}" data-kind="bring">${ico("link", "sm")}${tr("acc.chrome.open", { n: esc(name) })}</button>${x.unknown ? `<button data-saidsigned="${esc(n)}" data-kind="do">${ico("check", "sm")}${tr("acc.saidsigned")}</button>` : ""}`;
     } else if (x.act === "helper") {
       line = n === "threads" ? tr("acc.threads.q") : "";
       acts = `<button class="primary" data-helpsign="${esc(n)}" data-kind="bring">${ico("link", "sm")}${tr("acc.help.signin", { n: esc(name) })}</button>`;
-      if (n === "threads") { acts += toggle(tr("acc.r.how"), false); panel = `<p class="meta">${tr("acc.threads.tip")}</p>`; }
+      if (n === "threads") { acts += toggle(tr("acc.r.how"), false); panel = `${why("acc.threads.tip")}`; }
     } else line = tr("acc.hand.why");
     const acct = x.who || c?.account || chanOf(n)?.account || "";
     return `<li class="acrow${x.expiring ? " warn" : ""}${open && panel ? " open" : ""}" id="acc-${esc(n)}" style="--nc:${CH_STYLE[n]?.bg || CH_STYLE[chOf(n)]?.bg || "var(--accent)"}">
@@ -1084,7 +1076,8 @@ function drawAccounts() {
   /* Chrome not linked yet: the networks that wait on it are named inside the one Connect box, not as identical cards. */
   const waitChrome = viaChrome && !chromeOn ? helperTodo : [];
   const todoCards = todo.filter((n) => !waitChrome.includes(n));
-  const OFF_WHY = { instagram: tr("off.instagram"), threads: tr("off.threads"), "line-voom": tr("off.linevoom") };
+  const OFF_WHY = RANCH_WS ? { instagram: tr("off.instagram"), threads: tr("off.threads"), "line-voom": tr("off.linevoom") }  // this owner's own reasons
+    : { "line-voom": tr("off.linevoomAny") };
   /* Not used: every network that is off, the common ones first (BL-116; `nets` is in that order). One that is on is in
      its own row above, so the three numbers at the top are the three lists below (20 Dec 2026: "3 not used" over a list of 1). */
   const offWhy = (n) => OFF_WHY[chOf(n)] || OFF_WHY[n] || chanOf(n)?.who || "";
@@ -1095,27 +1088,29 @@ function drawAccounts() {
   const kitHtml = Object.keys(kit).length ? Object.entries(kit).map(([n, k]) => `<article class="kit">${netLogo(chOf(n) || n, 22)}<b>${esc(NET_NAME[n] || n)}</b>
       ${[["name", k.name || profilesKit.displayName], ["bio", k.bio], ["link", k.link]].filter(([, v]) => v).map(([lab, v]) => `<div class="kitrow"><span class="meta">${KIT_LABEL[lab]}</span><span class="clamp">${esc(v)}</span><button class="icon" data-kitcopy="${esc(v)}" title="${esc(tr("x.copy"))}" aria-label="${esc(tr("x.copy"))}">${ico("copy", "sm")}</button></div>`).join("")}</article>`).join("")
     : `<p class="meta">${tr("acc.k.none")}</p>`;
-  const sum = `<div class="accsum" role="status">
-      <span class="accnum ok"><b>${ready.length}</b>${tr("acc.g.ready")}</span>
-      <span class="accnum todo"><b>${todo.length}</b>${tr("acc.g.todo")}</span>
+  // Nothing in use yet: "0 ready, 0 to do" and a folded list was a dead end for someone sent here by "Connect a network"
+  // (22 Dec 2026). The list is the page then, open, under the one question it answers.
+  const none = !ready.length && !todo.length;
+  const sum = none ? "" : `<div class="accsum" role="status">
+      <span class="accnum ok"><b>${ready.length}</b>${ico("check", "sm")}${tr("acc.g.ready")}</span>
+      <span class="accnum todo"><b>${todo.length}</b>${ico("alert", "sm")}${tr("acc.g.todo")}</span>
       <span class="accnum"><b>${off.length}</b>${tr("acc.g.off")}</span>
 </div>`;
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.settings")])}<span class="grow"></span>${ws ? `<button class="wschip" data-wsopen="1" style="--ws:${esc(ws.color)}"><span class="wsdot"></span>${esc(ws.name)}${ico("chev-r", "sm")}</button>` : ""}</div>
-    <p class="meta accintro">${tr("acc.intro")}</p>${sum}
-    ${netCheckHtml(by("todo"), nets.filter((n) => st[n].group !== "off"))}
+    ${none ? `<p class="meta accintro">${tr("acc.nonenote")}</p>` : `<div class="acctop">${sum}${netCheckHtml(by("todo"), nets.filter((n) => st[n].group !== "off"))}</div>`}
     ${accMapHtml(nets.filter((n) => st[n].group !== "off"), st, { viaChrome, chromeOn, ws })}
-    ${todo.length ? `<section class="accsec"><h2>${ico("alert", "sm")}${tr("acc.g.todo")}<span class="count">${todo.length}</span></h2><p class="meta">${tr("acc.g.todonote")}</p>
+    ${todo.length ? `<section class="accsec"><h2>${ico("alert", "sm")}${tr("acc.g.todo")}<span class="count">${todo.length}</span></h2>${why("acc.g.todonote")}
       ${helperTodo.length && helperView?.browser?.mode === "extension" && helperView.browser.connected && !helperView.browser.pending && !waitChrome.length
         // Connected: a status line, not a box among the steps (it has nothing to press).
-        ? `<p class="meta chromeok">${ico("link", "sm")} <b>${tr("acc.chrome.on")}</b>${helperView.browser.note && !/^connected to your chrome\.?$/i.test(String(helperView.browser.note).trim()) ? ` · ${esc(/^Connected to your Chrome\. Keep its/.test(helperView.browser.note) ? tr("p43_keep") : helperView.browser.note)}` : ""}</p>`
+        ? `<p class="meta chromeok">${ico("link", "sm")} <b>${tr("acc.chrome.on")}</b>${whyText([helperView.browser.note && !/^connected to your chrome\.?$/i.test(String(helperView.browser.note).trim()) ? (/^Connected to your Chrome\. Keep its/.test(helperView.browser.note) ? tr("p43_keep") : helperView.browser.note) : "", helperTodo.some((n) => st[n].unknown) ? tr("acc.chrome.unknown") : ""].filter(Boolean).join(" ") || tr("acc.chrome.on"))}</p>`
         : helperTodo.length && helperView?.browser?.mode === "extension" ? `<div class="helpnote">${ico("link", "sm")}<div><b>${tr(helperView.browser.connected ? "acc.chrome.on" : "acc.chrome.title")}</b><p class="meta">${esc(helperView.browser.pending?.message || (helperView.browser.connected ? helperView.browser.note : "") || helperView.browser.error || tr("acc.chrome.why"))}</p>${waitChrome.length ? `<ul class="waitnets">${waitChrome.map((n) => `<li>${netLogo(n, 18)}${esc(NET_NAME[n] || n)}</li>`).join("")}</ul>` : ""}${helperView.browser.autoConnect ? "" : `<p class="meta"><a href="#/keys/chrome">${tr("cl.nudge")}</a></p>`}</div>${helperView.browser.connected ? "" : `<button class="primary" data-chromeconnect="1" data-kind="bring">${ico("link", "sm")}${tr(helperView.browser.pending ? "acc.chrome.again" : "acc.chrome.go")}</button>`}</div>`
-        : helperTodo.length ? `<div class="helpnote">${ico("info", "sm")}<div><b>${tr("acc.help.title")}</b><p class="meta">${tr("acc.help.group")}</p></div>${helperTodo.length > 1 ? `<button class="primary" data-helpsign="*" data-kind="bring">${ico("link", "sm")}${tr("acc.help.all", { k: helperTodo.length })}</button>` : ""}</div>` : ""}
+        : helperTodo.length ? `<div class="helpnote">${ico("info", "sm")}<div><b>${tr("acc.help.title")}</b>${why("acc.help.group")}</div>${helperTodo.length > 1 ? `<button class="primary" data-helpsign="*" data-kind="bring">${ico("link", "sm")}${tr("acc.help.all", { k: helperTodo.length })}</button>` : ""}</div>` : ""}
       ${todoCards.length ? `<ul class="acrows">${todoCards.map(rowOf).join("")}</ul>` : ""}</section>` : ""}
-    ${ready.length ? `<details class="accsec accfold acc-readyfold" ${todo.length ? "" : "open"}><summary><h2>${ico("check", "sm")}${tr("acc.g.ready")}<span class="count">${ready.length}</span></h2><span class="acc-readylogos" aria-hidden="true">${ready.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary><p class="meta">${tr("acc.g.readynote")}</p><div class="agrid acready">${ready.map(card).join("")}</div></details>`: ""}
-    ${off.length ? `<details class="accsec accfold acc-more"><summary><h2>${ico("eye", "sm")}${tr("acc.g.off")}<span class="count">${off.length}</span></h2><span class="acc-readylogos" aria-hidden="true">${off.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary><p class="meta">${tr("acc.g.offnote")}</p><ul class="offlist">${off.map(offRow).join("")}</ul></details>` : ""}
-    ${playbooks.length ? `<details class="accsec accfold" id="strategy"><summary><h2>${ico("info", "sm")}${tr("pb.all")}</h2></summary><p class="meta">${tr("pb.allnote")}</p>
+    ${ready.length ? `<details class="accsec accfold acc-readyfold" ${todo.length ? "" : "open"}><summary><h2>${ico("check", "sm")}${tr("acc.g.ready")}<span class="count">${ready.length}</span></h2><span class="acc-readylogos" aria-hidden="true">${ready.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary>${why("acc.g.readynote")}<div class="agrid acready">${ready.map(card).join("")}</div></details>`: ""}
+    ${off.length ? `<details class="accsec accfold acc-more" ${none ? "open" : ""}><summary><h2>${ico("eye", "sm")}${tr(none ? "acc.noneh" : "acc.g.off")}<span class="count">${off.length}</span></h2><span class="acc-readylogos" aria-hidden="true">${off.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary>${none ? "" : `${why("acc.g.offnote")}`}<ul class="offlist">${off.map(offRow).join("")}</ul></details>` : ""}
+    ${playbooks.length ? `<details class="accsec accfold" id="strategy"><summary><h2>${ico("info", "sm")}${tr("pb.all")}</h2></summary>${why("pb.allnote")}
       <div class="agrid pbgrid">${nets.filter((n) => st[n].group !== "off" && pbOf(n)).map((n) => `<article class="acard pbcard">${`<div class="row">${netLogo(n === "youtube" ? "youtube" : n, 24)}<div class="acname"><b>${esc(NET_NAME[n] || n)}</b><div class="meta">${esc(pbOf(n).role || "")}</div></div></div>`}${playbookHtml(n).replace('<details class="pb">', '<details class="pb pball" open>')}</article>`).join("")}</div></details>` : ""}
-    <details class="accsec accfold"><summary><h2>${ico("user", "sm")}${tr("acc.h3")}</h2></summary><p class="meta">${tr("acc.h3note")}</p><div class="kits">${kitHtml}</div></details>`;
+    <details class="accsec accfold"><summary><h2>${ico("user", "sm")}${tr("acc.h3")}</h2></summary>${why("acc.h3note")}<div class="kits">${kitHtml}</div></details>`;
 }
 
 /* Instagram reels through the Facebook connection: post them as trial reels first (shown to people who do not follow
@@ -1129,8 +1124,7 @@ function igTrialOn(c, s) {
 function igTrialHtml(c, s) {
   const chosen = typeof s?.trial === "boolean", under = c?.trialUnder || 1000;
   const auto = chosen ? "" : " " + tr(c?.followers == null ? "igr.trial.auto0" : "igr.trial.auto", { n: under.toLocaleString(lang === "ja" ? "ja-JP" : "en-GB"), f: c?.followers ?? "" });
-  return `<div class="igtrial"><label class="switch"><input type="checkbox" data-igtrial="1" ${igTrialOn(c, s) ? "checked" : ""}><span>${esc(tr("igr.trial"))}</span></label>
-      <p class="meta">${esc(tr("igr.trial.d") + auto)}</p></div>`;
+  return `<div class="igtrial"><label class="switch"><input type="checkbox" data-igtrial="1" ${igTrialOn(c, s) ? "checked" : ""}><span>${esc(tr("igr.trial"))}</span></label>${whyText(tr("igr.trial.d") + auto)}</div>`;
 }
 /* A network's playbook as a short guide: what it is for, the video, the words, tags, when, the profile and
    how to answer comments (with copy buttons for the calm replies). Rules come from shared/playbooks.json. */

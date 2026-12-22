@@ -32,7 +32,7 @@ test("the look row offers the seven skins of the table, each swatch in the skin'
   }
   const row = body("exSkinHtml");
   assert.match(row, /chip\("", drawn \? tr\("sk\.autoNow"/, "Auto first, naming the skin a made draft drew");
-  assert.match(body("exBoardHtml"), /\$\{exSkinHtml\(doc\)\}\$\{exFilmHtml\(doc\)\}/);
+  assert.match(body("exBoardHtml"), /\$\{exSkinHtml\(doc\)\}\$\{exSoundHtml\(doc\)\}\$\{exFilmHtml\(doc\)\}/);
   assert.match(script, /if \(d\.exskin != null\) \{ if \(d\.exskin\) doc\.skin = d\.exskin; else delete doc\.skin; exCommit\(doc\); return; \}/, "Auto removes the script's skin");
   assert.match(script, /\[data-exsumopen\],\[data-exskin\]"\)/);
 });

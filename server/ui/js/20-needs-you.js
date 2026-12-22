@@ -51,7 +51,7 @@ const WN = {
       if (rep) add("amber", "rephook", tr(rep === 1 ? "w.repeatsum1" : "w.repeatsum", { n: rep }), { label: tr("w.fix"), href: "#/words" });
     }
     const same = overview.reels.filter((r) => mayPost(r) && r.sameWords > 0 && reelState(r) !== "posted").length;
-    if (same) add("amber", "words", tr("next.words", { n: same }), { label: tr("w.fix"), href: "#/words" });
+    if (same) add("amber", "words", tr(same === 1 ? "next.words1" : "next.words", { n: same }), { label: tr("w.fix"), href: "#/words" });
     const review = needsReview().length;
     if (review) add("todo", "review", tr(review === 1 ? "next.review1" : "next.review", { n: review, t: span(review * 60) }), { label: tr("wn.review"), href: "#/review" });
     if (verView?.ready?.length) add("todo", "versions", tr("wn.versions", { n: verView.ready.length }), { label: tr("ver.compare"), href: "#/versions" });
@@ -59,7 +59,7 @@ const WN = {
     if (approved && none) add("todo", "approved", tr("rv.wn.kept", { n: approved }), { label: tr("rv.nonet.go"), href: "#/accounts" });
     else if (approved) add("todo", "approved", tr(autoView?.settings?.plan?.on ? "wn.approvedauto" : "next.approved", { n: approved, h: String(autoView?.settings?.plan?.hour ?? 9).padStart(2, "0") }), { label: tr("wn.plan"), attrs: "data-wnplan" });
     const thin = (overview.filmNext || []).filter((g) => !g.left);
-    if (thin.length) add("todo", "film", tr("next.film", { t: thin[0].title || thin[0].theme, w: mkNeed(thin[0]), n: thin.length }), { label: tr("wn.film"), href: "#/footage" });
+    if (thin.length && !this.held()) add("todo", "film", tr("next.film", { t: thin[0].title || thin[0].theme, w: mkNeed(thin[0]), n: thin.length }), { label: tr("wn.film"), href: "#/footage" });
     return out;
   },
   /** BL-146: no reel of this project approved (or booked, or out) yet. Until then a sign-in is not what needs a person:
@@ -122,7 +122,6 @@ const WN = {
     // 30 Nov 2026: the chip said 33, the strip 36 and Home "4 and 7 more". One number now: the live lines (WN.live).
     const r = all.filter((x) => x.lv === "red").length, a = all.filter((x) => x.lv === "amber").length, n = this.live(all).length;
     btn.hidden = !n;
-    $("#newsBtn")?.setAttribute("data-prob", r ? "red" : a ? "amber" : "");  // BL-140: simple mode has no red button; the bell carries its dot
     btn.className = `langbtn probbtn ${r ? "red" : a ? "amber" : ""}`;
     btn.innerHTML = `${ico("alert", "sm")}<span>${n}</span>`;
     btn.title = n === 1 ? tr("tc.ib.btn1", { w: tr(r ? "tc.ib.red" : "tc.ib.amber") }) : tr("tc.ib.btn", { n, r, a });
@@ -133,10 +132,8 @@ const WN = {
   /** Open the list at its problems (the red button): stopped ones when there are any, else the worth-a-look ones. */
   openAt(filter) {
     const all = this.expand(this.items());
-    try { sessionStorage.removeItem("lc.wnHidden"); } catch { /* fine */ }
     this.filter = filter ?? (all.some((x) => x.lv === "red") ? "red" : all.some((x) => x.lv === "amber") ? "amber" : "");
     this.open = true; this.openTop = $("#home")?.scrollTop || 0;
-    $("#probStrip")?.classList.remove("away");
     this.draw();
     $("#probStrip .wn-fbar button[aria-pressed=true]")?.focus({ preventScroll: true });
   },
@@ -159,31 +156,16 @@ const WN = {
     if (verView === null && !verLoading && postsLoaded) loadVersions();
     const items = this.items(), all = this.expand(items);
     this.paintBtn(all);
-    const worst = items[0]?.lv || "", keys = items.map((x) => x.key + ":" + (x.n || 1)).join("|");
-    let hidden = ""; try { hidden = sessionStorage.getItem("lc.wnHidden") || ""; } catch { /* fine */ }
-    // Home has its own What needs you box with the same items: the strip would say it twice (opening it still works).
-    const onHome = page === "home" && atHome() && !this.open;
-    const hide = !overviewLoaded || onHome || (items.length > 0 && hidden === keys);
-    const sig = [lang, keys, all.map((x) => x.text + (x.fix?.label || "")).join("|"), this.open, this.filter, hide, this.autoLine()].join("§");
+    // One place for it (22 Dec 2026): the button at the top counts them, and the list opens from it. A strip on every page
+    // said the same three sentences again and again.
+    const sig = [lang, all.map((x) => x.text + (x.fix?.label || "")).join("|"), this.open, this.filter, this.autoLine()].join("§");
     if (sig === this.sig) { this.place(); return; }
     this.sig = sig;
-    homeNeedsPaint();  // Today's box and the red button say one number, also when a problem arrives after the page was drawn
-    if (hide) { strip.hidden = true; strip.innerHTML = ""; this.place(); return; }
-    strip.hidden = false;
-    strip.className = `probstrip wn l-${worst || "clear"}${this.open ? " open" : ""}`;
+    homeNeedsPaint();  // Today's box and the button say one number, also when a problem arrives after the page was drawn
+    strip.hidden = !this.open;
+    strip.className = `probstrip wn l-${items[0]?.lv || "clear"} open`;
     strip.setAttribute("aria-label", tr("wn.label"));
-    if (this.open && all.length) { strip.innerHTML = this.openHtml(all, worst); this.place(); return; }
-    const live = this.live(all), older = all.length - live.length;
-    const lab = live.length ? `<span class="wn-lab" title="${esc(tr("tc.ib.lab", { n: live.length }))}"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${live.length}</b></span>`
-      : `<span class="wn-lab">${ico("check", "sm")}<span class="wn-labt">${esc(tr("wn.clear"))}</span></span>`;
-    const more = all.length > 1 || !live.length ? `<button type="button" class="wn-more" data-wnmore="1" aria-expanded="${this.open}"><span class="wn-moret">${esc(this.open ? tr("wn.less") : live.length ? tr("wn.all", { n: live.length }) : tr("p30_wn.older", { n: older }))}</span>${ico(this.open ? "chev-l" : "chev-r", "sm")}</button>` : "";
-    if (!live.length) {  // nothing new for a week: the older lines stay one press away, out of the count
-      strip.innerHTML = `${lab}<p class="wn-calm"><span>${esc(tr("wn.calm"))}</span>${this.autoLine()}</p>${older ? `<span class="wn-side">${more}</span>` : ""}`;
-      this.place(); return;
-    }
-    const it = (x) => `<li class="wn-it ${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span class="wn-t" title="${esc(x.detail || x.text)}"><b>${esc(x.text)}</b>${this.open && x.detail ? `<span class="meta">${esc(x.detail)}</span>` : ""}</span>${this.fixHtml(x.fix, x.lv === "red" ? "primary" : "")}${this.open && x.also?.href ? `<a class="btn wn-fix" href="${escUrl(x.also.href)}" target="_blank" rel="noopener" data-kind="open">${esc(x.also.label || "")} ↗</a>` : ""}${this.open && x.dismiss ? `<button type="button" class="wn-fix" data-probdismiss="${esc(x.dismiss)}" data-kind="quiet">${esc(tr("wn.dismiss"))}</button>` : ""}</li>`;
-    strip.innerHTML = `${lab}<ul class="wn-list">${live.map(it).join("")}</ul>
-      <span class="wn-side">${more}${this.open ? this.autoLine() : ""}<button type="button" class="icon wn-x" data-wnhide="1" title="${esc(tr("wn.hide"))}" aria-label="${esc(tr("wn.hide"))}">${ico("x", "sm")}</button></span>`;
+    strip.innerHTML = this.open ? this.openHtml(all) : "";
     this.place();
   },
   /* Just under the header and lined up with the page's own column, whatever their heights (two rows on a phone). */
@@ -202,7 +184,7 @@ const WN = {
     document.documentElement.style.setProperty("--probh", `${this.closedH ?? 0}px`);
   },
   /** The open list: a filter row (All / Stopped / Worth a look / To do), then the five groups, each line one fix. */
-  openHtml(all, worst) {
+  openHtml(all) {
     const n = (lv) => all.filter((x) => x.lv === lv).length, f = this.filter;
     const shown = all.filter((x) => !f || x.lv === f).sort((a, b) => this.GROUPS.indexOf(a.grp) - this.GROUPS.indexOf(b.grp) || ({ red: 0, amber: 1, todo: 2 }[a.lv] - { red: 0, amber: 1, todo: 2 }[b.lv]) || a.i - b.i);
     const chip = (k, label, c) => (k && !c ? "" : `<button type="button" class="tc-ib-chip ${k || "all"}" data-wnfilter="${k}" aria-pressed="${f === k}">${esc(label)} <b>${c}</b></button>`);
@@ -216,21 +198,19 @@ const WN = {
       body += `<li class="tc-ib-h" role="presentation"><span>${esc(name)}</span><b>${l.length}</b></li>${l.map(line).join("")}`;
     }
     if (old.length) body += `<li class="tc-ib-h wn-old" role="presentation"><details><summary>${esc(tr("p30_wn.older", { n: old.length }))}</summary><ul class="wn-list">${old.map(line).join("")}</ul></details></li>`;
-    void worst;
     return `<span class="wn-lab"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${this.live(all).length}</b></span>
       <span class="wn-fbar" role="group" aria-label="${esc(tr("tc.ib.f"))}">${chip("", tr("tc.ib.f.all"), this.live(all).length)}${chip("red", tr("tc.ib.f.red"), n("red"))}${chip("amber", tr("tc.ib.f.amber"), n("amber"))}${chip("todo", tr("tc.ib.f.todo"), n("todo"))}</span>
-      <span class="wn-side"><button type="button" class="wn-more" data-wnmore="1" aria-expanded="true"><span class="wn-moret">${esc(tr("wn.less"))}</span>${ico("chev-l", "sm")}</button>${this.autoLine()}<button type="button" class="icon wn-x" data-wnhide="1" title="${esc(tr("wn.hide"))}" aria-label="${esc(tr("wn.hide"))}">${ico("x", "sm")}</button></span>
+      <span class="wn-side">${this.autoLine()}<button type="button" class="icon wn-x" data-wnhide="1" title="${esc(tr("wn.hide"))}" aria-label="${esc(tr("wn.hide"))}">${ico("x", "sm")}</button></span>
       <ul class="wn-list">${body || `<li class="tc-ib-none">${esc(tr("tc.ib.none"))}</li>`}</ul>`;
   },
 };
 document.addEventListener("click", (e) => {
-  const t = e.target.closest?.("[data-wnmore], [data-wnhide], [data-wnplan], [data-wnjump], [data-wnhref], [data-wnfilter]");
+  const t = e.target.closest?.("[data-wnhide], [data-wnplan], [data-wnjump], [data-wnhref], [data-wnfilter]");
   if (!t) return;
   if (t.hasAttribute("data-wnfilter")) { WN.filter = t.dataset.wnfilter; WN.draw(); $(`#probStrip [data-wnfilter="${WN.filter}"]`)?.focus({ preventScroll: true }); return; }
-  if (t.dataset.wnmore) { if (WN.open) WN.shut(); else { WN.open = true; WN.openTop = $("#home")?.scrollTop || 0; WN.draw(); } return; }
   // a fix that leads to another page closes the open list (it lay over that page)
   if (WN.open && t.closest("#probStrip") && (t.dataset.wnhref || t.tagName === "A")) setTimeout(() => WN.shut(), 0);
-  if (t.dataset.wnhide) { try { sessionStorage.setItem("lc.wnHidden", WN.items().map((x) => x.key + ":" + (x.n || 1)).join("|")); } catch { /* fine */ } WN.open = false; WN.draw(); return; }
+  if (t.dataset.wnhide) return WN.shut();
   if (t.hasAttribute("data-wnplan")) { e.preventDefault(); WN.open = false; WN.draw(); if (page !== "posting" || !atHome()) location.hash = "#/posting"; setTimeout(() => openPlanner(), page === "posting" ? 0 : 400); return; }
   if (t.dataset.wnjump === "auto") {
     autoOpen = true; WN.open = false; WN.draw();
@@ -248,7 +228,6 @@ $("#home")?.addEventListener("scroll", (e) => {
   const top = e.currentTarget.scrollTop;
   // the open list closes when the page under it scrolls on (or a new page opens), so it never leaves a band behind
   if (WN.open && Math.abs(top - (WN.openTop || 0)) > 120) WN.shut();
-  if (!WN.open) $("#probStrip")?.classList.toggle("away", top > 60);
 }, { passive: true });
 window.addEventListener("hashchange", () => WN.shut());
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && WN.open && !PROB.open && !drawer && !planner) WN.shut(); });

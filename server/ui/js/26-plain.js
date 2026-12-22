@@ -161,9 +161,9 @@ function planSetHtml() {
       <div class="seg" role="radiogroup" aria-label="${esc(tr("pl_p.h"))}">${C.levels.map((v) => `<button role="radio" aria-checked="${C.level === v}" class="${C.level === v ? "on" : ""}" data-plplevel="${v}">${esc(tr("pl_p.l." + v))}</button>`).join("")}</div></div>
       <p class="note">${esc(tr("pl_p.l." + C.level + ".hint"))}</p>
       <div class="row wrap pl-nums">${num("ja_cps", 0.5)}${num("latin_cps", 1)}</div>
-      <p class="meta">${esc(tr("pl_p.src"))}</p>
+      ${why("pl_p.src")}
       <details class="pl-more"><summary>${esc(tr("pl_p.more"))}</summary><div class="row wrap pl-nums">${num("same_look", 0.05)}${num("same_fix", 0.05)}${num("even_cv", 0.01)}</div>
-        <p class="meta">${esc(tr("pl_p.morehint"))}</p></details></section>`;
+        ${why("pl_p.morehint")}</details></section>`;
 }
 async function planSave(change) {
   try { planCfg = await post("/api/plan-check/settings", change); planRev.key = ""; toast(`${ico("check", "sm")} ${esc(tr("pl_w.saved"))}`, 2500); }

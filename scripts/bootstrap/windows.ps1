@@ -7,6 +7,7 @@
   menu shortcut, and opens the studio. Run it again any time: every step that is already done is skipped.
 
   Works in Windows PowerShell 5.1 (built into Windows 10 and 11). Plain ASCII only, so it reads the same in every console.
+  On a Japanese Windows it speaks Japanese: the words are in ja.json, read as UTF-8 (LAZYCOW_LANG=en or ja overrides).
 #>
 param([string]$Data = "", [string]$Footage = "", [switch]$Yes, [switch]$NoShortcuts, [switch]$NoOpen, [switch]$Force)
 # -Yes takes every suggestion; -NoShortcuts and -NoOpen are for test runs (scripts/bootstrap/README.md).
@@ -29,7 +30,33 @@ try {
   Clear-Host
 } catch { }
 
-function Say([string]$text, [string]$color = "White") { Write-Host $text -ForegroundColor $color; Add-Content -Path $Log -Value $text }
+# The person's language: the English line in, the Japanese one out when there is one (ja.json); {0} stands for any text.
+$Ja = @()
+$lang = if ($env:LAZYCOW_LANG) { $env:LAZYCOW_LANG } else { (Get-UICulture).Name }
+if ($lang -like "ja*") {
+  try {
+    $Ja = @((Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot "ja.json") | ConvertFrom-Json).lines | ForEach-Object {
+      [pscustomobject]@{ re = "^" + ([regex]::Replace([regex]::Escape($_[0]), "\\\{\d}", "(.+?)")) + "$"; en = $_[0]; ja = $_[1] }
+    })
+  } catch { $Ja = @() }
+}
+function T([string]$text) {
+  $core = $text.Trim()
+  if (-not $Ja.Count -or -not $core) { return $text }
+  $lead = $text.Substring(0, $text.Length - $text.TrimStart().Length)
+  foreach ($l in $Ja) {
+    if ($l.en -ceq $core) { return $lead + $l.ja }
+    $m = [regex]::Match($core, $l.re)
+    if ($m.Success) {
+      $out = $l.ja
+      for ($k = 1; $k -lt $m.Groups.Count; $k++) { $out = $out.Replace("{" + ($k - 1) + "}", (T $m.Groups[$k].Value)) }
+      return $lead + $out
+    }
+  }
+  return $text
+}
+# The log keeps the English, for whoever helps.
+function Say([string]$text, [string]$color = "White") { Write-Host (T $text) -ForegroundColor $color; Add-Content -Path $Log -Value $text -Encoding UTF8 }
 # The 1997 progress bar: 50 cells of '#', the rest '.', and the percent. ASCII only (the console may not be UTF-8).
 function Bar([int]$done) {
   $w = 50; $fill = [int][Math]::Floor($w * $done / $Steps)
@@ -41,19 +68,19 @@ function Step([int]$n, [string]$what) {
   Say ("   " + $what) "Yellow"
   Bar ($n - 1)
 }
-function Ok([string]$what) { Say ("      OK  " + $what) "Green" }
+function Ok([string]$what) { Write-Host ("      OK  " + (T $what)) -ForegroundColor Green; Add-Content -Path $Log -Value ("      OK  " + $what) -Encoding UTF8 }
 function Fail([string]$what, [string]$fix) {
   Say ""
-  Say ("  !!  " + $what) "Red"
+  Write-Host ("  !!  " + (T $what)) -ForegroundColor Red; Add-Content -Path $Log -Value ("  !!  " + $what) -Encoding UTF8
   if ($fix) { Say ("      What to do: " + $fix) "Cyan" }
   Say ("      The whole story is in " + $Log) "Gray"
   Say ""
-  Read-Host "Press Enter to close this window"
+  Read-Host (T "Press Enter to close this window")
   exit 1
 }
 function Ask([string]$question, [string]$default) {
   if ($Yes) { return $default }
-  $a = Read-Host ("      " + $question + " [" + $default + "]")
+  $a = Read-Host ("      " + (T $question) + " [" + $default + "]")
   if ([string]::IsNullOrWhiteSpace($a)) { return $default } else { return $a.Trim().Trim('"') }
 }
 
@@ -64,8 +91,8 @@ function Run([string]$exe, [string[]]$argv, [switch]$Show) {
   try {
     & $exe @argv 2>&1 | ForEach-Object {
       $line = "$_"
-      Add-Content -Path $Log -Value $line
-      if ($Show) { Write-Host ("      " + $line) -ForegroundColor Gray }
+      Add-Content -Path $Log -Value $line -Encoding UTF8
+      if ($Show) { Write-Host ("      " + (T $line)) -ForegroundColor Gray }
     }
     return $LASTEXITCODE
   } finally { $ErrorActionPreference = $old }
@@ -87,7 +114,7 @@ function Fetch([string]$url, [string]$sha, [string]$name) {
   return $out
 }
 
-Set-Content -Path $Log -Value ("Lazycow Studio setup " + (Get-Date -Format s))
+Set-Content -Path $Log -Value ("Lazycow Studio setup " + (Get-Date -Format s)) -Encoding UTF8
 Say "  +------------------------------------------------------------------+" "Cyan"
 Say "  |                                                                  |" "Cyan"
 Say "  |    L A Z Y C O W   S T U D I O          S E T U P                |" "Cyan"

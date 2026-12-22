@@ -1,7 +1,7 @@
 {
   "name": "lazycow",
-  "version": "0.45.0",
-  "description": "Lazycow Studio by kensaurus: MCP server, API client and one-line installer for the local-first video studio that turns your footage into reels and trip films.",
+  "version": "0.46.0",
+  "description": "Turns the phone videos you never edited into short reels, trip films and app intro videos, on your own computer. Nothing posts until you approve it. Installer, MCP server and API client for Lazycow Studio by kensaurus.",
   "keywords": [
     "lazycow",
     "mcp",
@@ -24,6 +24,9 @@
     "human-in-the-loop",
     "self-hosted",
     "ffmpeg",
+    "tiktok",
+    "app-preview",
+    "promo-video",
     "kensaurus"
   ],
   "author": {

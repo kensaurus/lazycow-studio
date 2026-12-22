@@ -11,7 +11,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -51,5 +51,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   execFileSync("git", ["-C", from, "archive", "--format=zip", `--prefix=${folderName(version)}/`, "--mtime=2026-01-01T00:00:00Z",
     "-o", file, tree, "--", ".", ":(exclude)packages", ":(exclude)docs/img/pages"]);
   const sha = createHash("sha256").update(readFileSync(file)).digest("hex");
-  console.log(`${file}\nSHA-256 ${sha}`);
+  // The same bytes under a name that never changes: README's Download button is releases/latest/download/Lazycow-Studio.zip.
+  copyFileSync(file, join(out, "Lazycow-Studio.zip"));
+  console.log(`${file}\nSHA-256 ${sha}\n${join(out, "Lazycow-Studio.zip")} (the same file: attach both to the release)`);
 }

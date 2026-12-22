@@ -39,7 +39,7 @@ function mapHtml(state) {
     whenText: (s) => s, bookedAhead: () => state.postsLog.filter((p) => ["scheduled", "queued", "planned"].includes(p.status)),
     mapNode: (o) => `[${o.nums || ""}|${o.label || ""}]`,
     wireMap: (o) => o.hub + o.branches.map((b) => b.node(0) + b.kids.map((k) => k(0)).join("")).join(""),
-    mapDetail: () => "", moCalm: () => true, matchMedia: () => ({ matches: false }), lang: "en", window: globalThis,
+    mapDetail: () => "", countHtml: (icon, n, tip) => `[${n}|${tip}]`, moCalm: () => true, matchMedia: () => ({ matches: false }), lang: "en", window: globalThis,
   };
   globalThis.window = globalThis;
   const names = Object.keys(env);

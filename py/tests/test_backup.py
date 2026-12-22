@@ -143,6 +143,20 @@ def test_other_files_and_other_projects_are_refused(studio, monkeypatch):
     assert backup.restore(made["file"], other_project=True)["project"] == "cafe-kumo"  # the person named the project
 
 
+def test_app_videos_come_back_without_their_finished_files(studio):
+    app = studio / "data" / "product" / "demo"
+    for name, body in (("kit.json", b'{"name": "demo"}'), ("files/s-home.png", b"picture"), ("voice/own-1.wav", b"voice"), ("renders/social-9x16.mp4", b"video")):
+        (app / name).parent.mkdir(parents=True, exist_ok=True)
+        (app / name).write_bytes(body)
+    made = backup.make()
+    for f in ("kit.json", "files/s-home.png", "voice/own-1.wav"):
+        (app / f).unlink()
+    backup.restore(made["file"])
+    assert (app / "files" / "s-home.png").read_bytes() == b"picture" and (app / "voice" / "own-1.wav").is_file() and (app / "kit.json").is_file()
+    with zipfile.ZipFile(made["file"]) as z:
+        assert not any("renders" in n for n in z.namelist())
+
+
 def test_a_reel_called_secret_is_in_the_backup(studio):
     for slug in ("secret-garden", "token-of-love"):
         (studio / "projects" / f"{slug}.json").write_text("{}", encoding="utf-8")

@@ -359,9 +359,7 @@ def main() -> None:
         if args.fetch:
             print(json.dumps(sound.fetch(args.fetch[0], args.fetch[1]), ensure_ascii=False))
         if args.seed:
-            for q in sound.SEED_QUERIES["music"]:
-                print(q, len(sound.fetch("music", q, n=4)))
-                time.sleep(3.5)  # Openverse anonymous: 20 requests a minute
+            sound.seed_music(say=lambda line: print(line, flush=True))
         if args.list or not (args.synth or args.fetch or args.seed):
             for t in sound.library():
                 print(f"{t['kind']:5} {t.get('license', ''):5} {t.get('duration', 0):6.1f}s {t.get('title', '')[:40]:40} {t.get('creator', '')}")

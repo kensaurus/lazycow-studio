@@ -1,6 +1,6 @@
   /* ---------- The explainer editor (server/ui/js/23-explainer.js): a storyboard, the JSON one tab away. One screen tall
      on a desktop: the list, the tabs' body and the scene form each scroll inside themselves. Unlayered, added last. ---------- */
-  .ex-md { height: calc(100vh - 200px); min-height: 560px; grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); }
+  .ex-md { height: calc(100vh - 200px); min-height: 850px; grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); }
   .ex-lfind { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; }
   .ex-lfind input { flex: 1; min-width: 0; }
   .ex-lfind select { max-width: 110px; }
@@ -65,7 +65,7 @@
   .exviews { display: flex; gap: 0; }
   .exviews button { flex: 1; padding: 4px 8px; font-size: 12px; border-radius: 0; }
   .exviews button.on { background: var(--text); color: var(--bg); }
-  .exphone-f { width: 216px; aspect-ratio: 9 / 16; margin: 0 auto; border: 8px solid #111; border-radius: 22px; overflow: hidden; background: #f3ede1; position: relative; box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
+  .exphone-f { flex: none; width: 216px; aspect-ratio: 9 / 16; margin: 0 auto; border: 8px solid #111; border-radius: 22px; overflow: hidden; background: #f3ede1; position: relative; box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
   .exphone-v, .exphone-s { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background-repeat: no-repeat; }
   .exphone-t { text-align: center; }
   .exmock { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 16px 12px; color: #1d1a16; background: #f3ede1;
@@ -179,16 +179,17 @@
   .excode-w textarea::selection { background: rgb(120 160 255 / .35); color: transparent; }
   .excode-p .jk { color: #8fc1ff; } .excode-p .js { color: #b5e08a; } .excode-p .jn { color: #f2a65a; } .excode-p .jl { color: #d59cf5; }
 
+  @media (max-width: 1100px) { .ex-head { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "m" "a"; } .exh-acts { justify-content: flex-start; } }
   @media (max-width: 1100px) { .exscene { grid-template-columns: 200px minmax(0, 1fr); } .exphone-f { width: 184px; } }
-  /* A phone: the list folds, the tabs are a segmented control, the filmstrip scrolls sideways, the form is full width. */
-  @media (max-width: 760px) {
+  /* Under 900 px: the list folds, the tabs are a segmented control, the filmstrip scrolls sideways, the form is full width. */
+  @media (max-width: 900px) {
     /* 30 Nov 2026: minmax(0, 1fr), not 1fr: the list's widest content (min-content) set the column, 880 px on a phone. */
     .ex-md { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr); }
     .ex-list { max-height: 320px; min-width: 0; }
     .ex-head { grid-template-columns: 1fr; grid-template-areas: "t" "m" "a"; }
     .exh-acts { justify-content: flex-start; } .exh-acts button { flex: 1 1 auto; }
-    .extabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-    .extabs button { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; border-bottom: 0; }
+    .extabs { display: grid; grid-template-columns: 5fr 3fr 4fr 5fr 3fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .extabs button { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; line-height: 1.2; border-bottom: 0; min-width: 0; white-space: normal; text-align: center; }
     .extabs button.on { background: var(--text); color: var(--bg); }
     .extab-b, .extab-b.t-board { overflow: visible; }
     .exblock { flex: 0 0 auto; width: max(96px, calc(var(--w) * 2.4)); }
@@ -202,8 +203,9 @@
     .excode { min-height: 70vh; }
     .excaps { grid-template-columns: 1fr; }
   }
-  /* BL-184: the explainer's look (skins), one row over the filmstrip; scrolls sideways on a narrow screen. */
-  .sk-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: thin; }
+  /* BL-184: the explainer's look (skins), over the filmstrip; every look in sight, on as many rows as it takes. */
+  .sk-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 2px 0 8px; scrollbar-width: thin; }
+  .exsound { gap: 8px 16px; } .exsound label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; } .exsound select { min-height: 34px; max-width: 220px; }
   .sk-row > .meta { flex-shrink: 0; margin-right: 2px; }
   .sk-chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 10px 3px 4px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); }
   .sk-chip.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: 600; }

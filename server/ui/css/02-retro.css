@@ -760,7 +760,7 @@
   .topnav button.on { box-shadow: none !important; }
   /* states on paper: solid colour blocks, black type */
   .spill.s-scheduled, .spill.s-planned { background: var(--m-cyan); color: #000; }
-  .spill.s-topost { background: var(--m-yellow); color: #000; }
+  .spill.s-topost, .spill.s-review { background: var(--m-yellow); color: #000; }
   .spill.s-posted { background: var(--m-green); color: #000; }
   .spill.s-making { background: var(--m-orange); color: #000; }
   .spill.s-skip, .spill.s-house, .spill.s-draft { background: #d8d6cc; color: #000; }
@@ -869,13 +869,9 @@
   .wn-t > .meta { font-size: 12.5px; line-height: 1.35; }
   .probstrip.wn .wn-fix { flex: none; padding: 3px 9px; min-height: 26px; font-size: 12.5px; white-space: nowrap; }
   .wn-side { flex: none; display: flex; align-items: stretch; border-left: 1px solid var(--line); }
-  .probstrip.wn .wn-more { border: 0; border-radius: 0; background: transparent; padding: 0 10px; font-size: 12.5px; white-space: nowrap; gap: 4px; box-shadow: none; }
-  .probstrip.wn .wn-more:hover { background: var(--ink); color: var(--bg); }
   .probstrip.wn .wn-x { border: 0; border-left: 1px solid var(--line); border-radius: 0; width: 34px; min-height: 0; box-shadow: none; background: transparent; }
-  .wn-calm { flex: 1; display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; margin: 0; padding: 6px 12px; font-size: 13.5px; }
   .wn-auto { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); font-size: 12.5px; text-decoration: none; white-space: nowrap; padding: 0 10px; }
   .wn-auto:hover { color: var(--text); text-decoration: underline; }
-  .wn-calm .wn-auto { padding: 0; }
   /* Closed: three cells on a wide screen, two on a laptop, one on a phone; open: every item on its own row with its detail. */
   .wn:not(.open) .wn-it:nth-child(n+4) { display: none; }
   @media (max-width: 1180px) { .wn:not(.open) .wn-it:nth-child(n+3) { display: none; } }
@@ -886,7 +882,6 @@
     .wn-t { flex-basis: calc(100% - 20px); }
     .probstrip.wn .wn-t > b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .probstrip.wn .wn-fix { margin-left: 17px; }
-    .wn:not(.open) .wn-moret { display: none; }
   }
   .probstrip.wn.open { flex-wrap: wrap; max-height: calc(100vh - 140px); overflow: auto; }
   .wn.open .wn-lab { padding: 9px 12px; }

@@ -19,7 +19,8 @@ function firstHtml() {
   if (!vlogView && !vlogLoading) loadVlogs();
   const built = (vlogView?.parts || []).some((p) => p.built);
   return `<div class="empty mascot first${built ? " slim" : ""}">${kenji(built ? "point" : "wave")}<b>${tr(built ? "home.noshort" : "home.first")}</b><span>${tr(built ? "home.noshorthint" : "home.firsthint")}</span>
-    <button class="primary" data-openmaker data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button></div>`;
+    <span class="row wrap"><button class="primary" data-openmaker data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
+    <button type="button" class="linkbtn" data-vxnew="1" aria-expanded="${vxNewOpen}">${esc(tr("fj_c.other"))}</button></span></div>`;
 }
 /* Long videos on the Reels page, one row like a reel group, in every project that has any. Play opens the part on
    Long videos, already playing. */
@@ -235,7 +236,7 @@ function vlogStudioHtml(v) {
     <div class="row wrap"><b>${ico("check", "sm")} ${tr("vst.h")}</b><span class="grow"></span>
       ${all ? `<button data-vslink="1" title="${esc(tr("vst.linktip"))}" data-kind="send">${ico("link", "sm")}${tr(pl ? "vst.relink" : "vst.link")}</button>
         <button data-vscomments="1" title="${esc(tr("vst.commentstip"))}" data-kind="send">${ico("send", "sm")}${tr("vst.comments")}</button>` : `<span class="meta">${tr(parts.length - up.length === 1 ? "vst.waitall1" : "vst.waitall", { n: parts.length - up.length })}</span>`}</div>
-    <p class="meta">${tr("vst.why")}</p>
+    ${why("vst.why")}
     ${pl ? `<div class="row wrap">${tick("playlist", tr("vst.playlist"), "https://www.youtube.com/playlist?list=" + pl)} ${tick("series", tr("vst.official"))}</div>` : ""}
     <ul class="vlch">${up.map((p) => `<li><b>${tr("vst.part", { n: p.n, of: p.series.of })}</b> ${tick(`p${p.n}-end`, tr("vst.end"), studio(p.uploaded.id, "editor"))}
       ${tick(`p${p.n}-pin`, tr("vst.pin"), studio(p.uploaded.id, "comments"))} ${tick(`p${p.n}-shorts`, tr("vst.shorts"))} ${tick(`p${p.n}-public`, tr("vst.public"), studio(p.uploaded.id, "edit"))}</li>`).join("")}</ul></section>`;
@@ -262,12 +263,11 @@ function renderVideos() {
   if (!vlogView) { $("#home").innerHTML = head + loadingHtml(tr("nav.videos")); loadVlogs(); return; }
   const v = vlogView, busy = !!v.planning || v.parts.some((p) => p.job && p.job.status !== "error");
   const form = `<form class="vlplan" data-vlplan="1">
-    <p class="note">${tr("vid.intro")}</p>
+    ${why("vid.intro")}
     <div class="row wrap"><label>${tr("vid.parts")} <input name="parts" type="number" min="1" max="8" value="${v.plan?.parts || 4}"></label>
       <label>${tr("vid.minutes")} <input name="minutes" type="number" min="3" max="15" step="0.5" value="${v.plan?.minutes || 8}"></label>
       <label class="grow">${tr("vid.name")} <input name="name" maxlength="40" value="${esc(v.plan?.name || "")}" placeholder="${esc(tr("vid.nameph"))}"></label>
-      <button class="${v.plan ? "" : "primary"}" type="submit" ${busy ? "disabled" : ""} title="${esc(v.plan ? tr("vid.replantip") : "")}" data-kind="do">${ico("cal", "sm")}${tr(v.plan ? "vid.replan" : "vid.plan")}</button></div>
-    <p class="meta">${tr("vid.cost")}</p>
+      <button class="${v.plan ? "" : "primary"}" type="submit" ${busy ? "disabled" : ""} title="${esc(v.plan ? tr("vid.replantip") : "")}" data-kind="do">${ico("cal", "sm")}${tr(v.plan ? "vid.replan" : "vid.plan")}</button><span class="meta price">${esc(tr("vid.costplan"))}</span>${why("vid.cost")}</div>
     ${v.planning ? `<p class="meta">${ico("clock", "sm")} ${esc(v.planning.label || tr("vid.planning"))}</p>` : ""}
     ${v.planError ? `<p class="bad">${ico("alert", "sm")} ${esc(v.planError)}</p>` : ""}</form>`;
   const card = (p) => {
@@ -294,7 +294,7 @@ function renderVideos() {
         ${status}${play}
         <div class="row wrap">
           ${live ? `<button data-cancel="vlog-${p.n}" title="${esc(tr("vid.stoptip"))}" data-kind="drop">${ico("x", "sm")}${tr("vid.stop")}</button>` : ""}
-          ${live || busy ? "" : `<button class="${b && !old ? "" : "primary"}" data-vlbuild="${p.n}" data-kind="make">${ico("clapper", "sm")}${tr(b && !old ? "vid.rebuild" : "vid.build")}</button>${(() => {
+          ${live || busy ? "" : `<button class="${b && !old ? "" : "primary"}" data-vlbuild="${p.n}" data-kind="make">${ico("clapper", "sm")}${tr(b && !old ? "vid.rebuild" : "vid.build")}</button><span class="meta price">${esc(tr("vid.costpart"))}</span>${(() => {
             // BL-068: the same estimate as the summary line (~6 s of work per second of film on this PC)
             const est = Math.round((b?.seconds || p.estSec || 300) * 6);
             return `<span class="meta">${ico("clock", "sm")} ${tr("ux2.vl.est", { t: est >= 5400 ? tr("vid.hours", { n: Math.round(est / 1800) / 2 }) : tr("vid.mins", { n: Math.max(1, Math.round(est / 60)) }) })}</span>`; })()}`}
@@ -307,7 +307,7 @@ function renderVideos() {
     // say what long videos are first, and open the planner on request (fresh-user review, 15 Nov).
     if (!vlogShowPlanner && !v.planning) {
       $("#home").innerHTML = `${head}<div class="empty mascot">${kenji("point")}<b>${tr("vid.what")}</b><span>${tr("vid.whatwhy")}</span>
-        <button class="primary" data-vlshow="1" data-kind="make">${ico("cal", "sm")}${tr("vid.start")}</button></div><p class="meta">${tr("vid.cost")}</p>`;
+        <div class="row"><button class="primary" data-vlshow="1" data-kind="make">${ico("cal", "sm")}${tr("vid.start")}</button><span class="meta price">${esc(tr("vid.costplan"))}</span>${why("vid.cost")}</div></div>`;
       return;
     }
     $("#home").innerHTML = `${head}${vlogPlannerHtml(v, busy, form)}<p class="note">${tr("vid.none")}</p>`;
@@ -403,7 +403,7 @@ function vlogPlannerHtml(v, busy, form) {
     return `<article class="vsopt ${best ? "best" : ""}">
       <div class="row"><b>${tr(OPT[o.id][0])}</b>${best ? `<span class="chip ok">${tr("vs.best")}</span>` : ""}</div>
       <p class="meta">${tr(OPT[o.id][1])}${o.looks && !o.extend ? ` ${tr("vs.alllooks")}` : ""}</p>
-      ${o.series ? `<p class="meta">${tr("vs.serieslook")}</p>` : ""}
+      ${o.series ? `${why("vs.serieslook")}` : ""}
       <ul class="vsparts">${o.parts.map((x, k) => `<li title="${esc(tr("vs.mix", { v: x.videos, p: x.photos, s: x.videoPct }))}"><span title="${o.looks ? esc(tr(LOOKN[(o.allLooks || o.looks)[k]][1])) : ""}">${o.looks ? `<b>${tr(LOOKN[(o.allLooks || o.looks)[k]][0])}</b>` : o.series ? tr("vs.ep", { n: k + 1, of: o.parts.length }) : tr("vid.part", { n: k + 1 })} <span class="meta">${esc(x.days.length > 1 ? `${dayRange(x.days[0], x.days.at(-1))}` : shortDay(x.days[0]))}</span></span><span class="mono">${x.minutes} min</span>${bar(x.videoPct)}<span class="mono vspct">${x.videoPct}%</span></li>`).join("")}</ul>
       <p class="meta">${tr("vs.total", { m: o.minutes, s: o.videoPct, u: o.usd.toFixed(2), b: o.buildMin })}</p>
       ${o.weak.length ? `<p class="meta warnline">${ico("alert", "sm")} ${tr("vs.weak", { w: o.weak.map(esc).join(", ") })}</p>` : ""}

@@ -2,8 +2,7 @@
 
 For the AI panel. Server: `server/review.mjs`; logic: `py/studio/ai.py`; render wiring: `py/studio/reels.py` (`_shots`),
 `py/studio/sound.py` (`choose_music`, `mix`, `credits`), `py/studio/youtube.py` (`synthetic`); providers:
-`shared/ai-providers.json` and `py/studio/providers/`; tests: `py/tests/test_ai.py`, `py/tests/test_providers.py`, `test/mcp.test.mjs`. Plan, prices and rules: `docs/research/2026-11-09-genai-reels.md`; the real
-test on 10 reels: `docs/research/2026-11-09-genai-test.md`.
+`shared/ai-providers.json` and `py/studio/providers/`; tests: `py/tests/test_ai.py`, `py/tests/test_providers.py`, `test/mcp.test.mjs`.
 
 **The rule.** AI improves what was filmed and checks the work. It never makes a scene that was not filmed (no
 text-to-video), the words stay the approved words, and nothing is approved or posted by these endpoints.

@@ -84,7 +84,7 @@ test("Posting says which posts need this computer on, and a queued post's drawer
   assert.match(html, /\$\{p30Health\(\)\}/);
   assert.match(html, /function p30Health\(\)/);
   assert.match(html, /p30_ph\.drawer/);
-  assert.match(html, /"p30_ph\.here": "\{n\} posts in the next 7 days go out from this computer/);
+  assert.match(html, /"p30_ph\.here": "Keep this computer on: \{n\} posts to send/);
 });
 
 test("the AI score shows no number while it does not go with views (BL-208)", async () => {
@@ -189,7 +189,7 @@ test("Versions sends an explainer with a wrong-picture caption to its editor, no
   assert.match(html, /k\.status === "explainer"/);
   assert.match(html, /tr\("ver\.explainer", \{ list: ex\.map\(\(k\) => `<a href="#\/explainer\/\$\{esc\(k\.slug\)\}">/);
   // Shown where it is seen (not folded with the reels that stay as they are), and "as good as the studio can make it" is not said over it.
-  assert.match(html, /<p class="meta">\$\{tr\("ver\.how"\)\}<\/p>\$\{exFix\}\$\{kept \? `<details/);
+  assert.match(html, /<\/div>\s*\$\{exFix\}\$\{kept \? `<details/);
   assert.match(html, /cards \|\| \(exFix && !busy && !v\.open\.length \? "" :/);
   assert.match(html, /"ver\.explainer": "The AI review found a caption over the wrong picture in these explainers/);
 });

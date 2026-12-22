@@ -23,7 +23,7 @@ function runwayHtml(h) {
   const L = lang === "ja" ? "ja-JP" : "en-GB", dd = (t) => new Date(t).toLocaleDateString(L, { weekday: "short", day: "numeric", month: "short" });
   // 7 Dec 2026: how much of the usable footage reels have shown (py/studio/footage.py coverage): a clip stays in use
   // while it has seconds nobody saw, so a library can read "worn" by reels and still be mostly unseen.
-  const s = h.seconds, seen = s && s.usableSec ? `<p class="meta" data-fseen="1">${esc(tr("rw.seen", { a: s.shownSec.toLocaleString(L), b: s.usableSec.toLocaleString(L), p: s.share, o: s.open, v: s.videos }))}</p>` : "";
+  const s = h.seconds, seen = s && s.usableSec ? `${why("rw.seen", { a: s.shownSec.toLocaleString(L), b: s.usableSec.toLocaleString(L), p: s.share, o: s.open, v: s.videos })}` : "";
   if (!r.pace) return `<section class="rw mo-gfx" data-gx="rw"><h4 class="rf-title">${esc(tr("rw.title"))}</h4><p class="meta">${esc(r.wait ? bookingsWait() : tr("rw.nopace", { n: r.reelsLeft }))}</p>${seen}</section>`;
   const N = Math.round(r.days), low = r.days < 7, span = Math.min(56, Math.max(21, Math.ceil(Math.max(r.days, r.more?.[1] || 0) / 7) * 7));
   const W = fhVizW(), X0 = 14, X1 = W - 14, px = (d) => X0 + (Math.min(span, Math.max(0, d)) / span) * (X1 - X0), Y = 52, BH = 22;
@@ -44,7 +44,7 @@ function runwayHtml(h) {
   return `<section class="rw mo-gfx ${fresh ? "in" : ""}${low ? " low" : ""}" data-gx="rw" aria-labelledby="rwTitle">
     <h4 class="rf-title" id="rwTitle">${esc(tr("rw.title"))}</h4>
     <p class="rw-big">${tr("rw.days", { n: `<b data-count="${N}">${N}</b>` })}</p>
-    <p class="meta">${esc(tr("rw.why", { r: r.reelsLeft, p: r.pace.toFixed(1), n: r.posts14, b: Math.round(r.booked) }))}</p>
+    ${why("rw.why", { r: r.reelsLeft, p: r.pace.toFixed(1), n: r.posts14, b: Math.round(r.booked) })}
     ${seen}
     ${svg}
     <div class="px-foot"><span class="px-key"><i class="k-booked"></i>${esc(tr("rw.k.booked"))}</span><span class="px-key"><i class="k-foot"></i>${esc(tr("rw.k.foot", { n: r.reelsLeft }))}</span>${r.more ? `<span class="px-key"><i class="k-more"></i>${esc(tr("rw.k.more", { r: moreReels() }))}</span>` : ""}</div>
@@ -358,7 +358,8 @@ foot.openG = new Set(); foot.closedG = new Set();
 foot.drawer = "auto";
 const FOOT_TABS = { health: "health", library: "lib", map: "map", sources: "add" };
 const footAttention = () => { const h = foot.h; return !!h && !h.loading && !h.error && (h.reelsLeft < 4 || (runwayOf(h)?.days ?? Infinity) < 30); };
-const footTabNow = () => (foot.drawer === "auto" ? (footAttention() ? "health" : "lib") : foot.drawer || "lib");
+const footNone = () => overviewLoaded && !(overview.library?.ranch || overview.library?.total);  // no footage yet: the box to add some, not a health check of nothing
+const footTabNow = () => (foot.drawer === "auto" ? (footNone() ? "add" : footAttention() ? "health" : "lib") : foot.drawer || "lib");
 /* BL-138: a count shows only once the studio has answered with it. Before that, or while the studio is away (restarting,
    unreachable), "…" stands in: "0 clips · 0 places · 0 files" read as a lost library. A real empty library still says 0. */
 function footKnown() { return foot.itemsOk === true && !sys.down; }
@@ -392,7 +393,7 @@ function footStrip() {
   const tab = (key, icon, label, info, cls = "") => `<a href="#/footage/${Object.keys(FOOT_TABS).find((k) => FOOT_TABS[k] === key)}" role="tab" class="fs-tab ${cur === key ? "on" : ""} ${cls}" data-fdrawer="${key}" aria-selected="${cur === key}">
       <b>${ico(icon, "sm")} ${label}</b><span>${info}</span></a>`;
   return `<nav class="footstrip" role="tablist" aria-label="${esc(tr("fs.label"))}">
-    ${tab("health", "camera", tr("fs.health"), h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moreest", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() ? "warn" : "")}
+    ${tab("health", "camera", tr("fs.health"), footNone() ? esc(tr("fj_c.nofoot")) : h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moreest", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() && !footNone() ? "warn" : "")}
     ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? (footHard() ? esc(tr("load.short")) : "…") : footCount() + tdLibNew())}
     ${tab("map", "grid", tr("fm_m.tab"), fmap.v?.count ? esc(fmSum(fmap.v)) : esc(tr("fm_m.tabinfo")))}
     ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) })) + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "") : srcHard() ? esc(tr("load.short")) : "…" + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "")), "addtab " + (d?.open ? "live" : ""))}
@@ -417,7 +418,7 @@ document.addEventListener("input", (e) => { if (e.target.id === "footQ" && footT
 function addCard(kind, title, desc, actions, extra = "") {
   const k = AH_KIND[kind];
   return `<li class="ah-card ${k.cls} ${extra}"><span class="sn-ico ah-ico" aria-hidden="true">${ico(k.icon)}</span>
-    <div class="ah-body"><h4>${title}</h4><p>${desc}</p><div class="ah-acts">${actions}</div></div></li>`;
+    <div class="ah-body"><h4>${title}</h4>${desc ? `<p>${desc}</p>` : ""}<div class="ah-acts">${actions}</div></div></li>`;
 }
 /* The one drop zone (Make › Footage › Add, and Home for a project with no footage yet): Choose a folder opens the folder picker,
    Choose files the system file dialog; a drop anywhere on the page goes the same way (takeFiles). */
@@ -463,11 +464,11 @@ function addHub() {
   const gp = !g.connected ? `<a class="btn" href="${gpConnectHref(g)}" data-kind="bring">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : "f.gconnect")}</a>`
     : `<button type="button" data-gpadd="1" ${foot.session ? "disabled" : ""} data-kind="bring">${ico("image", "sm")}${tr("f.gphotos")}</button>`;
   const card = {
-    cloud: addCard("cloud", tr("ah.cloud"), tr("ah.cloud.d"), `<button type="button" data-srcadd="cloud" data-kind="bring">${ico("folder", "sm")}${tr("ah.drive")}</button>${gp}`),
-    people: addCard("people", tr("ah.people"), tr("ah.people.d"), `<button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore" data-kind="bring">${ico("wifi", "sm")}${d?.open ? tr("fs.dropopen") : tr("ah.dropbox")}</button><button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore" data-kind="bring">${ico("list", "sm")}${tr("col.form")}${f?.url ? ` ${ico("check", "sm")}` : ""}</button>`, d?.open ? "live" : ""),
+    cloud: addCard("cloud", `${tr("ah.cloud")}${why("ah.cloud.d")}`, "", `<button type="button" data-srcadd="cloud" data-kind="bring">${ico("folder", "sm")}${tr("ah.drive")}</button>${gp}`),
+    people: addCard("people", `${tr("ah.people")}${why("ah.people.d")}`, "", `<button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore" data-kind="bring">${ico("wifi", "sm")}${d?.open ? tr("fs.dropopen") : tr("ah.dropbox")}</button><button type="button" data-addmore="people" aria-expanded="${foot.addMore === "people"}" aria-controls="ahMore" data-kind="bring">${ico("list", "sm")}${tr("col.form")}${f?.url ? ` ${ico("check", "sm")}` : ""}</button>`, d?.open ? "live" : ""),
   };
   const shown = ["cloud", "people"].filter((k) => used[k]), folded = ["cloud", "people"].filter((k) => !used[k]);
-  const more = foot.addMore === "people" ? `<div class="ah-more k-people ${foot.moreShown !== "people" ? "in" : ""}" id="ahMore"><div class="ah-morehead"><b>${ico("users", "sm")} ${tr("col.title")}</b><span class="meta">${tr("col.hint")}</span><span class="grow"></span><button type="button" class="icon" data-addmore="" aria-label="${esc(tr("src.close"))}" title="${esc(tr("src.close"))}">${ico("x", "sm")}</button></div>${collectBody()}</div>` : "";
+  const more = foot.addMore === "people" ? `<div class="ah-more k-people ${foot.moreShown !== "people" ? "in" : ""}" id="ahMore"><div class="ah-morehead"><b>${ico("users", "sm")} ${tr("col.title")}</b>${why("col.hint")}<span class="grow"></span><button type="button" class="icon" data-addmore="" aria-label="${esc(tr("src.close"))}" title="${esc(tr("src.close"))}">${ico("x", "sm")}</button></div>${collectBody()}</div>` : "";
   const moreOut = more && used.people;
   foot.moreShown = foot.addMore;
   const open = foot.otherShown = foot.otherOpen || (!!more && !moreOut), map = foot.mapShown = open && addMapOpen();
@@ -476,13 +477,13 @@ function addHub() {
     ${addDropHtml(tr("ah.drop"), tr("ah.limits"))}
     <div class="ah-ups" id="addUploads"></div>
     ${shown.length ? `<ul class="ah-cards">${shown.map((k) => card[k]).join("")}</ul>` : ""}${moreOut ? more : ""}
-    <details class="ah-other" ${open ? "open" : ""}><summary><b>${esc(tr("hm.other"))}</b><span class="meta">${esc(tr("hm.otherd"))}</span></summary>
+    <details class="ah-other" ${open ? "open" : ""}><summary><b>${esc(tr("hm.other"))}</b>${why("hm.otherd")}</summary>
       ${folded.length ? `<ul class="ah-cards">${folded.map((k) => card[k]).join("")}</ul>` : ""}${moreOut ? "" : more}
       <details class="ah-map" ${map ? "open" : ""}><summary class="sm-title">${ico("layers", "sm")} ${tr("src.title")}</summary>
       ${map ? sourceMap() : ""}</details>
-      <p class="ah-foot">${ico("link", "sm")} ${tr("ah.linknote")}</p>
+      ${why("ah.linknote")}
     </details>
-    <div class="ah-dropmsg" aria-hidden="true"><div class="ah-dmbox"><span class="ah-dmico">${ico("download")}</span><b>${tr("dz.title")}</b><span class="meta">${tr("dz.where")}</span></div></div>
+    <div class="ah-dropmsg" aria-hidden="true"><div class="ah-dmbox"><span class="ah-dmico">${ico("download")}</span><b>${tr("dz.title")}</b></div></div>
   </section>`;
 }
 /* Choose a folder (the drop zone's button, here and on Home): the folder picker, on Make › Footage › Add. */
@@ -741,6 +742,7 @@ function autopilot(list) {
     // what kind of reel each one is (py/studio/premise.py): drawn per reel, the kinds seen least lately first
     ...(autoMix ? { format: pre?.recipe ? undefined : "auto", sound: "auto", text: "auto" } : {}) };
   if (pre) window.makerPreset = null;  // used once: this batch is made like the suggestion
+  fjStart();  // the first reel: Today says how far it is (37-first-reel.js)
   autoWaiting++; renderHome(true);
   autoChain = autoChain.then(() => runAutopilot(list, opts)).finally(() => { autoWaiting--; renderHome(true); });
   return autoChain;
@@ -759,6 +761,7 @@ async function runAutopilot(list, { since, faces, cut, vary, learned, preset, fo
     const res = await post("/api/autopilot", { themes: list, since, faces, cut, vary, learned, preset, format, sound, text });  // learned undefined: the setting decides
     // Nothing made (no usable footage for the theme, ...): say why, never "Queued ." for an empty list.
     const why = (res.failed || []).map(makeWhy).join(" ");
+    if (!(res.made || []).length) fjStop();
     // BL-145: a theme that found too few clips stays said under Make, with one press to an "Any place" story (the toast
     // that said it went away after 6 s, with no way on).
     const few = (res.failed || []).map((l) => /^([a-z][a-z0-9-]*): only (\d+) usable assets? for this theme$/.exec(l)).find(Boolean);

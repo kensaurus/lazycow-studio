@@ -52,7 +52,7 @@ function lanesWeekHtml() {
   const pool = trayPool(), shown = pool.slice(0, 24), live = d.items.filter((x) => x.state !== "out").length;
   // BL-210 (30 Nov 2026): on a phone the tray folds to its title (420 px of a 1,885 px page; dragging needs a mouse).
   const trayOpen = !matchMedia("(max-width: 700px)").matches;
-  const tray = pool.length ? `<aside class="tray" aria-label="${esc(tr("ln.tray"))}"><details class="tray-fold" ${trayOpen ? "open" : ""}><summary><h4><span>${esc(tr("ln.tray"))}</span><b>${pool.length}</b></h4></summary><p class="meta">${esc(tr("ln.trayhint"))}</p>
+  const tray = pool.length ? `<aside class="tray" aria-label="${esc(tr("ln.tray"))}"><details class="tray-fold" ${trayOpen ? "open" : ""}><summary><h4><span>${esc(tr("ln.tray"))}</span><b>${pool.length}</b></h4>${why("ln.trayhint")}</summary>
       <ul class="tray-list">${shown.map((r) => `<li><button type="button" class="tray-r${LANES.pick === r.slug ? " on" : ""}" draggable="true" data-trayslug="${esc(r.slug)}" aria-pressed="${LANES.pick === r.slug}" title="${esc(reelName(r.slug))}">
         <span class="tr-th" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span><span class="tr-n" lang="ja">${esc(reelName(r.slug))}</span></button></li>`).join("")}</ul>
       ${pool.length > shown.length ? `<button type="button" class="linkbtn tray-more" data-wnplan="1">${esc(tr("ln.traymore", { n: pool.length - shown.length }))}</button>` : ""}</details></aside>` : "";
@@ -176,7 +176,7 @@ function renderPosting() {
     // Nothing made, nothing posted: one sentence and the way forward, not an empty calendar.
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting")])}</div>
       <div class="empty mascot">${kenji("point")}<b>${tr("pe.none")}</b><span>${tr("pe.hint")}</span>
-        <span class="row wrap"><button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button><a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("vid.see")}</a><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("pe.accounts")}</a></span></div>`;
+        <span class="row wrap"><button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>${ftShown("videos") ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("vid.see")}</a>` : ""}<a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("pe.accounts")}</a></span></div>`;
     return;
   }
   if (!SEGMENTS.includes(homeFilter)) homeFilter = "all";
@@ -217,9 +217,8 @@ function renderPosting() {
     const pageRows = rows.slice(postPage * RP, postPage * RP + RP);
     // only the networks in use: a network turned off with nothing on it was a faded column nobody could explain
     const MNETS = POST_NETS.filter((n) => netsInUse().includes(n) || pageRows.some((r) => postState(r.slug)[n]));
-    body = `<div class="row ptools">${segBar(counts)}${vxPostBar(R)}<div class="search" style="width:min(280px,100%);margin:0">${ico("search", "sm")}<input id="postQ" value="${esc(postQ)}" placeholder="${esc(tr("posting.find"))}" aria-label="${esc(tr("posting.find"))}"></div></div>
-      <p class="meta">${ico("info", "sm")} ${tr("posting.reelsvsposts")}</p>
-      <details class="pfold plegend"><summary>${tr("posting.legend")}</summary><p class="note">${tr("posting.hint")}</p></details>
+    body = `<div class="row ptools">${segBar(counts)}${vxPostBar(R)}<div class="search" style="width:min(280px,100%);margin:0">${ico("search", "sm")}<input id="postQ" value="${esc(postQ)}" placeholder="${esc(tr("posting.find"))}" aria-label="${esc(tr("posting.find"))}">${why("posting.reelsvsposts")}</div></div>
+      <details class="pfold plegend"><summary>${tr("posting.legend")}</summary>${why("posting.hint")}</details>
       <div class="matrix-wrap">
         <table class="matrix">
           <thead><tr><th>${tr("posting.reel")}</th><th>${tr("posting.state")}</th>${MNETS.map((n) => `<th title="${esc(NET_NAME[n] || n)}">${netLogo(n, "sm")}</th>`).join("")}</tr></thead>
@@ -380,7 +379,7 @@ function paintDrawer() {
       <p class="meta">${tr(conn.canSchedule ? "pub.held" : "pub.studio", { n: esc(NET_NAME[net] || net) })}</p>
       ${["failed", "missing"].includes(p?.status) ? `<p class="bad">${ico("alert", "sm")} ${esc(p.note || p.status)}</p>` : ""}</div>`
     : conn ? `<a class="dconnect" href="#/accounts">${ico("link", "sm")}<span><b>${tr("pub.connect", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${tr("pub.connecthint")}</span></span>${ico("chev-r", "sm")}</a>`
-    : upload || helperMay(net) ? `<div class="dpub hand">${helperMay(net) ? `<button class="primary big" data-dhelp="1" ${helping.has(net) ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${helping.has(net) ? tr("pub.helperbusy", { n: esc(NET_NAME[net] || net) }) : tr("pub.helper", { n: esc(NET_NAME[net] || net) })}</button><p class="meta">${tr("pub.helperhint", { n: esc(NET_NAME[net] || net) })}</p>` : `<p class="meta">${esc(tr(chanOf(net)?.chromeNever ? "p30_pub.nochrome" : "p30_pub.youpost", { n: NET_NAME[net] || net }))}</p>`}
+    : upload || helperMay(net) ? `<div class="dpub hand">${helperMay(net) ? `<button class="primary big" data-dhelp="1" ${helping.has(net) ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${helping.has(net) ? tr("pub.helperbusy", { n: esc(NET_NAME[net] || net) }) : tr("pub.helper", { n: esc(NET_NAME[net] || net) })}</button>${why("pub.helperhint", { n: esc(NET_NAME[net] || net) })}` : `<p class="meta">${esc(tr(chanOf(net)?.chromeNever ? "p30_pub.nochrome" : "p30_pub.youpost", { n: NET_NAME[net] || net }))}</p>`}
       ${upload ? `<button class="${helperMay(net) ? "ghost" : "primary big"}" data-dhand="1" data-kind="send">${ico("copy", "sm")}${tr("pub.byhand")}</button>` : ""}
       ${r.status === "approved" ? `<button class="ghost" data-dphone="1" data-kind="send">${ico("send", "sm")}${esc(tr("p30_pk.btn"))}</button>${p30PickHtml(slug, net)}` : ""}</div>` : "";
   const body = error ? `<p class="bad">${ico("alert", "sm")} ${esc(error)}</p>`
@@ -402,7 +401,7 @@ function paintDrawer() {
           ${net === "youtube" ? (yt.connected ? `<button class="primary" data-dyt="1" data-kind="send">${ico("cal", "sm")}${tr("x.schedule")}</button>` : `<a class="btn" href="/api/youtube/connect" data-kind="bring">${ico("play", "sm")}${tr("yt.connect")}</a>`)
             : `<button data-dplan="1" data-kind="do">${ico("cal", "sm")}${tr("x.remind")}</button>`}
           ${p?.status === "planned" ? `<button data-unplan="${p.id}" title="${tr("x.removeplan")}">${ico("x", "sm")}</button>` : ""}</div>
-        ${net === "youtube" ? `<p class="note">${tr("x.schednote")}</p>` : ""}</div>`}${live ? "</details>" : ""}`;  /* 30 Nov 2026: a booked post offered Schedule again (a second booking) */
+        ${net === "youtube" ? `${why("x.schednote")}` : ""}</div>`}${live ? "</details>" : ""}`;  /* 30 Nov 2026: a booked post offered Schedule again (a second booking) */
   host.innerHTML = `<div class="dscrim" data-dclose="1"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(`${NET_NAME[net] || net} · ${slug}`)}">
     <div class="dh">${netLogo(cid)}<div><b>${esc(NET_NAME[net] || net)}</b><div class="meta">${esc(spec?.note || "")}</div></div><span class="grow"></span>
       <button class="icon" data-dclose="1" title="${tr("src.close")}" aria-label="${tr("src.close")}">${ico("x", "sm")}</button></div>
@@ -590,7 +589,7 @@ function plannerHtml() {
   const ytN = plan.filter((x) => x.net === "youtube").length;
   return `<div class="lightbox" data-plclose="1"><div class="lb-card planner" role="dialog" aria-modal="true" aria-label="${esc(tr("plan.title"))}">
     <div class="pk-head"><h3>${ico("cal")} ${tr("plan.title")}</h3><span class="grow"></span><button data-plclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
-    <p class="note">${tr("plan.lead")}</p>
+    ${why("plan.lead")}
     <div class="row wrap">${netsInUse().map((n) => planReady(n)
       ? `<label class="toggle ${P.nets.has(n) ? "on" : ""}"><input type="checkbox" data-plnet="${n}" ${P.nets.has(n) ? "checked" : ""}>${netLogo(n, "sm")} ${esc(NET_NAME[n])}${planBooks(n) ? "" : ` <span class="meta">${tr("plan.reminder")}</span>`}${tcStalled().has(n) ? ` <span class="tc-test">${esc(tr("tc.test.paused"))}</span>` : ""}</label>`
       : `<button class="toggle warnline" data-plclose="1" data-goto="accounts">${netLogo(n, "sm")} ${esc(NET_NAME[n])} <span class="meta">${tr("plan.connect")}</span></button>`).join("")}</div>

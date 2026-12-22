@@ -1,0 +1,88 @@
+/* The way to the first reel (server/ui/js/37-first-reel.js) */
+.fj { margin-top: 14px; padding: 0; border: 2px solid var(--ink); }
+.fj-steps { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
+.fj-steps li { display: flex; align-items: center; gap: 10px; padding: 12px 16px; font-weight: 600; color: var(--muted); }
+.fj-steps li + li { border-left: 1px solid var(--line); }
+.fj-steps i { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 1.5px solid currentColor; border-radius: 50%; font-style: normal; font-size: 13px; }
+.fj-steps li.done { color: var(--ink); } .fj-steps li.now { color: var(--ink); background: var(--panel); box-shadow: inset 0 -3px 0 var(--accent, var(--ink)); }
+.fj-steps li.now i, .fj-steps li.done i { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.fj-main { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 32px; align-items: center; padding: 28px 32px; }
+.fj-pic { aspect-ratio: 9 / 16; display: grid; place-items: center; background: var(--line) center / cover; border: 1px solid var(--line); }
+.fj-pic svg.i { width: 52px; height: 52px; padding: 12px; border-radius: 50%; background: rgb(0 0 0 / .62); color: #fff; }
+.fj-say h2 { margin: 0 0 8px; font: 700 clamp(24px, 2.8vw, 34px)/1.2 var(--title); color: var(--ink); text-transform: none; letter-spacing: 0; }
+.fj-say p { margin: 0 0 12px; max-width: 34em; font-size: 16px; line-height: 1.55; } .fj-say .meta { font-size: 14px; }
+.fj-say .row { margin-top: 18px; gap: 10px; }
+.fj-bar { height: 12px; max-width: 34em; margin: 14px 0 10px; border: 1px solid var(--ink); background: var(--panel); }
+.fj-bar i { display: block; height: 100%; background: var(--ink); transition: width .6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .fj-bar i { transition: none; } }
+@media (max-width: 700px) {
+  .fj-steps li { flex-direction: column; gap: 4px; padding: 10px 4px; font-size: 12px; text-align: center; }
+  .fj-main { grid-template-columns: 1fr; gap: 16px; padding: 18px 16px; }
+  .fj-pic { width: 132px; } .fj-say .row > * { flex: 1 1 100%; justify-content: center; }
+}
+/* The setup chip says what its number counts. */
+.startbtn .stlab { font-weight: 600; }
+@media (max-width: 760px) { .startbtn .stlab { display: none; } }
+/* Settings and More tools by name where there is room (simple mode's bar is short). */
+@media (min-width: 1100px) { :root[data-ui="simple"] .navico span[data-t] { position: static; width: auto; height: auto; overflow: visible; clip: auto; } }
+.fj.at-pick .fj-steps { border-bottom: 0; }
+.fj + .hm-grid, .fj + .hm-first { margin-top: 14px; }
+.fj-how { margin: 4px 0; } .fj-how summary { cursor: pointer; font-weight: 600; width: max-content; padding: 6px 0; }
+/* A narrower window: the places keep their names (22 Dec 2026: at 900 px only the open one had one, beside 600 px of room). */
+@media (min-width: 761px) and (max-width: 1099px) {
+  :root[data-ui="simple"] .app.at-home .topnav button:not(.on) span[data-t] { display: inline; position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+}
+/* One reel waiting: no list beside it, and on a phone the video comes first, large enough to judge. */
+.rv-md.alone { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) {
+  .rv-md.alone .rvfocus .rvposter, .rv-md.alone .rvfocus .rvvid { width: 100%; max-width: 270px; height: auto; aspect-ratio: 9 / 16; margin: 0 auto; }
+}
+/* Send to my phone: the code beside the words, on a white card whatever the colours (a phone must read it). */
+.fj-main:has(.p30-pick), .fj-main:has(> .bad) { grid-template-columns: 210px minmax(0, 1fr) 250px; }
+.fj-main .p30-pick { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.fj-main .p30-pick img { width: 180px; height: 180px; background: #fff; padding: 8px; }
+.fj-main .p30-pick p { margin: 0; font-size: 14px; line-height: 1.45; } .fj-main .p30-pick code { font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .fj-main:has(.p30-pick), .fj-main:has(> .bad) { grid-template-columns: 1fr; } }
+
+/* ---- Projects (22 Dec 2026): one row per project, pressed to open it. Its name, colour and folder are behind the dots. ---- */
+.wsbox { width: min(520px, calc(100vw - 24px)); }
+.wslist li { display: block; padding: 0; border: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--panel); }
+.wslist li.cur { background: color-mix(in srgb, var(--ws) 8%, var(--panel)); border-color: color-mix(in srgb, var(--ws) 55%, var(--line)); }
+.wslist li > div { flex: none !important; }
+.wsline { display: flex; align-items: center; }
+.wsline .wsmain { flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 12px; border: 0 !important; background: none; color: var(--text); text-align: left; text-decoration: none; font: inherit; }
+.wsline :is(button, a).wsmain:hover { background: color-mix(in srgb, var(--ws) 10%, var(--panel)); }
+.wsline > .icon { flex: none; width: 40px; height: 40px; margin-right: 6px; border: 0; background: none; color: var(--mute); }
+.wsline > .icon[aria-expanded="true"] { background: var(--panel2); color: var(--text); }
+.wstile { flex: none; width: 38px; height: 38px; display: grid; place-items: center; background: var(--ws); color: #fff; font: 700 18px/1 var(--sans, inherit); }
+.wstext { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.wstext b { font-size: 16px; overflow-wrap: anywhere; }
+.wstext .meta { font-size: 13px; }
+.wsgo, .wsnow { flex: none; font-size: 14px; font-weight: 600; }
+.wsnow { display: inline-flex; align-items: center; gap: 4px; color: var(--mute); font-weight: 500; }
+.wsbox [data-wsmore] > span { color: var(--text); }
+.wsmore { display: grid; gap: 10px; padding: 12px; border-top: 1px solid var(--line); }
+.wsmore label { display: grid; gap: 4px; }
+.wsmore p { margin: 0; }
+.wsmore .swrow { display: flex; gap: 8px; margin-top: 4px; }
+.wsmore .wspath { overflow-wrap: anywhere; }
+.wmacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.wmacts button { justify-content: flex-start; min-height: 40px; }
+.wmset { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pv-khead > button { flex: none; } .pv-khead > div { flex: 1; }
+.wmbox { display: grid; gap: 10px; padding: 12px; background: var(--panel2); }
+.wmbox textarea { width: 100%; font-size: 14px; line-height: 1.5; resize: vertical; }
+.wmapp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 12px; background: var(--panel2); }
+.wmapp label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wmapp p { flex-basis: 100%; margin: 0; }
+.pjcard .pjholds { margin: 0; }
+.wswait { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 14px; line-height: 1.45; }
+.wswait svg { flex: none; margin-top: 3px; }
+.wsfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 4px; }
+.wsimp { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.wsnew { display: grid; gap: 10px; }
+.wsnew details > summary { cursor: pointer; }
+/* The Projects window's title and Close on their dark bar: light words in both themes (they were dark on dark in the dark one). */
+.wsbox > .dh:first-child b, .wsbox > .dh:first-child button, .lb-card.planner > .pk-head:first-child h3 { color: var(--t-fg); }
+/* 901 to 1099 px: the places keep their words and lose their pictures, so the last button of the bar is not cut off. */
+@media (min-width: 901px) and (max-width: 1099px) { .app.at-home .topnav button:not(.navico) svg { display: none; } .app.at-home .topnav button { padding: 0 9px; } .startbtn .stlab { display: none; } }

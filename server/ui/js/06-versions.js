@@ -57,15 +57,15 @@ function renderVersions() {
         <span class="meta" title="${esc(tr("ver.match", { a: pct2(c.matchBefore), b: pct2(c.matchAfter) }))}">${tr("ver.swapped")}</span>${c.why ? `<span class="meta">${esc(c.why)}</span>` : ""}</li>`).join("")}</ul>
       ${v.switching?.[x.slug] ? `<p class="meta" role="status">${ico("hourglass", "sm")} ${esc(tr("ver.switching", { p: v.switching[x.slug].pct, l: v.switching[x.slug].label }))}</p>`
         : `<div class="row wrap"><button class="primary" data-veruse="${esc(x.slug)}" data-vern="${x.n}" data-kind="do">${ico("refresh", "sm")}${tr("ver.use")}</button>
-        <button data-verkeep="${esc(x.slug)}" data-vern="${x.n}" data-kind="quiet">${tr("ver.keep")}</button><span class="meta">${tr("ver.usewhy")}</span></div>`}</div></div></article>`).join("");
+        <button data-verkeep="${esc(x.slug)}" data-vern="${x.n}" data-kind="quiet">${tr("ver.keep")}</button><span class="meta price">${esc(tr("ver.approves"))}</span>${why("ver.usewhy")}</div>`}</div></div></article>`).join("");
   const kept = keptHtml(v.kept), exFix = explainerFixHtml(v.kept), keptN = (v.kept || []).filter((k) => k.status !== "explainer").length;
   $("#home").innerHTML = `${head}
-    <section class="vlsum"><div class="row wrap"><b class="vlsumh">${tr("ver.h")}</b>
+    <section class="vlsum"><div class="row wrap"><b class="vlsumh">${tr("ver.h")}</b>${why("ver.how")}
       <span class="chip ok">${tr("ver.ready", { n: v.ready.length })}</span>${v.open.length ? `<span class="chip warn">${tr("ver.open", { n: v.open.length })}</span>` : ""}
       ${v.making?.status === "running" ? `<span class="chip">${tr("ver.making", { p: v.making.pct || 0, l: esc(v.making.label || "") })}</span>` : ""}
       ${v.inline ? `<span class="chip">${ico("hourglass", "sm")} ${tr("ver.inline", { n: v.inline })}</span>` : ""}<span class="grow"></span>
       ${v.open.length && !busy ? `<button class="primary" data-verrecut="1" data-kind="make">${ico("scissors", "sm")}${tr("ver.recutall", { n: v.open.length })}</button>` : ""}</div>
-      <p class="meta">${tr("ver.how")}</p>${exFix}${kept ? `<details class="ver-kept"><summary class="meta">${esc(tr("ly_v.kept", { n: keptN }))}</summary>${kept}</details>` : ""}</section>
+      ${exFix}${kept ? `<details class="ver-kept"><summary class="meta">${esc(tr("ly_v.kept", { n: keptN }))}</summary>${kept}</details>` : ""}</section>
     ${pick}${cards || (exFix && !busy && !v.open.length ? "" : `<p class="note">${tr(busy ? "ver.wait" : v.open.length ? "ver.notyet" : "ver.none")}</p>`)}`;
 }
 let verSel = "";

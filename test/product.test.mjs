@@ -60,7 +60,10 @@ test("the composition is registered and reads the planned timeline (src/Root.tsx
   assert.match(root, /<Composition id="ProductPreview" component=\{ProductPreview\}/);
   assert.match(root, /calculateMetadata=\{\(\{ props \}\) => \(\{ width: props\.preset\.width, height: props\.preset\.height, fps: props\.preset\.fps/);
   // py/studio/product.py plan() keys are the props the composition reads.
-  for (const key of ["durationInFrames", "overlap", "scenes", "title", "news", "end", "brand", "fonts", "labels", "logo"]) assert.match(comp, new RegExp(`\\b${key}\\b`));
+  for (const key of ["durationInFrames", "overlap", "scenes", "end", "brand", "fonts", "labels", "logo", "film"]) assert.match(comp, new RegExp(`\\b${key}\\b`));
+  // Every preset but the App Store's is a film; the App Store keeps the app itself: no drawn device, title or news card.
+  assert.match(comp, /if \(p\.film\) return ready \? <Film /);
+  assert.doesNotMatch(comp, /\bDevice\b|p\.title|p\.news/);
   assert.doesNotMatch(comp, /dangerouslySetInnerHTML|eval\(|new Function/, "nothing from a kit is run");
   assert.match(read("py/studio/product.py"), /_remotion\("ProductPreview"/);
 });
@@ -91,12 +94,17 @@ test("make_product_video: its schema, and a bad call refused before it reaches t
     await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     const tool = (await c.call("tools/list", {})).result.tools.find((t) => t.name === "make_product_video");
     assert.ok(tool, "listed");
-    assert.deepEqual(tool.inputSchema.required, ["kitUrl", "preset"]);
+    assert.deepEqual(tool.inputSchema.required, ["preset"]);
     assert.equal(tool.inputSchema.additionalProperties, false);
     assert.deepEqual(tool.inputSchema.properties.preset.enum, IDS);
-    // encoding (0.32.0): per-render encoding, optional; everything else as in 0.31.0.
-    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ["encoding", "kitUrl", "name", "preset"]);
+    // encoding (0.32.0) and film (22 Dec 2026: the look, music, effects and voice) are optional and closed.
+    assert.deepEqual(Object.keys(tool.inputSchema.properties).sort(), ["app", "encoding", "film", "files", "kitUrl", "link", "name", "preset"].sort());
     assert.equal(tool.inputSchema.properties.encoding.additionalProperties, false);
+    const film = tool.inputSchema.properties.film;
+    assert.equal(film.additionalProperties, false);
+    assert.deepEqual(Object.keys(film.properties), ["take", "length", "music", "musicVolume", "effects", "voice", "look"]);
+    const parts = /^PARTS = \(([^)]+)\)/m.exec(read("py/studio/film.py"))[1];
+    assert.deepEqual(Object.keys(film.properties.look.properties), [...parts.matchAll(/"(\w+)"/g)].map((m) => m[1]), "the parts py/studio/film.py knows");
     assert.equal(tool.annotations.openWorldHint, true, "it downloads the kit");
     assert.equal(tool.annotations.readOnlyHint, false);
     const bad = async (args, words) => {
@@ -105,6 +113,12 @@ test("make_product_video: its schema, and a bad call refused before it reaches t
       assert.match(r.result.content[0].text, words);
     };
     await bad({ kitUrl: "https://kits.example/m.json" }, /preset is required/);
+    // One source, 22 Dec 2026: a store link, files on this computer, or a kit.
+    await bad({ preset: "social-9x16" }, /Give one of link/);
+    await bad({ link: "https://apps.apple.com/us/app/id6762513666", kitUrl: "https://kits.example/m.json", preset: "social-9x16" }, /Give one of link/);
+    await bad({ link: "http://example.com/app", preset: "social-9x16" }, /link has the wrong format/);
+    await bad({ files: ["C:/a.png"], preset: "social-9x16" }, /what the app is called/);
+    await bad({ link: "https://play.google.com/store/apps/details?id=a.b", preset: "social-9x16" }, /not running/);
     await bad({ kitUrl: "https://kits.example/m.json", preset: "tiktok-8k" }, /preset must be one of: appstore-iphone/);
     await bad({ kitUrl: "http://kits.example/m.json", preset: "social-9x16" }, /kitUrl has the wrong format/);
     await bad({ kitUrl: "https://kits.example/m.json", preset: "social-9x16", name: "Bad Name" }, /name has the wrong format/);
@@ -115,6 +129,11 @@ test("make_product_video: its schema, and a bad call refused before it reaches t
     await bad({ kitUrl: "https://kits.example/m.json", preset: "social-9x16", encoding: { audioBed: { id: "a.mp3" } } }, /encoding\.audioBed\.kind is required/);
     await bad({ kitUrl: "https://kits.example/m.json", preset: "social-9x16", encoding: { audioBed: { kind: "music", id: "a.mp3", file: "/etc" } } }, /unknown argument encoding\.audioBed\.file/);
     await bad({ kitUrl: "https://kits.example/m.json", preset: "social-9x16", encoding: "cbr" }, /encoding must be an object/);
+    await bad({ name: "my-app", preset: "social-9x16", film: { length: "long" } }, /film\.length must be one of: short, full/);
+    await bad({ name: "my-app", preset: "social-9x16", film: { musicVolume: 3 } }, /film\.musicVolume must be at most 1/);
+    await bad({ name: "my-app", preset: "social-9x16", film: { voice: { kind: "robot" } } }, /film\.voice\.kind must be one of: off, computer, own/);
+    await bad({ name: "my-app", preset: "social-9x16", film: { look: { colour: "red" } } }, /unknown argument film\.look\.colour/);
+    await bad({ name: "my-app", preset: "social-9x16", film: { take: "next", voice: { kind: "computer", speed: 1.1 }, look: { song: "auto" } } }, /not running/);
     await bad({ kitUrl: "https://kits.example/m.json", preset: "social-9x16", name: "my-app-1-4" }, /not running/);
     await bad({ kitUrl: "https://kits.example/m.json", preset: "appstore-iphone", encoding: { rateControl: "cbr", videoKbps: 12000, audioBed: { kind: "dither" } } }, /not running/);
   } finally { await c.stop(); }
@@ -164,13 +183,24 @@ test("each preset's default encoding is complete, and the App Store holds 10-12 
   }
 });
 
-test("the console's Encoding panel sends its fields with the render and checks them as they are typed", () => {
+test("the console sends the film's settings and the Encoding panel's fields with the render, and checks those as they are typed", () => {
   const ui = read("server/ui/js/22-product.js");
-  assert.ok(ui.includes('post("/api/product/render", { name: PV.kit.name, preset: PV.preset, ...(Object.keys(values).length ? { encoding: values } : {}) })'));
+  assert.ok(ui.includes('post("/api/product/render", { name: PV.kit.name, preset: PV.preset, ...(Object.keys(look).length ? { film: look } : {}), ...(Object.keys(values).length ? { encoding: values } : {}) })'));
+  assert.ok(ui.includes("const values = PV.enc.values, look = { ...(pfHas() ? PV.film : {}), ...film };"), "what was changed on the page, then what this button adds");
   assert.ok(ui.includes('"/api/product/encoding/check"') && ui.includes('"/api/product/encoding/defaults"'));
   assert.ok(ui.includes('class="pv-adv"'), "an Advanced disclosure");
   assert.ok(ui.includes("function pvMeasuredHtml"), "the measured result");
   const server = read("server/review.mjs");
   assert.ok(server.includes('pvRun("prepare"'));
   assert.ok(server.includes('url.pathname === "/api/product/encoding/check"') && server.includes('url.pathname === "/api/product/encoding/defaults"'));
+});
+
+test("changes to the product kits take turns, and one that fails lets the next go on", async () => {
+  const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  const turn = new Function(`${src.slice(src.indexOf("let pvTail ="), src.indexOf("function pvRun("))}; return pvTurn;`)();
+  const log = [];
+  const step = (name, ms, fail) => () => new Promise((ok, no) => { log.push(`${name} starts`); setTimeout(() => { log.push(`${name} ends`); fail ? no(new Error(name)) : ok(name); }, ms); });
+  const all = await Promise.allSettled([turn(step("add", 20)), turn(step("edit", 5, true)), turn(step("render", 1))]);
+  assert.deepEqual(log, ["add starts", "add ends", "edit starts", "edit ends", "render starts", "render ends"]);
+  assert.deepEqual(all.map((r) => r.status), ["fulfilled", "rejected", "fulfilled"]);
 });

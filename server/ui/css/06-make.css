@@ -22,7 +22,7 @@
     /* BL-139: Reels on a phone was 3.56 screens with the maker open. Every action stays; the explaining lines fold
        (the lead, "Use what worked"'s why, "you can keep working"), the chips and the state filter take one row each. */
     .hero.maker { padding: 12px 12px 10px; }
-    .hero.maker .mk-lead, .hero.maker .lpa-use > .meta, .hero.maker .maker-foot > .meta:last-child { display: none; }
+    .hero.maker .lpa-use > .meta, .hero.maker .maker-foot > .meta:last-child { display: none; }
     .hero.maker .mk-step { margin: 8px 0 6px; gap: 6px; }
     .hero.maker .mk-picks .chip { padding: 3px 7px; }
     .hero.maker .maker-foot { margin-top: 6px; gap: 6px; }

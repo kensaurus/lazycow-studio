@@ -7,6 +7,7 @@
  *             centre  horizontal headline centred in the upper third, lines centred low
  *             lower   horizontal headline in the lower third, lines high
  *             split   vertical Mincho top-left (tall canvases), lines low
+ *           Vertical is for Japanese: a headline in Latin letters is set in rows, top left or right.
  *           Lines also take a side ("left" / "right"): the build puts each line on
  *           the side of its shot where the picture is quiet, so words do not cover
  *           the subject. Every box stays inside the safe zone (test/story.test.mjs).
@@ -18,17 +19,32 @@ import { safeOf } from "./layout.mjs";
 
 export const STYLES = ["column", "centre", "lower", "split"];
 
+/* Kana, kanji, hangul or full-width letters: the scripts that are set top to bottom. */
+const UPRIGHT = /[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
+
+/**
+ * How wide a row of words is, in ems. A Japanese character is one em; a Latin letter is about half, so counted as whole
+ * ones an English headline was drawn at half its size (22 Dec 2026). The Latin widths are the widest of the ten headline
+ * fonts (Dela Gothic One) plus the letter spacing, so the words stay inside their box in every type pairing.
+ */
+export function emWidth(row) {
+  if (UPRIGHT.test(row)) return [...row].length;
+  return [...row].reduce((n, c) => n + 0.04 + (/[MWmw@%]/.test(c) ? 1.06 : /[A-Z0-9&]/.test(c) ? 0.9 : /[ .,'’!:;iljtfrI|()-]/.test(c) ? 0.46 : 0.68), 0);
+}
+
 export function storyLayout(w, h, hookColumns = ["不便だからこそ、", "景色がいい。"], style = "column") {
   const s = safeOf(w, h);
   const safeW = s.right - s.x;
   const safeH = s.bottom - s.y;
   const tall = h / w > 1.5;
   const st = STYLES.includes(style) ? style : "column";
-  const vertical = tall && (st === "column" || st === "split");
-  const longest = Math.max(...hookColumns.map((c) => [...c].length));
+  // A headline with no Japanese in it is never set top to bottom: turned letters are hard to read, and small.
+  const latin = !hookColumns.some((c) => UPRIGHT.test(c));
+  const vertical = tall && (st === "column" || st === "split") && !latin;
+  const longest = Math.max(1, ...hookColumns.map((c) => (vertical ? [...c].length : emWidth(c))));
   const hookFont = vertical
     ? Math.floor(Math.min(104, (safeH - 230) / (longest * 1.08)))
-    : Math.floor(Math.min(tall ? 92 : 84, (safeW - 20) / (longest * 1.04)));
+    : Math.floor(Math.min(latin ? (tall ? 128 : 108) : tall ? 92 : 84, (safeW - 20) / (longest * 1.04)));  // Latin letters look smaller at one size
   const hookW = vertical ? Math.ceil(hookColumns.length * hookFont * 1.32) : Math.ceil(longest * hookFont * 1.04);
   const hookH = vertical ? Math.ceil(longest * hookFont * 1.08) : Math.ceil(hookColumns.length * hookFont * 1.3);
   const enFont = tall ? 54 : 46;

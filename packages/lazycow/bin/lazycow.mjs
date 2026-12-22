@@ -11,6 +11,9 @@ const PKG = JSON.parse(readFileSync(new URL("../package.json", import.meta.url),
 const [cmd = "help", ...rest] = process.argv.slice(2);
 
 const HELP = `lazycow ${PKG.version}: Lazycow Studio from the command line. By kensaurus, https://kensaur.us
+Turns the photos and videos on your computer into short vertical reels. You watch each one and say yes before it is posted.
+
+New here?  1. npx lazycow doctor    2. npx lazycow install    3. npx lazycow open
 
   npx lazycow doctor [--json] [--dir <folder>]   Can this computer run it? Checks before anything is downloaded
                                                  (exit 0 ready, 1 slow, 2 blocked)
@@ -42,7 +45,7 @@ function options(spec) {
   for (let i = 0; i < rest.length; i++) {
     const [, name, , joined] = /^--([a-z-]+)(=(.*))?$/s.exec(rest[i]) || [];
     const key = name || (rest[i] === "-y" && spec.yes ? "yes" : "");
-    if (!Object.hasOwn(spec, key)) fail(`${cmd} does not know "${rest[i]}". It takes: ${Object.keys(spec).map((k) => `--${k}${spec[k] === "text" ? " <path>" : ""}`).join(" ")}`, 2);
+    if (!Object.hasOwn(spec, key)) fail(`${cmd} does not know "${rest[i]}". ${Object.keys(spec).length ? "It takes: " : "It takes no options."}${Object.keys(spec).map((k) => `--${k}${spec[k] === "text" ? " <path>" : ""}`).join(" ")}`, 2);
     if (spec[key] === "switch") { out[key] = true; continue; }
     const v = joined ?? rest[++i];
     if (!v || v.startsWith("--")) fail(`--${key} needs a path after it`, 2);
@@ -58,7 +61,7 @@ function openUrl(url) {
 }
 
 // `lazycow install --help` asks; it must never start an install.
-if (cmd !== "api" && cmd !== "mcp" && rest.some((a) => a === "--help" || a === "-h")) {
+if (rest.some((a) => a === "--help" || a === "-h")) {
   process.stdout.write(HELP + "\n");
   process.exit(0);
 }
@@ -118,6 +121,7 @@ try {
       break;
     }
     case "open": {
+      options({});
       const { createClient } = await import("../lib/client.mjs");
       const c = createClient();
       await c.health();
@@ -141,8 +145,12 @@ try {
     case "-h": case "--help": case "help":
       process.stdout.write(HELP + "\n");
       break;
-    default:
-      fail(`unknown command "${cmd}". Try: npx lazycow help`);
+    default: {
+      // One slip away from a command: a letter wrong, missing, added or swapped ("stauts").
+      const near = ["doctor", "install", "update", "open", "status", "mcp", "api", "help"].find((c) => [...c].sort().join("") === [...cmd].sort().join("")
+        || (Math.abs(c.length - cmd.length) <= 1 && c.length > 2 && [...Array(c.length + 1).keys()].some((i) => c.slice(0, i) === cmd.slice(0, i) && [c.slice(i + 1) === cmd.slice(i + 1), c.slice(i) === cmd.slice(i + 1), c.slice(i + 1) === cmd.slice(i)].some(Boolean))));
+      fail(`unknown command "${cmd}". ${near ? `Did you mean: npx lazycow ${near}` : "Try: npx lazycow help"}`);
+    }
   }
 } catch (err) {
   fail(err);

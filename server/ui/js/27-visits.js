@@ -30,7 +30,7 @@ function visitsHtml() {
         ${V.reels.slice(0, 20).map((r) => `<tr><td><a href="#/reel/${esc(r.slug)}">${esc(r.slug)}</a></td><td>${r.visits}</td>${C.source === "ga4" ? `<td>${r.keyEvents}</td>` : ""}
           <td>${Object.entries(r.networks).map(([n, c]) => `${netLogo(chOf(n), "sm")} ${c}`).join(" ") || `<span class="meta">${esc(tr("vi_r.nonet"))}</span>`}</td></tr>`).join("")}</tbody></table></div>` : ""}
         ${V.none.length ? `<p class="meta">${esc(tr("vi_r.none", { list: V.none.slice(0, 8).join(", ") + (V.none.length > 8 ? " …" : "") }))}</p>` : ""}`;
-    return `<section class="sheet vi">${head}${body}<p class="meta">${esc(tr("vi_r.how", { s: tr("vi_r.s." + C.source) }))}</p></section>`;
+    return `<section class="sheet vi">${head}${body}${why("vi_r.how", { s: tr("vi_r.s." + C.source) })}</section>`;
   }
   // Set up: pick the tool, then only the fields it needs.
   const src = C.source === "none" ? "" : C.source;
@@ -41,7 +41,7 @@ function visitsHtml() {
       <label>${esc(tr(src === "ga4" ? "vi_r.json" : "vi_r.keyl"))}${src === "ga4" ? `<textarea name="key" rows="3" data-lyfocus="vi-key" placeholder="${esc(C.keySet ? tr("vi_r.kept", { a: C.account || "" }) : "{ \"type\": \"service_account\", … }")}"></textarea>` : `<input name="key" type="password" data-lyfocus="vi-key" autocomplete="off" placeholder="${esc(C.keySet ? tr("vi_r.kept", { a: "" }) : "")}">`}</label>
       <div class="row"><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${esc(tr("vi_r.save"))}</button>${C.keySet ? `<button type="button" data-vistest="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("vi_r.test"))}</button>` : ""}
         <button type="button" class="linkbtn" data-vissrc="none">${esc(tr("vi_r.off"))}</button></div></form>`;
-  return `<section class="sheet vi">${head}<p class="meta">${esc(tr("vi_r.why"))}</p><p>${esc(tr("vi_r.where"))}</p>${pick}${form}</section>`;
+  return `<section class="sheet vi">${head}<p>${esc(tr("vi_r.where"))}</p>${pick}${form}</section>`;
 }
 async function visSave(change, after) {
   try { visCfg = await post("/api/visits/settings", change); visView = null; if (after) await after(); else toast(`${ico("check", "sm")} ${esc(tr("pl_w.saved"))}`, 2500); }
@@ -69,7 +69,7 @@ document.addEventListener("submit", (e) => {
 });
 Object.assign(I18N.en, {
   "vi_r.h": "Website visits from each reel",
-  "vi_r.why": "Every link the studio posts is tagged with the reel and the network. Connect the tool that counts your website's visits to see which reels bring people.",
+  
   "vi_r.where": "Where does your website count visits?",
   "vi_r.s.umami": "Umami", "vi_r.s.plausible": "Plausible", "vi_r.s.ga4": "Google Analytics 4", "vi_r.s.none": "nothing",
   "vi_r.url": "Address", "vi_r.siteid": "Website ID", "vi_r.domain": "Site domain", "vi_r.prop": "Property ID (digits)",
@@ -82,7 +82,7 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N.ja, {
   "vi_r.h": "リールごとのサイト訪問",
-  "vi_r.why": "スタジオが投稿するリンクには、リールとSNSの印が付いています。サイトの訪問を数えているツールをつなぐと、どのリールが人を連れてきたかが分かります。",
+  
   "vi_r.where": "サイトの訪問は何で数えていますか？",
   "vi_r.s.umami": "Umami", "vi_r.s.plausible": "Plausible", "vi_r.s.ga4": "Googleアナリティクス4", "vi_r.s.none": "なし",
   "vi_r.url": "アドレス", "vi_r.siteid": "ウェブサイトID", "vi_r.domain": "サイトのドメイン", "vi_r.prop": "プロパティID（数字）",

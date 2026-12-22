@@ -1,17 +1,16 @@
 # Let an AI agent run the studio (MCP)
 
-Lazycow Studio includes a small MCP server (`server/mcp.mjs`). It lets an AI agent such as Claude Code,
-Claude Desktop or Cursor do what you would do in the studio's page: check the studio, make reels, watch
-renders, plan posts, publish approved reels, switch projects and read the log.
+Claude Code, Claude Desktop, Cursor or any other MCP client can make reels for you, watch the renders, plan posts and
+publish what you approved. Three steps:
 
-It has no dependencies. It talks to the studio you already run, so start the studio first:
+1. **Have the studio on this computer.** Not yet? `npx lazycow install` (a download of about 1.3 GB, usually 10 to 30
+   minutes), or the double-click setup in the [README](../README.md). It must be running: **Start Lazycow** on the desktop.
+2. **Connect your agent.** Claude Code: `claude mcp add lazycow -- npx -y lazycow mcp`. Claude Desktop, Cursor and VS Code
+   have [one-click links](#install-it-in-one-click).
+3. **Say what you want.** No videos at hand? *"Open the sample cafe in Lazycow and tell me when the reel is ready."* With
+   your own: *"Add my folder C:\\Videos\\Shop to Lazycow, start from the shop story and make one reel."*
 
-```bash
-npm run review        # the studio, at http://127.0.0.1:4317
-```
-
-If the studio is not running, every tool answers: "Lazycow Studio is not running … Start it with
-`npm run review`".
+The agent answers with a link when the reel is done. You watch it and press **Approve**: no agent can do that for you.
 
 ![Claude Code asks "what is waiting for my review?"; the lazycow server lists the reels and says approving stays with a person](img/tour/07-agent.webp)
 
@@ -21,7 +20,7 @@ If the studio is not running, every tool answers: "Lazycow Studio is not running
 
 The agent does not see every tool at once: a long list fills its context and makes it choose worse. It sees the everyday
 ones (`studio_status`, `list_reels`, `reel_details`, `make_reels`, `job_status`, `list_posts`, `plan_post`, `publish_reel`,
-`list_accounts`, `perf_summary`, `perf_suggest`, `check_words`) and three that reach the rest:
+`list_accounts`, `list_themes`, `perf_summary`, `perf_suggest`, `check_words`) and three that reach the rest:
 
 | Tool | What it does | Changes anything? |
 | --- | --- | --- |
@@ -33,88 +32,7 @@ They are two runners so that a client set to always allow reading does not also 
 tools. To list every tool instead, set `LAZYCOW_MCP_TOOLS=all` (in the client's `env` or the studio's `.env`; in Claude
 Desktop the extension's **List every tool** switch). Either way a tool still answers when a script calls it by its own name.
 
-Every tool:
-
-| Tool | What it does | Changes anything? |
-| --- | --- | --- |
-| `studio_status` | Is the studio up, which project, can this computer render, what is rendering | no |
-| `list_reels` | Reels with their review status (draft, rendered, approved, rejected, reroll, making) | no |
-| `reel_details` | One reel: shots, music, network files, review notes, render job | no |
-| `reel_storyboard` | Each line of a reel beside the picture it is read over, before or after a render, with what the AI review saw there; with `shot`, the clips that would suit that line best | no |
-| `swap_shot` | Put one of those clips in, and render again (`render: false` saves the plan only). Refused for an approved, booked or posted reel | yes, on this computer |
-| `render_reel` | Render a reel planned with `render: false` | yes, on this computer |
-| `pick_diverse_reels` | k reels that are fresh and unlike each other (MMR over freshness and sameness), from a review status or a list | no |
-| `list_themes` | Themes a reel can be made for (a theme made from a genre preset names its genre), and the genre presets any project can add | no |
-| `add_theme_preset` | Save a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
-| `make_reels` | One new reel per theme from the newest footage, queued to render. Each reel draws what kind of reel it is (`format`, `sound`, `text`, all `auto` by default; `cut: "auto"` draws the cut too), the kinds seen least lately first. A drawn format its footage cannot carry is replaced by another before the reel goes without one; a sound, text or cut it cannot carry falls back to the plain one. `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
-| `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
-| `remix_reel` | Re-render only a reel's sound | yes, on this computer |
-| `reel_versions` | Better cuts waiting beside their live reels (what changed, the AI review before and after, the first booking), reels a re-cut could help, and those that stay as they are; with `slug`, every version of one reel | no |
-| `recut_reels` | Make a better cut beside the live one (`slug`, `slugs` or `booked: true`) as a background job (`job_status` slug `versions`); nothing live changes | yes, on this computer |
-| `keep_live_version` | Throw away one candidate cut (`slug`, `n`) and keep the live one; its files are deleted | yes, on this computer |
-| `trip_films` | The long videos planned and built from a trip's footage; with `ideas: true`, what the footage can become, with minutes and price | no |
-| `make_trip_films` | Plan long videos, or build one (`build_film`), in the background. A plan that is there is replaced only with `replace: true` | yes, on this computer (chapter names and music cost a little, inside the AI limits) |
-| `make_product_video` | An app's release kit (screens before and after, recordings, changelog, brand) made into an App Store preview, a Play promo or a social cut ([product-kit.md](product-kit.md)); returns the video id for `job_status` | yes, on this computer (downloads the kit; no AI; posts nothing) |
-| `make_photo_posts` | Photo posts from the project's own photos: carousels in the studio's looks, or 9:16 Instagram Stories in one format (`storyFormat`: poll, quiz, sequence, slider, trio, countdown, addyours). A sticker format leaves an empty zone and names the sticker to add by hand in the Instagram app (the publishing API cannot add one); follow with `job_status` slug `stills` | yes, on this computer (posts nothing) |
-| `job_status` | Progress of a render, remix, upload or post | no |
-| `cancel_job` | Stop a render or remix | yes, on this computer |
-| `list_posts` | The posting log | no |
-| `plan_post` | Add a "post this then" reminder (posts nothing) | yes, on this computer |
-| `move_post` | Move a booking to another time (a Short scheduled on YouTube moves there too) | yes, and on YouTube |
-| `stop_bookings` | Stop every booking from a day on (a dry run unless `confirm`; `done` for by-hand ones) | yes, on the networks |
-| `list_accounts` | Networks on or off, account names, which ones are connected. Never passwords, tokens or keys | no |
-| `check_connections` | Before posting: each sign-in still works, carries every permission the studio uses, Chrome is linked, and the latest failed post per network, each with its fix. Read-only | no |
-| `publish_reel` | Post an **approved** reel now, or schedule it | yes, **posts to the internet** |
-| `schedule_reel` | Schedule an **approved** reel on TikTok or Google Maps through the browser helper ([helper.md](helper.md)) | yes, **schedules on the internet** |
-| `list_projects` / `switch_project` | See projects, open another one (the studio restarts on it). The id `sample` makes and opens the sample cafe, to try the studio without footage of your own. A switch is refused while a job runs, and always in a studio pinned with `STUDIO_PROJECT` | switch: yes |
-| `back_up` | The project's backups: the last one, where they are, whether that is another disk; `now: true` makes one | yes with `now`, on this computer |
-| `read_log` | Finished jobs, AI spend, how reels were made, YouTube uploads (today's count against the 100-a-day upload allowance) | no |
-| `research_ideas` | Recent web pages and news on a topic, hashtags, keywords, 3-5 post angles with sources | no (reads the web, uses Firecrawl credits) |
-| `research_site_check` | The brand website's prices, altitude, inclusions and booking link against the approved copy's facts | no (reads the web) |
-| `research_page` | One page's summary, selling points, and what it says that the approved copy does not | no (reads the web) |
-| `research_events` | Upcoming events near the project's home place, with a post-by date | no (reads the web) |
-| `research_links` | Whether every link in planned or scheduled posts and the profile kit still loads | no (reads the web) |
-| `ai_estimate` | The price of AI tools on one reel (per tool, total) against the per-reel, total and daily limits; a product video id takes `review` only | yes (spends nothing) |
-| `ai_review` | A video model watches a rendered reel: hook and look scores, captions that do not match their shot, unapproved claims, 1-3 fixes | yes for the reel (suggestions only; one review costs about $0.01, cached per render) |
-| `ai_run` | Apply AI tools (sharpen, slowmo, living, foley, behind, music, voice) to a reel or an AI copy (`into`), then render; refuses over a limit | no (spends money inside the limits; never approves or posts) |
-| `perf_summary` | What worked and what did not across posted reels (look, recipe, layout, length, hook, posting time) in plain sentences with their uncertainty ([perf-api.md](perf-api.md)) | no |
-| `perf_predictions` | Every booking's frozen prediction beside its result, and whether the predictions order posts better than chance (rank correlation with a 90% range, per network) | no |
-| `perf_insights` | What the numbers say: other uploads vs the studio's (rank test), rising or falling results (trend), an opening phrase only when it beats chance (permutation test), live vs Shorts subscribers | no |
-| `perf_suggest` | Next-reel suggestions (look, recipe, layout, length, posting hour) by Thompson sampling, 30% exploring | no (suggestions only) |
-| `perf_reel` | One reel's result beside its recipe: each post as a multiple of a typical post, and how other reels with the same look, layout, recipe, length, cut and mood did. |
-| `perf_posts` | Every post of the last days with its latest numbers (views, likes, comments, shares, saves, % watched); the best of each network marked | no |
-| `youtube_channel` | Each connected YouTube channel: totals, Shorts / long / live summed, the newest uploads with views, engaged views, watch time and % watched | no |
-| `list_comments` | Comments from YouTube, Bluesky and the Facebook Page, sorted into questions (by topic), praise and spam, with the reply drafted from the owner's saved answers | no (replying is a person's action in the studio) |
-| `best_times` | Which weekdays and hour bands have done best, from the project's own measured posts, on the audience's clock; names a best one only when enough posts back it; a named hour band becomes the usual posting hour in Plan posts | no |
-| `visits_by_reel` | Website visits per posted reel and network, from the project's own analytics (Umami, Plausible or GA4) reading the `utm_campaign` and `utm_source` on every posted link | no |
-| `word_bank` | How deep the word bank is: approved headlines and lines, suggestions waiting, word sets in use, and per topic the approved lines and how often each was used (thin or worn topics first) | no |
-| `suggest_lines` | New on-screen lines from the approved copy only (the project's AI line-writer, inside the AI limits), checked and saved as suggested; a person approves them on the Words page. Without a topic it aims at the thin topics | yes (suggested lines only) |
-| `check_words` | Signs that texts read as machine-written (brochure phrases, inflated words, set-ups, chat leftovers; English and Japanese), each with why and what to write instead, under the project's level | no |
-| `youtube_metadata` | The title, description, tags (fitted to YouTube's 500-character limit), language and localizations a reel would be uploaded with | no |
-| `footage_map` | Every clip placed by what it shows and grouped into themes, how often each was used, the seasons covered, and up to five suggestions of what to film next | no |
-| `closer_look` | Whether the closer look is on (the project's own vision model reads signs and says what happens in each clip; never a paid service), how many clips it has looked at; `on` and `perRun` change it | only its own setting |
-| `closer_look_run` | Start the closer look on the next batch of clips (a background job) | starts a job on your computer |
-| `moments` | How many videos are read into moments (each video split into the stretches that show one thing) | read-only |
-| `index_moments` | Read the videos not read yet into moments (a background job); `force` reads all again | starts a job on your computer |
-| `render_engine` | Which engine draws reels: `remotion` (the built-in looks, default), `hyperframes` (your own HTML composition; installed in Settings › Render engine) or `both` (Remotion, plus a HyperFrames copy at 9:16 to compare); `engine` and `template` change it | only its own setting |
-| `website_snippets` | For the project's own website: `videos` (each YouTube reel as an embed with its schema.org VideoObject), `llms` (an llms.txt draft from approved facts), `speed` (Lighthouse on the home and booking pages; needs a free PageSpeed key) | no |
-| `website_searches` | The top Google web or video searches that showed the website, from its own Search Console | no |
-| `gbp_performance` | The Google Business Profile's daily numbers and each update's 7 days after against the 7 before | no |
-| `gbp_applied` | Record that the person applied for Google's Basic API Access (`case`, `on`), so the studio waits for Google instead of offering the form again; `remove: true` forgets it | no |
-| `short_link_clicks` | Clicks (bots apart) on the studio's short links through the project's own Shlink server, per reel and network, first day and first week | no |
-| `mentions` | Other people's recent Bluesky posts and YouTube videos that name the project, sorted into praise, question, complaint, visit, mention | no |
-| `check_plan` | One reel's plan before it renders: lines too fast to read, repeated pictures, an even rhythm, machine-written words; each ok, look or fix | no |
-
-**Product videos need no AI and post nothing.** `make_product_video({ kitUrl, preset, name?, encoding? })` downloads a release kit
-(https only; every file is checked and size-capped; nothing in it is run) and queues the render behind any reel. It
-returns an id such as `pv-quiet-notes-1-4-0--appstore-iphone`. Follow it with `job_status`; when it is done, the
-result holds `file` (the path on this computer), `url` (the studio's link), and the checked spec (`width`, `height`,
-`seconds`, `fps`, `profile`, `level`, `ok`, `problems`, `warnings`), the `encoding` it used and what ffprobe `measured`
-(`videoKbps`, `audioKbps`, `audioRate`, ...). `encoding` is optional: rate control (`cbr`, `vbr`, `crf`), bit rates,
-buffer, frame rate, keyframe interval, AAC bit rate and sample rate, and the sound bed. Anything left out keeps the
-preset's store-compliant default. A rule the store requires refuses the call, naming the field; a rule it recommends
-comes back as a note ([product-kit.md › Encoding](product-kit.md#encoding)). `ai_estimate` with `tools: ["review"]` and `ai_review` take the
-same id, inside the AI limits. Presets, the kit's schema and the App Store and Google Play rules: [product-kit.md](product-kit.md).
+The full list is [at the end](#every-tool).
 
 **Research is read-only.** The `research_*` tools return suggestions with their source URLs; their words are not
 approved copy and nothing is posted. They need a Firecrawl key in the studio (Settings › General & AI); answers are cached
@@ -124,10 +42,11 @@ approved copy and nothing is posted. They need a Firecrawl key in the studio (Se
 
 | Work | Where |
 |:--|:--|
-| Approve or reject a reel | Make › To review |
+| Approve or reject a reel | Make › Reels › To review |
 | Make a better version live (**Use the new version**) or keep the live one | Post › Versions |
 | Upload long videos to YouTube | Make › Long videos |
 | Connect YouTube accounts, share a Google app with every project | Settings › General & AI |
+| Write a theme in your own words (an agent adds the ready-made stories) | Make › Make reels › New theme |
 
 **Look before a render.** `make_reels({ render: false })` plans without rendering. `reel_storyboard` then shows which line is
 read over which picture, `reel_storyboard({ shot: 3 })` offers other clips for a shot, `swap_shot` puts one in, and
@@ -247,6 +166,98 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 68 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 75 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
+
+## Every tool
+
+| Tool | What it does | Changes anything? |
+| --- | --- | --- |
+| `studio_status` | Is the studio up, which project, can this computer render, what is rendering | no |
+| `list_reels` | Reels with their review status (draft, rendered, approved, rejected, reroll, making) | no |
+| `reel_details` | One reel: shots, music, network files, review notes, render job | no |
+| `reel_storyboard` | Each line of a reel beside the picture it is read over, before or after a render, with what the AI review saw there; with `shot`, the clips that would suit that line best | no |
+| `swap_shot` | Put one of those clips in, and render again (`render: false` saves the plan only). Refused for an approved, booked or posted reel | yes, on this computer |
+| `render_reel` | Render a reel planned with `render: false` | yes, on this computer |
+| `pick_diverse_reels` | k reels that are fresh and unlike each other (MMR over freshness and sameness), from a review status or a list | no |
+| `list_themes` | Themes a reel can be made for (a theme made from a genre preset names its genre), and the genre presets any project can add | no |
+| `add_footage_folder` | Add a folder with your photos and videos; the studio reads it and keeps watching it. The files stay where they are | yes, on this computer |
+| `add_theme_preset` | Save a starter story (`cafe`, `guesthouse`, `campsite`, `shop`, `restaurant`, `day-here`, `how-made`, `come-visit`) or a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
+| `make_reels` | One new reel per theme from the newest footage, queued to render. Each reel draws what kind of reel it is (`format`, `sound`, `text`, all `auto` by default; `cut: "auto"` draws the cut too), the kinds seen least lately first. A drawn format its footage cannot carry is replaced by another before the reel goes without one; a sound, text or cut it cannot carry falls back to the plain one. `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
+| `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
+| `remix_reel` | Re-render only a reel's sound | yes, on this computer |
+| `reel_versions` | Better cuts waiting beside their live reels (what changed, the AI review before and after, the first booking), reels a re-cut could help, and those that stay as they are; with `slug`, every version of one reel | no |
+| `recut_reels` | Make a better cut beside the live one (`slug`, `slugs` or `booked: true`) as a background job (`job_status` slug `versions`); nothing live changes | yes, on this computer |
+| `keep_live_version` | Throw away one candidate cut (`slug`, `n`) and keep the live one; its files are deleted | yes, on this computer |
+| `trip_films` | The long videos planned and built from a trip's footage; with `ideas: true`, what the footage can become, with minutes and price | no |
+| `make_trip_films` | Plan long videos, or build one (`build_film`), in the background. A plan that is there is replaced only with `replace: true` | yes, on this computer (chapter names and music cost a little, inside the AI limits) |
+| `make_product_video` | An intro video for an app, from its store page or website (`link`), your own `files`, or a release kit; with only `name`, for an app that is already in. Tall, wide, square, or an App Store preview from screen recordings; `film` changes its look, music, effects, voice and length ([product-kit.md](product-kit.md)). Returns the video id for `job_status` | yes, on this computer |
+| `app_video_extras` | An app's earlier videos and the lines its video says; keep your own recording of a line, or delete an earlier video | yes, on this computer |
+| `send_video_to_mushi` | Send a finished app video (`name`, `preset`), or an explainer that shows the app (`explainer`), to the app's Mushi project, where the team can watch it. A person connects the app first, on the App videos page. Mushi keeps one copy of a file, so sending it again is safe | yes (uploads the video to Mushi) |
+| `make_photo_posts` | Photo posts from the project's own photos: carousels in the studio's looks, or 9:16 Instagram Stories in one format (`storyFormat`: poll, quiz, sequence, slider, trio, countdown, addyours). A sticker format leaves an empty zone and names the sticker to add by hand in the Instagram app (the publishing API cannot add one); follow with `job_status` slug `stills` | yes, on this computer (posts nothing) |
+| `job_status` | Progress of a render, remix, upload or post | no |
+| `cancel_job` | Stop a render or remix | yes, on this computer |
+| `list_posts` | The posting log | no |
+| `plan_post` | Add a "post this then" reminder (posts nothing) | yes, on this computer |
+| `move_post` | Move a booking to another time (a Short scheduled on YouTube moves there too) | yes, and on YouTube |
+| `stop_bookings` | Stop every booking from a day on (a dry run unless `confirm`; `done` for by-hand ones) | yes, on the networks |
+| `list_accounts` | Networks on or off, account names, which ones are connected. Never passwords, tokens or keys | no |
+| `check_connections` | Before posting: each sign-in still works, carries every permission the studio uses, Chrome is linked, and the latest failed post per network, each with its fix. Read-only | no |
+| `publish_reel` | Post an **approved** reel now, or schedule it | yes, **posts to the internet** |
+| `schedule_reel` | Schedule an **approved** reel on TikTok or Google Maps through the browser helper ([helper.md](helper.md)) | yes, **schedules on the internet** |
+| `list_projects` / `switch_project` | See projects, open another one (the studio restarts on it). The id `sample` makes and opens the sample cafe, to try the studio without footage of your own. A switch is refused while a job runs, and always in a studio pinned with `STUDIO_PROJECT` | switch: yes |
+| `export_project` / `import_project` | Save a whole project as one file (plans, words, apps, videos; never footage, sign-ins or keys), and make a project from such a file. |
+| `merge_projects` | Copy everything in one project into another. Nothing there is replaced; it is backed up first. |
+| `move_app` | Move or copy an app, with its videos and explainers, to another project or to a new one of its own. |
+| `back_up` | The project's backups: the last one, where they are, whether that is another disk; `now: true` makes one, of another project too with `project` | yes with `now`, on this computer |
+| `read_log` | Finished jobs, AI spend, how reels were made, YouTube uploads (today's count against the 100-a-day upload allowance) | no |
+| `research_ideas` | Recent web pages and news on a topic, hashtags, keywords, 3-5 post angles with sources | no (reads the web, uses Firecrawl credits) |
+| `research_site_check` | The brand website's prices, altitude, inclusions and booking link against the approved copy's facts | no (reads the web) |
+| `research_page` | One page's summary, selling points, and what it says that the approved copy does not | no (reads the web) |
+| `research_events` | Upcoming events near the project's home place, with a post-by date | no (reads the web) |
+| `research_links` | Whether every link in planned or scheduled posts and the profile kit still loads | no (reads the web) |
+| `ai_estimate` | The price of AI tools on one reel (per tool, total) against the per-reel, total and daily limits; a product video id takes `review` only | no |
+| `ai_review` | A video model watches a rendered reel: hook and look scores, captions that do not match their shot, unapproved claims, 1-3 fixes | yes for the reel (suggestions only; one review costs about $0.01, cached per render) |
+| `ai_run` | Apply AI tools (sharpen, slowmo, living, foley, behind, music, voice) to a reel or an AI copy (`into`), then render; refuses over a limit | yes, on this computer (spends money inside the limits; never approves or posts) |
+| `perf_summary` | What worked and what did not across posted reels (look, recipe, layout, length, hook, posting time) in plain sentences with their uncertainty ([perf-api.md](perf-api.md)) | no |
+| `perf_predictions` | Every booking's frozen prediction beside its result, and whether the predictions order posts better than chance (rank correlation with a 90% range, per network) | no |
+| `perf_insights` | What the numbers say: other uploads vs the studio's (rank test), rising or falling results (trend), an opening phrase only when it beats chance (permutation test), live vs Shorts subscribers | no |
+| `perf_suggest` | Next-reel suggestions (look, recipe, layout, length, posting hour) by Thompson sampling, 30% exploring | no (suggestions only) |
+| `perf_reel` | One reel's result beside its recipe: each post as a multiple of a typical post, and how other reels with the same look, layout, recipe, length, cut and mood did. | no |
+| `perf_posts` | Every post of the last days with its latest numbers (views, likes, comments, shares, saves, % watched); the best of each network marked | no |
+| `youtube_channel` | Each connected YouTube channel: totals, Shorts / long / live summed, the newest uploads with views, engaged views, watch time and % watched | no |
+| `list_comments` | Comments from YouTube, Bluesky and the Facebook Page, sorted into questions (by topic), praise and spam, with the reply drafted from the owner's saved answers | no (replying is a person's action in the studio) |
+| `best_times` | Which weekdays and hour bands have done best, from the project's own measured posts, on the audience's clock; names a best one only when enough posts back it; a named hour band becomes the usual posting hour in Plan posts | no |
+| `visits_by_reel` | Website visits per posted reel and network, from the project's own analytics (Umami, Plausible or GA4) reading the `utm_campaign` and `utm_source` on every posted link | no |
+| `word_bank` | How deep the word bank is: approved headlines and lines, suggestions waiting, word sets in use, and per topic the approved lines and how often each was used (thin or worn topics first) | no |
+| `suggest_lines` | New on-screen lines from the approved copy only (the project's AI line-writer, inside the AI limits), checked and saved as suggested; a person approves them on the Words page. Without a topic it aims at the thin topics | yes (suggested lines only) |
+| `check_words` | Signs that texts read as machine-written (brochure phrases, inflated words, set-ups, chat leftovers; English and Japanese), each with why and what to write instead, under the project's level | no |
+| `youtube_metadata` | The title, description, tags (fitted to YouTube's 500-character limit), language and localizations a reel would be uploaded with | no |
+| `footage_map` | Every clip placed by what it shows and grouped into themes, how often each was used, the seasons covered, and up to five suggestions of what to film next | no |
+| `closer_look` | Whether the closer look is on (the project's own vision model reads signs and says what happens in each clip; never a paid service), how many clips it has looked at; `on` and `perRun` change it | only its own setting |
+| `closer_look_run` | Start the closer look on the next batch of clips (a background job) | starts a job on your computer |
+| `moments` | How many videos are read into moments (each video split into the stretches that show one thing) | read-only |
+| `index_moments` | Read the videos not read yet into moments (a background job); `force` reads all again | starts a job on your computer |
+| `render_engine` | Which engine draws reels: `remotion` (the built-in looks, default), `hyperframes` (your own HTML composition; installed in Settings › Render engine) or `both` (Remotion, plus a HyperFrames copy at 9:16 to compare); `engine` and `template` change it | only its own setting |
+| `website_snippets` | For the project's own website: `videos` (each YouTube reel as an embed with its schema.org VideoObject), `llms` (an llms.txt draft from approved facts), `speed` (Lighthouse on the home and booking pages; needs a free PageSpeed key) | no |
+| `website_searches` | The top Google web or video searches that showed the website, from its own Search Console | no |
+| `gbp_performance` | The Google Business Profile's daily numbers and each update's 7 days after against the 7 before | no |
+| `gbp_applied` | Record that the person applied for Google's Basic API Access (`case`, `on`), so the studio waits for Google instead of offering the form again; `remove: true` forgets it | no |
+| `short_link_clicks` | Clicks (bots apart) on the studio's short links through the project's own Shlink server, per reel and network, first day and first week | no |
+| `mentions` | Other people's recent Bluesky posts and YouTube videos that name the project, sorted into praise, question, complaint, visit, mention | no |
+| `check_plan` | One reel's plan before it renders: lines too fast to read, repeated pictures, an even rhythm, machine-written words; each ok, look or fix | no |
+
+**App videos need no AI and post nothing.** `make_product_video({ link, preset })` reads an app's App Store or Google Play
+page, or photographs its website at phone size, and makes its intro video. Or give `files` (screenshots, screen recordings
+and the app icon on this computer) with `app`, or `kitUrl`, a release kit. With only `name`, it makes a video of an app
+that is already in. Each app gets its own look, music and effects. `film` changes them: `film: { take: "next" }` makes
+another style, and the video before it is kept (the last five of each format). It downloads what it needs (https only; every file is checked and size-capped; nothing in it is run) and queues the render behind any reel. It
+returns an id such as `pv-quiet-notes-1-4-0--appstore-iphone`. Follow it with `job_status`; when it is done, the
+result holds `file` (the path on this computer), `url` (the studio's link), and the checked spec (`width`, `height`,
+`seconds`, `fps`, `profile`, `level`, `ok`, `problems`, `warnings`), the `encoding` it used and what ffprobe `measured`
+(`videoKbps`, `audioKbps`, `audioRate`, ...). `encoding` is optional: rate control (`cbr`, `vbr`, `crf`), bit rates,
+buffer, frame rate, keyframe interval, AAC bit rate and sample rate, and the sound bed. Anything left out keeps the
+preset's store-compliant default. A rule the store requires refuses the call, naming the field; a rule it recommends
+comes back as a note ([product-kit.md › Encoding](product-kit.md#encoding)). `ai_estimate` with `tools: ["review"]` and `ai_review` take the
+same id, inside the AI limits. Presets, the kit's schema and the App Store and Google Play rules: [product-kit.md](product-kit.md).

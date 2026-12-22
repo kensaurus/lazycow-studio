@@ -13,7 +13,7 @@
       "icon": "clock",
       "theme": {
         "title": { "en": "Coffee, made slowly", "ja": "ゆっくり淹れるコーヒー" },
-        "hook": { "en": "Coffee, made slowly.", "ja": "コーヒーは、\nゆっくり淹れる。" },
+        "hook": { "en": "Coffee,\nmade slowly.", "ja": "コーヒーは、\nゆっくり淹れる。" },
         "lines": [
           { "en": "Every cup by hand.", "ja": "一杯ずつ、手で。" },
           { "en": "Stay as long as you like.", "ja": "好きなだけ、ゆっくりどうぞ。" }
@@ -126,7 +126,7 @@
       "icon": "scissors",
       "theme": {
         "title": { "en": "How it is made", "ja": "できるまで" },
-        "hook": { "en": "How it is made.", "ja": "こうして、\nできあがります。" },
+        "hook": { "en": "How it\nis made.", "ja": "こうして、\nできあがります。" },
         "lines": [
           { "en": "It starts with good materials.", "ja": "まずは、いい材料から。" },
           { "en": "Then careful hands.", "ja": "そして、丁寧な手仕事。" },
@@ -146,7 +146,7 @@
       "icon": "pin",
       "theme": {
         "title": { "en": "Come and visit", "ja": "遊びに来てください" },
-        "hook": { "en": "Come and see us.", "ja": "遊びに\n来てください。" },
+        "hook": { "en": "Come and\nsee us.", "ja": "遊びに\n来てください。" },
         "lines": [
           { "en": "The door is open.", "ja": "扉は開いています。" },
           { "en": "We are glad to see you.", "ja": "お会いできるのを楽しみにしています。" }

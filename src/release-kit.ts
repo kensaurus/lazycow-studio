@@ -41,6 +41,8 @@ export type ReleaseKitScreen = {
   caption?: string;
   /** Where the camera drifts to, 0-1 of the picture. Default { x: 0.5, y: 0.35 }. */
   focus?: { x: number; y: number };
+  /** Finished store artwork (its own words and drawn phone): shown as it is, never in an App Store preview. */
+  art?: boolean;
 };
 
 export type ReleaseKitRecording = {

@@ -110,3 +110,32 @@ test("the page: five tabs over one script text, the checker after each change, m
   const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
   assert.match(server, /url\.pathname === "\/api\/explainers\/facts"\) \{\s*\/\/[^\n]*\n\s*try \{ return send\(res, 200, await ask\(\{ cmd: "explainer_facts" \}\)\);/, "the registry is read only");
 });
+
+test("the sample script a new explainer opens with is in the page's language and names no missing picture", () => {
+  const src = readFileSync(new URL("../server/ui/js/22-console.js", import.meta.url), "utf8");
+  const body = src.slice(src.indexOf("var EX_TEMPLATES = "), src.indexOf("/** The script a new explainer opens with"));
+  const t = new Function(`${body}; return EX_TEMPLATES;`)();
+  assert.deepEqual(Object.keys(t), ["en", "ja"]);
+  assert.doesNotMatch(JSON.stringify(t.en), /[ぁ-んァ-ヶ一-龠]/);
+  for (const s of Object.values(t)) {
+    assert.ok(!s.scenes.some((x) => "src" in x));
+    const sec = s.scenes.reduce((n, x) => n + x.sec, 0);
+    assert.ok(sec >= 15 && sec <= 60, String(sec));
+  }
+  // Each line that stands where the person's own words go is on the list that keeps a script from going out by itself.
+  const py = readFileSync(new URL("../py/studio/explainer.py", import.meta.url), "utf8");
+  const held = new Set([...py.slice(py.indexOf("SAMPLE_LINES = frozenset(("), py.indexOf("def sample_lines")).matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(m[0])));
+  for (const s of Object.values(t)) {
+    const [cover, steps, myth, end] = s.scenes;
+    for (const line of [cover.ja, ...steps.steps.map((x) => x.ja), myth.myth.ja, myth.fact.ja, ...end.lines, s.yt, s.ig]) assert.ok(held.has(line), line);
+  }
+  const product = readFileSync(new URL("../server/ui/js/22-product.js", import.meta.url), "utf8");
+  for (const m of product.matchAll(/"pv_a\.exline": ("[^"]*")/g)) assert.ok(held.has(JSON.parse(m[1])), m[1]);
+});
+
+test("a new explainer takes a name no other one has", () => {
+  const src = readFileSync(new URL("../server/ui/js/22-console.js", import.meta.url), "utf8");
+  const free = new Function("EX", `${src.slice(src.indexOf("function exFree("), src.indexOf("function exStartFor("))}; return exFree;`)({ list: { scripts: [{ slug: "my-explainer" }, { slug: "my-explainer-2" }] } });
+  assert.equal(free("my-explainer"), "my-explainer-3");
+  assert.equal(free("cheezu-explained"), "cheezu-explained");
+});

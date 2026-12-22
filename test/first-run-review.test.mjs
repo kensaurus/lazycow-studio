@@ -35,12 +35,12 @@ const simpleHidden = () => {
   return m[1].split(",").map((s) => s.trim().replace(/^#/, ""));
 };
 
-test("BL-140: simple mode's top bar renders at most 5 controls: setup chip, Help, bell, language, More", () => {
+test("BL-140: simple mode's top bar renders at most 5 controls: setup chip, Help, problems, language, More", () => {
   const all = topBarControls().map((b) => b.id), hidden = simpleHidden();
   const simple = all.filter((id) => !hidden.includes(id));
   assert.ok(simple.length <= 5, `simple mode shows ${simple.length}: ${simple.join(", ")}`);
-  assert.deepEqual(simple.sort(), ["helpBtn", "lang", "moreBtn", "newsBtn", "startBtn"]);
-  for (const id of ["aboutBtn", "palBtn", "syncBtn", "themeBtn", "sysBtn", "probBtn"]) assert.ok(all.includes(id) && hidden.includes(id), `${id}: full mode only`);
+  assert.deepEqual(simple.sort(), ["helpBtn", "lang", "moreBtn", "probBtn", "startBtn"]);
+  for (const id of ["aboutBtn", "palBtn", "syncBtn", "themeBtn", "sysBtn", "newsBtn"]) assert.ok(all.includes(id) && hidden.includes(id), `${id}: full mode only`);
   // The setup chip only while setup is unfinished; More only in simple mode; the key hints only in full mode.
   assert.match(body("paintStartChip"), /b\.hidden = done === s\.length;/);
   assert.match(css, /:root:not\(\[data-ui="simple"\]\) \.morewrap \{ display: none !important; \}/);
@@ -58,8 +58,8 @@ test("BL-140: the level is on <html> from the first paint and after every change
   assert.match(script, /if \(k === "search"\) palOpen\(\); else if \(k === "sync"\) \$\("#syncBtn"\)\?\.click\(\); else if \(k === "theme"\) themeToggle\(\);/);
   assert.match(script, /else if \(k === "system"\) \$\("#sysBtn"\)\?\.click\(\); else if \(k === "about"\) openAbout\(\); else if \(k === "full"\) uiSetLevel\("full"\);/);
   assert.match(script, /\(e\.ctrlKey \|\| e\.metaKey\) && e\.key\.toLowerCase\(\) === "k"\) \{ e\.preventDefault\(\); if \(pal\) palClose\(\); else palOpen\(\);/);
-  // The problems count rides on the bell when its own button is hidden.
-  assert.match(script, /\$\("#newsBtn"\)\?\.setAttribute\("data-prob", r \? "red" : a \? "amber" : ""\)/);
+  // The problems button stays in simple mode, so the count is in one place (22 Dec).
+  assert.doesNotMatch(css, /:root\[data-ui="simple"\] header :is\([^)]*#probBtn/);
   for (const l of ["en", "ja"]) for (const k of ["rv.more.tip", "rv.more.search", "rv.more.sync", "rv.more.light", "rv.more.dark", "rv.more.system", "rv.more.about"]) assert.ok(str(l, k).length > 1, `${l} ${k}`);
 });
 
@@ -77,7 +77,7 @@ test("BL-135: the connection check counts the networks the header counts, each o
   // A network not in a step keeps every finding.
   assert.deepEqual(ncSteps([net("bluesky", [{ id: "expires", ok: null }])], () => false).c, { ok: 0, step: 0, warn: 1, bad: 0 });
   // The page sends its list (every network not switched off) and asks again when it changes; the server passes it on.
-  assert.match(script, /\$\{netCheckHtml\(by\("todo"\), nets\.filter\(\(n\) => st\[n\]\.group !== "off"\)\)\}/);
+  assert.match(script, /\$\{sum\}\$\{netCheckHtml\(by\("todo"\), nets\.filter\(\(n\) => st\[n\]\.group !== "off"\)\)\}/);
   assert.match(body("netCheckHtml"), /if \(\(ncView === null \|\| ncKey !== inUse\.join\(","\)\) && !ncBusy\) runNetCheck\(\);/);
   assert.match(body("runNetCheck"), /"\/api\/connections\/check" \+ \(ncNets\.length \? "\?nets=" \+ encodeURIComponent\(ncNets\.join\(","\)\) : ""\)/);
   assert.match(server, /url\.searchParams\.get\("nets"\) \|\| ""\)\.split\(","\)\.filter\(\(n\) => \/\^\[a-z0-9-\]\{1,40\}\$\/\.test\(n\)\)\.slice\(0, 30\)/);

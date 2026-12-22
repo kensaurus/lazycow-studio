@@ -23,7 +23,7 @@ const FEATURES = {
   explainer: { level: "simple", sec: "make", help: "ft.explainer" },
   words: { level: "full", sec: "make", help: "ft.words" },
   videos: { level: "full", sec: "make", help: "ft.videos" },
-  product: { level: "full", sec: "make", help: "ft.product" },
+  product: { level: "simple", sec: "make", help: "ft.product" },
   photos: { level: "full", sec: "make", help: "ft.photos" },
   posting: { level: "simple", sec: "post", acts: ["book"] },
   versions: { level: "full", sec: "post", help: "ft.versions" },

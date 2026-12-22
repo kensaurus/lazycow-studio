@@ -7,7 +7,7 @@ Object.assign(I18N.en, {
   "t43_lapse.sub": "median views, last 30 days: {n} time-lapses made outside the studio vs {s} studio Shorts",
   "t43_lapse.do": "Keep posting them, and test one as a reel's opening shot.",
   "t43_lapse.why": "Not chance: over the same 30 days they got {x}× the studio's median views (Mann-Whitney p {p}). They run about {a} s against the studio's {b} s. This says what did better, not why: what they show, their length and their titles all differ. Nothing here says one-take reels or site walks would do the same.",
-  t43_none: "Nothing is clearly better yet.", "t43_none.short": "No look proven yet",
+  t43_none: "Nothing is clearly better yet.", "t43_none.short": "No winner yet",
   t43_hints: "{n} early hints, not findings", t43_hintsnote: "These lean one way but could still be luck. The studio does not act on them: it waits until a choice is at least {p} % likely to beat the others.",
   "t43_learn.none": "measures what works (no look or layout is clearly better yet, so they are still picked at random)",
   "t43_use.none": "{m} posts measured; no look or layout is clearly better yet, so they are still picked at random",
@@ -25,7 +25,7 @@ Object.assign(I18N.ja, {
   "t43_lapse.sub": "直近30日の再生数の中央値：スタジオ以外で作ったタイムラプス{n}本 対 スタジオのショート{s}本",
   "t43_lapse.do": "投稿を続け、1本をリールの最初のカットに使って試してください。",
   "t43_lapse.why": "偶然ではありません。同じ30日間で、スタジオの中央値の{x}倍の再生でした（Mann-Whitney p {p}）。長さは約{a}秒（スタジオは{b}秒）です。わかるのは「どちらが伸びたか」で、「なぜか」ではありません。映っているもの、長さ、タイトルがすべて違います。ワンテイクやサイトウォークなら同じように伸びる、という意味でもありません。",
-  t43_none: "はっきり良いと言えるものは、まだありません。", "t43_none.short": "効くとわかった見た目はまだなし",
+  t43_none: "はっきり良いと言えるものは、まだありません。", "t43_none.short": "まだ差なし",
   t43_hints: "早めの手がかり{n}件（結論ではありません）", t43_hintsnote: "片方に傾いていますが、偶然かもしれません。ほかに勝つ見込みが{p}％以上になるまで、スタジオはこれをもとに動きません。",
   "t43_learn.none": "何が効くかを計測しています（はっきり良い見た目やレイアウトはまだなく、ランダムに選びます）",
   "t43_use.none": "計測{m}件。はっきり良い見た目やレイアウトはまだないため、ランダムに選びます",
@@ -48,7 +48,8 @@ function learnBar() { return Math.round((perfView?.noise?.steerSure || 0.9) * 10
    spend shows (Workflow, Settings › limits, Learn). sp: studio.workflow spend_month. */
 function spendEver(sp) {
   if (!sp || sp.ever == null) return "";
-  return `<p class="meta t43-ever"><b>${esc(tr("t43_ever", { n: usd(sp.ever) }))}</b>${sp.perPosted ? `: ${esc(tr("t43_ever.posted", { c: usd(sp.perPosted), n: sp.posted }))}` : ""}${sp.outsideLimit > 0.005 ? ` · ${esc(tr("t43_ever.outside", { n: usd(sp.outsideLimit) }))}` : ""} · <a href="#/log/overview">${esc(tr("t43_ever.where"))} ›</a></p>`;
+  const more = [sp.perPosted ? tr("t43_ever.posted", { c: usd(sp.perPosted), n: sp.posted }) : "", sp.outsideLimit > 0.005 ? tr("t43_ever.outside", { n: usd(sp.outsideLimit) }) : ""].filter(Boolean).join(". ");
+  return `<p class="meta t43-ever"><b>${esc(tr("t43_ever", { n: usd(sp.ever) }))}</b>${more ? whyText(more) : ""} <a href="#/log/overview">${esc(tr("t43_ever.where"))} ›</a></p>`;
 }
 function creditsBack(iso) {
   const d = new Date(iso || "");
@@ -68,3 +69,7 @@ function footLeftHtml() {
   const tip = h.fresh != null && h.clips != null ? tr("t43_foot.tip", { f: h.fresh, c: h.clips, m: h.more?.cap ?? 3 }) : "";
   return `<a class="footleft meta" href="#/footage" title="${esc(tip)}">${esc(left)}${h.more ? ` · ${esc(tr("t43_foot.more", { a: h.more.low, b: h.more.high }))}` : ""}</a>`;
 }
+/* Names of the two bars on a Results card. */
+Object.assign(I18N.en, { "in.l.studio": "Studio", "in.l.other": "Your others", "in.l.with": "With", "in.l.without": "Without", "in.l.live": "Live", "in.l.before": "Before", "in.l.now": "Now" });
+Object.assign(I18N.ja, { "in.l.studio": "スタジオ", "in.l.other": "ほかの投稿", "in.l.with": "あり", "in.l.without": "なし", "in.l.live": "ライブ", "in.l.before": "前", "in.l.now": "今" });
+Object.assign(I18N.en, { "key.spentshort": "{n} spent", p42_short: "Needs about {n} posts a side to tell apart" }); Object.assign(I18N.ja, { "key.spentshort": "{n}使用", p42_short: "差を見分けるには、それぞれ約{n}件の投稿が必要" });

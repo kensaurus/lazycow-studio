@@ -11,7 +11,7 @@ Free. You approve every post. Your videos stay on your computer.
 
 <img src="docs/media/before-after.gif" width="720" alt="Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.">
 
-<a href="https://github.com/kensaurus/lazycow-studio/releases/latest"><img src="https://img.shields.io/badge/Download_Lazycow-4d6b45?style=for-the-badge" width="300" alt="Download Lazycow"></a>
+<a href="https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip"><img src="https://img.shields.io/badge/Download_Lazycow-4d6b45?style=for-the-badge" width="300" alt="Download Lazycow"></a>
 
 Windows 10 or 11, Mac with Apple silicon, or Linux. No coding: download, unzip, double-click.
 
@@ -33,9 +33,21 @@ Made for small hotels, guesthouses, cafés, shops and creators · [日本語](RE
 
 ## Three steps
 
-### 1. Check your computer (10 seconds)
+### 1. Download and double-click
 
-Paste one line. It says READY, SLOW or BLOCKED, and why. It installs nothing.
+1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) and unzip it somewhere you will keep it.
+2. Double-click **Start Lazycow**.
+   - Windows says "Windows protected your PC"? Choose **More info**, then **Run anyway**. The file is new, not bad. [Read every line of it](scripts/bootstrap/windows.ps1).
+   - Mac, the first time: right-click **Start Lazycow.command**, then **Open**.
+   - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
+3. Press Enter at each question, and leave it. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then opens in your browser.
+
+If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).
+
+<details>
+<summary>Not sure your computer can run it? A 10-second check that installs nothing</summary>
+
+It says READY, SLOW or BLOCKED, and why. The setup runs the same check first, so you can skip this.
 
 Windows (PowerShell):
 
@@ -49,31 +61,21 @@ Mac or Linux (Terminal):
 curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.sh | sh
 ```
 
-You can skip this. The setup runs the same check first.
+</details>
 
-### 2. Download and double-click
+### 2. Add your videos
 
-1. Copy the videos from your phone to a folder on your computer.
-2. Download **Lazycow-Studio-&lt;version&gt;.zip** from the [latest release](https://github.com/kensaurus/lazycow-studio/releases/latest). Unzip it somewhere you will keep it.
-3. Double-click **Start Lazycow**.
-   - Mac, the first time: right-click **Start Lazycow.command**, then **Open**.
-   - Windows says "Windows protected your PC"? Choose **More info**, then **Run anyway**. The file is new, not bad. [Read every line of it](scripts/bootstrap/windows.ps1).
-   - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
-4. The setup asks where your videos are, then downloads what it needs (about 1.3 GB, 10 to 30 minutes).
+Drop them on the page, or choose a folder. Pick the story closest to your place: a cafe, an inn, a campsite, a shop. Your first reel starts by itself.
 
-If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).
+No videos at hand? Press **Try it with a sample cafe**: it makes a reel from ten ready clips.
 
-### 3. Approve your first reel
+### 3. Watch it, then press Approve
 
-1. Press **Make reels** and pick a theme.
-2. Watch the reel. Trim it, swap a clip or change the words if you like.
-3. Press **Approve**. Connect your accounts once, and it books the posts.
+Trim it, swap a clip or change the words if you like. Then send it to your phone and post it yourself, or connect an account and Lazycow posts it for you. YouTube and Facebook need a one-time setup (about 10 minutes for YouTube).
 
 ![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](docs/img/approve.gif)
 
 *Our own studio, making reels for Tsumagoi Work&Camp in Gunma (everyone on camera agreed). [Watch the 40-second demo](docs/media/lazycow-demo.mp4).*
-
-No videos at hand? Press **Try it with a sample cafe** on Today: it makes a reel from ten ready clips.
 
 Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then the [user guide](docs/user-guide.md), page by page, and the [filming guide](docs/filming-guide.md).
 
@@ -108,7 +110,7 @@ claude mcp add lazycow -- npx -y lazycow mcp
 | Read | For |
 |:--|:--|
 | [MCP](docs/mcp.md) | every tool an AI agent can use |
-| [HTTP API](docs/openapi.yaml) | every route (OpenAPI 3.1) |
+| [HTTP API](docs/api.md) | start here; then [every route](docs/openapi.yaml) (OpenAPI 3.1) |
 | [Self-hosting](docs/self-host.md) | Docker, or a server you own |
 | [Reference](docs/reference.md) | run it from the code, every feature, accounts, several YouTube channels |
 | [Architecture](docs/architecture.md) | how it works, which AI models run where, how to run it fully local |

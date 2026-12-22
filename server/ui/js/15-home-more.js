@@ -51,7 +51,7 @@ function homeFoundHtml() {
    (takeFiles), and the upload bars show on Make › Footage › Add, where uploadFiles goes. Files already in the project's folder
    come first (BL-144). */
 function homeOneHtml() {
-  return `${homeFoundHtml()}<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("hm.one.title"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeTrySampleHtml()}${homeStoriesHtml()}`;
+  return `${homeFoundHtml()}<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("hm.one.title"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeTrySampleHtml()}<p class="hm-app"><a href="#/product">${ico("phone", "sm")} ${esc(tr("pv_a.have"))} ›</a></p>${homeStoriesHtml()}`;
 }
 /* No videos at hand: the sample cafe (server/sample.mjs), a project of its own with ten clips in it. In it, Today says what
    it is and offers the way back. */
@@ -71,7 +71,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (!e.target.closest?.("#hmTry") || sampleBusy) return;
-  sampleBusy = true; lsSet("lc.tryfrom", wsView?.running || "main"); renderHome(true);
+  sampleBusy = true; lsSet("lc.tryfrom", wsView?.running || "main"); lsSet("lc.tryat", String(Date.now())); renderHome(true);
   try { wsView = await post("/api/workspaces/sample", { lang }); await switchProject(wsView.made, wsView.name); }
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
   finally { sampleBusy = false; renderHome(true); }
@@ -90,7 +90,7 @@ function homeFirstHtml() {
 function homeNeedsHtml() {
   const wn = WN.live(WN.expand(WN.items())), shown = wn.slice(0, 4);
   return `<section class="hm-box" id="hmNeeds"><h3>${ico("alert", "sm")}<span>${esc(tr("hm.needs"))}</span>${wn.length ? `<b class="td-n">${wn.length}</b>` : ""}${wn.length > shown.length ? `<button type="button" class="hm-link hm-all" data-hmall="1" data-kind="open">${esc(tr("wn.all", { n: wn.length }))} ›</button>` : ""}</h3>
-    ${wn.length ? `<ul class="hm-list hm-needs">${shown.map((x) => `<li class="${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span title="${esc(x.detail || x.text)}"><b>${esc(x.text)}</b>${x.detail ? `<span class="meta hm-why">${esc(x.detail)}</span>` : ""}</span>${WN.fixHtml(x.fix)}</li>`).join("")}</ul>` : `<p class="meta">${ico("check", "sm")} ${esc(tr("hm.noneeds"))}</p>`}</section>`;
+    ${wn.length ? `<ul class="hm-list hm-needs">${shown.map((x) => `<li class="${x.lv}"><i class="wn-dot" aria-hidden="true"></i><span title="${esc(x.detail ? `${x.text}. ${x.detail}` : x.text)}"><b>${esc(x.text)}</b></span>${WN.fixHtml(x.fix)}</li>`).join("")}</ul>` : `<p class="meta">${ico("check", "sm")} ${esc(tr("hm.noneeds"))}</p>`}</section>`;
 }
 /* Only that box, when the list changes under it (the rest of Today stays as it is). */
 function homeNeedsPaint() {
@@ -103,36 +103,36 @@ let homeNeedsLate = false;
 document.addEventListener("focusout", (e) => { if (homeNeedsLate && e.target.closest?.("#hmNeeds")) setTimeout(homeNeedsPaint, 0); });
 function renderHomePage() {
   const L = lang === "ja" ? "ja-JP" : "en-GB";
-  const head = `<div class="pagehead">${crumbs([tr("nav.today")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span><span class="grow"></span>
-    ${uiLevel === "simple" ? `<a class="btn ghost" href="#/more" data-kind="open">${ico("grid", "sm")}${esc(tr("nav.more"))}</a>` : ""}</div>${homeInSampleHtml()}`;
+  const head = `<div class="pagehead">${crumbs([tr("nav.today")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span></div>${homeInSampleHtml()}`;
   if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.today")); return; }
   if (!homeAsked) {
     homeAsked = true;
     if (!Object.keys(connections || {}).length) api("/api/connections").then((c) => { connections = c || {}; if (page === "home" && atHome()) renderHome(true); }).catch(() => {});
   }
   loadToday(); loadFootHealth(); if (!board.at) loadJobs();
+  // On the way to the first reel: that one card, and nothing about filming more or an empty posting list (37-first-reel.js).
+  const fj = fjState();
+  if (fj && fj.at !== "ok") { $("#home").innerHTML = head + fjHtml(fj); return; }
   const steps = homeSteps(), isNew = steps.slice(0, -1).some((s) => !s.ok);  // all but the last (booking / YouTube) done = returning
   // No footage yet: the one box (BL-131); the header chip counts the steps.
   if (!steps.find((s) => s.id === "footage")?.ok) { $("#home").innerHTML = head + homeOneHtml(); return; }
   // Goes out: what is left of today with where it stands (a failed one too), then the next ones booked, five lines in all.
   const today = wallOf(Date.now()).slice(0, 10), outs = laneData([today]).items.filter((x) => x.state !== "out"), more = upcomingPosts(9).filter((p) => dayOf(p.at) !== today).slice(0, Math.max(0, 5 - outs.length));
-  const outRow = (x) => `<li><a href="#/posting" class="hm-out s-${x.state}" data-tdpost="${x.id}" data-slug="${esc(x.slug)}" data-net="${esc(x.row)}"><b class="hm-when">${esc(`${tr("hm.today")} ${x.hm}`)}</b>${netLogo(chOf(x.row), "sm")}<span class="hm-net">${esc(NET_NAME[x.row] || x.row)}</span><span class="hm-reel" lang="ja">${esc(reelName(x.slug))}</span><span class="td-st"><i class="k s-${x.state}" aria-hidden="true"></i>${esc(lnStateName(x.state))}</span></a></li>`;
-  const postRow = (p) => `<li><a href="#/posting"><b class="hm-when">${esc(whenText(p.at))}</b>${netLogo(chOf(p.network), "sm")}<span class="hm-net">${esc(NET_NAME[p.network] || p.network)}</span><span class="hm-reel" lang="ja">${esc(reelName(p.slug))}</span></a></li>`;
+  const hmPic = (slug) => { const r = overview.reels.find((y) => y.slug === slug); return `<span class="hm-pic" aria-hidden="true">${r?.hook ? `<img src="${thumb(r.hook, 80)}&v=${r.updated || 0}" alt="" loading="lazy">` : ico("film", "sm")}</span>`; };
+  const outRow = (x) => `<li><a href="#/posting" class="hm-out s-${x.state}" data-tdpost="${x.id}" data-slug="${esc(x.slug)}" data-net="${esc(x.row)}">${hmPic(x.slug)}${netLogo(chOf(x.row), "sm")}<b class="hm-when">${esc(x.hm)}</b><span class="hm-reel" lang="ja">${esc(reelName(x.slug))}</span><span class="td-st" title="${esc(`${NET_NAME[x.row] || x.row}: ${lnStateName(x.state)}`)}">${ico(x.state === "bad" ? "alert" : x.state === "studio" ? "clock" : x.state === "hand" ? "user" : "check", "sm")}${x.state === "bad" ? esc(lnStateName(x.state)) : `<span class="sr">${esc(lnStateName(x.state))}</span>`}</span></a></li>`;
+  const postRow = (p) => `<li><a href="#/posting">${hmPic(p.slug)}${netLogo(chOf(p.network), "sm")}<b class="hm-when">${esc(whenText(p.at).replace(/ JST$/, ""))}</b><span class="hm-reel" lang="ja">${esc(reelName(p.slug))}</span></a></li>`;
   const nextBox = `<section class="hm-box"><h3>${ico("send", "sm")}<span>${esc(tr("hm.next"))}</span><a class="hm-link" href="#/posting">${esc(tr("nav.posting"))} ›</a></h3>
     ${outs.length || more.length ? `<ol class="hm-list">${outs.slice(0, 5).map(outRow).join("")}${more.map(postRow).join("")}</ol>` : `<p class="meta">${esc(tr("hm.nonext"))}</p>`}</section>`;
   const needBox = homeNeedsHtml();
-  // Last week in one line (the same number as Results: weekViews).
-  const wk = weekViews(), num = (n) => Math.round(n || 0).toLocaleString(L);
-  const week = `<a class="hm-week" href="#/results">${ico("wave", "sm")}<b>${esc(tr("hm.week"))}</b><span>${wk ? `${esc(tr("hm.weekline", { n: num(wk.now) }))} · <span class="td-delta ${wk.tone}">${esc(wk.label)}</span>` : todayPerf ? esc(tr("hm.noweek")) : "…"}</span><span class="grow"></span>${esc(tr("nav.results"))} ›</a>`;
   // Footage is in: the setup steps are the header chip's, not cards here (BL-131), whatever is still to do; with no reel
   // of the project's own yet, the one next step on top.
   const first = steps.some((s) => s.id === "reel") && !overview.reels.some((r) => !r.house);
   // The loop says what the studio does, so it opens the page. On a phone it is three screens tall: what needs you comes first there.
   const phone = matchMedia("(max-width: 700px)").matches;
-  const grid = `<div class="hm-grid"><div class="td-col">${needBox}${nightHtml()}</div><div class="td-col">${nextBox}${week}</div></div>`;
+  const grid = `<div class="hm-grid"><div class="td-col">${needBox}${nightHtml()}</div><div class="td-col">${nextBox}</div></div>`;
   $("#home").innerHTML = isNew
-    ? `${head}${first ? homeFirstHtml() : ""}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`
-    : phone ? `${head}${grid}${lpaStripHtml()}` : `${head}${lpaStripHtml()}${grid}`;
+    ? `${head}${first ? fjHtml({ at: "pick" }) : `${fjHtml(fj)}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`}`
+    : phone ? `${head}${fjHtml(fj)}${grid}${lpaStripHtml()}` : `${head}${fjHtml(fj)}${lpaStripHtml()}${grid}`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-hmall]")) WN.openAt(""); });
 /* ---------- More tools (#/more, BL-118): the full-mode tools, one step away ----------
@@ -145,25 +145,23 @@ const uiAgo = (iso) => {
 };
 const uiUsedLine = (id) => { const c = uiUsage[id]; return c?.n ? tr("mt.used", { n: c.n, t: uiAgo(c.last) }) : tr("mt.unused"); };
 function uiSwitchHtml() {
-  return `<div class="uix-switch" role="group" aria-label="${esc(tr("uix.label"))}"><label class="switch"><input type="checkbox" data-uilevel="1" ${uiLevel === "full" ? "checked" : ""}><span>${esc(tr("uix.showall"))}</span></label>
-    <span class="meta">${esc(tr(uiLevel === "full" ? "uix.fullnote" : "uix.simplenote"))}</span></div>`;
+  return `<div class="uix-switch" role="group" aria-label="${esc(tr("uix.label"))}"><label class="switch"><input type="checkbox" data-uilevel="1" ${uiLevel === "full" ? "checked" : ""}><span>${esc(tr("uix.showall"))}</span></label>${why(uiLevel === "full" ? "uix.fullnote" : "uix.simplenote")}</div>`;
 }
 function renderMore() {
   const ids = Object.keys(FEATURES).filter((id) => FEATURES[id].level === "full");
-  const card = (id) => `<li><a class="mt-card" href="${ftHref(id)}">${kTile({ icon: ftIcon(id), hue: { today: 198, make: 28, post: 215, learn: 145, settings: 262 }[FEATURES[id].sec] ?? 198 })}
-    <span class="mt-txt"><b>${esc(ftName(id))}</b><span class="meta mt-help">${esc(tr(FEATURES[id].help))}</span><span class="meta mt-use">${esc(uiUsedLine(id))}</span></span></a></li>`;
+  const card = (id) => `<li><a class="mt-card" href="${ftHref(id)}" title="${esc(`${tr(FEATURES[id].help)} (${uiUsedLine(id)})`)}">${kTile({ icon: ftIcon(id), hue: { today: 198, make: 28, post: 215, learn: 145, settings: 262 }[FEATURES[id].sec] ?? 198 })}
+    <span class="mt-txt"><b>${esc(ftName(id))}</b>${uiUsage[id]?.n ? `<span class="meta mt-use" aria-hidden="true">${uiUsage[id].n}×</span>` : ""}</span></a></li>`;
   // BL-139: one short group per section (its name said once, not on every card), so the page fits two phone screens.
   const SECS = ["today", "make", "post", "learn", "settings"];
   const groups = SECS.map((s) => [s, ids.filter((id) => FEATURES[id].sec === s)]).concat([["", ids.filter((id) => !SECS.includes(FEATURES[id].sec))]]).filter(([, l]) => l.length);
-  $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.more")])}<span class="meta">${esc(tr("mt.lead"))}</span></div>
+  $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.more")])}${whyText(`${tr("mt.lead")} ${tr("mt.private")}`)}</div>
     ${uiSwitchHtml()}
-    ${groups.map(([s, l]) => `<section class="mt-sec">${s ? `<h3 class="mt-h">${esc(tr("nav." + s))}<span class="count">${l.length}</span></h3>` : ""}<ul class="mt-grid">${l.map(card).join("")}</ul></section>`).join("")}
-    <p class="meta mt-private">${ico("shield", "sm")} ${esc(tr("mt.private"))}</p>`;
+    ${groups.map(([s, l]) => `<section class="mt-sec">${s ? `<h3 class="mt-h">${esc(tr("nav." + s))}<span class="count">${l.length}</span></h3>` : ""}<ul class="mt-grid">${l.map(card).join("")}</ul></section>`).join("")}`;
 }
 /* A full-mode tool opened by its address in simple mode: it works as always, with one slim line saying so. */
 function ftNote() {
   const id = ftNow();
-  if (ftShown(id)) return;
+  if (ftShown(id) || id === "product") return;  // App videos: people arrive by a link made for it
   const html = `<p class="uix-note" role="note">${ico("grid", "sm")}<span>${esc(tr("uix.note"))}</span><button type="button" class="linkbtn" data-uilevelset="full">${esc(tr("uix.showall"))}</button><a href="#/more">${esc(tr("nav.more"))} ›</a></p>`;
   const head = $("#home .pagehead");
   if (head) head.insertAdjacentHTML("afterend", html); else $("#home").insertAdjacentHTML("afterbegin", html);

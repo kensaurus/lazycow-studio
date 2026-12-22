@@ -166,6 +166,16 @@ def _vault_get(name: str) -> bytes:
     return base64.b64decode(r.stdout.strip())
 
 
+def _vault_drop(name: str) -> None:
+    """Take a secret out of the system's key store. Nothing to do on Windows, where the sealed file is all there is."""
+    import subprocess
+
+    if sys.platform == "darwin" and _have("security"):
+        subprocess.run(["security", "delete-generic-password", "-a", name, "-s", f"{VAULT}:{name}"], capture_output=True)
+    elif sys.platform.startswith("linux") and _have("secret-tool"):
+        subprocess.run(["secret-tool", "clear", "service", VAULT, "key", name], capture_output=True)
+
+
 def _write_secret(path: Path, data: bytes) -> None:
     """Owner-only on macOS and Linux (0700 folder, 0600 file); Windows keeps its own ACLs."""
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -210,7 +210,6 @@
   .ah-card p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--mute); }
   .ah-acts { display: flex; flex-wrap: wrap; gap: 6px; } .ah-acts > * { min-height: 36px; }
   .ah-card.live .ah-ico::after { content: ""; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--meadow); border: 2px solid var(--panel); animation: led 1.2s ease-in-out infinite; }
-  .ah-foot { margin: 8px 0 0; display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mute); }
   .sn-ico { position: relative; width: 30px; height: 30px; display: grid; place-items: center; flex: none; background: var(--kc); color: #000; }
   .k-inbox .sn-ico, .sn-ico.k-inbox { color: var(--t-fg); }
   .ah-ico { width: 44px; height: 44px; } .ah-ico svg.i { width: 22px; height: 22px; }
@@ -287,7 +286,6 @@
   @keyframes snIn { from { opacity: 0; transform: translateY(6px) scale(.97); } }
   @keyframes snGot { 50% { transform: scale(1.05); } }
   @keyframes wiresIn { from { opacity: 0; } }
-  .sm-hint { margin: 6px 0 0; display: flex; gap: 6px; align-items: center; }
   .sn-detail { margin: 12px 0 0; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--kc); }
   .sn-detail.k-inbox { border-top-color: var(--ink); }
   .sn-detail.in { animation: snIn .18s var(--ease-standard, ease-out) both; }
@@ -368,7 +366,7 @@
   @media (prefers-reduced-motion: reduce) { .amc-prog svg { animation: none; } }
   @media (max-width: 760px) { .amc-grid { grid-template-columns: 1fr; } .amc-row { grid-template-columns: 1fr; } }
   /* Results › posts in, views out. Bands in each network's colour, light; a lifted band full strength. */
-  .rflow { margin: 6px 0 14px; } .rflow .rf-title { margin: 0; font: 700 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; } .rf-hint { margin: 2px 0 6px; max-width: 70ch; }
+  .rflow { margin: 6px 0 14px; } .rflow .rf-title { margin: 0; font: 700 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
   .rflow-svg { display: block; width: 100%; max-width: 1200px; height: auto; overflow: visible; font: 13px var(--ui); }
   .rf-h { font: 700 11px var(--mono); letter-spacing: .05em; text-transform: uppercase; fill: var(--mute); }
   .rf-net { cursor: pointer; outline: none; transition: opacity .16s var(--ease-standard, ease-out); }
@@ -515,7 +513,7 @@
   @media (max-width: 640px) { .moset { grid-template-columns: 1fr; } }
   /* Lanes (batch A): one row per network, one column per day, one svg (laneSvg / drawLanes). Solid = booked on the site,
      hatched = the studio sends it, amber outline = a reminder, red = failed or missing, green = out, dashed = an empty slot. */
-  .lanes { position: relative; display: grid; grid-template-columns: var(--lw, 150px) minmax(0, 1fr); border: 1px solid var(--ink); background: var(--panel); }
+  .lanes { --lw: 150px; position: relative; display: grid; grid-template-columns: var(--lw) minmax(0, 1fr); border: 1px solid var(--ink); background: var(--panel); }
   .lanes.cells { --lw: 112px; }
   @media (max-width: 1366px) { .lanes.chips { --lw: 124px; } }
   .ln-corner { grid-column: 1; grid-row: 1; display: flex; align-items: flex-end; padding: 4px 10px; background: var(--ink); color: var(--t-dim, #c9c9c0); font: 700 11px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
@@ -609,7 +607,6 @@
   .td-night li:first-child a { border-top: 0; } .td-night a:hover { background: var(--panel2); }
   .td-night b { flex: none; min-width: 26px; font: 700 16px/1 var(--mono); }
   .td-night li.bad a { background: #fff1f2; } .td-night li.bad b { color: var(--bad); }
-  .td-delta { padding: 0 12px; font: 600 13px/1.3 var(--mono); color: var(--mute); } .td-delta.up { color: var(--moss2); } .td-delta.down { color: var(--bad); }
   .spark .sp-l, .spark .sp-d { vector-effect: non-scaling-stroke; } .spark .sp-l { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; } .spark .sp-a { fill: color-mix(in srgb, var(--pop) 45%, transparent); } .spark .sp-d { fill: var(--ink); }
   /* Phones (batch A overflow check at 390): a reel group's header wraps instead of running off the page, and a calendar
      day keeps its thumbnails but drops the time-and-headline line that did not fit its column. */
@@ -755,7 +752,6 @@
   .geo-svg .pl-scale :is(path, text) { paint-order: stroke; stroke-linejoin: round; } .geo-svg .pl-scale text { stroke: var(--panel); stroke-width: 3.5px; font-weight: 700; }
   .geo-nm { margin-left: auto; }
   /* YouTube: what each number counts, and a views bar on each card */
-  .ytscope { margin: -4px 0 14px; } .ytscope b { font-variant-numeric: tabular-nums; }
   .ytc-v { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
   .ytc-vbar { display: block; height: 6px; background: var(--panel2); border: 1px solid var(--line); overflow: hidden; }
   .ytc-vbar i { display: block; height: 100%; background: var(--fire); transform-origin: left; transform: scaleX(var(--w, 0)); }
@@ -774,7 +770,6 @@
   .k-local { --kc: var(--meadow); } .k-cloud { --kc: var(--sky); } .k-off { --kc: var(--edge); } .k-studio { --kc: var(--larch); }
   .wfmono { font: 12px/1.4 var(--mono); color: var(--mute); overflow-wrap: anywhere; }
   .wf-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 14px 28px; align-items: start; margin: 4px 0 14px; }
-  .wf-lead { margin: 0 0 12px; max-width: 72ch; }
   .wfg .sn-st { white-space: normal; align-items: baseline; line-height: 1.35; } .wfg .sn-st i.dot { transform: translateY(-1px); }
   .wf-stats { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; background: var(--panel); border: 1px solid var(--line); }
   .wf-stat { display: grid; align-content: start; gap: 2px; padding: 8px 16px; border-left: 1px solid var(--line); min-width: 0; }

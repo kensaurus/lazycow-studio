@@ -35,6 +35,23 @@ test("hook, line and end card sit in the safe zone for every reel, canvas, style
   }
 });
 
+test("a headline in Latin letters is set in rows, large, inside the safe zone, and never top to bottom", () => {
+  // 22 Dec 2026: the sample cafe opened on a tiny line of turned letters, "Coffee,madeslowly.".
+  for (const rows of [["Coffee,", "made slowly."], ["Coffee, made slowly."], ["WOMEN MAKE WAVES"], ["Une journée ici."], ["1"]]) {
+    for (const [w, h] of canvases) {
+      for (const style of STYLES) {
+        const L = storyLayout(w, h, rows, style), at = `${rows.join("/")} ${w}x${h} ${style}`;
+        assert.equal(L.vertical, false, at);
+        for (const name of ["hook", "hookEn", "line"]) assert.ok(inside(L[name], L.safe), `${at} ${name} ${JSON.stringify(L[name])}`);
+      }
+    }
+  }
+  assert.ok(storyLayout(1080, 1920, ["Coffee,", "made slowly."], "split").hook.font >= 92);
+  assert.equal(storyLayout(1080, 1920, ["コーヒーは、", "ゆっくり淹れる。"], "split").vertical, true, "Japanese keeps its columns");
+  assert.equal(storyLayout(1080, 1920, ["Wi-Fiも、", "ある。"], "column").vertical, true, "and so does a mix");
+  assert.match(readFileSync(new URL("../src/Story.tsx", import.meta.url), "utf8"), /whiteSpace: "pre"/, "a space keeps its width");
+});
+
 test("styles really move the words", () => {
   const spots = new Set(STYLES.map((s) => { const L = storyLayout(1080, 1920, ["不便だからこそ、", "景色がいい。"], s); return `${L.hook.x},${L.hook.y},${L.line.y}`; }));
   assert.equal(spots.size, STYLES.length);

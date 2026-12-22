@@ -39,6 +39,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from studio.config import DATA
+from studio.onerow import one_row
 
 STORE = DATA / "comments.json"
 ANSWERS = DATA / "answers.json"
@@ -157,7 +158,7 @@ def _line(row_ja: str, rows: list[dict]) -> tuple[str, str] | None:
 
     for r in rows:
         if _key(r["ja"]) == _key(row_ja) and r.get("status") == "approved":
-            return r["ja"].replace("\n", ""), (r.get("en") or "").strip()
+            return one_row(r["ja"]), (r.get("en") or "").strip()
     return None
 
 

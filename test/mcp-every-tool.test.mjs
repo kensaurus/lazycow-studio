@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 68 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 69 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -95,6 +95,10 @@ function fakeStudio() {
     "POST /api/publish": (q, b) => ({ ...job(`post-${b.slug}-${b.network}`), kind: "post" }),
     "POST /api/helper/schedule": (q, b) => ({ ...job(`helper-${b.slug}-${b.network}`, "queued"), kind: "helper" }),
     "GET /api/workspaces": () => ({ running, list: [{ id: "main", name: "Main", main: true }, { id: "trip", name: "Trip" }] }),
+    "POST /api/workspaces/pack": () => ({ file: "C:/home/exports/trip-20261222-ab12.lazycow.zip", name: "trip-20261222-ab12.lazycow.zip", bytes: 2000000, apps: 1, reels: 3 }),
+    "POST /api/workspaces/unpack": () => ({ made: "trip-2", name: "Trip 2", reels: 3, apps: [{ name: "demo", app: "Demo" }] }),
+    "POST /api/workspaces/merge": () => ({ from: "Trip", to: "Main", apps: [], reels: 3, explainers: 0, words: 2, same: 0, backup: { name: "b.zip" } }),
+    "POST /api/workspaces/move-app": () => ({ to: "Demo", id: "demo", from: "Trip", apps: [{ name: "demo", app: "Demo" }], copied: false, stayed: 0 }),
     "POST /api/workspaces/switch": (q, b) => { running = b.id; return { ok: true }; },
     "GET /api/log": () => ({ jobs: [{ slug: "fire-1107", status: "ok" }, { slug: "x", status: "error" }], spend: { total: 1.2, today: 0, rows: [] }, reels: [reel], youtube: { used: 1600 } }),
     "POST /api/research/ideas": () => ({ summary: "Ideas.", angles: [], sources: ["https://a.example/"] }),
@@ -149,8 +153,15 @@ function fakeStudio() {
     "GET /api/comments": () => ({ counts: { open: 1, questions: 1 }, networks: { youtube: { ok: true, count: 1 } }, items: [{ id: "youtube:1", network: "youtube", author: "A", text: "Is there Wi-Fi?", kind: "question", topics: ["work"], state: "open", draft: { text: "Fibre, 100 Mbps." } }] }),
     "POST /api/comments/check": () => ({ counts: { open: 1, questions: 1 }, networks: { youtube: { ok: true, count: 1 } }, items: [{ id: "youtube:1", network: "youtube", author: "A", text: "Is there Wi-Fi?", kind: "question", topics: ["work"], state: "open", draft: { text: "Fibre, 100 Mbps." } }] }),
     "POST /api/product/kits": (q, b) => ({ name: b.name || "demo-1-0", app: { name: "Demo" }, release: { version: "1.0" }, screens: [{ id: "home" }], recordings: [], warnings: [] }),
+    "POST /api/product/version/delete": () => ({ name: "demo-1-0", versions: [] }),
+    "POST /api/product/voice": () => ({ line: "Hello", recorded: true, id: "abc" }),
+    "POST /api/workspaces/backup": () => ({ name: "trip.zip" }),
+    "POST /api/product/mushi": () => ({ sent: { id: "v1", preset: "social-9x16", at: "2026-12-22T10:00:00" }, view: "https://mushi.example/videos", project: "Demo" }),
     "POST /api/product/render": (q, b) => ({ id: `pv-${b.name}--${b.preset}`, job: { ...job(`pv-${b.name}--${b.preset}`, "queued"), kind: "product" }, plan: { seconds: 20, scenes: 3, warnings: [] } }),
     "GET /api/themes/presets": () => ({ presets: [{ id: "sound", kind: { en: "Genre: just the sound" }, about: { en: "No music." }, theme: { hook: { en: "Just the sound." } }, make: { music: "off" } }] }),
+    "POST /api/sources/add": (q, b) => ({ path: b.path, mode: b.mode }),
+    "GET /api/themes/stories": () => ({ stories: [{ id: "cafe", theme: { title: { en: "Coffee", ja: "コーヒー" }, hook: { en: "Every cup by hand", ja: "一杯ずつ手で" }, lines: [{ en: "Come by", ja: "お立ち寄りください" }], shots: ["a cup"], shotsJa: ["カップ"] } }] }),
+    "POST /api/themes": (q, b) => ({ key: b.key, theme: b.theme }),
     "POST /api/themes/presets/apply": (q, b) => ({ key: b.key || b.id, theme: { title: "Just the sound" }, genre: { preset: b.id, music: "off" } }),
     "POST /api/stills/make": (q, b) => ({ slug: "stills", kind: "stills", status: "running", pct: 0, label: `${b.n} ${b.format || "carousel"}` }),
     "GET /api/perf/suggest": () => ({ ready: false, measured: 3, needed: 15, note: "Exploring.", suggestions: [{ mode: "explore", look: "punch", recipe: "r", style: "s", length: "short", hour: 19 }] }),
@@ -206,6 +217,8 @@ const CASES = {
   make_reel: [{ theme: "fire", slug: "fire-1114" }, "POST /api/assemble"],
   remix_reel: [{ slug: "fire-1107" }, "POST /api/remix"],
   make_product_video: [{ kitUrl: "https://kits.example/demo/manifest.json", preset: "social-9x16", name: "demo-1-0" }, "POST /api/product/render"],
+  app_video_extras: [{ name: "demo-1-0", delete_version: "social-9x16~20261222120000" }, "POST /api/product/version/delete"],
+  send_video_to_mushi: [{ name: "demo-1-0", preset: "social-9x16" }, "POST /api/product/mushi"],
   job_status: [{ slug: "fire-1107" }, "GET /api/job"],
   cancel_job: [{ slug: "fire-1107" }, "POST /api/job/cancel"],
   list_posts: [{ network: "bluesky" }, "GET /api/posts"],
@@ -217,6 +230,10 @@ const CASES = {
   publish_reel: [{ slug: "fire-1107", network: "bluesky" }, "POST /api/publish"],
   schedule_reel: [{ slug: "fire-1107", network: "tiktok", at: "2026-11-20T19:00+09:00" }, "POST /api/helper/schedule"],
   list_projects: [{}, "GET /api/workspaces"],
+  export_project: [{ id: "trip" }, "POST /api/workspaces/pack"],
+  import_project: [{ file: "C:/a.lazycow.zip" }, "POST /api/workspaces/unpack"],
+  merge_projects: [{ from: "trip", to: "main" }, "POST /api/workspaces/merge"],
+  move_app: [{ from: "trip", app: "demo", name: "Demo" }, "POST /api/workspaces/move-app"],
   switch_project: [{ id: "trip" }, "POST /api/workspaces/switch"],
   read_log: [{ section: "jobs", failed_only: true }, "GET /api/log"],
   research_ideas: [{ topic: "autumn" }, "POST /api/research/ideas"],
@@ -263,13 +280,14 @@ const CASES = {
   perf_insights: [{}, "GET /api/perf/insights"],
   perf_suggest: [{ n: 1, seed: 1 }, "GET /api/perf/suggest"],
   make_photo_posts: [{ storyFormat: "poll", subject: "views" }, "POST /api/stills/make"],
+  add_footage_folder: [{ path: "C:\\Videos\\Shop" }, "POST /api/sources/add"],
   add_theme_preset: [{ preset: "sound" }, "POST /api/themes/presets/apply"],
   back_up: [{ now: true }, "POST /api/backup"],
 };
 
 /** The short list an agent sees unless LAZYCOW_MCP_TOOLS=all. */
 const SHORT = ["studio_status", "list_reels", "reel_details", "make_reels", "job_status", "list_posts", "plan_post", "publish_reel", "list_accounts",
-  "perf_summary", "perf_suggest", "check_words", "find_tools", "use_read_tool", "use_write_tool"];
+  "perf_summary", "perf_suggest", "check_words", "list_themes", "find_tools", "use_read_tool", "use_write_tool"];
 
 test("by default an agent sees a short list, and every other tool runs through find_tools and the two runners", { timeout: 120_000 }, async () => {
   const { server, port, calls } = await fakeStudio();

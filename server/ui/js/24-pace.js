@@ -17,7 +17,7 @@ Object.assign(I18N.en, {
   "pace_d.skippedtip": "Every clip these themes need is already in 3 reels that were approved, booked or posted in the last 90 days: {list}. Film more for them.",
   "pace_r.few": "{n} of {m} posts",
   "pace_r.fewtip": "Not enough posts yet ({n} of {m}). A multiple is shown once {m} measured posts have this choice and {m} do not.",
-  "pace_r.notyet": "Not enough posts yet ({n} of {m}).",
+  
   "res.notyet": "No finding yet. A choice is listed here once 10 measured posts have it and 10 do not.",
   "pace_l.reel": "Latest change ({d}), {reel}: {why}",
   "pace_l.hour": "Latest change ({d}): {reel} is booked on {net} at {h} instead of {u}, to see whether another hour does better.",
@@ -38,7 +38,7 @@ Object.assign(I18N.ja, {
   "pace_d.skippedtip": "これらのテーマに使えるクリップは、どれも直近90日に承認・予約・投稿されたリール3本に使われています：{list}。追加で撮影してください。",
   "pace_r.few": "投稿 {n}/{m}件",
   "pace_r.fewtip": "まだ投稿が足りません（{n}/{m}件）。この選択を使った投稿と使わなかった投稿が、計測済みでそれぞれ{m}件そろうと倍率を出します。",
-  "pace_r.notyet": "まだ投稿が足りません（{n}/{m}件）。",
+  
   "res.notyet": "まだ言えることはありません。ある選択を使った投稿と使わなかった投稿が、計測済みでそれぞれ10件そろうと、ここに載ります。",
   "pace_l.reel": "最近の変更（{d}）{reel}：{why}",
   "pace_l.hour": "最近の変更（{d}）：{reel}を{net}で、いつもの{u}ではなく{h}に予約しました。別の時間のほうが伸びるか確かめます。",
@@ -56,7 +56,7 @@ function paceNeed(r) { return Number(r?.need) > 0 ? Number(r.need) : 10; }
 function paceEnough(r) { return r && typeof r.enough === "boolean" ? r.enough : Number(r?.posts) >= paceNeed(r); }
 /* Home's one sentence about the newest change the loop applied and why (GET /api/loop lesson, server/lessons.mjs), or
    nothing when there is none. A reel says why in the words it was made with (made.steer why / whyJa). */
-function paceLessonHtml(l) {
+function paceLessonText(l) {
   if (!l || !l.at) return "";
   const d = postDayLabel(dayOf(l.at)), reel = l.slug ? reelName(l.slug) : "";
   const hm = (iso) => (iso ? wallOf(new Date(iso).getTime()).slice(11, 16) : "");
@@ -69,7 +69,7 @@ function paceLessonHtml(l) {
   } else if (l.kind === "retired" && l.ja) {
     text = tr("pace_l.retired", { d, ja: String(l.ja).replace(/\n/g, " ") });
   }
-  return text ? `<span class="pace-lesson">${esc(text)}</span>` : "";
+  return text;
 }
 /* Review: one line when a reel was made with AI (GET /api/reel ai notes, py/studio/ai.py), saying whether YouTube's
    altered-content box will be ticked (aiLabel: the rule youtube.synthetic uploads by). The AI review is no content.

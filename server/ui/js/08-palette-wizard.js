@@ -363,12 +363,8 @@ async function wizardAct(e) {
 }
 document.addEventListener("click", (e) => { if (wz) wizardAct(e); });
 document.addEventListener("keydown", (e) => { if (wz && e.key === "Escape") { e.preventDefault(); closeWizard(); } });
-let wizardTried = false;
-/* The wizard opens by itself only on a clear page: never on top of the Projects panel, the palette, a post drawer or
-   any other open dialog the person already chose (it tries again on the next visit). */
-function otherDialogOpen() {
-  return !!(wsPanel || pal || drawer || planner) || [...document.querySelectorAll("[role=dialog], [aria-modal=true]")].some((d) => !d.closest("#wz") && d.getClientRects().length > 0);
-}
+/* The wizard opens only when asked (the Setup chip, 22 Dec 2026): ten steps in a pop-up were the first thing a new user
+   saw, over a Today page that asked for one. */
 /* Whether this studio is set up also depends on its accounts and its posts, and those arrive after the reels: judged on
    the reels alone, a finished studio showed "2/4" and opened the setup wizard over the page in every new browser and
    phone (15 Dec 2026). Asked once; a failed answer leaves the chip and the wizard away. */
@@ -388,7 +384,6 @@ function paintStartChip() {
   const s = essentialSteps(), done = s.filter((x) => x.ok).length;  // the same count as Home's setup cards
   b.hidden = done === s.length;
   setupSeen();
-  if (!wizardTried) { wizardTried = true; let seen = "1"; try { seen = localStorage.getItem("lc.wz.seen"); } catch { /* private window */ } if (!seen && done < 4) setTimeout(() => { if (!wz && !otherDialogOpen()) openWizard(); }, 600); }
   b.querySelector(".n").textContent = `${done}/${s.length}`;
   b.style.setProperty("--p", `${Math.round((100 * done) / s.length)}%`);
 }
@@ -617,7 +612,7 @@ function dropOverlay(on, n = 0) {
   if (z) { const t = z.querySelector(".ah-dropmsg b"); if (t) t.textContent = n ? tr(n === 1 ? "ah.dropn1" : "ah.dropn", { n }) : tr("dz.title"); }
   let o = document.getElementById("dropzone");
   if (!on || z) { o?.classList.remove("on"); return; }
-  if (!o) { o = document.createElement("div"); o.id = "dropzone"; o.innerHTML = `<div class="dz-box"><b></b><span>${tr("dz.where")}</span></div>`; document.body.append(o); }
+  if (!o) { o = document.createElement("div"); o.id = "dropzone"; o.innerHTML = `<div class="dz-box"><b></b></div>`; document.body.append(o); }
   o.querySelector("b").textContent = n ? tr(n === 1 ? "ah.dropn1" : "ah.dropn", { n }) : tr("dz.title");
   o.querySelector("span").textContent = tr("dz.where");
   o.classList.add("on");
@@ -903,7 +898,18 @@ document.addEventListener("pointerout", (e) => {
 });
 document.addEventListener("focusin", (e) => { const el = e.target.closest?.("[title], [data-tip]"); if (el && el.matches(":focus-visible")) { clearTimeout(tipShowT); tipShowT = setTimeout(() => tipShow(el), 300); } });
 document.addEventListener("focusout", () => tipHide(true));
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !tipEl.hidden) tipHide(true); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !tipEl.hidden) { whyOpen = null; tipHide(true); } });
+/* An explanation is behind a "?" (why() in 00-core.js): a press or Enter opens it, also on a phone, where nothing hovers.
+   It may stand inside a button or a fold's line, so its press goes no further. A number or a small bar says what it is
+   the same way, unless it stands in something that has its own press. */
+let whyOpen = null;
+addEventListener("click", (e) => {
+  const t = e.target.closest?.(".why, span.cnt, .mtr, .dys i, .nshare > span");
+  const w = t && !t.matches(".why") && t.parentElement?.closest("a, button, summary, label") ? null : t; if (!w) { whyOpen = null; return; }
+  e.preventDefault(); e.stopPropagation();
+  if (whyOpen === w) { whyOpen = null; tipHide(true); } else { whyOpen = w; clearTimeout(tipShowT); tipShow(w); }
+}, true);
+addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".why, span.cnt, .mtr, .nshare > span")) { e.preventDefault(); e.stopPropagation(); e.target.click(); } }, true);
 document.addEventListener("pointerdown", (e) => { tipPress = { x: e.clientX, y: e.clientY }; tipHide(true); });
 addEventListener("hashchange", () => tipHide(true));
 

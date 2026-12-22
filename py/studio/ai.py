@@ -66,6 +66,7 @@ from pathlib import Path
 
 from studio import fallback, schemas
 from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data
+from studio.onerow import one_row
 from studio.providers import async_task, base, fal_queue, normalise, openai_chat, registry, sync_http
 from studio.providers import http as phttp
 from studio.providers.http import AiError, _call  # noqa: F401 - re-exported: tests patch ai._call, every provider call goes through it
@@ -697,7 +698,7 @@ def shots_info(project: dict) -> list[dict]:
 
 def _spoken(project: dict) -> list[dict]:
     """The approved words a voice reads: the hook and the lines, as the reel shows them (end card left out)."""
-    return [{"i": k, "text": b["ja"].replace("\n", ""), "start": float(b["startSec"]), "end": float(b["endSec"])}
+    return [{"i": k, "text": one_row(b["ja"]), "start": float(b["startSec"]), "end": float(b["endSec"])}
             for k, b in enumerate(project.get("beats", [])) if b.get("kind") in ("hook", "line") and b.get("ja")]
 
 
@@ -1698,7 +1699,7 @@ def _review(slug: str, project: dict, mp4: Path, f: Path, req: dict, notes: bool
         raise AiError("Add your OpenRouter key in Settings › General & AI to use the reviewer (or set your own vision model: it reviews still frames).", "no_key", 400)
     small = HOME / "reviews" / f"{slug}_small.mp4"
     small.parent.mkdir(parents=True, exist_ok=True)
-    _ffmpeg(["-i", str(mp4), "-vf", "scale=360:640,fps=15", "-c:v", "libx264", "-preset", "fast", "-crf", "30",
+    _ffmpeg(["-i", str(mp4), "-vf", "scale='if(gt(iw,ih),-2,360)':'if(gt(iw,ih),360,-2)',fps=15", "-c:v", "libx264", "-preset", "fast", "-crf", "30",
              "-c:a", "aac", "-b:a", "64k", "-ac", "1", str(small)])
     b64 = base64.b64encode(small.read_bytes()).decode("ascii")
     small.unlink(missing_ok=True)

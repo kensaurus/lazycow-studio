@@ -45,6 +45,7 @@ SCRIPTS = DATA / "explainers" / "scripts"
 SHEETS = DATA / "explainers" / "sheets"
 PUBLIC = ROOT / "public" / "explainer"
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
+APP = re.compile(r"^app:([a-z0-9][a-z0-9-]{0,39})/([a-z0-9][a-z0-9-]{0,59})$")  # a picture of an app added under App videos: app:<kit>/<screen id>
 LIB = re.compile(r"^lib:(\d+)(?:@(\d+(?:\.\d+)?)\+(\d+(?:\.\d+)?))?$")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 FPS = 30
@@ -52,7 +53,7 @@ SECONDS = (15, 60)  # the whole film: long enough to explain, short enough for S
 SCENE_SEC = (2.0, 10.0)
 PERSON_MAX = 0.05  # the library's person score at or over this, or any face: said as a warning, never a block
 # Picture sizes the composition shows each field at (cover and end fill the screen; a card is 4:3; a pair photo 2.2:1).
-SHAPES = {"full": (1080, 1920), "card": (1440, 1080), "pair": (1440, 648), "half": (800, 1000)}  # half: one side of an inout split
+SHAPES = {"full": (1080, 1920), "card": (1440, 1080), "pair": (1440, 648), "half": (800, 1000), "screen": (900, 1950)}  # half: one side of an inout split
 ICONS = ("tent", "car", "kotatsu", "laptop", "wifi", "shower", "fire", "star", "snowflake", "mountain", "mug", "sun", "moon",
          "toilet", "dumbbell", "parking")
 MASCOT = (True, False, "tl", "tr", "bl", "br")
@@ -66,7 +67,7 @@ SKIN_TIE = 0.25  # exposures this close to the least-seen skin's count as a tie:
 # Every scene kind: its required fields, its list (name, fewest, most) and where its words sit on the page.
 # room = (em per written line, most lines) for the headline at its smallest size (src/Explainer.tsx fitSize: 72 %).
 SCENES: dict[str, dict] = {
-    "cover": {"need": ("src",), "media": {"src": "full"}, "room": (13.3, 3)},
+    "cover": {"need": (), "media": {"src": "full"}, "room": (13.3, 3)},  # no picture: the accent colour fills the screen
     "number": {"need": ("value",), "room": (15.6, 2)},
     "tally": {"need": ("count",), "room": (15.6, 2)},
     "checklist": {"need": ("items",), "list": ("items", 1, 4), "room": (17.3, 2)},
@@ -89,7 +90,8 @@ SCENES: dict[str, dict] = {
     "type": {"need": (), "room": (9.0, 3)},  # kinetic type only: one big phrase, its weight animates in
     "report": {"need": ("src",), "media": {"src": "full"}, "room": (17.3, 2)},  # footage, its capture date, 朝昼夕夜 from the library
     "inout": {"need": ("left", "right"), "room": (17.3, 2)},  # a split: outside | inside, a photo or a drawn icon each side
-    "end": {"need": ("src",), "media": {"src": "full"}, "room": (16.0, 2)},
+    "screen": {"need": ("src",), "media": {"src": "screen"}, "room": (15.6, 2)},  # an app's screen, whole, under the words
+    "end": {"need": (), "media": {"src": "full"}, "room": (16.0, 2)},
 }
 # Networks an explainer goes to: every network that takes a 9:16 file, and Bluesky (it shows vertical video too).
 VERTICAL_TOO = ("bluesky",)
@@ -107,7 +109,10 @@ def text_em(s: str) -> float:
 
 
 def parse_lib(ref) -> dict | None:
-    """'lib:1246' -> {id: 1246}; 'lib:752@2+8' -> {id: 752, start: 2.0, len: 8.0}; anything else -> None."""
+    """'lib:1246' -> {id: 1246}; 'lib:752@2+8' -> {id: 752, start: 2.0, len: 8.0};
+    'app:my-app/home' -> {id: 'app:my-app/home'}; anything else -> None."""
+    if APP.match(str(ref or "").strip()):
+        return {"id": str(ref).strip()}
     m = LIB.match(str(ref or "").strip())
     if not m:
         return None
@@ -123,7 +128,8 @@ def _words(x) -> bool:
 
 def _media_fields(scene: dict) -> list[tuple[str, str, str]]:
     """(label, ref, shape) for every picture a scene asks for."""
-    out = [(k, scene.get(k), shape) for k, shape in (SCENES.get(scene.get("kind"), {}).get("media") or {}).items()]
+    spec = SCENES.get(scene.get("kind"), {})
+    out = [(k, scene.get(k), shape) for k, shape in (spec.get("media") or {}).items() if scene.get(k) or k in spec["need"]]
     if scene.get("kind") in ("pair", "inout"):
         for side in ("left", "right"):
             if isinstance(scene.get(side), dict) and scene[side].get("src"):
@@ -131,11 +137,25 @@ def _media_fields(scene: dict) -> list[tuple[str, str, str]]:
     return out
 
 
+def _app_row(ref: str) -> dict | None:
+    """The picture 'app:<kit>/<screen>' names, as a library row. None when the app or the picture is not there."""
+    from studio import product
+
+    kit, screen = APP.match(ref).groups()
+    try:
+        got = next((s for s in product.load_kit(kit)["screens"] if s["id"] == screen), None)
+    except product.KitError:
+        return None
+    return {"id": ref, "path": str(product.HOME / kit / "files" / got["after"]["file"]), "kind": "photo", "art": bool(got.get("art"))} if got else None
+
+
 def lib_rows(ids) -> dict[int, dict]:
     """The library rows for these ids: path, kind, duration, person score, faces. Read only."""
-    ids = sorted({int(i) for i in ids})
+    apps = {i for i in ids if isinstance(i, str)}
+    found = {i: row for i in apps if (row := _app_row(i))}
+    ids = sorted({int(i) for i in ids if i not in apps})
     if not ids:
-        return {}
+        return found
     from studio.db import connect
 
     out: dict[int, dict] = {}
@@ -145,7 +165,7 @@ def lib_rows(ids) -> dict[int, dict]:
              if have_lib else ", NULL AS person, NULL AS faces, NULL AS tod FROM assets a") + f" WHERE a.id IN ({','.join('?' * len(ids))})")
         for r in con.execute(q, ids):
             out[int(r["id"])] = dict(r)
-    return out
+    return {**out, **found}
 
 
 def _indoor_words() -> list[str]:
@@ -229,8 +249,8 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
     if not isinstance(tags, list) or not all(isinstance(t, str) and t.strip() for t in tags):
         errors.append('tags: a list of words, e.g. ["冬キャンプ", "群馬"]')
     music = script.get("music", "auto")
-    if not (music in ("auto", "off") or (isinstance(music, dict) and isinstance(music.get("id"), str))):
-        errors.append('music: "auto" (a CC0 or public-domain track from the audio library), "off", or {"id": "<file name in the audio library>"}')
+    if not (music in ("auto", "made", "off") or (isinstance(music, dict) and isinstance(music.get("id"), str))):
+        errors.append('music: "auto" (a CC0 or public-domain track from the audio library, or one written for it when there is none), "made" (always written for it), "off", or {"id": "<file name in the audio library>"}')
     elif isinstance(music, dict):
         if music_ids is None:
             from studio.sound import library
@@ -238,6 +258,10 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             music_ids = {t["id"] for t in library() if t["kind"] == "music" and t.get("license") in ("CC0", "PDM")}
         if music["id"] not in music_ids:
             errors.append(f"music: {music['id']} is not a CC0 or public-domain track in the audio library (Make › Audio lists them)")
+    from studio import explainer_sound
+
+    for mine, theirs in zip((errors, warnings), explainer_sound.checks(script)):
+        mine.extend(theirs)
     if isinstance(script.get("yt"), str) and re.search(r"(^|\s)#\S", script["yt"]):
         warnings.append("yt: hashtags go in tags; the studio adds them under the description (here they would show twice)")
     scenes = script.get("scenes")
@@ -267,7 +291,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             if sec > 7:
                 warnings.append(f"{at}: {sec:g} s is long for one idea; viewers swipe on at about 6 s")
         if not (isinstance(s.get("ja"), str) and s["ja"].strip()):
-            errors.append(f"{at}: ja (the Japanese words on screen) is missing")
+            errors.append(f"{at}: ja (the words on screen) is missing")
         if s.get("en") is not None and not isinstance(s.get("en"), str):
             errors.append(f"{at}: en must be text")
         for f in spec["need"]:
@@ -285,7 +309,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
         per, lines = spec["room"]
         _room(f"{at} ja", s.get("ja") or "", per, lines, errors)
         if isinstance(s.get("en"), str) and len(s["en"]) > 110:
-            errors.append(f"{at} en: {len(s['en'])} characters; about 100 fit under the Japanese")
+            errors.append(f"{at} en: {len(s['en'])} characters; about 100 fit under the main line")
         if isinstance(s.get("kicker"), str) and len(s["kicker"]) > 44:
             warnings.append(f"{at} kicker: {len(s['kicker'])} characters; the end is cut off past about 42")
         if isinstance(s.get("source"), str) and text_em(s["source"]) > (60 if kind != "cover" else 54):
@@ -316,7 +340,8 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             at = f"scene {m['scene'] + 1} {m['field']}"
             row = rows.get(m["id"])
             if not row:
-                errors.append(f"{at}: library id {m['id']} is not in the library (Make › Footage › Library shows each clip's id)")
+                errors.append(f"{at}: {m['id']} is not a picture of an app here (Make › App videos)" if isinstance(m["id"], str)
+                              else f"{at}: library id {m['id']} is not in the library (Make › Footage › Library shows each clip's id)")
                 continue
             m["kind"] = row.get("kind")
             if row.get("kind") == "photo" and "start" in m:
@@ -499,7 +524,7 @@ def _check_kind(at: str, kind: str, s: dict, errors: list[str], warnings: list[s
             else:
                 _room(f"{at} {k}", v["ja"], 17.0, 2, errors)
                 if isinstance(v.get("en"), str) and len(v["en"]) > 80:
-                    errors.append(f"{at} {k}.en: {len(v['en'])} characters; about 70 fit under the Japanese")
+                    errors.append(f"{at} {k}.en: {len(v['en'])} characters; about 70 fit under the main line")
     if kind == "type" and isinstance(s.get("en"), str) and len(s["en"]) > 60:
         errors.append(f"{at} en: {len(s['en'])} characters; under the big type keep it under 60")
     if kind == "report":
@@ -723,19 +748,38 @@ def _vf(shape: str) -> str:
     return f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}"
 
 
+def _app_only(src: Path, size: tuple[int, int]) -> tuple[int, int, int, int]:
+    """Where the app's own screen stands in a store picture, in pixels: the whole picture when it cannot be told."""
+    from studio import pictures
+
+    try:
+        s = pictures.read([(src, True)])[0]["screen"]
+    except Exception:  # noqa: BLE001 - a picture that cannot be read closely is shown whole, as before
+        s = None
+    w, h = size
+    return (round(s["x"] * w), round(s["y"] * h), round((s["x"] + s["w"]) * w), round((s["y"] + s["h"]) * h)) if s and s["w"] > 0.3 and s["h"] > 0.2 else (0, 0, w, h)
+
+
 def _cut(row: dict, m: dict, dest_dir: Path) -> str:
     """One picture, cut once (named by what it is, so a second render reuses it). Returns its name in dest_dir."""
     src = Path(row["path"])
     w, h = SHAPES[m["shape"]]
     if row.get("kind") == "photo":
-        name = f"{m['id']}-{m['shape']}.jpg"
+        poster = bool(row.get("art")) and m["shape"] == "screen"  # a store picture: its own frame and headline would say it all twice
+        name = f"{re.sub(r'[^a-z0-9-]+', '-', str(m['id']))}-{m['shape']}{'-app' if poster else ''}.jpg"
         dest = dest_dir / name
-        if not dest.exists():
+        if not dest.exists() or (isinstance(m["id"], str) and dest.stat().st_mtime < src.stat().st_mtime):
             from PIL import ImageOps
 
             from studio.shot import open_photo
 
-            ImageOps.fit(open_photo(src), (w, h)).convert("RGB").save(dest, "JPEG", quality=90)
+            # A screen is shown whole: cutting an app's screen to fit would lose its buttons.
+            photo = open_photo(src).convert("RGB")
+            if poster:
+                photo = photo.crop(_app_only(src, photo.size))
+            # Behind a headline an app picture keeps its foot: a store picture's own headline is at its top.
+            fit = ImageOps.contain(photo, (w, h)) if m["shape"] == "screen" else ImageOps.fit(photo, (w, h), centering=(0.5, 1.0 if isinstance(m["id"], str) else 0.5))
+            fit.save(dest, "JPEG", quality=90)
         return name
     start, length = float(m.get("start", 0)), float(m.get("len") or m["sec"] + 1)
     hold = max(0.0, m["sec"] + 0.5 - length)
@@ -765,18 +809,9 @@ def _pencil() -> Path:
     return out
 
 
-def _whoosh() -> Path:
-    from studio.sound import LIB, synth
-
-    out = LIB / "sfx" / "synth_whoosh_2.wav"
-    if not out.exists():
-        synth()
-    return out
-
-
 def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound: bool = True) -> tuple[dict, dict]:
-    """Remotion props for a checked script: every lib: picture cut into public/explainer/<slug>/, music (CC0/PDM only),
-    the whoosh and the pencil copied beside them. Returns (props, audio) where audio is what credits.txt says."""
+    """Remotion props for a checked script: every lib: picture cut into public/explainer/<slug>/, its music, effects and
+    voice (studio.explainer_sound) beside them. Returns (props, audio) where audio is what credits.txt says."""
     from studio.facts import with_sources
     from studio.sound import choose_music
 
@@ -815,21 +850,29 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
     props = {"scenes": scenes, "accent": script.get("accent") or "#c8321f", "snow": bool(script.get("snow")), "skin": skin}
     audio: dict = {}
     if sound:
-        track = choose_music({"slug": slug, "theme": KIND, "music": script.get("music", "auto")}, res["seconds"])
+        from studio import explainer_sound
+
+        want = explainer_sound.settings(script)
+        track = None if want["music"] == "made" else choose_music({"slug": slug, "theme": KIND, "music": want["music"]}, res["seconds"])
+        if not track and want["music"] != "off":
+            track = explainer_sound.music(slug, scenes, folder)
         if track:
             ext = Path(track["file"]).suffix.lower()
             dest = folder / f"music{ext}"
-            if not dest.exists() or dest.stat().st_size != Path(track["file"]).stat().st_size:
-                shutil.copy2(track["file"], dest)
+            shutil.copy2(track["file"], dest)
             vol = script["music"].get("volume") if isinstance(script.get("music"), dict) else None
             props["music"] = {"src": f"explainer/{slug}/music{ext}", "volume": float(vol if vol is not None else 0.6), "start": float(track.get("start") or 0)}
             audio["music"] = track
-        for name, src in (("whoosh", _whoosh()), ("pencil", _pencil())):
-            dest = folder / f"{name}.wav"
-            if not dest.exists():
-                shutil.copy2(src, dest)
-            props[name] = f"explainer/{slug}/{name}.wav"
-        audio["sfx"] = [{"name": "whoosh"}, {"name": "pencil"}]
+        if want["effects"] != "off":
+            explainer_sound.effects(slug, scenes, folder, want["effects"])
+            shutil.copy2(_pencil(), folder / "pencil.wav")
+            props["effects"], props["pencil"] = f"explainer/{slug}/effects.wav", f"explainer/{slug}/pencil.wav"
+            audio["sfx"] = [{"name": "effects"}, {"name": "pencil"}]
+        said, notes = explainer_sound.voice(script, scenes, folder)
+        if said:
+            props["voice"] = [{"src": f"explainer/{slug}/{Path(x['file']).name}", "at": x["at"], "sec": x["sec"]} for x in said]
+        for note in notes:
+            print(f"NOTE {note}", flush=True)
     return props, audio
 
 
@@ -1081,11 +1124,34 @@ def build(slug: str) -> dict:
     manifest["channels"] = _channel_info(slug)
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     _register(slug, master, out / "hook.jpg", faces, DRAFTS / slug / "instagram" / "post.txt")
+    from studio import mushi_link
+
+    for note in mushi_link.after_explainer(script, slug):  # an explainer of an app someone connected to Mushi
+        print(f"NOTE {note}", flush=True)
     return {"slug": slug, **report, "faces": faces, "lufs": manifest["stats"]["lufs"], "drafts": str(DRAFTS / slug), "networks": made,
             "qa": {k: v["ok"] for k, v in gate.items()}, "warnings": res["warnings"]}
 
 
 # ---------- approving by itself (Runs by itself › Approve explainers that pass the fact check) ----------
+# The lines a new explainer opens with (EX_TEMPLATES in server/ui/js/22-console.js; test/explainer-editor.test.mjs compares
+# the two): each stands where the person's own words go, so a script that still has one never goes out by itself.
+SAMPLE_LINES = frozenset((
+    "Say the *one thing*\nthey will learn", "First, this", "Then this", "And it is done", "What people think", "What is *true*",
+    "Your name or link", "What this video explains, in two or three sentences.", "What this video explains, in one or two lines.",
+    "Say what *happens here*",
+    "伝えたいことを\n*ひとつだけ*", "はじめにすること", "次にすること", "これで完了", "よくある思い込み", "*ほんとう*のこと",
+    "お店やサービスの名前", "この動画で説明することを、2〜3文で書きます。", "この動画で説明することを、1〜2行で書きます。", "ここで*できること*",
+))
+
+
+def sample_lines(node) -> list[str]:
+    """The sample lines still in a script, in order."""
+    if isinstance(node, str):
+        return [node] if node.strip() in SAMPLE_LINES else []
+    kids = node.values() if isinstance(node, dict) else node if isinstance(node, list) else ()
+    return [x for k in kids for x in sample_lines(k)]
+
+
 def why_not_approve(*, script: dict | None, library: dict | None, manifest: dict | None, res: dict | None,
                     faces: bool = False, consent: bool = False) -> str | None:
     """None when a rendered explainer may be approved without a person; else the reason it waits for one, in plain words.
@@ -1105,6 +1171,9 @@ def why_not_approve(*, script: dict | None, library: dict | None, manifest: dict
         return "the script changed after its render: render it again"
     if library is not None and fingerprint(library) != now:
         return "the script library has a newer version than the draft: save it in the editor and render again"
+    left = sample_lines(script)
+    if left:
+        return f"sample words are still in it: \"{' '.join(left[0].replace('*', '').split())}\""
     qa = manifest.get("qa") or {}
     if not qa or not all(isinstance(v, dict) and v.get("ok") for v in qa.values()):
         return "the render did not pass its quality check"

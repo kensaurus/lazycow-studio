@@ -21,7 +21,7 @@ const tr = (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k);
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 const panel = (v) => {
-  const env = { reelHow: { slug: "cafe-1", v }, loadReelHow() {}, tr, esc, lang: "en", NET_NAME: { youtube: "YouTube", x: "X" }, chOf: (n) => n, netLogo: (n) => `[${n}]`, ico: () => "",
+  const env = { reelHow: { slug: "cafe-1", v }, loadReelHow() {}, tr, why: (k, x) => `[?${tr(k, x)}]`, esc, lang: "en", NET_NAME: { youtube: "YouTube", x: "X" }, chOf: (n) => n, netLogo: (n) => `[${n}]`, ico: () => "",
     learnBar: () => 90, nameOf: (k, id) => `${k}:${id}`, rbLen: (x) => x };
   return run(env, [line("timesText"), line("timesTone"), fn("choiceName"), line("bestPost"), fn("reelHowHtml")].join("\n"), "reelHowHtml")("cafe-1");
 };

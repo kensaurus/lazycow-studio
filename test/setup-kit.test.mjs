@@ -3,6 +3,7 @@
 // pieces honest between releases.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { assemblePage } from "../server/ui.mjs";
@@ -87,4 +88,28 @@ test("the 90s pop-up tour is opt-in, capped, and closes with Esc", () => {
   assert.match(html, /just close the browser lol/);
   const tour = html.slice(html.indexOf("const POP = {"), html.indexOf("document.addEventListener(\"keydown\", (e) => { if (e.key === \"Escape\" && (POP.on"));
   assert.doesNotMatch(tour, /window\.open\(/, "never real tabs or windows");
+});
+
+test("the Windows setup speaks Japanese on a Japanese Windows, from ja.json, and stays plain ASCII itself", () => {
+  const ps = read("scripts/bootstrap/windows.ps1"), said = ps + read("scripts/bootstrap/doctor.ps1") + read("scripts/setup.mjs");
+  assert.ok([...ps].every((c) => c.charCodeAt(0) < 128), "Windows PowerShell 5.1 reads a script without a BOM as ANSI");
+  const lines = JSON.parse(read("scripts/bootstrap/ja.json")).lines;
+  for (const [en, ja] of lines) {
+    for (const piece of en.split(/\{\d\}|(?<=[.:]) /).map((x) => x.trim()).filter((x) => x.length > 3)) assert.ok(said.includes(piece), `no longer said: ${piece}`);
+    assert.deepEqual([...ja.matchAll(/\{\d\}/g)].map(String).filter((h) => !en.includes(h)), [], `${en}: a place the English has not`);
+  }
+  // Every question and every step title has its Japanese.
+  const has = (text) => lines.some(([en]) => en === text);
+  for (const [, q] of ps.matchAll(/= Ask "([^"]+)"/g)) assert.ok(has(q), `not translated: ${q}`);
+  for (const [, s] of ps.matchAll(/^\s*Step \d "([^"]+)"/gm)) assert.ok(has(s), `not translated: ${s}`);
+});
+
+test("Windows PowerShell 5.1 finds the Japanese for a line, a line with values in it, and leaves the rest", { skip: process.platform !== "win32" }, () => {
+  const ps = read("scripts/bootstrap/windows.ps1");
+  const part = ps.slice(ps.indexOf("$Ja = @()"), ps.indexOf("# The log keeps the English"));
+  const run = part.replace(/\$PSScriptRoot/g, `'${fileURLToPath(new URL("../scripts/bootstrap", import.meta.url))}'`)
+    + `\n[Console]::OutputEncoding = [Text.Encoding]::UTF8\nT '   Choosing folders'\nT 'Could not download node.zip.'\nT '      What to do: Update Windows, then try again.'\nT 'node v24.1.0'`;
+  const ask = (/** @type {string} */ l) => execFileSync("powershell.exe", ["-NoProfile", "-EncodedCommand", Buffer.from(run, "utf16le").toString("base64")], { encoding: "utf8", env: { ...process.env, LAZYCOW_LANG: l } }).trimEnd().split(/\r?\n/);
+  assert.deepEqual(ask("ja"), ["   フォルダを決めます", "node.zip をダウンロードできませんでした。", "      直し方: Windowsを更新してから、もう一度お試しください。", "node v24.1.0"]);
+  assert.equal(ask("en")[0], "   Choosing folders");
 });
