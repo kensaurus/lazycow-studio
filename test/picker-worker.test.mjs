@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 // 29 Nov 2026: Make reels' picks (1-2 min a theme) ran in the footage helper that answers every page, so the console
 // stalled while reels were made. They run in a second service of their own.
-const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const src = serverSource();
 
 test("every autopilot pick goes to the picker service, never the footage helper", () => {
   assert.match(src, /async function askWorker\(req\)/);
@@ -15,4 +15,13 @@ test("every autopilot pick goes to the picker service, never the footage helper"
 test("the picker stops after idle minutes and with the server", () => {
   assert.match(src, /workerIdle = setTimeout\([\s\S]{0,120}worker\.kill\(\)/);
   assert.match(src, /process\.on\("exit", \(\) => \{ try \{ worker\?\.kill\(\)/);
+});
+
+// BL-191: what a page asks for and only reads, but takes long, goes there too; what writes or is kept for long does not.
+test("counting what each theme would find goes to the picker; saving a theme and what it resets stay together", () => {
+  const cmds = (fn) => new Set([...src.matchAll(new RegExp(`\\b${fn}\\(\\{ cmd: "([a-z_]+)"`, "g"))].map((m) => m[1]));
+  const helper = cmds("ask"), picker = cmds("askWorker");
+  assert.deepEqual([...picker].sort(), ["autopilot", "fit"]);
+  assert.ok(!helper.has("fit"));
+  for (const c of ["theme_save", "theme_delete", "footage", "overview", "posts"]) assert.ok(helper.has(c), c);
 });

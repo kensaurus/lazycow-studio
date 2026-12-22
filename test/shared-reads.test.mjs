@@ -37,7 +37,7 @@ test("the server shares its reads and warms the reel list as it starts (review.m
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
   assert.match(src, /structuredClone\(await sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\)/, "a copy: jobs are laid on it");
-  assert.match(src, /await sharedRead\("posts", \(\) => ask\(\{ cmd: "posts" \}\)\)/);
+  assert.match(readFileSync(new URL("../server/routes/posts.mjs", import.meta.url), "utf8"), /await sharedRead\("posts", \(\) => ask\(\{ cmd: "posts" \}\)\)/);
   assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD"\) forgetSharedReads\(\);/, "a write forgets them");
   assert.match(src, /if \(!changesNothing\(req\)\) forgetSharedReads\(\);/, "so does any other helper command");
   assert.match(src, /const changesNothing = \(req\) => \(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\) \|\| \(req\.cmd === "storyboard" && req\.action !== "swap"\);/, "a swap changes a reel; reading its storyboard does not");

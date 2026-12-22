@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const names = (s) => [...s.matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
@@ -17,7 +18,7 @@ test("format, sound and text names match across the Python module, the route, th
   const part = (name) => names(new RegExp(String.raw`^${name} = \(([^)]*)\)`, "m").exec(py)[1]);
   const want = { format: part("FORMATS"), sound: part("SOUNDS"), text: part("TEXTS") };
   assert.deepEqual(want.format, ["none", "countdown", "timeline", "pov", "report"]);
-  const route = read("server/review.mjs");
+  const route = serverSource();
   const parts = JSON.parse(/export const PREMISE_PARTS = (\{.*\});/.exec(route)[1].replace(/(\w+):/g, '"$1":'));
   assert.deepEqual(parts, want);
   const mcp = read("server/mcp.mjs");
@@ -31,7 +32,7 @@ test("format, sound and text names match across the Python module, the route, th
 });
 
 test("the daily drafts draw every part of each reel; the MCP tool defaults to auto and a named recipe wins", () => {
-  const route = read("server/review.mjs");
+  const route = serverSource();
   assert.match(route, /cmd: "autopilot", themes: pickThemes, since, faces: true, cut: "auto", vary: true, by: "auto", format: "auto", sound: "auto", text: "auto"/);
   const mcp = read("server/mcp.mjs");
   assert.match(mcp, /const kind = \{ format: preset\.preset \? undefined : a\.format \|\| "auto", sound: a\.sound \|\| "auto", text: a\.text \|\| "auto" \};/);

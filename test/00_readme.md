@@ -7,6 +7,7 @@
 | `story.test.mjs`, `guard.test.mjs` | Safe zones, text boxes and the fact guard |
 | `looks.test.mjs`, `palette.test.mjs` | Cut styles and colours |
 | `i18n.test.mjs` | Every English label has a Japanese one |
+| `notify.test.mjs` | Alerts: sent once, signed, and without an address, a key, an e-mail or a path in them (a local receiver, nothing goes out) |
 | `helper.test.mjs`, `chrome-bridge.test.mjs` | The Chrome helper and the Chrome link |
 | `health.test.mjs` | The machine check and restart rules |
 | `mcp.test.mjs`, `perf-mcp.test.mjs` | The MCP server's tools and the results tools |

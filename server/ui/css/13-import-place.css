@@ -1,0 +1,8 @@
+/* Were these taken here? (server/ui/js/44-import-place.js) */
+.ipl { margin-bottom: 16px; }
+.ipl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; margin: 10px 0 14px; padding: 0; list-style: none; }
+.ipl-pic { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--line); background: var(--line); }
+.ipl-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ipl-pic.out img { opacity: .28; }
+.ipl-pic span { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 4px; background: var(--ink); color: var(--panel); font-size: 12px; font-weight: 600; }
+@media (max-width: 640px) { .ipl-grid { grid-template-columns: repeat(4, 1fr); } }

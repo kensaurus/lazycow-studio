@@ -205,7 +205,22 @@ function stateCounts(list) {
   for (const r of list) { if (r.house) continue; const s = reelState(r); c[s] = (c[s] || 0) + 1; }  // the built-in house reels are not counted anywhere
   return c;
 }
+/* A video being watched goes on through a redraw, and a paused one stays paused (23 Dec 2026: the page refreshes in the background, and in Review that
+   started the reel again from the beginning). In full screen the redraw waits until the person comes back. */
+function watchedVideos() {
+  return [...document.querySelectorAll("#home video[src]")].filter((v) => v.currentTime > 0)
+    .map((v) => ({ src: v.getAttribute("src"), t: v.currentTime, off: v.paused, muted: v.muted, volume: v.volume, rate: v.playbackRate }));
+}
+function resumeVideos(was) {
+  for (const w of was) {
+    const v = [...document.querySelectorAll("#home video[src]")].find((x) => x.getAttribute("src") === w.src);
+    if (!v || (v.paused === w.off && v.currentTime >= w.t)) continue;
+    v.muted = w.muted; v.volume = w.volume; v.playbackRate = w.rate; v.currentTime = w.t; if (w.off) { v.autoplay = false; v.pause(); } else v.play().catch(() => {});
+  }
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && renderHome.later) { renderHome.later = false; renderHome(true); } });
 function renderHome(force) {
+  if (renderHome.shown === page && document.fullscreenElement?.matches("#home video")) { renderHome.later = true; return; }
   // 30 Nov 2026: the open explainer script (EX.sel) is part of the signature, so #/explainer → #/explainer/new redraws at once.
   const steady = { ...overview, reels: overview.reels.map((r) => (r.job ? { ...r, job: { status: r.job.status, position: r.job.position } } : r)) };
   const sig = JSON.stringify([page, lang, steady, homeFilter, sys.health?.verdict, sys.health?.buildSeconds, [...(autoThemes || [])], autoDays, autoFaces, !!themes, postsLog, yt, ytVideos, showMaker, ytLists, foot.items.length, foot.f, foot.q, foot.open, foot.job, foot.g, autoCut, autoMix, foot.group, foot.tag, [...foot.more], logData, logTab, logQ, logKind, logPage, capEdit, postTab, postNet, postQ, postPage, postView, tcListPage, planner && [...planner.nets, planner.start, planner.approvedOnly, planner.days, planner.busy], drawer && 1, connections, profilesKit, channelsSpec, wsView, wordsView, wordsBusy, wordsAdd, page === "review" ? [Object.keys(revCache).length, revBusy, revPlay] : 0, page === "ideas" ? [ideaTab, Object.entries(ideasBusy), Object.keys(ideasRes), Math.floor(Date.now() / 1000)] : 0, page === "explainer" ? [EX.sel, EX.for] : 0, lySig(), uiLevel]);
@@ -215,6 +230,7 @@ function renderHome(force) {
     return;
   }
   homeSig = sig;
+  const watched = renderHome.shown === page ? watchedVideos() : [];
   if (renderHome.shown !== page) moVisit();  // a new page visit: its graphics may play their entrance once more
   uiCount(ftNow());  // the private usage count (BL-120): once per page or tool opened
   paintNav();
@@ -233,6 +249,7 @@ function renderHome(force) {
   });
   navFades(); requestAnimationFrame(navFades);  // again once the new page is laid out
   keepQuickPlay();
+  resumeVideos(watched);
   // The opening fade plays when a page is opened, not each time its data refreshes (that read as flicker).
   if (renderHome.shown !== page) { renderHome.shown = page; $("#home").classList.remove("enter"); void $("#home").offsetWidth; $("#home").classList.add("enter"); }
   else $("#home").classList.remove("enter");

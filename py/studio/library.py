@@ -773,10 +773,11 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
 
     seen = seen_of()  # BL-246: the closer look on the project's own vision model, where it ran
     from studio.brand import home_place
-    from studio.config import trusted_roots
+    from studio.config import held_imports, trusted_roots
 
     home = home_place()
     trusted = tuple(str(root).lower().rstrip("\\/") + os.sep for root in trusted_roots())  # read once, not per clip
+    held = tuple(str(root).lower().rstrip("\\/") + os.sep for root in held_imports())  # Google Photos nobody vouched for yet
     out = []
     for r in rows:
         name = Path(r["path"]).name
@@ -790,7 +791,9 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
             captured=r["captured_at"],
             event_date=r["event_date"],
         )
-        if not place.startswith("ranch") and r["near_ranch"] != 0 and str(p).lower().startswith(trusted):
+        if home is not None and str(p).lower().startswith(held):
+            place = "unknown (nobody said)"  # whatever another file of the import says: the person was promised a question
+        elif not place.startswith("ranch") and r["near_ranch"] != 0 and str(p).lower().startswith(trusted):
             place = "ranch (trusted folder)"
         item = {
             "id": r["id"],

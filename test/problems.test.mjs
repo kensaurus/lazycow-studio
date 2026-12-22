@@ -418,3 +418,15 @@ test("a problem's times are the audience's, like the bookings on the page (BL-17
   setZone("Asia/Toyko");  // a mistyped zone in .env never stops the list
   assert.match(say(), /focus-1107/);
 });
+
+test("a computer on another clock than the audience's is said once a browser network is on, and may be let go (BL-158)", () => {
+  const zone = { audience: "Asia/Tokyo", here: "Asia/Singapore", networks: ["tiktok", "x"] };
+  const [p] = findProblems({ zone, now: NOW });
+  assert.equal(p.id, "zone");
+  assert.equal(p.dismissable, true, "a trip abroad is the person's choice");
+  assert.match(p.detail, /1 h behind Asia\/Tokyo/);
+  assert.ok(p.ja.title && /1時間遅れて/.test(p.ja.detail));
+  assert.match(findProblems({ zone: { ...zone, here: "Asia/Kolkata" }, now: NOW })[0].detail, /3\.5 h behind/);
+  assert.match(findProblems({ zone: { ...zone, here: "Australia/Sydney" }, now: NOW })[0].detail, /2 h ahead of/);
+  for (const fine of [null, { ...zone, here: "Asia/Seoul" }, { ...zone, audience: "" }, { ...zone, networks: [] }, { ...zone, here: "Not/AZone" }]) assert.deepEqual(findProblems({ zone: fine, now: NOW }), []);
+});

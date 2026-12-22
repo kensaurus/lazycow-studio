@@ -21,6 +21,7 @@ from pathlib import Path
 
 from studio.config import DATA, PROJECTS, daily_budget, openrouter_key
 from studio.db import connect
+from studio.picks import view as choices
 
 LOCAL_MODELS = [
     {"name": "OpenCLIP ViT-B-32 (quickgelu)", "use": "tags footage and matches each shot's search line", "where": "this PC"},
@@ -69,7 +70,7 @@ def _reels() -> list[dict]:
             "madeBy": project.get("made_by", ""), "madeAt": project.get("made_at") or datetime.fromtimestamp(p.stat().st_mtime).isoformat(timespec="seconds"),
             "seed": project.get("seed"), "variety": project.get("variety"), "bpm": project.get("bpm"),
             "music": (audio.get("music") or {}).get("title"), "words": [b.get("ja", "") for b in project.get("beats", []) if b.get("kind") != "end"],
-            "trace": project.get("trace") or _trace_from_roles(project), "traced": bool(project.get("trace")),
+            "trace": project.get("trace") or _trace_from_roles(project), "traced": bool(project.get("trace")), "choices": choices(project),
             "hand": sum(1 for s in project.get("shots", []) if not str(s.get("role", "")).startswith("auto:")),
         })
     return out

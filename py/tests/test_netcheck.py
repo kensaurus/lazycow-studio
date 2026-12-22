@@ -179,3 +179,42 @@ def test_one_line_for_missing_feature_permissions_and_photo_stories_checked_as_i
     assert ps["name"] == "Instagram Stories (photo posts)" and ps["via"] == "studio"
     assert [c["id"] for c in ps["checks"]] == ["account", "lastpost"]
     assert ps["checks"][1]["say"].endswith("because of the problem above.") and gone not in ps["checks"][1]["say"]
+
+
+def test_each_network_says_signed_in_until_when_and_whether_a_post_will_go_out(monkeypatch):
+    """BL-085. What is not known is null, never a guess, and an old failed post or a second channel stops nothing."""
+    ok, bad = nc._check("signin", True, "Signed in."), nc._check("signin", False, "Bluesky is not connected.")
+    by = lambda via, *checks: nc.health(via, list(checks), NOW)  # noqa: E731
+    left = nc._check("signin", True, "Signed in.", until=NOW + timedelta(days=5, hours=2))
+    assert by("studio", left) == {"signedIn": True, "until": (NOW + timedelta(days=5, hours=2)).isoformat(timespec="seconds"), "daysLeft": 5, "willPost": True, "why": None}
+    over = by("studio", nc._check("signin", True, "Signed in.", until=NOW - timedelta(hours=1)))
+    assert (over["signedIn"], over["daysLeft"], over["willPost"], over["why"]) == (False, 0, False, "The sign-in has ended.")
+    assert (by("studio", bad)["signedIn"], by("studio", bad)["willPost"], by("studio", bad)["why"]) == (False, False, "Bluesky is not connected.")
+    assert by("studio", ok, nc._check("lastpost", False, "The post did not go out."))["willPost"] is True
+    assert by("studio", nc._check("signin-main", True, "Shop: signed in."), nc._check("signin-a2", False, "Vlog: gone"), nc._check("scope-a2-youtube.upload", False, "Vlog"))["willPost"] is True
+    lacks = by("studio", nc._check("signin-main", True, "Shop: signed in."), nc._check("scope-main-youtube.upload", False, "Shop: the sign-in cannot upload."))
+    assert (lacks["signedIn"], lacks["willPost"], lacks["why"]) == (True, False, "Shop: the sign-in cannot upload.")
+    assert by("studio", nc._check("error", None, "The check could not finish."))["willPost"] is None
+    assert by("hand") == {"signedIn": None, "until": None, "daysLeft": None, "willPost": None, "why": None}
+    posts = [{"network": n, "status": "scheduled", "at": at(3)} for n in ("tiktok", "linkedin", "pinterest")]
+    out = {n["network"]: n for n in nc.check({"chrome": True, "signins": {"tiktok": True, "linkedin": False, "pinterest": None}}, posts=posts)["networks"]}
+    assert [(out[n]["signedIn"], out[n]["willPost"]) for n in ("tiktok", "linkedin", "pinterest")] == [(True, True), (False, False), (None, None)]
+    assert out["linkedin"]["state"] == "bad" and "signed out" in out["linkedin"]["why"]
+    assert nc.check({"chrome": False, "signins": {"tiktok": True}}, posts=posts[:1])["networks"][0]["willPost"] is False, "no Chrome, no post"
+
+
+def test_the_end_of_a_sign_in_is_given_also_when_it_is_far_away(monkeypatch):
+    from studio.connectors import bluesky as bs
+    from studio.connectors import facebook as fb
+
+    monkeypatch.setattr(nc, "_bsky_video_checks", lambda bs: [])
+    monkeypatch.setattr(bs, "status", lambda: {"connected": True, "account": "@shop", "via": "signin", "until": at(24 * 40)})
+    assert nc.health("studio", nc._bsky_checks()[0], NOW)["daysLeft"] == 40
+    monkeypatch.setattr(fb, "status", lambda: {"connected": True, "account": "Shop Page", "error": None})
+    monkeypatch.setattr(fb, "app", lambda: ("1234567890123456", "s" * 32))
+    monkeypatch.setattr(fb, "_load", lambda: {"token": SECRET_TOKEN})
+    for days, checks in ((40, ["signin", "permissions"]), (5, ["signin", "expires", "permissions"])):
+        ends = int((NOW + timedelta(days=days, hours=1)).timestamp())
+        monkeypatch.setattr(fb, "_get", lambda path, token, ends=ends, **kw: (200, {"data": {"is_valid": True, "expires_at": ends, "scopes": list(nc.FB_PERMS)}}, b""))
+        got, _ = nc._fb_checks()
+        assert [c["id"] for c in got] == checks and nc.health("studio", got, NOW)["daysLeft"] == days

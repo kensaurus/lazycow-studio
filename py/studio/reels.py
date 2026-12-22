@@ -173,8 +173,13 @@ def plan_json() -> Path:
 
 def off_site(src: Path) -> bool:
     """True unless the file's GPS, its folder's, its event's, or its event's name places it at the ranch."""
+    from studio.brand import home_place
+    from studio.config import held, trusted_folder
     from studio.db import connect
     from studio.library import event_dir, event_of, place_from
+
+    if held(src) and home_place() is not None:
+        return True  # a Google Photos import nobody vouched for, whatever its folder says
 
     def gps(prefix: str, direct: bool) -> tuple[int, int]:
         sql = "SELECT SUM(near_ranch = 1) AS near, SUM(near_ranch = 0) AS far FROM assets WHERE lower(path) LIKE ?"
@@ -193,8 +198,6 @@ def off_site(src: Path) -> bool:
             captured=row["captured_at"] if row else None, event_date=event_of(src)[1],
         )
     if not place.startswith("ranch") and (row is None or row["near_ranch"] != 0):
-        from studio.config import trusted_folder
-
         if trusted_folder(src):
             return False
     return not place.startswith("ranch")
@@ -1077,9 +1080,9 @@ def _qa(masters: dict[str, Path], audio: dict | None, shots: list[dict] | None =
 
 def _score(reel: dict, out: Path, total: float, sizes: tuple = ("9x16", "4x5", "16x9")) -> tuple[dict[str, Path], dict]:
     """Scored masters (clip sound + music + effects) from the clean ones; records what was used."""
-    from studio.sound import choose_music, mix, sfx_plan
+    from studio.sound import choose_music, made_music, mix, sfx_plan
 
-    music = choose_music(reel, total)
+    music = choose_music(reel, total) or made_music(reel, total, out)
     sfx = sfx_plan(reel)
     masters, audio = {}, {}
     for aspect in sizes:

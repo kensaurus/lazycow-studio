@@ -16,8 +16,8 @@ function page({ loadOverview = async () => {}, api = async () => ({ slug: "a" })
   const buttons = {}, went = [], location = { hash: "#/reel/a" };
   const $ = (id) => (buttons[id] ||= { disabled: false, toggleAttribute() {} });
   const needsReview = () => [{ slug: "a" }, { slug: "b" }];
-  const act = new Function("$", "reel", "post", "api", "toast", "ico", "esc", "renderStatus", "loadOverview", "needsReview", "go", "location", "prompt",
-    `${code}\nreturn act;`)($, { slug: "a" }, async () => "ok", api, () => {}, () => "", String, () => {}, loadOverview, needsReview, (s) => went.push(s), location, () => "why");
+  const act = new Function("$", "reel", "post", "api", "toast", "ico", "esc", "renderStatus", "loadOverview", "needsReview", "go", "location", "prompt", "tr",
+    `${code}\nreturn act;`)($, { slug: "a" }, async () => "ok", api, () => {}, () => "", String, () => {}, loadOverview, needsReview, (s) => went.push(s), location, () => "why", (k) => k);
   return { act, went, location, locked: () => ["consent", "reject", "approve"].some((b) => $("#" + b).disabled) };
 }
 const settle = () => new Promise((r) => setImmediate(r));

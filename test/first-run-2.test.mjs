@@ -17,11 +17,12 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { assemblePage } from "../server/ui.mjs";
 import { firstStartRead } from "../server/first-start.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const html = assemblePage(ROOT).replace(/\r\n/g, "\n");
 const script = html.slice(html.indexOf("<script>"), html.lastIndexOf("</script>"));
-const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const server = serverSource();
 const { stories } = JSON.parse(readFileSync(new URL("../shared/starter-stories.json", import.meta.url), "utf8"));
 /** One top-level function of the page, `async` kept. */
 const body = (name) => {
@@ -156,7 +157,7 @@ test("BL-145: Make is greyed while every ticked theme counts fewer than 4 clips 
   const maker = body("makerHtml");
   assert.match(maker, /const block = mkMakeBlock\(\[\.\.\.\(autoThemes \|\| \[\]\)\]\.filter\(\(k\) => themes\?\.\[k\]\)\);/);
   assert.match(maker, /\$\{mkWhyHtml\(block\)\}\s*<button class="primary big" id="autoGo" \$\{n && !block && sys\.health\?\.verdict !== "blocked" \? "" : "disabled"\}\$\{block \|\| MK\.fail \? ' aria-describedby="mkWhy"' : ""\} data-kind="make">/);
-  assert.match(server, /url\.pathname === "\/api\/themes\/fit"\) \{[\s\S]{0,400}await ask\(\{ cmd: "fit", themes: keys, faces: url\.searchParams\.get\("faces"\) === "1" \}\)/);
+  assert.match(server, /url\.pathname === "\/api\/themes\/fit"\) \{[\s\S]{0,400}await askWorker\(\{ cmd: "fit", themes: keys, faces: url\.searchParams\.get\("faces"\) === "1" \}\)/);
 });
 
 function storyModel(fit) {

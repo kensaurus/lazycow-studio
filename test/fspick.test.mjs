@@ -97,7 +97,7 @@ test("a pasted path that is a real folder passes the server's checks (quotes and
     assert.equal(r.status, 500, r.body);
     assert.match(JSON.parse(r.body).error, /Python/);
   }
-  const src = readFileSync(SERVER, "utf8").replace(/\r\n/g, "\n");
+  const src = readFileSync(new URL("../server/routes/footage.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(src, /\["sources", "ls", path, \.\.\.\(url\.searchParams\.get\("hidden"\) === "1" \? \["--hidden"\] : \[\]\)\]/, "hidden=1 asks Python for hidden folders");
 });
 

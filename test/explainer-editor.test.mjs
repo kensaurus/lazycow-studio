@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { assemblePage } from "../server/ui.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const html = assemblePage(ROOT).replace(/\r\n/g, "\n");
@@ -107,7 +108,7 @@ test("the page: five tabs over one script text, the checker after each change, m
   assert.match(script, /\["ArrowLeft", "ArrowRight"\]\.includes\(e\.key\)/);
   assert.match(body("renderExplainer"), /exListHtml\(rows\)/);
   assert.doesNotMatch(script.slice(script.indexOf("/* ---------- The explainer editor")), /approve\(|\/api\/approve|\/api\/publish/, "nothing in the editor approves or posts");
-  const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  const server = serverSource();
   assert.match(server, /url\.pathname === "\/api\/explainers\/facts"\) \{\s*\/\/[^\n]*\n\s*try \{ return send\(res, 200, await ask\(\{ cmd: "explainer_facts" \}\)\);/, "the registry is read only");
 });
 

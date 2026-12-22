@@ -549,6 +549,16 @@ def gumbel_pick(scored: list[tuple[float, object]], rng, tau: float, k: int = 8)
     return best
 
 
+def draw_share(scored: list[tuple[float, object]], i: int, tau: float, k: int = 8) -> float:
+    """The chance gumbel_pick() had of drawing `i` from these scores (BL-235): its softmax share among the top k."""
+    top = sorted(range(len(scored)), key=lambda j: -scored[j][0])[:k]
+    if tau <= 0 or i not in top:
+        return float(i == top[0])
+    best = scored[top[0]][0]
+    w = {j: math.exp((scored[j][0] - best) / tau) for j in top}
+    return w[i] / sum(w.values())
+
+
 WEIGHTS = {"clip": 0.35, "music": 0.2, "family": 0.15, "line": 0.15, "caption": 0.15}
 
 

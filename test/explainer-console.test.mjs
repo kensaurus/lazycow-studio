@@ -17,7 +17,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const html = assemblePage(ROOT).replace(/\r\n/g, "\n");
 const script = html.slice(html.indexOf("<script>"), html.lastIndexOf("</script>"));
 const body = (name) => { const at = script.indexOf(`function ${name}(`); assert.ok(at > 0, name); return script.slice(at, script.indexOf("\n}", at) + 2); };
-const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const server = readFileSync(new URL("../server/routes/explainers.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const channels = JSON.parse(readFileSync(new URL("../shared/channels.json", import.meta.url), "utf8"));
 // eslint-disable-next-line no-new-func
 const vx = new Function(`${body("vxType")}\n${body("vxCounts")}\n${body("vxFilter")}\n${body("vxNumbers")}\nreturn { vxType, vxCounts, vxFilter, vxNumbers };`)();
@@ -71,7 +71,7 @@ test("the page sends an explainer's editor address to its own page, and the cons
 
 test("the explainer routes queue renders one at a time, refuse network shares, and never approve or post", () => {
   const at = server.indexOf('url.pathname === "/api/explainers"');
-  const block = server.slice(at, server.indexOf('url.pathname === "/api/stills/file"'));
+  const block = server.slice(at);  // every explainer route: the file holds nothing else
   assert.ok(at > 0 && block.length > 500);
   assert.match(block, /startRender\(r\.slug\)/, "Save & render goes through the render queue");
   assert.match(block, /made\.map\(\(s\) => startRender\(s\)\.slug\)/, "a folder's drafts too, one at a time");

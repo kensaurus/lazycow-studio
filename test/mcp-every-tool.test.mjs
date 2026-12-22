@@ -81,6 +81,7 @@ function fakeStudio() {
     "GET /api/posts": () => [{ id: 1, slug: "fire-1107", network: "bluesky", status: "posted", at: "2026-11-10T19:00", url: "https://bsky.app/x" }],
     "POST /api/posts/plan": () => ({ id: 42 }),
     "POST /api/backup": () => ({ file: "C:/data/backups/lazycow-backup-main-20261220-030000.zip", name: "lazycow-backup-main-20261220-030000.zip", bytes: 33000000, files: 460, posts: 846, removed: 0 }),
+    "POST /api/alerts": (q, b) => ({ on: b.on === true, kind: "ntfy", lang: "en", filmDay: 5, events: { "post.failed": true }, address: { set: true, host: "ntfy.sh" }, key: { set: false }, last: null }),
     "POST /api/posts/move": () => [{ id: 7, slug: "fire-1107", network: "youtube", status: "scheduled", at: "2026-11-21T19:00+09:00" }],
     "POST /api/posts/stop": (q, b) => (b.done ? { stopped: b.done.map((id) => ({ id, status: "dropped" })) }
       : b.dryRun === false ? { job: { slug: "posts-stop", status: "running" } }
@@ -289,6 +290,7 @@ const CASES = {
   add_footage_folder: [{ path: "C:\\Videos\\Shop" }, "POST /api/sources/add"],
   add_theme_preset: [{ preset: "sound" }, "POST /api/themes/presets/apply"],
   back_up: [{ now: true }, "POST /api/backup"],
+  alerts: [{ on: true }, "POST /api/alerts"],
 };
 
 /** The short list an agent sees unless LAZYCOW_MCP_TOOLS=all. */

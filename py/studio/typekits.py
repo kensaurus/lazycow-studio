@@ -51,13 +51,15 @@ def recent(n: int = RECENT) -> list[dict]:
     return out
 
 
-def pick(rng, recent_styles: list[dict] | None = None) -> dict:
+def pick(rng, recent_styles: list[dict] | None = None, chance: dict | None = None) -> dict:
     """One of each (typeKit, palette, motion, grade), weighted, seeded by rng; a value one of the recent reels used gets a
-    quarter of its weight. Night and fire themes keep the house grade (their dark is graded by the house look)."""
+    quarter of its weight. chance: a dict that gets the chance each drawn value had. Night and fire themes keep the house grade (their dark is graded by the house look)."""
     used = recent_styles or []
     out = {}
     for field, key in FIELDS.items():
         rows = table()[key]
         weights = [float(r.get("weight", 1)) * (0.25 if any(u.get(field) == r["id"] for u in used) else 1.0) for r in rows]
         out[field] = rng.choices([r["id"] for r in rows], weights=weights, k=1)[0]
+        if chance is not None:
+            chance[field] = sum(w for r, w in zip(rows, weights) if r["id"] == out[field]) / sum(weights)
     return out

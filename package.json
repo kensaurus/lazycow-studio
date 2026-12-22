@@ -1,7 +1,7 @@
 {
   "name": "lazycow-studio",
   "private": true,
-  "version": "0.48.0",
+  "version": "0.49.0",
   "description": "Turn your own footage into short vertical videos (Reels, Shorts, TikTok) on your own computer: auto-picked clips, beat cuts, approved words, CC0 music, review and scheduling.",
   "author": "Kenji Sakuramoto (https://kensaur.us)",
   "contributors": [
@@ -27,18 +27,18 @@
     "knip": "knip && knip --production"
   },
   "dependencies": {
-    "@remotion/bundler": "4.0.549",
-    "@remotion/cli": "4.0.549",
-    "@remotion/google-fonts": "4.0.549",
-    "@remotion/motion-blur": "4.0.549",
-    "@remotion/noise": "4.0.549",
-    "@remotion/paths": "4.0.549",
-    "@remotion/renderer": "4.0.549",
-    "playwright-core": "1.65.2",
+    "@remotion/bundler": "4.0.551",
+    "@remotion/cli": "4.0.551",
+    "@remotion/google-fonts": "4.0.551",
+    "@remotion/motion-blur": "4.0.551",
+    "@remotion/noise": "4.0.551",
+    "@remotion/paths": "4.0.551",
+    "@remotion/renderer": "4.0.551",
+    "playwright-core": "1.66.1",
     "qrcode-generator": "2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "remotion": "4.0.549",
+    "remotion": "4.0.551",
     "zod": "4.6.7"
   },
   "overrides": {
@@ -47,10 +47,10 @@
     "semver@7.5.3": "7.8.6"
   },
   "devDependencies": {
-    "@types/react": "^19.3.3",
-    "knip": "6.50.0",
+    "@types/react": "^19.3.4",
+    "knip": "6.57.0",
     "topojson-client": "3.1.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "world-atlas": "2.0.2"
   },
   "license": "Apache-2.0",

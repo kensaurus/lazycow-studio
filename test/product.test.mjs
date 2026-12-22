@@ -194,7 +194,7 @@ test("the console sends the film's settings and the Encoding panel's fields with
   assert.ok(ui.includes('"/api/product/encoding/check"') && ui.includes('"/api/product/encoding/defaults"'));
   assert.ok(ui.includes('class="pv-adv"'), "an Advanced disclosure");
   assert.ok(ui.includes("function pvMeasuredHtml"), "the measured result");
-  const server = read("server/review.mjs");
+  const server = read("server/routes/product.mjs");
   assert.ok(server.includes('pvRun("prepare"'));
   assert.ok(server.includes('url.pathname === "/api/product/encoding/check"') && server.includes('url.pathname === "/api/product/encoding/defaults"'));
 });

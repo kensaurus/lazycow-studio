@@ -12,12 +12,13 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { assemblePage } from "../server/ui.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const { stories } = JSON.parse(read("shared/starter-stories.json"));
 const html = assemblePage(ROOT).replace(/\r\n/g, "\n");
-const server = read("server/review.mjs");
+const server = serverSource();
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 const KEY = /^[a-z][a-z0-9-]{0,23}$/;  // py/studio/assemble.py THEME_KEY
 

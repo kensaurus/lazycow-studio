@@ -57,3 +57,13 @@ test("no public doc links into a private folder (the link would be dead in the p
   }
   assert.deepEqual(leaks, []);
 });
+
+test("the folder guides name every module in server/ and py/studio/, and no Python module that is gone", () => {
+  const files = (dir, end) => readdirSync(join(ROOT, dir)).filter((f) => f.endsWith(end) && !f.startsWith("__"));
+  const server = readFileSync(join(ROOT, "server/00_readme.md"), "utf8"), py = readFileSync(join(ROOT, "py/studio/00_readme.md"), "utf8");
+  assert.deepEqual(files("server", ".mjs").filter((f) => !server.includes(f)), [], "add a line to server/00_readme.md");
+  const names = files("py/studio", ".py").map((f) => f.slice(0, -3));
+  assert.deepEqual(names.filter((n) => !new RegExp(`\\b${n}\\b`).test(py)), [], "add a row to py/studio/00_readme.md");
+  const rows = [...py.matchAll(/^\| ([a-z_0-9, /]+) \|/gm)].flatMap((m) => m[1].split(/[,/]/).map((x) => x.trim()));
+  assert.deepEqual(rows.filter((n) => !names.includes(n) && !existsSync(join(ROOT, "py/studio", n))), [], "a row for a module that is gone");
+});

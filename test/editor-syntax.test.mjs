@@ -45,6 +45,6 @@ test("links from data are web, mail or in-page only, and the sign-in return toas
 test("long videos built from an earlier plan are never offered for upload, on the page or by the server (13 Nov)", () => {
   assert.match(html, /ready = v\.parts\.filter\(\(p\) => p\.built && current\(p\) && !p\.uploaded/);
   assert.match(html, /if \(p\.built\?\.made && plan\?\.made && p\.built\.made < plan\.made\) return "";/);
-  const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  const server = readFileSync(new URL("../server/routes/vlogs.mjs", import.meta.url), "utf8");
   assert.match(server, /not built from the current plan yet/);
 });

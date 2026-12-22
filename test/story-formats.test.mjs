@@ -10,11 +10,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const { formats, zone } = JSON.parse(read("shared/story-formats.json"));
 const post = read("src/Post.tsx");
-const server = read("server/review.mjs");
+const server = serverSource();
 const spec = read("docs/openapi.yaml");
 
 test("every Story format has its look in Post.tsx, with its fonts, and a sticker format marks its empty zone", () => {

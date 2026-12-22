@@ -15,9 +15,12 @@ OVERVIEW: One entry per network in use: booked or posted in the last 30 days, or
           - Instagram Stories: the Instagram account linked to the Page.
           - Bluesky: connected, and when a browser sign-in (not an app password) runs out.
           - Networks the owner's Chrome posts (TikTok, X, LinkedIn, ...): whether Chrome is linked (the server says).
+          - Each entry also says in one word what a booking needs to know: signedIn, until (when the network tells it),
+            daysLeft, willPost and why (health(), below).
           - Every network: its latest post that failed or went missing in the last 14 days, unless a later one went out.
 DEPENDENCIES: studio.youtube, studio.connectors (facebook, instagram_story, bluesky), studio.posting
-USAGE: python -m studio.netcheck check   (request JSON on stdin: {"chrome": true|false|null, "nets": [network, ...]?})
+USAGE: python -m studio.netcheck check   (request JSON on stdin: {"chrome": true|false|null, "nets": [network, ...]?,
+       "signins": {network: true|false|null}?}: signins is what the server's Chrome helper last saw)
        prints RESULT {"ok": true, "data": {...}}
 TECHNICAL DETAILS (read 2026-11-18):
   Google: GET https://oauth2.googleapis.com/tokeninfo?access_token=<token> -> {scope: "a b c", expires_in}.
@@ -83,8 +86,9 @@ def _when(at) -> datetime | None:
     return d if d.tzinfo else d.replace(tzinfo=_now().tzinfo)
 
 
-def _check(cid: str, ok: bool | None, say: str, fix: str = "", url: str = "") -> dict:
-    return {"id": cid, "ok": ok, "say": say, "fix": fix, "url": url}
+def _check(cid: str, ok: bool | None, say: str, fix: str = "", url: str = "", until: datetime | None = None) -> dict:
+    """One finding. `until`: when this sign-in ends, only where the network tells it."""
+    return {"id": cid, "ok": ok, "say": say, "fix": fix, "url": url, **({"until": until.isoformat(timespec="seconds")} if until else {})}
 
 
 def _state(checks: list[dict]) -> str:
@@ -93,6 +97,23 @@ def _state(checks: list[dict]) -> str:
     if any(c["ok"] is None for c in checks):
         return "warn"
     return "ok"
+
+
+def health(via: str, checks: list[dict], now: datetime) -> dict:
+    """What a booking needs to know, from the checks already made: is it signed in, until when, and will a post go out.
+    None is "not known", never a guess: YouTube and the sites Chrome posts to do not say when a sign-in ends, and a
+    network posted by hand has no sign-in here. A post that failed last week does not mean the next one will."""
+    mine = [c for c in checks if c["id"] != "lastpost" and not re.match(r"(signin|scopes?)-(?!main\b)", c["id"])]  # a further YouTube account is its own matter
+    stops = next((c for c in mine if c["ok"] is False), None)
+    sign = [c for c in mine if c["id"] in ("app", "signin", "signin-main", "valid", "session", "account")]
+    until = _when(next((c["until"] for c in mine if c.get("until")), None))
+    over = bool(until and until <= now)
+    signed = None if via == "hand" or not sign else not over and all(c["ok"] is True for c in sign)
+    unknown = any(c["ok"] is None and c["id"] in ("error", "chrome") for c in mine)
+    will = False if over or stops else None if via == "hand" or signed is None or unknown else True
+    return {"signedIn": signed, "until": until.isoformat(timespec="seconds") if until else None,
+            "daysLeft": max(0, (until - now).days) if until else None, "willPost": will,
+            "why": stops["say"] if stops else "The sign-in has ended." if over else None}
 
 
 def _scrub(text: str) -> str:
@@ -175,9 +196,12 @@ def _fb_checks() -> tuple[list[dict], str | None]:
     if d.get("is_valid") is False:
         out.append(_check("valid", False, "Facebook says the sign-in is no longer valid.", "Accounts › Facebook › Connect again."))
     exp = int(d.get("expires_at") or 0)
-    if exp and datetime.fromtimestamp(exp, timezone.utc) - _now() < timedelta(days=EXPIRY_WARN_DAYS):
-        out.append(_check("expires", None, f"The sign-in ends {datetime.fromtimestamp(exp, timezone.utc).date().isoformat()}.",
-                          "Add the App secret (Accounts › Facebook) and connect again: the Page token then has no end date."))
+    ends = datetime.fromtimestamp(exp, timezone.utc) if exp else None
+    if ends and ends - _now() < timedelta(days=EXPIRY_WARN_DAYS):
+        out.append(_check("expires", None, f"The sign-in ends {ends.date().isoformat()}.",
+                          "Add the App secret (Accounts › Facebook) and connect again: the Page token then has no end date.", until=ends))
+    elif ends:
+        out[0] = _check("signin", True, out[0]["say"], until=ends)
     granted = set(d.get("scopes") or [])
     use_cases = f"https://developers.facebook.com/apps/{app[0]}/use_cases/"
     missing = [p for p in FB_PERMS if p not in granted]
@@ -220,8 +244,8 @@ def _bsky_checks() -> tuple[list[dict], str | None]:
     st = bs.status()
     if not st.get("connected"):
         return [_check("signin", False, _scrub(st.get("error") or "Bluesky is not connected."), "Accounts › Bluesky › Sign in.")], st.get("account")
-    out = [_check("signin", True, f"Signed in as {st.get('account')}" + (" with an app password." if st.get("via") != "signin" else "."))]
     until = _when(st.get("until"))
+    out = [_check("signin", True, f"Signed in as {st.get('account')}" + (" with an app password." if st.get("via") != "signin" else "."), until=until)]
     if until and until - _now() < timedelta(days=EXPIRY_WARN_DAYS):
         out.append(_check("expires", None, f"The sign-in ends {until.date().isoformat()}; posts booked after that will not go out.",
                           "Accounts › Bluesky › Add app password: it never signs out.",
@@ -331,6 +355,11 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
             checks = [_check("chrome", True, "Your Chrome is linked: the studio posts here through it.")] if chrome is True else (
                 [_check("chrome", False, "Your Chrome is not linked, so posts booked here wait.",
                         "Settings › General & AI › Chrome link key, or open the studio's Chrome helper.")] if chrome is False else [])
+            seen = (req.get("signins") or {}).get(net) if by_chrome and chrome is not False else None
+            if seen is False:
+                checks.append(_check("signin", False, f"{NAMES.get(net, net)} is signed out in Chrome.", f"Accounts › {NAMES.get(net, net)} › Sign in."))
+            elif seen is True:
+                checks.append(_check("signin", True, f"{NAMES.get(net, net)} is signed in in Chrome."))
         fail = last_failure(posts, net, now)
         if fail:
             note = str(fail.get("note") or "")
@@ -341,7 +370,7 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
                                                           + (" because of the problem above." if same else f": {note}" if note else ".")),
                                  "Fix that, then Post › book it again (or post it by hand)." if same else
                                  "Fix what it says, then Post › book it again (or post it by hand)."))
-        out.append({"network": net, "name": NAMES.get(net, net), "via": via, "account": account, "state": _state(checks), "checks": checks})
+        out.append({"network": net, "name": NAMES.get(net, net), "via": via, "account": account, "state": _state(checks), **health(via, checks, now), "checks": checks})
     counts = {k: sum(1 for n in out if n["state"] == k) for k in ("ok", "warn", "bad")}
     return {"at": now.isoformat(timespec="seconds"), "networks": out, "counts": counts}
 

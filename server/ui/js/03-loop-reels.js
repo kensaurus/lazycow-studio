@@ -589,8 +589,10 @@ function makerEstimate() {
     ${blocked ? `<span class="warnline">${ico("alert", "sm")} ${tr("sys.blockedmsg")} <button data-sysopen="1" data-kind="open">${tr("sys.why")}</button></span>` : ""}
     <span class="meta">${tr("make.keepworking")}</span></div>`;
 }
-const NET_NAME = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", threads: "Threads", x: "X", linkedin: "LinkedIn", "line-voom": "LINE VOOM", "line-oa": "LINE", pinterest: "Pinterest", bluesky: "Bluesky", xiaohongshu: "小红书",
+const NET_NAME = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", threads: "Threads", x: "X", linkedin: "LinkedIn", "line-oa": "LINE", pinterest: "Pinterest", bluesky: "Bluesky", xiaohongshu: "小红书",
   // Two names the networks write in Japanese themselves (batch D): read in the page's language at each use.
+  // LINE's short videos (投稿), which replaced VOOM on 30 Sep 2026; the id keeps its old name so bookings still match.
+  get "line-voom"() { return lang === "ja" ? "LINE ショート動画" : "LINE short video"; },
   get "instagram-story"() { return lang === "ja" ? "Instagram ストーリーズ" : "Instagram Story"; },
   get "photo-story"() { return lang === "ja" ? "ストーリーズ（写真投稿）" : "Story (photo post)"; }, get gbp() { return lang === "ja" ? "Google マップ" : "Google Maps"; } };
 /* Where a reel is out, in one line: seven squares (one per network) and a sentence. */
@@ -718,15 +720,13 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-tclist]"); if (!b || b.disabled) return;
   tcListPage = Math.max(0, +b.dataset.tclist || 0); renderHome(true);
 });
-/** A booking at one of its network's other listed hours (channels.json postTimesJst; the usual one is 19:00 when listed,
-    else the first: server/autoplan.mjs postSlots): the hour test that Learn › Best time compares (BL-102, BL-109).
-    Returns the usual hour, or "" when it is not a test. */
+/** A booking at one of its network's other listed hours (amcHours): the hour test that Learn › Best time compares
+    (BL-102, BL-109). Returns the usual hour, or "" when it is not a test. */
 function tcTestHour(p) {
-  const hours = [...new Set((chanOf(p?.network)?.postTimesJst || []).filter((h) => /^\d{2}:\d{2}$/.test(h)))];
-  if (hours.length < 2 || !p?.at) return "";
-  const usual = hours.includes("19:00") ? "19:00" : hours[0];
+  const h = p?.at ? amcHours(p.network) : null;
+  if (!h?.others.length) return "";
   const hm = new Date(p.at).toLocaleTimeString("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hour12: false });
-  return hm !== usual && hours.includes(hm) ? usual : "";
+  return h.others.includes(hm) ? h.usual : "";
 }
 const POST_PAGE = 20;
 function postPager(total, size = POST_PAGE) {

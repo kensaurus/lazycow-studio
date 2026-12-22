@@ -1,6 +1,6 @@
 # AI assist API: request and response shapes
 
-For the AI panel. Server: `server/review.mjs`; logic: `py/studio/ai.py`; render wiring: `py/studio/reels.py` (`_shots`),
+For the AI panel. Server: `server/routes/ai.mjs`; logic: `py/studio/ai.py`; render wiring: `py/studio/reels.py` (`_shots`),
 `py/studio/sound.py` (`choose_music`, `mix`, `credits`), `py/studio/youtube.py` (`synthetic`); providers:
 `shared/ai-providers.json` and `py/studio/providers/`; tests: `py/tests/test_ai.py`, `py/tests/test_providers.py`, `test/mcp.test.mjs`.
 

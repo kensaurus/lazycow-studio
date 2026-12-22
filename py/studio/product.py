@@ -2081,9 +2081,7 @@ def review(req: dict) -> dict:
     vid = str(req.get("slug") or "")
     _, _, mp4, pl = _render_of(vid)
     dest = HOME / parse_video_id(vid)[0] / "renders" / f"{parse_video_id(vid)[1]}.review.json"
-    if req.get("fresh"):
-        dest.unlink(missing_ok=True)
-    return ai.review_file(vid, mp4, review_project(pl), dest)
+    return ai.review_file(vid, mp4, review_project(pl), dest, fresh=bool(req.get("fresh")))
 
 
 def last_review(req: dict) -> dict:

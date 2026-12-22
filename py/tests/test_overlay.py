@@ -84,7 +84,7 @@ def test_the_ranch_reads_its_words_from_its_overlay_exactly():
     assert youtube.PLAYLISTS == copy["youtube"]["playlists"] and wording.SITE_LINES == copy["wording"]["siteLines"]
     assert research.angle_system() == research.ANGLE_SYSTEM and copy["research"]["angleWho"] in research.ANGLE_SYSTEM
     b = config.RANCH_BRAND
-    assert brand.brand() == {"name": b["name"], "nameEn": b["nameEn"], "link": b["link"], "tags": b["tags"], "handle": b["handle"],
+    assert brand.brand() == {"name": b["name"], "nameEn": b["nameEn"], "about": b.get("about", ""), "link": b["link"], "tags": b["tags"], "handle": b["handle"],
                              "ranch": True}
     assert config.SPEC["ranch"] == b["place"] and config.SPEC["bannedSubstrings"] == b["bannedSubstrings"]
     assert brand.copy_rules()["registered"] == b["registered"] and brand.copy_rules()["bare"] == b["bareWord"]

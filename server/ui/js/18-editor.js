@@ -1,4 +1,130 @@
 /* ---------- edit model ---------- */
+/* et.*: the editor's fixed buttons (data-t and data-tt in server/editor.html); ins.*: its panels */
+Object.assign(I18N.en, {
+  "et.nname": "Name (lowercase, dashes)", "et.nsince": "Prefer footage taken since (optional)", "et.nfaces": "Allow people's faces (needs consent before approval)", "et.ncancel": "Cancel", "et.ngo": "Make the draft",
+  "et.in": "In reel", "et.ex": "Exports", "et.ai": "AI", "et.rendered": "Rendered", "et.cover": "Use as cover",
+  "et.props": "Properties", "et.unsaved": "Unsaved edits", "et.revert": "Revert", "et.render": "Save & render", "et.time": "Time",
+  "et.issues": "Issues", "et.text": "Text", "et.video": "Video", "et.music": "Music", "et.sfx": "Effects",
+  "et.mix": "Mix", "et.new": "New reel from a theme", "et.t.in": "Clips in this reel with full source details", "et.t.ex": "Which file goes to which network", "et.t.ai": "AI touches for this reel: priced first, inside your AI limits",
+  "et.t.gut": "Drag to resize · double-click to reset", "et.t.mode": "Rendered: the final file. Edit preview: your unsaved timeline, fast approximation.", "et.t.prev": "Previous frame (←)", "et.t.play": "Play / pause (Space)", "et.t.next": "Next frame (→)",
+  "et.t.loop": "Loop", "et.t.safe": "Show where each network's buttons and captions cover the picture (click to cycle)", "et.t.cover": "Use this frame as the cover for every network", "et.t.sound": "Sound in the edit preview: clip sound and the chosen music (the render mixes it properly)", "et.t.undo": "Undo (Ctrl+Z)",
+  "et.t.redo": "Redo (Ctrl+Shift+Z)", "et.t.split": "Split the clip at the playhead (Ctrl+B)", "et.t.triml": "Trim the part left of the playhead (Q)", "et.t.trimr": "Trim the part right of the playhead (W)", "et.t.del": "Delete selected (Delete)",
+  "et.t.snap": "Snap to the 0.5 s beat grid, clip edges and the playhead (N)", "et.t.magnet": "Main track magnet: no gaps, clips close up (always on)", "et.t.zout": "Zoom out (Ctrl+-)", "et.t.zin": "Zoom in (Ctrl+=)", "et.t.zfit": "Fit the reel (Shift+Z)",
+  "et.t.revert": "Throw away unsaved edits", "et.t.render": "Save the edit and render all sizes and channel packages", "et.t.issues": "Every issue at its time: click one to jump there", "et.t.v2": "V2: cutaways and paper-print insets over the main shots", "et.newd": "The studio finds a clip for each part of the story and makes a draft. You check it, then edit or approve.",
+  "ins.edit": "Edit preview (unsaved)", "ins.rendered": "Rendered", "ins.safe": "Safe zone", "ins.textarea": "Text area",
+});
+Object.assign(I18N.ja, {
+  "et.nname": "名前（英小文字とハイフン）", "et.nsince": "この日以降に撮った素材を優先（任意）", "et.nfaces": "人の顔が映った素材も使う（承認前に同意が必要）", "et.ncancel": "やめる", "et.ngo": "下書きを作る",
+  "et.in": "リール内", "et.ex": "書き出し", "et.ai": "AI", "et.rendered": "書き出し済み", "et.cover": "表紙にする",
+  "et.props": "プロパティ", "et.unsaved": "未保存の編集", "et.revert": "元に戻す", "et.render": "保存して書き出し", "et.time": "時間",
+  "et.issues": "要確認", "et.text": "文字", "et.video": "映像", "et.music": "音楽", "et.sfx": "効果音",
+  "et.mix": "ミックス", "et.new": "テーマから新しいリール", "et.t.in": "このリールのクリップと、元の素材の詳しい情報", "et.t.ex": "どのファイルをどのSNSに出すか", "et.t.ai": "このリールのAI加工：先に料金を表示し、AIの上限内で実行",
+  "et.t.gut": "ドラッグで幅を変更・ダブルクリックで元に戻す", "et.t.mode": "書き出し済み：完成したファイル。編集プレビュー：未保存の編集を簡単に再生したもの。", "et.t.prev": "前のコマ（←）", "et.t.play": "再生・一時停止（Space）", "et.t.next": "次のコマ（→）",
+  "et.t.loop": "くり返し", "et.t.safe": "各SNSのボタンや説明文が映像に重なる場所を表示（押すたびに切り替え）", "et.t.cover": "このコマを全SNSの表紙にする", "et.t.sound": "編集プレビューの音：素材の音と選んだ音楽（書き出すときに正しくミックスします）", "et.t.undo": "元に戻す（Ctrl+Z）",
+  "et.t.redo": "やり直す（Ctrl+Shift+Z）", "et.t.split": "再生位置でクリップを分割（Ctrl+B）", "et.t.triml": "再生位置より左をカット（Q）", "et.t.trimr": "再生位置より右をカット（W）", "et.t.del": "選んだものを削除（Delete）",
+  "et.t.snap": "0.5秒の目盛り、クリップの端、再生位置に吸着（N）", "et.t.magnet": "メイントラックは常に間を詰めます", "et.t.zout": "縮小（Ctrl+-）", "et.t.zin": "拡大（Ctrl+=）", "et.t.zfit": "全体を表示（Shift+Z）",
+  "et.t.revert": "未保存の編集を捨てる", "et.t.render": "編集を保存し、全サイズと各SNS用のファイルを書き出す", "et.t.issues": "気になる点を時間順に表示。押すとその位置へ移動", "et.t.v2": "V2：メインのショットに重ねる差し込みとはめ込み", "et.newd": "ストーリーの場面ごとにクリップを選び、下書きを作ります。確認してから、編集するか承認してください。",
+  "ins.edit": "編集プレビュー（未保存）", "ins.rendered": "書き出し済み", "ins.safe": "安全範囲", "ins.textarea": "文字の範囲",
+});
+Object.assign(I18N.en, {
+  "ins.proxy": "Small preview copy. A long drone file takes a moment the first time.", "ins.add": "Add at playhead", "ins.vetotip": "Reels the studio makes never pick this clip. You can still add it by hand.", "ins.vetoed": "Hidden from auto-picks", "ins.veto": "Never auto-pick",
+  "ins.event": "Event", "ins.camera": "Camera", "ins.taken": "Taken", "ins.place": "Place", "ins.source": "Source", "ins.faces": "Faces", "ins.light": "Season and light", "ins.used": "Used in", "ins.unknown": "unknown", "ins.none": "none found",
+  "ins.near": "at your place (GPS)", "ins.away": "away (GPS)", "ins.nogps": "no location in the file", "ins.unused": "not used yet", "ins.tags": "What is in it",
+  "ins.vetooff": "{f} will not be auto-picked again", "ins.vetoon": "{f} can be auto-picked again", "ins.clip": "Clip {n}", "ins.grade": "Left: as shot. Right: with the reel's colours.", "ins.file": "File", "ins.folder": "Folder", "ins.hdr": "HDR, brought to normal range", "ins.gps": "Location", "ins.gpsv": "{f} · folder: {d}",
+  "ins.onscreen": "On screen", "ins.in": "Starts at", "ins.set": "{s} s (set)", "ins.auto": "{s} s (picked)", "ins.autolater": "picked when it renders", "ins.notes": "Notes", "ins.check": "Check",
+  "ins.cliphelp": "Drag the clip to move it, drag its edges to trim (steps of 0.5 s). Q and W trim at the playhead, Ctrl+B splits, Delete removes.",
+  "ins.inset": "Inset (paper print)", "ins.cutaway": "Cutaway", "ins.insetd": "A second clip as a tilted print over the shot underneath. Both play; the sound is the shot underneath.", "ins.cutd": "A detail shot over the running shot. The shot underneath keeps its sound.",
+  "ins.when": "When", "ins.why": "Why", "ins.byhand": "added by hand", "ins.consent": "{n}: consent needed", "ins.toCut": "Make it a cutaway", "ins.toInset": "Make it an inset", "ins.dropLayer": "Remove layer",
+  "ins.layerhelp": "Changes need Save & render. A layer never sits on the first half second, never overlaps another and never repeats a clip of this reel.", "ins.layergone": "Layer removed. Save & render to apply.", "ins.layerchg": "Layer changed. Save & render to apply.",
+  "ins.caption": "Caption", "ins.ja": "Japanese", "ins.en": "English", "ins.rule": "Rule", "ins.rulev": "Prices and claims are checked against your approved lines when it renders.", "ins.playb": "Play", "ins.pauseb": "Pause",
+  "ins.unusedtip": "Not used in any reel yet", "ins.usedtip": "Used in: {l}", "ins.nofaces": "no faces", "ins.nofacestip": "Hide clips with faces", "ins.atplace": "my place", "ins.atplacetip": "Only footage taken at your place, by GPS or by its folder", "ins.hidden": "hidden",
+  "ins.style": "Style changed. Save & render to apply.", "ins.surprise": "Surprise me", "ins.surprisetip": "A new type, colours, motion and grade at random", "ins.dress": "Type, colours and motion", "ins.house": "standard", "ins.d.typeKit": "Type", "ins.d.palette": "Colours", "ins.d.motion": "Words arrive", "ins.d.grade": "Colour grade",
+  "ins.pickin": "Put the playhead inside a clip", "ins.picktime": "Pick a time first", "ins.qdone": "Trimmed left of the playhead (Q)", "ins.wdone": "Trimmed right of the playhead (W)", "ins.clipgone": "Clip removed, the rest closed up", "ins.capgone": "Caption removed",
+  "ins.copied": "Post text copied", "ins.reminder": "Reminder set: {n} {t}", "ins.marked": "Marked posted", "ins.snapon": "Snapping on", "ins.snapoff": "Snapping off",
+});
+Object.assign(I18N.ja, {
+  "ins.proxy": "小さいプレビュー用の動画です。長いドローン動画は、初回だけ少し時間がかかります。", "ins.add": "再生位置に追加", "ins.vetotip": "スタジオが作るリールでは、このクリップを選びません。手では追加できます。", "ins.vetoed": "自動では選びません", "ins.veto": "自動で選ばない",
+  "ins.event": "イベント", "ins.camera": "カメラ", "ins.taken": "撮影日", "ins.place": "場所", "ins.source": "元の動画", "ins.faces": "顔", "ins.light": "季節と光", "ins.used": "使ったリール", "ins.unknown": "不明", "ins.none": "なし",
+  "ins.near": "ご自分の場所（GPS）", "ins.away": "別の場所（GPS）", "ins.nogps": "ファイルに位置情報なし", "ins.unused": "まだ未使用", "ins.tags": "映っているもの",
+  "ins.vetooff": "{f}は、これから自動では選びません", "ins.vetoon": "{f}を、また自動で選べるようにしました", "ins.clip": "クリップ{n}", "ins.grade": "左：撮影したまま　右：リールの色", "ins.file": "ファイル", "ins.folder": "フォルダー", "ins.hdr": "HDRを通常の明るさに変換", "ins.gps": "位置情報", "ins.gpsv": "{f}・フォルダー：{d}",
+  "ins.onscreen": "表示時間", "ins.in": "開始位置", "ins.set": "{s}秒（指定）", "ins.auto": "{s}秒（自動）", "ins.autolater": "書き出すときに自動で決定", "ins.notes": "メモ", "ins.check": "要確認",
+  "ins.cliphelp": "クリップをドラッグして移動、端をドラッグして長さを調整（0.5秒ずつ）。QとWは再生位置でカット、Ctrl+Bで分割、Deleteで削除。",
+  "ins.inset": "はめ込み（紙の写真風）", "ins.cutaway": "差し込み", "ins.insetd": "下のショットの上に、2つ目のクリップを傾けた写真のように重ねます。両方が動き、音は下のショットのものです。", "ins.cutd": "流れているショットの上に、細部のショットを重ねます。音は下のショットのままです。",
+  "ins.when": "時間", "ins.why": "理由", "ins.byhand": "手で追加", "ins.consent": "{n}人：同意が必要", "ins.toCut": "差し込みにする", "ins.toInset": "はめ込みにする", "ins.dropLayer": "レイヤーを削除",
+  "ins.layerhelp": "変更は「保存して書き出し」で反映されます。最初の0.5秒には置けず、重ならず、このリールのクリップは繰り返しません。", "ins.layergone": "レイヤーを削除しました。「保存して書き出し」で反映されます。", "ins.layerchg": "レイヤーを変えました。「保存して書き出し」で反映されます。",
+  "ins.caption": "字幕", "ins.ja": "日本語", "ins.en": "英語", "ins.rule": "ルール", "ins.rulev": "書き出すときに、値段や表現を承認済みの言葉と照らし合わせます。", "ins.playb": "再生", "ins.pauseb": "一時停止",
+  "ins.unusedtip": "どのリールにもまだ使っていません", "ins.usedtip": "使ったリール：{l}", "ins.nofaces": "顔なし", "ins.nofacestip": "顔が映ったクリップを隠す", "ins.atplace": "自分の場所", "ins.atplacetip": "GPSかフォルダーから、ご自分の場所で撮ったとわかる素材だけ", "ins.hidden": "非表示",
+  "ins.style": "スタイルを変えました。「保存して書き出し」で反映されます。", "ins.surprise": "おまかせ", "ins.surprisetip": "書体・色・動き・色調をランダムに変えます", "ins.dress": "書体・色・動き", "ins.house": "標準", "ins.d.typeKit": "書体", "ins.d.palette": "色", "ins.d.motion": "文字の出方", "ins.d.grade": "色調",
+  "ins.pickin": "再生位置をクリップの中に置いてください", "ins.picktime": "先に日時を選んでください", "ins.qdone": "再生位置より左をカットしました（Q）", "ins.wdone": "再生位置より右をカットしました（W）", "ins.clipgone": "クリップを削除し、間を詰めました", "ins.capgone": "字幕を削除しました",
+  "ins.copied": "投稿文をコピーしました", "ins.reminder": "リマインダーを設定しました：{n} {t}", "ins.marked": "投稿済みにしました", "ins.snapon": "スナップをオンにしました", "ins.snapoff": "スナップをオフにしました",
+});
+/* The rest of the editor's words: the header, the library, sound, and what each button answers (23 Dec 2026). */
+Object.assign(I18N.en, {
+  "et.play": "Play", "et.size": "Preview size", "et.help": "Help", "et.refresh": "Refresh", "et.syscheck": "System check", "et.pages": "Pages",
+  "et.t.brand": "Lazycow Studio by kensaurus", "et.t.about": "About Lazycow Studio: version, credits, licences", "et.t.pal": "Search reels, pages, networks and help, or type what you want to do",
+  "et.t.start": "Getting started: what to set up next", "et.t.help": "Help and keyboard shortcuts (?)", "et.t.qprev": "Previous reel waiting for review", "et.t.qpos": "Reels waiting for your review",
+  "et.t.qnext": "Next reel waiting for review", "et.t.news": "What is happening with your posts", "et.t.sync": "Refresh: reels, posts and YouTube", "et.t.sys": "Can this computer run the studio?",
+  "et.t.consent": "People are on camera and agreed to be shown", "et.t.reject": "Reject with a note, then go to the next reel",
+  "et.t.approve": "Copy every network's files to the ready folder, then go to the next reel", "et.t.lib": "All tagged photos and videos", "et.t.aud": "Music and sound effects (CC0, licence kept)",
+  "et.t.a916": "9:16 · 1080×1920 · Reels, Shorts, TikTok", "et.t.a45": "4:5 · 1080×1350 · LinkedIn, Facebook feed", "et.t.a169": "16:9 · 1920×1080 · X, web pages", "et.consent": "Consent OK",
+  "et.reject": "Reject", "et.approve": "Approve", "et.lib": "Library", "et.aud": "Audio", "et.qof": "{i} of {n} to review", "et.qn": "{n} to review", "et.qnone": "none waiting",
+  "et.s.column": "Column", "et.s.column.d": "Vertical headline top-right, captions low", "et.s.centre": "Centre", "et.s.centre.d": "Headline centred in the upper third, captions centred low",
+  "et.s.lower": "Lower third", "et.s.lower.d": "Headline low, captions high", "et.s.split": "Split", "et.s.split.d": "Vertical headline top-left, captions low",
+  "et.colorown": "Shots keep their own colour. Save & render to apply.", "et.steady": "Steady handheld: {v}. Save & render to apply.", "et.layoutset": "Text layout: {s}. Save & render to apply.",
+  "et.autopick": "auto pick at render", "et.listen": "Listen", "et.madehere": "made here", "et.source": "source", "et.inuse": "in use", "et.use": "Use",
+  "et.audnote": "Free to use: CC0, public domain or made here. Each delivery has a credits.txt. Music dips when a clip has its own sound.", "et.thisreel": "This reel",
+  "et.auto.d": "The studio picks a track that fits the theme", "et.auto": "Auto", "et.nomusic": "No music", "et.fx.d": "A whoosh into each caption, a riser and a soft hit on the end card",
+  "et.volume": "Volume", "et.startat": "Start at", "et.sinto": "s into the track", "et.apply.d": "Re-mix music and effects onto the rendered picture (~30 s), then re-package every network",
+  "et.apply": "Apply sound", "et.notracks": "No tracks yet: search below.", "et.audq": "Find more CC0 music: calm piano, folk guitar…", "et.findm": "Find music", "et.findfx": "Find effects",
+  "et.chosen": "Music chosen. Apply sound to hear it in the render.", "et.searching": "searching Openverse (CC0 only)…", "et.got": "{n} new for “{q}”",
+  "et.alsochanged": "You also changed clips or words: use Save & render (it includes the sound).", "et.colormatch": "Shots are matched in colour. Save & render to apply.",
+  "et.wstill": "Words stay still while the voice reads. Save & render to apply.", "et.wlight": "Words light up as the voice reads them. Save & render to apply.",
+  "et.fshow": "Faces show. Save & render to redraw.", "et.fblur": "Faces will be blurred. Save & render to apply.", "et.fxon": "Effects on", "et.fxoff": "Effects off", "et.automusic": "Auto music",
+  "et.sndnew": "changed: apply to hear it in the player", "et.sndsame": "the player has this sound", "et.already": "{f} is already in this reel, each file is used once",
+  "et.added": "Added {f}. The best 1.5 s is picked when you render.", "et.r.twice": "a file is used twice", "et.r.photos": "too many photos ({n}/{m})",
+  "et.r.length": "length {t} s (keep {lo}–{hi} s)", "et.r.long": "a shot over {n} s", "et.r.hook": "no hook in the first 0.5 s",
+  "et.tiletip": "Drag onto the timeline, or double-click to add at the playhead", "et.faces": "{n} face(s): needs consent", "et.photo": "photo",
+  "et.search": "Search in words: sunset, food, a person, drone over a field…", "et.anyseason": "any season", "et.event": "Event (folder)", "et.anyevent": "any event", "et.shown": "shown",
+  "et.once": "used once", "et.more": "used 2+", "et.nomatch": "Nothing matches.", "et.clips": "{n} clips. Click to jump; drag on the timeline to reorder.", "et.onscreen": "{s} s on screen",
+  "et.from": "from {s} s", "et.fromauto": "from {s} s (auto)", "et.best": "best part picked at render", "et.check": "Check this clip", "et.nolayers": "No picture-in-picture or overlays on this reel",
+  "et.mixtip": "The rendered mix: clip sound + music + effects", "et.choosem": "No music · click to choose", "et.autop": "auto pick", "et.ytup": "Uploading {s} to YouTube…",
+  "et.unlisted": "unlisted", "et.c.first": "Covers come from the rendered video. Save & render first, or Revert.", "et.c.cut": "Cutting covers at {s} s…",
+  "et.c.set": "Cover set at {s} s for {n} networks", "et.fix": "Fix first", "et.pick": "Pick a theme and a name (lowercase, dashes)", "et.assemble": "Assembling {s} from the library…",
+  "et.why": "What is wrong with it? (kept with the reel)", "et.approved": "Approved. Its files are being copied to {f}", "et.alldone": "Nothing left to review",
+  "et.savefirst": "Save & render (or Apply sound) before approving", "et.lufs": "LUFS (target about -14)", "et.trimmed": "Trimmed", "et.moved": "Moved", "et.mixing": "Mixing sound",
+  "et.rendering": "Rendering", "et.mixed": "{s} has its new sound", "et.done": "{s} rendered", "et.did.reject": "Rejected", "et.did.consent": "Consent saved", "et.nosave": "Could not save",
+  "et.nodismiss": "Could not dismiss", "et.g.mountains": "mountains", "et.g.field": "field", "et.g.tent": "tent", "et.g.fire": "fire", "et.g.snow": "snow", "et.g.deck": "deck", "et.g.food": "food",
+  "et.g.car": "car", "et.g.aerial": "aerial", "et.g.desk": "desk", "et.g.night": "night", "et.g.autumn": "autumn", "et.qa.next": "checked on the next render",
+  "et.qa.ok": "sound level, peaks, black and frozen frames, silence and format OK on every size",
+});
+Object.assign(I18N.ja, {
+  "et.play": "再生", "et.size": "プレビューの大きさ", "et.help": "ヘルプ", "et.refresh": "更新", "et.syscheck": "動作チェック", "et.pages": "ページ",
+  "et.t.brand": "kensaurusのLazycow Studio", "et.t.about": "Lazycow Studioについて：版、クレジット、ライセンス", "et.t.pal": "リール、ページ、SNS、ヘルプを探す。やりたいことを書いてもOK", "et.t.start": "はじめに：次に設定すること",
+  "et.t.help": "ヘルプとキーボード操作（?）", "et.t.qprev": "確認待ちの前のリール", "et.t.qpos": "確認待ちのリール", "et.t.qnext": "確認待ちの次のリール", "et.t.news": "投稿の動き", "et.t.sync": "更新：リール、投稿、YouTube",
+  "et.t.sys": "このパソコンでスタジオを動かせるか確かめる", "et.t.consent": "写っている人が、出てもよいと言っています", "et.t.reject": "理由を書いて差し戻し、次のリールへ", "et.t.approve": "各SNSのファイルをreadyフォルダへコピーし、次のリールへ", "et.t.lib": "タグ付きの写真と動画すべて",
+  "et.t.aud": "音楽と効果音（CC0、ライセンスも保存）", "et.t.a916": "9:16・1080×1920・リール、ショート、TikTok", "et.t.a45": "4:5・1080×1350・LinkedIn、Facebookのフィード", "et.t.a169": "16:9・1920×1080・X、Webページ", "et.consent": "同意あり",
+  "et.reject": "差し戻す", "et.approve": "承認", "et.lib": "素材", "et.aud": "音", "et.qof": "確認待ち {i}/{n}", "et.qn": "確認待ち {n}件", "et.qnone": "確認待ちなし", "et.s.column": "縦組み",
+  "et.s.column.d": "見出しは右上に縦書き、字幕は下", "et.s.centre": "中央", "et.s.centre.d": "見出しは上寄りの中央、字幕は下の中央", "et.s.lower": "下寄せ", "et.s.lower.d": "見出しは下、字幕は上", "et.s.split": "左右",
+  "et.s.split.d": "見出しは左上に縦書き、字幕は下", "et.colorown": "色はカットごとのまま。「保存して書き出し」で反映します。", "et.steady": "手ぶれ補正：{v}。「保存して書き出し」で反映します。", "et.layoutset": "文字の配置：{s}。「保存して書き出し」で反映します。",
+  "et.autopick": "書き出しのときに自動で選びます", "et.listen": "聴く", "et.madehere": "スタジオ製", "et.source": "出典", "et.inuse": "使用中", "et.use": "使う",
+  "et.audnote": "使用は自由です（CC0、パブリックドメイン、またはスタジオ製）。納品ごとにcredits.txtが付きます。クリップに音があるときは、音楽が自動で下がります。", "et.thisreel": "このリール", "et.auto.d": "テーマに合う曲をスタジオが選びます", "et.auto": "自動",
+  "et.nomusic": "音楽なし", "et.fx.d": "字幕ごとの風切り音、終わりの画面の前の盛り上がりと小さな一打", "et.volume": "音量", "et.startat": "開始位置", "et.sinto": "秒から", "et.apply.d": "書き出した映像に音楽と効果音を付け直し（約30秒）、各SNS用のファイルを作り直します",
+  "et.apply": "音を反映", "et.notracks": "まだ曲がありません。下で探せます。", "et.audq": "CC0の曲を英語で探す：calm piano、folk guitar…", "et.findm": "曲を探す", "et.findfx": "効果音を探す", "et.chosen": "曲を選びました。「音を反映」で聴けます。",
+  "et.searching": "Openverseを検索中（CC0のみ）…", "et.got": "「{q}」で新しく{n}件", "et.alsochanged": "クリップや文字も変わっています。「保存して書き出し」を使ってください（音も入ります）。", "et.colormatch": "カットの色をそろえます。「保存して書き出し」で反映します。",
+  "et.wstill": "読み上げ中も文字は動きません。「保存して書き出し」で反映します。", "et.wlight": "読み上げに合わせて文字が光ります。「保存して書き出し」で反映します。", "et.fshow": "顔をそのまま出します。「保存して書き出し」で描き直します。", "et.fblur": "顔をぼかします。「保存して書き出し」で反映します。",
+  "et.fxon": "効果音あり", "et.fxoff": "効果音なし", "et.automusic": "音楽は自動", "et.sndnew": "変更あり：反映すると聴けます", "et.sndsame": "この音で再生中", "et.already": "{f} はもう入っています（同じファイルは一度だけ）",
+  "et.added": "{f} を入れました。いちばん良い1.5秒は書き出しのときに選びます。", "et.r.twice": "同じファイルを2回使っています", "et.r.photos": "写真が多すぎます（{n}/{m}）", "et.r.length": "長さ{t}秒（{lo}〜{hi}秒に）", "et.r.long": "{n}秒を超えるカットがあります",
+  "et.r.hook": "最初の0.5秒に見出しがありません", "et.tiletip": "タイムラインへドラッグ、またはダブルクリックで再生位置に追加", "et.faces": "{n}人写っています：同意が必要", "et.photo": "写真", "et.search": "言葉で探す：夕焼け、料理、人、畑の空撮…", "et.anyseason": "どの季節も",
+  "et.event": "イベント（フォルダ）", "et.anyevent": "どのイベントも", "et.shown": "表示中", "et.once": "1回使用", "et.more": "2回以上", "et.nomatch": "当てはまるものがありません。", "et.clips": "{n}クリップ。クリックで移動、並べ替えはタイムラインでドラッグ。",
+  "et.onscreen": "{s}秒表示", "et.from": "{s}秒から", "et.fromauto": "{s}秒から（自動）", "et.best": "いちばん良い部分を書き出しのときに選びます", "et.check": "このクリップを確認", "et.nolayers": "重ねた映像はありません",
+  "et.mixtip": "書き出した音：クリップの音＋音楽＋効果音", "et.choosem": "音楽なし・クリックで選ぶ", "et.autop": "自動で選択", "et.ytup": "{s} をYouTubeへアップロード中…", "et.unlisted": "限定公開",
+  "et.c.first": "表紙は書き出した動画から作ります。先に「保存して書き出し」か「元に戻す」を押してください。", "et.c.cut": "{s}秒の画面で表紙を作っています…", "et.c.set": "{n}個のSNSの表紙を{s}秒の画面にしました", "et.fix": "先に直してください",
+  "et.pick": "テーマと名前（英小文字とハイフン）を選んでください", "et.assemble": "素材から {s} を組み立てています…", "et.why": "どこを直しますか？（リールと一緒に残ります）", "et.approved": "承認しました。ファイルを {f} へコピーしています", "et.alldone": "確認待ちはもうありません",
+  "et.savefirst": "承認の前に「保存して書き出し」か「音を反映」を押してください", "et.lufs": "LUFS（目安は-14）", "et.trimmed": "長さを変えました", "et.moved": "動かしました", "et.mixing": "音を作っています", "et.rendering": "書き出し中",
+  "et.mixed": "{s} の音を付け直しました", "et.done": "{s} の書き出しが終わりました", "et.did.reject": "差し戻しました", "et.did.consent": "同意を保存しました", "et.nosave": "保存できませんでした", "et.nodismiss": "閉じられませんでした",
+  "et.g.mountains": "山", "et.g.field": "畑", "et.g.tent": "テント", "et.g.fire": "火", "et.g.snow": "雪", "et.g.deck": "デッキ", "et.g.food": "料理", "et.g.car": "車", "et.g.aerial": "空撮", "et.g.desk": "机",
+  "et.g.night": "夜", "et.g.autumn": "秋", "et.qa.next": "次の書き出しで確かめます", "et.qa.ok": "音量、黒い画面、止まった画面、無音、形式は、どのサイズも問題ありません",
+});
 function commit(fn, label) {
   history.push(JSON.stringify(edit)); future = [];
   fn();
@@ -32,7 +158,7 @@ function maxLen(s) { if (s.kind === "photo") return 2.0; return s.srcDur ? Math.
 
 function splitAt() {
   const i = shotAt(t), s = edit.shots[i], st = starts()[i];
-  const a = snapLen(t - st); if (a <= 0 || a >= s.sec) return toast("Put the playhead inside a clip to split it");
+  const a = snapLen(t - st); if (a <= 0 || a >= s.sec) return toast(tr("ins.pickin"));
   commit(() => {
     const b = { ...JSON.parse(JSON.stringify(s)), sec: +(s.sec - a).toFixed(2), start: +(inPoint(s) + a).toFixed(2), mezz: null };
     s.sec = a; s.start = inPoint(s); s.mezz = null;
@@ -41,25 +167,25 @@ function splitAt() {
 }
 function trimLeft() {
   const i = shotAt(t), s = edit.shots[i], st = starts()[i], cut = snapLen(t - st);
-  if (cut <= 0 || cut >= s.sec) return toast("Put the playhead inside a clip");
-  commit(() => { s.start = +(inPoint(s) + cut).toFixed(2); s.sec = +(s.sec - cut).toFixed(2); s.mezz = null; t = st; }, "Trimmed left of the playhead (Q)");
+  if (cut <= 0 || cut >= s.sec) return toast(tr("ins.pickin"));
+  commit(() => { s.start = +(inPoint(s) + cut).toFixed(2); s.sec = +(s.sec - cut).toFixed(2); s.mezz = null; t = st; }, tr("ins.qdone"));
 }
 function trimRight() {
   const i = shotAt(t), s = edit.shots[i], st = starts()[i], keep = snapLen(t - st);
-  if (keep <= 0 || keep >= s.sec) return toast("Put the playhead inside a clip");
-  commit(() => { s.start = inPoint(s); s.sec = keep; s.mezz = null; }, "Trimmed right of the playhead (W)");
+  if (keep <= 0 || keep >= s.sec) return toast(tr("ins.pickin"));
+  commit(() => { s.start = inPoint(s); s.sec = keep; s.mezz = null; }, tr("ins.wdone"));
 }
 function deleteSel() {
-  if (sel?.type === "shot") commit(() => { edit.shots.splice(sel.i, 1); sel = null; }, "Clip removed, the rest closed up");
-  else if (sel?.type === "beat" && edit.beats[sel.i]?.kind !== "end") commit(() => { edit.beats.splice(sel.i, 1); sel = null; }, "Caption removed");
+  if (sel?.type === "shot") commit(() => { edit.shots.splice(sel.i, 1); sel = null; }, tr("ins.clipgone"));
+  else if (sel?.type === "beat" && edit.beats[sel.i]?.kind !== "end") commit(() => { edit.beats.splice(sel.i, 1); sel = null; }, tr("ins.capgone"));
 }
 function insertAsset(item, index) {
   const rel = item.path.startsWith(MEDIA) ? item.path.slice(MEDIA.length).replaceAll("\\", "/") : item.path;
-  if (edit.shots.some((s) => s.file.toLowerCase() === item.file.toLowerCase())) return toast(`${esc(item.file)} is already in this reel, each file is used once`);
+  if (edit.shots.some((s) => s.file.toLowerCase() === item.file.toLowerCase())) return toast(tr("et.already", { f: esc(item.file) }));
   commit(() => {
     edit.shots.splice(index, 0, { src: rel, sec: 1.5, start: null, pan: null, role: "added in the editor", path: item.path, assetId: item.id, file: item.file,
       thumb: item.thumbs[0] || null, kind: item.kind, picked: null, srcDur: item.duration, mezz: null });
-  }, `Added ${esc(item.file)}. The best 1.5 s is picked when you render.`);
+  }, tr("et.added", { f: esc(item.file) }));
   if (item.kind === "video") fetch("/proxy?id=" + item.id).catch(() => {});
 }
 
@@ -67,16 +193,16 @@ function insertAsset(item, index) {
 function rules() {
   const out = [];
   const names = edit.shots.map((s) => s.file.toLowerCase());
-  if (new Set(names).size !== names.length) out.push("a file is used twice");
+  if (new Set(names).size !== names.length) out.push(tr("et.r.twice"));
   const photos = edit.shots.filter((s) => s.kind === "photo").length;
-  if (photos > 0.3 * edit.shots.length) out.push(`too many photos (${photos}/${edit.shots.length})`);
+  if (photos > 0.3 * edit.shots.length) out.push(tr("et.r.photos", { n: photos, m: edit.shots.length }));
   const T = total();
   // Each cut's own range and longest shot (py reels.LENGTH_RULE, SHOT_MAX): the long explainer 30-60 s, the site walk 25-40 s of shots up to 9 s.
   const [lo, hi] = edit.variant === "b-explainer" ? [30, 60] : edit.variant === "site-walk" ? [25, 40] : edit.variant === "one-take" ? [20, 30] : [8, 25];
   const most = edit.variant === "site-walk" ? 9 : edit.variant === "one-take" ? 14 : 4;
-  if (T < lo || T > hi) out.push(`length ${T.toFixed(1)} s (keep ${lo}–${hi} s)`);
-  if (edit.shots.some((s) => s.sec > most)) out.push(`a shot over ${most} s`);
-  if (!edit.beats.some((b) => b.kind === "hook" && b.startSec <= 0.5)) out.push("no hook in the first 0.5 s");
+  if (T < lo || T > hi) out.push(tr("et.r.length", { t: T.toFixed(1), lo, hi }));
+  if (edit.shots.some((s) => s.sec > most)) out.push(tr("et.r.long", { n: most }));
+  if (!edit.beats.some((b) => b.kind === "hook" && b.startSec <= 0.5)) out.push(tr("et.r.hook"));
   return out;
 }
 
@@ -91,7 +217,7 @@ function setAspect(a) {
   seekWant ??= player.currentTime || 0;  // keep the moment across sizes, unless a seek is already waiting
   player.src = file(reel.outputs[a]);
   paintSafe();
-  const spec = { "9x16": "1080×1920 · 9:16 · Reels, Shorts, TikTok, Threads, RED", "4x5": "1080×1350 · 4:5 · LinkedIn, Facebook feed", "16x9": "1920×1080 · 16:9 · X, kensaur.us, Zenn, note" }[a];
+  const spec = tr({ "9x16": "et.t.a916", "4x5": "et.t.a45", "16x9": "et.t.a169" }[a]);
   $("#specLine").innerHTML = `${ico("film", "sm")} ${spec} · 30 fps · H.264`;
 }
 function setMode(m) {
@@ -100,12 +226,12 @@ function setMode(m) {
   player.style.display = edit_ ? "none" : "";
   pv.style.display = edit_ ? "" : "none";
   if (!edit_) { pi.style.display = "none"; $("#caps").innerHTML = ""; }
-  $("#modeChip").innerHTML = edit_ ? `${ico("scissors", "sm")} Edit preview (unsaved)` : `${ico("eye", "sm")} Rendered`;
+  $("#modeChip").innerHTML = edit_ ? `${ico("scissors", "sm")} ${tr("ins.edit")}` : `${ico("eye", "sm")} ${tr("ins.rendered")}`;
   $("#modeChip").className = "mode chip " + (edit_ ? "warn" : "blue");
   syncSound();
 }
-function play() { playing = true; lastTick = performance.now(); if (mode === "rendered") player.play().catch(() => {}); /* a newer load interrupts it: harmless, not an error */ $("#play").innerHTML = `${ico("pause")}<span>Pause</span>`; }
-function pause() { playing = false; player.pause(); pv.pause(); pa.pause(); $("#play").innerHTML = `${ico("play")}<span>Play</span>`; }
+function play() { playing = true; lastTick = performance.now(); if (mode === "rendered") player.play().catch(() => {}); /* a newer load interrupts it: harmless, not an error */ $("#play").innerHTML = `${ico("pause")}<span>${tr("ins.pauseb")}</span>`; }
+function pause() { playing = false; player.pause(); pv.pause(); pa.pause(); $("#play").innerHTML = `${ico("play")}<span>${tr("ins.playb")}</span>`; }
 
 /* ---------- the edit preview has sound: clip sound plus the chosen track, kept in step with the playhead ---------- */
 const pa = $("#pa");
@@ -262,15 +388,15 @@ function renderStatus() {
 
 function libTile(it) {
   const used = it.usedIn.length;
-  const dur = it.kind === "video" ? `${(it.duration || 0).toFixed(1)}s` : "photo";
+  const dur = it.kind === "video" ? `${(it.duration || 0).toFixed(1)}s` : tr("et.photo");
   const sel_ = libSel === it.id ? "sel" : "";
   const season = it.season ? ico(SEASON_ICON[it.season] || "cal", "sm") : "";
-  return `<div class="tile ${sel_}" draggable="true" data-asset="${it.id}" title="${esc(it.file)}\n${esc(it.event || "")}\nDrag onto the timeline, or double-click to add at the playhead">
+  return `<div class="tile ${sel_}" draggable="true" data-asset="${it.id}" title="${esc(it.file)}\n${esc(it.event || "")}\n${esc(tr("et.tiletip"))}">
     <img src="${thumb(it.thumbs[0] || "", 320)}" data-thumbs='${esc(JSON.stringify(it.thumbs))}' loading="lazy" alt="">
-    <div class="tl"><span class="pill">${ico(it.kind === "video" ? "film" : "image", "sm")}${dur}</span>${it.faces ? `<span class="pill" title="${it.faces} face(s): needs consent">${ico("user", "sm")}${it.faces}</span>` : ""}</div>
-    <div class="tr">${used ? `<span class="pill used" title="Used in: ${esc(it.usedIn.join(", "))}">×${used}</span>` : `<span class="pill unused" title="Not used in any reel yet">unused</span>`}
-      ${it.place.startsWith("away") ? `<span class="pill away" title="GPS says away from the ranch">${ico("pin", "sm")}away</span>` : ""}
-      ${it.vetoed ? `<span class="pill away" title="Never auto-picked (you can still add it by hand)">${ico("x", "sm")}hidden</span>` : ""}</div>
+    <div class="tl"><span class="pill">${ico(it.kind === "video" ? "film" : "image", "sm")}${dur}</span>${it.faces ? `<span class="pill" title="${esc(tr("et.faces", { n: it.faces }))}">${ico("user", "sm")}${it.faces}</span>` : ""}</div>
+    <div class="tr">${used ? `<span class="pill used" title="${esc(tr("ins.usedtip", { l: it.usedIn.join(", ") }))}">×${used}</span>` : `<span class="pill unused" title="${esc(tr("ins.unusedtip"))}">${tr("ux2.pr.i.unused")}</span>`}
+      ${it.place.startsWith("away") ? `<span class="pill away" title="${esc(tr("ins.away"))}">${ico("pin", "sm")}${tr("ipl.out")}</span>` : ""}
+      ${it.vetoed ? `<span class="pill away" title="${esc(tr("ins.vetotip"))}">${ico("x", "sm")}${tr("ins.hidden")}</span>` : ""}</div>
     <div class="bl"><span class="pill">${ico(DEVICE_ICON[it.device] || "camera", "sm")}${esc((it.captured || "").slice(0, 10))}</span>${season}${footTags(it).slice(0, 3).map(([, x]) => `<span class="tag">${esc(x)}</span>`).join("")}</div>
   </div>`;
 }
@@ -282,25 +408,25 @@ function renderLeft() {
     const unused = items.filter((i) => !i.usedIn.length).length, once = items.filter((i) => i.usedIn.length === 1).length, more = items.filter((i) => i.usedIn.length > 1).length;
     const f = libFilters;
     el.innerHTML = `
-      <div class="search">${ico("search")}<input id="q" placeholder="${RANCH_WS ? "Search in words: tent at dusk, snow, pizza, drone over field…" : "Search in words: sunset, food, a person, drone over a field…"}" value="${esc(libQuery)}"></div>
+      <div class="search">${ico("search")}<input id="q" placeholder="${esc(tr("et.search"))}" value="${esc(libQuery)}"></div>
       <div class="row">
-        ${["", "video", "photo"].map((k) => `<button class="toggle ${f.kind === k || (!f.kind && !k) ? "on" : ""}" data-f="kind" data-v="${k}">${k ? ico(k === "video" ? "film" : "image", "sm") : ico("layers", "sm")}${k || "all"}</button>`).join("")}
-        ${RANCH_WS ? `<button class="toggle ${f.ranch ? "on" : ""}" data-f="ranch" title="Only footage the GPS or its folder puts at the ranch">${ico("pin", "sm")}ranch</button>` : ""}
-        <button class="toggle ${f.noFaces ? "on" : ""}" data-f="noFaces" title="Hide clips with faces">${ico("user", "sm")}no faces</button>
-        <button class="toggle ${f.unused ? "on" : ""}" data-f="unused" title="Only footage not used in any reel">unused</button>
+        ${["", "video", "photo"].map((k) => `<button class="toggle ${f.kind === k || (!f.kind && !k) ? "on" : ""}" data-f="kind" data-v="${k}">${k ? ico(k === "video" ? "film" : "image", "sm") : ico("layers", "sm")}${tr(k ? (k === "video" ? "f.video" : "f.photo") : "f.all")}</button>`).join("")}
+        ${RANCH_WS ? `<button class="toggle ${f.ranch ? "on" : ""}" data-f="ranch" title="${esc(tr("ins.atplacetip"))}">${ico("pin", "sm")}${tr("ins.atplace")}</button>` : ""}
+        <button class="toggle ${f.noFaces ? "on" : ""}" data-f="noFaces" title="${esc(tr("ins.nofacestip"))}">${ico("user", "sm")}${tr("ins.nofaces")}</button>
+        <button class="toggle ${f.unused ? "on" : ""}" data-f="unused" title="${esc(tr("ins.unusedtip"))}">${tr("ux2.pr.i.unused")}</button>
       </div>
       <div class="row">
-        <select id="fSeason" title="Season">${["", "spring", "summer", "autumn", "winter"].map((s) => `<option value="${s}" ${f.season === s ? "selected" : ""}>${s || "any season"}</option>`).join("")}</select>
-        <select id="fEvent" title="Event (folder)" style="flex:1;min-width:0"><option value="">any event</option>${lib.events.map((e) => `<option ${f.event === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>
+        <select id="fSeason" title="${esc(tr("f.g.season"))}">${["", "spring", "summer", "autumn", "winter"].map((s) => `<option value="${s}" ${f.season === s ? "selected" : ""}>${s ? tr("f.s." + s) : tr("et.anyseason")}</option>`).join("")}</select>
+        <select id="fEvent" title="${esc(tr("et.event"))}" style="flex:1;min-width:0"><option value="">${tr("et.anyevent")}</option>${lib.events.map((e) => `<option ${f.event === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>
       </div>
-      <div class="row">${["mountains", "field", "tent", "fire", "snow", "deck", "food", "car", "aerial", "desk", "night", "autumn"].map((tg) => `<button class="toggle ${f.tag === tg ? "on" : ""}" data-tag="${tg}">${ico(TAG_ICON[tg] || "tag", "sm")}${tg}</button>`).join("")}</div>
+      <div class="row">${["mountains", "field", "tent", "fire", "snow", "deck", "food", "car", "aerial", "desk", "night", "autumn"].map((tg) => `<button class="toggle ${f.tag === tg ? "on" : ""}" data-tag="${tg}">${ico(TAG_ICON[tg] || "tag", "sm")}${tr("et.g." + tg)}</button>`).join("")}</div>
       <div class="stats">
-        <div class="stat" data-quick="all"><b>${items.length}</b><span>shown</span></div>
-        <div class="stat" data-quick="unused"><b style="color:var(--accent)">${unused}</b><span>unused</span></div>
-        <div class="stat"><b>${once}</b><span>used once</span></div>
-        <div class="stat"><b style="color:var(--warn)">${more}</b><span>used 2+</span></div>
+        <div class="stat" data-quick="all"><b>${items.length}</b><span>${tr("et.shown")}</span></div>
+        <div class="stat" data-quick="unused"><b style="color:var(--accent)">${unused}</b><span>${tr("ux2.pr.i.unused")}</span></div>
+        <div class="stat"><b>${once}</b><span>${tr("et.once")}</span></div>
+        <div class="stat"><b style="color:var(--warn)">${more}</b><span>${tr("et.more")}</span></div>
       </div>
-      <div class="grid">${items.map(libTile).join("") || "<p class='note'>Nothing matches.</p>"}</div>`;
+      <div class="grid">${items.map(libTile).join("") || `<p class='note'>${tr("et.nomatch")}</p>`}</div>`;
     const q = $("#q");
     q.onkeydown = (e) => { if (e.key === "Enter") { libQuery = q.value; searchLibrary(); } };
     $("#fSeason").onchange = (e) => { libFilters.season = e.target.value || undefined; searchLibrary(); };
@@ -315,7 +441,7 @@ function renderLeft() {
   }
   if (ltab === "audio") { el.innerHTML = renderAudioTab(); return; }
   if (ltab === "ai") { el.innerHTML = renderAiTab(); return; }
-  el.innerHTML = `<p class="note">${edit.shots.length} clips in this ${isDirty() ? "edit" : "reel"}. Click to jump; drag on the timeline to reorder.</p>` +
+  el.innerHTML = `<p class="note">${tr("et.clips", { n: edit.shots.length })}</p>` +
     edit.shots.map((s, i) => {
       const m = reel.shots.find((x) => x.file === s.file);
       return `<div class="card ${sel?.type === "shot" && sel.i === i ? "sel" : ""}" data-shot="${i}">
@@ -323,7 +449,7 @@ function renderLeft() {
         <div><div class="name">${i + 1}. ${esc(s.file)}</div>
           <div class="meta">${ico(s.kind === "video" ? "film" : "image", "sm")} ${esc(s.src.split("/").slice(0, -1).join(" / "))}</div>
           ${m ? `<div class="meta">${ico(DEVICE_ICON[m.device] || "camera", "sm")} ${m.source.width}×${m.source.height} · ${m.source.fps ?? "?"} fps${m.source.hdr ? " · HDR" : ""} · ${esc((m.captured || "").slice(0, 10))}</div>` : ""}
-          <div class="meta">${ico("clock", "sm")} ${s.sec}s on screen${s.start != null ? ` · from ${s.start}s` : s.picked != null ? ` · from ${s.picked}s (auto)` : " · best window picked at render"}</div>
+          <div class="meta">${ico("clock", "sm")} ${tr("et.onscreen", { s: s.sec })} · ${s.start != null ? tr("et.from", { s: s.start }) : s.picked != null ? tr("et.fromauto", { s: s.picked }) : tr("et.best")}</div>
         </div></div>`;
     }).join("");
 }
@@ -414,11 +540,11 @@ function renderExports() {
       const got = files[c.id];
       const over = reel.durationSec > c.maxSec;
       return `<div class="chan" data-channel="${c.id}">
-        <div class="head">${netLogo(c.id)}<div style="flex:1"><b>${esc(c.name)}</b><div class="meta">${esc(c.who)}</div></div>
+        <div class="head">${netLogo(c.id)}<div style="flex:1"><b>${esc(c.name)}</b><div class="meta">${esc((lang === "ja" && c.whoJa) || c.who)}</div></div>
           ${got ? `<span class="chip ok">${ico("check", "sm")}${tr("ux2.exp.ready")}</span>` : `<span class="chip">${ico("clock", "sm")}${tr("ux2.exp.renderfirst")}</span>`}</div>
         <div class="row" style="margin-top:6px">${c.files.map((f) => `<span class="chip blue">${ico("film", "sm")}${f.aspect.replace("x", ":")} · ${f.w}×${f.h}</span>`).join("")}<span class="chip">30 fps</span>
           <span class="chip ${over ? "bad" : ""}">${ico("clock", "sm")}≤ ${c.maxSec >= 60 ? tr("ux2.exp.min", { n: Math.round(c.maxSec / 60) }) : tr("ux2.exp.sec", { n: c.maxSec })}</span></div>
-        <div class="meta">${esc(c.note)}</div>
+        <div class="meta">${esc((lang === "ja" && c.noteJa) || c.note)}</div>
         ${got ? `<div class="meta">${got.videos.map((v) => `${esc(v.file)} · ${v.w}×${v.h} · ${v.fps} fps · ${v.sec}s · ${v.mb} MB`).join("<br>")}</div>` : ""}
         ${got ? exportActions(c.id, got) : ""}
       </div>`;
@@ -576,13 +702,13 @@ function ytBox() {
   if (done) return `<div class="yt-box meta">${ico("check", "sm")} ${tr("x.already", { c: yt.channel?.title || "YouTube" })}</div>`;
   return `<div class="yt-box"><div class="meta" style="margin-bottom:6px">${ico("play", "sm")} ${esc(yt.channel?.title || "")} · ${tr("x.ytmeta")}</div>
     <div class="row"><input type="datetime-local" id="ytAt" value="${nextSlot()}">${tzHint()}<button class="primary" id="ytSchedule" data-kind="send">${ico("cal", "sm")}${tr("x.schedule")}</button></div>
-    <div class="row"><select id="ytPrivacy"><option value="private">${tr("yt.private")}</option><option value="unlisted">unlisted</option><option value="public">${tr("yt.public")}</option></select><button id="ytNow" data-kind="send">${ico("send", "sm")}${tr("x.uploadnow")}</button></div>
+    <div class="row"><select id="ytPrivacy"><option value="private">${tr("yt.private")}</option><option value="unlisted">${tr("et.unlisted")}</option><option value="public">${tr("yt.public")}</option></select><button id="ytNow" data-kind="send">${ico("send", "sm")}${tr("x.uploadnow")}</button></div>
     ${why("x.schednote")}</div>`;
 }
 async function ytUpload(body) {
   const what = body.at ? `goes public ${whenText(body.at)}` : `uploads now as ${body.privacy}`;
   if (!confirm(`${reel.slug} → ${yt.channel?.title || "YouTube"}\n${what}.\n\nSend it?`)) return;
-  try { await post("/api/youtube/upload", { slug: reel.slug, ...body }); toast(`${ico("send", "sm")} Uploading ${esc(reel.slug)} to YouTube…`, 4000); await loadOverview(); renderLeft(); }
+  try { await post("/api/youtube/upload", { slug: reel.slug, ...body }); toast(`${ico("send", "sm")} ${tr("et.ytup", { s: esc(reel.slug) })}`, 4000); await loadOverview(); renderLeft(); }
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 7000); }
 }
 document.addEventListener("click", async (e) => {
@@ -590,22 +716,22 @@ document.addEventListener("click", async (e) => {
   if (copy) {
     const ch = (reel.channels || []).find((c) => c.name === copy.dataset.copyPost);
     await navigator.clipboard.writeText(ch?.post || "");
-    return toast(`${ico("copy", "sm")} Post text copied`);
+    return toast(`${ico("copy", "sm")} ${tr("ins.copied")}`);
   }
   if (plan) {
     const at = zonedIso(document.querySelector(`[data-plan-at="${CSS.escape(plan.dataset.plan)}"]`)?.value);
-    if (!at) return toast("Pick a time first");
+    if (!at) return toast(tr("ins.picktime"));
     try {
       await post("/api/posts/plan", { slug: reel.slug, network: netOf(plan.dataset.plan), at });
       if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
-      toast(`${ico("cal", "sm")} Reminder set: ${esc(plan.dataset.plan)} ${esc(whenText(at))}`); await loadPosting();
+      toast(`${ico("cal", "sm")} ${tr("ins.reminder", { n: esc(plan.dataset.plan), t: esc(whenText(at)) })}`); await loadPosting();
     } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
     return;
   }
   if (posted) {
     const link = prompt("Link to the live post (optional):", "");
     if (link === null) return;
-    try { await post("/api/posts/done", { id: +posted.dataset.posted, url: link.trim() }); toast(`${ico("check", "sm")} Marked posted`); await loadPosting(); }
+    try { await post("/api/posts/done", { id: +posted.dataset.posted, url: link.trim() }); toast(`${ico("check", "sm")} ${tr("ins.marked")}`); await loadPosting(); }
     catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
     return;
   }
@@ -641,7 +767,7 @@ function roleText(role) {
 function loudWord(lufs) {
   const n = Number(lufs);
   const w = !Number.isFinite(n) ? "" : tr(n < -16 ? "ux2.pr.quiet" : n > -12 ? "ux2.pr.loud" : "ux2.pr.loudok");
-  return w ? `<span title="${esc(`${lufs} LUFS (target about -14)`)}">${w}</span>` : "";
+  return w ? `<span title="${esc(`${lufs} ${tr("et.lufs")}`)}">${w}</span>` : "";
 }
 function kv(rows) { return `<table class="kv">${rows.filter(Boolean).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table>`; }
 async function renderInspector() {
@@ -650,21 +776,21 @@ async function renderInspector() {
   if (sel?.type === "asset") {
     const a = await api("/api/asset?id=" + sel.id);
     if (sel?.type !== "asset" || sel.id !== a.id) return;
-    const media = a.kind === "video" ? `<video class="proof" src="/proxy?id=${a.id}" controls muted preload="metadata"></video><p class="note">Preview proxy (540p). The first open of a long drone file takes a moment.</p>` : `<img class="proof" src="${file(a.thumbs[0] || "")}" alt="">`;
+    const media = a.kind === "video" ? `<video class="proof" src="/proxy?id=${a.id}" controls muted preload="metadata"></video><p class="note">${tr("ins.proxy")}</p>` : `<img class="proof" src="${file(a.thumbs[0] || "")}" alt="">`;
     el.innerHTML = `<h3>${ico(a.kind === "video" ? "film" : "image")}${esc(a.file)}</h3>${media}
-      <div class="row"><button class="primary" id="addAsset" data-kind="do">${ico("plus")}Add at playhead</button>
-        <button id="vetoAsset" class="${lib.items.find((x) => x.id === a.id)?.vetoed ? "on" : ""}" title="Auto-made reels will never pick this clip (feet, a stranger, a bad take). You can still add it by hand." data-kind="quiet">${ico("x", "sm")}${lib.items.find((x) => x.id === a.id)?.vetoed ? "Hidden from auto-picks" : "Never auto-pick"}</button></div>
+      <div class="row"><button class="primary" id="addAsset" data-kind="do">${ico("plus")}${tr("ins.add")}</button>
+        <button id="vetoAsset" class="${lib.items.find((x) => x.id === a.id)?.vetoed ? "on" : ""}" title="${esc(tr("ins.vetotip"))}" data-kind="quiet">${ico("x", "sm")}${lib.items.find((x) => x.id === a.id)?.vetoed ? tr("ins.vetoed") : tr("ins.veto")}</button></div>
       ${kv([
-        [`${ico("folder", "sm")} Event`, esc(a.event || "")],
-        [`${ico(DEVICE_ICON[a.device] || "camera", "sm")} Camera`, esc(a.device || "unknown")],
-        [`${ico("cal", "sm")} Taken`, esc(a.captured || "unknown")],
-        [`${ico("pin", "sm")} Place`, a.near === 1 ? "at the ranch (GPS)" : a.near === 0 ? "<span style='color:var(--bad)'>away (GPS)</span>" : "no GPS in file"],
-        [`${ico("film", "sm")} Source`, `${a.width}×${a.height}${a.fps ? ` · ${a.fps} fps` : ""}${a.duration ? ` · ${a.duration.toFixed(1)} s` : ""} · ${a.mb} MB`],
-        [`${ico("user", "sm")} Faces`, a.faces ? `<span style="color:var(--warn)">${a.faces}</span>` : "none found"],
-        [`${ico(SEASON_ICON[a.season] || "cal", "sm")} Season · light`, `${esc(a.season || "?")} · ${esc(a.tod || "?")} · ${esc(a.orientation || "")}`],
-        [`${ico("layers", "sm")} Used in`, a.usedIn.length ? a.usedIn.map(esc).join(", ") : "<span style='color:var(--accent)'>not used yet</span>"],
+        [`${ico("folder", "sm")} ${tr("ins.event")}`, esc(a.event || "")],
+        [`${ico(DEVICE_ICON[a.device] || "camera", "sm")} ${tr("ins.camera")}`, esc(a.device || tr("ins.unknown"))],
+        [`${ico("cal", "sm")} ${tr("ins.taken")}`, esc(a.captured || tr("ins.unknown"))],
+        [`${ico("pin", "sm")} ${tr("ins.place")}`, a.near === 1 ? tr("ins.near") : a.near === 0 ? `<span style="color:var(--bad)">${tr("ins.away")}</span>` : tr("ins.nogps")],
+        [`${ico("film", "sm")} ${tr("ins.source")}`, `${a.width}×${a.height}${a.fps ? ` · ${a.fps} fps` : ""}${a.duration ? ` · ${a.duration.toFixed(1)} s` : ""} · ${a.mb} MB`],
+        [`${ico("user", "sm")} ${tr("ins.faces")}`, a.faces ? `<span style="color:var(--warn)">${a.faces}</span>` : tr("ins.none")],
+        [`${ico(SEASON_ICON[a.season] || "cal", "sm")} ${tr("ins.light")}`, `${esc(a.season || "?")} · ${esc(a.tod || "?")} · ${esc(a.orientation || "")}`],
+        [`${ico("layers", "sm")} ${tr("ins.used")}`, a.usedIn.length ? a.usedIn.map(esc).join(", ") : `<span style="color:var(--accent)">${tr("ins.unused")}</span>`],
       ])}
-      <h3>${ico("tag")}Tags (local CLIP, scores)</h3>
+      <h3>${ico("tag")}${tr("ins.tags")}</h3>
       ${a.tags.map((tg) => `<div class="row" style="margin-bottom:4px"><span style="width:110px">${ico(TAG_ICON[tg.tag] || "tag", "sm")} ${esc(tg.ja)} <span class="meta">${esc(tg.tag)}</span></span><div class="bar" style="flex:1"><i style="width:${Math.min(100, tg.score * 250)}%"></i></div></div>`).join("")}
       <p class="note">${esc(a.path)}</p>`;
     $("#addAsset").onclick = () => { const item = lib.items.find((x) => x.id === a.id) || { ...a, thumbs: a.thumbs, usedIn: a.usedIn }; insertAsset(item, shotAt(t) + 1); };
@@ -672,50 +798,50 @@ async function renderInspector() {
       const item = lib.items.find((x) => x.id === a.id); const on = !item?.vetoed;
       try { await post("/api/veto", { id: a.id, on }); } catch (err) { return toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
       if (item) item.vetoed = on;
-      toast(on ? `${ico("x", "sm")} ${esc(a.file)} will not be auto-picked again` : `${ico("check", "sm")} ${esc(a.file)} can be auto-picked again`);
+      toast(on ? `${ico("x", "sm")} ${tr("ins.vetooff", { f: esc(a.file) })}` : `${ico("check", "sm")} ${tr("ins.vetoon", { f: esc(a.file) })}`);
       renderLeft(); renderInspector();
     };
     return;
   }
   if (sel?.type === "shot") {
     const s = edit.shots[sel.i]; const m = reel.shots.find((x) => x.file === s.file);
-    el.innerHTML = `<h3 style="text-transform:none;letter-spacing:0;font-size:var(--fs-md);color:var(--text)">${ico(s.kind === "video" ? "film" : "image")}Clip ${sel.i + 1} · ${roleText(s.role)}</h3>
-      ${m?.grade ? `<img class="proof" src="${file(m.grade)}" alt=""><p class="note">Left: as shot. Right: graded, same frame.</p>` : ""}
+    el.innerHTML = `<h3 style="text-transform:none;letter-spacing:0;font-size:var(--fs-md);color:var(--text)">${ico(s.kind === "video" ? "film" : "image")}${tr("ins.clip", { n: sel.i + 1 })} · ${roleText(s.role)}</h3>
+      ${m?.grade ? `<img class="proof" src="${file(m.grade)}" alt=""><p class="note">${tr("ins.grade")}</p>` : ""}
       ${kv([
-        ["File", esc(s.file)], ["Folder", esc(s.src.split("/").slice(0, -1).join(" / "))],
-        m ? [`${ico(DEVICE_ICON[m.device] || "camera", "sm")} Camera`, `${esc(m.device)} · ${m.source.width}×${m.source.height} · ${m.source.codec} · ${m.source.fps} fps · ${m.source.bitDepth}-bit${m.source.hdr ? " HDR (tone-mapped)" : ""}`] : null,
-        m ? [`${ico("cal", "sm")} Taken`, esc(m.captured || "unknown")] : null,
-        m ? [`${ico("pin", "sm")} GPS`, `${esc(m.gps.file)} · folder: ${esc(m.gps.folder)}`] : null,
-        [`${ico("clock", "sm")} On screen`, `${s.sec} s`],
-        [`${ico("scissors", "sm")} In point`, s.start != null ? `${s.start} s (set)` : s.picked != null ? `${s.picked} s (auto pick)` : "auto pick at render"],
-        m ? [`${ico("user", "sm")} Faces`, m.faces > 0 ? `<span style="color:var(--warn)">${m.faces}</span>` : "none found"] : null,
+        [tr("ins.file"), esc(s.file)], [tr("ins.folder"), esc(s.src.split("/").slice(0, -1).join(" / "))],
+        m ? [`${ico(DEVICE_ICON[m.device] || "camera", "sm")} ${tr("ins.camera")}`, `${esc(m.device)} · ${m.source.width}×${m.source.height} · ${m.source.codec} · ${m.source.fps} fps · ${m.source.bitDepth}-bit${m.source.hdr ? ` (${tr("ins.hdr")})` : ""}`] : null,
+        m ? [`${ico("cal", "sm")} ${tr("ins.taken")}`, esc(m.captured || tr("ins.unknown"))] : null,
+        m ? [`${ico("pin", "sm")} ${tr("ins.gps")}`, tr("ins.gpsv", { f: esc(m.gps.file), d: esc(m.gps.folder) })] : null,
+        [`${ico("clock", "sm")} ${tr("ins.onscreen")}`, `${s.sec} s`],
+        [`${ico("scissors", "sm")} ${tr("ins.in")}`, s.start != null ? tr("ins.set", { s: s.start }) : s.picked != null ? tr("ins.auto", { s: s.picked }) : tr("ins.autolater")],
+        m ? [`${ico("user", "sm")} ${tr("ins.faces")}`, m.faces > 0 ? `<span style="color:var(--warn)">${m.faces}</span>` : tr("ins.none")] : null,
         (() => { const c = (overview.reels.find((r) => r.slug === edit.slug)?.checks || []).find((x) => x.file.toLowerCase() === s.file.toLowerCase());
-          return c ? [`${ico("alert", "sm")} ${c.look === false ? "Notes" : "Check"}`, `<span style="color:var(${c.look === false ? "--mute" : "--warn"})">${esc(c.flags.join(" · "))}</span>`] : null; })(),
+          return c ? [`${ico("alert", "sm")} ${c.look === false ? tr("ins.notes") : tr("ins.check")}`, `<span style="color:var(${c.look === false ? "--mute" : "--warn"})">${esc(c.flags.join(" · "))}</span>`] : null; })(),
       ])}
-      <p class="note">Drag the clip to reorder, drag its edges to trim (snaps to 0.5 s). Q / W trim at the playhead, Ctrl+B splits, Delete removes.</p>`;
+      ${why("ins.cliphelp")}`;
     return;
   }
   if (sel?.type === "layer" && edit.layers?.[sel.i]) {
     const x = edit.layers[sel.i], m = (reel.layers || [])[sel.i] || {};
-    el.innerHTML = `<h3>${ico("layers")}V2 · ${x.kind === "inset" ? "Inset (paper print)" : "Cutaway (B-roll)"}</h3>
-      <p class="note">${x.kind === "inset" ? "A second clip as a tilted print over the shot underneath. Both play; the sound is the shot underneath." : "A detail shot laid over the running shot. The shot underneath keeps its sound, so cutting away and back reads like an L-cut."}</p>
-      ${kv([["File", esc(x.src.split("/").pop())], ["When", `${x.at.toFixed(2)} → ${(x.at + x.sec).toFixed(2)} s (${x.sec} s)`], ["Why", esc(x.role || "added by hand")], ...(m.faces ? [["Faces", `<span style="color:var(--warn)">${m.faces}: consent needed</span>`]] : [])])}
-      <div class="row"><button id="layerKind">${ico("refresh", "sm")}Make it ${x.kind === "inset" ? "a cutaway" : "an inset"}</button><button id="layerDel" data-kind="drop">${ico("trash", "sm")}Remove layer</button></div>
-      <p class="note">Changes need Save &amp; render. Layers never sit on the opening half second, never overlap, and never reuse a clip already in the reel.</p>`;
-    $("#layerDel").onclick = () => { const i = sel.i; sel = null; commit(() => { edit.layers.splice(i, 1); }, "Layer removed. Save & render to apply."); };
+    el.innerHTML = `<h3>${ico("layers")}V2 · ${tr(x.kind === "inset" ? "ins.inset" : "ins.cutaway")}</h3>
+      ${why(x.kind === "inset" ? "ins.insetd" : "ins.cutd")}
+      ${kv([[tr("ins.file"), esc(x.src.split("/").pop())], [tr("ins.when"), `${x.at.toFixed(2)} → ${(x.at + x.sec).toFixed(2)} s (${x.sec} s)`], [tr("ins.why"), esc(x.role || tr("ins.byhand"))], ...(m.faces ? [[tr("ins.faces"), `<span style="color:var(--warn)">${tr("ins.consent", { n: m.faces })}</span>`]] : [])])}
+      <div class="row"><button id="layerKind">${ico("refresh", "sm")}${tr(x.kind === "inset" ? "ins.toCut" : "ins.toInset")}</button><button id="layerDel" data-kind="drop">${ico("trash", "sm")}${tr("ins.dropLayer")}</button></div>
+      ${why("ins.layerhelp")}`;
+    $("#layerDel").onclick = () => { const i = sel.i; sel = null; commit(() => { edit.layers.splice(i, 1); }, tr("ins.layergone")); };
     $("#layerKind").onclick = () => commit(() => {
       const y = edit.layers[sel.i];
       if (y.kind === "inset") { y.kind = "cutaway"; y.sec = Math.min(y.sec, 1.5); delete y.rect; delete y.tilt; }
       else { y.kind = "inset"; y.rect = { x: 0.06, y: 0.13, w: 0.46, h: 0.3 }; y.tilt = -3; }
-    }, "Layer changed. Save & render to apply.");
+    }, tr("ins.layerchg"));
     return;
   }
   if (sel?.type === "beat") {
     const b = edit.beats[sel.i];
-    el.innerHTML = `<h3>${ico("type")}Caption · ${esc(b.kind)}</h3>
-      <label class="meta">Japanese</label><textarea id="bJa">${esc(b.ja)}</textarea>
-      <label class="meta">English</label><textarea id="bEn">${esc(b.en)}</textarea>
-      ${kv([["Time", `${b.startSec.toFixed(2)} → ${b.endSec.toFixed(2)} s`], ["Rule", "Words come from the site's approved lines. The fact check checks prices and banned claims when you render."]])}`;
+    el.innerHTML = `<h3>${ico("type")}${tr("ins.caption")} · ${esc(b.kind)}</h3>
+      <label class="meta" for="bJa">${tr("ins.ja")}</label><textarea id="bJa">${esc(b.ja)}</textarea>
+      <label class="meta" for="bEn">${tr("ins.en")}</label><textarea id="bEn">${esc(b.en)}</textarea>
+      ${kv([[tr("ins.when"), `${b.startSec.toFixed(2)} → ${b.endSec.toFixed(2)} s`], [tr("ins.rule"), tr("ins.rulev")]])}`;
     $("#bJa").onchange = (e) => commit(() => { edit.beats[sel.i].ja = e.target.value; });
     $("#bEn").onchange = (e) => commit(() => { edit.beats[sel.i].en = e.target.value; });
     return;
@@ -745,7 +871,7 @@ async function renderInspector() {
     <div class="row"><button class="toggle ${edit.blurFaces ? "on" : ""}" id="blurFaces" title="${esc(tr("ux2.pr.blurtip"))}">${ico("user", "sm")}${tr("ux2.pr.blur")}</button>${edit.bpm ? `<span class="chip">${ico("music", "sm")} ${tr("ux2.pr.bpm", { n: edit.bpm })}</span>` : ""}</div>
     ${wordsBlock()}
     <h3>${ico("type")}${tr("ux2.pr.layout")}</h3>
-    <div class="row">${Object.entries(STYLE_LABEL).map(([k, [icon, label, tip]]) => `<button class="toggle ${edit.style === k ? "on" : ""}" data-style="${k}" title="${tip}">${ico(icon, "sm")}${label}</button>`).join("")}</div>
+    <div class="row">${Object.entries(STYLE_LABEL).map(([k, [icon, label, tip]]) => `<button class="toggle ${edit.style === k ? "on" : ""}" data-style="${k}" title="${esc(tr(tip))}">${ico(icon, "sm")}${esc(tr(label))}</button>`).join("")}</div>
     ${why("ux2.pr.layoutnote")}
     ${dressBlock()}
     <h3>${ico("info")}${tr("ux2.pr.icons")}</h3>
@@ -809,19 +935,19 @@ function renderTimeline() {
   const vid = edit.shots.map((s, i) => `<div class="blk video ${sel?.type === "shot" && sel.i === i ? "sel" : ""}" data-shot="${i}"
       style="left:${st[i] * pps}px;width:${s.sec * pps - 2}px;background-image:url('${s.thumb ? file(s.thumb) : ""}')">
       <span class="handle l" data-edge="l"></span><span class="kind pill">${ico(s.kind === "video" ? "film" : "image", "sm")}</span>
-      ${checks[s.file.toLowerCase()] ? `<span class="pill used" style="position:absolute;top:4px;right:6px" title="Check this clip: ${esc(checks[s.file.toLowerCase()].join(", "))}">${ico("alert", "sm")}</span>` : ""}
+      ${checks[s.file.toLowerCase()] ? `<span class="pill used" style="position:absolute;top:4px;right:6px" title="${esc(tr("et.check"))}: ${esc(checks[s.file.toLowerCase()].join(", "))}">${ico("alert", "sm")}</span>` : ""}
       <div class="lbl">${i + 1} · ${s.sec}s</div><span class="handle r" data-edge="r"></span></div>`).join("");
   const lay = (edit.layers || []).map((x, i) => `<div class="blk layer k-${esc(x.kind)} ${sel?.type === "layer" && sel.i === i ? "sel" : ""}" data-layer="${i}"
-      style="left:${x.at * pps}px;width:${Math.max(24, x.sec * pps - 2)}px" title="${esc(`${x.kind}: ${x.src.split("/").pop()} · ${x.at}s for ${x.sec}s`)}">
-      ${ico(x.kind === "inset" ? "image" : "layers", "sm")}<span>${esc(x.kind === "inset" ? "Inset" : "Cutaway")}</span></div>`).join("")
-    || `<div class="meta tl-empty">No picture-in-picture or overlays on this reel</div>`;
-  const audio = reel.audio.wave ? `<div class="blk audio" style="left:0;width:${reel.durationSec * pps}px;background-image:url('${file(reel.audio.wave)}&v=${Date.now() >> 16}')" title="The rendered mix: clip sound + music + effects"></div>` : "";
+      style="left:${x.at * pps}px;width:${Math.max(24, x.sec * pps - 2)}px" title="${esc(`${tr(x.kind === "inset" ? "ins.inset" : "ins.cutaway")}: ${x.src.split("/").pop()} · ${x.at}–${+(x.at + x.sec).toFixed(1)} s`)}">
+      ${ico(x.kind === "inset" ? "image" : "layers", "sm")}<span>${esc(tr(x.kind === "inset" ? "ins.inset" : "ins.cutaway"))}</span></div>`).join("")
+    || `<div class="meta tl-empty">${tr("et.nolayers")}</div>`;
+  const audio = reel.audio.wave ? `<div class="blk audio" style="left:0;width:${reel.durationSec * pps}px;background-image:url('${file(reel.audio.wave)}&v=${Date.now() >> 16}')" title="${esc(tr("et.mixtip"))}"></div>` : "";
   const mus = musicInfo();
   const music = edit.music === "off" || !mus
-    ? `<div class="blk music" data-music="1" style="left:0;width:${Math.max(160, total() * pps)}px;opacity:.55">${ico("plus", "sm")} No music · click to choose</div>`
+    ? `<div class="blk music" data-music="1" style="left:0;width:${Math.max(160, total() * pps)}px;opacity:.55">${ico("plus", "sm")} ${tr("et.choosem")}</div>`
     : `<div class="blk music ${sel?.type === "music" ? "sel" : ""}" data-music="1" style="left:0;width:${total() * pps}px" title="${esc(mus.title)} · ${esc(mus.creator || "")} · ${esc(mus.license || "")}">
-        ${ico("music", "sm")}<b>${esc(mus.title)}</b><span class="meta">${esc(mus.creator || "")} · ${esc(mus.license || "")}${edit.music === "auto" ? " · auto pick" : ""}</span></div>`;
-  const fx = sfxPlan().map((s) => `<div class="fx" data-music="1" style="left:${s.at * pps}px;width:${Math.max(18, s.sec * pps)}px" title="${esc(s.name)} at ${s.at.toFixed(2)} s">${ico(s.name === "hit" ? "volume" : "wave", "sm")}${esc(s.name.replace(/_\d/, ""))}</div>`).join("");
+        ${ico("music", "sm")}<b>${esc(mus.title)}</b><span class="meta">${esc(mus.creator || "")} · ${esc(mus.license || "")}${edit.music === "auto" ? ` · ${tr("et.autop")}` : ""}</span></div>`;
+  const fx = sfxPlan().map((s) => `<div class="fx" data-music="1" style="left:${s.at * pps}px;width:${Math.max(18, s.sec * pps)}px" title="${esc(s.name)} · ${s.at.toFixed(2)} s">${ico(s.name === "hit" ? "volume" : "wave", "sm")}${esc(s.name.replace(/_\d/, ""))}</div>`).join("");
   $("#tl").style.width = W + "px";
   $("#tl").innerHTML = `<div class="ruler h-ruler" id="ruler">${ticks.join("")}</div>
     <div class="track issues h-issues" id="trIssues">${cIssueLane()}</div>
@@ -905,7 +1031,7 @@ window.addEventListener("pointerup", () => {
   }
   if (after === d.snap) { if (d.kind === "move-beat") seek(edit.beats[d.i].startSec + 0.02); renderTimeline(); return; }
   edit = JSON.parse(d.snap);
-  commit(() => { edit = JSON.parse(after); }, d.kind.startsWith("trim") ? "Trimmed" : "Moved");
+  commit(() => { edit = JSON.parse(after); }, tr(d.kind.startsWith("trim") ? "et.trimmed" : "et.moved"));
   if (d.kind === "trim-shot") { const s = edit.shots[d.i]; if (s?.assetId) fetch("/proxy?id=" + s.assetId).catch(() => {}); }
 });
 
@@ -933,7 +1059,7 @@ $("#tlBody").addEventListener("drop", (e) => {
 async function searchLibrary() {
   $("#left").style.opacity = .6;
   try { lib = await post("/api/library", { query: libQuery, filters: libFilters, limit: 240 }); }
-  catch (err) { toast("Library: " + esc(err.message)); }
+  catch (err) { toast(`${tr("et.lib")}: ${esc(err.message)}`); }
   $("#left").style.opacity = 1;
   if (atHome()) renderHome();
   else if (ltab === "library") renderLeft();
@@ -979,19 +1105,19 @@ api("/api/spec").then((s) => { specFormats = s.formats; paintSafe(); }).catch(()
 /* A reel's type pairing, colours, how its words arrive and its colour grade (shared/type-kits.json). New reels draw
    them at random (py/studio/typekits.py); here the person sees them and picks any, or rolls a new set. */
 let typeKits = null;
-const DRESS = [["typeKit", "kits", "Type"], ["palette", "palettes", "Colours"], ["motion", "motions", "Words arrive"], ["grade", "grades", "Colour grade"]];
+const DRESS = [["typeKit", "kits"], ["palette", "palettes"], ["motion", "motions"], ["grade", "grades"]];
 api("/api/typekits").then((t) => { typeKits = t; if (edit) renderAll(); }).catch(() => {});
 function dressBlock() {
   if (!typeKits || !edit) return "";
   const name = (x) => esc(lang === "ja" ? x.ja : x.en);
-  return `<h3>${ico("type")}Type, colours and motion</h3>
-    <div class="row wrap">${DRESS.map(([field, list, label]) => `<label class="meta">${label} <select data-dress="${field}">${typeKits[list].map((x, i) => `<option value="${esc(x.id)}" ${(edit[field] || typeKits[list][0].id) === x.id ? "selected" : ""}>${name(x)}${i === 0 ? " (house)" : ""}</option>`).join("")}</select></label>`).join("")}
-      <button data-dressroll="1" title="Draw a new type, colours, motion and grade at random">${ico("refresh", "sm")}Surprise me</button></div>
+  return `<h3>${ico("type")}${tr("ins.dress")}</h3>
+    <div class="row wrap">${DRESS.map(([field, list]) => `<label class="meta">${tr(`ins.d.${field}`)} <select data-dress="${field}">${typeKits[list].map((x, i) => `<option value="${esc(x.id)}" ${(edit[field] || typeKits[list][0].id) === x.id ? "selected" : ""}>${name(x)}${i === 0 ? ` (${tr("ins.house")})` : ""}</option>`).join("")}</select></label>`).join("")}
+      <button data-dressroll="1" title="${esc(tr("ins.surprisetip"))}">${ico("refresh", "sm")}${tr("ins.surprise")}</button></div>
     ${tdDressNote()}`;
 }
 document.addEventListener("change", (e) => {
   const s = e.target.closest?.("[data-dress]"); if (!s || !edit) return;
-  commit(() => { edit[s.dataset.dress] = s.value; }, "Style changed. Save & render to apply.");
+  commit(() => { edit[s.dataset.dress] = s.value; }, tr("ins.style"));
 });
 document.addEventListener("click", (e) => {
   if (!e.target.closest?.("[data-dressroll]") || !edit || !typeKits) return;
@@ -1001,7 +1127,7 @@ document.addEventListener("click", (e) => {
 function paintSafe() {
   const el = $("#safe"), m = SAFE_ORDER[safeMode];
   $("#safeBtn").classList.toggle("on", m !== "off");
-  $("#safeBtn span").textContent = m === "off" ? "Safe zone" : m === "studio" ? "Text area" : PLATFORM_UI[m].label;
+  $("#safeBtn span").textContent = m === "off" ? tr("ins.safe") : m === "studio" ? tr("ins.textarea") : PLATFORM_UI[m].label;
   if (m === "off" || !specFormats?.[aspect]) { el.innerHTML = ""; return; }
   const f = specFormats[aspect], s = f.safe, pct = (v, of) => `${(100 * v / of).toFixed(2)}%`;
   let html = `<div class="safe-box" style="left:${pct(s.x, f.w)};top:${pct(s.y, f.h)};width:${pct(s.right - s.x, f.w)};height:${pct(s.bottom - s.y, f.h)}"><span>studio text area</span></div>`;
@@ -1014,19 +1140,19 @@ function paintSafe() {
 $("#safeBtn").onclick = () => { safeMode = (safeMode + 1) % SAFE_ORDER.length; paintSafe(); };
 $("#coverBtn").onclick = async () => {
   if (!reel) return;
-  if (mode === "edit") return toast(`${ico("info", "sm")} Covers come from the rendered video. Save & render first, or Revert.`, 4000);
+  if (mode === "edit") return toast(`${ico("info", "sm")} ${tr("et.c.first")}`, 4000);
   const at = +(player.currentTime || 0).toFixed(2);
-  toast(`${ico("image", "sm")} Cutting covers at ${at.toFixed(2)} s…`, 4000);
+  toast(`${ico("image", "sm")} ${tr("et.c.cut", { s: at.toFixed(2) })}`, 4000);
   try {
     const r = await post("/api/cover", { slug: reel.slug, t: at });
     edit.coverAt = r.at; saved = JSON.stringify({ ...JSON.parse(saved), coverAt: r.at });
-    toast(`${ico("check", "sm")} Cover set at ${r.at.toFixed(2)} s for ${r.channels.length} networks<br><img src="${file(r.preview)}&v=${Date.now()}" style="height:120px;margin-top:6px;border-radius:6px">`, 6000);
+    toast(`${ico("check", "sm")} ${tr("et.c.set", { s: r.at.toFixed(2), n: r.channels.length })}<br><img src="${file(r.preview)}&v=${Date.now()}" style="height:120px;margin-top:6px;border-radius:6px">`, 6000);
     renderInspector();
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
 };
 $("#undo").onclick = undo; $("#redo").onclick = redo;
 $("#split").onclick = splitAt; $("#trimL").onclick = trimLeft; $("#trimR").onclick = trimRight; $("#del").onclick = deleteSel;
-$("#snap").onclick = (e) => { snapOn = !snapOn; e.currentTarget.classList.toggle("on", snapOn); toast(snapOn ? "Snapping on" : "Snapping off", 900); };
+$("#snap").onclick = (e) => { snapOn = !snapOn; e.currentTarget.classList.toggle("on", snapOn); toast(tr(snapOn ? "ins.snapon" : "ins.snapoff"), 900); };
 $("#zin").onclick = () => { pps = Math.min(400, pps * 1.25); renderTimeline(); };
 $("#zout").onclick = () => { pps = Math.max(20, pps / 1.25); renderTimeline(); };
 $("#zfit").onclick = () => { pps = Math.max(20, ($("#tlBody").clientWidth - 40) / Math.max(total(), 1)); renderTimeline(); };
@@ -1074,16 +1200,16 @@ async function watchJob(slug) {
     let j;
     try { j = await api("/api/job?slug=" + slug); }
     catch { await new Promise((r) => setTimeout(r, 4000)); continue; }  // server restarting: keep waiting
-    const what = j.kind === "remix" ? "Mixing sound" : "Rendering";
+    const what = tr(j.kind === "remix" ? "et.mixing" : "et.rendering");
     if (reel?.slug === slug && !atHome()) busy.innerHTML = busyChip(j, what);
-    if (j.status === "done") { busy.innerHTML = ""; toast(`${ico("check", "sm")} ${esc(slug)} ${j.kind === "remix" ? "has its new sound" : "rendered"}`); await loadReels(slug); return; }
+    if (j.status === "done") { busy.innerHTML = ""; toast(`${ico("check", "sm")} ${tr(j.kind === "remix" ? "et.mixed" : "et.done", { s: esc(slug) })}`); await loadReels(slug); return; }
     if (j.status === "error") { busy.innerHTML = `<span class="chip bad">${ico("alert", "sm")} ${tr("job.failed")}: ${esc((j.lines || []).slice(-2).join(" "))}</span>`; return; }
     if (j.status === "none" || j.status === "cancelled") { if (j.status === "none") busy.innerHTML = ""; return; }
     await new Promise((r) => setTimeout(r, 2500));
   }
 }
 $("#render").onclick = async () => {
-  const r = rules(); if (r.length) return toast(`${ico("alert", "sm")} Fix first: ${esc(r.join("; "))}`, 4000);
+  const r = rules(); if (r.length) return toast(`${ico("alert", "sm")} ${tr("et.fix")}: ${esc(r.join("; "))}`, 4000);
   // A refusal (the disk is nearly full, the studio is switching projects) is shown: the button never looks dead.
   let res;
   try { res = await post("/api/project", { project: toProject(), render: true }); } catch (err) { return toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
@@ -1099,9 +1225,9 @@ $("#newReel").onclick = async () => {
 $("#newCancel").onclick = () => $("#newModal").classList.remove("on");
 $("#newGo").onclick = async () => {
   const theme = document.querySelector("button[data-theme].on")?.dataset.theme; const slug = $("#newSlug").value.trim();
-  if (!theme || !/^[a-z0-9-]+$/.test(slug)) return toast("Pick a theme and a name (lowercase, dashes)");
+  if (!theme || !/^[a-z0-9-]+$/.test(slug)) return toast(tr("et.pick"));
   $("#newModal").classList.remove("on");
-  toast(`${ico("clapper", "sm")} Assembling ${esc(slug)} from the library…`, 4000);
+  toast(`${ico("clapper", "sm")} ${tr("et.assemble", { s: esc(slug) })}`, 4000);
   try { await post("/api/assemble", { theme, slug, faces: $("#newFaces").checked, since: $("#newSince").value || null }); homeFilter = "making"; await loadOverview(); go(""); }
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 5000); }
 };
@@ -1120,11 +1246,11 @@ async function act(name) {
 }
 async function actNow(name) {
   const bare = reel.slug, slug = "story-" + bare;
-  const note = name === "reject" ? prompt("What is wrong with it? (kept with the reel)") : "";
+  const note = name === "reject" ? prompt(tr("et.why")) : "";
   if (note === null) return;
   try {
     const out = await post("/api/" + name, { slug, note });
-    toast(`${ico("check", "sm")} ${name === "approve" ? `Approved. Its files are being copied to ready/${esc(String(out).trim().split(/[\\/]/).pop())}` : name}`, 4000);
+    toast(`${ico("check", "sm")} ${name === "approve" ? tr("et.approved", { f: `ready/${esc(String(out).trim().split(/[\\/]/).pop())}` }) : tr(`et.did.${name}`)}`, 4000);
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message.trim().split("\n").pop())}`, 5000); return; }
   if (name === "consent") {
     const fresh = await inTime(api("/api/reel?slug=" + encodeURIComponent(bare)));
@@ -1135,9 +1261,9 @@ async function actNow(name) {
   await inTime(loadOverview());
   if (/^#\/reel\/([a-z0-9-]+)/.exec(location.hash)?.[1] !== bare) return;  // they went on to another reel or page: leave them there
   const q = needsReview().filter((r) => r.slug !== bare);
-  if (q.length) go(q[0].slug); else { toast(`${ico("check", "sm")} Nothing left to review`, 3000); go(""); }
+  if (q.length) go(q[0].slug); else { toast(`${ico("check", "sm")} ${tr("et.alldone")}`, 3000); go(""); }
 }
-$("#approve").onclick = () => (isDirty() ? toast("Save & render (or Apply sound) before approving") : act("approve"));
+$("#approve").onclick = () => (isDirty() ? toast(tr("et.savefirst")) : act("approve"));
 $("#consent").onclick = () => act("consent");
 $("#reject").onclick = () => act("reject");
 $("#qPrev").onclick = () => stepQueue(-1);
@@ -1209,7 +1335,7 @@ document.addEventListener("click", async (e) => {
   const r = await fetch("/api/vlogs/timeline/choose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) });
   const j = await r.json().catch(() => ({}));
   if (r.ok) { TL.data = j; toast(`${ico("check", "sm")} ${esc(lang === "ja" ? "保存しました。次に作る動画から使われます。" : "Saved. The next videos you make use them.")}`, 5000); route(); }
-  else toast(`${ico("alert", "sm")} ${esc(j.error || "Could not save")}`, 6000);
+  else toast(`${ico("alert", "sm")} ${esc(j.error || tr("et.nosave"))}`, 6000);
 });
 
 /* The Problems list (server/problems.mjs): what went wrong stays here until it is fixed, unlike the bell's passing notes.
@@ -1330,7 +1456,7 @@ const PROB = {
   async dismiss(id) {
     const r = await fetch("/api/problems/dismiss", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(`${ico("alert", "sm")} ${esc(j.error || "Could not dismiss")}`, 6000); return; }
+    if (!r.ok) { toast(`${ico("alert", "sm")} ${esc(j.error || tr("et.nodismiss"))}`, 6000); return; }
     this.items = j.items || []; await this.load();  // load again: the page's own lines (Chrome sign-in checks) stay in the list
   },
 };

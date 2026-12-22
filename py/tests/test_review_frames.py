@@ -142,7 +142,7 @@ def test_frames_review_sends_labelled_sheets_with_captions_charges_nothing_and_i
     assert r["hook"]["score"] == 6 and r["mismatches"][0]["shows"] == "a daytime tent" and r["fixes"][0]["detail"].startswith("swap shot 2")
     assert r["look"]["notes"].startswith("From still frames (no sound or motion judged)")
     assert "still frames" in r["note"]
-    assert not (studio["root"] / "ai" / "reviews" / "day-test_frames").exists(), "the stills are not kept"
+    assert not list((studio["root"] / "ai" / "reviews").glob("day-test*_frames")), "the stills are not kept"
     note = projects.load("day-test")["ai"][-1]
     assert note["usd"] == 0 and "still frames, no sound" in note["what"]
     again = ai.review({"slug": "day-test"})

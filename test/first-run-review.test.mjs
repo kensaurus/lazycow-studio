@@ -11,6 +11,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assemblePage } from "../server/ui.mjs";
 import { fileURLToPath } from "node:url";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const html = assemblePage(ROOT).replace(/\r\n/g, "\n");
@@ -19,7 +20,7 @@ const css = html.slice(0, html.indexOf("<body"));
 const body = (name) => { const at = script.indexOf(`function ${name}(`); assert.ok(at > 0, name); return script.slice(at, script.indexOf("\n}", at) + 2); };
 const dict = (lang) => { const at = script.indexOf("\n  ja: {\n"); assert.ok(at > 0); return lang === "en" ? script.slice(0, at) : script.slice(at); };
 const str = (lang, key) => { const m = new RegExp(`"${key.replace(/\./g, "\\.")}": "((?:[^"\\\\]|\\\\.)*)"`).exec(dict(lang)); assert.ok(m, `${lang} ${key}`); return m[1]; };
-const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const server = serverSource();
 
 /* The top bar's own controls: every button in <header> but the brand, the section list, the editor-only ones and the
    project chip (the project's name, not a tool: the walk's list of power chrome did not count it). */
@@ -81,7 +82,7 @@ test("BL-135: the connection check counts the networks the header counts, each o
   assert.match(body("netCheckHtml"), /if \(\(ncView === null \|\| ncKey !== inUse\.join\(","\)\) && !ncBusy\) runNetCheck\(\);/);
   assert.match(body("runNetCheck"), /"\/api\/connections\/check" \+ \(ncNets\.length \? "\?nets=" \+ encodeURIComponent\(ncNets\.join\(","\)\) : ""\)/);
   assert.match(server, /url\.searchParams\.get\("nets"\) \|\| ""\)\.split\(","\)\.filter\(\(n\) => \/\^\[a-z0-9-\]\{1,40\}\$\/\.test\(n\)\)\.slice\(0, 30\)/);
-  assert.match(server, /pyRun\("studio\.netcheck", "check", \{ chrome: extensionConnected\(\), \.\.\.\(nets\.length \? \{ nets \} : \{\}\) \}/);
+  assert.match(server, /pyRun\("studio\.netcheck", "check", \{ chrome: extensionConnected\(\), signins, \.\.\.\(nets\.length \? \{ nets \} : \{\}\) \}/);
   for (const l of ["en", "ja"]) for (const k of ["rv.nc.ok", "rv.nc.step", "rv.nc.steptip", "rv.nc.warn", "rv.nc.bad"]) assert.match(str(l, k), /\{(n|list)\}/, `${l} ${k}`);
 });
 

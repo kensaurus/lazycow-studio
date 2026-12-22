@@ -332,13 +332,15 @@ function pvChecksHtml(p, r) {
   return `<ul class="pv-checks">${checks.map(([t, ok]) => `<li class="${ok ? "ok" : "bad"}">${ico(ok ? "check" : "x", "sm")}${esc(t)}</li>`).join("")}</ul>
     <div class="pv-acts"><button type="button" data-pvcopy="${esc(r.file || "")}" data-kind="do">${ico("copy", "sm")}${esc(tr("pv.res.copy"))}</button><button type="button" data-pvreview="${esc(pvId())}" ${PV.review[pvId()]?.busy ? "disabled" : ""} data-kind="make" title="${esc(tr("pv.ai.tip"))}">${ico("eye", "sm")}${esc(tr("pv.ai.go"))}</button></div>`;
 }
+/** What the AI review asks to change: words over the wrong picture, then its fixes, in one list (BL-076). */
+const pvAdvice = (rv) => [...(rv.mismatches || []).map((m) => tr("c_is.aimm", { l: String(m.line || "").replace(/\n/g, " "), s: m.shows || "" }).replace(/^[^:：]*[:：]\s*/, "")), ...aiFixes(rv)];
 function pvResultHtml(k, preset, r, id) {
   const p = PV.view.presets[preset.split("--")[0]];
   const rv = PV.review[id];
   const review = rv?.busy ? `<p class="meta" role="status">${ico("hourglass", "sm")} ${esc(tr("pv.ai.busy"))}</p>`
     : rv?.error ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(rv.error)}</p>`
     : rv?.hook ? `<div class="pv-review"><b>${esc(tr("pv.ai.scores", { h: rv.hook?.score ?? "?", l: rv.look?.score ?? "?" }))}</b>${rv.summary ? `<p>${esc(rv.summary)}</p>` : ""}
-        ${(rv.fixes || []).length ? `<ul>${rv.fixes.map((x) => `<li>${esc(typeof x === "string" ? x : x.fix || x.what || JSON.stringify(x))}</li>`).join("")}</ul>` : ""}</div>` : "";
+        ${pvAdvice(rv).length ? `<ul>${pvAdvice(rv).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>` : "";
   return `<div class="pv-result"><div class="pv-rmeta">
       ${r.ok ? "" : `<p class="warnline">${ico("alert", "sm")} ${esc((r.problems || []).join(" "))}</p>`}
       ${(r.warnings || []).some((w) => !/^Left out/.test(w)) ? `<ul class="pv-elist" aria-label="${esc(tr("pv.res.warns"))}">${r.warnings.filter((w) => !/^Left out/.test(w)).map(pvNote).join("")}</ul>` : ""}

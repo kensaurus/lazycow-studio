@@ -81,8 +81,15 @@ text.
 
 **Which listing (Google Maps).** Put the listing's id in `.env` as `STUDIO_GBP_LOCATION` (business.google.com/locations
 shows it, and it is in the address of the listing's pages). Without it, the helper reads the locations page and
-uses the id when there is exactly one listing; with several it stops and asks for the setting. The listing's numbers and
+uses the id when there is exactly one listing; with several, or when that one is another project's, it stops and asks for
+the setting. Two projects that share a listing on purpose both need the setting. The listing's numbers and
 reviews do not use this id: Google's API has another one for the same listing, found through your Google sign-in.
+
+**Which account (LINE).** With the account's LINE ID (like `@123abcde`) as the account name in Settings › Accounts, the
+helper opens that account, and stops before it writes anything when Chrome is signed in to another one. With another
+name, the job says it was not checked; with several accounts in LINE's list it stops instead.
+Google Maps and LinkedIn open the listing and the page by their number. TikTok's and Pinterest's booking pages are not
+checked: the studio knows no place on them that reliably names the account.
 
 ## Rules it keeps
 

@@ -7,10 +7,10 @@
  * USAGE: npm test
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { serverSource } from "./fixtures/server-source.mjs";
 
-const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+const server = serverSource();
 const at = server.indexOf('url.pathname === "/api/stills/file"');
 const route = server.slice(at, server.indexOf("sendFile(", at));
 const [id, file] = [...route.matchAll(/!\/(.+?)\/\.test\((id|f)\)/g)].map((m) => new RegExp(m[1].replace(/\\\//g, "/")));

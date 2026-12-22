@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const words = (s) => [...s.matchAll(/"?([a-z]+)"?/g)].map((m) => m[1]);
@@ -21,7 +22,7 @@ test("mood and arc names match across the MCP tool, the route, the API docs and 
   const mcp = read("server/mcp.mjs");
   assert.deepEqual(words(/mood: \{ type: "string", enum: \[([^\]]+)\]/.exec(mcp)[1]), moods);
   assert.deepEqual(words(/arc: \{ type: "string", enum: \[([^\]]+)\]/.exec(mcp)[1]), arcs);
-  const route = read("server/review.mjs");
+  const route = serverSource();
   assert.deepEqual(words(/\["mood", \[([^\]]+)\]\]/.exec(route)[1]), moods);
   assert.deepEqual(words(/\["arc", \[([^\]]+)\]\]/.exec(route)[1]), arcs);
   const spec = read("docs/openapi.yaml");

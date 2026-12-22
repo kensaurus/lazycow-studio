@@ -59,10 +59,11 @@ export const RECIPES = {
      bubble, switch it to video and open LINE's upload box; the file box inside that box takes the video. Nothing
      is sent: the person checks it and presses 配信 (or sets a time) there. */
   "line-oa": { url: () => "https://manager.line.biz/", text: "textarea", signin: /access\.line\.me|account\.line\.biz\/login/,
-    before: async (page, text) => {
-      const acct = await page.locator('a[href*="/account/@"]').first().getAttribute("href", { timeout: 8000 }).catch(() => null);
-      const id = acct?.match(/\/account\/(@[^/?#]+)/)?.[1];
-      if (!id) return;
+    before: async (page, text, expected = "") => {
+      const links = page.locator('a[href*="/account/@"]');
+      await links.first().waitFor({ state: "attached", timeout: 8000 }).catch(() => {});
+      const { id, stop, note } = lineAccount(await links.evaluateAll((all) => all.map((a) => a.getAttribute("href"))).catch(() => []), expected);
+      if (stop || !id) return { stop };
       await page.goto(`https://manager.line.biz/account/${id}/broadcast/create`, { waitUntil: "domcontentloaded", timeout: 45000 });
       await page.locator("textarea").first().waitFor({ timeout: 15000 });
       await page.locator("textarea").first().fill(text);
@@ -76,6 +77,7 @@ export const RECIPES = {
       await page.waitForTimeout(800);
       await page.getByText("動画をアップロード", { exact: true }).last().click({ timeout: 5000 });
       await page.waitForTimeout(1200);
+      return { note };
     } },
 };
 const GENERIC_PICK = /^(Upload|Select (video|file)s?|Add (video|media|photo)s?|Choose file|動画を(選択|追加|アップロード)|ファイルを選択|アップロード|メディアを追加)$/i;
@@ -461,7 +463,7 @@ async function signedOut(page, recipe) {
 }
 
 /** Open the composer with the file and text in place. Returns {state, message} in plain words. */
-export async function prepare({ home, network, url, file, text, name }) {
+export async function prepare({ home, network, url, file, text, name, account = "" }) {
   // Your Chrome, not connected yet: start connecting and answer at once (this is a button press, not a job).
   if (!ctx && wantsExtension()) {
     const b = await beginConnect({ reopen: true });
@@ -484,7 +486,10 @@ export async function prepare({ home, network, url, file, text, name }) {
   }
   if (recipe.open?.length || !recipe.url) await clickByName(page, [...(recipe.open || []), GENERIC_OPEN], 2500);
   await page.waitForTimeout(1500);
-  if (recipe.before) await recipe.before(page, text).catch((e) => console.error(`[helper] ${network} setup: ${e.message}`));
+  if (recipe.before) {
+    const { stop } = (await recipe.before(page, text, account).catch((e) => { console.error(`[helper] ${network} setup: ${e.message}`); return null; })) || {};
+    if (stop) return { state: "stop", message: stop };  // the wrong account: nothing is written or attached
+  }
   const filed = await attach(page, recipe, file);
   await page.waitForTimeout(1500);
   const texted = recipe.before ? await page.locator(recipe.text).first().inputValue().then((v) => v.trim() === text.trim()).catch(() => false) : await writeText(page, recipe, text);
@@ -646,7 +651,7 @@ export function scheduleRefusal({ status, slug, network, at, posts = [], now = D
 }
 
 /** Spread approved reels over the next days: one post per network per day at its usual hour in the audience's zone
-    (19:00, or slots[net].usual; Google Maps 12:00 on Fridays and Saturdays only), skipping days a network already has a
+    (19:00, or slots[net].usual; a network with weekday slots on those days only: WEEKLY), skipping days a network already has a
     post, never the same reel twice on one network, and never the same headline on one network on two days in a row.
     reels: [{slug, headline, networks, score?, seconds?}] (approved, with files for those networks); the best score
     goes first. slots: {net: {usual, others, learned?}} from channels.json postTimesJst (autoplan.mjs postSlots; learned:
@@ -720,13 +725,29 @@ export const clipOverlap = (a, b) => {
    booking two a day on five networks): a network takes at most this many posts in a week (Monday to Sunday in the
    audience's zone), bookings already made included. perWeek: a number for every network, or {net: n}. */
 export const PER_WEEK = 5;
+/* The weekday slots (channels.json postTimesJst "Sat 10:00"): the one place that says which networks post on set days,
+   which days and at what hour, in the audience's zone. A network with one such day gets one post a week, never within 7
+   days of another: LINE messages land in people's chats (Saturday 10:00), LinkedIn is weekly (Sunday 19:00). Google Maps
+   posts on both of its days (Friday and Saturday 12:00). BL-070: these were written in planWeek and again in the console. */
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** {network: {at: {weekday 0-6: "HH:MM"}, once}} for the networks of `spec` that list weekday slots. */
+export function weeklySlots(spec) {
+  const out = {};
+  for (const ch of spec?.channels || []) {
+    const at = {};
+    for (const m of (ch.postTimesJst || []).map((h) => /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{2}:\d{2})$/.exec(h))) if (m) at[WEEKDAYS.indexOf(m[1])] ??= m[2];
+    if (Object.keys(at).length) out[ch.id === "youtube-shorts" ? "youtube" : ch.id] = { at, once: Object.keys(at).length === 1 };
+  }
+  return out;
+}
+export const WEEKLY = weeklySlots(JSON.parse(readFileSync(new URL("../shared/channels.json", import.meta.url), "utf8")));
 const weekOf = (day) => { const t = Date.parse(`${day}T00:00:00Z`); return new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * 86400e3).toISOString().slice(0, 10); };
 export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start, days = 7, timeZone = "Asia/Tokyo", now = Date.now(), limits = MAX_DAYS_AHEAD,
   themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {}, perWeek = Infinity }) {
   // limits: days ahead per network; the Chrome networks by default, more (Facebook, Bluesky, YouTube) from server/autoplan.mjs.
   const nets = networks.filter((n) => n in limits);
   // Networks where explainers have their own slot beside the day's reel (EXPLAINER_GAP above); exOn: day -> its explainer.
-  const ownSlot = (n) => explainerSlot && n !== "gbp" && n !== "line-oa" && n !== "linkedin" && !GAP[n] && Math.floor(Number(perDay[n]) || 1) <= 1;
+  const ownSlot = (n) => explainerSlot && !WEEKLY[n] && !GAP[n] && Math.floor(Number(perDay[n]) || 1) <= 1;
   const exOn = Object.fromEntries(nets.map((n) => [n, new Map()]));
   const inOwnSlot = (r) => ownSlot(r.network) && isExplainerSlug(r.slug);
   const first = start || addDays(dayIn(new Date(now), timeZone), 1);
@@ -832,18 +853,15 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
     const day = addDays(first, i);
     const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
     for (const net of nets) {
-      if (net === "gbp" && weekday !== 5 && weekday !== 6) continue;  // Maps: Fri and Sat only
-      // LINE messages land in people's chats: one a week, Saturday 10:00 (shared/playbooks.json "line-oa").
-      // LinkedIn: one post a week, Sunday 19:00 (playbook "linkedin": cadencePerWeek 1).
-      const weekly = { "line-oa": 6, linkedin: 0 };
-      if (net in weekly && weekday !== weekly[net]) continue;
-      if (net in weekly && [...days_[net].keys()].some((d) => Math.abs(Date.parse(`${d}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) < 7 * 86400e3)) {
+      const weekly = WEEKLY[net];
+      if (weekly && !weekly.at[weekday]) continue;
+      if (weekly?.once && [...days_[net].keys()].some((d) => Math.abs(Date.parse(`${d}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) < 7 * 86400e3)) {
         skipped.push({ day, network: net, why: `${net === "linkedin" ? "LinkedIn already has a post" : "LINE already has a message"} within 7 days` }); continue;
       }
-      if (perNet(net) > 1 && net !== "gbp" && !(net in weekly)) { several(day, net); continue; }
+      if (perNet(net) > 1 && !weekly) { several(day, net); continue; }
       if (ownSlot(net)) bookExplainer(day, net);
-      const hours = net === "gbp" || net in weekly ? null : slots[net];
-      let hm = net === "gbp" ? "12:00" : net === "line-oa" ? "10:00" : hours?.usual || "19:00", test = null;
+      const hours = weekly ? null : slots[net];
+      let hm = weekly?.at[weekday] || hours?.usual || "19:00", test = null;
       if (hours?.others?.length && (booked[net] + 1) % EXPLORE_EVERY === 0) {
         const alts = testHours(hours);
         const alt = alts[Math.floor(booked[net] / EXPLORE_EVERY) % alts.length];
@@ -1211,18 +1229,40 @@ function keepValue(home, key, value) {
     writeFileSync(stateFile(home), JSON.stringify(s, null, 2));
   } catch { /* a convenience */ }
 }
-async function gbpLocation(page, home, given) {
-  if (given) return String(given);
-  const kept = stateValue(home, "gbpLocation");
-  if (kept) return kept;
+/** Which listing a project posts to: the one it was given, else the one kept for it, else the only one the account has.
+    The projects of this computer share the kept values, so a listing that is another project's is never used
+    (`taken`): neither one kept for it nor one in its settings (`others`: the numbers the other projects were given).
+    A value kept before 23 Dec 2026 has no project and was the main one's. */
+export function listingFor({ given = "", project = "main", kept = {}, old = null, found = null, others = [] }) {
+  if (given) return { id: String(given) };
+  const all = { ...(old ? { main: old } : {}), ...kept }, mine = all[project];
+  const taken = new Set([...others, ...Object.entries(all).filter(([p]) => p !== project).map(([, id]) => id)].map(String));
+  if (mine && !others.map(String).includes(String(mine))) return { id: mine };
+  if (found?.length !== 1) return { id: null };
+  return taken.has(String(found[0])) ? { id: null, taken: true } : { id: found[0], keep: true };
+}
+/** A listing number from a project's settings, noted at studio start (and taken out when the setting is gone): another
+    project's studio, started from another terminal, cannot see those settings. Only ever used to keep the other projects
+    away from it, never as the project's own listing: that is read from its settings each time. */
+export function rememberListing(home, project, id) {
+  const { [project]: was = "", ...rest } = stateValue(home, "gbpGiven") || {};
+  if (was !== String(id || "")) keepValue(home, "gbpGiven", id ? { ...rest, [project]: String(id) } : rest);
+}
+/** The listing numbers the other projects of this computer were given, as noted by rememberListing. */
+export const givenToOthers = (home, project) => Object.entries(stateValue(home, "gbpGiven") || {}).filter(([p]) => p !== project).map(([, id]) => id);
+async function gbpLocation(page, home, { location: given, project = "main", otherLocations: others = [] }) {
+  const know = { given, project, others: [...others, ...givenToOthers(home, project)], kept: stateValue(home, "gbpLocations") || {}, old: stateValue(home, "gbpLocation") };
+  const first = listingFor(know).id;
+  if (first) return first;
   // One listing: its id is in every link on the locations page.
   await page.goto("https://business.google.com/locations", { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
   await sleep(4000);
   if (/accounts\.google\.com/.test(page.url())) return "signin";
   const html = await page.content().catch(() => "");
   const ids = [...new Set([...html.matchAll(/\/l\/(\d{6,})/g)].map((m) => m[1]))];
-  if (ids.length === 1) { keepValue(home, "gbpLocation", ids[0]); return ids[0]; }
-  return null;
+  const { id, keep, taken } = listingFor({ ...know, found: ids });
+  if (keep) keepValue(home, "gbpLocations", { ...know.kept, [project]: id });
+  return taken ? "taken" : id;
 }
 async function gbpFrame(page, timeout) {
   let frame = null;
@@ -1258,8 +1298,9 @@ export function todayAt(at, now = Date.now()) {
 async function scheduleGbp(page, { home, file, text, at, extra, rehearse, step }) {
   const p = wallClock(at);  // the listing's own zone: 12:00 means 12:00 at the ranch
   const want = gbpLabels(p);
-  const id = await gbpLocation(page, home, extra.location);
+  const id = await gbpLocation(page, home, extra);
   if (id === "signin") return { state: "signin" };
+  if (id === "taken") return fail("Google Maps: the only listing this Google account has is another project's, so nothing was scheduled. Put this project's own listing number in its settings as STUDIO_GBP_LOCATION.");
   if (!id) return fail("Google Maps: the helper could not tell which listing to post to. Put its id in .env as STUDIO_GBP_LOCATION (business.google.com/locations shows it), then try again.");
   await page.goto(`https://business.google.com/posts/l/${id}`, { waitUntil: "domcontentloaded", timeout: 45000 });
   if (/accounts\.google\.com/.test(page.url())) return { state: "signin" };
@@ -1365,6 +1406,22 @@ export function xHandle(href, switcherText = "") {
   return /@([A-Za-z0-9_]{1,15})\b/.exec(String(switcherText || ""))?.[1] || null;
 }
 
+/** Which LINE account to post from (BL-071): the links of LINE's account list and the account this project names in
+    Settings › Accounts. A LINE ID (@ and 3 digits and 5 letters) is in the links, so the right account is opened, and
+    another one is never posted to: `stop` says why. Any other name cannot be compared: with one account `note` says so
+    and the post goes on; with several it stops, as Google Maps does (a message to all friends cannot be taken back). The
+    links' order alone chose the account until 22 Dec 2026. */
+export function lineAccount(hrefs, expected = "") {
+  const ids = [...new Set((hrefs || []).map((h) => /\/account\/(@[^/?#]+)/.exec(String(h || ""))?.[1]).filter(Boolean))];
+  const named = String(expected || "").trim(), want = /@\d{3}[a-z]{5}(?![a-z0-9])/i.exec(named)?.[0].toLowerCase();
+  if (!ids.length) return { id: null, stop: "", note: "" };
+  const mine = want && ids.find((x) => x.toLowerCase() === want);
+  if (mine) return { id: mine, stop: "", note: "" };
+  if (want) return { id: null, note: "", stop: `LINE is signed in to ${ids.slice(0, 3).join(", ")}, but this project posts from ${want}, so the post was not started. Sign in to the right account, or correct it in Settings › Accounts.` };
+  if (ids.length > 1) return { id: null, note: "", stop: `LINE has ${ids.length} accounts here (${ids.slice(0, 3).join(", ")}), and this project does not say which is its own, so the post was not started. Put its LINE ID in Settings › Accounts.` };
+  return { id: ids[0], stop: "", note: named ? ` Not checked: whether ${ids[0]} is this project's account. Put its LINE ID in Settings › Accounts and it is checked before each post.` : "" };
+}
+
 /** LINE's message page: the positions among input[type=radio] of "send to all friends" (すべての友だち) and of "send at
     a set time" (the other choice in 今すぐ配信's group), found by their labels; -1 when not there. Runs in the page
     (page.evaluate), so it takes the document and uses nothing from outside. */
@@ -1384,12 +1441,13 @@ export function lineRadios(doc = document) {
 /* LINE: a message to everyone who follows the account, at a set time. The text bubble, then the video bubble;
    予約配信 with the date and time in the browser's clock (LINE shows the computer's zone), checked, then 配信 and
    the confirm box. Proof: the message list shows it as scheduled. */
-async function scheduleLine(page, { home, file, text, at, timeZone, rehearse, step }) {
+async function scheduleLine(page, { home, file, text, at, extra, timeZone, rehearse, step }) {
   const recipe = RECIPES["line-oa"];
   // A failed step leaves a picture of the page in STUDIO_HOME/helper-shots, so the cause can be seen afterwards.
   const shot = async (name) => { try { mkdirSync(join(home, "helper-shots"), { recursive: true }); await page.screenshot({ path: join(home, "helper-shots", `line-${name}.png`), fullPage: true }); } catch { /* best effort */ } };
   step("writing the text and adding the video bubble", 2);
-  await recipe.before(page, text);
+  const { stop, note = "" } = await recipe.before(page, text, extra?.account);
+  if (stop) return fail(stop);
   if (!/\/broadcast\/create/.test(page.url())) return fail("LINE: the message page did not open, so nothing was scheduled. The window stays open.");
   step("attaching the video", 3);
   if (!(await attach(page, recipe, file))) return fail("LINE: the video could not be attached, so nothing was scheduled. The window stays open.");
@@ -1430,7 +1488,7 @@ async function scheduleLine(page, { home, file, text, at, timeZone, rehearse, st
     await shot("check");
     return fail(`LINE shows ${scheduled ? "a scheduled send" : "send now"} ${shownDate} ${shownTime}${everyone ? "" : ", not to all friends"}${bodyOk ? "" : ", a different text"}${videoOk ? "" : ", no video"}, not ${date} ${time} to all friends, so nothing was sent. The window stays open.`);
   }
-  if (rehearse) return { state: "rehearsed", message: `LINE: ready to send to all friends at ${onSite(at, (date) + " " + (time))}. Rehearsal: 配信 was not pressed.`, proof: { shown: `${date} ${time}` } };
+  if (rehearse) return { state: "rehearsed", message: `LINE: ready to send to all friends at ${onSite(at, (date) + " " + (time))}. Rehearsal: 配信 was not pressed.${note}`, proof: { shown: `${date} ${time}` } };
   step("pressing 配信", 6);
   // Never send now by mistake: the scheduled-send option must still be on, with the checked time, right before the press.
   const stillScheduled = await radios.nth(which.later).isChecked().catch(() => false)
@@ -1465,7 +1523,7 @@ async function scheduleLine(page, { home, file, text, at, timeZone, rehearse, st
   await sleep(3000);
   const listText = await pageText(page);
   const seen = /予約/.test(listText) && listText.includes(time);
-  return { state: "scheduled", message: `LINE: scheduled to all friends for ${onSite(at, (date) + " " + (time))}${seen ? "; the message list shows it" : ""}.`, proof: { url: page.url(), shown: `${date} ${time}`, seen } };
+  return { state: "scheduled", message: `LINE: scheduled to all friends for ${onSite(at, (date) + " " + (time))}${seen ? "; the message list shows it" : ""}.${note}`, proof: { url: page.url(), shown: `${date} ${time}`, seen } };
 }
 /* After a scheduling run the helper closes the page it opened (nothing is left open in your Chrome); a failed or
    rehearsed run first saves a picture of it to STUDIO_HOME/helper-shots/<network>-<state>.png. */

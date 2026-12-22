@@ -12,8 +12,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, readDraftsState, writeDraftsState } from "../server/auto-drafts.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
-const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const server = serverSource();
 const fn = (name) => { const at = server.indexOf(`async function ${name}(`); assert.ok(at > 0, name); return server.slice(at, server.indexOf("\n}", at) + 2); };
 const today = "2026-11-26";
 

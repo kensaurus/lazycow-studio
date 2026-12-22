@@ -1,7 +1,7 @@
 # Roadmap: pain points and what comes next
 
-What hurts, what has been done about it and what is next, most important first. Checked against the code on 20 Dec 2026
-(0.45.0). [CHANGELOG.md](../CHANGELOG.md) has every change by version.
+What hurts, what has been done about it and what is next, most important first. Checked against the code on 23 Dec 2026
+(0.49.0). [CHANGELOG.md](../CHANGELOG.md) has every change by version.
 
 ## Next, ranked
 
@@ -10,22 +10,18 @@ Something going out wrong or missing comes first, then work that a person does b
 | # | Pain | Change | Size |
 |:--|:--|:--|:--|
 | 1 | The first hour is hard: a 1.3 GB setup, a Windows warning, then waiting for a reel | Watch people install it, and fix what stops them. (The sample cafe on Today already makes a reel without footage of your own.) | M |
-| 2 | The computer must be on when a post is due | YouTube holds a booking itself, and so do the sites booked in your Chrome. For Facebook and Bluesky, a phone alert when a post is missed or fails. | M |
-| 3 | `server/review.mjs` holds every route in one file | Move one group of routes at a time into its own module, with the route tests staying green. The first group is out (`server/routes/extras.mjs`). | L |
-| 4 | No way to plug in other tools | One outbound webhook: a reel is ready, a post failed or is missing, a sign-in is ending. | S |
-| 5 | Research angles (Learn › Research) are weak without AI | Angles from the studio's own data: "this week last year", "never posted". | S–M |
-| 6 | Cuts on a grid look machine-made | Cut on motion peaks, found when a clip is tagged. | M |
-| 8 | A reel cannot be finished in another editor | Export an OpenTimelineIO (`.otio`) timeline per reel. | M |
-| 9 | Reels cut sound hard at every shot | Let a shot's sound start early or end late, with one ambience under the whole reel. Long videos do this already. | S |
-| 10 | Words can go behind a person, not behind a ridge | Sky text and parallax photos from a depth model. | M–L |
-
-Also, size S: call `line-voom` LINE 投稿 in `shared/channels.json`, a how-to for a cloud-drive folder as footage, and a
-link check for the docs in CI.
+| 2 | The computer must be on when a post is due | YouTube holds a booking itself, and so do the sites booked in your Chrome. For Facebook and Bluesky, **Alerts** tell your phone when a post was missed or failed, once the computer is on again. | M |
+| 3 | Research angles (Learn › Research) are weak without AI | Angles from the studio's own data: "this week last year", "never posted". | S–M |
+| 4 | Cuts on a grid look machine-made | Cut on motion peaks, found when a clip is tagged. | M |
+| 5 | A reel cannot be finished in another editor | Export an OpenTimelineIO (`.otio`) timeline per reel. | M |
+| 6 | Reels cut sound hard at every shot | Let a shot's sound start early or end late, with one ambience under the whole reel. Long videos do this already. | S |
+| 7 | Words can go behind a person, not behind a ridge | Sky text and parallax photos from a depth model. | M–L |
 
 ## Done from the first list (November 2026)
 
 | Pain | What changed |
 |:--|:--|
+| No way to plug in other tools, and problems were seen only on the page | **Alerts** (Settings › General & AI): a phone push through ntfy, or a webhook. |
 | Posts were missed when the computer was off | The studio starts at sign-in, sends posts up to 2 hours late and marks older ones missed. |
 | "Scheduled" was not proof that a post went live | Every hour each booked post is looked for on its network. One not seen 6 hours later is listed under **What needs you**. |
 | Sign-outs were found late | A daily check warns before a sign-in ends. |
@@ -35,6 +31,7 @@ link check for the docs in CI.
 | Clips were reused until reels looked alike | One clip is used in at most 3 reels in 90 days, unless it still has 3 seconds that no reel has shown, and Footage says what to film next. |
 | Reels repeated the same words | The Words page and the word bank: new reels draw approved lines that have not been used lately. |
 | Google reviews went unanswered | Today › Comments shows them; a person sends each reply. |
+| `server/review.mjs` held every route in one file | One file per group of routes in `server/routes/`, and a guide for adding one ([how](../server/00_readme.md)). |
 | Public release | Licence, CI, and a test that ties every route to `docs/openapi.yaml`. |
 
 ## The monthly loop (about 30 minutes, first Sunday)

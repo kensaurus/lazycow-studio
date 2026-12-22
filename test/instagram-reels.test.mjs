@@ -12,12 +12,13 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { AUTO_NETS, fitsNetwork, OPTIONAL_NETS, planAhead, postSlots, readyMap, retryAfter } from "../server/autoplan.mjs";
 import { assemblePage } from "../server/ui.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const html = assemblePage(ROOT).replace(/\r\n/g, "\n");
 const script = html.slice(html.indexOf("<script>"), html.lastIndexOf("</script>"));
 const body = (name) => { const at = script.indexOf(`function ${name}(`); assert.ok(at > 0, name); return script.slice(at, script.indexOf("\n}", at) + 2); };
-const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const server = serverSource();
 const channels = JSON.parse(readFileSync(new URL("../shared/channels.json", import.meta.url), "utf8"));
 const NOW = Date.parse("2026-11-27T09:00:00+09:00");
 

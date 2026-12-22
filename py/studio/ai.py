@@ -51,6 +51,8 @@ NOTES: Keys are read from the studio's .env on every call and never printed, log
 from __future__ import annotations
 
 import base64
+import contextlib
+import functools
 import hashlib
 import json
 import math
@@ -66,6 +68,7 @@ from pathlib import Path
 
 from studio import fallback, schemas
 from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data
+from studio.lock import only
 from studio.onerow import one_row
 from studio.providers import async_task, base, fal_queue, normalise, openai_chat, registry, sync_http
 from studio.providers import http as phttp
@@ -79,6 +82,8 @@ OPENROUTER = "https://openrouter.ai/api/v1"
 PRICE_TTL = 24 * 3600
 POLL = 3.0                      # seconds before the first status check, growing to 15 s (tests set 0)
 FAL_TIMEOUT = 20 * 60
+REVIEW_WAIT = 200  # seconds a review waits for one of the same render to finish (under the page's own limit, 300)
+REVIEW_LATE = 30  # waited longer than this and nothing came of it: too little of the 300 is left for a paid call (240)
 REEL_CAP, TOTAL_CAP = 2.0, 20.0
 PURPOSE = "ai-"                 # spend rows of this module: purpose "ai-<tool>"
 _sleep = time.sleep             # tests swap it (Retry-After waits)
@@ -1004,6 +1009,28 @@ def _progress(n: int, of: int, label: str) -> None:
     print(f"PROGRESS {n}/{of} {label}", flush=True)
 
 
+@contextlib.contextmanager
+def _one_run(what: str, wait: float):
+    """Two runs that would pay for the same thing take turns (BL-076): the second then finds it made. `what` names the
+    thing; 256 lock files at most, whatever is made. Not free in time: a plain message, and nothing is paid."""
+    folder = HOME / "locks"
+    folder.mkdir(parents=True, exist_ok=True)
+    with only(folder, hashlib.sha1(what.encode("utf-8")).hexdigest()[:2] + ".lock", wait) as mine:
+        if not mine:
+            raise AiError("Another run is making this right now. Try again in a minute.", "busy", 409)
+        yield
+
+
+def _paid_once(tool):
+    """For the steps cached by item["cacheName"]: one run at a time per cached file."""
+    @functools.wraps(tool)
+    def turn(item, *rest):
+        with _one_run(item["cacheName"], FAL_TIMEOUT):
+            return tool(item, *rest)
+    return turn
+
+
+@_paid_once
 def tool_clip(item: dict, x: dict, slug: str) -> tuple[dict, float]:
     """slowmo / sharpen / living for one shot: the finished clip (cached per source) and what it cost."""
     tool = item["tool"]
@@ -1094,6 +1121,7 @@ def _foley_prompt(project: dict, x: dict) -> str:
             "that move in the picture. Quiet and true to life. No music, no voices.")
 
 
+@_paid_once
 def tool_foley(item: dict, x: dict, project: dict) -> tuple[dict, float]:
     """Natural sound for one shot, made from the shot as the last render shows it (MMAudio V2). Cached by shot."""
     final = _clip_dir() / f"{item['cacheName']}.m4a"
@@ -1155,6 +1183,7 @@ def _mezz_stamp(slug: str) -> str:
         return "none"
 
 
+@_paid_once
 def tool_behind(item: dict, project: dict) -> tuple[dict, float]:
     """A transparent cut-out of the opening shot's subject (VP9 with alpha): the shot as rendered + BiRefNet's mask."""
     final = _clip_dir() / f"{item['cacheName']}.webm"
@@ -1672,13 +1701,43 @@ def review(req: dict) -> dict:
     return _review(slug, project, mp4, HOME / "reviews" / f"{slug}.json", req, notes=True)
 
 
-def review_file(slug: str, mp4: Path, project: dict, dest: Path) -> dict:
+def review_file(slug: str, mp4: Path, project: dict, dest: Path, fresh: bool = False) -> dict:
     """The reviewer on another render of a reel (a version, studio.versions): its own file, its own cut; written to dest.
     Inside the same AI limits; nothing on the reel is changed."""
-    return _review(slug, project, mp4, dest, {}, notes=False)
+    return _review(slug, project, mp4, dest, {"fresh": fresh}, notes=False)
 
 
 def _review(slug: str, project: dict, mp4: Path, f: Path, req: dict, notes: bool) -> dict:
+    """One review of a reel at a time (BL-076: two asks at once, or one asked again after a restart while the first still
+    ran, were both paid). A review of this render that was finished while this one waited is the answer, fresh or not."""
+    before, began = (_read(f) or {}).get("at"), time.monotonic()
+    with _one_run(f"review {f}", REVIEW_WAIT):
+        if req.get("fresh") and (_read(f) or {}).get("at") != before:
+            req = {**req, "fresh": False}
+        return _review_now(slug, project, mp4, f, req, notes, late=time.monotonic() - began > REVIEW_LATE)
+
+
+def _unread(paid: Path, old: dict | None, stamp: str, model: str) -> tuple[dict, float] | None:
+    """A paid answer that arrived but was never shown (the studio stopped in between): (the review, what it cost), or
+    None. One that is older than the review on file, of another render or model, or not readable is dropped."""
+    kept = _read(paid)
+    if kept is None:
+        return None
+    try:
+        if kept.get("stamp") == stamp and kept.get("model") == model and not (old and str(old.get("at")) >= str(kept.get("at"))):
+            return parse_review(kept["text"]), float(kept.get("usd") or 0)
+    except (AiError, AttributeError, KeyError, TypeError, ValueError):
+        pass
+    paid.unlink(missing_ok=True)
+    return None
+
+
+def _own_name(slug: str, f: Path) -> str:
+    """For a review's working files: a version of the same reel can be reviewed at the same time."""
+    return f"{slug}_{hashlib.sha1(str(f).encode('utf-8')).hexdigest()[:8]}"
+
+
+def _review_now(slug: str, project: dict, mp4: Path, f: Path, req: dict, notes: bool, late: bool = False) -> dict:
     """review() and review_file(): from frames on your own vision model (review_basis() == "frames") or the whole video
     on OpenRouter. Cached per render, model and basis."""
     from studio.config import own_llm
@@ -1693,11 +1752,18 @@ def _review(slug: str, project: dict, mp4: Path, f: Path, req: dict, notes: bool
             and not req.get("fresh")):
         return {**old, "cached": True}
     if own:
-        return _finish_review(slug, project, f, notes, model, stamp, *_review_frames(slug, project, mp4, own))
+        return _finish_review(slug, project, f, notes, model, stamp, *_review_frames(slug, project, mp4, own, _own_name(slug, f)))
+    video, paid = {"basis": "video", "partial": False}, f.with_name(f.name + ".paid")
+    if got := _unread(paid, old, stamp, model):
+        res = _finish_review(slug, project, f, notes, model, stamp, *got, video)
+        paid.unlink(missing_ok=True)
+        return res
     key = reviewer_key()
     if not key:
         raise AiError("Add your OpenRouter key in Settings › General & AI to use the reviewer (or set your own vision model: it reviews still frames).", "no_key", 400)
-    small = HOME / "reviews" / f"{slug}_small.mp4"
+    if late:
+        raise AiError("The review this one waited for did not finish. Nothing was paid; press again.", "busy", 409)
+    small = HOME / "reviews" / f"{_own_name(slug, f)}_small.mp4"
     small.parent.mkdir(parents=True, exist_ok=True)
     _ffmpeg(["-i", str(mp4), "-vf", "scale='if(gt(iw,ih),-2,360)':'if(gt(iw,ih),360,-2)',fps=15", "-c:v", "libx264", "-preset", "fast", "-crf", "30",
              "-c:a", "aac", "-b:a", "64k", "-ac", "1", str(small)])
@@ -1718,9 +1784,12 @@ def _review(slug: str, project: dict, mp4: Path, f: Path, req: dict, notes: bool
             text = openai_chat.text_of(body)
         except (KeyError, IndexError, TypeError):
             raise AiError("The reviewer sent back nothing. Try again in a minute.", "upstream", 502, charged=True) from None
+        # Kept the moment it arrives: a restart before the review is written does not lose what was paid.
+        _write(paid, {"text": text, "stamp": stamp, "model": model, "usd": actual if actual is not None else est, "at": datetime.now().isoformat(timespec="seconds")})
         try:
             out = parse_review(text)
         except AiError as err:
+            paid.unlink(missing_ok=True)
             err.charged = True  # the tokens were used
             raise
         out["_tokens"] = (tin, tout)
@@ -1728,15 +1797,17 @@ def _review(slug: str, project: dict, mp4: Path, f: Path, req: dict, notes: bool
 
     out, usd = charge("openrouter", model, "review", slug, est, call, note="review")
     out.pop("_tokens", None)
-    return _finish_review(slug, project, f, notes, model, stamp, out, usd, {"basis": "video", "partial": False})
+    res = _finish_review(slug, project, f, notes, model, stamp, out, usd, video)
+    paid.unlink(missing_ok=True)
+    return res
 
 
-def _review_frames(slug: str, project: dict, mp4: Path, own: dict) -> tuple[dict, float, dict]:
+def _review_frames(slug: str, project: dict, mp4: Path, own: dict, name: str) -> tuple[dict, float, dict]:
     """The reviewer on your own vision model: 12-16 still frames of the render (the opening, every shot's middle, evenly
     spaced moments) on labelled contact sheets, with the same data and the same reply shape as the video review. Free
     (vision_json does not charge your own server). No sound and no motion: the result says so (partial, basis frames)."""
     frames = frame_times(project)
-    folder = HOME / "reviews" / f"{slug}_frames"
+    folder = HOME / "reviews" / f"{name}_frames"
     try:
         sheets = _review_sheets(mp4, frames, folder)
         if not sheets:

@@ -12,11 +12,12 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { assemblePage } from "../server/ui.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const text = read("shared/genre-presets.json");
 const { presets } = JSON.parse(text);
-const server = read("server/review.mjs");
+const server = serverSource();
 const spec = read("docs/openapi.yaml");
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 

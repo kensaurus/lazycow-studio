@@ -14,10 +14,11 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { assemblePage } from "../server/ui.mjs";
 import { UNSCHEDULERS } from "../server/helper.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const server = read("server/review.mjs"), posting = read("py/studio/posting.py"), spec = read("docs/openapi.yaml");
+const server = serverSource(), posting = read("py/studio/posting.py"), spec = read("docs/openapi.yaml");
 const html = assemblePage(ROOT).replace(/\r\n/g, "\n");
 const script = html.slice(html.indexOf("<script>"), html.lastIndexOf("</script>"));
 const body = (name) => { const at = script.indexOf(`function ${name}(`); assert.ok(at > 0, name); return script.slice(at, script.indexOf("\n}", at) + 2); };

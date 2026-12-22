@@ -91,7 +91,7 @@ STEER = ("look", "recipe", "style", "length", "hour")
 STEER_LENGTHS = LENGTHS[:4]
 STEER_HOURS = HOURS[1:]
 NET_NAMES = {"youtube": "YouTube", "tiktok": "TikTok", "x": "X", "facebook": "Facebook", "bluesky": "Bluesky", "instagram": "Instagram",
-             "threads": "Threads", "linkedin": "LinkedIn", "pinterest": "Pinterest", "gbp": "Google Maps", "line-voom": "LINE VOOM",
+             "threads": "Threads", "linkedin": "LinkedIn", "pinterest": "Pinterest", "gbp": "Google Maps", "line-voom": "LINE short video",
              "line-oa": "LINE", "xiaohongshu": "Xiaohongshu", "kensaurus": "kensaur.us", "zenn": "Zenn", "note": "note"}
 METRIC_WORDS = {"views": "views", "engaged_views": "engaged views", "reach": "reach", "engagements": "likes, comments, shares and saves"}
 

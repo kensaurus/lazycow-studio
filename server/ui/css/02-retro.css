@@ -419,8 +419,12 @@
   .app:not(.at-home) header .crumb { min-width: 60px; }
   .app:not(.at-home) #consent, .app:not(.at-home) #reject, .app:not(.at-home) #approve { flex-shrink: 0; }
   @media (max-width: 1700px) { .app:not(.at-home) #status { display: none; } }
-  @media (max-width: 1320px) { .app:not(.at-home) .topnav { display: none; } .app:not(.at-home) #lang { padding: 4px 6px; } }
-  @media (max-width: 1000px) { .app:not(.at-home) :is(#newsBtn, #syncBtn, #sysBtn, .palbtn, #helpBtn, .wschip, #qPos) { display: none; } }
+  /* 23 Dec 2026: the Setup chip pushed Approve off the edge from 1500 px down (145 px with Consent OK showing). It waits on
+     every other page; the pages row goes at 1400 px, Refresh and the colours at 1200 px. */
+  .app:not(.at-home) header .startbtn { display: none; }
+  @media (max-width: 1200px) { .app:not(.at-home) header :is(#syncBtn, #themeBtn) { display: none; } }
+  @media (max-width: 1400px) { .app:not(.at-home) .topnav { display: none; } .app:not(.at-home) #lang { padding: 4px 6px; } }
+  @media (max-width: 1080px) { .app:not(.at-home) :is(#newsBtn, #syncBtn, #sysBtn, .palbtn, #helpBtn, .wschip, #qPos) { display: none; } }
   /* The header on every other page gives up labels in steps as the window narrows (it ran 30-300 px past the edge
      from 1280 px down to the phone layout, hiding the language button). Icons stay; the status bar repeats the countdown. */
   @media (max-width: 1340px) { .app.at-home #syncInfo, .app.at-home #sysBtn [data-t] { display: none; } }
@@ -457,7 +461,7 @@
   .appfoot kbd { transition: background-color .12s ease, color .12s ease; }
   .appfoot .linkbtn { transition: background-color .12s ease, color .12s ease; } .appfoot .linkbtn:active { transform: translateY(1px); }
   html.mo-calm .appfoot * { transition: none !important; }
-  /* ==== Anti-slop pass (docs/plan-antislop.md). V3: icons only where they carry information (network logos,
+  /* ==== Anti-slop pass (the anti-slop pass of 10 Nov 2026). V3: icons only where they carry information (network logos,
      states, icon-only buttons); text tabs, segment buttons, strip headings and text buttons read on their own. ==== */
   :is(.subtabs a, nav.tabs a, .seg button, .grpbar button, .itabs a, .itabs button, .ptabs button) > svg.i, :is(.panel > h3:first-child, .sheet > h2:first-child, .pk-head h3, .modal .dialog > h3, .fh-head h3, .panel.collect > summary h3, .colgrid h4, h3.sub, h3.ih) > svg.i, .wsbox > .dh > b > svg.i, .rg-head .ktile, .pagehead > :is(button, .btn):not(.icon) > svg.i, .notice > svg.i:first-child { display: none; }
   /* P3: strip headings in sentence case, the UI face, short. */
@@ -728,7 +732,7 @@
      solid blocks behind black type (yellow on paper is about 1.3:1, black on yellow about 14:1). One job each:
      yellow = you are here / keys, green = done, live, go, cyan = next / info, pink = attention / trouble,
      orange = rendering, purple = help. ==== */
-  /* The ranch palette (replaces the borrowed Monokai one, docs/plan-antislop.md V4). Each colour is the median hue and
+  /* The ranch palette (replaces the borrowed Monokai one, the anti-slop pass of 10 Nov 2026 V4). Each colour is the median hue and
      saturation of the most saturated quarter of matching pixels in the ranch's own reels, moved in lightness only to
      6:1 on the black frame and 7.5:1 under black type: sky from the aerials, larch from the autumn larches, meadow
      from the field, ember and fire from the campfire. Five, not six: violet is not in the footage, so help shares sky. */

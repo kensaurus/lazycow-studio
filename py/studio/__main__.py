@@ -214,8 +214,10 @@ def main() -> None:
     pl.add_argument("action", choices=["status", "download"])
     pl.add_argument("which", nargs="?", default="world")
     gp = sub.add_parser("gphotos", help="bring footage in from Google Photos (Picker API)")
-    gp.add_argument("action", choices=["status", "auth-url", "exchange", "session", "poll", "import"])
+    gp.add_argument("action", choices=["status", "auth-url", "exchange", "session", "poll", "import", "place"])
     gp.add_argument("--id", default=None)
+    gp.add_argument("--folder", default="", help="place: the import (its folder name)")
+    gp.add_argument("--answer", default="", choices=["", "here", "away", "ask"], help="place: were these taken at the home place?")
     gp.add_argument("--code", default=None)
     gp.add_argument("--state", default=None)
 
@@ -681,6 +683,7 @@ def main() -> None:
             "session": lambda: gphotos.session(),
             "poll": lambda: gphotos.poll(args.id),
             "import": lambda: gphotos.import_session(args.id),
+            "place": lambda: gphotos.say_place(args.folder, args.answer),
         }[args.action]()
         print("RESULT " + json.dumps(out, ensure_ascii=False))
     elif args.cmd == "posts":

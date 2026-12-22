@@ -502,17 +502,47 @@ def choose_music(reel: dict, seconds: float) -> dict | None:
     return {**pick, "start": lead_in(pick), "volume": UNDER_VOLUME if reel.get("sound") == "under" else 1.0}
 
 
+def made_music(reel: dict, seconds: float, folder: Path) -> dict | None:
+    """A piece of the reel's own (studio.score), for a reel that wants music while the library has none: a first install
+    whose downloads failed made silent reels (23 Dec 2026). The same reel gets the same piece; the song's tempo follows
+    the reel's mood. None when the reel wants no music, names a track, or there are tracks to choose from."""
+    if reel.get("music", "auto") not in ("auto", "redraw") or reel.get("sound") == "ambient":
+        return None
+    if any(t["kind"] == "music" and t.get("license") in ("CC0", "PDM") for t in library()):
+        return None
+    import random
+
+    from studio import score
+    from studio.arcs import tempo_fits
+    from studio.film import LANG
+    from studio.premise import UNDER_VOLUME
+
+    rng = random.Random(hashlib.sha256(f"music|{reel.get('slug', '')}".encode()).hexdigest())
+    songs = LANG["songs"]
+    fit = [k for k, s in songs.items() if tempo_fits(sum(s["bpm"]) / 2, reel.get("mood") or "steady")] or list(songs)
+    name = rng.choice(sorted(fit))
+    d = {"song": name, "bpm": rng.randint(*songs[name]["bpm"]), "key": rng.randint(0, 11), "chords": rng.choice(songs[name]["chords"]),
+         "seed": rng.randrange(1 << 30), "traits": {"energy": songs[name]["at"]["energy"]}}
+    fps, at, starts = 30, 0.0, []
+    for s in reel.get("shots") or [{"sec": seconds}]:
+        starts.append({"from": round(at * fps)})
+        at += float(s["sec"])
+    film = {"durationInFrames": round(seconds * fps), "fps": fps, "shots": starts}
+    return score.compose(d, film, folder / "made-music.wav") | {"volume": UNDER_VOLUME if reel.get("sound") == "under" else 1.0}
+
+
 MOOD_FIT, OTHER_FIT, MUSIC_TAU = 1.0, 0.75, 0.12
 TEMPO_FIT = 0.2  # a track whose tempo suits the reel's mood (studio.arcs.tempo_fits)
 WORN_MUSIC = 3.0  # a track this exposed (studio.novelty) is not kept on a new render
 
 
-def draw_track(reel: dict, seconds: float, tracks: list[dict] | None = None) -> dict:
+def draw_track(reel: dict, seconds: float, tracks: list[dict] | None = None, chance: list | None = None) -> dict:
     """One CC0 track for a reel: the mood's own tracks score 1.0, any other long-enough track 0.75, each minus
     novelty's penalty for how often it plays in reels seen around now (0.45 x ln(1 + exposure)); one Gumbel draw at
     tau 0.12, seeded by the slug (the same reel gets the same track while nothing around it changes).
     It replaced a hash of the slug inside the mood (29 Nov 2026: 61 booked reels on 15 tracks, one in 15 of them).
-    assemble() stores the pick on the reel, so a later render keeps it whatever the ledger says then."""
+    assemble() stores the pick on the reel, so a later render keeps it whatever the ledger says then.
+    chance: a list that gets the chance the drawn track had."""
     import random
 
     from studio import novelty
@@ -528,7 +558,10 @@ def draw_track(reel: dict, seconds: float, tracks: list[dict] | None = None) -> 
     scored = [((MOOD_FIT if t.get("query") == mood else OTHER_FIT) + (TEMPO_FIT if feel and tempo_fits(track_bpm(t.get("beats") or []), feel) else 0.0)
                - led.penalty("music", t["id"]), t) for t in long_enough]
     rng = random.Random(int(hashlib.sha1(str(reel.get("slug", "")).encode()).hexdigest(), 16))
-    return scored[novelty.gumbel_pick(scored, rng, MUSIC_TAU, k=len(scored))][1]
+    i = novelty.gumbel_pick(scored, rng, MUSIC_TAU, k=len(scored))
+    if chance is not None:
+        chance.append(novelty.draw_share(scored, i, MUSIC_TAU, k=len(scored)))
+    return scored[i][1]
 
 
 def sfx_plan(reel: dict) -> list[dict]:

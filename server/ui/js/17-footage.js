@@ -513,6 +513,7 @@ function renderFootage() {
     <div class="pagehead">${crumbs([tr("nav.footage")])}<span class="meta">${!footKnown() || (foot.loading && !foot.items.length) ? "…" : tr("f.count", { n: foot.items.length })}</span><span class="grow"></span>
       <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" data-lyfocus="footq" value="${esc(foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
     ${footStrip()}
+    ${importPlaceHtml()}
     ${tab === "map" ? footMapHtml() : ""}
     ${tab === "add" ? addHub() : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
     ${srcHard() ? "" : (foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : foot.job.label || "")}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : "")}
@@ -784,9 +785,9 @@ async function runAutopilot(list, { since, faces, cut, vary, learned, preset, fo
 }
 /* The finished masters' quality check (manifest.qa, py/studio/verify.py): one line, the worst finding first, with its fix. */
 function qaLine(qa) {
-  if (!qa || typeof qa !== "object") return `<span class="meta">checked on the next render</span>`;
+  if (!qa || typeof qa !== "object") return `<span class="meta">${tr("et.qa.next")}</span>`;
   const found = Object.entries(qa).flatMap(([aspect, v]) => (v?.checks || []).filter((c) => c.level !== "ok").map((c) => ({ ...c, aspect })));
-  if (!found.length) return `${ico("check", "sm")} sound level, peaks, black and frozen frames, silence and format OK on every size`;
+  if (!found.length) return `${ico("check", "sm")} ${tr("et.qa.ok")}`;
   found.sort((a, b) => (a.level === "bad" ? 0 : 1) - (b.level === "bad" ? 0 : 1));
   return found.slice(0, 4).map((c) => `<span style="color:var(--${c.level === "bad" ? "bad" : "warn"})">${esc(c.aspect.replace("x", ":"))} · ${esc(c.found)}</span>${c.fix ? ` <span class="meta">${esc(c.fix)}</span>` : ""}`).join("<br>")
     + (found.length > 4 ? `<br><span class="meta">+${found.length - 4} more</span>` : "");

@@ -6,12 +6,13 @@
  * USAGE: npm test
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
   blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects, xCountText,
-  lineRadios, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
+  lineAccount, lineRadios, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -24,6 +25,30 @@ test("in your Chrome a file goes to the page as bytes (no disk access needed); b
   assert.ok(Buffer.isBuffer(v.buffer) && v.buffer.length > 100);
   assert.equal(filePayload("C:\\r\\a_1080x1920.mp4", { extension: false, size: 10 }), "C:\\r\\a_1080x1920.mp4");
   assert.equal(filePayload("C:\\r\\a.mp4", { extension: true, size: BUFFER_LIMIT + 1 }), "C:\\r\\a.mp4");
+});
+
+/* ---------- the right account before a post (BL-071) ---------- */
+test("LINE: the project's own account is opened, another one stops the post, a name that cannot be compared only warns when there is one", () => {
+  // The links as LINE's account list gives them; not tried against a second real account.
+  const list = ["/account/@123abcde", "https://manager.line.biz/account/@987zyxwv/home?x=1", "/account/@123abcde/broadcast"];
+  assert.deepEqual(lineAccount(list, "Shop LINE @987ZYXWV"), { id: "@987zyxwv", stop: "", note: "" }, "not simply the first in the list");
+  const other = lineAccount(list, "@555aaaaa");
+  assert.equal(other.id, null);
+  assert.match(other.stop, /signed in to @123abcde, @987zyxwv, but this project posts from @555aaaaa, so the post was not started/);
+  for (const name of ["Mountain Café", "@mountaincafe", "@123abcdef"]) {
+    const r = lineAccount(list.slice(0, 1), name);
+    assert.deepEqual([r.id, r.stop], ["@123abcde", ""], name);
+    assert.match(r.note, /Not checked: whether @123abcde/);
+  }
+  assert.deepEqual(lineAccount(list.slice(0, 1), ""), { id: "@123abcde", stop: "", note: "" }, "one account and nothing named: nothing to say");
+  for (const name of ["", "My Cafe"]) {
+    const r = lineAccount(list, name);
+    assert.equal(r.id, null);
+    assert.match(r.stop, /LINE has 2 accounts here \(@123abcde, @987zyxwv\).*Put its LINE ID in Settings/, "several accounts and none that can be told apart: it stops");
+  }
+  assert.deepEqual(lineAccount([null, "/help"], "@123abcde"), { id: null, stop: "", note: "" }, "no account on the page: the message page does not open, and that stops the post as before");
+  const src = readFileSync(join(fileURLToPath(new URL("..", import.meta.url)), "server/helper.mjs"), "utf8");
+  assert.match(src, /recipe\.before\(page, text, extra\?\.account\);\s+if \(stop\) return fail\(stop\);/, "it stops before the video is attached");
 });
 
 /* ---------- performance readers ---------- */
@@ -180,7 +205,7 @@ test("30 Nov 2026: a borrowed text is re-tagged for its network and keeps the re
   const g = postFor({ ...manifest, channels: [{ ...manifest.channels[2], post: "一行目\n\nボタン：予約 → https://t.example/events?utm_source=gbp&utm_medium=social&utm_campaign=autumn-1130\n" }] }, "gbp");
   assert.equal(g.extra.url, "https://t.example/events?utm_source=gbp&utm_medium=social&utm_campaign=autumn-1130");
   // The review server's own download route uses the same rewrite (server/review.mjs).
-  const server = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  const server = serverSource();
   assert.match(server, /String\(ch\.post \|\| ""\)\.replace\(\/utm_source=\[a-z-\]\+\/g, `utm_source=\$\{net\}`\)/);
   assert.equal("x?utm_source=threads&utm_medium=social&utm_campaign=a-1".replace(/utm_source=[a-z-]+/g, "utm_source=bluesky"),
     "x?utm_source=bluesky&utm_medium=social&utm_campaign=a-1");
@@ -387,7 +412,7 @@ test("a TikTok reading's video id becomes the post's own link, not TikTok Studio
 });
 
 test("TikTok's description is cleared with the keyboard and must start with the first line (file name left in front, 13 Nov)", async () => {
-  const { readFileSync } = await import("node:fs");
+
   const src = readFileSync(new URL("../server/helper.mjs", import.meta.url), "utf8");
   const fn = src.slice(src.indexOf("async function scheduleTikTok"), src.indexOf("step(`setting ${want.date}", src.indexOf("async function scheduleTikTok")));
   assert.ok(fn.length > 200, "found scheduleTikTok");
@@ -552,6 +577,7 @@ test("Pinterest: titles that share an opening still find their own pin", () => {
 /* 15 Dec 2026: three LinkedIn posts were "scheduled" here and never went out: the page was closed while the video was
    still uploading, and nothing read LinkedIn's list back. */
 import { linkedinFailedRows, linkedinListed, retryable } from "../server/helper.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 const LI_LIST = `A company’s scheduled posts
 Sorry, an error occurred with your video and this post cannot be shared as scheduled. Please try again
 This one lost its video.
@@ -594,4 +620,30 @@ test("a network that went unreadable is named, also in an hour when another netw
   const left = [{ network: "x", unread: true }, { network: "x", unread: true }, { network: "tiktok", unread: true }, { network: "note", state: "missing" }];
   assert.deepEqual(blindNetworks([{ network: "tiktok" }], left), ["x"]);
   assert.deepEqual(blindNetworks([{ network: "x" }, { network: "tiktok" }], left), []);
+});
+
+test("a project never posts to another project's Google Maps listing", async () => {
+  const { givenToOthers, listingFor, rememberListing } = await import("../server/helper.mjs");
+  assert.deepEqual(listingFor({ given: 123456, project: "cafe", old: "999999" }), { id: "123456" }, "its own setting wins");
+  assert.equal(listingFor({ old: "999999" }).id, "999999", "kept before projects had their own: the main one's");
+  assert.equal(listingFor({ project: "cafe", old: "999999" }).id, null, "not the main project's: look first");
+  assert.deepEqual(listingFor({ project: "cafe", old: "999999", found: ["999999"] }), { id: null, taken: true });
+  assert.deepEqual(listingFor({ project: "cafe", old: "999999", found: ["555555"] }), { id: "555555", keep: true });
+  assert.equal(listingFor({ project: "cafe", kept: { cafe: "555555", main: "999999" }, found: null }).id, "555555");
+  assert.equal(listingFor({ project: "cafe", found: ["1", "2"] }).id, null, "two listings: a person has to say");
+  assert.deepEqual(listingFor({ project: "cafe", others: ["111111"], found: ["111111"] }), { id: null, taken: true }, "the main project's own setting counts too");
+  assert.deepEqual(listingFor({ project: "cafe", kept: { cafe: "111111" }, others: ["111111"], found: ["111111"] }), { id: null, taken: true }, "also when it was kept by mistake");
+  const home = mkdtempSync(join(tmpdir(), "lazycow-listing-"));
+  rememberListing(home, "main", "111111"); rememberListing(home, "main", ""); rememberListing(home, "bar", "222222");
+  const state = () => readdirSync(home).map((f) => JSON.parse(readFileSync(join(home, f), "utf8")))[0]._values;
+  assert.deepEqual(state().gbpGiven, { bar: "222222" }, "a setting that was taken out is forgotten at the next start");
+  assert.equal(state().gbpLocations, undefined, "and a setting is never kept as a project's own listing, which would be used after it was taken out");
+  rememberListing(home, "main", "111111");
+  assert.deepEqual(givenToOthers(home, "cafe").sort(), ["111111", "222222"], "noted for studios that cannot see those settings");
+  assert.deepEqual(givenToOthers(home, "main"), ["222222"], "its own is not another project's");
+  assert.equal(listingFor({ project: "cafe", others: givenToOthers(home, "cafe"), found: ["111111"] }).taken, true);
+  assert.equal(listingFor({ project: "cafe", kept: { cafe: "111111" }, others: givenToOthers(home, "cafe"), found: ["111111"] }).taken, true, "also when cafe found it before main's setting was noted");
+  assert.deepEqual(listingFor({ project: "main", others: givenToOthers(home, "main"), found: ["111111"] }), { id: "111111", keep: true });
+  rmSync(home, { recursive: true, force: true });
+  assert.equal(listingFor({ given: "111111", project: "cafe", others: ["111111"] }).id, "111111", "two projects may be given the same one on purpose");
 });
