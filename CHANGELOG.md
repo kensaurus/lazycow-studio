@@ -2,6 +2,22 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.47.0 (2026-12-22)
+
+### Added
+- **Natural voices.** One button in an app video's voice row adds ten of them (five women, five men) for English and
+  Japanese. They run on your own computer: free, no account, and nothing is sent anywhere. It is one download of 401 MB,
+  shared by all your projects, and the page shows how far it is. In Japanese only the six that are clear are offered.
+- **Listen to a voice** before you choose it, with the small speaker button beside its name.
+- A video says whether its voice was made by a computer. For an explainer the line "Narration: AI voice" is added to its
+  post, and YouTube is told. The licence of these voices asks for this.
+- Also `natural_voice` for AI tools, `python -m studio voice status`, `install` and `remove`, and `GET /api/voice`,
+  `POST /api/voice/install`, `POST /api/voice/remove` and `GET /api/voice/sample`.
+
+### Fixed
+- A 15 second app video with a voice could be 23 seconds long. It is now at most 18: words take longer to say than to read.
+- An app video with a voice could show a line that nobody read aloud.
+
 ## 0.46.0 (2026-12-22)
 
 ### Added

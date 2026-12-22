@@ -4,7 +4,8 @@
    PV.film until the video is made; "Try another style" asks for a new idea in one press, and the video before it stays
    under the picture to compare. The App Store formats keep their plain screens, so they show none of this. */
 Object.assign(I18N.en, {
-  "pf_a.voice": "Voice", "pf_a.v.off": "None", "pf_a.v.computer": "Computer", "pf_a.v.own": "Me", "pf_a.who": "Which voice",
+  "pf_a.voice": "Voice", "pf_a.v.off": "None", "pf_a.v.computer": "Computer", "pf_a.v.own": "Me", "pf_a.who": "Which voice", "pf_a.nat.f": "Natural, woman {n}", "pf_a.nat.m": "Natural, man {n}", "pf_a.nat.get": "Get natural voices ({mb} MB)", "pf_a.nat.getting": "Downloading… {p}%", "pf_a.nat.ready": "The natural voices are ready.", "pf_a.nat.failed": "The voices could not be downloaded. Try again.",
+  "pf_a.nat.why": "Free. They run on this computer, and nothing you type is sent. From Hugging Face (Supertonic 3, OpenRAIL-M licence). Their licence asks you to say the voice is made by a computer.", "pf_a.nat.hear": "Listen", "pf_a.nat.mute": "This voice could not be played. Try another one.", "pf_a.nat.say": "When you post it, say the voice is made by a computer.",
   "pf_a.v.robot": "Free, made on this computer. Your own voice sounds more natural.", "pf_a.v.missing": "This computer has no voice for this language. Use your own voice, or add one in the computer's speech settings.",
   "pf_a.music": "Music", "pf_a.m.auto": "Auto", "pf_a.m.off": "None", "pf_a.m.lib": "My music",
   "pf_a.s.sunday": "Warm", "pf_a.s.parade": "Playful", "pf_a.s.neon": "Night", "pf_a.s.sprint": "Fast", "pf_a.s.glass": "Calm", "pf_a.s.desk": "Focused",
@@ -16,7 +17,8 @@ Object.assign(I18N.en, {
   "pf_a.read": "The words were read from your pictures. Change a line, or leave it empty to keep it.", "pf_a.sec": "{n} s",
 });
 Object.assign(I18N.ja, {
-  "pf_a.voice": "ナレーション", "pf_a.v.off": "なし", "pf_a.v.computer": "パソコン", "pf_a.v.own": "自分", "pf_a.who": "声の種類",
+  "pf_a.voice": "ナレーション", "pf_a.v.off": "なし", "pf_a.v.computer": "パソコン", "pf_a.v.own": "自分", "pf_a.who": "声の種類", "pf_a.nat.f": "自然な声・女性{n}", "pf_a.nat.m": "自然な声・男性{n}", "pf_a.nat.get": "自然な声を追加（{mb}MB）", "pf_a.nat.getting": "ダウンロード中… {p}%", "pf_a.nat.ready": "自然な声が使えるようになりました。", "pf_a.nat.failed": "声をダウンロードできませんでした。もう一度お試しください。",
+  "pf_a.nat.why": "無料です。このパソコンの中で動き、入力した言葉は外に送りません。入手元はHugging Face（Supertonic 3、OpenRAIL-Mライセンス）。このライセンスでは、AIの声だと伝えることが条件です。", "pf_a.nat.hear": "聞いてみる", "pf_a.nat.mute": "この声は再生できませんでした。ほかの声をお試しください。", "pf_a.nat.say": "投稿するときは、AIの声だと伝えてください。",
   "pf_a.v.robot": "無料で、このパソコンの中で作ります。自分の声のほうが自然です。", "pf_a.v.missing": "このパソコンには、この言語の声がありません。自分の声で録音するか、パソコンの音声設定で追加してください。",
   "pf_a.music": "音楽", "pf_a.m.auto": "おまかせ", "pf_a.m.off": "なし", "pf_a.m.lib": "自分の音楽",
   "pf_a.s.sunday": "あたたか", "pf_a.s.parade": "にぎやか", "pf_a.s.neon": "夜", "pf_a.s.sprint": "速い", "pf_a.s.glass": "静か", "pf_a.s.desk": "集中",
@@ -51,19 +53,61 @@ const pfSeg = (name, icon, label, opts, cur, end = "") => `<div class="pf-row"><
   `<label><input type="radio" id="pf-${name}-${esc(v)}" name="pf-${name}" value="${esc(v)}" data-pfseg="${name}" ${v === cur ? "checked" : ""}><span>${pic || ""}${esc(t)}</span></label>`).join("")}${end}</div></div>`;
 /** A mood as a small sound picture. It comes from the song's own name, so a new song needs no drawing. */
 const pfWave = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; const hue = h % 360; return `<i class="pf-wave" aria-hidden="true" style="color:hsl(${hue} 62% 48%)">${[0, 1, 2, 3, 4].map((i) => `<u style="height:${28 + ((h >> (i * 4)) % 15) * 5}%"></u>`).join("")}</i>`; };
+/** A voice's name as a person reads it: the natural ones by what they are, the computer's own by the name it has there. */
+const pfVoice = (v) => (v.natural ? tr(`pf_a.nat.${v.gender === "Male" ? "m" : "f"}`, { n: v.natural.slice(1) }) : v.name);
+/** The button that fetches the natural voices, while they are not here. nat: filmChoices.natural. */
+const pfGet = (nat) => (nat && !nat.installed ? `<button type="button" id="pfGet" data-pfget="1" data-kind="bring" ${PV.getting != null ? "disabled" : ""}>${ico("download", "sm")}<span>${esc(PV.getting != null ? tr("pf_a.nat.getting", { p: PV.getting }) : tr("pf_a.nat.get", { mb: nat.megabytes }))}</span></button>${why("pf_a.nat.why")}` : "");
+/** One line in the chosen voice. The first time it is made, which takes a moment: the button says so. */
+async function pfHear(b) {
+  PV.hear?.pause();
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>';
+  try {  // fetched whole: the page's own video players can hold every connection a player would wait for
+    const r = await fetch(`/api/voice/sample?${new URLSearchParams({ id: b.dataset.pfhear, lang: PV.kit.filmChoices?.lang === "ja" ? "ja" : "en" })}`, { priority: "high" });
+    if (!r.ok) throw new Error(String(r.status));
+    const url = URL.createObjectURL(await r.blob());
+    PV.hear = new Audio(url);
+    PV.hear.addEventListener("ended", () => URL.revokeObjectURL(url), { once: true });
+    await PV.hear.play();
+  } catch (e) { if (e.name !== "AbortError") toast(`${ico("alert", "sm")} ${esc(tr("pf_a.nat.mute"))}`, 6000); }
+  b.disabled = false; b.innerHTML = ico("volume", "sm");
+}
+async function pfGetVoices() {
+  if (PV.getting != null) return;
+  PV.getting = 0; pfPaint();
+  try {
+    const j = await post("/api/voice/install", {});
+    const end = ["queued", "running"].includes(j.status) ? await new Promise((res) => jobWaiters.set("voice-install", res)) : j;
+    if (end.status !== "done") throw new Error([tr("pf_a.nat.failed"), ...(document.documentElement.lang === "ja" ? [] : (end.lines || []).slice(-1))].join(" "));
+    toast(`${ico("check", "sm")} ${esc(tr("pf_a.nat.ready"))}`, 5000);
+    const film = PV.film, kit = await api(`/api/product/kit?name=${encodeURIComponent(PV.kit.name)}`);
+    PV.kit.filmChoices = kit.filmChoices; PV.film = film;
+  } catch (e) { toast(`${ico("alert", "sm")} ${esc(e.message)}`, 9000); }
+  PV.getting = null; pfPaint();
+}
+/** The download's progress (00-core.js hands over the job's events). */
+function pfVoiceJob(j) {
+  if (!j.of || PV.getting == null) return;
+  PV.getting = Math.min(99, Math.round((100 * j.done) / j.of));
+  const t = document.querySelector("#pfGet span");
+  if (t) t.textContent = tr("pf_a.nat.getting", { p: PV.getting });
+}
 function pfPaint() {
   const box = document.getElementById("pvFilm");
   if (!box) return;
   if (!pfHas()) { box.innerHTML = ""; return; }
   if (PV.filmOf !== PV.kit.name) Object.assign(PV, { film: {}, filmOf: PV.kit.name, old: null });
+  if (!PV.asked && PV.kit.filmChoices?.natural?.installed === false) {  // the page was opened again during the download: go on showing it
+    PV.asked = true;
+    api("/api/job?slug=voice-install").then((j) => { if (["queued", "running"].includes(j?.status)) pfGetVoices(); }).catch(() => {});
+  }
   const n = pfNow(), c = PV.kit.filmChoices || {}, voices = c.voices || [], lib = pvEncInfo().music || [], at = document.activeElement?.id;
   const opt = (v, t, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(t)}</option>`;
   const own = n.music === "auto";
   const music = pfSeg("music", "music", tr("pf_a.music"), [["auto", tr("pf_a.m.auto"), ico("sparkle", "sm")], ...(c.song || []).filter((s) => I18N.en[`pf_a.s.${s}`]).map((s) => [`song:${s}`, tr(`pf_a.s.${s}`), pfWave(s)]), ["off", tr("pf_a.m.off"), ico("mute", "sm")]],
     n.music === "off" ? "off" : !own ? "" : n.song ? `song:${n.song}` : "auto", lib.length ? `<select id="pfMusic" aria-label="${esc(tr("pf_a.m.lib"))}">${opt("", tr("pf_a.m.lib"), own || n.music === "off")}${lib.map((m) => opt(`lib:${m.id}`, m.title, n.music === m.id)).join("")}</select>` : "");
   const kind = n.voice.kind, who = voices.find((v) => v.id === n.voice.id) || voices[0];
-  const more = kind === "computer" ? (voices.length ? `<div class="pf-more line">${voices.length > 1 ? `<select id="pfWho" aria-label="${esc(tr("pf_a.who"))}">${voices.map((v) => opt(v.id, v.name, v === who)).join("")}</select>` : ""}${why("pf_a.v.robot")}</div>`
-    : `<p class="warnline pf-more">${ico("alert", "sm")} ${esc(tr("pf_a.v.missing"))}</p>`) : kind === "own" ? pfLinesHtml() : "";
+  const more = kind === "computer" ? (voices.length ? `<div class="pf-more line">${voices.length > 1 ? `<select id="pfWho" aria-label="${esc(tr("pf_a.who"))}">${voices.map((v) => opt(v.id, pfVoice(v), v === who)).join("")}</select>` : ""}<button type="button" class="icon" data-pfhear="${esc(who.id)}" title="${esc(tr("pf_a.nat.hear"))}" aria-label="${esc(tr("pf_a.nat.hear"))}">${ico("volume", "sm")}</button>${who.natural ? why("pf_a.nat.why") : why("pf_a.v.robot")}${pfGet(c.natural)}</div>`
+    : `<div class="pf-more line">${c.natural && !c.natural.installed ? pfGet(c.natural) : `<p class="warnline">${ico("alert", "sm")} ${esc(tr("pf_a.v.missing"))}</p>`}</div>`) : kind === "own" ? pfLinesHtml() : "";
   box.innerHTML = `${pfSeg("voice", "mic", tr("pf_a.voice"), [["off", "mute"], ["computer", "robot"], ["own", "user"]].map(([v, i]) => [v, tr(`pf_a.v.${v}`), ico(i, "sm")]), kind)}${more}
     ${music}${pfSeg("effects", "volume", tr("pf_a.fx"), [["full", "volume"], ["soft", "low"], ["off", "mute"]].map(([v, i]) => [v, tr(`pf_a.fx.${v}`), ico(i, "sm")]), n.effects)}
     ${pfSeg("length", "clock", tr("pf_a.len"), [["short", 50], ["full", 100]].map(([v, w]) => [v, tr(`pf_a.len.${v}`), `<i class="pf-long" aria-hidden="true"><u style="width:${w}%"></u></i>`]), n.length)}`;
@@ -167,6 +211,8 @@ document.addEventListener("click", async (e) => {
   const hit = (k) => e.target.closest?.(`[data-${k}]`);
   if (hit("pfnext")) return pvRender({ take: "next" });
   if (hit("pfrec")) return pfRecord(hit("pfrec").dataset.pfrec);
+  if (hit("pfget")) return pfGetVoices();
+  if (hit("pfhear")) return pfHear(hit("pfhear"));
   if (hit("pfplay")) { new Audio(`/api/product/file?name=${encodeURIComponent(PV.kit.name)}&kind=voice&file=${hit("pfplay").dataset.pfplay}&v=${Date.now()}`).play().catch(() => {}); return; }
   if (hit("pfold")) { PV.old = hit("pfold").dataset.pfold; pfRepaint(); return; }
   if (hit("pfnew")) { PV.old = null; pfRepaint(); return; }

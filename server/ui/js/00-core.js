@@ -799,6 +799,7 @@ function live() {
     if (j.kind === "build" && !isActive(j)) sbForget(j.slug);  // 36-storyboard.js
     if (j.kind === "product") pvJob(j);  // Product videos (22-product.js): its progress panel
     if (j.slug === "stills-story") phStoryJob(j);
+    if (j.slug === "voice-install") pfVoiceJob(j);  // 38-app-film.js
     if (["done", "error", "cancelled"].includes(j.status)) { const w = jobWaiters.get(j.slug); if (w) { jobWaiters.delete(j.slug); w(j); } }
     if (j.slug === "places") {  // place names for the map (a person pressed Get place names)
       foot.pjob = j;

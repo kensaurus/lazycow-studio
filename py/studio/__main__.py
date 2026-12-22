@@ -127,6 +127,8 @@ def main() -> None:
     vl.add_argument("--titles", help='plan --series: JSON, your own episode titles in order, e.g. ["A Leopard in a Tree", ...]')
     eng = sub.add_parser("engine", help="the render engine for reels (Settings › Render engine): status, install HyperFrames")
     eng.add_argument("action", choices=["status", "install"])
+    nv = sub.add_parser("voice", help="the natural read-aloud voice (App videos, Voice): status, install, remove")
+    nv.add_argument("action", choices=["status", "install", "remove"])
     sp = sub.add_parser("speech", help="what people say in the footage (local, free): scan")
     sp.add_argument("action", choices=["scan"])
     qu = sub.add_parser("quality", help="blurry pictures, shaky clips and wind, measured once per file: scan")
@@ -465,6 +467,15 @@ def main() -> None:
             out = engines.install(lambda line: print(f"PROGRESS 0/1 {line[:120]}", flush=True) if line.strip() else None)
         else:
             out = engines.status()
+        print("RESULT " + json.dumps(out, ensure_ascii=False), flush=True)
+    elif args.cmd == "voice":
+        from studio import natural_voice as nat
+
+        if args.action == "install":
+            print(f"STAGE 1/1 downloading the voice (about {round(nat.BYTES / 1e6)} MB)", flush=True)
+            out = nat.install(lambda done, of: print(f"PROGRESS {done}/{of} MB downloaded", flush=True))
+        else:
+            out = nat.remove() if args.action == "remove" else nat.status()
         print("RESULT " + json.dumps(out, ensure_ascii=False), flush=True)
     elif args.cmd == "speech":
         from studio import speech

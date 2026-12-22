@@ -5515,6 +5515,57 @@ paths:
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
+  /api/voice:
+    get:
+      tags: [Product videos]
+      operationId: getNaturalVoice
+      summary: Whether the natural read-aloud voice (Supertonic 3; app videos and explainers) is on this computer, its size and its licence.
+      responses:
+        "200":
+          description: Status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NaturalVoice" }
+  /api/voice/install:
+    post:
+      tags: [Product videos]
+      operationId: installNaturalVoice
+      summary: Download the natural voice, about 400 MB from Hugging Face, one pinned version, each file checked (job key `voice-install`, kind `install`; progress through /api/events). Kept once for all projects.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The job.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/voice/remove:
+    post:
+      tags: [Product videos]
+      operationId: removeNaturalVoice
+      summary: Remove the natural voice's files. Videos already made keep their sound.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The new status.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NaturalVoice" }
+        "409": { description: The voice is being downloaded right now. }
+  /api/voice/sample:
+    get:
+      tags: [Product videos]
+      operationId: hearVoice
+      summary: One short line in any voice of the kit's filmChoices.voices, to hear it before a video is made.
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string, maxLength: 300 } }
+        - { name: lang, in: query, schema: { type: string, enum: [en, ja], default: en } }
+      responses:
+        "200":
+          description: The sound.
+          content:
+            audio/wav:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/BadRequest" }
   /api/site/videos:
     get:
       tags: [Research]
@@ -6747,6 +6798,16 @@ components:
             starter: { type: boolean }
             problem: { type: string, description: "Why the composition folder cannot be used, empty when it can." }
         applies: { type: string }
+    NaturalVoice:
+      type: object
+      properties:
+        installed: { type: boolean }
+        name: { type: string }
+        megabytes: { type: integer }
+        license: { type: string, description: "OpenRAIL-M: commercial use is allowed; whoever hears the voice must be told a computer made it." }
+        page: { type: string }
+        label: { type: string, description: "The words that say so." }
+        folder: { type: string }
     CloserLook:
       type: object
       properties:

@@ -28,10 +28,10 @@ This part is for every format except the App Store previews, which show only the
 
 | Setting | What you can choose |
 |---|---|
-| Voice | **None** (the default). **Computer voice**: a voice Windows or macOS already has; it is free and nothing is sent. **My own voice**: record each line on the page, up to 20 seconds each. A line without a recording has no voice. |
+| Voice | **None** (the default). **Computer voice**: a voice Windows or macOS already has, or one of ten **natural voices** (one download of 401 MB, English and Japanese); free, and nothing is sent. Say in your post that a natural voice is made by a computer. **My own voice**: record each line on the page, up to 20 seconds each. A line without a recording has no voice. |
 | Music | **Made for this video** (the default): written on your computer, on the beat of the cuts, with nothing to pay or credit. You can pick its mood. Or a track from your music library, or **No music**. |
 | Sound effects | **On**, **Soft** or **Off** |
-| Length | **Short, about 15 s** (up to about 24 s with a voice). **Longer, about 30 s**: as many pictures as fit in about 34 s; the page names any that are left out. |
+| Length | **Short, about 15 s** (up to about 18 s with a voice). **Longer, about 30 s**: as many pictures as fit in about 34 s; the page names any that are left out. |
 
 **Earlier videos.** When you make a video again, or change its words or pictures, the one before moves to **Earlier videos**. The studio keeps the last five for each app and format. Press one to compare it, download it or delete it.
 

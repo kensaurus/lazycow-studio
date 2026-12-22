@@ -870,6 +870,7 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
             audio["sfx"] = [{"name": "effects"}, {"name": "pencil"}]
         said, notes = explainer_sound.voice(script, scenes, folder)
         if said:
+            audio["voice"] = {"made": explainer_sound.made_voice(script)}
             props["voice"] = [{"src": f"explainer/{slug}/{Path(x['file']).name}", "at": x["at"], "sec": x["sec"]} for x in said]
         for note in notes:
             print(f"NOTE {note}", flush=True)
@@ -959,9 +960,36 @@ def post_text(reel: dict, channel: str) -> str:
     return cap + "\n"
 
 
+# What comes after a post's own words in post.txt: Pinterest's link field, the link for Threads' first reply.
+NOT_THE_POST = re.compile(r"^(?:LINK:|――― )", re.M)
+MOST = {"pinterest": 500, "threads": 500}  # letters in the post itself; Pinterest's is its description
+
+
+def with_voice_line(text: str, channel: str, lang: str) -> str:
+    """The post says a computer reads it (the natural voice's licence asks for that), inside the words that are posted. On X
+    and Bluesky, where the letters are counted, it is left out when it does not fit: natural_voice.LABEL is in the credits
+    beside the video."""
+    from studio.natural_voice import tell
+    from studio.reels import x_length
+
+    after = NOT_THE_POST.search(text)
+    post, rest = (text[:after.start()], "\n" + text[after.start():]) if after else (text, "")
+    line = tell(lang)
+    if channel in MOST:
+        head, mark, words = post.rpartition("DESCRIPTION:\n")
+        room = MOST[channel] - len(line) - 2
+        words = words.strip()
+        post = head + mark + (words if len(words) <= room else words[:room - 1].rstrip() + "…")
+    out = post.rstrip("\n") + ("\n" if channel in ("x", "bluesky") else "\n\n") + line + "\n" + rest
+    if (channel == "x" and x_length(out.strip()) > 280) or (channel == "bluesky" and len(out.strip()) > 300):
+        return text
+    return out
+
+
 def package(slug: str, only: list[str] | None = None) -> list[str]:
     """One draft folder per network: the 9:16 master (scaled where a network wants another size), its cover, the post
     text and credits.txt. Same folders and names as a reel's (studio.reels.package), so posting reads them unchanged."""
+    from studio import explainer_sound
     from studio.guard import assert_copy
     from studio.held import remove
     from studio.reels import CHANNEL_SPEC, CHANNELS, DRAFTS, _channel_info, _cover, _place, file_prefix, get_reel
@@ -982,6 +1010,8 @@ def package(slug: str, only: list[str] | None = None) -> list[str]:
         from studio.shortlinks import shorten_text  # the project's own Shlink, when set up and on (BL-249)
 
         text = shorten_text(post_text(reel, channel), channel, slug)
+        if (audio.get("voice") or {}).get("made"):
+            text = with_voice_line(text, channel, explainer_sound.lang_of(reel["explainer"]))
         assert_copy(text)
         folder = DRAFTS / slug / channel
         folder.mkdir(parents=True, exist_ok=True)

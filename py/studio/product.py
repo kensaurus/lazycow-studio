@@ -44,7 +44,7 @@ import wave
 from datetime import datetime, timezone
 from pathlib import Path
 
-from studio import applink, film, pictures, voice
+from studio import applink, film, natural_voice, pictures, voice
 from studio import product_encoding as pe
 from studio.config import DATA, ROOT, ffmpeg_bin, ffprobe_bin
 
@@ -1223,7 +1223,7 @@ def kit_view(name: str) -> dict:
     looks = _film_looks(kit) if any(s.get("art") for s in kit["screens"]) else {}
     reads = {x: film.spoken(film.mend(lk["headline"], kit["app"].get("about") or ""), lang) for x, lk in looks.items() if lk["headline"]}
     return {**kit, "renders": renders, "fits": fits, "versions": versions(name), "reads": reads,
-            "filmSettings": film_settings(kit), "filmChoices": {"voices": voice.voices(lang), "lang": lang, **film.choices(lang)}}
+            "filmSettings": film_settings(kit), "filmChoices": {"voices": voice.voices(lang), "natural": natural_voice.status(), "lang": lang, **film.choices(lang)}}
 
 
 def list_kits() -> list[dict]:
@@ -1734,6 +1734,23 @@ def _say(kit: dict, pl: dict) -> tuple[dict, list[str]]:
     return got, [f"{len(gone)} line(s) could not be read aloud and stay silent."] if gone else []
 
 
+def voiced(kit: dict, pid: str, fps: float, pl: dict) -> tuple[dict, dict, list[str]]:
+    """The plan with its shots waiting for the voice, the voice's lines, and what went wrong. The new plan can hold a line
+    the first had no room for: that one is read too, never left silent."""
+    voices, notes = _say(kit, pl)
+    for _ in range(3):
+        if not voices:
+            break
+        pl = plan(kit, pid, fps, {x: v["seconds"] for x, v in voices.items()})
+        if set(said_lines(pl)) <= set(voices):
+            break
+        more, notes = _say(kit, pl)
+        if set(more) <= set(voices):  # nothing new could be said: the rest stays silent, and the note says so
+            break
+        voices = {**voices, **more}
+    return pl, voices, notes
+
+
 def _sound(kit: dict, pl: dict, raw: Path, mixed: Path, voices: dict, chosen: dict | None) -> list[str]:
     """Music, effects and voice under the picture. If any part fails the video still comes out, without that part, and
     says so: a missing sound is never worth a lost render."""
@@ -1815,12 +1832,13 @@ def build(vid: str) -> dict:
     out = HOME / name / "renders"
     out.mkdir(parents=True, exist_ok=True)
     pl = plan(kit, pid, s["fps"])
-    voices, notes = {}, []
+    voices, notes, made_voice = {}, [], ""
     if pl.get("film"):
         kit = remember(kit, pl["direction"])
-        voices, notes = _say(kit, pl)
-        if voices:  # the shots wait for the voice
-            pl = plan(kit, pid, s["fps"], {x: v["seconds"] for x, v in voices.items()})
+        pl, voices, notes = voiced(kit, pid, s["fps"], pl)
+        spoke = film_settings(kit)["sound"]["voice"]
+        if voices and spoke["kind"] == "computer" and (voice.pick(pl["film"]["lang"], spoke["id"]) or {}).get("natural"):
+            made_voice = natural_voice.LABEL
     props = out / f"{pid}-props.json"
     props.write_text(json.dumps(pl, ensure_ascii=False), encoding="utf-8")
     raw = out / f"{pid}.raw.mp4"
@@ -1867,7 +1885,7 @@ def build(vid: str) -> dict:
            "store": pe.store_of(pid)["name"], "made": datetime.now().isoformat(timespec="seconds")}
     if pl.get("film"):
         want, d = film_settings(kit), pl["direction"]
-        res["film"] = {"take": want["take"], "length": want["length"], "sound": want["sound"], "voiceLines": len(voices), "look": {k: d[k] for k in film.PARTS}}
+        res["film"] = {"take": want["take"], "length": want["length"], "sound": want["sound"], "voiceLines": len(voices), "madeVoice": made_voice, "look": {k: d[k] for k in film.PARTS}}
     (out / f"{pid}.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     if problems:
         raise KitError("The file does not meet the spec: " + "; ".join(problems) + ".", "spec", 500)

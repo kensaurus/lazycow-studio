@@ -670,6 +670,7 @@ const visitsPy = (action, input = {}) => pyJson("studio.visits", "Website visits
 const footMapPy = (input = {}) => pyJson("studio.footmap", "The footage map", "map", input, 180_000);
 const eyesPy = (action, input = {}) => pyJson("studio.eyes", "The closer look", action, input, 30_000);
 const enginePy = (action, input = {}) => pyJson("studio.engines", "The render engine", action, input, 30_000);
+const voicePy = (action, input = {}) => pyJson("studio.natural_voice", "The voice", action, input, 60_000);
 const websitePy = (action, input = {}) => pyJson("studio.website", "The website snippets", action, input, 400_000);
 const searchesPy = (input) => pyJson("studio.searchconsole", "Search Console", "queries", input, 60_000);
 const gbpPy = (input, action = "performance") => pyJson("studio.gbp", "The Google Maps listing numbers", action, input, 60_000);
@@ -2559,7 +2560,7 @@ const wsEnv = (id) => (id === (ACTIVE_WS?.id || "main") ? ENV : projectEnv(wsOf(
 const projectFiles = projectRoutes({ home: HOME_DIR, result: PYTHON.result, envOf: wsEnv, list: () => workspacesView().list, elsewhere: () => otherStudios, create: createWorkspace, bring: importProject,
   forget: forgetWorkspace, backup: (id) => backupPy("now", undefined, wsOf(id), wsEnv(id)), body, send, turn: pvTurn, color: () => WS_COLORS[readWorkspaces().list.length % WS_COLORS.length],
   path: folderArg, busy: (id) => (id === (ACTIVE_WS?.id || "main") ? [...jobs.values()].filter((j) => ["product", "explainer", "build", "remix"].includes(j.kind)) : []) });
-const extras = extraRoutes({ send, body, footMapPy, eyesPy, enginePy, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy });
+const extras = extraRoutes({ send, body, footMapPy, eyesPy, enginePy, voicePy, jobs, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy });
 const server = createServer(async (req, res) => {
   // No other site may show the studio inside a frame: a see-through frame could line Approve or Post up under a decoy
   // button (security review 13 Nov). The studio never frames itself.

@@ -63,6 +63,7 @@ Others worth knowing: caniuse-lite (CC-BY-4.0, browser data used by the bundler)
 | rawpy | Camera RAW and DNG | MIT (bundles LibRaw, LGPL-2.1 / CDDL-1.0) |
 | librosa | Beat tracking for cuts on the music | ISC |
 | beat-this (optional) | The bar's first beats, for cuts on the music | MIT ([CPJKU/beat_this](https://github.com/CPJKU/beat_this)) |
+| onnxruntime | Runs the natural read-aloud voice | MIT |
 | soundfile | Reading audio | BSD-3-Clause |
 | scenedetect | Finding cuts in long clips | BSD-3-Clause |
 | colour-science | Colour grading maths | BSD-3-Clause |
@@ -76,6 +77,7 @@ Others worth knowing: caniuse-lite (CC-BY-4.0, browser data used by the bundler)
 | CLIP ViT-B/32, OpenAI weights, through OpenCLIP | Footage search, tags | MIT ([openai/CLIP](https://github.com/openai/CLIP), [mlfoundations/open_clip](https://github.com/mlfoundations/open_clip)) |
 | Perception Encoder PE-Core-B-16 (Meta), through OpenCLIP | Moments: each video read once a second, split where the picture changes, searched by text | Apache-2.0 ([timm/PE-Core-B-16](https://huggingface.co/timm/PE-Core-B-16), [facebookresearch/perception_models](https://github.com/facebookresearch/perception_models)); falls back to CLIP ViT-B/32 |
 | LAION aesthetic predictor v1 (`sa_0_4_vit_b_32_linear.pth`) | "How good does it look" tie-breaker | MIT ([LAION-AI/aesthetic-predictor](https://github.com/LAION-AI/aesthetic-predictor)) |
+| Supertonic 3 (Supertone Inc.; `py/studio/natural_voice.py`), downloaded only when a person asks | The natural read-aloud voice | Model: BigScience OpenRAIL-M, with [use rules](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), among them saying that the voice is made by a computer ([Supertone/supertonic-3](https://huggingface.co/Supertone/supertonic-3)). How it is called follows Supertone's MIT example ([supertone-inc/supertonic](https://github.com/supertone-inc/supertonic)) |
 | YuNet face detector (`face_detection_yunet_2023mar.onnx`) | Consent flags and Blur faces | MIT ([opencv/opencv_zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)) |
 
 Every model runs on your own computer. No footage is sent anywhere to be tagged unless you set an OpenRouter key yourself (Log page shows every paid call).

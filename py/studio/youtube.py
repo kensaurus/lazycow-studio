@@ -763,6 +763,12 @@ def synthetic(slug: str) -> bool:
     from studio.ai import needs_label
     from studio.projects import load
 
+    try:  # an explainer read by the natural voice (studio.explainer.stage)
+        audio = json.loads((DATA / "renders" / f"story-{slug}" / "audio.json").read_text(encoding="utf-8"))
+        if (audio.get("voice") or {}).get("made"):
+            return True
+    except (OSError, ValueError, AttributeError):
+        pass
     return any(needs_label(n) for n in ((load(slug) or {}).get("ai") or []))
 
 

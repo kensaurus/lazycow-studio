@@ -6,7 +6,7 @@ OVERVIEW: settings(script) reads the script's three sound fields with their defa
           write WAV files into the explainer's public folder and return what the composition needs (src/Explainer.tsx).
           A voice line is spoken faster when its scene is short, never cut off: one that still does not fit stays silent
           and is named. The same script always gets the same sound.
-DEPENDENCIES: studio.score (music and effects), studio.voice (Windows and macOS voices), shared/film-language.json.
+DEPENDENCIES: studio.score (music and effects), studio.voice (the natural voice, or one Windows or macOS has), shared/film-language.json.
 USAGE: called by studio.explainer.stage; checks(script) by studio.explainer.check.
 """
 from __future__ import annotations
@@ -111,6 +111,15 @@ def effects(slug: str, scenes: list[dict], folder: Path, level: str) -> Path:
     from studio import score
 
     return score.effects(heard(slug, scenes), _starts(scenes)[-1], folder / "effects.wav", _rng(slug).randrange(1 << 30), LEVELS[level])
+
+
+def made_voice(script: dict) -> str:
+    """What a post must say about the voice: "" unless the natural voice reads this explainer."""
+    from studio import natural_voice
+    from studio import voice as V
+
+    who = V.pick(lang_of(script), settings(script)["voice"]["id"])
+    return natural_voice.LABEL if who and who.get("natural") else ""
 
 
 def voice(script: dict, scenes: list[dict], folder: Path) -> tuple[list[dict], list[str]]:

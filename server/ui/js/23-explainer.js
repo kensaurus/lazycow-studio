@@ -471,7 +471,7 @@ function exSoundHtml(doc) {
   const opt = (val, text, on) => `<option value="${esc(val)}" ${on ? "selected" : ""}>${esc(text)}</option>`, tracks = EX.list?.music || [];
   const pick = (k, label, body) => `<label><span class="meta">${esc(label)}</span><select data-exsound="${k}">${body}</select></label>`;
   return `<div class="sk-row exsound">
-    ${pick("voice", tr("pf_a.voice"), opt("off", tr("pf_a.v.off"), who === "off") + voices.map((x) => opt(x.id, `${tr("pf_a.v.computer")}: ${x.name}`, x.id === who)).join(""))}
+    ${pick("voice", tr("pf_a.voice"), opt("off", tr("pf_a.v.off"), who === "off") + voices.map((x) => opt(x.id, x.natural ? pfVoice(x) : `${tr("pf_a.v.computer")}: ${x.name}`, x.id === who)).join(""))}
     ${pick("music", tr("pf_a.music"), (tracks.length ? opt("auto", tr("pf_a.m.lib"), m === "auto") : "") + opt("made", tr("pf_a.m.auto"), m === "made" || (m === "auto" && !tracks.length)) + opt("off", tr("pf_a.m.off"), m === "off")
       + tracks.map((t) => opt(`lib:${t.id}`, t.title, m.id === t.id)).join(""))}
     ${pick("effects", tr("pf_a.fx"), ["full", "soft", "off"].map((x) => opt(x, tr(`pf_a.fx.${x}`), x === fx)).join(""))}</div>`;

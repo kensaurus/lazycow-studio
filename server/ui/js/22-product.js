@@ -328,6 +328,7 @@ function pvResultHtml(k, preset, r, id) {
       ${r.ok ? "" : `<p class="warnline">${ico("alert", "sm")} ${esc((r.problems || []).join(" "))}</p>`}
       ${uiLevel === "simple" && r.ok ? "" : `<ul class="pv-checks">${checks.map(([t, ok]) => `<li class="${ok ? "ok" : "bad"}">${ico(ok ? "check" : "x", "sm")}${esc(t)}</li>`).join("")}</ul>`}
       ${(r.warnings || []).length ? `<ul class="pv-elist" aria-label="${esc(tr("pv.res.warns"))}">${r.warnings.map(pvNote).join("")}</ul>` : ""}
+      ${r.film?.madeVoice ? `<p class="meta">${ico("robot", "sm")} ${esc(tr("pf_a.nat.say"))}</p>` : ""}
       <div class="pv-acts"><a class="btn primary big" href="${pvVideo(k.name, preset, r.made, true)}" download data-kind="send">${ico("download", "sm")}${esc(tr("pv.res.dl"))}</a>${p.store === "google-play" ? why("pv.res.play") : p.store === "app-store" ? why("pv.res.asc") : ""}
         ${pfHas() ? `<button type="button" class="big" data-pfnext="1" data-kind="make" title="${esc(tr("pf_a.nexttip"))}">${ico("sparkle", "sm")}${esc(tr("pf_a.next"))}</button>` : `<button type="button" data-pvrender="1" data-kind="make" ${k.fits?.[preset]?.ok ? "" : "disabled"}>${ico("refresh", "sm")}${esc(tr("pv_a.again"))}</button>`}
         <button type="button" class="icon" data-pvcopy="${esc(r.file || "")}" title="${esc(tr("pv.res.copy"))}" aria-label="${esc(tr("pv.res.copy"))}">${ico("copy")}</button>

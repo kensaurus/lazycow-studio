@@ -166,7 +166,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 75 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 76 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -240,6 +240,7 @@ Tests (`npm test`):
 | `moments` | How many videos are read into moments (each video split into the stretches that show one thing) | read-only |
 | `index_moments` | Read the videos not read yet into moments (a background job); `force` reads all again | starts a job on your computer |
 | `render_engine` | Which engine draws reels: `remotion` (the built-in looks, default), `hyperframes` (your own HTML composition; installed in Settings › Render engine) or `both` (Remotion, plus a HyperFrames copy at 9:16 to compare); `engine` and `template` change it | only its own setting |
+| `natural_voice` | Whether the natural read-aloud voice is on this computer; `install: true` downloads it (about 400 MB, once for all projects), `remove: true` frees the space | downloads or deletes its own files |
 | `website_snippets` | For the project's own website: `videos` (each YouTube reel as an embed with its schema.org VideoObject), `llms` (an llms.txt draft from approved facts), `speed` (Lighthouse on the home and booking pages; needs a free PageSpeed key) | no |
 | `website_searches` | The top Google web or video searches that showed the website, from its own Search Console | no |
 | `gbp_performance` | The Google Business Profile's daily numbers and each update's 7 days after against the 7 before | no |
