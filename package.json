@@ -70,5 +70,46 @@
   ],
   "engines": {
     "node": ">=20"
+  },
+  "knip": {
+    "workspaces": {
+      ".": {
+        "entry": [
+          "server/review.mjs!",
+          "server/mcp.mjs!",
+          "src/index.ts!",
+          "src/release-kit.ts!",
+          "scripts/*.mjs!"
+        ],
+        "project": [
+          "server/**/*.mjs!",
+          "shared/*.mjs!",
+          "!shared/guard.mjs!",
+          "src/**/*.{ts,tsx}!",
+          "scripts/**/*.mjs!",
+          "test/**/*.mjs"
+        ],
+        "ignoreDependencies": [
+          "@remotion/cli",
+          "world-atlas",
+          "zod"
+        ],
+        "ignoreUnresolved": [
+          "../scripts/public-export.mjs"
+        ]
+      },
+      "packages/lazycow": {
+        "project": [
+          "bin/*.mjs!",
+          "lib/*.{mjs,d.ts}!"
+        ],
+        "ignoreIssues": {
+          "lib/health.mjs": [
+            "exports"
+          ]
+        }
+      }
+    },
+    "ignoreExportsUsedInFile": true
   }
 }

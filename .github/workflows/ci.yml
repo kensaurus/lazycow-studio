@@ -47,7 +47,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
-      - run: npm run knip   # unused files, exports and packages: none (knip.json)
+      - run: npm run knip   # unused files, exports and packages: none ("knip" in package.json)
 
   python:
     name: pytest (${{ matrix.os }})
