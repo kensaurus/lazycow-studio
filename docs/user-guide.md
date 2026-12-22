@@ -519,7 +519,7 @@ now, then keeps it for that explainer, so a new render looks the same and explai
 
 | Setting | In a script | What it does |
 |---|---|---|
-| Voice | `"voice": "off"` (the default), or `{ "kind": "computer", "id": "", "speed": 1 }` | Reads each scene's main line aloud with a voice Windows or macOS already has. Free, and nothing is sent. The music steps back while it speaks. A line too long for its scene is read a little faster; if it still does not fit, that scene stays silent and **Check** says so beforehand. |
+| Voice | `"voice": "off"` (the default), or `{ "kind": "computer", "id": "", "speed": 1 }` | Reads each scene's main line aloud with the natural voice (once downloaded in **App videos › Voice**) or one Windows or macOS already has. Free, and nothing is sent. The music steps back while it speaks. A line too long for its scene is read a little faster; if it still does not fit, that scene stays silent and **Check** says so beforehand. |
 | Music | `"music": "auto"` (the default), `"made"`, `"off"` or `{ "id": "<file name>" }` | A track from your audio library (CC0 or public domain only), or a piece written on your computer for this explainer. With no track in the library, `auto` writes one. |
 | Sound effects | `"effects": "full"` (the default), `"soft"` or `"off"` | A sound at each change of scene that suits what the scene does, never the same one twice in a row. |
 
@@ -571,7 +571,7 @@ its own in its brand overlay under the same key.
 2. Choose where the video will go: tall, wide or square. An App Store preview needs a screen recording.
 3. Press **Make the video**.
 
-The look, the music and the sound effects are made for that app. Beside the picture you can add a voice (your own or the computer's), change the music and choose the length. **Try another style** makes a different one, and the video before it stays under **Earlier videos**. More: [App videos](product-kit.md).
+The look, the music and the sound effects are made for that app. Beside the picture you can add a voice (your own or the computer's; **Get natural voices** downloads ten that sound like people), change the music and choose the length. **Try another style** makes a different one, and the video before it stays under **Earlier videos**. More: [App videos](product-kit.md).
 
 ### Photo posts: carousels from your photos
 

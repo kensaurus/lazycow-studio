@@ -1740,6 +1740,22 @@ const TOOLS = [
     },
   },
   {
+    name: "natural_voice",
+    title: "App videos and explainers: the natural voice",
+    description: "Whether the natural read-aloud voice (Supertonic 3, ten voices, runs on this computer, free) is here. install: true downloads it (about 400 MB from Hugging Face, OpenRAIL-M licence, once for all projects; a background job: follow job_status slug=voice-install). remove: true frees the space. Once here it is the first choice of film.voice {kind: computer} and of an explainer's voice; a kit's filmChoices.voices lists the ids. Whoever posts the video must say the voice is made by a computer.",
+    inputSchema: { type: "object", properties: { install: { type: "boolean" }, remove: { type: "boolean" } }, additionalProperties: false },
+    annotations: { title: "Natural voice: status, download, remove", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    async run(a) {
+      if (a.install && a.remove) throw new ToolError("Give install or remove, not both.");
+      if (a.install) {
+        const j = await studio("POST", "/api/voice/install", {});
+        return reply(`Downloading the natural voice (${j.status || "queued"}). Follow it with job_status slug=voice-install.`, j);
+      }
+      const v = a.remove ? await studio("POST", "/api/voice/remove", {}) : await studio("GET", "/api/voice");
+      return reply(v.installed ? `The natural voice (${v.name}) is here.` : `The natural voice is not here: install: true downloads it (${v.megabytes} MB, ${v.license}).`, v);
+    },
+  },
+  {
     name: "website_snippets",
     title: "Website: embeds, VideoObject data and llms.txt",
     description: "Ready-to-paste snippets for the project's own website. what=videos: each reel out on YouTube as an embed with its schema.org VideoObject JSON-LD (search engines read it to show a video result). what=llms: an llms.txt draft (what AI assistants read about the place) from the project's name, link, facts with their sources and videos, with what is missing. what=speed: Google Lighthouse (PageSpeed Insights, mobile) on the home and booking pages: scores, loading numbers and the fixes worth most; needs the person's free PageSpeed key. Nothing is posted.",
@@ -1916,6 +1932,7 @@ const ASKED_AS = {
   closer_look: "vision model ollama signs settings | 画像認識 看板",
   closer_look_run: "vision scan now | 画像認識を実行",
   render_engine: "remotion hyperframes template | エンジン テンプレート",
+  natural_voice: "voiceover narrator speak read aloud tts download human | 自然な声 ナレーション 読み上げ 音声をダウンロード",
   website_snippets: "embed html schema json-ld seo | 埋め込み 構造化データ サイトに載せ",
   website_searches: "seo google keywords queries search console | 検索 キーワード 検索語",
   gbp_performance: "google maps business profile calls directions views | グーグルマップ マップの成績 googleマップ ビジネスプロフィール",

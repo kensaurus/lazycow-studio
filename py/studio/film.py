@@ -410,7 +410,7 @@ def storyboard(kit: dict, items: list[dict], d: dict, colors: list[dict], p: dic
     say = lambda lines: said.get(spoken(lines, lang), 0.0)  # noqa: E731
     room = min(LENGTHS[length], limit or 999.0)
     if said and length == "short":
-        room = min(limit or 999.0, 24.0)
+        room = min(limit or 999.0, 18.0)  # words take longer to say than to read, but "15 s" stays near its word
     seconds = lambda beats: beats * b.beat / fps  # noqa: E731
     brand = colors[0]
 
@@ -585,9 +585,10 @@ def storyboard(kit: dict, items: list[dict], d: dict, colors: list[dict], p: dic
         b.add("type", n, b.paint(), lines=lines, how=d["words"], say=spoken(lines, lang))
 
     # ----- a last look back, when there is room and the app is lively -----
-    if len(lively) >= 3 and d["traits"]["energy"] > 0 and seconds(b.at + 2 + n_end) <= room and how != "burst":
+    n = 0.5 if b.beat / fps > 0.5 else 1
+    if len(lively) >= 3 and d["traits"]["energy"] > 0 and seconds(b.at + 3 * n + n_end) <= room and how != "burst":
         for it in rng.sample(lively[:5], 3):
-            n, cut = 0.5 if b.beat / fps > 0.5 else 1, {"how": "hard", "frames": 0, "way": 1}
+            cut = {"how": "hard", "frames": 0, "way": 1}
             if photo(it["look"]) >= 0.2:
                 b.add("macro", n, b.paint(), cut, pics=[pic(it)], cam=[{"at": 0, "rect": close(it)[0], "z": 1.1}])
             else:

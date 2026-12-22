@@ -756,7 +756,9 @@ def credits(audio: dict) -> str:
         lines += [m["licenceNote"], ""]
     if audio.get("foley"):
         lines.append(f"Natural sound: AI-made ambience for {audio['foley']['shots']} silent shot(s) (MMAudio V2 via fal.ai), from the shots' own picture.")
-    if audio.get("voice"):
+    if (audio.get("voice") or {}).get("made"):
+        lines += [f"{audio['voice']['made']}. Say so where the video is posted: its licence (OpenRAIL-M) asks for that.", ""]
+    elif audio.get("voice"):
         v = audio["voice"]
         lines += [f"Voice: AI-generated Japanese voice ({v.get('model')}, {v.get('voiceId')}) reading the reel's approved words.",
                   "Label it as AI-made content where the platform asks.", ""]

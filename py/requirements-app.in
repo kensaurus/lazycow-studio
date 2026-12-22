@@ -9,6 +9,7 @@ certifi==2026.11.20
 tzdata==2026.6  # IANA time zones for zoneinfo on Windows (requirements.txt has it; the setup's lock did not)
 librosa==1.0.1
 soundfile==0.14.0
+onnxruntime==1.32.0
 pillow-heif==1.9.0
 rawpy==0.28.0
 cryptography==51.0.1

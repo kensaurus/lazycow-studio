@@ -122,6 +122,16 @@ def test_a_line_can_be_recorded_and_taken_away_again(kit, tmp_path):
         product.keep_voice({"name": "demo", "line": "A party in one roll", "file": str(src)})
 
 
+@pytest.mark.parametrize("can_say, want", [({"one", "two", "three"}, {"one", "two", "three"}), ({"one", "three"}, {"one", "three"}), ({"one"}, {"one"})])
+def test_a_line_that_only_gets_room_later_is_read_too(monkeypatch, can_say, want):
+    """The shots are planned again round the voice, and the second plan can hold a line the first one had no room for."""
+    plans = [["one", "two"], ["one", "two", "three"]]
+    monkeypatch.setattr(product, "plan", lambda kit, pid, fps, said=None: {"film": {"shots": [{"say": x} for x in plans[1 if said else 0]]}})
+    monkeypatch.setattr(product, "_say", lambda kit, pl: ({x: {"file": f"{x}.wav", "seconds": 1.0} for x in product.said_lines(pl) if x in can_say}, []))
+    pl, voices, _ = product.voiced({}, "social-9x16", 30, product.plan({}, "social-9x16", 30))
+    assert set(voices) == want and product.said_lines(pl) == plans[1]
+
+
 # ---------- the videos before this one ----------
 
 def test_the_last_five_videos_of_each_format_are_kept(kit):
