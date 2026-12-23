@@ -194,3 +194,194 @@ test("Posting shows its bookings while the list of themes is still on its way (B
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+const desk = () => ({
+  ...returning(),
+  "/api/overview": { ...returning()["/api/overview"], reels: ["one", "two", "three", "four", "five"].map((s) => ({ ...reel(`kumo-${s}`, "approved"), hook: `C:/r/kumo-${s}/hook.jpg` })) },
+  "/api/posts": [
+    { id: 1, slug: "kumo-one", network: "youtube", status: "posted", at: "2026-12-01T19:00:00+09:00", url: "" },
+    { id: 2, slug: "kumo-one", network: "instagram-story", status: "posted", at: "2026-12-02T19:00:00+09:00", url: "" },
+    { id: 3, slug: "kumo-two", network: "youtube", status: "scheduled", at: new Date(Date.now() + 864e5).toISOString(), url: "" },
+  ],
+});
+test("Reels on a wide window: the list, one reel as tall as the window, its facts; the keys, the sides and the full screen", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs: desk(), full: true });
+  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  const now = () => page.evaluate(() => ({ at: FW.list.indexOf(FW.sel), n: FW.list.length, tabs: document.querySelectorAll('.fw-row[tabindex="0"]').length, tall: document.querySelector("video.fw-vid").offsetHeight, bar: !!document.querySelector("header").offsetHeight, over: document.querySelector("#home").scrollHeight - document.querySelector("#home").clientHeight }));
+  const first = await now();
+  assert.deepEqual([first.at, first.n, first.tabs, first.over], [0, 5, 1, 0], "five reels, one tab stop, and the page itself does not scroll");
+  assert.ok(first.tall > 700, `the video is ${first.tall} px of 900`);
+  await page.keyboard.press("j"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("k");
+  assert.equal((await now()).at, 1);
+  await page.locator('[data-fwsel="kumo-one"]').click();
+  assert.equal(await page.locator(".fw-where li").count(), 2, "every place it went, the Instagram Story too");
+  await page.locator("[data-fwstage]").focus(); await page.keyboard.press("f");
+  assert.equal(await page.evaluate(() => FW.full), false, "a letter typed in a list of choices is not a command");
+  await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press("f");
+  await page.waitForFunction((h) => document.querySelector("video.fw-vid").offsetHeight > h, first.tall, { timeout: 5000 });
+  assert.equal((await now()).bar, false);
+  await page.keyboard.press("f"); await page.waitForFunction(() => !FW.full && !document.fullscreenElement);
+  assert.equal((await now()).bar, true);
+  await page.click('[data-fwside="list"]'); await page.click('[data-fwside="side"]');
+  assert.equal(await page.locator(".fw-list:visible, .fw-side:visible").count(), 0);
+  await page.reload(); await page.locator(".fw").waitFor(); assert.equal(await page.locator(".fw-list:visible").count(), 0, "put away stays put away");
+  await page.setViewportSize({ width: 1100, height: 800 }); await page.locator(".rgroup").first().waitFor();
+  assert.equal(await page.locator(".fw, .fw-tools").count(), 0, "a narrow window keeps the cards");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("the Reels desk: a reel being made shows its progress, a failed one says why, and a redraw keeps the place in the list", async (t) => {
+  if (!browser) return t.skip(why);
+  const stubs = desk(), many = Array.from({ length: 40 }, (_, i) => ({ ...reel(`kumo-${i}`, "approved"), hook: "C:/r/hook.jpg" }));
+  Object.assign(many[1], { rendered: false, job: { slug: "kumo-1", status: "running", stage: 2, stages: 7, pct: 20, label: "Drawing", eta: 90, cancellable: true } });
+  Object.assign(many[2], { job: { slug: "kumo-2", status: "error", lines: ["boom"] }, faces: 2 });
+  stubs["/api/overview"].reels = many; stubs["/api/posts"] = [];
+  const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs, full: true });
+  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  await page.evaluate(() => fwSelect("kumo-1"));
+  assert.match(await page.locator(".fw-stage .ring").innerText(), /Drawing[\s\S]*20%/);
+  await page.evaluate(() => paintJob({ slug: "kumo-1", status: "running", stage: 3, stages: 7, pct: 55, label: "Sound", eta: 40, cancellable: true }));
+  assert.match(await page.locator(".fw-stage .ring").innerText(), /Sound[\s\S]*55%/, "the progress moves without a redraw");
+  await page.evaluate(() => fwSelect("kumo-2"));
+  assert.equal(await page.locator(".fw-side .warnline").count(), 1); assert.equal(await page.locator(".fw-side .fw-faces").count(), 1);
+  const tops = await page.evaluate(() => { const rows = document.querySelector(".fw-rows"); rows.scrollTop = 900; document.querySelector(".fw-row.on").focus({ preventScroll: true }); renderHome(true); return [document.querySelector(".fw-rows").scrollTop, document.activeElement.dataset.fwsel]; });
+  assert.deepEqual(tops, [900, "kumo-2"]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("the video being watched goes on when the page redraws itself, and Today opens with the next post", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ width: 1600, height: 1000, stubs: desk(), full: true });
+  await page.goto(`${base}/#/home`); await page.locator(".fw-today").waitFor({ timeout: 30_000 });
+  assert.match(await page.locator(".fw-uptitle").innerText(), /kumo-two/);
+  assert.equal(await page.evaluate(() => { const v = document.querySelector("video.fw-vid"); renderHome(true); return v === document.querySelector("video.fw-vid"); }), true);
+  await page.setViewportSize({ width: 1100, height: 900 }); await page.locator(".fw-today").waitFor({ state: "detached" });
+  await page.locator(".hm-grid").waitFor();
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Versions shows the booked reels it is about, and an empty Comments shows the last answers beside its settings", async (t) => {
+  if (!browser) return t.skip(why);
+  const answered = { id: "c1", network: "youtube", author: "Mika", text: "Is parking free?", kind: "question", topics: [], state: "answered", at: "2026-12-20T01:00:00Z", reply: { text: "Yes.", at: "2026-12-20T02:00:00Z" } };
+  const { ctx, page, errors } = await open({ width: 1600, height: 1000, full: true, stubs: { ...desk(),
+    "/api/versions/todo": { ready: [], open: [{ slug: "kumo-1", mismatches: 2, hook: 6 }], kept: [{ slug: "kumo-2", status: "explainer" }, { slug: "kumo-3", status: "discarded" }], booked: 3, inline: 0, making: { status: "none" }, switching: {} },
+    "/api/comments": { items: [answered], counts: { open: 0, answered: 1, skipped: 0, quiet: 0 }, networks: {}, settings: {}, answers: { topics: {} }, topics: [] } } });
+  await page.goto(`${base}/#/versions`); await page.locator(".ver-tiles").waitFor({ timeout: 30_000 });
+  assert.deepEqual(await page.locator(".ver-tiles a").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["#/reel/kumo-1", "#/explainer/kumo-2"], "the re-cut that was not better is not a next step");
+  await page.goto(`${base}/#/comments`); await page.locator(".cm-desk").waitFor({ timeout: 30_000 });
+  assert.match(await page.locator(".cm-main").innerText(), /Is parking free/);
+  const [main, side] = [await page.locator(".cm-main").boundingBox(), await page.locator(".cm-side").boundingBox()];
+  assert.ok(side.x >= main.x + main.width - 1 && Math.abs(side.y - main.y) < 2, "side by side");
+  await page.setViewportSize({ width: 390, height: 844 }); assert.equal(await page.locator(".cmlately").isVisible(), false, "a phone keeps the short page");
+  assert.equal(await page.evaluate(() => { const h = document.querySelector("#home"); return h.scrollWidth - h.clientWidth; }), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a job that ends, Refresh, and an unanswered read: nobody is left with an answer from before", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs: desk(), full: true });
+  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 }); await page.waitForTimeout(500);
+  let asked = 0; const dead = [];
+  await page.route("**/api/posts", (r) => { asked++; if (asked === 1) { dead.push(r); return; } return r.fulfill({ json: [] }); });  // the first is never answered
+  const r = await page.evaluate(async () => {
+    const lost = api("/api/posts"); lost.catch(() => {}); const young = api("/api/posts"); young.catch(() => {});
+    const events = new BroadcastChannel("lc.events"); events.postMessage({ name: "comments", data: "{}" });  // news from the studio
+    await new Promise((go) => setTimeout(go, 200));
+    return Promise.race([api("/api/posts").then((v) => v.length), new Promise((go) => setTimeout(() => go("joined the dead read"), 4000))]);
+  });
+  assert.equal(r, 0); assert.equal(asked, 2, "two at once are one request, one after the news is a new one");
+  asked = 0; await page.evaluate(() => { api("/api/posts").catch(() => {}); }); await page.locator("#syncBtn").click();
+  await page.waitForFunction(() => !document.querySelector("#syncBtn").disabled, null, { timeout: 15_000 });
+  assert.ok(asked >= 2, "Refresh asks again");
+  for (const d of dead) await d.abort().catch(() => {});
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("what somebody typed stays when the window gets narrow, and To review keeps its decisions readable without the details", async (t) => {
+  if (!browser) return t.skip(why);
+  const s = desk(); s["/api/overview"] = { ...s["/api/overview"], reels: ["one", "two", "three", "four", "five"].map((k) => ({ ...reel(`kumo-${k}`, "rendered"), faces: 2, hook: `C:/r/kumo-${k}/hook.jpg` })) };
+  const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs: s, full: true });
+  for (const hash of ["explainer/new", "home"]) {
+    await page.goto(`${base}/#/${hash}`); await page.waitForFunction((h) => location.hash === `#/${h}` && document.querySelector("#home")?.children.length, hash);
+    // Only the redraw that follows the window is counted (the page's own late reads redraw it too, whenever they come).
+    await page.evaluate(() => { window.realHome ??= renderHome; window.followed = 0; renderHome = () => { if (new Error().stack.includes("fwRedraw")) window.followed++; };
+      const i = document.createElement("textarea"); i.id = "typed"; document.querySelector("#home").append(i); i.focus(); });
+    await page.keyboard.type("half a reply"); await page.evaluate(() => document.activeElement.blur());
+    await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForFunction(() => fwLate);
+    assert.equal(await page.evaluate(() => window.followed), 0, `${hash}: not over the words`);
+    await page.evaluate(() => { const i = document.querySelector("#typed"); i.focus(); i.value = ""; i.blur(); }); await page.waitForFunction(() => window.followed === 1);  // and once they are sent
+    await page.evaluate(() => { document.querySelector("#typed").remove(); renderHome = window.realHome; }); await page.setViewportSize({ width: 1600, height: 900 });
+  }
+  await page.goto(`${base}/#/review`); await page.locator(".rvfocus").waitFor({ timeout: 30_000 });
+  await page.evaluate(() => { localStorage.setItem("lc.fw.noside", "1"); fwSides(); });
+  const b = await page.evaluate(() => [...document.querySelectorAll(".rvfocus .rvacts > :is(button, a)")].map((e) => Math.round(e.getBoundingClientRect().height)));
+  assert.ok(b.length >= 3 && b.every((h) => h <= 60), `button heights ${b}`);
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector(".rvfocus .rvacts")).backgroundColor), "rgba(0, 0, 0, 0)", "its words stand on the page, not on the dark stage");
+  assert.ok(await page.locator(".rvfocus .t-unsure").first().isVisible(), "faces that need consent are still named before Approve");
+  const tools = () => page.locator(".fw-tools button").count();
+  await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForFunction(() => !document.querySelector(".fw-tools [data-fwside]")); await page.setViewportSize({ width: 1600, height: 900 }); await page.waitForFunction(() => document.querySelector(".fw-tools [data-fwside]"));
+  assert.equal(await tools(), 3, "the window's buttons come and go with its size, without a redraw");
+  await page.locator("#fullBtn").focus(); await page.evaluate(() => renderHome(true)); await page.keyboard.press("Enter");  // also after the page refreshed itself
+  assert.deepEqual([await page.evaluate(() => FW.full), await page.evaluate(() => location.hash)], [true, "#/review"], "Enter on Full screen is Full screen, not the editor");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("the keys of the desk: from the video too, never behind an open window, and the lists keep the keyboard", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs: desk(), full: true });
+  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  const at = () => page.evaluate(() => FW.list.indexOf(FW.sel));
+  await page.evaluate(() => document.querySelector(".fw-vid").focus()); await page.keyboard.press("j"); assert.equal(await at(), 1, "J from the video");
+  for (const [opens, shuts] of [["openWizard()", "document.querySelector('[data-wzx]').click()"], ["document.querySelector('#moreBtn').click()", "moreClose(false)"], ["newsShow(true)", "newsShow(false)"]]) {
+    await page.evaluate(opens); await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press("j"); await page.keyboard.press("Enter");
+    assert.deepEqual([await at(), await page.evaluate(() => location.hash)], [1, "#/reels"], `behind ${opens}`);
+    await page.evaluate(shuts); await page.waitForTimeout(100);
+  }
+  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press("j"); assert.equal(await at(), 2, "and again once it is closed");
+  await page.locator('[data-fwstep="1"]').click(); await page.keyboard.press("j"); assert.equal(await at(), 4, "J after a click on the arrow");
+  await page.locator('[data-fwside="side"]').click(); await page.keyboard.press("k"); assert.equal(await at(), 3, "K after a click on Details"); await page.locator('[data-fwside="side"]').click();
+  await page.locator("[data-fwstage]").selectOption("posted"); await page.locator("[data-fwstage]").focus(); await page.locator("[data-fwstage]").selectOption("all");
+  assert.equal(await page.evaluate(() => [document.activeElement.dataset.fwstage, location.hash].join(" ")), "1 #/reels", "the list just used keeps the keyboard");
+  await page.locator(".fw-row").nth(1).click({ button: "right" }); assert.ok(await page.locator(".ctxmenu [role=menuitem]").count() >= 4, "right-click has the reel's menu"); await page.keyboard.press("Escape");
+  const [chosen, below] = await page.evaluate(() => { fwSelect(FW.list[1]); return [FW.sel, FW.list[2]]; });
+  await page.evaluate((s) => { overview.reels = overview.reels.filter((r) => r.slug !== s); renderHome(true); }, chosen);
+  assert.equal(await page.evaluate(() => FW.sel), below, "the next reel takes the place of one that left the list");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("the arrows beside the reel are drawn, and the page's top row stays one row from 1200 px", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ width: 1200, height: 800, stubs: desk(), full: true });
+  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  // A kind that hides its icon left two empty squares (found in a picture for the guide, 23 Dec 2026).
+  for (const by of [-1, 1]) assert.ok(await page.locator(`[data-fwstep="${by}"] svg`).isVisible(), `the arrow ${by}`);
+  await page.evaluate(() => { foot.h = { clips: 1700, reelsLeft: 0, fresh: 0, more: { low: 7, high: 9, cap: 3 } }; renderHome(true);
+    if (!document.querySelector(".rhead [data-act=review]")) document.querySelector("#toggleMaker").insertAdjacentHTML("beforebegin", `<button data-act="review" data-kind="open">${ico("eye", "sm")}${tr("p30_a.reviewnext", { n: 10 })} <span class="meta">12</span></button>`); });
+  for (const width of [1200, 1280, 1440]) { await page.setViewportSize({ width, height: 800 }); assert.ok((await page.locator(".pagehead").boundingBox()).height < 60, `${width} px`); }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("the same read asked twice is one request, a write in between ends that, and slow reads go three at a time", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page } = await open({ stubs: returning() });
+  await page.goto(`${base}/#/keys/general`); await page.waitForFunction(() => overviewLoaded, null, { timeout: 30_000 }); await page.waitForTimeout(800);
+  let twins = 0, open3 = 0, most = 0;
+  await page.route("**/api/twin", async (r) => { twins++; await new Promise((ok) => setTimeout(ok, 150)); await r.fulfill({ json: { list: [1] } }); });
+  await page.route("**/api/perf/slow*", async (r) => { most = Math.max(most, ++open3); await new Promise((ok) => setTimeout(ok, 120)); open3--; await r.fulfill({ json: {} }); });
+  const own = await page.evaluate(async () => { const [a, b] = await Promise.all([api("/api/twin"), api("/api/twin")]); a.list.push(2); return b.list.length; });
+  assert.deepEqual([twins, own], [1, 1], "one request, and each asker has its own copy");
+  await page.evaluate(async () => { const a = api("/api/twin"); post("/api/anything", {}).catch(() => {}); const b = api("/api/twin"); await Promise.all([a, b]); });
+  assert.equal(twins, 3, "after a write the answer is asked for again");
+  await page.evaluate(() => Promise.all(Array.from({ length: 7 }, (_, i) => api(`/api/perf/slow${i}`))));
+  assert.ok(most <= 3 && most > 0, `${most} at once`);
+  await ctx.close();
+});

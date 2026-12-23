@@ -433,13 +433,13 @@ async function drawerAct(e) {
     // The browser helper: the studio's own Chrome window opens the network with the file and text in place.
     helping.add(net); paintDrawer();
     try {
-      let r = await fetch("/api/helper/post", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, network: net }) });
+      let r = await sendRaw("/api/helper/post", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, network: net }) });
       let j = await r.json().catch(() => ({}));
       if (!r.ok && /not installed/.test(j.error || "")) {
         toast(`${ico("download", "sm")} ${tr("pub.helperinstalling")}`, 60000);
-        const ins = await fetch("/api/helper/install", { method: "POST" });
+        const ins = await sendRaw("/api/helper/install", { method: "POST" });
         if (!ins.ok) throw new Error((await ins.json().catch(() => ({}))).error || "install failed");
-        r = await fetch("/api/helper/post", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, network: net }) });
+        r = await sendRaw("/api/helper/post", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, network: net }) });
         j = await r.json().catch(() => ({}));
       }
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);

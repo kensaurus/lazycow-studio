@@ -40,6 +40,7 @@ def ig(monkeypatch, tmp_path):
     monkeypatch.setattr(facebook, "_load", lambda: {"page_id": PAGE_ID, "token": TOKEN, "account": "Test Page"})
     monkeypatch.setattr(facebook, "app", lambda: None)
     monkeypatch.setattr(igr, "_PERM", {})
+    monkeypatch.setattr(facebook, "_KEPT", {})
     monkeypatch.setattr(igr, "POLL_S", 0)
     monkeypatch.setattr(igr, "trial_setting", lambda: None)
     video = tmp_path / "reel_instagram.mp4"
@@ -161,6 +162,44 @@ def test_with_the_permission_instagram_is_a_studio_network_that_the_studio_sends
     # Asked once per ten minutes, not every time the Accounts page is drawn.
     igr.status()
     assert len([c for c in fake.calls if "debug_token" in c["url"]]) == 1
+
+
+def test_opening_a_page_again_does_not_ask_facebook_again_but_posting_does(ig, monkeypatch):
+    """23 Dec 2026: every page read the connections, and the two Instagram checks went out each time (0.8 s)."""
+    from studio.connectors import instagram_story as story
+
+    video, routes = ig
+    fake = routes()
+    monkeypatch.setattr(facebook, "_call", fake)
+    asked = lambda: len([c for c in fake.calls if f"/{PAGE_ID}?" in c["url"]])  # noqa: E731
+    for _ in range(3):
+        assert igr.status()["connected"] and story.status() == {"connected": True, "account": "@test.shop", "error": None}
+    assert asked() == 2, "one for reels, one for Stories"
+    igr.post(video, "text")
+    assert asked() == 3, "a post never trusts a kept answer"
+    monkeypatch.setattr(facebook, "_load", lambda: {"page_id": PAGE_ID, "token": "EAAnew", "account": "Test Page"})
+    igr.status()
+    assert asked() == 4, "connected again: asked again"
+
+
+def test_a_good_answer_is_kept_and_a_refusal_never(monkeypatch):
+    monkeypatch.setattr(facebook, "_KEPT", {})
+    creds, n = {"page_id": "1", "token": "t"}, []
+
+    def ask(err=None):
+        n.append(1)
+        if err:
+            raise RuntimeError(err)
+        return {"id": "9"}
+
+    for _ in range(2):  # a passing 503 must not show Instagram as disconnected for the next minute
+        with pytest.raises(RuntimeError, match="503"):
+            facebook.kept("reel", creds, lambda: ask("Facebook answered 503"), now=0.0)
+    assert len(n) == 2
+    assert facebook.kept("reel", creds, ask, now=1.0) == facebook.kept("reel", creds, ask, now=600.0) == {"id": "9"}
+    assert len(n) == 3
+    facebook.kept("reel", creds, ask, now=602.0)
+    assert len(n) == 4
 
 
 def test_no_app_saved_asks_the_publishing_limit_whether_it_may_publish(ig, monkeypatch):

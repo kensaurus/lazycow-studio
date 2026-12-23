@@ -203,7 +203,7 @@ test("BL-131: once footage is in, the setup cards are the header chip's, never c
   assert.doesNotMatch(page, /hm-setup|fw-steps|homeSetupHtml/);
   assert.match(page, /\? `\$\{head\}\$\{first \? fjHtml\(\{ at: "pick" \}\) : `\$\{fjHtml\(fj\)\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`\}`/, "before the first reel: its one step alone");
   assert.match(page, /const grid = `<div class="hm-grid"><div class="td-col">\$\{needBox\}\$\{nightHtml\(\)\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`;/);
-  assert.match(page, /: phone \? `\$\{head\}\$\{fjHtml\(fj\)\}\$\{grid\}\$\{lpaStripHtml\(\)\}` : `\$\{head\}\$\{fjHtml\(fj\)\}\$\{lpaStripHtml\(\)\}\$\{grid\}`;/, "the loop first, what needs you first on a phone");
+  assert.match(page, /: phone \? `\$\{head\}\$\{fjHtml\(fj\)\}\$\{grid\}\$\{lpaStripHtml\(\)\}` : `\$\{head\}\$\{fjHtml\(fj\)\}\$\{fwTodayHtml\(needBox, nextBox\) \|\| lpaStripHtml\(\) \+ grid\}`;/, "the loop first, what needs you first on a phone");
   assert.match(body("paintStartChip"), /const s = essentialSteps\(\)/, "the chip still counts the same steps");
 });
 

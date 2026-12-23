@@ -51,7 +51,7 @@ test("the stage filter: approved means approved and not booked; to review means 
 });
 
 test("Reels has one navigation under its tabs: the type row and the stage row", () => {
-  assert.match(body("subTabs"), /if \(CX_VIEWS\.includes\(page\) && head\) head\.insertAdjacentHTML\("afterend", cxNav\(\)\);/);
+  assert.match(body("subTabs"), /if \(CX_VIEWS\.includes\(page\) && head && !document\.querySelector\("#home \.fw"\)\) head\.insertAdjacentHTML\("afterend", cxNav\(\)\);/, "the desk of a wide window has them in its list");
   const nav = body("cxNav");
   assert.match(nav, /const kinds = VX_TYPES\.filter\(\(t\) => uiLevel !== "simple" \|\| tc\[t\] \|\| vxSel === t\)/, "every type once; simple mode only the ones this project has");
   assert.match(nav, /if \(!tc\.all && !tc\.vlog && !tc\.photo\) return "";/, "nothing made yet: no rows of zeros");
@@ -70,7 +70,7 @@ test("Reels has one navigation under its tabs: the type row and the stage row", 
 });
 
 test("a card leaves the cover whole: type, score and length sit under the picture; the title loses its hashtags", () => {
-  const card = body("reelCard"), thumb = card.slice(card.indexOf('<div class="thumb"'), card.indexOf('<div class="rcbar">'));
+  const card = body("reelCard").replace("${reelFacts(r)}", () => body("reelFacts")), thumb = card.slice(card.indexOf('<div class="thumb"'), card.indexOf('<div class="rcbar">'));
   assert.ok(thumb.length > 100, "the strip follows the picture");
   assert.doesNotMatch(thumb, /vxChip\(r\)|scoreBadge\(|chip dur/, "nothing over the cover's top");
   assert.match(card, /<div class="rcbar">\$\{r\.house \? "" : vxChip\(r\)\}\$\{r\.rendered && !busyJob\(r\) \? scoreBadge\(r\.slug\) : ""\}/);

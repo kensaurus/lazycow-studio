@@ -71,7 +71,8 @@ def status() -> dict:
         # "Instagram Stories needs connecting again" alert (self-host audit 19 Nov).
         return {"connected": False, "account": None, "error": None}
     try:
-        ig = account()
+        creds = _creds()
+        ig = fb.kept("story", creds, lambda: account(creds))
     except RuntimeError as err:
         return {"connected": False, "account": None, "error": str(err)}
     return {"connected": True, "account": f"@{ig['username']}" if ig["username"] else ig["id"], "error": None}

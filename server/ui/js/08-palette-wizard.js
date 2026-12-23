@@ -351,7 +351,7 @@ async function wizardAct(e) {
   if (t.closest("[data-wztz]")) {
     const z = $("#wzTz")?.value || "";
     try {
-      const r = await fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tz: z }) });
+      const r = await sendRaw("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tz: z }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
       toast(`${ico("check", "sm")} ${j.note ? esc(j.note) : tr("wz.tzsaved")}`, 6000);
@@ -458,6 +458,7 @@ document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   const move = k === "j" || k === "k" || e.key === "ArrowDown" || e.key === "ArrowUp";
   if (!move && !["a", "n", "r", " ", "enter"].includes(k)) return;
+  if ((k === " " || k === "enter") && e.target.closest?.("button:not([data-rvq], [data-revplay]), a, summary, video")) return;  // a button that has the keyboard answers itself
   e.preventDefault();
   if (move) {
     // J/K walk the queue on the left; the reel on the right follows.
@@ -785,9 +786,9 @@ document.addEventListener("contextmenu", (e) => {
   m.firstChild.focus();
 });
 document.addEventListener("contextmenu", (e) => {
-  const card = e.target.closest(".rcard[data-open], .rvrow");
+  const card = e.target.closest(".rcard[data-open], .rvrow, .fw-row, .fw-stage");
   if (!card || e.shiftKey) { if (!e.defaultPrevented) closeCtx(); return; }  // Shift + right-click keeps the browser's own menu; a page tab's menu stays
-  const slug = card.dataset.open || card.querySelector("[data-revok]")?.dataset.revok; if (!slug) return;
+  const slug = card.dataset.open || card.dataset.fwsel || (card.matches(".fw-stage") ? FW.sel : "") || card.querySelector("[data-revok]")?.dataset.revok; if (!slug) return;
   const r = overview.reels.find((x) => x.slug === slug); if (!r) return;
   e.preventDefault(); closeCtx();
   const items = [

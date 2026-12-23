@@ -163,7 +163,7 @@ document.addEventListener("click", async (e) => {
     const id = t.dataset.phsched || t.dataset.phunbook, path = t.dataset.phsched ? "/api/stills/schedule" : "/api/stills/unschedule";
     t.disabled = true;
     const send = async (force) => {
-      const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ...(force ? { force: true } : {}) }) });
+      const r = await sendRaw(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, ...(force ? { force: true } : {}) }) });
       return { status: r.status, body: await r.json().catch(() => ({})) };
     };
     try {

@@ -157,7 +157,7 @@ def status() -> dict:
         return {"connected": False, "account": None, "error": None}
     try:
         creds = _creds()
-        ig = account(creds)
+        ig = fb.kept("reel", creds, lambda: account(creds))
         why = _publish_problem(creds, ig["id"])
     except RuntimeError as err:
         return {"connected": False, "account": None, "error": str(err)}

@@ -126,7 +126,7 @@ async function pfRecord(line) {
     clearInterval(clock); stream.getTracks().forEach((t) => t.stop());
     r.saving = true; pfPaint();
     try {
-      const res = await fetch(`/api/product/voice?${new URLSearchParams({ name: kit, line })}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: new Blob(parts) });
+      const res = await sendRaw(`/api/product/voice?${new URLSearchParams({ name: kit, line })}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: new Blob(parts) });
       const v = await res.json();
       if (!res.ok) throw new Error(v.error || `HTTP ${res.status}`);
       const x = PV.plan?.voiceLines?.find((l) => l.line === line);

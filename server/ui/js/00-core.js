@@ -113,7 +113,33 @@ document.addEventListener("scroll", (e) => { if (e.target?.matches?.(FADE_ROWS))
 async function studioAnswers() {
   try { const r = await fetch("/api/health", { cache: "no-store" }); return r.ok; } catch { return false; }
 }
-async function api(path, opts) {
+/* The same read asked for twice at once (a page and the header both want the posts) is one request: a browser sends six
+   at a time, and the pictures wait behind them. Only a read younger than two seconds is shared: one sent just before a
+   restart may never be answered, and Refresh must not wait for it. A write, or news from the studio (a job ended), ends
+   the sharing, so nobody gets an answer from before it. */
+const API_SHARE = 2000, apiOpen = new Map();
+const apiFresh = () => apiOpen.clear();
+/** A write whose answer the caller reads itself (its status, or an upload). */
+const sendRaw = (path, opts) => { apiFresh(); return fetch(path, opts).finally(apiFresh); };
+/* The reads that take seconds go three at a time, so the covers and the quick reads always have a connection free. */
+const API_SLOW = /^\/api\/(perf\/|autopost|connections|youtube|posts\/stale|footage\/health|versions\/|audio)/;
+const apiLane = { on: 0, wait: [] };
+async function apiInLane(path) {
+  if (apiLane.on >= 3) await new Promise((go) => apiLane.wait.push(go)); else apiLane.on++;
+  let held = true;
+  const leave = () => { if (!held) return; held = false; const next = apiLane.wait.shift(); if (next) next(); else apiLane.on--; };
+  const late = setTimeout(leave, 8000);  // one that is never answered (the studio restarted) must not hold the others
+  try { return await apiSend(path); } finally { clearTimeout(late); leave(); }
+}
+function api(path, opts) {
+  if (opts?.method && opts.method !== "GET") { apiFresh(); return apiSend(path, opts).finally(apiFresh); }
+  if (opts) return apiSend(path, opts);
+  const same = apiOpen.get(path); if (same && performance.now() - same.at < API_SHARE) return same.p.then((v) => structuredClone(v));
+  const p = (API_SLOW.test(path) ? apiInLane(path) : apiSend(path)).finally(() => { if (apiOpen.get(path)?.p === p) apiOpen.delete(path); });
+  apiOpen.set(path, { p, at: performance.now() });
+  return p;
+}
+async function apiSend(path, opts) {
   let r;
   try { r = await fetch(path, opts); }
   catch {
@@ -517,7 +543,7 @@ setInterval(() => { if (postsLoaded) pollPosts(); paintNews(); }, 60000);
 async function refreshAll() {
   const b = $("#syncBtn"); b.classList.add("spin"); b.disabled = true;
   try {
-    ytVideos = null; logData = null; drawerCache.clear();
+    apiFresh(); ytVideos = null; logData = null; drawerCache.clear();
     await Promise.all([loadOverview(), loadPosting()]);
     if (atHome() && page === "footage") { foot.loadedKey = null; loadSources(); }
     if (atHome()) renderHome(true);
@@ -750,7 +776,7 @@ function paintJob(j) {
     const what = j.kind === "remix" ? "Mixing sound" : j.kind === "youtube" ? "Uploading" : "Rendering";
     $("#busy").innerHTML = busyChip(j, what);
   }
-  const card = document.querySelector(`.rcard[data-open="${CSS.escape(j.slug)}"]`);
+  const card = document.querySelector(`.rcard[data-open="${CSS.escape(j.slug)}"], [data-fwjob="${CSS.escape(j.slug)}"]`);  // its card, or the desk
   if (!card || was !== j.status || !atHome()) return false;
   const bar = card.querySelector(".live-bar"); if (bar) bar.style.width = (j.pct || 0) + "%";
   const label = card.querySelector(".live-label"); if (label) label.textContent = j.label || "";
@@ -780,7 +806,7 @@ document.addEventListener("click", async (e) => {
    next one takes over. Where there are no locks (plain http on a network), each tab listens by itself. */
 function sharedEvents(url) {
   const on = new Map(), hub = { onopen: null, onerror: null, addEventListener: (name, fn) => on.set(name, fn) };
-  const got = (m) => (m.name === "open" ? hub.onopen?.() : m.name === "error" ? hub.onerror?.() : on.get(m.name)?.({ data: m.data }));
+  const got = (m) => { if (m.name !== "open") apiFresh(); return m.name === "open" ? hub.onopen?.() : m.name === "error" ? hub.onerror?.() : on.get(m.name)?.({ data: m.data }); };
   const listen = (tell) => {
     const es = new EventSource(url);
     es.onopen = () => tell({ name: "open" });
@@ -801,7 +827,7 @@ function live() {
   const es = sharedEvents("/api/events");
   // The browser reconnects by itself; meanwhile the page says the server is away, and catches up when it is back.
   es.onerror = () => { sys.check(); };
-  es.onopen = () => { board.live = true; loadJobs(); if (sys.down) { sys.offline(false); loadOverview().catch(() => {}); } };
+  es.onopen = () => { board.live = true; loadJobs(); if (sys.down) { apiFresh(); sys.offline(false); loadOverview().catch(() => {}); } };
   // A short note from the server (e.g. drafts made by themselves from new footage).
   es.addEventListener("problems", () => PROB.load());
   es.addEventListener("comments", (e) => {

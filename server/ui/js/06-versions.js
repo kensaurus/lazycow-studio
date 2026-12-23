@@ -40,6 +40,14 @@ function explainerFixHtml(kept) {
   const ex = (kept || []).filter((k) => k.status === "explainer");
   return ex.length ? `<p class="warnline">${ico("info", "sm")} ${tr("ver.explainer", { list: ex.map((k) => `<a href="#/explainer/${esc(k.slug)}">${esc(k.slug)}</a>`).join(", ") })}</p>` : "";
 }
+/* Which reels these are, as pictures: before 0.51 the page only counted them ("3 booked reels ..."). Each opens where it
+   can be changed: a reel in the editor, an explainer on its own page. */
+function verTilesHtml(v) {
+  const rows = [...v.open.map((x) => ({ ...x, to: "reel" })), ...(v.kept || []).filter((k) => k.status === "explainer").map((x) => ({ ...x, to: "explainer" }))];
+  return rows.length ? `<ul class="ver-tiles">${rows.map((x) => { const r = overview?.reels.find((y) => y.slug === x.slug);
+    return `<li><a href="#/${x.to}/${esc(x.slug)}"><span class="ver-pic">${r?.hook ? `<img src="${thumb(r.hook, 720)}&v=${r.updated || 0}" alt="" loading="lazy">` : ico("film")}</span>
+      <b lang="ja">${esc(r ? vxTitle(r) : reelName(x.slug))}</b>${x.mismatches ? `<span class="chip warn">${tr("ver.mm", { n: x.mismatches })}</span>` : ""}</a></li>`; }).join("")}</ul>` : "";
+}
 function renderVersions() {
   const head = `<div class="pagehead">${crumbs([tr("nav.versions")])}</div>`;
   if (!verView) { $("#home").innerHTML = head + loadingHtml(tr("nav.versions")); loadVersions(true); return; }
@@ -66,7 +74,7 @@ function renderVersions() {
       ${v.inline ? `<span class="chip">${ico("hourglass", "sm")} ${tr("ver.inline", { n: v.inline })}</span>` : ""}<span class="grow"></span>
       ${v.open.length && !busy ? `<button class="primary" data-verrecut="1" data-kind="make">${ico("scissors", "sm")}${tr("ver.recutall", { n: v.open.length })}</button>` : ""}</div>
       ${exFix}${kept ? `<details class="ver-kept"><summary class="meta">${esc(tr("ly_v.kept", { n: keptN }))}</summary>${kept}</details>` : ""}</section>
-    ${pick}${cards || (exFix && !busy && !v.open.length ? "" : `<p class="note">${tr(busy ? "ver.wait" : v.open.length ? "ver.notyet" : "ver.none")}</p>`)}`;
+    ${pick}${cards ? "" : verTilesHtml(v)}${cards || (exFix && !busy && !v.open.length ? "" : `<p class="note">${tr(busy ? "ver.wait" : v.open.length ? "ver.notyet" : "ver.none")}</p>`)}`;
 }
 let verSel = "";
 document.addEventListener("click", (e) => { const a = e.target.closest?.("[data-versel]"); if (!a) return; e.preventDefault(); verSel = a.dataset.versel; renderHome(true); });

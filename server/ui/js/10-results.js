@@ -653,6 +653,7 @@ function renderComments() {
   };
   const states = ["open", "answered", "skipped", "quiet"];
   const items = (V.items || []).filter((x) => x.state === cmFilter);
+  const lately = (V.items || []).filter((x) => x.state === "answered").slice(0, 6);  // an empty inbox shows the last answers
   const topicName = (t) => (CM_TOPIC[t] ? tr(CM_TOPIC[t]) : t);
   const card = (x) => {
     const on = x.video?.title || x.video?.slug ? `<span class="meta">${tr("cm.on")} ${x.video.slug ? `<a href="#/reel/${esc(x.video.slug)}">${esc(x.video.title || x.video.slug)}</a>` : esc(x.video.title)}</span>` : "";
@@ -689,15 +690,16 @@ function renderComments() {
   $("#home").innerHTML = `${head}
     <p class="intro">${tr("cm.intro")}</p>
     ${V.error ? `<p class="warnline">${ico("alert", "sm")} ${esc(V.error)}</p>` : ""}
-    <div class="seg cmfilter">${states.map((k) => `<button data-cmf="${k}" class="${k === cmFilter ? "on" : ""}">${tr(CM_STATE[k])} <b>${V.counts?.[k] || 0}</b></button>`).join("")}</div>
+    <div class="cm-desk"><div class="cm-main"><div class="seg cmfilter">${states.map((k) => `<button data-cmf="${k}" class="${k === cmFilter ? "on" : ""}">${tr(CM_STATE[k])} <b>${V.counts?.[k] || 0}</b></button>`).join("")}</div>
     <div class="cmlist">${items.length ? items.map(card).join("") : `<div class="empty">${ico("chat")}<b>${tr(cmFilter === "open" ? "cm.none.open" : "cm.none")}</b>${cmFilter === "open" ? `<span>${tr("cm.none.hint")}</span>` : ""}</div>`}</div>
-    <h2 class="cmsettings">${tr("cm.settings")}</h2>
+    ${!items.length && cmFilter === "open" && lately.length ? `<h2 class="cmlately">${tr(CM_STATE.answered)}</h2><div class="cmlist">${lately.map(card).join("")}</div>` : ""}</div>
+    <div class="cm-side"><h2 class="cmsettings">${tr("cm.settings")}</h2>
     <div class="twocol cmtop"><section class="sheet"><h2>${tr("cm.where")}${whyText(`${tr("cm.unsupported")}${V.checked ? ` ${tr("cm.checked", { t: whenText(V.checked) })}` : ""}`)}</h2><ul class="cmnets">${CM_NETS.map(netRow).join("")}</ul></section>
     <section class="sheet"><h2>${tr("cm.auto.h")}${why("cm.auto.rules", { w: S.wait || 20, c: S.cap || 6 })}</h2>
       <label class="cmswitch"><input type="checkbox" data-cmauto="1" ${S.auto ? "checked" : ""}> <b>${tr("cm.auto.on")}</b></label>
       <label class="meta">${tr("cm.cap")} <input type="number" min="1" max="30" value="${S.cap || 6}" data-cmcap="1" style="width:5em"></label>
       ${meterHtml(S.sentToday || 0, S.cap || 6, tr("cm.today", { n: S.sentToday || 0, c: S.cap || 6 }))}</section></div>
-    ${ansForm}`;
+    ${ansForm}</div></div>`;
 }
 async function cmPost(path, body, okMsg) {
   try {

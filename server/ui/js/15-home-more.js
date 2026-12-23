@@ -132,7 +132,7 @@ function renderHomePage() {
   const grid = `<div class="hm-grid"><div class="td-col">${needBox}${nightHtml()}</div><div class="td-col">${nextBox}</div></div>`;
   $("#home").innerHTML = isNew
     ? `${head}${first ? fjHtml({ at: "pick" }) : `${fjHtml(fj)}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`}`
-    : phone ? `${head}${fjHtml(fj)}${grid}${lpaStripHtml()}` : `${head}${fjHtml(fj)}${lpaStripHtml()}${grid}`;
+    : phone ? `${head}${fjHtml(fj)}${grid}${lpaStripHtml()}` : `${head}${fjHtml(fj)}${fwTodayHtml(needBox, nextBox) || lpaStripHtml() + grid}`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-hmall]")) WN.openAt(""); });
 /* ---------- More tools (#/more, BL-118): the full-mode tools, one step away ----------
