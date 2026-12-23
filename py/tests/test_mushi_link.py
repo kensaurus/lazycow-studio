@@ -234,14 +234,14 @@ def test_an_app_moved_to_another_mushi_project_leaves_the_old_one_in_every_relea
     assert not any(k.get("mushi") for k in ml.kits()) and not ml._sealed(other).exists() and "mushi" not in _release(app, "demo-1-7")
 
 
-def test_a_key_that_cannot_be_read_asks_for_a_new_code(app, mushi, monkeypatch):
+def test_a_key_that_cannot_be_read_asks_to_connect_again(app, mushi, monkeypatch):
     ml.connect({"name": "demo", "code": code(mushi["api"])})
 
     def gone(_data):
         raise OSError("the stored key is missing")
 
     monkeypatch.setattr(youtube, "_unprotect", gone)
-    with pytest.raises(ml.KitError, match="new connect code") as err:
+    with pytest.raises(ml.KitError, match="Connect Mushi again") as err:
         ml.send({"name": "demo", "preset": "social-9x16"})
     assert err.value.code == "not_connected"
 

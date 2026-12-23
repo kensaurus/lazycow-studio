@@ -735,7 +735,7 @@ const pyRun = (module, action, input, limit, what) => runOnce(module + " " + act
 }));
 /* Product videos (py/studio/product.py): one short Python call per request, the request JSON on stdin and `RESULT {...}`
    on stdout, like research. A kit's download can take minutes (its recordings are re-encoded), so fetch waits longest. */
-const PV_TIMEOUT = { fetch: 15 * 60_000, add: 15 * 60_000, review: 320_000, mushi: 12 * 60_000 };
+const PV_TIMEOUT = { fetch: 15 * 60_000, add: 15 * 60_000, review: 320_000, mushi: 12 * 60_000, "mushi-signin": 5 * 60_000 };
 /** The kits a product video is being made of now: they are not changed under their render. */
 const pvBusy = () => [...new Set([...jobs.values()].filter((j) => j.kind === "product" && ["queued", "running"].includes(j.status)).map((j) => pvParse(j.slug)?.name).filter(Boolean))];
 /* One change to the product kits at a time: a kit being filled is not edited, replaced or rendered half way. A step that

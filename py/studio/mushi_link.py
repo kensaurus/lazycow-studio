@@ -1,8 +1,9 @@
 """
 FILE: py/studio/mushi_link.py
 PURPOSE: Finished app videos in the app's Mushi project, so the person (and their team) can watch them there.
-OVERVIEW: Mushi's App videos page gives a connect code once ("mushi1." and base64url JSON: its address, the project and a
-          key for that project's videos). connect() checks the code against Mushi and keeps the key sealed in the secrets
+OVERVIEW: Apps are connected all at once by a sign-in the person approves in Mushi (studio.mushi_signin), or one by one
+          with the connect code Mushi's App videos page gives once ("mushi1." and base64url JSON: its address, the project
+          and a key for that project's videos). connect() checks the code against Mushi and keeps the key sealed in the secrets
           folder; the kit holds only the project's id, name and page. send() asks Mushi where to put the file, puts it
           there and has it checked. voices() sends one line in every voice that is here, and picks() brings back the voice
           someone chose for it in Mushi. Mushi keeps one copy of a file, so sending it again only makes sure it is there. Nothing is sent before someone connects an app.
@@ -35,7 +36,7 @@ from studio.product import HOME, KitError, _Hop, _public_https, _write_kit, edit
 UUID = re.compile(r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$", re.I)
 FORMATS = {"social-9x16": "tall", "play-promo": "wide", "social-1x1": "square"}
 LOCAL = ("localhost", "127.0.0.1", "::1")  # a Mushi someone runs on this computer
-WORDS = {401: "Mushi does not accept this code; it may have been removed there. Make a new connect code there and paste it here.", 403: "This connection may not add videos to that project. Make a new connect code in Mushi.",
+WORDS = {401: "Mushi does not accept this code; it may have been removed there. Press Connect Mushi again.", 403: "This connection may not add videos to that project. Press Connect Mushi again.",
          404: "This Mushi does not have App videos yet. Update it, then try again.", 409: "Mushi is not ready for this video yet. Try again in a minute.",
          413: "The video is too large for Mushi.", 429: "Mushi asks to wait a little. Try again in a minute."}
 
@@ -79,7 +80,7 @@ def _key(project: str) -> str:
     try:
         return _unprotect(f.read_bytes()).decode("utf-8")
     except (OSError, ValueError):  # another user's file, or an entry the computer's key store no longer has
-        raise KitError("The key for Mushi can no longer be read on this computer. Make a new connect code in Mushi and paste it here.", "not_connected", 409) from None
+        raise KitError("The key for Mushi can no longer be read on this computer. Press Connect Mushi again.", "not_connected", 409) from None
 
 
 def _entry(project: str, data: Path | None = None) -> str:
@@ -108,15 +109,17 @@ def _alike(kit: dict) -> list[dict]:
     return [kit, *(k for k in kits() if k["name"] != kit["name"] and same_app(k, kit) == "sure")]
 
 
-def _reason(err: urllib.error.HTTPError) -> str:
-    """Why Mushi refused, in its own words, when it says so (a full list, a file it did not get)."""
-    if err.code not in (400, 409, 422):
-        return ""
+def _refusal(err: urllib.error.HTTPError) -> tuple[str, str]:
+    """Why Mushi refused: in its own words, when it says so (a full list, a file it did not get), and a sign-in's short
+    word for it ("authorization_pending")."""
     try:
-        said = json.loads(err.read(1 << 16))["error"]["message"]
+        said = json.loads(err.read(1 << 16))["error"]
     except (OSError, ValueError, KeyError, TypeError):
-        return ""
-    return f"Mushi says: {' '.join(said.split())[:240]}" if isinstance(said, str) and said.strip() else ""
+        return "", ""
+    if isinstance(said, str):
+        return "", said[:60]
+    words = said.get("message") if isinstance(said, dict) and err.code in (400, 409, 422) else None
+    return (f"Mushi says: {' '.join(words.split())[:240]}" if isinstance(words, str) and words.strip() else ""), ""
 
 
 def _ask(method: str, url: str, key: str = "", body: bytes | None = None, headers: dict | None = None, timeout: int = 60) -> dict:
@@ -125,12 +128,15 @@ def _ask(method: str, url: str, key: str = "", body: bytes | None = None, header
     _address(url)
     # The key goes to Mushi only: never along a redirect, and never with the file to the store Mushi names.
     head = {"Accept": "application/json", **({"X-Mushi-Api-Key": key} if key else {}), **(headers or {})}
-    opener = urllib.request.build_opener(_NoHop if key else _Hop, urllib.request.HTTPSHandler(context=_tls()))
+    opener = urllib.request.build_opener(_NoHop if key or "Authorization" in head else _Hop, urllib.request.HTTPSHandler(context=_tls()))
     try:
         with opener.open(urllib.request.Request(url, data=body, headers=with_agent(head), method=method), timeout=timeout) as r:
             raw = r.read(1 << 20)
     except urllib.error.HTTPError as err:
-        raise KitError(_reason(err) or WORDS.get(err.code) or f"Mushi answered with an error ({err.code}). Try again in a minute.", "not_connected" if err.code in (401, 403) else "mushi", 502) from None
+        words, short = _refusal(err)
+        no = KitError(words or WORDS.get(err.code) or f"Mushi answered with an error ({err.code}). Try again in a minute.", "not_connected" if err.code in (401, 403) else "mushi", 502)
+        no.said, no.status = short, err.code
+        raise no from None
     except (urllib.error.URLError, OSError) as err:
         raise KitError(f"Mushi could not be reached ({str(getattr(err, 'reason', err))[:100]}). The video is safe here; send it again later.", "unreachable", 502) from None
     try:
@@ -150,20 +156,30 @@ def connect(req: dict) -> dict:
     tried before it is kept."""
     kit = load_kit(str(req.get("name") or ""))
     c = read_code(req.get("code"))
-    _ask("GET", f"{c['api']}/v1/admin/projects/{c['project']}/videos", c["key"])
+    works(c)
     keep_key(c["project"], c["key"])
+    # A release that was never connected is not connected by another one's code.
+    join([k for k in _alike(kit) if k["name"] == kit["name"] or k.get("mushi")], c, req.get("auto") is not False)
+    return kit_view(kit["name"])
+
+
+def works(c: dict) -> None:
+    """Mushi takes this key for this project; raises why not."""
+    _ask("GET", f"{c['api']}/v1/admin/projects/{c['project']}/videos", c["key"])
+
+
+def join(releases: list[dict], c: dict, by_itself: bool = True) -> None:
+    """These kits belong to project c = {api, project, name, view} from now on. What was sent there before is remembered;
+    the key of a project no app here uses any more goes."""
     before = set()
-    for k in _alike(kit):
+    for k in releases:
         had = k.get("mushi") or {}
-        if k["name"] != kit["name"] and not had:
-            continue  # a release that was never connected is not connected by another one's code
         before.add(had.get("project"))
-        k["mushi"] = {"api": c["api"], "project": c["project"], "name": c["name"], "view": c["view"], "auto": req.get("auto") is not False,
+        k["mushi"] = {"api": c["api"], "project": c["project"], "name": c["name"], "view": c["view"], "auto": by_itself,
                       "sent": {}, **({k2: had[k2] for k2 in ("sent", "voices", "picked") if had.get(k2)} if had.get("project") == c["project"] else {})}
         _write_kit(k)
     for project in before - {None, c["project"]}:
         _drop_key(project)
-    return kit_view(kit["name"])
 
 
 def forget(req: dict) -> dict:

@@ -155,6 +155,15 @@ export function productRoutes(use) {
       try { return send(res, 200, await (["send", "voices"].includes(b.do) ? pvRun("mushi", input) : pvTurn(() => pvRun("mushi", input)))); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
+    // All apps at once: a sign-in a person approves in Mushi (py/studio/mushi_signin.py). It answers no key and no token.
+    if (req.method === "POST" && url.pathname === "/api/product/mushi/signin") {
+      const b = await body(req);
+      if (!["start", "check", "choose", "stop"].includes(b.do)) return send(res, 400, { error: "do: one of start, check, choose, stop.", code: "bad_input" });
+      if (b.apps !== undefined && (typeof b.apps !== "object" || b.apps === null || Array.isArray(b.apps) || Object.keys(b.apps).length > 200)) return send(res, 400, { error: 'apps: {"an app\'s name": "a Mushi project\'s id"}.', code: "bad_input" });
+      const input = { do: b.do, ...(typeof b.api === "string" ? { api: b.api.slice(0, 300) } : {}), ...(b.apps ? { apps: b.apps } : {}) };
+      try { return send(res, 200, await pvTurn(() => pvRun("mushi-signin", input))); }
+      catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
+    }
     if (req.method === "POST" && url.pathname === "/api/product/version/delete") {
       const b = await body(req);
       if (typeof b.name !== "string" || !PV_NAME.test(b.name) || b.name.length > 40 || typeof b.version !== "string") return send(res, 400, { error: "name and version (from the kit's versions).", code: "bad_input" });

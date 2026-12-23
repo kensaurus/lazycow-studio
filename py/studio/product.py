@@ -1320,7 +1320,7 @@ def list_kits() -> list[dict]:
             or next((r["file"]["thumb"] for r in kit.get("recordings", [])), None)
         out.append({"name": d.name, "app": kit["app"]["name"], "tagline": kit["app"].get("tagline", ""), "version": kit.get("release", {}).get("version", ""), "screens": len(kit.get("screens", [])),
                     "recordings": len(kit.get("recordings", [])), "rendered": rendered, "thumb": thumb, "logo": "logo.png" if (kit.get("brand") or {}).get("logo") else None,
-                    "pics": [{"id": s["id"], "thumb": s["after"]["thumb"]} for s in kit.get("screens", []) if s.get("after")], "fetched": kit.get("source", {}).get("fetched")})
+                    "pics": [{"id": s["id"], "thumb": s["after"]["thumb"]} for s in kit.get("screens", []) if s.get("after")], "fetched": kit.get("source", {}).get("fetched"), "mushi": bool(kit.get("mushi"))})
     return out
 
 
@@ -2114,6 +2114,12 @@ def to_mushi(req: dict) -> dict:
     return mushi_link.run(req)
 
 
+def mushi_signin(req: dict) -> dict:
+    from studio import mushi_signin as signin
+
+    return signin.run(req)
+
+
 ACTIONS = {
     "presets": lambda req: presets_view(),
     "fetch": lambda req: fetch(req),
@@ -2132,6 +2138,7 @@ ACTIONS = {
     "review": review,
     "last-review": last_review,
     "mushi": to_mushi,
+    "mushi-signin": mushi_signin,
 }
 
 

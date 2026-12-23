@@ -2920,6 +2920,29 @@ paths:
         "409": { description: The app is not connected to Mushi yet. }
         "502": { description: Mushi could not be reached or refused the video; `error` says why. }
         default: { $ref: "#/components/responses/CodedError" }
+  /api/product/mushi/signin:
+    post:
+      tags: [Product videos]
+      operationId: productMushiSignin
+      summary: Connect every app here to its Mushi project after one approval in Mushi, with no code to copy.
+      description: "start answers a page in Mushi and a code; a person signed in there opens the page, checks the code and approves. check says whether they did, then lists the apps here beside the Mushi project each seems to be. choose connects them, with one key for each project that reaches its videos only. The sign-in and the keys are kept sealed on this computer and never answered. A sign-in lasts ten minutes."
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [do]
+              properties:
+                do: { type: string, enum: [start, check, choose, stop] }
+                api: { type: string, maxLength: 300, description: "start: the API address of a Mushi you run. Without it: the Mushi most apps here are connected to, else mushi.kensaur.us." }
+                apps: { type: object, additionalProperties: { type: string }, description: "choose: the kit names and the id of the Mushi project for each. Only these are connected." }
+      responses:
+        "200": { description: "start: {state, code, url, site, seconds, every}; site names the place url opens when it is not mushi.kensaur.us. check: {state: none, waiting, denied or ready}; ready adds projects [{id, name}] and apps [{name, app, releases, connected, elsewhere, project, videos}]: elsewhere names a project it is connected to that is not in the list, and project is a guess unless it is connected. choose: {connected: [{name, app, project, view, videos}], failed: [{name, app, why}]}; videos are the finished ones that are not in Mushi yet." }
+        "409": { description: "Not approved yet, the sign-in is over, or this Mushi is too old for it (code old_mushi)." }
+        "502": { description: Mushi could not be reached or refused; `error` says why. }
+        default: { $ref: "#/components/responses/CodedError" }
   /api/product/version/delete:
     post:
       tags: [Product videos]
