@@ -32,6 +32,8 @@ def mushi():
                 seen["asked"] = json.loads(raw)
                 have = seen["asked"]["file"]["sha256"] in seen["files"].values()  # Mushi keeps one copy of a file
                 out = {"ok": True, "data": {"video": {"id": "v1"}, "upload": None if have else {"url": f"http://127.0.0.1:{self.server.server_port}/store/v1", "method": "PUT", "headers": {}}}}
+            elif self.path.endswith("/finalize") and seen.get("busy"):
+                status = seen["busy"].pop(0)
             elif self.path.endswith("/videos/voices"):
                 seen["voices"] = json.loads(raw)
                 out = {"ok": True, "data": {"voices": {"ref": seen["voices"]["ref"], "count": len(seen["voices"]["options"])}}}
@@ -114,6 +116,25 @@ def test_a_render_is_never_lost_to_mushi(app, mushi):
     assert len(notes) == 1 and notes[0].startswith("Not sent to Mushi")
     ml.run({"name": "demo", "do": "auto", "auto": False})
     assert ml.after_build("demo", "social-9x16") == []
+
+
+def test_a_busy_mushi_is_asked_again_without_sending_the_file_twice(app, mushi, monkeypatch):
+    monkeypatch.setattr(ml, "AGAIN", (0, 0))
+    ml.connect({"name": "demo", "code": code(mushi["api"])})
+    mushi["seen"]["busy"] = [546, 503]
+    assert ml.send({"name": "demo", "preset": "social-9x16"})["sent"]["id"] == "v1"
+    asked = [p for _, p, _ in mushi["seen"]["calls"]]
+    assert sum(p.endswith("/finalize") for p in asked) == 3 and sum(p.startswith("/store/") for p in asked) == 1
+
+
+@pytest.mark.parametrize("busy, times", [([546] * 5, 3), ([409], 1)])
+def test_a_check_that_keeps_failing_or_is_refused_is_said(app, mushi, monkeypatch, busy, times):
+    monkeypatch.setattr(ml, "AGAIN", (0, 0))
+    ml.connect({"name": "demo", "code": code(mushi["api"])})
+    mushi["seen"]["busy"] = list(busy)
+    with pytest.raises(ml.KitError):
+        ml.send({"name": "demo", "preset": "social-9x16"})
+    assert sum(p.endswith("/finalize") for _, p, _ in mushi["seen"]["calls"]) == times
 
 
 def test_forget_removes_the_key(app, mushi):

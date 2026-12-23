@@ -2,6 +2,12 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.51.3 (2026-12-23)
+
+### Fixed
+- Sending a video to Mushi: when Mushi was too busy to check a big file, the video was given up. The studio now asks again,
+  without sending the file a second time.
+
 ## 0.51.2 (2026-12-23)
 
 ### Fixed
