@@ -112,6 +112,9 @@ body.fw-full .app.at-home .home { grid-row: 1; }
   body.fw-noside .rv-md .rvfocus .rvbody { padding: 4px 12px 14px; } body.fw-noside .rv-md .rvfocus .rvbody > :not(:has(.t-unsure, .t-mismatch)) { display: none; } body.fw-noside .rv-md .rvfocus .rvbody .tag:not(.t-unsure, .t-mismatch) { display: none; }
 
   .pagehead:not(:has(.grow)) .fw-tools { margin-left: auto; }
+  /* One row whatever the font (letters are wider on a Mac and on Linux): the tabs give way and scroll, with the fade that says there are more. */
+  .home > .pagehead:has(> .subtabs) { flex-wrap: nowrap; } .home > .pagehead:has(> .subtabs) > * { flex-shrink: 0; }
+  .home > .pagehead > .subtabs { flex: 0 1 auto; min-width: 160px; } .home > .pagehead:has(> .subtabs) > :is(.meta, .search) { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 1560px) { .rhead > .footleft { display: none; } .home > .pagehead { column-gap: 8px; } } @media (max-width: 1400px) { .rhead > .bc { display: none; } .home > .pagehead .subtabs a { padding-inline: 10px; } .pagehead > .search { flex-basis: 260px; width: 260px; min-width: 0; } } @media (max-width: 1270px) { .home > .pagehead.rhead .subtabs a { padding-inline: 8px; } .rhead > [data-act="review"] .meta { display: none; } .home > .pagehead.rhead { column-gap: 6px; } .rhead:has(> [data-act="review"]) > button.primary[data-vxnew] { font-size: 0; min-height: 36px; padding-right: 0; } }  /* one row: the same count leads Footage */
 
   /* Pages without a video: bigger tiles, and the week plan as tall as the window. */

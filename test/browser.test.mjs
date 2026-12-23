@@ -365,7 +365,15 @@ test("the arrows beside the reel are drawn, and the page's top row stays one row
   for (const by of [-1, 1]) assert.ok(await page.locator(`[data-fwstep="${by}"] svg`).isVisible(), `the arrow ${by}`);
   await page.evaluate(() => { foot.h = { clips: 1700, reelsLeft: 0, fresh: 0, more: { low: 7, high: 9, cap: 3 } }; renderHome(true);
     if (!document.querySelector(".rhead [data-act=review]")) document.querySelector("#toggleMaker").insertAdjacentHTML("beforebegin", `<button data-act="review" data-kind="open">${ico("eye", "sm")}${tr("p30_a.reviewnext", { n: 10 })} <span class="meta">12</span></button>`); });
-  for (const width of [1200, 1280, 1440]) { await page.setViewportSize({ width, height: 800 }); assert.ok((await page.locator(".pagehead").boundingBox()).height < 60, `${width} px`); }
+  // Also in a font with wide letters: it fitted on Windows only, and wrapped on a Mac and on Linux (the checks of 23 Dec 2026).
+  for (const font of ["", "Verdana, 'DejaVu Sans'"]) {
+    if (font) await page.addStyleTag({ content: `.pagehead, .pagehead * { font-family: ${font} !important; letter-spacing: .04em !important; }` });
+    for (const width of [1200, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const r = await page.evaluate(() => ({ high: document.querySelector(".pagehead").getBoundingClientRect().height, right: Math.max(...[...document.querySelectorAll(".pagehead > *")].map((e) => e.getBoundingClientRect().right)), on: document.querySelector(".pagehead .subtabs .on").getBoundingClientRect().right }));
+      assert.ok(r.high < 60 && r.right <= width && r.on < width, `${font || "its own font"}, ${width} px: ${JSON.stringify(r)}`);
+    }
+  }
   assert.deepEqual(errors, []);
   await ctx.close();
 });
