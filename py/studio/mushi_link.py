@@ -211,6 +211,22 @@ def run(req: dict) -> dict:
     return steps[req["do"]](req)
 
 
+AGAIN = (4, 12)  # seconds before asking Mushi again to check a file it already has
+
+
+def _checked(url: str, key: str) -> dict:
+    """Mushi checks the file it was sent. When it is too busy to (a 5xx, or no answer), ask again: the file is already
+    there, and a check that did go through only answers the same. A refusal (4xx) is final."""
+    for wait in (*AGAIN, None):
+        try:
+            return _ask("POST", url, key, b"{}", {"Content-Type": "application/json"})
+        except KitError as err:
+            if wait is None or 0 < (getattr(err, "status", 0) or 0) < 500:
+                raise
+            time.sleep(wait)
+    return {}
+
+
 def send(req: dict) -> dict:
     """{name, preset} the newest video of that format, {name, version} an earlier one, or {name, explainer} an explainer
     that shows the app, into the app's Mushi project."""
@@ -254,7 +270,7 @@ def send(req: dict) -> dict:
         if urllib.parse.urlsplit(up["url"]).hostname in LOCAL and urllib.parse.urlsplit(link["api"]).hostname not in LOCAL:
             raise KitError("Mushi named an address on this computer for the file, so nothing was sent.", "mushi", 502)
         _ask(up.get("method") or "PUT", up["url"], "", raw, {"Content-Type": "video/mp4", **(up.get("headers") or {})}, timeout=600)
-        video = _ask("POST", f"{home}/{video['id']}/finalize", key, b"{}", {"Content-Type": "application/json"}).get("video") or video
+        video = _checked(f"{home}/{video['id']}/finalize", key).get("video") or video
     sent[digest] = {"id": video.get("id"), "preset": ref or pid, "at": datetime.now().isoformat(timespec="seconds")}
     for k in list(sent)[:-40]:
         del sent[k]
