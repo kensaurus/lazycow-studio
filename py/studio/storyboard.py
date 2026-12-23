@@ -139,6 +139,7 @@ def others(slug: str, shot: int, words: str = "", limit: int = 3) -> dict:
 
 def swap(slug: str, shot: int, asset: int, words: str = "") -> dict:
     """The reel with one shot's picture exchanged, saved. The clip must be one the search would offer for this reel."""
+    from studio import picks
     from studio.ai import locked
     from studio.assemble import _src
     from studio.projects import save
@@ -155,7 +156,6 @@ def swap(slug: str, shot: int, asset: int, words: str = "") -> dict:
         raise ValueError(f"Clip {asset} is not one of the pictures offered for shot {shot}. Ask for the others again and choose one of them.")
     new = json.loads(json.dumps(reel))
     new["shots"][k] = swapped(new["shots"][k], _src(pick["path"]), f"swap: {found['for'][:80]} (match {pick['match']})")
-    new.pop("trace", None)
     had = set(check_reel(reel))
     broken = [p for p in check_reel(new) if p not in had]
     if broken:
@@ -163,7 +163,11 @@ def swap(slug: str, shot: int, asset: int, words: str = "") -> dict:
     if locked(slug):  # approved while the search ran
         raise ValueError(f"{slug} was approved a moment ago, so its pictures stay.")
     save(new)
-    return {"slug": slug, "shot": shot, "from": re.split(r"[\\/]", str(reel["shots"][k]["src"]))[-1], "to": pick["file"]}
+    was = re.split(r"[\\/]", str(reel["shots"][k]["src"]))[-1]
+    role = str(reel["shots"][k].get("role") or "")
+    drawn = next((s for s in reel.get("trace") or [] if str(s.get("picked") or "").lower() == was.lower()), {})
+    picks.note_swap(slug, shot, ROLE.sub("", role).strip() if role.startswith("auto:") else "", found["for"], was, pick["file"], drawn.get("p"))
+    return {"slug": slug, "shot": shot, "from": was, "to": pick["file"]}
 
 
 def handle(req: dict) -> dict:

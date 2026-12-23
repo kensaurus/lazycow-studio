@@ -4,7 +4,8 @@
 name: lazycow
 services:
   studio:
-    image: ghcr.io/kensaurus/lazycow-studio:latest
+    # To stay on one version, write it in .env beside this file, for example LAZYCOW_VERSION=0.49.0
+    image: ghcr.io/kensaurus/lazycow-studio:${LAZYCOW_VERSION:-latest}
     build: .            # used when the image cannot be pulled, or with: docker compose build
     restart: unless-stopped   # also brings the studio back after Restart or a project switch in the studio
     ports:

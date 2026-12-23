@@ -330,6 +330,108 @@ def test_review_sends_the_video_records_the_actual_cost_and_caches_per_render(en
     assert ai.last_review({"slug": "day-test"})["review"]["current"] is True
 
 
+def review_reel(env, monkeypatch):
+    make_reel(env, monkeypatch=monkeypatch)
+    mp4 = env / "master.mp4"
+    mp4.write_bytes(b"x" * 100)
+    monkeypatch.setattr(ai, "master", lambda slug: mp4)
+    answer = {"hook": {"score": 7}, "look": {"score": 8}, "mismatches": [], "claims": [], "fixes": [], "summary": "Good."}
+    return use(monkeypatch, [("GET", "openrouter.ai/api/v1/models", [(200, MODELS)]),
+                             ("POST", "openrouter.ai/api/v1/chat/completions", [(200, {"choices": [{"message": {"content": json.dumps(answer)}}],
+                                                                                      "usage": {"prompt_tokens": 9000, "completion_tokens": 400, "cost": 0.0111}})])])
+
+
+def test_a_paid_review_that_was_not_written_yet_is_finished_free_after_a_restart(env, monkeypatch):
+    """BL-076: the studio stopped between the paid answer and the file; the next ask paid again."""
+    fake = review_reel(env, monkeypatch)
+    finish = ai._finish_review
+
+    def stopped(*a, **k):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(ai, "_finish_review", stopped)
+    with pytest.raises(KeyboardInterrupt):
+        ai.review({"slug": "day-test"})
+    monkeypatch.setattr(ai, "_finish_review", finish)
+    r = ai.review({"slug": "day-test"})
+    assert len(fake.find("chat/completions")) == 1 and r["usd"] == 0.0111 and r["hook"]["score"] == 7
+    assert not list((ai.HOME / "reviews").glob("*.paid")), "read once, then gone"
+    assert ai.review({"slug": "day-test", "fresh": True})["cached"] is False
+    assert len(fake.find("chat/completions")) == 2, "a review a person asks for again is a new one"
+
+
+def test_two_reviews_of_one_reel_at_once_are_paid_once(env, monkeypatch):
+    import threading
+
+    fake = review_reel(env, monkeypatch)
+    asked, go = threading.Event(), threading.Event()
+
+    def slow(method, url, **kw):
+        if "chat/completions" in url:
+            asked.set()
+            go.wait(20)
+        return fake(method, url, **kw)
+    monkeypatch.setattr(ai, "_call", slow)
+    got = []
+    first = threading.Thread(target=lambda: got.append(ai.review({"slug": "day-test"})))
+    second = threading.Thread(target=lambda: got.append(ai.review({"slug": "day-test", "fresh": True})))
+    first.start()
+    assert asked.wait(20)
+    second.start()
+    second.join(0.5)
+    assert second.is_alive(), "the second waits for the first"
+    go.set()
+    first.join(20)
+    second.join(20)
+    assert [r["hook"]["score"] for r in got] == [7, 7] and len(fake.find("chat/completions")) == 1
+
+
+def test_a_review_that_does_not_get_its_turn_says_so_and_pays_nothing(env, monkeypatch):
+    fake = review_reel(env, monkeypatch)
+    monkeypatch.setattr(ai, "REVIEW_WAIT", 0)
+    with ai._one_run(f"review {ai.HOME / 'reviews' / 'day-test.json'}", 0), pytest.raises(ai.AiError, match="Try again in a minute") as err:
+        ai.review({"slug": "day-test"})
+    assert err.value.code == "busy" and not fake.find("chat/completions") and not rows()
+
+
+def test_a_review_that_waited_too_long_for_nothing_does_not_start_a_paid_one(env, monkeypatch):
+    """The server stops a review after 300 seconds, and the call alone may take 240."""
+    fake = review_reel(env, monkeypatch)
+    monkeypatch.setattr(ai, "REVIEW_LATE", -1)
+    with pytest.raises(ai.AiError, match="Nothing was paid") as err:
+        ai.review({"slug": "day-test"})
+    assert err.value.code == "busy" and not fake.find("chat/completions") and not rows()
+
+
+def test_the_steps_kept_per_shot_are_made_once_by_two_runs(env, monkeypatch):
+    """BL-076: neither run saw the other's clip, because it was not on disk yet; both paid."""
+    import threading
+
+    made, entered, go = [], threading.Event(), threading.Event()
+
+    @ai._paid_once
+    def step(item, x, project):
+        final = env / f"{item['cacheName']}.m4a"
+        if final.exists():
+            return "kept"
+        entered.set()
+        go.wait(20)
+        made.append(item["cacheName"])
+        final.write_bytes(b"s")
+        return "made"
+    got = []
+    runs = [threading.Thread(target=lambda: got.append(step({"cacheName": "foley_a1"}, {}, {}))) for _ in range(2)]
+    runs[0].start()
+    assert entered.wait(20)
+    runs[1].start()
+    runs[1].join(0.3)
+    go.set()
+    for t in runs:
+        t.join(20)
+    assert sorted(got) == ["kept", "made"] and made == ["foley_a1"]
+    for tool in (ai.tool_clip, ai.tool_foley, ai.tool_behind):
+        assert hasattr(tool, "__wrapped__"), tool
+
+
 # ---------- run ----------
 
 def test_run_makes_an_ai_copy_wires_the_outputs_and_leaves_the_original(env, monkeypatch):

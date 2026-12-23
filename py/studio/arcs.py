@@ -61,16 +61,18 @@ SHOTS_FOR_MOOD = {"calm": (-3, -1), "steady": (-1, 1), "lively": (1, 3)}
 PLAN_MIN, PLAN_MAX = 5, 12
 
 
-def _gumbel(scored: list[tuple[float, str]], rng: random.Random) -> str:
-    from studio.novelty import gumbel_pick
+def _gumbel(scored: list[tuple[float, str]], rng: random.Random) -> tuple[str, float]:
+    """(the drawn one, the chance it had)"""
+    from studio.novelty import draw_share, gumbel_pick
 
-    return scored[gumbel_pick(scored, rng, DRAW_TAU, k=len(scored))][1]
+    i = gumbel_pick(scored, rng, DRAW_TAU, k=len(scored))
+    return scored[i][1], draw_share(scored, i, DRAW_TAU, k=len(scored))
 
 
 def draw(rng: random.Random, led=None, learned: dict | None = None, mood: str | None = None, arc: str | None = None) -> dict:
-    """{"mood", "arc", "why"}: a given mood or arc is kept; the rest is drawn (see the module text).
+    """{"mood", "arc", "why", "p"}: a given mood or arc is kept; the rest is drawn (see the module text), p the chance each had.
     learned: {"mood": level, "arc": level} favoured by studio.learn.pick_level, or None."""
-    learned = learned or {}
+    learned, p = learned or {}, {}
 
     def one(kind: str, choices, given):
         if given:
@@ -78,12 +80,12 @@ def draw(rng: random.Random, led=None, learned: dict | None = None, mood: str | 
                 raise ValueError(f"unknown {kind} {given!r}: one of {', '.join(choices)}")
             return given, "chosen"
         scored = [(1.0 - (led.penalty(kind, c) if led else 0.0) + (LEARNED_BONUS if learned.get(kind) == c else 0.0), c) for c in choices]
-        pick = _gumbel(scored, rng)
+        pick, p[kind] = _gumbel(scored, rng)
         return pick, "learned" if learned.get(kind) == pick else "least seen lately"
 
     m, why_m = one("mood", tuple(MOODS), mood)
     a, why_a = one("arc", ARCS, arc)
-    return {"mood": m, "arc": a, "why": f"{m} mood ({why_m}); {ARC_WORDS[a]} ({why_a})"}
+    return {"mood": m, "arc": a, "p": p, "why": f"{m} mood ({why_m}); {ARC_WORDS[a]} ({why_a})"}
 
 
 def targets(n: int, mood: str = "steady", arc: str = "even") -> list[float]:
@@ -176,7 +178,7 @@ def plan_treatments(chosen: list[dict], mood: str, rng: random.Random, led=None,
             break
         rank = {k: r for r, k in enumerate(kinds)}
         scored = [(1.0 - 0.1 * rank[k] - (led.penalty("treat", k) if led else 0.0) + rng.random() * 0.05, f"{i}|{k}") for i, k in options]
-        i, k = _gumbel(scored, rng).split("|")
+        i, k = _gumbel(scored, rng)[0].split("|")
         done.append((int(i), k))
         used_shots.add(int(i))
     return sorted(done)

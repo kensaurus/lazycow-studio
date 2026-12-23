@@ -227,6 +227,7 @@ function everydayCard(x) {
       ${row("refresh", tr("uix.startup"), "", st?.other ? `<span class="meta">${esc(tr("ab.startupother"))}</span>` : st?.supported ? `<label class="switch"><input type="checkbox" data-startup ${st.on ? "checked" : ""}><span>${esc(tr(st.on ? "uix.on" : "uix.off"))}</span></label>` : `<span class="meta">${esc(st?.why || "…")}</span>`)}
       ${engineRow(row)}
       ${backupRow(row)}
+      ${alertsRow(row)}
       ${row("shield", tr("uix.ai"), esc(tr("uix.aiset", { n: x.ready, m: x.keyCount })), `<a class="btn" href="#/keys/keys" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("wave", tr("uix.cap"), aiView && !aiView.unavailable ? esc(tr("uix.capv", { l: usd(Math.max(0, (x.caps.total ?? 20) - (x.spent.total ?? 0))), c: usd(x.caps.total ?? 20) })) : "—", `<a class="btn" href="#/keys/caps" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("user", tr("nav.accounts"), esc(tr("uix.netsn", { n: netsInUse().length })), `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("uix.change"))}</a>`)}
@@ -380,6 +381,7 @@ function brandCard() {
     <form class="capgrid brandform" data-brandform="1">
       <label><span class="meta">${tr("br.name")}</span><input name="name" maxlength="60" value="${esc(b.name || "")}"></label>
       <label><span class="meta">${tr("br.nameen")}</span><input name="nameEn" maxlength="60" value="${esc(b.nameEn || "")}"></label>
+      <label class="wide"><span class="meta">${tr("br.about")}</span><input name="about" maxlength="160" value="${esc(b.about || "")}"></label>
       <label><span class="meta">${tr("br.handle")}</span><input name="handle" maxlength="41" placeholder="@yourname" value="${esc(b.handle || "")}"></label>
       <label><span class="meta">${tr("br.link")}</span><input name="link" type="url" placeholder="https://" value="${esc(b.link || "")}"></label>
       <label><span class="meta">${tr("br.tags")}</span><input name="tags" placeholder="#yourbrand" value="${esc((b.tags || []).join(" "))}"></label>
@@ -399,7 +401,7 @@ document.addEventListener("submit", async (e) => {
   if (!f) return;
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f));
-  const body = { name: v.name, nameEn: v.nameEn, handle: v.handle, link: v.link, tags: v.tags, banned: v.banned, noPrices: !!v.noPrices,
+  const body = { name: v.name, nameEn: v.nameEn, about: v.about, handle: v.handle, link: v.link, tags: v.tags, banned: v.banned, noPrices: !!v.noPrices,
     place: v.anywhere ? null : { lat: v.lat, lon: v.lon, radiusKm: v.radiusKm } };
   try { brandView = { ...(await post("/api/brand", body)), editable: true }; brandMsg = { ok: true, key: "br.saved" }; }  // a key, so it follows a language switch
   catch (err) { brandMsg = { ok: false, text: err.message }; }
@@ -695,22 +697,17 @@ document.addEventListener("keydown", (e) => {
    read-only strip, the same height: its account (POST /api/channels/set {id, account}), on or off for this project
    ({id, on}; off is asked here first), whether Plan posts books it by itself (POST /api/autopost {set: {plan: {networks}}},
    the list Runs by itself edits; [] = all), its one sign-in step (the cards' own handlers: data-signin, data-helpsign,
-   data-saidsigned, data-chromeconnect), its posting times as the planner reads them (server/autoplan.mjs postSlots,
-   helper.mjs planWeek), and on the sites your Chrome schedules a rehearsal (POST /api/helper/schedule {rehearse: true}:
+   data-saidsigned, data-chromeconnect), its posting times as the planner reads them (server/autoplan.mjs bookingHours),
+   and on the sites your Chrome schedules a rehearsal (POST /api/helper/schedule {rehearse: true}:
    every step but the last press; nothing is posted or logged). ---------- */
 const AMC_SCHED = ["x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest"];  // helper.mjs SCHEDULERS
 const AMC_LIMIT = { x: 365, tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9, facebook: 29, bluesky: 60, youtube: 60, instagram: 60 };  // autoplan.mjs AUTO_LIMITS
 const amc = { draft: {}, ask: null, run: {} };
-/* The hours Plan posts uses (autoplan.mjs postSlots + helper.mjs planWeek): Google Maps Fri/Sat 12:00, LINE Saturday
-   10:00 and LinkedIn Sunday 19:00 (weekly); else the usual hour (19:00 when listed, else the first) and, every 4th
-   booking (EXPLORE_EVERY), one of the other listed hours as a test. Japan time; another audience zone keeps 19:00. */
+/* The hours Plan posts uses, as the server says them (GET /api/channels hours, autoplan.mjs bookingHours): the usual hour
+   and the test hours, or the weekdays of a network that posts on set days (key: how those days are said). */
 function amcHours(n) {
-  const fixed = { gbp: ["amc.t.gbp", "12:00", [5, 6]], "line-oa": ["amc.t.line", "10:00", [6]], linkedin: ["amc.t.linkedin", "19:00", [0]] }[n];
-  if (fixed) return { key: fixed[0], usual: fixed[1], days: fixed[2], others: [] };
-  const hours = [...new Set((chanOf(n)?.postTimesJst || []).filter((h) => /^\d{2}:\d{2}$/.test(h)))];
-  if (audTz() !== "Asia/Tokyo" || !hours.length) return { usual: "19:00", others: [] };
-  const usual = hours.includes("19:00") ? "19:00" : hours[0];
-  return { usual, others: hours.filter((h) => h !== usual) };
+  const h = chanOf(n)?.hours || { usual: "19:00", others: [] };
+  return h.days ? { ...h, key: { gbp: "amc.t.gbp", "line-oa": "amc.t.line", linkedin: "amc.t.linkedin" }[n] } : h;
 }
 /* A rehearsal's time: the network's usual hour on its next allowed day, at least an hour from now. */
 function amcAt(n) {

@@ -7,6 +7,8 @@
  *           last sign-in error of each network (no new request), for the "signed out" check. A store merges those with one-off events (a version that could not be
  *           used, a project switch), keeps first/last seen, drops a checked problem once its cause is gone, and lets a
  *           person dismiss what may be dismissed.
+ * ALERTS: a post that did not go out and a sign-in that ends carry `alert` {event, network, at, reel?}: server/notify.mjs
+ *         tells the person about those away from the computer, without looking a second time.
  * LEVELS: red = broken: something will not happen (a post, a render) until it is fixed, or is about to; amber = it
  *         will become a problem (a sign-in that ends in two weeks) or happens worse than it could; info = worth
  *         knowing. A red problem about the future cannot be dismissed, only fixed (a sign-in, red or amber, neither).
@@ -212,8 +214,32 @@ export function backupProblem(backup) {
   };
 }
 
-export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, now = Date.now() } = {}) {
-  const out = [backupProblem(backup)].filter(Boolean);
+const offsetMin = (tz, now) => {
+  try {
+    const m = /GMT(?:([+-])(\d{1,2})(?::(\d{2}))?)?/.exec(new Intl.DateTimeFormat("en", { timeZone: tz, timeZoneName: "longOffset" }).format(new Date(now)));
+    return m ? (m[1] === "-" ? -1 : 1) * (Number(m[2] || 0) * 60 + Number(m[3] || 0)) : null;
+  } catch { return null; }
+};
+/** This computer's clock is not the audience's, and a network that posts through this computer's browser is on (BL-158:
+ *  on 27 Nov 2026 TikTok Studio showed a Japanese account's bookings in Singapore time). A country with the same clock is
+ *  not a problem. zone: {audience, here, networks}: networks are the ones posted through Chrome on this computer. */
+export function zoneProblem(zone, now = Date.now()) {
+  if (!zone?.audience || !zone.here || !zone.networks?.length) return null;
+  const a = offsetMin(zone.audience, now), h = offsetMin(zone.here, now);
+  if (a == null || h == null || a === h) return null;
+  const hours = Math.abs(a - h) / 60, names = zone.networks.map(netName), list = names.join(", ");
+  return {
+    id: "zone", level: "info", title: "This computer's clock is not your audience's",
+    detail: `It is on ${zone.here} time, ${hours} h ${h < a ? "behind" : "ahead of"} ${zone.audience}. The studio's own times are right, but ${list} post${names.length === 1 ? "s" : ""} through Chrome here, so the site shows its times in this computer's zone and sees a post coming from here. If a network keeps showing your posts to the wrong country, post there from a phone in your audience's country.`,
+    fix: { label: "Open Accounts", href: "#/accounts" }, dismissable: true,
+    ja: { title: "このパソコンの時計が、見る人の時間と違います",
+      detail: `このパソコンは${zone.here}で、${zone.audience}より${hours}時間${h < a ? "遅れて" : "進んで"}います。スタジオの時刻は正しいままですが、${names.join("・")}はこのパソコンのChromeから投稿するため、サイトにはこのパソコンの時刻が表示され、投稿元もここになります。別の国の人にばかり表示されるときは、見てほしい国にあるスマホから投稿してください。`,
+      fix: "アカウントを開く" },
+  };
+}
+
+export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, zone = null, now = Date.now() } = {}) {
+  const out = [backupProblem(backup), zoneProblem(zone, now)].filter(Boolean);
   // 1. Booked, but the reel is not approved: the studio posts and swaps only approved reels. Photo-post Stories are not
   //    reels and have no review: their gate is the face check at booking (py/studio/stills.py, BL-095), and they go out
   //    without an approval (24 Nov: every booked photo set showed as "booked but not approved").
@@ -247,6 +273,7 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
     const missing = p.status === "missing", look = /^https?:\/\//.test(p.url || "") ? p.url : LOOK[p.network];
     out.push({
       id: `missed:${p.id ?? `${p.slug}:${p.network}:${p.at}`}`, level: "red",
+      alert: { event: p.status === "failed" ? "post.failed" : "post.missed", reel: p.slug, network: p.network, at: p.at },
       title: missing ? `${p.slug} may not be live on ${netName(p.network)}` : `${p.slug} did not go out on ${netName(p.network)}`,
       detail: missing
         ? `It was booked for ${when(p.at)}, and the studio has not found it live since${p.note ? ` (${String(p.note).slice(0, 140)})` : ""}. Look on ${netName(p.network)}: if it is there, press "It's out" on Posting; if not, book it again.`
@@ -324,6 +351,7 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
       // two weeks ahead it is amber, a heads-up (owner, 17 Nov: "Bluesky signs out in 14 days" was red). Either way it
       // is about the future and cannot be dismissed, only fixed.
       id: `signin:${n}`, level: end <= now || end - now < DAY || (after.length && end - now <= 3 * DAY) ? "red" : "amber",
+      alert: { event: end <= now ? "signin.expired" : "signin.expiring", network: n, at: c.until },
       title: end <= now ? `${netName(n)} is signed out` : `${netName(n)} signs out in ${days} day${days === 1 ? "" : "s"}`,
       detail: `${end <= now ? "The sign-in ended" : "The sign-in ends"} ${when(c.until)}.${after.length ? ` ${after.length} booked post${after.length === 1 ? "" : "s"} after that will not go out until you sign in again.` : ""} Sign in again on Settings › Accounts: it takes a minute.${n === "bluesky" ? " Signing in with an App password instead (Bluesky › Settings › Privacy and security › App passwords) does not run out." : ""}`,
       fix: { label: `Sign in to ${netName(n)} again`, href: "#/accounts" }, dismissable: false,
@@ -409,7 +437,7 @@ export function signedOut(connections = {}, readErrors = {}, posts = [], now = D
       + (n === "facebook" ? "Instagramストーリーズも同じサインインを使うので止まります。" : "")
       + (grant && yt ? "よくある原因：Googleアプリが「テスト」モードのままだと、サインインは7日で切れます。Google Cloud › Google Auth Platform › 対象 で「アプリを公開」を押してから、もう一度「YouTubeに接続」を押すと、切れなくなります。" : "");
     out.push({
-      id: `signin:${n}`, level: "red",
+      id: `signin:${n}`, level: "red", alert: { event: "signin.expired", network: n, at: e.at },
       title: `${name} is signed out: nothing new ${yt ? "uploads" : "goes out"} and no numbers are read`,
       detail, fix: { label: yt ? "Connect YouTube again" : `Sign in to ${name} again`, href: "#/accounts" },
       ...(grant && yt ? { also: { label: "Open Google Auth Platform", href: "https://console.cloud.google.com/auth/audience" } } : {}),

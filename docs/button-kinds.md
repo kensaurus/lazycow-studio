@@ -14,7 +14,7 @@ was the same black block with a green arrow, and every other one the same grey f
 |:--|:--|
 | Console grammar (`server/ui/css/02-retro.css`): one primary, an ink block with an arrow | Still one per view. Its fill is its kind's colour, and only a button that opens something has the arrow |
 | One job per colour (same file, "Monokai accents") | Kept. The kinds use hues no state, video type or track had |
-| Anti-slop V3 (`docs/plan-antislop.md`): icons only where they carry information | The icon on an action button now says its kind. Tabs, segments and headings stay text |
+| Anti-slop V3: icons only where they carry information | The icon on an action button now says its kind. Tabs, segments and headings stay text |
 | Anti-slop V1: no sparkle or wand | Kept. AI is a speech bubble |
 
 ## The kinds

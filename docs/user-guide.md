@@ -114,6 +114,13 @@ Every photo and video the studio can use, with its tags, in three tabs: **Fresh 
 
 **Add from Google Photos** opens Google's picker: since March 2025 an app can only read the photos you pick there, so a renamed or new album is not seen until you pick its items. Search does not find album names in the picker; open the album in Google Photos to see what is in it.
 
+**A folder that syncs from the cloud** (iCloud Drive, Google Drive, Dropbox, OneDrive) works like any other folder: press **Choose a folder** and pick it. Two things to set first, in the sync app and not in the studio:
+
+1. Keep the files on this computer (**Always keep on this device**, **Available offline**, **Make available offline** or **Keep Downloaded**, by the app's name for it). A file that is only in the cloud has to download first, so reading a new folder can take very long or stop part way.
+2. Let the first sync finish before you press **Read these files now**. Later files are found by the check every 30 minutes.
+
+The studio only reads the folder. It never changes, moves or deletes your files, so nothing changes in the cloud either.
+
 ### Reels
 
 ![Reels: what to show and at which stage, then every reel; pointing at a reel scrubs through it](img/pages/reels.gif)
@@ -757,6 +764,26 @@ Then open http://127.0.0.1:4318. With `STUDIO_QUIET=1` it does not post, book, c
 ### Know what is going out
 
 The bell in the top bar shows the next post and counts down. Open it for the next five posts (by headline) and what happened; its dot counts posts that went out since you last looked. Problems are not counted here: they are in **What needs you**, and the bell's panel links to them. Allow desktop notifications there to hear about a post that goes live or fails while the studio tab is in the background.
+
+### Hear about problems away from the computer
+
+**Settings › General & AI › Everyday › Alerts** tells your phone, or another program, when something needs you. It is off
+until you give it an address.
+
+On your phone:
+
+1. Install the free **ntfy** app (Android or iPhone).
+2. In the studio press **Set up**, then **Make a name**. The name is copied, and only somebody who knows it can read your alerts.
+3. In the app add a topic with that name. In the studio press **Save**, then **Send a test**.
+
+For Zapier, Make, n8n, Slack or your own program, choose **A webhook** and paste its address. [What it receives](integrations.md#alerts).
+
+- **What you hear about**, each with its own switch: a post failed, a post was missed, a sign-in is ending, a reel waits
+  for your yes or no, and once a week what to film.
+- Each thing is told once. Several at the same time come as one message. What went on before you switched it on is not sent.
+- A message holds what happened, the reel's name, the network and the project's name. No keys, sign-ins, e-mail addresses or folders.
+- This computer must be on, and it covers the project that is open. If it was off, you hear about it when it is on again.
+- If a message cannot be delivered, posting goes on; the row says why, and the studio tries again later.
 
 ### Switch, keep, share or merge a project
 

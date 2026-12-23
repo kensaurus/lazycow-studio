@@ -1,6 +1,7 @@
 """Music and effects: placement follows the captions, choice honours the reel, the mix keeps the picture."""
 import json
 import subprocess
+from pathlib import Path
 
 from studio.config import SPEC, ffmpeg_bin, ffprobe_bin
 from studio.sound import LIB, choose_music, fit_cuts, mix, sfx_plan, synth
@@ -65,6 +66,20 @@ def test_music_choice_follows_the_reel():
     picked = choose_music({**REEL, "music": {"id": "test_tone.mp3", "volume": 0.8, "start": 2}}, 15.0)
     assert picked["volume"] == 0.8 and picked["start"] == 2.0
     assert choose_music({**REEL, "music": {"id": "missing.mp3"}}, 15.0) is None
+
+
+def test_a_reel_gets_its_own_music_when_the_library_has_none(tmp_path, monkeypatch):
+    from studio import sound
+
+    reel = {"slug": "first-reel", "shots": [{"sec": 2}, {"sec": 1.5}, {"sec": 2.5}]}
+    _music()
+    assert sound.made_music(reel, 6.0, tmp_path) is None  # there is a track to choose
+    monkeypatch.setattr(sound, "library", lambda: [])
+    one = sound.made_music(reel, 6.0, tmp_path)
+    assert one["license"] == "OWN" and abs(sound._duration(Path(one["file"])) - 6.0) < 0.1
+    assert sound.made_music(reel, 6.0, tmp_path / "again")["title"] == one["title"]
+    for quiet in ({"music": "off"}, {"music": {"id": "gone.mp3"}}, {"sound": "ambient"}):
+        assert sound.made_music({**reel, **quiet}, 6.0, tmp_path) is None
 
 
 def test_mix_copies_the_picture_and_lands_on_the_loudness_target(tmp_path):

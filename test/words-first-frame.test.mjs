@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { LOOP_FRAMES, headlineAlpha, opensShown } from "../shared/looks.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const FPS = 30;
@@ -53,7 +54,7 @@ test("Site walk is a cut on Make reels, in the API, the MCP tool and the Review 
   assert.match(read("server/ui/js/03-loop-reels.js"), /name="autoCut" value="walk"/);
   // One take (29 Nov 2026) is a cut beside it: two held shots of about 12 s.
   // auto (7 Dec 2026, py/studio/premise.py): each reel draws its cut.
-  assert.match(read("server/review.mjs"), /cut: \["long", "walk", "take", "auto"\]\.includes\(b\.cut\) \? b\.cut : "short"/);
+  assert.match(serverSource(), /cut: \["long", "walk", "take", "auto"\]\.includes\(b\.cut\) \? b\.cut : "short"/);
   assert.match(read("server/mcp.mjs"), /cut: \{ type: "string", enum: \["short", "long", "walk", "take", "auto"\]/);
   assert.match(read("docs/openapi.yaml"), /cut: \{ type: string, enum: \[short, long, walk, take, auto\]/);
   for (const key of ["make.cuttake", "make.cuttakehint"]) assert.equal(read("server/ui/js/01-i18n.js").split(`"${key}":`).length - 1, 2, `${key} in English and Japanese`);

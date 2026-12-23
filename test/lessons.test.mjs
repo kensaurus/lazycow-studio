@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { newestLesson } from "../server/lessons.mjs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const line = (o) => JSON.stringify(o);
@@ -31,7 +32,7 @@ test("the newest applied change is the last good line; explore turns and junk ar
 });
 
 test("Home shows one sentence, not a count, and the stages are renamed in English and Japanese", () => {
-  const server = read("../server/review.mjs"), strip = read("../server/ui/js/03-loop-reels.js"), pace = read("../server/ui/js/24-pace.js");
+  const server = serverSource(), strip = read("../server/ui/js/03-loop-reels.js"), pace = read("../server/ui/js/24-pace.js");
   assert.match(server, /lesson: lastLesson\(\)/);
   assert.doesNotMatch(server, /lessonsWeek/);
   assert.match(strip, /paceLessonText\(LPA\.loop\?\.lesson\)/);

@@ -8,7 +8,7 @@ OVERVIEW: The owner's private checkout is also the ranch workspace (docs/ranch-w
           A clone has no overlay. A project made in the studio is any brand and starts neutral: no home
           place (all of its footage counts), no ranch words, links or hashtags, no copy rules but its own. It reads
           <data>/brand.json, written from the studio (POST /api/brand):
-            {"name": "Cafe Kumo", "nameEn": "", "link": "https://...", "tags": ["#cafekumo"],
+            {"name": "Cafe Kumo", "nameEn": "", "about": "A small cafe above the clouds.", "link": "https://...", "tags": ["#cafekumo"],
              "place": {"lat": 35.0, "lon": 139.0, "radiusKm": 2, "awayEvents": [], "names": ["kumo"]},
              "banned": ["cheapest"], "noPrices": false}
 DEPENDENCIES: studio.config
@@ -29,6 +29,11 @@ BRAND_FILE = DATA / "brand.json"
 RANCH_NAME: str = RANCH_BRAND.get("name", "")
 RANCH_LINK: str = RANCH_BRAND.get("link", "")
 HASHTAG = re.compile(r"^#[^\s#]{1,60}$")
+ABOUT_MAX = 160  # one line on what the place is, in the person's own words (the llms.txt draft opens with it)
+
+
+def _about(text) -> str:
+    return re.sub(r"\s+", " ", str(text or "")).strip()[:ABOUT_MAX]
 
 
 def _own() -> dict:
@@ -49,10 +54,10 @@ def _profile_name() -> str:
 
 
 def brand() -> dict:
-    """{name, nameEn, link, tags, ranch}. The ranch's own for the main project; else this project's brand.json,
+    """{name, nameEn, about, link, tags, ranch}. The ranch's own for the main project; else this project's brand.json,
     falling back to the project's name. Never another brand's link or hashtags."""
     if RANCH and RANCH_BRAND:
-        return {"name": RANCH_NAME, "nameEn": RANCH_BRAND.get("nameEn", ""), "link": RANCH_LINK, "tags": list(RANCH_BRAND.get("tags") or []),
+        return {"name": RANCH_NAME, "nameEn": RANCH_BRAND.get("nameEn", ""), "about": _about(RANCH_BRAND.get("about")), "link": RANCH_LINK, "tags": list(RANCH_BRAND.get("tags") or []),
                 "handle": RANCH_BRAND.get("handle", ""), "ranch": True}
     own = _own()
     name = str(own.get("name") or _profile_name() or os.environ.get("STUDIO_WORKSPACE") or "").strip()[:60]
@@ -60,7 +65,7 @@ def brand() -> dict:
     if link and not re.match(r"^https?://", link):
         link = ""
     tags = [t for t in (own.get("tags") or []) if isinstance(t, str) and HASHTAG.match(t)][:8]
-    return {"name": name, "nameEn": str(own.get("nameEn") or "").strip()[:60], "link": link, "tags": tags,
+    return {"name": name, "nameEn": str(own.get("nameEn") or "").strip()[:60], "about": _about(own.get("about")), "link": link, "tags": tags,
             "handle": _handle(own.get("handle") or _profile_handle()), "ranch": False}
 
 
@@ -126,6 +131,8 @@ def save_brand(fields: dict) -> dict:
         out["name"] = str(fields.get("name") or "").strip()[:60]
     if "nameEn" in fields:
         out["nameEn"] = str(fields.get("nameEn") or "").strip()[:60]
+    if "about" in fields:
+        out["about"] = _about(fields.get("about"))
     if "handle" in fields:
         out["handle"] = _handle(fields.get("handle"))
     if "link" in fields:

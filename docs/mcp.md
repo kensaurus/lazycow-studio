@@ -166,7 +166,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 77 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 78 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -204,13 +204,14 @@ Tests (`npm test`):
 | `move_post` | Move a booking to another time (a Short scheduled on YouTube moves there too) | yes, and on YouTube |
 | `stop_bookings` | Stop every booking from a day on (a dry run unless `confirm`; `done` for by-hand ones) | yes, on the networks |
 | `list_accounts` | Networks on or off, account names, which ones are connected. Never passwords, tokens or keys | no |
-| `check_connections` | Before posting: each sign-in still works, carries every permission the studio uses, Chrome is linked, and the latest failed post per network, each with its fix. Read-only | no |
+| `check_connections` | Before posting: each sign-in still works, carries every permission the studio uses, Chrome is linked, how long the sign-in still lasts (where the network says), whether a post will go out, and the latest failed post per network, each with its fix. Read-only | no |
 | `publish_reel` | Post an **approved** reel now, or schedule it | yes, **posts to the internet** |
 | `schedule_reel` | Schedule an **approved** reel on TikTok or Google Maps through the browser helper ([helper.md](helper.md)) | yes, **schedules on the internet** |
 | `list_projects` / `switch_project` | See projects, open another one (the studio restarts on it). The id `sample` makes and opens the sample cafe, to try the studio without footage of your own. A switch is refused while a job runs, and always in a studio pinned with `STUDIO_PROJECT` | switch: yes |
 | `export_project` / `import_project` | Save a whole project as one file (plans, words, apps, videos; never footage, sign-ins or keys), and make a project from such a file. |
 | `merge_projects` | Copy everything in one project into another. Nothing there is replaced; it is backed up first. |
 | `move_app` | Move or copy an app, with its videos and explainers, to another project or to a new one of its own. |
+| `alerts` | Alerts to a phone or a webhook: how they are, switch them or single events on and off, send a test. The address is typed by a person in Settings, never through a tool | yes, on this computer; a test goes out |
 | `back_up` | The project's backups: the last one, where they are, whether that is another disk; `now: true` makes one, of another project too with `project` | yes with `now`, on this computer |
 | `read_log` | Finished jobs, AI spend, how reels were made, YouTube uploads (today's count against the 100-a-day upload allowance) | no |
 | `research_ideas` | Recent web pages and news on a topic, hashtags, keywords, 3-5 post angles with sources | no (reads the web, uses Firecrawl credits) |

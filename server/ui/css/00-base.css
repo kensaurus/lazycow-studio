@@ -1,9 +1,9 @@
-  /* Cascade layers (docs/plan-antislop.md C1): the first four design passes (base, 0.7 notebook, 0.8 readability,
+  /* Cascade layers (the anti-slop pass of 10 Nov 2026 C1): the first four design passes (base, 0.7 notebook, 0.8 readability,
      console grammar) sit in @layer legacy; the terminal chrome, the anti-slop pass and the ranch palette after them are
      unlayered, so they win by their place instead of by !important. A rule in a later pass needs !important only where
      it must beat an inline style or another !important. The fold was computed by simulating the cascade for every
      element in 1,581 states and checked in Chrome on 56 views: identical computed styles (480 -> 57 !important).
-     366 rules matched nothing captured; the ones without !important moved with their pass unchecked (docs/plan-antislop.md).
+     366 rules matched nothing captured; the ones without !important moved with their pass unchecked (the anti-slop pass of 10 Nov 2026).
      Add new rules unlayered at the end; put a rule into @layer legacy only to make it lose to everything after it. */
   @layer legacy;
   @font-face { font-family: "Shippori Mincho"; src: url(/fonts/ShipporiMincho-Bold.ttf); font-weight: 700; font-display: swap; }

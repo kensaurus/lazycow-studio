@@ -1116,12 +1116,12 @@ const TOOLS = [
   {
     name: "check_connections",
     title: "Check every connection",
-    description: "Before posting: checks each network in use. Does each sign-in still work (YouTube, Facebook, Instagram Stories, Bluesky)? Does it carry every permission the studio uses (YouTube scopes, Meta permissions such as instagram_manage_insights)? Is Chrome linked for TikTok, X, LinkedIn and the other networks your Chrome posts to? What was the latest post that failed in the last 14 days? Each problem comes with the exact fix and, where there is one, the page to open. Read-only: it never signs in or changes a connection.",
+    description: "Before posting: checks each network in use. Does each sign-in still work (YouTube, Facebook, Instagram Stories, Bluesky)? Does it carry every permission the studio uses (YouTube scopes, Meta permissions such as instagram_manage_insights)? Is Chrome linked for TikTok, X, LinkedIn and the other networks your Chrome posts to? Per network: signedIn, until and daysLeft (only where the network says when a sign-in ends), and willPost (true, false, or null when it cannot be known) with why. What was the latest post that failed in the last 14 days? Each problem comes with the exact fix and, where there is one, the page to open. Read-only: it never signs in or changes a connection.",
     inputSchema: noArgs,
     annotations: { title: "Check every connection", ...RO },
     async run() {
       const r = await studio("GET", "/api/connections/check");
-      const lines = (r.networks || []).flatMap((n) => [`${n.state === "ok" ? "OK" : n.state === "warn" ? "CHECK" : "PROBLEM"} ${n.name}${n.account ? ` (${n.account})` : ""}`,
+      const lines = (r.networks || []).flatMap((n) => [`${n.state === "ok" ? "OK" : n.state === "warn" ? "CHECK" : "PROBLEM"} ${n.name}${n.account ? ` (${n.account})` : ""}${n.daysLeft != null ? `, sign-in ends in ${n.daysLeft} days` : ""}${n.willPost === false ? ", a post will not go out" : ""}`,
         ...n.checks.filter((c) => c.ok !== true).map((c) => `  - ${c.say}${c.fix ? ` Fix: ${c.fix}` : ""}${c.url ? ` ${c.url}` : ""}`)]);
       const c = r.counts || {};
       return reply(`${c.ok || 0} fine, ${c.warn || 0} worth a look, ${c.bad || 0} with a problem.\n${lines.join("\n")}`, scrub(r));
@@ -1819,7 +1819,7 @@ const TOOLS = [
   {
     name: "website_snippets",
     title: "Website: embeds, VideoObject data and llms.txt",
-    description: "Ready-to-paste snippets for the project's own website. what=videos: each reel out on YouTube as an embed with its schema.org VideoObject JSON-LD (search engines read it to show a video result). what=llms: an llms.txt draft (what AI assistants read about the place) from the project's name, link, facts with their sources and videos, with what is missing. what=speed: Google Lighthouse (PageSpeed Insights, mobile) on the home and booking pages: scores, loading numbers and the fixes worth most; needs the person's free PageSpeed key. Nothing is posted.",
+    description: "Ready-to-paste snippets for the project's own website. what=videos: each reel out on YouTube as an embed with its schema.org VideoObject JSON-LD (search engines read it to show a video result). what=llms: an llms.txt draft (what AI assistants read about the place) from the project's name, its one line about itself, link, facts with their sources and videos, with what is missing. what=speed: Google Lighthouse (PageSpeed Insights, mobile) on the home and booking pages: scores, loading numbers and the fixes worth most; needs the person's free PageSpeed key. Nothing is posted.",
     inputSchema: { type: "object", properties: { what: { type: "string", enum: ["videos", "llms", "speed"] } }, required: ["what"], additionalProperties: false },
     annotations: { title: "Website snippets", ...RO },
     async run(a) {
@@ -1895,6 +1895,27 @@ const TOOLS = [
       const v = await studio("GET", "/api/backup"), n = v.backups?.length || 0;
       return reply([v.last ? (v.last.ok ? `Last backup: ${v.last.at}.` : `The last backup failed at ${v.last.at}: ${v.last.error}`) : "No backup has been made yet.",
         `${n} kept in ${v.folder}${v.sameDisk ? ", on the same disk as the originals: another disk would survive a dead one" : ""}. Daily backup: ${v.settings?.on === false ? "off" : "on"}.`].join("\n"), v);
+    },
+  },
+  {
+    name: "alerts",
+    title: "Alerts to a phone or a webhook",
+    description: "How the studio tells a person, away from the computer, that something needs them: a post failed or was missed, a sign-in ends, a reel waits for review, the weekly list of what to film. Without arguments: whether it is on, where it goes (only the host), which events, and how the last one went. Turn it or single events on and off, or send a test. The address (an ntfy topic or a webhook) is a secret that a person types in Settings, General & AI, Alerts: never ask for it here.",
+    inputSchema: { type: "object", properties: {
+      on: { type: "boolean", description: "All alerts on or off." },
+      events: { type: "object", description: "Single events on or off; one left out stays as it is.", properties: { "post.failed": B, "post.missed": B, signin: B, "reel.ready": B, "film.next": B }, additionalProperties: false },
+      filmDay: { type: "integer", minimum: 0, maximum: 6, description: "The weekday of the filming list: 0 Sunday to 6 Saturday." },
+      test: { type: "boolean", description: "Send one test message now, after any change given with it." } }, additionalProperties: false },
+    annotations: { title: "Alerts", ...LOCAL_WRITE, openWorldHint: true },
+    async run(a) {
+      const { test, ...change } = a;
+      let v = Object.keys(change).length ? await studio("POST", "/api/alerts", change) : await studio("GET", "/api/alerts"), sent = "";
+      if (test === true) {
+        const r = await studio("POST", "/api/alerts/test", {}, { timeoutMs: 60_000 });
+        v = r.settings; sent = r.ok ? "The test was sent. " : `The test did not go: ${r.error} `;
+      }
+      const events = Object.entries(v.events || {}).filter(([, on]) => on).map(([e]) => e);
+      return reply(`${sent}Alerts are ${v.on ? `on, to ${v.address.host} (${v.kind})` : "off"}${v.address?.set ? "" : ". A person adds the address in Settings, General & AI, Alerts"}. Events: ${events.join(", ") || "none"}.${v.last && !v.last.ok ? ` The last one did not go: ${v.last.error}` : ""}`, v);
     },
   },
   {
@@ -2001,6 +2022,7 @@ const ASKED_AS = {
   gbp_applied: "google api access application | googleの申請 api申請",
   app_video_extras: "own voice recording narrate line earlier old video delete remove version | 自分の声 録音 前の動画 削除",
   back_up: "save export restore copy safe | バックアップ 保存 控え",
+  alerts: "notify notification notifications push phone ntfy webhook slack zapier n8n tell me when fails | 通知 お知らせ スマホ プッシュ 知らせて",
   short_link_clicks: "url shortener counts | 短縮url リンクのクリック クリック数",
   mentions: "people talk about us brand bluesky youtube | 話題 誰かが 言及 評判",
 };

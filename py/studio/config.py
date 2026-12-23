@@ -146,9 +146,39 @@ def trusted_roots() -> list[Path]:
     return listed + [DATA / "imports"] + [Path(r["path"]) for r in _registry() if r.get("mode") == "trusted"]
 
 
+def held_imports() -> list[Path]:
+    """Google Photos imports that are not (yet) vouched for: nobody said they were taken at the home place, or somebody
+    said they were not (studio.gphotos.say_place). Google removes the location, so the person is the only one who knows."""
+    base = DATA / "imports" / "google-photos"
+    return [base / k for k, v in import_answers(base, DATA / "imports" / "google-photos-place.json").items() if v.get("answer") != "here"]
+
+
+def import_answers(base: Path, file: Path) -> dict[str, dict]:
+    """{import folder: {answer: ask | here | away, at, session}}. A file that is there but cannot be read trusts nothing:
+    every import counts as not answered, and the person is asked again."""
+    try:
+        raw = json.loads(file.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            return {str(k): v for k, v in raw.items() if isinstance(v, dict)}
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        pass
+    return {d.name: {"answer": "ask"} for d in base.iterdir() if d.is_dir()} if base.is_dir() else {}
+
+
+def held(path: Path | str) -> bool:
+    low = str(path).lower()
+    return any(low.startswith(str(root).lower() + os.sep) for root in held_imports())
+
+
 def trusted_folder(path: Path) -> bool:
     low = str(path).lower()
-    return any(low.startswith(str(root).lower().rstrip("\\/") + os.sep) for root in trusted_roots())
+
+    def under(roots: list[Path]) -> bool:
+        return any(low.startswith(str(root).lower().rstrip("\\/") + os.sep) for root in roots)
+
+    return under(trusted_roots()) and not held(path)
 
 
 # ffmpeg: the same rule as server/health.mjs resolveTool (the server, the System page and `npx lazycow doctor`).

@@ -9,7 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assemblePage } from "../server/ui.mjs";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const html = assemblePage(fileURLToPath(new URL("..", import.meta.url))).replace(/\r\n/g, "\n");
 const fn = (name) => { const a = html.indexOf(`function ${name}(`); assert.ok(a > 0, `no ${name}`); return html.slice(a, html.indexOf("\n}\n", a)); };
@@ -155,7 +155,7 @@ test("a Needs-you See Posting link opens the checks fold and scrolls to it (2 De
 test("a version being switched shows its progress, not the buttons again, after the page reloads (2 Dec: a second press got 409)", () => {
   assert.match(html, /v\.switching\?\.\[x\.slug\] \? `<p class="meta" role="status">/);
   assert.match(html, /Object\.keys\(verView\.switching \|\| \{\}\)\.length\) verTimer = setTimeout/, "the page keeps checking until it is live");
-  const server = readFileSync(fileURLToPath(new URL("../server/review.mjs", import.meta.url)), "utf8");
+  const server = serverSource();
   assert.match(server, /key\.startsWith\("ver-"\) && j\.status === "running"\) switching\[key\.slice\(4\)\]/);
 });
 
@@ -201,7 +201,7 @@ test("16 Dec: photo posts can be stopped, the footage count says what it counts,
   assert.match(count, /foot\.q \|\| foot\.f !== "all"/, "only the whole library is compared with the map");
   assert.match(count, /f\.counthere/);
   assert.match(apply, /if \(v\.undecided\) setTimeout\(uiLoad, 3000\)/, "BL-151: asked again once the studio has started");
-  assert.match(readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8"), /level: level \|\| "simple"/, "BL-151: simple meanwhile, never full and back");
+  assert.match(serverSource(), /level: level \|\| "simple"/, "BL-151: simple meanwhile, never full and back");
   assert.match(html, /for \(const m of res\.made\) autoThemes\?\.delete\(m\.theme\)/, "BL-152: queued themes are unticked");
   assert.match(fn("tryRow"), /\^exploring/, "BL-264: a choice with no proof says it is a test, beside ones that worked");
 });
@@ -234,4 +234,19 @@ test("an opened Reject form comes onto the screen: the card scrolls on a phone, 
 test("Comments sends a Google account with several listings to the listing picker, not to another sign-in", () => {
   const line = html.split("\n").find((l) => l.includes('st.need === "pick"')) || "";
   assert.match(line, /href="#\/results\/where" data-rcseg="gbp"/);
+});
+
+test("an AI review's fixes are read as sentences and shown beside its mismatches, in the editor and under an app video (BL-076)", () => {
+  const line = html.match(/const aiFixes = [^\n]+/)[0], advice = html.match(/const pvAdvice = [^\n]+/)[0];
+  const tr = (k, p) => (k === "c_is.aimm" ? `AI review: "${p.l}" is over a picture of ${p.s}` : k);
+  const pvAdvice = new Function("tr", `${line}\n${advice}\nreturn pvAdvice;`)(tr);
+  const review = { mismatches: [{ line: "Stars", shows: "a daytime tent" }], fixes: [{ action: "swap", detail: "swap shot 2 for a night clip" }, "shorter", { action: "" }] };
+  assert.deepEqual(pvAdvice(review), ['"Stars" is over a picture of a daytime tent', "swap shot 2 for a night clip", "shorter"]);
+  assert.deepEqual(pvAdvice({}), []);
+
+  const out = new Function("tr", "ai", `${line}
+    const edit = { slug: "x", shots: [{ sec: 2, file: "a" }, { sec: 3, file: "b" }], beats: [] }, reel = {}, overview = { reels: [] }, cIss = { ai };
+    const cAiLoad = () => {}, starts = () => [0, 2], total = () => 5, rules = () => [], lookChecks = () => [], planIssues = () => [], shotAt = () => 0;
+    ${fn("edIssues")}\n}\nreturn edIssues();`)((k, p) => (k === "c_is.aifix" ? p.f : k), review);
+  assert.deepEqual(out.filter((x) => x.text !== "c_is.aimm").map((x) => [x.text, x.t, x.shot]), [["shorter", [0, 5], undefined], ["swap shot 2 for a night clip", [2, 5], 1]], "on the shot it names, else over the whole reel");
 });

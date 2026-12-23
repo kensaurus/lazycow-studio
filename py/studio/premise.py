@@ -140,11 +140,11 @@ def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: 
     """One premise. asked: {part: "auto" | a value | None}; "auto" is drawn against what was seen around now (led:
     anything with penalty(part, value), such as recent() or studio.novelty.Ledger), a value is kept, None keeps the
     plain part. Parts are drawn in ORDER, each among the values the earlier ones allow. Returns {format, cut, sound,
-    text, drawn}."""
-    from studio.novelty import gumbel_pick
+    text, drawn, odds}: odds {part: {v, p}}, what was drawn and the chance it had."""
+    from studio.novelty import draw_share, gumbel_pick
 
     asked = asked or {}
-    out, why, leaned = {}, [], False
+    out, why, leaned, odds = {}, [], False, {}
     for part in ORDER:
         want = asked.get(part)
         if want in PARTS[part] or (part == "cut" and want == "long"):  # the long explainer is asked for, never drawn
@@ -167,10 +167,12 @@ def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: 
             if led is not None:
                 score -= led.penalty(part, o)
             scored.append((score, o))
-        out[part] = scored[gumbel_pick(scored, rng, DRAW_TAU, k=len(scored))][1] if len(scored) > 1 else scored[0][1]
+        i = gumbel_pick(scored, rng, DRAW_TAU, k=len(scored)) if len(scored) > 1 else 0
+        out[part] = scored[i][1]
+        odds[part] = {"v": out[part], "p": draw_share(scored, i, DRAW_TAU, k=len(scored))}
         why.append(part)
     agreed = fits(out, theme_recipe)
-    return {**agreed, "drawn": why, **({"leaned": "cut"} if leaned else {})}
+    return {**agreed, "drawn": why, "odds": odds, **({"leaned": "cut"} if leaned else {})}
 
 
 def _lean() -> dict:
@@ -277,14 +279,16 @@ def fallback(p: dict, bad: list[str]) -> dict:
 def next_format(p: dict, failed: set[str], rng: random.Random, led=None) -> dict:
     """The premise with another format drawn in place of one the footage could not carry. On 7 Dec a field report that
     failed went straight to no format, seven times in a batch of 12. "none" is kept for when every other one failed."""
-    from studio.novelty import gumbel_pick
+    from studio.novelty import draw_share, gumbel_pick
 
     named = None if "text" in p.get("drawn", ()) else p.get("text")
     left = [f for f in keeps_text(allowed("format", p), named) if f != "none" and f not in failed]
     if not left:
         return fits({**p, "format": "none"})
     scored = [(math.log(PRIOR["format"][f]) - (led.penalty("format", f) if led is not None else 0.0), f) for f in left]
-    return fits({**p, "format": scored[gumbel_pick(scored, rng, DRAW_TAU, k=len(scored))][1] if len(scored) > 1 else left[0]})
+    i = gumbel_pick(scored, rng, DRAW_TAU, k=len(scored)) if len(scored) > 1 else 0
+    odds = {**(p.get("odds") or {}), "format": {"v": left[i], "p": draw_share(scored, i, DRAW_TAU, k=len(scored))}}
+    return fits({**p, "format": left[i], "odds": odds})
 
 
 def words(p: dict, ja: bool = False) -> str:

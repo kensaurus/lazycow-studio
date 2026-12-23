@@ -20,6 +20,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from studio.picks import drew, settle
+
 
 def _asset(asset_id: int) -> dict:
     from studio.db import connect
@@ -377,7 +379,8 @@ def _theme_fit(keys: list[str] | None, faces: bool) -> dict:
     want = sorted(k for k in (keys if keys is not None else list(THEMES)) if k in THEMES)
     sig = json.dumps([want, faces, _library_counts(), _reels_stamp(), {k: THEMES[k].get("slots") for k in want}], default=str)
     if _FIT.get("sig") != sig or time.time() - _FIT.get("at", 0) > 120:
-        _FIT.update(sig=sig, at=time.time(), data=theme_fit(want, faces))
+        data = theme_fit(want, faces)  # kept from when it is worked out: a slow one was too old to use again when it was done
+        _FIT.update(sig=sig, at=time.time(), data=data)
     return {"fit": _FIT["data"], "need": MIN_SHOTS}
 
 
@@ -460,7 +463,9 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
     enough posts are measured; until then, and on its explore turns, the random choice above stands."""
     from studio.staging import LOOKS
 
-    project["style"] = rng.choice([s for s in TEXT_STYLES if s != theme_style])
+    layouts = [s for s in TEXT_STYLES if s != theme_style]
+    project["style"] = rng.choice(layouts)
+    drew(project, "style", project["style"], 1 / len(layouts))
     project["sfx"] = rng.random() < 0.75
     # mirror folds people in two: chosen by hand, for landscapes. print (the photo dump) sets each shot as a print on a
     # background, a border, and Instagram shows reels "with borders" less often (Help Center, read 7 Dec 2026): by hand only.
@@ -472,12 +477,18 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
     led = novelty.ledger()
     # capped at 1.0, so even the most worn look keeps about e^-2.9 = 1/18 of a fresh one's chance: every look stays reachable
     options = [(-min(1.0, led.penalty("look", lv or "plain")), lv) for lv in [None, *looks]]
-    project["look"] = theme_look if theme_look and rng.random() < 0.5 else options[novelty.gumbel_pick(options, rng, 0.35, k=len(options))][1]
+    own = bool(theme_look) and rng.random() < 0.5
+    project["look"] = theme_look if own else options[novelty.gumbel_pick(options, rng, 0.35, k=len(options))][1]
+    chance = {lv: novelty.draw_share(options, i, 0.35, k=len(options)) * (0.5 if theme_look else 1.0) for i, (_, lv) in enumerate(options)}
+    drew(project, "look", project["look"], chance.get(project["look"], 0.0) + (0.5 if theme_look and project["look"] == theme_look else 0.0))
     # Type pairing, colours, word motion and grade (shared/type-kits.json): drawn per reel, avoiding the last few reels'
     # (owner, 2026-11-12: "make the reels more creative and randomized for styles"); the editor can change each.
     from studio.typekits import pick, recent
 
-    project.update(pick(rng, recent()))
+    kit_p: dict = {}
+    project.update(pick(rng, recent(), kit_p))
+    for k, p in kit_p.items():
+        drew(project, k, project[k], p)
     if night:
         project["grade"] = "house"  # the house look keeps a night's dark; a tint would lift it
     if learned:
@@ -486,6 +497,8 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
         # Steered by YouTube's own numbers: the only network with enough views per post to learn from (29 Nov review:
         # the pooled model's effects came from one Facebook post).
         d = steer_draw(theme_style, rng, night=night, looks=looks, network="youtube")
+        if d["mode"] in ("learned", "explore"):  # not this draw's choice any more: how it was chosen is in made.steer
+            project["odds"].pop("style" if d["mode"] == "learned" and d.get("changes") == "style" and d["style"] else "look", None)
         if d["mode"] == "learned":  # one change: the layout or the look (learn.steer_draw "changes"); the other stays as drawn
             if d.get("changes") == "style" and d["style"]:
                 project["style"] = d["style"]
@@ -644,7 +657,9 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
                                      **({"fellBack": fell} if fell else {}), **({"tried": tried} if tried else {}),
                                      # 14 Dec 2026: the cut leaned to long takes because the channel's other uploads beat the studio's
                                      **({"leaned": p["leaned"]} if p.get("leaned") else {})}
-            return project
+            for k, d in p.get("odds", {}).items():
+                drew(project, k, d["v"], d["p"])
+            return settle(project)  # a preset, a genre or a long cut decided some of them after the draw
 
         # BL-186 sameness gate (novelty.same_as_recent): a reel too like the reels booked around now is drawn again
         # with a new seed, up to SAME_TRIES times; the least alike draw is kept and its numbers go on made.sameness.

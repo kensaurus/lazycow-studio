@@ -1,0 +1,138 @@
+/**
+ * FILE: server/routes/editor.mjs
+ * PURPOSE: Making and changing a reel: assemble, save and read its project, the storyboard and a shot's swap, render, another cut,
+ *          the cover, Make reels, sound only, a clip never to use again, and music.
+ * OVERVIEW: editorRoutes(use) takes what the routes need from server/review.mjs and returns handle(req, res, url): true when it
+ *           answered the request, false when the path is not one of these.
+ * USAGE: an entry in ROUTES, server/review.mjs (after the host, origin and token rules: never call it before them)
+ */
+import { SLUG_RX } from "../trust.mjs";
+
+/** @param {Record<string, any>} use */
+export function editorRoutes(use) {
+  const { PREMISE_PARTS, ask, askWorker, jobs, diskGuard, startRender, broadcast, jobView, send, body } = use;
+  async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
+    if (req.method === "POST" && url.pathname === "/api/assemble") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits, dashes" });
+      diskGuard();
+      const project = await ask({ cmd: "assemble", theme: b.theme, slug: b.slug, faces: !!b.faces, since: b.since || null });
+      if (b.render === false) return send(res, 200, { project, job: null });  // the plan only: POST /api/render makes it
+      const job = startRender(b.slug);
+      return send(res, 200, { project, job: { slug: job.slug, status: job.status } });
+    }
+    if (req.method === "POST" && url.pathname === "/api/project") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.project?.slug || "")) return send(res, 400, { error: "bad slug" });
+      if (b.render) diskGuard();
+      const saved = await ask({ cmd: "save_project", project: b.project });
+      if (saved.problems.length) return send(res, 200, { ...saved, rendering: false });
+      if (b.render) startRender(b.project.slug);
+      return send(res, 200, { ...saved, rendering: !!b.render });
+    }
+    /* A reel's words beside its pictures (py/studio/storyboard.py): each shot with the lines read over it, other clips
+       for one shot, and the swap, which renders again unless render is false. Approved, booked and posted reels stay. */
+    if (req.method === "GET" && (url.pathname === "/api/storyboard" || url.pathname === "/api/storyboard/others")) {
+      const slug = url.searchParams.get("slug") || "";
+      if (!SLUG_RX.test(slug)) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if (url.pathname === "/api/storyboard") return send(res, 200, await ask({ cmd: "storyboard", action: "board", slug }));
+      return send(res, 200, await ask({ cmd: "storyboard", action: "others", slug, shot: Number(url.searchParams.get("shot")), words: String(url.searchParams.get("words") || "").slice(0, 200), limit: Number(url.searchParams.get("limit")) || 3 }));
+    }
+    if (req.method === "POST" && url.pathname === "/api/storyboard/swap") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if (!Number.isInteger(b.id)) return send(res, 400, { error: "id: the clip's number, from /api/storyboard/others", code: "bad_input" });
+      const busy = jobs.get(b.slug);
+      if (busy && busy.status === "running") return send(res, 409, { error: `${b.slug} is being made right now. Swap the picture when it is done.`, code: "busy" });
+      if (b.render !== false) diskGuard();
+      const done = await ask({ cmd: "storyboard", action: "swap", slug: b.slug, shot: b.shot, id: b.id, words: String(b.words || "").slice(0, 200) });
+      return send(res, 200, { ...done, job: b.render === false ? null : jobView(startRender(b.slug, "build", { fresh: true, unlessApproved: true })) });
+    }
+    /* Render a reel's plan as it is: for one made with render: false, looked at first. */
+    if (req.method === "POST" && url.pathname === "/api/render") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if ((await ask({ cmd: "storyboard", action: "locked", slug: b.slug })).locked) return send(res, 409, { error: `${b.slug} is approved, booked or already out, so it is not made again.`, code: "locked" });
+      return send(res, 200, jobView(startRender(b.slug, "build", { unlessApproved: true })));
+    }
+    if (req.method === "GET" && url.pathname === "/api/project") {
+      if (!SLUG_RX.test(url.searchParams.get("slug") || "")) return send(res, 400, { error: "bad slug" });  // never a path ("../x")
+      return send(res, 200, await ask({ cmd: "project", slug: url.searchParams.get("slug") }));
+    }
+    if (req.method === "POST" && url.pathname === "/api/alternate") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "bad slug" });
+      diskGuard();
+      const made = await ask({ cmd: "alternate", slug: b.slug });
+      startRender(made.slug);
+      return send(res, 200, made);
+    }
+    if (req.method === "POST" && url.pathname === "/api/cover") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "") || !Number.isFinite(b.t)) return send(res, 400, { error: "slug and time" });
+      return send(res, 200, await ask({ cmd: "cover", slug: b.slug, t: b.t }));
+    }
+    if (req.method === "POST" && url.pathname === "/api/autopilot") {
+      const b = await body(req);
+      diskGuard();
+      // One theme per helper call, each render queued as soon as its reel exists: a big batch never waits past the
+      // helper's 10-minute limit, and a reel that was made is never left without its render.
+      const made = [];
+      let themesIn = (Array.isArray(b.themes) ? b.themes : []).filter((x) => typeof x === "string").slice(0, 40);
+      // No themes named: every theme (the MCP tool and docs/openapi.yaml say so). Before 13 Nov an empty list made nothing.
+      const themesHere = Object.keys((await ask({ cmd: "themes" })) || {});
+      const unknown = themesIn.filter((t) => !themesHere.includes(t));  // said in "failed": a mistyped key answered made [] and failed []
+      if (!themesIn.length) themesIn = themesHere.slice(0, 40);
+      // Results' "Make a reel like this" (Track B → Track A): the look, layout and recipe it names; Python keeps only known ones.
+      const preset = b.preset && typeof b.preset === "object" && !Array.isArray(b.preset)
+        ? Object.fromEntries(["look", "style", "recipe", "mode"].filter((k) => typeof b.preset[k] === "string" && /^[a-z0-9 -]{1,40}$/.test(b.preset[k])).map((k) => [k, b.preset[k]])) : null;
+      // 7 Dec 2026 (studio.arcs): the mood and story shape of every short reel, and whether shots may be treated
+      // (reverse, slow, fast, punch-in); left out, each reel draws its own.
+      const shape = {};
+      for (const [k, known] of [["mood", ["calm", "steady", "lively"]], ["arc", ["build", "settle", "pulse", "even"]]]) {
+        if (b[k] === undefined || b[k] === null || b[k] === "" || b[k] === "any") continue;
+        if (!known.includes(b[k])) return send(res, 400, { error: `${k} must be one of ${known.join(", ")}` });
+        shape[k] = b[k];
+      }
+      if (b.treatments === false) shape.treatments = false;
+      // 7 Dec 2026 (studio.premise): what kind of reel each one is. "auto" draws it against what was seen around now;
+      // a value asks for it; left out keeps the plain part (no format, music, captions).
+      for (const [k, known] of Object.entries(PREMISE_PARTS)) {
+        if (b[k] === undefined || b[k] === null || b[k] === "") continue;
+        if (b[k] !== "auto" && !known.includes(b[k])) return send(res, 400, { error: `${k} must be auto or one of ${known.join(", ")}` });
+        shape[k] = b[k];
+      }
+      const mk = { slug: `make-${Date.now().toString(36)}`, kind: "make", status: "running", queued: Date.now(), started: Date.now(), lines: [], stage: 0, stages: 1, done: 0, of: themesIn.length, label: "picking footage" };
+      jobs.set(mk.slug, mk); broadcast("job", mk, true);
+      for (const t of themesIn) {
+        mk.label = `picking footage for ${t}`; broadcast("job", mk, true);
+        if (unknown.includes(t)) { mk.lines.push(`${t}: no such theme. ${themesHere.length ? `Themes here: ${themesHere.slice(0, 20).join(", ")}` : "This project has none yet"}`); mk.done++; continue; }
+        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take", "auto"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); if (b.render !== false) startRender(m.slug); } }
+        catch (e) { console.error(`[autopilot] ${t}: ${e.message || e}`); mk.lines.push(`${t}: ${String(e.message || e).split(/\r?\n/)[0]}`); }
+        mk.done++; broadcast("job", mk, true);
+      }
+      Object.assign(mk, { status: made.length || !themesIn.length ? "done" : "error", ended: Date.now(), label: `${made.length} new reel${made.length === 1 ? "" : "s"} ${b.render === false ? "planned" : "queued"}`, result: { made } });
+      broadcast("job", mk, true);
+      return send(res, 200, { made, failed: mk.lines });  // failed: "theme: why" for each theme that made nothing
+    }
+    if (req.method === "POST" && url.pathname === "/api/remix") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "bad slug" });
+      return send(res, 200, jobView(startRender(b.slug, "remix")));
+    }
+    if (req.method === "POST" && url.pathname === "/api/veto") {
+      const b = await body(req);
+      return send(res, 200, await ask({ cmd: "veto", id: Number(b.id), on: b.on !== false, note: String(b.note || "").slice(0, 200) }));
+    }
+    if (req.method === "GET" && url.pathname === "/api/audio") {
+      return send(res, 200, await ask({ cmd: "audio_list" }));
+    }
+    if (req.method === "POST" && url.pathname === "/api/audio/fetch") {
+      const b = await body(req);
+      if (!["music", "sfx"].includes(b.kind)) return send(res, 400, { error: "kind: music or sfx" });
+      return send(res, 200, await ask({ cmd: "audio_fetch", kind: b.kind, query: String(b.query || "").slice(0, 120), n: 4 }));
+    }
+    return false;
+  }
+  return async (/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) => (await answer(req, res, url)) !== false;
+}

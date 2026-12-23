@@ -337,8 +337,10 @@ async function boot() {
   channelsSpec = await api("/api/channels").catch(() => ({ channels: [] }));
   api("/api/playbooks").then((v) => { playbooks = v?.playbooks || []; if (atHome() && (page === "accounts" || page === "posting")) renderHome(true); }).catch(() => {});
   loadWorkspaces();
-  themes = await api("/api/themes").catch(() => null);
+  // Asked together (BL-192): Posting waited 9.9 s for the themes before its own two reads were even sent.
+  const themesIn = api("/api/themes").catch(() => null).then((v) => { themes = v; });
   await Promise.all([loadOverview(), loadPosting()]).catch((err) => toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000));
+  await themesIn;
   route();
   searchLibrary();
   loadAudio();
@@ -615,7 +617,7 @@ const mayPost = (r) => !r.house && !["rejected", "draft"].includes(r.status) && 
 function paintReelCount() {
   const waiting = postsLogIn ? needsReview().length : 0;
   $("#homeCount").textContent = waiting || "";  // only what waits for you: "438" on the tab was the size of the library
-  $("#homeCount").title = waiting ? `${waiting} to review` : "";
+  $("#homeCount").title = waiting ? tr("et.qn", { n: waiting }) : "";
   $("#homeCount").className = "chip " + (waiting ? "warn" : "");
   $("#homeCount").hidden = !waiting;
 }
@@ -729,7 +731,7 @@ let pendingAdd = null; /* a clip chosen on the Footage page with "Add to a reel"
 let pendingSelect = null; /* a card's "N to check": open on the first clip to look at */
 function renderQueue() {
   const q = needsReview(), i = q.findIndex((r) => r.slug === reel?.slug);
-  $("#qPos").innerHTML = q.length ? `${ico("list", "sm")} ${i >= 0 ? `${i + 1} of ${q.length}` : `${q.length}`} to review` : `${ico("check", "sm")} none waiting`;
+  $("#qPos").innerHTML = q.length ? `${ico("list", "sm")} ${i >= 0 ? tr("et.qof", { i: i + 1, n: q.length }) : tr("et.qn", { n: q.length })}` : `${ico("check", "sm")} ${tr("et.qnone")}`;
   $("#qPrev").disabled = !q.length; $("#qNext").disabled = !q.length;
 }
 function stepQueue(dir) {
@@ -849,6 +851,8 @@ function live() {
         foot.items = []; foot.loadedKey = null; foot.mapLib = null; foot.look = null; loadFootage(); loadOverview(); loadSources();
       }
       if (j.status === "error") toast(`${ico("alert", "sm")} ${esc((j.lines || []).slice(-1)[0] || "failed")}`, 8000);
+      // A finished (or stopped) Google Photos import may have a question (44-import-place.js).
+      if (j.slug === "gphotos" && ["done", "error"].includes(j.status)) api("/api/gphotos").then((g) => { foot.g = g; if (atHome() && page === "footage") renderHome(true); }).catch(() => {});
       // Home shows the reading too (BL-144: its "Read these N files now" on a first start).
       if (atHome() && (page === "footage" || page === "home")) renderHome(true);
       return;
@@ -905,30 +909,30 @@ setInterval(() => { if (!overview.reels.some(busyJob)) return; loadOverview().ca
 /* ---------- text layouts (shared/story-layout.mjs) ---------- */
 const THEME_ICON = { office: "phone", carstay: "pin", autumn: "leaf", fire: "flame", field: "layers", warm: "snow", loud: "volume", lookup: "moon", focus: "clock", connect: "user", aerial: "drone", reasons: "layers", day: "sun", seasons: "calendar", pov: "eye", nightfire: "flame", altitude: "drone" };
 const STYLE_LABEL = {
-  column: ["type", "Column", "Vertical headline top-right, captions low"],
-  centre: ["fit", "Centre", "Headline centred in the upper third, captions centred low"],
-  lower: ["list", "Lower third", "Headline low, captions high"],
-  split: ["layers", "Split", "Vertical headline top-left, captions low"],
+  column: ["type", "et.s.column", "et.s.column.d"],
+  centre: ["fit", "et.s.centre", "et.s.centre.d"],
+  lower: ["list", "et.s.lower", "et.s.lower.d"],
+  split: ["layers", "et.s.split", "et.s.split.d"],
 };
 document.addEventListener("click", (e) => {
   if (e.target.closest("#colorMatch") && edit) {
     const on = edit.keep?.colorMatch !== false;
-    commit(() => { edit.keep = { ...(edit.keep || {}), colorMatch: !on }; }, on ? "Shots keep their own colour. Save & render to apply." : "Shots are matched in colour. Save & render to apply.");
+    commit(() => { edit.keep = { ...(edit.keep || {}), colorMatch: !on }; }, tr(on ? "et.colorown" : "et.colormatch"));
     return;
   }
   const stab = e.target.closest("[data-stab]");
   if (stab && edit) {
-    commit(() => { edit.keep = { ...(edit.keep || {}), stabilize: stab.dataset.stab }; }, `Steady handheld: ${stab.dataset.stab}. Save & render to apply.`);
+    commit(() => { edit.keep = { ...(edit.keep || {}), stabilize: stab.dataset.stab }; }, tr("et.steady", { v: stab.dataset.stab }));
     return;
   }
   if (e.target.closest("#spokenWords") && edit) {
     const on = edit.keep?.spokenWords !== false;
-    commit(() => { edit.keep = { ...(edit.keep || {}), spokenWords: !on }; }, on ? "Words stay still while the voice reads. Save & render to apply." : "Words light up as the voice reads them. Save & render to apply.");
+    commit(() => { edit.keep = { ...(edit.keep || {}), spokenWords: !on }; }, tr(on ? "et.wstill" : "et.wlight"));
     return;
   }
-  if (e.target.closest("#blurFaces") && edit) { commit(() => { edit.blurFaces = !edit.blurFaces; }, edit.blurFaces ? "Faces show. Save & render to redraw." : "Faces will be blurred. Save & render to apply."); return; }
+  if (e.target.closest("#blurFaces") && edit) { commit(() => { edit.blurFaces = !edit.blurFaces; }, tr(edit.blurFaces ? "et.fshow" : "et.fblur")); return; }
   const b = e.target.closest("[data-style]"); if (!b || !edit) return;
-  commit(() => { edit.style = b.dataset.style; }, `Text layout: ${STYLE_LABEL[b.dataset.style][1]}. Save & render to apply.`);
+  commit(() => { edit.style = b.dataset.style; }, tr("et.layoutset", { s: tr(STYLE_LABEL[b.dataset.style][1]) }));
 });
 
 /* ---------- sound: the same plan the build uses (py/studio/sound.py) ---------- */
@@ -947,7 +951,7 @@ function sfxPlan() {
 function musicInfo() {
   if (edit.music === "off" || edit.music === null) return null;
   if (edit.music && typeof edit.music === "object") return audioLib.find((a) => a.id === edit.music.id) || { title: edit.music.id, license: "?" };
-  return reel.audio?.music || { title: "auto pick at render", creator: "", license: "CC0" };
+  return reel.audio?.music || { title: tr("et.autopick"), creator: "", license: "CC0" };
 }
 async function loadAudio() { try { audioLib = await api("/api/audio"); } catch { audioLib = []; } if (ltab === "audio" && !atHome()) renderLeft(); }
 let audition = null;
@@ -965,30 +969,30 @@ function renderAudioTab() {
   const row = (a) => {
     const on = a.id === cur || (cur === "auto" && a.id === playing_);
     return `<div class="track-row ${on ? "on" : ""}">
-      <button class="icon" data-listen="${esc(a.file)}" title="Listen">${ico("play", "sm")}</button>
+      <button class="icon" data-listen="${esc(a.file)}" title="${esc(tr("et.listen"))}" aria-label="${esc(tr("et.listen"))}">${ico("play", "sm")}</button>
       <div style="min-width:0"><div class="t">${esc(a.title)}</div>
-        <div class="meta">${esc(a.creator || "")} · ${(a.duration || 0).toFixed(0)} s · <span class="chip ${a.license === "CC0" || a.license === "PDM" || a.license === "OWN" ? "ok" : "bad"}" style="padding:0 6px">${esc(a.license === "OWN" ? "made here" : a.license)}</span>
-        ${a.landing ? `<a class="meta" href="${escUrl(a.landing)}" target="_blank" rel="noopener">source</a>` : ""}</div></div>
-      ${a.kind === "music" ? `<button class="toggle ${on ? "on" : ""}" data-use-music="${esc(a.id)}">${on ? ico("check", "sm") + "in use" : "Use"}</button>` : ""}
+        <div class="meta">${esc(a.creator || "")} · ${(a.duration || 0).toFixed(0)} s · <span class="chip ${a.license === "CC0" || a.license === "PDM" || a.license === "OWN" ? "ok" : "bad"}" style="padding:0 6px">${esc(a.license === "OWN" ? tr("et.madehere") : a.license)}</span>
+        ${a.landing ? `<a class="meta" href="${escUrl(a.landing)}" target="_blank" rel="noopener">${tr("et.source")}</a>` : ""}</div></div>
+      ${a.kind === "music" ? `<button class="toggle ${on ? "on" : ""}" data-use-music="${esc(a.id)}">${on ? ico("check", "sm") + tr("et.inuse") : tr("et.use")}</button>` : ""}
     </div>`;
   };
   const music = audioLib.filter((a) => a.kind === "music"), fx = audioLib.filter((a) => a.kind === "sfx");
   const vol = edit.music && typeof edit.music === "object" ? edit.music.volume ?? 1 : 1;
-  return `<p class="note">${ico("info", "sm")} Music and effects are CC0 / public domain (from Openverse: Freesound, Wikimedia, Jamendo) or made here, so nothing needs a credit and nothing is NC. The licence of each file is kept, and a <b>credits.txt</b> goes with every delivery. Music dips automatically when a clip has its own sound.</p>
-    <h3>${ico("volume")}This reel</h3>
+  return `
+    <h3>${ico("volume")}${tr("et.thisreel")} ${why("et.audnote")}</h3>
     <div class="row">
-      <button class="toggle ${edit.music === "auto" ? "on" : ""}" data-music-mode="auto" title="The studio picks a track that fits the theme">${ico("volume", "sm")}Auto</button>
-      <button class="toggle ${edit.music === "off" ? "on" : ""}" data-music-mode="off">${ico("x", "sm")}No music</button>
-      <button class="toggle ${edit.sfx ? "on" : ""}" data-sfx-toggle="1" title="A whoosh into each caption, a riser and a soft hit on the end card">${ico("volume", "sm")}Effects ${edit.sfx ? "on" : "off"}</button>
+      <button class="toggle ${edit.music === "auto" ? "on" : ""}" data-music-mode="auto" title="${esc(tr("et.auto.d"))}">${ico("volume", "sm")}${tr("et.auto")}</button>
+      <button class="toggle ${edit.music === "off" ? "on" : ""}" data-music-mode="off">${ico("x", "sm")}${tr("et.nomusic")}</button>
+      <button class="toggle ${edit.sfx ? "on" : ""}" data-sfx-toggle="1" title="${esc(tr("et.fx.d"))}">${ico("volume", "sm")}${tr(edit.sfx ? "et.fxon" : "et.fxoff")}</button>
     </div>
-    ${edit.music && typeof edit.music === "object" ? `<div class="row"><span class="meta" style="width:70px">Volume</span><input type="range" id="musVol" min="0.3" max="1.6" step="0.1" value="${vol}" style="flex:1"><span class="meta" id="musVolV">${Math.round(vol * 100)}%</span></div>
-      <div class="row"><span class="meta" style="width:70px">Start at</span><input type="number" id="musStart" min="0" step="0.5" value="${edit.music.start ?? ""}" placeholder="auto" style="width:90px"><span class="meta">s into the track</span></div>` : ""}
-    <div class="row"><button class="primary" id="applySound" ${soundDirty() ? "" : "disabled"} title="Re-mix music and effects onto the rendered picture (~30 s), then re-package every network" data-kind="make">${ico("refresh", "sm")}Apply sound</button>
-      <span class="meta">${soundDirty() ? "changed: apply to hear it in the player" : "the player has this sound"}</span></div>
-    <h3>${ico("music")}Music (${music.length})</h3>${music.map(row).join("") || `<p class="note">No tracks yet: search below.</p>`}
-    <div class="search">${ico("search")}<input id="audioQ" placeholder="Find more CC0 music: calm piano, folk guitar…"></div>
-    <div class="row"><button id="findMusic" data-kind="bring">${ico("download", "sm")}Find music</button><button id="findSfx" data-kind="bring">${ico("download", "sm")}Find effects</button><span class="meta" id="findState"></span></div>
-    <h3>${ico("volume")}Effects (${fx.length})</h3>${fx.map(row).join("")}`;
+    ${edit.music && typeof edit.music === "object" ? `<div class="row"><span class="meta" style="width:70px">${tr("et.volume")}</span><input type="range" id="musVol" min="0.3" max="1.6" step="0.1" value="${vol}" style="flex:1"><span class="meta" id="musVolV">${Math.round(vol * 100)}%</span></div>
+      <div class="row"><span class="meta" style="width:70px">${tr("et.startat")}</span><input type="number" id="musStart" min="0" step="0.5" value="${edit.music.start ?? ""}" placeholder="${esc(tr("et.auto"))}" style="width:90px"><span class="meta">${tr("et.sinto")}</span></div>` : ""}
+    <div class="row"><button class="primary" id="applySound" ${soundDirty() ? "" : "disabled"} title="${esc(tr("et.apply.d"))}" data-kind="make">${ico("refresh", "sm")}${tr("et.apply")}</button>
+      <span class="meta">${tr(soundDirty() ? "et.sndnew" : "et.sndsame")}</span></div>
+    <h3>${ico("music")}${tr("et.music")} (${music.length})</h3>${music.map(row).join("") || `<p class="note">${tr("et.notracks")}</p>`}
+    <div class="search">${ico("search")}<input id="audioQ" placeholder="${esc(tr("et.audq"))}"></div>
+    <div class="row"><button id="findMusic" data-kind="bring">${ico("download", "sm")}${tr("et.findm")}</button><button id="findSfx" data-kind="bring">${ico("download", "sm")}${tr("et.findfx")}</button><span class="meta" id="findState"></span></div>
+    <h3>${ico("volume")}${tr("et.sfx")} (${fx.length})</h3>${fx.map(row).join("")}`;
 }
 const soundKey = (e) => JSON.stringify([e.music, e.sfx]);
 function soundDirty() { try { return soundKey(edit) !== soundKey(JSON.parse(saved)); } catch { return false; } }
@@ -997,16 +1001,16 @@ document.addEventListener("click", async (e) => {
   const lane = e.target.closest("[data-music]");
   if (listen) return playTrack(listen.dataset.listen, listen);
   if (e.target.closest("[data-goto-audio]")) { e.preventDefault(); ltab = "audio"; return renderLeft(); }
-  if (use) return commit(() => { edit.music = { id: use.dataset.useMusic, volume: 1.0 }; }, "Music chosen. Apply sound to hear it in the render.");
-  if (mode_) return commit(() => { edit.music = mode_.dataset.musicMode; }, mode_.dataset.musicMode === "off" ? "No music" : "Auto music");
-  if (sfxT) return commit(() => { edit.sfx = !edit.sfx; }, edit.sfx ? "Effects off" : "Effects on");
+  if (use) return commit(() => { edit.music = { id: use.dataset.useMusic, volume: 1.0 }; }, tr("et.chosen"));
+  if (mode_) return commit(() => { edit.music = mode_.dataset.musicMode; }, tr(mode_.dataset.musicMode === "off" ? "et.nomusic" : "et.automusic"));
+  if (sfxT) return commit(() => { edit.sfx = !edit.sfx; }, tr(edit.sfx ? "et.fxoff" : "et.fxon"));
   if (lane && !atHome()) { ltab = "audio"; sel = { type: "music" }; renderLeft(); renderTimeline(); return; }
   if (e.target.closest("#applySound")) return applySound();
   if (e.target.closest("#findMusic") || e.target.closest("#findSfx")) {
     const kind = e.target.closest("#findMusic") ? "music" : "sfx";
     const q = ($("#audioQ").value || (kind === "music" ? "calm acoustic" : "whoosh")).trim();
-    $("#findState").textContent = "searching Openverse (CC0 only)…";
-    try { const got = await post("/api/audio/fetch", { kind, query: q }); toast(`${ico("check", "sm")} ${got.length} new ${kind === "music" ? "track" : "effect"}${got.length === 1 ? "" : "s"} for “${esc(q)}”`); }
+    $("#findState").textContent = tr("et.searching");
+    try { const got = await post("/api/audio/fetch", { kind, query: q }); toast(`${ico("check", "sm")} ${tr("et.got", { n: got.length, q: esc(q) })}`); }
     catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 5000); }
     await loadAudio();
   }
@@ -1020,7 +1024,7 @@ document.addEventListener("change", (e) => {
 });
 async function applySound() {
   if (isDirty() && JSON.stringify({ ...edit, music: 0, sfx: 0 }) !== JSON.stringify({ ...JSON.parse(saved), music: 0, sfx: 0 })) {
-    return toast(`${ico("alert", "sm")} You also changed clips or words: use Save & render (it includes the sound).`, 4500);
+    return toast(`${ico("alert", "sm")} ${tr("et.alsochanged")}`, 4500);
   }
   try {
     const res = await post("/api/project", { project: toProject(), render: false });

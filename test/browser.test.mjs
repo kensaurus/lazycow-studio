@@ -179,3 +179,18 @@ test("Accounts: the numbers at the top are the lists below, and Settings says th
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test("Posting shows its bookings while the list of themes is still on its way (BL-192)", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning() });
+  let answer = () => {};
+  const late = new Promise((ok) => { answer = () => ok(undefined); });
+  await page.route("**/api/themes", async (r) => { await late; await r.fulfill({ json: { cafe: { title: "Cafe", slots: 4 } } }); });
+  await page.goto(`${base}/#/posting`);
+  await page.waitForFunction(() => postsLoaded && overviewLoaded, null, { timeout: 15_000 });
+  assert.equal(await page.evaluate(() => themes), null, "the themes have not come yet");
+  answer();
+  await page.waitForFunction(() => !!themes?.cafe, null, { timeout: 10_000 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

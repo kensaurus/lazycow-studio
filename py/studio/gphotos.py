@@ -13,9 +13,10 @@ USAGE: python -m studio gphotos status | auth-url | exchange --code C --state S 
 TECHNICAL DETAILS: scope photospicker.mediaitems.readonly; POST /v1/sessions, GET
        /v1/sessions/{id} (mediaItemsSet, pollingConfig), GET /v1/mediaItems?sessionId=,
        baseUrl downloads with the bearer token (valid 60 minutes), DELETE the session after.
-NOTES: The owner's pick is the trust signal: <data>/imports is a trusted folder (config), so
-       picked items count as ranch footage even though Google removes GPS from downloads.
-       Pick only ranch footage. Already-imported items (by Google id) are skipped.
+NOTES: Google removes the location from what it hands over. In a project with a home place, a new import therefore
+       waits for one answer, "were these taken here?" (places, say_place): no reel uses it before that. On 29 Nov 2026
+       an album with a few photos of other places had reached 21 reels. An import from before this rule stays trusted.
+       Already-imported items (by Google id) are skipped.
 """
 from __future__ import annotations
 
@@ -44,6 +45,7 @@ REDIRECT = "http://127.0.0.1:4317/oauth/gphotos"
 API = "https://photospicker.googleapis.com/v1"
 IMPORTS = DATA / "imports" / "google-photos"
 INDEX = DATA / "imports" / "google-photos-index.json"
+SAID = DATA / "imports" / "google-photos-place.json"  # {folder: {answer: ask | here | away, at}}; studio.config.held_imports reads it
 
 
 def _token_path() -> Path:
@@ -67,7 +69,76 @@ def status() -> dict:
         pass
     index = json.loads(INDEX.read_text(encoding="utf-8")) if INDEX.exists() else {}
     return {"app": bool(client()), "connected": bool(tok), "account": (tok or {}).get("account"), "expected": expected_account() or None,
-            "imported": len(index)}
+            "imported": len(index), "ask": places()}
+
+
+def _said() -> dict:
+    from studio.config import import_answers
+
+    return import_answers(IMPORTS, SAID)
+
+
+def _say(folder: str, answer: str, session: str = "") -> None:
+    was = _said()
+    session = session or was.get(folder, {}).get("session", "")
+    said = {**was, folder: {"answer": answer, "at": datetime.now().astimezone().isoformat(timespec="seconds"), **({"session": session} if session else {})}}
+    SAID.parent.mkdir(parents=True, exist_ok=True)
+    part = SAID.with_suffix(".part")
+    part.write_text(json.dumps(said, indent=1), encoding="utf-8")
+    part.replace(SAID)
+
+
+def _folder_today(session: str = "") -> Path:
+    """Today's import folder. A project with a home place asks where each import was taken, so each import has a folder of
+    its own: an answer is about the pictures that were shown. Only the same pick, started again, goes on in its folder."""
+    from studio.brand import home_place
+
+    day = date.today().strftime("%Y%m%d")
+    if home_place() is None:
+        return IMPORTS / day
+    said, n, name = _said(), 1, day
+    while (IMPORTS / name).exists() or name in said:
+        if said.get(name, {}).get("answer") == "ask" and said[name].get("session", "") == session:
+            break
+        n += 1
+        name = f"{day}-{n}"
+    if name not in said:
+        _say(name, "ask", session)  # before the first download: a stopped import is asked about too
+    return IMPORTS / name
+
+
+def places() -> list[dict]:
+    """Imports still waiting for "were these taken here?": [{folder, items: [{id, file, kind, thumb, out}]}]. out: set aside
+    already. An import with nothing in the library (all skipped, or not tagged yet) is not asked about."""
+    waiting = [k for k, v in _said().items() if v.get("answer") == "ask"]
+    if not waiting:
+        return []
+    from studio.db import connect
+    from studio.library import _migrate
+
+    out = []
+    with connect() as con:
+        _migrate(con)
+        aside = {r[0] for r in con.execute("SELECT path FROM vetoes")}
+        for folder in sorted(waiting):
+            root = str(IMPORTS / folder).lower() + os.sep
+            rows = con.execute("SELECT a.id, a.path, a.kind, l.thumbs FROM assets a JOIN library l ON l.asset_id = a.id "
+                               "WHERE substr(lower(a.path), 1, ?) = ? ORDER BY a.captured_at, a.id", (len(root), root)).fetchall()
+            if rows:
+                out.append({"folder": folder, "items": [{"id": r["id"], "file": Path(r["path"]).name, "kind": r["kind"],
+                                                         "thumb": (json.loads(r["thumbs"] or "[]") or [None])[0], "out": r["path"] in aside} for r in rows]})
+    return out
+
+
+def say_place(folder: str, answer: str) -> dict:
+    """The person's answer for one import. here: reels may use it (what was set aside stays aside); away: never;
+    ask: takes the answer back."""
+    if answer not in ("here", "away", "ask"):
+        raise ValueError("answer: here, away or ask")
+    if folder not in _said():
+        raise ValueError("no such import")
+    _say(folder, answer)
+    return {"folder": folder, "answer": answer, "ask": places()}
 
 
 def auth_url() -> str:
@@ -212,8 +283,9 @@ def import_session(session_id: str) -> dict:
         if not token:
             break
     index = json.loads(INDEX.read_text(encoding="utf-8")) if INDEX.exists() else {}
-    folder = IMPORTS / date.today().strftime("%Y%m%d")
+    folder = _folder_today(session_id)
     folder.mkdir(parents=True, exist_ok=True)
+    waiting = [IMPORTS / k for k, v in _said().items() if v.get("answer") == "ask" and k != folder.name]
     new_paths, skipped = [], 0
     from studio import eyes
 
@@ -246,11 +318,13 @@ def import_session(session_id: str) -> dict:
                 dest = folder / f"{dest.stem}_{it['id'][-6:]}{dest.suffix}"
             taken.add(dest.name.lower())
         # An earlier, interrupted import left this very item (same name, its capture time as the file time): keep it.
-        if dest.exists() and ts is not None and abs(dest.stat().st_mtime - ts) < 1 and dest.stat().st_size > 0:
-            with lock:
-                index[it["id"]] = str(dest)
-                new_paths.append(dest)
-            return
+        # Picked again after a stopped import: it is in that import's folder, which still waits for its answer.
+        for there in (dest, *(w / dest.name for w in waiting)) if ts is not None else ():
+            if there.exists() and abs(there.stat().st_mtime - ts) < 1 and there.stat().st_size > 0:
+                with lock:
+                    index[it["id"]] = str(there)
+                    new_paths.append(there)
+                return
         try:
             st = _fetch(url, dest)
         except OSError as err:

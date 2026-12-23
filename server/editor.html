@@ -82,6 +82,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:css/10-footmap.css-->
 <!--ui:css/11-kinds.css-->
 <!--ui:css/12-first-reel.css-->
+<!--ui:css/13-import-place.css-->
 </style>
 <style>
   /* ---------- fx (24 Nov): Activity log › "Why each clip was picked" in one line a reel, like "Everything the studio did"
@@ -285,11 +286,11 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 
 <div class="app at-home" id="app">
   <header>
-    <a class="brand" href="#/home" aria-label="Lazycow Studio" title="Lazycow Studio by kensaurus"><img class="logo" src="/brand/icon-48.png" srcset="/brand/icon-48.png 1x, /brand/icon-192.png 4x" width="28" height="28" alt=""></a>
+    <a class="brand" href="#/home" aria-label="Lazycow Studio" title="Lazycow Studio by kensaurus" data-tt="et.t.brand"><img class="logo" src="/brand/icon-48.png" srcset="/brand/icon-48.png 1x, /brand/icon-192.png 4x" width="28" height="28" alt=""></a>
     <button id="wsBtn" class="wschip" title="Project"><span class="wsdot"></span><span class="wsname workspace"></span><svg class="i sm"><use href="#i-chev-r"/></svg></button>
-    <button id="aboutBtn" class="ver" title="About Lazycow Studio: version, credits, licences" aria-label="About Lazycow Studio"><span id="verTag">v…</span></button>
+    <button id="aboutBtn" class="ver" title="About Lazycow Studio: version, credits, licences" data-tt="et.t.about" aria-label="About Lazycow Studio"><span id="verTag">v…</span></button>
     <!-- Four places in the order work moves, then settings and the list of every tool as icons. -->
-    <nav class="topnav" aria-label="pages">
+    <nav class="topnav" data-tl="et.pages" aria-label="pages">
       <button data-page="home" data-sec="today"><svg class="i sm"><use href="#i-home"/></svg><span data-t="nav.today">Today</span></button>
       <button data-page="reels" data-sec="make"><svg class="i sm"><use href="#i-film"/></svg><span data-t="nav.make">Make</span><span class="chip" id="homeCount" hidden></span></button>
       <button data-page="posting" data-sec="post"><svg class="i sm"><use href="#i-send"/></svg><span data-t="nav.post">Post</span></button>
@@ -297,32 +298,32 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
       <button class="navico" data-page="accounts" data-sec="settings"><svg class="i sm"><use href="#i-gear"/></svg><span data-t="nav.settings">Settings</span></button>
       <button class="navico" data-page="more" data-sec="more"><svg class="i sm"><use href="#i-grid"/></svg><span data-t="nav.more">More tools</span></button>
     </nav>
-    <button id="palBtn" class="palbtn" title="Search reels, pages, networks and help, or type what you want to do"><svg class="i sm"><use href="#i-search"/></svg><span data-t="pal.btn">Search or do…</span><kbd>Ctrl K</kbd></button>
-    <button id="startBtn" class="startbtn" hidden title="Getting started: what to set up next"><span class="ring"></span><span class="stlab" data-t="fj.setup">Setup</span><span class="n">0/7</span></button>
-    <button id="helpBtn" class="icon helpbtn" title="Help and keyboard shortcuts (?)" aria-label="Help"><span aria-hidden="true">?</span></button>
+    <button id="palBtn" class="palbtn" title="Search reels, pages, networks and help, or type what you want to do" data-tt="et.t.pal"><svg class="i sm"><use href="#i-search"/></svg><span data-t="pal.btn">Search or do…</span><kbd>Ctrl K</kbd></button>
+    <button id="startBtn" class="startbtn" hidden title="Getting started: what to set up next" data-tt="et.t.start"><span class="ring"></span><span class="stlab" data-t="fj.setup">Setup</span><span class="n">0/7</span></button>
+    <button id="helpBtn" class="icon helpbtn" title="Help and keyboard shortcuts (?)" data-tt="et.t.help" data-tl="et.help" aria-label="Help"><span aria-hidden="true">?</span></button>
     <span class="crumb edit-only"><a href="#/reels" data-t="nav.reels">Reels</a><svg class="i sm"><use href="#i-chev-r"/></svg><b id="crumbTitle"></b></span>
     <span class="edit-only" style="display:inline-flex;gap:4px">
-      <button class="icon" id="qPrev" title="Previous reel waiting for review"><svg class="i"><use href="#i-chev-l"/></svg></button>
-      <span class="chip" id="qPos" title="Reels waiting for your review"></span>
-      <button class="icon" id="qNext" title="Next reel waiting for review"><svg class="i"><use href="#i-chev-r"/></svg></button>
+      <button class="icon" id="qPrev" title="Previous reel waiting for review" data-tt="et.t.qprev"><svg class="i"><use href="#i-chev-l"/></svg></button>
+      <span class="chip" id="qPos" title="Reels waiting for your review" data-tt="et.t.qpos"></span>
+      <button class="icon" id="qNext" title="Next reel waiting for review" data-tt="et.t.qnext"><svg class="i"><use href="#i-chev-r"/></svg></button>
     </span>
     <button id="newReel" title="Pick one theme and make one reel by hand" style="display:none" data-kind="make"><svg class="i sm"><use href="#i-clapper"/></svg>One reel…</button>
     <span class="grow"></span>
     <button id="probBtn" class="langbtn probbtn" hidden aria-haspopup="dialog"></button>
-    <div class="newswrap"><button id="newsBtn" class="langbtn" aria-haspopup="dialog" aria-expanded="false" title="What is happening with your posts"><svg class="i sm"><use href="#i-bell"/></svg><span id="newsNext">…</span><b id="newsDot" class="ndot" hidden></b></button>
+    <div class="newswrap"><button id="newsBtn" class="langbtn" aria-haspopup="dialog" aria-expanded="false" title="What is happening with your posts" data-tt="et.t.news"><svg class="i sm"><use href="#i-bell"/></svg><span id="newsNext">…</span><b id="newsDot" class="ndot" hidden></b></button>
 </div>
-    <button id="syncBtn" class="langbtn" title="Refresh: reels, posts and YouTube" aria-label="Refresh"><svg class="i sm"><use href="#i-refresh"/></svg><span id="syncInfo">…</span></button>
+    <button id="syncBtn" class="langbtn" title="Refresh: reels, posts and YouTube" data-tt="et.t.sync" data-tl="et.refresh" aria-label="Refresh"><svg class="i sm"><use href="#i-refresh"/></svg><span id="syncInfo">…</span></button>
     <button id="themeBtn" class="langbtn themebtn" type="button" title="Colours" aria-label="Colours"><svg class="i sm"><use href="#i-moon"/></svg></button>
-    <button id="sysBtn" class="langbtn" title="Can this computer run the studio?" aria-label="System check"><span class="sysdot" id="sysDot"></span><span data-t="sys.short">System</span></button>
+    <button id="sysBtn" class="langbtn" title="Can this computer run the studio?" data-tt="et.t.sys" data-tl="et.syscheck" aria-label="System check"><span class="sysdot" id="sysDot"></span><span data-t="sys.short">System</span></button>
     <button id="lang" class="langbtn" title="English / 日本語">日本語</button>
     <!-- BL-140: simple mode's one menu for the rest of the top bar (search, refresh, colours, system, about, all tools). -->
     <div class="morewrap"><button id="moreBtn" class="langbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" title="More" aria-label="More"><span aria-hidden="true">⋯</span></button></div>
     <span class="chip edit-only" id="status">…</span>
     <a class="chip edit-only" id="linkMade" href="#/log/reels"></a>
     <a class="chip edit-only" id="linkPosts" href="#/log/posts"></a>
-    <button id="consent" class="edit-only" title="People are on camera and agreed to be shown" data-kind="do"><svg class="i"><use href="#i-shield"/></svg>Consent OK</button>
-    <button id="reject" class="edit-only" title="Reject with a note, then go to the next reel" data-kind="drop"><svg class="i"><use href="#i-x"/></svg>Reject</button>
-    <button id="approve" class="primary edit-only" title="Copy every network's files to Drive ready/, then go to the next reel" data-kind="do"><svg class="i"><use href="#i-check"/></svg>Approve</button>
+    <button id="consent" class="edit-only" title="People are on camera and agreed to be shown" data-tt="et.t.consent" data-kind="do"><svg class="i"><use href="#i-shield"/></svg><span data-t="et.consent">Consent OK</span></button>
+    <button id="reject" class="edit-only" title="Reject with a note, then go to the next reel" data-tt="et.t.reject" data-kind="drop"><svg class="i"><use href="#i-x"/></svg><span data-t="et.reject">Reject</span></button>
+    <button id="approve" class="primary edit-only" title="Copy every network's files to Drive ready/, then go to the next reel" data-tt="et.t.approve" data-kind="do"><svg class="i"><use href="#i-check"/></svg><span data-t="et.approve">Approve</span></button>
   </header>
   <!-- Outside the header, like the More menu: the header cuts off what sticks out of it (20 Dec 2026: the bell opened nothing you could see). -->
   <div id="newsPanel" class="newspanel" role="dialog" aria-label="Posts" hidden></div>
@@ -334,14 +335,14 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 
   <aside class="left">
     <div class="ptabs">
-      <button data-ltab="library" class="on" title="All tagged photos and videos"><svg class="i"><use href="#i-layers"/></svg>Library</button>
-      <button data-ltab="audio" title="Music and sound effects (CC0, licence kept)"><svg class="i"><use href="#i-music"/></svg>Audio</button>
-      <button data-ltab="reel" title="Clips in this reel with full source details"><svg class="i"><use href="#i-film"/></svg>In reel</button>
-      <button data-ltab="exports" title="Which file goes to which network"><svg class="i"><use href="#i-send"/></svg>Exports</button>
-      <button data-ltab="ai" title="AI touches for this reel: priced first, inside your AI limits"><svg class="i"><use href="#i-clapper"/></svg>AI</button>
+      <button data-ltab="library" class="on" title="All tagged photos and videos" data-tt="et.t.lib"><svg class="i"><use href="#i-layers"/></svg><span data-t="et.lib">Library</span></button>
+      <button data-ltab="audio" title="Music and sound effects (CC0, licence kept)" data-tt="et.t.aud"><svg class="i"><use href="#i-music"/></svg><span data-t="et.aud">Audio</span></button>
+      <button data-ltab="reel" title="Clips in this reel with full source details" data-tt="et.t.in"><svg class="i"><use href="#i-film"/></svg><span data-t="et.in">In reel</span></button>
+      <button data-ltab="exports" title="Which file goes to which network" data-tt="et.t.ex"><svg class="i"><use href="#i-send"/></svg><span data-t="et.ex">Exports</span></button>
+      <button data-ltab="ai" title="AI touches for this reel: priced first, inside your AI limits" data-tt="et.t.ai"><svg class="i"><use href="#i-clapper"/></svg><span data-t="et.ai">AI</span></button>
     </div>
     <div class="scroll" id="left"></div>
-    <div class="gutter v" data-gutter="lw" title="Drag to resize · double-click to reset"></div>
+    <div class="gutter v" data-gutter="lw" title="Drag to resize · double-click to reset" data-tt="et.t.gut"></div>
   </aside>
 
   <section class="center">
@@ -353,23 +354,23 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
         <div id="caps"></div>
         <div id="safe" class="safe"></div>
       </div>
-      <span class="mode chip blue" id="modeChip" title="Rendered: the final file. Edit preview: your unsaved timeline, fast approximation."><svg class="i sm"><use href="#i-eye"/></svg>Rendered</span>
+      <span class="mode chip blue" id="modeChip" title="Rendered: the final file. Edit preview: your unsaved timeline, fast approximation." data-tt="et.t.mode"><svg class="i sm"><use href="#i-eye"/></svg><span data-t="et.rendered">Rendered</span></span>
       <div class="busy" id="busy"></div>
       <!-- Which size to preview (every size is rendered): top-right of the player, mirroring the mode chip. -->
-      <span class="chip aspects" role="group" aria-label="Preview size">
-        <button data-aspect="9x16" class="toggle" title="9:16 · 1080×1920 · Reels, Shorts, TikTok">9:16</button>
-        <button data-aspect="4x5" class="toggle" title="4:5 · 1080×1350 · LinkedIn, Facebook feed">4:5</button>
-        <button data-aspect="16x9" class="toggle" title="16:9 · 1920×1080 · X, kensaur.us, Zenn, note">16:9</button>
+      <span class="chip aspects" role="group" data-tl="et.size" aria-label="Preview size">
+        <button data-aspect="9x16" class="toggle" title="9:16 · 1080×1920 · Reels, Shorts, TikTok" data-tt="et.t.a916">9:16</button>
+        <button data-aspect="4x5" class="toggle" title="4:5 · 1080×1350 · LinkedIn, Facebook feed" data-tt="et.t.a45">4:5</button>
+        <button data-aspect="16x9" class="toggle" title="16:9 · 1920×1080 · X, web pages" data-tt="et.t.a169">16:9</button>
       </span>
     </div>
     <div class="transport">
-      <button class="icon" id="prev" title="Previous frame (←)"><svg class="i"><use href="#i-back"/></svg></button>
-      <button id="play" title="Play / pause (Space)"><svg class="i"><use href="#i-play"/></svg><span>Play</span></button>
-      <button class="icon" id="next" title="Next frame (→)"><svg class="i"><use href="#i-fwd"/></svg></button>
-      <button class="icon on" id="loop" title="Loop"><svg class="i"><use href="#i-loop"/></svg></button>
-      <button id="safeBtn" title="Show where each network's buttons and captions cover the picture (click to cycle)"><svg class="i sm"><use href="#i-fit"/></svg><span>Safe zone</span></button>
-      <button id="coverBtn" title="Use this frame as the cover for every network"><svg class="i sm"><use href="#i-image"/></svg><span>Use as cover</span></button>
-      <button class="icon on" id="soundBtn" title="Sound in the edit preview: clip sound and the chosen music (the render mixes it properly)" aria-pressed="true"><svg class="i"><use href="#i-volume"/></svg></button>
+      <button class="icon" id="prev" title="Previous frame (←)" data-tt="et.t.prev"><svg class="i"><use href="#i-back"/></svg></button>
+      <button id="play" title="Play / pause (Space)" data-tt="et.t.play"><svg class="i"><use href="#i-play"/></svg><span class="playword" data-t="et.play">Play</span></button>
+      <button class="icon" id="next" title="Next frame (→)" data-tt="et.t.next"><svg class="i"><use href="#i-fwd"/></svg></button>
+      <button class="icon on" id="loop" title="Loop" data-tt="et.t.loop"><svg class="i"><use href="#i-loop"/></svg></button>
+      <button id="safeBtn" title="Show where each network's buttons and captions cover the picture (click to cycle)" data-tt="et.t.safe"><svg class="i sm"><use href="#i-fit"/></svg><span>Safe zone</span></button>
+      <button id="coverBtn" title="Use this frame as the cover for every network" data-tt="et.t.cover"><svg class="i sm"><use href="#i-image"/></svg><span data-t="et.cover">Use as cover</span></button>
+      <button class="icon on" id="soundBtn" title="Sound in the edit preview: clip sound and the chosen music (the render mixes it properly)" data-tt="et.t.sound" aria-pressed="true"><svg class="i"><use href="#i-volume"/></svg></button>
       <span class="tc" id="tc">00:00.00 / 00:00.00</span>
       <span class="grow"></span>
       <span class="meta" id="specLine"></span>
@@ -377,44 +378,44 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
   </section>
 
   <aside class="right">
-    <div class="ptabs"><button class="on"><svg class="i"><use href="#i-info"/></svg>Properties</button></div>
+    <div class="ptabs"><button class="on"><svg class="i"><use href="#i-info"/></svg><span data-t="et.props">Properties</span></button></div>
     <div class="scroll" id="inspector"></div>
-    <div class="gutter v" data-gutter="rw" title="Drag to resize · double-click to reset"></div>
+    <div class="gutter v" data-gutter="rw" title="Drag to resize · double-click to reset" data-tt="et.t.gut"></div>
   </aside>
 
   <div class="timeline">
-    <div class="gutter h" data-gutter="th" title="Drag to resize · double-click to reset"></div>
+    <div class="gutter h" data-gutter="th" title="Drag to resize · double-click to reset" data-tt="et.t.gut"></div>
     <div class="tl-tools">
-      <button class="icon" id="undo" title="Undo (Ctrl+Z)"><svg class="i"><use href="#i-undo"/></svg></button>
-      <button class="icon" id="redo" title="Redo (Ctrl+Shift+Z)"><svg class="i"><use href="#i-redo"/></svg></button>
+      <button class="icon" id="undo" title="Undo (Ctrl+Z)" data-tt="et.t.undo"><svg class="i"><use href="#i-undo"/></svg></button>
+      <button class="icon" id="redo" title="Redo (Ctrl+Shift+Z)" data-tt="et.t.redo"><svg class="i"><use href="#i-redo"/></svg></button>
       <span class="sep"></span>
-      <button class="icon" id="split" title="Split the clip at the playhead (Ctrl+B)"><svg class="i"><use href="#i-scissors"/></svg></button>
-      <button class="icon" id="trimL" title="Trim the part left of the playhead (Q)"><svg class="i"><use href="#i-left"/></svg></button>
-      <button class="icon" id="trimR" title="Trim the part right of the playhead (W)"><svg class="i"><use href="#i-right"/></svg></button>
-      <button class="icon" id="del" title="Delete selected (Delete)"><svg class="i"><use href="#i-trash"/></svg></button>
+      <button class="icon" id="split" title="Split the clip at the playhead (Ctrl+B)" data-tt="et.t.split"><svg class="i"><use href="#i-scissors"/></svg></button>
+      <button class="icon" id="trimL" title="Trim the part left of the playhead (Q)" data-tt="et.t.triml"><svg class="i"><use href="#i-left"/></svg></button>
+      <button class="icon" id="trimR" title="Trim the part right of the playhead (W)" data-tt="et.t.trimr"><svg class="i"><use href="#i-right"/></svg></button>
+      <button class="icon" id="del" title="Delete selected (Delete)" data-tt="et.t.del"><svg class="i"><use href="#i-trash"/></svg></button>
       <span class="sep"></span>
-      <button class="icon on" id="snap" title="Snap to the 0.5 s beat grid, clip edges and the playhead (N)"><svg class="i"><use href="#i-snap"/></svg></button>
-      <button class="icon on" title="Main track magnet: no gaps, clips close up (always on)" disabled><svg class="i"><use href="#i-magnet"/></svg></button>
+      <button class="icon on" id="snap" title="Snap to the 0.5 s beat grid, clip edges and the playhead (N)" data-tt="et.t.snap"><svg class="i"><use href="#i-snap"/></svg></button>
+      <button class="icon on" title="Main track magnet: no gaps, clips close up (always on)" data-tt="et.t.magnet" disabled><svg class="i"><use href="#i-magnet"/></svg></button>
       <span class="sep"></span>
-      <button class="icon" id="zout" title="Zoom out (Ctrl+-)"><svg class="i"><use href="#i-zout"/></svg></button>
-      <button class="icon" id="zin" title="Zoom in (Ctrl+=)"><svg class="i"><use href="#i-zin"/></svg></button>
-      <button class="icon" id="zfit" title="Fit the reel (Shift+Z)"><svg class="i"><use href="#i-fit"/></svg></button>
+      <button class="icon" id="zout" title="Zoom out (Ctrl+-)" data-tt="et.t.zout"><svg class="i"><use href="#i-zout"/></svg></button>
+      <button class="icon" id="zin" title="Zoom in (Ctrl+=)" data-tt="et.t.zin"><svg class="i"><use href="#i-zin"/></svg></button>
+      <button class="icon" id="zfit" title="Fit the reel (Shift+Z)" data-tt="et.t.zfit"><svg class="i"><use href="#i-fit"/></svg></button>
       <span class="grow"></span>
       <span class="chip" id="rulesChip"></span>
-      <span class="chip" id="dirty" style="display:none"><svg class="i sm"><use href="#i-alert"/></svg>Unsaved edits</span>
-      <button id="revert" title="Throw away unsaved edits" data-kind="drop"><svg class="i"><use href="#i-refresh"/></svg>Revert</button>
-      <button id="render" class="primary" title="Save the edit and render all sizes and channel packages" data-kind="make"><svg class="i"><use href="#i-clapper"/></svg>Save & render</button>
+      <span class="chip" id="dirty" style="display:none"><svg class="i sm"><use href="#i-alert"/></svg><span data-t="et.unsaved">Unsaved edits</span></span>
+      <button id="revert" title="Throw away unsaved edits" data-tt="et.t.revert" data-kind="drop"><svg class="i"><use href="#i-refresh"/></svg><span data-t="et.revert">Revert</span></button>
+      <button id="render" class="primary" title="Save the edit and render all sizes and channel packages" data-tt="et.t.render" data-kind="make"><svg class="i"><use href="#i-clapper"/></svg><span data-t="et.render">Save & render</span></button>
     </div>
     <div class="tl-main">
       <div class="tl-head">
-        <div class="h-ruler"><svg class="i sm"><use href="#i-clock"/></svg>Time</div>
-        <div class="h-issues" id="issHead" title="Every issue at its time: click one to jump there"><svg class="i sm"><use href="#i-alert"/></svg>Issues</div>
-        <div class="h-text"><svg class="i sm"><use href="#i-type"/></svg>Text</div>
-        <div class="h-layer" title="V2: cutaways and paper-print insets over the main shots"><svg class="i sm"><use href="#i-layers"/></svg>V2</div>
-        <div class="h-video"><svg class="i sm"><use href="#i-film"/></svg>Video</div>
-        <div class="h-music"><svg class="i sm"><use href="#i-music"/></svg>Music</div>
-        <div class="h-sfx"><svg class="i sm"><use href="#i-volume"/></svg>Effects</div>
-        <div class="h-audio"><svg class="i sm"><use href="#i-wave"/></svg>Mix</div>
+        <div class="h-ruler"><svg class="i sm"><use href="#i-clock"/></svg><span data-t="et.time">Time</span></div>
+        <div class="h-issues" id="issHead" title="Every issue at its time: click one to jump there" data-tt="et.t.issues"><svg class="i sm"><use href="#i-alert"/></svg><span data-t="et.issues">Issues</span></div>
+        <div class="h-text"><svg class="i sm"><use href="#i-type"/></svg><span data-t="et.text">Text</span></div>
+        <div class="h-layer" title="V2: cutaways and paper-print insets over the main shots" data-tt="et.t.v2"><svg class="i sm"><use href="#i-layers"/></svg>V2</div>
+        <div class="h-video"><svg class="i sm"><use href="#i-film"/></svg><span data-t="et.video">Video</span></div>
+        <div class="h-music"><svg class="i sm"><use href="#i-music"/></svg><span data-t="et.music">Music</span></div>
+        <div class="h-sfx"><svg class="i sm"><use href="#i-volume"/></svg><span data-t="et.sfx">Effects</span></div>
+        <div class="h-audio"><svg class="i sm"><use href="#i-wave"/></svg><span data-t="et.mix">Mix</span></div>
       </div>
       <div class="tl-body" id="tlBody"><div class="tl-inner" id="tl"></div></div>
     </div>
@@ -423,15 +424,15 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 
 <div class="modal" id="newModal">
   <div class="dialog">
-    <h3><svg class="i"><use href="#i-clapper"/></svg>New reel from a theme</h3>
-    <p class="note">The studio searches the tagged library for each story beat, keeps only ranch footage (and no faces unless you allow it), never repeats a clip, and cuts on the 0.5 s beat grid. The words are approved site copy. You vet the draft, then edit or approve.</p>
+    <h3><svg class="i"><use href="#i-clapper"/></svg><span data-t="et.new">New reel from a theme</span></h3>
+    <p class="note" data-t="et.newd">The studio finds a clip for each part of the story and makes a draft. You check it, then edit or approve.</p>
     <div class="theme" id="themeList"></div>
-    <label>Name (lowercase, dashes)</label><input type="text" id="newSlug" placeholder="e.g. office-1107">
-    <label>Prefer footage taken since (optional)</label><input type="date" id="newSince">
-    <label><input type="checkbox" id="newFaces"> Allow people's faces (needs consent before approval)</label>
+    <label for="newSlug" data-t="et.nname">Name (lowercase, dashes)</label><input type="text" id="newSlug" placeholder="e.g. office-1107">
+    <label for="newSince" data-t="et.nsince">Prefer footage taken since (optional)</label><input type="date" id="newSince">
+    <label><input type="checkbox" id="newFaces"> <span data-t="et.nfaces">Allow people's faces (needs consent before approval)</span></label>
     <div class="row" style="justify-content:flex-end;margin-top:14px">
-      <button id="newCancel" data-kind="quiet"><svg class="i"><use href="#i-x"/></svg>Cancel</button>
-      <button id="newGo" class="primary" data-kind="make"><svg class="i"><use href="#i-clapper"/></svg>Assemble & render</button>
+      <button id="newCancel" data-kind="quiet"><svg class="i"><use href="#i-x"/></svg><span data-t="et.ncancel">Cancel</span></button>
+      <button id="newGo" class="primary" data-kind="make"><svg class="i"><use href="#i-clapper"/></svg><span data-t="et.ngo">Make the draft</span></button>
     </div>
   </div>
 </div>
@@ -527,4 +528,6 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:js/40-projects-move.js-->
 <!--ui:js/41-app-stories.js-->
 <!--ui:js/42-app-voices.js-->
+<!--ui:js/43-alerts.js-->
+<!--ui:js/44-import-place.js-->
 </script>

@@ -6,7 +6,7 @@
  * OVERVIEW: extraRoutes(use) takes what the routes need from server/review.mjs and returns the handler. It answers true
  *           when it has answered the request, false when the path is not one of these.
  * USAGE: import { extraRoutes } from "./routes/extras.mjs"  (server/review.mjs, after the host, origin and token rules)
- * NOTES: The first group moved out of review.mjs (BL-269). Every route here has already passed those rules: never call the
+ * NOTES: Every route here has already passed those rules: never call the
  *        handler before them. test/openapi-routes.test.mjs reads server/routes/ too, so each path stays in docs/openapi.yaml.
  */
 import { readFileSync } from "node:fs";

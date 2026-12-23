@@ -105,8 +105,8 @@ def videos(limit: int = 50) -> list[dict]:
 
 
 def llms_txt(vids: list[dict] | None = None) -> dict:
-    """{text, facts, videos, missing}: an llms.txt draft. The name and one line about the place come first, then the
-    project's facts with their sources, then its videos. `missing` says what would make it better."""
+    """{text, facts, videos, missing}: an llms.txt draft. The name and the project's one line about itself (brand
+    "about") come first, then the project's facts with their sources, then its videos. `missing` says what would make it better."""
     from studio.brand import brand
     from studio.facts import expired, registry
 
@@ -122,8 +122,11 @@ def llms_txt(vids: list[dict] | None = None) -> dict:
         missing.append("facts with sources (the fact registry, Words › Facts)")
     vids = videos() if vids is None else vids
     lines = [f"# {name or 'This project'}", ""]
-    if b.get("name") and b.get("nameEn") and b["name"] != b["nameEn"]:
-        lines += [f"> {b['nameEn']} ({b['name']})", ""]
+    both = f"{b['nameEn']} ({b['name']})" if b.get("name") and b.get("nameEn") and b["name"] != b["nameEn"] else ""
+    if b.get("about"):  # llms.txt's own opening line: what the place is, as the person wrote it
+        lines += [f"> {b['about']}", "", *([both, ""] if both else [])]
+    elif both:
+        lines += [f"> {both}", ""]
     if b.get("link"):
         lines += [f"Website: {b['link'].split('?')[0]}", ""]
     if facts:

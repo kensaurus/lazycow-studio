@@ -5,8 +5,8 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { AUTO_NETS, EXPLAINER_NOT_FOR, fitsNetwork, planAhead, postSlots, switchedOff, todayIn } from "../server/autoplan.mjs";
-import { EXPLORE_EVERY, EXPLORE_HOURS, explainerHour, openerOf, testHours, YT_GATE } from "../server/helper.mjs";
+import { AUTO_NETS, bookingHours, EXPLAINER_NOT_FOR, fitsNetwork, planAhead, postSlots, switchedOff, todayIn } from "../server/autoplan.mjs";
+import { EXPLORE_EVERY, EXPLORE_HOURS, explainerHour, openerOf, testHours, WEEKLY, weeklySlots, YT_GATE } from "../server/helper.mjs";
 import { setStartup, startupDir, startupScript, startupState } from "../scripts/autostart.mjs";
 
 const spec = { channels: [
@@ -413,4 +413,47 @@ test("the hour band the readings found better makes a listed hour the usual one,
   const r = planAhead({ reels, networks: ["x"], now: Date.parse("2026-12-01T00:00:00Z"), aheadDays: 3, slots: postSlots(ch, "Asia/Tokyo", "10-13") });
   const usual = r.plan.filter((p) => !p.test);
   assert.ok(usual.length >= 2 && usual.every((p) => p.at.includes("T12:00") && /did better/.test(p.why)), JSON.stringify(r.plan));
+});
+
+// BL-070: the days and hours were written in planWeek, in channels.json (Google Maps: Friday only) and in the console.
+test("channels.json is the one place that says when each network posts, and it says what the plan has always done", () => {
+  const real = JSON.parse(readFileSync(new URL("../shared/channels.json", import.meta.url), "utf8"));
+  assert.deepEqual(WEEKLY, { linkedin: { at: { 0: "19:00" }, once: true }, gbp: { at: { 5: "12:00", 6: "12:00" }, once: false }, "line-oa": { at: { 6: "10:00" }, once: true } });
+  const hours = bookingHours(real);
+  assert.deepEqual(hours.gbp, { usual: "12:00", others: [], days: [5, 6] });
+  assert.deepEqual(hours["line-oa"], { usual: "10:00", others: [], days: [6] });
+  assert.deepEqual(hours.linkedin, { usual: "19:00", others: [], days: [0] });
+  assert.deepEqual(hours.x, { usual: "19:00", others: ["08:00", "12:00"] });
+  assert.deepEqual(hours["youtube-shorts"], { usual: "19:00", others: ["12:00"] });
+  assert.deepEqual(hours.pinterest, { usual: "21:00", others: [] });
+  assert.deepEqual(bookingHours(real, "Asia/Tokyo", "10-13").x, { usual: "12:00", others: ["08:00", "19:00"], learned: "10-13" }, "the learned hour, as the plan books it");
+  assert.deepEqual(bookingHours(real, "Europe/London").x, { usual: "19:00", others: [] });
+  assert.deepEqual(bookingHours(real, "Europe/London").gbp.days, [5, 6], "set days hold in any zone");
+  assert.deepEqual(weeklySlots({ channels: [{ id: "x", postTimesJst: ["19:00"] }, { id: "blog", postTimesJst: ["Tue 08:00", "Thu 20:00"] }] }), { blog: { at: { 2: "08:00", 4: "20:00" }, once: false } });
+});
+
+test("what the plan books is on the hours the console shows", () => {
+  const real = JSON.parse(readFileSync(new URL("../shared/channels.json", import.meta.url), "utf8")), hours = bookingHours(real);
+  const nets = ["gbp", "line-oa", "linkedin", "pinterest", "x"];
+  const reels = Array.from({ length: 40 }, (_, i) => ({ slug: `t${i}-1111`, headline: `h${i}`, networks: nets }));
+  const r = planAhead({ reels, networks: nets, posts: [], now: NOW, aheadDays: 21, slots: postSlots(real), perWeek: 7 });
+  for (const n of nets) {
+    const mine = r.plan.filter((p) => p.network === n && !p.test);
+    assert.ok(mine.length >= 1, n);
+    for (const p of mine) {
+      assert.equal(p.at.slice(11, 16), hours[n].usual, `${n} ${p.at}`);
+      if (hours[n].days) assert.ok(hours[n].days.includes(new Date(`${p.day}T00:00:00Z`).getUTCDay()), `${n} ${p.day}`);
+    }
+  }
+});
+
+test("the console takes the hours from the server and works none out", () => {
+  const js = ["03-loop-reels.js", "11-settings-accounts.js"].map((f) => readFileSync(new URL(`../server/ui/js/${f}`, import.meta.url), "utf8")).join("\n");
+  assert.doesNotMatch(js, /postTimesJst/);
+  assert.match(js, /chanOf\(n\)\?\.hours/);
+  const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  assert.match(src, /c\.hours = hours\[c\.id\]/);
+  const plan = readFileSync(new URL("../server/helper.mjs", import.meta.url), "utf8");
+  const body = plan.slice(plan.indexOf("export function planWeek("), plan.indexOf("export function inLane("));
+  assert.doesNotMatch(body, /"gbp"|"12:00" : net/, "no network's days are written in the plan");
 });

@@ -4,15 +4,15 @@
  *          network and when. Kept apart from the server so the rules can be tested without a browser or a network.
  * OVERVIEW: One reel per network per day (and an explainer every other day in a slot of its own: helper.mjs explainerHour) at the network's hour (helper.mjs planWeek: the usual hour from channels.json
  *           postTimesJst, 19:00 when listed, and every 4th booking at one of its other listed hours as a test, BL-102;
- *           Google Maps Fri/Sat 12:00; LINE Saturday 10:00 and LinkedIn Sunday 19:00, once a week), never the same reel twice on one
+ *           the weekday slots written there, e.g. "Sat 10:00" for LINE: helper.mjs WEEKLY), never the same reel twice on one
  *           network, each site only as far ahead as it accepts a booking. Which reel may go where follows the
  *           page planner (server/editor.html planFits): a long cut only where the channel takes explainers and on
  *           LinkedIn only long cuts; Google Maps never shows people (Google refused one post); a network switched
  *           off in Settings is never planned.
- * USAGE: fitsNetwork(manifest, network, spec) · postSlots(spec, timeZone) · planAhead({reels, networks, posts, slots, ...}) · todayIn(timeZone)
+ * USAGE: fitsNetwork(manifest, network, spec) · postSlots(spec, timeZone) · bookingHours(spec, timeZone) · planAhead({reels, networks, posts, slots, ...}) · todayIn(timeZone)
  * NOTES: Only approved reels reach here (the server filters); approving stays with a person (explainers that pass every check, when the person turns that on: review.mjs approveExplainers).
  */
-import { planWeek, MAX_DAYS_AHEAD, PER_WEEK, THEME_DAYS_ALL } from "./helper.mjs";
+import { planWeek, MAX_DAYS_AHEAD, PER_WEEK, THEME_DAYS_ALL, weeklySlots } from "./helper.mjs";
 
 /* The networks the studio can book by itself, and how many days ahead each accepts (Facebook refuses reels beyond
    29 days; YouTube, Bluesky and Instagram reels have no limit of their own, so two months keeps the queue honest). */
@@ -123,7 +123,7 @@ export function switchedOff(network, spec) {
 
 /** Each daily network's hours from channels.json postTimesJst (BL-070): {network: {usual, others}}. The usual hour is
     19:00 when listed (the hour the studio always used), else the first; an entry with a weekday ("Sun 19:00") is a
-    weekly slot and stays with planWeek's fixed rules. The hours are Japan time, so another audience zone gets {} and
+    weekday slot (helper.mjs WEEKLY). The hours are Japan time, so another audience zone gets {} and
     keeps 19:00. bestBand (BL-250): the hour band the project's own readings found probably better ("10-13", from
     studio.learn best_times, only with enough posts a side); a listed hour inside it becomes the usual one, marked
     learned. The other hours stay as test hours, so the finding keeps being checked. */
@@ -138,6 +138,19 @@ export function postSlots(spec, timeZone = "Asia/Tokyo", bestBand = "") {
     const learned = band && hours.find((h) => +h.slice(0, 2) >= +band[1] && +h.slice(0, 2) <= +band[2]);
     const usual = learned || (hours.includes("19:00") ? "19:00" : hours[0]);
     out[net] = { usual, others: hours.filter((h) => h !== usual), ...(learned ? { learned: bestBand } : {}) };
+  }
+  return out;
+}
+
+/** When the plan posts on every channel of `spec`, for the console to show (BL-070: it worked this out again by itself, and
+    did not know the learned hour): {channel id: {usual, others, days?, learned?}}. days: the weekdays (0 Sunday) of a
+    network that posts on set days only. */
+export function bookingHours(spec, timeZone = "Asia/Tokyo", bestBand = "") {
+  const all = { channels: (spec?.channels || []).map((c) => ({ ...c, off: false })) };
+  const daily = postSlots(all, timeZone, bestBand), weekly = weeklySlots(all), out = {};
+  for (const { id } of all.channels) {
+    const net = Object.keys(CHANNEL_ID).find((n) => CHANNEL_ID[n] === id) || id, days = weekly[net] && Object.keys(weekly[net].at).map(Number);
+    out[id] = days ? { usual: weekly[net].at[days[0]], others: [], days } : daily[net] || { usual: "19:00", others: [] };
   }
   return out;
 }

@@ -2,6 +2,48 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.49.0 (2026-12-23)
+
+### Added
+- **Alerts on your phone.** The studio can tell you when a post failed or was missed, a sign-in is ending, a reel waits
+  for your review, and once a week what to film next. Give it an [ntfy](https://ntfy.sh) topic, or a webhook for Zapier,
+  n8n or your own program (Settings › General & AI). Off until you add an address; each kind has its own switch. Also
+  `GET` and `POST /api/alerts`, and the MCP tool `alerts`.
+- **"Were these taken here?"** Google removes the location from the photos it hands over. In a project with a home place,
+  a new Google Photos import now waits for one answer on Make › Footage before a reel uses it: press the ones from
+  elsewhere, and the rest are ready. What you imported before stays as it was.
+- **Will it post?** Check every connection now says, for each account, whether it is signed in, until when (where the
+  network tells it), and whether a post will go out. Also in the API and MCP.
+- What needs you says so when this computer's clock is not your audience's and a network posts through Chrome here.
+- **What you do, in one line** (Settings › This project). The `llms.txt` draft for your site opens with it.
+- Each choice the studio draws for a reel is kept with its chance, and whether you changed it (`GET /api/log`). A clip that
+  two or more reels swapped out of the same kind of shot comes up a little less.
+- A how-to for a cloud folder as footage, and `LAZYCOW_VERSION` to stay on one version with Docker Compose.
+
+### Changed
+- The editor is in Japanese throughout when the studio is: its panels, buttons, hints, answers, network notes and the
+  new-reel window.
+- Pages no longer wait while the studio counts which themes have enough footage. With 3,000 clips the first count went
+  from 297 to 67 seconds.
+- Posting days and hours are written in one place, and the page shows the hour learned from your results. No booking moves.
+- The AI review shows its fixes beside its mismatches.
+- LINE VOOM is called LINE short video, its name since LINE changed it.
+- Remotion 4.0.551 and playwright-core 1.66.1.
+- For contributors: the server's API is one file per group in `server/routes/`. Every address answers as before, and
+  `server/00_readme.md` says how to add a group.
+
+### Fixed
+- **A video keeps playing.** The page refreshes in the background, and in Review that started the reel again from the
+  beginning, or started one you had paused.
+- **Approve stays on the screen.** From 1024 to 1500 px wide, the Setup chip pushed it off the right edge of the editor.
+- **No more silent first reel.** When no free music could be downloaded, a reel now gets a piece the studio writes itself.
+- **Google Maps:** a second project could post to the first project's listing, because this computer remembered only one.
+  Each project now keeps its own, and stops when the only listing found is another project's.
+- An AI review, clip or sound is not paid for twice when two runs want it at once, and a review that arrived just before a
+  restart is kept.
+- **LINE:** with the account's LINE ID in Settings › Accounts, the helper opens that account, or stops when Chrome is
+  signed in to another one. With several accounts and no ID it stops too. Before, it used the first account in the list.
+
 ## 0.48.0 (2026-12-23)
 
 ### Added

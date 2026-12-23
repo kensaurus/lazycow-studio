@@ -56,6 +56,15 @@ def test_llms_txt_says_what_is_missing_instead_of_inventing_it(monkeypatch):
     assert len(out["missing"]) == 3 and out["text"].startswith("# This project")
 
 
+def test_llms_txt_opens_with_the_projects_own_line_when_it_has_one(monkeypatch):
+    """BL-263: llms.txt's opening quote is a description, and there was no field for it."""
+    from studio import brand, facts
+
+    monkeypatch.setattr(facts, "registry", lambda: {})
+    monkeypatch.setattr(brand, "brand", lambda: {"name": "霧の宿", "nameEn": "Fog Inn", "about": "A six-room inn above the clouds.", "link": ""})
+    assert website.llms_txt([])["text"].startswith("# Fog Inn\n\n> A six-room inn above the clouds.\n\nFog Inn (霧の宿)\n")
+
+
 PSI_ANSWER = {"lighthouseResult": {"categories": {"performance": {"score": 0.42}, "seo": {"score": 0.91}, "accessibility": {"score": None}},
               "audits": {"largest-contentful-paint": {"displayValue": "4.1 s"}, "cumulative-layout-shift": {"displayValue": "0.02"},
                          "total-blocking-time": {"displayValue": "350 ms"},

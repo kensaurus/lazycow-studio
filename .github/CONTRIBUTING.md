@@ -44,7 +44,7 @@ CI runs the same on Ubuntu (`.github/workflows/ci.yml`). Add or change tests wit
 
 | Test | Checks |
 |:--|:--|
-| `test/openapi-routes.test.mjs` | Every route in `server/review.mjs` is in `docs/openapi.yaml`, and back |
+| `test/openapi-routes.test.mjs` | Every route in `server/review.mjs` and `server/routes/` is in `docs/openapi.yaml`, and back |
 | `test/env-example.test.mjs` | Every environment variable the code reads is in `.env.example` |
 | `test/ui-dead.test.mjs` | Every label, style class and top-level name of the page is used |
 

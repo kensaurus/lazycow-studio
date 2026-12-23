@@ -207,6 +207,7 @@ ENGINE = """
 import http.server, sys
 class H(http.server.BaseHTTPRequestHandler):
     def _ok(self):
+        self.rfile.read(int(self.headers.get('Content-Length') or 0))  # an unread body resets the connection on macOS
         self.send_response(200); self.end_headers(); self.wfile.write(b'{}' if 'audio_query' in self.path else b'RIFF')
     do_GET = do_POST = _ok
     def log_message(self, *a): pass

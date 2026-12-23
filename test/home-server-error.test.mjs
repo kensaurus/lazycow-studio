@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assemblePage } from "../server/ui.mjs";
 import { fileURLToPath } from "node:url";
+import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const html = assemblePage(ROOT).replace(/\r\n/g, "\n");
@@ -56,7 +57,7 @@ test("a studio that is really away still reads as not answering", async () => {
 });
 
 test("the missing-Python answer says how to set it up, and both languages have the new line", () => {
-  const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
+  const src = serverSource();
   const line = src.split(/\r?\n/).find((l) => l.includes("function startHelper") || l.includes("existsSync(PY)"));
   assert.ok(line, "startHelper's Python check");
   assert.match(src, /Python is not set up yet \(nothing at \$\{PY\}\)\. Run "npm run setup" once, or double-click Start Lazycow\./);

@@ -119,6 +119,17 @@ function planIssues() {
   }
   return out;
 }
+/* The plan check's sentences come in English from Python; in Japanese they are said again here from its numbers. */
+function planSays(p) {
+  const n = (p.items || []).length;
+  if (lang !== "ja") return p.says;
+  if (p.id === "reading" && n) return tr("rv_p.reading", { n });
+  if (p.id === "same" && n) return tr("rv_p.same", { n });
+  if (p.id === "rhythm" && p.verdict === "look") return tr("rv_p.even");
+  if (p.id === "words" && n) return tr("rv_p.words", { n });
+  return p.says;
+}
+const planLine = (i) => (lang === "ja" && i.sec ? tr("rv_p.line", { s: i.sec.toFixed(1), c: i.cps, l: i.limit, n: (i.cps * i.sec / i.limit).toFixed(1) }) : i.says);
 /* The plan check in Review, beside Approve (GET /api/plan-check): the decision is made there, so what is worth fixing
    shows there too. Lines too fast to read name the line and the time it needs. Loaded for the reel in focus. */
 const rvPlan = {};
@@ -134,7 +145,7 @@ function rvPlanHtml(slug) {
   if (v.verdict === "ok") return `<p class="meta rvplan">${ico("check", "sm")} ${esc(tr("rv_p.ok"))}</p>`;
   const lines = v.parts.filter((p) => p.verdict !== "ok").map((p) => {
     const worst = p.id === "reading" ? (p.items || []).find((it) => it.verdict === "fix") || (p.items || [])[0] : null;
-    return `<li class="${p.verdict === "fix" ? "bad" : ""}">${esc(p.says)}${worst ? ` <span class="meta" lang="ja">「${esc(worst.text)}」 ${esc(worst.says)}</span>` : ""}</li>`;
+    return `<li class="${p.verdict === "fix" ? "bad" : ""}">${esc(planSays(p))}${worst ? ` <span class="meta" lang="ja">「${esc(worst.text)}」 ${esc(planLine(worst))}</span>` : ""}</li>`;
   }).join("");
   // Captions over the wrong picture: the re-cut (py/studio/versions.py) searches those shots again with each caption's
   // own words, beside this reel; the new version waits in Post › Versions to compare (2 Dec 2026: the hint pointed
@@ -179,6 +190,7 @@ document.addEventListener("change", (e) => {
   if (n && n.value !== "") planSave({ [n.dataset.plnum]: Number(n.value) });
 });
 Object.assign(I18N.en, {
+  "rv_p.reading": "{n} line(s) too fast to read.", "rv_p.same": "{n} shot(s) repeat an earlier picture.", "rv_p.even": "All shots run about the same time: vary a few.", "rv_p.words": "{n} line(s) read as machine-written.", "rv_p.line": "{s} s, {c} characters a second (limit {l}): give it {n} s or cut words.",
   "rv_p.ok": "Plan check: every line can be read in its time, every shot shows something new.",
   "rv_p.fix": "Plan check: worth fixing before you approve", "rv_p.recut": "Re-cut the wrong pictures", "rv_p.recutting": "Re-cutting: the shots under the wrong caption are searched again (a few minutes). Compare the new version in", "rv_p.look": "Plan check: worth a look (fine to approve)",
   "ly_w.t.plain": "Plain words",
@@ -222,6 +234,7 @@ Object.assign(I18N.en, {
   "pl_p.morehint": "A repeat is a shot whose picture description matches an earlier one's. Shots without a description are not compared.",
 });
 Object.assign(I18N.ja, {
+  "rv_p.reading": "速すぎて読めない文字が{n}つあります。", "rv_p.same": "{n}カットが前と同じ絵です。", "rv_p.even": "どのカットもほぼ同じ長さです。いくつか変えてください。", "rv_p.words": "{n}つの文が機械的に読めます。", "rv_p.line": "{s}秒で毎秒{c}文字（上限{l}）。{n}秒にするか、文字を減らしてください。",
   "rv_p.ok": "プランチェック：どの字幕も時間内に読めて、どのショットも新しい絵です。",
   "rv_p.fix": "プランチェック：承認の前に直す価値があります", "rv_p.recut": "合わない映像を作り直す", "rv_p.recutting": "作り直しています。字幕に合わない映像を探し直します（数分）。新しい版を比べる場所：", "rv_p.look": "プランチェック：一度見てください（承認してもかまいません）",
   "ly_w.t.plain": "素直な言葉",

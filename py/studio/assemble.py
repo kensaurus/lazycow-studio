@@ -30,8 +30,9 @@ import numpy as np
 from studio.aesthetic import nudge
 from studio.config import DATA, RANCH, RANCH_BRAND, SOURCE, ranch_data
 from studio.guard import assert_copy
-from studio.library import items
+from studio.library import batch, items
 from studio.onerow import one_row
+from studio.picks import drew, leaning
 from studio.projects import save
 from studio.staging import CLOCK_RECIPES, DAY_ORDER, capture_day, clock_order, mark_for, mark_kind, number_lines, staging
 
@@ -590,6 +591,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
     Returns (chosen, trace, the file names used)."""
     from studio import novelty
 
+    lean = leaning()  # BL-278: clips people swapped out of, or into, a shot of this search line
     chosen: list[dict] = []
     trace: list[dict] = []
     used_names: set[str] = set()
@@ -649,7 +651,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
             # drawn at 0.03, and one clip ended up in 14 of the 61 reels booked from 30 Nov.
             key = Path(p["file"]).name.lower()
             score = p.get("match", 0) - 0.01 * len(p["usedIn"]) - led.penalty("clip", key) + nudge(p.get("aesthetic"))
-            score += novelty.DPP_W * dpp.gain(emb_rows.get(p.get("id")))
+            score += novelty.DPP_W * dpp.gain(emb_rows.get(p.get("id"))) + lean.get((slot, key), 0.0)
             if since and (p["captured"] or "") >= since:
                 score += 0.02
             boost = theme.get("boost", {})
@@ -705,7 +707,7 @@ def _pick_shots(theme: dict, rhythm: list[float], allow_faces: bool, since: str 
         i = novelty.gumbel_pick(eligible, rng, variety, k=DRAW_K)
         cand = eligible[i][1]
         is_photo = cand["kind"] == "photo"
-        step["picked"] = cand["file"]
+        step["picked"], step["p"] = cand["file"], round(novelty.draw_share(eligible, i, variety, k=DRAW_K), 4)
         trace.append(step)
         mark = mark_for(marks, cand.get("tod"), cand.get("season"), cand.get("captured")) if marks else None
         if walk:
@@ -790,13 +792,14 @@ def theme_fit(keys: list[str] | None = None, allow_faces: bool = False) -> dict[
     Make reels greys its button below MIN_SHOTS instead of failing after the press."""
     emb_rows = _emb_rows()
     out: dict[str, int] = {}
-    for key in keys if keys is not None else list(THEMES):
-        theme = THEMES.get(key)
-        if not theme:
-            continue
-        chosen, _trace, _names = _pick_shots(theme, RHYTHM[: len(theme["slots"])], allow_faces, None, random.Random(0), 0, emb_rows, None,
-                                             theme_key=key)
-        out[key] = len(chosen)
+    with batch():  # read only: one build of the catalog rows for every theme's searches (a build is a second on 3,000 clips)
+        for key in keys if keys is not None else list(THEMES):
+            theme = THEMES.get(key)
+            if not theme:
+                continue
+            chosen, _trace, _names = _pick_shots(theme, RHYTHM[: len(theme["slots"])], allow_faces, None, random.Random(0), 0, emb_rows, None,
+                                                 theme_key=key)
+            out[key] = len(chosen)
     return out
 
 
@@ -858,9 +861,10 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         rhythm = [max(1.0, round(t * 2) / 2) for t in targets(len(slot_plan), shape["mood"], shape["arc"])]
     rhythm = rhythm or (LONG_RHYTHM if long_cut else TAKE_RHYTHM if take else WALK_RHYTHM if walk else short)[: len(theme["slots"])]
     emb_rows = _emb_rows()
-    chosen, trace, used_names = _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk,
-                                            TAKE_SHOT if take else WALK_SHOT, same_day=same_day, theme_key=key, strict_cap=strict_cap,
-                                            slot_plan=slot_plan)
+    with batch():  # picking writes nothing: one build of the catalog rows for the reel's nine searches or so
+        chosen, trace, used_names = _pick_shots(theme, rhythm, allow_faces, since, rng, variety, emb_rows, marks, walk,
+                                                TAKE_SHOT if take else WALK_SHOT, same_day=same_day, theme_key=key, strict_cap=strict_cap,
+                                                slot_plan=slot_plan)
     if strict_cap and any(step.get("worn") for step in trace):
         from studio.novelty import CLIP_CAP
 
@@ -897,11 +901,11 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
     # fitted to the track the reel will play (before 29 Nov they were fitted to the theme's track, another one).
     from studio.sound import draw_track, library as sound_library
 
-    music_pick = None
+    music_pick, music_p = None, []
     if theme.get("music") == "off" or sound == "ambient":
         pass  # the theme plays its clips' own sound (night sound), or this reel does (studio.premise "ambient")
     elif any(t["kind"] == "music" and t.get("license") in ("CC0", "PDM") for t in sound_library()):
-        music_pick = draw_track({"slug": slug, "theme": key, **({"mood": shape["mood"]} if shape else {})}, 12)
+        music_pick = draw_track({"slug": slug, "theme": key, **({"mood": shape["mood"]} if shape else {})}, 12, chance=music_p)
     bpm = None if long_cut or walk or report else _on_the_beat(theme, chosen, rng, music_pick, shape)
     if shape and bpm is None:  # no beat to follow (no track, or one without a pulse): the arc's lengths on the 0.5 s grid
         from studio.arcs import targets
@@ -917,6 +921,10 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         if c.get("mark"):
             shot["label"], shot["labelEn"] = c["mark"]
         shots.append(shot)
+    used = {c["cand"]["file"] for c in chosen}
+    for step in trace:
+        if step["picked"] and step["picked"] not in used:
+            step["dropped"] = True  # picked, then left out (a pair without its other half): not a person's change
     # Shot treatments (studio.arcs): a reversed sky, a slowed 60 fps clip, a sped-up drone pass, a punch-in; never on
     # a split pair or a clock-ordered day, where the picture has to read as it was filmed.
     if shape and treatments and stage["look"] != "split" and stage["recipe"] not in CLOCK_RECIPES:
@@ -990,6 +998,8 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         project["captureDay"] = days.pop()  # every shot was filmed this day (Japan time)
     if music_pick:
         project["music"] = {"id": music_pick["id"], "start": None}
+        if music_p:
+            drew(project, "music", music_pick["id"], music_p[0])
         if sound == "under":
             from studio.premise import UNDER_VOLUME
 
@@ -1005,6 +1015,8 @@ def assemble(theme: dict, slug: str, allow_faces: bool = False, since: str | Non
         project["theme"] = key
     if shape:
         project.update(mood=shape["mood"], arc=shape["arc"], arcWhy=shape["why"])
+        for k, p in shape["p"].items():
+            drew(project, k, shape[k], p)
     if any(stage.values()):
         project.update(stage)
     project["posts"] = posts_for(theme)
@@ -1111,10 +1123,12 @@ def _on_the_beat(theme: dict, chosen: list[dict], rng: random.Random | None = No
 
 def film_next() -> list[dict]:
     """Themes whose opening shot has fewer than three fresh clips left. What to film next."""
+    filters = {"ranch": True, "noFaces": True, "kind": "video"}
+    with batch():  # read only: one build of the catalog rows for every theme's search
+        pools = {key: items(theme["slots"][0], filters, limit=40) for key, theme in THEMES.items()}
     thin = []
     for key, theme in THEMES.items():
-        filters = {"ranch": True, "noFaces": True, "kind": "video"}
-        pool = items(theme["slots"][0], filters, limit=40)
+        pool = pools[key]
         pool = [p for p in pool if "people" not in p["top"] and p.get("junk", 0) < JUNK_MAX and not p.get("vetoed")]
         if theme.get("device"):
             pool = [p for p in pool if p.get("device") in theme["device"]]

@@ -142,6 +142,8 @@ function cAiLoad() {
   const slug = edit.slug;
   api("/api/ai/review?slug=" + encodeURIComponent(slug)).then((r) => { if (cIss.slug === slug) { cIss.ai = r?.review || false; if (edit?.slug === slug && !atHome()) renderTimeline(); } }).catch(() => { cIss.ai = false; });
 }
+/** An AI review's advice as plain sentences (its fixes are {action, detail}: py/studio/ai.py parse_review). */
+const aiFixes = (rv) => (rv?.fixes || []).map((x) => String(typeof x === "string" ? x : x?.detail || x?.action || "").trim()).filter(Boolean);
 function edIssues() {
   if (!edit || !reel) return [];
   cAiLoad();
@@ -168,6 +170,10 @@ function edIssues() {
     for (const m of ai.mismatches || []) {
       const t = Math.max(0, +m.at || 0), b = beatAt(t), s = shotAt(t);
       out.push({ t: b >= 0 ? [edit.beats[b].startSec, edit.beats[b].endSec] : shotSpan(s), sev: "look", kind: "ai", text: tr("c_is.aimm", { l: String(m.line || "").replace(/\n/g, " "), s: m.shows || "" }), beat: b >= 0 ? b : undefined, shot: b >= 0 ? undefined : s });
+    }
+    for (const f of aiFixes(ai)) {  // BL-076: the reviewer sometimes says a mismatch only here; on the shot it names, else the whole reel
+      const n = +(/\bshot #?(\d+)/i.exec(f)?.[1] || 0) - 1;
+      out.push({ t: edit.shots[n] ? shotSpan(n) : [0, T], sev: "look", kind: "ai", text: tr("c_is.aifix", { f }), shot: edit.shots[n] ? n : undefined });
     }
     for (const c of ai.claims || []) {
       const key = String(c.text || "").replace(/\s/g, "").slice(0, 8), b = edit.beats.findIndex((x) => key && x.ja.replace(/\s/g, "").includes(key));

@@ -443,7 +443,7 @@ async function drawerAct(e) {
         j = await r.json().catch(() => ({}));
       }
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-      toast(`${ico(j.state === "ready" ? "check" : "info", "sm")} ${esc(j.message)} ${tr("pub.helpermark")}`, 14000);
+      toast(`${ico(j.state === "ready" ? "check" : "info", "sm")} ${esc(j.message)}${["ready", "partial"].includes(j.state) ? ` ${tr("pub.helpermark")}` : ""}`, 14000);
     } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 12000); }
     finally { helping.delete(net); paintDrawer(); }
     return true;
