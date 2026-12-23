@@ -129,7 +129,7 @@ function subTabs() {
     const name = head?.querySelector(".bc");
     if (name) name.insertAdjacentHTML("afterend", html); else $("#home").insertAdjacentHTML("afterbegin", html);
   }
-  if (CX_VIEWS.includes(page) && head) head.insertAdjacentHTML("afterend", cxNav());  // what kind and which stage
+  if (CX_VIEWS.includes(page) && head && !document.querySelector("#home .fw")) head.insertAdjacentHTML("afterend", cxNav());  // what kind and which stage
 }
 function paintNav() {
   uiChrome();
@@ -218,7 +218,7 @@ function resumeVideos(was) {
     v.muted = w.muted; v.volume = w.volume; v.playbackRate = w.rate; v.currentTime = w.t; if (w.off) { v.autoplay = false; v.pause(); } else v.play().catch(() => {});
   }
 }
-document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && renderHome.later) { renderHome.later = false; renderHome(true); } });
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement?.matches("#home video") && renderHome.later) { renderHome.later = false; renderHome(true); } });
 function renderHome(force) {
   if (renderHome.shown === page && document.fullscreenElement?.matches("#home video")) { renderHome.later = true; return; }
   // 30 Nov 2026: the open explainer script (EX.sel) is part of the signature, so #/explainer → #/explainer/new redraws at once.
@@ -231,6 +231,7 @@ function renderHome(force) {
   }
   homeSig = sig;
   const watched = renderHome.shown === page ? watchedVideos() : [];
+  fwBefore(renderHome.shown === page);  // how far the parts of a desk were scrolled (46-full-window.js)
   if (renderHome.shown !== page) moVisit();  // a new page visit: its graphics may play their entrance once more
   uiCount(ftNow());  // the private usage count (BL-120): once per page or tool opened
   paintNav();
@@ -238,6 +239,7 @@ function renderHome(force) {
      ideas: renderIdeas, results: renderResults, keys: renderKeys, words: renderWords, review: renderReview, making: renderMaking, videos: renderVideos, product: renderProduct, photos: renderPhotos, explainer: renderExplainer, versions: renderVersions,
      projects: renderProjects, comments: renderComments, workflow: renderWorkflow, home: renderHomePage, more: renderMore }[page] || renderReels)();
   subTabs();
+  fwAfter();  // the player, the list and details buttons (46-full-window.js)
   ftNote();  // a full-mode tool opened by its address in simple mode says so, with the switch
   WN.draw();  // "What needs you" under the header follows what the page knows now
   watchWires();  // any node-and-wire map on the page draws its wires once laid out

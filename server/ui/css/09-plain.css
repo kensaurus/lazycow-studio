@@ -47,7 +47,8 @@
   .fh-card > .i { grid-row: 1 / span 2; } .fh-card > span:not(.cnt) { grid-column: 2 / -1; font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fh-card > i { order: 1; grid-row: 1; grid-column: 4; } .fh-card > .cnt { grid-row: 1; grid-column: 3; }
   .fh-num { display: flex; align-items: center; gap: 12px; } .fh-num > b { font: 700 56px/1 var(--mono); } .fh-stat.warn .fh-num > b { color: var(--bad); } .fh-stat .mtr { flex: none; width: 100%; } .fh-read { display: grid; gap: 4px; justify-items: start; }
   @container (max-width: 64px) { .nshare b { display: none; } }
-  .fh-stats { align-items: start; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); } .rtile .nshare { flex: none; margin-top: 4px; }
+  .fh-stats { align-items: start; } @media (min-width: 641px) { .fh-stats { grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); } } .rtile .nshare { flex: none; margin-top: 4px; }
+  .pnets, .ptypes { position: relative; }  /* a hidden label in a row that scrolls must not widen a phone's page */
   /* Settings, More tools, Comments, YouTube */
   .acctop { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin-bottom: 14px; } .acctop > .accsum { margin: 0; flex: 1 1 380px; } .acctop > .netcheck { margin: 0; flex: 1 1 380px; } .accnum { display: inline-flex; align-items: center; gap: 5px; }
   .sm-hubn { display: flex; justify-content: center; gap: 8px; margin-top: 6px; } .sm-hubn .cnt { color: #1b1e17; background: #f4f1e6; }

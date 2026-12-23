@@ -160,7 +160,7 @@ flowchart LR
   L --> Y[YouTube<br/>private, unlisted, public<br/>or on a schedule]
 ```
 
-![The Reels page: reels waiting for review, each with its first frame and its words](img/reels.webp)
+![The Reels page: the list on the left, the reel as tall as the window, its buttons and where it goes on the right](img/reels.webp)
 
 Three programs run on one computer: a Node server and the studio page (`server/`), a Python pipeline (`py/studio/`), and Remotion for the words on screen (`src/`). More in [docs/architecture.md](architecture.md).
 

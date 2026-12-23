@@ -2,6 +2,28 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.51.0 (2026-12-23)
+
+### Added
+- **The console uses the whole window.** On a wide window, a page that shows a video is one desk: the list on the left,
+  the video as tall as the window in the middle, its facts and buttons on the right. Make › Reels has a new one: go
+  through the reels with J and K, play with Space, open with Enter, and right-click one for its menu. The cards are
+  still there (the grid button).
+- **Today opens with the next post**, playing as it will look, with the ones after it and the week under what needs you.
+- **Full screen: F**, or the button at the end of the tab row. The bars go away and the video fills the screen; Esc brings them back.
+- The list and the details can each be put away with a button, and stay so.
+
+### Changed
+- To review, Explainers, App videos and Photo posts fill the window too, and the week plan's rows grow with it. Windows
+  under 1200 px, tablets and phones look as before.
+- Post › Versions shows the covers of the reels it is about; each opens where you can change it. Today › Comments has its
+  settings beside the inbox, and shows your last answers when there is nothing to answer.
+- The console starts faster: the same data is asked for once, slow reads no longer hold up the pictures, and Instagram's
+  sign-in is no longer checked over the internet each time a page opens. Posting still checks it each time.
+
+### Fixed
+- Make › Footage and Post › Posting were wider than a phone's screen, and Footage's bar of reused clips was too narrow to read.
+
 ## 0.50.0 (2026-12-23)
 
 ### Added

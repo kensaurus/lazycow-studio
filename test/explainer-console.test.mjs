@@ -66,7 +66,7 @@ test("the page sends an explainer's editor address to its own page, and the cons
   assert.match(script, /explainer: renderExplainer/);
   assert.match(body("renderReels"), /vxFilter\(R, vxSel\)/);
   assert.match(body("subTabs"), /cxNav\(\)/, "the type row is part of Reels' one navigation");
-  assert.match(body("reelCard"), /vxChip\(r\)/);
+  assert.match(body("reelFacts"), /vxChip\(r\)/);
 });
 
 test("the explainer routes queue renders one at a time, refuse network shares, and never approve or post", () => {

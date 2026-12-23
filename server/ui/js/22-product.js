@@ -611,7 +611,7 @@ async function pvSendFiles(files, { name = "", app = "" }) {
     if (name) toast(esc(PV.addSay), 20000); else renderHome(true);
     try {
       const q = new URLSearchParams({ file: f.name, ...(kit || name ? { name: kit?.name || name } : { app }), ...(name && PV.story ? { storyOnly: "1" } : {}) });
-      const r = await fetch(`/api/product/files?${q}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: f });
+      const r = await sendRaw(`/api/product/files?${q}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: f });
       const v = await r.json();
       if (!r.ok) throw new Error(v.error || `HTTP ${r.status}`);
       kit = v;

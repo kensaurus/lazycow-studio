@@ -124,6 +124,24 @@ def _token_problem(token: str) -> str | None:
     return problem
 
 
+_KEPT: dict[tuple, tuple[float, dict]] = {}  # (what, Page, token) -> (when it was asked, the answer)
+
+
+def kept(what: str, creds: dict, ask, now: float | None = None):
+    """An answer about this connection, for showing it only: posting asks again. Every page of the console reads the
+    connections when it opens, and each Instagram check asked Facebook over the internet (0.4 s each) while every other
+    read waited (23 Dec 2026). A good answer is kept ten minutes, a refusal never (it may be a
+    passing fault, or being put right); connecting again makes another token, so another key."""
+    now = time.monotonic() if now is None else now
+    key = (what, str(creds.get("page_id") or ""), str(creds.get("token") or ""))
+    hit = _KEPT.get(key)
+    if hit and now - hit[0] < _ALIVE_FOR:
+        return hit[1]
+    out = ask()
+    _KEPT[key] = (now, out)
+    return out
+
+
 def status() -> dict:
     try:
         creds = _load()

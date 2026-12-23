@@ -109,7 +109,7 @@ test("Reels on a phone: each reel is a row (picture left, every action on one li
   assert.match(phone, /\.reels \.rcard \.card-acts \{ position: static; opacity: 1; pointer-events: auto; flex-wrap: nowrap;/, "on one line, always shown (not a hover panel)");
   assert.doesNotMatch(phone, /display: none|visibility: hidden/, "no action hidden");
   // The small actions keep their words as their name and tip (font-size 0 hides only the letters).
-  const card = /\nfunction reelCard\(r\) \{[\s\S]*?\n\}\n/.exec(html)[0];
+  const card = /\nfunction reelFacts\(r\) \{[\s\S]*?\n\}\n/.exec(html)[0];
   for (const a of ["data-remake", "data-alt", "data-skip"]) assert.match(card, new RegExp(`<button class="mini[^>]*${a}=[^>]*>\\$\\{ico\\([^)]*\\)\\}\\$\\{tr\\(`), a);
   assert.match(phone, /\.reels \.rcard \.card-acts \.mini \{[^}]*font-size: 0;/);
   // Reels' head: its buttons share one row on a phone (a long label wraps inside its button), none hidden.

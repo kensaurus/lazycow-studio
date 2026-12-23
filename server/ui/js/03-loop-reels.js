@@ -249,15 +249,16 @@ function renderReels() {
   const house = homeFilter === "all" && !rTheme && !rNet && vxSel === "all" ? R.filter((r) => r.house) : [];
   const simple = uiLevel === "simple";
   const few = simple && !none && R.filter((r) => !r.house).length <= 3;  // up to three reels: the reels themselves, nothing to sort them with
+  const desk = !none && !few && !other && shown.length && fwDesk();  // a wide window: the list, one reel large, its facts (46-full-window.js)
   $("#home").innerHTML = `
     <div class="pagehead rhead">${crumbs([tr("nav.reels"), homeFilter === "all" ? null : "#/"], ...(homeFilter === "all" ? [] : [[tr(homeFilter === "ready" ? "cx.ready" : STATE_KEY[homeFilter])]]))}
       ${footLeftHtml()}
-      <span class="grow"></span>
+      <span class="grow"></span>${none || few || other ? "" : fwViewHtml()}
       ${review.length ? `<button data-act="review" data-kind="open">${ico("eye", "sm")}${review.length > REVIEW_BATCH ? tr("p30_a.reviewnext", { n: REVIEW_BATCH }) : tr("act.review")} <span class="meta">${review.length}</span></button>` : ""}
       ${none ? "" : `<button id="toggleMaker" class="${simple ? "primary " : ""}${showMaker ? "on" : ""}" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
       ${simple ? `<button type="button" class="linkbtn" data-vxnew="1" aria-expanded="${vxNewOpen}">${esc(tr("fj_c.other"))}</button>` : `<button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}" data-kind="make">${ico("plus", "sm")}${tr("vx.new")}</button>`}`}
     </div>
-    ${vxNewHtml()}
+    ${desk ? `<div id="queueBox">${queueBoxHtml()}</div>${fwReelsHtml(R, shown)}` : `${vxNewHtml()}
     ${homeFilter === "all" && !showMaker && vxSel === "all" ? (none ? (fjState() ? fjHtml(fjState()) : firstHtml()) : few ? (fjState()?.at === "make" ? fjHtml(fjState()) : "") : leadHtml()) : ""}
     ${showMaker ? makerHtml() : ""}
     <div id="queueBox">${queueBoxHtml()}</div>
@@ -265,7 +266,7 @@ function renderReels() {
     ${other ? vxOtherHtml() : none ? "" : few && shown.length ? (fjState()?.at === "make" ? "" : groupCards("none", shown)) : `<div class="reeltools">${reelPickBar(R)}${shown.length ? groupBar() : ""}</div>
     ${shown.length ? groupReels(shown).map(groupHtml).join("") : vxSel !== "all" && !vxFilter(R, vxSel).some((r) => !r.house) ? vxEmptyHtml() : `<div class="reels"><div class="empty mascot" style="grid-column:1/-1">${kenji("point")}<b>${tr("home.emptyfilter")}</b><span>${tr("home.emptyfilterhint")}</span>
         <button data-hf="all" data-rpickclear="1" data-kind="open">${tr("st.all")}</button></div></div>`}`}
-    ${house.length ? groupHtml({ key: "house", items: house, house: true }, 99) : ""}`;
+    ${house.length ? groupHtml({ key: "house", items: house, house: true }, 99) : ""}`}`;
 }
 /* ---------- layout pass (18 Nov): Reels filters by theme and network (beside the state filter), and the groups past
    the newest two folded to one line each with their counts and first pictures: 242 reels were a 9-screen stack. ---------- */
@@ -623,31 +624,40 @@ function freshBadge(r) {
   const tip = tr("fr.tip", { n: r.fresh, c: pct(p.clip), m: pct(p.music), f: pct(p.family), l: pct(p.line), t: pct(p.caption) });
   return `<span class="fr-badge fr-${band}" title="${esc(tip)}" aria-label="${esc(tip)}">${tr("fr.badge", { n: r.fresh })}</span>`;
 }
+const needsConsent = (r) => r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() && !["skip", "posted", "house"].includes(reelState(r));
+/** Over the picture of a reel being made: its stage, how far it is, and Stop. */
+function reelJobHtml(r) {
+  if (!busyJob(r)) return "";
+  const j = r.job || {}, pct = j.status === "running" ? Math.round(100 * Math.max(0.03, (j.stage - 1 + 0.5) / j.stages)) : 0;
+  return `<div class="ring"><div>${ico(j.status === "queued" ? "hourglass" : j.kind === "youtube" ? "send" : "clapper")}<div class="meta live-label" style="margin-top:6px">${esc(j.status === "queued" ? tr("job.queued", { n: j.position }) : j.label || "")}</div>
+        ${j.status === "running" ? `<div class="sbar"><i class="live-bar" style="width:${j.pct || pct}%"></i></div>` : ""}
+        <div class="meta live-sec eta">${j.eta != null ? `${j.status === "running" ? j.pct + "% · " : ""}${mins(j.eta)}` : j.status === "running" ? `${j.seconds || 0}s` : ""}</div>
+        ${j.cancellable ? `<button data-cancel="${esc(r.slug)}" style="margin-top:8px" data-kind="drop">${ico("x", "sm")}${tr("job.stop")}</button>` : ""}</div></div>`;
+}
 function reelCard(r) {
   const s = reelState(r), j = r.job || {};
-  const pct = busyJob(r) && j.status === "running" ? Math.round(100 * Math.max(0.03, (j.stage - 1 + 0.5) / j.stages)) : 0;
-  // "7 to check" is a way in, not a tooltip: it opens the reel on the first clip to look at.
-  const looks = lookChecks(r);
-  const flags = looks.length && r.status === "rendered" ? `<button class="checkbtn" data-checks="${esc(r.slug)}" title="${esc(looks.map((c) => `clip ${c.i + 1} ${c.file}: ${c.flags.join(", ")}`).join("\n"))}">${ico("alert", "sm")} ${tr(looks.length === 1 ? "card.check1" : "card.checkn", { n: looks.length })}</button>` : "";
   // A badge on the picture, not a text line: on 17 Nov "faces: consent?" filled most cards and buried what needed
   // doing. Only where the reel can still go out (a rejected, replaced or posted reel has nothing left to decide).
-  const consent = r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() && !["skip", "posted", "house"].includes(s)
+  const consent = needsConsent(r)
     ? `<span class="consent-dot" title="${esc(tr("card.consenttip"))}">${ico("user", "sm")}</span>` : "";
   const unreviewed = r.status === "rendered" && !r.house && s !== "making";
-  const ready = !r.house && r.rendered && !busyJob(r);
   const vid = !busyJob(r) ? reelVid(r) : "";
   return `<article class="rcard st-${s}" data-open="${r.slug}"${vid ? ` data-vid="${esc(vid)}"` : ""} tabindex="0" role="link" title="${esc(`${r.house ? "★ " : ""}${tr(KINDS[kindOf(r)].label)} · ${r.slug}${r.sameHook > 2 ? " · " + tr("w.samehook", { n: r.sameHook }) : ""}`)}" aria-label="${esc(`${r.title || r.slug} · ${stateLine(r, s)}${unreviewed ? " · " + tr("st.review") : ""}`)}">
     <div class="thumb" style="background-image:url('${r.hook ? thumb(r.hook, 360) + "&v=" + (r.updated || 0) : ""}')">
       <span class="spill s-${s}">${s === "posted" ? ico("check", "sm") : s === "scheduled" ? ico("cal", "sm") : ""}${esc(stateLine(r, s))}</span>
       ${unreviewed ? `<span class="review-dot" title="${tr("st.review")}">${ico("eye", "sm")}</span>` : ""}${consent}
       ${quickPlayHtml(r)}
-      ${busyJob(r) ? `<div class="ring"><div>${ico(j.status === "queued" ? "hourglass" : j.kind === "youtube" ? "send" : "clapper")}<div class="meta live-label" style="margin-top:6px">${esc(j.status === "queued" ? tr("job.queued", { n: j.position }) : j.label || "")}</div>
-        ${j.status === "running" ? `<div class="sbar"><i class="live-bar" style="width:${j.pct || pct}%"></i></div>` : ""}
-        <div class="meta live-sec eta">${j.eta != null ? `${j.status === "running" ? j.pct + "% · " : ""}${mins(j.eta)}` : j.status === "running" ? `${j.seconds || 0}s` : ""}</div>
-        ${j.cancellable ? `<button data-cancel="${esc(r.slug)}" style="margin-top:8px" data-kind="drop">${ico("x", "sm")}${tr("job.stop")}</button>` : ""}</div></div>` : ""}
+      ${reelJobHtml(r)}
       ${r.job?.status === "error" ? `<div class="ring"><div class="meta" style="color:var(--bad)" title="${esc((j.lines || []).slice(-1)[0] || "")}">${ico("alert")}<br>${esc(plainFail((j.lines || []).slice(-1)[0]))}</div></div>` : ""}
     </div>
-    <div class="rcbar">${r.house ? "" : vxChip(r)}${r.rendered && !busyJob(r) ? scoreBadge(r.slug) : ""}${uiLevel === "simple" ? "" : freshBadge(r)}<span class="grow"></span><span class="dur">${r.seconds}s</span></div>
+    ${reelFacts(r)}</article>`;
+}
+/** What a card says and does under its picture: the desk shows the same beside the big video (46-full-window.js). */
+function reelFacts(r) {
+  const s = reelState(r), unreviewed = r.status === "rendered" && !r.house && s !== "making", ready = !r.house && r.rendered && !busyJob(r), looks = lookChecks(r);
+  // "7 to check" is a way in, not a tooltip: it opens the reel on the first clip to look at.
+  const flags = looks.length && r.status === "rendered" ? `<button class="checkbtn" data-checks="${esc(r.slug)}" title="${esc(looks.map((c) => `clip ${c.i + 1} ${c.file}: ${c.flags.join(", ")}`).join("\n"))}">${ico("alert", "sm")} ${tr(looks.length === 1 ? "card.check1" : "card.checkn", { n: looks.length })}</button>` : "";
+  return `<div class="rcbar">${r.house ? "" : vxChip(r)}${r.rendered && !busyJob(r) ? scoreBadge(r.slug) : ""}${uiLevel === "simple" ? "" : freshBadge(r)}<span class="grow"></span><span class="dur">${r.seconds}s</span></div>
     <div class="body">
       <div class="t clamp" lang="ja" title="${esc(r.title || r.slug)}">${esc(vxTitle(r))}</div>
       ${flags ? `<div class="meta row-tight">${flags}</div>` : ""}
@@ -660,7 +670,7 @@ function reelCard(r) {
         ${vxType(r) === "explainer" ? `<a class="btn mini" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<button class="mini" data-remake="${esc(r.theme || "")}" title="${esc(tr("act.newversiontip"))}" data-kind="make">${ico("refresh", "sm")}${tr("act.newversion")}</button>
         <button class="mini" data-alt="${esc(r.slug)}" title="${esc(tr("act.openingtip"))}" data-kind="make">${ico("clapper", "sm")}${tr("act.opening")}</button>`}
         <button class="mini ${isSkipped(r.slug) ? "on" : ""}" data-skip="${r.slug}" data-kind="quiet">${ico("x", "sm")}${tr(isSkipped(r.slug) ? "act.unskip" : "act.skip")}</button></div>` : ""}
-    </div></article>`;
+    </div>`;
 }
 
 /* What a reel says, against the others: new words waiting for a render, the same words as another reel, or a much-used headline. */

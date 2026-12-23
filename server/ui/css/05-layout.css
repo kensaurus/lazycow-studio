@@ -238,6 +238,10 @@
   .ver-pick a { gap: 8px; } .ver-pick a span[lang] { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ver-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: start; margin-top: 8px; }
   .ver-side { display: grid; gap: 10px; min-width: 0; align-content: start; } .ver-side > * { margin: 0; }
+  .ver-tiles { list-style: none; margin: 14px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 16px; } .ver-tiles li { flex: none; width: calc(var(--vt, 300px) * .5625); }
+  .ver-tiles a { display: grid; gap: 6px; justify-items: start; color: inherit; text-decoration: none; } .ver-tiles b { line-height: 1.4; }
+  .ver-pic { height: var(--vt, 300px); width: 100%; display: grid; place-items: center; overflow: hidden; background: #111; color: #fff; border: 1px solid var(--line); } .ver-pic img { width: 100%; height: 100%; object-fit: cover; }
+  .ver-tiles a:is(:hover, :focus-visible) .ver-pic { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
   .ver-kept summary { cursor: pointer; margin-top: 6px; } .ver-kept[open] summary { margin-bottom: 4px; }
   @media (max-width: 1000px) { .ver-body { grid-template-columns: minmax(0, 1fr); } }
   /* Review: the queue on the left, one reel in focus on the right */

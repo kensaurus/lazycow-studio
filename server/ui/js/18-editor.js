@@ -1314,7 +1314,7 @@ document.addEventListener("change", async (e) => {
   const file = f.files[0];
   TL.busy = true; TL.error = ""; route();
   try {
-    const r = await fetch(`/api/vlogs/timeline?name=${encodeURIComponent(file.name.slice(-8))}`, { method: "POST", body: file });
+    const r = await sendRaw(`/api/vlogs/timeline?name=${encodeURIComponent(file.name.slice(-8))}`, { method: "POST", body: file });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
     TL.data = j; toast(`${ico("check", "sm")} ${esc(lang === "ja" ? "タイムラインを取り込みました。元のファイルは削除しました。" : "Timeline brought in. The file you chose was deleted from the studio.")}`, 6000);
@@ -1325,14 +1325,14 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest?.("[data-tlsave], [data-tlforget]");
   if (!t) return;
   if (t.dataset.tlforget) {
-    const r = await fetch("/api/vlogs/timeline/forget", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    const r = await sendRaw("/api/vlogs/timeline/forget", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     if (r.ok) { TL.data = { imported: null }; toast(`${ico("check", "sm")} ${esc(lang === "ja" ? "タイムラインを削除しました。" : "The Timeline is removed from this project.")}`, 5000); route(); }
     return;
   }
   const changes = [];
   document.querySelectorAll("[data-tlname]").forEach((i) => { const [day, id] = i.dataset.tlname.split("|"); changes.push({ day, id, name: i.value }); });
   document.querySelectorAll("[data-tlshow]").forEach((i) => { const [day, id] = i.dataset.tlshow.split("|"); const c = changes.find((x) => x.day === day && x.id === id); if (c) c.show = i.checked; });
-  const r = await fetch("/api/vlogs/timeline/choose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) });
+  const r = await sendRaw("/api/vlogs/timeline/choose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) });
   const j = await r.json().catch(() => ({}));
   if (r.ok) { TL.data = j; toast(`${ico("check", "sm")} ${esc(lang === "ja" ? "保存しました。次に作る動画から使われます。" : "Saved. The next videos you make use them.")}`, 5000); route(); }
   else toast(`${ico("alert", "sm")} ${esc(j.error || tr("et.nosave"))}`, 6000);
@@ -1454,7 +1454,7 @@ const PROB = {
   causeFix(c, ja) { return (PROB_CAUSE[c] || PROB_CAUSE.other)[ja ? 3 : 2]; },
   close() { this.open = false; $("#probPanel")?.remove(); },
   async dismiss(id) {
-    const r = await fetch("/api/problems/dismiss", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+    const r = await sendRaw("/api/problems/dismiss", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { toast(`${ico("alert", "sm")} ${esc(j.error || tr("et.nodismiss"))}`, 6000); return; }
     this.items = j.items || []; await this.load();  // load again: the page's own lines (Chrome sign-in checks) stay in the list

@@ -317,20 +317,22 @@ function exPhoneHtml(doc, i) {
   const view = EXE.view || (frameOk && EX.text === EXE.loaded ? "frame" : "live");
   const tabs = `<div class="exviews" role="tablist">${frameOk ? `<button role="tab" aria-selected="${view === "frame"}" class="${view === "frame" ? "on" : ""}" data-exv="frame">${esc(tr(vid ? "ex.video" : "ex.sheet"))}</button>` : ""}<button role="tab" aria-selected="${view === "live"}" class="${view === "live" ? "on" : ""}" data-exv="live">${esc(tr("exe.live"))}</button></div>`;
   let body;
+  const W = fwPhoneW();  // as tall as a wide window allows
+  document.documentElement.style.setProperty("--fwph", `${W}px`);
   if (view === "frame" && vid) body = `<video class="exphone-v" src="${vid}#t=${Math.max(0, t.b - 0.6).toFixed(2)}" preload="metadata" muted playsinline controls></video>`;
-  else if (view === "frame" && sh) body = `<div class="exphone-s" style="${exSheetCrop(sh, i, 216)}"></div>`;
+  else if (view === "frame" && sh) body = `<div class="exphone-s" style="${exSheetCrop(sh, i, W)}"></div>`;
   else {
     const [icon, color] = EXE_KIND[s.kind] || ["info", "#555"], lib = exeLib(s.src), a = lib ? exAsset(lib.id) : null;
     const pic = a?.thumbs?.[0] ? `<span class="exmock-pic" style="background-image:url('${thumb(a.thumbs[0], 320)}')"></span>` : "";
     const list = (s.items || s.steps || s.hours || s.bars || s.pins || []).slice(0, 6);
-    body = `<div class="exmock k-${esc(s.kind)}" style="--k:${color}">${pic}
+    body = `<div class="exmock k-${esc(s.kind)}" style="--k:${color};zoom:${(W / 216).toFixed(3)}">${pic}
       ${s.kicker ? `<span class="exmock-kick">${esc(s.kicker)}</span>` : ""}
       ${s.big || s.value != null || s.count != null ? `<b class="exmock-big">${esc(s.big || (s.value != null ? `${s.value}${s.unit || ""}` : `×${s.count}`))}</b>` : `<span class="exmock-ico">${ico(icon)}</span>`}
       <p class="exmock-ja" lang="ja">${exMarked(s.ja)}</p>${s.en ? `<p class="exmock-en">${exMarked(s.en)}</p>` : ""}
       ${list.length ? `<ul class="exmock-list">${list.map((x) => `<li>${x.icon ? exeSvg(x.icon, 16) : ""}${x.at ? `<b>${esc(x.at)}</b> ` : x.value != null ? `<b>${esc(x.value)}</b> ` : ""}<span lang="ja">${exMarked(x.ja)}</span></li>`).join("")}</ul>` : ""}
       ${s.source ? `<span class="exmock-src">${esc(s.source)}</span>` : ""}</div>`;
   }
-  return `<div class="exphone">${tabs}<div class="exphone-f">${body}</div><span class="meta exphone-t">${esc(`${exeClock(t.a)}–${exeClock(t.b)}`)}</span></div>`;
+  return `<div class="exphone" style="--ph:${W}px">${tabs}<div class="exphone-f">${body}</div><span class="meta exphone-t">${esc(`${exeClock(t.a)}–${exeClock(t.b)}`)}</span></div>`;
 }
 /* One field of the form: its label, its input, its fit meter where words have a limited room, its checker marks. */
 function exFieldMsgs(i, key) {

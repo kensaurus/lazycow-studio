@@ -55,7 +55,7 @@ function lnDayHead(d, model) {
 }
 function laneSvg(model) {
   LANES.m[model.id] = model;
-  const rh = model.mode === "chips" ? 58 : 24;
+  const rh = model.rh || (model.mode === "chips" ? fwLaneH(model.rows.length) : 24);
   const rows = model.rows.map((r) => `<li title="${esc(r.name)}">${netLogo(chOf(r.key), "sm")}<span>${esc(r.name)}</span></li>`).join("");
   const fresh = !moCalm() && !moState().shown.has("ln:" + model.id);
   if (fresh) moState().shown.add("ln:" + model.id);
@@ -81,7 +81,7 @@ function drawLanes() {
   for (const el of document.querySelectorAll(".lanes[data-lanes]")) {
     const m = LANES.m[el.dataset.lanes], svg = el.querySelector(".ln-svg");
     if (!m || !svg) continue;
-    const W = Math.max(140, Math.round(svg.parentElement.clientWidth)), chips = m.mode === "chips", rh = chips ? 58 : 24, H = rh * m.rows.length;
+    const W = Math.max(140, Math.round(svg.parentElement.clientWidth)), chips = m.mode === "chips", rh = m.rh || (chips ? fwLaneH(m.rows.length) : 24), H = rh * m.rows.length;
     const cw = W / m.days.length, sig = `${W}|${m.sig || ""}|${JSON.stringify(LANES.cur[m.id] || null)}|${LANES.pick || ""}`;
     m.geo = { W, H, cw, rh };
     if (svg.dataset.sig === sig && svg.childElementCount) { lnPlace(el, m); continue; }
