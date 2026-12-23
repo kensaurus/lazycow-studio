@@ -151,6 +151,7 @@ def _app_row(ref: str) -> dict | None:
 
 def lib_rows(ids) -> dict[int, dict]:
     """The library rows for these ids: path, kind, duration, person score, faces. Read only."""
+    ids = list(ids)  # read twice below: a generator was empty the second time, and every clip "not in the library"
     apps = {i for i in ids if isinstance(i, str)}
     found = {i: row for i in apps if (row := _app_row(i))}
     ids = sorted({int(i) for i in ids if i not in apps})

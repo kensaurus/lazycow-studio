@@ -2,6 +2,12 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.51.2 (2026-12-23)
+
+### Fixed
+- Explainers: the check said every library picture "is not in the library", so an explainer could not be checked, saved or
+  rendered again (since 0.46.0). Finished videos and booked posts were not affected.
+
 ## 0.51.1 (2026-12-23)
 
 ### Fixed

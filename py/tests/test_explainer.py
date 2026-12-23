@@ -213,6 +213,20 @@ def test_an_explainer_is_posted_only_once_a_person_approved_it(tmp_path):
         assert con.execute("SELECT recipe FROM drafts WHERE slug = 'story-cafe-approve'").fetchone()[0] == "explainer"
 
 
+def test_the_check_finds_the_pictures_in_the_catalog_itself(tmp_path):
+    """As the studio asks: no rows handed in. Every clip was "not in the library", so nothing could be saved (0.46.0 to 0.51.1)."""
+    from studio.db import connect
+
+    ids = []
+    with connect() as con:
+        for name, kind, sec in (("cover.mp4", "video", 20.0), ("end.jpg", "photo", None)):
+            (tmp_path / name).write_bytes(b"x")
+            ids.append(con.execute("INSERT INTO assets (path, kind, duration) VALUES (?, ?, ?)", (str(tmp_path / name), kind, sec)).lastrowid)
+    s = script()
+    s["scenes"][0]["src"], s["scenes"][-1]["src"] = f"lib:{ids[0]}@1+6", f"lib:{ids[1]}"
+    assert ex.check(s)["errors"] == []
+
+
 def test_the_networks_an_explainer_goes_to():
     spec = {c["id"]: c for c in json.loads((ROOT / "shared" / "channels.json").read_text(encoding="utf-8"))["channels"]}
     to = {k for k, c in spec.items() if ex.wants({**c, "off": False, "id": k}, 35)}
