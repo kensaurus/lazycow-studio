@@ -102,6 +102,25 @@ def test_connect_send_once_and_the_key_stays_out_of_the_kit_and_the_upload(app, 
     assert [m for m, _, _ in mushi["calls"][calls:]] == ["POST"], "the same file is asked about, not uploaded twice"
 
 
+@pytest.mark.parametrize("pid, more, title", [
+    ("social-9x16", {}, "Demo intro"),
+    ("social-9x16", {"tagline": "写真を一本のフィルムに"}, "Demoの紹介"),
+    ("social-9x16--camera", {}, "One roll, start to finish"),
+    ("social-9x16--gone", {}, "Demo"),
+])
+def test_each_video_goes_under_its_own_name(app, mushi, pid, more, title):
+    at = app.parent / "kit.json"
+    kit = json.loads(at.read_text(encoding="utf-8"))
+    kit["app"].update(more)
+    kit["stories"] = [{"id": "camera", "kind": "feature", "title": "One roll, start to finish", "scenes": []}]
+    at.write_text(json.dumps(kit), encoding="utf-8")
+    for kind in ("mp4", "json"):
+        (app / f"{pid}.{kind}").write_bytes((app / f"social-9x16.{kind}").read_bytes())
+    ml.connect({"name": "demo", "code": code(mushi["api"])})
+    ml.send({"name": "demo", "preset": pid})
+    assert (mushi["seen"]["asked"]["title"], mushi["seen"]["asked"]["app"]) == (title, "Demo")
+
+
 def test_a_refused_code_is_not_kept(app, mushi):
     with pytest.raises(ml.KitError, match="does not accept this code"):
         ml.connect({"name": "demo", "code": code(mushi["api"], key="another_key_12345")})

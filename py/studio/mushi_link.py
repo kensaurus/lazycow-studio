@@ -31,7 +31,7 @@ from pathlib import Path
 from studio import paid_voice, voice, voice_models
 from studio.config import DATA, ffmpeg_bin
 from studio.product_encoding import base
-from studio.product import HOME, KitError, _Hop, _public_https, _write_kit, edit_kit, film_settings, kit_view, kits, load_kit, plan, said_lines, same_app, versions, PRESETS
+from studio.product import HOME, KitError, _Hop, _lang, _public_https, _write_kit, edit_kit, film_settings, kit_view, kits, load_kit, plan, said_lines, same_app, versions, PRESETS
 
 UUID = re.compile(r"^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$", re.I)
 FORMATS = {"social-9x16": "tall", "play-promo": "wide", "social-1x1": "square"}
@@ -227,6 +227,16 @@ def _checked(url: str, key: str) -> dict:
     return {}
 
 
+def _titled(kit: dict, pid: str) -> str:
+    """The video's own name: its story's title, or the app's intro. Mushi shows the app, the shape and the length beside it."""
+    sid = pid.partition("--")[2]
+    story = next((s for s in kit.get("stories") or [] if s["id"] == sid), None) if sid else None
+    app = kit["app"]["name"]
+    if sid:
+        return (story or {}).get("title") or app  # an earlier video of a story that is gone
+    return f"{app}の紹介" if _lang(kit) == "ja" else f"{app} intro"
+
+
 def send(req: dict) -> dict:
     """{name, preset} the newest video of that format, {name, version} an earlier one, or {name, explainer} an explainer
     that shows the app, into the app's Mushi project."""
@@ -234,7 +244,7 @@ def send(req: dict) -> dict:
     link = kit.get("mushi")
     if not link:
         raise KitError("Connect this app to Mushi first.", "not_connected", 409)
-    home, title, ref = HOME / kit["name"], kit["app"]["name"], ""
+    home, title, ref = HOME / kit["name"], "", ""
     if req.get("explainer"):
         slug = str(req["explainer"])
         folder = DATA / "renders" / f"story-{slug}"
@@ -256,6 +266,7 @@ def send(req: dict) -> dict:
         if base(pid) not in PRESETS or not file.is_file() or not about.is_file():
             raise KitError("Make this video first, then send it.", "not_found", 404)
         facts = json.loads(about.read_text(encoding="utf-8"))
+    title = title or _titled(kit, pid)
     raw = file.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     sent = link.setdefault("sent", {})

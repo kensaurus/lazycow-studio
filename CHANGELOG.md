@@ -2,6 +2,12 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.51.4 (2026-12-23)
+
+### Changed
+- Videos sent to Mushi go under their own name, such as "One roll, start to finish" or "Cheezu intro", in the app's language.
+  Before, each was called by the app's name. **Send again** renames one that is already there, without a second upload (your own Mushi: from 23 December).
+
 ## 0.51.3 (2026-12-23)
 
 ### Fixed
