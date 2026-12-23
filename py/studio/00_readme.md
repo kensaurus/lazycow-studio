@@ -21,6 +21,7 @@
 | score | The music and sound effects of an app video, made here from sine waves and noise: nothing to credit. |
 | voice | Reads lines aloud with a voice Windows (`win/say.ps1`) or macOS has, or keeps the person's own recordings. Nothing is sent. |
 | alert_key | Keeps the address and key of the alerts (`server/notify.mjs`) sealed for this user. |
+| mushi_signin | Connects every app here to its Mushi project after one approval in Mushi (the device sign-in of RFC 8628), with no code to copy. |
 | mushi_link | Sends a finished app video to the app's Mushi project, once a person has connected it. The key is sealed for this user. |
 | product_encoding | **How a product video is encoded** (docs/product-kit.md › Encoding): `resolve` layers the preset's store-compliant defaults, the kit's hints, this project's defaults (`<data>/product-encoding.json`) and the render's own fields, then checks ranges, how the fields fit together (constrained CBR holds one rate, the H.264 level) and the store's rules (`shared/product-presets.json` `encoding.stores`: error = required, warn = recommended). `video_args` makes the x264 arguments; `check_file` judges what ffprobe measured. |
 | aesthetic | **LAION aesthetic predictor** (MIT): a linear head on the stored OpenAI CLIP ViT-B/32 embedding, 1–10. `library.items` adds `aesthetic`; `assemble` nudges by at most ±0.02 and keeps it in the trace. The head lives in `<data>/bin`; without it nothing changes. |

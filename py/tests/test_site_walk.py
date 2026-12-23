@@ -101,6 +101,7 @@ def library(monkeypatch, tmp_path):
     import contextlib
 
     import studio.db as db
+    import studio.perf  # noqa: F401 - loaded first: it keeps the connect it finds, and must not keep the fake one below
 
     class NoEmbeddings:
         def execute(self, *a):

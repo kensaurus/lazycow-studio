@@ -1,6 +1,7 @@
 /* ---------- A finished app video, in the app's Mushi project (22 Dec 2026) ----------
-   One quiet row under a finished video. Not connected: "Send to Mushi" opens a box for the code Mushi's App videos page
-   gives (a key, so only a person pastes it; py/studio/mushi_link.py keeps it sealed). Connected: it says the video is
+   One quiet row under a finished video. Not connected: "Send to Mushi" opens the window that connects every app at once
+   (45-mushi-connect.js); from there, a box for the code Mushi's App videos page gives for one app (a key, so only a
+   person pastes it; py/studio/mushi_link.py keeps it sealed). Connected: it says the video is
    there, with a link to watch it, and new videos follow by themselves unless that is switched off. */
 Object.assign(I18N.en, {
   "pm.send": "Send to Mushi", "pm.why": "Your team can watch it in the app's Mushi project.", "pm.in": "In Mushi: {p}", "pm.not": "Not in Mushi yet: {p}", "pm.open": "Watch it there", "pm.again": "Send again",
@@ -14,7 +15,7 @@ Object.assign(I18N.ja, {
 });
 const PM = { open: false, busy: false, err: "", code: "" };
 /** The way in, before a Mushi project is connected: one small button beside Download. */
-const pmIcon = (k, r) => (r.ok && !k.mushi && !PM.open && !PM.busy ? `<button type="button" class="icon" data-pmopen="1" title="${esc(`${tr("pm.send")}. ${tr("pm.why")}`)}" aria-label="${esc(tr("pm.send"))}">${ico("send")}</button>` : "");
+const pmIcon = (k, r) => (r.ok && !k.mushi && !PM.open && !PM.busy ? `<button type="button" class="icon" data-mcopen="1" title="${esc(`${tr("pm.send")}. ${tr("pm.why")}`)}" aria-label="${esc(tr("pm.send"))}">${ico("send")}</button>` : "");
 function pmHtml(k, preset, r) {
   const link = k.mushi, sent = link && Object.values(link.sent || {}).some((x) => x.preset === preset && String(x.at) >= String(r.made));
   const err = PM.err ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(PM.err)}</p>` : "";
@@ -25,7 +26,7 @@ function pmHtml(k, preset, r) {
   if (!PM.open) return "";  // its button is one of the row's: pmIcon
   return `<div class="pm open"><p>${esc(tr("pm.how"))}</p>
       <div class="pm-row"><input id="pmCode" aria-label="${esc(tr("pm.code"))}" placeholder="mushi1.…" autocomplete="off" spellcheck="false" value="${esc(PM.code)}">
-      <button type="button" class="primary" data-pmconnect="1" data-kind="send">${esc(tr("pm.connect"))}</button><button type="button" class="linkbtn" data-pmcancel="1">${esc(tr("pm.cancel"))}</button></div>${err}</div>`;
+      <button type="button" class="primary" data-pmconnect="1" data-kind="send">${esc(tr("pm.connect"))}</button><button type="button" class="linkbtn" data-mcopen="1">${esc(tr("mc.open"))}</button><button type="button" class="linkbtn" data-pmcancel="1">${esc(tr("pm.cancel"))}</button></div>${err}</div>`;
 }
 async function pmDo(what, more = {}) {
   const name = PV.kit?.name, preset = pvKey();
@@ -59,10 +60,10 @@ async function pmExplainer(b) {
 document.addEventListener("click", (e) => {
   const x = e.target.closest?.("[data-pmexplainer]");
   if (x) return void pmExplainer(x);
-  const b = e.target.closest?.("[data-pmopen], [data-pmcancel], [data-pmconnect], [data-pmsend], [data-pmforget]");
+  const b = e.target.closest?.("[data-pmcancel], [data-pmconnect], [data-pmsend], [data-pmforget]");
   if (!b) return;
   const d = b.dataset;
-  if (d.pmopen || d.pmcancel) { Object.assign(PM, { open: !!d.pmopen, err: "", code: "" }); pvPaintAct(); document.getElementById("pmCode")?.focus(); return; }
+  if (d.pmcancel) { Object.assign(PM, { open: false, err: "", code: "" }); pvPaintAct(); return; }
   if (d.pmconnect) { PM.code = document.getElementById("pmCode")?.value.trim() || ""; return void pmDo("connect", { code: PM.code }); }
   pmDo(d.pmsend ? "send" : "forget");
 });

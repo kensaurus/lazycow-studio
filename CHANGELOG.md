@@ -2,6 +2,18 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.50.0 (2026-12-23)
+
+### Added
+- **Connect Mushi, all apps at once.** Press **Connect Mushi** on Make › App videos and approve it once in Mushi. The
+  studio lists your apps, each with the Mushi project it seems to be, connects them, and sends the videos you already
+  have. There is no code to copy. Each app gets a key that reaches its videos only. A connect code still works for one
+  app or an older Mushi. Also the MCP tool `connect_mushi` and `POST /api/product/mushi/signin`; a person always gives
+  the approval. An app connected to another team stays there until you move it.
+
+### Security
+- hono 4.13.28 in the HyperFrames engine.
+
 ## 0.49.0 (2026-12-23)
 
 ### Added

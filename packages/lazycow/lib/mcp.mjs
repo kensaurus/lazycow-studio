@@ -729,7 +729,7 @@ const TOOLS = [
   {
     name: "send_video_to_mushi",
     title: "Send an app video to Mushi",
-    description: "Put a finished app video into the app's Mushi project (mushi.kensaur.us, or a Mushi you run), where the team can watch it under App videos. The app must be connected first: a person does that on the page (Make, App videos, Send to Mushi) with the code Mushi shows, because it is a key. Connected apps send every new video by themselves unless that is switched off. Mushi keeps one copy of a file, so sending it again is safe. voices true sends one line of that video in every voice that is here instead: the team compares them in Mushi, and the one they pick reads the next video.",
+    description: "Put a finished app video into the app's Mushi project (mushi.kensaur.us, or a Mushi you run), where the team can watch it under App videos. The app must be connected first: connect_mushi does that for every app at once, after a person approves it in Mushi. Connected apps send every new video by themselves unless that is switched off. Mushi keeps one copy of a file, so sending it again is safe. voices true sends one line of that video in every voice that is here instead: the team compares them in Mushi, and the one they pick reads the next video.",
     inputSchema: {
       type: "object",
       properties: {
@@ -752,6 +752,40 @@ const TOOLS = [
       }
       const r = await studio("POST", "/api/product/mushi", { name: a.name, do: "send", ...(a.preset ? { preset: withStory(a) } : { explainer: bare(a.explainer) }) }, { timeoutMs: 12 * 60_000 });
       return reply(`The ${a.preset ? withStory(a) : "explainer"} video of ${a.name} is in Mushi${r.project ? `, project ${r.project}` : ""}.${r.view ? ` Watch it: ${r.view}` : ""}`, r);
+    },
+  },
+  {
+    name: "connect_mushi",
+    title: "Connect the apps to Mushi",
+    description: "Connect the apps here to their projects in Mushi, so that their videos can go there. No code or key is copied. step start answers a page and a code: a person opens the page, sees the same code and presses Approve (never approve it for them). step check says whether they did, then lists the apps, each with the Mushi project it seems to be. That is a guess: show the person the list, then step connect with the pairs they agree to in apps. Each app gets a key that reaches its videos only; it stays sealed on this computer. The sign-in lasts ten minutes. For a Mushi someone runs themselves, a person presses Connect Mushi on the App videos page the first time and gives its address there.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        step: { type: "string", enum: ["start", "check", "connect"], description: "Which step." },
+        apps: { type: "array", maxItems: 200, description: "With connect: the apps to connect, each with its project, as the person agreed.", items: { type: "object", properties: { name: { type: "string", pattern: KIT_NAME, description: "The app's kit name." }, project: { type: "string", description: "The Mushi project's id, from check." } }, required: ["name", "project"], additionalProperties: false } },
+      },
+      required: ["step"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Connect the apps to Mushi", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    async run(a) {
+      const ask = (body) => studio("POST", "/api/product/mushi/signin", body, { timeoutMs: 5 * 60_000 });
+      if (a.step === "start") {
+        const s = await ask({ do: "start" });
+        return reply(`Ask the person to open ${s.url} and press Approve. The page shows the code ${s.code}. Then use step check.`, s);
+      }
+      if (a.step === "check") {
+        const s = await ask({ do: "check" });
+        const say = { none: "There is no sign-in, or its ten minutes are over. Use step start.", denied: "It was denied in Mushi. Nothing was connected.", waiting: `Not approved yet: ${s.url} (code ${s.code}).` }[s.state];
+        if (say) return reply(say, s);
+        const called = new Map(s.projects.map((p) => [p.id, p.name]));
+        return reply(["Approved. The apps here and their Mushi projects:", ...s.apps.map((x) => `- ${x.app} (${x.name}): ${x.connected ? `connected to ${x.connected}` : x.elsewhere ? `connected to ${x.elsewhere}, which is not in this list; leave it as it is unless the person wants to move it` : x.project ? `perhaps ${called.get(x.project)} (${x.project})` : "no project found; name one in apps"}`), `Projects in Mushi: ${s.projects.map((p) => `${p.name} (${p.id})`).join(", ") || "none"}.`, "Show the person this list. Then step connect, with the pairs they agree to in apps."].join("\n"), s);
+      }
+      if (!a.apps?.length) throw new ToolError("With step connect, name the apps and their projects in apps, as the person agreed.");
+      const r = await ask({ do: "choose", apps: Object.fromEntries(a.apps.map((x) => [x.name, x.project])) });
+      const films = r.connected.flatMap((c) => c.videos);
+      return reply([`Connected: ${r.connected.map((c) => `${c.app} to ${c.project}`).join(", ") || "nothing"}.`, ...r.failed.map((f) => `Not connected: ${f.app}. ${f.why}`),
+        films.length ? `Finished videos not in Mushi yet (send_video_to_mushi sends one): ${films.map((f) => `${f.name} ${f.preset}`).join(", ")}.` : ""].filter(Boolean).join("\n"), r);
     },
   },
   {
@@ -1960,6 +1994,7 @@ const ASKED_AS = {
   swap_shot: "replace exchange picture clip footage shot another different | 映像を差し替 クリップを差し替 別のクリップに 映像を入れ替",
   render_reel: "start build export plan | レンダリングして 書き出 レンダリングを始",
   remix_reel: "audio volume mix music change louder quieter song | 音を直 音量 音だけ 曲を変 音楽を変 bgm",
+  connect_mushi: "mushi console connect link sign in approve projects apps key code | Mushi 接続 つなぐ 連携 承認",
   send_video_to_mushi: "mushi console app video share team watch upload send | Mushi 送る 共有 アプリ動画",
   make_product_video: "app intro video from app store google play link screenshots recording app store preview play promo demo release screenshots | アプリ紹介 製品動画 商品動画 プロモーション動画",
   trip_films: "vlog long video youtube travel episodes | 旅行動画 長い動画 旅の動画 vlog 一覧",
