@@ -692,7 +692,7 @@ const stpAutoOn = () => autoView?.settings?.plan?.on !== false;
 /** only: one network (What needs you › Stop the N booked): the others start unticked, and Plan posts is left as it is. */
 function openStop(only = "") {
   stp = { from: wallOf(Date.now() + (only ? 0 : 86400000)).slice(0, 10), off: new Set(), preview: null, loading: true, armed: false, job: null, error: "", done: new Set(), autoOff: !only, only };
-  if (autoView === null && !autoLoading) loadAuto().then(() => { if (stp) renderHome(true); });
+  if (autoView === null && !autoLoading) loadAuto().then(() => { if (stp && autoView) renderHome(true); });
   renderHome(true);
   stpPreview();
   api("/api/job?slug=" + STP_JOB).then((j) => { if (stp && ["queued", "running"].includes(j?.status)) { stp.job = j; stpFollow(); } }).catch(() => {});

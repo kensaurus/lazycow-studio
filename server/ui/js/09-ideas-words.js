@@ -293,8 +293,7 @@ const rvWhere = () => rvSplit(goesNets(), autoView?.ready);
 /* The plan's view goes stale once a network is connected elsewhere: read it again on Review at most every 30 s. */
 function rvFresh() {
   if (autoLoading || (autoView !== null && Date.now() - (rvFresh.at || 0) < 30e3)) return;
-  autoLoading = true; rvFresh.at = Date.now();
-  api("/api/autopost").then((v) => { autoView = v; }).catch(() => {}).finally(() => { autoLoading = false; if (page === "review" && atHome()) renderHome(true); });
+  rvFresh.at = Date.now(); loadAuto();
 }
 let rvAsk = null;  // {slug}: the approval that asked "Where should this go?"
 const rvNotNow = () => { try { return sessionStorage.getItem("rv.notnow") === "1"; } catch { return false; } };

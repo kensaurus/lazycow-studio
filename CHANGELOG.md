@@ -2,6 +2,20 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.51.1 (2026-12-23)
+
+### Fixed
+- Where setup was not finished, or a part of the studio could not answer, To review, Post › Posting, Workflow and Settings
+  asked for the same data many times a second and redrew each time. A failed read now rests two seconds; Refresh asks at once.
+- Pages open faster: the studio's reads no longer load a colour library that only drawing a colour preset needs (about
+  2 seconds each on our computer).
+- Explainers said "The script is not valid JSON" while the script was still opening; its buttons now wait for it. A script that cannot be
+  read says so, with Try again.
+- While a read kept failing, a key being typed in Settings was wiped each time the page redrew. It now stays.
+- Activity log: the spending table lists only what was paid for.
+- On a narrow card the score was printed over the freshness and the length was cut off. On a phone, the first photo post
+  and its date were cut off. In Japanese, the spending limit in Settings was cut off, and the calendar's Today button said "this month".
+
 ## 0.51.0 (2026-12-23)
 
 ### Added

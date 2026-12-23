@@ -61,7 +61,7 @@ const aipHasKey = (pid) => fbView?.providers?.find?.((p) => p.id === pid)?.hasKe
 const aipKeyUrl = (p) => { const m = /^[a-z0-9.-]+\.[a-z]{2,}(\/[^\s(]*)?/i.exec(p?.keyHint || ""); return m ? "https://" + m[0] : p?.dashboard || ""; };
 function aipExtra() {
   if (aipProv === null) { aipProv = undefined; api("/api/ai/providers").then((v) => { aipProv = v?.providers || []; }).catch(() => { aipProv = []; }).finally(() => { if (page === "keys" && atHome()) renderHome(true); }); }
-  if (!wfView) loadWf();
+  if (!wfView || wfView.error) loadWf();
   if (!fbView) loadFb();
   const used = {};
   for (const cap of WF_CAPS) { const c = wfView?.capabilities?.[cap]; if (c?.on && c.provider && !AIP_CORE.has(c.provider)) (used[c.provider] ||= []).push(capName(cap)); }
@@ -725,10 +725,7 @@ const amcReel = (n) => (overview?.reels || []).filter((r) => !r.house && r.rende
   .sort((a, b) => a.slug.localeCompare(b.slug))[0] || null;
 function amcPanel(o, { viaChrome, chromeOn, how, what, sent, day, fresh }) {
   const n = o.n, x = o.x, c = o.c, s = chanOf(n) || {}, name = o.name, id = chOf(n), nid = id.replace(/[^a-z0-9-]/gi, "");
-  if (autoView === null && !autoLoading) {  // Plan posts' network list, as Runs by itself shows it
-    autoLoading = true;
-    api("/api/autopost").then((v) => { autoView = v; }).catch(() => {}).finally(() => { autoLoading = false; if (page === "accounts" && atHome()) renderHome(true); });
-  }
+  if (autoView === null && !autoLoading) loadAuto();  // Plan posts' network list, as Runs by itself shows it
   const st = (k, text) => `<span class="amc-st st-${k}"><i class="dot" aria-hidden="true"></i>${esc(text)}</span>`;
   const row = (k, v, cls = "", forId = "") => `<div class="amc-row ${cls}">${forId ? `<label class="amc-k" for="${forId}">${esc(k)}</label>` : `<span class="amc-k">${esc(k)}</span>`}<div class="amc-v">${v}</div></div>`;
   // 1. The account this project posts as (networks.json "accounts").

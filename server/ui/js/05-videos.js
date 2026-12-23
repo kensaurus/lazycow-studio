@@ -489,7 +489,7 @@ document.addEventListener("submit", async (e) => {
 /* Older words on bookings: what happens to each group, and the switch that swaps them by itself (GET /api/posts/stale). */
 let staleView = null, staleLoading = false;
 async function loadStale() {
-  if (staleLoading) return; staleLoading = true;
-  try { staleView = await api("/api/posts/stale"); } catch { /* the line waits for the next load */ }
-  staleLoading = false; if (page === "posting") renderHome(true);
+  if (staleLoading) return; staleLoading = true; let ok = true;
+  try { staleView = await api("/api/posts/stale"); } catch { ok = false; }
+  staleLoading = false; if (page === "posting") drawRead(ok, staleView === null, loadStale);
 }

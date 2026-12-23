@@ -23,7 +23,7 @@ const plainFail = (line) => (TECH_RX.test(String(line || "")) || !line ? tr("job
 const JOB_JA = [[/^finished$/, "完了"], [/^waiting its turn$/, "順番待ち"],[/^waiting to mix sound$/, "音の仕上げ待ち"], [/^starting$/, "開始中"], [/^picking footage$/, "素材を選んでいます"],
   [/^grading the best moment of each clip$/, "各素材のいちばん良い瞬間を選んでいます"], [/^rendering words and picture at (\S+)$/, "$1で文字と映像を書き出しています"],
   [/^mixing music and sound effects$/, "音楽と効果音を合わせています"], [/^cutting a copy for every network$/, "SNSごとの版を作っています"],
-  [/^writing the review sheet$/, "確認用のシートを作っています"], [/^ready to review$/, "確認できます"], [/^stopping$/, "止めています"], [/^cancelled$/, "取り消しました"],
+  [/^writing the review sheet$/, "確認用のシートを作っています"], [/^ready to review$/, "確認できます"], [/^stopping$/, "止めています"], [/^Every post that is out already has its numbers for now\.$/, "公開中の投稿の数字は、今のところすべてそろっています。"], [/^cancelled$/, "取り消しました"],
   [/^finished$/, "完了"], [/^waiting for the helper$/, "ヘルパー待ち"], [/^stopped: some files may be half-made, render again before approving$/, "止めました：途中のファイルがあるかもしれません。承認の前に書き出し直してください"]];
 const jobLabel = (l) => { const t = String(l || ""); if (lang !== "ja") return t; for (const [rx, ja] of JOB_JA) if (rx.test(t)) return t.replace(rx, ja); return t; };
 let revOnly = null;  // a phone opened one reel: Review shows just that one
@@ -118,7 +118,16 @@ async function studioAnswers() {
    restart may never be answered, and Refresh must not wait for it. A write, or news from the studio (a job ended), ends
    the sharing, so nobody gets an answer from before it. */
 const API_SHARE = 2000, apiOpen = new Map();
-const apiFresh = () => apiOpen.clear();
+/* A read that failed is not asked again for two seconds: a page that draws itself when a read ends, and asks for what it
+   does not have yet, did so 30 to 130 times a second where setup was not finished (23 Dec 2026). Refresh asks at once. */
+const API_REST = 2000, apiFailed = new Map();
+const apiFresh = () => { apiOpen.clear(); apiFailed.clear(); };
+/** Somebody asked (Refresh, Try again), or the studio is back: the reads that rest go now too. */
+const apiRests = new Set(), apiNow = () => { apiFresh(); for (const go of [...apiRests]) go(); };
+const apiRest = (ms) => new Promise((ok) => { const go = () => { clearTimeout(t); apiRests.delete(go); ok(); }, t = setTimeout(go, ms); apiRests.add(go); });
+/** After a page's own read. One that failed changed nothing, so the page is not drawn again (that took the keyboard out
+    of a key being typed); while the page still lacks it, it is asked again, after its rest. */
+const drawRead = (ok, lacks, load) => { if (ok) renderHome(true); else if (lacks) load(); };
 /** A write whose answer the caller reads itself (its status, or an upload). */
 const sendRaw = (path, opts) => { apiFresh(); return fetch(path, opts).finally(apiFresh); };
 /* The reads that take seconds go three at a time, so the covers and the quick reads always have a connection free. */
@@ -135,7 +144,9 @@ function api(path, opts) {
   if (opts?.method && opts.method !== "GET") { apiFresh(); return apiSend(path, opts).finally(apiFresh); }
   if (opts) return apiSend(path, opts);
   const same = apiOpen.get(path); if (same && performance.now() - same.at < API_SHARE) return same.p.then((v) => structuredClone(v));
-  const p = (API_SLOW.test(path) ? apiInLane(path) : apiSend(path)).finally(() => { if (apiOpen.get(path)?.p === p) apiOpen.delete(path); });
+  const rest = API_REST - (performance.now() - (apiFailed.get(path) ?? -API_REST)), ask = () => (API_SLOW.test(path) ? apiInLane(path) : apiSend(path));
+  const p = (rest > 0 ? apiRest(rest).then(ask) : ask())
+    .then((v) => { apiFailed.delete(path); return v; }, (err) => { apiFailed.set(path, performance.now()); throw err; }).finally(() => { if (apiOpen.get(path)?.p === p) apiOpen.delete(path); });
   apiOpen.set(path, { p, at: performance.now() });
   return p;
 }
@@ -543,9 +554,10 @@ setInterval(() => { if (postsLoaded) pollPosts(); paintNews(); }, 60000);
 async function refreshAll() {
   const b = $("#syncBtn"); b.classList.add("spin"); b.disabled = true;
   try {
-    apiFresh(); ytVideos = null; logData = null; drawerCache.clear();
+    apiNow(); ytVideos = null; logData = null; drawerCache.clear();
     await Promise.all([loadOverview(), loadPosting()]);
     if (atHome() && page === "footage") { foot.loadedKey = null; loadSources(); }
+    if (EX.fail) exAgain();
     if (atHome()) renderHome(true);
     toast(`${ico("check", "sm")} ${tr("sync.done")}`, 1800);
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 5000); }
@@ -806,7 +818,7 @@ document.addEventListener("click", async (e) => {
    next one takes over. Where there are no locks (plain http on a network), each tab listens by itself. */
 function sharedEvents(url) {
   const on = new Map(), hub = { onopen: null, onerror: null, addEventListener: (name, fn) => on.set(name, fn) };
-  const got = (m) => { if (m.name !== "open") apiFresh(); return m.name === "open" ? hub.onopen?.() : m.name === "error" ? hub.onerror?.() : on.get(m.name)?.({ data: m.data }); };
+  const got = (m) => { if (m.name !== "open") apiOpen.clear(); return m.name === "open" ? hub.onopen?.() : m.name === "error" ? hub.onerror?.() : on.get(m.name)?.({ data: m.data }); };
   const listen = (tell) => {
     const es = new EventSource(url);
     es.onopen = () => tell({ name: "open" });
@@ -827,7 +839,7 @@ function live() {
   const es = sharedEvents("/api/events");
   // The browser reconnects by itself; meanwhile the page says the server is away, and catches up when it is back.
   es.onerror = () => { sys.check(); };
-  es.onopen = () => { board.live = true; loadJobs(); if (sys.down) { apiFresh(); sys.offline(false); loadOverview().catch(() => {}); } };
+  es.onopen = () => { board.live = true; loadJobs(); if (sys.down) { apiNow(); sys.offline(false); loadOverview().catch(() => {}); } };
   // A short note from the server (e.g. drafts made by themselves from new footage).
   es.addEventListener("problems", () => PROB.load());
   es.addEventListener("comments", (e) => {

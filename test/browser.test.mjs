@@ -327,8 +327,70 @@ test("what somebody typed stays when the window gets narrow, and To review keeps
   const tools = () => page.locator(".fw-tools button").count();
   await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForFunction(() => !document.querySelector(".fw-tools [data-fwside]")); await page.setViewportSize({ width: 1600, height: 900 }); await page.waitForFunction(() => document.querySelector(".fw-tools [data-fwside]"));
   assert.equal(await tools(), 3, "the window's buttons come and go with its size, without a redraw");
-  await page.locator("#fullBtn").focus(); await page.evaluate(() => renderHome(true)); await page.keyboard.press("Enter");  // also after the page refreshed itself
+  await page.evaluate(() => { document.querySelector("#fullBtn").focus(); renderHome(true); }); await page.keyboard.press("Enter");  // also after the page refreshed itself
   assert.deepEqual([await page.evaluate(() => FW.full), await page.evaluate(() => location.hash)], [true, "#/review"], "Enter on Full screen is Full screen, not the editor");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a page whose reads fail asks a few times, not without end", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true }), asked = {};
+  await page.route(/\/api\/(autopost|levels|workflow|brand|helper|posts\/stale)/, (r) => { const p = new URL(r.request().url()).pathname; asked[p] = (asked[p] || 0) + 1; return r.fulfill({ status: 500, json: { error: "not set up" } }); });
+  for (const hash of ["review", "posting", "workflow", "keys"]) {
+    await page.goto(`${base}/#/${hash}`); await page.waitForTimeout(1000); for (const k of Object.keys(asked)) delete asked[k];
+    await page.waitForTimeout(2500);
+    assert.ok(Object.values(asked).every((n) => n <= 5), `${hash} in 2.5 s: ${JSON.stringify(asked)}`);
+    // A failed read changed nothing: the page is not drawn again under a key being typed, and Refresh asks at once.
+    await page.evaluate(() => { const i = document.createElement("input"); i.id = "typed"; document.querySelector("#home").append(i); i.focus(); });
+    await page.keyboard.type("half a key"); await page.waitForTimeout(3000);
+    assert.equal(await page.evaluate(() => document.activeElement?.id === "typed" && document.activeElement.value), "half a key", `${hash}: still being typed`);
+    if (hash === "workflow") continue;  // it does not show /api/autopost
+    await page.waitForFunction(() => apiRests.size); delete asked["/api/autopost"]; await page.locator("#syncBtn").click(); await page.waitForTimeout(500);
+    assert.ok(asked["/api/autopost"], `${hash}: Refresh does not wait for the rest`);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a page whose read failed comes back by itself once the studio answers", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  const caps = "voice music sfx upscale slowmo img2video bg-cut llm vision".split(" "), view = { order: caps, template: null, perReel: 0, reelSeconds: 15, templates: [], undo: { can: false }, ownLlm: null, reviewBasis: "video", units: [], rejected: [],
+    capabilities: Object.fromEntries(caps.map((c) => [c, { on: false, capability: c, what: "", choices: [], perReel: null }])), spend: { month: "2026-12", total: 0, calls: 0, byCapability: [], byProvider: [] } };
+  for (const hash of ["workflow", "keys/blocks"]) {
+    let away = true, asked = 0; await page.route("**/api/workflow", (r) => (asked++, away) ? r.fulfill({ status: 500, json: { error: "the disk is away" } }) : r.fulfill({ json: view }));
+    await page.evaluate(() => { wfView = null; }); await page.goto(`${base}/#/${hash}`); await page.evaluate(() => renderHome(true)); await page.getByText("the disk is away").first().waitFor();
+    asked = 0; const end = Date.now() + 9000; while (asked < 3 && Date.now() < end) await page.waitForTimeout(100);
+    assert.ok(asked >= 3, `${hash}: asked again ${asked} times while nobody touched the page`); away = false; await page.getByText("the disk is away").first().waitFor({ state: "detached", timeout: 8000 });
+    assert.equal(await page.evaluate(() => !!wfView.capabilities), true, hash); await page.unroute("**/api/workflow");
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("what is drawn does not lie: no broken-script warning while a script opens, no word printed over another", async (t) => {
+  if (!browser) return t.skip(why);
+  const made = { ...reel("kumo-explained", "rendered"), type: "explainer", scenes: 5, fresh: 100, freshParts: {}, seconds: 32.5 };
+  const stubs = { ...returning(), "/api/overview": { ...returning()["/api/overview"], reels: [made] }, "/api/explainers": { scripts: [{ slug: "kumo-explained", title: "Kumo", seconds: 32.5, updated: 1 }] } };
+  const { ctx, page, errors } = await open({ width: 1920, height: 1080, stubs, full: true });
+  let answer = () => {}; const late = new Promise((ok) => { answer = () => ok(undefined); });
+  await page.route("**/api/explainers/script**", async (r) => { await late; await r.fulfill({ json: { script: { slug: "kumo-explained", title: "Kumo", scenes: [{ kind: "cover", ja: "Kumo", t: 3 }] } } }); });
+  await page.goto(`${base}/#/explainer`); await page.locator(".ex-head").waitFor({ timeout: 30_000 });
+  assert.equal(await page.locator(".exsum.bad").count(), 0, "a script that has not arrived is not a broken one");
+  assert.equal(await page.locator("[data-exsave]").isDisabled(), true, "nothing to save yet");
+  answer(); await page.locator("#exFilm").waitFor(); assert.equal(await page.locator("[data-exsave]").isDisabled(), false);
+  await page.route("**/api/explainers/script**", (r) => r.fulfill({ status: 500, json: { error: "the disk is away" } }), { times: 1 });
+  await page.evaluate(() => { EX.sel = null; renderHome(true); }); await page.locator("[data-exretry]").waitFor();
+  assert.match(await page.locator("#home").innerText(), /could not be opened[^]*the disk is away/, "a script that could not be read says so, not Opening");
+  await page.locator("[data-exretry]").click(); await page.locator("#exFilm").waitFor();
+  await page.route("**/api/explainers/script**", (r) => r.fulfill({ status: 500, json: { error: "the disk is away" } }), { times: 1 });
+  await page.evaluate(() => { EX.sel = null; renderHome(true); }); await page.locator("[data-exretry]").waitFor(); await page.locator("#syncBtn").click(); await page.locator("#exFilm").waitFor();  // Refresh too
+  await page.goto(`${base}/#/making`); await page.locator(".rcard .rcbar").first().waitFor();
+  assert.deepEqual(await page.evaluate(() => {
+    const bar = document.querySelector(".rcard .rcbar"), box = bar.getBoundingClientRect(), on = [...bar.children].filter((x) => x.textContent.trim()).map((x) => [x.textContent.trim(), x.getBoundingClientRect(), x.scrollWidth > x.clientWidth + 1]);
+    return [...on.filter(([, r, cut]) => cut || r.right > box.right + 1).map(([w]) => `cut: ${w}`), ...on.flatMap(([w, a], i) => on.slice(i + 1).filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(([v]) => `${w} over ${v}`))];
+  }), []);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

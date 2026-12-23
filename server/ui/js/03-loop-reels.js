@@ -789,9 +789,9 @@ document.addEventListener("toggle", (e) => {
   try { sessionStorage.setItem("lc.auto.open", autoOpen ? "1" : "0"); } catch { /* private window */ }
 }, true);
 async function loadAuto() {
-  if (autoLoading) return; autoLoading = true;
-  try { autoView = await api("/api/autopost"); signinNews(autoView.runs?.health?.items || []); } catch { /* the panel waits for the next load */ }
-  autoLoading = false; if (page === "posting" || page === "keys") renderHome(true);
+  if (autoLoading) return; autoLoading = true; let ok = true;
+  try { autoView = await api("/api/autopost"); signinNews(autoView.runs?.health?.items || []); } catch { ok = false; }
+  autoLoading = false; if (page === "posting" || page === "keys" || (atHome() && (page === "review" || page === "accounts"))) drawRead(ok, autoView === null, loadAuto);
 }
 /* A sign-in that stopped (or stops soon) rings the bell once a day per network. */
 function signinNews(items) {

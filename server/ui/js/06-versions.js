@@ -96,9 +96,9 @@ document.addEventListener("click", async (e) => {
 /* Booked reels whose sound is off the level (GET /api/levels): one press fixes them in place, by gain alone. */
 let levelsView = null, levelsLoading = false;
 async function loadLevels(fresh = false) {
-  if (levelsLoading) return; levelsLoading = true;
-  try { levelsView = await api("/api/levels" + (fresh ? "?fresh=1" : "")); } catch { /* the line waits for the next load */ }
-  levelsLoading = false; if (page === "posting") renderHome(true);
+  if (levelsLoading) return; levelsLoading = true; let ok = true;
+  try { levelsView = await api("/api/levels" + (fresh ? "?fresh=1" : "")); } catch { ok = false; }
+  levelsLoading = false; if (page === "posting") drawRead(ok, levelsView === null, loadLevels);
 }
 function levelsHtml() {
   const v = levelsView;

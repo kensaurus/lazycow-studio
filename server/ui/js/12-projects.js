@@ -273,6 +273,7 @@ function jobName(slug) {
   const s = String(slug || ""), m = /^(post|helper)-(.+)-([a-z]+(?:-[a-z]+)?)$/.exec(s);
   if (s === "helper-perf") return tr("job.readnumbers");
   if (s === "footage") return tr("job.foldercheck");
+  if (s === "post-stories") return tr("job.stories");
   if (s === "places") return tr("geo.job");
   if (/^live-/.test(s)) return tr("job.livecheck");
   const due = /^post-due-(.+)$/.exec(s); if (due) return tr("job.due", { p: wsLabel(due[1]) });
@@ -323,7 +324,7 @@ function renderLog() {
   };
   let body = "";
   if (logTab === "overview") {
-    const fails = J.filter((j) => j.status === "error").length;
+    const fails = J.filter((j) => j.status === "error").length, paid = spend.byPurpose.filter((p) => p.usd > 0);
     body = `<div class="stats">
       ${tile(spend.total ? "s-topost" : "s-posted", usd(spend.total), tr("log.paid"), "#/keys/caps")}
       <div class="tile-stat capt">${capEdit
@@ -341,9 +342,9 @@ function renderLog() {
     </div>
     <section class="panel"><h3>${ico("info")} ${tr("log.whatai")}${why("log.whatai.note")}</h3>
       <table class="kvt ai-spend">
-        ${spend.byPurpose.map((p) => `<tr title="${esc(`${p.model}${p.tokens_in || p.tokens_out ? ` · ${tr("ux2.tokens", { i: p.tokens_in || 0, o: p.tokens_out || 0 })}` : ""}`)}"><td><b>${esc(PURPOSE[p.purpose] ? tr(PURPOSE[p.purpose]) : p.purpose)}</b></td><td>${meterHtml(p.usd, Math.max(...spend.byPurpose.map((x) => x.usd), 0.01), tr("log.calls", { n: p.calls }))}</td><td><b>${usd(p.usd)}</b></td></tr>`).join("")}</table>
+        ${paid.map((p) => `<tr title="${esc(`${p.model}${p.tokens_in || p.tokens_out ? ` · ${tr("ux2.tokens", { i: p.tokens_in || 0, o: p.tokens_out || 0 })}` : ""}`)}"><td><b>${esc(PURPOSE[p.purpose] ? tr(PURPOSE[p.purpose]) : p.purpose)}</b></td><td>${meterHtml(p.usd, Math.max(...spend.byPurpose.map((x) => x.usd), 0.01), tr("log.calls", { n: p.calls }))}</td><td><b>${usd(p.usd)}</b></td></tr>`).join("")}</table>
       <details class="ai-local"><summary>${mp("pin", `${local.length} · $0`, "s-posted")} ${esc(tr("log.local"))}</summary><table class="kvt">${local.map((m) => `<tr><td><b>${esc(m.name)}</b></td><td>${esc(m.use)}</td></tr>`).join("")}</table></details>
-      ${spend.rows.length ? "" : `<p class="note">${tr("log.nopaid")}</p>`}</section>`;
+      ${paid.length ? "" : `<p class="note">${tr("log.nopaid")}</p>`}</section>`;
   } else if (logTab === "reels") {
     const list = made.filter((r) => !q || `${r.slug} ${r.title} ${r.music || ""} ${r.theme || ""}`.toLowerCase().includes(q));
     body = `<div class="row">${search(tr("log.findreel"))}${why("log.howmade.note")}</div>

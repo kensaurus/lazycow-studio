@@ -273,13 +273,15 @@ function exOpen(sel) {
   if (EX.sel === sel && EX.for === sel) return;
   EX.sel = sel; EX.res = null; EX.view = "video"; EX.sheetAt = 0; EX.sheetSlug = null;
   if (sel === "new") { EX.text = JSON.stringify(exStart(EX.app), null, 1); EX.app = null; EX.for = sel; return; }
-  EX.text = ""; EX.for = null;
+  EX.text = ""; EX.for = null; EX.fail = "";
   api(`/api/explainers/script?slug=${encodeURIComponent(sel)}`).then((v) => {
     if (EX.sel !== sel) return;
     EX.text = v?.script ? JSON.stringify(v.script, null, 1) : ""; EX.for = sel;
     if (page === "explainer" && atHome()) renderHome(true);
-  }).catch((e) => toast(`${ico("alert", "sm")} ${esc(e.message)}`, 5000));
+  }).catch((e) => { if (EX.sel !== sel) return; EX.fail = e.message || "?"; if (page === "explainer" && atHome()) renderHome(true); });
 }
+/** The script that could not be read, asked for once more. */
+function exAgain() { const sel = EX.sel; EX.sel = null; apiNow(); exOpen(sel); }
 /** One row per explainer: the scripts in the library and every explainer the overview has, with its state. */
 function exRows() {
   const made = new Map((overview?.reels || []).filter((r) => vxType(r) === "explainer").map((r) => [r.slug, r]));

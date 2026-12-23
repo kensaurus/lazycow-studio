@@ -1,6 +1,8 @@
 """Colour presets (studio.lut): the .cube files, the maths each preset promises, and how a shot lays one."""
 import colorsys
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -174,3 +176,10 @@ def test_preview_sheet_through_real_ffmpeg(cache, tmp_path):
     assert sheet.size[0] > 96 * 3 and sheet.size[1] > 64
     mono = np.asarray(sheet.convert("RGB"), dtype=int)[6 + 10:6 + 50, 6 + 2 * (96 + 6) + 10:6 + 2 * (96 + 6) + 80]
     assert np.abs(mono - mono.mean(axis=-1, keepdims=True)).max() <= 6  # the black-and-white tile really is
+
+
+def test_a_command_that_draws_no_lut_does_not_load_the_colour_library():
+    """Every read of the console starts `python -m studio`: colour-science took 2 of its 3 seconds (23 Dec 2026)."""
+    code = "import sys, studio.__main__; print([m for m in ('colour', 'scipy', 'torch') if m in sys.modules])"
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env={**os.environ, "PYTHONPATH": str(Path(lut.__file__).parents[1])})
+    assert out.stdout.strip() == "[]"

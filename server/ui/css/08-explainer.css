@@ -3,7 +3,7 @@
   .ex-md { height: calc(100vh - 200px); min-height: 850px; grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); }
   .ex-lfind { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; }
   .ex-lfind input { flex: 1; min-width: 0; }
-  .ex-lfind select { max-width: 110px; }
+  .ex-lfind select { flex: none; max-width: 110px; }
   .ex-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
   .exchip { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 2px 8px; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); }
   .exchip span { font: 600 10.5px/1 var(--mono, ui-monospace, monospace); color: var(--mute); }
@@ -128,6 +128,7 @@
   .exicons button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); background: transparent; border-radius: 4px; }
   .exicons button.on { background: var(--text); color: var(--bg); }
   .exlistf, .exobj, .exfacts { border: 1px solid var(--line); border-radius: var(--r-md, 6px); padding: 6px 10px 10px; margin: 0; min-width: 0; }
+  .exfacts .row-tight { flex-wrap: nowrap; align-items: center; } .exfacts input[type=search] { flex: 0 1 340px; min-width: 0; }
   .exlistf.bad { border-color: var(--bad); }
   .exlistf legend, .exobj legend, .exfacts legend { font-size: 12px; font-weight: 700; padding: 0 4px; display: inline-flex; gap: 6px; align-items: center; }
   .exli { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
