@@ -306,6 +306,7 @@ function boardName(j) {
   if (s === "helper-perf") return tr("job.readnumbers");
   const rd = /^ready-(?:story-)?(.+)$/.exec(s); if (rd) return tr("job.ready", { s: rd[1] });
   if (s === "footage") return tr("job.foldercheck");
+  if (s === "post-stories") return tr("job.stories");
   if (s === "places") return tr("geo.job");
   return s.replace(/^(ai|post|replace|helper|make)-/, "").replace(/^score-all$/, tr("bd.scoreall"));
 }

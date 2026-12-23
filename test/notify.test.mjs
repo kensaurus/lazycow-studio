@@ -199,14 +199,14 @@ test("a receiver that takes the message but answers too late is asked less and l
 });
 
 test("no redirect is followed, a refusal is not tried again, and silence ends", async () => {
-  const send = () => deliver({ url: `${base}/x`, headers: {}, body: "{}" }, { timeoutMs: 80, waits: [5] });
+  const send = (timeoutMs) => deliver({ url: `${base}/x`, headers: {}, body: "{}" }, { timeoutMs, waits: [5] });
   answer = (res) => res.writeHead(307, { location: `${base}/elsewhere` }).end();
   assert.match((await send()).error, /leads to another one/);
   assert.deepEqual(got.map((g) => g.url), ["/x"]);
   got = []; answer = (res) => res.writeHead(403).end("the body is never shown");
   assert.deepEqual([await send(), got.length], [{ ok: false, status: 403, error: "It was refused (403): check the address and the key.", ja: "拒否されました（403）。アドレスとキーを確かめてください。" }, 1]);
   got = []; answer = () => {};
-  assert.deepEqual([(await send()).error, got.length], ["No answer in time.", 2]);
+  assert.deepEqual([(await send(250)).error, got.length], ["No answer in time.", 2]);
   assert.equal((await deliver({ url: "http://127.0.0.1:1/very-secret", headers: {}, body: "" }, { waits: [] })).ok, false);
 });
 

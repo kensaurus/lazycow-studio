@@ -16,7 +16,8 @@
   .vxtile .thumb .vxchip { position: absolute; left: 6px; top: 6px; z-index: 1; }
   /* Owner, 27 Nov: the type chip and the score covered the cover's headline. The cover is left whole; the type, the
      score and the length sit in a strip under it, and the title gets two full lines. */
-  .rcard .rcbar { display: flex; align-items: center; gap: 6px; min-height: 26px; padding: 5px 10px 0; }
+  .rcard .rcbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 26px; padding: 5px 10px 0; }
+  .rcard .rcbar > :not(.grow) { flex: none; }  /* a narrow card takes a second line: "Score 93" was printed over "Fresh 100" (23 Dec 2026) */
   .rcard .rcbar .grow { flex: 1; }
   .rcard .rcbar .dur { font: 700 11px/1 var(--mono, ui-monospace, monospace); color: var(--mute); }
   .rcard .rcbar .scorebadge { height: 20px; font-size: 11.5px; white-space: nowrap; }

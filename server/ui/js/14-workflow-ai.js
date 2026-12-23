@@ -19,9 +19,14 @@ const capName = (c) => tr("d_wf.c." + c);
 function loadWf() {
   if (loadWf.busy) return;
   loadWf.busy = true;
+  let failed = false, first = false;  // the first failure is drawn; then it is asked again quietly until it answers
   api("/api/workflow").then((v) => { wfView = { ...v, at: Date.now() }; aiMonth = v.spend || aiMonth; paintAiMonth(); })
-    .catch((e) => { if (!wfView || wfView.error) wfView = { error: e.message }; })
-    .finally(() => { loadWf.busy = false; if (atHome() && ["workflow", "keys"].includes(page)) renderHome(true); });
+    .catch((e) => { failed = true; first = !wfView; if (!wfView || wfView.error) wfView = { error: e.message }; })
+    .finally(() => {
+      loadWf.busy = false; if (!atHome() || !["workflow", "keys"].includes(page)) return;
+      if (!failed || first) renderHome(true);
+      if (failed && wfView?.error) loadWf();
+    });
 }
 function loadAiMonth() { api("/api/ai/spend").then((s) => { aiMonth = s; paintAiMonth(); }).catch(() => {}); }
 setTimeout(loadAiMonth, 2500); setInterval(loadAiMonth, 10 * 60e3);
@@ -387,7 +392,7 @@ function renderWorkflow() {
     ${lpaFoldHtml()}
     <details class="sheet wf-month ly-fold" data-anchor="spend"><summary><h2>${ico("wave", "sm")} ${esc(tr("d_cm.title"))}</h2><span class="meta">${esc(tr("ly_wf.more"))}</span></summary>${costMeter(v.spend)}</details>`;
 }
-document.addEventListener("click", (e) => { if (e.target.closest?.("[data-wfretry]")) { wfView = null; renderHome(true); } });
+document.addEventListener("click", (e) => { if (e.target.closest?.("[data-wfretry]")) { wfView = null; apiNow(); renderHome(true); } });
 /* ---------- Settings › General & AI › AI blocks: one block per capability, the service, key, price and on/off ---------- */
 function aiBlocksCard() {
   if (!wfView || Date.now() - (wfView.at || 0) > 120e3) loadWf();

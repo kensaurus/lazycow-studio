@@ -171,6 +171,7 @@ function exeHighlight(text) {
 
 /* ---------- reading and writing the script ---------- */
 function exDoc() {
+  if (EX.for !== EX.sel) { EXE.doc = EXE.jsonErr = EXE.docFor = null; return null; }  // still on its way: not a broken script
   if (EXE.docFor !== EX.text) { EXE.docFor = EX.text; try { EXE.doc = JSON.parse(EX.text); EXE.jsonErr = null; } catch (e) { EXE.doc = null; EXE.jsonErr = e.message; } }
   return EXE.doc;
 }
@@ -269,14 +270,14 @@ function exHeadHtml(cur, r, doc) {
   const len = `<span class="exlen${total < 15 || total > 60 ? " bad" : ""}" title="${esc(tr("exe.lenband"))}"><span class="track" aria-hidden="true"><i class="band" style="left:${pos(15)}%;width:${pos(60) - pos(15)}%"></i><i class="at" style="left:${pos(total)}%"></i></span><b>${Math.round(total * 10) / 10}s</b><span class="meta">15–60</span></span>`;
   const cited = exeCited(doc), fm = exFactMap(), topics = cited.map((id) => fm[id]?.topic).filter(Boolean);
   const topic = doc?.topic || (topics.length ? [...topics].sort((a, b) => topics.filter((x) => x === b).length - topics.filter((x) => x === a).length)[0] : "");
-  const reviewable = r && r.rendered && r.status === "rendered" && !job;
+  const reviewable = r && r.rendered && r.status === "rendered" && !job, wait = EX.for !== EX.sel;
   return `<div class="ex-head">
     <div class="exh-title"><b class="clamp" lang="ja">${esc(EX.sel === "new" ? tr("ex.new") : vxTitle({ title: doc?.title || cur?.title, slug: EX.sel }))}</b>${pill}</div>
-    <div class="exh-meta" id="exHeadMeta">${len}<span class="exm">${ico("film", "sm")}${esc(tr("exe.nscenes", { n: sc.length }))}</span>${topic ? `<span class="exm">#${esc(topic)}</span>` : ""}<span class="exm">${ico("shield", "sm")}${esc(tr("exe.nfacts", { n: cited.length }))}</span>${exMushiHtml(cur, r, job)}${exSumHtml()}</div>
+    <div class="exh-meta" id="exHeadMeta">${wait ? (EX.fail ? `<span class="exsum bad">${ico("alert", "sm")}${esc(tr("exe.notopen"))}</span>` : `<span class="exm">${esc(tr("exe.opening"))}</span>`) : `${len}<span class="exm">${ico("film", "sm")}${esc(tr("exe.nscenes", { n: sc.length }))}</span>${topic ? `<span class="exm">#${esc(topic)}</span>` : ""}<span class="exm">${ico("shield", "sm")}${esc(tr("exe.nfacts", { n: cited.length }))}</span>${exMushiHtml(cur, r, job)}${exSumHtml()}`}</div>
     <div class="exh-acts">
-      <button data-excheck="1" ${EX.busy ? "disabled" : ""} title="${esc(tr("exe.checktip"))}" data-kind="do">${ico("check", "sm")}${esc(tr("ex.check"))}</button>
-      <button data-expreview="1" ${EX.busy ? "disabled" : ""} title="${esc(tr("exe.previewtip"))}" data-kind="open">${ico("eye", "sm")}${esc(tr("exe.frames"))}</button>
-      <button class="${reviewable ? "" : "primary"}" data-exsave="1" ${EX.busy || job ? "disabled" : ""} title="Ctrl+S" data-kind="make">${ico("clapper", "sm")}${esc(tr("ex.save"))}</button>
+      <button data-excheck="1" ${EX.busy || wait ? "disabled" : ""} title="${esc(tr("exe.checktip"))}" data-kind="do">${ico("check", "sm")}${esc(tr("ex.check"))}</button>
+      <button data-expreview="1" ${EX.busy || wait ? "disabled" : ""} title="${esc(tr("exe.previewtip"))}" data-kind="open">${ico("eye", "sm")}${esc(tr("exe.frames"))}</button>
+      <button class="${reviewable ? "" : "primary"}" data-exsave="1" ${EX.busy || job || wait ? "disabled" : ""} title="Ctrl+S" data-kind="make">${ico("clapper", "sm")}${esc(tr("ex.save"))}</button>
       ${reviewable ? `<button class="primary" data-exreview="${esc(r.slug)}" data-kind="open">${ico("eye", "sm")}${esc(tr("exe.reviewgo"))}</button>` : ""}</div></div>`;
 }
 /** The checker in one line: errors and warnings, or that it is reading, or that all is well. */
@@ -543,9 +544,9 @@ function renderExplainer() {
   const doc = exDoc();
   if (doc?.scenes && EXE.scene >= doc.scenes.length) EXE.scene = Math.max(0, doc.scenes.length - 1);
   const tab = EX_TABS.some(([k]) => k === EXE.tab) ? EXE.tab : "board";
-  const loading = EX.for !== EX.sel;
+  const failed = EX.for !== EX.sel && !!EX.fail, loading = EX.for !== EX.sel && !failed;
   if (loading || !EX.list) again();
-  const body = loading ? loadingHtml(tr("nav.explainer")) : tab === "code" ? exCodeHtml() : !doc ? `<div class="notice bad">${ico("alert", "sm")} ${esc(tr("exe.fixjson"))} <button type="button" data-extab="code" data-kind="open">${esc(tr("exe.t.code"))}</button></div>`
+  const body = loading ? loadingHtml(tr("nav.explainer")) : failed ? `<div class="empty"><b>${ico("alert", "sm")} ${esc(tr("exe.notopen"))}</b><span class="meta">${esc(EX.fail)}</span><button type="button" data-exretry="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></div>` : tab === "code" ? exCodeHtml() : !doc ? `<div class="notice bad">${ico("alert", "sm")} ${esc(tr("exe.fixjson"))} <button type="button" data-extab="code" data-kind="open">${esc(tr("exe.t.code"))}</button></div>`
     : tab === "read" ? exReadHtml(doc) : tab === "captions" ? exCapHtml(doc) : tab === "facts" ? exFactsTabHtml(doc) : exBoardHtml(doc);
   const focus = exFocusKeep();
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/reels"], [tr("nav.explainer")])}${why("ex.lead")}</div>
@@ -644,9 +645,10 @@ function exMarkSel(path) {
   el.dispatchEvent(new Event("input", { bubbles: true })); renderHome(true);
 }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest?.("[data-extab],[data-exst],[data-extopic],[data-exi],[data-exaddkind],[data-exnewkind],[data-exsec],[data-exdup],[data-exdel],[data-exmark],[data-expick],[data-expickid],[data-expickk],[data-expickclose],[data-exicon],[data-exlist],[data-exfactadd],[data-exfactdel],[data-exgo],[data-exv],[data-exformat],[data-excopyread],[data-exsumopen],[data-exskin]");
+  const t = e.target.closest?.("[data-extab],[data-exretry],[data-exst],[data-extopic],[data-exi],[data-exaddkind],[data-exnewkind],[data-exsec],[data-exdup],[data-exdel],[data-exmark],[data-expick],[data-expickid],[data-expickk],[data-expickclose],[data-exicon],[data-exlist],[data-exfactadd],[data-exfactdel],[data-exgo],[data-exv],[data-exformat],[data-excopyread],[data-exsumopen],[data-exskin]");
   if (!t || page !== "explainer") return;
   const d = t.dataset, doc0 = exDoc();
+  if (d.exretry) { exAgain(); renderHome(true); return; }
   if (d.extab) { EXE.tab = d.extab; try { localStorage.setItem("lc.ex.tab", EXE.tab); } catch { /* private window */ } renderHome(true); return; }
   if (d.exst) { EXE.status = d.exst; renderHome(true); return; }
   if (d.extopic != null) { EXE.topic = EXE.topic === d.extopic ? "" : d.extopic; renderHome(true); return; }

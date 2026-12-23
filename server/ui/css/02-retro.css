@@ -241,6 +241,7 @@
   .topnav button.on::before { color: var(--t-bg); }
   .topnav button.on span[data-t] { background: none; }
   .topnav .chip { background: transparent; border: 1px solid currentColor; color: inherit; font: 700 10.5px/1.5 var(--mono); }
+  .topnav button.on .chip { align-self: center; min-height: 0; height: auto; background: var(--t-bg); border-color: var(--t-bg); color: var(--t-amber); }
   .palbtn { background: var(--t-bg2); border: 1px solid var(--t-line); color: var(--t-dim); font: 500 12px/1 var(--mono); }
   .palbtn::before { content: ">"; color: var(--t-green); font-weight: 700; }
   .palbtn kbd, header kbd { background: transparent; color: var(--t-amber); border: 1px solid var(--t-amber); box-shadow: none !important; }

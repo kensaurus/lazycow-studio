@@ -10,13 +10,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import colour
 import numpy as np
 
 SIZE = 17
 
 
 def _map_lab(rgb: np.ndarray, shift_a: float, shift_b: float, lift: float, contrast: float) -> np.ndarray:
+    import colour  # two seconds to load, and every studio command reads this file: only drawing a LUT needs it
+
     rgb = np.clip(rgb, 0, 1)
     xyz = colour.sRGB_to_XYZ(rgb, apply_cctf_decoding=True)
     lab = colour.XYZ_to_Lab(xyz)
