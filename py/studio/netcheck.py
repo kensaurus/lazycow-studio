@@ -354,7 +354,7 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
             chrome = req.get("chrome") if via == "chrome" else None  # posted by hand: nothing to check here
             checks = [_check("chrome", True, "Your Chrome is linked: the studio posts here through it.")] if chrome is True else (
                 [_check("chrome", False, "Your Chrome is not linked, so posts booked here wait.",
-                        "Settings › General & AI › Chrome link key, or open the studio's Chrome helper.")] if chrome is False else [])
+                        "Settings › General › Chrome link key, or open the studio's Chrome helper.")] if chrome is False else [])
             seen = (req.get("signins") or {}).get(net) if by_chrome and chrome is not False else None
             if seen is False:
                 checks.append(_check("signin", False, f"{NAMES.get(net, net)} is signed out in Chrome.", f"Accounts › {NAMES.get(net, net)} › Sign in."))

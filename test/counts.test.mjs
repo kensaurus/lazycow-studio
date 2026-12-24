@@ -29,6 +29,12 @@ test("what waits for review counts the same", () => {
     assert.equal(server.waitsForReview(r, is), status === "rendered" && rendered && !flag, JSON.stringify(r));
   }
 });
+test("a booking that was taken back leaves its time free, and Words does not call it booked", () => {
+  const line = /^const holdsSlot = .*$/m.exec(readFileSync(new URL("07-posting.js", DIR), "utf8"))[0];
+  const holds = new Function(`${line}\nreturn holdsSlot;`)();
+  assert.deepEqual(STATES.filter((status) => holds({ status, at: "2026-12-21T09:00:00+09:00" })), ["planned", "scheduled", "queued", "posted"]);
+  assert.match(readFileSync(new URL("09-ideas-words.js", DIR), "utf8"), /const posts = postsLog\.filter\(\(p\) => slugs\.has\(p\.slug\) && p\.network !== "all" && \(isLive\(p\) \|\| stillToGo\(p\)\)\)/);
+});
 test("a network that is off, or not known here, is not in use", () => assert.deepEqual(page.netsInUse(), ["youtube"]));
 test("ready to post: approved, not a house reel, and nowhere yet", () => {
   assert.ok(page.readyToPost({ status: "approved", state: "topost" }));
@@ -39,4 +45,12 @@ test("no page writes its own list of states for what is still to go", () => {
   const bad = readdirSync(DIR).filter((f) => f !== "00-counts.js").flatMap((f) => readFileSync(new URL(f, DIR), "utf8").split("\n").map((l, i) => (own.test(l) ? `${f}:${i + 1}` : "")).filter(Boolean));
   assert.deepEqual(bad, []);
   assert.equal(readdirSync(DIR).some((f) => /PLAN_NETS/.test(readFileSync(new URL(f, DIR), "utf8"))), false, "one list of the networks in use: netsInUse()");
+});
+test("Review gives no date on a network Plan posts has paused, and names it", () => {
+  const src = readFileSync(new URL("19-making.js", DIR), "utf8").replace(/\r\n/g, "\n");
+  const from = src.indexOf("let cLandMemo"), body = src.slice(from, src.indexOf("\nfunction cLandsOn(r)", from));
+  const run = (quiet) => new Function("postsLog", "overview", "connections", "yt", "autoView", "tcStalled", "netsInUse", "planBooks", "planReady", "wallOf", "plannerPlan", "plannerPool", `${body}\nreturn cLandTaken();`)(
+    [], { reels: [] }, {}, {}, { ready: { youtube: true, bluesky: true } }, () => new Map(quiet.map((n) => [n, {}])), () => ["youtube", "bluesky", "x"], () => true, () => true, () => "2026-12-24T10:00", () => [], () => []);
+  assert.deepEqual([run([]).nets, run([]).paused], [["youtube", "bluesky"], []]);
+  assert.deepEqual([run(["bluesky"]).nets, run(["bluesky"]).paused], [["youtube"], ["bluesky"]]);
 });

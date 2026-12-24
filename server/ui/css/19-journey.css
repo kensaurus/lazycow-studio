@@ -1,0 +1,146 @@
+/* ---------- The way a video goes (docs/journey.md, 51-journey.js) ---------- */
+/* The menu is the way itself: five numbered steps on one line. */
+.jn { display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 10.5px/1 var(--ui, system-ui); font-style: normal; box-sizing: border-box; }
+header .topnav button { position: relative; gap: 6px; }
+header .topnav button[data-sec]:is([data-sec="footage"], [data-sec="make"], [data-sec="review"], [data-sec="post"], [data-sec="learn"]) { border-right: 0; }
+header .topnav button[data-sec="learn"] { border-right: 1px solid var(--t-line); }
+header .topnav button:is([data-sec="make"], [data-sec="review"], [data-sec="post"], [data-sec="learn"])::before { content: ""; position: absolute; left: -7px; top: 50%; width: 14px; height: 1.5px; background: var(--t-dim); opacity: .55; z-index: 1; }
+header .topnav button:has(> .jn) > svg { display: none; }
+header .topnav button.on:not(#_)::before, header .topnav button.on + button::before { opacity: 0; }
+header .topnav button.on > .jn { background: var(--t-bg); color: var(--t-amber); border-color: var(--t-bg); }
+header .topnav .jc { border: 0; padding: 0; opacity: .8; font-weight: 600; }
+header .topnav button.on .jc { background: none; color: inherit; }
+header .topnav button:not(.on) #homeCount { background: var(--t-amber); color: var(--t-bg); border-color: var(--t-amber); }
+@keyframes jn-in { 0% { box-shadow: inset 0 0 0 0 var(--t-amber); } 25% { box-shadow: inset 0 -30px 0 0 color-mix(in srgb, var(--t-amber) 45%, transparent); } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
+/* All tools, colours and the system check are in the ⋯ menu; the check shows by itself when something is wrong. */
+:root:not([data-ui="simple"]) header :is(#aboutBtn, #themeBtn), :root:not([data-ui="simple"]) header #sysBtn:not(:has(.sysdot:is(.blocked, .offline))) { display: none !important; }
+
+/* A tablet or a small window: every step keeps its name; the project and the date chip give up room first. */
+@media (min-width: 761px) and (max-width: 1180px) { header .topnav button { padding-inline: 7px; gap: 5px; } .app.at-home header .wschip .wsname { max-width: 80px; } .app.at-home header #syncBtn { display: none; } header #lang .lfull { display: none; } header #lang .lshort { display: inline; } }
+@media (min-width: 761px) and (max-width: 960px) { .app.at-home header .topnav button:has(> .jn):not(.on) { padding-inline: 5px; } header .topnav .jc { display: none; } }
+@media (max-width: 900px) { #home .pagehead > .why { order: 0; } } @media (max-width: 760px) { #home .ln-corner > span { display: none; } }
+#home .wf-col h4 { display: flex; align-items: center; gap: 6px; }
+@media (min-width: 1400px) { header #palBtn { min-width: 210px; } }
+@media (max-width: 760px) {
+  header .topnav button { gap: 3px; } header .topnav .jc { display: none; } header .topnav button:has(> .jn) { border-right: 0; }
+  header .topnav button:is([data-sec="make"], [data-sec="review"], [data-sec="post"], [data-sec="learn"])::before { top: 15px; left: -9px; width: 18px; }
+  header .topnav #homeCount { z-index: 2; }
+}
+/* Review on a phone: the film first and large, the other videos as a strip of pictures, the four choices on one row. */
+@media (max-width: 700px) {
+  #home .rv-md { gap: 8px; } #home .rv-queue .rvq-head, #home .rvq .rvq-txt { display: none; } #home .rvq-list > li { flex: 0 0 auto; } #home .rvq { grid-template-columns: auto; padding: 4px; border: 2px solid transparent; } #home .rvq.sel { border-color: var(--moss); background: none; } #home .rvq-th { width: 40px; height: 71px; }
+  #home .rv-md .rvfocus { padding: 0 0 12px; gap: 10px; } #home .rv-md .rvfocus :is(.rvposter, .rvvid) { width: 100%; max-width: none; height: min(58vh, 520px); aspect-ratio: auto; background-color: #14160f; background-size: contain; background-repeat: no-repeat; border: 0; }
+  #home .rv-md .rvfocus .rvbody { padding: 0 12px; }
+  #home .rv-md .rvfocus .rvacts { margin: 0 0 -12px; display: flex; flex-flow: row wrap; gap: 6px; padding: 8px; } #home .rv-md .rvfocus .rvacts > :is(button, .btn) { flex: 1 1 auto; justify-content: center; padding: 0 8px !important; font-size: 14px; } #home .rv-md .rvfocus .rvacts > :is(button, .btn):not(.primary) svg { display: none; }
+  #home .rvconsent { font-size: 13px; font-weight: 500; }
+  #home .rv-md .rvfocus .rvacts > :is(button, .btn) { min-height: 44px; } #home .rv-md .rvfocus .rvacts > :is(button, .btn) > svg { display: none !important; }
+}
+
+/* Today's path. */
+#home .jp { background: var(--panel); border: 1px solid var(--hair); }
+.jp-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--hair); font: var(--h); }
+.jp-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.jp-st { position: relative; display: grid; grid-template-rows: auto auto 54px auto; gap: 8px; padding: 12px 14px 14px; border-left: 1px solid var(--hair); min-width: 0; }
+.jp-st:first-child { border-left: 0; }
+.jp-st + .jp-st::before { content: ""; position: absolute; left: -6px; top: 16px; width: 10px; height: 10px; background: var(--panel); border: solid var(--hair); border-width: 1px 1px 0 0; transform: rotate(45deg); }
+.jp-st.you { background: color-mix(in srgb, var(--m-yellow, #ffd23f) 14%, var(--panel)); } .jp-st.you + .jp-st::before { background: color-mix(in srgb, var(--m-yellow, #ffd23f) 14%, var(--panel)); }
+.jp-st h3 { display: flex; align-items: center; gap: 6px; min-height: 24px; margin: 0; font: 700 14px/1.35 var(--ui, system-ui); } .jp-st h3 a { color: inherit; text-decoration: none; } .jp-st h3 a:hover { text-decoration: underline; } .jp-st h3 svg { color: var(--mute); }
+.jp-big { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 7px; min-height: 52px; align-content: start; } .jp-big b { font: 700 30px/1.1 var(--ui, system-ui); font-variant-numeric: tabular-nums; letter-spacing: -.01em; } .jp-big span { font-size: 13px; line-height: 1.35; color: var(--mute); } .jp-big em { font-style: normal; font-weight: 700; } .jp-big em.up { color: var(--moss2); } .jp-big em.down { color: var(--bad); }
+.jp-pic { display: flex; align-items: end; min-width: 0; overflow: hidden; } .jp-pic .dys { height: 40px; } .jp-pic .nshare { flex: 1; }
+.jp-pics { display: flex; align-items: center; gap: 4px; } .jp-pics a, .jp-pics img { display: block; height: 52px; } .jp-pics img { aspect-ratio: 9 / 16; object-fit: cover; transition: transform .16s ease-out; } .jp-pics a:hover img { transform: translateY(-2px); } .jp-pics b { font-size: 13px; color: var(--mute); padding-left: 3px; }
+.jp-none { color: var(--mute); opacity: .4; }
+.jp-dots { display: flex; flex-wrap: wrap; gap: 3px; align-content: end; } .jp-dots i { width: 11px; height: 11px; border: 1px solid var(--edge); box-sizing: border-box; opacity: .55; } .jp-dots i.on { background: var(--moss); border-color: var(--moss); opacity: 1; }
+#home .jp-go { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1500px) { .jp-pics a:nth-of-type(n + 4) { display: none; } .jp-st { padding-inline: 11px; } .jp-big b { font-size: 26px; } .jp-st h3 svg { display: none; } }
+@media (max-width: 1100px) and (min-width: 701px) { .jp-row { grid-template-columns: repeat(5, minmax(150px, 1fr)); overflow-x: auto; } }
+/* On a phone the path is five rows, one line each. */
+@media (max-width: 700px) {
+  .jp-row { grid-template-columns: 1fr; } .jp-st { grid-template-columns: 108px minmax(0, 1fr) auto; grid-template-rows: none; align-items: center; border-left: 0; border-top: 1px solid var(--hair); padding: 9px 12px; } .jp-st:first-child { border-top: 0; }
+  .jp-st + .jp-st::before, .jp-pic { display: none; } .jp-big { min-height: 0; } .jp-big b { font-size: 21px; }
+}
+
+/* Settings: the AI parts and Claude & API stand alone, General keeps its list of sections. */
+#home .kset.one { grid-template-columns: minmax(0, 1fr); } #home .aibar { margin-bottom: 14px; }
+/* Post: one Filter instead of two rows of small pictures. */
+.jn-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; } #home .jn-bar .tabs { margin: 0; }
+.jn-filter { position: relative; } .jn-filter > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border: 1px solid var(--hair); background: var(--panel); font: 600 14px/1.2 var(--ui, system-ui); } .jn-filter > summary::-webkit-details-marker { display: none; } .jn-filter.on > summary { border-color: var(--moss); box-shadow: inset 0 -2px 0 var(--moss); }
+.jn-filter > .pfilters { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; gap: 10px; min-width: min(420px, 88vw); max-width: 88vw; margin: 0; padding: 12px; background: var(--panel); border: 1px solid var(--edge); box-shadow: 0 10px 26px rgb(0 0 0 / .16); }
+.rv-kinds { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 10px; } .rv-kinds button { min-height: 30px; padding: 0 10px; font-size: 13px; } #home .rv-kinds button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+
+.jn-say { margin: 0 0 12px; font: 500 19px/1.45 var(--ui, system-ui); }
+
+/* What to film. */
+.jf-top { display: flex; align-items: center; gap: 14px 28px; flex-wrap: wrap; padding: 4px 0 12px; }
+.jf-days { display: flex; align-items: center; gap: 12px; } .jf-days b { font: 700 46px/1 var(--ui, system-ui); font-variant-numeric: tabular-nums; } .jf-days.low b { color: var(--bad); } .jf-days span { max-width: 220px; font-size: 14px; line-height: 1.35; }
+.jf-gauge { position: relative; flex: 1 1 280px; max-width: 640px; display: grid; grid-template-columns: repeat(60, 1fr); gap: 2px; padding-bottom: 19px; } .jf-gauge i { height: 20px; background: var(--soft); } .jf-gauge i.on { background: var(--moss); } .jf-days.low + .jf-gauge i.on { background: var(--bad); } .jf-gauge i.m { box-shadow: 2px 0 0 -0.5px var(--ink); }
+.jf-gauge em { position: absolute; bottom: 0; font: 500 12px/1.2 var(--ui, system-ui); color: var(--mute); } .jf-gauge em:nth-of-type(1) { right: 50%; } .jf-gauge em:nth-of-type(2) { right: 0; }
+#home #fhShoot { display: flex; align-items: center; gap: 6px; font: var(--h); margin: 8px 0 10px; }
+.jf-cards { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.jf-card { display: grid; grid-template-columns: 74px minmax(0, 1fr); border: 1px solid var(--hair); background: var(--panel); min-height: 112px; }
+.jf-pic { display: grid; place-items: center; overflow: hidden; background: var(--soft); color: var(--mute); } .jf-pic img { width: 100%; height: 100%; object-fit: cover; }
+.jf-txt { display: grid; align-content: center; gap: 5px; padding: 9px 12px; min-width: 0; } .jf-txt b { font-size: 14px; line-height: 1.4; } .jf-txt > span { font-size: 13px; line-height: 1.4; color: var(--mute); }
+.jf-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; } .jf-meta em, .jf-meta i { font-style: normal; font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; } .jf-meta em.bad { color: var(--bad); font-weight: 600; }
+
+/* Make: a story's small tags stand inside its box, not on its border. */
+#home .tpill { flex-wrap: wrap; row-gap: 4px; align-content: center; } #home .tpill .tname { flex: 1 1 calc(100% - 40px); }
+#home .tpill :is(.tbadge, .lpa-res) { position: static; border-radius: 0; font: 500 12px/1.4 var(--ui, system-ui); } #home .tpill > .lpa-res { margin-left: 28px; } #home .tpill > .lpa-res:not(.good, .low, .worn) { border: 0; padding: 0; background: none; color: var(--mute); }
+/* The list of what needs you: headings in the page's own letters. */
+.probstrip.wn .tc-ib-h, .probstrip.wn .wn-lab, .probstrip.wn .tc-ib-chip b, .probstrip.wn .wn-lab b { font-family: var(--ui, system-ui); letter-spacing: 0; text-transform: none; } .probstrip.wn .tc-ib-h { font-size: 13px; line-height: 1.4; } .probstrip.wn .wn-old .wn-it { font-weight: 400; }
+#home .rv-md .rvfocus .rvacts > [data-revok]:not(.primary) { min-height: 44px; flex: 1 1 140px; justify-content: center; }
+#home .rvbody .tag { display: inline-flex; align-items: center; gap: 5px; }
+/* What happened since yesterday: the number stands beside its words. */
+#home .td-night li a { display: flex; gap: 8px; align-items: baseline; } #home .td-night li b { min-width: 0; width: auto; }
+
+/* ---------- Second look at every page (24 Dec 2026) ---------- */
+/* Three pictures that say what an empty page will do. */
+.jn-3 { list-style: none; margin: 4px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; width: 100%; }
+.jn-3 li { position: relative; display: grid; justify-items: start; align-content: start; gap: 8px; padding: 0 16px 0 0; font-size: 14px; line-height: 1.4; color: var(--mute); }
+.jn-3 li > svg { width: 38px; height: 38px; padding: 8px; box-sizing: border-box; background: var(--soft); color: var(--ink); } .jn-3 li + li::before { content: ""; position: absolute; left: -100%; margin-left: 46px; width: calc(100% - 54px); top: 18px; border-top: 1.5px solid var(--hair); }
+#home .empty.mascot > .jn-3 { margin-top: 6px; } #home .empty.mascot:has(> .jn-3) { align-items: end; }
+/* Learn, Research: the five look-ups are one page. */
+.jl-cards { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+#home .jl-card > button:disabled { color: var(--mute); border-style: dashed; background: none; }
+.jl-card { display: grid; grid-template-rows: auto 1fr auto; gap: 8px; padding: 14px 16px; border: 1px solid var(--hair); background: var(--panel); } .jl-card.on { border-color: var(--ink); }
+.jl-card h2 { display: flex; align-items: center; justify-content: space-between; margin: 0; font: var(--h); } .jl-card h2 a { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
+.jl-card p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--mute); } .jl-card > button { justify-self: start; } .jl-card input { width: 100%; box-sizing: border-box; min-height: 36px; }
+/* Learn, Words: four numbers on one line; the worn topics as bars. */
+#home .wtiles.ly-tiles { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 0 0 12px; } #home .ly-tiles .wtile { flex-direction: row; align-items: baseline; gap: 7px; border: 0; padding: 0; background: none; } #home .ly-tiles .wtile b { font: 700 18px/1.3 var(--ui, system-ui); }
+#home .wdepth h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+.jw-bars { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 7px; max-width: 720px; } .jw-bars li { display: grid; grid-template-columns: 110px minmax(60px, 1fr) 118px 70px; align-items: center; gap: 12px; font-size: 14px; }
+.jw-bar { height: 12px; background: var(--soft); } .jw-bar i { display: block; height: 100%; background: var(--warn); }
+/* Post, Where each video is: the key to the squares stands above them. */
+.jp-legend { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13.5px; } .jp-legend li { display: flex; align-items: center; gap: 7px; }
+.jp-legend .cell { display: inline-grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; color: var(--cell); } .jp-legend .cell.planned { color: var(--warn); } .jp-legend .cell svg { width: 13px; height: 13px; }
+#home .cell:is(.posted, .scheduled) { color: var(--cell); } .mx-l { display: none; }
+#home :is(.panel, .rtool) > .row:first-child > h3 { font: var(--h); letter-spacing: 0; text-transform: none; } #home .rtool .ws-seg { margin-top: 14px; }
+/* All tools: a column for each step. */
+.jm-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; align-items: start; } #home .jm-cols .mt-sec { margin: 0; } #home .jm-cols .mt-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.jn-no { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; border: 1.5px solid currentColor; border-radius: 50%; box-sizing: border-box; font: 700 11px/1 var(--ui, system-ui); font-style: normal; }
+/* Settings: small numbers do not need a tall box. */
+#home .acctop { align-items: start; }
+/* Reviews that were answered show their beginning. */
+.cm-long > summary { list-style: none; cursor: pointer; } .cm-long > summary::-webkit-details-marker { display: none; } .cm-long[open] > summary { display: none; }
+.matrix .cell[data-ch="instagram-story"]:disabled { opacity: 1; cursor: default; }
+/* A sign beside its words, never alone above them; small headings in the page's own letters. */
+#home .empty:not(.mascot):has(> svg:first-child) { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; } #home .empty:not(.mascot) > svg:first-child { grid-row: 1; margin-top: 3px; } #home .empty:not(.mascot):has(> svg:first-child) > :not(svg:first-child) { grid-column: 2; }
+#home :is(.fm, .sn, .wf-cost, .wf-col) :is(h3, h4) { font-family: var(--ui, system-ui); letter-spacing: 0; text-transform: none; } .recent-row .okline { white-space: nowrap; }
+#home :is(.fm, .sn, .hp) > .row > h2 > svg { width: 18px; height: 18px; vertical-align: -2px; }
+/* A fold always shows that it opens. */
+#home .fh-more > summary { display: flex; align-items: center; gap: 7px; } #home .fh-more > summary::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); transition: transform .16s ease-out; } #home .fh-more[open] > summary::before { transform: rotate(45deg); }
+@media (max-width: 700px) {
+  .jn-3 { grid-template-columns: 1fr; gap: 10px; } .jn-3 li { grid-template-columns: 38px minmax(0, 1fr); align-items: center; align-content: center; padding: 0; } .jn-3 li + li::before { display: none; }
+  #home .empty.mascot:has(> .jn-3) { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; } #home .empty.mascot:has(> .jn-3) > img.kenji { width: 84px; }
+  .jl-card { padding: 12px 14px; } .jw-bars li { grid-template-columns: 76px minmax(40px, 1fr) 106px; gap: 10px; } .jw-bars li .meta { display: none; }
+  #home .wtiles.ly-tiles { gap: 2px 18px; font-size: 13px; } #home .ly-tiles .wtile b { font-size: 16px; }
+  /* a table of ten networks does not fit a phone: every video is a small card, each square beside its network */
+  #home .matrix, #home .matrix tbody { display: block; } #home .matrix thead { display: none; } #home .matrix tr { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 10px 0; border-top: 1px solid var(--hair); }
+  #home .matrix td { display: block; border: 0; padding: 0; position: static; background: none; } #home .matrix td:is(:nth-child(1), :nth-child(2)) { flex: 1 0 100%; } #home .matrix td.mx-n { display: flex; align-items: center; gap: 5px; }
+  #home .matrix .mx-l { display: inline-flex; } #home .matrix .mrow { display: grid; grid-template-columns: 36px minmax(0, 1fr); min-width: 0; align-items: start; } #home .matrix .mthumb { display: block; flex: none; width: 36px; height: 60px; } #home .matrix td:nth-child(2) { padding-left: 46px; } #home .matrix td:nth-child(2) .spill { padding-left: 0; }
+  header .topnav button:has(#homeCount:not([hidden])) > .jn { translate: -8px 0; } header .topnav #homeCount { left: calc(50% + 3px); right: auto; }
+  /* Footage: all six views stand in the open, two rows of three (they ran off the edge with no sign of it) */
+  #home .footstrip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; } #home .footstrip .fs-tab { padding: 9px 8px; min-width: 0; } #home .footstrip .fs-tab b { font-size: 12.5px; white-space: nowrap; } #home .footstrip > #srcWatch { grid-column: 1 / -1; margin: 2px; }
+  .wt td:nth-child(6) { white-space: normal; font-size: 11px; } .wt td:nth-child(6) * { white-space: normal; }
+  #home .helpnote > div { flex: 1 1 200px; } .fm-eyes { display: block; } .fm-eyes svg { vertical-align: -2px; }
+  .jm-cols { grid-template-columns: 1fr; gap: 14px; } .c-sw-body { grid-template-columns: 124px minmax(0, 1fr); }
+}

@@ -42,9 +42,9 @@ test("BL-140: simple mode's top bar renders at most 5 controls: setup chip, Help
   assert.ok(simple.length <= 5, `simple mode shows ${simple.length}: ${simple.join(", ")}`);
   assert.deepEqual(simple.sort(), ["helpBtn", "lang", "moreBtn", "probBtn", "startBtn"]);
   for (const id of ["aboutBtn", "palBtn", "syncBtn", "themeBtn", "sysBtn", "newsBtn"]) assert.ok(all.includes(id) && hidden.includes(id), `${id}: full mode only`);
-  // The setup chip only while setup is unfinished; More only in simple mode; the key hints only in full mode.
+  // The setup chip only while setup is unfinished; More on every level (24 Dec); the key hints only in full mode.
   assert.match(body("paintStartChip"), /b\.hidden = done === s\.length;/);
-  assert.match(css, /:root:not\(\[data-ui="simple"\]\) \.morewrap \{ display: none !important; \}/);
+  assert.doesNotMatch(css, /\.morewrap \{ display: none/);
   assert.match(css, /:root\[data-ui="simple"\] #sbKeys, :root\[data-ui="simple"\] \.rvkeys \{ display: none !important; \}/);
 });
 
@@ -57,7 +57,7 @@ test("BL-140: the level is on <html> from the first paint and after every change
   for (const k of ["search", "sync", "theme", "system", "about", "full"]) assert.match(menu, new RegExp(`item\\("${k}"`), k);
   // Each item presses the same thing the full-mode button does; the shortcuts never depended on the buttons.
   assert.match(script, /if \(k === "search"\) palOpen\(\); else if \(k === "sync"\) \$\("#syncBtn"\)\?\.click\(\); else if \(k === "theme"\) themeToggle\(\);/);
-  assert.match(script, /else if \(k === "system"\) \$\("#sysBtn"\)\?\.click\(\); else if \(k === "about"\) openAbout\(\); else if \(k === "full"\) uiSetLevel\("full"\);/);
+  assert.match(script, /else if \(k === "system"\) \$\("#sysBtn"\)\?\.click\(\); else if \(k === "about"\) openAbout\(\); else if \(k === "tools"\) location\.hash = "#\/more"; else if \(k === "full"\) uiSetLevel\("full"\);/);
   assert.match(script, /\(e\.ctrlKey \|\| e\.metaKey\) && e\.key\.toLowerCase\(\) === "k"\) \{ e\.preventDefault\(\); if \(pal\) palClose\(\); else palOpen\(\);/);
   // The problems button stays in simple mode, so the count is in one place (22 Dec).
   assert.doesNotMatch(css, /:root\[data-ui="simple"\] header :is\([^)]*#probBtn/);
@@ -135,7 +135,7 @@ test("BL-139: Settings, More tools and Review fold or tighten on a phone without
   assert.match(phone, /\.nchead \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\); \}/, "Check again sits on the check's title row");
   // More tools: one group per section, every full-mode tool still a card.
   const more = body("renderMore");
-  assert.match(more, /const SECS = \["today", "make", "post", "learn", "settings"\];/);
+  assert.match(more, /const SECS = \["today", \.\.\.STEPS, "settings"\];/);
   assert.match(more, /\.concat\(\[\["", ids\.filter\(\(id\) => !SECS\.includes\(FEATURES\[id\]\.sec\)\)\]\]\)/, "a tool in another section is never dropped");
   assert.match(more, /<ul class="mt-grid">\$\{l\.map\(card\)\.join\(""\)\}<\/ul>/);
   // Review: the queue is one row to swipe; the picture and its clips are smaller; Approve and the rest stay.

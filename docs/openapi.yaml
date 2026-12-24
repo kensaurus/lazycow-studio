@@ -47,12 +47,13 @@ info:
 
     **Errors.** JSON routes answer errors as `{"error": "<one plain sentence>", "code": "<short id>"}`. Branch on `code`:
     the sentence is for a person and may change. A route with several reasons gives its own (`faces`, `no_key`, `bad_input`);
-    any other error gets the one for its status: 400 `bad_input`, 401 `no_token`, 402 `cap`, 403 `forbidden`, 404 `not_found`,
+    any other error gets the one for its status: 400 `bad_input`, 401 `no_token`, 402 `cap`, 403 `forbidden`, 404 `not_found`, 405 `wrong_method`,
     409 `conflict`, 413 `too_big`, 415 `bad_type`, 422 `unprocessable`, 429 `rate_limited`, 500 `error`, 502 `upstream`, 503 `unavailable`,
     504 `timeout`, 507 `disk_full`. A request the Python helper rejects as a person's mistake (ValueError) is 400;
     anything else that throws is 500 (or the error's own status, e.g. 507 when the disk is too full to render).
-    A few routes answer errors in plain text (noted per route). A body that is not JSON answers 400 `bad_json`.
-    An unknown `/api/` path answers 404 with the same JSON shape; any other unknown path answers 404 `no` (text/plain).
+    A body that is not JSON answers 400 `bad_json`. An unknown `/api/` path answers 404 with the same JSON shape; a known one asked with
+    the wrong method answers 405 and names the right one, also in `Allow`. Any other unknown path answers 404 `no` (text/plain).
+    A 401 says whether no token came or a wrong one did; the code is `no_token` for both.
 
     Examples use placeholders (`office-1107`, `x`); no real tokens, keys, accounts or machine paths.
   license:
@@ -259,7 +260,7 @@ paths:
                   data: { type: string, description: The project's data folder. }
                   audienceTz: { type: string, description: "STUDIO_TZ, or empty." }
                   workspace: { type: string, description: The project's display name, or empty. }
-                  connect: { type: object, description: "What Settings › Use with Claude or Cursor shows: node and server/mcp.mjs paths on this computer, the port, whether an API token is set (never the token).", properties: { node: { type: string }, mcp: { type: string }, port: { type: integer }, token: { type: boolean }, api: { type: string }, docs: { type: string } } }
+                  connect: { type: object, description: "What Settings › Claude & API shows: node and server/mcp.mjs paths on this computer, the port, the settings an app has to be given (`env`), whether an API token is set (never the token) and whether it has to be filled in by hand.", properties: { node: { type: string }, mcp: { type: string }, port: { type: integer }, token: { type: boolean }, tokenByHand: { type: boolean }, env: { type: object, additionalProperties: { type: string } }, version: { type: string }, platform: { type: string, example: win32 }, docker: { type: boolean }, api: { type: string }, docs: { type: string } } }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/settings:
     post:
@@ -972,6 +973,7 @@ paths:
           example: office-1107
       responses:
         "200": { $ref: "#/components/responses/JobView" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/job/cancel:
     post:
@@ -3729,9 +3731,9 @@ paths:
           description: The calendar file (attachment).
           content:
             text/calendar: { schema: { type: string } }
-        "400": { description: "`id` (text/plain).", content: { text/plain: { schema: { type: string } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { description: "No such plan (text/plain).", content: { text/plain: { schema: { type: string } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   # ---------------------------------------------------------------- YouTube
   /api/youtube:
@@ -4659,7 +4661,7 @@ paths:
     get:
       tags: [AI]
       operationId: getAiProviders
-      summary: The AI provider registry (shared/ai-providers.json) for Settings › General & AI. Each capability (voice, music, sfx, upscale, slowmo, img2video, bg-cut, llm, vision) with its label rule and this project's choice; each provider with its protocol, whether a key is saved (never the key) and its models with licence, risk and price (the price chain, without asking anyone); the prices you entered. Free.
+      summary: The AI provider registry (shared/ai-providers.json) for Settings › AI. Each capability (voice, music, sfx, upscale, slowmo, img2video, bg-cut, llm, vision) with its label rule and this project's choice; each provider with its protocol, whether a key is saved (never the key) and its models with licence, risk and price (the price chain, without asking anyone); the prices you entered. Free.
       responses:
         "200":
           description: The registry view (docs/ai-api.md, "The provider registry").
@@ -5791,6 +5793,78 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Backup" }
         "400": { $ref: "#/components/responses/BadRequest" }
+  /api/agent/calls:
+    get:
+      tags: [System]
+      operationId: listAgentCalls
+      summary: The last 200 calls from AI apps and scripts, newest first. Kept in memory until the studio stops; never bodies, answers, headers, tokens or the part of an address after "?".
+      description: The studio's own page and other studios looking whether this one runs are left out. The requests of one MCP tool call are one row (`n` says how many).
+      parameters:
+        - name: errors
+          in: query
+          description: 1 for the failed calls only.
+          schema: { type: string, enum: ["1"] }
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  max: { type: integer, example: 200 }
+                  count: { type: integer }
+                  errors: { type: integer }
+                  app: { type: [object, "null"], description: The last AI app that called through the MCP server., properties: { client: { type: string }, at: { type: integer }, version: { type: string } } }
+                  calls:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        at: { type: integer, description: Milliseconds since 1970. }
+                        client: { type: string, example: claude-code }
+                        via: { type: string, enum: [mcp, api] }
+                        tool: { type: string, example: list_reels }
+                        version: { type: string, description: The MCP server's version (via mcp only). }
+                        method: { type: string }
+                        path: { type: string }
+                        status: { type: integer, description: 0 when the caller went away before the answer. }
+                        code: { type: string, example: not_found }
+                        bad: { type: boolean }
+                        ms: { type: integer }
+                        n: { type: integer }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/agent/test:
+    post:
+      tags: [System]
+      operationId: testAgent
+      summary: Start this studio's own MCP server the way an AI app would and ask it for the studio, the token and the tools. Takes nothing from the request; 20 seconds at most, one at a time.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: Four steps, in order. After the first `bad` one the rest are `wait`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  at: { type: integer }
+                  ms: { type: integer }
+                  version: { type: string }
+                  steps:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, description: Which step., enum: [server, studio, token, tools] }
+                        state: { type: string, enum: [ok, bad, wait] }
+                        why: { type: string, description: "Empty, or no_start, ended, not_mcp, timeout, bad_port, not_running, other_program, no_token, wrong_token, no_tools or another code of the API." }
+                        n: { type: integer, description: Tools listed. }
+                        ms: { type: integer }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/alerts:
     get:
       tags: [System]
@@ -6505,7 +6579,7 @@ paths:
     get:
       tags: [Results]
       operationId: getJobSwimlane
-      summary: Read only. Every finished job of the last few days from jobs.jsonl, oldest first, for the Activity log's swimlane (one lane per kind of job, bars coloured by result).
+      summary: Read only. Every finished job of the last few days from jobs.jsonl, oldest first, for the chart in Settings › History (one lane per kind of job, bars coloured by result).
       parameters:
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 30, default: 1 } }
       responses:
@@ -7117,9 +7191,9 @@ components:
       content:
         text/plain: { schema: { type: string } }
     ReviewFailed:
-      description: "Python's error output (text/plain), or `bad slug`."
+      description: Python's error output, or that the slug is missing.
       content:
-        text/plain: { schema: { type: string } }
+        application/json: { schema: { $ref: "#/components/schemas/Error" } }
     Posts:
       description: The whole posting log after the change.
       content:

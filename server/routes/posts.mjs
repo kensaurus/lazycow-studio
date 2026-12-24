@@ -36,7 +36,7 @@ export function postsRoutes(use) {
     /* Bookings holding older words, grouped by why; the switch that swaps them by itself. */
     /* Runs by itself: what it does, when it last ran, what it found; change it; run a part now. */
     /* The making side of the loop (Track A, 24 Nov): drafts from new footage and learned looks, as Today's loop
-       strip and Settings › Workflow show them. Changed with POST /api/autopost {set: {drafts|learn: {...}}}. */
+       strip and Settings › AI show them. Changed with POST /api/autopost {set: {drafts|learn: {...}}}. */
     if (req.method === "GET" && url.pathname === "/api/loop") {
       const st = await liveSettings(), d = draftsState(), today = draftsToday();
       return send(res, 200, { drafts: { ...st.drafts, perDayNow: await draftsPerDay(), env: AUTO_DRAFTS_ENV != null, today: d.day === today ? d.n || 0 : 0,

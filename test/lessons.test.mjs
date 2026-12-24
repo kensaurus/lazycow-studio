@@ -31,12 +31,10 @@ test("the newest applied change is the last good line; explore turns and junk ar
   assert.equal(newestLesson(line({ at: "2026-11-29T10:00:00Z", kind: "reel", mode: "random" })), null, "a random reel is no lesson");
 });
 
-test("Home shows one sentence, not a count, and the stages are renamed in English and Japanese", () => {
-  const server = serverSource(), strip = read("../server/ui/js/03-loop-reels.js"), pace = read("../server/ui/js/24-pace.js");
+test("Today says the newest lesson as one sentence behind its Learn step, not a count", () => {
+  const server = serverSource(), strip = read("../server/ui/js/51-journey.js");
   assert.match(server, /lesson: lastLesson\(\)/);
   assert.doesNotMatch(server, /lessonsWeek/);
-  assert.match(strip, /paceLessonText\(LPA\.loop\?\.lesson\)/);
+  assert.match(strip, /const L = LPA\.loop,/); assert.match(strip, /paceLessonText\(L\.lesson\)/);
   assert.doesNotMatch(strip, /lpa_a\.a\.lessons/);
-  assert.match(pace, /"lpa_a\.plan": "Film", "lpa_a\.do": "Make & approve", "lpa_a\.check": "See", "lpa_a\.act": "Next"/);
-  assert.match(pace, /"lpa_a\.plan": "撮る", "lpa_a\.do": "作って承認", "lpa_a\.check": "見る", "lpa_a\.act": "次へ"/);
 });

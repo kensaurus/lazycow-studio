@@ -9,12 +9,12 @@ function rvWordsHtml(slug) {
     <button class="primary" data-revok="${esc(slug)}" data-words="1" ${revBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${esc(tr("p30_rv.checked"))}</button></div>`;
 }
 Object.assign(I18N.en, {
-  "p30_a.reviewnext": "Review the next {n}",
+
   "p30_rv.recut": "Re-cut in Versions",
   "p30_rv.checked": "I checked the words: approve",
 });
 Object.assign(I18N.ja, {
-  "p30_a.reviewnext": "次の{n}本を確認",
+
   "p30_rv.recut": "「バージョン」で作り直す",
   "p30_rv.checked": "言葉を確認した：承認する",
 });
@@ -49,7 +49,7 @@ document.addEventListener("change", async (e) => {
   } catch (err) { c.checked = !c.checked; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   c.disabled = false; renderHome(true);
 });
-/* Settings › Keys › Chrome link (30 Nov 2026 review: "grants standing control of a signed-in browser; the page does not
+/* Settings › General › Chrome link (30 Nov 2026 review: "grants standing control of a signed-in browser; the page does not
    say what the helper may touch or how to stop it at once"): what it may do, its last ten actions, and Unlink now. */
 var clRecent = null;
 function clRecentHtml(b) {
@@ -163,13 +163,13 @@ function p30Health() {
   return `<p class="note p30-health ${bad ? "warn" : "ok"}" role="status">${ico(bad ? "alert" : "check", "sm")} ${esc(line)}</p>`;
 }
 Object.assign(I18N.en, {
-  "p30_ph.here": "Keep this computer on: {n} posts to send, next {t}",
+  "p30_ph.here": "This computer sends {n} of these posts: keep it on. The first goes {t}.",
   "p30_ph.bad": "{n} posts failed or went missing in the last 7 days: see What needs you.",
   "p30_ph.ok": "Every booked post has its way out; the networks that hold their own schedule post even with this computer off.",
   "p30_ph.drawer": "This computer sends it {t}: keep it on with the studio running then.",
 });
 Object.assign(I18N.ja, {
-  "p30_ph.here": "このPCをつけたままに：これから{n}件を送信、次は{t}",
+  "p30_ph.here": "このPCが送るのは{n}件です。つけたままにしてください（最初は{t}）。",
   "p30_ph.bad": "この7日で{n}件が失敗または未確認です。「対応が必要」を見てください。",
   "p30_ph.ok": "予約はすべて送り先があります。予約を相手側で持つSNSは、PCが止まっていても投稿されます。",
   "p30_ph.drawer": "このPCが{t}に送ります。その時刻にPCとスタジオを起動しておいてください。",
@@ -212,8 +212,8 @@ Object.assign(I18N.en, { "p30_sc.short": "AI score: not predictive yet",
 Object.assign(I18N.ja, { "p30_sc.short": "AIスコア：まだ当てになりません",
   "p30_sc.untrusted": "AIレビューのスコアは、ここでは再生数と連動していません（順位相関 {r}、0.3 から使います）。そのため数字は出しません。言葉と映像についての指摘は有効です。" });
 /* BL-218 (30 Nov 2026): counts named for what they count (docs/user-guide.md › What each count counts). */
-Object.assign(I18N.en, { "am.hub": "{n} networks with a way out" });
-Object.assign(I18N.ja, { "am.hub": "投稿先のあるSNS {n}" });
+Object.assign(I18N.en, { "am.hub": "{n} networks" });
+Object.assign(I18N.ja, { "am.hub": "SNS {n}" });
 /* Send to my phone (BL-239): the reel's file and words on a page a phone on the same Wi-Fi opens by QR
    (server/pickup.mjs, closed after 30 minutes). Shown in the post drawer for an approved reel. */
 var p30Pick = null;  // {slug, net, url, until} | {slug, net, error}

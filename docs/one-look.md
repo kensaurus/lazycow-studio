@@ -6,6 +6,8 @@ Decided 2026-12-24. The owner:
 
 Each page had been improved alone. Together they had four tab styles, black title strips, grey 1997 windows and buttons in two colours.
 
+Where things are, and what the pages are called, is in [journey.md](journey.md).
+
 ## Each job has one shape
 
 | Job | Shape |

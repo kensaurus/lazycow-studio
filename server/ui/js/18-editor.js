@@ -685,7 +685,7 @@ function postLine(p, compact = false, rep = null, inDay = false) {
   if (inDay) return `<div class="plan-row pcard s-${p.status}">
     <a class="pthumb" href="#/reel/${esc(p.slug)}" style="background-image:url('${r?.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : set?.slides?.[0] ? phFile(set, set.slides[0]) : ""}')" aria-label="${esc(r?.title || reelName(p.slug))}"></a>
     <div class="pbody"><div class="ptop">${netLogo(chOf(p.network), "sm")}<span>${esc(NET_NAME[p.network] || p.network)}</span>${vxTag(postType(p))}<span class="ptime">${p.at ? esc(timeOnly(p.at)) : ""}</span>${due ? `<b class="pdue">${tr("x.due")}</b>` : ""}</div>
-      <a class="ptitle" href="#/reel/${esc(p.slug)}">${esc(r?.title || reelName(p.slug))}</a>${r?.title ? `<span class="pslug">${esc(p.slug)}</span>` : ""}
+      <a class="ptitle" href="#/reel/${esc(p.slug)}" title="${esc(p.slug)}">${esc(r?.title || reelName(p.slug))}</a>
       ${rep ? `<div class="meta warnline">${ico("alert", "sm")} ${tr("w.repeatpost", { s: esc(rep.slug), t: esc(whenText(rep.at)) })}</div>` : ""}${staleLine(p)}</div>
     ${p.url ? `<a class="chip ok" href="${escUrl(p.url)}" target="_blank" rel="noopener" title="${esc(tr("act.open"))}">${ico("eye", "sm")}</a>` : ""}
     ${p.status === "planned" ? `<button data-posted="${p.id}" title="${esc(tr("x.markposted"))}">${ico("check", "sm")}</button>` : ""}
@@ -1367,7 +1367,7 @@ const PROB_CAUSE = {
   // Track C (24 Nov): reading views/likes stopped. Nothing made or booked is affected, so not "Making stopped" with a render fix.
   numbers: ["Reading numbers", "数字の読み取り", "Numbers are read again every hour. See the log for the post that was not read; for TikTok, X and the other Chrome networks keep Chrome open with the helper linked (Settings › Accounts).", "数字は1時間ごとに読み直します。読めなかった投稿はログで確かめてください。TikTokやXなどChromeで読むSNSは、ヘルパーをつないだままChromeを開いておいてください（設定 › アカウント）。"],
   switch: ["Project notes", "プロジェクトのお知らせ", "Nothing to fix: a note that the studio changed project.", "直すことはありません。プロジェクトを切り替えたお知らせです。"],
-  ai: ["AI services", "AIサービス", "Top up the service, or give the block a backup on the Workflow page. Try again asks it first once more.", "サービスにチャージするか、ワークフローでブロックに予備を追加してください。「もう一度試す」で、またそのサービスを先に使います。"],
+  ai: ["AI services", "AIサービス", "Top up the service, or give the block a backup in Settings › AI › When one is down. Try again asks it first once more.", "サービスにチャージするか、設定 › AI › 止まったときで予備を追加してください。「もう一度試す」で、またそのサービスを先に使います。"],
   backup: ["Backups", "バックアップ", "", ""],
   other: ["Other", "その他", "", ""],
 };
@@ -1389,7 +1389,13 @@ const PROB = {
     try { items = (await (await fetch("/api/problems")).json()).items || []; } catch { return; }
     // a numbers read that stopped breaks nothing (only numbers are late): amber, in "Numbers" (also one kept from before)
     items = items.map((it) => (/^job:(helper-perf|perf)(-|$)/.test(it.id) ? { ...it, level: it.level === "red" ? "amber" : it.level, group: "numbers" } : it));
-    this.raw = [...items, ...(await this.local())];
+    // the server's lines show at once (a stopped post never waits); this page's own follow, and an older read never lands on a newer one
+    const turn = this.turn = (this.turn || 0) + 1;
+    this.raw = [...items, ...(this.raw || []).filter((it) => it.local)];
+    this.draw();
+    const own = await this.local();
+    if (turn !== this.turn) return;
+    this.raw = [...items, ...own];
     this.draw();
   },
   /* What only this page knows: a network booked through your Chrome that nobody has checked is signed in there (your
@@ -1397,6 +1403,8 @@ const PROB = {
      languages, like the server's. */
   async local() {
     const out = [];
+    // The networks may still be on their way: without this the list left these lines out until its next read (24 Dec 2026: 2, then 8).
+    for (let i = 0; i < 60 && !channelsSpec?.channels; i++) await new Promise((r) => setTimeout(r, 250));
     if (!channelsSpec?.channels) return out;
     if (!helperView || Date.now() - (this.helperAt || 0) > 10 * 60_000) { try { helperView = await api("/api/helper"); this.helperAt = Date.now(); } catch { /* no helper: nothing to say */ } }
     for (const n of ["line-oa", "pinterest", "linkedin", "x", "tiktok", "gbp"]) {

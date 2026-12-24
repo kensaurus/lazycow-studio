@@ -23,7 +23,7 @@ export function aiRoutes(use) {
       try { return send(res, 200, await ai("llm-presets")); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
     }
-    /* The provider registry for Settings › General & AI: capabilities with this project's choice, providers (key saved or not, never
+    /* The provider registry for Settings › AI: capabilities with this project's choice, providers (key saved or not, never
        the key), models with licence, risk and price (py/studio/ai.py providers_view; docs/ai-api.md). */
     if (req.method === "GET" && url.pathname === "/api/ai/providers") {
       try { return send(res, 200, await ai("providers")); }

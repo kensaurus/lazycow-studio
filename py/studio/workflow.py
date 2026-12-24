@@ -1,6 +1,6 @@
 """
 FILE: py/studio/workflow.py
-PURPOSE: The Workflow page and Settings › General & AI › AI blocks: the whole pipeline as blocks (on or off, which service, on this
+PURPOSE: The Workflow page and Settings › AI › AI helpers: the whole pipeline as blocks (on or off, which service, on this
          computer or in the cloud, what one reel costs), the templates in shared/workflows/*.json with a preview of what
          each would change and its cost per reel, applying one (only when asked, with a backup so Undo works), and this
          month's AI spend by capability and provider from the real ledger (the `spend` table that ai.charge() writes).
@@ -294,7 +294,7 @@ def resolve(t: dict, live: dict | None = None) -> tuple[dict, list[str]]:
             own = _own(cap)
             if not own:
                 out[cap] = {"on": False}
-                notes.append(f"{cap}: set your own model server in Settings › General & AI to switch this on (it stays off until then).")
+                notes.append(f"{cap}: set your own model server in Settings › AI to switch this on (it stays off until then).")
                 continue
             pid, mid = "own", own["model"]
         out[cap] = {"on": on, "provider": pid, "model": mid, **({"voice": b["voice"]} if b.get("voice") else {})}

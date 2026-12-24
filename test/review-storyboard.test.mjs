@@ -92,7 +92,7 @@ test("a reel whose new picture is not in its video cannot be approved", { skip }
   reset({ locked: false, reels: [{ slug: "pending-1", status: "rendered", rendered: true, picturesPending: true }, { slug: "ready-1", status: "rendered", rendered: true, picturesPending: false }] });
   await call("POST", "/api/nothing", {});  // a write: the kept reel list is read again
   const no = await call("POST", "/api/approve", { slug: "story-pending-1" });
-  assert.equal(no.status, 409); assert.match(no.body, /new picture that is not in the video yet/);
+  assert.equal(no.status, 409); assert.match(no.body.error, /new picture that is not in the video yet/); assert.equal(no.body.code, "conflict");
   assert.deepEqual(runs().filter((x) => x.startsWith("approve")), [], "nothing reached the catalog");
   assert.equal((await call("POST", "/api/approve", { slug: "story-ready-1" })).status, 200);
   assert.deepEqual(runs().filter((x) => x.startsWith("approve")), ["approve story-ready-1"]);

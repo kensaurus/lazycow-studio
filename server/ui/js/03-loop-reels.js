@@ -2,7 +2,7 @@
    The owner, 24 Nov: automate "footage collect to generation to posting and analyzing and optimizing — a PDCA cycle, so
    we know what went good and what didn't and feed it to the loop". One strip on Today: each stage a tile with its
    live numbers and one next step, and one line saying what runs by itself (or what is off). Its switches live in
-   Settings › Workflow › Runs by itself: making reels (lpaFoldHtml); Make reels has the per-batch "Use what worked" box.
+   Settings › AI › Runs by itself: making reels (lpaFoldHtml); Make reels has the per-batch "Use what worked" box.
    Data: GET /api/loop (drafts by itself, learn settings), /api/autopost (Plan posts), /api/perf/summary (measured posts,
    each theme's result), /api/perf/reach (where the views come from), /api/perf/table through weekNumbers() (Track B owns
    the weekly number, BL-108: shown here, never worked out again) and /api/words (headlines retired). */
@@ -55,7 +55,7 @@ const lpaResHtml = (k, v) => { const r = lpaThemeRes(k, v); return r ? `<span cl
 /* Good first, then not tried, then the weaker ones, worn last; the order stays as written where nothing is measured. */
 const lpaSortThemes = (entries) => entries.map((e, i) => ({ e, i, r: lpaThemeRes(e[0], e[1])?.rank ?? 1 })).sort((a, b) => b.r - a.r || a.i - b.i).map((x) => x.e);
 /* Make reels › "Use what worked": on by default once enough posts are measured and the setting is on; a click changes
-   only this batch (autoLearned), the default is in Settings › Workflow. Simple mode hides Workflow (a full-mode tool), so
+   only this batch (autoLearned), the default is in Settings › AI. Simple mode hides Workflow (a full-mode tool), so
    there the default is a switch on this line (the same POST /api/autopost as Workflow's), not a link to a hidden page. */
 let autoLearned = null;
 function lpaLearnedNow() {
@@ -87,65 +87,7 @@ function lpaPresetHtml() {
     <button type="button" class="linkbtn" data-lpapreclear="1">${esc(tr("lpa_a.pre.clear"))}</button></p>`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-lpapreclear]")) { window.makerPreset = null; renderHome(true); } });
-document.addEventListener("click", (e) => { if (e.target.closest?.("[data-lpafold]")) lsSet("lc.lpa.fold", "1"); });
-/* The strip. Its room is kept while the first numbers are read; nothing when they cannot be. */
-function lpaStripHtml() {
-  lpaLoad();
-  if (!LPA.loop || !overviewLoaded || !postsLoaded) return LPA.failed && !LPA.loop ? "" : `<div class="skel hm-loopwait" role="status" aria-label="${esc(tr("lpa_a.title"))}"></div>`;
-  const L = lang === "ja" ? "ja-JP" : "en-GB", num = (n) => Math.round(n || 0).toLocaleString(L);
-  const dr = LPA.loop.drafts || {}, ln = LPA.loop.learn || {}, plan = autoView?.settings?.plan;
-  const m = lpaMeasured(), need = lpaNeed(), x = lpaExplore();
-  // The one line: what runs by itself, or what is off.
-  const make = dr.perDayNow > 0 ? tr("lpa_a.make.on", { n: dr.perDayNow, last: dr.last ? tr("t43_last", { n: dr.lastN || 0, d: postDayLabel(dayOf(dr.last)) }) : tr("t43_lastnone") }) : tr("lpa_a.make.off");
-  const book = plan ? (plan.on ? tr("lpa_a.book.on", { h: `${String(plan.hour ?? 9).padStart(2, "0")}:00` }) : tr("lpa_a.book.off")) : tr("lpa_a.book.on", { h: "09:00" });
-  const learn = ln.steer === false ? tr("lpa_a.learn.off") : m != null && m < need ? tr("lpa_a.learn.wait", { need, m }) : tr(learnProven() ? "lpa_a.learn.on" : "t43_learn.none", { m: m ?? "…", x, n: learnProven() });
-  const offs = [dr.perDayNow > 0, !plan || plan.on, ln.steer !== false].filter((b) => !b).length;
-  // Plan: themes with fresh footage, the runway, what to film.
-  const keys = Object.keys(themes || {}), ready = keys.filter((k) => footageOf(k)?.left !== 0).length, thin = keys.length - ready, h = foot.h || {};
-  // Do: being made, to review, how far bookings reach, the last drafts made by itself.
-  const review = needsReview().length, making = overview.reels.filter(busyJob).length;
-  const last = bookedAhead().map((p) => p.at).sort().pop(), ahead = last ? Math.max(0, Math.round((Date.parse(last) - Date.now()) / 864e5)) : 0;
-  const autoLine = dr.perDayNow > 0 ? (dr.last ? tr("lpa_a.d.auto", { n: dr.lastN || 0, d: postDayLabel(dayOf(dr.last)) }) : tr("lpa_a.d.autonone")) : tr("lpa_a.d.autooff");
-  // Check: the week (Track B's number), measured posts, where the views come from.
-  const wk = lpaWeek(), nets = (reachView?.networks || []).filter((n) => n.views > 0).sort((a, b) => b.views - a.views);
-  const tot = reachView?.totals?.views || 0, best = nets[0];
-  const trend = wk ? wk.label : "", tone = wk?.tone || "";
-  // Act: the lesson in use, headlines retired, the hours being tested, the next test.
-  const retired = (LPA.words?.lines || []).filter((l) => l.kind === "hook" && l.status === "retired").length, tests = lpaTests(), nt = tests[0];
-  const stage = (cls, key, icon, big, pic, btn, more) => `<li class="lpa-st ${cls}"><h3>${ico(icon, "sm")}${esc(tr("lpa_a." + key))}${more.filter(Boolean).length ? whyText(more.filter(Boolean).join(" · ")) : ""}</h3>
-    ${big}<div class="lpa-pic">${pic}</div>${btn}</li>`;
-  const bigN = (n, words) => `<p class="lpa-big"><b>${esc(String(n))}</b><span title="${esc(words)}">${esc(words)}</span></p>`;
-  const skel = `<div class="skel skel-line"></div>`;
-  // The next 14 days, one bar each: an empty one is a day with nothing booked.
-  const perDay = {}; for (const p of bookedAhead()) perDay[dayOf(p.at)] = (perDay[dayOf(p.at)] || 0) + 1;
-  const days = Array.from({ length: 14 }, (_, i) => { const d = wallOf(Date.now() + i * 864e5).slice(0, 10); return { n: perDay[d] || 0, tip: `${postDayLabel(d)}: ${perDay[d] || 0}` }; });
-  const nextName = nt ? NET_NAME[chOf(nt.network)] || NET_NAME[nt.network] || nt.network : "";
-  return `<section class="lpa" aria-label="${esc(tr("lpa_a.aria"))}">
-    <div class="lpa-head"><i class="lpa-dot ${offs === 0 ? "" : offs >= 3 ? "off" : "part"}" aria-hidden="true"></i><b class="lpa-t">${esc(tr("lpa_a.title"))}</b>${whyText(tr("lpa_a.say", { make, book, learn }))}
-      ${dr.quiet ? `<span class="lpa-say">${esc(tr("lpa_a.quiet"))}</span>` : `<span class="grow"></span>`}
-      ${ftShown("workflow") ? `<a href="#/workflow" data-lpafold="1">${ico("shield", "sm")} ${esc(tr("lpa_a.settings"))} ›</a>` : ""}</div>
-    <ol class="lpa-row">
-      ${stage("plan", "plan", "camera", themes ? bigN(`${ready}/${keys.length}`, tr("lpa_a.p.big")) : skel,
-        `${themes ? meterHtml(ready, keys.length, tr("lpa_a.p.thin", { n: thin }), ready < keys.length / 3 ? "low" : "") : ""}${thin ? countHtml("camera", thin, tr("lpa_a.p.thin", { n: thin }), "#/footage", "warn", tr("lpa_a.w.thin")) : ""}`,
-        `<button type="button" class="primary lpa-go" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("lpa_a.p.go"))}</button>`, [footLeftWords()])}
-      ${stage("do", "do", "eye", bigN(review, tr("lpa_a.d.big")),
-        `${daysHtml(days, last ? tr("lpa_a.d.booked", { n: ahead, d: postDayLabel(dayOf(last)) }) : tr("lpa_a.d.nobook"))}${making ? countHtml("hourglass", making, tr("lpa_a.d.making", { n: making }), "", "", tr("lpa_a.w.making")) : ""}`,
-        review ? `<a class="btn primary lpa-go" href="#/review" data-kind="open">${ico("eye", "sm")}${esc(tr("lpa_a.d.review", { n: review }))}</a>`
-          : `<a class="btn lpa-go" href="#/posting" data-pview="lanes" data-kind="open">${ico("cal", "sm")}${esc(tr("lpa_a.d.week"))}</a>`,
-        [last ? tr("lpa_a.d.booked", { n: ahead, d: postDayLabel(dayOf(last)) }) : tr("lpa_a.d.nobook"), autoLine, paceDraftsLine(dr)])}
-      ${stage("check", "check", "wave", wk ? bigN(num(wk.now), tr("lpa_a.c.big")) : skel,
-        `${wk?.pct != null ? `<span class="lpa-trend ${tone}" title="${esc(trend)}">${wk.pct >= 0 ? "▲" : "▼"} ${Math.abs(wk.pct)}%</span>` : ""}${netShareHtml(nets)}`,
-        `<a class="btn lpa-go" href="#/results" data-kind="open">${ico("wave", "sm")}${esc(tr("lpa_a.c.go"))}</a>`,
-        [trend, m != null ? tr("lpa_a.c.measured", { n: m }) : "", best && tot ? tr("lpa_a.c.best", { net: NET_NAME[chOf(best.network)] || NET_NAME[best.network] || best.network, p: Math.round(100 * best.views / tot) }) : ""])}
-      ${stage("act", "act", "flow", `<p class="lpa-big"><span class="lpa-tag ${ln.steer === false || (m != null && m < need) || !learnProven() ? "off" : "on"}">${esc(ln.steer === false ? tr("lpa_a.a.off") : m != null && m < need ? tr("lpa_a.a.wait", { need }) : tr(learnProven() ? "lpa_a.a.on" : "t43_none.short"))}</span></p>`,
-        `${LPA.words && retired ? countHtml("type", retired, tr("lpa_a.a.retired", { n: retired }), "#/words", "", tr("lpa_a.w.retired")) : ""}
-        ${ln.paused?.looks?.length ? countHtml("pause", ln.paused.looks.length, `${tr("lpa_a.a.paused", { n: ln.paused.looks.length })}. ${tr("lpa_a.a.pausedtip", { list: ln.paused.looks.join(", "), n: ln.paused.after, d: ln.paused.days })}`, "#/review", "", tr("lpa_a.w.paused")) : ""}
-        ${countHtml("clock", tests.length, nt ? tr("lpa_a.a.next", { net: nextName, h: nt.hm, u: nt.usual, d: new Date(nt.at).toLocaleDateString(L, { weekday: "short", day: "numeric", month: "short", timeZone: audTz() }) }) : tr("lpa_a.a.notests"), "", "", tr("lpa_a.w.tests"))}`,
-        `<a class="btn lpa-go" href="#/results/next" data-kind="open">${ico("flow", "sm")}${esc(tr("lpa_a.a.go"))}</a>`,
-        [paceLessonText(LPA.loop?.lesson), !nt && ln.steer !== false ? tr("lpa_a.a.explore", { x }) : ""])}
-    </ol></section>`;
-}
-/* Settings › Workflow › Runs by itself: making reels. One fold; the controls write POST /api/autopost {set: {drafts|learn}}
+/* Settings › AI › Runs by itself: making reels. One fold; the controls write POST /api/autopost {set: {drafts|learn}}
    (py/studio/live.py validates). A .env line, when set, wins and is said here. */
 function lpaFoldHtml() {
   lpaLoad();
@@ -254,9 +196,8 @@ function renderReels() {
     <div class="pagehead rhead">${crumbs([tr("nav.reels"), homeFilter === "all" ? null : "#/"], ...(homeFilter === "all" ? [] : [[tr(homeFilter === "ready" ? "cx.ready" : STATE_KEY[homeFilter])]]))}
       ${footLeftHtml()}
       <span class="grow"></span>${none || few || other ? "" : fwViewHtml()}
-      ${review.length ? `<button data-act="review" data-kind="open">${ico("eye", "sm")}${review.length > REVIEW_BATCH ? tr("p30_a.reviewnext", { n: REVIEW_BATCH }) : tr("act.review")} <span class="meta">${review.length}</span></button>` : ""}
-      ${none ? "" : `<button id="toggleMaker" class="${simple ? "primary " : ""}${showMaker ? "on" : ""}" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
-      ${simple ? `<button type="button" class="linkbtn" data-vxnew="1" aria-expanded="${vxNewOpen}">${esc(tr("fj_c.other"))}</button>` : `<button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}" data-kind="make">${ico("plus", "sm")}${tr("vx.new")}</button>`}`}
+      ${none ? "" : `${simple ? `<button id="toggleMaker" class="primary ${showMaker ? "on" : ""}" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
+      <button type="button" class="linkbtn" data-vxnew="1" aria-expanded="${vxNewOpen}">${esc(tr("fj_c.other"))}</button>` : `<button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}" data-kind="make">${ico("plus", "sm")}${tr("vx.new")}</button>`}`}
     </div>
     ${desk ? `<div id="queueBox">${queueBoxHtml()}</div>${fwReelsHtml(R, shown)}` : `${vxNewHtml()}
     ${homeFilter === "all" && !showMaker && vxSel === "all" ? (none ? (fjState() ? fjHtml(fjState()) : firstHtml()) : few ? (fjState()?.at === "make" ? fjHtml(fjState()) : "") : leadHtml()) : ""}
@@ -396,6 +337,11 @@ function themePill(k, v) {
     <span class="tcheck">${ico(on ? "check" : THEME_ICON[k] || "film", "sm")}</span><span class="tname"><b class="clamp" lang="ja">${esc(v.title || k)}${Object.entries(themes || {}).some(([k2, v2]) => k2 !== k && v2.title === v.title) ? ` <small class="meta">(${esc(k)})</small>` : ""}</b></span>${lpaResHtml(k, v)}${badge}</button>`;
   return v.own ? `<span class="tpwrap">${pill}<button class="chip tedit" data-theme-edit="${esc(k)}" title="${esc(tr("th.edit"))}" aria-label="${esc(tr("th.edit"))}: ${esc(k)}">${ico("type", "sm")}</button></span>` : pill;
 }
+/* Six stories first (24 Dec 2026: 24 tick boxes were the first thing on Make); the ones already picked always show. */
+const MK_FEW = 6;
+let mkAllThemes = false;
+const mkShown = (list) => (mkAllThemes || list.length <= MK_FEW + 2 ? list : list.filter(([k], i) => i < MK_FEW || autoThemes?.has(k)));
+document.addEventListener("click", (e) => { if (e.target.closest?.("[data-mkallthemes]")) { mkAllThemes = !mkAllThemes; renderHome(true); } });
 function makerHtml() {
   const keys = Object.keys(themes || {}), n = autoThemes?.size || 0;
   const thin = keys.filter((k) => footageOf(k)?.left === 0);
@@ -418,7 +364,7 @@ function makerHtml() {
           <button class="chip" data-theme-new="1">${ico("plus", "sm")}${tr("th.new")}</button>
           ${keys.length ? mkStoriesChip() : ""}${mkIdeasChip()}</div>
         ${themes && !keys.length ? mkStoriesHtml(true)
-          : `<div class="tpills lpa-2" role="group" aria-label="${tr("make.themes")}">${themes ? lpaSortThemes(Object.entries(themes)).map(([k, v]) => themePill(k, v)).join("") : `<span class="skel skel-line" style="width:320px"></span>`}</div>${MK.gallery && keys.length ? mkStoriesHtml(false) : ""}`}
+          : `<div class="tpills lpa-2" role="group" aria-label="${tr("make.themes")}">${themes ? mkShown(lpaSortThemes(Object.entries(themes))).map(([k, v]) => themePill(k, v)).join("") : `<span class="skel skel-line" style="width:320px"></span>`}</div>${keys.length > MK_FEW + 2 ? `<button type="button" class="rg-more" data-mkallthemes="1" aria-expanded="${mkAllThemes}">${esc(tr(mkAllThemes ? "grp.showless" : "jn_m.allthemes", { n: keys.length }))}</button>` : ""}${MK.gallery && keys.length ? mkStoriesHtml(false) : ""}`}
         ${foot.h?.more ? `<p class="note">${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: foot.h.more.cap })}</p>` : ""}
         ${themes && perfView?.features?.theme ? `${why("lpa_a.r.key")}` : ""}
         ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr(thin.length === 1 ? "make.thinnote1" : "make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
@@ -749,14 +695,14 @@ function postNetBar(list) {
   if (nets.length < 2 && postNet === "all") return "";
   const tab = postTab === "schedule" ? tcViewSlug(postView) : postTab;  // a network inside Week/Calendar/List keeps the view
   const link = (key, label, n) => `<a class="${postNet === key ? "on" : ""}" aria-current="${postNet === key}" href="#/posting/${tab}${key === "all" ? "" : "/" + key}">${label}<span>${n}</span></a>`;
-  return `<div class="pnets" role="toolbar" aria-label="${esc(tr("posting.bynet"))}">${link("all", esc(tr("st.all")), list.length)}${nets.map((n) => link(n, `${netLogo(chOf(n), "sm")}<span class="sr">${esc(NET_NAME[n] || n)}</span>`, list.filter((p) => p.network === n).length)).join("")}</div>`;
+  return `<div class="pnets" role="toolbar" aria-label="${esc(tr("posting.bynet"))}">${link("all", esc(tr("st.all")), list.length)}${nets.map((n) => link(n, `${netLogo(chOf(n), "sm")}${esc(NET_NAME[n] || n)}`, list.filter((p) => p.network === n).length)).join("")}</div>`;
 }
 function postDayLabel(day) {
   const today = wallOf(Date.now()).slice(0, 10), text = new Date(day + "T12:00Z").toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   return day === today ? `${tr("posting.today")} · ${text}` : day === nextDay(today) ? `${tr("posting.tomorrow")} · ${text}` : text;
 }
 /* A hard read (the studio answered 500) is this box: a title, the studio's own words, and Try again.
-   No progress bar and no skeleton rows (6 Dec 2026: Make › Footage › Sources and Posting still looked like "Please wait"). */
+   No progress bar and no skeleton rows (6 Dec 2026: Footage › Add footage and Posting still looked like "Please wait"). */
 function loadFailHtml(what, why, retry) {
   return `<div class="empty loadfail" role="alert"><b>${esc(tr("load.couldnt", { w: what }))}</b><span>${esc(why ? tr("load.servererr", { e: why }) : tr("load.retry"))}</span><button type="button" data-loadretry="${esc(retry || "")}" data-kind="bring">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></div>`;
 }
@@ -836,10 +782,11 @@ function autoHtml(part = "") {
   const short = (at) => (at ? esc(whenText(at)) : "");
   // Track C (24 Nov): one row per booking in columns (when · where · the reel's headline · test hour), not text that
   // wrapped one word a line in .stalebox's 3.2em column; and the networks it skips because nobody sees them, said once.
-  const paused = (autoPreview?.skipped || []).filter((x) => x.stalled).map((x) => NET_NAME[x.network] || x.network);
+  const skipped = (f) => (autoPreview?.skipped || []).filter(f).map((x) => NET_NAME[x.network] || x.network).join(", ");
+  const paused = skipped((x) => x.stalled), earn = skipped((x) => x.unearned);
   const prev = autoPreview ? `${autoPreview.plan?.length
     ? `<div class="ab-prev"><b>${tr("ab.prevh", { n: autoPreview.plan.length })}</b><ul class="tc-prev">${autoPreview.plan.map((p) => `<li><span class="tc-prev-at">${short(p.at)}</span><span class="tc-prev-net">${netLogo(chOf(p.network), "sm")}${netName(p.network)}</span><span class="tc-prev-h" lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</span>${p.test === "hour" ? `<span class="tc-test" title="${esc(tr("tc.testwhy", { h: p.usual || "19:00" }))}">${esc(tr("tc.test"))}</span>` : "<span></span>"}</li>`).join("")}</ul></div>`
-    : `<p class="meta">${tr("ab.prevnone")}</p>`}${paused.length ? `<p class="meta tc-paused">${ico("alert", "sm")} ${esc(tr("tc.prev.paused", { list: paused.join(", ") }))}</p>` : ""}` : "";
+    : `<p class="meta">${tr("ab.prevnone")}</p>`}${paused ? `<p class="meta tc-paused">${ico("alert", "sm")} ${esc(tr("tc.prev.paused", { list: paused }))}</p>` : ""}${earn ? `<p class="meta tc-paused">${ico("alert", "sm")} ${esc(tr("jn_post.prevearn", { list: earn }))}</p>` : ""}` : "";
   const needs = look.length || bad.length || (planRefused().length) > 0;
   const open = autoOpen ?? false;
   if (part === "attention") return `${bad.length ? `<ul class="ab-health">${bad.map((x) => `<li class="h-${esc(x.level)}">${netLogo(chOf(x.network), "sm")}<b>${netName(x.network)}</b><span>${esc(x.found)}</span>${x.fix ? `<button data-goto="accounts" data-kind="open">${esc(x.fix)}</button>` : ""}</li>`).join("")}</ul>` : ""}${look.length ? `<div class="ab-look"><b>${ico("alert", "sm")} ${tr("ab.look", { n: look.length })}</b><ul>${look.map((p) => `<li>${netLogo(chOf(p.network), "sm")}<span class="grow"><b lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b> <span class="meta">${netName(p.network)} · ${short(p.at)} · ${tr(p.status === "missing" ? "st.missing" : "log.failed")}: ${esc(String(p.note || "").split(" · ").pop().replace(/^not found\s*/i, "").slice(0, 160))}</span></span>

@@ -27,6 +27,7 @@ function projCard(x) {
     ${x.here ? `<span class="chip ok">${tr("pj.here")}</span>` : x.open === false ? `<span class="chip">${tr("pj.closed")}</span>${why("pj.closedwhy")}` : `<span class="chip">${tr("pj.elsewhere")}</span>`}
     <span class="grow"></span>${x.open === false ? `<button data-wsopen="1" data-kind="open">${ico("folder", "sm")}${tr("pj.openit")}</button>` : x.here ? "" : `<a class="btn" href="${escUrl(x.url)}" data-kind="open">${tr("pj.go")} ↗</a>`}</div>`;
   const has = wsView?.list?.find((w) => w.id === x.id), holds = has ? `<p class="pjholds">${esc(wmHolds(has))}</p>` : "";
+  const need = x.here && overviewLoaded ? WN.live(WN.expand(WN.items())).length : null;  // this window's own project: the header's number
   if (x.open === false) return `<article class="pjcard" style="--ws:${esc(x.color || "#888")}">${head}${holds}</article>`;
   const q = x.queue || {}, v = x.vlogs, r = x.reels, ps = x.posts, pr = x.problems || {};
   const doneBy = q.left ? new Date(Date.now() + q.left * 1000).toLocaleTimeString(ja ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
@@ -43,7 +44,7 @@ function projCard(x) {
     [ico("send", "sm"), tr("pj.posting"), ps?.next
       ? `<span>${netLogo(ps.next.network, "sm")} ${esc(whenText(ps.next.at))}</span> <span class="meta">· ${esc(ps.next.slug)}</span><div class="meta">${tr("pj.booked", { n: ps.booked })}${ps.postedWeek ? " · " + tr("pj.postedweek", { n: ps.postedWeek }) : ""} ${link("#/posting", tr("pj.see"))}</div>`
       : `<span class="meta">${tr("pj.nobooked")}</span>`],
-    pr.red || pr.amber ? [ico("alert", "sm"), tr("pj.needs"), `<b class="${pr.red ? "bad" : ""}">${tr("pj.problems", { n: (pr.red || 0) + (pr.amber || 0) })}</b>
+    need ?? (pr.red || pr.amber) ? [ico("alert", "sm"), tr("pj.needs"), `<b class="${pr.red ? "bad" : ""}">${tr("pj.problems", { n: need ?? (pr.red || 0) + (pr.amber || 0) })}</b>
       ${(pr.top || []).map((t) => `<div class="meta clamp">${esc((ja && t.ja) || t.title)}</div>`).join("")}`] : null,
   ].filter(Boolean);
   return `<article class="pjcard ${x.here ? "here" : ""}" style="--ws:${esc(x.color || "#888")}">${head}${holds}
@@ -230,7 +231,7 @@ function renderYouTube() {
     return `<a class="ytc st-${s}" href="${escUrl(v.url)}" target="_blank" rel="noopener" title="${esc(v.title)}">
       <span class="yt-thumb big"><img src="${esc(own ? file(own) : v.thumb || `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`)}" data-alt-src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt="" loading="lazy">${ico("play")}
         <span class="spill s-${s}">${s === "posted" ? tr("yt.public") : s === "scheduled" ? `${tr("yt.sched")} ${whenText(v.publishAt)}` : tr("yt.private")}</span></span>
-      <span class="ytc-body"><b class="clamp">${esc(v.title)}</b><span class="ytc-v" style="--i:${ytI++}"><span class="ytc-vbar" aria-hidden="true"><i style="--w:${((v.views || 0) / vmax).toFixed(3)}"></i></span><b>${Number(v.views || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB")} <span class="meta">${tr("yt.views")}</span></b></span>${v.slug ? `<span class="yt-own" title="${esc(tr("yt.studio"))}">${ico("clapper", "sm")}</span>` : ""}
+      <span class="ytc-body"><b class="clamp">${esc(v.title)}</b>${s === "scheduled" ? "" : `<span class="ytc-v" style="--i:${ytI++}"><span class="ytc-vbar" aria-hidden="true"><i style="--w:${((v.views || 0) / vmax).toFixed(3)}"></i></span><b>${Number(v.views || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB")} <span class="meta">${tr("yt.views")}</span></b></span>`}${v.slug ? `<span class="yt-own" title="${esc(tr("yt.studio"))}">${ico("clapper", "sm")}</span>` : ""}
         ${inLists(v.id).length ? `<span class="pl-chips">${inLists(v.id).map((p) => `<span class="chip">${esc(p.title.split(" | ")[lang === "ja" ? 0 : 1])}</span>`).join("")}</span>` : ""}</span></a>`;
   };
   $("#home").innerHTML = `
@@ -264,7 +265,7 @@ function loadLog() {
 const PURPOSE = { "ai-music": "pp.music", "ai-vlog-names": "pp.names", "ai-vlog-signs": "pp.signs", "ai-review": "pp.review", "ai-words": "pp.words",
   // BL-067: the rest in words too (the model ID only on hover)
   tagcheck: "ux2.pp.tagcheck", "tagcheck-error": "ux2.pp.tagerr", "ai-living": "ux2.pp.living", "ai-sharpen": "ux2.pp.sharpen", "ai-voice": "ux2.pp.voice",
-  "words-suggest": "pp.words", "ai-behind": "ux2.pp.behind", "ai-foley": "ux2.pp.foley", "ai-slowmo": "ux2.pp.slowmo" };
+  "words-suggest": "pp.words", "ai-behind": "ux2.pp.behind", "ai-foley": "ux2.pp.foley", "ai-slowmo": "ux2.pp.slowmo", mentions: "ux2.pp.mentions" };
 const usd = (n) => `$${Number(n || 0).toFixed(n && n < 0.01 ? 4 : 2)}`;
 const JOB_KINDS = { ai: "job.ai", build: "job.build", remix: "job.remix", helper: "job.helper", import: "job.import", post: "job.post", watch: "job.watch", youtube: "job.youtube", live: "job.live", vlog: "job.vlog", places: "geo.job" };
 const jobKind = (k) => tr(JOB_KINDS[k] || k);
@@ -291,7 +292,7 @@ function renderLog() {
   const reelRow = (r) => {
     const card = overview.reels.find((x) => x.slug === r.slug);
     // one line a reel (fx-tr1): the full title and details stay on hover
-    const fxMeta = `${r.madeBy || ""} · ${(r.madeAt || "").replace("T", " ").slice(0, 16)}${r.seed != null ? ` · ${tr("log.seed")} ${r.seed}` : ""}${r.music ? ` · ♪ ${r.music}` : ""}${r.bpm ? ` · ${r.bpm} BPM` : ""}`;
+    const fxMeta = `${r.madeBy || ""} · ${(r.madeAt || "").replace("T", " ").slice(0, 16)}${r.music ? ` · ♪ ${r.music}` : ""}${r.bpm ? ` · ${r.bpm} BPM` : ""}`;
     return `<details class="trace"><summary>
         <span class="mthumb" style="background-image:url('${card?.hook ? thumb(card.hook, 120) : ""}')"></span>
         <span class="trace-head"><b lang="ja" title="${esc(`${r.title || reelName(r.slug)} (${r.slug})`)}">${esc(r.title || reelName(r.slug))}</b>
@@ -330,7 +331,7 @@ function renderLog() {
       <div class="tile-stat capt">${capEdit
         ? `<form class="capedit" data-logcap="1"><label><span>${tr("log.today")}</span><input name="cap" type="number" min="0" step="1" inputmode="decimal" value="${esc(spend.budget)}" autofocus></label><button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("log.capsave")}</button><button type="button" data-capcancel="1" data-kind="quiet">${tr("log.capcancel")}</button></form>`
         : `<b>${usd(spend.today)} / ${usd(spend.budget)}</b><span>${tr("log.today")}</span><span class="capacts"><button class="linkbtn" data-capedit="1">${tr("log.capchange")}</button><a href="#/keys/caps">${tr("log.capall")}</a></span>`}</div>
-      ${tile("s-posted", `${local.length} · $0`, tr("log.local"))}
+      ${tile("s-posted", local.length, tr("log.local"))}
       ${tile("s-scheduled", `${Y.uploadsToday} / ${Y.uploadLimit}`, tr("log.ytuploads"), "#/posting/schedule/youtube")}
     </div>
     <div class="stats">
@@ -343,7 +344,7 @@ function renderLog() {
     <section class="panel"><h3>${ico("info")} ${tr("log.whatai")}${why("log.whatai.note")}</h3>
       <table class="kvt ai-spend">
         ${paid.map((p) => `<tr title="${esc(`${p.model}${p.tokens_in || p.tokens_out ? ` · ${tr("ux2.tokens", { i: p.tokens_in || 0, o: p.tokens_out || 0 })}` : ""}`)}"><td><b>${esc(PURPOSE[p.purpose] ? tr(PURPOSE[p.purpose]) : p.purpose)}</b></td><td>${meterHtml(p.usd, Math.max(...spend.byPurpose.map((x) => x.usd), 0.01), tr("log.calls", { n: p.calls }))}</td><td><b>${usd(p.usd)}</b></td></tr>`).join("")}</table>
-      <details class="ai-local"><summary>${mp("pin", `${local.length} · $0`, "s-posted")} ${esc(tr("log.local"))}</summary><table class="kvt">${local.map((m) => `<tr><td><b>${esc(m.name)}</b></td><td>${esc(m.use)}</td></tr>`).join("")}</table></details>
+      <details class="ai-local"><summary>${mp("pin", local.length, "s-posted")} ${esc(tr("log.local"))}</summary><table class="kvt">${local.map((m) => `<tr><td><b>${esc(m.name)}</b></td><td>${esc(m.use)}</td></tr>`).join("")}</table></details>
       ${paid.length ? "" : `<p class="note">${tr("log.nopaid")}</p>`}</section>`;
   } else if (logTab === "reels") {
     const list = made.filter((r) => !q || `${r.slug} ${r.title} ${r.music || ""} ${r.theme || ""}`.toLowerCase().includes(q));
@@ -397,7 +398,7 @@ async function loadCollect() {
 }
 const qrImg = (u, label) => `<img class="qr" src="/api/intake/qr?u=${encodeURIComponent(u)}" width="168" height="168" alt="${esc(label)}">`;
 function collectMsg(u) { return trA("col.msg", { u, name: brandView?.name || WORKSPACE || "" }); }
-/* The two ways other people send footage (shown in Make › Footage › Add footage, under "Phones and other people"). */
+/* The two ways other people send footage (shown in Footage › Add footage, under "Phones and other people"). */
 function collectBody() {
   if (collect === null) { collect = undefined; loadCollect(); }
   const c = collect, d = c?.drop, f = c?.form;

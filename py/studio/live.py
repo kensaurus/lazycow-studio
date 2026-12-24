@@ -354,7 +354,7 @@ def health(now: datetime | None = None) -> dict:
             access_token()  # refreshes; raises when Google refuses the refresh token
             out.append({"network": "youtube", "level": "ok", "found": "signed in", "fix": ""})
     except Exception as err:  # noqa: BLE001
-        out.append({"network": "youtube", "level": "bad", "found": f"sign-in refused: {str(err)[:120]}", "fix": "Settings › General & AI › YouTube: switch Google account / connect again"})
+        out.append({"network": "youtube", "level": "bad", "found": f"sign-in refused: {str(err)[:120]}", "fix": "Settings › General › YouTube: switch Google account / connect again"})
     try:
         from studio.connectors import bluesky
 

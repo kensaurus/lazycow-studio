@@ -59,9 +59,12 @@ test("Reels has one navigation under its tabs: the type row and the stage row", 
   assert.match(script, /var CX_STAGES = \[\["all", "st\.all"\], \["making", "nav\.making", "#\/making"\], \["review", "sub\.review", "#\/review"\],\s*\["ready", "cx\.ready"\], \["scheduled", "st\.scheduled"\], \["posted", "st\.posted"\]\];/);
   // Explainers, long videos, photo posts and Words are tabs of Make (15 Dec 2026), so the rows hold no links to them.
   assert.doesNotMatch(nav, /href="#\/(words|explainer|videos|photos)"/);
-  const SECTIONS = new Function(`${script.match(/const PAGES = \{[\s\S]*?\};/)[0]}\n${script.match(/const FEATURES = \{[\s\S]*?\n\};/)[0]}\n${script.match(/const SECTIONS = [^\n]+/)[0]}\nreturn SECTIONS;`)();
+  const SECTIONS = new Function(`${script.match(/const STEPS = [^\n]+/)[0]}\n${script.match(/const PAGES = \{[\s\S]*?\};/)[0]}\n${script.match(/const FEATURES = \{[\s\S]*?\n\};/)[0]}\n${script.match(/const SECTIONS = [^\n]+/)[0]}\nreturn SECTIONS;`)();
   const make = SECTIONS.find(([s]) => s === "make")[1];
-  for (const pg of ["footage", "reels", "words", "explainer", "videos", "photos", "product"]) assert.ok(make.includes(pg), `${pg} is a tab of Make`);
+  for (const pg of ["reels", "words", "explainer", "videos", "photos", "product"]) assert.ok(make.includes(pg), `${pg} is a tab of Make`);
+  // The five steps, in the order a video goes through them (docs/journey.md); Settings and the tool list follow.
+  assert.deepEqual(SECTIONS.map(([s]) => s), ["today", "footage", "make", "review", "post", "learn", "settings", "more"]);
+  assert.deepEqual(SECTIONS.find(([s]) => s === "review")[1], ["review", "versions"]);
   const reels = body("renderReels");
   assert.doesNotMatch(reels, /segBar\(|vxTypeBar\(/, "no third row of states, no second row of types");
   assert.match(reels, /cxKeep\(r, homeFilter\)/);

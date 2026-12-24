@@ -41,7 +41,7 @@ def upload(ctx: Ctx, path: Path, content_type: str) -> str:
 def run(ctx: Ctx, endpoint: str, payload: dict, deadline: float) -> dict:
     """Submit once, wait, return the output. Raises AiError in plain words."""
     if not ctx.key:
-        raise AiError(f"Add your {ctx.name} key in Settings › General & AI.", "no_key", 400)
+        raise AiError(f"Add your {ctx.name} key in Settings › AI.", "no_key", 400)
     base = str(ctx.provider.get("base") or "https://queue.fal.run").rstrip("/")
     try:
         status, headers, raw = send(ctx.http, "POST", f"{base}/{endpoint}", ctx.name, sleep=ctx.sleep, data=json.dumps(payload).encode("utf-8"),

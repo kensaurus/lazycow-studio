@@ -23,7 +23,7 @@ test("a post job's toast needs the reel, the network and a status with words (no
 });
 
 test("an address's Ideas tab is set before the page is drawn, and the open explainer is in the redraw signature", () => {
-  const route = fn("route");
+  const route = fn("routeTo");
   assert.ok(route.indexOf("ideaTab = it[1]") < route.lastIndexOf("showHome();"), "ideaTab after showHome() draws the old tab");
   assert.match(fn("renderHome"), /page === "explainer" \? \[EX\.sel, EX\.for\] : 0/);
 });
@@ -52,7 +52,7 @@ test("the wizard's title-bar close stays a small button on a phone, and its coun
   assert.match(wiz, /tr\("wz\.ready", \{ d: done, n: en \}\)/);
 });
 
-test("phone pages fit 390 px: the explainer list, AI blocks, the Words table, a folder path and the page tabs", () => {
+test("phone pages fit 390 px: the explainer list, AI helpers, the Words table, a folder path and the page tabs", () => {
   assert.match(html, /\.ex-md \{ height: auto; min-height: 0; grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(html, /@media \(max-width: 760px\) \{ \.ks-body \.ab \{ grid-template-columns: 30px minmax\(0, 1fr\); \} \}/);
   assert.match(html, /\.wt th:last-child, \.wt td:last-child \{ display: none; \}/);
@@ -85,7 +85,7 @@ test("Posting says which posts need this computer on, and a queued post's drawer
   assert.match(html, /\$\{p30Health\(\)\}/);
   assert.match(html, /function p30Health\(\)/);
   assert.match(html, /p30_ph\.drawer/);
-  assert.match(html, /"p30_ph\.here": "Keep this computer on: \{n\} posts to send/);
+  assert.match(html, /"p30_ph\.here": "This computer sends \{n\} of these posts: keep it on/);
 });
 
 test("the AI score shows no number while it does not go with views (BL-208)", async () => {
@@ -200,7 +200,7 @@ test("16 Dec: photo posts can be stopped, the footage count says what it counts,
   assert.match(prog, /j\.cancellable \? `<button[^`]*data-cancel="\$\{esc\(j\.slug\)\}" data-ask="ph\.stopask"/);
   assert.match(html, /data-phmake \$\{busy \? `disabled title="\$\{esc\(tr\("ph\.busytip"\)\)\}"`/, "the greyed Make button says why");
   assert.match(count, /foot\.q \|\| foot\.f !== "all"/, "only the whole library is compared with the map");
-  assert.match(count, /f\.counthere/);
+  assert.match(count, /title="\$\{esc\(tr\("f\.countheretip"/, "said on hover beside the short number");
   assert.match(apply, /if \(v\.undecided\) setTimeout\(uiLoad, 3000\)/, "BL-151: asked again once the studio has started");
   assert.match(serverSource(), /level: level \|\| "simple"/, "BL-151: simple meanwhile, never full and back");
   assert.match(html, /for \(const m of res\.made\) autoThemes\?\.delete\(m\.theme\)/, "BL-152: queued themes are unticked");

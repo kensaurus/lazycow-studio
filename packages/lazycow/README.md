@@ -9,7 +9,8 @@
 | Check this computer first (nothing is downloaded) | `npx lazycow doctor` |
 | Install the studio (no terminal skills needed after this line) | `npx lazycow install` |
 | Put a new version over the studio you have | `npx lazycow@latest update` |
-| Let Claude Code, Claude Desktop or Cursor drive it | `claude mcp add lazycow -- npx -y lazycow mcp` |
+| Let Claude Code, Claude Desktop or Cursor drive it | `claude mcp add --scope user lazycow -- npx -y lazycow mcp` |
+| Find out why the agent does not reach the studio | `npx lazycow doctor --mcp` |
 | Script it from Node | `import { createClient } from "lazycow"` |
 
 Approving a reel stays a person's job in the studio. Agents and scripts can make, plan and post approved reels. They cannot approve.
@@ -30,7 +31,7 @@ Free under Apache-2.0. One part has its own licence: [Remotion](https://www.remo
 
 ## How it works
 
-The studio has three parts. A Node server (listening on `127.0.0.1:4317` only) serves the page and an HTTP API. A Python engine catalogs, tags and picks clips. Remotion and ffmpeg render the reels. Tagging and search use OpenCLIP on your own processor, so the main flow needs no key and no LLM. Cloud AI runs only when you add a key: on OpenRouter, a reviewer and suggested lines; on fal.ai, tools such as slow motion, music and voice. The writing jobs and the picture questions can run on your own model instead: any OpenAI-compatible server, local (Ollama, LM Studio, vLLM, llama.cpp) or hosted (Settings › General & AI › Your own AI model, or `STUDIO_LLM_BASE_URL` in `.env`). This package's MCP server calls no model itself, so your agent can use any model.
+The studio has three parts. A Node server (listening on `127.0.0.1:4317` only) serves the page and an HTTP API. A Python engine catalogs, tags and picks clips. Remotion and ffmpeg render the reels. Tagging and search use OpenCLIP on your own processor, so the main flow needs no key and no LLM. Cloud AI runs only when you add a key: on OpenRouter, a reviewer and suggested lines; on fal.ai, tools such as slow motion, music and voice. The writing jobs and the picture questions can run on your own model instead: any OpenAI-compatible server, local (Ollama, LM Studio, vLLM, llama.cpp) or hosted (Settings › AI › Your own model, or `STUDIO_LLM_BASE_URL` in `.env`). This package's MCP server calls no model itself, so your agent can use any model.
 
 ```
 your agent ──MCP──▶ npx lazycow mcp ──HTTP──▶ studio server 127.0.0.1:4317 ──▶ Python engine (CLIP on your CPU)
@@ -97,10 +98,10 @@ Only the program's files change. Your reels, settings, sign-ins and footage are 
 
 ## Connect an AI agent (MCP)
 
-Claude Code:
+Claude Code (`--scope user` makes it work in every folder):
 
 ```
-claude mcp add lazycow -- npx -y lazycow mcp
+claude mcp add --scope user lazycow -- npx -y lazycow mcp
 ```
 
 Claude Desktop or Cursor (`claude_desktop_config.json` / `.cursor/mcp.json`):
@@ -114,6 +115,8 @@ Claude Desktop or Cursor (`claude_desktop_config.json` / `.cursor/mcp.json`):
 ```
 
 The server finds the studio by itself: `STUDIO_PORT` and `STUDIO_API_TOKEN` when set, else the `.env` in `LAZYCOW_DIR`, else the folder the setup recorded. So your agent config never holds a copy of the token.
+
+It does not work? `npx lazycow doctor --mcp` checks the port, the studio, the token and the tools one after another, and says what to do about the first one that is wrong. More in [It does not work](https://github.com/kensaurus/lazycow-studio/blob/main/docs/mcp.md#it-does-not-work).
 
 Your agent sees 13 everyday tools, plus `find_tools`, `use_read_tool` and `use_write_tool`, which reach the others when it needs them. Set `LAZYCOW_MCP_TOOLS=all` to list every tool at once.
 
@@ -174,7 +177,7 @@ Recorded in the author's own studio (everyone on camera agreed). Each GIF opens,
 
 | | |
 |:--|:--|
-| ![Today: what needs you, what happened since yesterday evening, what goes out next](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/today.gif) **Today.** What needs you and how to fix it, what happened since yesterday evening, what goes out next, and this week's views. | ![Settings › Workflow: every step as blocks, with each AI service and its cost per reel](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/workflow.gif) **Workflow.** Every step as blocks: which AI service runs it, local or cloud, the cost per reel, and templates you preview before applying. |
+| ![Today: what needs you, what happened since yesterday evening, what goes out next](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/today.gif) **Today.** What needs you and how to fix it, what happened since yesterday evening, what goes out next, and this week's views. | ![Settings › AI: every step as blocks, with each AI service and its cost per reel](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/workflow.gif) **Workflow.** Every step as blocks: which AI service runs it, local or cloud, the cost per reel, and templates you preview before applying. |
 | ![Reels: the list, the reel as tall as the window, and where it goes](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/reels.gif) **Reels.** Every reel by kind and stage, with how it did against a typical post; J and K go through them, Space plays, F fills the screen. | ![Review: a reel plays beside its clips and words](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/review.gif) **Review.** Each reel beside its clips and words, and the networks Approve books it on. |
 | ![The reel editor: library, player, properties and timeline](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/editor.gif) **The reel editor.** Library, player, properties and a timeline of words, clips, music and effects. | ![Post › Week: a lane per network, a column per day, approved reels in a tray](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/posting.gif) **Posting.** A lane per network and a column per day; drop an approved reel on a slot, then press Book it. |
 | ![Results: views by network, predicted against actual, best time to post](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/results.gif) **Results.** Views by network, each post's predicted range against its real views, and the best time to post. | ![Footage: what to film next, how many reels are left, and a map of what you filmed](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/footage.gif) **Footage.** What to film next, how many reels your unused clips are enough for, and what you filmed. |

@@ -119,7 +119,7 @@ test("Workflow asks for the footage count itself, and never says nothing is wait
 
 test("Workflow waits for the reels and the posting log instead of drawing zeros", () => {
   const draw = (more) => { const home = { innerHTML: "" };
-    const env = { crumbs: () => "", tr, esc, ico: () => "", loadWf() {}, loadFootHealth() {}, loadingHtml: () => "LOADING", $: () => home, wfView: { at: Date.now() }, overviewLoaded: true, postsLogIn: true, postsFailed: false, gxFresh: () => { throw new Error("drawn"); }, wfPrev: null, ...more };
+    const env = { crumbs: () => "", aiBar: () => "", tr, esc, ico: () => "", loadWf() {}, loadFootHealth() {}, loadingHtml: () => "LOADING", $: () => home, wfView: { at: Date.now() }, overviewLoaded: true, postsLogIn: true, postsFailed: false, gxFresh: () => { throw new Error("drawn"); }, wfPrev: null, ...more };
     try { run(env, fn("renderWorkflow"), "renderWorkflow")(); } catch (e) { assert.equal(e.message, "drawn"); return "drawn"; }
     return home.innerHTML; };
   assert.match(draw({ overviewLoaded: false }), /LOADING$/);

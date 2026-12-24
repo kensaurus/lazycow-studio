@@ -2,9 +2,9 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.kensaurus/lazycow",
   "title": "Lazycow Studio",
-  "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan and post them.",
-  "version": "0.52.0",
-  "websiteUrl": "https://github.com/kensaurus/lazycow-studio",
+  "description": "Turn your own phone videos into reels on your computer, free. An AI agent drafts, you approve.",
+  "version": "0.53.0",
+  "websiteUrl": "https://kensaur.us/lazycow/",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/server/brand/icon-512.png",
@@ -31,7 +31,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "lazycow",
-      "version": "0.52.0",
+      "version": "0.53.0",
       "transport": {
         "type": "stdio"
       },
@@ -62,9 +62,9 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/kensaurus/lazycow-studio/releases/download/v0.52.0/lazycow-0.52.0.mcpb",
-      "version": "0.52.0",
-      "fileSha256": "13b5a5c5e9af7d18664b8db3024c7637655b7d46dc49a418d6d34e43599555fa",
+      "identifier": "https://github.com/kensaurus/lazycow-studio/releases/download/v0.53.0/lazycow-0.53.0.mcpb",
+      "version": "0.53.0",
+      "fileSha256": "f60196ec09ad963f229750480c838075b94f93602919b81d0c0b369334539198",
       "transport": {
         "type": "stdio"
       }

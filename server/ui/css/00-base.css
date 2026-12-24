@@ -218,7 +218,6 @@
   .pcard .pdue { color: var(--warn); font-size: 12px; }
   .pcard .ptitle { font-weight: 700; color: var(--ink); text-decoration: none; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .pcard .ptitle:hover { text-decoration: underline; }
-  .pcard .pslug { font-size: 12px; color: var(--mute); overflow-wrap: anywhere; }
   .pcard > .chip, .pcard > button { flex: 0 0 auto; align-self: center; }
   .pnets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
   .pnets a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--mute); text-decoration: none; font-size: 13px; background: var(--panel); }
@@ -419,7 +418,6 @@
   .fh-key i:first-child { margin-left: 0; }
   .fh-cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 14px; }
   .fh-cam { display: grid; gap: 3px; } .fh-cam .bar i { display: block; height: 100%; background: var(--moss); transform-origin: left; }
-  .fh-shoot { display: grid; }
   }
   @media (max-width: 640px) { @layer legacy { .fh-stats { grid-template-columns: 1fr; }
   } }
@@ -470,7 +468,6 @@
   .itabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 12px; }
   .itabs a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); text-decoration: none; transition: background .15s, border-color .15s; }
   .itabs a:hover { border-color: var(--accent); } .itabs a.on { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); font-weight: 600; }
-  .idot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
   .spin.sm { width: 13px; height: 13px; border-width: 2px; }
   .rtool.ion { animation: rise .22s ease-out; }
   } @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -542,7 +539,6 @@
   .card-acts { flex-wrap: wrap; }
   .card-acts .mini { font-size: 12px; padding: 4px 8px; gap: 4px; flex: 1 1 auto; }
   .card-acts .go { flex: 1 1 100%; }
-  .rvafter { margin: -4px 0 14px; }
   .tpill .tname b { font-weight: 700; }
   .tbadge.used { background: var(--panel2); color: var(--mute); border-color: var(--line); }
   .edstatus { font-size: 12px; }

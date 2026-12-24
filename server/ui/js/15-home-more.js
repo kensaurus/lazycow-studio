@@ -1,11 +1,10 @@
 /* ---------- Home (#/home and #/, BL-115, BL-131) ----------
    What a person needs first. A project with no footage yet gets one box (BL-131, 26 Nov: "Drop your videos here and we
-   make your first reel": drop, Choose a folder or Choose files, the same way in as Make › Footage › Add) and a row of starter
+   make your first reel": drop, Choose a folder or Choose files, the same way in as Footage › Add footage) and a row of starter
    stories under it. Once footage is in, the setup steps live in the header chip (paintStartChip: the same essentials of
    startSteps) and never stack on Home as cards: someone new sees what needs them and what goes out next, someone
    returning the loop, what goes out next, what needs them and last week in one line. Built from the renderers and data
    the other pages already use; ≤ 1.5 screens. */
-let homeAsked = false;
 // The essentials of the one setup list (startSteps in 08-palette-wizard.js), as the header chip counts them.
 function homeSteps() { return essentialSteps(); }
 /* Starter stories: the gallery is on Make reels. When the page has its list (mkStarterStories(): [{id, title, icon?}] in
@@ -47,8 +46,8 @@ function homeFoundHtml() {
       <p class="meta" role="status">${reading ? `${ico("clock", "sm")} ${progress}` : esc(tr("fr.foundsub", { w: where || tr("src.l.rootAny") }))}</p></div>
     ${reading ? "" : `<button type="button" class="primary hm-firstgo" data-srcwatch="1" data-srcread="1" data-kind="bring">${ico("download", "sm")}${esc(tr(n === 1 ? "fr.read1" : "fr.readn", { n }))}</button>`}</section>`;
 }
-/* The one box for a project with no footage: the Make › Footage › Add drop zone, larger. A drop anywhere on the page uploads
-   (takeFiles), and the upload bars show on Make › Footage › Add, where uploadFiles goes. Files already in the project's folder
+/* The one box for a project with no footage: the Footage › Add footage drop zone, larger. A drop anywhere on the page uploads
+   (takeFiles), and the upload bars show on Footage › Add footage, where uploadFiles goes. Files already in the project's folder
    come first (BL-144). */
 function homeOneHtml() {
   return `${homeFoundHtml()}<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("hm.one.title"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeTrySampleHtml()}<p class="hm-app"><a href="#/product">${ico("phone", "sm")} ${esc(tr("pv_a.have"))} ›</a></p>${homeStoriesHtml()}`;
@@ -105,10 +104,6 @@ function renderHomePage() {
   const L = lang === "ja" ? "ja-JP" : "en-GB";
   const head = `<div class="pagehead">${crumbs([tr("nav.today")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span></div>${homeInSampleHtml()}`;
   if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.today")); return; }
-  if (!homeAsked) {
-    homeAsked = true;
-    if (!Object.keys(connections || {}).length) api("/api/connections").then((c) => { connections = c || {}; if (page === "home" && atHome()) renderHome(true); }).catch(() => {});
-  }
   loadToday(); loadFootHealth(); if (!board.at) loadJobs();
   // On the way to the first reel: that one card, and nothing about filming more or an empty posting list (37-first-reel.js).
   const fj = fjState();
@@ -149,14 +144,14 @@ function uiSwitchHtml() {
 }
 function renderMore() {
   const ids = Object.keys(FEATURES).filter((id) => FEATURES[id].level === "full");
-  const card = (id) => `<li><a class="mt-card" href="${ftHref(id)}" title="${esc(`${tr(FEATURES[id].help)} (${uiUsedLine(id)})`)}">${kTile({ icon: ftIcon(id), hue: { today: 198, make: 28, post: 215, learn: 145, settings: 262 }[FEATURES[id].sec] ?? 198 })}
-    <span class="mt-txt"><b>${esc(ftName(id))}</b>${uiUsage[id]?.n ? `<span class="meta mt-use" aria-hidden="true">${uiUsage[id].n}×</span>` : ""}</span></a></li>`;
+  const card = (id) => `<li><a class="mt-card" href="${ftHref(id)}" title="${esc(`${tr(FEATURES[id].help)} (${uiUsedLine(id)})`)}">${kTile({ icon: ftIcon(id), hue: { today: 198, footage: 175, make: 28, review: 45, post: 215, learn: 145, settings: 262 }[FEATURES[id].sec] ?? 198 })}
+    <span class="mt-txt"><b>${esc(ftName(id))}</b></span></a></li>`;
   // BL-139: one short group per section (its name said once, not on every card), so the page fits two phone screens.
-  const SECS = ["today", "make", "post", "learn", "settings"];
+  const SECS = ["today", ...STEPS, "settings"];
   const groups = SECS.map((s) => [s, ids.filter((id) => FEATURES[id].sec === s)]).concat([["", ids.filter((id) => !SECS.includes(FEATURES[id].sec))]]).filter(([, l]) => l.length);
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.more")])}${whyText(`${tr("mt.lead")} ${tr("mt.private")}`)}</div>
     ${uiSwitchHtml()}
-    ${groups.map(([s, l]) => `<section class="mt-sec">${s ? `<h3 class="mt-h">${esc(tr("nav." + s))}<span class="count">${l.length}</span></h3>` : ""}<ul class="mt-grid">${l.map(card).join("")}</ul></section>`).join("")}`;
+    <div class="jm-cols">${groups.map(([s, l]) => `<section class="mt-sec">${s ? `<h3 class="mt-h">${STEPS.includes(s) ? `<i class="jn-no">${STEPS.indexOf(s) + 1}</i>` : ""}${esc(tr("nav." + s))}</h3>` : ""}<ul class="mt-grid">${l.map(card).join("")}</ul></section>`).join("")}</div>`;
 }
 /* A full-mode tool opened by its address in simple mode: it works as always, with one slim line saying so. */
 function ftNote() {
@@ -203,7 +198,7 @@ function themeApply(v) {
 }
 /* The top bar's colour button (owner, 18 Nov: the Colours setting was hard to find and Auto followed a dark system):
    one click switches Light ⇄ Dark; from Auto it goes to the opposite of what shows. The icon is where a click goes.
-   Same setting as Settings › Colours (themePref / themeApply), so the radio there stays in step. */
+   Same setting as Settings › General › Colours (themePref / themeApply), so the radio there stays in step. */
 function themeBtnPaint() {
   const b = document.getElementById("themeBtn"); if (!b) return;
   const p = themePref(), dark = themeDark();

@@ -668,7 +668,7 @@ def save_line(kind: str, ja: str, en: str, status: str = "approved", source: str
 
 
 def _assert_no_tells(ja: str, en: str) -> None:
-    """Settings › Words "strict" (studio.tells): a line that reads as machine-written is not saved."""
+    """Make › Words "strict" (studio.tells): a line that reads as machine-written is not saved."""
     from studio import tells
 
     cfg = tells.settings()
@@ -775,7 +775,7 @@ def suggest_lines(req: dict) -> dict:
                                            "topic": topic or "any"}, ensure_ascii=False), purpose="words-suggest", max_tokens=2400,
                schema=schemas.LINES)
     if got is None:
-        raise ValueError("No AI answer: add an OpenRouter key in Settings › General & AI, or today's AI budget is used up.")
+        raise ValueError("No AI answer: add an OpenRouter key in Settings › AI, or today's AI budget is used up.")
     kept, dropped = [], []
     for s in (got.get("lines") or [])[:n]:
         ja, en, kind = str(s.get("ja", "")).strip(), str(s.get("en", "")).strip(), s.get("kind", "line")

@@ -1,7 +1,8 @@
 /**
  * FILE: server/shared-reads.mjs
  * PURPOSE: Share one answer between identical reads that arrive together (review.mjs: GET /api/overview, /api/posts).
- * USAGE: sharedRead(key, () => ask(...)); lastRead(key, ...) for a tab's first look; forgetSharedReads() on any write.
+ * USAGE: sharedRead(key, () => ask(...)); lastRead(key, ...) for a tab's first look; forgetSharedReads() on any write;
+ *        lastAnswers().get(key, () => slow(...)) for a look that takes seconds.
  */
 /* The two reads every page makes on opening (the reel list and the posts list) go through the one footage helper, one
    request at a time, behind whatever else it is doing: on 2 Dec 2026 /api/overview took 7 to 31 s and Review, Posting
@@ -25,6 +26,33 @@ export function lastRead(key, fn, now = Date.now) {
   const k = kept.get(key);
   return k && now() - k.at < LAST_MS ? Promise.resolve(k.v) : sharedRead(key, fn, now);  // also while a newer one is on its way
 }
+/* Looks that take seconds (24 Dec 2026, measured: Footage › By subject 6 s, Repeats 7 s, By day 2 to 16 s, at every
+   visit). The last answer is given at once, marked `reading: true` when it is older than freshMs, and a new one is read
+   behind it; the page asks again a little later. A read that failed keeps the last answer. At most `most` are kept. */
+export function lastAnswers({ freshMs = 60e3, most = 20, now = Date.now } = {}) {
+  const had = new Map(), going = new Map();
+  const read = (key, fn) => {
+    if (going.has(key)) return going.get(key);
+    const p = Promise.resolve().then(fn).then((v) => { had.delete(key); had.set(key, { v, at: now() }); if (had.size > most) had.delete(had.keys().next().value); return v; })
+      .finally(() => going.delete(key));
+    going.set(key, p);
+    return p;
+  };
+  return {
+    get(key, fn) {
+      const hit = had.get(key);
+      if (!hit) return read(key, fn);
+      if (now() - hit.at < freshMs) return Promise.resolve(hit.v);
+      read(key, fn).catch(() => { /* keep the last answer; the next look tries again */ });
+      return Promise.resolve({ ...hit.v, reading: true });
+    },
+    forget() { had.clear(); },
+  };
+}
+/** Footage's slow looks, one keeper for their routes and for the reading ahead after a start (review.mjs warmFootage). */
+export const footLooks = lastAnswers();
+/** By day's question to the worker, as its page asks it. @param {URLSearchParams} q */
+export const daysLook = (q) => ({ cmd: "happenings", limit: Number(q.get("limit") || 30), each: Number(q.get("each") || 40), people: q.get("people") === "1", where: String(q.get("where") || "").slice(0, 200) });
 export function forgetSharedReads() { sharedReads.clear(); kept.clear(); }
 /* A job (a render, a make, an upload, a version switch, stopping bookings) writes through its own Python, not the
    helper: when one ends the reels and posts it changed must be read again, or a page that polled just before the end

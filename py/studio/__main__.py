@@ -134,7 +134,7 @@ def main() -> None:
     vl.add_argument("--series", action="store_true", help="plan: a series of even episodes in story order, each day once, one look")
     vl.add_argument("--target", type=float, help="plan --series / suggest: minutes per episode, 5 to 15 (default: the trip notes' length, else 10)")
     vl.add_argument("--titles", help='plan --series: JSON, your own episode titles in order, e.g. ["A Leopard in a Tree", ...]')
-    eng = sub.add_parser("engine", help="the render engine for reels (Settings › Render engine): status, install HyperFrames")
+    eng = sub.add_parser("engine", help="the render engine for reels (Settings › General › Render engine): status, install HyperFrames")
     eng.add_argument("action", choices=["status", "install"])
     nv = sub.add_parser("voice", help="the natural read-aloud voice (App videos, Voice): status, install, remove")
     nv.add_argument("action", choices=["status", "install", "remove"])

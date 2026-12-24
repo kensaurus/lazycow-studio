@@ -2,7 +2,7 @@
  * FILE: test/footage-load-fail.test.mjs
  * PURPOSE: A hard read (HTTP 500 while the studio is up) is one error state, not a loading
  *   skeleton and not an invitation to add footage (Mushi report bfe0117d, 6 Dec 2026).
- *   Make › Footage › Sources replaces the drop zone and "Where footage comes from · starting".
+ *   Footage › Add footage replaces the drop zone and "Where footage comes from · starting".
  *   Posting says "Couldn't load posts" with no progress bar and no skeleton rows.
  *   Tab subtitles say "Couldn't load" only. The page-header meta does not repeat the error.
  * USAGE: node --test test/footage-load-fail.test.mjs

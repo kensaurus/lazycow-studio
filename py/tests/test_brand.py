@@ -256,7 +256,7 @@ def test_words_suggest_and_research_carry_no_ranch_material_in_a_new_project(neu
 
 
 def test_one_line_about_the_project_is_kept_short_and_on_one_line(neutral):
-    """BL-263: written in Settings › This project beside the name, read by the llms.txt draft."""
+    """BL-263: written in Settings › General › This project beside the name, read by the llms.txt draft."""
     assert brand.brand()["about"] == ""
     assert brand.save_brand({"name": "Cafe Kumo", "about": "  A small cafe\n above the clouds. "})["about"] == "A small cafe above the clouds."
     brand.save_brand({"link": "https://kumo.example/"})

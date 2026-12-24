@@ -61,7 +61,10 @@
 :is(#home, .modal, .rvacts) :is([data-kind], #_):not(.primary, .linkbtn, .linkish, .aip-link, .icon, .icon-only):hover:not(:disabled) { background: var(--soft); border-color: var(--edge); }
 :is(#home, .modal) :is([data-kind], #_):not([data-kind="open"], [data-kind="quiet"], .linkbtn, .linkish, .aip-link, .icon, .icon-only) > svg.i:first-child,
 :is(#home, .modal) :is([data-kind], #_).primary:not([data-kind="open"], [data-kind="quiet"], .icon) > svg.i:first-child { width: 34px; padding: 0 10px; border-right: 0; background: none; color: var(--k-edge); }
+/* The icon stands beside the word, also when the button is as wide as the page (24 Dec 2026: it stayed at the far left edge). */
+:is(#home, .modal) :is([data-kind], #_, .x):not([data-kind="open"], [data-kind="quiet"], .linkbtn, .linkish, .aip-link, .icon, .icon-only, .mini) > svg.i:first-child { position: static; flex: none; width: 14px; height: 14px; padding: 0; }
 :is(#home, .modal) :is([data-kind], #_):not([data-kind="open"], [data-kind="quiet"], .linkbtn, .linkish, .aip-link, .icon, .icon-only):has(> svg.i:first-child) { padding-left: 34px; }
+:is(#home, .modal) :is([data-kind], #_):not([data-kind="open"], [data-kind="quiet"], .linkbtn, .linkish, .aip-link, .icon, .icon-only, .mini):has(> svg.i:first-child) { padding-left: 11px; }
 :is(#home, .modal) :is([data-kind], #_).primary:not([data-kind="open"], [data-kind="quiet"], .icon) > svg.i:first-child { color: var(--k-type); }
 /* Bringing something in and asking AI have bright hues that shout as a fill: their main button is ink with the hue in its icon. */
 :is(#home, .modal) :is([data-kind="bring"], [data-kind="ai"]).primary:not(:disabled) { --k-fill: light-dark(#1d1e19, #ecebdf); --k-type: light-dark(#ffffff, #10130c); }
@@ -123,10 +126,10 @@
 #home :is(.fw-row, .rvq).on { box-shadow: inset 3px 0 0 var(--moss) !important; background: var(--soft); color: var(--ink); }
 
 /* Panels that had their own black frame or strip. */
-#home :is(.rtiles, .c-swim, .ks-nav, .tray, .pstatus, .lanes, .lpa) { border-color: var(--hair); }
+#home :is(.rtiles, .c-swim, .ks-nav, .tray, .pstatus, .lanes) { border-color: var(--hair); }
 #home summary.fh-head h3 { color: var(--ink); }
 #home .tray h4 { background: none; color: var(--ink); font: var(--h); letter-spacing: 0; text-transform: none; padding: 10px 12px; border-bottom: 1px solid var(--hair); }
-#home :is(.lpa-head, .lpa > header) { background: none; color: var(--ink); border-bottom: 1px solid var(--hair); } #home .lpa-head :is(a, b, h3, span:not(.why)) { color: var(--ink); }
+
 /* The week's heading row. */
 #home :is(.ln-days, .ln-corner) { background: var(--soft); color: var(--ink); } #home .ln-corner { color: var(--mute); font: 600 12px/1.3 var(--ui, system-ui); letter-spacing: 0; text-transform: none; }
 #home .ln-days li { border-left-color: var(--hair); } #home .ln-dt { font: 700 13px/1.3 var(--ui, system-ui); text-transform: none; } #home .ln-days li :is(.ln-n, small) { color: var(--mute); }
@@ -134,8 +137,8 @@
 #home .ln-days li.today { background: var(--pop); color: #1a1400; } #home .ln-days li.today .ln-dt b, #home .ln-days li.today :is(.ln-n, small) { color: #1a1400; } #home .ln-days li.today .ln-hol { color: #8a1a11; }
 
 /* Small headings: words, not typewriter capitals. Figures stay in the mono face. */
-#home :is(h3, h4, h5, .ih, .sub, .ks-g, .mt-h, .hkey, .grp, .ph-head h3, .calnav h3), #home :is(h3, h4) :is(.btn, button) { text-transform: none; letter-spacing: 0; }
-#home :is(h3.sub, h3.ih, .mt-h, .ks-g, .hkey, .calnav h3, .ph-head h3, .c-swim h3) { font: var(--h); color: var(--ink); } #home :is(.ks-g, .hkey) { font-size: 13px; color: var(--mute); }
+#home :is(h3, h4, h5, .ih, .sub, .mt-h, .hkey, .grp, .ph-head h3, .calnav h3), #home :is(h3, h4) :is(.btn, button) { text-transform: none; letter-spacing: 0; }
+#home :is(h3.sub, h3.ih, .mt-h, .hkey, .calnav h3, .ph-head h3, .c-swim h3) { font: var(--h); color: var(--ink); } #home :is(.hkey) { font-size: 13px; color: var(--mute); }
 #home .ph-list .grp { font: 600 12.5px/1.4 var(--ui, system-ui); color: var(--mute); opacity: 1; }
 #home .ph-list .td-phout:not(.td-phbooked) { color: var(--moss2); }
 
@@ -151,19 +154,21 @@
 #home .mt-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
 #home .llmform { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px 18px; } #home .llmform :is(input, select) { width: 100%; box-sizing: border-box; min-height: 40px; } #home .llmform > button { justify-self: start; }
 #home .pjgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); } #home .pjcard { padding: 18px 20px; } #home .rvconsent { display: inline-flex; align-items: center; gap: 6px; }
-@media (min-width: 1200px) { #home .footstrip { flex-wrap: nowrap; } #home .footstrip .fs-tab { flex: 0 1 auto; padding-inline: 11px; } #home .footstrip > #srcWatch { flex: none; margin: 0 4px 0 auto; } }
+@media (min-width: 761px) and (max-width: 1099px) { #home .footstrip > #srcWatch { font-size: 0; gap: 0; } }
+@media (min-width: 761px) { #home .footstrip { flex-wrap: nowrap; } #home .footstrip .fs-tab { flex: 0 1 auto; padding-inline: 11px; } #home .footstrip > #srcWatch { flex: none; margin: 0 4px 0 auto; } }
 .loading-block.w9wait:has(+ .skel) { margin: 14px auto; }
 #home :is(.cxstages, .cxrow > div, .cxrow > nav, .exchips) { gap: 6px; }
 #home .cxrow :is(a, button):not(.vxtypes > *, .linkbtn, [data-kind]), #home .exchip { margin: 0; border: 1px solid var(--hair); min-height: 30px; padding: 3px 10px; font: 500 13px/1.45 var(--ui, system-ui); color: var(--mute); background: none; }
 #home .cxrow :is(a, button).on:not(.vxtypes > *), #home .exchip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); } #home .cxrow :is(a, button) .n, #home .exchip span { font: 600 12px/1.45 var(--ui, system-ui); color: inherit; }
+#home .h-tag.on .meta { color: inherit; }
 #home :is(button, a, .toggle).on:not(:focus-visible) { box-shadow: none !important; }
 #home .fw-row.on:not(:focus-visible), #home .rvq.on:not(:focus-visible) { box-shadow: inset 3px 0 0 var(--moss) !important; }
 /* The keyboard's ring stays on every one of these. */
 #home :is(a, button, summary, [tabindex], input, select, textarea):focus-visible { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--m-pink) !important; position: relative; z-index: 2; }
 
 /* Today's four steps. */
-#home .lpa-st { border-left-color: var(--hair); border-right-color: var(--hair); border-bottom-color: var(--hair); } #home .lpa-st h3 { font: 700 14px/1.35 var(--ui, system-ui); }
-#home .lpa-head .lpa-t { font: var(--h); letter-spacing: 0; text-transform: none; }
+
+
 #home :is(.wtile, .tile-stat) { border-top: 1px solid var(--hair); }
 #home .ktile { border-color: transparent; background: var(--soft); color: var(--ink); }
 /* The log's time axis. */

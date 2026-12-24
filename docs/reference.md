@@ -103,13 +103,13 @@ Start the studio first. Then add it to your tool in one click, or one line in Cl
 [![Install lazycow in VS Code](https://img.shields.io/badge/VS_Code-Install_lazycow-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522lazycow%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522lazycow%2522%252C%2522mcp%2522%255D%257D)
 
 ```
-claude mcp add lazycow -- npx -y lazycow mcp
+claude mcp add --scope user lazycow -- npx -y lazycow mcp
 ```
 
 ![Claude Code asks "what is waiting for my review?"; the lazycow MCP server lists the 15 reels waiting and says approving stays with you](img/tour/07-agent.webp)
 
 - **Claude Desktop:** open the downloaded `lazycow.mcpb` to install it as an extension. If the double-click setup installed the studio, leave its settings empty: it finds the port and token in the studio's `.env`. Otherwise, pick the studio folder.
-- **Cursor, VS Code, Claude Code** and any other MCP client run `npx -y lazycow mcp` (`{ "mcpServers": { "lazycow": { "command": "npx", "args": ["-y", "lazycow", "mcp"] } } }`), which needs Node 20 or newer on your PATH. The double-click setup keeps its own Node out of your PATH, so use the lines in the studio's **Settings › General & AI › Use with Claude or Cursor** instead: they have your paths filled in.
+- **Cursor, VS Code, Claude Code** and any other MCP client run `npx -y lazycow mcp` (`{ "mcpServers": { "lazycow": { "command": "npx", "args": ["-y", "lazycow", "mcp"] } } }`), which needs Node 20 or newer on your PATH. The double-click setup keeps its own Node out of your PATH, so use the lines in the studio's **Settings › Claude & API** instead: they have your paths filled in.
 - **No MCP?** The same studio over HTTP: [OpenAPI 3.1](openapi.yaml), or `npx lazycow api GET /api/overview`.
 
 The agent can check the studio, make reels, plan posts and publish approved reels. It has no approve tool. Every tool: [docs/mcp.md](mcp.md).
@@ -121,19 +121,19 @@ The agent can check the studio, make reels, plan posts and publish approved reel
 | Building block | In plain words | You use it by… |
 |:--|:--|:--|
 | **Project** | One brand, client or trip, with its own footage, words, accounts and reels | pressing the project name beside the logo, then **New project** |
-| **Footage** | Your photos and videos. The studio reads them and never changes them. | **Make › Footage › Choose a folder**, or **Add from Google Photos** |
-| **Theme** | The story of a reel: a headline, two or three true lines, and the kind of shots each line needs | **Make › Make reels › New theme** |
+| **Footage** | Your photos and videos. The studio reads them and never changes them. | **Footage › Add footage › Choose a folder**, or **Add from Google Photos** |
+| **Theme** | The story of a reel: a headline, two or three true lines, and the kind of shots each line needs | **Make › New video › New theme** |
 | **Reel** | One short vertical video (9:16), with files cut for each network | **Make reels**, then **Review** |
 | **Reel style** | The type pairing, colours, how the words arrive, the end card, and the colour grade. Each new reel draws its own. | the reel editor's **Type, colours and motion**, or **Surprise me** |
 | **Approve** | Your yes. Only approved reels are booked or posted. | **Approve** in the editor, after you watch the reel |
 | **Booking** | A post held for a set time, on the network or by the studio | **Post › Plan posts**, or **Runs by itself** |
-| **Version** | A better cut of a reel that is already booked, made beside the live one | **Post › Versions › Use the new version** or **Keep the live one** |
+| **Version** | A better cut of a reel that is already booked, made beside the live one | **Review › Better versions › Use the new version** or **Keep the live one** |
 | **Swap** | The studio replaces an older booking with the newest approved render, at the same time slot | **Swap them by themselves** on the Posting page |
 | **App video** | An intro video for an app, from its store page, its website or your screenshots ([how](product-kit.md)) | **Make › App videos** |
 | **Long video** | A 5 to 15 minute (10 by default), 16:9 YouTube video from a trip, in parts with chapters | **Make › Long videos** |
 | **Photo post** | A carousel (and a Story to share it) made from your photos in one of 22 looks, previewed per network with its captions | **Make › Photo posts** |
 | **Chrome link** | Off on a new install. Where you turn it on, at your own risk, the studio fills in the TikTok, Google Maps, LINE, LinkedIn or Pinterest scheduler in your signed-in Chrome; never X ([why](network-rules.md)) | **Settings › Accounts › a network › Who posts it** ([how](helper.md)) |
-| **MCP** | A way for an AI agent (Claude Code, Claude Desktop, Cursor) to use the studio. It cannot approve. | `claude mcp add lazycow -- npx -y lazycow mcp` ([how](mcp.md)) |
+| **MCP** | A way for an AI agent (Claude Code, Claude Desktop, Cursor) to use the studio. It cannot approve. | `claude mcp add --scope user lazycow -- npx -y lazycow mcp` ([how](mcp.md)) |
 
 ## How it works
 
@@ -207,9 +207,9 @@ A 9-clip reel takes about 6 to 7 minutes on a 32-thread desktop, and roughly twi
 <summary><b>First run, in order</b></summary>
 
 1. **System** (top bar): every line green or amber. A red line says what is missing.
-2. **Make › Footage › Choose a folder**: pick your footage. Tagging starts by itself.
-3. **Settings › General & AI › This project**: your name, link, hashtags, and words the studio must never use.
-4. **Make › Make reels**: pick the ready-made story closest to your place. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
+2. **Footage › Add footage › Choose a folder**: pick your footage. Tagging starts by itself.
+3. **Settings › General › This project**: your name, link, hashtags, and words the studio must never use.
+4. **Make › New video**: pick the ready-made story closest to your place. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
 5. **Make reels**, then **Review** each one: watch, trim, swap clips, then **Approve** or **Reject**.
 6. **Settings › Accounts**: connect each network once. **Post › Plan posts** books approved reels: at most one a day and five a week per network.
 
@@ -220,7 +220,7 @@ The step-by-step guide is [docs/user-guide.md](user-guide.md).
 <details>
 <summary><b>Try it with a made-up brand</b></summary>
 
-Copy the four files in [`examples/cafe-kumo/`](../examples/cafe-kumo) (`brand.json`, `themes.json`, `words.json`, `profiles.json`) into your data folder before the first `npm run review`. The studio opens as "Cafe Kumo", with two themes and a word bank. Change them in **Settings › General & AI › This project** when you start your own.
+Copy the four files in [`examples/cafe-kumo/`](../examples/cafe-kumo) (`brand.json`, `themes.json`, `words.json`, `profiles.json`) into your data folder before the first `npm run review`. The studio opens as "Cafe Kumo", with two themes and a word bank. Change them in **Settings › General › This project** when you start your own.
 
 </details>
 
@@ -236,7 +236,7 @@ Nothing, unless you choose it. The studio, its search model, the music and the p
 | [Together AI](https://together.ai) | Nothing yet: Settings checks and saves the key, but no tool uses it | Your key |
 | [Firecrawl](https://firecrawl.dev) | **Research** (Learn › Research): reads the web for trends and events nearby (read-only) | Your key |
 
-- Every paid call is priced first and refused over your limits: by default 2 USD a day, 2 USD a reel and 20 USD in total. Change them in **Settings › General & AI**.
+- Every paid call is priced first and refused over your limits: by default 2 USD a day, 2 USD a reel and 20 USD in total. Change them in **Settings › AI**.
 - AI never changes an approved reel. It makes a new draft, which a person reviews again.
 - AI suggestions are suggestions. New words are used only after a person presses **Use it**.
 - Free music comes from [Openverse](https://openverse.org) (CC0 and public domain only, 200 searches a day, no key).
@@ -271,7 +271,7 @@ A project can connect more than one YouTube channel.
 
 - **main** is the channel your Shorts post to.
 - **a2, a3, ...** are more channels: a personal channel for long videos, or a second brand. Each has its own sign-in.
-- Connect them in **Settings › General & AI**, in the box **YouTube: Google account and app**: press **Connect another account**. They are listed there under **Other YouTube accounts**.
+- Connect them in **Settings › AI**, in the box **YouTube: Google account and app**: press **Connect another account**. They are listed there under **Other YouTube accounts**.
 - One Google app can serve every project. Press **Use this Google app in every project** in the same box. A project made in the studio can then connect its own channels without an app of its own.
 
 Long videos upload from **Make › Long videos**. Pick the account and who can see them:
@@ -319,9 +319,9 @@ The studio has an MCP server. An AI agent can check the studio, make reels, watc
 
 ```
 npm run review
-claude mcp add lazycow -- npx -y lazycow mcp
+claude mcp add --scope user lazycow -- npx -y lazycow mcp
 ```
 
-From a clone, without npm: `claude mcp add lazycow -- node C:\path\to\lazycow-studio\server\mcp.mjs`. **Settings › General & AI › Use with Claude or Cursor** shows these lines with your paths filled in. Full guide: [docs/mcp.md](mcp.md).
+From a clone, without npm: `claude mcp add --scope user lazycow -- node C:\path\to\lazycow-studio\server\mcp.mjs`. **Settings › Claude & API** shows these lines with your paths filled in. Full guide: [docs/mcp.md](mcp.md).
 
 </details>

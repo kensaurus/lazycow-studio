@@ -11,6 +11,7 @@
  */
 import { readFileSync } from "node:fs";
 import { shareRuns } from "../py.mjs";
+import { footLooks } from "../shared-reads.mjs";
 
 /** @param {Record<string, any>} use */
 export function extraRoutes(use) {
@@ -30,12 +31,12 @@ export function extraRoutes(use) {
   if (req.method === "GET" && url.pathname === "/api/footage/map") {
     const over = Number(url.searchParams.get("over") || 3);
     if (!Number.isInteger(over) || over < 2 || over > 20) return send(res, 400, { error: "over: a whole number of reels, 2 to 20", code: "bad_input" });
-    try { return send(res, 200, await footMapPy({ over })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "footage_map" }); }
+    try { return send(res, 200, await footLooks.get(`map ${over}`, () => footMapPy({ over }))); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "footage_map" }); }
   }
   /* What each channel's viewers saw again (py/studio/seen.py): per network the share repeated, the scenes shown most and
      those never shown. Read-only. */
   if (req.method === "GET" && url.pathname === "/api/seen") {
-    try { return send(res, 200, await seenPy()); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "seen" }); }
+    try { return send(res, 200, await footLooks.get("seen", () => seenPy())); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "seen" }); }
   }
   /* A closer look at each clip on the project's own vision model (py/studio/eyes.py, BL-246): opt-in, never paid.
      Runs after each footage tagging when on; "run" looks at the next batch now. */

@@ -1,4 +1,4 @@
-/* ---------- Make › Footage › Seen again (24 Dec 2026) ----------
+/* ---------- Footage › Repeats (24 Dec 2026) ----------
    What each channel's viewers saw again (py/studio/seen.py, GET /api/seen): one bar per video, as high as the share of it
    that channel had shown in the days before; then the scenes shown most and the ones nobody has seen. The switch says
    whether Plan posts may book a reel that repeats too much. One screen. */
@@ -9,6 +9,7 @@ async function seenLoad() {
   try { seenv.v = await api("/api/seen"); } catch (e) { seenv.v = { error: e.message }; }
   seenv.busy = false;
   if (page === "footage" && footTabNow() === "seen") renderHome(true);
+  if (seenv.v?.reading) lookAgain("seen", seenLoad);
 }
 const seenName = (n) => NET_NAME[chOf(n)] || NET_NAME[n] || n;
 const seenDay = (iso) => new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short" });
@@ -30,7 +31,7 @@ function seenHtml() {
   const bar = (v) => `<a class="sn-bar${v.over ? " over" : ""}${v.ahead ? " ahead" : ""}" href="#/reel/${esc(v.slug)}" title="${esc(tr("sn_v.bar", { t: v.title, d: seenDay(v.at), f: seenPct(v.footage), l: seenPct(v.lines) }))}" aria-label="${esc(`${v.title}: ${seenPct(v.footage)}`)}"><i style="height:${Math.max(3, Math.round(100 * v.footage))}%"></i></a>`;
   const pic = (c, note) => `<li class="sn-pic">${c.thumb ? `<img src="${file(c.thumb)}" alt="${esc(c.tags.join(", "))}" loading="lazy">` : `<span class="ve-ph">${ico("image", "sm")}</span>`}${note ? `<b>${note}</b>` : ""}</li>`;
   return `<section class="panel sn">
-    <div class="row"><h2>${ico("eye", "sm")} ${esc(tr("sn_v.h"))}</h2>${why("sn_v.why")}<span class="grow"></span>
+    <div class="row"><h2>${ico("eye", "sm")} ${esc(tr("sn_v.h"))}${why("sn_v.why")}</h2><span class="grow"></span>
       ${plan ? `<label class="switch"><input type="checkbox" data-snskip="1" ${plan.skipSeen !== false ? "checked" : ""}><span>${esc(tr("sn_v.skip", { p: seenPct(V.max), n: V.window }))}</span></label>` : ""}</div>
     <div class="sn-body">
       ${cur ? `<ul class="sn-nets">${nets.map(row).join("")}</ul>
@@ -54,7 +55,7 @@ document.addEventListener("change", async (e) => {
   renderHome(true);
 });
 Object.assign(I18N.en, {
-  "sn_v.tab": "Seen again", "sn_v.tabinfo": "{p} on {n}", "sn_v.tabnone": "what repeats, per channel", "sn_v.h": "What viewers saw again",
+  "sn_v.tab": "Repeats", "sn_v.tabinfo": "{p} on {n}", "sn_v.tabnone": "what viewers saw", "sn_v.h": "What viewers saw again",
   "sn_v.why": "How much of each video its channel had already shown in the days before. Shots that look alike count as the same, whatever the file is called.",
   "sn_v.loading": "Comparing every video with the ones before it…", "sn_v.empty": "Nothing posted yet, and no footage: add some first.",
   "sn_v.skip": "Don't book repeats: over {p} seen within {n} days", "sn_v.past": "{n} videos in the last 30 days", "sn_v.ahead": "{n} booked",
@@ -62,7 +63,7 @@ Object.assign(I18N.en, {
   "sn_v.k.ok": "new enough", "sn_v.k.over": "too much repeated", "sn_v.k.ahead": "booked", "sn_v.most": "Shown most", "sn_v.fresh": "Never shown: {n} of {t} scenes",
 });
 Object.assign(I18N.ja, {
-  "sn_v.tab": "見たことがある", "sn_v.tabinfo": "{n}で{p}", "sn_v.tabnone": "チャンネルごとのくり返し", "sn_v.h": "視聴者がもう見たもの",
+  "sn_v.tab": "くり返し", "sn_v.tabinfo": "{n}で{p}", "sn_v.tabnone": "何度も出た映像", "sn_v.h": "視聴者がもう見たもの",
   "sn_v.why": "動画ごとに、そのチャンネルが前の日々ですでに見せた割合です。ファイル名が違っても、見た目が似ていれば同じと数えます。",
   "sn_v.loading": "どの動画も、その前の動画と比べています…", "sn_v.empty": "まだ投稿も素材もありません。素材を追加してください。",
   "sn_v.skip": "くり返しは予約しない：{n}日以内に{p}より多く見せたもの", "sn_v.past": "直近30日の{n}本", "sn_v.ahead": "予約{n}本",

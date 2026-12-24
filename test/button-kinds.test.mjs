@@ -42,7 +42,7 @@ const PICKS = [
   /\bdata-pvkit=|\bdata-pfat=|\bdata-sthit=|\bdata-stsel=|\bdata-vchear=/,  // App videos: the app, a frame of its film, a spot on a picture, a scene, a voice to hear
   /role="(tab|radio|switch|option|menuitem)"/,
   /class="[^"]*\b(icon|toggle|chip|mp|seg|step|linkbtn|linkish|aip-link|kl-toggle|checkbtn|langbtn|palbtn|wschip|helpbtn|ver|grip|foldbtn|w9btn|startbtn|netsum|sw|pkc|acoff)\b/,
-  /class="[^"]*\b(rg-head|rg-more|td-row|td-more|td-r|tpill|rvq|rvposter|qplay|qclose|vlplay|cell|cchip|tray-r|snode|ftile|geo-x|fm-g|incard|mk-sc|vxpick|side|pv-kitbtn|pv-playrec|pv-seg|exchip|ex-row|exsum|exadd|expick-it|sk-chip|rj-chip|pgchip|c-land|iss-m|tc-bell-ib|tc-ib-chip|wn-more|wfc-btn|ly-sort|hid)\b/,
+  /class="[^"]*\b(rg-head|rg-more|td-row|td-more|td-r|tpill|rvq|rvposter|qplay|qclose|vlplay|cell|cchip|tray-r|snode|ftile|geo-x|fm-g|incard|mk-sc|vxpick|side|pv-kitbtn|pv-playrec|pv-seg|exchip|ex-row|exsum|exadd|expick-it|sk-chip|rj-chip|pgchip|c-land|iss-m|tc-bell-ib|tc-ib-chip|wn-more|wfc-btn|ly-sort|hid|cn-row)\b/,
   /class="\$\{[^"]*"on" ?:|\? "on" : ""|\? " on" : ""/,
   /data-(page|ltab|aspect|calm|lnweek|lpage|ppage|tclist|geozoom|plzoom|palmode|chmine|fsgo|pop[a-z]*|wzlang|uilang)=/,
   /id="(prev|play|next|loop|safeBtn|coverBtn|soundBtn|layerKind|drawWords)"/,

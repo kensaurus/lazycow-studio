@@ -25,6 +25,11 @@ function markdown(dir, out = []) {
   return out;
 }
 
+test("no old page name in what people read and configure from: the menu and Settings changed on 24 Dec 2026", () => {
+  const OLD = /General (?:&|&amp;) AI|Settings › (?:Workflow|Activity)|Make › (?:Footage|Reels)|Log › |ログ › |\(Settings › Versions/;
+  const files = [".env.example", "docs/openapi.yaml", "docs/ROADMAP.md", "shared/ai-providers.json", ".github/ISSUE_TEMPLATE/bug_report.yml", "server/ui/js/08-palette-wizard.js", "docs/user-guide.md", "README.md", "README.ja.md", "packages/lazycow/README.md", "packages/plugin/README.md"];
+  assert.deepEqual(files.flatMap((f) => readFileSync(join(ROOT, f), "utf8").split("\n").map((l, i) => (OLD.test(l) ? `${f}:${i + 1} ${OLD.exec(l)[0]}` : "")).filter(Boolean)), []);
+});
 const rel = (p) => relative(ROOT, p).split(sep).join("/");
 const docs = markdown(ROOT).filter((p) => !PRIVATE.some((d) => rel(p).startsWith(d)) && !["docs/HANDOFF.md", "docs/ranch-workspace.md"].includes(rel(p)));
 

@@ -15,18 +15,17 @@ const PAGES = { making: ["clapper", "nav.making"], reels: ["film", "nav.reels"],
 const FEATURES = {
   home: { level: "simple", sec: "today" },
   comments: { level: "full", sec: "today", help: "ft.comments" },
-  log: { level: "full", sec: "today", help: "ft.log" },
-  footage: { level: "simple", sec: "make" },
+  footage: { level: "simple", sec: "footage" },
   reels: { level: "simple", sec: "make", acts: ["make"] },
   making: { level: "full", sec: "make", help: "ft.making" },
-  review: { level: "simple", sec: "make", acts: ["approve"] },
   explainer: { level: "simple", sec: "make", help: "ft.explainer" },
-  words: { level: "full", sec: "make", help: "ft.words" },
   videos: { level: "full", sec: "make", help: "ft.videos" },
   product: { level: "simple", sec: "make", help: "ft.product" },
   photos: { level: "full", sec: "make", help: "ft.photos" },
+  words: { level: "full", sec: "make", help: "ft.words" },
+  review: { level: "simple", sec: "review", acts: ["approve"] },
+  versions: { level: "full", sec: "review", help: "ft.versions" },
   posting: { level: "simple", sec: "post", acts: ["book"] },
-  versions: { level: "full", sec: "post", help: "ft.versions" },
   youtube: { level: "full", sec: "post", help: "ft.youtube" },
   results: { level: "simple", sec: "learn" },
   resnext: { level: "full", sec: "learn", help: "ft.resnext", href: "#/results/next", icon: "flow", name: "rs.t.learn" },
@@ -36,8 +35,10 @@ const FEATURES = {
   ideas: { level: "full", sec: "learn", help: "ft.ideas" },
   bluesky: { level: "full", sec: "learn", help: "ft.bluesky", href: "#/ideas/bluesky", icon: "chat", name: "ft.bskyname" },
   accounts: { level: "simple", sec: "settings" },
-  workflow: { level: "full", sec: "settings", help: "ft.workflow" },
   keys: { level: "simple", sec: "settings" },
+  workflow: { level: "full", sec: "settings", help: "ft.workflow" },
+  connect: { level: "full", sec: "settings", help: "ft.connect", href: "#/keys/connect", icon: "chat", name: "ly_ks.t.connect", tab: true },
+  log: { level: "full", sec: "settings", help: "ft.log" },
   projects: { level: "simple", sec: "" },
   more: { level: "simple", sec: "more" },
 };
@@ -71,9 +72,9 @@ function moreMenuPaint() {
   const dark = typeof themeDark === "function" && themeDark();
   const item = (k, icon, label, extra = "") => `<button type="button" role="menuitem" data-moreact="${k}">${ico(icon, "sm")}<span>${esc(label)}</span>${extra}</button>`;
   m.innerHTML = item("search", "search", tr("rv.more.search"), "<kbd>Ctrl K</kbd>") + item("sync", "refresh", tr("rv.more.sync"))
-    + item("theme", dark ? "sun" : "moon", tr(dark ? "rv.more.light" : "rv.more.dark")) + item("system", "shield", tr("rv.more.system"))
+    + item("theme", dark ? "sun" : "moon", tr(dark ? "rv.more.light" : "rv.more.dark")) + item("tools", "grid", tr("nav.more")) + item("system", "shield", tr("rv.more.system"))
     + item("about", "info", tr("rv.more.about", { v: ($("#verTag")?.textContent || "").trim() }))
-    + `<hr>` + item("full", "grid", tr("uix.showall"));
+    + (uiLevel === "simple" ? `<hr>` + item("full", "grid", tr("uix.showall")) : "");
 }
 function moreClose(focus) { if (!moreOpen) return; moreOpen = false; moreMenuPaint(); if (focus) document.getElementById("moreBtn")?.focus(); }
 document.addEventListener("click", (e) => {
@@ -83,7 +84,7 @@ document.addEventListener("click", (e) => {
     const k = a.dataset.moreact; moreClose(false);
     // The full-mode buttons stay in the page (hidden in simple mode), so each item presses the same one.
     if (k === "search") palOpen(); else if (k === "sync") $("#syncBtn")?.click(); else if (k === "theme") themeToggle();
-    else if (k === "system") $("#sysBtn")?.click(); else if (k === "about") openAbout(); else if (k === "full") uiSetLevel("full");
+    else if (k === "system") $("#sysBtn")?.click(); else if (k === "about") openAbout(); else if (k === "tools") location.hash = "#/more"; else if (k === "full") uiSetLevel("full");
     return;
   }
   if (moreOpen && !e.target.closest?.("#moreMenu")) moreClose(false);
@@ -102,30 +103,33 @@ function ftNow() {
   if (page === "ideas" && ideaTab === "bluesky") return "bluesky";
   return page;
 }
-/* The site map (15 Dec 2026, the console audit: seven tabs in five tab styles, "all over the place"). Four places in the
-   order work moves: Today (what is happening, what needs you), Make (footage in, videos out), Post (where and when) and
-   Learn (what came back). Settings and More tools are the two icons after them. A place with more than one page shows
-   them as one row of tabs beside its name, the same on all four. Read from FEATURES; every old address still opens. */
-const SECTIONS = ["today", "make", "post", "learn", "settings", "more"].map((s) => [s, Object.keys(FEATURES).filter((id) => FEATURES[id].sec === s && PAGES[id])]);
+/* The site map is the way a video goes (docs/journey.md; owner, 24 Dec 2026: "a mess and hard to understand what is what"):
+   Today, then five numbered steps: 1 Footage, 2 Make, 3 Review, 4 Post, 5 Learn. Settings is the icon after them, every
+   tool is in the ⋯ menu. A step with more than one page shows them as one row of tabs beside its name, the same on all.
+   Read from FEATURES (tab: a tab that is a part of another page); every old address still opens. */
+const SECTIONS = ["today", "footage", "make", "review", "post", "learn", "settings", "more"].map((s) => [s, Object.keys(FEATURES).filter((id) => FEATURES[id].sec === s && (PAGES[id] || FEATURES[id].tab))]);
+const STEPS = ["footage", "make", "review", "post", "learn"];
 /* What [ and ] step through: every tab and sub-tab of a section, as their addresses (filtered by ftShown when used). */
-const TAB_CYCLE = [["home", "comments", "log/activity", "log/posts", "log/reels"], ["footage", "reels", "making", "review", "explainer", "words", "videos", "product", "photos"], ["posting", "posting/calendar", "posting/list", "posting/reels", "posting/sent", "versions", "youtube"], ["results", "results/next", "results/where", "results/posts", "results/youtube", "ideas/ideas", "ideas/site-check", "ideas/page", "ideas/links"], ["accounts", "workflow", "keys"]];
+const TAB_CYCLE = [["home", "comments"], ["footage/health", "footage/library", "footage/map", "footage/days", "footage/seen", "footage/sources"], ["reels", "making", "explainer", "videos", "product", "photos", "words"], ["review", "versions"], ["posting", "posting/calendar", "posting/list", "posting/reels", "posting/sent", "youtube"], ["results", "results/next", "results/where", "results/posts", "results/youtube", "ideas/ideas", "ideas/site-check", "ideas/page", "ideas/links"], ["accounts", "keys", "workflow", "keys/keys", "keys/caps", "keys/blocks", "keys/llm", "keys/fallback", "keys/connect", "log/activity", "log/posts", "log/reels"]];
 const tabShown = (addr) => { const [pg, sub] = addr.split("/"); const id = pg === "results" ? ({ next: "resnext", where: "reswhere", posts: "resposts", youtube: "resyt" }[sub] || pg) : pg; return ftShown(id); };
 const secOf = (pg) => (SECTIONS.find(([, ps]) => ps.includes(pg)) || ["make"])[0];
-const SUBTAB = { home: "t43_nav.overview", footage: "nav.footage", reels: "nav.reels", explainer: "sub.explainer", words: "sub.words", videos: "sub.videos", product: "sub.product", photos: "sub.photos", posting: "t43_nav.schedule", versions: "sub.versions", youtube: "sub.youtube", ideas: "sub.ideas", results: "nav.results", comments: "sub.comments", log: "sub.log", accounts: "sub.accounts", keys: "sub.keys", workflow: "d_sub.workflow" };
+const SUBTAB = { home: "t43_nav.overview", footage: "nav.footage", reels: "nav.reels", review: "sub.review", connect: "ly_ks.t.connect", explainer: "sub.explainer", words: "sub.words", videos: "sub.videos", product: "sub.product", photos: "sub.photos", posting: "t43_nav.schedule", versions: "sub.versions", youtube: "sub.youtube", ideas: "sub.ideas", results: "nav.results", comments: "sub.comments", log: "sub.log", accounts: "sub.accounts", keys: "sub.keys", workflow: "d_sub.workflow" };
 function subCount(pg) {
   if (!overviewLoaded) return "";
-  const n = pg === "reels" ? needsReview().length : pg === "versions" ? (verView?.ready?.length || 0)
+  const n = pg === "review" ? needsReview().length : pg === "versions" ? (verView?.ready?.length || 0)
     : pg === "comments" ? (cmView?.counts?.open || 0) : 0;
   return n ? ` <b class="subn">${n}</b>` : "";
 }
-/* Being made and To review are stages of Reels (its stage row, 22-console.js), not tabs of their own. */
-const REEL_STAGES = ["making", "review"];
+/* Being made is a stage of Videos (its stage row, 22-console.js), not a tab of its own; the AI and Claude & API tabs
+   are parts of the settings page (11-settings-accounts.js). */
+const REEL_STAGES = ["making"];
+const tabNow = () => REEL_STAGES.includes(page) ? "reels" : page === "keys" ? (keysSec === "connect" ? "connect" : AI_SECS.includes(keysSec) ? "workflow" : "keys") : page;
 function subTabs() {
-  const sec = SECTIONS.find(([, ps]) => ps.includes(page)), head = $("#home .pagehead"), here = REEL_STAGES.includes(page) ? "reels" : page;
+  const sec = SECTIONS.find(([, ps]) => ps.includes(page)), head = $("#home .pagehead"), here = tabNow();
   // Simple mode: only the tools it shows, and the page open now when it was reached by its address.
   const tabs = sec ? sec[1].filter((pg) => !REEL_STAGES.includes(pg) && (pg === here || ftShown(pg))) : [];
   if (tabs.length > 1) {
-    const html = `<nav class="subtabs" aria-label="${esc(tr("nav." + sec[0]))}">${tabs.map((pg) => `<a href="#/${pg}" class="${pg === here ? "on" : ""}" ${pg === here ? 'aria-current="page"' : ""}>${esc(tr(SUBTAB[pg]))}${subCount(pg)}</a>`).join("")}</nav>`;
+    const html = `<nav class="subtabs" aria-label="${esc(tr("nav." + sec[0]))}">${tabs.map((pg) => `<a href="${ftHref(pg)}" class="${pg === here ? "on" : ""}" ${pg === here ? 'aria-current="page"' : ""}>${esc(tr(SUBTAB[pg]))}${subCount(pg)}</a>`).join("")}</nav>`;
     const name = head?.querySelector(".bc");
     if (name) name.insertAdjacentHTML("afterend", html); else $("#home").insertAdjacentHTML("afterbegin", html);
   }
@@ -144,6 +148,7 @@ function paintNav() {
   const nav = $(".topnav"), cur = nav?.querySelector("[aria-current=page]");
   if (cur && nav.scrollWidth > nav.clientWidth + 1) cur.scrollIntoView({ block: "nearest", inline: "nearest" });
   navFades();
+  jnCounts();
   tdNavPaint();
 }
 /* The page's name: its place (Make) when the tabs beside it name the page, else the page itself. */
@@ -268,8 +273,7 @@ function renderHome(force) {
   else $("#home").classList.remove("enter");
 }
 /* 30 Nov 2026: "Approve all N" is gone. An outside review found no reel rejected in 30 days with a button that approved
-   28 at once beside a queue scored 40 to 100: approval is a look at each reel, five at a time (REVIEW_BATCH). */
-const REVIEW_BATCH = 5;
+   28 at once beside a queue scored 40 to 100: approval is a look at each reel, on Review. */
 /* Make › Being made: the render queue as a page (what is rendering now, what waits, time left, stop or retry) and
    the reels that just finished, waiting for review. Reached from the sub-tab, the Next strip and the status bar. */
 /* The live board: every piece of work the studio is doing or did in the last 6 hours. GET /api/jobs gives the whole

@@ -12,18 +12,18 @@
 Object.assign(I18N.en, {
   "td_rv.r.wrong-words": "Words do not fit the picture",
   "pace_d.held": "Made no drafts: approved and booked reels already cover {n} days",
-  "pace_d.heldtip": "Drafts by themselves wait until the approved and booked reels cover fewer than {q} days (Settings › Workflow).",
+  "pace_d.heldtip": "Drafts by themselves wait until the approved and booked reels cover fewer than {q} days (Settings › AI).",
   "pace_d.skipped": "Skipped {n}: not enough fresh footage",
   "pace_d.skippedtip": "Every clip these themes need is already in 3 reels that were approved, booked or posted in the last 90 days: {list}. Film more for them.",
   "pace_r.few": "{n} of {m} posts",
   "pace_r.fewtip": "Not enough posts yet ({n} of {m}). A multiple is shown once {m} measured posts have this choice and {m} do not.",
-  
+
   "res.notyet": "No finding yet. A choice is listed here once 10 measured posts have it and 10 do not.",
   "pace_l.reel": "Latest change ({d}), {reel}: {why}",
   "pace_l.hour": "Latest change ({d}): {reel} is booked on {net} at {h} instead of {u}, to see whether another hour does better.",
   "pace_l.retired": "Latest change ({d}): the headline “{ja}” was retired, so new reels stop using it.",
   // The four stages in plain verbs (30 Nov 2026); these override 01-i18n.js's Plan, Do, Check and Act.
-  "lpa_a.plan": "Film", "lpa_a.do": "Make & approve", "lpa_a.check": "See", "lpa_a.act": "Next",
+
   "pace_ai.line": "Made with AI: {list}.",
   "pace_ai.yt": "YouTube's altered-content box will be ticked on upload.",
   "pace_ai.ytno": "YouTube's altered-content box stays unticked: these edits do not need it.",
@@ -33,17 +33,17 @@ Object.assign(I18N.en, {
 Object.assign(I18N.ja, {
   "td_rv.r.wrong-words": "言葉が映像に合わない",
   "pace_d.held": "下書きは作りませんでした（承認・予約済みのリールで{n}日分あります）",
-  "pace_d.heldtip": "承認・予約済みのリールが{q}日分を下回るまで、自動の下書きは待ちます（設定 › ワークフロー）。",
+  "pace_d.heldtip": "承認・予約済みのリールが{q}日分を下回るまで、自動の下書きは待ちます（設定 › AI）。",
   "pace_d.skipped": "{n}件を見送り：新しい素材が足りません",
   "pace_d.skippedtip": "これらのテーマに使えるクリップは、どれも直近90日に承認・予約・投稿されたリール3本に使われています：{list}。追加で撮影してください。",
   "pace_r.few": "投稿 {n}/{m}件",
   "pace_r.fewtip": "まだ投稿が足りません（{n}/{m}件）。この選択を使った投稿と使わなかった投稿が、計測済みでそれぞれ{m}件そろうと倍率を出します。",
-  
+
   "res.notyet": "まだ言えることはありません。ある選択を使った投稿と使わなかった投稿が、計測済みでそれぞれ10件そろうと、ここに載ります。",
   "pace_l.reel": "最近の変更（{d}）{reel}：{why}",
   "pace_l.hour": "最近の変更（{d}）：{reel}を{net}で、いつもの{u}ではなく{h}に予約しました。別の時間のほうが伸びるか確かめます。",
   "pace_l.retired": "最近の変更（{d}）：見出し「{ja}」を引退させました。新しいリールでは使いません。",
-  "lpa_a.plan": "撮る", "lpa_a.do": "作って承認", "lpa_a.check": "見る", "lpa_a.act": "次へ",
+
   "pace_ai.line": "AIで作った部分：{list}。",
   "pace_ai.yt": "YouTubeへのアップロード時に「改変または合成されたコンテンツ」にチェックが入ります。",
   "pace_ai.ytno": "YouTubeの「改変または合成されたコンテンツ」にはチェックを入れません（この加工では不要です）。",

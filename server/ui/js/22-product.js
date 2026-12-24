@@ -79,7 +79,7 @@ function pvJob(j) {
 
 /* The page (22 Dec 2026): a store link or dropped files are enough. It asked for a "manifest.json", which nobody has. */
 Object.assign(I18N.en, {
-  "vx.one.app": "App video", "vx.new.app": "From your app's store link.", "pv_a.have": "Have an app? Make its intro video from its store link", "pv_a.t": "Make a video of your app", "pv_a.sub": "Paste a store link or a website. That is all.",
+  "vx.one.app": "App video", "vx.new.app": "From your app's store link.", "pv_a.have": "Have an app? Make its intro video from its store link", "pv_a.t": "Make a video of your app",
   "pv_a.ph": "https://apps.apple.com/… or https://play.google.com/…", "pv_a.link": "Your app's link", "pv_a.go": "Use this app", "pv_a.busy": "Reading…",
   "pv_a.drop": "or drop screenshots and recordings here", "pv_a.pick": "Choose files", "pv_a.kit": "A release kit's link or folder works here too.",
   "pv_a.name": "What is the app called?", "pv_a.files": "{n} files ready", "pv_a.usefiles": "Use these", "pv_a.adding": "Adding {i} of {n}…", "pv_a.other": "Add app",
@@ -91,7 +91,7 @@ Object.assign(I18N.en, {
   "pv_a.p.play-promo": "Wide", "pv_a.p.social-9x16": "Tall", "pv_a.p.social-1x1": "Square",
   "pv_a.from": "From {f}. Press the button to read it.", "pv_a.bad": "{f}: {e}" });
 Object.assign(I18N.ja, {
-  "vx.one.app": "アプリ動画", "vx.new.app": "アプリのストアのリンクから。", "pv_a.have": "アプリをお持ちですか？ストアのリンクから紹介動画を作れます", "pv_a.t": "アプリの動画を作る", "pv_a.sub": "ストアのリンクかWebサイトのURLを貼るだけです。",
+  "vx.one.app": "アプリ動画", "vx.new.app": "アプリのストアのリンクから。", "pv_a.have": "アプリをお持ちですか？ストアのリンクから紹介動画を作れます", "pv_a.t": "アプリの動画を作る",
   "pv_a.ph": "https://apps.apple.com/… または https://play.google.com/…", "pv_a.link": "アプリのリンク", "pv_a.go": "このアプリで作る", "pv_a.busy": "読み込み中…",
   "pv_a.drop": "または、スクリーンショットや画面収録をここにドラッグ", "pv_a.pick": "ファイルを選ぶ", "pv_a.kit": "リリースキットのリンクやフォルダも使えます。",
   "pv_a.name": "アプリの名前は？", "pv_a.files": "{n}件のファイル", "pv_a.usefiles": "これを使う", "pv_a.adding": "追加中（{i}/{n}）…", "pv_a.other": "アプリを追加",
@@ -127,7 +127,7 @@ function renderProduct() {
 
 function pvAddHtml() {
   const files = PV.files || [], busy = PV.adding, from = PV.handed && PV.src === PV.handed ? tr("pv_a.from", { f: PV.src.replace(/^https:\/\//, "").split("/")[0] }) : "";
-  return `<section class="pv-start panel" data-pvdrop="1"><h2>${esc(tr("pv_a.t"))}</h2><p>${esc(tr("pv_a.sub"))}</p>
+  return `<section class="pv-start panel" data-pvdrop="1"><h2>${esc(tr("pv_a.t"))}</h2>${jnSteps([["link", "jn_v.a1"], ["type", "jn_v.a2"], ["check", "jn_v.3"]])}
     <form class="pv-add" data-pvadd="1" novalidate><label class="pv-src"><span class="sr">${esc(tr("pv_a.link"))}</span>
       <input name="src" type="text" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(PV.src || "")}" placeholder="${esc(tr("pv_a.ph"))}" ${busy ? "disabled" : ""}></label>
       <button class="primary big" type="submit" ${busy ? "disabled" : ""} data-kind="make">${esc(tr(busy ? "pv_a.busy" : "pv_a.go"))}</button></form>

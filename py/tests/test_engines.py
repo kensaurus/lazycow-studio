@@ -1,4 +1,4 @@
-"""Settings › Render engine (studio.engines, BL-242): Remotion, HyperFrames (the person's own composition) or both."""
+"""Settings › General › Render engine (studio.engines, BL-242): Remotion, HyperFrames (the person's own composition) or both."""
 import json
 
 import pytest

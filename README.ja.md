@@ -9,7 +9,9 @@
 スマホで撮ったままの動画を、短い投稿に仕上げます。承認（Approve）を押すと投稿します。自動で投稿できないSNSには、ファイルと文章を用意します。<br/>
 無料です。投稿はすべてあなたが承認します。動画はあなたのパソコンに置いたままです。
 
-<img src="docs/media/before-after.ja.gif" width="720" alt="これまで：撮ったままの動画でいっぱいのスマホ。Lazycow なら：良い場面を選んで短いリールを作ります。承認を押すと、1週間のうち5日分の投稿が予約されます（自分で投稿するSNSは準備まで）。">
+<a href="https://kensaur.us/lazycow/ja/"><img src="docs/media/real-reels.webp" width="840" alt="できあがったリール5本を並べて再生：たこ焼き、草原の建物、図で説明する動画、上から見た秋のカラマツ、白黒の冬の谷。どれも日本語の見出しに英語が付いています。"></a>
+
+*Lazycow が作り、私たちが承認して自分たちの場所のために投稿した、実際のリールです。[大きく見る](https://kensaur.us/lazycow/ja/)*
 
 <a href="https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip"><img src="https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-4d6b45?style=for-the-badge" width="240" alt="Lazycow をダウンロード"></a>
 
@@ -20,6 +22,8 @@ Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です�
 </div>
 
 ## 使う前と、使ったあと
+
+<img src="docs/media/before-after.ja.gif" width="720" alt="これまで：撮ったままの動画でいっぱいのスマホ。Lazycow なら：良い場面を選んで短いリールを作ります。承認を押すと、1週間のうち5日分の投稿が予約されます（自分で投稿するSNSは準備まで）。">
 
 | これまで | Lazycow なら |
 |:--|:--|
@@ -67,7 +71,7 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
 
 画面に動画をドラッグするか、フォルダを選びます。カフェ、宿、キャンプ場、お店など、いちばん近い物語を選ぶと、1本目のリールが自動で始まります。
 
-手元に動画がないときは、**サンプルのカフェで試す**を押すと、用意済みの10本のクリップからリールが1本できます。
+手元に動画がないときは、**サンプルのカフェで試す**を押すと、架空のカフェの写真10枚からリールが1本できます。
 
 ### 3. 見て、承認を押す
 
@@ -100,8 +104,11 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
 スタジオを起動してから、AIツールに追加します。エージェントは、リールの作成、投稿の計画、承認済みリールの投稿ができます。承認はできません。
 
 ```
-claude mcp add lazycow -- npx -y lazycow mcp
+claude mcp add --scope user lazycow -- npx -y lazycow mcp
 ```
+
+プラグインとして入れると、素材から承認済みリールまでの進め方もClaudeに伝わります：`/plugin marketplace add kensaurus/lazycow-studio`、
+続けて `/plugin install lazycow@lazycow-studio`。
 
 [Claude Desktop、Cursor、VS Code](docs/reference.ja.md#3-aiエージェントをつなぐ) · [MCP](docs/mcp.md) · [HTTP API](docs/openapi.yaml) · [Docker・サーバー](docs/self-host.md) · [しくみ](docs/architecture.md) · [予定](docs/ROADMAP.md) · [変更履歴](CHANGELOG.md)（リンク先は、1つ目のほかは英語）
 

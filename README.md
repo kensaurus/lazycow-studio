@@ -9,7 +9,9 @@
 It turns the phone videos you never edited into short posts. You press Approve. It posts them, or gets them ready for you to post.<br/>
 Free. You approve every post. Your videos stay on your computer.
 
-<img src="docs/media/before-after.gif" width="720" alt="Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.">
+<a href="https://kensaur.us/lazycow/"><img src="docs/media/real-reels.webp" width="840" alt="Five finished reels playing side by side: takoyaki batter being poured, a lodge on a green field, a drawn explainer, autumn larches from above, and a black and white winter valley. Each has a Japanese title with English under it."></a>
+
+*Five real reels Lazycow made. We approved and posted them for our own place. [See them larger](https://kensaur.us/lazycow/).*
 
 <a href="https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip"><img src="https://img.shields.io/badge/Download_Lazycow-4d6b45?style=for-the-badge" width="300" alt="Download Lazycow"></a>
 
@@ -20,6 +22,8 @@ Made for small hotels, guesthouses, cafés, shops and creators · [日本語](RE
 </div>
 
 ## Before and after
+
+<img src="docs/media/before-after.gif" width="720" alt="Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.">
 
 | Today | With Lazycow |
 |:--|:--|
@@ -67,7 +71,7 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
 
 Drop them on the page, or choose a folder. Pick the story closest to your place: a cafe, an inn, a campsite, a shop. Your first reel starts by itself.
 
-No videos at hand? Press **Try it with a sample cafe**: it makes a reel from ten ready clips.
+No videos at hand? Press **Try it with a sample cafe**: it makes a reel from ten photos of a cafe that does not exist.
 
 ### 3. Watch it, then press Approve
 
@@ -104,8 +108,11 @@ Start the studio, then add it to your AI tool. The agent can make reels, plan po
 [![Install lazycow in VS Code](https://img.shields.io/badge/VS_Code-Install_lazycow-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522lazycow%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522lazycow%2522%252C%2522mcp%2522%255D%257D)
 
 ```
-claude mcp add lazycow -- npx -y lazycow mcp
+claude mcp add --scope user lazycow -- npx -y lazycow mcp
 ```
+
+Or as a plugin, which also teaches Claude the way from footage to an approved reel: `/plugin marketplace add kensaurus/lazycow-studio`,
+then `/plugin install lazycow@lazycow-studio`.
 
 | Read | For |
 |:--|:--|

@@ -1,6 +1,6 @@
 {
   "name": "lazycow",
-  "version": "0.52.0",
+  "version": "0.53.0",
   "description": "Turns the phone videos you never edited into short reels, trip films and app intro videos, on your own computer. Nothing posts until you approve it. Installer, MCP server and API client for Lazycow Studio by kensaurus.",
   "keywords": [
     "lazycow",
@@ -34,7 +34,7 @@
     "url": "https://kensaur.us"
   },
   "license": "Apache-2.0",
-  "homepage": "https://github.com/kensaurus/lazycow-studio#readme",
+  "homepage": "https://kensaur.us/lazycow/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kensaurus/lazycow-studio.git",

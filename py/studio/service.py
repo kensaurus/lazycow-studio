@@ -568,7 +568,7 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     since = since or (date.today() - timedelta(days=60)).isoformat()
     made = []
     if not THEMES:
-        raise ValueError("This project has no themes yet. Add one in Make › Make reels › New theme (a headline, a few lines "
+        raise ValueError("This project has no themes yet. Add one in Make › New video › New theme (a headline, a few lines "
                          "and what to film), or POST /api/themes, then make reels.")
     from studio import genres
 
@@ -962,7 +962,7 @@ def handle(req: dict) -> object:
         from studio.assemble import THEMES, assemble
 
         if req.get("theme") not in THEMES:
-            raise ValueError(f"no theme {req.get('theme')} in this project: GET /api/themes lists them, or add one in Make › Make reels › New theme")
+            raise ValueError(f"no theme {req.get('theme')} in this project: GET /api/themes lists them, or add one in Make › New video › New theme")
         from studio import genres
 
         variant = CUTS.get(genres.cut_for(req["theme"], "short"))

@@ -408,7 +408,7 @@ When `analytics` is false, show "Press Connect YouTube again and allow *View You
 
 ## Steering "Vary the look" (Use what worked)
 
-Since 24 Nov it is a setting, on by default: **Settings › Workflow › Runs by itself: making reels › Use what worked**
+Since 24 Nov it is a setting, on by default: **Settings › AI › Runs by itself: making reels › Use what worked**
 (`learn.steer`, with `learn.explore`, the percent that try something new, default 30). One run can still say:
 
 - `POST /api/autopilot` with `"learned": true` or `false` (Make reels sends its "Use what worked" box). Left out, the

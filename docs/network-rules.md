@@ -10,7 +10,7 @@ The third way drives a website with a script. Several networks forbid that in th
 
 | Network | How the studio reaches it | What the network says | Default on a new install |
 |---|---|---|---|
-| YouTube Shorts | The studio posts it (YouTube Data API). YouTube holds the scheduled time, so your computer can be off. | Uploads through the API are what the API is for. Realistic AI-made or AI-altered picture or sound must be disclosed; the studio sets `status.containsSyntheticMedia` on a reel that used an AI block that makes picture or voice ([YouTube Data API](https://developers.google.com/youtube/v3/docs/videos), [YouTube help](https://support.google.com/youtube/answer/14328491)). | On, once you connect your own Google project. |
+| YouTube Shorts | The studio posts it (YouTube Data API). YouTube holds the scheduled time, so your computer can be off. | Uploads through the API are what the API is for. Realistic AI-made or AI-altered picture or sound must be disclosed; the studio sets `status.containsSyntheticMedia` on a reel that used an AI helper that makes picture or voice ([YouTube Data API](https://developers.google.com/youtube/v3/docs/videos), [YouTube help](https://support.google.com/youtube/answer/14328491)). | On, once you connect your own Google project. |
 | Facebook Page | The studio posts it at its time (Graph API, your own Meta app), so this computer must be on then: reels uploaded days ahead with Facebook's own schedule reached almost no one in our test. | Posting through the Graph API is allowed for Pages you manage. | On, once you connect. |
 | Instagram | Stories: the studio posts them through the Facebook connection (Graph API, `media_type=STORIES`). Reels to the feed: off until you switch them on, because many accounts are run by someone else. | Stories expire after 24 hours ([Meta](https://developers.facebook.com/docs/instagram-platform/content-publishing)). Instagram recommends only the original when it finds identical content ([Instagram](https://creators.instagram.com/recommendations-and-originality)). | Stories on once connected; feed Reels off. |
 | Bluesky | The studio posts it (AT Protocol, an app password). | Automated accounts should not reply to people who did not ask; the studio never replies by itself on Bluesky. | On, once connected. |
@@ -24,7 +24,7 @@ The third way drives a website with a script. Several networks forbid that in th
 
 ## What the studio does to keep an account in good standing
 
-- **One post per network per day at most**, and three to five a week by default (Settings › Runs by itself).
+- **One post per network per day at most**, and three to five a week by default (Settings › General › Everyday).
 - **A clip in no more than three posted reels in 90 days**, and no headline twice on one network within 30 days. YouTube does not pay for videos it calls mass-produced or repetitive ([YouTube](https://support.google.com/youtube/answer/1311392)).
 - **A network has to earn its place.** A network with ten or more posts in 30 days and almost no views is paused, with one line saying why. It is booked again when a post there is seen.
 - **Faces are blurred** in footage of people who have not agreed to be filmed, and a reel with people waits for your consent tick before it can be approved.

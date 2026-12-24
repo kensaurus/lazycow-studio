@@ -66,7 +66,7 @@ function statusOf(reviews, slug) {
  * The problems that are true now. posts: /api/posts rows; reviews: review-list rows; parts: /api/vlogs parts.
  * Returns [{ id, level, title, detail, fix: { label, href }, dismissable }].
  */
-/* AI blocks by name (the same words as the Workflow page). */
+/* AI helpers by name (the same words as the Workflow page). */
 const CAP = { voice: ["Voice-over", "ナレーション"], music: ["Music", "音楽"], sfx: ["Natural sound", "環境音"], upscale: ["Sharpen", "高画質化"],
   slowmo: ["Slow motion", "スローモーション"], img2video: ["Moving photo", "写真を動かす"], "bg-cut": ["Cut-out", "切り抜き"], llm: ["Writing help", "文章の手伝い"], vision: ["AI review", "AIチェック"] };
 const capList = (caps, ja) => (caps || []).map((c) => (CAP[c] || [c, c])[ja ? 1 : 0]).join(ja ? "、" : ", ");
@@ -90,9 +90,9 @@ export function aiHealthProblems(health) {
       : usedJa.length ? `${name}${whatJa}。代わりに${usedJa.join("、")}作りました` : `${name}${whatJa}。${backups.join("、") || "予備のサービス"}が代わりに動きます`;
     const until = credit && p.until ? new Date(p.until * 1000) : null;
     const hm = (L) => until.toLocaleTimeString(L, { timeZone: zone, hour: "2-digit", minute: "2-digit" });
-    const detail = `${capList(p.caps, false)} ${p.caps?.length === 1 ? "uses" : "use"} ${name}. ${red ? `Until it is back, ${capList(p.noBackup, false)} will not run: choose another service for them, give one a key, or turn them off on Settings › General & AI › AI blocks${(p.noBackup || []).includes("voice") ? " (Voice-over switches only when you turn it on, because another service changes the voice)" : ""}.` : "Every block that uses it goes straight to its backup."} ${credit ? `${name} is asked first again ${until ? `after ${hm("en-GB")}` : "later"}, or now with Try again.` : "Paste a fresh key on Settings › General & AI; the studio asks it again once the key changes."}`;
-    const detailJa = `${capList(p.caps, true)}は${name}を使っています。${red ? `戻るまで${capList(p.noBackup, true)}は動きません。設定 › 全般とAI › AIブロックで、ほかのサービスを選ぶ、キーを入れる、またはオフにしてください${(p.noBackup || []).includes("voice") ? "（ナレーションは声が変わるので、自分でオンにしたときだけ切り替わります）" : ""}。` : "使っているブロックはすべて、そのまま予備のサービスで動きます。"}${credit ? `${until ? `${hm("ja-JP")}以降は` : "しばらくしたら"}また${name}を先に使います。「もう一度試す」ですぐ戻すこともできます。` : "設定 › 全般とAIで新しいキーを貼ってください。キーが変わると、また使います。"}`;
-    // Red: some blocks have no other service, so "try again" leads nowhere. Send the person to AI blocks, where each
+    const detail = `${capList(p.caps, false)} ${p.caps?.length === 1 ? "uses" : "use"} ${name}. ${red ? `Until it is back, ${capList(p.noBackup, false)} will not run: choose another service for them, give one a key, or turn them off on Settings › AI › AI helpers${(p.noBackup || []).includes("voice") ? " (Voice-over switches only when you turn it on, because another service changes the voice)" : ""}.` : "Every block that uses it goes straight to its backup."} ${credit ? `${name} is asked first again ${until ? `after ${hm("en-GB")}` : "later"}, or now with Try again.` : "Paste a fresh key on Settings › AI; the studio asks it again once the key changes."}`;
+    const detailJa = `${capList(p.caps, true)}は${name}を使っています。${red ? `戻るまで${capList(p.noBackup, true)}は動きません。設定 › AI › AIの手伝いで、ほかのサービスを選ぶ、キーを入れる、またはオフにしてください${(p.noBackup || []).includes("voice") ? "（ナレーションは声が変わるので、自分でオンにしたときだけ切り替わります）" : ""}。` : "使っているブロックはすべて、そのまま予備のサービスで動きます。"}${credit ? `${until ? `${hm("ja-JP")}以降は` : "しばらくしたら"}また${name}を先に使います。「もう一度試す」ですぐ戻すこともできます。` : "設定 › AIで新しいキーを貼ってください。キーが変わると、また使います。"}`;
+    // Red: some blocks have no other service, so "try again" leads nowhere. Send the person to AI helpers, where each
     // held-up block can be switched, given a key or turned off (21 Nov: fal ran dry and the strip only offered a retry).
     out.push({
       id: `ai:${p.provider}`, level: red ? "red" : "amber", title, detail,
@@ -132,10 +132,10 @@ export function reachProblems(reach, { paused = true } = {}) {
         id: `quiet:${n}`, level: "amber", group: "numbers",
         title: `${name} stopped showing your posts`,
         detail: `Your last ${k} ${name} posts (since ${when(v.quiet.since)}) have 0 ${metric}, although earlier ones were seen. That is the account or the way posts reach it, not the reels. ${h.en || `Check the account on ${name} and compare its own numbers.`}`,
-        fix: h.fix || { label: "See reach on Results", href: "#/results" }, ...(REACH[n] ? { also: REACH[n] } : {}), dismissable: true,
+        fix: h.fix || { label: "See the numbers", href: "#/results" }, ...(REACH[n] ? { also: REACH[n] } : {}), dismissable: true,
         ja: { title: `${name}が投稿を表示しなくなりました`,
           detail: `${name}の最近の投稿${k}件（${whenJa(v.quiet.since)}以降）は、どれも${metricJa}が0です。それより前の投稿は見られていました。リールではなく、アカウントか届け方の問題です。${h.ja || `${name}でアカウントを確かめ、そちらの数字と比べてください。`}`,
-          fix: h.fixJa || "結果で届き方を見る", ...(REACH_JA[n] ? { also: REACH_JA[n] } : {}) },
+          fix: h.fixJa || "数字を見る", ...(REACH_JA[n] ? { also: REACH_JA[n] } : {}) },
       });
       continue;
     }
@@ -146,10 +146,10 @@ export function reachProblems(reach, { paused = true } = {}) {
         id: `earn:${n}`, level: "amber", group: "numbers",
         title: paused ? `${name} reached almost no one: booking it is paused` : `${name} reached almost no one`,
         detail: `${u.posts} ${name} posts in ${u.days} days reached about ${u.perPost} ${views ? "views" : "likes, reposts or replies"} each. ${paused ? `Plan posts books no new ${name} posts for now and tries again when fewer than 10 are in the last ${u.days} days (posts already booked stay). ` : ""}Your time goes further on the networks that show your reels; post here by hand when you have something made for it.`,
-        fix: { label: "See reach on Results", href: "#/results" }, dismissable: true,
+        fix: { label: "See the numbers", href: "#/results" }, dismissable: true,
         ja: { title: paused ? `${name}はほとんど届いていません：予約を止めています` : `${name}はほとんど届いていません`,
           detail: `${name}の投稿${u.posts}件（${u.days}日間）は、1件あたり約${u.perPost}${views ? "再生" : "件のいいね・リポスト・返信"}でした。${paused ? `いまは自動の予約で${name}に新しい投稿を入れません。直近${u.days}日の投稿が10件を下回ったら、また試します（予約済みはそのまま）。` : ""}リールが届いているSNSに時間を使い、${name}にはそこ向けのものがあるときに手で投稿してください。`,
-          fix: "結果で届き方を見る" },
+          fix: "数字を見る" },
       });
       continue;
     }
@@ -161,10 +161,10 @@ export function reachProblems(reach, { paused = true } = {}) {
       id: `reach:${n}`, level: "amber", group: "numbers",
       title: paused ? `${name} is not showing your posts: booking it is paused` : `${name} is not showing your posts`,
       detail: `All ${m} ${name} posts measured${fresh} have 0 ${metric}, the oldest ${Math.round((Number(v.oldestH) || 0) / 24)} days out. A new account, a restricted account or a missing profile often does this; so can a number the studio cannot read. ${paused ? `Plan posts books no new ${name} posts until one is seen (posts already booked stay). ` : ""}Check the account on ${name} and compare its own numbers.`,
-      fix: { label: "See reach on Results", href: "#/results" }, ...(REACH[n] ? { also: REACH[n] } : {}), dismissable: true,
+      fix: { label: "See the numbers", href: "#/results" }, ...(REACH[n] ? { also: REACH[n] } : {}), dismissable: true,
       ja: { title: paused ? `${name}が投稿を表示していません：予約を止めています` : `${name}が投稿を表示していません`,
         detail: `計測した${name}の投稿${m}件${freshJa}は、どれも${metricJa}が0です（いちばん古いものは${Math.round((Number(v.oldestH) || 0) / 24)}日前）。新しいアカウント、制限されたアカウント、プロフィールが未設定のときによく起きます。スタジオが数字を読めていない場合もあります。${paused ? `1件でも見られるまで、自動の予約は${name}に新しい投稿を入れません（予約済みはそのまま）。` : ""}${name}でアカウントを確かめ、そちらの数字と比べてください。`,
-        fix: "結果で届き方を見る", ...(REACH_JA[n] ? { also: REACH_JA[n] } : {}) },
+        fix: "数字を見る", ...(REACH_JA[n] ? { also: REACH_JA[n] } : {}) },
     });
   }
   return out;
@@ -278,7 +278,7 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
       detail: missing
         ? `It was booked for ${when(p.at)}, and the studio has not found it live since${p.note ? ` (${String(p.note).slice(0, 140)})` : ""}. Look on ${netName(p.network)}: if it is there, press "It's out" on Posting; if not, book it again.`
         : `It was booked for ${when(p.at)}${p.note ? `: ${String(p.note).slice(0, 160)}` : ""}. Book it again, or post it by hand.`,
-      fix: { label: "See Posting", href: "#/posting" },
+      fix: { label: "See the schedule", href: "#/posting" },
       ...(missing && look ? { also: { label: `Look on ${netName(p.network)}`, href: look } } : {}),
       dismissable: true,
       ja: { title: missing ? `${p.slug}は${netName(p.network)}で公開されていないかもしれません` : `${p.slug}は${netName(p.network)}に投稿されませんでした`,
@@ -307,7 +307,7 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
       id: `losing:${network}:${list.length}`, level: "red",
       title: `${netName(network)} lost ${list.length} of ${tried} posts in 30 days`,
       detail: `Booked but never out: ${days}. Something keeps going wrong there, not just once: check its sign-in and its own list of scheduled posts before booking more.`,
-      fix: { label: "See Posting", href: "#/posting" },
+      fix: { label: "See the schedule", href: "#/posting" },
       ...(LOOK[network] ? { also: { label: `Look on ${netName(network)}`, href: LOOK[network] } } : {}),
       dismissable: true,
       ja: { title: `${netName(network)}：30日間で${tried}件中${list.length}件が公開されませんでした`,
@@ -373,10 +373,10 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
       id: `reach:${n}`, level: "amber",
       title: `Your ${netName(n)} posts are not being seen yet`,
       detail: `The ${v.posts} ${netName(n)} posts measured so far have 0 ${metric} about three days after they went out. A new account, a restricted account or a missing profile often does this; so can a number the studio cannot read. Check the account on ${netName(n)}, and compare its own numbers.`,
-      fix: { label: "Results", href: "#/results" }, ...(REACH[n] ? { also: REACH[n] } : {}), dismissable: true,
+      fix: { label: "See the numbers", href: "#/results" }, ...(REACH[n] ? { also: REACH[n] } : {}), dismissable: true,
       ja: { title: `${netName(n)}の投稿がまだ見られていません`,
         detail: `これまでに計測した${netName(n)}の投稿${v.posts}件は、公開から約3日たっても${v.metric === "engagements" ? "いいね・リポスト・返信" : "再生"}が0です。新しいアカウント、制限されたアカウント、プロフィールが未設定のときによく起きます。スタジオが数字を読めていない場合もあります。${netName(n)}でアカウントを確かめ、そちらの数字と比べてください。`,
-        fix: "結果", ...(REACH_JA[n] ? { also: REACH_JA[n] } : {}) },
+        fix: "数字を見る", ...(REACH_JA[n] ? { also: REACH_JA[n] } : {}) },
     });
   }
   // 6. An AI service that ran out of credit or refused its key (py/studio/fallback.py): which blocks switched, which

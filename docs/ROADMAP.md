@@ -1,7 +1,7 @@
 # Roadmap: pain points and what comes next
 
 What hurts, what has been done about it and what is next, most important first. Checked against the code on 23 Dec 2026
-(0.52.0). [CHANGELOG.md](../CHANGELOG.md) has every change by version.
+(0.53.0). [CHANGELOG.md](../CHANGELOG.md) has every change by version.
 
 ## Next, ranked
 
@@ -21,7 +21,7 @@ Something going out wrong or missing comes first, then work that a person does b
 
 | Pain | What changed |
 |:--|:--|
-| No way to plug in other tools, and problems were seen only on the page | **Alerts** (Settings › General & AI): a phone push through ntfy, or a webhook. |
+| No way to plug in other tools, and problems were seen only on the page | **Alerts** (Settings › General): a phone push through ntfy, or a webhook. |
 | Posts were missed when the computer was off | The studio starts at sign-in, sends posts up to 2 hours late and marks older ones missed. |
 | "Scheduled" was not proof that a post went live | Every hour each booked post is looked for on its network. One not seen 6 hours later is listed under **What needs you**. |
 | Sign-outs were found late | A daily check warns before a sign-in ends. |
@@ -38,14 +38,14 @@ Something going out wrong or missing comes first, then work that a person does b
 
 | Step | Look at | Where | Decide |
 |:--|:--|:--|:--|
-| 1 | Failed or missed posts, per network | Post › Schedule, Today › Activity log | Any network failing more than twice? Fix it or pause it. |
+| 1 | Failed or missed posts, per network | Post › Schedule, Settings › History | Any network failing more than twice? Fix it or pause it. |
 | 2 | Sign-ins | Settings › Accounts | Sign in again before a post fails. |
 | 3 | What worked | Learn › Results | Change one thing for next month. |
 | 4 | Networks that earn nothing | Learn › Results | Two months under the median with no booking visits: post weekly or pause. |
-| 5 | Footage runway | Make › Footage | Pick next month's shoot list. |
+| 5 | Footage runway | Footage | Pick next month's shoot list. |
 | 6 | Words | Make › Words | Fewer than 2 approved lines per 10 reels? Add lines, or approve suggestions. |
-| 7 | Review backlog | Make › Reels › To review | More than 30 waiting? Make fewer per run. |
-| 8 | AI spend | Settings › General & AI | Adjust the limits. |
+| 7 | Review backlog | Review | More than 30 waiting? Make fewer per run. |
+| 8 | AI spend | Settings › AI | Adjust the limits. |
 | 9 | Platform changes | The changelogs listed in the integrations research, section 1b | Has an API opened, or a helper step broken? Add a row here. |
 
 Keep one line per month: the date, misses, the top reel, the networks changed, and the shoot list.

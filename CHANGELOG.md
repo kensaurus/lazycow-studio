@@ -2,6 +2,59 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.53.0 (2026-12-24)
+
+### Added
+- **Settings › Claude & API** shows whether your AI app reaches the studio, tests the line, has the setup for each app ready to copy, and lists
+  the last calls with what went wrong. No token, text or address is kept in that list.
+- **A plugin for Claude** (`packages/plugin`): the MCP server and a short guide from footage to an approved reel, in two lines.
+- `npx lazycow doctor --mcp` checks the way from your AI app to the studio step by step, and says which step fails and what to do.
+
+### Changed
+- **The menu is now the way a video goes** (`docs/journey.md`): Today, then five numbered steps: 1 Footage, 2 Make, 3 Review, 4 Post, 5 Learn. Review and
+  Footage are steps of their own. The number beside a step is what is in it now, and it lights up once when it grows. A small window and a
+  phone keep every name.
+- **Today shows your videos step by step**, with real pictures: how many stories have a fresh scene, what was made this week, what waits for your
+  yes, what is booked and how the week did. The step that waits for you has the one filled button.
+- **What to film** starts with the days left, one block a day, and then a picture card for each scene to film: a frame of an earlier video,
+  how many are left and which camera did it best.
+- **One place for a setting:** everything about AI is in Settings › AI, everything about Claude, the MCP server and the API in Settings › Claude & API.
+- Plainer names: Better versions (was Versions), What to film (was Fresh footage), By subject, Repeats (was Seen again), Add footage (was Sources), AI helpers
+  (was AI blocks), History (was Activity log), Where each video is. Every old link still opens its page.
+- Review shows the video first on a phone, with the other videos as a strip of pictures and the four choices on one row.
+- Learn starts with one sentence that says how it is going. Post has one Filter button in place of two rows.
+- **By subject, By day and Repeats open at once.** Each took 5 to 16 seconds at every visit. They now show the last answer and read the new one behind it.
+- Review: when the plan check says a reel is worth fixing first, **Fix it** is the filled button and no score stands beside the warning.
+- Make shows six stories first, with a button for all of them.
+- **Research is one page:** the five look-ups stand side by side, each with its own button. Checking links works without web search credits.
+- **Words** shows where the reels repeat themselves as bars, and its four numbers on one line.
+- **Where each video is** has the key to its squares above them, and on a phone each video is a card with its networks instead of a table cut off at the edge.
+- Long videos and App videos say in three pictures what they will do. All tools stand in a column per step.
+- Long answered reviews show their beginning, and a scheduled YouTube video no longer shows a bar with 0 views.
+- API: a wrong method answers 405 and names the right one, every `/api` error is JSON with a sentence, and `/api/job` needs a slug. Agents: `list_reels` answers
+  20 reels unless asked for more.
+
+### Fixed
+- The number of things that need you changed when you opened Accounts, or a few minutes later. The studio now reads your networks and sign-ins on whichever page
+  opens first, and All projects shows the same number.
+- A long video or a reel that was stopped in the middle of a shot (the computer went off, the job was ended) kept half a file, and every later build
+  used it and failed. A shot now gets its name when it is whole, and a long video makes an unreadable one again.
+- Review gave a date on a network the studio has paused because almost nobody saw its posts. It says **paused** there now.
+- "All" under What needs you could hardly be read in the light look. Where each video is shows Instagram Stories too.
+- A booking you took back kept its day full in the planner, and Words still called it booked. Its time is free again.
+- Plan posts offered networks the studio itself had paused because almost nobody saw the last posts there. The window and the daily run now follow the
+  same two rules.
+- A page opened from the menu started at the scroll position of the page before it. It starts at its top now, and Back returns to where you were.
+- Today's five steps waited for one slow number after a start. A button as wide as the page had its icon at the far left edge.
+- The Accounts map left out Instagram Stories, so its boxes added up to fewer posts than the total. Not used now says how Stories go out.
+- "What needs you" listed approved reels that are booked by themselves, and could open on an empty-looking list.
+- Approve was too low to tap well on a phone, and its tick covered the first letter.
+- The chosen video under For your website could not be read, and web search credits could show as -4. Mentions were counted in English on a Japanese page.
+- The Accounts map said "Ready" for a network whose connection check had just found a problem.
+- Instagram was listed twice where views are shared out by network.
+- The MCP server and `lazycow status` tell a wrong port, another program on the port, a missing token and a wrong token apart. Before, each looked like a
+  studio that is not running, or like success.
+
 ## 0.52.0 (2026-12-24)
 
 ### Added

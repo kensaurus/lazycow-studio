@@ -1,0 +1,10 @@
+{
+  "name": "lazycow",
+  "version": "0.53.0",
+  "description": "Turn your own phone videos into short reels on your computer. Claude drafts, plans posts and reads the results; you press Approve.",
+  "author": { "name": "kensaurus", "url": "https://kensaur.us" },
+  "homepage": "https://kensaur.us/lazycow/",
+  "repository": "https://github.com/kensaurus/lazycow-studio",
+  "license": "Apache-2.0",
+  "keywords": ["video", "reels", "shorts", "social-media", "local-first"]
+}

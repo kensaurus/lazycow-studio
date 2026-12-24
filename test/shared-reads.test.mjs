@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sharedRead, lastRead, forgetSharedReads, onJobEvent, SHARED_MS, LAST_MS } from "../server/shared-reads.mjs";
+import { sharedRead, lastRead, lastAnswers, forgetSharedReads, onJobEvent, SHARED_MS, LAST_MS } from "../server/shared-reads.mjs";
 
 test("the same read asked while one is under way shares its answer, and is reused for a short while only", async () => {
   forgetSharedReads();
@@ -60,7 +60,7 @@ test("the server shares its reads and warms the reel list as it starts (review.m
   assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD" && !READS_BY_POST\.has\(url\.pathname\)\) \{\s*forgetSharedReads\(\);/, "a write forgets them");
   assert.match(src, /if \(!changesNothing\(req\)\) forgetSharedReads\(\);/, "so does any other helper command");
   assert.match(src, /const changesNothing = \(req\) => \(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\) \|\| \(req\.cmd === "storyboard" && req\.action !== "swap"\) \|\| req\.cmd === "perf_read"\s*\|\| \(req\.cmd === "live" && \(\(req\.action === "settings" && !req\.set\) \|\| req\.action === "waiting"\)\);/, "a swap changes a reel; reading its storyboard, or the scores, does not");
-  assert.match(src, /const READS_BY_POST = new Set\(\["\/api\/ui\/usage", "\/api\/library"\]\);/, "counting a page visit and searching the footage forget nothing");
+  assert.match(src, /const READS_BY_POST = new Set\(\["\/api\/ui\/usage", "\/api\/library", "\/api\/agent\/test"\]\);/, "counting a page visit, searching the footage and testing the line to an AI app forget nothing");
   assert.match(src, /server\.once\("listening"[^]*?sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\.catch/, "warmed at start");
 });
 
@@ -87,4 +87,21 @@ test("asking which accounts are connected keeps the shared reel list; a command 
   for (const reads of ["library", "ids", "asset", "review"]) assert.match(set, new RegExp(`"${reads}"`), reads);  // asked by nearly every page (24 Dec 2026)
   for (const writes of ["package", "veto", "cover", "alternate", "audio_fetch", "autopilot"]) assert.ok(!set.includes(`"${writes}"`), writes);
   assert.match(src, /SHARED_CMDS\.has\(req\.cmd\) && !req\.action/, "the same command with an action is a write");
+});
+
+test("a slow look gives its last answer at once, says it is reading a new one, and keeps the last when a read fails", async () => {
+  let calls = 0, clock = 1000, fail = false;
+  const looks = lastAnswers({ freshMs: 100, most: 2, now: () => clock });
+  const fn = async () => { if (fail) throw new Error("no"); return { n: ++calls }; };
+  assert.deepEqual(await looks.get("map", fn), { n: 1 });
+  clock += 50; assert.deepEqual(await looks.get("map", fn), { n: 1 }, "still fresh: not read again");
+  clock += 100; assert.deepEqual(await looks.get("map", fn), { n: 1, reading: true }, "the last answer, at once");
+  await new Promise((ok) => setTimeout(ok, 5));
+  assert.deepEqual(await looks.get("map", fn), { n: 2 }, "the one read behind it");
+  clock += 200; fail = true; await looks.get("map", fn); await new Promise((ok) => setTimeout(ok, 5));
+  assert.equal((await looks.get("map", fn)).n, 2, "a failed read keeps the last answer");
+  await assert.rejects(looks.get("new", fn), /no/, "nothing kept: the failure is said");
+  fail = false; await looks.get("b", fn); await looks.get("c", fn);
+  clock = 0; assert.equal((await looks.get("map", fn)).n, 5, "only the latest few are kept");
+  looks.forget(); assert.equal((await looks.get("c", fn)).n, 6);
 });

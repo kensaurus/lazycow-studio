@@ -921,15 +921,22 @@ def render_shot(
     """One graded shot (_make_shot), read back at once (studio.formats.problem). A shot that came out black, white,
     short or empty while its source was fine is made again the plain way (no levels step, colour match, steadying or
     colour preset) and checked again; wrong twice raises ShotError naming the file, seconds into the build instead
-    of after the long render. Arguments as _make_shot."""
+    of after the long render. Arguments as _make_shot. Written to "<name>.part" and renamed when it is whole: a build
+    that was stopped mid-shot left half a file under the final name, and every later build used it and failed."""
+    import os
+
     from studio import formats
+
+    final, out = out, out.with_name(f"{out.stem}.part{out.suffix}")
 
     kw = dict(pan=pan, speed=speed, keep_audio=keep_audio, blur=blur, move=move, color=color, stab=stab, natural=natural,
               lut=lut, lut_strength=lut_strength, reverse=reverse, ramp=ramp)
     m = _make_shot(src, start, seconds, out, size, **kw)
     why = formats.problem(out, seconds, m.mean if m else None)
     if not why:
-        return out
+        if out.exists():
+            os.replace(out, final)
+        return final
     print(f"SHOT {src.name} at {start:.1f} s {why}; made again the plain way", flush=True)
     m = _make_shot(src, start, seconds, out, size, **{**kw, "color": "", "stab": None, "lut": None}, safe=True)
     again = formats.problem(out, seconds, m.mean if m else None)
@@ -938,7 +945,9 @@ def render_shot(
         raise ShotError(f"{src.name} at {start:.1f} s {again}, also when made the plain way. "
                         "Swap this shot for another clip, or pick another moment of it.")
     print(f"SHOT {src.name} at {start:.1f} s fixed: the plain way came out right", flush=True)
-    return out
+    if out.exists():
+        os.replace(out, final)
+    return final
 
 
 def _make_shot(

@@ -61,8 +61,8 @@ async function loadWords() {
 function wDepth(depth) {
   if (!Array.isArray(depth)) return "";
   const thin = depth.filter((d) => d.thin).slice(0, 5);
-  return `<div class="wdepth" data-wdepth="1"><h4>${esc(tr("w_d.h"))}</h4>${why("w_d.hint")}${thin.length
-    ? `<ul>${thin.map((d) => `<li>${esc(tr("w_d.row", { t: tr(`w_d.t.${d.topic}`), h: d.hooks, l: d.lines, p: d.perLine }))}</li>`).join("")}</ul>`
+  return `<div class="wdepth" data-wdepth="1"><h4>${esc(tr("w_d.h"))}${why("w_d.hint")}</h4>${thin.length
+    ? `<ul class="jw-bars">${thin.map((d) => `<li title="${esc(tr("w_d.row", { t: tr(`w_d.t.${d.topic}`), h: d.hooks, l: d.lines, p: d.perLine }))}"><b>${esc(tr(`w_d.t.${d.topic}`))}</b><span class="jw-bar" aria-hidden="true"><i style="width:${Math.round(100 * d.perLine / Math.max(...thin.map((x) => x.perLine)))}%"></i></span><span>${esc(tr("jn_l.each", { p: d.perLine }))}</span><span class="meta">${esc(tr("jn_l.lines", { n: d.hooks + d.lines }))}</span></li>`).join("")}</ul>`
     : `<p class="meta">${esc(tr("w_d.none"))}</p>`}</div>`;
 }
 function renderWords() {
@@ -96,13 +96,12 @@ function renderWords() {
       ${waiting.length ? `<h4>${tr("w.waiting", { n: waiting.length })}</h4><div class="wwait">${waiting.map((l) => `<div class="wsug"><div><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en)}</div>${l.why ? `<div class="meta">${tr("w.from")}: ${esc(l.why)}</div>` : ""}</div>
         <div class="row"><button class="primary" data-wstatus="approved" data-ja="${esc(l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.approve")}</button><button data-wstatus="retired" data-ja="${esc(l.ja)}" data-kind="drop">${ico("x", "sm")}${tr("w.reject")}</button></div></div>`).join("")}</div>` : `<p class="meta">${esc(tr("ly_w.nowaiting"))}</p>`}
     </section>`;
-  const sameHtml = repeats.length || pending.length ? `<section class="panel"><div class="row"><h3>${ico("alert")} ${tr("w.dups", { n: repeats.length })}</h3><span class="grow"></span>
+  const sameHtml = repeats.length || pending.length ? `<section class="panel"><div class="row"><h3>${ico("alert")} ${tr("w.dups", { n: repeats.length })}${why("w.dupshint")}</h3><span class="grow"></span>
         ${repeats.length ? `<button class="primary" data-rewordall="1" ${wordsBusy ? "disabled" : ""} data-kind="do">${ico("type", "sm")}${wordsBusy === "all" ? tr("w.working") : tr("w.rewordall", { n: repeats.length })}</button>` : ""}
         ${pending.length ? `<button data-renderall="1" ${wordsBusy ? "disabled" : ""} data-kind="make">${ico("clapper", "sm")}${tr("w.renderall", { n: pending.length, t: span(pending.length * 6 * 60) })}</button>` : ""}</div>
-      ${why("w.dupshint")}
       <div class="wdups">${repeats.slice(0, 40).map((r) => `<div class="wdup"><a href="#/reel/${esc(r.slug)}"><b>${esc(r.slug)}</b></a><span class="meta clamp">${esc(r.hookText || "")}</span><span class="warnline meta">${tr("w.same", { n: r.sameWords })}</span><button class="linkbtn" data-reword="${esc(r.slug)}" data-kind="do">${ico("type", "sm")}${tr("w.reword")}</button></div>`).join("")}</div>
       ${repeats.length > 40 ? `<p class="meta">${esc(tr("rv.more", { n: repeats.length - 40 }))}</p>` : ""}</section>`
-    : `<div class="empty">${ico("check")}<b>${esc(tr("ly_w.nosame"))}</b>${why("w.dupshint")}</div>`;
+    : `<div class="empty">${ico("check")}<b>${esc(tr("ly_w.nosame"))}${why("w.dupshint")}</b></div>`;
   // Lines: every kept line, filtered by kind and words, a page at a time.
   const lq = lQ.trim().toLowerCase();
   const lines = kept.filter((l) => (lKind === "all" || (lKind === "retired" ? l.status === "retired" : l.kind === lKind)) && (!lq || `${l.ja} ${l.en || ""} ${l.source || ""}`.toLowerCase().includes(lq)));
@@ -114,8 +113,8 @@ function renderWords() {
   const body = { headlines: () => wHeadlinesHtml(), lines: () => linesHtml, waiting: () => growHtml, same: () => sameHtml, plain: () => plainTabHtml(kept) }[wTab] || (() => wHeadlinesHtml());
   lyKeepFocus(() => { $("#home").innerHTML = `${head}
     <p class="intro">${tr("w.intro")}</p>
-    <div class="wtiles ly-tiles" ${W.reels || kept.length ? "" : "hidden"}>${tile(W.reels, tr("w.reels"))}${tile(W.wordSets, tr("w.sets"), W.wordSets < W.reels / 2 ? "warn" : "")}${tile(W.hooksUsed, tr("w.hooks"))}${tile(repeats.length, tr("w.repeat"), repeats.length ? "warn" : "ok")}${tile(`${ap.hook} · ${ap.line}`, tr("w.bankn"))}</div>
-    ${perHook > 4 ? `<div class="notice warn">${ico("alert", "sm")}<span>${tr("w.low", { n: W.reels, k: perHook })}</span></div>` : ""}
+    <div class="wtiles ly-tiles" ${W.reels || kept.length ? "" : "hidden"}>${tile(W.reels, tr("w.reels"))}${tile(W.wordSets, tr("w.sets"), W.wordSets < W.reels / 2 ? "warn" : "")}${tile(W.hooksUsed, tr("w.hooks"))}${tile(repeats.length, tr("w.repeat"), repeats.length ? "warn" : "ok")}</div>
+    ${perHook > 4 ? `<div class="notice warn">${ico("alert", "sm")}<span>${tr("w.low", { n: W.reels, k: perHook })}</span>${wTab === "waiting" ? "" : `<a class="btn" href="#/words/waiting" data-kind="open">${ico("plus", "sm")}${esc(tr("w.add"))}</a>`}</div>` : ""}
     ${tabs}${body()}`; });
 }
 /* ---------- layout pass (18 Nov): Words in four tabs (#/words/headlines · lines · waiting · same). Headlines is a compact
@@ -164,7 +163,7 @@ function wHeadlinesHtml() {
       <td>${res(x)}</td><td class="wt-act">${act(x)}</td></tr>`;
   // The side panel: the selected headline's numbers, its reels and every post that carries it.
   const slugs = new Set(sel.reels.map((r) => r.slug));
-  const posts = postsLog.filter((p) => slugs.has(p.slug) && p.network !== "all" && holdsSlot(p)).sort((a, b) => new Date(b.at) - new Date(a.at));
+  const posts = postsLog.filter((p) => slugs.has(p.slug) && p.network !== "all" && (isLive(p) || stillToGo(p))).sort((a, b) => new Date(b.at) - new Date(a.at));  // a booking taken back is neither out nor booked
   const side = `<aside class="ly-side panel" aria-label="${esc(tr("ly_w.detail"))}">
       <div class="ly-sh">${mark(sel)}<b class="wja" lang="ja">${esc(sel.l.ja.replace(/\n/g, " "))}</b><span class="meta">${esc(sel.l.en || "")}</span></div>
       <dl class="ly-kv"><dt>${esc(tr("c_wr.out"))}</dt><dd>${sel.out}</dd><dt>${esc(tr("c_wr.booked"))}</dt><dd>${sel.booked}</dd>
@@ -330,17 +329,14 @@ document.addEventListener("click", (e) => {
 });
 function renderReview() {
   const one = revOnly && overviewLoaded ? overview.reels.find((r) => r.slug === revOnly) : null;
-  // The kind chosen in the row above (Reels, Explainers, ...) applies here too, as its count says (22-console.js).
   const known = overviewLoaded && (one || postsLogIn || postsFailed);  // until the posting log is in, a shelved reel would be offered for approval
-  const list = one ? [one] : vxFilter(reviewList(), vxSel);
-  const head = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/"], [tr("nav.review")])}<span class="meta">${known ? tr("rv.count", { n: list.length }) : "…"}</span></div>`
-    + (known && list.length && !(uiLevel === "simple" && rvWhere()?.ready.length === 0) ? `<p class="note rvafter">${ico("info", "sm")} ${afterApprove()}</p>` : "") + rvAskHtml();
+  const waiting = one ? [one] : reviewList(), kinds = one || !known ? "" : rvKinds(waiting), list = one ? [one] : vxFilter(waiting, rvKind);
+  const faces = list.some((r) => r.faces > 0 && !r.blurFaces);
+  const head = `<div class="pagehead">${crumbs([tr("nav.review")])}<span class="meta">${known ? tr("rv.count", { n: list.length }) : "…"}</span>${known && list.length && !(uiLevel === "simple" && rvWhere()?.ready.length === 0) ? whyText(`${tr("rv.intro")} ${afterApprove()}`) : ""}${kinds}<span class="grow"></span>${known && (faces || consentAll()) ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${tr("rv.consentall")}</label>` : ""}</div>` + rvAskHtml();
   if (!known) { $("#home").innerHTML = head + loadingHtml(tr("nav.review")); return; }
   const where = rvWhere();
   if (!list.length) {
     const any = overview.reels.some((r) => !r.house);
-    const elsewhere = !one && vxSel !== "all" ? reviewList().length : 0;  // waiting, but of another kind than the one chosen
-    if (elsewhere) { $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${esc(tr("rv.otherkind", { n: elsewhere }))}</b><button class="primary" data-vxtype="all" data-kind="open">${esc(tr("rv.showall", { n: elsewhere }))}</button></div>`; return; }
     const fj = one ? null : fjState();  // the first reel, being made or just approved: that card, not "Nothing is waiting"
     if (fj) { $("#home").innerHTML = head + fjHtml(fj); return; }
     const making = overview.reels.find((r) => !r.house && busyJob(r));
@@ -354,6 +350,8 @@ function renderReview() {
   if (at < 0) at = Math.min(rvAt, list.length - 1);
   rvAt = at; revFocus = list[at].slug;
   list.slice(at, at + 3).forEach((r) => { if (!revCache[r.slug]) loadRev(r.slug); if (vxType(r) !== "explainer") loadRvPlan(r.slug); });  // the one in focus and the next two (an explainer has no cut plan to check)
+  // The plan check says "worth fixing first": then Fix it leads, and no score of 100 stands beside it (24 Dec 2026).
+  const fixFirst = (r) => rvPlan[r.slug]?.verdict === "fix" && vxType(r) !== "explainer" && !one;
   const row = (r) => {
     const m = revCache[r.slug];
     const ready = m && m !== "loading" && !m.error;
@@ -369,22 +367,23 @@ function renderReview() {
     const check = [r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() ? `<span class="tag t-unsure">${ico("user", "sm")}${tr("rv.faces", { n: r.faces })}</span>` : "",
       lookChecks(r).length ? `<a class="tag t-unsure" href="#/reel/${esc(r.slug)}" title="${esc(lookChecks(r).map((c) => `${c.file}: ${c.flags.join(", ")}`).join("\n"))}">${ico("alert", "sm")}${tr(lookChecks(r).length === 1 ? "card.check1" : "card.checkn", { n: lookChecks(r).length })}</a>` : "",
       r.sameWords > 0 ? `<span class="tag t-mismatch">${tr("w.same", { n: r.sameWords })}</span>` : ""].join("");
-    const how = `${scoreMap?.[r.slug] ? `<div class="meta">${esc(scoreTitle(scoreMap[r.slug]))}</div>` : ""}${tdWhyChip(r.slug)}`;
+    const openBtn = one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn${fixFirst(r) ? " primary" : ""}" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("film", "sm")}${tr(fixFirst(r) ? "jn_r.fix" : "rv.open")}</a>`;  // first when the plan check says fix it, last otherwise
+    const how = `${scoreMap?.[r.slug] && !fixFirst(r) ? `<div class="meta">${esc(scoreTitle(scoreMap[r.slug]))}</div>` : ""}${tdWhyChip(r.slug)}`;
     const video = ready && revPlay === r.slug ? `<video class="rvvid" src="${file(m.outputs["9x16"])}" controls autoplay playsinline></video>`
       : `<button class="rvposter" data-revplay="${esc(r.slug)}" data-vid="${esc(reelVid(r))}" style="background-image:url('${r.hook ? thumb(r.hook, 240) + "&v=" + (r.updated || 0) : ""}')" aria-label="${esc(tr("rv.play"))}">${ico("play")}</button>`;
     return `<article class="rvrow rvfocus panel" aria-label="${esc(reelName(r.slug))}">${video}
-      <div class="rvbody"><div class="row-tight"><a href="#/reel/${esc(r.slug)}" title="${esc(r.slug)}"><b lang="ja">${esc(reelName(r.slug))}</b></a>${uiLevel === "simple" ? "" : scoreBadge(r.slug, true)}<span class="meta">${rvMeta(r)}</span></div>
+      <div class="rvbody"><div class="row-tight"><a href="#/reel/${esc(r.slug)}" title="${esc(r.slug)}"><b lang="ja">${esc(reelName(r.slug))}</b></a>${uiLevel === "simple" || fixFirst(r) ? "" : scoreBadge(r.slug, true)}<span class="meta">${rvMeta(r)}</span></div>
         ${uiLevel === "simple" ? "" : how}${paceAiHtml(ready ? m : null)}
         ${board ? "" : `<div class="rvwords">${words.map((b) => `<span class="${b.kind === "hook" ? "rvhook" : ""}">${esc(b.ja.replace(/\n/g, " "))}</span>`).join("")}</div>`}
         ${board || `<div class="rvstrip">${strip}</div>`}
         ${isEx || (uiLevel === "simple" && rvPlan[r.slug]?.verdict === "look") ? "" : rvPlanHtml(r.slug)}
         ${uiLevel === "simple" ? `${check ? `<div class="row-tight">${check}</div>` : ""}<details class="fj-how"${rvHow ? " open" : ""}><summary>${esc(tr("fj_c.how"))}</summary>${!isEx && rvPlan[r.slug]?.verdict === "look" ? rvPlanHtml(r.slug) : ""}${how}<div class="row-tight">${flags}</div></details>` : `<div class="row-tight">${check}${flags}</div>`}
         ${where && !where.ready.length ? rvNoNetHtml(r, where) : cLandsHtml(r)}</div>
-      <div class="rvacts">${r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${tr("ed.st.approved")}</span>`
-          : rvWords[r.slug] ? rvWordsHtml(r.slug) : `<button class="primary" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${revBusy === r.slug ? `<span class="spin sm"></span>${esc(tr("rv.approving"))}` : tr("rv.approve")}</button>`}
+      <div class="rvacts">${fixFirst(r) ? openBtn : ""}${r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${tr("ed.st.approved")}</span>`
+          : rvWords[r.slug] ? rvWordsHtml(r.slug) : `<button class="${fixFirst(r) ? "" : "primary"}" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${revBusy === r.slug ? `<span class="spin sm"></span>${esc(tr("rv.approving"))}` : tr("rv.approve")}</button>`}
         ${tdRejHtml(r)}
         ${isEx ? "" : `<button data-reword="${esc(r.slug)}" data-kind="do">${ico("type", "sm")}${tr("w.reword")}</button>`}
-        ${one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("film", "sm")}${tr("rv.open")}</a>`}
+        ${fixFirst(r) ? "" : openBtn}
         <span class="meta rvkeys">${esc(tr("ly_rv.keys") + " · " + tr("td_rv.key"))}</span></div></article>`;
   };
   const qflags = (r) => [r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() ? `<i class="rvq-f warn" title="${esc(tr("rv.faces", { n: r.faces }))}">${ico("user", "sm")}</i>` : "",
@@ -393,12 +392,10 @@ function renderReview() {
   const queue = `<aside class="rv-queue panel" aria-label="${esc(tr("ly_rv.queue"))}"><div class="rvq-head"><b>${esc(tr("ly_rv.queue"))}</b><span class="meta">${esc(tr("ly_rv.pos", { i: at + 1, n: list.length }))}</span></div>
     <ol class="rvq-list">${list.map((r, i) => `<li><button type="button" class="rvq${i === at ? " sel" : ""}" data-rvq="${esc(r.slug)}" ${i === at ? 'aria-current="true"' : ""}>
       <span class="rvq-th" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span>
-      <span class="rvq-txt"><b lang="ja">${esc(reelName(r.slug))}</b><span class="meta">${rvMeta(r)}</span><span class="rvq-meta">${uiLevel === "simple" ? "" : scoreBadge(r.slug)}${tdAutoQ(r)}${qflags(r)}</span></span></button></li>`).join("")}</ol>${tdRvSum()}</aside>`;
-  const faces = list.some((r) => r.faces > 0 && !r.blurFaces);
+      <span class="rvq-txt"><b lang="ja">${esc(reelName(r.slug))}</b><span class="meta">${rvMeta(r)}</span><span class="rvq-meta">${uiLevel === "simple" || fixFirst(r) ? "" : scoreBadge(r.slug)}${tdAutoQ(r)}${qflags(r)}</span></span></button></li>`).join("")}</ol>${tdRvSum()}</aside>`;
   // Simple mode with one reel waiting: a list of one repeats it, and on a phone pushed the video under the fold.
   const alone = one || (uiLevel === "simple" && list.length === 1);
-  $("#home").innerHTML = `${head}${uiLevel === "simple" ? "" : `<p class="intro keep">${tr("rv.intro")}</p>`}
-    ${faces || consentAll() ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${ico("users", "sm")} ${tr("rv.consentall")}${why("rv.consentall.why")}</label>` : ""}
+  $("#home").innerHTML = `${head}
     <div class="rv-md${alone ? " alone" : ""}">${alone ? "" : queue}${row(list[at])}</div>`;
   paintRevFocus();
   rvqInView();
@@ -581,7 +578,7 @@ function tdLibNew() {
 function tdNavPaint() {
   if (!tdFoot) return;  // painted before this block ran (start-up): the next paint fills it
   if (page !== "footage") tdFoot.inside = false;
-  const fb = document.querySelector('.topnav [data-sec="make"]');
+  const fb = document.querySelector('.topnav [data-sec="footage"]');
   if (fb) {
     const seen = tdSeen(), n = page === "footage" || !seen ? 0 : tdNewCount(seen.id);
     let c = fb.querySelector(".td-navnew");
@@ -659,30 +656,33 @@ function renderIdeas() {
   const left = researchView?.credits?.remaining, spentOut = !!researchView?.ready && left != null && Number(left) <= 0;
   const ready = researchView?.ready && !spentOut;  // 15 Dec 2026: "Research is ready. 0 credits left" with the button on
   const tool = IDEA_TOOLS.find((t) => t[0] === ideaTab) || IDEA_TOOLS[0];
-  const [k, icon, title, hint] = tool;
+  const [k, icon, title] = tool;
   const hue = { ideas: 45, events: 200, "site-check": 145, page: 265, links: 15, bluesky: 210, website: 160, mentions: 330 };
-  const busy = ideasBusy[k], res = ideasRes[k];
+  const busy = ideasBusy[k], res = ideasRes[k], can = (t) => ready || (t === "links" && !!researchView);  // checking links opens them itself: it needs no credits
+  const LOOK = IDEA_TOOLS.filter((t) => !IDEA_OWN[t[0]]), own = IDEA_TOOLS.filter((t) => IDEA_OWN[t[0]]);
   const waited = busy ? Math.round((Date.now() - (ideaStarted[k] || Date.now())) / 1000) : 0;
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting"), "#/posting"], [tr("nav.ideas")])}<span class="meta">${esc(spentOut ? "" : lang === "ja" && researchView?.ready && researchView?.credits?.remaining != null ? tr("d_id.ready", { n: Math.max(0, Number(researchView.credits.remaining)).toLocaleString("ja-JP") }) : (researchView?.summary || "").replace(/Firecrawl credits/, tr("idea.credits")))}</span></div>
     <p class="intro">${trA("idea.intro")}</p>
     ${spentOut && !IDEA_OWN[k] ? `<div class="helpnote">${ico("clock", "sm")}<div><b>${esc(tr("t43_credits"))}</b><p class="meta">${esc(creditsBack(researchView.credits.periodEnd))}</p></div></div>` : ""}
     ${researchView && !ready && !spentOut && !IDEA_OWN[k] ? `<div class="helpnote">${ico("shield", "sm")}<div><b>${tr("idea.nokey")}</b><p class="meta">${tr("idea.nokeyhint")}</p></div><a class="btn primary" href="#/keys/keys" data-kind="open">${tr("sub.keys")}</a></div>` : ""}
-    <nav class="itabs" role="tablist">${IDEA_TOOLS.map(([t, ic, ti]) => `<a role="tab" href="#/ideas/${t}" class="${t === k ? "on" : ""}" aria-selected="${t === k}">${kTile({ icon: ic, hue: hue[t] }, "xs")}<span>${tr(ti)}</span>${ideasBusy[t] ? `<span class="spin sm"></span>` : ideasRes[t] && !ideasRes[t].error ? `<i class="idot"></i>` : ""}</a>`).join("")}</nav>
-    ${IDEA_OWN[k] ? IDEA_OWN[k]() : `<section class="rtool ion" id="tool-${k}">
-      <div class="rtool-head">${kTile({ icon, hue: hue[k] })}<div><h2>${tr(title)}</h2><p class="meta">${trA(hint)}</p></div>
-        ${k === "page" ? `<input id="ideaUrl" type="url" placeholder="https://…" aria-label="${esc(tr("idea.urllabel"))}" value="${esc(ideasRes.page?.url || "")}">` : ""}
-        <button class="primary" data-idea="${k}" ${!ready || busy ? "disabled" : ""} data-kind="ai">${busy ? `<span class="spin sm"></span>${tr("idea.working")}` : `${ico("search", "sm")}${tr(res ? "idea.again" : "idea.run")}`}</button></div>
+    <nav class="itabs" role="tablist"><a role="tab" href="#/ideas/${IDEA_OWN[k] ? LOOK[0][0] : k}" class="${IDEA_OWN[k] ? "" : "on"}" aria-selected="${!IDEA_OWN[k]}"><span>${esc(tr("jn_l.lookup"))}</span></a>${own.map(([t, , ti]) => `<a role="tab" href="#/ideas/${t}" class="${t === k ? "on" : ""}" aria-selected="${t === k}"><span>${tr(ti)}</span></a>`).join("")}</nav>
+    ${IDEA_OWN[k] ? IDEA_OWN[k]() : `<ul class="jl-cards">${LOOK.map(([t, ic, ti, hi]) => `<li class="jl-card${t === k && (busy || res) ? " on" : ""}" id="look-${t}">
+        <h2><a href="#/ideas/${t}">${ico(ic)}${tr(ti)}</a>${ideasRes[t] && !ideasRes[t].error ? `<span class="okline">${ico("check", "sm")}</span>` : ""}</h2><p>${trA(hi)}</p>
+        ${t === "page" ? `<input id="ideaUrl" type="url" placeholder="https://…" aria-label="${esc(tr("idea.urllabel"))}" value="${esc(ideasRes.page?.url || "")}">` : ""}
+        <button data-idea="${t}" ${!can(t) || ideasBusy[t] ? "disabled" : ""} data-kind="ai">${ideasBusy[t] ? `<span class="spin sm"></span>${tr("idea.working")}` : `${ico("search", "sm")}${tr(ideasRes[t] ? "idea.again" : "idea.run")}`}</button></li>`).join("")}</ul>
+    ${!busy && !res ? "" : `<section class="rtool ion" id="tool-${k}">
+      <div class="rtool-head">${kTile({ icon, hue: hue[k] })}<div><h2>${tr(title)}</h2></div></div>
       <div class="toolout" aria-live="polite">${busy
         ? `<div class="loading-block" role="status"><span class="spin"></span><span>${tr("idea.busy", { s: waited })}</span></div><div class="skel"><i></i><i></i><i></i></div>`
-        : res ? ideaResult(k, res) : `<div class="iempty">${kTile({ icon, hue: hue[k] })}<p>${tr("idea.empty")}</p></div>`}</div>
-    </section>`}`;
+        : ideaResult(k, res)}</div>
+    </section>`}`}`;
 }
 let ideaTick = null;
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-idea]"); if (!b) return;
   const k = b.dataset.idea, body = { ...(k === "page" ? { url: ($("#ideaUrl")?.value || "").trim() } : {}), ...(ideasRes[k]?.cached ? { fresh: true } : {}) };
   if (k === "page" && !/^https?:\/\//.test(body.url)) { toast(`${ico("alert", "sm")} ${tr("idea.needurl")}`, 4000); return; }
-  ideasBusy[k] = true; ideaStarted[k] = Date.now(); renderHome(true);
+  ideasBusy[k] = true; ideaStarted[k] = Date.now(); ideaTab = k; window.history.replaceState(null, "", "#/ideas/" + k); renderHome(true);
   clearInterval(ideaTick); ideaTick = setInterval(() => { if (page === "ideas" && Object.values(ideasBusy).some(Boolean)) renderHome(true); else clearInterval(ideaTick); }, 1000);
   try { ideasRes[k] = { ...(await post("/api/research/" + k, body)), url: body.url }; toast(`${ico("check", "sm")} ${tr("idea.done", { t: tr(IDEA_TOOLS.find((t) => t[0] === k)[2]) })}`, 3500); }
   catch (err) { ideasRes[k] = { error: err.message.replace(/^\w*Error: /, "") }; }
@@ -707,7 +707,7 @@ const bsrNum = (n) => Number(n || 0).toLocaleString(lang === "ja" ? "ja-JP" : "e
 function bsrHtml() {
   if (bsrView === null && !bsrBusy) setTimeout(() => bsrLoad(false), 0);
   const v = bsrView, busy = bsrBusy || bsrView === null;
-  const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 210 })}<div><h2>${tr("bsr.title")}</h2>${why("bsr.advice")}</div>
+  const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 210 })}<div><h2>${tr("bsr.title")}${why("bsr.advice")}</h2></div>
     <button data-bsr="fresh" ${busy ? "disabled" : ""} data-kind="bring">${busy ? `<span class="spin sm"></span>${tr("bsr.reading")}` : `${ico("refresh", "sm")}${tr("bsr.refresh")}`}</button></div>`;
   let body;
   if (busy && !v?.posts) body = `<div class="loading-block" role="status"><span class="spin"></span><span>${tr("bsr.reading")}</span></div><div class="skel"><i></i><i></i><i></i></div>`;

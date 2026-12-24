@@ -127,6 +127,20 @@ def test_a_shot_wrong_twice_fails_at_once_with_the_file_named(tmp_path, monkeypa
     assert not (tmp_path / "00_t.mp4").exists()  # no black clip left in the cache for the next build
 
 
+def test_a_build_stopped_in_the_middle_of_a_shot_leaves_no_half_file(tmp_path, monkeypatch):
+    def killed(src, start, seconds, out, size, safe=False, **kw):
+        out.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 64)  # what ffmpeg has on disk before it is done
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(shot, "_make_shot", killed)
+    with pytest.raises(KeyboardInterrupt):
+        shot.render_shot(Path("C:/footage/DJI_0054.MP4"), 2.0, 1.5, tmp_path / "00_t.mp4", (180, 320))
+    assert not (tmp_path / "00_t.mp4").exists(), "the next build must not find it"
+    monkeypatch.setattr(shot, "_make_shot", lambda src, start, seconds, out, size, safe=False, **kw: _clip(out, "c=0x8090a0", seconds=seconds) and None)
+    out = shot.render_shot(Path("C:/footage/DJI_0054.MP4"), 2.0, 1.5, tmp_path / "00_t.mp4", (180, 320))
+    assert out == tmp_path / "00_t.mp4" and formats.verdict(out) is None and not list(tmp_path.glob("*.part*"))
+
+
 def test_a_night_shot_stays_dark_and_is_not_made_again(tmp_path, monkeypatch):
     calls = []
 

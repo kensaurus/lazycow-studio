@@ -5,8 +5,8 @@ publish what you approved. Three steps:
 
 1. **Have the studio on this computer.** Not yet? `npx lazycow install` (a download of about 1.3 GB, usually 10 to 30
    minutes), or the double-click setup in the [README](../README.md). It must be running: **Start Lazycow** on the desktop.
-2. **Connect your agent.** Claude Code: `claude mcp add lazycow -- npx -y lazycow mcp`. Claude Desktop, Cursor and VS Code
-   have [one-click links](#install-it-in-one-click).
+2. **Connect your agent.** Claude Code: `claude mcp add --scope user lazycow -- npx -y lazycow mcp`. Claude Desktop, Cursor
+   and VS Code have [one-click links](#install-it-in-one-click). [It does not work?](#it-does-not-work)
 3. **Say what you want.** No videos at hand? *"Open the sample cafe in Lazycow and tell me when the reel is ready."* With
    your own: *"Add my folder C:\\Videos\\Shop to Lazycow, start from the shop story and make one reel."*
 
@@ -35,18 +35,18 @@ Desktop the extension's **List every tool** switch). Either way a tool still ans
 The full list is [at the end](#every-tool).
 
 **Research is read-only.** The `research_*` tools return suggestions with their source URLs; their words are not
-approved copy and nothing is posted. They need a Firecrawl key in the studio (Settings › General & AI); answers are cached
+approved copy and nothing is posted. They need a Firecrawl key in the studio (Settings › AI); answers are cached
 24 h. Shapes and errors: `docs/research-api.md`.
 
 **Some work stays in the studio's page.** The agent has no tool for these; a person does them in the studio:
 
 | Work | Where |
 |:--|:--|
-| Approve or reject a reel | Make › Reels › To review |
-| Make a better version live (**Use the new version**) or keep the live one | Post › Versions |
+| Approve or reject a reel | Review › To review |
+| Make a better version live (**Use the new version**) or keep the live one | Review › Better versions |
 | Upload long videos to YouTube | Make › Long videos |
-| Connect YouTube accounts, share a Google app with every project | Settings › General & AI |
-| Write a theme in your own words (an agent adds the ready-made stories) | Make › Make reels › New theme |
+| Connect YouTube accounts, share a Google app with every project | Settings › General › YouTube |
+| Write a theme in your own words (an agent adds the ready-made stories) | Make › New video › New theme |
 
 **Look before a render.** `make_reels({ render: false })` plans without rendering. `reel_storyboard` then shows which line is
 read over which picture, `reel_storyboard({ shot: 3 })` offers other clips for a shot, `swap_shot` puts one in, and
@@ -60,7 +60,7 @@ over the per-reel, total or daily limit, or above its own `max_usd`; it never ch
 **Approving stays with a person.** There is no approve tool. `publish_reel` checks the reel's review
 status first and refuses anything that is not "approved". Approve reels in the studio's page.
 
-Switching a reel to a better cut approves it, and approving stays a person's press in the studio (Post › Versions › **Switch to the new version**), so no tool does it. `reel_versions`, `recut_reels` and `keep_live_version` declare an `outputSchema`: their `structuredContent` follows it, so a program can read the answer without parsing the text (MCP 2025-06-18 and later).
+Switching a reel to a better cut approves it, and approving stays a person's press in the studio (Review › Better versions › **Switch to the new version**), so no tool does it. `reel_versions`, `recut_reels` and `keep_live_version` declare an `outputSchema`: their `structuredContent` follows it, so a program can read the answer without parsing the text (MCP 2025-06-18 and later).
 
 ## Install it in one click
 
@@ -69,40 +69,44 @@ Switching a reel to a better cut approves it, and approving stays a person's pre
 | Claude Desktop | Download [lazycow.mcpb](https://github.com/kensaurus/lazycow-studio/releases/latest/download/lazycow.mcpb) from the latest release and open it. Claude Desktop installs it as an extension. Its settings are optional: **Studio port**, **Studio API token**, **Studio folder** and **List every tool**. Leave them empty when the double-click setup installed the studio; otherwise pick the studio folder, and the extension reads the port and token from its `.env`. |
 | Cursor | [Add lazycow to Cursor](https://cursor.com/install-mcp?name=lazycow&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImxhenljb3ciLCJtY3AiXX0%3D) |
 | VS Code | [Install lazycow in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522lazycow%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522lazycow%2522%252C%2522mcp%2522%255D%257D) |
-| Claude Code | `claude mcp add lazycow -- npx -y lazycow mcp` (below) |
+| Claude Code | `claude mcp add --scope user lazycow -- npx -y lazycow mcp` (below), or the plugin: `/plugin marketplace add kensaurus/lazycow-studio`, then `/plugin install lazycow@lazycow-studio` (not both) |
 
 The Cursor and VS Code links add `npx -y lazycow mcp`, so they need Node 20 or newer on your PATH, like the lines below.
 The same server is in the official MCP Registry as `io.github.kensaurus/lazycow`, for clients that install from it.
 
 ## Add it to Claude Code
 
-The quickest way: open the studio's **Settings › General & AI › Use with Claude or Cursor**. It shows the lines below
-with this computer's paths already filled in, each with a Copy button.
+The quickest way: open the studio's **Settings › Claude & API**. It has the line for each app with this computer's paths
+already filled in, a **Test** button, and the last calls that reached the studio.
 
 Run this once in a terminal. It needs Node 20 or newer and nothing else: the `lazycow` npm package carries the
 same MCP server and finds the studio on this computer by itself.
 
 ```bash
-claude mcp add lazycow -- npx -y lazycow mcp
+claude mcp add --scope user lazycow -- npx -y lazycow mcp
 ```
+
+`--scope user` makes it work in every folder. Without it, Claude Code has the tools only in the folder where you ran the
+line.
 
 Or point at the copy in your studio folder (no download; it always matches the studio's version):
 
 ```bash
-claude mcp add lazycow -- node C:\path\to\lazycow-studio\server\mcp.mjs
+claude mcp add --scope user lazycow -- node C:\path\to\lazycow-studio\server\mcp.mjs
 ```
 
-Add `--scope user` to have it in every project. If your studio runs on a different port (`STUDIO_PORT`),
-pass the same port to the MCP server:
+If your studio runs on a different port (`STUDIO_PORT`), pass the same port to the MCP server:
 
 ```bash
-claude mcp add lazycow -e STUDIO_PORT=4318 -- node C:\path\to\lazycow-studio\server\mcp.mjs
+claude mcp add --scope user lazycow-4318 -e STUDIO_PORT=4318 -- node C:\path\to\lazycow-studio\server\mcp.mjs
 ```
 
-The same works for a second studio pinned to one project (`STUDIO_PROJECT=<id> STUDIO_PORT=4318 npm run review`): add
-it under its own name, for example `lazycow-trip`, with `-e STUDIO_PORT=4318`. Its tools then act on that project only.
+The same works for a second studio pinned to one project (`STUDIO_PROJECT=<id> STUDIO_PORT=4318 npm run review`). Give it
+its own name, as above: with a name that is taken, Claude Code answers `MCP server lazycow already exists` and adds
+nothing. Its tools then act on that project only.
 
-Check it with `claude mcp list`, or `/mcp` inside Claude Code.
+Check it: ask *"Is the studio running?"*, press **Test** in Settings › Claude & API, or run `npx lazycow doctor --mcp`.
+`claude mcp list` is not enough: it says Connected as soon as the MCP server starts, also when no studio runs.
 
 ## Add it to Claude Desktop
 
@@ -132,9 +136,47 @@ setup recorded.
 ## If the studio asks for a token
 
 With `STUDIO_API_TOKEN` set in the studio's `.env` (useful on a shared computer), every caller must carry the token.
-The MCP server reads it from the studio's `.env` by itself, so the configs above need no change. A client that runs
-the MCP server from another folder can pass it in `"env": { "STUDIO_API_TOKEN": "..." }`. Without it, every tool
-answers that the studio asks for its API token.
+Whether you have to do something depends on how the MCP server starts:
+
+| It starts as | The token |
+|:--|:--|
+| `node …/lazycow-studio/server/mcp.mjs` | Read from that folder's `.env`. Nothing to do |
+| `npx lazycow mcp` or the Claude Desktop extension, studio set up by the double-click installer | Found through the folder the installer recorded. Nothing to do |
+| `npx lazycow mcp` or the extension, any other studio folder | Set `LAZYCOW_DIR` to the studio's folder (the extension: **Studio folder**), or `STUDIO_API_TOKEN` to the token |
+
+Put either in the client's `env`, or after `-e` in the Claude Code line.
+
+## It does not work
+
+Start here: `npx lazycow doctor --mcp`. It goes through the line from your app to the studio, one step at a time, says where
+each setting came from and what to do about the first thing that is wrong. It never prints the token, and it exits 1 when
+something is wrong (`--json` for scripts).
+
+```
+✓ Settings  port 4317 (the default), token set (from STUDIO_API_TOKEN in this environment)
+✓ MCP       lazycow mcp 0.53.0 starts
+✓ Studio    the studio answers at http://127.0.0.1:4317
+✗ Token     the one in use is not the studio's
+    → copy STUDIO_API_TOKEN from the .env in the studio's folder
+- Tools     not reached
+```
+
+It sees the settings of the terminal you run it in and of the studio's `.env`, not the `env` block in your app's config. The
+**Test** button in Settings › Claude & API starts the line shown on that page.
+
+| The agent says | What it means | Do this |
+|:--|:--|:--|
+| It has no Lazycow tools | Added for another folder, or the app has not been restarted | Add it again with `--scope user`, then restart the app |
+| `MCP server lazycow already exists` | The name is taken, often by another studio | Use another name (`lazycow-4318`), or `claude mcp remove lazycow` first |
+| Lazycow Studio is not running at … | Nothing answers on that port | Start the studio. If it prints another port, set `STUDIO_PORT` to that one |
+| Something else answers at … | Another program has that port | Set `STUDIO_PORT` to the port in the studio's own address |
+| STUDIO_PORT is "…", which is not a port | A typing mistake in the setting | Write the number only, such as `4317` |
+| … asks for its API token, and this MCP server has none | The studio has a token, the app does not | [Give it the token](#if-the-studio-asks-for-a-token) |
+| … refused the API token this MCP server sent | An old or mistyped token | Copy `STUDIO_API_TOKEN` from the studio's `.env` again |
+| This MCP server is … and the studio is … | The app still runs the version from before an update | Restart the app |
+
+Settings › Claude & API › **Last calls** lists what reached the studio, with **Errors only**. A call that never got there is not
+in it; that is one of the first five rows above.
 
 ## Add it to Cursor
 
@@ -247,7 +289,7 @@ Tests (`npm test`):
 | `closer_look_run` | Start the closer look on the next batch of clips (a background job) | starts a job on your computer |
 | `moments` | How many videos are read into moments (each video split into the stretches that show one thing) | read-only |
 | `index_moments` | Read the videos not read yet into moments (a background job); `force` reads all again | starts a job on your computer |
-| `render_engine` | Which engine draws reels: `remotion` (the built-in looks, default), `hyperframes` (your own HTML composition; installed in Settings › Render engine) or `both` (Remotion, plus a HyperFrames copy at 9:16 to compare); `engine` and `template` change it | only its own setting |
+| `render_engine` | Which engine draws reels: `remotion` (the built-in looks, default), `hyperframes` (your own HTML composition; installed in Settings › General › Render engine) or `both` (Remotion, plus a HyperFrames copy at 9:16 to compare); `engine` and `template` change it | only its own setting |
 | `natural_voice` | The read-aloud voices: with nothing, what can read now and which one new videos start with. `like` chooses that one per language. `install`: `aivis` (Japanese, 2.1 GB), `irodori` (Japanese, 1.8 GB), `phonon` (English, 75 MB) or `supertonic` (31 languages, 400 MB), once for all projects; `remove` frees the space | downloads or deletes its own files |
 | `website_snippets` | For the project's own website: `videos` (each YouTube reel as an embed with its schema.org VideoObject), `llms` (an llms.txt draft from approved facts), `speed` (Lighthouse on the home and booking pages; needs a free PageSpeed key) | no |
 | `website_searches` | The top Google web or video searches that showed the website, from its own Search Console | no |

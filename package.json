@@ -1,13 +1,13 @@
 {
   "name": "lazycow-studio",
   "private": true,
-  "version": "0.52.0",
+  "version": "0.53.0",
   "description": "Turn your own footage into short vertical videos (Reels, Shorts, TikTok) on your own computer: auto-picked clips, beat cuts, approved words, CC0 music, review and scheduling.",
   "author": "Kenji Sakuramoto (https://kensaur.us)",
   "contributors": [
     "kensaurus LLC (https://kensaur.us)"
   ],
-  "homepage": "https://kensaur.us/notes/lazycow-studio/en/",
+  "homepage": "https://kensaur.us/lazycow/",
   "funding": {
     "type": "individual",
     "url": "https://github.com/kensaurus/lazycow-studio/blob/main/docs/SUPPORTING.md"

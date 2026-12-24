@@ -1,6 +1,6 @@
 """
 FILE: py/studio/engines.py
-PURPOSE: Which engine draws a reel's words and picture, chosen in Settings › Render engine (BL-242):
+PURPOSE: Which engine draws a reel's words and picture, chosen in Settings › General › Render engine (BL-242):
            remotion     the built-in looks (src/Story.tsx): every look, type kit, layer and end card. The default.
            hyperframes  the person's own HTML composition (HyperFrames, https://github.com/heygen-com/hyperframes):
                         the studio writes the reel's shots and lines into it, HyperFrames renders it. A starter

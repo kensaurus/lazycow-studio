@@ -28,7 +28,7 @@ function creditLine(k) {
   const pv = k.replace(/_key$/, ""), c = aiCredits?.providers?.[pv];
   if (!c || !c.key) return "";
   const unit = c.unit === "credits" ? (n) => Number(n).toLocaleString() + " " + tr("key.credits") : (n) => usd(n);
-  const left = c.left != null ? `<b>${tr("key.left", { n: unit(c.left) })}</b>${c.limit ? ` <span class="meta">${tr("key.of", { n: unit(c.limit) })}</span>` : ""}` : "";
+  const left = c.left != null ? `<b>${tr("key.left", { n: unit(Math.max(0, c.left)) })}</b>${c.limit ? ` <span class="meta">${tr("key.of", { n: unit(c.limit) })}</span>` : ""}` : "";
   const f = c.left != null && c.limit ? Math.max(0, Math.min(1, c.left / c.limit)) : null;
   const sp = c.spent || {};
   return `<div class="kl-use">
@@ -128,25 +128,25 @@ function renderKeys() {
   const st = { ready, refused, spent, caps, keyCount: allKeys.length };
   const typing = document.activeElement?.matches?.("[data-kssearch]") ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.settings")])}</div>
-    ${cur === "keys" ? `<p class="intro">${tr("key.intro")}</p>` : ""}
-    <div class="kset">${keysNav(cur, st)}
+    ${AI_SECS.includes(cur) ? aiBar() : ""}${cur === "keys" ? `<p class="intro">${tr("key.intro")}</p>` : ""}
+    <div class="kset${KEYS_SECS.find((s) => s[0] === cur)[3] === "everyday" ? "" : " one"}">${KEYS_SECS.find((s) => s[0] === cur)[3] === "everyday" ? keysNav(cur, st) : ""}
       <div class="ks-body" role="region" aria-label="${esc(tr(KEYS_SECS.find((s) => s[0] === cur)[2]))}">${bodies[cur]() || `<div class="sheet"><div class="skel skel-line"></div><div class="skel skel-line"></div><div class="skel skel-line" style="width:60%"></div></div>`}</div></div>`;
   ksFilter();
   if (typing) { const s = document.querySelector("[data-kssearch]"); s?.focus(); try { s?.setSelectionRange(typing[0], typing[1]); } catch { /* type=search */ } }
 }
-/* ---------- layout pass (18 Nov): Settings › General & AI as a settings page — a side list of its sections, each with a
+/* ---------- layout pass (18 Nov): Settings › General as a settings page — a side list of its sections, each with a
    one-line status, and one section open at a time at its own address (#/keys/<section>). The owner: "stop making long
    page like settings key and ai". Old addresses land on their section: #/keys/motion and #/keys/theme open This studio
    and mark that switch, #/keys/caps opens Spending limits, #/keys/google YouTube, #/keys/llm Your own AI model. ---------- */
-/* BL-119 (24 Nov): the everyday settings first (Everyday: tools shown, language, time zone, footage, posting by itself,
-   starting with the computer, the AI key and its spending limit), the rest under one Advanced fold: never more than two
-   levels. #/keys opens Everyday; each section keeps its own address. */
+/* BL-119 (24 Nov), 24 Dec: General holds what the studio itself needs; the AI parts are the AI tab's bar (51-journey.js
+   aiBar), Claude & API is its own tab. #/keys opens Everyday; each section keeps its own address, and "Find a setting"
+   finds all of them. */
 let keysSec = "general", keysQ = "";
 // [id, icon, title, group]
-const KEYS_SECS = [["general", "home", "uix.everyday", "everyday"], ["keys", "shield", "ly_ks.t.keys", "everyday"], ["caps", "wave", "ly_ks.t.caps", "everyday"],
-  ["blocks", "layers", "ly_ks.t.blocks", "advanced"], ["llm", "type", "ly_ks.t.llm", "advanced"], ["fallback", "refresh", "ly_ks.t.fallback", "advanced"],
-  ["studio", "sun", "ly_ks.t.studio", "advanced"], ["brand", "user", "ly_ks.t.brand", "advanced"], ["chrome", "link", "ly_ks.t.chrome", "advanced"],
-  ["google", "play", "ly_ks.t.google", "advanced"], ["connect", "chat", "ly_ks.t.connect", "advanced"], ["about", "info", "uix.about", "advanced"]];
+const KEYS_SECS = [["general", "home", "uix.everyday", "everyday"], ["studio", "sun", "ly_ks.t.studio", "everyday"], ["brand", "user", "ly_ks.t.brand", "everyday"],
+  ["chrome", "link", "ly_ks.t.chrome", "everyday"], ["google", "play", "ly_ks.t.google", "everyday"], ["about", "info", "uix.about", "everyday"],
+  ["keys", "shield", "ly_ks.t.keys", "ai"], ["caps", "wave", "ly_ks.t.caps", "ai"], ["blocks", "layers", "ly_ks.t.blocks", "ai"], ["llm", "type", "ly_ks.t.llm", "ai"], ["fallback", "refresh", "ly_ks.t.fallback", "ai"],
+  ["connect", "chat", "ly_ks.t.connect", "agent"]];
 const KEYS_ALIAS = { motion: "studio", theme: "studio", colours: "studio", colors: "studio", spend: "caps", limits: "caps", youtube: "google", project: "brand", claude: "connect", mcp: "connect", ai: "keys", everyday: "general", usage: "about", level: "general", tz: "general", language: "general" };
 const keysSecOf = (x) => (KEYS_SECS.some((s) => s[0] === x) ? x : KEYS_ALIAS[x] || "general");
 function ksStatus(id, x) {
@@ -169,10 +169,10 @@ function ksStatus(id, x) {
   if (id === "about") return [about?.version ? `v${about.version}` : "", ""];
   return ["", ""];
 }
-/* Settings › Everyday: one row per everyday setting, each with its value and the one control or link that changes it.
+/* Settings › General › Everyday: one row per everyday setting, each with its value and the one control or link that changes it.
    Every control is the one the studio already has (the level switch, the language button, the time zone the setup
    wizard saves, the posting-by-itself box, the start-with-the-computer switch), so nothing is set in two ways. */
-/* Settings › Everyday › Render engine (BL-242): Remotion (the built-in looks), HyperFrames (the person's own HTML
+/* Settings › General › Everyday › Render engine (BL-242): Remotion (the built-in looks), HyperFrames (the person's own HTML
    composition, installed on demand) or both (Remotion, plus a HyperFrames copy at 9:16 to compare). */
 let engineView = null, engineBusy = false;
 async function loadEngine() {
@@ -261,21 +261,16 @@ function keysNav(cur, x) {
     return `<a href="#/keys/${id}" class="${id === cur ? "on" : ""}" ${id === cur ? 'aria-current="page"' : ""} data-kssec="${id}" data-ksgrp="${g}" data-kw="${esc(kw(id, title) + " " + s.toLowerCase())}">
       ${ico(icon, "sm")}<b>${esc(tr(title))}</b><span class="ks-st ${tone}">${tone === "warn" ? ico("alert", "sm") : ""}${esc(s)}</span></a>`;
   };
-  // Everyday first; the rest in one fold, open when one of its sections is open or a search is typed.
-  const adv = KEYS_SECS.filter((s) => s[3] === "advanced"), advOn = adv.some((s) => s[0] === cur) || !!keysQ.trim();
+  // The AI and Claude & API parts have tabs of their own; here they show only when a search finds them (ksFilter).
   return `<nav class="ks-nav" aria-label="${esc(tr("ly_ks.nav"))}">
     <label class="ks-search">${ico("search", "sm")}<input type="search" data-kssearch="1" placeholder="${esc(tr("ly_ks.search"))}" aria-label="${esc(tr("ly_ks.search"))}" value="${esc(keysQ)}" autocomplete="off" spellcheck="false"></label>
-    <span class="ks-g" data-ksg="everyday">${esc(tr("uix.g.everyday"))}</span>${KEYS_SECS.filter((s) => s[3] === "everyday").map(item).join("")}
-    <details class="ks-adv" data-ksadv="1" ${advOn ? "open" : ""}><summary class="ks-g" data-ksg="advanced">${esc(tr("uix.g.advanced"))} <span class="count">${adv.length}</span></summary>${adv.map(item).join("")}</details>
+    ${KEYS_SECS.map(item).join("")}
     <p class="meta ks-none" hidden>${esc(tr("ly_ks.none"))}</p></nav>`;
 }
 function ksFilter() {
   const q = keysQ.trim().toLowerCase(), nav = document.querySelector(".ks-nav"); if (!nav) return;
   let any = 0;
-  for (const a of nav.querySelectorAll("[data-kssec]")) { const hit = !q || q.split(/\s+/).every((w) => a.dataset.kw.includes(w)); a.hidden = !hit; if (hit) any++; }
-  for (const g of nav.querySelectorAll("[data-ksg]")) g.hidden = ![...nav.querySelectorAll(`[data-ksgrp="${g.dataset.ksg}"]`)].some((a) => !a.hidden);
-  const adv = nav.querySelector("[data-ksadv]");
-  if (adv) { adv.hidden = ![...adv.querySelectorAll("[data-kssec]")].some((a) => !a.hidden); if (q) adv.open = true; }  // a search opens the fold
+  for (const a of nav.querySelectorAll("[data-kssec]")) { const hit = !q ? a.dataset.ksgrp === "everyday" : q.split(/\s+/).every((w) => a.dataset.kw.includes(w)); a.hidden = !hit; if (hit) any++; }
   nav.querySelector(".ks-none").hidden = !!any;
 }
 document.addEventListener("input", (e) => { const s = e.target.closest?.("[data-kssearch]"); if (!s) return; keysQ = s.value; ksFilter(); });
@@ -407,21 +402,7 @@ document.addEventListener("submit", async (e) => {
   catch (err) { brandMsg = { ok: false, text: err.message }; }
   renderHome(true);
 });
-/* Use with Claude or Cursor: the MCP server and the HTTP API, with this computer's real paths filled in. */
-function connectCard() {
-  const c = CONNECT;
-  if (!c) return "";
-  const env = { ...(c.port !== 4317 ? { STUDIO_PORT: String(c.port) } : {}) };
-  const json = JSON.stringify({ mcpServers: { lazycow: { command: c.node, args: [c.mcp], ...(Object.keys(env).length ? { env } : {}) } } }, null, 2);
-  const cli = `claude mcp add lazycow${c.port !== 4317 ? ` -e STUDIO_PORT=${c.port}` : ""} -- "${c.node}" "${c.mcp}"`;
-  const block = (id, text) => `<div class="codecopy"><pre id="${id}">${esc(text)}</pre><button type="button" data-copy="${id}" data-kind="send">${ico("check", "sm")}${tr("cc.copy")}</button></div>`;
-  return `<section class="sheet" data-anchor="connect"><h2>${ico("link", "sm")} ${tr("cc.h")}${why("cc.lead")}</h2>
-    <p><b>${tr("cc.claude")}</b></p>${block("ccCli", cli)}
-    <p><b>${tr("cc.desktop")}</b> <span class="meta">${tr("cc.desktopwhere")}</span></p>${block("ccJson", json)}
-    <p class="meta">${tr("cc.after")}</p>
-    ${c.token ? `<p class="meta">${ico("shield", "sm")} ${tr("cc.token")}</p>` : ""}
-    <p class="meta">${tr("cc.api")} <a href="${escUrl(c.api)}" target="_blank" rel="noopener">openapi.yaml ↗</a> · ${tr("cc.docs", { d: esc(c.docs) })}</p></section>`;
-}
+/* Every Copy button: data-copy names the element whose text it takes. */
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-copy]");
   if (!b) return;
@@ -615,20 +596,24 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
   const bookedN = (n) => (known ? tr("am.booked", { n }) : bookingsWait());
   const day = (iso) => new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { month: "short", day: "numeric" });
   const howName = (h) => (h === "helper" && !viaChrome ? "am.helper" : AM_HOW[h].name), howWhat = (h) => (h === "helper" && !viaChrome ? "am.helper.d" : AM_HOW[h].what);
+  /* Stories go out through the Facebook Page's sign-in: counted there (24 Dec 2026: 24 booked in the boxes, 34 in the middle). */
+  const stories = (n) => (n === "facebook" ? ["instagram-story", "photo-story"].reduce((a, k) => a + ahead(k).length, 0) : 0);
   const netInfo = (n) => {
     const x = st[n], c = connections[n], next = ahead(n);
     const acct = x.who || c?.account || chanOf(n)?.account || "";
     const status = x.group === "ready" ? (unseenNet(n) ? ["warn", tr("t43_acc.unseen")] : ["ok", tr("am.ready")]) : ["warn", tr(x.how === "helper" ? (!viaChrome ? "acc.st.signin" : !chromeOn ? "acc.st.chrome" : x.unknown ? "acc.st.check" : "acc.st.chromesign") : x.how === "studio" ? "acc.st.connect" : "am.step")];
     if (c?.error && !c.connected) status[0] = "bad";
+    // What the check just found is said here too: "Ready" beside a check that names a problem was two answers to one question.
+    const found = ncFound(n); if (x.group === "ready" && !x.expiring && found) status.splice(0, 2, found, tr(found === "bad" ? "nc.fix" : "nc.look"));
     if (x.expiring) status[1] = tr("acc.st.expires", { d: day(c.until) });
-    return { n, x, c, next, acct, status, name: NET_NAME[n] || n };
+    return { n, x, c, next, acct, status, name: NET_NAME[n] || n, stories: stories(n) };
   };
   const groups = ["studio", "helper", "hand"].map((h) => ({ h, list: nets.filter((n) => st[n].how === h).map(netInfo) })).filter((g) => g.list.length);
   const fresh = (id) => !accMap.seen.has(id);
   const netNode = (o) => (i) => mapNode({ kcls: AM_HOW[o.x.how].cls, logo: netLogo(chOf(o.n)), name: o.name, status: o.status, i, fresh: fresh(o.n), on: accMap.node === o.n, attr: `data-accnode="${esc(o.n)}"`, controls: "amDetail",
     cls: o.x.group === "ready" ? "" : "wire-dash", title: o.name,
     nums: o.next.length ? `${ico("cal", "sm")} ${esc(whenText(o.next[0].at).replace(/ JST$/, ""))}` : `<span class="meta">${esc(known ? "–" : bookingsWait())}</span>`,
-    after: o.x.expiring ? "" : o.c?.until ? tr("am.ends", { d: day(o.c.until) }) : o.next.length > 1 ? tr("am.booked", { n: o.next.length }) : "",
+    after: o.x.expiring ? "" : o.c?.until ? tr("am.ends", { d: day(o.c.until) }) : o.stories ? tr("jn_a.stories", { n: o.next.length, s: o.stories }) : o.next.length > 1 ? tr("am.booked", { n: o.next.length }) : "",
     label: `${o.name}. ${tr(howName(o.x.how))}. ${o.status[1]}. ${o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) + ", " + tr("am.booked", { n: o.next.length }) : known ? tr("am.nonext") : bookingsWait()}${o.c?.until ? ". " + tr("am.ends", { d: day(o.c.until) }) : ""}` });
   const howStatus = (g) => {
     const todo = g.list.filter((o) => o.x.group !== "ready").length;
@@ -636,7 +621,7 @@ function accMapHtml(nets, st, { viaChrome, chromeOn, ws }) {
     return todo ? ["warn", tr("am.todo", { n: todo })] : ["ok", tr("am.ready")];
   };
   const howNode = (g) => (i) => mapNode({ kcls: AM_HOW[g.h].cls, icon: AM_HOW[g.h].icon, name: tr(howName(g.h)), status: howStatus(g), i, fresh: fresh("how:" + g.h), on: accMap.node === "how:" + g.h, attr: `data-accnode="how:${g.h}"`, controls: "amDetail",
-    nums: esc(tr("am.nets", { n: g.list.length })) + " · " + esc(bookedN(g.list.reduce((a, o) => a + o.next.length, 0))), label: `${tr(howName(g.h))}: ${g.list.map((o) => o.name).join(", ")}. ${howStatus(g)[1]}` });
+    nums: esc(tr("am.nets", { n: g.list.length })) + " · " + esc(bookedN(g.list.reduce((a, o) => a + o.next.length + o.stories, 0))), label: `${tr(howName(g.h))}: ${g.list.map((o) => o.name).join(", ")}. ${howStatus(g)[1]}` });
   const all = groups.flatMap((g) => g.list), soonest = all.flatMap((o) => o.next)[0] && all.flatMap((o) => o.next).sort((a, b) => new Date(a.at) - new Date(b.at))[0];
   const hub = `<div class="sm-hub ${fresh("_hub") ? "in" : ""}" role="group" aria-label="${esc(ws?.name || WORKSPACE || tr("sm.project"))}">
       <span class="sm-hubico" aria-hidden="true">${ico("send")}</span>
@@ -864,6 +849,8 @@ function runNetCheck() {
   api("/api/connections/check" + (ncNets.length ? "?nets=" + encodeURIComponent(ncNets.join(",")) : "")).then((v) => { ncView = v; }, (err) => { ncView = { error: err.message }; })
     .finally(() => { ncBusy = false; if (page === "accounts" && atHome()) renderHome(true); });
 }
+/** The worst thing the connection check found on one network: "bad", "warn" or "". */
+const ncFound = (n) => { const l = (ncView?.networks || []).filter((x) => x.network === n || x.network === chOf(n)).flatMap((x) => x.checks || []); return l.some((c) => c.ok === false) ? "bad" : l.some((c) => c.ok === null) ? "warn" : ""; };
 /* Track C (24 Nov): the same finding on several networks is one line naming them all ("Your Chrome is not linked" was
    written out seven times, and the page ran 2.4 screens). */
 function tcNcGroups(need) {
@@ -1007,6 +994,7 @@ function drawAccounts() {
   const pillOf = (n, x) => {
     if (x.group === "ready" && unseenNet(n)) return mp("eye", tr("t43_acc.unseen"), "s-topost");  // connected is not the same as seen (TikTok, 33 posts at 0 views)
     if (x.expiring) return mp("clock", tr("acc.st.expires", { d: new Date(connections[n].until).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { month: "short", day: "numeric" }) }), "s-topost");
+    const found = x.group === "ready" && ncFound(n); if (found) return mp("alert", tr(found === "bad" ? "nc.fix" : "nc.look"), "s-topost");
     return x.group === "ready" ? mp(x.how === "studio" ? "send" : x.how === "helper" ? (viaChrome ? "link" : "globe") : "download", tr({ studio: "acc.st.studio", helper: viaChrome ? "acc.st.mychrome" : "acc.st.helper", hand: "acc.st.hand" }[x.how]), HOW_TONE[x.how])
       : mp("alert", tr(x.how === "helper" ? (!viaChrome ? "acc.st.signin" : !chromeOn ? "acc.st.chrome" : x.unknown ? "acc.st.check" : "acc.st.chromesign") : "acc.st.connect"), "s-topost"); };
   // Bluesky posts booked after its two-week sign-in ends: an app password (folded under "Other way") keeps them going.
@@ -1075,7 +1063,8 @@ function drawAccounts() {
   /* Not used: every network that is off, the common ones first (BL-116; `nets` is in that order). One that is on is in
      its own row above, so the three numbers at the top are the three lists below (20 Dec 2026: "3 not used" over a list of 1). */
   const offWhy = (n) => OFF_WHY[chOf(n)] || OFF_WHY[n] || chanOf(n)?.who || "";
-  const offRow = (n) => `<li>${netLogo(n === "youtube" ? "youtube" : n, 22)}<span title="${esc(offWhy(n))}"><b>${esc(NET_NAME[n] || n)}</b> <span class="meta">${esc(offWhy(n))}</span></span>
+  const igStory = (n) => (n === "instagram" ? `<span class="meta">${esc(tr(connections["instagram-story"]?.connected ? "jn_a.igon" : "jn_a.ighow"))}</span>` : "");
+  const offRow = (n) => `<li>${netLogo(n === "youtube" ? "youtube" : n, 22)}<span title="${esc(offWhy(n))}"><b>${esc(NET_NAME[n] || n)}</b> <span class="meta">${esc(offWhy(n))}</span>${igStory(n)}</span>
       <label class="switch"><input type="checkbox" data-neton="${esc(chOf(n))}" ${st[n].group === "off" ? "" : "checked"}><span>${tr("acc.use")}</span></label></li>`;
   const kit = profilesKit?.networks || {};
   const KIT_LABEL = { name: tr("acc.k.name"), bio: tr("acc.k.bio"), link: tr("acc.k.link") };

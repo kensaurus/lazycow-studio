@@ -21,7 +21,7 @@ Every outside service the studio talks to, why it uses it, and what is worth add
 
 ## Alerts
 
-**Settings › General & AI › Everyday › Alerts** sends one message when a post failed or was missed, a sign-in ends, a reel
+**Settings › General › Everyday › Alerts** sends one message when a post failed or was missed, a sign-in ends, a reel
 waits for review, and once a week what to film. The person's side is in the [user guide](user-guide.md#hear-about-problems-away-from-the-computer).
 
 **ntfy.** The studio posts to the server of your topic (`https://ntfy.sh`, or your own): a title, a text, a priority and
@@ -39,7 +39,7 @@ drop an `id` you have seen.
   "test": false,
   "at": "2026-12-22T15:43:29.561Z",
   "language": "en",
-  "studio": { "name": "Lazycow Studio", "version": "0.52.0" },
+  "studio": { "name": "Lazycow Studio", "version": "0.53.0" },
   "project": { "id": "main", "name": "Main" },
   "title": "morning-fog did not go out on Bluesky",
   "body": "It was booked for Tue 22 Dec, 22:43. Book it again, or post it by hand.",

@@ -1,5 +1,5 @@
 /* ---------- Alerts away from the computer (server/notify.mjs, 22 Dec 2026) ----------
-   Settings › General & AI › Everyday: one row under Backups. Off until someone gives an address: an ntfy topic (a push on
+   Settings › General › Everyday: one row under Backups. Off until someone gives an address: an ntfy topic (a push on
    the phone) or a webhook. The row holds the switch and "Send a test"; "Set up" opens the address and the five switches,
    which stay closed the rest of the time. The address is a secret: it goes to the studio once and only its host comes back. */
 Object.assign(I18N.en, {

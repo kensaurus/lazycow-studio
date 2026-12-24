@@ -113,3 +113,10 @@ test("Windows PowerShell 5.1 finds the Japanese for a line, a line with values i
   assert.deepEqual(ask("ja"), ["   フォルダを決めます", "node.zip をダウンロードできませんでした。", "      直し方: Windowsを更新してから、もう一度お試しください。", "node v24.1.0"]);
   assert.equal(ask("en")[0], "   Choosing folders");
 });
+
+test("pictures inside packages stay pictures: git never changes their line ends", () => {
+  const icon = readFileSync(new URL("../packages/plugin/.claude-plugin/icon.png", import.meta.url));
+  assert.deepEqual([...icon.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "a whole PNG header (0D 0A is the part a text rule breaks)");
+  const attrs = read(".gitattributes").split(/\r?\n/);
+  assert.ok(attrs.indexOf("packages/**/*.png binary") > attrs.indexOf("packages/** text eol=lf"), "the later line wins");
+});

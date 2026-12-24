@@ -1013,7 +1013,7 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     for k, aspect in enumerate(sizes):
         stage(2 + k, f"rendering words and picture at {aspect.replace('x', ':')}")
         raw = out / f"raw_{aspect}.mp4"
-        if not render_story(aspect, props_path, raw):  # Remotion, HyperFrames or both (Settings › Render engine)
+        if not render_story(aspect, props_path, raw):  # Remotion, HyperFrames or both (Settings › General › Render engine)
             raise RuntimeError(f"rendering failed for {slug} {aspect}; see {raw.with_suffix('.log')}")
         _loud(raw, out / f"{slug}_{aspect}_clean.mp4", None)
     stage(5, "mixing music and sound effects")

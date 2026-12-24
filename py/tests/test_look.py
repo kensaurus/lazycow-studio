@@ -122,7 +122,7 @@ _LOOK = ("colorlevels=rimin=0.025:gimin=0.031:bimin=0.043:rimax=0.941:gimax=0.92
 _TAIL = "vignette=angle=PI/8:mode=forward,noise=alls=4:allf=t+u,fps=30,format=yuv420p"
 _AAC = ["-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "160k"]
 _ENC = ["-c:v", "libx264", "-preset", "medium", "-crf", "15"]
-SRC, OUT = str(Path("C:/footage/VID_1.mp4")), str(Path("C:/out/00_t.mp4"))
+SRC, OUT = str(Path("C:/footage/VID_1.mp4")), str(Path("C:/out/00_t.part.mp4"))  # written beside, renamed when whole (render_shot)
 WIDE = shot.Measure(3840, 2160, (0.02, 0.03, 0.05), (0.95, 0.93, 0.9), 0.45, 0.4, 0.5, [])
 TALL = shot.Measure(1080, 1920, (0.02, 0.03, 0.05), (0.95, 0.93, 0.9), 0.45, 0.5, 0.4, [])
 GOLDEN = {

@@ -1495,7 +1495,7 @@ def reach(days: int = REACH_DAYS, now: datetime | None = None, since: dict | Non
 
 
 def _channel_index() -> dict | None:
-    """From the last channel read (Learn › YouTube channel, no new request): every listed video's title, how far back
+    """From the last channel read (Learn › YouTube numbers, no new request): every listed video's title, how far back
     the list reaches, and when it was read. None when there is no read, or a channel in it could not be read."""
     from studio.config import DATA
 

@@ -27,7 +27,7 @@
   - Older words on bookings: `/api/posts/stale` (each booking made before its reel got new words, and why it is not swapped yet: ready, review, rendering, soon, elsewhere), POST `/api/posts/autoreplace` (`{on}`). While on (the default), a 5-minute timer swaps one ready booking at a time at the same slot (`publish --replace`, or the Chrome helper for X and TikTok); YouTube at most 5 a day. State in `<home>/auto-replace.json`.
   - Scores and predictions (`py/studio/predict.py`): `/api/perf/scores` (0-100 per reel from the AI review's hook and look, a fresh headline and a fitting length), `/api/perf/predictions` (every booking's frozen 80 % range against its actual result, coverage, rank correlation), POST `/api/perf/score-all` (one job, `score-all`, that runs the AI review on every rendered reel without one).
   - Dropped files: POST `/api/footage/upload?name=` (a streamed file dragged onto the page; photo and video types, 8 GB, saved under `<data>/imports/collected/<date>_dropped/` by `dropbox.mjs`'s `saveUpload`, catalogued 20 s after the last one).
-  - Workflow (`py/studio/workflow.py`, `docs/ai-api.md`): `/api/workflow` (every AI block as it runs, its cost per reel and other services; the templates in `shared/workflows` with a preview diff), POST `/api/workflow/apply` (`{template, confirm: true}`; backs up `workflow.json` first), POST `/api/workflow/undo`, `/api/ai/spend` (this month's AI spend by capability and provider from the ledger). The page: Settings › Workflow; the same blocks in Settings › General & AI › AI blocks; the month's total in the status bar.
+  - Workflow (`py/studio/workflow.py`, `docs/ai-api.md`): `/api/workflow` (every AI helper as it runs, its cost per reel and other services; the templates in `shared/workflows` with a preview diff), POST `/api/workflow/apply` (`{template, confirm: true}`; backs up `workflow.json` first), POST `/api/workflow/undo`, `/api/ai/spend` (this month's AI spend by capability and provider from the ledger). The page: Settings › AI; the same blocks in Settings › AI › AI helpers; the month's total in the status bar.
   - AI balances: `/api/ai/credits` (per provider: studio spend and what the provider reports left; cached 10 min, `?fresh=1`).
   - Make reels: POST `/api/autopilot` makes one theme per helper call and queues each render as soon as its reel exists; the batch is a job (`make-…`) on the board.
   - Files: `/proxy?id=` (540p edit preview), `/file?p=` (studio, audio and media folders only, Range for seeking), POST approve / consent / reject / re-roll through `python -m studio`.
@@ -42,6 +42,8 @@
   - A variable that changes is never handed over as a value (the copy would go stale): it lives in the one file that uses it, or is read through a getter (`state` in `posts`).
   - Still in `review.mjs`: the page and its files, health, restart, cancel, `/api/ui`, config, jobs, events, overview, and approve / consent / reject / re-roll, which is asked last because it matches every other POST. Restart and `/api/ui` write variables the server's timers and views read.
 - `sample.mjs`: the sample cafe behind **Try it with a sample cafe** (POST `/api/workspaces/sample`): ten photos of `examples/sample-cafe` become ten moving clips in a project of their own with every network off.
+- `agent-check.mjs`, `agent-log.mjs`, `routes/agent.mjs`: Settings › Claude & API (`ui/js/50-connect.js`, `docs/mcp.md` › It does not work). The first starts an MCP server and says which step fails (also `npx lazycow doctor --mcp`); the second keeps the last 200 calls of AI apps and scripts in memory, without what was sent.
+- `api-errors.mjs`: a wrong call's answer in a sentence: a missing value with an example, and 405 with the right method, read from `docs/openapi.yaml`.
 - `counts.mjs`: what counts as still to go and as waiting for review. The page has the same rules in `ui/js/00-counts.js`; `test/counts.test.mjs` fails when one changes alone.
 - `py.mjs`: one short Python process per question (`python -m studio…`, the request on stdin, `RESULT {…}` back), with a time limit; the same question asked twice while it runs shares one run.
 - `mcp.mjs` (`npm run mcp`): an MCP server over stdio so AI agents (Claude Code, Claude Desktop, Cursor) can drive the studio. A thin client of the HTTP API above (POSTs carry the studio Origin); `publish_reel` refuses any reel whose review status is not "approved", and there is no approve tool. Setup: `docs/mcp.md`.
@@ -59,7 +61,7 @@
 - `problems.mjs`: What went wrong, kept until it is fixed.
 - `shared-reads.mjs`: Share one answer between identical reads that arrive together (review.mjs: GET /api/overview, /api/posts).
 - `swap.mjs`: The rules of the automatic swap (a booking made before its reel got new words is swapped for the newest render at the same time slot), kept apart from the server so they can be tested: why a booking is not swapped yet, which one goes next, and what a finished swap does to the day's state.
-- `tiles.mjs`: Map tiles for Make › Footage › "Where it was filmed", fetched through the studio and kept on disk, so the tile server sees one polite client and a tile is downloaded once a week at most.
+- `tiles.mjs`: Map tiles for Footage › "Where it was filmed", fetched through the studio and kept on disk, so the tile server sees one polite client and a tile is downloaded once a week at most.
 - `ui.mjs`: The page the studio serves, put together from its parts. server/editor.html is the shell: the head, the header markup and one line `<!--ui:css/…-->` or `<!--ui:js/…-->` where each part goes.
 - `uiprefs.mjs`: The page's per-project choices kept by the server: how much of the studio shows (simple or full, <data>/ui.json) and the private usage counts (<data>/usage.json: how often each page or key action was used, and when last).
 
@@ -67,7 +69,7 @@ Rules that block a render: a repeated source, photos over 30% or over 2 s, cuts 
 
 ## dropbox.mjs
 
-The drop box for Make › Footage › Add footage › Phones and other people: a second small server on port 4319 (`STUDIO_DROP_PORT`) that runs only while
+The drop box for Footage › Add footage › Phones and other people: a second small server on port 4319 (`STUDIO_DROP_PORT`) that runs only while
 the owner has it open. One page and one upload route under `/d/<secret>`, private-network addresses only, photo and
 video types only, 8 GB a file, 5 GB of disk always left free, names that cannot leave `<data>/imports/collected/`.
 Tests: `test/dropbox.test.mjs`.

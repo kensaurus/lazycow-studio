@@ -75,8 +75,8 @@ The studio renders three sizes from every reel: **9:16 at 1080×1920, 4:5 at 108
 
 ## Location and time
 
-- **Keep location (GPS) on.** A project can have a home place (Settings › General & AI › This project). Only footage placed there is picked for reels, and the render refuses footage that is not (`off_site` in `reels.py`). The studio places a file by its own GPS, then by the GPS of other files in its folder, then in its event folder, then by the folder's name (`library.place_from`). A file with no GPS in a folder with no GPS counts as "unknown" and is not auto-picked.
-- **No GPS?** When you add the folder (Make › Footage › Choose a folder), choose **Shot here** (the "trusted" mode). That vouches that everything in it was shot at the home place (`sources.add(path, "trusted")`). A project with no home place uses every clip.
+- **Keep location (GPS) on.** A project can have a home place (Settings › General › This project). Only footage placed there is picked for reels, and the render refuses footage that is not (`off_site` in `reels.py`). The studio places a file by its own GPS, then by the GPS of other files in its folder, then in its event folder, then by the folder's name (`library.place_from`). A file with no GPS in a folder with no GPS counts as "unknown" and is not auto-picked.
+- **No GPS?** When you add the folder (Footage › Add footage › Choose a folder), choose **Shot here** (the "trusted" mode). That vouches that everything in it was shot at the home place (`sources.add(path, "trusted")`). A project with no home place uses every clip.
 - **Set the camera's clock right.** The capture month sets the season tags, and the date ties a file to its trip (`media.captured_from_name`, `library.event_of`).
 
 ## People and consent

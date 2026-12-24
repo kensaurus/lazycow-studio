@@ -7,7 +7,7 @@ Object.assign(I18N.en, {
   "t43_lapse.sub": "median views, last 30 days: {n} time-lapses made outside the studio vs {s} studio Shorts",
   "t43_lapse.do": "Keep posting them, and test one as a reel's opening shot.",
   "t43_lapse.why": "Not chance: over the same 30 days they got {x}× the studio's median views (Mann-Whitney p {p}). They run about {a} s against the studio's {b} s. This says what did better, not why: what they show, their length and their titles all differ. Nothing here says one-take reels or site walks would do the same.",
-  t43_none: "Nothing is clearly better yet.", "t43_none.short": "No winner yet",
+  t43_none: "Nothing is clearly better yet.", "t43_none.short": "Still learning",
   t43_hints: "{n} early hints, not findings", t43_hintsnote: "These lean one way but could still be luck. The studio does not act on them: it waits until a choice is at least {p} % likely to beat the others.",
   "t43_learn.none": "measures what works (no look or layout is clearly better yet, so they are still picked at random)",
   "t43_use.none": "{m} posts measured; no look or layout is clearly better yet, so they are still picked at random",

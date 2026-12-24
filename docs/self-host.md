@@ -29,7 +29,7 @@ open that address again) and drops it from the address. Programs send `Authoriza
 Docker's health check). With the token it also shows the version, the build and the machine's processor, memory and
 free disk.
 
-A new studio has no themes, so **Make reels** makes nothing until you add one (Make › Themes), or start from the
+A new studio has no themes, so **Make reels** makes nothing until you add one (Make › New video › New theme), or start from the
 example cafe's brand, themes and words: `docker compose exec studio sh -c 'cp -n /app/examples/cafe-kumo/*.json /data/'`.
 
 If you changed the left number of the `ports:` line, add that address to `STUDIO_ALLOWED_HOSTS` (for example
@@ -54,7 +54,7 @@ To keep `/data` in a folder instead of a volume, write `- /srv/lazycow:/data` in
 studio's user first: `sudo chown -R 10001:10001 /srv/lazycow`. The footage folder only needs to be readable by
 user 10001.
 
-Settings › General & AI saves into `/data/.env`. `STUDIO_*` lines in Compose's `environment:` win over it.
+Settings › AI saves into `/data/.env`. `STUDIO_*` lines in Compose's `environment:` win over it.
 
 ## Reach it from another computer
 
@@ -154,7 +154,7 @@ claude mcp add lazycow -- ssh you@your-server docker exec -i lazycow-studio-1 no
   ([helper.md](helper.md)) drives your own Chrome through the Playwright extension, or opens a Chrome or Edge window
   on screen; a container has neither. Book those from the studio on your own computer, or post them by hand from the
   approved files. YouTube, Facebook Page and Bluesky post from the server as usual.
-- **Make › Footage › Collect from others** (the Wi-Fi drop box) shows the container's own address, which phones cannot reach.
+- **Footage › Add footage › Drop box** (the Wi-Fi drop box) shows the container's own address, which phones cannot reach.
 - **Folders** are the container's: footage is under `/footage`. Mount more folders read-only below it to add them.
 - **No GPU.** Search, tagging and renders run on the processor.
 - **Restart and switching projects** end the server process; the container stops and `restart: unless-stopped`
@@ -177,7 +177,7 @@ Free music for the first reels (CC0, from Openverse, a few minutes):
 docker compose pull && docker compose up -d
 ```
 
-To stay on one version, write `LAZYCOW_VERSION=0.52.0` (any released version) in the `.env` beside `compose.yaml`, and read
+To stay on one version, write `LAZYCOW_VERSION=0.53.0` (any released version) in the `.env` beside `compose.yaml`, and read
 [CHANGELOG.md](../CHANGELOG.md) before moving the pin. Back up `/data` first (below): a newer studio adds columns to the
 catalog in `/data` when it opens it, so going back to an older image means restoring the backup made before the update. To build from
 a clone: `git pull && docker compose build && docker compose up -d`.
@@ -218,7 +218,7 @@ backup: back that up where it lives. The search model in `/data/cache` downloads
 
 ## Map tiles
 
-Make › Footage › **Where it was filmed** draws OpenStreetMap squares, fetched by the studio (`GET /api/tiles/{z}/{x}/{y}.png`)
+Footage › **Where it was filmed** draws OpenStreetMap squares, fetched by the studio (`GET /api/tiles/{z}/{x}/{y}.png`)
 and kept in `/data/tiles` (`STUDIO_DATA/tiles` on a desktop), so a browser never talks to the tile server itself. The
 studio follows the [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/): it names itself
 (`User-Agent: LazycowStudio/<version> (+https://github.com/kensaurus/lazycow-studio)`), keeps every square for the
