@@ -142,9 +142,19 @@ def _post_status_guard(con: sqlite3.Connection) -> None:
                     "BEGIN SELECT RAISE(ABORT, 'posts.status: not a known state'); END")
 
 
+def _photo_file_times(con: sqlite3.Connection) -> None:
+    """2: a photo with no EXIF time from a Google Photos import got its file time, which is UTC, written like an EXIF time
+    ("+00:00"). It says Z now, so media.taken can tell the two apart."""
+    from datetime import datetime, timezone
+
+    for row_id, at, mtime in con.execute("SELECT id, captured_at, mtime FROM assets WHERE kind = 'photo' AND captured_at LIKE '%+00:00'").fetchall():
+        if mtime and at == datetime.fromtimestamp(mtime, timezone.utc).isoformat(timespec="seconds"):
+            con.execute("UPDATE assets SET captured_at = ? WHERE id = ?", (at.removesuffix("+00:00") + "Z", row_id))
+
+
 # Changes a new column cannot express, in order: (number, what to run). PRAGMA user_version holds the last one a catalog
 # has had. Add to the end with the next number; never edit or renumber one that has shipped.
-MIGRATIONS = [(1, _post_status_guard)]
+MIGRATIONS = [(1, _post_status_guard), (2, _photo_file_times)]
 
 
 def _migrate(con: sqlite3.Connection) -> None:

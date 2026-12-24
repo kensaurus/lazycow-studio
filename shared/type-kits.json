@@ -1,5 +1,5 @@
 {
-  "_": "A reel's type pairing, colours, how its words arrive, and its colour grade. Read by src/typekit.ts (render), py/studio/typekits.py (each new reel draws one of each, seeded, avoiding what the last reels used), server/editor.html (the reel editor's pickers) and the tests. The first entry of each list is the house style: a reel without these fields renders exactly as before. Fonts live in public/fonts with their OFL licences. enScale makes an English face fill the width Cormorant does (measured with canvas measureText on one sentence). weight: how often a new reel draws it.",
+  "_": "A reel's type pairing, colours, how its words arrive, its end card, and its colour grade. Read by src/typekit.ts (render), py/studio/typekits.py (each new reel draws one of each, seeded, avoiding what the last reels used), server/editor.html (the reel editor's pickers) and the tests. The first entry of each list is the house style: a reel without these fields renders exactly as before. Fonts live in public/fonts with their OFL licences. enScale makes an English face fill the width Cormorant does (measured with canvas measureText on one sentence). weight: how often a new reel draws it.",
   "kits": [
     { "id": "house", "en": "Mincho classic", "ja": "明朝クラシック", "weight": 3,
       "jaFamily": "Shippori Mincho", "jaFaces": [["ShipporiMincho-Bold.ttf", "700"], ["ShipporiMincho-Medium.ttf", "500"]], "hookWeight": 700, "lineWeight": 500,
@@ -46,6 +46,12 @@
     { "id": "pop", "en": "Letters pop", "ja": "ポンと出る", "weight": 1.5 },
     { "id": "blur", "en": "Out of focus into focus", "ja": "ぼかしから", "weight": 1.5 },
     { "id": "wipe", "en": "Wiped on", "ja": "ワイプ", "weight": 1.5 }
+  ],
+  "endings": [
+    { "id": "card", "en": "Name in the middle", "ja": "まんなかに名前", "weight": 1.5 },
+    { "id": "sign", "en": "Small signature", "ja": "小さなサイン", "weight": 1.5 },
+    { "id": "big", "en": "Large, at the left", "ja": "左に大きく", "weight": 1 },
+    { "id": "strip", "en": "One line", "ja": "一行だけ", "weight": 1 }
   ],
   "grades": [
     { "id": "house", "en": "House film look", "ja": "いつもの色", "weight": 3, "filter": "" },

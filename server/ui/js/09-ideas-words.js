@@ -398,8 +398,7 @@ function renderReview() {
   // Simple mode with one reel waiting: a list of one repeats it, and on a phone pushed the video under the fold.
   const alone = one || (uiLevel === "simple" && list.length === 1);
   $("#home").innerHTML = `${head}${uiLevel === "simple" ? "" : `<p class="intro keep">${tr("rv.intro")}</p>`}
-    ${faces || consentAll() ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${ico("users", "sm")} ${tr("rv.consentall")}</label>
-      ${why("rv.consentall.why")}` : ""}
+    ${faces || consentAll() ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${ico("users", "sm")} ${tr("rv.consentall")}${why("rv.consentall.why")}</label>` : ""}
     <div class="rv-md${alone ? " alone" : ""}">${alone ? "" : queue}${row(list[at])}</div>`;
   paintRevFocus();
   rvqInView();

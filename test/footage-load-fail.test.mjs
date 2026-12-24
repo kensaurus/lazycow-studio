@@ -60,7 +60,7 @@ test("Sources with sources failed shows the error state and no drop zone or star
     lsGet: (_k, d) => d, matchMedia: () => ({ matches: false }),
     FOOT_TABS: { health: "health", library: "lib", map: "map", sources: "add" },
     footTabNow: () => "add", footNone: () => false, footAttention: () => false, fmap: { v: null }, fmSum: () => "",
-    loadSources: () => {}, loadCollect: () => {}, ago: () => "", tdLibNew: () => "", runwayOf: () => null, moreReels: () => 0,
+    loadSources: () => {}, loadCollect: () => {}, ago: () => "", tdLibNew: () => "", hapTab: () => "", seenTab: () => "", runwayOf: () => null, moreReels: () => 0,
   };
   const src = `${take("footKnown")}\n${take("srcKnown")}\n${take("footHard")}\n${take("srcHard")}\n${take("loadFailHtml")}\n${take("addCard")}\n${take("addDropHtml")}\n${take("addUsed")}\n${take("addMapOpen")}\n${take("addHub")}\n${take("footStrip")}\n${take("footGrid")}\nreturn { addHub, footStrip, footGrid };`;
   const m = use(src, env);

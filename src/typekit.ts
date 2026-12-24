@@ -16,13 +16,17 @@ export type Kit = {
 };
 export type Palette = { id: string; text: string; accent: string; rule: string; bar: string; enColor: string };
 export type Motion = "type" | "rise" | "pop" | "blur" | "wipe";
+export type Ending = "card" | "sign" | "big" | "strip";
 
 const KITS = table.kits as Kit[];
 const PALETTES = table.palettes as Palette[];
 const MOTIONS = table.motions.map((m) => m.id) as Motion[];
+const ENDINGS = table.endings.map((m) => m.id) as Ending[];
 
 export const kitOf = (id?: string | null): Kit => KITS.find((k) => k.id === id) || KITS[0];
 export const paletteOf = (id?: string | null): Palette => PALETTES.find((p) => p.id === id) || PALETTES[0];
+/** How the brand's name closes a reel. */
+export const endingOf = (id?: string | null): Ending => (ENDINGS.includes(id as Ending) ? (id as Ending) : ENDINGS[0]);
 export const motionOf = (id?: string | null): Motion => (MOTIONS.includes(id as Motion) ? (id as Motion) : MOTIONS[0]);
 
 /** The English line's font props for a kit (family, italic, weight, case, tracking). */

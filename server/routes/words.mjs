@@ -12,7 +12,7 @@ import { SLUG_RX } from "../trust.mjs";
 
 /** @param {Record<string, any>} use */
 export function wordsRoutes(use) {
-  const { ROOT, words, ask, askWorker, send, body } = use;
+  const { ROOT, words, replayPy, ask, askWorker, send, body } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     if (req.method === "GET" && url.pathname === "/api/words") {
       try { return send(res, 200, await words("report")); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
@@ -43,6 +43,11 @@ export function wordsRoutes(use) {
       if (!texts.length || texts.length > 50) return send(res, 400, { error: "texts: a list of 1 to 50 strings (or text: one string)", code: "bad_input" });
       try { return send(res, 200, await words("check", { texts: texts.map((t) => t.slice(0, 2000)) })); }
       catch (e) { return send(res, e.status || 500, { error: e.message, code: "bad_input" }); }
+    }
+    /* After a change to the words-and-picture rule: which judged lines it answers differently now (py/studio/replay.py).
+       Read-only: only a person at the terminal accepts the new answers or judges a line. */
+    if (req.method === "GET" && url.pathname === "/api/words/replay") {
+      try { return send(res, 200, await replayPy()); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "replay" }); }
     }
     if (url.pathname === "/api/words/tells" && (req.method === "GET" || req.method === "POST")) {
       if (req.method === "GET") {

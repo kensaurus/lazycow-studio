@@ -166,7 +166,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 79 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 84 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -236,7 +236,12 @@ Tests (`npm test`):
 | `word_bank` | How deep the word bank is: approved headlines and lines, suggestions waiting, word sets in use, and per topic the approved lines and how often each was used (thin or worn topics first) | no |
 | `suggest_lines` | New on-screen lines from the approved copy only (the project's AI line-writer, inside the AI limits), checked and saved as suggested; a person approves them on the Words page. Without a topic it aims at the thin topics | yes (suggested lines only) |
 | `check_words` | Signs that texts read as machine-written (brochure phrases, inflated words, set-ups, chat leftovers; English and Japanese), each with why and what to write instead, under the project's level | no |
+| `replay_lines` | After a change to the words-and-picture rule: the judged lines it answers differently now (bad words that pass again, good words refused), and how many it never agreed with | no |
 | `youtube_metadata` | The title, description, tags (fitted to YouTube's 500-character limit), language and localizations a reel would be uploaded with | no |
+| `find_happenings` | What was filmed, day by day, the days with the most never-shown pictures first; `where` lists every file of one day | no |
+| `make_happening` | A draft about one real event from the files you choose, in order, with your own title and lines; photos move and stay at most 1.5 s | yes (a draft; `render: false` plans only) |
+| `seen_again` | Per channel, the share of its videos it had already shown in the days before, sent and booked; the scenes shown most and those never shown | no |
+| `keep_camera_films` | Cameras that delete their films after some days: the places the studio copies new ones from at every look, and how many it kept; `from` adds a folder on this computer, `remove` stops one (what was copied stays). A folder on another computer is added by a person | only its own list; copies files into your data folder |
 | `footage_map` | Every clip placed by what it shows and grouped into themes, how often each was used, the seasons covered, and up to five suggestions of what to film next | no |
 | `closer_look` | Whether the closer look is on (the project's own vision model reads signs and says what happens in each clip; never a paid service), how many clips it has looked at; `on` and `perRun` change it | only its own setting |
 | `closer_look_run` | Start the closer look on the next batch of clips (a background job) | starts a job on your computer |

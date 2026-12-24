@@ -284,13 +284,9 @@
   :root[data-theme="dark"] .wn.l-red .wn-lab b,
   :root[data-theme="dark"] .probstrip.wn.l-red .wn-lab b { background: #1c0805; color: var(--bad); }
   :root[data-theme="dark"] .tick span { color: var(--text); }
-  :root[data-theme="dark"] .w9win,
-  :root[data-theme="dark"] .w9task,
   :root[data-theme="dark"] .w9about,
   :root[data-theme="dark"] #wz,
-  :root[data-theme="dark"] .popwin,
-  :root[data-theme="dark"] .w9wait,
-  :root[data-theme="dark"] .boardsheet.w9task { --bg: #faf8f1; --panel: #fdfcf7; --panel2: #f3f1e8; --panel3: #e9e6da; --paper: #faf8f1; --line: #d6d2c3; --rule: #cfc7b3; --edge: #85897c; --ink: #15180f; --text: #15180f; --mute: #4f5649; --muted: #4f5649; --moss: #4d6b52; --moss2: #3b5440; --accent: #4d6b52; --warn: #8a5300; --bad: #b3261e; --blue: #2b5b9c; --verm: #c4442a; --t-bg: #1d1e19; --t-bg2: #2e2f28; --t-line: #46483c; --t-fg: #fcfcfa; --t-dim: #c6c5bc; color: var(--text); color-scheme: light; }
+  :root[data-theme="dark"] .popwin { --bg: #faf8f1; --panel: #fdfcf7; --panel2: #f3f1e8; --panel3: #e9e6da; --paper: #faf8f1; --line: #d6d2c3; --rule: #cfc7b3; --edge: #85897c; --ink: #15180f; --text: #15180f; --mute: #4f5649; --muted: #4f5649; --moss: #4d6b52; --moss2: #3b5440; --accent: #4d6b52; --warn: #8a5300; --bad: #b3261e; --blue: #2b5b9c; --verm: #c4442a; --t-bg: #1d1e19; --t-bg2: #2e2f28; --t-line: #46483c; --t-fg: #fcfcfa; --t-dim: #c6c5bc; color: var(--text); color-scheme: light; }
   :root[data-theme="dark"] .panel > .fh-head:first-child h3 { color: var(--t-fg); }
   :root[data-theme="dark"] .rf-net:not(.k-zero, .k-unread, .k-react) .rf-rib { stroke: color-mix(in srgb, var(--nc) 60%, var(--ink)); }  /* X and Threads are near-black */
   @media (prefers-color-scheme: dark) {
@@ -390,12 +386,8 @@
   :root:not([data-theme="light"]) .wn.l-red .wn-lab b,
   :root:not([data-theme="light"]) .probstrip.wn.l-red .wn-lab b { background: #1c0805; color: var(--bad); }
   :root:not([data-theme="light"]) .tick span { color: var(--text); }
-  :root:not([data-theme="light"]) .w9win,
-  :root:not([data-theme="light"]) .w9task,
   :root:not([data-theme="light"]) .w9about,
   :root:not([data-theme="light"]) #wz,
-  :root:not([data-theme="light"]) .popwin,
-  :root:not([data-theme="light"]) .w9wait,
-  :root:not([data-theme="light"]) .boardsheet.w9task { --bg: #faf8f1; --panel: #fdfcf7; --panel2: #f3f1e8; --panel3: #e9e6da; --paper: #faf8f1; --line: #d6d2c3; --rule: #cfc7b3; --edge: #85897c; --ink: #15180f; --text: #15180f; --mute: #4f5649; --muted: #4f5649; --moss: #4d6b52; --moss2: #3b5440; --accent: #4d6b52; --warn: #8a5300; --bad: #b3261e; --blue: #2b5b9c; --verm: #c4442a; --t-bg: #1d1e19; --t-bg2: #2e2f28; --t-line: #46483c; --t-fg: #fcfcfa; --t-dim: #c6c5bc; color: var(--text); color-scheme: light; }
+  :root:not([data-theme="light"]) .popwin { --bg: #faf8f1; --panel: #fdfcf7; --panel2: #f3f1e8; --panel3: #e9e6da; --paper: #faf8f1; --line: #d6d2c3; --rule: #cfc7b3; --edge: #85897c; --ink: #15180f; --text: #15180f; --mute: #4f5649; --muted: #4f5649; --moss: #4d6b52; --moss2: #3b5440; --accent: #4d6b52; --warn: #8a5300; --bad: #b3261e; --blue: #2b5b9c; --verm: #c4442a; --t-bg: #1d1e19; --t-bg2: #2e2f28; --t-line: #46483c; --t-fg: #fcfcfa; --t-dim: #c6c5bc; color: var(--text); color-scheme: light; }
   :root:not([data-theme="light"]) .panel > .fh-head:first-child h3 { color: var(--t-fg); }
   }

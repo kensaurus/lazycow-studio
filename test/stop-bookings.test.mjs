@@ -88,6 +88,6 @@ test("the Accounts map says it is counting, not 0 booked, until the posting log 
   const map = body("accMapHtml");
   assert.match(map, /const known = postsLogIn \|\| postsLog\.length > 0/);
   assert.doesNotMatch(map, /tr\("am\.booked", \{ n: bookedAhead\(\)\.length \}\)/, "the totals go through bookedN");
-  assert.match(body("loadPosting"), /api\("\/api\/posts"\)\.then\(\(v\) => \{ postsLogIn = true/);
+  assert.match(body("loadPosting"), /api\(first \? "\/api\/posts\?last=1" : "\/api\/posts"\)\.then\(\(v\) => \{ postsLogIn = true/);
   assert.match(block("ja"), /"am\.counting":/);
 });

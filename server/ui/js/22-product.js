@@ -221,7 +221,7 @@ function pvStageHtml(pl) {
   const layer = (from, dur, inner, cls = "") => `<div class="pv-sc${cls}" data-from="${from}" data-dur="${dur}">${inner}</div>`;
   return `<div class="pv-stage full ${esc(pl.preset.orientation)}" style="aspect-ratio:${W} / ${H};--ar:${(W / H).toFixed(4)};--pv-bg:${pvHex(b.background)};--pv-ink:${pvHex(b.text)};--pv-acc:${pvHex(b.accent)};--pv-pri:${pvHex(b.primary)};--pv-on:${pvHex(b.onAccent)}">
     ${pl.scenes.map((sc) => layer(sc.from, sc.dur, `${pic(sc.src)}${sc.caption || sc.surface ? `<div class="pv-cap">${sc.surface ? `<small>${esc(sc.surface)}</small>` : ""}${sc.caption ? `<b>${esc(sc.caption)}</b>` : ""}</div>` : ""}`)).join("")}
-    ${layer(pl.end.from, pl.end.dur, `${pic(pl.scenes[pl.scenes.length - 1]?.src)}<i class="pv-fade" aria-hidden="true"></i><b>${esc(pl.app.name)}</b><span class="pv-cta">${esc(pl.app.cta)}</span>`, " end")}
+    ${layer(pl.end.from, pl.end.dur, `${pic(pl.scenes[pl.scenes.length - 1]?.src)}<i class="pv-fade" aria-hidden="true"></i><b>${esc(pl.app.name)}</b>${pl.app.cta ? `<span class="pv-cta">${esc(pl.app.cta)}</span>` : ""}`, " end")}
   </div>`;
 }
 function pvPaintPreview() {

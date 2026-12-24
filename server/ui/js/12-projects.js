@@ -24,10 +24,10 @@ function projCard(x) {
   const link = (hash, label) => `<a class="linkish" href="${escUrl(base + hash)}">${label}</a>`;
   const bar = (pct) => `<span class="sbar"><i style="width:${Math.max(2, pct || 0)}%"></i></span>`;
   const head = `<div class="pjhead"><span class="wsdot big"></span><b class="pjname">${esc(x.name)}</b>
-    ${x.here ? `<span class="chip ok">${tr("pj.here")}</span>` : x.open === false ? `<span class="chip">${tr("pj.closed")}</span>` : `<span class="chip">${tr("pj.elsewhere")}</span>`}
+    ${x.here ? `<span class="chip ok">${tr("pj.here")}</span>` : x.open === false ? `<span class="chip">${tr("pj.closed")}</span>${why("pj.closedwhy")}` : `<span class="chip">${tr("pj.elsewhere")}</span>`}
     <span class="grow"></span>${x.open === false ? `<button data-wsopen="1" data-kind="open">${ico("folder", "sm")}${tr("pj.openit")}</button>` : x.here ? "" : `<a class="btn" href="${escUrl(x.url)}" data-kind="open">${tr("pj.go")} ↗</a>`}</div>`;
   const has = wsView?.list?.find((w) => w.id === x.id), holds = has ? `<p class="pjholds">${esc(wmHolds(has))}</p>` : "";
-  if (x.open === false) return `<article class="pjcard" style="--ws:${esc(x.color || "#888")}">${head}${holds}${why("pj.closedwhy")}</article>`;
+  if (x.open === false) return `<article class="pjcard" style="--ws:${esc(x.color || "#888")}">${head}${holds}</article>`;
   const q = x.queue || {}, v = x.vlogs, r = x.reels, ps = x.posts, pr = x.problems || {};
   const doneBy = q.left ? new Date(Date.now() + q.left * 1000).toLocaleTimeString(ja ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
   const rows = [
@@ -50,12 +50,12 @@ function projCard(x) {
     <dl>${rows.map(([i, k, val]) => `<div class="pjrow"><dt>${i}${k}</dt><dd>${val}</dd></div>`).join("")}</dl></article>`;
 }
 function renderProjects() {
-  const head = `<div class="pagehead"><nav class="bc"><b>${esc(tr("nav.projects"))}</b></nav><span class="grow"></span>
+  const head = `<div class="pagehead"><nav class="bc"><b>${esc(tr("nav.projects"))}</b></nav>${why("pj.intro")}<span class="grow"></span>
     ${projView?.at ? `<span class="meta">${ico("refresh", "sm")} ${tr("pj.updated", { t: new Date(projView.at).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) })}</span>` : ""}</div>`;
   clearTimeout(projTimer);
   projTimer = setTimeout(() => { if (page === "projects" && document.visibilityState === "visible") loadProjects(); }, 15000);
   if (!projView) { loadProjects(); $("#home").innerHTML = head + loadingHtml(tr("nav.projects")); return; }
-  $("#home").innerHTML = `${head}${why("pj.intro")}
+  $("#home").innerHTML = `${head}
     ${projView.error ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(projView.error)}</p>` : ""}
     <div class="pjgrid">${(projView.list || []).map(projCard).join("")}</div>`;
 }

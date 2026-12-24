@@ -141,6 +141,33 @@ def test_energetic_cuts_land_on_the_beat():
     assert out[0]["sec"] == 1.5, "a photo holds three beats"
 
 
+def test_music_with_a_quiet_opening_never_asks_a_clip_for_more_than_it_has():
+    """24 Dec 2026, a user's Part 1 stopped at "came out short (5.6 s of 11.2 s)": the beat finder leaves out a soft
+    opening, so the first beat was at 11.2 s and "one beat" was longer than the whole first clip."""
+    quiet_opening = [11.2 + 0.5 * i for i in range(60)]
+    a_break = [0.5 * i for i in range(1, 6)] + [11.2 + 0.5 * i for i in range(60)]
+    clips = [{"kind": "video", "sec": 2.4, "duration": 5.6} for _ in range(8)]
+    for beats in (quiet_opening, a_break):
+        out = vlog._on_beats([*clips, {"kind": "photo", "sec": 1.6}], beats)
+        assert all(0.9 <= s["sec"] <= 3.0 for s in out), [s["sec"] for s in out]
+        end = sum(s["sec"] for s in out[:-1])
+        assert min(abs(end - b) for b in vlog._beat_grid(beats)) < 0.01, "and the cuts are still on the beat"
+    slow = vlog._on_beats([{"kind": "video", "sec": 2.4, "duration": 1.3}, *clips], [2.0 * i for i in range(20)])
+    assert slow[0]["sec"] <= 1.3, "a beat longer than the clip: the cut comes early"
+    assert round((slow[0]["sec"] + slow[1]["sec"]) / 2.0, 6).is_integer(), "and the next cut is on the beat again"
+    short = [{"kind": "video", "sec": 2.4, "duration": 1.3} for _ in range(6)]
+    photo = vlog._on_beats([*short, {"kind": "photo", "sec": 1.6}], [2.0 * i for i in range(20)])[-1]
+    assert photo["sec"] < 8.0, f"three beats and what is left of one, not every clip's lost time: {photo['sec']}"
+
+
+def test_no_shot_is_longer_than_its_clip():
+    """The cold open gives every clip 1.9 s, and a clip of 1.2 s may be in it."""
+    seq = [{"kind": "video", "sec": vlog.COLD_SEC, "duration": 1.2}, {"kind": "video", "sec": vlog.COLD_SEC, "duration": 9.0},
+           {"kind": "photo", "sec": 3.2, "duration": None}, {"kind": "video", "sec": 3.0}]
+    assert [s["sec"] for s in vlog._within_clips(seq)] == [1.2, vlog.COLD_SEC, 3.2, 3.0]
+    assert seq[0]["sec"] == vlog.COLD_SEC, "the plan itself is left as it is"
+
+
 def test_the_first_chapter_label_and_caption_wait_for_the_title():
     out = vlog.overlays([], [], [(10.0, {"caption": "A balloon over the plains."})], total=300.0, title_at=10.0)
     note = next(o for o in out if o["kind"] == "note")

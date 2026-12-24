@@ -14,6 +14,7 @@ Thank you for helping. Small, focused changes are easiest to review.
 - **Everything stays local.** Nothing leaves the computer unless the person connected that service. Keys are never logged, printed or committed.
 - **Paid AI is optional and capped.** Price a call before making it; refuse it over the limits (`docs/ai-api.md`).
 - **The studio never writes a claim.** On-screen words come from approved lines (`py/studio/wording.py`), and the fact guard checks them.
+- **A new words-and-picture rule must not break a line that was right.** Before you change `picture_fits` in `wording.py`, run `python -m studio replay` in `py`; run it again after (docs/architecture.md, "Changing the words-and-picture rule").
 - **No owner's data in the code.** Use placeholders (`example.com`, `@example_owner`, made-up brands like Cafe Kumo) in tests and docs.
 
 ## Set up

@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sharedRead, forgetSharedReads, onJobEvent, SHARED_MS } from "../server/shared-reads.mjs";
+import { sharedRead, lastRead, forgetSharedReads, onJobEvent, SHARED_MS, LAST_MS } from "../server/shared-reads.mjs";
 
 test("the same read asked while one is under way shares its answer, and is reused for a short while only", async () => {
   forgetSharedReads();
@@ -33,14 +33,34 @@ test("a write forgets the shared answers, and a failed read is not kept", async 
   assert.equal((await sharedRead("bad", fn)).n, 3, "the next read tries again");
 });
 
+test("a tab's first look gets the last answer at once; the read behind it asks again, and a write leaves nothing to hand out", async () => {
+  forgetSharedReads();
+  let calls = 0, clock = 1000;
+  const now = () => clock, fn = async () => ({ n: ++calls });
+  await sharedRead("posts", fn, now);
+  clock += SHARED_MS + 1;
+  assert.equal((await lastRead("posts", fn, now)).n, 1, "the kept one, past the short window");
+  assert.equal((await sharedRead("posts", fn, now)).n, 2, "the page's second read is the real list");
+  clock += LAST_MS;
+  assert.equal((await lastRead("posts", fn, now)).n, 3, "never older than LAST_MS");
+  forgetSharedReads();
+  assert.equal((await lastRead("posts", fn, now)).n, 4, "nothing old after a write");
+  clock += SHARED_MS + 1;
+  let go; const slow = sharedRead("posts", () => new Promise((ok) => { go = () => ok({ n: 5 }); }), now);
+  assert.equal((await lastRead("posts", fn, now)).n, 4, "a new tab does not wait for the read that is on its way");
+  forgetSharedReads(); go(); await slow;
+  assert.equal((await lastRead("posts", fn, now)).n, 5, "an answer from before a write is not kept");
+});
+
 test("the server shares its reads and warms the reel list as it starts (review.mjs)", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
-  assert.match(src, /structuredClone\(await sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\)/, "a copy: jobs are laid on it");
-  assert.match(readFileSync(new URL("../server/routes/posts.mjs", import.meta.url), "utf8"), /await sharedRead\("posts", \(\) => ask\(\{ cmd: "posts" \}\)\)/);
-  assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD"\) forgetSharedReads\(\);/, "a write forgets them");
+  assert.match(src, /structuredClone\(await read\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\)/, "a copy: jobs are laid on it");
+  assert.match(readFileSync(new URL("../server/routes/posts.mjs", import.meta.url), "utf8"), /\? lastRead : sharedRead\)\("posts", \(\) => ask\(\{ cmd: "posts" \}\)\)/);
+  assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD" && !READS_BY_POST\.has\(url\.pathname\)\) \{\s*forgetSharedReads\(\);/, "a write forgets them");
   assert.match(src, /if \(!changesNothing\(req\)\) forgetSharedReads\(\);/, "so does any other helper command");
-  assert.match(src, /const changesNothing = \(req\) => \(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\) \|\| \(req\.cmd === "storyboard" && req\.action !== "swap"\);/, "a swap changes a reel; reading its storyboard does not");
+  assert.match(src, /const changesNothing = \(req\) => \(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\) \|\| \(req\.cmd === "storyboard" && req\.action !== "swap"\) \|\| req\.cmd === "perf_read"\s*\|\| \(req\.cmd === "live" && \(\(req\.action === "settings" && !req\.set\) \|\| req\.action === "waiting"\)\);/, "a swap changes a reel; reading its storyboard, or the scores, does not");
+  assert.match(src, /const READS_BY_POST = new Set\(\["\/api\/ui\/usage", "\/api\/library"\]\);/, "counting a page visit and searching the footage forget nothing");
   assert.match(src, /server\.once\("listening"[^]*?sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\.catch/, "warmed at start");
 });
 
@@ -64,6 +84,7 @@ test("asking which accounts are connected keeps the shared reel list; a command 
   const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
   const set = /const SHARED_CMDS = new Set\(\[([^\]]+)\]\)/.exec(src)[1];
   assert.match(set, /"connections"/);
+  for (const reads of ["library", "ids", "asset", "review"]) assert.match(set, new RegExp(`"${reads}"`), reads);  // asked by nearly every page (24 Dec 2026)
   for (const writes of ["package", "veto", "cover", "alternate", "audio_fetch", "autopilot"]) assert.ok(!set.includes(`"${writes}"`), writes);
   assert.match(src, /SHARED_CMDS\.has\(req\.cmd\) && !req\.action/, "the same command with an action is a write");
 });

@@ -52,6 +52,12 @@ test("a headline in Latin letters is set in rows, large, inside the safe zone, a
   assert.match(readFileSync(new URL("../src/Story.tsx", import.meta.url), "utf8"), /whiteSpace: "pre"/, "a space keeps its width");
 });
 
+test("a long Japanese line breaks between phrases, never inside a word (24 Dec: コンクリー/ト)", () => {
+  const line = readFileSync(new URL("../src/Story.tsx", import.meta.url), "utf8").split('<SpokenText text={beat.ja}')[0].slice(-700);
+  assert.match(line, /lang="ja"/);
+  assert.match(line, /wordBreak: "auto-phrase"/);
+});
+
 test("styles really move the words", () => {
   const spots = new Set(STYLES.map((s) => { const L = storyLayout(1080, 1920, ["不便だからこそ、", "景色がいい。"], s); return `${L.hook.x},${L.hook.y},${L.line.y}`; }));
   assert.equal(spots.size, STYLES.length);

@@ -61,6 +61,63 @@ def test_a_tap_changes_the_picture_and_the_voice_has_room():
         film_story.board({**SCAN, "scenes": SCAN["scenes"] * 8}, {s["id"]: {**s, "src": "x", "device": "phone", "w": 900, "h": 1950} for s in KIT["screens"]}, d, film.paints({}, [pictures.PLAIN]), p, 30, KIT["app"], {"cta": "Get Demo", "say": "Demo.", "news": []}, {SCAN["scenes"][1]["say"]: 12.0}, 60)
 
 
+# ---------- the richer scenes, and Google Play ----------
+LIFT = {"x": 0.1, "y": 0.4, "w": 0.8, "h": 0.2}
+STORE = {"id": "store", "kind": "tour", "title": "Google Play", "scenes": [
+    {"as": "pile", "pics": ["home", "form", "done"], "words": "Did you get this one?"},
+    {"pic": "home", "lift": LIFT, "words": "Everything at once"},
+    {"pic": "form", "do": "tap", "at": BOX, "to": "done", "words": "Saved"},
+    {"as": "roll", "others": ["One", "Two", "Three"], "words": "All of it"}], "end": {"say": "Demo.", "words": "Papers, in one place"}}
+
+
+def _board(story, preset):
+    p, d = product.PRESETS[preset], film.direct(KIT, [pictures.PLAIN], 0, [], None)
+    pics = {s["id"]: {**s, "src": s["after"]["file"], "device": "phone", "w": 900, "h": 1950} for s in KIT["screens"]}
+    return film_story.board(story, pics, d, film.paints({}, [pictures.PLAIN]), p, 30, KIT["app"], {"cta": "", "say": "Demo.", "news": []}, {}, 80), d
+
+
+def test_the_richer_scenes_are_kept_and_drawn():
+    assert film_story.check(KIT, [STORE]) == ([STORE], [])
+    f, d = _board(STORE, "play-promo")
+    pile, first, second, roll, end = f["shots"]
+    assert [pile["stage"], len(pile["pics"]), roll["stage"], roll["roll"], end["stage"]] == ["pile", 3, "roll", ["One", "Two", "Three"], "end"]
+    assert first["lift"]["rect"] == LIFT and 0 < first["lift"]["at"] < first["dur"] - 30
+    assert any(x["name"] == "pop" for x in film.sounds({**f, "fps": 30}, d))
+    lifted = [x["at"] for x in film.sounds({**f, "fps": 30}, d) if x["name"] == "pop"]
+    first["pics"][0]["clip"] = 90  # the same screen as a recording: nothing comes off it, so nothing pops
+    assert len([x for x in film.sounds({**f, "fps": 30}, d) if x["name"] == "pop"]) == len(lifted) - 1
+    del first["pics"][0]["clip"]
+    # In a wide film the phone crosses over, and knows where it came from and on what colour.
+    assert (first["side"], second["side"], second["was"]["side"]) == (1, -1, 1) and second["was"]["paint"] == first["paint"]
+    assert second["prev"]["end"] == first["dur"] - 1  # a recording that leaves stands still where it stopped
+    assert not any(k in s for s in _board(STORE, "social-9x16")[0]["shots"] for k in ("side", "was"))
+
+
+@pytest.mark.parametrize(("scene", "words"), [
+    ({"as": "storm", "words": "x"}, "storm needs pics"),
+    ({"as": "pile", "pics": ["home"], "words": "x"}, "2 to 8 pictures"),
+    ({"as": "wall", "pics": ["home", "gone"], "words": "x"}, "not gone"),
+    ({"as": "roll", "words": "x"}, "roll needs others"),
+    ({"as": "roll", "others": ["a", "b"], "words": "x"}, "3 to 8 short lines"),
+    ({"as": "pile", "pics": ["home", "form"]}, "needs words"),
+])
+def test_a_richer_scene_says_what_it_needs(scene, words):
+    assert any(words in w for w in film_story.check(KIT, [{"id": "a", "scenes": [scene]}])[1])
+
+
+@pytest.mark.parametrize(("words", "bad"), [("Download it", True), ("It is free", True), ("The best notes", True), ("Your money and your papers", False), ("Tap any idea", False)])
+def test_what_google_play_does_not_allow_is_found(words, bad):
+    assert bool(product.PLAY_WORDS.search(words)) is bad
+
+
+@pytest.mark.parametrize(("ask", "words"), [({"words": ""}, "words"), ({"words": "Hi", "pieces": [{"pic": "home"}]}, "2 to 4"), ({"words": "Free now", "pieces": [{"pic": "home"}, {"pic": "form"}]}, "Google Play"),
+                                           ({"words": "Hi", "pieces": [{"pic": "home", "at": {"x": 0.9, "y": 0, "w": 0.5, "h": 1}}, {"pic": "form"}]}, "outside")])
+def test_a_banner_says_what_is_wrong_before_it_draws(monkeypatch, ask, words):
+    monkeypatch.setattr(product, "load_kit", lambda name: KIT)
+    with pytest.raises(product.KitError, match=words):
+        product.banner({"name": "demo", **ask})
+
+
 # ---------- how a line is read ----------
 @pytest.mark.parametrize(("line", "said"), [
     ("See who's here, live.", "See who's here, lyve."),

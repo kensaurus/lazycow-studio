@@ -7,6 +7,7 @@
  * USAGE: an entry in ROUTES, server/review.mjs (after the host, origin and token rules: never call it before them)
  */
 import { SLUG_RX } from "../trust.mjs";
+import { sharedRead } from "../shared-reads.mjs";
 
 /** @param {Record<string, any>} use */
 export function resultsRoutes(use) {
@@ -19,7 +20,8 @@ export function resultsRoutes(use) {
       // Scores and predictions need the whole reel list: the warm studio service has it cached (0.4 s); a fresh
       // Python process rebuilt it cold every time (17 s, and past the time limit while a long render ran).
       if (perfGet === "scores" || perfGet === "predictions") {
-        try { return send(res, 200, await ask({ cmd: "perf_read", action: perfGet })); }
+        // 1.8 s of work for the same answer on every visit to Review: kept until something is written, or ten minutes.
+        try { return send(res, 200, await sharedRead(`perf ${perfGet}`, () => ask({ cmd: "perf_read", action: perfGet }), Date.now, 10 * 60_000)); }
         catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
       }
       // One reel's readings: the warm service too (Learn › Latest posts asks for six); a cold process if it is busy.

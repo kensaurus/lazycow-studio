@@ -35,7 +35,7 @@ from studio.formats import seek_input
 from studio.db import connect
 
 THUMBS = DATA / "library"
-from studio.media import STILL as PHOTO, VIDEO  # noqa: E402  (one list of formats)
+from studio.media import STILL as PHOTO, VIDEO, taken  # noqa: E402  (one list of formats)
 
 # label: (CLIP prompt, Japanese label, group). The ranch's words: its buildings, deck, tents, pizza oven, dogs.
 RANCH_VOCAB = {
@@ -788,7 +788,7 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
             event_gps.get(event_dir(p), (0, 0)),
             Path(event_dir(p)).name,
             home=home,
-            captured=r["captured_at"],
+            captured=taken(r["captured_at"], r["kind"]),
             event_date=r["event_date"],
         )
         if home is not None and str(p).lower().startswith(held):
@@ -803,7 +803,7 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
             "duration": r["duration"],
             "width": r["width"], "height": r["height"], "fps": r["fps"],
             "device": r["device"],
-            "captured": r["captured_at"] or r["event_date"],
+            "captured": taken(r["captured_at"], r["kind"]) or r["event_date"],
             "event": r["event"],
             "season": r["season"], "tod": r["tod"],
             "orientation": r["orientation"],

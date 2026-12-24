@@ -1,6 +1,6 @@
 """
 FILE: py/studio/typekits.py
-PURPOSE: A reel's type pairing, colours, word motion and colour grade (shared/type-kits.json): each new reel draws one of
+PURPOSE: A reel's type pairing, colours, word motion, end card and colour grade (shared/type-kits.json): each new reel draws one of
          each, so reels stop all looking alike; the person can change any of them in the reel editor.
 OVERVIEW: pick() draws by weight with the reel's own seeded rng and gives what the last few reels used a quarter of its
           chance, so two reels in a row rarely share a style. The first entry of each list is the house style; a reel
@@ -15,7 +15,7 @@ from functools import lru_cache
 
 from studio.config import ROOT
 
-FIELDS = {"typeKit": "kits", "palette": "palettes", "motion": "motions", "grade": "grades"}
+FIELDS = {"typeKit": "kits", "palette": "palettes", "motion": "motions", "ending": "endings", "grade": "grades"}
 RECENT = 4  # how many of the newest reels count as "just used"
 
 
@@ -52,7 +52,7 @@ def recent(n: int = RECENT) -> list[dict]:
 
 
 def pick(rng, recent_styles: list[dict] | None = None, chance: dict | None = None) -> dict:
-    """One of each (typeKit, palette, motion, grade), weighted, seeded by rng; a value one of the recent reels used gets a
+    """One of each (typeKit, palette, motion, ending, grade), weighted, seeded by rng; a value one of the recent reels used gets a
     quarter of its weight. chance: a dict that gets the chance each drawn value had. Night and fire themes keep the house grade (their dark is graded by the house look)."""
     used = recent_styles or []
     out = {}

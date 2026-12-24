@@ -124,7 +124,7 @@ The agent can check the studio, make reels, plan posts and publish approved reel
 | **Footage** | Your photos and videos. The studio reads them and never changes them. | **Make › Footage › Choose a folder**, or **Add from Google Photos** |
 | **Theme** | The story of a reel: a headline, two or three true lines, and the kind of shots each line needs | **Make › Make reels › New theme** |
 | **Reel** | One short vertical video (9:16), with files cut for each network | **Make reels**, then **Review** |
-| **Reel style** | The type pairing, colours, how the words arrive, and the colour grade. Each new reel draws its own. | the reel editor's **Type, colours and motion**, or **Surprise me** |
+| **Reel style** | The type pairing, colours, how the words arrive, the end card, and the colour grade. Each new reel draws its own. | the reel editor's **Type, colours and motion**, or **Surprise me** |
 | **Approve** | Your yes. Only approved reels are booked or posted. | **Approve** in the editor, after you watch the reel |
 | **Booking** | A post held for a set time, on the network or by the studio | **Post › Plan posts**, or **Runs by itself** |
 | **Version** | A better cut of a reel that is already booked, made beside the live one | **Post › Versions › Use the new version** or **Keep the live one** |

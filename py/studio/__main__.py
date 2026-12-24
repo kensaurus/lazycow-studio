@@ -6,7 +6,8 @@ OVERVIEW: ingest, shots, tag, luts, reels (build / package / remix), explainer (
           youtube (connect / upload / schedule / list), posts (posting log and reminders),
           gphotos (pick and import footage from Google Photos), media backfill-gps (positions from video tags,
           drone logs and time), places (offline place names: status / download),
-          backup (now / status / settings / restore: studio.backup).
+          backup (now / status / settings / restore: studio.backup),
+          replay (after a change to the words-and-picture rule: studio.replay).
 DEPENDENCIES: the studio package
 USAGE: python -m studio <command>
 NOTES: Paid calls stay inside the daily budget. Gap-fill stays dry without --confirm.
@@ -82,6 +83,14 @@ def main() -> None:
     no.add_argument("note")
     no.add_argument("--reason", choices=list(REJECT_REASONS), help="one-tap reason (review queue)")
     no.add_argument("--look", help="the reel's look, kept with the reason for learning")
+    rp = sub.add_parser("replay", help="after a change to the words-and-picture rule: which judged lines does it answer differently now (studio.replay)")
+    rp.add_argument("action", nargs="?", default="run", choices=["run", "accept", "judge"])
+    rp.add_argument("case", nargs="?", default=None, help="judge: the reel and its line, such as fire-1107:2 (0 is the headline)")
+    rp.add_argument("verdict", nargs="?", default=None, choices=["good", "bad", "skip"], help="judge: good, bad, or skip (nobody can say)")
+    rp.add_argument("--why", default="", help="judge: the reason, kept with the case")
+    rp.add_argument("--by", default="person", help="judge: who said so")
+    rp.add_argument("--all", action="store_true", help="also list the lines the rule and the verdict never agreed on")
+    rp.add_argument("--json", action="store_true")
     yes = sub.add_parser("consent")
     yes.add_argument("slug")
     again = sub.add_parser("reroll")
@@ -203,6 +212,15 @@ def main() -> None:
     src.add_argument("--label", default=None)
     src.add_argument("--hidden", action="store_true", help="ls: list hidden folders too (dot folders, AppData...)")
 
+    kp = sub.add_parser("keep", help="cameras that delete their films: folders the new ones are copied from (studio.keep)")
+    kp.add_argument("action", choices=["list", "add", "remove", "run"])
+    kp.add_argument("source", nargs="?", default="", help="add: a folder, or user@computer:folder; remove: the place's id")
+    kp.add_argument("--label", default="")
+    kp.add_argument("--match", default="", help="only these file names, such as *-vertical.mp4")
+    kp.add_argument("--skip-start", default="0", help="seconds left out at the start of each video")
+    kp.add_argument("--skip-end", default="0", help="seconds left out at the end")
+    kp.add_argument("--local", action="store_true", help="add: refuse a folder on another computer")
+
     fo = sub.add_parser("footage", help="footage left, cameras, reuse and what to film next")
     fo.add_argument("action", choices=["health", "cameras", "moments"])
     fo.add_argument("--force", action="store_true", help="moments: read every video again")
@@ -321,6 +339,10 @@ def main() -> None:
 
         reject(args.slug, args.note, args.reason, args.look)
         print("rejected")
+    elif args.cmd == "replay":
+        from studio.replay import command
+
+        raise SystemExit(command(args))
     elif args.cmd == "consent":
         consent(args.slug)
         print("consent")
@@ -611,6 +633,9 @@ def main() -> None:
 
             n = 4 if eyes.settings()["on"] else 3  # the closer look, when on, follows the tagging (BL-246)
             print(f"STAGE 1/{n} checking every footage folder for new files", flush=True)
+            from studio import keep
+
+            kept = keep.run(lambda line: print(line, flush=True))  # films a camera will delete come here first
             state = sources.diff()
             if state["new"]:
                 print(f"STAGE 2/{n} adding {state['new']} new files to the catalog", flush=True)
@@ -636,7 +661,7 @@ def main() -> None:
                     with contextlib.suppress(Exception):  # no model yet (offline): the next look tries again
                         if (again := lib_mod.retag()["retagged"]):
                             state["retagged"] = again
-            out = state
+            out = {**state, **({"kept": kept} if kept["places"] else {})}
         else:
             out = {
                 "roots": lambda: sources.roots(),
@@ -648,6 +673,15 @@ def main() -> None:
                 "diff": lambda: sources.diff(),
             }[args.action]()
         print("RESULT " + json.dumps(out, ensure_ascii=False, default=str))
+    elif args.cmd == "keep":
+        from studio import keep
+
+        try:
+            out = {"list": keep.view, "remove": lambda: keep.remove(args.source), "run": keep.run,
+                   "add": lambda: keep.add(args.source, args.label, args.match, args.skip_start, args.skip_end, args.local)}[args.action]()
+        except ValueError as e:
+            raise SystemExit(str(e)) from None
+        print("RESULT " + json.dumps(out, ensure_ascii=False))
     elif args.cmd == "footage":
         from studio import footage
 

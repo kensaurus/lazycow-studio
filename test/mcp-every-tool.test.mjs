@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 69 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 84 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -124,6 +124,14 @@ function fakeStudio() {
     "GET /api/youtube/meta": () => ({ title: "Fog at dawn", description: "Fog.", tags: ["fog", "dawn"], lang: "en", localizations: { ja: { title: "朝霧", description: "霧" } }, video: null }),
     "GET /api/footage/moments": () => ({ videos: 3, indexed: 2, moments: 17, model: "PE-Core-B-16/meta" }),
     "POST /api/footage/moments": () => ({ id: "moments", status: "running" }),
+    "GET /api/happenings": () => ({ days: 1, happenings: [{ where: "2026-10-31", files: 9, new: 8, videos: 1, shows: ["pizza"], items: [{ id: 30, kind: "video", at: null, shows: ["pizza"], new: true, seconds: 20, unseen: 12 }] }] }),
+    "POST /api/happenings": () => ({ project: { slug: "day-1031", look: "whip", shots: [{ sec: 2 }, { sec: 2 }, { sec: 2 }, { sec: 2 }] }, job: { slug: "day-1031", status: "queued" } }),
+    "GET /api/sources/keep": () => ({ at: null, places: [{ id: "sky", label: "Sky", kept: 14, error: null }] }),
+    "POST /api/sources/keep": () => ({ id: "sky", label: "Sky" }),
+    "GET /api/words/replay": () => ({ at: "2026-12-24T17:00:00+09:00", code: "0.51.5", accepted: { at: "2026-12-20T10:00:00+09:00", code: "0.51.4" }, saved: false, cases: 3, bad: 1, good: 2, judged: 0, added: 0,
+      back: [], refused: [{ id: "fog-1:1:0a1b2c", ja: "朝ごはん。", en: "Breakfast.", by: "ai-review", why: "", reel: "approved", shots: [{ clip: "a.mp4", tags: ["kitchen"], tod: "day", season: null }] }],
+      better: [], open: { bad: [{ id: "fog-1:0:0a1b2c", ja: "星。", en: "", by: "ai-review", why: "a field at noon", reel: "rejected", shots: [] }], good: [] }, unplaced: [] }),
+    "GET /api/seen": () => ({ window: 60, max: 0.55, networks: { youtube: { past: { n: 3, footage: 0.8, lines: 0.5 }, ahead: { n: 1, footage: 1, lines: 0 }, videos: [{ slug: "r1", at: "2026-12-26T10:00:00+09:00", ahead: true, footage: 1, lines: 0, share: 0.7, over: true }] } }, scenes: 9, shown: 4, freshCount: 5, most: [{ tags: ["bread"], times: 6 }], fresh: [], facts: [] }),
     "GET /api/footage/map": () => ({ count: 3, over: 3, points: [], groups: [{ id: 0, label: "fog", count: 3 }], seasons: { autumn: 3 }, filmNext: [{ kind: "season", says: "Spring: 0 of 3 clips." }], sentence: "3 clips in 1 group." }),
     "GET /api/eyes": () => ({ on: false, perRun: 40, model: "gemma", looked: 0, noAnswer: 0, left: 3 }),
     "POST /api/eyes/settings": () => ({ on: true, perRun: 40, model: "gemma", looked: 0, noAnswer: 0, left: 3 }),
@@ -262,6 +270,11 @@ const CASES = {
   visits_by_reel: [{ days: 30 }, "GET /api/visits/reels"],
   youtube_metadata: [{ slug: "fire-1107" }, "GET /api/youtube/meta"],
   footage_map: [{ over: 3 }, "GET /api/footage/map"],
+  seen_again: [{}, "GET /api/seen"],
+  replay_lines: [{}, "GET /api/words/replay"],
+  find_happenings: [{ where: "2026-10-31" }, "GET /api/happenings"],
+  make_happening: [{ title: { en: "One burned." }, clips: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }] }, "POST /api/happenings"],
+  keep_camera_films: [{ from: "/films", label: "Sky" }, "POST /api/sources/keep"],
   closer_look: [{ on: true }, "POST /api/eyes/settings"],
   closer_look_run: [{}, "POST /api/eyes/run"],
   moments: [{}, "GET /api/footage/moments"],

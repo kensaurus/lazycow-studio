@@ -680,7 +680,8 @@ export const YT_GATE = { minSec: 18, openerDays: 7, titleDays: 14 };
 export const HEADLINE_DAYS = 30;
 /** The first clause of a title, where the hook sits (as py/studio/perf.py opener): 「静かだからこそ、よく話せる。｜Cafe Kumo」 -> 静かだからこそ. */
 export const openerOf = (title) => String(title || "").split(/[｜|]/)[0].split(/[。、,，.!?！？:：]/)[0].trim();
-export const themeOf = (slug) => String(slug || "").split("-")[0];
+/** A reel's theme is its name's first word; a reel about one event (ev-*, py/studio/happening.py) is a topic of its own. */
+export const themeOf = (slug) => (/^ev-/.test(String(slug || "")) ? String(slug) : String(slug || "").split("-")[0]);
 /* Explainers (slugs ex-*) are one format with many topics (27 Nov 2026, the owner: "schedule them for shorts and reels
    and stories"). As one theme under the 3-day rule a network took one every 4 days (4 of 38 booked in two weeks, none on
    YouTube); as a theme each they would take every free day (they rank first). So a network takes one every other day.
@@ -722,6 +723,33 @@ export const clipOverlap = (a, b) => {
   for (const c of a) if (b.has(c)) both++;
   return both / (a.size + b.size - both);
 };
+/* What a network's viewers have seen (24 Dec 2026: "same words, same footage for the past 1-2 months"). CLIP_SPACING and
+   STALE_FRESH only put a repeating reel last, so with nothing better approved it was booked anyway, and they compare file
+   names: two flights over the same ridge counted as new. `seen` (py/studio/seen.py book(), {cmd: "seen"}) knows which
+   clips look alike and which lines say the same. A reel is not booked where more than seen.max of it was shown on that
+   network within seen.window days (shorter for a small library), nor out of its season; the plan says so. */
+/** How much of a reel the reels `others` show too: {footage, lines, share}, each 0-1. The same sum as studio.seen.again. */
+export function seenAgain(slug, others, seen) {
+  const old = new Set(), told = new Set();
+  for (const o of others) {
+    if (o === slug) continue;
+    for (const [k] of seen.shots?.[o] || []) { old.add(k); for (const x of seen.alike?.[k] || []) old.add(x); }
+    for (const n of seen.lines?.[o] || []) told.add(n);
+  }
+  const mine = seen.shots?.[slug] || [], total = mine.reduce((s, [, sec]) => s + sec, 0), nos = seen.lines?.[slug] || [];
+  const footage = total ? mine.reduce((s, [k, sec]) => s + (old.has(k) ? sec : 0), 0) / total : 0;
+  const lines = nos.length ? nos.filter((n) => told.has(n)).length / nos.length : 0;
+  const w = seen.footageWeight ?? 0.7;
+  return { footage, lines, share: w * footage + (1 - w) * lines };
+}
+const SEASON_MONTHS = { spring: 3, summer: 6, autumn: 9, winter: 12 };  // the first month of each, as studio.library SEASON_BY_MONTH
+/** Whether `day` is more than `edge` days outside the three months of `season`. */
+export function outOfSeason(season, day, edge = 21) {
+  const first = SEASON_MONTHS[season];
+  if (!first) return false;
+  const t = Date.parse(`${day}T00:00:00Z`), y = Number(day.slice(0, 4));
+  return ![y - 1, y].some((at) => t >= Date.UTC(at, first - 1, 1) - edge * 86400e3 && t < Date.UTC(at, first + 2, 1) + edge * 86400e3);
+}
 /* PER_WEEK (30 Nov 2026, an outside review with Buffer's data: three to five posts a week per network; the studio was
    booking two a day on five networks): a network takes at most this many posts in a week (Monday to Sunday in the
    audience's zone), bookings already made included. perWeek: a number for every network, or {net: n}. */
@@ -744,7 +772,7 @@ export function weeklySlots(spec) {
 export const WEEKLY = weeklySlots(JSON.parse(readFileSync(new URL("../shared/channels.json", import.meta.url), "utf8")));
 const weekOf = (day) => { const t = Date.parse(`${day}T00:00:00Z`); return new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * 86400e3).toISOString().slice(0, 10); };
 export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start, days = 7, timeZone = "Asia/Tokyo", now = Date.now(), limits = MAX_DAYS_AHEAD,
-  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {}, perWeek = Infinity }) {
+  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {}, perWeek = Infinity, seen = null }) {
   // limits: days ahead per network; the Chrome networks by default, more (Facebook, Bluesky, YouTube) from server/autoplan.mjs.
   const nets = networks.filter((n) => n in limits);
   // Networks where explainers have their own slot beside the day's reel (EXPLAINER_GAP above); exOn: day -> its explainer.
@@ -779,6 +807,24 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
   const clipClash = (r, besides) => (besides.some((x) => x !== r.slug && clipOverlap(clipsOf.get(r.slug), clipsOf.get(x)) > CLIP_SPACING) ? 1 : 0);
   const staleOf = (r) => (Number.isFinite(r.fresh) && r.fresh < STALE_FRESH ? 1 : 0);
   const freshOf = (r) => (Number.isFinite(r.fresh) ? r.fresh : 50);
+  /* The reels this network shows within seen.window days of `day` (sent, booked and planned here), and which of `list` may
+     go out: {keep, worn: the least worn one refused, season: one refused for its season}. */
+  const newEnough = (list, net, day) => {
+    if (!seen) return { keep: list };
+    const near = [...posts.filter((r) => r.network === net && held(r)).map((r) => [dayIn(r.at, timeZone), r.slug]), ...plan.filter((p) => p.network === net).map((p) => [p.day, p.slug])]
+      .filter(([d]) => dayGap(d, day) <= (seen.window || 60)).map(([, s]) => s);
+    const keep = []; let worn = null, season = null;
+    for (const r of list) {
+      const its = seen.season?.[r.slug];
+      if (its && outOfSeason(its, day, seen.edge)) { season ??= { slug: r.slug, season: its }; continue; }
+      const a = seenAgain(r.slug, near, seen);
+      if (a.share <= (seen.max ?? 0.55)) keep.push(r);
+      else if (!worn || a.share < worn.share) worn = { slug: r.slug, share: a.share };
+    }
+    return { keep, worn, season };
+  };
+  const notNew = ({ worn, season }, net) => (worn ? `every approved reel left repeats what ${NAMES[net] || net} showed: the freshest, ${worn.slug}, is ${Math.round(100 * worn.share)}% seen within ${seen.window} days (at most ${Math.round(100 * (seen.max ?? 0.55))}%). Make reels from other footage`
+    : season ? `every approved reel left is out of season: ${season.slug} shows ${season.season}` : "");
   const hmIn = (at) => new Date(at).toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
   const add = (m, k, v) => m.set(k, [...(m.get(k) || []), v]);
   const heads = Object.fromEntries(nets.map((n) => [n, new Map()])), slugsOn = Object.fromEntries(nets.map((n) => [n, new Map()]));
@@ -818,11 +864,12 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       const onNet = [...slugsOn[net]].flatMap(([d, s]) => s.map((x) => [d, x]));
       const near = [...heads[net]].filter(([d]) => dayGap(d, day) <= HEADLINE_DAYS).flatMap(([, h]) => h).filter(Boolean);  // HEADLINE_DAYS
       const besides = [addDays(day, -1), day, addDays(day, 1)].flatMap((d) => slugsOn[net].get(d) || []);
-      const pick = reels
-        .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r)) && !themeClash(r.slug, onNet, day, gap))
+      const can = newEnough(reels.filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r)) && !themeClash(r.slug, onNet, day, gap)), net, day);
+      const pick = can.keep
         .map((r, k) => ({ r, k, c: clipClash(r, besides), s: staleOf(r) }))
         .sort((a, b) => (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || a.c - b.c || a.s - b.s || scoreOf(b.r) - scoreOf(a.r)
           || freshOf(b.r) - freshOf(a.r) || a.k - b.k)[0]?.r;
+      if (!pick && notNew(can, net)) { skipped.push({ day, network: net, repeats: true, why: notNew(can, net) }); break; }
       if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have the day before, that day or after${gap ? ` and a theme it did not have within ${gap} day${gap > 1 ? "s" : ""}` : ""} (${n} a day)` }); break; }
       plan.push({ slug: pick.slug, network: net, at, day, headline: headOf(pick) });
       booked[net]++;
@@ -840,8 +887,7 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
     const at = zonedIso(day, explainerHour(slots[net]), timeZone), t = Date.parse(at);
     if (t < now + 15 * 60e3 || t > now + limits[net] * 86400e3) return;
     const scoreOf = (r) => (Number.isFinite(r.score) ? r.score : -1);
-    const pick = reels
-      .filter((r) => isExplainerSlug(r.slug) && !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug))
+    const pick = newEnough(reels.filter((r) => isExplainerSlug(r.slug) && !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug)), net, day).keep
       .map((r, k) => ({ r, k }))
       .sort((a, b) => (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || scoreOf(b.r) - scoreOf(a.r) || a.k - b.k)[0]?.r;
     if (!pick) return;
@@ -888,14 +934,16 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       const penalty = (r) => (yt ? (Number(r.seconds) > 0 && Number(r.seconds) < YT_GATE.minSec ? 2 : 0) + (openerOf(headOf(r)) && ytOpeners.includes(openerOf(headOf(r))) ? 1 : 0) : 0);
       const scoreOf = (r) => (Number.isFinite(r.score) ? r.score : -1);
       const besides = [addDays(day, -1), day, addDays(day, 1)].map((d) => slugOn[net].get(d)).filter(Boolean);
-      const pick = reels
+      const can = newEnough(reels
         .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r))
           && !(headOf(r) && headsWithin(HEADLINE_DAYS).includes(headOf(r)))
           && !(ownSlot(net) && isExplainerSlug(r.slug))
-          && !themeClash(r.slug, onNet, day, themeGap) && !(yt && headOf(r) && ytTitles.includes(headOf(r))))
+          && !themeClash(r.slug, onNet, day, themeGap) && !(yt && headOf(r) && ytTitles.includes(headOf(r)))), net, day);
+      const pick = can.keep
         .map((r, k) => ({ r, k, p: penalty(r), c: clipClash(r, besides), s: staleOf(r) }))
         .sort((a, b) => a.p - b.p || (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || a.c - b.c || a.s - b.s || scoreOf(b.r) - scoreOf(a.r)
           || freshOf(b.r) - freshOf(a.r) || a.k - b.k)[0]?.r;
+      if (!pick && notNew(can, net)) { skipped.push({ day, network: net, repeats: true, why: notNew(can, net) }); continue; }
       if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have within ${HEADLINE_DAYS} days${themeGap ? ` and a theme it did not have within ${themeGap} days` : ""}${yt ? ` and a title it did not have within ${YT_GATE.titleDays} days` : ""}` }); continue; }
       plan.push({ slug: pick.slug, network: net, at, day, headline: String(pick.headline || "").trim(),
         ...(test ? { test, usual: hours.usual, why: `test hour: ${hm} instead of the usual ${hours.usual}, so Results can compare hours` }

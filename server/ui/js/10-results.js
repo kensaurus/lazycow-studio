@@ -66,7 +66,7 @@ function predHtml() {
     ${predChart(v) || `<p>${esc(v.summary || "")}${v.spearman != null ? " " + esc(tr(v.spearman >= 0.2 ? "pa.rankUp" : v.spearman <= -0.2 ? "pa.rankDown" : "pa.rankNone", { r: v.spearman })) : ""}</p>`}
     <p class="rb-does">${ico("info", "sm")} ${esc(tr(v.rankBy === "learned" ? "rb.pa.order" : v.spearman != null && v.spearman >= 0.3 ? "rb.pa.orderok" : v.rankBy || v.spearman == null ? "rb.pa.ordernone" : "rb.pa.order", { r: v.spearman != null ? signed(v.spearman) : "–" }))}</p>
     ${todo.length ? `<p class="row wrap">${why("pa.unscored", { n: todo.length })}<button data-scoreall ${scoreBusy ? "disabled" : ""} data-kind="ai">${ico("chat", "sm")}${scoreBusy ? esc(scoreBusy) : tr("pa.scoreall", { n: todo.length, u: usd(todo.length * 0.0075) })}</button></p>` : ""}
-    ${done.length || next.length ? `<details class="pfold"><summary>${tr("pa.details", { n: done.length + next.length })}</summary>${why("pa.how")}<table class="facts predtable"><thead><tr><th>${tr("pa.reel")}</th><th class="num">${tr("pa.score")}</th><th><span class="rscale"><span>0.1×</span><span>1×</span><span>10×</span></span></th><th class="num">${tr("pa.pred")}</th><th class="num">${tr("pa.act")}</th><th></th></tr></thead>
+    ${done.length || next.length ? `<details class="pfold"><summary>${tr("pa.details", { n: done.length + next.length })}${why("pa.how")}</summary><table class="facts predtable"><thead><tr><th>${tr("pa.reel")}</th><th class="num">${tr("pa.score")}</th><th><span class="rscale"><span>0.1×</span><span>1×</span><span>10×</span></span></th><th class="num">${tr("pa.pred")}</th><th class="num">${tr("pa.act")}</th><th></th></tr></thead>
       <tbody>${done.map(row).join("")}${next.length ? `<tr class="sub"><td colspan="6">${tr("pa.next")}</td></tr>${next.map(row).join("")}` : ""}</tbody></table></details>` : ""}</section>`;
 }
 document.addEventListener("click", async (e) => {
@@ -188,7 +188,7 @@ function resFlowHtml(R, name, n, stall = "") {
   if (rows.length < 2) return "";
   // As wide as the page gives it (680 to 1200 units, drawn about 1:1 so the words stay their size); the views column
   // keeps 254 units on the right for its labels.
-  const W = Math.round(Math.min(1200, Math.max(680, (document.getElementById("home")?.clientWidth || 760) - 64))), LX = 148, RX = W - 254, BW = 12, MIN = 22, GAP = 6, EXTRA = Math.max(140, rows.length * 18), TOP = 30;
+  const W = Math.round(Math.min(1200, Math.max(680, (document.getElementById("home")?.clientWidth || 760) - 64))), LX = lang === "ja" ? 176 : 148, RX = W - 254, BW = 12, MIN = 22, GAP = 6, EXTRA = Math.max(140, rows.length * 18), TOP = 30;
   const outAll = rows.reduce((a, x) => a + x.out, 0) || 1, vAll = rows.reduce((a, x) => a + (kind(x) === "seen" ? x.views : 0), 0);
   const left = [...rows].sort((a, b) => b.out - a.out || b.views - a.views);
   const ord = { seen: 0, react: 1, zero: 2, unread: 3 };
@@ -1169,7 +1169,7 @@ function renderResults() {
       ${need.map((x) => `<form class="numform" data-perfmanual="${x.post_id}"><span>${netLogo(x.network, "sm")} <b>${esc(x.slug)}</b> <span class="meta">${esc(NET_NAME[x.network] || x.network)} · ${x.url ? `<a href="${escUrl(x.url)}" target="_blank" rel="noopener">${tr("res.open")} ↗</a>` : ""}</span></span>
         ${["views", "likes", "comments", "shares", "saves"].map((f) => `<label><span class="meta">${esc(f)}</span><input name="${f}" type="number" min="0" inputmode="numeric"></label>`).join("")}
         <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.save")}</button></form>`).join("")}</section>` : ""}
-    <details class="sheet importsheet"><summary><b>${tr("res.import")}</b> ${why("res.importwhen")}</summary>${why("res.importhint")}
+    <details class="sheet importsheet"><summary><b>${tr("res.import")}</b> ${whyText(`${tr("res.importwhen")}. ${tr("res.importhint")}`)}</summary>
         <form data-perfimport="1" class="accform"><label><span class="meta">${tr("res.net")}</span><select name="network">${["tiktok", "x", "pinterest", "linkedin", "threads", "gbp"].map((n) => `<option value="${n}">${esc(NET_NAME[n])}</option>`).join("")}</select></label>
           <label><span class="meta">${tr("res.csv")}</span><textarea name="csv" rows="4" spellcheck="false"></textarea></label><button class="primary" type="submit" data-kind="bring">${ico("download", "sm")}${tr("res.importgo")}</button></form></details>` : ""}`; });
 }

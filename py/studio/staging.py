@@ -203,6 +203,8 @@ def shot_marks(reel: dict, kind: str | None) -> list[tuple[str, str] | None]:
     from studio.db import connect
     from studio.reels import resolve
 
+    from studio.media import taken
+
     out: list[tuple[str, str] | None] = []
     with connect() as con:
         for s in reel["shots"]:
@@ -210,8 +212,8 @@ def shot_marks(reel: dict, kind: str | None) -> list[tuple[str, str] | None]:
                 out.append((s["label"], s.get("labelEn") or ""))
                 continue
             row = con.execute(
-                "SELECT l.season, l.tod, a.captured_at FROM assets a LEFT JOIN library l ON l.asset_id = a.id WHERE lower(a.path) = lower(?)",
+                "SELECT l.season, l.tod, a.kind, a.captured_at FROM assets a LEFT JOIN library l ON l.asset_id = a.id WHERE lower(a.path) = lower(?)",
                 (str(resolve(s["src"])),),
             ).fetchone()
-            out.append(mark_for(kind, row["tod"], row["season"], row["captured_at"]) if row else None)
+            out.append(mark_for(kind, row["tod"], row["season"], taken(row["captured_at"], row["kind"])) if row else None)
     return out

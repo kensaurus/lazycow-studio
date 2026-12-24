@@ -38,7 +38,7 @@ def captured_time(tagged: str | None, path: Path, mtime: float) -> str | None:
     if "google-photos" in {part.lower() for part in path.parts}:
         from datetime import datetime, timezone
 
-        return datetime.fromtimestamp(mtime, timezone.utc).isoformat(timespec="seconds")
+        return datetime.fromtimestamp(mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # Z: truly UTC (media.taken)
     return None
 
 def is_output(path: Path) -> bool:

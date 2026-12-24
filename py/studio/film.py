@@ -689,6 +689,10 @@ def sounds(film: dict, d: dict) -> list[dict]:
         cut = LANG["cuts"][s["cut"]["how"]]
         if i and (s["stage"] != "demo" or s.get("enter")):  # the next screen of the same app is not a cut
             put(cut["sound"], s["from"], 0.5 if s["cut"]["how"] != "hard" else 0.3)
+        if s.get("was"):
+            put("swish", s["from"], 0.3)
+        if s.get("lift") and not ((s.get("pics") or [{}])[:1])[0].get("clip"):  # a recording is never lifted (src/Film.tsx)
+            put("pop", s["from"] + s["lift"]["at"], 0.36)
         if s["stage"] in ("pile", "spread"):
             for k, h in enumerate(s.get("hits", [])[: len(s["pics"])]):
                 put("paper" if s["stage"] == "pile" else "pop", s["from"] + h, 0.42 - 0.03 * k)

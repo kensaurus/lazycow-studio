@@ -13,7 +13,7 @@ import { DROP_TYPES, closeDrop, dropState, openDrop, saveUpload } from "../dropb
 import { checkFolder, typedFolder } from "../fspick.mjs";
 import { headlineOf } from "../helper.mjs";
 import { closePickup, openPickup, pickupState } from "../pickup.mjs";
-import { NET_RX, SLUG_RX, approvalRefusal, readJson } from "../trust.mjs";
+import { NET_RX, SLUG_RX, approvalRefusal, onNetwork, readJson } from "../trust.mjs";
 import qrcode from "qrcode-generator";
 
 /** @param {Record<string, any>} use */
@@ -128,6 +128,25 @@ export function footageRoutes(use) {
       const path = (await body(req)).path;
       if (typeof path !== "string" || !/^([A-Za-z]:)?[\\/][^\0\r\n]{0,1000}$/.test(path)) return send(res, 400, { error: "folder path" });
       return send(res, 200, await pyResult(["sources", "remove", path]));
+    }
+    /* Cameras that delete their films (py/studio/keep.py): the folders the new ones are copied from at every look, here
+       or on another computer of yours (user@computer:folder, over SSH with the key you already use). */
+    if (req.method === "GET" && url.pathname === "/api/sources/keep") return send(res, 200, await pyResult(["keep", "list"]));
+    if (req.method === "POST" && url.pathname === "/api/sources/keep") {
+      const b = await body(req);
+      const from = typeof b.from === "string" ? b.from.trim() : "";
+      if (!from || from.length > 600 || from.startsWith("-") || onNetwork(from)) return send(res, 400, { error: "from: a folder on this computer, or user@computer:folder", code: "bad_input" });
+      const opt = (/** @type {string} */ k, /** @type {any} */ v) => (v === undefined || v === null || v === "" ? [] : [`--${k}=${String(v).replace(/[\u0000-\u001f]/g, " ").slice(0, 80)}`]);
+      let row;
+      try { row = await pyResult(["keep", "add", from, ...opt("label", b.label), ...opt("match", b.match), ...opt("skip-start", b.skipStart), ...opt("skip-end", b.skipEnd), ...(b.local ? ["--local"] : [])]); }
+      catch (/** @type {any} */ e) { return send(res, 400, { error: e.message, code: "bad_input" }); }
+      startWatch("a camera to copy from");
+      return send(res, 200, row);
+    }
+    if (req.method === "POST" && url.pathname === "/api/sources/keep/remove") {
+      const { id } = await body(req);
+      if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{0,60}$/.test(id)) return send(res, 400, { error: "id: from GET /api/sources/keep", code: "bad_input" });
+      return send(res, 200, await pyResult(["keep", "remove", id]));
     }
     if (req.method === "POST" && url.pathname === "/api/sources/watch") {
       return send(res, 200, jobView(startWatch("asked")));

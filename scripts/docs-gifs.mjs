@@ -174,7 +174,8 @@ async function record(browser, name, scene) {
       // `ready` element (the editor's player) must be showing.
       await page.waitForFunction((ready) => {
         const t = document.querySelector("#home")?.innerText || "";
-        if (/Please wait|Loading |お待ちください|読み込み中/.test(t) || t.length <= 200) return false;
+        if (/Please wait|Loading |Laying out|お待ちください|読み込み中/.test(t) || t.length <= 200) return false;
+        if ([...document.querySelectorAll("#home .skel")].some((e) => e.getClientRects().length)) return false;  // grey bars: still filling in
         if (ready && !document.querySelector(ready)?.getClientRects().length) return false;
         const inView = (e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.bottom > 0 && r.top < innerHeight; };
         return [...document.images].every((i) => !inView(i) || (i.complete && i.naturalWidth > 0))

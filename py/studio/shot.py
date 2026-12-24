@@ -835,6 +835,52 @@ def crop_for(m: Measure, out_w: int, out_h: int, cx: float) -> tuple[int, int, i
     return cw, ch, 0, max(0, min(m.height - ch, y))
 
 
+def _room(at: float, crop: float, whole: float, *offsets: float) -> float:
+    """The focus moved just enough that the crop, at each of these offsets from it (in crops), stays inside the photo."""
+    low, high = crop / 2 - min(0, *offsets) * crop, whole - crop / 2 - max(0, *offsets) * crop
+    return min(max(at, low), high) if low <= high else at
+
+
+def glide_clip(src: Path, size: tuple[int, int], seconds: float, glide: dict, out: Path, fps: int = 30) -> Path:
+    """A clip of a camera travelling over a photo, from one crop to another (glide: studio.happening glide_path). Each frame is drawn from the photo at
+    sub-pixel places (ffmpeg's zoompan steps by whole pixels and trembles), lossless, for render_shot to grade."""
+    img = cv2.imread(str(flat_photo(src)))
+    if img is None:
+        raise RuntimeError(f"cannot read {src}")
+    h, w = img.shape[:2]
+    out_w, out_h = size
+    focus, start, end = glide["focus"], glide["from"], glide["to"]
+    wide = min(w, h * out_w / out_h)  # the widest crop of the frame's shape, in the photo's pixels
+    frames = max(2, round(seconds * fps))
+    # The photo is halved while the closest crop still has twice the pixels the frame needs: a 48 MP one stays sharp and quick.
+    while wide / max(start[2], end[2]) > 2 * out_w:
+        img, w, h, wide = cv2.resize(img, (w // 2, h // 2), interpolation=cv2.INTER_AREA), w // 2, h // 2, wide / 2
+    out.parent.mkdir(parents=True, exist_ok=True)
+    enc = subprocess.Popen([str(ffmpeg_bin()), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{out_w}x{out_h}", "-r", str(fps), "-i", "-",
+                            "-c:v", "ffv1", "-pix_fmt", "yuv444p", str(out)], stdin=subprocess.PIPE)
+    try:
+        for f in range(frames):
+            t = f / (frames - 1)
+            t = 0.45 * t + 0.55 * (1 - (1 - t) ** 3)  # quick into the cut, then settling, and never quite still
+            right, down = (a + (b - a) * t for a, b in zip(start[:2], end[:2]))
+            zoom = start[2] * (end[2] / start[2]) ** t
+            cw = wide / zoom
+            ch = cw * out_h / out_w
+            # The path stays its own length at the photo's edge: the focus gives way, not the travel.
+            fx, fy = _room(focus[0] * w, cw, w, start[0], end[0]), _room(focus[1] * h, ch, h, start[1], end[1])
+            cx, cy = min(max(fx + right * cw, cw / 2), w - cw / 2), min(max(fy + down * ch, ch / 2), h - ch / 2)
+            k = out_w / cw
+            m = np.float32([[k, 0, out_w / 2 - k * cx], [0, k, out_h / 2 - k * cy]])
+            enc.stdin.write(cv2.warpAffine(img, m, size, flags=cv2.INTER_AREA if k < 0.5 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE).tobytes())
+        enc.stdin.close()
+        if enc.wait(120):
+            raise RuntimeError(f"the camera over {src.name} could not be drawn")
+    finally:
+        if enc.poll() is None:
+            enc.kill()
+    return out
+
+
 def _input(src: Path, start: float, length: float, photo: bool) -> list[str]:
     """A still loops for the shot length; motion comes from Remotion's push-in."""
     if photo:
@@ -1031,7 +1077,8 @@ def _render_360(src, start, seconds, out, size, m, speed, keep_audio, blur, move
                 safe=False) -> Path:
     """A 360 source reframed to a flat (or tiny-planet) shot with an eased virtual-camera move.
     move = (name, direction) or (name, direction, head, tail): head / tail a sphere transition
-    (whip, rollx, tilt, planetx) the shot starts / ends with, or None.
+    (whip, rollx, tilt, planetx) the shot starts / ends with, or None. A fifth part, 0..1, says where across the
+    sphere the camera ends (a person chose what to look at); without it the move starts on what stands out.
     Faces are blurred on the sphere before reprojection, so the blur follows the move.
     rough: stitched here from dual fisheye without lens calibration, so the seams and poles
     do not line up; the camera then stays inside one lens (a pan, no planet).
@@ -1058,7 +1105,9 @@ def _render_360(src, start, seconds, out, size, m, speed, keep_audio, blur, move
         chain.append(sphere.DFISHEYE_PRE)
     if speed != 1.0:
         chain.append(f"setpts={1/speed:.4f}*PTS")
-    if rough or (pair is not None and name == "pan"):
+    if len(edges) > 2 and edges[2] is not None:
+        yaw0 = sphere.ending_on(float(edges[2]), name, seconds, direction)
+    elif rough or (pair is not None and name == "pan"):
         yaw0 = sphere.lens_centre(direction, seconds)  # a pan stays inside one lens, off the seams
     elif pair is not None:
         yaw0 = sphere.seam_safe_yaw0(name, seconds, direction)  # holds and slow ends rest inside a lens

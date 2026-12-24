@@ -362,7 +362,7 @@ function cSwimHtml() {
   const other = wsView?.list?.find((w) => w.id !== (wsView?.running || "main") && others.some((j) => j.slug.endsWith(w.id)))?.name || (others[0] ? wsLabel(others[0].slug.replace(/^post-due-/, "")) : "");
   const fails = cSwim.model.rows.filter((j) => j.status === "error").length;
   const pick = cSwim.pick && cSwim.model.rows.find((j) => cJobKey(j) === cSwim.pick);
-  const head = `<div class="c-sw-head"><h3>${ico("clock", "sm")} ${esc(tr("c_sw.h"))}</h3>
+  const head = `<div class="c-sw-head"><h3>${ico("clock", "sm")} ${esc(tr("c_sw.h"))}${why("c_sw.hint")}</h3>
       <div class="seg" role="group" aria-label="${esc(tr("c_sw.range"))}">${[1, 7].map((n) => `<button class="${cSwim.days === n ? "on" : ""}" data-cswdays="${n}" aria-pressed="${cSwim.days === n}">${esc(tr(n === 1 ? "c_sw.24h" : "c_sw.7d"))}</button>`).join("")}</div>
       <span class="c-sw-sum meta">${d ? esc(tr("c_sw.sum", { n: cSwim.model.rows.length, f: fails })) : ""}</span><span class="grow"></span>
       <span class="c-sw-key meta"><i class="s-done"></i>${esc(tr("c_sw.done"))} <i class="s-error"></i>${esc(tr("c_sw.error"))} <i class="s-cancelled"></i>${esc(tr("c_sw.cancelled"))}</span>
@@ -373,7 +373,6 @@ function cSwimHtml() {
   return `<section class="c-swim">${head}
     <div class="c-sw-body" style="--lanes:${kinds.length}"><div class="c-sw-corner"></div><ul class="c-sw-names">${kinds.map((k) => `<li title="${esc(jobKind(k))}">${esc(jobKind(k))} <span class="meta">${cSwim.model.rows.filter((j) => j.kind === k).length}</span></li>`).join("")}</ul>
       <div class="c-sw-plot"><svg class="c-sw-svg${fresh ? " in" : ""}" tabindex="0" role="img" focusable="true" aria-label="${esc(tr("c_sw.aria", { n: cSwim.model.rows.length, k: kinds.length }))}" aria-describedby="cSwRead"></svg></div></div>
-    ${why("c_sw.hint")}
     ${pick ? cSwimDetail(pick) : ""}</section>`;
 }
 function cSwimText(j) {

@@ -74,6 +74,9 @@ IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp"}
 VIDEO_TYPES = {"video/mp4", "video/webm", "video/quicktime"}
 FONT_TYPES = {"font/woff2", "font/woff", "font/ttf", "font/otf"}
 DEVICES = ("phone", "tablet", "desktop")
+# support.google.com/googleplay/android-developer/answer/9866151, "Preview video" (read 23 Dec 2026). "New" and "top" are on its
+# list too, but both have too many plain uses to warn about each time.
+PLAY_WORDS = re.compile(r"#1\b|\b(?:best|free|sale|discount|award|(?:download|install|play|try|get it) now|(?:download|install) (?:it|today|the app)|app store)\b|無料|割引|セール|今すぐ|第1位|No\.1", re.I)
 STORES = {"app-store": "App Store", "google-play": "Google Play", "web": "the web"}
 # Bundled faces (public/fonts, OFL) a kit may name by family instead of sending a file.
 BUNDLED = {
@@ -1427,6 +1430,14 @@ def direction(kit: dict, looks: dict[str, dict] | None = None) -> dict:
     return {**d, "held": want["look"], "app": kit["app"]["name"].lower()}
 
 
+def _film_colors(kit: dict, looks: dict[str, dict], screens: list[dict]) -> list[dict]:
+    """The film's grounds: the kit's own colours, or those of its icon and pictures."""
+    logo = HOME / kit["name"] / "files" / "logo.png"
+    brand = palette(kit) if (kit.get("brand", {}).get("colors") or {}).get("background") else {}
+    seen = [pictures.colors_of(logo)] if not brand and logo.is_file() else []
+    return film.paints(brand, seen + [looks[s["id"]] for s in screens] or [pictures.PLAIN])
+
+
 def _story(kit: dict, pid: str) -> dict | None:
     """The story a film's id names, or None for the short intro."""
     sid = pid.partition("--")[2]
@@ -1479,12 +1490,11 @@ def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, l
         warn.append(f"Not used (another device): {', '.join(skipped)}.")
     stores = [STORES[s] for s in kit["app"].get("stores", []) if s in STORES]
     cta = kit.get("brand", {}).get("cta") or (f"{kit['app']['name']}を入手" if lang == "ja" else f"Get {kit['app']['name']}")[:40]
+    if p["store"] == "google-play":  # Google asks for no button, and another store's name has no place there
+        cta, stores = "", []
     end = {"cta": cta, "say": f"{kit['app']['name']}{'。' if lang == 'ja' else '. '}{kit['app'].get('tagline', '')}".strip(), "news": [ln["text"] for i, ln in enumerate(lines) if i not in used]}
     want = film_settings(kit)
-    logo = HOME / kit["name"] / "files" / "logo.png"
-    brand = palette(kit) if (kit.get("brand", {}).get("colors") or {}).get("background") else {}
-    seen = [pictures.colors_of(logo)] if not brand and logo.is_file() else []
-    colors = film.paints(brand, seen + [looks[s["id"]] for s in screens] or [pictures.PLAIN])
+    colors = _film_colors(kit, looks, screens)
     if story:
         try:
             f = film_story.board(story, {x["id"]: x for x in items}, d, colors, p, fps, kit["app"], end, voices, p["maxSec"] - 0.25)
@@ -1493,6 +1503,13 @@ def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, l
     else:
         f = film.storyboard(kit, items, d, colors, p, fps, want["length"], end, voices, p["maxSec"] - 0.25)
     f["fps"] = fps
+    tagline = ((story or {}).get("end") or {}).get("words") or kit["app"].get("tagline", "")
+    if p["store"] == "google-play":
+        told = " | ".join([tagline, *(f"{film.spoken(s['lines'], lang)} {s.get('say', '')}" for s in f["shots"])])
+        if words := sorted({m.lower() for m in PLAY_WORDS.findall(told)}):
+            warn.append(f"Google Play asks for no prices, rankings or calls to download in a video. Look again at: {', '.join(words)}.")
+        if f["durationInFrames"] / fps > 30:
+            warn.append("Google Play plays only the first 30 seconds by itself.")
     family, faces = fonts(kit, base)
     need = [f["type"]["display"], f["type"]["body"]]
     if family == KIT_FAMILY and "type" not in want["look"]:
@@ -1514,7 +1531,7 @@ def _film_plan(kit: dict, pid: str, p: dict, fps: int, base: str, caption_for, l
     return {
         "preset": {"id": pid, "label": p["label"], "width": W, "height": H, "fps": fps, "frame": p["frame"], "orientation": p["orientation"], "store": p["store"]},
         "durationInFrames": f["durationInFrames"], "seconds": seconds, "overlap": 0,
-        "app": {"name": kit["app"]["name"], "tagline": kit["app"].get("tagline", ""), "host": kit["app"].get("host", ""), "version": kit.get("release", {}).get("version", ""), "cta": cta, "stores": stores},
+        "app": {"name": kit["app"]["name"], "tagline": tagline, "host": "" if p["store"] == "google-play" else kit["app"].get("host", ""), "version": kit.get("release", {}).get("version", ""), "cta": cta, "stores": stores},
         "brand": {**palette(kit), "family": family}, "fonts": faces, "logo": f"{base}/{kit['brand']['logo']['file']}" if kit.get("brand", {}).get("logo") else None,
         "labels": kit.get("labels") or {"before": "Before", "after": "Now", "news": "What's new"},
         "scenes": scenes, "end": {"from": scenes[-1]["from"], "dur": scenes[-1]["dur"], "kind": "card"},
@@ -2019,6 +2036,60 @@ def build(vid: str) -> dict:
     return res
 
 
+BANNER = (1024, 500)  # Google Play's feature graphic, and the cover of its video
+
+
+def banner(req: dict) -> dict:
+    """Google Play's banner (feature graphic), in the look of the app's videos: {name, words, pieces: [{pic, at?}]}.
+    No phone, no icon and no store badge, which Google asks for; the words keep clear of the edges it cuts off."""
+    from PIL import Image
+
+    from studio.remotion import render_cmd
+
+    kit = load_kit(kit_name(req.get("name")))
+    screens = {x["id"]: x for x in kit.get("screens", []) if x.get("after")}
+    words, pieces = _text(req.get("words"), 40), req.get("pieces")
+    if not words:
+        raise KitError("Write the banner's words.", "bad_input")
+    if not isinstance(pieces, list) or not 2 <= len(pieces) <= 4 or any(not isinstance(x, dict) or x.get("pic") not in screens for x in pieces):
+        raise KitError("pieces: 2 to 4 parts of this app's pictures, each {pic, at}.", "bad_input")
+    wrong: list[str] = []
+    crops = [film_story._box(x.get("at"), f"pieces[{i}].at", wrong) or dict(film_story.WHOLE) for i, x in enumerate(pieces)]
+    if wrong:
+        raise KitError("; ".join(wrong) + ".", "bad_input")
+    if PLAY_WORDS.search(words):
+        raise KitError("Google Play asks for no prices, rankings or calls to download on a banner.", "bad_input")
+    looks = _film_looks(kit)
+    d, base, files = direction(kit, looks), f"product-kits/{kit['name']}/files", HOME / kit["name"] / "files"
+    colors = _film_colors(kit, looks, list(screens.values()))
+    kind, (_, faces) = film.LANG["type"][d["lang"]][d["type"]], fonts(kit, base)
+    for fam in dict.fromkeys([kind["display"], kind["body"]]):
+        if fam in BUNDLED and not any(x["family"] == fam for x in faces):
+            faces += [{"family": fam, "src": f"fonts/{file}", "weight": w, "style": st} for file, w, st in BUNDLED[fam]]
+    W, H = BANNER[0] * 2, BANNER[1] * 2  # drawn at twice the size, then made smaller: clean edges
+    pics = [{"src": f"{base}/{screens[x['pic']]['after']['file']}", "w": screens[x["pic"]]["after"]["width"], "h": screens[x["pic"]]["after"]["height"], "crop": c} for x, c in zip(pieces, crops)]
+    shot = {"id": "1-banner", "stage": "banner", "from": 0, "dur": 1, "paint": colors[0], "cut": {"how": "hard", "frames": 0, "way": 1}, "lines": film.wrap(words, 2, d["lang"], 7 if d["lang"] == "ja" else 11), "how": d["words"], "pics": pics}
+    f = {"bpm": d["bpm"], "beat": 15.0, "fps": 30, "durationInFrames": 1, "lang": d["lang"], "seed": d["seed"], "pattern": d["pattern"], "texture": "none", "paints": colors[:6], "shots": [shot],
+         "type": {k: kind.get(k) for k in ("display", "weight", "body", "track", "lead", "upper")}}
+    pl = {"preset": {"id": "play-banner", "label": "Google Play banner", "width": W, "height": H, "fps": 30, "frame": "device", "orientation": "landscape", "store": "google-play"}, "durationInFrames": 1, "seconds": 0.034, "overlap": 0,
+          "app": {"name": kit["app"]["name"], "tagline": "", "host": "", "version": "", "cta": "", "stores": []}, "brand": {**palette(kit), "family": "DM Sans"}, "fonts": faces, "logo": None,
+          "labels": kit.get("labels") or {"before": "Before", "after": "Now", "news": "What's new"}, "scenes": [], "end": {"from": 0, "dur": 1, "kind": "card"}, "film": f}
+    out = files.parent / "renders"
+    out.mkdir(parents=True, exist_ok=True)
+    props, big, final = out / "play-banner-props.json", out / "play-banner.big.png", out / "play-banner.png"
+    props.write_text(json.dumps(pl, ensure_ascii=False), encoding="utf-8")
+    _link_kits()
+    cmd = render_cmd("ProductPreview", props, big)
+    cmd[2] = "still"
+    ran = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+    if ran.returncode or not big.exists():
+        raise KitError("The banner could not be drawn: " + ((ran.stderr or ran.stdout or "").strip().splitlines() or ["no answer"])[-1][:300], "render", 500)
+    with Image.open(big) as im:
+        im.convert("RGB").resize(BANNER, Image.Resampling.LANCZOS).save(final, optimize=True)  # 24-bit, no alpha: Google refuses the rest
+    big.unlink(missing_ok=True)
+    return {"name": kit["name"], "file": str(final), "width": BANNER[0], "height": BANNER[1], "bytes": final.stat().st_size}
+
+
 # ---------- the AI reviewer (optional, inside the studio's AI limits) ----------
 
 def _render_of(vid: str) -> tuple[str, str, Path, dict]:
@@ -2133,6 +2204,7 @@ ACTIONS = {
     "kits": lambda req: {"kits": list_kits()},
     "kit": lambda req: kit_view(str(req.get("name") or "")),
     "plan": plan_view,
+    "banner": banner,
     "voice": keep_voice,
     "drop-version": drop_version,
     "encoding": check_encoding,

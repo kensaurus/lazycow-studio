@@ -67,7 +67,7 @@ import { activityRoutes } from "./routes/activity.mjs";
 import { sampleMaker } from "./sample.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, supersededHelperRuns } from "./problems.mjs";
-import { sharedRead, forgetSharedReads, onJobEvent } from "./shared-reads.mjs";
+import { sharedRead, lastRead, forgetSharedReads, onJobEvent } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
 import { newestLesson } from "./lessons.mjs";
@@ -684,6 +684,9 @@ function wordsGate(bare, checked = false) {
 }
 const visitsPy = (action, input = {}) => pyJson("studio.visits", "Website visits", action, input, 90_000);
 const footMapPy = (input = {}) => pyJson("studio.footmap", "The footage map", "map", input, 180_000);
+const seenOnce = shareRuns();  // some seconds of work: two pages asking at once share it
+const seenPy = () => seenOnce("seen", () => pyJson("studio.seen", "What viewers saw", "report", {}, 180_000));
+const replayPy = () => seenOnce("replay", () => pyJson("studio.replay", "The replay", "report", {}, 180_000));
 const eyesPy = (action, input = {}) => pyJson("studio.eyes", "The closer look", action, input, 30_000);
 const enginePy = (action, input = {}) => pyJson("studio.engines", "The render engine", action, input, 30_000);
 const voicePy = (action, input = {}) => pyJson("studio.natural_voice", "The voice", action, input, action === "sample" ? 240_000 : 60_000);
@@ -813,7 +816,7 @@ function perfQuery(action, q) {
    panels said "could not be read" (15 Nov). The last answer is kept and served at once; one older than PERF_FRESH is
    served and read again behind it. New numbers (collect, import, typed in) clear it; the hourly read warms it. */
 const PERF_FRESH = 10 * 60_000;
-const PERF_CACHED = new Set(["summary", "suggest", "status", "reach", "table", "channel"]);
+const PERF_CACHED = new Set(["summary", "suggest", "status", "reach", "table", "channel", "insights", "times"]);
 const perfCache = new Map();  // "action input" -> { at, data }
 function perfCached(action, input) {
   if (!PERF_CACHED.has(action) || input.fresh) {
@@ -822,7 +825,7 @@ function perfCached(action, input) {
     return run;
   }
   const key = `${action} ${JSON.stringify(input)}`, hit = perfCache.get(key);
-  const read = () => perf(action, input).then((data) => { perfCache.set(key, { at: Date.now(), data }); return data; });
+  const read = () => perf(action, input).then((data) => { if (!data?.partial) perfCache.set(key, { at: Date.now(), data }); return data; });
   if (!hit) return read();
   if (Date.now() - hit.at > PERF_FRESH) read().catch(() => { /* keep the last answer; the next look tries again */ });
   return Promise.resolve(hit.data);
@@ -830,7 +833,7 @@ function perfCached(action, input) {
 /** What Results asks for when it opens, read one after another (never six Pythons at once). */
 async function warmPerf() {
   if (QUIET) return;
-  for (const [a, q] of [["summary", ""], ["suggest", "n=3"], ["reach", ""], ["table", "days=90"], ["status", ""], ["channel", ""], ["insights", ""]]) {
+  for (const [a, q] of [["summary", ""], ["suggest", "n=3"], ["reach", ""], ["table", "days=90"], ["status", ""], ["channel", ""], ["insights", ""], ["times", ""]]) {
     try { const input = perfQuery(a, new URLSearchParams(q)); perfCache.delete(`${a} ${JSON.stringify(input)}`); await perfCached(a, input); } catch { /* the page reads it itself */ }
   }
 }
@@ -838,6 +841,7 @@ setTimeout(warmPerf, 90_000);
 async function tickPerf() {
   if (QUIET) return;  // STUDIO_QUIET: a second studio for looking only (nothing runs by itself)
   try { await perf("collect", { timer: true }); } catch { /* offline or a network refused; the next hour tries again */ }
+  forgetSharedReads(); tellChanged();  // the scores and the forecasts are made of these numbers, also those an open page read ahead
   warmPerf();
   // The networks without an API (TikTok, X, Pinterest, Google Maps, LinkedIn): read in your Chrome, but only while the
   // helper is already connected to it. The timer never opens a connect page or asks for a click.
@@ -945,7 +949,7 @@ async function planSignals(st) {
   const [sc, reach, times] = await Promise.all([
     st.rankByScore === false ? null : ask({ cmd: "perf_read", action: "scores" }).catch(() => null),
     st.skipStalled === false ? null : perfCached("reach", {}).catch(() => null),
-    perfCached("times", {}).catch(() => null)]);  // BL-250: the hour band the readings found better, if any
+    perf("times", {}).catch(() => null)]);  // BL-250: the hour band the readings found better, if any
   learnedBand = times?.best?.hour || "";
   // `rank`: the score while it goes with views, else the learned model's expected result (predict.py RANK_TRUST, BL-109).
   // Never mix the two scales: under learned ranking a reel with no learned value is left unranked (it sorts last),
@@ -977,6 +981,12 @@ async function approveExplainers(why = "timer") {
     return noteRun("approve", { why, approved: [], held: [], error: String(e.message || e).split(/\r?\n/)[0].slice(0, 300) });
   }
 }
+/* What each network's viewers have seen (studio.seen), for both planners; null when the person turned it off. Without it a
+   plan runs as before, and says so in the log. It takes seconds, so the service that answers the pages is not asked. */
+async function seenBook() {
+  if ((await liveSettings()).plan.skipSeen === false) return null;
+  return askWorker({ cmd: "seen", book: true }).catch((e) => { console.error(`[plan] what viewers saw not read (${e.message || e}): repeats are not refused this run`); return null; });
+}
 /* The next days' bookings from the approved reels (server/autoplan.mjs). confirm: false = what it would book. */
 let planning = null;
 async function autoPlan({ confirm = true, why = "timer" } = {}) {
@@ -996,12 +1006,13 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
     const bookedSlugs = posts.filter((r) => r.network !== "all" && ["scheduled", "queued", "planned", "posted"].includes(r.status)).map((r) => r.slug.replace(/^story-/, ""));
     const inputs = await ask({ cmd: "plan_inputs", slugs: [...new Set([...ms.map((m) => m.slug), ...bookedSlugs])] })
       .catch((e) => { console.error(`[auto-plan] freshness and clips not read (${e.message || e}): planned by score only this run`); return {}; });
+    const seen = await seenBook();
     const footage = Object.fromEntries(Object.entries(inputs || {}).map(([k, v]) => [k, v?.clips || []]));
     const reels = ms.map((m) => ({ slug: m.slug, headline: headlineOf(m, m.channels?.[0]), networks: chosen.filter((n) => fitsNetwork(m, n, spec)),
       score: sig.scores[m.slug], seconds: m.durationSec, fresh: inputs?.[m.slug]?.fresh, clips: inputs?.[m.slug]?.clips }));
     const plan = planAhead({ reels, networks: chosen.filter((n) => ready[n]), posts, timeZone: tz, line: { friends: spec.channels.find((c) => c.id === "line-oa")?.friends || 0 }, aheadDays: st.aheadDays,
       tiktokAheadDays: st.tiktokAheadDays, youtubeLeft: Math.max(0, YT_PER_DAY - autoReplaceState().yt), stalled: sig.stalled, unearned: sig.unearned || [], unseen: sig.unseen || [], themeDays: st.themeDays ?? 3,
-      slots: postSlots(spec, tz, sig.bestHour), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
+      slots: postSlots(spec, tz, sig.bestHour), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage, seen, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
     const waiting = chosen.filter((n) => n in ready && !ready[n]);  // Instagram without its connection is not waited on
     if (!confirm) return { dryRun: true, ...plan, waiting, approved: reels.length };
     for (const s of plan.skipped.filter((x) => x.stalled || x.unearned)) console.log(`[auto-plan] ${s.network} ${s.why}`);
@@ -1040,7 +1051,7 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
       } catch (e) { p.refused = String(e.message || e).split(/\r?\n/)[0]; }
     }
     const refused = plan.plan.filter((p) => p.refused).map((p) => ({ slug: p.slug, network: p.network, at: p.at, why: String(p.refused).slice(0, 200) }));
-    const r = noteRun("plan", { why, booked, refused, waiting, open: plan.skipped.filter((s) => /no approved reel/.test(s.why)).length });
+    const r = noteRun("plan", { why, booked, refused, waiting, open: plan.skipped.filter((s) => s.repeats || /no approved reel/.test(s.why)).length });
     if (booked || refused.length) writeEvent("note", { text: `Booked ${booked} post${booked === 1 ? "" : "s"} by itself${refused.length ? `; ${refused.length} not booked (Post › Runs by itself)` : ""}.` });
     return r;
   })();
@@ -1328,8 +1339,10 @@ function startHelper() {
 }
 // These change neither the reels nor the posts, so the answers shared-reads.mjs keeps stay good. Asking which accounts are
 // connected used to drop them, and every page that opens asks that: the reel list was then worked out again (20 Dec 2026).
-const SHARED_CMDS = new Set(["overview", "posts", "connections", "profiles", "themes", "footage", "moments", "audio_list", "log"]);
-const changesNothing = (req) => (SHARED_CMDS.has(req.cmd) && !req.action) || (req.cmd === "storyboard" && req.action !== "swap");
+const SHARED_CMDS = new Set(["overview", "posts", "connections", "profiles", "themes", "footage", "moments", "audio_list", "log",
+  "yt_status", "footage_places", "review_list", "reject_reasons", "paused_looks", "library", "ids", "asset", "review"]);
+const changesNothing = (req) => (SHARED_CMDS.has(req.cmd) && !req.action) || (req.cmd === "storyboard" && req.action !== "swap") || req.cmd === "perf_read"
+  || (req.cmd === "live" && ((req.action === "settings" && !req.set) || req.action === "waiting"));  // the posting page's own reads
 async function ask(req) {
   if (!changesNothing(req)) forgetSharedReads();
   if (!helper) startHelper();
@@ -1950,6 +1963,7 @@ function endHelperJob(job, status, message) {
   if (status === "done") Object.assign(job, { stage: job.stages, done: 1, of: 1 });
   else job.lines.push(message);
   recordJob(job);
+  if (job.slug === "helper-perf") { perfCache.clear(); warmPerf(); }  // new readings: Results and the planner read them
   broadcast("job", job, true);
 }
 /** Queue one scheduling job. batch: shared by a week's jobs, so one "sign in" stops the rest on that network. */
@@ -2276,6 +2290,11 @@ function recordJob(job) {
 /* One open stream per browser tab. The server pushes; the page does not poll. */
 const streams = new Set();
 let broadcastTimer = null;
+/* Every open page reads the next one ahead (server/ui/js/49-ready.js), so each is told when something was saved,
+   whoever saved it: this tab, another one, or an agent over MCP. Many saves at once are one word. */
+const READS_BY_POST = new Set(["/api/ui/usage", "/api/library"]);
+let changedT = null;
+function tellChanged() { changedT ||= setTimeout(() => { changedT = null; forgetSharedReads(); writeEvent("changed", {}); }, 100); }
 function broadcast(event, job, now = false) {
   // Progress of running jobs is sent at most every 200 ms, the newest state of EACH job (several run at once: a render,
   // an AI touch, a swap); a start, an end or an error goes out at once.
@@ -2598,7 +2617,7 @@ const wsEnv = (id) => (id === (ACTIVE_WS?.id || "main") ? ENV : projectEnv(wsOf(
 const projectFiles = projectRoutes({ home: HOME_DIR, result: PYTHON.result, envOf: wsEnv, list: () => workspacesView().list, elsewhere: () => otherStudios, create: createWorkspace, bring: importProject,
   forget: forgetWorkspace, backup: (id) => backupPy("now", undefined, wsOf(id), wsEnv(id)), body, send, turn: pvTurn, color: () => WS_COLORS[readWorkspaces().list.length % WS_COLORS.length],
   path: folderArg, busy: (id) => (id === (ACTIVE_WS?.id || "main") ? [...jobs.values()].filter((j) => ["product", "explainer", "build", "remix"].includes(j.kind)) : []) });
-const extras = extraRoutes({ send, body, footMapPy, eyesPy, enginePy, voicePy, jobs, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy });
+const extras = extraRoutes({ send, body, footMapPy, seenPy, eyesPy, enginePy, voicePy, jobs, jobView, startTask, backupPy, tickProblems, folderArg, websitePy, searchesPy, gbpPy, shortPy, mentionsPy, visitsPy });
 /* Alerts to a phone or a webhook (server/notify.mjs): what it tells comes from the Problems list and Today's reels. */
 const ALERTS = createAlerts({ data: DATA, studio: PKG.version, tz: AUDIENCE_TZ, quiet: QUIET, vault: (action, input) => pyRun("studio.alert_key", action, input, 30_000, "Alerts"),
   project: () => workspacesView().list.find((x) => x.id === (ACTIVE_WS?.id || "main")) || { id: "main", name: "Main" },
@@ -2618,7 +2637,7 @@ const ROUTES = [
   postsRoutes({ QUIET, pick, AUDIENCE_TZ, py, pyResult, autoRuns, lastLesson, liveSettings, runChecks, autoReady, autoPlan, ICS_PREFIX, ask, jobs, startTask, AUTO_DRAFTS_ENV, draftsPerDay,
     draftsToday, draftsState, watchView, autoReplaceState, saveAutoReplace, staleBookings, swapping, tickReplace, startHelperReplace, STOP_KEY, startStopBookings, jobView, reviewRows, send,
     body, state: { get planning() { return Boolean(planning); }, get checking() { return Boolean(checking); } } }),
-  chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perfCached, ask, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
+  chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
     startPerfBrowser, jobView, manifests, reviewRows, send, allowed, body, shareLink }),
   workspacesRoutes({ QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, projectsSummary, cleanName, setPending, createWorkspace,
     forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
@@ -2626,7 +2645,7 @@ const ROUTES = [
   stillsRoutes({ STORY_FORMATS, DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   footageRoutes({ jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView,
     manifests, reviewRows, send, allowed, body }),
-  wordsRoutes({ ROOT, words, ask, askWorker, send, body }),
+  wordsRoutes({ ROOT, words, replayPy, ask, askWorker, send, body }),
   versionsRoutes({ DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   resultsRoutes({ research, engage, researchInput, perf, perfInput, perfQuery, perfCache, perfCached, comments, ask, startScoreAll, jobView, send, body }),
   editorRoutes({ PREMISE_PARTS, ask, askWorker, jobs, diskGuard, startRender, broadcast, jobView, send, body }),
@@ -2662,7 +2681,11 @@ async function answer(req, res) {
   // rule below (host, origin, token) sees the one real path.
   if (req.url.startsWith("/api/v1/")) req.url = "/api/" + req.url.slice(8);
   const url = new URL(req.url, "http://127.0.0.1");
-  if (req.method !== "GET" && req.method !== "HEAD") forgetSharedReads();
+  // Opening a page counts it, and the footage search is a read with a long question: neither changes a reel, a post or a number.
+  if (req.method !== "GET" && req.method !== "HEAD" && !READS_BY_POST.has(url.pathname)) {
+    forgetSharedReads();
+    res.once("finish", () => { if (res.statusCode < 400) tellChanged(); });
+  }
   // /api/collect* was renamed /api/intake* (0.12): ad blockers drop any URL ending in /collect as analytics, and the page
   // then thought the studio was down. The old name keeps working for pages and scripts written before the rename.
   if (url.pathname === "/api/collect" || url.pathname.startsWith("/api/collect/")) url.pathname = "/api/intake" + url.pathname.slice(12);
@@ -2816,7 +2839,8 @@ async function answer(req, res) {
       return send(res, 200, jobView(jobs.get(url.searchParams.get("slug"))));
     }
     if (req.method === "GET" && url.pathname === "/api/overview") {
-      const o = structuredClone(await sharedRead("overview", () => ask({ cmd: "overview" })));  // a copy: the jobs are laid on it
+      const read = url.searchParams.get("last") === "1" ? lastRead : sharedRead;  // a tab's first look (shared-reads.mjs)
+      const o = structuredClone(await read("overview", () => ask({ cmd: "overview" })));  // a copy: the jobs are laid on it
       o.reels.forEach((r) => { r.job = jobView(jobs.get(r.slug)); });
       const known = new Set(o.reels.map((r) => r.slug));
       // Only a reel being built is a card; footage scans, folder checks and imports are not reels.

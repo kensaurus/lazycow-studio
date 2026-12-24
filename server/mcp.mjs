@@ -221,7 +221,10 @@ const STORY_SCENE = { type: "object", additionalProperties: false, properties: {
   do: { type: "string", enum: ["tap", "type", "look"], description: "What happens. tap and type need at and to." },
   at: BOX("Where it is pressed or typed: x, y, w, h from 0 to 1 of the picture."), look: BOX("Where the result is: the camera settles there."),
   words: { type: "string", maxLength: 60, description: "On the screen: 2 to 5 words." }, say: { type: "string", maxLength: 220, description: "What the voice says: one short sentence." },
-  as: { type: "string", enum: ["app", "full", "words"], description: "app: inside a frame. full: the picture fills the film (photos, places). words: only words." },
+  as: { type: "string", enum: ["app", "full", "words", "pile", "wall", "storm", "roll"], description: "app: inside a frame. full: the picture fills the film (photos, places). words: only words. pile, wall, storm: several pictures at once (pics). roll: short lines run past and stop on words (others)." },
+  lift: BOX("The part of the screen that comes off it, large enough to read on a small phone."),
+  pics: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 8, description: "For pile, wall and storm: ids of pictures." },
+  others: { type: "array", items: { type: "string", maxLength: 30 }, minItems: 3, maxItems: 8, description: "For roll: the lines that run past." },
   from: { type: "number", description: "Recordings: start at this second." }, sec: { type: "number", description: "Length in seconds; the voice sets it when left out." }, speed: { type: "number" }, hold: { type: "number" } } };
 /* The Story formats of photo posts (shared/story-formats.json, BL-185; inlined for the npm package, which has no shared/:
    test/story-formats.test.mjs keeps the two in step). */
@@ -474,6 +477,33 @@ const TOOLS = [
     },
   },
   {
+    name: "keep_camera_films",
+    title: "Copy films a camera deletes",
+    description: "Cameras, recorders and their computers that delete films after some days: the studio copies the new ones into the library at every look for new footage, before they go. Without from: the places it copies from, how many films it has kept and what went wrong. With from: copy from this folder on this computer too. With remove: stop copying from that place (what was copied stays). A folder on another computer (user@computer:folder) uses the person's own SSH key, so only a person adds it, in Make › Footage › Sources.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        from: { type: "string", minLength: 2, maxLength: 600, description: "The full path of a folder on this computer." },
+        label: { type: "string", maxLength: 60, description: "A name for it, such as Sky camera." },
+        match: { type: "string", maxLength: 80, description: "Only files whose name fits, such as *-vertical.mp4." },
+        skip_start: { type: "number", minimum: 0, maximum: 60, description: "Seconds left out at the start of each video (a title card)." },
+        skip_end: { type: "number", minimum: 0, maximum: 60, description: "Seconds left out at the end." },
+        remove: { type: "string", description: "The id of a place to stop copying from." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Copy films a camera deletes", ...LOCAL_WRITE, idempotentHint: true },
+    async run(a) {
+      if (a.remove) { const r = await studio("POST", "/api/sources/keep/remove", { id: a.remove }); return reply(r.removed ? `Stopped copying from ${a.remove}. What was copied stays.` : `There is no place called ${a.remove}.`, r); }
+      if (a.from) {
+        const r = await studio("POST", "/api/sources/keep", { from: a.from, label: a.label, match: a.match, skipStart: a.skip_start, skipEnd: a.skip_end, local: true });  // the studio refuses another computer: one reader of addresses
+        return reply(`New films in ${a.from} are now copied at every look. The first look is running: job_status slug=footage.`, r);
+      }
+      const v = await studio("GET", "/api/sources/keep");
+      return reply((v.places || []).map((p) => `- ${p.label} (${p.id}): ${p.kept} kept${p.error ? `; last look: ${p.error}` : ""}`).join("\n") || "Copying from no camera yet.", v);
+    },
+  },
+  {
     name: "make_reels",
     title: "Make reels (autopilot)",
     description: "Start making new reels: one per theme from the newest footage (clips picked by the studio, approved words, licence-clean music), each queued to render one after another. Returns the new slugs; follow each with job_status. Rendering takes minutes per reel. The new reels still need a person's review and approval in the studio before they can be published.",
@@ -537,6 +567,72 @@ const TOOLS = [
       const r = await studio("POST", "/api/assemble", { theme: a.theme, slug: a.slug, faces: !!a.faces, since: a.since || null, ...(a.render === false ? { render: false } : {}) }, { timeoutMs: 600_000 });
       if (a.render === false) return reply(`Planned ${a.slug}; nothing is rendered yet. Look at it with reel_storyboard, then render_reel.`, { slug: a.slug, theme: a.theme, clips: r.project?.shots?.length, job: null });
       return reply(`Made ${a.slug} and queued it to render (${r.job?.status || "queued"}). Check progress with job_status slug=${a.slug}.`, { slug: a.slug, theme: a.theme, clips: r.project?.shots?.length, job: r.job });
+    },
+  },
+  {
+    name: "find_happenings",
+    title: "What happened: pictures by day",
+    description: "What was filmed, day by day (or folder by folder where files carry no date), the days with the most pictures nobody has been shown first. Name one day in where to get every file of it in order, with its id, what it shows and, for a video, how many seconds are still unseen. Then look at the pictures or ask the person what happened that day, and tell it with make_happening. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        where: { type: "string", maxLength: 200, description: "One day (YYYY-MM-DD) or folder from an earlier answer: every file of it, in the order it was filmed." },
+        limit: { type: "integer", minimum: 1, maximum: 100, default: 15, description: "How many days." },
+        people: { type: "boolean", default: false, description: "Count files with people in them too (they need consent or Blur faces before approval)." },
+      },
+      additionalProperties: false,
+    },
+    outputSchema: shape({ days: { type: "integer" }, happenings: { type: "array", items: shape({ where: S, files: { type: "integer" }, new: { type: "integer" }, videos: { type: "integer" }, shows: L,
+      items: { type: "array", items: shape({ id: { type: "integer" }, kind: S, at: SN, shows: L, new: B }, ["id", "kind"]) } }, ["where", "files", "new"]) } }, ["happenings"]),
+    annotations: { title: "What happened", ...RO },
+    async run(a) {
+      const v = await studio("GET", `/api/happenings?limit=${a.limit || 15}&each=${a.where ? 400 : 8}${a.where ? `&where=${encodeURIComponent(a.where)}` : ""}${a.people ? "&people=1" : ""}`, undefined, { timeoutMs: 600_000 });
+      const days = v.happenings || [];
+      if (!days.length) return reply(a.where ? `Nothing was filmed at ${a.where} that this project may show. find_happenings without where lists the days.` : "No footage yet: add_footage_folder first.", v);
+      const line = (x) => `  ${x.id} ${x.kind}${x.seconds ? ` ${x.seconds} s (${x.unseen} s unseen)` : ""}${x.is360 ? " 360" : ""}${x.new ? "" : " (shown before)"}: ${x.shows.join(", ")}`;
+      return reply(days.map((d) => [`${d.where}: ${d.new} of ${d.files} never shown (${d.videos} videos); ${d.shows.join(", ")}`, ...(a.where ? d.items.map(line) : [])].join("\n")).join("\n"), v);
+    },
+  },
+  {
+    name: "make_happening",
+    title: "Make a reel about one thing that happened",
+    description: "Make a draft about one real event (a pizza evening, a room being rebuilt, the first snow) from files you choose with find_happenings, in the order they are shown, with words written for it. Say only what is true and visible: look at the pictures or ask the person first. The title goes on the first picture and should open the story; a line starts on the picture it belongs to (not the first or the last one, which carry the title and the project's name). Photos never stand still and stay at most 1.5 s. It then waits for a person's review.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "object", properties: { ja: { type: "string", maxLength: 90 }, en: { type: "string", maxLength: 90 } }, additionalProperties: false, description: "The headline. One language is enough; a line break is allowed." },
+        clips: {
+          type: "array", minItems: 4, maxItems: 24, description: "The files, in the order they are shown.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "integer", description: "From find_happenings." },
+              sec: { type: "number", minimum: 0.5, maximum: 4, description: "Seconds on screen (photos: at most 1.5)." },
+              start: { type: "number", minimum: 0, description: "Videos: from this second. Left out: the best seconds nobody was shown." },
+              quiet: { type: "boolean", description: "Videos: leave its own sound out (somebody talks in it)." },
+              move: { type: "string", description: "Photos: in, out, left, right, up or down. 360 photos: the camera's turn. Left out: chosen so no two neighbours move alike." },
+              focus: { type: "array", items: { type: "number", minimum: 0, maximum: 1 }, minItems: 2, maxItems: 2, description: "Photos: where the camera ends, as [across, down] from 0 to 1 (a 360 photo or video: across only). Left out: what stands out." },
+              line: { type: "object", properties: { ja: { type: "string", maxLength: 90 }, en: { type: "string", maxLength: 90 } }, additionalProperties: false, description: "Words that start on this picture." },
+            },
+            required: ["id"], additionalProperties: false,
+          },
+        },
+        slug: { type: "string", pattern: SLUG, description: "A new name: lowercase letters, digits and dashes. It starts with ev-, which is put in front when missing." },
+        caption: { type: "object", properties: { ja: { type: "string", maxLength: 1500 }, en: { type: "string", maxLength: 1500 } }, additionalProperties: false, description: "The post's text. Left out: the title and the lines." },
+        look: { type: "string", description: "A picture look from the editor (such as whip, ridge, jump), or plain. Left out: one the last reels did not use." },
+        sound: { type: "string", enum: ["music", "ambient", "under"], default: "music", description: "music; ambient = the clips' own sound only; under = their own sound with music quiet under it." },
+        mood: { type: "string", enum: ["calm", "steady", "lively"], description: "The music's pace." },
+        people: { type: "boolean", default: false, description: "Allow files with people in them (they need consent or Blur faces before approval)." },
+        render: { type: "boolean", default: true, description: "false: plan only; look at it with reel_storyboard, then render_reel." },
+      },
+      required: ["title", "clips"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Make a reel about one event", ...LOCAL_WRITE },
+    async run(a) {
+      const r = await studio("POST", "/api/happenings", a, { timeoutMs: 600_000 });
+      const p = r.project, sec = (p.shots || []).reduce((n, s) => n + s.sec, 0);
+      return reply(`${r.job ? "Made" : "Planned"} ${p.slug}: ${p.shots.length} pictures, ${sec} s. ${r.job ? `It renders now (job_status slug=${p.slug}); then the owner watches it at ${REVIEW}.` : "Nothing is rendered yet: reel_storyboard, then render_reel."}`, { slug: p.slug, seconds: sec, clips: p.shots.length, look: p.look || "plain", job: r.job });
     },
   },
   {
@@ -711,7 +807,7 @@ const TOOLS = [
         name: { type: "string", pattern: KIT_NAME, description: "The app's kit name." },
         stories: { type: "array", maxItems: 8, items: { type: "object", additionalProperties: false, required: ["id", "scenes"], properties: {
           id: { type: "string", pattern: KIT_NAME, maxLength: 30 }, kind: { type: "string", enum: ["feature", "tour", "teaser"] }, title: { type: "string", maxLength: 60 },
-          scenes: { type: "array", minItems: 1, maxItems: 16, items: STORY_SCENE }, end: { type: "object", additionalProperties: false, properties: { say: { type: "string", maxLength: 220 } } } } } },
+          scenes: { type: "array", minItems: 1, maxItems: 16, items: STORY_SCENE }, end: { type: "object", additionalProperties: false, properties: { say: { type: "string", maxLength: 220 }, words: { type: "string", maxLength: 60, description: "The line under the app's name; the app's own line when left out." } } } } } },
         readings: { type: "object", additionalProperties: { type: "string", maxLength: 60 }, description: "Word to how it is said. Replaces the ones there are." },
         files: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 24, description: "Full paths of screenshots or recordings on this computer to add for the stories." },
       },
@@ -1671,6 +1767,27 @@ const TOOLS = [
       return reply([v.level === "off" ? "Checks are off in this project." : `${v.count} sign${v.count === 1 ? "" : "s"} in ${lines.length} text${lines.length === 1 ? "" : "s"}.`, ...lines].join("\n"), v);
     },
   },
+  /* ---------- words: did a change to the words-and-picture rule break a judged line (py/studio/replay.py) ---------- */
+  {
+    name: "replay_lines",
+    title: "Words: judged lines under today's rule",
+    description: "After a change to the rule that says which on-screen words suit which picture: ask it again about every line that was already judged (by the AI review of the finished reel, or by a person), and list what turned. `back` = words over the wrong picture that pass again; `refused` = good words that are refused now, so the rule became too strict. Also how many lines the rule and the verdict never agreed on, with the first ones. No video is made and no AI is asked. Read-only: a person accepts the new answers in a terminal (python -m studio replay accept).",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    outputSchema: shape({ cases: N, bad: N, good: N, code: S, back: { type: "array", items: shape({ id: S, ja: S, why: S }) }, refused: { type: "array", items: shape({ id: S, ja: S, why: S }) }, better: N, openBad: N, openGood: N }, ["cases", "back", "refused"]),
+    annotations: { title: "Judged lines under today's rule", ...RO },
+    async run() {
+      const v = await studio("GET", "/api/words/replay"), open = v.open || { bad: [], good: [] };
+      const row = (r) => `- ${r.id} "${r.ja}"${r.en ? ` (${r.en})` : ""} over ${(r.shots || []).map((s) => `${s.clip} [${(s.tags || []).join(", ")}]`).join(" | ")}${r.why ? `: ${r.why}` : ""}`;
+      const { open: _, better, ...rest } = v;
+      return reply([`${v.cases} judged lines (${v.bad} bad, ${v.good} good), rule ${v.code}${v.accepted ? `, compared with ${String(v.accepted.at).slice(0, 10)}` : ": nothing to compare with yet. Run python -m studio replay once before changing the rule"}.`,
+        ...(v.added && v.accepted ? [`${v.added} of them are new since the last saved run: there is no earlier answer to compare with.`] : []),
+        ...(v.leftOut ? [`${v.leftOut} more left out: the library does not know a clip under them (is the footage folder there?).`] : []),
+        ...(v.damaged?.length ? [`Not read, the reel's file is damaged: ${v.damaged.join(", ")}.`] : []),
+        `Bad words that pass again: ${v.back.length}`, ...v.back.map(row), `Good words refused now: ${v.refused.length}`, ...v.refused.map(row),
+        `Now right: ${better.length}. Open as before: ${open.bad.length} bad that pass, ${open.good.length} good that are refused.`, ...open.bad.slice(0, 5).map(row)].join("\n"),
+        { ...rest, better: better.length, openBad: open.bad.length, openGood: open.good.length, openFirst: [...open.bad.slice(0, 10), ...open.good.slice(0, 10)].map(({ id, ja, why }) => ({ id, ja, why })) });
+    },
+  },
   /* ---------- words: how deep the bank is, and new lines for a person to approve (py/studio/wording.py) ---------- */
   {
     name: "word_bank",
@@ -1763,6 +1880,20 @@ const TOOLS = [
       const v = await studio("GET", `/api/footage/map${a.over ? `?over=${a.over}` : ""}`);
       const groups = (v.groups || []).map((g) => `- ${g.label}: ${g.count ?? g.n ?? ""} clips`);
       return reply([v.sentence, "", "Film next:", ...(v.filmNext || []).map((f) => `- ${f.says}`), "", "Groups:", ...groups].join("\n"), { count: v.count, over: v.over, groups: v.groups, seasons: v.seasons, filmNext: v.filmNext, sentence: v.sentence, seconds: v.seconds ?? null });
+    },
+  },
+  {
+    name: "seen_again",
+    title: "Footage: what viewers saw again",
+    description: "Per channel, how much of each video that channel had already shown in the days before (shots that look alike count as the same, whatever the file is called) and how many of its lines it had already said, for the last 30 days and for what is booked; the scenes shown most; the best scenes nobody has been shown yet; and the numbers said most. Plan posts does not book a reel over the limit it names. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "What viewers saw again", ...RO },
+    async run() {
+      const v = await studio("GET", "/api/seen"), pct = (x) => (x == null ? "none" : `${Math.round(100 * x)}%`);
+      const nets = Object.entries(v.networks || {}).map(([n, x]) => `- ${n}: ${pct(x.past.footage)} of the footage seen before (${x.past.n} videos in 30 days); booked: ${pct(x.ahead.footage)} (${x.ahead.n})`);
+      const over = Object.entries(v.networks || {}).flatMap(([n, x]) => x.videos.filter((y) => y.ahead && y.over).map((y) => `- ${y.slug} on ${n}, ${y.at.slice(0, 10)}: ${pct(y.share)}`));
+      return reply([`Counted over ${v.window} days; over ${pct(v.max)} is too much.`, ...nets, ...(over.length ? ["", "Booked, and repeating too much:", ...over] : []), "",
+        `Scenes: ${v.shown} of ${v.scenes} shown at least once; ${v.freshCount} never.`, `Shown most: ${(v.most || []).slice(0, 5).map((c) => `${c.tags.join("/")} ×${c.times}`).join(", ") || "none"}`].join("\n"), v);
     },
   },
   {
@@ -2048,6 +2179,11 @@ const ASKED_AS = {
   visits_by_reel: "traffic website clicks bookings came | サイト訪問 アクセス 流入",
   youtube_metadata: "title description tags seo hashtag | タイトル 説明文 タグ ハッシュタグ",
   footage_map: "library clips what to film next missing | 素材 撮影 何を撮 映像の地図",
+  find_happenings: "event story day what happened album trip evening unused pictures | できごと 出来事 思い出 その日 何があった 使っていない写真",
+  make_happening: "event story day tell what happened from photos album | できごとの動画 思い出の動画 写真から動画",
+  keep_camera_films: "timelapse sky trail security camera recorder copy before deleted import ssh | カメラ 消える前に 取り込み 自動 空 タイムラプス",
+  replay_lines: "regression rule change broke captions wrong picture judged test check again | ルールを変 判定をやり直 文字と映像 回帰",
+  seen_again: "repeat repetitive same footage monotonous boring duplicate | くり返し 同じ映像 マンネリ 見たことがある",
   moments: "index progress clips | 素材の読み込み 場面",
   index_moments: "scan analyse clips again | 素材を読み込 素材を解析",
   closer_look: "vision model ollama signs settings | 画像認識 看板",

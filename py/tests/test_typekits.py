@@ -41,6 +41,6 @@ def test_vary_look_dresses_a_new_reel_and_a_night_keeps_the_house_grade(monkeypa
 
     monkeypatch.setattr(typekits, "recent", lambda n=typekits.RECENT: [])
     day = service.vary_look({}, "column", random.Random(3))
-    assert {"typeKit", "palette", "motion", "grade"} <= set(day)
+    assert {"typeKit", "palette", "motion", "ending", "grade"} <= set(day)
     seen = {service.vary_look({}, "column", random.Random(s), night=True)["grade"] for s in range(30)}
     assert seen == {"house"}

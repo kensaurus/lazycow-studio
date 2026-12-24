@@ -35,7 +35,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { lineBox, storyLayout } from "../shared/story-layout.mjs";
-import { enFont, kitOf, motionOf, paletteOf, useKitFonts, type Kit, type Motion, type Palette } from "./typekit";
+import { endingOf, enFont, kitOf, motionOf, paletteOf, useKitFonts, type Ending, type Kit, type Motion, type Palette } from "./typekit";
 import { spokenStates } from "../shared/spoken.mjs";
 import {
   EmberOverlay, FilmOverlay, HoldShot, ImpactShot, JumpShot, KickerLine, LettersOpen, LoopTail, Meter, MirrorShot, MonoShot, MoveShot, Numeral, OVERLAP, PrintShot, PulseShot, StepShot, PunchFlash, PunchShot, Rail, SplitShots, TypedHook, Weave,
@@ -138,6 +138,8 @@ export type StoryProps = {
   typeKit?: string | null;
   palette?: string | null;
   motion?: string | null;
+  /** How the name closes the reel (shared/type-kits.json endings); missing = in the middle. */
+  ending?: string | null;
   /** How the words sit on screen (py/studio/premise.py TEXTS): captions (the headline, then lines replacing each
    *  other), single (the headline held, no lines), stack (lines stay and build a list), topline (one plain line at the
    *  top, like a phone's text tool). Missing = captions. */
@@ -414,7 +416,9 @@ const Line: React.FC<{ beat: StoryBeat; style: TextStyle }> = ({ beat, style }) 
       }}
     >
       <div style={{ width: 56, height: 3, background: p.bar, opacity: 0.85, marginBottom: 18, boxShadow: SHADOW }} />
+      {/* lang="ja" + auto-phrase: a long line breaks between phrases, never inside コンクリート (24 Dec) */}
       <div
+        lang="ja"
         style={{
           fontFamily: k.jaFamily,
           fontWeight: k.lineWeight,
@@ -424,6 +428,9 @@ const Line: React.FC<{ beat: StoryBeat; style: TextStyle }> = ({ beat, style }) 
           textShadow: SHADOW,
           letterSpacing: "0.04em",
           whiteSpace: "pre-line",
+          wordBreak: "auto-phrase" as "normal",
+          lineBreak: "strict",
+          textWrap: "balance",
         }}
       >
         <SpokenText text={beat.ja} spoken={beat.spoken} />
@@ -446,7 +453,7 @@ const Line: React.FC<{ beat: StoryBeat; style: TextStyle }> = ({ beat, style }) 
   );
 };
 
-const End: React.FC<{ beat: StoryBeat; handle: string }> = ({ beat, handle }) => {
+const End: React.FC<{ beat: StoryBeat; handle: string; ending: Ending }> = ({ beat, handle, ending }) => {
   const { width, height } = useVideoConfig();
   const { alpha, live } = useBeatProgress(beat);
   const { k, p } = useDress();
@@ -456,35 +463,56 @@ const End: React.FC<{ beat: StoryBeat; handle: string }> = ({ beat, handle }) =>
   // A registered name written as kanji then a Latin "A&B" part (the ranch's) sets the two parts on two lines.
   const split = /^([^\x00-\x7F]+)([A-Za-z]+&[A-Za-z]+)$/.exec(beat.ja);
   const [kanji, latin] = split ? [split[1], split[2].replace("&", " & ")] : [beat.ja, beat.en];
+  const ja = (size: number, spacing = "0.5em"): React.CSSProperties => ({ fontFamily: k.jaFamily, fontWeight: k.lineWeight, fontSize: size, letterSpacing: spacing });
+  const en = (size: number): React.CSSProperties => ({ ...enFont(k), fontSize: size, lineHeight: 1.05 });
+  const at = (size: number): React.CSSProperties => ({ ...enFont(k), textTransform: undefined, fontSize: size * Math.min(1, k.enScale), letterSpacing: "0.06em" });
+  // Every ending stays inside the text area; only the middle card darkens the whole picture.
+  const box: React.CSSProperties = { position: "absolute", left: L.end.x, width: L.end.w, display: "flex", flexDirection: "column", color: p.text, textShadow: SHADOW, opacity: alpha };
+  const low = height - (L.safe.bottom ?? L.end.y + L.end.h) + 8;
+  if (ending === "sign") return (
+    <>
+      <AbsoluteFill style={{ background: "linear-gradient(to top, rgba(20,22,18,0.62) 0%, rgba(20,22,18,0.38) 34%, rgba(20,22,18,0) 58%)", opacity: alpha }} />
+      <div style={{ ...box, bottom: low, alignItems: "flex-start" }}>
+        <div style={{ width: 64, height: 3, background: p.bar, marginBottom: 18 }} />
+        <div style={en(big * 0.8)}>{latin || kanji}</div>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 22, marginTop: 12 }}>
+          {latin ? <span style={ja(36, "0.18em")}>{kanji}</span> : null}{handle ? <span style={at(38)}>{handle}</span> : null}
+        </div>
+      </div>
+    </>
+  );
+  if (ending === "big") return (
+    <>
+      <AbsoluteFill style={{ background: "linear-gradient(to right, rgba(20,22,18,0.6), rgba(20,22,18,0.12))", opacity: alpha }} />
+      <div style={{ ...box, top: L.end.y - (L.vertical ? 60 : 0), alignItems: "flex-start" }}>
+        {(latin || kanji).split(/ (?=& )|(?<=&) /).map((w, i) => <div key={i} style={{ ...en(big * 1.42), lineHeight: 0.98 }}>{w}</div>)}
+        <div style={{ display: "flex", alignItems: "baseline", gap: 24, marginTop: 26 }}>
+          {latin ? <span style={ja(34, "0.2em")}>{kanji}</span> : null}{handle ? <span style={at(32)}>{handle}</span> : null}
+        </div>
+      </div>
+    </>
+  );
+  if (ending === "strip") return (
+    <>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: low, height: 168, background: "rgba(20,22,18,0.72)", borderTop: `3px solid ${p.bar}`, opacity: alpha }} />
+      <div style={{ ...box, bottom: low, height: 168, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 24 }}>
+        <span style={en(big * 0.6)}>{latin || kanji}</span>
+        <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+          {latin ? <span style={{ ...ja(34, "0.2em"), marginRight: "-0.2em" }}>{kanji}</span> : null}{handle ? <span style={at(34)}>{handle}</span> : null}
+        </span>
+      </div>
+    </>
+  );
   return (
     <>
       <AbsoluteFill style={{ background: "rgba(20,22,18,0.38)", opacity: alpha }} />
-      <div
-        style={{
-          position: "absolute",
-          left: L.end.x,
-          top: L.end.y,
-          width: L.end.w,
-          height: L.end.h,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          color: p.text,
-          textShadow: SHADOW,
-          opacity: alpha,
-        }}
-      >
-        <div style={{ fontFamily: k.jaFamily, fontWeight: k.lineWeight, fontSize: 40, letterSpacing: "0.5em", marginRight: "-0.5em" }}>
-          {kanji}
-        </div>
-        <div style={{ ...enFont(k), fontSize: big, lineHeight: 1.05, marginTop: 6 }}>
-          {latin}
-        </div>
+      <div style={{ ...box, top: L.end.y, height: L.end.h, alignItems: "center", justifyContent: "center" }}>
+        <div style={{ ...ja(40), marginRight: "-0.5em" }}>{kanji}</div>
+        <div style={{ ...en(big), marginTop: 6 }}>{latin}</div>
         {handle ? (
           <>
             <div style={{ width: 64, height: 2, background: p.rule, margin: "22px 0 18px", boxShadow: "0 0 0 1px rgba(250,248,241,0.6)" }} />
-            <div style={{ ...enFont(k), textTransform: undefined, fontSize: 38 * Math.min(1, k.enScale), letterSpacing: "0.06em" }}>{handle}</div>
+            <div style={at(38)}>{handle}</div>
           </>
         ) : null}
       </div>
@@ -538,7 +566,7 @@ const TopLine: React.FC<{ beat: StoryBeat }> = ({ beat }) => {
   );
 };
 
-export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 = [], layers16x9 = [], beats, handle, bed, style = "column", look = null, recipe = null, kicker = null, loop = false, typeKit = null, palette = null, motion = null, textMode = null }) => {
+export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 = [], layers16x9 = [], beats, handle, bed, style = "column", look = null, recipe = null, kicker = null, loop = false, typeKit = null, palette = null, motion = null, ending = null, textMode = null }) => {
   const { fps, width, height } = useVideoConfig();
   const dress = React.useMemo(() => ({ k: kitOf(typeKit), p: paletteOf(palette), m: motionOf(motion) }), [typeKit, palette, motion]);
   useKitFonts(dress.k);
@@ -612,7 +640,7 @@ export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 =
             </React.Fragment>
           );
         }
-        return <End key={i} beat={beat} handle={handle} />;
+        return <End key={i} beat={beat} handle={handle} ending={endingOf(ending)} />;
       })}
       {shots[0]?.fg && width <= height && (look === null || look === "ember") ? (
         <Sequence from={0} durationInFrames={Math.round(shots[0].durationSec * fps)}>
