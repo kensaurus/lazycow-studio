@@ -312,6 +312,7 @@ def _themes_changed() -> None:
     out again on the next ask, so the theme badges and the runway show the new theme at once, not ten minutes later."""
     _FILM.update(at=0.0, asked=True, child=0.0)  # worked out now: not the kept answer, nor one begun before the change
     _FOOTAGE.pop("data", None)
+    _FOOTAGE["themes"] = _FOOTAGE.get("themes", 0) + 1  # a count begun before this change is not kept
 
 
 def _film_file() -> Path:
@@ -886,15 +887,22 @@ def handle(req: dict) -> object:
 
         from studio import footage
 
+        # The count takes 5 s, and this service answers one request at a time: the server asks with peek, counts in a
+        # process of its own and hands the answer in (counted, for the state it was begun on). 25 Dec 2026: Review and
+        # Words, opened right after Today, waited 4 s behind it.
+        if "counted" in req:
+            *was, themes = (int(n) for n in req["of"].split())
+            if themes == _FOOTAGE.get("themes", 0):  # a theme saved meanwhile: shown once, not kept
+                _FOOTAGE.update(data=req["counted"], at=_t.time(), stamp=tuple(was))
+            return req["counted"]
         # Kept ten minutes, and counted again as soon as a reel is made or changed (BL-134: the estimate stayed put
         # while reels were being made from the clips it counted).
         stamp = _reels_stamp()
         if req.get("fresh") or not _FOOTAGE.get("data") or _t.time() - _FOOTAGE.get("at", 0) > 600 or _FOOTAGE.get("stamp") != stamp:
-            from studio import premise
-            from studio.projects import all_projects
-
-            # what kinds of reel the last 20 were (studio.premise, 7 Dec 2026): the variety the look alone did not give
-            _FOOTAGE.update(data={**footage.health(), "kinds": premise.spread(all_projects())}, at=_t.time(), stamp=stamp)
+            if req.get("peek"):
+                # as text: a file time in nanoseconds is more than a JavaScript number holds, and came back changed
+                return {"count": " ".join(map(str, (*stamp, _FOOTAGE.get("themes", 0))))}
+            _FOOTAGE.update(data=footage.report(), at=_t.time(), stamp=stamp)
         return _FOOTAGE["data"]
     if cmd == "moments":  # how much of the footage is read into moments (studio.moments)
         from studio import moments

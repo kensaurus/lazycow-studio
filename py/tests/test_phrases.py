@@ -74,3 +74,97 @@ def test_the_picture_score_is_read_from_a_plain_copy_after_the_first_time(tmp_pa
     monkeypatch.setattr(aesthetic, "DATA", tmp_path)
     (tmp_path / "bin" / "head.npy").write_bytes(b"half")
     assert aesthetic._plain(head)[0].tolist() == w.tolist()
+
+
+class _Torch:
+    """As much of torch as working out a phrase needs."""
+    @staticmethod
+    def no_grad():
+        import contextlib
+
+        return contextlib.nullcontext()
+
+
+class _Row(np.ndarray):
+    def norm(self, dim, keepdim):
+        return np.linalg.norm(self, axis=dim, keepdims=keepdim)
+
+    def float(self):
+        return self
+
+    def numpy(self):
+        return np.asarray(self)
+
+
+def _model(asked):
+    class Model:
+        def encode_text(self, words):
+            asked.append(words)
+            return np.array([[3.0, 4.0]], dtype="float32").view(_Row)
+
+    return Model()
+
+
+def test_the_library_asks_its_model_for_a_phrase_once_in_all_starts(monkeypatch):
+    asked = []
+    monkeypatch.setattr(library, "_model", lambda: (_model(asked), None, lambda q: q, None, _Torch, None))
+    library.text_embedding.cache_clear()
+    first = library.text_embedding("a fire at dusk")
+    library.text_embedding.cache_clear()  # what a new start of the studio has: nothing in memory
+    again = library.text_embedding("a fire at dusk")
+    library.text_embedding.cache_clear()
+    assert len(asked) == 1, "14 s of every start were phrases worked out again"
+    assert first.tolist() == again.tolist() == pytest.approx([0.6, 0.8]) and not again.flags.writeable
+
+
+def test_the_moments_ask_their_model_for_a_phrase_once_in_all_starts(monkeypatch):
+    from studio import moments
+
+    asked = []
+    monkeypatch.setitem(sys.modules, "torch", _Torch)
+    monkeypatch.setattr(moments, "_model_named", lambda name: (_model(asked), None, lambda q: q, name))
+    moments._text.cache_clear()
+    first = moments._text("t/m", "a fire at dusk")
+    moments._text.cache_clear()
+    again = moments._text("t/m", "a fire at dusk")
+    moments._text.cache_clear()
+    assert len(asked) == 1 and first.tolist() == again.tolist() == pytest.approx([0.6, 0.8])
+
+
+def test_two_searches_at_once_load_the_model_once(monkeypatch):
+    import time
+
+    loads = []
+
+    def load():
+        if library._MODEL is None:
+            loads.append(1)
+            time.sleep(0.1)
+            library._MODEL = "the model"
+
+    monkeypatch.setattr(library, "_MODEL", None)
+    monkeypatch.setattr(library, "_load_model", load)
+    got = []
+    both = [threading.Thread(target=lambda: got.append(library._model())) for _ in range(4)]
+    [t.start() for t in both], [t.join() for t in both]
+    assert loads == [1] and got == ["the model"] * 4
+
+
+def test_the_footage_count_is_handed_in_and_kept_only_for_the_state_it_was_begun_on(monkeypatch):
+    from studio import footage
+
+    monkeypatch.setattr(service, "_FOOTAGE", {})
+    state = [(3, 1766599873123456789)]
+    monkeypatch.setattr(service, "_reels_stamp", lambda: state[0])
+    monkeypatch.setattr(footage, "report", lambda: pytest.fail("the service counted itself: every page waits"))
+    peek = lambda **more: service.handle({"cmd": "footage", "peek": True, **more})  # noqa: E731
+    of = peek()["count"]
+    assert isinstance(of, str), "a number this large comes back from the server rounded: nothing was ever kept"
+    assert service.handle({"cmd": "footage", "counted": {"reelsLeft": 7}, "of": of}) == {"reelsLeft": 7}
+    assert peek() == {"reelsLeft": 7} == service.handle({"cmd": "footage"}), "kept"
+    assert "count" in peek(fresh=True)
+    state[0] = (4, 200)  # a reel was made
+    of = peek()["count"]
+    service._themes_changed()  # and a theme saved while the count ran
+    assert service.handle({"cmd": "footage", "counted": {"reelsLeft": 6}, "of": of}) == {"reelsLeft": 6}
+    assert "count" in peek(), "the count from before the theme is not kept"

@@ -90,6 +90,19 @@ def test_search_reads_all_stretches_at_once_and_says_what_one_by_one_would(monke
     assert found[99] == [] and found["_stats"] == pytest.approx((np.mean(every), np.std(every)), abs=1e-5)
 
 
+def test_another_programs_changes_to_the_index_are_seen_after_two_seconds(indexed, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(moments.time, "monotonic", lambda: now[0])
+    moments._cache.clear()
+    assert set(moments._index()["rows"]) == {101, 102}
+    with connect() as con:  # read again by a job in a process of its own
+        con.execute("DELETE FROM moments WHERE asset_id = 102")
+    now[0] += 1.9
+    assert set(moments._index()["rows"]) == {101, 102}, "one footage check asks 44 times: the catalog is read once"
+    now[0] += 0.2
+    assert set(moments._index()["rows"]) == {101}
+
+
 def test_fit_for_gives_one_video_a_fit_per_second_on_clips_scale(indexed):
     times, sims = moments.fit_for(101, "lake")
     assert len(times) == len(sims) == 8

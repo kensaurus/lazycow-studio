@@ -13,6 +13,7 @@ import { DROP_TYPES, closeDrop, dropState, openDrop, saveUpload } from "../dropb
 import { checkFolder, typedFolder } from "../fspick.mjs";
 import { headlineOf } from "../helper.mjs";
 import { closePickup, openPickup, pickupState } from "../pickup.mjs";
+import { shareRuns } from "../py.mjs";
 import { NET_RX, SLUG_RX, approvalRefusal, onNetwork, readJson } from "../trust.mjs";
 import qrcode from "qrcode-generator";
 
@@ -22,6 +23,17 @@ export function footageRoutes(use) {
     jobs, folderArg, writeEvent, jobView, manifests, reviewRows, send, allowed, body } = use;
   let dropQuiet = null;
   const importing = () => jobs.get("gphotos")?.status === "running";
+  const counting = shareRuns();
+  /** The kept answer, or a new count in a process of its own: the footage service answers one request at a time, and
+      every page would wait the 5 s with it. */
+  async function footageHealth(/** @type {boolean} */ fresh) {
+    const had = await ask({ cmd: "footage", peek: true, fresh });
+    if (!had?.count) return had;
+    return counting(`${had.count} ${fresh}`, async () => {
+      const counted = await pyResult(["footage", "health"]).catch((/** @type {any} */ e) => { console.error(`[footage] counted in the service instead: ${e.message || e}`); return null; });
+      return ask(counted ? { cmd: "footage", counted, of: had.count } : { cmd: "footage", fresh });
+    });
+  }
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     if (req.method === "POST" && url.pathname === "/api/footage/scan") {
       return send(res, 200, jobView(startTask("footage", "scan", ["library", "--ingest", "--scan", "--look"])));
@@ -218,7 +230,7 @@ export function footageRoutes(use) {
     /* Footage health: per camera, reuse, reels of runway left, what to film next with which camera (cached 10 min;
        ?fresh=1 recounts). POST /api/footage/cameras reads each file's own camera make and model (a job). */
     if (req.method === "GET" && url.pathname === "/api/footage/health") {
-      return send(res, 200, await ask({ cmd: "footage", fresh: url.searchParams.get("fresh") === "1" }));
+      return send(res, 200, await footageHealth(url.searchParams.get("fresh") === "1"));
     }
     /* Where the footage was filmed: files with a GPS position grouped on a ~100 m grid (no file's own position), with
        the home place and its radius, for the Footage map. Read only; kept 10 min, ?fresh=1 recounts. */

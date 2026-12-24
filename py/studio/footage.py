@@ -118,6 +118,14 @@ def health(now: datetime | None = None) -> dict:
         return _health(now)
 
 
+def report() -> dict:
+    """health(), and what kinds of reel the last 20 were (studio.premise, 7 Dec 2026): the variety the look alone did not give."""
+    from studio import premise
+    from studio.projects import all_projects
+
+    return {**health(), "kinds": premise.spread(all_projects())}
+
+
 def _moments_status() -> dict:
     """How much of the footage is read into moments (studio.moments): {"videos", "indexed", "moments", "model"}."""
     try:

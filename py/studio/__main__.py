@@ -690,7 +690,7 @@ def main() -> None:
 
             out = {**moments.build(limit=args.limit if args.limit != 5000 else None, force=args.force), "status": moments.status()}
         else:
-            out = footage.health() if args.action == "health" else footage.backfill_cameras(args.limit)
+            out = footage.report() if args.action == "health" else footage.backfill_cameras(args.limit)
         print("RESULT " + json.dumps(out, ensure_ascii=False, default=str))
     elif args.cmd == "media":
         from studio import gps
