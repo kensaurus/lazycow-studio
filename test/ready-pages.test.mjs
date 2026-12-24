@@ -92,7 +92,7 @@ test("a page opened while its read is on the way waits for that one, and it is n
 
 test("whoever saves something, every open page is told (review.mjs)", () => {
   const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8").replaceAll("\r\n", "\n");
-  assert.match(src, /forgetSharedReads\(\);\n\s*res\.once\("finish", \(\) => \{ if \(res\.statusCode < 400\) tellChanged\(\); \}\);/);
+  assert.match(src, /READS_BY_POST\.has\(url\.pathname\)\) \{\n\s*forgetAroundWrite\(res, tellChanged\);/);
   assert.match(src, /writeEvent\("changed", \{\}\)/);
   assert.match(js("00-core.js"), /addEventListener\("changed"/, "the page listens to it, so sharedEvents() passes it on");
 });

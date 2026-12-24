@@ -6,7 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sharedRead, lastRead, lastAnswers, forgetSharedReads, onJobEvent, SHARED_MS, LAST_MS } from "../server/shared-reads.mjs";
+import http from "node:http";
+import { sharedRead, lastRead, lastAnswers, forgetSharedReads, forgetAroundWrite, onJobEvent, SHARED_MS, LAST_MS } from "../server/shared-reads.mjs";
+import { resultsRoutes } from "../server/routes/results.mjs";
 
 test("the same read asked while one is under way shares its answer, and is reused for a short while only", async () => {
   forgetSharedReads();
@@ -57,7 +59,7 @@ test("the server shares its reads and warms the reel list as it starts (review.m
   const src = readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8");
   assert.match(src, /structuredClone\(await read\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\)/, "a copy: jobs are laid on it");
   assert.match(readFileSync(new URL("../server/routes/posts.mjs", import.meta.url), "utf8"), /\? lastRead : sharedRead\)\("posts", \(\) => ask\(\{ cmd: "posts" \}\)\)/);
-  assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD" && !READS_BY_POST\.has\(url\.pathname\)\) \{\s*forgetSharedReads\(\);/, "a write forgets them");
+  assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD" && !READS_BY_POST\.has\(url\.pathname\)\) \{\r?\n\s*forgetAroundWrite\(res, tellChanged\);/, "a write forgets them");
   assert.match(src, /if \(!changesNothing\(req\)\) forgetSharedReads\(\);/, "so does any other helper command");
   assert.match(src, /const changesNothing = \(req\) => \(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\) \|\| \(req\.cmd === "storyboard" && req\.action !== "swap"\) \|\| req\.cmd === "perf_read"\s*\|\| \(req\.cmd === "live" && \(\(req\.action === "settings" && !req\.set\) \|\| req\.action === "waiting"\)\);/, "a swap changes a reel; reading its storyboard, or the scores, does not");
   assert.match(src, /const READS_BY_POST = new Set\(\["\/api\/ui\/usage", "\/api\/library", "\/api\/agent\/test"\]\);/, "counting a page visit, searching the footage and testing the line to an AI app forget nothing");
@@ -104,4 +106,43 @@ test("a slow look gives its last answer at once, says it is reading a new one, a
   fail = false; await looks.get("b", fn); await looks.get("c", fn);
   clock = 0; assert.equal((await looks.get("map", fn)).n, 5, "only the latest few are kept");
   looks.forget(); assert.equal((await looks.get("c", fn)).n, 6);
+});
+
+test("a read that asks to be kept for ten minutes is kept that long, and dropped by a write; Review's scores ask for it", async () => {
+  let calls = 0, clock = 1000; const get = () => sharedRead("scores", async () => ++calls, () => clock, 600_000);
+  forgetSharedReads();
+  assert.equal(await get(), 1);
+  clock += 599_000; assert.equal(await get(), 1, "3 to 5 s of work, done again at every visit to Review");
+  clock += 2_000; assert.equal(await get(), 2);
+  forgetSharedReads(); assert.equal(await get(), 3);
+
+  let asked = 0;
+  const answer = resultsRoutes({ ask: async () => ({ n: ++asked }), send: (_res, _status, data) => data });
+  const at = Date.now, open = () => answer({ method: "GET" }, {}, new URL("http://x/api/perf/scores"));
+  try {
+    await open(); Date.now = () => at() + 60_000; await open();
+    assert.equal(asked, 1, "a minute later the same answer is given");
+  } finally { Date.now = at; forgetSharedReads(); }
+});
+
+test("a write drops the kept answers when its work is over: also when it fails after saving, and when its page has left", async () => {
+  let saved = 0, told = 0, midway = null, over = null;
+  const scores = () => sharedRead("scores", async () => saved, Date.now, 600_000);
+  const server = http.createServer(async (req, res) => {
+    forgetAroundWrite(res, () => { told++; });
+    res.once("close", () => { if (!res.writableEnded) scores(); });  // and again right after its own page has left
+    await scores(); midway?.();                                   // a page reads the scores while the write is under way
+    await new Promise((ok) => setTimeout(ok, 60));
+    saved++; res.writeHead(req.url === "/fails" ? 504 : 200); res.end("{}"); over?.();
+  });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", () => ok(null)));
+  const at = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`;
+  try {
+    await fetch(`${at}/works`, { method: "POST" }); assert.equal(await scores(), 1); assert.equal(told, 1);
+    await fetch(`${at}/fails`, { method: "POST" }); assert.equal(await scores(), 2, "a failed write may have saved a part"); assert.equal(told, 1);
+    const stop = new AbortController(), begun = new Promise((ok) => { midway = ok; }), done = new Promise((ok) => { over = ok; });
+    const left = fetch(`${at}/works`, { method: "POST", signal: stop.signal }).catch(() => "left");
+    await begun; stop.abort(); assert.equal(await left, "left"); await done;
+    assert.equal(await scores(), 3, "the page left, the write went on");
+  } finally { server.close(); forgetSharedReads(); }
 });

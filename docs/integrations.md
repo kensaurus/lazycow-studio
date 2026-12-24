@@ -39,7 +39,7 @@ drop an `id` you have seen.
   "test": false,
   "at": "2026-12-22T15:43:29.561Z",
   "language": "en",
-  "studio": { "name": "Lazycow Studio", "version": "0.54.2" },
+  "studio": { "name": "Lazycow Studio", "version": "0.54.3" },
   "project": { "id": "main", "name": "Main" },
   "title": "morning-fog did not go out on Bluesky",
   "body": "It was booked for Tue 22 Dec, 22:43. Book it again, or post it by hand.",
