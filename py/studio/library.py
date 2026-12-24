@@ -22,6 +22,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +34,7 @@ from studio.aesthetic import score as aesthetic_score
 from studio.config import DATA, RANCH, SOURCE, ffmpeg_bin
 from studio.formats import seek_input
 from studio.db import connect
+from studio.phrases import kept
 
 THUMBS = DATA / "library"
 from studio.media import STILL as PHOTO, VIDEO, taken  # noqa: E402  (one list of formats)
@@ -137,9 +139,17 @@ def _migrate(con) -> None:
 
 
 _MODEL = None
+_MODEL_LOCK = threading.Lock()  # the service loads it behind its first answers: a search that needs it meanwhile waits, never loads a second
 
 
 def _model():
+    if _MODEL is None:
+        with _MODEL_LOCK:
+            _load_model()
+    return _MODEL
+
+
+def _load_model() -> None:
     global _MODEL
     if _MODEL is None:
         import open_clip
@@ -155,7 +165,6 @@ def _model():
             who = model.encode_text(tok(WHO + WHO_SCENES))
             who = who / who.norm(dim=-1, keepdim=True)
         _MODEL = (model, preprocess, tok, text, torch, who.numpy().astype("float32"))
-    return _MODEL
 
 
 CLIP_ARCH = "ViT-B-32-quickgelu"
@@ -230,11 +239,14 @@ def person_score(emb: np.ndarray) -> float:
 def text_embedding(query: str) -> np.ndarray:
     """CLIP's vector for a search phrase. Kept per phrase: themes ask the same ~35 searches on every footage check and
     every reel (about 30 ms of CPU each). Read-only, so no caller can change the shared copy."""
-    model, _, tok, _, torch, _ = _model()
-    with torch.no_grad():
-        v = model.encode_text(tok([query]))
-        v = v / v.norm(dim=-1, keepdim=True)
-    out = v[0].numpy().astype("float32")
+    def make() -> np.ndarray:
+        model, _, tok, _, torch, _ = _model()
+        with torch.no_grad():
+            v = model.encode_text(tok([query]))
+            v = v / v.norm(dim=-1, keepdim=True)
+        return v[0].numpy().astype("float32")
+
+    out = kept(f"{CLIP_ARCH}/openai", query, make)
     out.setflags(write=False)
     return out
 
@@ -369,7 +381,6 @@ def _keyframes(path: Path, asset_id: int, duration: float | None) -> list[Path]:
     return out
 
 
-import threading
 
 _LOCAL = threading.local()
 

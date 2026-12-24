@@ -61,6 +61,35 @@ def test_search_finds_the_moment_inside_a_clip(indexed):
     assert st["indexed"] == 2 and st["moments"] == 3 and st["model"] == "test/model"
 
 
+def test_search_reads_all_stretches_at_once_and_says_what_one_by_one_would(monkeypatch):
+    """Many videos of uneven length, with stretches that hold no frame: the same answer as a plain loop."""
+    rng = np.random.default_rng(7)
+    embs, times, rows, at = [], [], {}, 0
+    for aid in range(1, 30):
+        n = int(rng.integers(1, 40))
+        cuts = sorted({0.0, float(n), *(round(float(x), 1) for x in rng.uniform(0, n, 5))})
+        rows[aid] = (at, at + n, [(a, b, 0.5) for a, b in zip(cuts, cuts[1:])] + [(n + 5.0, n + 6.0)])
+        embs.append(rng.normal(size=(n, 4)).astype("float32")), times.append(np.arange(n, dtype="float32"))
+        at += n
+    idx = {"model": "t/m", "embs": np.concatenate(embs), "times": np.concatenate(times), "rows": {**rows, 99: (at, at, [])}}
+    idx["segs"] = moments._spans(idx["times"], idx["rows"])
+    q = np.array([0.5, 0.5, 0.5, 0.5], dtype="float32")
+    monkeypatch.setattr(moments, "_index", lambda: idx)
+    monkeypatch.setattr(moments, "_text", lambda name, query: q)
+    found, every = moments.search("x"), []
+    for aid, (a, b, segs) in rows.items():
+        t, s, want = idx["times"][a:b], idx["embs"][a:b] @ q, []
+        for g in segs:
+            inside = s[(t >= g[0]) & (t < g[1])]
+            if inside.size:
+                want.append((float(inside.mean()), g[0]))
+        every += [w[0] for w in want]
+        best = sorted(want, key=lambda w: -w[0])[:moments.TOP]
+        assert [m["start"] for m in found[aid]] == [w[1] for w in best]
+        assert [m["sim"] for m in found[aid]] == pytest.approx([w[0] for w in best], abs=1.1e-4)
+    assert found[99] == [] and found["_stats"] == pytest.approx((np.mean(every), np.std(every)), abs=1e-5)
+
+
 def test_fit_for_gives_one_video_a_fit_per_second_on_clips_scale(indexed):
     times, sims = moments.fit_for(101, "lake")
     assert len(times) == len(sims) == 8

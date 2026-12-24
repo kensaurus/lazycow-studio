@@ -2,6 +2,13 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.54.1 (2026-12-25)
+
+### Fixed
+- **Today opens in about 6 seconds after a start, not 25**, and the visit after that in about 4, not 30 (measured on a library of 444 videos and 461 reels).
+  While the studio loaded its picture model or checked the footage, no page got an answer. The model now loads after the first pages, search
+  phrases are worked out once and kept on disk, the footage check compares all moments at once, and the folders of all reels are looked at side by side.
+
 ## 0.54.0 (2026-12-25)
 
 ### Added

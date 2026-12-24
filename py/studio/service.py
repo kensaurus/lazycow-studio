@@ -18,6 +18,8 @@ import os
 import re
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from studio.picks import drew, settle
@@ -233,6 +235,10 @@ def _overview() -> dict:
             "made": _made_view(reel.get("made") or man.get("made"), reel),
         }
 
+    # The networks' folders of all reels side by side: on a Google Drive folder one listing waits about 10 ms, and one
+    # after the other they were 6 s of the first page after a start.
+    with ThreadPoolExecutor(16) as many:
+        list(many.map(_subdirs, [DRAFTS / str(r.get("slug")) for r in reels_all]))
     for reel in reels_all:
         try:
             out.append(card(reel))
@@ -1164,11 +1170,18 @@ def own_stdin():
     return mine
 
 
+MODEL_AFTER_S = 20.0
+
+
 def main() -> None:
     requests = own_stdin()  # before anything can start a program
-    from studio.library import _model
+    from studio import library
 
-    _model()
+    # Ready at once: most pages need no picture model. It loads (12 s) when the first pages have had their answers, or
+    # with the first search if that comes sooner.
+    later = threading.Timer(MODEL_AFTER_S, library._model)
+    later.daemon = True
+    later.start()
     sys.stdout.write(json.dumps({"ready": True}) + "\n")
     sys.stdout.flush()
     for line in requests:
