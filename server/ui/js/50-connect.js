@@ -79,7 +79,7 @@ function connectCard() {
       <p class="cn-where">${esc(tr("cn_v.w." + app))}</p>${app === "script" ? opts : ""}
       <div class="codecopy"><pre id="cnCode" tabindex="0">${esc(cnSnippet(app))}</pre><button type="button" data-copy="cnCode" data-kind="send">${ico("copy", "sm")}${tr("cc.copy")}</button></div>
       ${app === "script" ? "" : opts}${byHand ? `<p class="cn-fix warn">${ico("shield", "sm")}<span>${esc(byHand)}</span></p>` : ""}
-      <p class="cn-docs"><a href="/docs/mcp.md" target="_blank" rel="noopener">${tr("cn_v.guide")} ↗</a><a href="/docs/api.md" target="_blank" rel="noopener">${tr("cn_v.api")} ↗</a><a href="${escUrl(CONNECT.api)}" target="_blank" rel="noopener">openapi.yaml ↗</a></p></section>
+      <p class="cn-docs"><a href="#/assistant">${tr("nav.assistant")} ›</a><a href="/docs/mcp.md" target="_blank" rel="noopener">${tr("cn_v.guide")} ↗</a><a href="/docs/api.md" target="_blank" rel="noopener">${tr("cn_v.api")} ↗</a><a href="${escUrl(CONNECT.api)}" target="_blank" rel="noopener">openapi.yaml ↗</a></p></section>
     <section class="sheet" id="cnCalls">${cnCalls()}</section></div>`;
 }
 /* The calls are asked for every five seconds while the page is open and in front; only what changed is redrawn. */

@@ -177,7 +177,7 @@ Free music for the first reels (CC0, from Openverse, a few minutes):
 docker compose pull && docker compose up -d
 ```
 
-To stay on one version, write `LAZYCOW_VERSION=0.53.0` (any released version) in the `.env` beside `compose.yaml`, and read
+To stay on one version, write `LAZYCOW_VERSION=0.54.0` (any released version) in the `.env` beside `compose.yaml`, and read
 [CHANGELOG.md](../CHANGELOG.md) before moving the pin. Back up `/data` first (below): a newer studio adds columns to the
 catalog in `/data` when it opens it, so going back to an older image means restoring the backup made before the update. To build from
 a clone: `git pull && docker compose build && docker compose up -d`.
@@ -257,7 +257,8 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_FFPROBE` | One particular ffprobe, used as it is. |
 | `STUDIO_TAKEOUT` | Where Google Takeout zips are read from. |
 | `STUDIO_API_TOKEN` | A token every caller must carry; required in server mode (24+ characters). |
-| `LAZYCOW_MCP_TOOLS` | `all` shows an AI agent every tool at once. Empty: the everyday tools, plus one that finds the others ([MCP](mcp.md)). |
+| `LAZYCOW_MCP_TOOLS` | `all` shows an AI agent every tool at once. Empty: the everyday tools, plus one that finds the others. Tool names with commas between: only those ([MCP](mcp.md)). |
+| `CLAUDE_CODE_BIN` | Where Claude Code is, for Make › Assistant. Empty: the PATH, then the folder its installer uses ([Assistant](assistant.md)). |
 | `STUDIO_HOST` | The address the studio listens on (empty = this computer only). |
 | `STUDIO_ALLOWED_HOSTS` | Every name a browser reaches the studio by, comma-separated. |
 | `STUDIO_TRUST_PROXY` | `1` behind a reverse proxy: believe X-Forwarded-For and X-Forwarded-Proto from it. |

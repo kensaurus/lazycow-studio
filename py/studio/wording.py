@@ -27,6 +27,7 @@ import json
 import numpy as np
 import os
 import random
+import re
 import sys
 import time
 from collections import Counter
@@ -755,15 +756,12 @@ def suggest_lines(req: dict) -> dict:
     """AI drafts of new lines from the approved copy only. They are saved as "suggested": no reel uses one until a
     person approves it on the Words page. Numbers not in the approved copy, and anything the fact guard refuses,
     are dropped before saving."""
-    import re
-
     from studio import schemas, tells
     from studio.research import _llm, approved_copy
 
     cfg = tells.settings()
 
     copy = [t for _, t in approved_copy() if t and len(t) < 400]
-    corpus = "\n".join(copy)
     already = [r["ja"].replace("\n", "") for r in bank()]
     n = max(2, min(12, int(req.get("n", 8))))
     topic = str(req.get("topic") or "")[:60]
@@ -776,8 +774,48 @@ def suggest_lines(req: dict) -> dict:
                schema=schemas.LINES)
     if got is None:
         raise ValueError("No AI answer: add an OpenRouter key in Settings › AI, or today's AI budget is used up.")
+    return {**_keep_good((got.get("lines") or [])[:n], "AI suggestion", copy, cfg), "topic": topic or "any"}
+
+
+def material() -> dict:
+    """What an assistant needs to write lines itself: the same brief, sentences and lines suggest_lines hands to its model."""
+    from studio import tells
+    from studio.research import approved_copy
+
+    return {"rules": f"{suggest_system()} {tells.brief()}".strip(), "approved_copy": sorted({t for _, t in approved_copy() if t and len(t) < 400})[:120],
+            "already": [r["ja"].replace("\n", "") for r in bank()]}
+
+
+def propose_lines(req: dict) -> dict:
+    """Lines an assistant wrote itself (MCP add_lines), through the same checks as the studio's own suggestions and saved
+    the same way: "suggested", so no reel uses one before a person approves it on the Words page."""
+    from studio import tells
+    from studio.research import approved_copy
+
+    lines = [s for s in req.get("lines") or [] if isinstance(s, dict)][:20]
+    if not lines:
+        raise ValueError("lines: a list of {kind, ja, en, from}")
+    copy = [t for _, t in approved_copy() if t and len(t) < 400]
+    flat = _flat("\n".join(copy))
+    # "from" is what the person is shown as the reason, so it has to be there: whole, or one sentence of it.
+    rests = lambda s: any(len(p) >= 4 and p in flat for p in (_flat(x) for x in [str(s.get("from", "")), *re.split(r"[.。!?！？\n]", str(s.get("from", "")))]))
+    good, loose = [s for s in lines if rests(s)], [s for s in lines if not rests(s)]
+    out = _keep_good(good, f"{str(req.get('by') or 'assistant')[:40]} suggestion", copy, tells.settings())
+    return {**out, "dropped": out["dropped"] + [{"ja": str(s.get("ja", ""))[:80], "why": "its sentence (from) is not in the approved copy"} for s in loose]}
+
+
+def _flat(s: str) -> str:
+    return re.sub(r"\s+", "", s).lower()
+
+
+def _keep_good(lines: list[dict], source: str, copy: list[str], cfg: dict) -> dict:
+    """Save the lines that pass as suggested; say for each other one why it was dropped."""
+    from studio import tells
+
+    corpus = "\n".join(copy)
+    already = [r["ja"].replace("\n", "") for r in bank()]
     kept, dropped = [], []
-    for s in (got.get("lines") or [])[:n]:
+    for s in lines:
         ja, en, kind = str(s.get("ja", "")).strip(), str(s.get("en", "")).strip(), s.get("kind", "line")
         nums = re.findall(r"\d[\d,.]*", ja + " " + en)
         why = None
@@ -794,16 +832,19 @@ def suggest_lines(req: dict) -> dict:
         if why:
             dropped.append({"ja": ja, "why": why})
             continue
-        kept.append(save_line(kind, ja, en, status="suggested", source="AI suggestion", why=str(s.get("from", ""))[:200]))
-    return {"suggested": kept, "dropped": dropped, "topic": topic or "any"}
+        kept.append(save_line(kind, ja, en, status="suggested", source=source, why=str(s.get("from", ""))[:200]))
+        already.append(ja)
+    return {"suggested": kept, "dropped": dropped}
 
 
 def main(argv: list[str]) -> int:
     action = argv[0] if argv else "report"
-    req = json.loads(sys.stdin.read() or "{}") if action in ("add", "status", "suggest", "reword", "check", "tells-save") else {}
+    req = json.loads(sys.stdin.read() or "{}") if action in ("add", "status", "suggest", "propose", "reword", "check", "tells-save") else {}
     try:
         if action == "report":
             out = report()
+        elif action == "material":
+            out = material()
         elif action == "draw":
             rng = random.Random(int(argv[2]) if len(argv) > 2 else None)
             from studio.assemble import THEMES
@@ -814,6 +855,8 @@ def main(argv: list[str]) -> int:
             out = set_status(req.get("ja", ""), req.get("status", "approved"))
         elif action == "suggest":
             out = suggest_lines(req)
+        elif action == "propose":
+            out = propose_lines(req)
         elif action == "reword":
             out = reword(str(req.get("slug", "")), req.get("seed"), save_it=not req.get("preview"))
         elif action == "check":  # POST /api/words/check (studio.tells)

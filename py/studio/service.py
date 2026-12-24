@@ -1022,6 +1022,10 @@ def handle(req: dict) -> object:
         from studio import seen
 
         return seen.book() if req.get("book") else seen.report()
+    if cmd == "look":  # contact sheets for an assistant that can see (studio.look_at)
+        from studio import look_at
+
+        return look_at.reel(req["reel"]) if req.get("reel") else look_at.pictures(req.get("ids") or [], bool(req.get("people")))
     if cmd in ("happenings", "happening_make"):
         # A reel about one thing that happened, from the pictures of that day (studio.happening).
         from studio import happening
@@ -1148,13 +1152,26 @@ def handle(req: dict) -> object:
     raise ValueError(f"unknown command {cmd}")
 
 
+def own_stdin():
+    """The requests, on a handle no child process gets. ffmpeg reads whatever input it inherits: started while a second
+    request waited in the pipe, it swallowed that request, and the page asked until its time was up (25 Dec 2026)."""
+    if sys.stdin is not sys.__stdin__:
+        return sys.stdin  # handed in by the caller: no handle a program could inherit
+    mine = open(os.dup(0), encoding=sys.stdin.encoding, errors=sys.stdin.errors)
+    nothing = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(nothing, 0)
+    os.close(nothing)
+    return mine
+
+
 def main() -> None:
+    requests = own_stdin()  # before anything can start a program
     from studio.library import _model
 
     _model()
     sys.stdout.write(json.dumps({"ready": True}) + "\n")
     sys.stdout.flush()
-    for line in sys.stdin:
+    for line in requests:
         line = line.strip()
         if not line:
             continue

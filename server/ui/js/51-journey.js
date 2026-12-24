@@ -178,7 +178,7 @@ Object.assign(I18N.ja, {
 
 /* Ctrl K finds a place by its name, by the word a person would type, and by the name it had before 0.53. */
 const JN_WORDS = {
-  footage: "fresh footage library sources clips films", reels: "reels make reels themes", versions: "versions 直し", review: "to review approve check",
+  footage: "fresh footage library sources clips films", reels: "reels make reels themes", versions: "versions 直し", assistant: "claude code ai agent robot helper おまかせ", review: "to review approve check",
   posting: "schedule book calendar week", results: "results reach numbers views", ideas: "ideas trends competitors", log: "activity log",
   workflow: "workflow steps switches map ワークフロー", connect: "mcp api token agent claude cursor codex vscode connect", accounts: "sign in login networks", keys: "settings options",
 };

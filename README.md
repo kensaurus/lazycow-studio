@@ -117,6 +117,7 @@ then `/plugin install lazycow@lazycow-studio`.
 | Read | For |
 |:--|:--|
 | [MCP](docs/mcp.md) | every tool an AI agent can use |
+| [Assistant](docs/assistant.md) | let your own Claude Code make drafts |
 | [HTTP API](docs/api.md) | start here; then [every route](docs/openapi.yaml) (OpenAPI 3.1) |
 | [Self-hosting](docs/self-host.md) | Docker, or a server you own |
 | [Reference](docs/reference.md) | run it from the code, every feature, accounts, several YouTube channels |

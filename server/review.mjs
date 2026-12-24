@@ -65,6 +65,8 @@ import { settingsRoutes } from "./routes/settings.mjs";
 import { reelsRoutes } from "./routes/reels.mjs";
 import { activityRoutes } from "./routes/activity.mjs";
 import { agentRoutes } from "./routes/agent.mjs";
+import { assistantRoutes } from "./routes/assistant.mjs";
+import { createAssistant } from "./assistant.mjs";
 import { createAgentLog } from "./agent-log.mjs";
 import { methodsOf, sentence } from "./api-errors.mjs";
 import { sampleMaker } from "./sample.mjs";
@@ -97,7 +99,7 @@ if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -2655,6 +2657,17 @@ const ALERTS = createAlerts({ data: DATA, studio: PKG.version, tz: AUDIENCE_TZ, 
    filled in by the person. */
 const AGENTS = createAgentLog();
 const agentConnect = () => ({ command: process.execPath, args: [join(ROOT, "server", "mcp.mjs")], env: String(FILE_ENV_BASE.STUDIO_PORT || 4317).trim() !== String(PORT) ? { STUDIO_PORT: String(PORT) } : {} });
+/* Jobs handed to the person's own Claude Code (server/assistant.mjs). A running one is a job like any other here, so a
+   restart, an update or a change of project waits for it. */
+const ASSISTANT = createAssistant({ dir: DATA, command: () => ({ ...agentConnect(), env: { ...agentConnect().env, ...(API_TOKEN ? { STUDIO_API_TOKEN: API_TOKEN } : {}) } }), docker: existsSync("/.dockerenv"),
+  env: { ...process.env, CLAUDE_CODE_BIN: pick("CLAUDE_CODE_BIN", "") }, project: () => ACTIVE_WS?.id || "main", thumb: (id) => join(DATA, "library", `${id}_0.jpg`),
+  changed: (r) => {
+    const on = r.state === "running", at = r.steps.at(-1), J = { slug: "assistant", kind: "assistant", status: on ? "running" : r.state === "done" ? "done" : r.state === "stopped" ? "cancelled" : "error",
+      queued: r.at, started: r.at, ended: r.ended, lines: on || !r.said ? [] : [r.said.slice(0, 300)], stage: 1, stages: 1, done: 0, of: 0, label: at ? `${at.tool} ${at.about}`.trim() : "starting", result: on ? null : { made: r.made, lines: r.lines } };
+    jobs.set("assistant", J);
+    broadcast("job", J, !on);
+  } });
+process.on("exit", () => ASSISTANT.kill());
 /* The groups of routes in server/routes/, asked one after another; each hands in what its routes need. Every path belongs to
    one group only, so their order does not matter. */
 const ROUTES = [
@@ -2684,6 +2697,7 @@ const ROUTES = [
   activityRoutes({ RENDERS, ask, PROBLEMS, tickProblems, writeEvent, send, body }),
   notifyRoutes({ alerts: ALERTS, body, send }),
   agentRoutes({ log: AGENTS, command: agentConnect, send }),
+  assistantRoutes({ assistant: ASSISTANT, body, send, guard: diskGuard }),
 ];
 /* Scripts run only from the studio's own page, each marked with a number made for that one answer: text from a project
    file, a comment or a web page that got into the page as HTML cannot run (security review 24 Dec 2026). Pictures and

@@ -732,7 +732,7 @@ function routeTo() {
   const ex = /^#\/explainer(?:\/([a-z0-9-]+))?/.exec(location.hash);
   if (ex?.[1] && typeof exOpen === "function") exOpen(ex[1]);
   // #/ and an unknown address open Home (BL-115); Reels has its own address, #/reels.
-  const p = /^#\/(home|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product)(?![a-z])/.exec(location.hash);
+  const p = /^#\/(home|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product|assistant)(?![a-z])/.exec(location.hash);
   const next = p ? ({ settings: "accounts", today: "home" }[p[1]] || p[1]) : "home";  // #/today is Home's other name
   if (next !== page) homeFilter = "all";
   page = next;
@@ -919,6 +919,7 @@ function live() {
     if (j.slug === "score-all") { scoreBusy = isActive(j) ? tr("pa.scoring", { i: (j.done || 0) + (j.status === "running" ? 1 : 0), n: j.of || "…" }) : ""; if (page === "results") renderHome(true); if (!isActive(j)) { scoreMap = null; predView = null; loadScores(); loadPerf(); toast(`${ico(j.status === "done" ? "check" : "alert", "sm")} ${esc(jobLabel(j.label))}`, 8000); } }
     if (j.kind === "make" && !isActive(j)) loadOverview().catch(() => {});
     if (j.slug === "stills") phJob(j);
+    if (j.kind === "assistant") asJob(j);  // 52-assistant.js
     if (j.kind === "build" && !isActive(j)) sbForget(j.slug);  // 36-storyboard.js
     if (j.kind === "product") pvJob(j);  // Product videos (22-product.js): its progress panel
     if (j.slug === "stills-story") phStoryJob(j);

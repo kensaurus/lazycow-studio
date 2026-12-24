@@ -31,6 +31,8 @@ ones (`studio_status`, `list_reels`, `reel_details`, `make_reels`, `job_status`,
 They are two runners so that a client set to always allow reading does not also allow writing: each refuses the other's
 tools. To list every tool instead, set `LAZYCOW_MCP_TOOLS=all` (in the client's `env` or the studio's `.env`; in Claude
 Desktop the extension's **List every tool** switch). Either way a tool still answers when a script calls it by its own name.
+One or more tool names with commas between list only those, and then no other tool can be called (a name nobody knows gives none): a narrow door for an
+agent that runs by itself (`LAZYCOW_MCP_TOOLS=list_reels,look_at_pictures`).
 
 The full list is [at the end](#every-tool).
 
@@ -154,7 +156,7 @@ something is wrong (`--json` for scripts).
 
 ```
 ✓ Settings  port 4317 (the default), token set (from STUDIO_API_TOKEN in this environment)
-✓ MCP       lazycow mcp 0.53.0 starts
+✓ MCP       lazycow mcp 0.54.0 starts
 ✓ Studio    the studio answers at http://127.0.0.1:4317
 ✗ Token     the one in use is not the studio's
     → copy STUDIO_API_TOKEN from the .env in the studio's folder
@@ -208,7 +210,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 84 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 88 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -275,13 +277,17 @@ Tests (`npm test`):
 | `list_comments` | Comments from YouTube, Bluesky and the Facebook Page, sorted into questions (by topic), praise and spam, with the reply drafted from the owner's saved answers | no (replying is a person's action in the studio) |
 | `best_times` | Which weekdays and hour bands have done best, from the project's own measured posts, on the audience's clock; names a best one only when enough posts back it; a named hour band becomes the usual posting hour in Plan posts | no |
 | `visits_by_reel` | Website visits per posted reel and network, from the project's own analytics (Umami, Plausible or GA4) reading the `utm_campaign` and `utm_source` on every posted link | no |
-| `word_bank` | How deep the word bank is: approved headlines and lines, suggestions waiting, word sets in use, and per topic the approved lines and how often each was used (thin or worn topics first) | no |
+| `word_bank` | How deep the word bank is: approved headlines and lines, suggestions waiting, word sets in use, and per topic the approved lines and how often each was used (thin or worn topics first); `write: true` adds what you need to write lines yourself | no |
 | `suggest_lines` | New on-screen lines from the approved copy only (the project's AI line-writer, inside the AI limits), checked and saved as suggested; a person approves them on the Words page. Without a topic it aims at the thin topics | yes (suggested lines only) |
 | `check_words` | Signs that texts read as machine-written (brochure phrases, inflated words, set-ups, chat leftovers; English and Japanese), each with why and what to write instead, under the project's level | no |
 | `replay_lines` | After a change to the words-and-picture rule: the judged lines it answers differently now (bad words that pass again, good words refused), and how many it never agreed with | no |
 | `youtube_metadata` | The title, description, tags (fitted to YouTube's 500-character limit), language and localizations a reel would be uploaded with | no |
+| `look_at_pictures` | Library files (`ids`) or a finished reel (`reel`) as numbered pictures the model can see; a video shows three of its moments | no |
+| `assistant_status` | The Claude Code on the studio's computer ([assistant.md](assistant.md)): signed in or not, how much of the plan is used, the job it does and the last ones | no |
+| `ask_assistant` | Hand it a job: `reels`, `lines` or `check`; `stop: true` ends it. It uses that computer's plan, and never approves or posts | yes (drafts and suggestions) |
+| `add_lines` | Save on-screen lines you wrote yourself, each with the approved sentence it rests on; checked, and saved as suggested for a person to approve | yes (suggestions) |
 | `find_happenings` | What was filmed, day by day, the days with the most never-shown pictures first; `where` lists every file of one day | no |
-| `make_happening` | A draft about one real event from the files you choose, in order, with your own title and lines; photos move and stay at most 1.5 s | yes (a draft; `render: false` plans only) |
+| `make_happening` | A draft about one real event from the files you choose, in order, with your own title and lines; photos move and stay at most 1.5 s | yes (a draft; `render: false` plans only, and `replace: true` plans that one again) |
 | `seen_again` | Per channel, the share of its videos it had already shown in the days before, sent and booked; the scenes shown most and those never shown | no |
 | `keep_camera_films` | Cameras that delete their films after some days: the places the studio copies new ones from at every look, and how many it kept; `from` adds a folder on this computer, `remove` stops one (what was copied stays). A folder on another computer is added by a person | only its own list; copies files into your data folder |
 | `footage_map` | Every clip placed by what it shows and grouped into themes, how often each was used, the seasons covered, and up to five suggestions of what to film next | no |

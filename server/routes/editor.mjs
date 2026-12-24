@@ -30,6 +30,13 @@ export function editorRoutes(use) {
       const look = daysLook(q);
       return send(res, 200, await footLooks.get(JSON.stringify(look), () => askWorker(look)));
     }
+    /* Pictures for an assistant that can see (py/studio/look_at.py): numbered contact sheets of library files, or the
+       frames of a finished reel. ?ids=1,2,3 (24 at most, &people=1 for files with people) or ?reel=<slug>. */
+    if (req.method === "GET" && url.pathname === "/api/look") {
+      const reel = url.searchParams.get("reel"), ids = (url.searchParams.get("ids") || "").split(",").filter(Boolean).map(Number);
+      if (reel ? !SLUG_RX.test(reel) : !ids.length || ids.length > 24 || !ids.every((n) => Number.isInteger(n) && n > 0)) return send(res, 400, { error: "ids: 1 to 24 numbers with commas between, or reel: one slug", code: "bad_input" });
+      return send(res, 200, await askWorker(reel ? { cmd: "look", reel } : { cmd: "look", ids, people: url.searchParams.get("people") === "1" }));
+    }
     if (req.method === "POST" && url.pathname === "/api/happenings") {
       const { render, ...reel } = await body(req);
       if (reel.slug !== undefined && !SLUG_RX.test(String(reel.slug))) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });

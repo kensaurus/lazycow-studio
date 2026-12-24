@@ -13,8 +13,8 @@ authors:
 repository-code: "https://github.com/kensaurus/lazycow-studio"
 url: "https://kensaur.us"
 license: Apache-2.0
-version: 0.53.0
-date-released: 2026-12-24
+version: 0.54.0
+date-released: 2026-12-25
 keywords:
   - reels
   - shorts
