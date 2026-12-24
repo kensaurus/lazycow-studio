@@ -145,6 +145,16 @@ def _vault_put(name: str, data: bytes) -> bool:
 
     secret = base64.b64encode(data).decode("ascii")
     if sys.platform == "darwin" and _have("security"):
+        # Said to `security` on its standard input: on the command line any program could read it in the process list.
+        # It takes lines of up to 4,095 characters; a longer secret still goes the old way.
+        said = f'add-generic-password -U -a "{name}" -s "{VAULT}:{name}" -w "{secret}"\n'
+        if len(said) < 4000 and re.fullmatch(r"[\w.:@ -]+", name + VAULT):
+            subprocess.run(["security", "-i"], input=said.encode(), capture_output=True)
+            try:
+                if _vault_get(name) == data:
+                    return True
+            except (OSError, ValueError):
+                pass
         r = subprocess.run(["security", "add-generic-password", "-U", "-a", name, "-s", f"{VAULT}:{name}", "-w", secret], capture_output=True)
         return r.returncode == 0
     if sys.platform.startswith("linux") and _have("secret-tool"):

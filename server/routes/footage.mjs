@@ -124,8 +124,9 @@ export function footageRoutes(use) {
       return send(res, 200, row);
     }
     if (req.method === "POST" && url.pathname === "/api/sources/remove") {
-      const path = folderArg((await body(req)).path);
-      if (!path) return send(res, 400, { error: "folder path" });
+      /* Only compared with the list, never opened: a folder on another computer, added before 0.51.5, can still go. */
+      const path = (await body(req)).path;
+      if (typeof path !== "string" || !/^([A-Za-z]:)?[\\/][^\0\r\n]{0,1000}$/.test(path)) return send(res, 400, { error: "folder path" });
       return send(res, 200, await pyResult(["sources", "remove", path]));
     }
     if (req.method === "POST" && url.pathname === "/api/sources/watch") {

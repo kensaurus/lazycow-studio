@@ -5209,7 +5209,9 @@ paths:
     post:
       tags: [Results]
       operationId: checkComments
-      summary: Read every network's new comments now; when the owner turned on answers by themselves, plain questions get the owner's saved answers (at most the daily cap). The studio also does this every hour.
+      summary: Read every network's new comments now; when the owner turned on answers by themselves, plain questions get the owner's saved answers (at most the daily cap). The studio also does this every hour. With auto false it only reads; the MCP tool list_comments sends that.
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { auto: { type: boolean, default: true, description: "false: read only, answer nobody" } } } } }
       responses:
         "200": { description: "The comments view, plus new (count) and autoSent ([{id, network, text}])." }
   /api/comments/reply:

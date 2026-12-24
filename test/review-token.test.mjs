@@ -116,18 +116,26 @@ test("a wrong token is one log line with the address, method and path, never the
   assert.equal((await call("GET", "/api/about", bearer(TOKEN))).status, 200, "the right token still works below the limit");
 });
 
-test("after 10 wrong tokens the address gets 429 with Retry-After, even with the right token; /api/health stays up", async () => {
+test("after 10 wrong tokens the address gets 429 with Retry-After; the right token still opens the studio, so nobody can lock its owner out", async () => {
   // 3 different wrong values so far (the test above); 7 more reach 10.
   for (let i = 0; i < 7; i++) assert.equal((await call("GET", "/api/about", bearer(`guess-${i}-${"y".repeat(20)}`))).status, 401);
-  const paused = await call("GET", "/api/about", bearer(TOKEN));
+  const paused = await call("GET", "/api/about", bearer("one-more-guess-ABCDEFGHIJKLMN"));
   assert.equal(paused.status, 429);
   const wait = Number(paused.headers["retry-after"]);
   assert.ok(wait > 0 && wait <= 600, `Retry-After ${paused.headers["retry-after"]}`);
   assert.match(JSON.parse(paused.body).error, /too many wrong tokens/);
-  assert.equal((await call("GET", `/?token=${TOKEN}`)).status, 429, "the token is not even looked at");
-  const health = await call("GET", "/api/health", bearer(TOKEN));
+  assert.equal((await call("GET", "/api/about", bearer(TOKEN))).status, 200, "10 wrong guesses by a stranger do not shut the owner out");
+  assert.equal((await call("GET", "/api/about", bearer("again-ABCDEFGHIJKLMNOPQRSTU"))).status, 429, "and the right token does not end the pause for the guesses");
+  const health = await call("GET", "/api/health");
   assert.equal(health.status, 200);
   assert.deepEqual(JSON.parse(health.body), { ok: true }, "while paused, only that the studio runs");
+  // A page of another site cannot spend the guesses for the person who opened it.
+  assert.equal((await call("GET", "/api/about", { ...bearer("from-a-page-ABCDEFGHIJKLMN"), "sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors" })).status, 403);
   await settle();
   assert.equal(failLines().length, 10, "429s are not logged as failures");
+  // A whole tab it sends here uses up its own tries: they pause such tabs, and one from this person still counts by itself.
+  const tab = (n) => call("GET", `/?token=nav${n}-${"z".repeat(20)}`, { "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" });
+  assert.equal((await tab(0)).status, 401, "not paused by the guesses above");
+  for (let n = 1; n < 10; n++) await tab(n);
+  assert.equal((await tab(10)).status, 429);
 });

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from studio.config import DATA, RANCH_BRAND, ensure_dirs, ffmpeg_bin
 from studio.db import connect_autocommit
-from studio.media import PHOTO, VIDEO, captured_from_name, device_of, exif_photo, file_sha256, near_ranch, parse_srt, probe_video
+from studio.media import PHOTO, VIDEO, captured_from_name, device_of, exif_photo, file_sha256, is_camera_file, near_ranch, only_footage, parse_srt, probe_video
 
 KEEP = VIDEO | PHOTO | {".srt"}
 
@@ -67,6 +67,7 @@ def _proxy(src: Path, asset_id: int) -> Path | None:
     cmd = [
         str(ffmpeg_bin()),
         "-y",
+        *only_footage(src),
         "-i",
         str(src),
         "-t",
@@ -130,6 +131,9 @@ def ingest(
                     if proxy:
                         con.execute("UPDATE assets SET proxy_path = ? WHERE id = ?", (str(proxy), asset_id))
                 continue
+            if path.suffix.lower() in VIDEO | PHOTO and not is_camera_file(path):
+                print(f"left out {path.name}: it is not a photo or a video, whatever its name says", flush=True)
+                continue
             kind = "video" if path.suffix.lower() in VIDEO else "photo" if path.suffix.lower() in PHOTO else "telemetry"
             fields = {
                 "path": str(path),
@@ -150,7 +154,11 @@ def ingest(
                 "proxy_path": None,
             }
             if kind == "video":
-                fields.update(probe_video(path))
+                probed = probe_video(path)
+                if probed.pop("refused", False):
+                    print(f"left out {path.name}: it is not a video, whatever its name says", flush=True)
+                    continue
+                fields.update(probed)
             elif kind == "photo":
                 fields.update({k: v for k, v in exif_photo(path).items() if k in fields or k in ("lat", "lon", "captured_at", "width", "height")})
             fields["near_ranch"] = near_ranch(fields.get("lat"), fields.get("lon"))

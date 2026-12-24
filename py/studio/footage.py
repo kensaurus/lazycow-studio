@@ -57,10 +57,10 @@ def camera_of(path: Path, kind: str) -> str | None:
         except Exception:  # noqa: BLE001 - an unreadable photo has no camera, not an error
             return None
     if kind == "video":
-        from studio.media import ffprobe_bin
+        from studio.media import ffprobe_bin, only_footage
 
         try:
-            out = subprocess.run([str(ffprobe_bin()), "-v", "error", "-show_entries", "format_tags:stream_tags=handler_name,encoder",
+            out = subprocess.run([str(ffprobe_bin()), "-v", "error", *only_footage(path), "-show_entries", "format_tags:stream_tags=handler_name,encoder",
                                   "-of", "json", str(path)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
         except (subprocess.SubprocessError, OSError):
             return None

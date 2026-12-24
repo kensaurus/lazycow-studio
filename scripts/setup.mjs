@@ -12,6 +12,7 @@
  *        current build and where to put it. Nothing here touches footage; the studio only ever reads it.
  */
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statfsSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +24,7 @@ const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : null; };
 const CHECK = flag("--check");
-const AESTHETIC_URL = "https://github.com/LAION-AI/aesthetic-predictor/raw/main/sa_0_4_vit_b_32_linear.pth";
+const AESTHETIC_URL = "https://github.com/LAION-AI/aesthetic-predictor/raw/814214009feff106add4bb983807704ccdd5a0db/sa_0_4_vit_b_32_linear.pth";
 
 let problems = 0;
 const say = (ok, what, detail = "", fix = "") => {
@@ -67,7 +68,7 @@ if (!existsSync(ENV_FILE)) {
   else {
     const keep = { STUDIO_DATA: DATA, STUDIO_SOURCE: SOURCE, STUDIO_PY: PY, STUDIO_TOOLS: TOOLS, STUDIO_TAKEOUT: "" };
     const text = readFileSync(join(ROOT, ".env.example"), "utf8").replace(/^([A-Z0-9_]+)=.*$/gm, (line, k) => (k in keep ? `${k}=${keep[k]}` : line));
-    writeFileSync(ENV_FILE, text);
+    writeFileSync(ENV_FILE, text, { mode: 0o600 });  // keys go in here later
     env = { ...readEnv(ENV_FILE), ...shellEnv() };
     say(true, ".env", "written for this computer (edit it any time)");
   }
@@ -132,7 +133,8 @@ const aes = join(TOOLS, "sa_0_4_vit_b_32_linear.pth");
 if (!existsSync(aes) && !CHECK && existsSync(TOOLS)) {
   try {
     const r = await fetch(AESTHETIC_URL, { redirect: "follow", signal: AbortSignal.timeout(60_000) });
-    if (r.ok) writeFileSync(aes, Buffer.from(await r.arrayBuffer()));
+    const bytes = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+    if (bytes && createHash("sha256").update(bytes).digest("hex") === "c7b14cead230694acc7b9447974d3cad78003c72da032e402a303b6c2429e85f") writeFileSync(aes, bytes);
   } catch { /* reported below */ }
 }
 say(existsSync(aes), "picture-quality model", aes, `download ${AESTHETIC_URL} into ${TOOLS}`);

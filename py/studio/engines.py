@@ -106,9 +106,9 @@ def _env() -> dict:
 
 
 def install(on_line=None) -> dict:
-    """npm install the pinned HyperFrames and GSAP (engines/hyperframes/package.json), then its headless browser."""
+    """npm ci (exactly what its lock file names) the pinned HyperFrames and GSAP (engines/hyperframes/package.json), then its headless browser."""
     npm, npx = shutil.which("npm") or "npm", shutil.which("npx") or "npx"
-    for cmd in ([npm, "install", "--no-audit", "--no-fund"], [npx, "hyperframes", "browser", "ensure"]):
+    for cmd in ([npm, "ci", "--no-audit", "--no-fund"], [npx, "hyperframes", "browser", "ensure"]):
         proc = subprocess.Popen(cmd, cwd=ENGINE_DIR, env=_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 encoding="utf-8", errors="replace")
         tail = []

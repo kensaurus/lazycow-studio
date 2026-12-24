@@ -147,3 +147,17 @@ def test_a_server_that_refuses_the_schema_is_asked_in_json_mode_then_plain_text(
     monkeypatch.setattr(ai, "_http", http)
     assert ai.vision_json([pic], "s", "p", "vlog-signs", purpose="vlog-signs", schema=SIGN) == {"place": None, "read": None}
     assert kinds == ["json_schema", "json_object", None]
+
+
+def test_another_server_never_gets_the_key_of_the_old_one(own, monkeypatch, tmp_path):
+    for name in ai.LLM_ENV.values():  # saving sets them for the running studio; the next test starts without them
+        monkeypatch.setenv(name, "")
+    env = tmp_path / ".env"
+    env.write_text("STUDIO_LLM_BASE_URL=https://old.example/v1\nSTUDIO_LLM_API_KEY=sk-old\n", encoding="utf-8")
+    monkeypatch.setattr(ai, "ENV_FILE", env)
+    said = []
+    monkeypatch.setattr(ai, "_http", lambda method, url, who="", headers=None, **k: said.append((url, headers)) or (200, {}, b'{"data": [{"id": "m"}]}'))
+    ai.save_llm({"base_url": "https://old.example/v2", "model": "m"})
+    ai.save_llm({"base_url": "https://new.example/v1", "model": "m"})
+    assert said == [("https://old.example/v2/models", {"Authorization": "Bearer sk-old"}), ("https://new.example/v1/models", {})]
+    assert "sk-old" not in env.read_text(encoding="utf-8")

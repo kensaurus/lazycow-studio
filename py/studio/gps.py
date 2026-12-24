@@ -76,8 +76,9 @@ def gps_from_tags(tags: dict | None) -> tuple[float, float] | None:
 def video_gps(path: Path) -> tuple[float, float] | None:
     """A video's own position (ffprobe's format tags), or None when it has none or cannot be read."""
     from studio.config import ffprobe_bin
+    from studio.media import only_footage
 
-    cmd = [str(ffprobe_bin()), "-v", "error", "-show_entries", "format_tags", "-of", "json", str(path)]
+    cmd = [str(ffprobe_bin()), "-v", "error", *only_footage(path), "-show_entries", "format_tags", "-of", "json", str(path)]
     try:
         raw = subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         return gps_from_tags(((json.loads(raw.stdout or "{}").get("format") or {}).get("tags")) or {})

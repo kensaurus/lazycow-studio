@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
+import { onNetwork } from "./trust.mjs";
 import { ChromeBridge, chromeExecutable, chromeWindows, closeChromeWindows, EXTENSION_STORE, findExtensionProfile, openInChrome } from "./chrome-bridge.mjs";
 
 /* Where to sign in, and the cookie a signed-in visitor carries (only its presence is read, never its value). */
@@ -598,10 +599,10 @@ export function splitTags(text) {
 
 /** The file, text and extras for one network from a reel's manifest (/api/reel): the music cut, never the
     no-music one; for Google Maps the 1200x900 cover, and the "ボタン：… → URL" line becomes the Book button. */
-export function postFor(manifest, network) {
+export function postFor(manifest, network, may = (f) => !onNetwork(f)) {
   const BORROW = { "line-oa": ["line-voom", "facebook"] };
   // Your Chrome takes a file of up to BUFFER_LIMIT from the helper: prefer a cut that fits, else the first one.
-  const fits = (c) => (c.videos || []).some((v) => { try { return statSync(join(c.dir, v.file)).size <= BUFFER_LIMIT; } catch { return false; } });
+  const fits = (c) => (c.videos || []).some((v) => { try { const f = join(c.dir, v.file); return may(f) && statSync(f).size <= BUFFER_LIMIT; } catch { return false; } });
   const cands = [network, ...(BORROW[network] || [])].map((n) => (manifest?.channels || []).find((c) => c.name === n && c.dir && c.videos?.length)).filter(Boolean);
   const ch = cands.find(fits) || cands[0] || (manifest?.channels || []).find((c) => c.name === network);
   if (!ch?.dir) return null;

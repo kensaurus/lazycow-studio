@@ -187,3 +187,28 @@ test("the library search answers a GET too, and refuses filters that are not a J
   assert.equal((await call("GET", "/api/library?filters=%5B1%5D")).status, 400);
   assert.equal((await call("GET", "/api/library?filters=nope")).status, 400);
 });
+
+test("an address that is no address gets an answer, and the studio stays up (review 24 Dec)", async () => {
+  for (const path of ["//", "//evil.example/x", "*"]) assert.equal((await call("GET", path)).status, 400, path);
+  assert.equal((await call("GET", "/api/about")).status, 200);
+});
+
+test("the page runs only its own scripts, and says nothing about itself to other sites", async () => {
+  const r = await call("GET", "/");
+  const csp = r.headers["content-security-policy"], nonce = /script-src[^;]*'nonce-([^']+)'/.exec(csp)?.[1];
+  assert.ok(nonce, csp);
+  assert.doesNotMatch(/script-src[^;]*/.exec(csp)[0], /unsafe-inline|unsafe-eval|https:(?!\/\/)/);
+  const tags = [...r.body.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]);
+  assert.ok(tags.length && tags.every((t) => t.includes(`nonce="${nonce}"`)), "every script of the page carries today's word");
+  assert.notEqual(/'nonce-([^']+)'/.exec((await call("GET", "/")).headers["content-security-policy"])[1], nonce, "a new one each time");
+  assert.equal(r.headers["referrer-policy"], "no-referrer");
+  assert.doesNotMatch(r.body, /<[a-z][^<>]*\son(click|error|load|change|input|submit)=["'{$]/i, "no handler written into the page: the browser would not run it");
+});
+
+test("a network folder in a request is refused before anything opens it", async () => {
+  for (const [path, body] of [["/api/sources", { path: "\\\\127.0.0.1\\nowhere" }], ["/api/projects/import", { file: "//127.0.0.1/nowhere/a.zip" }], ["/api/product/import", { path: "/\\127.0.0.1\\nowhere" }]]) {
+    const r = await call("POST", path, { headers: own(), body });
+    assert.equal(r.status, 400, `${path} ${r.body}`);
+    assert.match(r.body, /network/i, path);
+  }
+});

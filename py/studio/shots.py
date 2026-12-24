@@ -21,18 +21,17 @@ from studio.db import connect
 
 WINDOW = 4.0
 YUNET = DATA / "bin" / "face_detection_yunet_2023mar.onnx"
-YUNET_URL = "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+YUNET_URL = "https://github.com/opencv/opencv_zoo/raw/f12e12798e8314f7c074a6656816c048dcc95b7a/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
 
 
 def _ensure_yunet() -> Path | None:
     if YUNET.exists():
         return YUNET
     try:
-        import urllib.request
+        from studio.natural_voice import fetch
 
-        YUNET.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(YUNET_URL, YUNET)
-    except OSError:
+        fetch(YUNET_URL, YUNET, 232589, "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4", lambda n: None)
+    except (OSError, RuntimeError):
         return None
     return YUNET if YUNET.exists() else None
 

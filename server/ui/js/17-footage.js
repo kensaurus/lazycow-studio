@@ -148,7 +148,7 @@ function geoMapInner(P, W, H) {
   for (let ty = Math.floor(oy / GEO_T); ty <= Math.floor((oy + H) / GEO_T); ty++) {
     if (ty < 0 || ty >= n) continue;
     for (let tx = Math.floor(ox / GEO_T); tx <= Math.floor((ox + W) / GEO_T); tx++) {
-      tiles += `<img class="geo-tile" src="/api/tiles/${z}/${((tx % n) + n) % n}/${ty}.png" alt="" draggable="false" decoding="async" style="left:${Math.round(tx * GEO_T - ox)}px;top:${Math.round(ty * GEO_T - oy)}px" onerror="this.style.visibility='hidden'">`;
+      tiles += `<img class="geo-tile" src="/api/tiles/${z}/${((tx % n) + n) % n}/${ty}.png" alt="" draggable="false" decoding="async" style="left:${Math.round(tx * GEO_T - ox)}px;top:${Math.round(ty * GEO_T - oy)}px" data-hidemissing="1">`;
     }
   }
   const h = P.home, f = (x) => x.toFixed(1);

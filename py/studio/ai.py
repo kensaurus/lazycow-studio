@@ -67,7 +67,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from studio import fallback, schemas
-from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data
+from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data, write_private
 from studio.lock import only
 from studio.onerow import one_row
 from studio.providers import async_task, base, fal_queue, normalise, openai_chat, registry, sync_http
@@ -2069,7 +2069,7 @@ def _upsert_env(name: str, value: str | None) -> None:
             lines.append(f"{name}={value}")
         else:
             lines[i] = f"{name}={value}"
-    ENV_FILE.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    write_private(ENV_FILE, "\n".join(lines).rstrip("\n") + "\n")
 
 
 def save_key(req: dict) -> dict:
@@ -2255,6 +2255,9 @@ def save_llm(req: dict) -> dict:
     key = req.get("api_key")
     if key is not None and (not isinstance(key, str) or len(key) > 400 or re.search(r"\s", key.strip())):
         raise AiError("Paste the key as one line of text, or leave it empty.", "bad_key", 400)
+    before = _env(LLM_ENV["base_url"])
+    if key is None and before and urllib.parse.urlsplit(before)[:2] != urllib.parse.urlsplit(base)[:2]:
+        key = ""  # another server: it never gets the key that was saved for the old one
     use_key = (key if key is not None else _env("STUDIO_LLM_API_KEY") or "").strip()
     st, _, raw = _http("GET", f"{base}/models", f"your model server ({base})",
                        headers={"Authorization": f"Bearer {use_key}"} if use_key else {}, timeout=15)

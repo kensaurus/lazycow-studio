@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from studio.config import ffmpeg_bin, ffprobe_bin
+from studio.media import only_footage
 
 MODEL = ("PE-Core-B-16", "meta")               # Meta Perception Encoder (arXiv 2504.13181): a far closer text-picture
 # match than the 2021 CLIP; open_clip's own tokenizer (SigLIP 2 needs the transformers package for its text side)
@@ -92,7 +93,7 @@ def _text(name: str, query: str) -> np.ndarray:
 def _keyframe_gap(src: Path) -> float:
     """The median gap between keyframes over the first 20 s (a drone file: 1 s; some cameras: 4 s or more)."""
     out = subprocess.run(
-        [str(ffprobe_bin()), "-v", "error", "-skip_frame", "nokey", "-select_streams", "v:0", "-read_intervals", "%+20",
+        [str(ffprobe_bin()), "-v", "error", *only_footage(src), "-skip_frame", "nokey", "-select_streams", "v:0", "-read_intervals", "%+20",
          "-show_entries", "frame=pts_time", "-of", "csv=p=0", str(src)],
         capture_output=True, text=True, timeout=120,
     ).stdout.split()
@@ -107,7 +108,7 @@ def shown_size(src: Path) -> tuple[int, int] | None:
     read a third of it.)"""
     import json as _json
 
-    out = subprocess.run([str(ffprobe_bin()), "-v", "error", "-select_streams", "v:0", "-show_entries",
+    out = subprocess.run([str(ffprobe_bin()), "-v", "error", *only_footage(src), "-select_streams", "v:0", "-show_entries",
                           "stream=width,height:stream_side_data=rotation:stream_tags=rotate", "-of", "json", str(src)],
                          capture_output=True, text=True, timeout=60).stdout
     try:
@@ -138,7 +139,7 @@ def sample(src: Path, duration: float) -> tuple[np.ndarray, list[float]]:
     # The GPU decodes when it can: half the time on 4K. Where it cannot even start (8 Dec 2026: "Failed to create
     # Direct3D device", then ffmpeg crashed), the video read as empty: the processor reads it instead.
     for gpu in (["-hwaccel", "auto"], []):
-        proc = subprocess.run([str(ffmpeg_bin()), "-v", "error", *gpu, *pre, "-i", str(src), "-vf", vf, "-an", "-f", "rawvideo",
+        proc = subprocess.run([str(ffmpeg_bin()), "-v", "error", *gpu, *pre, *only_footage(src), "-i", str(src), "-vf", vf, "-an", "-f", "rawvideo",
                                "-pix_fmt", "rgb24", "-"], capture_output=True, timeout=1800)
         n = len(proc.stdout) // (w * SIDE * 3)
         if n and proc.returncode == 0:

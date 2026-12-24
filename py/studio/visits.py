@@ -31,7 +31,7 @@ import time
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 
-from studio.config import DATA
+from studio.config import DATA, write_private
 
 SETTINGS = DATA / "visits.json"
 SOURCES = ("none", "umami", "plausible", "ga4")
@@ -100,7 +100,9 @@ def save_settings(req: dict) -> dict:
         if req["source"] != cur["source"]:
             cur = {"source": req["source"], "url": "", "site": "", "property": "", "key": ""}
     if "url" in req:
-        cur["url"] = _url(req["url"]) if str(req["url"] or "").strip() else ""
+        old, cur["url"] = cur["url"], _url(req["url"]) if str(req["url"] or "").strip() else ""
+        if old and urllib.parse.urlsplit(old)[:2] != urllib.parse.urlsplit(cur["url"])[:2] and cur["source"] != "ga4":
+            cur["key"] = ""  # another server never gets the old one's key
     if "site" in req:
         site = str(req["site"] or "").strip()
         if site and not re.fullmatch(r"[A-Za-z0-9._:-]{1,120}", site):
@@ -114,8 +116,7 @@ def save_settings(req: dict) -> dict:
     if "key" in req:
         k = req["key"]
         cur["key"] = "" if not k else _ga4_key(k) if cur["source"] == "ga4" else str(k).replace("\n", "").strip()[:500]
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(json.dumps(cur, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_private(SETTINGS, json.dumps(cur, ensure_ascii=False, indent=2) + "\n")
     return view()
 
 

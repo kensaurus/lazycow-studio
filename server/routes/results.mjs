@@ -51,7 +51,7 @@ export function resultsRoutes(use) {
         : commentPost === "skip" ? { id: String(b.id || "").slice(0, 300), on: b.on !== false }
         : commentPost === "settings" ? { ...(typeof b.auto === "boolean" ? { auto: b.auto } : {}), ...(b.cap !== undefined ? { cap: b.cap } : {}) }
         : commentPost === "save-answers" ? { topics: b.topics && typeof b.topics === "object" ? b.topics : {}, ...(typeof b.link === "string" ? { link: b.link.slice(0, 300) } : {}) }
-        : {};
+        : { auto: b.auto !== false };  // check: {auto: false} only reads, also when saved answers are sent by themselves
       try {
         const v = await comments(commentPost, input);
         return send(res, 200, v);

@@ -30,6 +30,6 @@ Only the latest release gets fixes.
 ## How the studio protects you
 
 - It listens on `127.0.0.1` only. With `STUDIO_API_TOKEN` set, every call needs the token.
-- Keys live in `.env` or in `STUDIO_DATA\secrets`, never in git. On Windows, sign-ins are encrypted for your user (DPAPI).
+- Keys live in `.env`, in `STUDIO_DATA\secrets`, or (website analytics and your own short links) in `STUDIO_DATA\visits.json` and `shortlinks.json`, never in git and never in a backup. On macOS and Linux only your user can read them. On Windows, sign-ins are encrypted for your user (DPAPI).
 - Paid AI calls are priced first and refused over your limits.
 - Only reels a person approved can be booked or posted.

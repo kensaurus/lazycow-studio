@@ -327,12 +327,12 @@ test("by default an agent sees a short list, and every other tool runs through f
     }
     const reads = all.filter((t) => t.run_with === "use_read_tool").map((t) => t.name);
     for (const paidOrPosting of ["ai_review", "ai_run", "publish_reel", "schedule_reel", "move_post", "stop_bookings", "recut_reels"]) assert.ok(!reads.includes(paidOrPosting), paidOrPosting);
-    // A tool that goes out to the web may spend credits. These three are free (Google's own numbers, the short links' own
-    // counts); a new one is added here only after looking, else to SPENDS in server/mcp.mjs.
+    // A tool that goes out to the web may spend credits. These are free (Google's own numbers, the short links' own counts,
+    // the project's own accounts); a new one is added here only after looking, else to SPENDS in server/mcp.mjs.
     await every.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     const goesOut = new Set((await every.call("tools/list", {})).result.tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name));
     const web = reads.filter((n) => goesOut.has(n)).sort();
-    assert.deepEqual(web, ["gbp_performance", "short_link_clicks", "website_searches"]);
+    assert.deepEqual(web, ["check_connections", "gbp_performance", "list_comments", "short_link_clicks", "visits_by_reel", "website_searches", "youtube_channel"]);
 
     // What a person would ask for, in their words, comes first.
     for (const [query, name] of [["photo posts", "make_photo_posts"], ["switch project", "switch_project"], ["read comments", "list_comments"],

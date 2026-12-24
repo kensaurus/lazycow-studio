@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from studio.config import DATA, ffmpeg_bin
+from studio.media import only_footage
 
 SIZE = 33
 CACHE = DATA / "luts"
@@ -353,7 +354,7 @@ def _frame(src: Path, work: Path, width: int) -> Path:
         src, at, pre = flat_photo(src), 0.0, ""
     else:
         at, pre = _middle(src), hdr_prefix(src)
-    cmd = [str(ffmpeg_bin()), "-y", "-v", "error", "-ss", f"{at:.3f}", "-i", str(src), "-frames:v", "1",
+    cmd = [str(ffmpeg_bin()), "-y", "-v", "error", "-ss", f"{at:.3f}", *only_footage(src), "-i", str(src), "-frames:v", "1",
            "-vf", f"{pre}scale={width}:-2:flags=lanczos,format=rgb24", str(out)]
     subprocess.run(cmd, check=True, capture_output=True, timeout=180)
     return out
@@ -363,7 +364,7 @@ def _middle(src: Path) -> float:
     from studio.config import ffprobe_bin
 
     try:
-        r = subprocess.run([str(ffprobe_bin()), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)],
+        r = subprocess.run([str(ffprobe_bin()), "-v", "error", *only_footage(src), "-show_entries", "format=duration", "-of", "csv=p=0", str(src)],
                            capture_output=True, text=True, timeout=60)
         return max(0.0, float(r.stdout.strip()) * 0.4)
     except (ValueError, OSError, subprocess.SubprocessError):

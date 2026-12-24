@@ -121,8 +121,9 @@ def _audio(path: Path):
     import numpy as np
 
     from studio.config import ffmpeg_bin
+    from studio.media import only_footage
 
-    r = subprocess.run([str(ffmpeg_bin()), "-v", "error", "-i", str(path), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"],
+    r = subprocess.run([str(ffmpeg_bin()), "-v", "error", *only_footage(path), "-i", str(path), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "-"],
                        capture_output=True, timeout=600)
     return np.frombuffer(r.stdout, dtype="float32") if r.returncode == 0 and r.stdout else None
 

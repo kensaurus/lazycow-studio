@@ -455,3 +455,24 @@ test("the same read asked twice is one request, a write in between ends that, an
   assert.ok(most <= 3 && most > 0, `${most} at once`);
   await ctx.close();
 });
+
+test("words somebody sent are shown as text, and a script written into the page does not run (review 24 Dec)", async (t) => {
+  if (!browser) return t.skip(why);
+  const bad = (n) => `"'><img data-pwn="${n}" src=x onerror="window.pwned=${n}">`;
+  const line = { id: "a", kind: "line", ja: bad(1), en: bad(2), source: bad(3), why: bad(4), status: bad(5), months: [bad(6)], themes: [bad(7)], topics: [], reels: 0, recent: [], tells: [] };
+  const { ctx, page, errors } = await open({ full: true, stubs: { ...returning(), "/api/words": { lines: [line, { ...line, id: "b", status: "suggested" }], counts: {}, kinds: ["hook", "line"] } } });
+  try {
+    await page.goto(`${base}/#/words/lines`);
+    await page.waitForFunction(() => document.querySelector("#home").textContent.includes("data-pwn")).catch((e) => { throw new Error(`the words never came: ${errors.join("; ") || e.message}`); });
+    assert.deepEqual(await page.evaluate(() => [window.pwned ?? null, document.querySelectorAll("img[data-pwn]").length]), [null, 0]);
+    // Even where a value slips through one day, the page's policy stops it.
+    const said = await page.evaluate(() => new Promise((ok) => {
+      document.addEventListener("securitypolicyviolation", (e) => ok(e.violatedDirective), { once: true });
+      document.body.insertAdjacentHTML("beforeend", '<img src="x" onerror="window.pwned=9">');
+      setTimeout(() => ok("nothing was stopped"), 4000);
+    }));
+    assert.match(said, /^script-src/);
+    assert.equal(await page.evaluate(() => window.pwned ?? null), null);
+    assert.deepEqual(errors, []);
+  } finally { await ctx.close(); }
+});

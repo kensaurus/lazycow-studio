@@ -123,3 +123,11 @@ def test_settings_refuse_nonsense_and_off_reads_nothing():
     assert visits.save_settings({"source": "plausible"})["site"] == ""  # a new source keeps nothing of the old one
     with pytest.raises(visits.VisitsError, match="site, key not set"):
         visits.campaigns(7)
+
+
+def test_another_server_never_gets_the_key_of_the_old_one():
+    visits.save_settings({"source": "umami", "url": "https://u.example", "site": "s", "key": "k"})
+    visits.save_settings({"url": "https://u.example/stats"})
+    assert visits.settings()["key"] == "k", "the same server keeps it"
+    visits.save_settings({"url": "https://other.example"})
+    assert visits.settings()["key"] == ""

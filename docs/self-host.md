@@ -100,13 +100,13 @@ the token, and the path has no query:
 
 The same wrong value from the same address is counted and logged once per window, so a browser that still has an old
 token after you changed it makes one line, not one per request. After 10 different wrong tokens from one address in 10
-minutes, that address gets 429 with `Retry-After` until 10 minutes after its first failure, even with the right token.
-Other addresses are not affected. `/api/health` still answers `{"ok":true}`. A restart clears the count.
+minutes, that address gets 429 with `Retry-After` until 10 minutes after its first failure. The right token still works,
+so nobody can shut you out by guessing. Other addresses are not affected. `/api/health` still answers `{"ok":true}`. A restart clears the count.
 
 The address is the one the connection comes from. By default the studio does not read `X-Forwarded-For`, because any
 client can write it. So behind a reverse proxy, or through the `127.0.0.1:` port line (every visitor then comes from
-Docker's address, such as `172.18.0.1`), the pause applies to all visitors at once, and someone guessing can pause the
-studio for you.
+Docker's address, such as `172.18.0.1`), the pause applies to all visitors at once: someone's guesses then also
+pause a friend who mistypes the token.
 
 **Behind a proxy, set `STUDIO_TRUST_PROXY=1`** (in `.env`, or under `environment:` in `compose.yaml`). The studio
 then reads the visitor's address from `X-Forwarded-For` and HTTPS from `X-Forwarded-Proto`, but only when the
@@ -177,7 +177,7 @@ Free music for the first reels (CC0, from Openverse, a few minutes):
 docker compose pull && docker compose up -d
 ```
 
-To stay on one version, write `LAZYCOW_VERSION=0.51.4` (any released version) in the `.env` beside `compose.yaml`, and read
+To stay on one version, write `LAZYCOW_VERSION=0.51.5` (any released version) in the `.env` beside `compose.yaml`, and read
 [CHANGELOG.md](../CHANGELOG.md) before moving the pin. Back up `/data` first (below): a newer studio adds columns to the
 catalog in `/data` when it opens it, so going back to an older image means restoring the backup made before the update. To build from
 a clone: `git pull && docker compose build && docker compose up -d`.

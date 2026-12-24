@@ -46,7 +46,7 @@ from pathlib import Path
 
 from studio import applink, film, film_story, natural_voice, paid_voice, pictures, reading, voice, voice_models
 from studio import product_encoding as pe
-from studio.config import DATA, ROOT, ffmpeg_bin, ffprobe_bin
+from studio.config import DATA, ROOT, ffmpeg_bin, ffprobe_bin, on_network
 
 PRESETS: dict = json.loads((ROOT / "shared" / "product-presets.json").read_text(encoding="utf-8"))["presets"]
 HOME = DATA / "product"
@@ -693,6 +693,8 @@ def _locate(req: dict) -> tuple[_Source, dict, str]:
     if isinstance(url, str) and url.startswith("file:"):
         path, url = urllib.request.url2pathname(urllib.parse.urlsplit(url).path), None
     if isinstance(path, str) and path.strip():
+        if on_network(path):
+            raise KitError("Use a kit folder on this computer. For a network folder, give it a drive letter or a mount point first.", "bad_input")
         p = Path(path.strip()).expanduser()
         if p.is_dir():
             p = p / "manifest.json"
@@ -1316,11 +1318,14 @@ def list_kits() -> list[dict]:
         except (OSError, ValueError):
             continue
         rendered = sorted(p.stem for p in (d / "renders").glob("*.json") if pe.base(p.stem) in PRESETS and not p.stem.endswith(("-props", "-encoding"))) if (d / "renders").is_dir() else []
-        thumb = next((s["after"]["thumb"] for s in kit.get("screens", []) if s.get("after")), None) \
-            or next((r["file"]["thumb"] for r in kit.get("recordings", [])), None)
+        def small(pic: dict) -> str:  # an app from an older file may have no small copy: one stopped this whole list
+            return pic.get("thumb") or pic["file"]
+
+        thumb = next((small(s["after"]) for s in kit.get("screens", []) if s.get("after")), None) \
+            or next((small(r["file"]) for r in kit.get("recordings", [])), None)
         out.append({"name": d.name, "app": kit["app"]["name"], "tagline": kit["app"].get("tagline", ""), "version": kit.get("release", {}).get("version", ""), "screens": len(kit.get("screens", [])),
                     "recordings": len(kit.get("recordings", [])), "rendered": rendered, "thumb": thumb, "logo": "logo.png" if (kit.get("brand") or {}).get("logo") else None,
-                    "pics": [{"id": s["id"], "thumb": s["after"]["thumb"]} for s in kit.get("screens", []) if s.get("after")], "fetched": kit.get("source", {}).get("fetched"), "mushi": bool(kit.get("mushi"))})
+                    "pics": [{"id": s["id"], "thumb": small(s["after"])} for s in kit.get("screens", []) if s.get("after")], "fetched": kit.get("source", {}).get("fetched"), "mushi": bool(kit.get("mushi"))})
     return out
 
 

@@ -9,7 +9,7 @@
  * DEPENDENCIES: node:http, node:fs, node:os, node:crypto; server/health.mjs (free disk space).
  */
 import { createServer } from "node:http";
-import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { closeSync, createWriteStream, existsSync, mkdirSync, openSync, readSync, renameSync, rmSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { join, extname, basename } from "node:path";
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -97,6 +97,22 @@ async function handle(req, res) {
   return send(res, 404, "Not found.");
 }
 
+/** What stands before -i when the server opens a library video: its real kinds only (py/studio/media.py FOOTAGE_FORMATS). */
+export const ONLY_FOOTAGE = ["-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,mpeg,mpegvideo,avi,mxf"];
+/** Do these first bytes belong to a photo or a video? A name proves nothing: a text file called IMG_2041.mp4 can be a
+ *  playlist that makes the video reader open other files, or sign in to another computer (security review 24 Dec 2026).
+ *  The same list is in py/studio/media.py is_camera_file, which looks again before a file joins the library. */
+export function cameraBytes(b) {
+  const s = b.toString("latin1", 0, 65536), at = (i, x) => s.startsWith(x, i);
+  /* Every playlist is text, and ffmpeg looks for one only up to the first zero byte. A photo or video has a zero byte
+     within its first bytes, so one without any in 4 KB is text, and only what stands before it can be a playlist. */
+  const text = s.split("\0", 1)[0];
+  if (text.length > 4096 || /<MPD|<SmoothStreamingMedia|#EXTM3U|ffconcat/i.test(text)) return false;
+  const beat = (first, size) => [0, 1, 2, 3].every((n) => s.length <= first + n * size || at(first + n * size, "G"));  // a transport stream's packets
+  return at(0, "\xff\xd8\xff") || /^(II[*RU]|II\x2b\0|MM\0[*+]|MMOR)/.test(s) || at(0, "FUJIFILM") || at(0, "\x1a\x45\xdf\xa3") || (at(0, "RIFF") && (at(8, "AVI") || at(8, "WEBP"))) || at(0, "\x89PNG") || /^(ftyp|styp|moov|mdat|free|skip|wide|pnot|uuid)$/.test(s.slice(4, 8))
+    || (at(0, "G") && beat(0, 188)) || (at(4, "G") && beat(4, 192)) || at(0, "\x06\x0e\x2b\x34") || at(0, "\0\0\x01\xba") || at(0, "\0\0\x01\xb3");
+}
+
 /* Save one streamed file into <inbox>/<folder>/<name> (a new name if taken, never overwriting): photo and video types
    only, at most 8 GB, refused when the disk would be left nearly full; written as .part and renamed when complete.
    onSaved({ name, bytes, folder }) runs after the answer is sent. Used by the drop box (phones) and by the studio's
@@ -134,6 +150,12 @@ export function saveUpload(req, res, { inbox, name: rawName, folder, onSaved, re
   ws.on("finish", () => {
     if (failed) return;
     if (got !== size) return fail(400, "The upload stopped part way. Try that one again.");
+    try {
+      const first = Buffer.alloc(65536), fd = openSync(part, "r");
+      let n = 0;
+      try { n = readSync(fd, first, 0, first.length, 0); } finally { closeSync(fd); }
+      if (!cameraBytes(first.subarray(0, n))) return fail(415, "That file is not a photo or a video.");
+    } catch { return fail(500, "Could not save the file."); }
     let out;
     try { out = freeName(); renameSync(part, out); } catch { return fail(500, "Could not save the file."); }
     send(res, 200, JSON.stringify({ ok: true, name: basename(out), bytes: got }), "application/json");

@@ -39,6 +39,7 @@ from datetime import datetime
 from pathlib import Path
 
 from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin
+from studio.media import only_footage
 
 KIND = "explainer"
 SCRIPTS = DATA / "explainers" / "scripts"
@@ -789,7 +790,7 @@ def _cut(row: dict, m: dict, dest_dir: Path) -> str:
     if not dest.exists():
         vf = _vf(m["shape"]) + f",fps={FPS},format=yuv420p" + (f",tpad=stop_mode=clone:stop_duration={hold:.2f}" if hold else "")
         tmp = dest.with_suffix(".part.mp4")
-        r = subprocess.run([str(ffmpeg_bin()), "-v", "error", "-y", "-ss", f"{start:g}", "-i", str(src), "-t", f"{length:g}", "-an", "-vf", vf,
+        r = subprocess.run([str(ffmpeg_bin()), "-v", "error", "-y", "-ss", f"{start:g}", *only_footage(src), "-i", str(src), "-t", f"{length:g}", "-an", "-vf", vf,
                             "-c:v", "libx264", "-preset", "fast", "-crf", "20", str(tmp)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
         if r.returncode != 0 or not tmp.exists():
             raise RuntimeError(f"could not cut library id {m['id']}: {(r.stderr or '').strip()[-300:]}")

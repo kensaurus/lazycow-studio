@@ -35,6 +35,7 @@ import { createInterface } from "node:readline";
 import { gzipSync } from "node:zlib";
 import { homedir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
+import { ONLY_FOOTAGE } from "./dropbox.mjs";
 import { withLimit, tiktokVideoUrl } from "./helper.mjs";
 import { blindNetworks, setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
 import { addJob, buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, recentJobs, resolveTool, systemFacts } from "./health.mjs";
@@ -74,7 +75,7 @@ import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, Q
 import { assemblePage, pageFiles, withReportButton } from "./ui.mjs";
 import { lastError, pythonRunner, resultOf, shareRuns } from "./py.mjs";
 import { firstStartRead } from "./first-start.mjs";
-import { approvalRefusal, authFailLine, authLimiter, clientIp, insideRoots, isSlug, overHttps, pathKey, proxyPeer, strayPath, NET_RX, ownFiles, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
+import { approvalRefusal, authFailLine, authLimiter, clientIp, foreign, insideRoots, isSlug, keepPrivate, localPlaces, MIN_TOKEN, onNetwork, overHttps, pathKey, plainLines, plainReel, proxyPeer, strayPath, NET_RX, ownFiles, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
 
 /** What kind of reel a make request may ask for (py/studio/premise.py PARTS, besides cut), each also "auto". */
 export const PREMISE_PARTS = { format: ["none", "countdown", "timeline", "pov", "report"], sound: ["music", "ambient", "under"], text: ["captions", "single", "stack", "topline"] };
@@ -168,6 +169,9 @@ const pick = (key, fallback) => process.env[key] || FILE_ENV[key] || fallback;
 const DATA = pick("STUDIO_DATA", join(ROOT, "data"));
 const PY = pick("STUDIO_PY", process.platform === "win32" ? join(DATA, "venv", "Scripts", "python.exe") : join(DATA, "venv", "bin", "python"));
 const MEDIA = pick("STUDIO_SOURCE", join(DATA, "footage"));
+for (const f of keepPrivate(ROOT, [DATA, SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data"), ...WS.list.map((w) => w?.env?.STUDIO_DATA).filter((d) => typeof d === "string" && d)])) {
+  console.error(`${f} holds keys, and other users of this computer may be able to read it: its permissions could not be changed.`);
+}
 // The audience's time zone (IANA name, e.g. Asia/Tokyo). Post times are picked and shown in it; empty = this computer's zone.
 const AUDIENCE_TZ = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/.test(pick("STUDIO_TZ", "")) ? pick("STUDIO_TZ", "") : "";
 setZone(AUDIENCE_TZ);
@@ -546,8 +550,8 @@ function importProject(bundle, name) {
   const clean = (o) => JSON.parse(JSON.stringify(o ?? null));
   if (bundle.networks && typeof bundle.networks === "object") writeFileSync(join(data, "networks.json"), JSON.stringify({ on: nets, off: (bundle.networks.off || []).filter((n) => /^[a-z-]+$/.test(n)), accounts: clean(bundle.networks.accounts || {}) }, null, 2));
   if (bundle.profiles && typeof bundle.profiles === "object") writeFileSync(join(data, "profiles.json"), JSON.stringify(clean(bundle.profiles), null, 2));
-  if (Array.isArray(bundle.words?.lines)) writeFileSync(join(data, "words.json"), JSON.stringify({ lines: clean(bundle.words.lines).slice(0, 5000) }, null, 2) + "\n");
-  for (const r of reels) writeFileSync(join(made.env.STUDIO_PROJECTS, `${r.slug}.json`), JSON.stringify(clean(r), null, 2));
+  if (Array.isArray(bundle.words?.lines)) writeFileSync(join(data, "words.json"), JSON.stringify({ lines: plainLines(bundle.words.lines) }, null, 2) + "\n");
+  for (const r of reels) writeFileSync(join(made.env.STUDIO_PROJECTS, `${r.slug}.json`), JSON.stringify(plainReel(r), null, 2));
   return { made: made.id, name: made.name, reels: reels.length, skipped: all.length - reels.length };
 }
 /** A request body up to `max` bytes (an imported project file can be a few MB); anything larger is refused. */
@@ -1872,7 +1876,7 @@ if (WATCH_MINUTES > 0) {
 /* A folder from the page: an absolute path, no control characters, a sane length. */
 function folderArg(value) {
   if (typeof value !== "string" || value.length < 1 || value.length > 1024 || /[\u0000-\u001f]/.test(value)) return null;
-  if (!/^([A-Za-z]:[\\/]|\/)/.test(value)) return null;
+  if (!/^([A-Za-z]:[\\/]|\/)/.test(value) || onNetwork(value)) return null;
   return value;
 }
 /* A YouTube upload runs beside the render queue (network, not CPU) and reports like a render. */
@@ -1935,7 +1939,7 @@ async function helperScheduleCheck(slug, network, at, { postId, job, known } = {
   const why = scheduleRefusal({ status: draft?.status, slug, network, at, posts: posts.filter((r) => r.id !== postId), busy });
   if (why) return { why };
   const m = manifests().find((x) => x.slug === slug);
-  const what = m && postFor(m, network);
+  const what = m && postFor(m, network, allowed);
   if (!what) return { why: `${slug} has no ${network} file yet: open it and press Prepare files.` };
   if (!allowed(what.file) || !existsSync(what.file)) return { why: `The ${network} file of ${slug} is missing; press Prepare files again.` };
   return { what };
@@ -2344,7 +2348,7 @@ function proxyFor(id, path) {
   if (existsSync(out) && statSync(out).size > 0) return Promise.resolve(out);
   if (making.has(id)) return making.get(id);
   const p = new Promise((ok, fail) => {
-    const child = spawn(FFMPEG, ["-y", "-i", path, "-vf", "scale='if(gt(iw,ih),-2,540)':'if(gt(iw,ih),540,-2)',fps=30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
+    const child = spawn(FFMPEG, ["-y", ...ONLY_FOOTAGE, "-i", path, "-vf", "scale='if(gt(iw,ih),-2,540)':'if(gt(iw,ih),540,-2)',fps=30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
       "-g", "15", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out], { stdio: "ignore", windowsHide: true });
     // A stuck read (a Drive file that never arrives) must not hold this preview, and every later ask for it, forever.
     const timer = setTimeout(() => killTree(child), 15 * 60_000);
@@ -2423,7 +2427,12 @@ function manifests() {
   if (!existsSync(RENDERS)) return [];
   const all = readdirSync(RENDERS)
     .filter((d) => d.startsWith("story-") && existsSync(join(RENDERS, d, "manifest.json")))
-    .map((d) => ownFiles(JSON.parse(readFileSync(join(RENDERS, d, "manifest.json"), "utf8")), join(RENDERS, d)));
+    .flatMap((d) => {  // a damaged record is left out: it never stops the others
+      try {
+        const m = ownFiles(JSON.parse(readFileSync(join(RENDERS, d, "manifest.json"), "utf8")), join(RENDERS, d));
+        return typeof m?.slug === "string" ? [m] : [];
+      } catch { return []; }
+    });
   return all.sort((a, b) => {
     const ia = HOUSE.indexOf(a.slug), ib = HOUSE.indexOf(b.slug);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.slug.localeCompare(b.slug);
@@ -2498,6 +2507,7 @@ function sendFile(req, res, path) {
   if (!existsSync(full)) return send(res, 404, "missing", "text/plain");
   const type = TYPES[extname(full).toLowerCase()] || "application/octet-stream";
   const st = statSync(full), size = st.size;
+  if (!st.isFile()) return send(res, 404, "not a file", "text/plain");
   /* Revalidate by size + mtime (ETag), so a thumbnail is sent once, not on every visit. A URL that carries
      its own version (&v=…) is a new URL whenever the file changes: cache it for good. */
   const etag = `"${size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
@@ -2519,15 +2529,17 @@ function sendFile(req, res, path) {
     const piece = ["video", "audio"].includes(req.headers["sec-fetch-dest"]) ? 1 << 20 : Infinity;
     const start = range.start, end = Math.min(range.end, start + piece - 1);
     res.writeHead(206, { "content-type": type, "content-range": `bytes ${start}-${end}/${size}`, "accept-ranges": "bytes", "content-length": end - start + 1 });
-    createReadStream(full, { start, end }).pipe(res);
+    pipeOut(createReadStream(full, { start, end }), res);
     return;
   }
   res.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", "cache-control": cache, etag, "last-modified": st.mtime.toUTCString() });
-  createReadStream(full).pipe(res);
+  pipeOut(createReadStream(full), res);
 }
+/* A file that cannot be read half way (moved, a disk taken out) ends the answer instead of leaving it open for ever. */
+const pipeOut = (from, res) => from.on("error", () => res.destroy()).pipe(res);
 /* The JSON body as an object ({} when it is not valid JSON or not an object). Over 8 MB answers 413 instead of
    growing a string without limit. */
-const body = (req) => readJson(req);
+const body = (req) => readJson(req).then(localPlaces);
 
 /* Only this machine's browser, on this origin. A page on another site cannot reach the studio
    through DNS rebinding (Host check) or make it act through a cross-site POST (Origin check). */
@@ -2623,12 +2635,29 @@ const ROUTES = [
   activityRoutes({ RENDERS, ask, PROBLEMS, tickProblems, writeEvent, send, body }),
   notifyRoutes({ alerts: ALERTS, body, send }),
 ];
-const server = createServer(async (req, res) => {
+/* Scripts run only from the studio's own page, each marked with a number made for that one answer: text from a project
+   file, a comment or a web page that got into the page as HTML cannot run (security review 24 Dec 2026). Pictures and
+   videos may come from https (YouTube's thumbnails); the page itself talks to nobody but the studio. The optional Mushi
+   button brings one script and one server of its own. */
+function pagePolicy(nonce, mushi) {
+  return ["default-src 'self'", `script-src 'nonce-${nonce}'`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob: https:", "media-src 'self' data: blob: https:", "font-src 'self' data:",
+    `connect-src 'self'${mushi ? " https:" : ""}`, "worker-src 'self' blob:", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"].join("; ");
+}
+const server = createServer((req, res) => {
+  answer(req, res).catch((e) => {
+    console.error(e);
+    if (res.headersSent) res.destroy(); else send(res, 500, { error: "The studio could not answer that." });
+  });
+});
+async function answer(req, res) {
   // No other site may show the studio inside a frame: a see-through frame could line Approve or Post up under a decoy
   // button (security review 13 Nov). The studio never frames itself.
   res.setHeader("x-frame-options", "DENY");
   res.setHeader("content-security-policy", "frame-ancestors 'none'");
   res.setHeader("x-content-type-options", "nosniff");
+  res.setHeader("referrer-policy", "no-referrer");
+  // An address Node passes on but no browser asks for ("//", "*"): refused here, before it is read as a link to a host.
+  if (!/^\/(?![\\/])/.test(req.url || "") || !URL.canParse(req.url, "http://127.0.0.1")) return send(res, 400, { error: "That is not an address of the studio." });
   // /api/v1/... is /api/...: the address to build on (docs/openapi.yaml). Rewritten before anything looks at it, so every
   // rule below (host, origin, token) sees the one real path.
   if (req.url.startsWith("/api/v1/")) req.url = "/api/" + req.url.slice(8);
@@ -2639,17 +2668,20 @@ const server = createServer(async (req, res) => {
   if (url.pathname === "/api/collect" || url.pathname.startsWith("/api/collect/")) url.pathname = "/api/intake" + url.pathname.slice(12);
   if (url.pathname.startsWith("/share/") && LOCAL_HOST.test(req.headers.host || "")) return serveShare(req, res, url);
   if (API_TOKEN) {
-    // An address that sent too many wrong tokens waits out its window, and its token is not even looked at.
-    const ip = clientIp(req, trustsProxy(req)), wait = authFails.wait(ip);
+    const known = LOCAL_HOST.test(req.headers.host || "");
+    const tried = tokenAttempt(req.headers, url.pathname === "/" ? url.searchParams.get("token") || "" : "", API_TOKEN);
+    // A page on another site does not count: it could use up the owner's tries with pictures (24 Dec 2026).
+    if (known && foreign(req, TRUST)) return send(res, 403, { error: "the studio only answers its own page on this machine" });
+    // An address that sent too many wrong tokens waits out its window. The right token still works when it is a long
+    // one, which nobody guesses; a short one is not even looked at.
+    // A whole tab sent here by another site counts by itself, so it uses up its own tries and not the owner's.
+    const from = clientIp(req, trustsProxy(req)), ip = /^(cross|same)-site$/.test(req.headers["sec-fetch-site"] || "") ? `${from} from another site` : from, wait = tried.state === "ok" && API_TOKEN.length >= MIN_TOKEN ? 0 : authFails.wait(ip);
     if (wait) {
       if (req.method === "GET" && url.pathname === "/api/health" && LOCAL_HOST.test(req.headers.host || "")) return send(res, 200, { ok: true });
       res.setHeader("retry-after", String(wait));
       return send(res, 429, { error: `too many wrong tokens from this address: try again in ${Math.ceil(wait / 60)} min` });
     }
-    if (LOCAL_HOST.test(req.headers.host || "")) {
-      const tried = tokenAttempt(req.headers, url.pathname === "/" ? url.searchParams.get("token") || "" : "", API_TOKEN);
-      if (tried.state === "wrong" && authFails.fail(ip, tried.key)) console.error(authFailLine(ip, req.method, url.pathname));
-    }
+    if (known && tried.state === "wrong" && authFails.fail(ip, tried.key)) console.error(authFailLine(from, req.method, url.pathname));
   }
   // With an API token: opening /?token=<token> once (the address printed at start) keeps it in this browser as a cookie.
   if (API_TOKEN && url.pathname === "/" && url.searchParams.has("token") && LOCAL_HOST.test(req.headers.host || "")
@@ -2665,7 +2697,9 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/") {
       // The optional Mushi Mushi report button (docs/integrations.md): off unless .env names a Mushi app and its key.
       const mushi = { MUSHI_PROJECT_ID: process.env.MUSHI_PROJECT_ID || FILE_ENV.MUSHI_PROJECT_ID, MUSHI_API_KEY: process.env.MUSHI_API_KEY || FILE_ENV.MUSHI_API_KEY };
-      return sendText(res, 200, withReportButton(assemblePage(ROOT), mushi), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-studio-build": BUILD });
+      const nonce = randomBytes(18).toString("base64"), page = withReportButton(assemblePage(ROOT), mushi);
+      res.setHeader("content-security-policy", pagePolicy(nonce, page.includes("mushi.loader.global.js")));
+      return sendText(res, 200, page.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-studio-build": BUILD });
     }
     /* The Lazycow icon set (server/brand): favicons, app icons, the mascot, and the web app manifest. */
     if (req.method === "GET" && (url.pathname === "/favicon.svg" || url.pathname === "/favicon.ico" || url.pathname.startsWith("/brand/"))) {
@@ -2840,7 +2874,7 @@ const server = createServer(async (req, res) => {
   } catch (err) {
     if (!res.headersSent) send(res, err.status || 500, { error: String(err.message || err), ...(err.code === "bad_json" ? { code: err.code } : {}) });
   }
-});
+}
 
 /* Start: retry while a previous copy lets go of the port (a restart), and if another studio is
    already serving, say so plainly instead of a stack trace. A previous copy can take more than a few seconds to let go

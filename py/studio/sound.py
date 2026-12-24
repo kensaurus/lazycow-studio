@@ -687,7 +687,7 @@ def mix(video: Path, dest: Path, seconds: float, music: dict | None, sfx: list[d
     clip sound dip under it. Without a voice the filter graph is exactly the one before voices existed.
     `duck`: (threshold, ratio) of the music's dip under the clip's own sound. A long video passes a higher threshold
     so the music dips for speech, not for every breeze or bird (its windy stretches are already turned down)."""
-    lines = [v for v in ((voice or {}).get("lines") or []) if Path(str(v.get("file", ""))).exists()]
+    lines = [v for v in ((voice or {}).get("lines") or []) if v.get("file") and Path(str(v["file"])).is_file()]
     level = SPEC["loudnessLufs"]
     ff = str(ffmpeg_bin())
     inputs = ["-i", str(video)]
@@ -699,7 +699,7 @@ def mix(video: Path, dest: Path, seconds: float, music: dict | None, sfx: list[d
     n = 1
     # Natural sound made for silent shots (studio.ai foley): laid into the clip track at each shot's place, with short
     # fades, so it ducks under a voice and lifts the music's ducking exactly like the clip's own sound.
-    fol = [f for f in (foley or []) if Path(str(f.get("file", ""))).exists()]
+    fol = [f for f in (foley or []) if f.get("file") and Path(str(f["file"])).is_file()]
     if fol:
         graph[-1] = graph[-1].replace("[clip0]", "[cliprw]")
         parts = ["[cliprw]"]

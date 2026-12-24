@@ -125,7 +125,11 @@ def _read_kept(path: Path) -> tuple[float | None, dict]:
         return None, {}
     hit = _KEPT.get(str(path))
     if not hit or hit[:2] != (st.st_mtime_ns, st.st_size):
-        hit = _KEPT[str(path)] = (st.st_mtime_ns, st.st_size, json.loads(path.read_text(encoding="utf-8")))
+        try:
+            said = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            said = {}
+        hit = _KEPT[str(path)] = (st.st_mtime_ns, st.st_size, said if isinstance(said, dict) else {})
     return st.st_mtime, hit[2]
 
 
@@ -164,7 +168,8 @@ def _overview() -> dict:
 
     led = novelty.ledger()  # one ledger for every card's freshness (how new it is next to the reels seen around it)
     sound_fixes = _record()
-    for reel in reels_all:
+
+    def card(reel: dict) -> dict:
         slug = reel["slug"]
         try:
             fresh = novelty.freshness(reel, led)
@@ -177,15 +182,15 @@ def _overview() -> dict:
         rendered_at, man = _read_kept(manifest)
         rendered = rendered_at is not None
         stats = man.get("stats", {})
-        faces_used = {s["file"].lower(): s.get("faces") or 0 for s in man.get("shots", [])}
-        out.append({
+        faces_used = {str(s.get("file") or "").lower(): s.get("faces") or 0 for s in man.get("shots") or [] if isinstance(s, dict)}
+        return {
             "slug": slug,
             "title": reel.get("title_ja", ""),
             "theme": reel.get("theme") or slug.split("-")[0],
             "house": slug in house,
             "seconds": round(sum(float(s.get("sec") or 0) for s in (reel.get("explainer") or {}).get("scenes") or []) if reel.get("kind") == "explainer"
-                             else sum(s["sec"] for s in reel["shots"]), 1),
-            "clips": len((reel.get("explainer") or {}).get("scenes") or []) if reel.get("kind") == "explainer" else len(reel["shots"]),
+                             else sum(float(s.get("sec") or 0) for s in reel.get("shots") or []), 1),
+            "clips": len((reel.get("explainer") or {}).get("scenes") or []) if reel.get("kind") == "explainer" else len(reel.get("shots") or []),
             # The video type the console's filter reads (server/ui/js/22-console.js vxType): explainer, site walk, long cut, reel.
             "type": video_type(reel),
             "fresh": fresh and fresh["score"], "freshParts": fresh and fresh["parts"], "family": fresh and fresh["family"],
@@ -225,7 +230,13 @@ def _overview() -> dict:
             "hookText": next((b["ja"].replace("\n", " ") for b in reel.get("beats") or [] if b.get("kind") == "hook"), ""),
             # Who made it and why it looks this way (Track A writes made: {by, at, steer}); Review and the editor show it.
             "made": _made_view(reel.get("made") or man.get("made"), reel),
-        })
+        }
+
+    for reel in reels_all:
+        try:
+            out.append(card(reel))
+        except Exception as err:  # noqa: BLE001 - one damaged reel or record is left out and named, the page still opens
+            print(f"the reel {reel.get('slug')} could not be read: {type(err).__name__}: {err}", file=sys.stderr, flush=True)
     out.sort(key=lambda r: (r["house"], -(r["updated"] or 0)))
     return {"reels": out, "library": _library_counts(), "filmNext": _film_next()}
 

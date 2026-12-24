@@ -75,10 +75,10 @@ function renderWords() {
   const perHook = W.reels && ap.hook ? Math.round(W.reels / ap.hook) : 0;
   const waiting = W.lines.filter((l) => l.status === "suggested");
   const tile = (n, label, tone = "") => `<div class="wtile ${tone}"><b>${n}</b><span>${label}</span></div>`;
-  const lineRow = (l) => `<tr class="w-${l.status}">
+  const lineRow = (l) => `<tr class="w-${esc(l.status)}">
       <td><span class="chip ${l.kind === "hook" ? "ok" : ""}">${tr(l.kind === "hook" ? "w.hook" : "w.line")}</span></td>
       <td title="${esc(`${l.ja.replace(/\n/g, " ")}\n${l.en || ""}`)}"><div class="wja">${esc(l.ja)}</div><div class="meta">${esc(l.en || "")}</div>${plainChip(l)}</td>
-      <td class="meta">${l.reels ? tr("w.used", { n: l.reels }) : tr("w.unused")}${l.months ? ` · ${tr("w.months", { m: l.months.join(", ") })}` : ""}</td>
+      <td class="meta">${l.reels ? tr("w.used", { n: l.reels }) : tr("w.unused")}${l.months ? ` · ${tr("w.months", { m: esc([l.months].flat().join(", ")) })}` : ""}</td>
       <td class="meta" title="${esc([l.source, l.why].filter(Boolean).join("\n"))}">${esc(/\.(ts|tsx|js|json|md)\b/.test(l.source || "") ? tr("w.src.site") : l.source || "")}</td>
       <td>${l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.use")}</button>` : `<button class="linkbtn" data-wstatus="retired" data-ja="${esc(l.ja)}">${tr("w.retire")}</button>`}</td></tr>`;
   const kept = W.lines.filter((l) => l.status !== "suggested");

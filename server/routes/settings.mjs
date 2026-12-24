@@ -7,10 +7,16 @@
  * USAGE: an entry in ROUTES, server/review.mjs (after the host, origin and token rules: never call it before them)
  * NOTES: A key is checked, written to .env and never sent back.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHROME_NETS, NO_CHROME } from "../autoplan.mjs";
 import { NET_RX } from "../trust.mjs";
+
+/* .env holds keys: on macOS and Linux only its owner may read it, also when it was there before. */
+const writePrivate = (/** @type {string} */ p, /** @type {string} */ text) => {
+  writeFileSync(p, text, { mode: 0o600 });
+  try { chmodSync(p, 0o600); } catch { /* a disk without permissions (FAT, some network mounts): the key is saved */ }
+};
 
 /** @param {Record<string, any>} use */
 export function settingsRoutes(use) {
@@ -48,7 +54,7 @@ export function settingsRoutes(use) {
         const pk = b.pagespeed_key.trim(), p = join(ROOT, ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
         const i = lines.findIndex((l) => /^\s*PAGESPEED_API_KEY\s*=/.test(l));
         if (!pk) { if (i >= 0) lines.splice(i, 1); } else if (i >= 0) lines[i] = `PAGESPEED_API_KEY=${pk}`; else lines.push(`PAGESPEED_API_KEY=${pk}`);
-        writeFileSync(p, lines.join("\n").replace(/\n*$/, "\n"));
+        writePrivate(p, lines.join("\n").replace(/\n*$/, "\n"));
         // py/studio/website.py reads .env on each check: no restart.
         if (b.firecrawl_key === undefined && b.tz === undefined && !AI_SETTINGS.some((k) => b[k] !== undefined)) return send(res, 200, { ok: true, pagespeed: !!pk });
       }
@@ -65,7 +71,7 @@ export function settingsRoutes(use) {
         if (!fk) { if (i >= 0) lines.splice(i, 1); }
         else if (i >= 0) lines[i] = `FIRECRAWL_API_KEY=${fk}`;
         else lines.push(`FIRECRAWL_API_KEY=${fk}`);
-        writeFileSync(p, lines.join("\n").replace(/\n*$/, "\n"));
+        writePrivate(p, lines.join("\n").replace(/\n*$/, "\n"));
         // The key in .env wins over a machine-wide FIRECRAWL_API_KEY (py/studio/research.py api_key), so this takes effect at once.
         researchView = { ready: !!fk || !!process.env.FIRECRAWL_API_KEY, credits: checked?.credits || null };
         if (b.tz === undefined && !AI_SETTINGS.some((k) => b[k] !== undefined)) return send(res, 200, { ok: true, research: researchView });
@@ -117,7 +123,7 @@ export function settingsRoutes(use) {
         const p = join(ROOT, ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
         const i = lines.findIndex((l) => /^\s*STUDIO_TZ\s*=/.test(l));
         if (i >= 0) lines[i] = `STUDIO_TZ=${tz}`; else lines.push(`STUDIO_TZ=${tz}`);
-        writeFileSync(p, lines.join("\n").replace(/\n*$/, "\n"));
+        writePrivate(p, lines.join("\n").replace(/\n*$/, "\n"));
       }
       if (process.env.STUDIO_TZ) return send(res, 200, { ok: true, note: "Saved. This computer also sets STUDIO_TZ itself, which still wins." });
       send(res, 200, { ok: true, restarting: true });
