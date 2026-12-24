@@ -5,7 +5,7 @@ OVERVIEW: The LAION aesthetic predictor (v1, MIT): one linear layer on an L2-nor
           OpenAI CLIP ViT-B/32 image embedding, trained on human ratings of photos (SAC,
           LAION-Logos, AVA). The library uses the same CLIP weights, so scoring a clip is one
           dot product: no new model run, no network call once the 3 KB head is on disk.
-DEPENDENCIES: numpy, torch (to read the .pth once), <data>/bin/sa_0_4_vit_b_32_linear.pth
+DEPENDENCIES: numpy, torch (to read the .pth once; a plain copy serves after that), <data>/bin/sa_0_4_vit_b_32_linear.pth
               from github.com/LAION-AI/aesthetic-predictor
 USAGE: score(emb) -> float | None. studio.library puts it on each item as "aesthetic";
        studio.assemble nudges the pick by at most +-0.02 (the size of the "recent" nudge).
@@ -16,6 +16,7 @@ NOTES: A nudge, never a gate: the predictor was trained on photos people liked o
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import numpy as np
 
@@ -46,11 +47,34 @@ def _head() -> tuple[np.ndarray, float] | None:
     if found is None:
         _MISSING = True
         return None
+    _W = _plain(found)
+    return _W
+
+
+def _plain(head: Path) -> tuple[np.ndarray, float]:
+    """The head's 513 numbers, from a plain copy in <data>/bin once torch has read it: importing torch only for this was
+    3 s of the first page after every start (25 Dec 2026)."""
+    copy = DATA / "bin" / f"{head.stem}.npy"
+    try:
+        if copy.stat().st_mtime >= head.stat().st_mtime:
+            w = np.load(copy, allow_pickle=False)
+            if w.dtype == np.float32 and w.ndim == 1 and w.size > 1 and np.isfinite(w).all():
+                return w[:-1], float(w[-1])
+    except (OSError, ValueError, EOFError):
+        pass  # no copy yet, or a damaged one: torch reads the head and it is written again
     import torch
 
-    state = torch.load(str(found), map_location="cpu", weights_only=True)
-    _W = (state["weight"].numpy().reshape(-1).astype("float32"), float(state["bias"].numpy().reshape(-1)[0]))
-    return _W
+    state = torch.load(str(head), map_location="cpu", weights_only=True)
+    w = np.concatenate([state[k].numpy().reshape(-1)[:n].astype("float32") for k, n in (("weight", None), ("bias", 1))])
+    try:
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        part = copy.with_suffix(f".{os.getpid()}.part")
+        with open(part, "wb") as out:
+            np.save(out, w, allow_pickle=False)
+        os.replace(part, copy)
+    except OSError:
+        pass
+    return w[:-1], float(w[-1])
 
 
 def score(emb: np.ndarray | None) -> float | None:

@@ -27,6 +27,7 @@ import numpy as np
 
 from studio.config import ffmpeg_bin, ffprobe_bin
 from studio.media import only_footage
+from studio.phrases import kept
 
 MODEL = ("PE-Core-B-16", "meta")               # Meta Perception Encoder (arXiv 2504.13181): a far closer text-picture
 # match than the 2021 CLIP; open_clip's own tokenizer (SigLIP 2 needs the transformers package for its text side)
@@ -80,12 +81,15 @@ def _model_named(name: str):
 
 @lru_cache(maxsize=256)
 def _text(name: str, query: str) -> np.ndarray:
-    import torch
+    def make() -> np.ndarray:
+        import torch
 
-    model, _, tok, _ = _model_named(name)
-    with torch.no_grad():
-        v = model.encode_text(tok([query])).float().numpy()[0]
-    return v / (np.linalg.norm(v) + 1e-9)
+        model, _, tok, _ = _model_named(name)
+        with torch.no_grad():
+            v = model.encode_text(tok([query])).float().numpy()[0]
+        return v / (np.linalg.norm(v) + 1e-9)
+
+    return kept(name, query, make)
 
 
 # --- reading a video -----------------------------------------------------------------------------------------------------
@@ -314,6 +318,8 @@ def _index() -> dict | None:
     "owner" (asset id per frame), "rows" {asset_id: (first, last, segs)}}; None when nothing is indexed."""
     from studio.db import connect
 
+    if _cache.get("index") and time.monotonic() - _cache.get("asked", 0.0) < 2.0:
+        return _cache["index"]  # one footage check asks 44 times in a row
     try:
         with connect() as con:
             _migrate(con)
@@ -321,6 +327,7 @@ def _index() -> dict | None:
             if stamp[0] == 0:
                 return None
             if _cache.get("stamp") == stamp:
+                _cache["asked"] = time.monotonic()
                 return _cache["index"]
             rows = con.execute("SELECT asset_id, model, times, embs, segs FROM moments").fetchall()
     except Exception:  # noqa: BLE001
@@ -339,8 +346,25 @@ def _index() -> dict | None:
         meta[aid] = (at, at + len(t), [tuple(s) for s in json.loads(sj or "[]")])
         at += len(t)
     index = {"model": model, "embs": np.concatenate(embs), "times": np.concatenate(times), "owner": np.concatenate(owner), "rows": meta}
-    _cache.update(stamp=stamp, index=index)
+    index["segs"] = _spans(index["times"], meta)
+    _cache.update(stamp=stamp, index=index, asked=time.monotonic())
     return index
+
+
+def _spans(times: np.ndarray, rows: dict) -> dict:
+    """Every stretch of every video as columns, for search(): owner, start, end, motion, and lo/hi, its frames in the
+    matrix (a video's times rise, so a stretch is one run of them). Stretches without a frame are left out."""
+    out = []
+    for aid, (a, b, segs) in rows.items():
+        if not segs:
+            continue
+        s = np.array([(x[0], x[1], x[2] if len(x) > 2 else 0.0) for x in segs], dtype=np.float64)
+        lo, hi = (np.searchsorted(times[a:b].astype(np.float64), s[:, k], side="left") + a for k in (0, 1))
+        keep = hi > lo
+        out.append((np.full(int(keep.sum()), aid), s[keep], lo[keep], hi[keep]))
+    if not out:
+        return {"owner": np.zeros(0, np.int64), "seg": np.zeros((0, 3)), "lo": np.zeros(0, np.int64), "hi": np.zeros(0, np.int64)}
+    return {k: np.concatenate([o[n] for o in out]) for n, k in enumerate(("owner", "seg", "lo", "hi"))}
 
 
 def search(query: str) -> dict:
@@ -350,21 +374,19 @@ def search(query: str) -> dict:
     if not idx or not query.strip():
         return {}
     q = _text(idx["model"], query)
-    sims = idx["embs"] @ q
-    out, every = {}, []
-    for aid, (a, b, segs) in idx["rows"].items():
-        t, s = idx["times"][a:b], sims[a:b]
-        scored = []
-        for seg in segs:
-            inside = s[(t >= seg[0]) & (t < seg[1])]
-            if inside.size:
-                v = float(inside.mean())
-                scored.append({"start": float(seg[0]), "end": float(seg[1]), "sim": round(v, 4), "motion": float(seg[2]) if len(seg) > 2 else 0.0})
-                every.append(v)
-        scored.sort(key=lambda m: -m["sim"])
-        out[aid] = scored[:TOP]
-    if every:
-        out["_stats"] = (float(np.mean(every)), float(np.std(every) + 1e-6))
+    # All stretches at once (25 Dec 2026): one by one, the footage check's 44 searches were 5 s in which no page got an answer.
+    seg = idx["segs"]
+    run = np.concatenate([[0.0], np.cumsum(idx["embs"] @ q, dtype=np.float64)])
+    every = (run[seg["hi"]] - run[seg["lo"]]) / (seg["hi"] - seg["lo"])
+    sim = np.round(every, 4)
+    out: dict = {aid: [] for aid in idx["rows"]}
+    for n in np.argsort(-sim, kind="stable").tolist():
+        best = out[int(seg["owner"][n])]
+        if len(best) < TOP:
+            start, end, motion = seg["seg"][n].tolist()
+            best.append({"start": start, "end": end, "sim": float(sim[n]), "motion": motion})
+    if every.size:
+        out["_stats"] = (float(every.mean()), float(every.std() + 1e-6))
     return out
 
 
