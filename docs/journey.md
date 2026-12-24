@@ -8,7 +8,7 @@ The menu used to name places. Now it is the way itself: five numbered steps, in 
 |:--|:--|:--|:--|
 | | **Today** | See where everything stands and press the one filled button | Overview, Comments |
 | 1 | **Footage** | Film and add clips | What to film, Library, By subject, By day, Repeats, Add footage |
-| 2 | **Make** | Turn clips into videos | Videos, Explainers, Long videos, App videos, Photo posts, Words |
+| 2 | **Make** | Turn clips into videos | Videos, Explainers, Long videos, App videos, Photo posts, Words, Assistant |
 | 3 | **Review** | Watch, then approve or reject | To review, Better versions |
 | 4 | **Post** | See when and where each video goes out | Schedule, YouTube channel |
 | 5 | **Learn** | See what worked and what to try next | Results, Research |

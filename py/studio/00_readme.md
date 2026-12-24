@@ -90,6 +90,7 @@
 | speech | What people say in the footage, as subtitles: speech found and written down on this PC, free. |
 | stills | Photo posts: carousels (and a Story to share them) made from the footage library's photos, in the looks of shared/post-templates.json, with words and captions per network. |
 | seen | What each channel's viewers saw: scenes (the same view under another file name is one scene) and facts, in posted and booked videos, explainers too; the share of a reel they had seen before, and what nobody has seen. |
+| look_at | Pictures for an assistant that can see: library files, or the frames of a finished reel, as numbered contact sheets (`GET /api/look`, MCP `look_at_pictures`) |
 | happening | A reel about one thing that happened: `found` lists what was filmed by day, the days with the most never-shown pictures first; `make` turns chosen files into a draft with the maker's words. Photos travel over a real crop path and stay at most 1.5 s. |
 | keep | Cameras that delete their films: `run` copies the new ones from a folder here or on another computer (SFTP, read only there) before every look, keeps the originals in `<data>/kept/` and hands the library a copy without title cards. |
 | storyboard | A reel's words beside its pictures: which line is read over which shot, and other pictures from the library for any shot. |

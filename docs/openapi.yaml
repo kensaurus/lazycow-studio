@@ -889,6 +889,7 @@ paths:
                       line: { $ref: "#/components/schemas/TwoLanguages" }
                 caption: { type: object, properties: { ja: { type: string }, en: { type: string } } }
                 tags: { type: array, maxItems: 8, items: { type: string } }
+                replace: { type: boolean, default: false, description: "true: plan the reel of this slug again. Only one that was never rendered or reviewed." }
                 look: { type: string }
                 style: { type: string, enum: [column, centre, lower, split] }
                 sound: { type: string, enum: [music, ambient, under], default: music }
@@ -902,6 +903,83 @@ paths:
             application/json: { schema: { type: object, additionalProperties: true } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "507": { $ref: "#/components/responses/DiskFull" }
+  /api/look:
+    get:
+      tags: [Editing]
+      operationId: lookAtPictures
+      summary: Library files, or the frames of a finished reel, as contact sheets an AI model can read.
+      description: "Up to twelve pictures a sheet, each under its number; a video shows three of its moments. Give ids or reel. Read-only."
+      parameters:
+        - { name: ids, in: query, description: "Library files, up to 24, with commas between.", schema: { type: string } }
+        - { name: reel, in: query, description: "A finished reel instead.", schema: { $ref: "#/components/schemas/Slug" } }
+        - { name: people, in: query, description: "1: files with people in them too.", schema: { type: string, enum: ["1"] } }
+      responses:
+        "200":
+          description: The sheets.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sheets: { type: array, items: { type: object, properties: { mime: { type: string }, data: { type: string, description: The picture in base64. }, shows: { type: array, items: {} } } } }
+                  left_out: { type: object, description: "The files not shown, each with why.", additionalProperties: { type: string } }
+                  frames: { type: array, description: "A reel: number, second and shot of each picture.", items: { type: object, additionalProperties: true } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /api/assistant:
+    get:
+      tags: [Editing]
+      operationId: assistantState
+      summary: "Make › Assistant: whether the person's Claude Code is there and signed in, the job it does now, and the last ones."
+      description: The studio asks the program itself (`claude auth status`) and never reads its sign-in. More in docs/assistant.md.
+      parameters:
+        - { name: fresh, in: query, description: "1: ask again now instead of using an answer of the last minute.", schema: { type: string, enum: ["1"] } }
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state: { type: string, enum: [ready, signed_out, missing, docker, unknown] }
+                  who: { type: string, description: The account it is signed in with. }
+                  plan: { type: string }
+                  folder: { type: string, description: "Its settings folder (CLAUDE_CONFIG_DIR); empty for the usual one." }
+                  model: { type: string }
+                  busy: { type: boolean }
+                  now: { type: [object, "null"], additionalProperties: true, description: "The running job: job, n, steps, made, lines." }
+                  runs: { type: array, items: { type: object, additionalProperties: true }, description: "The last 20, each with what it made and its report (said, items)." }
+                  limits: { type: array, items: { type: object, properties: { window: { type: string }, used: { type: integer, description: Percent. }, ends: { type: integer, description: "Milliseconds since 1970." } } } }
+                  jobs: { type: object, additionalProperties: true, description: "The jobs there are: the most at once, the time limit and the tools each may use." }
+    post:
+      tags: [Editing]
+      operationId: askAssistant
+      summary: Hand it a job, stop the one that runs, or choose its model and account folder.
+      description: "One job at a time. It works through the studio's MCP tools and only those its job lists: none approves, books, posts, deletes or pays."
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [start, stop, save] }
+                job: { type: string, enum: [reels, lines, check] }
+                n: { type: integer, minimum: 1, maximum: 12, description: "reels up to 5, lines 12, check 8." }
+                where: { type: string, maxLength: 200, description: "reels: one day or folder of /api/happenings." }
+                wish: { type: string, maxLength: 400 }
+                lang: { type: string, enum: [en, ja], description: The language of its report. }
+                model: { type: string, enum: ["", haiku, sonnet, opus], description: "save." }
+                folder: { type: string, description: "save: the full path of a folder that exists, or empty." }
+      responses:
+        "200": { description: "The state, as from GET." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "Busy with a job (`busy`), nothing to stop (`conflict`), not installed (`missing`), not signed in (`signed_out`) or in a container (`docker`)." }
         "507": { $ref: "#/components/responses/DiskFull" }
   /api/render:
     post:
@@ -1372,8 +1450,9 @@ paths:
       tags: [Editing]
       operationId: getWords
       summary: The approved-words bank with use counts, and how repetitive the reels' words are.
-      description: New in the working tree (uncommitted on 2026-11-10); runs `python -m studio.wording report`.
-      x-needs-verification: true
+      description: Runs `python -m studio.wording report`.
+      parameters:
+        - { name: write, in: query, description: "1: also `write`, what a person or a model needs to write lines (the approved sentences, the house rules, the lines there are).", schema: { type: string, enum: ["1"] } }
       responses:
         "200":
           description: Words report (py/studio/wording.py `report`).
@@ -1412,10 +1491,9 @@ paths:
       operationId: changeWords
       summary: Add a line to the words bank, change a line's status, or ask AI for suggested lines a person must approve.
       description: |
-        New in the working tree (uncommitted on 2026-11-10). `add` and `status` save a line (approved and suggested
-        lines must pass the fact guard); `suggest` saves AI drafts as `suggested` (no reel uses one until approved) and
-        answers `{suggested, dropped}`.
-      x-needs-verification: true
+        `add` and `status` save a line (approved and suggested lines must pass the fact guard); `suggest` saves AI drafts
+        as `suggested` (no reel uses one until approved) and answers `{suggested, dropped}`. `propose` does the same with
+        lines you wrote yourself, at no cost.
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody:
         required: true
@@ -1425,7 +1503,9 @@ paths:
               type: object
               required: [action]
               properties:
-                action: { type: string, enum: [add, status, suggest] }
+                action: { type: string, enum: [add, status, suggest, propose] }
+                lines: { type: array, maxItems: 20, description: "propose only.", items: { type: object, required: [kind, ja, en, from], properties: { kind: { type: string, enum: [hook, line] }, ja: { type: string }, en: { type: string }, from: { type: string, description: The approved sentence it rests on. } } } }
+                by: { type: string, description: "propose only: who wrote them." }
                 kind: { type: string, enum: [hook, line], description: "add only (default line)." }
                 ja: { type: string, maxLength: 80, description: "add and status." }
                 en: { type: string, maxLength: 200, description: "add only." }

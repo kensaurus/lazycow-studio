@@ -71,9 +71,14 @@ const BAD_PORT = PORT_OK ? "" : `STUDIO_PORT is "${PORT_RAW.slice(0, 40)}" (from
 /* The studio's optional API token (server/trust.mjs): this process's STUDIO_API_TOKEN, else the studio's .env. Empty =
    the studio asks for none. */
 const TOKEN = (process.env.STUDIO_API_TOKEN || fromEnv("STUDIO_API_TOKEN")).trim();
-/* "core" (the default) or "all": this process's LAZYCOW_MCP_TOOLS, else the studio's .env. "true" is the Claude Desktop
+/* "core" (the default), "all" or a list of names: this process's LAZYCOW_MCP_TOOLS, else the studio's .env. "true" is the Claude Desktop
    extension's switch. */
-const LIST_ALL = /^(all|true|1)$/i.test((process.env.LAZYCOW_MCP_TOOLS || fromEnv("LAZYCOW_MCP_TOOLS")).trim());
+const WANTED = (process.env.LAZYCOW_MCP_TOOLS || fromEnv("LAZYCOW_MCP_TOOLS")).trim();
+const LIST_ALL = /^(all|true|1)$/i.test(WANTED);
+/* Anything else is names ("list_reels,check_words"): these tools and no others, not even by name (server/assistant.mjs
+   hands a job over with the few it needs). A name nobody knows gives no tool, never all of them. Not names: an empty
+   value, "core", a switch that is off, and a setting the Claude Desktop extension left unfilled ("${...}"). */
+const ONLY = LIST_ALL || !WANTED || /^(core|false|0|no|off|\$\{.*)$/i.test(WANTED) ? null : new Set(WANTED.toLowerCase().split(/[\s,;]+/).filter(Boolean));
 let VERSION = "0.0.0";
 try { VERSION = JSON.parse(readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8")).version || VERSION; } catch { /* optional */ }
 const SERVER_INFO = { name: "lazycow-studio", title: "Lazycow Studio", version: VERSION };
@@ -100,7 +105,7 @@ const INSTRUCTIONS = [
   "reel_versions, recut_reels and keep_live_version handle better cuts beside a reel's live one: a re-cut is a background job (job_status slug versions) and changes nothing live; switching to a better cut approves it, so that stays a person's press in the studio (Review › Better versions).",
   "trip_films and make_trip_films handle long videos for YouTube from a trip's footage: ask before a plan is replaced or a film is built (music costs money); a person uploads them in the studio.",
   "make_product_video turns an app's release kit (screenshots before and after, recordings, changelog, brand) into a store preview or social cut on this computer: it downloads the kit, queues the render and returns a video id for job_status; it uses no AI and posts nothing (ai_review can review the result, priced first).",
-  ...(LIST_ALL ? [] : ["Only the everyday tools are listed. Others named here (research, AI steps, versions, trip films, photo posts, product videos, projects, comments, website and more) run through use_read_tool or use_write_tool: call find_tools with a few words first, it gives their names and arguments."]),
+  ...(LIST_ALL || ONLY ? [] : ["Only the everyday tools are listed. Others named here (research, AI steps, versions, trip films, photo posts, product videos, projects, comments, website and more) run through use_read_tool or use_write_tool: call find_tools with a few words first, it gives their names and arguments."]),
   `The studio must be installed (npx lazycow install) and running (Start Lazycow, or npm run review in its folder) at ${BASE}. A person reviews at ${BASE}/#/review.`,
 ].join(" ");
 
@@ -630,6 +635,28 @@ const TOOLS = [
     },
   },
   {
+    name: "look_at_pictures",
+    title: "Look at the pictures",
+    description: "See files of the library (ids from find_happenings, up to 24 at once) or a finished reel (its slug) as numbered pictures. A video shows three of its moments; a reel shows the frames a review looks at, each with its time and shot. Tags are often wrong: look before you choose a picture or write a line about it. The pictures go to the model you are talking to.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ids: { type: "array", items: { type: "integer", minimum: 1 }, minItems: 1, maxItems: 24, description: "Library files. Give ids or reel." },
+        reel: { type: "string", pattern: SLUG, description: "A finished reel's slug." },
+        people: { type: "boolean", default: false, description: "Show files with people in them too." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Look at the pictures", ...RO },
+    async run(a) {
+      if (!a.ids === !a.reel) throw new ToolError("Give ids or reel, one of the two.");
+      const r = await studio("GET", a.reel ? `/api/look?reel=${encodeURIComponent(bare(a.reel))}` : `/api/look?ids=${a.ids.join(",")}${a.people ? "&people=1" : ""}`, undefined, { timeoutMs: 300_000 });
+      const left = Object.entries(r.left_out || {}).map(([id, why]) => `${id}: ${why}`);
+      const what = a.reel ? `${a.reel}: ${(r.frames || []).length} frames, each marked with its number, time and shot.` : `${a.ids.length - left.length} of ${a.ids.length} files, each under its number.`;
+      return { text: [what, ...(left.length ? ["Not shown:", ...left] : [])].join("\n"), pictures: r.sheets || [] };
+    },
+  },
+  {
     name: "make_happening",
     title: "Make a reel about one thing that happened",
     description: "Make a draft about one real event (a pizza evening, a room being rebuilt, the first snow) from files you choose with find_happenings, in the order they are shown, with words written for it. Say only what is true and visible: look at the pictures or ask the person first. The title goes on the first picture and should open the story; a line starts on the picture it belongs to (not the first or the last one, which carry the title and the project's name). Photos never stand still and stay at most 1.5 s. It then waits for a person's review.",
@@ -654,6 +681,7 @@ const TOOLS = [
           },
         },
         slug: { type: "string", pattern: SLUG, description: "A new name: lowercase letters, digits and dashes. It starts with ev-, which is put in front when missing." },
+        replace: { type: "boolean", default: false, description: "true: plan the reel of this slug again. Only one you planned with render false and nobody has rendered yet." },
         caption: { type: "object", properties: { ja: { type: "string", maxLength: 1500 }, en: { type: "string", maxLength: 1500 } }, additionalProperties: false, description: "The post's text. Left out: the title and the lines." },
         look: { type: "string", description: "A picture look from the editor (such as whip, ridge, jump), or plain. Left out: one the last reels did not use." },
         sound: { type: "string", enum: ["music", "ambient", "under"], default: "music", description: "music; ambient = the clips' own sound only; under = their own sound with music quiet under it." },
@@ -1829,14 +1857,50 @@ const TOOLS = [
     name: "word_bank",
     title: "Words: how deep is the word bank?",
     description: "Read the word bank the reels draw their on-screen words from: how many headlines and lines are approved, how many AI suggestions wait for a person, how repetitive the reels are (word sets, the most used headline), and per topic how many approved lines it has and how often each was used, the thin or worn topics first. Reels repeat themselves where a topic is thin: add lines there (suggest_lines, or a person on the Words page). Read-only.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    inputSchema: { type: "object", properties: { write: { type: "boolean", default: false, description: "true: also what you need to write lines yourself (for add_lines): the approved sentences, the house rules and every line that exists." } }, additionalProperties: false },
     annotations: { title: "Words: how deep is the word bank?", ...RO },
-    async run() {
-      const v = await studio("GET", "/api/words");
+    async run(a) {
+      const v = await studio("GET", `/api/words${a.write ? "?write=1" : ""}`);
       const thin = (v.depth || []).filter((d) => d.thin);
-      const out = { approved: v.approved, suggested: v.suggested, reels: v.reels, wordSets: v.wordSets, topHook: v.topHook, depth: v.depth };
+      const out = { approved: v.approved, suggested: v.suggested, reels: v.reels, wordSets: v.wordSets, topHook: v.topHook, depth: v.depth, ...(v.write ? { write: v.write } : {}) };
       return reply([`${v.approved?.hook ?? 0} approved headlines and ${v.approved?.line ?? 0} lines; ${v.suggested ?? 0} suggestions wait for a person. ${v.reels ?? 0} reels use ${v.wordSets ?? 0} word sets.`,
         thin.length ? `Thin or worn topics: ${thin.map((d) => `${d.topic} (${d.hooks} headlines, ${d.lines} lines, each used ${d.perLine}x)`).join("; ")}.` : "No topic is thin."].join(String.fromCharCode(10)), out);
+    },
+  },
+  {
+    name: "assistant_status",
+    title: "The studio's own assistant",
+    description: "The Claude Code on the studio's computer, which the studio can hand a job (Make › Assistant): whether it is there and signed in, how much of the person's plan is used, the job running now with its last steps, and what the last jobs made.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "The studio's own assistant", ...RO },
+    async run() {
+      const v = await studio("GET", "/api/assistant", undefined, { timeoutMs: 30_000 });
+      const r = v.now || v.runs?.[0], used = (v.limits || []).filter((l) => l.ends > Date.now()).map((l) => `${l.used}% of ${l.window.replace("_", " ")} used, until ${new Date(l.ends).toISOString()}`);
+      const out = { state: v.state, plan: v.plan || "", busy: Boolean(v.busy), limits: v.limits || [], now: v.now || null, runs: (v.runs || []).slice(0, 5) };
+      return reply([`Claude Code: ${{ ready: "signed in", missing: "not installed", signed_out: "not signed in", docker: "not reachable from a container" }[v.state] || "sign-in not known"}${used.length ? `, ${used.join("; ")}` : ""}.`,
+        r ? `${v.now ? "Running" : "Last"}: ${r.job}, ${r.state}${r.made?.length ? `, made ${r.made.join(", ")}` : ""}${r.lines ? `, ${r.lines} lines` : ""}.` : "No job yet."].join(" "), out);
+    },
+  },
+  {
+    name: "ask_assistant",
+    title: "Hand the studio's assistant a job",
+    description: "Start a job for the Claude Code on the studio's computer, on the plan it is signed in with there (it uses that plan's usage): reels (looks at the footage of a day and makes drafts), lines (writes on-screen lines for a person to approve) or check (says what to keep, mend or leave out among the drafts that wait). One at a time, 1 to 60 minutes; assistant_status shows how it goes, stop: true ends it. It never approves, posts or deletes. When you can do the work yourself with find_happenings, look_at_pictures and make_happening, do that instead.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        job: { type: "string", enum: ["reels", "lines", "check"] },
+        n: { type: "integer", minimum: 1, maximum: 12, description: "How many: reels up to 5, lines up to 12, drafts up to 8." },
+        where: { type: "string", maxLength: 200, description: "reels: one day or folder, from find_happenings. Left out: it chooses." },
+        wish: { type: "string", maxLength: 400, description: "What the person asked for, in their words." },
+        stop: { type: "boolean", default: false, description: "End the job that runs now. What it made stays." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Hand the studio's assistant a job", ...LOCAL_WRITE },
+    async run(a) {
+      if (!a.stop && !a.job) throw new ToolError("job: reels, lines or check (or stop: true).");
+      const v = await studio("POST", "/api/assistant", a.stop ? { action: "stop" } : { action: "start", job: a.job, ...(a.n ? { n: a.n } : {}), ...(a.where ? { where: a.where } : {}), ...(a.wish ? { wish: a.wish } : {}) }, { timeoutMs: 30_000 });
+      return reply(a.stop ? "Stopped. What it made so far stays." : `Started: ${a.job}, ${v.now?.n ?? a.n ?? ""}. It takes minutes; assistant_status shows its steps and its report.`, { busy: Boolean(v.busy), now: v.now || null });
     },
   },
   {
@@ -1856,6 +1920,32 @@ const TOOLS = [
       const v = await studio("POST", "/api/words", { action: "suggest", n: a.n || 8, ...(a.topic ? { topic: a.topic } : {}) }, { timeoutMs: 150_000 });
       return reply([`${(v.suggested || []).length} line${(v.suggested || []).length === 1 ? "" : "s"} saved as suggested (about: ${v.topic || "any"}); a person approves or rejects them on the Words page.`,
         ...(v.dropped || []).map((d) => `dropped: ${d.ja} (${d.why})`)].join(String.fromCharCode(10)), v);
+    },
+  },
+  {
+    name: "add_lines",
+    title: "Words: save lines you wrote (a person approves)",
+    description: "Save on-screen lines you wrote yourself, at no cost. word_bank with write: true gives what they must rest on. Each is checked like the studio's own suggestions (numbers must be in the approved copy, the fact guard, already in the bank, machine-written signs) and kept as suggested: no reel uses it until a person approves it on the Words page. The answer says why a line was dropped.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        lines: {
+          type: "array", minItems: 1, maxItems: 20,
+          items: { type: "object", properties: {
+            kind: { type: "string", enum: ["hook", "line"], description: "hook: a headline for the first picture." },
+            ja: { type: "string", maxLength: 80 }, en: { type: "string", maxLength: 200 },
+            from: { type: "string", maxLength: 200, description: "The approved sentence it rests on." },
+          }, required: ["kind", "ja", "en", "from"], additionalProperties: false },
+        },
+      },
+      required: ["lines"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Words: save lines you wrote (a person approves)", ...LOCAL_WRITE },
+    async run(a) {
+      const v = await studio("POST", "/api/words", { action: "propose", lines: a.lines, by: client || "assistant" }, { timeoutMs: 60_000 });
+      const kept = (v.suggested || []).length;
+      return reply([`${kept} of ${a.lines.length} saved as suggested; a person approves or rejects them on the Words page.`, ...(v.dropped || []).map((d) => `dropped: ${d.ja} (${d.why})`)].join("\n"), { kept, dropped: v.dropped || [] });
     },
   },
   {
@@ -2210,6 +2300,10 @@ const ASKED_AS = {
   check_words: "ai slop copy caption text natural proofread | 文章を確認 ai っぽい 不自然 言い回し 文を直",
   word_bank: "headlines lines approved vocabulary | ことば 言葉の在庫 見出し 台詞",
   suggest_lines: "write caption captions subtitles copywriting headline new text | 文を考え キャッチコピー 新しい言葉 セリフを提案 字幕 字幕を直 字幕を変 言葉を変",
+  assistant_status: "claude code plan usage weekly limit running job | アシスタントの状態 利用枠",
+  ask_assistant: "claude code let it make drafts for me delegate | アシスタントに頼 おまかせで作 Claude Codeに頼",
+  look_at_pictures: "see show view image photo frame contact sheet | 写真を見 画像を見 中身を見",
+  add_lines: "save own written words headline | 自分で書いた 言葉を保存 文を追加",
   check_plan: "before render quality caption reading speed | 構成を確認 レンダリング前 下見",
   best_times: "hour day when to post schedule | 何時 いつ投稿 時間帯 曜日",
   visits_by_reel: "traffic website clicks bookings came | サイト訪問 アクセス 流入",
@@ -2320,8 +2414,8 @@ const MORE = [
     run: runOther("use_write_tool"),
   },
 ];
-const LISTED = LIST_ALL ? TOOLS : [...TOOLS.filter((t) => CORE.has(t.name)), ...MORE];
-const BY_NAME = new Map([...TOOLS, ...MORE].map((t) => [t.name, t]));
+const LISTED = ONLY ? TOOLS.filter((t) => ONLY.has(t.name)) : LIST_ALL ? TOOLS : [...TOOLS.filter((t) => CORE.has(t.name)), ...MORE];
+const BY_NAME = new Map((ONLY ? LISTED : [...TOOLS, ...MORE]).map((t) => [t.name, t]));
 
 /* ---------- argument check (the subset of JSON Schema the tools above use) ---------- */
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -2434,7 +2528,8 @@ async function handle(msg) {
         const out = await tool.run(given(params.arguments));
         const text = typeof out === "string" ? out : out.text;
         const structured = typeof out === "string" ? undefined : out.structured;
-        return done({ content: [{ type: "text", text }], ...(structured ? { structuredContent: structured } : {}), isError: false });
+        const pictures = (out?.pictures || []).map((p) => ({ type: "image", data: p.data, mimeType: p.mime }));
+        return done({ content: [{ type: "text", text }, ...pictures], ...(structured ? { structuredContent: structured } : {}), isError: false });
       } catch (err) {
         const text = err instanceof ToolError ? err.message : `Unexpected error in ${tool.name}: ${err?.message || err}`;
         if (!(err instanceof ToolError)) console.error(err);

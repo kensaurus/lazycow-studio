@@ -3,7 +3,7 @@ let page = "reels";
 const PAGES = { making: ["clapper", "nav.making"], reels: ["film", "nav.reels"], posting: ["send", "nav.posting"], youtube: ["play", "nav.youtube"], footage: ["layers", "nav.footage"], log: ["list", "nav.log"], accounts: ["user", "nav.accounts"],
   ideas: ["search", "nav.ideas"], results: ["wave", "nav.results"], keys: ["shield", "nav.keys"], words: ["type", "nav.words"], review: ["eye", "nav.review"], videos: ["play", "nav.videos"], photos: ["image", "nav.photos"],
   explainer: ["info", "nav.explainer"], versions: ["layers", "nav.versions"], projects: ["folder", "nav.projects"], comments: ["chat", "nav.comments"], workflow: ["flow", "d_nav.workflow"], product: ["phone", "nav.product"],
-  home: ["home", "nav.home"], more: ["grid", "nav.more"] };
+  assistant: ["robot", "nav.assistant"], home: ["home", "nav.home"], more: ["grid", "nav.more"] };
 /* ---------- the studio's tools in one list (BL-114, BL-118, BL-120; owner, 24 Nov: "build Lazycow general and robust for
    a general audience; many of the UI/UX are really over-engineered for our usage") ----------
    FEATURES is the one registry: each tool's section, whether it shows in simple mode or only with "Show all tools",
@@ -23,6 +23,7 @@ const FEATURES = {
   product: { level: "simple", sec: "make", help: "ft.product" },
   photos: { level: "full", sec: "make", help: "ft.photos" },
   words: { level: "full", sec: "make", help: "ft.words" },
+  assistant: { level: "full", sec: "make", help: "ft.assistant", acts: ["start"] },
   review: { level: "simple", sec: "review", acts: ["approve"] },
   versions: { level: "full", sec: "review", help: "ft.versions" },
   posting: { level: "simple", sec: "post", acts: ["book"] },
@@ -110,10 +111,10 @@ function ftNow() {
 const SECTIONS = ["today", "footage", "make", "review", "post", "learn", "settings", "more"].map((s) => [s, Object.keys(FEATURES).filter((id) => FEATURES[id].sec === s && (PAGES[id] || FEATURES[id].tab))]);
 const STEPS = ["footage", "make", "review", "post", "learn"];
 /* What [ and ] step through: every tab and sub-tab of a section, as their addresses (filtered by ftShown when used). */
-const TAB_CYCLE = [["home", "comments"], ["footage/health", "footage/library", "footage/map", "footage/days", "footage/seen", "footage/sources"], ["reels", "making", "explainer", "videos", "product", "photos", "words"], ["review", "versions"], ["posting", "posting/calendar", "posting/list", "posting/reels", "posting/sent", "youtube"], ["results", "results/next", "results/where", "results/posts", "results/youtube", "ideas/ideas", "ideas/site-check", "ideas/page", "ideas/links"], ["accounts", "keys", "workflow", "keys/keys", "keys/caps", "keys/blocks", "keys/llm", "keys/fallback", "keys/connect", "log/activity", "log/posts", "log/reels"]];
+const TAB_CYCLE = [["home", "comments"], ["footage/health", "footage/library", "footage/map", "footage/days", "footage/seen", "footage/sources"], ["reels", "making", "explainer", "videos", "product", "photos", "words", "assistant"], ["review", "versions"], ["posting", "posting/calendar", "posting/list", "posting/reels", "posting/sent", "youtube"], ["results", "results/next", "results/where", "results/posts", "results/youtube", "ideas/ideas", "ideas/site-check", "ideas/page", "ideas/links"], ["accounts", "keys", "workflow", "keys/keys", "keys/caps", "keys/blocks", "keys/llm", "keys/fallback", "keys/connect", "log/activity", "log/posts", "log/reels"]];
 const tabShown = (addr) => { const [pg, sub] = addr.split("/"); const id = pg === "results" ? ({ next: "resnext", where: "reswhere", posts: "resposts", youtube: "resyt" }[sub] || pg) : pg; return ftShown(id); };
 const secOf = (pg) => (SECTIONS.find(([, ps]) => ps.includes(pg)) || ["make"])[0];
-const SUBTAB = { home: "t43_nav.overview", footage: "nav.footage", reels: "nav.reels", review: "sub.review", connect: "ly_ks.t.connect", explainer: "sub.explainer", words: "sub.words", videos: "sub.videos", product: "sub.product", photos: "sub.photos", posting: "t43_nav.schedule", versions: "sub.versions", youtube: "sub.youtube", ideas: "sub.ideas", results: "nav.results", comments: "sub.comments", log: "sub.log", accounts: "sub.accounts", keys: "sub.keys", workflow: "d_sub.workflow" };
+const SUBTAB = { home: "t43_nav.overview", footage: "nav.footage", reels: "nav.reels", review: "sub.review", connect: "ly_ks.t.connect", explainer: "sub.explainer", words: "sub.words", assistant: "sub.assistant", videos: "sub.videos", product: "sub.product", photos: "sub.photos", posting: "t43_nav.schedule", versions: "sub.versions", youtube: "sub.youtube", ideas: "sub.ideas", results: "nav.results", comments: "sub.comments", log: "sub.log", accounts: "sub.accounts", keys: "sub.keys", workflow: "d_sub.workflow" };
 function subCount(pg) {
   if (!overviewLoaded) return "";
   const n = pg === "review" ? needsReview().length : pg === "versions" ? (verView?.ready?.length || 0)
@@ -252,7 +253,7 @@ function renderHome(force) {
   uiCount(ftNow());  // the private usage count (BL-120): once per page or tool opened
   paintNav();
   ({ log: renderLog, posting: renderPosting, youtube: renderYouTube, footage: renderFootage, accounts: renderAccounts,
-     ideas: renderIdeas, results: renderResults, keys: renderKeys, words: renderWords, review: renderReview, making: renderMaking, videos: renderVideos, product: renderProduct, photos: renderPhotos, explainer: renderExplainer, versions: renderVersions,
+     ideas: renderIdeas, results: renderResults, keys: renderKeys, words: renderWords, assistant: renderAssistant, review: renderReview, making: renderMaking, videos: renderVideos, product: renderProduct, photos: renderPhotos, explainer: renderExplainer, versions: renderVersions,
      projects: renderProjects, comments: renderComments, workflow: renderWorkflow, home: renderHomePage, more: renderMore }[page] || renderReels)();
   subTabs();
   fwAfter();  // the player, the list and details buttons (46-full-window.js)
@@ -281,7 +282,7 @@ function renderHome(force) {
    the list is read again so nothing missed while the connection was down stays wrong. */
 var board = { jobs: new Map(), at: 0, live: false, loading: false };  // var: the status bar reads it from the first paint
 var RENDER_KINDS = ["build", "remix"];
-var BOARD_GROUPS = [["videos", ["vlog"]], ["ai", ["ai", "score"]], ["post", ["post", "helper", "youtube", "live"]], ["make", ["make"]], ["footage", ["watch", "discover", "footage", "gphotos", "cameras", "import", "takeout", "places"]]];
+var BOARD_GROUPS = [["assistant", ["assistant"]], ["videos", ["vlog"]], ["ai", ["ai", "score"]], ["post", ["post", "helper", "youtube", "live"]], ["make", ["make"]], ["footage", ["watch", "discover", "footage", "gphotos", "cameras", "import", "takeout", "places"]]];
 function groupOf(j) { return (BOARD_GROUPS.find(([, ks]) => ks.includes(j.kind)) || ["other"])[0]; }
 function isActive(j) { return ["queued", "running"].includes(j.status); }
 async function loadJobs() {
@@ -299,7 +300,7 @@ function boardJob(j) {
 }
 setInterval(() => { if (document.visibilityState === "visible") loadJobs(); }, 15000);
 setInterval(() => { if (page === "making" && atHome()) paintBoard(); }, 1000);  // the "updated … ago" line and run times tick
-var GROUP_KEY = { videos: "bd.g.videos", ai: "bd.g.ai", post: "bd.g.post", make: "bd.g.make", footage: "bd.g.footage", other: "bd.g.other" };
+var GROUP_KEY = { assistant: "nav.assistant", videos: "bd.g.videos", ai: "bd.g.ai", post: "bd.g.post", make: "bd.g.make", footage: "bd.g.footage", other: "bd.g.other" };
 /* A project's name from its id ("my-trip" → "My Trip 2026"); the id, readable, until the list has loaded. */
 function wsLabel(id) {
   if (!wsView && !wsLabel.asked) { wsLabel.asked = true; api("/api/workspaces").then((w) => { wsView = wsView || w; if (page === "making") paintBoard(); else if (atHome()) renderHome(true); }).catch(() => {}); }

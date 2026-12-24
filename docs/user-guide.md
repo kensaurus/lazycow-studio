@@ -71,7 +71,7 @@ The top bar is the way a video goes, from left to right:
 |:--|:--|:--|:--|
 | | **Today** | See where everything stands and press the one filled button | Overview, Comments |
 | 1 | **Footage** | Film and add clips | What to film, Library, By subject, By day, Repeats, Add footage |
-| 2 | **Make** | Turn clips into videos | Videos, Explainers, Long videos, App videos, Photo posts, Words |
+| 2 | **Make** | Turn clips into videos | Videos, Explainers, Long videos, App videos, Photo posts, Words, Assistant |
 | 3 | **Review** | Watch, then approve or reject | To review, Better versions |
 | 4 | **Post** | See when and where each video goes out | Schedule, YouTube channel |
 | 5 | **Learn** | See what worked and what to try next | Results, Research |
@@ -159,6 +159,7 @@ The page opens on the reels waiting for you. Two rows above them choose what is 
 | **Videos** | Every video, with its words, its state and its booked time |
 | **Being made** | Reels that render now, and those waiting their turn. Each has a strip of its real stages (in line, best moments, 9:16, 4:5, 16:9, sound, network copies, review sheet, ready): the live one moves, with the time in that stage, the time so far and, once there are past runs to go by, the time left. A sound-only remix skips the picture stages. A failed reel shows the stage it stopped at in red, the cause in plain words and **Try again** |
 | **Words** | The word bank: every approved headline and line, and how often reels repeat them |
+| **Assistant** | Your own Claude Code looks at the footage and makes draft reels, new lines, or a report on the drafts that wait ([assistant.md](assistant.md)) |
 | **Explainers** | Short videos drawn from your facts (see [Explainers](#explainers-facts-and-drawn-graphics)) |
 | **Long videos** | Long YouTube videos from a trip (see [A long video from a trip](#a-long-video-from-a-trip)) |
 | **App videos** | Videos for an app, from its store link (see [An intro video for your app](#an-intro-video-for-your-app)) |

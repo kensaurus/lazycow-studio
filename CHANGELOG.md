@@ -2,6 +2,25 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.54.0 (2026-12-25)
+
+### Added
+- **Make › Assistant:** hand a job to the Claude Code on your computer, on the plan you are signed in with. It looks at your pictures and makes
+  draft reels, writes lines that rest on your approved sentences, or tells you what to keep, mend or leave out among the drafts. You see each step
+  as it happens and how much of the plan's week is used. It cannot approve, book, post or delete, and the studio never sees your sign-in
+  ([docs/assistant.md](docs/assistant.md)).
+- **Agents can see your pictures:** `look_at_pictures` shows library files or a finished reel as numbered contact sheets (`GET /api/look`). Tags are often
+  wrong; now the model looks before it chooses.
+- `add_lines` saves lines an agent wrote itself, with the same checks as the studio's own suggestions and at no cost. `word_bank` with `write: true` gives it
+  the sentences and rules it needs. `assistant_status` and `ask_assistant` reach the assistant over MCP. 88 tools.
+- `make_happening` with `replace: true` plans a reel again that was never rendered.
+- `LAZYCOW_MCP_TOOLS` takes a list of tool names: only those are there, and no other can be called.
+
+### Fixed
+- A page or an agent could wait up to ten minutes for an answer when it asked for several things at once: a video program the studio started had
+  read the next request away. Requests now reach only the studio.
+- One test of the stop button failed when it ran in the last minute before midnight in Tokyo.
+
 ## 0.53.0 (2026-12-24)
 
 ### Added

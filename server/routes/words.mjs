@@ -15,16 +15,19 @@ export function wordsRoutes(use) {
   const { ROOT, words, replayPy, ask, askWorker, send, body } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     if (req.method === "GET" && url.pathname === "/api/words") {
-      try { return send(res, 200, await words("report")); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+      // ?write=1: also the approved sentences, the house rules and the lines there are, for an assistant that writes lines itself
+      try { return send(res, 200, { ...(await words("report")), ...(url.searchParams.get("write") === "1" ? { write: await words("material") } : {}) }); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }
     if (req.method === "POST" && url.pathname === "/api/words") {
-      // {action: "add", kind, ja, en} · {action: "status", ja, status: approved|retired} · {action: "suggest", n?, topic?}
+      // {action: "add", kind, ja, en} · {action: "status", ja, status: approved|retired} · {action: "suggest", n?, topic?} ·
+      // {action: "propose", lines: [{kind, ja, en, from}], by?}: lines an assistant wrote, checked and saved as suggested
       const b = await body(req);
       const action = String(b.action || "");
-      if (!["add", "status", "suggest"].includes(action)) return send(res, 400, { error: "action: add, status or suggest" });
+      if (!["add", "status", "suggest", "propose"].includes(action)) return send(res, 400, { error: "action: add, status, suggest or propose" });
       const text = (v, n) => String(v ?? "").replace(/[\u0000-\u0009\u000b-\u001f]/g, "").slice(0, n);
       const input = action === "add" ? { kind: b.kind === "hook" ? "hook" : "line", ja: text(b.ja, 80), en: text(b.en, 200), status: b.status === "suggested" ? "suggested" : "approved" }
         : action === "status" ? { ja: text(b.ja, 80), status: ["approved", "retired", "suggested"].includes(b.status) ? b.status : "approved" }
+        : action === "propose" ? { by: text(b.by, 40), lines: (Array.isArray(b.lines) ? b.lines : []).slice(0, 20).map((l) => ({ kind: l?.kind === "hook" ? "hook" : "line", ja: text(l?.ja, 80), en: text(l?.en, 200), from: text(l?.from, 200) })) }
         : { n: Math.max(2, Math.min(12, Number(b.n) || 8)), topic: text(b.topic, 60) };
       try { return send(res, 200, await words(action, input, action === "suggest" ? 120_000 : 30_000)); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }

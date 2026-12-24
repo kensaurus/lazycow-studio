@@ -225,8 +225,8 @@ def make(req: dict, rng_seed: int | None = None) -> dict:
         raise ValueError(f"clips: {LEAST} to {MOST} files, in the order they are shown")
     slug = str(req.get("slug") or f"{time.strftime('%m%d')}-{seed % 1000:03d}")
     slug = slug if slug.startswith(PREFIX) else PREFIX + slug
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}", slug) or (DIR / f"{slug}.json").exists():
-        raise ValueError("slug: lowercase letters, digits and dashes, and not one a reel has already")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,59}", slug) or ((DIR / f"{slug}.json").exists() and not (req.get("replace") is True and only_planned(slug))):
+        raise ValueError("slug: lowercase letters, digits and dashes, and not one a reel has already (replace: true plans a reel of this kind again that was never rendered)")
     if twin := _same_words(slug, title):
         raise ValueError(f"title: {twin} already opens on these words. Say what happened this time.")
     rows = {r["id"]: r for r in seen._items()}
@@ -292,6 +292,13 @@ def make(req: dict, rng_seed: int | None = None) -> dict:
         raise ValueError("; ".join(wrong))
     save(project)
     return load(slug)
+
+
+def only_planned(slug: str) -> bool:
+    """A reel of this kind that nobody has watched or said anything about: never rendered, no review of it."""
+    from studio import ai
+
+    return slug.startswith(PREFIX) and not ai.master(slug).exists() and ai.review_status(slug) in (None, "", "draft")
 
 
 def _room(shot: dict, row: dict) -> float:

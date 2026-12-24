@@ -267,7 +267,7 @@ const PURPOSE = { "ai-music": "pp.music", "ai-vlog-names": "pp.names", "ai-vlog-
   tagcheck: "ux2.pp.tagcheck", "tagcheck-error": "ux2.pp.tagerr", "ai-living": "ux2.pp.living", "ai-sharpen": "ux2.pp.sharpen", "ai-voice": "ux2.pp.voice",
   "words-suggest": "pp.words", "ai-behind": "ux2.pp.behind", "ai-foley": "ux2.pp.foley", "ai-slowmo": "ux2.pp.slowmo", mentions: "ux2.pp.mentions" };
 const usd = (n) => `$${Number(n || 0).toFixed(n && n < 0.01 ? 4 : 2)}`;
-const JOB_KINDS = { ai: "job.ai", build: "job.build", remix: "job.remix", helper: "job.helper", import: "job.import", post: "job.post", watch: "job.watch", youtube: "job.youtube", live: "job.live", vlog: "job.vlog", places: "geo.job" };
+const JOB_KINDS = { assistant: "nav.assistant", ai: "job.ai", build: "job.build", remix: "job.remix", helper: "job.helper", import: "job.import", post: "job.post", watch: "job.watch", youtube: "job.youtube", live: "job.live", vlog: "job.vlog", places: "geo.job" };
 const jobKind = (k) => tr(JOB_KINDS[k] || k);
 /** "post-loud-1108-bluesky" to "loud-1108 · Bluesky": what the job was about. */
 function jobName(slug) {
@@ -280,6 +280,7 @@ function jobName(slug) {
   const due = /^post-due-(.+)$/.exec(s); if (due) return tr("job.due", { p: wsLabel(due[1]) });
   const v = /^vlog-(\d+)$/.exec(s); if (v) return tr("bd.vlog", { n: v[1] });
   if (s === "vlog-plan") return tr("bd.vlogplan");
+  if (s === "assistant") return tr("nav.assistant");
   if (m && (NET_NAME[m[3]] || m[3] === "line-oa")) return `${m[2]} · ${NET_NAME[m[3]] || m[3]}`;
   return s;
 }

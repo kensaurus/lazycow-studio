@@ -13,7 +13,10 @@ from studio import db, posting
 def own_catalog(tmp_path, monkeypatch):
     path = tmp_path / "catalog.sqlite"
     monkeypatch.setattr(db, "catalog_path", lambda: path)
-    monkeypatch.setenv("STUDIO_TZ", "Asia/Tokyo")
+    # The audience's zone is one where it is about noon now: "later today" (23:59) is then always still to come. In Tokyo the
+    # tests failed when they ran in the last minute before midnight there (24 Dec 2026, on GitHub).
+    east = 12 - datetime.now(timezone.utc).hour
+    monkeypatch.setenv("STUDIO_TZ", f"Etc/GMT{-east:+d}" if east else "Etc/GMT")
     return path
 
 
@@ -22,7 +25,7 @@ def _day(days: int) -> str:
 
 
 def _at(days: int, hhmm: str = "19:00") -> str:
-    return f"{_day(days)}T{hhmm}+09:00"
+    return datetime.fromisoformat(f"{_day(days)}T{hhmm}").replace(tzinfo=posting.audience_tz()).isoformat(timespec="minutes")
 
 
 def _row(pid):
@@ -239,7 +242,8 @@ def test_over_cap_takes_back_only_what_is_past_the_weekly_limit_keeping_the_earl
     """2 Dec 2026: weeks booked before the 5-a-week limit held 11 YouTube Shorts; only the 6 latest of that week go."""
     monday = datetime.now(timezone.utc).astimezone(posting.audience_tz()).date()
     monday += timedelta(days=7 - monday.weekday())  # next week's Monday: every booking is still ahead
-    at = lambda d, h=19: f"{(monday + timedelta(days=d)).isoformat()}T{h:02d}:00+09:00"
+    zone = posting.audience_tz()
+    at = lambda d, h=19: datetime.combine(monday + timedelta(days=d), datetime.min.time(), zone).replace(hour=h).isoformat(timespec="minutes")
     yt = [posting.record(f"r-{i}", "youtube", "scheduled", at(i % 7, 8 + i), f"vid{i:08d}") for i in range(7)]
     bs = [posting.record(f"r-{i}", "bluesky", "queued", at(i)) for i in range(3)]
     nxt = posting.record("r-9", "youtube", "scheduled", at(7), "vidNEXTWEEK")  # the week after: its own count

@@ -110,7 +110,7 @@ claude mcp add --scope user lazycow -- npx -y lazycow mcp
 プラグインとして入れると、素材から承認済みリールまでの進め方もClaudeに伝わります：`/plugin marketplace add kensaurus/lazycow-studio`、
 続けて `/plugin install lazycow@lazycow-studio`。
 
-[Claude Desktop、Cursor、VS Code](docs/reference.ja.md#3-aiエージェントをつなぐ) · [MCP](docs/mcp.md) · [HTTP API](docs/openapi.yaml) · [Docker・サーバー](docs/self-host.md) · [しくみ](docs/architecture.md) · [予定](docs/ROADMAP.md) · [変更履歴](CHANGELOG.md)（リンク先は、1つ目のほかは英語）
+[Claude Desktop、Cursor、VS Code](docs/reference.ja.md#3-aiエージェントをつなぐ) · [MCP](docs/mcp.md) · [アシスタント（Claude Codeに下書きを任せる）](docs/assistant.md) · [HTTP API](docs/openapi.yaml) · [Docker・サーバー](docs/self-host.md) · [しくみ](docs/architecture.md) · [予定](docs/ROADMAP.md) · [変更履歴](CHANGELOG.md)（リンク先は、1つ目のほかは英語）
 
 ## 応援する
 
