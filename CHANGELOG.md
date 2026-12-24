@@ -2,6 +2,13 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.54.3 (2026-12-25)
+
+### Fixed
+- **Review's predicted scores are kept for ten minutes, or until something changes, as intended.** They were worked out again at every visit, 2 to 5 seconds
+  in which no other page got an answer.
+- A save that failed halfway, or whose page was closed meanwhile, also makes open pages read the numbers again.
+
 ## 0.54.2 (2026-12-25)
 
 ### Fixed

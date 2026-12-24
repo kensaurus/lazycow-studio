@@ -10,10 +10,10 @@
    reused for 3 s; any write (a POST, or a helper command that is not one of these reads) forgets them. */
 export const SHARED_MS = 3000;
 const sharedReads = new Map(), kept = new Map();  // kept: the last answer of each read, for a tab's first look
-/** @param {string} key @param {() => Promise<any>} fn @param {() => number} [now] */
-export function sharedRead(key, fn, now = Date.now) {
+/** @param {string} key @param {() => Promise<any>} fn @param {() => number} [now] @param {number} [keepMs] how long the answer is good for when nothing is written */
+export function sharedRead(key, fn, now = Date.now, keepMs = SHARED_MS) {
   const hit = sharedReads.get(key);
-  if (hit && (!hit.at || now() - hit.at < SHARED_MS)) return hit.p;
+  if (hit && (!hit.at || now() - hit.at < keepMs)) return hit.p;
   const entry = { at: 0, p: null };
   entry.p = fn().then((v) => { entry.at = now(); if (sharedReads.get(key) === entry) kept.set(key, { v, at: entry.at }); return v; }, (e) => { if (sharedReads.get(key) === entry) sharedReads.delete(key); throw e; });
   sharedReads.set(key, entry);
@@ -54,6 +54,15 @@ export const footLooks = lastAnswers();
 /** By day's question to the worker, as its page asks it. @param {URLSearchParams} q */
 export const daysLook = (q) => ({ cmd: "happenings", limit: Number(q.get("limit") || 30), each: Number(q.get("each") || 40), people: q.get("people") === "1", where: String(q.get("where") || "").slice(0, 200) });
 export function forgetSharedReads() { sharedReads.clear(); kept.clear(); }
+/* A write drops the kept answers when it begins and again when its work is over: a page may have read in between. Over is
+   when the answer is ended, also one that failed after saving a part, and one whose page has left (then "finish" never
+   comes): with scores kept ten minutes, the old ones would stay that long (25 Dec 2026). */
+/** @param {any} res @param {() => void} changed told after a write that went well */
+export function forgetAroundWrite(res, changed) {
+  forgetSharedReads();
+  const end = res.end;
+  res.end = function (/** @type {any[]} */ ...args) { forgetSharedReads(); if (res.statusCode < 400) changed(); return end.apply(res, args); };
+}
 /* A job (a render, a make, an upload, a version switch, stopping bookings) writes through its own Python, not the
    helper: when one ends the reels and posts it changed must be read again, or a page that polled just before the end
    would get the old list back on the job's "done" (completion judge, 2 Dec 2026). */

@@ -72,7 +72,7 @@ import { methodsOf, sentence } from "./api-errors.mjs";
 import { sampleMaker } from "./sample.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, supersededHelperRuns } from "./problems.mjs";
-import { sharedRead, lastRead, forgetSharedReads, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
+import { sharedRead, lastRead, forgetSharedReads, forgetAroundWrite, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
 import { newestLesson } from "./lessons.mjs";
@@ -2728,8 +2728,7 @@ async function answer(req, res) {
   const url = new URL(req.url, "http://127.0.0.1");
   // Opening a page counts it, and the footage search is a read with a long question: neither changes a reel, a post or a number.
   if (req.method !== "GET" && req.method !== "HEAD" && !READS_BY_POST.has(url.pathname)) {
-    forgetSharedReads();
-    res.once("finish", () => { if (res.statusCode < 400) tellChanged(); });
+    forgetAroundWrite(res, tellChanged);
   }
   // /api/collect* was renamed /api/intake* (0.12): ad blockers drop any URL ending in /collect as analytics, and the page
   // then thought the studio was down. The old name keeps working for pages and scripts written before the rename.

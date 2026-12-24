@@ -20,7 +20,8 @@ export function resultsRoutes(use) {
       // Scores and predictions need the whole reel list: the warm studio service has it cached (0.4 s); a fresh
       // Python process rebuilt it cold every time (17 s, and past the time limit while a long render ran).
       if (perfGet === "scores" || perfGet === "predictions") {
-        // 1.8 s of work for the same answer on every visit to Review: kept until something is written, or ten minutes.
+        // 1.8 s of work for the same answer on every visit to Review: kept until something is written, or ten minutes
+        // (what a terminal or a second studio changes shows after that).
         try { return send(res, 200, await sharedRead(`perf ${perfGet}`, () => ask({ cmd: "perf_read", action: perfGet }), Date.now, 10 * 60_000)); }
         catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code || "error" }); }
       }
