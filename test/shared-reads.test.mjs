@@ -130,6 +130,7 @@ test("a write drops the kept answers when its work is over: also when it fails a
   const scores = () => sharedRead("scores", async () => saved, Date.now, 600_000);
   const server = http.createServer(async (req, res) => {
     forgetAroundWrite(res, () => { told++; });
+    res.once("close", () => { if (!res.writableEnded) scores(); });  // and again right after its own page has left
     await scores(); midway?.();                                   // a page reads the scores while the write is under way
     await new Promise((ok) => setTimeout(ok, 60));
     saved++; res.writeHead(req.url === "/fails" ? 504 : 200); res.end("{}"); over?.();

@@ -7,7 +7,7 @@ All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](htt
 ### Fixed
 - **Review's predicted scores are kept for ten minutes, or until something changes, as intended.** They were worked out again at every visit, 2 to 5 seconds
   in which no other page got an answer.
-- A save that failed halfway, or whose page was closed meanwhile, also makes open pages read the numbers again.
+- After a save that failed halfway, or whose page was closed meanwhile, the next look reads the numbers again.
 
 ## 0.54.2 (2026-12-25)
 
