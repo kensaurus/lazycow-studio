@@ -40,6 +40,8 @@ import math
 import re
 from pathlib import Path
 
+from studio.media import only_footage
+
 PHOTO_360 = {".insp"}       # Insta360 photos: already stitched equirect JPEGs
 SG_MOVES = {"planet", "unroll", "rabbit", "morph", "crystal"}  # rendered stereographic
 WHIP_FRAMES = 7  # a whip pan's half: about a quarter second at 30 fps
@@ -87,7 +89,7 @@ def best_turn(src: Path) -> tuple[bool, bool]:
     best, best_cost = TURNS[0], float("inf")
     for turn in TURNS:
         raw = subprocess.run(
-            [str(ffmpeg_bin()), "-v", "error", "-i", str(src), "-frames:v", "1",
+            [str(ffmpeg_bin()), "-v", "error", *only_footage(src), "-i", str(src), "-frames:v", "1",
              "-vf", dfisheye_pre(turn) + ":w=1024:h=512,format=gray", "-f", "rawvideo", "-"],
             capture_output=True, timeout=300,
         ).stdout
@@ -175,7 +177,7 @@ def _pair_still(a: Path, b: Path, fov: float, at: float):
     from studio.config import ffmpeg_bin
 
     raw = subprocess.run(
-        [str(ffmpeg_bin()), "-v", "error", "-ss", f"{at:.2f}", "-i", str(a), "-ss", f"{at:.2f}", "-i", str(b), "-frames:v", "1",
+        [str(ffmpeg_bin()), "-v", "error", "-ss", f"{at:.2f}", *only_footage(a), "-i", str(a), "-ss", f"{at:.2f}", *only_footage(b), "-i", str(b), "-frames:v", "1",
          "-filter_complex", pair_pre(fov, (1024, 512)) + ",format=gray", "-f", "rawvideo", "-"],
         capture_output=True, timeout=300,
     ).stdout
@@ -302,7 +304,7 @@ def level(src: Path) -> tuple[int, int]:
     scores = {}
     for pitch, roll in ORIENTATIONS:
         raw = subprocess.run(
-            [str(ffmpeg_bin()), "-v", "error", "-i", str(src), "-frames:v", "1",
+            [str(ffmpeg_bin()), "-v", "error", *only_footage(src), "-i", str(src), "-frames:v", "1",
              "-vf", f"v360=input=e:output=e:pitch={pitch}:roll={roll}:w=256:h=128,format=rgb24", "-f", "rawvideo", "-"],
             capture_output=True, timeout=300,
         ).stdout
@@ -320,7 +322,7 @@ def apply_level(src: Path, dest: Path, pitch: int, roll: int) -> Path:
     from studio.config import ffmpeg_bin
 
     subprocess.run(
-        [str(ffmpeg_bin()), "-v", "error", "-y", "-i", str(src), "-frames:v", "1",
+        [str(ffmpeg_bin()), "-v", "error", "-y", *only_footage(src), "-i", str(src), "-frames:v", "1",
          "-vf", f"v360=input=e:output=e:pitch={pitch}:roll={roll}:interp=lanczos", "-update", "1", str(dest)],
         capture_output=True, timeout=300, check=True,
     )
@@ -360,7 +362,7 @@ def layout(path: Path) -> str:
 
     if path.suffix.lower() in VIDEO:
         raw = subprocess.run(
-            [str(ffmpeg_bin()), "-v", "error", "-ss", "1", "-i", str(path), "-frames:v", "1", "-vf", "scale=256:128,format=gray", "-f", "rawvideo", "-"],
+            [str(ffmpeg_bin()), "-v", "error", "-ss", "1", *only_footage(path), "-i", str(path), "-frames:v", "1", "-vf", "scale=256:128,format=gray", "-f", "rawvideo", "-"],
             capture_output=True, timeout=120,
         ).stdout
         if len(raw) < 256 * 128:
@@ -380,7 +382,7 @@ def stitch_still(src: Path, dest: Path) -> Path:
     from studio.config import ffmpeg_bin
 
     subprocess.run(
-        [str(ffmpeg_bin()), "-v", "error", "-y", "-i", str(src), "-vf", dfisheye_pre(best_turn(src)) + ":w=5760:h=2880", "-frames:v", "1", "-update", "1", str(dest)],
+        [str(ffmpeg_bin()), "-v", "error", "-y", *only_footage(src), "-i", str(src), "-vf", dfisheye_pre(best_turn(src)) + ":w=5760:h=2880", "-frames:v", "1", "-update", "1", str(dest)],
         capture_output=True, timeout=300, check=True,
     )
     return dest
@@ -396,7 +398,7 @@ def front_view(src: Path, dest: Path, width: int = 480, at: float = 0.0) -> Path
     partner = pair_of(src)
     if partner is not None:
         subprocess.run(
-            [str(ffmpeg_bin()), "-v", "error", "-y", "-ss", f"{at:.2f}", "-i", str(src), "-ss", f"{at:.2f}", "-i", str(partner), "-frames:v", "1",
+            [str(ffmpeg_bin()), "-v", "error", "-y", "-ss", f"{at:.2f}", *only_footage(src), "-i", str(src), "-ss", f"{at:.2f}", *only_footage(partner), "-i", str(partner), "-frames:v", "1",
              "-filter_complex", pair_pre(pair_fov(src), (2048, 1024)) + f",v360=input=e:output=flat:h_fov={h}:v_fov={v}:w={width}:h={width * 9 // 16}",
              "-update", "1", "-q:v", "4", str(dest)],
             capture_output=True, timeout=300,
@@ -404,7 +406,7 @@ def front_view(src: Path, dest: Path, width: int = 480, at: float = 0.0) -> Path
         return dest
     pre = DFISHEYE_PRE + "," if layout(src) == "dfisheye" else ""
     subprocess.run(
-        [str(ffmpeg_bin()), "-v", "error", "-y", "-ss", f"{at:.2f}", "-i", str(src), "-frames:v", "1",
+        [str(ffmpeg_bin()), "-v", "error", "-y", "-ss", f"{at:.2f}", *only_footage(src), "-i", str(src), "-frames:v", "1",
          "-vf", f"{pre}v360=input=e:output=flat:h_fov={h}:v_fov={v}:w={width}:h={width * 9 // 16}", "-update", "1", "-q:v", "4", str(dest)],
         capture_output=True, timeout=300,
     )

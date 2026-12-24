@@ -73,7 +73,8 @@ test("plain words: the restart note, the wizard's greeting, and Remotion's licen
 });
 
 test("a booked YouTube post's picture falls back to the reel's cover", () => {
-  assert.match(html, /mqdefault\.jpg" data-fallback="\$\{r\.hook \? esc\(thumb\(r\.hook, 240\)\) : ""\}"[^>]*onerror="ytThumbMiss\(this\)"/);
+  assert.match(html, /mqdefault\.jpg" data-fallback="\$\{r\.hook \? esc\(thumb\(r\.hook, 240\)\) : ""\}"[^>]*data-ytthumb/);
+  assert.match(html, /ytThumbMiss\(/);
   assert.match(fn("ytThumbMiss"), /img\.src = f/);
 });
 

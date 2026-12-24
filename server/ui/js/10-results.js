@@ -546,7 +546,7 @@ function tableHtml() {
     return `<a href="${href}">${pic}<span class="postname">${name}</span></a>${x.best ? `<span class="bestchip">${tr("tb.best")}</span>` : ""}`;
   };
   const head = `<div class="tbtools">
-      ${nets.length > 1 ? `<div class="pnets tbnets">${["all", ...nets].map((n) => `<a href="javascript:void 0" data-tblnet="${esc(n)}" class="${n === tblNet ? "on" : ""}">${n === "all" ? tr("tb.all") : `${netLogo(chOf(n), "sm")}${esc(NET_NAME[chOf(n)] || NET_NAME[n] || n)}`}</a>`).join("")}</div>` : ""}
+      ${nets.length > 1 ? `<div class="pnets tbnets">${["all", ...nets].map((n) => `<a href="#" role="button" data-tblnet="${esc(n)}" class="${n === tblNet ? "on" : ""}">${n === "all" ? tr("tb.all") : `${netLogo(chOf(n), "sm")}${esc(NET_NAME[chOf(n)] || NET_NAME[n] || n)}`}</a>`).join("")}</div>` : ""}
       <span class="grow"></span>
       ${old ? `<button class="linkish" data-tblold="1">${tr(tblOld ? "tb.oldhide" : "tb.old", { n: old })}</button>` : ""}
       <label class="meta">${tr("tb.sort")} <select data-tblsort>${["at", "views", "reactions"].map((k) => `<option value="${k}" ${k === tblSort ? "selected" : ""}>${tr(TB_SORT[k])}</option>`).join("")}</select></label></div>`;
@@ -600,7 +600,7 @@ function channelHtml() {
 document.addEventListener("click", (e) => {
   const t = e.target.closest?.("[data-tblnet],[data-tblall],[data-tblold],[data-chkind],[data-chall],[data-chfresh],[data-chmine]");
   if (!t) return;
-  if (t.dataset.tblnet) { tblNet = t.dataset.tblnet; tblAll = false; }
+  if (t.dataset.tblnet) { e.preventDefault(); tblNet = t.dataset.tblnet; tblAll = false; }
   else if (t.dataset.tblold) tblOld = !tblOld;
   else if (t.dataset.chmine) { chanMine = t.dataset.chmine === "1"; chanAll = false; }
   else if (t.dataset.tblall) tblAll = !tblAll;

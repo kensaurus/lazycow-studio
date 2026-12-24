@@ -20,7 +20,7 @@ import sys
 import urllib.parse
 from datetime import datetime, timedelta
 
-from studio.config import DATA
+from studio.config import DATA, write_private
 
 SETTINGS = DATA / "shortlinks.json"
 TAG = "lazycow"
@@ -58,6 +58,8 @@ def save_settings(req: dict) -> dict:
         p = urllib.parse.urlparse(u)
         if u and not (p.scheme == "https" and p.netloc or p.scheme == "http" and p.hostname in ("localhost", "127.0.0.1")):
             raise ShortError("url: your Shlink server's https:// address (http:// only for this computer)")
+        if cur["url"] and urllib.parse.urlparse(cur["url"])[:2] != p[:2]:
+            cur["key"] = ""  # another server never gets the old one's key
         cur["url"] = u
     if "key" in req:
         cur["key"] = str(req["key"] or "").strip()[:200]
@@ -65,8 +67,7 @@ def save_settings(req: dict) -> dict:
         if req["on"] and not (cur["url"] and cur["key"]):
             raise ShortError("Add the Shlink address and its API key first.")
         cur["on"] = bool(req["on"])
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(json.dumps(cur, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_private(SETTINGS, json.dumps(cur, ensure_ascii=False, indent=2) + "\n")
     return view()
 
 

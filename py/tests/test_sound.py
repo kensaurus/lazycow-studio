@@ -166,3 +166,6 @@ def test_a_voice_at_its_own_speed_is_not_run_through_the_tempo_filter(tmp_path, 
     for tempo in ({}, {"tempo": 1.0}, {"tempo": 1.2}):
         mix(tmp_path / "in.mp4", tmp_path / "out.mp4", 4.0, None, [], {"lines": [{"file": str(line), "at": 0.5, **tempo}]})
     assert ["atempo" in g for g in seen] == [False, False, True] and "atempo=1.200" in seen[2] and "adelay=500|500" in seen[0]
+    # A reel somebody sent keeps its spoken words but not the files: it plays without them (24 Dec).
+    mix(tmp_path / "in.mp4", tmp_path / "out.mp4", 4.0, None, [], {"lines": [{"text": "a", "at": 0.5}]}, foley=[{"at": 0.0, "seconds": 1.0}])
+    assert "[vl" not in seen[3] and "[fo" not in seen[3]

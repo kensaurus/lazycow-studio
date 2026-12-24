@@ -36,6 +36,7 @@ import numpy as np
 
 from studio import schemas
 from studio.config import DATA, ROOT, ffmpeg_bin
+from studio.media import only_footage
 
 SIZE = (1920, 1080)
 FPS = 30
@@ -1542,7 +1543,7 @@ def _sheet(shots: list[dict], dest: Path, n: int = 9) -> Path:
                 im = Image.open(flat_photo(src))
             else:
                 frame = dest.with_suffix(f".{k}.jpg")
-                subprocess.run([str(ffmpeg_bin()), "-y", "-loglevel", "error", "-ss", f"{min(1.0, float(s.get('duration') or 2) / 2):.2f}", "-i", str(src),
+                subprocess.run([str(ffmpeg_bin()), "-y", "-loglevel", "error", "-ss", f"{min(1.0, float(s.get('duration') or 2) / 2):.2f}", *only_footage(src), "-i", str(src),
                                 "-frames:v", "1", "-vf", "scale=640:-2", str(frame)], check=True, capture_output=True, timeout=60)
                 im = Image.open(frame)
             im = im.convert("RGB")
@@ -1628,7 +1629,7 @@ def _bridge(src: Path, start: float, sec: float, lead: float, dest: Path) -> dic
     a = max(0.0, start - lead)
     try:
         if not dest.exists():
-            subprocess.run([str(ffmpeg_bin()), "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-i", str(src), "-t", f"{sec + (start - a) + lead:.3f}",
+            subprocess.run([str(ffmpeg_bin()), "-y", "-loglevel", "error", "-ss", f"{a:.3f}", *only_footage(src), "-i", str(src), "-t", f"{sec + (start - a) + lead:.3f}",
                             "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(dest)], check=True, capture_output=True, timeout=120)
     except Exception:
         dest.unlink(missing_ok=True)

@@ -24,7 +24,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from studio.config import DATA, RANCH, RANCH_BRAND, RANCH_DRIVE, ROOT, SOURCE, ffmpeg_bin, ranch_data
+from studio.config import DATA, RANCH, RANCH_BRAND, RANCH_DRIVE, ROOT, SOURCE, ffmpeg_bin, on_network, ranch_data
 from studio.guard import assert_copy
 from studio.ingest import is_output
 from studio.remotion import _loud
@@ -203,16 +203,19 @@ def off_site(src: Path) -> bool:
     return not place.startswith("ranch")
 
 
-from studio.media import VIDEO as VIDEO_EXT  # noqa: E402
+from studio.media import VIDEO as VIDEO_EXT, only_footage  # noqa: E402
 
 
 def resolve(rel: str) -> Path:
     """A source path under the Drive media root; falls back to a search in its folder."""
-    if str(rel).startswith(("\\\\", "//")):
+    if on_network(rel):
         # A network share is never footage: only looking at \\host\share makes Windows sign in to that host with the
         # owner's account (security review 13 Nov; imported project files are filtered too, server/trust.mjs strayPath).
         raise FileNotFoundError(rel)
     path = SOURCE / rel
+    # A way up out of the footage folder (either kind of slash) reads a file nobody chose; a full path is the owner's own.
+    if ".." in re.split(r"[\\/]", str(rel)):
+        raise FileNotFoundError(rel)
     if path.exists():
         return path
     folder = (SOURCE / rel).parent
@@ -552,7 +555,7 @@ def _bed(reel: dict, seconds: float) -> dict | None:
     src = resolve(bed["src"])
     dest = ROOT / "public" / "mezz" / reel["slug"] / "bed.m4a"
     subprocess.run(
-        [str(ffmpeg_bin()), "-y", "-ss", f"{bed['start']:.2f}", "-t", f"{seconds + 0.5:.2f}", "-i", str(src), "-vn",
+        [str(ffmpeg_bin()), "-y", "-ss", f"{bed['start']:.2f}", "-t", f"{seconds + 0.5:.2f}", *only_footage(src), "-i", str(src), "-vn",
          "-af", "afade=t=in:d=0.4,highpass=f=60,loudnorm=I=-24:TP=-3", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "160k", str(dest)],
         check=True, capture_output=True, timeout=180,
     )

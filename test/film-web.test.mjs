@@ -8,11 +8,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { isPublic, mayReach, nameOf, short } from "../scripts/film-web.mjs";
+import { gate, isPublic, mayReach, nameOf, short } from "../scripts/film-web.mjs";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/film-web.mjs", import.meta.url));
 const never = () => { throw new Error("looked up"); };
@@ -68,4 +69,20 @@ test("an address on this computer gives one plain sentence and no kit", () => {
     assert.equal(r.stderr.trim(), "That address is not a public https page.");
     assert.deepEqual(readdirSync(out), []);
   } finally { rmSync(out, { recursive: true, force: true }); }
+});
+
+test("the browser's only way out opens https to the open internet and nothing else, also after a redirect", async (t) => {
+  let asked = 0;
+  const way = await gate(async (host) => { asked++; return host === "rebind-gate.example" ? [{ address: asked > 1 ? "127.0.0.1" : "10.0.0.9" }] : [{ address: "127.0.0.1" }]; });
+  t.after(() => way.close());
+  const { hostname, port } = new URL(way.url);
+  const said = (first) => new Promise((ok, no) => {
+    const s = connect(Number(port), hostname, () => s.write(first));
+    let got = "";
+    s.on("data", (c) => { got += c; }).on("end", () => ok(got.split("\r\n")[0])).on("error", no);
+  });
+  for (const to of ["127.0.0.1:4317", "[::1]:443", "localhost:443", "192.168.1.1:443", "169.254.169.254:443", "rebind-gate.example:443", "nonsense"]) {
+    assert.match(await said(`CONNECT ${to} HTTP/1.1\r\nHost: ${to}\r\n\r\n`), /^HTTP\/1\.1 (403|400)/, to);
+  }
+  assert.match(await said("GET http://127.0.0.1:4317/api/health HTTP/1.1\r\nHost: 127.0.0.1:4317\r\nConnection: close\r\n\r\n"), /403/, "a redirect to plain http");
 });

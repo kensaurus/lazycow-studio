@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from studio import formats, shot
+from studio import formats, media, shot
 from studio.config import ffmpeg_bin
 from studio.media import VIDEO
 
@@ -215,6 +215,6 @@ def test_a_10_bit_long_film_shot_is_not_black(reference):
 
 
 def test_an_indexed_file_is_sought_as_always_and_a_transport_stream_short_then_exactly():
-    assert formats.seek_input("C:/f/a.MP4", 25, 1.5) == ["-ss", "25.000", "-t", "1.500", "-i", "C:/f/a.MP4"]
-    assert formats.seek_input("C:/f/a.MTS", 25, 1.5) == ["-ss", "15.000", "-i", "C:/f/a.MTS", "-ss", "10.000", "-t", "1.500"]
-    assert formats.seek_input("C:/f/a.m2ts", 3) == ["-i", "C:/f/a.m2ts", "-ss", "3.000"]  # near the start: no seek before
+    assert formats.seek_input("C:/f/a.MP4", 25, 1.5) == [*media.FOOTAGE_FORMATS, "-ss", "25.000", "-t", "1.500", "-i", "C:/f/a.MP4"]
+    assert formats.seek_input("C:/f/a.MTS", 25, 1.5) == [*media.FOOTAGE_FORMATS, "-ss", "15.000", "-i", "C:/f/a.MTS", "-ss", "10.000", "-t", "1.500"]
+    assert formats.seek_input("C:/f/a.m2ts", 3) == [*media.FOOTAGE_FORMATS, "-i", "C:/f/a.m2ts", "-ss", "3.000"]  # near the start: no seek before

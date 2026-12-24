@@ -7,8 +7,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.env.STUDIO_DROP_PORT = "4391";  // never the studio's own drop box port
-const { isPrivate, safeName, openDrop, closeDrop, dropState, lanAddress, saveUpload, dropPage } = await import("../server/dropbox.mjs");
+const { cameraBytes, isPrivate, safeName, openDrop, closeDrop, dropState, lanAddress, saveUpload, dropPage } = await import("../server/dropbox.mjs");
 const { createServer } = await import("node:http");
+const JPEG = "\xff\xd8\xff", MOVIE = "\0\0\0\x14ftypqt  ";  // how a real photo and a real video begin
+const bytes = (s) => Buffer.from(s, "latin1");
 
 test("only private-network addresses count as people on this Wi-Fi", () => {
   for (const a of ["192.168.1.20", "10.0.0.5", "172.16.3.4", "172.31.255.1", "::ffff:192.168.0.9", "127.0.0.1", "::1", "fe80::1", "fd12::3"]) assert.equal(isPrivate(a), true, a);
@@ -36,14 +38,14 @@ test("a phone sends a photo; a wrong link, a wrong type and a short upload are r
     assert.match(page.headers.get("content-security-policy"), /script-src 'self'/);
     assert.equal((await fetch("http://127.0.0.1:4391/d/not-the-token/")).status, 404);
     assert.equal((await fetch(base + "/up?name=setup.exe", { method: "POST", body: "MZ" })).status, 415);
-    const ok = await fetch(`${base}/up?name=${encodeURIComponent("IMG_0001.JPG")}&who=${encodeURIComponent("Aki Tanaka")}`, { method: "POST", body: Buffer.from("not really a jpeg") });
+    const ok = await fetch(`${base}/up?name=${encodeURIComponent("IMG_0001.JPG")}&who=${encodeURIComponent("Aki Tanaka")}`, { method: "POST", body: bytes(JPEG + "a photo") });
     assert.equal(ok.status, 200);
-    const again = await fetch(`${base}/up?name=IMG_0001.JPG&who=${encodeURIComponent("Aki Tanaka")}`, { method: "POST", body: Buffer.from("second") });
+    const again = await fetch(`${base}/up?name=IMG_0001.JPG&who=${encodeURIComponent("Aki Tanaka")}`, { method: "POST", body: bytes(JPEG + "second") });
     assert.equal(again.status, 200);
     const [day] = readdirSync(inbox);
     assert.match(day, /^\d{4}-\d\d-\d\d_Aki-Tanaka$/);
     assert.deepEqual(readdirSync(join(inbox, day)).sort(), ["IMG_0001-1.JPG", "IMG_0001.JPG"]);
-    assert.equal(readFileSync(join(inbox, day, "IMG_0001.JPG"), "utf8"), "not really a jpeg");
+    assert.equal(readFileSync(join(inbox, day, "IMG_0001.JPG"), "latin1"), JPEG + "a photo");
     assert.equal(dropState().received, 2);
   } finally {
     closeDrop();
@@ -63,8 +65,8 @@ test("files dropped on the studio page: saved without overwriting, wrong types r
   const base = `http://127.0.0.1:${srv.address().port}/?name=`;
   try {
     const put = (name, body) => fetch(base + encodeURIComponent(name), { method: "POST", body });
-    assert.equal((await put("clip.mov", "AAAA")).status, 200);
-    const again = await put("clip.mov", "BBBB");
+    assert.equal((await put("clip.mov", bytes(MOVIE + "AAAA"))).status, 200);
+    const again = await put("clip.mov", bytes(MOVIE + "BBBB"));
     assert.equal(again.status, 200);
     assert.equal((await again.json()).name, "clip-1.mov");  // a second file with the same name keeps both
     assert.equal((await put("notes.txt", "x")).status, 415);
@@ -72,10 +74,10 @@ test("files dropped on the studio page: saved without overwriting, wrong types r
     const png = await put("screen.png", "x");
     assert.equal(png.status, 415);
     assert.match(await png.text(), /PNG and WebP are treated as screenshots/);
-    assert.equal((await put("../../escape.jpg", "CC")).status, 200);
+    assert.equal((await put("../../escape.jpg", bytes(JPEG + "CC"))).status, 200);
     const files = readdirSync(join(inbox, "2026-11-10_dropped")).sort();
     assert.deepEqual(files, ["clip-1.mov", "clip.mov", "escape.jpg"]);
-    assert.equal(readFileSync(join(inbox, "2026-11-10_dropped", "clip.mov"), "utf8"), "AAAA");
+    assert.equal(readFileSync(join(inbox, "2026-11-10_dropped", "clip.mov"), "latin1"), MOVIE + "AAAA");
     assert.equal(saved.length, 3);
   } finally { srv.close(); }
 });
@@ -89,12 +91,12 @@ test("two uploads with the same name at once keep both files whole, and the stud
   await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
   try {
     const put = (body) => fetch(`http://127.0.0.1:${srv.address().port}/?name=IMG_0001.JPG`, { method: "POST", body });
-    const [a, b] = await Promise.all([put("A".repeat(200000)), put("B".repeat(200000))]);
+    const [a, b] = await Promise.all([put(bytes(JPEG + "\0" + "A".repeat(200000))), put(bytes(JPEG + "\0" + "B".repeat(200000)))]);
     assert.equal(a.status, 200); assert.equal(b.status, 200);
     const files = readdirSync(join(inbox, "same")).sort();
     assert.deepEqual(files, ["IMG_0001-1.JPG", "IMG_0001.JPG"], "two files, no .part left behind");
-    const bodies = files.map((f) => readFileSync(join(inbox, "same", f), "utf8")).sort();
-    assert.deepEqual(bodies, ["A".repeat(200000), "B".repeat(200000)], "neither was mixed with the other");
+    const bodies = files.map((f) => readFileSync(join(inbox, "same", f), "latin1")).sort();
+    assert.deepEqual(bodies, [JPEG + "\0" + "A".repeat(200000), JPEG + "\0" + "B".repeat(200000)], "neither was mixed with the other");
   } finally { srv.close(); }
 });
 
@@ -118,4 +120,21 @@ test("the drop box page asks for photos only of people who agreed, in Japanese a
     assert.ok(page.includes("写っている人の了承を得た写真・動画だけを送ってください。"));
     assert.ok(page.includes("Only send photos and videos of people who agreed to be in them."));
   }
+});
+
+test("a file that only calls itself a video is refused: a playlist can make the video reader open other files (review 24 Dec)", async () => {
+  const inbox = mkdtempSync(join(tmpdir(), "drop-fake-"));
+  const srv = createServer((req, res) => saveUpload(req, res, { inbox, name: "IMG_2041.mp4", folder: "fake", reply: (code, msg) => { res.writeHead(code); res.end(msg); }, onSaved: () => assert.fail("a refused file joins the library") }));
+  await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+  try {
+    for (const body of ["#EXTM3U\n#EXTINF:1,\n//host.example/s/a.ts\n", '<?xml version="1.0"?><MPD><BaseURL>//host.example/s/</BaseURL></MPD>', "ffconcat version 1.0\nfile '//host.example/s/a.mp4'\n", "<svg></svg>", "MZ",
+      `<!--G${"x".repeat(191)}G${"x".repeat(70_000)}--><MPD></MPD>`, `G${"x".repeat(187)}G${" ".repeat(187)}G${" ".repeat(187)}G<MPD></MPD>`,
+      `ID3\x04\0\0\0\0\0\x40\x06\x0e\x2b\x34${"\0".repeat(60)}<MPD></MPD>`]) {
+      const r = await fetch(`http://127.0.0.1:${srv.address().port}/`, { method: "POST", body });
+      assert.equal(r.status, 415, body);
+    }
+    assert.deepEqual(readdirSync(join(inbox, "fake")), [], "nothing is kept, not even a .part");
+  } finally { srv.close(); }
+  for (const real of [JPEG, MOVIE, "II*\0", "MM\0*", "II\x55\0", "FUJIFILMCCD-RAW", "\x1a\x45\xdf\xa3", "RIFF\0\0\0\0AVI ", `G${"x".repeat(187)}G`, `\0\0\0\0G${"x".repeat(191)}G`, "\0\0\x01\xba", "\x06\x0e\x2b\x34\x02\x05",
+    "\x89PNG\r\n\x1a\n\0", "RIFF\0\0\0\0WEBP", "\0\0\0\x18stypmsdh", "\0\0\0\x18uuid", "\xff\xd8\xff\xe0\0\x10JFIF<mpd ffconcat"]) assert.equal(cameraBytes(bytes(real)), true, JSON.stringify(real.slice(0, 12)));
 });

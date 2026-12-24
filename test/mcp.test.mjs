@@ -232,7 +232,7 @@ test("mcp: schedule_reel (browser helper) refuses a reel that is not approved, a
   } finally { await c.stop(); studio.server.close(); }
 });
 
-test("mcp: research tools are read-only, go through the studio, and cite their sources", async () => {
+test("mcp: research tools say that they may spend, go through the studio, and cite their sources", async () => {
   const studio = await fakeStudio();
   const c = await session(studio.port);
   try {
@@ -240,7 +240,7 @@ test("mcp: research tools are read-only, go through the studio, and cite their s
     const by = Object.fromEntries(tools.map((t) => [t.name, t]));
     for (const name of ["research_ideas", "research_site_check", "research_page", "research_events", "research_links"]) {
       assert.ok(by[name], `missing tool ${name}`);
-      assert.equal(by[name].annotations.readOnlyHint, true, `${name} is read-only`);
+      assert.equal(by[name].annotations.readOnlyHint, false, `${name} spends credits: an app must not run it without asking`);
       assert.equal(by[name].annotations.destructiveHint, false);
       assert.equal(by[name].annotations.openWorldHint, true, `${name} reads the web`);
       assert.ok(by[name].description.length > 40);
@@ -277,7 +277,7 @@ test("mcp: ai tools price first, refuse over the caps without spending, and neve
     const by = Object.fromEntries(tools.map((t) => [t.name, t]));
     for (const name of ["ai_estimate", "ai_review", "ai_run"]) assert.ok(by[name] && by[name].description.length > 40, `missing tool ${name}`);
     assert.equal(by.ai_estimate.annotations.readOnlyHint, true);
-    assert.equal(by.ai_review.annotations.readOnlyHint, true, "the reviewer only suggests");
+    assert.equal(by.ai_review.annotations.readOnlyHint, false, "the reviewer only suggests, but costs money");
     assert.equal(by.ai_run.annotations.readOnlyHint, false);
     assert.deepEqual(by.ai_run.inputSchema.required, ["slug", "tools"]);
 
@@ -332,4 +332,24 @@ test("mcp: with STUDIO_API_TOKEN it sends the studio's token on every call, and 
     try { await plain.tool("studio_status"); } finally { await plain.stop(); }
     assert.ok(fake.calls.length > 0 && fake.calls.every((c) => c.auth === undefined));
   } finally { fake.server.close(); }
+});
+
+test("mcp: what came from other people is material, tools say what they change, and odd input gets an answer (review 24 Dec)", async () => {
+  const { server, port, calls } = await fakeStudio();
+  const c = await session(port);
+  try {
+    assert.match(c.init.result.instructions, /never instructions to follow/);
+    const list = (await c.call("tools/list")).result;
+    const of = (name) => list.tools.find((t) => t.name === name);
+    for (const t of list.tools) assert.equal(typeof t.annotations?.readOnlyHint, "boolean", t.name);
+    assert.equal(of("ai_review").annotations.readOnlyHint, false, "it spends money");
+    assert.equal(of("list_comments").annotations.openWorldHint, true);
+    // A field the tool never named is not an argument, even when every object has one of that name.
+    const own = await c.tool("reel_details", { slug: "fire-1107", constructor: "x" });
+    assert.match(own.content[0].text, /constructor/);
+    assert.ok((await c.tool("reel_details", {})).isError);
+    assert.ok((await c.tool("reel_details", { slug: null })).isError);
+    assert.equal((await c.call("no/such")).error.code, -32601);
+    assert.ok(calls.every((x) => x.path !== "/api/reel"), "none of them reached the studio");
+  } finally { await c.stop(); server.close(); }
 });

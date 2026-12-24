@@ -11,7 +11,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { approvalRefusal, AUTH_LIMIT, authFailLine, authLimiter, clientIp, COOKIE_DAYS, insideRoots, isSlug, MIN_TOKEN, NET_RX, overHttps, ownFiles, pathKey, proxyPeer, parseRange, readJson, refusal, serverMode, strayPath, tokenAttempt, tokenCookie, tokenOk, TOKEN_COOKIE, trustRules } from "../server/trust.mjs";
+import { approvalRefusal, AUTH_LIMIT, foreign, localPlaces, onNetwork, plainLines, plainReel, authFailLine, authLimiter, clientIp, COOKIE_DAYS, insideRoots, isSlug, keepPrivate, MIN_TOKEN, NET_RX, overHttps, ownFiles, pathKey, proxyPeer, parseRange, readJson, refusal, serverMode, strayPath, tokenAttempt, tokenCookie, tokenOk, TOKEN_COOKIE, trustRules } from "../server/trust.mjs";
 
 const rules = trustRules(4317);
 const req = (method, headers) => ({ method, headers: { host: "127.0.0.1:4317", ...headers } });
@@ -45,7 +45,11 @@ test("another site's page cannot make the studio work through a GET, but may lin
   assert.equal(refusal(req("GET", { "sec-fetch-site": "same-site", "sec-fetch-mode": "no-cors" }), rules), "cross-site");
   assert.equal(refusal(req("HEAD", { "sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors" }), rules), "cross-site");
   // Google sending the browser back to /oauth/youtube, a bookmark, the studio's own page.
-  assert.equal(refusal(req("GET", { "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate" }), rules), null);
+  const visit = { "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
+  for (const url of ["/", "/?from=mail", "/oauth/youtube?code=x"]) assert.equal(refusal({ ...req("GET", visit), url }, rules), null, url);
+  // A link may open the studio, but not an address that does or gives something, and no other site may frame it.
+  for (const url of ["/api/overview", "/file?p=a.mp4", "/api/v1/reels"]) assert.equal(refusal({ ...req("GET", visit), url }, rules), "cross-site", url);
+  assert.equal(refusal({ ...req("GET", { ...visit, "sec-fetch-dest": "iframe" }), url: "/" }, rules), "cross-site");
   assert.equal(refusal(req("GET", { "sec-fetch-site": "none", "sec-fetch-mode": "navigate" }), rules), null);
   assert.equal(refusal(req("GET", { "sec-fetch-site": "same-origin", "sec-fetch-mode": "cors" }), rules), null);
 });
@@ -320,5 +324,60 @@ test("a video's record finds its own files after its project moved", () => {
     for (const p of ["a_9x16.mp4", "D:\\old\\story-a\\a_9x16.mp4", "/old/story-a/a_9x16.mp4", mp4]) assert.equal(ownFiles({ outputs: { "9x16": p } }, dir).outputs["9x16"], mp4);
     assert.equal(ownFiles({ outputs: { "9x16": "gone.mp4" } }, dir).outputs["9x16"], "gone.mp4");  // nothing is made up
     assert.deepEqual(ownFiles({ slug: "a" }, dir), { slug: "a" });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("another computer's folder is refused before it is opened, however its slashes lean (review 24 Dec)", () => {
+  for (const p of ["\\\\host\\share\\a.zip", "//host/share/a.zip", "/\\host\\a", "\\/host/a", "\\??\\UNC\\host\\share", "/??/UNC/host/share", "/./??/UNC/host/share", "\\.\\.\\??\\UNC\\host\\s", "file://host/share/a"]) {
+    assert.equal(onNetwork(p), true, p);
+    for (const key of ["path", "file", "folder", "kitPath", "recording", "out"]) assert.throws(() => localPlaces({ [key]: p }), (e) => e.status === 400 && /network/i.test(e.message), `${key} ${p}`);
+  }
+  for (const p of ["C:\\Users\\me\\a.zip", "/home/me/a.zip", "2026-11/a.mov", "", undefined, null, 5]) assert.equal(onNetwork(p), false, String(p));
+  assert.deepEqual(localPlaces({ path: "C:\\a", text: "//host is fine in words" }), { path: "C:\\a", text: "//host is fine in words" });
+});
+
+test("a project somebody sent holds only the kinds of values the studio writes, and approves no words", () => {
+  const bad = '<img src=x onerror="x()">';
+  const reel = plainReel({ slug: "a", theme: bad, bpm: bad, [bad]: 1, beats: [{ kind: bad, at: "2", ja: bad }, "x"], shots: { 0: "x" }, layers: [{ id: bad }] });
+  assert.equal(reel.theme, "");
+  assert.deepEqual(plainReel({ shots: [{ src: "a.mp4", sec: "1.5" }, { src: "b.mp4", sec: bad }, { src: 5, sec: 1 }, null], words: bad, beats: [{ kind: "hook", ja: 5 }] }),
+    { shots: [{ src: "a.mp4", sec: 1.5 }], beats: [{ kind: "hook", ja: "", startSec: 0, endSec: 1 }] }, "a shot with no length or file is none, and nothing the list of reels stumbles over stays");
+  assert.deepEqual([reel.beats.length, reel.beats[0].kind, reel.beats[0].ja, reel.shots, reel.layers[0].id], [1, "line", bad, [], ""], "texts stay: the page escapes them");
+  assert.ok(!(bad in reel));
+  const lines = [{ ja: "a", status: "approved" }, { ja: "b", status: "retired" }];
+  assert.ok(plainLines(lines).every((l) => l.status !== "approved"), "a line is suggested until this person takes it");
+  assert.equal(plainLines(lines)[1].status, "retired");
+});
+
+test("an import keeps each network's own text, and drops what names a file on the computer it came from (review 24 Dec)", () => {
+  const posts = { ja: "本文", x: "text for X", youtube: { title: "a", y: "b" } };
+  const reel = plainReel({ slug: "a", posts, title_ja: "\\(^o^)/ yay", layers: [{ x: "0.5", y: "left" }], voice: { gain: 1, lines: [{ file: "C:/Windows/win.ini", at: 1 }] },
+    shots: [{ src: "a.mp4", sec: 2, role: "the next tent isn't close", ai_clip: { file: "C:/x" }, ai_foley: { file: "/??/UNC/h/s" }, ai_behind: { file: "/etc/x" } }], bed: { file: "../../x" }, music: { file: "song.mp3" } });
+  assert.deepEqual(reel.posts, posts);
+  assert.deepEqual(reel.layers, [{ x: 0.5 }], "a place is a number");
+  assert.deepEqual(reel.shots, [{ src: "a.mp4", sec: 2, role: "the next tent isn't close" }]);
+  assert.deepEqual([reel.voice, reel.bed, reel.music], [{ gain: 1, lines: [{ at: 1 }] }, {}, { file: "song.mp3" }]);
+  assert.equal(strayPath({ title_ja: "\\(^o^)/ yay" }), false, "a face is no path");
+  assert.equal(strayPath({ note: "\\??\\UNC\\h\\s" }), true);
+});
+
+test("with any name allowed, a page of another site still cannot use the studio", () => {
+  const any = trustRules(4317, "t".repeat(MIN_TOKEN), ["*"]);
+  const at = (headers) => ({ method: "POST", url: "/api/publish", headers: { host: "10.0.0.5:4317", ...headers } });
+  assert.equal(foreign(at({ origin: "http://10.0.0.5:4317" }), any), null);
+  assert.ok(foreign(at({ origin: "https://evil.example" }), any));
+  assert.ok(foreign(at({ "sec-fetch-site": "cross-site" }), any));
+});
+
+test("the files with keys an older version wrote for everybody are made private at the start (macOS, Linux)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lazycow-keys-"));
+  try {
+    for (const f of [".env", "visits.json", "notes.txt"]) writeFileSync(join(dir, f), "x");
+    const done = [];
+    const chmod = (/** @type {any} */ f, /** @type {any} */ mode) => { done.push([f, mode]); };
+    assert.deepEqual(keepPrivate(dir, [dir, dir], chmod, "linux"), []);
+    assert.deepEqual(done, [[join(dir, ".env"), 0o600], [join(dir, "visits.json"), 0o600]]);
+    assert.deepEqual(keepPrivate(dir, [dir], () => { throw new Error("EROFS"); }, "darwin"), [join(dir, ".env"), join(dir, "visits.json")]);
+    assert.deepEqual(keepPrivate(dir, [dir], () => assert.fail("Windows keeps its own rules"), "win32"), []);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

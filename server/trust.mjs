@@ -9,7 +9,7 @@
  * NOTES: Pure functions, so test/trust.test.mjs checks each rule without starting the server.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
-import { existsSync } from "node:fs";
+import { chmodSync, existsSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
 /* A slug or network id goes on Python's command line (`studio reels --build <slug>`, `studio publish <slug> <net>`).
@@ -32,6 +32,7 @@ export function trustRules(port, token = "", extra = []) {
   const more = names.length ? `|${names.join("|")}` : "";
   return {
     host: any ? /^[^\s/@]+$/ : new RegExp(`^(${loop}${more})$`, "i"),
+    any,
     origin: any ? /^https?:\/\/[^\s/@]+$/i : new RegExp(`^(http://${loop}${names.length ? `|https?://(${names.join("|")})` : ""})$`, "i"),
     token: String(token || ""),
   };
@@ -192,23 +193,37 @@ export function authFailLine(ip, method, path, now = new Date()) {
 /**
  * Why a request may not go on, or null when it may.
  * - Host must be loopback with this port (a DNS-rebinding page sends its own name).
- * - GET/HEAD: another site may link to the studio (a top-level navigation, e.g. Google returning to /oauth/youtube),
- *   but its page may not load or fetch studio URLs (an <img>, fetch or EventSource from another site): those GETs
- *   start Python and ffmpeg, cancel a sign-in in progress, or open a stream. Browsers say so in Sec-Fetch-Site.
+ * - GET/HEAD: another site may link to the studio's page or send a person back to it (a whole tab going to `/` or to
+ *   /oauth/<network>), but it may not load, fetch or frame any other studio address: those GETs start Python and
+ *   ffmpeg, start or cancel a sign-in, or open a stream. Browsers say so in Sec-Fetch-Site, -Mode and -Dest.
  * - Every other method: Origin, when sent, must be the studio's own; with no Origin, Sec-Fetch-Site (sent by every
  *   current browser) must be same-origin. A request with neither is a local program (curl, a script), let through.
+ *   With STUDIO_ALLOWED_HOSTS=* any name is taken, so there the page must come from the very address it calls: another
+ *   service on the same machine (another port) is another site.
  * - With an API token set (trustRules(port, token)), every request but /api/health must carry it (tokenOk): "token".
  */
-export function refusal({ method, headers, url = "" }, rules) {
-  if (!rules.host.test(headers.host || "")) return "host";
-  if (rules.token && !OPEN_WITHOUT_TOKEN.test(url) && !tokenOk(headers, rules.token)) return "token";
+export function refusal(req, rules) {
+  if (!rules.host.test(req.headers.host || "")) return "host";
+  if (rules.token && !OPEN_WITHOUT_TOKEN.test(req.url || "") && !tokenOk(req.headers, rules.token)) return "token";
+  return foreign(req, rules);
+}
+const PAGES = /^\/(oauth\/[a-z-]+)?(\?|$)/;
+/** The part of refusal() that is about who sent it, not about the token: "origin", "cross-site" or null. Asked before a
+ *  wrong token is counted, so a page on another site cannot use up the owner's tries. */
+export function foreign({ method, headers, url = "" }, rules) {
   const site = headers["sec-fetch-site"];
   if (method === "GET" || method === "HEAD") {
-    if ((site === "cross-site" || site === "same-site") && headers["sec-fetch-mode"] !== "navigate") return "cross-site";
-    return null;
+    if (site !== "cross-site" && site !== "same-site") return null;
+    const wholeTab = headers["sec-fetch-mode"] === "navigate" && (headers["sec-fetch-dest"] || "document") === "document";
+    return wholeTab && PAGES.test(url) ? null : "cross-site";
   }
   const origin = headers.origin;
-  if (origin) return rules.origin.test(origin) ? null : "origin";
+  if (origin) {
+    if (!rules.origin.test(origin)) return "origin";
+    if (!rules.any) return null;
+    // Browsers send Sec-Fetch-Site over HTTPS (and on localhost); over plain HTTP the Origin has to name this address.
+    return (site ? site === "same-origin" : origin.replace(/^https?:\/\//i, "").toLowerCase() === String(headers.host || "").toLowerCase()) ? null : "origin";
+  }
   return site && site !== "same-origin" ? "cross-site" : null;
 }
 
@@ -370,19 +385,94 @@ export function rejectOptions(payload = {}) {
   return out;
 }
 
+/** The files that hold keys, made readable by their owner only (macOS and Linux): run at every start, since an older
+ *  version, or a person's own editor, wrote them for everybody. Windows keeps its own rules. Returns what it could not change. */
+export function keepPrivate(/** @type {string} */ root, /** @type {string[]} */ dataFolders, chmod = chmodSync, platform = process.platform) {
+  if (platform === "win32") return [];
+  const files = [join(root, ".env"), join(root, ".env.local"), ...[...new Set(dataFolders)].flatMap((d) => [join(d, "visits.json"), join(d, "shortlinks.json")])];
+  return files.filter((f) => {
+    if (!existsSync(f)) return false;
+    try { chmod(f, 0o600); return false; } catch { return true; }  // a read-only mount, or a disk without permissions
+  });
+}
+
+/** A folder or file on another computer, however its slashes are written (\\host\share, //host/share, \/host, and
+ *  Windows' own long form \??\UNC\host\share, also after /./, which Python takes away). Only looking at one makes Windows sign in to that host with the owner's account, so no route takes one: a network folder
+ *  is used by giving it a drive letter (or a mount point) first. */
+export const onNetwork = (p) => typeof p === "string" && (/^\s*[\\/](?:\.*[\\/]|\?\?[\\/])/.test(p) || /^\s*file:(?!\/(?![\\/])|\/\/(localhost)?\/(?![\\/]))/i.test(p));
+const PLACES = new Set(["path", "file", "files", "folder", "kitPath", "kitUrl", "template", "source", "recording", "dir", "out"]);
+/** The request body, refused with 400 when one of its places is on another computer. */
+export function localPlaces(b) {
+  for (const [k, v] of Object.entries(b || {})) {
+    if (PLACES.has(k) && (Array.isArray(v) ? v : [v]).some(onNetwork)) {
+      throw Object.assign(new Error(`${k}: a folder or file on this computer. For a network folder, give it a drive letter or a mount point first.`), { status: 400, code: "bad_input" });
+    }
+  }
+  return b;
+}
+
 /**
  * Does a reel from a shared project file name a path outside this computer's footage folder? A network share
- * (\host\share or //host) makes Windows sign in to that host with the owner's account the moment the studio looks at
- * the file; a drive path, a rooted path or a ".." reads files the owner never chose (security review 13 Nov). Footage
- * never travels in a project file, so an imported reel keeps relative paths only.
+ * (\\host\share or //host) makes Windows sign in to that host with the owner's account the moment the studio looks at
+ * the file; a drive path, a rooted path or a ".." reads files the owner never chose (security review 13 Nov). Both
+ * kinds of slash count: Windows reads a\..\..\b like a/../../b. Footage never travels in a project file, so an imported
+ * reel keeps relative paths only.
  */
 export function strayPath(reel) {
   let bad = false;
   JSON.stringify(reel ?? null, (key, v) => {
     if (typeof v !== "string") return v;
-    if (/^(\\|\/\/)/.test(v)) bad = true;  // a network share, under any key
-    if ((key === "src" || key === "path") && (/^[a-zA-Z]:|^[\/]/.test(v) || /(^|[\/])\.\.([\/]|$)/.test(v))) bad = true;
+    if (/^\\\S*$/.test(v) || onNetwork(v)) bad = true;  // a network share, under any key
+    if ((key === "src" || key === "path") && (/^[a-zA-Z]:|^[\\/]/.test(v) || /(^|[\\/])\.\.([\\/]|$)/.test(v))) bad = true;
     return v;
   });
   return bad;
+}
+
+const NUMBERS = new Set(["bpm", "start", "picked", "sec", "startSec", "endSec", "durationSec", "gain", "seed", "variety", "coverAt", "x", "y", "scale", "speed"]);
+/**
+ * A reel from someone else's project file, with only the kinds of values the studio itself writes: numbers are numbers,
+ * a line is a headline, a line or the end, and a name of a setting is a plain word. The page prints these, and a file
+ * from a stranger once ran a script through them (security review 24 Dec 2026). Texts stay as they are: the page
+ * escapes those. A number is judged by its place: posts.x is the text for X, not a position (24 Dec 2026: an import
+ * dropped it). What the studio's AI tools made for a reel (a clip, a sound, a cut-out, a voice) is named by its full
+ * path on the computer that made it, so it never travels, and another path under those names would be opened here.
+ */
+export function plainReel(reel) {
+  const PLAIN = new Set(["kind", "theme", "season", "style", "made_by", "look", "typeKit", "palette", "motion", "grade", "variant", "textMode", "mood", "arc", "sound", "skin", "recipe", "network", "id"]);
+  const MADE_HERE = new Set(["ai_clip", "ai_foley", "ai_behind"]);
+  const walk = (v, key, texts = false) => {
+    if (Array.isArray(v)) return v.map((x) => walk(x, key, texts));
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([k]) => /^[^<>"'&]{1,200}$/.test(k) && !MADE_HERE.has(k)).map(([k, x]) => [k, walk(x, k, texts || k === "posts")]).filter(([, x]) => x !== undefined));
+    if (texts) return v;
+    // A number that is none is left out: the studio then uses its own.
+    if (NUMBERS.has(key) && v !== null && typeof v !== "boolean") return Number.isFinite(Number(v)) && v !== "" ? Number(v) : undefined;
+    if (key === "file" && typeof v === "string" && /^\s*([a-zA-Z]:|[\\/])|(^|[\\/])\.\.([\\/]|$)/.test(v)) return undefined;
+    if (PLAIN.has(key) && typeof v === "string" && /[<>"'&]/.test(v)) return "";
+    return v;
+  };
+  const out = walk(reel, "");
+  for (const k of ["beats", "shots", "layers", "tags"]) if (out[k] !== undefined && !Array.isArray(out[k])) out[k] = [];
+  const thing = (v) => !!v && typeof v === "object" && !Array.isArray(v), word = (v) => (typeof v === "string" ? v : "");
+  if (thing(out.voice) && Array.isArray(out.voice.lines)) out.voice.lines = out.voice.lines.filter(thing).map(({ file: _, ...line }) => line);
+  for (const k of ["words", "made", "explainer", "trace", "voice", "posts"]) if (out[k] !== undefined && !thing(out[k])) delete out[k];
+  if (out.title_ja !== undefined) out.title_ja = word(out.title_ja);
+  if (out.beats) out.beats = out.beats.filter(thing).map((b) => ({ ...b, startSec: b.startSec ?? 0, endSec: b.endSec ?? (b.startSec ?? 0) + 1, ja: word(b.ja), kind: ["hook", "line", "end"].includes(b.kind) ? b.kind : "line" }));
+  // A shot with no file or no length is none: one of them once stopped the whole list of reels.
+  out.shots = (out.shots || []).filter((s) => thing(s) && typeof s.src === "string" && s.sec > 0);
+  if (out.explainer && !(Array.isArray(out.explainer.scenes) && out.explainer.scenes.every(thing))) out.explainer.scenes = [];
+  return out;
+}
+
+/** The words in someone else's project file. A line nobody approved here waits as a suggestion; a retired one stays so. */
+export function plainLines(lines) {
+  const text = (v, most) => (typeof v === "string" ? v.slice(0, most) : undefined);
+  return (Array.isArray(lines) ? lines : []).slice(0, 5000).filter((l) => l && typeof l === "object" && typeof l.ja === "string").map((l) => {
+    const months = Array.isArray(l.months) ? l.months.map(Number).filter((m) => Number.isInteger(m) && m >= 1 && m <= 12) : [];
+    const out = { kind: l.kind === "hook" ? "hook" : "line", ja: text(l.ja, 400), en: text(l.en, 400) ?? "", status: l.status === "retired" ? "retired" : "suggested",
+      source: text(l.source, 400) ?? "", why: text(l.why, 1000) ?? "", months: months.length ? months : null };
+    if (typeof l.added === "string" && /^\d{4}-\d{2}-\d{2}/.test(l.added)) out.added = l.added.slice(0, 25);
+    for (const k of ["id", "theme", "themes", "season"]) if (l[k] !== undefined && /^[\w\s,"[\]-]{0,400}$/.test(JSON.stringify(l[k]))) out[k] = l[k];
+    return out;
+  });
 }

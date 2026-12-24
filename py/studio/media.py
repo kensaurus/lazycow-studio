@@ -36,6 +36,41 @@ PHOTO = {".jpg", ".jpeg", ".heic", ".heif", ".avif", ".tif", ".tiff", ".insp"} |
 STILL = PHOTO | {".png", ".webp"}
 
 
+# What a footage file may be to ffmpeg. Never a playlist (DASH, HLS, concat): those name other files, and one called
+# IMG_2041.mp4 made Windows open a share on a stranger's computer (security review 24 Dec 2026).
+FOOTAGE_FORMATS = ["-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,mpeg,mpegvideo,avi,mxf"]
+_PLAYLIST = re.compile(rb"<MPD|<SmoothStreamingMedia|#EXTM3U|ffconcat", re.I)
+
+
+def only_footage(path: Path | str) -> list[str]:
+    """What stands before -i (or before ffprobe's file) when a video from the library is opened: its real kinds only."""
+    return FOOTAGE_FORMATS if Path(path).suffix.lower() in VIDEO else []
+
+
+def is_camera_file(path: Path) -> bool:
+    """Whether the first bytes are a photo's or a video's, whatever the name says (the same list as cameraBytes in
+    server/dropbox.mjs). A file that cannot be read counts as one: the reader says what is wrong with it."""
+    try:
+        with path.open("rb") as f:
+            b = f.read(65536)
+    except OSError:
+        return True
+    if not b:
+        return True
+    # Every playlist is text, and ffmpeg looks for one only up to the first zero byte. A photo or video has a zero byte
+    # within its first bytes, so one without any in 4 KB is text, and only what stands before it can be a playlist.
+    text = b.split(b"\0", 1)[0]
+    if len(text) > 4096 or _PLAYLIST.search(text):
+        return False
+
+    def beat(first: int, size: int) -> bool:  # a transport stream's packets
+        return all(b[first + n * size:first + n * size + 1] in (b"G", b"") for n in range(4))
+
+    return bool(b.startswith((b"\xff\xd8\xff", b"II*", b"IIR", b"IIU", b"II+\0", b"MM\0*", b"MM\0+", b"MMOR", b"FUJIFILM", b"\x1a\x45\xdf\xa3", b"\0\0\x01\xba", b"\0\0\x01\xb3", b"\x89PNG"))
+                or (b[:4] == b"RIFF" and b[8:12] in (b"AVI ", b"WEBP")) or b[4:8] in (b"ftyp", b"styp", b"moov", b"mdat", b"free", b"skip", b"wide", b"pnot", b"uuid")
+                or (b[:1] == b"G" and beat(0, 188)) or (b[4:5] == b"G" and beat(4, 192)) or b[:4] == b"\x06\x0e\x2b\x34")
+
+
 def file_sha256(path: Path, chunk: int = 1024 * 1024) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -79,6 +114,7 @@ def probe_video(path: Path) -> dict:
         str(ffprobe_bin()),
         "-v",
         "error",
+        *FOOTAGE_FORMATS,
         "-show_entries",
         "format=duration:format_tags:stream=codec_name,codec_type,width,height,r_frame_rate,avg_frame_rate",
         "-of",
@@ -87,6 +123,8 @@ def probe_video(path: Path) -> dict:
     ]
     try:
         raw = subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    except subprocess.CalledProcessError as err:
+        return {"refused": True} if "whitelist" in (err.stderr or "") else {}
     except (subprocess.SubprocessError, OSError):
         return {}
     data = json.loads(raw.stdout or "{}")

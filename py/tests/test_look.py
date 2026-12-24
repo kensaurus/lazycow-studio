@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from studio import shot
+from studio.media import FOOTAGE_FORMATS
 
 STATS = {"L": 55.0, "a": 4.0, "b": 9.0, "aStd": 8.0, "bStd": 10.0, "luma": 0.45}
 
@@ -126,15 +127,15 @@ WIDE = shot.Measure(3840, 2160, (0.02, 0.03, 0.05), (0.95, 0.93, 0.9), 0.45, 0.4
 TALL = shot.Measure(1080, 1920, (0.02, 0.03, 0.05), (0.95, 0.93, 0.9), 0.45, 0.5, 0.4, [])
 GOLDEN = {
     "wide_src_tall_out": (WIDE, dict(size=(1080, 1920)), [
-        "-y", "-ss", "2.000", "-t", "3.200", "-i", SRC, "-vf",
+        "-y", *FOOTAGE_FORMATS, "-ss", "2.000", "-t", "3.200", "-i", SRC, "-vf",
         f"crop=1214:2160:x='929+(929-929)*t/3.200':y='0+(0-0)*t/3.200',scale=1080:1920:flags=lanczos,{_LOOK},{_TAIL}",
         *_AAC, "-t", "3.200", *_ENC, OUT]),
     "slow_pan": (WIDE, dict(size=(1080, 1920), pan=(0.3, 0.7), speed=0.5), [
-        "-y", "-ss", "2.000", "-t", "1.600", "-i", SRC, "-vf",
+        "-y", *FOOTAGE_FORMATS, "-ss", "2.000", "-t", "1.600", "-i", SRC, "-vf",
         f"setpts=2.0000*PTS,crop=1214:2160:x='545+(2081-545)*t/3.200':y='0+(0-0)*t/3.200',scale=1080:1920:flags=lanczos,{_LOOK},{_TAIL}",
         "-an", "-t", "3.200", *_ENC, OUT]),
     "portrait_in_wide": (TALL, dict(size=(1920, 1080)), [
-        "-y", "-ss", "2.000", "-t", "3.200", "-i", SRC, "-filter_complex",
+        "-y", *FOOTAGE_FORMATS, "-ss", "2.000", "-t", "3.200", "-i", SRC, "-filter_complex",
         f"[0:v]{_LOOK},split[a][b];[a]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,boxblur=28:2,"
         "eq=brightness=-0.12:saturation=0.8[bg];[b]scale=-2:1080:flags=lanczos[fg];"
         "[bg][fg]overlay=(W-w)/2:0,vignette=angle=PI/8:mode=forward,noise=alls=4:allf=t+u,fps=30,format=yuv420p[v]",

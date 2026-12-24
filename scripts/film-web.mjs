@@ -8,12 +8,16 @@
  * DEPENDENCIES: playwright-core; the browser Remotion already installed (node_modules/.remotion).
  * USAGE: node scripts/film-web.mjs <https address> <empty folder>  ->  manifest.json and its pictures in that folder.
  *        Exit 3 with one plain sentence on stderr when the page gives nothing to film.
- * NOTES: The page is a stranger's code. It runs in the browser's sandbox, in a fresh profile, and may only reach public
- *        https addresses: anything on this computer or its network is refused, for the page and for all it loads.
+ * NOTES: The page is a stranger's code. It runs in a fresh profile, in the browser's sandbox (not on Linux, where many
+ *        systems and Docker do not allow one: run the studio in its container there), and may only reach public https
+ *        addresses. Everything the browser opens goes through a small proxy here (gate), which looks the name up,
+ *        refuses anything on this computer or its network, and connects to the very address it checked. So a redirect,
+ *        or a name that answers differently the second time, is refused too.
  */
 import { lookup } from "node:dns/promises";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
-import { BlockList, isIP } from "node:net";
+import { createServer } from "node:http";
+import { BlockList, connect, isIP } from "node:net";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -26,16 +30,43 @@ for (const [net, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], 
 export const isPublic = (ip) => (isIP(ip) === 4 ? !inside.check(ip, "ipv4") : isIP(ip) === 6 ? /^[23][0-9a-f]{3}:/i.test(ip) && !/^2002:/i.test(ip) : false);
 
 const known = new Map();
+/** A host's addresses, looked up once, or [] when it is unknown or any of them is not on the open internet. */
+export function addressesOf(host, find = lookup) {
+  if (isIP(host)) return Promise.resolve(isPublic(host) ? [host] : []);
+  if (host === "localhost" || /\.(local|internal|localhost)$/.test(host)) return Promise.resolve([]);
+  if (!known.has(host)) known.set(host, find(host, { all: true }).then((all) => (all.every((a) => isPublic(a.address)) ? all.map((a) => a.address) : []), () => []));
+  return known.get(host);
+}
+
+/** The only way out for the browser: a proxy on this computer that opens https to public addresses and nothing else.
+ *  Resolves with { url, refused, close }; refused counts what it turned away. */
+export async function gate(find = lookup) {
+  const open = new Set();
+  const out = { url: "", refused: 0, close: () => { for (const s of open) s.destroy(); server.close(); } };
+  const server = createServer((req, res) => { out.refused++; res.writeHead(403, { connection: "close" }).end("Only public https pages are opened."); });
+  server.on("connection", (s) => { open.add(s); s.on("close", () => open.delete(s)); s.on("error", () => s.destroy()); });
+  server.on("connect", async (req, client, head) => {
+    client.on("error", () => client.destroy());
+    const m = /^(\[[0-9a-f:.]+\]|[^:]+):(\d{1,5})$/i.exec(req.url || "");
+    const [ip] = m ? await addressesOf(m[1].replace(/^\[|\]$/g, "").toLowerCase(), find) : [];
+    if (!ip) { out.refused++; return client.end("HTTP/1.1 403 Forbidden\r\n\r\n"); }
+    const far = connect({ host: ip, port: Number(m[2]), family: isIP(ip) }, () => { client.write("HTTP/1.1 200 Connection Established\r\n\r\n"); if (head.length) far.write(head); far.pipe(client).pipe(far); });
+    open.add(far);
+    far.on("close", () => { open.delete(far); client.destroy(); });
+    far.on("error", () => client.destroy());
+  });
+  await new Promise((ok, no) => { server.once("error", no); server.listen(0, "127.0.0.1", ok); });
+  out.url = `http://127.0.0.1:${server.address().port}`;
+  return out;
+}
+
 export async function mayReach(link, find = lookup) {
   let u;
   try { u = new URL(link); } catch { return false; }
   if (u.protocol === "data:" || u.protocol === "blob:") return true;
   if (u.protocol !== "https:") return false;
   const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  if (isIP(host)) return isPublic(host);
-  if (host === "localhost" || /\.(local|internal|localhost)$/.test(host)) return false;
-  if (!known.has(host)) known.set(host, find(host, { all: true }).then((all) => all.length > 0 && all.every((a) => isPublic(a.address)), () => false));
-  return known.get(host);
+  return (await addressesOf(host, find)).length > 0;
 }
 
 function browserFile() {
@@ -94,8 +125,11 @@ export async function film(link, out) {
   if (!(await mayReach(link))) throw stop("That address is not a public https page.");
   const exe = browserFile();
   if (!exe) throw stop("The studio's browser is not installed yet. Make one video first, or drop screenshots in.");
-  const browser = await chromium.launch({ executablePath: exe, chromiumSandbox: process.platform !== "linux" });
+  const way = await gate();
+  let browser;
   try {
+    browser = await chromium.launch({ executablePath: exe, chromiumSandbox: process.platform !== "linux", proxy: { server: way.url, bypass: "<-loopback>" },
+      args: ["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"] });
     const ctx = await browser.newContext({ viewport: SIZE, deviceScaleFactor: 3, isMobile: true, hasTouch: true, reducedMotion: "reduce", serviceWorkers: "block", acceptDownloads: false, permissions: [] });
     await ctx.route("**/*", async (r) => ((await mayReach(r.request().url())) ? r.continue() : r.abort()));
     await ctx.routeWebSocket(/.*/, (ws) => ws.close());
@@ -103,6 +137,7 @@ export async function film(link, out) {
     page.on("dialog", (d) => d.dismiss().catch(() => {}));
     let res;
     try { res = await page.goto(link, { waitUntil: "load", timeout: 25_000 }); } catch { throw stop("That page did not open in 25 seconds. Check the address, or drop screenshots in."); }
+    if (!(await mayReach(page.url()))) throw stop("That page leads to an address that is not a public https page.");
     if (!res?.ok()) throw stop(`That page answered with ${res?.status() ?? "nothing"}. Check the address.`);
     await page.waitForLoadState("networkidle", { timeout: 4000 }).catch(() => {});
     // A web app often scrolls a box inside a still page: then that box is what is scrolled.
@@ -161,7 +196,8 @@ export async function film(link, out) {
     writeFileSync(path.join(out, "manifest.json"), JSON.stringify(kit, null, 2));
     return kit;
   } finally {
-    await browser.close();
+    await browser?.close();
+    way.close();
   }
 }
 

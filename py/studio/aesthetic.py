@@ -22,7 +22,7 @@ import numpy as np
 from studio.config import DATA
 
 HEAD = DATA / "bin" / "sa_0_4_vit_b_32_linear.pth"
-URL = "https://github.com/LAION-AI/aesthetic-predictor/raw/main/sa_0_4_vit_b_32_linear.pth"
+URL = "https://github.com/LAION-AI/aesthetic-predictor/raw/814214009feff106add4bb983807704ccdd5a0db/sa_0_4_vit_b_32_linear.pth"
 WEIGHT = 0.01  # rank nudge per point away from 5, capped at 2 points
 _W: tuple[np.ndarray, float] | None = None
 _MISSING = False
@@ -70,13 +70,7 @@ def nudge(aes: float | None) -> float:
 
 def fetch() -> bool:
     """Download the head once (3 KB). Kept beside the other local models in <data>/bin."""
-    import ssl
-    import urllib.request
+    from studio.natural_voice import fetch as take
 
-    import certifi
-
-    HEAD.parent.mkdir(parents=True, exist_ok=True)
-    ctx = ssl.create_default_context(cafile=certifi.where())
-    with urllib.request.urlopen(URL, context=ctx, timeout=60) as r:  # noqa: S310  (fixed https URL)
-        HEAD.write_bytes(r.read())
+    take(URL, HEAD, 3047, "c7b14cead230694acc7b9447974d3cad78003c72da032e402a303b6c2429e85f", lambda n: None)
     return HEAD.exists()

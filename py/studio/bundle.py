@@ -24,7 +24,7 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from studio.config import DATA, PROJECTS, SOURCE, extra_sources
+from studio.config import DATA, PROJECTS, SOURCE, extra_sources, on_network
 from studio.product import HOME, KitError, _had, kits
 
 FORMAT = "lazycow-project"
@@ -78,7 +78,29 @@ def _beside(text: str, home: Path) -> str:
 
 
 def _local(text: str) -> str:
-    return str(DATA / PurePosixPath(text[len(HERE) + 1:])) if text.startswith(HERE + "/") and ".." not in text else text
+    """{data}/… is a place in this project's data folder. What would leave it (another root, a drive, a way up) keeps its
+    last name only."""
+    if not text.startswith(HERE + "/"):
+        return text
+    parts = text[len(HERE) + 1:].replace("\\", "/").split("/")
+    return str(DATA.joinpath(*parts)) if all(p not in ("", ".", "..") and ":" not in p for p in parts) else parts[-1]
+
+
+def _tame(text: str, words: bool = False) -> str:
+    """A path in a file from someone else never leaves the project: a drive, a rooted path, another computer
+    (\\\\host\\share: only looking at it signs in there) or a way up keeps its last name only. words: this file also
+    holds what people wrote (an app's own texts), and "/r/cats is our home" is no path."""
+    parts = re.split(r"[\\/]", text)
+    last = parts[-1] if parts[-1].strip(" .") else ""  # "a/.." ends on a way up itself
+    if on_network(text):
+        return last
+    if "\n" in text:  # what people wrote; no path holds one
+        return text
+    drive = re.match(r"\s*[A-Za-z]:[\\/]", text)
+    way_up = any(p.strip() == ".." for p in parts)  # Windows drops the spaces around it
+    file = re.match(r"\s*[\\/].*\.\w{2,5}$", text)
+    rooted = re.match(r"\s*[\\/][^\\/]+[\\/]" if not words else r"/\S+/\S*$", text) or text.startswith("\\") and not re.search(r"\s", text)
+    return last if drive or way_up or file or rooted else text
 
 
 def _reels() -> dict[str, dict]:
@@ -222,7 +244,11 @@ def _take(z: zipfile.ZipFile, info: zipfile.ZipInfo, to: Path) -> None:
     to.parent.mkdir(parents=True, exist_ok=True)
     if to.suffix == ".json":
         try:
-            _write(to, _each(json.loads(z.read(info)), _local))
+            said = json.loads(z.read(info))
+            refused = to.name == "kit.json" and not _kit_ok(said)  # it stays as it is, so that unpack leaves the app out
+            if to.name == "manifest.json" and not _record_ok(said):
+                said = {}  # the video plays without it; an odd one would stop the list of reels
+            _write(to, said if refused else _each(said, lambda s: _local(_tame(s, to.name == "kit.json"))))
         except ValueError:
             raise KitError(f"{info.filename} in that file is damaged.", "bad_file") from None
         return
@@ -267,6 +293,12 @@ def _holds(mine: Path, part: Path) -> bool:
     return a == b and all(_same(f, mine / f.relative_to(part)) for f in part.rglob("*") if f.is_file() and f.name != "kit.json")
 
 
+def _record_ok(said: object) -> bool:
+    """A finished video's record, in the shape the studio writes."""
+    return isinstance(said, dict) and all(isinstance(said[k], dict) for k in ("outputs", "stats", "audio", "explainer") if said.get(k) is not None) \
+        and all(isinstance(said[k], list) and all(isinstance(x, dict) for x in said[k]) for k in ("shots", "beats", "channels") if said.get(k) is not None)
+
+
 def _kit_ok(kit: object) -> bool:
     """A kit from a zip names plain files only, and has the parts the studio reads."""
     names = []
@@ -274,7 +306,7 @@ def _kit_ok(kit: object) -> bool:
     def walk(v: object, key: str = "") -> None:
         if isinstance(v, dict):
             for k, x in v.items():
-                walk(x, k)
+                walk(x, "" if key == "voice" and k == "id" else k)  # a voice's name ("phonon:everly") is no file
         elif isinstance(v, list):
             for x in v:
                 walk(x, key)
@@ -282,8 +314,16 @@ def _kit_ok(kit: object) -> bool:
             names.append(v)
 
     walk({k: v for k, v in kit.items() if k != "mushi"} if isinstance(kit, dict) else {})
-    return isinstance(kit, dict) and isinstance(kit.get("app"), dict) and bool(kit["app"].get("name")) and all(FILE.fullmatch(n) for n in names) \
-        and all(isinstance(kit.get(k), list) for k in ("screens", "recordings"))
+    if not (isinstance(kit, dict) and isinstance(kit.get("app"), dict) and kit["app"].get("name") and isinstance(kit["app"]["name"], str)
+            and all(FILE.fullmatch(n) for n in names) and all(isinstance(kit.get(k), list) for k in ("screens", "recordings"))
+            and all(isinstance(kit.get(k) or {}, dict) for k in ("brand", "release", "source", "labels", "film"))):
+        return False
+
+    def picture(v: object) -> bool:
+        return isinstance(v, dict) and isinstance(v.get("file"), str) and isinstance(v.get("thumb", ""), str)
+
+    return all(isinstance(s, dict) and isinstance(s.get("id"), str) and all(picture(s[k]) for k in ("after", "before") if s.get(k)) for s in kit["screens"]) \
+        and all(isinstance(r, dict) and picture(r.get("file")) for r in kit["recordings"])
 
 
 def unpack(req: dict) -> dict:
@@ -342,6 +382,8 @@ def unpack(req: dict) -> dict:
             old = r["slug"]
             if (not explainer and not merge) or (req.get("plans") == "kept" and old not in here):
                 continue
+            if req.get("plans") == "kept":  # an import: the server wrote the plan already, checked (plainReel in trust.mjs)
+                r = here[old]
             r = json.loads(re.sub(r'"app:([a-z0-9-]+)/', lambda m: f'"app:{renamed.get(m[1], m[1])}/', json.dumps(r)))
             if same := next((s for s, x in here.items() if _same_plan(r, x)), None):
                 slug = same

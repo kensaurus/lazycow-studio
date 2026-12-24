@@ -2,6 +2,38 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.51.5 (2026-12-24)
+
+A security review of the whole studio, the API and the MCP server. **Please update**, above all if you open project files
+from other people, let guests send footage, or run the studio on a server.
+
+### Security
+- A project file from someone else could run a script in the studio's page. Everything it holds is now checked on the way in
+  and shown as text, and the page runs only its own scripts (a content security policy with a new nonce for each visit).
+- Its words arrive as suggestions, never as approved lines, and it cannot name a file outside its own project.
+- A file that only calls itself a video is refused, both when it is sent and when the library is read. A playlist named
+  `IMG_2041.mp4` could make the video reader open other files, or sign in to another computer.
+- Paths on another computer (`\\host\share`) are refused before anything opens them, however their slashes lean. For a
+  network folder, use a drive letter or a mount point.
+- Filming a website: a redirect, or a name that changes its address, could lead the browser to this computer's network.
+  Everything it opens now goes through a small proxy that checks each address and connects only to the one it checked.
+- On a server: wrong guesses can no longer shut out someone with the right token, tabs sent by another site count by themselves, `STUDIO_ALLOWED_HOSTS=*` checks where a request comes from, and an odd address no longer stops the studio.
+- Reading comments through the MCP server could also send the answers you had set to go out by themselves. It now only reads.
+- Changing the address of your own AI server, Shlink or website analytics forgets the old key: another server never gets it.
+- Files with keys in them can be read only by your user on macOS and Linux (`.env`, `visits.json`, `shortlinks.json`). Files that are already there are changed at the next start.
+- A link on another website to a file or an API address of the studio is refused.
+- The two small models the studio downloads are checked against a fixed SHA-256. The release workflow uses fixed versions
+  of every action and of the registry's publisher.
+
+### Changed
+- MCP: tools that can spend money (`ai_review`, `mentions` and the `research_*` tools) no longer say they are read-only, so
+  your app can ask you first. A cancelled call ends at once for your app; what the studio had started still finishes. Arguments are checked all the way down, and an
+  argument sent as `null` counts as not given. At most 240 calls a minute.
+
+### Fixed
+- An app whose video speaks with a downloaded voice was left out, without a word, when its project was sent, merged or moved.
+- One unreadable reel, record or app in a project no longer stops the whole Reels or App videos page.
+
 ## 0.51.4 (2026-12-23)
 
 ### Changed

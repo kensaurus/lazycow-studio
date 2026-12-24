@@ -78,3 +78,11 @@ def test_settings_keep_the_key_out_of_view_and_refuse_on_without_a_server(tmp_pa
     v = shortlinks.save_settings({"url": "https://s.example/", "key": "secret", "on": True})
     assert v == {"on": True, "url": "https://s.example", "keySet": True, "ready": True}
     assert "secret" not in json.dumps(shortlinks.view())
+
+
+def test_another_server_never_gets_the_key_of_the_old_one(tmp_path, monkeypatch):
+    monkeypatch.setattr(shortlinks, "SETTINGS", tmp_path / "shortlinks.json")
+    shortlinks.save_settings({"url": "https://s.example", "key": "secret", "on": True})
+    assert shortlinks.save_settings({"url": "https://s.example/shlink"})["keySet"], "the same server keeps it"
+    assert not shortlinks.save_settings({"url": "https://other.example"})["keySet"]
+    assert "secret" not in (tmp_path / "shortlinks.json").read_text(encoding="utf-8")

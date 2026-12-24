@@ -606,7 +606,8 @@ REPLY = {"youtube": youtube_reply, "bluesky": bluesky_reply, "facebook": faceboo
 # ---------- actions ----------
 
 def check(req: dict | None = None) -> dict:
-    """Read every network's new comments, then (when the owner turned it on) answer the plain questions."""
+    """Read every network's new comments, then (when the owner turned it on) answer the plain questions.
+    {auto: false} only reads: what an agent asks for (server/mcp.mjs list_comments) never sends a reply."""
     req = req or {}
     data = _load()
     new_total = 0
@@ -624,7 +625,7 @@ def check(req: dict | None = None) -> dict:
         data["networks"][net] = {**state, "checked": _iso(_now()), "count": kept, "older": len(found) - kept}
     data["checked"] = _iso(_now())
     _save(data)
-    sent = auto_answer() if data["settings"].get("auto") else []
+    sent = auto_answer() if data["settings"].get("auto") and req.get("auto") is not False else []
     out = view()
     out["new"] = new_total
     out["autoSent"] = sent

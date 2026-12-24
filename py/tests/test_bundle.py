@@ -200,3 +200,59 @@ def test_an_app_takes_its_brand_font_along_and_does_not_leave_a_file_behind(at, 
     with pytest.raises(bundle.KitError, match="notes.pages"):
         bundle.pack(ask)
     bundle.pack({**ask, "leaves": False})  # a copy leaves the original where it is
+
+
+@pytest.mark.parametrize("bad", ["//host.example/s/a.png", "\\\\host.example\\s\\a.png", "C:\\Windows\\win.ini", "/etc/passwd", "../../secret.png"])
+def test_a_plan_or_a_story_somebody_sent_names_no_place_outside_it(bad):
+    assert bundle._tame(bad) == bad.replace("\\", "/").rsplit("/", 1)[-1]
+    for words in ("Up // down", "9/10 and/or", "https://cafe-kumo.example/a", "and then .. again", "s-a.png", "/ month"):
+        assert bundle._tame(words) == words
+
+
+def test_an_app_keeps_its_downloaded_voice_and_one_with_no_picture_file_is_left_out(at):
+    """Until 0.51.4 an app with a voice such as "phonon:everly" was left out of an import, a merge and a move."""
+    pic = {"file": "s-a.png", "thumb": "s-a-t.jpg"}
+    kit = {"app": {"name": "Demo"}, "screens": [{"id": "a", "after": pic}], "recordings": [], "film": {"sound": {"voice": {"id": "phonon:everly"}}}}
+    assert bundle._kit_ok(kit)
+    for screens in ([{"id": "a", "after": {"thumb": "s-a-t.jpg"}}], [{"id": "a", "after": "s-a.png"}], ["a"], [{"after": pic}], [{"id": "a:b", "after": pic}]):
+        assert not bundle._kit_ok({**kit, "screens": screens}), screens
+    data = at("one")
+    fill(data)  # its picture has no small copy
+    assert [(k["app"], k["thumb"]) for k in product.list_kits()] == [("Demo", "s-home.png")]
+
+
+@pytest.mark.parametrize("path", ["{data}///host/share/x.mp4", "{data}/C:/Windows/x.mp4", "{data}//etc/x.mp4", "{data}/a/../../x.mp4", "\\??\\UNC\\host\\s\\x.mp4", "/??/UNC/host/x.mp4",
+                                  "/./??/UNC/host/my share/x.mp4", "../../../My Files/x.mp4", "a/../../My Files/x.mp4",
+                                  "/Documents and Settings/Public/x.mp4", "my dir/../../../../x.mp4", "my dir/.. /x.mp4", " /My Files/x.mp4", "/x.mp4", "\\My Files\\x.mp4"])
+def test_a_record_somebody_sent_names_no_file_outside_the_project(at, path):
+    at("two")
+    assert bundle._local(bundle._tame(path)) == "x.mp4"
+    assert bundle._local(bundle._tame(path, True)) == "x.mp4"  # the same in an app's own file, which also holds words
+
+
+@pytest.mark.parametrize("folder, name", [("/Program Files/Foo", "Foo"), ("my dir/../..", ""), ("..", ""), ("/My Files/", "")])
+def test_a_folder_in_a_record_keeps_its_last_name_only(at, folder, name):
+    at("two")
+    assert bundle._local(bundle._tame(folder)) == name
+
+
+def test_a_place_in_the_project_stays_one_and_what_people_wrote_stays_as_it_is(at):
+    data = at("two")
+    assert bundle._local(bundle._tame("{data}/renders/a/b.mp4")) == str(data / "renders" / "a" / "b.mp4")
+    for text in ("/r/cats is our home", "Plan ../ or skip it", "\\(^o^)/ yay"):
+        assert bundle._tame(text, True) == text
+    for path in ("C:\\Users\\Jo Doe\\x.mp4", "/Users/Public/My Pictures/x.mp4", "../../My Files/x.mp4", "/./??/UNC/h/my share/x.mp4"):
+        assert bundle._tame(path, True) == "x.mp4"
+
+
+@pytest.mark.parametrize("record", [[1], {"shots": [1]}, {"stats": []}, {"outputs": "x"}])
+def test_an_odd_record_of_an_explainer_is_left_out_and_its_video_stays(at, tmp_path, record):
+    out = tmp_path / "p.zip"
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("project.json", json.dumps({"format": "lazycow-project", "version": 1, "reels": [{"slug": "how", "kind": "explainer", "title_ja": "How"}]}))
+        z.writestr("explainers/how/manifest.json", json.dumps(record))
+        z.writestr("explainers/how/how_9x16.mp4", MP4)
+    data = at("two")
+    assert bundle.unpack({"file": str(out), "plans": True})["explainers"] == 1
+    here = data / "renders" / "story-how"
+    assert json.loads((here / "manifest.json").read_text(encoding="utf-8")) == {} and (here / "how_9x16.mp4").is_file()

@@ -69,7 +69,7 @@ def hdr_prefix(src: Path) -> str:
     return formats.prefix(src)
 
 
-from studio.media import RAW as RAW_EXT, STILL as PHOTO_EXT  # noqa: E402
+from studio.media import RAW as RAW_EXT, STILL as PHOTO_EXT, only_footage  # noqa: E402
 
 
 def open_photo(src: Path):
@@ -178,7 +178,7 @@ def is_360(src: Path) -> bool:
     from studio.config import ffprobe_bin
 
     probe = subprocess.run(
-        [str(ffprobe_bin()), "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(src)],
+        [str(ffprobe_bin()), "-v", "error", *only_footage(src), "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(src)],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
     )
     try:
@@ -1114,5 +1114,5 @@ def before_after(src: Path, t: float, out: Path, size: tuple[int, int] = (1080, 
         "[l][r]hstack,drawbox=x=iw/2-1:y=0:w=3:h=ih:color=white@0.9:t=fill"
     )
     out.parent.mkdir(parents=True, exist_ok=True)
-    _run([str(ffmpeg_bin()), "-y", "-ss", f"{t:.3f}", "-i", str(src), "-frames:v", "1", "-filter_complex", graph, "-update", "1", str(out)], 180)
+    _run([str(ffmpeg_bin()), "-y", "-ss", f"{t:.3f}", *only_footage(src), "-i", str(src), "-frames:v", "1", "-filter_complex", graph, "-update", "1", str(out)], 180)
     return out

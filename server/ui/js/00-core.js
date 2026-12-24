@@ -356,7 +356,7 @@ async function boot() {
   let cfg;
   try { cfg = await api("/api/config"); }
   catch (err) {
-    $("#home").innerHTML = `<div class="empty" style="margin:40px auto;max-width:560px"><b>${ico("alert")} ${tr("sys.bootfail")}</b><span>${esc(err.message)}</span><span class="meta">${tr("sys.bootfix")}</span><button class="primary" onclick="location.reload()" data-kind="bring">${ico("refresh", "sm")}${tr("sys.reload")}</button></div>`;
+    $("#home").innerHTML = `<div class="empty" style="margin:40px auto;max-width:560px"><b>${ico("alert")} ${tr("sys.bootfail")}</b><span>${esc(err.message)}</span><span class="meta">${tr("sys.bootfix")}</span><button class="primary" data-reload="1" data-kind="bring">${ico("refresh", "sm")}${tr("sys.reload")}</button></div>`;
     setTimeout(() => location.reload(), 8000);
     return;
   }
@@ -1024,7 +1024,7 @@ function renderAudioTab() {
       <button class="toggle ${edit.sfx ? "on" : ""}" data-sfx-toggle="1" title="${esc(tr("et.fx.d"))}">${ico("volume", "sm")}${tr(edit.sfx ? "et.fxon" : "et.fxoff")}</button>
     </div>
     ${edit.music && typeof edit.music === "object" ? `<div class="row"><span class="meta" style="width:70px">${tr("et.volume")}</span><input type="range" id="musVol" min="0.3" max="1.6" step="0.1" value="${vol}" style="flex:1"><span class="meta" id="musVolV">${Math.round(vol * 100)}%</span></div>
-      <div class="row"><span class="meta" style="width:70px">${tr("et.startat")}</span><input type="number" id="musStart" min="0" step="0.5" value="${edit.music.start ?? ""}" placeholder="${esc(tr("et.auto"))}" style="width:90px"><span class="meta">${tr("et.sinto")}</span></div>` : ""}
+      <div class="row"><span class="meta" style="width:70px">${tr("et.startat")}</span><input type="number" id="musStart" min="0" step="0.5" value="${esc(edit.music.start ?? "")}" placeholder="${esc(tr("et.auto"))}" style="width:90px"><span class="meta">${tr("et.sinto")}</span></div>` : ""}
     <div class="row"><button class="primary" id="applySound" ${soundDirty() ? "" : "disabled"} title="${esc(tr("et.apply.d"))}" data-kind="make">${ico("refresh", "sm")}${tr("et.apply")}</button>
       <span class="meta">${tr(soundDirty() ? "et.sndnew" : "et.sndsame")}</span></div>
     <h3>${ico("music")}${tr("et.music")} (${music.length})</h3>${music.map(row).join("") || `<p class="note">${tr("et.notracks")}</p>`}

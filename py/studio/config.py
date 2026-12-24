@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -289,6 +290,34 @@ def _tool_fix(tools: str) -> str:
     if sys.platform == "darwin":
         return f"Install a current one (brew install ffmpeg), or run the setup again: it downloads ffmpeg into {tools}."
     return f"Install ffmpeg {MIN_FFMPEG[0]}.{MIN_FFMPEG[1]} or newer from your distribution, or put a static build in {tools}."
+
+
+def on_network(path: object) -> bool:
+    """A folder or file on another computer (\\\\host\\share, //host/share, \\??\\UNC\\host, also after /./). Only looking at one makes Windows sign in
+    there with the owner's account, so a path somebody sent is refused before it is opened (server/trust.mjs onNetwork)."""
+    return bool(re.match(r"\s*[\\/](?:\.*[\\/]|\?\?[\\/])", str(path or "")))
+
+
+def write_private(path: Path, text: str) -> None:
+    """A file with a key in it: on macOS and Linux only the owner may read it, also when it was there before."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        path.write_text(text, encoding="utf-8")
+        return
+    path = Path(os.path.realpath(path))
+    part = path.with_name(path.name + ".part")
+    try:
+        part.unlink(missing_ok=True)
+        with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(part, path)  # complete, or not at all: the old settings stay until the new ones are written
+    except OSError:  # a file mounted by itself (Docker), or in a folder that takes no new file: only written
+        path.write_text(text, encoding="utf-8")
+        for tidy in (lambda: part.unlink(missing_ok=True), lambda: path.chmod(0o600)):
+            try:
+                tidy()
+            except OSError:
+                pass  # a disk without permissions (FAT, some network mounts)
 
 
 def ffmpeg_bin() -> Path:

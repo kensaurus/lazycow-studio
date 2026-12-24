@@ -96,6 +96,7 @@ _CACHE: dict[tuple, Source] = {}
 def probe(src: Path) -> Source:
     """The picture stream of a file, read once per (path, size, time)."""
     from studio.config import ffprobe_bin
+    from studio.media import only_footage
 
     try:
         st = src.stat()
@@ -106,7 +107,7 @@ def probe(src: Path) -> Source:
         return _CACHE[key]
     try:
         run = subprocess.run(
-            [str(ffprobe_bin()), "-v", "error", "-show_streams", "-show_format", "-of", "json", str(src)],
+            [str(ffprobe_bin()), "-v", "error", *only_footage(src), "-show_streams", "-show_format", "-of", "json", str(src)],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
         )
         found = parse(json.loads(run.stdout or "{}")) if run.stdout.strip() else Source(
@@ -154,12 +155,14 @@ def seek_input(src: Path | str, start: float, length: float | None = None) -> li
     """ffmpeg arguments that open src at start (seconds), for length seconds when given: ["-ss", t, ("-t", n,) "-i", src]
     for an indexed file, the same as always; for a SEEKLESS one a short seek, the input, then the exact rest. Lay it
     as the last input of a command (what follows -i is read as output options)."""
+    from studio.media import only_footage
+
     start = max(0.0, float(start))
     span = ["-t", f"{length:.3f}"] if length is not None else []
     if Path(src).suffix.lower() not in SEEKLESS:
-        return ["-ss", f"{start:.3f}", *span, "-i", str(src)]
+        return [*only_footage(src), "-ss", f"{start:.3f}", *span, "-i", str(src)]
     coarse = max(0.0, start - PRE_ROLL)
-    return [*(["-ss", f"{coarse:.3f}"] if coarse else []), "-i", str(src), "-ss", f"{start - coarse:.3f}", *span]
+    return [*only_footage(src), *(["-ss", f"{coarse:.3f}"] if coarse else []), "-i", str(src), "-ss", f"{start - coarse:.3f}", *span]
 
 
 MIN_SECONDS = 0.5

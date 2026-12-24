@@ -448,8 +448,8 @@ function renderLeft() {
         <img src="${s.thumb ? file(s.thumb) : ""}" alt="">
         <div><div class="name">${i + 1}. ${esc(s.file)}</div>
           <div class="meta">${ico(s.kind === "video" ? "film" : "image", "sm")} ${esc(s.src.split("/").slice(0, -1).join(" / "))}</div>
-          ${m ? `<div class="meta">${ico(DEVICE_ICON[m.device] || "camera", "sm")} ${m.source.width}×${m.source.height} · ${m.source.fps ?? "?"} fps${m.source.hdr ? " · HDR" : ""} · ${esc((m.captured || "").slice(0, 10))}</div>` : ""}
-          <div class="meta">${ico("clock", "sm")} ${tr("et.onscreen", { s: s.sec })} · ${s.start != null ? tr("et.from", { s: s.start }) : s.picked != null ? tr("et.fromauto", { s: s.picked }) : tr("et.best")}</div>
+          ${m ? `<div class="meta">${ico(DEVICE_ICON[m.device] || "camera", "sm")} ${esc(m.source.width)}×${esc(m.source.height)} · ${esc(m.source.fps ?? "?")} fps${m.source.hdr ? " · HDR" : ""} · ${esc((m.captured || "").slice(0, 10))}</div>` : ""}
+          <div class="meta">${ico("clock", "sm")} ${tr("et.onscreen", { s: esc(s.sec) })} · ${s.start != null ? tr("et.from", { s: esc(s.start) }) : s.picked != null ? tr("et.fromauto", { s: esc(s.picked) }) : tr("et.best")}</div>
         </div></div>`;
     }).join("");
 }
@@ -699,7 +699,7 @@ function ytBox() {
   const done = postsLog.find((p) => p.slug === reel.slug && p.network === "youtube" && p.status !== "planned");
   const busy = overview.reels.find((r) => r.slug === reel.slug)?.job;
   if (busy?.kind === "youtube" && busy.status === "running") return `<div class="yt-box"><span class="chip warn">${ico("send", "sm")} ${esc(busy.label)} · ${busy.pct}%</span></div>`;
-  if (done) return `<div class="yt-box meta">${ico("check", "sm")} ${tr("x.already", { c: yt.channel?.title || "YouTube" })}</div>`;
+  if (done) return `<div class="yt-box meta">${ico("check", "sm")} ${tr("x.already", { c: esc(yt.channel?.title || "YouTube") })}</div>`;
   return `<div class="yt-box"><div class="meta" style="margin-bottom:6px">${ico("play", "sm")} ${esc(yt.channel?.title || "")} · ${tr("x.ytmeta")}</div>
     <div class="row"><input type="datetime-local" id="ytAt" value="${nextSlot()}">${tzHint()}<button class="primary" id="ytSchedule" data-kind="send">${ico("cal", "sm")}${tr("x.schedule")}</button></div>
     <div class="row"><select id="ytPrivacy"><option value="private">${tr("yt.private")}</option><option value="unlisted">${tr("et.unlisted")}</option><option value="public">${tr("yt.public")}</option></select><button id="ytNow" data-kind="send">${ico("send", "sm")}${tr("x.uploadnow")}</button></div>
@@ -860,7 +860,7 @@ async function renderInspector() {
       [`${ico("music", "sm")} ${tr("ux2.pr.sound")}`, reel.audio.music
         ? `${esc(reel.audio.music.title)} <span class="meta">(${esc(reel.audio.music.creator)}, ${esc(reel.audio.music.license)})</span> ${tr("ux2.pr.clipsnd")}${reel.audio.sfx?.length ? ` ${tr("ux2.pr.fx", { n: reel.audio.sfx.length })}` : ""} · ${loudWord(st.lufs)}`
         : `${tr("ux2.pr.cliponly")}${reel.audio.sfx?.length ? ` ${tr("ux2.pr.fx", { n: reel.audio.sfx.length })}` : ""} · ${loudWord(st.lufs)} <a href="#" data-goto-audio="1">${tr("ux2.pr.addmusic")}</a>`],
-      [`${ico("film", "sm")} ${tr("ux2.pr.video")}`, `<span title="${esc(`${v.codec} · ${v.audio} ${v.rate} Hz`)}">${tr("ux2.pr.videov", { w: v.width, h: v.height, f: v.fps })}</span>`],
+      [`${ico("film", "sm")} ${tr("ux2.pr.video")}`, `<span title="${esc(`${v.codec} · ${v.audio} ${v.rate} Hz`)}">${tr("ux2.pr.videov", { w: esc(v.width), h: esc(v.height), f: esc(v.fps) })}</span>`],
       [`${ico("image", "sm")} ${tr("ux2.pr.cover")}`, tr("ux2.pr.coverv", { s: (edit.coverAt ?? 2.4).toFixed(2) })],
       [`${ico("check", "sm")} ${tr("ux2.pr.quality")}`, qaLine(reel.qa)],
       [`${ico("check", "sm")} ${tr("ux2.pr.rules")}`, cIssuesRow()],  // batch C: one list with the rules chip and the Issues lane
@@ -868,7 +868,7 @@ async function renderInspector() {
     <div class="row"><button class="toggle ${edit.keep?.colorMatch !== false ? "on" : ""}" id="colorMatch" title="${esc(tr("ux2.pr.colortip"))}">${ico("image", "sm")}${tr("ux2.pr.color")}</button>
       <span class="meta">${tr("ux2.pr.steady")}</span>${["auto", "on", "off"].map((m) => `<button class="toggle ${(edit.keep?.stabilize || "auto") === m ? "on" : ""}" data-stab="${m}" title="${esc(tr("ux2.pr.st." + m + "tip"))}">${tr("ux2.pr.st." + m)}</button>`).join("")}</div>
     ${reel.audio?.voice ? `<div class="row"><button class="toggle ${edit.keep?.spokenWords !== false ? "on" : ""}" id="spokenWords" title="${esc(tr("ux2.pr.voicetip"))}">${ico("type", "sm")}${tr("ux2.pr.voice")}</button></div>` : ""}
-    <div class="row"><button class="toggle ${edit.blurFaces ? "on" : ""}" id="blurFaces" title="${esc(tr("ux2.pr.blurtip"))}">${ico("user", "sm")}${tr("ux2.pr.blur")}</button>${edit.bpm ? `<span class="chip">${ico("music", "sm")} ${tr("ux2.pr.bpm", { n: edit.bpm })}</span>` : ""}</div>
+    <div class="row"><button class="toggle ${edit.blurFaces ? "on" : ""}" id="blurFaces" title="${esc(tr("ux2.pr.blurtip"))}">${ico("user", "sm")}${tr("ux2.pr.blur")}</button>${edit.bpm ? `<span class="chip">${ico("music", "sm")} ${tr("ux2.pr.bpm", { n: esc(edit.bpm) })}</span>` : ""}</div>
     ${wordsBlock()}
     <h3>${ico("type")}${tr("ux2.pr.layout")}</h3>
     <div class="row">${Object.entries(STYLE_LABEL).map(([k, [icon, label, tip]]) => `<button class="toggle ${edit.style === k ? "on" : ""}" data-style="${k}" title="${esc(tr(tip))}">${ico(icon, "sm")}${esc(tr(label))}</button>`).join("")}</div>
@@ -928,7 +928,7 @@ function renderTimeline() {
     ticks.push(`<div class="tick ${major ? "major" : ""}" style="left:${x * pps}px">${major ? `<span>${x.toFixed(0)}s</span>` : ""}</div>`);
   }
   const st = starts();
-  const text = edit.beats.map((b, i) => `<div class="blk text ${b.kind} ${sel?.type === "beat" && sel.i === i ? "sel" : ""}" data-beat="${i}"
+  const text = edit.beats.map((b, i) => `<div class="blk text ${esc(b.kind)} ${sel?.type === "beat" && sel.i === i ? "sel" : ""}" data-beat="${i}"
       style="left:${b.startSec * pps}px;width:${(b.endSec - b.startSec) * pps}px" title="${esc(b.ja)}">
       <span class="handle l" data-edge="l"></span>${ico(b.kind === "hook" ? "play" : b.kind === "end" ? "film" : "type", "sm")}${esc(b.ja.replace("\n", " "))}<span class="handle r" data-edge="r"></span></div>`).join("");
   const checks = Object.fromEntries(lookChecks(overview.reels.find((r) => r.slug === edit.slug)).map((c) => [c.file.toLowerCase(), c.flags]));
@@ -1219,7 +1219,7 @@ $("#render").onclick = async () => {
 $("#newReel").onclick = async () => {
   let themes;
   try { themes = await api("/api/themes"); } catch (err) { return toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
-  $("#themeList").innerHTML = Object.entries(themes).map(([k, v]) => `<button data-theme="${k}">${ico(THEME_ICON[k] || "film")}<b>${esc(k)}</b><span class="meta">${esc(v.title)}</span></button>`).join("");
+  $("#themeList").innerHTML = Object.entries(themes).map(([k, v]) => `<button data-theme="${esc(k)}">${ico(THEME_ICON[k] || "film")}<b>${esc(k)}</b><span class="meta">${esc(v.title)}</span></button>`).join("");
   $("#newModal").classList.add("on");
 };
 $("#newCancel").onclick = () => $("#newModal").classList.remove("on");

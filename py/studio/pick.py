@@ -19,13 +19,14 @@ import numpy as np
 
 from studio.config import DATA, ffmpeg_bin, ffprobe_bin
 from studio.formats import seek_input
+from studio.media import only_footage
 
 W = 160
 
 
 def _duration(src: Path) -> float:
     out = subprocess.run(
-        [str(ffprobe_bin()), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)],
+        [str(ffprobe_bin()), "-v", "error", *only_footage(src), "-show_entries", "format=duration", "-of", "csv=p=0", str(src)],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
     ).stdout.strip()
     return float(out or 0)
@@ -34,9 +35,9 @@ def _duration(src: Path) -> float:
 def _frames(src: Path, fps: float, keyframes: bool) -> tuple[np.ndarray, list[float]]:
     pre = ["-skip_frame", "nokey"] if keyframes else []
     vf = f"scale={W}:-2,format=gray" if keyframes else f"fps={fps},scale={W}:-2,format=gray"
-    cmd = [str(ffmpeg_bin()), *pre, "-i", str(src), "-vf", vf, "-fps_mode", "vfr", "-an", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
+    cmd = [str(ffmpeg_bin()), *pre, *only_footage(src), "-i", str(src), "-vf", vf, "-fps_mode", "vfr", "-an", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
     probe = subprocess.run(
-        [str(ffmpeg_bin()), *pre, "-i", str(src), "-vf", vf, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+        [str(ffmpeg_bin()), *pre, *only_footage(src), "-i", str(src), "-vf", vf, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
         capture_output=True, timeout=120,
     )
     first = cv2.imdecode(np.frombuffer(probe.stdout, np.uint8), cv2.IMREAD_GRAYSCALE)
@@ -67,7 +68,7 @@ def _colour_frames(src: Path, dur: float, n: int = FIT_FRAMES) -> tuple[list, li
 
     rate = max(n / max(dur, 0.1), 0.05)
     side = 224
-    cmd = [str(ffmpeg_bin()), "-v", "error", "-i", str(src), "-vf", f"fps={rate:.4f},scale={side}:{side}:force_original_aspect_ratio=increase,crop={side}:{side}",
+    cmd = [str(ffmpeg_bin()), "-v", "error", *only_footage(src), "-i", str(src), "-vf", f"fps={rate:.4f},scale={side}:{side}:force_original_aspect_ratio=increase,crop={side}:{side}",
            "-frames:v", str(n), "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     raw = subprocess.run(cmd, capture_output=True, timeout=600).stdout
     size = side * side * 3

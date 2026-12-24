@@ -28,6 +28,15 @@ function ytThumbMiss(img) {
 function ytThumbCheck(img) {
   if (img.naturalWidth === 120 && img.src.includes("i.ytimg.com")) ytThumbMiss(img);
 }
+/* The page runs no script written inside its HTML (the server's Content-Security-Policy, 24 Dec 2026), so what a picture
+   does when it is missing is said here, by its data- mark. load and error do not bubble: heard on the way down. */
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.dataset.ytthumb) ytThumbMiss(img); else if (img.dataset.hidemissing) img.style.visibility = "hidden";
+}, true);
+document.addEventListener("load", (e) => { if (e.target instanceof HTMLImageElement && e.target.dataset.ytthumb) ytThumbCheck(e.target); }, true);
+document.addEventListener("click", (e) => { if (e.target.closest?.("[data-reload]")) location.reload(); });
 
 /* 30 Nov 2026: About was reachable only through the palette's search: the header's version chip is hidden below
    1760 px and the status bar's "About & credits" below 760 px. Help (the ? in the header, at every width now) carries
