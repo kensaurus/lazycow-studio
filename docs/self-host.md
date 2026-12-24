@@ -177,7 +177,7 @@ Free music for the first reels (CC0, from Openverse, a few minutes):
 docker compose pull && docker compose up -d
 ```
 
-To stay on one version, write `LAZYCOW_VERSION=0.51.5` (any released version) in the `.env` beside `compose.yaml`, and read
+To stay on one version, write `LAZYCOW_VERSION=0.52.0` (any released version) in the `.env` beside `compose.yaml`, and read
 [CHANGELOG.md](../CHANGELOG.md) before moving the pin. Back up `/data` first (below): a newer studio adds columns to the
 catalog in `/data` when it opens it, so going back to an older image means restoring the backup made before the update. To build from
 a clone: `git pull && docker compose build && docker compose up -d`.

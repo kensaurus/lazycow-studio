@@ -439,7 +439,7 @@ const NUMBERS = new Set(["bpm", "start", "picked", "sec", "startSec", "endSec", 
  * path on the computer that made it, so it never travels, and another path under those names would be opened here.
  */
 export function plainReel(reel) {
-  const PLAIN = new Set(["kind", "theme", "season", "style", "made_by", "look", "typeKit", "palette", "motion", "grade", "variant", "textMode", "mood", "arc", "sound", "skin", "recipe", "network", "id"]);
+  const PLAIN = new Set(["kind", "theme", "season", "style", "made_by", "look", "typeKit", "palette", "motion", "ending", "grade", "variant", "textMode", "mood", "arc", "sound", "skin", "recipe", "network", "id"]);
   const MADE_HERE = new Set(["ai_clip", "ai_foley", "ai_behind"]);
   const walk = (v, key, texts = false) => {
     if (Array.isArray(v)) return v.map((x) => walk(x, key, texts));

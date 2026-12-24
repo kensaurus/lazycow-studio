@@ -358,6 +358,7 @@ paths:
       tags: [Reels and render queue]
       operationId: getOverview
       summary: Every reel with its review status and render job, plus library totals and what to film next.
+      parameters: [{ $ref: "#/components/parameters/Last" }]
       responses:
         "200":
           description: Overview (py/studio/service.py `_overview`). Reels being built that have no project yet are added as draft cards.
@@ -817,6 +818,90 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { description: The reel is being made right now. }
         "507": { $ref: "#/components/responses/DiskFull" }
+  /api/happenings:
+    get:
+      tags: [Editing]
+      operationId: findHappenings
+      summary: What was filmed, day by day, the days with the most pictures nobody was shown first.
+      description: A file without a date is listed under its folder. Read-only.
+      parameters:
+        - { name: where, in: query, description: "One day (YYYY-MM-DD) or folder: all its files, in the order they were filmed.", schema: { type: string, maxLength: 200 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 400, default: 30 } }
+        - { name: each, in: query, description: Files listed per day., schema: { type: integer, minimum: 1, maximum: 400, default: 40 } }
+        - { name: people, in: query, description: "1: files with people in them too.", schema: { type: string, enum: ["1"] } }
+      responses:
+        "200":
+          description: The days.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  days: { type: integer }
+                  happenings:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        where: { type: string }
+                        files: { type: integer }
+                        new: { type: integer, description: Files nobody was shown. }
+                        videos: { type: integer }
+                        shows: { type: array, items: { type: string } }
+                        items: { type: array, items: { type: object, additionalProperties: true } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "500": { $ref: "#/components/responses/ServerError" }
+    post:
+      tags: [Editing]
+      operationId: makeHappening
+      summary: Make a draft about one thing that happened, from the files you choose, in their order, with your words.
+      description: >-
+        The title is on the first picture and the project's name on the last. A line starts on the picture it belongs to,
+        needs pictures for 1.4 s or more, and never goes on the first or last one. Photos always move and stay at most
+        1.5 s. The slug starts with `ev-` (put in front when missing): the planner then takes each event as a topic of its
+        own. The draft waits for a person's review.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, clips]
+              properties:
+                slug: { $ref: "#/components/schemas/Slug" }
+                title: { $ref: "#/components/schemas/TwoLanguages" }
+                clips:
+                  type: array
+                  minItems: 4
+                  maxItems: 24
+                  items:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: { type: integer }
+                      sec: { type: number, minimum: 0.5, maximum: 4 }
+                      start: { type: number, minimum: 0, description: "Videos: from this second. Left out: the best seconds nobody was shown." }
+                      quiet: { type: boolean, description: "Videos: leave its own sound out." }
+                      move: { type: string, description: "Photos: in, out, left, right, up or down." }
+                      focus: { type: array, minItems: 2, maxItems: 2, items: { type: number, minimum: 0, maximum: 1 }, description: "Photos: where the camera ends, as [across, down] from 0 to 1 (a 360 photo or video: across only). Left out: what stands out." }
+                      line: { $ref: "#/components/schemas/TwoLanguages" }
+                caption: { type: object, properties: { ja: { type: string }, en: { type: string } } }
+                tags: { type: array, maxItems: 8, items: { type: string } }
+                look: { type: string }
+                style: { type: string, enum: [column, centre, lower, split] }
+                sound: { type: string, enum: [music, ambient, under], default: music }
+                mood: { type: string, enum: [calm, steady, lively] }
+                people: { type: boolean, default: false }
+                render: { type: boolean, default: true, description: "false: save the plan only." }
+      responses:
+        "200":
+          description: "`{ project, job }`; job is null with render false."
+          content:
+            application/json: { schema: { type: object, additionalProperties: true } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "507": { $ref: "#/components/responses/DiskFull" }
   /api/render:
     post:
       tags: [Reels and render queue]
@@ -1208,7 +1293,7 @@ paths:
     get:
       tags: [Editing]
       operationId: getTypeKits
-      summary: shared/type-kits.json, the reel styles a reel's typeKit, palette, motion and grade fields name.
+      summary: shared/type-kits.json, the reel styles a reel's typeKit, palette, motion, ending and grade fields name.
       description: >-
         kits (Japanese and English type pairings), palettes (text, accent, rule, bar and English line colours), motions
         (how the words arrive) and grades (a colour grade laid before the house look). The first of each list is the
@@ -1398,6 +1483,40 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/ServerError" }
 
+  /api/words/replay:
+    get:
+      tags: [Editing]
+      operationId: replayJudgedLines
+      summary: After a change to the words-and-picture rule - which judged lines it answers differently now.
+      description: >-
+        Asks the rule (py/studio/wording.py picture_fits) again about every line that the AI review of the finished reel,
+        or a person, has judged. No video is made and no AI is asked. Read-only: `python -m studio replay` saves the
+        cases, `python -m studio replay accept` makes today's answers the ones to compare with, and
+        `python -m studio replay judge` records a person's verdict.
+      responses:
+        "200":
+          description: What turned, and what the rule and the verdicts never agreed on.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at: { type: string }
+                  code: { type: string, description: The studio's version (and commit) that answered. }
+                  accepted: { type: [object, "null"], additionalProperties: true, description: "When and by which version the answers compared with were given; null before the first run." }
+                  cases: { type: integer }
+                  bad: { type: integer }
+                  good: { type: integer }
+                  judged: { type: integer, description: Verdicts given by hand. }
+                  added: { type: integer, description: Lines reviewed since the last saved run. }
+                  leftOut: { type: integer, description: Reviewed lines with a clip under them that the library does not know (its file is gone or the footage folder is away). }
+                  damaged: { type: array, items: { type: string }, description: Reels whose file does not read; the rest is replayed. }
+                  back: { type: array, items: { type: object, additionalProperties: true }, description: Words over the wrong picture that the rule refused before and lets pass now. }
+                  refused: { type: array, items: { type: object, additionalProperties: true }, description: Good words the rule let pass before and refuses now. }
+                  better: { type: array, items: { type: object, additionalProperties: true } }
+                  open: { type: object, additionalProperties: true, description: "bad and good: lines where the rule and the verdict disagree, as before." }
+                  unplaced: { type: array, items: { type: string }, description: Reels sent back for a wrong clip or wrong words with no line named. }
+        "500": { $ref: "#/components/responses/ServerError" }
   /api/words/check:
     post:
       tags: [Editing]
@@ -1884,6 +2003,65 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       responses:
         "200": { $ref: "#/components/responses/JobView" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/sources/keep:
+    get:
+      tags: [Footage]
+      operationId: listKeptCameras
+      summary: The cameras whose films are copied into the library before the camera deletes them.
+      responses:
+        "200":
+          description: The places, how many films each has given, and what the last look said.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  at: { type: [string, "null"], description: The last look. }
+                  places: { type: array, items: { $ref: "#/components/schemas/KeptCamera" } }
+        "500": { $ref: "#/components/responses/ServerError" }
+    post:
+      tags: [Footage]
+      operationId: addKeptCamera
+      summary: Copy the new films of a folder at every look for new footage, starting now (job key `footage`).
+      description: >-
+        The folder is on this computer, or on another one of yours as `user@computer:folder` (over SSH, with the key this
+        computer already uses; a computer it does not know yet is refused). Films are only read there. Nothing copied is
+        deleted when the camera deletes its own, or replaced when it uses a name again.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from]
+              properties:
+                from: { type: string, maxLength: 600 }
+                label: { type: string, maxLength: 60 }
+                match: { type: string, maxLength: 80, description: "Only names that fit, such as `*-vertical.mp4`." }
+                skipStart: { type: number, minimum: 0, maximum: 60, description: "Seconds left out at the start of each video (a title card)." }
+                skipEnd: { type: number, minimum: 0, maximum: 60 }
+                local: { type: boolean, description: Refuse a folder on another computer (an agent asks). }
+      responses:
+        "200": { description: The place., content: { application/json: { schema: { $ref: "#/components/schemas/KeptCamera" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/sources/keep/remove:
+    post:
+      tags: [Footage]
+      operationId: removeKeptCamera
+      summary: Stop copying from a camera. What was copied stays.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [id], properties: { id: { type: string } } }
+      responses:
+        "200": { description: "`{ removed }`", content: { application/json: { schema: { type: object, properties: { removed: { type: integer } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
   # ---------------------------------------------------------------- Google Photos
@@ -2379,6 +2557,7 @@ paths:
       tags: [Posting log]
       operationId: listPosts
       summary: The posting log, newest first.
+      parameters: [{ $ref: "#/components/parameters/Last" }]
       responses:
         "200": { $ref: "#/components/responses/Posts" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -5440,6 +5619,40 @@ paths:
                   seconds: { oneOf: [{ type: object, description: "How much of the usable footage reels have shown (py/studio/footage.py coverage): usableSec and shownSec of usable videos, share (%), open (videos the picker still takes: a clip stays in use while it has 3 s nobody has seen, up to 8 reels), resting.", properties: { videos: { type: integer }, usableSec: { type: integer }, shownSec: { type: integer }, share: { type: integer }, open: { type: integer }, resting: { type: integer } } }, { type: "null" }] }
         "400": { $ref: "#/components/responses/BadRequest" }
         "500": { $ref: "#/components/responses/ServerError" }
+  /api/seen:
+    get:
+      tags: [Footage]
+      operationId: getSeenAgain
+      summary: What each channel's viewers saw again - the share of every video it had shown before, the scenes shown most and those never shown.
+      description: >-
+        Read-only; some seconds of work. Two shots are the same scene when their picture embeddings are at least 0.85
+        alike. `window` is 60 days, fewer for a small library. Plan posts refuses a reel whose share is over `max`
+        (POST /api/autopost, plan.skipSeen false turns that off).
+      responses:
+        "200":
+          description: The report.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  window: { type: integer, description: Days looked back. }
+                  max: { type: number, description: The share (0-1) over which a reel is not booked. }
+                  networks:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        past: { type: object, additionalProperties: true, description: "The last 30 days: n videos, footage and lines (0-1) seen before." }
+                        ahead: { type: object, additionalProperties: true, description: The same for what is booked. }
+                        videos: { type: array, items: { type: object, additionalProperties: true } }
+                  scenes: { type: integer }
+                  shown: { type: integer }
+                  freshCount: { type: integer }
+                  most: { type: array, items: { type: object, additionalProperties: true } }
+                  fresh: { type: array, items: { type: object, additionalProperties: true } }
+                  facts: { type: array, items: { type: object, additionalProperties: true } }
+        "500": { $ref: "#/components/responses/ServerError" }
   /api/eyes:
     get:
       tags: [Footage]
@@ -6772,6 +6985,12 @@ paths:
 
 components:
   parameters:
+    Last:
+      name: last
+      in: query
+      required: false
+      description: "`1`: the studio's last answer, up to 10 minutes old, as long as nothing was changed through the studio since. The console asks this on a tab's first look and reads the real list a few seconds later; leave it out to get the list as it is now."
+      schema: { type: string, enum: ["1"] }
     Origin:
       name: Origin
       in: header
@@ -6950,6 +7169,20 @@ components:
         image/x-icon: { schema: { type: string, format: binary } }
 
   schemas:
+    TwoLanguages: { type: object, description: "Words in Japanese, English or both.", properties: { ja: { type: string, maxLength: 90 }, en: { type: string, maxLength: 90 } } }
+    KeptCamera:
+      type: object
+      properties:
+        id: { type: string }
+        from: { type: string }
+        label: { type: string }
+        match: { type: [string, "null"] }
+        skipStart: { type: number }
+        skipEnd: { type: number }
+        kept: { type: integer }
+        waiting: { type: integer, description: Films there that changed less than five minutes ago; they are copied once they are still. }
+        error: { type: [string, "null"] }
+        far: { type: boolean, description: On another computer. }
     MomentsStatus:
       type: object
       properties:

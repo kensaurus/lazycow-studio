@@ -121,7 +121,28 @@ const API_SHARE = 2000, apiOpen = new Map();
 /* A read that failed is not asked again for two seconds: a page that draws itself when a read ends, and asks for what it
    does not have yet, did so 30 to 130 times a second where setup was not finished (23 Dec 2026). Refresh asks at once. */
 const API_REST = 2000, apiFailed = new Map();
-const apiFresh = () => { apiOpen.clear(); apiFailed.clear(); };
+const apiFresh = () => { apiOpen.clear(); apiFailed.clear(); apiUnready(); };
+/* A read asked for before its page is opened (49-ready.js) waits here and is handed out once. A write, or news from the
+   studio, empties it like the rest, also while the read is still on its way. */
+const API_READY = 10 * 60e3, API_NEW = 120e3, apiReady = new Map(); let apiTurn = 0;
+const apiUnready = () => { apiReady.clear(); apiTurn++; };
+const apiWarming = new Map();  // path -> { p, turn, taken }: a page opened meanwhile waits for the read that is on its way
+function apiWarm(path) {
+  const had = apiReady.get(path);
+  if ((had && performance.now() - had.at < API_NEW) || apiOpen.has(path)) return Promise.resolve();
+  apiReady.delete(path);  // past API_NEW: api() would hand the old answer back, and it would be kept as a new one
+  const w = { turn: apiTurn, taken: false, p: api(path) };
+  apiWarming.set(path, w);
+  return w.p.then((v) => { if (w.turn === apiTurn && !w.taken) apiReady.set(path, { v, at: performance.now() }); }, () => {})
+    .finally(() => { if (apiWarming.get(path) === w) apiWarming.delete(path); });
+}
+/** What apiWarm brought or is bringing, or undefined. */
+function apiTaken(path) {
+  const w = apiWarming.get(path); if (w && w.turn === apiTurn) { w.taken = true; return w.p.then((v) => structuredClone(v)); }
+  const r = apiReady.get(path); if (!r) return undefined;
+  apiReady.delete(path);
+  return performance.now() - r.at < API_READY ? r.v : undefined;
+}
 /** Somebody asked (Refresh, Try again), or the studio is back: the reads that rest go now too. */
 const apiRests = new Set(), apiNow = () => { apiFresh(); for (const go of [...apiRests]) go(); };
 const apiRest = (ms) => new Promise((ok) => { const go = () => { clearTimeout(t); apiRests.delete(go); ok(); }, t = setTimeout(go, ms); apiRests.add(go); });
@@ -130,21 +151,26 @@ const apiRest = (ms) => new Promise((ok) => { const go = () => { clearTimeout(t)
 const drawRead = (ok, lacks, load) => { if (ok) renderHome(true); else if (lacks) load(); };
 /** A write whose answer the caller reads itself (its status, or an upload). */
 const sendRaw = (path, opts) => { apiFresh(); return fetch(path, opts).finally(apiFresh); };
-/* The reads that take seconds go three at a time, so the covers and the quick reads always have a connection free. */
+/* A browser keeps six connections to the studio and one is the live events. The reads that take seconds go two at a time and
+   the others two at a time, so a cover or a video always has one free (24 Dec 2026: a reel in Review started after 5 s).
+   The footage helper answers one read at a time anyway, so more at once brought nothing sooner. */
 const API_SLOW = /^\/api\/(perf\/|autopost|connections|youtube|posts\/stale|footage\/health|versions\/|audio)/;
-const apiLane = { on: 0, wait: [] };
+const API_LANE = 2, apiLanes = { slow: { on: 0, wait: [] }, quick: { on: 0, wait: [] } };
 async function apiInLane(path) {
-  if (apiLane.on >= 3) await new Promise((go) => apiLane.wait.push(go)); else apiLane.on++;
+  const lane = API_SLOW.test(path) ? apiLanes.slow : apiLanes.quick;
+  if (lane.on >= API_LANE) await new Promise((go) => lane.wait.push(go)); else lane.on++;
   let held = true;
-  const leave = () => { if (!held) return; held = false; const next = apiLane.wait.shift(); if (next) next(); else apiLane.on--; };
+  const leave = () => { if (!held) return; held = false; const next = lane.wait.shift(); if (next) next(); else lane.on--; };
   const late = setTimeout(leave, 8000);  // one that is never answered (the studio restarted) must not hold the others
   try { return await apiSend(path); } finally { clearTimeout(late); leave(); }
 }
 function api(path, opts) {
+  if (path === "/api/library") return apiSend(path, opts);  // a footage search: a read, sent as a POST (review.mjs READS_BY_POST)
   if (opts?.method && opts.method !== "GET") { apiFresh(); return apiSend(path, opts).finally(apiFresh); }
   if (opts) return apiSend(path, opts);
+  const ready = apiTaken(path); if (ready !== undefined) return Promise.resolve(ready);
   const same = apiOpen.get(path); if (same && performance.now() - same.at < API_SHARE) return same.p.then((v) => structuredClone(v));
-  const rest = API_REST - (performance.now() - (apiFailed.get(path) ?? -API_REST)), ask = () => (API_SLOW.test(path) ? apiInLane(path) : apiSend(path));
+  const rest = API_REST - (performance.now() - (apiFailed.get(path) ?? -API_REST)), ask = () => apiInLane(path);
   const p = (rest > 0 ? apiRest(rest).then(ask) : ask())
     .then((v) => { apiFailed.delete(path); return v; }, (err) => { apiFailed.set(path, performance.now()); throw err; }).finally(() => { if (apiOpen.get(path)?.p === p) apiOpen.delete(path); });
   apiOpen.set(path, { p, at: performance.now() });
@@ -173,11 +199,16 @@ async function apiSend(path, opts) {
    numbers…" for 40+ minutes. A read with a time limit: past it, it is asked once more (the restarted studio answers
    the new request); a second miss rejects, so the page shows its plain error and Retry. Cold reads take ~20 s. */
 function apiWithin(path, ms = 90000) {
+  const ready = apiTaken(path);
   const once = () => {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
     return api(path, { signal: ctl.signal }).then((v) => { clearTimeout(t); return v; },
       (e) => { clearTimeout(t); throw ctl.signal.aborted ? Object.assign(e, { timedOut: true }) : e; });
   };
+  if (ready !== undefined) {  // made ahead, or on its way: that one has the same limit, then the read is asked again
+    let t; const late = new Promise((_, no) => { t = setTimeout(() => no(new Error("late")), ms); });
+    return Promise.race([ready, late]).finally(() => clearTimeout(t)).catch(once);
+  }
   return once().catch((e) => (e.timedOut ? once() : Promise.reject(e)));
 }
 // A POST that starts work (a render, a batch, AI, scoring, a post or swap) re-reads the work list right after, so the
@@ -563,9 +594,13 @@ async function refreshAll() {
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 5000); }
   finally { b.classList.remove("spin"); b.disabled = false; }
 }
+const FIRST_CHECK = 6000;
 async function loadOverview() {
   let data;
-  try { data = await api("/api/overview"); }
+  // A tab's first look takes the studio's last list, which is there at once, and reads the real one a few seconds later:
+  // sooner, that read stood in front of what the page itself was waiting for (a video, its own numbers).
+  const first = !overviewLoaded;
+  try { data = await api(first ? "/api/overview?last=1" : "/api/overview"); }
   catch (err) {
     // 6 Dec 2026: /api/overview returned 500 with the posting reads, and the Reels tab kept "…" because this count
     // is written only after a successful read, and a failure was never asked again.
@@ -581,6 +616,16 @@ async function loadOverview() {
   }
   clearTimeout(loadOverview.again); loadOverview.again = 0;
   overviewFailed = false; overviewError = "";
+  if (first) { const was = JSON.stringify(data); setTimeout(() => overviewCheck(was), FIRST_CHECK); }
+  takeOverview(data);
+}
+/* Draws nothing when the first look was right, and never takes the page from under somebody who types. */
+async function overviewCheck(was) {
+  const data = await api("/api/overview").catch(() => null);
+  if (!data || JSON.stringify(data) === was) return;
+  takeOverview(data, /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ""));
+}
+function takeOverview(data, typing = false) {
   overview = data;
   // A server from before this change lists footage scans and folder checks as reels: they are not.
   overview.reels = overview.reels.filter((r) => r.rendered || !r.job?.kind || ["build", "remix"].includes(r.job.kind));
@@ -594,7 +639,7 @@ async function loadOverview() {
   paintReelCount();
   tdNavPaint();  // Track D: Footage's new count, and names for the phone nav
   setTitle();
-  if (atHome()) renderHome();
+  if (atHome()) { if (!typing) renderHome(); }
   else if (reel) renderQueue();
 }
 /* The tab says where you are and what is waiting, so a pinned tab is useful on its own. */
@@ -818,7 +863,9 @@ document.addEventListener("click", async (e) => {
    next one takes over. Where there are no locks (plain http on a network), each tab listens by itself. */
 function sharedEvents(url) {
   const on = new Map(), hub = { onopen: null, onerror: null, addEventListener: (name, fn) => on.set(name, fn) };
-  const got = (m) => { if (m.name !== "open") apiOpen.clear(); return m.name === "open" ? hub.onopen?.() : m.name === "error" ? hub.onerror?.() : on.get(m.name)?.({ data: m.data }); };
+  // A job's steps change nothing a page reads ahead; its end, and any other news, does.
+  const news = (m) => m.name !== "open" && !(m.name === "job" && /"status":"(running|queued)"/.test(m.data || ""));
+  const got = (m) => { if (m.name !== "open") apiOpen.clear(); if (news(m)) apiUnready(); return m.name === "open" ? hub.onopen?.() : m.name === "error" ? hub.onerror?.() : on.get(m.name)?.({ data: m.data }); };
   const listen = (tell) => {
     const es = new EventSource(url);
     es.onopen = () => tell({ name: "open" });
@@ -842,6 +889,7 @@ function live() {
   es.onopen = () => { board.live = true; loadJobs(); if (sys.down) { apiNow(); sys.offline(false); loadOverview().catch(() => {}); } };
   // A short note from the server (e.g. drafts made by themselves from new footage).
   es.addEventListener("problems", () => PROB.load());
+  es.addEventListener("changed", () => {});  // something was saved, here, in another tab or by an agent: sharedEvents() forgets what was read ahead
   es.addEventListener("comments", (e) => {
     try {
       const m = JSON.parse(e.data);

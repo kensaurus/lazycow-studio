@@ -149,7 +149,7 @@ def import_takeout(folder: Path) -> dict:
             if row and not row["captured_at"] and taken:
                 from datetime import datetime, timezone
 
-                stamp = datetime.fromtimestamp(int(taken), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+                stamp = datetime.fromtimestamp(int(taken), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                 con.execute("UPDATE assets SET captured_at = ? WHERE id = ?", (stamp, row["id"]))
     return {"added": added["upserted"], "duplicates": dupes, "gpsFromTakeout": located, "next": "python -m studio library --scan"}
 

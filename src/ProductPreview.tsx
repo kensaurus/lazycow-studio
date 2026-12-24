@@ -190,8 +190,8 @@ const EndOverlay: React.FC<{ p: ProductProps; last: PvScene | undefined; unit: n
       <div style={{ position: "absolute", left: W * 0.08, right: W * 0.08, bottom: H * 0.075, display: "grid", justifyItems: "center", gap: unit * 0.5, opacity: t,
         transform: `translateY(${(1 - t) * unit}px)` }}>
         <div style={{ fontFamily: `"${fam}", "DM Sans", sans-serif`, fontSize: unit * 1.5, fontWeight: 760, color: "#fff", letterSpacing: "-0.02em", textAlign: "center" }}>{p.app.name}</div>
-        <div style={{ padding: `${unit * 0.36}px ${unit}px`, borderRadius: 999, background: p.brand.accent, color: p.brand.onAccent, fontFamily: `"${fam}", "DM Sans", sans-serif`,
-          fontSize: unit * 0.66, fontWeight: 700 }}>{p.app.cta}</div>
+        {p.app.cta ? <div style={{ padding: `${unit * 0.36}px ${unit}px`, borderRadius: 999, background: p.brand.accent, color: p.brand.onAccent, fontFamily: `"${fam}", "DM Sans", sans-serif`,
+          fontSize: unit * 0.66, fontWeight: 700 }}>{p.app.cta}</div> : null}
       </div>
     </AbsoluteFill>
   );

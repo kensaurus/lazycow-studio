@@ -20,9 +20,10 @@ from studio import film
 
 KINDS = ("feature", "tour", "teaser")
 DO = ("tap", "type", "look")
-AS = ("app", "full", "words")
+AS = ("app", "full", "words", "pile", "wall", "storm", "roll")
+MANY = ("pile", "wall", "storm")  # several pictures at once: prints on a table, a wall of screens, pieces flying past
 ID = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-MOST = {"stories": 8, "scenes": 16, "words": 60, "say": 220, "title": 60}
+MOST = {"stories": 8, "scenes": 16, "words": 60, "say": 220, "title": 60, "pics": 8, "others": 8}
 WHOLE = {"x": 0.0, "y": 0.0, "w": 1.0, "h": 1.0}
 TEMPO = {"en": 14.0, "ja": 6.0}  # letters a second, for a line that is only read
 
@@ -45,7 +46,7 @@ def _scene(v, where: str, screens: dict, clips: dict, wrong: list[str]) -> dict:
     if not isinstance(v, dict):
         wrong.append(f"{where} must be an object")
         return {}
-    known = ("pic", "to", "do", "at", "look", "words", "say", "as", "from", "sec", "speed", "hold")
+    known = ("pic", "to", "do", "at", "look", "words", "say", "as", "from", "sec", "speed", "hold", "lift", "pics", "others")
     wrong += [f"{where}.{k} is not a field of a scene ({', '.join(known)})" for k in v if k not in known]
     out: dict = {}
     for k in ("words", "say"):
@@ -73,10 +74,25 @@ def _scene(v, where: str, screens: dict, clips: dict, wrong: list[str]) -> dict:
                 wrong.append(f"{where}.{k} must be a number from {lo} to {hi}")
             else:
                 out[k] = round(float(v[k]), 2)
-    if not out.get("pic") and out.get("as") != "words":
+    if box := _box(v.get("lift"), f"{where}.lift", wrong):
+        out["lift"] = box
+    if v.get("pics") is not None:
+        out["pics"] = [str(x) for x in v["pics"]] if isinstance(v["pics"], list) else []
+        gone = [x for x in out["pics"] if x not in screens]
+        if gone or not 2 <= len(out["pics"]) <= MOST["pics"]:
+            wrong.append(f"{where}.pics: 2 to {MOST['pics']} pictures of this app{', not ' + ', '.join(gone) if gone else ''}")
+    if v.get("others") is not None:
+        out["others"] = [re.sub(r"\s+", " ", str(x)).strip()[:30] for x in v["others"]] if isinstance(v["others"], list) else []
+        if not 3 <= len([x for x in out["others"] if x]) == len(out["others"]) <= MOST["others"]:
+            wrong.append(f"{where}.others: 3 to {MOST['others']} short lines")
+    if out.get("as") in MANY and not out.get("pics"):
+        wrong.append(f"{where}: {out['as']} needs pics, the pictures to show")
+    if out.get("as") == "roll" and not out.get("others"):
+        wrong.append(f"{where}: roll needs others, the lines that run past")
+    if not out.get("pic") and out.get("as") not in ("words", "roll", *MANY):
         out["as"] = "words"
-    if out.get("as") == "words" and not out.get("words"):
-        wrong.append(f"{where} has no picture, so it needs words")
+    if out.get("as") in ("words", "roll", *MANY) and not out.get("words"):
+        wrong.append(f"{where} has no picture, so it needs words" if out["as"] == "words" else f"{where} needs words")
     if out.get("do") in ("tap", "type"):
         if not out.get("at"):
             wrong.append(f"{where}: say where it is pressed or typed (at)")
@@ -112,7 +128,7 @@ def check(kit: dict, stories) -> tuple[list[dict], list[str]]:
         end = s.get("end") if isinstance(s.get("end"), dict) else {}
         out.append({"id": sid, "kind": kind, "title": re.sub(r"\s+", " ", str(s.get("title") or sid)).strip()[: MOST["title"]],
                     "scenes": [_scene(x, f"{where}.scenes[{n}]", screens, clips, wrong) for n, x in enumerate(scenes[: MOST["scenes"]])],
-                    **({"end": {"say": str(end.get("say"))[: MOST["say"]]}} if end.get("say") else {})})
+                    **({"end": {k: re.sub(r"\s+", " ", str(end[k])).strip()[: MOST["say" if k == "say" else "words"]] for k in ("say", "words") if end.get(k)}} if end.get("say") or end.get("words") else {})})
     return out, wrong
 
 
@@ -169,15 +185,24 @@ def board(story: dict, pics: dict[str, dict], d: dict, colors: list[dict], p: di
         clip = pics.get(s.get("pic", ""), {}).get("clip")
         voice = said.get(say, 0.0)
         told = voice or (len(say) / TEMPO[lang] if say else 0.0)
-        least = {"tap": 3.4, "type": 3.8}.get(do, 2.6)
+        least = {"tap": 3.4, "type": 3.8}.get(do, 2.6) + (0.9 if s.get("lift") else 0.0)  # the lifted part is there to be read
         lead = 0.12
         run = min(s.get("sec") or clip, clip - min(s.get("from", 0.0), clip - 0.5)) / s.get("speed", 1.0) if clip else 0.0
         sec = max(least, told + 0.55 if say else 0.0, film.read_time([words]) if words else 0.0, run) + s.get("hold", 0.0)
         beats = max(2, math.ceil(sec * fps / b.beat - 0.1))
         per = (10 if wide else 9) if lang == "ja" else (15 if wide else 17)
-        common = {"lines": film.wrap(words, 3, lang, per) if words else [], "say": say, "sub": _subs(say, told, lead, fps, lang, wide) if say else []}
+        common = {"lines": film.wrap(words, 3, lang, per) if words else [], "say": say, "sub": _subs(say, told, lead, fps, lang, wide and s.get("as") in ("full", "words", "roll", *MANY)) if say else []}  # beside a phone the lines are shorter
         if s.get("as") == "words":
             b.add("type", beats, b.paint(), **{**common, "lines": film.wrap(words, 4, lang, 7 if lang == "ja" else 12)}, big=False)
+            last = None
+            continue
+        if s.get("as") == "roll":
+            b.add("roll", max(beats, 5), b.paint(), **{**common, "lines": film.wrap(words, 3, lang, 7 if lang == "ja" else 13)}, roll=s["others"], hits=[round(b.beat * 2)])
+            last = None
+            continue
+        if s.get("as") in MANY:
+            many = [picture(x) for x in s["pics"]]
+            b.add(s["as"], beats, b.paint(), **common, pics=many, hits=[round(b.beat * 0.5 * k) for k in range(len(many))])
             last = None
             continue
         first = picture(s["pic"], s)
@@ -206,11 +231,19 @@ def board(story: dict, pics: dict[str, dict], d: dict, colors: list[dict], p: di
                 shot["cam"].append({"at": at + round(0.4 * fps), "rect": there, "z": 1.0})
         else:
             shot["cam"] = [{"at": 0, "rect": here or WHOLE, "z": 1.0}, *([{"at": round(min(dur * 0.42, 1.1 * fps)), "rect": there, "z": 1.0}] if there else [])]
+        if s.get("lift"):  # the part that matters comes off the screen, once the camera has settled on it
+            shot["lift"] = {"rect": s["lift"], "at": min(shot["cam"][-1]["at"] + round(0.75 * fps), round(dur - 1.2 * fps))}
         same = last is not None and last["device"] == shot["device"]
         if same and last["pics"][-1]["src"] != first["src"]:
-            shot["prev"] = {"pic": last["pics"][-1], "rect": last["cam"][-1]["rect"]}
+            shot["prev"] = {"pic": last["pics"][-1], "rect": last["cam"][-1]["rect"], "end": last["dur"] - 1}
         shot["enter"] = not same
-        last = b.add("demo", beats, ground, {"how": "hard", "frames": 0, "way": 1} if same else None, **shot)
+        # A wide frame has room: the phone crosses to the other side, and the ground takes a new colour behind it.
+        roomy = wide and first["h"] > first["w"]
+        if roomy:
+            shot["side"] = -last.get("side", -1) if same else 1
+            if same:
+                shot["was"] = {"side": last.get("side", 1), "paint": last["paint"]}
+        last = b.add("demo", beats, b.paint() if roomy else ground, {"how": "hard", "frames": 0, "way": 1} if same else None, **shot)
     closing = (story.get("end") or {}).get("say") or end["say"]
     n = max(5, math.ceil(max(said.get(closing, 0.0) + 0.7, 3.2) * fps / b.beat))
     ending = d.get("ending") or "icon"

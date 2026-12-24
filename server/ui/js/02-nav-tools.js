@@ -157,10 +157,21 @@ function crumbs(...parts) {
    (a scheduled Short whose time has passed and is public now counts as posted). */
 const POST_NETS = ["youtube", "instagram", "tiktok", "facebook", "threads", "x", "linkedin", "gbp", "line-voom", "line-oa", "pinterest", "bluesky", "xiaohongshu"];
 const POST_RANK = { posted: 3, scheduled: 2, planned: 1, failed: 1, missing: 1 };  // missing: not found after its time (py/studio/live.py)
+/* The posting log by reel, sorted out once per log: each page asks for hundreds of reels' state, and every one read
+   the whole log (24 Dec 2026). The rows are the log's own, so a changed status shows at once. */
+let postsBy = { log: null, n: -1, by: new Map() };
+function postsOf(slug) {
+  if (postsBy.log !== postsLog || postsBy.n !== postsLog.length) {
+    const by = new Map();
+    for (const p of postsLog) { const l = by.get(p.slug); if (l) l.push(p); else by.set(p.slug, [p]); }
+    postsBy = { log: postsLog, n: postsLog.length, by };
+  }
+  return postsBy.by.get(slug) || [];
+}
 function postState(slug) {
   const out = {};
-  for (const p of postsLog) {
-    if (p.slug !== slug || p.network === "all") continue;
+  for (const p of postsOf(slug)) {
+    if (p.network === "all") continue;
     let st = p.status === "queued" ? "scheduled" : p.status;  // queued = the studio sends it at that time: booked, like a schedule
     if (st === "scheduled" && p.network === "youtube" && Array.isArray(ytVideos)) {
       const v = ytVideos.find((x) => x.id === p.remote_id);
@@ -178,7 +189,7 @@ const POST_WORD = { planned: "st.reminder", scheduled: "st.scheduled", queued: "
 const postWord = (status) => tr(POST_WORD[status] || "st.reminder");
 const postPill = (status) => (["failed", "missing"].includes(status) ? ["alert", "s-skip"] : ["replaced", "dropped", "skipped"].includes(status) ? ["x", "s-house"]
   : status === "posted" ? ["check", "s-posted"] : ["scheduled", "queued"].includes(status) ? ["cal", "s-scheduled"] : ["clock", "s-topost"]);
-const isSkipped = (slug) => postsLog.some((p) => p.slug === slug && p.status === "skipped");
+const isSkipped = (slug) => postsOf(slug).some((p) => p.status === "skipped");
 /* One state per reel, in the order a person cares about: is it out, is it booked, is it shelved, or waiting. */
 function reelState(r) {
   if (busyJob(r)) return "making";

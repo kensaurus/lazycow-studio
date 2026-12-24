@@ -11,7 +11,7 @@ import { setStartup, startupState } from "../../scripts/autostart.mjs";
 import { AUTO_NETS, OPTIONAL_NETS, todayIn } from "../autoplan.mjs";
 import { UNSCHEDULERS, extensionConnected } from "../helper.mjs";
 import { lastError } from "../py.mjs";
-import { forgetSharedReads, sharedRead } from "../shared-reads.mjs";
+import { forgetSharedReads, lastRead, sharedRead } from "../shared-reads.mjs";
 import { YT_PER_DAY } from "../swap.mjs";
 import { NET_RX, SLUG_RX, approvalRefusal } from "../trust.mjs";
 
@@ -161,7 +161,7 @@ export function postsRoutes(use) {
       return send(res, 200, await ask({ cmd: "posts", action: "skip", slug: b.slug, on: b.on !== false }));
     }
     if (req.method === "GET" && url.pathname === "/api/posts") {
-      return send(res, 200, await sharedRead("posts", () => ask({ cmd: "posts" })));
+      return send(res, 200, await (url.searchParams.get("last") === "1" ? lastRead : sharedRead)("posts", () => ask({ cmd: "posts" })));
     }
     if (req.method === "POST" && url.pathname === "/api/posts/plan") {
       const b = await body(req);

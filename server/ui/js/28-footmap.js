@@ -41,9 +41,8 @@ function footMapHtml() {
   const groups = [...V.groups].sort((a, b) => b.n - a.n).map((g) => `<li><button class="fm-g${fmap.group === g.id ? " on" : ""}" data-fmgroup="${g.id}" aria-pressed="${fmap.group === g.id}">
       <b>${esc(fmLabel(g))}</b><span class="meta">${esc(tr("fm_m.g", { n: g.n, f: g.fresh, o: g.over }))}</span></button></li>`).join("");
   return `<section class="panel fm">
-    <div class="row"><h2>${ico("grid", "sm")} ${esc(tr("fm_m.h"))}</h2><span class="meta">${esc(fmSum(V))}</span><span class="grow"></span>
+    <div class="row"><h2>${ico("grid", "sm")} ${esc(tr("fm_m.h"))}${why("fm_m.why")}</h2><span class="meta">${esc(fmSum(V))}</span><span class="grow"></span>
       <div class="seg" role="radiogroup" aria-label="${esc(tr("fm_m.colour"))}">${[["use", "fm_m.byuse"], ["season", "fm_m.byseason"]].map(([k, l]) => `<button role="radio" aria-checked="${fmap.color === k}" class="${fmap.color === k ? "on" : ""}" data-fmcolor="${k}">${esc(tr(l))}</button>`).join("")}</div></div>
-    ${why("fm_m.why")}
     ${eyesLine()}
     <div class="fm-body">
       <div class="fm-mapwrap"><svg class="fm-map" viewBox="0 0 ${FM_W} ${FM_H}" role="img" aria-label="${esc(tr("fm_m.aria", { n: V.count }))}">${dots}${labels}</svg>

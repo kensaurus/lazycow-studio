@@ -32,11 +32,12 @@ A button carries `data-kind`. `.primary` is filled, a framed button is second, `
 | `open` | only takes you somewhere | none | an arrow after the words | the arrow leans |
 | `quiet` | the way out: Cancel, Close, Not now | none | none | none |
 
-1. **The mode block.** A button that does something leads with a square, full-height block, like the status bar's
-   READY. `open` and `quiet` have none, so the two groups differ with no colour at all.
+1. **The icon carries the kind** (24 Dec 2026, `docs/one-look.md`; until then a square block beside the words). A button
+   that does something has a coloured icon. `open` and `quiet` have none, so the two groups differ with no colour at all.
+   Only `make`, `send`, `do` and `drop` fill a main button with their colour; a main `bring` or `ai` button is ink.
 2. **Dark goes out, bright comes in** (light theme). Labels stay ink, so every label reads the same.
 3. **Beside the picture nothing large is coloured.** In the editor, Review and on a reel's card the main button is ink
-   and only its small block has the hue, so it cannot change how the film looks.
+   and only its icon has the hue, so it cannot change how the film looks.
 4. **Tools and picks have no kind.** Player and timeline tools, tabs, filters, chips and rows stay neutral; a picked one
    is the ink cell with the yellow line.
 5. **Motion:** one move of 160 to 200 ms per press, transforms only, off with the studio's motion switch.

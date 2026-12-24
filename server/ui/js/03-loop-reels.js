@@ -766,7 +766,7 @@ function loadingHtml(what) {
   const why = postsError || overviewError;
   if ((postsFailed && postsError) || (overviewFailed && overviewError)) return loadFailHtml(postsError ? tr("load.posts") : what, why, postsError ? "posts" : "overview");
   const failed = postsFailed || overviewFailed;
-  return `<div class="loading-block w9win w9wait" role="status" aria-live="polite"><div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${esc(tr("wait.title"))}</b></div>
+  return `<div class="loading-block w9wait" role="status" aria-live="polite"><div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${esc(tr("wait.title"))}</b></div>
     <div class="w9waitbody"><span class="w9hour" aria-hidden="true">⌛</span><span>${esc(failed ? tr("load.retry") : tr("load.wait", { w: what }))}</span><span class="w9bar sm run"><i></i></span></div></div>
     <div class="skel"><i></i><i></i><i></i></div>`;
 }

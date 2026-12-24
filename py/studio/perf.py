@@ -2306,6 +2306,8 @@ def insights(req: dict | None = None) -> dict:
             out["trend"] = {"network": main, **t}
     except Exception:  # noqa: BLE001 - a side panel: the other takeaways still stand
         pass
+    if chan is None:
+        out["partial"] = True  # without YouTube: good for now, not to be kept (perfCached in server/review.mjs)
     return out
 
 

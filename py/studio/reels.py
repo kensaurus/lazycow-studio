@@ -29,7 +29,7 @@ from studio.guard import assert_copy
 from studio.ingest import is_output
 from studio.remotion import _loud
 from studio.staging import mark_kind, number_lines, portrait_shots, shot_marks, staging
-from studio.shot import BLUR_VERSION, is_360, render_shot
+from studio.shot import BLUR_VERSION, glide_clip, is_360, render_shot
 from studio.sphere import move_for
 from studio.verify import verify_master
 
@@ -154,6 +154,8 @@ def post_of(reel: dict) -> dict:
     base = dict(POSTS.get(reel["slug"], {}))
     base.update(SHORT.get(reel["slug"], {}))
     base.update(reel.get("posts") or {})
+    if reel.get("happening"):  # one thing that happened (studio.happening): the home page, no price list
+        base = {"path": "", "price_ja": "", "linkedin": base.get("ja", ""), **base}
     return base
 
 
@@ -191,11 +193,11 @@ def off_site(src: Path) -> bool:
         return (r["near"] or 0), (r["far"] or 0)
 
     with connect() as con:
-        row = con.execute("SELECT near_ranch, captured_at FROM assets WHERE path = ?", (str(src),)).fetchone()
+        row = con.execute("SELECT kind, near_ranch, captured_at FROM assets WHERE path = ?", (str(src),)).fetchone()
         event = event_dir(src)
         place = place_from(
             row["near_ranch"] if row else None, gps(str(src.parent), True), gps(event, False), Path(event).name,
-            captured=row["captured_at"] if row else None, event_date=event_of(src)[1],
+            captured=taken(row["captured_at"], row["kind"]) if row else None, event_date=event_of(src)[1],
         )
     if not place.startswith("ranch") and (row is None or row["near_ranch"] != 0):
         if trusted_folder(src):
@@ -203,7 +205,7 @@ def off_site(src: Path) -> bool:
     return not place.startswith("ranch")
 
 
-from studio.media import VIDEO as VIDEO_EXT, only_footage  # noqa: E402
+from studio.media import VIDEO as VIDEO_EXT, only_footage, taken  # noqa: E402
 
 
 def resolve(rel: str) -> Path:
@@ -230,6 +232,7 @@ def resolve(rel: str) -> Path:
 LENGTH_RULE = {None: (8, 25), "b-explainer": (30, 60), "site-walk": (25, 40), "one-take": (20, 30)}
 # The longest one shot may run per cut: 4 s on the short loop and the explainer, 9 s on a site walk.
 SHOT_MAX = {None: 4.0, "b-explainer": 4.0, "site-walk": 9.0, "one-take": 14.0}
+GLIDE_MAX = 2.0  # a photo the camera travels over (shot "glide", studio.happening)
 
 
 def open_on_words(beats: list[dict]) -> list[dict]:
@@ -239,20 +242,42 @@ def open_on_words(beats: list[dict]) -> list[dict]:
     return [{**b, "startSec": 0.0} if b.get("kind") == "hook" and float(b.get("startSec") or 0) <= 0.5 else b for b in beats]
 
 
+def _seconds_twice(shots: list[dict]) -> str | None:
+    """A file two shots show at overlapping seconds (or at seconds nobody named), else None."""
+    seen: dict[str, list] = {}
+    for s in shots:
+        name = Path(s["src"]).name
+        a = s.get("start")
+        span = (a, a + s["sec"] * float(s.get("speed") or 1)) if isinstance(a, (int, float)) and Path(name).suffix.lower() in VIDEO_EXT else None
+        for other in seen.get(name.lower(), []):
+            if not span or not other or (span[0] < other[1] and other[0] < span[1]):
+                return name
+        seen.setdefault(name.lower(), []).append(span)
+    return None
+
+
 def check_reel(reel: dict) -> list[str]:
     """Editorial rules the research set. Returns problems; empty means the reel may render."""
     problems = []
     names = [Path(s["src"]).name.lower() for s in reel["shots"]]
-    if len(set(names)) != len(names):
+    if reel.get("happening"):  # one long video may tell it: other seconds of the same file, each place chosen by a person
+        if twice := _seconds_twice(reel["shots"]):
+            problems.append(f"the same seconds of a file twice: {twice}")
+    elif len(set(names)) != len(names):
         problems.append("a source file is used twice")
     photos = [s for s in reel["shots"] if Path(s["src"]).suffix.lower() in PHOTO_EXT]
-    if len(photos) > 0.3 * len(reel["shots"]):
+    if reel.get("happening"):  # one event told with its own pictures (studio.happening): every photo travels, none stands
+        if still := [s for s in photos if not s.get("glide") and not s.get("move")]:
+            problems.append(f"a photo that does not move: {still[0]['src']}")
+        if long := next((s for s in photos if s.get("glide") and s["sec"] > GLIDE_MAX), None):
+            problems.append(f"photo held too long: {long['src']} {long['sec']}")
+    elif len(photos) > 0.3 * len(reel["shots"]):
         problems.append(f"too many photos: {len(photos)} of {len(reel['shots'])} (keep video the main track)")
     for shot in reel["shots"]:
         ext = Path(shot["src"]).suffix.lower()
         if ext not in VIDEO_EXT | PHOTO_EXT:
             problems.append(f"not video or photo: {shot['src']}")
-        if ext in PHOTO_EXT and shot["sec"] > 2.0:
+        if ext in PHOTO_EXT and shot["sec"] > 2.0 and not (reel.get("happening") and shot.get("move")):
             problems.append(f"photo held too long: {shot['src']} {shot['sec']}")
         if abs(shot["sec"] / GRID - round(shot["sec"] / GRID)) > 1e-6:
             problems.append(f"off the {GRID}s grid: {shot['src']} {shot['sec']}")
@@ -381,6 +406,11 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
                 mark += "|rev"
             if shot.get("ramp"):
                 mark += f"|ramp{shot['ramp']}"
+            glide = shot.get("glide") if is_photo and not move and not enh else None
+            if glide:
+                mark += f"|glide={glide['focus']}:{glide['from']}-{glide['to']}"
+            if shot.get("quiet"):  # its own sound is left out (somebody talks in it)
+                mark += "|quiet"
             if enh:
                 mark += f"|ai={enh.get('tool')}:{enh['file']}:{enh.get('start', 0.0)}:{enh.get('speed', 1.0)}"
             if color:
@@ -394,13 +424,20 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
                     render_shot(Path(enh["file"]), float(enh.get("start", 0.0)), shot["sec"], out, size, pan=shot.get("pan"),
                                 speed=float(enh.get("speed", 1.0)), blur=bool(reel.get("blurFaces")), move=None, color=color,
                                 lut=lut_name, lut_strength=lut_strength)
+                elif glide:
+                    moving = glide_clip(src, size, shot["sec"], glide, out.with_name(f"{out.stem}_glide.mkv"))
+                    try:
+                        render_shot(moving, 0.0, shot["sec"], out, size, blur=bool(reel.get("blurFaces")), color=color,
+                                    lut=lut_name, lut_strength=lut_strength)
+                    finally:
+                        moving.unlink(missing_ok=True)
                 else:
                     render_shot(src, pick["start"], shot["sec"], out, size, pan=shot.get("pan"), speed=shot.get("speed", 1.0), blur=bool(reel.get("blurFaces")), move=move,
                                 color=color, stab=trf, lut=lut_name, lut_strength=lut_strength, reverse=bool(shot.get("reverse")) and not move,
-                                ramp=shot.get("ramp") if not move else None)
+                                ramp=shot.get("ramp") if not move else None, keep_audio=not shot.get("quiet"))
                 stamp.write_text(mark, encoding="utf-8")
             # A 360 shot already moves its own camera; Remotion's push-in would fight it. A living photo moves too.
-            push = 0.0 if move else (0.09 if is_photo and not enh else 0.04)
+            push = 0.0 if move or (is_photo and shot.get("glide") and not enh) else (0.09 if is_photo and not enh else 0.04)
             if not move and shot.get("push") is not None:  # a treatment's own push-in (studio.arcs: "punch")
                 push = float(shot["push"])
             bucket.append({"src": f"mezz/{reel['slug']}/{out.name}", "durationSec": shot["sec"], "push": push})
@@ -695,6 +732,10 @@ def _own_post_text(reel: dict, channel: str) -> str:
 def _post_text(reel: dict, channel: str) -> str:
     if not RANCH or not _RANCH:  # the ranch's texts need its overlay's words; without them, the project's own
         return _own_post_text(reel, channel)
+    return re.sub(r"\n{3,}", "\n\n", _house_post_text(reel, channel)) if reel.get("happening") else _house_post_text(reel, channel)
+
+
+def _house_post_text(reel: dict, channel: str) -> str:
     post = post_of(reel)
     SHORT_ = {reel["slug"]: {"x": post.get("x", post["ja"].split("\n")[0]), "zh": post.get("zh", "")}}
     link = f"{SITE}{post['path']}?{_utm(channel, reel)}"
@@ -963,7 +1004,7 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     if fg and tall:
         tall[0]["fg"] = fg  # the headline goes behind the opening shot's subject (src/Story.tsx Behind; tall sizes only)
     props = {"shots9x16": tall, "shots16x9": wide, "layers9x16": ltall, "layers16x9": lwide, "beats": beats, "handle": _brand_handle(), "bed": bed, "style": reel.get("style", "column"), **stage_,
-             **{k: reel[k] for k in ("typeKit", "palette", "motion") if reel.get(k)},
+             **{k: reel[k] for k in ("typeKit", "palette", "motion", "ending") if reel.get(k)},
              **({"textMode": reel["textMode"]} if reel.get("textMode") in ("single", "stack", "topline") else {})}  # studio.premise
     out = out or DATA / "renders" / f"story-{slug}"
     out.mkdir(parents=True, exist_ok=True)
@@ -1248,7 +1289,7 @@ def write_manifest(reel: dict, meta: list[dict], masters: dict[str, Path], bed: 
     for m in meta:
         src: Path = m["src"]
         with connect() as con:
-            row = con.execute("SELECT device, captured_at, lat, lon, near_ranch FROM assets WHERE path = ?", (str(src),)).fetchone()
+            row = con.execute("SELECT kind, device, captured_at, lat, lon, near_ranch FROM assets WHERE path = ?", (str(src),)).fetchone()
             folder = con.execute(
                 "SELECT SUM(near_ranch = 1) AS near, SUM(near_ranch = 0) AS far, COUNT(*) AS n FROM assets WHERE path LIKE ?",
                 (str(src.parent) + "%",),
@@ -1271,7 +1312,7 @@ def write_manifest(reel: dict, meta: list[dict], masters: dict[str, Path], bed: 
             "path": str(src),
             "role": m["role"],
             "device": (row["device"] if row else None) or "unknown",
-            "captured": (row["captured_at"] if row else None) or info["created"],
+            "captured": (taken(row["captured_at"], row["kind"]) if row else None) or info["created"],
             "gps": {
                 "lat": lat, "lon": lon,
                 "km": round(haversine_km(lat, lon), 2) if lat is not None and lon is not None and abs(lat) > 0.01 else None,

@@ -39,7 +39,7 @@ from datetime import datetime
 from pathlib import Path
 
 from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin
-from studio.media import only_footage
+from studio.media import only_footage, taken
 
 KIND = "explainer"
 SCRIPTS = DATA / "explainers" / "scripts"
@@ -735,7 +735,7 @@ def report_stamp(row: dict) -> tuple[str | None, str | None]:
     library's own (day, dusk, night: from the picture), a day clip shot before 10:00 is morning."""
     from studio.staging import _local
 
-    when = _local(row.get("captured_at"))  # a UTC stamp in the audience's zone (STUDIO_TZ), like the reels' date stamp
+    when = _local(taken(row.get("captured_at"), row.get("kind")))  # a UTC stamp in the audience's zone (STUDIO_TZ), like the reels' date stamp
     tod = row.get("tod") if row.get("tod") in TOD else None
     if when and tod in (None, "day") and 4 <= when.hour < 10:
         tod = "morning"

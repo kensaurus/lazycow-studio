@@ -2590,23 +2590,47 @@ def _beats(bed: Path) -> list[float]:
         return []
 
 
-def _on_beats(seq: list[dict], beats: list[float]) -> list[dict]:
-    """Shot lengths moved onto the beat: each shot starts on a beat and lasts whole beats (2 for a photo; for a clip,
-    as many as its planned length holds, 2 to 7, never more than the clip itself has; 3 for a photo)."""
+def _beat_grid(beats: list[float]) -> list[float]:
+    """The beats from 0 to the last one, with no holes. The beat finder leaves out what it does not hear: a soft opening
+    (its first beat can be 11 s in) or a break. Those are filled with beats of the music's own length, so one beat is
+    never a long one."""
     step = float(np.median(np.diff(beats))) if len(beats) > 1 else 0.5
-    if beats and beats[0] > 0.05:
-        beats = [0.0, *beats]  # the film starts at 0: count beats from there, so "3 beats" is 3 beats
+    out = [0.0]
+    for b in beats:
+        last = out[-1]
+        if b - last > 0.05:
+            n = max(1, round((b - last) / step))
+            out += [last + (b - last) * k / n for k in range(1, n + 1)]
+    return out
+
+
+def _on_beats(seq: list[dict], beats: list[float]) -> list[dict]:
+    """Shot lengths moved onto the beat: each shot starts on a beat and lasts whole beats (3 for a photo; for a clip,
+    as many as its planned length holds, 2 to 7). Never more than the clip itself has: a clip shorter than one beat is
+    cut early, and the next cut is on the beat again."""
+    step = float(np.median(np.diff(beats))) if len(beats) > 1 else 0.5
+    beats = _beat_grid(beats)
     at = lambda i: beats[i] if i < len(beats) else beats[-1] + (i - len(beats) + 1) * step  # noqa: E731
     out, i, t = [], 0, 0.0
     for s in seq:
         n = 3 if s["kind"] != "video" else int(min(7, max(2, round(s["sec"] / step))))
+        most = float("inf")
         if s["kind"] == "video" and s.get("duration"):
-            while n > 1 and at(i + n) - t > float(s["duration"]) - 0.2:
+            most = t + max(0.5, float(s["duration"]) - 0.2)
+            while n > 1 and at(i + n) > most:
                 n -= 1
-        end = at(i + n)
+        end = min(at(i + n), most)
         out.append({**s, "sec": round(end - t, 3)})
         t, i = end, i + n
+        while i > 0 and at(i - 1) > end + 1e-6:  # cut early: the next shot counts from the first beat after the cut
+            i -= 1
     return out
+
+
+def _within_clips(seq: list[dict]) -> list[dict]:
+    """No clip on screen for longer than it lasts: the cold open and "previously" give every clip the same seconds, and
+    a clip of 1.2 s may be in them. render_shot stops the whole film at a shot that comes out short."""
+    return [{**s, "sec": min(s["sec"], float(s["duration"]))} if s["kind"] == "video" and s.get("duration") else s for s in seq]
 
 
 def background_priority() -> None:
@@ -2772,6 +2796,7 @@ def build(n: int, music: bool = True, workers: int = 6) -> dict:
         beats = _beats(bed) if bed else []
         if len(beats) > 8:
             seq = _on_beats(seq, beats)
+    seq = _within_clips(seq)
     print(f"STAGE 1/4 {len(seq)} shots to 1920x1080 ({look})", flush=True)
     target = _targets(seq)
     shown = windows()  # moments of each clip the plan's other videos show: this one takes others

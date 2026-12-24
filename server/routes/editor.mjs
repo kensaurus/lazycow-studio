@@ -21,6 +21,20 @@ export function editorRoutes(use) {
       const job = startRender(b.slug);
       return send(res, 200, { project, job: { slug: job.slug, status: job.status } });
     }
+    /* A reel about one thing that happened (py/studio/happening.py): what was filmed by day, the days with the most
+       never-shown pictures first; then a draft from the files chosen, in their order, with the maker's own words. */
+    if (req.method === "GET" && url.pathname === "/api/happenings") {
+      const q = url.searchParams, limit = Number(q.get("limit") || 30), each = Number(q.get("each") || 40);
+      if (![limit, each].every((n) => Number.isInteger(n) && n >= 1 && n <= 400)) return send(res, 400, { error: "limit and each: whole numbers, 1 to 400", code: "bad_input" });
+      return send(res, 200, await askWorker({ cmd: "happenings", limit, each, people: q.get("people") === "1", where: String(q.get("where") || "").slice(0, 200) }));
+    }
+    if (req.method === "POST" && url.pathname === "/api/happenings") {
+      const { render, ...reel } = await body(req);
+      if (reel.slug !== undefined && !SLUG_RX.test(String(reel.slug))) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if (render !== false) diskGuard();
+      const project = await askWorker({ cmd: "happening_make", reel });
+      return send(res, 200, { project, job: render === false ? null : jobView(startRender(project.slug)) });
+    }
     if (req.method === "POST" && url.pathname === "/api/project") {
       const b = await body(req);
       if (!SLUG_RX.test(b.project?.slug || "")) return send(res, 400, { error: "bad slug" });

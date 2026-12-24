@@ -31,9 +31,10 @@ SETTINGS_FILE = DATA / "autopost.json"
 DEFAULTS: dict = {
     # themeDays: no reel of the same theme within this many days on any network (0: Facebook's own rule only);
     # skipStalled: a network Learn › Reach marks stalled is not booked; rankByScore: best score first (BL-055).
+    # skipSeen: a reel that repeats what a network's viewers saw lately, or is out of season, is not booked there (studio.seen).
     # tiktokPerDay: TikTok posts a day (1-4), each at one of its listed hours (owner, 25 Nov: "2-3 videos a day").
     "plan": {"on": True, "networks": [], "aheadDays": 14, "tiktokAheadDays": 9, "tiktokPerDay": 1, "hour": 9, "themeDays": 3,
-             "skipStalled": True, "rankByScore": True},
+             "skipStalled": True, "rankByScore": True, "skipSeen": True},
     "verify": {"on": True, "missingAfterH": 6},
     "catchUp": {"on": True, "graceH": 2},
     "tidy": {"on": True},

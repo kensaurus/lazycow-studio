@@ -26,6 +26,7 @@ from studio.picks import drew, settle
 def _asset(asset_id: int) -> dict:
     from studio.db import connect
     from studio.library import VOCAB, _migrate, usage
+    from studio.media import taken
 
     with connect() as con:
         _migrate(con)
@@ -39,7 +40,7 @@ def _asset(asset_id: int) -> dict:
     return {
         "id": a["id"], "path": a["path"], "file": Path(a["path"]).name, "kind": a["kind"],
         "duration": a["duration"], "width": a["width"], "height": a["height"], "fps": a["fps"], "codec": a["codec"],
-        "device": a["device"], "captured": a["captured_at"], "lat": a["lat"], "lon": a["lon"], "near": a["near_ranch"],
+        "device": a["device"], "captured": taken(a["captured_at"], a["kind"]), "lat": a["lat"], "lon": a["lon"], "near": a["near_ranch"],
         "mb": round((a["size"] or 0) / 1e6, 1),
         "tags": [{"tag": t, "ja": VOCAB[t][1] if t in VOCAB else t, "score": round(s, 3)} for t, s in tags] if isinstance(tags, list) else [],
         "faces": lib.get("faces"), "sharp": lib.get("sharp"), "expo": lib.get("expo"), "orientation": lib.get("orientation"),
@@ -463,7 +464,7 @@ def shot_checks(reel: dict, rows: dict | None = None, rendered_faces: dict | Non
 TEXT_STYLES = ("column", "centre", "lower", "split")  # shared/story-layout.mjs STYLES
 
 
-def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = None, night: bool = False, learned: bool = False) -> dict:
+def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = None, night: bool = False, learned: bool = False, skip: tuple = ()) -> dict:
     """A different look for each new version of a theme: another text layout than the theme's own,
     a type pairing, colours, word motion and grade (studio.typekits),
     the effects (whooshes, riser, hit) on three times in four, and a picture look (shared/looks.json):
@@ -480,7 +481,7 @@ def vary_look(project: dict, theme_style: str, rng, theme_look: str | None = Non
     project["sfx"] = rng.random() < 0.75
     # mirror folds people in two: chosen by hand, for landscapes. print (the photo dump) sets each shot as a print on a
     # background, a border, and Instagram shows reels "with borders" less often (Help Center, read 7 Dec 2026): by hand only.
-    looks = [k for k in LOOKS if (night or k != "ember") and k not in ("mirror", "print")]
+    looks = [k for k in LOOKS if (night or k != "ember") and k not in ("mirror", "print", *skip)]
     # Any look or the plain picture, the ones seen least around now more often (studio.novelty: 0.6 x ln(1 + exposure),
     # one Gumbel draw at tau 0.35): a uniform choice let a look run three reels in a row.
     from studio import novelty
@@ -1016,6 +1017,18 @@ def handle(req: dict) -> object:
         from studio.review_actions import list_drafts
 
         return list_drafts()
+    if cmd == "seen":
+        # What each network's viewers have seen (studio.seen): `book` for the week planner, else the page's report.
+        from studio import seen
+
+        return seen.book() if req.get("book") else seen.report()
+    if cmd in ("happenings", "happening_make"):
+        # A reel about one thing that happened, from the pictures of that day (studio.happening).
+        from studio import happening
+
+        if cmd == "happening_make":
+            return happening.make(req.get("reel") or {})
+        return happening.found(int(req.get("limit") or 30), int(req.get("each") or 40), bool(req.get("people")), req.get("where") or None)
     if cmd in ("theme_plan", "plan_inputs", "diverse"):
         return _diversity(cmd, req)
     if cmd == "paused_looks":

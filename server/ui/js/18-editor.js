@@ -38,7 +38,7 @@ Object.assign(I18N.en, {
   "ins.layerhelp": "Changes need Save & render. A layer never sits on the first half second, never overlaps another and never repeats a clip of this reel.", "ins.layergone": "Layer removed. Save & render to apply.", "ins.layerchg": "Layer changed. Save & render to apply.",
   "ins.caption": "Caption", "ins.ja": "Japanese", "ins.en": "English", "ins.rule": "Rule", "ins.rulev": "Prices and claims are checked against your approved lines when it renders.", "ins.playb": "Play", "ins.pauseb": "Pause",
   "ins.unusedtip": "Not used in any reel yet", "ins.usedtip": "Used in: {l}", "ins.nofaces": "no faces", "ins.nofacestip": "Hide clips with faces", "ins.atplace": "my place", "ins.atplacetip": "Only footage taken at your place, by GPS or by its folder", "ins.hidden": "hidden",
-  "ins.style": "Style changed. Save & render to apply.", "ins.surprise": "Surprise me", "ins.surprisetip": "A new type, colours, motion and grade at random", "ins.dress": "Type, colours and motion", "ins.house": "standard", "ins.d.typeKit": "Type", "ins.d.palette": "Colours", "ins.d.motion": "Words arrive", "ins.d.grade": "Colour grade",
+  "ins.style": "Style changed. Save & render to apply.", "ins.surprise": "Surprise me", "ins.surprisetip": "A new type, colours, motion and grade at random", "ins.dress": "Type, colours and motion", "ins.house": "standard", "ins.d.typeKit": "Type", "ins.d.palette": "Colours", "ins.d.motion": "Words arrive", "ins.d.ending": "End card", "ins.d.grade": "Colour grade",
   "ins.pickin": "Put the playhead inside a clip", "ins.picktime": "Pick a time first", "ins.qdone": "Trimmed left of the playhead (Q)", "ins.wdone": "Trimmed right of the playhead (W)", "ins.clipgone": "Clip removed, the rest closed up", "ins.capgone": "Caption removed",
   "ins.copied": "Post text copied", "ins.reminder": "Reminder set: {n} {t}", "ins.marked": "Marked posted", "ins.snapon": "Snapping on", "ins.snapoff": "Snapping off",
 });
@@ -54,7 +54,7 @@ Object.assign(I18N.ja, {
   "ins.layerhelp": "変更は「保存して書き出し」で反映されます。最初の0.5秒には置けず、重ならず、このリールのクリップは繰り返しません。", "ins.layergone": "レイヤーを削除しました。「保存して書き出し」で反映されます。", "ins.layerchg": "レイヤーを変えました。「保存して書き出し」で反映されます。",
   "ins.caption": "字幕", "ins.ja": "日本語", "ins.en": "英語", "ins.rule": "ルール", "ins.rulev": "書き出すときに、値段や表現を承認済みの言葉と照らし合わせます。", "ins.playb": "再生", "ins.pauseb": "一時停止",
   "ins.unusedtip": "どのリールにもまだ使っていません", "ins.usedtip": "使ったリール：{l}", "ins.nofaces": "顔なし", "ins.nofacestip": "顔が映ったクリップを隠す", "ins.atplace": "自分の場所", "ins.atplacetip": "GPSかフォルダーから、ご自分の場所で撮ったとわかる素材だけ", "ins.hidden": "非表示",
-  "ins.style": "スタイルを変えました。「保存して書き出し」で反映されます。", "ins.surprise": "おまかせ", "ins.surprisetip": "書体・色・動き・色調をランダムに変えます", "ins.dress": "書体・色・動き", "ins.house": "標準", "ins.d.typeKit": "書体", "ins.d.palette": "色", "ins.d.motion": "文字の出方", "ins.d.grade": "色調",
+  "ins.style": "スタイルを変えました。「保存して書き出し」で反映されます。", "ins.surprise": "おまかせ", "ins.surprisetip": "書体・色・動き・色調をランダムに変えます", "ins.dress": "書体・色・動き", "ins.house": "標準", "ins.d.typeKit": "書体", "ins.d.palette": "色", "ins.d.motion": "文字の出方", "ins.d.ending": "終わり方", "ins.d.grade": "色調",
   "ins.pickin": "再生位置をクリップの中に置いてください", "ins.picktime": "先に日時を選んでください", "ins.qdone": "再生位置より左をカットしました（Q）", "ins.wdone": "再生位置より右をカットしました（W）", "ins.clipgone": "クリップを削除し、間を詰めました", "ins.capgone": "字幕を削除しました",
   "ins.copied": "投稿文をコピーしました", "ins.reminder": "リマインダーを設定しました：{n} {t}", "ins.marked": "投稿済みにしました", "ins.snapon": "スナップをオンにしました", "ins.snapoff": "スナップをオフにしました",
 });
@@ -563,11 +563,23 @@ const chOf = (net) => (net === "youtube" ? "youtube-shorts" : net);
    computer's: a PC in Singapore posting for Japan must not shift every slot by an hour. Times are saved with
    their offset ("2026-11-12T19:00+09:00"); old entries without one were picked in this computer's zone. */
 const PC_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
-function audTz() { try { if (AUD_TZ) { new Intl.DateTimeFormat("en", { timeZone: AUD_TZ }); return AUD_TZ; } } catch { /* unknown name: use this computer's */ } return PC_TZ; }
+/* Every date on a page goes through these. Making a new formatter for each held Review for 0.6 s and Posting for 0.2 s
+   (24 Dec 2026), so each zone's formatter is made once, and a minute already worked out is kept. */
+const tzKnown = new Map(), wallFmt = new Map(), wallKept = new Map();
+function audTz() {
+  if (!AUD_TZ) return PC_TZ;
+  if (!tzKnown.has(AUD_TZ)) { let ok = true; try { new Intl.DateTimeFormat("en", { timeZone: AUD_TZ }); } catch { ok = false; /* unknown name: use this computer's */ } tzKnown.set(AUD_TZ, ok); }
+  return tzKnown.get(AUD_TZ) ? AUD_TZ : PC_TZ;
+}
 function wallOf(ms, tz = audTz()) {
+  const key = `${tz} ${Math.floor(ms / 60000)}`, kept = wallKept.get(key); if (kept) return kept;
+  if (!wallFmt.has(tz)) wallFmt.set(tz, new Intl.DateTimeFormat("en-CA", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }));
   const o = {};
-  for (const p of new Intl.DateTimeFormat("en-CA", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(ms)) o[p.type] = p.value;
-  return `${o.year}-${o.month}-${o.day}T${o.hour}:${o.minute}`;
+  for (const p of wallFmt.get(tz).formatToParts(ms)) o[p.type] = p.value;
+  const wall = `${o.year}-${o.month}-${o.day}T${o.hour}:${o.minute}`;
+  if (wallKept.size > 20000) wallKept.clear();
+  wallKept.set(key, wall);
+  return wall;
 }
 // "2026-11-12T19:00" read as a wall clock in the audience zone → "2026-11-12T19:00+09:00".
 /* Two kinds of time: a stored post time (with its offset, or bare = this computer's local time, read by new Date())
@@ -600,11 +612,12 @@ function nextSlot(hour = 19) {
 let postsLoaded = false, postsFailed = false, postsLogIn = false, postsError = "";
 async function loadPosting() {
   let failed = false, answered = "";
+  const first = !postsLoaded;  // like loadOverview: the last list at once, the real one a few seconds later (pollPosts)
   const keep = (old) => (err) => { failed = true; if (err && !err.offline && !err.blocked && err.message) answered ||= err.message; return old; };
-  [yt, postsLog, connections] = await Promise.all([api("/api/youtube").catch(keep(yt)), api("/api/posts").then((v) => { postsLogIn = true; postsLog = v; return v; }).catch(keep(postsLog)), api("/api/connections").catch(keep(connections))]);
+  [yt, postsLog, connections] = await Promise.all([api("/api/youtube").catch(keep(yt)), api(first ? "/api/posts?last=1" : "/api/posts").then((v) => { postsLogIn = true; postsLog = v; return v; }).catch(keep(postsLog)), api("/api/connections").catch(keep(connections))]);
   postsFailed = failed && !postsLoaded;
   postsError = failed ? answered : "";
-  if (!failed) { postsLoaded = true; postsHash = JSON.stringify(postsLog.map((p) => [p.id, p.status, p.at, p.url, p.seen_at])); postNews(postsLog); loadStale(); if (page === "posting") loadAuto(); }
+  if (!failed) { postsLoaded = true; postsHash = JSON.stringify(postsLog.map((p) => [p.id, p.status, p.at, p.url, p.seen_at])); postNews(postsLog); if (first) setTimeout(pollPosts, FIRST_CHECK); loadStale(); if (page === "posting") loadAuto(); }
   if (failed) { setTimeout(() => loadPosting(), 4000); if (postsLoaded) toast(`${ico("alert", "sm")} ${tr("load.stale")}`, 4000); }
   lastSync = Date.now(); paintSync();
   if (overviewLoaded) { paintReelCount(); setTitle(); }
@@ -1105,7 +1118,7 @@ api("/api/spec").then((s) => { specFormats = s.formats; paintSafe(); }).catch(()
 /* A reel's type pairing, colours, how its words arrive and its colour grade (shared/type-kits.json). New reels draw
    them at random (py/studio/typekits.py); here the person sees them and picks any, or rolls a new set. */
 let typeKits = null;
-const DRESS = [["typeKit", "kits"], ["palette", "palettes"], ["motion", "motions"], ["grade", "grades"]];
+const DRESS = [["typeKit", "kits"], ["palette", "palettes"], ["motion", "motions"], ["ending", "endings"], ["grade", "grades"]];
 api("/api/typekits").then((t) => { typeKits = t; if (edit) renderAll(); }).catch(() => {});
 function dressBlock() {
   if (!typeKits || !edit) return "";

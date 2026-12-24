@@ -216,13 +216,19 @@ OUTSIDE_TAGS = VIEW_TAGS | {"tent", "car", "parking", "road", "deck"}
 BUILT_MARGIN = 0.03  # CLIP: "a house or a building" over "open nature with no buildings" by this much (14 Nov, 12 real clips)
 
 
-def built(emb) -> bool | None:
-    """Does a clip (its CLIP embedding) show a building? Tags miss a house at the end of a road (nightfire-1114)."""
+def built_score(emb) -> float | None:
+    """How much more a clip (its CLIP embedding) looks like a building than like open nature."""
     if emb is None:
         return None
     from studio.library import text_embedding
 
-    return float(emb @ text_embedding("a photo of a house or a building") - emb @ text_embedding("a photo of open nature, fields and mountains with no buildings")) > BUILT_MARGIN
+    return float(emb @ text_embedding("a photo of a house or a building") - emb @ text_embedding("a photo of open nature, fields and mountains with no buildings"))
+
+
+def built(emb) -> bool | None:
+    """Does a clip show a building? Tags miss a house at the end of a road (nightfire-1114)."""
+    score = built_score(emb)
+    return None if score is None else score > BUILT_MARGIN
 
 
 NEAR_BUILDING_TAGS = {"building", "deck", "parking", "shop", "interior", "kitchen", "desk", "car"}  # cars stand in the car park by the lodge
@@ -332,7 +338,8 @@ def picture_fits(ja: str, shots: list[dict]) -> bool:
 
 
 def shot_facts(shots: list[dict]) -> list[dict | None]:
-    """Season and time of day of each shot, from the library (None for a clip the library does not know)."""
+    """What the library knows of each shot (None for a clip it does not know): season, time of day, tags, and whether it
+    shows a building, with the score behind that (studio.replay keeps the score: the margin is part of the rule)."""
     from studio.db import connect
     from studio.reels import resolve
 
@@ -346,7 +353,9 @@ def shot_facts(shots: list[dict]) -> list[dict | None]:
                 continue
             row = con.execute("SELECT l.season, l.tod, l.top, l.emb FROM library l JOIN assets a ON a.id = l.asset_id WHERE a.path = ?", (path,)).fetchone()
             emb = np.frombuffer(row[3], dtype="float32") if row and row[3] is not None else None
-            out.append({"season": row[0], "tod": row[1], "tags": _tags(row[2]), "built": built(emb)} if row else None)
+            score = built_score(emb)
+            out.append({"season": row[0], "tod": row[1], "tags": _tags(row[2]), "built": None if score is None else score > BUILT_MARGIN,
+                        "builtScore": score} if row else None)
     return out
 
 

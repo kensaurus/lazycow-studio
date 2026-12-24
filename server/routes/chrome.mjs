@@ -16,7 +16,7 @@ import { NET_RX, SLUG_RX, approvalRefusal } from "../trust.mjs";
 
 /** @param {Record<string, any>} use */
 export function chromeRoutes(use) {
-  const { ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perfCached, ask, diskGuard, helperScheduleCheck, lighterCopy,
+  const { ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy,
     startHelperSchedule, startPerfBrowser, jobView, manifests, reviewRows, send, allowed, body, shareLink } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     /* ---------- the browser helper: a Chrome window the studio drives (server/helper.mjs) ---------- */
@@ -142,8 +142,10 @@ export function chromeRoutes(use) {
         .map((m) => ({ slug: m.slug, headline: headlineOf(m, m.channels?.[0]), networks: nets.filter((n) => postFor(m, n)) }));
       const notApproved = asked ? asked.filter((s) => !approved.has(s)) : [];
       const tz = AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const band = (await perfCached("times", {}).catch(() => null))?.best?.hour || "";  // BL-250, as the daily plan
-      const r = planWeek({ reels, networks: nets, posts, start: b.start, days, timeZone: tz, slots: postSlots(channelsView(), tz, band) });
+      const band = (await perf("times", {}).catch(() => null))?.best?.hour || "";  // BL-250, as the daily plan
+      // Reels the person names are booked as asked; without names, one that repeats what the network showed stays out.
+      const seen = asked ? null : await seenBook();
+      const r = planWeek({ reels, networks: nets, posts, start: b.start, days, timeZone: tz, slots: postSlots(channelsView(), tz, band), seen });
       if (b.confirm !== true) return send(res, 200, { dryRun: true, ...r, notApproved });
       const batch = { signin: new Set() };
       for (const p of r.plan) {

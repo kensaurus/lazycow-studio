@@ -2,6 +2,48 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.52.0 (2026-12-24)
+
+### Added
+- **What viewers have seen** (Make › Footage › Seen again): per channel, how much of each video its viewers had already seen,
+  the scenes and facts shown most, and the pictures nobody has seen. Explainers count too, and the same view under another
+  file name is the same scene. Agents: `seen_again`.
+- Plan posts does not book a reel that repeats more than 55% of what a channel showed in the last 60 days, or that shows
+  another season, and says why. A switch on the Seen again page turns it off.
+- **By day** (Make › Footage): a reel about one thing that happened. Tap that day's pictures in order, write the title and a
+  few lines. Photos always move and stay at most 1.5 s; a 360 shot can end on what you choose. Agents: `find_happenings`, `make_happening`.
+- Four end cards. Each new reel draws one, and what the last reels used comes up less; change it in the reel editor (**End card**). Before, every reel
+  ended the same way.
+- Cameras that delete their films after some days (a sky camera, a trail camera): the studio copies the new ones into your
+  library before they go, from a folder here or on another computer of yours over SSH. A film still being recorded waits, and a name used again never
+  replaces a film (Make › Footage › Sources). Agents:
+  `keep_camera_films`.
+- App videos: four new kinds of scene in a story. A part of the screen comes off it, large enough to read (`lift`); several
+  pictures at once (`pile`, `wall`, `storm`); short lines that run past and stop on your words (`roll`); and your own line at
+  the end (`end.words`). Agents can write them with `app_stories`.
+- **After a change to the words-and-picture rule, see what else it changed:** `python -m studio replay` asks the rule again about every line that was already judged,
+  and lists the bad ones that pass again and the good ones it now refuses. No video, no AI, and the cases stay on your computer (`docs/architecture.md`). Agents:
+  `replay_lines`. Suggested by a reader (#93).
+- A Google Play banner (1024 x 500) in the look of an app's videos: `python -m studio.product banner`.
+
+### Changed
+- Wide app videos: the phone is larger, crosses from side to side, and the colour behind it changes with each scene.
+- Google Play videos end without a button, price or store name, and the studio warns about words Google does not allow, and
+  about videos over 30 seconds.
+- Long Japanese lines in reels break between phrases, never inside a word.
+- **One look on every page** (`docs/one-look.md`): one kind of tab, one kind of filter, plain headings and quiet frames in place of
+  four tab styles, black strips and grey windows. A button's icon shows its kind.
+- **Pages open faster.** The next page's numbers are read while you point at its tab or while the studio is idle, and counting a
+  visit no longer throws away what was just read. A new tab starts with the last known reels and posts, and checks
+  them a few seconds later. A video starts about as soon as you press Play, also while the page is still filling in.
+
+### Fixed
+- Long videos: a part stopped with "came out short" when its music starts softly or one of its clips is very short. The cut now
+  never asks a clip for more seconds than it has.
+- App videos: a recording that ended jumped back to its first moment while the next scene came in.
+- A photo taken in the evening was counted to the next day (in Japan, any photo after 15:00): its time was read as UTC. Dates
+  printed on reels and explainers were wrong by a day for such photos. Your library is read correctly without a new scan.
+
 ## 0.51.5 (2026-12-24)
 
 A security review of the whole studio, the API and the MCP server. **Please update**, above all if you open project files

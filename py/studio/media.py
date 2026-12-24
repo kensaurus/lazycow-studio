@@ -16,7 +16,7 @@ import json
 import math
 import re
 import subprocess
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 from studio.config import SPEC, ffprobe_bin
@@ -178,6 +178,15 @@ def _sibling(path: Path) -> Path | None:
     return None
 
 
+def taken(captured_at: str | None, kind: str | None) -> str | None:
+    """A catalogue time as every reader should take it. A photo's EXIF time is the camera's own clock and says no zone,
+    yet until 24 Dec 2026 it was stored as if it were UTC ("+00:00"), so a photo taken after 15:00 in Japan was counted
+    to the next day. Such a stamp loses its false zone here; new ones are stored without it. A photo whose time really
+    is UTC ends in Z."""
+    text = str(captured_at or "")
+    return text.removesuffix("+00:00") if kind == "photo" and text.endswith("+00:00") else captured_at
+
+
 def exif_photo(path: Path) -> dict:
     try:
         from PIL import Image
@@ -217,7 +226,7 @@ def exif_photo(path: Path) -> dict:
     try:
         raw = exif.get(306) or exif.get(36867)
         if raw:
-            captured = datetime.strptime(str(raw), "%Y:%m:%d %H:%M:%S").replace(tzinfo=timezone.utc).isoformat()
+            captured = datetime.strptime(str(raw), "%Y:%m:%d %H:%M:%S").isoformat()  # the camera's own clock: no zone
     except (ValueError, TypeError, AttributeError):
         captured = None
     return {"width": width, "height": height, "lat": lat, "lon": lon, "captured_at": captured, "tags_hint": TAGS.get(271)}

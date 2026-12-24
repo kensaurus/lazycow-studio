@@ -1,0 +1,25 @@
+/* Footage › Seen again (server/ui/js/47-seen.js): channels beside one chart, then two rows of pictures. */
+.sn-body { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 16px; align-items: stretch; margin: 10px 0 14px; }
+.sn-nets { list-style: none; margin: 0; padding: 0; max-height: 268px; overflow: auto; }
+.sn-net { display: grid; grid-template-columns: 20px minmax(0, 1fr) 70px 42px 54px; gap: 8px; align-items: center; width: 100%; padding: 5px 6px; border: 0; background: none; text-align: left; }
+.sn-net b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.sn .sn-net.on, .sn .sn-net:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); box-shadow: inset 3px 0 0 var(--ink); }
+.sn-net .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+.sn-m { height: 8px; background: var(--line); display: block; }
+.sn-m i { display: block; height: 100%; background: #c8553d; }
+.sn-chart { border: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; }
+.sn-bars { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 220px; padding: 0 10px; flex: 1 0 220px; }
+.sn-bar { flex: 1 1 0; min-width: 4px; max-width: 34px; height: 100%; display: flex; align-items: flex-end; }
+.sn-bar i { display: block; width: 100%; background: #2f8f5b; }
+.sn-bar.over i { background: #c8553d; }
+.sn-bar.ahead i { opacity: 0.55; }
+.sn-bar:hover i, .sn-bar:focus-visible i { outline: 2px solid var(--ink); }
+.sn-max { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--ink); opacity: 0.5; pointer-events: none; }
+.sn-c-ok { background: #2f8f5b; } .sn-c-over { background: #c8553d; } .sn-c-ahead { background: #9a9a92; }
+.sn-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.sn-two h3 { margin: 0 0 6px; font-size: 13px; }
+.sn-pics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.sn-pic { position: relative; aspect-ratio: 1; background: var(--line); }
+.sn-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sn-pic b { position: absolute; right: 0; bottom: 0; padding: 1px 5px; font-size: 11px; background: var(--ink); color: var(--bg); }
+@media (max-width: 900px) { .sn-body, .sn-two { grid-template-columns: 1fr; } }

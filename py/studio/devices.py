@@ -69,9 +69,15 @@ def _t(item: dict) -> float | None:
     if not v:
         return None
     try:
-        return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+        t = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
     except ValueError:
         return None
+    if not t.tzinfo:  # the camera's own clock: the audience's zone, as staging._local reads it, not this computer's
+        from studio.posting import audience_tz
+        from studio.staging import JST
+
+        t = t.replace(tzinfo=audience_tz() or JST)
+    return t.timestamp()
 
 
 def camera(item: dict) -> str:

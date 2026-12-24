@@ -96,7 +96,7 @@ test("renderPosting with posts and overview failed shows Couldn't load posts and
 
 test("booked posts show on Posting once the posts log is in, even when YouTube and the connections return 500", async () => {
   const booked = [{ id: 7, slug: "lunch-1201", network: "instagram", status: "scheduled", at: "2026-12-20T19:00+09:00", url: "" }];
-  const h = page((p) => (p === "/api/posts" ? Promise.resolve(booked) : Promise.reject(new Error(PY))));
+  const h = page((p) => (p.split("?")[0] === "/api/posts" ? Promise.resolve(booked) : Promise.reject(new Error(PY))));
   await h.loadPosting();
   h.failOverview(PY);
   h.renderPosting();

@@ -55,6 +55,25 @@ The intro shows an app. A **story** explains it: what a person presses, and what
 
 A press always needs the real screen that comes after it, so a video cannot show something the app does not do. Typed words are the letters of the next picture.
 
+**More kinds of scene** (from an agent or the API, for now):
+
+| Field | What it does |
+|---|---|
+| `lift` | The part of a screen that comes off it, large enough to read on a small phone |
+| `as`: `pile`, `wall`, `storm` with `pics` | Two to eight pictures at once: prints on a table, a wall, or flying past |
+| `as`: `roll` with `others` | Short lines run past and stop on your words |
+| `end.words` | The line under the app's name at the end |
+
+In a wide video, the phone crosses to the other side with each scene, and the colour behind it changes.
+
+**For Google Play.** Use the format `play-promo--<story id>`. The end then shows no button, price or store name, and the studio warns when the words ask people to download, or when the video is over 30 seconds: Google plays the first 30 by itself, without sound. The banner that covers the video (1024 x 500) is made in the same look:
+
+```bash
+echo '{"name":"quiet-notes","words":"Notes that stay quiet","pieces":[{"pic":"home","at":{"x":0,"y":0.1,"w":1,"h":0.3}},{"pic":"note"}]}' | python -m studio.product banner
+```
+
+It takes two to four parts of your pictures. The words leave the middle free, where Google puts its play button.
+
 **How names are said.** A Japanese voice reads names in Latin letters badly. Under **Voice**, write such a name in kana (`Solo App`: `ソロアップ`). The words on the screen stay as they are. Common words, such as PDF and e-Tax, are already known ([shared/readings.json](../shared/readings.json)).
 
 For agents: MCP `app_stories` reads and writes them, and `make_product_video` with `story` renders one. In the API, `POST /api/product/kit` takes `stories`, and a story's video has the format `social-9x16--<story id>` wherever a preset is named.

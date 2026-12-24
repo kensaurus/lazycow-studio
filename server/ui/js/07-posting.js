@@ -218,7 +218,7 @@ function renderPosting() {
     // only the networks in use: a network turned off with nothing on it was a faded column nobody could explain
     const MNETS = POST_NETS.filter((n) => netsInUse().includes(n) || pageRows.some((r) => postState(r.slug)[n]));
     body = `<div class="row ptools">${segBar(counts)}${vxPostBar(R)}<div class="search" style="width:min(280px,100%);margin:0">${ico("search", "sm")}<input id="postQ" value="${esc(postQ)}" placeholder="${esc(tr("posting.find"))}" aria-label="${esc(tr("posting.find"))}">${why("posting.reelsvsposts")}</div></div>
-      <details class="pfold plegend"><summary>${tr("posting.legend")}</summary>${why("posting.hint")}</details>
+      <details class="pfold plegend"><summary>${tr("posting.legend")}${why("posting.hint")}</summary></details>
       <div class="matrix-wrap">
         <table class="matrix">
           <thead><tr><th>${tr("posting.reel")}</th><th>${tr("posting.state")}</th>${MNETS.map((n) => `<th title="${esc(NET_NAME[n] || n)}">${netLogo(n, "sm")}</th>`).join("")}</tr></thead>
@@ -588,8 +588,7 @@ function plannerHtml() {
   const P = planner, plan = plannerPlan(), days = [...new Set(plan.map((x) => x.day))];
   const ytN = plan.filter((x) => x.net === "youtube").length;
   return `<div class="lightbox" data-plclose="1"><div class="lb-card planner" role="dialog" aria-modal="true" aria-label="${esc(tr("plan.title"))}">
-    <div class="pk-head"><h3>${ico("cal")} ${tr("plan.title")}</h3><span class="grow"></span><button data-plclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
-    ${why("plan.lead")}
+    <div class="pk-head"><h3>${ico("cal")} ${tr("plan.title")}${why("plan.lead")}</h3><span class="grow"></span><button data-plclose="1" data-kind="quiet">${ico("x", "sm")}${tr("src.close")}</button></div>
     <div class="row wrap">${netsInUse().map((n) => planReady(n)
       ? `<label class="toggle ${P.nets.has(n) ? "on" : ""}"><input type="checkbox" data-plnet="${n}" ${P.nets.has(n) ? "checked" : ""}>${netLogo(n, "sm")} ${esc(NET_NAME[n])}${planBooks(n) ? "" : ` <span class="meta">${tr("plan.reminder")}</span>`}${tcStalled().has(n) ? ` <span class="tc-test">${esc(tr("tc.test.paused"))}</span>` : ""}</label>`
       : `<button class="toggle warnline" data-plclose="1" data-goto="accounts">${netLogo(n, "sm")} ${esc(NET_NAME[n])} <span class="meta">${tr("plan.connect")}</span></button>`).join("")}</div>

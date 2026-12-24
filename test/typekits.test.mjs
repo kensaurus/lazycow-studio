@@ -25,12 +25,16 @@ test("every font a kit uses is in public/fonts with its licence", () => {
 
 test("the composition reads the style props instead of fixed fonts and colours", () => {
   const story = readFileSync(new URL("src/Story.tsx", root), "utf8");
-  for (const prop of ["typeKit", "palette", "motion"]) assert.match(story, new RegExp(`${prop}\\??:`), `StoryProps.${prop}`);
+  for (const prop of ["typeKit", "palette", "motion", "ending"]) assert.match(story, new RegExp(`${prop}\\??:`), `StoryProps.${prop}`);
   const drawn = story.slice(story.indexOf("const Hook"));
   assert.doesNotMatch(drawn, /fontFamily: "(Shippori Mincho|Cormorant)"/, "a hard-coded font is left in the words");
   const kit = readFileSync(new URL("src/typekit.ts", root), "utf8");
   const union = /export type Motion = ([^;]+);/.exec(kit)[1].match(/"(\w+)"/g).map((s) => s.slice(1, -1));
   assert.deepEqual(union.sort(), t.motions.map((m) => m.id).sort());
+  const endings = /export type Ending = ([^;]+);/.exec(kit)[1].match(/"(\w+)"/g).map((s) => s.slice(1, -1));
+  assert.deepEqual(endings.sort(), t.endings.map((m) => m.id).sort());
+  const end = story.slice(story.indexOf("const End"), story.indexOf("The headline behind"));
+  for (const id of endings.filter((e) => e !== t.endings[0].id)) assert.ok(end.includes(`ending === "${id}"`), `the end card ${id} is never drawn`);
 });
 
 test("every palette has its colours and every grade only grades", () => {
@@ -41,6 +45,6 @@ test("every palette has its colours and every grade only grades", () => {
   }
 });
 
-test("each kit, palette, motion and grade has an English and a Japanese name", () => {
-  for (const list of ["kits", "palettes", "motions", "grades"]) for (const x of t[list]) assert.ok(x.en && x.ja, `${list}.${x.id}`);
+test("each kit, palette, motion, ending and grade has an English and a Japanese name", () => {
+  for (const list of ["kits", "palettes", "motions", "endings", "grades"]) for (const x of t[list]) assert.ok(x.en && x.ja, `${list}.${x.id}`);
 });

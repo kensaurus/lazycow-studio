@@ -484,6 +484,11 @@ def keyframes(move: str, seconds: float, direction: int = 1, yaw0: float = 0.0) 
     return [{"yaw": yaw0, "pitch": -6, "roll": 0, "fov": 85}, {"yaw": yaw0 + span * d, "pitch": -4, "roll": 0, "fov": 82}]
 
 
+def ending_on(across: float, move: str, seconds: float, direction: int = 1) -> float:
+    """The turn a move starts on so that it ends looking at across: 0..1 over the equirect picture, 0.5 straight ahead."""
+    return (across - 0.5) * 360 - keyframes(move, seconds, direction)[-1]["yaw"]
+
+
 CHANNELS = ("yaw", "pitch", "roll", "fov")
 EASES = {
     "smooth": _ease,

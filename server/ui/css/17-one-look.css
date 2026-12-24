@@ -1,0 +1,210 @@
+/* ---------- One look (docs/one-look.md; owner, 24 Dec 2026: "the uiux looks really weird … not good enough for production
+   release") ----------
+   Four tab styles, black title strips, grey 1997 windows and two-colour buttons had grown side by side. This part is the
+   last word on the things every page shares, so they are drawn once:
+     where you are    the bar's gold cell, then the page tabs: words, the open one underlined
+     a part of a page one soft bar, the open part a paper cell on it
+     a filter         separate chips with their counts, the picked one ink
+     a panel          paper, a hairline, a plain heading; no black strips
+     a button         a quiet frame, its kind in the icon; one filled button per view
+     a message        a dark slip under the bar, not a window
+   The setup wizard and About keep their 1997 windows: each is one moment, not a page people work in. */
+:root {
+  --soft: light-dark(#efece1, #22251d); --cell: light-dark(#fffefa, #33372b); --hair: light-dark(#dedacb, #34382d);
+  --open-line: light-dark(#1d1e19, #e3b84f); --h: 700 15px/1.35 var(--ui, system-ui);
+}
+:root[data-theme="light"] { color-scheme: light; } :root[data-theme="dark"] { color-scheme: dark; }
+
+/* Where you are: the page's name and its tabs stand on one line. */
+#home .pagehead { border-bottom: 1px solid var(--hair); }
+#home .pagehead::after { content: none; }
+#home .subtabs { gap: 2px; align-self: stretch; }
+#home .subtabs a { align-self: stretch; border: 0; margin: 0; padding: 7px 11px; font: 600 14.5px/1.4 var(--ui, system-ui); color: var(--mute); background: none; box-shadow: none !important; position: relative; }
+#home .subtabs a:hover { color: var(--ink); background: var(--soft); }
+#home .subtabs a.on { color: var(--ink); background: none; }
+#home .subtabs a.on::after { content: ""; position: absolute; left: 11px; right: 11px; bottom: 0; height: 3px; background: var(--open-line); }
+#home .subtabs .subn, #home .subtabs a.on .subn { background: var(--soft); color: var(--ink); font: 600 12px/1.5 var(--ui, system-ui); padding: 0 6px; }
+
+/* A part of the page: one soft bar. */
+#home :is(nav.tabs, .itabs, .posttabs) { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; margin: 0 0 14px; padding: 3px; border: 0; background: var(--soft); }
+#home :is(nav.tabs, .itabs, .posttabs) > a { border: 0; margin: 0; padding: 6px 13px; min-height: 32px; box-sizing: border-box; font: 600 13.5px/1.45 var(--ui, system-ui); color: var(--mute); background: none; box-shadow: none !important; }
+#home :is(nav.tabs, .itabs, .posttabs) > a:hover { color: var(--ink); }
+#home :is(nav.tabs, .itabs, .posttabs) > a.on { background: var(--cell); color: var(--ink); outline: 1px solid var(--hair); }
+#home .itabs .ktile { display: none; } #home .itabs a.on span { color: inherit; }
+#home .footstrip { border: 0; background: var(--soft); padding: 3px; gap: 2px; }
+#home .footstrip .fs-tab { border: 0; padding: 7px 14px; }
+#home .footstrip .fs-tab:hover { background: color-mix(in srgb, var(--cell) 55%, transparent); }
+#home .footstrip .fs-tab.on { background: var(--cell); color: var(--ink); outline: 1px solid var(--hair); }
+#home .footstrip .fs-tab.on span { color: var(--mute); } #home .footstrip .fs-tab.on.warn span { color: var(--bad); }
+
+/* A filter or a switch: chips. */
+#home .seg { gap: 6px; border: 0; padding: 0; background: none; }
+#home .seg > button, #home .seg > a { margin: 0; min-height: 32px; padding: 4px 12px; border: 1px solid var(--hair); background: none; font: 500 13.5px/1.45 var(--ui, system-ui); color: var(--mute); box-shadow: none !important; }
+#home .seg > :is(button, a):hover { color: var(--ink); border-color: var(--edge); }
+#home .seg > :is(button, a).on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+#home .seg > :is(button, a) :is(b, span) { font: 600 12.5px/1.45 var(--ui, system-ui); }
+
+/* A panel. */
+#home :is(.panel, .sheet, .rtool, .hm-box, .boardsheet) { border: 1px solid var(--hair); background: var(--panel); }
+#home :is(.panel, .sheet, .rtool) > :is(h2, h3):first-child, #home .hm-box > h3, #home .panel > .fh-head:first-child {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: none; color: var(--ink); font: var(--h) !important; letter-spacing: 0 !important; text-transform: none !important; border-bottom: 1px solid var(--hair); }
+#home :is(.panel, .sheet, .rtool) > :is(h2, h3):first-child :is(a, .meta, .why, .count), #home .hm-box > h3 :is(a, .meta, .why, .count) { color: var(--mute); }
+#home .hm-box > h3 { padding: 9px 14px; }
+#home :is(.hm-box, .panel, .sheet) > :is(h2, h3):first-child > svg.i { display: none; }
+
+/* The ? is a small round mark that never shouts. */
+.why { border-radius: 50% !important; border: 0; width: 17px; height: 17px; margin: 0 2px; background: var(--soft); color: var(--mute); font: 700 11px/1 var(--ui, system-ui); opacity: 1; }
+.why:is(:hover, :focus-visible) { background: var(--ink); color: var(--bg); }
+
+/* A button: its kind in the icon, no second block of colour. */
+:is(#home, .modal, .rvacts) :is([data-kind], #_):not(.primary, .on, .linkbtn, .linkish, .aip-link, .icon, .icon-only) { background: var(--panel); border-color: light-dark(#c9c5b5, #4a4f41); }
+:is(#home, .modal, .rvacts) :is([data-kind], #_):not(.primary, .linkbtn, .linkish, .aip-link, .icon, .icon-only):hover:not(:disabled) { background: var(--soft); border-color: var(--edge); }
+:is(#home, .modal) :is([data-kind], #_):not([data-kind="open"], [data-kind="quiet"], .linkbtn, .linkish, .aip-link, .icon, .icon-only) > svg.i:first-child,
+:is(#home, .modal) :is([data-kind], #_).primary:not([data-kind="open"], [data-kind="quiet"], .icon) > svg.i:first-child { width: 34px; padding: 0 10px; border-right: 0; background: none; color: var(--k-edge); }
+:is(#home, .modal) :is([data-kind], #_):not([data-kind="open"], [data-kind="quiet"], .linkbtn, .linkish, .aip-link, .icon, .icon-only):has(> svg.i:first-child) { padding-left: 34px; }
+:is(#home, .modal) :is([data-kind], #_).primary:not([data-kind="open"], [data-kind="quiet"], .icon) > svg.i:first-child { color: var(--k-type); }
+/* Bringing something in and asking AI have bright hues that shout as a fill: their main button is ink with the hue in its icon. */
+:is(#home, .modal) :is([data-kind="bring"], [data-kind="ai"]).primary:not(:disabled) { --k-fill: light-dark(#1d1e19, #ecebdf); --k-type: light-dark(#ffffff, #10130c); }
+:is(#home, .modal) :is([data-kind="bring"], [data-kind="ai"], #_).primary:not(.icon) { border-color: var(--k-fill); }
+:is(#home, .modal) :is([data-kind="bring"], [data-kind="ai"], #_).primary:not(.icon) > svg.i:first-child { color: light-dark(var(--k), var(--k-type)); }
+
+/* How much of something: a soft track, no frame. */
+#home :is(.mtr, .hbar) { height: 8px; border: 0; background: var(--soft); }
+
+/* A message: a slip, not a window. */
+#toast.toast { background: var(--t-bg); color: var(--t-fg); border: 1px solid var(--t-line); border-left: 3px solid var(--larch); box-shadow: 0 10px 28px rgb(0 0 0 / .22); padding: 11px 16px; font: 14px/1.5 var(--ui, system-ui); min-width: 0; max-width: min(560px, calc(100vw - 24px)); }
+#toast.toast::before { content: none; }
+#toast.toast a { color: #f1cd73; }
+#toast.toast .fixit { background: none; color: var(--t-fg); border: 1px solid #8f9485; }
+/* Waiting. */
+.loading-block.w9wait { background: none; border: 0; box-shadow: none; outline: 0; display: grid; gap: 0; width: min(420px, 100%); min-width: 0; margin: 12vh auto 0; }
+.w9wait > .w9title, .w9wait .w9hour { display: none; }
+.w9wait .w9waitbody { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0; color: var(--mute); text-align: center; font: 14.5px/1.5 var(--ui, system-ui); }
+.w9bar { height: 4px; border: 0; padding: 0; background: var(--soft); overflow: hidden; } .w9bar.sm { height: 4px; padding: 0; }
+#wz .w9bar { height: 18px; border: 2px solid; border-color: #404040 #fff #fff #404040; padding: 2px; background: #fff; }
+.app .w9bar i { background: var(--moss); } .app .w9bar.run i { animation-timing-function: ease-in-out; }
+/* The board of work and the tables. */
+#home .boardsheet.w9task { color: var(--ink); box-shadow: none; padding: 0 0 12px; }
+#home #board .boardsheet.w9task > h2 { background: none; color: var(--ink); font: var(--h); letter-spacing: 0; padding: 10px 14px; margin: 0 0 10px; border-bottom: 1px solid var(--hair); }
+#home #board .boardsheet.w9task > h2 img { display: none; } #home .boardsheet.w9task .bd-live { color: var(--mute); }
+#home .boardsheet.w9task .bjl { background: none; border: 0; padding: 0; } #home .boardsheet.w9task .sub { color: var(--mute); }
+#home .boardsheet.w9task > :not(h2) { margin-inline: 14px; }
+.w9task [data-kind] { color-scheme: inherit; }
+.bj-bar { height: 6px; border: 0; padding: 0; background: var(--soft); } .bj-bar i { background: var(--moss); transition: width .4s ease; }
+.rntable { border: 1px solid var(--hair); } .rntable thead th { background: none; color: var(--mute); border: 0; border-bottom: 1px solid var(--hair); }
+
+/* Comments: one reading column; a second only where the window has room for two, filled without holes. */
+#home .cm-main .cmlist { display: block; columns: 560px; column-gap: 14px; }
+#home .cmlist .cmcard { break-inside: avoid; margin: 0 0 12px; background: var(--panel); border-color: var(--hair); padding: 16px 18px; }
+#home .cmcard .cmtext { max-width: 72ch; margin: 0; }
+#home .cmcard:is(.st-answered, .st-skipped, .st-quiet) { opacity: 1; }
+#home .cm-side { padding-top: 14px; } #home .cm-side .cmsettings { display: none; } #home .cm-main { padding-top: 14px; } #home .cmfilter { margin: 0 0 14px; }
+
+/* A page with little on it stands in the middle of the window, not in its corner. */
+@media (min-width: 900px) and (min-height: 620px) {
+  .app.at-home .home:has(> .empty.mascot:last-child) { display: flex; flex-direction: column; }
+  .home > .empty.mascot:last-child { margin: auto; width: min(760px, 100%); box-sizing: border-box; padding: 28px 32px; }
+  .home > .empty.mascot:last-child > b { font: 700 22px/1.35 var(--title, inherit); }
+}
+#home .empty.mascot { border: 1px solid var(--hair); background: var(--panel); }
+#home .empty.mascot > img.kenji ~ span { border: 0; padding: 0; background: none; color: var(--mute); max-width: 56ch; } #home .empty.mascot > img.kenji ~ span::before { content: none; }
+
+/* The same three shapes where a page had its own. */
+#home :is(.ph-tabs, .exviews, .extabs) { display: flex; flex-wrap: wrap; gap: 2px; width: fit-content; max-width: 100%; padding: 3px; background: var(--soft); border: 0; }
+#home :is(.ph-tabs, .exviews, .extabs) > :is(button, a) { flex: none; border: 0; margin: 0; padding: 6px 13px; font: 600 13.5px/1.45 var(--ui, system-ui); color: var(--mute); background: none; box-shadow: none !important; }
+#home :is(.ph-tabs, .exviews, .extabs) > :is(button, a).on { background: var(--cell); color: var(--ink); outline: 1px solid var(--hair); }
+#home .exphone .exviews { background: var(--t-bg2); } #home .exphone .exviews > button { color: var(--t-dim); padding: 4px 12px; } #home .exphone .exviews > button.on { background: var(--t-fg); color: var(--t-bg); outline: 0; }
+#home :is(.pnets, .vxtypes, .ptypes) { gap: 6px; border: 0; }
+#home :is(.pnets, .vxtypes, .ptypes) > :is(a, button) { margin: 0; border: 1px solid var(--hair); min-height: 32px; padding: 4px 11px; font: 500 13.5px/1.45 var(--ui, system-ui); color: var(--mute); background: none; box-shadow: none !important; }
+#home :is(.pnets, .vxtypes, .ptypes) > :is(a, button) :is(b, span, .n) { font: 600 12.5px/1.45 var(--ui, system-ui); }
+#home :is(.pnets, .vxtypes, .ptypes) > :is(a, button):hover { color: var(--ink); border-color: var(--edge); }
+#home :is(.pnets, .vxtypes, .ptypes) > :is(a, button).on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+/* A picked row in a list: a wash and a line at its side; gold lines under rows read as separators. */
+#home :is(.fw-row, .rvq).on { box-shadow: inset 3px 0 0 var(--moss) !important; background: var(--soft); color: var(--ink); }
+
+/* Panels that had their own black frame or strip. */
+#home :is(.rtiles, .c-swim, .ks-nav, .tray, .pstatus, .lanes, .lpa) { border-color: var(--hair); }
+#home summary.fh-head h3 { color: var(--ink); }
+#home .tray h4 { background: none; color: var(--ink); font: var(--h); letter-spacing: 0; text-transform: none; padding: 10px 12px; border-bottom: 1px solid var(--hair); }
+#home :is(.lpa-head, .lpa > header) { background: none; color: var(--ink); border-bottom: 1px solid var(--hair); } #home .lpa-head :is(a, b, h3, span:not(.why)) { color: var(--ink); }
+/* The week's heading row. */
+#home :is(.ln-days, .ln-corner) { background: var(--soft); color: var(--ink); } #home .ln-corner { color: var(--mute); font: 600 12px/1.3 var(--ui, system-ui); letter-spacing: 0; text-transform: none; }
+#home .ln-days li { border-left-color: var(--hair); } #home .ln-dt { font: 700 13px/1.3 var(--ui, system-ui); text-transform: none; } #home .ln-days li :is(.ln-n, small) { color: var(--mute); }
+#home .ln-days li.sat .ln-dt b { color: light-dark(#17619c, #7dc3f5); } #home .ln-days li.sun .ln-dt b, #home .ln-hol { color: light-dark(#a8322a, #fda4af); }
+#home .ln-days li.today { background: var(--pop); color: #1a1400; } #home .ln-days li.today .ln-dt b, #home .ln-days li.today :is(.ln-n, small) { color: #1a1400; } #home .ln-days li.today .ln-hol { color: #8a1a11; }
+
+/* Small headings: words, not typewriter capitals. Figures stay in the mono face. */
+#home :is(h3, h4, h5, .ih, .sub, .ks-g, .mt-h, .hkey, .grp, .ph-head h3, .calnav h3), #home :is(h3, h4) :is(.btn, button) { text-transform: none; letter-spacing: 0; }
+#home :is(h3.sub, h3.ih, .mt-h, .ks-g, .hkey, .calnav h3, .ph-head h3, .c-swim h3) { font: var(--h); color: var(--ink); } #home :is(.ks-g, .hkey) { font-size: 13px; color: var(--mute); }
+#home .ph-list .grp { font: 600 12.5px/1.4 var(--ui, system-ui); color: var(--mute); opacity: 1; }
+#home .ph-list .td-phout:not(.td-phbooked) { color: var(--moss2); }
+
+/* A state in a table is a word with its colour, not a block on every line. */
+#home td :is(.mp, .spill.inline) { border-color: transparent; background: none; color: var(--ink); padding-inline: 0; }
+#home td .mp.s-posted > svg { color: var(--moss); } #home td .mp.bad { background: none !important; border-color: transparent !important; color: var(--bad) !important; }
+
+/* The bar: search and help are as quiet as their neighbours. */
+.palbtn::before { content: none; } #helpBtn, #newsBtn { color: var(--t-dim); border-color: var(--t-line) !important; }
+
+/* Pages with room to spare. */
+#home .pv-start { margin: clamp(0px, 9vh, 110px) auto 0; width: min(820px, 100%); box-sizing: border-box; } #home .pv-start > h2:first-child { font: 700 28px/1.3 var(--title, inherit) !important; border: 0; padding: 0; margin: 0; }
+#home .mt-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+#home .llmform { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px 18px; } #home .llmform :is(input, select) { width: 100%; box-sizing: border-box; min-height: 40px; } #home .llmform > button { justify-self: start; }
+#home .pjgrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); } #home .pjcard { padding: 18px 20px; } #home .rvconsent { display: inline-flex; align-items: center; gap: 6px; }
+@media (min-width: 1200px) { #home .footstrip { flex-wrap: nowrap; } #home .footstrip .fs-tab { flex: 0 1 auto; padding-inline: 11px; } #home .footstrip > #srcWatch { flex: none; margin: 0 4px 0 auto; } }
+.loading-block.w9wait:has(+ .skel) { margin: 14px auto; }
+#home :is(.cxstages, .cxrow > div, .cxrow > nav, .exchips) { gap: 6px; }
+#home .cxrow :is(a, button):not(.vxtypes > *, .linkbtn, [data-kind]), #home .exchip { margin: 0; border: 1px solid var(--hair); min-height: 30px; padding: 3px 10px; font: 500 13px/1.45 var(--ui, system-ui); color: var(--mute); background: none; }
+#home .cxrow :is(a, button).on:not(.vxtypes > *), #home .exchip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); } #home .cxrow :is(a, button) .n, #home .exchip span { font: 600 12px/1.45 var(--ui, system-ui); color: inherit; }
+#home :is(button, a, .toggle).on:not(:focus-visible) { box-shadow: none !important; }
+#home .fw-row.on:not(:focus-visible), #home .rvq.on:not(:focus-visible) { box-shadow: inset 3px 0 0 var(--moss) !important; }
+/* The keyboard's ring stays on every one of these. */
+#home :is(a, button, summary, [tabindex], input, select, textarea):focus-visible { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--m-pink) !important; position: relative; z-index: 2; }
+
+/* Today's four steps. */
+#home .lpa-st { border-left-color: var(--hair); border-right-color: var(--hair); border-bottom-color: var(--hair); } #home .lpa-st h3 { font: 700 14px/1.35 var(--ui, system-ui); }
+#home .lpa-head .lpa-t { font: var(--h); letter-spacing: 0; text-transform: none; }
+#home :is(.wtile, .tile-stat) { border-top: 1px solid var(--hair); }
+#home .ktile { border-color: transparent; background: var(--soft); color: var(--ink); }
+/* The log's time axis. */
+#home .c-sw-corner { background: var(--soft); } #home .c-sw-axbg { fill: var(--soft); } #home .c-sw-svg text { fill: var(--mute); }
+/* One inset for every panel heading. */
+#home :is(.panel, .sheet, .rtool):not(.pv-start) > :is(h2, h3):first-child { margin: 0 0 12px; padding: 0 0 8px; }
+#home :is(.panel, .sheet) :is(h3, h4):not(:first-child) { font-family: var(--ui, system-ui); }
+#home .loading-block.w9wait .w9waitbody { color: var(--mute); } #home .loading-block .w9bar, #home .w9bar { background: var(--soft); }
+
+@media (max-width: 760px) {
+  #home .footstrip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #home .footstrip .fs-tab { flex: none; border: 0; } #home .footstrip .fs-tab span { display: none; } #home .footstrip > #srcWatch { flex: none; margin: 0 4px; }
+  #home .ptypes { justify-content: flex-start; margin-left: 0; }
+}
+#home .mk-num { background: var(--ink); color: var(--bg); }
+#home .rg-head h2 { font: inherit; letter-spacing: 0; text-transform: none; }
+/* A group's heading in a list. */
+#home .rg-head { background: var(--soft); border-color: var(--hair); color: var(--ink); font: 600 13.5px/1.45 var(--ui, system-ui); letter-spacing: 0; text-transform: none; }
+#home .rg-head :is(b, .meta, span:not(.why), a, svg) { color: inherit; font-family: inherit; letter-spacing: 0; text-transform: none; } #home .rg-head :is(.count, .chip, .n) { border-color: var(--hair); background: var(--cell); }
+/* The search window's tabs. */
+.paltabs { gap: 2px; padding: 3px; background: var(--soft); border: 0; } .paltabs button { border: 0; margin: 0; background: none; color: var(--mute); box-shadow: none !important; }
+.paltabs button:is(.on, [aria-selected="true"]) { background: var(--cell); color: var(--ink); outline: 1px solid var(--hair); }
+
+/* From the review of 24 Dec 2026: text that could not be read in some state. */
+#home .panel > .fh-head:first-child h3 { color: var(--ink); }
+#home .lb-card.planner > .pk-head :is([data-kind], #_):not(.primary) { background: transparent; }
+#home .ly-sort.on { background: none; }
+#home .cmlist > .empty { column-span: all; }
+header .probbtn.amber:hover:not(:disabled) { background: #f2c14e; } header .probbtn.red:hover:not(:disabled) { background: #c4001a; }
+#home .ln-days :is(li.past, .ln-n) { opacity: 1; } #home .ln-days li.past:not(.sat, .sun) .ln-dt b { color: var(--mute); }
+#home .vxtypes button.zero:not(.on), #home .cxstages .zero:not(.on) { opacity: 1; border-style: dashed; }
+#home :is(nav.tabs, .itabs, .posttabs) :is(.n, .count, .meta, span) { color: inherit; opacity: 1; }
+.fr-hi { color: light-dark(#23693f, #7fd6a0); }
+#home .ph-txt .meta { color: #5c5f58; }
+:is([data-kind], #_).primary:hover:not(:disabled) { background: color-mix(in srgb, var(--k-fill) 88%, light-dark(#000, #fff)); }
+:is(#home, .modal) :is([data-kind], #_):disabled { opacity: 1; }
+@media (max-width: 760px) { #home .pfilters { align-items: flex-start; } }
+#home .fgroup { border-color: var(--hair); }
+#home button:disabled:is(:not([data-kind]), #_) { opacity: .75; } /* still readable while it waits (.45 was 2.9:1) */
+/* The studio's own notice (a newer version, the studio is not answering): the same dark slip as a message. */
+#sysbar .sysmsg { background: var(--t-bg); color: var(--t-fg); border: 1px solid var(--t-line); border-left: 3px solid var(--dc, var(--larch)); box-shadow: 0 10px 28px rgb(0 0 0 / .22); }
+#sysbar .sysmsg .x { color: var(--t-fg); }
+#sysbar .sysmsg :is([data-kind], #_, button:not(.x), a.btn) { background: none; color: var(--t-fg); border: 1px solid #8f9485; padding-left: 12px; }
+#sysbar .sysmsg :is([data-kind], #_, button:not(.x), a.btn):hover { background: rgb(255 255 255 / .12); }
+#sysbar .sysmsg :is([data-kind], #_, button:not(.x)) > svg.i:first-child { width: 14px; height: 14px; flex: none; padding: 0; margin: 0 6px 0 0; border: 0; background: none; color: inherit; position: static; }

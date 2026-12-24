@@ -274,7 +274,7 @@ test("Versions shows the booked reels it is about, and an empty Comments shows t
   assert.deepEqual(await page.locator(".ver-tiles a").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["#/reel/kumo-1", "#/explainer/kumo-2"], "the re-cut that was not better is not a next step");
   await page.goto(`${base}/#/comments`); await page.locator(".cm-desk").waitFor({ timeout: 30_000 });
   assert.match(await page.locator(".cm-main").innerText(), /Is parking free/);
-  const [main, side] = [await page.locator(".cm-main").boundingBox(), await page.locator(".cm-side").boundingBox()];
+  const [main, side] = await page.evaluate(() => [".cm-main", ".cm-side"].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()));  // at once: the page may redraw between two reads
   assert.ok(side.x >= main.x + main.width - 1 && Math.abs(side.y - main.y) < 2, "side by side");
   await page.setViewportSize({ width: 390, height: 844 }); assert.equal(await page.locator(".cmlately").isVisible(), false, "a phone keeps the short page");
   assert.equal(await page.evaluate(() => { const h = document.querySelector("#home"); return h.scrollWidth - h.clientWidth; }), 0);

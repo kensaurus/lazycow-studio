@@ -183,9 +183,10 @@ export function todayIn(timeZone, now = Date.now()) {
     ({network, posts, perPost, metric, days}): ten posts in a month that reached almost no one, paused the same way. themeDays: the theme rule for every network.
     slots: each network's hours (postSlots); a booking at a test hour carries test: "hour", usual and why. perWeek: posts a
     week per network at most (helper.mjs PER_WEEK, 5). explainerSlot: an explainer beside the day's reel, a second post
-    that day; off since 30 Nov 2026 (one post per network per day, as the wizard promises). */
+    that day; off since 30 Nov 2026 (one post per network per day, as the wizard promises). seen: what each network's
+    viewers have seen (py/studio/seen.py book()): a reel that repeats too much there, or is out of season, is not booked. */
 export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZone = "Asia/Tokyo", now = Date.now(),
-  line = {}, aheadDays = 14, tiktokAheadDays = 9, youtubeLeft = Infinity, stalled = [], unearned = [], unseen = [], themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = false, footage = {}, perWeek = PER_WEEK } = {}) {
+  line = {}, aheadDays = 14, tiktokAheadDays = 9, youtubeLeft = Infinity, stalled = [], unearned = [], unseen = [], themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = false, footage = {}, perWeek = PER_WEEK, seen = null } = {}) {
   const limits = { ...AUTO_LIMITS, tiktok: Math.min(AUTO_LIMITS.tiktok, tiktokAheadDays) };
   const earn = Object.fromEntries((unearned || []).filter((u) => u?.network && !stalled.includes(u.network)).map((u) => [u.network, u]));
   const quiet = new Set([...stalled, ...Object.keys(earn)]);
@@ -196,7 +197,7 @@ export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZo
   const fresh = new Set(unseen.filter((n) => nets.includes(n)));
   const daily = { ...perDay };
   for (const n of fresh) daily[n] = 1;
-  const r = planWeek({ reels, networks: nets, posts, start, days: aheadDays, timeZone, now, limits, themeDays, slots, perDay: daily, explainerSlot, footage, perWeek });
+  const r = planWeek({ reels, networks: nets, posts, start, days: aheadDays, timeZone, now, limits, themeDays, slots, perDay: daily, explainerSlot, footage, perWeek, seen });
   let yt = 0;
   // Said the same way as Needs you (server/problems.mjs reachProblems): one rule, one sentence, so the page shows why.
   const plan = [], skipped = [...networks.filter((n) => n in limits && quiet.has(n)).map((n) => earn[n] ? ({ day: start, network: n, unearned: true,

@@ -55,7 +55,7 @@ flowchart LR
 | Python helper | `py/studio/service.py` | Keeps the CLIP model loaded, so searching, assembling and the overview are instant. It talks JSON lines on stdin and stdout. |
 | Python jobs | `py/studio/__main__.py` and modules | Each render, upload, post, research call or AI call runs as its own process with its own log, so one failure cannot take down the server. |
 | Rendering | `py/studio/reels.py`, `shot.py`, `sound.py`, `remotion.py`, `src/Story.tsx`, `src/looks.tsx` | ffmpeg grades and crops each shot; Remotion draws the words and cut styles; ffmpeg mixes the sound to −14 LUFS. |
-| Reel styles | `shared/type-kits.json`, `py/studio/typekits.py`, `src/typekit.ts`, `/api/typekits` | Each new reel draws a type pairing (10), colours (6), word motion (5) and colour grade (5), seeded per reel; a value one of the last four reels used gets a quarter of its chance. Night and fire themes keep the house grade. A reel without these fields renders as before. Fonts are in `public/fonts`. |
+| Reel styles | `shared/type-kits.json`, `py/studio/typekits.py`, `src/typekit.ts`, `/api/typekits` | Each new reel draws a type pairing (10), colours (6), word motion (5), end card (4) and colour grade (15), seeded per reel; a value one of the last four reels used gets a quarter of its chance. Night and fire themes keep the house grade. A reel without these fields renders as before. Fonts are in `public/fonts`. |
 | Versions | `py/studio/versions.py`, `/api/versions*` | A better cut of a booked reel, made beside the live one under `%STUDIO_DATA%\versions\<slug>\v<n>\`. Only a person's **Use the new version** makes it the reel; its bookings then swap (`versionAt`). The MCP server never calls it. |
 | Sound levels | `py/studio/levels.py`, `/api/levels` | Fixes finished reels off −14 LUFS or over −1 dBTP by gain alone, keeping the masters as `*.orig.mp4`. |
 | Long videos | `py/studio/vlog.py`, `src/Vlog.tsx`, `src/SeriesMap.tsx`, `/api/vlogs*` | Plans a trip into 16:9 parts with chapters by day, builds each part, writes its YouTube title, description, chapters and thumbnail. Maps are drawn locally as SVG from bundled Natural Earth outlines. |
@@ -210,6 +210,18 @@ Before anything renders, `check_reel()` in `reels.py` enforces the editorial rul
 The location gate (`off_site`) and the source gate (`is_output`) also refuse files.
 
 Long videos (`py/studio/vlog.py`) use the same `best_window()`, but pass `avoid` so that one file can give several moments that do not overlap.
+
+### Changing the words-and-picture rule
+
+`picture_fits()` in `wording.py` says whether a line may play over the shots under it. Each new rule there came from one bad line, and could break another that was fine. `py/studio/replay.py` checks that, from a terminal in the `py` folder:
+
+1. **Before the change:** `python -m studio replay`. It collects the lines already judged and keeps the rule's answers. A line the AI review of the finished reel flagged is bad; a line of an approved reel that the same review did not flag is good. Only reviews of the render the reel has now count.
+2. **After the change:** the same command. It lists the bad lines that pass again and the good lines that are now refused, with the clips and the reason, and ends with exit code 1 when there are any.
+3. **When the new answers are what you meant:** `python -m studio replay accept`. Until then they stay on the list. A line the rule now gets right is kept at once, so undoing a fix later shows.
+
+It takes seconds, makes no video and asks no AI. A verdict can be wrong: `python -m studio replay judge fire-1107:2 good --why "the fire is in the back"` sets it by hand (line 0 is the headline; `skip` leaves a line out). `--all` also lists the lines where the rule and the verdict never agreed: ideas for the next rule. The cases stay on your computer, in `replay.json` in the data folder, and are in the backup.
+
+What each clip shows is kept in the case, so this checks the rule, not the tags. The rules read Japanese lines; a line in another language passes them, so there is nothing to catch yet. How worn a clip is and repeats are not part of it.
 
 ### Long files compared with short takes
 

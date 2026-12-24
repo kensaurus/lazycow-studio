@@ -129,14 +129,8 @@
     /* 30 Nov 2026: only the footer's buttons share the row; "#wz .w9btn" also stretched the title bar's × into a wide bar. */
     #wz .w9foot .w9btn { min-width: 0; flex: 1; }
   }
-  /* ===== 16 Nov: one Win95 window for any page (.w9win): silver bevels, navy title bar, a block progress bar (.w9bar).
+  /* ===== 16 Nov: one Win95 window (About, and the block bar .w9bar): silver bevels, navy title bar, a block progress bar (.w9bar).
      The setup wizard (#wz) has its own copy above; these are the page-level ones. ===== */
-  .w9win { background: #c0c0c0; color: #000; border: 2px solid; border-color: #fff #404040 #404040 #fff; box-shadow: 1px 1px 0 #000; min-width: 0; }
-  .w9win > .w9title { display: flex; align-items: center; gap: 6px; padding: 3px 6px; color: #fff; background: linear-gradient(90deg, #000080, #1084d0);
-    font: 700 17px/1.1 "VT323", "DotGothic16", monospace; letter-spacing: .03em; }
-  .w9win > .w9title img { image-rendering: pixelated; }
-  .w9win .led { width: 9px; height: 9px; border-radius: 50%; background: #7cff7c; box-shadow: 0 0 0 1px #000; display: inline-block; }
-  .w9win .led.busy { background: #ffd23f; animation: led 1.2s ease-in-out infinite; }
   .w9bar { display: block; height: 18px; background: #fff; border: 2px solid; border-color: #404040 #fff #fff #404040; padding: 2px; min-width: 0; }
   .w9bar.sm { height: 14px; padding: 1px; }
   .w9bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #000080 0 8px, transparent 8px 10px); }
@@ -144,10 +138,10 @@
   /* ===== 16 Nov, second retro pass: the whole app speaks one 1997 dialect. Messages are Windows 98 message boxes,
      "Loading…" is a Please-wait window with a running block bar, About is an About box, and the work board on
      Being made is a Task Manager. All the same silver bevel, navy title bar and VT323 title type. ===== */
-  .w9win .w9btn, .w9about .w9btn { font: 13px/1 var(--ui); color: #000; background: #c0c0c0; min-height: 22px; padding: 2px 8px; border-radius: 0;
+  .w9about .w9btn { font: 13px/1 var(--ui); color: #000; background: #c0c0c0; min-height: 22px; padding: 2px 8px; border-radius: 0;
     border: 2px solid; border-color: #fff #404040 #404040 #fff; cursor: pointer; }
-  .w9win .w9btn:active, .w9about .w9btn:active { border-color: #404040 #fff #fff #404040; }
-  .w9win .w9x-close, .w9about .w9x-close { width: 24px; height: 22px; padding: 0; font-weight: 700; }
+  .w9about .w9btn:active { border-color: #404040 #fff #fff #404040; }
+  .w9about .w9x-close { width: 24px; height: 22px; padding: 0; font-weight: 700; }
   /* Please wait */
   .loading-block.w9wait { display: inline-grid; padding: 0; gap: 0; min-width: min(440px, 100%); margin: 8px 0 14px; background: #c0c0c0; }
   .w9wait .w9waitbody { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: center; padding: 10px 12px 12px; font-size: 13px; color: #000; }
