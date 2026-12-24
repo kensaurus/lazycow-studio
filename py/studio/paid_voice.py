@@ -78,7 +78,7 @@ def say(lines: dict[str, Path], who: str, kept=None) -> tuple[list[str], str]:
         return list(lines), "That voice is not in the list any more. Choose another one."
     pid, mid, _, voice = got
     if not ai.key_for(pid):
-        return list(lines), f"{registry.provider(pid)['name']} has no key here. Add it in Settings, General & AI."
+        return list(lines), f"{registry.provider(pid)['name']} has no key here. Add it in Settings › AI › Keys."
     item = {"provider": pid, "model": mid, "tool": "voice"}
 
     def one(text: str, dest: Path) -> None:

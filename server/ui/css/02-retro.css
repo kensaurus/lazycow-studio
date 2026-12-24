@@ -20,7 +20,7 @@
   }
   *, *::before, *::after { border-radius: 0 !important; }
   @layer legacy {
-  .sysdot, .ndot, .idot, .wsdot, .dot, .spin, i.dot, .avatar, .sw, .rec { border-radius: 50% !important; }
+  .sysdot, .ndot, .wsdot, .dot, .spin, i.dot, .avatar, .sw, .rec { border-radius: 50% !important; }
   .ndot { border-radius: 8px !important; }
   }
   body *:not(.newspanel):not(.lb-card):not(.wsbox):not(.dbox):not(.palette):not(.toast):not(.sysmsg) { box-shadow: none; }

@@ -2,7 +2,7 @@
    Most reels sent back had a line over a picture that does not show it, and the words and the pictures stood in two
    separate rows. Here each shot carries its own line. Press a shot: three other clips from the library that suit the
    line (GET /api/storyboard/others), and one press puts a clip in and renders the reel again (POST /api/storyboard/swap,
-   py/studio/storyboard.py). An approved or booked reel only shows; Post › Versions makes a new cut of it. */
+   py/studio/storyboard.py). An approved or booked reel only shows; Review › Better versions makes a new cut of it. */
 const sbBoards = {}, sbOthers = {};
 let sbOpen = null, sbBusy = false;  // sbOpen: {slug, shot}
 const sbKey = (slug, shot) => `${slug}|${shot}`;

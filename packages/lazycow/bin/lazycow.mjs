@@ -24,9 +24,12 @@ New here?  1. npx lazycow doctor    2. npx lazycow install    3. npx lazycow ope
   npx lazycow open                               Open the studio in your browser
   npx lazycow status [--json]                    Is the studio running, and is this computer ready
   npx -y lazycow mcp                             MCP server for Claude Code, Claude Desktop, Cursor
+  npx lazycow doctor --mcp [--json]              Does the line from your AI app to the studio work? Each step, with
+                                                 its fix (exit 0 all well, 1 something to fix)
   npx lazycow api <GET|POST> <path> [json]       Call any studio API route (docs/openapi.yaml)
 
 Connect Claude Code:   claude mcp add lazycow -- npx -y lazycow mcp
+                       (this folder only; for every folder: claude mcp add --scope user lazycow -- npx -y lazycow mcp)
 Finds the studio by STUDIO_PORT / STUDIO_API_TOKEN, else LAZYCOW_DIR's .env, else the folder the setup recorded.
 Approving a reel stays a person's job in the studio. Agents and scripts cannot approve.
 
@@ -72,7 +75,12 @@ try {
       await import("../lib/mcp.mjs");
       break;
     case "doctor": {
-      const o = options({ dir: "text", json: "switch", offline: "switch" });
+      const o = options({ dir: "text", json: "switch", offline: "switch", mcp: "switch" });
+      if (o.mcp) {
+        const { checkMcp } = await import("../lib/mcp-check.mjs");
+        process.exitCode = (await checkMcp({ dir: o.dir, json: !!o.json, version: PKG.version })).exitCode;
+        break;
+      }
       const { doctor } = await import("../lib/doctor.mjs");
       const { result } = await doctor({ dir: o.dir, json: !!o.json, offline: !!o.offline });
       process.exitCode = result.exitCode;
@@ -115,7 +123,10 @@ try {
         process.stdout.write(JSON.stringify(h, null, 2) + "\n");
         break;
       }
-      const h = await c.health();
+      let h = await c.health();
+      // With a token set, health says only {ok: true} to a caller without it: "running" alone would hide that every
+      // other call is refused. Asking for the version says so.
+      if (h && !h.version) h = { ...h, ...(await c.get("/api/about")) };
       const ok = h && (h.ok ?? true);
       process.stdout.write(`Lazycow Studio ${h?.version || "?"} is running at ${c.base}${ok ? "" : " (it reports a problem)"}\n`);
       break;
@@ -130,8 +141,10 @@ try {
       break;
     }
     case "api": {
-      const [method, path, json] = rest;
-      if (!method || !path) fail("usage: lazycow api <GET|POST> <path> [json]");
+      const [method, typed, json] = rest;
+      if (!method || !typed) fail("usage: lazycow api <GET|POST> <path> [json]");
+      // Git Bash turns /api/health into C:/Program Files/Git/api/health before this program sees it; api/health is meant too.
+      const path = typed.replace(/^[A-Za-z]:[\\/](?:.*?[\\/])?(?=api(?:[\\/]|$))/, "").replace(/^(?=api(?:\/|$))/, "/");
       const { createClient } = await import("../lib/client.mjs");
       let body;
       if (json !== undefined) { try { body = JSON.parse(json); } catch { fail("the body must be JSON"); } }

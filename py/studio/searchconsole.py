@@ -49,7 +49,7 @@ def queries(days: int = 28, kind: str = "web", limit: int = 25, site: str | None
     if not site:
         link = brand().get("link") or ""
         if not link:
-            raise ValueError("Add the website link first (Settings › This project).")
+            raise ValueError("Add the website link first (Settings › General › This project).")
         site = pick_site(link, sites())
         if not site:
             raise ValueError(f"Search Console has no property for {link}: add the site in Search Console with this Google account.")

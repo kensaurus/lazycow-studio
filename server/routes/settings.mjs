@@ -45,7 +45,7 @@ export function settingsRoutes(use) {
     if (req.method === "POST" && url.pathname === "/api/settings") {
       // Plain settings from the setup wizard, written where this project keeps them (no .env editing by hand).
       const b = await body(req);
-      /* The Firecrawl key (Settings › General & AI): checked with Firecrawl's free credit call, then upserted into the
+      /* The Firecrawl key (Settings › AI): checked with Firecrawl's free credit call, then upserted into the
          studio's .env (every project shares it). Never echoed back. "" removes it. No restart: research reads .env each time. */
       let researchView = null;
       // The PageSpeed Insights key (Research › For your website › Page speed): Google's own free API key, one .env line.
@@ -76,7 +76,7 @@ export function settingsRoutes(use) {
         researchView = { ready: !!fk || !!process.env.FIRECRAWL_API_KEY, credits: checked?.credits || null };
         if (b.tz === undefined && !AI_SETTINGS.some((k) => b[k] !== undefined)) return send(res, 200, { ok: true, research: researchView });
       }
-      /* AI keys (Settings › General & AI): each checked with the provider's free call, then upserted into the studio's .env by
+      /* AI keys (Settings › AI): each checked with the provider's free call, then upserted into the studio's .env by
          py/studio/ai.py under the name the AI tools read (fal_key -> FAL_KEY, together_key -> TOGETHER_API_KEY,
          openrouter_key -> OPENROUTER_API_KEY_PARKED, which keeps the old paid tagging off). Never echoed; "" removes
          it; a wrong key leaves .env untouched. Caps: ai_reel_cap_usd / ai_total_cap_usd in US dollars. No restart.

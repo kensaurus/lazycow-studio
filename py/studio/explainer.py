@@ -343,7 +343,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             row = rows.get(m["id"])
             if not row:
                 errors.append(f"{at}: {m['id']} is not a picture of an app here (Make › App videos)" if isinstance(m["id"], str)
-                              else f"{at}: library id {m['id']} is not in the library (Make › Footage › Library shows each clip's id)")
+                              else f"{at}: library id {m['id']} is not in the library (Footage › Library shows each clip's id)")
                 continue
             m["kind"] = row.get("kind")
             if row.get("kind") == "photo" and "start" in m:

@@ -1,7 +1,7 @@
 {
   "name": "lazycow-hyperframes-engine",
   "private": true,
-  "description": "Optional render engine for Lazycow reels (Settings › Render engine). Installed on demand by py/studio/engines.py install(); not part of the studio's own install.",
+  "description": "Optional render engine for Lazycow reels (Settings › General › Render engine). Installed on demand by py/studio/engines.py install(); not part of the studio's own install.",
   "license": "Apache-2.0",
   "dependencies": {
     "gsap": "3.15.1",

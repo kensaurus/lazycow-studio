@@ -30,7 +30,7 @@
 .fj-how { margin: 4px 0; } .fj-how summary { cursor: pointer; font-weight: 600; width: max-content; padding: 6px 0; }
 /* A narrower window: the places keep their names (22 Dec 2026: at 900 px only the open one had one, beside 600 px of room). */
 @media (min-width: 761px) and (max-width: 1099px) {
-  :root[data-ui="simple"] .app.at-home .topnav button:not(.on) span[data-t] { display: inline; position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .app.at-home header .topnav button:not(.on):not(.navico) span[data-t] { display: inline; position: static; width: auto; height: auto; overflow: visible; clip: auto; }
 }
 /* One reel waiting: no list beside it, and on a phone the video comes first, large enough to judge. */
 .rv-md.alone { grid-template-columns: minmax(0, 1fr); }

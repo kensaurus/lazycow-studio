@@ -23,7 +23,7 @@ export class StudioError extends Error {
  * @param {{ base?: string, port?: number, token?: string, dir?: string, timeoutMs?: number, fetch?: typeof fetch }} [opts]
  */
 export function createClient(opts = {}) {
-  const { base, token } = studioTarget(opts);
+  const { base, token, badPort, from } = studioTarget(opts);
   const timeoutMs = opts.timeoutMs ?? 120_000;
   const doFetch = opts.fetch || globalThis.fetch;
   if (typeof doFetch !== "function") throw new Error("lazycow needs Node 20 or newer (global fetch).");
@@ -31,7 +31,8 @@ export function createClient(opts = {}) {
   async function request(method, path, body) {
     method = String(method || "GET").toUpperCase();
     if (!String(path).startsWith("/")) throw new TypeError(`path must start with "/": ${path}`);
-    const headers = { accept: "application/json" };
+    if (badPort) throw new StudioError(`STUDIO_PORT is "${badPort}" (from ${from.port}), which is not a port. Write the number the studio's address ends with, such as 4317, or take the setting out.`, { path });
+    const headers = { accept: "application/json", "x-lazycow-client": "lazycow" };  // named in the studio's list of last calls
     if (token) headers.authorization = `Bearer ${token}`;
     if (method !== "GET" && method !== "HEAD") {
       headers.origin = base;  // the studio answers a write only from its own origin
@@ -55,6 +56,10 @@ export function createClient(opts = {}) {
       throw new StudioError(`The studio's answer stopped part way (${why}) on ${method} ${path}. ${method === "GET" ? "Try again." : "Look at the studio before you try again: the change may have been made."}`,
         { status: res.status, path, cause: err });
     }
+    // The studio never answers a program with a web page: this is another program's port.
+    if (/^text\/html/i.test(res.headers.get("content-type") || "")) {
+      throw new StudioError(`Something else answers at ${base}, not Lazycow Studio. Set STUDIO_PORT to the port in the studio's own address.`, { status: res.status, path, body: text });
+    }
     let data = text;
     if (/json/.test(res.headers.get("content-type") || "")) {
       try { data = JSON.parse(text); }
@@ -65,7 +70,8 @@ export function createClient(opts = {}) {
     }
     if (!res.ok) {
       const why = (data && typeof data === "object" && data.error) || String(text).trim().slice(0, 300) || `HTTP ${res.status}`;
-      const hint = res.status === 401 ? " Set STUDIO_API_TOKEN (or pass token) to the studio's API token." : "";
+      const hint = res.status !== 401 ? "" : token ? ` The token in use (from ${from.token}) is not the studio's: copy STUDIO_API_TOKEN from the .env in its folder.`
+        : " No token was sent: set STUDIO_API_TOKEN (or pass token) to the one in the .env in the studio's folder.";
       throw new StudioError(`The studio said: ${why} (HTTP ${res.status} on ${method} ${path}).${hint}`, { status: res.status, path, body: data });
     }
     return data;

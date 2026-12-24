@@ -55,7 +55,7 @@ export function footageRoutes(use) {
       if (!path) return send(res, 400, { error: "folder path" });
       return send(res, 200, jobView(startTask("discover", "discover", ["sources", "discover", path])));
     }
-    /* Collect footage from other people (Make › Footage › Collect footage): the drop box for phones on this Wi-Fi, and a
+    /* Collect footage from other people (Footage › Collect footage): the drop box for phones on this Wi-Fi, and a
        Google Form whose uploads land in the owner's Drive. Neither uses the senders' storage. */
     if (req.method === "GET" && url.pathname === "/api/intake") {
       const saved = readCollect();

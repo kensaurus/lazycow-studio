@@ -124,7 +124,7 @@ def sort(items: list[dict], ask=None) -> bool:
 def gather(days: int = DAYS, now: datetime | None = None, bluesky=_bluesky, youtube=_youtube, ask=None) -> dict:
     words = terms()
     if not words:
-        raise ValueError("Add the project's name or website first (Settings › This project): mentions are searched by them.")
+        raise ValueError("Add the project's name or website first (Settings › General › This project): mentions are searched by them.")
     now = now or datetime.now(timezone.utc)
     since, own = now - timedelta(days=days), _own()
     bs, f1 = bluesky(words, since, own)

@@ -504,7 +504,7 @@ def test_vary_look_is_unchanged_without_the_flag_and_steers_with_it(monkeypatch)
 
 
 def test_steer_switch(monkeypatch, tmp_path):
-    """The .env switch wins when it is set (either way); otherwise the Settings › Workflow switch (on by default)."""
+    """The .env switch wins when it is set (either way); otherwise the Settings › AI switch (on by default)."""
     import studio.live as live
 
     monkeypatch.setattr(live, "SETTINGS_FILE", tmp_path / "autopost.json")

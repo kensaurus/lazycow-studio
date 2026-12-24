@@ -26,22 +26,27 @@ export function studioDir() {
 
 function readEnv(dir) {
   if (!dir) return "";
-  try { return readFileSync(join(dir, ".env"), "utf8"); } catch { return ""; }
+  // .env first, then .env.local: the first one that names a setting wins, as in the studio.
+  return [".env", ".env.local"].flatMap((f) => { try { return [readFileSync(join(dir, f), "utf8")]; } catch { return []; } }).join("\n");
 }
 
 /** One value from the studio's .env ("" when absent). */
 export function envValue(text, key) {
-  const m = new RegExp(`^${key}\\s*=\\s*["']?([^"'\\r\\n]*)`, "m").exec(text || "");
+  const m = new RegExp(`^${key}[ \\t]*=[ \\t]*["']?([^"'\\r\\n]*)`, "m").exec(text || "");
   return (m?.[1] || "").trim();
 }
 
-/** { base, port, token, dir } for the studio on this computer. Options override everything. */
+/** { base, port, token, dir, badPort, from } for the studio on this computer. Options override everything. badPort holds
+ *  a STUDIO_PORT that is not a port (it is said, never replaced in silence); `from` says where each setting was found. */
 export function studioTarget(opts = {}) {
   const dir = opts.dir ?? studioDir();
   const text = readEnv(dir);
-  const rawPort = String(opts.port ?? (process.env.STUDIO_PORT || envValue(text, "STUDIO_PORT")));
-  const port = /^\d{1,5}$/.test(rawPort) && Number(rawPort) > 0 && Number(rawPort) < 65536 ? Number(rawPort) : 4317;
+  const rawPort = String(opts.port ?? (process.env.STUDIO_PORT || envValue(text, "STUDIO_PORT"))).trim();
+  const good = /^\d{1,5}$/.test(rawPort) && Number(rawPort) > 0 && Number(rawPort) < 65536;
+  const port = good ? Number(rawPort) : 4317;
+  const where = (opt, key) => (opt !== undefined ? "the call" : process.env[key] ? `${key} in this environment` : envValue(text, key) ? join(dir, ".env") : "");
   const base = (opts.base || `http://127.0.0.1:${port}`).replace(/\/+$/, "");
   const token = String(opts.token ?? process.env.STUDIO_API_TOKEN ?? envValue(text, "STUDIO_API_TOKEN") ?? "").trim();
-  return { base, port, token, dir };
+  return { base, port, token, dir, badPort: rawPort && !good && !opts.base ? rawPort.slice(0, 40) : "",
+    from: { port: where(opts.port, "STUDIO_PORT") || "the default", token: where(opts.token, "STUDIO_API_TOKEN") } };
 }

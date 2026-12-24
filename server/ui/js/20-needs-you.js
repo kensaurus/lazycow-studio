@@ -57,9 +57,9 @@ const WN = {
     if (verView?.ready?.length) add("todo", "versions", tr("wn.versions", { n: verView.ready.length }), { label: tr("ver.compare"), href: "#/versions" });
     const approved = overview.reels.filter(readyToPost).length;
     if (approved && none) add("todo", "approved", tr("rv.wn.kept", { n: approved }), { label: tr("rv.nonet.go"), href: "#/accounts" });
-    else if (approved) add("todo", "approved", tr(autoView?.settings?.plan?.on ? "wn.approvedauto" : "next.approved", { n: approved, h: String(autoView?.settings?.plan?.hour ?? 9).padStart(2, "0") }), { label: tr("wn.plan"), attrs: "data-wnplan" });
+    else if (approved && autoView && !autoView.settings?.plan?.on) add("todo", "approved", tr("next.approved", { n: approved }), { label: tr("wn.plan"), attrs: "data-wnplan" });  // on: they are booked by themselves, nobody is needed
     const thin = (overview.filmNext || []).filter((g) => !g.left);
-    if (thin.length && !this.held()) add("todo", "film", tr("next.film", { t: thin[0].title || thin[0].theme, w: mkNeed(thin[0]), n: thin.length }), { label: tr("wn.film"), href: "#/footage" });
+    if (thin.length && !this.held()) add("todo", "film", tr(lang === "ja" && !thin[0].needJa ? "jn_f.next" : "next.film", { t: thin[0].title || thin[0].theme, w: mkNeed(thin[0]), n: thin.length }), { label: tr("wn.film"), href: "#/footage" });
     return out;
   },
   /** BL-146: no reel of this project approved (or booked, or out) yet. Until then a sign-in is not what needs a person:
@@ -185,7 +185,7 @@ const WN = {
   },
   /** The open list: a filter row (All / Stopped / Worth a look / To do), then the five groups, each line one fix. */
   openHtml(all) {
-    const n = (lv) => all.filter((x) => x.lv === lv).length, f = this.filter;
+    const now = this.live(all), n = (lv) => now.filter((x) => x.lv === lv).length, f = n(this.filter) ? this.filter : "";  // every count leaves out what is older than a week, like the badge
     const shown = all.filter((x) => !f || x.lv === f).sort((a, b) => this.GROUPS.indexOf(a.grp) - this.GROUPS.indexOf(b.grp) || ({ red: 0, amber: 1, todo: 2 }[a.lv] - { red: 0, amber: 1, todo: 2 }[b.lv]) || a.i - b.i);
     const chip = (k, label, c) => (k && !c ? "" : `<button type="button" class="tc-ib-chip ${k || "all"}" data-wnfilter="${k}" aria-pressed="${f === k}">${esc(label)} <b>${c}</b></button>`);
     const also = (x) => (x.also?.href ? `<a class="tc-ib-also" href="${escUrl(x.also.href)}" ${/^#/.test(x.also.href) ? "" : 'target="_blank" rel="noopener"'}>${esc(x.also.label || "")}${/^#/.test(x.also.href) ? " ›" : " ↗"}</a>` : "");
@@ -197,9 +197,9 @@ const WN = {
       const name = { signin: tr("tc.ib.g.signin"), posting: tr("tc.ib.g.posting"), making: tr("tc.ib.g.making"), numbers: tr("tc.ib.g.numbers"), ideas: tr("tc.ib.g.ideas") }[g];
       body += `<li class="tc-ib-h" role="presentation"><span>${esc(name)}</span><b>${l.length}</b></li>${l.map(line).join("")}`;
     }
-    if (old.length) body += `<li class="tc-ib-h wn-old" role="presentation"><details><summary>${esc(tr("p30_wn.older", { n: old.length }))}</summary><ul class="wn-list">${old.map(line).join("")}</ul></details></li>`;
-    return `<span class="wn-lab"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${this.live(all).length}</b></span>
-      <span class="wn-fbar" role="group" aria-label="${esc(tr("tc.ib.f"))}">${chip("", tr("tc.ib.f.all"), this.live(all).length)}${chip("red", tr("tc.ib.f.red"), n("red"))}${chip("amber", tr("tc.ib.f.amber"), n("amber"))}${chip("todo", tr("tc.ib.f.todo"), n("todo"))}</span>
+    if (old.length) body += `<li class="tc-ib-h wn-old" role="presentation"><details${live.size ? "" : " open"}><summary>${esc(tr("p30_wn.older", { n: old.length }))}</summary><ul class="wn-list">${old.map(line).join("")}</ul></details></li>`;
+    return `<span class="wn-lab"><span class="wn-labt">${esc(tr("wn.lab"))}</span><b>${now.length}</b></span>
+      <span class="wn-fbar" role="group" aria-label="${esc(tr("tc.ib.f"))}">${chip("", tr("tc.ib.f.all"), now.length)}${chip("red", tr("tc.ib.f.red"), n("red"))}${chip("amber", tr("tc.ib.f.amber"), n("amber"))}${chip("todo", tr("tc.ib.f.todo"), n("todo"))}</span>
       <span class="wn-side">${this.autoLine()}<button type="button" class="icon wn-x" data-wnhide="1" title="${esc(tr("wn.hide"))}" aria-label="${esc(tr("wn.hide"))}">${ico("x", "sm")}</button></span>
       <ul class="wn-list">${body || `<li class="tc-ib-none">${esc(tr("tc.ib.none"))}</li>`}</ul>`;
   },
@@ -221,6 +221,8 @@ document.addEventListener("click", (e) => {
   if (t.dataset.wnhref) location.hash = t.dataset.wnhref;
 });
 setInterval(() => WN.draw(), 30_000);
+// The networks' sign-ins too, on whichever page opens first: the count said 3 on Today and 9 once Accounts had read them.
+api("/api/connections").then((c) => { connections = c || {}; if (atHome()) renderHome(true); }).catch(() => {});
 PROB.load();
 setInterval(() => PROB.load(), 5 * 60_000);
 addEventListener("resize", () => PROB.place());

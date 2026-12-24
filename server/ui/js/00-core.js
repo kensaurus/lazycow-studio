@@ -465,7 +465,8 @@ const meterHtml = (n, max, tip = "", tone = "") => `<span class="mtr ${tone}" ro
 const countHtml = (icon, n, tip, href = "", tone = "", word = "") => `<${href ? `a href="${href}"` : `span role="img" tabindex="0"`} class="cnt ${tone}" title="${esc(tip)}" aria-label="${esc(tip)}">${ico(icon, "sm")}<b>${esc(String(n))}</b>${word ? `<em>${esc(word)}</em>` : ""}</${href ? "a" : "span"}>`;
 const daysHtml = (days, tip = "") => { const top = Math.max(1, ...days.map((d) => d.n)); return `<span class="dys" role="img" ${tip ? `tabindex="0" title="${esc(tip)}"` : ""} aria-label="${esc(tip)}">${days.map((d) => `<i class="${d.n ? "" : "none"}" title="${esc(d.tip)}"><u style="height:${d.n ? 25 + Math.round(75 * d.n / top) : 0}%"></u></i>`).join("")}</span>`; };
 /* Where the views come from: one bar, a network's mark in its share. nets: [{network, views}] */
-const netShareHtml = (nets) => { const seen = (nets || []).filter((n) => n.views > 0).sort((a, b) => b.views - a.views), tot = seen.reduce((a, n) => a + n.views, 0);
+const netShareHtml = (nets) => { const by = {}; for (const n of nets || []) if (n.views > 0) { const k = String(chOf(n.network)).replace(/^instagram.*/, "instagram"); (by[k] ||= { network: k, views: 0 }).views += n.views; }
+  const seen = Object.values(by).sort((a, b) => b.views - a.views), tot = seen.reduce((a, n) => a + n.views, 0);
   return seen.length ? `<span class="nshare">${seen.slice(0, 6).map((n) => { const p = Math.round(100 * n.views / tot), name = NET_NAME[chOf(n.network)] || NET_NAME[n.network] || n.network; const said = esc(`${name} ${p}% · ${tr("rs.where", { d: reachView?.days || 60 })}`); return `<span role="img" tabindex="0" aria-label="${said}" title="${said}" style="flex:${Math.max(p, 4)}">${netLogo(n.network, "sm")}${p >= 20 ? `<b>${p}%</b>` : ""}</span>`; }).join("")}</span>` : ""; };
 /* Two numbers against each other, as bars. */
 const versusHtml = (rows) => { const top = Math.max(...rows.map((r) => Math.abs(r[1])), 1e-9); return `<span class="vsb">${rows.map(([name, v, text]) => `<span><em>${esc(name)}</em><i><u style="width:${Math.max(2, Math.round(100 * Math.abs(v) / top))}%"></u></i><b>${esc(text)}</b></span>`).join("")}</span>`; };
@@ -708,7 +709,18 @@ function paintReelCount() {
 // 2 Dec 2026: a reel marked "Don't post" (nightsound-1129-walk-3, since 29 Nov) still waited for review; it never posts.
 const needsReview = () => overview.reels.filter((r) => waitsForReview(r, { busy: busyJob(r), shelved: isSkipped(r.slug) }));
 const atHome = () => $("#app").classList.contains("at-home");
+/* Every page keeps its own place: a page opened from the menu starts at its top, Back returns to where you were
+   (24 Dec 2026: the scroll was carried over, so a phone opened Post in the middle). */
+const pageTop = {};
+let navKind = "";
+window.navigation?.addEventListener("navigate", (e) => { navKind = e.navigationType; });
 function route() {
+  const was = page, home = $("#home");
+  if (home?.offsetHeight) pageTop[was] = home.scrollTop;
+  routeTo();
+  if (home && page !== was) home.scrollTop = navKind === "traverse" ? pageTop[page] || 0 : 0;
+}
+function routeTo() {
   const m = /^#\/reel\/([a-z0-9-]+)/.exec(location.hash);
   // The lists link every post as a reel; a photo post's page is its set on Photo posts (it opened "no such reel", 15 Dec 2026).
   if (m && PHOTO_SET_RX.test(m[1])) { phSel = m[1]; location.replace("#/photos"); return; }

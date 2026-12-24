@@ -1627,12 +1627,14 @@ def _bridge(src: Path, start: float, sec: float, lead: float, dest: Path) -> dic
     """The clip's own sound from `lead` s before its picture to `lead` s after (a J and an L cut): the next place is heard
     before it is seen and the last one fades under it. None when the clip has no sound or ffmpeg fails."""
     a = max(0.0, start - lead)
+    part = dest.with_name(f"{dest.stem}.part{dest.suffix}")
     try:
         if not dest.exists():
             subprocess.run([str(ffmpeg_bin()), "-y", "-loglevel", "error", "-ss", f"{a:.3f}", *only_footage(src), "-i", str(src), "-t", f"{sec + (start - a) + lead:.3f}",
-                            "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(dest)], check=True, capture_output=True, timeout=120)
+                            "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(part)], check=True, capture_output=True, timeout=120)
+            part.replace(dest)
     except Exception:
-        dest.unlink(missing_ok=True)
+        part.unlink(missing_ok=True)
         return None
     return {"lead": round(start - a, 3), "tail": lead}
 
@@ -1735,6 +1737,7 @@ def _speech_in(src: Path, start: float, sec: float, duration=None) -> bool | Non
 def _render_one(job: tuple) -> dict:
     """One shot to 1920x1080 with the studio's grade (+ colour match, + steadying when it shakes). A clip takes its best
     moment that no other video of the plan shows (vlog-windows.json), and gets its sound with a lead-in and a tail."""
+    from studio.formats import verdict
     from studio.pick import best_window
     from studio.shot import PHOTO_EXT, color_correction, has_vidstab, is_drone, probe_window, render_shot, stab_decision, stab_transforms
 
@@ -1771,6 +1774,8 @@ def _render_one(job: tuple) -> dict:
             except Exception:
                 stab = None
     color = ",".join(x for x in (color, grade) if x)
+    if out.exists() and verdict(out):  # half a file from a build that was stopped (before 0.53.0): made again
+        out.unlink()
     if not out.exists():
         from studio.shot import ShotError
 
@@ -1974,7 +1979,7 @@ def music_beds(slug: str, seconds: float, moods: list[str] | None = None) -> Pat
     each = min(180, math.ceil(seconds / parts) + 6)
     files: list[Path] = []
     credits: list[dict] = []
-    try:  # the project's music block (Settings › General & AI; the registry's default without one), priced by the price chain
+    try:  # the project's music block (Settings › AI; the registry's default without one), priced by the price chain
         item = ai.music_item(each)
     except ai.AiError as exc:  # switched off, or no price known: free music fills in
         print(f"music: {exc}", flush=True)
@@ -2919,7 +2924,7 @@ def build(n: int, music: bool = True, workers: int = 6) -> dict:
         {"id": "captions", "level": "ok" if captions.get("checked") else "warn",
          "found": (f"{captions['checked']} labels and titles checked against their frames: {captions['dropped']} dropped, {captions['fixed']} titles fixed"
                    if captions.get("checked") else f"captions not checked ({captions.get('error') or 'nothing to check'})"),
-         "fix": "" if captions.get("checked") else "Add an AI key in Settings › General & AI (or raise its limit) and build again."},
+         "fix": "" if captions.get("checked") else "Add an AI key in Settings › AI (or raise its limit) and build again."},
         {"id": "wind", "level": "ok", "found": f"{len(cleaned)} clips cleaned: {quiet} windy with nobody speaking turned down, {windy_speech} windy under speech cleaned", "fix": ""},
         {"id": "music-source", "level": "ok" if bed else ("bad" if wants_music else "ok"), "found": (bed_info or {}).get("creator") or "no music", "fix": ""},
     ])

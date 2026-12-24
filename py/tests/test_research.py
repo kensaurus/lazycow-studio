@@ -182,10 +182,10 @@ def test_no_key_says_where_to_add_one_and_calls_nothing(env, monkeypatch):
     for action, req in (("ideas", {}), ("events", {}), ("site-check", {}), ("page", {"url": "https://example.com/"})):
         with pytest.raises(research.ResearchError) as e:
             research.run(action, req)
-        assert e.value.code == "no_key" and str(e.value) == "Add your Firecrawl key in Settings › General & AI."
+        assert e.value.code == "no_key" and str(e.value) == "Add your Firecrawl key in Settings › AI."
     assert fake.calls == []
     s = research.run("status", {})
-    assert s["ready"] is False and s["credits"] is None and "Settings › General & AI" in s["summary"]
+    assert s["ready"] is False and s["credits"] is None and "Settings › AI" in s["summary"]
 
 
 def test_bad_input_is_refused_before_any_call(env, monkeypatch):

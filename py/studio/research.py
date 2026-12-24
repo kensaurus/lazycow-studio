@@ -74,9 +74,9 @@ SITE_DEFAULT: str = _RANCH.get("siteDefault", "")
 NOTE = ("Suggestions for a person. Words that go into a post come only from the studio's approved copy; "
         "nothing here is posted.")
 
-NO_KEY = "Add your Firecrawl key in Settings › General & AI."
+NO_KEY = "Add your Firecrawl key in Settings › AI."
 MESSAGES = {
-    "bad_key": "Firecrawl did not accept the key. Paste a fresh key from firecrawl.dev/app/api-keys in Settings › General & AI.",
+    "bad_key": "Firecrawl did not accept the key. Paste a fresh key from firecrawl.dev/app/api-keys in Settings › AI.",
     "no_credits": "Firecrawl is out of credits for this month. Top up at firecrawl.dev/app or wait for the monthly reset; results already cached still work.",
     "rate_limited": "Firecrawl says too many requests right now. Wait a minute, then try again.",
     "network": "Could not reach Firecrawl. Check the internet connection, then try again.",
@@ -98,7 +98,7 @@ class ResearchError(RuntimeError):
 # ---------- the key, the cache, the daily cap ----------
 
 def api_key() -> str:
-    """The studio's own key wins: .env (what Settings › General & AI saves), then .env.local, read fresh each call.
+    """The studio's own key wins: .env (what Settings › AI saves), then .env.local, read fresh each call.
     The environment's FIRECRAWL_API_KEY is only the fallback: a machine-wide one set for other tools (an MCP
     server, a CLI) must not shadow the key saved here. (Unlike STUDIO_* settings, where the shell wins.)"""
     for p in (ROOT / ".env", ROOT / ".env.local"):
@@ -403,7 +403,7 @@ def profile_kit() -> dict:
 
 def site_url() -> str:
     """The brand website: the profile kit's link (query stripped), else the studio's site. A project made in the
-    studio: its own link (Settings › This project), never the ranch's."""
+    studio: its own link (Settings › General › This project), never the ranch's."""
     from studio.brand import RANCH, brand
 
     if not RANCH:
@@ -727,7 +727,7 @@ ANGLE_SYSTEM = ANGLE_BRIEF.replace(ANGLE_WHO, _RANCH.get("angleWho") or ANGLE_WH
 
 
 def _llm_key() -> str:
-    """Short writing jobs (post angles, word suggestions) use the AI key saved in Settings › General & AI as well as the
+    """Short writing jobs (post angles, word suggestions) use the AI key saved in Settings › AI as well as the
     tagging key: they cost cents and stay inside the daily budget. Paid tagging of the library stays off."""
     if openrouter_key():
         return openrouter_key()
@@ -774,7 +774,7 @@ def _own_llm(system: str, user: str, max_tokens: int, schema: dict | None = None
 
 
 def _llm_route() -> tuple[str, str, dict] | None:
-    """(provider, model, chat target) for the writing jobs: this project's llm block (Settings › General & AI, workflow.json), else
+    """(provider, model, chat target) for the writing jobs: this project's llm block (Settings › AI, workflow.json), else
     OpenRouter with the studio's writing model (shared/spec.json openrouter.edlModel). None: switched off, or the block
     names a provider that does not speak the chat protocol."""
     from studio import ai
@@ -829,7 +829,7 @@ def _llm_attempt(pid: str, model: str, t: dict, key: str, payload: dict, system:
 
 def _llm(system: str, user: str, purpose: str = "research", max_tokens: int = 700, schema: dict | None = None) -> dict | None:
     """A writing job (post angles, word ideas) answered as JSON by the llm block's provider: OpenRouter by default, or
-    any chat provider picked in Settings › General & AI (Together, Gemini), priced first and charged through studio.ai.charge()
+    any chat provider picked in Settings › AI (Together, Gemini), priced first and charged through studio.ai.charge()
     (the daily budget and the AI total; the ledger row keeps `purpose`). Your own model server (STUDIO_LLM_BASE_URL)
     answers instead when it is set and the project picked nothing else, or picked it: free. None when off, without a
     key or a price, over budget or failing (callers fall back to their templates). schema: the reply's JSON Schema,
@@ -1359,7 +1359,7 @@ def events(req: dict) -> dict:
         place = home_place() or {}
         names = (place.get("names") or [])[:3]
         if not names:
-            raise ResearchError("Events nearby need a home place with a place name: set it in Settings › General & AI › This project.",
+            raise ResearchError("Events nearby need a home place with a place name: set it in Settings › General › This project.",
                                 "no_home_place", 400)
         nation = home_nation(place)
         places, near = names, " and ".join(names)

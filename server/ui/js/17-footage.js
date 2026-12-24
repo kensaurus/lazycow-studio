@@ -1,4 +1,4 @@
-/* ---------- Make › Footage › Health: the runway and where it was filmed (batch B, 17 Nov) ----------
+/* ---------- Footage › What to film: the runway and where it was filmed (batch B, 17 Nov) ----------
    Runway: the reels of fresh footage left (/api/footage/health reelsLeft) against the pace the schedule uses new reels
    (different reels booked over the next 14 days, from the posting log), after the days already booked. "Film by" is
    when the last of it would have to be cut and booked (3 days before it runs out); it opens "Film next". */
@@ -377,12 +377,12 @@ function footBack() {
 }
 setInterval(() => { if (foot.away && !sys.down && page === "footage" && atHome()) renderHome(true); }, 2000);
 /* The library lists the clips of the home place, the map every clip: 1,732 beside 2,185 read as a mistake (BL-260), so
-   where they differ the library says which clips it counts. */
+   where they differ the library says on hover which clips it counts. */
 function footCount() {
-  const n = foot.items.length, all = fmap.v?.count || 0, p = homeName();
-  if (foot.q || foot.f !== "all" || !p || all <= n) return esc(tr("f.count", { n: n.toLocaleString() }));
-  return `<span title="${esc(tr("f.countheretip", { p, m: all.toLocaleString() }))}">${esc(tr("f.counthere", { n: n.toLocaleString(), p }))}</span>`;
+  const n = foot.items.length, all = fmap.v?.count || 0, p = homeName(), few = n.toLocaleString();
+  return foot.q || foot.f !== "all" || !p || all <= n ? esc(few) : `<span title="${esc(tr("f.countheretip", { p, m: all.toLocaleString() }))}">${esc(few)}</span>`;
 }
+/* Footage's six views, each with the one number that says whether to open it; the whole sentence is on hover. */
 function footStrip() {
   const s = foot.src, last = s?.last || {}, counts = new Map((last.sources || []).map((x) => [x.path, x]));
   const files = s ? s.sources.reduce((n, x) => n + (counts.get(x.path)?.files || 0), 0) : null;
@@ -393,12 +393,12 @@ function footStrip() {
   const tab = (key, icon, label, info, cls = "") => `<a href="#/footage/${Object.keys(FOOT_TABS).find((k) => FOOT_TABS[k] === key)}" role="tab" class="fs-tab ${cur === key ? "on" : ""} ${cls}" data-fdrawer="${key}" aria-selected="${cur === key}">
       <b>${ico(icon, "sm")} ${label}</b><span>${info}</span></a>`;
   return `<nav class="footstrip" role="tablist" aria-label="${esc(tr("fs.label"))}">
-    ${tab("health", "camera", tr("fs.health"), footNone() ? esc(tr("fj_c.nofoot")) : h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moreest", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() && !footNone() ? "warn" : "")}
+    ${tab("health", "camera", tr("fs.health"), footNone() ? esc(tr("fj_c.nofoot")) : h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moretab", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() && !footNone() ? "warn" : "")}
     ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? (footHard() ? esc(tr("load.short")) : "…") : footCount() + tdLibNew())}
-    ${tab("map", "grid", tr("fm_m.tab"), fmap.v?.count ? esc(fmSum(fmap.v)) : esc(tr("fm_m.tabinfo")))}
+    ${tab("map", "grid", tr("fm_m.tab"), esc(tr("fm_m.tabinfo")))}
     ${tab("days", "cal", tr("hp_v.tab"), esc(hapTab()))}
     ${tab("seen", "eye", tr("sn_v.tab"), esc(seenTab()))}
-    ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) })) + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "") : srcHard() ? esc(tr("load.short")) : "…" + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "")), "addtab " + (d?.open ? "live" : ""))}
+    ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? `<span title="${esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) }))}">${esc(tr("fs.places", { n: s.sources.length }))}</span>` + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "") : srcHard() ? esc(tr("load.short")) : "…" + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "")), "addtab " + (d?.open ? "live" : ""))}
     <span class="grow"></span>
     <button id="srcWatch" title="${esc(tr("src.checknowtip"))}" ${foot.job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr("src.checknow")}</button>
   </nav>`;
@@ -422,7 +422,7 @@ function addCard(kind, title, desc, actions, extra = "") {
   return `<li class="ah-card ${k.cls} ${extra}"><span class="sn-ico ah-ico" aria-hidden="true">${ico(k.icon)}</span>
     <div class="ah-body"><h4>${title}</h4>${desc ? `<p>${desc}</p>` : ""}<div class="ah-acts">${actions}</div></div></li>`;
 }
-/* The one drop zone (Make › Footage › Add, and Home for a project with no footage yet): Choose a folder opens the folder picker,
+/* The one drop zone (Footage › Add footage, and Home for a project with no footage yet): Choose a folder opens the folder picker,
    Choose files the system file dialog; a drop anywhere on the page goes the same way (takeFiles). */
 function addDropHtml(title, sub, cls = "") {
   return `<div class="ah-drop ${cls}">
@@ -446,7 +446,7 @@ document.addEventListener("toggle", (e) => {
   foot.otherShown = foot.otherOpen = e.target.open; lsSet("lc.ah.other", foot.otherOpen ? "1" : "");
   if (foot.otherOpen) renderHome(true);
 }, true);
-/* The map of where footage comes from folds on its own (Make › Footage › Add with Other ways open was 2.6 screens on a phone):
+/* The map of where footage comes from folds on its own (Footage › Add footage with Other ways open was 2.6 screens on a phone):
    open on a wide screen, folded on a phone until opened; the person's choice is remembered on this browser. It is drawn
    only when open (it reads the whole library). */
 function addMapOpen() {
@@ -488,7 +488,7 @@ function addHub() {
     <div class="ah-dropmsg" aria-hidden="true"><div class="ah-dmbox"><span class="ah-dmico">${ico("download")}</span><b>${tr("dz.title")}</b></div></div>
   </section>`;
 }
-/* Choose a folder (the drop zone's button, here and on Home): the folder picker, on Make › Footage › Add. */
+/* Choose a folder (the drop zone's button, here and on Home): the folder picker, on Footage › Add footage. */
 document.addEventListener("click", (e) => {
   if (!e.target.closest?.("[data-pickfolder]")) return;
   e.preventDefault();
@@ -721,7 +721,6 @@ document.addEventListener("click", async (e) => {
     autopilot.lastGo = Date.now();
     autoDays = +$("#autoDays").value; autoFaces = $("#autoFaces").checked; return autopilot([...autoThemes]);
   }
-  if (e.target.closest("[data-act=review]")) { const q = needsReview(); if (q.length) go(q[0].slug); return; }
   const mk = e.target.closest("[data-render]");
   if (mk) {
     e.stopPropagation(); mk.disabled = true;

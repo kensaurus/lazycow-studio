@@ -148,7 +148,7 @@ function rvPlanHtml(slug) {
     return `<li class="${p.verdict === "fix" ? "bad" : ""}">${esc(planSays(p))}${worst ? ` <span class="meta" lang="ja">「${esc(worst.text)}」 ${esc(planLine(worst))}</span>` : ""}</li>`;
   }).join("");
   // Captions over the wrong picture: the re-cut (py/studio/versions.py) searches those shots again with each caption's
-  // own words, beside this reel; the new version waits in Post › Versions to compare (2 Dec 2026: the hint pointed
+  // own words, beside this reel; the new version waits in Review › Better versions to compare (2 Dec 2026: the hint pointed
   // there, but only booked reels could be re-cut).
   const pic = v.parts.find((p) => p.id === "picture" && p.verdict === "fix" && p.recut !== "none");  // "none": a re-cut found nothing better
   const recut = pic ? `<button class="mini" data-rvrecut="${esc(slug)}" data-kind="make">${ico("scissors", "sm")}${esc(tr("rv_p.recut"))}</button>` : "";
@@ -168,13 +168,11 @@ document.addEventListener("click", async (e) => {
 function planSetHtml() {
   if (!planCfg || planCfg.loading) { planCfgLoad(); return ""; }
   const C = planCfg, num = (k, step) => `<label>${esc(tr("pl_p." + k))} <input type="number" step="${step}" min="${C.limits[k][0]}" max="${C.limits[k][1]}" value="${C[k]}" data-plnum="${k}" style="width:6em"></label>`;
-  return `<section class="panel pl"><div class="row"><h3>${ico("clapper")} ${esc(tr("pl_p.h"))}</h3><span class="grow"></span>
+  return `<section class="panel pl"><div class="row"><h3>${ico("clapper")} ${esc(tr("pl_p.h"))}${why("pl_p.src")}</h3><span class="grow"></span>
       <div class="seg" role="radiogroup" aria-label="${esc(tr("pl_p.h"))}">${C.levels.map((v) => `<button role="radio" aria-checked="${C.level === v}" class="${C.level === v ? "on" : ""}" data-plplevel="${v}">${esc(tr("pl_p.l." + v))}</button>`).join("")}</div></div>
       <p class="note">${esc(tr("pl_p.l." + C.level + ".hint"))}</p>
       <div class="row wrap pl-nums">${num("ja_cps", 0.5)}${num("latin_cps", 1)}</div>
-      ${why("pl_p.src")}
-      <details class="pl-more"><summary>${esc(tr("pl_p.more"))}</summary><div class="row wrap pl-nums">${num("same_look", 0.05)}${num("same_fix", 0.05)}${num("even_cv", 0.01)}</div>
-        ${why("pl_p.morehint")}</details></section>`;
+      <details class="pl-more"><summary>${esc(tr("pl_p.more"))}${why("pl_p.morehint")}</summary><div class="row wrap pl-nums">${num("same_look", 0.05)}${num("same_fix", 0.05)}${num("even_cv", 0.01)}</div></details></section>`;
 }
 async function planSave(change) {
   try { planCfg = await post("/api/plan-check/settings", change); planRev.key = ""; toast(`${ico("check", "sm")} ${esc(tr("pl_w.saved"))}`, 2500); }
@@ -193,7 +191,7 @@ Object.assign(I18N.en, {
   "rv_p.reading": "{n} line(s) too fast to read.", "rv_p.same": "{n} shot(s) repeat an earlier picture.", "rv_p.even": "All shots run about the same time: vary a few.", "rv_p.words": "{n} line(s) read as machine-written.", "rv_p.line": "{s} s, {c} characters a second (limit {l}): give it {n} s or cut words.",
   "rv_p.ok": "Plan check: every line can be read in its time, every shot shows something new.",
   "rv_p.fix": "Plan check: worth fixing before you approve", "rv_p.recut": "Re-cut the wrong pictures", "rv_p.recutting": "Re-cutting: the shots under the wrong caption are searched again (a few minutes). Compare the new version in", "rv_p.look": "Plan check: worth a look (fine to approve)",
-  "ly_w.t.plain": "Plain words",
+  "ly_w.t.plain": "Wording check",
   "pl_w.h": "Copy that reads as machine-written",
   "pl_w.level": "How strict",
   "pl_w.l.warn": "Warn", "pl_w.l.strict": "Strict", "pl_w.l.off": "Off",

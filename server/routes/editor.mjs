@@ -7,6 +7,7 @@
  * USAGE: an entry in ROUTES, server/review.mjs (after the host, origin and token rules: never call it before them)
  */
 import { SLUG_RX } from "../trust.mjs";
+import { daysLook, footLooks } from "../shared-reads.mjs";
 
 /** @param {Record<string, any>} use */
 export function editorRoutes(use) {
@@ -26,13 +27,15 @@ export function editorRoutes(use) {
     if (req.method === "GET" && url.pathname === "/api/happenings") {
       const q = url.searchParams, limit = Number(q.get("limit") || 30), each = Number(q.get("each") || 40);
       if (![limit, each].every((n) => Number.isInteger(n) && n >= 1 && n <= 400)) return send(res, 400, { error: "limit and each: whole numbers, 1 to 400", code: "bad_input" });
-      return send(res, 200, await askWorker({ cmd: "happenings", limit, each, people: q.get("people") === "1", where: String(q.get("where") || "").slice(0, 200) }));
+      const look = daysLook(q);
+      return send(res, 200, await footLooks.get(JSON.stringify(look), () => askWorker(look)));
     }
     if (req.method === "POST" && url.pathname === "/api/happenings") {
       const { render, ...reel } = await body(req);
       if (reel.slug !== undefined && !SLUG_RX.test(String(reel.slug))) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
       if (render !== false) diskGuard();
       const project = await askWorker({ cmd: "happening_make", reel });
+      footLooks.forget();
       return send(res, 200, { project, job: render === false ? null : jobView(startRender(project.slug)) });
     }
     if (req.method === "POST" && url.pathname === "/api/project") {

@@ -114,9 +114,9 @@ def llms_txt(vids: list[dict] | None = None) -> dict:
     name = b.get("nameEn") or b.get("name") or ""
     missing = []
     if not name:
-        missing.append("the project's name (Settings › This project)")
+        missing.append("the project's name (Settings › General › This project)")
     if not b.get("link"):
-        missing.append("the website link (Settings › This project)")
+        missing.append("the website link (Settings › General › This project)")
     facts = [f for f in registry().values() if not expired(f)]
     if not facts:
         missing.append("facts with sources (the fact registry, Words › Facts)")
@@ -181,7 +181,7 @@ def speed(urls: list[str] | None = None, key: str | None = None, call=None) -> d
         f = approved_facts()
         urls = [u for u in dict.fromkeys([f.get("site"), f.get("booking")]) if u]
     if not urls:
-        raise ValueError("Add the website link first (Settings › This project).")
+        raise ValueError("Add the website link first (Settings › General › This project).")
     call = call or _call
     pages = []
     for u in urls[:3]:

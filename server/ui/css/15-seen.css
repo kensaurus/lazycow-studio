@@ -1,4 +1,4 @@
-/* Footage › Seen again (server/ui/js/47-seen.js): channels beside one chart, then two rows of pictures. */
+/* Footage › Repeats (server/ui/js/47-seen.js): channels beside one chart, then two rows of pictures. */
 .sn-body { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 16px; align-items: stretch; margin: 10px 0 14px; }
 .sn-nets { list-style: none; margin: 0; padding: 0; max-height: 268px; overflow: auto; }
 .sn-net { display: grid; grid-template-columns: 20px minmax(0, 1fr) 70px 42px 54px; gap: 8px; align-items: center; width: 100%; padding: 5px 6px; border: 0; background: none; text-align: left; }

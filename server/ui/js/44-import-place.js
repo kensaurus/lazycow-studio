@@ -1,6 +1,6 @@
 /* ---------- Were these taken here? (BL-199, 23 Dec 2026) ----------
    Google removes the location from the photos it hands over. In a project with a home place, a new Google Photos import
-   waits for one answer on Make › Footage before a reel uses it: press the ones from elsewhere, then the button. The
+   waits for one answer on Footage before a reel uses it: press the ones from elsewhere, then the button. The
    pressed ones are set aside (POST /api/veto), the rest are used (POST /api/gphotos/place, py/studio/gphotos.py). */
 Object.assign(I18N.en, {
   "ipl.h1": "Was this one taken here?", "ipl.h": "Were these {n} taken here?", "ipl.why": "Google Photos does not say where a photo was taken. Press any that are from somewhere else. Reels use none of them until you answer.",

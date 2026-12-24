@@ -678,7 +678,7 @@ function renderComments() {
       foot = `<div class="row-tight"><button type="button" data-cmskip="${esc(x.id)}" data-cmon="0" data-kind="quiet">${tr("cm.unskip")}</button>${open}</div>`;
     } else foot = `<div class="row-tight">${open}</div>`;
     return `<article class="cmcard st-${esc(x.state)}"><div class="cmhead">${netLogo(chOf(x.network), "sm")}<b>${esc(x.author || "—")}</b>${x.stars ? `<span class="cmstars" aria-label="${esc(tr("cm.stars", { n: x.stars }))}">${"★".repeat(x.stars)}${"☆".repeat(5 - x.stars)}</span>` : ""}<span class="meta">${esc(whenText(x.at))}</span>${chips}</div>
-      <p class="cmtext">${esc(x.text)}</p>${on}${foot}</article>`;
+      ${x.state !== "open" && x.text.length > 320 ? `<details class="cm-long"><summary><span class="cmtext">${esc(x.text.slice(0, 240).replace(/\s+\S*$/, ""))}…</span> <span class="linkbtn">${esc(tr("jn_l.all"))}</span></summary><p class="cmtext">${esc(x.text)}</p></details>` : `<p class="cmtext">${esc(x.text)}</p>`}${on}${foot}</article>`;
   };
   const savedN = (V.topics || []).filter((t) => A.topics?.[t]?.saved).length;
   const ansForm = `<details class="sheet cmanswers" ${renderComments.answersOpen ? "open" : ""}><summary><b>${tr("cm.answers")}</b> <span class="meta">${tr("cm.answers.count", { n: savedN, of: (V.topics || []).length })} </span>${why("cm.answers.hint")}</summary>
@@ -1153,7 +1153,7 @@ function renderResults() {
   lyKeepFocus(() => { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results")])}<span class="grow"></span>
       ${postsLog.some((x) => x.status === "posted") ? `<button class="primary" data-perfcollect="1" ${perfBusy ? "disabled" : ""} data-kind="bring">${ico(perfBusy ? "hourglass" : "refresh", "sm")}${tr(perfBusy ? "res.collecting" : "res.collect")}</button>` : ""}</div>
     ${resTabs.length < 2 ? "" : `<nav class="itabs rb-tabs" aria-label="${esc(tr("nav.results"))}">${resTabs.map((k) => `<a href="${rbHash(k)}" class="${k === resTab ? "on" : ""}" ${k === resTab ? 'aria-current="page"' : ""}>${tr(RES_TABS[k])}${k === "posts" && tableView?.rows ? ` <span>${tableView.rows.filter((x) => !x.retired).length}</span>` : ""}</a>`).join("")}</nav>`}
-    ${resTab === "overview" ? cmLine() : ""}
+    ${resTab === "overview" ? jnLearnSay() + cmLine() : ""}
     ${perfCollect ? `<div class="sheet"><p class="lead">${esc(perfCollect.summary || "")}</p>
       ${(perfCollect.problems || []).map((x) => `<p class="warnline">${ico("alert", "sm")} ${esc(x.error)}</p>`).join("")}
       ${(perfCollect.notes || []).map((x) => `<p class="meta">${ico("info", "sm")} ${esc(x)}</p>`).join("")}</div>` : ""}

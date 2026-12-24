@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lazycow": {
+      "command": "npx",
+      "args": ["-y", "lazycow@0.53.0", "mcp"]
+    }
+  }
+}

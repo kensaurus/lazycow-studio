@@ -1,4 +1,4 @@
-/* ---------- Make › Footage › What you filmed (BL-247): the footage map ----------
+/* ---------- Footage › By subject (BL-247): the footage map ----------
    Every clip as a dot, placed by what it shows (py/studio/footmap.py: the search's CLIP embeddings laid out in 2D), so
    clips of the same kind of thing sit together. Coloured by how often each was used in reels (or by season), with each
    group named by its commonest tag, and "Film next": what is used up or missing. A dot opens a small card with the
@@ -12,7 +12,10 @@ async function fmLoad() {
   try { fmap.eyes = await api("/api/eyes"); } catch { fmap.eyes = null; }
   fmap.busy = false;
   if (page === "footage" && footTabNow() === "map") renderHome(true);
+  if (fmap.v?.reading) lookAgain("map", fmLoad);
 }
+/** The answer was the last one kept and a new one is being read (server/shared-reads.mjs lastAnswers): ask once more. */
+function lookAgain(tab, load) { setTimeout(() => { if (page === "footage" && footTabNow() === tab && !document.hidden) load(); }, 10e3); }
 const fmX = (x) => FM_PAD + x * (FM_W - 2 * FM_PAD), fmY = (y) => FM_PAD + y * (FM_H - 2 * FM_PAD);
 /* "1886 photos and 299 videos in 12 groups · 1555 not used yet": the tab line and the heading say the same. */
 const fmSum = (V) => tr("fm_m.sum", { p: V.points.filter((x) => x.kind === "photo").length, v: V.points.filter((x) => x.kind !== "photo").length,
@@ -87,7 +90,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest?.("[data-fmreload]")) { fmap.v = null; renderHome(true); }
 });
 Object.assign(I18N.en, {
-  "fm_m.tab": "What you filmed", "fm_m.tabinfo": "clips by what they show", "fm_m.h": "What you filmed",
+  "fm_m.tab": "By subject", "fm_m.tabinfo": "a map of your clips", "fm_m.h": "What you filmed",
   "fm_m.why": "Each dot is a photo or video, placed by what it shows: ones of the same kind of thing sit together. The colour says how often reels used it.",
   "fm_m.sum": "{p} photos and {v} videos in {g} groups · {f} not used yet", "fm_m.loading": "Laying out your clips (the first time takes a few seconds)…",
   "fm_m.retry": "Try again", "fm_m.empty": "No clips catalogued yet: add footage first.", "fm_m.colour": "Colour by",
@@ -106,7 +109,7 @@ Object.assign(I18N.en, {
   "fm_e.words": "words in it:",
 });
 Object.assign(I18N.ja, {
-  "fm_m.tab": "撮ったもの", "fm_m.tabinfo": "写っているもの別", "fm_m.h": "撮ったもの",
+  "fm_m.tab": "写っているもの", "fm_m.tabinfo": "クリップの地図", "fm_m.h": "撮ったもの",
   "fm_m.why": "点ひとつがクリップです。写っているものが近いクリップほど近くに並びます。色はリールで使われた回数です。",
   "fm_m.sum": "写真{p}枚と動画{v}本・{g}グループ・未使用{f}", "fm_m.loading": "クリップを並べています（初回は数秒かかります）…",
   "fm_m.retry": "もう一度", "fm_m.empty": "まだクリップが登録されていません。素材を追加してください。", "fm_m.colour": "色分け",

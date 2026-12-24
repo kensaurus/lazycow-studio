@@ -1,0 +1,32 @@
+/* ---------- Settings › Claude & API (50-connect.js) ---------- */
+.cn { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.cn > .sheet { margin: 0; min-width: 0; } .cn-top { grid-column: 1 / -1; }
+#home .cn-top > h2 { display: flex; align-items: center; gap: 8px; } .cn-top > h2 > button { margin-left: auto; }
+/* The line: four boxes joined by one stroke; a broken part breaks the stroke after it. */
+.cn-line { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 34px; }
+.cn-box { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; align-items: center; padding: 11px 13px; border: 1px solid var(--hair); border-left: 3px solid var(--tone); background: var(--cell); --tone: var(--edge); }
+.cn-box.ok { --tone: var(--moss); } .cn-box.warn { --tone: var(--warn); } .cn-box.bad { --tone: var(--bad); }
+.cn-box + .cn-box::before { content: ""; position: absolute; right: calc(100% + 3px); top: 50%; width: 34px; border-top: 2px solid var(--tone); } .cn-box.wait + .cn-box::before, .cn-box.wait::before, .cn-box.bad::before { border-top-style: dashed !important; }
+.cn-mark { grid-row: span 3; } .cn-mark svg { width: 20px; height: 20px; } .cn-box b { font: 600 14px/1.4 var(--ui, system-ui); }
+.cn-box em { display: flex; align-items: center; gap: 5px; font: 600 13px/1.4 var(--ui, system-ui); color: var(--tone); } .cn-box.wait em { color: var(--mute); }
+.cn-box .meta { grid-column: 2; min-height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-ticks { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; } .cn-ticks li { display: flex; align-items: center; gap: 7px; font-size: 13.5px; }
+.cn-ticks i { display: grid; place-items: center; width: 18px; height: 18px; border: 1.5px solid var(--edge); box-sizing: border-box; } .cn-ticks .wait i { width: 12px; height: 2px; margin: 8px 3px; border: 0; background: var(--mute); } .cn-ticks .wait { color: var(--mute); }
+.cn-ticks .ok i { background: var(--moss); border-color: var(--moss); color: var(--cell); } .cn-ticks .bad i { background: var(--bad); border-color: var(--bad); color: var(--cell); } .cn-ticks i svg { width: 13px; height: 13px; }
+.cn-ticks.busy i { animation: cn-wait 1.2s ease-in-out infinite; } .cn-ticks.busy li:nth-child(2) i { animation-delay: .15s; } .cn-ticks.busy li:nth-child(3) i { animation-delay: .3s; } .cn-ticks.busy li:nth-child(4) i { animation-delay: .45s; }
+@keyframes cn-wait { 50% { background: var(--hair); } } @media (prefers-reduced-motion: reduce) { .cn-ticks.busy i { animation: none; } }
+.cn-fix { display: flex; gap: 8px; margin: 12px 0 0; padding: 8px 11px; border-left: 3px solid var(--warn); background: var(--soft); font-size: 13.5px; color: var(--ink); } .cn-fix svg { flex: none; margin-top: 2px; color: var(--warn); } .cn-fix.bad { border-color: var(--bad); } .cn-fix.bad svg { color: var(--bad); }
+.cn-where { margin: 12px 0 0; font-size: 13.5px; color: var(--mute); } #home .cn .cn-where + .seg { margin: 10px 0 6px; } .cn-opt { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13.5px; }
+.cn-docs { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; font-size: 13.5px; }
+.cn-calls { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; } .cn-calls li { border-top: 1px solid var(--hair); }
+#home .cn-row { display: grid; grid-template-columns: 44px minmax(64px, 100px) minmax(0, 1fr) 34px 54px; gap: 10px; align-items: baseline; width: 100%; min-height: 34px; box-sizing: border-box; padding: 7px 4px; border: 0; background: none; color: inherit; text-align: left; font: 400 13px/1.45 var(--ui, system-ui); }
+.cn-row > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cn-row time { color: var(--mute); font-variant-numeric: tabular-nums; } .cn-row b { font-weight: 600; } .cn-row code, .cn-why code { font: 12px/1.5 var(--mono); }
+.cn-row em { font-style: normal; font-weight: 600; color: var(--moss); } .cn-calls .bad em { color: var(--bad); } .cn-row .meta { text-align: right; } #home button.cn-row:hover { background: var(--soft); }
+.cn-why { display: grid; gap: 4px; margin: 0 0 8px 58px; font-size: 13px; } .cn-why code { color: var(--mute); overflow-wrap: anywhere; } .cn-none { margin: 12px 0 0; }
+@media (max-width: 900px) { .cn { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .cn .codecopy > button { top: 0; right: 0; } }
+@media (max-width: 760px) {
+  .cn-line { grid-template-columns: 1fr; gap: 12px; } .cn-box + .cn-box::before { right: auto; left: 22px; top: -13px; width: 0; height: 13px; border-top: 0; border-left: 2px solid var(--tone); } .cn-box.wait + .cn-box::before, .cn-box.wait::before, .cn-box.bad::before { border-left-style: dashed; }
+  .cn-ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #home .cn-row { grid-template-columns: 42px minmax(0, 1fr) 34px 52px; } .cn-row code { grid-column: 2 / -1; grid-row: 2; } .cn-why { margin-left: 52px; }
+}

@@ -253,7 +253,7 @@ def _health(now: datetime | None = None) -> dict:
     }
 
 
-# ---------- Where the footage was filmed (Make › Footage › Health's map; GET /api/footage/places) ----------
+# ---------- Where the footage was filmed (Footage › What to film's map; GET /api/footage/places) ----------
 PLACE_GRID = 0.001  # degrees: about 110 m north-south and 90 m east-west at the ranch; no position is finer than this
 
 

@@ -53,7 +53,7 @@ function vxPostKeep(p) { return vxPostSel === "all" || postType(p) === vxPostSel
 function vxPostBar(list) {
   const c = vxTypeCounts(list);
   if (c.length < 2 && vxPostSel === "all") return "";
-  const btn = (t, label, n) => `<button type="button" class="${vxPostSel === t ? "on" : ""}" aria-pressed="${vxPostSel === t}" data-ptype="${t}" title="${esc(label)}">${t === "all" ? esc(label) : `${ico(VX_ICON[t] || "film", "sm")}<span class="sr">${esc(label)}</span>`}<span>${n}</span></button>`;
+  const btn = (t, label, n) => `<button type="button" class="${vxPostSel === t ? "on" : ""}" aria-pressed="${vxPostSel === t}" data-ptype="${t}" title="${esc(label)}">${esc(label)}<span>${n}</span></button>`;
   return `<div class="ptypes" role="toolbar" aria-label="${esc(tr("vx.types"))}">${btn("all", tr("vx.all"), (list || []).length)}${c.map(([t, n]) => btn(t, tr(`vx.${t}`), n)).join("")}${vxPostSel !== "all" && !c.some(([t]) => t === vxPostSel) ? btn(vxPostSel, tr(`vx.${vxPostSel}`), 0) : ""}</div>`;
 }
 document.addEventListener("click", (e) => {
@@ -65,7 +65,7 @@ document.addEventListener("click", (e) => {
    states sat lower down. Now: what kind (the type row) and where it stands (the stage row: All, Being made, To review, Approved, Scheduled, Posted). Today, Being made and To review are their own views; the rest filter the grid.
    The type applies on every view. The tools that are not stages (Words, the explainer scripts, the long-video and
    photo pages) are buttons at the end of the type row, so nothing is listed twice. */
-var CX_VIEWS = ["reels", "making", "review"];
+var CX_VIEWS = ["reels", "making"];
 var CX_STAGES = [["all", "st.all"], ["making", "nav.making", "#/making"], ["review", "sub.review", "#/review"],
   ["ready", "cx.ready"], ["scheduled", "st.scheduled"], ["posted", "st.posted"]];
 /** Is this reel in the grid's stage filter? "ready": approved and not booked anywhere yet. */

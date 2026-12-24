@@ -90,9 +90,9 @@ function fwFilterHtml(R) {
   const stages = CX_STAGES.concat(["skip", "draft"].map((k) => [k, STATE_KEY[k]])).filter(([k, , href]) => !href && (k === "all" || c[k] || homeFilter === k));
   const away = CX_STAGES.filter(([k, , href]) => href && c[k] && ftShown(k));  // these have a page of their own: a link, not a choice in the list
   return `<div class="fw-find">
-    ${kinds.length < 3 && vxSel === "all" ? "" : `<div class="fw-kinds" role="radiogroup" aria-label="${esc(tr("fw.kind"))}">${kinds.map((t) => `<button type="button" role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}" data-vxtype="${t}" title="${esc(tr(`vx.${t}`))}" aria-label="${esc(`${tr(`vx.${t}`)} ${tc[t] ?? 0}`)}">${ico(VX_ICON[t], "sm")}<span class="n">${tc[t] ?? 0}</span></button>`).join("")}</div>`}
-    <label class="fw-stagepick"><span class="sr-only">${esc(tr("fw.stage"))}</span><select data-fwstage="1">${stages.map(([k, label]) => `<option value="${k}"${homeFilter === k ? " selected" : ""}>${esc(`${tr(label)} (${c[k] ?? 0})`)}</option>`).join("")}</select></label>
-    ${away.length ? `<div class="fw-away">${away.map(([k, label, href]) => `<a href="${href}">${esc(tr(label))} <b>${c[k]}</b> ›</a>`).join("")}</div>` : ""}
+    ${kinds.length < 3 && vxSel === "all" ? "" : `<div class="fw-kinds" role="radiogroup" aria-label="${esc(tr("fw.kind"))}">${kinds.map((t) => `<button type="button" role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}" data-vxtype="${t}" title="${esc(tr(`vx.${t}`))}" aria-label="${esc(`${tr(`vx.${t}`)} ${tc[t] ?? 0}`)}">${esc(tr(`vx.${t}`))}<span class="n">${tc[t] ?? 0}</span></button>`).join("")}</div>`}
+    <label class="fw-stagepick"><span class="sr-only">${esc(tr("fw.stage"))}</span><select data-fwstage="1">${stages.map(([k, label]) => `<option value="${k}"${homeFilter === k ? " selected" : ""}>${esc(`${k === "all" ? tr("jn_l.anystage") : tr(label)} (${c[k] ?? 0})`)}</option>`).join("")}</select></label>
+    ${away.length ? `<div class="fw-away">${away.map(([k, label, href]) => `<a href="${href}">${esc(tr(label))} ${postsLoaded ? `<b>${c[k]}</b> ` : ""}›</a>`).join("")}</div>` : ""}
     ${reelPickBar(R)}</div>`;
 }
 const fwRow = (r) => { const s = reelState(r), on = r.slug === FW.sel; return `<li><button type="button" class="fw-row st-${s}${on ? " on" : ""}" data-fwsel="${esc(r.slug)}" ${on ? 'aria-current="true"' : ""} tabindex="${on ? 0 : -1}">

@@ -1,0 +1,12 @@
+{
+  "name": "lazycow-studio",
+  "description": "Lazycow Studio's own plugin for Claude.",
+  "owner": { "name": "kensaurus", "url": "https://kensaur.us" },
+  "plugins": [
+    {
+      "name": "lazycow",
+      "source": "./packages/plugin",
+      "description": "Turn your own phone videos into short reels on your computer. Claude drafts; you press Approve."
+    }
+  ]
+}

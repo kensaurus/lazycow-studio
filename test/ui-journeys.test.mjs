@@ -203,7 +203,7 @@ test("Home's Next posts leaves out what already went out today", () => {
 });
 
 test("a photo post linked like a reel opens its set on Photo posts", () => {
-  const at = script.indexOf("function route()"), body = script.slice(at, at + 700);
+  const at = script.indexOf("function routeTo()"), body = script.slice(at, at + 700);
   assert.match(body, /PHOTO_SET_RX\.test\(m\[1\]\)\) \{ phSel = m\[1\]; location\.replace\("#\/photos"\); return; \}/);
   const rx = new RegExp(script.match(/const PHOTO_SET_RX = \/(.+)\/;/)[1]);
   assert.ok(rx.test("1129-121452-09-polaroid-night") && !rx.test("day-1129-take") && !rx.test("ex-three-ways"));
@@ -246,7 +246,12 @@ test("what worked reads in Japanese on a Japanese page, from the same numbers", 
   assert.equal(make("en").findSentence(e), e.sentence);
 });
 
-test("on a phone every settings section is in the row, also those of the Advanced fold", () => {
-  const css = readFileSync(new URL("../server/ui/css/04-home-settings.css", import.meta.url), "utf8");
-  assert.match(css, /\.ks-adv, \.ks-adv::details-content \{ display: contents; \}/);
+test("every settings section is one press away: General's in its list, the AI ones on the AI bar, none folded", () => {
+  const read = (f) => readFileSync(new URL(`../server/ui/js/${f}`, import.meta.url), "utf8");
+  const secs = [...read("11-settings-accounts.js").match(/const KEYS_SECS = \[[\s\S]*?\]\];/)[0].matchAll(/\["(\w+)", "[\w-]+", "[\w.]+", "(\w+)"\]/g)];
+  const of = (g) => secs.filter((s) => s[2] === g).map((s) => s[1]);
+  assert.equal(secs.length, 12);
+  assert.deepEqual(of("ai").sort(), JSON.parse(read("51-journey.js").match(/const AI_SECS = (\[[^\]]+\])/)[1]).sort());
+  assert.deepEqual(of("agent"), ["connect"]); assert.equal(of("everyday").length, 6);
+  assert.doesNotMatch(read("11-settings-accounts.js"), /ks-adv/);
 });

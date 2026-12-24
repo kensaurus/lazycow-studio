@@ -62,10 +62,17 @@ Branch on `code`. The sentence may change.
 | Answer | Code | Usual cause |
 |:--|:--|:--|
 | 400 | `bad_json`, `bad_input` | The body is not JSON, or a value is wrong. The sentence says which |
-| 401 | `no_token` | A token is set (below) and the call did not carry it |
+| 401 | `no_token` | A token is set (below) and the call did not carry it, or carried another one. The sentence says which |
 | 403 | `forbidden` | The call came from another website or another computer |
 | 404 | `not_found` | No such reel or no such route |
+| 405 | `wrong_method` | The route is right, the method is not. The sentence and the `Allow` header name the right one |
 | 409 | `conflict` | The reel is not approved yet |
+
+**What did my script send?** Settings › Claude & API › **Last calls** lists the last 200 calls: time, program, address, answer
+and code, never what was sent. The same list is `GET /api/v1/agent/calls` (`?errors=1` for the failed ones).
+
+**From a terminal**, without writing a script: `npx lazycow api GET /api/health`. In Git Bash leave out the first slash
+(`api/health`) or not, both work.
 
 ## A token, if you want one
 

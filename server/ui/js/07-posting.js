@@ -187,7 +187,7 @@ function renderPosting() {
   const sent = recentPosts(Infinity);
   const tabs = [["lanes", "", tr("pv.week")], ["cal", "", tr("pv.cal")], ["days", "", tr("pv.list", { n: upcoming.length })], ["reels", "", tr("posting.t.reels", { n: R.length })], ["sent", "", tr("posting.t.sent", { n: sent.length })]];
   const SCHED_VIEWS = ["lanes", "cal", "days"], tabOn = (k) => (SCHED_VIEWS.includes(k) ? postTab === "schedule" && postView === k : postTab === k);
-  let body = "";
+  let body = "", filter = "";
   if (postTab === "schedule") {
     const onNet = upcoming.filter((p) => postNet === "all" || p.network === postNet), list = onNet.filter(vxPostKeep);
     const repeats = repeatMap(upcoming);
@@ -200,8 +200,8 @@ function renderPosting() {
     const checks = [autoHtml("attention"), versionsLineHtml(), staleHtml(), levelsHtml(),
       nRep ? `<div class="notice warn">${ico("alert", "sm")}<span>${nRep === 1 ? tr("w.repeatsum1") : tr("w.repeatsum", { n: nRep })}</span><a class="btn" href="#/words" data-kind="open">${tr("w.fix")}</a></div>` : ""].filter((x) => x && x.trim());
     // What to look at is in "What needs you" under the header now; the panels it points to follow the schedule.
-    body = `<div class="pfilters">${postNetBar(upcoming)}${vxPostBar(onNet)}</div>
-      ${postView === "lanes" ? lanesWeekHtml() : postView === "cal" ? calHtml(list, repeats)
+    filter = jnFilter(postNetBar(upcoming), vxPostBar(onNet));
+    body = `${postView === "lanes" ? lanesWeekHtml() : postView === "cal" ? calHtml(list, repeats)
       : tcListHtml(all, dayCard, near, later)}
       ${p30Fold(`<div class="pstatus" data-anchor="checks">${checks.join("")}${autoHtml()}</div>`, checks.length)}${healthStrip()}`;
   } else if (postTab === "reels") {
@@ -216,29 +216,33 @@ function renderPosting() {
     const RP = 12, pager = postPager(rows.length, RP);
     const pageRows = rows.slice(postPage * RP, postPage * RP + RP);
     // only the networks in use: a network turned off with nothing on it was a faded column nobody could explain
-    const MNETS = POST_NETS.filter((n) => netsInUse().includes(n) || pageRows.some((r) => postState(r.slug)[n]));
-    body = `<div class="row ptools">${segBar(counts)}${vxPostBar(R)}<div class="search" style="width:min(280px,100%);margin:0">${ico("search", "sm")}<input id="postQ" value="${esc(postQ)}" placeholder="${esc(tr("posting.find"))}" aria-label="${esc(tr("posting.find"))}">${why("posting.reelsvsposts")}</div></div>
-      <details class="pfold plegend"><summary>${tr("posting.legend")}${why("posting.hint")}</summary></details>
+    // and Instagram Stories, which follow a YouTube booking by themselves: a reel booked as a Story showed YouTube only
+    const MNETS = [...POST_NETS.slice(0, 1), "instagram-story", ...POST_NETS.slice(1)].filter((n) => netsInUse().includes(n) || pageRows.some((r) => postState(r.slug)[n]));
+    filter = jnFilter(segBar(counts), vxPostBar(R));
+    body = `<div class="row ptools"><div class="search" style="width:min(280px,100%);margin:0">${ico("search", "sm")}<input id="postQ" value="${esc(postQ)}" placeholder="${esc(tr("posting.find"))}" aria-label="${esc(tr("posting.find"))}">${why("posting.reelsvsposts")}</div></div>
+      <ul class="jp-legend" aria-label="${esc(tr("posting.legend"))}">${[["posted", "check"], ["scheduled", "cal"], ["planned", "clock"], ["none", ""]].map(([s, i]) => `<li><span class="cell ${s}" aria-hidden="true">${i ? ico(i, "sm") : ""}</span>${esc(s === "none" ? tr("st.notyet") : postWord(s))}</li>`).join("")}<li>${why("jn_p.squares")}</li></ul>
       <div class="matrix-wrap">
         <table class="matrix">
           <thead><tr><th>${tr("posting.reel")}</th><th>${tr("posting.state")}</th>${MNETS.map((n) => `<th title="${esc(NET_NAME[n] || n)}">${netLogo(n, "sm")}</th>`).join("")}</tr></thead>
           <tbody>${pageRows.map((r) => {
             const s = reelState(r), st = postState(r.slug), skipped = s === "skip";
             const twins = rows.filter((x) => (x.title || x.slug) === (r.title || r.slug)), k = twins.indexOf(r) + 1;
-            const why = `${kTile(KINDS[kindOf(r)], "xs")}<span title="${esc(r.slug)}">${r.look ? `${esc(tr("rv.lookname", { look: nameOf("looks", r.look) }))}` : ""}${twins.length > 1 ? ` · <b class="ver">${esc(tr("posting.ver", { k, n: twins.length }))}</b>` : ""}${r.status === "approved" ? ` · <span class="okline">${ico("check", "sm")}${esc(tr("posting.approved"))}</span>` : r.status === "rendered" && !r.house ? ` · <span class="warnline">${ico("eye", "sm")}${esc(tr("st.review"))}</span>` : ""}</span>`;
+            const why = `${kTile(KINDS[kindOf(r)], "xs")}<span title="${esc(r.slug)}">${[r.look ? esc(tr("rv.lookname", { look: nameOf("looks", r.look) })) : "", twins.length > 1 ? `<b class="ver">${esc(tr("posting.ver", { k, n: twins.length }))}</b>` : "",
+              r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${esc(tr("posting.approved"))}</span>` : r.status === "rendered" && !r.house ? `<span class="warnline">${ico("eye", "sm")}${esc(tr("st.review"))}</span>` : ""].filter(Boolean).join(" · ")}</span>`;
             if (s === "making" || s === "draft") return `<tr class="st-${s}"><td><span class="mrow"><span class="mthumb"></span><span><b class="clamp">${esc(r.title || r.slug)}</b><span class="meta kindline">${why}</span></span></span></td>
               <td><span class="spill s-${s} inline">${tr(STATE_KEY[s])}</span></td><td colspan="${MNETS.length}" class="meta" style="text-align:left">${esc(r.job?.status === "queued" ? tr("job.queued", { n: r.job.position }) : r.job?.label || "")}${r.job?.eta ? ` · ${mins(r.job.eta)}` : ""}</td></tr>`;
             return `<tr class="st-${s}"><td><a class="mrow" href="#/reel/${r.slug}"><span class="mthumb" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span><span><b class="clamp">${esc(r.title || r.slug)}</b><span class="meta kindline">${why}</span></span></a></td>
               <td><span class="spill s-${s} inline">${esc(stateLine(r, s))}</span></td>
-              ${MNETS.map((n) => { const p = st[n]; const off = (chanOf(n)?.off || notForLong(r.slug, n)) && !p; const cls = (p ? p.status : skipped ? "skip" : "none") + (off ? " off" : "");
-                return `<td><button class="cell ${cls}" data-net="${r.slug}" data-ch="${n}" ${off ? "disabled" : ""} aria-label="${esc(n)}" title="${esc(`${n}: ${p ? postWord(p.status) + (p.at ? " " + whenText(p.at) : "") : tr(skipped ? "st.skip" : "st.notyet")}`)}">${p?.status === "posted" ? ico("check", "sm") : p?.status === "scheduled" ? ico("cal", "sm") : p?.status === "planned" ? ico("clock", "sm") : ""}</button></td>`; }).join("")}</tr>`;
+              ${MNETS.map((n) => { const p = st[n]; const off = (chanOf(n)?.off || notForLong(r.slug, n)) && !p; const cls = (p ? (p.status === "queued" ? "scheduled" : p.status) : skipped ? "skip" : "none") + (off ? " off" : "");
+                return `<td class="mx-n"><span class="mx-l" aria-hidden="true">${netLogo(n, "sm")}</span><button class="cell ${cls}" data-net="${r.slug}" data-ch="${n}" ${off || n === "instagram-story" ? "disabled" : ""} aria-label="${esc(NET_NAME[n] || n)}" title="${esc(`${NET_NAME[n] || n}: ${p ? postWord(p.status) + (p.at ? " " + whenText(p.at) : "") : tr(skipped ? "st.skip" : "st.notyet")}`)}">${p?.status === "posted" ? ico("check", "sm") : ["scheduled", "queued"].includes(p?.status) ? ico("cal", "sm") : p?.status === "planned" ? ico("clock", "sm") : ""}</button></td>`; }).join("")}</tr>`;
           }).join("") || `<tr><td colspan="${MNETS.length + 2}" class="note">${overview.reels.some((r) => !r.house) ? tr("home.empty") : `${tr("pl.noreels")} <a href="#/reels">${tr("act.make")} ›</a>`}</td></tr>`}</tbody>
         </table>
       </div>${pager}`;
   } else {
     const onNet = sent.filter((p) => postNet === "all" || p.network === postNet), list = onNet.filter(vxPostKeep);
     const pager = postPager(list.length);
-    body = `<div class="pfilters">${postNetBar(sent)}${vxPostBar(onNet)}</div>${list.length ? `<div class="psent">${list.slice(postPage * POST_PAGE, postPage * POST_PAGE + POST_PAGE).map(recentLine).join("")}</div>${pager}` : `<div class="iempty"><p>${tr("posting.norecent")} ${tr("posting.norecenthint")}</p></div>`}`;
+    filter = jnFilter(postNetBar(sent), vxPostBar(onNet));
+    body = `${list.length ? `<div class="psent">${list.slice(postPage * POST_PAGE, postPage * POST_PAGE + POST_PAGE).map(recentLine).join("")}</div>${pager}` : `<div class="iempty"><p>${tr("posting.norecent")} ${tr("posting.norecenthint")}</p></div>`}`;
   }
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.posting")])}<span class="meta">${tr("posting.sum", { n: upcoming.length })}</span><span class="grow"></span>
@@ -246,7 +250,7 @@ function renderPosting() {
       ${counts.topost ? `<button class="primary" id="openPlanner" data-kind="send">${ico("cal", "sm")}${tr("plan.open")}</button>`
         : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
     ${(postsFailed || overviewFailed) && (postsError || overviewError) ? `<div class="notice warn" role="status">${ico("alert", "sm")}<span>${esc(tr("load.servererr", { e: postsError || overviewError }))}</span></div>` : ""}${p30Health()}
-    <nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}</nav>
+    <div class="jn-bar"><nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}</nav>${filter}</div>
     ${body}
     ${planner ? plannerHtml() : ""}${stp ? stopHtml() : ""}`;
   const qi = $("#postQ"); if (qi && postFocus) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
@@ -273,7 +277,7 @@ function recentLine(p) {
   const r = overview.reels.find((x) => x.slug === p.slug);
   return `<div class="recent-row">
     <span class="mthumb sm" style="background-image:url('${r?.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span>${netLogo(chOf(p.network), "sm")}${vxTag(postType(p), true)}
-    <span class="grow" style="min-width:0"><b class="clamp" lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b><span class="meta">${p.at ? esc(whenText(p.at)) : ""}${p.seen_at ? ` · ${ico("check", "sm")}${tr("pd.seen", { t: esc(whenText(p.seen_at)) })}` : p.status === "scheduled" ? ` · ${tr("pd.unseen")}` : ""}</span></span>
+    <span class="grow" style="min-width:0"><b class="clamp" lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b><span class="meta">${p.at ? esc(whenText(p.at)) : ""}${p.seen_at ? ` · <span class="okline" title="${esc(tr("pd.seen", { t: whenText(p.seen_at) }))}">${ico("check", "sm")}${esc(tr("jn_p.seen"))}</span>` : p.status === "scheduled" ? ` · ${tr("pd.unseen")}` : ""}</span></span>
     ${p.url ? `<a class="chip ok" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ico("eye", "sm")}${tr("pd.view")} ↗</a>`
       : `<button class="chip" data-net="${esc(p.slug)}" data-ch="${esc(p.network)}">${ico("plus", "sm")}${tr("posting.addlink")}</button>`}
   </div>`;
@@ -302,7 +306,7 @@ function slotsOf(net) {
     .map((m) => ({ dow: m[1] ? WEEKDAYS.indexOf(m[1]) : -1, hm: `${m[2].padStart(2, "0")}:${m[3]}` }));
 }
 /* A slot is taken when that network already has something within 45 minutes of it. */
-const holdsSlot = (p) => p.at && !["skipped", "failed", "missing", "replaced"].includes(p.status);
+const holdsSlot = (p) => p.at && !["skipped", "failed", "missing", "replaced", "dropped"].includes(p.status);  // dropped: taken back, so its time is free again
 function takenTimes(net) { return postsLog.filter((p) => p.network === net && holdsSlot(p)).map((p) => new Date(p.at).getTime()); }
 const slotFree = (times, iso) => { const t = new Date(iso).getTime(); return t > Date.now() + 15 * 60e3 && !times.some((x) => Math.abs(x - t) < 45 * 60e3); };
 const nextDay = (d) => wallOf(Date.parse(d + "T12:00Z") + 86400000, "UTC").slice(0, 10);
@@ -595,10 +599,10 @@ function plannerHtml() {
     <div class="row"><label class="meta">${tr("plan.from")} <input type="date" id="plStart" value="${P.start}"></label>
       <label class="meta">${tr("plan.days")} <select id="plDays">${[[7, "7"], [14, "14"], [30, "30"], [120, tr("plan.everything")]].map(([d, label]) => `<option value="${d}" ${d === P.days ? "selected" : ""}>${esc(label)}</option>`).join("")}</select></label>
       <label class="meta"><input type="checkbox" id="plApproved" ${P.approvedOnly ? "checked" : ""}> ${tr("plan.approved")}</label>${tzHint()}</div>
-    ${[...tcStalled().values()].map((x) => `<p class="note warnline tc-paused">${ico("alert", "sm")} <b>${esc(tr("tc.plan.paused", { net: NET_NAME[x.network] || x.network }))}</b> ${esc(tr("tc.plan.pausedwhy", { net: NET_NAME[x.network] || x.network, m: x.measured }))}</p>`).join("")}
+    ${[...tcStalled().values()].map((x) => `<p class="note warnline tc-paused">${ico("alert", "sm")} <b>${esc(tr(x.stalled ? "tc.plan.paused" : "jn_post.earn", { net: NET_NAME[x.network] || x.network }))}</b> ${esc(x.stalled ? tr("tc.plan.pausedwhy", { net: NET_NAME[x.network] || x.network, m: x.measured }) : tr(x.unearned.metric === "views" ? "jn_post.earnviews" : "jn_post.earnlikes", { n: x.unearned.posts, d: x.unearned.days, p: x.unearned.perPost }))}</p>`).join("")}
     <p class="meta">${[...P.nets].map((n) => `${esc(NET_NAME[n])} ${slotsOf(n).map((s) => (s.dow >= 0 ? WEEKDAYS[s.dow] + " " : "") + s.hm).join(" · ")}`).join(" ／ ")}</p>
     <div class="plgrid">${days.length ? `<table class="matrix"><thead><tr><th>${tr("plan.day")}</th>${[...P.nets].map((n) => `<th>${netLogo(n, "sm")}</th>`).join("")}</tr></thead><tbody>
-      ${days.map((d) => `<tr><td class="meta">${esc(whenText(zonedIso(d + "T12:00")).replace(/\s*\d{1,2}:\d{2}.*$/, ""))}</td>${[...P.nets].map((n) => { const xs = plan.filter((y) => y.day === d && y.net === n);
+      ${days.map((d) => `<tr><td class="meta">${esc(whenText(zonedIso(d + "T12:00")).replace(/[,\s]*\d{1,2}:\d{2}.*$/, ""))}</td>${[...P.nets].map((n) => { const xs = plan.filter((y) => y.day === d && y.net === n);
         return `<td>${xs.length ? xs.map((x) => `<span class="mthumb sm" title="${esc(`${x.hm} ${x.slug}`)}" style="background-image:url('${x.hook ? thumb(x.hook, 120) + "&v=" + (x.updated || 0) : ""}')"></span>`).join("") : `<span class="meta">—</span>`}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`
       : `<p class="note">${tr("plan.nothing")}</p>`}</div>
     ${ytN ? `<p class="note warnline">${ico("alert", "sm")} ${tr("plan.ytwarn", { n: ytN })}</p>` : ""}
@@ -607,17 +611,18 @@ function plannerHtml() {
       <button class="primary" id="plGo" ${plan.length && !P.busy ? "" : "disabled"} data-kind="send">${ico("cal", "sm")}${P.busy ? esc(P.busy) : tr(P.armed ? "plan.sure" : "plan.go", { n: plan.length })}</button></div>
   </div></div>`;
 }
-/* Track C (24 Nov): the networks Plan posts pauses, by the same rule as Runs by itself and Needs you (perf.reach
-   "stalled", counted on the account in use now). Read now and then; the server keeps the answer. */
+/* Track C (24 Nov): the networks Plan posts pauses, by the same rules as Runs by itself and Needs you (perf.reach
+   "stalled" and "unearned", counted on the account in use now; until 24 Dec it knew the first only, and offered 44
+   posts of which most went to networks the studio itself had paused). Read now and then; the server keeps the answer. */
 let tcReach = null, tcReachAt = 0;
 const unseenNet = (n) => { tcStalled(); return (tcReach?.networks || []).find((x) => x.stalled && x.network === n); };  // it posts, nobody is shown it
 function tcStalled() {
   if (Date.now() - tcReachAt > 10 * 60e3) {
     tcReachAt = Date.now();
-    api("/api/perf/reach").then((r) => { tcReach = r; if (planner) { const s = tcStalled(); for (const n of s.keys()) if (!planner.touched?.has(n)) planner.nets.delete(n); renderHome(true); } else if (page === "accounts" && atHome()) renderHome(true); }).catch(() => {});
+    api("/api/perf/reach").then((r) => { tcReach = r; if (planner) { const s = tcStalled(); for (const n of s.keys()) if (!planner.touched?.has(n)) planner.nets.delete(n); renderHome(true); } else if ((page === "accounts" || page === "review") && atHome()) renderHome(true); }).catch(() => {});
   }
   if (autoView?.settings?.plan?.skipStalled === false) return new Map();
-  return new Map((tcReach?.networks || []).filter((x) => x.stalled).map((x) => [x.network, x]));
+  return new Map((tcReach?.networks || []).filter((x) => x.stalled || x.unearned?.posts).map((x) => [x.network, x]));  // both rules of server/autoplan.mjs
 }
 function openPlanner() {
   const quiet = tcStalled();

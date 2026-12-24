@@ -36,8 +36,7 @@ function webHtml() {
     const list = v.videos || [], cur = list[Math.min(site.pick, list.length - 1)];
     body = !list.length ? `<div class="iempty"><p>${esc(tr("ws_x.novideos"))}</p></div>` : `<div class="ws-md">
       <ol class="ws-list" role="listbox" aria-label="${esc(tr("ws_x.videos"))}">${list.map((x, i) => `<li><button role="option" aria-selected="${x === cur}" class="${x === cur ? "on" : ""}" data-wspick="${i}">${esc(x.title)}</button></li>`).join("")}</ol>
-      <div class="ws-detail"><p><b>${esc(cur.title)}</b> <a href="${escUrl(cur.url || "")}" target="_blank" rel="noopener">${ico("link", "sm")}</a></p>
-        ${why("ws_x.howpaste")}
+      <div class="ws-detail"><p><b>${esc(cur.title)}</b> <a href="${escUrl(cur.url || "")}" target="_blank" rel="noopener">${ico("link", "sm")}</a>${why("ws_x.howpaste")}</p>
         <textarea readonly rows="12" class="ws-code" aria-label="${esc(tr("ws_x.snippet"))}">${esc(cur.snippet)}</textarea>
         <div class="row">${wsCopy("video", tr("ws_x.copy"))}</div></div></div>`;
   } else if (s === "llms") {
@@ -49,7 +48,7 @@ function webHtml() {
       ${v.rows.slice(0, 25).map((r) => `<tr><td>${esc(r.query)}</td><td>${r.clicks}</td><td>${r.impressions}</td><td>${r.position}</td></tr>`).join("")}</tbody></table></div>` : ""}
       ${why("ws_x.searchwhy")}`;
   }
-  return `<section class="rtool ion" id="tool-website"><div class="rtool-head">${kTile({ icon: "globe", hue: 160 })}<div><h2>${esc(tr("ws_x.h"))}</h2>${why("ws_x.hint")}</div></div>
+  return `<section class="rtool ion" id="tool-website"><div class="rtool-head">${kTile({ icon: "globe", hue: 160 })}<div><h2>${esc(tr("ws_x.h"))}${why("ws_x.hint")}</h2></div></div>
     <div class="seg ws-seg" role="tablist">${segs.map(([k, l]) => `<button role="tab" aria-selected="${s === k}" class="${s === k ? "on" : ""}" data-wsseg="${k}">${esc(tr(l))}</button>`).join("")}</div>
     <div class="toolout" aria-live="polite">${body}</div></section>`;
 }
@@ -62,7 +61,7 @@ async function mnLoad(fresh) {
 function mnHtml() {
   if (site.mn === null && !site.mnBusy) setTimeout(() => mnLoad(false), 0);
   const v = site.mn, busy = site.mnBusy || v === null;
-  const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 330 })}<div><h2>${esc(tr("ws_x.mn.h"))}</h2>${why("ws_x.mn.hint")}</div>
+  const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 330 })}<div><h2>${esc(tr("ws_x.mn.h"))}${whyText(`${tr("ws_x.mn.hint")} ${tr("ws_x.mn.ro", { t: (v?.terms || []).join(", ") })}`)}</h2></div>
     <button data-mnfresh="1" ${busy ? "disabled" : ""} data-kind="bring">${busy ? `<span class="spin sm"></span>${esc(tr("ws_x.reading"))}` : `${ico("refresh", "sm")}${esc(tr("bsr.refresh"))}`}</button></div>`;
   let body;
   if (busy && !v?.items) body = wsWait(tr("ws_x.reading"));
@@ -70,15 +69,14 @@ function mnHtml() {
   else {
     const kinds = ["all", "question", "complaint", "visit", "praise", "mention"].filter((k) => k === "all" || v.count?.[k]);
     const items = v.items.filter((m) => site.mnKind === "all" || m.kind === site.mnKind);
-    body = `<p><b>${esc(v.sentence)}</b>${v.cached ? ` <span class="chip">${ico("clock", "sm")}${esc(tr("idea.cached"))}</span>` : ""}</p>
+    body = `<p><b>${esc(tr(v.items.length === 1 ? "ws_x.mn.n1" : "ws_x.mn.n", { n: v.items.length, d: v.days || 14 }))}</b>${v.cached ? ` <span class="chip">${ico("clock", "sm")}${esc(tr("idea.cached"))}</span>` : ""}</p>
       ${kinds.length > 1 ? `<div class="seg" role="radiogroup">${kinds.map((k) => `<button role="radio" aria-checked="${site.mnKind === k}" class="${site.mnKind === k ? "on" : ""}" data-mnkind="${k}">${esc(tr("ws_x.mk." + k))}${k !== "all" ? ` ${v.count[k]}` : ""}</button>`).join("")}</div>` : ""}
       ${!v.sorted && v.items.length ? `<p class="meta">${esc(tr("ws_x.mn.unsorted"))}</p>` : ""}
       ${(v.failed || []).map((f) => `<p class="meta warnline">${ico("alert", "sm")} ${esc(f)}</p>`).join("")}
       ${items.length ? `<ol class="bsr-list">${items.slice(0, 30).map((m) => `<li class="bsr-post"><div class="bsr-who">${netLogo(chOf(m.network), "sm")}<b>${esc(m.who || m.handle || "")}</b>${m.kind ? `<span class="chip">${esc(tr("ws_x.mk." + m.kind))}</span>` : ""}</div>
         <p class="bsr-text">${esc(m.text)}</p>${m.todo && m.todo !== "nothing" ? `<p class="meta">${ico("check", "sm")} ${esc(m.todo)}</p>` : ""}
         <div class="bsr-foot"><span class="meta">${esc(m.at ? ago(m.at) : "")}</span><a class="btn" href="${escUrl(m.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(tr("ws_x.open"))}</a></div></li>`).join("")}</ol>`
-        : v.items.length ? `<div class="iempty"><p>${esc(tr("ws_x.mn.none"))}</p></div>` : ""}
-      ${why("ws_x.mn.ro", { t: (v.terms || []).join(", ") })}`;
+        : v.items.length ? `<div class="iempty"><p>${esc(tr("ws_x.mn.none"))}</p></div>` : ""}`;
   }
   return `<section class="rtool ion" id="tool-mentions">${head}<div class="toolout" aria-live="polite">${body}</div></section>`;
 }

@@ -17,7 +17,7 @@ clips, each about 5 seconds or longer. Not sure your clips will do? Read the [fi
 
 ![The setup guide: the step list on the left, Back and Next, a progress bar](img/pages/setup.gif)
 
-**No clips at hand?** On **Today**, press **Try it with a sample cafe**. It opens a separate project with ten ready clips and
+**No clips at hand?** On **Today**, press **Try it with a sample cafe**. It opens a separate project with ten photos of a cafe that does not exist and
 makes one reel by itself, so you can go straight to step 4. Every network is off in the sample. **Use my own videos** takes
 you back.
 
@@ -57,7 +57,7 @@ Nothing has been posted. Approving only says that the reel may go out.
 ## If it stops
 
 - Press the red or amber button at the top. It lists what needs you, and each line has one button that fixes it.
-- Still stuck? Open **Settings › General & AI › About and usage**, press **Copy the report** and paste it into
+- Still stuck? Open **Settings › General › About and usage**, press **Copy the report** and paste it into
   [a new issue](https://github.com/kensaurus/lazycow-studio/issues). It holds your studio version, your computer's size
   and the steps that are done. It holds no names, files or accounts.
 

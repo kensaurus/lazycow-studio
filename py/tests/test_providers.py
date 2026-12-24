@@ -944,7 +944,7 @@ def test_every_request_names_the_studio_as_its_user_agent_unless_the_caller_did(
 
 def test_kie_voice_is_priced_at_least_a_unit_a_line_as_it_bills(penv, monkeypatch):
     """kie.ai billed a 10-character line 6 credits (a whole 1000 characters; live check 26 Nov): registry
-    price.minQuantity makes the estimate, a backup's reprice and Settings › Workflow's cost per reel say so."""
+    price.minQuantity makes the estimate, a backup's reprice and Settings › AI's cost per reel say so."""
     from studio import workflow as wf
 
     make_reel(penv, monkeypatch=monkeypatch)

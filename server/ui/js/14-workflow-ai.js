@@ -1,5 +1,5 @@
-/* ---------- batch D (18 Nov): Settings › Workflow, Settings › General & AI › AI blocks, the AI cost meter, the first-week checklist, the theme ----------
-   One view feeds the Workflow page and the AI blocks card: GET /api/workflow (py/studio/workflow.py): every AI block as it
+/* ---------- batch D (18 Nov): Settings › AI, Settings › AI › AI helpers, the AI cost meter, the first-week checklist, the theme ----------
+   One view feeds the Workflow page and the AI helpers card: GET /api/workflow (py/studio/workflow.py): every AI helper as it
    really runs (on or off, which service, on this computer or in the cloud, key saved or not, never the key, what one 15 s
    reel costs) with the other services that can do it, the templates in shared/workflows/*.json with what each changes,
    Undo, and this month's spend from the ledger. A choice goes through /api/ai/select (the same file, <data>/workflow.json);
@@ -95,10 +95,12 @@ function wfStages(fresh, prev) {
     ["results", [own("results", `<em>${esc(tr("d_wf.free"))}</em>`, ["ok", tr("d_wf.measured")])]],
   ];
 }
+/* The step of the way each part of the map belongs to (51-journey.js); the parts without a number are more of Make. */
+const WF_STEP = { footage: 1, pick: 2, review: 3, networks: 4, results: 5 };
 function flowMap({ id, label, cols, cls = "", attrs = "" }) {
   return `<div class="wfg${cls ? " " + cls : ""}" id="${esc(id)}" role="group" aria-label="${esc(label)}" ${attrs}>
     <svg class="sm-wires wfg-wires" aria-hidden="true" focusable="false"></svg>
-    <ol class="wf-cols">${cols.map(([stage, nodes], n) => `<li class="wf-col" data-stage="${stage}"><h4><span>${String(n + 1).padStart(2, "0")}</span>${esc(tr("d_wf.s." + stage))}</h4>
+    <ol class="wf-cols">${cols.map(([stage, nodes], n) => `<li class="wf-col" data-stage="${stage}"><h4>${WF_STEP[stage] ? `<i class="jn" aria-hidden="true">${WF_STEP[stage]}</i>` : ""}${esc(tr("d_wf.s." + stage))}</h4>
       <ul class="wf-stack">${nodes.map((x) => `<li>${x}</li>`).join("")}</ul></li>`).join("")}</ol></div>`;
 }
 /* The wires of a flow map: each stage to the next. A stage of several blocks meets the next one at a junction, so the
@@ -135,7 +137,7 @@ function drawFlowWires(root) {
     + joints.map(([x, y, n]) => `<circle class="wj${draw ? " draw" : ""}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" style="--d:${delay(n)}ms"/>`).join("")
     + `<g class="wfs${draw ? " draw" : ""}" style="--d:${delay(cols.length) + 300}ms">${links.filter((l) => !l.off).map((l) => `<path class="wf ${l.k}" d="${l.d}"/>`).join("")}</g>`;
 }
-/* ---------- choosing a service (the Workflow page's detail and the AI blocks card share it) ---------- */
+/* ---------- choosing a service (the Workflow page's detail and the AI helpers card share it) ---------- */
 function wfChoices(cap) {
   const c = wfView.capabilities[cap], seen = new Set();
   const list = (c.choices || []).filter((x) => { const k = x.provider + "|" + x.model; if (seen.has(k)) return false; seen.add(k); return true; });
@@ -362,7 +364,7 @@ function wfPreview(t) {
       <button type="button" data-wfprevx="1" data-kind="quiet">${esc(tr("d_wf.cancel"))}</button><span class="meta">${esc(tr("d_wf.undonote"))}</span></div></section>`;
 }
 function renderWorkflow() {
-  const head = `<div class="pagehead">${crumbs([tr("nav.settings"), "#/accounts"], [tr("d_nav.workflow")])}</div>`;
+  const head = `<div class="pagehead">${crumbs([tr("nav.settings"), "#/accounts"], [tr("d_nav.workflow")])}</div>${aiBar()}`;
   if (!wfView || (Date.now() - (wfView.at || 0) > 120e3)) loadWf();
   loadFootHealth();  // opened directly (a bookmark), the Footage block said "nothing waiting" instead of the count
   // The map counts clips, approved and waiting reels: before both lists are in it said "0 clips, add footage first".
@@ -393,7 +395,7 @@ function renderWorkflow() {
     <details class="sheet wf-month ly-fold" data-anchor="spend"><summary><h2>${ico("wave", "sm")} ${esc(tr("d_cm.title"))}</h2><span class="meta">${esc(tr("ly_wf.more"))}</span></summary>${costMeter(v.spend)}</details>`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-wfretry]")) { wfView = null; apiNow(); renderHome(true); } });
-/* ---------- Settings › General & AI › AI blocks: one block per capability, the service, key, price and on/off ---------- */
+/* ---------- Settings › AI › AI helpers: one block per capability, the service, key, price and on/off ---------- */
 function aiBlocksCard() {
   if (!wfView || Date.now() - (wfView.at || 0) > 120e3) loadWf();
   const v = wfView;
@@ -418,7 +420,7 @@ function aiBlocksCard() {
     <p class="meta ab-fb">${ico("refresh", "sm")} <a href="#/keys/fallback">${esc(tr("ly_ks.t.fallback"))} ›</a></p></section>`;
 }
 /* ---------- aip (21 Nov): a service out of credit (or refusing its key) is said where each job is chosen ----------
-   AI blocks and the Workflow page open with it and the one-click switch: each of its jobs moves to the first service in
+   AI helpers and the Workflow page open with it and the one-click switch: each of its jobs moves to the first service in
    that job's backup list (GET /api/ai/health: the same order the automatic switch uses) that has a saved key and is not
    out itself, through POST /api/ai/select; jobs no saved-key service can do are named, and their row's Change picks
    one (a service without a key is kept and its row says "Add your key", which opens that key's field). */
@@ -466,8 +468,8 @@ document.addEventListener("click", (e) => {  // "Add your key" on a job: open th
 });
 /* ---------- fallback (18 Nov): when an AI service runs out, the next one takes over (py/studio/fallback.py) ----------
    GET /api/ai/health: each service's health, each block's backup list and what it runs on now. The Workflow graph shows
-   "backup: X" on each AI block and an amber "switched" block while it runs on its backup; the detail panel has the
-   block's auto-switch and its ordered backups; Settings › General & AI › AI blocks has the master switch, the max price rise and the
+   "backup: X" on each AI helper and an amber "switched" block while it runs on its backup; the detail panel has the
+   block's auto-switch and its ordered backups; Settings › AI › AI helpers has the master switch, the max price rise and the
    services' health with Try again. Every change goes through POST /api/ai/fallback or /api/ai/health/reset. */
 let fbView = null, fbBusy = false, fbAt = 0;
 function loadFb(force) {
@@ -540,7 +542,7 @@ function fbSection(cap) {
     <div class="fb-listhead"><b>${esc(tr("fb_a.list"))}</b><span class="meta">${esc(tr(f.source === "yours" ? "fb_a.src.yours" : "fb_a.src.auto"))}</span>${f.source === "yours" ? `<button type="button" class="linkbtn" data-fbreset="${esc(cap)}" ${fbBusy ? "disabled" : ""}>${esc(tr("fb_a.reset"))}</button>` : ""}</div>
     ${rows.length ? `<ol class="fb-list">${rows.map(row).join("")}</ol>` : `<p class="meta">${esc(tr(f.source === "yours" ? "fb_a.empty" : "fb_a.none", { p }))}</p>`}${add}</section>`;
 }
-/** Settings › General & AI › AI blocks: the master switch, the max price rise, and every service's health with Try again and Top up. */
+/** Settings › AI › AI helpers: the master switch, the max price rise, and every service's health with Try again and Top up. */
 function fbCard() {
   if (!fbView || Date.now() - fbAt > 60e3) loadFb();
   if (!fbView) return `<div class="fb-card"><div class="skel skel-line"></div></div>`;

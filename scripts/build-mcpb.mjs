@@ -124,11 +124,17 @@ const others = (server.packages || []).filter((p) => p.registryType !== "mcpb");
 server.packages = [...others, entry];
 const serverText = JSON.stringify(server, null, 2) + "\n";
 
+// 4. The Claude plugin (packages/plugin): the plugin directory wants the version pinned, so both files follow the package's.
+const pluginPath = join(ROOT, "packages", "plugin", ".claude-plugin", "plugin.json"), pluginMcpPath = join(ROOT, "packages", "plugin", ".mcp.json");
+const pluginText = text(pluginPath).replace(/"version": "[^"]+"/, `"version": "${version}"`), pluginMcpText = text(pluginMcpPath).replace(/lazycow@[^"]+/, `lazycow@${version}`);
+
 const manifestStale = text(manifestPath) !== manifestText;
+const pluginStale = text(pluginPath) !== pluginText || text(pluginMcpPath) !== pluginMcpText;
 const serverStale = text(serverPath) !== serverText;
 const stale = [
   ...(manifestStale ? ["packages/mcpb/manifest.json (version or tools)"] : []),
   ...(serverStale ? ["packages/lazycow/server.json (the mcpb entry's URL or SHA-256)"] : []),
+  ...(pluginStale ? ["packages/plugin (the pinned version)"] : []),
 ];
 
 if (check) {
@@ -142,6 +148,7 @@ if (check) {
 const sync = !args.includes("--out");
 if (sync && manifestStale) writeFileSync(manifestPath, manifestText);
 if (sync && serverStale) writeFileSync(serverPath, serverText);
+if (sync && pluginStale) { writeFileSync(pluginPath, pluginText); writeFileSync(pluginMcpPath, pluginMcpText); }
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, name), bundle);
 writeFileSync(join(outDir, `${name}.sha256`), `${sha}  ${name}\n`);

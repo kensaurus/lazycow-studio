@@ -94,7 +94,7 @@ test("first run: an empty studio asks for footage first, with no page error", as
   const { ctx, page, errors } = await open({ stubs: empty() });
   await page.goto(`${base}/#/home`);
   await page.locator("#home").getByText("Choose a folder").first().waitFor({ timeout: 30_000 });
-  assert.equal(await page.locator("#home .lpa, #home #hmNeeds").count(), 0, "one thing to do, not the whole studio");
+  assert.equal(await page.locator("#home .jp, #home #hmNeeds").count(), 0, "one thing to do, not the whole studio");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "nothing wider than the window");
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -144,13 +144,13 @@ test("a tip does not stay over the page after a click", async (t) => {
   await ctx.close();
 });
 
-test("Today: the loop first (what needs you first on a phone), and one number for what needs you", async (t) => {
+test("Today: the five steps first (what needs you first on a phone), and one number for what needs you", async (t) => {
   if (!browser) return t.skip(why);
   for (const width of [1440, 390]) {
     const stubs = returning(), { ctx, page, errors } = await open({ width, stubs });
-    await page.goto(`${base}/#/home`); await page.locator("#home .lpa").waitFor({ timeout: 30_000 });
+    await page.goto(`${base}/#/home`); await page.locator("#home .jp").waitFor({ timeout: 30_000 });
     const top = (s) => page.evaluate((q) => document.querySelector(q).getBoundingClientRect().top, s);
-    assert.equal(await top("#home .lpa") < await top("#home .hm-grid"), width > 700, `order at ${width} px`);
+    assert.equal(await top("#home .jp") < await top("#home .hm-grid"), width > 700, `order at ${width} px`);
     const counts = () => page.evaluate(() => { return { box: Number(document.querySelector("#hmNeeds .td-n")?.textContent), button: Number(document.querySelector("#probBtn").textContent.trim()), list: WN.live(WN.expand(WN.items())).length }; });
     const same = async (when) => { const c = await counts(); assert.deepEqual([c.box, c.button], [c.list, c.list], `${when} at ${width} px: ${JSON.stringify(c)}`); };
     await same("at first");
@@ -426,7 +426,7 @@ test("the arrows beside the reel are drawn, and the page's top row stays one row
   // A kind that hides its icon left two empty squares (found in a picture for the guide, 23 Dec 2026).
   for (const by of [-1, 1]) assert.ok(await page.locator(`[data-fwstep="${by}"] svg`).isVisible(), `the arrow ${by}`);
   await page.evaluate(() => { foot.h = { clips: 1700, reelsLeft: 0, fresh: 0, more: { low: 7, high: 9, cap: 3 } }; renderHome(true);
-    if (!document.querySelector(".rhead [data-act=review]")) document.querySelector("#toggleMaker").insertAdjacentHTML("beforebegin", `<button data-act="review" data-kind="open">${ico("eye", "sm")}${tr("p30_a.reviewnext", { n: 10 })} <span class="meta">12</span></button>`); });
+  });
   // Also in a font with wide letters: it fitted on Windows only, and wrapped on a Mac and on Linux (the checks of 23 Dec 2026).
   for (const font of ["", "Verdana, 'DejaVu Sans'"]) {
     if (font) await page.addStyleTag({ content: `.pagehead, .pagehead * { font-family: ${font} !important; letter-spacing: .04em !important; }` });

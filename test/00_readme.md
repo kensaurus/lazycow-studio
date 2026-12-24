@@ -10,13 +10,15 @@
 | `notify.test.mjs` | Alerts: sent once, signed, and without an address, a key, an e-mail or a path in them (a local receiver, nothing goes out) |
 | `helper.test.mjs`, `chrome-bridge.test.mjs` | The Chrome helper and the Chrome link |
 | `health.test.mjs` | The machine check and restart rules |
+| `agent-connect.test.mjs` | Connecting an agent: the check says which step fails, the last calls hold no token or text, and a wrong method names the right one |
+| `journey.test.mjs` | The five steps of the menu: their order, names and numbers (`docs/journey.md`) |
 | `mcp.test.mjs`, `perf-mcp.test.mjs` | The MCP server's tools and the results tools |
 | `product.test.mjs` | Product videos: one preset list (presets file, MCP enum, OpenAPI), each preset inside its store's spec, the `make_product_video` schema (`py/tests/test_product.py`: the kit check, safe download, timeline and file check) |
 | `product-film.test.mjs` | The app film's routes on the real server, with a stand-in for its Python: settings saved before a render, a recorded line, earlier videos (`py/tests/test_film.py`, `test_product_film.py`: the director and the settings) |
 | `film-web.test.mjs` | Which addresses a website being filmed may reach, and the app's name from its title; no browser, no network |
 | `profiles.test.mjs` | Profile kits |
 | `reels-count.test.mjs` | The Reels tab count leaves "…" when `/api/overview` fails, and shows the number once it arrives |
-| `footage-load-fail.test.mjs` | Make › Footage › Sources and Posting show a hard read error, not a drop zone or a Please wait bar |
+| `footage-load-fail.test.mjs` | Footage › Add footage and Posting show a hard read error, not a drop zone or a Please wait bar |
 | `ui-dead.test.mjs` | Every label, style class and top-level name of the page is used (`npm run knip` does the same for files, exports and packages) |
 | `py-runner.test.mjs` | Each way a Python call can end: answer, refusal, crash, cut off, too slow, Python missing |
 | `ws-version.test.mjs` | The installed `ws` is 8.23.0 or newer |

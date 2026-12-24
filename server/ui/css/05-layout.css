@@ -104,7 +104,7 @@
   .c-scrubbar i { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--f, 0) * 100%); background: var(--pop); }
   .c-scrubbar b { position: absolute; right: 6px; bottom: 7px; font: 700 10.5px/1 var(--mono); color: #fff; font-variant-numeric: tabular-nums; }
   .rvposter { position: relative; overflow: hidden; } .rvposter > svg.i { position: relative; z-index: 3; }
-  /* Today › Activity log: the job swimlane */
+  /* Settings › History: the job swimlane */
   .c-swim { margin: 4px 0 16px; border: 1px solid var(--ink); background: var(--panel); }
   .c-sw-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border-bottom: 1px solid var(--ink); }
   .c-sw-head h3 { margin: 0; font-size: var(--fs-md); display: flex; gap: 6px; align-items: center; }
@@ -139,8 +139,6 @@
   .ks-search { display: flex; align-items: center; gap: 6px; padding: 0 8px; margin: 0 0 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--mute); }
   .ks-search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 7px 0; font: inherit; color: var(--text); box-shadow: none; }
   .ks-search input:focus { outline: none; } .ks-search:focus-within { box-shadow: var(--focus); }
-  .ks-g { margin: 10px 8px 3px; font: 600 11px/1.2 var(--mono, var(--ui)); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
-  .ks-g:first-of-type { margin-top: 4px; }
   .ks-nav a { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 9px; align-items: center; padding: 7px 8px; border-radius: var(--r-sm); color: var(--text); text-decoration: none; border-left: 3px solid transparent; }
   .ks-nav a > svg { grid-row: 1 / 3; color: var(--mute); }
   .ks-nav a b { font-weight: 600; font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -149,12 +147,12 @@
   .ks-nav a:hover { background: var(--panel2); }
   .ks-nav a.on { background: var(--panel2); border-left-color: var(--accent); box-shadow: none !important; }
   .ks-nav a.on > svg { color: var(--accent); }
-  .ks-nav a[hidden], .ks-g[hidden] { display: none; } .ks-none { margin: 6px 8px; }
+  .ks-nav a[hidden] { display: none; } .ks-none { margin: 6px 8px; }
   .ks-body { min-width: 0; } .ks-body > .sheet { margin-top: 0; }
   .ks-body .fbsheet .fb-card { border: 0; padding: 0; margin: 0; background: none; }
   .ks-body .fbsheet .fb-card > h3 { font-size: var(--fs-lg); margin-top: 0; }
   .ab-fb { margin: 10px 0 0; }
-  /* AI blocks inside Settings: one compact row per block (the Workflow page keeps the roomy rows) */
+  /* AI helpers inside Settings: one compact row per block (the Workflow page keeps the roomy rows) */
   .ks-body .ab { padding: 6px 0; gap: 2px 14px; grid-template-columns: 30px minmax(150px, 1.1fr) minmax(220px, 1.5fr) minmax(110px, .6fr) auto; }
   .ks-body .ab-ico { width: 30px; height: 30px; }
   .ks-body .ab-main .meta { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
@@ -283,7 +281,7 @@
   @media (max-width: 860px) {
     .kset { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .ks-nav { position: static; max-height: none; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 6px; }
-    .ks-nav .ks-search { flex: 0 0 160px; margin: 0 6px 0 0; } .ks-g, .ks-nav a .ks-st { display: none; }
+    .ks-nav .ks-search { flex: 0 0 160px; margin: 0 6px 0 0; } .ks-nav a .ks-st { display: none; }
     .ks-nav a { display: flex; flex: none; border-left: 0; border-bottom: 3px solid transparent; } .ks-nav a.on { border-bottom-color: var(--accent); }
   }
   /* ---------- Photo posts: a list on the left, one set previewed per network on the right (one screen at 1440) ---------- */
@@ -385,7 +383,6 @@
      (the keys still work). <html data-ui> is set before the first paint and by uiChrome(). ---- */
   :root[data-ui="simple"] header :is(#aboutBtn, #palBtn, #syncBtn, #themeBtn, #sysBtn, #newsBtn) { display: none !important; }
   :root[data-ui="simple"] #sbKeys, :root[data-ui="simple"] .rvkeys { display: none !important; }
-  :root:not([data-ui="simple"]) .morewrap { display: none !important; }
   :root[data-ui="simple"] .app.at-home header #helpBtn { display: inline-flex; }  /* the search it stood in for is in More now */
   .morewrap { position: relative; display: inline-flex; }
   #moreBtn { min-width: 30px; justify-content: center; font-weight: 800; letter-spacing: 1px; }
@@ -426,7 +423,7 @@
     .mt-card { padding: 6px 8px; gap: 8px; align-items: start; }
     .mt-card .ktile { width: 26px; height: 26px; margin-top: 2px; }
     .mt-txt { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 0; }
-    .mt-txt b { flex: 1 1 auto; font-size: 14px; } .mt-use { order: 1; font-size: 11px; }
+    .mt-txt b { flex: 1 1 auto; font-size: 14px; }
     .uix-switch { padding: 6px 10px; } .uix-switch > .meta { display: none; }  /* the page's lead says the same */
     /* Settings: the connection check's button on its title row. */
     .nchead { display: grid; grid-template-columns: auto minmax(0, 1fr); } .nchead > button { justify-self: end; min-width: 0; white-space: normal; }

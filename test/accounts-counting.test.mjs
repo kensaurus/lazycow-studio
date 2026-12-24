@@ -34,7 +34,7 @@ function mapHtml(state) {
   const wait = script.includes("function bookingsWait(") ? body("bookingsWait") + "\n" : "";
   const AM_HOW = { studio: { cls: "k-api", icon: "send", name: "am.api", what: "am.api.d" }, helper: { cls: "k-chrome", icon: "link", name: "am.chrome", what: "am.chrome.d" }, hand: { cls: "k-hand", icon: "download", name: "am.hand", what: "am.hand.d" } };
   const env = {
-    unseenNet: () => null, ...state, tr, esc, connections: {}, NET_NAME: { youtube: "YouTube" }, chanOf: () => ({ account: "me" }), chOf: (n) => n,
+    unseenNet: () => null, ncFound: () => "", ...state, tr, esc, connections: {}, NET_NAME: { youtube: "YouTube" }, chanOf: () => ({ account: "me" }), chOf: (n) => n,
     netLogo: () => "", AM_HOW, accMap: { node: null, seen: new Set(), shown: null, open: true }, ico: () => "", WORKSPACE: "Cafe",
     whenText: (s) => s, bookedAhead: () => state.postsLog.filter((p) => ["scheduled", "queued", "planned"].includes(p.status)),
     mapNode: (o) => `[${o.nums || ""}|${o.label || ""}]`,
@@ -90,4 +90,12 @@ test("a network that posts but is shown to no one says so on the map, not Ready"
   assert.match(seen, /YouTube\. am\.api\. ready\./);
   const unseen = mapHtml({ postsLog: [], postsLogIn: true, postsFailed: false, postsError: "", unseenNet: () => ({ measured: 6 }) });
   assert.match(unseen, /YouTube\. am\.api\. t43_acc\.unseen\./);
+});
+
+test("a problem the connection check found is said on the map too, not Ready (24 Dec)", () => {
+  const line = script.match(/const ncFound = [^\n]+/)[0];
+  const found = (checks) => new Function("ncView", "chOf", `${line} return ncFound("youtube");`)({ networks: [{ network: "x", checks: [{ ok: false }] }, { network: "youtube", checks }] }, (n) => n);
+  assert.equal(found([{ ok: true }, { ok: null }, { ok: false }]), "bad"); assert.equal(found([{ ok: true }, { ok: null }]), "warn"); assert.equal(found([{ ok: true }]), "", "another network's problem is not this one's");
+  const map = (f) => mapHtml({ postsLog: [], postsLogIn: true, postsFailed: false, postsError: "", ncFound: () => f });
+  assert.match(map("bad"), /YouTube\. am\.api\. nc\.fix\./); assert.match(map("warn"), /YouTube\. am\.api\. nc\.look\./);
 });

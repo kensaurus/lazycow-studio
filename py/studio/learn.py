@@ -16,7 +16,7 @@ OVERVIEW: 1. Features: each reel's theme, text layout, look, recipe, loop, lengt
              sample of the effects from the posterior and takes the best choice under it (Thompson sampling).
              Until MIN_POSTS measured posts exist every suggestion explores.
           6. steer_draw(): what service.vary_look uses when steering is on (the `learned` flag on
-             autopilot; when a run does not say, steer_on(): the Settings › Workflow switch or STUDIO_PERF_STEER).
+             autopilot; when a run does not say, steer_on(): the Settings › AI switch or STUDIO_PERF_STEER).
              Below MIN_POSTS the old uniform random choice stands; an explore turn takes the least-measured look.
              steer_draw also says why, in plain words, for the reel's made.steer. A look sent back in review
              PAUSE_AFTER times within PAUSE_DAYS days (paused_looks) is left out of learned picks.
@@ -114,7 +114,7 @@ def note_lesson(kind: str, slug: str | None = None, **detail) -> None:
 
 def steer_on() -> bool:
     """Whether new reels use what worked when a run does not say: .env STUDIO_PERF_STEER when it is set (1/0), else the
-    setting a person switches in Settings › Workflow (studio.live learn.steer, on by default since 24 Nov). Below
+    setting a person switches in Settings › AI (studio.live learn.steer, on by default since 24 Nov). Below
     MIN_POSTS measured posts the choice stays random either way (steer_draw)."""
     env = os.environ.get("STUDIO_PERF_STEER", "").strip().lower()
     if env:

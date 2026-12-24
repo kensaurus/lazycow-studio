@@ -163,9 +163,9 @@ test("a theme saved, deleted or taken from a story reads its badges again at onc
 test("simple mode never links to Workflow, a tool it hides: every #/workflow link is behind ftShown(\"workflow\")", () => {
   const script = html.slice(html.indexOf("<script>"));
   const links = [...script.matchAll(/href="#\/workflow[^"]*"/g)].map((m) => m.index);
-  assert.ok(links.length >= 3, `${links.length} links found`);
+  assert.ok(links.length >= 2, `${links.length} links found`);
   // The workflow page's own renderer may link to itself; everywhere else the link sits in a ftShown("workflow") guard
-  // on the same line (Reels' loop strip, Use what worked, AI blocks on General & AI).
+  // on the same line (Reels' loop strip, Use what worked, AI helpers in Settings).
   for (const at of links) {
     const line = script.slice(script.lastIndexOf("\n", at) + 1, script.indexOf("\n", at));
     const before = script.slice(Math.max(0, at - 400), at);

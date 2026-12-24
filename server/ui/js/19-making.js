@@ -3,7 +3,7 @@
    2 Review: where a reel would land if approved, by the Plan posts rules (cLandsHtml). Read only: it books nothing.
    3 Editor: the Issues lane under the ruler, from ONE list (edIssues) that the rules chip and Properties read too.
    4 Words: how worn each headline is (cWearData; drawn by wHeadlinesHtml). 5 Versions: the shot diff (cVerDiffHtml). 6 Hover-scrub on reel
-   cards (cScrub*, beside the quick player). 7 Today › Activity log: the job swimlane, with the other project's jobs
+   cards (cScrub*, beside the quick player). 7 Settings › History: the job swimlane, with the other project's jobs
    hidden by default (cSwim*). */
 
 /* 1. Being made. The stages are the ones the renderer prints (py/studio/reels.py, STAGE n/7): best moments, the three
@@ -74,18 +74,20 @@ function psTick() {
    planFits (no people on Google Maps, LinkedIn only for long cuts). Nothing is booked from here. */
 let cLandMemo = { key: "" };
 function cLandTaken() {
-  const key = JSON.stringify([postsLog.length, postsLog.map((p) => p.id).reduce((a, b) => Math.max(a, b || 0), 0), overview.reels.filter((r) => r.status === "approved").length, Math.floor(Date.now() / 6e4), Object.keys(connections || {}).length, !!yt.connected, autoView?.ready || null]);
+  const key = JSON.stringify([postsLog.length, postsLog.map((p) => p.id).reduce((a, b) => Math.max(a, b || 0), 0), overview.reels.filter((r) => r.status === "approved").length, Math.floor(Date.now() / 6e4), Object.keys(connections || {}).length, !!yt.connected, autoView?.ready || null, [...tcStalled().keys()]]);
   if (cLandMemo.key === key) return cLandMemo;
   // Only where the daily plan can book now (GET /api/autopost "ready", BL-132): planReady alone counted every network
   // Chrome posts as ready, so an unlinked TikTok and X showed "Would land on Thu 19:00".
-  const nets = netsInUse().filter((n) => planBooks(n) && planReady(n) && (!autoView?.ready || autoView.ready[n] === true));
+  // A network Plan posts pauses (almost nobody saw the last posts there) gets no date here either; it is named as paused.
+  const quiet = tcStalled(), able = netsInUse().filter((n) => planBooks(n) && planReady(n) && (!autoView?.ready || autoView.ready[n] === true));
+  const nets = able.filter((n) => !quiet.has(n)), paused = able.filter((n) => quiet.has(n));
   const P = { nets: new Set(nets), start: wallOf(Date.now()).slice(0, 10), days: 60, approvedOnly: true };
   const plan = plannerPlan(P, plannerPool(true));
-  cLandMemo = { key, nets, taken: new Set(plan.map((x) => `${x.net}|${x.day}`)) };
+  cLandMemo = { key, nets, paused, taken: new Set(plan.map((x) => `${x.net}|${x.day}`)) };
   return cLandMemo;
 }
 function cLandsOn(r) {
-  const { nets, taken } = cLandTaken(), today = wallOf(Date.now()).slice(0, 10), DAY = 864e5;
+  const { nets, paused, taken } = cLandTaken(), today = wallOf(Date.now()).slice(0, 10), DAY = 864e5;
   const hookOf = new Map(overview.reels.map((x) => [x.slug, x.hookText || ""]));
   const out = [], skip = [];
   for (const n of nets) {
@@ -107,19 +109,21 @@ function cLandsOn(r) {
     out.push({ n, hit, lim });
   }
   out.sort((a, b) => (a.hit ? a.hit.at : "9").localeCompare(b.hit ? b.hit.at : "9"));
-  return { out, skip };
+  return { out, skip, paused };
 }
 function cLandsHtml(r) {
   const w = rvWhere();  // BL-132: a network the plan cannot book yet is named as "not connected", never given a slot
   const off = w?.missing.length ? `<a class="c-land skip" href="#/accounts" data-rvconnect="${esc(w.missing[0])}" title="${esc(tr("rv.notconn.tip", { list: w.missing.map((n) => NET_NAME[n] || n).join(", ") }))}">${w.missing.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(tr("rv.notconn", { n: w.missing.length }))}</b></a>` : "";
-  if (r.status === "approved" || !postsLoaded) return `<div class="rvgoes"><span class="meta">${tr(r.status === "approved" ? "rv.goes.ok" : "rv.goes")}</span>${(w ? w.ready : goesNets()).map((n) => netLogo(chOf(n), "sm")).join("")}${off}</div>`;
-  const { out, skip } = cLandsOn(r), L = lang === "ja" ? "ja-JP" : "en-GB";
+  tcStalled();  // asks which networks are paused; no dates until that answer and the daily plan's are here (a date shown first and taken back reads as a promise)
+  if (r.status === "approved" || !postsLoaded || !tcReach || !autoView) return `<div class="rvgoes"><span class="meta">${tr(r.status === "approved" ? "rv.goes.ok" : "rv.goes")}</span>${(w ? w.ready : goesNets()).map((n) => netLogo(chOf(n), "sm")).join("")}${off}</div>`;
+  const { out, skip, paused } = cLandsOn(r), L = lang === "ja" ? "ja-JP" : "en-GB";
   const dayTxt = (d) => new Date(d + "T12:00Z").toLocaleDateString(L, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const chips = out.map(({ n, hit, lim }) => hit
     ? `<button type="button" class="c-land" data-cland="${esc(n)}|${hit.day}" title="${esc(tr("c_land.tip", { n: NET_NAME[n] || n, t: `${postDayLabel(hit.day)} ${hit.hm}` }))}">${netLogo(chOf(n), "sm")}<b>${esc(dayTxt(hit.day))}</b><span>${esc(hit.hm)}</span></button>`
     : `<span class="c-land later" title="${esc(tr("c_land.latertip", { n: NET_NAME[n] || n, d: lim }))}">${netLogo(chOf(n), "sm")}<b>${esc(tr("c_land.later"))}</b></span>`).join("");
   const sk = skip.length ? `<span class="c-land skip" title="${esc(tr("c_land.skiptip", { list: skip.map((n) => NET_NAME[n] || n).join(", ") }))}">${skip.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(tr("c_land.skip", { n: skip.length }))}</b></span>` : "";
-  return `<div class="rvgoes c-lands"><span class="meta">${esc(tr("c_land.h"))}</span>${chips || `<span class="meta">${esc(tr("c_land.none"))}</span>`}${sk}${off}${why("c_land.note")}</div>`;
+  const off2 = paused.length ? `<span class="c-land skip" title="${esc(tr("c_land.pausedtip", { list: paused.map((n) => NET_NAME[n] || n).join(", ") }))}">${paused.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(tr("c_land.paused", { n: paused.length }))}</b></span>` : "";
+  return `<div class="rvgoes c-lands"><span class="meta">${esc(tr("c_land.h"))}</span>${chips || `<span class="meta">${esc(tr("c_land.none"))}</span>`}${sk}${off2}${off}${why("c_land.note")}</div>`;
 }
 document.addEventListener("click", (e) => {
   const c = e.target.closest?.("[data-cland]"); if (!c) return;
@@ -336,7 +340,7 @@ function cVerDiffHtml(x) {
     <p class="meta c-vd-key"><i class="k-clip"></i>${esc(tr("c_vd.kclip"))} <i class="k-time"></i>${esc(tr("c_vd.ktime"))} <i class="k-words"></i>${esc(tr("c_vd.kwords"))}</p></div>`;
 }
 
-/* 7. Today › Activity log: every finished job of the last 24 hours (or 7 days) as bars on one lane per kind of job,
+/* 7. Settings › History: every finished job of the last 24 hours (or 7 days) as bars on one lane per kind of job,
    coloured by how it ended. A bar opens that job: when, how long, its last line, and a reel render's own log lines.
    The other project's due-post runs (they go out from this studio every five minutes) are hidden by default. */
 const cSwim = { days: lsGet("lc.c.swimDays", "1") === "7" ? 7 : 1, data: {}, at: {}, loading: false, pick: null, cur: -1, lines: {}, bars: [] };

@@ -1,8 +1,8 @@
-/* ---------- Make › Footage › By day (24 Dec 2026) ----------
+/* ---------- Footage › By day (24 Dec 2026) ----------
    A reel about one thing that happened (py/studio/happening.py): the days with the most pictures nobody was shown at the
    left, one day's pictures in the middle, and a tray below: tap pictures in the order they should play, give one a line,
    write the title, press Make it. One screen; what the person picked stays while they look at another day.
-   Below it: the cameras that delete their films (py/studio/keep.py), drawn into Make › Footage › Sources by keepHtml(). */
+   Below it: the cameras that delete their films (py/studio/keep.py), drawn into Footage › Add footage by keepHtml(). */
 var hap = { v: null, day: null, items: {}, tray: [], busy: false, making: false, title: "", people: false };  // var: 17-footage.js draws hapHtml()
 const hapWhen = (w) => (/^20\d\d-?[01]\d-?[0-3]\d$/.test(w) ? new Date(`${w.replace(/^(\d{4})-?(\d\d)-?(\d\d)$/, "$1-$2-$3")}T12:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : w);
 const hapAgain = () => { if (page === "footage" && footTabNow() === "days") renderHome(true); };
@@ -12,6 +12,7 @@ async function hapLoad() {
   try { hap.v = await api(`/api/happenings?limit=80&each=4${hap.people ? "&people=1" : ""}`); if (!hap.day) hap.day = hap.v.happenings[0]?.where || null; } catch (e) { hap.v = { error: e.message }; }
   hap.busy = false;
   hapAgain();
+  if (hap.v?.reading) lookAgain("days", hapLoad);
 }
 async function hapDay(where) {
   if (hap.items[where]) return;
@@ -36,7 +37,7 @@ function hapHtml() {
   const slot = (t, i) => `<li class="hp-slot">${hapPic(t)}<b class="hp-n">${i + 1}</b><button class="hp-x icon" data-kind="drop" data-hpdrop="${t.id}" aria-label="${esc(tr("hp_v.drop"))}">${ico("x", "sm")}</button>
       ${i === 0 || i === last ? `<span class="hp-fix">${esc(tr(i === 0 ? "hp_v.first" : "hp_v.last"))}</span>` : `<input data-hpline="${t.id}" maxlength="90" value="${esc(t.line || "")}" placeholder="${esc(tr("hp_v.line"))}" aria-label="${esc(tr("hp_v.linefor", { n: i + 1 }))}">`}</li>`;
   return `<section class="panel hp">
-    <div class="row"><h2>${ico("cal", "sm")} ${esc(tr("hp_v.h"))}</h2>${why("hp_v.why")}<span class="grow"></span>
+    <div class="row"><h2>${ico("cal", "sm")} ${esc(tr("hp_v.h"))}${why("hp_v.why")}</h2><span class="grow"></span>
       <label class="switch"><input type="checkbox" data-hppeople="1" ${hap.people ? "checked" : ""}><span>${esc(tr("hp_v.people"))}</span></label></div>
     <div class="hp-body"><ul class="hp-days" data-keepscroll="hpdays">${days.map(day).join("")}</ul>
       ${Array.isArray(items) ? `<ul class="hp-grid" data-keepscroll="hpgrid">${items.map(pick).join("")}</ul>` : items?.error ? `<div class="hp-wrong"><p class="meta warnline">${ico("alert", "sm")} ${esc(items.error)}</p><button data-hpdayagain="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("fm_m.retry"))}</button></div>` : `<div class="loading-block" role="status"><span class="spin"></span></div>`}</div>
@@ -96,7 +97,7 @@ async function keepLoad() {
 function keepHtml() {
   if (!keepv.v) keepLoad();
   const V = keepv.v || { places: [] };
-  const row = (p) => `<li class="kp-row${p.error ? " bad" : ""}">${ico(p.error ? "alert" : "camera", "sm")}<b>${esc(p.label)}</b><span class="meta kp-from">${esc(p.from)}</span><span class="num">${esc(tr("kp_v.n", { n: p.kept }))}</span>${p.waiting ? `<span class="meta">${ico("clock", "sm")} ${esc(tr("kp_v.wait", { n: p.waiting }))}</span>` : ""}
+  const row = (p) => `<li class="kp-row${p.error ? " bad" : ""}">${ico(p.error ? "alert" : "camera", "sm")}<b>${esc(p.label)}</b>${uiLevel === "simple" ? "" : `<span class="meta kp-from">${esc(p.from)}</span>`}<span class="num">${esc(tr("kp_v.n", { n: p.kept }))}</span>${p.waiting ? `<span class="meta">${ico("clock", "sm")} ${esc(tr("kp_v.wait", { n: p.waiting }))}</span>` : ""}
       <button class="icon sm" data-kind="drop" data-kpdel="${esc(p.id)}" aria-label="${esc(tr("kp_v.stop", { n: p.label }))}" title="${esc(tr("kp_v.stop", { n: p.label }))}">${ico("x", "sm")}</button>${p.error ? `<span class="kp-err meta">${esc(p.error)}</span>` : ""}</li>`;
   const f = (k, w, type = "text") => `<label class="kp-${k}"><span>${esc(tr(`kp_v.${k}`))}</span><input name="${k}" type="${type}" ${type === "number" ? 'min="0" max="60" step="0.5"' : ""} placeholder="${esc(w)}" ${k === "from" ? "required" : ""}></label>`;
   return `<section class="panel kp"><div class="row"><h3>${ico("camera", "sm")} ${esc(tr("kp_v.h"))}</h3>${why("kp_v.why")}<span class="grow"></span>
@@ -122,7 +123,7 @@ document.addEventListener("submit", async (e) => {
   if (!keepv.open) renderHome(true);
 });
 Object.assign(I18N.en, {
-  "hp_v.tab": "By day", "hp_v.tabinfo": "{n} days with new pictures", "hp_v.tabnone": "tell one thing that happened", "hp_v.h": "What happened that day?",
+  "hp_v.tab": "By day", "hp_v.tabinfo": "{n} new days", "hp_v.tabnone": "one day, one story", "hp_v.h": "What happened that day?",
   "hp_v.why": "A reel about one real thing: tap the pictures in the order they should play, give some a line, write the title. Days with the most pictures nobody has seen come first. Photos move and stay at most 1.5 s.",
   "hp_v.loading": "Sorting your footage by day…", "hp_v.empty": "No footage yet: add some first.", "hp_v.people": "With people", "hp_v.newtip": "{n} of {t} never shown", "hp_v.new": "never shown",
   "hp_v.pick": "Tap 4 or more pictures, in order", "hp_v.first": "title", "hp_v.last": "name", "hp_v.line": "a line (optional)", "hp_v.linefor": "Line on picture {n}", "hp_v.drop": "Take out",
@@ -132,7 +133,7 @@ Object.assign(I18N.en, {
   "kp_v.match": "Only files like", "kp_v.skipStart": "Cut first (s)", "kp_v.skipEnd": "Cut last (s)", "kp_v.save": "Copy from here", "kp_v.saved": "Saved. The first copy is running.",
 });
 Object.assign(I18N.ja, {
-  "hp_v.tab": "日ごと", "hp_v.tabinfo": "新しい写真のある日：{n}日", "hp_v.tabnone": "ひとつの出来事を伝える", "hp_v.h": "その日、何がありましたか？",
+  "hp_v.tab": "日ごと", "hp_v.tabinfo": "新しい日 {n}", "hp_v.tabnone": "その日の出来事", "hp_v.h": "その日、何がありましたか？",
   "hp_v.why": "本当にあった、ひとつの出来事のリールです。写真を見せたい順に選び、いくつかにことばを付けて、タイトルを書きます。まだだれも見ていない写真が多い日が先に並びます。写真は動き、長くて1.5秒です。",
   "hp_v.loading": "素材を日ごとに並べています…", "hp_v.empty": "素材がまだありません。先に追加してください。", "hp_v.people": "人が写るものも", "hp_v.newtip": "{t}のうち{n}は未公開", "hp_v.new": "まだ見せていません",
   "hp_v.pick": "見せたい順に、4つ以上選ぶ", "hp_v.first": "タイトル", "hp_v.last": "名前", "hp_v.line": "ことば（なくてもよい）", "hp_v.linefor": "{n}枚目のことば", "hp_v.drop": "外す",

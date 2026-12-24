@@ -64,10 +64,13 @@ import { editorRoutes } from "./routes/editor.mjs";
 import { settingsRoutes } from "./routes/settings.mjs";
 import { reelsRoutes } from "./routes/reels.mjs";
 import { activityRoutes } from "./routes/activity.mjs";
+import { agentRoutes } from "./routes/agent.mjs";
+import { createAgentLog } from "./agent-log.mjs";
+import { methodsOf, sentence } from "./api-errors.mjs";
 import { sampleMaker } from "./sample.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, supersededHelperRuns } from "./problems.mjs";
-import { sharedRead, lastRead, forgetSharedReads, onJobEvent } from "./shared-reads.mjs";
+import { sharedRead, lastRead, forgetSharedReads, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
 import { newestLesson } from "./lessons.mjs";
@@ -90,10 +93,11 @@ const STORY_FORMATS = (() => { try { return JSON.parse(readFileSync(join(ROOT, "
 // person adds is still catalogued). What a person presses still works.
 const QUIET = process.env.STUDIO_QUIET === "1";
 const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.env.STUDIO_PORT) : 4317;
+if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console.error(`STUDIO_PORT is "${process.env.STUDIO_PORT.slice(0, 40)}", which is not a port of four or five digits: using ${PORT}.`);
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "notify.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -107,8 +111,8 @@ const ABOUT = {
   credit: "Based on Lazycow Studio by kensaurus", docs: ["NOTICE", "TRADEMARKS.md", "THIRD_PARTY_NOTICES.md", "CHANGELOG.md"],
 };
 // The About window asks by name; the community and legal papers live in docs/ (17 Nov: fewer files at the top).
-const DOC_PATHS = { NOTICE: "NOTICE", "TRADEMARKS.md": "docs/TRADEMARKS.md", "THIRD_PARTY_NOTICES.md": "docs/THIRD_PARTY_NOTICES.md", "CHANGELOG.md": "CHANGELOG.md" };
-const DOC_FILES = new Set(ABOUT.docs);
+const DOC_PATHS = { "mcp.md": "docs/mcp.md", "api.md": "docs/api.md", NOTICE: "NOTICE", "TRADEMARKS.md": "docs/TRADEMARKS.md", "THIRD_PARTY_NOTICES.md": "docs/THIRD_PARTY_NOTICES.md", "CHANGELOG.md": "CHANGELOG.md" };
+const DOC_FILES = new Set([...ABOUT.docs, "mcp.md", "api.md"]);
 /** .env fills STUDIO_* when the shell did not export them, so a clone runs with one file. */
 function envFile() {
   const out = {};
@@ -187,7 +191,7 @@ const TOOLS_DIR = pick("STUDIO_TOOLS", join(DATA, "bin"));
 const FFMPEG = resolveTool("ffmpeg", { env: { STUDIO_FFMPEG: pick("STUDIO_FFMPEG", "") }, toolsDir: TOOLS_DIR }).path
   || join(TOOLS_DIR, process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
 const RENDERS = join(DATA, "renders");
-/* Map tiles for Make › Footage › Where it was filmed (server/tiles.mjs): OpenStreetMap unless STUDIO_TILE_URL names another
+/* Map tiles for Footage › Where it was filmed (server/tiles.mjs): OpenStreetMap unless STUDIO_TILE_URL names another
    provider ({z}/{x}/{y}); STUDIO_TILE_CREDIT is that provider's attribution line. Kept in DATA/tiles. */
 const TILE_URL = validTemplate(pick("STUDIO_TILE_URL", "")) ? pick("STUDIO_TILE_URL", "") : DEFAULT_TILE_URL;
 const TILE_CREDIT = TILE_URL === DEFAULT_TILE_URL ? "" : String(pick("STUDIO_TILE_CREDIT", "")).replace(/[<>\u0000-\u001f]/g, "").slice(0, 120);
@@ -838,6 +842,15 @@ async function warmPerf() {
   }
 }
 setTimeout(warmPerf, 90_000);
+/** Footage's three slow looks (By subject, Repeats, By day), read once after a start, one after another. */
+async function warmFootage() {
+  if (QUIET) return;
+  const day = daysLook(new URLSearchParams("limit=80&each=4"));
+  for (const [key, read] of [["map 3", () => footMapPy({ over: 3 })], ["seen", seenPy], [JSON.stringify(day), () => askWorker(day)]]) {
+    try { await footLooks.get(key, read); } catch { /* the page reads it itself */ }
+  }
+}
+setTimeout(warmFootage, 150_000);
 async function tickPerf() {
   if (QUIET) return;  // STUDIO_QUIET: a second studio for looking only (nothing runs by itself)
   try { await perf("collect", { timer: true }); } catch { /* offline or a network refused; the next hour tries again */ }
@@ -1608,7 +1621,7 @@ function startWatch(why) {
 }
 /* Drafts from new footage, by themselves: when the watcher or a Google Photos import brings in new clips, the
    studio proposes a few reels from the last days' footage (different looks, the learned choices) and renders
-   them. At most drafts.perDay a day (Settings › Workflow › Runs by itself: making reels; studio.live "drafts", default
+   them. At most drafts.perDay a day (Settings › AI › Runs by itself: making reels; studio.live "drafts", default
    on, 2), or STUDIO_AUTO_DRAFTS when .env sets it (0 turns it off). They wait in Reels for a person to approve: nothing
    is posted from here. Whether they use what worked is the learn.steer setting (studio.learn.steer_on). The day's
    count and the last run live in the project's own <data>/auto-drafts.json (GET /api/loop shows them; server/auto-drafts.mjs).
@@ -1663,7 +1676,7 @@ async function autoDrafts(why) {
   made.forEach((m) => startRender(m.slug));
   writeDraftsState(AUTO_DRAFTS_FILE, { ...nextDraftsState(state, { today, made, picked: pickThemes.length, themeCount: themes.length, why, skipped }), held: null });
   if (skipped.length) console.log(`[auto-drafts] skipped ${skipped.map((m) => `${m.theme} (${m.skipped})`).join(", ")}`);
-  if (made.length) writeEvent("note", { text: `${made.length} new reel${made.length > 1 ? "s" : ""} from ${why}, being made now. Each comes to Make › To review when it is finished.` });
+  if (made.length) writeEvent("note", { text: `${made.length} new reel${made.length > 1 ? "s" : ""} from ${why}, being made now. Each comes to Review when it is finished.` });
   console.log(`[auto-drafts] ${why}: ${made.map((m) => m.slug).join(", ") || "none"}`);
 }
 function watchView() {
@@ -2292,7 +2305,7 @@ const streams = new Set();
 let broadcastTimer = null;
 /* Every open page reads the next one ahead (server/ui/js/49-ready.js), so each is told when something was saved,
    whoever saved it: this tab, another one, or an agent over MCP. Many saves at once are one word. */
-const READS_BY_POST = new Set(["/api/ui/usage", "/api/library"]);
+const READS_BY_POST = new Set(["/api/ui/usage", "/api/library", "/api/agent/test"]);
 let changedT = null;
 function tellChanged() { changedT ||= setTimeout(() => { changedT = null; forgetSharedReads(); writeEvent("changed", {}); }, 100); }
 function broadcast(event, job, now = false) {
@@ -2479,11 +2492,23 @@ function sendText(res, code, text, headers) {
 }
 /* Every JSON error carries a short `code` beside its sentence, so a script or an agent never has to read prose: the
    route's own (bad_input, faces, no_key, ...), else one for its HTTP status. The sentences may change; the codes do not. */
-const STATUS_CODES = { 400: "bad_input", 401: "no_token", 402: "cap", 403: "forbidden", 404: "not_found", 409: "conflict", 413: "too_big", 415: "bad_type",
+const STATUS_CODES = { 400: "bad_input", 401: "no_token", 402: "cap", 403: "forbidden", 404: "not_found", 405: "wrong_method", 409: "conflict", 413: "too_big", 415: "bad_type",
   422: "unprocessable", 429: "rate_limited", 500: "error", 502: "upstream", 503: "unavailable", 504: "timeout", 507: "disk_full" };
 function send(res, code, body, type = "application/json") {
-  if (code >= 400 && body && typeof body === "object" && body.error && !body.code) body = { ...body, code: STATUS_CODES[code] || "error" };
+  if (code >= 400) {
+    const path = String(res.req?.url || "").split("?")[0];
+    // A program that calls the API gets one shape, whichever way the route said it (docs/api.md).
+    if (path.startsWith("/api/") && typeof body === "string" && type.startsWith("text/plain")) { body = { error: body }; type = "application/json"; }
+    if (body && typeof body === "object" && body.error) body = { ...body, error: typeof body.error === "string" ? sentence(body.error, res.req?.method, path) : body.error, code: body.code || STATUS_CODES[code] || "error" };
+    res.errorCode = body?.code || STATUS_CODES[code] || "";  // for the list of last calls (server/agent-log.mjs)
+  }
   sendText(res, code, typeof body === "string" ? body : JSON.stringify(body), { "content-type": type });
+}
+/* No route took it: an address that is there but wants another method says which one (405), any other is unknown (404). */
+function noRoute(req, res, path) {
+  const methods = methodsOf(path, () => readFileSync(join(ROOT, "docs", "openapi.yaml"), "utf8")).filter((m) => m !== req.method);
+  if (methods.length) { res.setHeader("allow", methods.join(", ")); return send(res, 405, { error: `${path} does not take ${req.method}: use ${methods.join(" or ")}` }); }
+  return send(res, 404, { error: `no such route: ${req.method} ${path} (every route: http://127.0.0.1:${PORT}/api/openapi.yaml)` });
 }
 function allowed(path) {
   return insideRoots(path, ALLOWED);
@@ -2625,6 +2650,11 @@ const ALERTS = createAlerts({ data: DATA, studio: PKG.version, tz: AUDIENCE_TZ, 
     const [o, posts] = await Promise.all([sharedRead("overview", () => ask({ cmd: "overview" })), sharedRead("posts", () => ask({ cmd: "posts" }))]).catch(() => []);
     return { problems: PROBLEMS.open(), reels: Array.isArray(posts) ? o?.reels || null : null, posts, busy: [...jobs.values()].filter((j) => ["queued", "running"].includes(j.status)).map((j) => j.slug) };
   } });
+/* What Settings › Claude & API shows and its test starts: this computer's real paths, never the token itself. The port
+   goes in only when the MCP server would not find it by itself (it reads .env); a token that is not in .env has to be
+   filled in by the person. */
+const AGENTS = createAgentLog();
+const agentConnect = () => ({ command: process.execPath, args: [join(ROOT, "server", "mcp.mjs")], env: String(FILE_ENV_BASE.STUDIO_PORT || 4317).trim() !== String(PORT) ? { STUDIO_PORT: String(PORT) } : {} });
 /* The groups of routes in server/routes/, asked one after another; each hands in what its routes need. Every path belongs to
    one group only, so their order does not matter. */
 const ROUTES = [
@@ -2653,6 +2683,7 @@ const ROUTES = [
   reelsRoutes({ HOUSE, planCheck, recutSearched, reviewAndStamp, wordsGate, madeOf, aiNotes, ask, manifests, reviewRows, send, body }),
   activityRoutes({ RENDERS, ask, PROBLEMS, tickProblems, writeEvent, send, body }),
   notifyRoutes({ alerts: ALERTS, body, send }),
+  agentRoutes({ log: AGENTS, command: agentConnect, send }),
 ];
 /* Scripts run only from the studio's own page, each marked with a number made for that one answer: text from a project
    file, a comment or a web page that got into the page as HTML cannot run (security review 24 Dec 2026). Pictures and
@@ -2690,9 +2721,12 @@ async function answer(req, res) {
   // then thought the studio was down. The old name keeps working for pages and scripts written before the rename.
   if (url.pathname === "/api/collect" || url.pathname.startsWith("/api/collect/")) url.pathname = "/api/intake" + url.pathname.slice(12);
   if (url.pathname.startsWith("/share/") && LOCAL_HOST.test(req.headers.host || "")) return serveShare(req, res, url);
+  AGENTS.note(req, res, url);
+  let wrongToken = false;
   if (API_TOKEN) {
     const known = LOCAL_HOST.test(req.headers.host || "");
     const tried = tokenAttempt(req.headers, url.pathname === "/" ? url.searchParams.get("token") || "" : "", API_TOKEN);
+    wrongToken = tried.state === "wrong";
     // A page on another site does not count: it could use up the owner's tries with pictures (24 Dec 2026).
     if (known && foreign(req, TRUST)) return send(res, 403, { error: "the studio only answers its own page on this machine" });
     // An address that sent too many wrong tokens waits out its window. The right token still works when it is a long
@@ -2713,7 +2747,8 @@ async function answer(req, res) {
     return res.end();
   }
   const why = refusal(req, TRUST);
-  if (why === "token") return send(res, 401, { error: "this studio asks for its API token: open the address it printed when it started (…/?token=…), or send Authorization: Bearer <STUDIO_API_TOKEN>" });
+  if (why === "token") return send(res, 401, { error: wrongToken ? "that is not this studio's API token: copy STUDIO_API_TOKEN again from the .env in the studio's folder"
+    : "this studio asks for its API token: open the address it printed when it started (…/?token=…), or send Authorization: Bearer <STUDIO_API_TOKEN>" });
   if (why === "host") return send(res, 403, { error: `the studio does not answer to the name "${String(req.headers.host || "").slice(0, 100)}": add it to STUDIO_ALLOWED_HOSTS (docs/self-host.md)` });
   if (why) return send(res, 403, { error: "the studio only answers its own page on this machine" });
   try {
@@ -2808,12 +2843,13 @@ async function answer(req, res) {
       try { names = JSON.parse(readFileSync(join(ROOT, "shared", "looks.json"), "utf8")); } catch { /* names are a nicety */ }
       const pick = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, { label: v.label, ja: v.ja, what: v.what }]));
       return send(res, 200, { media: MEDIA, mezz: join(ROOT, "public", "mezz"), data: DATA, audienceTz: AUDIENCE_TZ, workspace: WORKSPACE, looks: pick(names.looks), recipes: pick(names.recipes),
-        // What Settings › Use with Claude or Cursor shows: this computer's real paths, never the token itself.
+        // What Settings › Claude & API shows: this computer's real paths, never the token itself.
         // The ranch workspace (its reels in ./projects, with the ranch overlay) uses ranch words; any other project does not.
         ranch: RANCH,
         // The map's tile provider credit: empty = OpenStreetMap's own line (the page writes it).
         tiles: { credit: TILE_CREDIT },
-        connect: { node: process.execPath, mcp: join(ROOT, "server", "mcp.mjs"), port: PORT, token: !!API_TOKEN, api: "/api/openapi.yaml", docs: "docs/mcp.md" } });
+        connect: { node: process.execPath, mcp: join(ROOT, "server", "mcp.mjs"), port: PORT, token: !!API_TOKEN, api: "/api/openapi.yaml", docs: "docs/mcp.md",
+          env: agentConnect().env, tokenByHand: !!API_TOKEN && String(FILE_ENV_BASE.STUDIO_API_TOKEN || "").trim() !== API_TOKEN, version: PKG.version, platform: process.platform, docker: existsSync("/.dockerenv") } });
     }
     /* The HTTP API's own description (OpenAPI 3.1), for tools and people who call the studio from a script. */
     if (req.method === "GET" && url.pathname === "/api/openapi.yaml") {
@@ -2836,6 +2872,7 @@ async function answer(req, res) {
       return send(res, 200, { now, queue: queue.map((j) => j.slug), jobs: list.map((j) => ({ ...jobView(j), started: j.started || null, ended: j.ended || null, queued: j.queued || null })) });
     }
     if (req.method === "GET" && url.pathname === "/api/job") {
+      if (!url.searchParams.get("slug")) return send(res, 400, { error: "slug" });
       return send(res, 200, jobView(jobs.get(url.searchParams.get("slug"))));
     }
     if (req.method === "GET" && url.pathname === "/api/overview") {
@@ -2871,7 +2908,7 @@ async function answer(req, res) {
     if (req.method === "POST" && url.pathname.startsWith("/api/")) {
       const payload = await body(req);
       const act = url.pathname.slice(5);
-      if (!["approve", "consent", "reject", "reroll"].includes(act)) return send(res, 404, { error: `no such route: POST ${url.pathname} (every route: docs/openapi.yaml)` });
+      if (!["approve", "consent", "reject", "reroll"].includes(act)) return noRoute(req, res, url.pathname);
       if (!SLUG_RX.test(payload.slug || "")) return send(res, 400, "bad slug", "text/plain");
       let args = [act, payload.slug];
       if (act === "reject" || act === "reroll") args.push(String(payload.note || "").slice(0, 500));
@@ -2893,7 +2930,7 @@ async function answer(req, res) {
       return send(res, result.code === 0 ? 200 : 400, result.code === 0 ? result.out : result.err, "text/plain; charset=utf-8");
     }
     // An API caller (lazycow client, MCP, a script) gets a JSON answer that says what is wrong and where the list is.
-    if (url.pathname.startsWith("/api/")) return send(res, 404, { error: `no such route: ${req.method} ${url.pathname} (every route: docs/openapi.yaml)` });
+    if (url.pathname.startsWith("/api/")) return noRoute(req, res, url.pathname);
     send(res, 404, "no", "text/plain");
   } catch (err) {
     if (!res.headersSent) send(res, err.status || 500, { error: String(err.message || err), ...(err.code === "bad_json" ? { code: err.code } : {}) });

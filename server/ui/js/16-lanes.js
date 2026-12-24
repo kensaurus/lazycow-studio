@@ -496,7 +496,7 @@ function reportHtml(r) {
 function srcName(s) { return s?.labelKey ? trR("src.l." + s.labelKey) : s?.label || ""; }
 /* BL-144: a folder that is already one of the project's footage folders. Adding it again did nothing ("Choose this
    folder" ended on "Already read through Footage folder" over 9 files new to the studio); its button reads the new
-   files now (POST /api/sources/watch, the same as Make › Footage › Look for new files). */
+   files now (POST /api/sources/watch, the same as Footage › Look for new files). */
 function includedHtml(r) {
   const n = r.new || 0;
   return `<p class="note">${ico("check", "sm")} ${tr("fr.isfolder", { s: esc(srcName(r.included)) })}</p>
@@ -608,27 +608,23 @@ function footHealth() {
   if (!h || h.loading) return "";
   if (h.error) return `<p class="meta">${esc(h.error)}</p>`;
   const r = h.reuse || {};
-  const low = h.reelsLeft < 4;
   const seg = (k, cls) => (r[k] ? `<i class="${cls}" style="flex:${r[k]}" title="${esc(tr("fh." + (k === "3+" ? "more" : k)))}: ${r[k]}"></i>` : "");
   const maxV = Math.max(1, ...h.cameras.map((c) => c.videos));
   const day = (iso) => (iso ? new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", year: "2-digit" }) : "—");
   return `<section class="panel fh" aria-label="${esc(tr("fh.title"))}">
-    <div class="fh-head"><h3>${ico("camera")} ${tr("fh.title")}</h3><span class="meta">${trA("fh.hint")}</span></div>
-    <h4 id="fhShoot" tabindex="-1">${tr("fh.shoot")} · ${h.shoot.length}</h4>
-    ${h.shoot.length ? `<div class="fh-shoot">${(foot.shootAll ? h.shoot : h.shoot.slice(0, 6)).map((t) => `<div class="fh-card">${ico(THEME_ICON[t.theme] || "film")}<b>${esc(t.theme)}</b>${countHtml("film", t.left || 0, t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"), "", t.left ? "" : "bad")}<span>${esc(mkNeed(t))}</span>${t.camera ? `<i title="${esc(tr("fh.with", { c: t.camera }))}">${ico(/dji|drone|mavic/i.test(t.camera) ? "drone" : /iphone|phone|pixel/i.test(t.camera) ? "phone" : "camera", "sm")}</i>` : ""}</div>`).join("")}</div>${h.shoot.length > 6 ? `<button class="rg-more" data-shootall="1">${tr(foot.shootAll ? "grp.showless" : "fh.shootall", { n: h.shoot.length })}</button>` : ""}` : `<p class="meta">${tr("fh.allgood")}</p>`}
-    <div class="fh-stats">
-      <div class="fh-stat ${low ? "warn" : ""}"><span>${tr(h.reelsLeft === 1 ? "fh.reel1" : "fh.reels")}${whyText([tr("fh.fresh", { n: h.fresh, all: h.clips }), h.more ? `${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: h.more.cap })}` : "",
-        h.seconds?.usableSec ? tr("rw.seen", { a: h.seconds.shownSec.toLocaleString(), b: h.seconds.usableSec.toLocaleString(), p: h.seconds.share, o: h.seconds.open, v: h.seconds.videos }) : "", h.kinds?.reels ? tr("fh.kinds", { r: h.kinds.reels, k: h.kinds.kinds, e: h.kinds.effective, p: Math.round(h.kinds.plainShare * 100) }) : ""].filter(Boolean).join(" "))}</span>
-        <span class="fh-num"><b>${h.reelsLeft}</b>${h.more ? countHtml("refresh", `+${moreReels()}`, tr("fh.moreest", { r: moreReels() })) : ""}</span>${meterHtml(h.fresh, h.clips, tr("fh.fresh", { n: h.fresh, all: h.clips }).replace(/<[^>]+>/g, ""), low ? "bad" : "")}
-        ${h.moments?.videos && h.moments.indexed < h.moments.videos ? `<span class="fh-read" data-fhmoments="1">${meterHtml(h.moments.indexed, h.moments.videos, tr("fh.moments", { i: h.moments.indexed.toLocaleString(), v: h.moments.videos.toLocaleString(), m: h.moments.moments.toLocaleString() }))}<button class="linkbtn" data-readmoments="1" title="${esc(tr("fh.moments", { i: h.moments.indexed.toLocaleString(), v: h.moments.videos.toLocaleString(), m: h.moments.moments.toLocaleString() }))}">${tr("fh.readmoments")}</button></span>` : ""}</div>
-      <div class="fh-stat fh-reuse"><span>${tr("fh.reuse")}${(h.mostReused || []).length ? whyText(`${tr("fh.top")}: ${h.mostReused.slice(0, 3).map((m) => `${m.file} ×${m.uses}`).join(" · ")}`) : ""}</span>
-        <div class="fh-stack" role="img" aria-label="${esc(tr("fh.reuse"))}: ${r.never || 0} / ${r.once || 0} / ${r.twice || 0} / ${r["3+"] || 0}">${seg("never", "n0")}${seg("once", "n1")}${seg("twice", "n2")}${seg("3+", "n3")}</div>
-        <span class="meta fh-key"><i class="n0"></i>${tr("fh.never")} ${r.never || 0} <i class="n1"></i>${tr("fh.once")} ${r.once || 0} <i class="n2"></i>${tr("fh.twice")} ${r.twice || 0} <i class="n3"></i>${tr("fh.more")} ${r["3+"] || 0}</span>
-</div>
-    </div>
+    ${jnFilmHtml(h)}
     <!-- BL-210 (30 Nov 2026): what to film next leads (the review: "the best idea in the product is hidden"); cameras and
          the places map fold, so the panel is not three phone screens long. -->
     <details class="fh-more"><summary>${esc(tr("p30_fh.more"))}</summary>
+    <div class="fh-stats">
+      <div class="fh-stat"><span>${tr(h.reelsLeft === 1 ? "fh.reel1" : "fh.reels")}${whyText([tr("fh.fresh", { n: h.fresh, all: h.clips }), h.more ? `${tr("fh.moreest", { r: moreReels() })} ${tr("fh.morewhy", { c: h.more.cap })}` : "",
+        h.seconds?.usableSec ? tr("rw.seen", { a: h.seconds.shownSec.toLocaleString(), b: h.seconds.usableSec.toLocaleString(), p: h.seconds.share, o: h.seconds.open, v: h.seconds.videos }) : "", h.kinds?.reels ? tr("fh.kinds", { r: h.kinds.reels, k: h.kinds.kinds, e: h.kinds.effective, p: Math.round(h.kinds.plainShare * 100) }) : ""].filter(Boolean).join(" "))}</span>
+        <span class="fh-num"><b>${h.reelsLeft}</b>${h.more ? countHtml("refresh", `+${moreReels()}`, tr("fh.moreest", { r: moreReels() })) : ""}</span>${meterHtml(h.fresh, h.clips, tr("fh.fresh", { n: h.fresh, all: h.clips }).replace(/<[^>]+>/g, ""), h.reelsLeft < 4 ? "bad" : "")}
+        ${h.moments?.videos && h.moments.indexed < h.moments.videos ? `<span class="fh-read" data-fhmoments="1">${meterHtml(h.moments.indexed, h.moments.videos, tr("fh.moments", { i: h.moments.indexed.toLocaleString(), v: h.moments.videos.toLocaleString(), m: h.moments.moments.toLocaleString() }))}<button class="linkbtn" data-readmoments="1" title="${esc(tr("fh.moments", { i: h.moments.indexed.toLocaleString(), v: h.moments.videos.toLocaleString(), m: h.moments.moments.toLocaleString() }))}">${tr("fh.readmoments")}</button></span>` : ""}</div>
+      <div class="fh-stat fh-reuse"><span>${tr("fh.reuse")}${(h.mostReused || []).length ? whyText(`${tr("fh.top")}: ${h.mostReused.slice(0, 3).map((m) => `${m.file} ×${m.uses}`).join(" · ")}`) : ""}</span>
+        <div class="fh-stack" role="img" aria-label="${esc(tr("fh.reuse"))}: ${r.never || 0} / ${r.once || 0} / ${r.twice || 0} / ${r["3+"] || 0}">${seg("never", "n0")}${seg("once", "n1")}${seg("twice", "n2")}${seg("3+", "n3")}</div>
+        <span class="meta fh-key"><i class="n0"></i>${tr("fh.never")} ${r.never || 0} <i class="n1"></i>${tr("fh.once")} ${r.once || 0} <i class="n2"></i>${tr("fh.twice")} ${r.twice || 0} <i class="n3"></i>${tr("fh.more")} ${r["3+"] || 0}</span></div>
+    </div>
     <div class="fh-viz">${runwayHtml(h)}${placesHtml()}</div>
     <h4>${tr("fh.cams")}</h4>
     <div class="fh-cams">${h.cameras.map((c) => `<div class="fh-cam"><b>${esc(c.camera)}</b>

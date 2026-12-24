@@ -306,7 +306,7 @@ function renderVideos() {
     // Nothing planned yet. A new person (and a campsite that films one day at a time) met a 49-day trip planner here:
     // say what long videos are first, and open the planner on request (fresh-user review, 15 Nov).
     if (!vlogShowPlanner && !v.planning) {
-      $("#home").innerHTML = `${head}<div class="empty mascot">${kenji("point")}<b>${tr("vid.what")}</b><span>${tr("vid.whatwhy")}</span>
+      $("#home").innerHTML = `${head}<div class="empty mascot">${kenji("point")}<b>${tr("vid.what")}</b>${jnSteps([["cal", "jn_v.1"], ["film", "jn_v.2"], ["check", "jn_v.3"]])}
         <div class="row"><button class="primary" data-vlshow="1" data-kind="make">${ico("cal", "sm")}${tr("vid.start")}</button><span class="meta price">${esc(tr("vid.costplan"))}</span>${why("vid.cost")}</div></div>`;
       return;
     }
@@ -321,7 +321,7 @@ function renderVideos() {
 }
 document.addEventListener("toggle", (e) => { if (e.target.matches?.("[data-vsmore]")) vs.moreOpen = e.target.open; if (e.target.matches?.("[data-vslooks]")) vs.looksOpen = e.target.open; }, true);
 document.addEventListener("click", (e) => { const d = e.target.closest?.("[data-vsdays] > summary")?.parentElement; if (d) vs.daysOpen = !d.open; });
-/* The project's home place in words (Make › Footage › brand; the footage library's count uses it too), or "" for a project without one (a trip). */
+/* The project's home place in words (Footage › brand; the footage library's count uses it too), or "" for a project without one (a trip). */
 function homeName() {
   if (!brandView) { if (!homeName.asked) { homeName.asked = true; api("/api/brand").then((b) => { brandView = b; if (page === "videos" || page === "footage") renderHome(true); }).catch(() => {}); } return ""; }
   const names = brandView.place?.names || [];

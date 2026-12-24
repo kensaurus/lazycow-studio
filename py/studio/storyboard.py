@@ -149,7 +149,7 @@ def swap(slug: str, shot: int, asset: int, words: str = "") -> dict:
     reel = _reel(slug)
     k = _shot(reel, shot)
     if locked(slug):
-        raise ValueError(f"{slug} is approved, booked or already out, so its pictures stay. recut_reels (Post › Versions) makes a new cut beside it.")
+        raise ValueError(f"{slug} is approved, booked or already out, so its pictures stay. recut_reels (Review › Better versions) makes a new cut beside it.")
     found = others(slug, shot, words, limit=12)
     pick = next((p for p in found["others"] if p["id"] == asset), None)
     if not pick:

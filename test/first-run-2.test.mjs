@@ -263,6 +263,19 @@ test("BL-146: Bluesky stays under More networks; the user guide says so, and tha
 });
 
 /* ---------- BL-149: Japanese everywhere it should be, and only there ---------- */
+test("a problem from the server shows at once, also while the networks are still on their way", async () => {
+  const env = { sort3: (x) => [...x], channelsSpec: null, helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => (n === "x" ? { id: "x" } : null), lsGet: () => 0,
+    NET_NAME: { x: "X" }, $: () => null, WN: { draw() {} }, overview: { reels: [] }, reelName: (s) => s, fetch: async () => ({ json: async () => ({ items: [{ id: "missed:1", level: "red", title: "Not posted" }] }) }) };
+  const names = Object.keys(env);
+  const m = new Function(...names, `let lang = "en";\n${object("PROB")}\nreturn { PROB, arrive: () => { channelsSpec = { channels: [{ id: "x" }] }; } };`)(...names.map((k) => env[k]));
+  m.PROB.helperAt = Date.now();
+  const read = m.PROB.load();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(m.PROB.items.map((i) => i.id), ["missed:1"], "before the networks are known");
+  m.arrive(); await read;
+  assert.deepEqual(m.PROB.items.map((i) => i.id).sort(), ["check:x", "missed:1"], "and the page's own lines join it");
+});
+
 test("BL-149: problems are put into the page's language when read: back in English, no Japanese button", async () => {
   const server = [{ id: "signin:bluesky", level: "red", title: "Bluesky is signed out", fix: { label: "Sign in to Bluesky again", href: "#/accounts" }, ja: { title: "Blueskyのサインインが切れています", fix: "Blueskyにもう一度サインイン" } }];
   const env = { sort3: (x) => [...x], fetch: async () => ({ json: async () => ({ items: server }) }), channelsSpec: { channels: [{ id: "x" }] },

@@ -21,7 +21,8 @@ test("the picker stops after idle minutes and with the server", () => {
 test("counting what each theme would find goes to the picker; saving a theme and what it resets stay together", () => {
   const cmds = (fn) => new Set([...src.matchAll(new RegExp(`\\b${fn}\\(\\{ cmd: "([a-z_]+)"`, "g"))].map((m) => m[1]));
   const helper = cmds("ask"), picker = cmds("askWorker");
-  assert.deepEqual([...picker].sort(), ["autopilot", "fit", "happening_make", "happenings", "seen"]);  // a new reel's own file, like Make reels
-  assert.ok(!helper.has("fit"));
+  assert.deepEqual([...picker].sort(), ["autopilot", "fit", "happening_make", "seen"]);  // a new reel's own file, like Make reels
+  assert.match(src, /askWorker\(daysLook\(|askWorker\(look\)/); assert.ok(!/\bask\((look|day)\)/.test(src), "By day (server/shared-reads.mjs daysLook) is the picker's too");
+  assert.ok(!helper.has("fit") && !helper.has("happenings"));
   for (const c of ["theme_save", "theme_delete", "footage", "overview", "posts"]) assert.ok(helper.has(c), c);
 });

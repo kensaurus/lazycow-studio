@@ -5,11 +5,11 @@
    combobox pattern (focus stays in the input, aria-activedescendant follows the arrow keys). */
 const HELP = [
   { id: "flow", icon: "list", go: () => goPage("reels"), kw: "how start overview flow 使い方 流れ はじめ",
-    en: ["How the studio works", "Footage comes in (Footage), the studio makes reels from it (Make › Make reels), you watch and approve each one, then post it on every network (Posting). Accounts says what can post by itself."],
-    ja: ["スタジオの流れ", "素材を取り込み（素材）、そこからリールを作り（作る › リールを作る）、1本ずつ確認して承認し、各ネットワークに投稿します（投稿）。アカウント画面で自動投稿できる先を確認できます。"] },
+    en: ["How the studio works", "Footage comes in (Footage), the studio makes reels from it (Make › New video), you watch and approve each one, then post it on every network (Posting). Accounts says what can post by itself."],
+    ja: ["スタジオの流れ", "素材を取り込み（素材）、そこからリールを作り（作る › 動画を作る）、1本ずつ確認して承認し、各ネットワークに投稿します（投稿）。アカウント画面で自動投稿できる先を確認できます。"] },
   { id: "make", icon: "clapper", go: () => openMaker(), kw: "make create generate reels theme 作る 生成 テーマ",
-    en: ["Make reels", "Make › Make reels: tick the themes, press Make. Each reel takes a few minutes; the queue panel shows time left. More options: long explainer cut, faces, how far back to look."],
-    ja: ["リールを作る", "作る › リールを作る：テーマを選んで「作る」。1本数分かかり、キューに残り時間が出ます。詳細設定：長尺の解説版、顔あり、素材の期間。"] },
+    en: ["Make reels", "Make › New video: tick the themes, press Make. Each reel takes a few minutes; the queue panel shows time left. More options: long explainer cut, faces, how far back to look."],
+    ja: ["リールを作る", "作る › 動画を作る：テーマを選んで「作る」。1本数分かかり、キューに残り時間が出ます。詳細設定：長尺の解説版、顔あり、素材の期間。"] },
   { id: "projects", icon: "folder", go: () => { location.hash = "#/projects"; }, kw: "projects all overview status progress every project プロジェクト 一覧 すべて 進み具合",
     en: ["All projects at once", "Every project on one page: what is rendering and how far, reels to review, the next post, long videos and what needs you. From the project menu (top left) or here."],
     ja: ["すべてのプロジェクト", "全プロジェクトを1ページで：書き出しの進み具合、確認待ちのリール、次の投稿、長い動画、対応が必要なこと。左上のプロジェクトメニューからも開けます。"] },
@@ -38,11 +38,11 @@ const HELP = [
     en: ["Edit a reel", "In a reel: Space plays, ← → step a frame (Shift: 10), Q / W trim the clip's start / end, Ctrl+B splits, Delete removes, Ctrl+Z undoes. Changes save as you go."],
     ja: ["リールを編集する", "リール内：スペースで再生、← →で1コマ（Shiftで10）、Q／Wでクリップの頭／尻を詰め、Ctrl+Bで分割、Deleteで削除、Ctrl+Zで元に戻す。変更は自動保存。"] },
   { id: "motion", icon: "wave", go: () => { location.hash = "#/keys/motion"; }, kw: "motion animation animate reduced still moving dead graphics 動き アニメーション 止まる グラフィック",
-    en: ["Motion on the graphics", "Settings › General & AI › This studio: Auto follows your system's reduced-motion setting; On moves the maps, wires and dots anyway; Reduced keeps everything still."],
-    ja: ["グラフィックの動き", "設定 › 全般とAI › このスタジオ：「自動」はパソコンの設定に合わせ、「オン」はマップや配線や点をいつも動かし、「減らす」はすべて止めます。"] },
+    en: ["Motion on the graphics", "Settings › General › This studio: Auto follows your system's reduced-motion setting; On moves the maps, wires and dots anyway; Reduced keeps everything still."],
+    ja: ["グラフィックの動き", "設定 › 全般 › このスタジオ：「自動」はパソコンの設定に合わせ、「オン」はマップや配線や点をいつも動かし、「減らす」はすべて止めます。"] },
   { id: "trouble", icon: "alert", go: () => $("#sysBtn").click(), kw: "error failed slow problem broken help エラー 失敗 遅い 問題",
-    en: ["When something fails", "System (top right) checks this computer. A failed render shows its reason and Try again in the queue panel; Log › Activity lists every job. A refused post stays in Posting with Facebook's or Bluesky's reason."],
-    ja: ["うまくいかないとき", "右上の「システム」でPCを確認。失敗したレンダーはキューに理由と再試行が出ます。ログ › アクティビティに全ジョブ。拒否された投稿は理由付きで投稿画面に残ります。"] },
+    en: ["When something fails", "More (⋯, top right) › System checks this computer. A failed video shows its reason and Try again in the queue; Settings › History lists every job. A refused post stays in Post with Facebook's or Bluesky's reason."],
+    ja: ["うまくいかないとき", "右上の「⋯」›「システム」でPCを確認。作れなかった動画はキューに理由と再試行が出ます。すべてのジョブは設定 › 履歴に。拒否された投稿は理由付きで「投稿」に残ります。"] },
 ];
 const KEYS = [["Ctrl K  /", "pal.k.open"], ["?", "pal.k.help"], ["↑ ↓  Enter", "pal.k.move"], ["Esc", "pal.k.close"],
   ["Space", "pal.k.play"], ["← →", "pal.k.step"], ["Q  W", "pal.k.trim"], ["Ctrl B", "pal.k.split"], ["Ctrl Z", "pal.k.undo"]];
@@ -157,7 +157,8 @@ function palCatalog() {
   add("act", "a:about", "info", tr("foot.about"), "", () => openAbout(), "about version credits licence バージョン");
   // Every tool from the one list (FEATURES); in simple mode the full-mode ones still come up, marked More tools.
   // (Reply on Bluesky and two Results tabs have richer entries below.)
-  for (const id of Object.keys(FEATURES).filter((x) => !["bluesky", "reswhere", "resposts"].includes(x))) add("page", "p:" + id, ftIcon(id), ftName(id), ftShown(id) ? tr("pal.page") : tr("mt.palsub"), () => { location.hash = ftHref(id); }, id + (FEATURES[id].help ? " " + tr(FEATURES[id].help) : ""));
+  for (const id of Object.keys(FEATURES).filter((x) => !["bluesky", "reswhere", "resposts"].includes(x))) add("page", "p:" + id, ftIcon(id), ftName(id), ftShown(id) ? tr("pal.page") : tr("mt.palsub"), () => { location.hash = ftHref(id); }, `${id} ${JN_WORDS[id] || ""}${FEATURES[id].help ? " " + tr(FEATURES[id].help) : ""}`);
+  for (const [id, icon, key, sub, href, kw] of jnPlaces()) add("page", id, icon, tr(key), sub, () => { location.hash = href; }, kw);
   for (const f of ["topost", "scheduled", "posted", "making", "draft"]) add("page", "f:" + f, "list", `${tr("nav.posting")} › ${tr(STATE_KEY[f])}`, "", () => goPage("posting", f), "posting filter " + f);
   for (const t of ["overview", "reels", "activity", "posts"]) add("page", "l:" + t, "list", `${tr("nav.log")} › ${t}`, "", () => { location.hash = "#/log/" + t; }, "log " + t);
   for (const [id, icon, key, sub, run, kw] of RB_FIND) add("page", "rb:" + id, icon, tr(key), tr(sub), run, kw);  // Track B: Results sections, Act settings
@@ -434,7 +435,7 @@ async function palRun(i) {
   if (!keepOpen) palClose();
   try { await it.run(); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
 }
-/* Keys like a program: 1-6 open the four places, Settings and More tools, [ and ] step through a section's tabs; on the review board J/K move,
+/* Keys like a program: 1-5 open the numbered steps, 0 Today, 6 Settings, [ and ] step through a section's tabs; on the review board J/K move,
    A approves, N draws new words, Space plays, Enter opens. Never while typing, never with a modifier. */
 let revFocus = "";  // the slug of the outlined reel on To review
 const revSlug = (row) => row?.querySelector("[data-revok]")?.dataset.revok || "";
@@ -443,7 +444,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || pal || !atHome()) return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.isContentEditable) return;
   if (document.querySelector(".lightbox, .modal.on, #wsModal .wsbox, .ctxmenu")) return;
-  if (/^[1-6]$/.test(e.key)) { const b = document.querySelector(`.topnav [data-sec="${SECTIONS[+e.key - 1][0]}"]`); if (b) { e.preventDefault(); location.hash = "#/" + b.dataset.page; } return; }
+  if (/^[0-6]$/.test(e.key)) { const b = document.querySelector(`.topnav [data-sec="${["today", ...STEPS, "settings"][+e.key]}"]`); if (b) { e.preventDefault(); location.hash = "#/" + b.dataset.page; } return; }
   if (e.key === "[" || e.key === "]") {
     // Every tab of the current section, sub-tabs included (Posting's three, Results' log tabs, Ideas' tools); in simple
     // mode only the tools it shows, and the one open now.

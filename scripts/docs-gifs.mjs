@@ -36,30 +36,30 @@ const UNSAFE = /approve|data-revok|book it|apply|data-wfapply|post now|send|save
 const SCENES = {
   today: { title: "TODAY.EXE", status: "Today: what needs you, what happened since yesterday evening, what goes out next, and this week's views", statusJa: "今日：あなたの対応待ち、昨日の夕方からの出来事、次に出る投稿、今週の再生数", steps: [
     { go: "#/today", settle: 6000 }, { hold: 30 }] },
-  reels: { title: "REELS.EXE", status: "Reels: the list, the reel as tall as the window, and where it goes; J and K move through them", statusJa: "リール：一覧、画面いっぱいの動画、投稿先。JとKで次へ、前へ", steps: [
+  reels: { title: "MAKE.EXE", status: "Make: the list, the reel as tall as the window, and where it goes; J and K move through them", statusJa: "作る：一覧、画面いっぱいの動画、投稿先。JとKで次へ、前へ", steps: [
     { go: "#/reels", ready: ".fw-stage" }, { hold: 10 }, { key: "Space" }, { hold: 26 }, { key: "j" }, { hold: 16 }, { key: "j" }, { hold: 16 }] },
-  workflow: { title: "WORKFLOW.EXE", status: "Workflow: every step a reel goes through, which AI service runs it, and what it costs", statusJa: "ワークフロー：リールが通る工程ごとに、動かすAIサービスと費用", steps: [
+  workflow: { title: "AI.EXE", status: "What AI does: every step a reel goes through, which AI service runs it, and what it costs", statusJa: "AIの役割：リールが通る工程ごとに、動かすAIサービスと費用", steps: [
     { go: "#/workflow" }, { hold: 18 }, { click: "[data-wfnode]" }, { hold: 14 }, { scroll: 760, frames: 12 }, { hold: 6 },
     { click: "[data-tctpl] > summary h3" }, { click: "[data-wftpl]" }, { hold: 16 }] },
   review: { title: "REVIEW.EXE", status: "Review: watch each reel, see its clips and words, then Approve (it books itself)", statusJa: "確認：1本ずつ見て、クリップと言葉を確かめて承認（予約は自動）", steps: [
     { go: "#/review", settle: 3000 }, { hold: 10 }, { click: "[data-revplay]" }, { hold: 24 }, { hover: "[data-revok]" }, { hold: 8 }] },
   editor: { title: "EDITOR.EXE", status: "The reel editor: library, player, properties and the timeline, all on one screen", statusJa: "リール編集：素材、プレーヤー、設定、タイムラインを1画面に", steps: [
     { go: "#/reel/carstay-1108", ready: "#play" }, { click: "[data-f=noFaces]", wait: 4000 }, { hold: 10 }, { click: "#play" }, { hold: 30 }] },
-  posting: { title: "POSTING.EXE", status: "Posting: a lane per network, a column per day, each post by its state; approved reels wait in the tray", statusJa: "投稿：SNSごとに1行、日ごとに1列。承認済みのリールは右の置き場で待つ", steps: [
+  posting: { title: "POST.EXE", status: "Post: a lane per network, a column per day, each post by its state; approved reels wait in the tray", statusJa: "投稿：SNSごとに1行、日ごとに1列。承認済みのリールは右の置き場で待つ", steps: [
     { go: "#/posting" }, { hold: 14 }, { scroll: 520, frames: 10 }, { hold: 10 }, { scroll: 520, frames: 10 }, { hold: 8 }] },
-  results: { title: "RESULTS.EXE", status: "Results: views by network, predicted against actual, and the best time to post from your own numbers", statusJa: "結果：SNS別の再生、予測と実際、あなたの数字から割り出す投稿に向く時間", steps: [
+  results: { title: "LEARN.EXE", status: "Learn: views by network, predicted against actual, and the best time to post from your own numbers", statusJa: "学ぶ：SNS別の再生、予測と実際、あなたの数字から割り出す投稿に向く時間", steps: [
     { go: "#/results" }, { hold: 10 }, { scroll: 420, frames: 8 }, { hold: 10 }, { go: "#/results/next" }, { hold: 6 },
     { scroll: 260, frames: 6 }, { hold: 14 }, { scroll: 1000, frames: 14 }, { hold: 14 }] },
   footage: { title: "FOOTAGE.EXE", status: "Footage: what to film next, how many reels are left, and what you filmed, each clip a dot", statusJa: "素材：次に撮るもの、あと何本作れるか、何を撮ったか（点1つがクリップ1本）", steps: [
     { go: "#/footage" }, { hold: 18 }, { scroll: 400, frames: 8 }, { hold: 8 }, { go: "#/footage/map", settle: 2000 }, { hold: 20 }] },
-  versions: { title: "VERSIONS.EXE", status: "Versions: a better cut of a booked reel, shot by shot, with what changed lit up", statusJa: "バージョン：予約済みリールのもっと良い版を、カットごとに比べる", steps: [
+  versions: { title: "VERSIONS.EXE", status: "Better versions: a better cut of a booked reel, shot by shot, with what changed lit up", statusJa: "改良版：予約済みリールのもっと良い版を、カットごとに比べる", steps: [
     { go: "#/versions" }, { hold: 8 }, { scroll: 600, frames: 12 }, { hold: 18 }] },
   words: { title: "WORDS.EXE", status: "Words: every headline and line, how worn each one is, and how the reels using it did", statusJa: "言葉：見出しとセリフ、それぞれの使い古し具合と、使ったリールの反応", steps: [
     { go: "#/words" }, { hold: 16 }, { scroll: 400, frames: 8 }, { hold: 8 }, { go: "#/words/lines" }, { hold: 10 }] },
-  log: { title: "LOG.EXE", status: "Activity log: every job over the last day, one lane per kind, coloured by result", statusJa: "処理の記録：直近1日の処理を、種類ごとの行に結果の色で", steps: [
+  log: { title: "HISTORY.EXE", status: "History: every job over the last day, one lane per kind, coloured by result", statusJa: "履歴：直近1日の処理を、種類ごとの行に結果の色で", steps: [
     { go: "#/log/activity" }, { hold: 18 }, { scroll: 400, frames: 8 }, { hold: 8 }] },
   accounts: { title: "ACCOUNTS.EXE", status: "Settings: each network, how it gets posted, and what to do next", statusJa: "設定：SNSごとの投稿方法と、次にやること", steps: [
-    { go: "#/accounts" }, { hold: 12 }, { scroll: 520, frames: 10 }, { hold: 10 }] },
+    { go: "#/accounts", settle: 8000 }, { hold: 12 }, { scroll: 520, frames: 10 }, { hold: 10 }] },
   setup: { title: "SETUP.EXE", status: "Setup: the InstallShield-style wizard walks through every step", statusJa: "セットアップ：InstallShield風のウィザードで手順をひとつずつ", steps: [
     { go: "#/" }, { hold: 4 }, { js: "openWizard()" }, { hold: 12 }, { click: ".wzfoot .def" }, { hold: 10 }, { click: ".wzfoot .def" }, { hold: 10 }, { key: "Escape" }, { hold: 2 }] },
   popups: { title: "DONOTCLICK.EXE", status: "The 90s pop-up tour: Lazy Kenji explains every page (opt in, Esc stops it)", statusJa: "1999年風ポップアップの案内：Lazy Kenji が各ページを説明（任意、Escで終了）", steps: [
@@ -184,7 +184,7 @@ async function record(browser, name, scene) {
       await page.waitForTimeout(1500 + (s.settle || 0));  // `settle`: extra ms for pictures drawn as backgrounds (clip strips)
       // The "Needs you" strip is about this studio's own chores, not the page being shown: hide it.
       await page.locator("[data-wnhide]").first().click({ timeout: 1500 }).catch(() => {});
-      await page.addStyleTag({ content: ".toast,.toasts,#toasts,.probstrip.wn{display:none!important}" }).catch(() => {});
+      await page.addStyleTag({ content: ".toast,.toasts,#toasts,#sysbar,.probstrip.wn{display:none!important}" }).catch(() => {});
       px = VW / 2; py = VH * 0.6; await page.mouse.move(px, py); await page.waitForTimeout(300);
     }
     else if (s.hold) for (let i = 0; i < s.hold; i++) { await shot(); await page.waitForTimeout(60); }

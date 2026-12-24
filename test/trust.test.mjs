@@ -278,7 +278,7 @@ test("words over the wrong picture hold approval until a person checks them; an 
   const searched = wordsRefusal(review, "100-200", false, true);
   assert.match(searched, /A re-cut found no clearly better shot in your footage/, "2 Dec: no second re-cut offered after one found nothing");
   assert.doesNotMatch(searched, /Re-cut it in Posting/);
-  assert.match(why, /Re-cut it in Post › Versions/);
+  assert.match(why, /Re-cut it in Review › Better versions/);
   assert.equal(wordsRefusal(review, "999-200"), null, "a review of an older render");
   assert.equal(wordsRefusal({ stamp: "1-2", mismatches: [] }, "1-2"), null);
   assert.equal(wordsRefusal(null, ""), null, "no review: nothing to hold on");

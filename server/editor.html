@@ -48,13 +48,13 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Lazycow Studio","applicationCategory":"MultimediaApplication","operatingSystem":"Windows, macOS, Linux","description":"A local-first studio that turns a solo creator's own footage into short vertical videos and plans their posts on every network.","license":"https://www.apache.org/licenses/LICENSE-2.0","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Kenji Sakuramoto","alternateName":"kensaurus","url":"https://kensaur.us"},"publisher":{"@type":"Organization","name":"kensaurus LLC","url":"https://kensaur.us"}}</script>
 <meta name="apple-mobile-web-app-title" content="Lazycow">
-<script id="moPref">/* The studio's own motion switch (Settings › General & AI › This studio): Auto follows the system, On and Reduced
+<script id="moPref">/* The studio's own motion switch (Settings › General › This studio): Auto follows the system, On and Reduced
    override it. One root class, set before the first paint; every motion rule in the CSS and moCalm() in the script read it. */
 (function () { var m = "auto"; try { m = localStorage.getItem("studio.motion") || "auto"; } catch (e) { /* private window */ }
   document.documentElement.classList.toggle("mo-calm", m === "reduced" || (m !== "on" && matchMedia("(prefers-reduced-motion: reduce)").matches)); })();</script>
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fffdf6">
-<script id="themePref">/* The studio's colours (Settings › General & AI › This studio, batch D): Auto follows the system, Light and Dark override
+<script id="themePref">/* The studio's colours (Settings › General › This studio, batch D): Auto follows the system, Light and Dark override
    it. One root attribute, set before the first paint; the CSS's dark tokens key on it (no attribute = Auto). */
 (function () { var t = null; try { t = localStorage.getItem("studio.theme"); } catch (e) { /* private window */ }
   if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
@@ -87,6 +87,8 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:css/15-seen.css-->
 <!--ui:css/16-happened.css-->
 <!--ui:css/17-one-look.css-->
+<!--ui:css/18-connect.css-->
+<!--ui:css/19-journey.css-->
 </style>
 <style>
   /* ---------- fx (24 Nov): Activity log › "Why each clip was picked" in one line a reel, like "Everything the studio did"
@@ -102,7 +104,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 </style>
 <style>
   /* ---------- Track A (24 Nov): the loop strip on Today (Plan → Do → Check → Act, and back to Plan), Make reels'
-     "Use what worked" box and theme results, Settings › Workflow › Runs by itself: making reels. Prefix lpa-. ---------- */
+     "Use what worked" box and theme results, Settings › AI › Runs by itself: making reels. Prefix lpa-. ---------- */
   .lpa { margin: 2px 0 14px; border: 1px solid var(--ink); background: var(--panel); }
   .lpa-head { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 7px 12px; background: var(--t-bg); color: #e9e6da; font-size: 13px; }
   .lpa-head b.lpa-t { color: var(--pop); font: 700 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
@@ -139,7 +141,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
   .tpill .lpa-res.new { border-style: dashed; } .tpill .lpa-res.worn { background: var(--bad); color: #fff; border-color: var(--bad); }
   .tpills.lpa-2 .tpill .tname b.clamp { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
   .tpills.lpa-2 .tpill { min-height: 50px; } .tpills.lpa-2 { margin-bottom: 10px; }
-  /* Settings › Workflow › Runs by itself: making reels */
+  /* Settings › AI › Runs by itself: making reels */
   .lpa-fold > summary { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; cursor: pointer; }
   .lpa-fold > summary h2 { margin: 0; }
   .lpa-set { display: grid; gap: 10px; padding: 6px 0 4px; }
@@ -293,14 +295,15 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <a class="brand" href="#/home" aria-label="Lazycow Studio" title="Lazycow Studio by kensaurus" data-tt="et.t.brand"><img class="logo" src="/brand/icon-48.png" srcset="/brand/icon-48.png 1x, /brand/icon-192.png 4x" width="28" height="28" alt=""></a>
     <button id="wsBtn" class="wschip" title="Project"><span class="wsdot"></span><span class="wsname workspace"></span><svg class="i sm"><use href="#i-chev-r"/></svg></button>
     <button id="aboutBtn" class="ver" title="About Lazycow Studio: version, credits, licences" data-tt="et.t.about" aria-label="About Lazycow Studio"><span id="verTag">v…</span></button>
-    <!-- Four places in the order work moves, then settings and the list of every tool as icons. -->
+    <!-- The way a video goes, in order (docs/journey.md): each step with what is in it now. Then Settings; every tool is in the ⋯ menu. -->
     <nav class="topnav" data-tl="et.pages" aria-label="pages">
       <button data-page="home" data-sec="today"><svg class="i sm"><use href="#i-home"/></svg><span data-t="nav.today">Today</span></button>
-      <button data-page="reels" data-sec="make"><svg class="i sm"><use href="#i-film"/></svg><span data-t="nav.make">Make</span><span class="chip" id="homeCount" hidden></span></button>
-      <button data-page="posting" data-sec="post"><svg class="i sm"><use href="#i-send"/></svg><span data-t="nav.post">Post</span></button>
-      <button data-page="results" data-sec="learn"><svg class="i sm"><use href="#i-wave"/></svg><span data-t="nav.learn">Learn</span></button>
+      <button data-page="footage" data-sec="footage"><i class="jn" aria-hidden="true">1</i><svg class="i sm"><use href="#i-camera"/></svg><span data-t="nav.footage">Footage</span></button>
+      <button data-page="reels" data-sec="make"><i class="jn" aria-hidden="true">2</i><svg class="i sm"><use href="#i-clapper"/></svg><span data-t="nav.make">Make</span><span class="chip jc" data-jc="make" hidden></span></button>
+      <button data-page="review" data-sec="review"><i class="jn" aria-hidden="true">3</i><svg class="i sm"><use href="#i-eye"/></svg><span data-t="nav.review">Review</span><span class="chip" id="homeCount" hidden></span></button>
+      <button data-page="posting" data-sec="post"><i class="jn" aria-hidden="true">4</i><svg class="i sm"><use href="#i-send"/></svg><span data-t="nav.post">Post</span><span class="chip jc" data-jc="post" hidden></span></button>
+      <button data-page="results" data-sec="learn"><i class="jn" aria-hidden="true">5</i><svg class="i sm"><use href="#i-wave"/></svg><span data-t="nav.learn">Learn</span></button>
       <button class="navico" data-page="accounts" data-sec="settings"><svg class="i sm"><use href="#i-gear"/></svg><span data-t="nav.settings">Settings</span></button>
-      <button class="navico" data-page="more" data-sec="more"><svg class="i sm"><use href="#i-grid"/></svg><span data-t="nav.more">More tools</span></button>
     </nav>
     <button id="palBtn" class="palbtn" title="Search reels, pages, networks and help, or type what you want to do" data-tt="et.t.pal"><svg class="i sm"><use href="#i-search"/></svg><span data-t="pal.btn">Search or do…</span><kbd>Ctrl K</kbd></button>
     <button id="startBtn" class="startbtn" hidden title="Getting started: what to set up next" data-tt="et.t.start"><span class="ring"></span><span class="stlab" data-t="fj.setup">Setup</span><span class="n">0/7</span></button>
@@ -539,4 +542,6 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:js/47-seen.js-->
 <!--ui:js/48-happened.js-->
 <!--ui:js/49-ready.js-->
+<!--ui:js/50-connect.js-->
+<!--ui:js/51-journey.js-->
 </script>

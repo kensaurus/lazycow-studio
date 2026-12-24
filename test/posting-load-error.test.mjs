@@ -69,11 +69,11 @@ function page(api) {
     ${src}`;
   const noop = () => "";
   const names = ["api", "tr", "esc", "$", "setTimeout", "toast", "ico", "paintSync", "paintDrawer", "postNews", "loadStale", "loadAuto", "atHome", "crumbs",
-    "autoHtml", "versionsLineHtml", "staleHtml", "levelsHtml", "p30Fold", "healthStrip", "p30Health", "tcViewSlug", "ftShown", "postPager"];
+    "autoHtml", "versionsLineHtml", "staleHtml", "levelsHtml", "p30Fold", "healthStrip", "p30Health", "jnFilter", "tcViewSlug", "ftShown", "postPager"];
   const env = {
     api, tr, esc, $, setTimeout: () => 0, toast() {}, ico: () => "", paintSync() {}, paintDrawer() {}, postNews() {}, loadStale() {}, loadAuto() {},
     atHome: () => true, crumbs: () => "<nav>Posting</nav>",
-    autoHtml: noop, versionsLineHtml: noop, staleHtml: noop, levelsHtml: noop, p30Fold: () => "", healthStrip: noop, p30Health: noop,
+    autoHtml: noop, versionsLineHtml: noop, staleHtml: noop, levelsHtml: noop, p30Fold: () => "", healthStrip: noop, p30Health: noop, jnFilter: noop,
     tcViewSlug: (v) => v, ftShown: () => false, postPager: () => "",
   };
   return new Function(...names, prelude)(...names.map((k) => env[k]));

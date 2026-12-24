@@ -366,7 +366,7 @@ def own_llm(vision: bool = False) -> dict | None:
       STUDIO_LLM_VISION_MODEL  optional: a model that reads pictures, e.g. qwen2.5vl:7b (long-video titles, chapters)
       STUDIO_LLM_API_KEY       optional: only if your server asks for one
     Returns {url, model, key} or None (not set; for vision, no vision model). Calls to it cost nothing in the ledger.
-    The .env file is read fresh and wins (Settings › General & AI saves there while the studio runs), like ai._env."""
+    The .env file is read fresh and wins (Settings › AI saves there while the studio runs), like ai._env."""
     fresh = _llm_file()
     get = lambda name: (fresh[name] if name in fresh else os.environ.get(name, "")).strip()  # noqa: E731
     base = get("STUDIO_LLM_BASE_URL").rstrip("/")

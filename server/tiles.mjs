@@ -1,6 +1,6 @@
 /**
  * FILE: server/tiles.mjs
- * PURPOSE: Map tiles for Make › Footage › "Where it was filmed", fetched through the studio and kept on disk, so the tile
+ * PURPOSE: Map tiles for Footage › "Where it was filmed", fetched through the studio and kept on disk, so the tile
  *          server sees one polite client and a tile is downloaded once a week at most.
  * OVERVIEW: createTileProxy({dir, template, userAgent}) -> { get(z, x, y) } answering {status, headers, body}.
  *           Only tiles a view asks for (no prefetch, no bulk), zoom 3-17, at most 2 downloads at a time, the same

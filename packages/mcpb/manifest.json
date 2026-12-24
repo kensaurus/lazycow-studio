@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "lazycow",
   "display_name": "Lazycow Studio",
-  "version": "0.52.0",
-  "description": "Drive Lazycow Studio by kensaurus: make reels and trip films from your footage, plan posts, publish approved reels.",
+  "version": "0.53.0",
+  "description": "Turn your own phone videos into short reels on your computer, free. Claude drafts, plans posts and reads the results; you press Approve.",
   "long_description": "Lazycow Studio turns the photos and videos you never edited into short vertical reels and YouTube trip films, on your own computer. This extension lets Claude check the studio, make reels, watch renders, plan posts, read results and publish reels a person already approved.\n\n**Start the studio first.** The extension talks to it on this computer (127.0.0.1, port 4317 unless you changed it). It finds the port and the API token in the studio's `.env` by itself; fill in the settings only if it does not.\n\n**Approving stays with you.** There is no approve tool, and publishing refuses any reel that is not approved.\n\nThe studio: https://github.com/kensaurus/lazycow-studio (Apache-2.0).",
   "author": {
     "name": "kensaurus (Kenji Sakuramoto)",
@@ -13,7 +13,7 @@
     "type": "git",
     "url": "https://github.com/kensaurus/lazycow-studio.git"
   },
-  "homepage": "https://github.com/kensaurus/lazycow-studio",
+  "homepage": "https://kensaur.us/lazycow/",
   "documentation": "https://github.com/kensaurus/lazycow-studio/blob/main/docs/mcp.md",
   "support": "https://github.com/kensaurus/lazycow-studio/issues",
   "icon": "icon.png",
@@ -40,7 +40,7 @@
     },
     {
       "name": "list_reels",
-      "description": "List the reels in the open project, newest first, with their review status (draft = not made yet, rendered = waiting for a person to review, approved = ready to post, rejected, reroll = asked to be remade), length, music, faces/consent, freshness (0-100: how new the reel is next to the reels people see around it, with what is already seen: clips, music, headline pattern, lines, caption) and any render job in progress. Filter by status or theme."
+      "description": "List the reels in the open project, newest first (20 unless you give a limit), with their review status (draft = not made yet, rendered = waiting for a person to review, approved = ready to post, rejected, reroll = asked to be remade), length, music, faces/consent, freshness (0-100: how new the reel is next to the reels people see around it, with what is already seen: clips, music, headline pattern, lines, caption) and any render job in progress. Filter by status or theme."
     },
     {
       "name": "reel_details",
@@ -80,11 +80,11 @@
     },
     {
       "name": "perf_suggest",
-      "description": "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (on the audience's clock, Settings › time zone), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted."
+      "description": "Suggestions for the next reels: picture look, word recipe, text layout, length and posting hour (on the audience's clock, Settings › General › time zone), each with why. Thompson sampling over what has worked, with a share of suggestions (default 30%) that explore less-tested choices on purpose; until 15 posts are measured every suggestion explores. Read-only: suggestions only steer how drafts are made; a person still approves every reel and nothing is posted."
     },
     {
       "name": "check_words",
-      "description": "Read texts (on-screen lines, post captions, a reply) for the signs of generated copy: brochure phrases (\"hidden gem\", 特別なひととき), inflated words (\"delve\", 唯一無二), set-ups instead of facts (\"not just X, it's Y\", だけでなく…も), chat leftovers and punctuation habits, plus the project's own list. Each sign comes with why and what a person would write instead. Under the project's level (warn, strict or off; Settings › Words). Read-only: it changes nothing."
+      "description": "Read texts (on-screen lines, post captions, a reply) for the signs of generated copy: brochure phrases (\"hidden gem\", 特別なひととき), inflated words (\"delve\", 唯一無二), set-ups instead of facts (\"not just X, it's Y\", だけでなく…も), chat leftovers and punctuation habits, plus the project's own list. Each sign comes with why and what a person would write instead. Under the project's level (warn, strict or off; Make › Words). Read-only: it changes nothing."
     },
     {
       "name": "find_tools",

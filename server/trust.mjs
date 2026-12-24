@@ -336,7 +336,7 @@ export function wordsRefusal(review, stamp, checked = false, searched = false) {
   return `The AI review found words over the wrong picture${at ? ` at ${at}` : ""}${line ? ` ("${line}")` : ""}${m.why ? `: ${String(m.why).slice(0, 160).replace(/[.。\s]+$/, "")}` : ""}`
     + `${list.length > 1 ? ` (${list.length} places)` : ""}. `
     + (searched ? `A re-cut found no clearly better shot in your footage: watch it and approve with "I checked the words", or reject it.`
-      : `Re-cut it in Post › Versions, choose another picture for that shot in Make › To review, or watch it and approve with "I checked the words".`);
+      : `Re-cut it in Review › Better versions, choose another picture for that shot in Make › To review, or watch it and approve with "I checked the words".`);
 }
 
 /**

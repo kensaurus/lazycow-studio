@@ -1,5 +1,5 @@
 /* ---------- Node-and-wire maps, shared ----------
-   One look for every "how this connects" picture in the studio (Make › Footage › where footage comes from, Settings › how
+   One look for every "how this connects" picture in the studio (Footage › where footage comes from, Settings › how
    each network gets its post): a dark hub in the middle, branches left and right with their children hanging off
    them, one curve per link drawn after layout (drawWires), a colour per kind (.k-*), a status dot per node (.st-*),
    and a click that opens the node's details under the map. Under 640 px the CSS turns every map into a plain list.
@@ -52,7 +52,7 @@ document.addEventListener("change", (e) => {
   lsSet("studio.motionHint", "1"); moSet(r.value);
   toast(`${ico("check", "sm")} ${esc(tr("mo.saved", { v: tr("mo." + r.value) }))}`, 3000);
 });
-/* Settings › General & AI › This studio: the switch itself, with what the system says and what the page does now. */
+/* Settings › General › This studio: the switch itself, with what the system says and what the page does now. */
 function motionCard() {
   const p = moPref();
   const opt = (v) => `<label class="moopt${p === v ? " on" : ""}"><input type="radio" name="studio-motion" value="${v}" data-motionpick ${p === v ? "checked" : ""}><b>${esc(tr("mo." + v))}</b><span class="meta">${esc(tr("mo." + v + "d"))}</span></label>`;

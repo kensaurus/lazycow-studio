@@ -7,3 +7,8 @@
 *.sh text eol=lf
 *.command text eol=lf
 packages/** text eol=lf
+# pictures are not text: with the line above git took a byte out of a PNG (24 Dec 2026)
+packages/**/*.png binary
+packages/**/*.webp binary
+packages/**/*.gif binary
+packages/**/*.ico binary
