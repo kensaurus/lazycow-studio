@@ -29,7 +29,6 @@ const EN = {
   "load.servererr": "The studio answered with a problem: {e}",
   "load.retry": "The studio is not answering yet. Trying again…",
   "load.wait": "Loading {w}…",
-  "wait.title": "Please wait…",
   "sys.retry": "Try again",
   "src.title": "Where footage comes from",
   "ah.drop": "Drag photos and videos here",

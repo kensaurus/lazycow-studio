@@ -23,14 +23,14 @@ const body = (name) => {
   assert.ok(at >= 0, name);
   return script.slice(at + 1, script.indexOf("\n}", at + 1) + 2);
 };
-const EN = { "load.retry": "The studio is not answering yet. Trying again…", "load.wait": "Loading {w}…", "wait.title": "Please wait…", "load.servererr": "The studio answered with a problem: {e}", "load.couldnt": "Couldn't load {w}", "load.posts": "posts", "sys.retry": "Try again" };
+const EN = { "load.retry": "The studio is not answering yet. Trying again…", "load.wait": "Loading {w}…", "load.servererr": "The studio answered with a problem: {e}", "load.couldnt": "Couldn't load {w}", "load.posts": "posts", "sys.retry": "Try again" };
 const tr = (k, v = {}) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n]);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 /** loadPosting + loadingHtml with the page's state, the API answering with `fail` for every read. */
 function home(fail) {
   const api = () => Promise.reject(fail);
-  const env = { api, tr, esc, setTimeout: () => 0, toast: () => {}, ico: () => "", paintSync: () => {}, drawer: null, paintDrawer: () => {}, postNews: () => {}, loadStale: () => {}, loadAuto: () => {}, page: "home", atHome: () => true, renderHome: () => {} };
+  const env = { api, tr, esc, setTimeout: () => 0, toast: () => {}, ico: () => "", roomFace: () => "", paintSync: () => {}, drawer: null, paintDrawer: () => {}, postNews: () => {}, loadStale: () => {}, loadAuto: () => {}, page: "home", atHome: () => true, renderHome: () => {} };
   const names = Object.keys(env);
   const src = `let yt = {}, postsLog = [], connections = {}, postsHash = "", lastSync = 0, ytVideos = [];
     let postsLoaded = false, postsFailed = false, postsLogIn = false, postsError = "";

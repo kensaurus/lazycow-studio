@@ -115,10 +115,12 @@ const BLUR = (pats) => {
   const one = (n) => {
     const p = n.parentNode, v = n.nodeValue;
     if (!v || !p || p.nodeType !== 1 || p.closest("[data-lc-blur]") || /^(SCRIPT|STYLE)$/.test(p.tagName)) return;
-    let hit = null; for (const rx of rxs) { const m = rx.exec(v); if (m && m[0] && (!hit || m.index < hit.index)) hit = m; }
+    let hit = null; for (const rx of rxs) { const m = rx.exec(v); if (m && m[0] && (!hit || m.index < hit.index || (m.index === hit.index && m[0].length > hit[0].length))) hit = m; }
     if (!hit) return;
-    const after = n.splitText(hit.index); after.nodeValue = after.nodeValue.slice(hit[0].length);
-    const b = document.createElement("span"); b.dataset.lcBlur = "1"; b.textContent = hit[0];
+    // The whole handle or address, not the half that matched ("@name.camp" showed ".camp").
+    let from = hit.index, to = from + hit[0].length; while (from && /[\w@.-]/.test(v[from - 1])) from--; while (to < v.length && /[\w@.-]/.test(v[to])) to++;
+    const word = v.slice(from, to), after = n.splitText(from); after.nodeValue = after.nodeValue.slice(word.length);
+    const b = document.createElement("span"); b.dataset.lcBlur = "1"; b.textContent = word;
     b.style.cssText = "display:inline-block;filter:blur(6px)"; p.insertBefore(b, after); one(after);
   };
   const scan = (root) => { if (root.nodeType === 3) return one(root); if (root.nodeType !== 1) return;

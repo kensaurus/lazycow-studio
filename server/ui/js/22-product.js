@@ -577,7 +577,7 @@ async function pvReview(id) {
   try {
     const e = await post("/api/ai/estimate", { slug: id, tools: ["review"] });
     if (!e.fits) { toast(`${ico("alert", "sm")} ${esc(e.refusal || e.summary)}`, 9000); return; }
-    if (!confirm(tr("pv.ai.ask", { usd: Number(e.total || 0).toFixed(3) }))) return;
+    if (!(await askYes(tr("pv.ai.ask", { usd: Number(e.total || 0).toFixed(3) })))) return;
     PV.review[id] = { busy: true }; pvPaintAct();
     PV.review[id] = await post("/api/ai/review", { slug: id });
   } catch (err) { PV.review[id] = { error: err.message }; }

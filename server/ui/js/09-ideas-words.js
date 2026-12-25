@@ -648,12 +648,13 @@ document.addEventListener("click", async (e) => {
   if (!ok) return;
   const slug = ok.dataset.revok, r = overview.reels.find((x) => x.slug === slug);
   // faces -1: never counted (said nothing, "faces in -1 clip"); the approve still records consent below, as the server asks
-  if (r?.faces > 0 && !r.consent && !r.blurFaces && !consentAll() && !confirm(tr("rv.consentask", { n: r.faces }))) return;
+  if (r?.faces > 0 && !r.consent && !r.blurFaces && !consentAll() && !(await askYes(tr("rv.consentask", { n: r.faces })))) return;
+  const pic = alivePic();  // the picture that flies to Post, read before the page goes on to the next video
   revBusy = slug; renderHome(true);
   try {
     if (r?.faces && !r.consent && !r.blurFaces) await post("/api/consent", { slug: "story-" + slug });
     await post("/api/approve", { slug: "story-" + slug, ...(ok.dataset.words ? { wordsChecked: true } : {}) });
-    delete rvWords[slug];
+    delete rvWords[slug]; aliveFly(pic, "post");
     if (r) { r.status = "approved"; revBusy = ""; if (revPlay === slug) revPlay = ""; renderHome(true); }  // on to the next reel now: reading the whole list again took three seconds, and Approve seemed to do nothing
     // Nothing can book it (no network ready): it is approved and kept; the first time, ask where it should go (BL-132).
     const w = rvWhere();

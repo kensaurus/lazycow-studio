@@ -667,7 +667,7 @@ document.addEventListener("click", (e) => {
   if (d.exnewkind) { const at = Math.min(sc.length, EXE.scene + 1); sc.splice(at, 0, { kind: d.exnewkind, ...exClone(EXE_NEW[d.exnewkind]) }); EXE.scene = at; EXE.kindPick = false; EXE.view = "live"; exCommit(doc); return; }
   if (d.exsec != null) { const s = sc[+d.exsec]; s.sec = Math.max(2, Math.min(10, Math.round(((Number(s.sec) || 4) + Number(d.d)) * 2) / 2)); exCommit(doc); return; }
   if (d.exdup != null) { const i = +d.exdup; sc.splice(i + 1, 0, exClone(sc[i])); EXE.scene = i + 1; exCommit(doc); return; }
-  if (d.exdel != null) { const i = +d.exdel; if (sc.length <= 1 || !confirm(tr("exe.delask", { n: i + 1 }))) return; sc.splice(i, 1); EXE.scene = Math.max(0, Math.min(i, sc.length - 1)); exCommit(doc); return; }
+  if (d.exdel != null) { const i = +d.exdel; if (sc.length > 1) askDrop(tr("exe.delask", { n: i + 1 }), tr("ask.del")).then((ok) => { if (!ok) return; sc.splice(i, 1); EXE.scene = Math.max(0, Math.min(i, sc.length - 1)); exCommit(doc); }); return; }
   if (d.expick) { EXE.pick = EXE.pick?.path === d.expick ? null : { path: d.expick, q: "", kind: "", items: null }; renderHome(true); if (EXE.pick) { exPickSearch(); if (!PV.view) pvLoad().then(() => renderHome(true)); } return; }
   if (d.expickk) { EXE.pick.kind = EXE.pick.kind === d.expickk ? "" : d.expickk; exPickSearch(); return; }
   if (d.expickapp) { exSetPath(doc, EXE.pick.path, d.expickapp); EXE.pick = null; EXE.view = "live"; exCommit(doc); return; }

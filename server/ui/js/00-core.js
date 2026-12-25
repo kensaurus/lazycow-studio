@@ -353,7 +353,7 @@ document.addEventListener("click", async (e) => {
   const doc = e.target.closest("[data-doc]");
   if (doc) { showDoc(doc.dataset.doc); return; }
   if (e.target.closest("#sysRecheck")) { sys.browser = null; sys.health = null; sys.render(); return sys.check(); }
-  if (e.target.closest("[data-sysreload]")) { if (!(reel && edit && isDirty()) || confirm(tr("sys.leaveedits"))) location.reload(); return; }
+  if (e.target.closest("[data-sysreload]")) { if (!(reel && edit && isDirty()) || (await askDrop(tr("sys.leaveedits"), tr("ask.reload")))) location.reload(); return; }
   if (e.target.closest("[data-sysrestart]")) {
     const b = e.target.closest("[data-sysrestart]"); b.disabled = true;
     try {
@@ -379,7 +379,7 @@ async function boot() {
   applyLang();
   // Never a blank page while the first data comes: a busy machine (a render on every core) can take a while to answer
   if (!$("#home").children.length) {
-    $("#home").innerHTML = `<div class="loading-block" role="status" aria-live="polite" id="bootwait"><span class="spin"></span><span>${esc(tr("boot.wait"))}</span></div>`;
+    $("#home").innerHTML = `<div class="loading-block cowwait" role="status" aria-live="polite" id="bootwait">${roomFace("chewing")}<b>${esc(tr("boot.wait"))}</b></div>`;
     setTimeout(() => { const w = $("#bootwait"); if (w) w.lastElementChild.textContent = tr("boot.slow"); }, 6000);
   }
   sys.check();
@@ -455,6 +455,7 @@ function paintStatus() {
   const keys = atHome() ? (page === "review" ? tr("sb.keysreview") : "") : tr("sb.keyseditor");
   ks.dataset.helpkeys = "1"; ks.title = tr("sb.t.keys");
   ks.innerHTML = !keys ? "" : keys.split(" · ").map((x) => { const [k, w] = x.split("|"); return `<span class="kp"><kbd>${esc(k)}</kbd>${esc(w || "")}</span>`; }).join("");
+  roomCow(down ? "off" : busy.length || other.length ? "work" : "sleep", st.innerText.trim());
   paintAiMonth();  // batch D: this month's AI spend, in the language of the moment
 }
 /** What explains something and is not needed to use it: a "?" that says it on hover, focus or a press. Prices, warnings,
@@ -757,18 +758,25 @@ function routeTo() {
   if (an && !KEYS_SECS.some((s) => s[0] === an[1])) flashAnchor(an[1]);
 }
 window.addEventListener("hashchange", () => {
-  if (reel && edit && isDirty() && !/^#\/reel\/(.+)/.test(location.hash) && !confirm("Leave unsaved edits?")) { window.history.replaceState(null, "", "#/reel/" + reel.slug); return; }
+  if (reel && edit && isDirty() && !/^#\/reel\/(.+)/.test(location.hash) && !leaving) {
+    // The question waits for an answer, so the address goes back first and on again after a yes.
+    const to = location.hash; window.history.replaceState(null, "", "#/reel/" + reel.slug);
+    askDrop(tr("ask.leave"), tr("ask.go")).then((ok) => { if (ok) { leaving = true; letGo(); location.hash = to; } }); return;
+  }
+  leaving = false;
   // A page change slides (View Transitions; the old page's snapshot is taken now, the new one after route() paints).
   if (document.startViewTransition && !moCalm() && !document.querySelector(".modal.on")) {
     const order = SECTIONS.map(([sec]) => sec);
     const to = order.indexOf(secOf(PAGE_OF_HASH()) || ""), from = order.indexOf(secOf(page) || "");
-    document.documentElement.dataset.nav = to < from ? "back" : "fwd";
+    const other = to !== from; if (other) roomFlood(order[to]);
+    document.documentElement.dataset.nav = other ? "flood" : "same";
     // A slow page (a big table) can outlast the transition's time limit: the page still changes, only the slide is
     // skipped, so the rejection is not an error worth a console line.
     const vt = document.startViewTransition(() => { route(); });
     for (const k of ["ready", "finished", "updateCallbackDone"]) vt[k]?.catch?.(() => {});
   } else route();
 });
+let leaving = false;  // the owner said yes to leaving unsaved edits
 function PAGE_OF_HASH() { const m = /^#\/([a-z]+)/.exec(location.hash); return !m ? "home" : m[1] === "reel" ? "" : m[1]; }
 function go(slug) { location.hash = slug ? "#/reel/" + slug : "#/reels"; }
 /* A link into the middle of a page (#/keys/caps): wait for that part to be drawn, bring it into view, mark it briefly. */
@@ -864,7 +872,7 @@ function busyChip(j, what) {
 document.addEventListener("click", async (e) => {
   const c = e.target.closest("[data-cancel]"); if (!c) return;
   e.preventDefault();  // the card under the button must not open
-  if (!confirm(tr(c.dataset.ask || "job.stopask", { s: c.dataset.cancel }))) return;
+  if (!(await askDrop(tr(c.dataset.ask || "job.stopask", { s: c.dataset.cancel }), tr("ask.stop")))) return;
   c.disabled = true;
   try { await post("/api/job/cancel", { slug: c.dataset.cancel }); toast(`${ico("x", "sm")} ${esc(tr("job.stopping", { s: c.dataset.cancel }))}`); }
   catch (err) { c.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }

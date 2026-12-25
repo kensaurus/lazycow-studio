@@ -30,6 +30,8 @@ if box and args[:2] == ["-m", "studio"]:
         print(json.dumps({"ready": True}), flush=True)
         for line in sys.stdin:
             q = json.loads(line); s = state(); cmd = q.get("cmd"); data = {}
+            note("ask " + cmd) if s.get("slow") else None
+            if cmd == s.get("slow"): time.sleep(1.5)
             if cmd == "overview": data = {"reels": s["reels"]}
             elif cmd == "posts": data = []
             elif cmd == "storyboard" and q["action"] in ("board", "locked"): data = {"slug": q["slug"], "locked": s["locked"], "shots": []}
@@ -96,6 +98,17 @@ test("a reel whose new picture is not in its video cannot be approved", { skip }
   assert.deepEqual(runs().filter((x) => x.startsWith("approve")), [], "nothing reached the catalog");
   assert.equal((await call("POST", "/api/approve", { slug: "story-ready-1" })).status, 200);
   assert.deepEqual(runs().filter((x) => x.startsWith("approve")), ["approve story-ready-1"]);
+});
+
+test("a timeline that is opened does not wait behind the sums of the page", { skip }, async () => {
+  reset({ locked: false, reels: [], slow: "perf_read" });
+  const all = [call("GET", "/api/perf/scores")];
+  await until(() => runs().includes("ask perf_read"), "the slow sum to begin");
+  all.push(call("GET", "/api/perf/predictions"), call("GET", "/api/posts")); await new Promise((r) => setTimeout(r, 200));
+  all.push(call("GET", "/api/project?slug=late-1"));
+  assert.deepEqual((await Promise.all(all)).map((r) => r.status), [200, 200, 200, 200], "everybody gets an answer");
+  const order = runs().filter((x) => /^ask (perf_read|posts|project)$/.test(x));
+  assert.deepEqual(order.slice(0, 2), ["ask perf_read", "ask project"], order.join(" | "));
 });
 
 test("an approved reel is not rendered, also when it was approved while the job waited", { skip }, async () => {

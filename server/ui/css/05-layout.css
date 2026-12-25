@@ -290,7 +290,7 @@
   .ph-prog .bar { flex: 0 0 160px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
   .ph-prog .bar i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
   .ph-wrap { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; align-items: start; }
-  .ph-list { list-style: none; margin: 0; padding: 0 4px 0 0; max-height: calc(100vh - 330px); overflow: hidden auto; display: grid; gap: 4px; align-content: start; }
+  .ph-list { list-style: none; margin: 0; padding: 0 4px 0 0; max-height: calc(100vh - 330px); overflow: hidden auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; }
   .ph-list .grp { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #888); padding: 8px 4px 2px; position: sticky; top: 0; background: var(--bg); z-index: 1; }
   .ph-list button { box-sizing: border-box; display: flex; gap: 10px; width: 100%; text-align: left; padding: 5px 6px; border-radius: 10px; border: 1px solid transparent; background: none; align-items: center; min-width: 0; }
   .ph-list button:hover { background: var(--panel); }

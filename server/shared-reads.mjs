@@ -2,6 +2,7 @@
  * FILE: server/shared-reads.mjs
  * PURPOSE: Share one answer between identical reads that arrive together (review.mjs: GET /api/overview, /api/posts).
  * USAGE: sharedRead(key, () => ask(...)); lastRead(key, ...) for a tab's first look; forgetSharedReads() on any write;
+ *        nextAsk(waiting) says which question the footage helper gets next;
  *        lastAnswers().get(key, () => slow(...)) for a look that takes seconds.
  */
 /* The two reads every page makes on opening (the reel list and the posts list) go through the one footage helper, one
@@ -18,6 +19,18 @@ export function sharedRead(key, fn, now = Date.now, keepMs = SHARED_MS) {
   entry.p = fn().then((v) => { entry.at = now(); if (sharedReads.get(key) === entry) kept.set(key, { v, at: entry.at }); return v; }, (e) => { if (sharedReads.get(key) === entry) sharedReads.delete(key); throw e; });
   sharedReads.set(key, entry);
   return entry.p;
+}
+/* The footage helper answers one question at a time. What somebody just opened (a reel, its timeline, a footage search) goes
+   before the sums a page reads for its other parts: opening a reel in the editor waited up to 11 s behind the scores and the
+   posts (25 Dec 2026). Nothing passes a question that may write, so an answer never misses a change asked for before it. */
+const OPENED = new Set(["review", "ids", "asset", "project", "library"]);
+/** @param {{ cmd: string, reads: boolean }[]} waiting in the order they were asked @returns {number} the one to ask next */
+export function nextAsk(waiting) {
+  for (let i = 0; i < waiting.length; i++) {
+    if (OPENED.has(waiting[i].cmd)) return i;
+    if (!waiting[i].reads) return 0;
+  }
+  return 0;
 }
 /* A tab's first look (?last=1): the last answer is good for up to 10 minutes, as long as nothing was written since, so a
    new tab does not wait 1 to 2 s for a list that has not changed. The page reads the real list a few seconds later. */

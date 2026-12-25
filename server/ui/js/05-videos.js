@@ -216,7 +216,7 @@ document.addEventListener("click", async (e) => {
   if ((!one && !all) || !vlogView) return;
   const parts = one ? [Number(one.dataset.vyt1)] : vlogView.parts.filter((p) => p.built && !p.uploaded && !p.upload).map((p) => p.n);
   const s = vlogView.youtube || {}, acct = ytAccounts?.find((a) => a.id === s.account) || ytAccounts?.[0];
-  if (!confirm(tr(s.schedule ? "vyt.asksched" : VYT_ASK[s.privacy] || VYT_ASK.unlisted, { n: parts.length, a: acctName(acct) }))) return;
+  if (!(await askYes(tr(s.schedule ? "vyt.asksched" : VYT_ASK[s.privacy] || VYT_ASK.unlisted, { n: parts.length, a: acctName(acct) })))) return;
   (one || all).disabled = true;
   try { await post("/api/vlogs/youtube", { upload: parts }); toast(`${ico("play", "sm")} ${tr("vyt.started", { n: parts.length })}`, 6000); }
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }

@@ -644,7 +644,7 @@ document.addEventListener("click", async (e) => {
   const srcDel = e.target.closest("[data-srcdel]");
   if (srcDel) {
     e.preventDefault();
-    if (!confirm(tr("src.removeask", { p: srcDel.dataset.srcdel }))) return;
+    if (!(await askDrop(tr("src.removeask", { p: srcDel.dataset.srcdel })))) return;
     try { await post("/api/sources/remove", { path: srcDel.dataset.srcdel }); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
     return loadSources();
   }

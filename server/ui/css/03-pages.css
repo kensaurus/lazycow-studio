@@ -143,13 +143,8 @@
   .w9about .w9btn:active { border-color: #404040 #fff #fff #404040; }
   .w9about .w9x-close { width: 24px; height: 22px; padding: 0; font-weight: 700; }
   /* Please wait */
-  .loading-block.w9wait { display: inline-grid; padding: 0; gap: 0; min-width: min(440px, 100%); margin: 8px 0 14px; background: #c0c0c0; }
-  .w9wait .w9waitbody { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: center; padding: 10px 12px 12px; font-size: 13px; color: #000; }
-  .w9wait .w9bar { grid-column: 1 / -1; overflow: hidden; }
-  .w9hour { font-size: 20px; line-height: 1; display: inline-block; animation: w9flip 2.4s steps(1) infinite; }
   .w9bar.run i { width: 28%; animation: w9run 1.8s steps(14) infinite; }
   @keyframes w9run { from { transform: translateX(-110%); } to { transform: translateX(370%); } }
-  @keyframes w9flip { 50% { transform: rotate(180deg); } }
   /* Messages (the toast) */
   #toast.toast { background: #c0c0c0; color: #000; border: 2px solid; border-color: #fff #404040 #404040 #fff; border-radius: 0;
     box-shadow: 1px 1px 0 #000, 5px 5px 0 rgba(0,0,0,.28); padding: 28px 14px 11px; font: 13px/1.45 var(--ui); min-width: 280px; max-width: min(560px, calc(100vw - 24px)); }
@@ -177,7 +172,7 @@
   .boardsheet.w9task .sub { color: #000080; }
   .bj-bar { height: 12px; background: #fff; border: 1px solid; border-color: #808080 #fff #fff #808080; padding: 1px; }
   .bj-bar i { transform: none; background: repeating-linear-gradient(90deg, #000080 0 6px, transparent 6px 8px); transition: width .4s steps(6); }
-  html.mo-calm .w9bar.run i { animation: none; width: 100%; opacity: .45; } html.mo-calm .w9hour { animation: none; }
+  html.mo-calm .w9bar.run i { animation: none; width: 100%; opacity: .45; }
   /* ===== Results: the flow, the bars and the table each take the full width (17 Nov: no second column). ===== */
   /* Per-network comparison under the bars: a sunken 90s list view. */
   .rntable { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 13px; background: var(--panel); border: 2px solid; border-color: #808080 #fff #fff #808080; }

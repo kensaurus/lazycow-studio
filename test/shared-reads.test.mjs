@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import http from "node:http";
-import { sharedRead, lastRead, lastAnswers, forgetSharedReads, forgetAroundWrite, onJobEvent, SHARED_MS, LAST_MS } from "../server/shared-reads.mjs";
+import { sharedRead, lastRead, lastAnswers, nextAsk, forgetSharedReads, forgetAroundWrite, onJobEvent, SHARED_MS, LAST_MS } from "../server/shared-reads.mjs";
 import { resultsRoutes } from "../server/routes/results.mjs";
 
 test("the same read asked while one is under way shares its answer, and is reused for a short while only", async () => {
@@ -145,4 +145,13 @@ test("a write drops the kept answers when its work is over: also when it fails a
     await begun; stop.abort(); assert.equal(await left, "left"); await done;
     assert.equal(await scores(), 3, "the page left, the write went on");
   } finally { server.close(); forgetSharedReads(); }
+});
+
+test("what somebody opened goes before the sums, and nothing goes before a write", () => {
+  const read = (cmd) => ({ cmd, reads: true }), write = (cmd) => ({ cmd, reads: false });
+  assert.equal(nextAsk([read("perf_read"), read("posts"), read("review")]), 2, "the reel just opened");
+  assert.equal(nextAsk([read("perf_read"), write("project"), read("ids")]), 1, "its timeline");
+  assert.equal(nextAsk([read("perf_read"), write("save"), read("review")]), 0, "a change asked for earlier is seen");
+  assert.equal(nextAsk([write("save"), read("library")]), 0);
+  assert.equal(nextAsk([read("posts"), read("overview")]), 0, "otherwise in the order they came");
 });

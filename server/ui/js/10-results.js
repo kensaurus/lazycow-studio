@@ -13,8 +13,10 @@ async function loadPerf() {
 /* Scores (0-100, studio.predict.score): the AI reviewer's hook and look marks, a fresh headline, a length that fits.
    Loaded once per overview; a reel without an AI review has a partial score (marked *). */
 let predView = null, scoreMap = null, scoreLoading = false, scoreBusy = "";
+/** A reel is on its way into the editor (its address is open, its timeline is not here yet): sums of seconds wait for it. */
+const reelOpening = () => /^#\/reel\//.test(location.hash) && atHome() && !matchMedia("(max-width: 700px)").matches;
 async function loadScores() {
-  if (scoreLoading) return; scoreLoading = true;
+  if (scoreLoading || reelOpening()) return; scoreLoading = true;
   try { const r = await api("/api/perf/scores"); scoreMap = r.scores || {}; scoreTrust = r.rankBy === "learned" ? { rho: r.spearman } : null; } catch { scoreMap = scoreMap || {}; }
   scoreLoading = false; renderHome(true);
 }

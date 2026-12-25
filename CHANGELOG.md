@@ -2,6 +2,39 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.56.0 (2026-12-25)
+
+The console has a new face. It looked like every other admin page; now each step is a room in its own full colour, and what you touch answers.
+
+### Added
+- **Today is a poster.** One sentence says what needs you, one key does it. The cow wears your next videos as its patches, sleeps when nothing
+  runs and chews while the studio works. The next video to go out plays on a phone beside it.
+- **Every step has a colour**: Today yellow, Footage green, Make pink, Review black, Post blue, Learn violet. The colour runs from the menu into
+  the page, and floods in from the step you pressed. In the dark theme the head of the page keeps it.
+- **The editor is a cutting room.** Picture and timeline on black in both themes, every track in its own full colour, one big key that plays. The clip
+  that is playing wears a ring, and so does the one you chose; a clip you move lands in its new place.
+- **What you press answers.** Keys go down, a press leaves a mark, an approved reel flies to Post, figures count up, sheets are dealt once when you
+  enter a room, tabs slide. All of it stands still under **Settings › This studio › Motion: Reduced**, or when your system asks for less motion.
+- **Search shows pictures** of the reels it finds, and coloured signs for pages, actions and help. Before you type, it offers the four newest reels.
+- **Questions are asked in the page.** Removing something, stopping a job or leaving unsaved edits asks in a window that names the thing and the act, instead
+  of the browser's grey OK box. Escape is always no, a key held down answers nothing, and no shortcut of the page works behind the question.
+
+### Changed
+- One typeface for what is said (Dela Gothic One) and one for what is read (DM Sans). The typewriter letters are left to code. In Japanese, small
+  headings use the reading face, so kanji stay clear.
+- Tips, messages, menus, windows, drop-down lists, sliders and the loading screen are drawn as one family. Tips behind a "?" are yellow, so you can
+  tell an explanation from a name.
+- Words on a colour, charts in Learn and picked rows were checked for contrast in both themes. Phones and narrow windows have the same rooms.
+- The setup wizard and About keep their 1997 windows.
+
+### Fixed
+- The list of reels moved by a pixel at each redraw.
+- A reel opened in the editor waited behind the sums the page reads for its other parts, up to 11 seconds. What you open now goes first.
+- After leaving the editor with unsaved edits, every later page asked about them again.
+- In narrow windows the editor's side panels pushed the play key out of the window.
+- Photo posts: the signs for booked and posted sets were cut off at the edge of the list.
+- The keys at the end of the top bar stay in the window at every width, in both languages; in the editor **Reject** was cut off around 1,730 pixels.
+
 ## 0.55.0 (2026-12-25)
 
 One person approved and booked a stack of real reels through the pages, start to end. Everything that got in the way is changed.

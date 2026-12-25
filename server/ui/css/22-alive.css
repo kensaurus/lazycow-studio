@@ -1,0 +1,136 @@
+/* ---------- Alive (docs/room.md, "It answers"; 54-alive.js) ----------
+   Everything a hand touches moves back: a key lifts before it is pressed and goes down when it is, a picture under the
+   pointer grows, a window springs up from where it was asked for and leaves quickly. Motion answers a person; nothing
+   moves by itself except the cow and a job at work. html.mo-calm (the motion switch, or the system's setting) stills it all. */
+:root { --spring: linear(0, .01, .037 2%, .15 4.4%, .73 13%, .94 17%, 1.08 21.5%, 1.13 25.5%, 1.135 28%, 1.1 34%, 1.02 42.5%, .985 50%, .98 55%, .999 69%, 1.003 78%, 1); --out: cubic-bezier(.2, .8, .2, 1); }
+
+/* The marks a press leaves, and the picture on its way to the next step. */
+.al-mark { position: fixed; z-index: 500; pointer-events: none; } .al-fly { position: fixed; z-index: 490; pointer-events: none; object-fit: cover; border: 6px solid #111; border-radius: 26px; background: #111; box-sizing: border-box; }
+.al-bye { pointer-events: none; animation: al-bye .17s ease-in forwards !important; } @keyframes al-bye { to { opacity: 0; transform: translate(-50%, -14px) scale(.96); } }
+
+/* The menu: the step's colour rises like milk in a glass. */
+header .topnav button { position: relative; overflow: hidden; isolation: isolate; }
+header .topnav button::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--dot, var(--sun)); transform: translateY(102%); transition: transform .28s var(--out); }
+header .topnav button:not(.on):is(:hover, :focus-visible) { background: none !important; color: #111 !important; } header .topnav button:not(.on):is(:hover, :focus-visible)::after { transform: none; }
+header .topnav button:not(.on):is(:hover, :focus-visible) .jn { background: #111; color: var(--dot); } header .jn { transition: background .15s, color .15s; }
+header .navico { --dot: var(--oat); }
+
+/* The search box: the cow looks over its edge. */
+#pal .dscrim, .modal, .lightbox { background: rgb(12 12 10 / .62); }
+.palbox { top: 13vh; width: min(760px, calc(100vw - 24px)); max-height: 74vh; border: 0 !important; border-radius: 28px !important; background: var(--panel); box-shadow: 0 30px 80px rgb(0 0 0 / .45) !important; }
+.palhead { background: var(--sec) !important; color: #111 !important; border: 0 !important; padding: 18px 24px !important; gap: 14px; } :root[data-sec="review"] .palhead { background: var(--sun) !important; }
+.palhead > svg { width: 26px; height: 26px; color: #111 !important; } .palhead input { color: #111 !important; font: 400 25px/1.3 var(--head) !important; caret-color: #111 !important; } .palhead input::placeholder { color: rgb(17 17 17 / .62) !important; font: 600 18px/1.3 var(--ui); } .palhead input:focus-visible { outline: 0 !important; box-shadow: none !important; }
+.palhead kbd { color: #111 !important; border: 0 !important; background: rgb(0 0 0 / .12) !important; border-radius: 8px !important; font: 700 12px/1 var(--ui) !important; padding: 7px 9px !important; }
+.palcow { position: fixed; z-index: 82; top: calc(13vh - 60px); left: calc(50% - min(380px, 50vw - 12px) + 26px); width: 92px; height: 84px; overflow: visible; pointer-events: none; clip-path: inset(-20px -20px 22px -20px); } .palcow .open { opacity: 1 !important; } .palcow .shut { opacity: 0 !important; }
+.paltabs { padding: 12px 18px 0 !important; } .paltabs button { border: 0 !important; font: 700 13.5px/1 var(--ui) !important; padding: 9px 13px !important; border-radius: 99px !important; color: var(--mute); background: none; } .paltabs button:hover { background: var(--soft); color: var(--ink); } .paltabs button.on { background: #111 !important; color: #fff !important; } .paltabs button.on svg { color: var(--sun) !important; }
+#palList { padding: 8px 12px 14px; } .palgroup { font: 800 13px/1.3 var(--ui) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--mute); padding: 14px 10px 6px !important; background: none !important; }
+.palopt { --g: var(--oat); border: 0 !important; border-radius: 16px !important; padding: 8px 12px 8px 8px !important; gap: 13px; } .palopt b { font: 700 15.5px/1.35 var(--ui); } .palopt .meta { font-size: 13px; }
+.palopt .palic { width: 42px; height: 42px; border-radius: 13px; background: var(--g) !important; color: #111 !important; overflow: hidden; } .palopt .palic svg { width: 19px; height: 19px; } .palic img { width: 100%; height: 100%; object-fit: cover; }
+.palopt:is(.g-do, .g-act) { --g: var(--sun); } .palopt.g-reel { --g: var(--nose); } .palopt.g-net { --g: var(--sky2); } .palopt.g-help { --g: var(--iris); } .palopt.g-find { --g: var(--grass); }
+.palopt[data-sec="today"] { --g: var(--sun); } .palopt[data-sec="footage"] { --g: var(--grass); } .palopt[data-sec="make"] { --g: var(--nose); } .palopt[data-sec="review"] { --g: #fff; } .palopt[data-sec="post"] { --g: var(--sky2); } .palopt[data-sec="learn"] { --g: var(--iris); } .palopt[data-sec="review"] .palic { box-shadow: inset 0 0 0 2px #111 !important; }
+.palopt.on { background: #111 !important; color: #fff; box-shadow: none !important; } .palopt.on :is(b, .meta, .palbody) { color: #fff; } .palopt.on kbd { background: #fff; color: #111; border: 0; } :root[data-theme="dark"] .palopt.on { background: var(--sun) !important; } :root[data-theme="dark"] .palopt.on :is(b, .meta, .palbody) { color: #111; }
+.palfoot { border: 0 !important; background: var(--panel2); padding: 11px 20px !important; font: 600 12.5px/1.4 var(--ui); } .palfoot kbd { border-radius: 6px; }
+
+/* A tip: a drop of ink with its point under what it explains. The "?" ones are the cow's own yellow. */
+#tip { background: #111 !important; color: #fff !important; border: 0; border-radius: 13px; padding: 10px 14px; font: 600 13.5px/1.45 var(--ui); max-width: 340px; box-shadow: 0 10px 28px rgb(0 0 0 / .28) !important; z-index: 480; transform-origin: var(--ax, 50%) 0; }
+#tip.up { transform-origin: var(--ax, 50%) 100%; } #tip::before { content: ""; position: absolute; left: clamp(12px, var(--ax, 50%), calc(100% - 12px)); top: -5px; width: 14px; height: 14px; margin-left: -7px; rotate: 45deg; border-radius: 4px; background: inherit; } #tip.up::before { top: auto; bottom: -5px; }
+#tip.note { background: var(--sun) !important; color: #111 !important; font-size: 14.5px; padding: 13px 17px; border-radius: 18px; } :root[data-theme="dark"] #tip:not(.note) { background: #fff !important; color: #111 !important; }
+.why:is(:hover, :focus-visible) { background: var(--sun) !important; color: #111 !important; }
+
+/* What the studio says comes from the cow in the corner. */
+#toast.toast { pointer-events: none; inset: auto; top: 66px; left: 14px; right: auto; bottom: auto; margin: 0; max-width: min(460px, calc(100vw - 28px)); background: #fff; color: #111; border: 4px solid #111; border-radius: 20px; padding: 13px 20px; font: 700 15px/1.45 var(--ui); box-shadow: 0 14px 34px rgb(0 0 0 / .3) !important; z-index: 470; transform: none; transform-origin: 22px -10px; }
+#toast.toast::before { content: "" !important; position: absolute; left: 14px; top: -11px; width: 18px; height: 18px; padding: 0; inset-inline-end: auto; bottom: auto; background: inherit; border: 4px solid #111; border-right: 0; border-bottom: 0; border-radius: 5px 0 0 0; rotate: 45deg; }
+#toast.toast:has(> svg:first-child use[href="#i-check"]) { background: var(--grass); } #toast.toast:has(> svg:first-child use[href="#i-alert"]) { background: #ff8a78; } #toast.toast a { color: #111; }
+#toast.toast :is(a, button) { pointer-events: auto; } @media (max-width: 760px) { #toast.toast { top: 108px; } }  /* a message never takes a click meant for the menu */
+#toast.toast .fixit { background: #111; color: #fff; border: 0; border-radius: 11px; }
+
+/* Windows: a band of the room's colour, the title as a sign. */
+.modal .dialog:not(.about), .lb-card, .wsbox, dialog.ask { border: 0 !important; border-radius: 28px !important; background: var(--panel); color: var(--ink); box-shadow: 0 30px 80px rgb(0 0 0 / .45) !important; }
+.modal .dialog:not(.about) { padding: 0 26px 24px; } .modal .dialog:not(.about) > h3:first-child, .wsbox > .dh, .pk-head { background: var(--sec) !important; color: #111 !important; border: 0 !important; } .modal .dialog:not(.about) > h3:first-child { margin: 0 -26px 18px !important; padding: 18px 26px !important; font: 400 23px/1.25 var(--head) !important; letter-spacing: 0; text-transform: none; }
+.wsbox > .dh, .pk-head { padding: 15px 22px !important; } :is(.wsbox > .dh b, .pk-head h3) { font: 400 21px/1.25 var(--head) !important; color: #111 !important; text-transform: none !important; letter-spacing: 0 !important; background: none !important; } :is(.modal .dialog:not(.about) > h3, .wsbox > .dh, .pk-head) svg { color: #111 !important; }
+:root[data-sec="review"] :is(.modal .dialog:not(.about) > h3:first-child, .wsbox > .dh, .pk-head) { background: var(--sun) !important; }
+dialog.ask { width: min(470px, calc(100vw - 32px)); padding: 58px 30px 26px; margin: auto; overflow: visible; } dialog.ask::backdrop { background: rgb(12 12 10 / .62); }
+.ask-cow { position: absolute; top: -52px; left: 26px; width: 104px; height: 96px; overflow: visible; } .ask-cow .open { opacity: 1 !important; } .ask-cow .shut { opacity: 0 !important; }
+.ask h2 { margin: 0 0 8px; font: 400 25px/1.25 var(--head); text-wrap: balance; } .ask p { margin: 0; font: 500 15.5px/1.55 var(--ui); color: var(--mute); white-space: pre-line; } .ask textarea { width: 100%; margin-top: 12px; font: 500 16px/1.5 var(--ui); padding: 12px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); color: var(--ink); }
+.ask-row { display: flex; gap: 10px; margin-top: 24px; } .ask-row button { flex: 1; min-height: 54px; border-radius: 15px; border: 0; font: 800 16px/1 var(--ui); background: var(--soft); color: var(--ink); cursor: pointer; }
+.ask-row .primary { flex: 1.5; background: var(--grass); color: #111; box-shadow: inset 0 -6px 0 rgb(0 0 0 / .22) !important; padding-bottom: 6px; } .ask[data-tone="drop"] .primary { background: #ff6b57; } .ask[data-tone="send"] .primary { background: var(--sky2); } .ask[data-tone="make"] .primary { background: var(--nose); } .ask[data-tone="ai"] .primary { background: var(--iris); }
+.ask-row button:active { transform: translateY(3px); } .ask-row .primary:active { box-shadow: inset 0 -2px 0 rgb(0 0 0 / .22) !important; }
+
+/* Small menus: a white sheet that drops from its button. */
+.newspanel, .ctxmenu { --t-bg: var(--panel); --t-fg: var(--ink); --t-dim: var(--mute); --t-line: var(--line); --t-bg2: var(--soft); --t-amber: var(--ink); background: var(--panel) !important; color: var(--ink) !important; border: 0 !important; border-radius: 22px !important; padding: 10px !important; box-shadow: 0 22px 60px rgb(0 0 0 / .38) !important; transform-origin: calc(100% - 24px) 0; }
+.newspanel h4 { font: 800 13.5px/1.3 var(--ui) !important; letter-spacing: 0; text-transform: none; padding: 6px 8px; } .newspanel .chip { font-family: var(--ui) !important; border-radius: 99px; border: 0 !important; background: var(--sun) !important; color: #111 !important; padding: 4px 9px; }
+.newspanel :is(.nrow, [role=menuitem]), .ctxmenu button { border-radius: 13px !important; font: 600 14.5px/1.35 var(--ui) !important; padding: 10px 12px !important; border: 0; } :is(.newspanel .nrow, .newspanel [role=menuitem], .ctxmenu button):is(:hover, :focus-visible) { background: var(--sun) !important; color: #111 !important; outline: 0; } :is(.newspanel .nrow, .newspanel [role=menuitem], .ctxmenu button):is(:hover, :focus-visible) :is(svg, span, .meta, b, kbd) { color: #111 !important; }
+.newspanel .nrow:hover .chip { background: #111 !important; color: #fff !important; } .ctxmenu kbd, .moremenu kbd { font: 700 11px/1 var(--ui) !important; background: var(--soft); border: 0; border-radius: 6px; padding: 5px 7px; opacity: 1; }
+
+/* Choices: Chrome draws the list with our own colours where it can. */
+@supports (appearance: base-select) {
+  select:not([multiple], [size], #wz select), select:not([multiple], [size], #wz select)::picker(select) { appearance: base-select; }
+  select:not([multiple], [size], #wz select) { align-items: center; } select::picker-icon { transition: rotate .2s; } select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) { border: 0; border-radius: 18px; padding: 7px; margin-block: 6px; background: var(--panel); color: var(--ink); box-shadow: 0 22px 60px rgb(0 0 0 / .38); font: 600 14.5px/1.3 var(--ui); max-height: 50vh; }
+  option { border-radius: 11px; padding: 10px 12px; min-height: 0; } option:is(:hover, :focus-visible) { background: var(--sun); color: #111; outline: 0; } option:checked { font-weight: 800; }
+}
+input[type="range"]:not(#wz *) { appearance: none; height: 26px; background: none; accent-color: #111; cursor: grab; } input[type="range"]:not(#wz *)::-webkit-slider-runnable-track { height: 9px; border-radius: 9px; background: color-mix(in srgb, currentColor 18%, transparent); } input[type="range"]:not(#wz *)::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -7.5px; border-radius: 50%; background: var(--sun); border: 4px solid #111; transition: scale .18s var(--spring); } input[type="range"]:not(#wz *):is(:hover, :active)::-webkit-slider-thumb { scale: 1.2; }
+:is(#home, .modal) input:is([type="checkbox"], [type="radio"]) { accent-color: #111; } :root[data-theme="dark"] :is(#home, .modal) input:is([type="checkbox"], [type="radio"]) { accent-color: var(--sun); }
+
+/* Waiting: the cow chews. */
+.loading-block.cowwait { display: grid !important; justify-items: center; gap: 10px; width: auto; margin: 9vh auto 14px !important; text-align: center; color: var(--on); background: none; border: 0; } .cowwait .herd { width: 132px; height: 120px; overflow: visible; } .cowwait .open { opacity: 1 !important; } .cowwait .shut { opacity: 0 !important; } .cowwait b { font: 400 25px/1.3 var(--head); }
+.spin { width: 20px; height: 20px; border: 0 !important; background: currentColor; border-radius: 58% 42% 55% 45% / 45% 60% 40% 55% !important; } .spin.sm { width: 14px; height: 14px; }
+
+html:not(.mo-calm) {
+  /* keys */
+  & :is(#home, .modal, .ask-row, .newspanel, .rp) :is(button, .btn):not(.linkbtn, .linkish, .icon, .fw-row, .rvq, .fs-tab, .palopt) { transition: transform .16s var(--out), background-color .15s, box-shadow .16s, filter .15s; }
+  & :is(#home, .modal) .btn:not(.linkbtn, .linkish, .icon, .jp-go):hover:not(:disabled, :active), & :is(#home, .modal) button[data-kind]:not(.linkbtn, .linkish, .icon, .fw-row, .rvq):hover:not(:disabled, :active), & .ask-row button:hover:not(:active) { transform: translateY(-2px); }
+  & :is(#home, .modal) .primary[data-kind]:not(.icon, :disabled):hover:not(:active) { box-shadow: inset 0 -5px 0 rgb(0 0 0 / .32), 0 9px 18px -6px rgb(0 0 0 / .4) !important; }
+  & :is(button, .btn, [role=menuitem]) svg.i { transition: transform .34s var(--spring); }
+  & :is(button, .btn, [role=menuitem]):hover svg.i:has(use[href="#i-refresh"]) { transform: rotate(180deg); }
+  & :is(button, .btn, [role=menuitem]):hover svg.i:has(use[href="#i-plus"]) { transform: rotate(90deg) scale(1.2); }
+  & :is(button, .btn, [role=menuitem]):hover svg.i:is(:has(use[href="#i-send"]), :has(use[href="#i-chev-r"]), :has(use[href="#i-fwd"])) { transform: translateX(4px); }
+  & :is(button, .btn, [role=menuitem]):hover svg.i:is(:has(use[href="#i-trash"]), :has(use[href="#i-x"]), :has(use[href="#i-bell"])) { transform: rotate(-16deg); }
+  & :is(button, .btn, [role=menuitem]):hover svg.i:is(:has(use[href="#i-check"]), :has(use[href="#i-eye"]), :has(use[href="#i-play"]), :has(use[href="#i-clapper"]), :has(use[href="#i-search"]), :has(use[href="#i-sparkle"])) { transform: scale(1.25) rotate(-6deg); }
+  & :is(button, .btn, [role=menuitem]):hover svg.i:has(use[href="#i-gear"]) { transform: rotate(120deg); }
+  & .why { transition: scale .2s var(--spring), background-color .12s; } & .why:hover { scale: 1.28; }
+  & #home :is(.subtabs, nav.tabs, .itabs, .posttabs, .seg) :is(a, button) { transition: background-color .14s, color .14s, transform .12s; } & #home :is(.subtabs, nav.tabs, .itabs, .posttabs, .seg) :is(a, button):active { transform: scale(.94); }
+
+  /* rows and pictures */
+  & .fw-row .fw-th, & .rvq img { transition: transform .22s var(--spring); } & .fw-row:hover .fw-th, & .rvq:hover img { transform: scale(1.14) rotate(-4deg); }
+  & .fw-row .fw-txt { transition: transform .2s var(--out); } & .fw-row:hover .fw-txt { transform: translateX(5px); }
+  & .jp-st { transform: perspective(900px) rotateX(calc(var(--ly, 0) * -7deg)) rotateY(calc(var(--lx, 0) * 9deg)); transition: transform .22s var(--out), box-shadow .22s; } & .jp-st:hover { transform: perspective(900px) translateY(-5px) rotateX(calc(var(--ly, 0) * -7deg)) rotateY(calc(var(--lx, 0) * 9deg)); box-shadow: 0 18px 30px -14px rgb(0 0 0 / .45) !important; }
+  & .jp-pics img { transition: transform .22s var(--spring); } & .jp-pics :is(a, span, li):hover img, & .jp-pics img:hover { transform: scale(1.16) rotate(-3deg); }
+  & .rp-phone { transition: rotate .4s var(--spring), translate .3s var(--out); } & .rp-phone:hover { rotate: 0deg; translate: calc(var(--lx, 0) * 12px) calc(var(--ly, 0) * 10px); }
+  & .rcard { transition: transform .22s var(--out); } & .rcard:hover { transform: perspective(900px) translateY(-6px) rotateX(calc(var(--ly, 0) * -5deg)) rotateY(calc(var(--lx, 0) * 7deg)); }
+  & .rp-next .fw-film button { transition: transform .24s var(--spring); } & .rp-next .fw-film button:hover { transform: translateY(-9px) scale(1.12) rotate(-3deg); }
+  & .rp-cow .spot { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .4s var(--spring); } & .rp-poster:has(.rp-key:hover) .rp-cow .nod { animation: rm-nod .5s ease-in-out infinite alternate; transform-origin: 260px 330px; } 
+
+  /* windows, menus, tips: they spring up, and leave quickly */
+  & .modal { opacity: 0; transition: opacity .18s, display .18s allow-discrete; } & .modal.on { opacity: 1; } & .modal .dialog:not(.about) { transform: translateY(40px) scale(.94) rotate(1.4deg); transition: transform .16s ease-in; } & .modal.on .dialog:not(.about) { transform: none; transition: transform .52s var(--spring); }
+  & dialog.ask { opacity: 0; transform: translateY(46px) scale(.9) rotate(-2deg); transition: transform .17s ease-in, opacity .17s, display .2s allow-discrete, overlay .2s allow-discrete; } & dialog.ask[open] { opacity: 1; transform: none; transition: transform .55s var(--spring), opacity .12s; } & dialog.ask::backdrop { opacity: 0; transition: opacity .2s, display .2s allow-discrete, overlay .2s allow-discrete; } & dialog.ask[open]::backdrop { opacity: 1; }
+  & .ask[data-tone="drop"] .ask-cow .ear, & .palcow .ear { animation-duration: 1.7s; } & .ask-cow { animation: al-peek .6s .08s var(--spring) backwards; }
+  & .palbox { animation: none; } & .palbox.opening { animation: al-pal .5s var(--spring); } & .palbox.opening .palopt { animation: al-row .36s calc(var(--i, 0) * 24ms + 60ms) var(--out) backwards; } & .palcow:has(+ .palbox.opening) { animation: al-peek .6s .14s var(--spring) backwards; }
+  & .palopt { transition: background-color .1s; } & .palopt .palic { transition: transform .26s var(--spring); } & .palopt.on .palic { transform: scale(1.12) rotate(-5deg); }
+  & #pal .dscrim { animation: al-in .16s; }
+  & #tip:not([hidden]) { animation: al-tip .34s var(--spring); }
+  & #toast.toast { animation: al-toast .5s var(--spring); } & :is(header:has(~ #toast[style*="block"]), .app:has(~ #toast[style*="block"])) .brand .herd { animation: al-hop .5s var(--out); }
+  & .newspanel:not([hidden]), & .ctxmenu { animation: al-drop .42s var(--spring); }
+  & ::picker(select) { opacity: 0; transform: translateY(-10px) scaleY(.9); transform-origin: 50% 0; transition: opacity .14s, transform .3s var(--spring), display .14s allow-discrete, overlay .14s allow-discrete; } & select:open::picker(select) { opacity: 1; transform: none; }
+  & .lightbox.al-new { animation: al-in .16s; } & .lightbox.al-new > * { animation: al-card .52s var(--spring); }
+  & .cowwait .chew { animation: rm-chew .4s ease-in-out infinite alternate; } & .spin { animation: al-patch 1.1s ease-in-out infinite; }
+  & .bar:has(> i) > i { transition: width .5s var(--out); }
+
+  /* the sheets of a room are dealt once, when it opens */
+  &.room-in #home > :not(.pagehead, .rp, .fw, .lightbox), &.room-in .rp .jp-st, &.room-in .rp-lists > section { animation: al-deal .55s calc(var(--k, 0) * 55ms + 160ms - var(--since, 0ms)) var(--spring) backwards; }
+  &.room-in :is(#home > :nth-child(3), .jp-st:nth-child(2), .rp-lists > :nth-child(2)) { --k: 1; } &.room-in :is(#home > :nth-child(4), .jp-st:nth-child(3), .rp-lists > :nth-child(3)) { --k: 2; } &.room-in :is(#home > :nth-child(5), .jp-st:nth-child(4)) { --k: 3; } &.room-in :is(#home > :nth-child(n + 6), .jp-st:nth-child(5)) { --k: 4; }
+  &.room-in .pagehead .bc { animation: al-sign .5s calc(60ms - var(--since, 0ms)) var(--spring) backwards; }
+}
+@starting-style { html:not(.mo-calm) .modal.on { opacity: 0; } html:not(.mo-calm) .modal.on .dialog:not(.about) { transform: translateY(70px) scale(.88) rotate(-2deg); } html:not(.mo-calm) dialog.ask[open] { opacity: 0; transform: translateY(80px) scale(.8) rotate(4deg); } html:not(.mo-calm) dialog.ask[open]::backdrop { opacity: 0; } html:not(.mo-calm) select:open::picker(select) { opacity: 0; transform: translateY(-10px) scaleY(.9); } }
+@keyframes al-in { from { opacity: 0; } } @keyframes al-pal { from { opacity: 0; transform: translate(-50%, 60px) scale(.9); } } @keyframes al-row { from { opacity: 0; transform: translateX(-22px); } } @keyframes al-peek { from { transform: translateY(80px); } }
+@keyframes al-tip { from { opacity: 0; transform: scale(.4); } } @keyframes al-toast { from { opacity: 0; transform: scale(.2) rotate(-8deg); } } @keyframes al-hop { 30% { transform: translateY(-9px) rotate(-8deg); } 60% { transform: translateY(2px) scale(1.08, .92); } }
+@keyframes al-drop { from { opacity: 0; transform: translateY(-16px) scale(.72); } } @keyframes al-card { from { opacity: 0; transform: translateY(70px) scale(.9) rotate(-1.6deg); } } @keyframes al-deal { from { opacity: 0; transform: translateY(54px) rotate(1.1deg); } } @keyframes al-sign { from { transform: translateY(-40px) rotate(-4deg); } }
+@keyframes al-patch { 0%, 100% { border-radius: 58% 42% 55% 45% / 45% 60% 40% 55%; transform: rotate(0) scale(1); } 50% { border-radius: 40% 60% 42% 58% / 62% 40% 60% 38%; transform: rotate(150deg) scale(1.18); } } @keyframes rm-nod { from { transform: rotate(0); } to { transform: rotate(-5deg); } }
+
+/* Inside a room the picked tab slides to its new place. */
+html[data-nav="same"] #home .subtabs a.on { view-transition-name: room-tab; } html[data-nav="same"] #home :is(nav.tabs, .itabs, .posttabs) > a.on { view-transition-name: part-tab; }
+::view-transition-group(room-tab), ::view-transition-group(part-tab) { animation-duration: .32s; animation-timing-function: var(--out); }
+.ask-row button[value] { justify-content: center; text-align: center; border: 0 !important; color: #111 !important; padding-inline: 14px; } .ask-row button[value="no"] { background: var(--soft) !important; color: var(--ink) !important; }
+.ask-row button.primary[value="yes"] { background: var(--grass) !important; } .ask[data-tone="drop"] button.primary[value="yes"] { background: #ff6b57 !important; } .ask[data-tone="send"] button.primary[value="yes"] { background: var(--sky2) !important; } .ask[data-tone="make"] button.primary[value="yes"] { background: var(--nose) !important; } .ask[data-tone="ai"] button.primary[value="yes"] { background: var(--iris) !important; }
+.wsbox :is(.avatar, li, button, .btn) { border-radius: 14px !important; }
+html.mo-calm :is(.jp-st, .primary, .btn, button, .ask-row button, .rp-key):is(:hover, :active) { translate: none !important; } html.mo-calm :is(.jp-st, .primary, .rp-key, .ask-row button):is(:hover, :active) { transform: none !important; }

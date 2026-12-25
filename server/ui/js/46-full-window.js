@@ -143,26 +143,12 @@ function fwNextPosts() {
 /** The week under Today's boxes, when it fits: the plan's own chart, and a press opens that day in the plan. */
 function fwWeekHtml() {
   const today = wallOf(Date.now()).slice(0, 10), days = [today]; while (days.length < 7) days.push(nextDay(days[days.length - 1]));
-  const d = laneData(days), rh = Math.min(84, Math.floor((innerHeight - (FW.full ? 630 : 706)) / Math.max(1, d.rows.length)));
+  const d = laneData(days), rh = Math.min(84, Math.floor((innerHeight - (FW.full ? 1000 : 1080)) / Math.max(1, d.rows.length)));
   if (!d.rows.length || rh < 34) return "";
   const model = { id: "lnToday", mode: "chips", rh, rows: d.rows, days, items: d.items, gaps: new Map(), today, counts: true, label: tr("ln.label"), corner: `<span>${esc(tr("ln.nets"))}</span>`,
     sig: JSON.stringify([lang, rh, d.items.map((x) => [x.id, x.day, x.hm, x.state])]), act: (kind, c) => { LANES.focus = { net: c.net, day: c.day }; postView = "lanes"; postTab = "schedule"; postNet = "all"; location.hash = "#/posting"; } };
   return `<section class="hm-box fw-week"><h3>${ico("cal", "sm")}<span>${esc(tr("fw.week"))}</span><a class="hm-link" href="#/posting">${esc(tr("nav.posting"))} ›</a></h3>${laneSvg(model)}</section>`;
 }
-/** Today with the next post on the left, or "" when the window is small or nothing with a video is booked. The week's
-    chart says what the "Going out next" list says, so the list stands in only where the chart does not fit. */
-function fwTodayHtml(need, next) {
-  const xs = fwWide() ? fwNextPosts() : []; if (!xs.length) return "";
-  if (FW.nextAt !== xs[0].p.at + xs[0].p.slug) { FW.nextAt = xs[0].p.at + xs[0].p.slug; FW.next = 0; }  // the first one went out: back to what is next
-  const i = Math.min(FW.next, xs.length - 1), x = xs[i], week = fwWeekHtml(), col = (h) => `<div class="td-col">${h}</div>`;
-  return `<div class="fw-today"><section class="fw-up" aria-label="${esc(tr("fw.nextup"))}">
-      <header><span>${esc(i ? tr("fw.of", { i: i + 1, n: xs.length }) : tr("fw.nextup"))}</span><b>${esc(whenText(x.p.at).replace(/ JST$/, ""))}</b><span class="fw-nets">${x.nets.map((n) => netLogo(chOf(n), "sm")).join("")}</span></header>
-      ${fwPlayer(x.r, `aria-label="${esc(vxTitle(x.r))}"`)}
-      <a class="fw-uptitle" href="#/posting" lang="ja">${esc(vxTitle(x.r))}</a>
-      ${xs.length > 1 ? `<ol class="fw-film">${xs.map((y, k) => `<li><button type="button" data-fwnext="${k}" class="${k === i ? "on" : ""}" ${k === i ? 'aria-current="true"' : ""} title="${esc(`${whenText(y.p.at)} · ${vxTitle(y.r)}`)}" aria-label="${esc(`${whenText(y.p.at)} · ${vxTitle(y.r)}`)}"><img src="${thumb(y.r.hook, 120)}&v=${y.r.updated || 0}" alt="" loading="lazy"></button></li>`).join("")}</ol>` : ""}</section>
-    <div class="fw-tcol">${lpaStripHtml()}<div class="hm-grid">${week ? col(need) + col(nightHtml() || next) : col(need + nightHtml()) + col(next)}</div>${week}</div></div>`;
-}
-
 /* ---- The two sides, and the full screen ---- */
 const FW_DESKS = ".fw, .rv-md:not(.alone), .ex-md, .ve, .ph-wrap";
 function fwSides() {
