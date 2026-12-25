@@ -2,6 +2,24 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.57.0 (2026-12-25)
+
+The videos fill the page. Post was a list with pictures the size of stamps; it is now a wall of covers, and a page with nothing to list stands in front of your own videos.
+
+### Changed
+- **Post › List and Sent are walls of covers.** They were small cards with pictures the size of stamps. Now each video is a large cover with its hour on
+  it, the days stand between them like leaves of a calendar, and a page is as many as your window holds. Point at a cover and it plays; press a network's
+  mark to open the post there. A video that went to several networks is one cover, and Sent shows the views YouTube counted.
+- **A page with nothing to list is a stage**: one sentence in front of your own videos, and the key to start. Review, Making, Long videos, App videos and Post.
+- **Assistant and Research offer their choices as posters**, and every room has the cow's patches on its floor.
+
+### Fixed
+- **Google Maps posts go out at the hour you booked** when this computer's clock is not the listing's. Google reads the hour on this computer's clock and the
+  helper typed the listing's, so a post for 12:00 in Japan, booked from one hour behind, went out at 13:00. Posts booked before this keep the hour Google has.
+- **A Google sign-in with an empty box says so.** Google's last page has a box for each permission and signs you in with none ticked. The studio took that as
+  done, and read nothing. It now names the permission that is missing and keeps the sign-in it had.
+- The notice about an ended Google sign-in keeps the time Google first refused it. It moved on with every later try.
+
 ## 0.56.1 (2026-12-25)
 
 ### Fixed

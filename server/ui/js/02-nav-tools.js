@@ -365,7 +365,7 @@ function renderMaking() {
   if (!board.at) loadJobs();
   psSig = "";
   $("#home").innerHTML = `${head}<p class="intro">${tr("mk.intro")}</p>
-    <div id="mkQueue">${q}</div>${q ? "" : `<div class="empty mascot" id="mkNone" ${[...board.jobs.values()].some(isActive) ? "hidden" : ""}>${kenji("nap")}<b>${tr("mk.nonet")}</b><span>${tr("mk.nonehint")}</span><button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button></div>`}
+    <div id="mkQueue">${q}</div>${q ? "" : stageHtml({ say: tr("mk.nonet"), sub: tr("mk.nonehint"), id: "mkNone", cls: "half", hidden: [...board.jobs.values()].some(isActive), act: `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>` })}
     <div id="board">${boardHtml()}</div>
     ${fresh.length ? `<h3 class="sub">${ico("eye", "sm")} ${tr("mk.fresh", { n: review.length })} <a class="btn" href="#/review" data-kind="open">${tr("act.review")}</a></h3>
       <div class="rgroup mk-fresh"><div class="reels">${fresh.map(reelCard).join("")}</div></div>` : ""}`;

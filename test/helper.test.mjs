@@ -12,7 +12,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects, xCountText,
-  lineAccount, lineRadios, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, wallClock, xLabel, xPicker, xUploaded, zonedIso,
+  lineAccount, lineRadios, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, xLabel, xPicker, xUploaded, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -155,11 +155,12 @@ test("X's new picker (27 Nov 2026): the calendar's day label, the time list's la
 
 test("a time without a zone is refused, never guessed", () => {
   assert.throws(() => localParts("2026-11-13T19:00", "Asia/Tokyo"), /zone/);
-  assert.throws(() => wallClock("2026-11-13 19:00"), /zone/);
 });
 
-test("Google Maps keeps the listing's wall clock, shown as DD/MM/YYYY", () => {
-  const p = wallClock("2026-11-13T12:00+09:00");
+test("Google Maps gets the time on this computer's clock, shown as DD/MM/YYYY", () => {
+  assert.equal(gbpLabels(localParts("2026-11-13T12:00+09:00", "Asia/Singapore")).time, "11:00", "one hour behind Japan: 12:00 there is 11:00 here");
+  assert.equal(gbpLabels(localParts("2026-11-13T08:00+09:00", "Europe/London")).date, "12/11/2026", "the day before, here");
+  const p = localParts("2026-11-13T12:00+09:00", "Asia/Tokyo");
   assert.deepEqual(gbpLabels(p), { date: "13/11/2026", time: "12:00", listed: "Scheduled 13 Nov" });
   assert.equal(p.weekday, "Fri");
 });
@@ -503,13 +504,13 @@ test("Google Maps calendar (BL-196): the month it shows, and the day cell of tha
   // 29 Nov: an empty date box, the calendar on November, the booking for 4 Dec. The old code clicked 4 Nov (disabled).
   assert.deepEqual(calendarMonth("", ["M", "T", "Nov", "2026", "Clear", "Cancel", "OK", "4"], { year: 2026, month: 11 }), { mm: 11, yyyy: 2026 });
   assert.deepEqual(calendarMonth("04/12/2026", ["Nov", "2026"], { year: 2026, month: 11 }), { mm: 12, yyyy: 2026 }, "the box: DD/MM/YYYY (gbpLabels), as the 29 Nov rehearsal showed 11/12/2026");
-  assert.deepEqual(calendarMonth("", ["OK"], { year: 2027, month: 1 }), { mm: 1, yyyy: 2027 }, "nothing to read: this month where the listing is");
+  assert.deepEqual(calendarMonth("", ["OK"], { year: 2027, month: 1 }), { mm: 1, yyyy: 2027 }, "nothing to read: this month");
   assert.deepEqual(calendarMonth(undefined, ["December", "2026"], { year: 2026, month: 11 }), { mm: 12, yyyy: 2026 });
   assert.equal(gbpDayCell(4), "first");
   assert.equal(gbpDayCell(30), "last", "30 Nov shows in December's first row");
-  // 23:30 UTC on 30 Nov is already 1 Dec at the ranch.
-  assert.deepEqual(todayAt("2026-12-04T12:00+09:00", Date.parse("2026-11-30T23:30Z")), { year: 2026, month: 12 });
-  assert.deepEqual(todayAt("2026-12-04T12:00Z", Date.parse("2026-11-30T23:30Z")), { year: 2026, month: 11 });
+  // 23:30 UTC on 30 Nov is already 1 Dec in Japan.
+  assert.deepEqual(todayAt("Asia/Tokyo", Date.parse("2026-11-30T23:30Z")), { year: 2026, month: 12 });
+  assert.deepEqual(todayAt("UTC", Date.parse("2026-11-30T23:30Z")), { year: 2026, month: 11 });
 });
 
 test("a booking that hangs is stopped with a plain reason; one that finishes is untouched", async () => {

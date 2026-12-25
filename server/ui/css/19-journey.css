@@ -132,7 +132,7 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 .matrix .cell[data-ch="instagram-story"]:disabled { opacity: 1; cursor: default; }
 /* A sign beside its words, never alone above them; small headings in the page's own letters. */
 #home .empty:not(.mascot):has(> svg:first-child) { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; } #home .empty:not(.mascot) > svg:first-child { grid-row: 1; margin-top: 3px; } #home .empty:not(.mascot):has(> svg:first-child) > :not(svg:first-child) { grid-column: 2; }
-#home :is(.fm, .sn, .wf-cost, .wf-col) :is(h3, h4) { font-family: var(--ui, system-ui); letter-spacing: 0; text-transform: none; } .recent-row .okline { white-space: nowrap; }
+#home :is(.fm, .sn, .wf-cost, .wf-col) :is(h3, h4) { font-family: var(--ui, system-ui); letter-spacing: 0; text-transform: none; }
 #home :is(.fm, .sn, .hp) > .row > h2 > svg { width: 18px; height: 18px; vertical-align: -2px; }
 /* A fold always shows that it opens. */
 #home .fh-more > summary { display: flex; align-items: center; gap: 7px; } #home .fh-more > summary::before { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); transition: transform .16s ease-out; } #home .fh-more[open] > summary::before { transform: rotate(45deg); }

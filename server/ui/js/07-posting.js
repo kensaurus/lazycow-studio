@@ -190,8 +190,7 @@ function renderPosting() {
   if (!R.length && !postsLog.some((x) => x.network !== "all")) {
     // Nothing made, nothing posted: one sentence and the way forward, not an empty calendar.
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting")])}</div>
-      <div class="empty mascot">${kenji("point")}<b>${tr("pe.none")}</b><span>${tr("pe.hint")}</span>
-        <span class="row wrap"><button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>${ftShown("videos") ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("vid.see")}</a>` : ""}<a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("pe.accounts")}</a></span></div>`;
+      ${stageHtml({ say: tr("pe.none"), sub: tr("pe.hint"), act: `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>${ftShown("videos") ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("vid.see")}</a>` : ""}<a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("pe.accounts")}</a>` })}`;
     return;
   }
   if (!SEGMENTS.includes(homeFilter)) homeFilter = "all";
@@ -208,8 +207,6 @@ function renderPosting() {
     const repeats = repeatMap(upcoming);
     const days = new Map();
     for (const p of list) { const d = dayOf(p.at); if (!days.has(d)) days.set(d, []); days.get(d).push(p); }
-    const dayCard = ([d, ps]) => `<section class="pday"><h4><span>${esc(postDayLabel(d))}</span><span class="count">${ps.length}</span></h4>${ps.map((p) => postLine(p, false, repeats.get(p.id), true)).join("")}</section>`;
-    const all = [...days.entries()], near = all.slice(0, 7), later = all.slice(7);
     const nRep = list.filter((p) => repeats.has(p.id)).length;
     // One panel instead of five boxes: what to look at before these go out, then how posting runs by itself.
     const checks = [autoHtml("attention"), versionsLineHtml(), staleHtml(), levelsHtml(),
@@ -217,7 +214,7 @@ function renderPosting() {
     // What to look at is in "What needs you" under the header now; the panels it points to follow the schedule.
     filter = jnFilter(postNetBar(upcoming), vxPostBar(onNet));
     body = `${postView === "lanes" ? lanesWeekHtml() : postView === "cal" ? calHtml(list, repeats)
-      : tcListHtml(all, dayCard, near, later)}
+      : shListHtml([...days.entries()], repeats)}
       ${p30Fold(`<div class="pstatus" data-anchor="checks">${checks.join("")}${autoHtml()}</div>`, checks.length)}${healthStrip()}`;
   } else if (postTab === "reels") {
     // What goes out next is on top: reels with a post coming up, soonest first; then reels waiting for a
@@ -255,9 +252,8 @@ function renderPosting() {
       </div>${pager}`;
   } else {
     const onNet = sent.filter((p) => postNet === "all" || p.network === postNet), list = onNet.filter(vxPostKeep);
-    const pager = postPager(list.length);
     filter = jnFilter(postNetBar(sent), vxPostBar(onNet));
-    body = `${list.length ? `<div class="psent">${list.slice(postPage * POST_PAGE, postPage * POST_PAGE + POST_PAGE).map(recentLine).join("")}</div>${pager}` : `<div class="iempty"><p>${tr("posting.norecent")} ${tr("posting.norecenthint")}</p></div>`}`;
+    body = list.length ? shSentHtml(list) : stageHtml({ say: tr("posting.norecent"), sub: tr("posting.norecenthint") });
   }
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.posting")])}<span class="meta">${tr("posting.sum", { n: upcoming.length })}</span><span class="grow"></span>
@@ -287,15 +283,6 @@ const mp = (icon, text, tone = "") => `<span class="mp ${tone}">${icon ? ico(ico
 function recentPosts(limit = 10) {
   return postsLog.filter((p) => p.network !== "all" && !isHistory(p) && (postState(p.slug)[p.network]?.status === "posted"))
     .sort((a, b) => (b.at || "").localeCompare(a.at || "")).slice(0, limit);
-}
-function recentLine(p) {
-  const r = overview.reels.find((x) => x.slug === p.slug);
-  return `<div class="recent-row">
-    <span class="mthumb sm" style="background-image:url('${r?.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span>${netLogo(chOf(p.network), "sm")}${vxTag(postType(p), true)}
-    <span class="grow" style="min-width:0"><b class="clamp" lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b><span class="meta">${p.at ? esc(whenText(p.at)) : ""}${p.seen_at ? ` · <span class="okline" title="${esc(tr("pd.seen", { t: whenText(p.seen_at) }))}">${ico("check", "sm")}${esc(tr("jn_p.seen"))}</span>` : p.status === "scheduled" ? ` · ${tr("pd.unseen")}` : ""}</span></span>
-    ${p.url ? `<a class="chip ok" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ico("eye", "sm")}${tr("pd.view")} ↗</a>`
-      : `<button class="chip" data-net="${esc(p.slug)}" data-ch="${esc(p.network)}">${ico("plus", "sm")}${tr("posting.addlink")}</button>`}
-  </div>`;
 }
 
 /* ---------- Post panel: one reel × one network, opened from its square on the Posting page ----------

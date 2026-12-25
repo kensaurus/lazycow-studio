@@ -657,24 +657,13 @@ let postTab = "schedule", postNet = "all", postQ = "", postPage = 0, postFocus =
 /* Track C (24 Nov): each schedule view's address word, and back. */
 const TC_POST_VIEWS = { week: "lanes", calendar: "cal", list: "days" };
 const tcViewSlug = (v) => Object.keys(TC_POST_VIEWS).find((k) => TC_POST_VIEWS[k] === v) || "week";
-/* Post › List, three days at a time with a pager (Track C, 24 Nov: seven open days ran 3.9 screens; owner: no long
-   pages). The first page is today and the next two days; ‹ › walk on, and the count says how far the list goes. */
+/* Post › List: which page of the wall is open (shListHtml, 55-showing.js). */
 let tcListPage = 0;
-function tcListHtml(all, dayCard) {
-  if (!all.length) return `<p class="note">${tr("posting.none")}</p>`;
-  const per = 3, pages = Math.ceil(all.length / per);
-  tcListPage = Math.max(0, Math.min(tcListPage, pages - 1));
-  const shown = all.slice(tcListPage * per, tcListPage * per + per), n = shown.reduce((a, [, ps]) => a + ps.length, 0);
-  const day = (d) => postDayLabel(d).replace(/^.* · /, "");
-  const pager = pages < 2 ? "" : `<div class="pager tc-lpager"><button data-tclist="${tcListPage - 1}" ${tcListPage ? "" : "disabled"} aria-label="${esc(tr("tc.list.prev"))}" title="${esc(tr("tc.list.prev"))}">${ico("chev-l", "sm")}</button>
-    <span class="meta">${esc(tr("tc.list.page", { a: day(shown[0][0]), b: day(shown[shown.length - 1][0]), n, i: tcListPage + 1, m: pages }))}</span>
-    <button data-tclist="${tcListPage + 1}" ${tcListPage < pages - 1 ? "" : "disabled"} aria-label="${esc(tr("tc.list.next"))}" title="${esc(tr("tc.list.next"))}">${ico("chev-r", "sm")}</button>
-    ${tcListPage ? `<button data-tclist="0">${esc(tr("cal.today"))}</button>` : ""}</div>`;
-  return `${pager}<div class="pdays">${shown.map(dayCard).join("")}</div>`;
-}
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-tclist]"); if (!b || b.disabled) return;
+  const at = b.matches(".sh-turn") ? [...document.querySelectorAll(".sh-turn")].indexOf(b) : 1;
   tcListPage = Math.max(0, +b.dataset.tclist || 0); renderHome(true);
+  const keys = document.querySelectorAll(".sh-turn"); (keys[at]?.disabled ? keys[1 - at] : keys[at])?.focus({ preventScroll: true });  // the key pressed keeps the keyboard
 });
 /** A booking at one of its network's other listed hours (amcHours): the hour test that Learn › Best time compares
     (BL-102, BL-109). Returns the usual hour, or "" when it is not a test. */
@@ -787,7 +776,7 @@ function autoHtml(part = "") {
     : `<p class="meta">${tr("ab.prevnone")}</p>`}${paused ? `<p class="meta tc-paused">${ico("alert", "sm")} ${esc(tr("tc.prev.paused", { list: paused }))}</p>` : ""}${earn ? `<p class="meta tc-paused">${ico("alert", "sm")} ${esc(tr("jn_post.prevearn", { list: earn }))}</p>` : ""}` : "";
   const needs = look.length || bad.length || (planRefused().length) > 0;
   const open = autoOpen ?? false;
-  if (part === "attention") return `${bad.length ? `<ul class="ab-health">${bad.map((x) => `<li class="h-${esc(x.level)}">${netLogo(chOf(x.network), "sm")}<b>${netName(x.network)}</b><span>${esc(x.found)}</span>${x.fix ? `<button data-goto="accounts" data-kind="open">${esc(x.fix)}</button>` : ""}</li>`).join("")}</ul>` : ""}${look.length ? `<div class="ab-look"><b>${ico("alert", "sm")} ${tr("ab.look", { n: look.length })}</b><ul>${look.map((p) => `<li>${netLogo(chOf(p.network), "sm")}<span class="grow"><b lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b> <span class="meta">${netName(p.network)} · ${short(p.at)} · ${tr(p.status === "missing" ? "st.missing" : "log.failed")}: ${esc(String(p.note || "").split(" · ").pop().replace(/^not found\s*/i, "").slice(0, 160))}</span></span>
+  if (part === "attention") return `${bad.length ? `<ul class="ab-health">${bad.map((x) => `<li class="h-${esc(x.level)}">${netLogo(chOf(x.network), "sm")}<b>${netName(x.network)}</b><span>${esc(x.found)}</span>${x.fix ? `<button data-goto="accounts" data-kind="open">${esc(x.fix)}</button>` : ""}</li>`).join("")}</ul>` : ""}${look.length ? `<div class="ab-look"><b>${ico("alert", "sm")} ${tr("ab.look", { n: look.length })}</b><ul>${look.map((p) => `<li>${shCover(p.slug) ? `<img class="sh-mini" src="${shCover(p.slug, 120)}" alt="" loading="lazy">` : ""}${netLogo(chOf(p.network), "sm")}<span class="grow"><b lang="ja" title="${esc(p.slug)}">${esc(reelName(p.slug))}</b> <span class="meta">${netName(p.network)} · ${short(p.at)} · ${tr(p.status === "missing" ? "st.missing" : "log.failed")}: ${esc(String(p.note || "").split(" · ").pop().replace(/^not found\s*/i, "").slice(0, 160))}</span></span>
       <button data-net="${esc(p.slug)}" data-ch="${esc(chOf(p.network))}" data-kind="send">${ico("send", "sm")}${tr("ab.again")}</button>${p.status === "missing" ? `<button data-auto-out="${p.id}" data-kind="do">${ico("check", "sm")}${tr("ab.isout")}</button>` : ""}<button data-auto-aside="${p.id}" data-kind="quiet">${tr("ab.aside")}</button></li>`).join("")}</ul></div>` : ""}`;
   const sum = [s.plan.on ? tr("ab.sumplan", { t: plan?.when ? when(plan) : tr("ab.never") }) : tr("ab.sumoff"),
     check?.when ? tr("ab.sumcheck", { t: when(check), n: check.seen || 0 }) : "", look.length ? tr("ab.look", { n: look.length }) : ""].filter(Boolean).join(" · ");

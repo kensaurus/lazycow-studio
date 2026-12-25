@@ -200,32 +200,17 @@
   .tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; color: var(--mute); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
   .tabs a:hover { color: var(--text); } .tabs a.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
   .pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 0; }
-  .pdays { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; align-items: start; }
-  .pday { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 10px 12px; }
-  .pday h4 { margin: 0 0 6px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; }
-  .pday .plan-row { padding: 6px 0; border-top: 1px solid var(--line); }
   /* Posting's checks in one ruled panel: every box inside drops its own frame and colour (they came from five places). */
   .pstatus { border: 1px solid var(--ink); background: var(--panel); margin: 12px 0 16px; }
   .pstatus:empty { display: none; }
   .pstatus > * { margin: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important; padding: 10px 14px !important; }
   .pstatus > :first-child { border-top: 0 !important; }
-  /* A booking in a day card: first frame, network and time, the reel's words; the file name small underneath. */
-  .pday .pcard { display: flex; flex-wrap: nowrap; gap: 10px; align-items: flex-start; padding: 8px 0; }
-  .pcard .pthumb { flex: 0 0 auto; width: 40px; height: 71px; border-radius: 4px; background: var(--line) center / cover no-repeat; }
-  .pcard .pbody { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .pcard .ptop { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mute); }
-  .pcard .ptime { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
-  .pcard .pdue { color: var(--warn); font-size: 12px; }
-  .pcard .ptitle { font-weight: 700; color: var(--ink); text-decoration: none; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .pcard .ptitle:hover { text-decoration: underline; }
-  .pcard > .chip, .pcard > button { flex: 0 0 auto; align-self: center; }
   .pnets { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
   .pnets a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--mute); text-decoration: none; font-size: 13px; background: var(--panel); }
   .pnets a:hover { color: var(--text); border-color: var(--accent); } .pnets a.on { color: var(--text); border-color: var(--accent); font-weight: 600; }
   .pnets a span { font-variant-numeric: tabular-nums; }
   .pfold { margin: 0 0 12px; } .pfold > summary { cursor: pointer; font-size: 13px; color: var(--mute); padding: 4px 0; } .pfold[open] > summary { margin-bottom: 8px; }
   .ptools { justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-  .psent { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 4px 18px; }
   }
   .tile-stat.tlink { display: block; position: relative; color: inherit; text-decoration: none; }
   @layer legacy {
@@ -252,8 +237,6 @@
   .dlive-link:hover { background: var(--panel3); } .dlive-link img { width: 72px; height: 40px; object-fit: cover; border-radius: 6px; flex: none; }
   .dlive-link > span { display: flex; flex-direction: column; min-width: 0; } .dlive input[type=url] { flex: 1; min-width: 0; }
   .dmore > summary { cursor: pointer; margin: 4px 0 8px; }
-  .recent-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); } .recent-row:first-of-type { border-top: 0; }
-  .recent-row .grow { display: flex; flex-direction: column; }
   /* Lazycow identity: the version chip by the logo, the footer credit, the About window. */
   .ver { font-size: 11px; padding: 1px 7px; border-radius: 999px; color: var(--mute); background: transparent; border: 1px solid var(--line); margin-left: -4px; }
   .ver:hover { color: var(--text); border-color: var(--mute); }
@@ -284,9 +267,9 @@
     #home label.chk, #home .switch { display: flex; align-items: center; gap: 8px; min-height: 32px; }
     #home button.grip, #home button.foldbtn { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 32px !important; min-height: 32px !important; }
     #home a.meta, #home .meta a, #home p a, #home .capacts a, #home .linkbtn, #home summary.meta { display: inline-block; min-height: 28px; line-height: 28px; }
-    /* the last small ones the phone sweep found: "N to check", the recent-row chips, table links, the number boxes and
+    /* the last small ones the phone sweep found: "N to check", table links, the number boxes and
        folds of Runs by itself, the review lead link */
-    #home .recent-row .chip, #home .leadh a { display: inline-flex; align-items: center; min-height: 28px; }
+    #home .leadh a { display: inline-flex; align-items: center; min-height: 28px; }
     #home button.checkbtn { display: inline-flex !important; align-items: center !important; min-height: 28px !important; }
     #home td a { display: inline-block; min-height: 28px; line-height: 28px; }
     #home .ab-num input { min-height: 32px; }

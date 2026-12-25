@@ -354,7 +354,7 @@ function renderReview() {
     if (fj) { $("#home").innerHTML = head + fjHtml(fj); return; }
     const making = overview.reels.find((r) => !r.house && busyJob(r));
     if (making) { $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${esc(tr("fj_c.rv.making"))}</b><span>${esc(tr("fj_c.rv.makingsub"))}</span>${psStrip(making)}</div>`; return; }
-    $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${tr("rv.none")}</b><span>${tr("rv.nonehint")}</span>${any ? `<a class="btn" href="#/posting" data-kind="open">${tr("rv.toposting")}</a>` : `<button class="primary" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>`}</div>`;
+    $("#home").innerHTML = head + stageHtml({ say: tr("rv.none"), sub: tr("rv.nonehint"), soon: true, act: any ? `<a class="btn rp-key" href="#/posting" data-kind="open">${ico("play")}${tr("rv.toposting").replace(/[.。]?\s*›$/, "")}</a>` : `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>` });
     return;
   }
   // Master-detail (layout pass, 18 Nov): the queue on the left, one reel in focus on the right. A reel that left the

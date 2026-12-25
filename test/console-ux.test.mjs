@@ -90,7 +90,7 @@ test("Posting's week and list say each post's type", () => {
   assert.match(body("renderPosting"), /vxPostBar\(onNet\)/);
   assert.match(body("renderPosting"), /list = onNet\.filter\(vxPostKeep\)/);
   assert.match(body("lanesWeekHtml"), /kind: vxPostSel/);
-  assert.match(body("postLine"), /vxTag\(postType\(p\)\)/);
+  assert.match(body("shTile"), /vxTag\(postType\(g\.posts\[0\]\), true\)/);
 });
 
 test("Results by type: each row from the server, honest when a type has nothing, the best kept named only with ten Shorts each in two", () => {

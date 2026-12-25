@@ -551,13 +551,6 @@ export function localParts(at, timeZone) {
   return parts(+p.year, +p.month, +p.day, +p.hour % 24, +p.minute, timeZone);
 }
 
-/** The wall clock the time was written in (its own offset): a Google listing schedules in the listing's zone. */
-export function wallClock(at) {
-  const m = AT_RX.exec(String(at));
-  if (!m) throw new Error(`The time needs a zone, e.g. 2026-11-13T19:00+09:00 (got ${at}).`);
-  return parts(+m[1], +m[2], +m[3], +m[4], +m[5], m[6] === "Z" ? "+00:00" : m[6]);
-}
-
 /** "+09:00" for Asia/Tokyo at that instant. */
 export function zoneOffset(date, timeZone) {
   const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(date).find((p) => p.type === "timeZoneName")?.value || "GMT";
@@ -1337,15 +1330,15 @@ export function calendarMonth(boxDate, headerTexts, today) {
 }
 /** Which grid cell with this day number is the shown month's own: "first" below the 15th, "last" from it. */
 export const gbpDayCell = (day) => (Number(day) >= 15 ? "last" : "first");
-/** {year, month} now in the zone of `at` (its +09:00 offset). */
-export function todayAt(at, now = Date.now()) {
-  const o = /([+-])(\d{2}):(\d{2})$/.exec(String(at || ""));
-  const mins = o ? (o[1] === "-" ? -1 : 1) * (Number(o[2]) * 60 + Number(o[3])) : 0;
-  const d = new Date(now + mins * 60e3);
-  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };
+/** {year, month} now in a zone. */
+export function todayAt(timeZone, now = Date.now()) {
+  const { year, month } = localParts(new Date(now), timeZone);
+  return { year, month };
 }
-async function scheduleGbp(page, { home, file, text, at, extra, rehearse, step }) {
-  const p = wallClock(at);  // the listing's own zone: 12:00 means 12:00 at the ranch
+async function scheduleGbp(page, { home, file, text, at, extra, timeZone, rehearse, step }) {
+  // Google reads the box on this computer's clock, not in the listing's zone. Until 25 Dec 2026 the listing's time was typed,
+  // and every post booked for 12:00 in Japan from a computer one hour behind stood in Google's own list for 13:00.
+  const p = localParts(at, timeZone);
   const want = gbpLabels(p);
   const id = await gbpLocation(page, home, extra);
   if (id === "signin") return { state: "signin" };
@@ -1399,7 +1392,7 @@ async function scheduleGbp(page, { home, file, text, at, extra, rehearse, step }
   // in the grid (4 Nov, past and disabled) was clicked until the 30 s timeout.
   const header = before ? [] : await f.evaluate(() => [...document.querySelectorAll("*")].filter((e) => !e.childElementCount)
     .map((e) => (e.textContent || "").trim()).filter((t) => t && t.length <= 9)).catch(() => []);
-  const shown = calendarMonth(before, header, todayAt(at));
+  const shown = calendarMonth(before, header, todayAt(timeZone));
   for (let k = 0; k < (p.year * 12 + p.month) - (shown.yyyy * 12 + shown.mm); k++) {
     await f.getByRole("button", { name: /Next month/i }).first().click().catch(() => {});
     await sleep(300);
@@ -1426,7 +1419,7 @@ async function scheduleGbp(page, { home, file, text, at, extra, rehearse, step }
   if (!shownDates.includes(want.date) || !timeOk || !bodyOk || !urlOk || !switchOk) {
     return fail(`Google Maps shows ${shownDates[0] || "no date"} ${shownTime || ""}${bodyOk ? "" : ", a different text"}${urlOk ? "" : ", a different button link"}, not ${want.date} ${want.time}, so nothing was posted. The window stays open.`);
   }
-  if (rehearse) return { state: "rehearsed", message: `Google Maps: ready to schedule for ${want.date} ${want.time} (the listing's time). Rehearsal: Post was not pressed.`, proof: { shown: `${want.date} ${want.time}` } };
+  if (rehearse) return { state: "rehearsed", message: `Google Maps: ready to schedule for ${onSite(at, `${want.date} ${want.time}`)}. Rehearsal: Post was not pressed.`, proof: { shown: `${want.date} ${want.time}` } };
   step("pressing Post", 6);
   await f.getByRole("button", { name: /^Post$/ }).last().click();
   const closed = await until(async () => f.isDetached() || !(await f.getByText("Schedule this post").count().catch(() => 0)), 90000, 1500);
@@ -1436,7 +1429,7 @@ async function scheduleGbp(page, { home, file, text, at, extra, rehearse, step }
     for (const fr of page.frames()) if ((await pageText(fr)).includes(want.listed)) return true;
     return false;
   }, 20000, 2000);
-  return { state: "scheduled", message: `Google Maps: scheduled for ${want.date} ${want.time} (the listing's time)${seen ? `; the list shows "${want.listed}"` : ""}.`, proof: { url: `https://business.google.com/posts/l/${id}`, shown: `${want.date} ${want.time}`, seen } };
+  return { state: "scheduled", message: `Google Maps: scheduled for ${onSite(at, `${want.date} ${want.time}`)}${seen ? `; the list shows "${want.listed}"` : ""}.`, proof: { url: `https://business.google.com/posts/l/${id}`, shown: `${want.date} ${want.time}`, seen } };
 }
 
 

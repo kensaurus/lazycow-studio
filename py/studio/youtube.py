@@ -290,10 +290,19 @@ def channel_accounts() -> list[dict]:
     return [a for a in accounts() if "tools" not in a]
 
 
+def _signin_ended() -> bool:
+    """Whether Google refused the sign-in that is saved now (_note_ended). A newer token file makes the note void."""
+    try:
+        at = (json.loads((DATA / "perf" / "google-signin.json").read_text(encoding="utf-8")).get(ACCOUNT) or {}).get("at")
+        return bool(at) and datetime.fromisoformat(at).timestamp() >= int(_token_path().stat().st_mtime)
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def _note_ended(tok: dict, error: str) -> None:
     """Keep that Google ended this account's sign-in, for the Problems list (server/problems.mjs readErrors): the sign-in
     kept for Google tools reads only the Maps listing and Search Console, so no other check would ever say it is gone.
-    25 Dec 2026: it was, for days, and nothing said so. A newer token file makes the note void, so nothing clears it."""
+    25 Dec 2026: it was, for days, and nothing said so. Nothing clears the note: _signin_ended compares it."""
     try:
         f = DATA / "perf" / "google-signin.json"
         try:
@@ -301,11 +310,13 @@ def _note_ended(tok: dict, error: str) -> None:
         except (OSError, ValueError):
             had = {}
         had = had if isinstance(had, dict) else {}
+        if _signin_ended():
+            return  # the same sign-in, said before: "at" stays the first time it was refused, not the last try
         had[ACCOUNT] = {"error": error[:200], "code": "auth", "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                         "account": ACCOUNT, "tools": [e for e, s in EXTRA_SCOPES.items() if s in (tok.get("scopes") or [])] if tok.get("tools") else []}
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(had, ensure_ascii=False), encoding="utf-8")
-    except OSError:
+    except (OSError, ValueError):
         pass  # a note that cannot be kept must not hide the error itself
 
 
@@ -516,7 +527,7 @@ def auth_url(port: int | str | None = None, hint: str | None = None, account: st
     redirect = redirect_uri(port)
     SECRETS.mkdir(parents=True, exist_ok=True)
     (SECRETS / "youtube_pending.json").write_text(json.dumps({"state": state, "verifier": verifier, "at": time.time(), "redirect": redirect,
-                                                            "account": acct, "tools": bool(tools)}), encoding="utf-8")
+                                                            "account": acct, "tools": bool(tools), "extra": [e for e in extra if e in EXTRA_SCOPES]}), encoding="utf-8")
     q = {
         "client_id": c[0], "redirect_uri": redirect, "response_type": "code",
         "scope": " ".join([TOOL_SCOPES if tools else SCOPES, *(EXTRA_SCOPES[e] for e in extra if e in EXTRA_SCOPES)]),
@@ -526,6 +537,28 @@ def auth_url(port: int | str | None = None, hint: str | None = None, account: st
     if hint and "@" in hint:
         q["login_hint"] = hint.strip()
     return AUTH + "?" + urllib.parse.urlencode(q)
+
+
+_BOX = {"youtube": "YouTube", "search": "Search Console", "gbp": "Google Business Profile"}
+
+
+def _granted(scopes: list[str]) -> set[str]:
+    yt = "https://www.googleapis.com/auth/youtube"
+    return {e for e, s in EXTRA_SCOPES.items() if s in scopes} | ({"youtube"} if {yt + ".upload", yt + ".readonly"} <= set(scopes) else set())
+
+
+def _unticked(asked: set[str], tok: dict) -> tuple[set[str], bool]:
+    """(what this sign-in has no permission for, may it replace the one that is there). Google's last page has a box for each
+    permission, all empty at first, and signs the person in with none ticked (25 Dec 2026: "signed in", and nothing could be
+    read). A sign-in that still works is never replaced by one that can do less for the same account."""
+    try:
+        old = _load_token() or {}
+    except (OSError, ValueError, RuntimeError):
+        old = {}  # one that cannot be read (damaged, or another Windows user's) is what connecting again repairs
+    has = _granted(tok["scopes"])
+    kept = _granted(old.get("scopes") or []) if old.get("account") == tok["account"] and not _signin_ended() else set()
+    missing = (asked | kept) - has
+    return missing, not kept - has and "youtube" not in missing and bool(has or not asked)
 
 
 def exchange(code: str, state: str) -> dict:
@@ -560,7 +593,15 @@ def exchange(code: str, state: str) -> dict:
             raise RuntimeError("Pick your own Google account, not the channel's Brand Account: Google allows Search Console"
                                " and the Business Profile only on a person's account.")
         tok["tools"] = True
+    missing, better = _unticked(set(pend.get("extra") or []) | (set() if pend.get("tools") else {"youtube"}), tok)
+    unticked = RuntimeError(f"Google gave no permission for {' or '.join(n for e, n in _BOX.items() if e in missing)}."
+                            " Sign in again and tick every box on Google's last page.")
+    if not better:
+        raise unticked
+    if pend.get("tools"):
         _save_token(tok)
+        if missing:
+            raise unticked
         return {"connected": True, "channel": None, "account": ACCOUNT, "tools": True}
     _save_token(tok)
     ch = channel()
@@ -570,6 +611,8 @@ def exchange(code: str, state: str) -> dict:
         raise RuntimeError(wrong)
     tok["channel"] = ch
     _save_token(tok)
+    if missing:  # the channel is connected; what was asked for on top is not
+        raise unticked
     return {"connected": True, "channel": ch, "account": ACCOUNT}
 
 
