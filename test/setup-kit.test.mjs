@@ -80,7 +80,7 @@ test("the server started from a shortcut finds npx: launch puts its own Node fir
 
 test("the 90s pop-up tour is opt-in, capped, and closes with Esc", () => {
   const html = read("server/editor.html");
-  assert.match(html, /data-pop="1"/, "the DO NOT CLICK button");
+  assert.match(html, /add\("help", "a:pop"[^\n]*POP\.ask\(\)/, "asked for from the search, never by itself");
   assert.match(html, /MAX_OPEN: (\d+), MAX_ALL: (\d+)/);
   const [, open, all] = /MAX_OPEN: (\d+), MAX_ALL: (\d+)/.exec(html).map(Number);
   assert.ok(open <= 12 && all <= 50, "capped, so it stays fun");

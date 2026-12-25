@@ -356,7 +356,8 @@ foot.openG = new Set(); foot.closedG = new Set();
    (#/footage/library) and Sources (#/footage/sources). foot.drawer holds the open one: "health", "lib" or "add";
    "auto" (a fresh visit to #/footage) opens Health when footage is running low, else Library. */
 foot.drawer = "auto";
-const FOOT_TABS = { health: "health", library: "lib", map: "map", seen: "seen", days: "days", sources: "add" };
+/* In the order they are used: what to film, bring it in, find it, see it another way. */
+const FOOT_TABS = { health: "health", sources: "add", library: "lib", days: "days", map: "map", seen: "seen" };
 const footAttention = () => { const h = foot.h; return !!h && !h.loading && !h.error && (h.reelsLeft < 4 || (runwayOf(h)?.days ?? Infinity) < 30); };
 const footNone = () => overviewLoaded && !(overview.library?.ranch || overview.library?.total);  // no footage yet: the box to add some, not a health check of nothing
 const footTabNow = () => (foot.drawer === "auto" ? (footNone() ? "add" : footAttention() ? "health" : "lib") : foot.drawer || "lib");
@@ -394,11 +395,11 @@ function footStrip() {
       <b>${ico(icon, "sm")} ${label}</b><span>${info}</span></a>`;
   return `<nav class="footstrip" role="tablist" aria-label="${esc(tr("fs.label"))}">
     ${tab("health", "camera", tr("fs.health"), footNone() ? esc(tr("fj_c.nofoot")) : h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moretab", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() && !footNone() ? "warn" : "")}
-    ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? (footHard() ? esc(tr("load.short")) : "…") : footCount() + tdLibNew())}
-    ${tab("map", "grid", tr("fm_m.tab"), esc(tr("fm_m.tabinfo")))}
-    ${tab("days", "cal", tr("hp_v.tab"), esc(hapTab()))}
-    ${tab("seen", "eye", tr("sn_v.tab"), esc(seenTab()))}
     ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? `<span title="${esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) }))}">${esc(tr("fs.places", { n: s.sources.length }))}</span>` + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "") : srcHard() ? esc(tr("load.short")) : "…" + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "")), "addtab " + (d?.open ? "live" : ""))}
+    ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? (footHard() ? esc(tr("load.short")) : "…") : footCount() + tdLibNew())}
+    ${tab("days", "cal", tr("hp_v.tab"), esc(hapTab()))}
+    ${tab("map", "grid", tr("fm_m.tab"), esc(tr("fm_m.tabinfo")))}
+    ${tab("seen", "eye", tr("sn_v.tab"), esc(seenTab()))}
     <span class="grow"></span>
     <button id="srcWatch" title="${esc(tr("src.checknowtip"))}" ${foot.job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr("src.checknow")}</button>
   </nav>`;

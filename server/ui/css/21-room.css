@@ -1,7 +1,7 @@
 /* ---------- The room (docs/room.md, 53-room.js) ----------
    The last word on how the studio looks (owner, 25 Dec 2026). Each step is a room in one full colour. The type is the landing
    page's: Dela Gothic One for what is said, DM Sans for what is read. Ink is the only line colour. A video is always the
-   brightest thing in the room. The setup wizard and About keep their 1997 windows. */
+   brightest thing in the room. About keeps its 1997 window. */
 @font-face { font-family: "Dela Gothic One"; src: url(/fonts/DelaGothicOne-Regular.ttf); font-display: swap; }
 @font-face { font-family: "DM Sans"; src: url(/fonts/DMSans.ttf); font-weight: 100 1000; font-display: swap; }
 :root {
@@ -37,7 +37,7 @@ header [data-sec="footage"] { --dot: var(--grass); } header [data-sec="make"] { 
 header .topnav button.on > .jn { background: #111 !important; color: var(--dot) !important; } :root[data-sec="review"] header .topnav button.on > .jn { background: var(--sun) !important; color: #111 !important; }
 header .chip, header .topnav #homeCount { border-radius: 99px !important; font: 800 11.5px/1 var(--ui) !important; padding: 4px 7px !important; border: 0 !important; }
 header .topnav button:not(.on) #homeCount { background: var(--sun); color: #111; } header .topnav button.on #homeCount { background: var(--sun); color: #111; }
-header :is(.wschip, .palbtn, .langbtn, .helpbtn, .startbtn, .icon) { border-radius: 99px !important; font-family: var(--ui) !important; }
+header :is(.wschip, .palbtn, .langbtn, .helpbtn, .icon) { border-radius: 99px !important; font-family: var(--ui) !important; }
 /* The keys at the end of the bar (language, the ⋯ menu) never leave the window: the search box gives way first, then the project's name. */
 @media (min-width: 761px) { .app.at-home header > :not(.grow) { flex-shrink: 0; } .app.at-home header .palbtn { flex: 0 20 auto; min-width: 38px; overflow: hidden; } .app.at-home header .wschip { flex: 0 1 auto; min-width: 52px; overflow: hidden; } .app.at-home header .wsname { min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 @media (min-width: 761px) and (max-width: 1240px) { header .topnav button { font-size: 14px !important; padding-inline: 7px; } .app.at-home header { gap: 6px; } }
@@ -78,7 +78,7 @@ header .palbtn, header .wschip { background: #232320 !important; border-color: t
 #home .seg > :is(button, a), .fw-kinds button { border-radius: 99px !important; font-weight: 700; } #home .seg > :is(button, a):not(.on) { background: var(--panel); border-color: transparent; color: var(--ink); } #home .seg > :is(button, a).on { background: var(--night); border-color: var(--night); color: #fff; }
 
 /* A sheet: white, no line round it. The colour behind it is the frame. */
-#home :is(.panel, .sheet, .rtool, .hm-box, .boardsheet, .cmcard, .jp, .hero) { border: 0; border-radius: 18px !important; background: var(--panel); box-shadow: none; }
+#home :is(.panel, .sheet, .rtool, .hm-box, .boardsheet, .jp, .hero) { border: 0; border-radius: 18px !important; background: var(--panel); box-shadow: none; }
 #home :is(.panel, .sheet, .rtool) > :is(h2, h3):first-child, #home .hm-box > h3, #home .panel > .fh-head:first-child, #home #board .boardsheet.w9task > h2 { font: 400 17px/1.35 var(--head) !important; border-bottom: 0; padding-block: 14px 6px; }
 #home :is(h2, h3) { font-family: var(--head); font-weight: 400; } #home :is(.panel, .sheet) h3 { font-family: var(--head); }
 
@@ -107,6 +107,7 @@ header .palbtn, header .wschip { background: #232320 !important; border-color: t
 .rp-act { margin: 22px 0 0; } #home .rp-key { display: inline-flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 30px 7px !important; border-radius: 20px !important; font: 400 21px/1 var(--head) !important; background: #111 !important; color: #fff !important; box-shadow: inset 0 -8px 0 #45443c !important; text-decoration: none; } #home .rp-key > svg.i { width: 24px !important; height: 24px !important; color: var(--sun) !important; padding: 0 !important; position: static !important; }
 #home .rp-key:hover { filter: brightness(1.25); }
 .rp-next { margin-top: auto; padding: 18px 0 20px; display: grid; gap: 10px; max-width: 100%; } .rp-next > a { display: flex; align-items: center; gap: 9px; color: #111; text-decoration: none; font-size: 15px; min-width: 0; } .rp-next > a > b { font-weight: 800; white-space: nowrap; } .rp-next > a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .rp-next > a:hover > span:last-child { text-decoration: underline; } .rp-next .fw-nets { margin: 0; }
+@media (min-width: 1200px) { .rp-next > a { max-width: 32vw; } }  /* the line stops before the cow's nose */
 .rp-next .fw-nets { display: flex; gap: 4px; } .rp-next .fw-film { display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; } .rp-next .fw-film img { display: block; width: 100%; height: 100%; object-fit: cover; } .rp-next .fw-film button { overflow: hidden; width: 42px; height: 66px; border-radius: 9px !important; opacity: 1; border: 0; min-height: 0; padding: 0; } .rp-next .fw-film .on { outline: 3px solid #111; outline-offset: 2px; }
 .rp-cow { position: absolute; z-index: 0; bottom: -12px; right: max(9vw, 120px); width: min(56vw, 108dvh, 1150px); overflow: visible; }
 /* Breathing: for the first half minute, and while somebody points at the poster (cow-rest, 53-room.js). */
@@ -119,6 +120,7 @@ header .palbtn, header .wschip { background: #232320 !important; border-color: t
 
 /* The five steps, each in its own colour. */
 #home .jp { background: none; border-radius: 0 !important; } .jp-head { display: none; }
+@media (min-width: 701px) and (max-width: 900px) { #home .jp-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; } #home .jp-st { padding: 14px 12px; } #home .jp-st .jp-big b { font-size: 23px; } }  /* all five in the window */
 .jp-row { gap: 12px; } .jp-st { border: 0 !important; border-radius: 22px; padding: 16px 18px 18px; background: var(--c) !important; color: #111; grid-template-rows: auto auto 1fr auto; gap: 10px; transition: transform .16s cubic-bezier(.2, 1.5, .4, 1); } .jp-st:hover { transform: translateY(-4px); }
 .jp-st + .jp-st::before { content: none; }
 .jp-st.s-footage { --c: var(--grass); } .jp-st.s-make { --c: var(--nose); } .jp-st.s-review { --c: #111; color: #fff; } .jp-st.s-post { --c: var(--sky2); } .jp-st.s-learn { --c: var(--iris); }
@@ -144,9 +146,9 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 #home .rvq { border: 0 !important; border-radius: 12px; margin: 0 6px; width: calc(100% - 12px); } #home .rvq.sel { background: var(--sun) !important; color: #111; box-shadow: none !important; } #home .rvq.sel .meta { color: #38372f; } :root[data-theme="dark"] .rvq.sel :is(b, .meta) { color: #111; }
 /* What stood bare on the colour gets a sheet; words that stay on the colour are dark enough for it. */
 #home :is(table, .rntable) { background: var(--panel); border-radius: 18px; }
-#home :is(.cxnav, .vlsum, .p30-fold, .pfold, .ins, .bytype, .notice, .empty, .cmlist, .cmlately, .ver-tiles, .accsec, .ytc, .wtile, .stats > .tile-stat, .calgrid) { background: var(--panel); color: var(--ink); border: 0; border-radius: 18px; }
-#home :is(.cxnav, .vlsum, .ins, .bytype, .notice, .empty, .cmlist, .cmlately, .accsec) { padding: 14px 18px; } #home :is(.p30-fold, .pfold) { padding: 4px 18px; margin-top: 12px; } #home .stats > .tile-stat { padding: 16px 18px; } #home .stats { gap: 12px; }
-#home > :is(.note, .meta, .sub, .row, .pager, .calnav, .jn-say, .cm-desk), #home > div > :is(.pager, .calnav, .note) { --mute: var(--on2); --muted: var(--on2); color: var(--on); } #home > :is(.note, .sub) { color: var(--on2); font-weight: 600; }
+#home :is(.cxnav, .vlsum, .p30-fold, .pfold, .ins, .bytype, .notice, .empty, .ver-tiles, .accsec, .ytc, .wtile, .stats > .tile-stat, .calgrid) { background: var(--panel); color: var(--ink); border: 0; border-radius: 18px; }
+#home :is(.cxnav, .vlsum, .ins, .bytype, .notice, .empty, .accsec) { padding: 14px 18px; } #home :is(.p30-fold, .pfold) { padding: 4px 18px; margin-top: 12px; } #home .stats > .tile-stat { padding: 16px 18px; } #home .stats { gap: 12px; }
+#home > :is(.note, .meta, .sub, .row, .pager, .calnav, .jn-say), #home > div > :is(.pager, .calnav, .note) { --mute: var(--on2); --muted: var(--on2); color: var(--on); } #home > :is(.note, .sub) { color: var(--on2); font-weight: 600; }
 #home > * + :is(.panel, .sheet, .rtool, .hm-box, .cxnav, .ins, .bytype, .stats) { margin-top: 12px; }
 #home .calgrid { overflow: hidden; padding: 8px; } #home .calgrid .cday { background: var(--soft); border: 0; border-radius: 12px; } #home .calgrid .cday.today { background: var(--sun); color: #111; }
 /* Review is a dark room: the stage and its words. */
@@ -156,7 +158,7 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 /* The typewriter is gone from everything that is not code. */
 #home :is(td, th, time, .chip, .count, .meta, .tag, .pill, label, dt, dd, legend, summary), #home :is(td, th) :is(b, span) { font-family: var(--ui); } #home :is(code, pre, kbd, .mono) { font-family: var(--mono); }
 #home :is(.fk, .fu, .cnt, .wtag, .fb-chip, .spill, .cmkind, .cmtopic, .scorebadge, .c-land, .lg) { border-radius: 99px; font-family: var(--ui); } #home :is(.scorebadge.hi, .spill.s-posted) { background: var(--grass); color: #111; } #home .scorebadge.mid { background: var(--sun); color: #111; } #home .spill:is(.s-scheduled, .s-topost) { background: var(--sky2); color: #111; }
-#home :is(.ah-drop, .ah-card, .ah-dmbox, .jl-card, .kstat, .rtiles, .rb-next, .rb-exp, .cn-box, .exviews, pre, .c-swim, .cm-side, .wf-stats, .wf-cost, .wf-canvas, .wf-tpl, .wf-rejected, .uix-switch, .mt-card, .netcheck, .sm-hub, .ph-tabs, .extabs, .cmans, .rvshot, .ver-pic, .thumb, .rvbody, .pfilters > *) { border-radius: 16px; } #home :is(.rtiles, .c-swim, .netcheck, .rvshot, .ver-pic, .thumb, .exviews, .rb-next, .card-acts) { overflow: hidden; } #home :is(.sn-ico, .ah-ico, .ah-dropico, .ah-dmico, .ab-ico, .wft-ico, .rvq-th, .logo-ch, .yt-thumb) { border-radius: 10px; } #home :is(summary, .pstatus summary) { border-radius: 12px; }
+#home :is(.ah-drop, .ah-card, .ah-dmbox, .jl-card, .kstat, .rtiles, .rb-next, .rb-exp, .cn-box, .exviews, pre, .c-swim, .wf-stats, .wf-cost, .wf-canvas, .wf-tpl, .wf-rejected, .uix-switch, .mt-card, .netcheck, .sm-hub, .ph-tabs, .extabs, .cmans, .rvshot, .ver-pic, .thumb, .rvbody, .pfilters > *) { border-radius: 16px; } #home :is(.rtiles, .c-swim, .netcheck, .rvshot, .ver-pic, .thumb, .exviews, .rb-next, .card-acts) { overflow: hidden; } #home :is(.sn-ico, .ah-ico, .ah-dropico, .ah-dmico, .ab-ico, .wft-ico, .rvq-th, .logo-ch, .yt-thumb) { border-radius: 10px; } #home :is(summary, .pstatus summary) { border-radius: 12px; }
 #home .calgrid .chead { background: none; color: var(--ink); font: 800 13px/1.3 var(--ui); text-transform: none; letter-spacing: 0; } #home .calgrid .chead.sat { color: #0b5cad; } #home .calgrid .chead.sun { color: #b3261e; }
 #home .chip { border-radius: 99px; } #home :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], .linkbtn) { border-radius: 12px; font-family: var(--ui); } #home :is(.card, .acc, .rcard) { border-radius: 16px; }
 #home .jp-st :is(h3, h3 a, h3 a span) { color: inherit !important; opacity: 1; } .jp-pics b { color: inherit !important; }
@@ -187,6 +189,7 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 :lang(ja) #home :is(h2, h3), :lang(ja) :is(.modal:not(#aboutModal), .wsbox, dialog.ask) :is(h2, h3) { font-family: var(--ui) !important; font-weight: 800 !important; letter-spacing: .01em; } :lang(ja) #home .rp-say h2 { font-family: var(--head) !important; font-weight: 400 !important; }
 /* Yes is green, in the light and in the dark. */
 :root #home .rvacts [data-revok].primary[data-kind]:not(.icon, :disabled), :root[data-theme="dark"] #home [data-revok].primary[data-kind]:not(.icon, :disabled) { background: var(--grass) !important; box-shadow: inset 0 -7px 0 #37a659 !important; color: #111 !important; }
+:root[data-sec] #home [data-revok].primary[data-kind]:not(.icon) > svg.i:first-child { color: #111 !important; }  /* the tick on green: black, not the yellow of the other keys */
 /* On a phone the poster says what waits, the list of it comes next, then the five steps. */
 /* Under 1200 px the page has its own margins: the head and the poster still reach the edge. */
 @media (max-width: 1199px) { .app.at-home .home { --px: 26px; padding-top: 0; } #home .pagehead { margin: 0 calc(var(--px) * -1) 12px; padding-inline: var(--px); } }

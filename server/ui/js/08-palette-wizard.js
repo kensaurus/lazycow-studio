@@ -41,8 +41,8 @@ const HELP = [
     en: ["Motion on the graphics", "Settings › General › This studio: Auto follows your system's reduced-motion setting; On moves the maps, wires and dots anyway; Reduced keeps everything still."],
     ja: ["グラフィックの動き", "設定 › 全般 › このスタジオ：「自動」はパソコンの設定に合わせ、「オン」はマップや配線や点をいつも動かし、「減らす」はすべて止めます。"] },
   { id: "trouble", icon: "alert", go: () => $("#sysBtn").click(), kw: "error failed slow problem broken help エラー 失敗 遅い 問題",
-    en: ["When something fails", "More (⋯, top right) › System checks this computer. A failed video shows its reason and Try again in the queue; Settings › History lists every job. A refused post stays in Post with Facebook's or Bluesky's reason."],
-    ja: ["うまくいかないとき", "右上の「⋯」›「システム」でPCを確認。作れなかった動画はキューに理由と再試行が出ます。すべてのジョブは設定 › 履歴に。拒否された投稿は理由付きで「投稿」に残ります。"] },
+    en: ["When something fails", "More (⋯, top right) › System checks this computer. A failed video shows its reason and Try again in the queue; Today › History lists every job. A refused post stays in Post with Facebook's or Bluesky's reason."],
+    ja: ["うまくいかないとき", "右上の「⋯」›「システム」でPCを確認。作れなかった動画はキューに理由と再試行が出ます。すべてのジョブは今日 › 履歴に。拒否された投稿は理由付きで「投稿」に残ります。"] },
 ];
 const KEYS = [["Ctrl K  /", "pal.k.open"], ["?", "pal.k.help"], ["↑ ↓  Enter", "pal.k.move"], ["Esc", "pal.k.close"],
   ["Space", "pal.k.play"], ["← →", "pal.k.step"], ["Q  W", "pal.k.trim"], ["Ctrl B", "pal.k.split"], ["Ctrl Z", "pal.k.undo"]];
@@ -152,7 +152,7 @@ function palCatalog() {
   for (const [v, icon, key] of [["light", "sun", "fb_th.pl"], ["dark", "moon", "fb_th.pd"], ["auto", "refresh", "fb_th.pa"]])
     add("act", "a:theme-" + v, icon, tr(key), tr("fb_th.psub"), () => { themeApply(v); toast(`${ico(icon, "sm")} ${esc(tr("d_th.saved", { v: tr("d_th." + v) }))}`, 2500); },
       `colours colors theme ${v} dark light night mode system auto 画面 色 テーマ ライト ダーク 自動 夜`);
-  add("act", "a:start", "list", tr("setup.title"), tr("pal.a.startSub"), () => palOpen("start"), "getting started onboarding setup はじめに");
+  add("act", "a:start", "gear", tr("setup.title"), tr("su.palsub"), () => goPage("setup"), "set up wizard getting started onboarding setup はじめに");
   add("act", "a:keys", "list", tr("pal.keys"), "", () => palOpen("keys"), "keyboard shortcuts keys ショートカット");
   add("act", "a:about", "info", tr("foot.about"), "", () => openAbout(), "about version credits licence バージョン");
   // Every tool from the one list (FEATURES); in simple mode the full-mode ones still come up, marked More tools.
@@ -162,7 +162,7 @@ function palCatalog() {
   for (const f of ["topost", "scheduled", "posted", "making", "draft"]) add("page", "f:" + f, "list", `${tr("nav.posting")} › ${tr(STATE_KEY[f])}`, "", () => goPage("posting", f), "posting filter " + f);
   for (const t of ["overview", "reels", "activity", "posts"]) add("page", "l:" + t, "list", `${tr("nav.log")} › ${t}`, "", () => { location.hash = "#/log/" + t; }, "log " + t);
   for (const [id, icon, key, sub, run, kw] of RB_FIND) add("page", "rb:" + id, icon, tr(key), tr(sub), run, kw);  // Track B: Results sections, Act settings
-  add("page", "bsr:reply", "chat", tr("bsr.title"), tr("bsr.palsub"), () => { location.hash = "#/ideas/bluesky"; },
+  add("page", "bsr:reply", "chat", tr("bsr.title"), tr("bsr.palsub"), () => { location.hash = "#/comments/find"; },
     "reply replies bluesky bsky engage engagement follow followers comment niche 返信 ブルースカイ フォロー 交流 リプライ");  // BL-100
   for (const r of overview.reels.filter((x) => !x.house)) {
     const st = tr(STATE_KEY[reelState(r)] || "st.draft");
@@ -239,136 +239,42 @@ function palItems() {
   }
   return items;
 }
-/* The one setup list (BL-115). Every step the wizard walks and Ctrl K "Getting started" lists; the ones without
-   `optional` are the essentials: Home's setup cards and the header chip count exactly those (essentialSteps), so the
-   number reads the same everywhere. id/icon/href/make are what a Home card needs. */
+/* The one setup list (BL-115). Every step Settings and the search's "Getting started" know; the ones without
+   `optional` are the essentials: Today judges by those whether a studio is new. `set` ones are what Settings › Overview and the number beside Settings
+   call left to set up. id/icon/href/make are what a Home card needs. */
 function startSteps() {
   const lib = overview.library || {}, hasFootage = (lib.ranch || lib.total || 0) > 0;
   const booked = postsLog.some((p) => p.network !== "all" && ["scheduled", "queued", "posted"].includes(p.status));
   const system = { ok: !!(sys.health && sys.health.verdict !== "blocked"), key: "setup.system", optional: true, run: () => $("#sysBtn").click() };
-  const footage = { id: "footage", icon: "layers", href: "#/footage/sources", ok: hasFootage, key: "setup.footage", run: () => goPage("footage") };
+  const footage = { id: "footage", set: true, icon: "layers", href: "#/footage/sources", ok: hasFootage, key: "setup.footage", run: () => goPage("footage") };
   // A trip made into long videos (and no short reels yet) has its own path: footage, the long videos, and YouTube.
   // The short-reel steps (time zone for posting, booking, posting accounts) only count once there are reels.
   if (vlogView?.parts?.length && !overview.reels.some((r) => !r.house)) {
     return [
       system, footage,
       { id: "vlogs", icon: "film", href: "#/videos", ok: vlogView.parts.some((p) => p.built), key: "setup.vlogs", run: () => goPage("videos") },
-      { id: "ytvlog", icon: "play", href: "/api/youtube/connect", ok: !!yt.connected, key: "setup.ytvlog", run: () => { location.href = "/api/youtube/connect"; } },
+      { id: "ytvlog", set: true, icon: "play", href: "/api/youtube/connect", ok: !!yt.connected, key: "setup.ytvlog", run: () => { location.href = "/api/youtube/connect"; } },
     ];
   }
   // A first reel comes before any sign-in: footage → reel → review, then connect where it will go (as the user guide's
   // "Your first day" orders it). Signing in to networks first stood between a new person and the first thing they make.
   return [
     system, footage,
-    { ok: !!AUD_TZ, key: "setup.tz", optional: true, run: () => openAbout() },
+    { ok: !!AUD_TZ, key: "setup.tz", optional: true, run: () => goPage("setup") },
     { id: "reel", icon: "film", make: true, ok: overview.reels.some((r) => !r.house && r.rendered), key: "setup.reels", run: () => openMaker() },
     { ok: overview.reels.some((r) => !r.house && r.status === "approved"), key: "setup.review", optional: true, run: () => goPage("review") },
-    { id: "network", icon: "link", href: "#/accounts", ok: Object.values(connections || {}).some((c) => c?.connected) || !!yt.connected || booked, key: "setup.connect", run: () => goPage("accounts") },
+    { id: "network", set: true, icon: "link", href: "#/accounts", ok: Object.values(connections || {}).some((c) => c?.connected) || !!yt.connected || booked, key: "setup.connect", run: () => goPage("accounts") },
     { ok: !!yt.connected, key: "setup.youtube", optional: true, run: () => { location.href = "/api/youtube/connect"; } },
     { id: "book", icon: "cal", href: "#/posting", ok: booked, key: "setup.post", run: () => goPage("posting") },
   ];
 }
 /** The essentials of the one setup list: Home's cards and the header chip ("2/4" on both). */
 function essentialSteps() { return startSteps().filter((s) => !s.optional); }
-/* ---------- the setup wizard: one plain step per screen, built on the Getting started steps ---------- */
+/* The time zones offered first (Settings › Overview and › General). */
 const TZ_CHOICES = [["Asia/Tokyo", "日本 Japan"], ["Asia/Singapore", "Singapore"], ["Asia/Seoul", "Korea"], ["Asia/Shanghai", "China"], ["Asia/Taipei", "Taiwan"], ["Asia/Bangkok", "Thailand"], ["Australia/Sydney", "Sydney"], ["Europe/London", "London"], ["Europe/Paris", "Paris / Berlin"], ["America/New_York", "New York"], ["America/Los_Angeles", "Los Angeles"]];
-let wz = null;
-function openWizard(at) {
-  const steps = startSteps();
-  const first = steps.findIndex((x) => !x.ok);
-  wz = { i: typeof at === "number" ? at : (localStorage.getItem("lc.wz.lang") ? (first < 0 ? steps.length + 1 : first + 1) : 0), opener: document.activeElement };
-  try { localStorage.setItem("lc.wz.seen", "1"); } catch { /* private window */ }
-  paintWizard();
-}
-function closeWizard() {
-  const back = wz?.opener; wz = null;
-  const host = $("#wz"); if (host) host.innerHTML = "";
-  if (back && document.contains(back)) back.focus?.({ preventScroll: true });
-}
-function paintWizard() {
-  if (!wz) return;
-  let host = $("#wz");
-  if (!host) { host = document.createElement("div"); host.id = "wz"; document.body.appendChild(host); }
-  const steps = startSteps(), n = steps.length, i = wz.i;
-  let inner;
-  if (i === 0) {
-    inner = `<div class="kenjisay"><img src="/brand/kenji-wave.png" alt=""><p>${tr("kenji.hi")}</p></div><h2>${ico("type")} ${tr("wz.lang")}</h2>
-      <div class="wzlang"><button class="${lang === "en" ? "primary" : ""} big" data-wzlang="en">English</button><button class="${lang === "ja" ? "primary" : ""} big" data-wzlang="ja">日本語</button></div>`;
-  } else if (i > n) {
-    inner = `<h2>${ico("check")} ${tr("wz.alldone")}</h2><div class="kenjisay"><img src="/brand/kenji-thumbs.png" alt=""><p>${tr("wz.allnote")}</p></div>
-      <div class="row">${steps.some((x) => x.key === "setup.vlogs") ? `<button class="primary big" data-wzgo="videos" data-kind="open">${ico("play", "sm")}${tr("wz.videos")}</button>`
-        : `<button class="primary big" data-wzgo="make" data-kind="make">${ico("clapper", "sm")}${tr("wz.make")}</button>`}<button data-wzx="1" data-kind="quiet">${tr("wz.close")}</button></div>
-      <p class="meta"><button class="linkbtn" data-pop="1">${tr("pop.link")}</button></p>`;
-  } else {
-    const st = steps[i - 1];
-    const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const tzForm = st.key === "setup.tz" ? `<div class="row wztz"><select id="wzTz" aria-label="${esc(tr("setup.tz"))}">${[[here, tr("wz.tzhere", { z: here })], ...TZ_CHOICES.filter(([z]) => z !== here)].map(([z, l]) => `<option value="${esc(z)}" ${z === (AUD_TZ || "Asia/Tokyo") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
-        <button class="primary big" data-wztz="1" data-kind="do">${ico("check", "sm")}${tr("wz.tzsave")}</button></div>` : "";
-    inner = `<p class="meta">${tr("wz.step", { i, n })}</p>
-      <h2>${ico(st.ok ? "check" : "list")} ${tr(st.key)}</h2>
-      <div class="kenjisay"><img src="/brand/kenji-bust.png" alt=""><p>${tr(st.key + ".why")}</p></div>
-      ${st.ok ? `<p class="good">${ico("check", "sm")} ${tr("wz.doneok")}</p>` : tzForm || `<div class="row"><button class="primary big" data-wzdo="1" data-kind="open">${ico("chev-r", "sm")}${tr("wz.do")}</button></div>`}`;
-  }
-  /* The window is a 1997 InstallShield wizard (the owner, 16 Nov: "fun and retro, like the 90s exe style ... dense
-     information"): a title bar, every step listed down the left with its state, a block progress bar, and bevelled
-     < Back / Next > buttons. Same steps and data-wz* hooks as before; only the frame changed. */
-  // 30 Nov 2026: the bar counts the essential steps only, the same count as the header chip (essentialSteps): counting
-  // the optional ones too read "5 of 8" on one step and "8 of 8" on the next.
-  const ess = steps.filter((x) => !x.optional), done = ess.filter((x) => x.ok).length, en = ess.length, pct = Math.round(100 * done / Math.max(1, en));
-  const side = [{ label: tr("wz.langstep"), ok: i > 0 || !!localStorage.getItem("lc.wz.lang"), k: 0 },
-    ...steps.map((x, k) => ({ label: tr(x.key), ok: x.ok, k: k + 1 })), { label: tr("wz.finish"), ok: done === en, k: n + 1 }];
-  host.innerHTML = `<div class="dscrim" data-wzx="1"></div><div class="wzbox w9x" role="dialog" aria-modal="true" aria-label="${esc(tr("wz.title"))}">
-    <div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${tr("wz.title")}</b><span class="grow"></span>
-      <button class="w9btn w9x-close" data-wzx="1" aria-label="${esc(tr("wz.close"))}" title="${esc(tr("wz.close"))}">×</button></div>
-    <div class="w9main">
-      <aside class="w9side" aria-label="${esc(tr("wz.stepsof", { n: n + 2 }))}">
-        <div class="w9logo"><b>LAZYCOW</b><b>STUDIO</b><small>${tr("wz.setup")}</small></div>
-        <ol class="w9steps">${side.map((s) => `<li class="${s.k === i ? "on" : s.ok ? "ok" : ""}"${s.k === i ? ' aria-current="step"' : ""}><span aria-hidden="true">${s.k === i ? "&gt;" : s.ok ? "✓" : "·"}</span>${esc(s.label)}</li>`).join("")}</ol>
-      </aside>
-      <div class="w9body wzbody">${inner}</div>
-    </div>
-    <div class="w9prog"><span>${tr("wz.ready", { d: done, n: en })}</span>
-      <div class="w9bar" role="progressbar" aria-valuemin="0" aria-valuemax="${en}" aria-valuenow="${done}" aria-label="${esc(tr("wz.ready", { d: done, n: en }))}"><i style="width:${pct}%"></i></div><b>${pct}%</b></div>
-    <div class="w9foot wzfoot"><span class="w9ver">${esc(tr("wz.setup"))}${about?.version ? ` v${esc(about.version)}` : ""}</span><span class="grow"></span>
-      <button class="w9btn" data-wzmove="-1" ${i > 0 ? "" : "disabled"}>&lt; ${tr("wz.back")}</button>
-      ${i <= n ? `<button class="w9btn def" data-wzmove="1">${i === 0 || steps[i - 1]?.ok ? tr("wz.next") : tr("wz.skip")} &gt;</button>` : ""}
-      <button class="w9btn" data-wzx="1">${tr(i > n ? "wz.close" : "wz.cancel")}</button></div></div>`;
-  // The step's own action first, else the default button (Next >), as an InstallShield window does.
-  (host.querySelector(".wzbody button") || host.querySelector(".wzfoot .def") || host.querySelector(".wzfoot button:not(:disabled)"))?.focus({ preventScroll: true });
-}
-async function wizardAct(e) {
-  if (!wz) return false;
-  const t = e.target;
-  if (t.closest("[data-wzx]")) { closeWizard(); return true; }
-  const mv = t.closest("[data-wzmove]"); if (mv) { wz.i = Math.max(0, wz.i + Number(mv.dataset.wzmove)); paintWizard(); return true; }
-  const lg = t.closest("[data-wzlang]");
-  if (lg) {
-    setLang(lg.dataset.wzlang);
-    try { localStorage.setItem("lc.wz.lang", "1"); } catch { /* private window */ }
-    wz.i = 1; paintWizard(); return true;
-  }
-  if (t.closest("[data-wzgo]")) { const go = t.closest("[data-wzgo]").dataset.wzgo; closeWizard(); go === "videos" ? goPage("videos") : openMaker(); return true; }
-  if (t.closest("[data-wzdo]")) { const st = startSteps()[wz.i - 1]; closeWizard(); st?.run(); return true; }
-  if (t.closest("[data-wztz]")) {
-    const z = $("#wzTz")?.value || "";
-    try {
-      const r = await sendRaw("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tz: z }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-      toast(`${ico("check", "sm")} ${j.note ? esc(j.note) : tr("wz.tzsaved")}`, 6000);
-      if (j.restarting) { closeWizard(); setTimeout(() => location.reload(), 4000); }
-    } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
-    return true;
-  }
-  return false;
-}
-document.addEventListener("click", (e) => { if (wz) wizardAct(e); });
-document.addEventListener("keydown", (e) => { if (wz && e.key === "Escape") { e.preventDefault(); closeWizard(); } });
-/* The wizard opens only when asked (the Setup chip, 22 Dec 2026): ten steps in a pop-up were the first thing a new user
-   saw, over a Today page that asked for one. */
 /* Whether this studio is set up also depends on its accounts and its posts, and those arrive after the reels: judged on
-   the reels alone, a finished studio showed "2/4" and opened the setup wizard over the page in every new browser and
-   phone (15 Dec 2026). Asked once; a failed answer leaves the chip and the wizard away. */
+   the reels alone, a finished studio showed "2/4" in every new browser and phone (15 Dec 2026).
+   Asked once; a failed answer leaves the number away. */
 let startKnown = false, startAsking = false;
 async function askStartFacts() {
   if (startAsking) return; startAsking = true;
@@ -379,14 +285,14 @@ async function askStartFacts() {
     startKnown = true; paintStartChip();
   } catch { setTimeout(() => { startAsking = false; }, 60_000); }
 }
+/** The number beside Settings: how much of it is left to set up (the "set" steps of the one list); nothing when all is done. */
 function paintStartChip() {
-  const b = $("#startBtn"); if (!b || !overviewLoaded) return;
-  if (!startKnown && essentialSteps().some((x) => !x.ok)) { b.hidden = true; askStartFacts(); return; }
-  const s = essentialSteps(), done = s.filter((x) => x.ok).length;  // the same count as Home's setup cards
-  b.hidden = done === s.length;
+  const b = $("#setCount"); if (!b || !overviewLoaded) return;
+  if (!startKnown && setupSteps().some((x) => !x.ok)) { b.hidden = true; askStartFacts(); return; }
+  const left = setupSteps().filter((x) => !x.ok).length;
+  b.hidden = !left;
   setupSeen();
-  b.querySelector(".n").textContent = `${done}/${s.length}`;
-  b.style.setProperty("--p", `${Math.round((100 * done) / s.length)}%`);
+  b.textContent = left || ""; b.title = left ? tr(left === 1 ? "su.left1" : "su.leftn", { n: left }) : "";
 }
 function palOpen(mode = "all", q = "") {
   const opener = document.activeElement;
@@ -839,7 +745,6 @@ document.addEventListener("input", (e) => { if (e.target.id === "palQ" && pal) {
 document.addEventListener("click", (e) => {
   if (e.target.closest("#palBtn")) { palOpen(); return; }
   if (e.target.closest("#helpBtn")) { palOpen("help"); return; }
-  if (e.target.closest("#startBtn")) { openWizard(); return; }
   if (!pal) return;
   if (e.target.closest("[data-palx]")) { palClose(); return; }
   const m = e.target.closest("[data-palmode]"); if (m) { palOpen(m.dataset.palmode, pal.mode === "keys" || pal.mode === "start" ? "" : pal.q); return; }

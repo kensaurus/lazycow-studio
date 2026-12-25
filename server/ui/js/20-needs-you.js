@@ -52,6 +52,8 @@ const WN = {
     }
     const same = overview.reels.filter((r) => mayPost(r) && r.sameWords > 0 && reelState(r) !== "posted").length;
     if (same) add("amber", "words", tr(same === 1 ? "next.words1" : "next.words", { n: same }), { label: tr("w.fix"), href: "#/words" });
+    const ask = cmView?.counts?.open || 0;
+    if (ask) add("todo", "reply", tr(cmView.counts.questions ? "cm.line.q" : "cm.line", { n: ask, q: cmView.counts.questions || 0 }), { label: tr("cm.reply"), href: "#/comments" });
     const review = needsReview().length;
     if (review) add("todo", "review", tr(review === 1 ? "next.review1" : "next.review", { n: review, t: span(review * 60) }), { label: tr("wn.review"), href: "#/review" });
     if (verView?.ready?.length) add("todo", "versions", tr("wn.versions", { n: verView.ready.length }), { label: tr("ver.compare"), href: "#/versions" });
@@ -104,7 +106,7 @@ const WN = {
     const k = String(key || ""), c = k.startsWith("p:") ? k.slice(2) : k.split(":")[0];
     if (["signin", "conn", "health", "check"].includes(c)) return "signin";
     if (["numbers", "reach"].includes(c)) return "numbers";
-    if (["missed", "sendjob", "unapproved", "refused", "gap", "swap", "rephook", "approved"].includes(c)) return "posting";
+    if (["missed", "sendjob", "unapproved", "refused", "gap", "swap", "rephook", "approved", "reply"].includes(c)) return "posting";
     if (["words", "film"].includes(c)) return "ideas";
     return "making";
   },
@@ -336,9 +338,8 @@ const POP = {
   },
 };
 document.addEventListener("click", (e) => {
-  const t = e.target.closest?.("[data-pop], [data-popyes], [data-popno], [data-popx], [data-popgo], [data-popstop]");
+  const t = e.target.closest?.("[data-popyes], [data-popno], [data-popx], [data-popgo], [data-popstop]");
   if (!t) return;
-  if (t.dataset.pop) { closeWizard?.(); return POP.ask(); }
   if (t.dataset.popyes) return POP.start();
   if (t.dataset.popno) return document.querySelector(".popwarn")?.remove();
   if (t.dataset.popstop) return POP.stop();

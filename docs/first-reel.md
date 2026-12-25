@@ -15,15 +15,15 @@ clips, each about 5 seconds or longer. Not sure your clips will do? Read the [fi
    **More info**, then **Run anyway**. The code is open, if you want to read it first.
 4. Press Enter at each question to take the suggestion. Setup downloads about 1.3 GB and opens the studio in your browser.
 
-![The setup guide: the step list on the left, Back and Next, a progress bar](img/pages/setup.gif)
+![Settings › Overview: a card for each thing the studio needs, with what is set and what is left](img/pages/setup.gif)
 
-**No clips at hand?** On **Today**, press **Try it with a sample cafe**. It opens a separate project with ten photos of a cafe that does not exist and
+**No clips at hand?** On the page that opens, press **Try it with a sample cafe**. It opens a separate project with ten photos of a cafe that does not exist and
 makes one reel by itself, so you can go straight to step 4. Every network is off in the sample. **Use my own videos** takes
 you back.
 
 ## 2. Show it your footage (1 minute, then wait)
 
-On **Today**, drop your clips on the page, or press **Choose a folder**. The studio only reads them. It never changes or
+A new studio opens on **Settings**, with a box for your videos. Drop your clips there, or press **Choose a folder**. The studio only reads them. It never changes or
 moves a file. It looks at each clip on your computer, so it can find "the door" or "the coffee" later.
 
 ## 3. Make a reel (1 minute, then wait)

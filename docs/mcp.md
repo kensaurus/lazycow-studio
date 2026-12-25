@@ -156,7 +156,7 @@ something is wrong (`--json` for scripts).
 
 ```
 ✓ Settings  port 4317 (the default), token set (from STUDIO_API_TOKEN in this environment)
-✓ MCP       lazycow mcp 0.57.0 starts
+✓ MCP       lazycow mcp 0.58.0 starts
 ✓ Studio    the studio answers at http://127.0.0.1:4317
 ✗ Token     the one in use is not the studio's
     → copy STUDIO_API_TOKEN from the .env in the studio's folder

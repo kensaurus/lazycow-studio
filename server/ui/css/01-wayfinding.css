@@ -51,9 +51,6 @@
   .palbtn { display: inline-flex; align-items: center; gap: 8px; min-width: 220px; justify-content: flex-start; color: var(--mute); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 5px 8px 5px 12px; }
   .palbtn span { flex: 1; text-align: left; } .palbtn:hover { color: var(--text); border-color: var(--moss2); }
   .helpbtn { width: 30px; height: 30px; border-radius: 50%; font-weight: 800; font-size: 15px; color: #7c3aed; border-color: color-mix(in srgb, #7c3aed 55%, transparent); }
-  .startbtn[hidden] { display: none; }
-  .startbtn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 999px; border: 1px solid var(--warn); color: var(--warn); font-weight: 700; background: color-mix(in srgb, var(--warn) 10%, var(--panel)); }
-  .startbtn .ring { position: static; flex: none; padding: 0; width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(var(--warn) var(--p, 0%), color-mix(in srgb, var(--warn) 22%, transparent) 0); }
   #pal .dscrim { z-index: 80; }
   .palbox { position: fixed; z-index: 81; top: 10vh; left: 50%; transform: translateX(-50%); width: min(680px, calc(100vw - 24px)); max-height: 76vh; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 80px rgba(15,20,15,.16); overflow: hidden; }
   .palhead { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
@@ -122,16 +119,7 @@ button.hchip { cursor: pointer; }
 /* 0.6.0 fix-it button in messages */
 #toast .fixit { margin-left: 8px; min-height: 32px; font-weight: 700; }
   }
-/* 0.6.0 setup wizard */
-#wz .wzbox { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; z-index: 90; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 80px rgba(0,0,0,.35); padding: 18px 20px; display: grid; gap: 12px; }
 @layer legacy {
-#wz .dscrim { position: fixed; inset: 0; z-index: 89; background: rgba(10,12,20,.55); }
-#wz .wzfoot { display: flex; align-items: center; gap: 8px; }
-#wz .wzbody h2 { font-size: 1.35rem; line-height: 1.3; margin: 4px 0 8px; display: flex; gap: 8px; align-items: center; }
-#wz .wzbody p { font-size: 1rem; line-height: 1.6; margin: 0 0 12px; }
-#wz .wzlang { display: flex; gap: 12px; flex-wrap: wrap; }
-#wz .wztz select { min-height: 44px; font-size: 1rem; flex: 1; min-width: 200px; }
-#wz .good { color: var(--moss2); font-weight: 600; }
 
   /* ===== 0.7 Field notebook: warm paper, hairline rules, real photos lead, a highlighter for "you are here".
      One display face (Mincho) for titles only; colour means something (kind, stage, network), never decoration. ===== */
@@ -241,7 +229,6 @@ button.hchip { cursor: pointer; }
   @layer legacy {
   /* One row of tabs for every place, beside its name (15 Dec 2026: five tab styles on seven sections were one too many). */
   .subtabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
-  .navico span[data-t] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   @media (max-width: 900px) { .pagehead > * { order: 2; } .pagehead > :is(.bc, .meta) { order: 0; } .pagehead > .subtabs { order: 1; flex: 1 0 100%; } }
   .subtabs a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; color: var(--mute); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
   .subtabs a:hover { color: var(--text); }

@@ -18,10 +18,11 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 
 /* A tablet or a small window: every step keeps its name; the project and the date chip give up room first. */
 @media (min-width: 761px) and (max-width: 1180px) { header .topnav button { padding-inline: 7px; gap: 5px; } .app.at-home header .wschip .wsname { max-width: 80px; } .app.at-home header #syncBtn { display: none; } header #lang .lfull { display: none; } header #lang .lshort { display: inline; } }
+@media (min-width: 761px) and (max-width: 1060px) { .app.at-home header .topnav button { padding-inline: 4px; gap: 3px; } .app.at-home header .topnav button[data-sec="settings"] > svg { display: none; } }
 @media (min-width: 761px) and (max-width: 960px) { .app.at-home header .topnav button:has(> .jn):not(.on) { padding-inline: 5px; } header .topnav .jc { display: none; } }
 @media (max-width: 900px) { #home .pagehead > .why { order: 0; } } @media (max-width: 760px) { #home .ln-corner > span { display: none; } }
 #home .wf-col h4 { display: flex; align-items: center; gap: 6px; }
-@media (min-width: 1400px) { .app.at-home header #palBtn { min-width: 210px; } }  /* not in the editor: there it pushed Approve off the screen */
+@media (min-width: 1480px) { .app.at-home header #palBtn { min-width: 210px; } }  /* not in the editor: there it pushed Approve off the screen */
 .rv-md .rvfocus .rvbody > * { flex-shrink: 0; }  /* a long plan check squeezed the storyboard to a line of slivers */
 .rv-words { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; } .rv-words > p { flex: 1 1 100%; margin: 0; }
 .tray-for { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px 12px; background: light-dark(#fff3cf, #3a321a); border-bottom: 1px solid var(--line); } .tray-for .linkbtn { margin-left: auto; } .tray.for .tray-r { cursor: pointer; } .tr-also { display: flex; flex-wrap: wrap; gap: 2px; }

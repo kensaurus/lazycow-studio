@@ -94,6 +94,8 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:css/22-alive.css-->
 <!--ui:css/23-cutting-room.css-->
 <!--ui:css/24-showing.css-->
+<!--ui:css/25-setup.css-->
+<!--ui:css/26-people.css-->
 </style>
 <style>
   /* ---------- fx (24 Nov): Activity log › "Why each clip was picked" in one line a reel, like "Everything the studio did"
@@ -300,18 +302,17 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <a class="brand" href="#/home" aria-label="Lazycow Studio" title="Lazycow Studio by kensaurus" data-tt="et.t.brand"><svg class="logo herd" viewBox="2 2 60 56" aria-hidden="true" focusable="false"><g transform="rotate(-14 32 36)" stroke="#111" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M19 17Q15 10 19 7Q21 12 24 15" fill="#FFF4D6"/><path d="M45 17Q49 10 45 7Q43 12 40 15" fill="#FFF4D6"/><path class="ear" d="M14 24Q5 22 6 29Q11 31 17 28" fill="#111"/><path d="M50 24Q59 22 58 29Q53 31 47 28" fill="#111"/><path d="M16 22Q16 13 32 13Q48 13 48 22L49 38Q49 46 32 46Q15 46 15 38Z" fill="#fff"/><path d="M36 14.5Q46 14 46.5 22Q41 25 37 21Q34 18 36 14.5Z" fill="#111" stroke-width="0"/><g class="shut"><path d="M21 29Q24 32 27 29" fill="none"/><path d="M37 29Q40 32 43 29" fill="none"/></g><g class="open"><circle cx="24" cy="29" r="2.4" fill="#111" stroke-width="0"/><circle cx="40" cy="29" r="2.4" fill="#111" stroke-width="0"/></g><g class="chew"><ellipse cx="32" cy="43" rx="16" ry="9.5" fill="#FF9EB8"/><ellipse cx="26.5" cy="43" rx="2" ry="2.6" fill="#111" stroke-width="0"/><ellipse cx="37.5" cy="43" rx="2" ry="2.6" fill="#111" stroke-width="0"/></g></g></svg></a>
     <button id="wsBtn" class="wschip" title="Project"><span class="wsdot"></span><span class="wsname workspace"></span><svg class="i sm"><use href="#i-chev-r"/></svg></button>
     <button id="aboutBtn" class="ver" title="About Lazycow Studio: version, credits, licences" data-tt="et.t.about" aria-label="About Lazycow Studio"><span id="verTag">v…</span></button>
-    <!-- The way a video goes, in order (docs/journey.md): each step with what is in it now. Then Settings; every tool is in the ⋯ menu. -->
+    <!-- The order a person works in (docs/journey.md): Settings once, Today every day, then the five steps a video goes through, each with what is in it now. -->
     <nav class="topnav" data-tl="et.pages" aria-label="pages">
+      <button data-page="setup" data-sec="settings"><svg class="i sm"><use href="#i-gear"/></svg><span data-t="nav.settings">Settings</span><span class="chip" id="setCount" hidden></span></button>
       <button data-page="home" data-sec="today"><svg class="i sm"><use href="#i-home"/></svg><span data-t="nav.today">Today</span></button>
       <button data-page="footage" data-sec="footage"><i class="jn" aria-hidden="true">1</i><svg class="i sm"><use href="#i-camera"/></svg><span data-t="nav.footage">Footage</span></button>
       <button data-page="reels" data-sec="make"><i class="jn" aria-hidden="true">2</i><svg class="i sm"><use href="#i-clapper"/></svg><span data-t="nav.make">Make</span><span class="chip jc" data-jc="make" hidden></span></button>
       <button data-page="review" data-sec="review"><i class="jn" aria-hidden="true">3</i><svg class="i sm"><use href="#i-eye"/></svg><span data-t="nav.review">Review</span><span class="chip" id="homeCount" hidden></span></button>
       <button data-page="posting" data-sec="post"><i class="jn" aria-hidden="true">4</i><svg class="i sm"><use href="#i-send"/></svg><span data-t="nav.post">Post</span><span class="chip jc" data-jc="post" hidden></span></button>
       <button data-page="results" data-sec="learn"><i class="jn" aria-hidden="true">5</i><svg class="i sm"><use href="#i-wave"/></svg><span data-t="nav.learn">Learn</span></button>
-      <button class="navico" data-page="accounts" data-sec="settings"><svg class="i sm"><use href="#i-gear"/></svg><span data-t="nav.settings">Settings</span></button>
     </nav>
     <button id="palBtn" class="palbtn" title="Search reels, pages, networks and help, or type what you want to do" data-tt="et.t.pal"><svg class="i sm"><use href="#i-search"/></svg><span data-t="pal.btn">Search or do…</span><kbd>Ctrl K</kbd></button>
-    <button id="startBtn" class="startbtn" hidden title="Getting started: what to set up next" data-tt="et.t.start"><span class="ring"></span><span class="stlab" data-t="fj.setup">Setup</span><span class="n">0/7</span></button>
     <button id="helpBtn" class="icon helpbtn" title="Help and keyboard shortcuts (?)" data-tt="et.t.help" data-tl="et.help" aria-label="Help"><span aria-hidden="true">?</span></button>
     <span class="crumb edit-only"><a href="#/reels" data-t="nav.reels">Reels</a><svg class="i sm"><use href="#i-chev-r"/></svg><b id="crumbTitle"></b></span>
     <span class="edit-only" style="display:inline-flex;gap:4px">
@@ -553,4 +554,5 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:js/53-room.js-->
 <!--ui:js/54-alive.js-->
 <!--ui:js/55-showing.js-->
+<!--ui:js/56-setup.js-->
 </script>

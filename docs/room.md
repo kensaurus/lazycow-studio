@@ -67,7 +67,7 @@ Motion answers a hand. Nothing moves by itself except the cow and a job at work.
 
 ## Kept on purpose
 
-- **The setup wizard and About** keep their 1997 windows and their square corners.
+- **About** keeps its 1997 window and its square corners.
 - The rule of square corners everywhere (10 Nov 2026) ends here for the rest.
 
 ## Where it is

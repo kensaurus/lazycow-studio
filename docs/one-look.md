@@ -25,7 +25,7 @@ Headings are words in the page's own typeface. Capitals and the typewriter face 
 
 ## Kept on purpose
 
-- **The setup wizard and About** keep their 1997 windows. The owner asked for that look (16 Nov 2026), and each is one moment, not a page people work in.
+- **About** keeps its 1997 window. The owner asked for that look (16 Nov 2026), and it is one moment, not a page people work in.
 - Square corners (10 Nov 2026) stay in those two windows only, since [room.md](room.md).
 
 ## Where it is

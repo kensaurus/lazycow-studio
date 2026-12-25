@@ -6707,7 +6707,7 @@ paths:
     get:
       tags: [Results]
       operationId: getJobSwimlane
-      summary: Read only. Every finished job of the last few days from jobs.jsonl, oldest first, for the chart in Settings › History (one lane per kind of job, bars coloured by result).
+      summary: Read only. Every finished job of the last few days from jobs.jsonl, oldest first, for the chart in Today › History (one lane per kind of job, bars coloured by result).
       parameters:
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 30, default: 1 } }
       responses:

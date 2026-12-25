@@ -1,11 +1,11 @@
-"""Comments on the project's posts and videos, and replies to them (Today › Comments, /api/comments).
+"""Comments on the project's posts and videos, and replies to them (Post › Comments, /api/comments).
 
 What people write under the reels on YouTube, Bluesky and the Facebook Page, in one list, with a reply ready where
 the studio can answer from the owner's own words. Nothing here is generated: a reply is made only from "Your answers"
 (one short answer per topic: price, booking, access, Wi-Fi, ...), seeded from the approved lines and the booking
 link, and edited by the owner. A comment with no matching answer gets no draft; praise gets no canned thanks.
 
-Sending is the owner's press of Send. "Answer questions by myself" (off until the owner turns it on) sends only a
+Sending is the owner's press of Send. "Answer plain questions for me" (off until the owner turns it on) sends only a
 reply that is entirely the owner's own answers, to a plain question on topics whose answers the owner has saved,
 at least AUTO_WAIT after the comment, at most `cap` a day, once per comment and once per person a day; never to a
 link, a reply between other people, or anything that looks like spam. Owner, 14 Nov 2026: "can we auto reply to
@@ -22,7 +22,7 @@ Networks
   Google    The Maps listing's reviews (Business Profile API v4 accounts.locations.reviews.list, 50 newest) and the
             owner's reply (reviews.updateReply, PUT .../reply {comment}; Google moderates it, at most 4,096 bytes).
             Needs the Business Profile permission (studio.gapi) and Google's Basic API Access for the Cloud project.
-            A review's reply is public on Maps: it is never sent by "Answer questions by myself".
+            A review's reply is public on Maps: it is never sent by "Answer plain questions for me".
 Others (TikTok, X, Instagram, LinkedIn, Pinterest, LINE) have no comment API the studio can use: the page links to
 each post instead.
 

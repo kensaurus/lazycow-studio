@@ -4,7 +4,7 @@ const WS_SWATCH = ["#2f7d4f", "#2563eb", "#c2410c", "#9333ea", "#0e7490", "#be12
 async function loadWorkspaces() {
   const first = !wsView;
   try { wsView = await api("/api/workspaces"); } catch { wsView = null; }
-  if (first && wsView && overview && atHome() && page === "home") renderHome(true);  // the sample cafe's button waits for this answer
+  if (first && wsView && overview && atHome() && ["home", "setup"].includes(page)) renderHome(true);  // the sample cafe's button waits for this answer
   paintWsChip(); if (wsPanel) paintWs();
 }
 /* ---------- All projects at once (owner, 14 Nov: "would be helpful if we can see all projects status and progress at
@@ -202,7 +202,7 @@ document.addEventListener("submit", async (e) => {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && wsPanel) { wsPanel = false; paintWs(); } });
 // Esc closes the footage viewer and the folder picker, as it closes every other dialog.
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || wsPanel || wz || pal || !atHome() || page !== "footage") return;
+  if (e.key !== "Escape" || wsPanel || pal || !atHome() || page !== "footage") return;
   if (foot.open != null) { foot.open = null; renderHome(true); }
   else if (foot.picker) { foot.picker = null; renderHome(true); }
 });

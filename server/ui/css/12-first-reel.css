@@ -20,17 +20,12 @@
   .fj-main { grid-template-columns: 1fr; gap: 16px; padding: 18px 16px; }
   .fj-pic { width: 132px; } .fj-say .row > * { flex: 1 1 100%; justify-content: center; }
 }
-/* The setup chip says what its number counts. */
-.startbtn .stlab { font-weight: 600; }
-@media (max-width: 760px) { .startbtn .stlab { display: none; } }
-/* Settings and More tools by name where there is room (simple mode's bar is short). */
-@media (min-width: 1100px) { :root[data-ui="simple"] .navico span[data-t] { position: static; width: auto; height: auto; overflow: visible; clip: auto; } }
 .fj.at-pick .fj-steps { border-bottom: 0; }
 .fj + .hm-grid, .fj + .hm-first { margin-top: 14px; }
 .fj-how { margin: 4px 0; } .fj-how summary { cursor: pointer; font-weight: 600; width: max-content; padding: 6px 0; }
 /* A narrower window: the places keep their names (22 Dec 2026: at 900 px only the open one had one, beside 600 px of room). */
 @media (min-width: 761px) and (max-width: 1099px) {
-  .app.at-home header .topnav button:not(.on):not(.navico) span[data-t] { display: inline; position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .app.at-home header .topnav button:not(.on) span[data-t] { display: inline; position: static; width: auto; height: auto; overflow: visible; clip: auto; }
 }
 /* One reel waiting: no list beside it, and on a phone the video comes first, large enough to judge. */
 .rv-md.alone { grid-template-columns: minmax(0, 1fr); }
@@ -85,4 +80,4 @@
 /* The Projects window's title and Close on their dark bar: light words in both themes (they were dark on dark in the dark one). */
 .wsbox > .dh:first-child b, .wsbox > .dh:first-child button, .lb-card.planner > .pk-head:first-child h3 { color: var(--t-fg); }
 /* 901 to 1099 px: the places keep their words and lose their pictures, so the last button of the bar is not cut off. */
-@media (min-width: 901px) and (max-width: 1099px) { .app.at-home .topnav button:not(.navico) svg { display: none; } .app.at-home .topnav button { padding: 0 9px; } .startbtn .stlab { display: none; } }
+@media (min-width: 901px) and (max-width: 1099px) { .app.at-home .topnav button svg { display: none; } .app.at-home .topnav button { padding: 0 9px; } }

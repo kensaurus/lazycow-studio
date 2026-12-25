@@ -8,7 +8,7 @@
      a panel          paper, a hairline, a plain heading; no black strips
      a button         a quiet frame, its kind in the icon; one filled button per view
      a message        a dark slip under the bar, not a window
-   The setup wizard and About keep their 1997 windows: each is one moment, not a page people work in. */
+   About keeps its 1997 window: it is one moment, not a page people work in. */
 :root {
   --soft: light-dark(#efece1, #22251d); --cell: light-dark(#fffefa, #33372b); --hair: light-dark(#dedacb, #34382d);
   --open-line: light-dark(#1d1e19, #e3b84f); --h: 700 15px/1.35 var(--ui, system-ui);
@@ -81,7 +81,6 @@
 #toast.toast .fixit { background: none; color: var(--t-fg); border: 1px solid #8f9485; }
 /* Waiting. */
 .w9bar { height: 4px; border: 0; padding: 0; background: var(--soft); overflow: hidden; } .w9bar.sm { height: 4px; padding: 0; }
-#wz .w9bar { height: 18px; border: 2px solid; border-color: #404040 #fff #fff #404040; padding: 2px; background: #fff; }
 .app .w9bar i { background: var(--moss); } .app .w9bar.run i { animation-timing-function: ease-in-out; }
 /* The board of work and the tables. */
 #home .boardsheet.w9task { color: var(--ink); box-shadow: none; padding: 0 0 12px; }
@@ -94,11 +93,6 @@
 .rntable { border: 1px solid var(--hair); } .rntable thead th { background: none; color: var(--mute); border: 0; border-bottom: 1px solid var(--hair); }
 
 /* Comments: one reading column; a second only where the window has room for two, filled without holes. */
-#home .cm-main .cmlist { display: block; columns: 560px; column-gap: 14px; }
-#home .cmlist .cmcard { break-inside: avoid; margin: 0 0 12px; background: var(--panel); border-color: var(--hair); padding: 16px 18px; }
-#home .cmcard .cmtext { max-width: 72ch; margin: 0; }
-#home .cmcard:is(.st-answered, .st-skipped, .st-quiet) { opacity: 1; }
-#home .cm-side { padding-top: 14px; } #home .cm-side .cmsettings { display: none; } #home .cm-main { padding-top: 14px; } #home .cmfilter { margin: 0 0 14px; }
 
 /* A page with little on it stands in the middle of the window, not in its corner. */
 @media (min-width: 900px) and (min-height: 620px) {
@@ -191,7 +185,6 @@
 #home .panel > .fh-head:first-child h3 { color: var(--ink); }
 #home .lb-card.planner > .pk-head :is([data-kind], #_):not(.primary) { background: transparent; }
 #home .ly-sort.on { background: none; }
-#home .cmlist > .empty { column-span: all; }
 header .probbtn.amber:hover:not(:disabled) { background: #f2c14e; } header .probbtn.red:hover:not(:disabled) { background: #c4001a; }
 #home .ln-days :is(li.past, .ln-n) { opacity: 1; } #home .ln-days li.past:not(.sat, .sun) .ln-dt b { color: var(--mute); }
 #home .vxtypes button.zero:not(.on), #home .cxstages .zero:not(.on) { opacity: 1; border-style: dashed; }

@@ -171,7 +171,7 @@ function ksStatus(id, x) {
 }
 /* Settings › General › Everyday: one row per everyday setting, each with its value and the one control or link that changes it.
    Every control is the one the studio already has (the level switch, the language button, the time zone the setup
-   wizard saves, the posting-by-itself box, the start-with-the-computer switch), so nothing is set in two ways. */
+   overview saves, the posting-by-itself box, the start-with-the-computer switch), so nothing is set in two ways. */
 /* Settings › General › Everyday › Render engine (BL-242): Remotion (the built-in looks), HyperFrames (the person's own HTML
    composition, installed on demand) or both (Remotion, plus a HyperFrames copy at 9:16 to compare). */
 let engineView = null, engineBusy = false;

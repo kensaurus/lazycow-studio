@@ -81,33 +81,34 @@ test("no handler calls an async helper that catches nothing outside try", () => 
   }), []);
 });
 
-test("one setup list: Home's cards and the header chip count the same essentials of startSteps; Reels has no second card", () => {
+test("one setup list: Home's cards and the number beside Settings are cut from startSteps; Reels has no second card", () => {
   assert.ok(!script.includes("function setupCard()"), "the Reels page's own checklist is gone (BL-115: Home owns it)");
   const body = (name) => { const at = script.indexOf(`function ${name}(`); assert.ok(at > 0, name); return script.slice(at, script.indexOf("\n}", at) + 2); };
   assert.match(body("essentialSteps"), /startSteps\(\)\.filter\(\(s\) => !s\.optional\)/, "the essentials are cut from the one list");
   assert.match(body("homeSteps"), /return essentialSteps\(\)/, "Home's cards are the essentials");
-  assert.match(body("paintStartChip"), /const s = essentialSteps\(\)/, "the header chip counts the same essentials, so '2/4' reads the same everywhere");
+  assert.match(body("paintStartChip"), /setupSteps\(\)/, "the number beside Settings");
+  assert.equal((body("startSteps").match(/set: true/g) || []).length, 3, "videos in and a place to post them; a channel of long videos has its own");
   const steps = body("startSteps");
   assert.doesNotMatch(script.replace(steps, ""), /ok: [^,]*postsLog\.some|ok: [^,]*connected\) \|\|/, "no second copy of a step's test outside startSteps");
   for (const id of ["network", "footage", "reel", "book", "vlogs", "ytvlog"]) {
     assert.ok(steps.includes(`id: "${id}"`), id);
   }
-  // What the cards, the wizard and the palette show: tr(step.key), and the wizard's tr(step.key + ".why").
+  // What the cards and the palette show: tr(step.key).
   const keys = [...steps.matchAll(/\bkey: "([\w.]+)"/g)].map((m) => m[1]);
   assert.ok(keys.length >= 9, "every step names its label");
-  for (const k of new Set(keys)) for (const x of [k, `${k}.why`]) assert.equal(html.split(`"${x}":`).length, 3, `${x} has an English and a Japanese label`);
+  for (const x of new Set(keys)) assert.equal(html.split(`"${x}":`).length, 3, `${x} has an English and a Japanese label`);
 });
 
-test("choosing a language in the setup wizard redraws the whole page, as the header toggle does", () => {
-  const at = script.indexOf("async function wizardAct(");
-  assert.match(script.slice(at, script.indexOf("\n}", at)), /setLang\(/);
-  assert.match(script, /closest\("#lang"\)\) \{ setLang\(/);
+test("setting up is a place of its own, first in the menu: no wizard, and an empty studio opens there (25 Dec 2026)", () => {
+  assert.doesNotMatch(html, /openWizard|id="startBtn"|id="wz"/);
+  assert.match(script, /if \(footNone\(\)\) location\.replace\("#\/setup"\);/, "only from the bare address: a link to a page still opens that page");
+  const say = script.slice(script.indexOf("function suSay("), script.indexOf("function renderSetup("));
+  assert.ok(say.indexOf('tr("su.ready")') < say.indexOf('tr("su.todo")'), "the first video comes before any sign-in");
 });
 
-test("the setup wizard opens only when asked: a new user's first sight is Today's one step (22 Dec 2026)", () => {
-  const at = script.indexOf("function paintStartChip()");
-  assert.doesNotMatch(script.slice(at, script.indexOf("\n}", at)), /openWizard\(/, "the chip is drawn, nothing is opened");
-  assert.match(script, /closest\("#startBtn"\)\) \{ openWizard\(\); return; \}/, "one press on the Setup chip opens it");
+test("the old addresses of Mentions and Reply on Bluesky open them where they stand now, beside the comments", () => {
+  assert.match(script, /location\.replace\("#\/comments\/" \+ \(moved\[1\] === "bluesky" \? "find" : "mentions"\)\)/);
+  assert.match(script, /const CM_TABS = \["comments", "mentions", "find"\];/);
 });
 
 test("the header's project chip always shows the project name, Main included", () => {
@@ -186,10 +187,10 @@ test("a project already open in its own studio opens there at once, not by a swi
   assert.match(script, /tr\("ws\.pendingwhat"/, "a waiting switch says what it waits for");
 });
 
-test("the setup chip waits for the accounts and posts before it calls a studio unfinished", () => {
+test("the number beside Settings waits for the accounts and posts before it calls a studio unfinished", () => {
   // 15 Dec 2026: judged before they arrived, a finished studio read "2/4" in every new browser.
   const at = script.indexOf("function paintStartChip("), body = script.slice(at, at + 900);
-  const gate = body.indexOf("!startKnown"), counts = body.indexOf("done === s.length");
+  const gate = body.indexOf("!startKnown"), counts = body.indexOf("b.hidden = !left");
   assert.ok(at > 0 && gate > 0 && counts > gate, "the facts are asked for before the chip counts");
   assert.match(script.slice(script.indexOf("async function askStartFacts(")), /api\("\/api\/connections"\), api\("\/api\/youtube"\), api\("\/api\/posts"\)/);
 });

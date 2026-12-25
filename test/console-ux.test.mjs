@@ -62,8 +62,8 @@ test("Reels has one navigation under its tabs: the type row and the stage row", 
   const SECTIONS = new Function(`${script.match(/const STEPS = [^\n]+/)[0]}\n${script.match(/const PAGES = \{[\s\S]*?\};/)[0]}\n${script.match(/const FEATURES = \{[\s\S]*?\n\};/)[0]}\n${script.match(/const SECTIONS = [^\n]+/)[0]}\nreturn SECTIONS;`)();
   const make = SECTIONS.find(([s]) => s === "make")[1];
   for (const pg of ["reels", "words", "explainer", "videos", "photos", "product"]) assert.ok(make.includes(pg), `${pg} is a tab of Make`);
-  // The five steps, in the order a video goes through them (docs/journey.md); Settings and the tool list follow.
-  assert.deepEqual(SECTIONS.map(([s]) => s), ["today", "footage", "make", "review", "post", "learn", "settings", "more"]);
+  // The five steps, in the order a video goes through them (docs/journey.md); Settings comes first (25 Dec 2026: what a person does first), the tool list last.
+  assert.deepEqual(SECTIONS.map(([s]) => s), ["settings", "today", "footage", "make", "review", "post", "learn", "more"]);
   assert.deepEqual(SECTIONS.find(([s]) => s === "review")[1], ["review", "versions"]);
   const reels = body("renderReels");
   assert.doesNotMatch(reels, /segBar\(|vxTypeBar\(/, "no third row of states, no second row of types");

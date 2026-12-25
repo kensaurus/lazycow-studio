@@ -92,7 +92,7 @@ document.addEventListener("click", (e) => {
    read every 15 s, and only once a reel is known to be busy, so a sample just started looked as if nothing happened. */
 let fjSig = "", fjAsking = false;
 setInterval(async () => {
-  if (!["home", "review", "reels"].includes(page) || !atHome() || fjAsking || document.visibilityState !== "visible" || !overviewLoaded || !postsLoaded) return;
+  if (!["home", "setup", "review", "reels"].includes(page) || !atHome() || fjAsking || document.visibilityState !== "visible" || !overviewLoaded || !postsLoaded) return;
   const own = overview.reels.filter((r) => !r.house);
   if (own.some((r) => r.rendered)) return;
   fjAsking = true;

@@ -78,7 +78,7 @@ function aliveMark(x, y, colour, big) {
 const ALIVE_COLOUR = { make: "var(--nose)", send: "var(--sky2)", drop: "#ff6b57", ai: "var(--iris)", do: "var(--grass)", bring: "var(--sky2)", open: "var(--sun)", quiet: "var(--sun)" };
 document.addEventListener("pointerdown", (e) => {
   if (e.button || !e.isPrimary) return;
-  const b = e.target.closest?.("button, a.btn, .subtabs a, .tabs a, .jp-st, [role=menuitem], [role=option], .switch"); if (!b || b.disabled || b.closest("#wz, .popwin, #aboutModal")) return;
+  const b = e.target.closest?.("button, a.btn, .subtabs a, .tabs a, .jp-st, [role=menuitem], [role=option], .switch"); if (!b || b.disabled || b.closest(".popwin, #aboutModal")) return;
   aliveMark(e.clientX, e.clientY, ALIVE_COLOUR[b.dataset.kind] || "var(--sun)", !!b.closest(".primary, .rp-key"));
 }, { passive: true });
 

@@ -172,7 +172,7 @@ function fwFull(on) {
   if (page === "posting" || page === "home") setTimeout(() => renderHome(true), 150);  // the rows follow the new height
 }
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && FW.full) fwFull(false); });
-/* A window or a menu over the page has the keyboard to itself: the wizard, the news, More, what needs you, a warning. */
+/* A window or a menu over the page has the keyboard to itself: the news, More, what needs you, a warning. */
 const fwOver = () => [...document.querySelectorAll('.lightbox, .modal.on, .ctxmenu, dialog[open], .dscrim, #probStrip, [aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"]')].some((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
 const fwBusy = (e) => e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || pal || !atHome() || e.target.matches?.("input, textarea, select, [contenteditable]") || fwOver();
 document.addEventListener("keydown", (e) => {
