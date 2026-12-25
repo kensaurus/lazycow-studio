@@ -95,7 +95,7 @@ test("BL-144: Read these N files now closes the picker, reads, and Home shows th
   assert.match(handler, /const read = e\.target\.closest\("\[data-srcread\]"\);\s*if \(read\) \{ read\.disabled = true; foot\.picker = null; foot\.job = \{ status: "running", kind: "watch", label: tr\("fr\.reading"\) \}; renderHome\(true\); \}/);
   assert.match(handler, /foot\.job = await post\("\/api\/sources\/watch", \{\}\)/);
   assert.match(script, /foot\.look = null; loadFootage\(\); loadOverview\(\); loadSources\(\);/, "read: Home counts again");
-  assert.match(script, /if \(atHome\(\) && \(page === "footage" \|\| page === "home"\)\) renderHome\(true\);/);
+  assert.match(script, /if \(atHome\(\) && \["footage", "home", "setup"\]\.includes\(page\)\) renderHome\(true\);/);
 });
 
 function homeFound(foot, calls = []) {

@@ -182,8 +182,8 @@ const JN_WORDS = {
   posting: "schedule book calendar week", results: "results reach numbers views", ideas: "ideas trends competitors", log: "activity log",
   workflow: "workflow steps switches map ワークフロー", connect: "mcp api token agent claude cursor codex vscode connect", accounts: "sign in login networks", keys: "settings options",
 };
-const JN_FOOT = [["health", "camera", "fs.health", "fresh footage film next shoot ideas"], ["library", "layers", "ly_f.lib", "clips films search"], ["map", "grid", "fm_m.tab", "what you filmed subjects"],
-  ["days", "cal", "hp_v.tab", "calendar dates"], ["seen", "eye", "sn_v.tab", "seen again repeated twice"], ["sources", "plus", "ly_f.src", "sources folders import drop box phone google drive"]];
+const JN_FOOT = [["health", "camera", "fs.health", "fresh footage film next shoot ideas"], ["sources", "plus", "ly_f.src", "sources folders import drop box phone google drive"], ["library", "layers", "ly_f.lib", "clips films search"],
+  ["days", "cal", "hp_v.tab", "calendar dates"], ["map", "grid", "fm_m.tab", "what you filmed subjects"], ["seen", "eye", "sn_v.tab", "seen again repeated twice"]];
 const JN_SETS = { general: "everyday runs by itself level", studio: "look dark light motion", brand: "voice tone hashtags", chrome: "extension", google: "youtube", about: "version",
   keys: "api keys fal gemini openai pexels", caps: "budget spend cost money", blocks: "ai blocks helpers", llm: "ollama lm studio local model", fallback: "automatic switching provider down" };
 function jnPlaces() {

@@ -616,46 +616,48 @@ document.addEventListener("change", (e) => {
   if (e.target.matches?.("[data-chpriv]")) { chanPriv = e.target.checked; renderHome(true); }
 });
 
-/* ---------- Today › Comments (GET/POST /api/comments…, py/studio/comments.py) ----------
+/* ---------- Post › Comments (GET/POST /api/comments…, py/studio/comments.py) ----------
    Every comment from YouTube, Bluesky and the Facebook Page in one list. A reply is drafted only from the owner's own
-   answers; the owner sends it, or turns on "Answer plain questions by myself" for saved answers only. */
-let cmView = null, cmBusy = false, cmFilter = "open";
+   answers; the owner sends it, or turns on "Answer plain questions for me" for saved answers only. */
+let cmView = null, cmBusy = false, cmFilter = "open", cmTab = "comments";
+/* People, in one place (25 Dec 2026: the comments were under Today, the mentions and the posts worth a reply under Learn):
+   who wrote to you, who named you, and whom to answer first. #/comments, #/comments/mentions, #/comments/find. */
+const CM_TABS = ["comments", "mentions", "find"];
 async function loadComments() {
   try { cmView = await api("/api/comments"); } catch (err) { cmView = cmView || { items: [], counts: {}, networks: {}, settings: {}, answers: { topics: {} }, topics: [], error: err.message }; }
   // never redraw over a reply being typed
   if (page === "comments" && !document.activeElement?.closest?.("#home form")) renderHome(true);
-  else if (page === "results") renderHome(true);
   else paintNav();
-}
-function cmLine() {
-  if (cmView === null) { cmView = undefined; loadComments(); }
-  const n = cmView?.counts?.open || 0, q = cmView?.counts?.questions || 0;
-  if (!cmView || !n) return "";
-  return `<p class="cmline">${ico("chat", "sm")} <a href="#/comments"><b>${tr(q ? "cm.line.q" : "cm.line", { n, q })}</b></a></p>`;
+  if (page === "home" && atHome() && cmView?.counts?.open) renderHome(true);  // Today says it in its first line
+  else homeNeedsPaint();
 }
 const CM_NETS = ["youtube", "bluesky", "facebook", "gbp"];
 function renderComments() {
   if (cmView === null) { cmView = undefined; loadComments(); }
-  const head = `<div class="pagehead">${crumbs([tr("nav.results"), "#/results"], [tr("sub.comments")])}<span class="grow"></span>
-    <button class="primary" data-cmcheck="1" ${cmBusy ? "disabled" : ""} data-kind="bring">${ico(cmBusy ? "hourglass" : "refresh", "sm")}${tr(cmBusy ? "cm.checking" : "cm.check")}</button></div>`;
+  const tab = (k, key, n) => `<a role="tab" href="#/comments${k === "comments" ? "" : "/" + k}" class="${k === cmTab ? "on" : ""}" aria-selected="${k === cmTab}"><span>${esc(tr(key))}</span>${n ? ` <b class="subn">${n}</b>` : ""}</a>`;
+  const check = `<button class="cm-check" data-cmcheck="1" ${cmBusy ? "disabled" : ""} data-kind="bring">${ico(cmBusy ? "hourglass" : "refresh", "sm")}${tr(cmBusy ? "cm.checking" : "cm.check")}</button>`;
+  const head = `<div class="pagehead">${crumbs([tr("nav.posting"), "#/posting"], [tr("sub.comments")])}</div>
+    <nav class="itabs cm-tabs" role="tablist" aria-label="${esc(tr("sub.comments"))}">${tab("comments", "cm.tab", cmView?.counts?.open)}${tab("mentions", "ws_x.mn.tab")}${tab("find", "bsr.tab")}</nav>`;
+  if (cmTab !== "comments") { $("#home").innerHTML = `${head}<div class="cm-more">${cmTab === "mentions" ? mnHtml() : bsrHtml()}</div>`; return; }
   if (!cmView) { $("#home").innerHTML = head + loadingHtml(tr("sub.comments")); return; }
   const V = cmView, S = V.settings || {}, A = V.answers || { topics: {} };
   const netRow = (n) => {
     const st = V.networks?.[n];
-    const say = !st ? `<span class="meta">${tr("cm.notyet")}</span>`
-      : st.need === "scope" ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")} <a href="#/accounts">${tr("nav.accounts")}</a></span>`
-      : st.need === "connect" && n === "gbp" ? `<span class="meta">${esc(st.say || "")} <a class="linkish" href="/api/youtube/connect?extra=gbp">${esc(tr("rc_x.gbp.allow"))}</a></span>`
-      : st.need === "pick" ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")} <a class="linkish" href="#/results/where" data-rcseg="gbp">${esc(tr("rc_x.gbp.pick"))}</a></span>`
-      : st.need === "connect" ? `<span class="meta">${tr("cm.notconnected")} <a href="#/accounts">${tr("nav.accounts")}</a></span>`
-      : st.need === "wait" ? `<span class="meta">${ico("clock", "sm")} ${esc(st.say || "")}</span>`
-      : st.need === "apply" ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")} ${esc(tr("cm.applyhow"))} <a class="linkish" href="${escUrl(st.form || "")}" target="_blank" rel="noopener">${esc(tr("rc_x.gbp.apply"))} ↗</a></span>`
-      : st.ok === false ? `<span class="warnline">${ico("alert", "sm")} ${esc(st.say || "")}</span>`
-      : countHtml("chat", st.count || 0, tr(st.older ? "cm.netold" : "cm.netok", { n: st.count || 0, o: st.older || 0, t: whenText(st.checked) }));
-    return `<li>${netLogo(n, "sm")} <b>${esc(NET_NAME[n] || n)}</b> ${say}</li>`;
+    const name = NET_NAME[n] || n, fix = (href, key, attrs = "") => `<a class="cm-fix" href="${href}" ${attrs}>${esc(tr(key))}</a>`;
+    const [say, act] = !st ? [tr("cm.notyet"), ""]
+      : st.need === "scope" ? [st.say || "", fix("#/accounts", "jn_r.fix")]
+      : st.need === "connect" && n === "gbp" ? [st.say || "", fix("/api/youtube/connect?extra=gbp", "rc_x.gbp.allow")]
+      : st.need === "pick" ? [st.say || "", fix("#/results/where", "rc_x.gbp.pick", 'data-rcseg="gbp"')]
+      : st.need === "connect" ? [tr("cm.notconnected"), fix("#/accounts", "su.connect")]
+      : st.need === "wait" ? [st.say || "", ico("clock", "sm")]
+      : st.need === "apply" ? [`${st.say || ""} ${tr("cm.applyhow")}`, fix(escUrl(st.form || ""), "rc_x.gbp.apply", 'target="_blank" rel="noopener"')]
+      : st.ok === false ? [st.say || "", ico("alert", "sm")]
+      : [tr(st.older ? "cm.netold" : "cm.netok", { n: st.count || 0, o: st.older || 0, t: whenText(st.checked) }), `<b>${st.count || 0}</b>`];
+    return `<li class="${st?.ok === false || st?.need ? "off" : ""}" title="${esc(`${name}: ${say}`)}">${netLogo(n, "sm")}${act}<span class="sr">${esc(`${name}: ${say}`)}</span></li>`;
   };
   const states = ["open", "answered", "skipped", "quiet"];
   const items = (V.items || []).filter((x) => x.state === cmFilter);
-  const lately = (V.items || []).filter((x) => x.state === "answered").slice(0, 6);  // an empty inbox shows the last answers
+  const lately = (V.items || []).filter((x) => x.state === "answered").slice(0, 12);  // an empty inbox shows the last answers
   const topicName = (t) => (CM_TOPIC[t] ? tr(CM_TOPIC[t]) : t);
   const card = (x) => {
     const on = x.video?.title || x.video?.slug ? `<span class="meta">${tr("cm.on")} ${x.video.slug ? `<a href="#/reel/${esc(x.video.slug)}">${esc(x.video.title || x.video.slug)}</a>` : esc(x.video.title)}</span>` : "";
@@ -679,29 +681,29 @@ function renderComments() {
     } else if (x.state === "skipped") {
       foot = `<div class="row-tight"><button type="button" data-cmskip="${esc(x.id)}" data-cmon="0" data-kind="quiet">${tr("cm.unskip")}</button>${open}</div>`;
     } else foot = `<div class="row-tight">${open}</div>`;
-    return `<article class="cmcard st-${esc(x.state)}"><div class="cmhead">${netLogo(chOf(x.network), "sm")}<b>${esc(x.author || "—")}</b>${x.stars ? `<span class="cmstars" aria-label="${esc(tr("cm.stars", { n: x.stars }))}">${"★".repeat(x.stars)}${"☆".repeat(5 - x.stars)}</span>` : ""}<span class="meta">${esc(whenText(x.at))}</span>${chips}</div>
-      ${x.state !== "open" && x.text.length > 320 ? `<details class="cm-long"><summary><span class="cmtext">${esc(x.text.slice(0, 240).replace(/\s+\S*$/, ""))}…</span> <span class="linkbtn">${esc(tr("jn_l.all"))}</span></summary><p class="cmtext">${esc(x.text)}</p></details>` : `<p class="cmtext">${esc(x.text)}</p>`}${on}${foot}</article>`;
+    return `<article class="cmcard st-${esc(x.state)}">${netLogo(chOf(x.network))}<div class="cm-said"><div class="cmhead"><b>${esc(x.author || "—")}</b>${x.stars ? `<span class="cmstars" aria-label="${esc(tr("cm.stars", { n: x.stars }))}">${"★".repeat(x.stars)}${"☆".repeat(5 - x.stars)}</span>` : ""}<span class="meta">${esc(whenText(x.at))}</span>${chips}</div>
+      ${x.state !== "open" && x.text.length > 320 ? `<details class="cm-long"><summary><span class="cmtext">${esc(x.text.slice(0, 240).replace(/\s+\S*$/, ""))}…</span> <span class="linkbtn">${esc(tr("jn_l.all"))}</span></summary><p class="cmtext">${esc(x.text)}</p></details>` : `<p class="cmtext">${esc(x.text)}</p>`}${on}</div>${foot}</article>`;
   };
   const savedN = (V.topics || []).filter((t) => A.topics?.[t]?.saved).length;
-  const ansForm = `<details class="sheet cmanswers" ${renderComments.answersOpen ? "open" : ""}><summary><b>${tr("cm.answers")}</b> <span class="meta">${tr("cm.answers.count", { n: savedN, of: (V.topics || []).length })} </span>${why("cm.answers.hint")}</summary>
+  const ansForm = `<section class="sheet cmanswers" id="cmAnswers"><h2>${tr("cm.answers")}${why("cm.answers.hint")}</h2>
     ${A.link ? "" : `<p class="warnline">${ico("info", "sm")} ${tr("cm.answers.nolink")}</p>`}
     <form data-cmanswers="1">${(V.topics || []).map((t) => { const a = A.topics?.[t] || {}; return `<fieldset class="cmans"><legend>${esc(topicName(t))} <span class="meta">${a.saved ? `${ico("check", "sm")} ${tr("cm.saved")}` : tr("cm.unsavedtag")}</span></legend>
       <label><span class="meta">日本語</span><textarea name="${t}.ja" rows="2">${esc(a.ja || "")}</textarea></label><label><span class="meta">English</span><textarea name="${t}.en" rows="2">${esc(a.en || "")}</textarea></label></fieldset>`; }).join("")}
       <label class="cmlink"><span class="meta">${tr("cm.link")}</span><input name="link" type="url" value="${esc(A.link || "")}" placeholder="https://"></label>
-      <button class="primary" type="submit" data-kind="do">${ico("save", "sm")}${tr("cm.saveanswers")}</button></form></details>`;
+      <button class="primary" type="submit" data-kind="do">${ico("save", "sm")}${tr("cm.saveanswers")}</button></form></section>`;
+  const open = !!renderComments.answersOpen, quiet = !items.length && cmFilter === "open";
   $("#home").innerHTML = `${head}
-    <p class="intro">${tr("cm.intro")}</p>
     ${V.error ? `<p class="warnline">${ico("alert", "sm")} ${esc(V.error)}</p>` : ""}
-    <div class="cm-desk"><div class="cm-main"><div class="seg cmfilter">${states.map((k) => `<button data-cmf="${k}" class="${k === cmFilter ? "on" : ""}">${tr(CM_STATE[k])} <b>${V.counts?.[k] || 0}</b></button>`).join("")}</div>
-    <div class="cmlist">${items.length ? items.map(card).join("") : `<div class="empty">${ico("chat")}<b>${tr(cmFilter === "open" ? "cm.none.open" : "cm.none")}</b>${cmFilter === "open" ? `<span>${tr("cm.none.hint")}</span>` : ""}</div>`}</div>
-    ${!items.length && cmFilter === "open" && lately.length ? `<h2 class="cmlately">${tr(CM_STATE.answered)}</h2><div class="cmlist">${lately.map(card).join("")}</div>` : ""}</div>
-    <div class="cm-side"><h2 class="cmsettings">${tr("cm.settings")}</h2>
-    <div class="twocol cmtop"><section class="sheet"><h2>${tr("cm.where")}${whyText(`${tr("cm.unsupported")}${V.checked ? ` ${tr("cm.checked", { t: whenText(V.checked) })}` : ""}`)}</h2><ul class="cmnets">${CM_NETS.map(netRow).join("")}</ul></section>
-    <section class="sheet"><h2>${tr("cm.auto.h")}${why("cm.auto.rules", { w: S.wait || 20, c: S.cap || 6 })}</h2>
-      <label class="cmswitch"><input type="checkbox" data-cmauto="1" ${S.auto ? "checked" : ""}> <b>${tr("cm.auto.on")}</b></label>
+    <div class="cm-head"><div class="seg cmfilter">${states.map((k) => `<button data-cmf="${k}" class="${k === cmFilter ? "on" : ""}" aria-pressed="${k === cmFilter}">${tr(CM_STATE[k])} <b>${V.counts?.[k] || 0}</b></button>`).join("")}</div>
+      <ul class="cmnets" aria-label="${esc(tr("cm.where"))}">${CM_NETS.map(netRow).join("")}</ul>${whyText(`${tr("cm.intro")} ${tr("cm.unsupported")}${V.checked ? ` ${tr("cm.checked", { t: whenText(V.checked) })}` : ""}`)}
+      <span class="grow"></span>${quiet ? "" : check}
+      <button type="button" class="cm-set" data-kind="quiet" data-cmset="1" aria-expanded="${open}" aria-controls="cmSet">${ico("chat", "sm")}${tr("cm.answers")} <b>${savedN}/${(V.topics || []).length}</b>${ico("chev-r", "sm")}</button></div>
+    ${open ? `<div class="cm-setbox" id="cmSet"><section class="sheet cm-auto"><h2>${tr("cm.auto.h")}${why("cm.auto.rules", { w: S.wait || 20, c: S.cap || 6 })}</h2>
+      <label class="switch cmswitch"><input type="checkbox" data-cmauto="1" ${S.auto ? "checked" : ""}> <span>${tr(S.auto ? "uix.on" : "uix.off")}</span></label>
       <label class="meta">${tr("cm.cap")} <input type="number" min="1" max="30" value="${S.cap || 6}" data-cmcap="1" style="width:5em"></label>
-      ${meterHtml(S.sentToday || 0, S.cap || 6, tr("cm.today", { n: S.sentToday || 0, c: S.cap || 6 }))}</section></div>
-    ${ansForm}</div></div>`;
+      ${meterHtml(S.sentToday || 0, S.cap || 6, tr("cm.today", { n: S.sentToday || 0, c: S.cap || 6 }))}</section>${ansForm}</div>` : ""}
+    ${quiet ? `${stageHtml({ say: tr("cm.none.open"), sub: tr("cm.none.hint"), act: check, cls: lately.length ? "half cm-quiet" : "cm-quiet" })}${lately.length ? `<h2 class="cmlately">${tr("cm.lately")}</h2><div class="cmlist">${lately.map(card).join("")}</div>` : ""}`
+      : `<div class="cmlist">${items.length ? items.map(card).join("") : `<div class="empty">${ico("chat")}<b>${tr("cm.none")}</b></div>`}</div>`}`;
 }
 async function cmPost(path, body, okMsg) {
   try {
@@ -714,9 +716,10 @@ async function cmPost(path, body, okMsg) {
   finally { if (page === "comments") renderHome(true); }
 }
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest?.("[data-cmcheck],[data-cmskip],[data-cmf],[data-cmanswersopen]");
+  const t = e.target.closest?.("[data-cmcheck],[data-cmskip],[data-cmf],[data-cmanswersopen],[data-cmset]");
   if (!t) return;
   if (t.dataset.cmf) { cmFilter = t.dataset.cmf; renderHome(true); return; }
+  if (t.dataset.cmset) { renderComments.answersOpen = !renderComments.answersOpen; renderHome(true); $("#home .cm-set")?.focus({ preventScroll: true }); return; }
   if (t.dataset.cmanswersopen) { renderComments.answersOpen = true; renderHome(true); $("#home .cmanswers")?.scrollIntoView({ block: "start" }); return; }
   if (t.dataset.cmskip) { await cmPost("/api/comments/skip", { id: t.dataset.cmskip, on: t.dataset.cmon !== "0" }); return; }
   if (t.dataset.cmcheck) {
@@ -1155,7 +1158,7 @@ function renderResults() {
   lyKeepFocus(() => { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results")])}<span class="grow"></span>
       ${postsLog.some((x) => x.status === "posted") ? `<button class="primary" data-perfcollect="1" ${perfBusy ? "disabled" : ""} data-kind="bring">${ico(perfBusy ? "hourglass" : "refresh", "sm")}${tr(perfBusy ? "res.collecting" : "res.collect")}</button>` : ""}</div>
     ${resTabs.length < 2 ? "" : `<nav class="itabs rb-tabs" aria-label="${esc(tr("nav.results"))}">${resTabs.map((k) => `<a href="${rbHash(k)}" class="${k === resTab ? "on" : ""}" ${k === resTab ? 'aria-current="page"' : ""}>${tr(RES_TABS[k])}${k === "posts" && tableView?.rows ? ` <span>${tableView.rows.filter((x) => !x.retired).length}</span>` : ""}</a>`).join("")}</nav>`}
-    ${resTab === "overview" ? jnLearnSay() + cmLine() : ""}
+    ${resTab === "overview" ? jnLearnSay() : ""}
     ${perfCollect ? `<div class="sheet"><p class="lead">${esc(perfCollect.summary || "")}</p>
       ${(perfCollect.problems || []).map((x) => `<p class="warnline">${ico("alert", "sm")} ${esc(x.error)}</p>`).join("")}
       ${(perfCollect.notes || []).map((x) => `<p class="meta">${ico("info", "sm")} ${esc(x)}</p>`).join("")}</div>` : ""}

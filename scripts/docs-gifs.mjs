@@ -2,7 +2,7 @@
 /*
  * FILE: scripts/docs-gifs.mjs
  * PURPOSE: Record one short animated GIF per studio page for the docs (README, npm README, user guide, the kensaur.us
- *          story), each framed as a 90s program window (title bar, buttons, status bar), like the studio's own wizard.
+ *          story), each framed as a 90s program window (title bar, buttons, status bar), like the studio's own About.
  * USAGE:   node scripts/docs-gifs.mjs [--url http://127.0.0.1:4317] [--out docs/img/pages] [--only reels,posting] [--lang ja]
  *          The README hero: node scripts/docs-gifs.mjs --only approve --out <dir>, then copy approve.gif to docs/img/.
  *          Needs a running studio, Google Chrome, and ffmpeg (STUDIO_TOOLS or PATH).
@@ -62,8 +62,8 @@ const SCENES = {
     { go: "#/log/activity" }, { hold: 18 }, { scroll: 400, frames: 8 }, { hold: 8 }] },
   accounts: { title: "ACCOUNTS.EXE", status: "Settings: each network, how it gets posted, and what to do next", statusJa: "設定：SNSごとの投稿方法と、次にやること", steps: [
     { go: "#/accounts", settle: 8000 }, { hold: 12 }, { scroll: 520, frames: 10 }, { hold: 10 }] },
-  setup: { title: "SETUP.EXE", status: "Setup: the InstallShield-style wizard walks through every step", statusJa: "セットアップ：InstallShield風のウィザードで手順をひとつずつ", steps: [
-    { go: "#/" }, { hold: 4 }, { js: "openWizard()" }, { hold: 12 }, { click: ".wzfoot .def" }, { hold: 10 }, { click: ".wzfoot .def" }, { hold: 10 }, { key: "Escape" }, { hold: 2 }] },
+  setup: { title: "SETUP.EXE", status: "Settings: what is set up, and what is left", statusJa: "設定：済んだことと、残っていること", steps: [
+    { go: "#/setup", settle: 9000 }, { hold: 22 }, { scroll: 400, frames: 8 }, { hold: 10 }] },
   popups: { title: "DONOTCLICK.EXE", status: "The 90s pop-up tour: Lazy Kenji explains every page (opt in, Esc stops it)", statusJa: "1999年風ポップアップの案内：Lazy Kenji が各ページを説明（任意、Escで終了）", steps: [
     { go: "#/" }, { hold: 4 }, { js: "POP.start()" }, { hold: 40 }, { key: "Escape" }, { hold: 4 }] },
   // The README hero (docs/img/approve.gif): a reel plays, the pointer comes to rest on Approve (it is never pressed), then
@@ -120,10 +120,10 @@ const BLUR = (pats) => {
     let hit = null; for (const rx of rxs) { const m = rx.exec(v); if (m && m[0] && (!hit || m.index < hit.index || (m.index === hit.index && m[0].length > hit[0].length))) hit = m; }
     if (!hit) return;
     // The whole handle or address, not the half that matched ("@name.camp" showed ".camp").
-    let from = hit.index, to = from + hit[0].length; while (from && /[\w@.-]/.test(v[from - 1])) from--; while (to < v.length && /[\w@.-]/.test(v[to])) to++;
+    let from = hit.index, to = from + hit[0].length; while (from && /[\w@.&-]/.test(v[from - 1])) from--; while (to < v.length && /[\w@.&-]/.test(v[to])) to++;
     const word = v.slice(from, to), after = n.splitText(from); after.nodeValue = after.nodeValue.slice(word.length);
     const b = document.createElement("span"); b.dataset.lcBlur = "1"; b.textContent = word;
-    b.style.cssText = "display:inline-block;filter:blur(6px)"; p.insertBefore(b, after); one(after);
+    b.style.cssText = "display:inline-block;filter:blur(max(6px, .55em))"; p.insertBefore(b, after); one(after);
   };
   const scan = (root) => { if (root.nodeType === 3) return one(root); if (root.nodeType !== 1) return;
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), all = []; for (let n; (n = w.nextNode());) all.push(n); all.forEach(one); };
@@ -145,10 +145,10 @@ async function record(browser, name, scene) {
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   const VW = scene.vw || W, VH = scene.vh || H;
   const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1, locale: LANG === "ja" ? "ja-JP" : "en-GB" });
-  // A first visit: no "seen" flags that would hide the wizard, the chosen language set.
+  // A first visit: no "seen" flags, the chosen language set.
   // Motion on (the GIFs show the studio's animations whatever the recording machine asks for) and the scene's colours.
   await ctx.addInitScript(([lang, theme]) => { try {
-    localStorage.setItem("studio.lang", lang); localStorage.setItem("lc.wz.seen", "1");
+    localStorage.setItem("studio.lang", lang);
     localStorage.setItem("studio.motion", "on"); localStorage.setItem("studio.motionHint", "1");
     localStorage.setItem("studio.theme", theme || "light");
   } catch { /* ignore */ } }, [LANG, scene.theme || ""]);
@@ -181,7 +181,7 @@ async function record(browser, name, scene) {
         if (/Please wait|Loading |Laying out|お待ちください|読み込み中/.test(t) || t.length <= 200) return false;
         if ([...document.querySelectorAll("#home .skel")].some((e) => e.getClientRects().length)) return false;  // grey bars: still filling in
         if (ready && !document.querySelector(ready)?.getClientRects().length) return false;
-        const inView = (e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.bottom > 0 && r.top < innerHeight; };
+        const inView = (e) => { const r = e.getBoundingClientRect(); return r.width > 2 && r.bottom > 0 && r.top < innerHeight && e.checkVisibility(); };  // not one inside a closed fold
         return [...document.images].every((i) => !inView(i) || (i.complete && i.naturalWidth > 0))
           && [...document.querySelectorAll("video")].every((v) => !inView(v) || v.preload === "none" || v.readyState >= 2);
       }, s.ready || "", { timeout: 90000, polling: 400 }).catch(() => { throw new Error(`${name}: ${s.go} still loading after 90 s (the studio is busy?): nothing written`); });

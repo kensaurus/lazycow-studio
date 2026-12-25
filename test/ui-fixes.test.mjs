@@ -44,14 +44,6 @@ test("Help is in the phone header, About is one press away from Help, and Projec
   assert.match(fn("paintNav"), /!noSec && b\.dataset\.sec === secOf\(page\)/);
 });
 
-test("the wizard's title-bar close stays a small button on a phone, and its count is the header chip's", () => {
-  assert.doesNotMatch(html, /#wz \.w9ver \{ width: 100%; \} #wz \.w9btn \{ min-width: 0; flex: 1; \}/);
-  assert.match(html, /#wz \.w9foot \.w9btn \{ min-width: 0; flex: 1; \}/);
-  const wiz = fn("paintWizard");
-  assert.match(wiz, /const ess = steps\.filter\(\(x\) => !x\.optional\)/);
-  assert.match(wiz, /tr\("wz\.ready", \{ d: done, n: en \}\)/);
-});
-
 test("phone pages fit 390 px: the explainer list, AI helpers, the Words table, a folder path and the page tabs", () => {
   assert.match(html, /\.ex-md \{ height: auto; min-height: 0; grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(html, /@media \(max-width: 760px\) \{ \.ks-body \.ab \{ grid-template-columns: 30px minmax\(0, 1fr\); \} \}/);
@@ -59,17 +51,15 @@ test("phone pages fit 390 px: the explainer list, AI helpers, the Words table, a
   assert.match(html, /\.sn-facts \.srcpath \{[^}]*white-space: normal; overflow-wrap: anywhere;/);
 });
 
-test("plain words: the restart note, the wizard's greeting, and Remotion's licence in About", () => {
+test("plain words: the restart note and Remotion's licence in About", () => {
   const fixes = html.slice(html.indexOf("UI fixes from the 30 Nov 2026 screenshot audit"));
   assert.match(fixes, /"sys\.stale": "A newer version of the studio is ready\. Restart to use it\."/);
-  assert.match(fixes, /"kenji\.hi": "Hi\. Point me at your footage and I'll make your first reels\."/);
   const remotion = [...fixes.matchAll(/"u_about\.remotionv": "(.*)",$/gm)].map((m) => m[1]);
   assert.equal(remotion.length, 2, "English and Japanese");
   for (const v of remotion) assert.ok(v.includes("https://www.remotion.dev/license"), v);
   assert.match(remotion[0], /up to 3 employees\. A company with more than 3 employees needs a/);
   assert.match(remotion[1], /従業員3人までの営利企業なら無料です。従業員が4人以上の会社/);
   assert.match(fn("openAbout"), /tr\("u_about\.remotion"\)/);
-  assert.match(fn("paintWizard"), /kenji-wave\.png/, "the mascot stays");
 });
 
 test("a booked YouTube post's picture falls back to the reel's cover", () => {
@@ -234,7 +224,7 @@ test("an opened Reject form comes onto the screen: the card scrolls on a phone, 
 
 test("Comments sends a Google account with several listings to the listing picker, not to another sign-in", () => {
   const line = html.split("\n").find((l) => l.includes('st.need === "pick"')) || "";
-  assert.match(line, /href="#\/results\/where" data-rcseg="gbp"/);
+  assert.match(line, /fix\("#\/results\/where", "rc_x\.gbp\.pick", 'data-rcseg="gbp"'\)/);
 });
 
 test("an AI review's fixes are read as sentences and shown beside its mismatches, in the editor and under an app video (BL-076)", () => {

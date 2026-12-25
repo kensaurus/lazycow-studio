@@ -1,4 +1,4 @@
-/* ---------- Research › For your website and Research › Mentions ----------
+/* ---------- Research › For your website and Post › Comments › Mentions ----------
    For your website (py/studio/website.py, studio/searchconsole.py, BL-253): each reel on YouTube as an embed with its
    VideoObject data to paste into a page, an llms.txt draft, and what people searched on Google before they found the
    site. Mentions (py/studio/mentions.py, BL-251): other people's Bluesky posts and YouTube videos that name the project.
@@ -54,9 +54,9 @@ function webHtml() {
 }
 async function mnLoad(fresh) {
   if (site.mnBusy) return;
-  site.mnBusy = true; if (page === "ideas") renderHome(true);
+  site.mnBusy = true; if (page === "comments") renderHome(true);
   try { site.mn = await api("/api/mentions" + (fresh ? "?fresh=1" : "")); } catch (e) { site.mn = { error: e.message }; }
-  site.mnBusy = false; if (page === "ideas") renderHome(true);
+  site.mnBusy = false; if (page === "comments") renderHome(true);
 }
 function mnHtml() {
   if (site.mn === null && !site.mnBusy) setTimeout(() => mnLoad(false), 0);

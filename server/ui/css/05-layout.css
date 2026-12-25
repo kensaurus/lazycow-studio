@@ -104,7 +104,7 @@
   .c-scrubbar i { position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--f, 0) * 100%); background: var(--pop); }
   .c-scrubbar b { position: absolute; right: 6px; bottom: 7px; font: 700 10.5px/1 var(--mono); color: #fff; font-variant-numeric: tabular-nums; }
   .rvposter { position: relative; overflow: hidden; } .rvposter > svg.i { position: relative; z-index: 3; }
-  /* Settings › History: the job swimlane */
+  /* Today › History: the job swimlane */
   .c-swim { margin: 4px 0 16px; border: 1px solid var(--ink); background: var(--panel); }
   .c-sw-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border-bottom: 1px solid var(--ink); }
   .c-sw-head h3 { margin: 0; font-size: var(--fs-md); display: flex; gap: 6px; align-items: center; }

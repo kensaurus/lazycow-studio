@@ -3,10 +3,9 @@ let researchView = null; const ideasRes = {}, ideasBusy = {};
 const IDEA_TOOLS = [
   ["ideas", "search", "idea.ideas", "idea.ideashint"], ["events", "cal", "idea.events", "idea.eventshint"],
   ["site-check", "check", "idea.site", "idea.sitehint"], ["page", "globe", "idea.page", "idea.pagehint"], ["links", "link", "idea.links", "idea.linkshint"],
-  ["bluesky", "chat", "bsr.tab", "bsr.advice"],  // BL-100: not a Firecrawl tool, drawn by bsrHtml()
-  ["website", "globe", "ws_x.tab", "ws_x.tabhint"], ["mentions", "users", "ws_x.mn.tab", "ws_x.mn.hint"],  // 30-site.js: no Firecrawl key needed
+  ["website", "globe", "ws_x.tab", "ws_x.tabhint"],  // 30-site.js: no Firecrawl key needed
 ];
-const IDEA_OWN = { bluesky: () => bsrHtml(), website: () => webHtml(), mentions: () => mnHtml() };  // tabs drawn by their own part
+const IDEA_OWN = { website: () => webHtml() };  // a tab drawn by its own part
 async function loadResearch() { try { researchView = await api("/api/research"); } catch { researchView = { ready: false }; } if (page === "ideas") renderHome(true); }
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const srcChip = (u) => `<a class="src" href="${escUrl(u)}" target="_blank" rel="noopener" title="${esc(u)}">${ico("globe", "sm")}${esc(host(u))}</a>`;
@@ -674,7 +673,7 @@ function renderIdeas() {
   const ready = researchView?.ready && !spentOut;  // 15 Dec 2026: "Research is ready. 0 credits left" with the button on
   const tool = IDEA_TOOLS.find((t) => t[0] === ideaTab) || IDEA_TOOLS[0];
   const [k, icon, title] = tool;
-  const hue = { ideas: 45, events: 200, "site-check": 145, page: 265, links: 15, bluesky: 210, website: 160, mentions: 330 };
+  const hue = { ideas: 45, events: 200, "site-check": 145, page: 265, links: 15, website: 160 };
   const busy = ideasBusy[k], res = ideasRes[k], can = (t) => ready || (t === "links" && !!researchView);  // checking links opens them itself: it needs no credits
   const LOOK = IDEA_TOOLS.filter((t) => !IDEA_OWN[t[0]]), own = IDEA_TOOLS.filter((t) => IDEA_OWN[t[0]]);
   const waited = busy ? Math.round((Date.now() - (ideaStarted[k] || Date.now())) / 1000) : 0;
@@ -705,20 +704,20 @@ document.addEventListener("click", async (e) => {
   catch (err) { ideasRes[k] = { error: err.message.replace(/^\w*Error: /, "") }; }
   ideasBusy[k] = false; renderHome(true); loadResearch();
 });
-/* ---------- Reply to these today (BL-100): Ideas › Reply on Bluesky. Recent Japanese Bluesky posts in the project's
+/* ---------- Reply to these today (BL-100): Post › Comments › Find people. Recent Japanese Bluesky posts in the project's
    topics worth a real reply by hand, and accounts worth following (GET /api/engage/bluesky, py/studio/engage.py,
    cached an hour). Read-only: the owner opens each post on Bluesky and answers there; the studio never posts, likes
    or follows. Prefix bsr-. ---------- */
 let bsrView = null, bsrBusy = false;
 async function bsrLoad(fresh = false) {
   if (bsrBusy) return;
-  bsrBusy = true; if (page === "ideas") renderHome(true);
+  bsrBusy = true; if (page === "comments") renderHome(true);
   try {
     const r = await fetch("/api/engage/bluesky" + (fresh ? "?fresh=1" : ""));
     const j = await r.json().catch(() => ({}));
     bsrView = r.ok ? j : { error: j.error || String(r.status), code: j.code || "error" };
   } catch (err) { bsrView = { error: err.message, code: "offline" }; }
-  bsrBusy = false; if (page === "ideas") renderHome(true);
+  bsrBusy = false; if (page === "comments") renderHome(true);
 }
 const bsrNum = (n) => Number(n || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
 function bsrHtml() {

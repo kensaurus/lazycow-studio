@@ -8,7 +8,7 @@ OVERVIEW: Who talks about the project (BL-251): recent Bluesky posts (app.bsky.f
 DEPENDENCIES: studio.engage (Reader: Bluesky's public host, then the signed-in account), studio.youtube (_get),
               studio.research (_llm), studio.brand
 NAMED EXPORTS: terms, gather, sort, mentions, main
-PHASE: Research › Mentions; GET /api/mentions; MCP mentions
+PHASE: Post › Comments › Mentions; GET /api/mentions; MCP mentions
 """
 from __future__ import annotations
 

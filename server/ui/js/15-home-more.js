@@ -5,7 +5,7 @@
    startSteps) and never stack on Home as cards: someone new sees what needs them and what goes out next, someone
    returning the loop, what goes out next, what needs them and last week in one line. Built from the renderers and data
    the other pages already use; ≤ 1.5 screens. */
-// The essentials of the one setup list (startSteps in 08-palette-wizard.js), as the header chip counts them.
+// The essentials of the one setup list (startSteps in 08-palette-wizard.js).
 function homeSteps() { return essentialSteps(); }
 /* Starter stories: the gallery is on Make reels. When the page has its list (mkStarterStories(): [{id, title, icon?}] in
    the page's language), Home shows its first four as cards; without it, one link. Each opens Make reels, the story's id in
@@ -33,7 +33,7 @@ function homeLookLoad() {
   foot.look = { ...(l || {}), busy: true, at: Date.now() };
   api("/api/sources?look=1").then((v) => { foot.look = { at: Date.now(), new: v?.last?.new || 0, sources: v?.last?.sources || [] }; },
     () => { foot.look = { at: Date.now(), new: 0, sources: [] }; })
-    .finally(() => { if (atHome() && page === "home" && foot.look?.new) renderHome(true); });
+    .finally(() => { if (atHome() && ["home", "setup"].includes(page) && foot.look?.new) renderHome(true); });
 }
 function homeFoundHtml() {
   homeLookLoad();
@@ -104,6 +104,7 @@ function renderHomePage() {
   const L = lang === "ja" ? "ja-JP" : "en-GB";
   const head = `<div class="pagehead">${crumbs([tr("nav.today")])}<span class="meta">${esc(new Date().toLocaleDateString(L, { weekday: "long", day: "numeric", month: "long", timeZone: audTz() }))}</span></div>${homeInSampleHtml()}`;
   if (!overviewLoaded || !postsLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.today")); return; }
+  if (cmView === null) { cmView = undefined; loadComments(); }  // somebody waiting for an answer is one of the things that need you
   loadToday(); loadFootHealth(); if (!board.at) loadJobs();
   // On the way to the first reel: that one card, and nothing about filming more or an empty posting list (37-first-reel.js).
   const fj = fjState();
@@ -144,7 +145,7 @@ function renderMore() {
   const card = (id) => `<li><a class="mt-card" href="${ftHref(id)}" title="${esc(`${tr(FEATURES[id].help)} (${uiUsedLine(id)})`)}">${kTile({ icon: ftIcon(id), hue: { today: 198, footage: 175, make: 28, review: 45, post: 215, learn: 145, settings: 262 }[FEATURES[id].sec] ?? 198 })}
     <span class="mt-txt"><b>${esc(ftName(id))}</b></span></a></li>`;
   // BL-139: one short group per section (its name said once, not on every card), so the page fits two phone screens.
-  const SECS = ["today", ...STEPS, "settings"];
+  const SECS = ["settings", "today", ...STEPS];
   const groups = SECS.map((s) => [s, ids.filter((id) => FEATURES[id].sec === s)]).concat([["", ids.filter((id) => !SECS.includes(FEATURES[id].sec))]]).filter(([, l]) => l.length);
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.more")])}${whyText(`${tr("mt.lead")} ${tr("mt.private")}`)}</div>
     ${uiSwitchHtml()}

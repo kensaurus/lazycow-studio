@@ -36,14 +36,14 @@ const simpleHidden = () => {
   return m[1].split(",").map((s) => s.trim().replace(/^#/, ""));
 };
 
-test("BL-140: simple mode's top bar renders at most 5 controls: setup chip, Help, problems, language, More", () => {
+test("BL-140: simple mode's top bar renders at most 5 controls: Help, problems, language, More", () => {
   const all = topBarControls().map((b) => b.id), hidden = simpleHidden();
   const simple = all.filter((id) => !hidden.includes(id));
   assert.ok(simple.length <= 5, `simple mode shows ${simple.length}: ${simple.join(", ")}`);
-  assert.deepEqual(simple.sort(), ["helpBtn", "lang", "moreBtn", "probBtn", "startBtn"]);
+  assert.deepEqual(simple.sort(), ["helpBtn", "lang", "moreBtn", "probBtn"]);
   for (const id of ["aboutBtn", "palBtn", "syncBtn", "themeBtn", "sysBtn", "newsBtn"]) assert.ok(all.includes(id) && hidden.includes(id), `${id}: full mode only`);
-  // The setup chip only while setup is unfinished; More on every level (24 Dec); the key hints only in full mode.
-  assert.match(body("paintStartChip"), /b\.hidden = done === s\.length;/);
+  // The number beside Settings only while something is left to set up; More on every level (24 Dec); the key hints only in full mode.
+  assert.match(body("paintStartChip"), /b\.hidden = !left;/);
   assert.doesNotMatch(css, /\.morewrap \{ display: none/);
   assert.match(css, /:root\[data-ui="simple"\] #sbKeys, :root\[data-ui="simple"\] \.rvkeys \{ display: none !important; \}/);
 });
@@ -135,7 +135,7 @@ test("BL-139: Settings, More tools and Review fold or tighten on a phone without
   assert.match(phone, /\.nchead \{ display: grid; grid-template-columns: auto minmax\(0, 1fr\); \}/, "Check again sits on the check's title row");
   // More tools: one group per section, every full-mode tool still a card.
   const more = body("renderMore");
-  assert.match(more, /const SECS = \["today", \.\.\.STEPS, "settings"\];/);
+  assert.match(more, /const SECS = \["settings", "today", \.\.\.STEPS\];/);
   assert.match(more, /\.concat\(\[\["", ids\.filter\(\(id\) => !SECS\.includes\(FEATURES\[id\]\.sec\)\)\]\]\)/, "a tool in another section is never dropped");
   assert.match(more, /<ul class="mt-grid">\$\{l\.map\(card\)\.join\(""\)\}<\/ul>/);
   // Review: the queue is one row to swipe; the picture and its clips are smaller; Approve and the rest stay.

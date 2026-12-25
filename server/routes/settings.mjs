@@ -43,7 +43,7 @@ export function settingsRoutes(use) {
       return send(res, 200, channelsView());
     }
     if (req.method === "POST" && url.pathname === "/api/settings") {
-      // Plain settings from the setup wizard, written where this project keeps them (no .env editing by hand).
+      // Plain settings from Settings › Overview, written where this project keeps them (no .env editing by hand).
       const b = await body(req);
       /* The Firecrawl key (Settings › AI): checked with Firecrawl's free credit call, then upserted into the
          studio's .env (every project shares it). Never echoed back. "" removes it. No restart: research reads .env each time. */

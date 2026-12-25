@@ -32,20 +32,19 @@ Open the studio at **http://127.0.0.1:4317** on the studio computer. If the page
 Only want one reel to start with? [Your first reel](first-reel.md) is the short way: about ten minutes of your time.
 
 New here, with no terminal? Download the release zip, unzip it, read **README.TXT** and double-click **Start Lazycow**
-([how it works](../scripts/bootstrap/README.md)). Lazy Kenji, on the cow-print bean bag, walks you through the rest. If
-you like your tours loud, press the blinking **DO NOT CLICK** button at the end of the setup guide (or find "90s pop-up
-tour" with Ctrl K): pop-up windows explain every page, 1999 style. Esc, or **MAKE IT STOP**, ends it.
+([how it works](../scripts/bootstrap/README.md)). The studio opens on **Settings**, with a box for your videos. If
+you like your tours loud, find "90s pop-up tour" with Ctrl K: pop-up windows explain every page, 1999 style. Esc, or **MAKE IT STOP**, ends it.
 
 | | |
 |:--|:--|
-| ![The setup wizard, InstallShield style: the step list on the left, Lazy Kenji, Back and Next, a progress bar](img/pages/setup.gif) *The setup guide. Each step says what it needs; a green tick appears as each one is done.* | ![The DO NOT CLICK pop-up tour: 1999-style windows explain each page](img/pages/popups.gif) *The pop-up tour, for the brave. Esc stops it.* |
+| ![Settings › Overview: six cards, one for each thing a studio needs, with what is set and what is left](img/pages/setup.gif) *Settings comes first in the menu. A new studio opens here, with the box for your videos at the top.* | ![The DO NOT CLICK pop-up tour: 1999-style windows explain each page](img/pages/popups.gif) *The pop-up tour, for the brave. Esc stops it.* |
 
 *The GIFs in this guide are recorded in the author's own studio, for the author's own business. They open, scroll and play pages; none of them approves or books anything. `node scripts/docs-gifs.mjs` records them again.*
 
-The page shows a **Getting started** list until each step is done. The steps, in order:
+A new studio opens on **Settings › Overview**. The number beside Settings says how much is left. The way to your first post, in order:
 
 1. **System** (top bar). Every line is green or amber. A red line says what is missing.
-2. **Footage › Add footage › Choose a folder** (or drop your videos on Today). Pick the folder or drive with your videos, or press **Add from Google Photos** under **Other ways**. Tagging starts by itself.
+2. **Footage › Add footage › Choose a folder** (or drop your videos in the box on the first page). Pick the folder or drive with your videos, or press **Add from Google Photos** under **Other ways**. Tagging starts by itself.
 3. **Settings › General › This project**. Type your name, link and hashtags, and the words the studio must never use.
 4. **Make › New video**. A new project has no themes yet: pick the ready-made story closest to your place (cafe, guesthouse or inn, campsite, shop, restaurant, or one for any place) and its first reel is made. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
 5. **Make reels**. Each reel takes about six minutes. You can keep working.
@@ -65,17 +64,17 @@ flowchart LR
 
 ## A tour, page by page
 
-The top bar is the way a video goes, from left to right:
+The top bar reads in the order you work, from left to right: set the studio up once, look at Today, then the five steps a video goes through:
 
 | | Step | What you do there | Its pages |
 |:--|:--|:--|:--|
-| | **Today** | See where everything stands and press the one filled button | Overview, Comments |
-| 1 | **Footage** | Film and add clips | What to film, Library, By subject, By day, Repeats, Add footage |
+| ⚙ | **Settings** | Set the studio up, once | Overview, Accounts, AI, General, Claude & API |
+| | **Today** | See where everything stands and press the one filled button | Overview, History |
+| 1 | **Footage** | Film and add clips | What to film, Add footage, Library, By day, By subject, Repeats |
 | 2 | **Make** | Turn clips into videos | Videos, Explainers, Long videos, App videos, Photo posts, Words, Assistant |
 | 3 | **Review** | Watch, then approve or reject | To review, Better versions |
-| 4 | **Post** | See when and where each video goes out | Schedule, YouTube channel |
+| 4 | **Post** | See when and where each video goes out, and answer the people who write | Schedule, Comments, YouTube channel |
 | 5 | **Learn** | See what worked and what to try next | Results, Research |
-| ⚙ | **Settings** | Connect accounts, choose the AI, link Claude | Accounts, General, AI, Claude & API, History |
 
 Keys 1 to 5 open the steps, 0 opens Today and 6 opens Settings. The small number beside a step is what is in it now: videos being made, videos waiting for your yes, posts booked. It lights up once when it grows. Every older address and bookmark still opens its page.
 
@@ -230,15 +229,15 @@ Under the schedule: the swap of older bookings, booked reels whose sound is off 
 - **Google searches**: what people searched on Google before they found your website, and before they found your videos (**Web** or **Video**), from Google Search Console. Press **Allow Search Console** once: it adds that permission to the YouTube sign-in you already have. If your channel is a Brand Account, Google refuses it there, so the studio asks you to pick your own Google account instead (the one that owns the site in Search Console); your channel stays as it is. Under the table, one line names the search worth a reel or a page: shown often, clicked less than your other searches.
 - **Page speed**: Google Lighthouse on a phone, for your home page and booking page: four scores out of 100, how long the main picture takes, and the fixes worth most. Google now runs these checks only with a key: in your Google Cloud project enable **PageSpeed Insights API**, make an API key (free) and paste it in the box. It is kept in `.env` as `PAGESPEED_API_KEY`.
 
-**Research › Mentions** (`#/ideas/mentions`) lists other people's Bluesky posts and YouTube videos that name your place in the last 14 days: your project's names, handle and website, not your own posts. With an AI model set up, each is sorted as a question, complaint, praise, visit or plain mention, and questions and complaints come first. The studio only reads: open the post to reply. The list is kept for an hour; **Read again** reads now.
+**Comments › Mentions** (`#/comments/mentions`) lists other people's Bluesky posts and YouTube videos that name your place in the last 14 days: your project's names, handle and website, not your own posts. With an AI model set up, each is sorted as a question, complaint, praise, visit or plain mention, and questions and complaints come first. The studio only reads: open the post to reply. The list is kept for an hour; **Read again** reads now.
 
-**Research › Reply on Bluesky** (`#/ideas/bluesky`, or Ctrl K and type *reply*) is a short list for growing on Bluesky, where a new account is found by replying and following in its niche, not by posting more. **Reply to these today** shows up to 12 recent Japanese posts from the last 48 hours on your project's topics (its own hashtags and place names), one per person, from accounts with 10 to 5,000 followers where a reply is read. Each card has the author and their follower count, the text, how long ago, likes and replies, and **Open on Bluesky**. Under it, **Accounts worth following** names a few more people in the same niche you do not follow yet. Spend 10 to 15 minutes a day: a real reply in Japanese, no links, and follow the people you reply to. The studio only reads: it never posts, likes or follows, and you reply on Bluesky yourself. The list is kept for an hour; **Read again** reads Bluesky now (about 15 requests, through your connected Bluesky account, because Bluesky's search needs a signed-in account). If Bluesky is not connected, the page says so and links to **Settings › Accounts**. Ads, announcements, drawings, games and news are left out, and posts that use more of the niche's words come first.
+**Comments › Reply on Bluesky** (`#/comments/find`, or Ctrl K and type *reply*) is a short list for growing on Bluesky, where a new account is found by replying and following in its niche, not by posting more. **Reply to these today** shows up to 12 recent Japanese posts from the last 48 hours on your project's topics (its own hashtags and place names), one per person, from accounts with 10 to 5,000 followers where a reply is read. Each card has the author and their follower count, the text, how long ago, likes and replies, and **Open on Bluesky**. Under it, **Accounts worth following** names a few more people in the same niche you do not follow yet. Spend 10 to 15 minutes a day: a real reply in Japanese, no links, and follow the people you reply to. The studio only reads: it never posts, likes or follows, and you reply on Bluesky yourself. The list is kept for an hour; **Read again** reads Bluesky now (about 15 requests, through your connected Bluesky account, because Bluesky's search needs a signed-in account). If Bluesky is not connected, the page says so and links to **Settings › Accounts**. Ads, announcements, drawings, games and news are left out, and posts that use more of the niche's words come first.
 
 ### Learn
 
 ![Results: views this week; views by network; the networks that show posts to nobody; What to try next with each post's predicted range against its real views and the best time to post](img/pages/results.gif)
 
-Two tabs: **Results**, described here, and **Research** with four of its own: **Look things up** (ideas and trends, what is on nearby, your website against your reels, another place's page: these need a Firecrawl key; **Check links** is free), **Reply on Bluesky**, **For your website** and **Mentions** (described under [Post](#post)).
+Two tabs: **Results**, described here, and **Research** with two of its own: **Look things up** (ideas and trends, what is on nearby, your website against your reels, another place's page: these need a Firecrawl key; **Check links** is free), **For your website** (described under [Post](#post)).
 
 **Results** has five tabs, each with its own address, so a link or Ctrl K lands on the right one: **Overview** (`#/results`), **What to try next** (`#/results/next`), **Where views come from** (`#/results/where`), **Every post** (`#/results/posts`) and **YouTube channel** (`#/results/youtube`). Each fits in about two screens. Ctrl K finds these parts by name too: try next, what worked, best time, experiments, predicted, where views come from, every post, and the Act settings elsewhere (runs by itself, learned looks, the loop, accounts map, photo posts).
 
@@ -258,7 +257,7 @@ On **Every post**, **Predicted and actual** shows each measured post as a grey b
 
 Numbers come about 3 days after a post. They mean little before about 15 measured posts.
 
-**Settings › History** lists every finished job, one line each, with how long it took and why it failed (point at a cut-off message for all of it). Above the list, **Jobs over time** draws the last 24 hours (or **7 days**) as one lane per kind of job, each job a bar from its start to its end: green done, red failed, grey stopped. Point at a bar for what it was; click it (or use the arrow keys and Enter) for its times, its last line and, for a reel's make, its own log lines, with **Open** for the reel. The other project's due-post runs (they go out from this studio every few minutes) are hidden by default, in the lanes and in the list; tick **Show … jobs** to see them.
+**Today › History** lists every finished job, one line each, with how long it took and why it failed (point at a cut-off message for all of it). Above the list, **Jobs over time** draws the last 24 hours (or **7 days**) as one lane per kind of job, each job a bar from its start to its end: green done, red failed, grey stopped. Point at a bar for what it was; click it (or use the arrow keys and Enter) for its times, its last line and, for a reel's make, its own log lines, with **Open** for the reel. The other project's due-post runs (they go out from this studio every few minutes) are hidden by default, in the lanes and in the list; tick **Show … jobs** to see them.
 
 ### Settings
 
@@ -280,11 +279,11 @@ The Facebook card also says whether **Instagram Stories** are on: every reel boo
 
 | Tab | What it is for |
 |:--|:--|
+| **Overview** | One card for each thing a studio needs: your project (name, language, time zone), your footage, where it goes, AI helpers, what runs by itself, and Claude & API. Each says how it stands now and has one button. The sentence above them says what is next |
 | **Accounts** | **How each network gets its post**: a map with the project in the middle, the three ways a post leaves the studio (the studio posts it, your Chrome posts it, you post it from a reminder) and each network on its way, with its next booking and when its sign-in ends. A pulse moving out along a line means posts go out that way; a dashed, still line and an amber dot mean one step is left. Click a network for its details, **Show its card** or **See its posts**. The middle counts every booking still to go out, as Posting does, and says how many are Instagram Stories. Under the map, each network: on or off for this project, connected or not, and a button for anything that needs one step |
 | **AI** | Every step a reel goes through, as a picture you can click (see [Settings › AI](#settings--ai) below): which AI helpers are on, which service each uses, on this computer or in the cloud, what one reel costs, templates (folded; the fold names the one in use), and this month's AI spend |
 | **General** | **Everyday settings** (`#/keys/general`: tools shown, language, time zone for posting, footage folders, posting by itself, starting with the computer, the **render engine** (see [Your own reel design (HyperFrames)](#your-own-reel-design-hyperframes)) and the networks in use, each with its one control), **This studio** (motion on the graphics: Auto, On or Reduced; **Colours**: Auto, Light or Dark; Ctrl K also has them), **This project** (your name, link and words), the **Chrome link**, **YouTube: Google account and app**, and **About and usage** (the version and the private usage counts). A side list shows each section with its state (for example "Light · motion Auto"). **Find a setting** above it narrows the list by a word, in English or Japanese; Enter opens the first match |
 | **Claude & API** | Connect Claude, Cursor or another agent, use the API, test the connection, and see the last calls with what went wrong (see [Agents](mcp.md)) |
-| **History** | Every finished job, how long it took and why it failed, and what the AI cost |
 
 #### Settings › AI
 
@@ -483,7 +482,7 @@ Website analytics miss the clicks made inside apps (a LINE message, a Pin). **Le
 
 **Learn › Where views come from › Google Maps listing** shows how often your Google Business Profile was seen on Google Search and Maps, and how often people pressed **Website**, **Call** or **Directions**, as a bar per day with a dot on each day you posted an update. Under it: the week after each update against the week before. With fewer than 3 updates it says it is too soon to tell. Press **Allow Google Business Profile** once (it adds that permission to your YouTube sign-in, or, when the channel is a Brand Account, to your own Google account). With one listing the studio uses it; with several it asks which. Google gives this API to a Cloud project only after its **Application for Basic API Access** is approved; until then the panel says so. Google's numbers arrive about 3 days late.
 
-The listing's **reviews** come into **Today › Comments** with their stars, beside the YouTube, Bluesky and Facebook comments. A reply is drafted only from your saved answers, as for any comment, and goes out only when you press **Send**: a reply to a review is public on Maps, so *Answer questions by myself* never sends one. Google checks each reply before it shows.
+The listing's **reviews** come into **Post › Comments** with their stars, beside the YouTube, Bluesky and Facebook comments. A reply is drafted only from your saved answers, as for any comment, and goes out only when you press **Send**: a reply to a review is public on Maps, so *Answer plain questions for me* never sends one. Google checks each reply before it shows.
 
 ### When to post
 
@@ -923,7 +922,7 @@ lists the copies of the main project.
 
 ## When something goes wrong
 
-![Settings › History: every job of the last day, one lane per kind, coloured by result; a bar opens its log lines](img/pages/log.gif)
+![Today › History: every job of the last day, one lane per kind, coloured by result; a bar opens its log lines](img/pages/log.gif)
 
 First look at **What needs you** under the top bar. It is the one list of everything that needs you, and it stays until
 each thing is fixed, even if the page was closed when it happened. The **red or amber button** next to the bell counts the

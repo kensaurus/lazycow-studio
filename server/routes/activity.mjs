@@ -17,7 +17,7 @@ export function activityRoutes(use) {
     if (req.method === "GET" && url.pathname === "/api/log") {
       return send(res, 200, await ask({ cmd: "log" }));
     }
-    /* Batch C, read only: the job swimlane on Settings › History. Every finished job of the last `days` (1-30) from
+    /* Batch C, read only: the job swimlane on Today › History. Every finished job of the last `days` (1-30) from
        jobs.jsonl, oldest first; and one render's own log lines (renders/job-<slug>.log, the newest run of that reel). */
     if (req.method === "GET" && url.pathname === "/api/log/jobs") {
       const days = Math.max(1, Math.min(30, Number(url.searchParams.get("days")) || 1)), since = Date.now() - days * 864e5;

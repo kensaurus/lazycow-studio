@@ -13,7 +13,6 @@ header .topnav button { position: relative; overflow: hidden; isolation: isolate
 header .topnav button::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--dot, var(--sun)); transform: translateY(102%); transition: transform .28s var(--out); }
 header .topnav button:not(.on):is(:hover, :focus-visible) { background: none !important; color: #111 !important; } header .topnav button:not(.on):is(:hover, :focus-visible)::after { transform: none; }
 header .topnav button:not(.on):is(:hover, :focus-visible) .jn { background: #111; color: var(--dot); } header .jn { transition: background .15s, color .15s; }
-header .navico { --dot: var(--oat); }
 
 /* The search box: the cow looks over its edge. */
 #pal .dscrim, .modal, .lightbox { background: rgb(12 12 10 / .62); }
@@ -64,12 +63,12 @@ dialog.ask { width: min(470px, calc(100vw - 32px)); padding: 58px 30px 26px; mar
 
 /* Choices: Chrome draws the list with our own colours where it can. */
 @supports (appearance: base-select) {
-  select:not([multiple], [size], #wz select), select:not([multiple], [size], #wz select)::picker(select) { appearance: base-select; }
-  select:not([multiple], [size], #wz select) { align-items: center; } select::picker-icon { transition: rotate .2s; } select:open::picker-icon { rotate: 180deg; }
+  select:not([multiple], [size]), select:not([multiple], [size])::picker(select) { appearance: base-select; }
+  select:not([multiple], [size]) { align-items: center; } select::picker-icon { transition: rotate .2s; } select:open::picker-icon { rotate: 180deg; }
   ::picker(select) { border: 0; border-radius: 18px; padding: 7px; margin-block: 6px; background: var(--panel); color: var(--ink); box-shadow: 0 22px 60px rgb(0 0 0 / .38); font: 600 14.5px/1.3 var(--ui); max-height: 50vh; }
   option { border-radius: 11px; padding: 10px 12px; min-height: 0; } option:is(:hover, :focus-visible) { background: var(--sun); color: #111; outline: 0; } option:checked { font-weight: 800; }
 }
-input[type="range"]:not(#wz *) { appearance: none; height: 26px; background: none; accent-color: #111; cursor: grab; } input[type="range"]:not(#wz *)::-webkit-slider-runnable-track { height: 9px; border-radius: 9px; background: color-mix(in srgb, currentColor 18%, transparent); } input[type="range"]:not(#wz *)::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -7.5px; border-radius: 50%; background: var(--sun); border: 4px solid #111; transition: scale .18s var(--spring); } input[type="range"]:not(#wz *):is(:hover, :active)::-webkit-slider-thumb { scale: 1.2; }
+input[type="range"] { appearance: none; height: 26px; background: none; accent-color: #111; cursor: grab; } input[type="range"]::-webkit-slider-runnable-track { height: 9px; border-radius: 9px; background: color-mix(in srgb, currentColor 18%, transparent); } input[type="range"]::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -7.5px; border-radius: 50%; background: var(--sun); border: 4px solid #111; transition: scale .18s var(--spring); } input[type="range"]:is(:hover, :active)::-webkit-slider-thumb { scale: 1.2; }
 :is(#home, .modal) input:is([type="checkbox"], [type="radio"]) { accent-color: #111; } :root[data-theme="dark"] :is(#home, .modal) input:is([type="checkbox"], [type="radio"]) { accent-color: var(--sun); }
 
 /* Waiting: the cow chews. */

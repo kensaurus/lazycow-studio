@@ -1,0 +1,47 @@
+/* ---------- Settings › Overview (56-setup.js) ----------
+   Six cards, each in the colour of the step it feeds, filling the window. What it is stands at the top, how it stands now is
+   the picture, and the one key is at the bottom right. */
+.su { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 18px; min-height: clamp(560px, calc(100dvh - 156px), 1500px); padding: 6px 0 18px; box-sizing: border-box; }
+.su-say { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; padding: 10px 6px 0; color: var(--on); } #home .su-say h2 { margin: 0; font: 400 clamp(34px, 3.9vw, 68px)/1.08 var(--head); letter-spacing: -.02em; text-wrap: balance; color: var(--on); } .su-say > p { margin: 0; }
+:lang(ja) #home .su-say h2 { font: 400 clamp(28px, 3.2vw, 54px)/1.3 var(--head) !important; }
+:root[data-theme="dark"] #home .su-say .rp-key { background: var(--sun) !important; color: #111 !important; box-shadow: inset 0 -7px 0 #c4980c !important; } :root[data-theme="dark"] #home .su-say .rp-key svg { color: #111 !important; }
+.su-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(230px, 1fr); gap: 16px; }
+.su-card { --c: var(--sun); position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; min-width: 0; padding: 20px 22px 18px; border-radius: 26px; background: var(--c); color: #111; overflow: hidden; isolation: isolate; }
+.su-card.s-footage { --c: var(--grass); } .su-card.s-accounts { --c: var(--sky2); } .su-card.s-ai { --c: var(--iris); } .su-card.s-auto { --c: var(--nose); } .su-card.s-agents { --c: #111; color: #fff; } :root[data-theme="dark"] .su-card.s-agents { --c: #2a2a26; }
+#home .su-card h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; font: 400 clamp(20px, 1.75vw, 30px)/1.15 var(--head); color: inherit; } .su-card h3 a { color: inherit; text-decoration: none; } .su-card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 26px; } #home .su-card h3 a:focus-visible { outline: 0; } #home .su-card h3 a:focus-visible::after { outline: 4px solid #111; outline-offset: -8px; } #home .su-card.s-agents h3 a:focus-visible::after { outline-color: var(--sun); }
+.su-ok { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #111; color: var(--c); } .su-card.s-agents .su-ok { background: var(--sun); color: #111; } .su-card h3 em { flex: none; padding: 7px 12px; border-radius: 99px; font: 700 13px/1 var(--ui); background: rgb(0 0 0 / .1); } .su-card.s-agents h3 em { background: rgb(255 255 255 / .16); } .su-card.next h3 em { background: #111; color: #fff; }
+/* The picture takes the room there is: its sizes are parts of its own box (cqw, cqh). */
+.su-pic { container-type: size; display: grid; align-items: center; min-width: 0; min-height: 0; } .su-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-width: 0; } .su-foot > :first-child { min-width: 0; }
+.su-card :is(button, select, .btn) { position: relative; z-index: 1; }
+#home .su-go.btn { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 18px; border: 0 !important; border-radius: 99px !important; background: #111 !important; color: #fff !important; font: 700 15px/1 var(--ui); } #home .su-card.s-agents .su-go.btn { background: #fff !important; color: #111 !important; } #home .su-go.btn::after { margin-left: 4px; font-size: 18px; }
+.su-big { margin: 0; font: 600 16px/1.35 var(--ui); } .su-big b { font: 400 34px/1 var(--head); letter-spacing: -.02em; margin-right: 4px; } .su-card.s-agents .su-big b { font-size: 20px; }
+.su-name { margin: 0; font: 400 clamp(26px, min(15cqw, 30cqh), 76px)/1.05 var(--head); letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
+.su-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } #home .su-ctl .seg { display: inline-flex; flex-wrap: nowrap; padding: 4px; border-radius: 99px; background: rgb(0 0 0 / .1); border: 0; } #home .su-ctl .seg > button { min-height: 36px; padding: 0 14px; border: 0; background: none; color: #111; font-size: 14px; } #home .su-ctl .seg > button.on { background: #111; color: #fff; } .su-fact { display: inline-flex; align-items: center; gap: 6px; font: 700 15px/1.2 var(--ui); } #home .su-ctl select { max-width: 190px; white-space: nowrap; min-height: 40px; background: #fff; color: #111; }
+.su-film { display: flex; gap: 8px; height: min(100cqh, 420px); margin-right: -22px; overflow: hidden; } .su-film > * { flex: none; height: 100%; aspect-ratio: 9 / 16; border-radius: 12px; object-fit: cover; } .su-film i { display: grid; place-items: center; background: rgb(0 0 0 / .1); } .su-film i svg { width: 30px; height: 30px; opacity: .5; }
+.su-nets { --s: clamp(38px, min(17.5cqw, 27cqh), 84px); display: flex; flex-wrap: wrap; gap: calc(var(--s) * .16); } .su-nets span { display: grid; border-radius: 50%; } #home .su-nets .logo-ch { width: var(--s); height: var(--s); border-radius: 50%; } #home .su-nets .logo-ch svg { width: 52%; height: 52%; } .su-nets .off { opacity: .35; filter: grayscale(1); }
+.su-money b { display: block; font: 400 clamp(38px, min(20cqw, 44cqh), 104px)/1 var(--head); letter-spacing: -.04em; } .su-money span { display: block; margin: 8px 0 12px; font: 600 15px/1.2 var(--ui); } .su-bar { display: block; height: 14px; border-radius: 99px; background: rgb(0 0 0 / .14); overflow: hidden; } .su-bar i { display: block; height: 100%; border-radius: 99px; background: #111; transform-origin: left; }
+.su-clock { margin: 0; font: 400 clamp(48px, min(26cqw, 74cqh), 150px)/.9 var(--head); letter-spacing: -.05em; } .su-clock.off { opacity: .5; } .su-ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font: 600 14.5px/1.35 var(--ui); } .su-ticks li { display: flex; align-items: center; gap: 7px; } .su-ticks li:not(.on) { opacity: .6; }
+.su-line { display: flex; align-items: center; gap: 0; } .s-ai .su-line { gap: 10px; } .su-line span { flex: none; display: grid; place-items: center; width: clamp(54px, min(27cqw, 80cqh), 130px); aspect-ratio: 1; border-radius: 50%; background: #fff; color: #111; } .su-line span:first-child { background: var(--sun); } .su-line svg { width: 48%; height: 48%; } .su-line > i { flex: 1; height: 10px; background: repeating-linear-gradient(90deg, #fff 0 14px, transparent 14px 26px); }
+
+/* A studio with nothing in it: the box for the videos is the page, the cards wait under it. */
+.su.new { grid-template-rows: auto auto; } .su-drop { flex: 1 1 100%; display: grid; gap: 12px; } #home .su.new .su-drop .hm-drop { min-height: clamp(220px, 34dvh, 420px); }
+.su.new .su-cards { grid-auto-rows: minmax(250px, auto); } .su.new .su-pic { container-type: inline-size; } .su.new .su-film { height: 96px; } .su.new .su-name { font-size: 34px; } .su.new .su-line span { width: 72px; }
+
+html:not(.mo-calm) {
+  & .su-card { transition: transform .3s var(--spring); } & .su-card:hover { transform: translateY(-5px); } & .su-go.btn::after { transition: transform .25s var(--spring); } & .su-card:hover .su-go.btn::after { transform: translateX(4px); }
+  & .su-film > * { transition: transform .35s var(--spring); } & .su-card:hover .su-film > * { transform: translateX(-14px); } & .su-nets span { transition: transform .3s var(--spring); } & .su-card:hover .su-nets span:nth-child(odd) { transform: translateY(-6px); } & .su-card:hover .su-nets span:nth-child(even) { transform: translateY(5px); }
+  & .su-card:hover .su-line > i { animation: su-run .6s linear infinite; } & .su-bar i { transition: transform .6s var(--out); }
+  &.room-in .su-card { animation: su-in .5s calc(var(--i, 0) * 45ms - var(--since, 0ms)) var(--spring) backwards; }
+}
+.su-card:nth-child(2) { --i: 1; } .su-card:nth-child(3) { --i: 2; } .su-card:nth-child(4) { --i: 3; } .su-card:nth-child(5) { --i: 4; } .su-card:nth-child(6) { --i: 5; }
+@keyframes su-in { from { opacity: 0; transform: translateY(46px) rotate(-1.5deg); } } @keyframes su-run { to { background-position: 26px 0; } }
+
+@media (max-width: 1000px) { .su-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .su { gap: 14px; min-height: 0; } .su-cards { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 12px; } .su-card { padding: 16px 16px 14px; gap: 12px; border-radius: 22px; } .su-pic { container-type: inline-size; } .su-film { height: 116px; } .su-nets { --s: 46px; } .su-name { font-size: 32px; } .su-money b { font-size: 48px; } .su-clock { font-size: 64px; } .su-line span { width: 54px; } .su-line { max-width: 220px; } #home .su-say .rp-key { width: 100%; box-sizing: border-box; justify-content: center; } .su-say > p { flex: 1 1 100%; }
+}
+
+/* A tab that helps with all the others stands a little apart (Make: Words, Assistant). */
+#home .subtabs a.aside { margin-left: 18px; }
+/* Settings is the first place: its number says how much of it is left. */
+header .topnav #setCount { background: var(--sun); color: #111; } @media (max-width: 760px) { header .topnav #setCount { position: absolute; top: 1px; right: 2px; min-width: 17px; padding: 0 4px; font-size: 11px; line-height: 17px; } } header .topnav button[data-sec="settings"] { --dot: var(--oat); }

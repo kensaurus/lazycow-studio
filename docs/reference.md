@@ -82,7 +82,7 @@ You need Node 20+, Python 3.12+ and a current ffmpeg ([details](#what-you-need))
    npm run review
    ```
 
-4. Open **http://127.0.0.1:4317**. The first load takes 10 to 20 seconds while the search model starts. Follow the **Getting started** list on the page.
+4. Open **http://127.0.0.1:4317**. The first load takes 10 to 20 seconds while the search model starts. A new studio opens on **Settings › Overview**, which says what is left to set up.
 
 `npm run setup` ends with a list of anything still missing and the exact fix. Usually that is ffmpeg 5.1 or newer: put `ffmpeg` and `ffprobe` (`.exe` on Windows) in the data folder's `bin`, install one on your PATH (`brew install ffmpeg`; `sudo apt install ffmpeg` on Debian 12 or Ubuntu 24.04 and newer), or point `STUDIO_FFMPEG` and `STUDIO_FFPROBE` at one. Run it again any time. `npm run setup -- --check` only reports.
 

@@ -197,14 +197,14 @@ test("BL-131: the starter stories row: one link to Make reels until the gallery'
   assert.match(row, /<a href="#\/reels" data-openmaker="1" data-starter="s0"><b>Story &lt;0><\/b><\/a>/, "each opens Make reels with its id; titles escaped");
 });
 
-test("BL-131: once footage is in, the setup cards are the header chip's, never cards on Home", () => {
+test("BL-131: once footage is in, the setup cards are Settings' own, never cards on Home", () => {
   const page = body("renderHomePage");
   assert.ok(!script.includes("function homeSetupHtml("), "no setup cards renderer left");
   assert.doesNotMatch(page, /hm-setup|fw-steps|homeSetupHtml/);
   assert.match(page, /\? `\$\{head\}\$\{first \? fjHtml\(\{ at: "pick" \}\) : `\$\{fjHtml\(fj\)\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`\}`/, "before the first reel: its one step alone");
   assert.match(page, /: `\$\{head\}\$\{fjHtml\(fj\)\}\$\{fwTodayHtml\(needBox, nextBox\)\}`;/, "after it: the poster, the loop and the lists, at every width");
   // What needs you comes before the five steps on a phone: test/browser.test.mjs measures it.
-  assert.match(body("paintStartChip"), /const s = essentialSteps\(\)/, "the chip still counts the same steps");
+  assert.match(script, /const setupSteps = \(\) => startSteps\(\)\.filter\(\(s\) => s\.set && /, "the number beside Settings counts steps of the same list");
 });
 
 /* ---------- Home's next step once footage is in and no reel is made yet ---------- */

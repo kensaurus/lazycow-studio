@@ -18,7 +18,7 @@
   }
   html, body { font-variant-numeric: tabular-nums lining-nums; }
   }
-  :is(#wz, .popwin), :is(#wz, .popwin) :is(*, ::before, ::after), :is(#wz, .popwin) *::before, :is(#wz, .popwin) *::after { border-radius: 0 !important; }
+  .popwin, .popwin :is(*, ::before, ::after), .popwin *::before, .popwin *::after { border-radius: 0 !important; }
   @layer legacy {
   .sysdot, .ndot, .wsdot, .dot, .spin, i.dot, .avatar, .sw, .rec { border-radius: 50% !important; }
   .ndot { border-radius: 8px !important; }
@@ -419,7 +419,6 @@
   @media (max-width: 1800px) { .app:not(.at-home) #status { display: none; } }
   /* 23 Dec 2026: the Setup chip pushed Approve off the edge from 1500 px down (145 px with Consent OK showing). It waits on
      every other page; the pages row goes at 1400 px, Refresh and the colours at 1200 px. */
-  .app:not(.at-home) header .startbtn { display: none; }
   @media (max-width: 1200px) { .app:not(.at-home) header :is(#syncBtn, #themeBtn) { display: none; } }
   @media (max-width: 1400px) { .app:not(.at-home) .topnav { display: none; } .app:not(.at-home) #lang { padding: 4px 6px; } }
   @media (max-width: 1080px) { .app:not(.at-home) :is(#newsBtn, #syncBtn, #sysBtn, .palbtn, #helpBtn, .wschip, #qPos) { display: none; } }

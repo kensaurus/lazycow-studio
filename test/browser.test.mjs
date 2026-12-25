@@ -133,7 +133,7 @@ test("a tip does not stay over the page after a click", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page } = await open({ stubs: returning() });
   await page.goto(`${base}/#/home`); await page.locator("#home .hm-grid").waitFor({ timeout: 30_000 });
-  const gear = page.locator(".topnav [data-page=accounts], .topnav [data-page=keys]").first(), box = await gear.boundingBox();
+  const gear = page.locator(".topnav [data-page=setup]").first(), box = await gear.boundingBox();
   const shown = () => page.evaluate(() => typeof tipFor !== "undefined" && !!tipFor);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
   await page.waitForFunction(() => !!tipFor, null, { timeout: 5000 });  // a real hover still gets its tip
@@ -264,7 +264,7 @@ test("the video being watched goes on when the page redraws itself, and Today op
   await ctx.close();
 });
 
-test("Versions shows the booked reels it is about, and an empty Comments shows the last answers beside its settings", async (t) => {
+test("Versions shows the booked reels it is about, and an empty Comments shows the last answers, with its settings one press away", async (t) => {
   if (!browser) return t.skip(why);
   const answered = { id: "c1", network: "youtube", author: "Mika", text: "Is parking free?", kind: "question", topics: [], state: "answered", at: "2026-12-20T01:00:00Z", reply: { text: "Yes.", at: "2026-12-20T02:00:00Z" } };
   const { ctx, page, errors } = await open({ width: 1600, height: 1000, full: true, stubs: { ...desk(),
@@ -272,12 +272,46 @@ test("Versions shows the booked reels it is about, and an empty Comments shows t
     "/api/comments": { items: [answered], counts: { open: 0, answered: 1, skipped: 0, quiet: 0 }, networks: {}, settings: {}, answers: { topics: {} }, topics: [] } } });
   await page.goto(`${base}/#/versions`); await page.locator(".ver-tiles").waitFor({ timeout: 30_000 });
   assert.deepEqual(await page.locator(".ver-tiles a").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["#/reel/kumo-1", "#/explainer/kumo-2"], "the re-cut that was not better is not a next step");
-  await page.goto(`${base}/#/comments`); await page.locator(".cm-desk").waitFor({ timeout: 30_000 });
-  assert.match(await page.locator(".cm-main").innerText(), /Is parking free/);
-  const [main, side] = await page.evaluate(() => [".cm-main", ".cm-side"].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()));  // at once: the page may redraw between two reads
-  assert.ok(side.x >= main.x + main.width - 1 && Math.abs(side.y - main.y) < 2, "side by side");
-  await page.setViewportSize({ width: 390, height: 844 }); assert.equal(await page.locator(".cmlately").isVisible(), false, "a phone keeps the short page");
+  await page.goto(`${base}/#/comments`); await page.locator(".cm-quiet").waitFor({ timeout: 30_000 });
+  assert.match(await page.locator(".cmlist").innerText(), /Is parking free[\s\S]*Yes\./, "what they said, then your answer");
+  assert.equal(await page.locator("#cmSet").count(), 0);
+  await page.locator("[data-cmset]").click(); assert.equal(await page.locator("#cmSet [data-cmauto]").count(), 1); await page.locator("[data-cmset]").click();
+  const clear = () => page.evaluate(() => document.querySelector(".cm-head").getBoundingClientRect().bottom <= document.querySelector(".cm-quiet").getBoundingClientRect().top);
+  assert.equal(await clear(), true);
+  await page.setViewportSize({ width: 390, height: 844 }); assert.equal(await clear(), true, "the filters are never under the headline");
   assert.equal(await page.evaluate(() => { const h = document.querySelector("#home"); return h.scrollWidth - h.clientWidth; }), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("the three tabs of Comments open what they say, also from the old addresses while the page is open", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ full: true, stubs: { ...desk(), "/api/comments": { items: [], counts: { open: 0, answered: 0, skipped: 0, quiet: 0 }, networks: {}, settings: {}, answers: { topics: {} }, topics: [] } } });
+  await page.goto(`${base}/#/comments`); await page.locator(".cm-quiet").waitFor({ timeout: 30_000 });
+  const at = () => page.evaluate(() => [location.hash, document.querySelector(".cm-tabs .on")?.getAttribute("href"), !!document.querySelector(".cm-quiet"), document.querySelector(".cm-more h2")?.textContent.trim().slice(0, 12) || ""]);
+  await page.locator('.cm-tabs a[href="#/comments/mentions"]').click(); await page.locator(".cm-more").waitFor(); const mentions = await at();
+  await page.locator('.cm-tabs a[href="#/comments/find"]').click(); await page.waitForFunction(() => document.querySelector(".cm-tabs .on")?.getAttribute("href") === "#/comments/find"); const find = await at();
+  assert.deepEqual(mentions.slice(0, 3), ["#/comments/mentions", "#/comments/mentions", false]); assert.equal(find[2], false);
+  assert.ok(mentions[3] && find[3] && mentions[3] !== find[3], "each tab its own list");
+  await page.locator('.cm-tabs a[href="#/comments"]').click(); await page.locator(".cm-quiet").waitFor();
+  for (const [old, now] of [["mentions", "mentions"], ["bluesky", "find"]]) {
+    await page.evaluate((o) => { location.hash = `#/ideas/${o}`; }, old);
+    await page.waitForFunction((n) => location.hash === `#/comments/${n}` && document.querySelector(".cm-tabs .on")?.getAttribute("href") === location.hash, now);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a new studio opens on Settings: files already in the folder are offered there, and the reading is counted", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: empty() });
+  await page.route("**/api/sources?look=1", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.fulfill({ json: { sources: [], last: { new: 12, sources: [] } } }); });
+  let job = null; await page.route("**/api/jobs", (r) => r.fulfill({ json: { jobs: job ? [job] : [] } }));
+  await page.goto(`${base}/`); await page.waitForFunction(() => location.hash === "#/setup", null, { timeout: 30_000 });
+  await page.locator(".su .hm-found [data-srcwatch]").waitFor({ timeout: 15_000 });
+  assert.equal(await page.locator("#setCount").textContent(), "2");
+  const say = (d) => page.waitForFunction((n) => document.querySelector(".su-say h2")?.textContent.includes(`${n} of 12`), d, { timeout: 12_000 });
+  for (const done of [3, 9]) { job = { id: 1, kind: "watch", slug: "watch", status: "running", done, of: 12, lines: [] }; await say(done); }
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -401,7 +435,7 @@ test("the keys of the desk: from the video too, never behind an open window, and
   await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
   const at = () => page.evaluate(() => FW.list.indexOf(FW.sel));
   await page.evaluate(() => document.querySelector(".fw-vid").focus()); await page.keyboard.press("j"); assert.equal(await at(), 1, "J from the video");
-  for (const [opens, shuts] of [["openWizard()", "document.querySelector('[data-wzx]').click()"], ["document.querySelector('#moreBtn').click()", "moreClose(false)"], ["newsShow(true)", "newsShow(false)"]]) {
+  for (const [opens, shuts] of [["document.querySelector('#moreBtn').click()", "moreClose(false)"], ["newsShow(true)", "newsShow(false)"]]) {
     await page.evaluate(opens); await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press("j"); await page.keyboard.press("Enter");
     assert.deepEqual([await at(), await page.evaluate(() => location.hash)], [1, "#/reels"], `behind ${opens}`);
     await page.evaluate(shuts); await page.waitForTimeout(100);

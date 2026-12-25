@@ -184,7 +184,7 @@ A theme is a list of slots. Each slot is a plain-word description of a shot ("an
 2. Drops files not shot at the project's home place, files with faces or a high person score (unless the theme allows faces), filler, vetoed files, and files from another camera when the theme names one (`device`).
 3. Ranks by match. Then come small nudges, none of which can beat a clearly better match: −0.06 for each reel already using the file, up to ±0.02 for picture quality, +0.02 for recent footage, +0.04 for the theme's season or tag.
 4. Skips a file already in this reel, a photo once photos would pass 30 % of the slots, a video shorter than the shot plus 0.8 s, and a near-duplicate of a picked file (CLIP cosine over 0.93).
-5. Draws one of the best four with a seeded random number, weighted by exp((score − best) / 0.03). The seed, every candidate and every score are kept in the project's `trace` (Settings › History).
+5. Draws one of the best four with a seeded random number, weighted by exp((score − best) / 0.03). The seed, every candidate and every score are kept in the project's `trace` (Today › History).
 
 Then shot lengths are fitted to the music. `sound.fit_cuts()` finds the beats with librosa and gives each shot 1-3 s that lands on a beat, on the 0.5 s grid. A shot is capped at 4 s, at 2 s for a photo, and at the clip's length minus 0.6 s. If the reel is under 8 s, `_reach_min_length()` lengthens shots. The words are drawn from the approved bank to suit the picked shots' tags (`wording.draw`). If the headline does not suit the first shot, a better-suited shot moves to the front (`_open_on_hook`).
 
@@ -269,7 +269,7 @@ Every model the code loads or calls. "Local" means it runs on your processor; no
 | Scene cuts | PySceneDetect | `py/studio/shots.py` | Signal processing. |
 | What worked, predictions | Bayesian additive model with Thompson sampling | `py/studio/learn.py`, `predict.py` | numpy, closed form. Steers only when switched on. |
 
-The studio's **Settings › History** page lists the local models too (`LOCAL_MODELS` in `py/studio/activity.py`).
+The studio's **Today › History** page lists the local models too (`LOCAL_MODELS` in `py/studio/activity.py`).
 
 ### Cloud (only with your key; priced first, inside your limits)
 

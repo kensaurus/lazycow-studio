@@ -73,7 +73,7 @@ const player = $("#player"), pv = $("#pv"), pi = $("#pi");
 /* A problem message that names its fix gets a "Fix it" button that goes straight there. */
 const FIXES = [
   [/accounts ›|not connected|sign in with|signed? in again|connect (it|bluesky|facebook)|アカウント ›|未接続|サインイン/i, "accounts", () => goPage("accounts")],
-  [/time zone|タイムゾーン/i, "tz", () => openWizard(startSteps().findIndex((x) => x.key === "setup.tz") + 1)],
+  [/time zone|タイムゾーン/i, "tz", () => goPage("setup")],
   [/free space|disk|ffmpeg|render tools|空き容量|ディスク/i, "system", () => $("#sysBtn")?.click()],
   [/footage folder|no footage|素材フォルダ|素材がありません/i, "footage", () => goPage("footage")],
 ];
@@ -635,7 +635,8 @@ function takeOverview(data, typing = false) {
   if (!loadOverview.landed) {
     loadOverview.landed = true;
     const bare = () => /^(#\/?)?$/.test(location.hash);
-    if (bare() && !overview.reels.some((r) => !r.house)) api("/api/vlogs").then((v) => { if (v?.parts?.some((p) => p.built) && bare()) location.hash = "#/videos"; }).catch(() => {});
+    // Nothing in it yet: a new studio opens on Settings, where the box for the videos is and what else there is to set up.
+    if (bare() && !overview.reels.some((r) => !r.house)) { if (footNone()) location.replace("#/setup"); else api("/api/vlogs").then((v) => { if (v?.parts?.some((p) => p.built) && bare()) location.hash = "#/videos"; }).catch(() => {}); }
   }
   lastSync = Date.now(); paintSync(); paintStatus();
   paintReelCount();
@@ -723,6 +724,9 @@ function route() {
 }
 function routeTo() {
   const m = /^#\/reel\/([a-z0-9-]+)/.exec(location.hash);
+  // Mentions and Reply on Bluesky stand beside the comments now, under Post; the old addresses go there.
+  const moved = /^#\/ideas\/(mentions|bluesky)\b/.exec(location.hash);
+  if (moved) { location.replace("#/comments/" + (moved[1] === "bluesky" ? "find" : "mentions")); return; }
   // The lists link every post as a reel; a photo post's page is its set on Photo posts (it opened "no such reel", 15 Dec 2026).
   if (m && PHOTO_SET_RX.test(m[1])) { phSel = m[1]; location.replace("#/photos"); return; }
   if (m && matchMedia("(max-width: 700px)").matches) { revOnly = m[1]; page = "review"; homeFilter = "all"; showHome(); paintNav(); return; }
@@ -733,7 +737,7 @@ function routeTo() {
   const ex = /^#\/explainer(?:\/([a-z0-9-]+))?/.exec(location.hash);
   if (ex?.[1] && typeof exOpen === "function") exOpen(ex[1]);
   // #/ and an unknown address open Home (BL-115); Reels has its own address, #/reels.
-  const p = /^#\/(home|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product|assistant)(?![a-z])/.exec(location.hash);
+  const p = /^#\/(home|setup|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product|assistant)(?![a-z])/.exec(location.hash);
   const next = p ? ({ settings: "accounts", today: "home" }[p[1]] || p[1]) : "home";  // #/today is Home's other name
   if (next !== page) homeFilter = "all";
   page = next;
@@ -750,7 +754,8 @@ function routeTo() {
   const an = /^#\/keys\/(\w+)/.exec(location.hash);
   // 30 Nov 2026: the Ideas tab is read from the address before the page is drawn; set after showHome(), the page
   // kept drawing the previous tab until some other repaint (2-20 s).
-  const it = /^#\/ideas\/([\w-]+)/.exec(location.hash);
+  const it = /^#\/ideas\/([\w-]+)/.exec(location.hash), ct = /^#\/comments\/(\w+)/.exec(location.hash);
+  if (page === "comments") cmTab = CM_TABS.includes(ct?.[1]) ? ct[1] : "comments";
   if (page === "ideas" && it && IDEA_TOOLS.some((t) => t[0] === it[1])) ideaTab = it[1];
   lyRoute();  // layout pass: the section or tab a page's address names (#/keys/llm, #/words/lines, #/footage/library…)
   showHome();
@@ -962,7 +967,7 @@ function live() {
       // A finished (or stopped) Google Photos import may have a question (44-import-place.js).
       if (j.slug === "gphotos" && ["done", "error"].includes(j.status)) api("/api/gphotos").then((g) => { foot.g = g; if (atHome() && page === "footage") renderHome(true); }).catch(() => {});
       // Home shows the reading too (BL-144: its "Read these N files now" on a first start).
-      if (atHome() && (page === "footage" || page === "home")) renderHome(true);
+      if (atHome() && ["footage", "home", "setup"].includes(page)) renderHome(true);
       return;
     }
     if (j.kind === "versions" && j.slug === "versions" && j.status !== "running" && typeof rvPlan !== "undefined") {

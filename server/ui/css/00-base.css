@@ -490,15 +490,6 @@
   .rv2 { display: grid; grid-template-columns: 22px 8.5em 9.5em minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
   .rv2 > .meta:not(.rv2why) { grid-column: 3 / -1; }
   @media (max-width: 640px) { .rv2 { grid-template-columns: 22px 1fr auto; } .rv2 > .meta:not(.rv2why) { grid-column: 1 / -1; } }
-  .cmline { margin: 0 0 12px; }
-  .cmtop { margin-bottom: 14px; }
-  .cmnets { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
-  .cmnets li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .cmswitch { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; }
-  .cmfilter { margin: 14px 0 10px; }
-  .cmlist { display: grid; gap: 10px; }
-  .cmcard { border: 1px solid var(--line); padding: 12px 14px; background: var(--card, transparent); display: grid; gap: 6px; }
-  .cmcard.st-answered, .cmcard.st-skipped, .cmcard.st-quiet { opacity: .82; }
   .cmhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .cmtext { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-lg); max-width: 75ch; }
   .cmkind, .cmtopic { font-size: var(--fs-sm); font-weight: 700; padding: 1px 7px; border: 1px solid var(--line); }
@@ -507,8 +498,6 @@
   .cmstars { color: var(--warn); letter-spacing: 1px; }
   .cmform { display: grid; gap: 6px; margin-top: 4px; }
   .cmform textarea, .cmans textarea { width: 100%; font: inherit; resize: vertical; }
-  .cmreply { margin: 0; padding: 8px 10px; border-left: 3px solid var(--moss2); background: color-mix(in srgb, var(--moss2) 6%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .cmanswers form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); margin-top: 8px; }
   .cmans { border: 1px solid var(--line); padding: 8px 10px; margin: 0; display: grid; gap: 6px; }
   .cmans legend { font-weight: 700; padding: 0 4px; }
   .cmlink, .cmanswers form > button { grid-column: 1 / -1; }
@@ -632,7 +621,6 @@
   .bestchip { white-space: nowrap; margin-left: 6px; }
   .tbtools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
   .outbooked { max-width: 940px; }
-  .cmsettings { margin-top: 26px; }
   .ptable .vidcell { max-width: 380px; } .ptable .vidcell a.clamp { display: block; font-weight: 600; }
   .bestchip { font-size: var(--fs-sm); font-weight: 700; color: var(--moss2); }
   .tbnets { margin: 6px 0 10px; display: flex; flex-wrap: wrap; }
@@ -737,9 +725,6 @@
     border-radius: 0; background: var(--panel, #fff); color: var(--text); box-shadow: 3px 3px 0 var(--line); }
   .empty.mascot > img.kenji ~ span::before { content: ""; position: absolute; left: -10px; top: 14px; border: 5px solid transparent;
     border-right: 5px solid var(--text); border-bottom: 5px solid var(--text); }
-  #wz .kenjisay { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; align-items: end; margin: 0 0 12px; }
-  #wz .kenjisay img { width: 72px; height: auto; image-rendering: pixelated; }
-  #wz .kenjisay p { margin: 0; padding: 10px 12px; border: 2px solid var(--text); background: var(--panel, #fff); box-shadow: 3px 3px 0 var(--line); }
   @media (max-width: 480px) { .empty.mascot img.kenji { width: 96px; } }
   .vlplanner { display: grid; gap: 12px; }
   .vlplanner h3 { margin: 0; }

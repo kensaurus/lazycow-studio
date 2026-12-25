@@ -2,6 +2,28 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.58.0 (2026-12-25)
+
+The menu reads in the order a person works: Settings first, then Today, then the five steps.
+
+### Changed
+- **Settings comes first and opens on an overview.** What a new person sets up was a gear at the end of the menu, a chip, a ten-step window over the page
+  and five separate pages. It is now one page (`#/setup`) with six cards: your project, your footage, where it goes, AI helpers, what runs by itself, and
+  Claude & API. Each says how it stands and has one button. A number beside Settings says how much is left.
+- **An empty studio opens there**, with the box for your videos at the top. No sign-in is asked for before the first video is made.
+- **Comments are under Post**, beside Mentions and Reply on Bluesky, because people answer what went out. They read as a conversation: their words, then
+  yours. Which networks are read is one row of marks, and your saved answers open under it. Somebody waiting for an answer is a line in **What needs you**.
+- **History is under Today.** Footage's pages stand in the order they are used. Old addresses open the same pages.
+
+### Fixed
+- **The tick on Approve is black**, not yellow on green.
+- **Today fits a tablet.** Between phone and laptop width the fifth step was cut off at the right edge.
+- **Files already in your folder are offered on the first page**, and reading them is counted there. A project that makes its videos without footage (an
+  app's own screens) is no longer asked for any.
+
+### Removed
+- The set-up window and the Setup chip.
+
 ## 0.57.0 (2026-12-25)
 
 The videos fill the page. Post was a list with pictures the size of stamps; it is now a wall of covers, and a page with nothing to list stands in front of your own videos.

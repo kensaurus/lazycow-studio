@@ -39,7 +39,7 @@ drop an `id` you have seen.
   "test": false,
   "at": "2026-12-22T15:43:29.561Z",
   "language": "en",
-  "studio": { "name": "Lazycow Studio", "version": "0.57.0" },
+  "studio": { "name": "Lazycow Studio", "version": "0.58.0" },
   "project": { "id": "main", "name": "Main" },
   "title": "morning-fog did not go out on Bluesky",
   "body": "It was booked for Tue 22 Dec, 22:43. Book it again, or post it by hand.",
@@ -91,7 +91,7 @@ Only the networks' own schedulers book ahead and still post while this PC is off
 | Integration | Value | Plan |
 |:--|:--|:--|
 | Tracking links (`utm_campaign=<reel>`) | High: count bookings per reel, not just views | Done: `visits.py` |
-| Google reviews | High: answer reviews quickly, with replies approved by the owner | Done: Today › Comments |
+| Google reviews | High: answer reviews quickly, with replies approved by the owner | Done: Post › Comments |
 | OpenTimelineIO export | Medium: fine-tune a reel in Premiere 25.6+ or DaVinci Resolve 18.5+ | [Roadmap](ROADMAP.md) |
 | iCloud, Drive or Dropbox folders | High and nearly free: the folder watcher already catalogues any folder | A how-to in the user guide |
 | A calendar feed of bookings | Medium-low | Later |

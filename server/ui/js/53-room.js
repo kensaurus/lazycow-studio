@@ -34,6 +34,8 @@ function roomSay() {
   const wait = needsReview().length, making = jnCount("make"), next = upcomingPosts(1)[0];
   const go = (href, icon, key, kind) => `<a class="btn rp-key" href="${href}" data-kind="${kind}">${ico(icon)}${esc(tr(key))}</a>`;
   if (wait) return [tr(wait === 1 ? "rp.wait1" : "rp.wait", { n: wait }), go("#/review", "eye", "rp.review", "open")];
+  const ask = cmView?.counts?.open || 0;  // somebody who wrote waits longer than a film that makes itself
+  if (ask) return [tr(ask === 1 ? "rp.ask1" : "rp.ask", { n: ask }), go("#/comments", "chat", "cm.reply", "open")];
   if (making) return [tr(making === 1 ? "rp.making1" : "rp.making", { n: making }), go("#/making", "clapper", "rp.watch", "open")];
   if (next) return [tr("rp.quiet"), `<button type="button" class="btn rp-key" data-jnnew="1" data-kind="make">${ico("plus")}${esc(tr("rp.new"))}</button>`];
   return [tr("rp.empty"), go("#/reels", "clapper", "rp.new", "make")];
@@ -59,10 +61,10 @@ function fwTodayHtml(need, next) {
 }
 
 Object.assign(I18N.en, {
-  "rp.wait": "{n} videos wait for your yes.", "rp.wait1": "1 video waits for your yes.", "rp.making": "{n} videos are being made.", "rp.making1": "A video is being made.",
+  "rp.wait": "{n} videos wait for your yes.", "rp.wait1": "1 video waits for your yes.", "rp.ask": "{n} comments wait for an answer.", "rp.ask1": "A comment waits for an answer.", "rp.making": "{n} videos are being made.", "rp.making1": "A video is being made.",
   "rp.quiet": "All quiet. Your posts are booked.", "rp.empty": "Nothing is booked yet.", "rp.review": "Watch them", "rp.watch": "See how far", "rp.new": "Make a video",
 });
 Object.assign(I18N.ja, {
-  "rp.wait": "{n}本が、あなたのOKを待っています。", "rp.wait1": "1本が、あなたのOKを待っています。", "rp.making": "{n}本を作っています。", "rp.making1": "1本を作っています。",
+  "rp.wait": "{n}本が、あなたのOKを待っています。", "rp.wait1": "1本が、あなたのOKを待っています。", "rp.ask": "コメント{n}件が返信を待っています。", "rp.ask1": "コメント1件が返信を待っています。", "rp.making": "{n}本を作っています。", "rp.making1": "1本を作っています。",
   "rp.quiet": "静かな日です。予約はできています。", "rp.empty": "まだ予約がありません。", "rp.review": "見てみる", "rp.watch": "進み具合を見る", "rp.new": "動画を作る",
 });

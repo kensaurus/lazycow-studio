@@ -30,7 +30,7 @@ Something going out wrong or missing comes first, then work that a person does b
 | Views were not bookings | Links carry the reel's name, and Results shows website visits per reel. |
 | Clips were reused until reels looked alike | One clip is used in at most 3 reels in 90 days, unless it still has 3 seconds that no reel has shown, and Footage says what to film next. |
 | Reels repeated the same words | The Words page and the word bank: new reels draw approved lines that have not been used lately. |
-| Google reviews went unanswered | Today › Comments shows them; a person sends each reply. |
+| Google reviews went unanswered | Post › Comments shows them; a person sends each reply. |
 | `server/review.mjs` held every route in one file | One file per group of routes in `server/routes/`, and a guide for adding one ([how](../server/00_readme.md)). |
 | Public release | Licence, CI, and a test that ties every route to `docs/openapi.yaml`. |
 
@@ -38,7 +38,7 @@ Something going out wrong or missing comes first, then work that a person does b
 
 | Step | Look at | Where | Decide |
 |:--|:--|:--|:--|
-| 1 | Failed or missed posts, per network | Post › Schedule, Settings › History | Any network failing more than twice? Fix it or pause it. |
+| 1 | Failed or missed posts, per network | Post › Schedule, Today › History | Any network failing more than twice? Fix it or pause it. |
 | 2 | Sign-ins | Settings › Accounts | Sign in again before a post fails. |
 | 3 | What worked | Learn › Results | Change one thing for next month. |
 | 4 | Networks that earn nothing | Learn › Results | Two months under the median with no booking visits: post weekly or pause. |

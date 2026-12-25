@@ -160,7 +160,7 @@ async function waitJob(key) {
     const s = await api("/api/job?slug=" + encodeURIComponent(key)).catch(() => null);
     if (s && (s.status === "done" || s.status === "error")) { if (s.status === "error") throw new Error((s.lines || []).slice(-1)[0] || s.label || "failed"); return s; }
   }
-  throw new Error("still running: check Settings › History");
+  throw new Error("still running: check Today › History");
 }
 async function replaceOne(id, slug, net) {
   const j = await post("/api/posts/replace", { id: +id, slug, network: net });

@@ -62,7 +62,7 @@ Object.assign(I18N.ja, {
 Object.assign(I18N.en, {
   "et.play": "Play", "et.size": "Preview size", "et.help": "Help", "et.refresh": "Refresh", "et.syscheck": "System check", "et.pages": "Pages",
   "et.t.brand": "Lazycow Studio by kensaurus", "et.t.about": "About Lazycow Studio: version, credits, licences", "et.t.pal": "Search reels, pages, networks and help, or type what you want to do",
-  "et.t.start": "Getting started: what to set up next", "et.t.help": "Help and keyboard shortcuts (?)", "et.t.qprev": "Previous reel waiting for review", "et.t.qpos": "Reels waiting for your review",
+  "et.t.help": "Help and keyboard shortcuts (?)", "et.t.qprev": "Previous reel waiting for review", "et.t.qpos": "Reels waiting for your review",
   "et.t.qnext": "Next reel waiting for review", "et.t.news": "What is happening with your posts", "et.t.sync": "Refresh: reels, posts and YouTube", "et.t.sys": "Can this computer run the studio?",
   "et.t.consent": "People are on camera and agreed to be shown", "et.t.reject": "Reject with a note, then go to the next reel",
   "et.t.approve": "Copy every network's files to the ready folder, then go to the next reel", "et.t.lib": "All tagged photos and videos", "et.t.aud": "Music and sound effects (CC0, licence kept)",
@@ -99,7 +99,7 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N.ja, {
   "et.play": "再生", "et.size": "プレビューの大きさ", "et.help": "ヘルプ", "et.refresh": "更新", "et.syscheck": "動作チェック", "et.pages": "ページ",
-  "et.t.brand": "kensaurusのLazycow Studio", "et.t.about": "Lazycow Studioについて：版、クレジット、ライセンス", "et.t.pal": "リール、ページ、SNS、ヘルプを探す。やりたいことを書いてもOK", "et.t.start": "はじめに：次に設定すること",
+  "et.t.brand": "kensaurusのLazycow Studio", "et.t.about": "Lazycow Studioについて：版、クレジット、ライセンス", "et.t.pal": "リール、ページ、SNS、ヘルプを探す。やりたいことを書いてもOK", 
   "et.t.help": "ヘルプとキーボード操作（?）", "et.t.qprev": "確認待ちの前のリール", "et.t.qpos": "確認待ちのリール", "et.t.qnext": "確認待ちの次のリール", "et.t.news": "投稿の動き", "et.t.sync": "更新：リール、投稿、YouTube",
   "et.t.sys": "このパソコンでスタジオを動かせるか確かめる", "et.t.consent": "写っている人が、出てもよいと言っています", "et.t.reject": "理由を書いて差し戻し、次のリールへ", "et.t.approve": "各SNSのファイルをreadyフォルダへコピーし、次のリールへ", "et.t.lib": "タグ付きの写真と動画すべて",
   "et.t.aud": "音楽と効果音（CC0、ライセンスも保存）", "et.t.a916": "9:16・1080×1920・リール、ショート、TikTok", "et.t.a45": "4:5・1080×1350・LinkedIn、Facebookのフィード", "et.t.a169": "16:9・1920×1080・X、Webページ", "et.consent": "同意あり",
