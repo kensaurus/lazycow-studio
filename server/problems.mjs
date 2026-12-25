@@ -413,10 +413,11 @@ export function signedOut(connections = {}, readErrors = {}, posts = [], now = D
   const dead = new Map();
   for (const [n, c] of Object.entries(connections || {})) if (c && !c.connected && c.account && c.error) dead.set(n, { error: String(c.error), at: null });
   for (const [n, e] of Object.entries(readErrors || {})) {
-    if (e?.error && !dead.has(n) && (e.code === "auth" || AUTH_RX.test(e.error))) dead.set(n, { error: String(e.error), at: e.at || null });
+    if (e?.error && !dead.has(n) && (e.code === "auth" || AUTH_RX.test(e.error))) dead.set(n, { error: String(e.error), at: e.at || null, tools: e.tools });
   }
   if (dead.has("facebook")) dead.delete("instagram-story");  // Stories use the Facebook sign-in: one fix, one problem
   const out = [];
+  if (dead.has("google-tools")) { out.push(toolsSignedOut(dead.get("google-tools"))); dead.delete("google-tools"); }
   for (const [n, e] of dead) {
     const yt = n === "youtube", name = netName(n), grant = /invalid_grant/i.test(e.error);
     const nets = n === "facebook" ? ["facebook", "instagram-story"] : [n];
@@ -449,6 +450,24 @@ export function signedOut(connections = {}, readErrors = {}, posts = [], now = D
   return out;
 }
 
+/* The person's own Google account, kept beside a Brand Account channel for the Maps listing and Search Console only
+   (py/studio/youtube.py TOOL_SCOPES). Amber: every post still goes out; only what these two show stops. */
+function toolsSignedOut({ at, tools }) {
+  const has = (t) => !Array.isArray(tools) || !tools.length || tools.includes(t), maps = has("gbp"), site = has("search");
+  const what = [maps && "Google Maps reviews and listing numbers", site && "Search Console"].filter(Boolean).join(", and ");
+  const whatJa = [maps && "Googleマップのクチコミと数字", site && "Search Console"].filter(Boolean).join("、");
+  return {
+    id: "signin:google-tools", level: "amber", alert: { event: "signin.expired", network: "gbp", at },
+    title: `Google is signed out: ${maps ? "Maps reviews are" : "Search Console is"} not read`,
+    detail: `Google ended the sign-in of the account you use for ${what}${at ? ` (${when(at)})` : ""}, so nothing new is read there. Posts still go out. Sign in again with the same Google account.`,
+    fix: { label: "Sign in to Google again", href: `/api/youtube/connect?extra=${[site && "search", maps && "gbp"].filter(Boolean).join(",")}` },
+    dismissable: false,
+    ja: { title: `Googleのサインインが切れています：${maps ? "マップのクチコミ" : "Search Console"}を読めません`,
+      detail: `${whatJa}に使うGoogleアカウントのサインインが切れました${at ? `（${whenJa(at)}）` : ""}。新しい内容は読めません。投稿はこれまでどおり出ます。同じGoogleアカウントでもう一度サインインしてください。`,
+      fix: "Googleにもう一度サインイン" },
+  };
+}
+
 /* Which token file under <data>/secrets holds each network's sign-in (py/studio/youtube.py, connectors/*.py). */
 const TOKEN = { youtube: "youtube_token.bin", facebook: "facebook.bin", "instagram-story": "facebook.bin", bluesky: "bluesky.bin" };
 /**
@@ -466,9 +485,12 @@ export function readErrors(dataDir) {
     if (bad) out.youtube = { error: String(bad.error), code: AUTH_RX.test(String(bad.error)) ? "auth" : null, at: ch.at, account: bad.account };
     else delete out.youtube;
   }
+  // The sign-in kept for Google tools is no channel, so no numbers read ever meets it: py/studio/youtube.py notes its end.
+  const tools = Object.values(json("google-signin.json") || {}).find((e) => e?.tools?.length && /^a\d{1,3}$/.test(e.account));
+  if (tools) out["google-tools"] = tools;
   for (const [n, e] of Object.entries(out)) {
-    if (!TOKEN[n]) continue;
-    const file = n === "youtube" && e?.account && e.account !== "main" ? `youtube_token-${e.account}.bin` : TOKEN[n];
+    if (!TOKEN[n] && n !== "google-tools") continue;
+    const file = (n === "youtube" || n === "google-tools") && e?.account && e.account !== "main" ? `youtube_token-${e.account}.bin` : TOKEN[n];
     let mtime;
     try { mtime = statSync(join(dataDir, "secrets", file)).mtimeMs; } catch { delete out[n]; continue; }
     if (mtime > Date.parse(e?.at || "")) delete out[n];

@@ -2,6 +2,14 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.56.1 (2026-12-25)
+
+### Fixed
+- **A Google sign-in that ended is said on Today.** The account kept for Google Maps reviews, the listing's numbers and Search Console has a sign-in of its
+  own. When Google ended it, those numbers simply stopped, and no page said why. Today now says it, with the button to sign in again.
+- **Reject, re-roll and consent never say "done" about nothing.** `POST /api/reject` with a reel's plain name answered "rejected" while the reel went on
+  waiting for its review. Every review action now finds the reel by its plain name or its `story-` name, and refuses a name no reel has.
+
 ## 0.56.0 (2026-12-25)
 
 The console has a new face. It looked like every other admin page; now each step is a room in its own full colour, and what you touch answers.
