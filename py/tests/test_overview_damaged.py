@@ -24,6 +24,18 @@ def test_a_damaged_record_or_reel_leaves_the_other_reels_on_the_page(tmp_path, m
     assert "odd" in capsys.readouterr().err
 
 
+def test_the_list_says_the_season_the_daily_plan_holds_a_reel_to(tmp_path, monkeypatch):
+    """25 Dec 2026: the page knew only a season a person chose, and offered a snowy reel for July."""
+    monkeypatch.setattr(config, "DATA", tmp_path)
+    monkeypatch.setattr(service, "_library_rows", lambda: {"snow.mp4": {"id": 1, "path": "x/snow.mp4", "top": ["snow"]}})
+    monkeypatch.setattr(service, "_library_counts", lambda: {})
+    monkeypatch.setattr(service, "_film_next", lambda: None)
+    monkeypatch.setattr(review_actions, "list_drafts", lambda: [])
+    plan = lambda slug, src, **more: {"slug": slug, "season": "mixed", "shots": [{"src": src, "sec": 2}], "beats": [], **more}  # noqa: E731
+    monkeypatch.setattr(reels, "all_reels", lambda: [plan("a", "snow.mp4"), plan("b", "field.mp4"), plan("c", "field.mp4", theme="autumn"), plan("d", "snow.mp4", season="spring")])
+    assert {r["slug"]: (r["season"], r["seasonSeen"]) for r in service._overview()["reels"]} == {"a": (None, "winter"), "b": (None, None), "c": (None, "autumn"), "d": ("spring", "spring")}
+
+
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no such permissions")
 def test_a_private_file_keeps_its_old_text_until_the_new_one_is_written(tmp_path, monkeypatch):
     f = tmp_path / ".env"

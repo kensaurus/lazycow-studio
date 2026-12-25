@@ -42,7 +42,7 @@ Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です�
 1. [Lazycow をダウンロード](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip)して、ずっと置いておく場所に展開します。
 2. **Start Lazycow** をダブルクリックします。
    - 「WindowsによってPCが保護されました」と出たら、**詳細情報**、**実行** の順に押します。新しいファイルなので出る表示です。[中身はすべて読めます](scripts/bootstrap/windows.ps1)。
-   - Mac の初回は、**Start Lazycow.command** を右クリックして「開く」。
+   - Mac の初回は、**Start Lazycow.command** を一度開いてから、「システム設定 › プライバシーとセキュリティ › このまま開く」。
    - Linux は、展開したフォルダで `bash scripts/bootstrap/linux.sh` を実行します。
 3. 質問にはそのまま Enter を押して、あとは待つだけです。必要なものをダウンロードし（約1.3GB、10〜30分）、ブラウザで開きます。
 

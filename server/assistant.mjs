@@ -23,7 +23,7 @@ const LOOK = ["studio_status", "list_reels", "reel_details", "look_at_pictures",
 /* What each job may use. A tool that is not here is not even listed to the program (LAZYCOW_MCP_TOOLS), and Claude Code is
    told the same list. test/assistant.test.mjs keeps approving, booking, posting, paying and deleting out of it. */
 export const JOBS = {
-  reels: { most: 5, minutes: 60, turns: 120, tools: [...LOOK, "find_happenings", "make_happening", "check_plan", "render_reel"] },
+  reels: { most: 5, minutes: 60, turns: 120, tools: [...LOOK, "find_happenings", "make_happening", "check_plan", "slow_lines", "render_reel"] },
   lines: { most: 12, minutes: 20, turns: 30, tools: ["studio_status", "word_bank", "check_words", "add_lines"] },
   check: { most: 8, minutes: 30, turns: 60, tools: LOOK },
 };
@@ -51,16 +51,16 @@ export const REPORT = {
   },
   required: ["summary", "items"], additionalProperties: false,
 };
-/** The brief for one job. `wish` is what the person typed. */
-export function brief({ job, n, where, wish, lang = "en" }) {
+/** The brief for one job. `wish` is what the person typed; `agreed`: they ticked that everyone filmed here agreed to be shown. */
+export function brief({ job, n, where, wish, lang = "en", agreed = false }) {
   const more = wish ? `\n\nThe person's own wish for this job: ${JSON.stringify(wish)}` : "";
   const text = {
     reels: `Make ${n} draft reel${n === 1 ? "" : "s"}, each about one real thing that happened${where ? ` on ${where}` : ""}.
 1. ${where ? `find_happenings with where "${where}" lists that day's files.` : "find_happenings lists the days, the ones nobody has seen yet first. Choose days that tell different stories, then ask again with where for all files of a day."}
-2. look_at_pictures at the files you might use, before you choose. The tags are often wrong; only what you see counts. For a video you see three moments of it. Files with people stay out, unless the person's wish asks for people.
-3. Choose 8 to 12 files that tell what happened from start to end: a strong first picture, a change in the middle, an ending. No two pictures that look alike. Leave out blurred ones, faces somebody could be recognised by, and brands that can be read. The last picture stays longest and carries the name: a bright, calm one from the same story, never an unrelated one.
+2. look_at_pictures at the files you might use, before you choose. The tags are often wrong; only what you see counts. For a video you see three moments of it. ${agreed ? "Everyone filmed here agreed to be shown, so files with people are welcome (people: true)." : "Files with people stay out, unless the person's wish asks for people."}
+3. Choose 8 to 12 files that tell what happened from start to end: a strong first picture, a change in the middle, an ending. No two pictures that look alike. Leave out blurred ones${agreed ? "" : ", faces somebody could be recognised by"} and brands that can be read. The last picture stays longest and carries the name: a bright, calm one from the same story, never an unrelated one.
 4. Write a title that opens the story and 2 to 4 short lines, each on the picture it speaks about. A photo is up for 1.5 seconds, too short to read a sentence. So the title stays over the first two pictures (the first line comes on the third or later, and the second picture must fit the title too), and each line is followed by a picture without one, over which it stays. Keep the title and every line under 11 Japanese characters or 6 English words. Write in the language or languages the studio's reels use (reel_details of a recent reel shows them). Say only what can be seen or what the day's files prove: no names, no numbers but the clock and the date, no feelings you cannot see, no advertising words. Never say that something changed, grew or was gone unless both pictures show the same spot. check_words must find nothing.
-5. make_happening with render false, then reel_storyboard and check_plan: every line must fit the pictures under it, and no line may be too fast to read. When something is wrong, plan it again: the same slug with replace true.
+5. make_happening with render false, then reel_storyboard and check_plan: every line must fit the pictures under it, and no line may be too fast to read (slow_lines with render false gives them time). When something else is wrong, plan it again: the same slug with replace true.
 6. render_reel. Do not wait for the render: it takes minutes and the person sees it in Review.
 If a day has too little for a good reel, choose another and say so. ${n} good ones, never more.`,
     lines: `Write ${n} new on-screen lines for the reels.
@@ -68,7 +68,7 @@ If a day has too little for a good reel, choose another and say so. ${n} good on
 2. Each line rests on one approved sentence: put that sentence in "from". No number that is not in it. Short, spoken, concrete; not a reworded copy of a line that exists.
 3. check_words on all of them, mend what it finds, then add_lines. Lines it drops: mend and send them once more, then leave them.`,
     check: `Look at the draft reels that wait for a person (list_reels, status rendered), the newest ${n}.
-For each: look_at_pictures with reel, then reel_storyboard. Judge as a viewer who has never been there: is it clear what happened, does the first second make one stay, does each line fit its picture, can the words be read, is anything dark, blurred, repeated or private (a face, a number plate, a screen)?
+For each: look_at_pictures with reel, then reel_storyboard. Judge as a viewer who has never been there: is it clear what happened, does the first second make one stay, does each line fit its picture, can the words be read, is anything dark, blurred, repeated or private (${agreed ? "" : "a face, "}a number plate, a screen)?
 Change nothing. Say for each reel: keep, mend (what exactly) or leave out (why).`,
   }[job];
   return `${COMMON.replace("{lang}", lang === "ja" ? "Japanese" : "English")}\n\n${text}${more}`;
@@ -158,7 +158,7 @@ export class AssistantError extends Error { constructor(message, code = "bad_inp
  * @param {{ dir: string, command: () => {command: string, args: string[], env: Record<string, string>}, env?: NodeJS.ProcessEnv, docker?: boolean,
  *   changed?: (run: any) => void, run?: typeof spawn, find?: typeof findProgram, project?: () => string, thumb?: (id: number) => string }} use
  */
-export function createAssistant({ dir, command, env = process.env, docker = false, changed = () => {}, run: start_ = spawn, find = findProgram, project = () => "", thumb = () => "" }) {
+export function createAssistant({ dir, command, env = process.env, docker = false, changed = () => {}, run: start_ = spawn, find = findProgram, project = () => "", thumb = () => "", agreed = () => false }) {
   const file = join(dir, "assistant.json"), desk = join(dir, "assistant");
   let kept = { folder: "", model: "", runs: [] }, now = null, child = null, sign = null, asking = null;
   try { kept = { ...kept, ...JSON.parse(readFileSync(file, "utf8")) }; } catch { /* the first time */ }
@@ -254,7 +254,7 @@ export function createAssistant({ dir, command, env = process.env, docker = fals
     const lines = createInterface({ input: p.stdout });
     lines.on("line", (l) => { let e; try { e = JSON.parse(l); } catch { return; } readEvent(r, e); changed(forPage(r)); });
     p.on("close", () => end());
-    p.stdin.end(brief({ job, n, where, wish, lang }));
+    p.stdin.end(brief({ job, n, where, wish, lang, agreed: agreed() }));
     changed(forPage(r));
     return view();
   }

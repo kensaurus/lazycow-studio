@@ -21,11 +21,19 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 @media (min-width: 761px) and (max-width: 960px) { .app.at-home header .topnav button:has(> .jn):not(.on) { padding-inline: 5px; } header .topnav .jc { display: none; } }
 @media (max-width: 900px) { #home .pagehead > .why { order: 0; } } @media (max-width: 760px) { #home .ln-corner > span { display: none; } }
 #home .wf-col h4 { display: flex; align-items: center; gap: 6px; }
-@media (min-width: 1400px) { header #palBtn { min-width: 210px; } }
+@media (min-width: 1400px) { .app.at-home header #palBtn { min-width: 210px; } }  /* not in the editor: there it pushed Approve off the screen */
+.rv-md .rvfocus .rvbody > * { flex-shrink: 0; }  /* a long plan check squeezed the storyboard to a line of slivers */
+.rv-words { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; } .rv-words > p { flex: 1 1 100%; margin: 0; }
+.tray-for { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px 12px; background: light-dark(#fff3cf, #3a321a); border-bottom: 1px solid var(--line); } .tray-for .linkbtn { margin-left: auto; } .tray.for .tray-r { cursor: pointer; } .tr-also { display: flex; flex-wrap: wrap; gap: 2px; }
+.c-season { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; }
 @media (max-width: 760px) {
   header .topnav button { gap: 3px; } header .topnav .jc { display: none; } header .topnav button:has(> .jn) { border-right: 0; }
   header .topnav button:is([data-sec="make"], [data-sec="review"], [data-sec="post"], [data-sec="learn"])::before { top: 15px; left: -9px; width: 18px; }
   header .topnav #homeCount { z-index: 2; }
+}
+/* Between a phone and a small window the steps read across: the count stands after its word, not on it. */
+@media (min-width: 421px) and (max-width: 760px) {
+  header .topnav #homeCount { position: static; margin-left: 3px; }
 }
 /* Review on a phone: the film first and large, the other videos as a strip of pictures, the four choices on one row. */
 @media (max-width: 700px) {

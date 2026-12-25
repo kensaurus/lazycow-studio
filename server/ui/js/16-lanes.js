@@ -12,7 +12,7 @@
 const WEEK_ORDER = ["youtube", "instagram-story", "photo-story", ...POST_NETS.filter((n) => n !== "youtube")];
 const LN_ORDER = ["bad", "booked", "studio", "hand", "out"];
 const lnState = (p) => (["failed", "missing"].includes(p.status) ? "bad" : p.status === "posted" || isLive(p) ? "out" : p.status === "scheduled" ? "booked" : p.status === "queued" ? "studio" : p.status === "planned" ? "hand" : "");
-const LANES = { m: {}, ro: null, cur: {}, start: "", pick: null, pending: null, focus: null, drag: null, dragSlug: null };
+const LANES = { m: {}, ro: null, cur: {}, start: "", pick: null, pending: null, sent: [], focus: null, drag: null, dragSlug: null };
 /* The posts, empty slots and rows for a run of days, from the posting log (the same rows as Posting and Accounts). */
 function laneData(days, { only = "all", kind = "all" } = {}) {
   const now = Date.now(), first = days[0], last = days[days.length - 1];
@@ -200,7 +200,7 @@ document.addEventListener("pointermove", (e) => {
 });
 document.addEventListener("pointerleave", (e) => { const svg = e.target.closest?.(".ln-svg"); if (svg && !LANES.drag?.on) lnRead(LANES.m[svg.closest(".lanes").dataset.lanes]); }, true);
 document.addEventListener("focusin", (e) => {
-  const svg = e.target.closest?.(".ln-svg"); if (!svg) return;
+  const svg = e.target.closest?.(".ln-svg"); if (!svg || LANES.mouse) return;  // a press: its click draws. Drawing here took away what was pressed, and the first click on the week was lost
   const m = LANES.m[svg.closest(".lanes").dataset.lanes], c = LANES.cur[m.id] || { r: 0, d: Math.max(0, m.days.indexOf(m.today)) };
   LANES.cur[m.id] = c; drawLanes(); lnRead(m, lnCellText(m, c.r, c.d));
 });
@@ -240,7 +240,7 @@ document.addEventListener("click", (e) => {
    moved at once on the page (optimistic) and then by /api/posts/move, with Undo. A post booked on the site says why it
    does not move instead. */
 document.addEventListener("pointerdown", (e) => {
-  const svg = e.target.closest?.(".ln-svg"); if (!svg || e.button !== 0) return;
+  const svg = e.target.closest?.(".ln-svg"); LANES.mouse = !!svg; if (!svg || e.button !== 0) return;
   const c = lnCellAt(svg, e.clientX, e.clientY); if (!c?.p || !c.m.move) return;
   LANES.drag = { svg, m: c.m, p: c.p, x: e.clientX, y: e.clientY, on: false, moved: false, from: c };
 });
@@ -260,6 +260,7 @@ document.addEventListener("pointermove", (e) => {
   lnRead(g.m, why || tr("ln.moveto", { s: g.p.name, d: postDayLabel(c.day), t: g.p.hm }));
 });
 document.addEventListener("pointerup", () => {
+  LANES.mouse = false;
   const g = LANES.drag; if (!g?.svg) return;
   g.svg.classList.remove("dragging"); lnShowDrop(g.svg, null);
   if (g.on && g.to && g.to !== g.p.day) { const why = lnMoveWhyNot(g.p, g.to); if (why) toast(`${ico("info", "sm")} ${esc(why)}`, 5000); else g.m.move(g.p, g.to); }

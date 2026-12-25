@@ -145,3 +145,31 @@ test("BL-139: Settings, More tools and Review fold or tighten on a phone without
   const hidden = [...phone.matchAll(/([^{}]+)\{[^}]*display:\s*none[^}]*\}/g)].map((m) => m[1].trim().replace(/^\/\*[^]*?\*\/\s*/, ""));
   assert.deepEqual(hidden.sort(), [".accsec .helpnote > svg.i:first-child", ".am-fold > summary::-webkit-details-marker", ".nchead > .grow", ".uix-switch > .meta"].sort());
 });
+
+/* Review › "First free day" and the daily plan must agree on two things: the week's pace and the season (0.55.0). */
+test("the first free day keeps the planner's season and pace", async () => {
+  const { GAP, outOfSeason, planWeek, PER_WEEK } = await import("../server/helper.mjs");
+  const src = readFileSync(new URL("../server/ui/js/19-making.js", import.meta.url), "utf8");
+  const take = (name) => { const a = src.indexOf(`function ${name}(`); return src.slice(a, src.indexOf("\n}", a) + 2); };
+  const { offSeason, weekFull } = new Function(`${take("offSeason")}${take("weekFull")}return { offSeason, weekFull };`)();
+  const day = (n) => new Date(Date.UTC(2026, 11, 25 + n)).toISOString().slice(0, 10);
+  for (let n = 0; n < 400; n++) for (const s of ["spring", "summer", "autumn", "winter", null]) assert.equal(offSeason(s, day(n)), outOfSeason(s, day(n)), `${s} on ${day(n)}`);
+  // Twenty reels on an empty network: the page's rule, applied day by day, lands on the days the planner takes.
+  const reels = Array.from({ length: 20 }, (_, k) => ({ slug: `r-${k}`, headline: `h${k}`, networks: ["youtube"] }));
+  const plan = planWeek({ reels, networks: ["youtube"], posts: [], start: "2027-01-04", days: 21, timeZone: "Asia/Tokyo", now: Date.parse("2027-01-03T00:00Z"), perWeek: PER_WEEK, themeDays: 0, limits: { youtube: 60 } }).plan.map((x) => x.day);
+  const mine = []; for (let n = 10; n < 31; n++) if (!weekFull(mine, day(n), PER_WEEK)) mine.push(day(n));
+  assert.ok(plan.length >= 15); assert.deepEqual(mine, plan);
+  const post7 = readFileSync(new URL("../server/ui/js/07-posting.js", import.meta.url), "utf8");
+  assert.deepEqual(new Function(`return ${/const PLAN_GAP = (\{[^}]*\})/.exec(post7)[1]}`)(), GAP, "the same days apart as the planner");
+  const tooNear = new Function(`${src.slice(src.indexOf("const tooNear ="), src.indexOf("\n", src.indexOf("const tooNear =")))} return tooNear;`)();
+  assert.deepEqual(["2026-12-24", "2026-12-25", "2026-12-26"].map((d) => tooNear(["2026-12-24"], d, 2)), [true, true, false]);
+  assert.equal(tooNear(["2026-12-24"], "2026-12-24"), false, "no gap on this network");
+});
+
+/* The cover's second is shown by the editor and used by the render (cover_at in py/studio/reels.py, the same cases in test_reels_held.py). */
+test("the editor names the second the cover is taken at", () => {
+  const src = readFileSync(new URL("../server/ui/js/18-editor.js", import.meta.url), "utf8"), a = src.indexOf("function coverSec(");
+  const coverSec = new Function(`${src.slice(a, src.indexOf("\n}", a) + 2)} return coverSec;`)();
+  const hook = (from, to) => ({ beats: [{ kind: "hook", startSec: from, endSec: to }] }), sec = (e) => coverSec(e).toFixed(2);
+  assert.deepEqual([hook(0, 3), hook(0, 2.3), hook(0, 1.3), hook(0.5, 0.9), { ...hook(0, 2.3), coverAt: 5 }, { beats: [] }].map(sec), ["2.40", "1.70", "0.70", "0.70", "5.00", "2.40"]);
+});

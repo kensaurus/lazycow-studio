@@ -756,6 +756,48 @@ const TOOLS = [
     },
   },
   {
+    name: "set_season",
+    title: "Post a reel in its season",
+    description: "Say in which season a reel is posted: a summer picnic then waits for summer instead of going out in January. auto = what its pictures show (the studio knows snow and autumn leaves, not a green field). The daily plan keeps to it, 21 days either side; posts booked already stay. Nothing is rendered or posted.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG, description: "The reel's slug." },
+        season: { type: "string", enum: ["auto", "spring", "summer", "autumn", "winter"], description: "auto: by its pictures." },
+      },
+      required: ["slug", "season"],
+      additionalProperties: false,
+    },
+    outputSchema: shape({ slug: S, season: S }, ["slug", "season"]),
+    annotations: { title: "Post a reel in its season", ...LOCAL_WRITE },
+    async run(a) {
+      const r = await studio("POST", "/api/reel/season", { slug: bare(a.slug), season: a.season });
+      return reply(r.season === "auto" ? `${r.slug}: posted when its pictures suit the season.` : `${r.slug}: posted in ${r.season}.`, r);
+    },
+  },
+  {
+    name: "slow_lines",
+    title: "Storyboard: give the lines time to be read",
+    description: "When check_plan finds lines too fast to read: the shots under them stay longer, half a second at a time, and all that follows moves along; then the reel is rendered again (minutes; job_status with the slug). No word and no picture changes. Lines that still are too fast come back in stillFast: those need fewer words. Refused for a reel with a read-aloud voice, or one that is approved, booked or posted.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG, description: "The reel's slug." },
+        render: { type: "boolean", default: true, description: "false: save the plan only; render_reel then makes it." },
+      },
+      required: ["slug"],
+      additionalProperties: false,
+    },
+    outputSchema: shape({ slug: S, from: { type: "number" }, to: { type: "number" }, stillFast: { type: "array", items: S }, job: JOB_OR_NONE }, ["slug", "to"]),
+    annotations: { title: "Give the lines time", ...LOCAL_WRITE },
+    async run(a) {
+      const slug = bare(a.slug);
+      const r = await studio("POST", "/api/storyboard/slower", { slug, ...(a.render === false ? { render: false } : {}) });
+      const left = r.stillFast || [];
+      return reply(`${slug} runs ${r.to} s instead of ${r.from} s. ${left.length ? `Still too fast, shorten: ${left.map((x) => `"${x}"`).join(", ")}. ` : "Every line can be read. "}${r.job ? `Rendering again: ${jobLine(r.job)}.` : "Not rendered yet: render_reel makes it."}`, { ...r, job: slimJob(r.job) });
+    },
+  },
+  {
     name: "render_reel",
     title: "Render a planned reel",
     description: "Render a reel's plan as it is: one made with render: false, or changed with swap_shot. Takes minutes; follow it with job_status. A person still approves the reel. An approved, booked or posted reel is refused.",
@@ -2253,6 +2295,8 @@ const ASKED_AS = {
   make_reel: "create one video | リールを1本 一本だけ作",
   reel_storyboard: "words captions match pictures frames alternatives which line shot other clip before rendering mismatch | 絵コンテ 文字と映像 字幕と映像 場面ごと 別の映像 映像が合",
   swap_shot: "replace exchange picture clip footage shot another different | 映像を差し替 クリップを差し替 別のクリップに 映像を入れ替",
+  slow_lines: "text too fast read longer seconds caption duration readable | 字幕が速い 読めない 読む時間 表示時間 長く表示",
+  set_season: "summer winter spring autumn when to post time of year hold until | 季節 夏に投稿 冬に投稿 時期",
   render_reel: "start build export plan | レンダリングして 書き出 レンダリングを始",
   remix_reel: "audio volume mix music change louder quieter song | 音を直 音量 音だけ 曲を変 音楽を変 bgm",
   connect_mushi: "mushi console connect link sign in approve projects apps key code | Mushi 接続 つなぐ 連携 承認",

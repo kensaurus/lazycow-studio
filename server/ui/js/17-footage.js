@@ -803,7 +803,7 @@ function toEdit(spec, m) {
   return { slug: spec.slug, title_ja: spec.title_ja, season: spec.season, shots, beats: JSON.parse(JSON.stringify(spec.beats)), bed: spec.bed ?? null,
     tags: spec.tags, yt_title: spec.yt_title, posts: spec.posts ?? null, theme: spec.theme ?? null, made_by: spec.made_by ?? null,
     music: spec.music === undefined ? "auto" : spec.music, sfx: spec.sfx !== false, style: spec.style || "column",
-    blurFaces: !!spec.blurFaces, bpm: spec.bpm || null, coverAt: spec.coverAt ?? null, variant: spec.variant ?? null,
+    blurFaces: !!spec.blurFaces, bpm: spec.bpm || null, coverAt: spec.coverAt ?? null, variant: spec.variant ?? null, happening: !!spec.happening,
     /* Picture look settings travel as-is, and only when the reel has them: a missing key means "use the theme's look". */
     fx: Object.fromEntries(["look", "recipe", "kicker", "loop"].filter((k) => k in spec).map((k) => [k, spec[k]])),
     /* Kept as they came, so a save does not lose them: when it was made (words avoid what was used lately), how, and its layers. */

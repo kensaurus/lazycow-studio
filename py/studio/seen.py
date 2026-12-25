@@ -86,11 +86,11 @@ def _lib_id(src: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def footage(project: dict, by_id: dict[int, str] | None = None) -> list[tuple[str, float]]:
+def footage(project: dict, by_id: dict[int, str] | None = None, man: dict | None = None) -> list[tuple[str, float]]:
     """(clip, seconds) of each shot. A rendered reel or explainer says it in its manifest; a draft in its plan (an
-    explainer's scenes name library items: "lib:1664@4+6", by_id: item id -> path)."""
+    explainer's scenes name library items: "lib:1664@4+6", by_id: item id -> path). man: its manifest, when already read."""
     out = []
-    for s in _manifest(str(project.get("slug") or "")).get("shots") or []:
+    for s in (_manifest(str(project.get("slug") or "")) if man is None else man).get("shots") or []:
         if isinstance(s, dict) and (s.get("path") or s.get("file")):
             out.append((clip_key(s.get("path") or s["file"]), float(s.get("sec") or 0)))
     if out:

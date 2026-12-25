@@ -78,6 +78,11 @@ def _chars(text: str) -> int:
     return len(re.sub(r"\s", "", text or ""))
 
 
+def needs(beat: dict, cfg: dict) -> float:
+    """The seconds a line has to be on screen to be read, by its slower language."""
+    return max((_chars(t) / (cfg["ja_cps"] if JA.search(t) else cfg["latin_cps"]) for t in (str(beat.get(k) or "") for k in ("ja", "en")) if t.strip()), default=0.0)
+
+
 def _reading(beats: list[dict], cfg: dict) -> dict:
     items = []
     for b in beats:
@@ -101,6 +106,8 @@ def _reading(beats: list[dict], cfg: dict) -> dict:
 
 
 def _picture(role: str) -> set[str]:
+    if (role or "").lower().startswith("chosen:"):  # a file somebody chose (studio.happening): its name says nothing about its picture
+        return set()
     role = re.sub(r"\(match [0-9.]+\)", "", (role or "").lower())
     return {w.rstrip("s") if len(w) > 3 else w for w in WORD.findall(role)} - FILLER
 

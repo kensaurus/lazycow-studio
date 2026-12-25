@@ -2661,6 +2661,7 @@ const agentConnect = () => ({ command: process.execPath, args: [join(ROOT, "serv
    restart, an update or a change of project waits for it. */
 const ASSISTANT = createAssistant({ dir: DATA, command: () => ({ ...agentConnect(), env: { ...agentConnect().env, ...(API_TOKEN ? { STUDIO_API_TOKEN: API_TOKEN } : {}) } }), docker: existsSync("/.dockerenv"),
   env: { ...process.env, CLAUDE_CODE_BIN: pick("CLAUDE_CODE_BIN", "") }, project: () => ACTIVE_WS?.id || "main", thumb: (id) => join(DATA, "library", `${id}_0.jpg`),
+  agreed: () => !!readWorkspaces().list.find((w) => w.id === (ACTIVE_WS?.id || "main"))?.consentAll,  // the tick on the Review page
   changed: (r) => {
     const on = r.state === "running", at = r.steps.at(-1), J = { slug: "assistant", kind: "assistant", status: on ? "running" : r.state === "done" ? "done" : r.state === "stopped" ? "cancelled" : "error",
       queued: r.at, started: r.at, ended: r.ended, lines: on || !r.said ? [] : [r.said.slice(0, 300)], stage: 1, stages: 1, done: 0, of: 0, label: at ? `${at.tool} ${at.about}`.trim() : "starting", result: on ? null : { made: r.made, lines: r.lines } };

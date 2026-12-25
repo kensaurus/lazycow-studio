@@ -1,5 +1,7 @@
 """Word-by-word captions get the voice's own timing (reels.spoken_spans), and saving a reel from the editor keeps what
 the AI tools added: the voice, the AI notes and each shot's AI clip (projects.keep_ai)."""
+import pytest
+
 import studio.projects as projects
 from studio.reels import spoken_spans
 
@@ -37,6 +39,38 @@ def test_saving_from_the_editor_keeps_the_ai_work(tmp_path, monkeypatch):
     assert got["shots"][1]["ai_clip"]["file"] == "a_slow.mp4", "the clip follows its source when shots move"
     assert "ai_clip" not in got["shots"][0] and "ai_clip" not in got["shots"][2]
     assert projects.keep_ai({"slug": "new-reel", "shots": []}) == {"slug": "new-reel", "shots": []}
+
+
+def test_saving_from_the_editor_takes_nothing_out_of_a_reel(tmp_path, monkeypatch):
+    """25 Dec 2026: the cut, the colours and every photo's movement were lost by one save."""
+    monkeypatch.setattr(projects, "DIR", tmp_path)
+    glide = {"name": "left", "focus": [0.4, 0.5], "from": 1.0, "to": 1.2}
+    old = {"slug": "ev-1", "happening": True, "palette": {"ink": "#fff"}, "variant": "one-take", "bpm": 90, "look": "ember",
+           "shots": [{"src": "a.jpg", "sec": 1.5, "glide": glide, "label": "朝"}, {"src": "v.mp4", "sec": 2, "start": 1.0, "speed": 2},
+                     {"src": "v.mp4", "sec": 2, "start": 9.0, "label": "夜"}]}
+    projects.save(old)
+    got = projects.keep_ai({"slug": "ev-1", "shots": [{"src": "v.mp4", "sec": 2, "start": 9.0}, {"src": "a.jpg", "sec": 2.5}, {"src": "v.mp4", "sec": 1, "start": 1.0}, {"src": "new.jpg", "sec": 1.5}]})
+    assert (got["happening"], got["palette"], got["variant"]) == (True, {"ink": "#fff"}, "one-take")
+    assert "bpm" not in got and "look" not in got, "what the editor shows and leaves out was taken out by a person"
+    night, photo, day, new = got["shots"]
+    assert night["label"] == "夜" and "speed" not in night and day["speed"] == 2 and "label" not in day, "each part of one long video keeps its own"
+    assert photo["glide"] == glide and photo["sec"] == 2.5
+    assert new["glide"]["name"] == "in", "a photo put into a reel about an event travels too"
+
+
+@pytest.mark.parametrize("now, quiet", [
+    ([(0.5, 1.5), (2.0, 1.5), (8.0, 2)], [True, True, False]),   # the first shot split in two: somebody talks in both halves
+    ([(8.4, 1.6)], [False]),                                     # one of the two deleted, the other trimmed at its start
+    ([(8.4, 1.6), (0.5, 3)], [False, True]),                     # moved ahead and trimmed
+    ([(20.0, 1.0), (0.5, 3)], [False, True]),                    # other seconds: like the nearest shot
+])
+def test_two_shots_of_one_video_never_swap_what_they_have(tmp_path, monkeypatch, now, quiet):
+    """"quiet" says that somebody talks there: lost, their words would be heard in the reel."""
+    monkeypatch.setattr(projects, "DIR", tmp_path)
+    projects.save({"slug": "ev-2", "shots": [{"src": "v.mp4", "sec": 3, "start": 0.5, "quiet": True}, {"src": "v.mp4", "sec": 2, "start": 8.0, "label": "夜"}]})
+    got = projects.keep_ai({"slug": "ev-2", "shots": [{"src": "v.mp4", "sec": sec, "start": at} for at, sec in now]})
+    assert [bool(s.get("quiet")) for s in got["shots"]] == quiet
+    assert ["label" in s for s in got["shots"]] == [not q for q in quiet]
 
 
 def test_saving_from_the_editor_keeps_why_the_reel_was_made(tmp_path, monkeypatch):

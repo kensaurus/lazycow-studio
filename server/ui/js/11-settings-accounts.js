@@ -972,7 +972,7 @@ function drawAccounts() {
       return { group: "todo", how: "studio", act: "connect" };
     }
     // A site the studio cannot check from outside counts as ready once the person says they are signed in (asked again after 30 days).
-    const said = +lsGet("studio.signedin." + n, 0), saidOk = said && Date.now() - said < 30 * 864e5;
+    const said = Math.max(+lsGet("studio.signedin." + n, 0), signedByPosts(n)), saidOk = said && Date.now() - said < 30 * 864e5;
     if (helperMay(n)) return signedIn(n) === true || (signedIn(n) === null && saidOk) ? { group: "ready", how: "helper", said: signedIn(n) === null ? said : 0 } : { group: "todo", how: "helper", act: "helper", unknown: signedIn(n) === null };
     return s.upload ? { group: "ready", how: "hand" } : { group: "todo", how: "hand", act: "" };
   };

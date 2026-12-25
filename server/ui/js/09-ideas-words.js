@@ -50,12 +50,25 @@ function ideaResult(tool, r) {
 /* Make › Words: the approved lines every reel draws from, how often each is used, lines the owner adds,
    AI suggestions waiting for a yes, and the reels that repeat another reel's words. */
 let wordsView = null, wordsBusy = "", wordsAdd = false;
-let wordsLoading = false;
-async function loadWords() {
-  if (wordsLoading) return;
-  wordsLoading = true;
-  try { wordsView = await api("/api/words"); } catch (e) { wordsView = { error: e.message }; } finally { wordsLoading = false; }
+let wordsLoading = false, wordsAsk = 0, wordsSaving = 0;
+/* `again`: something changed. The page stays as it is until the new count is in (25 Dec 2026: every Yes or No to a
+   suggestion emptied it for two seconds, and the next press was lost). Only the newest answer counts. */
+async function loadWords(again = false) {
+  if (wordsLoading && !again) return;
+  const n = ++wordsAsk; wordsLoading = true;
+  let got; try { got = await api("/api/words"); } catch (e) { got = { error: e.message }; }
+  if (n !== wordsAsk) return;
+  wordsLoading = false; wordsView = got;
   if (page === "words") renderHome(true);
+}
+/* Yes or No to one line: shown at once, saved behind it, counted again when the last one is saved. */
+async function answerLine(ja, status) {
+  const l = wordsView?.lines?.find((x) => x.ja === ja), was = l?.status, ap = wordsView?.approved;
+  const set = (from, to) => { if (!l) return; l.status = to; if (ap) ap[l.kind] = (ap[l.kind] || 0) + (to === "approved") - (from === "approved"); };
+  set(was, status); wordsSaving++; wordsAsk++; wordsLoading = false; renderHome(true);
+  try { await post("/api/words", { action: "status", ja, status }); }
+  catch (err) { set(status, was); renderHome(true); toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+  if (!--wordsSaving) loadWords(true);
 }
 /* 7 Dec 2026: how deep the bank is per topic (py/studio/wording.py depth): the thin and worn topics, five at most. */
 function wDepth(depth) {
@@ -224,15 +237,15 @@ document.addEventListener("click", async (e) => {
     wordsBusy = "suggest"; renderHome(true);
     try { const r = await post("/api/words", { action: "suggest", n: 8 }); toast(`${ico("check", "sm")} ${tr("w.sugdone", { n: r.suggested.length, d: r.dropped.length })}`, 7000); }
     catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
-    wordsBusy = ""; wordsView = null; renderHome(true);
+    wordsBusy = ""; await loadWords(true);
     return;
   }
   if (e.target.closest("[data-waddopen]")) { wordsAdd = !wordsAdd; renderHome(true); return; }
   const ws = e.target.closest("[data-wstatus]");
   if (ws) {
-    ws.disabled = true;
-    try { await post("/api/words", { action: "status", ja: ws.dataset.ja, status: ws.dataset.wstatus }); wordsView = null; renderHome(true); }
-    catch (err) { ws.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+    const next = ws.closest(".wsug") && document.activeElement === ws ? `.wsug [data-wstatus="${ws.dataset.wstatus}"]` : "";
+    answerLine(ws.dataset.ja, ws.dataset.wstatus);
+    if (next) document.querySelector(next)?.focus({ preventScroll: true });  // on to the next suggestion, for the keyboard too
     return;
   }
   if (e.target.closest("#drawWords") && edit) {
@@ -255,7 +268,7 @@ document.addEventListener("submit", async (e) => {
   if (!f) return;
   e.preventDefault();
   const d = new FormData(f);
-  try { await post("/api/words", { action: "add", kind: d.get("kind"), ja: String(d.get("ja") || ""), en: String(d.get("en") || "") }); wordsAdd = false; wordsView = null; toast(`${ico("check", "sm")} ${tr("w.added")}`); renderHome(true); }
+  try { await post("/api/words", { action: "add", kind: d.get("kind"), ja: String(d.get("ja") || ""), en: String(d.get("en") || "") }); wordsAdd = false; toast(`${ico("check", "sm")} ${tr("w.added")}`); renderHome(true); loadWords(true); }
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
 });
 let ideaTab = "ideas";
@@ -367,7 +380,9 @@ function renderReview() {
     const check = [r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() ? `<span class="tag t-unsure">${ico("user", "sm")}${tr("rv.faces", { n: r.faces })}</span>` : "",
       lookChecks(r).length ? `<a class="tag t-unsure" href="#/reel/${esc(r.slug)}" title="${esc(lookChecks(r).map((c) => `${c.file}: ${c.flags.join(", ")}`).join("\n"))}">${ico("alert", "sm")}${tr(lookChecks(r).length === 1 ? "card.check1" : "card.checkn", { n: lookChecks(r).length })}</a>` : "",
       r.sameWords > 0 ? `<span class="tag t-mismatch">${tr("w.same", { n: r.sameWords })}</span>` : ""].join("");
-    const openBtn = one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn${fixFirst(r) ? " primary" : ""}" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("film", "sm")}${tr(fixFirst(r) ? "jn_r.fix" : "rv.open")}</a>`;  // first when the plan check says fix it, last otherwise
+    const openBtn = one ? `<span class="meta">${tr("rv.phoneedit")}</span>` : isEx ? `<a class="btn" href="#/explainer/${esc(r.slug)}" data-kind="open">${ico("type", "sm")}${tr("ex.edit")}</a>` : `<a class="btn${fixFirst(r) && !rvFast(r.slug) ? " primary" : ""}" href="#/reel/${esc(r.slug)}" data-kind="open">${ico("film", "sm")}${tr(fixFirst(r) && !rvFast(r.slug) ? "jn_r.fix" : "rv.open")}</a>`;  // first when the plan check says fix it, last otherwise
+    const fast = fixFirst(r) && rvFast(r.slug) && r.status !== "approved";
+    const slowBtn = `<button class="primary" data-rvslower="${esc(r.slug)}" title="${esc(tr("rv_p.slowertip"))}" data-kind="make">${ico("clock", "sm")}${esc(tr("rv_p.slower"))}</button>`;
     const how = `${scoreMap?.[r.slug] && !fixFirst(r) ? `<div class="meta">${esc(scoreTitle(scoreMap[r.slug]))}</div>` : ""}${tdWhyChip(r.slug)}`;
     const video = ready && revPlay === r.slug ? `<video class="rvvid" src="${file(m.outputs["9x16"])}" controls autoplay playsinline></video>`
       : `<button class="rvposter" data-revplay="${esc(r.slug)}" data-vid="${esc(reelVid(r))}" style="background-image:url('${r.hook ? thumb(r.hook, 240) + "&v=" + (r.updated || 0) : ""}')" aria-label="${esc(tr("rv.play"))}">${ico("play")}</button>`;
@@ -379,11 +394,11 @@ function renderReview() {
         ${isEx || (uiLevel === "simple" && rvPlan[r.slug]?.verdict === "look") ? "" : rvPlanHtml(r.slug)}
         ${uiLevel === "simple" ? `${check ? `<div class="row-tight">${check}</div>` : ""}<details class="fj-how"${rvHow ? " open" : ""}><summary>${esc(tr("fj_c.how"))}</summary>${!isEx && rvPlan[r.slug]?.verdict === "look" ? rvPlanHtml(r.slug) : ""}${how}<div class="row-tight">${flags}</div></details>` : `<div class="row-tight">${check}${flags}</div>`}
         ${where && !where.ready.length ? rvNoNetHtml(r, where) : cLandsHtml(r)}</div>
-      <div class="rvacts">${fixFirst(r) ? openBtn : ""}${r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${tr("ed.st.approved")}</span>`
-          : rvWords[r.slug] ? rvWordsHtml(r.slug) : `<button class="${fixFirst(r) ? "" : "primary"}" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${revBusy === r.slug ? `<span class="spin sm"></span>${esc(tr("rv.approving"))}` : tr("rv.approve")}</button>`}
+      <div class="rvacts">${fixFirst(r) ? (fast ? slowBtn : openBtn) : ""}${r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${tr("ed.st.approved")}</span>`
+          : rvWrongPic(r.slug) ? rvCheckedBtn(r.slug, !fixFirst(r)) : rvWords[r.slug] ? rvWordsHtml(r.slug) : `<button class="${fixFirst(r) ? "" : "primary"}" data-revok="${esc(r.slug)}" ${revBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${revBusy === r.slug ? `<span class="spin sm"></span>${esc(tr("rv.approving"))}` : tr("rv.approve")}</button>`}
         ${tdRejHtml(r)}
         ${isEx ? "" : `<button data-reword="${esc(r.slug)}" data-kind="do">${ico("type", "sm")}${tr("w.reword")}</button>`}
-        ${fixFirst(r) ? "" : openBtn}
+        ${fixFirst(r) && !fast ? "" : openBtn}
         <span class="meta rvkeys">${esc(tr("ly_rv.keys") + " · " + tr("td_rv.key"))}</span></div></article>`;
   };
   const qflags = (r) => [r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() ? `<i class="rvq-f warn" title="${esc(tr("rv.faces", { n: r.faces }))}">${ico("user", "sm")}</i>` : "",
@@ -639,10 +654,11 @@ document.addEventListener("click", async (e) => {
     if (r?.faces && !r.consent && !r.blurFaces) await post("/api/consent", { slug: "story-" + slug });
     await post("/api/approve", { slug: "story-" + slug, ...(ok.dataset.words ? { wordsChecked: true } : {}) });
     delete rvWords[slug];
+    if (r) { r.status = "approved"; revBusy = ""; if (revPlay === slug) revPlay = ""; renderHome(true); }  // on to the next reel now: reading the whole list again took three seconds, and Approve seemed to do nothing
     // Nothing can book it (no network ready): it is approved and kept; the first time, ask where it should go (BL-132).
     const w = rvWhere();
     if (w && !w.ready.length) { if (rvNotNow()) toast(`${ico("check", "sm")} ${esc(tr("rv.done.kept", { s: reelName(slug) }))}`, 6000); else rvAsk = { slug }; }
-    else toast(`${ico("check", "sm")} ${tr("rv.done", { s: esc(slug) })}`, 4000);
+    else toast(`${ico("check", "sm")} ${tr("rv.done", { s: esc(reelName(slug)) })}`, 4000);
   } catch (err) {
     // Words over the wrong picture (server/trust.mjs wordsRefusal): the reel stays here with the place named and two ways on.
     if (/wrong picture/.test(err.message)) rvWords[slug] = err.message; else toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000);

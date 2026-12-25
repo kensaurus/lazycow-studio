@@ -60,6 +60,13 @@ test("the brief says what was asked for, in the person's words", () => {
   assert.doesNotMatch(b, /\{lang\}|undefined/);
 });
 
+test("people stay out of the pictures until the person says everyone agreed to be shown", () => {
+  assert.match(brief({ job: "reels", n: 1 }), /Files with people stay out[\s\S]*faces somebody could be recognised by/);
+  const yes = brief({ job: "reels", n: 1, agreed: true });
+  assert.match(yes, /agreed to be shown/); assert.doesNotMatch(yes, /stay out|recognised/);
+  assert.match(brief({ job: "check", n: 1 }), /a face,/); assert.doesNotMatch(brief({ job: "check", n: 1, agreed: true }), /a face,/);
+});
+
 test("why a job ended badly", () => {
   assert.equal(whyBad("You've hit your weekly limit · resets Fri 1pm"), "limit");
   assert.equal(whyBad("Not logged in · Please run /login"), "signed_out");

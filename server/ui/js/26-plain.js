@@ -154,6 +154,21 @@ function rvPlanHtml(slug) {
   const recut = pic ? `<button class="mini" data-rvrecut="${esc(slug)}" data-kind="make">${ico("scissors", "sm")}${esc(tr("rv_p.recut"))}</button>` : "";
   return `<div class="rvplan rvplan-${v.verdict}"><b>${ico("alert", "sm")} ${esc(tr(v.verdict === "fix" ? "rv_p.fix" : "rv_p.look"))}</b><ul>${lines}</ul>${recut}</div>`;
 }
+/* Lines too fast to read have one press of their own (25 Dec 2026: "Fix it" opened the whole editor, with nothing there
+   that says what to do): the pictures under them stay longer and the reel is made again (POST /api/storyboard/slower). */
+const rvFast = (slug) => (rvPlan[slug]?.parts || []).some((p) => p.id === "reading" && p.verdict === "fix");
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("[data-rvslower]"); if (!b || b.disabled) return;
+  const slug = b.dataset.rvslower;
+  b.disabled = true; b.innerHTML = `<span class="spin sm"></span>${esc(tr("rv_p.slowing"))}`;
+  try {
+    const r = await post("/api/storyboard/slower", { slug });
+    await loadOverview();  // it is being made again, so it leaves Review until then
+    sbForget(slug); delete revCache[slug]; delete rvPlan[slug];
+    toast(`${ico("check", "sm")} ${esc(tr(r.stillFast.length ? "rv_p.slowpart" : "rv_p.slowed", { a: r.from, b: r.to, n: r.stillFast.length }))}`, 8000);
+  } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+  renderHome(true);
+});
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-rvrecut]"); if (!b) return;
   b.disabled = true;
@@ -188,6 +203,7 @@ document.addEventListener("change", (e) => {
   if (n && n.value !== "") planSave({ [n.dataset.plnum]: Number(n.value) });
 });
 Object.assign(I18N.en, {
+  "rv_p.slower": "Give the lines time", "rv_p.slowertip": "The pictures under these lines stay longer. No word and no picture changes.", "rv_p.slowing": "Making room…", "rv_p.slowed": "Every line can be read now: {b} s instead of {a} s. The reel is being made again and comes back here.", "rv_p.slowpart": "{b} s instead of {a} s. {n} line(s) still need fewer words. The reel is being made again.",
   "rv_p.reading": "{n} line(s) too fast to read.", "rv_p.same": "{n} shot(s) repeat an earlier picture.", "rv_p.even": "All shots run about the same time: vary a few.", "rv_p.words": "{n} line(s) read as machine-written.", "rv_p.line": "{s} s, {c} characters a second (limit {l}): give it {n} s or cut words.",
   "rv_p.ok": "Plan check: every line can be read in its time, every shot shows something new.",
   "rv_p.fix": "Plan check: worth fixing before you approve", "rv_p.recut": "Re-cut the wrong pictures", "rv_p.recutting": "Re-cutting: the shots under the wrong caption are searched again (a few minutes). Compare the new version in", "rv_p.look": "Plan check: worth a look (fine to approve)",
@@ -232,6 +248,7 @@ Object.assign(I18N.en, {
   "pl_p.morehint": "A repeat is a shot whose picture description matches an earlier one's. Shots without a description are not compared.",
 });
 Object.assign(I18N.ja, {
+  "rv_p.slower": "読む時間をとる", "rv_p.slowertip": "この字幕の映像を長くします。言葉も映像も変わりません。", "rv_p.slowing": "長さを調整しています…", "rv_p.slowed": "どの字幕も読めるようになりました（{a}秒→{b}秒）。作り直して、できたらここに戻ります。", "rv_p.slowpart": "{a}秒→{b}秒にしました。まだ{n}行は言葉を減らす必要があります。作り直しています。",
   "rv_p.reading": "速すぎて読めない文字が{n}つあります。", "rv_p.same": "{n}カットが前と同じ絵です。", "rv_p.even": "どのカットもほぼ同じ長さです。いくつか変えてください。", "rv_p.words": "{n}つの文が機械的に読めます。", "rv_p.line": "{s}秒で毎秒{c}文字（上限{l}）。{n}秒にするか、文字を減らしてください。",
   "rv_p.ok": "プランチェック：どの字幕も時間内に読めて、どのショットも新しい絵です。",
   "rv_p.fix": "プランチェック：承認の前に直す価値があります", "rv_p.recut": "合わない映像を作り直す", "rv_p.recutting": "作り直しています。字幕に合わない映像を探し直します（数分）。新しい版を比べる場所：", "rv_p.look": "プランチェック：一度見てください（承認してもかまいません）",

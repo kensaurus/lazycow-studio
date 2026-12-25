@@ -49,6 +49,12 @@ def test_repeated_pictures_read_as_a_slideshow():
     assert s["verdict"] == "fix" and [i["shot"] for i in s["items"]] == [2, 3]
 
 
+def test_the_name_of_a_chosen_file_is_no_picture():
+    """25 Dec 2026: "chosen: IMG_20251220_122605.jpg" read as the words chosen, img, jpg: six different photos "repeated"."""
+    shots = [{"src": f"IMG_{k}.jpg", "sec": 1.5, "role": f"chosen: IMG_2025{k}_12.jpg"} for k in range(6)]
+    assert part(plancheck.check(reel(shots=shots)), "same")["verdict"] == "ok"
+
+
 def test_shots_without_descriptions_are_not_judged():
     shots = [{"src": f"{k}.mp4", "sec": 3} for k in range(5)]
     assert part(plancheck.check(reel(shots=shots)), "same")["verdict"] == "ok"

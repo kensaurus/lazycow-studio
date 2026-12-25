@@ -72,6 +72,21 @@ export function editorRoutes(use) {
       const done = await ask({ cmd: "storyboard", action: "swap", slug: b.slug, shot: b.shot, id: b.id, words: String(b.words || "").slice(0, 200) });
       return send(res, 200, { ...done, job: b.render === false ? null : jobView(startRender(b.slug, "build", { fresh: true, unlessApproved: true })) });
     }
+    /* Every line up long enough to be read: the shots under it stay longer (storyboard.slower), then the render. */
+    if (req.method === "POST" && url.pathname === "/api/storyboard/slower") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if (jobs.get(b.slug)?.status === "running") return send(res, 409, { error: `${b.slug} is being made right now. Try again when it is done.`, code: "busy" });
+      if (b.render !== false) diskGuard();
+      const done = await ask({ cmd: "storyboard", action: "slower", slug: b.slug });
+      return send(res, 200, { ...done, job: b.render === false ? null : jobView(startRender(b.slug, "build", { fresh: true, unlessApproved: true })) });
+    }
+    /* The season a reel is posted in (storyboard.set_season): the daily plan waits for it. Nothing is rendered. */
+    if (req.method === "POST" && url.pathname === "/api/reel/season") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      return send(res, 200, await ask({ cmd: "storyboard", action: "season", slug: b.slug, season: String(b.season || "") }));
+    }
     /* Render a reel's plan as it is: for one made with render: false, looked at first. */
     if (req.method === "POST" && url.pathname === "/api/render") {
       const b = await body(req);

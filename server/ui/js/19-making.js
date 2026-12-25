@@ -1,6 +1,6 @@
 /* ---------- Batch C (18 Nov): making and reviewing, made visible ----------
    1 Being made: each reel's real stages as a strip (psStrip), the live one moving, a failed one red with its cause.
-   2 Review: where a reel would land if approved, by the Plan posts rules (cLandsHtml). Read only: it books nothing.
+   2 Review: the first free day on each network (cLandsHtml). Read only: it books nothing.
    3 Editor: the Issues lane under the ruler, from ONE list (edIssues) that the rules chip and Properties read too.
    4 Words: how worn each headline is (cWearData; drawn by wHeadlinesHtml). 5 Versions: the shot diff (cVerDiffHtml). 6 Hover-scrub on reel
    cards (cScrub*, beside the quick player). 7 Settings › History: the job swimlane, with the other project's jobs
@@ -67,11 +67,11 @@ function psTick() {
   for (const el of box.querySelectorAll("[data-psclock]")) { const r = live.find((x) => x.slug === el.dataset.psclock); if (r) el.textContent = psClock(r.job); }
 }
 
-/* 2. Review › where it would land. For each network Plan posts books on (planBooks, connected), the first free slot
-   that would be left for this reel if it were approved now: the reels already approved take theirs first (the same
-   plannerPlan run, with this reel left out), then one post per network a day, the site's own limit (BOOK_AHEAD), the
-   network's posting times (slotsOf), the weekly networks, no headline twice on one network within two weeks, and
-   planFits (no people on Google Maps, LinkedIn only for long cuts). Nothing is booked from here. */
+/* 2. Review › the first free day. For each network the daily plan books on (planBooks, connected): the first day with no
+   post yet that keeps one post a network a day, the week's pace (five a week, spread out: helper.mjs `paced`), the
+   site's own limit (BOOK_AHEAD), the network's posting times (slotsOf), the weekly networks, no headline twice on one
+   network within two weeks, and planFits. Until 0.55 the reels already approved took their days first; with 57 of them
+   waiting it said "23 Jan" while 7 January was free, and the daily plan does not book them in that order. */
 let cLandMemo = { key: "" };
 function cLandTaken() {
   const key = JSON.stringify([postsLog.length, postsLog.map((p) => p.id).reduce((a, b) => Math.max(a, b || 0), 0), overview.reels.filter((r) => r.status === "approved").length, Math.floor(Date.now() / 6e4), Object.keys(connections || {}).length, !!yt.connected, autoView?.ready || null, [...tcStalled().keys()]]);
@@ -79,25 +79,48 @@ function cLandTaken() {
   // Only where the daily plan can book now (GET /api/autopost "ready", BL-132): planReady alone counted every network
   // Chrome posts as ready, so an unlinked TikTok and X showed "Would land on Thu 19:00".
   // A network Plan posts pauses (almost nobody saw the last posts there) gets no date here either; it is named as paused.
-  const quiet = tcStalled(), able = netsInUse().filter((n) => planBooks(n) && planReady(n) && (!autoView?.ready || autoView.ready[n] === true));
+  const quiet = tcStalled(), able = netsInUse().filter((n) => planBooks(n) && !planLeaves(n) && planReady(n) && (!autoView?.ready || autoView.ready[n] === true));
   const nets = able.filter((n) => !quiet.has(n)), paused = able.filter((n) => quiet.has(n));
-  const P = { nets: new Set(nets), start: wallOf(Date.now()).slice(0, 10), days: 60, approvedOnly: true };
-  const plan = plannerPlan(P, plannerPool(true));
-  cLandMemo = { key, nets, paused, taken: new Set(plan.map((x) => `${x.net}|${x.day}`)) };
+  cLandMemo = { key, nets, paused };
   return cLandMemo;
 }
+/** Whether a post on this day is closer than `gap` days to one already there (Facebook: every other day). */
+const tooNear = (held, day, gap) => !!gap && held.some((d) => Math.abs(Date.parse(d + "T00:00Z") - Date.parse(day + "T00:00Z")) < gap * 864e5);
+/** Whether a day is outside a reel's season by more than 21 days (the same rule as outOfSeason in server/helper.mjs). */
+function offSeason(season, day) {
+  const first = { spring: 3, summer: 6, autumn: 9, winter: 12 }[season]; if (!first) return false;
+  const t = Date.parse(day + "T00:00Z"), y = Number(day.slice(0, 4)), at = (year, month) => Date.UTC(year, month - 1, 1);
+  return ![y - 1, y].some((k) => t >= at(k, first) - 21 * 864e5 && t < at(k, first + 3) + 21 * 864e5);
+}
+/* The season a reel is posted in, beside the first free day: a green picnic waits for summer. "automatic" goes by its
+   pictures, which show snow and autumn leaves but not summer. POST /api/reel/season; the daily plan keeps to it. */
+const seasonHtml = (r) => `<label class="c-season"><span class="meta">${esc(tr("c_season.h"))}</span><select data-rvseason="${esc(r.slug)}" title="${esc(tr("c_season.tip"))}">${["", ...Object.keys(SEASON_KEY)].map((s) =>
+  `<option value="${s || "auto"}" ${(r.season || "") === s ? "selected" : ""}>${esc(s ? tr(SEASON_KEY[s]) : tr("c_season.auto"))}</option>`).join("")}</select></label>`;
+document.addEventListener("change", async (e) => {
+  const c = e.target.closest?.("[data-rvseason]"); if (!c) return;
+  const r = overview.reels.find((x) => x.slug === c.dataset.rvseason);
+  try { await post("/api/reel/season", { slug: c.dataset.rvseason, season: c.value }); if (r) r.season = r.seasonSeen = c.value === "auto" ? null : c.value; if (c.value === "auto") await loadOverview(); }
+  catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+  renderHome(true);
+});
+/** Whether a network has its share of the week by `day` (the same sum as `paced` in server/helper.mjs). */
+function weekFull(days, day, cap = 5) {
+  const k = (new Date(day + "T00:00Z").getUTCDay() + 6) % 7, monday = new Date(Date.parse(day + "T00:00Z") - k * 864e5).toISOString().slice(0, 10);
+  const sunday = new Date(Date.parse(monday + "T00:00Z") + 6 * 864e5).toISOString().slice(0, 10), week = days.filter((d) => d >= monday && d <= sunday);
+  return week.length >= cap || (cap < 7 && week.filter((d) => d <= day).length >= Math.ceil((cap * (k + 1)) / 7));
+}
 function cLandsOn(r) {
-  const { nets, paused, taken } = cLandTaken(), today = wallOf(Date.now()).slice(0, 10), DAY = 864e5;
+  const { nets, paused } = cLandTaken(), cap = autoView?.settings?.plan?.perWeek || 5, today = wallOf(Date.now()).slice(0, 10), DAY = 864e5;
   const hookOf = new Map(overview.reels.map((x) => [x.slug, x.hookText || ""]));
   const out = [], skip = [];
   for (const n of nets) {
     if (!planFits(r, n)) { skip.push(n); continue; }
-    const times = takenTimes(n), busy = new Set(postsLog.filter((p) => p.network === n && holdsSlot(p)).map((p) => dayOf(p.at)));
+    const times = takenTimes(n), held = postsLog.filter((p) => p.network === n && holdsSlot(p)).map((p) => dayOf(p.at)), busy = new Set(held);
     const same = r.hookText ? postsLog.filter((p) => p.network === n && holdsSlot(p) && p.at && hookOf.get(p.slug) === r.hookText).map((p) => Date.parse(p.at)) : [];
     const weekly = PLAN_WEEKLY.includes(n), slots = weekly ? slotsOf(n).slice(0, 1) : slotsOf(n), lim = Math.min(60, BOOK_AHEAD[n] ?? 60);
     let hit = null, day = today;
     for (let i = 0; i < lim && !hit; i++, day = nextDay(day)) {
-      if (busy.has(day) || taken.has(`${n}|${day}`)) continue;
+      if (busy.has(day) || weekFull(held, day, cap) || tooNear(held, day, PLAN_GAP[n]) || offSeason(r.seasonSeen, day)) continue;
       const dow = new Date(day + "T12:00Z").getUTCDay();
       for (const s of slots) {
         if (s.dow >= 0 && s.dow !== dow) continue;
@@ -123,7 +146,7 @@ function cLandsHtml(r) {
     : `<span class="c-land later" title="${esc(tr("c_land.latertip", { n: NET_NAME[n] || n, d: lim }))}">${netLogo(chOf(n), "sm")}<b>${esc(tr("c_land.later"))}</b></span>`).join("");
   const sk = skip.length ? `<span class="c-land skip" title="${esc(tr("c_land.skiptip", { list: skip.map((n) => NET_NAME[n] || n).join(", ") }))}">${skip.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(tr("c_land.skip", { n: skip.length }))}</b></span>` : "";
   const off2 = paused.length ? `<span class="c-land skip" title="${esc(tr("c_land.pausedtip", { list: paused.map((n) => NET_NAME[n] || n).join(", ") }))}">${paused.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(tr("c_land.paused", { n: paused.length }))}</b></span>` : "";
-  return `<div class="rvgoes c-lands"><span class="meta">${esc(tr("c_land.h"))}</span>${chips || `<span class="meta">${esc(tr("c_land.none"))}</span>`}${sk}${off2}${off}${why("c_land.note")}</div>`;
+  return `<div class="rvgoes c-lands"><span class="meta">${esc(tr("c_land.h"))}</span>${chips || `<span class="meta">${esc(tr("c_land.none"))}</span>`}${sk}${off2}${off}${why("c_land.note")}</div>${seasonHtml(r)}`;
 }
 document.addEventListener("click", (e) => {
   const c = e.target.closest?.("[data-cland]"); if (!c) return;

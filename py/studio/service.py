@@ -167,8 +167,9 @@ def _overview() -> dict:
     sigs = Counter(signature(r.get("beats") or []) for r in reels_all)
     hooks = Counter(next((b["ja"].replace("\n", "") for b in r.get("beats") or [] if b.get("kind") == "hook"), "") for r in reels_all)
     out = []
-    from studio import novelty
+    from studio import novelty, seen
 
+    tags, by_id = {k: set(r.get("top") or ()) for k, r in rows.items()}, {r["id"]: r.get("path") or "" for r in rows.values() if r.get("id") is not None}
     led = novelty.ledger()  # one ledger for every card's freshness (how new it is next to the reels seen around it)
     sound_fixes = _record()
 
@@ -215,6 +216,8 @@ def _overview() -> dict:
             "variant": reel.get("variant"),  # the cut: None (short loop), b-explainer, site-walk; Review labels it
             "checks": shot_checks(reel, rows, faces_used, status),
             "bpm": reel.get("bpm"),
+            "season": reel.get("season") if reel.get("season") in ("spring", "summer", "autumn", "winter") else None,  # when it may be posted; None: what its pictures show
+            "seasonSeen": seen.season(reel, seen.footage(reel, by_id, man or None), tags),  # the season the daily plan holds it to
             "blurFaces": bool(reel.get("blurFaces")),
             # Words: other reels with exactly these words, other reels with this headline, and new words not rendered yet.
             "sameWords": sigs[signature(reel.get("beats") or [])] - 1,

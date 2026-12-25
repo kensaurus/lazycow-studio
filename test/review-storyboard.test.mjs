@@ -131,7 +131,7 @@ test("a swap is refused while the reel is being made; one that lands under a ren
 });
 
 test("wrong input is a plain 400", { skip }, async () => {
-  for (const [m, p, b] of [["GET", "/api/storyboard?slug=../x"], ["GET", "/api/storyboard/others?slug=A"], ["POST", "/api/storyboard/swap", { slug: "a-1", shot: 1, id: "5" }], ["POST", "/api/render", { slug: "--help" }]]) {
+  for (const [m, p, b] of [["GET", "/api/storyboard?slug=../x"], ["GET", "/api/storyboard/others?slug=A"], ["POST", "/api/storyboard/swap", { slug: "a-1", shot: 1, id: "5" }], ["POST", "/api/storyboard/slower", { slug: "../x" }], ["POST", "/api/render", { slug: "--help" }]]) {
     assert.equal((await call(m, p, b)).status, 400, p);
   }
 });

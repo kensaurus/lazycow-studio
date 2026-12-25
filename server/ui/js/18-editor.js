@@ -154,7 +154,7 @@ const snapT = (v, extra = []) => {
 const snapLen = (v) => (snapOn ? Math.max(GRID, Math.round(v / GRID) * GRID) : Math.max(0.3, +v.toFixed(2)));
 function shotAt(time) { const st = starts(); for (let i = 0; i < edit.shots.length; i++) if (time >= st[i] && time < st[i] + edit.shots[i].sec) return i; return edit.shots.length - 1; }
 function inPoint(s) { return s.start ?? s.picked ?? 0; }
-function maxLen(s) { if (s.kind === "photo") return 2.0; return s.srcDur ? Math.max(0.5, s.srcDur - inPoint(s) - 0.05) : 6; }
+function maxLen(s) { if (s.kind === "photo") return edit.happening ? 3.0 : 2.0; return s.srcDur ? Math.max(0.5, s.srcDur - inPoint(s) - 0.05) : 6; }
 
 function splitAt() {
   const i = shotAt(t), s = edit.shots[i], st = starts()[i];
@@ -193,9 +193,12 @@ function insertAsset(item, index) {
 function rules() {
   const out = [];
   const names = edit.shots.map((s) => s.file.toLowerCase());
-  if (new Set(names).size !== names.length) out.push(tr("et.r.twice"));
+  // A reel about one real event is made of that event's own pictures: photos as many as there are, and other seconds of one video (check_reel).
+  const span = (s) => (s.start == null || s.kind === "photo" ? null : [s.start, s.start + s.sec]);
+  const twice = edit.happening ? edit.shots.some((s, i) => edit.shots.some((o, k) => k < i && o.file.toLowerCase() === names[i] && (!span(s) || !span(o) || (span(s)[0] < span(o)[1] && span(o)[0] < span(s)[1])))) : new Set(names).size !== names.length;
+  if (twice) out.push(tr("et.r.twice"));
   const photos = edit.shots.filter((s) => s.kind === "photo").length;
-  if (photos > 0.3 * edit.shots.length) out.push(tr("et.r.photos", { n: photos, m: edit.shots.length }));
+  if (!edit.happening && photos > 0.3 * edit.shots.length) out.push(tr("et.r.photos", { n: photos, m: edit.shots.length }));
   const T = total();
   // Each cut's own range and longest shot (py reels.LENGTH_RULE, SHOT_MAX): the long explainer 30-60 s, the site walk 25-40 s of shots up to 9 s.
   const [lo, hi] = edit.variant === "b-explainer" ? [30, 60] : edit.variant === "site-walk" ? [25, 40] : edit.variant === "one-take" ? [20, 30] : [8, 25];
@@ -868,13 +871,13 @@ async function renderInspector() {
     ${kv([
       [`${ico("clock", "sm")} ${tr("ux2.pr.length")}`, tr("ux2.pr.lengthv", { s: total().toFixed(1), n: edit.shots.length })],
       [`${ico("scissors", "sm")} ${tr("ux2.pr.pace")}`, (() => { const lo = Math.min(...edit.shots.map((s) => s.sec)), hi = Math.max(...edit.shots.map((s) => s.sec)); return lo === hi ? tr("ux2.pr.pace1", { a: lo }) : tr("ux2.pr.pace2", { a: lo, b: hi }); })()],
-      [`${ico("image", "sm")} ${tr("ux2.pr.photos")}`, tr("ux2.pr.photosv", { p: edit.shots.filter((s) => s.kind === "photo").length, n: edit.shots.length })],
+      [`${ico("image", "sm")} ${tr("ux2.pr.photos")}`, edit.happening ? `${edit.shots.filter((s) => s.kind === "photo").length} / ${edit.shots.length}` : tr("ux2.pr.photosv", { p: edit.shots.filter((s) => s.kind === "photo").length, n: edit.shots.length })],
       [`${ico("user", "sm")} ${tr("ux2.pr.faces")}`, edit.blurFaces ? tr("ux2.pr.blurred") : st.faces > 0 ? (reel.review?.consent || consentAll() ? tr("ux2.pr.agreed") : `<span style="color:var(--warn)">${tr("ux2.pr.tick")}</span>`) : tr("ux2.pr.none")],
       [`${ico("music", "sm")} ${tr("ux2.pr.sound")}`, reel.audio.music
         ? `${esc(reel.audio.music.title)} <span class="meta">(${esc(reel.audio.music.creator)}, ${esc(reel.audio.music.license)})</span> ${tr("ux2.pr.clipsnd")}${reel.audio.sfx?.length ? ` ${tr("ux2.pr.fx", { n: reel.audio.sfx.length })}` : ""} · ${loudWord(st.lufs)}`
         : `${tr("ux2.pr.cliponly")}${reel.audio.sfx?.length ? ` ${tr("ux2.pr.fx", { n: reel.audio.sfx.length })}` : ""} · ${loudWord(st.lufs)} <a href="#" data-goto-audio="1">${tr("ux2.pr.addmusic")}</a>`],
       [`${ico("film", "sm")} ${tr("ux2.pr.video")}`, `<span title="${esc(`${v.codec} · ${v.audio} ${v.rate} Hz`)}">${tr("ux2.pr.videov", { w: esc(v.width), h: esc(v.height), f: esc(v.fps) })}</span>`],
-      [`${ico("image", "sm")} ${tr("ux2.pr.cover")}`, tr("ux2.pr.coverv", { s: (edit.coverAt ?? 2.4).toFixed(2) })],
+      [`${ico("image", "sm")} ${tr("ux2.pr.cover")}`, tr("ux2.pr.coverv", { s: coverSec(edit).toFixed(2) })],
       [`${ico("check", "sm")} ${tr("ux2.pr.quality")}`, qaLine(reel.qa)],
       [`${ico("check", "sm")} ${tr("ux2.pr.rules")}`, cIssuesRow()],  // batch C: one list with the rules chip and the Issues lane
     ])}
@@ -1404,14 +1407,14 @@ const PROB = {
   async local() {
     const out = [];
     // The networks may still be on their way: without this the list left these lines out until its next read (24 Dec 2026: 2, then 8).
-    for (let i = 0; i < 60 && !channelsSpec?.channels; i++) await new Promise((r) => setTimeout(r, 250));
+    for (let i = 0; i < 60 && !(channelsSpec?.channels && postsLoaded); i++) await new Promise((r) => setTimeout(r, 250));
     if (!channelsSpec?.channels) return out;
     if (!helperView || Date.now() - (this.helperAt || 0) > 10 * 60_000) { try { helperView = await api("/api/helper"); this.helperAt = Date.now(); } catch { /* no helper: nothing to say */ } }
     for (const n of ["line-oa", "pinterest", "linkedin", "x", "tiktok", "gbp"]) {
       const s = chanOf(n);
       if (!s || s.off || !helperView) continue;
       const seen = helperView?.signins?.[n] ?? null, said = +lsGet("studio.signedin." + n, 0);
-      if (seen === true || (seen === null && said && Date.now() - said < 30 * 864e5)) continue;
+      if (seen === true || (seen === null && (planLeaves(n) || signedByPosts(n) || (said && Date.now() - said < 30 * 864e5)))) continue;
       const name = NET_NAME[n] || n;
       out.push({ id: `check:${n}`, level: "amber", local: true, first: new Date().toISOString(), dismissable: false,
         title: `${name} needs a one-time sign-in check`,
@@ -1499,3 +1502,10 @@ document.addEventListener("click", (e) => {
   if (h && !moCalm()) { h.classList.remove("flash"); void h.offsetWidth; h.classList.add("flash"); }
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && PROB.open) PROB.close(); });
+/** The second the cover is taken at: the same rule as cover_at in py/studio/reels.py. */
+function coverSec(e) {
+  if (e.coverAt != null) return e.coverAt;
+  const h = (e.beats || []).find((b) => b.kind === "hook"); if (!h) return 2.4;
+  const a = h.startSec || 0, z = h.endSec || 0;
+  return Math.min(2.4, Math.max(a + (z - a) / 2, z - 0.6));
+}

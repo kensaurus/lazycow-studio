@@ -151,3 +151,84 @@ def test_an_explainer_can_be_asked_whether_it_may_be_made_again(monkeypatch):
 
     monkeypatch.setattr(ai, "review_status", lambda slug: {"how-1": "review", "how-2": "approved"}[slug])
     assert [storyboard.handle({"action": "locked", "slug": s})["locked"] for s in ("how-1", "how-2")] == [False, True]
+
+
+def _fast(**more):
+    """Three photos with a line each, up 1.2 s, and the name on the last one."""
+    shot = lambda n: {"src": f"p{n}.jpg", "sec": 1.5, "role": f"chosen: p{n}.jpg", "glide": {"name": "in"}}  # noqa: E731
+    return {"slug": "ev-fast", "happening": True, "shots": [shot(n) for n in range(6)],
+            "layers": [{"src": "v.mp4", "at": 6.5, "sec": 1.0}],
+            "beats": [{"kind": "hook", "ja": "鶏を一羽、\n網にのせた。", "en": "One whole chicken.", "startSec": 0.0, "endSec": 1.3},
+                      {"kind": "line", "ja": "いい煙。", "en": "Good smoke.", "startSec": 1.6, "endSec": 2.8},
+                      {"kind": "line", "ja": "となりで、肉と野菜。", "en": "", "startSec": 3.1, "endSec": 4.3},
+                      {"kind": "end", "ja": "カフェ雲", "en": "Cafe Kumo", "startSec": 6.0, "endSec": 9.0}], **more}
+
+
+def test_fast_lines_get_their_time_and_all_that_follows_moves_along(world, monkeypatch):
+    from studio import plancheck
+
+    monkeypatch.setattr(plancheck, "settings", lambda: dict(plancheck.DEFAULTS))
+    reel = _fast()
+    sb, saved = world([], reel=reel)
+    out = sb.handle({"action": "slower", "slug": "ev-fast"})
+    new = saved[0]
+    assert [s["sec"] for s in new["shots"]] == [3.0, 1.5, 3.0, 1.5, 1.5, 1.5], "only the shots under a fast line, to 3 s at most"
+    assert (out["from"], out["to"], out["stillFast"]) == (9.0, 12.0, []), "11 letters in 2.8 s and 10 in 2.7 s: four a second"
+    assert [(b["startSec"], b["endSec"]) for b in new["beats"]] == [(0.0, 2.8), (3.1, 4.3), (4.6, 7.3), (9.0, 12.0)]
+    assert new["layers"][0]["at"] == 9.5, "a cutaway stays over its own picture"
+    assert [(b["ja"], b["en"]) for b in new["beats"]] == [(b["ja"], b["en"]) for b in reel["beats"]] and [s["src"] for s in new["shots"]] == [s["src"] for s in reel["shots"]]
+
+
+@pytest.mark.parametrize("more, locked, why", [({}, True, "approved"), ({"voice": {"file": "a.wav"}}, False, "voice"),
+                                               ({"beats": [{"kind": "hook", "ja": "煙。", "en": "", "startSec": 0, "endSec": 3}, {"kind": "end", "ja": "", "en": "", "startSec": 6, "endSec": 9}]}, False, "in its time already"),
+                                               ({"shots": [{"src": f"p{n}.jpg", "sec": 3.0, "glide": {"name": "in"}} for n in range(3)]}, False, "Shorten the words")])
+def test_when_the_lines_stay_as_they_are(world, monkeypatch, more, locked, why):
+    from studio import plancheck
+
+    monkeypatch.setattr(plancheck, "settings", lambda: dict(plancheck.DEFAULTS))
+    sb, saved = world([], reel=_fast(**more), locked=locked)
+    with pytest.raises(ValueError, match=why):
+        sb.slower("ev-fast")
+    assert not saved
+
+
+def test_a_reel_is_given_its_season_and_nothing_else_changes(world):
+    reel = _fast()
+    sb, saved = world([], reel=reel, locked=True)  # also when it is approved: nothing in the video changes
+    assert sb.handle({"action": "season", "slug": "ev-fast", "season": "summer"}) == {"slug": "ev-fast", "season": "summer"}
+    assert saved[0] == {**reel, "season": "summer"}
+    sb.handle({"action": "season", "slug": "ev-fast", "season": "auto"})
+    assert saved[1]["season"] == "mixed"
+    with pytest.raises(ValueError, match="season: auto"):
+        sb.set_season("ev-fast", "monsoon")
+
+
+def test_an_explainer_has_a_season_too(world):
+    talk = {"slug": "how-1", "kind": "explainer", "explainer": {"scenes": [{"kind": "clip"}]}}
+    sb, saved = world([], reel=talk)
+    sb.set_season("how-1", "summer")
+    assert saved == [{**talk, "season": "summer"}]
+    with pytest.raises(ValueError, match="made of scenes"):
+        sb.slower("how-1")
+
+
+def test_a_longer_clip_still_starts_where_it_was_watched(world, monkeypatch, tmp_path):
+    """The render chooses where a clip starts by its length: a longer one could show another moment than the one watched."""
+    import json
+
+    from studio import pick, plancheck, reels
+
+    monkeypatch.setattr(plancheck, "settings", lambda: dict(plancheck.DEFAULTS))
+    shots = [{"src": f"v{n}.mp4", "sec": 1.5} for n in range(6)]
+    sb, saved = world([], reel=_fast(shots=shots, layers=[]))
+    monkeypatch.setattr(reels, "resolve", lambda src: src)
+    monkeypatch.setattr(pick, "_duration", lambda path: 60.0)
+    monkeypatch.setattr(reels, "ROOT", tmp_path / "engine")
+    at = reels.ROOT / "public" / "mezz" / "ev-fast" / "picks.json"
+    at.parent.mkdir(parents=True)
+    at.write_text(json.dumps({reels._pick_key(s): {"start": 10.0 + n} for n, s in enumerate(shots[:2])}), encoding="utf-8")
+    sb.slower("ev-fast")
+    new = saved[0]["shots"]
+    assert new[0]["sec"] > 1.5 and new[0]["start"] == 10.0, "longer: held to the second that was watched"
+    assert new[1] == shots[1], "as long as before: left as it was"
+    assert new[2]["sec"] > 1.5 and "start" not in new[2], "never rendered: nobody has watched it"
