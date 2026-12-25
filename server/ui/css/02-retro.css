@@ -18,7 +18,7 @@
   }
   html, body { font-variant-numeric: tabular-nums lining-nums; }
   }
-  *, *::before, *::after { border-radius: 0 !important; }
+  :is(#wz, .popwin), :is(#wz, .popwin) :is(*, ::before, ::after), :is(#wz, .popwin) *::before, :is(#wz, .popwin) *::after { border-radius: 0 !important; }
   @layer legacy {
   .sysdot, .ndot, .wsdot, .dot, .spin, i.dot, .avatar, .sw, .rec { border-radius: 50% !important; }
   .ndot { border-radius: 8px !important; }
@@ -420,7 +420,7 @@
   .app:not(.at-home) .topnav button { padding: 0 9px; }
   .app:not(.at-home) header .crumb { min-width: 60px; }
   .app:not(.at-home) #consent, .app:not(.at-home) #reject, .app:not(.at-home) #approve { flex-shrink: 0; }
-  @media (max-width: 1700px) { .app:not(.at-home) #status { display: none; } }
+  @media (max-width: 1800px) { .app:not(.at-home) #status { display: none; } }
   /* 23 Dec 2026: the Setup chip pushed Approve off the edge from 1500 px down (145 px with Consent OK showing). It waits on
      every other page; the pages row goes at 1400 px, Refresh and the colours at 1200 px. */
   .app:not(.at-home) header .startbtn { display: none; }
@@ -632,12 +632,8 @@
   #home .dragging { position: relative; z-index: 30; box-shadow: 10px 10px 0 color-mix(in srgb, var(--ink) 18%, transparent) !important; cursor: grabbing; transition: none; }
   #home .dropbefore { box-shadow: 0 -4px 0 var(--larch) !important; } #home .dropafter { box-shadow: 0 4px 0 var(--larch) !important; }
   @media (hover: none) { #home .grip, #home .foldbtn { opacity: .8; } }
-  /* Page changes slide a little, in the direction of the section order. */
+  /* Page changes: css/21-room.css says how. */
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-  html[data-nav="fwd"]::view-transition-old(root) { animation-name: vt-out-l; } html[data-nav="fwd"]::view-transition-new(root) { animation-name: vt-in-r; }
-  html[data-nav="back"]::view-transition-old(root) { animation-name: vt-out-r; } html[data-nav="back"]::view-transition-new(root) { animation-name: vt-in-l; }
-  @keyframes vt-out-l { to { opacity: 0; transform: translateX(-24px); } } @keyframes vt-in-r { from { opacity: 0; transform: translateX(24px); } }
-  @keyframes vt-out-r { to { opacity: 0; transform: translateX(24px); } } @keyframes vt-in-l { from { opacity: 0; transform: translateX(-24px); } }
   /* The live board. */
   .boardsheet h2 { display: flex; align-items: center; gap: 12px; }
   .bd-live { font: 600 12px var(--mono); color: var(--meadow); } .bd-live::before { content: "●"; margin-right: 5px; animation: bdpulse 2s ease-in-out infinite; }

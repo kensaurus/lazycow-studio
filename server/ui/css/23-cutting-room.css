@@ -1,0 +1,61 @@
+/* ---------- The cutting room (docs/room.md, "The cutting room") ----------
+   The reel editor. The picture and the timeline sit on black in both themes, as in any cutting room, so the colours on
+   them are the footage's and the tracks'. Each track is one full colour, the same as its sign at the left: words yellow,
+   what lies on top orange, pictures as they are, music green, effects blue, the mix violet. The panels are sheets beside it. */
+.app:not(.at-home) { background: var(--night); gap: 0; }
+.app:not(.at-home) :is(.center, .timeline) { --bg: #111; --panel: #1b1b19; --panel2: #262623; --panel3: #32322e; --soft: #262623; --ink: #f4f2e6; --text: #f4f2e6; --mute: #b5b2a6; --line: #33332e; --rule: #33332e; --accent: var(--nose); --moss: var(--nose); color: var(--ink); }
+.app:not(.at-home) .center { background: #111; } .app:not(.at-home) .timeline { background: #111; }
+.app:not(.at-home) aside { border: 0; margin: 10px; border-radius: 20px; background: var(--panel); position: relative; } .app:not(.at-home) aside .scroll { border-radius: 0 0 20px 20px; }
+.app:not(.at-home) aside .gutter.v { width: 10px; } aside.left .gutter.v { right: 0; } aside.right .gutter.v { left: 0; } .gutter:hover, .gutter.drag { background: var(--nose); border-radius: 6px; }
+
+/* The tabs of a panel: words in sentences, the open one in the colour of Make. */
+.ptabs { background: var(--panel2); border: 0; padding: 6px; gap: 3px; border-radius: 20px 20px 0 0; }
+.ptabs button { border: 0 !important; border-radius: 14px !important; font: 700 13px/1 var(--ui) !important; text-transform: none; color: var(--mute); padding: 11px 4px; }
+.ptabs button:hover { background: var(--panel3); color: var(--ink); } .ptabs button.on { background: var(--nose) !important; color: #111 !important; }
+.app:not(.at-home) aside .tile { border-radius: 14px; overflow: hidden; }
+
+/* Under the picture: one big key plays it. */
+.transport { background: #111; border: 0; padding: 8px 14px 12px; gap: 8px; justify-content: center; }
+.app:not(.at-home) :is(.transport, .tl-tools) button { background: #262623; color: #f4f2e6; border: 0; border-radius: 12px; min-height: 34px; box-shadow: none !important; } .app:not(.at-home) :is(.transport, .tl-tools) .icon { min-width: 36px; }
+.app:not(.at-home) :is(.transport, .tl-tools) button:hover:not(:disabled) { background: #3b3b36; } .app:not(.at-home) :is(.transport, .tl-tools) button.on { background: #fff; color: #111; } .app:not(.at-home) :is(.transport, .tl-tools) button:disabled { opacity: .35; }
+.app:not(.at-home) #play { background: var(--sun) !important; color: #111; border-radius: 99px; min-height: 48px; padding: 0 24px 0 19px; font: 400 17px/1 var(--head); gap: 9px; box-shadow: inset 0 -4px 0 rgb(0 0 0 / .2) !important; }
+.app:not(.at-home) #play svg { width: 20px; height: 20px; color: inherit; } .app:not(.at-home) #play:active { box-shadow: none !important; } html:not(.mo-calm) .app:not(.at-home) #play:active { transform: translateY(3px); } .app.playing #play { background: #fff !important; }
+.app:not(.at-home) .stage .frame { border-radius: 16px; overflow: hidden; } .app:not(.at-home) .stage :is(.mode.chip, .aspects .toggle) { border: 0; border-radius: 99px !important; background: #262623; color: #fff; font: 700 12.5px/1 var(--ui); padding: 9px 13px; } .app:not(.at-home) .aspects { background: none; border: 0; gap: 5px; } .app:not(.at-home) .aspects .toggle.on { background: var(--nose) !important; color: #111 !important; }
+
+/* The tracks. */
+.tl-tools { border: 0; padding: 0 14px; gap: 6px; min-height: 46px; } .tl-tools .sep { background: #3a3a35; }
+.app:not(.at-home) .timeline { --t-words: var(--sun); --t-top: var(--ember); --t-pic: var(--nose); --t-music: var(--grass); --t-fx: var(--sky2); --t-mix: var(--iris); }
+.app:not(.at-home) .tl-head { border: 0; } .app:not(.at-home) .tl-head div { border: 0; font: 700 13px/1 var(--ui); color: #f4f2e6; padding-left: 12px; gap: 8px; }
+.tl-head div > svg { box-sizing: content-box; width: 13px !important; height: 13px !important; padding: 5px; border-radius: 8px; background: var(--k, #33332e); color: var(--ki, #111) !important; flex: none; }
+.tl-head .h-ruler { --ki: #cfcdc4; } .tl-head .h-issues { --k: #fff; } .tl-head .h-text { --k: var(--t-words); } .tl-head .h-layer { --k: var(--t-top); } .tl-head .h-video { --k: var(--t-pic); } .tl-head .h-music { --k: var(--t-music); } .tl-head .h-sfx { --k: var(--t-fx); } .tl-head .h-audio { --k: var(--t-mix); }
+.app:not(.at-home) .track { border: 0; background: none; } .app:not(.at-home) .track::before { content: ""; position: absolute; inset: 2px 0; border-radius: 12px; background: #1b1b19; } .tick { background: #45453f; } .tick.major { background: #8d8a7e; } .app:not(.at-home) .tick span { color: #cfcdc4; font: 600 11.5px/1 var(--ui); }
+.app:not(.at-home) .blk { border: 0; border-radius: 11px; top: 5px; bottom: 5px; color: #111; font: 700 13px/1.2 var(--ui); transition: filter .15s, transform .25s var(--spring); }
+.app:not(.at-home) .blk.text { background: var(--t-words); padding: 4px 11px; } .app:not(.at-home) .blk.text.hook { background: #fff; color: #111; } .app:not(.at-home) .blk.text.end { background: #fff; color: #111; }
+.app:not(.at-home) .blk.layer { background: var(--t-top); padding: 0 11px; } .app:not(.at-home) .blk.music { background: var(--t-music); padding: 3px 13px; } .blk.music .meta { color: #1d3a26; }
+.app:not(.at-home) .blk.audio { background-color: color-mix(in srgb, var(--t-mix) 26%, #111); } .app:not(.at-home) .fx { background: var(--t-fx); color: #111; border: 0; border-radius: 9px; font: 700 12px/1 var(--ui); }
+.app:not(.at-home) .blk.video .lbl { background: linear-gradient(transparent, rgb(0 0 0 / .82)); font: 700 12px/1.2 var(--ui); color: #fff; padding: 14px 9px 5px; } .blk.video .kind.pill { border-radius: 7px !important; }
+.app:not(.at-home) .blk:hover { filter: brightness(1.12); } .app:not(.at-home) .blk.sel { box-shadow: 0 0 0 3px #111, 0 0 0 6px var(--sel, #fff); z-index: 3; } .blk.video.sel { --sel: var(--sun); }
+.app:not(.at-home) .blk .handle { background: rgb(255 255 255 / .85); } .blk.video.now:not(.sel) { box-shadow: 0 0 0 3px var(--nose); z-index: 2; } .blk.text.now:not(.sel) { box-shadow: 0 0 0 2px #fff; }
+.playhead { background: var(--fire); width: 3px; margin-left: -1px; } .playhead::before { left: -7px; top: 2px; width: 17px; height: 20px; border: 0; background: var(--fire); border-radius: 6px 6px 9px 9px; }
+.app:not(.at-home) .iss-m { border-radius: 8px; border: 0; font: 700 12px/1 var(--ui); } .iss-m.wide { border-radius: 4px !important; } .tl-empty { padding: 10px 12px; }
+.app:not(.at-home) .track > * { z-index: 1; }
+
+html:not(.mo-calm) .app.playing .playhead::before { animation: ph-beat .5s ease-in-out infinite alternate; } @keyframes ph-beat { to { transform: scale(1.18); } }
+html:not(.mo-calm) .app:not(.at-home) .blk:active { transform: scale(.985); } html:not(.mo-calm) .app:not(.at-home) .blk.landed { animation: blk-land .45s var(--spring); } @keyframes blk-land { from { transform: translateY(-9px) scale(1.03); } }
+html:not(.mo-calm) .app:not(.at-home) #play:hover svg { transform: scale(1.22); } #play svg { transition: transform .3s var(--spring); }
+
+.app:not(.at-home) .blk.sel { outline: 4px solid var(--sun); outline-offset: 1px; box-shadow: none !important; } .app:not(.at-home) .blk.text.sel { outline-color: #fff; } .app:not(.at-home) .blk.now:not(.sel) { outline: 3px solid var(--nose); outline-offset: 0; box-shadow: none !important; z-index: 2; }
+.app:not(.at-home) .fx { overflow: hidden; padding: 0 6px; gap: 4px; } .fx > svg { flex: none; } .tl-empty { position: relative; }
+.app:not(.at-home) :is(.ptabs, .aspects, .chips, .left, .right) :is(button, .chip, .toggle).on { box-shadow: none !important; }
+#tc { color: #fff !important; font: 700 15px/1 var(--ui) !important; font-variant-numeric: tabular-nums; margin-left: 6px; }
+.app:not(.at-home) .tl-tools [data-kind] { overflow: hidden; border: 0 !important; border-radius: 13px !important; } .app:not(.at-home) .tl-tools .primary[data-kind]:not(.icon) { background: var(--sun) !important; color: #111 !important; font-weight: 800; min-height: 38px; } .app:not(.at-home) .tl-tools .primary[data-kind] > svg.i:first-child { background: none !important; color: #111 !important; } .app:not(.at-home) .tl-tools .primary[data-kind]:hover:not(:disabled) { background: #ffe27a !important; }
+header .edit-only[data-kind] { overflow: hidden; border-radius: 13px !important; } header #approve { background: var(--grass) !important; color: #111 !important; border: 0 !important; } header #approve > svg.i:first-child { background: none !important; color: #111 !important; }
+.app:not(.at-home) aside :is(h3, h4, .lab) { text-transform: none; letter-spacing: 0; font-family: var(--ui); font-size: 14px; font-weight: 800; color: var(--ink); } .app:not(.at-home) .tile .pill { border-radius: 7px !important; }
+.app:not(.at-home) .tl-tools [data-kind="drop"] > svg.i:first-child { background: none !important; color: var(--fire) !important; }
+
+/* Narrow windows: the picture keeps the middle, the keys that matter stay. */
+.app:not(.at-home) { grid-template-columns: min(var(--lw), 28vw) minmax(0, 1fr) min(var(--rw), 28vw); } .app:not(.at-home) .center { container-type: inline-size; } .transport { justify-content: safe center; }
+@container (max-width: 540px) { .transport { gap: 5px !important; padding-inline: 4px !important; } .app:not(.at-home) #play { padding: 0 17px; } #play span { display: none; } .app:not(.at-home) .stage .mode.chip { font-size: 0; gap: 0; } }
+@container (max-width: 400px) { #prev, #next, #tc { display: none; } .app:not(.at-home) .stage .mode.chip { display: none; } }
+@media (max-width: 900px) { .app:not(.at-home) aside { margin: 8px 5px; } .app:not(.at-home) .ptabs button { font-size: 11.5px !important; padding: 10px 1px; } }
+@media (max-width: 1000px) { .tl-tools { overflow-x: auto; scrollbar-width: none; } .tl-tools > * { flex: none; } .tl-tools .primary { position: sticky; right: 0; z-index: 2; } }

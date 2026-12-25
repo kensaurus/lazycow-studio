@@ -137,6 +137,7 @@ function subTabs() {
   if (CX_VIEWS.includes(page) && head && !document.querySelector("#home .fw")) head.insertAdjacentHTML("afterend", cxNav());  // what kind and which stage
 }
 function paintNav() {
+  roomPaint();
   uiChrome();
   if (typeof paintStartChip === "function") paintStartChip();
   // 30 Nov 2026: a page in no section (Projects, opened from the project chip) lights no tab; secOf()'s fallback lit Reels.
@@ -256,6 +257,7 @@ function renderHome(force) {
      ideas: renderIdeas, results: renderResults, keys: renderKeys, words: renderWords, assistant: renderAssistant, review: renderReview, making: renderMaking, videos: renderVideos, product: renderProduct, photos: renderPhotos, explainer: renderExplainer, versions: renderVersions,
      projects: renderProjects, comments: renderComments, workflow: renderWorkflow, home: renderHomePage, more: renderMore }[page] || renderReels)();
   subTabs();
+  aliveDrawn();
   fwAfter();  // the player, the list and details buttons (46-full-window.js)
   ftNote();  // a full-mode tool opened by its address in simple mode says so, with the switch
   WN.draw();  // "What needs you" under the header follows what the page knows now

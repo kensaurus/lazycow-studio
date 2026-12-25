@@ -483,7 +483,7 @@ async function drawerAct(e) {
   if (pb) {
     const when = pb.dataset.dpub === "at" ? zonedIso($("#dPubAt")?.value || "") : null;
     if (pb.dataset.dpub === "at" && !$("#dPubAt")?.value) { toast(tr("pd.picktime")); return true; }
-    if (!confirm(when ? tr("pub.askat", { s: slug, n: NET_NAME[net] || net, t: whenText(when) }) : tr("pub.asknow", { s: slug, n: NET_NAME[net] || net }))) return true;
+    if (!(await askYes(when ? tr("pub.askat", { s: slug, n: NET_NAME[net] || net, t: whenText(when) }) : tr("pub.asknow", { s: slug, n: NET_NAME[net] || net })))) return true;
     try {
       const p = postState(slug)[net];
       publishing.add(`post-${slug}-${net}`); if (when) bookingAt.add(`post-${slug}-${net}`); else bookingAt.delete(`post-${slug}-${net}`); paintDrawer();
@@ -499,8 +499,9 @@ async function drawerAct(e) {
       toast(`${ico("cal", "sm")} ${tr("pd.planned", { n: NET_NAME[net], t: whenText(at()) })}`); await loadPosting(); return true;
     }
     if (t.closest("[data-dyt]")) {
-      if (!confirm(tr("pd.ytask", { s: slug, t: whenText(at()) }))) return true;
-      await post("/api/youtube/upload", { slug, at: at(), privacy: "private" });
+      const when = at();  // read before the question: the drawer may be drawn again while it waits
+      if (!(await askYes(tr("pd.ytask", { s: slug, t: whenText(when) })))) return true;
+      await post("/api/youtube/upload", { slug, at: when, privacy: "private" });
       toast(`${ico("send", "sm")} ${tr("pd.ytgo", { s: slug })}`, 4000); await loadOverview(); return true;
     }
     if (t.closest("[data-dbooked]")) {

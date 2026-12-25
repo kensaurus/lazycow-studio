@@ -255,11 +255,11 @@ test("the Reels desk: a reel being made shows its progress, a failed one says wh
 test("the video being watched goes on when the page redraws itself, and Today opens with the next post", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page, errors } = await open({ width: 1600, height: 1000, stubs: desk(), full: true });
-  await page.goto(`${base}/#/home`); await page.locator(".fw-today").waitFor({ timeout: 30_000 });
-  assert.match(await page.locator(".fw-uptitle").innerText(), /kumo-two/);
+  await page.goto(`${base}/#/home`); await page.locator(".rp-poster .rp-phone").waitFor({ timeout: 30_000 });
+  assert.match(await page.locator(".rp-next > a").innerText(), /kumo-two/); assert.equal(await page.locator(".rp-say h2").count(), 1, "one thing to do, said large");
   assert.equal(await page.evaluate(() => { const v = document.querySelector("video.fw-vid"); renderHome(true); return v === document.querySelector("video.fw-vid"); }), true);
-  await page.setViewportSize({ width: 1100, height: 900 }); await page.locator(".fw-today").waitFor({ state: "detached" });
-  await page.locator(".hm-grid").waitFor();
+  await page.setViewportSize({ width: 1100, height: 900 }); await page.locator(".hm-grid").waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "the poster fits a narrower window");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -440,6 +440,28 @@ test("the arrows beside the reel are drawn, and the page's top row stays one row
   await ctx.close();
 });
 
+test("no key of the top bar leaves the window, in both languages, also with a warning showing", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ width: 1500, height: 800, stubs: desk(), full: true });
+  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  for (const lang of ["en", "ja"]) {
+    if (await page.evaluate((l) => document.documentElement.lang !== l, lang)) await page.evaluate(() => document.querySelector("#lang").click());
+    await page.waitForFunction((l) => document.documentElement.lang === l, lang);
+    const out = [];
+    for (let width = 761; width <= 1500; width += 20) {
+      await page.setViewportSize({ width, height: 800 });
+      out.push(...await page.evaluate(() => {
+        const warn = document.querySelector("#probBtn"), name = document.querySelector("#wsBtn .wsname"), n = document.querySelector("#homeCount");
+        warn.hidden = false; warn.textContent = "⚠ 12"; name.textContent = "A long project name"; n.hidden = false; n.textContent = "12";
+        return [...document.querySelectorAll("header button")].filter((b) => b.getClientRects().length && b.getBoundingClientRect().right > innerWidth + 1).map((b) => `${innerWidth}: ${b.id || b.textContent}`);
+      }));
+    }
+    assert.deepEqual(out, [], lang);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test("the same read asked twice is one request, a write in between ends that, and slow reads go three at a time", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page } = await open({ stubs: returning() });
@@ -475,4 +497,49 @@ test("words somebody sent are shown as text, and a script written into the page 
     assert.equal(await page.evaluate(() => window.pwned ?? null), null);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
+});
+
+test("a question holds the page: a held key answers nothing, no shortcut reaches past it, going elsewhere is a no", async (t) => {
+  if (!browser) return t.skip(why);
+  const stubs = returning();
+  stubs["/api/overview"].reels = ["kumo-1", "kumo-2"].map((s) => ({ ...reel(s, "rendered"), faces: 2 }));
+  const { ctx, page, errors } = await open({ stubs });
+  const sent = [];
+  page.on("request", (r) => { if (r.method() !== "GET") sent.push(new URL(r.url()).pathname); });
+  await page.goto(`${base}/#/review`);
+  const ok = page.locator("[data-revok]").first(); await ok.waitFor();
+  const seen = sent.length, box = page.locator("dialog.ask[open]");
+  // Enter held down on Approve: the question about the people in it stays open.
+  await ok.focus(); await page.keyboard.down("Enter"); await box.waitFor();
+  for (let i = 0; i < 4; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  assert.equal(await box.count(), 1, "still asked");
+  // The page's own keys: new words, approve, next, another page, search.
+  const at = page.url();
+  for (const k of ["n", "a", "j", "1", "/"]) await page.keyboard.press(k);
+  assert.equal(await page.locator("dialog.ask").count(), 1, "one question"); assert.equal(page.url(), at);
+  assert.deepEqual(sent.slice(seen), [], "nothing sent");
+  // A press on the box beside its words is not a no; one outside it is.
+  const r = await box.boundingBox(); await page.waitForTimeout(350);
+  await page.mouse.click(r.x + 8, r.y + r.height / 2); assert.equal(await box.count(), 1);
+  await page.mouse.click(r.x - 20, r.y + 10); await box.waitFor({ state: "detached" });
+  // Another page in the address answers no; what would be stopped has the focus on Cancel and its own word on the red key.
+  const asked = page.evaluate(`askDrop("Stop kumo-1?", tr("ask.stop"))`); await box.waitFor();
+  assert.deepEqual(await box.evaluate((d) => [document.activeElement.value, d.querySelector("[value=yes]").textContent, d.dataset.tone]), ["no", "Stop", "drop"]);
+  await page.evaluate(() => { location.hash = "#/posting"; }); assert.equal(await asked, false);
+  // Leaving the editor with unsaved edits: the question stays until it is answered; no stays, yes leaves, and nothing asks twice.
+  await page.evaluate(`reel = { slug: "kumo-1", durationSec: 3, audio: {} }; edit = { slug: "kumo-1", shots: [], beats: [] }; saved = "before"; window.history.replaceState(null, "", "#/reel/kumo-1"); location.hash = "#/results"`);
+  await box.waitFor(); await page.waitForTimeout(400); assert.equal(await box.count(), 1, "still asking");
+  await page.keyboard.press("Escape"); await box.waitFor({ state: "detached" }); assert.match(page.url(), /#\/reel\/kumo-1$/);
+  await page.evaluate(() => { location.hash = "#/results"; }); await box.waitFor(); await page.waitForTimeout(350); await box.locator("[value=yes]").click();
+  await page.waitForURL(/#\/results$/); await page.evaluate(() => { location.hash = "#/posting"; }); await page.waitForURL(/#\/posting$/); await page.waitForTimeout(300);
+  assert.equal(await box.count(), 0, "asked once"); await page.evaluate("reel = null; edit = null");
+  // One asked in the instant after another was closed is asked too.
+  const next = page.evaluate(`askYes("First?"); document.querySelector("dialog.ask[open]").close("no"); askYes("Second?")`);
+  await box.waitFor(); assert.match(await box.innerText(), /Second/); await page.waitForTimeout(350); await box.locator("[value=yes]").click(); assert.equal(await next, true);
+  // A field: Enter sends it, as the browser's box did.
+  const said = page.evaluate(`askText("Why?")`); await box.waitFor(); await page.keyboard.type("too dark"); await page.keyboard.press("Enter");
+  assert.equal(await said, "too dark");
+  assert.deepEqual(sent.slice(seen).filter((p) => /consent|approve|reword/.test(p)), []); assert.deepEqual(errors, []);
+  await ctx.close();
 });

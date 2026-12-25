@@ -342,7 +342,7 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-cloff]"); if (!b) return;
-  if (!confirm(tr("cl.askoff"))) return;
+  if (!(await askDrop(tr("cl.askoff")))) return;
   try { const r = await post("/api/helper/token", { remove: true }); helperView = { ...(helperView || {}), browser: r.browser }; } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   renderHome(true);
 });
@@ -469,13 +469,13 @@ document.addEventListener("click", async (e) => {
     yt = await api("/api/youtube").catch(() => yt); renderHome(true); return;
   }
   if (oa) {
-    if (!confirm(tr("ytg.askoffacct"))) return;
+    if (!(await askDrop(tr("ytg.askoffacct")))) return;
     try { await post("/api/youtube/disconnect", { account: oa.dataset.ytoffacct }); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
     ytAccounts = null; renderHome(true); return;
   }
   const off = e.target.closest?.("[data-ytoff]"), fg = e.target.closest?.("[data-ytforget]");
   if (!off && !fg) return;
-  if (!confirm(tr(off ? "ytg.askoff" : "ytg.askforget"))) return;
+  if (!(await askDrop(tr(off ? "ytg.askoff" : "ytg.askforget")))) return;
   try { await post(off ? "/api/youtube/disconnect" : "/api/youtube/app", off ? {} : { forget: true }); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   yt = await api("/api/youtube").catch(() => yt); renderHome(true);
 });
@@ -517,7 +517,7 @@ document.addEventListener("submit", async (e) => {
 });
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-llmoff]"); if (!b) return;
-  if (!confirm(tr("llm.askoff"))) return;
+  if (!(await askDrop(tr("llm.askoff")))) return;
   try { await saveSetting({ llm: { base_url: "" } }); llmMsg = { ok: true, text: tr("llm.removed") }; llmPresets = null; } catch (err) { llmMsg = { ok: false, text: err.message }; }
   loadKeys();
 });
@@ -538,7 +538,7 @@ document.addEventListener("submit", async (e) => {
 });
 document.addEventListener("click", async (e) => {
   const b = e.target.closest?.("[data-keyoff]"); if (!b) return;
-  if (!confirm(tr("key.askremove"))) return;
+  if (!(await askDrop(tr("key.askremove")))) return;
   const k = b.dataset.keyoff, own = KEY_FIELDS.some(([x]) => x === k);
   try { await saveSetting(own ? { [k]: "" } : { keys: { [k.replace(/_key$/, "")]: "" } }); keyMsg[k] = { ok: true, text: tr("key.removed") }; } catch (err) { keyMsg[k] = { ok: false, text: err.message }; }
   if (!own) { loadFb(true); loadWf(); }
@@ -1241,7 +1241,7 @@ document.addEventListener("click", async (e) => {
   const off = e.target.closest("[data-accoff]"), kc = e.target.closest("[data-kitcopy]");
   if (kc) { await navigator.clipboard.writeText(kc.dataset.kitcopy); toast(`${ico("copy", "sm")} ${tr("pd.copied")}`); return; }
   if (!off) return;
-  if (!confirm(tr("acc.askoff", { n: connections[off.dataset.accoff]?.name || off.dataset.accoff }))) return;
+  if (!(await askDrop(tr("acc.askoff", { n: connections[off.dataset.accoff]?.name || off.dataset.accoff })))) return;
   try { connections = await post("/api/connections", { network: off.dataset.accoff, remove: true }); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
   renderHome(true);
 });

@@ -72,7 +72,7 @@ import { methodsOf, sentence } from "./api-errors.mjs";
 import { sampleMaker } from "./sample.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, supersededHelperRuns } from "./problems.mjs";
-import { sharedRead, lastRead, forgetSharedReads, forgetAroundWrite, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
+import { sharedRead, lastRead, nextAsk, forgetSharedReads, forgetAroundWrite, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
 import { newestLesson } from "./lessons.mjs";
@@ -1315,6 +1315,8 @@ let helperState = "down";
 let helperError = "";
 let helperTail = "";
 const pending = new Map();
+let asked = 0;  // the question the helper is on (its id), 0 when it is free
+let waiting = [];  // the questions behind it: { id, cmd, reads, line } (nextAsk in shared-reads.mjs picks)
 let seq = 0;
 function startHelper() {
   if (!existsSync(PY)) { helperState = "down"; helperError = `Python is not set up yet (nothing at ${PY}). Run "npm run setup" once, or double-click Start Lazycow.`; helperReady = Promise.reject(new Error(helperError)); helperReady.catch(() => {}); return; }
@@ -1328,6 +1330,7 @@ function startHelper() {
       try { msg = JSON.parse(line); } catch { return; }
       if (msg.ready) { helperState = "ready"; helperError = ""; return ok(); }
       const p = pending.get(msg._rid);
+      if (helper === proc && msg._rid === asked) { asked = 0; askNext(); }
       // A person's mistake (ValueError) is a 400 with the plain sentence; the technical place goes to server.log.
       if (p) { pending.delete(msg._rid); if (msg.ok) p.resolve(msg.data); else { if (msg.detail) console.error(`helper: ${msg.detail}: ${msg.error}`); p.reject(Object.assign(new Error(msg.error), { status: msg.input ? 400 : 500 })); } }
     });
@@ -1340,7 +1343,7 @@ function startHelper() {
       const err = new Error(`The footage search stopped (${reason}). Try again: it restarts by itself.`);
       fail(err);
       if (helper !== proc) return;
-      helper = null;
+      helper = null; asked = 0; waiting = [];
       helperState = "down";
       helperError = reason;
       for (const [id, p] of pending) { pending.delete(id); p.reject(err); }
@@ -1367,9 +1370,22 @@ async function ask(req) {
   return new Promise((resolveP, rejectP) => {
     pending.set(id, { resolve: resolveP, reject: rejectP });
     // `_rid` matches the reply to this request; commands keep their own `id` (an asset id).
-    helper.stdin.write(JSON.stringify({ ...req, _rid: id }) + "\n");
-    setTimeout(() => { if (pending.has(id)) { pending.delete(id); rejectP(new Error("helper timeout")); } }, 600000);
+    waiting.push({ id, cmd: req.cmd, reads: changesNothing(req), line: JSON.stringify({ ...req, _rid: id }) + "\n" });
+    askNext();
+    setTimeout(() => {
+      if (!pending.delete(id)) return;
+      waiting = waiting.filter((w) => w.id !== id);
+      if (asked === id) { asked = 0; askNext(); }
+      rejectP(new Error("helper timeout"));
+    }, 600000);
   });
+}
+/** Give the helper its next question, when it is free. */
+function askNext() {
+  if (asked || !waiting.length || !helper) return;
+  const [w] = waiting.splice(nextAsk(waiting), 1);
+  asked = w.id;
+  helper.stdin.write(w.line);
 }
 
 /* Make reels' picking runs in a second service of its own (29 Nov 2026): each theme's pick takes one to two minutes,

@@ -6,7 +6,7 @@ Decided 2026-12-24. The owner:
 
 Each page had been improved alone. Together they had four tab styles, black title strips, grey 1997 windows and buttons in two colours.
 
-Where things are, and what the pages are called, is in [journey.md](journey.md).
+Where things are, and what the pages are called, is in [journey.md](journey.md). The colours, the type and the movement are in [room.md](room.md), a day younger; where the two differ, room.md holds.
 
 ## Each job has one shape
 
@@ -26,8 +26,8 @@ Headings are words in the page's own typeface. Capitals and the typewriter face 
 ## Kept on purpose
 
 - **The setup wizard and About** keep their 1997 windows. The owner asked for that look (16 Nov 2026), and each is one moment, not a page people work in.
-- **Square corners** (10 Nov 2026). Only the "?" is round.
+- Square corners (10 Nov 2026) stay in those two windows only, since [room.md](room.md).
 
 ## Where it is
 
-`server/ui/css/17-one-look.css`, the last stylesheet. A new page uses these shapes and adds no tab, panel or chip of its own.
+`server/ui/css/17-one-look.css`; the last stylesheets are those of [room.md](room.md). A new page uses these shapes and adds no tab, panel or chip of its own.

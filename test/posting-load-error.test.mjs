@@ -35,7 +35,6 @@ const EN = {
   "load.couldnt": "Couldn't load {w}",
   "load.posts": "posts",
   "sys.retry": "Try again",
-  "wait.title": "Please wait…",
   "nav.posting": "Posting",
   "posting.sum": "{n} coming up",
   "pv.week": "Week", "pv.cal": "Calendar", "pv.list": "List {n}",

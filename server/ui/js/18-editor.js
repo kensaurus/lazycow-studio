@@ -233,8 +233,8 @@ function setMode(m) {
   $("#modeChip").className = "mode chip " + (edit_ ? "warn" : "blue");
   syncSound();
 }
-function play() { playing = true; lastTick = performance.now(); if (mode === "rendered") player.play().catch(() => {}); /* a newer load interrupts it: harmless, not an error */ $("#play").innerHTML = `${ico("pause")}<span>${tr("ins.pauseb")}</span>`; }
-function pause() { playing = false; player.pause(); pv.pause(); pa.pause(); $("#play").innerHTML = `${ico("play")}<span>${tr("ins.playb")}</span>`; }
+function play() { playing = true; $("#app").classList.add("playing"); lastTick = performance.now(); if (mode === "rendered") player.play().catch(() => {}); /* a newer load interrupts it: harmless, not an error */ $("#play").innerHTML = `${ico("pause")}<span>${tr("ins.pauseb")}</span>`; }
+function pause() { playing = false; $("#app").classList.remove("playing"); player.pause(); pv.pause(); pa.pause(); $("#play").innerHTML = `${ico("play")}<span>${tr("ins.playb")}</span>`; }
 
 /* ---------- the edit preview has sound: clip sound plus the chosen track, kept in step with the playhead ---------- */
 const pa = $("#pa");
@@ -279,6 +279,12 @@ function saveDraftSoon() {
   }, 800);
 }
 function clearDraft(slug) { try { localStorage.removeItem(draftKey(slug)); } catch { /* fine */ } sys.clear("draft"); }
+/** Leaving with a yes: the edits stay as a draft, and no later page asks about them again. */
+function letGo() {
+  clearTimeout(draftTimer);
+  try { localStorage.setItem(draftKey(edit.slug), JSON.stringify({ base: saved, edit: JSON.stringify(edit), at: Date.now() })); } catch { /* storage full or off */ }
+  saved = JSON.stringify(edit);
+}
 function offerDraft() {
   sys.clear("draft");
   let d = null;
@@ -358,6 +364,7 @@ player.addEventListener("loadedmetadata", () => { if (seekWant != null) { player
     const T = mode === "rendered" ? reel.durationSec : total();
     $("#tc").textContent = fmt(t) + " / " + fmt(T);
     const ph = $("#ph"); if (ph) ph.style.left = t * pps + "px";
+    cutNow();
   }
   requestAnimationFrame(tick);
 })(performance.now());
@@ -723,8 +730,9 @@ function ytBox() {
 }
 async function ytUpload(body) {
   const what = body.at ? `goes public ${whenText(body.at)}` : `uploads now as ${body.privacy}`;
-  if (!confirm(`${reel.slug} → ${yt.channel?.title || "YouTube"}\n${what}.\n\nSend it?`)) return;
-  try { await post("/api/youtube/upload", { slug: reel.slug, ...body }); toast(`${ico("send", "sm")} ${tr("et.ytup", { s: esc(reel.slug) })}`, 4000); await loadOverview(); renderLeft(); }
+  const slug = reel.slug;  // the reel asked about, whatever is open when the answer comes
+  if (!(await askYes(`${slug} → ${yt.channel?.title || "YouTube"}\n${what}.\n\nSend it?`))) return;
+  try { await post("/api/youtube/upload", { slug, ...body }); toast(`${ico("send", "sm")} ${tr("et.ytup", { s: esc(slug) })}`, 4000); await loadOverview(); renderLeft(); }
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 7000); }
 }
 document.addEventListener("click", async (e) => {
@@ -745,7 +753,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (posted) {
-    const link = prompt("Link to the live post (optional):", "");
+    const link = await askText(tr("ins.liveurl"));
     if (link === null) return;
     try { await post("/api/posts/done", { id: +posted.dataset.posted, url: link.trim() }); toast(`${ico("check", "sm")} ${tr("ins.marked")}`); await loadPosting(); }
     catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
@@ -1043,6 +1051,7 @@ window.addEventListener("pointerup", () => {
     if (d.to == null || d.to === d.i || d.to === d.i + 1) { seek(starts()[d.i] + 0.02); renderTimeline(); return; }
     edit = JSON.parse(d.snap);
     commit(() => { const [m] = edit.shots.splice(d.i, 1); const to = d.to > d.i ? d.to - 1 : d.to; edit.shots.splice(to, 0, m); sel = { type: "shot", i: to }; }, "Moved. The track closed up.");
+    $(".blk.sel")?.classList.add("landed");
     return;
   }
   if (after === d.snap) { if (d.kind === "move-beat") seek(edit.beats[d.i].startSec + 0.02); renderTimeline(); return; }
@@ -1262,7 +1271,7 @@ async function act(name) {
 }
 async function actNow(name) {
   const bare = reel.slug, slug = "story-" + bare;
-  const note = name === "reject" ? prompt(tr("et.why")) : "";
+  const note = name === "reject" ? await askText(tr("et.why")) : "";
   if (note === null) return;
   try {
     const out = await post("/api/" + name, { slug, note });

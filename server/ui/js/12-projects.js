@@ -123,7 +123,7 @@ document.addEventListener("click", async (e) => {
     const col = t.closest("[data-wscolor]");
     if (col) { const [id, color] = col.dataset.wscolor.split("|"); wsView = await post("/api/workspaces/edit", { id, color }); paintWs(); paintWsChip(); return; }
     const fg = t.closest("[data-wsforget]");
-    if (fg) { if (!confirm(tr("ws.askforget"))) return; wsView = await post("/api/workspaces/forget", { id: fg.dataset.wsforget }); paintWs(); return; }
+    if (fg) { if (!(await askDrop(tr("ws.askforget")))) return; wsView = await post("/api/workspaces/forget", { id: fg.dataset.wsforget }); paintWs(); return; }
     const go2 = t.closest("[data-wsgo]");
     if (go2) { const w = wsView.list.find((x) => x.id === go2.dataset.wsgo); return await switchProject(go2.dataset.wsgo, w?.name || ""); }
     if (t.closest("[data-wscancel]")) {

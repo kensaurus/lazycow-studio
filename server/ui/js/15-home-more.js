@@ -122,12 +122,9 @@ function renderHomePage() {
   // Footage is in: the setup steps are the header chip's, not cards here (BL-131), whatever is still to do; with no reel
   // of the project's own yet, the one next step on top.
   const first = steps.some((s) => s.id === "reel") && !overview.reels.some((r) => !r.house);
-  // The loop says what the studio does, so it opens the page. On a phone it is three screens tall: what needs you comes first there.
-  const phone = matchMedia("(max-width: 700px)").matches;
-  const grid = `<div class="hm-grid"><div class="td-col">${needBox}${nightHtml()}</div><div class="td-col">${nextBox}</div></div>`;
   $("#home").innerHTML = isNew
     ? `${head}${first ? fjHtml({ at: "pick" }) : `${fjHtml(fj)}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`}`
-    : phone ? `${head}${fjHtml(fj)}${grid}${lpaStripHtml()}` : `${head}${fjHtml(fj)}${fwTodayHtml(needBox, nextBox) || lpaStripHtml() + grid}`;
+    : `${head}${fjHtml(fj)}${fwTodayHtml(needBox, nextBox)}`;
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-hmall]")) WN.openAt(""); });
 /* ---------- More tools (#/more, BL-118): the full-mode tools, one step away ----------

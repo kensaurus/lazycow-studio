@@ -27,7 +27,6 @@ const EN = {
   "load.couldnt": "Couldn't load {w}",
   "load.posts": "posts",
   "sys.retry": "Try again",
-  "wait.title": "Please wait…",
 };
 const tr = (k, v = {}) => (EN[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
 const esc = (s) => String(s ?? "");

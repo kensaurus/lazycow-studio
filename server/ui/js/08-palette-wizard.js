@@ -137,7 +137,7 @@ function searchFootage(words) {
 /* Everything the palette can find, built fresh on each open (cheap: a few hundred entries). */
 function palCatalog() {
   const out = [];
-  const add = (group, id, icon, label, sub, run, kw = "", hint = "") => out.push({ group, id, icon, label, sub, run, kw: norm(`${label} ${sub} ${kw}`), hint });
+  const add = (group, id, icon, label, sub, run, kw = "", hint = "", pic = "") => out.push({ group, id, icon, label, sub, run, kw: norm(`${label} ${sub} ${kw}`), hint, pic });
   const L = lang === "ja" ? "ja" : "en";
   add("act", "a:make", "clapper", tr("act.make"), tr("pal.a.makeSub"), () => openMaker(), "make create new reels 作る");
   add("act", "a:review", "check", tr("pal.a.review", { n: needsReview().length }), "", reviewNext, "review approve 確認 承認");
@@ -166,7 +166,7 @@ function palCatalog() {
     "reply replies bluesky bsky engage engagement follow followers comment niche 返信 ブルースカイ フォロー 交流 リプライ");  // BL-100
   for (const r of overview.reels.filter((x) => !x.house)) {
     const st = tr(STATE_KEY[reelState(r)] || "st.draft");
-    add("reel", "r:" + r.slug, "film", r.title || r.slug, `${r.slug} · ${st}`, () => go(r.slug), `${r.theme || ""} ${r.status || ""}`);
+    add("reel", "r:" + r.slug, "film", r.title || r.slug, `${r.slug} · ${st}`, () => go(r.slug), `${r.theme || ""} ${r.status || ""}`, "", r.hook ? `${thumb(r.hook, 120)}&v=${r.updated || 0}` : "");
   }
   for (const n of POST_NETS.filter((x) => chanOf(x) && !chanOf(x).off)) {
     const next = openFor(n)[0];
@@ -218,7 +218,7 @@ function palItems() {
   let items;
   if (!toks.length) {
     const rec = recent().map((id) => cat.find((c) => c.id === id)).filter(Boolean).map((c) => ({ ...c, group: "recent" }));
-    items = [...rec, ...cat.filter((c) => c.group === "act").slice(0, 6), ...cat.filter((c) => c.group === "page"&& c.id.startsWith("p:"))];
+    items = [...rec, ...cat.filter((c) => c.group === "act").slice(0, 6), ...cat.filter((c) => c.group === "reel" && c.pic && !rec.some((r) => r.id === c.id)).slice(0, 4), ...cat.filter((c) => c.group === "page"&& c.id.startsWith("p:"))];
   } else {
     // A recent item gets a small lift only when it matches: it once came first for any word ("visits" → Review).
     const rec = recent();
@@ -394,7 +394,7 @@ function palOpen(mode = "all", q = "") {
   let host = $("#pal");
   if (!host) { host = document.createElement("div"); host.id = "pal"; document.body.appendChild(host); }
   const title = mode === "help" ? tr("pal.helpTitle") : mode === "keys" ? tr("pal.keys") : mode === "start" ? tr("setup.title") : tr("pal.title");
-  host.innerHTML = `<div class="dscrim" data-palx="1"></div><div class="palbox" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  host.innerHTML = `<div class="dscrim" data-palx="1"></div>${roomFace("palcow")}<div class="palbox${host.firstChild ? "" : " opening"}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <div class="palhead">${ico(mode === "help" ? "info" : "search")}<input id="palQ" role="combobox" aria-expanded="true" aria-controls="palList" aria-autocomplete="list" autocomplete="off" spellcheck="false"
       placeholder="${esc(mode === "help" ? tr("pal.helpph") : tr("pal.ph"))}" value="${esc(q)}" aria-label="${esc(title)}"><kbd>Esc</kbd></div>
     <div class="paltabs" role="tablist">${[["all", "search", tr("pal.tab.all")], ["help", "info", tr("pal.tab.help")], ["start", "list", tr("setup.title")], ["keys", "list", tr("pal.keys")]].map(([m, i, l]) => `<button role="tab" aria-selected="${m === mode}" class="${m === mode ? "on" : ""}" data-palmode="${m}">${ico(i, "sm")}${esc(l)}</button>`).join("")}</div>
@@ -405,7 +405,7 @@ function palOpen(mode = "all", q = "") {
 }
 function palClose() {
   const back = pal?.opener; pal = null;
-  const host = $("#pal"); if (host) host.innerHTML = "";
+  const host = $("#pal"); if (host) { aliveBye(host.querySelector(".palbox")); host.innerHTML = ""; }
   if (back && document.contains(back)) back.focus?.({ preventScroll: true });
 }
 const GROUP_LABEL = () => ({ do: tr("pal.g.do"), recent: tr("pal.g.recent"), act: tr("pal.g.act"), page: tr("pal.g.page"), reel: tr("nav.reels"), net: tr("pal.g.net"), help: tr("pal.tab.help"), find: tr("pal.g.find"), keys: tr("pal.keys"), start: tr("setup.title") });
@@ -418,8 +418,8 @@ function palPaint() {
   const html = pal.items.map((it, i) => {
     const head = it.group !== last ? `<li class="palgroup" role="presentation">${esc(G[it.group] || it.group)}</li>` : "";
     last = it.group;
-    return `${head}<li id="palo-${i}" role="option" aria-selected="${i === pal.i}" class="palopt ${i === pal.i ? "on" : ""} g-${it.group} ${it.done ? "done" : ""}" data-pali="${i}">
-      <span class="palic">${ico(it.icon || "chev-r", "sm")}</span><span class="paltxt"><b>${esc(it.label)}</b>${it.sub ? `<span class="meta">${esc(it.sub)}</span>` : ""}${it.body && i === pal.i ? `<span class="palbody">${esc(it.body)}</span>` : ""}</span>
+    return `${head}<li id="palo-${i}" role="option" aria-selected="${i === pal.i}" class="palopt ${i === pal.i ? "on" : ""} g-${it.group} ${it.done ? "done" : ""}" data-pali="${i}" style="--i:${Math.min(i, 12)}"${it.id?.startsWith("p:") ? ` data-sec="${secOf(it.id.slice(2).split("/")[0]) || "settings"}"` : ""}>
+      <span class="palic">${it.pic ? `<img src="${it.pic}" alt="" loading="lazy">` : ico(it.icon || "chev-r", "sm")}</span><span class="paltxt"><b>${esc(it.label)}</b>${it.sub ? `<span class="meta">${esc(it.sub)}</span>` : ""}${it.body && i === pal.i ? `<span class="palbody">${esc(it.body)}</span>` : ""}</span>
       ${it.hint ? `<kbd>${esc(it.hint)}</kbd>` : ""}</li>`;
   }).join("");
   $("#palList").innerHTML = html || `<li class="palempty" role="presentation">${ico("info", "sm")} ${esc(tr("pal.none"))}<span class="meta">${esc(tr("pal.noneSub"))}</span></li>`;
@@ -877,7 +877,8 @@ function tipShow(el) {
   const below = r.bottom + 8 + h < innerHeight;
   tipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
   tipEl.style.top = (below ? r.bottom + 8 : r.top - h - 8) + "px";
-  tipEl.classList.toggle("up", !below);
+  tipEl.classList.toggle("up", !below); tipEl.classList.toggle("note", el.matches(".why"));
+  tipEl.style.setProperty("--ax", `${Math.round(r.left + r.width / 2 - tipEl.offsetLeft)}px`);  // the point sits under what it explains
 }
 function tipHide(now) {
   clearTimeout(tipShowT);
@@ -893,7 +894,7 @@ document.addEventListener("pointerover", (e) => {
   const el = e.target.closest?.("[title], [data-tip]");
   if (!el || el === tipFor) return;
   tipText(el);
-  clearTimeout(tipShowT); tipShowT = setTimeout(() => tipShow(el), tipEl.hidden ? 450 : 60);
+  clearTimeout(tipShowT); tipShowT = setTimeout(() => tipShow(el), !tipEl.hidden ? 60 : el.matches(".why") ? 90 : 380);
 });
 document.addEventListener("pointerout", (e) => {
   const to = e.relatedTarget;

@@ -169,7 +169,7 @@ document.addEventListener("click", async (e) => {
     try {
       let r = await send(false);
       // a slide with a face: the person decides (a Story goes out to everyone)
-      if (r.status === 409 && r.body.code === "faces" && confirm(tr("ph.faces", { m: r.body.error }))) r = await send(true);
+      if (r.status === 409 && r.body.code === "faces" && (await askYes(tr("ph.faces", { m: r.body.error })))) r = await send(true);
       if (r.status !== 200) { if (!(r.status === 409 && r.body.code === "faces")) toast(`${ico("alert", "sm")} ${esc(r.body.error || r.status)}`, 9000); }
       else toast(`${ico("cal", "sm")} ${esc(t.dataset.phsched ? tr("ph.bookedto", { d: `${shortDay(r.body.at.slice(0, 10))} ${r.body.at.slice(11, 16)}` }) : tr("ph.unbooked"))}`, 7000);
     } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
@@ -179,14 +179,14 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (t.dataset.phstory) {
-    if (!confirm(tr("ph.story.ask", { h: brandView?.handle || "Instagram" }))) return;
+    if (!(await askYes(tr("ph.story.ask", { h: brandView?.handle || "Instagram" })))) return;
     t.disabled = true;
     try { phView.storyJob = await api("/api/stills/story", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.dataset.phstory }) }); renderHome(true); }
     catch (err) { t.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
     return;
   }
   if (t.dataset.phdel) {
-    if (!confirm(tr("ph.askdel"))) return;
+    if (!(await askDrop(tr("ph.askdel")))) return;
     try { await api("/api/stills/delete", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.dataset.phdel }) }); phSel = null; await loadPhotos(); }
     catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
     return;

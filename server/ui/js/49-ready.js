@@ -36,7 +36,7 @@ document.addEventListener("focusin", readySoon);
 async function readyIdle() {
   for (const [pg] of READY) {
     if (pg === "projects" || !ftShown(pg)) continue;  // Projects follows live work: only when it is about to be opened
-    while (document.hidden || sys.down || [...board.jobs.values()].some(isActive)) await new Promise((ok) => setTimeout(ok, 5000));
+    while (document.hidden || sys.down || reelOpening() || [...board.jobs.values()].some(isActive)) await new Promise((ok) => setTimeout(ok, 5000));
     await readyFor(pg);
     await new Promise((ok) => setTimeout(ok, 250));
   }

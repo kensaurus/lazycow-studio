@@ -444,7 +444,7 @@ document.addEventListener("click", async (e) => {
   }
   if (e.target.closest("[data-stopall]")) {
     const live = overview.reels.filter((r) => r.job?.cancellable);
-    if (!confirm(tr("q.stopallask", { n: live.length }))) return;
+    if (!(await askDrop(tr("q.stopallask", { n: live.length }), tr("ask.stop")))) return;
     for (const r of live.slice().reverse()) { try { await post("/api/job/cancel", { slug: r.slug }); } catch { /* already finished */ } }
     toast(`${ico("x", "sm")} ${tr("q.stopped", { n: live.length })}`); loadOverview();
   }
@@ -707,14 +707,12 @@ function loadFailHtml(what, why, retry) {
   return `<div class="empty loadfail" role="alert"><b>${esc(tr("load.couldnt", { w: what }))}</b><span>${esc(why ? tr("load.servererr", { e: why }) : tr("load.retry"))}</span><button type="button" data-loadretry="${esc(retry || "")}" data-kind="bring">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></div>`;
 }
 function loadingHtml(what) {
-  // A 1997 "Please wait" window (16 Nov): the line in a small silver window with a block bar that runs while it waits.
+  // The cow chews while it waits, and says what for (docs/room.md).
   // A failed overview is not still loading (6 Dec 2026: the Reels tab stayed on "…" after /api/overview returned 500).
   const why = postsError || overviewError;
   if ((postsFailed && postsError) || (overviewFailed && overviewError)) return loadFailHtml(postsError ? tr("load.posts") : what, why, postsError ? "posts" : "overview");
   const failed = postsFailed || overviewFailed;
-  return `<div class="loading-block w9wait" role="status" aria-live="polite"><div class="w9title"><img src="/brand/icon-16.png" alt="" width="16" height="16"><b>${esc(tr("wait.title"))}</b></div>
-    <div class="w9waitbody"><span class="w9hour" aria-hidden="true">⌛</span><span>${esc(failed ? tr("load.retry") : tr("load.wait", { w: what }))}</span><span class="w9bar sm run"><i></i></span></div></div>
-    <div class="skel"><i></i><i></i><i></i></div>`;
+  return `<div class="loading-block cowwait" role="status" aria-live="polite">${roomFace("chewing")}<b>${esc(failed ? tr("load.retry") : tr("load.wait", { w: what }))}</b></div>`;
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.("[data-loadretry]"); if (!b) return;
