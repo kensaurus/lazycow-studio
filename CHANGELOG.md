@@ -2,6 +2,20 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.58.1 (2026-12-26)
+
+Settings › Overview says the same numbers as the pages behind it.
+
+### Fixed
+- **Networks ready** is the number Accounts shows. The overview counted Instagram Stories as a network of its own and called the ones you post by hand not
+  ready: "9 of 11" on one page, 10 on the next.
+- **Keys saved** is the number General shows. The overview left out the keys of services you added yourself, and General changed its own number while the page
+  was loading. Both now wait until the list is complete.
+- **A project's name is never cut inside a word.** A long name was broken before its last letter; the letters now get smaller until the longest word fits.
+
+### Documentation
+- The guide says what "networks ready" and "keys saved" count, and its picture of the overview is new.
+
 ## 0.58.0 (2026-12-25)
 
 The menu reads in the order a person works: Settings first, then Today, then the five steps.

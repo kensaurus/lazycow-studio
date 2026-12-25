@@ -31,7 +31,7 @@ The number beside Settings counts what is left to set up, and goes away at none 
 - **An old address keeps working.** `#/ideas/mentions` and `#/ideas/bluesky` open the same lists under Post › Comments.
 
 - **One name each.** A step has the same name and number in the menu, on Today, on What AI does, in the guides and in what the MCP server says.
-- **One number each.** The number beside a step is the number its page shows (`jnCount`, `server/ui/js/51-journey.js`). It lights up once when it grows.
+- **One number each.** The number beside a step is the number its page shows (`jnCount`, `server/ui/js/51-journey.js`). It lights up once when it grows. Settings › Overview counts nothing of its own: whether a network is ready comes from `netState` and the saved keys from `keyCount` (`server/ui/js/11-settings-accounts.js`), as on Accounts and General.
 - **One filled button.** Today fills the button of the step that waits for you. The others are quiet.
 - **Pictures before words.** What to film, Make and Review show frames of the videos themselves. Days, stories and weeks are drawn as small blocks. The explanation is behind the "?".
 - **One place for a setting.** Everything about AI is under Settings › AI. Everything about Claude, the MCP server and the API is under Settings › Claude & API.
