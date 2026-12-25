@@ -62,6 +62,31 @@ def test_reject_refuses_an_unknown_reason():
         reject("unit-rej-a", "", "ugly")
 
 
+def test_a_reel_is_found_by_either_name_and_an_unknown_one_is_refused():
+    """The API said "rejected" for a name without "story-" and changed nothing (25 Dec 2026)."""
+    from studio.review_actions import reject, set_note
+
+    with connect() as con:
+        con.execute("DELETE FROM drafts WHERE slug = 'story-unit-name'")
+        con.execute("INSERT INTO drafts (slug, status, created_at) VALUES ('story-unit-name', 'rendered', '2026-12-25')")
+
+    def row():
+        with connect() as con:
+            return dict(con.execute("SELECT status, consent FROM drafts WHERE slug = 'story-unit-name'").fetchone())
+
+    assert reject("unit-name", "", "repeats")["slug"] == "story-unit-name" and row()["status"] == "rejected"
+    set_note("unit-name", "reroll", "again")
+    consent("unit-name")
+    assert row() == {"status": "reroll", "consent": 1}
+    with connect() as con:
+        before = con.execute("SELECT COUNT(*) FROM rejections").fetchone()[0]
+    for act in (lambda: reject("unit-nobody"), lambda: set_note("unit-nobody", "reroll", ""), lambda: consent("unit-nobody")):
+        with pytest.raises(SystemExit, match="no draft"):
+            act()
+    with connect() as con:
+        assert con.execute("SELECT COUNT(*) FROM rejections").fetchone()[0] == before
+
+
 def test_overview_made_view_is_short_and_safe():
     """The overview row carries who made a reel and why it looks that way (Review's chip), never the whole steer."""
     from studio.service import _made_view

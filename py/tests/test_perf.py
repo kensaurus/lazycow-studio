@@ -979,6 +979,9 @@ def test_a_look_sent_back_twice_in_30_days_is_left_out_of_learned_picks():
     from studio import review_actions
 
     data = synthetic(40, lift=3.0)
+    with connect() as con:
+        for s in ("s-old", "s-new"):  # only a reel the catalog holds can be sent back
+            con.execute("INSERT OR IGNORE INTO drafts (slug, status, created_at) VALUES (?, 'rendered', '2026-12-25')", (s,))
     try:
         review_actions.reject("s-old", reason="weak-hook", look="punch")
         assert learn.paused_looks() == set(), "one rejection pauses nothing"

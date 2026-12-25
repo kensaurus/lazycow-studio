@@ -280,6 +280,25 @@ test("readErrors reads the collector's files, and drops an error older than the 
   assert.deepEqual(readErrors(join(dir, "nothing-here")), {});
 });
 
+test("the Google account kept for Maps and Search Console: its ended sign-in is said, until it signs in again (25 Dec)", async () => {
+  const { readErrors } = await import("../server/problems.mjs");
+  const { writeFileSync, mkdirSync, utimesSync, rmSync } = await import("node:fs");
+  const dir = mkdtempSync(join(tmpdir(), "gtools-"));
+  mkdirSync(join(dir, "perf")); mkdirSync(join(dir, "secrets"));
+  const bin = join(dir, "secrets", "youtube_token-a2.bin"), token = (at) => { writeFileSync(bin, "x"); utimesSync(bin, new Date(at), new Date(at)); };
+  const note = (tools) => writeFileSync(join(dir, "perf", "google-signin.json"), JSON.stringify({ a2: { error: "Google 400: invalid_grant", code: "auth", at: "2026-12-25T06:00:00+00:00", account: "a2", tools } }));
+  token("2026-12-01T00:00:00Z"); note(["search", "gbp"]);
+  const found = findProblems({ readErrors: readErrors(dir), now: Date.parse("2026-12-25T07:00:00Z") });
+  assert.deepEqual(found.map((f) => [f.id, f.level]), [["signin:google-tools", "amber"]]);
+  assert.match(found[0].title, /Maps reviews/); assert.match(found[0].detail, /Posts still go out/); assert.doesNotMatch(found[0].detail, /YouTube/);
+  assert.equal(found[0].fix.href, "/api/youtube/connect?extra=search,gbp"); assert.ok(found[0].ja.title && found[0].ja.detail && found[0].ja.fix);
+  note(["search"]);
+  assert.match(findProblems({ readErrors: readErrors(dir), now: NOW })[0].title, /Search Console is not read/);
+  note([]); assert.deepEqual(readErrors(dir), {}, "a channel's own sign-in is judged by its numbers read");
+  note(["gbp"]); token("2026-12-25T06:30:00Z"); assert.deepEqual(readErrors(dir), {}, "signed in again");
+  token("2026-12-01T00:00:00Z"); rmSync(bin); assert.deepEqual(readErrors(dir), {}, "disconnected on purpose");
+});
+
 // Track C (24 Nov): one rule for "not being seen" (perf.reach stalled, the account in use now), numbers jobs in their
 // own group, and a look-only studio that never rewrites the running studio's list.
 test("reach problems follow the planner's stalled rule and say booking is paused", async () => {

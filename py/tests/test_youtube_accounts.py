@@ -93,3 +93,17 @@ def test_a_tools_sign_in_with_the_brand_account_is_refused_and_keeps_no_token(se
     with pytest.raises(RuntimeError, match="Brand Account"):
         youtube.exchange("code", "s")
     assert not (secrets / "youtube_token-a2.bin").exists()
+
+
+def test_a_sign_in_google_ended_leaves_a_note_and_still_says_the_error(secrets, monkeypatch, tmp_path):
+    monkeypatch.setattr(youtube, "DATA", tmp_path / "data")
+    monkeypatch.setattr(youtube, "client", lambda: ("cid", "sec"))
+    monkeypatch.setattr(youtube, "_call", lambda *a, **k: (400, {}, json.dumps({"error": "invalid_grant", "error_description": "Token has been expired or revoked."}).encode()))
+    (secrets / "youtube_token-a2.bin").write_text(json.dumps({"account": "me@example.com", "tools": True, "refresh_token": "r", "scopes": [youtube.EXTRA_SCOPES["gbp"]]}))
+    youtube.use("a2")
+    with pytest.raises(RuntimeError, match="invalid_grant"):
+        youtube.access_token()
+    raw = (tmp_path / "data" / "perf" / "google-signin.json").read_text(encoding="utf-8")
+    note = json.loads(raw)["a2"]
+    assert note["tools"] == ["gbp"] and note["code"] == "auth" and note["at"].endswith("+00:00")
+    assert "me@example.com" not in raw  # the note names no one

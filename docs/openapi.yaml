@@ -7239,7 +7239,7 @@ components:
             type: object
             required: [slug]
             properties:
-              slug: { type: string, pattern: "^[a-z0-9-]+$", example: story-office-1107, description: "The review record's slug (studio reels carry the story- prefix, as in /api/drafts)." }
+              slug: { type: string, pattern: "^[a-z0-9-]+$", example: story-office-1107, description: "The reel's slug, with or without the story- prefix that /api/drafts shows. A name no draft has is refused with 400." }
     ReviewSlugNote:
       required: true
       content:

@@ -290,6 +290,25 @@ def channel_accounts() -> list[dict]:
     return [a for a in accounts() if "tools" not in a]
 
 
+def _note_ended(tok: dict, error: str) -> None:
+    """Keep that Google ended this account's sign-in, for the Problems list (server/problems.mjs readErrors): the sign-in
+    kept for Google tools reads only the Maps listing and Search Console, so no other check would ever say it is gone.
+    25 Dec 2026: it was, for days, and nothing said so. A newer token file makes the note void, so nothing clears it."""
+    try:
+        f = DATA / "perf" / "google-signin.json"
+        try:
+            had = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            had = {}
+        had = had if isinstance(had, dict) else {}
+        had[ACCOUNT] = {"error": error[:200], "code": "auth", "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        "account": ACCOUNT, "tools": [e for e, s in EXTRA_SCOPES.items() if s in (tok.get("scopes") or [])] if tok.get("tools") else []}
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(had, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass  # a note that cannot be kept must not hide the error itself
+
+
 def _next_account() -> str:
     """The id a newly connected account gets: main when the project has none yet, else a2, a3, ..."""
     have = {a for a, f in _token_files() if f.exists()}
@@ -566,6 +585,7 @@ def access_token() -> str:
     if status != 200:
         msg = _google_error(status, body)
         if "invalid_grant" in msg:
+            _note_ended(tok, msg)
             # Google: an External app in "Testing" gets refresh tokens that expire after 7 days.
             days = (time.time() - tok.get("since", time.time())) / 86400
             msg += (" (the sign-in expired after about a week: your Google app is probably still in Testing. In Google Cloud open"

@@ -20,8 +20,10 @@ from studio.db import connect
 
 
 def _row(slug: str):
+    """The draft, by its own name or the reel's: a reel is kept as "story-<slug>", and an API caller often sends <slug>.
+    25 Dec 2026: reject answered "rejected" for a name no draft had, and the reel went on waiting for its review."""
     with connect() as con:
-        row = con.execute("SELECT * FROM drafts WHERE slug = ?", (slug,)).fetchone()
+        row = next((r for name in (slug, f"story-{slug}") if (r := con.execute("SELECT * FROM drafts WHERE slug = ?", (name,)).fetchone())), None)
     if not row:
         raise SystemExit(f"no draft {slug}")
     return row
@@ -34,6 +36,7 @@ def list_drafts() -> list[dict]:
 
 
 def set_note(slug: str, status: str, note: str) -> None:
+    slug = _row(slug)["slug"]
     with connect() as con:
         con.execute("UPDATE drafts SET status = ?, notes = ? WHERE slug = ?", (status, note, slug))
 
@@ -51,7 +54,7 @@ def reject(slug: str, note: str = "", reason: str | None = None, look: str | Non
 
     if reason is not None and reason not in REASONS:
         raise ValueError(f"reason: one of {', '.join(REASONS)}")
-    note = (note or "").strip()[:500]
+    note, slug = (note or "").strip()[:500], _row(slug)["slug"]
     at = datetime.now().astimezone().isoformat(timespec="seconds")
     with connect() as con:
         con.execute("UPDATE drafts SET status = ?, notes = ? WHERE slug = ?", ("rejected", note, slug))
@@ -87,6 +90,7 @@ def reasons(days: int = 30, now=None) -> dict:
 
 
 def consent(slug: str) -> None:
+    slug = _row(slug)["slug"]
     with connect() as con:
         con.execute("UPDATE drafts SET consent = 1 WHERE slug = ?", (slug,))
 
@@ -114,6 +118,7 @@ def approve(slug: str, copy: bool = True) -> Path:
     """Approve a draft and copy its files to the ready folder (returned). copy=False approves at once and leaves the copy
     to copy_ready: posting reads the reel's own files, never this folder, so nothing waits for Drive."""
     row = _row(slug)
+    slug = row["slug"]
     if row["faces"] and not row["consent"] and not _blurred(slug):
         raise SystemExit("faces on camera: tick consent before approve, or turn on Blur faces and render again")
     if not Path(row["render_natural"] or "").is_file():
@@ -132,7 +137,9 @@ def _ready_folder(slug: str) -> Path:
 
 
 def copy_ready(slug: str) -> Path:
-    row, folder = _row(slug), _ready_folder(slug)
+    row = _row(slug)
+    slug = row["slug"]
+    folder = _ready_folder(slug)
     natural = Path(row["render_natural"] or "")
     if slug.startswith("story-"):
         from studio.reels import DRAFTS
