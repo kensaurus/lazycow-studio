@@ -23,7 +23,7 @@ function loadWf() {
   api("/api/workflow").then((v) => { wfView = { ...v, at: Date.now() }; aiMonth = v.spend || aiMonth; paintAiMonth(); })
     .catch((e) => { failed = true; first = !wfView; if (!wfView || wfView.error) wfView = { error: e.message }; })
     .finally(() => {
-      loadWf.busy = false; if (!atHome() || !["workflow", "keys"].includes(page)) return;
+      loadWf.busy = false; if (!atHome() || !["workflow", "keys", "setup"].includes(page)) return;
       if (!failed || first) renderHome(true);
       if (failed && wfView?.error) loadWf();
     });
@@ -477,7 +477,7 @@ function loadFb(force) {
   loadFb.busy = true;
   api("/api/ai/health").then((v) => { fbView = v; fbAt = Date.now(); })
     .catch((e) => { if (!fbView) fbView = { error: e.message }; fbAt = Date.now(); })
-    .finally(() => { loadFb.busy = false; if (atHome() && ["workflow", "keys"].includes(page)) renderHome(true); });
+    .finally(() => { loadFb.busy = false; if (atHome() && ["workflow", "keys", "setup"].includes(page)) renderHome(true); });
 }
 const fbName = (pid) => (pid === "own" ? tr("d_wf.ownname") : fbView?.providers?.find((p) => p.id === pid)?.name || wfView?.capabilities && Object.values(wfView.capabilities).flatMap((c) => c.choices || []).find((x) => x.provider === pid)?.providerName || pid);
 const fbTime = (s) => new Date(s * 1000).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" });
