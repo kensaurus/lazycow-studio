@@ -156,7 +156,7 @@ something is wrong (`--json` for scripts).
 
 ```
 ✓ Settings  port 4317 (the default), token set (from STUDIO_API_TOKEN in this environment)
-✓ MCP       lazycow mcp 0.54.3 starts
+✓ MCP       lazycow mcp 0.55.0 starts
 ✓ Studio    the studio answers at http://127.0.0.1:4317
 ✗ Token     the one in use is not the studio's
     → copy STUDIO_API_TOKEN from the .env in the studio's folder
@@ -210,7 +210,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 88 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 90 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -223,6 +223,8 @@ Tests (`npm test`):
 | `reel_details` | One reel: shots, music, network files, review notes, render job | no |
 | `reel_storyboard` | Each line of a reel beside the picture it is read over, before or after a render, with what the AI review saw there; with `shot`, the clips that would suit that line best | no |
 | `swap_shot` | Put one of those clips in, and render again (`render: false` saves the plan only). Refused for an approved, booked or posted reel | yes, on this computer |
+| `set_season` | The season a reel is posted in: `summer` keeps a picnic out of January; `auto` goes by its pictures. Nothing is rendered or posted | yes, on this computer |
+| `slow_lines` | Lines too fast to read (`check_plan`) stay up longer: the shots under them run on, then the reel renders again. No word and no picture changes | yes, on this computer |
 | `render_reel` | Render a reel planned with `render: false` | yes, on this computer |
 | `pick_diverse_reels` | k reels that are fresh and unlike each other (MMR over freshness and sameness), from a review status or a list | no |
 | `list_themes` | Themes a reel can be made for (a theme made from a genre preset names its genre), and the genre presets any project can add | no |

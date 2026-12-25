@@ -255,3 +255,68 @@ test("every settings section is one press away: General's in its list, the AI on
   assert.deepEqual(of("agent"), ["connect"]); assert.equal(of("everyday").length, 6);
   assert.doesNotMatch(read("11-settings-accounts.js"), /ks-adv/);
 });
+
+/* 25 Dec 2026, booking a reel by hand as a person would: a click on an empty slot of the week led nowhere. */
+const fn = (name) => { const at = script.indexOf(`function ${name}(`); assert.ok(at > 0, name); return script.slice(at, script.indexOf("\n}", at) + 2); };
+test("an empty slot asks for a reel, and the reel clicked is proposed for that slot", () => {
+  const LANES = { pick: null, slot: null, pending: null, sent: [], m: {}, cur: {} }, said = [], sentTo = (net) => LANES.sent.filter((x) => x.net === net);
+  const env = { LANES, sentTo, postsLog: [], holdsSlot: () => true, dayOf: (d) => d, renderHome() {}, lnRead: (m, t) => said.push(t), tr: (k) => k, postDayLabel: (d) => d, NET_NAME: {}, matchMedia: () => ({ matches: false }), openDrawer: (...a) => said.push(a), requestAnimationFrame() {}, toast() {}, ico: () => "", esc: (x) => x,
+    wallOf: () => "2027-01-01T09:00", netsInUse: () => ["youtube", "x"], planReady: (n) => n !== "x", planBooks: () => true, BOOK_AHEAD: { youtube: 60 }, lnSlotAt: (n, d) => `${d}T19:00`, lnWhyNot: () => "" };
+  const make = new Function(...Object.keys(env), `${fn("lnOpen")}\n${fn("lnSlotShut")}\n${fn("lnPropose")}\nreturn { lnOpen, lnPropose };`)(...Object.values(env));
+  make.lnOpen({ m: {}, net: "youtube", day: "2027-01-08" });
+  assert.deepEqual(LANES.slot, { net: "youtube", day: "2027-01-08" });
+  make.lnPropose("snow-1", LANES.slot.net, LANES.slot.day);
+  assert.deepEqual([LANES.pending, LANES.slot], [{ slug: "snow-1", net: "youtube", day: "2027-01-08", at: "2027-01-08T19:00" }, null]);
+  for (const [net, day] of [["x", "2027-01-08"], ["youtube", "2026-12-31"], ["youtube", "2027-06-01"]]) { make.lnOpen({ m: {}, net, day }); assert.equal(LANES.slot, null); assert.equal(said.at(-1), { x: "ln.w.connect", "2026-12-31": "ln.w.past", "2027-06-01": "ln.w.ahead" }[net === "x" ? net : day], "and it says why"); }
+  make.lnOpen({ m: {}, net: "youtube", day: "2027-01-08", p: { slug: "a", row: "youtube" } });
+  assert.deepEqual(said.at(-1), ["a", "youtube"], "a post there opens it");
+  LANES.sent.push({ net: "youtube", day: "2027-01-08" }); make.lnOpen({ m: {}, net: "youtube", day: "2027-01-08" });
+  assert.equal(LANES.slot, null, "a reel is on its way there");
+});
+test("a slot stays taken while its booking runs, and a second question survives the first booking", async () => {
+  const LANES = { pending: { slug: "a", net: "youtube", day: "2027-01-08", at: "2027-01-08T19:00:00+09:00" }, sent: [] }, log = [], ends = [];
+  const lines = ["const sentTo = ", "const jobOf = ", "function takenTimes("].map((s) => { const i = script.indexOf(s); assert.ok(i > 0, s); return script.slice(i, script.indexOf("\n", i)); });
+  const env = { LANES, postsLog: log, holdsSlot: (p) => p.status !== "failed", CHROME_NETS: { gbp: 1 }, NET_NAME: {}, renderHome() {}, toast() {}, ico: () => "", esc: (x) => x, tr: (k) => k, reelName: (s) => s, loadPosting: async () => {}, post: () => new Promise((ok, no) => ends.push({ ok, no })) };
+  const m = new Function(...Object.keys(env), `${lines.join("\n")}\nasync ${fn("lnBook")}\nreturn { lnBook, takenTimes, jobOf };`)(...Object.values(env));
+  const first = m.lnBook();
+  assert.deepEqual(m.takenTimes("youtube"), [Date.parse("2027-01-08T19:00:00+09:00")]);
+  assert.deepEqual([m.takenTimes("facebook"), m.jobOf({ slug: "a", net: "youtube" }), m.jobOf({ slug: "a", net: "gbp" }), m.jobOf({ slug: "a", net: "facebook" })], [[], "a", "helper-a-gbp", "post-a-facebook"]);
+  const second = LANES.pending = { slug: "b", net: "youtube", day: "2027-01-09", at: "2027-01-09T19:00:00+09:00" };
+  ends[0].ok(); await first;
+  assert.equal(LANES.pending, second);
+  log.push({ network: "youtube", slug: "a", status: "scheduled", at: "2027-01-08T19:00:00+09:00" });
+  assert.equal(m.takenTimes("youtube").length, 1, "its row is there: counted once");
+  const again = m.lnBook(); ends[1].no(new Error("busy")); await again;
+  assert.deepEqual([m.takenTimes("youtube").length, LANES.pending], [1, second], "refused: free again, and the question is still there");
+});
+test("a press on the week is not redrawn away before its click", () => {
+  assert.match(script, /LANES\.mouse = !!svg;/);
+  assert.match(script, /if \(!svg \|\| LANES\.mouse\) return;/);
+});
+
+test("the tray starts with the newest reel, and holds every one that fits a slot", () => {
+  const line = script.match(/function trayPool\(\) \{.*\}/)[0];
+  const pool = new Function("overviewLoaded", "plannerPool", `${line} return trayPool();`)(true, () => [{ slug: "old", updated: 1 }, { slug: "new", updated: 9 }, { slug: "mid", updated: 5 }]);
+  assert.deepEqual(pool.map((r) => r.slug), ["new", "mid", "old"]);
+  assert.match(fn("lanesWeekHtml"), /shown = slot \? pool : pool\.slice\(0, 24\)/);
+});
+
+test("a yes or no to a line shows at once, and an older count never puts it back", async () => {
+  const src = script.slice(script.indexOf("let wordsLoading = false"), script.indexOf("function wDepth("));
+  const line = (ja) => ({ ja, kind: "hook", status: "suggested" }), saves = [], reads = [], said = [];
+  const env = { page: "words", renderHome() {}, toast: (t) => said.push(t), ico: () => "", esc: (x) => x,
+    api: () => new Promise((ok) => reads.push(ok)), post: (_, b) => new Promise((ok, no) => saves.push({ ...b, ok, no })) };
+  const w = new Function(...Object.keys(env), `let wordsView = null; ${src.slice(0, src.lastIndexOf("/* 7 Dec 2026"))}
+    return { loadWords, answerLine, view: () => wordsView };`)(...Object.values(env));
+  const at = () => w.view().lines.map((l) => l.status), tick = () => new Promise((r) => setTimeout(r));
+  w.loadWords(); reads[0]({ lines: ["a", "b", "c"].map(line), approved: { hook: 4, line: 0 } }); await tick();
+  w.loadWords(true);  // a count from before the answers, still on its way
+  w.answerLine("a", "approved"); w.answerLine("b", "retired"); w.answerLine("c", "approved");
+  assert.deepEqual([at(), w.view().approved.hook, saves.length], [["approved", "retired", "approved"], 6, 3]);
+  reads[1]({ lines: ["a", "b", "c"].map(line), approved: { hook: 4 } }); await tick();
+  assert.deepEqual(at(), ["approved", "retired", "approved"], "the old count is dropped");
+  saves[0].ok(); saves[1].ok(); await tick();
+  assert.equal(reads.length, 2, "counted again only when the last answer is saved");
+  saves[2].no(new Error("disk full")); await tick();
+  assert.deepEqual([at()[2], w.view().approved.hook, said.length, reads.length], ["suggested", 5, 1, 3], "one that was not saved comes back, with the reason");
+});

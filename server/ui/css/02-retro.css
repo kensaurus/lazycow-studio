@@ -30,7 +30,8 @@
   @layer legacy {
   button, a.btn, .btn { background: transparent; border: 1px solid var(--edge); color: var(--ink); font-weight: 500; letter-spacing: .01em;
     transition: background var(--fast) ease, color var(--fast) ease, border-color var(--fast) ease; }
-  button:hover, a.btn:hover, .btn:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); border-color: var(--ink); }
+  /* The colour only: the short form also reset the size of a button that is a picture, and Review showed the cover as tiles. */
+  button:hover, a.btn:hover, .btn:hover { background-color: color-mix(in srgb, var(--ink) 5%, transparent); border-color: var(--ink); }
   button:active, a.btn:active { transform: translateY(1px); }
   button:disabled, button[disabled] { opacity: .45; cursor: not-allowed; transform: none; }
   input, select, textarea { background: var(--panel); border: 1px solid var(--edge); }

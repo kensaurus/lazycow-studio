@@ -222,3 +222,10 @@ def test_a_photo_and_a_video_of_one_moment_meet_whatever_zone_this_computer_is_i
 
     monkeypatch.setattr(posting, "audience_tz", lambda: None)  # unset: Japan
     assert devices._t({"captured": "2025-11-07T15:58:10"}) == devices._t({"captured": "2025-11-07T06:58:10Z"})
+
+
+def test_a_summer_afternoon_waits_for_summer_and_a_kitchen_does_not():
+    out, inside, snow = ({"season": "summer", "top": ["field"]}, {"season": "summer", "top": ["interior", "food"]}, {"season": "winter", "top": ["snow"]})
+    assert happening._season([({"sec": 3}, out), ({"sec": 2}, inside)]) == "summer"
+    assert happening._season([({"sec": 2}, out), ({"sec": 3}, inside)]) == "mixed"
+    assert happening._season([({"sec": 3}, snow)]) == "mixed"  # studio.seen sees snow by itself

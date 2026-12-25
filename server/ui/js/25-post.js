@@ -3,10 +3,14 @@
    in the header, and 19 booked reels with words over the wrong picture. Approve now stops at a reel whose AI review
    found such a place (server/trust.mjs wordsRefusal) and shows it here, with a re-cut and an "I checked" approve. */
 var rvWords = {};  // var: parts drawn before this one is read may ask for it  // slug -> the server's reason, until the reel is approved or leaves the queue
+/* The plan check beside the reel names that place already: then Approve itself reads "I checked the words: approve", and the
+   reason is not said a second time after a press (25 Dec 2026: the same red lines stood there twice, with two black buttons). */
+const rvWrongPic = (slug) => (rvPlan[slug]?.parts || []).some((p) => p.id === "picture" && p.verdict === "fix");
+const rvCheckedBtn = (slug, first) => `<button class="${first ? "primary" : ""}" data-revok="${esc(slug)}" data-words="1" ${revBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${revBusy === slug ? `<span class="spin sm"></span>${esc(tr("rv.approving"))}` : esc(tr("p30_rv.checked"))}</button>`;
 function rvWordsHtml(slug) {
   return `<div class="rv-words" role="alert"><p class="meta">${ico("alert", "sm")} ${esc(rvWords[slug])}</p>
     <a class="btn" href="#/versions" data-kind="open">${ico("scissors", "sm")}${esc(tr("p30_rv.recut"))}</a>
-    <button class="primary" data-revok="${esc(slug)}" data-words="1" ${revBusy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${esc(tr("p30_rv.checked"))}</button></div>`;
+    ${rvCheckedBtn(slug, true)}</div>`;
 }
 Object.assign(I18N.en, {
 

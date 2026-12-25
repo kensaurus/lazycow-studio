@@ -61,7 +61,7 @@
   svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -3px; }
   svg.i.sm { width: 13px; height: 13px; vertical-align: -2px; }
   button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-  button:hover { border-color: var(--moss); background: color-mix(in srgb, var(--moss) 8%, var(--panel2)); }
+  button:hover { border-color: var(--moss); background-color: color-mix(in srgb, var(--moss) 8%, var(--panel2)); }
   button:disabled { opacity: .45; cursor: default; }
   button.primary, a.btn.primary { background: var(--moss); border-color: var(--moss2); color: #fff; font-weight: 700; }
   button.primary:hover, a.btn.primary:hover { background: var(--moss2); }
@@ -446,7 +446,7 @@
   .wtile.warn { border-color: var(--warn); } .wtile.warn b { color: var(--warn); } .wtile.ok b { color: var(--accent); }
   .wja { white-space: pre-line; font-weight: 600; }
   .wtable td { vertical-align: top; padding: 6px 8px; }
-  .wsug, .wdup { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+  .wsug, .wdup { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 8px 12px; border-top: 1px solid var(--line); }
   .wdup .clamp { flex: 1 1 200px; min-width: 0; }
   .wadd { display: grid; gap: 8px; margin-top: 10px; max-width: 560px; } .wadd textarea, .wadd input, .wadd select { width: 100%; }
   .wprev { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-left: 3px solid var(--accent); margin: 6px 0; }

@@ -264,7 +264,7 @@ test("BL-146: Bluesky stays under More networks; the user guide says so, and tha
 
 /* ---------- BL-149: Japanese everywhere it should be, and only there ---------- */
 test("a problem from the server shows at once, also while the networks are still on their way", async () => {
-  const env = { sort3: (x) => [...x], channelsSpec: null, helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => (n === "x" ? { id: "x" } : null), lsGet: () => 0,
+  const env = { sort3: (x) => [...x], channelsSpec: null, helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => (n === "x" ? { id: "x" } : null), lsGet: () => 0, postsLoaded: true, planLeaves: () => false, signedByPosts: () => 0,
     NET_NAME: { x: "X" }, $: () => null, WN: { draw() {} }, overview: { reels: [] }, reelName: (s) => s, fetch: async () => ({ json: async () => ({ items: [{ id: "missed:1", level: "red", title: "Not posted" }] }) }) };
   const names = Object.keys(env);
   const m = new Function(...names, `let lang = "en";\n${object("PROB")}\nreturn { PROB, arrive: () => { channelsSpec = { channels: [{ id: "x" }] }; } };`)(...names.map((k) => env[k]));
@@ -276,10 +276,26 @@ test("a problem from the server shows at once, also while the networks are still
   assert.deepEqual(m.PROB.items.map((i) => i.id).sort(), ["check:x", "missed:1"], "and the page's own lines join it");
 });
 
+test("a network that took a post this month is signed in; one the daily plan leaves out is not asked about", async () => {
+  const ago = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 19).replace("T", " ");
+  const src = readFileSync(new URL("../server/ui/js/07-posting.js", import.meta.url), "utf8");
+  const line = (name) => { const at = src.indexOf(`const ${name} = `); assert.ok(at > 0, name); return src.slice(at, src.indexOf("\n", at)); };
+  const posts = [{ network: "x", status: "posted", created: ago(9), seen_at: ago(3), note: "seen live 12/22 (read in your Chrome)" }, { network: "gbp", status: "scheduled", url: "https://a.b", created: ago(40) }, { network: "pinterest", status: "failed", created: ago(1) }, { network: "pinterest", status: "posted", url: "https://a.b", created: ago(1), note: "" }];
+  const { signedByPosts, planLeaves } = new Function("postsLog", "autoView", `${line("signedByPosts")}\n${line("planLeaves")}\nreturn { signedByPosts, planLeaves };`)(posts, { settings: { plan: { networks: ["x", "gbp", "pinterest"] } } });
+  assert.ok(signedByPosts("x") > 0); assert.equal(signedByPosts("gbp"), 0, "40 days ago"); assert.equal(signedByPosts("pinterest"), 0, "a failed one proves nothing, nor one posted by hand");
+  const all = new Function("autoView", `${line("planLeaves")}\nreturn planLeaves;`)({ settings: { plan: { networks: [] } } });
+  assert.equal(all("x"), false, "none named means every network, as on a new install");
+  const env = { sort3: (x) => [...x], channelsSpec: { channels: [] }, postsLoaded: true, helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => ({ id: n }), lsGet: () => 0, planLeaves, signedByPosts,
+    NET_NAME: {}, $: () => null, WN: { draw() {} }, overview: { reels: [] }, reelName: (s) => s, fetch: async () => ({ json: async () => ({ items: [] }) }) };
+  const PROB = make(Object.keys(env), env, object("PROB"), "PROB");
+  PROB.helperAt = Date.now();
+  assert.deepEqual((await PROB.local()).map((i) => i.id), ["check:pinterest", "check:gbp"], "not x (posted), not TikTok, LINE or LinkedIn (not in the plan)");
+});
+
 test("BL-149: problems are put into the page's language when read: back in English, no Japanese button", async () => {
   const server = [{ id: "signin:bluesky", level: "red", title: "Bluesky is signed out", fix: { label: "Sign in to Bluesky again", href: "#/accounts" }, ja: { title: "Blueskyのサインインが切れています", fix: "Blueskyにもう一度サインイン" } }];
   const env = { sort3: (x) => [...x], fetch: async () => ({ json: async () => ({ items: server }) }), channelsSpec: { channels: [{ id: "x" }] },
-    helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => (n === "x" ? { id: "x" } : null), lsGet: () => 0, NET_NAME: { x: "X" },
+    helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => (n === "x" ? { id: "x" } : null), lsGet: () => 0, postsLoaded: true, planLeaves: () => false, signedByPosts: () => 0, NET_NAME: { x: "X" },
     $: () => null, WN: { draw() {} }, overview: { reels: [] }, reelName: (s) => s };
   const names = Object.keys(env);
   const m = new Function(...names, `let lang = "ja";\n${object("PROB")}\nreturn { PROB, set: (l) => { lang = l; } };`)(...names.map((k) => env[k]));

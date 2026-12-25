@@ -160,3 +160,14 @@ def test_a_pasted_key_with_a_line_break_cannot_add_another_setting(tmp_path, mon
     (tmp_path / ".env").write_text("A=1\n", encoding="utf-8")
     ai._upsert_env("FAL_KEY", "abc\nSTUDIO_PY=C:\\evil.exe\r\n")
     assert (tmp_path / ".env").read_text(encoding="utf-8").splitlines() == ["A=1", "FAL_KEY=abcSTUDIO_PY=C:\\evil.exe"]
+
+
+def test_the_cover_is_taken_while_the_headline_is_there():
+    from studio.reels import cover_at
+
+    hook = lambda a, z: {"beats": [{"kind": "hook", "startSec": a, "endSec": z}, {"kind": "line", "startSec": z, "endSec": 9}]}  # noqa: E731
+    assert cover_at(hook(0, 3.0)) == 2.4, "as before"
+    assert cover_at(hook(0, 2.3)) == 1.7 and cover_at(hook(0, 1.3)) == 0.7, "2.4 s was after these headlines"
+    assert cover_at(hook(0.5, 0.9)) == 0.7, "a very short one: its middle"
+    assert cover_at({**hook(0, 2.3), "coverAt": 5}) == 5.0, "a person's choice stands"
+    assert cover_at({"beats": []}) == 2.4

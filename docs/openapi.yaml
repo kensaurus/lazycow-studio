@@ -819,6 +819,54 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { description: The reel is being made right now. }
         "507": { $ref: "#/components/responses/DiskFull" }
+  /api/storyboard/slower:
+    post:
+      tags: [Editing]
+      operationId: storyboardSlower
+      summary: Give every line time to be read, and render the reel again. The shots under a fast line stay longer; no word and no picture changes.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { $ref: "#/components/schemas/Slug" }
+                render: { type: boolean, default: true, description: "false: save the plan only." }
+      responses:
+        "200":
+          description: "`{ slug, from, to, stillFast, job }`: the seconds before and after, and the lines that need fewer words; job is null with render false."
+          content:
+            application/json: { schema: { type: object, additionalProperties: true } }
+        "400": { description: "Every line has its time already, the pictures are at their longest, a voice reads the reel, or it is approved, booked or out." }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: The reel is being made right now. }
+        "507": { $ref: "#/components/responses/DiskFull" }
+  /api/reel/season:
+    post:
+      tags: [Editing]
+      operationId: reelSeason
+      summary: Say in which season a reel is posted. The daily plan keeps it for that season (21 days either side). Nothing is rendered.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, season]
+              properties:
+                slug: { $ref: "#/components/schemas/Slug" }
+                season: { type: string, enum: [auto, spring, summer, autumn, winter], description: "auto: what its pictures show (snow, autumn leaves)." }
+      responses:
+        "200":
+          description: "`{ slug, season }`"
+          content:
+            application/json: { schema: { type: object, additionalProperties: true } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/happenings:
     get:
       tags: [Editing]

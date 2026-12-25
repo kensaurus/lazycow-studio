@@ -147,6 +147,13 @@ def _same_words(slug: str, hook: dict) -> str | None:
     return None
 
 
+def _season(chosen: list) -> str:
+    """"summer" when most of the reel was filmed outdoors in summer, else "mixed": green says nothing to studio.seen, and a
+    summer afternoon would be booked for January. Snow and autumn leaves it sees by itself."""
+    all_, out = sum(s["sec"] for s, _ in chosen), sum(s["sec"] for s, r in chosen if r.get("season") == "summer" and "interior" not in (r.get("top") or []))
+    return "summer" if out > all_ / 2 else "mixed"
+
+
 def _twins(rows: list[dict]) -> tuple[int, int] | None:
     """The places of two photos that are one picture saved twice (a website copy and the original)."""
     import numpy as np
@@ -258,7 +265,7 @@ def make(req: dict, rng_seed: int | None = None) -> dict:
     tags = [t for t in req.get("tags") or [] if isinstance(t, str) and re.fullmatch(r"#\S{1,40}", t)][:8]
     said = [x for _, x in lines]
     caption = _text_long(req.get("caption"), title, said)
-    project = {"slug": slug, "title_ja": title["ja"].replace("\n", ""), "season": "mixed", "shots": [s for s, _ in chosen], "beats": beats,
+    project = {"slug": slug, "title_ja": title["ja"].replace("\n", ""), "season": _season(chosen), "shots": [s for s, _ in chosen], "beats": beats,
                "bed": None, "tags": tags or _tags(), "yt_title": title["ja"].replace("\n", "") + (f"｜{beats[-1]['ja']}" if beats[-1]["ja"] else ""),
                "bpm": None, "made_by": "one thing that happened (vet in the editor)", "seed": seed, "variety": 0.0, "made_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                "theme": None, "recipe": None, "kicker": None, "loop": False, "happening": True, "words": {"fresh": True, "from": "maker"},

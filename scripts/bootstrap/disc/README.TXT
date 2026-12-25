@@ -48,8 +48,8 @@
            from inside the zip; it gets confused, like we all do.)
 
   STEP 2.  Double-click   Start Lazycow
-           (On a Mac: right-click "Start Lazycow.command" > Open,
-           only the first time.)
+           (On a Mac, the first time: open "Start Lazycow.command" once,
+           then System Settings > Privacy & Security > Open Anyway.)
 
   STEP 3.  Windows may say "Windows protected your PC".
            Click  "More info"  then  "Run anyway".

@@ -8,27 +8,30 @@ OVERVIEW: board   each shot with its time, what the library sees in it, the line
                   so never one already in the reel, set aside, of another season, or with people the reel does not allow.
           swap    one shot's picture exchanged in the plan; the words, the lengths and the music stay. A reel that is
                   approved, booked or out is never changed, and a plan that would break a rule is not saved.
+          slower  the shots under a line that is up too briefly to be read stay longer, half a second at a time, and all
+                  that follows moves along. No word changes, and each clip starts where the last render started it.
           The match number orders the list; it does not say whether a picture is right. Measured on 605 reviewed
           lines (20 Dec 2026), it could not tell the good pairs from the bad ones, so a person (or an agent that looks) picks.
 DEPENDENCIES: studio.projects, studio.versions, studio.library, studio.reels, studio.ai (the lock and the last review)
-USAGE: handle({"action": "board" | "others" | "swap", "slug": ..., "shot": 1, "id": 12}) from studio.service
+USAGE: handle({"action": "board" | "others" | "swap" | "slower" | "season", "slug": ..., "shot": 1, "id": 12}) from studio.service
 """
 from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 OVERLAP = 0.25  # a line counts as read over a shot when they share at least this many seconds (or half the shot)
 ROLE = re.compile(r"^(?:auto|recut|swap):\s*|\s*\(match [^)]*\)\s*$")
 
 
-def _reel(slug: str) -> dict:
+def _reel(slug: str, clips: bool = True) -> dict:
     from studio.projects import load
 
     reel = load(slug) if re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug or "") else None
     if not reel:
         raise ValueError(f"There is no reel called {slug}.")
-    if not reel.get("shots"):
+    if clips and not reel.get("shots"):
         raise ValueError(f"{slug} is an explainer: it is made of scenes, not of clips.")
     return reel
 
@@ -170,6 +173,83 @@ def swap(slug: str, shot: int, asset: int, words: str = "") -> dict:
     return {"slug": slug, "shot": shot, "from": was, "to": pick["file"]}
 
 
+def _most(shot: dict, happening: bool) -> float:
+    """The longest a shot may stay, by the rules a render holds it to and by what its file has."""
+    from studio.pick import _duration
+    from studio.reels import GLIDE_MAX, PHOTO_EXT, resolve
+
+    if shot.get("ai_clip") or shot.get("reverse") or shot.get("ramp"):  # made at this very length
+        return float(shot["sec"])
+    if Path(str(shot["src"])).suffix.lower() in PHOTO_EXT:
+        return 4.0 if happening and shot.get("move") else GLIDE_MAX if happening else 2.0
+    left = _duration(resolve(shot["src"])) - float(shot.get("start") or 0) - 0.3
+    return min(4.0, left / float(shot.get("speed") or 1.0))
+
+
+def slower(slug: str) -> dict:
+    """The reel with every line up long enough to be read, as far as its shots reach, saved."""
+    from studio.ai import locked
+    from studio.plancheck import check, needs, settings
+    from studio.projects import save
+    from studio.reels import GRID, LENGTH_RULE, _seconds_twice, check_reel, picked
+
+    reel = _reel(slug)
+    if locked(slug):
+        raise ValueError(f"{slug} is approved, booked or already out, so its lines stay as they are.")
+    if reel.get("voice"):
+        raise ValueError("A voice reads this reel, and it would no longer match. Shorten the lines in the editor instead.")
+    cfg, new = settings(), json.loads(json.dumps(reel))
+    before = sum(float(s["sec"]) for s in new["shots"])
+    longest = LENGTH_RULE.get(new.get("variant"), LENGTH_RULE[None])[1]
+    # The render chose where each clip starts; a longer shot would make it choose again, so what was watched is written down.
+    pins = {k: at for k, s in enumerate(new["shots"]) if (at := picked(slug, s)) is not None}
+    for k, at in pins.items():
+        new["shots"][k]["start"] = at
+    room = {k: _most(s, bool(new.get("happening"))) for k, s in enumerate(new["shots"])}
+    for b in [b for b in new.get("beats") or [] if b.get("kind") != "end"]:
+        while float(b["endSec"]) - float(b["startSec"]) < needs(b, cfg) - 1e-6 and sum(float(s["sec"]) for s in new["shots"]) + GRID <= longest:
+            under = [k for k, (x, y) in enumerate(_times(new)) if min(y, float(b["endSec"])) - max(x, float(b["startSec"])) >= OVERLAP and new["shots"][k]["sec"] + GRID <= room[k]]
+            under = [k for k in under if not _seconds_twice([{**s, "sec": s["sec"] + GRID * (i == k)} for i, s in enumerate(new["shots"])])]  # not into seconds another shot shows
+            if not under:
+                break
+            k = min(under, key=lambda i: new["shots"][i]["sec"])  # the shortest first: the pictures under a line stay even
+            cut = _times(new)[k][1]
+            new["shots"][k]["sec"] += GRID
+            was = float(b["endSec"])
+            b["endSec"] = round(was + GRID, 2)
+            for o in new["beats"]:
+                if o is not b and float(o["startSec"]) >= was - 1e-6:
+                    o["startSec"], o["endSec"] = round(float(o["startSec"]) + GRID, 2), round(float(o["endSec"]) + GRID, 2)
+            for x in new.get("layers") or []:
+                if float(x.get("at") or 0) >= cut - 1e-6:
+                    x["at"] = float(x["at"]) + GRID
+    for k in pins:
+        if new["shots"][k]["sec"] == reel["shots"][k]["sec"]:  # as long as before: nothing to hold on to
+            new["shots"][k].pop("start")
+    after = sum(float(s["sec"]) for s in new["shots"])
+    left = next(p for p in [*check(new)["parts"], {"id": "reading", "items": []}] if p["id"] == "reading")["items"]
+    if after == before:
+        raise ValueError("These lines cannot stay longer: the pictures under them are at their longest. Shorten the words instead." if left else "Every line can be read in its time already.")
+    broken = [p for p in check_reel(new) if p not in set(check_reel(reel))]
+    if broken:
+        raise ValueError(f"The longer reel would break a rule: {'; '.join(broken)}. Shorten the words instead.")
+    save(new)
+    return {"slug": slug, "from": before, "to": after, "stillFast": [i["text"] for i in left]}
+
+
+def set_season(slug: str, name: str) -> dict:
+    """The season a reel is posted in: one of the four, or "auto" (what its pictures show: studio.seen.season). An
+    approved or booked reel may have it too: no picture and no word changes."""
+    from studio.projects import save
+    from studio.seen import SEASONS
+
+    if name not in (*SEASONS, "auto"):
+        raise ValueError("season: auto, " + ", ".join(SEASONS))
+    reel = _reel(slug, clips=False)  # an explainer has a season too
+    save({**reel, "season": "mixed" if name == "auto" else name})
+    return {"slug": slug, "season": name}
+
+
 def handle(req: dict) -> dict:
     act, slug = req.get("action"), str(req.get("slug") or "")
     if act == "board":
@@ -182,4 +262,8 @@ def handle(req: dict) -> dict:
         return others(slug, req.get("shot"), str(req.get("words") or ""), req.get("limit") or 3)
     if act == "swap":
         return swap(slug, req.get("shot"), req.get("id"), str(req.get("words") or ""))
+    if act == "slower":
+        return slower(slug)
+    if act == "season":
+        return set_season(slug, str(req.get("season") or ""))
     raise ValueError(f"storyboard: unknown action {act}")

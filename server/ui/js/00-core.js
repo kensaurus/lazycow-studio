@@ -915,6 +915,7 @@ function live() {
   es.addEventListener("job", (e) => {
     const j = JSON.parse(e.data);
     boardJob(j);
+    if (!isActive(j) && LANES.sent.some((x) => jobOf(x) === j.slug)) { LANES.sent = LANES.sent.filter((x) => jobOf(x) !== j.slug); loadPosting(); }  // its row is there now, or its slot is free again
     if (page === "making" && atHome()) paintBoard();
     if (j.slug === "score-all") { scoreBusy = isActive(j) ? tr("pa.scoring", { i: (j.done || 0) + (j.status === "running" ? 1 : 0), n: j.of || "…" }) : ""; if (page === "results") renderHome(true); if (!isActive(j)) { scoreMap = null; predView = null; loadScores(); loadPerf(); toast(`${ico(j.status === "done" ? "check" : "alert", "sm")} ${esc(jobLabel(j.label))}`, 8000); } }
     if (j.kind === "make" && !isActive(j)) loadOverview().catch(() => {});

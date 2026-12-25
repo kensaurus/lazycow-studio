@@ -13,16 +13,8 @@ function lnSlotAt(net, day) {
 function lnWhyNot(slug, net, day) {
   const r = overview.reels.find((x) => x.slug === slug), n = NET_NAME[net] || net;
   if (!r) return tr("ln.w.gone");
-  if (!netsInUse().includes(net)) return tr("ln.w.off", { n });
-  if (!planReady(net)) return tr("ln.w.connect", { n });
   if (!planFits(r, net)) return net === "gbp" && r.faces > 0 ? tr("ln.w.faces") : postState(r.slug)[net] ? tr("ln.w.already", { n }) : net === "linkedin" ? tr("ln.w.long") : tr("ln.w.fit", { n });
-  const today = wallOf(Date.now()).slice(0, 10);
-  if (day < today) return tr("ln.w.past");
-  const ahead = Math.round((Date.parse(day + "T12:00Z") - Date.parse(today + "T12:00Z")) / 864e5);
-  if (planBooks(net) && ahead >= (BOOK_AHEAD[net] ?? 9999)) return tr("ln.w.ahead", { n, d: BOOK_AHEAD[net] });
-  if (postsLog.some((p) => p.network === net && holdsSlot(p) && dayOf(p.at) === day)) return tr("ln.taken", { n });
-  if (!lnSlotAt(net, day)) return tr("ln.soon");
-  return "";
+  return lnSlotShut(net, day);
 }
 function lnKey() {
   return `<p class="lnkey">${["booked", "studio", "hand", "bad", "out", "gap"].map((s) => `<span><i class="k s-${s}" aria-hidden="true"></i>${esc(lnStateName(s))}</span>`).join("")}</p>`;
@@ -38,7 +30,8 @@ function lnWeekDays() {
   while (days.length < 7) days.push(nextDay(days[days.length - 1]));
   return { today, days };
 }
-function trayPool() { return overviewLoaded ? plannerPool(true) : []; }
+/* The newest first: a reel approved a minute ago stood at place 34 of 60, behind "36 more". The posting plan keeps its own order. */
+function trayPool() { return overviewLoaded ? plannerPool(true).sort((a, b) => (b.updated || 0) - (a.updated || 0)) : []; }
 function lanesWeekHtml() {
   if (HOLIDAYS === null) loadHolidays();
   const { today, days } = lnWeekDays();
@@ -49,12 +42,17 @@ function lanesWeekHtml() {
     sig: JSON.stringify([lang, d.items.map((x) => [x.id, x.day, x.hm, x.state]), [...d.gaps], !!LANES.pending]),
     act: (kind, c) => lnOpen(c), move: (p, day) => { const why = lnMoveWhyNot(p, day); if (why) toast(`${ico("info", "sm")} ${esc(why)}`, 5000); else lnMoveTo(p.id, zonedIso(`${day}T${p.hm}`)); } };
   const L = lang === "ja" ? "ja-JP" : "en-GB", fmt = (x) => new Date(x + "T12:00:00Z").toLocaleDateString(L, { day: "numeric", month: "short", timeZone: "UTC" });
-  const pool = trayPool(), shown = pool.slice(0, 24), live = d.items.filter((x) => x.state !== "out").length;
+  // An empty slot was clicked first (25 Dec 2026: that drew a border and nothing more): the tray is for that slot now.
+  const slot = LANES.slot && days.includes(LANES.slot.day) ? LANES.slot : (LANES.slot = null), all = trayPool();
+  // For a slot, first the approved reels that go out on another network from today on: the tray alone holds only those booked nowhere.
+  const also = slot ? new Set(postsLog.filter((p) => holdsSlot(p) && p.network !== slot.net && Date.parse(p.at) > Date.now()).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).map((p) => p.slug)) : null;
+  const pool = slot ? [...new Set([...[...also].map((s) => overview.reels.find((r) => r.slug === s)).filter((r) => r?.status === "approved"), ...all])].filter((r) => !lnWhyNot(r.slug, slot.net, slot.day) && !offSeason(r.seasonSeen, slot.day)) : all, shown = slot ? pool : pool.slice(0, 24), live = d.items.filter((x) => x.state !== "out").length;
   // BL-210 (30 Nov 2026): on a phone the tray folds to its title (420 px of a 1,885 px page; dragging needs a mouse).
-  const trayOpen = !matchMedia("(max-width: 700px)").matches;
-  const tray = pool.length ? `<aside class="tray" aria-label="${esc(tr("ln.tray"))}"><details class="tray-fold" ${trayOpen ? "open" : ""}><summary><h4><span>${esc(tr("ln.tray"))}</span><b>${pool.length}</b></h4>${why("ln.trayhint")}</summary>
+  const trayOpen = !!slot || !matchMedia("(max-width: 700px)").matches;
+  const forSlot = slot ? `<div class="tray-for">${netLogo(chOf(slot.net), "sm")}<b>${esc(whenText(lnSlotAt(slot.net, slot.day)))}</b><span>${esc(tr(pool.length ? "ln.forslot" : "ln.forslot0"))}</span><button type="button" class="linkbtn" data-lnslotoff="1">${esc(tr("ln.cancel"))}</button></div>` : "";
+  const tray = pool.length || slot ? `<aside class="tray${slot ? " for" : ""}" aria-label="${esc(tr("ln.tray"))}"><details class="tray-fold" ${trayOpen ? "open" : ""}><summary><h4><span>${esc(tr("ln.tray"))}</span><b>${pool.length}</b></h4>${why("ln.trayhint")}</summary>${forSlot}
       <ul class="tray-list">${shown.map((r) => `<li><button type="button" class="tray-r${LANES.pick === r.slug ? " on" : ""}" draggable="true" data-trayslug="${esc(r.slug)}" aria-pressed="${LANES.pick === r.slug}" title="${esc(reelName(r.slug))}">
-        <span class="tr-th" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span><span class="tr-n" lang="ja">${esc(reelName(r.slug))}</span></button></li>`).join("")}</ul>
+        <span class="tr-th" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span><span class="tr-n" lang="ja">${esc(reelName(r.slug))}</span>${also?.has(r.slug) ? `<span class="tr-also">${[...new Set(postsLog.filter((p) => p.slug === r.slug && holdsSlot(p)).map((p) => chOf(p.network)))].map((c) => netLogo(c, "sm")).join("")}</span>` : ""}</button></li>`).join("")}</ul>
       ${pool.length > shown.length ? `<button type="button" class="linkbtn tray-more" data-wnplan="1">${esc(tr("ln.traymore", { n: pool.length - shown.length }))}</button>` : ""}</details></aside>` : "";
   return `<div class="lnwrap${tray ? " withtray" : ""}">
     <div class="lnmain">
@@ -72,10 +70,25 @@ function lnOpen(c) {
     if (why) { toast(`${ico("info", "sm")} ${esc(why)}`, 5000); lnRead(c.m, why); return; }
     return lnPropose(LANES.pick, c.net, c.day);
   }
-  lnRead(c.m, tr("ln.emptyhint", { d: postDayLabel(c.day), n: NET_NAME[c.net] || c.net }));
+  const shut = lnSlotShut(c.net, c.day);
+  LANES.pending = null; LANES.slot = shut ? null : { net: c.net, day: c.day };
+  renderHome(true);
+  if (shut) { toast(`${ico("info", "sm")} ${esc(shut)}`, 5000); return lnRead(c.m, shut); }  // said, not left to be guessed
+  if (matchMedia("(max-width: 1100px)").matches) requestAnimationFrame(() => document.querySelector(".tray")?.scrollIntoView({ block: "nearest", behavior: moCalm() ? "auto" : "smooth" }));  // the tray is under the week there
+}
+/* Why no reel at all can be booked on this network that day; "" when one can (a reel's own reasons: lnWhyNot). */
+function lnSlotShut(net, day) {
+  const n = NET_NAME[net] || net, today = wallOf(Date.now()).slice(0, 10), ahead = Math.round((Date.parse(day + "T12:00Z") - Date.parse(today + "T12:00Z")) / 864e5);
+  if (!netsInUse().includes(net)) return tr("ln.w.off", { n });
+  if (!planReady(net)) return tr("ln.w.connect", { n });
+  if (day < today) return tr("ln.w.past");
+  if (planBooks(net) && ahead >= (BOOK_AHEAD[net] ?? 9999)) return tr("ln.w.ahead", { n, d: BOOK_AHEAD[net] });
+  if (postsLog.some((p) => p.network === net && holdsSlot(p) && dayOf(p.at) === day)) return tr("ln.taken", { n });
+  if (sentTo(net).some((x) => x.day === day)) return tr("ln.sending", { n });
+  return lnSlotAt(net, day) ? "" : tr("ln.soon");
 }
 function lnPropose(slug, net, day) {
-  LANES.pending = { slug, net, day, at: lnSlotAt(net, day) }; LANES.pick = null;
+  LANES.pending = { slug, net, day, at: lnSlotAt(net, day) }; LANES.pick = null; LANES.slot = null;
   const m = LANES.m.lnWeek; if (m) LANES.cur.lnWeek = { r: Math.max(0, m.rows.findIndex((x) => x.key === net)), d: Math.max(0, m.days.indexOf(day)) };
   renderHome(true);
   requestAnimationFrame(() => document.querySelector(".lnconfirm [data-lnbook]")?.focus({ preventScroll: true }));
@@ -88,13 +101,13 @@ function lnConfirmHtml() {
   return `<div class="lnconfirm" role="dialog" aria-label="${esc(tr("ln.ask", { s: reelName(x.slug) }))}">
     <span class="lc-th" style="background-image:url('${r?.hook ? thumb(r.hook, 120) : ""}')" aria-hidden="true"></span>
     <div class="lc-txt"><b>${esc(tr("ln.ask", { s: reelName(x.slug) }))}</b><span class="meta">${netLogo(chOf(x.net), "sm")} ${esc(n)} · ${esc(whenText(x.at))}</span><span class="meta">${esc(how)}</span>
-      ${rep ? `<span class="meta warnline">${ico("alert", "sm")} ${esc(tr("ln.repeat", { n }))}</span>` : ""}</div>
+      ${rep ? `<span class="meta warnline">${ico("alert", "sm")} ${esc(tr("ln.repeat", { n }))}</span>` : ""}${offSeason(r?.seasonSeen, x.day) ? `<span class="meta warnline">${ico("alert", "sm")} ${esc(tr("ln.offseason", { s: tr(SEASON_KEY[r.seasonSeen]) }))}</span>` : ""}</div>
     <div class="lc-acts"><button type="button" class="primary" data-lnbook="1" ${x.busy ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${esc(x.busy ? tr("ln.booking") : tr("ln.book"))}</button><button type="button" data-lncancel="1" data-kind="quiet">${esc(tr("ln.cancel"))}</button></div></div>`;
 }
 /* Book one reel in one slot, the way Plan posts books each of its rows. */
 async function lnBook() {
   const x = LANES.pending; if (!x || x.busy) return;
-  x.busy = true; renderHome(true);
+  x.busy = true; x.t = Date.now(); LANES.sent.push(x); renderHome(true);
   const n = NET_NAME[x.net] || x.net;
   try {
     if (x.net === "youtube") {
@@ -110,8 +123,8 @@ async function lnBook() {
       else await post("/api/posts/plan", { slug: x.slug, network: x.net, at: x.at });
       toast(`${ico("check", "sm")} ${esc(tr("ln.booked", { s: reelName(x.slug), n, t: whenText(x.at) }))}`, 6000);
     }
-    LANES.pending = null;
-  } catch (err) { x.busy = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+    if (LANES.pending === x) LANES.pending = null;  // another slot may have been opened meanwhile
+  } catch (err) { x.busy = false; LANES.sent = LANES.sent.filter((s) => s !== x); toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
   await loadPosting();
 }
 /* Move a post the studio holds to another time: on the page at once, then on the server; Undo moves it back. */
@@ -126,19 +139,21 @@ async function lnMoveTo(id, at, undo = false) {
   loadPosting();
 }
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest?.("[data-lnweek], [data-trayslug], [data-lnbook], [data-lncancel], [data-lnundo]");
+  const t = e.target.closest?.("[data-lnweek], [data-trayslug], [data-lnslotoff], [data-lnbook], [data-lncancel], [data-lnundo]");
   if (!t) return;
   if (t.dataset.lnweek !== undefined) {
     const step = +t.dataset.lnweek, today = wallOf(Date.now()).slice(0, 10);
     LANES.start = !step ? today : wallOf(Date.parse((LANES.start || today) + "T12:00Z") + step * 864e5, "UTC").slice(0, 10);
     renderHome(true); return;
   }
+  if (t.dataset.lnslotoff) { LANES.slot = null; renderHome(true); return; }
+  if (t.dataset.trayslug && LANES.slot) { lnPropose(t.dataset.trayslug, LANES.slot.net, LANES.slot.day); return; }
   if (t.dataset.trayslug) { LANES.pick = LANES.pick === t.dataset.trayslug ? null : t.dataset.trayslug; LANES.pending = null; renderHome(true); if (LANES.pick) document.querySelector("#lnWeek .ln-svg")?.focus({ preventScroll: true }); return; }
   if (t.dataset.lnbook) { await lnBook(); return; }
   if (t.dataset.lncancel) { LANES.pending = null; renderHome(true); return; }
   if (t.dataset.lnundo) { t.disabled = true; await lnMoveTo(+t.dataset.lnundo, t.dataset.lnat, true); }
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (LANES.pending || LANES.pick) && page === "posting") { LANES.pending = null; LANES.pick = null; renderHome(true); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (LANES.pending || LANES.pick || LANES.slot) && page === "posting") { LANES.pending = null; LANES.pick = null; LANES.slot = null; renderHome(true); } });
 /* The tray's reels, dragged onto the lanes (a pick and a click does the same, for touch and keyboards). */
 document.addEventListener("dragstart", (e) => {
   const t = e.target.closest?.("[data-trayslug]"); if (!t) return;
@@ -307,7 +322,10 @@ function slotsOf(net) {
 }
 /* A slot is taken when that network already has something within 45 minutes of it. */
 const holdsSlot = (p) => p.at && !["skipped", "failed", "missing", "replaced", "dropped"].includes(p.status);  // dropped: taken back, so its time is free again
-function takenTimes(net) { return postsLog.filter((p) => p.network === net && holdsSlot(p)).map((p) => new Date(p.at).getTime()); }
+/* A booking on its way (an upload takes minutes, and its row comes last) holds its slot too, until its job ends. */
+const sentTo = (net) => LANES.sent.filter((x) => x.net === net && Date.now() - x.t < 20 * 60e3 && !postsLog.some((p) => p.slug === x.slug && p.network === net && holdsSlot(p)));
+const jobOf = (x) => (x.net === "youtube" ? x.slug : `${x.net in CHROME_NETS ? "helper" : "post"}-${x.slug}-${x.net}`);
+function takenTimes(net) { return [...postsLog.filter((p) => p.network === net && holdsSlot(p)), ...sentTo(net)].map((p) => new Date(p.at).getTime()); }
 const slotFree = (times, iso) => { const t = new Date(iso).getTime(); return t > Date.now() + 15 * 60e3 && !times.some((x) => Math.abs(x - t) < 45 * 60e3); };
 const nextDay = (d) => wallOf(Date.parse(d + "T12:00Z") + 86400000, "UTC").slice(0, 10);
 function freeSlot(net) {
@@ -542,7 +560,13 @@ const CHROME_NETS = { x: 365, tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90
    Instagram stays a reminder you post by hand. */
 const STUDIO_NETS = { includes: (n) => n === "facebook" || n === "bluesky" || (n === "instagram" && !!connections?.instagram?.connected) };
 const BOOK_AHEAD = { ...CHROME_NETS, facebook: 29 };  // days ahead each site accepts a booking (Facebook refuses reels beyond 29)
+const PLAN_GAP = { facebook: 2 };  // the fewest days between two posts (GAP in server/helper.mjs)
 const PLAN_WEEKLY = ["linkedin", "line-oa"];  // at most one a week: its first slot, never within 7 days of another
+/* When your Chrome last had this network open, if within 30 days (0 = not): it booked a post there, or read one that is
+   out ("read in your Chrome"). One you posted yourself says nothing about this browser. "I'm signed in" lives in one browser, so a second one asked again for networks that had posted that week. */
+const signedByPosts = (n) => { const t = Math.max(0, ...postsLog.filter((p) => p.network === n).map((p) => (/in your Chrome\)/.test(p.note || "") && p.seen_at ? Date.parse(p.seen_at) : p.status === "scheduled" && p.url ? Date.parse(String(p.created || "").replace(" ", "T")) : 0) || 0)); return Date.now() - t < 30 * 864e5 ? t : 0; };
+/* A network taken out of the daily plan (Runs by itself): nothing is booked there by itself, so nothing is asked or promised. */
+const planLeaves = (n) => { const on = autoView?.settings?.plan?.networks; return Array.isArray(on) && on.length > 0 && !on.includes(n); };  // none named: all of them
 const planBooks = (n) => n === "youtube" || n in CHROME_NETS || STUDIO_NETS.includes(n);
 const planReady = (n) => (n === "youtube" ? !!yt.connected : STUDIO_NETS.includes(n) ? !!connections[n]?.connected : true);
 /* Every waiting reel once before any repeats, stories taken in turn so one does not run for days. */
@@ -556,7 +580,7 @@ function plannerPool(approvedOnly = planner?.approvedOnly ?? true) {
   return out;
 }
 const planFits = (r, n) => !postState(r.slug)[n] && !notForLong(r.slug, n) && (n !== "linkedin" || isLong(r.slug)) && !(n === "gbp" && r.faces > 0);  // Maps: no people (Google refused one post)
-function plannerPlan(P = planner, pool = plannerPool()) {  // batch C: Review's "would land on" runs it with its own P
+function plannerPlan(P = planner, pool = plannerPool()) {
   const out = [], used = new Set();
   const today = wallOf(Date.now()).slice(0, 10), DAY = 864e5;
   const times = Object.fromEntries([...P.nets].map((n) => [n, takenTimes(n)]));

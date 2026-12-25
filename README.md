@@ -42,7 +42,7 @@ Made for small hotels, guesthouses, cafés, shops and creators · [日本語](RE
 1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) and unzip it somewhere you will keep it.
 2. Double-click **Start Lazycow**.
    - Windows says "Windows protected your PC"? Choose **More info**, then **Run anyway**. The file is new, not bad. [Read every line of it](scripts/bootstrap/windows.ps1).
-   - Mac, the first time: right-click **Start Lazycow.command**, then **Open**.
+   - Mac, the first time: open **Start Lazycow.command** once, then **System Settings › Privacy & Security › Open Anyway**.
    - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
 3. Press Enter at each question, and leave it. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then opens in your browser.
 

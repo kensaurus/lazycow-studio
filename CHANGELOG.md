@@ -2,6 +2,37 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.55.0 (2026-12-25)
+
+One person approved and booked a stack of real reels through the pages, start to end. Everything that got in the way is changed.
+
+### Added
+- **Review › Post in:** hold a reel for spring, summer, autumn or winter. A summer picnic no longer goes out in January; the daily plan and
+  **First free day** both keep to it. A reel made from one event is held for summer by itself when most of it was filmed outdoors in summer.
+  `set_season` over MCP, `POST /api/reel/season`.
+- **Review › Give the lines time:** when lines are too fast to read, one press keeps their pictures longer and makes the reel again. No word changes.
+  `slow_lines` over MCP, `POST /api/storyboard/slower`. 90 tools.
+- **Post › Week: click an empty slot, then a reel.** The tray shows only the approved reels that fit that network and day, those already going out
+  elsewhere first. Before, a click drew a border and nothing more. A day that cannot be booked says why. The tray starts with the newest reel; one approved a minute ago was hidden behind "36 more".
+
+### Changed
+- **First free day** (was "Would land on") is the first day really free on each network, with the week's pace and Facebook's every-other-day rule.
+  It used to let every approved reel go first, and said 23 January while 7 January was free.
+- **Approve** moves on to the next reel at once; it took three seconds. Where a line may be over the wrong picture, the button says
+  "I checked the words: approve".
+- A post your Chrome booked or read in the last 30 days proves that you are signed in there, so other browsers stop asking. Networks outside the daily plan no longer ask either.
+- The assistant uses files with people when you have ticked that everyone filmed agreed.
+- Mac, the first start: System Settings › Privacy & Security › Open Anyway. Right-click › Open stopped working in macOS 15.
+
+### Fixed
+- **Covers show the headline.** They were always taken at 2.4 seconds, when a short headline was already gone. Reels made before get a new one with
+  **Use as cover** in the editor, or when they are rendered again.
+- **Saving a reel in the editor no longer takes its cut, colours, photo movements and speed out of it.** After one save such a reel could not be rendered again.
+- The first click on Post › Week was lost after a click anywhere else.
+- Make › Words: **Use it** and **No** answer at once. The page went empty for two seconds after each, and the next press was lost.
+- Reels made from one event: the editor accepts their photos, and several moments of one video, as the render does.
+- Review's storyboard was squashed when the notes were long; on phones a number covered the word "Review"; a button's icon multiplied under the mouse.
+
 ## 0.54.3 (2026-12-25)
 
 ### Fixed

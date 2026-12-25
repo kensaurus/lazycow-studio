@@ -48,9 +48,9 @@ test("no page writes its own list of states for what is still to go", () => {
 });
 test("Review gives no date on a network Plan posts has paused, and names it", () => {
   const src = readFileSync(new URL("19-making.js", DIR), "utf8").replace(/\r\n/g, "\n");
-  const from = src.indexOf("let cLandMemo"), body = src.slice(from, src.indexOf("\nfunction cLandsOn(r)", from));
-  const run = (quiet) => new Function("postsLog", "overview", "connections", "yt", "autoView", "tcStalled", "netsInUse", "planBooks", "planReady", "wallOf", "plannerPlan", "plannerPool", `${body}\nreturn cLandTaken();`)(
-    [], { reels: [] }, {}, {}, { ready: { youtube: true, bluesky: true } }, () => new Map(quiet.map((n) => [n, {}])), () => ["youtube", "bluesky", "x"], () => true, () => true, () => "2026-12-24T10:00", () => [], () => []);
+  const from = src.indexOf("let cLandMemo"), body = src.slice(from, src.indexOf("\n}", from) + 2);
+  const run = (quiet) => new Function("postsLog", "overview", "connections", "yt", "autoView", "tcStalled", "netsInUse", "planBooks", "planLeaves", "planReady", "wallOf", `${body}\nreturn cLandTaken();`)(
+    [], { reels: [] }, {}, {}, { ready: { youtube: true, bluesky: true, gbp: true } }, () => new Map(quiet.map((n) => [n, {}])), () => ["youtube", "bluesky", "x", "gbp"], () => true, (n) => n === "gbp", () => true, () => "2026-12-24T10:00");
   assert.deepEqual([run([]).nets, run([]).paused], [["youtube", "bluesky"], []]);
   assert.deepEqual([run(["bluesky"]).nets, run(["bluesky"]).paused], [["youtube"], ["bluesky"]]);
 });

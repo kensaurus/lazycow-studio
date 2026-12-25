@@ -232,7 +232,7 @@ def resolve(rel: str) -> Path:
 LENGTH_RULE = {None: (8, 25), "b-explainer": (30, 60), "site-walk": (25, 40), "one-take": (20, 30)}
 # The longest one shot may run per cut: 4 s on the short loop and the explainer, 9 s on a site walk.
 SHOT_MAX = {None: 4.0, "b-explainer": 4.0, "site-walk": 9.0, "one-take": 14.0}
-GLIDE_MAX = 2.0  # a photo the camera travels over (shot "glide", studio.happening)
+GLIDE_MAX = 3.0  # a photo the camera travels over (shot "glide", studio.happening): past 1.5 s only while a line on it is read (studio.storyboard.slower)
 
 
 def open_on_words(beats: list[dict]) -> list[dict]:
@@ -277,7 +277,7 @@ def check_reel(reel: dict) -> list[str]:
         ext = Path(shot["src"]).suffix.lower()
         if ext not in VIDEO_EXT | PHOTO_EXT:
             problems.append(f"not video or photo: {shot['src']}")
-        if ext in PHOTO_EXT and shot["sec"] > 2.0 and not (reel.get("happening") and shot.get("move")):
+        if ext in PHOTO_EXT and shot["sec"] > 2.0 and not (reel.get("happening") and (shot.get("move") or shot.get("glide"))):  # GLIDE_MAX, above
             problems.append(f"photo held too long: {shot['src']} {shot['sec']}")
         if abs(shot["sec"] / GRID - round(shot["sec"] / GRID)) > 1e-6:
             problems.append(f"off the {GRID}s grid: {shot['src']} {shot['sec']}")
@@ -312,6 +312,26 @@ def _shown_elsewhere(slug: str, src: Path, memo: dict | None = None) -> list[tup
         return []
 
 
+def _pick_key(shot: dict) -> str:
+    key = f"{shot['src']}|{shot['sec']}|{shot.get('start')}|fit"  # |fit: picked with the picture idea (an older pick did not look)
+    if float(shot.get("speed", 1.0) or 1.0) != 1.0:  # 7 Dec 2026: a slowed or sped shot reads another stretch of source
+        key += f"|x{float(shot['speed']):g}"
+    if shot.get("moment"):  # 7 Dec 2026: picked for one moment of the clip (studio.moments)
+        key += f"|m{shot['moment'][0]:g}-{shot['moment'][1]:g}"
+    return key
+
+
+def picked(slug: str, shot: dict) -> float | None:
+    """The second the last render started this clip at, when the plan does not say; None for a photo or a new shot."""
+    if shot.get("start") is not None or shot.get("ai_clip") or Path(str(shot["src"])).suffix.lower() in PHOTO_EXT:
+        return None
+    try:
+        at = json.loads((ROOT / "public" / "mezz" / slug / "picks.json").read_text(encoding="utf-8"))[_pick_key(shot)]["start"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return float(at)
+
+
 def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
     from studio.pick import best_window, faces_at
 
@@ -337,11 +357,7 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
             raise RuntimeError(f"location gate: nothing places {src} at the ranch (GPS, folder or event)")
         if is_output(src):
             raise RuntimeError(f"source gate: {src} is a finished edit, not footage")
-        key = f"{shot['src']}|{shot['sec']}|{shot.get('start')}|fit"  # |fit: picked with the picture idea (an older pick did not look)
-        if float(shot.get("speed", 1.0) or 1.0) != 1.0:  # 7 Dec 2026: a slowed or sped shot reads another stretch of source
-            key += f"|x{float(shot['speed']):g}"
-        if shot.get("moment"):  # 7 Dec 2026: picked for one moment of the clip (studio.moments)
-            key += f"|m{shot['moment'][0]:g}-{shot['moment'][1]:g}"
+        key = _pick_key(shot)
         is_photo = src.suffix.lower() in PHOTO_EXT
         if key not in cache:
             if is_photo:
@@ -835,6 +851,18 @@ def _cover(video: Path, t: float, dest: Path, size: tuple[int, int] | None = Non
     return dest
 
 
+def cover_at(reel: dict) -> float:
+    """The second the cover is taken: the one chosen in the editor, else 2.4 s, and earlier when the headline is gone by
+    then (25 Dec 2026: 17 reels with a headline of 1.3 to 2.3 s went out with a cover that had no words)."""
+    if reel.get("coverAt") is not None:
+        return float(reel["coverAt"])
+    hook = next((b for b in reel.get("beats") or [] if b.get("kind") == "hook"), None)
+    if not hook:
+        return 2.4
+    start, end = float(hook.get("startSec") or 0), float(hook.get("endSec") or 0)
+    return round(min(2.4, max(start + (end - start) / 2, end - 0.6)), 2)
+
+
 def set_cover(slug: str, t: float) -> dict:
     """Every network's cover from one moment of the reel, cut from that network's own master.
     The time is kept in the project, so the next render packages the same cover."""
@@ -857,6 +885,7 @@ def set_cover(slug: str, t: float) -> dict:
         _cover(src, t, folder / f"cover_{cw}x{ch}.jpg", (cw, ch))
         made.append(channel)
     _cover(masters["9x16"], t, out / "cover.jpg")
+    _cover(masters["9x16"], t, out / "hook.jpg")  # the picture the studio shows of this reel
     project = load(slug)
     if project is not None:
         project["coverAt"] = round(t, 2)
@@ -1026,7 +1055,7 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     stage(7, "writing the review sheet")
     end_t = next(b for b in reel["beats"] if b["kind"] == "end")["startSec"] + 1.2
     _cover(masters["9x16"], end_t, out / "end.jpg")
-    _cover(masters["9x16"], 2.4, out / "hook.jpg")
+    _cover(masters["9x16"], cover_at(reel), out / "hook.jpg")
     manifest = write_manifest({**reel, "beats": beats}, meta, masters, bed, report, audio, lmeta, qa=gate, out=out)
     if not candidate:
         _register(reel, masters, out, manifest)
@@ -1430,7 +1459,7 @@ def package(slug: str, only: list[str] | None = None) -> list[str]:
             assert_copy(post[key])
     audio_path = out / "audio.json"
     audio = json.loads(audio_path.read_text(encoding="utf-8")) if audio_path.exists() else {}
-    hook_t = float(reel.get("coverAt", 2.4))
+    hook_t = cover_at(reel)
     made = []
     master_size = {"9x16": (1080, 1920), "4x5": (1080, 1350), "16x9": (1920, 1080)}
     for channel, spec in CHANNELS.items():

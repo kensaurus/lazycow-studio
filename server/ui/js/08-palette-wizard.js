@@ -438,6 +438,8 @@ async function palRun(i) {
 /* Keys like a program: 1-5 open the numbered steps, 0 Today, 6 Settings, [ and ] step through a section's tabs; on the review board J/K move,
    A approves, N draws new words, Space plays, Enter opens. Never while typing, never with a modifier. */
 let revFocus = "";  // the slug of the outlined reel on To review
+/* A quick yes (the A key, the menu) approves; where a line may be over the wrong picture it only points at "I checked the words". */
+const revYes = (b) => (b?.dataset.words ? b.focus() : b?.click());
 const revSlug = (row) => row?.querySelector("[data-revok]")?.dataset.revok || "";
 function paintRevFocus() { for (const r of document.querySelectorAll(".rvrow")) r.classList.toggle("kfocus", !!revFocus && revSlug(r) === revFocus); }
 document.addEventListener("keydown", (e) => {
@@ -468,7 +470,7 @@ document.addEventListener("keydown", (e) => {
     if (q[i] !== revFocus) { revFocus = q[i]; revPlay = ""; renderHome(true); }
     return;
   }
-  if (k === "a") cur.querySelector("[data-revok]:not([data-words])")?.click();
+  if (k === "a") revYes(cur.querySelector("[data-revok]"));
   else if (k === "n") cur.querySelector("[data-reword]")?.click();
   else if (k === "r") cur.querySelector("[data-tdrej]")?.click();  // Track D: Reject with a reason
   else if (k === " ") { const v = cur.querySelector("video"); if (v) v.paused ? v.play().catch(() => {}) : v.pause(); else cur.querySelector("[data-revplay]")?.click(); }
@@ -795,7 +797,7 @@ document.addEventListener("contextmenu", (e) => {
   const items = [
     [ico("film", "sm") + tr("rv.open"), "Enter", () => { location.hash = "#/reel/" + slug; }],
     [ico("link", "sm") + tr("ctx.newtab"), "Ctrl+click", () => openTab("#/reel/" + slug)],
-    ...(r.status === "rendered" && !r.house ? [[ico("check", "sm") + tr("rv.approve"), "A", () => document.querySelector(`[data-revok="${CSS.escape(slug)}"]`)?.click() || (location.hash = "#/review")]] : []),
+    ...(r.status === "rendered" && !r.house ? [[ico("check", "sm") + tr("rv.approve"), "A", () => { const b = document.querySelector(`[data-revok="${CSS.escape(slug)}"]`); if (b) revYes(b); else location.hash = "#/review"; }]] : []),
     ...(r.theme && !r.house ? [[ico("type", "sm") + tr("w.reword"), "N", () => post("/api/words/reword", { slug }).then(() => { toast(`${ico("type", "sm")} ${tr("w.done", { s: esc(slug), h: "" })}`); loadOverview(); }).catch((err) => toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000))]] : []),
     null,
     [ico("send", "sm") + tr("ctx.posts"), "", () => { location.hash = "#/posting/reels"; }],
