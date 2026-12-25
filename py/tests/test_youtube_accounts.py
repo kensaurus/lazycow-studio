@@ -1,5 +1,6 @@
 """A project can connect several YouTube accounts (studio.youtube use/accounts), and long videos upload to the one chosen."""
 import json
+import os
 
 import pytest
 
@@ -95,6 +96,73 @@ def test_a_tools_sign_in_with_the_brand_account_is_refused_and_keeps_no_token(se
     assert not (secrets / "youtube_token-a2.bin").exists()
 
 
+@pytest.mark.parametrize("granted, kept, says", [([], False, "Search Console or Google Business Profile"), (["search"], True, "Google Business Profile"), (["search", "gbp"], True, "")])
+def test_a_tools_sign_in_with_an_empty_box_says_which(secrets, monkeypatch, granted, kept, says):
+    """Google's last page signs the person in with no box ticked: that must not replace a sign-in that works, or look like one."""
+    monkeypatch.setattr(youtube, "client", lambda: ("cid", "sec"))
+    old, path = json.dumps({"tools": True, "refresh_token": "old", "scopes": []}), secrets / "youtube_token-a2.bin"
+    path.write_text(old)
+    (secrets / "youtube_token.bin").write_text(json.dumps({"account": "cafe-1" + youtube.BRAND_ACCOUNT}))
+    state = __import__("urllib.parse").parse.parse_qs(youtube.auth_url(4317, extra=("search", "gbp")).split("?")[1])["state"][0]
+    monkeypatch.setattr(youtube, "_call", lambda *a, **k: (200, {}, json.dumps({"refresh_token": "new", "access_token": "a",
+                        "scope": " ".join(["openid", *(youtube.EXTRA_SCOPES[g] for g in granted)])}).encode()))
+    monkeypatch.setattr(youtube, "_email_from", lambda t: "me@example.com")
+    monkeypatch.setattr(youtube, "app_info", lambda: {})
+    if says:
+        with pytest.raises(RuntimeError, match=f"no permission for {says}\\. Sign in again and tick every box"):
+            youtube.exchange("code", state)
+    else:
+        assert youtube.exchange("code", state)["tools"] is True
+    assert ("new" in path.read_text()) is kept
+
+
+YT = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly"]
+
+
+@pytest.mark.parametrize("had, extra, granted, kept, says", [
+    (YT, (), [], False, "YouTube"),                                                  # no box ticked: the channel stays connected
+    (YT, ("search", "gbp"), YT, True, "Search Console or Google Business Profile"),   # connected, and what was asked on top is named
+    ([*YT, youtube.EXTRA_SCOPES["gbp"]], ("search",), [*YT, youtube.EXTRA_SCOPES["search"]], False, "Google Business Profile"),  # one gained, one lost
+    (YT, (), YT, True, ""),
+])
+def test_a_channel_sign_in_with_an_empty_box_says_which_and_never_does_less_than_before(secrets, monkeypatch, had, extra, granted, kept, says):
+    monkeypatch.setattr(youtube, "client", lambda: ("cid", "sec"))
+    monkeypatch.setattr(youtube, "DATA", secrets)
+    path = secrets / "youtube_token.bin"
+    path.write_text(json.dumps({"account": "me@example.com", "refresh_token": "old", "scopes": had}))
+    state = __import__("urllib.parse").parse.parse_qs(youtube.auth_url(4317, extra=extra).split("?")[1])["state"][0]
+    monkeypatch.setattr(youtube, "_call", lambda *a, **k: (200, {}, json.dumps({"refresh_token": "new", "access_token": "a", "scope": " ".join(["openid", *granted])}).encode()))
+    monkeypatch.setattr(youtube, "_email_from", lambda t: "me@example.com")
+    monkeypatch.setattr(youtube, "app_info", lambda: {})
+    monkeypatch.setattr(youtube, "channel", lambda: {"id": "UC1"})
+    monkeypatch.setattr(youtube, "channel_mismatch", lambda ch: None)
+    if says:
+        with pytest.raises(RuntimeError, match=f"no permission for {says}\\."):
+            youtube.exchange("code", state)
+    else:
+        assert youtube.exchange("code", state)["connected"] is True
+    assert ("new" in path.read_text()) is kept
+
+
+@pytest.mark.parametrize("error", [OSError("another Windows user"), ValueError("damaged")])
+def test_a_saved_sign_in_that_cannot_be_read_is_replaced(secrets, monkeypatch, error):
+    def unreadable(data):
+        raise error
+    (secrets / "youtube_token.bin").write_bytes(b"\x00\x01")
+    monkeypatch.setattr(youtube, "_unprotect", unreadable)
+    assert youtube._unticked({"youtube"}, {"account": "me@example.com", "scopes": YT}) == (set(), True)
+
+
+def test_a_smaller_sign_in_replaces_one_that_google_ended(secrets, monkeypatch):
+    monkeypatch.setattr(youtube, "DATA", secrets)
+    youtube.use("a2")
+    (secrets / "youtube_token-a2.bin").write_text(json.dumps({"account": "me@example.com", "tools": True, "scopes": list(youtube.EXTRA_SCOPES.values())}))
+    new = {"account": "me@example.com", "scopes": [youtube.EXTRA_SCOPES["gbp"]]}
+    assert youtube._unticked({"search", "gbp"}, new) == ({"search"}, False)
+    youtube._note_ended({"tools": True}, "invalid_grant")
+    assert youtube._unticked({"search", "gbp"}, new) == ({"search"}, True)
+
+
 def test_a_sign_in_google_ended_leaves_a_note_and_still_says_the_error(secrets, monkeypatch, tmp_path):
     monkeypatch.setattr(youtube, "DATA", tmp_path / "data")
     monkeypatch.setattr(youtube, "client", lambda: ("cid", "sec"))
@@ -107,3 +175,11 @@ def test_a_sign_in_google_ended_leaves_a_note_and_still_says_the_error(secrets, 
     note = json.loads(raw)["a2"]
     assert note["tools"] == ["gbp"] and note["code"] == "auth" and note["at"].endswith("+00:00")
     assert "me@example.com" not in raw  # the note names no one
+    # Tried again an hour later: the time stays the first one; after a new sign-in that ended too, it is a new time.
+    f, bin_ = tmp_path / "data" / "perf" / "google-signin.json", secrets / "youtube_token-a2.bin"
+    for at, signed_in, kept in (("2026-12-25T06:00:00+00:00", 1766600000, True), ("2026-12-25T06:00:00+00:00", 1798200000, False)):
+        f.write_text(json.dumps({"a2": {**note, "at": at}}), encoding="utf-8")
+        os.utime(bin_, (signed_in, signed_in))
+        with pytest.raises(RuntimeError, match="invalid_grant"):
+            youtube.access_token()
+        assert (json.loads(f.read_text(encoding="utf-8"))["a2"]["at"] == at) is kept

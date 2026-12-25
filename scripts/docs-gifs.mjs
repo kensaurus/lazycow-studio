@@ -47,6 +47,8 @@ const SCENES = {
     { go: "#/reel/carstay-1108", ready: "#play" }, { click: "[data-f=noFaces]", wait: 4000 }, { hold: 10 }, { click: "#play" }, { hold: 30 }] },
   posting: { title: "POST.EXE", status: "Post: a lane per network, a column per day, each post by its state; approved reels wait in the tray", statusJa: "投稿：SNSごとに1行、日ごとに1列。承認済みのリールは右の置き場で待つ", steps: [
     { go: "#/posting" }, { hold: 14 }, { scroll: 520, frames: 10 }, { hold: 10 }, { scroll: 520, frames: 10 }, { hold: 8 }] },
+  wall: { title: "POST.EXE", status: "Post › List: what goes out, as a wall of covers with the days between them; point at one and it plays", statusJa: "投稿 › リスト：これから出る動画のカバーが日ごとに並ぶ。指すと再生", steps: [
+    { go: "#/posting/list", ready: ".sh-tile", settle: 3000 }, { hold: 10 }, { moveto: ".sh-pic[data-vid]", frames: 6 }, { hold: 18 }, { click: ".sh-turn:not(:disabled)" }, { hold: 14 }] },
   results: { title: "LEARN.EXE", status: "Learn: views by network, predicted against actual, and the best time to post from your own numbers", statusJa: "学ぶ：SNS別の再生、予測と実際、あなたの数字から割り出す投稿に向く時間", steps: [
     { go: "#/results" }, { hold: 10 }, { scroll: 420, frames: 8 }, { hold: 10 }, { go: "#/results/next" }, { hold: 6 },
     { scroll: 260, frames: 6 }, { hold: 14 }, { scroll: 1000, frames: 14 }, { hold: 14 }] },

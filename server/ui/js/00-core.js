@@ -745,7 +745,7 @@ function routeTo() {
     // bookmark and a link from elsewhere land on the view itself; #/posting alone keeps the last one used.
     let want = pt ? pt[1] : "schedule"; const view = TC_POST_VIEWS[want];
     if (view) { postView = view; try { localStorage.setItem("lc.post.view2", view); } catch { /* private window */ } want = "schedule"; }
-    if (want !== postTab) { postTab = want; postQ = ""; postPage = 0; } const net = pt?.[2] || "all"; if (net !== postNet) { postNet = net; postPage = 0; }
+    if (want !== postTab) { postTab = want; postQ = ""; postPage = 0; tcListPage = 0; } const net = pt?.[2] || "all"; if (net !== postNet) { postNet = net; postPage = 0; tcListPage = 0; }
   }
   const an = /^#\/keys\/(\w+)/.exec(location.hash);
   // 30 Nov 2026: the Ideas tab is read from the address before the page is drawn; set after showHome(), the page

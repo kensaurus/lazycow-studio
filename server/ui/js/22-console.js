@@ -143,7 +143,7 @@ function vxNumbers(rows) {
 function vxLoadPerf() {
   if (Date.now() - vxPerfAt < 10 * 60e3) return;
   vxPerfAt = Date.now();
-  api("/api/perf/table?days=365").then((v) => { vxPerf = vxNumbers(v?.rows); if (page === "reels" && atHome()) renderHome(true); }).catch(() => { vxPerf = vxPerf || {}; });
+  api("/api/perf/table?days=365").then((v) => { vxPerf = vxNumbers(v?.rows); if ((page === "reels" || (page === "posting" && postTab === "sent")) && atHome()) renderHome(true); }).catch(() => { vxPerf = vxPerf || {}; });
 }
 const vxNum = (n) => Number(n || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
 /** The type chip on a card's picture. */

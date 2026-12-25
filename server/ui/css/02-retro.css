@@ -72,7 +72,7 @@
   .count, time, .num, .dur, .chip.dur, #syncInfo, #newsNext, .edate small, .wtile b, .tile-stat b, .seg button span, .pnets a span, .itabs .chip { font-family: var(--mono); }
 
   /* Surfaces: no floating cards. A section is a ruled block: an ink rule on top, hairlines inside. */
-  .panel, .sheet, .rtool, .pday, .fgroup, .tile-stat, .ytc, .icard, .ievent, .ipage, .wtile, .wsug, .verdict, .helpnote, .notice, .ifold, .wdup, .accerr {
+  .panel, .sheet, .rtool, .fgroup, .tile-stat, .ytc, .icard, .ievent, .ipage, .wtile, .wsug, .verdict, .helpnote, .notice, .ifold, .wdup, .accerr {
     background: transparent; border: 1px solid var(--line); }
   .wtile, .tile-stat { border-left: 0; border-right: 0; border-bottom: 0; border-top: 2px solid var(--ink); padding: 10px 2px; }
   .wtile b, .tile-stat b { font: 600 28px/1.1 var(--mono); letter-spacing: -.02em; }
@@ -281,10 +281,6 @@
   .panel > h3:first-child, .rtool > h3:first-child, .fgroup > h3:first-child { margin: -12px -14px 12px; padding: 8px 14px; background: var(--ink); color: var(--bg); font: 700 12px/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
   .panel > h3:first-child svg, .rtool > h3:first-child svg { color: var(--t-amber); }
   .panel, .rtool, .fgroup { border: 1px solid var(--ink); }
-  .pday { padding: 0 0 6px; border: 1px solid var(--ink); }
-  .pday > h4 { margin: 0 0 4px; padding: 7px 10px; background: var(--ink); color: var(--bg); font: 700 12px/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
-  .pday > h4 .count { color: var(--t-amber); }
-  .pday > :not(h4) { margin-left: 10px; margin-right: 10px; }
   /* Reels: the work first. The filters are one toolbar and the reel groups open with an ink bar; the reels start in
      the first screen. */
   .reeltools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 14px; }
@@ -511,9 +507,6 @@
   .lead .leadh { text-transform: none; letter-spacing: 0; }
   .rcard .netsum { border: 0; background: none; padding: 0; justify-content: flex-start; }
   /* V2 on Posting: today's column is the focal one; the other days are ruled headings. */
-  .pdays .pday:not(:first-child) > h4 { background: none; color: var(--ink); border-bottom: 1px solid var(--line); }
-  .pdays .pday:not(:first-child) > h4 .count { color: var(--mute); }
-  .pdays .pday:not(:first-child) { border-color: var(--line); }
   /* V4: the footage reuse bar in the ranch palette: never used = meadow, once = sky, twice = ember, 3+ = fire. */
   .fh .n0, .fh-key i.n0 { background: var(--meadow); } .fh .n1, .fh-key i.n1 { background: var(--sky); }
   .fh .n2, .fh-key i.n2 { background: var(--ember); } .fh .n3, .fh-key i.n3 { background: var(--fire); }

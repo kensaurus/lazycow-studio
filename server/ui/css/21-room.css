@@ -144,10 +144,10 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 #home .rvq { border: 0 !important; border-radius: 12px; margin: 0 6px; width: calc(100% - 12px); } #home .rvq.sel { background: var(--sun) !important; color: #111; box-shadow: none !important; } #home .rvq.sel .meta { color: #38372f; } :root[data-theme="dark"] .rvq.sel :is(b, .meta) { color: #111; }
 /* What stood bare on the colour gets a sheet; words that stay on the colour are dark enough for it. */
 #home :is(table, .rntable) { background: var(--panel); border-radius: 18px; }
-#home :is(.cxnav, .vlsum, .p30-fold, .pfold, .psent, .ins, .bytype, .notice, .empty, .cmlist, .cmlately, .ver-tiles, .accsec, .pday, .ytc, .wtile, .stats > .tile-stat, .calgrid) { background: var(--panel); color: var(--ink); border: 0; border-radius: 18px; }
-#home :is(.cxnav, .vlsum, .psent, .ins, .bytype, .notice, .empty, .cmlist, .cmlately, .accsec, .pday) { padding: 14px 18px; } #home :is(.p30-fold, .pfold) { padding: 4px 18px; margin-top: 12px; } #home .stats > .tile-stat { padding: 16px 18px; } #home .stats { gap: 12px; }
+#home :is(.cxnav, .vlsum, .p30-fold, .pfold, .ins, .bytype, .notice, .empty, .cmlist, .cmlately, .ver-tiles, .accsec, .ytc, .wtile, .stats > .tile-stat, .calgrid) { background: var(--panel); color: var(--ink); border: 0; border-radius: 18px; }
+#home :is(.cxnav, .vlsum, .ins, .bytype, .notice, .empty, .cmlist, .cmlately, .accsec) { padding: 14px 18px; } #home :is(.p30-fold, .pfold) { padding: 4px 18px; margin-top: 12px; } #home .stats > .tile-stat { padding: 16px 18px; } #home .stats { gap: 12px; }
 #home > :is(.note, .meta, .sub, .row, .pager, .calnav, .jn-say, .cm-desk), #home > div > :is(.pager, .calnav, .note) { --mute: var(--on2); --muted: var(--on2); color: var(--on); } #home > :is(.note, .sub) { color: var(--on2); font-weight: 600; }
-#home > * + :is(.panel, .sheet, .rtool, .hm-box, .cxnav, .ins, .bytype, .psent, .stats) { margin-top: 12px; }
+#home > * + :is(.panel, .sheet, .rtool, .hm-box, .cxnav, .ins, .bytype, .stats) { margin-top: 12px; }
 #home .calgrid { overflow: hidden; padding: 8px; } #home .calgrid .cday { background: var(--soft); border: 0; border-radius: 12px; } #home .calgrid .cday.today { background: var(--sun); color: #111; }
 /* Review is a dark room: the stage and its words. */
 @media (min-width: 1200px) { :root[data-sec="review"] #home .rv-md .rvfocus.panel { background: #111 !important; } } :root[data-sec="review"] #home > :is(.ver-tiles, .panel, .vlsum) { color: var(--ink); }
@@ -157,14 +157,14 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 #home :is(td, th, time, .chip, .count, .meta, .tag, .pill, label, dt, dd, legend, summary), #home :is(td, th) :is(b, span) { font-family: var(--ui); } #home :is(code, pre, kbd, .mono) { font-family: var(--mono); }
 #home :is(.fk, .fu, .cnt, .wtag, .fb-chip, .spill, .cmkind, .cmtopic, .scorebadge, .c-land, .lg) { border-radius: 99px; font-family: var(--ui); } #home :is(.scorebadge.hi, .spill.s-posted) { background: var(--grass); color: #111; } #home .scorebadge.mid { background: var(--sun); color: #111; } #home .spill:is(.s-scheduled, .s-topost) { background: var(--sky2); color: #111; }
 #home :is(.ah-drop, .ah-card, .ah-dmbox, .jl-card, .kstat, .rtiles, .rb-next, .rb-exp, .cn-box, .exviews, pre, .c-swim, .cm-side, .wf-stats, .wf-cost, .wf-canvas, .wf-tpl, .wf-rejected, .uix-switch, .mt-card, .netcheck, .sm-hub, .ph-tabs, .extabs, .cmans, .rvshot, .ver-pic, .thumb, .rvbody, .pfilters > *) { border-radius: 16px; } #home :is(.rtiles, .c-swim, .netcheck, .rvshot, .ver-pic, .thumb, .exviews, .rb-next, .card-acts) { overflow: hidden; } #home :is(.sn-ico, .ah-ico, .ah-dropico, .ah-dmico, .ab-ico, .wft-ico, .rvq-th, .logo-ch, .yt-thumb) { border-radius: 10px; } #home :is(summary, .pstatus summary) { border-radius: 12px; }
-#home .calgrid .chead { background: none; color: var(--ink); font: 800 13px/1.3 var(--ui); text-transform: none; letter-spacing: 0; } #home .calgrid .chead.sat { color: #0b5cad; } #home .calgrid .chead.sun { color: #b3261e; } #home .pday > h4 { background: none !important; color: var(--ink) !important; font: 800 14px/1.3 var(--ui); text-transform: none; letter-spacing: 0; border: 0; } #home .pday.today { outline: 4px solid #111; }
+#home .calgrid .chead { background: none; color: var(--ink); font: 800 13px/1.3 var(--ui); text-transform: none; letter-spacing: 0; } #home .calgrid .chead.sat { color: #0b5cad; } #home .calgrid .chead.sun { color: #b3261e; }
 #home .chip { border-radius: 99px; } #home :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="range"], .linkbtn) { border-radius: 12px; font-family: var(--ui); } #home :is(.card, .acc, .rcard) { border-radius: 16px; }
 #home .jp-st :is(h3, h3 a, h3 a span) { color: inherit !important; opacity: 1; } .jp-pics b { color: inherit !important; }
 /* A figure is a figure in the page's type, not a typewriter's. */
 #home :is(.stat b, .big, .tile .n, .st-n, .jf-days b) { font-family: var(--head); font-weight: 400; }
 /* The last corners (second look, 25 Dec). */
 #home .wtiles { grid-template-columns: repeat(auto-fit, minmax(120px, 190px)); } #home .wtile { padding: 12px 18px; } #home .ly-tiles .wtile { padding: 9px 16px; } #home :is(.wtile, .tile-stat) b { font: 400 26px/1.15 var(--head); letter-spacing: -.01em; }
-#home .pdays { grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); } #home .pday .ptop > * { white-space: nowrap; } #home .pday > h4 .count { color: inherit; } #home .pday > :not(h4) { margin-inline: 0; }
+
 #home .calgrid { gap: 5px; } #home .calgrid .cday { background: var(--panel2); } #home .calgrid .cday.today { background: var(--sun); }
 #home .linkbtn { border-radius: 0; }
 #home .ph-list button.on, #home .ph-list button[aria-current="true"] { background: var(--sun) !important; color: #111 !important; border-color: transparent !important; box-shadow: none !important; } #home .ph-list button.on :is(b, span, .meta) { color: #111; } #home .ph-list > li > button { border-radius: 12px !important; }

@@ -28,6 +28,19 @@ In the dark theme the head of the page keeps the full colour, and the room behin
 - **Words never stand in grey on a colour.** They stand on a sheet, or they are ink.
 - **Today is a poster:** one sentence, the one key it asks for, the next video on a phone, and the cow with your videos for patches.
 
+## The videos fill the room
+
+> "thanks for the design enhancement but the uiux is not immersive anymore?" (25 Dec 2026, about Post › List)
+
+It was a list: white cards, pictures the size of stamps, half the window empty. A page about videos is made of videos.
+
+- **The wall** (Post › List and Sent): covers at full height, cut to the window, one tile for a video at one time however many networks it goes to. The days stand between them like the leaves of a calendar. Point at a cover and it plays; a network's mark opens the post there.
+- **The stage** (`stageHtml`, a page that has nothing to list, or starts something): one sentence in front of your own videos, and the one key it asks for. A studio without videos has the cow there. Never a small white box in the middle of a colour.
+- **A choice is as large as what it does:** Assistant and Research are posters in the colours of the steps.
+- **The floor:** every room has the cow's patches on it, a little darker than the room, so the space under a short page belongs to it.
+
+The looks are `24-showing.css`, the words and the cutting into pages `55-showing.js`.
+
 ## The cow is the studio
 
 Asleep in the corner: nothing to do. Chewing: something is being made. Grey: the studio is off. It looks over the edge of the search box and of every question, it chews while a page loads, and what the studio says comes out of its corner in a speech bubble.

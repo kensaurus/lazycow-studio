@@ -127,7 +127,7 @@ function renderProduct() {
 
 function pvAddHtml() {
   const files = PV.files || [], busy = PV.adding, from = PV.handed && PV.src === PV.handed ? tr("pv_a.from", { f: PV.src.replace(/^https:\/\//, "").split("/")[0] }) : "";
-  return `<section class="pv-start panel" data-pvdrop="1"><h2>${esc(tr("pv_a.t"))}</h2>${jnSteps([["link", "jn_v.a1"], ["type", "jn_v.a2"], ["check", "jn_v.3"]])}
+  return stageHtml({ say: tr("pv_a.t"), cls: "form", more: `<section class="pv-start panel" data-pvdrop="1">${jnSteps([["link", "jn_v.a1"], ["type", "jn_v.a2"], ["check", "jn_v.3"]])}
     <form class="pv-add" data-pvadd="1" novalidate><label class="pv-src"><span class="sr">${esc(tr("pv_a.link"))}</span>
       <input name="src" type="text" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(PV.src || "")}" placeholder="${esc(tr("pv_a.ph"))}" ${busy ? "disabled" : ""}></label>
       <button class="primary big" type="submit" ${busy ? "disabled" : ""} data-kind="make">${esc(tr(busy ? "pv_a.busy" : "pv_a.go"))}</button></form>
@@ -139,7 +139,7 @@ function pvAddHtml() {
       : `<div class="pv-drop"><span>${ico("phone", "sm")} ${esc(tr("pv_a.drop"))}</span><button type="button" data-pvpick="1" data-kind="bring" ${busy ? "disabled" : ""}>${ico("plus", "sm")}${esc(tr("pv_a.pick"))}</button></div>`}
     <p class="meta pv-addstate" role="status" aria-live="polite">${busy ? `<span class="w9bar sm run"><i></i></span> ${esc(PV.addSay || tr("pv_a.busy"))}` : ""}</p>
     ${PV.addErr ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(PV.addErr)}</p>` : ""}
-    <p class="meta">${esc(tr("pv_a.kit"))} <a href="https://github.com/kensaurus/lazycow-studio/blob/main/docs/product-kit.md" target="_blank" rel="noopener">${esc(tr("pv.howkit"))}</a></p></section>`;
+    <p class="meta">${esc(tr("pv_a.kit"))} <a href="https://github.com/kensaurus/lazycow-studio/blob/main/docs/product-kit.md" target="_blank" rel="noopener">${esc(tr("pv.howkit"))}</a></p></section>` });
 }
 /** Every app, one under the other: they are all in view, and the open one is marked. */
 function pvKitsHtml(kits) {

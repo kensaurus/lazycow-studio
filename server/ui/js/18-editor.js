@@ -685,21 +685,10 @@ function timeOnly(iso) {
   const t = new Date(iso).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { timeZone: audTz(), hour: "2-digit", minute: "2-digit" });
   return audTz() === PC_TZ ? t : `${t} ${tzLabel()}`;
 }
-function postLine(p, compact = false, rep = null, inDay = false) {
+function postLine(p, compact = false, rep = null) {
   const due = p.status === "planned" && new Date(p.at).getTime() <= Date.now();
   const verb = tr(p.status === "scheduled" ? "x.goespublic" : p.status === "planned" ? "x.byhand" : "x.posted");
   const when = `${verb} ${p.at ? esc(whenText(p.at)) : ""}${due ? ` · <b style="color:var(--warn)">${tr("x.due")}</b>` : ""}`;
-  // In a day card: the reel's first frame and its words, the network and the time; its file name stays small.
-  const r = inDay ? overview.reels.find((x) => x.slug === p.slug) : null;
-  const set = r ? null : (globalThis.PH_SETS || []).find((x) => x.id === p.slug);  // a photo post: its first slide
-  if (inDay) return `<div class="plan-row pcard s-${p.status}">
-    <a class="pthumb" href="#/reel/${esc(p.slug)}" style="background-image:url('${r?.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : set?.slides?.[0] ? phFile(set, set.slides[0]) : ""}')" aria-label="${esc(r?.title || reelName(p.slug))}"></a>
-    <div class="pbody"><div class="ptop">${netLogo(chOf(p.network), "sm")}<span>${esc(NET_NAME[p.network] || p.network)}</span>${vxTag(postType(p))}<span class="ptime">${p.at ? esc(timeOnly(p.at)) : ""}</span>${due ? `<b class="pdue">${tr("x.due")}</b>` : ""}</div>
-      <a class="ptitle" href="#/reel/${esc(p.slug)}" title="${esc(p.slug)}">${esc(r?.title || reelName(p.slug))}</a>
-      ${rep ? `<div class="meta warnline">${ico("alert", "sm")} ${tr("w.repeatpost", { s: esc(rep.slug), t: esc(whenText(rep.at)) })}</div>` : ""}${staleLine(p)}</div>
-    ${p.url ? `<a class="chip ok" href="${escUrl(p.url)}" target="_blank" rel="noopener" title="${esc(tr("act.open"))}">${ico("eye", "sm")}</a>` : ""}
-    ${p.status === "planned" ? `<button data-posted="${p.id}" title="${esc(tr("x.markposted"))}">${ico("check", "sm")}</button>` : ""}
-  </div>`;
   return `<div class="plan-row s-${p.status}">${compact ? "" : netLogo(chOf(p.network))}
     <div style="flex:1 1 140px">${compact ? `<span class="meta">${ico("cal", "sm")} ${when}</span>` : `<a href="#/reel/${esc(p.slug)}"><b>${esc(p.slug)}</b></a> <span class="meta">${esc(NET_NAME[p.network] || p.network)}</span><div class="meta">${when}</div>${rep ? `<div class="meta warnline">${ico("alert", "sm")} ${tr("w.repeatpost", { s: esc(rep.slug), t: esc(whenText(rep.at)) })}</div>` : ""}${staleLine(p)}`}</div>
     ${p.url ? `<a class="chip ok" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ico("eye", "sm")}${tr("act.open")}</a>` : ""}

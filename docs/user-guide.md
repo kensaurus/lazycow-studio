@@ -209,11 +209,13 @@ The queue of reels waiting for you is on the left (picture, headline, score, and
 
 *Post › Calendar. Each icon is one booked post. A solid border means the network holds it; a dashed border means the studio sends it. Each day shows its post times and the reel it uses on the most networks; past weeks with nothing in them are left out.*
 
+![Post › List: large covers with their hours, the days between them like leaves of a calendar; the cover pointed at plays](img/pages/wall.gif)
+
 | Tab or link | What it is for |
 |:--|:--|
-| **Week**, **Calendar** and **List** | Every booked post by day: the week as lanes, a month, or a list three days at a time (‹ › walk on; the line between them says which days and how many pages). Each has its own address (`#/posting/week`, `#/posting/calendar`, `#/posting/list`; add a network, `#/posting/list/tiktok`). Filter by network with the row of network buttons. A post with a dashed **test** badge goes out at one of its network's other listed hours instead of the usual one: every 4th booking does, so Learn › Best time can compare the hours. |
+| **Week**, **Calendar** and **List** | Every booked post by day: the week as lanes, a month, or the list: a wall of covers with the days between them, as many as your window holds (‹ › turn the page; point at a cover and it plays; a network's mark opens the post there). Each has its own address (`#/posting/week`, `#/posting/calendar`, `#/posting/list`; add a network, `#/posting/list/tiktok`). Filter by network with the row of network buttons. A post with a dashed **test** badge goes out at one of its network's other listed hours instead of the usual one: every 4th booking does, so Learn › Best time can compare the hours. |
 | **Where each video is** | One square per network for each reel: posted, booked, a reminder, or not yet. 12 reels a page, the soonest to go out first |
-| **Sent** | What is out, by the reel's headline (its file name shows on hover) |
+| **Sent** | What is out, as a wall: one cover for each video, with the networks it reached (press a mark to open the post), when it last went out and the views YouTube counted |
 | **YouTube channel** | Your channel's videos and playlists: the newest seven open, the rest under **N more videos**. Each card has a views bar. Its total is YouTube's own count now for the newest 15 uploads (any video, the studio's or not); Results counts only the Shorts the studio posted in the last 60 days, as last read, so the two numbers differ. Learn › **YouTube channel** shows the channel's all-time total |
 | **Plan posts** | Books every approved reel that is not booked yet |
 

@@ -64,7 +64,9 @@ function page(api) {
     function vxPostBar() { return ""; }
     function vxPostKeep() { return true; }
     function repeatMap() { return new Map(); }
-    function tcListHtml(_all, _card, near) { return near.map(([, ps]) => ps.map((p) => \`<div class="postline">\${p.slug}</div>\`).join("")).join(""); }
+    function stageHtml({ say }) { return say; }
+    function shSentHtml() { return ""; }
+    function shListHtml(all) { return all.map(([, ps]) => ps.map((p) => \`<div class="postline">\${p.slug}</div>\`).join("")).join(""); }
     ${src}`;
   const noop = () => "";
   const names = ["api", "tr", "esc", "$", "setTimeout", "toast", "ico", "paintSync", "paintDrawer", "postNews", "loadStale", "loadAuto", "atHome", "crumbs",
