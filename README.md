@@ -49,7 +49,7 @@ Watch the reel. Change a clip, the words or the music if you want to.<br/><br/>
 <td width="50%" valign="top">
 <b>Post</b><br/>
 See what goes out each day, at what time and on which network.<br/><br/>
-<img src="docs/img/pages/wall.gif" alt="The Post page: tomorrow's reels as large covers, each with its hour and its networks; the one pointed at plays">
+<img src="docs/img/pages/wall.gif" alt="The Post page: the reels of the next days as large covers, each with its hour and its networks; the one pointed at plays">
 </td>
 </tr>
 </table>
@@ -113,6 +113,12 @@ No videos at hand? Press **Try it with a sample cafe**: it makes a reel from ten
 Trim it, swap a clip or change the words if you like. Then send it to your phone and post it yourself, or connect an account and Lazycow posts it for you. YouTube and Facebook need a one-time setup (about 10 minutes for YouTube).
 
 ![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](docs/img/approve.gif)
+
+### Never lost
+
+A small cow on every page says what the page is for, what to do next, and how to make better reels and reach more people. Press her for the whole way.
+
+![The way: a pixel map of the five steps from footage to results; a press on a stop walks the cow there and shows what to do](docs/img/pages/way.gif)
 
 Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then the [user guide](docs/user-guide.md), page by page, and the [filming guide](docs/filming-guide.md).
 

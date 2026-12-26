@@ -6771,6 +6771,22 @@ paths:
       summary: This studio's project in a few numbers - what is rendering and how far, reels to review, the next post, long-video parts, problems.
       responses:
         "200": { description: "{id, name, color, url, queue: {running: {slug, pct, label, eta}, queued, left}, reels: {total, review, approved, rejected}, posts: {booked, next, postedWeek}, vlogs: {parts, built, uploaded, building}, problems: {red, amber, top}}" }
+  /api/contents:
+    get:
+      tags: [Projects]
+      operationId: getContents
+      summary: What this project holds, place by place - how many videos, app videos, photo posts, lines and posts each page has, the newest date, and the one thing to do next.
+      description: The keys of `places` are the pages' addresses (`#/product`, `#/footage/library`), and each `n` is the number that page shows. `n` is null when it cannot be read now; it is never 0 for "not known".
+      responses:
+        "200": { description: "{at, places: {<page>: {n, newest?, planned?, apps?, headlines?, waiting?, open?, next?}}, apps: [{name, app, videos, files, newest}], ready, next: {do: add | make | review | book | wait | learn, page}}" }
+  /api/guide:
+    get:
+      tags: [Projects]
+      operationId: getGuide
+      summary: What the guide at the foot of every page says - what each page is for and where to go after it, the five steps with this project's numbers, what those numbers ask for now, and tips.
+      description: Texts are in English and Japanese. A tip about a network has `source` (that network's own page) and `read`, the day it was last read there. A tip without one is the studio's own advice.
+      responses:
+        "200": { description: "{at, next, steps: [{id, go, en: {goal, do}, ja, n, done, here, skip?}], now: [{id, for: video | reach, n, page, en, ja}], pages: {<page>: {en, ja, next, also}}, tips: [{id, step, for, pages, en, ja, source?: {name, url, read}}]}" }
   /api/projects/summary:
     get:
       tags: [Projects]
@@ -7051,7 +7067,8 @@ paths:
       summary: >-
         Open another project; the server restarts on it. While jobs run it is refused (409), unless whenIdle is true:
         then the switch waits and happens by itself when the last job ends (202). A studio pinned to one project
-        (STUDIO_PROJECT) always answers 409.
+        (STUDIO_PROJECT) never switches: it answers 409 with the main studio's address (code `pinned`, or `no_main` when
+        none runs), or with there true asks the main studio to open the project and answers its address.
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody:
         required: true
@@ -7063,13 +7080,14 @@ paths:
               properties:
                 id: { type: string }
                 whenIdle: { type: boolean, description: Wait for running jobs instead of refusing (the page sends true). }
+                there: { type: boolean, description: In a pinned studio, open the project in the main studio on this computer. }
                 cancel: { type: boolean, description: Drop a switch that is waiting. }
       responses:
         "200":
           description: Switching (the server restarts), or the waiting switch was cancelled (the projects list).
           content:
             application/json:
-              schema: { type: object, additionalProperties: true, properties: { switching: { type: string } } }
+              schema: { type: object, additionalProperties: true, properties: { switching: { type: string }, url: { type: string, description: "In a pinned studio with there true: where the project is open." }, waiting: { type: integer, description: The same; jobs the main studio finishes first. } } }
         "202":
           description: Jobs are running; the switch waits for them.
           content:

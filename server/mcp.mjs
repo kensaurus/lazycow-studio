@@ -344,23 +344,48 @@ const TOOLS = [
   {
     name: "studio_status",
     title: "Studio status",
-    description: "Check that Lazycow Studio is running and healthy: version, which project is open, whether this computer can render (with a fix for each problem), and what the render queue is doing. Call this first if anything else fails.",
+    description: "Check that Lazycow Studio is running and healthy: version, which project is open, what it holds and what to do next, whether this computer can render (with a fix for each problem), and what the render queue is doing. Call this first if anything else fails.",
     inputSchema: noArgs,
-    outputSchema: shape({ version: S, verdict: S, stale: B, queue: shape({ running: SN, queued: N }), checks: { type: "array", items: shape({ id: S, level: S, label: S, found: S, fix: S }) }, workspace: SN }, ["version", "queue"]),
+    outputSchema: shape({ version: S, verdict: S, stale: B, queue: shape({ running: SN, queued: N }), checks: { type: "array", items: shape({ id: S, level: S, label: S, found: S, fix: S }) }, workspace: SN, contents: { type: "object" }, next: { type: "object" } }, ["version", "queue"]),
     annotations: { title: "Studio status", ...RO },
     async run() {
       const health = await studio("GET", "/api/health");
       if (!isStudio(health)) throw new ToolError(NOT_LAZYCOW, "other_program");
-      const [about, config] = await Promise.all([studio("GET", "/api/about"), studio("GET", "/api/config").catch(() => ({}))]);
-      const q = health.queue || {};
+      // What the project holds: left out when it is not there at once (the footage service is still starting).
+      const [about, config, holds] = await Promise.all([studio("GET", "/api/about"), studio("GET", "/api/config").catch(() => ({})),
+        studio("GET", "/api/contents", undefined, { timeoutMs: 4000 }).catch(() => null)]);
+      const q = health.queue || {}, P = holds?.places || {};
+      const held = [["footage/library", "clips"], ["reels", "reels and explainers"], ["videos", "long videos"], ["product", "app videos"], ["photos", "photo posts"], ["posting", "posts coming up"], ["posting/sent", "posts sent"]]
+        .filter(([k]) => P[k]?.n).map(([k, name]) => `${P[k].n} ${name}`).join(", ");
+      const NEXT = { add: "add footage", make: "make a video", review: "review what waits for a yes", book: "book the approved videos", wait: "nothing, posts are booked", learn: "look at the results" };
       const behind = health.version && VERSION !== "0.0.0" && health.version !== VERSION;
       const lead = `${about.name || "Lazycow Studio"} ${health.version || about.version || ""} is running at ${BASE}` +
         `${config.workspace ? ` (project: ${config.workspace})` : ""}. Machine: ${health.verdict || "unknown"}. ` +
         `Render queue: ${q.running ? `rendering ${q.running}` : "idle"}, ${q.queued || 0} waiting.` +
         (health.stale ? " The studio's code changed on disk since it started: restart it to pick that up." : "") +
+        (holds ? ` It holds: ${held || "nothing yet"}. Next: ${NEXT[holds.next?.do] || "make a video"}.` : "") +
         (behind ? ` This MCP server is ${VERSION} and the studio is ${health.version}: restart the app that started it to bring them in step.` : "");
       return reply(lead, { version: health.version, build: health.build, stale: health.stale, started: health.started, queue: health.queue,
-        verdict: health.verdict, service: health.service, checks: health.checks, machine: health.machine, workspace: config.workspace, audienceTz: config.audienceTz });
+        verdict: health.verdict, service: health.service, checks: health.checks, machine: health.machine, workspace: config.workspace, audienceTz: config.audienceTz,
+        ...(holds ? { contents: Object.fromEntries(Object.entries(P).filter(([, v]) => v.n != null).map(([k, v]) => [k, v.n])), next: holds.next } : {}) });
+    },
+  },
+  {
+    name: "studio_guide",
+    title: "What to do next, and tips",
+    description: "What the studio's own guide (the cow) tells a person: where the project is on the way from a clip to a post people watch, what its numbers ask for now, and tips for better videos or for reaching more people. A tip about a network names that network's own page; one without a source is Lazycow's own advice. Use it when somebody asks what to do next, how to make a better reel or how to get more viewers. Pass `page` (as in the address after #/, such as reels or footage/days) for what that page is for and where to go after it.",
+    inputSchema: { type: "object", properties: { page: { type: "string", description: "A page's address without #/, such as reels, posting or footage/days" }, about: { type: "string", enum: ["video", "reach"], description: "Only tips for better videos (video), or for more viewers (reach)" }, lang: { type: "string", enum: ["en", "ja"], description: "Language of the texts (default en)" } }, additionalProperties: false },
+    outputSchema: shape({ next: { type: "object" }, steps: { type: "array", items: { type: "object" } }, now: { type: "array", items: { type: "object" } }, tips: { type: "array", items: { type: "object" } }, page: { type: "object" } }, ["steps", "now", "tips"]),
+    annotations: { title: "What to do next, and tips", ...RO },
+    async run(a) {
+      const g = await studio("GET", "/api/guide"), l = a.lang === "ja" ? "ja" : "en", at0 = String(a.page || "").replace(/^#?\//, ""), P = at0 ? g.pages[at0] : null;
+      if (a.page && !P) throw new ToolError(`There is no page "${a.page}". The pages: ${Object.keys(g.pages).join(", ")}.`, "bad_input");
+      const steps = g.steps.map((s) => ({ id: s.id, n: s.n, done: s.done, here: s.here, ...(s.skip ? { skip: true } : {}), goal: s[l].goal, do: s[l].do, page: s.go }));
+      const now = g.now.filter((x) => !a.about || x.for === a.about).map((x) => ({ say: x[l], page: x.page }));
+      const tips = g.tips.filter((t) => (!a.about || t.for === a.about) && (!P || t.pages.includes(at0))).map((t) => ({ for: t.for, step: t.step, say: t[l], source: t.source?.url || null, read: t.source?.read || null }));
+      const at = steps.find((s) => s.here);
+      return reply([P ? P[l] : null, at ? `Next step: ${at.goal} (${at.page})` : null, ...now.map((x) => `Now: ${x.say}`), ...tips.map((t) => `Tip: ${t.say}${t.source ? ` (${t.source})` : ""}`)].filter(Boolean).join("\n"),
+        { next: g.next || undefined, steps, now, tips, ...(P ? { page: { say: P[l], next: P.next, also: P.also } } : {}) });
     },
   },
   {
@@ -2284,6 +2309,7 @@ const CORE = new Set(["studio_status", "list_reels", "reel_details", "make_reels
    find_tools reads it: these never go into a tool list, so they cost an agent nothing. */
 const ASKED_AS = {
   studio_status: "health running computer ready version | 状態 動いて 起動 確認 調子",
+  studio_guide: "advice help improve better reach followers viewers grow beginner how to start | コツ ヒント 助言 次に何 伸ばす 見てもらう 始め方",
   list_reels: "videos drafts approved waiting review | リール一覧 動画一覧 下書き 承認待ち リールを見",
   pick_diverse_reels: "choose which next different variety | 選ぶ 選んで 似ていない 重複",
   reel_details: "shots music info one reel | リールの詳細 詳しく 中身",

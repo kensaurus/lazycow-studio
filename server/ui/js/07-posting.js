@@ -447,11 +447,11 @@ async function drawerAct(e) {
       if (!r.ok && /not installed/.test(j.error || "")) {
         toast(`${ico("download", "sm")} ${tr("pub.helperinstalling")}`, 60000);
         const ins = await sendRaw("/api/helper/install", { method: "POST" });
-        if (!ins.ok) throw new Error((await ins.json().catch(() => ({}))).error || "install failed");
+        if (!ins.ok) throw new Error(plainError((await ins.json().catch(() => ({}))).error, ins.status));
         r = await sendRaw("/api/helper/post", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, network: net }) });
         j = await r.json().catch(() => ({}));
       }
-      if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      if (!r.ok) throw new Error(plainError(j.error, r.status));
       toast(`${ico(j.state === "ready" ? "check" : "info", "sm")} ${esc(j.message)}${["ready", "partial"].includes(j.state) ? ` ${tr("pub.helpermark")}` : ""}`, 14000);
     } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 12000); }
     finally { helping.delete(net); paintDrawer(); }

@@ -133,3 +133,5 @@ html[data-nav="same"] #home .subtabs a.on { view-transition-name: room-tab; } ht
 .ask-row button.primary[value="yes"] { background: var(--grass) !important; } .ask[data-tone="drop"] button.primary[value="yes"] { background: #ff6b57 !important; } .ask[data-tone="send"] button.primary[value="yes"] { background: var(--sky2) !important; } .ask[data-tone="make"] button.primary[value="yes"] { background: var(--nose) !important; } .ask[data-tone="ai"] button.primary[value="yes"] { background: var(--iris) !important; }
 .wsbox :is(.avatar, li, button, .btn) { border-radius: 14px !important; }
 html.mo-calm :is(.jp-st, .primary, .btn, button, .ask-row button, .rp-key):is(:hover, :active) { translate: none !important; } html.mo-calm :is(.jp-st, .primary, .rp-key, .ask-row button):is(:hover, :active) { transform: none !important; }
+/* A message beside the Projects box, not over its title. */
+@media (min-width: 1100px) { :root:has(#wsModal .wsbox) #toast { max-width: calc(50vw - 300px); } }

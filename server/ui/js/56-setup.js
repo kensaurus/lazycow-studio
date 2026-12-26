@@ -15,12 +15,15 @@ function suLoad() {
   if (autoView === null) loadAuto().then(draw);
   loadBackup().then(draw);
   if (!cn.v) cnLoad().then(draw);
+  if (!profilesKit) loadAccounts();
 }
-/** The networks this project posts to, and which of them can post now (the plan's own view of it). */
+/** The networks this project uses, and which of them are ready: Accounts' own answer (netState). */
 function suNets() {
-  const w = rvWhere(), all = goesNets();
-  return { all, ready: new Set(w ? w.ready : []), known: !!w };
+  const all = netsInUse(), known = !!profilesKit && !!channelsSpec?.channels;
+  return { all, ready: new Set(known ? all.filter((n) => netState(n).group === "ready") : []), known };
 }
+/** The biggest a name can be with its longest word whole: "Bean&Bread" was cut into "Bean&Brea" and "d". */
+const suFit = (name) => Math.min(15, 98 / (0.86 * Math.max(1, ...(String(name).match(/[\x21-\x7e]+/g) || []).map((w) => w.length)))).toFixed(2);
 /** What still has to be done, from the one setup list (startSteps): the number in the menu and the sentence here.
    A project that makes its videos without footage
    (an app's own screens) has nothing to bring in. */
@@ -32,13 +35,13 @@ function suCards() {
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const pics = [...new Set(overview.reels.filter((r) => !r.house && r.hook).sort((a, b) => (b.updated || 0) - (a.updated || 0)).map((r) => `${thumb(r.hook, 160)}&v=${r.updated || 0}`))].slice(0, 7);
   const zones = [...new Set([here, ...TZ_CHOICES.map(([z]) => z)])].map((z) => `<option value="${esc(z)}">${esc((TZ_CHOICES.find(([c]) => c === z)?.[1] || z.replace(/_/g, " ")) + (z === here ? ` · ${tr("uix.tzhere")}` : ""))}</option>`).join("");
-  const keys = Object.values(aiView?.keys || {}).filter(Boolean).length, caps = aiView?.caps, spent = aiView?.spent, left = caps ? Math.max(0, (caps.total ?? 20) - (spent?.total ?? 0)) : null;
+  const K = keyCount(), keys = K.set, name = brandView ? (lang === "en" && brandView.nameEn) || brandView.name || WORKSPACE || "Lazycow" : "", caps = aiView?.caps, spent = aiView?.spent, left = caps ? Math.max(0, (caps.total ?? 20) - (spent?.total ?? 0)) : null;
   const hour = P ? `${String(P.hour ?? 9).padStart(2, "0")}:00` : "", kept = B?.backups?.[0], app = cn.v?.app;
   const tick = (on, key) => `<li class="${on ? "on" : ""}">${ico(on ? "check" : "x", "sm")}${esc(tr(key))}</li>`;
   const wait = `<span class="skel skel-line"></span>`;
   return [
     { id: "you", icon: "user", ok: !!AUD_TZ, todo: true, href: "#/keys/brand", go: "su.change",
-      pic: `<p class="su-name">${brandView ? esc((lang === "en" && brandView.nameEn) || brandView.name || WORKSPACE || "Lazycow") : wait}</p>`,
+      pic: `<p class="su-name" style="--fit:${suFit(name)}cqw">${name ? esc(name) : wait}</p>`,
       say: `<div class="su-ctl"><span class="seg" role="group" aria-label="${esc(tr("uix.lang"))}"><button type="button" class="${lang === "en" ? "on" : ""}" aria-pressed="${lang === "en"}" data-uilang="en">English</button><button type="button" class="${lang === "ja" ? "on" : ""}" aria-pressed="${lang === "ja"}" data-uilang="ja">日本語</button></span>
         ${AUD_TZ ? `<span class="su-fact" title="${esc(tr("uix.tz"))}">${ico("clock", "sm")}${esc(AUD_TZ.split("/").pop().replace(/_/g, " "))}</span>` : `<select data-uitz="1" aria-label="${esc(tr("uix.tz"))}">${zones}</select><button type="button" data-uitzsave="1" data-kind="do">${esc(tr("uix.tzsave"))}</button>`}</div>` },
     { id: "footage", icon: "camera", ok: clips > 0, need: !suMade(), href: "#/footage/sources", go: clips ? "su.addmore" : "su.add",
@@ -49,7 +52,7 @@ function suCards() {
       say: `<p class="su-big">${nets.known ? `<b>${nets.ready.size}</b> ${esc(tr("su.nets", { m: nets.all.length }))}` : wait}</p>` },
     { id: "ai", icon: "robot", ok: keys > 0, href: ftShown("workflow") ? "#/workflow" : "#/keys/keys", go: keys ? "su.change" : "su.key",
       pic: aiView && !keys ? `<div class="su-line">${["type", "film", "eye"].map((i) => `<span>${ico(i)}</span>`).join("")}</div>` : caps ? `<div class="su-money"><b>${usd(left)}</b><span>${esc(tr("su.left", { c: usd(caps.total ?? 20) }))}</span><i class="su-bar"><i style="transform:scaleX(${((caps.total ?? 20) ? left / (caps.total ?? 20) : 0).toFixed(3)})"></i></i></div>` : aiView === undefined || aiView === null ? wait : "",
-      say: `<p class="su-big">${keys ? `<b>${keys}</b> ${esc(tr("su.keys"))}` : esc(tr("su.nokeys"))}</p>` },
+      say: `<p class="su-big">${!K.known ? wait : keys ? `<b>${keys}</b> ${esc(tr("su.keys"))}` : esc(tr("su.nokeys"))}</p>` },
     { id: "auto", icon: "refresh", ok: !!P?.on, href: "#/keys/general", go: "su.change",
       pic: P ? `<p class="su-clock ${P.on ? "" : "off"}">${esc(P.on ? hour : tr("uix.off"))}</p>` : wait,
       say: `<ul class="su-ticks">${P ? tick(P.on, "su.books") : ""}${st?.supported ? tick(st.on, "su.starts") : ""}${B?.settings ? tick(B.settings.on !== false && !!kept, "su.backs") : ""}</ul>` },

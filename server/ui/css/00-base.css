@@ -661,13 +661,13 @@
   .rcard .thumb .st { position: absolute; top: 8px; left: 8px; } .rcard .thumb .dur { position: absolute; top: 8px; right: 8px; }
   .rcard .thumb .prog { position: absolute; left: 10px; right: 10px; bottom: 10px; }
   /* Quick play: a round play button in the middle of every made reel; the film plays over the picture. */
-  .qplay { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  .qplay { position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
     background: rgba(0,0,0,.55); color: #fff; border: 1.5px solid rgba(255,255,255,.75); padding: 0; z-index: 3; cursor: pointer; opacity: .9;
     transition: opacity .15s, scale .15s, background .15s; }
   .qplay svg { width: 22px; height: 22px; margin-left: 3px; }
   .rcard:hover .qplay, .qplay:focus-visible, .vltile:hover .qplay { opacity: 1; scale: 1.06; background: rgba(0,0,0,.72); }
   @media (hover: hover) and (pointer: fine) { .rcard .qplay { opacity: 0; } .rcard:hover .qplay, .rcard:focus-within .qplay { opacity: 1; } }
-  @media (hover: none), (pointer: coarse) { .rcard .qplay { top: auto; bottom: 10px; translate: -50% 0; width: 44px; height: 44px; } }
+  @media (hover: none), (pointer: coarse) { .rcard .qplay { top: auto; bottom: 10px; margin: 0 auto; width: 44px; height: 44px; } }
   .qvid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 2; }
   .qvid.hover { pointer-events: none; }
   .qclose { position: absolute; top: 8px; right: 8px; z-index: 4; width: 30px; height: 30px; padding: 0; border-radius: 50%; display: grid; place-items: center;

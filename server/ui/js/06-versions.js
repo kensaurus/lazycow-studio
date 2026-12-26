@@ -66,6 +66,7 @@ function renderVersions() {
       ${v.switching?.[x.slug] ? `<p class="meta" role="status">${ico("hourglass", "sm")} ${esc(tr("ver.switching", { p: v.switching[x.slug].pct, l: v.switching[x.slug].label }))}</p>`
         : `<div class="row wrap"><button class="primary" data-veruse="${esc(x.slug)}" data-vern="${x.n}" data-kind="do">${ico("refresh", "sm")}${tr("ver.use")}</button>
         <button data-verkeep="${esc(x.slug)}" data-vern="${x.n}" data-kind="quiet">${tr("ver.keep")}</button><span class="meta price">${esc(tr("ver.approves"))}</span>${why("ver.usewhy")}</div>`}</div></div></article>`).join("");
+  if (!v.ready.length && !v.open.length && !v.kept?.length && !v.inline && !busy) { $("#home").innerHTML = head + versionsEmptyHtml(); return; }
   const kept = keptHtml(v.kept), exFix = explainerFixHtml(v.kept), keptN = (v.kept || []).filter((k) => k.status !== "explainer").length;
   $("#home").innerHTML = `${head}
     <section class="vlsum"><div class="row wrap"><b class="vlsumh">${tr("ver.h")}</b>${why("ver.how")}

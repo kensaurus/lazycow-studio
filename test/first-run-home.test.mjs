@@ -158,21 +158,21 @@ test("BL-133: Placed by GPS or Shot here is asked only when the project has a ho
 const line = (name) => { const at = script.indexOf(`\nconst ${name} = `); assert.ok(at >= 0, name); return script.slice(at + 1, script.indexOf(";\n", at) + 1); };
 function homeModel(mkStarterStories, wsView = { canSample: true, running: "main", list: [{ id: "main", main: true }] }) {
   // foot.look: the folder was looked at and holds nothing new (BL-144's card is then not drawn; test/first-run-2.test.mjs).
-  const env = { tr: (k) => k, esc: (s) => String(s).replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", mkStarterStories, wsView, sampleBusy: false,
+  const env = { stageHtml: ({ more, art }) => `${more}${art}`, art: (c) => `<div class="st-art a-${c}"></div>`, trMapHtml: () => "", tr: (k) => k, esc: (s) => String(s).replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", mkStarterStories, wsView, sampleBusy: false,
     foot: { look: { at: Date.now(), new: 0, sources: [] } }, api: () => new Promise(() => {}), atHome: () => true, page: "home", renderHome: () => {}, srcName: (s) => s.label };
   const names = Object.keys(env);
   return new Function(...names, `${line("inSample")}\n${body("homeTrySampleHtml")}\n${body("homeInSampleHtml")}\n${body("addDropHtml")}\n${body("homeStoriesHtml")}\n${body("homeLookLoad")}\n${body("homeFoundHtml")}\n${body("homeOneHtml")}\nreturn { homeStoriesHtml, homeOneHtml, homeInSampleHtml };`)(...names.map((k) => env[k]));
 }
 
-test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose files) and the starter stories under it", () => {
+test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose files), the starter stories and the way beside it", () => {
   const page = body("renderHomePage");
-  assert.match(page, /if \(!steps\.find\(\(s\) => s\.id === "footage"\)\?\.ok\) \{ \$\("#home"\)\.innerHTML = head \+ homeOneHtml\(\); return; \}/);
+  assert.match(page, /if \(!steps\.find\(\(s\) => s\.id === "footage"\)\?\.ok\) \{ \$\("#home"\)\.innerHTML = head \+ homeOneHtml\(\); trShow\(\); return; \}/);
   const one = homeModel(undefined).homeOneHtml();
-  assert.match(one, /^<section class="hm-one"[^>]*><div class="ah-drop hm-drop">/);
-  assert.match(one, /<span id="hmOneT">hm\.one\.title<\/span>/);
+  assert.match(one, /<section class="hm-one"[^>]*><div class="ah-drop hm-drop">/);
+  assert.match(one, /<span id="hmOneT">ah\.drop<\/span>/);
   assert.match(one, /data-pickfolder="1"/); assert.match(one, /data-choosefiles="1"/);
   assert.equal((one.match(/class="ah-drop /g) || []).length, 1, "one box");
-  assert.match(one, /<section class="hm-stories"/, "the stories row is under the box");
+  assert.match(one, /<section class="hm-stories"/, "the stories row is under the box"); assert.match(one, /a-trail/, "the five steps are drawn beside it");
   for (const l of ["en", "ja"]) for (const k of ["hm.one.title", "hm.one.sub", "hm.st.title", "hm.st.pick", "hm.st.hint"]) assert.ok(has(l, k), `${l} ${k}`);
 });
 

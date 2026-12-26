@@ -69,7 +69,7 @@ The top bar reads in the order you work, from left to right: set the studio up o
 | | Step | What you do there | Its pages |
 |:--|:--|:--|:--|
 | ⚙ | **Settings** | Set the studio up, once | Overview, Accounts, AI, General, Claude & API |
-| | **Today** | See where everything stands and press the one filled button | Overview, History |
+| | **Today** | See where everything stands and press the one filled button | Overview, The way, History |
 | 1 | **Footage** | Film and add clips | What to film, Add footage, Library, By day, By subject, Repeats |
 | 2 | **Make** | Turn clips into videos | Videos, Explainers, Long videos, App videos, Photo posts, Words, Assistant |
 | 3 | **Review** | Watch, then approve or reject | To review, Better versions |
@@ -100,7 +100,7 @@ Under it:
 - **Since yesterday evening**: what went out, what was made, and what stopped, each failed job named with its reason.
 - **Going out next**: the next posts with their time, network and reel, and the last 7 days' views.
 
-**Comments** is the other tab.
+The other tabs are **The way** (a map of the five steps, see [the cow at the foot of the page](#the-cow-at-the-foot-of-the-page)) and **History**.
 
 ### More tools
 
@@ -279,7 +279,7 @@ The Facebook card also says whether **Instagram Stories** are on: every reel boo
 
 | Tab | What it is for |
 |:--|:--|
-| **Overview** | One card for each thing a studio needs: your project (name, language, time zone), your footage, where it goes, AI helpers, what runs by itself, and Claude & API. Each says how it stands now and has one button. The sentence above them says what is next |
+| **Overview** | One card for each thing a studio needs: your project (name, language, time zone), your footage, where it goes, AI helpers, what runs by itself, and Claude & API. Each says how it stands now and has one button; its numbers are the ones Accounts and General show. The sentence above them says what is next |
 | **Accounts** | **How each network gets its post**: a map with the project in the middle, the three ways a post leaves the studio (the studio posts it, your Chrome posts it, you post it from a reminder) and each network on its way, with its next booking and when its sign-in ends. A pulse moving out along a line means posts go out that way; a dashed, still line and an amber dot mean one step is left. Click a network for its details, **Show its card** or **See its posts**. The middle counts every booking still to go out, as Posting does, and says how many are Instagram Stories. Under the map, each network: on or off for this project, connected or not, and a button for anything that needs one step |
 | **AI** | Every step a reel goes through, as a picture you can click (see [Settings › AI](#settings--ai) below): which AI helpers are on, which service each uses, on this computer or in the cloud, what one reel costs, templates (folded; the fold names the one in use), and this month's AI spend |
 | **General** | **Everyday settings** (`#/keys/general`: tools shown, language, time zone for posting, footage folders, posting by itself, starting with the computer, the **render engine** (see [Your own reel design (HyperFrames)](#your-own-reel-design-hyperframes)) and the networks in use, each with its one control), **This studio** (motion on the graphics: Auto, On or Reduced; **Colours**: Auto, Light or Dark; Ctrl K also has them), **This project** (your name, link and words), the **Chrome link**, **YouTube: Google account and app**, and **About and usage** (the version and the private usage counts). A side list shows each section with its state (for example "Light · motion Auto"). **Find a setting** above it narrows the list by a word, in English or Japanese; Enter opens the first match |
@@ -332,6 +332,14 @@ mark for an even pace to today and the AI limit that is left. On this page the t
 section at the bottom (folded to one line; click it) adds the month's pace and the split by service.
 
 ![Settings › AI › Spending limits: the limit per reel, per day and in total, and what has been spent](img/keys-ai.webp)
+
+### The cow at the foot of the page
+
+![Today › The way: a pixel map of the five steps; a press on a stop walks the cow there and shows what to do](img/pages/way.gif)
+
+She says what the page is for, gives tips for better videos and for reaching more people, and shows the next page. Press **Another tip** for more, the cow for the whole way (**Today › The way**), or the x to send her away. The small cow in the corner calls her back. On a phone or in a narrow window, press her words first: the box opens with all of it. Tips about a network link to that network's own page.
+
+The number on a tab says how much is in it. Yellow means something waits for you.
 
 ## Every week (10 minutes)
 
@@ -1027,7 +1035,7 @@ Paste your Firecrawl key in **Settings › AI**. Research reads the web through 
 <details>
 <summary><b>The second studio will not switch project</b></summary>
 
-A studio started with `STUDIO_PROJECT` is pinned to that project. Switch projects in the main studio, or start the second one again with another `STUDIO_PROJECT`.
+A studio started with `STUDIO_PROJECT` shows only that project. Press **Open** on another project, and the main studio opens it and this window goes there. If the main studio is not running, start it first.
 
 </details>
 
@@ -1072,6 +1080,8 @@ The same word can sit on different counts (30 Nov 2026: an outside review found 
 | Reels made | Workflow | Reels with a finished render, set aside or not; drafts not yet rendered are not counted |
 | Approved | Reels chips, Workflow | Reels a person approved; the chip counts those still waiting to be booked, Workflow counts every one ever approved |
 | Networks in use | Settings, Accounts | The networks switched on in Settings › Accounts: the ones under Ready and Needs one step together. Stories belong to their network and are not counted again |
+| Networks ready | Settings › Overview, Accounts | The networks in use with nothing left to do: the studio or your Chrome can post there, or you post by hand and the upload page is known. The same number as **Ready** on Accounts |
+| Keys saved | Settings › Overview, General | AI service keys saved on this computer, with those of services you added yourself. General also says out of how many |
 | Networks with a way out | Accounts map | The switched-on networks the studio can post to or reminds you about |
 | Networks in Results | Learn › Where | Networks with at least one post in the window, including ones switched off since |
 | AI tools on reels so far | Spending limit | Money spent on AI tools used on reels (what the limit stops) |

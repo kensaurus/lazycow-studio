@@ -60,7 +60,7 @@ const aipAdd = new Set();
 const aipHasKey = (pid) => fbView?.providers?.find?.((p) => p.id === pid)?.hasKey ?? aiCredits?.providers?.[pid]?.key;
 const aipKeyUrl = (p) => { const m = /^[a-z0-9.-]+\.[a-z]{2,}(\/[^\s(]*)?/i.exec(p?.keyHint || ""); return m ? "https://" + m[0] : p?.dashboard || ""; };
 function aipExtra() {
-  if (aipProv === null) { aipProv = undefined; api("/api/ai/providers").then((v) => { aipProv = v?.providers || []; }).catch(() => { aipProv = []; }).finally(() => { if (page === "keys" && atHome()) renderHome(true); }); }
+  if (aipProv === null) { aipProv = undefined; api("/api/ai/providers").then((v) => { aipProv = v?.providers || []; }).catch(() => { aipProv = []; }).finally(() => { if (["keys", "setup"].includes(page) && atHome()) renderHome(true); }); }
   if (!wfView || wfView.error) loadWf();
   if (!fbView) loadFb();
   const used = {};
@@ -82,6 +82,12 @@ document.addEventListener("change", (e) => {
   aipAdd.add(s.value); keyOpen[k] = true; renderHome(true);
   setTimeout(() => document.querySelector(`[data-keyform="${CSS.escape(k)}"] input`)?.focus(), 50);
 });
+/* The keys, and how many are saved: the same on every page that says it. The list of services arrives after the page
+   ("4 of 4", then "6 of 6"), so the number waits for it. */
+function keyCount() {
+  const all = [...KEY_FIELDS, ...aipExtra()];
+  return { all, set: all.filter(([k]) => keySet(k)).length, known: Array.isArray(aipProv) && !!aiView && !!fbView && !!wfView };
+}
 function renderKeys() {
   if (aiView === null) { aiView = undefined; loadKeys(); }
   if (aiView === undefined) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.settings")])}</div>${loadingHtml(tr("nav.keys"))}`; return; }
@@ -104,8 +110,8 @@ function renderKeys() {
   const meter = (used, cap, label) => { const f = cap > 0 ? Math.min(1, used / cap) : 1;
     return `<div class="meter ${f >= 1 ? "full" : f >= 0.8 ? "near" : ""}"><div class="meter-top"><b>${usd(used)}</b><span class="meta">${tr("key.of", { n: usd(cap) })} · ${label}</span></div>
       <div class="bar" role="meter" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${used}" aria-label="${esc(label)}"><i style="transform:scaleX(${f.toFixed(3)})"></i></div></div>`; };
-  const allKeys = [...KEY_FIELDS, ...aipExtra()];
-  const ready = allKeys.filter(([k]) => keySet(k)).length, refused = allKeys.filter(([k]) => keySet(k) && keyRejected(k)).length;
+  const { all: allKeys, set: ready, known: keysKnown } = keyCount();
+  const refused = allKeys.filter(([k]) => keySet(k) && keyRejected(k)).length;
   const keysBody = () => `<section class="sheet"><h2>${ico("shield", "sm")} ${tr("key.h")}<span class="count">${ready}/${allKeys.length}</span></h2>
       <p class="credhead"><span class="meta">${creditsAt() ? tr("key.checked", { t: ago(new Date(creditsAt()).toISOString()) }) : aiCredits?.providers ? "" : aiCredits?.error ? esc(aiCredits.error) : tr("key.checking")}</span>
         <button data-credits="1" ${creditsBusy ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr(creditsBusy ? "key.checking" : "key.recheck")}</button></p>
@@ -121,7 +127,7 @@ function renderKeys() {
     : `<section class="sheet"><h2>${ico("shield", "sm")} ${tr("key.caps")}</h2><p class="meta">${esc(tr("ly_ks.capsoff"))}</p></section>`;
   const fallbackBody = () => `<section class="sheet fbsheet">${fbCard()}</section>`;
   const chromeBody = () => chromeLinkCard() || (helperView ? `<section class="sheet chromelink"><h2>${ico("link", "sm")} ${tr("cl.title")}</h2><p class="meta">${esc(tr("ly_ks.chromeoff"))}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${esc(tr("nav.accounts"))}</a></p></section>` : "");
-  const bodies = { general: () => everydayCard({ ready, keyCount: allKeys.length, spent, caps }), keys: keysBody, blocks: aiBlocksCard, llm: ownLlmCard, fallback: fallbackBody, caps: capsBody, studio: motionCard, brand: brandCard, chrome: chromeBody, google: ytGoogleCard, connect: connectCard, about: aboutUsageCard };
+  const bodies = { general: () => everydayCard({ ready, keysKnown, keyCount: allKeys.length, spent, caps }), keys: keysBody, blocks: aiBlocksCard, llm: ownLlmCard, fallback: fallbackBody, caps: capsBody, studio: motionCard, brand: brandCard, chrome: chromeBody, google: ytGoogleCard, connect: connectCard, about: aboutUsageCard };
   const cur = KEYS_SECS.some((s) => s[0] === keysSec) ? keysSec : "general";
   // Every section's status shows in the side list, so each part's data is asked for now (its card asks when it is empty).
   for (const [id] of KEYS_SECS) if (id !== cur && ["blocks", "llm", "brand", "chrome", "fallback"].includes(id)) bodies[id]();
@@ -228,7 +234,7 @@ function everydayCard(x) {
       ${engineRow(row)}
       ${backupRow(row)}
       ${alertsRow(row)}
-      ${row("shield", tr("uix.ai"), esc(tr("uix.aiset", { n: x.ready, m: x.keyCount })), `<a class="btn" href="#/keys/keys" data-kind="open">${esc(tr("uix.change"))}</a>`)}
+      ${row("shield", tr("uix.ai"), x.keysKnown ? esc(tr("uix.aiset", { n: x.ready, m: x.keyCount })) : `<span class="skel skel-line"></span>`, `<a class="btn" href="#/keys/keys" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("wave", tr("uix.cap"), aiView && !aiView.unavailable ? esc(tr("uix.capv", { l: usd(Math.max(0, (x.caps.total ?? 20) - (x.spent.total ?? 0))), c: usd(x.caps.total ?? 20) })) : "—", `<a class="btn" href="#/keys/caps" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("user", tr("nav.accounts"), esc(tr("uix.netsn", { n: netsInUse().length })), `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("uix.change"))}</a>`)}
     </ul></section>`;
@@ -555,7 +561,7 @@ async function loadAccounts() {
   if (kitOk) profilesKit = k;
   else if (!profilesKit || typeof profilesKit !== "object") profilesKit = { networks: {} };
   helperView = h;
-  if (atHome() && page === "accounts") renderHome(true);
+  if (atHome() && ["accounts", "setup"].includes(page)) renderHome(true);
   if (!kitOk) setTimeout(() => { if (page === "accounts" && atHome()) loadAccounts(); }, 4000);
 }
 /* Redraws (the page refreshes while it waits on Chrome or a sign-in) keep whatever sections the person opened. */
@@ -565,6 +571,26 @@ function keepOpen(draw) {
   const shut = new Set([...document.querySelectorAll("#home details")].filter((d) => !d.open).map(detailKey));
   draw();
   document.querySelectorAll("#home details").forEach((d) => { const k = detailKey(d); if (open.has(k)) d.open = true; else if (shut.has(k)) d.open = false; });
+}
+/* Whether a network can be posted to now, and what a person has to do if not: Accounts and Settings › Overview both ask
+   here (25 Dec 2026: "9 of 11 networks ready" on one page, "10 ready" on the next). */
+function netState(n) {
+  const s = chanOf(n), c = connections[n], signedIn = (x) => helperView?.signins?.[x] ?? null;
+  if (s.off) return { group: "off" };
+  if (n === "youtube") return yt.connected ? { group: "ready", how: "studio", who: yt.channel?.title } : { group: "todo", how: "studio", act: "yt" };
+  if (c) {
+    if (c.connected && !c.error) {
+      const left = c.until ? new Date(c.until).getTime() - Date.now() : Infinity;
+      const after = c.until ? postsLog.some((p) => p.network === n && isBooked(p, Date.parse(c.until))) : false;
+      const soon = left < 3 * 864e5 || (after && left < 14 * 864e5);  // posts booked past the end would not go out
+      return { group: soon ? "todo" : "ready", how: "studio", who: c.account, until: c.until, act: soon ? "connect" : "", expiring: soon };
+    }
+    return { group: "todo", how: "studio", act: "connect" };
+  }
+  // A site the studio cannot check from outside counts as ready once the person says they are signed in (asked again after 30 days).
+  const said = Math.max(+lsGet("studio.signedin." + n, 0), signedByPosts(n)), saidOk = said && Date.now() - said < 30 * 864e5;
+  if (helperMay(n)) return signedIn(n) === true || (signedIn(n) === null && saidOk) ? { group: "ready", how: "helper", said: signedIn(n) === null ? said : 0 } : { group: "todo", how: "helper", act: "helper", unknown: signedIn(n) === null };
+  return s.upload ? { group: "ready", how: "hand" } : { group: "todo", how: "hand", act: "" };
 }
 function renderAccounts() {
   // A redraw (Chrome polling, a rehearsal's progress) keeps the caret in the map panel's account field.
@@ -958,30 +984,12 @@ function drawAccounts() {
   const signedIn = (n) => helperView?.signins?.[n] ?? null;
   const viaChrome = helperView?.browser?.mode === "extension", chromeOn = viaChrome && !!helperView?.browser?.connected;
   const SCHED_NETS = ["x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest"];  // the studio schedules these itself through your Chrome
-  const stateOf = (n) => {
-    const s = chanOf(n), c = connections[n];
-    if (s.off) return { group: "off" };
-    if (n === "youtube") return yt.connected ? { group: "ready", how: "studio", who: yt.channel?.title } : { group: "todo", how: "studio", act: "yt" };
-    if (c) {
-      if (c.connected && !c.error) {
-        const left = c.until ? new Date(c.until).getTime() - Date.now() : Infinity;
-        const after = c.until ? postsLog.some((p) => p.network === n && isBooked(p, Date.parse(c.until))) : false;
-        const soon = left < 3 * 864e5 || (after && left < 14 * 864e5);  // posts booked past the end would not go out
-        return { group: soon ? "todo" : "ready", how: "studio", who: c.account, until: c.until, act: soon ? "connect" : "", expiring: soon };
-      }
-      return { group: "todo", how: "studio", act: "connect" };
-    }
-    // A site the studio cannot check from outside counts as ready once the person says they are signed in (asked again after 30 days).
-    const said = Math.max(+lsGet("studio.signedin." + n, 0), signedByPosts(n)), saidOk = said && Date.now() - said < 30 * 864e5;
-    if (helperMay(n)) return signedIn(n) === true || (signedIn(n) === null && saidOk) ? { group: "ready", how: "helper", said: signedIn(n) === null ? said : 0 } : { group: "todo", how: "helper", act: "helper", unknown: signedIn(n) === null };
-    return s.upload ? { group: "ready", how: "hand" } : { group: "todo", how: "hand", act: "" };
-  };
   if (!channelsSpec?.channels) {  // the project's network list is still loading: show the shape, not a half page
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.settings")])}</div><div class="skel skel-line" style="width:55%"></div><div class="skel skel-line" style="width:35%"></div><div class="agrid" style="margin-top:14px">${'<div class="skel" style="height:150px"></div>'.repeat(4)}</div>`;
     return;
   }
   const nets = POST_NETS.filter((n) => chanOf(n)).sort((a, b) => (netTier(a) === "common" ? 0 : 1) - (netTier(b) === "common" ? 0 : 1));  // BL-116: common first
-  const st = Object.fromEntries(nets.map((n) => [n, stateOf(n)]));
+  const st = Object.fromEntries(nets.map((n) => [n, netState(n)]));
   const by = (g) => nets.filter((n) => st[n].group === g);
   const HOW_TONE = { studio: "s-posted", helper: "", hand: "" };
   const headOf = (n, x) => { const s = chanOf(n);
@@ -1226,7 +1234,7 @@ document.addEventListener("click", async (e) => {
     let r;
     try { r = await post("/api/helper/signin", { networks: nets }); }
     catch (err) {
-      if (!/not installed/i.test(err.message)) throw err;
+      if (!/not installed/i.test(err.raw || err.message)) throw err;
       toast(`${ico("download", "sm")} ${tr("pub.helperinstalling")}`, 60000);
       await post("/api/helper/install", {});
       r = await post("/api/helper/signin", { networks: nets });

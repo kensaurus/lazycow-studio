@@ -1027,6 +1027,10 @@ def handle(req: dict) -> object:
         from studio.reels import get_reel
 
         return get_reel(req["slug"])
+    if cmd == "contents":  # what the project holds in files (studio.contents), for the numbers on the tabs
+        from studio import contents
+
+        return contents.view()
     if cmd == "overview":
         return _overview()
     if cmd == "review_list":

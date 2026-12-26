@@ -128,7 +128,7 @@ async function pfRecord(line) {
     try {
       const res = await sendRaw(`/api/product/voice?${new URLSearchParams({ name: kit, line })}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: new Blob(parts) });
       const v = await res.json();
-      if (!res.ok) throw new Error(v.error || `HTTP ${res.status}`);
+      if (!res.ok) throw new Error(plainError(v.error, res.status));
       const x = PV.plan?.voiceLines?.find((l) => l.line === line);
       if (x) Object.assign(x, { recorded: true, v: Date.now() });
       PV.film = { ...PV.film, voice: { ...(PV.film.voice || {}), kind: "own" } };  // a new recording is a change too

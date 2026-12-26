@@ -83,7 +83,7 @@ async function vcMake(v, line, key) {
   VC.making.add(key);
   try {
     const r = await fetch("/api/voice/sample", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: v.id, lang: vcLang(), line, app: PV.kit.name, say: say || {}, speed: speed || 1, paid: !!v.paid }) });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || tr("pf_a.nat.mute"));
+    if (!r.ok) { const said = (await r.json().catch(() => ({}))).error; throw new Error(said ? plainError(said, r.status) : tr("pf_a.nat.mute")); }
     const wav = await r.blob();
     VC.sounds.set(key, URL.createObjectURL(wav));
     VC.bars.set(key, vcBars(await wav.arrayBuffer()));

@@ -50,7 +50,7 @@ function homeFoundHtml() {
    (takeFiles), and the upload bars show on Footage › Add footage, where uploadFiles goes. Files already in the project's folder
    come first (BL-144). */
 function homeOneHtml() {
-  return `${homeFoundHtml()}<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("hm.one.title"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeTrySampleHtml()}<p class="hm-app"><a href="#/product">${ico("phone", "sm")} ${esc(tr("pv_a.have"))} ›</a></p>${homeStoriesHtml()}`;
+  return `${homeFoundHtml()}${stageHtml({ say: tr("ct.h.say"), cls: "drawn hn", art: art("trail", ""), more: `<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("ah.drop"))}</span>`, esc(tr("ah.limits")), "hm-drop")}</section>${homeTrySampleHtml()}<p class="hm-app"><a href="#/product">${ico("phone", "sm")} ${esc(tr("pv_a.have"))} ›</a></p>${homeStoriesHtml()}` }).replace(/<div class="st-art a-trail"[^>]*><\/div>/, () => `<div class="st-art a-trail">${trMapHtml()}</div>`)}`;
 }
 /* No videos at hand: the sample cafe (server/sample.mjs), a project of its own with ten clips in it. In it, Today says what
    it is and offers the way back. */
@@ -111,7 +111,7 @@ function renderHomePage() {
   if (fj && fj.at !== "ok") { $("#home").innerHTML = head + fjHtml(fj); return; }
   const steps = homeSteps(), isNew = steps.slice(0, -1).some((s) => !s.ok);  // all but the last (booking / YouTube) done = returning
   // No footage yet: the one box (BL-131); the header chip counts the steps.
-  if (!steps.find((s) => s.id === "footage")?.ok) { $("#home").innerHTML = head + homeOneHtml(); return; }
+  if (!steps.find((s) => s.id === "footage")?.ok) { $("#home").innerHTML = head + homeOneHtml(); trShow(); return; }
   // Goes out: what is left of today with where it stands (a failed one too), then the next ones booked, five lines in all.
   const today = wallOf(Date.now()).slice(0, 10), outs = laneData([today]).items.filter((x) => x.state !== "out"), more = upcomingPosts(9).filter((p) => dayOf(p.at) !== today).slice(0, Math.max(0, 5 - outs.length));
   const hmPic = (slug) => { const r = overview.reels.find((y) => y.slug === slug); return `<span class="hm-pic" aria-hidden="true">${r?.hook ? `<img src="${thumb(r.hook, 80)}&v=${r.updated || 0}" alt="" loading="lazy">` : ico("film", "sm")}</span>`; };
