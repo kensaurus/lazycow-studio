@@ -24,7 +24,7 @@ async function gdLoad() {
 }
 /* The words of last time stand there from the first moment, so the page does not move when the numbers arrive. Only the
    words: where a project stands is its own, and the next page may open another project at this address (`old`). */
-const gdWords = (v) => ({ old: true, now: [], pages: v.pages, tips: v.tips, steps: v.steps.map(({ n, done, here, skip, ...s }) => s) });
+const gdWords = (v) => ({ old: true, now: [], pages: v.pages, tips: v.tips, films: v.films, steps: v.steps.map(({ n, done, here, skip, ...s }) => s) });
 try { GD.v = JSON.parse(lsGet("lc.guide.v") || "null"); } catch { GD.v = null; }
 if (GD.v && !(GD.v.old && GD.v.pages && GD.v.tips && GD.v.steps)) GD.v = null;
 setTimeout(gdLoad, 400);
@@ -45,7 +45,9 @@ function gdLines(addr) {
   const V = GD.v, p = V.pages[addr], sec = ctSec(addr), base = addr.split("/")[0];
   const now = V.now.filter((x) => x.page === base || sec === "today"), fits = (t) => t.pages?.includes(addr), step = V.steps.find((s) => s.id === sec)?.id;
   const tips = [...V.tips.filter(fits), ...V.tips.filter((t) => !fits(t) && (t.step === step || !step))];
-  return [{ kind: "page", text: gdT(p) }, ...now.map((x) => ({ kind: "now", text: gdT(x), page: x.page })), ...tips.map((t) => ({ kind: t.for, text: gdT(t), src: t.source }))];
+  // This week's goals speak where their work is done, after what waits for somebody (60-pasture.js).
+  const goal = GM.v?.on && GM.v.say && addr !== "pasture" && (GM.v.say.page === base || sec === "today") ? [{ kind: "goal", text: gdT(GM.v.say), page: GM.v.say.page }] : [];
+  return [{ kind: "page", text: gdT(p) }, ...now.map((x) => ({ kind: "now", text: gdT(x), page: x.page })), ...goal, ...tips.map((t) => ({ kind: t.for, text: gdT(t), src: t.source }))];
 }
 /** The page after this one: what waits for you if that is somewhere else, else the next one on the way. */
 function gdNext(addr) {
@@ -54,6 +56,8 @@ function gdNext(addr) {
   let nx = GD.v.pages[addr].next; if (nx === "review" && ctPlace("review").n === 0 && ctPlace("reels").n) nx = "posting";  // nothing waits for a yes: on to the day it goes out
   return { href: ctHref(nx), id: nx };
 }
+/** The short film that shows how (shared/guide.json films), or nothing. */
+function gdFilm(id, cls) { const F = GD.v.films; return F && id ? `<a class="${cls}" href="${escUrl(F[lang === "ja" ? "ja" : "en"] + id)}" target="_blank" rel="noopener">${ico("play", "sm")}${esc(tr("gd.film"))}</a>` : ""; }
 function gdHtml(addr) {
   const L = gdLines(addr), x = L[GD.i % L.length], nx = gdNext(addr);
   const src = x.src ? ` <a href="${escUrl(x.src.url)}" target="_blank" rel="noopener">${esc(gdT(x.src, "name"))}</a>` : "";
@@ -61,7 +65,7 @@ function gdHtml(addr) {
   return `<a class="gd-cow" href="#/guide" aria-label="${esc(tr("gd.map"))}" title="${esc(tr("gd.map"))}">${pxCow()}</a>
     <div class="gd-box"><p class="gd-say k-${x.kind}">${x.kind === "page" ? "" : `<b>${esc(tr(`gd.k.${x.kind}`))}</b> `}<span>${esc(x.text)}${src}</span></p>
       <button type="button" class="gd-open" data-gdopen="1" aria-expanded="${GD.open}" aria-label="${esc(tr("gd.open"))}"><span>${esc(tr("gd.fold"))}</span></button>
-      <button type="button" class="gd-more" data-gdtip="1">${esc(tr("gd.more"))}</button>
+      <button type="button" class="gd-more" data-gdtip="1">${esc(tr("gd.more"))}</button>${gdFilm(GD.v.films?.pages[addr] || GD.v.films?.pages[addr.split("/")[0]], "gd-film")}
       <nav class="gd-ways" aria-label="${esc(tr("gd.ways"))}"><span class="gd-alsos">${also}</span><a class="gd-next" href="${nx.href}"><i aria-hidden="true"></i><span><small>${esc(tr("gd.next"))}</small>${esc(ctName(nx.id))}</span>${nx.id === "review" && ctPlace("review").n ? ctPill("review") : ""}</a></nav>
       <button type="button" class="gd-x" data-gdoff="1" aria-label="${esc(tr("gd.off"))}" title="${esc(tr("gd.off"))}">${ico("x", "sm")}</button></div>`;
 }
@@ -84,7 +88,7 @@ function gdPaint(force) {
     const known = overviewLoaded && !GD.v.old;
     if (turn && !known) GD.i = 0; else if (turn) {
       // The first visit says what the page is for; after that, what the numbers ask for, or one of the tips, another each day.
-      GD.at = addr; const L = gdLines(addr), now = L.findIndex((x) => x.kind === "now");
+      GD.at = addr; const L = gdLines(addr), now = L.findIndex((x) => x.kind === "now" || x.kind === "goal");
       GD.i = !gdSeen.has(addr) ? 0 : now > 0 ? now : L.length > 1 ? 1 + (Math.floor(Date.now() / 864e5) % Math.min(3, L.length - 1)) : 0;
       gdSeen.add(addr); lsSet("lc.guide.seen", [...gdSeen].join(","));
     }
@@ -124,7 +128,9 @@ const COW = {
   stand: ["..kwwkkppppkkwwk", "..kwwk.pp.p.kwwk", "..kkkk......kkkk"], step: ["..kwwkkppppkkwwk", ".kwwk..pp.p..kwwk", ".kkkk........kkkk"],
 };
 /** The cow of the guide: she blinks, her mouth moves when she talks and her legs when she walks. */
-const pxCow = () => `<svg class="px-cow" viewBox="0 0 24 15" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${pxRows(COW.body)}<g class="eye">${pxRows([".................", "..................k..k"], 5)}</g><g class="jaw">${pxRows(COW.jaw, 8)}</g><g class="l1">${pxRows(COW.stand, 12)}</g><g class="l2">${pxRows(COW.step, 12)}</g></svg>`;
+let cowOn = { art: "", coat: "" };  // what she wears (60-pasture.js)
+const cowRows = (rows, y) => pxRows(rows, y).replaceAll('fill="#fff"', 'class="cw"');
+const pxCow = () => `<svg class="px-cow" viewBox="0 0 24 15" shape-rendering="crispEdges" aria-hidden="true" focusable="false"${cowOn.coat ? ` style="--coat:${cowOn.coat}"` : ""}>${cowRows(COW.body)}<g class="eye">${pxRows([".................", "..................k..k"], 5)}</g><g class="jaw">${cowRows(COW.jaw, 8)}</g><g class="l1">${cowRows(COW.stand, 12)}</g><g class="l2">${cowRows(COW.step, 12)}</g>${cowOn.art}</svg>`;
 
 /* ---- The map: five lands along one path, each in the colour of its step (docs/room.md) ----
    Drawn in a world at least 320 by 150 pixels, as wide and high as its box needs, so a pixel is always square: what is
@@ -186,7 +192,7 @@ function trTipHtml() {
 function trPanel() {
   const s = GD.v.steps.find((x) => x.id === GD.step), t = gdT(s), i = GD.v.steps.indexOf(s);
   return `<section class="tr-panel s-${s.id}" aria-labelledby="trH"><h2 id="trH"><i>${i + 1}</i>${esc(t.goal)}</h2>${s.skip ? `<p class="tr-skip">${esc(tr("ct.f.made"))}</p>` : ""}
-    <ol>${t.do.map((d) => `<li>${esc(d)}</li>`).join("")}</ol>${trTipHtml()}<p class="tr-go">${ctKey(ctHref(s.go), { footage: "plus", make: "clapper", review: "eye", post: "cal", learn: "wave" }[s.id], tr(`gd.go.${s.id}`))}</p></section>`;
+    <ol>${t.do.map((d) => `<li>${esc(d)}</li>`).join("")}</ol>${trTipHtml()}<p class="tr-go">${gdFilm(GD.v.films?.steps[s.id], "tr-film")}${ctKey(ctHref(s.go), { footage: "plus", make: "clapper", review: "eye", post: "cal", learn: "wave" }[s.id], tr(`gd.go.${s.id}`))}</p></section>`;
 }
 /** The map itself; Today shows it too, to a project that has nothing yet. */
 function trMapHtml() {
@@ -215,12 +221,12 @@ function gdWalk(id) {
 }
 
 Object.assign(I18N.en, {
-  "nav.guide": "The way", "gd.label": "The guide", "gd.map": "See the whole way", "gd.more": "Another tip", "gd.prevtip": "The tip before", "gd.ways": "Where to go from here", "gd.next": "Next", "gd.off": "Send the cow away", "gd.on": "Call the cow",
+  "nav.guide": "The way", "gd.label": "The guide", "gd.map": "See the whole way", "gd.more": "Another tip", "gd.film": "Watch how", "gd.prevtip": "The tip before", "gd.ways": "Where to go from here", "gd.next": "Next", "gd.off": "Send the cow away", "gd.on": "Call the cow",
   "gd.k.now": "Now:", "gd.k.video": "Better videos:", "gd.k.reach": "More viewers:", "gd.src": "From {n}", "gd.own": "Lazycow's own advice", "gd.yours": "From this project", "gd.here": "You are here", "gd.done": "done", "gd.open": "Read all of it, and more tips", "gd.fold": "Show less",
   "gd.go.footage": "Add videos", "gd.go.make": "Make a video", "gd.go.review": "Open Review", "gd.go.post": "Open Post", "gd.go.learn": "See results",
 });
 Object.assign(I18N.ja, {
-  "nav.guide": "道のり", "gd.label": "案内", "gd.map": "道のり全体を見る", "gd.more": "別のヒント", "gd.prevtip": "前のヒント", "gd.ways": "ここから行ける所", "gd.next": "次へ", "gd.off": "牛をしまう", "gd.on": "牛を呼ぶ",
+  "nav.guide": "道のり", "gd.label": "案内", "gd.map": "道のり全体を見る", "gd.more": "別のヒント", "gd.film": "動画で見る", "gd.prevtip": "前のヒント", "gd.ways": "ここから行ける所", "gd.next": "次へ", "gd.off": "牛をしまう", "gd.on": "牛を呼ぶ",
   "gd.k.now": "いま：", "gd.k.video": "動画を良く：", "gd.k.reach": "もっと届ける：", "gd.src": "出典：{n}", "gd.own": "Lazycowからの助言", "gd.yours": "このプロジェクトの数字から", "gd.here": "いまここ", "gd.done": "済み", "gd.open": "全部読む・ほかのヒント", "gd.fold": "閉じる",
   "gd.go.footage": "動画を追加", "gd.go.make": "動画を作る", "gd.go.review": "確認を開く", "gd.go.post": "投稿を開く", "gd.go.learn": "結果を見る",
 });

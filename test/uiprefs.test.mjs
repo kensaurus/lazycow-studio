@@ -129,6 +129,19 @@ test("an upgrade keeps the networks of a project that already made reels; a new 
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("a project that began with the common networks keeps them on its second start", () => {
+  const dir = scratch();
+  try {
+    const projects = join(dir, "projects"), own = join(dir, "networks.json"), channels = [{ id: "tiktok" }, { id: "bluesky" }, { id: "instagram", off: true }];
+    mkdirSync(projects, { recursive: true });
+    writeFileSync(join(projects, "first-reel.json"), "{}");
+    writeLevel(join(dir, "ui.json"), "simple", false);  // the first page of a new project writes it, before anything is made
+    assert.equal(keepNetworksOnUpgrade({ dataDir: dir, projectsDir: projects, channels }), null);
+    assert.equal(keepNetworksOnUpgrade({ dataDir: dir, projectsDir: projects, channels, posted: true }), null, "no upgrade, also with a reel and a post");
+    assert.ok(!existsSync(own));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("photo posts, a long-video plan or a booked post also count as made before: their networks are kept too", () => {
   for (const made of ["photo post", "long-video plan", "booked post", "only working folders"]) {
     const dir = scratch();

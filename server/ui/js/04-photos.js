@@ -39,7 +39,7 @@ function phStoryJob(j) {
 function phProgress(j) {
   if (!j || !isActive(j)) return `<div id="phProg" hidden></div>`;
   const pct = j.of ? Math.round(100 * ((j.stage - 1) / (j.stages || 3) + (j.done / j.of) / (j.stages || 3))) : Math.round(100 * Math.max(0, (j.stage || 1) - 1) / (j.stages || 3));
-  return `<div id="phProg" class="ph-prog"><div class="bar"><i style="width:${Math.max(4, pct)}%"></i></div><span class="meta">${ico("clock", "sm")} ${esc(tr("ph.making"))} · ${esc(j.label || "")}${j.of ? ` · ${j.done}/${j.of}` : ""}</span>${j.cancellable ? `<button class="sm" data-cancel="${esc(j.slug)}" data-ask="ph.stopask" data-kind="drop">${ico("x", "sm")}${esc(tr("job.stop"))}</button>` : ""}</div>`;
+  return `<div id="phProg" class="ph-prog"><div class="bar"><i style="width:${Math.max(4, pct)}%"></i></div><span class="meta">${ico("clock", "sm")} ${esc(tr("ph.making"))} · ${esc(jobLabel(j.label))}${j.of ? ` · ${j.done}/${j.of}` : ""}</span>${j.cancellable ? `<button class="sm" data-cancel="${esc(j.slug)}" data-ask="ph.stopask" data-kind="drop">${ico("x", "sm")}${esc(tr("job.stop"))}</button>` : ""}</div>`;
 }
 function phCaptionBox(s, net, tip = "") {
   const text = s.captions?.[net] || "";

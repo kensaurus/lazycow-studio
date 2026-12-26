@@ -8,12 +8,13 @@ OVERVIEW: board   each shot with its time, what the library sees in it, the line
                   so never one already in the reel, set aside, of another season, or with people the reel does not allow.
           swap    one shot's picture exchanged in the plan; the words, the lengths and the music stay. A reel that is
                   approved, booked or out is never changed, and a plan that would break a rule is not saved.
+          say     the words on one shot, written by the person: on screen, in the title and in the post.
           slower  the shots under a line that is up too briefly to be read stay longer, half a second at a time, and all
                   that follows moves along. No word changes, and each clip starts where the last render started it.
           The match number orders the list; it does not say whether a picture is right. Measured on 605 reviewed
           lines (20 Dec 2026), it could not tell the good pairs from the bad ones, so a person (or an agent that looks) picks.
 DEPENDENCIES: studio.projects, studio.versions, studio.library, studio.reels, studio.ai (the lock and the last review)
-USAGE: handle({"action": "board" | "others" | "swap" | "slower" | "season", "slug": ..., "shot": 1, "id": 12}) from studio.service
+USAGE: handle({"action": "board" | "others" | "swap" | "say" | "slower" | "season", "slug": ..., "shot": 1, "id": 12}) from studio.service
 """
 from __future__ import annotations
 
@@ -173,6 +174,77 @@ def swap(slug: str, shot: int, asset: int, words: str = "") -> dict:
     return {"slug": slug, "shot": shot, "from": was, "to": pick["file"]}
 
 
+def _rows(words: str) -> str:
+    """The words as they fit the screen: as the person broke them, or in two rows at the break nearest the middle."""
+    from studio.wording import fits_screen
+
+    text = "\n".join(" ".join(r.split()) for r in str(words or "").strip().splitlines() if r.strip())
+    if not text or fits_screen(text) or "\n" in text:
+        return text
+    breaks = [m.end() for m in re.finditer(r" +|[、。！？]", text) if m.end() < len(text)]
+    for at in sorted(breaks, key=lambda i: abs(i - len(text) / 2)):
+        if fits_screen(two := f"{text[:at].rstrip()}\n{text[at:].lstrip()}"):
+            return two
+    return text
+
+
+def _quoting(text: str, was: str, now: str) -> str:
+    """The text with the new words where it quoted the old ones. A full stop the new words lack stays between two sentences."""
+    if was and was[-1] in "。！？.!?" and now[-1:] not in "。！？.!?…":
+        text = re.sub(re.escape(was) + r"(?=[^\n｜|])", lambda _: now + was[-1], text)
+    return text.replace(was, now) if was else text
+
+
+def say(slug: str, shot: int, words: str) -> dict:
+    """The reel with the line over one shot in the person's own words, saved. The title and the post that quote it follow;
+    the old line's English goes out of the picture and of the post, for it says what the old words said."""
+    from studio.ai import locked
+    from studio.guard import problems
+    from studio.onerow import one_row
+    from studio.projects import save
+    from studio.wording import fits_screen
+
+    reel = _reel(slug)
+    k = _shot(reel, shot)
+    if locked(slug):
+        raise ValueError(f"{slug} is approved, booked or already out, so its words stay. recut_reels (Review › Better versions) makes a new cut beside it.")
+    if reel.get("voice"):
+        raise ValueError("A voice reads this video. Press Open and change the words there, so that the voice says them too.")
+    text = _rows(words)
+    if not text:
+        raise ValueError("Write a few words first.")
+    if not fits_screen(text):
+        raise ValueError("That is too long to read in a short video. Use at most two rows of about 28 letters (14 in Japanese).")
+    # The project's own rules, before anything is saved: a line that breaks one would stop the next render of every reel.
+    broken = problems(text)
+    if "price" in broken:
+        raise ValueError("This project keeps prices out of its videos. Leave the price out, or turn that rule off in Settings › General.")
+    if broken:
+        said = ", ".join(f"“{p.split(':', 1)[1]}”" for p in broken if p.startswith("banned:"))
+        raise ValueError(f"This project never uses {said or 'this form of its name'}. Write it another way.")
+    start, end = _times(reel)[k]
+    over = [(min(end, float(b["endSec"])) - max(start, float(b["startSec"])), i) for i, b in enumerate(reel.get("beats") or []) if b.get("kind") != "end" and b.get("ja")]
+    shared, at = max(over, default=(0, -1))
+    if shared < min(OVERLAP, (end - start) / 2):
+        raise ValueError(f"Picture {shot} has no words on it. Press Open to add some.")
+    new = json.loads(json.dumps(reel))
+    was, now, old = one_row(new["beats"][at]["ja"]), one_row(text), str(new["beats"][at].get("en") or "")
+    new["beats"][at].update(ja=text, en="")  # the translation was of the old words
+    for key in ("title_ja", "yt_title"):
+        if isinstance(new.get(key), str):
+            new[key] = _quoting(new[key], was, now)
+    posts, cut = new.get("posts") or {}, False
+    for key, value in posts.items():
+        if isinstance(value, str) and key != "shape":
+            value = _quoting(value, was, now)
+            for line in dict.fromkeys((old, one_row(old))) if one_row(old) != was else ():
+                if line and line in value:  # the post must not go on saying in English what the person took back
+                    value, cut = re.sub(r"\n{3,}", "\n\n", re.sub(r" *\n *", "\n", value.replace(line, ""))).strip(), True
+            posts[key] = value
+    save(new)
+    return {"slug": slug, "shot": shot, "from": was, "to": now, "englishLeftOut": cut}
+
+
 def _most(shot: dict, happening: bool) -> float:
     """The longest a shot may stay, by the rules a render holds it to and by what its file has."""
     from studio.pick import _duration
@@ -237,6 +309,18 @@ def slower(slug: str) -> dict:
     return {"slug": slug, "from": before, "to": after, "stillFast": [i["text"] for i in left]}
 
 
+def first_reel(slug: str) -> dict | None:
+    """A project's first reel, with every line up long enough to be read, or None where nothing changed. A newcomer judges
+    the studio by it, and its pace is compared with no other reel yet; later ones keep the pace that was drawn for them."""
+    from studio.projects import load
+
+    try:
+        slower(slug)
+    except Exception:  # noqa: BLE001 - each line has its time, or cannot have more: this never stops a first reel, it stays as it was made
+        return None
+    return load(slug)
+
+
 def set_season(slug: str, name: str) -> dict:
     """The season a reel is posted in: one of the four, or "auto" (what its pictures show: studio.seen.season). An
     approved or booked reel may have it too: no picture and no word changes."""
@@ -262,6 +346,8 @@ def handle(req: dict) -> dict:
         return others(slug, req.get("shot"), str(req.get("words") or ""), req.get("limit") or 3)
     if act == "swap":
         return swap(slug, req.get("shot"), req.get("id"), str(req.get("words") or ""))
+    if act == "say":
+        return say(slug, req.get("shot"), str(req.get("words") or "")[:200])
     if act == "slower":
         return slower(slug)
     if act == "season":

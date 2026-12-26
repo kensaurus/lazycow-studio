@@ -4,7 +4,7 @@
    line (GET /api/storyboard/others), and one press puts a clip in and renders the reel again (POST /api/storyboard/swap,
    py/studio/storyboard.py). An approved or booked reel only shows; Review › Better versions makes a new cut of it. */
 const sbBoards = {}, sbOthers = {};
-let sbOpen = null, sbBusy = false;  // sbOpen: {slug, shot}
+let sbOpen = null, sbBusy = false, sbTyped = null;  // sbOpen: {slug, shot}; sbTyped: words being written, kept over a redraw
 const sbKey = (slug, shot) => `${slug}|${shot}`;
 function sbLoad(slug) {
   if (sbBoards[slug]) return;
@@ -26,7 +26,7 @@ function sbHtml(slug, shots) {
     const on = sbOpen?.slug === slug && sbOpen.shot === x.shot, m = shots?.[i];
     const tip = [tr("sb.shot", { n: x.shot, s: x.sec }), x.shows, x.missing ? tr("sb.missing") : "", x.wrong ? tr("sb.wrong", { w: x.wrong }) : "", v.locked ? "" : tr("sb.tip")].filter(Boolean).join("\n");
     return `<button type="button" class="sbcard${on ? " sel" : ""}${x.wrong || x.missing ? " bad" : ""}" data-sbshot="${x.shot}" data-sbslug="${esc(slug)}" ${v.locked ? "disabled" : ""} aria-expanded="${on}" title="${esc(tip)}" data-kind="open">
-      <span class="rvshot" style="background-image:url('${thumb(m?.thumb || x.thumb || "", 120)}')">${x.wrong || x.missing ? `<i class="rvface">${ico("alert", "sm")}</i>` : m?.faces ? `<i class="rvface" title="${esc(tr("rv.face"))}">${ico("user", "sm")}</i>` : ""}</span>
+      <span class="rvshot" style="background-image:url('${thumb(m?.thumb || x.thumb || "", 120)}&v=${revCache[slug]?.v || 0}')">${x.wrong || x.missing ? `<i class="rvface">${ico("alert", "sm")}</i>` : m?.faces ? `<i class="rvface" title="${esc(tr("rv.face"))}">${ico("user", "sm")}</i>` : ""}</span>
       <span class="sbline${same ? " same" : ""}" lang="ja">${same ? "″" : esc(line) || `<i>${esc(tr("sb.nowords"))}</i>`}</span></button>`;
   }).join("");
   return `<div class="sbrow" role="group" aria-label="${esc(tr("sb.h"))}">${cards}</div>${sbPanel(slug, v)}`;
@@ -39,7 +39,11 @@ function sbPanel(slug, v) {
     : !o.others.length ? `<p class="meta">${esc(tr("sb.none"))}</p>`
       : `<div class="sbothers">${o.others.map((p) => `<button type="button" data-sbuse="${p.id}" ${sbBusy ? "disabled" : ""} title="${esc([p.file, p.shows, p.usedIn ? tr("sb.used", { n: p.usedIn }) : ""].filter(Boolean).join("\n"))}" data-kind="make">
         <span class="rvshot" style="background-image:url('${thumb(p.thumb || "", 240)}')"></span><span>${esc(tr("sb.use"))}</span></button>`).join("")}</div>`;
-  return `<div class="sbpanel"><div class="row-tight"><b>${esc(tr("sb.others", { n: x.shot }))}</b><button type="button" class="mini" data-sbclose="1" data-kind="open">${esc(tr("sb.keep"))}</button></div>
+  const line = x.lines[0]?.ja;
+  // The words first (26 Dec 2026): the first thing a person wants to change, and it was only possible in the editor.
+  const words = line ? `<form class="sbsay" data-sbsay="1"><label for="sbWords">${esc(tr("sb.words"))}</label><textarea id="sbWords" rows="2" maxlength="80" data-lyfocus="sbw">${esc(sbTyped ?? line)}</textarea>
+    <button type="submit" class="primary" ${sbBusy ? "disabled" : ""} data-kind="make">${ico("check", "sm")}${esc(tr("sb.say"))}</button></form>` : "";
+  return `<div class="sbpanel">${words}<div class="row-tight"><b>${esc(tr("sb.others", { n: x.shot }))}</b><button type="button" class="mini" data-sbclose="1" data-kind="open">${esc(tr("sb.keep"))}</button></div>
     ${x.missing ? `<p class="meta">${esc(tr("sb.missing"))}</p>` : ""}${x.wrong ? `<p class="meta">${esc(tr("sb.wrong", { w: x.wrong }))}</p>` : ""}${body}${why("sb.after")}</div>`;
 }
 async function sbAsk(slug, shot) {
@@ -49,12 +53,28 @@ async function sbAsk(slug, shot) {
   sbOthers[k] = await api(`/api/storyboard/others?slug=${encodeURIComponent(slug)}&shot=${shot}`).catch((e) => ({ error: e.message }));
   if (page === "review") renderHome(true);
 }
+document.addEventListener("input", (e) => { if (e.target.id === "sbWords") sbTyped = e.target.value; });
+document.addEventListener("submit", async (e) => {
+  if (!e.target.closest?.("[data-sbsay]")) return;
+  e.preventDefault();
+  if (!sbOpen || sbBusy) return;
+  const { slug, shot } = sbOpen, words = document.getElementById("sbWords").value;
+  sbTyped = words; sbBusy = true; renderHome(true);
+  try {
+    await post("/api/storyboard/say", { slug, shot, words });
+    sbOpen = sbTyped = null;
+    await loadOverview();
+    sbForget(slug); delete revCache[slug]; delete rvPlan[slug];
+    toast(`${ico("check", "sm")} ${esc(tr("sb.said"))}`, 7000);
+  } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
+  sbBusy = false; renderHome(true);
+});
 document.addEventListener("click", async (e) => {
   const card = e.target.closest?.("[data-sbshot]");
   if (card) {
     const slug = card.dataset.sbslug, shot = Number(card.dataset.sbshot);
     const closing = sbOpen?.slug === slug && sbOpen.shot === shot;
-    sbOpen = closing ? null : { slug, shot };
+    sbOpen = closing ? null : { slug, shot }; sbTyped = null;
     renderHome(true);
     document.querySelector(`[data-sbshot="${shot}"]`)?.focus();  // the redraw made a new button: the keyboard stays on it
     if (!closing) sbAsk(slug, shot);

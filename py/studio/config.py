@@ -11,6 +11,7 @@ NOTES: OPENROUTER_API_KEY is never logged. A missing key disables paid calls.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -63,6 +64,23 @@ SPEC.setdefault("bannedSubstrings", list(RANCH_BRAND.get("bannedSubstrings") or 
 # Defaults keep everything beside the code in ./data (gitignored); a machine sets its own paths in .env.
 DATA = Path(os.environ.get("STUDIO_DATA", str(ROOT / "data")))
 SOURCE = Path(os.environ.get("STUDIO_SOURCE", str(DATA / "footage")))
+
+
+def shelf_prefix(data: Path, main: Path) -> str:
+    """What stands before a reel's name in public/mezz and public/explainer, the folders every project of this program
+    shares: nothing for the main project, a short mark for any other. Without it two projects (or two studios started
+    from this folder) that made a reel of the same name at the same time cut their clips over each other's, and one
+    video showed the other's pictures (26 Dec 2026). server/shelf.mjs writes the same mark; a test holds them together."""
+    a, b = (str(p).replace("\\", "/").rstrip("/").lower() for p in (data, main))
+    return "" if a == b else f"p{hashlib.sha1(a.encode('utf-8')).hexdigest()[:6]}-"
+
+
+SHELF = shelf_prefix(DATA, Path(next((v for f in (".env", ".env.local") if (v := _parse_env(ROOT / f).get("STUDIO_DATA"))), str(ROOT / "data"))))
+
+
+def shelf(slug: str) -> str:
+    """The name of a reel's folder in public/mezz and public/explainer."""
+    return f"{SHELF}{slug}"
 # The ranch overlay: the owner's original workspace's own files (its reel plan, word bank, profile kit, reel
 # projects, house reels and shared/ranch data). Its reel plan is the marker. The owner's private checkout has it; a public clone does not,
 # so a clone starts brand-neutral.

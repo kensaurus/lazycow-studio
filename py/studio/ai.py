@@ -67,7 +67,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from studio import fallback, schemas
-from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data, write_private
+from studio.config import DATA, RANCH, ROOT, _parse_env, daily_budget, ffmpeg_bin, ffprobe_bin, openrouter_key, ranch_data, shelf, write_private
 from studio.lock import only
 from studio.onerow import one_row
 from studio.providers import async_task, base, fal_queue, normalise, openai_chat, registry, sync_http
@@ -640,7 +640,7 @@ def master(slug: str) -> Path:
 
 
 def _mezz(slug: str) -> Path:
-    return ROOT / "public" / "mezz" / slug
+    return ROOT / "public" / "mezz" / shelf(slug)
 
 
 def _picks(slug: str) -> dict:

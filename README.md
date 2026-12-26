@@ -6,12 +6,12 @@
 
 **You shot it. Lazycow edits it.**
 
-It turns the phone videos you never edited into short posts. You press Approve. It posts them, or gets them ready for you to post.<br/>
-Free. You approve every post. Your videos stay on your computer.
+It makes short videos from the ones already on your phone, so you can post them.<br/>
+Free. You say yes to every post. Your videos stay on your computer.
 
 <a href="https://kensaur.us/lazycow/"><img src="docs/media/real-reels.webp" width="840" alt="Five finished reels playing side by side: takoyaki batter being poured, a lodge on a green field, a drawn explainer, autumn larches from above, and a black and white winter valley. Each has a Japanese title with English under it."></a>
 
-*Five real reels Lazycow made. We approved and posted them for our own place. [See them larger](https://kensaur.us/lazycow/).*
+*Five real reels Lazycow made. They went out for our own place. [See them larger](https://kensaur.us/lazycow/).*
 
 <a href="https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip"><img src="https://img.shields.io/badge/Download_Lazycow-4d6b45?style=for-the-badge" width="300" alt="Download Lazycow"></a>
 
@@ -20,6 +20,102 @@ Windows 10 or 11, Mac with Apple silicon, or Linux. No coding: download, unzip, 
 Made for small hotels, guesthouses, cafés, shops and creators · [日本語](README.ja.md)
 
 </div>
+
+## In short
+
+- **What it does:** you give it a folder of phone videos. It finds the good moments and makes short videos with words and music.
+- **What you do:** watch each one, and press **Approve** or **Reject**. Nothing goes out before that.
+- **What it costs:** nothing, for you and for a company of up to 3 people ([larger ones](#licence)). It runs on your own computer, and you need no account.
+- **What it takes:** 10 to 30 minutes to set up, once. After that, about ten minutes a week.
+
+## Watch how
+
+Short films with a voice and subtitles. Press a picture. [All of them on one page](https://kensaur.us/lazycow/guide/), and [the same in writing](docs/user-guide.md).
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/guide/#idea"><img src="docs/img/howto/en/idea.webp" alt="Open the film: What is it?"></a><br/><b>What is it?</b></td>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/guide/#install-windows"><img src="docs/img/howto/en/install-windows.webp" alt="Open the film: 1. Put it on your computer"></a><br/><b>1. Put it on your computer</b></td>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/guide/#add"><img src="docs/img/howto/en/add.webp" alt="Open the film: 2. Bring in your videos"></a><br/><b>2. Bring in your videos</b></td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/guide/#make"><img src="docs/img/howto/en/make.webp" alt="Open the film: 3. Make a video"></a><br/><b>3. Make a video</b></td>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/guide/#watch"><img src="docs/img/howto/en/watch.webp" alt="Open the film: 4. Watch it, say yes"></a><br/><b>4. Watch it, say yes</b></td>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/guide/#post"><img src="docs/img/howto/en/post.webp" alt="Open the film: 5. Put it out"></a><br/><b>5. Put it out</b></td>
+</tr>
+</table>
+
+## Three steps
+
+### 1. Download and double-click
+
+1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) and unzip it somewhere you will keep it. That folder is the program.
+2. Double-click **Start Lazycow**.
+   - Windows says "Windows protected your PC"? Choose **More info**, then **Run anyway**. Windows has not seen this file before. [Read every line of it](scripts/bootstrap/windows.ps1).
+   - Mac, the first time: open **Start Lazycow.command** once, then **System Settings › Privacy & Security › Open Anyway**.
+   - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
+3. A window full of writing opens. That is normal. Press Enter at each question, and leave it. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then opens in your browser.
+
+If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).
+
+<details>
+<summary>Not sure your computer can run it? A 10-second check that installs nothing</summary>
+
+It says READY, SLOW or BLOCKED, and why. The setup runs the same check first, so you can skip this.
+
+Windows (PowerShell):
+
+```
+irm https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.ps1 | iex
+```
+
+Mac or Linux (Terminal):
+
+```
+curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.sh | sh
+```
+
+</details>
+
+### 2. Add your videos
+
+Drop them on the page, or choose a folder. Still on your phone? Press **From my phone** in **Footage › Add footage**. Then press the kind of place you have: a cafe, an inn, a campsite, a shop. Your first reel, a short upright video, starts by itself.
+
+No videos at hand? Press **Try it with a sample cafe**: it makes a reel from ten photos of a cafe that does not exist.
+
+### 3. Watch it, then press Approve
+
+Make it shorter, change a picture or the words if you like. Then send it to your phone and post it yourself, or connect an account and Lazycow posts it for you. The page shows each step; YouTube and Facebook need some setting up, once (about 10 minutes for YouTube).
+
+![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](docs/img/approve.gif)
+
+### Lost? Ask the cow
+
+She stands at the bottom of every page and says what comes next. Her black button takes you there. Press her to see the whole way.
+
+![The way: a pixel map of the five steps from footage to results; a press on a stop walks the cow there and shows what to do](docs/img/pages/way.gif)
+
+### Something to come back to
+
+Every clip you film is a flower. Every video builds the barn. There are three small goals a week, and a missed week takes nothing away. Not for you? [Switch it off](docs/pasture.md).
+
+![The pasture: flowers for clips, a barn and a windmill for videos, letters in the sky for posts, and three goals for the week](docs/img/pages/pasture.gif)
+
+Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then [what to film](docs/filming-guide.md). To look something up: [the handbook](docs/handbook.md), page by page.
+
+## Before and after
+
+<img src="docs/media/before-after.gif" width="720" alt="Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.">
+
+| Today | With Lazycow |
+|:--|:--|
+| Hundreds of clips on your phone, none posted | It finds the good moments in your folder |
+| An evening per video in an editor | Short vertical reels, cut to free music |
+| You forget to post for weeks | A week of posts after you approve each one: booked, or ready for you to post |
+| You don't know what to film | It tells you what to film next |
+
+- **Nothing is posted until you press Approve.** AI can make drafts. It cannot approve.
+- **Your footage stays on your computer.** The studio only reads your files. Clips leave it only in posts you approve, or if you add a key for a paid AI tool.
 
 ## See the app
 
@@ -54,73 +150,7 @@ See what goes out each day, at what time and on which network.<br/><br/>
 </tr>
 </table>
 
-*This is our own studio, making reels for Tsumagoi Work&Camp in Gunma (everyone on camera agreed). The app is in English and Japanese. [Watch the 40-second demo](docs/media/lazycow-demo.mp4).*
-
-## Before and after
-
-<img src="docs/media/before-after.gif" width="720" alt="Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.">
-
-| Today | With Lazycow |
-|:--|:--|
-| Hundreds of clips on your phone, none posted | It finds the good moments in your folder |
-| An evening per video in an editor | Short vertical reels, cut to free music |
-| You forget to post for weeks | A week of posts after you approve each one: booked, or ready for you to post |
-| You don't know what to film | It tells you what to film next |
-
-- **Nothing is posted until you press Approve.** AI can make drafts. It cannot approve.
-- **Your footage stays on your computer.** The studio only reads your files. Clips leave it only in posts you approve, or if you add a key for a paid AI tool.
-
-## Three steps
-
-### 1. Download and double-click
-
-1. [Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip) and unzip it somewhere you will keep it.
-2. Double-click **Start Lazycow**.
-   - Windows says "Windows protected your PC"? Choose **More info**, then **Run anyway**. The file is new, not bad. [Read every line of it](scripts/bootstrap/windows.ps1).
-   - Mac, the first time: open **Start Lazycow.command** once, then **System Settings › Privacy & Security › Open Anyway**.
-   - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
-3. Press Enter at each question, and leave it. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then opens in your browser.
-
-If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).
-
-<details>
-<summary>Not sure your computer can run it? A 10-second check that installs nothing</summary>
-
-It says READY, SLOW or BLOCKED, and why. The setup runs the same check first, so you can skip this.
-
-Windows (PowerShell):
-
-```
-irm https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.ps1 | iex
-```
-
-Mac or Linux (Terminal):
-
-```
-curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.sh | sh
-```
-
-</details>
-
-### 2. Add your videos
-
-Drop them on the page, or choose a folder. Pick the story closest to your place: a cafe, an inn, a campsite, a shop. Your first reel starts by itself.
-
-No videos at hand? Press **Try it with a sample cafe**: it makes a reel from ten photos of a cafe that does not exist.
-
-### 3. Watch it, then press Approve
-
-Trim it, swap a clip or change the words if you like. Then send it to your phone and post it yourself, or connect an account and Lazycow posts it for you. YouTube and Facebook need a one-time setup (about 10 minutes for YouTube).
-
-![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](docs/img/approve.gif)
-
-### Never lost
-
-A small cow on every page says what the page is for, what to do next, and how to make better reels and reach more people. Press her for the whole way.
-
-![The way: a pixel map of the five steps from footage to results; a press on a stop walks the cow there and shows what to do](docs/img/pages/way.gif)
-
-Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then the [user guide](docs/user-guide.md), page by page, and the [filming guide](docs/filming-guide.md).
+*This is our own studio, making reels for Tsumagoi Work&Camp in Gunma (everyone on camera agreed). The app is in English and Japanese.*
 
 ## What it posts for you
 

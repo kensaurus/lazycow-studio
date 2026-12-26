@@ -1,7 +1,7 @@
 /**
  * FILE: scripts/backup.mjs
  * PURPOSE: Backups from a terminal, with no Python on the PATH: finds the studio's own Python and runs py/studio/backup.py.
- * USAGE: npm run backup -- status | now | restore "<zip>" [--project <id>]     (docs/user-guide.md: Backups)
+ * USAGE: npm run backup -- status | now | restore "<zip>" [--project <id>]     (docs/handbook.md: Backups)
  * NOTES: Close the studio before a restore. Prints what happened in words; exit code 1 when it did not work.
  */
 import { spawnSync } from "node:child_process";

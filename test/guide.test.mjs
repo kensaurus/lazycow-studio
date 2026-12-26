@@ -56,7 +56,7 @@ test("what it says now comes from the numbers, and it is quiet when nothing is a
 });
 test("on a return visit it first says what the numbers ask for, whichever answer comes first", () => {
   const js = read("server/ui/js/58-guide.js").replace(/\r\n/g, "\n"), cut = (from) => { const i = js.indexOf(from); assert.ok(i > 0, from); return js.slice(i, js.indexOf("\n}\n", i) + 3); };
-  const run = new Function("G", "fresh", "seen", "day", `let overviewLoaded = false, page = "home", lang = "en"; const store = {}, el = { dataset: {}, hidden: true, innerHTML: "", querySelector: () => null, contains: () => false };
+  const run = new Function("G", "fresh", "seen", "day", `let overviewLoaded = false, GM = { v: null }, page = "home", lang = "en"; const store = {}, el = { dataset: {}, hidden: true, innerHTML: "", querySelector: () => null, contains: () => false };
     const document = { getElementById: () => el, documentElement: { dataset: {} } }, atHome = () => true, gdAddr = () => "home", ctSec = () => "today", tr = (k) => k, esc = (x) => x, lsSet = () => {}, gdTalk = () => {}, gdFocus = () => "", gdFold = () => {}, pxCow = () => "", setTimeout = () => {};
     const Date = { now: () => day * 864e5 }, gdSeen = new Set(seen), gdHtml = (a) => gdLines(a)[GD.i % gdLines(a).length].kind, GD = { v: { old: true, now: [], pages: G.pages, tips: G.tips, steps: G.steps }, at: "", i: 0, off: false, open: false };
     ${/^const gdT = .*$/m.exec(js)[0]}\n${cut("function gdLines(")}\n${cut("function gdPaint(")}
@@ -64,4 +64,24 @@ test("on a return visit it first says what the numbers ask for, whichever answer
   const fresh = { ...of([reel("a", "rendered")]), pages: G.pages };
   for (const day of [0, 1, 2]) assert.deepEqual(run(G, fresh, ["home"], day), ["page", "page", "now"], `day ${day}`);
   assert.deepEqual(run(G, fresh, [], 0), ["page", "page", "page"], "the first visit says what the page is for");
+});
+
+test("this week's goal speaks where its work is done and on Today, after what waits for somebody, and never when it is off", () => {
+  const js = read("server/ui/js/58-guide.js").replace(/\r\n/g, "\n"), i = js.indexOf("function gdLines("), src = js.slice(i, js.indexOf("\n}\n", i) + 3);
+  const lines = (addr, say, on = true) => new Function("GD", "GM", `const ctSec = (p) => (["home", "guide", "log", "pasture"].includes(p) ? "today" : "make"), lang = "en";
+    ${/^const gdT = .*$/m.exec(js)[0]}\n${src}\nreturn gdLines(${JSON.stringify(addr)}).map((x) => x.kind);`)({ v: { ...of([reel("a", "rendered")]), pages: G.pages, tips: G.tips, steps: G.steps } }, { v: { on, say: say && { page: say, en: "1 more video", ja: "あと1本" } } });
+  assert.ok(lines("reels", "reels").includes("goal") && lines("home", "reels").includes("goal"));
+  const k = lines("home", "reels"); assert.ok(k.indexOf("now") < k.indexOf("goal"), k.join());
+  for (const bad of [lines("words", "reels"), lines("pasture", "reels"), lines("reels", "reels", false), lines("reels", null)]) assert.ok(!bad.includes("goal"));
+});
+
+test("the short films: each step and each page opens one that exists, in both languages", async () => {
+  const { FILMS } = await import("../scripts/howto/steps.mjs"), ids = new Set(FILMS.map((f) => f.id)), F = G.films;
+  for (const l of ["en", "ja"]) assert.match(F[l], /^https:\/\/\S+#$/, l);
+  assert.deepEqual(Object.keys(F.steps), G.steps.map((s) => s.id), "one for every step");
+  for (const [at, id] of [...Object.entries(F.steps), ...Object.entries(F.pages)]) assert.ok(ids.has(id), `${at}: ${id}`);
+  for (const p of Object.keys(F.pages)) assert.ok(G.pages[p], p);
+  // The written guide shows the same films, and every line of a film is said and written in both languages.
+  for (const [l, file] of [["en", "docs/user-guide.md"], ["ja", "docs/user-guide.ja.md"]]) for (const id of ids) assert.ok(read(file).includes(`${F[l]}${id}"`), `${file}: ${id}`);
+  for (const f of FILMS) for (const s of [f.title, f.next, ...f.steps]) assert.ok(s.en && s.ja, `${f.id}: ${JSON.stringify(s)}`);
 });

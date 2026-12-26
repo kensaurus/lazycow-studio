@@ -41,11 +41,13 @@
   - A new group: the file, its import, its line in `ROUTES` and its name in `SERVED` (the build id reads it; `test/sample.test.mjs` checks).
   - A variable that changes is never handed over as a value (the copy would go stale): it lives in the one file that uses it, or is read through a getter (`state` in `posts`).
   - Still in `review.mjs`: the page and its files, health, restart, cancel, `/api/ui`, config, jobs, events, overview, and approve / consent / reject / re-roll, which is asked last because it matches every other POST. Restart and `/api/ui` write variables the server's timers and views read.
+- `shelf.mjs`: where a reel's cut clips lie. `public/mezz` is shared by every project of this program, so a project other than the main one puts a short mark before each reel's name (`py/studio/config.py` `shelf`); at start its earlier folders move under that mark.
 - `sample.mjs`: the sample cafe behind **Try it with a sample cafe** (POST `/api/workspaces/sample`): ten photos of `examples/sample-cafe` become ten moving clips in a project of their own with every network off.
 - `assistant.mjs`, `routes/assistant.mjs`: Make › Assistant (`ui/js/52-assistant.js`, `docs/assistant.md`). Starts the person's own Claude Code with a brief and a short list of MCP tools, reads its steps, and keeps the last 20 jobs in `DATA/assistant.json`.
 - `agent-check.mjs`, `agent-log.mjs`, `routes/agent.mjs`: Settings › Claude & API (`ui/js/50-connect.js`, `docs/mcp.md` › It does not work). The first starts an MCP server and says which step fails (also `npx lazycow doctor --mcp`); the second keeps the last 200 calls of AI apps and scripts in memory, without what was sent.
 - `api-errors.mjs`: a wrong call's answer in a sentence: a missing value with an example, and 405 with the right method, read from `docs/openapi.yaml`.
 - `contents.mjs`: what the project holds, place by place, and the one thing to do next (`GET /api/contents`, the numbers on the tabs).
+- `game.mjs`, `routes/game.mjs`: the pasture (`docs/pasture.md`, page part `ui/js/60-pasture.js`): three goals a week, what has grown, the filming day, what the cow wears. It counts and never writes to a reel or a post.
 - `guide.mjs`: what the cow at the foot of every page says: the steps, advice from the project's own numbers, tips (`shared/guide.json`, `GET /api/guide`).
 - `counts.mjs`: what counts as still to go and as waiting for review. The page has the same rules in `ui/js/00-counts.js`; `test/counts.test.mjs` fails when one changes alone.
 - `py.mjs`: one short Python process per question (`python -m studio…`, the request on stdin, `RESULT {…}` back), with a time limit; the same question asked twice while it runs shares one run.

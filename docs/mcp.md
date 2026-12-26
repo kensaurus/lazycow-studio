@@ -210,7 +210,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 91 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 93 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -220,10 +220,12 @@ Tests (`npm test`):
 | --- | --- | --- |
 | `studio_status` | Is the studio up, which project, what it holds and what comes next, can this computer render, what is rendering | no |
 | `studio_guide` | What to do next, what a page is for, and tips for better videos and more viewers, each network's advice with its own page | no |
+| `weekly_goals` | This week's three small goals, how many of the last 12 weeks had something done, and the next filming day; sets their size or the day | only the goals and the day |
 | `list_reels` | Reels with their review status (draft, rendered, approved, rejected, reroll, making) | no |
 | `reel_details` | One reel: shots, music, network files, review notes, render job | no |
 | `reel_storyboard` | Each line of a reel beside the picture it is read over, before or after a render, with what the AI review saw there; with `shot`, the clips that would suit that line best | no |
 | `swap_shot` | Put one of those clips in, and render again (`render: false` saves the plan only). Refused for an approved, booked or posted reel | yes, on this computer |
+| `set_words` | Write your own words over one shot, and render again; the title and the post that quote the old words follow, and the old line's English goes out of the post. Refused for an approved, booked or posted reel | yes, on this computer |
 | `set_season` | The season a reel is posted in: `summer` keeps a picnic out of January; `auto` goes by its pictures. Nothing is rendered or posted | yes, on this computer |
 | `slow_lines` | Lines too fast to read (`check_plan`) stay up longer: the shots under them run on, then the reel renders again. No word and no picture changes | yes, on this computer |
 | `render_reel` | Render a reel planned with `render: false` | yes, on this computer |

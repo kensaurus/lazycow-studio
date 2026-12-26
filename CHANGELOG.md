@@ -2,6 +2,45 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.60.0 (2026-12-27)
+
+A reason to come back every week, and a guide with videos that anybody can follow.
+
+### Added
+- **The pasture** (`#/pasture`, under Today): a pixel pasture that grows from what is really there. Every clip is a flower, your videos build the barn,
+  every post is a letter in the air, and every week with something done is a tree. What you made before counts from the first day.
+- **Three small goals a week**: film, make, send out. They start small, follow your own pace, and you can change them. A week without work costs
+  nothing. Approving a video never counts, so a goal cannot push you to approve one.
+- **A filming day**: choose the day, the time and what to film. Put it in your calendar, or let the studio remind your phone an hour before
+  (the new `film.plan` alert).
+- **Dress up**: 14 things for the cow to wear and six friends, which come with your clips, videos, posts and weeks.
+- **Switch it off** on the page or in **Settings › General**. [docs/pasture.md](docs/pasture.md) has the rules and the studies behind them.
+- **Watch how**: eight short films with a voice and subtitles, in English and Japanese, from "What is it?" to ten minutes a week. They are at
+  <https://kensaur.us/lazycow/guide/>, and the cow and the map open the one for the page you are on. `scripts/howto-videos.mjs` makes them again.
+- **A guide anybody can follow**: [docs/user-guide.md](docs/user-guide.md) is new, short and in plain words, with a picture for each step, also in
+  Japanese. The long text, page by page, is now [docs/handbook.md](docs/handbook.md). The README starts with a summary.
+- **Your own words on a picture**: in Review, press a picture, write, and press **Use these words**. The video is
+  made again with them. The title and the post follow, and your project's rules (words never to use, no prices) are kept.
+- **From my phone** and **Send to my phone** are now one box each: a square to scan and three lines that say what to do.
+- **For agents and scripts:** the MCP tools `weekly_goals` and `set_words`, `GET` and `POST /api/game`, `GET /api/game/plan.ics`,
+  `POST /api/storyboard/say`. `studio_guide` also names the film for the next step.
+
+### Fixed
+- **The cow at the foot of the page** comes back after you leave the editor.
+- **The small cow** stands in the bar at the foot of the page, where she covers no button.
+- **New videos in a folder** show in Footage as soon as they are read. While the studio reads the first ones, the page says that they are coming.
+- **One press starts the first video, and it is made once.** After you press the kind of place, the page says that the cow is starting. Before, it
+  showed a **Make 1 reel** button for some seconds, and a press on it made a second video.
+- **Two projects with a reel of the same name** no longer mix their pictures. When two studios on one computer made such reels at the same moment,
+  one video could show the other's clips.
+- **Your first video** gives every line enough time to be read. It could come with a warning that its words were up too briefly.
+- **A video that is being made again** no longer says that it is ready, and the pictures beside it are the new ones when it is.
+- **Networks in a new project** stay as you left them. The second time the studio started, it switched on nearly every network, and each of them
+  asked for something. If that happened to you, switch off the ones you do not use in **Settings › Accounts**.
+- **The search in Footage** keeps the letters you type while the list is still loading.
+- **Questions on a picture** in Review fit any place, and the editor warns about fewer things that need nothing from you.
+- **Messages in plain words** on Footage, Words and the first pages.
+
 ## 0.59.0 (2026-12-26)
 
 Every page helps somebody who has never used the studio.

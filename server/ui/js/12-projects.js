@@ -33,11 +33,11 @@ function projCard(x) {
   const doneBy = q.left ? new Date(Date.now() + q.left * 1000).toLocaleTimeString(ja ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
   const rows = [
     [ico("clapper", "sm"), tr("pj.making"), q.running
-      ? `<div><b>${esc(q.running.slug)}</b> <span class="meta">${q.running.pct || 0}% · ${esc(q.running.label || "")}</span></div>${bar(q.running.pct)}
+      ? `<div><b>${esc(q.running.slug)}</b> <span class="meta">${q.running.pct || 0}% · ${esc(jobLabel(q.running.label))}</span></div>${bar(q.running.pct)}
          <div class="meta">${q.queued ? tr("pj.waiting", { n: q.queued }) + " · " : ""}${doneBy ? tr("pj.doneby", { t: doneBy }) : ""} ${link("#/making", tr("pj.see"))}</div>`
       : `<span class="meta">${tr("pj.idle")}</span>`],
     v ? [ico("play", "sm"), tr("pj.videos"), v.building
-      ? `<div><b>${tr("pj.part", { n: v.building.n })}</b> <span class="meta">${v.building.pct || 0}% · ${esc(v.building.label || "")}</span></div>${bar(v.building.pct)}
+      ? `<div><b>${tr("pj.part", { n: v.building.n })}</b> <span class="meta">${v.building.pct || 0}% · ${esc(jobLabel(v.building.label))}</span></div>${bar(v.building.pct)}
          <div class="meta">${tr("pj.vmade", { b: v.built, n: v.parts, u: v.uploaded })} ${link("#/videos", tr("pj.see"))}</div>`
       : `<span>${tr("pj.vmade", { b: v.built, n: v.parts, u: v.uploaded })}</span> ${link("#/videos", tr("pj.see"))}`] : null,
     r ? [ico("eye", "sm"), tr("pj.review"), r.review ? `<b>${tr("pj.toreview", { n: r.review })}</b> ${link("#/review", tr("pj.reviewnow"))}` : `<span class="meta">${tr("pj.nothingreview")}</span>`] : null,
@@ -391,7 +391,7 @@ function renderLog() {
 }
 
 /* Footage: the whole tagged library as a portfolio, what is used and what is not. */
-const foot = { items: [], q: "", f: "all", open: null, loading: false, job: null, g: null, session: null, src: null, picker: null };
+const foot = { items: [], q: "", typed: null, f: "all", open: null, loading: false, job: null, g: null, session: null, src: null, picker: null };
 async function loadSources() {
   try { foot.src = await api("/api/sources"); } catch (err) { foot.src = { sources: [], last: {}, watch: {}, error: err.message }; if (err.offline) foot.away = true; }
   if (atHome() && page === "footage") renderHome(true);
@@ -461,6 +461,41 @@ document.addEventListener("submit", async (e) => {
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   renderHome(true);
 });
+/* From my phone (26 Dec 2026): the drop box in one press, beside Choose a folder. Getting the clips off the phone is where a
+   newcomer stops, and the drop box was under Other ways, Phones and other people. The box stays open when this is closed. */
+let fpTimer = 0;
+function fpHtml() {
+  const d = collect?.drop, n = d?.received || 0;
+  if (collect?.error || !d?.open) return `<p class="bad" role="alert">${esc(collect?.error || tr("fp.wait"))}</p>`;
+  return `<div class="fp"><div class="fp-qr">${qrImg(d.url, tr("col.qr"))}<span lang="en">${esc(d.url)}</span></div>
+    <div><ol><li>${esc(tr("fp.1"))}</li><li>${esc(tr("fp.2"))}</li><li>${esc(tr("fp.3"))}</li></ol>
+    <p class="fp-n${n ? " on" : ""}" role="status">${ico(n ? "check" : "clock", "sm")} ${esc(n === 1 ? tr("fp.got1") : n ? tr("fp.got", { n }) : tr("fp.none"))}</p>
+    <p class="meta">${esc(tr("fp.fire"))}</p></div></div>`;
+}
+/** The box with a square for the phone's camera: clips coming in (here), a finished video going out (js/37-first-reel.js). */
+function fpOpen(title, cls = "") {
+  document.getElementById("fpBox")?.remove();
+  document.body.insertAdjacentHTML("beforeend", `<dialog id="fpBox" class="fp-box ${cls}" aria-labelledby="fpT"><div class="fp-head"><h2 id="fpT">${esc(title)}</h2><button type="button" class="icon" data-fpclose="1" aria-label="${esc(tr("src.close"))}">${ico("x", "sm")}</button></div><div data-fpbody>${loadingHtml(title)}</div><p class="tr-go"><button type="button" class="primary" data-fpclose="1" data-kind="do">${esc(tr("fp.done"))}</button></p></dialog>`);
+  const box = document.getElementById("fpBox"); box.showModal();
+  box.addEventListener("close", () => { clearInterval(fpTimer); box.remove(); if (atHome()) renderHome(true); });
+  return box;
+}
+async function fpLook() {
+  const box = document.getElementById("fpBox"); if (!box) { clearInterval(fpTimer); return; }
+  try { collect = await api("/api/intake"); } catch { return; }
+  const at = box.querySelector("[data-fpbody]"), t = fpHtml(); if (at.dataset.was !== t) { at.dataset.was = t; at.innerHTML = t; }
+}
+window.addEventListener("hashchange", () => document.getElementById("fpBox")?.close());  // another page: the box belonged to the last one
+document.addEventListener("click", async (e) => {
+  if (e.target.closest?.("[data-fpclose]") || e.target.id === "fpBox") { document.getElementById("fpBox")?.close(); return; }
+  if (!e.target.closest?.("[data-fromphone]")) return;
+  const box = fpOpen(tr("fp.btn"));
+  try { if (!collect?.drop) collect = await api("/api/intake"); if (!collect.drop?.open) collect = { ...collect, drop: (await post("/api/intake/drop", { open: true, hours: 3 })).drop }; }
+  catch (err) { collect = { error: err.message }; }
+  box.querySelector("[data-fpbody]").innerHTML = fpHtml(); clearInterval(fpTimer); if (!collect.error) fpTimer = setInterval(fpLook, 3000); else collect = null;
+});
+Object.assign(I18N.en, { "fp.btn": "From my phone", "fp.1": "Put the phone on the same Wi-Fi as this computer.", "fp.2": "Point the phone's camera at the square, and press the link that appears.", "fp.3": "Choose your videos on the phone and send them. They arrive here.", "fp.none": "Waiting for the first one", "fp.got1": "1 has arrived", "fp.got": "{n} have arrived", "fp.wait": "The studio could not open the way in from your phone. Close this and press the button again.", "fp.fire": "Windows may ask about the network the first time: press Allow. This way in closes by itself after three hours.", "fp.fire1": "Windows may ask about the network the first time: press Allow.", "fp.done": "Done" });
+Object.assign(I18N.ja, { "fp.btn": "スマホから", "fp.1": "スマホを、このパソコンと同じWi-Fiにつなぎます。", "fp.2": "スマホのカメラを四角い模様に向けて、出てきたリンクを押します。", "fp.3": "スマホで動画を選んで送ります。ここに届きます。", "fp.none": "最初の1本を待っています", "fp.got1": "1本届きました", "fp.got": "{n}本届きました", "fp.wait": "スマホからの入口を開けませんでした。閉じて、もう一度ボタンを押してください。", "fp.fire1": "初めてのとき、Windowsがネットワークについて聞くことがあります。「許可」を押してください。", "fp.fire": "初めてのとき、Windowsがネットワークについて聞くことがあります。「許可」を押してください。この入口は3時間で自動的に閉じます。", "fp.done": "できました" });
 /* Where footage comes from: every place the studio reads, what kind of place it is (a Google Drive folder synced by
    Drive for desktop, a folder on this PC, the studio's own inbox for Google Photos picks and the drop box, the Google
    Form's upload folder), how many files it holds and when it was last checked. Always open: this is the page's map. */

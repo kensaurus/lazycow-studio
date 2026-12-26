@@ -819,6 +819,33 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { description: The reel is being made right now. }
         "507": { $ref: "#/components/responses/DiskFull" }
+  /api/storyboard/say:
+    post:
+      tags: [Editing]
+      operationId: storyboardSay
+      summary: Write the words over one shot and render the reel again. The title and the post that quote the old words follow; the old line's English goes out of the post.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, shot, words]
+              properties:
+                slug: { $ref: "#/components/schemas/Slug" }
+                shot: { type: integer, minimum: 1 }
+                words: { type: string, minLength: 1, maxLength: 200, description: "At most two rows of about 28 letters (14 in Japanese). A long line is broken in two." }
+                render: { type: boolean, default: true, description: "false: save the plan only." }
+      responses:
+        "200":
+          description: "`{ slug, shot, from, to, englishLeftOut, job }`; englishLeftOut: the post had the old line in English, and it is gone; job is null with render false."
+          content:
+            application/json: { schema: { type: object, additionalProperties: true } }
+        "400": { description: "Too long to read, a shot without words, a reel a voice reads, words the project never uses (or a price, where it shows none), or a reel that is approved, booked or out." }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: The reel is being made right now. }
+        "507": { $ref: "#/components/responses/DiskFull" }
   /api/storyboard/slower:
     post:
       tags: [Editing]
@@ -3381,7 +3408,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: { type: object, required: [script], properties: { script: { type: object, description: "The script: {slug, title, accent?, snow?, skin?, music?, effects?, voice?, scenes, yt, ig, tags} (docs/user-guide.md, Explainers)." } } }
+            schema: { type: object, required: [script], properties: { script: { type: object, description: "The script: {slug, title, accent?, snow?, skin?, music?, effects?, voice?, scenes, yt, ig, tags} (docs/handbook.md, Explainers)." } } }
       responses:
         "200": { description: "{ok, errors: [str], warnings: [str], seconds, slug, scenes}" }
   /api/explainers/save:
@@ -5880,7 +5907,7 @@ paths:
       tags: [System]
       operationId: backUpNow
       summary: Make one backup now. The catalog (copied through SQLite's own backup call and checked), the reel plans, the words and the settings in one zip; no footage, no videos, no keys or sign-ins.
-      description: The studio does this by itself once a day while it is on, for every project. Putting a backup back is a command, with the studio closed - `npm run backup -- restore FILE` (docs/user-guide.md).
+      description: The studio does this by itself once a day while it is on, for every project. Putting a backup back is a command, with the studio closed - `npm run backup -- restore FILE` (docs/handbook.md).
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       responses:
         "200":
@@ -6024,7 +6051,7 @@ paths:
                 kind: { type: string, enum: [ntfy, webhook], description: "A change of kind needs the new address too." }
                 address: { type: string, maxLength: 2000, description: "ntfy - a topic name (on ntfy.sh) or the topic's full address on another server. webhook - the address to POST to. Empty removes the address and the key and turns alerts off." }
                 key: { type: string, maxLength: 400, description: "ntfy - an access token, sent as a Bearer header. webhook - the signing secret. Empty removes it; a new address never keeps the old one." }
-                events: { type: object, additionalProperties: false, properties: { post.failed: { type: boolean }, post.missed: { type: boolean }, signin: { type: boolean }, reel.ready: { type: boolean }, film.next: { type: boolean } } }
+                events: { type: object, additionalProperties: false, properties: { post.failed: { type: boolean }, post.missed: { type: boolean }, signin: { type: boolean }, reel.ready: { type: boolean }, film.plan: { type: boolean }, film.next: { type: boolean } } }
                 filmDay: { type: integer, minimum: 0, maximum: 6, description: "The weekday of the filming list, 0 Sunday to 6 Saturday, from 9:00 in the audience's time zone." }
                 lang: { type: string, enum: [en, ja], description: "The language of the messages." }
       responses:
@@ -6787,6 +6814,43 @@ paths:
       description: Texts are in English and Japanese. A tip about a network has `source` (that network's own page) and `read`, the day it was last read there. A tip without one is the studio's own advice.
       responses:
         "200": { description: "{at, next, steps: [{id, go, en: {goal, do}, ja, n, done, here, skip?}], now: [{id, for: video | reach, n, page, en, ja}], pages: {<page>: {en, ja, next, also}}, tips: [{id, step, for, pages, en, ja, source?: {name, url, read}}]}" }
+  /api/game:
+    get:
+      tags: [Projects]
+      operationId: getGame
+      summary: The pasture - this week's three goals, the last twelve weeks, what has grown, the filming day, and what the cow can wear.
+      description: Counted from the clips, videos and posts that are really there. Nothing is ever lost, and an approval never counts (docs/pasture.md). `known` is false while the studio is still counting.
+      responses:
+        "200": { description: "{on, known, first, week: {start, end, left}, goals: [{id: film | make | post, page, n, of, left, done, chosen, max, en: {title, line}, ja}], all, weeks: [{start, clips, made, out, kinds}], busy, away, totals: {clips, made, out, weeks}, ladder: [{of, n, last, next}], wear: {hat, neck, coat}, items: [{id, on, need, have, now, en, ja}], friends, plan: {day, time, what, at, state: ahead | today | done | passed} or null, say, fresh: [id]}" }
+    post:
+      tags: [Projects]
+      operationId: setGame
+      summary: Change the goals, the filming day or what the cow wears. Answers what getGame answers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                on: { type: boolean, description: Show the goals on Today }
+                sizes: { type: object, description: "How many a week; null follows the person's own pace again", properties: { film: { type: [integer, "null"], minimum: 1, maximum: 50 }, make: { type: [integer, "null"], minimum: 1, maximum: 20 }, post: { type: [integer, "null"], minimum: 1, maximum: 20 } } }
+                plan: { type: [object, "null"], description: "The next filming day in the project's time zone; null takes it away", properties: { day: { type: string, format: date }, time: { type: string, example: "10:00" }, what: { type: string, maxLength: 120 } }, required: [day, time] }
+                wear: { type: object, properties: { hat: { type: [string, "null"] }, neck: { type: [string, "null"] }, coat: { type: [string, "null"] } } }
+                seen: { type: boolean, description: What is new was shown }
+      responses:
+        "200": { description: The same as getGame }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/game/plan.ics:
+    get:
+      tags: [Projects]
+      operationId: getFilmingDayCalendar
+      summary: The filming day as a calendar file, with a reminder an hour before.
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [en, ja] } }
+      responses:
+        "200": { description: An iCalendar file, content: { text/calendar: { schema: { type: string } } } }
+        "404": { description: No filming day is set }
   /api/projects/summary:
     get:
       tags: [Projects]

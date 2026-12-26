@@ -151,10 +151,10 @@ def test_the_folder_watch_and_google_photos_picks_get_the_look_after_tagging(cli
     monkeypatch.setattr("sys.argv", ["studio", "sources", "watch"])
     cli.main()
     printed = capsys.readouterr().out
-    assert ("STAGE 3/4 tagging" in printed) is on and ("STAGE 3/3 tagging" in printed) is not on
+    assert ("STAGE 3/4 looking at the new" in printed) is on and ("STAGE 3/3 looking at the new" in printed) is not on
     got = gphotos.import_session("s1")
     printed = capsys.readouterr().out
-    assert got["downloaded"] == 1 and ("STAGE 2/3 tagging" in printed) is on
+    assert got["downloaded"] == 1 and ("STAGE 2/3 looking at the new" in printed) is on
     # after_tagging is the one place that decides; it is called after each tagging either way and is a no-op when off
     assert seen == (["4/4", "3/3"] if on else ["4/3", "3/2"])
 

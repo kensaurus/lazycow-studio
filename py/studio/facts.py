@@ -15,7 +15,7 @@ DEPENDENCIES: studio.config (RANCH, RANCH_DATA, DATA, SPEC), studio.brand, studi
 USAGE: python -m studio explainer facts [--check]
 NOTES: A script that cites no facts at all is a legacy script: its ungrounded numbers and repeated lines are warnings,
        never errors, so drafts made before the registry still load. The filler list is shared/spec.json "slop" (brand-
-       neutral) plus the project's own (shared/ranch/brand.json "slop" in the ranch workspace); docs/user-guide.md
+       neutral) plus the project's own (shared/ranch/brand.json "slop" in the ranch workspace); docs/handbook.md
        "Facts, repeats and filler" says how to edit both.
 """
 from __future__ import annotations

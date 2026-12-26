@@ -315,7 +315,7 @@ function drawPreview() {
   } else {
     pi.style.display = "none"; pv.style.display = "";
     let src, at;
-    if (s.mezz && s.mezzIndex != null) { src = file(`${MEDIA_MEZZ}\\${reel.slug}\\${String(s.mezzIndex).padStart(2, "0")}_${aspect === "16x9" ? "w" : "t"}.mp4`); at = local; }
+    if (s.mezz && s.mezzIndex != null) { src = file(`${MEDIA_MEZZ}${reel.slug}\\${String(s.mezzIndex).padStart(2, "0")}_${aspect === "16x9" ? "w" : "t"}.mp4`); at = local; }
     else if (s.assetId) { src = "/proxy?id=" + s.assetId; at = inPoint(s) + local; }
     if (src && pv.dataset.src !== src) { pv.dataset.src = src; pv.src = src; pv.addEventListener("loadedmetadata", () => { pv.currentTime = at; if (playing) pv.play().catch(() => {}); }, { once: true }); }
     else if (src && (i !== pvShot || Math.abs(pv.currentTime - at) > 0.25)) { pv.currentTime = at; }
@@ -1400,7 +1400,7 @@ const PROB = {
     this.raw = [...items, ...own];
     this.draw();
   },
-  /* What only this page knows: a network booked through your Chrome that nobody has checked is signed in there (your
+  /* What only this page knows: a network with posts through your Chrome that nobody has checked is signed in there (your
      "I'm signed in" lives in this browser). One line each, until it is checked on Settings › Accounts. Said in both
      languages, like the server's. */
   async local() {
@@ -1411,7 +1411,8 @@ const PROB = {
     if (!helperView || Date.now() - (this.helperAt || 0) > 10 * 60_000) { try { helperView = await api("/api/helper"); this.helperAt = Date.now(); } catch { /* no helper: nothing to say */ } }
     for (const n of ["line-oa", "pinterest", "linkedin", "x", "tiktok", "gbp"]) {
       const s = chanOf(n);
-      if (!s || s.off || !helperView) continue;
+      // Only a network this project posts to: a newcomer's first yes brought six of these, one for every site there is (26 Dec 2026).
+      if (!s || s.off || !helperView || !postsLog.some((p) => p.network === n && p.status !== "dropped")) continue;
       const seen = helperView?.signins?.[n] ?? null, said = +lsGet("studio.signedin." + n, 0);
       if (seen === true || (seen === null && (planLeaves(n) || signedByPosts(n) || (said && Date.now() - said < 30 * 864e5)))) continue;
       const name = NET_NAME[n] || n;

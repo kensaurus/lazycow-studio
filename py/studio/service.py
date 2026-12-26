@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -282,19 +283,35 @@ def _made_view(made, reel: dict | None = None) -> dict | None:
     return {**out, "cut": cut} if cut else out
 
 
-_COUNTS: dict = {"at": 0.0, "data": {}, "rows": {}}
+_COUNTS: dict = {"at": 0.0, "mark": None, "data": {}, "rows": {}, "ours": []}
+
+
+def _library_mark() -> tuple:
+    """How many clips the library has and the newest one: a cheap look that says whether there are new ones."""
+    from studio.db import connect
+
+    try:
+        with connect() as con:
+            return tuple(con.execute("SELECT COUNT(*), MAX(asset_id) FROM library").fetchone())
+    except sqlite3.Error:
+        return ()
 
 
 def _library_rows() -> dict:
-    """file name (lower) -> library row; refreshed at most once a minute."""
+    """file name (lower) -> library row; read again after a minute, or as soon as clips were added (26 Dec 2026: a
+    new studio with its first 16 clips went on asking for footage for a minute)."""
     import time
 
-    if time.time() - _COUNTS["at"] > 60:
+    old = time.time() - _COUNTS["at"]
+    mark = _library_mark() if 0.5 < old <= 60 else _COUNTS["mark"]
+    if old > 60 or mark != _COUNTS["mark"]:
+        _COUNTS["mark"] = _library_mark()
         from studio.library import items
 
         rows = items("", {}, limit=100000)
         ranch = [r for r in rows if r["place"].startswith("ranch")]
         _COUNTS["rows"] = {r["file"].lower(): r for r in rows}
+        _COUNTS["ours"] = ranch
         _COUNTS["data"] = {
             "ranch": len(ranch),
             "videos": sum(r["kind"] == "video" for r in ranch),
@@ -714,6 +731,10 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
         project["made"] = {"by": "auto" if by == "auto" else "person", "at": datetime.now().astimezone().isoformat(timespec="seconds"), "steer": steer,
                            "sameness": same, **({"premise": why_kind} if why_kind else {})}
         save(project)
+        if all(p["slug"] == slug for p in all_projects()):
+            from studio.storyboard import first_reel
+
+            project = first_reel(slug) or project
         novelty.forget()  # the next theme's reel is judged against this one too
         if steer.get("mode") in ("learned", "explore", "results"):
             from studio.learn import note_lesson
@@ -1030,7 +1051,7 @@ def handle(req: dict) -> object:
     if cmd == "contents":  # what the project holds in files (studio.contents), for the numbers on the tabs
         from studio import contents
 
-        return contents.view()
+        return contents.view(_library_rows() and _COUNTS["ours"])
     if cmd == "overview":
         return _overview()
     if cmd == "review_list":

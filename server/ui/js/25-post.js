@@ -215,7 +215,7 @@ Object.assign(I18N.en, { "p30_sc.short": "AI score: not predictive yet",
   "p30_sc.untrusted": "The AI review's score has not gone with views here (rank correlation {r}; it counts from 0.3), so no number is shown. Its notes on words and picture still apply." });
 Object.assign(I18N.ja, { "p30_sc.short": "AIスコア：まだ当てになりません",
   "p30_sc.untrusted": "AIレビューのスコアは、ここでは再生数と連動していません（順位相関 {r}、0.3 から使います）。そのため数字は出しません。言葉と映像についての指摘は有効です。" });
-/* BL-218 (30 Nov 2026): counts named for what they count (docs/user-guide.md › What each count counts). */
+/* BL-218 (30 Nov 2026): counts named for what they count (docs/handbook.md › What each count counts). */
 Object.assign(I18N.en, { "am.hub": "{n} networks" });
 Object.assign(I18N.ja, { "am.hub": "SNS {n}" });
 /* Send to my phone (BL-239): the reel's file and words on a page a phone on the same Wi-Fi opens by QR

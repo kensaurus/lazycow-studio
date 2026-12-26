@@ -24,7 +24,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from studio.config import DATA, RANCH, RANCH_BRAND, RANCH_DRIVE, ROOT, SOURCE, ffmpeg_bin, on_network, ranch_data
+from studio.config import DATA, RANCH, RANCH_BRAND, RANCH_DRIVE, ROOT, SOURCE, ffmpeg_bin, on_network, ranch_data, shelf
 from studio.guard import assert_copy
 from studio.ingest import is_output
 from studio.remotion import _loud
@@ -83,6 +83,11 @@ def _made_before() -> bool:
         except OSError:
             return False
 
+    try:  # a level in ui.json before anything was made: the project began on 0.27 or later (server/uiprefs.mjs keepNetworksOnUpgrade)
+        if json.loads((DATA / "ui.json").read_text(encoding="utf-8")).get("level"):
+            return False
+    except (OSError, ValueError, AttributeError):
+        pass
     if _any(PROJECTS, lambda n: bool(_re.fullmatch(r"[a-z0-9-]+\.json", n))):
         return True
     if _any(DATA / "stills", lambda n: not n.startswith(("_", "."))) or (DATA / "vlog-plan.json").is_file():
@@ -326,7 +331,7 @@ def picked(slug: str, shot: dict) -> float | None:
     if shot.get("start") is not None or shot.get("ai_clip") or Path(str(shot["src"])).suffix.lower() in PHOTO_EXT:
         return None
     try:
-        at = json.loads((ROOT / "public" / "mezz" / slug / "picks.json").read_text(encoding="utf-8"))[_pick_key(shot)]["start"]
+        at = json.loads((ROOT / "public" / "mezz" / shelf(slug) / "picks.json").read_text(encoding="utf-8"))[_pick_key(shot)]["start"]
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return float(at)
@@ -340,7 +345,7 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
         raise RuntimeError(f"{reel['slug']}: " + "; ".join(problems))
     tall, wide, meta, plans = [], [], [], []
     shown_memo: dict = {}  # one ledger for every shot's avoid (_shown_elsewhere)
-    mezz = ROOT / "public" / "mezz" / reel["slug"]
+    mezz = ROOT / "public" / "mezz" / shelf(reel["slug"])
     cache_path = mezz / "picks.json"
     cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
     from studio.formats import verdict
@@ -456,7 +461,7 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
             push = 0.0 if move or (is_photo and shot.get("glide") and not enh) else (0.09 if is_photo and not enh else 0.04)
             if not move and shot.get("push") is not None:  # a treatment's own push-in (studio.arcs: "punch")
                 push = float(shot["push"])
-            bucket.append({"src": f"mezz/{reel['slug']}/{out.name}", "durationSec": shot["sec"], "push": push})
+            bucket.append({"src": f"mezz/{shelf(reel['slug'])}/{out.name}", "durationSec": shot["sec"], "push": push})
         meta.append({"i": i, "src": src, "rel": shot["src"], "sec": shot["sec"], "role": shot.get("role", ""), **pick, "color": color_meta, "stab": stab_meta,
                      "speed": float(shot.get("speed", 1.0) or 1.0), "treat": shot.get("treat")})
     drop_stale_shots(mezz, len(reel["shots"]))
@@ -606,13 +611,13 @@ def _bed(reel: dict, seconds: float) -> dict | None:
     if not bed:
         return None
     src = resolve(bed["src"])
-    dest = ROOT / "public" / "mezz" / reel["slug"] / "bed.m4a"
+    dest = ROOT / "public" / "mezz" / shelf(reel["slug"]) / "bed.m4a"
     subprocess.run(
         [str(ffmpeg_bin()), "-y", "-ss", f"{bed['start']:.2f}", "-t", f"{seconds + 0.5:.2f}", *only_footage(src), "-i", str(src), "-vn",
          "-af", "afade=t=in:d=0.4,highpass=f=60,loudnorm=I=-24:TP=-3", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "160k", str(dest)],
         check=True, capture_output=True, timeout=180,
     )
-    return {"src": f"mezz/{reel['slug']}/bed.m4a", "volume": bed.get("volume", 0.5), "from": str(src)}
+    return {"src": f"mezz/{shelf(reel['slug'])}/bed.m4a", "volume": bed.get("volume", 0.5), "from": str(src)}
 
 
 def x_length(text: str) -> int:
@@ -906,7 +911,7 @@ def place_words(reel: dict) -> list[dict]:
     """Beats with a `side` for each line, measured on the graded 9:16 shot it sits on."""
     from studio.shot import measure
 
-    mezz = ROOT / "public" / "mezz" / reel["slug"]
+    mezz = ROOT / "public" / "mezz" / shelf(reel["slug"])
     starts, t = [], 0.0
     for s in reel["shots"]:
         starts.append(t)
@@ -949,7 +954,7 @@ def behind_layer(reel: dict, look: str | None) -> str | None:
     src = Path(b["file"])
     if not src.exists():
         return None
-    shot = ROOT / "public" / "mezz" / reel["slug"] / "00_t.mp4"
+    shot = ROOT / "public" / "mezz" / shelf(reel["slug"]) / "00_t.mp4"
     if b.get("stamp"):
         try:
             now = f"{shot.stat().st_size}-{int(shot.stat().st_mtime)}"
@@ -957,11 +962,11 @@ def behind_layer(reel: dict, look: str | None) -> str | None:
             now = "none"
         if now != b["stamp"]:
             return None  # the opening shot was rendered again differently: the cut-out would sit off the subject
-    dest = ROOT / "public" / "mezz" / reel["slug"] / "00_fg.webm"
+    dest = ROOT / "public" / "mezz" / shelf(reel["slug"]) / "00_fg.webm"
     dest.parent.mkdir(parents=True, exist_ok=True)
     if not dest.exists() or dest.stat().st_size != src.stat().st_size:
         shutil.copyfile(src, dest)
-    return f"mezz/{reel['slug']}/00_fg.webm"
+    return f"mezz/{shelf(reel['slug'])}/00_fg.webm"
 
 
 def foley_track(reel: dict, gain: float = 0.8) -> list[dict]:
@@ -1014,7 +1019,7 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     from studio.layers import render as render_layers
 
     # The second picture track (V2): cutaways and insets over the running shots (studio.layers).
-    ltall, lwide, lmeta = render_layers(reel, ROOT / "public" / "mezz" / reel["slug"], bool(reel.get("blurFaces")))
+    ltall, lwide, lmeta = render_layers(reel, ROOT / "public" / "mezz" / shelf(reel["slug"]), bool(reel.get("blurFaces")))
     total = sum(s["sec"] for s in reel["shots"])
     bed = _bed(reel, total)
     beats = open_on_words(spoken_spans(place_words(reel), reel.get("voice"), reel.get("spokenWords", True)))
@@ -1326,7 +1331,7 @@ def write_manifest(reel: dict, meta: list[dict], masters: dict[str, Path], bed: 
         info = _probe(src)
         mid = m["start"] + m["sec"] / 2
         thumb = frames / f"{m['i']:02d}_thumb.jpg"
-        _cover(ROOT / "public" / "mezz" / reel["slug"] / f"{m['i']:02d}_t.mp4", m["sec"] / 2, thumb, (180, 320))
+        _cover(ROOT / "public" / "mezz" / shelf(reel["slug"]) / f"{m['i']:02d}_t.mp4", m["sec"] / 2, thumb, (180, 320))
         proof = frames / f"{m['i']:02d}_grade.jpg"
         try:
             before_after(src, mid, proof, (540, 960))

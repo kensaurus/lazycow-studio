@@ -5,6 +5,7 @@ from pathlib import Path
 import studio.ai as ai
 import studio.reels as reels
 from studio import projects
+from studio.config import shelf
 from tests.test_ai import env, make_reel, use, fal_routes  # noqa: F401 - the shared fixture and fakes
 
 PRICE = {"unit_price": 0.000575, "unit": "compute seconds", "source": "test"}
@@ -45,8 +46,8 @@ def test_the_build_uses_the_cut_out_only_while_it_matches(tmp_path, monkeypatch)
     fg = tmp_path / "fg.webm"
     fg.write_bytes(b"webm")
     reel = {"slug": "r-1", "shots": [{"src": "a.mp4", "sec": 2.0, "ai_behind": {"file": str(fg), "src": "a.mp4", "sec": 2.0}}]}
-    assert reels.behind_layer(reel, None) == "mezz/r-1/00_fg.webm"
-    assert (tmp_path / "public" / "mezz" / "r-1" / "00_fg.webm").read_bytes() == b"webm"
+    assert reels.behind_layer(reel, None) == f"mezz/{shelf('r-1')}/00_fg.webm"
+    assert (tmp_path / "public" / "mezz" / shelf("r-1") / "00_fg.webm").read_bytes() == b"webm"
     assert reels.behind_layer(reel, "whip") is None
     moved = {**reel, "shots": [{**reel["shots"][0], "src": "b.mp4"}]}
     assert reels.behind_layer(moved, None) is None, "the opening shot changed: the old cut-out is not used"
@@ -60,11 +61,11 @@ def test_a_cut_out_from_an_older_render_of_the_shot_is_left_out(tmp_path, monkey
     monkeypatch.setattr(reels, "ROOT", tmp_path)
     fg = tmp_path / "fg.webm"
     fg.write_bytes(b"webm")
-    shot = tmp_path / "public" / "mezz" / "r-1" / "00_t.mp4"
+    shot = tmp_path / "public" / "mezz" / shelf("r-1") / "00_t.mp4"
     shot.parent.mkdir(parents=True)
     shot.write_bytes(b"render one")
     stamp = f"{shot.stat().st_size}-{int(shot.stat().st_mtime)}"
     reel = {"slug": "r-1", "shots": [{"src": "a.mp4", "sec": 2.0, "ai_behind": {"file": str(fg), "src": "a.mp4", "sec": 2.0, "stamp": stamp}}]}
-    assert reels.behind_layer(reel, None) == "mezz/r-1/00_fg.webm"
+    assert reels.behind_layer(reel, None) == f"mezz/{shelf('r-1')}/00_fg.webm"
     shot.write_bytes(b"render two, steadied")  # the opening shot was rendered again differently
     assert reels.behind_layer(reel, None) is None

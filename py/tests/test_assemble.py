@@ -85,3 +85,19 @@ def test_a_four_or_five_shot_theme_still_makes_a_reel_long_enough_to_render():
     chosen = [{"sec": 1.0, "cand": {"kind": "photo", "duration": None}}, {"sec": 1.5, "cand": {"kind": "video", "duration": 2.0}}]
     _reach_min_length(chosen)
     assert [c["sec"] for c in chosen] == [2.0, 1.5]
+
+
+def test_a_post_asks_in_its_own_language_and_keeps_its_spaces():
+    """An English guesthouse got a Japanese question about working in the mountains, and "Slow down.A quiet room" (26 Dec 2026)."""
+    import random
+
+    from studio.assemble import shape_caption
+
+    en = ["A quiet room is ready.", "Wake up to the morning light."]
+    for shape in ("ask", "stack", "lead-line", "list", "short"):
+        first, second = shape_caption(shape, "Stay a night. Slow down.", "", en, ["", ""], random.Random(1))
+        assert first.isascii() and ".A" not in first and ".W" not in first, shape
+        assert "\n\n" not in second or second.strip(), "no question on its own"
+    assert shape_caption("ask", "Stay a night. Slow down.", "", en, ["", ""], random.Random(1))[1] == ""
+    first, _ = shape_caption("ask", "Une nuit au calme.", "", ["Une chambre avec vue."], [""], random.Random(1))
+    assert first == "Une nuit au calme.\nUne chambre avec vue.", "no question in a language the studio has none for"

@@ -1,6 +1,6 @@
 # Reference
 
-Everything the [README](../README.md) leaves out: running from the code, every feature, accounts and settings. Page by page: the [user guide](user-guide.md). How it works inside: [Architecture](architecture.md).
+Everything the [README](../README.md) leaves out: running from the code, every feature, accounts and settings. In plain words, with videos: [how to use Lazycow](user-guide.md). Page by page: the [handbook](handbook.md). How it works inside: [Architecture](architecture.md).
 
 ## Quick start
 
@@ -48,7 +48,7 @@ It downloads the newest version, checks it, and replaces the program's own files
 
 **Repair.** `npx lazycow@latest update --force` puts every program file back and runs the setup again, which checks every part and downloads what is missing. Without Node, run the setup yourself from the studio folder: right-click `scripts\bootstrap\windows.ps1` › **Run with PowerShell**, or `bash scripts/bootstrap/mac.sh` (`linux.sh` on Linux).
 
-**Remove.** Nothing is installed for the whole computer. **First find your reels.** Open `.env` in the studio folder: the line `STUDIO_DATA=` names the folder that holds your reels, bookings and settings. With the suggested folders it is `Lazycow Studio` in your user folder, which can be **the same folder as the program**. Copy out what you want to keep: `renders` has the finished videos, and a [backup](user-guide.md#backups-and-putting-one-back) has the plans, bookings and settings. Look for a `footage` or `imports` folder there too: the setup can make one for videos you bring in.
+**Remove.** Nothing is installed for the whole computer. **First find your reels.** Open `.env` in the studio folder: the line `STUDIO_DATA=` names the folder that holds your reels, bookings and settings. With the suggested folders it is `Lazycow Studio` in your user folder, which can be **the same folder as the program**. Copy out what you want to keep: `renders` has the finished videos, and a [backup](handbook.md#backups-and-putting-one-back) has the plans, bookings and settings. Look for a `footage` or `imports` folder there too: the setup can make one for videos you bring in.
 
 Then close the studio and delete:
 
@@ -213,7 +213,7 @@ A 9-clip reel takes about 6 to 7 minutes on a 32-thread desktop, and roughly twi
 5. **Make reels**, then **Review** each one: watch, trim, swap clips, then **Approve** or **Reject**.
 6. **Settings › Accounts**: connect each network once. **Post › Plan posts** books approved reels: at most one a day and five a week per network.
 
-The step-by-step guide is [docs/user-guide.md](user-guide.md).
+The short guide with videos is [user-guide.md](user-guide.md); every page and task is in [handbook.md](handbook.md).
 
 </details>
 

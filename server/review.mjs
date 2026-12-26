@@ -38,6 +38,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { ONLY_FOOTAGE } from "./dropbox.mjs";
 import { withLimit, tiktokVideoUrl } from "./helper.mjs";
 import { blindNetworks, setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
+import { shelfPrefix, shelveOld } from "./shelf.mjs";
 import { addJob, buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, recentJobs, resolveTool, systemFacts } from "./health.mjs";
 import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, YT_PER_DAY } from "./swap.mjs";
 import { AUTO_NETS, bookingHours, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount, withChrome } from "./autoplan.mjs";
@@ -45,6 +46,8 @@ import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
 import { extraRoutes } from "./routes/extras.mjs";
 import { projectRoutes } from "./routes/projects.mjs";
 import { createAlerts } from "./notify.mjs";
+import { createGame, gameOf, momentOf, wall } from "./game.mjs";
+import { gameRoutes } from "./routes/game.mjs";
 import { notifyRoutes } from "./routes/notify.mjs";
 import { aiRoutes } from "./routes/ai.mjs";
 import { vlogsRoutes } from "./routes/vlogs.mjs";
@@ -101,7 +104,7 @@ if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -177,6 +180,8 @@ const pick = (key, fallback) => process.env[key] || FILE_ENV[key] || fallback;
 const DATA = pick("STUDIO_DATA", join(ROOT, "data"));
 const PY = pick("STUDIO_PY", process.platform === "win32" ? join(DATA, "venv", "Scripts", "python.exe") : join(DATA, "venv", "bin", "python"));
 const MEDIA = pick("STUDIO_SOURCE", join(DATA, "footage"));
+const MAIN_DATA = FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data");  // as py/studio/config.py reads it: from the file, not the shell
+shelveOld(ROOT, DATA, MAIN_DATA, WS.list.map((w) => w?.env?.STUDIO_DATA).filter((d) => typeof d === "string" && d));
 for (const f of keepPrivate(ROOT, [DATA, SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data"), ...WS.list.map((w) => w?.env?.STUDIO_DATA).filter((d) => typeof d === "string" && d)])) {
   console.error(`${f} holds keys, and other users of this computer may be able to read it: its permissions could not be changed.`);
 }
@@ -405,8 +410,9 @@ async function summaryView() {
 }
 /* What this project holds, place by place (contents.mjs): the numbers on the tabs, and what to do next. The reels and the
    posts are the last ones read (any write forgets them), so asking never makes the footage helper read them again. */
+const inFiles = () => sharedRead("contents/files", () => ask({ cmd: "contents" }), Date.now, 30_000);
 const contentsView = () => sharedRead("contents", async () => {
-  const [overview, posts, files] = await Promise.all([lastRead("overview", () => ask({ cmd: "overview" })), lastRead("posts", () => ask({ cmd: "posts" })), ask({ cmd: "contents" })].map((p) => p.catch(() => null)));
+  const [overview, posts, files] = await Promise.all([lastRead("overview", () => ask({ cmd: "overview" })), lastRead("posts", () => ask({ cmd: "posts" })), inFiles()].map((p) => p.catch(() => null)));
   let vlogs = [];
   try { vlogs = vlogsView().parts || []; } catch { /* no long videos */ }
   const making = new Set([...jobs.values()].filter((j) => ["queued", "running"].includes(j.status)).map((j) => j.slug));
@@ -419,6 +425,20 @@ async function guideView() {
   const video = { "youtube-shorts": "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", threads: "Threads", x: "X", linkedin: "LinkedIn", pinterest: "Pinterest", bluesky: "Bluesky" };  // where a short video can go
   const networks = (channelsView()?.channels || []).filter((c) => !c.off && c.id in video).map((c) => ({ id: c.id === "youtube-shorts" ? "youtube" : c.id, name: video[/** @type {keyof typeof video} */ (c.id)] }));
   return { at: new Date().toISOString(), ...guideOf({ guide: GUIDE, contents, posts: Array.isArray(posts) ? posts : posts?.posts || null, networks }) };
+}
+/* The pasture (game.mjs): this week's three goals, what has grown, the next filming day. Counted, never stored; the
+   person's own choices are in <data>/game.json. */
+const GAME = JSON.parse(readFileSync(join(ROOT, "shared", "game.json"), "utf8")), GAME_KEPT = createGame({ file: join(DATA, "game.json"), game: GAME, look: QUIET });
+async function gameView() {
+  const [contents, posts, files] = await Promise.all([contentsView(), lastRead("posts", () => ask({ cmd: "posts" })).catch(() => null), inFiles().catch(() => null)]);
+  const v = gameOf({ game: GAME, contents, days: files?.days, posts: Array.isArray(posts) ? posts : posts?.posts || null, tz: AUDIENCE_TZ, kept: GAME_KEPT.read() });
+  if (v.known) GAME_KEPT.base(v.week.start, v.totals.clips);
+  return { at: new Date().toISOString(), ...v };
+}
+/** The next filming day for the alerts, with its moment; null when none is set or the pasture is off. */
+function filmingDay() {
+  const { on, plan } = GAME_KEPT.read();
+  return on !== false && plan ? { ...plan, at: momentOf(plan.day, plan.time, AUDIENCE_TZ) } : null;
 }
 function queueSummary() {
   const live = [...jobs.values()].filter((j) => ["build", "remix"].includes(j.kind) && ["queued", "running"].includes(j.status));
@@ -2358,7 +2378,7 @@ const streams = new Set();
 let broadcastTimer = null;
 /* Every open page reads the next one ahead (server/ui/js/49-ready.js), so each is told when something was saved,
    whoever saved it: this tab, another one, or an agent over MCP. Many saves at once are one word. */
-const READS_BY_POST = new Set(["/api/ui/usage", "/api/library", "/api/agent/test"]);
+const READS_BY_POST = new Set(["/api/ui/usage", "/api/library", "/api/agent/test", "/api/game"]);
 let changedT = null;
 function tellChanged() { changedT ||= setTimeout(() => { changedT = null; forgetSharedReads(); writeEvent("changed", {}); }, 100); }
 function broadcast(event, job, now = false) {
@@ -2702,7 +2722,7 @@ const ALERTS = createAlerts({ data: DATA, studio: PKG.version, tz: AUDIENCE_TZ, 
   project: () => workspacesView().list.find((x) => x.id === (ACTIVE_WS?.id || "main")) || { id: "main", name: "Main" },
   known: async () => {
     const [o, posts] = await Promise.all([sharedRead("overview", () => ask({ cmd: "overview" })), sharedRead("posts", () => ask({ cmd: "posts" }))]).catch(() => []);
-    return { problems: PROBLEMS.open(), reels: Array.isArray(posts) ? o?.reels || null : null, posts, busy: [...jobs.values()].filter((j) => ["queued", "running"].includes(j.status)).map((j) => j.slug) };
+    return { problems: PROBLEMS.open(), reels: Array.isArray(posts) ? o?.reels || null : null, posts, busy: [...jobs.values()].filter((j) => ["queued", "running"].includes(j.status)).map((j) => j.slug), plan: filmingDay() };
   } });
 /* What Settings › Claude & API shows and its test starts: this computer's real paths, never the token itself. The port
    goes in only when the MCP server would not find it by itself (it reads .env); a token that is not in .env has to be
@@ -2749,6 +2769,7 @@ const ROUTES = [
   reelsRoutes({ HOUSE, planCheck, recutSearched, reviewAndStamp, wordsGate, madeOf, aiNotes, ask, manifests, reviewRows, send, body }),
   activityRoutes({ RENDERS, ask, PROBLEMS, tickProblems, writeEvent, send, body }),
   notifyRoutes({ alerts: ALERTS, body, send }),
+  gameRoutes({ view: gameView, keep: GAME_KEPT, body, send, today: () => wall(Date.now(), AUDIENCE_TZ).day, tz: AUDIENCE_TZ }),
   agentRoutes({ log: AGENTS, command: agentConnect, send }),
   assistantRoutes({ assistant: ASSISTANT, body, send, guard: diskGuard }),
 ];
@@ -2779,7 +2800,8 @@ async function answer(req, res) {
   // rule below (host, origin, token) sees the one real path.
   if (req.url.startsWith("/api/v1/")) req.url = "/api/" + req.url.slice(8);
   const url = new URL(req.url, "http://127.0.0.1");
-  // Opening a page counts it, and the footage search is a read with a long question: neither changes a reel, a post or a number.
+  // Opening a page counts it, the footage search is a read with a long question, and a hat for the cow is a hat: none of
+  // them changes a reel, a post or a number.
   if (req.method !== "GET" && req.method !== "HEAD" && !READS_BY_POST.has(url.pathname)) {
     forgetAroundWrite(res, tellChanged);
   }
@@ -2908,7 +2930,7 @@ async function answer(req, res) {
       let names = {};
       try { names = JSON.parse(readFileSync(join(ROOT, "shared", "looks.json"), "utf8")); } catch { /* names are a nicety */ }
       const pick = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, { label: v.label, ja: v.ja, what: v.what }]));
-      return send(res, 200, { media: MEDIA, mezz: join(ROOT, "public", "mezz"), data: DATA, audienceTz: AUDIENCE_TZ, workspace: WORKSPACE, looks: pick(names.looks), recipes: pick(names.recipes),
+      return send(res, 200, { media: MEDIA, mezz: join(ROOT, "public", "mezz"), shelf: shelfPrefix(DATA, MAIN_DATA), data: DATA, audienceTz: AUDIENCE_TZ, workspace: WORKSPACE, looks: pick(names.looks), recipes: pick(names.recipes),
         // What Settings › Claude & API shows: this computer's real paths, never the token itself.
         // The ranch workspace (its reels in ./projects, with the ranch overlay) uses ranch words; any other project does not.
         ranch: RANCH,
