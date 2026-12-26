@@ -61,6 +61,7 @@ async function mnLoad(fresh) {
 function mnHtml() {
   if (site.mn === null && !site.mnBusy) setTimeout(() => mnLoad(false), 0);
   const v = site.mn, busy = site.mnBusy || v === null;
+  if (v?.items && !busy && !v.items.length) return peopleEmptyHtml("mentions", false, `<button data-mnfresh="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("bsr.refresh"))}</button>`);
   const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 330 })}<div><h2>${esc(tr("ws_x.mn.h"))}${whyText(`${tr("ws_x.mn.hint")} ${tr("ws_x.mn.ro", { t: (v?.terms || []).join(", ") })}`)}</h2></div>
     <button data-mnfresh="1" ${busy ? "disabled" : ""} data-kind="bring">${busy ? `<span class="spin sm"></span>${esc(tr("ws_x.reading"))}` : `${ico("refresh", "sm")}${esc(tr("bsr.refresh"))}`}</button></div>`;
   let body;

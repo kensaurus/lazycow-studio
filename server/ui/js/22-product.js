@@ -144,7 +144,7 @@ function pvAddHtml() {
 /** Every app, one under the other: they are all in view, and the open one is marked. */
 function pvKitsHtml(kits) {
   return `<nav class="ve-apps" aria-label="${esc(tr("pv.kits"))}"><div class="ve-list">${kits.map((k) => `<button type="button" class="ve-app" data-pvkit="${esc(k.name)}" title="${esc(k.app)}" ${k.name === PV.kitName ? 'aria-current="true"' : ""}>
-    ${k.logo || k.thumb ? `<img src="${pvFile(k.name, k.logo || k.thumb)}" alt="" loading="lazy">` : `<span class="ve-ph">${ico("phone", "sm")}</span>`}<b>${esc(k.app)}${kits.some((x) => x !== k && x.app === k.app) ? `<small>${esc(k.tagline || k.name)}</small>` : ""}</b></button>`).join("")}</div>
+    ${k.logo || k.thumb ? `<img src="${pvFile(k.name, k.logo || k.thumb)}" alt="" loading="lazy">` : `<span class="ve-ph">${ico("phone", "sm")}</span>`}<b>${esc(k.app)}${kits.some((x) => x !== k && x.app === k.app) ? `<small>${esc(k.tagline || k.name)}</small>` : ""}</b><b class="ctn${ctFilms(k) ? "" : " none"}" title="${esc(ctOne("ct.n.app", ctFilms(k)))}">${ctFilms(k)}</b></button>`).join("")}</div>
     <button type="button" class="ve-add" data-pvmore="1" data-kind="bring">${ico("plus", "sm")}${esc(tr("pv_a.other"))}</button>${mcButton(kits)}</nav>`;
 }
 function pvKitHtml() {
@@ -613,7 +613,7 @@ async function pvSendFiles(files, { name = "", app = "" }) {
       const q = new URLSearchParams({ file: f.name, ...(kit || name ? { name: kit?.name || name } : { app }), ...(name && PV.story ? { storyOnly: "1" } : {}) });
       const r = await sendRaw(`/api/product/files?${q}`, { method: "POST", headers: { "content-type": "application/octet-stream" }, body: f });
       const v = await r.json();
-      if (!r.ok) throw new Error(v.error || `HTTP ${r.status}`);
+      if (!r.ok) throw new Error(plainError(v.error, r.status));
       kit = v;
     } catch (err) { PV.addErr = tr("pv_a.bad", { f: f.name, e: err.message }); toast(`${ico("alert", "sm")} ${esc(PV.addErr)}`, 9000); }
   }

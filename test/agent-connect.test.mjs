@@ -71,9 +71,9 @@ const cli = (args, env = {}) => new Promise((ok) => execFile(process.execPath, [
 let studio, port, data, log = "";
 before(async () => {
   data = temp();
-  mkdirSync(join(data, "renders"), { recursive: true });
+  for (const d of ["renders", "projects"]) mkdirSync(join(data, d), { recursive: true });
   const probe = await standIn(() => [200, J, {}]); port = probe.port; probe.close();
-  studio = spawn(process.execPath, [SERVER], { stdio: ["ignore", "pipe", "pipe"], env: { ...BASE_ENV, STUDIO_PORT: String(port), STUDIO_QUIET: "1", STUDIO_HOME: temp(), STUDIO_DATA: data, STUDIO_SOURCE: join(data, "footage"),
+  studio = spawn(process.execPath, [SERVER], { stdio: ["ignore", "pipe", "pipe"], env: { ...BASE_ENV, STUDIO_PORT: String(port), STUDIO_QUIET: "1", STUDIO_HOME: temp(), STUDIO_DATA: data, STUDIO_SOURCE: join(data, "footage"), STUDIO_PROJECTS: join(data, "projects"),
     STUDIO_PY: join(data, "no-python.exe"), STUDIO_TOOLS: join(data, "bin"), STUDIO_WATCH_MINUTES: "0", STUDIO_AUTO_DRAFTS: "0", PLAYWRIGHT_MCP_EXTENSION_TOKEN: "", STUDIO_API_TOKEN: TOKEN } });
   await new Promise((ok, fail) => {
     const t = setTimeout(() => fail(new Error(`review.mjs did not start: ${log}`)), 20_000);
@@ -141,7 +141,7 @@ test("each request names the app and the tool, plain characters only, and one ca
   const fake = await standIn(studioLike());
   await mcp({ STUDIO_PORT: String(fake.port) }, [["studio_status"], ["use_read_tool", { name: "list_comments" }]], "Clïent\u0007 <x>");
   const status = fake.seen.filter((s) => s.headers["x-lazycow-tool"] === "studio_status");
-  assert.equal(status.length, 3);
+  assert.equal(status.length, 4);
   assert.equal(new Set(status.map((s) => s.headers["x-lazycow-call"])).size, 1);
   assert.equal(status[0].headers["x-lazycow-client"], "Clent x");
   assert.match(status[0].headers["user-agent"], /^lazycow-mcp\//);
@@ -302,4 +302,11 @@ test("lazycow status says a token is missing; lazycow api takes a path the way G
     const r = await cli(["api", "GET", p], env);
     assert.equal(r.code, 0, `${p}: ${r.out}`); assert.match(r.out, /"version"/);
   }
+});
+
+test("the main project says how many reels it holds, like every other project", async () => {
+  const main = async () => (await real("GET", "/api/workspaces")).json.list.find((w) => w.id === "main");
+  const had = (await main()).reels, made = join(data, "projects", "kumo-count-1.json");
+  writeFileSync(made, "{}");
+  try { assert.deepEqual([had, (await main()).reels], [0, 1]); } finally { rmSync(made); }
 });

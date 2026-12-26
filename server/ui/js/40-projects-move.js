@@ -3,7 +3,7 @@
    app's page: Move or copy it to another project, or give it its own. Each one copies first, so a step that fails
    changes nothing (server/routes/projects.mjs, py/studio/bundle.py). */
 Object.assign(I18N.en, {
-  "wm.none": "Nothing in it yet", "wm.apps1": "1 app: {l}", "wm.appsn": "{n} apps: {l}", "wm.set": "Name, colour and folder", "wm.src": "Footage folder", "wm.more": "+{n}", "wm.reels": "reel plans: {n}", "wm.save": "Save as a file", "wm.invite": "Invite someone", "wm.backup": "Back up now", "wm.merge": "Merge into another…",
+  "wm.none": "Nothing in it yet", "wm.longs": "long videos: {n}", "wm.photos": "photo posts: {n}", "wm.apps1": "1 app: {l}", "wm.appsn": "{n} apps: {l}", "wm.set": "Name, colour and folder", "wm.src": "Footage folder", "wm.more": "+{n}", "wm.reels": "reel plans: {n}", "wm.save": "Save as a file", "wm.invite": "Invite someone", "wm.backup": "Back up now", "wm.merge": "Merge into another…",
   "wm.saved": "Saved: {f} ({m} MB).", "wm.working": "Working… large projects take a minute.", "wm.backed": "Backed up: {f}", "wm.folderset": "Footage folder changed.",
   "wm.savenote": "Reel plans, words, apps and their videos. Not footage, sign-ins or keys.",
   "wm.inv1": "Send them this file", "wm.inv2": "and this message", "wm.file": "Download the project file", "wm.copy": "Copy the message", "wm.copied": "Copied.",
@@ -16,7 +16,7 @@ Object.assign(I18N.en, {
   "wm.moved": "{n} is now in {p}.", "wm.cped": "{n} is now in {p} too.", "wm.stayed": "Explainers that were posted stay here.", "wm.open": "Open {p}", "wm.importedn": "{n} is on the list, with {l}.",
 });
 Object.assign(I18N.ja, {
-  "wm.none": "まだ何もありません", "wm.apps1": "アプリ1個：{l}", "wm.appsn": "アプリ{n}個：{l}", "wm.set": "名前・色・フォルダー", "wm.src": "素材フォルダー", "wm.more": "ほか{n}個", "wm.reels": "リールの計画{n}本", "wm.save": "ファイルに保存", "wm.invite": "人を招待", "wm.backup": "今すぐバックアップ", "wm.merge": "ほかのプロジェクトにまとめる…",
+  "wm.none": "まだ何もありません", "wm.longs": "長い動画{n}本", "wm.photos": "写真投稿{n}件", "wm.apps1": "アプリ1個：{l}", "wm.appsn": "アプリ{n}個：{l}", "wm.set": "名前・色・フォルダー", "wm.src": "素材フォルダー", "wm.more": "ほか{n}個", "wm.reels": "リールの計画{n}本", "wm.save": "ファイルに保存", "wm.invite": "人を招待", "wm.backup": "今すぐバックアップ", "wm.merge": "ほかのプロジェクトにまとめる…",
   "wm.saved": "保存しました：{f}（{m} MB）", "wm.working": "処理中です。大きなプロジェクトは1分ほどかかります。", "wm.backed": "バックアップしました：{f}", "wm.folderset": "素材フォルダーを変えました。",
   "wm.savenote": "リールの計画、言葉、アプリとその動画が入ります。素材、ログイン、キーは入りません。",
   "wm.inv1": "このファイルと", "wm.inv2": "このメッセージを送ってください", "wm.file": "プロジェクトファイルをダウンロード", "wm.copy": "メッセージをコピー", "wm.copied": "コピーしました。",
@@ -34,7 +34,7 @@ const wmReset = (id = "") => Object.assign(WM, { id, show: "", err: "", said: ""
 function wmHolds(w) {
   // One app may be here more than once (a release each, a language each): named once.
   const a = [...new Set(w.apps || [])], names = a.slice(0, 3).join(", ") + (a.length > 3 ? ` ${tr("wm.more", { n: a.length - 3 })}` : "");
-  return [a.length ? tr(a.length === 1 ? "wm.apps1" : "wm.appsn", { n: a.length, l: names }) : "", w.reels ? tr("wm.reels", { n: w.reels }) : ""].filter(Boolean).join(" · ") || (w.main ? "" : tr("wm.none"));
+  return [a.length ? tr(a.length === 1 ? "wm.apps1" : "wm.appsn", { n: a.length, l: names }) : "", w.reels ? tr("wm.reels", { n: w.reels }) : "", w.longs ? tr("wm.longs", { n: w.longs }) : "", w.photos ? tr("wm.photos", { n: w.photos }) : ""].filter(Boolean).join(" · ") || (w.main ? "" : tr("wm.none"));
 }
 const wmGot = (r) => [["wm.dapps", r.apps?.length], ["wm.dreels", r.reels], ["wm.dex", r.explainers], ["wm.dwords", r.words]].filter(([, n]) => n).map(([k, n]) => tr(k, { n })).join(", ") || tr("wm.nothing");
 const wmPick = (id, not, own = "") => `<select id="${id}">${own ? `<option value="">${esc(own)}</option>` : ""}${wsView.list.filter((x) => x.id !== not).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select>`;

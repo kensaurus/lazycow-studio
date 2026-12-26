@@ -10,6 +10,9 @@ const isBooked = (p, now = Date.now()) => stillToGo(p, now) && p.status !== "pla
 const wentOut = (p, now = Date.now()) => p.status === "posted" || (p.status === "scheduled" && !!p.at && Date.parse(p.at) <= now);
 /* Waits for a person's yes or no. */
 const waitsForReview = (r, { busy, shelved } = {}) => !!r.rendered && r.status === "rendered" && !r.house && !busy && !r.wordsPending && !r.picturesPending && !shelved;
+/* The one thing to do next (server/contents.mjs has the same rule; test/contents.test.mjs runs both). */
+const nextUp = ({ clips = 0, made = 0, review = 0, ready = 0, booked = 0, sent = 0 } = {}) =>
+  review ? "review" : ready && !booked ? "book" : !made ? (clips ? "make" : "add") : booked ? "wait" : sent ? "learn" : "make";
 /* Approved, with nowhere to go yet. */
 const readyToPost = (r) => !r.house && r.status === "approved" && reelState(r) === "topost";
 /* The networks this project uses: Accounts' "Ready" and "Needs one step" together, and the number on Settings. */

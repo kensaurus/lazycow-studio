@@ -122,7 +122,7 @@ test("BL-144: Home with no footage read yet says how many files are already in t
   const old = [];
   homeFound({ look: { at: Date.now() - 30_000, new: 0, sources: [] } }, old);
   assert.deepEqual(old, ["/api/sources?look=1"], "files put in the folder later are seen (every 20 s at most)");
-  assert.match(body("homeOneHtml"), /return `\$\{homeFoundHtml\(\)\}<section class="hm-one"/, "it stands above the drop box");
+  assert.match(body("homeOneHtml"), /return `\$\{homeFoundHtml\(\)\}\$\{stageHtml\(/, "it stands above the drop box");
 });
 
 /* ---------- BL-145: Make only when a reel can be made ---------- */

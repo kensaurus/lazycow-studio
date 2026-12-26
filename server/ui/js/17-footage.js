@@ -512,13 +512,18 @@ function renderFootage() {
   const segs = [["all", "f.all"], ["new", "td_f.new"], ["video", "f.video"], ["photo", "f.photo"], ["360", "f.360"], ["unused", "f.unused"], ["used", "f.used"]];
   const it = foot.open ? foot.items.find((i) => i.id === foot.open) : null;
   const tab = footTabNow();
+  // An empty list before the numbers are in may be a project with nothing or a search with no match: wait, do not say "0 clips".
+  if (!overviewLoaded && !overviewFailed && !sys.down && footKnown() && !foot.items.length) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.footage")])}</div>${loadingHtml(tr("nav.footage"))}`; return; }
+  if (footNone() && tab !== "add" && !foot.job) {
+    $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.footage")])}</div>${footStrip()}${footEmptyHtml({ lib: "library" }[tab] || tab)}`; return;
+  }
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.footage")])}<span class="meta">${!footKnown() || (foot.loading && !foot.items.length) ? "…" : tr("f.count", { n: foot.items.length })}</span><span class="grow"></span>
       <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" data-lyfocus="footq" value="${esc(foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
     ${footStrip()}
     ${importPlaceHtml()}
     ${tab === "map" ? footMapHtml() : ""}${tab === "seen" ? seenHtml() : ""}${tab === "days" ? hapHtml() : ""}
-    ${tab === "add" ? addHub() + keepHtml() : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
+    ${tab === "add" ? (footNone() && !foot.job && !srcHard() ? stageHtml({ say: tr("ct.f.add"), cls: "drawn t3 fa", more: addHub() + keepHtml(), art: art("fall", artTiles(9)) }) : addHub() + keepHtml()) : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
     ${srcHard() ? "" : (foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : foot.job.label || "")}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : "")}
     ${foot.session ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${tr("f.gwait")} <span class="meta">${trA("f.gpick")}</span> <a href="${escUrl(foot.session.pickerUri)}" target="_blank" rel="noopener">Google Photos ↗</a></div>` : ""}
     ${tab === "lib" ? `<div class="seg">${segs.map(([k, label]) => `<button class="${foot.f === k ? "on" : ""}" data-foot="${k}">${tr(label)}</button>`).join("")}</div>

@@ -18,7 +18,9 @@ let vlogRowSig = "";
 function firstHtml() {
   if (!vlogView && !vlogLoading) loadVlogs();
   const built = (vlogView?.parts || []).some((p) => p.built);
-  return `<div class="empty mascot first${built ? " slim" : ""}">${kenji(built ? "point" : "wave")}<b>${tr(built ? "home.noshort" : "home.first")}</b><span>${tr(built ? "home.noshorthint" : "home.firsthint")}</span>
+  const go = `<button class="primary rp-key" data-openmaker data-kind="make">${ico("clapper")}${tr("act.make")}</button><button type="button" class="btn" data-vxnew="1" aria-expanded="${vxNewOpen}" data-kind="make">${esc(tr("fj_c.other"))}</button>`;
+  if (!built) return stageHtml({ say: tr("ct.m.say"), sub: tr("home.firsthint"), act: go, cls: "drawn", art: art("make", `<div>${artTiles(3)}</div><b></b><div class="ap">${artPic(0)}<p class="ap-t">${esc(tr("ct.w.ex"))}</p></div>`) });
+  return `<div class="empty mascot first slim">${kenji("point")}<b>${tr("home.noshort")}</b><span>${tr("home.noshorthint")}</span>
     <span class="row wrap"><button class="primary" data-openmaker data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
     <button type="button" class="linkbtn" data-vxnew="1" aria-expanded="${vxNewOpen}">${esc(tr("fj_c.other"))}</button></span></div>`;
 }

@@ -55,6 +55,7 @@
 | looks | The cut styles, read from `shared/looks.json`. |
 | aivis | AivisSpeech's Japanese voices for App videos: its engine is downloaded once, started when a line is needed and stopped again. |
 | arcs | A reel's mood and story shape, and how its shots are treated. |
+| contents | What a project holds that is kept in files (app videos, photo posts, words, comments, better cuts), for the numbers on the tabs (`/api/contents`). |
 | comments | Comments on the project's posts and videos, and replies to them (Post › Comments, `/api/comments`). |
 | phrases | A search phrase as the picture model sees it, kept in `<data>/phrases` (one small file each, at most 3,000), so a start of the studio does not work the same phrases out again. The folder can be deleted. |
 | devices | The editing devices of a long video: how shots join, split screens, picture-in-picture, prints of photos. |

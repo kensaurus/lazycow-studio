@@ -14,6 +14,8 @@ const GOING = ["planned", "scheduled", "queued"];
 
 /** Still to go: a reminder, a booking on the site, or one the studio sends itself. @param {Post} p @param {number} [now] */
 export const stillToGo = (p, now = Date.now()) => p.network !== "all" && GOING.includes(p.status) && !!p.at && Date.parse(p.at) > now;
+/** Out: posted, or booked on a site whose time has passed (until a check says otherwise). @param {Post} p @param {number} [now] */
+export const wentOut = (p, now = Date.now()) => p.status === "posted" || (p.status === "scheduled" && !!p.at && Date.parse(p.at) <= now);
 /** Waits for a person's yes or no. `busy`: it is being made again now; `shelved`: marked Don't post.
  *  @param {{rendered?: unknown, status?: string, house?: unknown, wordsPending?: unknown, picturesPending?: unknown}} r @param {{busy?: unknown, shelved?: unknown}} [is] */
 export const waitsForReview = (r, { busy, shelved } = {}) => !!r.rendered && r.status === "rendered" && !r.house && !busy && !r.wordsPending && !r.picturesPending && !shelved;

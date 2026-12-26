@@ -65,6 +65,27 @@ Motion answers a hand. Nothing moves by itself except the cow and a job at work.
 
 **Still, when asked.** With Settings › General › Motion on Reduced, or the system asking for less motion, all of it stops and every page shows its last frame. Rules in `22-alive.css` that move something stand under `html:not(.mo-calm)`; the script asks `moCalm()`.
 
+## The cow knows the way
+
+The owner, 26 December 2026: "think of lazycow studio like a retro cow game, and use it like an end user who has never used it before."
+
+- **A guide on every page.** A pixel cow stands at the foot of the page and talks in a game's box: on the first visit what the page is for, later what the project's own numbers ask for ("3 finished videos have no day yet"), or a tip. **Another tip** turns to the next one.
+- **Always a way on.** Beside her are a related page with its number, and **Next**: what waits for you if that is somewhere else, else the next page on the way. She never sends you to a Review with nothing in it.
+- **The way** (`#/guide`) is the map: five lands in the colours of the five steps, with the cow at the step you are on. A stop says its goal, three things to do, and tips for that step. A new project sees the map on Today, beside the box for its videos.
+- **Advice has a source.** A tip about a network says only what that network says on its own page, with a link and the day it was read (`shared/guide.json`). A tip without one is marked as Lazycow's own. No tip promises views.
+- **She can go.** The x sends her away until you call her, and the choice is kept. The words are there at once for a screen reader; letter by letter is only how they look, and not with animations off.
+- **Pixels are hers.** The pixel letters and stepped corners are for the guide, the map and the small scenes of an empty page. The rest of the studio keeps its own type.
+
+The same words go to an assistant: `GET /api/guide`, and the MCP tool `studio_guide`.
+
+## Where things are
+
+- **A number on every tab.** A tab that holds something says how much; one that holds nothing shows a bare 0; yellow means it waits for you. Not known shows nothing, never 0.
+- **The menu shows what is behind it.** Point at a step, or press the down arrow on it, to see its pages with their numbers and newest pictures.
+- **An empty page is a first lesson.** It says in one line what the page is for, shows it as a drawing, and has the one thing to do. Words can be used right there: type a line and see it on a video. The drawing uses the project's own covers when there are enough.
+
+The numbers are `GET /api/contents` (`server/contents.mjs`), one rule each, tested against what the page shows.
+
 ## Kept on purpose
 
 - **About** keeps its 1997 window and its square corners.
@@ -72,7 +93,7 @@ Motion answers a hand. Nothing moves by itself except the cow and a job at work.
 
 ## Where it is
 
-`server/ui/css/21-room.css` and `server/ui/js/53-room.js`: the rooms, Today, the cow. `server/ui/css/22-alive.css` and `server/ui/js/54-alive.js`: what answers. `test/room.test.mjs` holds the rules above that a test can hold.
+`server/ui/css/21-room.css` and `server/ui/js/53-room.js`: the rooms, Today, the cow. `server/ui/css/22-alive.css` and `server/ui/js/54-alive.js`: what answers. `server/ui/css/28-guide.css`, `server/ui/js/58-guide.js`, `server/guide.mjs` and `shared/guide.json`: the guide and the map. `server/ui/css/27-places.css`, `server/ui/js/57-places.js` and `server/contents.mjs`: the numbers, the menu and the empty pages. `test/room.test.mjs` holds the rules above that a test can hold.
 
 ## The cutting room
 

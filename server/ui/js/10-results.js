@@ -1125,8 +1125,7 @@ function renderResults() {
   const out = postsLog.filter((x) => x.network !== "all");
   if (!out.length) {
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.results")])}</div>
-      <div class="empty mascot">${kenji("work")}<b>${tr("re.none")}</b><span>${tr("re.hint")}</span><a class="btn" href="#/posting" data-kind="open">${ico("send", "sm")}${tr("nav.posting")}</a></div>
-      ${channelHtml()}`;
+      ${resultsEmptyHtml()}`;
     return;
   }
   const by = Object.fromEntries(POST_NETS.map((n) => [n, { posted: 0, scheduled: 0 }]));

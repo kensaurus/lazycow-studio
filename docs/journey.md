@@ -9,7 +9,7 @@ On 25 December the owner looked at Comments under Today and asked: "rethink logi
 | | Step | You do | Its pages |
 |:--|:--|:--|:--|
 | ⚙ | **Settings** | Set the studio up, once | Overview, Accounts, AI, General, Claude & API |
-| | **Today** | See where everything stands and press the one filled button | Overview, History |
+| | **Today** | See where everything stands and press the one filled button | Overview, The way, History |
 | 1 | **Footage** | Film and add clips | What to film, Add footage, Library, By day, By subject, Repeats |
 | 2 | **Make** | Turn clips into videos | Videos, Explainers, Long videos, App videos, Photo posts, Words, Assistant |
 | 3 | **Review** | Watch, then approve or reject | To review, Better versions |

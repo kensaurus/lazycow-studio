@@ -71,6 +71,8 @@ import { createAgentLog } from "./agent-log.mjs";
 import { methodsOf, sentence } from "./api-errors.mjs";
 import { sampleMaker } from "./sample.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
+import { contentsOf } from "./contents.mjs";
+import { guideOf } from "./guide.mjs";
 import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, supersededHelperRuns } from "./problems.mjs";
 import { sharedRead, lastRead, nextAsk, forgetSharedReads, forgetAroundWrite, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
@@ -346,10 +348,12 @@ function workspacesView() {
   const holds = (data, plans) => {
     const names = (dir, rx) => { try { return readdirSync(dir).filter((f) => rx.test(f)); } catch { return []; } };
     const apps = names(join(data, "product"), /^[a-z0-9]/).map((k) => shareJson(join(data, "product", k, "kit.json"))?.app?.name).filter(Boolean);
-    return { apps, reels: plans ? names(plans, /^[a-z0-9-]+\.json$/).length : null };
+    const longs = data ? (shareJson(join(data, "vlog-plan.json"))?.videos || []).length : 0;  // long videos planned, made or not
+    const photos = data ? names(join(data, "stills"), /^[a-z0-9]/).filter((k) => existsSync(join(data, "stills", k, "meta.json"))).length : 0;
+    return { apps, reels: plans ? names(plans, /^[a-z0-9-]+\.json$/).length : null, longs, photos };
   };
   const mainData = SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data");
-  const out = [{ id: "main", main: true, ...holds(mainData, ""), name: main.name || FILE_ENV_BASE.STUDIO_WORKSPACE || "Main", color: main.color || WS_COLORS[0], consentAll: !!main.consentAll,
+  const out = [{ id: "main", main: true, ...holds(mainData, SHELL_ENV.STUDIO_PROJECTS || FILE_ENV_BASE.STUDIO_PROJECTS || defaultProjectsDir(ROOT, mainData, ranchOverlay(ROOT, SHELL_ENV.STUDIO_RANCH || FILE_ENV_BASE.STUDIO_RANCH || ""))), name: main.name || FILE_ENV_BASE.STUDIO_WORKSPACE || "Main", color: main.color || WS_COLORS[0], consentAll: !!main.consentAll,
     // as the studio was started (a shell export wins over .env, as everywhere): switching back to Main restarts from SHELL_ENV
     data: mainData, source: SHELL_ENV.STUDIO_SOURCE || FILE_ENV_BASE.STUDIO_SOURCE || "" }];
   for (const x of w.list) {
@@ -399,6 +403,23 @@ async function summaryView() {
   SUMMARY_CACHE.at = Date.now(); SUMMARY_CACHE.data = data;
   return { ...data, queue: queueSummary(), vlogs: vlogSummary() };
 }
+/* What this project holds, place by place (contents.mjs): the numbers on the tabs, and what to do next. The reels and the
+   posts are the last ones read (any write forgets them), so asking never makes the footage helper read them again. */
+const contentsView = () => sharedRead("contents", async () => {
+  const [overview, posts, files] = await Promise.all([lastRead("overview", () => ask({ cmd: "overview" })), lastRead("posts", () => ask({ cmd: "posts" })), ask({ cmd: "contents" })].map((p) => p.catch(() => null)));
+  let vlogs = [];
+  try { vlogs = vlogsView().parts || []; } catch { /* no long videos */ }
+  const making = new Set([...jobs.values()].filter((j) => ["queued", "running"].includes(j.status)).map((j) => j.slug));
+  return { at: new Date().toISOString(), ...contentsOf({ overview, posts: Array.isArray(posts) ? posts : posts?.posts || null, vlogs, files, busy: (slug) => making.has(slug) }) };
+}, Date.now, 30_000);
+/* What the cow says (guide.mjs): the pages, the five steps with this project's numbers, and what its numbers ask for. */
+const GUIDE = JSON.parse(readFileSync(join(ROOT, "shared", "guide.json"), "utf8"));
+async function guideView() {
+  const [contents, posts] = await Promise.all([contentsView(), lastRead("posts", () => ask({ cmd: "posts" })).catch(() => null)]);
+  const video = { "youtube-shorts": "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", threads: "Threads", x: "X", linkedin: "LinkedIn", pinterest: "Pinterest", bluesky: "Bluesky" };  // where a short video can go
+  const networks = (channelsView()?.channels || []).filter((c) => !c.off && c.id in video).map((c) => ({ id: c.id === "youtube-shorts" ? "youtube" : c.id, name: video[/** @type {keyof typeof video} */ (c.id)] }));
+  return { at: new Date().toISOString(), ...guideOf({ guide: GUIDE, contents, posts: Array.isArray(posts) ? posts : posts?.posts || null, networks }) };
+}
 function queueSummary() {
   const live = [...jobs.values()].filter((j) => ["build", "remix"].includes(j.kind) && ["queued", "running"].includes(j.status));
   const run = live.find((j) => j.status === "running"), v = run ? jobView(run) : null;
@@ -445,6 +466,20 @@ async function findOtherStudios() {
     } catch { /* nothing there */ }
   }));
   otherStudios = found;
+}
+/** For a pinned studio: the main studio on this computer (the same STUDIO_HOME, not pinned), what it has open and which
+ *  projects have a studio of their own. Asked when somebody opens another project, never on a timer. null: none runs. */
+async function mainStudio() {
+  const asked = await Promise.all([-4, -3, -2, -1, 1, 2, 3, 4].map(async (k) => {
+    const url = `http://127.0.0.1:${PORT + k}/`;
+    try {
+      const r = await fetch(`${url}api/workspaces`, { signal: AbortSignal.timeout(4000) }), v = await r.json();
+      // It wants the API token. This studio never hands its own to a port it cannot check, so the person goes there.
+      if (r.status === 401 && v?.code === "no_token") return { url, locked: true, running: "", elsewhere: {} };
+      return v && v.home === HOME_DIR && v.pinned === null ? { url, running: String(v.running), elsewhere: v.elsewhere || {} } : null;
+    } catch { return null; }
+  }));
+  return asked.find((x) => x && !x.locked) || asked.find(Boolean) || null;
 }
 if (!PINNED) {
   setTimeout(() => findOtherStudios().catch(() => {}), 3000);
@@ -1358,7 +1393,7 @@ function startHelper() {
 // These change neither the reels nor the posts, so the answers shared-reads.mjs keeps stay good. Asking which accounts are
 // connected used to drop them, and every page that opens asks that: the reel list was then worked out again (20 Dec 2026).
 const SHARED_CMDS = new Set(["overview", "posts", "connections", "profiles", "themes", "footage", "moments", "audio_list", "log",
-  "yt_status", "footage_places", "review_list", "reject_reasons", "paused_looks", "library", "ids", "asset", "review"]);
+  "yt_status", "footage_places", "review_list", "reject_reasons", "paused_looks", "contents", "library", "ids", "asset", "review"]);
 const changesNothing = (req) => (SHARED_CMDS.has(req.cmd) && !req.action) || (req.cmd === "storyboard" && req.action !== "swap") || req.cmd === "perf_read"
   || (req.cmd === "live" && ((req.action === "settings" && !req.set) || req.action === "waiting"));  // the posting page's own reads
 async function ask(req) {
@@ -2433,6 +2468,7 @@ function healthView() {
   try { version = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version; } catch { /* optional */ }
   return {
     ok: true, build: BUILD, current, stale: current !== BUILD, pageBuild: buildId(pageFiles(ROOT)), version, started: new Date(STARTED).toISOString(), restartPending,
+    project: ACTIVE_WS?.id || "main",  // a page left open while another window switched project reloads
     pinned: PINNED,  // a studio started for one project (STUDIO_PROJECT): the main studio offers "Open its studio" for it
     queue: { running: running ? running.slug : null, queued: queue.length },
     machine: { threads: facts.threads, cpu: facts.cpuModel, ramGb: Math.round(facts.ramGb), platform: facts.platform },
@@ -2699,7 +2735,7 @@ const ROUTES = [
     body, state: { get planning() { return Boolean(planning); }, get checking() { return Boolean(checking); } } }),
   chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
     startPerfBrowser, jobView, manifests, reviewRows, send, allowed, body, shareLink }),
-  workspacesRoutes({ QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, projectsSummary, cleanName, setPending, createWorkspace,
+  workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, projectsSummary, cleanName, setPending, createWorkspace,
     forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
   explainersRoutes({ DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body }),
   stillsRoutes({ STORY_FORMATS, DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),

@@ -30,7 +30,7 @@ function shPages(days, cap, leaf = 1) {
   turn(); return pages;
 }
 /** How many places the window has: columns of about 210 px, and the rows that fit under the head of the page. */
-function shRoom(w = innerWidth, h = innerHeight, want = 210) {
+function shRoom(w = innerWidth, h = winH(), want = 210) {
   const phone = w <= 700, cols = phone ? 2 : Math.max(3, Math.floor((w - 32 + 14) / (want + 14))), tile = (w - 32 - 14 * (cols - 1)) / cols;
   return { phone, cols, rows: phone ? 3 : Math.max(1, Math.round((h - 250) / (tile * 16 / 9 + 58))) };
 }
@@ -50,7 +50,7 @@ function shTile(g, top, foot = "") {
     <div class="sh-foot"><span class="sh-nets">${shNets(g)}</span>${vxTag(postType(g.posts[0]), true)}<b class="clamp" lang="ja" title="${esc(name)}">${esc(name)}</b></div>${foot}</article>`;
 }
 let shCut = "";  // the window the wall was cut to
-const shSize = () => JSON.stringify([shRoom(), shRoom(innerWidth, innerHeight, 150)]);
+const shSize = () => JSON.stringify([shRoom(), shRoom(innerWidth, winH(), 150)]);
 let shTurned = 0;  // when a page was last turned: its tiles are dealt then, and not when the page draws itself again
 const shWall = (inner, cols, cls = "") => (shCut = shSize(), `<div class="sh-wall ${cls} ${performance.now() - shTurned < 700 ? "turn" : ""}" style="--cols:${cols}">${inner}</div>`);
 /** Post › List: what goes out, as a wall. `all`: [[day, posts], …], soonest first. */
@@ -79,7 +79,7 @@ function shListHtml(all, repeats) {
 /** Post › Sent: every video that went out, the newest first, with the networks it reached and the views YouTube counted. */
 function shSentHtml(list) {
   vxLoadPerf();
-  const { cols, rows } = shRoom(innerWidth, innerHeight, 150), all = shGroups(list, () => ""), size = cols * rows, pager = postPager(all.length, size);
+  const { cols, rows } = shRoom(innerWidth, winH(), 150), all = shGroups(list, () => ""), size = cols * rows, pager = postPager(all.length, size);
   return `${shWall(all.slice(postPage * size, (postPage + 1) * size).map((g) => {
     const v = g.posts.some((p) => p.network === "youtube") ? vxPerf?.[g.slug]?.yt?.views : 0, unseen = g.posts.filter(shUnseen).map((p) => NET_NAME[p.network] || p.network);
     return shTile(g, `<time class="sh-time" datetime="${esc(g.at)}">${g.at ? `${esc(shortDay(dayOf(g.at)))}<small>${esc(timeOnly(g.at).split(" ")[0])}</small>` : ""}</time>${v ? `<span class="sh-views">${ico("play", "sm")}${esc(vxNum(v))}</span>` : ""}`, unseen.length ? `<p class="meta">${esc(`${unseen.join(", ")}: ${tr("pd.unseen")}`)}</p>` : "");
@@ -89,13 +89,13 @@ function shSentHtml(list) {
 /** A stage: one sentence, what it asks for, and your own videos behind it (the cow alone, while there are none; neither
     until the videos are read, so the cow does not come and leave again).
     say, sub: words; act: html; more: html under it; cls: "half" (a list follows), "form" (a sheet stands on it); id, hidden: for a page that shows and hides it. */
-function stageHtml({ say, sub = "", act = "", more = "", id = "", hidden = false, soon = false, cls = "" }) {
+function stageHtml({ say, sub = "", act = "", more = "", id = "", hidden = false, soon = false, cls = "", art: drawn = "" }) {
   const mine = overview.reels.filter((r) => !r.house && r.hook), next = soon ? fwNextPosts().map((x) => x.r) : [];
   const pics = [...new Set([...next, ...mine.sort((a, b) => (b.updated || 0) - (a.updated || 0))])].slice(0, 24).map((r) => `${thumb(r.hook, 240)}&v=${r.updated || 0}`);
-  const cols = pics.length < 6 ? [] : Array.from({ length: 6 }, (_, c) => Array.from({ length: 4 }, (_, i) => pics[(c * 4 + i) % pics.length]));
+  const cols = drawn || pics.length < 6 ? [] : Array.from({ length: 6 }, (_, c) => Array.from({ length: 4 }, (_, i) => pics[(c * 4 + i) % pics.length]));
   return `<section class="st ${cols.length ? "" : "bare"} ${cls}" ${id ? `id="${id}"` : ""} ${hidden ? "hidden" : ""}>
-    ${cols.length ? `<div class="st-wall" aria-hidden="true">${cols.map((c) => `<div>${c.map((p) => `<img src="${p}" alt="" loading="lazy">`).join("")}</div>`).join("")}</div>` : overviewLoaded ? roomCowHtml(pics) : ""}
-    <div class="st-say"><h2>${esc(say)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}${act ? `<div class="st-act">${act}</div>` : ""}${more}</div></section>`;
+    ${cols.length ? `<div class="st-wall" aria-hidden="true">${cols.map((c) => `<div>${c.map((p) => `<img src="${p}" alt="" loading="lazy">`).join("")}</div>`).join("")}</div>` : drawn || !overviewLoaded ? "" : roomCowHtml(pics)}
+    <div class="st-say"><h2>${esc(say)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}${act ? `<div class="st-act">${act}</div>` : ""}${more}</div>${drawn}</section>`;
 }
 
 /* The wall is cut to the window, so a window that changed cuts it again. */

@@ -1289,7 +1289,7 @@ const TL = { data: null, loading: false, busy: false, error: "", asked: false };
 async function loadTimeline(force) {
   if ((TL.asked && !force) || TL.loading) return;
   TL.asked = true; TL.loading = true;
-  try { TL.data = await (await fetch("/api/vlogs/timeline")).json(); TL.error = ""; } catch (e) { TL.error = String(e.message || e); }
+  try { TL.data = await (await fetch("/api/vlogs/timeline")).json(); TL.error = ""; } catch (e) { TL.error = plainError(e.message); }
   TL.loading = false;
   if (page === "videos") route();
 }
@@ -1330,7 +1330,7 @@ document.addEventListener("change", async (e) => {
   try {
     const r = await sendRaw(`/api/vlogs/timeline?name=${encodeURIComponent(file.name.slice(-8))}`, { method: "POST", body: file });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    if (!r.ok) throw new Error(plainError(j.error, r.status));
     TL.data = j; toast(`${ico("check", "sm")} ${esc(lang === "ja" ? "タイムラインを取り込みました。元のファイルは削除しました。" : "Timeline brought in. The file you chose was deleted from the studio.")}`, 6000);
   } catch (err) { TL.error = String(err.message || err); }
   TL.busy = false; route();
@@ -1341,6 +1341,7 @@ document.addEventListener("click", async (e) => {
   if (t.dataset.tlforget) {
     const r = await sendRaw("/api/vlogs/timeline/forget", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     if (r.ok) { TL.data = { imported: null }; toast(`${ico("check", "sm")} ${esc(lang === "ja" ? "タイムラインを削除しました。" : "The Timeline is removed from this project.")}`, 5000); route(); }
+    else toast(`${ico("alert", "sm")} ${esc(plainError((await r.json().catch(() => ({}))).error, r.status))}`, 6000);
     return;
   }
   const changes = [];
@@ -1349,7 +1350,7 @@ document.addEventListener("click", async (e) => {
   const r = await sendRaw("/api/vlogs/timeline/choose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ changes }) });
   const j = await r.json().catch(() => ({}));
   if (r.ok) { TL.data = j; toast(`${ico("check", "sm")} ${esc(lang === "ja" ? "保存しました。次に作る動画から使われます。" : "Saved. The next videos you make use them.")}`, 5000); route(); }
-  else toast(`${ico("alert", "sm")} ${esc(j.error || tr("et.nosave"))}`, 6000);
+  else toast(`${ico("alert", "sm")} ${esc(j.error ? plainError(j.error, r.status) : tr("et.nosave"))}`, 6000);
 });
 
 /* The Problems list (server/problems.mjs): what went wrong stays here until it is fixed, unlike the bell's passing notes.
@@ -1478,7 +1479,7 @@ const PROB = {
   async dismiss(id) {
     const r = await sendRaw("/api/problems/dismiss", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(`${ico("alert", "sm")} ${esc(j.error || tr("et.nodismiss"))}`, 6000); return; }
+    if (!r.ok) { toast(`${ico("alert", "sm")} ${esc(j.error ? plainError(j.error, r.status) : tr("et.nodismiss"))}`, 6000); return; }
     this.items = j.items || []; await this.load();  // load again: the page's own lines (Chrome sign-in checks) stay in the list
   },
 };
