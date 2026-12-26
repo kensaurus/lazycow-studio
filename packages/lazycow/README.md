@@ -120,11 +120,11 @@ It does not work? `npx lazycow doctor --mcp` checks the port, the studio, the to
 
 Your agent sees 13 everyday tools, plus `find_tools`, `use_read_tool` and `use_write_tool`, which reach the others when it needs them. Set `LAZYCOW_MCP_TOOLS=all` to list every tool at once.
 
-The 90 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
+The 91 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
 
 | Area | Tools |
 |:--|:--|
-| The studio | `studio_status`, `list_projects`, `switch_project`, `read_log` (reads, except switching); `back_up` (how the backups are, or one now, of any project); `alerts` (tell a phone or a webhook when something needs a person); `export_project`, `import_project` (a whole project as one file), `merge_projects`, `move_app` (an app into another project, or one of its own) |
+| The studio | `studio_status`, `studio_guide` (what to do next, and tips for better videos and more viewers), `list_projects`, `switch_project`, `read_log` (reads, except switching); `back_up` (how the backups are, or one now, of any project); `alerts` (tell a phone or a webhook when something needs a person); `export_project`, `import_project` (a whole project as one file), `merge_projects`, `move_app` (an app into another project, or one of its own) |
 | Reels | `list_reels`, `reel_details`, `list_themes` (reads, with the genre presets), `pick_diverse_reels`, `reel_storyboard` (each line beside the picture it is read over, and other pictures for a shot) (reads); `swap_shot` (puts one of those in), `slow_lines`, `set_season` (gives fast lines time to be read), `render_reel` (a reel planned with `render: false`); `add_theme_preset` (a genre such as a common myth, which one? or just the sound, as a theme); `make_reels`, `make_reel`, `make_happening` (one real event, from the pictures you choose, in your words), `remix_reel` (render in the background) |
 | Trip films | `trip_films` (reads: the films planned and built, and what the footage can become), `make_trip_films` (plans or builds long videos in the background; music spends) |
 | Photo posts | `make_photo_posts` (carousels, or 9:16 Story formats such as a poll or a quiz frame that leave room for a sticker added by hand; posts nothing) |

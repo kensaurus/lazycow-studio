@@ -72,6 +72,7 @@ const player = $("#player"), pv = $("#pv"), pi = $("#pi");
 
 /* A problem message that names its fix gets a "Fix it" button that goes straight there. */
 const FIXES = [
+  [/reload the page|ページを再読み込み/i, "reload", async () => { if (!(reel && edit && isDirty()) || (await askDrop(tr("sys.leaveedits"), tr("ask.reload")))) location.reload(); }, "ask.reload"],
   [/accounts ›|not connected|sign in with|signed? in again|connect (it|bluesky|facebook)|アカウント ›|未接続|サインイン/i, "accounts", () => goPage("accounts")],
   [/time zone|タイムゾーン/i, "tz", () => goPage("setup")],
   [/free space|disk|ffmpeg|render tools|空き容量|ディスク/i, "system", () => $("#sysBtn")?.click()],
@@ -84,7 +85,7 @@ function fixFor(msg) {
 }
 function toast(msg, ms = 2600) {
   const el = $("#toast"), fix = fixFor(msg);
-  el.innerHTML = msg + (fix ? ` <button class="fixit" data-fixit="${fix[1]}" data-kind="open">${ico("chev-r", "sm")}${tr("fix.it")}</button>` : "");
+  el.innerHTML = msg + (fix ? ` <button class="fixit" data-fixit="${fix[1]}" data-kind="open">${ico("chev-r", "sm")}${tr(fix[3] || "fix.it")}</button>` : "");
   el.style.pointerEvents = fix ? "auto" : "";
   el.style.display = "block"; clearTimeout(toast.t);
   toast.t = setTimeout(() => (el.style.display = "none"), fix ? Math.max(ms, 10000) : ms);
@@ -150,7 +151,7 @@ const apiRest = (ms) => new Promise((ok) => { const go = () => { clearTimeout(t)
     of a key being typed); while the page still lacks it, it is asked again, after its rest. */
 const drawRead = (ok, lacks, load) => { if (ok) renderHome(true); else if (lacks) load(); };
 /** A write whose answer the caller reads itself (its status, or an upload). */
-const sendRaw = (path, opts) => { apiFresh(); return fetch(path, opts).finally(apiFresh); };
+const sendRaw = (path, opts) => { apiFresh(); return fetch(path, opts).catch((e) => { throw new Error(plainError(e.message)); }).finally(apiFresh); };
 /* A browser keeps six connections to the studio and one is the live events. The reads that take seconds go two at a time and
    the others two at a time, so a cover or a video always has one free (24 Dec 2026: a reel in Review started after 5 s).
    The footage helper answers one read at a time anyway, so more at once brought nothing sooner. */
@@ -191,7 +192,7 @@ async function apiSend(path, opts) {
     try { data = JSON.parse(text); msg = data.error || text; } catch { /* plain text */ }
     if (r.status === 404 && msg === "no") msg = tr("sys.oldserver");
     // A refusal that names its fields (a product render's encoding: [{field, text}]) keeps them for the page.
-    throw Object.assign(new Error(msg || `${r.status}`), { code: typeof data?.code === "string" ? data.code : "" }, Array.isArray(data?.errors) ? { errors: data.errors } : {});
+    throw Object.assign(new Error(plainError(msg, r.status)), { raw: String(msg || r.status), status: r.status, url: data?.url, code: typeof data?.code === "string" ? data.code : "" }, Array.isArray(data?.errors) ? { errors: data.errors } : {});
   }
   return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
 }
@@ -282,6 +283,12 @@ const sys = {
       if (!(reel && edit && isDirty())) { toast(`${ico("refresh", "sm")} ${tr("sys.autoreload")}`, 2500); setTimeout(() => location.reload(), 1500); return; }
       this.say("reload", "ok", tr("sys.newversion"), `<button class="primary" data-sysreload="1" data-kind="bring">${ico("refresh", "sm")}${tr("sys.reload")}</button>`);
     }
+    // Another window (or a second studio) opened another project here: this page still shows the old one.
+    if (this.project && h.project && this.project !== h.project) {
+      if (!(reel && edit && isDirty())) { location.href = "/#/"; location.reload(); return; }
+      this.say("reload", "warn", tr("sys.moved"), `<button class="primary" data-sysreload="1" data-kind="bring">${ico("refresh", "sm")}${tr("sys.reload")}</button>`); return;
+    }
+    this.project ??= h.project;
     this.build ??= h.build;
     // The page itself was updated (no server restart needed): reload into it, unless an edit is open.
     this.page ??= h.pageBuild;
@@ -737,7 +744,7 @@ function routeTo() {
   const ex = /^#\/explainer(?:\/([a-z0-9-]+))?/.exec(location.hash);
   if (ex?.[1] && typeof exOpen === "function") exOpen(ex[1]);
   // #/ and an unknown address open Home (BL-115); Reels has its own address, #/reels.
-  const p = /^#\/(home|setup|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product|assistant)(?![a-z])/.exec(location.hash);
+  const p = /^#\/(home|setup|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product|assistant|guide)(?![a-z])/.exec(location.hash);
   const next = p ? ({ settings: "accounts", today: "home" }[p[1]] || p[1]) : "home";  // #/today is Home's other name
   if (next !== page) homeFilter = "all";
   page = next;
@@ -914,7 +921,7 @@ function live() {
   es.onopen = () => { board.live = true; loadJobs(); if (sys.down) { apiNow(); sys.offline(false); loadOverview().catch(() => {}); } };
   // A short note from the server (e.g. drafts made by themselves from new footage).
   es.addEventListener("problems", () => PROB.load());
-  es.addEventListener("changed", () => {});  // something was saved, here, in another tab or by an agent: sharedEvents() forgets what was read ahead
+  es.addEventListener("changed", () => ctStale());  // something was saved, here, in another tab or by an agent: sharedEvents() forgets what was read ahead
   es.addEventListener("comments", (e) => {
     try {
       const m = JSON.parse(e.data);

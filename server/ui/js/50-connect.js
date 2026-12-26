@@ -88,7 +88,7 @@ async function cnLoad() {
   cn.timer = setTimeout(() => { if (cnHere()) cnLoad(); }, 5000);
   if (document.hidden && cn.v) return;
   try { cn.v = await api("/api/agent/calls"); }
-  catch (e) { cn.v = { error: /no such route|^(not found|no|404)$/i.test(e.message) ? tr("cn_v.restart") : e.message }; }
+  catch (e) { cn.v = { error: /no such route|^(not found|no|404)$/i.test(e.raw || e.message) ? tr("cn_v.restart") : e.message }; }
   if (cnHere()) cnPaint();
 }
 function cnPaint() {
@@ -112,7 +112,7 @@ document.addEventListener("click", async (e) => {
   if (d.cncall) { cn.open = cn.open === Number(d.cncall) ? 0 : Number(d.cncall); return cnPaint(); }
   cn.busy = true; cn.test = null; renderHome(true);
   try { cn.test = await post("/api/agent/test", {}); }
-  catch (err) { cn.test = { error: /no such route|^(not found|no|404)$/i.test(err.message) ? tr("cn_v.restart") : err.message }; }
+  catch (err) { cn.test = { error: /no such route|^(not found|no|404)$/i.test(err.raw || err.message) ? tr("cn_v.restart") : err.message }; }
   cn.busy = false;
   if (cnHere()) again("[data-cntest]");
 });

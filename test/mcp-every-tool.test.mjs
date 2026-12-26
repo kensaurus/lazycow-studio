@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 90 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 91 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -14,6 +14,7 @@ import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { guideOf } from "../server/guide.mjs";
 
 const SERVER = fileURLToPath(new URL("../server/mcp.mjs", import.meta.url));
 const BIN = fileURLToPath(new URL("../packages/lazycow/bin/lazycow.mjs", import.meta.url));
@@ -60,6 +61,7 @@ function fakeStudio() {
     "GET /api/health": () => ({ version: "9.9.9", build: "abc", stale: false, queue: { running: null, queued: 0 }, verdict: "ok", checks: [] }),
     "GET /api/about": () => ({ name: "Lazycow Studio", version: "9.9.9" }),
     "GET /api/config": () => ({ workspace: "Test", audienceTz: "Asia/Tokyo" }),
+    "GET /api/guide": () => guideOf({ guide: JSON.parse(readFileSync(new URL("../shared/guide.json", import.meta.url), "utf8")), contents: null }),
     "GET /api/overview": () => ({ reels: [reel], library: {}, filmNext: [] }),
     "GET /api/reels/diverse": () => ({ picked: [{ slug: "fire-1107", fresh: 80, sameness: 0, mmr: 0.56 }], from: 1, k: 3 }),
     "GET /api/storyboard": (q) => ({ slug: q.get("slug"), locked: false, reviewed: true, shots: [{ shot: 1, id: 5, path: "C:/f/a.mp4", file: "a.mp4", at: 0, sec: 2, shows: "a lake", lines: [{ kind: "hook", ja: "朝", en: "Morning", sec: 1.8 }], wrong: "a car" }] }),
@@ -228,6 +230,7 @@ function client(args, port, tools = "all") {
 /** One valid call per tool, and a route each one must reach. */
 const CASES = {
   studio_status: [{}, "GET /api/health"],
+  studio_guide: [{ page: "reels", about: "video" }, "GET /api/guide"],
   list_reels: [{ status: "approved", limit: 5 }, "GET /api/overview"],
   pick_diverse_reels: [{ k: 3, status: "approved" }, "GET /api/reels/diverse"],
   reel_details: [{ slug: "fire-1107" }, "GET /api/reel"],

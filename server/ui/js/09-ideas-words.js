@@ -122,6 +122,8 @@ function renderWords() {
       <label class="ly-find">${ico("search", "sm")}<input type="search" data-lq="1" data-lyfocus="lq" value="${esc(lQ)}" placeholder="${esc(tr("ly_w.find"))}" aria-label="${esc(tr("ly_w.find"))}"></label><span class="grow"></span>${lyPager(lAt, lines.length, LP, "data-wlpage")}</div>
       ${lines.length ? `<div class="tablewrap"><table class="wtable ly-table"><thead><tr><th></th><th>${tr("w.text")}</th><th>${tr("w.usedh")}</th><th>${tr("w.src")}</th><th></th></tr></thead>
       <tbody>${lines.slice(lAt * LP, lAt * LP + LP).map(lineRow).join("")}</tbody></table></div>` : `<p class="note">${tr(kept.length ? "ly_w.nomatch" : "w.nolines")}</p>`}</section>`;
+  if (!kept.length && !waiting.length && !["same", "plain"].includes(wTab)) { lyKeepFocus(() => { $("#home").innerHTML = head + tabs + wordsEmptyHtml(wTab); }); return; }
+  if (wTab === "same" && !repeats.length && !pending.length) { $("#home").innerHTML = head + tabs + wordsSameEmpty(); return; }
   const body = { headlines: () => wHeadlinesHtml(), lines: () => linesHtml, waiting: () => growHtml, same: () => sameHtml, plain: () => plainTabHtml(kept) }[wTab] || (() => wHeadlinesHtml());
   lyKeepFocus(() => { $("#home").innerHTML = `${head}
     <p class="intro">${tr("w.intro")}</p>
@@ -661,7 +663,7 @@ document.addEventListener("click", async (e) => {
     else toast(`${ico("check", "sm")} ${tr("rv.done", { s: esc(reelName(slug)) })}`, 4000);
   } catch (err) {
     // Words over the wrong picture (server/trust.mjs wordsRefusal): the reel stays here with the place named and two ways on.
-    if (/wrong picture/.test(err.message)) rvWords[slug] = err.message; else toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000);
+    if (/wrong picture/.test(err.raw || err.message)) rvWords[slug] = err.message; else toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000);
   }
   revBusy = ""; delete revCache[slug]; if (revPlay === slug) revPlay = "";
   await loadOverview(); renderHome(true);
@@ -715,14 +717,16 @@ async function bsrLoad(fresh = false) {
   try {
     const r = await fetch("/api/engage/bluesky" + (fresh ? "?fresh=1" : ""));
     const j = await r.json().catch(() => ({}));
-    bsrView = r.ok ? j : { error: j.error || String(r.status), code: j.code || "error" };
-  } catch (err) { bsrView = { error: err.message, code: "offline" }; }
+    bsrView = r.ok ? j : { error: plainError(j.error, r.status), code: j.code || "error" };
+  } catch (err) { bsrView = { error: plainError(err.message), code: "offline" }; }
   bsrBusy = false; if (page === "comments") renderHome(true);
 }
 const bsrNum = (n) => Number(n || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB");
 function bsrHtml() {
   if (bsrView === null && !bsrBusy) setTimeout(() => bsrLoad(false), 0);
   const v = bsrView, busy = bsrBusy || bsrView === null;
+  const again = `<button data-bsr="fresh" ${busy ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr("bsr.refresh")}</button>`;
+  if (v && !busy && (v.code === "connect" || (!v.error && !v.posts?.length && !v.follow?.length))) return peopleEmptyHtml("find", v.code === "connect", v.code === "connect" ? "" : again);
   const head = `<div class="rtool-head">${kTile({ icon: "chat", hue: 210 })}<div><h2>${tr("bsr.title")}${why("bsr.advice")}</h2></div>
     <button data-bsr="fresh" ${busy ? "disabled" : ""} data-kind="bring">${busy ? `<span class="spin sm"></span>${tr("bsr.reading")}` : `${ico("refresh", "sm")}${tr("bsr.refresh")}`}</button></div>`;
   let body;

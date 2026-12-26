@@ -640,7 +640,7 @@ async function uploadFiles(files) {
       const x = new XMLHttpRequest();
       x.open("POST", "/api/footage/upload?name=" + encodeURIComponent(u.name));
       x.upload.onprogress = (ev) => { if (ev.lengthComputable) { u.pct = ev.loaded / ev.total; paintUploads(); } };
-      x.onload = () => { if (x.status === 200) { u.state = "done"; u.pct = 1; } else { u.state = "error"; try { u.err = JSON.parse(x.responseText).error; } catch { u.err = String(x.status); } } paintUploads(); done(); };
+      x.onload = () => { if (x.status === 200) { u.state = "done"; u.pct = 1; } else { u.state = "error"; let said = ""; try { said = JSON.parse(x.responseText).error; } catch { /* no JSON */ } u.err = plainError(said, x.status); } paintUploads(); done(); };
       x.onerror = () => { u.state = "error"; u.err = tr("dz.failed"); paintUploads(); done(); };
       x.send(u.file);
     });

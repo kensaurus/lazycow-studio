@@ -1234,7 +1234,7 @@ document.addEventListener("click", async (e) => {
     let r;
     try { r = await post("/api/helper/signin", { networks: nets }); }
     catch (err) {
-      if (!/not installed/i.test(err.message)) throw err;
+      if (!/not installed/i.test(err.raw || err.message)) throw err;
       toast(`${ico("download", "sm")} ${tr("pub.helperinstalling")}`, 60000);
       await post("/api/helper/install", {});
       r = await post("/api/helper/signin", { networks: nets });

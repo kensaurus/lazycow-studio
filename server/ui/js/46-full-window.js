@@ -35,8 +35,8 @@ FW.q.addEventListener("change", () => { fwRedraw(true); fwSides(); fwBtn(); });
 addEventListener("resize", () => { clearTimeout(fwSized); fwSized = setTimeout(() => { if (fwWide()) fwRedraw(false); }, 200); });
 document.addEventListener("focusout", () => { if (fwLate) setTimeout(() => { if (fwLate) fwRedraw(true); }, 300); });
 /** The width of an explainer's phone: also --fwph, the column it stands in. */
-const fwPhoneW = () => (fwWide() ? Math.round(Math.max(216, Math.min(440, ((innerHeight - 560) * 9) / 16))) : 216);
-const fwLaneH = (rows) => (fwWide() ? Math.max(58, Math.min(96, Math.floor((innerHeight - (FW.full ? 330 : 406)) / Math.max(1, rows)))) : 58);
+const fwPhoneW = () => (fwWide() ? Math.round(Math.max(216, Math.min(440, ((winH() - 560) * 9) / 16))) : 216);
+const fwLaneH = (rows) => (fwWide() ? Math.max(58, Math.min(96, Math.floor((winH() - (FW.full ? 330 : 406)) / Math.max(1, rows)))) : 58);
 
 /* ---- A redraw keeps the place: how far each part was scrolled, and the row the keyboard was on. The details start at
    the top again when another reel is chosen. ---- */
@@ -143,7 +143,7 @@ function fwNextPosts() {
 /** The week under Today's boxes, when it fits: the plan's own chart, and a press opens that day in the plan. */
 function fwWeekHtml() {
   const today = wallOf(Date.now()).slice(0, 10), days = [today]; while (days.length < 7) days.push(nextDay(days[days.length - 1]));
-  const d = laneData(days), rh = Math.min(84, Math.floor((innerHeight - (FW.full ? 1000 : 1080)) / Math.max(1, d.rows.length)));
+  const d = laneData(days), rh = Math.min(84, Math.floor((winH() - (FW.full ? 1000 : 1080)) / Math.max(1, d.rows.length)));
   if (!d.rows.length || rh < 34) return "";
   const model = { id: "lnToday", mode: "chips", rh, rows: d.rows, days, items: d.items, gaps: new Map(), today, counts: true, label: tr("ln.label"), corner: `<span>${esc(tr("ln.nets"))}</span>`,
     sig: JSON.stringify([lang, rh, d.items.map((x) => [x.id, x.day, x.hm, x.state])]), act: (kind, c) => { LANES.focus = { net: c.net, day: c.day }; postView = "lanes"; postTab = "schedule"; postNet = "all"; location.hash = "#/posting"; } };

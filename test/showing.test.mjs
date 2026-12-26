@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const src = readFileSync(new URL("../server/ui/js/55-showing.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const pick = (name) => { const a = src.indexOf(`function ${name}(`); return src.slice(a, src.indexOf("\n}\n", a) + 3); };
-const { shGroups, shPages, shRoom } = new Function("innerWidth", "innerHeight", `${pick("shGroups")}${pick("shPages")}${pick("shRoom")} return { shGroups, shPages, shRoom };`)(1280, 1230);
+const { shGroups, shPages, shRoom } = new Function("innerWidth", "innerHeight", `const winH = () => innerHeight;\n${pick("shGroups")}${pick("shPages")}${pick("shRoom")} return { shGroups, shPages, shRoom };`)(1280, 1230);
 
 test("one video at one time is one tile, whatever it goes to", () => {
   const at = "2026-12-26T19:00+09:00";

@@ -69,7 +69,7 @@ The top bar reads in the order you work, from left to right: set the studio up o
 | | Step | What you do there | Its pages |
 |:--|:--|:--|:--|
 | ⚙ | **Settings** | Set the studio up, once | Overview, Accounts, AI, General, Claude & API |
-| | **Today** | See where everything stands and press the one filled button | Overview, History |
+| | **Today** | See where everything stands and press the one filled button | Overview, The way, History |
 | 1 | **Footage** | Film and add clips | What to film, Add footage, Library, By day, By subject, Repeats |
 | 2 | **Make** | Turn clips into videos | Videos, Explainers, Long videos, App videos, Photo posts, Words, Assistant |
 | 3 | **Review** | Watch, then approve or reject | To review, Better versions |
@@ -100,7 +100,7 @@ Under it:
 - **Since yesterday evening**: what went out, what was made, and what stopped, each failed job named with its reason.
 - **Going out next**: the next posts with their time, network and reel, and the last 7 days' views.
 
-**Comments** is the other tab.
+The other tabs are **The way** (a map of the five steps, see [the cow at the foot of the page](#the-cow-at-the-foot-of-the-page)) and **History**.
 
 ### More tools
 
@@ -332,6 +332,14 @@ mark for an even pace to today and the AI limit that is left. On this page the t
 section at the bottom (folded to one line; click it) adds the month's pace and the split by service.
 
 ![Settings › AI › Spending limits: the limit per reel, per day and in total, and what has been spent](img/keys-ai.webp)
+
+### The cow at the foot of the page
+
+![Today › The way: a pixel map of the five steps; a press on a stop walks the cow there and shows what to do](img/pages/way.gif)
+
+She says what the page is for, gives tips for better videos and for reaching more people, and shows the next page. Press **Another tip** for more, the cow for the whole way (**Today › The way**), or the x to send her away. The small cow in the corner calls her back. On a phone or in a narrow window, press her words first: the box opens with all of it. Tips about a network link to that network's own page.
+
+The number on a tab says how much is in it. Yellow means something waits for you.
 
 ## Every week (10 minutes)
 
@@ -1027,7 +1035,7 @@ Paste your Firecrawl key in **Settings › AI**. Research reads the web through 
 <details>
 <summary><b>The second studio will not switch project</b></summary>
 
-A studio started with `STUDIO_PROJECT` is pinned to that project. Switch projects in the main studio, or start the second one again with another `STUDIO_PROJECT`.
+A studio started with `STUDIO_PROJECT` shows only that project. Press **Open** on another project, and the main studio opens it and this window goes there. If the main studio is not running, start it first.
 
 </details>
 

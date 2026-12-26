@@ -91,7 +91,7 @@ function paintWs() {
   const row = (w) => {
     const cur = w.id === here, there = wsView.elsewhere?.[w.id], open = wsMore === w.id, sub = line(w);
     const inner = `<span class="wstile" aria-hidden="true">${esc([...String(w.name || "?")][0].toUpperCase())}</span><span class="wstext"><b>${esc(w.name)}</b>${sub ? `<span class="meta">${esc(sub)}</span>` : ""}</span>`;
-    const go = `<span class="wsgo">${tr("ws.switch")}${there ? " ↗" : ""}</span>`;
+    const go = `<span class="wsgo">${tr("ws.switch")}${there || wsView.pinned ? " ↗" : ""}</span>`;
     return `<li class="${cur ? "cur" : ""}" style="--ws:${esc(w.color)}"><div class="wsline">${cur ? `<div class="wsmain" aria-current="true">${inner}<span class="wsnow">${ico("check", "sm")}${tr("ws.current")}</span></div>`
       : there ? `<a class="wsmain" href="${escUrl(there)}" target="_blank" rel="noopener">${inner}${go}</a>` : `<button type="button" class="wsmain" data-wsgo="${esc(w.id)}" data-kind="open">${inner}${go}</button>`}
       <button type="button" class="icon" data-wsmore="${esc(w.id)}" aria-expanded="${open}" aria-label="${esc(tr("ws.more", { n: w.name }))}" title="${esc(tr("ws.more", { n: w.name }))}" data-kind="quiet"><span aria-hidden="true">•••</span></button></div>${open ? more(w) : ""}</li>`;
@@ -155,12 +155,13 @@ document.addEventListener("change", async (e) => {
     toast(`${ico("hourglass", "sm")} ${tr("ws.importing")}`, 60000);
     const r = await wmImport(f.files[0]);
     wsView = r; paintWs(); toast(`${ico("check", "sm")} ${r.zip ? esc(tr("wm.importedn", { n: r.name, l: wmGot(r) })) : tr("ws.imported", { n: esc(r.name), k: r.reels })}`, 8000);
-  } catch (err) { toast(`${ico("alert", "sm")} ${esc(/JSON|not a Lazycow project file/i.test(err.message) ? tr("ws.notfile") : err.message)}`, 8000); }
+  } catch (err) { toast(`${ico("alert", "sm")} ${esc(/JSON|not a Lazycow project file/i.test(err.raw || err.message) ? tr("ws.notfile") : err.message)}`, 8000); }
   f.value = "";
 });
 /* Open another project: the server restarts on its folders (a few seconds); the page reloads once it answers again.
    The Switch button (or Create and open) is the decision, so no extra "are you sure": nothing is lost by switching. */
 async function switchProject(id, name) {
+  if (wsView?.pinned && id !== wsView.pinned) return openInMain(id, name);
   // Renders or uploads still running: the studio switches by itself when they end (never cuts one off).
   const r = await post("/api/workspaces/switch", { id, whenIdle: true });
   if (r.waiting) {
@@ -173,6 +174,19 @@ async function switchProject(id, name) {
   const t0 = Date.now();
   const poll = async () => { try { await api("/api/health"); location.href = "/#/"; location.reload(); } catch { if (Date.now() - t0 < 60000) setTimeout(poll, 1200); } };
   setTimeout(poll, 1500);
+}
+/* This window belongs to one project (STUDIO_PROJECT): the main studio opens the other one, and this window goes there. */
+async function openInMain(id, name) {
+  toast(`${ico("refresh", "sm")} ${esc(tr("ws.switching", { n: name }))}`, 60000);
+  let r;
+  try { r = await post("/api/workspaces/switch", { id, there: true }); }
+  catch (err) {
+    // With an API token the main studio does not say what it has open: the person opens the project there.
+    if (err.code === "pinned" && err.url) return toast(`${ico("folder", "sm")} ${esc(tr("ws.byhand", { n: name }))} <a href="${escUrl(err.url)}" target="_blank" rel="noopener">${esc(tr("ws.main"))} ↗</a>`, 20000);
+    throw err.code === "no_main" ? new Error(tr("ws.nomain", { n: name, p: wsView.list.find((x) => x.id === wsView.pinned)?.name || wsView.pinned })) : err;
+  }
+  if (r.waiting) return toast(`${ico("clock", "sm")} ${esc(tr("ws.waiting", { n: name, k: r.waiting }))} <a href="${escUrl(r.url)}">${esc(tr("ws.main"))} ↗</a>`, 15000);
+  location.href = r.url;
 }
 /* While a switch waits for jobs, the page watches for the restart and opens the new project when it is up. */
 function waitForSwitch() {
@@ -211,7 +225,7 @@ document.addEventListener("keydown", (e) => {
 const TC_YT_SHOWN = 7;
 function renderYouTube() {
   if (!yt.connected) {
-    $("#home").innerHTML = `<div class="pagehead">${crumbs(["YouTube"])}</div><section class="panel"><p>${tr("yt.notconnected")}</p>${ytConnectHtml()}</section>`;
+    $("#home").innerHTML = `<div class="pagehead">${crumbs(["YouTube"])}</div>${channelEmptyHtml()}`;
     return;
   }
   if (ytLists === null) { ytLists = undefined; loadYtLists(); }

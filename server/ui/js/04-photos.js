@@ -114,7 +114,7 @@ function renderPhotos() {
       ${phFormat ? "" : `<select data-phlook aria-label="look">${opt("", tr("ph.anylook"), phLook)}${(tpl?.styles || PH_STYLES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phLook)).join("")}</select>`}
       <select data-phtheme aria-label="subject">${opt("", tr("ph.anytheme"), phTheme)}${(tpl?.themes || PH_THEMES).map(([id, en, ja]) => opt(id, lang === "ja" ? ja : en, phTheme)).join("")}</select>
       ${tdPhNext(sets)}${phProgress(phView.job)}</div></div>`;
-  if (!sets.length) { $("#home").innerHTML = head + subTabsHtml() + bar + `<p class="empty">${tr("ph.none")}</p>`; return; }
+  if (!sets.length) { $("#home").innerHTML = head + photosEmptyHtml(bar); return; }
   // one heading per batch ("21 Nov 13:01"), not the same date under every item
   let lastBatch = "";
   const list = `<ul class="ph-list">${sets.map((x) => {
@@ -170,7 +170,7 @@ document.addEventListener("click", async (e) => {
       let r = await send(false);
       // a slide with a face: the person decides (a Story goes out to everyone)
       if (r.status === 409 && r.body.code === "faces" && (await askYes(tr("ph.faces", { m: r.body.error })))) r = await send(true);
-      if (r.status !== 200) { if (!(r.status === 409 && r.body.code === "faces")) toast(`${ico("alert", "sm")} ${esc(r.body.error || r.status)}`, 9000); }
+      if (r.status !== 200) { if (!(r.status === 409 && r.body.code === "faces")) toast(`${ico("alert", "sm")} ${esc(plainError(r.body.error, r.status))}`, 9000); }
       else toast(`${ico("cal", "sm")} ${esc(t.dataset.phsched ? tr("ph.bookedto", { d: `${shortDay(r.body.at.slice(0, 10))} ${r.body.at.slice(11, 16)}` }) : tr("ph.unbooked"))}`, 7000);
     } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
     t.disabled = false;

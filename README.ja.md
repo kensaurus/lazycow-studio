@@ -81,6 +81,12 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
 
 *群馬の嬬恋牧場Work&Campのリールを作っている、私たちのスタジオです（映っている人は全員了承済み）。[40秒のデモ動画](docs/media/lazycow-demo.mp4)*
 
+### 迷ったら、牛に
+
+どのページの下にも小さな牛がいて、そのページの役割、次にやること、もっと見てもらうコツを教えてくれます。牛を押すと、全体の道のりが見えます。
+
+![道のり：素材から結果までの5つの駅を描いたドット絵の地図。駅を押すと牛がそこへ歩き、やることが出る](docs/img/pages/way.gif)
+
 次は、[はじめての1本](docs/first-reel.ja.md)（作業は10分ほど）へ。そのあと、[くわしい使い方](docs/reference.ja.md)と[撮影ガイド](docs/filming-guide.ja.md)をどうぞ。
 
 ## 投稿できるSNS

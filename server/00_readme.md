@@ -45,6 +45,8 @@
 - `assistant.mjs`, `routes/assistant.mjs`: Make › Assistant (`ui/js/52-assistant.js`, `docs/assistant.md`). Starts the person's own Claude Code with a brief and a short list of MCP tools, reads its steps, and keeps the last 20 jobs in `DATA/assistant.json`.
 - `agent-check.mjs`, `agent-log.mjs`, `routes/agent.mjs`: Settings › Claude & API (`ui/js/50-connect.js`, `docs/mcp.md` › It does not work). The first starts an MCP server and says which step fails (also `npx lazycow doctor --mcp`); the second keeps the last 200 calls of AI apps and scripts in memory, without what was sent.
 - `api-errors.mjs`: a wrong call's answer in a sentence: a missing value with an example, and 405 with the right method, read from `docs/openapi.yaml`.
+- `contents.mjs`: what the project holds, place by place, and the one thing to do next (`GET /api/contents`, the numbers on the tabs).
+- `guide.mjs`: what the cow at the foot of every page says: the steps, advice from the project's own numbers, tips (`shared/guide.json`, `GET /api/guide`).
 - `counts.mjs`: what counts as still to go and as waiting for review. The page has the same rules in `ui/js/00-counts.js`; `test/counts.test.mjs` fails when one changes alone.
 - `py.mjs`: one short Python process per question (`python -m studio…`, the request on stdin, `RESULT {…}` back), with a time limit; the same question asked twice while it runs shares one run.
 - `mcp.mjs` (`npm run mcp`): an MCP server over stdio so AI agents (Claude Code, Claude Desktop, Cursor) can drive the studio. A thin client of the HTTP API above (POSTs carry the studio Origin); `publish_reel` refuses any reel whose review status is not "approved", and there is no approve tool. Setup: `docs/mcp.md`.

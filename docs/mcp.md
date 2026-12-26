@@ -156,7 +156,7 @@ something is wrong (`--json` for scripts).
 
 ```
 ✓ Settings  port 4317 (the default), token set (from STUDIO_API_TOKEN in this environment)
-✓ MCP       lazycow mcp 0.58.1 starts
+✓ MCP       lazycow mcp 0.59.0 starts
 ✓ Studio    the studio answers at http://127.0.0.1:4317
 ✗ Token     the one in use is not the studio's
     → copy STUDIO_API_TOKEN from the .env in the studio's folder
@@ -210,7 +210,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 90 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 91 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -218,7 +218,8 @@ Tests (`npm test`):
 
 | Tool | What it does | Changes anything? |
 | --- | --- | --- |
-| `studio_status` | Is the studio up, which project, can this computer render, what is rendering | no |
+| `studio_status` | Is the studio up, which project, what it holds and what comes next, can this computer render, what is rendering | no |
+| `studio_guide` | What to do next, what a page is for, and tips for better videos and more viewers, each network's advice with its own page | no |
 | `list_reels` | Reels with their review status (draft, rendered, approved, rejected, reroll, making) | no |
 | `reel_details` | One reel: shots, music, network files, review notes, render job | no |
 | `reel_storyboard` | Each line of a reel beside the picture it is read over, before or after a render, with what the AI review saw there; with `shot`, the clips that would suit that line best | no |

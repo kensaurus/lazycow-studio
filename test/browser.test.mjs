@@ -577,3 +577,39 @@ test("a question holds the page: a held key answers nothing, no shortcut reaches
   assert.deepEqual(sent.slice(seen).filter((p) => /consent|approve|reword/.test(p)), []); assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test("the way: after the numbers were read again every stop, both tip arrows and the box of the cow still answer", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning() });
+  await page.goto(`${base}/#/guide`);
+  await page.locator(".tr-panel h2").waitFor({ timeout: 30_000 });
+  const again = () => page.evaluate(async () => { while (GD.asking) await new Promise((ok) => setTimeout(ok, 50)); await gdLoad(); await gdLoad(); return GD.step; });
+  await page.waitForLoadState("networkidle");  // the first answers draw the page anew: a press belongs to a page that stands still
+  const steps = await page.locator(".tr-st").evaluateAll((x) => x.map((b) => b.dataset.gdstep));
+  assert.equal(steps.length, 5); assert.ok(steps.includes(await again()), "she stands on a stop");
+  for (const s of [...steps].reverse()) {
+    await page.locator(`[data-gdstep="${s}"]`).click(); assert.equal(await again(), s);
+    assert.equal(await page.locator(`.tr-panel.s-${s}`).count(), 1, `the panel of ${s}`); assert.equal(await page.locator(".tr-cow").getAttribute("data-at"), s);
+    for (const k of ["1", "-1"]) { const a = page.locator(`[data-gdtippage="${k}"]`); if (!await a.count()) continue; const was = await page.locator(".tr-tip p").innerText(); await a.click(); assert.notEqual(await page.locator(".tr-tip p").innerText(), was, `${s}: another tip`); }
+  }
+  await page.goto(`${base}/#/reels`); await page.locator("#guide .gd-next").waitFor(); await page.setViewportSize({ width: 390, height: 800 });
+  await page.locator(".gd-open").click(); assert.ok(await page.locator("#guide .gd-also:visible").count() >= 1, "a phone has the related pages once the box is open"); assert.ok(await page.locator("[data-gdtip]").isVisible());
+  await page.locator("[data-gdoff]").click(); await page.locator("[data-gdon]").click(); assert.equal(await page.locator(".gd-open").getAttribute("aria-expanded"), "false");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("the guide leaves the reel editor alone: the player keeps its row, and the cow is back on the next page", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ width: 1440, height: 900, stubs: returning(), full: true });
+  await page.goto(`${base}/#/reels`); await page.locator("#guide .gd-say").waitFor({ timeout: 30_000 });
+  const look = () => page.evaluate(() => ({ cow: document.querySelector("#guide").offsetHeight, gd: getComputedStyle(document.documentElement).getPropertyValue("--gd").trim(), stage: document.querySelector(".stage").offsetHeight }));
+  // What openReel does to the page (00-core.js), without a reel to load.
+  await page.evaluate(() => { document.querySelector("#app").classList.remove("at-home"); document.body.classList.add("in-editor"); });
+  const ed = await look();
+  assert.deepEqual([ed.cow, ed.gd], [0, "0px"], "no cow over the editor"); assert.ok(ed.stage > 250, `the player is ${ed.stage} px high`);
+  await page.evaluate(() => { document.querySelector("#app").classList.add("at-home"); document.body.classList.remove("in-editor"); });
+  assert.ok((await look()).cow > 60, "back beside a page");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

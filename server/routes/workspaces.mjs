@@ -11,12 +11,34 @@ import { join } from "node:path";
 
 /** @param {Record<string, any>} use */
 export function workspacesRoutes(use) {
-  const { QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, projectsSummary, cleanName,
+  const { mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, projectsSummary, cleanName,
     setPending, createWorkspace, forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf,
     send, body } = use;
+  const nameOf = (/** @type {string} */ id) => workspacesView().list.find((/** @type {any} */ x) => x.id === id)?.name || id;
+  /** A studio started for one project never switches. With {there: true} it hands the wish to the main studio and answers
+   *  when that one has the project open: {url}. Without it, the refusal says where to go. */
+  async function openElsewhere(/** @type {any} */ b, /** @type {any} */ res) {
+    if (!workspacesView().list.some((/** @type {any} */ x) => x.id === b.id)) return send(res, 404, { error: "no such project" });
+    const only = `This studio shows only the project ${nameOf(PINNED)}`, main = await mainStudio();
+    if (!main) return send(res, 409, { error: `${only}, and the main studio is not running. Start the main studio, then open ${nameOf(b.id)} there.`, code: "no_main" });
+    if (b.there !== true || main.locked) return send(res, 409, { error: `${only}. Open ${nameOf(b.id)} in the main studio: ${main.url}${main.locked ? " (it asks for its token; if that studio also shows one project, the main studio is not running: start it first)" : ""}`, code: "pinned", url: main.url });
+    if (main.running === b.id) return send(res, 200, { url: main.url });
+    if (main.elsewhere[b.id]) return send(res, 200, { url: main.elsewhere[b.id] });
+    const r = await fetch(`${main.url}api/workspaces/switch`, { method: "POST", headers: { "content-type": "application/json", origin: main.url.slice(0, -1) }, body: JSON.stringify({ id: b.id, whenIdle: true }), signal: AbortSignal.timeout(15_000) });
+    const d = /** @type {any} */ (await r.json().catch(() => ({})));
+    if (!r.ok) return send(res, r.status, { error: d.error || "The main studio did not open it. Try again there.", code: d.code });
+    if (d.waiting) return send(res, 200, { url: main.url, waiting: d.waiting });
+    for (const until = Date.now() + 45_000; Date.now() < until;) {  // it restarts on the other project
+      await new Promise((ok) => setTimeout(ok, 700));
+      if ((await mainStudio())?.running === b.id) return send(res, 200, { url: main.url });
+    }
+    return send(res, 504, { error: `The main studio did not come back within 45 seconds. Look at ${main.url}, or start it again.`, code: "timeout" });
+  }
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     /* ---------- projects (workspaces) ---------- */
     if (req.method === "GET" && url.pathname === "/api/summary") return send(res, 200, await summaryView());
+    if (req.method === "GET" && url.pathname === "/api/contents") return send(res, 200, await contentsView());
+    if (req.method === "GET" && url.pathname === "/api/guide") return send(res, 200, await guideView());
     if (req.method === "GET" && url.pathname === "/api/projects/summary") return send(res, 200, await projectsSummary());
     if (req.method === "GET" && url.pathname === "/api/workspaces") {
       return send(res, 200, workspacesView());
@@ -29,8 +51,8 @@ export function workspacesRoutes(use) {
     /* The sample cafe: a project with footage in it, to try the studio before adding a folder of your own. Opening it is
        the caller's next step (/api/workspaces/switch); the studio then reads its clips and drafts one reel by itself. */
     if (req.method === "POST" && url.pathname === "/api/workspaces/sample") {
-      if (PINNED) return send(res, 409, { error: `This studio is pinned to the project ${PINNED} (STUDIO_PROJECT); make the sample in the main studio.` });
-      if (QUIET) return send(res, 409, { error: "This studio is for looking only (STUDIO_QUIET=1), so it would never make the sample's reel." });
+      if (PINNED) return send(res, 409, { error: `This window shows only the project ${nameOf(PINNED)}. Open the main studio and make the sample there.`, code: "pinned" });
+      if (QUIET) return send(res, 409, { error: "This studio is for looking only, so it would never make the sample's reel. Start it without STUDIO_QUIET=1 to try the sample." });
       const b = await body(req);
       mkdirSync(HOME_DIR, { recursive: true });
       diskGuard(HOME_DIR);
@@ -82,7 +104,7 @@ export function workspacesRoutes(use) {
        (whenIdle, the page's default) and happens by itself when the last one ends; {cancel: true} drops a waiting one. */
     if (req.method === "POST" && url.pathname === "/api/workspaces/switch") {
       const b = await body(req);
-      if (PINNED) return send(res, 409, { error: `This studio is pinned to the project ${PINNED} (STUDIO_PROJECT); switch in the main studio.` });
+      if (PINNED && b.cancel !== true) return openElsewhere(b, res);
       if (b.cancel === true) { setPending(null); return send(res, 200, workspacesView()); }
       const w = readWorkspaces();
       if (b.id !== "main" && !w.list.some((y) => y.id === b.id)) return send(res, 404, { error: "no such project" });

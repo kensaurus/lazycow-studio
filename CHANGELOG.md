@@ -2,6 +2,32 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.59.0 (2026-12-26)
+
+Every page helps somebody who has never used the studio.
+
+### Added
+- **A cow on every page.** A small pixel cow at the foot of the page says what the page is for, what your own numbers ask for next, or a tip. Beside her
+  are the next page and a related one. The x sends her away, and the small cow in the corner calls her back.
+- **The way** (`#/guide`, under Today): a map of the five steps. Press a stop and the cow walks there; you read its goal, three things to do and tips.
+- **Twenty tips** for better videos and for reaching more people. A tip about a network says what that network says itself, with a link to its page. No
+  tip promises views.
+- **Numbers on the tabs** say how much each page holds. Yellow means something waits for you. Point at a step in the menu to see what is in its pages.
+- **Empty pages have a first lesson**: a drawing, one line on what the page is for, and one button. On Words you can type a line and see it on a phone.
+- **Projects** also counts long videos and photo posts.
+- **Open** in a second studio's Projects box takes you to that project in the main studio. Before, it only said that the studio is "pinned".
+- **For agents and scripts:** the MCP tool `studio_guide`, `GET /api/guide` and `GET /api/contents` say the same as the pages.
+
+### Fixed
+- **Error messages say what to do next**, instead of the API's field names or a system code. A message that asks for a reload has the button for it.
+- **New project** in the Projects box is a button again, not a tall black block.
+- **A tab left open** follows when another window switches the project. With unsaved edits it asks first.
+- **A press no longer misses when animations are off.** The play button on a video card jumped aside under the pointer.
+- **Footage** shows that it is loading until its numbers are in.
+
+### Documentation
+- The guide, the reference and the README show the cow and the map, and the pictures are new. The guide no longer says Comments is a tab of Today.
+
 ## 0.58.1 (2026-12-26)
 
 Settings › Overview says the same numbers as the pages behind it.

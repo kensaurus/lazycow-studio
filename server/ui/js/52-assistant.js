@@ -10,7 +10,7 @@ const asKey = (name) => String(name || "failed").replaceAll("_", "");  // a tool
 const asHere = () => page === "assistant" && atHome();
 async function asLoad(fresh = false) {
   try { as.v = await api("/api/assistant" + (fresh ? "?fresh=1" : "")); }
-  catch (e) { as.v = { error: /no such route|^(not found|no|404)$/i.test(e.message) ? tr("cn_v.restart") : e.message }; }
+  catch (e) { as.v = { error: /no such route|^(not found|no|404)$/i.test(e.raw || e.message) ? tr("cn_v.restart") : e.message }; }
   if (asHere()) asPaint();
 }
 /** A job event from the server (00-core.js): the running job's state is asked for once a second at most. */

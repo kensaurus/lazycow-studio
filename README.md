@@ -81,6 +81,12 @@ Trim it, swap a clip or change the words if you like. Then send it to your phone
 
 *Our own studio, making reels for Tsumagoi Work&Camp in Gunma (everyone on camera agreed). [Watch the 40-second demo](docs/media/lazycow-demo.mp4).*
 
+### Never lost
+
+A small cow on every page says what the page is for, what to do next, and how to make better reels and reach more people. Press her for the whole way.
+
+![The way: a pixel map of the five steps from footage to results; a press on a stop walks the cow there and shows what to do](docs/img/pages/way.gif)
+
 Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then the [user guide](docs/user-guide.md), page by page, and the [filming guide](docs/filming-guide.md).
 
 ## What it posts for you
