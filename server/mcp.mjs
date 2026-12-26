@@ -380,12 +380,32 @@ const TOOLS = [
     async run(a) {
       const g = await studio("GET", "/api/guide"), l = a.lang === "ja" ? "ja" : "en", at0 = String(a.page || "").replace(/^#?\//, ""), P = at0 ? g.pages[at0] : null;
       if (a.page && !P) throw new ToolError(`There is no page "${a.page}". The pages: ${Object.keys(g.pages).join(", ")}.`, "bad_input");
-      const steps = g.steps.map((s) => ({ id: s.id, n: s.n, done: s.done, here: s.here, ...(s.skip ? { skip: true } : {}), goal: s[l].goal, do: s[l].do, page: s.go }));
+      const steps = g.steps.map((s) => ({ id: s.id, n: s.n, done: s.done, here: s.here, ...(s.skip ? { skip: true } : {}), goal: s[l].goal, do: s[l].do, page: s.go, ...(g.films?.steps?.[s.id] ? { film: g.films[l] + g.films.steps[s.id] } : {}) }));
       const now = g.now.filter((x) => !a.about || x.for === a.about).map((x) => ({ say: x[l], page: x.page }));
       const tips = g.tips.filter((t) => (!a.about || t.for === a.about) && (!P || t.pages.includes(at0))).map((t) => ({ for: t.for, step: t.step, say: t[l], source: t.source?.url || null, read: t.source?.read || null }));
       const at = steps.find((s) => s.here);
-      return reply([P ? P[l] : null, at ? `Next step: ${at.goal} (${at.page})` : null, ...now.map((x) => `Now: ${x.say}`), ...tips.map((t) => `Tip: ${t.say}${t.source ? ` (${t.source})` : ""}`)].filter(Boolean).join("\n"),
+      return reply([P ? P[l] : null, at ? `Next step: ${at.goal} (${at.page})${at.film ? ` A short film shows how: ${at.film}` : ""}` : null, ...now.map((x) => `Now: ${x.say}`), ...tips.map((t) => `Tip: ${t.say}${t.source ? ` (${t.source})` : ""}`)].filter(Boolean).join("\n"),
         { next: g.next || undefined, steps, now, tips, ...(P ? { page: { say: P[l], next: P.next, also: P.also } } : {}) });
+    },
+  },
+  {
+    name: "weekly_goals",
+    title: "This week's goals, and the filming day",
+    description: "The three small goals of the week (clips filmed, videos made, posts sent out or booked), how far each one is, what has grown since the start, and the day a person chose to film next. Without arguments it only reads. With sizes, film_day or on it changes that. The goals follow the person's own pace until a size is set. Nothing is lost in a week without work, and approving a video never counts, so do not press a person to approve for the sake of a goal.",
+    inputSchema: { type: "object", properties: {
+      on: { type: "boolean", description: "Show the goals on Today, or not." },
+      sizes: { type: "object", description: "How many a week. null: follow the person's own pace again.", properties: { film: { type: ["integer", "null"], minimum: 1, maximum: 50 }, make: { type: ["integer", "null"], minimum: 1, maximum: 20 }, post: { type: ["integer", "null"], minimum: 1, maximum: 20 } }, additionalProperties: false },
+      film_day: { type: ["object", "null"], description: "The next filming day, in the project's time zone. null takes it away.", properties: { day: { type: "string", description: "YYYY-MM-DD" }, time: { type: "string", description: "HH:MM" }, what: { type: "string", maxLength: 120, description: "What to film" } }, required: ["day", "time"], additionalProperties: false },
+      lang: { type: "string", enum: ["en", "ja"], default: "en" } }, additionalProperties: false },
+    annotations: { title: "This week's goals", ...LOCAL_WRITE },
+    async run(a) {
+      const { lang, film_day, ...rest } = a, change = { ...rest, ...(film_day === undefined ? {} : { plan: film_day }) }, l = lang === "ja" ? "ja" : "en";
+      const v = Object.keys(change).length ? await studio("POST", "/api/game", change) : await studio("GET", "/api/game");
+      if (!v.known) return reply("The studio is still counting. Ask again in a few seconds.", { known: false });
+      const goals = v.goals.map((g) => ({ id: g.id, say: g[l].title, done: g.n, of: g.of, reached: g.done, page: g.page })), p = v.plan;
+      return reply([`Week of ${v.week.start}, ${v.week.left} day${v.week.left === 1 ? "" : "s"} left.`, ...goals.map((g) => `- ${g.say}: ${g.done} of ${g.of}${g.reached ? ", done" : ""}`),
+        p ? `Filming day: ${p.day} ${p.time}${p.what ? `, ${p.what}` : ""} (${p.state}).` : "No filming day is set.", `Something was done in ${v.busy} of the last 12 weeks.`, v.on ? null : "The goals are switched off on Today."].filter(Boolean).join("\n"),
+        { on: v.on, week: v.week, goals, film_day: p, weeks_active: v.busy, totals: v.totals });
     },
   },
   {
@@ -777,6 +797,29 @@ const TOOLS = [
       const slug = bare(a.slug);
       const r = await studio("POST", "/api/storyboard/swap", { slug, shot: a.shot, id: a.id, ...(a.words ? { words: a.words } : {}), ...(a.render === false ? { render: false } : {}) });
       return reply(`Shot ${r.shot} of ${slug} now shows ${r.to} instead of ${r.from}. ${r.job ? `Rendering again: ${jobLine(r.job)}.` : "Not rendered yet: render_reel makes it."}`, { ...r, job: slimJob(r.job) });
+    },
+  },
+  {
+    name: "set_words",
+    title: "Storyboard: write the words on one picture",
+    description: "Put the person's own words over one shot of a reel that is not approved yet, then render it again (minutes; job_status with the slug). They replace the line that is there now (reel_storyboard shows it); the title and the post that quote it follow, and its English goes out of the post. Words the project never uses, and prices where it shows none, are refused. At most two rows of about 28 letters, 14 in Japanese; a long line is broken in two for you. Write only what the person said or what is true of their footage: a person still approves the reel. An approved, booked or posted reel, and one a voice reads, is refused.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG, description: "The reel's slug." },
+        shot: { type: "integer", minimum: 1, maximum: 60, description: "Which shot (reel_storyboard numbers them)." },
+        words: { type: "string", minLength: 1, maxLength: 200, description: "The new words." },
+        render: { type: "boolean", default: true, description: "false: save the plan only, to change more first; render_reel then makes it." },
+      },
+      required: ["slug", "shot", "words"],
+      additionalProperties: false,
+    },
+    outputSchema: shape({ slug: S, shot: { type: "integer" }, from: S, to: S, job: JOB_OR_NONE }, ["slug", "to"]),
+    annotations: { title: "Write the words on one picture", ...LOCAL_WRITE },
+    async run(a) {
+      const slug = bare(a.slug);
+      const r = await studio("POST", "/api/storyboard/say", { slug, shot: a.shot, words: a.words, ...(a.render === false ? { render: false } : {}) });
+      return reply(`Shot ${r.shot} of ${slug} now says "${r.to}" instead of "${r.from}". ${r.job ? `Rendering again: ${jobLine(r.job)}.` : "Not rendered yet: render_reel makes it."}`, { ...r, job: slimJob(r.job) });
     },
   },
   {
@@ -2264,7 +2307,7 @@ const TOOLS = [
     description: "How the studio tells a person, away from the computer, that something needs them: a post failed or was missed, a sign-in ends, a reel waits for review, the weekly list of what to film. Without arguments: whether it is on, where it goes (only the host), which events, and how the last one went. Turn it or single events on and off, or send a test. The address (an ntfy topic or a webhook) is a secret that a person types in Settings, General, Alerts: never ask for it here.",
     inputSchema: { type: "object", properties: {
       on: { type: "boolean", description: "All alerts on or off." },
-      events: { type: "object", description: "Single events on or off; one left out stays as it is.", properties: { "post.failed": B, "post.missed": B, signin: B, "reel.ready": B, "film.next": B }, additionalProperties: false },
+      events: { type: "object", description: "Single events on or off; one left out stays as it is.", properties: { "post.failed": B, "post.missed": B, signin: B, "reel.ready": B, "film.plan": B, "film.next": B }, additionalProperties: false },
       filmDay: { type: "integer", minimum: 0, maximum: 6, description: "The weekday of the filming list: 0 Sunday to 6 Saturday." },
       test: { type: "boolean", description: "Send one test message now, after any change given with it." } }, additionalProperties: false },
     annotations: { title: "Alerts", ...LOCAL_WRITE, openWorldHint: true },
@@ -2310,6 +2353,7 @@ const CORE = new Set(["studio_status", "list_reels", "reel_details", "make_reels
 const ASKED_AS = {
   studio_status: "health running computer ready version | 状態 動いて 起動 確認 調子",
   studio_guide: "advice help improve better reach followers viewers grow beginner how to start | コツ ヒント 助言 次に何 伸ばす 見てもらう 始め方",
+  weekly_goals: "habit routine motivation streak plan a filming day this week target | 今週の目標 目標 習慣 撮影の日 撮影日 予定",
   list_reels: "videos drafts approved waiting review | リール一覧 動画一覧 下書き 承認待ち リールを見",
   pick_diverse_reels: "choose which next different variety | 選ぶ 選んで 似ていない 重複",
   reel_details: "shots music info one reel | リールの詳細 詳しく 中身",
@@ -2320,6 +2364,7 @@ const ASKED_AS = {
   make_reel: "create one video | リールを1本 一本だけ作",
   reel_storyboard: "words captions match pictures frames alternatives which line shot other clip before rendering mismatch | 絵コンテ 文字と映像 字幕と映像 場面ごと 別の映像 映像が合",
   swap_shot: "replace exchange picture clip footage shot another different | 映像を差し替 クリップを差し替 別のクリップに 映像を入れ替",
+  set_words: "change edit write my own words text caption headline on screen typo wrong wording | 字幕を変え 言葉を変え 文字を変え 字幕を直 自分の言葉",
   slow_lines: "text too fast read longer seconds caption duration readable | 字幕が速い 読めない 読む時間 表示時間 長く表示",
   set_season: "summer winter spring autumn when to post time of year hold until | 季節 夏に投稿 冬に投稿 時期",
   render_reel: "start build export plan | レンダリングして 書き出 レンダリングを始",

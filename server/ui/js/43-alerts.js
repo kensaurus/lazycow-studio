@@ -8,7 +8,7 @@ Object.assign(I18N.en, {
   "al.to": "Send to", "al.ntfy": "My phone (ntfy)", "al.webhook": "A webhook", "al.ntfyhow": "Install the free ntfy app, add a topic there, and put the same name here.", "al.ntfywhy": "Anyone who knows the topic's name can read it, so use a name nobody can guess. With your own ntfy server, give its full address.",
   "al.hookhow": "The address from Zapier, Make, n8n or your own program.", "al.hookwhy": "Each alert is one JSON message. With a signing secret, your program can check that it came from this studio. The format is in docs/integrations.md.",
   "al.address": "Address", "al.topicph": "Topic name", "al.hookph": "https://…", "al.saved": "Saved ({h}). Type a new one to change it.", "al.random": "Make a name", "al.copied": "Copied. Add this topic in the ntfy app, then press Save.", "al.key": "Key", "al.token": "Access token (if needed)", "al.secret": "Signing secret (if wanted)", "al.keyset": "Key saved", "al.save": "Save", "al.remove": "Remove", "al.removed": "Address removed. Alerts are off.",
-  "al.about": "Tell me about", "al.e.post.failed": "Post failed", "al.e.post.missed": "Post missed", "al.e.signin": "Sign-in ending", "al.e.reel.ready": "Reel to review", "al.e.film.next": "What to film, every", "al.day": "Day of the filming list", "al.ok": "Alerts saved",
+  "al.about": "Tell me about", "al.e.post.failed": "Post failed", "al.e.post.missed": "Post missed", "al.e.signin": "Sign-in ending", "al.e.reel.ready": "Reel to review", "al.e.film.plan": "Your filming day", "al.e.film.next": "What to film, every", "al.day": "Day of the filming list", "al.ok": "Alerts saved",
 });
 Object.assign(I18N.ja, {
   "al.h": "お知らせ", "al.off": "オフ", "al.on": "オン（送り先：{h}）", "al.what": "パソコンの前にいないときに、対応が必要なことをお知らせします。このパソコンがオンの間、開いているプロジェクトについて送ります。送るもの：起きたこと、リール名、ネットワーク名、プロジェクト名。送らないもの：キー、サインイン情報、メールアドレス、フォルダの場所。",
@@ -16,7 +16,7 @@ Object.assign(I18N.ja, {
   "al.to": "送り先", "al.ntfy": "スマホ（ntfy）", "al.webhook": "Webhook", "al.ntfyhow": "無料のntfyアプリを入れてトピックを追加し、同じ名前をここに入れます。", "al.ntfywhy": "トピック名を知っている人は誰でも読めます。推測されない名前にしてください。自分のntfyサーバーを使う場合は、完全なアドレスを入れます。",
   "al.hookhow": "Zapier、Make、n8n、または自分のプログラムのアドレスです。", "al.hookwhy": "お知らせ1件につきJSONを1通送ります。署名用の秘密の文字列を入れると、このスタジオから届いたことを確かめられます。形式はdocs/integrations.mdにあります。",
   "al.address": "アドレス", "al.topicph": "トピック名", "al.hookph": "https://…", "al.saved": "保存済み（{h}）。変えるときは新しく入力します。", "al.random": "名前を作る", "al.copied": "コピーしました。ntfyアプリでこのトピックを追加してから、保存を押してください。", "al.key": "キー", "al.token": "アクセストークン（必要な場合）", "al.secret": "署名用の秘密の文字列（任意）", "al.keyset": "キーは保存済み", "al.save": "保存", "al.remove": "削除", "al.removed": "アドレスを削除しました。お知らせはオフです。",
-  "al.about": "知らせること", "al.e.post.failed": "投稿の失敗", "al.e.post.missed": "投稿もれ", "al.e.signin": "サインイン切れ", "al.e.reel.ready": "確認待ちのリール", "al.e.film.next": "次に撮るもの（毎週）", "al.day": "撮影リストの曜日", "al.ok": "お知らせの設定を保存しました",
+  "al.about": "知らせること", "al.e.post.failed": "投稿の失敗", "al.e.post.missed": "投稿もれ", "al.e.signin": "サインイン切れ", "al.e.reel.ready": "確認待ちのリール", "al.e.film.plan": "撮影の日", "al.e.film.next": "次に撮るもの（毎週）", "al.day": "撮影リストの曜日", "al.ok": "お知らせの設定を保存しました",
 });
 /* AL: what the studio said, what is typed and not saved yet (a redraw keeps it), and whether the set-up is open. */
 const AL = { v: null, asked: 0, open: false, busy: false, kind: null, address: "", key: "" };

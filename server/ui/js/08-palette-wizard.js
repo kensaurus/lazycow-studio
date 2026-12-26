@@ -704,7 +704,7 @@ document.addEventListener("contextmenu", (e) => {
     [ico("film", "sm") + tr("rv.open"), "Enter", () => { location.hash = "#/reel/" + slug; }],
     [ico("link", "sm") + tr("ctx.newtab"), "Ctrl+click", () => openTab("#/reel/" + slug)],
     ...(r.status === "rendered" && !r.house ? [[ico("check", "sm") + tr("rv.approve"), "A", () => { const b = document.querySelector(`[data-revok="${CSS.escape(slug)}"]`); if (b) revYes(b); else location.hash = "#/review"; }]] : []),
-    ...(r.theme && !r.house ? [[ico("type", "sm") + tr("w.reword"), "N", () => post("/api/words/reword", { slug }).then(() => { toast(`${ico("type", "sm")} ${tr("w.done", { s: esc(slug), h: "" })}`); loadOverview(); }).catch((err) => toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000))]] : []),
+    ...(r.theme && !r.house ? [[ico("type", "sm") + tr("w.reword"), "N", () => post("/api/words/reword", { slug }).then((g) => { toast(`${ico("type", "sm")} ${g.same ? tr("w.nomore") : tr("w.done", { h: esc(g.beats?.find((b) => b.kind === "hook")?.ja.replace(/\n/g, " ") || "") })}`, 8000); loadOverview(); }).catch((err) => toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000))]] : []),
     null,
     [ico("send", "sm") + tr("ctx.posts"), "", () => { location.hash = "#/posting/reels"; }],
     [ico("copy", "sm") + tr("ctx.copy"), "", () => navigator.clipboard?.writeText(slug).then(() => toast(`${ico("check", "sm")} ${esc(slug)}`, 1500))],

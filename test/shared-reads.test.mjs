@@ -62,7 +62,7 @@ test("the server shares its reads and warms the reel list as it starts (review.m
   assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD" && !READS_BY_POST\.has\(url\.pathname\)\) \{\r?\n\s*forgetAroundWrite\(res, tellChanged\);/, "a write forgets them");
   assert.match(src, /if \(!changesNothing\(req\)\) forgetSharedReads\(\);/, "so does any other helper command");
   assert.match(src, /const changesNothing = \(req\) => \(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\) \|\| \(req\.cmd === "storyboard" && req\.action !== "swap"\) \|\| req\.cmd === "perf_read"\s*\|\| \(req\.cmd === "live" && \(\(req\.action === "settings" && !req\.set\) \|\| req\.action === "waiting"\)\);/, "a swap changes a reel; reading its storyboard, or the scores, does not");
-  assert.match(src, /const READS_BY_POST = new Set\(\["\/api\/ui\/usage", "\/api\/library", "\/api\/agent\/test"\]\);/, "counting a page visit, searching the footage and testing the line to an AI app forget nothing");
+  assert.match(src, /const READS_BY_POST = new Set\(\["\/api\/ui\/usage", "\/api\/library", "\/api\/agent\/test", "\/api\/game"\]\);/, "counting a page visit, searching the footage, testing the line to an AI app and the choices on the pasture forget nothing");
   assert.match(src, /server\.once\("listening"[^]*?sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\.catch/, "warmed at start");
 });
 

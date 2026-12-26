@@ -5,7 +5,7 @@
  *          Zapier, n8n, Make or their own program). Off until someone gives an address.
  * OVERVIEW: No detector of its own. alertsNow() turns what the studio already knows into alerts: the Problems list
  *           (server/problems.mjs marks its posts and sign-ins with `alert`), the reels that wait for a yes or no
- *           (server/counts.mjs) and film-next.json (py/studio/service.py). createAlerts() remembers what was sent and
+ *           (server/counts.mjs), the next filming day (server/game.mjs) and film-next.json (py/studio/service.py). createAlerts() remembers what was sent and
  *           sends what is new: tick() after each problems check, test() for the button.
  *           Each problem is sent once. A problem that ended and comes back more than BACK_MS later is a new one; a
  *           shorter gap is a check that could not look. What went on before an event was switched on is not sent, except a
@@ -27,7 +27,7 @@ import { HELPER_RUN_RX } from "./problems.mjs";
 
 export const WEBHOOK_VERSION = 1;
 /** The switches a person sees; a sign-in is one switch and two events (signin.expiring, signin.expired). */
-export const SWITCHES = ["post.failed", "post.missed", "signin", "reel.ready", "film.next"];
+export const SWITCHES = ["post.failed", "post.missed", "signin", "reel.ready", "film.plan", "film.next"];
 const switchOf = (/** @type {string} */ event) => (event.startsWith("signin.") ? "signin" : event);
 const HOUR = 3600e3, BACK_MS = 12 * HOUR, FORGET_MS = 60 * 24 * HOUR;
 const FILM_HOUR = 9;  // the weekly list goes out from this hour, in the audience's time
@@ -101,6 +101,12 @@ export function reelAlerts(/** @type {any[]} */ reels, /** @type {any[]} */ post
       detail: clean(r.title || r.headline || "", 120), reel: r.slug, page: `#/reel/${r.slug}` }));
 }
 
+/** The filming day a person set on the pasture, from an hour before it to an hour after. @returns {Alert[]} */
+export function planAlerts(/** @type {{day: string, time: string, what: string, at: number}|null|undefined} */ plan, /** @type {number} */ now, ja = false) {
+  if (!plan || now < plan.at - HOUR || now > plan.at + HOUR) return [];
+  return [{ key: `plan:${plan.day}T${plan.time}`, event: "film.plan", level: "info", title: ja ? `${plan.time}から撮影です` : `Time to film at ${plan.time}`, detail: clean(plan.what, 120), at: new Date(plan.at).toISOString(), page: "#/pasture" }];
+}
+
 /** The film-next list: themes without a fresh opening shot. @returns {Alert[]} */
 export function filmAlerts(/** @type {any} */ file, ja = false) {
   return (Array.isArray(file?.data) ? file.data : []).map((/** @type {any} */ t) => ({ key: `film:${t.theme}`, event: "film.next", level: "info",
@@ -121,7 +127,7 @@ export function filmDay(/** @type {number} */ now, day = 5, tz = "") {
 const MANY = /** @type {Record<string, [string, string]>} */ ({
   "post.failed": ["{n} posts did not go out", "投稿{n}件ができませんでした"], "post.missed": ["{n} posts were missed", "投稿{n}件が出ていません"],
   "signin.expiring": ["{n} sign-ins end soon", "サインイン{n}件がもうすぐ切れます"], "signin.expired": ["{n} sign-ins ended", "サインイン{n}件が切れました"],
-  "reel.ready": ["{n} reels are ready to review", "リール{n}本の確認をお願いします"], "film.next": ["What to film next ({n})", "次に撮るもの（{n}）"],
+  "reel.ready": ["{n} reels are ready to review", "リール{n}本の確認をお願いします"], "film.plan": ["{n} filming days", "撮影の予定が{n}件"], "film.next": ["What to film next ({n})", "次に撮るもの（{n}）"],
 });
 const TEST = [["This is a test", "Alerts from Lazycow Studio arrive here."], ["テストです", "Lazycow Studioのお知らせがここに届きます。"]];
 const SHOWN = 10;
@@ -303,7 +309,7 @@ export function createAlerts({ data, vault, known, project, studio, tz = "", qui
     for (const e of SWITCHES) if (!s.on || !s.events[e]) delete st.base[e];
     if (!s.on) { if (JSON.stringify(st) !== before) write(memory, st); return; }
     const k = await known(), ja = s.lang === "ja";
-    /** @type {Alert[]} */ const found = [...(k.problems ? problemAlerts(k.problems, ja) : []), ...(k.reels ? reelAlerts(k.reels, k.posts || [], k.busy || [], ja) : [])]
+    /** @type {Alert[]} */ const found = [...(k.problems ? problemAlerts(k.problems, ja) : []), ...(k.reels ? reelAlerts(k.reels, k.posts || [], k.busy || [], ja) : []), ...planAlerts(k.plan, at, ja)]
       .filter((a) => s.events[switchOf(a.event)]);
     const here = new Set(found.map((a) => a.key));
     for (const [key, x] of Object.entries(/** @type {Record<string, {at: number, gone?: number}>} */ (st.sent))) {

@@ -57,7 +57,7 @@ function fwTodayHtml(need, next) {
         ${x ? `<div class="rp-next"><a href="#/posting"><b>${esc(whenText(x.p.at).replace(/ JST$/, ""))}</b><span class="fw-nets">${x.nets.map((n) => netLogo(chOf(n), "sm")).join("")}</span><span lang="ja">${esc(vxTitle(x.r))}</span></a>
         ${xs.length > 1 ? `<ol class="fw-film">${xs.map((y, k) => `<li><button type="button" data-fwnext="${k}" class="${k === i ? "on" : ""}" ${k === i ? 'aria-current="true"' : ""} title="${esc(`${whenText(y.p.at)} · ${vxTitle(y.r)}`)}" aria-label="${esc(`${whenText(y.p.at)} · ${vxTitle(y.r)}`)}"><img src="${thumb(y.r.hook, 120)}&v=${y.r.updated || 0}" alt="" loading="lazy"></button></li>`).join("")}</ol>` : ""}</div>` : ""}</div>
       ${roomCowHtml(pics)}${x ? `<div class="rp-phone"><span>${esc(i ? tr("fw.of", { i: i + 1, n: xs.length }) : tr("fw.nextup"))}</span>${fwPlayer(x.r, `aria-label="${esc(vxTitle(x.r))}"`)}</div>` : ""}</section>
-    ${lpaStripHtml()}<div class="hm-grid rp-lists">${need}${next}${night}</div>${week}</div>`;
+    ${gmTodayHtml()}${lpaStripHtml()}<div class="hm-grid rp-lists">${need}${next}${night}</div>${week}</div>`;
 }
 
 Object.assign(I18N.en, {

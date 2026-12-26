@@ -469,14 +469,18 @@ TAG_POOL: list[str] = list(_RANCH_COPY.get("tagPool") or [])  # the ranch's extr
 # Caption shapes (29 Nov 2026: every caption was the headline, a newline, then the lines run together). Each is made
 # only of the reel's own approved words, plus for "ask" one closing question that names no fact.
 CAPTION_SHAPES = ("stack", "list", "lead-line", "ask", "short")
-ASKS = [
-    ("あなたなら、何時に着きますか？", "What time would you arrive?"),
-    ("山で働くなら、朝派？夜派？", "Working in the mountains: mornings or nights?"),
-    ("誰と来たいか、教えてください。", "Who would you come with?"),
-    ("保存して、次の週末の候補に。", "Save it for a weekend to come."),
+# Questions that fit any project; a workspace overlay may bring its own ("asks"). Until 26 Dec 2026 every project drew from
+# one place's list, and in Japanese: an English guesthouse was asked about working in the mountains, in Japanese.
+ASKS: list[tuple[str, str]] = [tuple(a) for a in _RANCH_COPY.get("asks") or []] or [
     ("いちばん気になったのは、どれですか？", "Which one caught your eye?"),
-    ("冬と夏、来るならどっち？", "Winter or summer: which would you pick?"),
+    ("あとで見返せるように、保存してください。", "Save it, so you can find it again."),
+    ("誰に見せたいですか？", "Who would you show this to?"),
 ]
+
+
+def in_english(text: str) -> bool:
+    """Common English words in it: the question under a post is only asked in a language it is written in."""
+    return bool(re.search(r"\b(?:the|a|an|is|are|of|to|in|on|and|for|your|you|we|our|with|at|it|this|that|every|no|one|from)\b", text.lower()))
 
 
 def caption_shape(rng: random.Random) -> str:
@@ -490,18 +494,26 @@ def caption_shape(rng: random.Random) -> str:
 
 def shape_caption(shape: str, hook_ja: str, hook_en: str, lines_ja: list[str], lines_en: list[str],
                   rng: random.Random) -> tuple[str, str]:
+    """(the caption in the project's first language, the English one or ""): the _ja words are the first language, whatever it is."""
+    from studio.shotwords import has_ja
+
+    if not hook_en.strip():  # a project in one language: no empty rows, and no English question on its own
+        return shape_caption(shape, hook_ja, "-", lines_ja, lines_en, rng)[0], ""
+    run = lambda rows: one_row("\n".join(rows))  # noqa: E731 - Japanese sentences touch, others need their space
     if shape == "list" and lines_ja:
-        return (hook_ja + "\n\n" + "\n".join(f"・{x}" for x in lines_ja),
+        return (hook_ja + "\n\n" + "\n".join(f"{'・' if has_ja(x) else '- '}{x}" for x in lines_ja),
                 hook_en + "\n\n" + "\n".join(f"- {x}" for x in lines_en))
     if shape == "lead-line" and lines_ja:
-        return (lines_ja[0] + "\n" + hook_ja + ("\n" + "".join(lines_ja[1:]) if lines_ja[1:] else ""),
+        return (lines_ja[0] + "\n" + hook_ja + ("\n" + run(lines_ja[1:]) if lines_ja[1:] else ""),
                 lines_en[0] + "\n" + hook_en + ("\n" + " ".join(lines_en[1:]) if lines_en[1:] else ""))
     if shape == "ask":
         q_ja, q_en = rng.choice(ASKS)
-        return (hook_ja + "\n" + "".join(lines_ja[:2]) + "\n\n" + q_ja, hook_en + "\n" + " ".join(lines_en[:2]) + "\n\n" + q_en)
+        said = " ".join([hook_ja, *lines_ja[:2]])
+        ask = q_ja if has_ja(said) else q_en if in_english(said) else ""
+        return ((hook_ja + "\n" + run(lines_ja[:2]) + "\n\n" + ask).strip(), hook_en + "\n" + " ".join(lines_en[:2]) + "\n\n" + q_en)
     if shape == "short":
         return hook_ja, hook_en
-    return hook_ja + "\n" + "".join(lines_ja), hook_en + "\n" + " ".join(lines_en)
+    return hook_ja + "\n" + run(lines_ja), hook_en + "\n" + " ".join(lines_en)
 
 
 def vary_copy(project: dict, theme: dict, rng: random.Random) -> dict:
@@ -537,7 +549,7 @@ def vary_copy(project: dict, theme: dict, rng: random.Random) -> dict:
 
         b = brand()
         tail = f"｜{b['name']}" if b["name"] else ""
-        title = f"{one(hook['ja'])}{first}{tail}"
+        title = f"{one(hook['ja'] + chr(10) + first)}{tail}"
         if len(title) > 90:
             title = f"{one(hook['ja'])}{tail}"
         post["en"] = post["en"].strip()

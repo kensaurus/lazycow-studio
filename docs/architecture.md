@@ -197,7 +197,7 @@ Then shot lengths are fitted to the music. `sound.fit_cuts()` finds the beats wi
 - **A file over 40 s** is read at its keyframes only (fast for long drone files). The first 10 % and the last 15 % are never used: the code treats them as take-off and landing. Bursts of motion above 1.5 times the 90th percentile are marked down.
 - **Picture check** (`picture_fit`): 16 colour frames spread evenly over the file are compared with the slot's words. Stretches clearly less like them than the file's best (`FIT_SLACK` 0.02) are left out. This keeps "a wooden deck" from being played over the drive through town later in the same file.
 - **Score per window:** sharpness (z-score) plus 0.6 times motion (z-score), minus 2 for nearly black or nearly white frames (mean brightness under 6 % or over 96 %). The highest mean wins.
-- Then `faces_at()` counts faces in that window. If a person trims or splits the shot in the editor, its start is pinned and this pass is skipped (`method: "pinned"`). The pick is cached in `public/mezz/<slug>/picks.json`.
+- Then `faces_at()` counts faces in that window. If a person trims or splits the shot in the editor, its start is pinned and this pass is skipped (`method: "pinned"`). The pick is cached in `public/mezz/<slug>/picks.json`. In a project other than the main one, a short mark stands before the slug (`server/shelf.mjs`).
 
 Before anything renders, `check_reel()` in `reels.py` enforces the editorial rules:
 - no source file used twice;

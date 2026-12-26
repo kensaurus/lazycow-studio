@@ -100,10 +100,12 @@ function addModel({ g = { connected: false, app: true }, sources = [], drop = {}
 }
 const count = (s, re) => (s.match(re) || []).length;
 
-test("BL-133: a first visit shows one drop zone with Choose a folder and Choose files; Cloud, Phones and the map are folded", () => {
+test("BL-133: a first visit shows one drop zone with Choose a folder, Choose files and From my phone; Cloud, Phones and the map are folded", () => {
   const m = addModel();
   assert.equal(count(m.html, /class="ah-drop /g), 1, "one drop zone");
-  assert.equal(count(m.top, /<button/g), 2, "two buttons above the fold");
+  // From my phone joined on 26 Dec 2026: most people's videos are still there, and it was hidden in the fold.
+  assert.equal(count(m.top, /<button/g), 3, "three buttons above the fold");
+  assert.match(m.top, /data-fromphone="1"/);
   assert.match(m.top, /<button type="button" class="primary" data-pickfolder="1" data-kind="bring">[^<]*hm\.folder<\/button>/);
   assert.match(m.top, /data-choosefiles="1"/);
   assert.doesNotMatch(m.top, /ah-card/, "no way-in cards above the fold");

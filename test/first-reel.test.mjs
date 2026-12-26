@@ -33,6 +33,20 @@ test("nothing to say with no footage and no reel, and once a reel is booked or o
   assert.equal(model().html(), "");
 });
 
+test("a reel made again with your own words is being made, not ready", () => {
+  const again = reel({ rendered: true, status: "rendered", job: { status: "running", stage: 2, stages: 7, pct: 20, eta: 900 } });
+  assert.equal(model({ reels: [again] }).fjState().at, "make", "Watch it would play the old words");
+  assert.equal(model({ reels: [again, reel({ slug: "cafe-2", rendered: true, status: "rendered" })] }).fjState().r.slug, "cafe-2", "another one that waits comes first");
+  const board = readFileSync(new URL("../server/ui/js/36-storyboard.js", import.meta.url), "utf8");
+  assert.match(board, /&v=\$\{revCache\[slug\]\?\.v \|\| 0\}/, "after a remake the cards show the new pictures");
+});
+
+test("a search keeps its letters when the list arrives while somebody types", () => {
+  const src = readFileSync(new URL("../server/ui/js/17-footage.js", import.meta.url), "utf8");
+  assert.match(src, /id="footQ"[^>]*value="\$\{esc\(foot\.typed \?\? foot\.q\)\}"/);
+  assert.match(src, /foot\.typed = e\.target\.value;/);
+});
+
 test("reading, making, ready, stopped and approved, each with its step and at most one main button", () => {
   const states = {
     read: model({ lib: 0, job: { kind: "watch", status: "running", of: 10, done: 4, pct: 40 } }),

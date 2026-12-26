@@ -62,11 +62,14 @@ export function madeBefore(dataDir, projectsDir) {
  * something (madeBefore, or `posted`: any booked or posted row) and never chose gets its old set written once, so
  * nothing it posted to stops. Returns the file written, or null (already chose, nothing made yet, or the ranch, which
  * keeps its own rule).
+ * A project that began on 0.27 or later has a level in ui.json before it makes anything: it is no upgrade, whatever it
+ * has made since. Until 0.60 its second start was taken for one, and every network was switched on. A file written that
+ * way stays: somebody may have connected one of those networks since, and that is not to be seen in the file.
  */
 export function keepNetworksOnUpgrade({ dataDir, projectsDir, channels, ranch = false, posted = false }) {
   if (ranch) return null;
   const own = join(dataDir, "networks.json");
-  if (existsSync(own)) return null;
+  if (existsSync(own) || readLevel(join(dataDir, "ui.json"))) return null;
   if (!posted && !madeBefore(dataDir, projectsDir)) return null;
   const list = Array.isArray(channels) ? channels : [];
   writeJsonFile(own, { on: list.filter((c) => !c.off).map((c) => c.id), off: list.filter((c) => c.off).map((c) => c.id), accounts: {},

@@ -350,7 +350,7 @@ def import_session(session_id: str) -> dict:
         _api("DELETE", f"sessions/{session_id}")
     except RuntimeError:
         pass
-    print(f"STAGE 2/{n} tagging the new footage", flush=True)
+    print(f"STAGE 2/{n} looking at the new videos and photos", flush=True)
     looked = None
     if new_paths:
         from studio import library

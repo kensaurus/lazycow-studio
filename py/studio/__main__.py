@@ -557,7 +557,7 @@ def main() -> None:
             for extra in extra_sources():
                 if extra.exists():
                     print(json.dumps({"extra": str(extra), **ingest(extra, do_hash=False, do_proxy=False)}), flush=True)
-            print(f"STAGE 2/{n} tagging new footage (CLIP, faces, keyframes)", flush=True)
+            print(f"STAGE 2/{n} looking at the new videos and photos", flush=True)
         if args.redo_360:
             print(json.dumps({"redo360": lib_mod.redo_360()}), flush=True)
         if args.reembed:
@@ -638,11 +638,11 @@ def main() -> None:
             kept = keep.run(lambda line: print(line, flush=True))  # films a camera will delete come here first
             state = sources.diff()
             if state["new"]:
-                print(f"STAGE 2/{n} adding {state['new']} new files to the catalog", flush=True)
+                print(f"STAGE 2/{n} adding {state['new']} new files", flush=True)
                 for s in state["sources"]:
                     if s["new"] and s["exists"]:
                         ingest(Path(s["path"]), do_hash=False, do_proxy=False)
-                print(f"STAGE 3/{n} tagging new footage (CLIP, faces, keyframes)", flush=True)
+                print(f"STAGE 3/{n} looking at the new videos and photos", flush=True)
                 from studio import library as lib_mod
 
                 state["tagged"] = lib_mod.scan()
@@ -653,7 +653,7 @@ def main() -> None:
                 from studio import library as lib_mod
 
                 if (left := lib_mod.waiting()):  # an earlier look was cut off between the catalog and the tags
-                    print(f"STAGE 3/{n} tagging {left} files an earlier look did not finish", flush=True)
+                    print(f"STAGE 3/{n} looking at {left} files an earlier look did not finish", flush=True)
                     tagged = lib_mod.scan()
                     looked = eyes.after_tagging(f"4/{n}")
                     state = {**state, "tagged": tagged, "added": tagged["tagged"], **({"look": looked} if looked is not None else {})}

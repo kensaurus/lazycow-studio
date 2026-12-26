@@ -20,6 +20,8 @@ from __future__ import annotations
 import random
 from pathlib import Path
 
+from studio.config import shelf
+
 KINDS = ("cutaway", "inset")
 GRID = 0.5
 MAX_LAYERS = 3
@@ -165,7 +167,7 @@ def render(reel: dict, mezz: Path, blur: bool = False) -> tuple[list[dict], list
             if stale or not stamp.exists() or stamp.read_text(encoding="utf-8") != mark:
                 render_shot(src, start, x["sec"], out, size, blur=blur)
                 stamp.write_text(mark, encoding="utf-8")
-            bucket.append({"src": f"mezz/{reel['slug']}/{out.name}", "atSec": x["at"], "durationSec": x["sec"], "kind": x["kind"],
+            bucket.append({"src": f"mezz/{shelf(reel['slug'])}/{out.name}", "atSec": x["at"], "durationSec": x["sec"], "kind": x["kind"],
                            **({"rect": x.get("rect") or INSET_RECTS[0], "tilt": x.get("tilt", 0)} if inset else {})})
         meta.append({"i": f"L{k}", "src": src, "rel": x["src"], "sec": x["sec"], "role": x.get("role", x["kind"]), "start": start, "faces": faces})
     for stale in mezz.glob("L*_[tw].mp4"):

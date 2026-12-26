@@ -67,6 +67,8 @@ const SCENES = {
   way: { title: "THEWAY.EXE", status: "The way: five stops from your footage to your results; press one and the cow walks there", statusJa: "道のり：素材から結果まで5つの駅。押すと牛がそこへ歩きます", steps: [
     { go: "#/guide", ready: ".tr-st" }, { hold: 10 }, { click: '[data-gdstep="footage"]', wait: 100 }, { hold: 16 }, { click: '[data-gdstep="make"]', wait: 100 }, { hold: 16 },
     { click: '[data-gdstep="post"]', wait: 100 }, { hold: 16 }, { click: '[data-gdstep="learn"]', wait: 100 }, { hold: 16 }] },
+  pasture: { title: "PASTURE.EXE", status: "The pasture: every clip is a flower, every video builds the barn, and three small goals a week", statusJa: "まきば：撮った動画は花に、できた動画で納屋が建つ。目標は毎週3つだけ", steps: [
+    { go: "#/pasture", ready: ".gm-scene", settle: 2500 }, { hold: 40 }] },
   popups: { title: "DONOTCLICK.EXE", status: "The 90s pop-up tour: Lazy Kenji explains every page (opt in, Esc stops it)", statusJa: "1999年風ポップアップの案内：Lazy Kenji が各ページを説明（任意、Escで終了）", steps: [
     { go: "#/" }, { hold: 4 }, { js: "POP.start()" }, { hold: 40 }, { key: "Escape" }, { hold: 4 }] },
   // The README hero (docs/img/approve.gif): a reel plays, the pointer comes to rest on Approve (it is never pressed), then

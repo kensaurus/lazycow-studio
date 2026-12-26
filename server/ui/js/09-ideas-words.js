@@ -213,7 +213,7 @@ document.addEventListener("click", async (e) => {
   const rw = e.target.closest("[data-reword]");
   if (rw) {
     e.stopPropagation(); e.preventDefault(); rw.disabled = true;
-    try { const r = await post("/api/words/reword", { slug: rw.dataset.reword }); toast(`${ico("type", "sm")} ${tr("w.done", { s: esc(r.slug), h: esc(r.beats.find((b) => b.kind === "hook")?.ja.replace(/\n/g, " ") || "") })}`, 6000); wordsView = null; await loadOverview(); renderHome(true); }
+    try { const r = await post("/api/words/reword", { slug: rw.dataset.reword }); toast(r.same ? `${ico("type", "sm")} ${tr("w.nomore")}` : `${ico("type", "sm")} ${tr("w.done", { h: esc(r.beats.find((b) => b.kind === "hook")?.ja.replace(/\n/g, " ") || "") })}`, 8000); wordsView = null; await loadOverview(); renderHome(true); }
     catch (err) { rw.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
     return;
   }
@@ -277,7 +277,7 @@ const ideaStarted = {};
 /* Make › Review: every reel waiting for a person, one row each: its shots, its words and checks, a player, and the
    three decisions (approve, new words, open in the editor). Rows load their details as they come into view. */
 const revCache = {}; let revBusy = "", revPlay = "";
-async function loadRev(slug) { if (revCache[slug]) return; revCache[slug] = "loading"; try { revCache[slug] = await api("/api/reel?slug=" + encodeURIComponent(slug)); } catch { revCache[slug] = { error: true }; } if (page === "review") renderHome(true); }
+async function loadRev(slug) { if (revCache[slug]) return; revCache[slug] = "loading"; try { revCache[slug] = { ...await api("/api/reel?slug=" + encodeURIComponent(slug)), v: Date.now() }; } catch { revCache[slug] = { error: true }; } if (page === "review") renderHome(true); }
 /* The same reels the "To review" count says (it listed shelved ones too: "To review 0" over "1 waiting", 15 Dec 2026). */
 function reviewList() { return needsReview(); }
 /* What Approve leads to, in one sentence that follows the Runs by itself switch (fresh-user review: "the user can't

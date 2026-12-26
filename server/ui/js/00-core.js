@@ -23,8 +23,12 @@ const plainFail = (line) => (TECH_RX.test(String(line || "")) || !line ? tr("job
 const JOB_JA = [[/^finished$/, "完了"], [/^waiting its turn$/, "順番待ち"],[/^waiting to mix sound$/, "音の仕上げ待ち"], [/^starting$/, "開始中"], [/^picking footage$/, "素材を選んでいます"],
   [/^grading the best moment of each clip$/, "各素材のいちばん良い瞬間を選んでいます"], [/^rendering words and picture at (\S+)$/, "$1で文字と映像を書き出しています"],
   [/^mixing music and sound effects$/, "音楽と効果音を合わせています"], [/^cutting a copy for every network$/, "SNSごとの版を作っています"],
-  [/^writing the review sheet$/, "確認用のシートを作っています"], [/^ready to review$/, "確認できます"], [/^stopping$/, "止めています"], [/^Every post that is out already has its numbers for now\.$/, "公開中の投稿の数字は、今のところすべてそろっています。"], [/^cancelled$/, "取り消しました"],
-  [/^finished$/, "完了"], [/^waiting for the helper$/, "ヘルパー待ち"], [/^stopped: some files may be half-made, render again before approving$/, "止めました：途中のファイルがあるかもしれません。承認の前に書き出し直してください"]];
+  [/^mixing sound$/, "音を合わせています"], [/^writing the review sheet$/, "確認用のシートを作っています"], [/^ready to review$/, "確認できます"], [/^stopping$/, "止めています"], [/^Every post that is out already has its numbers for now\.$/, "公開中の投稿の数字は、今のところすべてそろっています。"], [/^cancelled$/, "取り消しました"],
+  [/^checking every footage folder for new files$/, "素材のフォルダに新しいファイルがないか見ています"], [/^adding (\d+) new files$/, "新しいファイル$1点を追加しています"],
+  [/^looking at the new videos and photos$/, "新しい動画と写真を見ています"], [/^looking at (\d+) files an earlier look did not finish$/, "前回見終わらなかった$1点を見ています"],
+  [/^downloading (\d+) picked items$/, "選んだ$1点を取り込んでいます"], [/^looking for new footage on Drive$/, "ドライブに新しい素材がないか見ています"],
+  [/^a closer look on your own vision model$/, "ご自分のAIで、もう少しくわしく見ています"], [/^uploading \S+$/, "動画を送っています"],
+  [/^waiting for the helper$/, "ヘルパー待ち"], [/^stopped: some files may be half-made, render again before approving$/, "止めました：途中のファイルがあるかもしれません。承認の前に書き出し直してください"]];
 const jobLabel = (l) => { const t = String(l || ""); if (lang !== "ja") return t; for (const [rx, ja] of JOB_JA) if (rx.test(t)) return t.replace(rx, ja); return t; };
 let revOnly = null;  // a phone opened one reel: Review shows just that one
 /* A photo post's id (a set on Photo posts), as it stands in the posting log beside reels' slugs. */
@@ -399,7 +403,7 @@ async function boot() {
     return;
   }
   MEDIA = cfg.media.replace(/[\\/]$/, "") + "\\";
-  MEDIA_MEZZ = cfg.mezz;
+  MEDIA_MEZZ = `${cfg.mezz}\\${cfg.shelf || ""}`;  // a project's own mark stands before each reel's name (server/shelf.mjs)
   NAMES = { looks: cfg.looks || {}, recipes: cfg.recipes || {} };
   AUD_TZ = cfg.audienceTz || "";
   TILE_CREDIT = cfg.tiles?.credit || "";  // another map provider's credit line (STUDIO_TILE_CREDIT); empty = OpenStreetMap's
@@ -744,7 +748,7 @@ function routeTo() {
   const ex = /^#\/explainer(?:\/([a-z0-9-]+))?/.exec(location.hash);
   if (ex?.[1] && typeof exOpen === "function") exOpen(ex[1]);
   // #/ and an unknown address open Home (BL-115); Reels has its own address, #/reels.
-  const p = /^#\/(home|setup|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product|assistant|guide)(?![a-z])/.exec(location.hash);
+  const p = /^#\/(home|setup|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product|assistant|guide|pasture)(?![a-z])/.exec(location.hash);
   const next = p ? ({ settings: "accounts", today: "home" }[p[1]] || p[1]) : "home";  // #/today is Home's other name
   if (next !== page) homeFilter = "all";
   page = next;
@@ -813,7 +817,7 @@ function flashAnchor(name, tries = 40) {
     if (r.top < -4 || r.top > innerHeight * 0.6) now.scrollIntoView(at(now));
   }, ms);
 }
-function showHome() { pause(); sys.clear("draft"); $("#app").classList.add("at-home"); document.body.classList.remove("in-editor"); renderHome(); setTitle(); }
+function showHome() { pause(); sys.clear("draft"); $("#app").classList.add("at-home"); document.body.classList.remove("in-editor"); renderHome(); gdPaint(); setTitle(); }
 async function loadReels(open) {
   await loadOverview();
   if (open && reel?.slug === open && !atHome()) await openReel(open);
@@ -878,7 +882,7 @@ function busyChip(j, what) {
   if (j.status === "queued") return `<span class="chip blue">${ico("hourglass", "sm")} ${what} ${esc(j.slug)}: ${tr("job.queued", { n: j.position })}${j.eta ? ` · <span class="eta">${mins(j.eta)}</span>` : ""}${stop}</span>`;
   if (j.status === "running") return `<span class="chip warn">${ico("clapper", "sm")} ${what} ${esc(j.slug)} · ${j.pct}% · ${esc(jobLabel(j.label))}${j.eta != null ? ` · <span class="eta">${mins(j.eta)}</span>` : ""}${stop}</span>`;
   if (j.status === "error") return `<span class="chip bad" title="${esc((j.lines || []).slice(-1)[0] || "")}">${ico("alert", "sm")} ${tr("job.failed")}: ${esc(plainFail((j.lines || []).slice(-1)[0]))}</span>`;
-  if (j.status === "cancelled") return `<span class="chip warn" data-keep="1">${ico("x", "sm")} ${esc(j.label || tr("job.stopped"))}</span>`;
+  if (j.status === "cancelled") return `<span class="chip warn" data-keep="1">${ico("x", "sm")} ${esc(jobLabel(j.label) || tr("job.stopped"))}</span>`;
   return "";
 }
 document.addEventListener("click", async (e) => {

@@ -96,7 +96,7 @@ async function mkUseGenre(id) {
     const name = themeTitle(key), fit = await mkFitOf(key);
     if (fit >= MK.need && sys.health?.verdict !== "blocked") {
       MK.fail = null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.made", { k: name }))}`, 6000);
-      autopilot([key]);
+      autopilot([key]); mkFirstMade();
     } else { MK.fail = fit < MK.need ? mkFew(key, fit) : null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.ready", { k: name }))}`, 7000); }
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   MK.busy = null; renderHome(true);
@@ -118,6 +118,8 @@ function mkStoryTheme(s) {
   return { title: one(t.title), hook: { ja: one(t.hook), en: other(t.hook) }, lines: (t.lines || []).map((l) => ({ ja: one(l), en: other(l) })),
     shots: ja && t.shotsJa?.length === t.shots.length ? t.shotsJa : t.shots, shotsEn: t.shots, tags: t.tags || [], style: t.style || "column" };
 }
+/* The very first reel: show it being made (Today), not a second Make button that would queue another. */
+function mkFirstMade() { if (!(overview.reels || []).some((r) => r.rendered && !r.house)) { showMaker = false; location.hash = "#/home"; } }
 async function mkUseStory(id) {
   const s = (MK.stories || []).find((x) => x.id === id);
   if (!s || MK.busy) return;
@@ -135,7 +137,7 @@ async function mkUseStory(id) {
     // One press to the first reel when enough clips fit (BL-145); otherwise it waits, ticked, and says why.
     if (fit >= MK.need && sys.health?.verdict !== "blocked") {
       MK.fail = null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.made", { k: name }))}`, 6000);
-      autopilot([key]);
+      autopilot([key]); mkFirstMade();
     } else { MK.fail = fit < MK.need ? mkFew(key, fit) : null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.ready", { k: name }))}`, 7000); }
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   MK.busy = null; renderHome(true);

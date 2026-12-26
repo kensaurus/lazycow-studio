@@ -50,6 +50,8 @@ def test_a_project_that_made_reels_before_the_upgrade_keeps_every_network_it_had
     monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
     spec = _spec(True)
     assert _on(reels._own_networks(_spec(True))) == _on(spec), "the old rule: every channel not marked off stays on"
+    (tmp_path / "ui.json").write_text('{"level": "simple", "chosen": false}', encoding="utf-8")
+    assert _on(reels._own_networks(_spec(True))) == sorted(reels.COMMON_NETWORKS), "begun on 0.27 or later: its first reel changes nothing"
 
 
 @pytest.mark.parametrize("made", ["photo post", "long-video plan", "booked post", "nothing"])

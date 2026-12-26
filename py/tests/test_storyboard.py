@@ -192,6 +192,18 @@ def test_when_the_lines_stay_as_they_are(world, monkeypatch, more, locked, why):
     assert not saved
 
 
+def test_the_first_reel_comes_with_lines_that_can_be_read(world, monkeypatch):
+    from studio import plancheck, projects
+
+    monkeypatch.setattr(plancheck, "settings", lambda: dict(plancheck.DEFAULTS))
+    sb, saved = world([], reel=_fast())
+    monkeypatch.setattr(projects, "load", lambda slug, was=projects.load: saved[-1] if saved else was(slug))
+    new = sb.first_reel("ev-fast")
+    assert new is saved[0] and plancheck._reading(new["beats"], plancheck.DEFAULTS)["verdict"] == "ok"
+    sb, saved = world([], reel=_fast(beats=[{"kind": "hook", "ja": "煙。", "en": "", "startSec": 0, "endSec": 3}, {"kind": "end", "ja": "", "en": "", "startSec": 6, "endSec": 9}]))
+    assert sb.first_reel("ev-fast") is None and not saved, "nothing to mend: the reel stays as it was made"
+
+
 def test_a_reel_is_given_its_season_and_nothing_else_changes(world):
     reel = _fast()
     sb, saved = world([], reel=reel, locked=True)  # also when it is approved: nothing in the video changes
@@ -217,6 +229,7 @@ def test_a_longer_clip_still_starts_where_it_was_watched(world, monkeypatch, tmp
     import json
 
     from studio import pick, plancheck, reels
+    from studio.config import shelf
 
     monkeypatch.setattr(plancheck, "settings", lambda: dict(plancheck.DEFAULTS))
     shots = [{"src": f"v{n}.mp4", "sec": 1.5} for n in range(6)]
@@ -224,7 +237,7 @@ def test_a_longer_clip_still_starts_where_it_was_watched(world, monkeypatch, tmp
     monkeypatch.setattr(reels, "resolve", lambda src: src)
     monkeypatch.setattr(pick, "_duration", lambda path: 60.0)
     monkeypatch.setattr(reels, "ROOT", tmp_path / "engine")
-    at = reels.ROOT / "public" / "mezz" / "ev-fast" / "picks.json"
+    at = reels.ROOT / "public" / "mezz" / shelf("ev-fast") / "picks.json"
     at.parent.mkdir(parents=True)
     at.write_text(json.dumps({reels._pick_key(s): {"start": 10.0 + n} for n, s in enumerate(shots[:2])}), encoding="utf-8")
     sb.slower("ev-fast")
@@ -232,3 +245,54 @@ def test_a_longer_clip_still_starts_where_it_was_watched(world, monkeypatch, tmp
     assert new[0]["sec"] > 1.5 and new[0]["start"] == 10.0, "longer: held to the second that was watched"
     assert new[1] == shots[1], "as long as before: left as it was"
     assert new[2]["sec"] > 1.5 and "start" not in new[2], "never rendered: nobody has watched it"
+
+
+def test_your_own_words_go_on_the_picture_the_title_and_the_post(world):
+    reel = json.loads(json.dumps(REEL))
+    for b in reel["beats"]:
+        b["ja"] = b.get("en") or ""
+    hook = reel["beats"][0]
+    reel.update(title_ja=hook["ja"], yt_title=f"{hook['ja']} by the lake", posts={"ja": f"{hook['ja']}\nMore.", "en": "", "shape": "ask"})
+    sb, saved = world([], reel=reel)
+    out = sb.handle({"action": "say", "slug": "deck-1", "shot": 1, "words": "Breakfast is ready when you wake up"})
+    new = saved[0]
+    assert new["beats"][0]["ja"] == "Breakfast is ready\nwhen you wake up" and new["beats"][0]["en"] == "", "broken in two rows; the old translation goes"
+    assert out["to"] == new["title_ja"] == "Breakfast is ready when you wake up"
+    assert new["yt_title"] == "Breakfast is ready when you wake up by the lake" and new["posts"]["ja"].startswith("Breakfast is ready when you wake up\n")
+    assert new["shots"] == reel["shots"] and new["beats"][1:] == reel["beats"][1:]
+
+
+def test_the_old_english_goes_and_two_sentences_stay_two(world):
+    """Before 26 Dec the picture and the Japanese post changed, and the English half went on making the old claim."""
+    reel = json.loads(json.dumps(REEL))
+    reel["beats"][0].update(ja="区画がないから、\n好きに張れる。", en="No marked pitches,\nso pitch where you like.")
+    old = "区画がないから、好きに張れる。"
+    reel.update(title_ja=old, yt_title=f"{old}いちばん近い家まで遠い。｜Cafe Kumo", posts={"ja": f"{old}\n次の行。", "en": "No marked pitches, so pitch where you like.\nThe next line.", "both": f"{old}\n\nNo marked pitches,\nso pitch where you like.\n\nMore."})
+    sb, saved = world([], reel=reel)
+    out = sb.say("deck-1", 1, "朝ごはんは8時から")
+    new = saved[0]
+    assert out["englishLeftOut"] and new["posts"] == {"ja": "朝ごはんは8時から\n次の行。", "en": "The next line.", "both": "朝ごはんは8時から\n\nMore."}
+    assert new["title_ja"] == "朝ごはんは8時から" and new["yt_title"] == "朝ごはんは8時から。いちばん近い家まで遠い。｜Cafe Kumo"
+
+
+def test_own_words_keep_to_the_projects_rules_before_anything_is_saved(world, monkeypatch):
+    """A saved line that breaks a rule stopped the next render of every reel: plan_json reads them all."""
+    from studio import brand
+
+    monkeypatch.setattr(brand, "copy_rules", lambda: {"banned": ["best in town"], "noPrices": True, "registered": None, "bare": None})
+    sb, saved = world([])
+    for words, why in (("The best in town", "never uses “best in town”"), ("税込3,000円", "keeps prices out")):
+        with pytest.raises(ValueError, match=why):
+            sb.say("deck-1", 1, words)
+    assert saved == []
+
+
+def test_words_are_refused_with_a_reason_a_person_can_act_on(world):
+    sb, saved = world([])
+    for shot, words, why in ((1, "  ", "Write a few words"), (1, "far too long " * 12, "two rows"), (3, "hello", "no words on it")):
+        with pytest.raises(ValueError, match=why):
+            sb.say("deck-1", shot, words)
+    sb, more = world([], locked=True)
+    with pytest.raises(ValueError, match="approved"):
+        sb.say("deck-1", 1, "hello")
+    assert saved == more == []

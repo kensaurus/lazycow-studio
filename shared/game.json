@@ -1,0 +1,52 @@
+{
+  "_documentation": {
+    "FILE": "shared/game.json",
+    "PURPOSE": "The words and the prizes of the pasture: the three small goals of a week, what the cow can wear, and the friends who move in.",
+    "USED_BY": "server/game.mjs (GET /api/game, the MCP tool weekly_goals) and the console (server/ui/js/60-pasture.js).",
+    "FIELDS": "goals: the three of a week, in the order of the way; size = [smallest, first, largest]. steps: the counts that are worth a mark. wear and friends: need = {of, n}, where of is clips, made (videos and photo posts), out (posts that went out) or weeks (weeks with something done).",
+    "RULES": "Everything counts from what the project really holds. An approval never counts: a yes must not earn anything. Nothing is ever taken away, a quiet week is a rest, and no line promises views."
+  },
+  "goals": [
+    { "id": "film", "of": "clips", "page": "footage", "size": [1, 3, 50],
+      "en": { "one": "Film 1 clip", "many": "Film {n} clips", "left1": "1 more clip and this week's filming is done.", "left": "{n} more clips and this week's filming is done.", "done": "This week's filming is done." },
+      "ja": { "one": "1本撮る", "many": "{n}本撮る", "left1": "あと1本で、今週の撮影は終わりです。", "left": "あと{n}本で、今週の撮影は終わりです。", "done": "今週の撮影が終わりました。" } },
+    { "id": "make", "of": "made", "page": "reels", "size": [1, 1, 20],
+      "en": { "one": "Make 1 video", "many": "Make {n} videos", "left1": "Make 1 more video to reach this week's goal.", "left": "Make {n} more videos to reach this week's goal.", "done": "This week's video is made." },
+      "ja": { "one": "動画を1本作る", "many": "動画を{n}本作る", "left1": "あと1本作れば、今週の目標です。", "left": "あと{n}本作れば、今週の目標です。", "done": "今週の動画ができました。" } },
+    { "id": "post", "of": "out", "page": "posting", "size": [1, 1, 20],
+      "en": { "one": "Send out 1 video", "many": "Send out {n} videos", "left1": "Give 1 more video a day this week.", "left": "Give {n} more videos a day this week.", "done": "This week's posts have their days." },
+      "ja": { "one": "動画を1本出す", "many": "動画を{n}本出す", "left1": "あと1本、今週のどこかに予約しましょう。", "left": "あと{n}本、今週のどこかに予約しましょう。", "done": "今週の投稿日が決まりました。" } }
+  ],
+  "say": {
+    "today": { "en": "Filming day! {what} at {time}.", "ja": "今日は撮影の日。{time}から「{what}」。" },
+    "passed": { "en": "The day to film went by. That happens. Pick another one?", "ja": "撮る予定の日が過ぎました。よくあることです。別の日にしますか？" },
+    "back": { "en": "Good to see you again. One short clip is enough to start.", "ja": "おかえりなさい。短い動画1本から始めましょう。" },
+    "all": { "en": "Everything for this week is done. Time to rest in the grass.", "ja": "今週の目標は全部できました。草の上でひと休み。" },
+    "new": { "en": "A new week: {goals}.", "ja": "新しい週です。{goals}。" }
+  },
+  "steps": [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000],
+  "wear": [
+    { "id": "bell", "on": "neck", "need": { "of": "clips", "n": 1 }, "en": "A bell", "ja": "カウベル" },
+    { "id": "straw", "on": "hat", "need": { "of": "made", "n": 1 }, "en": "A straw hat", "ja": "麦わら帽子" },
+    { "id": "scarf", "on": "neck", "need": { "of": "out", "n": 1 }, "en": "A red scarf", "ja": "赤いスカーフ" },
+    { "id": "brown", "on": "coat", "need": { "of": "clips", "n": 25 }, "en": "A brown coat", "ja": "茶色の毛" },
+    { "id": "beret", "on": "hat", "need": { "of": "made", "n": 10 }, "en": "A director's beret", "ja": "監督のベレー帽" },
+    { "id": "headphones", "on": "hat", "need": { "of": "out", "n": 10 }, "en": "Headphones", "ja": "ヘッドホン" },
+    { "id": "party", "on": "hat", "need": { "of": "weeks", "n": 4 }, "en": "A party hat", "ja": "パーティー帽" },
+    { "id": "flowers", "on": "hat", "need": { "of": "clips", "n": 50 }, "en": "A ring of flowers", "ja": "花かんむり" },
+    { "id": "pink", "on": "coat", "need": { "of": "out", "n": 25 }, "en": "A strawberry coat", "ja": "いちご色の毛" },
+    { "id": "camera", "on": "neck", "need": { "of": "clips", "n": 100 }, "en": "A camera", "ja": "カメラ" },
+    { "id": "shades", "on": "hat", "need": { "of": "made", "n": 50 }, "en": "Sunglasses", "ja": "サングラス" },
+    { "id": "sky", "on": "coat", "need": { "of": "weeks", "n": 12 }, "en": "A sky-blue coat", "ja": "空色の毛" },
+    { "id": "crown", "on": "hat", "need": { "of": "made", "n": 100 }, "en": "A crown", "ja": "王冠" },
+    { "id": "gold", "on": "coat", "need": { "of": "out", "n": 250 }, "en": "A golden coat", "ja": "金色の毛" }
+  ],
+  "friends": [
+    { "id": "hen", "need": { "of": "made", "n": 5 }, "en": "A hen", "ja": "にわとり" },
+    { "id": "dog", "need": { "of": "weeks", "n": 3 }, "en": "A dog", "ja": "犬" },
+    { "id": "calf", "need": { "of": "out", "n": 10 }, "en": "A calf", "ja": "子牛" },
+    { "id": "sheep", "need": { "of": "clips", "n": 100 }, "en": "A sheep", "ja": "羊" },
+    { "id": "duck", "need": { "of": "made", "n": 25 }, "en": "A duck", "ja": "あひる" },
+    { "id": "cat", "need": { "of": "weeks", "n": 8 }, "en": "A cat", "ja": "猫" }
+  ]
+}

@@ -1,7 +1,7 @@
 /* ---------- Backups and the setup report (20 Dec 2026, the outside audit) ----------
    Backups (Settings › General › Everyday): the studio makes one a day by itself (server/review.mjs tickBackup,
    py/studio/backup.py). The row says when the last one was made and whether it would survive this disk, and holds the
-   switch, the folder and "Back up now". Putting one back is a command with the studio closed (docs/user-guide.md).
+   switch, the folder and "Back up now". Putting one back is a command with the studio closed (docs/handbook.md).
    Setup report (Settings › About and usage): how far setup got and how long each step took, as text a person may paste
    into an issue. Kept in this browser; the studio sends it nowhere. */
 let backupView = null, backupBusy = false, backupAsked = 0;

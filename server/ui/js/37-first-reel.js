@@ -11,19 +11,19 @@ Object.assign(I18N.en, {
   "fj_c.make.st.pick": "Picking the best moments", "fj_c.make.st.draw": "Putting pictures and words together", "fj_c.make.st.sound": "Adding the music", "fj_c.make.st.end": "Last checks", "fj_c.make.st.queue": "Starting",
   "fj_c.ready.t": "Your first reel is ready", "fj_c.ready.sub": "{s} seconds, made from {n} clips. Watch it, then say yes or no. Nothing is posted until you press Approve.", "fj_c.ready.go": "Watch it",
   "fj_c.fail.t": "The reel stopped before it was finished", "fj_c.fail.go": "Try again", "fj_c.fail.more": "See what happened",
-  "fj_c.ok.t": "Approved. Now post it", "fj_c.ok.sub": "Send it to your phone and post it from the app, or connect an account once and the studio posts for you.", "fj_c.ok.phone": "Send to my phone", "fj_c.ok.connect": "Connect an account", "fj_c.ok.more": "Make another reel",
+  "fj_c.phone3": "Save the video, copy the words, and post them in the app you like.", "fj_c.phonet": "This closes by itself {t}.", "fj_c.ok.t": "Approved. Now post it", "fj_c.ok.sub": "Send it to your phone and post it from the app. On YouTube and Facebook the studio can post for you: connect the account once.", "fj_c.ok.phone": "Send to my phone", "fj_c.ok.connect": "Connect an account", "fj_c.ok.more": "Make another reel",
   "fj_c.ok.sample": "That is the whole job: you watched, you said yes. Now do it with your own videos.",
   "fj_c.rv.making": "Your reel is being made", "fj_c.rv.makingsub": "It comes here by itself when it is ready to watch.",
   "fj_c.how": "How it was made", "fj_c.other": "Another kind of video", "fj_c.nofoot": "nothing added yet",
 });
-Object.assign(I18N.ja, {
+Object.assign(I18N.ja, { "fj_c.phone3": "動画を保存し、言葉をコピーして、好きなアプリで投稿します。", "fj_c.phonet": "{t}に自動で閉じます。",
   "fj_c.aria": "最初のリールまでの流れ", "fj_c.s1": "動画を追加", "fj_c.s2": "リールを作成", "fj_c.s3": "見て確認", "fj_c.s4": "投稿",
   "fj_c.read.t": "動画を確認しています", "fj_c.read.sub": "クリップごとに良い場面を探しています。ファイルは元の場所のままです。",
   "fj_c.make.t": "最初のリールを作っています", "fj_c.make.wait": "速いパソコンなら数分、古いものはもう少しかかります", "fj_c.make.sub": "このページは閉じても大丈夫です。パソコンの電源は入れたままにしてください。",
   "fj_c.make.st.pick": "良い場面を選んでいます", "fj_c.make.st.draw": "映像と文字を組み合わせています", "fj_c.make.st.sound": "音楽を付けています", "fj_c.make.st.end": "最後の確認をしています", "fj_c.make.st.queue": "準備しています",
   "fj_c.ready.t": "最初のリールができました", "fj_c.ready.sub": "{n}本のクリップから作った{s}秒のリールです。見てから、承認するかどうかを決めてください。「承認」を押すまで投稿されません。", "fj_c.ready.go": "見てみる",
   "fj_c.fail.t": "リールの作成が途中で止まりました", "fj_c.fail.go": "もう一度試す", "fj_c.fail.more": "くわしく見る",
-  "fj_c.ok.t": "承認しました。次は投稿です", "fj_c.ok.sub": "スマホに送ってアプリから投稿するか、アカウントを一度つなげばスタジオが投稿します。", "fj_c.ok.phone": "スマホに送る", "fj_c.ok.connect": "アカウントをつなぐ", "fj_c.ok.more": "もう1本作る",
+  "fj_c.ok.t": "承認しました。次は投稿です", "fj_c.ok.sub": "スマホに送ってアプリから投稿します。YouTubeとFacebookは、一度つなげばスタジオが投稿します。", "fj_c.ok.phone": "スマホに送る", "fj_c.ok.connect": "アカウントをつなぐ", "fj_c.ok.more": "もう1本作る",
   "fj_c.ok.sample": "これで全部です。見て、承認するだけ。次は自分の動画で試してください。",
   "fj_c.rv.making": "リールを作っています", "fj_c.rv.makingsub": "できあがると、ここに自動で表示されます。",
   "fj_c.how": "作り方を見る", "fj_c.other": "ほかの種類の動画を作る", "fj_c.nofoot": "まだありません",
@@ -45,9 +45,8 @@ function fjState() {
   if (own.filter((r) => r.rendered).length > 3) return null;  // well past the first
   const ok = own.find((r) => r.status === "approved");
   if (ok) return own.length <= 3 && !Object.values(connections || {}).some((c) => c?.connected) && !yt.connected ? { at: "ok", r: ok } : null;
-  const ready = own.find((r) => r.rendered && r.status === "rendered");
+  const busy = own.find(busyJob), ready = own.find((r) => r.rendered && r.status === "rendered" && !busyJob(r));  // one made again with your own words is not ready yet
   if (ready) return { at: "ready", r: ready };
-  const busy = own.find(busyJob);
   if (busy) return { at: "make", r: busy, job: busy.job };
   const bad = own.find((r) => r.job?.status === "error" && !r.rendered);
   return bad ? { at: "fail", r: bad, job: bad.job } : null;
@@ -76,17 +75,18 @@ function fjHtml(s) {
     ok: () => (inSample() ? `<h2>${esc(tr("fj_c.ok.t"))}</h2><p>${esc(tr("fj_c.ok.sample"))}</p><div class="row wrap">${wsView.pinned ? "" : `<button type="button" class="primary big" id="hmTryBack" data-kind="open">${esc(tr("hm.try.back"))}</button>`}${phone.replace("primary big", "")}</div>`
       : `<h2>${esc(tr("fj_c.ok.t"))}</h2><p>${esc(tr("fj_c.ok.sub"))}</p><div class="row wrap">${phone}<a class="btn" href="#/accounts" data-kind="bring">${ico("link", "sm")}${esc(tr("fj_c.ok.connect"))}</a><a class="btn" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("fj_c.ok.more"))}</a></div>`),
   }[at]();
-  return `<section class="fj panel at-${at}" aria-label="${esc(tr("fj_c.aria"))}">${steps}<div class="fj-main"><div class="fj-pic${at === "make" ? " making" : ""}" ${pic} aria-hidden="true">${at === "ready" ? ico("play") : at === "read" || !pic ? ico("film") : ""}</div><div class="fj-say">${say}</div>${at === "ok" ? p30PickHtml(r.slug, "") : ""}</div></section>`;
+  return `<section class="fj panel at-${at}" aria-label="${esc(tr("fj_c.aria"))}">${steps}<div class="fj-main"><div class="fj-pic${at === "make" ? " making" : ""}" ${pic} aria-hidden="true">${at === "ready" ? ico("play") : at === "read" || !pic ? ico("film") : ""}</div><div class="fj-say">${say}</div></div></section>`;
 }
 /* Watch it: Review, already playing. Send to my phone: a QR code in the card itself. */
 document.addEventListener("click", (e) => {
   const w = e.target.closest?.("[data-fjwatch]");
   if (w) { revFocus = w.dataset.fjwatch; revPlay = w.dataset.fjwatch; return; }
   const p = e.target.closest?.("[data-fjphone]"); if (!p) return;
-  // The code shows in the card, where the button was. In the post panel (22 Dec 2026) a project with every network off
-  // got "This reel has no file for this network yet" instead.
-  const slug = p.dataset.fjphone; p.disabled = true;
-  post("/api/pickup", { slug }).then((r) => { p30Pick = { slug, net: "", url: r.url, until: r.until }; }, (err) => { p30Pick = { slug, net: "", error: err.message }; }).finally(() => renderHome(true));
+  // A box of its own (26 Dec 2026): in the card the code came under the edge of a small screen, as if nothing had happened.
+  const body = fpOpen(tr("p30_pk.btn"), "out").querySelector("[data-fpbody]");
+  post("/api/pickup", { slug: p.dataset.fjphone }).then((r) => {
+    body.innerHTML = `<div class="fp"><div class="fp-qr">${qrImg(r.url, tr("p30_pk.qr"))}<span lang="en">${esc(r.url)}</span></div><div><ol><li>${esc(tr("fp.1"))}</li><li>${esc(tr("fp.2"))}</li><li>${esc(tr("fj_c.phone3"))}</li></ol><p class="meta">${esc(tr("fj_c.phonet", { t: whenText(r.until) }))} ${esc(tr("fp.fire1"))}</p></div></div>`;
+  }, (err) => { body.innerHTML = `<p class="bad" role="alert">${esc(err.message)}</p>`; });
 });
 /* While the first clips are read or the first reel is made, Today asks every 4 s and draws only its card: the overview is
    read every 15 s, and only once a reel is known to be busy, so a sample just started looked as if nothing happened. */

@@ -330,6 +330,8 @@ function footGrid() {
   if (foot.loading && !foot.items.length) return `<div class="fgrid">${'<div class="skel skel-tile"></div>'.repeat(18)}</div>`;
   if (foot.error) return `<div class="empty"><b>${ico("alert")} ${esc(foot.error)}</b><button data-foot="${esc(foot.f)}" data-kind="bring">${ico("refresh", "sm")}${tr("sys.retry")}</button></div>`;
   const items = (foot.tag ? foot.items.filter((i) => footTags(i).some(([k]) => k === foot.tag)) : foot.items).filter((i) => !foot.place || foot.place.ids.has(i.id));
+  // New files are on their way in: say so, not "nothing here".
+  if (!items.length && !foot.q && !foot.tag && !foot.place && foot.job?.status === "running" && foot.job.kind === "watch") return `<div class="empty mascot">${kenji("point")}<b>${tr("f.coming")}</b><span>${tr("f.cominghint")}</span></div>`;
   if (!items.length) return `<div class="empty mascot">${kenji(foot.q || foot.tag || foot.place ? "worried" : "point")}<b>${tr(foot.q || foot.tag || foot.place ? "f.nomatch" : "f.empty")}</b><span>${tr(foot.q || foot.tag || foot.place ? "f.nomatchhint" : "f.emptyhint")}</span></div>`;
   if (foot.group === "none" || foot.q) {
     const all = foot.more.has("*");
@@ -430,7 +432,8 @@ function addDropHtml(title, sub, cls = "") {
       <span class="ah-dropico" aria-hidden="true">${ico("download")}</span>
       <div><b>${title}</b><span class="meta">${sub}</span></div>
       <div class="ah-dropbtns"><button type="button" class="primary" data-pickfolder="1" data-kind="bring">${ico("folder", "sm")}${esc(tr("hm.folder"))}</button>
-        <button type="button" data-choosefiles="1" data-kind="bring">${ico("plus", "sm")}${tr("ah.choose")}</button></div>
+        <button type="button" data-choosefiles="1" data-kind="bring">${ico("plus", "sm")}${tr("ah.choose")}</button>
+        <button type="button" data-fromphone="1" data-kind="bring">${ico("phone", "sm")}${esc(tr("fp.btn"))}</button></div>
     </div>`;
 }
 /* Which ways in this project already uses (they stay in view): Google Photos connected or a Drive folder added; the drop
@@ -519,12 +522,12 @@ function renderFootage() {
   }
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.footage")])}<span class="meta">${!footKnown() || (foot.loading && !foot.items.length) ? "…" : tr("f.count", { n: foot.items.length })}</span><span class="grow"></span>
-      <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" data-lyfocus="footq" value="${esc(foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
+      <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" data-lyfocus="footq" value="${esc(foot.typed ?? foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
     ${footStrip()}
     ${importPlaceHtml()}
     ${tab === "map" ? footMapHtml() : ""}${tab === "seen" ? seenHtml() : ""}${tab === "days" ? hapHtml() : ""}
     ${tab === "add" ? (footNone() && !foot.job && !srcHard() ? stageHtml({ say: tr("ct.f.add"), cls: "drawn t3 fa", more: addHub() + keepHtml(), art: art("fall", artTiles(9)) }) : addHub() + keepHtml()) : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
-    ${srcHard() ? "" : (foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : foot.job.label || "")}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : "")}
+    ${srcHard() ? "" : (foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : jobLabel(foot.job.label))}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : "")}
     ${foot.session ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${tr("f.gwait")} <span class="meta">${trA("f.gpick")}</span> <a href="${escUrl(foot.session.pickerUri)}" target="_blank" rel="noopener">Google Photos ↗</a></div>` : ""}
     ${tab === "lib" ? `<div class="seg">${segs.map(([k, label]) => `<button class="${foot.f === k ? "on" : ""}" data-foot="${k}">${tr(label)}</button>`).join("")}</div>
     ${footGroupBar()}
@@ -575,8 +578,8 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("input", (e) => {
   if (e.target.id !== "footQ") return;
-  clearTimeout(footTimer);
-  footTimer = setTimeout(() => { foot.q = e.target.value; foot.items = []; loadFootage(); }, 450);
+  clearTimeout(footTimer); foot.typed = e.target.value;  // a list that arrives while somebody types keeps their letters
+  footTimer = setTimeout(() => { foot.q = foot.typed; foot.typed = null; foot.items = []; loadFootage(); }, 450);
 });
 
 /* A video that cannot be loaded says so: an empty player looks like one that is still loading (22 Dec 2026). */
@@ -612,7 +615,7 @@ document.addEventListener("click", async (e) => {
   const chk = e.target.closest("[data-checks]");
   if (chk) {
     const r = overview.reels.find((x) => x.slug === chk.dataset.checks);
-    if (!r?.rendered || busyJob(r)) return toast(`${ico("hourglass", "sm")} ${esc(tr("job.making", { s: chk.dataset.checks, l: r?.job?.label || "" }))}`, 4000);
+    if (!r?.rendered || busyJob(r)) return toast(`${ico("hourglass", "sm")} ${esc(tr("job.making", { s: chk.dataset.checks, l: jobLabel(r?.job?.label) }))}`, 4000);
     pendingSelect = lookChecks(r)[0]?.i ?? null; ltab = "reel";
     return go(chk.dataset.checks);
   }
@@ -737,7 +740,7 @@ document.addEventListener("click", async (e) => {
   if (open) {
     const r = overview.reels.find((x) => x.slug === open.dataset.open);
     if (r?.rendered && !busyJob(r)) go(r.slug);
-    else toast(`${ico("hourglass", "sm")} ${esc(busyJob(r || {}) ? tr("job.making", { s: r.slug, l: r.job.label || "" }) : tr("card.draft"))}`, 4000);
+    else toast(`${ico("hourglass", "sm")} ${esc(busyJob(r || {}) ? tr("job.making", { s: r.slug, l: jobLabel(r.job.label) }) : tr("card.draft"))}`, 4000);
   }
 });
 async function otherOpening(slug) {

@@ -72,6 +72,16 @@ export function editorRoutes(use) {
       const done = await ask({ cmd: "storyboard", action: "swap", slug: b.slug, shot: b.shot, id: b.id, words: String(b.words || "").slice(0, 200) });
       return send(res, 200, { ...done, job: b.render === false ? null : jobView(startRender(b.slug, "build", { fresh: true, unlessApproved: true })) });
     }
+    /* The words over one shot, in the person's own words (storyboard.say), then the render. */
+    if (req.method === "POST" && url.pathname === "/api/storyboard/say") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: lowercase letters, digits and dashes", code: "bad_input" });
+      if (typeof b.words !== "string" || !b.words.trim()) return send(res, 400, { error: "words: what to write on the picture", code: "bad_input" });
+      if (jobs.get(b.slug)?.status === "running") return send(res, 409, { error: "This video is being made right now. Change its words when it is done.", code: "busy" });
+      if (b.render !== false) diskGuard();
+      const done = await ask({ cmd: "storyboard", action: "say", slug: b.slug, shot: b.shot, words: b.words });
+      return send(res, 200, { ...done, job: b.render === false ? null : jobView(startRender(b.slug, "build", { fresh: true, unlessApproved: true })) });
+    }
     /* Every line up long enough to be read: the shots under it stay longer (storyboard.slower), then the render. */
     if (req.method === "POST" && url.pathname === "/api/storyboard/slower") {
       const b = await body(req);

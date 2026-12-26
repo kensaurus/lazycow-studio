@@ -22,7 +22,7 @@ Every outside service the studio talks to, why it uses it, and what is worth add
 ## Alerts
 
 **Settings › General › Everyday › Alerts** sends one message when a post failed or was missed, a sign-in ends, a reel
-waits for review, and once a week what to film. The person's side is in the [user guide](user-guide.md#hear-about-problems-away-from-the-computer).
+waits for review, and once a week what to film. The person's side is in the [user guide](handbook.md#hear-about-problems-away-from-the-computer).
 
 **ntfy.** The studio posts to the server of your topic (`https://ntfy.sh`, or your own): a title, a text, a priority and
 an icon. An access token goes as `Authorization: Bearer`. On ntfy.sh anyone who knows a topic's name can read it.
@@ -55,7 +55,7 @@ drop an `id` you have seen.
 | Field | Meaning |
 |:--|:--|
 | `version` | 1. It changes only when a field goes away or changes its meaning; new fields may come at any time. |
-| `event` | `post.failed`, `post.missed`, `signin.expiring`, `signin.expired`, `reel.ready`, `film.next` or `test` |
+| `event` | `post.failed`, `post.missed`, `signin.expiring`, `signin.expired`, `reel.ready`, `film.plan`, `film.next` or `test` |
 | `text` | Title and body together, for a tool that shows one field called `text` (Slack's incoming webhooks read it; not tried on Slack) |
 | `items` | What it is about, one or more. `level`: red, amber or info. `reel`, `network`, `at` and `page` may be null; `page` is the studio's own page, on the studio's computer. |
 

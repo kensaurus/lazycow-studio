@@ -6,8 +6,8 @@
 
 **撮ったのはあなた。編集は Lazycow。**
 
-スマホで撮ったままの動画を、短い投稿に仕上げます。承認（Approve）を押すと投稿します。自動で投稿できないSNSには、ファイルと文章を用意します。<br/>
-無料です。投稿はすべてあなたが承認します。動画はあなたのパソコンに置いたままです。
+スマホに眠っている動画から、投稿できる短い動画を作ります。<br/>
+無料です。「承認」を押した動画だけが外に出ます。元の動画は、パソコンに置いたままです。
 
 <a href="https://kensaur.us/lazycow/ja/"><img src="docs/media/real-reels.webp" width="840" alt="できあがったリール5本を並べて再生：たこ焼き、草原の建物、図で説明する動画、上から見た秋のカラマツ、白黒の冬の谷。どれも日本語の見出しに英語が付いています。"></a>
 
@@ -20,6 +20,102 @@ Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です�
 小さなホテル、ゲストハウス、カフェ、お店、クリエイターの方に · [English](README.md)
 
 </div>
+
+## ひとことで言うと
+
+- **してくれること:** スマホの動画が入ったフォルダーを渡すと、良い場面を見つけて、言葉と音楽のついた短い動画を作ります。
+- **あなたがすること:** 1本ずつ見て、**承認** か **却下** を押します。それまでは、なにも外に出ません。
+- **費用:** 無料です（4人以上の会社は[こちら](#ライセンス)）。ご自分のパソコンで動き、会員登録もいりません。
+- **かかる時間:** 準備は最初の一度だけ、10〜30分。そのあとは週に10分ほどです。
+
+## 動画で見る使い方
+
+声と字幕のついた短い動画です。絵を押すと開きます。[1ページで全部見る](https://kensaur.us/lazycow/ja/guide/)、[文字で読む](docs/user-guide.ja.md)。
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/ja/guide/#idea"><img src="docs/img/howto/ja/idea.webp" alt="動画「これはなに？」を開く"></a><br/><b>これはなに？</b></td>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/ja/guide/#install-windows"><img src="docs/img/howto/ja/install-windows.webp" alt="動画「1. パソコンに入れる」を開く"></a><br/><b>1. パソコンに入れる</b></td>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/ja/guide/#add"><img src="docs/img/howto/ja/add.webp" alt="動画「2. 動画を入れる」を開く"></a><br/><b>2. 動画を入れる</b></td>
+</tr>
+<tr>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/ja/guide/#make"><img src="docs/img/howto/ja/make.webp" alt="動画「3. 1本作る」を開く"></a><br/><b>3. 1本作る</b></td>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/ja/guide/#watch"><img src="docs/img/howto/ja/watch.webp" alt="動画「4. 見て、OKを出す」を開く"></a><br/><b>4. 見て、OKを出す</b></td>
+<td width="33%" align="center" valign="top"><a href="https://kensaur.us/lazycow/ja/guide/#post"><img src="docs/img/howto/ja/post.webp" alt="動画「5. 投稿する」を開く"></a><br/><b>5. 投稿する</b></td>
+</tr>
+</table>
+
+## 3つのステップ
+
+### 1. ダウンロードして、ダブルクリック
+
+1. [Lazycow をダウンロード](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip)して、ずっと置いておく場所に展開します。このフォルダがLazycowの本体です。
+2. **Start Lazycow** をダブルクリックします。
+   - 「WindowsによってPCが保護されました」と出たら、**詳細情報**、**実行** の順に押します。Windowsがまだ、このファイルを知らないためです。[中身はすべて読めます](scripts/bootstrap/windows.ps1)。
+   - Mac の初回は、**Start Lazycow.command** を一度開いてから、「システム設定 › プライバシーとセキュリティ › このまま開く」。
+   - Linux は、展開したフォルダで `bash scripts/bootstrap/linux.sh` を実行します。
+3. 文字だけの画面が開きますが、そのままで大丈夫です。質問にはそのまま Enter を押して、あとは待つだけです。必要なものをダウンロードし（約1.3GB、10〜30分）、ブラウザで開きます。
+
+途中で止まったら、もう一度 Start Lazycow をダブルクリックしてください。続きから始まります。困ったとき、更新、削除の方法は[こちら](docs/reference.ja.md#困ったとき)です。
+
+<details>
+<summary>このパソコンで使えるか不安な方へ：何もインストールしない、10秒の確認</summary>
+
+READY（使えます）、SLOW（遅めです）、BLOCKED（使えません）と、その理由が出ます。セットアップの最初に同じ確認をするので、飛ばしても大丈夫です。
+
+Windows（PowerShell）:
+
+```
+irm https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.ps1 | iex
+```
+
+Mac・Linux（ターミナル）:
+
+```
+curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.sh | sh
+```
+
+</details>
+
+### 2. 動画を入れる
+
+画面に動画をドラッグするか、フォルダを選びます。まだスマホの中なら、**素材 › 素材を追加** の **スマホから** を押します。次に、カフェ、宿、キャンプ場、お店など、いちばん近いものを押すと、1本目のリール（スマホ用の短い縦の動画）が自動で始まります。
+
+手元に動画がないときは、**サンプルのカフェで試す**を押すと、架空のカフェの写真10枚からリールが1本できます。
+
+### 3. 見て、承認を押す
+
+長さ、カット、言葉も変えられます。そのあとは、スマホに送って自分で投稿するか、SNSをつないで Lazycow に投稿させます。つなぎ方は画面が1つずつ教えてくれます。YouTube と Facebook は、最初に一度だけ設定が必要です（YouTube は10分ほど）。
+
+![確認でリールを再生し、ポインターを承認ボタンに置いたところ。続いて、各SNSに1日1本ずつ予約済みの投稿の週表](docs/img/approve.gif)
+
+### 迷ったら、牛を押してください
+
+どのページの下にも小さな牛がいて、そのページの役割、次にやること、もっと見てもらうコツを教えてくれます。牛を押すと、全体の道のりが見えます。
+
+![道のり：素材から結果までの5つの駅を描いたドット絵の地図。駅を押すと牛がそこへ歩き、やることが出る](docs/img/pages/way.gif)
+
+### また来たくなる場所
+
+撮った動画は花になり、できた動画で納屋が建ちます。目標は、小さなものを毎週3つだけ。1週間休んでも、何も減りません。いらないときは[オフにできます](docs/pasture.md)（英語）。
+
+![まきば：撮った動画は花、できた動画は納屋と風車、投稿は空を飛ぶ手紙。右に今週の目標が3つ](docs/img/pages/pasture.gif)
+
+次は、[はじめての1本](docs/first-reel.ja.md)（作業は10分ほど）へ。そのあと、[撮影ガイド](docs/filming-guide.ja.md)をどうぞ。細かいことを調べるときは[くわしい使い方](docs/reference.ja.md)があります。
+
+## 使う前と、使ったあと
+
+<img src="docs/media/before-after.ja.gif" width="720" alt="これまで：撮ったままの動画でいっぱいのスマホ。Lazycow なら：良い場面を選んで短いリールを作ります。承認を押すと、1週間のうち5日分の投稿が予約されます（自分で投稿するSNSは準備まで）。">
+
+| これまで | Lazycow なら |
+|:--|:--|
+| スマホに動画が何百本。投稿はゼロ | フォルダの中から良い場面を見つけます |
+| 動画1本の編集に、ひと晩 | 無料の音楽に合わせた、縦型の短いリールに |
+| 何週間も投稿を忘れる | 1本ずつ承認すると、1週間分の投稿を予約（自分で投稿するSNSは準備まで） |
+| 何を撮ればいいかわからない | 次に撮るものを教えます |
+
+- **承認を押すまで、何も投稿されません。** AIは下書きを作れますが、承認はできません。
+- **素材は、あなたのパソコンの中に置いたまま。** スタジオはファイルを読むだけです。外に出るのは、承認した投稿と、有料のAIツールのキーを入れたときだけです。
 
 ## アプリの画面
 
@@ -54,73 +150,7 @@ Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です�
 </tr>
 </table>
 
-*群馬の嬬恋牧場Work&Campのリールを作っている、私たちのスタジオです（映っている人は全員了承済み）。画像は英語表示ですが、日本語に切り替えられます。[40秒のデモ動画](docs/media/lazycow-demo.mp4)*
-
-## 使う前と、使ったあと
-
-<img src="docs/media/before-after.ja.gif" width="720" alt="これまで：撮ったままの動画でいっぱいのスマホ。Lazycow なら：良い場面を選んで短いリールを作ります。承認を押すと、1週間のうち5日分の投稿が予約されます（自分で投稿するSNSは準備まで）。">
-
-| これまで | Lazycow なら |
-|:--|:--|
-| スマホに動画が何百本。投稿はゼロ | フォルダの中から良い場面を見つけます |
-| 動画1本の編集に、ひと晩 | 無料の音楽に合わせた、縦型の短いリールに |
-| 何週間も投稿を忘れる | 1本ずつ承認すると、1週間分の投稿を予約（自分で投稿するSNSは準備まで） |
-| 何を撮ればいいかわからない | 次に撮るものを教えます |
-
-- **承認を押すまで、何も投稿されません。** AIは下書きを作れますが、承認はできません。
-- **素材は、あなたのパソコンの中に置いたまま。** スタジオはファイルを読むだけです。外に出るのは、承認した投稿と、有料のAIツールのキーを入れたときだけです。
-
-## 3つのステップ
-
-### 1. ダウンロードして、ダブルクリック
-
-1. [Lazycow をダウンロード](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip)して、ずっと置いておく場所に展開します。
-2. **Start Lazycow** をダブルクリックします。
-   - 「WindowsによってPCが保護されました」と出たら、**詳細情報**、**実行** の順に押します。新しいファイルなので出る表示です。[中身はすべて読めます](scripts/bootstrap/windows.ps1)。
-   - Mac の初回は、**Start Lazycow.command** を一度開いてから、「システム設定 › プライバシーとセキュリティ › このまま開く」。
-   - Linux は、展開したフォルダで `bash scripts/bootstrap/linux.sh` を実行します。
-3. 質問にはそのまま Enter を押して、あとは待つだけです。必要なものをダウンロードし（約1.3GB、10〜30分）、ブラウザで開きます。
-
-途中で止まったら、もう一度 Start Lazycow をダブルクリックしてください。続きから始まります。困ったとき、更新、削除の方法は[こちら](docs/reference.ja.md#困ったとき)です。
-
-<details>
-<summary>このパソコンで使えるか不安な方へ：何もインストールしない、10秒の確認</summary>
-
-READY（使えます）、SLOW（遅めです）、BLOCKED（使えません）と、その理由が出ます。セットアップの最初に同じ確認をするので、飛ばしても大丈夫です。
-
-Windows（PowerShell）:
-
-```
-irm https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.ps1 | iex
-```
-
-Mac・Linux（ターミナル）:
-
-```
-curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.sh | sh
-```
-
-</details>
-
-### 2. 動画を入れる
-
-画面に動画をドラッグするか、フォルダを選びます。カフェ、宿、キャンプ場、お店など、いちばん近い物語を選ぶと、1本目のリールが自動で始まります。
-
-手元に動画がないときは、**サンプルのカフェで試す**を押すと、架空のカフェの写真10枚からリールが1本できます。
-
-### 3. 見て、承認を押す
-
-長さ、カット、言葉も変えられます。そのあとは、スマホに送って自分で投稿するか、SNSをつないで Lazycow に投稿させます。YouTube と Facebook は、最初に一度だけ設定が必要です（YouTube は10分ほど）。
-
-![確認でリールを再生し、ポインターを承認ボタンに置いたところ。続いて、各SNSに1日1本ずつ予約済みの投稿の週表](docs/img/approve.gif)
-
-### 迷ったら、牛に
-
-どのページの下にも小さな牛がいて、そのページの役割、次にやること、もっと見てもらうコツを教えてくれます。牛を押すと、全体の道のりが見えます。
-
-![道のり：素材から結果までの5つの駅を描いたドット絵の地図。駅を押すと牛がそこへ歩き、やることが出る](docs/img/pages/way.gif)
-
-次は、[はじめての1本](docs/first-reel.ja.md)（作業は10分ほど）へ。そのあと、[くわしい使い方](docs/reference.ja.md)と[撮影ガイド](docs/filming-guide.ja.md)をどうぞ。
+*群馬の嬬恋牧場Work&Campのリールを作っている、私たちのスタジオです（映っている人は全員了承済み）。画像は英語表示ですが、日本語に切り替えられます。*
 
 ## 投稿できるSNS
 

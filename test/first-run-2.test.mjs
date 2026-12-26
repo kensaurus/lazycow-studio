@@ -111,9 +111,9 @@ test("BL-144: Home with no footage read yet says how many files are already in t
   assert.match(found, /fr\.foundsub\|\{&quot;w&quot;:&quot;Footage folder&quot;\}/, "only the folders with new files");
   assert.match(found, /<button type="button" class="primary hm-firstgo" data-srcwatch="1" data-srcread="1" data-kind="bring">fr\.readn\|\{&quot;n&quot;:9\}<\/button>/);
   assert.deepEqual(calls, [], "counted 0 s ago: not asked again");
-  const reading = homeFound({ look: { at: Date.now(), new: 9, sources: [] }, job: { status: "running", kind: "watch", label: "adding 9 new files to the catalog", done: 1, of: 3 } });
+  const reading = homeFound({ look: { at: Date.now(), new: 9, sources: [] }, job: { status: "running", kind: "watch", label: "adding 9 new files", done: 1, of: 3 } });
   assert.match(reading, /fr\.foundreading/);
-  assert.match(reading, /adding 9 new files to the catalog · 1\/3/);
+  assert.match(reading, /adding 9 new files · 1\/3/);
   assert.doesNotMatch(reading, /data-srcread/, "no second press while it reads");
   assert.equal(homeFound({ look: { at: Date.now(), new: 0, sources: [] } }), "", "nothing new: no box");
   const asked = [];
@@ -156,7 +156,8 @@ test("BL-145: Make is greyed while every ticked theme counts fewer than 4 clips 
   assert.equal(makeModel({ fit: { "day-here-2": 1 } }).mkMakeBlock(["day-here-2"]).why, 'fr.fewadd|{"t":"T:day-here-2","n":1,"need":4}', "and it asks for other footage, not for itself");
   const maker = body("makerHtml");
   assert.match(maker, /const block = mkMakeBlock\(\[\.\.\.\(autoThemes \|\| \[\]\)\]\.filter\(\(k\) => themes\?\.\[k\]\)\);/);
-  assert.match(maker, /\$\{mkWhyHtml\(block\)\}\s*<button class="primary big" id="autoGo" \$\{n && !block && sys\.health\?\.verdict !== "blocked" \? "" : "disabled"\}\$\{block \|\| MK\.fail \? ' aria-describedby="mkWhy"' : ""\} data-kind="make">/);
+  assert.match(maker, /\$\{mkWhyHtml\(block\)\}\s*<button class="primary big" id="autoGo" \$\{n && !block && !MK\.busy && sys\.health\?\.verdict !== "blocked" \? "" : "disabled"\}\$\{block \|\| MK\.fail \? ' aria-describedby="mkWhy"' : ""\} data-kind="make">/);
+  assert.match(maker, /MK\.busy \? esc\(tr\("mk\.st\.busy"\)\) : n \? mkGoLabel\(n\)/, "a story just pressed starts by itself: the button says so, and does not ask for a second press");
   assert.match(server, /url\.pathname === "\/api\/themes\/fit"\) \{[\s\S]{0,400}await askWorker\(\{ cmd: "fit", themes: keys, faces: url\.searchParams\.get\("faces"\) === "1" \}\)/);
 });
 
@@ -257,14 +258,14 @@ test("BL-146: Posting's 'N need attention' is What needs you's sign-in count", (
 test("BL-146: Bluesky stays under More networks; the user guide says so, and that sign-ins wait for the first approval", () => {
   const channels = JSON.parse(readFileSync(new URL("../shared/channels.json", import.meta.url), "utf8")).channels;
   assert.equal(channels.find((c) => c.id === "bluesky").tier, "more");
-  const guide = readFileSync(new URL("../docs/user-guide.md", import.meta.url), "utf8");
+  const guide = readFileSync(new URL("../docs/handbook.md", import.meta.url), "utf8");
   assert.match(guide, /no sign-in stands before the first reel: until you approve your first reel, What needs you and Posting hold back sign-in and connect reminders/);
   assert.match(guide, /Bluesky, which the studio posts to itself, is under \*\*More networks\*\*/);
 });
 
 /* ---------- BL-149: Japanese everywhere it should be, and only there ---------- */
 test("a problem from the server shows at once, also while the networks are still on their way", async () => {
-  const env = { sort3: (x) => [...x], channelsSpec: null, helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => (n === "x" ? { id: "x" } : null), lsGet: () => 0, postsLoaded: true, planLeaves: () => false, signedByPosts: () => 0,
+  const env = { sort3: (x) => [...x], channelsSpec: null, helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => (n === "x" ? { id: "x" } : null), lsGet: () => 0, postsLoaded: true, postsLog: [{ network: "x", status: "scheduled" }], planLeaves: () => false, signedByPosts: () => 0,
     NET_NAME: { x: "X" }, $: () => null, WN: { draw() {} }, overview: { reels: [] }, reelName: (s) => s, fetch: async () => ({ json: async () => ({ items: [{ id: "missed:1", level: "red", title: "Not posted" }] }) }) };
   const names = Object.keys(env);
   const m = new Function(...names, `let lang = "en";\n${object("PROB")}\nreturn { PROB, arrive: () => { channelsSpec = { channels: [{ id: "x" }] }; } };`)(...names.map((k) => env[k]));
@@ -285,17 +286,19 @@ test("a network that took a post this month is signed in; one the daily plan lea
   assert.ok(signedByPosts("x") > 0); assert.equal(signedByPosts("gbp"), 0, "40 days ago"); assert.equal(signedByPosts("pinterest"), 0, "a failed one proves nothing, nor one posted by hand");
   const all = new Function("autoView", `${line("planLeaves")}\nreturn planLeaves;`)({ settings: { plan: { networks: [] } } });
   assert.equal(all("x"), false, "none named means every network, as on a new install");
-  const env = { sort3: (x) => [...x], channelsSpec: { channels: [] }, postsLoaded: true, helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => ({ id: n }), lsGet: () => 0, planLeaves, signedByPosts,
+  const env = { sort3: (x) => [...x], channelsSpec: { channels: [] }, postsLoaded: true, postsLog: posts, helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => ({ id: n }), lsGet: () => 0, planLeaves, signedByPosts,
     NET_NAME: {}, $: () => null, WN: { draw() {} }, overview: { reels: [] }, reelName: (s) => s, fetch: async () => ({ json: async () => ({ items: [] }) }) };
   const PROB = make(Object.keys(env), env, object("PROB"), "PROB");
   PROB.helperAt = Date.now();
   assert.deepEqual((await PROB.local()).map((i) => i.id), ["check:pinterest", "check:gbp"], "not x (posted), not TikTok, LINE or LinkedIn (not in the plan)");
+  const fresh = make(Object.keys(env), { ...env, postsLog: [] }, object("PROB"), "PROB"); fresh.helperAt = Date.now();
+  assert.deepEqual(await fresh.local(), [], "a project that has sent nothing anywhere is not asked to sign in everywhere");
 });
 
 test("BL-149: problems are put into the page's language when read: back in English, no Japanese button", async () => {
   const server = [{ id: "signin:bluesky", level: "red", title: "Bluesky is signed out", fix: { label: "Sign in to Bluesky again", href: "#/accounts" }, ja: { title: "Blueskyのサインインが切れています", fix: "Blueskyにもう一度サインイン" } }];
   const env = { sort3: (x) => [...x], fetch: async () => ({ json: async () => ({ items: server }) }), channelsSpec: { channels: [{ id: "x" }] },
-    helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => (n === "x" ? { id: "x" } : null), lsGet: () => 0, postsLoaded: true, planLeaves: () => false, signedByPosts: () => 0, NET_NAME: { x: "X" },
+    helperView: { signins: {} }, api: async () => ({ signins: {} }), chanOf: (n) => (n === "x" ? { id: "x" } : null), lsGet: () => 0, postsLoaded: true, postsLog: [{ network: "x", status: "scheduled" }], planLeaves: () => false, signedByPosts: () => 0, NET_NAME: { x: "X" },
     $: () => null, WN: { draw() {} }, overview: { reels: [] }, reelName: (s) => s };
   const names = Object.keys(env);
   const m = new Function(...names, `let lang = "ja";\n${object("PROB")}\nreturn { PROB, set: (l) => { lang = l; } };`)(...names.map((k) => env[k]));
@@ -325,4 +328,13 @@ test("the new labels are in English and Japanese, and the Japanese ones are Japa
   }
   const used = new Set([...script.matchAll(/"(fr\.[a-z0-9]+)"/g)].map((m) => m[1]));
   assert.deepEqual([...used].filter((k) => !(k in en)), [], "every fr label the page asks for is defined");
+});
+
+test("while the studio looks at new footage, the Japanese page says each step in Japanese", () => {
+  const core = readFileSync(new URL("../server/ui/js/00-core.js", import.meta.url), "utf8");
+  const src = core.slice(core.indexOf("const JOB_JA = "), core.indexOf("\n", core.indexOf("const jobLabel = ")));
+  const say = new Function("lang", `${src}; return jobLabel;`)("ja");
+  const lines = ["__main__", "gphotos"].flatMap((m) => [...readFileSync(new URL(`../py/studio/${m}.py`, import.meta.url), "utf8").matchAll(/STAGE \S+ ((?:checking every|adding|looking (?:at|for)|a closer look|downloading \{len)[^"]*)"/g)]).map((x) => x[1].replace(/\{[^}]*\}/g, "3"));
+  assert.ok(lines.length >= 6, lines.join(" | "));
+  for (const l of lines) assert.match(say(l), /[ぁ-ん]/, l);
 });

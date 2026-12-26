@@ -22,7 +22,7 @@ USAGE: python -m studio explainer check FILE... | add PATH [--render] [--queue U
 NOTES: Skins (BL-184): a script may name "skin" (SKINS, shared/explainer-skins.json); without one, draft() draws the
        skin seen least around now (pick_skin: studio.novelty exposure kind "skin", a seeded draw among near-ties) and
        keeps it on the project (skin, skinDrawn), so a new render looks the same; stage() passes it to the composition.
-       The script format is docs/user-guide.md "Explainers" and SCENES below; a scene kind added to src/Explainer.tsx is
+       The script format is docs/handbook.md "Explainers" and SCENES below; a scene kind added to src/Explainer.tsx is
        added here too (test_explainer.py checks both lists agree). Only approved explainers are posted, as every reel
        (publish.assert_approved reads the same drafts row). Approving stays with a person unless they turn on Runs by
        itself › "Approve explainers that pass the fact check" (studio.live "explainers.approve", off by default): then
@@ -38,7 +38,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
-from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin
+from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin, shelf
 from studio.media import only_footage, taken
 
 KIND = "explainer"
@@ -821,13 +821,13 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
     res = check(script, lib=lib, others=[])  # repeats are a writing-time check: a later explainer never blocks this render
     if not res["ok"]:
         raise ValueError("the script does not pass its checks: " + "; ".join(res["errors"][:5]))
-    folder = PUBLIC / slug
+    folder = PUBLIC / shelf(slug)
     folder.mkdir(parents=True, exist_ok=True)
     rows = lib if lib is not None else lib_rows(m["id"] for m in res["media"])
     scenes = with_sources(script)["scenes"]  # a number's source line from its first cited fact, where none is written
     for k, m in enumerate(res["media"]):
         print(f"PROGRESS {k}/{len(res['media'])} cutting library id {m['id']}", flush=True)
-        name = f"explainer/{slug}/{_cut(rows[m['id']], m, folder)}"
+        name = f"explainer/{shelf(slug)}/{_cut(rows[m['id']], m, folder)}"
         sc = scenes[m["scene"]]
         if m["field"] == "src":
             sc["src"] = name
@@ -863,17 +863,17 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
             dest = folder / f"music{ext}"
             shutil.copy2(track["file"], dest)
             vol = script["music"].get("volume") if isinstance(script.get("music"), dict) else None
-            props["music"] = {"src": f"explainer/{slug}/music{ext}", "volume": float(vol if vol is not None else 0.6), "start": float(track.get("start") or 0)}
+            props["music"] = {"src": f"explainer/{shelf(slug)}/music{ext}", "volume": float(vol if vol is not None else 0.6), "start": float(track.get("start") or 0)}
             audio["music"] = track
         if want["effects"] != "off":
             explainer_sound.effects(slug, scenes, folder, want["effects"])
             shutil.copy2(_pencil(), folder / "pencil.wav")
-            props["effects"], props["pencil"] = f"explainer/{slug}/effects.wav", f"explainer/{slug}/pencil.wav"
+            props["effects"], props["pencil"] = f"explainer/{shelf(slug)}/effects.wav", f"explainer/{shelf(slug)}/pencil.wav"
             audio["sfx"] = [{"name": "effects"}, {"name": "pencil"}]
         said, notes = explainer_sound.voice(script, scenes, folder)
         if said:
             audio["voice"] = {"made": explainer_sound.made_voice(script)}
-            props["voice"] = [{"src": f"explainer/{slug}/{Path(x['file']).name}", "at": x["at"], "sec": x["sec"]} for x in said]
+            props["voice"] = [{"src": f"explainer/{shelf(slug)}/{Path(x['file']).name}", "at": x["at"], "sec": x["sec"]} for x in said]
         for note in notes:
             print(f"NOTE {note}", flush=True)
     return props, audio

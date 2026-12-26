@@ -332,6 +332,9 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_RESEARCH_DAILY_CAP` | Live Firecrawl requests per day (default 60). |
 | `STUDIO_PERF_STEER` | `1` or `0`: whether new reels use what worked; wins over Settings. |
 | `CHROME_PATH` | Google Chrome for recording the docs GIFs. |
+| `HOWTO_STUDIO` | `yes` says that the studio being filmed for the how-to films is one of its own (`scripts/howto-videos.mjs`). |
+| `HOWTO_VOICE_EN` | The local voice of the English films, `<engine>:<voice>`. |
+| `HOWTO_VOICE_JA` | The local voice of the Japanese films. |
 | `STILL_LIMIT_MS` | Photo posts: milliseconds one still may take before it is listed as failed and a fresh browser draws the rest (default 240000). |
 
 ## Licences

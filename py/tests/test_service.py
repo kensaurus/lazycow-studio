@@ -152,3 +152,22 @@ def test_a_theme_edited_after_a_restart_drops_the_hint_begun_before_it(monkeypat
     service._themes_changed()
     assert service._film_next() == [{"theme": "after", "left": 0}]
     service._film_file().unlink()
+
+
+def test_new_clips_are_counted_at_once_and_not_after_a_minute(monkeypatch):
+    from studio import library, service
+
+    rows = [{"file": "a.mp4", "place": "ranch", "kind": "video", "usedIn": [], "captured": "", "id": 1}]
+    now, reads = [1000.0], []
+    monkeypatch.setattr("time.time", lambda: now[0])
+    monkeypatch.setattr(library, "items", lambda *_a, **_k: reads.append(1) or list(rows))
+    monkeypatch.setattr(service, "_library_mark", lambda: (len(rows), len(rows)))
+    monkeypatch.setattr(service, "_COUNTS", {"at": 0.0, "mark": None, "data": {}, "rows": {}, "ours": []})
+    service._library_rows()
+    now[0] += 5
+    service._library_rows()
+    assert service._COUNTS["data"]["ranch"] == 1 and len(reads) == 1, "nothing new: not read again"
+    rows.append({**rows[0], "file": "b.mp4", "id": 2})
+    now[0] += 5
+    service._library_rows()
+    assert service._COUNTS["data"]["ranch"] == 2 and len(reads) == 2

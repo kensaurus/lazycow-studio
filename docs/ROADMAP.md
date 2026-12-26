@@ -26,7 +26,7 @@ Something going out wrong or missing comes first, then work that a person does b
 | "Scheduled" was not proof that a post went live | Every hour each booked post is looked for on its network. One not seen 6 hours later is listed under **What needs you**. |
 | Sign-outs were found late | A daily check warns before a sign-in ends. |
 | TikTok books only 10 days ahead | **Book posts** runs each day and books TikTok 9 days ahead. |
-| One computer, no backup | A daily copy of the bookings, results, plans, words and settings, with a restore that was tried on real data ([how](user-guide.md#backups-and-putting-one-back)). |
+| One computer, no backup | A daily copy of the bookings, results, plans, words and settings, with a restore that was tried on real data ([how](handbook.md#backups-and-putting-one-back)). |
 | Views were not bookings | Links carry the reel's name, and Results shows website visits per reel. |
 | Clips were reused until reels looked alike | One clip is used in at most 3 reels in 90 days, unless it still has 3 seconds that no reel has shown, and Footage says what to film next. |
 | Reels repeated the same words | The Words page and the word bank: new reels draw approved lines that have not been used lately. |

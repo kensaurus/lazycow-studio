@@ -58,7 +58,7 @@ claude mcp add --scope user lazycow -- npx -y lazycow mcp
 4. スマホに送って自分で投稿するか、**設定 › アカウント**でSNSをつなぎ、**投稿 › 投稿を計画**を押します。1つのSNSに1日1本、週5本までを予約します。
 5. 時間のあるときに、**設定 › 全般 › このプロジェクト**で、名前、リンク、ハッシュタグ、使ってはいけない言葉を入れます。
 
-写真つきの手順は [はじめての1本](first-reel.ja.md)、全部の機能は [User guide](user-guide.md)（英語）にあります。
+動画つきのやさしい説明は [使い方](user-guide.ja.md)、写真つきの手順は [はじめての1本](first-reel.ja.md)、全部の機能は [Handbook](handbook.md)（英語）にあります。
 
 ## SNSをつなぐ
 
@@ -96,7 +96,7 @@ claude mcp add --scope user lazycow -- npx -y lazycow mcp
 | 投稿が赤くなった | 開くと理由が読めます。多いのは、サインイン切れか、投稿の時間にパソコンが切れていたときです。**もう一度予約**を押します |
 | サインインが切れた | **設定 › アカウント**で、同じボタンからもう一度つなぎます |
 
-それでも直らないときは、**設定 › AI › 情報と利用状況**の**記録をコピー**を押し、[GitHub の Issue](https://github.com/kensaurus/lazycow-studio/issues) に貼り付けてください。日本語で大丈夫です。名前、ファイル、アカウントは入りません。
+それでも直らないときは、**設定 › 全般 › 情報と利用状況**の**記録をコピー**を押し、[GitHub の Issue](https://github.com/kensaurus/lazycow-studio/issues) に貼り付けてください。日本語で大丈夫です。名前、ファイル、アカウントは入りません。
 
 ## 更新・修復・削除
 

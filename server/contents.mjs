@@ -36,7 +36,7 @@ export function contentsOf({ overview, posts, vlogs, files, busy = () => false, 
   const known = (/** @type {any} */ x) => x || { n: null };
   const places = {
     "footage/library": { n: overview ? lib.ranch || lib.total || 0 : null },
-    reels: { n: overview ? reels.length : null, newest: newest(reels) },
+    reels: { n: overview ? reels.length : null, made: overview ? reels.filter((/** @type {any} */ r) => r.rendered).length : null, newest: newest(reels) },  // made: the ones with a video to watch
     explainer: { n: overview ? explain.length : null, newest: newest(explain) },
     videos: { n: built.length, planned: (vlogs || []).length, newest: max(built.map((p) => p.built.made)) },
     product: { n: films, apps: apps?.length ?? null, newest: max((apps || []).map((/** @type {any} */ k) => k.newest)) },

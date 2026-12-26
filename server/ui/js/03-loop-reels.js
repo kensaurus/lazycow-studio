@@ -370,7 +370,7 @@ function makerHtml() {
         ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr(thin.length === 1 ? "make.thinnote1" : "make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
-        <button class="primary big" id="autoGo" ${n && !block && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${n ? mkGoLabel(n) : tr("make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
+        <button class="primary big" id="autoGo" ${n && !block && !MK.busy && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${MK.busy ? esc(tr("mk.st.busy")) : n ? mkGoLabel(n) : tr("make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
         <details class="mk-more"><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoMix ? " · " + esc(tr("make.mix")) : ""}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
           <div class="row" role="radiogroup" aria-label="${esc(tr("make.cut"))}"><span class="meta">${tr("make.cut")}</span>
             <label class="toggle ${autoCut === "auto" ? "on" : ""}"><input type="radio" name="autoCut" value="auto" ${autoCut === "auto" ? "checked" : ""}>${ico("layers", "sm")}${tr("make.cutauto")}</label>
@@ -708,6 +708,7 @@ document.addEventListener("click", (e) => {
   const k = b.dataset.loadretry;
   if (k === "posts" || k === "overview") { if (postsFailed) loadPosting(); if (overviewFailed) loadOverview().catch(() => {}); }
   else if (k === "sources") loadSources();
+  else if (k === "game") { GM.err = ""; renderHome(true); }
   else if (k === "library") { foot.loadedKey = null; loadFootage(); }
 });
 /* ---------- Runs by itself (GET /api/autopost; py/studio/live.py settings, server/autoplan.mjs rules) ----------

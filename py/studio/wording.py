@@ -694,7 +694,8 @@ def set_status(ja: str, status: str) -> dict:
 
 def reword(slug: str, seed: int | None = None, save_it: bool = True) -> dict:
     """New approved words for an existing reel: same shots and timings, a fresh headline and lines, and a caption, title,
-    hashtags and text layout made from them. Saved without rendering; the next render sends it back to review."""
+    hashtags and text layout made from them. Saved without rendering; the next render sends it back to review.
+    {"same": True} and nothing saved when the word bank has no other words for this theme."""
     from studio.assemble import THEMES, vary_copy
     from studio.projects import load, save
 
@@ -720,6 +721,9 @@ def reword(slug: str, seed: int | None = None, save_it: bool = True) -> dict:
     # Every line place gets a new line or is taken out (7 Dec 2026: a place the draw could not fill kept its old line,
     # the one that was over the wrong picture).
     beats = drop_left_out(beats, drawn.get("at") or list(range(len(drawn["lines"]))), drawn["lines"])
+    said = lambda rows: [b.get("ja") for b in rows if b.get("ja")]  # noqa: E731
+    if said(beats) == said(project["beats"]):  # a new theme has one headline: nothing to draw, and nothing to make again
+        return {"slug": slug, "beats": project["beats"], "same": True}
     project["beats"] = beats
     project.update(vary_copy(project, theme, rng))
     project["words"] = {"fresh": drawn["fresh"], "from": "bank", "redrawn": time.strftime("%Y-%m-%dT%H:%M:%S"),

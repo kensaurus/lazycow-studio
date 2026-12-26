@@ -10,7 +10,7 @@ const CT = { v: null, asking: false, stale: true };
 async function ctLoad() {
   if (CT.asking || !CT.stale || document.hidden) return;
   CT.asking = true; CT.stale = false;
-  try { CT.v = await api("/api/contents"); ctPaint(); gdLoad(); } catch { /* the tabs stay without numbers */ }
+  try { CT.v = await api("/api/contents"); ctPaint(); gdLoad(); gmLoad(); } catch { /* the tabs stay without numbers */ }
   CT.asking = false;
 }
 let ctT = 0;

@@ -4,7 +4,13 @@
     "PURPOSE": "What the cow says: what each page is for and where to go after it, the five steps of the trail, and tips for better videos and for reaching more people.",
     "USED_BY": "server/guide.mjs (GET /api/guide, the MCP tool studio_guide) and the console (server/ui/js/58-guide.js).",
     "FIELDS": "pages: key = the page's address without #/ (a tab without its own line uses its page's). next: the page after it on the trail; also: two related pages. tips: for = video (a better video) or reach (more people); pages = shown there first.",
+    "FILMS": "Short how-to films on the web page (made by scripts/howto-videos.mjs): the page of each language, and which film explains which step and which page (a tab uses its page's).",
     "RULES": "A tip about a network says what that network says on the page in `source`, and `read` is the day it was last read there. A tip without a source is the studio's own advice and says so. No tip promises a number."
+  },
+  "films": {
+    "en": "https://kensaur.us/lazycow/guide/#", "ja": "https://kensaur.us/lazycow/ja/guide/#",
+    "steps": { "footage": "add", "make": "make", "review": "watch", "post": "post", "learn": "week" },
+    "pages": { "home": "idea", "results": "week", "setup": "add", "footage": "add", "reels": "make", "review": "watch", "posting": "post", "accounts": "post", "pasture": "week" }
   },
   "steps": [
     { "id": "footage", "page": "footage", "go": "footage/sources",
@@ -26,6 +32,7 @@
   "pages": {
     "home": { "en": "What needs you today, and what goes out next.", "ja": "今日やることと、次に出る投稿。", "next": "reels", "also": ["guide", "posting"] },
     "guide": { "en": "The whole way, from a clip on your phone to a post people watch.", "ja": "スマホの動画が、見られる投稿になるまでの道。", "next": "home", "also": ["projects", "more"] },
+    "pasture": { "en": "Three small goals for the week, and everything you have made so far.", "ja": "今週の小さな目標3つと、これまでに作ったもの。", "next": "footage", "also": ["guide", "home"] },
     "log": { "en": "Everything the studio did, and when.", "ja": "スタジオがしたことと、その時刻。", "next": "home", "also": ["posting/sent", "making"] },
     "setup": { "en": "Set up once. After that you start at Today.", "ja": "準備は一度だけ。次からは「今日」から始めます。", "next": "footage/sources", "also": ["accounts", "projects"] },
     "accounts": { "en": "Sign in to each network once, so posts can go out by themselves.", "ja": "SNSに一度サインインすると、投稿が自動で出ます。", "next": "posting", "also": ["setup", "comments"] },

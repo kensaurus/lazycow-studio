@@ -17,7 +17,7 @@ Approving a reel stays a person's job in the studio. Agents and scripts can make
 
 ![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/approve.gif)
 
-[Watch the 40-second demo](https://github.com/kensaurus/lazycow-studio/blob/main/docs/media/lazycow-demo.mp4) · [See the studio's pages](#every-page-in-motion)
+[Watch how it works: short films](https://kensaur.us/lazycow/guide/#idea) · [See the studio's pages](#every-page-in-motion)
 
 **First time here?** Run `npx lazycow install`. When the studio opens, press **Try it with a sample cafe** on Today: it makes a reel from ten ready clips, so you need no footage of your own. Then follow [your first reel](https://github.com/kensaurus/lazycow-studio/blob/main/docs/first-reel.md), about ten minutes.
 
@@ -120,12 +120,12 @@ It does not work? `npx lazycow doctor --mcp` checks the port, the studio, the to
 
 Your agent sees 13 everyday tools, plus `find_tools`, `use_read_tool` and `use_write_tool`, which reach the others when it needs them. Set `LAZYCOW_MCP_TOOLS=all` to list every tool at once.
 
-The 91 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
+The 93 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
 
 | Area | Tools |
 |:--|:--|
-| The studio | `studio_status`, `studio_guide` (what to do next, and tips for better videos and more viewers), `list_projects`, `switch_project`, `read_log` (reads, except switching); `back_up` (how the backups are, or one now, of any project); `alerts` (tell a phone or a webhook when something needs a person); `export_project`, `import_project` (a whole project as one file), `merge_projects`, `move_app` (an app into another project, or one of its own) |
-| Reels | `list_reels`, `reel_details`, `list_themes` (reads, with the genre presets), `pick_diverse_reels`, `reel_storyboard` (each line beside the picture it is read over, and other pictures for a shot) (reads); `swap_shot` (puts one of those in), `slow_lines`, `set_season` (gives fast lines time to be read), `render_reel` (a reel planned with `render: false`); `add_theme_preset` (a genre such as a common myth, which one? or just the sound, as a theme); `make_reels`, `make_reel`, `make_happening` (one real event, from the pictures you choose, in your words), `remix_reel` (render in the background) |
+| The studio | `studio_status`, `studio_guide` (what to do next, and tips for better videos and more viewers), `weekly_goals` (this week's three small goals, and the day to film next), `list_projects`, `switch_project`, `read_log` (reads, except switching); `back_up` (how the backups are, or one now, of any project); `alerts` (tell a phone or a webhook when something needs a person); `export_project`, `import_project` (a whole project as one file), `merge_projects`, `move_app` (an app into another project, or one of its own) |
+| Reels | `list_reels`, `reel_details`, `list_themes` (reads, with the genre presets), `pick_diverse_reels`, `reel_storyboard` (each line beside the picture it is read over, and other pictures for a shot) (reads); `swap_shot` (puts one of those in), `set_words` (your own words on a picture), `slow_lines` (gives fast lines time to be read), `set_season` (when a reel is posted), `render_reel` (a reel planned with `render: false`); `add_theme_preset` (a genre such as a common myth, which one? or just the sound, as a theme); `make_reels`, `make_reel`, `make_happening` (one real event, from the pictures you choose, in your words), `remix_reel` (render in the background) |
 | Trip films | `trip_films` (reads: the films planned and built, and what the footage can become), `make_trip_films` (plans or builds long videos in the background; music spends) |
 | Photo posts | `make_photo_posts` (carousels, or 9:16 Story formats such as a poll or a quiz frame that leave room for a sticker added by hand; posts nothing) |
 | App videos | `make_product_video` (an app's intro video for Google Play, YouTube, social or an App Store preview, from its store page or website, screenshots and recordings, or a release kit; `film` changes the look, music, voice and length; no AI, posts nothing), `app_stories` (explanation films told scene by scene: press this, and that appears), `app_video_extras` (earlier videos, and your own recording of a line), `natural_voice` (reads; downloads natural read-aloud voices that run on your computer), `connect_mushi` (every app to its Mushi project, after one approval there), `send_video_to_mushi` (puts a finished one in the app's Mushi project, once a person has connected it) |

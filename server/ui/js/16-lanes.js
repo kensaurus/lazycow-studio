@@ -416,7 +416,12 @@ async function pickerGo(path) {
   const p = foot.picker;
   p.loading = true; p.report = null; p.error = null; renderHome(true);
   try {
-    if (!p.roots) p.roots = await api("/api/fs/roots");
+    if (!p.roots) {
+      // The folders people know come first, then clouds and drives; it opens on Videos (26 Dec: a newcomer met a list of drives and an empty box).
+      const rank = { home: 0, cloud: 1, source: 2 };
+      p.roots = (await api("/api/fs/roots")).sort((a, b) => (rank[a.kind] ?? 3) - (rank[b.kind] ?? 3));
+      if (!path && !p.want) path = p.roots.find((x) => x.kind === "home" && /[\\/](videos|movies)$/i.test(x.path))?.path || null;
+    }
     // Add footage › Cloud › Google Drive folder opens at the synced Drive that already holds a footage place, else the first one.
     if (!path && p.want === "cloud") {
       const clouds = p.roots.filter((x) => x.kind === "cloud"), held = (foot.src?.sources || []).map((x) => normPath(x.path));
@@ -465,7 +470,7 @@ function pickerHtml() {
           <div class="pk-here"><span class="meta">${tr("src.here", { n: l.media, d: l.dirs.length })}</span><span class="grow"></span>
             ${l.included ? `<span class="chip ok">${ico("check", "sm")}${tr("fr.isfolder", { s: esc(srcName(l.included)) })}</span>` : ""}
             <button class="primary" id="fsDiscover" data-path="${esc(l.path)}" ${job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("search", "sm")}${tr(l.included ? "fr.lookin" : "src.look")}</button></div>
-          ${job?.status === "running" ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${esc(job.label || "")}</div>` : ""}
+          ${job?.status === "running" ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${esc(jobLabel(job.label))}</div>` : ""}
           ${r ? reportHtml(r) : `<div class="pk-dirs">${l.dirs.map((d) => `<button ${d.hidden ? 'class="hid" ' : ""}data-fsgo="${esc(d.path)}" title="${esc(d.path)}">${ico("folder", "sm")}<span>${esc(d.name)}</span></button>`).join("") || `<p class="note">${tr("src.nodirs")}</p>`}</div>`}`
         : `<p class="note">${p.loading ? "…" : tr("src.start")}</p>`}
       </section>

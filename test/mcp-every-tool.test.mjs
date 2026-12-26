@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 91 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 92 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -61,12 +61,14 @@ function fakeStudio() {
     "GET /api/health": () => ({ version: "9.9.9", build: "abc", stale: false, queue: { running: null, queued: 0 }, verdict: "ok", checks: [] }),
     "GET /api/about": () => ({ name: "Lazycow Studio", version: "9.9.9" }),
     "GET /api/config": () => ({ workspace: "Test", audienceTz: "Asia/Tokyo" }),
+    "POST /api/game": () => ({ on: true, known: true, week: { start: "2026-06-29", end: "2026-07-05", left: 3 }, goals: [{ id: "film", page: "footage", n: 1, of: 3, done: false, en: { title: "Film 3 clips" }, ja: { title: "3本撮る" } }], plan: { day: "2026-07-04", time: "10:00", what: "Bread", state: "ahead" }, busy: 4, totals: { clips: 9 } }),
     "GET /api/guide": () => guideOf({ guide: JSON.parse(readFileSync(new URL("../shared/guide.json", import.meta.url), "utf8")), contents: null }),
     "GET /api/overview": () => ({ reels: [reel], library: {}, filmNext: [] }),
     "GET /api/reels/diverse": () => ({ picked: [{ slug: "fire-1107", fresh: 80, sameness: 0, mmr: 0.56 }], from: 1, k: 3 }),
     "GET /api/storyboard": (q) => ({ slug: q.get("slug"), locked: false, reviewed: true, shots: [{ shot: 1, id: 5, path: "C:/f/a.mp4", file: "a.mp4", at: 0, sec: 2, shows: "a lake", lines: [{ kind: "hook", ja: "朝", en: "Morning", sec: 1.8 }], wrong: "a car" }] }),
     "GET /api/storyboard/others": (q) => ({ slug: q.get("slug"), shot: Number(q.get("shot")), for: q.get("words") || "Morning", now: 0.2, others: [{ id: 12, path: "C:/f/b.mp4", file: "b.mp4", kind: "video", seconds: 9, shows: "a sunrise", match: 0.31, usedIn: 1 }] }),
     "POST /api/storyboard/swap": (q, b) => ({ slug: b.slug, shot: b.shot, from: "a.mp4", to: "b.mp4", job: b.render === false ? null : job(b.slug, "queued") }),
+    "POST /api/storyboard/say": (q, b) => ({ slug: b.slug, shot: b.shot, from: "朝", to: b.words, job: b.render === false ? null : job(b.slug, "queued") }),
     "POST /api/reel/season": (q, b) => ({ slug: b.slug, season: b.season }),
     "POST /api/storyboard/slower": (q, b) => ({ slug: b.slug, from: 9, to: 15.5, stillFast: ["長い言葉"], job: b.render === false ? null : job(b.slug, "queued") }),
     "POST /api/render": (q, b) => job(b.slug, "queued"),
@@ -231,6 +233,7 @@ function client(args, port, tools = "all") {
 const CASES = {
   studio_status: [{}, "GET /api/health"],
   studio_guide: [{ page: "reels", about: "video" }, "GET /api/guide"],
+  weekly_goals: [{ film_day: { day: "2026-07-04", time: "10:00", what: "Bread" } }, "POST /api/game"],
   list_reels: [{ status: "approved", limit: 5 }, "GET /api/overview"],
   pick_diverse_reels: [{ k: 3, status: "approved" }, "GET /api/reels/diverse"],
   reel_details: [{ slug: "fire-1107" }, "GET /api/reel"],
@@ -302,6 +305,7 @@ const CASES = {
   reel_versions: [{}, "GET /api/versions/todo"],
   reel_storyboard: [{ slug: "fire-1107", shot: 1, words: "a sunrise" }, "GET /api/storyboard/others"],
   swap_shot: [{ slug: "fire-1107", shot: 1, id: 12 }, "POST /api/storyboard/swap"],
+  set_words: [{ slug: "fire-1107", shot: 1, words: "A quiet morning" }, "POST /api/storyboard/say"],
   set_season: [{ slug: "fire-1107", season: "summer" }, "POST /api/reel/season"],
   slow_lines: [{ slug: "fire-1107" }, "POST /api/storyboard/slower"],
   render_reel: [{ slug: "fire-1107" }, "POST /api/render"],

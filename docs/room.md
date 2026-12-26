@@ -86,6 +86,10 @@ The same words go to an assistant: `GET /api/guide`, and the MCP tool `studio_gu
 
 The numbers are `GET /api/contents` (`server/contents.mjs`), one rule each, tested against what the page shows.
 
+## The pasture
+
+Weekly goals, a filming day and a place that grows: [pasture.md](pasture.md). It uses the pixels of the guide.
+
 ## Kept on purpose
 
 - **About** keeps its 1997 window and its square corners.

@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><title>What is Lazycow?</title><link rel="stylesheet" href="drawn.css">
+<!-- FILE: scripts/howto/idea.html. PURPOSE: the drawn film "What is Lazycow?" (scripts/howto/steps.mjs, idea). Scenes 0 to 5 by go(). -->
+<style>
+  .clip { position: absolute; width: 90px; height: 90px; border-radius: 12px; overflow: hidden; border: 4px solid #111; background: #fff; transition: left .8s cubic-bezier(.6,0,.2,1), top .8s cubic-bezier(.6,0,.2,1), width .8s, height .8s, opacity .5s, filter .5s; } .clip svg { width: 100%; height: 100%; }
+  .phone { position: absolute; left: 90px; top: 40px; width: 330px; height: 540px; border: 14px solid #111; border-radius: 48px; background: #fff; transition: opacity .5s, transform .7s; } .pc { position: absolute; left: 130px; top: 40px; width: 1020px; height: 470px; border: 16px solid #111; border-radius: 26px; background: #fff6d6; transition: opacity .5s, transform .6s; } .pc::after { content: ""; position: absolute; left: 400px; bottom: -72px; width: 190px; height: 56px; background: #111; clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%); }
+  .words { position: absolute; left: 500px; top: 190px; width: 700px; font-size: 76px; transition: opacity .4s; } .walker { position: absolute; width: 210px; left: 150px; top: 356px; transition: left 4.2s linear, opacity .4s; }
+  .reel { position: absolute; border: 12px solid #111; border-radius: 34px; overflow: hidden; background: #26324d; transition: all .8s cubic-bezier(.6,0,.2,1); } .reel svg { width: 100%; height: 100%; } .reel p { position: absolute; left: 0; right: 0; top: 20%; text-align: center; color: #fff; font-size: 34px; text-shadow: 0 2px 8px rgb(0 0 0 / .5); } .reel .notes { position: absolute; right: 18px; bottom: 16px; font-size: 44px; color: #ffd23f; }
+  .yes, .no { position: absolute; left: 640px; width: 420px; height: 130px; border: 6px solid #111; border-radius: 26px; display: grid; place-items: center; font-size: 52px; transition: opacity .4s, transform .3s; } .yes { top: 170px; background: #6fdc8c; box-shadow: 0 12px 0 #111; } .no { top: 350px; background: #fff; font-size: 34px; height: 92px; }
+  .go { position: absolute; width: 300px; height: 120px; border: 6px solid #111; border-radius: 24px; background: #fff; display: grid; place-items: center; font-size: 34px; transition: opacity .4s; } .free { position: absolute; left: 90px; top: 130px; font-size: 128px; transition: opacity .5s; } .free small { display: block; font: 700 34px/1.4 "DM Sans", "BIZ UDPGothic", sans-serif; margin-top: 24px; } .last { position: absolute; right: 80px; bottom: 70px; width: 440px; transition: opacity .5s; }
+</style>
+<body data-s="0"><div class="pc" id="pc"></div><div class="phone" id="phone"></div><p class="words big" id="w" data-en="So many videos. Nobody sees them." data-ja="こんなにあるのに、だれも見ていない。"></p>
+<div id="clips"></div><div class="walker" id="cow" data-cow></div><div class="reel" id="reel"><p class="big" data-en="An evening&#10;by the fire." data-ja="火のそばの、&#10;夜。" style="white-space:pre-line"></p><span class="notes">♫</span></div>
+<div class="yes big" id="yes" data-en="Yes" data-ja="はい"></div><div class="no big" id="no" data-en="Not this one" data-ja="これはやめる"></div><div id="gos"></div>
+<div class="free big" id="free"></div><div class="last" id="last" data-cow></div>
+<script src="drawn.js"></script><script>
+  const $ = (i) => document.getElementById(i), names = ["fire", "hill", "cup", "sea", "flower", "house", "hill", "fire", "house", "cup", "flower", "sea", "hill", "cup", "fire"];
+  $("clips").innerHTML = names.map((n) => `<div class="clip">${pic(n)}</div>`).join(""); $("reel").insertAdjacentHTML("afterbegin", pic("fire")); $("free").innerHTML = `${say("Free.", "無料です。")}<small>kensaur.us/lazycow</small>`;
+  $("gos").innerHTML = ["YouTube", "Instagram", "TikTok", say("Friends", "友だち")].map((n, i) => `<div class="go big" style="left:${i % 2 ? 900 : 560}px;top:${i < 2 ? 150 : 330}px">${n}</div>`).join("");
+  const show = (id, on) => { $(id).style.opacity = on ? 1 : 0; }, clips = [...document.querySelectorAll(".clip")], put = (e, x, y, w = 90, h = w) => Object.assign(e.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+  let first = true;
+  window.onscene = (s) => {
+    s = +s; show("phone", s === 0); show("w", s === 0); show("pc", s === 1 || s === 2); show("cow", s === 1); show("yes", s === 3); show("no", s === 3); show("free", s === 5); show("last", s === 5); document.querySelectorAll(".go").forEach((g, i) => { g.style.opacity = s === 4 ? 1 : 0; g.style.transitionDelay = s === 4 ? `${.5 + i * .35}s` : "0s"; });
+    clips.forEach((c, i) => {
+      c.style.transitionDelay = first ? "0s" : `${(i % 5) * .04}s`; c.style.opacity = s > 2 ? 0 : 1; c.style.filter = "none"; c.style.borderColor = "#111";
+      if (s === 0) put(c, 116 + (i % 3) * 94, 84 + Math.floor(i / 3) * 94, 88);
+      if (s === 1) put(c, 172 + (i % 8) * 118, 84 + Math.floor(i / 8) * 122, 108);
+      if (s === 2) { const best = [0, 5, 7].indexOf(i); if (best >= 0) { put(c, 190, 86 + best * 132, 118); c.style.borderColor = "#ff7a2f"; } else { put(c, 330 + (i % 4) * 66, 110 + Math.floor(i / 4) * 80, 56); c.style.opacity = .3; } }
+    });
+    const r = $("reel"); r.style.opacity = s >= 2 && s < 5 ? 1 : 0; r.style.transitionDelay = s === 2 ? "1.4s" : "0s";
+    put(r, ...(s === 2 ? [720, 66, 236, 410] : s === 3 ? [240, 46, 300, 530] : s === 4 ? [150, 100, 236, 420] : [720, 200, 60, 110]));
+    if (s === 1) setTimeout(() => { $("cow").style.left = "900px"; }, 60);
+    if (s === 3) setTimeout(() => { $("yes").style.transform = "translateY(9px)"; $("yes").style.boxShadow = "0 3px 0 #111"; }, 2800);
+    first = false;
+  };
+  go(0);
+</script></body>

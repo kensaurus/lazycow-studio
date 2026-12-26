@@ -35,5 +35,5 @@ export function guideOf({ guide, contents, posts, networks = [], now = Date.now(
     const others = networks.filter((x) => !lately.has(x.id));
     if (lately.size === 1 && others.length) add("one-network", "reach", others.length, "posting", `All your posts go to one network. ${others.slice(0, 3).map((x) => x.name).join(", ")} can take the same video.`, `投稿先がひとつだけです。同じ動画を${others.slice(0, 3).map((x) => x.name).join("、")}にも出せます。`);
   }
-  return { next, steps, now: say, pages: guide.pages, tips: guide.tips };
+  return { next, steps, now: say, pages: guide.pages, tips: guide.tips, films: guide.films };
 }

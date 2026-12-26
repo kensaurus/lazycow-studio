@@ -605,10 +605,10 @@ test("the guide leaves the reel editor alone: the player keeps its row, and the 
   await page.goto(`${base}/#/reels`); await page.locator("#guide .gd-say").waitFor({ timeout: 30_000 });
   const look = () => page.evaluate(() => ({ cow: document.querySelector("#guide").offsetHeight, gd: getComputedStyle(document.documentElement).getPropertyValue("--gd").trim(), stage: document.querySelector(".stage").offsetHeight }));
   // What openReel does to the page (00-core.js), without a reel to load.
-  await page.evaluate(() => { document.querySelector("#app").classList.remove("at-home"); document.body.classList.add("in-editor"); });
+  await page.evaluate(() => { document.querySelector("#app").classList.remove("at-home"); document.body.classList.add("in-editor"); gdPaint(); });  // a late answer may paint her meanwhile
   const ed = await look();
   assert.deepEqual([ed.cow, ed.gd], [0, "0px"], "no cow over the editor"); assert.ok(ed.stage > 250, `the player is ${ed.stage} px high`);
-  await page.evaluate(() => { document.querySelector("#app").classList.add("at-home"); document.body.classList.remove("in-editor"); });
+  await page.evaluate(() => showHome());
   assert.ok((await look()).cow > 60, "back beside a page");
   assert.deepEqual(errors, []);
   await ctx.close();

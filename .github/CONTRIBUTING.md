@@ -51,7 +51,7 @@ CI runs the same on Ubuntu (`.github/workflows/ci.yml`). Add or change tests wit
 
 - A new route goes into `docs/openapi.yaml` in the same change.
 - A new environment variable goes into `.env.example`, with a one-line comment.
-- A change a person sees (a page, a button, a command) goes into `docs/user-guide.md`, and into `CHANGELOG.md` under the unreleased version.
+- A change a person sees (a page, a button, a command) goes into `docs/handbook.md`, and into `CHANGELOG.md` under the unreleased version.
 - Screenshots live in `docs/img/`. Take them at 1280 px wide. Never show a face close up, an e-mail address, a key or a token.
 
 ## Commits and pull requests
