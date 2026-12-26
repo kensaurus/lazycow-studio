@@ -21,6 +21,41 @@ Windows 10・11、Apple シリコンの Mac、Linux。コードは不要です�
 
 </div>
 
+## アプリの画面
+
+ブラウザで開き、あなたのパソコンの中で動きます。動画を入れたあとは、最初のページで、予約済みの投稿と、あなたの対応が必要なことがわかります。
+
+<p align="center"><img src="docs/img/pages/today.gif" width="840" alt="「今日」のページ：眠る牛と「All quiet. Your posts are booked.」の文字。次に出る投稿がスマホの中で再生され、下に素材・作る・確認・投稿・学ぶの5枚のカードが並びます。"></p>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<b>素材</b><br/>
+点の1つ1つが、あなたが撮った写真や動画です。写っているものごとに集まります。右の一覧が、次に撮るものを教えます。<br/><br/>
+<img src="docs/img/tour/01-footage.webp" alt="素材のページ：山、キッチン、テント、夜などに分かれた点の地図と、右に次に撮るものの一覧">
+</td>
+<td width="50%" valign="top">
+<b>作る</b><br/>
+テーマを選んでボタンを押します。言葉に合うクリップを Lazycow が選び、音楽を付けてリールにします。<br/><br/>
+<img src="docs/img/make-reels.webp" alt="作るページ：テーマが並び、1つを選んだところ。下にリールを作るボタン">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<b>確認</b><br/>
+リールを見て、必要ならクリップ、言葉、音楽を変えます。<br/><br/>
+<img src="docs/img/review.webp" alt="リール編集：素材の一覧、プレーヤー、文字・動画・音楽・効果音のタイムライン">
+</td>
+<td width="50%" valign="top">
+<b>投稿</b><br/>
+どの日の何時に、どのSNSへ何が出るかがわかります。<br/><br/>
+<img src="docs/img/pages/wall.gif" alt="投稿のページ：明日のリールが大きな表紙で並び、時刻とSNSが付いています。ポインターを置いた1本が再生されます">
+</td>
+</tr>
+</table>
+
+*群馬の嬬恋牧場Work&Campのリールを作っている、私たちのスタジオです（映っている人は全員了承済み）。画像は英語表示ですが、日本語に切り替えられます。[40秒のデモ動画](docs/media/lazycow-demo.mp4)*
+
 ## 使う前と、使ったあと
 
 <img src="docs/media/before-after.ja.gif" width="720" alt="これまで：撮ったままの動画でいっぱいのスマホ。Lazycow なら：良い場面を選んで短いリールを作ります。承認を押すと、1週間のうち5日分の投稿が予約されます（自分で投稿するSNSは準備まで）。">
@@ -78,8 +113,6 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
 長さ、カット、言葉も変えられます。そのあとは、スマホに送って自分で投稿するか、SNSをつないで Lazycow に投稿させます。YouTube と Facebook は、最初に一度だけ設定が必要です（YouTube は10分ほど）。
 
 ![確認でリールを再生し、ポインターを承認ボタンに置いたところ。続いて、各SNSに1日1本ずつ予約済みの投稿の週表](docs/img/approve.gif)
-
-*群馬の嬬恋牧場Work&Campのリールを作っている、私たちのスタジオです（映っている人は全員了承済み）。[40秒のデモ動画](docs/media/lazycow-demo.mp4)*
 
 次は、[はじめての1本](docs/first-reel.ja.md)（作業は10分ほど）へ。そのあと、[くわしい使い方](docs/reference.ja.md)と[撮影ガイド](docs/filming-guide.ja.md)をどうぞ。
 
