@@ -21,6 +21,41 @@ Made for small hotels, guesthouses, cafés, shops and creators · [日本語](RE
 
 </div>
 
+## See the app
+
+It opens in your browser and runs on your computer. Once you have added videos, the first page tells you what is booked and what needs you.
+
+<p align="center"><img src="docs/img/pages/today.gif" width="840" alt="The Today page: a sleeping cow beside the words All quiet, your posts are booked. The next post plays in a phone. Below are five coloured cards: Footage, Make, Review, Post and Learn."></p>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<b>Footage</b><br/>
+Every dot is a photo or video you filmed, grouped by what it shows. The list beside it says what to film next.<br/><br/>
+<img src="docs/img/tour/01-footage.webp" alt="The Footage page: a map of dots in groups such as mountains, kitchen, tent and night, with a Film next list on the right">
+</td>
+<td width="50%" valign="top">
+<b>Make</b><br/>
+Pick a theme and press the button. Lazycow finds clips that fit the words, adds music and cuts the reel.<br/><br/>
+<img src="docs/img/make-reels.webp" alt="The Make page: a row of themes with one picked, and the button Make 1 reel">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<b>Review</b><br/>
+Watch the reel. Change a clip, the words or the music if you want to.<br/><br/>
+<img src="docs/img/review.webp" alt="The reel editor: the clip library, the player, and a timeline with rows for text, video, music and effects">
+</td>
+<td width="50%" valign="top">
+<b>Post</b><br/>
+See what goes out each day, at what time and on which network.<br/><br/>
+<img src="docs/img/pages/wall.gif" alt="The Post page: the reels of the next days as large covers, each with its hour and its networks; the one pointed at plays">
+</td>
+</tr>
+</table>
+
+*This is our own studio, making reels for Tsumagoi Work&Camp in Gunma (everyone on camera agreed). The app is in English and Japanese. [Watch the 40-second demo](docs/media/lazycow-demo.mp4).*
+
 ## Before and after
 
 <img src="docs/media/before-after.gif" width="720" alt="Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.">
@@ -78,8 +113,6 @@ No videos at hand? Press **Try it with a sample cafe**: it makes a reel from ten
 Trim it, swap a clip or change the words if you like. Then send it to your phone and post it yourself, or connect an account and Lazycow posts it for you. YouTube and Facebook need a one-time setup (about 10 minutes for YouTube).
 
 ![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](docs/img/approve.gif)
-
-*Our own studio, making reels for Tsumagoi Work&Camp in Gunma (everyone on camera agreed). [Watch the 40-second demo](docs/media/lazycow-demo.mp4).*
 
 ### Never lost
 
