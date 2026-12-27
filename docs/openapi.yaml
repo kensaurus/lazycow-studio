@@ -66,6 +66,10 @@ servers:
         default: "4317"
         description: STUDIO_PORT
 tags:
+  - name: Other videos
+    description: "Trip videos in chapters, photo posts and explainers."
+  - name: Posting
+    description: "The plan: what goes out when, drafts of the words, stop and start."
   - name: Reels and render queue
     description: Making reels, the render queue, job progress, and the review actions.
   - name: Editing
@@ -111,6 +115,30 @@ paths:
             x-studio-build: { schema: { type: string } }
           content:
             text/html: { schema: { type: string } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api:
+    get:
+      tags: [System]
+      operationId: getApiIndex
+      summary: Every route by group, and the five calls from a folder to a reel. A browser gets a page, a program JSON.
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [en, ja] }, description: The page's language. }
+      responses:
+        "200":
+          description: The index.
+          content:
+            text/html: { schema: { type: string } }
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  base: { type: string }
+                  spec: { type: string }
+                  guide: { type: string }
+                  mcp: { type: string }
+                  steps: { type: array, items: { type: object, properties: { n: { type: integer }, title: { type: string }, call: { type: string } } } }
+                  groups: { type: array, items: { type: object, properties: { name: { type: string }, about: { type: string }, routes: { type: array, items: { type: object, properties: { method: { type: string }, path: { type: string }, does: { type: string } } } } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
   /manifest.webmanifest:
     get:
@@ -2789,23 +2817,27 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/intake:
     get:
+      tags: [Footage]
       summary: Collect footage — the drop box's state (open, until, link, received) and the saved Google Form link
       responses:
         "200": { description: "{ drop, types, inbox, form }" }
   /api/intake/drop:
     post:
+      tags: [Footage]
       summary: Open the drop box for 1-12 hours ({open:true, hours}) or close it ({open:false})
       responses:
         "200": { description: "{ drop }" }
         "409": { description: This computer is not on a local network }
   /api/intake/form:
     post:
+      tags: [Footage]
       summary: Save (or clear, with an empty url) the Google Form link people upload footage through
       responses:
         "200": { description: "{ form }" }
         "400": { description: Not a Google Forms link }
   /api/intake/qr:
     get:
+      tags: [Footage]
       summary: A QR code (SVG) for a link the page shows
       parameters:
         - { name: u, in: query, required: true, schema: { type: string } }
@@ -2820,7 +2852,7 @@ paths:
         "200": { description: Holidays by date., content: { application/json: { schema: { type: object, properties: { days: { type: object, additionalProperties: { type: string } } } } } } }
   /api/jobs:
     get:
-      tags: [Jobs]
+      tags: [Reels and render queue]
       operationId: listJobs
       summary: Every job queued, running, or ended in the last 6 hours, with the render queue order.
       responses:
@@ -2908,14 +2940,14 @@ paths:
         "200": { description: "{forgot: true|false}" }
   /api/vlogs:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: getVlogs
       summary: This project's long videos - the plan (parts, days, chapters) and, per part, what was built (length, chapters, quality check, YouTube description) and any job.
       responses:
         "200": { description: "{plan, parts: [{n, slug, title, days, span, summary, shots, estSec, chapters, built, job}], planning, planError}" }
   /api/vlogs/youtube:
     post:
-      tags: [Long videos]
+      tags: [Other videos]
       operationId: vlogsYouTube
       summary: Long videos to YouTube - save the project's choice, or upload parts with it.
       description: >-
@@ -2944,7 +2976,7 @@ paths:
         "409": { description: Long videos are being uploaded already. }
   /api/vlogs/plan:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: planVlogs
       summary: Plan the trip into parts (studio.vlog plan; chapter names and one caption per chapter from the pictures, about $0.01 a part). A background job. Either parts + minutes (even by day), or a suggestion's groups + lengths; style sets shot lengths and music mood; build plans then builds every part in turn.
       requestBody:
@@ -2973,7 +3005,7 @@ paths:
         "409": { description: A long video is already being planned or built. }
   /api/vlogs/series-links:
     post:
-      tags: [Long videos]
+      tags: [Other videos]
       operationId: vlogSeriesLinks
       summary: Link a series on YouTube once every part is uploaded - the series playlist in episode order, then each description's links to the part before, the part after and the playlist; or post the pin comments.
       description: >-
@@ -3000,7 +3032,7 @@ paths:
         "409": { description: Long videos are being uploaded. }
   /api/vlogs/suggest:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: suggestVlogs
       summary: What the footage can become, without spending anything. The footage per day (moving minutes, photos, what is clearly in it, the place the person gave), and plans (a series sized by the moving footage, one highlight film, the even split) with minutes, share of moving footage, weak parts, cost and build time, each from a dry run of the real picker.
       parameters:
@@ -3011,13 +3043,13 @@ paths:
         "400": { description: Unknown style. }
   /api/vlogs/trip:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: vlogTrip
       summary: The person's notes on the trip, where each day was and which words go on screen (places, animals, captions).
       responses:
         "200": { description: "{ places: { day: place }, overlays: { places, animals, captions }, moments: { day: the person's words }, personal: boolean, target: minutes per series episode, tz, clocks: { device: zone }, route: { day: { place, country, lat, lon, stops } }, origin }" }
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: saveVlogTrip
       summary: Save places (an empty one removes it) and which words go on screen. Used by the next plan and build.
       requestBody:
@@ -3040,14 +3072,14 @@ paths:
         "400": { description: A key that is not a day. }
   /api/vlogs/places:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: vlogPlacesFromSigns
       summary: Read place names from signs in each day's pictures (vision model, inside the AI limits, about $0.003 a day; never a guess from scenery). Saved as hints in the trip notes for the person to accept or edit.
       responses:
         "200": { description: "{ hints: { day: { place, read } }, days, trip }" }
   /api/vlogs/build:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: buildVlog
       summary: Build one part (master.mp4, youtube.json, description.txt, thumbnail.jpg; music beds about $0.60). A background job, below normal priority.
       requestBody:
@@ -3060,7 +3092,7 @@ paths:
         "409": { description: A long video is already being planned or built. }
   /api/vlogs/file:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: vlogFile
       summary: A built part's master (seekable, Range) or thumbnail.
       parameters:
@@ -3355,7 +3387,7 @@ paths:
         "404": { description: Not there (not rendered yet). }
   /api/stills:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: listStills
       summary: Photo posts made so far (carousels and their Story), newest first, with the running make job if any.
       description: Each set is the meta.json of <data>/stills/<id>/ — look (style), subject (theme), slides, the Story, the photos used (asset ids, no paths outside the studio) and the caption for each network (instagram, facebook, threads, x, bluesky). A set made in a Story format (BL-185) also has format, its 1080x1920 frames as slides, guides (a copy of each frame with its sticker zone marked) and sticker ({kind, frames, zone, en, ja}, the sticker to add by hand in the Instagram app; null for a format with none). templates lists the looks, the subjects and the Story formats ([id, en, ja, sticker kind or null]). Nothing here posts.
@@ -3363,7 +3395,7 @@ paths:
         "200": { description: "{sets: [...], looks: [...], templates: {styles, themes, formats}, job: {...} | null}" }
   /api/stills/make:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: makeStills
       summary: Make photo posts in the background (python -m studio stills make); the job shows on the work board.
       requestBody:
@@ -3386,14 +3418,14 @@ paths:
         "409": { description: Photo posts are already being made. }
   /api/explainers:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: listExplainers
       summary: The explainer script library (<data>/explainers/scripts) — each script's slug, title, seconds, scene kinds, whether it is made and its review status — and the preview jobs.
       responses:
         "200": { description: "{scripts: [{slug, file, title, seconds, kinds, made, status, rendered}], sheets: [job]}" }
   /api/explainers/script:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: explainerScript
       summary: One explainer's script (the draft's own, else the library's).
       parameters:
@@ -3402,7 +3434,7 @@ paths:
         "200": { description: "{slug, script | null}" }
   /api/explainers/check:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: checkExplainer
       summary: Check an explainer script before anything renders — unknown scene kinds, missing fields, library ids that are not there, clips past their end, text too long for its place, the fact guard and (ranch workspace) the campsite wording rule.
       requestBody:
@@ -3413,7 +3445,7 @@ paths:
         "200": { description: "{ok, errors: [str], warnings: [str], seconds, slug, scenes}" }
   /api/explainers/save:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: saveExplainer
       summary: Save a checked script as a draft explainer (a project with kind explainer); render true queues its render (one at a time). It waits for a person's approval like every reel.
       requestBody:
@@ -3425,7 +3457,7 @@ paths:
         "422": { description: The script does not pass its checks (errors say why). }
   /api/explainers/preview:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: previewExplainer
       summary: Render the preview still (every scene's settled frame, Explainer-Sheet) as a job beside the render queue; the picture is at /api/explainers/sheet.
       requestBody:
@@ -3437,7 +3469,7 @@ paths:
         "422": { description: The script does not pass its checks. }
   /api/explainers/sheet:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: explainerSheet
       summary: The preview still of one explainer (JPEG).
       parameters:
@@ -3447,14 +3479,14 @@ paths:
         "404": { description: No preview yet. }
   /api/explainers/facts:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: explainerFacts
       summary: The fact registry explainer scripts cite (py/studio/facts.py), read only; available false when this studio has none.
       responses:
         "200": { description: "{available, facts: [{id, topic, ja, en, numbers, source: {title, publisher, url, read, short?}, expires?, note?}], topics}" }
   /api/explainers/add:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: addExplainers
       summary: Every *.json script in a folder on this computer (or one file) becomes a draft explainer; each render is queued, one at a time, and shows in the console.
       requestBody:
@@ -3466,7 +3498,7 @@ paths:
         "400": { description: Not a folder or script on this computer. }
   /api/explainers/queue:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: queueExplainers
       summary: Queue renders for explainer drafts already made (python -m studio explainer add PATH --queue URL calls this).
       requestBody:
@@ -3478,7 +3510,7 @@ paths:
         "400": { description: A slug that is not an explainer draft. }
   /api/stills/file:
     get:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: stillsFile
       summary: One file of a photo post — a 1080x1350 slide (a Story format's 1080x1920 frame), a sticker guide, the whole strip, or the 1080x1920 Story.
       parameters:
@@ -3489,7 +3521,7 @@ paths:
         "404": { description: No such set or file. }
   /api/stills/approve:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: approveStills
       summary: Send a photo post to the ready folder (the ranch's Drive) for posting by hand — slides in order, the Story, a caption file per network.
       requestBody:
@@ -3500,7 +3532,7 @@ paths:
         "200": { description: "{approved: true, folder, files}" }
   /api/stills/story:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: postStillsStory
       summary: Post a photo post to Instagram as a Story now — a short 9:16 video of its slides (story.mp4), sent through the Facebook connection. Once per set. Starts a job (slug stills-story); 409 while one is sending.
       requestBody:
@@ -3512,7 +3544,7 @@ paths:
         "409": { description: "A Story is already being sent" }
   /api/stills/schedule:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: scheduleStillsStory
       summary: Book a photo post as an Instagram Story; the studio sends it at its time (one a day, at the next free lunchtime unless `at` is given). A slide with a face is refused unless force is true.
       requestBody:
@@ -3525,7 +3557,7 @@ paths:
         "409": { description: "{error, code: faces}: a slide shows someone's face" }
   /api/stills/unschedule:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: unscheduleStillsStory
       summary: Take a booked photo Story back before it goes.
       requestBody:
@@ -3536,7 +3568,7 @@ paths:
         "200": { description: "{unbooked: n, set}" }
   /api/stills/delete:
     post:
-      tags: [Reels]
+      tags: [Other videos]
       operationId: deleteStills
       summary: Delete one photo post (its folder under <data>/stills).
       requestBody:
@@ -3802,6 +3834,7 @@ paths:
         "507": { description: The disk would be left nearly full. }
   /api/posts/move:
     post:
+      tags: [Posting]
       summary: Move a post the studio sends itself (queued) or a reminder (planned) to another time
       description: One post per network per day; at least 15 minutes ahead. A Short scheduled on YouTube is moved on YouTube first
         (its publish time), then in the log. Any other post booked on a network is refused (move it there).
@@ -3820,6 +3853,7 @@ paths:
         "400": { description: Refused, with the reason in plain words }
   /api/posts/replace:
     post:
+      tags: [Posting]
       summary: Swap a booking for the reel's newest approved render at the same time (Facebook, YouTube by API; X, TikTok in your Chrome)
       responses:
         "200": { description: A job; follow it with /api/job }
@@ -6020,6 +6054,110 @@ paths:
                         ms: { type: integer }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /api/anywhere:
+    get:
+      tags: [System]
+      operationId: getAnywhere
+      summary: Use it anywhere (docs/anywhere.md) - whether the studio is open to the person's own devices, its address, what Tailscale still needs, and the paired devices.
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Anywhere" }
+  /api/anywhere/on:
+    post:
+      tags: [System]
+      operationId: turnAnywhereOn
+      summary: Open the studio to the person's own devices through Tailscale. Only on the studio's own computer. 409 says what is still to do, with a url where a page has to be opened.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The new state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Anywhere" }
+        default: { $ref: "#/components/responses/CodedError" }
+  /api/anywhere/off:
+    post:
+      tags: [System]
+      operationId: turnAnywhereOff
+      summary: Close the way in. Only on the studio's own computer. `closed` false means that Tailscale did not answer; the studio's side is shut all the same.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The new state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Anywhere" }
+        default: { $ref: "#/components/responses/CodedError" }
+  /api/anywhere/code:
+    post:
+      tags: [System]
+      operationId: newDeviceCode
+      summary: A new code for one device (10 minutes, one use). Only on the studio's own computer.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      responses:
+        "200":
+          description: The code and a link that carries it.
+          content:
+            application/json:
+              schema: { type: object, properties: { code: { type: string }, until: { type: integer, description: Unix time in ms. }, url: { type: string }, link: { type: string } } }
+        default: { $ref: "#/components/responses/CodedError" }
+  /api/anywhere/enter:
+    post:
+      tags: [System]
+      operationId: enterAnywhere
+      summary: Pair this device with a code. Only through the studio's outside address; the answer sets the device's cookie.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { code: { type: string } } }
+      responses:
+        "200":
+          description: Paired.
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+        default: { $ref: "#/components/responses/CodedError" }
+  /api/anywhere/remove:
+    post:
+      tags: [System]
+      operationId: removeDevice
+      summary: Remove a paired device. On the studio's own computer any device; elsewhere only the one that asks.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { id: { type: string } } }
+      responses:
+        "200":
+          description: The new state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Anywhere" }
+        default: { $ref: "#/components/responses/CodedError" }
+  /api/anywhere/connections:
+    get:
+      tags: [System]
+      operationId: checkConnectionsQuantum
+      summary: Which key exchange each service really agreed with this computer (one TLS connection each, no request sent). `safe` is post-quantum (ML-KEM).
+      responses:
+        "200":
+          description: The result for each service, this computer's own readiness, and Tailscale's.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ready: { type: boolean, description: "This computer offers it (OpenSSL 3.5 or newer)." }
+                  openssl: { type: string }
+                  node: { type: string }
+                  services: { type: array, items: { type: object, properties: { name: { type: string }, host: { type: string }, state: { type: string, enum: [safe, classic, unknown] }, group: { type: string } } } }
+                  tailscale: { type: object, properties: { version: { type: string }, quantum: { type: boolean } } }
   /api/alerts:
     get:
       tags: [System]
@@ -7491,6 +7629,18 @@ components:
           type: [object, "null"]
           description: The last try, also one that failed (ok false, with the reason in error).
           properties: { ok: { type: boolean }, at: { type: string, format: date-time }, error: { type: string }, file: { type: string } }
+    Anywhere:
+      type: object
+      properties:
+        on: { type: boolean }
+        ready: { type: boolean, description: "The address answers (the first time, its certificate takes up to a minute)." }
+        url: { type: string }
+        group: { type: string, description: "The key exchange of the studio's own address." }
+        trouble: { type: string }
+        closed: { type: boolean }
+        from: { type: string, enum: [computer, device], description: "Where this request came from." }
+        tailscale: { type: object, properties: { state: { type: string, enum: [missing, signin, https, ready] }, name: { type: string }, version: { type: string }, quantum: { type: boolean } } }
+        devices: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, login: { type: string }, created: { type: integer }, seen: { type: integer }, here: { type: boolean } } } }
     Alerts:
       type: object
       properties:

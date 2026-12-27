@@ -55,10 +55,12 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fffdf6">
 <script id="themePref">/* The studio's colours (Settings › General › This studio, batch D): Auto follows the system, Light and Dark override
-   it. One root attribute, set before the first paint; the CSS's dark tokens key on it (no attribute = Auto). */
+   it. One root attribute, always light or dark, set before the first paint: Auto is resolved here and in themeApply, so no rule
+   has to guess (27 Dec 2026: with Auto on a dark computer half the rules said dark and half light, and the rooms were white). */
 (function () { var t = null; try { t = localStorage.getItem("studio.theme"); } catch (e) { /* private window */ }
-  if (t === "dark" || t === "light") document.documentElement.setAttribute("data-theme", t);
-  if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) document.querySelector('meta[name="theme-color"]').setAttribute("content", "#13140f");
+  var dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  if (dark) document.querySelector('meta[name="theme-color"]').setAttribute("content", "#13140f");
   /* Simple or full (BL-140): the top bar's controls follow it from the first paint (the script sets it again from the server). */
   try { if (localStorage.getItem("lc.ui.level") === "simple") document.documentElement.setAttribute("data-ui", "simple"); } catch (e) { /* private window */ } })();</script>
 <meta name="robots" content="noindex, nofollow">
@@ -99,6 +101,9 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:css/27-places.css-->
 <!--ui:css/28-guide.css-->
 <!--ui:css/29-pasture.css-->
+<!--ui:css/30-one-room.css-->
+<!--ui:css/31-dense.css-->
+<!--ui:css/32-anywhere.css-->
 </style>
 <style>
   /* ---------- fx (24 Nov): Activity log › "Why each clip was picked" in one line a reel, like "Everything the studio did"
@@ -252,7 +257,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 3.2 4.5 5 4.5 9.5A4.5 4.5 0 0 1 12 17a4.5 4.5 0 0 1-4.5-4.5c0-2 1-3.3 2-4.2.2 1.6 1 2.6 2 3 .3-2.7-.2-5.6.5-8.3z"/><path d="M6 21h12"/></symbol>
     <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10"/><path d="M2 21c0-3 1.9-5.4 5.1-6"/></symbol>
     <symbol id="i-flower" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2a3 3 0 0 1 0 6M12 16a3 3 0 0 1 0 6M2 12a3 3 0 0 1 6 0M16 12a3 3 0 0 1 6 0"/></symbol>
-    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3Z"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-tap" viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11l5.2 1.1a2 2 0 0 1 1.6 2.3L18 19a3 3 0 0 1-3 2.5h-3a4 4 0 0 1-3.2-1.6L5.6 15.600a1.500 1.500 0 0 1 2.300-1.900L9 14.800M6.500 8a4.500 4.500 0 1 1 8 0" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -301,13 +306,13 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 </svg>
 
 <div class="app at-home" id="app">
+  <button type="button" class="skipkey" id="skipBtn" data-t="nav.skip" data-kind="open">Skip the menu</button>
   <header>
     <a class="brand" href="#/home" aria-label="Lazycow Studio" title="Lazycow Studio by kensaurus" data-tt="et.t.brand"><svg class="logo herd" viewBox="2 2 60 56" aria-hidden="true" focusable="false"><g transform="rotate(-14 32 36)" stroke="#111" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"><path d="M19 17Q15 10 19 7Q21 12 24 15" fill="#FFF4D6"/><path d="M45 17Q49 10 45 7Q43 12 40 15" fill="#FFF4D6"/><path class="ear" d="M14 24Q5 22 6 29Q11 31 17 28" fill="#111"/><path d="M50 24Q59 22 58 29Q53 31 47 28" fill="#111"/><path d="M16 22Q16 13 32 13Q48 13 48 22L49 38Q49 46 32 46Q15 46 15 38Z" fill="#fff"/><path d="M36 14.5Q46 14 46.5 22Q41 25 37 21Q34 18 36 14.5Z" fill="#111" stroke-width="0"/><g class="shut"><path d="M21 29Q24 32 27 29" fill="none"/><path d="M37 29Q40 32 43 29" fill="none"/></g><g class="open"><circle cx="24" cy="29" r="2.4" fill="#111" stroke-width="0"/><circle cx="40" cy="29" r="2.4" fill="#111" stroke-width="0"/></g><g class="chew"><ellipse cx="32" cy="43" rx="16" ry="9.5" fill="#FF9EB8"/><ellipse cx="26.5" cy="43" rx="2" ry="2.6" fill="#111" stroke-width="0"/><ellipse cx="37.5" cy="43" rx="2" ry="2.6" fill="#111" stroke-width="0"/></g></g></svg></a>
     <button id="wsBtn" class="wschip" title="Project"><span class="wsdot"></span><span class="wsname workspace"></span><svg class="i sm"><use href="#i-chev-r"/></svg></button>
     <button id="aboutBtn" class="ver" title="About Lazycow Studio: version, credits, licences" data-tt="et.t.about" aria-label="About Lazycow Studio"><span id="verTag">v…</span></button>
-    <!-- The order a person works in (docs/journey.md): Settings once, Today every day, then the five steps a video goes through, each with what is in it now. -->
+    <!-- The order a person works in (docs/journey.md): Today, then the five steps a video goes through, each with what is in it now. Settings is no step: it stands in the corner. -->
     <nav class="topnav" data-tl="et.pages" aria-label="pages">
-      <button data-page="setup" data-sec="settings"><svg class="i sm"><use href="#i-gear"/></svg><span data-t="nav.settings">Settings</span><span class="chip" id="setCount" hidden></span></button>
       <button data-page="home" data-sec="today"><svg class="i sm"><use href="#i-home"/></svg><span data-t="nav.today">Today</span></button>
       <button data-page="footage" data-sec="footage"><i class="jn" aria-hidden="true">1</i><svg class="i sm"><use href="#i-camera"/></svg><span data-t="nav.footage">Footage</span></button>
       <button data-page="reels" data-sec="make"><i class="jn" aria-hidden="true">2</i><svg class="i sm"><use href="#i-clapper"/></svg><span data-t="nav.make">Make</span><span class="chip jc" data-jc="make" hidden></span></button>
@@ -316,7 +321,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
       <button data-page="results" data-sec="learn"><i class="jn" aria-hidden="true">5</i><svg class="i sm"><use href="#i-wave"/></svg><span data-t="nav.learn">Learn</span></button>
     </nav>
     <button id="palBtn" class="palbtn" title="Search reels, pages, networks and help, or type what you want to do" data-tt="et.t.pal"><svg class="i sm"><use href="#i-search"/></svg><span data-t="pal.btn">Search or do…</span><kbd>Ctrl K</kbd></button>
-    <button id="helpBtn" class="icon helpbtn" title="Help and keyboard shortcuts (?)" data-tt="et.t.help" data-tl="et.help" aria-label="Help"><span aria-hidden="true">?</span></button>
+    <button id="helpBtn" class="langbtn helpbtn" title="Help and keyboard shortcuts (?)" data-tt="et.t.help" data-tl="et.help" aria-label="Help"><span aria-hidden="true">?</span></button>
     <span class="crumb edit-only"><a href="#/reels" data-t="nav.reels">Reels</a><svg class="i sm"><use href="#i-chev-r"/></svg><b id="crumbTitle"></b></span>
     <span class="edit-only" style="display:inline-flex;gap:4px">
       <button class="icon" id="qPrev" title="Previous reel waiting for review" data-tt="et.t.qprev"><svg class="i"><use href="#i-chev-l"/></svg></button>
@@ -332,7 +337,8 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
     <button id="themeBtn" class="langbtn themebtn" type="button" title="Colours" aria-label="Colours"><svg class="i sm"><use href="#i-moon"/></svg></button>
     <button id="sysBtn" class="langbtn" title="Can this computer run the studio?" data-tt="et.t.sys" data-tl="et.syscheck" aria-label="System check"><span class="sysdot" id="sysDot"></span><span data-t="sys.short">System</span></button>
     <button id="lang" class="langbtn" title="English / 日本語">日本語</button>
-    <!-- BL-140: simple mode's one menu for the rest of the top bar (search, refresh, colours, system, about, all tools). -->
+    <button id="setBtn" class="langbtn setbtn" type="button" data-page="setup" data-sec="settings" title="Settings" data-tt="nav.settings" data-tl="nav.settings" aria-label="Settings"><svg class="i sm"><use href="#i-gear"/></svg><span class="chip" id="setCount" hidden></span></button>
+    <!-- BL-140: the one menu for the rest of the top bar (search, refresh, colours, system, about, all tools). -->
     <div class="morewrap"><button id="moreBtn" class="langbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" title="More" aria-label="More"><span aria-hidden="true">⋯</span></button></div>
     <span class="chip edit-only" id="status">…</span>
     <a class="chip edit-only" id="linkMade" href="#/log/reels"></a>
@@ -347,9 +353,11 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
   <div class="probstrip" id="probStrip" role="status" hidden></div>
 
   <section class="home" id="home"></section>
-  <!-- The cow that knows the way: what this page is for, a tip, the page after it (58-guide.js). -->
+  <!-- One bar at the foot: what the studio does now, then what this page is for, a tip, and the page after it (58-guide.js). -->
+  <div class="bar" id="bar">
   <section class="gd" id="guide" aria-label="Guide" data-tl="gd.label" hidden></section>
   <footer class="appfoot" id="appfoot" role="status" aria-live="polite"><span class="sb" id="sbState"><i class="led"></i><span>…</span></span><span class="sb" id="sbNext"></span><span class="sb" id="sbAi" hidden></span><span class="grow"></span><span class="sb keys" id="sbKeys"></span><span class="sb ver"><img src="/brand/icon-32.png" width="12" height="12" alt=""> Lazycow <span id="footVer"></span> · <a href="https://kensaur.us" target="_blank" rel="noopener author">kensaurus</a></span><button class="linkbtn" data-about="1" data-t="foot.about">About &amp; credits</button></footer>
+  </div>
 
   <aside class="left">
     <div class="ptabs">
@@ -429,7 +437,7 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
         <div class="h-ruler"><svg class="i sm"><use href="#i-clock"/></svg><span data-t="et.time">Time</span></div>
         <div class="h-issues" id="issHead" title="Every issue at its time: click one to jump there" data-tt="et.t.issues"><svg class="i sm"><use href="#i-alert"/></svg><span data-t="et.issues">Issues</span></div>
         <div class="h-text"><svg class="i sm"><use href="#i-type"/></svg><span data-t="et.text">Text</span></div>
-        <div class="h-layer" title="V2: cutaways and paper-print insets over the main shots" data-tt="et.t.v2"><svg class="i sm"><use href="#i-layers"/></svg>V2</div>
+        <div class="h-layer" title="A second picture over the main shots: a short cutaway, or a paper print" data-tt="et.t.v2"><svg class="i sm"><use href="#i-layers"/></svg><span data-t="et.over">On top</span></div>
         <div class="h-video"><svg class="i sm"><use href="#i-film"/></svg><span data-t="et.video">Video</span></div>
         <div class="h-music"><svg class="i sm"><use href="#i-music"/></svg><span data-t="et.music">Music</span></div>
         <div class="h-sfx"><svg class="i sm"><use href="#i-volume"/></svg><span data-t="et.sfx">Effects</span></div>
@@ -564,4 +572,5 @@ NOTES: Edits save as a project JSON and render in the background ("Save & render
 <!--ui:js/58-guide.js-->
 <!--ui:js/59-errors.js-->
 <!--ui:js/60-pasture.js-->
+<!--ui:js/61-anywhere.js-->
 </script>

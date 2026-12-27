@@ -13,7 +13,7 @@
 .hp-pic:hover img { opacity: 0.86; }
 .hp .hp-pic.on { outline: 3px solid #2f8f5b; outline-offset: -3px; }
 .hp-pic .hp-dot { position: absolute; right: 6px; top: 6px; box-shadow: 0 0 0 2px #fff; }
-.hp-sec { position: absolute; left: 4px; bottom: 4px; padding: 1px 5px; font-size: 11px; background: #14150f; color: #fff; display: inline-flex; gap: 3px; align-items: center; }
+.hp-sec { position: absolute; left: 4px; bottom: 4px; padding: 1px 5px; font-size: 12px; background: #14150f; color: #fff; display: inline-flex; gap: 3px; align-items: center; }
 .hp-n { position: absolute; left: 0; top: 0; min-width: 22px; padding: 2px 5px; font-size: 12px; text-align: center; background: #2f8f5b; color: #fff; }
 .hp-tray { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 10px; }
 .hp-tray p { margin: 0; }

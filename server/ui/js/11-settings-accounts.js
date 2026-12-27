@@ -127,7 +127,7 @@ function renderKeys() {
     : `<section class="sheet"><h2>${ico("shield", "sm")} ${tr("key.caps")}</h2><p class="meta">${esc(tr("ly_ks.capsoff"))}</p></section>`;
   const fallbackBody = () => `<section class="sheet fbsheet">${fbCard()}</section>`;
   const chromeBody = () => chromeLinkCard() || (helperView ? `<section class="sheet chromelink"><h2>${ico("link", "sm")} ${tr("cl.title")}</h2><p class="meta">${esc(tr("ly_ks.chromeoff"))}</p><p><a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${esc(tr("nav.accounts"))}</a></p></section>` : "");
-  const bodies = { general: () => everydayCard({ ready, keysKnown, keyCount: allKeys.length, spent, caps }), keys: keysBody, blocks: aiBlocksCard, llm: ownLlmCard, fallback: fallbackBody, caps: capsBody, studio: motionCard, brand: brandCard, chrome: chromeBody, google: ytGoogleCard, connect: connectCard, about: aboutUsageCard };
+  const bodies = { general: () => everydayCard({ ready, keysKnown, keyCount: allKeys.length, spent, caps }), keys: keysBody, blocks: aiBlocksCard, llm: ownLlmCard, fallback: fallbackBody, caps: capsBody, studio: motionCard, brand: brandCard, chrome: chromeBody, google: ytGoogleCard, anywhere: anywhereCard, connect: connectCard, about: aboutUsageCard };
   const cur = KEYS_SECS.some((s) => s[0] === keysSec) ? keysSec : "general";
   // Every section's status shows in the side list, so each part's data is asked for now (its card asks when it is empty).
   for (const [id] of KEYS_SECS) if (id !== cur && ["blocks", "llm", "brand", "chrome", "fallback"].includes(id)) bodies[id]();
@@ -149,11 +149,11 @@ function renderKeys() {
    finds all of them. */
 let keysSec = "general", keysQ = "";
 // [id, icon, title, group]
-const KEYS_SECS = [["general", "home", "uix.everyday", "everyday"], ["studio", "sun", "ly_ks.t.studio", "everyday"], ["brand", "user", "ly_ks.t.brand", "everyday"],
+const KEYS_SECS = [["general", "home", "uix.everyday", "everyday"], ["anywhere", "phone", "aw.title", "everyday"], ["studio", "sun", "ly_ks.t.studio", "everyday"], ["brand", "user", "ly_ks.t.brand", "everyday"],
   ["chrome", "link", "ly_ks.t.chrome", "everyday"], ["google", "play", "ly_ks.t.google", "everyday"], ["about", "info", "uix.about", "everyday"],
   ["keys", "shield", "ly_ks.t.keys", "ai"], ["caps", "wave", "ly_ks.t.caps", "ai"], ["blocks", "layers", "ly_ks.t.blocks", "ai"], ["llm", "type", "ly_ks.t.llm", "ai"], ["fallback", "refresh", "ly_ks.t.fallback", "ai"],
   ["connect", "chat", "ly_ks.t.connect", "agent"]];
-const KEYS_ALIAS = { motion: "studio", theme: "studio", colours: "studio", colors: "studio", spend: "caps", limits: "caps", youtube: "google", project: "brand", claude: "connect", mcp: "connect", ai: "keys", everyday: "general", usage: "about", level: "general", tz: "general", language: "general" };
+const KEYS_ALIAS = { phone: "anywhere", remote: "anywhere", security: "anywhere", motion: "studio", theme: "studio", colours: "studio", colors: "studio", spend: "caps", limits: "caps", youtube: "google", project: "brand", claude: "connect", mcp: "connect", ai: "keys", everyday: "general", usage: "about", level: "general", tz: "general", language: "general" };
 const keysSecOf = (x) => (KEYS_SECS.some((s) => s[0] === x) ? x : KEYS_ALIAS[x] || "general");
 function ksStatus(id, x) {
   const L = (k, v) => tr(k, v);
@@ -170,6 +170,7 @@ function ksStatus(id, x) {
   if (id === "brand") return [brandView ? brandView.name || "—" : "…", ""];
   if (id === "chrome") { if (!helperView) return ["…", ""]; const b = helperView.browser || {}; return b.mode !== "extension" ? [L("ly_ks.st.notused"), ""] : b.connected ? [L("ly_ks.st.linked"), "ok"] : [L("ly_ks.st.notlinked"), "warn"]; }
   if (id === "google") return yt.connected ? [yt.channel?.title || L("ly_ks.st.linked"), "ok"] : [L(yt.appInfo?.set ? "ly_ks.st.notlinked" : "ly_ks.st.noapp"), "warn"];
+  if (id === "anywhere") return awStatus();
   if (id === "connect") return [L("ly_ks.st.connect"), ""];
   if (id === "general") return [`${tr(uiLevel === "full" ? "uix.st.full" : "uix.st.simple")} · ${lang === "ja" ? "日本語" : "English"}${AUD_TZ ? " · " + AUD_TZ.split("/").pop().replace(/_/g, " ") : ""}`, ""];
   if (id === "about") return [about?.version ? `v${about.version}` : "", ""];
@@ -257,7 +258,7 @@ function aboutUsageCard() {
   return `<section class="sheet" data-anchor="about"><h2>${ico("info", "sm")} ${esc(tr("uix.about"))}</h2>
     <p class="meta">${esc(about?.version ? `Lazycow Studio v${about.version}${about.build ? ` · build ${about.build}` : ""}` : "Lazycow Studio")} · <button type="button" class="linkbtn" data-about="1">${esc(tr("uix.credits"))}</button></p>
     ${setupReportHtml()}
-    <h3 class="ev-h">${esc(tr("uix.usageh"))}</h3>${why("mt.private")}
+    <h3 class="ev-h">${esc(tr("uix.usageh"))} ${why("mt.private")}</h3>
     ${rows.length ? `<table class="uix-usage"><thead><tr><th>${esc(tr("uix.col.tool"))}</th><th class="num">${esc(tr("uix.col.n"))}</th><th>${esc(tr("uix.col.last"))}</th></tr></thead>
       <tbody>${rows.slice(0, 12).map(([id, c]) => `<tr><td>${esc(name(id))}</td><td class="num">${c.n}</td><td>${esc(uiAgo(c.last))}</td></tr>`).join("")}</tbody></table>` : `<p class="meta">${esc(tr("uix.usagenone"))}</p>`}</section>`;
 }
@@ -378,8 +379,7 @@ function brandCard() {
       <dl class="kv"><dt>${tr("br.link")}</dt><dd>${esc(b.link || "—")}</dd><dt>${tr("br.tags")}</dt><dd>${esc((b.tags || []).join(" ") || "—")}</dd>
         <dt>${tr("br.place")}</dt><dd>${place ? `${esc(tr("br.placeis", { km: place.radiusKm }))} <a class="linkish" href="https://www.google.com/maps?q=${encodeURIComponent(`${place.lat},${place.lon}`)}" target="_blank" rel="noopener" title="${esc(`${place.lat}, ${place.lon}`)}">${tr("br.map")} ↗</a>` : esc(tr("br.noplace"))}</dd></dl></section>`;
   }
-  return `<section class="sheet" data-anchor="brand"><h2>${ico("user", "sm")} ${tr("br.h")}</h2>
-    ${why("br.lead")}
+  return `<section class="sheet" data-anchor="brand"><h2>${ico("user", "sm")} ${tr("br.h")} ${why("br.lead")}</h2>
     <form class="capgrid brandform" data-brandform="1">
       <label><span class="meta">${tr("br.name")}</span><input name="name" maxlength="60" value="${esc(b.name || "")}"></label>
       <label><span class="meta">${tr("br.nameen")}</span><input name="nameEn" maxlength="60" value="${esc(b.nameEn || "")}"></label>
@@ -405,7 +405,7 @@ document.addEventListener("submit", async (e) => {
   const v = Object.fromEntries(new FormData(f));
   const body = { name: v.name, nameEn: v.nameEn, about: v.about, handle: v.handle, link: v.link, tags: v.tags, banned: v.banned, noPrices: !!v.noPrices,
     place: v.anywhere ? null : { lat: v.lat, lon: v.lon, radiusKm: v.radiusKm } };
-  try { brandView = { ...(await post("/api/brand", body)), editable: true }; brandMsg = { ok: true, key: "br.saved" }; }  // a key, so it follows a language switch
+  try { brandView = { ...(await post("/api/brand", body)), editable: true }; brandMsg = { ok: true, key: "br.saved" }; paintWsChip(); }  // a key, so it follows a language switch
   catch (err) { brandMsg = { ok: false, text: err.message }; }
   renderHome(true);
 });
@@ -1035,7 +1035,7 @@ function drawAccounts() {
     const toggle = (label, primary) => `<button type="button" class="${primary ? "primary" : "linkish"}" data-accopen="${esc(n)}" aria-expanded="${open}" aria-controls="accp-${esc(n)}" data-kind="bring">${primary ? ico("link", "sm") : ""}${open ? tr("acc.r.close") : label}</button>`;
     const signLink = (label, primary) => `<form class="signform acr-form" data-signin="${esc(n)}"><input type="hidden" name="handle" value="${esc((c?.account || "").replace(/^@/, ""))}"><button type="submit" class="${primary ? "primary" : "linkish"}" data-kind="bring">${primary ? ico("link", "sm") : ""}${label}</button></form>`;
     let line = "", acts = "", panel = "";
-    if (x.act === "yt") { line = tr("acc.yt.why"); acts = `<a class="btn primary" href="/api/youtube/connect" data-kind="bring">${ico("play", "sm")}${tr("yt.connect")}</a>`; }
+    if (x.act === "yt") { line = tr(yt.app === false ? "acc.yt.first" : "acc.yt.why"); acts = `<a class="btn primary" href="${yt.app === false ? "#/keys/google" : "/api/youtube/connect"}" data-kind="bring">${ico("play", "sm")}${tr("yt.connect")}</a>`; }
     else if (x.act === "connect" && c && x.expiring) {
       const k = n === "bluesky" ? bskyAfter(c) : 0, a = c.account || name;
       line = esc(tr(k ? "acc.r.expiring" : "acc.r.expiring0", { a, d, k, n: name }));
@@ -1091,7 +1091,7 @@ function drawAccounts() {
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.settings")])}<span class="grow"></span>${ws ? `<button class="wschip" data-wsopen="1" style="--ws:${esc(ws.color)}"><span class="wsdot"></span>${esc(ws.name)}${ico("chev-r", "sm")}</button>` : ""}</div>
     ${none ? `<p class="meta accintro">${tr("acc.nonenote")}</p>` : `<div class="acctop">${sum}${netCheckHtml(by("todo"), nets.filter((n) => st[n].group !== "off"))}</div>`}
     ${accMapHtml(nets.filter((n) => st[n].group !== "off"), st, { viaChrome, chromeOn, ws })}
-    ${todo.length ? `<section class="accsec"><h2>${ico("alert", "sm")}${tr("acc.g.todo")}<span class="count">${todo.length}</span></h2>${why("acc.g.todonote")}
+    ${todo.length ? `<section class="accsec"><h2>${ico("alert", "sm")}${tr("acc.g.todo")}<span class="count">${todo.length}</span> ${why("acc.g.todonote")}</h2>
       ${helperTodo.length && helperView?.browser?.mode === "extension" && helperView.browser.connected && !helperView.browser.pending && !waitChrome.length
         // Connected: a status line, not a box among the steps (it has nothing to press).
         ? `<p class="meta chromeok">${ico("link", "sm")} <b>${tr("acc.chrome.on")}</b>${whyText([helperView.browser.note && !/^connected to your chrome\.?$/i.test(String(helperView.browser.note).trim()) ? (/^Connected to your Chrome\. Keep its/.test(helperView.browser.note) ? tr("p43_keep") : helperView.browser.note) : "", helperTodo.some((n) => st[n].unknown) ? tr("acc.chrome.unknown") : ""].filter(Boolean).join(" ") || tr("acc.chrome.on"))}</p>`

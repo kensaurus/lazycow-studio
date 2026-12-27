@@ -7,6 +7,7 @@ Object.assign(I18N.en, {
   "er.gone": "That is no longer here: it was changed or removed. Reload the page to see what is there now.",
   "er.own": "The studio takes presses only from its own page. Close this tab and open the studio again.",
   "er.full": "The disk is full. Free some space, then try again.", "er.locked": "Another program is using a file the studio needs{f}. Close it there, then try again.",
+  "er.nofolder": "There is no folder at {f}. Check the path, or press Choose a folder.",
   "er.nofile": "A file is missing{f}: it was moved, renamed or deleted. Put it back, then try again.",
   "er.tool": "A program the studio needs is missing. Close the studio and double-click Start Lazycow: it installs what is missing.",
   "er.net": "The studio could not reach the other service. Check the internet connection, then try again.",
@@ -17,6 +18,7 @@ Object.assign(I18N.ja, {
   "er.gone": "もうここにはありません（変更または削除されました）。ページを再読み込みすると、今あるものが見られます。",
   "er.own": "スタジオは自分のページからの操作だけを受け付けます。このタブを閉じて、スタジオを開き直してください。",
   "er.full": "ディスクがいっぱいです。空きを作ってから、もう一度お試しください。", "er.locked": "必要なファイル{f}をほかのアプリが使っています。そのアプリで閉じてから、もう一度お試しください。",
+  "er.nofolder": "{f} というフォルダはありません。場所を確かめるか、「フォルダを選ぶ」を押してください。",
   "er.nofile": "ファイル{f}が見つかりません（移動・名前の変更・削除）。元に戻してから、もう一度お試しください。",
   "er.tool": "スタジオに必要なプログラムが見つかりません。スタジオを閉じて「Start Lazycow」をダブルクリックすると、足りないものが入ります。",
   "er.net": "相手のサービスにつながりませんでした。インターネット接続を確認して、もう一度お試しください。",
@@ -33,6 +35,7 @@ var ER_MACHINE = /\/api\/|\b(GET|POST) |true or false|\bone (or more )?of\b|\ba 
 function plainError(msg, status = 0) {
   let m = String(msg || "").trim();
   const at = /['"]([^'"]*[\\/][^'"]+)['"]/.exec(m)?.[1]?.split(/[\\/]/).filter(Boolean).pop(), f = at ? (lang === "ja" ? `「${at}」` : ` (${at})`) : "";
+  const dir = /^(?:ValueError: )?not a folder: (.+)$/.exec(m)?.[1]; if (dir) return tr("er.nofolder", { f: dir });
   if (/^(TypeError: )?(Failed to fetch|Load failed|NetworkError\b)/.test(m)) return tr("sys.noserver");
   if (/could not start Python|\bspawn\b.*\bENOENT\b/.test(m)) return tr("er.tool");
   if (/\bENOSPC\b|\[Errno 28\]|\[WinError 112\]/.test(m)) return tr("er.full");

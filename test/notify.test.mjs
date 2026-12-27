@@ -21,6 +21,8 @@ const dirs = [];
 
 before(async () => {
   server = createServer((req, res) => {
+    // Beside the whole suite another test can still ask its own, closed studio "are you up?" on this port number.
+    if (req.url === "/api/health") return void res.writeHead(404).end();
     const chunks = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => { got.push({ url: req.url, headers: req.headers, body: Buffer.concat(chunks).toString("utf8") }); answer(res); });

@@ -290,8 +290,8 @@ const reelMore = new Set();
 const REELS_SHOWN = 8;  // one row on a desktop (layout pass, 18 Nov); "Show all" opens the rest
 /** The first cards of a group, and a button for the rest: 110 reels were one 11,000 px page. */
 function groupCards(id, items) {
-  const all = reelMore.has(id), shown = all ? items : items.slice(0, REELS_SHOWN);
-  return `<div class="reels">${shown.map(reelCard).join("")}</div>${items.length > REELS_SHOWN ? `<button class="rg-more" data-rmore="${esc(id)}" aria-expanded="${all}">${ico(all ? "chev-u" : "plus", "sm")}${tr(all ? "grp.less" : "grp.more", { n: items.length })}</button>` : ""}`;
+  const few = innerWidth <= 760 ? 4 : REELS_SHOWN, all = reelMore.has(id), shown = all ? items : items.slice(0, few);  // a phone's cards stand under each other
+  return `<div class="reels">${shown.map(reelCard).join("")}</div>${items.length > few ? `<button class="rg-more" data-rmore="${esc(id)}" aria-expanded="${all}">${ico(all ? "chev-u" : "plus", "sm")}${tr(all ? "grp.less" : "grp.more", { n: items.length })}</button>` : ""}`;
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-rmore]"); if (!b) return; const id = b.dataset.rmore; reelMore.has(id) ? reelMore.delete(id) : reelMore.add(id); renderHome(true); });
 function groupHtml(g, i = 0) {
@@ -353,10 +353,9 @@ function makerHtml() {
   const block = mkMakeBlock([...(autoThemes || [])].filter((k) => themes?.[k]));
   return `<div class="hero maker">
       <div style="flex:1;min-width:0">
-        <h2>${tr("act.make")}</h2>
-        ${why("make.lead")}
+        <h2>${tr("act.make")} ${why("make.lead")}</h2>
         ${tooLittle ? `<p class="warnline">${ico("alert", "sm")} ${tr("make.toolittle", { n: lib })} <button data-goto="footage" data-kind="bring">${ico("plus", "sm")}${tr("make.addfootage")}</button></p>` : ""}
-        <div class="mk-step mk-picks"><span class="mk-num">1</span><b>${tr("make.step1")}</b><span class="meta">${tr("make.picked", { n, of: keys.length })}</span><span class="grow"></span>
+        <div class="mk-step mk-picks"><span class="mk-num">1</span><b>${tr("make.step1")}</b>${keys.length ? `<span class="meta">${tr("make.picked", { n, of: keys.length })}</span>` : ""}<span class="grow"></span>
           ${keys.length > 2 ? `<button class="chip" data-auto-pick="all">${ico("check", "sm")}${tr("make.all")}</button>
           ${thin.length ? `<button class="chip" data-auto-pick="fresh" title="${esc(tr("make.freshtip"))}">${ico("camera", "sm")}${tr("make.fresh")}</button>` : ""}
           <button class="chip" data-auto-pick="none">${ico("x", "sm")}${tr("make.clear")}</button>
@@ -370,7 +369,7 @@ function makerHtml() {
         ${thin.length ? `<p class="note">${ico("camera", "sm")} ${tr(thin.length === 1 ? "make.thinnote1" : "make.thinnote", { n: thin.length })} <button class="linkbtn" data-goto="footage">${tr("make.seewhat")}</button></p>` : ""}
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
-        <button class="primary big" id="autoGo" ${n && !block && !MK.busy && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${MK.busy ? esc(tr("mk.st.busy")) : n ? mkGoLabel(n) : tr("make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
+        <button class="primary big" id="autoGo" ${n && !block && !MK.busy && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${MK.busy ? esc(tr("mk.st.busy")) : n ? mkGoLabel(n) : tr(themes && !keys.length ? "make.pickstory" : "make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
         <details class="mk-more"><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoMix ? " · " + esc(tr("make.mix")) : ""}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
           <div class="row" role="radiogroup" aria-label="${esc(tr("make.cut"))}"><span class="meta">${tr("make.cut")}</span>
             <label class="toggle ${autoCut === "auto" ? "on" : ""}"><input type="radio" name="autoCut" value="auto" ${autoCut === "auto" ? "checked" : ""}>${ico("layers", "sm")}${tr("make.cutauto")}</label>
@@ -418,7 +417,7 @@ function queueHtml() {
   return `<section class="panel queue"><div class="row"><h3>${ico("clapper")} ${tr("q.title")}</h3>
       <span class="mps">${live.length ? mp("film", tr("q.count", { n: live.length }), "s-scheduled") : ""}${left ? mp("clock", tr("q.left", { t: span(left) }), "") : ""}${finish ? mp("cal", tr("q.finish", { t: finish }), "") : ""}${failed.length ? mp("alert", tr("q.errors", { n: failed.length }), "bad") : ""}</span>
       <span class="grow"></span>${live.length > 1 ? `<button data-stopall="1" data-kind="drop">${ico("x", "sm")}${tr("q.stopall")}</button>` : ""}</div>
-    ${run ? `<p class="meta">${tr("q.now", { s: esc(run.slug), l: esc(run.job.label || "") })}</p>` : ""}
+    ${run ? `<p class="meta">${tr("q.now", { s: esc(run.slug), l: esc(jobLabel(run.job.label)) })}</p>` : ""}
     <details class="qlist" ${page === "making" || live.length + failed.length <= 6 ? "open" : ""}><summary class="meta">${tr("q.details")}</summary>${[...failed, ...order].map(row).join("")}</details>
     <p class="meta">${tr("make.keepworking")}</p></section>`;
 }
@@ -575,7 +574,7 @@ const needsConsent = (r) => r.faces > 0 && !r.consent && !r.blurFaces && !consen
 function reelJobHtml(r) {
   if (!busyJob(r)) return "";
   const j = r.job || {}, pct = j.status === "running" ? Math.round(100 * Math.max(0.03, (j.stage - 1 + 0.5) / j.stages)) : 0;
-  return `<div class="ring"><div>${ico(j.status === "queued" ? "hourglass" : j.kind === "youtube" ? "send" : "clapper")}<div class="meta live-label" style="margin-top:6px">${esc(j.status === "queued" ? tr("job.queued", { n: j.position }) : j.label || "")}</div>
+  return `<div class="ring"><div>${ico(j.status === "queued" ? "hourglass" : j.kind === "youtube" ? "send" : "clapper")}<div class="meta live-label" style="margin-top:6px">${esc(j.status === "queued" ? tr("job.queued", { n: j.position }) : jobLabel(j.label))}</div>
         ${j.status === "running" ? `<div class="sbar"><i class="live-bar" style="width:${j.pct || pct}%"></i></div>` : ""}
         <div class="meta live-sec eta">${j.eta != null ? `${j.status === "running" ? j.pct + "% · " : ""}${mins(j.eta)}` : j.status === "running" ? `${j.seconds || 0}s` : ""}</div>
         ${j.cancellable ? `<button data-cancel="${esc(r.slug)}" style="margin-top:8px" data-kind="drop">${ico("x", "sm")}${tr("job.stop")}</button>` : ""}</div></div>`;
@@ -725,7 +724,7 @@ document.addEventListener("toggle", (e) => {
 async function loadAuto() {
   if (autoLoading) return; autoLoading = true; let ok = true;
   try { autoView = await api("/api/autopost"); signinNews(autoView.runs?.health?.items || []); } catch { ok = false; }
-  autoLoading = false; if (page === "posting" || page === "keys" || (atHome() && (page === "review" || page === "accounts"))) drawRead(ok, autoView === null, loadAuto);
+  autoLoading = false; if (overviewLoaded && postsLoaded) WN.paintBtn(WN.expand(WN.items())); if (page === "posting" || page === "keys" || (atHome() && (page === "review" || page === "accounts"))) drawRead(ok, autoView === null, loadAuto);
 }
 /* A sign-in that stopped (or stops soon) rings the bell once a day per network. */
 function signinNews(items) {

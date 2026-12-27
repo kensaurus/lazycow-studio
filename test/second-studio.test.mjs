@@ -20,13 +20,14 @@ import { cleanEnv } from "../server/routes/agent.mjs";
 const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const home = mkdtempSync(join(tmpdir(), "lazycow-second-")), data = join(home, "data");
 let studio, port, main = null, log = "";
-/** Two free ports next to each other. */
+/** Two free ports next to each other, under the range the system hands out by itself (Windows 49152 up, Linux 32768 up):
+    there the second one went to another test before the stand-in could take it. */
 async function twoPorts() {
   for (let i = 0; i < 30; i++) {
     const open = (p) => new Promise((ok) => { const s = createServer(); s.once("error", () => ok(null)); s.listen(p, "127.0.0.1", () => ok(s)); });
-    const a = await open(0), p = a.address().port, b = p < 65000 ? await open(p + 1) : null;
-    a.close(); b?.close();
-    if (b) return p;
+    const p = 20_000 + Math.floor(Math.random() * 12_000), a = await open(p), b = await open(p + 1);
+    a?.close(); b?.close();
+    if (a && b) return p;
   }
   throw new Error("no two free ports");
 }

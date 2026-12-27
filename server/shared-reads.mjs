@@ -32,9 +32,9 @@ export function nextAsk(waiting) {
   }
   return 0;
 }
-/* A tab's first look (?last=1): the last answer is good for up to 10 minutes, as long as nothing was written since, so a
+/* A tab's first look (?last=1): the last answer is good for up to 12 hours, as long as nothing was written since, so a
    new tab does not wait 1 to 2 s for a list that has not changed. The page reads the real list a few seconds later. */
-export const LAST_MS = 10 * 60e3;
+export const LAST_MS = 12 * 3600e3;
 export function lastRead(key, fn, now = Date.now) {
   const k = kept.get(key);
   return k && now() - k.at < LAST_MS ? Promise.resolve(k.v) : sharedRead(key, fn, now);  // also while a newer one is on its way

@@ -29,7 +29,9 @@ Only the latest release gets fixes.
 
 ## How the studio protects you
 
-- It listens on `127.0.0.1` only. With `STUDIO_API_TOKEN` set, every call needs the token.
+- It listens on `127.0.0.1` only. With `STUDIO_API_TOKEN` set, every call needs the token. Without one it refuses what a proxy or a tunnel that names itself hands on; a plain port forward cannot be told apart, so set the token before you forward the port.
+- From outside, only paired devices get in, over your own Tailscale network (Settings › Anywhere, off by default): one code per device, a separate secret for each, removable one by one ([docs/anywhere.md](../docs/anywhere.md)).
 - Keys live in `.env`, in `STUDIO_DATA\secrets`, or (website analytics and your own short links) in `STUDIO_DATA\visits.json` and `shortlinks.json`, never in git and never in a backup. On macOS and Linux only your user can read them. On Windows, sign-ins are encrypted for your user (DPAPI).
 - Paid AI calls are priced first and refused over your limits.
 - Only reels a person approved can be booked or posted.
+- Connections use a post-quantum key exchange (X25519MLKEM768) wherever the other side can, with Node 24 or newer. Certificates are still signed the old way.

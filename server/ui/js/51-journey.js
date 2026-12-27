@@ -56,7 +56,7 @@ function lpaStripHtml() {
   const view = (r) => (vxType(r) === "explainer" ? `#/explainer/${r.slug}` : `#/reel/${r.slug}`);
   const big = (n, words) => `<p class="jp-big"><b>${esc(String(n))}</b><span>${esc(words)}</span></p>`, skel = `<div class="skel skel-line"></div>`;
   const act = (href, icon, words, kind, main) => `<a class="btn jp-go${main ? " primary" : ""}" href="${href}" data-kind="${kind}">${ico(icon, "sm")}${esc(words)}</a>`;
-  const step = (id, i, icon, body, pic, go, cls = "", more = []) => `<li class="jp-st s-${id} ${cls}"><h3><i class="jn" aria-hidden="true">${i}</i>${ico(icon, "sm")}<a href="#/${id === "make" ? "reels" : id === "post" ? "posting" : id === "learn" ? "results" : id}">${esc(tr("nav." + id))}</a>${more.filter(Boolean).length ? whyText(more.filter(Boolean).join(" · ")) : ""}</h3>${body}<div class="jp-pic">${pic}</div>${go}</li>`;
+  const step = (id, i, icon, body, pic, go, cls = "", more = []) => `<li class="jp-st s-${id} ${cls}"><h3><i class="jn" aria-hidden="true">${i}</i>${ico(icon, "sm")}<a href="#/${id === "make" ? "reels" : id === "post" ? "posting" : id === "learn" ? "results" : id}">${esc(tr("nav." + id))}</a>${more.filter(Boolean).length ? whyText(more.filter(Boolean).join(" · ")) : ""}</h3>${body}<div class="jp-pic">${pic}</div>${gmStepHtml(id)}${go}</li>`;
   return `<section class="jp" aria-label="${esc(tr("jn_p.h"))}">
     <div class="jp-head"><b>${esc(tr("jn_p.h"))}</b>${L ? whyText(jnRuns()) : ""}${dr.quiet ? `<span class="meta">${esc(tr("lpa_a.quiet"))}</span>` : ""}</div>
     <ol class="jp-row">
@@ -102,7 +102,7 @@ function jnFilmHtml(h) {
   const card = (t) => { const p = pic(t), need = lang === "ja" && !t.needJa ? "" : mkNeed(t); return `<li class="jf-card">
       <span class="jf-pic" aria-hidden="true">${p ? `<img src="${thumb(p.hook, 240)}&v=${p.updated || 0}" alt="" loading="lazy">` : ico(THEME_ICON[t.theme] || "film")}</span>
       <span class="jf-txt"><b lang="ja">${esc(t.title || t.theme)}</b>${need ? `<span>${esc(need)}</span>` : ""}
-        <span class="jf-meta"><em class="${t.left ? "" : "bad"}">${esc(t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"))}</em>${t.camera ? `<i>${ico(cam(t), "sm")}${esc(t.camera)}</i>` : ""}</span></span></li>`; };
+        <span class="jf-meta"><em class="${t.left ? "" : "bad"}">${esc(t.left ? tr("f.left", { n: t.left }) : tr("f.noneleft"))}</em>${t.camera && !/^unknown/i.test(t.camera) ? `<i>${ico(cam(t), "sm")}${esc(t.camera)}</i>` : ""}</span></span></li>`; };
   return `<div class="jf-top"><div class="jf-days${d != null && d < 21 ? " low" : ""}"><b>${d ?? h.reelsLeft}</b><span>${esc(tr(d == null ? "fh.reels" : "jn_f.days"))}</span></div>
       <span class="jf-gauge" role="img" aria-label="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}" title="${esc(tr("jn_f.gauge", { n: d ?? 0 }))}">${Array.from({ length: 60 }, (_, i) => `<i class="${i < (d ?? 0) ? "on" : ""}${(i + 1) % 30 === 0 ? " m" : ""}"></i>`).join("")}<em>${esc(tr("jn_f.month1"))}</em><em>${esc(tr("jn_f.month2"))}</em></span></div>
     <h4 id="fhShoot" tabindex="-1">${esc(tr("jn_f.h"))} <span class="count">${all.length}</span>${why("jn_f.why")}</h4>

@@ -70,7 +70,7 @@
   .ev-ctl { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; } .ev-ctl select { max-width: 220px; }
   .ev-h { margin: 14px 0 2px; font-size: 14px; }
   .uix-usage { border-collapse: collapse; margin-top: 6px; min-width: 360px; } .uix-usage th, .uix-usage td { padding: 4px 14px 4px 0; text-align: left; border-bottom: 1px dashed var(--line); font-size: 13px; }
-  .uix-usage th { font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); } .uix-usage .num { text-align: right; font-family: var(--mono); }
+  .uix-usage th { font: 600 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); } .uix-usage .num { text-align: right; font-family: var(--mono); }
   /* Settings › Accounts › More networks (BL-116): two columns of one-line rows, so the open fold stays short. */
   .acc-more > summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .acc-more[open] .acc-readylogos { display: none; }
   .acc-more .offlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -86,7 +86,7 @@
   .appfoot #sbAi[hidden] { display: none; } .appfoot #sbAi .sbm { background: var(--m-yellow); color: #000; }
   .appfoot #sbAi { flex: none; } .appfoot #sbAi > span { overflow: visible; }
   @media (max-width: 1240px) {
-    .wf-cols { gap: 0 18px; } .wfg .snode { padding: 8px 8px 7px; } .wf-col h4 { font-size: 10px; letter-spacing: .04em; }
+    .wf-cols { gap: 0 18px; } .wfg .snode { padding: 8px 8px 7px; } .wf-col h4 { font-size: 12px; letter-spacing: .04em; }
   }
   @media (max-width: 1100px) {
     .wf-head, .ab-head { grid-template-columns: minmax(0, 1fr); }
@@ -118,10 +118,10 @@
   @media (max-width: 760px) { header #themeBtn { display: none; } }
   @media (max-width: 1000px) { .app:not(.at-home) header #themeBtn { display: none; } }
   .fb-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; min-width: 0; }
-  .fb-chip { display: inline-block; max-width: 100%; padding: 0 5px; font: 600 10.5px/1.6 var(--mono); font-style: normal; color: var(--mute); border: 1px dashed var(--edge); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fb-chip { display: inline-block; max-width: 100%; padding: 0 5px; font: 600 12px/1.6 var(--mono); font-style: normal; color: var(--mute); border: 1px dashed var(--edge); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fb-chip.on { color: var(--text); border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
   .fb-chip.bad { color: var(--bad); border: 1px solid var(--bad); }
-  .fb-badge { display: inline-block; padding: 0 5px; font: 700 10px/1.7 var(--mono); font-style: normal; letter-spacing: .05em; text-transform: uppercase; background: var(--warn); color: #000; }
+  .fb-badge { display: inline-block; padding: 0 5px; font: 700 12px/1.7 var(--mono); font-style: normal; letter-spacing: .05em; text-transform: uppercase; background: var(--warn); color: #000; }
   .wfg .snode.fb-sw { outline: 3px solid var(--warn); outline-offset: 2px; }
   .wfg .snode.fb-stuck { outline: 3px solid var(--bad); outline-offset: 2px; }
   html:not(.mo-calm) .wfg .snode.fb-sw.in .fb-badge { animation: fbBlink 700ms ease-in-out 2 900ms; }
@@ -149,7 +149,7 @@
   .fb-card h3 { margin: 0 0 8px; font: 700 16px/1.3 var(--title); display: flex; gap: 8px; align-items: center; }
   .fb-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
   .fb-set > div { display: grid; gap: 1px; flex: 1 1 280px; } .fb-set .meta { font-size: 12.5px; line-height: 1.45; } .fb-set select { min-height: 30px; }
-  .fb-h4 { margin: 12px 0 6px; font: 700 11px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+  .fb-h4 { margin: 12px 0 6px; font: 700 12px/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
   .fb-provs { list-style: none; margin: 0; padding: 0; display: grid; }
   .fb-prov { display: grid; grid-template-columns: 12px minmax(110px, 170px) minmax(120px, 240px) minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
   .fb-dot { width: 10px; height: 10px; border-radius: 50% !important; background: var(--meadow); }
@@ -177,7 +177,7 @@
   .crumb a, .leadh a, .best a, .meta > a, a.meta, .pagehead .meta a, .row-tight a {
     display: inline-block; padding-block: 5px; margin-block: -5px; }
   /* ---- batch D: dark mode. Light is the house paper; dark is warm near-black paper with the same frame, palette and
-     square corners. Data-theme "dark" forces it, "light" forces light, no attribute (Auto) follows the system. Every
+     square corners. Data-theme is always "dark" or "light"; the script in <head> resolves Auto. Every
      colour is a token; the overrides below are the few places that had a light colour written in. ---- */
   :root { color-scheme: light; }
   :root[data-theme="dark"] {
@@ -190,9 +190,7 @@
     --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--fire);
     color-scheme: dark;
   }
-  :root[data-theme="dark"] body,
-  :root[data-theme="dark"] .home,
-  :root[data-theme="dark"] #home { background: var(--bg); color: var(--text); }
+  :root[data-theme="dark"] body { background: var(--bg); color: var(--text); }  /* a page's own colour is its room's (21-room.css) */
   :root[data-theme="dark"] .sheet > h2:first-child,
   :root[data-theme="dark"] .rtool > h2:first-child,
   :root[data-theme="dark"] .panel > h3:first-child,
@@ -278,103 +276,3 @@
   :root[data-theme="dark"] .popwin { --bg: #faf8f1; --panel: #fdfcf7; --panel2: #f3f1e8; --panel3: #e9e6da; --paper: #faf8f1; --line: #d6d2c3; --rule: #cfc7b3; --edge: #85897c; --ink: #15180f; --text: #15180f; --mute: #4f5649; --muted: #4f5649; --moss: #4d6b52; --moss2: #3b5440; --accent: #4d6b52; --warn: #8a5300; --bad: #b3261e; --blue: #2b5b9c; --verm: #c4442a; --t-bg: #1d1e19; --t-bg2: #2e2f28; --t-line: #46483c; --t-fg: #fcfcfa; --t-dim: #c6c5bc; color: var(--text); color-scheme: light; }
   :root[data-theme="dark"] .panel > .fh-head:first-child h3 { color: var(--t-fg); }
   :root[data-theme="dark"] .rf-net:not(.k-zero, .k-unread, .k-react) .rf-rib { stroke: color-mix(in srgb, var(--nc) 60%, var(--ink)); }  /* X and Threads are near-black */
-  @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .rf-net:not(.k-zero, .k-unread, .k-react) .rf-rib { stroke: color-mix(in srgb, var(--nc) 60%, var(--ink)); }
-  :root:not([data-theme="light"]) {
-    --bg: #13140f; --panel: #1a1c16; --panel2: #22251d; --panel3: #2c2f26; --paper: #13140f;
-    --line: #45493c; --rule: #3a3d32; --edge: #8f9485; --ink: #ecebdf; --text: #ecebdf; --mute: #b9b8aa; --muted: #b9b8aa;
-    --moss: #7fbf8e; --moss2: #9ad0a6; --accent: #8cc79a; --warn: #e8ad55; --bad: #ff8070; --blue: #8ab8f5; --verm: #f2896c;
-    --pop: #ffd23f; --pop-ink: #1a1400; --hl: #6e5c10; --text-track: #26344f;
-    --lift: 0 1px 0 rgba(0,0,0,.4), 0 10px 24px -14px rgba(0,0,0,.8);
-    --t-bg: #262820; --t-bg2: #2f3128; --t-line: #50544a; --t-fg: #f4f2e8; --t-dim: #cbc9bb;
-    --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--fire);
-    color-scheme: dark;
-  }
-  :root:not([data-theme="light"]) body,
-  :root:not([data-theme="light"]) .home,
-  :root:not([data-theme="light"]) #home { background: var(--bg); color: var(--text); }
-  :root:not([data-theme="light"]) .sheet > h2:first-child,
-  :root:not([data-theme="light"]) .rtool > h2:first-child,
-  :root:not([data-theme="light"]) .panel > h3:first-child,
-  :root:not([data-theme="light"]) .rtool > h3:first-child,
-  :root:not([data-theme="light"]) .fgroup > h3:first-child,
-  :root:not([data-theme="light"]) .rg-head,
-  :root:not([data-theme="light"]) .chead,
-  :root:not([data-theme="light"]) .modal .dialog > h3:first-child,
-  :root:not([data-theme="light"]) .lb-card.planner > .pk-head:first-child,
-  :root:not([data-theme="light"]) .wsbox > .dh:first-child,
-  :root:not([data-theme="light"]) .mk-num,
-  :root:not([data-theme="light"]) .rcard .card-acts .go.review { background: var(--t-bg); color: var(--t-fg); border-color: var(--t-line); }
-  :root:not([data-theme="light"]) .panel > .fh-head:first-child,
-  :root:not([data-theme="light"]) .panel.collect > summary,
-  :root:not([data-theme="light"]) :where(.wn-lab),
-  :root:not([data-theme="light"]) :where(.subtabs .subn),
-  :root:not([data-theme="light"]) .probstrip.wn.l-amber .wn-lab b,
-  :root:not([data-theme="light"]) .tray h4,
-  :root:not([data-theme="light"]) .ln-days,
-  :root:not([data-theme="light"]) .ln-corner { background: var(--t-bg); }
-  :root:not([data-theme="light"]) button.primary,
-  :root:not([data-theme="light"]) a.btn.primary,
-  :root:not([data-theme="light"]) .btn.primary,
-  :root:not([data-theme="light"]) label.btn.primary { background: var(--meadow); color: #10130c; border-color: var(--meadow); }
-  :root:not([data-theme="light"]) button.primary::after,
-  :root:not([data-theme="light"]) a.btn.primary::after,
-  :root:not([data-theme="light"]) button.primary svg.i,
-  :root:not([data-theme="light"]) a.btn.primary svg.i { color: #10130c; }
-  :root:not([data-theme="light"]) button.primary:hover:not(:disabled),
-  :root:not([data-theme="light"]) a.btn.primary:hover { background: #a3d462; border-color: #a3d462; color: #10130c; }
-  :root:not([data-theme="light"]) button.primary:disabled { background: var(--t-bg2); color: var(--t-dim); border-color: var(--t-bg2); }
-  :root:not([data-theme="light"]) .mp.on { color: #10130c; }
-  :root:not([data-theme="light"]) .fx { background: #4a3a14; border-color: #c99a1e; color: #ffe2a0; }
-  :root:not([data-theme="light"]) .pill.used { background: #4a3a14; color: #ffd88a; }
-  :root:not([data-theme="light"]) .pill.away { background: #4a1e18; color: #ffb4a8; }
-  :root:not([data-theme="light"]) .blk.text.hook { background: #6a4630; color: #fff3ea; }
-  :root:not([data-theme="light"]) #tip { background: #2c2f26; color: #ecebdf; box-shadow: 0 8px 24px rgba(0,0,0,.55); }
-  :root:not([data-theme="light"]) .tag.t-unsure,
-  :root:not([data-theme="light"]) .tag.t-not_on_site { background: #3a2f12; color: #f2c46b; border-color: #b45309; }
-  :root:not([data-theme="light"]) .spill.s-skip,
-  :root:not([data-theme="light"]) .spill.s-house,
-  :root:not([data-theme="light"]) .spill.s-draft { background: #3a3c34; color: var(--text); }
-  :root:not([data-theme="light"]) .probstrip.amber,
-  :root:not([data-theme="light"]) .wn-it.amber { background: #3a2f12; color: #ffe2a0; }
-  :root:not([data-theme="light"]) .wn-it.red,
-  :root:not([data-theme="light"]) .td-night li.bad a { background: #3c1c1a; }
-  :root:not([data-theme="light"]) .acrow.warn { background: #33290f; border-color: #8a6a1c; }
-  :root:not([data-theme="light"]) :where(.lnkey .k),
-  :root:not([data-theme="light"]) :where(.td-st .k) { background: var(--panel); }
-  :root:not([data-theme="light"]) .sbar { background: rgba(255,255,255,.12); }
-  :root:not([data-theme="light"]) .sysmsg { box-shadow: 0 8px 28px rgba(0,0,0,.6); }
-  :root:not([data-theme="light"]) .ch.s-booked text,
-  :root:not([data-theme="light"]) .ch.s-bad text { fill: var(--bg); }
-  :root:not([data-theme="light"]) .ch.s-studio text { stroke: var(--panel); }
-  :root:not([data-theme="light"]) .ch.s-hand rect,
-  :root:not([data-theme="light"]) .ln-c.s-hand,
-  :root:not([data-theme="light"]) .ln-hbg { fill: var(--panel); }
-  :root:not([data-theme="light"]) .ch.s-out rect { fill: color-mix(in srgb, var(--moss) 22%, var(--panel)); }
-  :root:not([data-theme="light"]) .ln-c.s-out { fill: color-mix(in srgb, var(--moss) 40%, var(--panel)); }
-  :root:not([data-theme="light"]) .ln-cnt { fill: var(--bg); }
-  :root:not([data-theme="light"]) .ln-cnt:is(.s-studio, .s-hand, .s-out) { fill: var(--ink); stroke: var(--panel); }
-  :root:not([data-theme="light"]) .ln-col.past { fill: rgb(255 255 255 / .03); }
-  :root:not([data-theme="light"]) .ln-days li.today,
-  :root:not([data-theme="light"]) .ln-days li.today .ln-dt b { color: #1a1400; }
-  :root:not([data-theme="light"]) .ln-days li.today .ln-hol { color: #9b1c12; }
-  :root:not([data-theme="light"]) .lnkey .k.s-studio,
-  :root:not([data-theme="light"]) .td-st .k.s-studio { background: repeating-linear-gradient(45deg, var(--ink) 0 1.5px, var(--panel) 1.5px 5px); }
-  :root:not([data-theme="light"]) .lnkey .k.s-out,
-  :root:not([data-theme="light"]) .td-st .k.s-out { background: color-mix(in srgb, var(--moss) 40%, var(--panel)); }
-  :root:not([data-theme="light"]) .bt-v.on { fill: var(--bg); }
-  :root:not([data-theme="light"]) .c-vd-shot i { color: var(--bg); }
-  :root:not([data-theme="light"]) .wn.l-red .wn-lab,
-  :root:not([data-theme="light"]) .iss-n.bad,
-  :root:not([data-theme="light"]) .iss-m.sev-block,
-  :root:not([data-theme="light"]) .cw-worn,
-  :root:not([data-theme="light"]) .ndot.bad { color: #1c0805; }
-  :root:not([data-theme="light"]) .ndot,
-  :root:not([data-theme="light"]) .mk-num { color: #10130c; }
-  :root:not([data-theme="light"]) .wn.l-red .wn-lab b,
-  :root:not([data-theme="light"]) .probstrip.wn.l-red .wn-lab b { background: #1c0805; color: var(--bad); }
-  :root:not([data-theme="light"]) .tick span { color: var(--text); }
-  :root:not([data-theme="light"]) .w9about,
-  :root:not([data-theme="light"]) .popwin { --bg: #faf8f1; --panel: #fdfcf7; --panel2: #f3f1e8; --panel3: #e9e6da; --paper: #faf8f1; --line: #d6d2c3; --rule: #cfc7b3; --edge: #85897c; --ink: #15180f; --text: #15180f; --mute: #4f5649; --muted: #4f5649; --moss: #4d6b52; --moss2: #3b5440; --accent: #4d6b52; --warn: #8a5300; --bad: #b3261e; --blue: #2b5b9c; --verm: #c4442a; --t-bg: #1d1e19; --t-bg2: #2e2f28; --t-line: #46483c; --t-fg: #fcfcfa; --t-dim: #c6c5bc; color: var(--text); color-scheme: light; }
-  :root:not([data-theme="light"]) .panel > .fh-head:first-child h3 { color: var(--t-fg); }
-  }

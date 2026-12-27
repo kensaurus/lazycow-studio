@@ -171,8 +171,8 @@ function resNetsHtml(part = "") {  // "say": the sentence and the stall line (Ov
     <ul class="rnets" aria-label="${esc(tr("rs.where", { d: R.days || 60 }))}">${seen.map((x) => `<li title="${esc(tr("rs.bartip", { v: n(x.views), p: x.measured, net: name(x.network) }))}">
       <span class="rnet">${netLogo(chOf(x.network), "sm")}${esc(name(x.network))}</span><span class="rbarw"><i style="width:${(100 * x.views / top).toFixed(1)}%"></i></span>
       <b>${n(x.views)}</b><span class="meta">${tr("rs.pct", { p: Math.max(1, Math.round(100 * x.views / all)), n: x.measured })}</span></li>`).join("")}</ul>
-    ${other.length ? `<p class="meta rfold">${tr("rs.other", { list: other.map((x) => `${name(x.network)} (${tr(x.reactions === 1 ? "rs.reacts1" : "rs.reacts", { r: n(x.reactions) })})`).join(sep) })}</p>` : ""}
-    ${none.length ? `<p class="meta rfold">${ico("info", "sm")} ${tr("rs.zero", { list: none.map((x) => tr("rs.zeronet", { net: name(x.network), n: x.out })).join(sep) })}</p>` : ""}
+    ${other.length && !flow ? `<p class="meta rfold">${tr("rs.other", { list: other.map((x) => `${name(x.network)} (${tr(x.reactions === 1 ? "rs.reacts1" : "rs.reacts", { r: n(x.reactions) })})`).join(sep) })}</p>` : ""}
+    ${none.length && !flow ? `<p class="meta rfold">${ico("info", "sm")} ${tr("rs.zero", { list: none.map((x) => tr("rs.zeronet", { net: name(x.network), n: x.out })).join(sep) })}</p>` : ""}
     ${unread.length && !flow ? `<p class="meta rfold">${tr("rs.unread", { list: unread.map((x) => name(x.network)).join(sep) })}</p>` : ""}
     ${resNetTable(R, name, n)}`;
 }
@@ -240,7 +240,7 @@ function resFlowHtml(R, name, n, stall = "") {
   }
   resFlow.shown = o ? o.network : null;
   const fold = folded.length ? `<p class="rf-fold" title="${esc(tr("rf.foldwhy"))}"><b>${esc(tr("rf.fold"))}</b>${folded.map((x) => `<a href="#/posting/schedule/${esc(x.network)}" data-lanenet="${esc(x.network)}" title="${esc(tr("rf.lane", { net: name(x.network) }))}">${netLogo(chOf(x.network), "sm")}${esc(name(x.network))} <span class="meta">${esc(tr("rf.foldn", { n: x.out }))}</span></a>`).join("")}${why("rf.foldwhy")}</p>` : "";
-  return `<section class="rflow ${first ? "in" : ""}" aria-labelledby="rfTitle"><h3 id="rfTitle" class="rf-title">${esc(tr("rf.title"))}</h3>${why("rf.hint")}${stall}${svg}${fold}${detail}</section>`;
+  return `<section class="rflow ${first ? "in" : ""}" aria-labelledby="rfTitle"><h3 id="rfTitle" class="rf-title">${esc(tr("rf.title"))} ${why("rf.hint")}</h3>${stall}${svg}${fold}${detail}</section>`;
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest?.("[data-rfnet]"); if (!t || e.target.closest("[data-lanenet]")) return;
@@ -657,7 +657,7 @@ function renderComments() {
   };
   const states = ["open", "answered", "skipped", "quiet"];
   const items = (V.items || []).filter((x) => x.state === cmFilter);
-  const lately = (V.items || []).filter((x) => x.state === "answered").slice(0, 12);  // an empty inbox shows the last answers
+  const lately = (V.items || []).filter((x) => x.state === "answered").slice(0, 4);  // an empty inbox shows the last answers; all of them are behind "Answered"
   const topicName = (t) => (CM_TOPIC[t] ? tr(CM_TOPIC[t]) : t);
   const card = (x) => {
     const on = x.video?.title || x.video?.slug ? `<span class="meta">${tr("cm.on")} ${x.video.slug ? `<a href="#/reel/${esc(x.video.slug)}">${esc(x.video.title || x.video.slug)}</a>` : esc(x.video.title)}</span>` : "";
@@ -876,7 +876,7 @@ function resInsightsHtml() {
   const open = cards.find((c) => c.k === insOpen);
   const shown = insMore ? cards : cards.slice(0, 4);
   if (open && !shown.includes(open)) shown.push(open);
-  return `<section class="ins" aria-labelledby="ins-h"><div class="inshead"><h2 id="ins-h">${tr("in.h")}</h2>${why("in.note")}</div>
+  return `<section class="ins" aria-labelledby="ins-h"><div class="inshead"><h2 id="ins-h">${tr("in.h")} ${why("in.note")}</h2></div>
     <div class="incards">${shown.map((c) => `<button type="button" class="incard ${c.tone}" data-ins="${esc(c.k)}" title="${esc(String(c.sub).replace(/<[^>]+>/g, ""))}" aria-expanded="${c === open}" aria-controls="ins-detail">
       <span class="inlabel">${ico(c.icon, "sm")}<span>${c.t}</span></span>${c.pair ? versusHtml(c.pair) : `<b class="inbig">${c.big}</b>`}<span class="indo">${ico("sparkle", "sm")}<span>${c.act}</span></span>${RB_DOES[c.k] ? `<span class="rb-does">${ico("check", "sm")} ${esc(tr(RB_DOES[c.k]))}</span>` : ""}</button>`).join("")}</div>
     ${cards.length > 4 ? `<button type="button" class="linkish inmore" data-insmore="1">${insMore ? tr("tb.less") : tr("in.more", { n: cards.length - 4 })}</button>` : ""}
@@ -1169,7 +1169,7 @@ function renderResults() {
     <div data-anchor="visits">${reachHtml()}</div>
     <details class="rb-fold"${rbFoldOpen ? " open" : ""} data-rbfold="1"><summary><b>${tr("rs.t.schedule")}</b> <span class="meta">${esc(tr("rb.outsum", { n: out.filter((x) => !isHistory(x) && ["posted", "scheduled", "queued"].includes(x.status)).length }))}</span></summary><section class="sheet outbooked"><h2>${tr("res.where")}</h2><table class="facts"><thead><tr><th>${tr("res.net")}</th><th class="barcell"><span class="hkey"><i class="p"></i>${tr("st.posted")} <i class="s"></i>${tr("st.scheduled")}</span></th><th class="num">${tr("st.posted")}</th><th class="num">${tr("st.scheduled")}</th><th>${tr("res.nextout")}</th><th class="num">${tr("res.median")}</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="meta">${tr("res.none")}</td></tr>`}</tbody></table></section></details>
 ` : ""}
-    ${resTab === "posts" ? `${need.length ? `<section class="sheet" style="margin-top:14px"><h2>${tr("res.typein")}</h2>${why("res.typeinhint")}
+    ${resTab === "posts" ? `${need.length ? `<section class="sheet" style="margin-top:14px"><h2>${tr("res.typein")} ${why("res.typeinhint")}</h2>
       ${need.map((x) => `<form class="numform" data-perfmanual="${x.post_id}"><span>${netLogo(x.network, "sm")} <b>${esc(x.slug)}</b> <span class="meta">${esc(NET_NAME[x.network] || x.network)} · ${x.url ? `<a href="${escUrl(x.url)}" target="_blank" rel="noopener">${tr("res.open")} ↗</a>` : ""}</span></span>
         ${["views", "likes", "comments", "shares", "saves"].map((f) => `<label><span class="meta">${esc(f)}</span><input name="${f}" type="number" min="0" inputmode="numeric"></label>`).join("")}
         <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.save")}</button></form>`).join("")}</section>` : ""}

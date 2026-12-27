@@ -65,9 +65,11 @@ function paintWsChip() {
   const b = $("#wsBtn"); if (!b || !ws) return;
   b.style.setProperty("--ws", ws.color); $("#app").style.setProperty("--ws", ws.color);
   // The project name always shows, Main included (a studio with no STUDIO_WORKSPACE hides the other .workspace labels).
-  const nm = b.querySelector(".wsname"); nm.textContent = ws.name; nm.hidden = false;
-  b.title = `${tr("ws.title")}: ${ws.name}`;
+  const nm = b.querySelector(".wsname"); const own = brandView?.name && brandView.name !== "Lazycow" ? brandView.name : "", said = ws.id === "main" && ws.name === "Main" ? own || tr("ws.main") : ws.name; nm.textContent = said; nm.hidden = false;  // a studio nobody named yet
+  b.title = `${tr("ws.title")}: ${said}`;
   b.hidden = false;
+  // The name given in Settings, on every page: read once (only Settings knew it).
+  if (!brandView && ws.id === "main" && ws.name === "Main" && !paintWsChip.asked) { paintWsChip.asked = true; api("/api/brand").then((x) => { brandView ||= x; paintWsChip(); }).catch(() => {}); }
 }
 function paintWs() {
   let host = $("#wsModal");

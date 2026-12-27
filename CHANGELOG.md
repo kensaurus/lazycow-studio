@@ -2,6 +2,58 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.61.0 (2026-12-27)
+
+One room at a time: the menu starts where the day starts, and the videos fill the page.
+
+### Changed
+- **Denser, with one shape.** Buttons are flat and square and touch each other in one bar, pictures stand edge to edge without a frame, and the bars at
+  the top and the foot are lower. More fits in one window. It was 14 sizes of round corners, with a line round nearly everything.
+- **The menu is Today and the five steps.** Settings is the gear in the corner, with a number while something is left to set up.
+- **An empty studio opens on Today**, with one box for your videos. Every other empty page leads there.
+- **Today** shows your next videos as tall as the window, one sentence with what needs you, and the five steps whole below. Each weekly goal stands in
+  the card of its step.
+- **One row of tabs** on every page. The views that do not fit fold behind one key. On a phone the menu is at the foot, where the thumb is.
+- **One bar at the foot:** what the studio does, what the page is for, and the next page. The pixel cow lives on the map, in the pasture and on empty pages.
+- **The pictures of the docs** show the new look. The how-to films still show the look of 0.60.
+- What a page says stands on a sheet, a pill or in a bar. Only headings with their line, the captions of pictures and small labels stand on the colour, and no text is under 12 px.
+
+### Added
+- **Use it anywhere.** Settings › Anywhere opens the studio on your phone and laptop, wherever you are, over your own private network (Tailscale). One
+  button turns it on, a QR code adds a device, and a lost phone is removed with one press. Nothing goes on the open internet. Off until you turn it on.
+- **Ready for quantum computers.** The same page checks each connection and shows which ones use a post-quantum key exchange (`docs/anywhere.md`).
+- API: `/api/anywhere` and its five parts, `/api/anywhere/connections`. MCP: `anywhere` (it only reads).
+- **`http://127.0.0.1:4317/api`** opens a start page for programmers: five calls from a folder to a reel, ready to copy, and every route with a search
+  box. A program gets the same as JSON (`GET /api`).
+
+### Security
+- Without an API token, the studio refuses requests from a proxy or a tunnel that names itself (most do). Such a tunnel could have passed for your own
+  browser. A plain port forward cannot be told apart: set `STUDIO_API_TOKEN` before you forward the port.
+
+### Fixed
+- **Opening the page** sends about 20 KB, not 1 MB: its style and script are kept by the browser until they change. Fonts are kept for 30 days and go out packed.
+- **The first seconds**: after the first press, the page shows a moving bar and your own pictures. The bar never goes back.
+- **The reel editor** shows the picture as soon as you change a word (it was black until you pressed Play), and the pictures of its library are back.
+  Its filters are the subjects of your own footage. The row "V2" is now called "On top".
+- **New words** in Review go straight into the video. When there are no others, the studio says so: the same lines in another order no longer count as new.
+- **Approve** while a video is being made again, or waits its turn for it, is refused with the reason. Before, that yes was lost without a word.
+- **Post** without a network asks one thing: where your videos should go. **I post by hand** opens the week.
+- **A long video from your phone** arrives whole. An upload of more than five minutes was cut off.
+- **A beginner's walk, start to end.** After you add your first folder, Today shows it being read and then asks "What is it about?" with your own clips
+  beside it (the choice lay under an empty page). A no to the first video offers another. A second finished video comes before "Now post it".
+  Posted from your phone? Press **I posted it**. **Connect YouTube** opens the steps when Google's own app is missing (it said "RuntimeError").
+- **Your own words** on a picture, in Review: the box opens whole, with its button. In a small window the button lay under the edge.
+- **Settings** no longer says "4 of 6 networks ready" when none is connected, and a small screen is no warning outside the editor.
+- **Japanese headings and big keys** are drawn once, not twice: they looked smeared.
+- **The cow's good news** never lies over Approve or the editor. It waits for Today.
+- **On a phone** the tips open from a lamp in the header, and nothing lies over the page.
+- **With the keyboard**: "Skip the menu" is the first key, and the ring shows on every tab.
+- **Colours on Auto** with a dark computer: every page is dark now. Before, some parts stayed light.
+- **Settings › Overview** ticked "Where it goes" in a studio with no account signed in, and the project before it had a name. The number on the gear is the number of cards that say "To do".
+- The red button counts a refused post as soon as it is known, on every page.
+- A folder that does not exist, and a new studio without a theme, say in plain words what to do.
+- With a tablet's width, no key of a page's heading leaves the window.
+
 ## 0.60.1 (2026-12-27)
 
 Today says what has stopped, and the studio is easier to use with a keyboard, a screen reader and small buttons.

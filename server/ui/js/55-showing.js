@@ -32,7 +32,7 @@ function shPages(days, cap, leaf = 1) {
 /** How many places the window has: columns of about 210 px, and the rows that fit under the head of the page. */
 function shRoom(w = innerWidth, h = winH(), want = 210) {
   const phone = w <= 700, cols = phone ? 2 : Math.max(3, Math.floor((w - 32 + 14) / (want + 14))), tile = (w - 32 - 14 * (cols - 1)) / cols;
-  return { phone, cols, rows: phone ? 3 : Math.max(1, Math.round((h - 250) / (tile * 16 / 9 + 58))) };
+  return { phone, cols, rows: phone ? 3 : Math.max(1, Math.round((h - 250) / (tile * 16 / 9 + 74))) };
 }
 /** Booked for a time that is past, and nobody has seen it there yet. */
 const shUnseen = (p) => p.status === "scheduled" && !p.seen_at && Date.parse(p.at) < Date.now();
@@ -44,10 +44,11 @@ const shNets = (g) => g.posts.map((p) => {
   return /-story$/.test(p.network) ? `<span role="img" aria-label="${say}" title="${say}">${mark}</span>`
     : `<button type="button" data-net="${esc(p.slug)}" data-ch="${esc(p.network)}" data-kind="open" title="${say}" aria-label="${say}">${mark}</button>`;
 }).join("");
-function shTile(g, top, foot = "") {
+/** `top`: when; it stands under the picture, since a video's first words are at its top left. `over`: on the picture. */
+function shTile(g, top, foot = "", over = "") {
   const r = overview.reels.find((x) => x.slug === g.slug), name = r ? vxTitle(r) : overviewLoaded ? reelName(g.slug) : "", pic = shCover(g.slug), vid = r ? reelVid(r) : "";
-  return `<article class="sh-tile"><div class="sh-pic" ${vid ? `data-vid="${vid}"` : ""}><a href="${g.posts.some((p) => p.network === "photo-story") || (globalThis.PH_SETS || []).some((x) => x.id === g.slug) ? "#/photos" : `#/reel/${esc(g.slug)}`}" aria-label="${esc(name)}">${pic ? `<img src="${pic}" alt="" loading="lazy">` : `<span class="sh-none" lang="ja">${esc(name)}</span>`}</a>${top}</div>
-    <div class="sh-foot"><span class="sh-nets">${shNets(g)}</span>${vxTag(postType(g.posts[0]), true)}<b class="clamp" lang="ja" title="${esc(name)}">${esc(name)}</b></div>${foot}</article>`;
+  return `<article class="sh-tile"><div class="sh-pic" ${vid ? `data-vid="${vid}"` : ""}><a href="${g.posts.some((p) => p.network === "photo-story") || (globalThis.PH_SETS || []).some((x) => x.id === g.slug) ? "#/photos" : `#/reel/${esc(g.slug)}`}" aria-label="${esc(name)}">${pic ? `<img src="${pic}" alt="" loading="lazy">` : `<span class="sh-none" lang="ja">${esc(name)}</span>`}</a>${over}</div>
+    <div class="sh-foot">${top}${vxTag(postType(g.posts[0]), true)}<span class="sh-nets">${shNets(g)}</span><b class="clamp" lang="ja" title="${esc(name)}">${esc(name)}</b></div>${foot}</article>`;
 }
 let shCut = "";  // the window the wall was cut to
 const shSize = () => JSON.stringify([shRoom(), shRoom(innerWidth, winH(), 150)]);
@@ -82,7 +83,7 @@ function shSentHtml(list) {
   const { cols, rows } = shRoom(innerWidth, winH(), 150), all = shGroups(list, () => ""), size = cols * rows, pager = postPager(all.length, size);
   return `${shWall(all.slice(postPage * size, (postPage + 1) * size).map((g) => {
     const v = g.posts.some((p) => p.network === "youtube") ? vxPerf?.[g.slug]?.yt?.views : 0, unseen = g.posts.filter(shUnseen).map((p) => NET_NAME[p.network] || p.network);
-    return shTile(g, `<time class="sh-time" datetime="${esc(g.at)}">${g.at ? `${esc(shortDay(dayOf(g.at)))}<small>${esc(timeOnly(g.at).split(" ")[0])}</small>` : ""}</time>${v ? `<span class="sh-views">${ico("play", "sm")}${esc(vxNum(v))}</span>` : ""}`, unseen.length ? `<p class="meta">${esc(`${unseen.join(", ")}: ${tr("pd.unseen")}`)}</p>` : "");
+    return shTile(g, `<time class="sh-time" datetime="${esc(g.at)}">${g.at ? `${esc(shortDay(dayOf(g.at)))}<small>${esc(timeOnly(g.at).split(" ")[0])}</small>` : ""}</time>`, unseen.length ? `<p class="meta">${esc(`${unseen.join(", ")}: ${tr("pd.unseen")}`)}</p>` : "", v ? `<span class="sh-views">${ico("play", "sm")}${esc(vxNum(v))}</span>` : "");
   }).join(""), cols, "small")}${pager}`;
 }
 

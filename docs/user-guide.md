@@ -84,7 +84,7 @@ What should you film? **Footage › What to film** has a list. Short is good: ho
 
 ## When you are stuck
 
-- **You do not know what to press.** Look at the bottom of the page. The cow says what comes next, and her black button takes you there.
+- **You do not know what to press.** Look at the bar at the bottom. It says what the page is for, and **Next** takes you on.
 - **There is a red or yellow button at the top.** Press it. Each line says what happened, and has one button to put it right.
 - **You closed everything.** Open **Lazycow Studio** on your desktop. Nothing is lost.
 - **It will not open.** Open **Start Lazycow** again. It is in the folder you unpacked. It carries on where it stopped.

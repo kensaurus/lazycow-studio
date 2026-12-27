@@ -213,7 +213,8 @@ document.addEventListener("click", async (e) => {
   const rw = e.target.closest("[data-reword]");
   if (rw) {
     e.stopPropagation(); e.preventDefault(); rw.disabled = true;
-    try { const r = await post("/api/words/reword", { slug: rw.dataset.reword }); toast(r.same ? `${ico("type", "sm")} ${tr("w.nomore")}` : `${ico("type", "sm")} ${tr("w.done", { h: esc(r.beats.find((b) => b.kind === "hook")?.ja.replace(/\n/g, " ") || "") })}`, 8000); wordsView = null; await loadOverview(); renderHome(true); }
+    try { const r = await post("/api/words/reword", { slug: rw.dataset.reword }); const again = !r.same && atHome() && page === "review"; if (again) await post("/api/render", { slug: rw.dataset.reword });  // Review has no button to make it again: the new words go straight into the video, like your own
+      toast(`${ico("type", "sm")} ${r.same ? tr("w.nomore") : tr(again ? "w.going" : "w.done", { h: esc(r.beats.find((b) => b.kind === "hook")?.ja.replace(/\n/g, " ") || "") })}`, 8000); wordsView = null; await loadOverview(); renderHome(true); }
     catch (err) { rw.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
     return;
   }
@@ -346,16 +347,16 @@ function renderReview() {
   const known = overviewLoaded && (one || postsLogIn || postsFailed);  // until the posting log is in, a shelved reel would be offered for approval
   const waiting = one ? [one] : reviewList(), kinds = one || !known ? "" : rvKinds(waiting), list = one ? [one] : vxFilter(waiting, rvKind);
   const faces = list.some((r) => r.faces > 0 && !r.blurFaces);
-  const head = `<div class="pagehead">${crumbs([tr("nav.review")])}<span class="meta">${known ? tr("rv.count", { n: list.length }) : "…"}</span>${known && list.length && !(uiLevel === "simple" && rvWhere()?.ready.length === 0) ? whyText(`${tr("rv.intro")} ${afterApprove()}`) : ""}${kinds}<span class="grow"></span>${known && (faces || consentAll()) ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${tr("rv.consentall")}</label>` : ""}</div>` + rvAskHtml();
+  const head = `<div class="pagehead">${crumbs([tr("nav.review")])}<span class="meta">${known ? tr("rv.count", { n: list.filter((r) => r.status !== "approved").length }) : "…"}</span>${known && list.length && !(uiLevel === "simple" && rvWhere()?.ready.length === 0) ? whyText(`${tr("rv.intro")} ${afterApprove()}`) : ""}${kinds}<span class="grow"></span>${known && (faces || consentAll()) ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${tr("rv.consentall")}</label>` : ""}</div>` + rvAskHtml();
   if (!known) { $("#home").innerHTML = head + loadingHtml(tr("nav.review")); return; }
   const where = rvWhere();
   if (!list.length) {
-    const any = overview.reels.some((r) => !r.house);
+    const any = upcomingPosts(1).length > 0;  // nothing booked: the key makes a video, it does not open an empty week
     const fj = one ? null : fjState();  // the first reel, being made or just approved: that card, not "Nothing is waiting"
     if (fj) { $("#home").innerHTML = head + fjHtml(fj); return; }
     const making = overview.reels.find((r) => !r.house && busyJob(r));
     if (making) { $("#home").innerHTML = head + `<div class="empty mascot">${kenji("lounge")}<b>${esc(tr("fj_c.rv.making"))}</b><span>${esc(tr("fj_c.rv.makingsub"))}</span>${psStrip(making)}</div>`; return; }
-    $("#home").innerHTML = head + stageHtml({ say: tr("rv.none"), sub: tr("rv.nonehint"), soon: true, act: any ? `<a class="btn rp-key" href="#/posting" data-kind="open">${ico("play")}${tr("rv.toposting").replace(/[.。]?\s*›$/, "")}</a>` : `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>` });
+    $("#home").innerHTML = head + stageHtml({ say: tr("rv.none"), sub: tr("rv.nonehint"), soon: true, act: footNone() ? ctNextKey() : any ? `<a class="btn rp-key" href="#/posting" data-kind="open">${ico("play")}${tr("rv.toposting").replace(/[.。]?\s*›$/, "")}</a>` : `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>` });
     return;
   }
   // Master-detail (layout pass, 18 Nov): the queue on the left, one reel in focus on the right. A reel that left the
@@ -372,7 +373,7 @@ function renderReview() {
     const words = ready ? (m.beats || []).filter((b) => b.kind !== "end") : [];
     const isEx = vxType(r) === "explainer";  // an explainer shows its scenes, not clips (py/studio/explainer.py)
     const strip = ready && isEx ? `<span class="rvkinds">${(m.explainer?.scenes || []).map((k) => `<span class="tag">${esc(k)}</span>`).join("")}</span>`
-      : ready ? (m.shots || []).map((x) => `<span class="rvshot" style="background-image:url('${thumb(x.thumb, 120)}')" title="${esc(`${x.file} · ${x.sec}s`)}">${x.faces ? `<i class="rvface" title="${esc(tr("rv.face"))}">${ico("user", "sm")}</i>` : ""}</span>`).join("") : `<div class="skel"><i></i></div>`;
+      : ready ? (m.shots || []).map((x) => `<span class="rvshot" style="background-image:url('${thumb(x.thumb, 120)}')" title="${esc(`${x.file} · ${x.sec}s`)}">${x.faces > 0 ? `<i class="rvface" title="${esc(tr("rv.face"))}">${ico("user", "sm")}</i>` : ""}</span>`).join("") : `<div class="skel"><i></i></div>`;
     const board = ready && !isEx ? sbHtml(r.slug, m.shots) : "";  // each line under its picture (36-storyboard.js)
     const flags = [isEx ? `<span class="tag rv-cut">${ico("info", "sm")}${esc(tr("vx.one.explainer"))}</span>` : `<span class="tag rv-cut" title="${esc(tr(cutKey(r.variant) + "hint"))}">${ico(r.variant === "site-walk" ? "camera" : r.variant === "b-explainer" ? "list" : "film", "sm")}${esc(cutKey(r.variant) === "make.cutshort" ? tr("rv.cutshort") : tr(cutKey(r.variant)))}</span>`, tdAutoTag(r),
       (m?.layers || []).length ? `<span class="tag" title="${esc(tr("rv.layerstip"))}">${ico("layers", "sm")}${tr((m.layers || []).length === 1 ? "rv.layers1" : "rv.layers", { n: (m.layers || []).length })}</span>` : "",
@@ -425,7 +426,7 @@ document.addEventListener("toggle", (e) => { if (e.target.matches?.(".fj-how")) 
    the last visit, photo posts that say when they went out. Styles .td-*, labels td_* (EN and JA below). ===== */
 Object.assign(I18N.en, {
   "td_rv.reject": "Reject", "td_rv.rejecttip": "Reject this reel with a reason (R)", "td_rv.why": "Why reject it?",
-  "td_rv.r.weak-hook": "Hook is weak", "td_rv.r.wrong-clip": "Wrong clip", "td_rv.r.repeats": "Repeats another reel", "td_rv.r.note": "a note only",
+  "td_rv.r.weak-hook": "The start is weak", "td_rv.r.wrong-clip": "Wrong clip", "td_rv.r.repeats": "Repeats another reel", "td_rv.r.note": "a note only",
   "td_rv.note": "Note (optional)", "td_rv.go": "Reject", "td_rv.cancel": "Cancel", "td_rv.pick": "Pick a reason or write a note.",
   "td_rv.done": "Rejected: {r}. The reason is kept with the reel.", "td_rv.key": "R reject",
   "td_rv.sum": "Why reels were rejected (30 days)", "td_rv.sumnone": "No reel rejected in the last 30 days.",
@@ -625,7 +626,7 @@ function tdPhNext(sets) {
 }
 /* Make › All reels (landing): with the monitor at the top, every day starts folded to one line (counts and first
    pictures), so the page stays within two screens; a day opened by hand stays open for the visit. */
-const tdOpenGroups = () => (page === "reels" && homeFilter === "all" && vxSel === "all" && !showMaker && overview?.reels?.some((r) => !r.house) ? 0 : 2);
+const tdOpenGroups = () => (page === "reels" && homeFilter === "all" && vxSel === "all" && !showMaker && overview?.reels?.some((r) => !r.house) ? (innerWidth <= 1100 ? 1 : 0) : 2);  // a narrow window has no player beside the list: the newest day is open, so the videos show
 /* ===== end Track D block ===== */
 /* The queue scrolls by itself (never the page) to keep the reel in focus in view. */
 function rvqInView() {
@@ -653,7 +654,7 @@ document.addEventListener("click", async (e) => {
   const pic = alivePic();  // the picture that flies to Post, read before the page goes on to the next video
   revBusy = slug; renderHome(true);
   try {
-    if (r?.faces && !r.consent && !r.blurFaces) await post("/api/consent", { slug: "story-" + slug });
+    if (r?.faces > 0 && !r.consent && !r.blurFaces) await post("/api/consent", { slug: "story-" + slug });
     await post("/api/approve", { slug: "story-" + slug, ...(ok.dataset.words ? { wordsChecked: true } : {}) });
     delete rvWords[slug]; aliveFly(pic, "post");
     if (r) { r.status = "approved"; revBusy = ""; if (revPlay === slug) revPlay = ""; renderHome(true); }  // on to the next reel now: reading the whole list again took three seconds, and Approve seemed to do nothing

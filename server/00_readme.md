@@ -46,9 +46,10 @@
 - `assistant.mjs`, `routes/assistant.mjs`: Make › Assistant (`ui/js/52-assistant.js`, `docs/assistant.md`). Starts the person's own Claude Code with a brief and a short list of MCP tools, reads its steps, and keeps the last 20 jobs in `DATA/assistant.json`.
 - `agent-check.mjs`, `agent-log.mjs`, `routes/agent.mjs`: Settings › Claude & API (`ui/js/50-connect.js`, `docs/mcp.md` › It does not work). The first starts an MCP server and says which step fails (also `npx lazycow doctor --mcp`); the second keeps the last 200 calls of AI apps and scripts in memory, without what was sent.
 - `api-errors.mjs`: a wrong call's answer in a sentence: a missing value with an example, and 405 with the right method, read from `docs/openapi.yaml`.
+- `api-page.mjs`: the front door for a programmer, `GET /api`: the five calls of `docs/api.md` and every route of `docs/openapi.yaml`, a page for a browser and JSON for a program.
 - `contents.mjs`: what the project holds, place by place, and the one thing to do next (`GET /api/contents`, the numbers on the tabs).
 - `game.mjs`, `routes/game.mjs`: the pasture (`docs/pasture.md`, page part `ui/js/60-pasture.js`): three goals a week, what has grown, the filming day, what the cow wears. It counts and never writes to a reel or a post.
-- `guide.mjs`: what the cow at the foot of every page says: the steps, advice from the project's own numbers, tips (`shared/guide.json`, `GET /api/guide`).
+- `guide.mjs`: what the bar at the foot of every page says: the steps, advice from the project's own numbers, tips (`shared/guide.json`, `GET /api/guide`).
 - `counts.mjs`: what counts as still to go and as waiting for review. The page has the same rules in `ui/js/00-counts.js`; `test/counts.test.mjs` fails when one changes alone.
 - `py.mjs`: one short Python process per question (`python -m studio…`, the request on stdin, `RESULT {…}` back), with a time limit; the same question asked twice while it runs shares one run.
 - `mcp.mjs` (`npm run mcp`): an MCP server over stdio so AI agents (Claude Code, Claude Desktop, Cursor) can drive the studio. A thin client of the HTTP API above (POSTs carry the studio Origin); `publish_reel` refuses any reel whose review status is not "approved", and there is no approve tool. Setup: `docs/mcp.md`.
@@ -61,6 +62,8 @@
 - `autoplan.mjs`: The rules of "Runs by itself › Plan posts": which approved reels the studio books on its own, on which network and when.
 - `first-start.mjs`: Whether a studio reads its footage folders as soon as it starts.
 - `fspick.mjs`: The path a person types in the folder picker: cleaned and checked before anything lists it.
+- `door.mjs`, `routes/anywhere.mjs`: the studio on your own phone and laptop through Tailscale: codes, paired devices, the locked second port (`docs/anywhere.md`, page part `ui/js/61-anywhere.js`).
+- `quantum.mjs`: which services agree a post-quantum key exchange with this computer.
 - `lessons.mjs`: The newest change the studio made from its own results, for Today's one sentence.
 - `pickup.mjs`: Send a reel to your phone by QR code, to post by hand.
 - `problems.mjs`: What went wrong, kept until it is fixed.

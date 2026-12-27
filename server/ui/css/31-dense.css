@@ -1,0 +1,61 @@
+/* Dense (27 Dec 2026, the owner: "rounded buttons are clunky and waste space"). One corner for everything (--r in 00-base.css),
+   no outline round what already has a fill, rows of buttons joined into one bar, pictures edge to edge.
+   The layer is named first in 00-base.css, so its !important wins against every pass before it: no longer selectors needed. */
+@layer dense {
+  /* Buttons: a flat fill in place of a line round nothing. */
+  :is(#home, .modal, .rvacts) :is(button, .btn)[data-kind]:not(.primary, .on, .linkbtn, .linkish, .icon-only, .x, .rp-key, .su-go),
+  #home .rvacts > :is(button, .btn):not(.primary) { border-color: transparent !important; background-color: var(--flat) !important; color: var(--text) !important; box-shadow: none !important; }
+  :is(#home, .modal, .rvacts) :is(button, .btn)[data-kind]:not(.primary, .on, .linkbtn, .linkish, .icon-only, .x, .rp-key, .su-go):hover:not(:disabled),
+  #home .rvacts > :is(button, .btn):not(.primary):hover { background-color: var(--flat2) !important; }
+  :root { --flat: light-dark(#ece8da, #2b2b26); --flat2: light-dark(#ded8c4, #3b3b34); }
+  :is(#home, .modal) :is(button, .btn).primary { box-shadow: none !important; }
+
+  /* The header: the menu is five blocks as high as the bar, numbers are squares like the signs on the map. */
+  .app > header :is(.langbtn, .wschip, .icon, .bell, button.chip):not(#_) { border-color: transparent !important; }
+  .topnav button .n, .topnav button > i:first-child { border-radius: 2px !important; }
+
+  /* Pictures: no frame of their own. */
+  .rvposter { border: 0 !important; border-radius: var(--r) !important; }
+
+  @media (min-width: 761px) {
+    .app:not(.at-home) > header, .app.at-home > header { min-height: 42px !important; height: 42px !important; }
+    .topnav, .topnav > button { height: 42px !important; } .topnav > button { border-radius: 0 !important; margin: 0 !important; } .topnav { gap: 0 !important; }
+    #home > .pagehead { padding-block: 5px 4px !important; min-height: 42px !important; } #home > .pagehead :is(h1, .bc h1, .bc b) { font-size: 25px !important; }
+    #home .pagehead > .subtabs :is(a, button) { min-height: 30px !important; padding: 0 10px !important; border-radius: 0 !important; } #home .pagehead > .subtabs { gap: 0 !important; }
+    #bar, #bar > * { min-height: 40px !important; height: 40px !important; }
+    #home .rvfocus .rvacts { gap: 1px !important; padding: 0 !important; } #home .rvfocus .rvacts > * { border-radius: 0 !important; min-height: 38px !important; margin: 0 !important; }
+    #home .rvfocus .rvacts > .primary { min-height: 48px !important; }
+    #home .rvfocus .rvbody { padding: 10px 12px !important; }
+  }
+  #home .sbrow { gap: 2px !important; padding: 0 !important; } #home .sbrow > * { border: 0 !important; padding: 0 !important; background: none !important; border-radius: 0 !important; }
+  #home .sbrow img { border-radius: 0 !important; }
+}
+
+@layer dense {
+  .jp-st h3 .jn, .fj-steps li i { border-radius: 2px !important; }
+  /* A side panel's buttons are one block: rows that touch, no holes. */
+  .fw-side .card-acts { gap: 1px !important; } .fw-side .card-acts > * { border-radius: 0 !important; margin: 0 !important; min-height: 36px !important; flex: 1 1 auto; } .fw-side .card-acts > :last-child:nth-child(even) { grid-column: 1 / -1 !important; }
+  .fw-vid { border: 0 !important; }
+  @media (min-width: 761px) { body:not(.fw-full) .app.at-home { grid-template-rows: 42px minmax(0, 1fr) auto !important; } body:not(.fw-full) .app:not(.at-home) { grid-template-rows: 42px 1fr var(--th) !important; } #home > .pagehead { align-items: center !important; } #home > .pagehead > * { margin-block: 0 !important; align-self: center !important; } #home > .pagehead :is(button, .btn, select, input) { min-height: 30px !important; height: 30px !important; } }
+}
+@layer dense { :is(.rvacts, .card-acts, .topnav, .subtabs) > :is(button, .btn, a) { transform: none !important; translate: none !important; } @media (min-width: 761px) { #toast.toast { top: 48px !important; } } }
+@layer dense { @media (min-width: 1100px) { .topnav > button { padding: 0 12px !important; } } @media (min-width: 761px) and (max-width: 1099.98px) { .topnav > button { padding: 0 6px !important; } }
+  body.fw-noside #home .rvfocus .rvacts > * { flex: none !important; } }
+/* With few tabs there is room for the page's name at every width (07: it leaves below 1400 px for the seven of a full studio). */
+@layer dense { .rhead:not(:has(.subtabs > :nth-child(5))) > .bc { display: flex !important; } #srcWatch { border-radius: var(--r) !important; } }
+@layer dense { @media (min-width: 761px) { #home .rvfocus .rvacts > :not(button, .btn) { padding: 6px 12px !important; min-height: 0 !important; } } }  /* the line of keys keeps its margin */
+/* A beginner's walk (27 Dec 2026): the choice of a first story fills the first screen; Reject opens as a row of its own. */
+@layer dense {
+  #home .fj .hm-stories { margin: 18px 0 0 !important; } #home .fj .hm-storyrow { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important; gap: 8px !important; max-width: 760px; margin: 0 0 14px !important; }
+  #home .fj .hm-storyrow a { height: 100%; box-sizing: border-box; min-height: 64px !important; padding: 10px 16px !important; gap: 12px !important; border: 0 !important; background: #111 !important; color: #fff !important; font-size: 18px; } #home .fj .hm-storyrow a :is(b, svg) { color: inherit !important; } #home .fj .hm-storyrow a svg { width: 24px; height: 24px; }
+  #home .fj .hm-storyrow a:is(:hover, :focus-visible) { background: #000 !important; outline: 3px solid var(--fg); outline-offset: 2px; } :root:is([data-theme="dark"], [data-sec="review"]) #home .fj .hm-storyrow a { background: #ffd23f !important; color: #111 !important; }
+  #home .fj-say p > a:not(.btn) { color: var(--fg) !important; font-weight: 600; }
+  .fj-nets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 14px 0 6px; } .fj-nets button { display: flex !important; justify-content: flex-start !important; align-items: center; gap: 10px !important; min-height: 52px !important; padding: 8px 12px !important; text-align: left; }
+  #home .rvacts > .td-rej { order: 9; flex: 1 1 100% !important; display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px !important; padding: 10px 12px 12px !important; border: 0 !important; } .td-rej > :is(.meta, input, .td-rejacts) { grid-column: 1 / -1; } #home .td-rej .td-r { border: 0 !important; background: var(--flat) !important; } #home .td-rej .td-r.on { background: #111 !important; color: #fff !important; outline: 0 !important; } :root[data-theme="dark"] #home .td-rej .td-r.on { background: #fff !important; color: #111 !important; }
+  .su-card.s-you { grid-template-rows: auto minmax(40px, 1fr) auto !important; } #home .su-card.s-you select:not(#_) { max-width: 158px !important; text-overflow: ellipsis; } .su-cards { grid-auto-rows: minmax(min-content, 1fr) !important; } .su-card { min-height: 230px; box-sizing: border-box; }
+  /* Dela Gothic One closes up in small kanji: under 28 px Japanese takes the text face, bold. */
+  :lang(ja) :is(#home, .modal) :is(.pagehead, .rhead) :is(.bc, .bc *), :lang(ja) #home :is(.rp-key, .fj-say .big, .su-card h3, .su-card h3 a, .vxnew h3, .panel > h3, .td-n, .empty b) { font-family: var(--ui) !important; font-weight: 800 !important; letter-spacing: 0 !important; }
+  .sbsay { display: grid !important; grid-template-columns: 1fr !important; gap: 6px !important; scroll-margin: 12px; } .sbsay textarea { width: 100% !important; box-sizing: border-box; } .sbsay button { justify-self: start; } @media (max-width: 899px) { .sbsay { scroll-margin-bottom: 100px; } }
+  :root[data-sec="review"] #home .fj-steps li.now, :root[data-sec="review"] #home .fj-steps li.now > span { background: #fff !important; color: #111 !important; } :root[data-sec="review"] #home .fj-steps li.now > i { background: #111 !important; color: #fff !important; }
+  .mk-now { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 8px 0; }
+}

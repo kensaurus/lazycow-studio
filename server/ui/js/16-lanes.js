@@ -595,7 +595,7 @@ function footFacts(it) {
     it.width ? mp("image", `${it.width}×${it.height}`) : "",
     it.duration ? mp("clock", `${Math.round(it.duration)}s${it.fps ? ` · ${Math.round(it.fps)} fps` : ""}`) : "",
     it.is360 ? mp("globe", "360°") : "",
-    it.faces ? mp("user", tr("f.faces", { n: it.faces }), "s-topost") : "",
+    it.faces > 0 ? mp("user", tr("f.faces", { n: it.faces }), "s-topost") : "",
     it.aesthetic != null ? mp("eye", tr("f.look", { n: it.aesthetic.toFixed(1) }), it.aesthetic >= 6 ? "s-posted" : "") : "",
     mp(isGp(it) ? "image" : "folder", esc(isGp(it) ? tr("f.gpimport") : shootLabel(it.event).name)),
   ].join("");

@@ -337,4 +337,6 @@ test("while the studio looks at new footage, the Japanese page says each step in
   const lines = ["__main__", "gphotos"].flatMap((m) => [...readFileSync(new URL(`../py/studio/${m}.py`, import.meta.url), "utf8").matchAll(/STAGE \S+ ((?:checking every|adding|looking (?:at|for)|a closer look|downloading \{len)[^"]*)"/g)]).map((x) => x[1].replace(/\{[^}]*\}/g, "3"));
   assert.ok(lines.length >= 6, lines.join(" | "));
   for (const l of lines) assert.match(say(l), /[ぁ-ん]/, l);
+  for (const l of ["rendering Story-9x16", "rendering Story-16x9", "grading coffee beans.mp4"]) assert.match(say(l), /[ぁ-ん]/, l);
+  const en = new Function("lang", `${src}; return jobLabel;`)("en"); assert.equal(en("rendering Story-9x16"), "drawing the tall version");
 });

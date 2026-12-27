@@ -76,20 +76,21 @@ function moreMenuPaint() {
   if (r) { m.style.top = `${Math.round(r.bottom + 6)}px`; m.style.right = `${Math.max(8, Math.round(innerWidth - r.right))}px`; }
   const dark = typeof themeDark === "function" && themeDark();
   const item = (k, icon, label, extra = "") => `<button type="button" role="menuitem" data-moreact="${k}">${ico(icon, "sm")}<span>${esc(label)}</span>${extra}</button>`;
-  m.innerHTML = item("search", "search", tr("rv.more.search"), "<kbd>Ctrl K</kbd>") + item("sync", "refresh", tr("rv.more.sync"))
+  m.innerHTML = item("search", "search", tr("rv.more.search"), "<kbd>Ctrl K</kbd>") + item("help", "info", tr("et.help"), "<kbd>?</kbd>") + item("news", "bell", tr("et.t.news")) + item("sync", "refresh", tr("rv.more.sync"))
     + item("theme", dark ? "sun" : "moon", tr(dark ? "rv.more.light" : "rv.more.dark")) + item("tools", "grid", tr("nav.more")) + item("system", "shield", tr("rv.more.system"))
     + item("about", "info", tr("rv.more.about", { v: ($("#verTag")?.textContent || "").trim() }))
     + (uiLevel === "simple" ? `<hr>` + item("full", "grid", tr("uix.showall")) : "");
 }
 function moreClose(focus) { if (!moreOpen) return; moreOpen = false; moreMenuPaint(); if (focus) document.getElementById("moreBtn")?.focus(); }
 document.addEventListener("click", (e) => {
+  if (e.target.closest?.("#skipBtn")) { const h = $("#home"); h.tabIndex = -1; h.focus({ preventScroll: true }); return; }  // the keyboard's way past the menu: 17 stops before the page (27 Dec 2026)
   if (e.target.closest?.("#moreBtn")) { moreOpen = !moreOpen; moreMenuPaint(); if (moreOpen) document.querySelector("#moreMenu [role=menuitem]")?.focus(); return; }
   const a = e.target.closest?.("[data-moreact]");
   if (a) {
     const k = a.dataset.moreact; moreClose(false);
     // The full-mode buttons stay in the page (hidden in simple mode), so each item presses the same one.
     if (k === "search") palOpen(); else if (k === "sync") $("#syncBtn")?.click(); else if (k === "theme") themeToggle();
-    else if (k === "system") $("#sysBtn")?.click(); else if (k === "about") openAbout(); else if (k === "tools") location.hash = "#/more"; else if (k === "full") uiSetLevel("full");
+    else if (k === "system") $("#sysBtn")?.click(); else if (k === "about") openAbout(); else if (k === "tools") location.hash = "#/more"; else if (k === "full") uiSetLevel("full"); else if (k === "news") newsShow(true); else if (k === "help") palOpen("help");
     return;
   }
   if (moreOpen && !e.target.closest?.("#moreMenu")) moreClose(false);
@@ -108,11 +109,11 @@ function ftNow() {
   if (page === "comments" && cmTab !== "comments") return cmTab === "find" ? "bluesky" : cmTab;
   return page;
 }
-/* The site map is the order a person works in (docs/journey.md). Settings comes first because it is done first, once; then
+/* The site map is the order a person works in (docs/journey.md). Settings is no step (27 Dec 2026): it is the gear in the corner, listed after the steps.
    Today, where every day after that starts; then the five numbered steps a video goes through: 1 Footage, 2 Make, 3 Review,
    4 Post, 5 Learn. Every tool is in the ⋯ menu. A place with more than one page shows them as one row of tabs beside its
    name, in the order they are used. Read from FEATURES (tab: a tab that is a part of another page); every old address opens. */
-const SECTIONS = ["settings", "today", "footage", "make", "review", "post", "learn", "more"].map((s) => [s, Object.keys(FEATURES).filter((id) => FEATURES[id].sec === s && (PAGES[id] || FEATURES[id].tab))]);
+const SECTIONS = ["today", "footage", "make", "review", "post", "learn", "settings", "more"].map((s) => [s, Object.keys(FEATURES).filter((id) => FEATURES[id].sec === s && (PAGES[id] || FEATURES[id].tab))]);
 const STEPS = ["footage", "make", "review", "post", "learn"];
 /* What [ and ] step through: every tab and sub-tab of a section, as their addresses (filtered by ftShown when used). */
 const TAB_CYCLE = [["home", "guide", "pasture", "log", "log/reels", "log/activity", "log/posts"], ["footage/health", "footage/sources", "footage/library", "footage/days", "footage/map", "footage/seen"], ["reels", "making", "explainer", "videos", "product", "photos", "words", "assistant"], ["review", "versions"], ["posting", "posting/calendar", "posting/list", "posting/reels", "posting/sent", "comments", "comments/mentions", "comments/find", "youtube"], ["results", "results/next", "results/where", "results/posts", "results/youtube", "ideas/ideas", "ideas/site-check", "ideas/page", "ideas/links"], ["setup", "accounts", "workflow", "keys/keys", "keys/caps", "keys/blocks", "keys/llm", "keys/fallback", "keys", "keys/connect"]];
@@ -137,14 +138,45 @@ function subTabs() {
     if (name) name.insertAdjacentHTML("afterend", html); else $("#home").insertAdjacentHTML("afterbegin", html);
   }
   if (CX_VIEWS.includes(page) && head && !document.querySelector("#home .fw")) head.insertAdjacentHTML("afterend", cxNav());  // what kind and which stage
+  headViews();
 }
+/* One row of tabs (docs/journey.md, 27 Dec 2026). The menu, the tabs and a second row of tabs stood over each other on eleven pages. The
+   second row now stands in the first one, behind the page's tabs; where the window has no room for it, it is one key with
+   the view you are in on it, and opens the others. Every address and every tab is the same as before. */
+function headViews() {
+  const head = $("#home > .pagehead"), row = document.querySelector("#home > :is(nav.tabs, nav.itabs, nav.footstrip):not(.ver-pick), #home > .jn-bar > nav.tabs");
+  if (!head || !row) return;
+  const tabs = head.querySelector(".subtabs"), box = document.createElement("div");
+  box.className = `views${tabs ? "" : " main"}`;
+  const on = row.querySelector(".on"), name = (on?.querySelector("b") || on)?.cloneNode(true); name?.querySelectorAll("svg, .ly-n, .n, .count, .subn").forEach((x) => x.remove());
+  box.innerHTML = `<button type="button" class="views-key" data-views="1" data-kind="open" aria-expanded="false" aria-haspopup="true"><span></span>${ico("chev-r", "sm")}</button>`;
+  box.querySelector("span").textContent = name?.textContent.trim() || "";
+  (tabs || head.querySelector(".bc"))?.insertAdjacentElement("afterend", box); box.append(row);
+  viewsFit(); document.fonts?.ready.then(viewsFit);
+}
+function viewsFit() {
+  const box = $("#home > .pagehead > .views"), head = box?.parentElement; if (!box) return;
+  box.classList.remove("fold", "open"); head.classList.remove("tight"); box.querySelector(".views-key").setAttribute("aria-expanded", "false");
+  // Too wide: something of the row hangs out of the window, or fell to a second line.
+  const kids = [...head.children].filter((e) => e.offsetWidth), out = head.scrollWidth > head.clientWidth + 1 || box.scrollWidth > box.clientWidth + 1 || kids.some((e) => e.offsetTop > kids[0].offsetTop + kids[0].offsetHeight) || [...head.querySelectorAll(".subtabs")].some((t) => t.scrollWidth > t.clientWidth + 1);
+  box.classList.toggle("fold", out);
+  if (out) head.classList.toggle("tight", head.scrollWidth > head.clientWidth + 1);  // folded and still too wide: the page's own keys take a second line
+}
+function viewsOpen(on, back) {
+  const box = $("#home > .pagehead > .views.fold"); if (!box) return;
+  box.classList.toggle("open", on); const key = box.querySelector(".views-key"); key.setAttribute("aria-expanded", String(on));
+  if (on) box.querySelector("nav a")?.focus({ preventScroll: true }); else if (back) key.focus();
+}
+addEventListener("resize", viewsFit, { passive: true });
+document.addEventListener("click", (e) => { const k = e.target.closest?.("[data-views]"); if (k || !e.target.closest?.(".views nav")) viewsOpen(!!k && k.getAttribute("aria-expanded") !== "true"); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector("#home .views.open")) { e.preventDefault(); viewsOpen(false, true); } });
 function paintNav() {
   roomPaint();
   uiChrome();
   if (typeof paintStartChip === "function") paintStartChip();
   // 30 Nov 2026: a page in no section (Projects, opened from the project chip) lights no tab; secOf()'s fallback lit Reels.
   const noSec = FEATURES[page]?.sec === "";
-  document.querySelectorAll(".topnav [data-page]").forEach((b) => {
+  document.querySelectorAll("header button[data-page]").forEach((b) => {
     const on = atHome() ? !noSec && b.dataset.sec === secOf(page) : b.dataset.sec === "make";
     b.classList.toggle("on", on);
     if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");  // screen readers hear which page is open
@@ -368,7 +400,7 @@ function renderMaking() {
   if (!board.at) loadJobs();
   psSig = "";
   $("#home").innerHTML = `${head}<p class="intro">${tr("mk.intro")}</p>
-    <div id="mkQueue">${q}</div>${q ? "" : stageHtml({ say: tr("mk.nonet"), sub: tr("mk.nonehint"), id: "mkNone", cls: "half", hidden: [...board.jobs.values()].some(isActive), act: `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>` })}
+    <div id="mkQueue">${q}</div>${q ? "" : stageHtml({ say: tr("mk.nonet"), sub: tr("mk.nonehint"), id: "mkNone", cls: "half", hidden: [...board.jobs.values()].some(isActive), act: footNone() ? ctNextKey() : `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>` })}
     <div id="board">${boardHtml()}</div>
     ${fresh.length ? `<h3 class="sub">${ico("eye", "sm")} ${tr("mk.fresh", { n: review.length })} <a class="btn" href="#/review" data-kind="open">${tr("act.review")}</a></h3>
       <div class="rgroup mk-fresh"><div class="reels">${fresh.map(reelCard).join("")}</div></div>` : ""}`;

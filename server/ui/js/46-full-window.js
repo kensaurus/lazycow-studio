@@ -10,12 +10,12 @@
 Object.assign(I18N.en, {
   "fw.full": "Full screen (F)", "fw.leave": "Leave full screen (Esc)", "fw.list": "List", "fw.side": "Details", "fw.desk": "One at a time", "fw.cards": "Cards", "fw.view": "How to show the reels",
   "fw.prev": "Previous (K)", "fw.next": "Next (J)", "fw.of": "{i} of {n}", "fw.where": "Where it is", "fw.nowhere": "Not booked anywhere", "fw.edit": "Open in the editor",
-  "fw.stage": "Stage", "fw.kind": "Kind", "fw.nextup": "Next to go out", "fw.week": "This week", "fw.novideo": "No video yet", "fw.faces": "Faces: no consent yet", "pal.k.full": "Full screen", "pal.k.jk": "Next, previous reel",
+  "fw.stage": "Stage", "fw.kind": "Kind", "fw.week": "This week", "fw.novideo": "No video yet", "fw.faces": "Faces: no consent yet", "pal.k.full": "Full screen", "pal.k.jk": "Next, previous reel",
 });
 Object.assign(I18N.ja, {
   "fw.full": "全画面（F）", "fw.leave": "全画面を終わる（Esc）", "fw.list": "一覧", "fw.side": "詳細", "fw.desk": "1本ずつ", "fw.cards": "カード", "fw.view": "リールの見せ方",
   "fw.prev": "前へ（K）", "fw.next": "次へ（J）", "fw.of": "{n}本中{i}本目", "fw.where": "投稿先", "fw.nowhere": "予約はまだありません", "fw.edit": "エディターで開く",
-  "fw.stage": "段階", "fw.kind": "種類", "fw.nextup": "次に出る投稿", "fw.week": "今週", "fw.novideo": "動画はまだありません", "fw.faces": "顔の同意がまだです", "pal.k.full": "全画面", "pal.k.jk": "次・前のリール",
+  "fw.stage": "段階", "fw.kind": "種類", "fw.week": "今週", "fw.novideo": "動画はまだありません", "fw.faces": "顔の同意がまだです", "pal.k.full": "全画面", "pal.k.jk": "次・前のリール",
 });
 KEYS.splice(4, 0, ["F", "pal.k.full"], ["J  K", "pal.k.jk"]);
 const FW = { sel: lsGet("lc.fw.sel", ""), picked: !!lsGet("lc.fw.sel", ""), next: 0, nextAt: "", list: [], full: false, vid: null, q: matchMedia("(min-width: 1200px) and (min-height: 620px)") };

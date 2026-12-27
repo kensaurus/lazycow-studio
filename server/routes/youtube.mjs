@@ -35,7 +35,9 @@ export function youtubeRoutes(use) {
         const { url: to } = await pyResult(args);
         res.writeHead(302, { location: to, "cache-control": "no-store" });  // a fresh sign-in each press (Chrome kept an old error redirect)
       } catch (err) {
-        res.writeHead(302, { location: `/?ytError=${encodeURIComponent(String(err.message || err).slice(0, 200))}#/keys`, "cache-control": "no-store" });
+        // No Google app yet: straight to the page with its steps. An error on another page told a newcomer nothing.
+        const said = String(err.message || err).replace(/^\w*Error: /, "");
+        res.writeHead(302, { location: /^No Google app yet/.test(said) ? "/#/keys/google" : `/?ytError=${encodeURIComponent(said.slice(0, 200))}#/keys`, "cache-control": "no-store" });
       }
       return res.end();
     }
@@ -66,7 +68,7 @@ export function youtubeRoutes(use) {
         if (problem || !code) throw new Error(problem || "no code from Google");
         const r = await pyResult(["youtube", "exchange", `--code=${code}`, `--state=${state || ""}`]);
         note = `connected=${encodeURIComponent(r.channel?.title || "YouTube")}${r.account && r.account !== "main" ? "&ytAccount=" + encodeURIComponent(r.account) : ""}`;
-      } catch (err) { note = `ytError=${encodeURIComponent(String(err.message || err).slice(0, 200))}`; }
+      } catch (err) { note = `ytError=${encodeURIComponent(String(err.message || err).replace(/^\w*Error: /, "").slice(0, 200))}`; }
       res.writeHead(302, { location: `/?${note}#/` });
       return res.end();
     }

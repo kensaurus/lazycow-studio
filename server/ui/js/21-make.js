@@ -195,7 +195,8 @@ function mkMakeBlock(keys) {
 }
 /** The reason under Make: a failure kept from the last press first, else why the button is greyed. */
 function mkWhyHtml(block) {
-  const w = MK.fail || block;
+  const w = MK.fail || block, now = w ? null : overview.reels.find((r) => !r.house && busyJob(r));
+  if (now) return `<p class="mk-now" role="status">${ico("clapper", "sm")}<b>${esc(tr("fr.now", { n: reelName(now.slug).replace(/[.。]$/, "") }))}</b> <a href="#/review">${esc(tr("nav.review"))} ›</a></p>`;  // pressed, and the key went back to "Pick a theme first" as if nothing had happened
   if (!w) return "";
   if (w.any && !MK.stories) mkLoadStories();  // the stories are read with the gallery only; the page is drawn again once in
   return `<p class="mk-why warnline" id="mkWhy" ${MK.fail ? 'role="alert"' : ""}>${ico("alert", "sm")}<span>${esc(w.why)}</span>

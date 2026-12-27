@@ -1,0 +1,24 @@
+/* Settings › Anywhere (61-anywhere.js): a coloured stage with one button, then rows. */
+.aw-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 300px); align-items: center; gap: 24px; padding: 28px 30px; background: var(--pop); color: var(--pop-ink); min-height: 250px; }
+.aw-stage.on { background: #0f6b2e; color: #fff; }
+.aw-stage h2 { font-size: 30px; line-height: 1.15; margin: 0 0 10px; color: inherit; } .aw-stage p { margin: 0 0 12px; color: inherit; } .aw-stage .row { gap: 8px; margin: 18px 0 0; align-items: center; }
+.aw-stage .why:not(#_) { background: var(--pop-ink) !important; color: #fff !important; border-color: transparent !important; }
+.aw-url { font: 600 17px/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.aw-code { font: 700 46px/1 ui-monospace, Consolas, monospace; letter-spacing: .06em; }
+.aw-qr img { display: block; width: 100%; height: auto; aspect-ratio: 1; background: #fff; border-radius: var(--r); }
+.aw-pic { width: 100%; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; } .aw-line { stroke-dasharray: 2 14; } .aw-pic:not(.on) .aw-line { opacity: .35; }
+.aw-pic.on .aw-line { animation: aw-run 1s linear infinite; } @keyframes aw-run { to { stroke-dashoffset: -16; } }
+.aw-steps, .aw-devs, .aw-q { list-style: none; margin: 0; padding: 0; }
+.aw-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; min-height: 40px; opacity: .72; } .aw-steps li.now { opacity: 1; } .aw-steps li span { grid-column: 2; grid-row: 2; font-size: 13px; }
+.aw-steps li i { display: grid; place-items: center; width: 24px; height: 24px; background: var(--pop-ink); color: #fff; font: 700 13px/1 var(--ui); border-radius: 2px; }
+.aw-devs li { display: grid; grid-template-columns: 18px minmax(120px, auto) minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 42px; border-top: 1px solid var(--line); } .aw-devs li:first-child { border-top: 0; } .aw-devs span { color: var(--mute); font-size: 13px; overflow-wrap: anywhere; }
+.aw-safe h2 { display: flex; align-items: center; gap: 8px; } .aw-safe h2 button { margin-left: auto; }
+.aw-q { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px; margin-top: 8px; } .aw-q li { padding: 10px 12px; background: var(--panel2); display: grid; gap: 2px; } .aw-q li.q-safe { background: #0f6b2e; color: #fff; }
+.aw-q span { display: flex; align-items: center; gap: 5px; font-size: 13px; } .aw-q em { font-size: 12px; font-style: normal; }
+@media (max-width: 760px) { .aw-stage { grid-template-columns: 1fr; padding: 20px 16px; gap: 14px; } .aw-stage h2 { font-size: 25px; } .aw-pic { max-width: 230px; } .aw-qr { max-width: 280px; } .aw-devs li { grid-template-columns: 18px minmax(0, 1fr) auto; } .aw-devs li span { grid-column: 2; grid-row: 2; } .aw-devs li button { grid-column: 3; grid-row: 1 / span 2; } }
+@layer dense {
+  /* The stage keeps its colours on a dark computer, so its keys do too. */
+  #home .aw-stage :is(button, .btn):not(#_) { background-color: #fff !important; color: #111 !important; } #home .aw-stage .primary:not(#_) { background-color: #111 !important; color: #fff !important; }
+  #home .aw-stage .primary:not(#_) .i { color: var(--pop) !important; }
+  :lang(ja) #home .ks-body h2 { font-family: var(--ui) !important; font-weight: 800; }
+}

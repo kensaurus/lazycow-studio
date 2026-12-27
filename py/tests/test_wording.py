@@ -115,6 +115,21 @@ def test_a_reworded_reel_avoids_headlines_booked_near_it_on_its_networks(bank, m
         assert wording._key(hook) != wording._key(taken)
 
 
+def test_the_same_lines_in_another_order_are_not_new_words(bank, monkeypatch):
+    """27 Dec 2026: "New words" only moved the lines about and saved that, so the video no longer matched its plan unseen."""
+    from studio.projects import load
+
+    # A theme of its own: a public clone has none of the ranch's.
+    key, hook, lines = "kumo", "朝霧と、コーヒー。", ["窓をあけるだけ。", "今日は、ここで。"]
+    monkeypatch.setitem(THEMES, key, {"title": "Kumo", "query": "fog", "slots": 3, "beats": [("hook", hook, "Fog and coffee."), *(("line", ja, "x") for ja in lines)]})
+    _reel(f"{key}-z", hook, lines)
+    projects.save({**load(f"{key}-z"), "theme": key})
+    before = load(f"{key}-z")["beats"]
+    monkeypatch.setattr(wording, "draw", lambda *a, **k: {"hook": (hook, ""), "lines": [(ja, "") for ja in reversed(lines)], "fresh": True})
+    assert wording.reword(f"{key}-z")["same"] is True
+    assert load(f"{key}-z")["beats"] == before
+
+
 def test_lines_that_would_wrap_inside_a_word_never_go_on_screen(bank):
     assert wording.fits_screen("山で働く。\n冬でも、夜通しでも。")
     assert not wording.fits_screen("昼は紅葉、夜は焚き火。\nそのあとは、あったかいラウンジへ。")  # 17 characters: ラウ / ンジ

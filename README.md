@@ -89,9 +89,9 @@ Make it shorter, change a picture or the words if you like. Then send it to your
 
 ![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](docs/img/approve.gif)
 
-### Lost? Ask the cow
+### Lost? Look at the bar at the bottom
 
-She stands at the bottom of every page and says what comes next. Her black button takes you there. Press her to see the whole way.
+Every page says there what it is for, and **Next** takes you on. The whole way is a map with a cow on it: **Today › The way**.
 
 ![The way: a pixel map of the five steps from footage to results; a press on a stop walks the cow there and shows what to do](docs/img/pages/way.gif)
 
@@ -188,6 +188,7 @@ then `/plugin install lazycow@lazycow-studio`.
 | [MCP](docs/mcp.md) | every tool an AI agent can use |
 | [Assistant](docs/assistant.md) | let your own Claude Code make drafts |
 | [HTTP API](docs/api.md) | start here; then [every route](docs/openapi.yaml) (OpenAPI 3.1) |
+| [Use it anywhere](docs/anywhere.md) | On your phone and laptop, private and free |
 | [Self-hosting](docs/self-host.md) | Docker, or a server you own |
 | [Reference](docs/reference.md) | run it from the code, every feature, accounts, several YouTube channels |
 | [Architecture](docs/architecture.md) | how it works, which AI models run where, how to run it fully local |

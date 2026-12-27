@@ -11,9 +11,10 @@ const run = (env, src, out) => new Function(...Object.keys(env), `${src}\nreturn
 const label = (key) => [...ui.matchAll(new RegExp(`"${key.replaceAll(".", "\\.")}": "([^"]*)"`, "g"))].map((m) => m[1]);
 const tr = (k, v) => (v ? `${k}|${Object.values(v).join("|")}` : k), esc = (s) => String(s);
 
-test("the menu is Settings, Today and the five steps in order with their numbers", () => {
+test("the menu is Today and the five steps in order with their numbers; Settings is no step but the gear in the corner", () => {
   const nav = page.slice(page.indexOf('class="topnav"'), page.indexOf("</nav>", page.indexOf('class="topnav"')));
-  assert.deepEqual([...nav.matchAll(/data-sec="(\w+)"/g)].map((m) => m[1]), ["settings", "today", "footage", "make", "review", "post", "learn"]);
+  assert.deepEqual([...nav.matchAll(/data-sec="(\w+)"/g)].map((m) => m[1]), ["today", "footage", "make", "review", "post", "learn"]);
+  assert.match(page.slice(page.indexOf("</nav>", page.indexOf('class="topnav"'))), /<button id="setBtn"[^>]*data-page="setup" data-sec="settings"[^>]*>[\s\S]{0,120}id="setCount"/, "27 Dec 2026: the menu began with a page a person needs once");
   assert.deepEqual([...nav.matchAll(/<i class="jn" aria-hidden="true">(\d)<\/i>/g)].map((m) => m[1]), ["1", "2", "3", "4", "5"]);
   assert.match(ui, /const STEPS = \["footage", "make", "review", "post", "learn"\];/);
 });

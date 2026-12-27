@@ -403,7 +403,7 @@ function footStrip() {
     ${tab("map", "grid", tr("fm_m.tab"), esc(tr("fm_m.tabinfo")))}
     ${tab("seen", "eye", tr("sn_v.tab"), esc(seenTab()))}</div>
     <span class="grow"></span>
-    <button id="srcWatch" title="${esc(tr("src.checknowtip"))}" ${foot.job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr("src.checknow")}</button>
+    <button id="srcWatch" title="${esc(`${tr("src.checknow")}: ${tr("src.checknowtip")}`)}" aria-label="${esc(tr("src.checknow"))}" ${foot.job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}<span>${tr("src.checknow")}</span></button>
   </nav>`;
 }
 /* Open a Footage tab from code (an upload, Film next): its address too, without a second redraw from the hash. */
@@ -521,7 +521,7 @@ function renderFootage() {
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.footage")])}</div>${footStrip()}${footEmptyHtml({ lib: "library" }[tab] || tab)}`; return;
   }
   $("#home").innerHTML = `
-    <div class="pagehead">${crumbs([tr("nav.footage")])}<span class="meta">${!footKnown() || (foot.loading && !foot.items.length) ? "…" : tr("f.count", { n: foot.items.length })}</span><span class="grow"></span>
+    <div class="pagehead">${crumbs([tr("nav.footage")])}<span class="meta">${!footKnown() || (foot.loading && !foot.items.length) ? "" : tr("f.count", { n: foot.items.length })}</span><span class="grow"></span>
       <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" data-lyfocus="footq" value="${esc(foot.typed ?? foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
     ${footStrip()}
     ${importPlaceHtml()}
@@ -674,6 +674,7 @@ document.addEventListener("click", async (e) => {
         toast(`${ico("check", "sm")} ${esc(tr("src.added"))}`, 7000);
         // Close at once: the picker stayed open (its button greyed) for the seconds the source list took to reload.
         foot.picker = null; foot.job = { status: "running", kind: "watch", label: tr("src.adding") };
+        if (overviewLoaded && !overview.reels.some((r) => !r.house) && !(overview.library?.ranch || overview.library?.total)) { fjAdd = Date.now(); location.hash = "#/home"; }  // the first folder: Today shows it being read, and what comes next
         renderHome(true);
         return await loadSources();
       } catch (err) { inc.disabled = false; return toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }

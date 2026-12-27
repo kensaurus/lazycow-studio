@@ -27,7 +27,7 @@ you back.
 
 [Watch how](https://kensaur.us/lazycow/guide/#add)
 
-Lazycow opens on **Settings**, with a box for your videos. Drop your clips there, or press **Choose a folder**. Still on your phone? Open **Footage › Add footage** and press **From my phone**. The studio only reads them. It never changes or
+Lazycow opens on **Today**, with one box for your videos. Drop your clips there, or press **Choose a folder**. Still on your phone? Open **Footage › Add footage** and press **From my phone**. The studio only reads them. It never changes or
 moves a file. It looks at each clip on your computer, so it can find "the door" or "the coffee" later.
 
 ## 3. Make a reel (1 minute, then wait)
