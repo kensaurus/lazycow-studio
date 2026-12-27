@@ -265,7 +265,7 @@
   @media (max-width: 640px) {   /* fingers: nothing tappable under 24px */
     #home input[type=checkbox] { width: 24px; height: 24px; flex: none; }
     #home label.chk, #home .switch { display: flex; align-items: center; gap: 8px; min-height: 32px; }
-    #home button.grip, #home button.foldbtn { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 32px !important; min-height: 32px !important; }
+    #home .grip, #home button.foldbtn { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 32px !important; min-height: 32px !important; }
     #home a.meta, #home .meta a, #home p a, #home .capacts a, #home .linkbtn, #home summary.meta { display: inline-block; min-height: 28px; line-height: 28px; }
     /* the last small ones the phone sweep found: "N to check", table links, the number boxes and
        folds of Runs by itself, the review lead link */

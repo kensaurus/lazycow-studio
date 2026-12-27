@@ -310,7 +310,8 @@ Reads the numbers of every live TikTok, X, Pinterest, Google Maps and LinkedIn p
 reading yet, off each network's own pages in **your Chrome** (the browser helper, [helper.md](helper.md)). **Read only:**
 it opens pages, reads them and closes its tabs. It never posts, likes or follows.
 
-Body: `{ "networks": ["x", "tiktok"] }`. The field is optional; leave it out for all five.
+Body: `{ "networks": ["x", "tiktok"] }`. The field is optional; leave it out for all five. A network asked for by name is
+also searched for posts marked missing in the last 31 days (three days without a name).
 
 Reply: the queued job (one helper job runs at a time; the same request while it runs returns that job).
 

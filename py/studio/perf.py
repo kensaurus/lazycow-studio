@@ -1015,14 +1015,16 @@ def needs(req: dict | None = None) -> dict:
         if cp and not any(r["checkpoint"] == cp for r in have.get(p["id"], [])):
             out.append({"post_id": p["id"], "slug": p["slug"], "network": p["network"], "age_h": p["age_h"], "checkpoint": cp,
                         "at": p.get("at"), "url": p.get("url"), "remote_id": p.get("remote_id")})
-    # Posts marked missing (studio.live) are looked for again for three days: one that turns up late is confirmed.
+    # Posts marked missing (studio.live) are looked for again for three days: one that turns up late is confirmed. Asked for
+    # by its network's name, for a month: until then the red line about it could only be answered by hand.
+    again_h = 24 * 31 if nets else 72
     now = _now()
     for p in _posts():
         t = _when(p.get("at"))
         if p["status"] != "missing" or not t or collected(p) or (nets and p["network"] not in nets):
             continue
         age = (now - t).total_seconds() / 3600
-        if age <= 72:
+        if age <= again_h:
             out.append({"post_id": p["id"], "slug": p["slug"], "network": p["network"], "age_h": round(age, 2), "checkpoint": checkpoint(age),
                         "at": p.get("at"), "url": p.get("url"), "remote_id": p.get("remote_id"), "recheck": True})
     return {"needsNumbers": out}

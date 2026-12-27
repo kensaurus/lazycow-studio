@@ -242,7 +242,7 @@ function cIssueLane() {
     const xs = ks.map((k) => list[k]), top = xs.reduce((a, b) => (C_SEV[b.sev] < C_SEV[a.sev] ? b : a)), [a, b] = top.t;
     const tip = xs.map((x) => `${tr("c_is.k." + x.kind)}: ${x.text}`).join("\n");
     // A whole-reel issue (its length, no music) is a thin band along the lane, so it never hides the clip markers.
-    return `<button type="button" class="iss-m sev-${top.sev} k-${top.kind}${b - a >= 0.6 * T ? " wide" : ""}" data-iss="${ks[0]}" style="left:${(a * pps).toFixed(1)}px;width:${Math.max(16, (b - a) * pps - 2).toFixed(1)}px" title="${esc(tip)}" aria-label="${esc(`${mmss(a)} ${tip}`)}">${ico(C_KIND_ICO[top.kind] || "alert", "sm")}<span>${esc(xs.length > 1 ? `${xs.length} · ${tr("c_is.k." + top.kind)}` : tr("c_is.k." + top.kind))}</span></button>`;
+    return `<button type="button" class="iss-m sev-${top.sev} k-${top.kind}${b - a >= 0.6 * T ? " wide" : ""}" data-iss="${ks[0]}" style="left:${(a * pps).toFixed(1)}px;width:${Math.max(24, (b - a) * pps - 2).toFixed(1)}px" title="${esc(tip)}" aria-label="${esc(`${mmss(a)} ${tip}`)}">${ico(C_KIND_ICO[top.kind] || "alert", "sm")}<span>${esc(xs.length > 1 ? `${xs.length} · ${tr("c_is.k." + top.kind)}` : tr("c_is.k." + top.kind))}</span></button>`;
   }).join("");
 }
 function cIssGo(k) {

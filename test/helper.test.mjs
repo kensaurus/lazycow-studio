@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
-  blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects, xCountText,
+  linkedinDays, readOutcome, seenSignedOut, blindNetworks, BUFFER_LIMIT, calendarMonth, capped, SCHEDULE_LIMIT_MS, countOf, gbpDayCell, todayAt, filePayload, linkedinLabel, gbpLabels, labelledNumbers, localParts, matchPost, parseXLabel, planWeek, postFor, postObjects, xCountText,
   lineAccount, lineRadios, pinByTitle, xHandle, xIdTime, scheduleRefusal, splitTags, tiktokLabels, xLabel, xPicker, xUploaded, zonedIso,
 } from "../server/helper.mjs";
 import { fileURLToPath } from "node:url";
@@ -617,6 +617,26 @@ test("a swallowed click is tried again only before anything was pressed", () => 
   assert.equal(retryable("net::ERR_INTERNET_DISCONNECTED", 1), false);
 });
 
+test("a LinkedIn page says which days its posts are from, on the booking's clock", () => {
+  const id = (iso) => String(BigInt(Date.parse(iso)) << 22n), page = `"urn:li:activity:${id("2026-12-20T16:00:00Z")}" x urn:li:ugcPost:${id("2026-12-06T10:00:00Z")} urn:li:activity:${id("2026-12-20T16:00:00Z")} urn:li:organization:142923144`;
+  assert.deepEqual(linkedinDays(page, "2026-12-13T19:00+09:00"), ["2026-12-21"], "a ugcPost number is the day it was booked");
+  assert.deepEqual(linkedinDays("", ""), []);
+});
+test("a site without a sign-in cookie is signed out when your Chrome was asked to sign in there, for a day", () => {
+  const now = Date.parse("2026-12-27T08:00:00Z"), at = "2026-12-27T07:00:00Z";
+  assert.deepEqual(seenSignedOut({ "line-oa": { signedIn: false, at, by: "extension" } }, now), { "line-oa": false });
+  assert.deepEqual(seenSignedOut({ "line-oa": { signedIn: false, at } }, now), {}, "the helper's own old window says nothing about your Chrome");
+  assert.deepEqual(seenSignedOut({ "line-oa": { signedIn: false, at: "2026-12-25T07:00:00Z", by: "extension" } }, now), {}, "too long ago to know");
+  assert.deepEqual(seenSignedOut({ "line-oa": { signedIn: true, at, by: "extension" }, x: { signedIn: false, at, by: "extension" }, gone: { signedIn: false, at, by: "extension" } }, now), {}, "X has a cookie that says it");
+});
+test("a sign-out neither hides a network that could not be read nor is cleared by another one's read", () => {
+  const line = { network: "line-oa", state: "signin" }, x = { network: "x", state: "unreadable", unread: true };
+  assert.deepEqual(readOutcome([], [line, line]), { signin: [["line-oa", "LINE"]], blind: [], ok: [], failed: false }, "only signed out: its own line, no failed job");
+  assert.deepEqual(readOutcome([], [line, x]), { signin: [["line-oa", "LINE"]], blind: ["x"], ok: [], failed: true }, "X is still named");
+  assert.deepEqual(readOutcome([{ network: "tiktok" }], [line]).ok, ["tiktok"], "reading TikTok says nothing about LINE");
+  assert.deepEqual(readOutcome([], [{ network: "line-oa", state: "found" }]).ok, ["line-oa"], "LINE opened: signed in again");
+  assert.equal(readOutcome([], [{ network: "x", state: "failed" }]).failed, true);
+});
 test("a network that went unreadable is named, also in an hour when another network was read", () => {
   const left = [{ network: "x", unread: true }, { network: "x", unread: true }, { network: "tiktok", unread: true }, { network: "note", state: "missing" }];
   assert.deepEqual(blindNetworks([{ network: "tiktok" }], left), ["x"]);

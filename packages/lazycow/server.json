@@ -3,7 +3,7 @@
   "name": "io.github.kensaurus/lazycow",
   "title": "Lazycow Studio",
   "description": "Turn your own phone videos into reels on your computer, free. An AI agent drafts, you approve.",
-  "version": "0.60.0",
+  "version": "0.60.1",
   "websiteUrl": "https://kensaur.us/lazycow/",
   "icons": [
     {
@@ -31,7 +31,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "lazycow",
-      "version": "0.60.0",
+      "version": "0.60.1",
       "transport": {
         "type": "stdio"
       },
@@ -62,9 +62,9 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/kensaurus/lazycow-studio/releases/download/v0.60.0/lazycow-0.60.0.mcpb",
-      "version": "0.60.0",
-      "fileSha256": "2ff637b67d384d83939f5611a6e47b567027eb33bd6648a48f0aa57c45154dfb",
+      "identifier": "https://github.com/kensaurus/lazycow-studio/releases/download/v0.60.1/lazycow-0.60.1.mcpb",
+      "version": "0.60.1",
+      "fileSha256": "506d66ecd0e3fabdfc11d2f902b9724ffbc26785d3a29d67f7c5dfd0d73b2a22",
       "transport": {
         "type": "stdio"
       }

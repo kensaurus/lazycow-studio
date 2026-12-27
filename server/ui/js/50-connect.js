@@ -54,7 +54,7 @@ function cnCalls() {
   const V = cn.v, rows = (V?.calls || []).filter((r) => !cn.bad || r.bad).slice(0, 40);
   const time = (at) => new Date(at).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" });
   const body = V?.error ? `<p class="cn-none meta">${esc(V.error)}</p>` : !V ? `<div class="skel skel-line"></div>` : !rows.length ? `<p class="cn-none meta">${esc(tr(cn.bad ? "cn_v.noerr" : "cn_v.nocall"))}</p>`
-    : `<ul class="cn-calls">${rows.map((r) => {
+    : `<ul class="cn-calls" tabindex="0" aria-label="${esc(tr("cn_v.calls"))}">${rows.map((r) => {
       const cells = `<time>${time(r.at)}</time><b>${esc(r.client)}</b><code>${esc(r.tool || `${r.method} ${r.path}`)}</code><em>${r.bad ? `${r.status || "–"}` : tr("cn_v.ok")}</em><span class="meta">${r.ms < 1000 ? `${r.ms} ms` : `${(r.ms / 1000).toFixed(1)} s`}</span>`;
       if (!r.bad) return `<li><div class="cn-row">${cells}</div></li>`;
       return `<li class="bad"><button type="button" class="cn-row" data-cncall="${r.id}" aria-expanded="${cn.open === r.id}">${cells}</button>${cn.open === r.id ? `<p class="cn-why"><span>${esc(tr(CN_CODES.includes(r.code) ? "cn_v.c." + r.code : r.status ? "cn_v.c.other" : "cn_v.c.gone"))}</span><code>${esc(`${r.method} ${r.path}`)}${r.code ? ` · ${esc(r.code)}` : ""}</code></p>` : ""}</li>`;

@@ -63,7 +63,7 @@ function laneSvg(model) {
     <div class="ln-corner">${model.corner || ""}</div>
     <ol class="ln-days">${model.days.map((d) => lnDayHead(d, model)).join("")}</ol>
     <ul class="ln-rows">${rows}</ul>
-    <div class="ln-plot"><svg class="ln-svg" role="grid" tabindex="0" aria-label="${esc(model.label)}" aria-describedby="${esc(model.id)}-read" focusable="true"></svg></div>
+    <div class="ln-plot"><svg class="ln-svg" role="application" tabindex="0" aria-label="${esc(model.label)}" aria-describedby="${esc(model.id)}-read" focusable="true"></svg></div>
     <p class="ln-read meta" id="${esc(model.id)}-read" aria-live="polite">${esc(model.hint || "")}</p>
   </div>`;
 }

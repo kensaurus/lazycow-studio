@@ -87,7 +87,7 @@ test("BL-138: every Footage count on screen goes through footKnown / srcKnown", 
 function addModel({ g = { connected: false, app: true }, sources = [], drop = {}, form = {}, addMore = "", otherOpen = false, phone = false, mapSaved = "" } = {}) {
   const foot = { g, src: { sources }, addMore, otherOpen, session: null };
   const env = {
-    foot, sys: { down: false }, collect: { drop, form }, tr: (k) => k, trR: (k) => k, why: (k) => `[?${k}]`, esc: (s) => String(s), ico: () => "", gpConnectHref: () => "#g",
+    foot, sys: { down: false }, collect: { drop, form }, tr: (k) => k, trR: (k) => k, why: (k) => `[?${k}]`, whySum: (k) => `[?${k}]`, esc: (s) => String(s), ico: () => "", gpConnectHref: () => "#g",
     AH_KIND: { cloud: { cls: "k-cloud", icon: "" }, people: { cls: "k-people", icon: "" }, pc: { cls: "k-pc", icon: "" } },
     srcKind: (x) => [x.kind], collectBody: () => "<COLLECT>", sourceMap: () => "<MAP>",
     lsGet: (k, d) => (k === "lc.ah.map" && mapSaved) || d, matchMedia: (q) => ({ matches: phone && q === "(max-width: 640px)" }),

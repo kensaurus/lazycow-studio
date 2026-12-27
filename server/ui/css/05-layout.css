@@ -36,16 +36,17 @@
   .tl-head .h-issues .iss-n { margin-left: auto; margin-right: 6px; padding: 0 5px; font: 700 11px/16px var(--mono); }
   .iss-n.bad { background: var(--bad); color: #fff; } .iss-n.look { background: var(--pop); color: var(--pop-ink); }
   .track.issues { background: color-mix(in srgb, var(--panel2) 60%, transparent); }
-  .iss-m { position: absolute; top: 4px; height: 21px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; margin: 0; border: 1px solid var(--ink); border-radius: 0;
+  .iss-m { position: absolute; top: 3px; height: 24px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; margin: 0; border: 1px solid var(--ink); border-radius: 0;
     font: 700 11px/1 var(--mono); white-space: nowrap; overflow: hidden; z-index: 3; cursor: pointer; }
   .iss-m span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .iss-m.sev-block { background: var(--bad); border-color: var(--bad); color: #fff; }
   .iss-m.sev-look { background: var(--pop); color: var(--pop-ink); }
   .iss-m.sev-note { background: var(--panel); color: var(--mute); border-style: dashed; }
-  .iss-m.wide { top: auto; bottom: 2px; height: 6px; padding: 0; border-width: 0; z-index: 2; }
+  /* 6 px to see along the lane's foot, 24 px to press; the markers of single clips lie above it. */
+  .iss-m.wide { top: auto; bottom: 2px; padding: 18px 0 0; background-clip: content-box !important; border-width: 0; z-index: 2; }
   .iss-m.wide > * { display: none; }
   .iss-m:hover, .iss-m:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 4; box-shadow: none; }
-  .iss-m.wide:hover, .iss-m.wide:focus-visible { height: 10px; }
+  .iss-m.wide:hover, .iss-m.wide:focus-visible { padding-top: 14px; }
   .iss-clear { position: absolute; left: 8px; top: 6px; font: 12px var(--mono); color: var(--moss); white-space: nowrap; }
   #rulesChip.c-rules { cursor: pointer; }
   #rulesChip.c-rules.warn { background: var(--pop); color: var(--pop-ink); border-color: var(--ink); }

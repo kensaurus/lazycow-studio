@@ -395,13 +395,13 @@ function footStrip() {
   const cur = footTabNow();
   const tab = (key, icon, label, info, cls = "") => `<a href="#/footage/${Object.keys(FOOT_TABS).find((k) => FOOT_TABS[k] === key)}" role="tab" class="fs-tab ${cur === key ? "on" : ""} ${cls}" data-fdrawer="${key}" aria-selected="${cur === key}">
       <b>${ico(icon, "sm")} ${label}</b><span>${info}</span></a>`;
-  return `<nav class="footstrip" role="tablist" aria-label="${esc(tr("fs.label"))}">
+  return `<nav class="footstrip" aria-label="${esc(tr("fs.label"))}"><div class="fs-tabs" role="tablist" aria-label="${esc(tr("fs.label"))}">
     ${tab("health", "camera", tr("fs.health"), footNone() ? esc(tr("fj_c.nofoot")) : h && !h.loading && !h.error ? esc(runwayOf(h)?.days != null ? tr("rw.tab", { n: Math.round(runwayOf(h).days) }) : h.more ? tr("fh.moretab", { r: moreReels() }) : tr(h.reelsLeft === 1 ? "fs.left1" : "fs.left", { n: h.reelsLeft })) : "…", footAttention() && !footNone() ? "warn" : "")}
     ${tab("add", "plus", tr("ly_f.src"), (srcKnown() ? `<span title="${esc(tr("fs.placesinfo", { n: s.sources.length, f: Number(files).toLocaleString(), t: ago(last.checked) }))}">${esc(tr("fs.places", { n: s.sources.length }))}</span>` + (last.new ? ` · <em>${esc(tr("src.new", { n: last.new }))}</em>` : "") + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "") : srcHard() ? esc(tr("load.short")) : "…" + (d?.open ? ` · ${esc(tr("fs.dropopen"))}` : "")), "addtab " + (d?.open ? "live" : ""))}
     ${tab("lib", "layers", tr("ly_f.lib"), !footKnown() || (foot.loading && !foot.items.length) ? (footHard() ? esc(tr("load.short")) : "…") : footCount() + tdLibNew())}
     ${tab("days", "cal", tr("hp_v.tab"), esc(hapTab()))}
     ${tab("map", "grid", tr("fm_m.tab"), esc(tr("fm_m.tabinfo")))}
-    ${tab("seen", "eye", tr("sn_v.tab"), esc(seenTab()))}
+    ${tab("seen", "eye", tr("sn_v.tab"), esc(seenTab()))}</div>
     <span class="grow"></span>
     <button id="srcWatch" title="${esc(tr("src.checknowtip"))}" ${foot.job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("refresh", "sm")}${tr("src.checknow")}</button>
   </nav>`;
@@ -483,7 +483,7 @@ function addHub() {
     ${addDropHtml(tr("ah.drop"), tr("ah.limits"))}
     <div class="ah-ups" id="addUploads"></div>
     ${shown.length ? `<ul class="ah-cards">${shown.map((k) => card[k]).join("")}</ul>` : ""}${moreOut ? more : ""}
-    <details class="ah-other" ${open ? "open" : ""}><summary><b>${esc(tr("hm.other"))}</b>${why("hm.otherd")}</summary>
+    <details class="ah-other" ${open ? "open" : ""}><summary><b>${esc(tr("hm.other"))}</b>${whySum("hm.otherd")}</summary>
       ${folded.length ? `<ul class="ah-cards">${folded.map((k) => card[k]).join("")}</ul>` : ""}${moreOut ? "" : more}
       <details class="ah-map" ${map ? "open" : ""}><summary class="sm-title">${ico("layers", "sm")} ${tr("src.title")}</summary>
       ${map ? sourceMap() : ""}</details>

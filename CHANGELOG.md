@@ -2,6 +2,20 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.60.1 (2026-12-27)
+
+Today says what has stopped, and the studio is easier to use with a keyboard, a screen reader and small buttons.
+
+### Fixed
+- **Today** says when something has stopped, with a button that opens the list. It said "All quiet" beside a red 3.
+- **LINE** stands under **Needs one step** in **Settings › Accounts** when your Chrome is signed out of it, and the message says "Sign in to LINE".
+  Before, Accounts said "Ready", and the message was only that reading the numbers did not finish. It is now in Japanese too.
+- **A post that was not found** on LinkedIn: the answer names the days of the posts that the page did show. `POST /api/perf/collect-browser` with a
+  network's name looks for missing posts of the last 31 days; it was three days.
+- **With a keyboard or a screen reader:** the "?" in a fold's line belongs to the line and shows its tip there, tables and picture rows can be
+  scrolled with the keys, and page buttons, progress bars and lists have names.
+- **Small buttons are easier to press:** the "?", the marks in the editor's Issues lane, and Settings in a narrow window are at least 24 pixels.
+
 ## 0.60.0 (2026-12-27)
 
 A reason to come back every week, and a guide with videos that anybody can follow.

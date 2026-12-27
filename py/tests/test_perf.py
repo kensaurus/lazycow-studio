@@ -211,6 +211,14 @@ def test_manual_entry_checks_numbers_and_stores_a_reading(world):
             perf.manual(bad)
 
 
+def test_a_missing_post_is_looked_for_three_days_and_a_month_when_asked(world):
+    world += [post(50, "linkedin", hours_ago=24 * 13, status="missing"), post(51, "linkedin", hours_ago=50, status="missing"),
+              post(52, "linkedin", hours_ago=24 * 40, status="missing")]
+    again = lambda req: [n["post_id"] for n in perf.needs(req)["needsNumbers"] if n.get("recheck")]  # noqa: E731
+    assert again({}) == [51], "by itself: three days"
+    assert again({"networks": ["linkedin"]}) == [50, 51], "asked for by name: a month"
+
+
 def test_browser_readings_are_marked_browser_and_clear_needs_numbers(world):
     world += [post(40, "x", hours_ago=26), post(41, "pinterest", hours_ago=2), post(42, "bluesky", hours_ago=26),
               post(43, "tiktok", hours_ago=-3, status="scheduled")]                     # not out yet

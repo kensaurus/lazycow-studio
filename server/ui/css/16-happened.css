@@ -27,7 +27,7 @@
 .kp-rows { list-style: none; margin: 8px 0 0; padding: 0; }
 .kp-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); }
 .kp-from { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kp-err { flex: 1 0 100%; padding-left: 30px; color: #c8553d; }
+.kp-err { flex: 1 0 100%; padding-left: 30px; color: var(--bad); }
 .kp-form { display: grid; grid-template-columns: minmax(220px, 2fr) 1fr 1fr 110px 110px auto; gap: 10px; align-items: end; margin-top: 10px; }
 .kp-form label { display: grid; gap: 3px; font-size: 12px; }
 @media (max-width: 1000px) { .kp-form { grid-template-columns: 1fr 1fr; } }
