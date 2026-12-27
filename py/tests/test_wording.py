@@ -119,8 +119,9 @@ def test_the_same_lines_in_another_order_are_not_new_words(bank, monkeypatch):
     """27 Dec 2026: "New words" only moved the lines about and saved that, so the video no longer matched its plan unseen."""
     from studio.projects import load
 
-    theme = THEMES[next(iter(THEMES))]
-    key, hook, lines = next(iter(THEMES)), theme["beats"][0][1], [ja for _, ja, _ in theme["beats"][1:3]]
+    # A theme of its own: a public clone has none of the ranch's.
+    key, hook, lines = "kumo", "朝霧と、コーヒー。", ["窓をあけるだけ。", "今日は、ここで。"]
+    monkeypatch.setitem(THEMES, key, {"title": "Kumo", "query": "fog", "slots": 3, "beats": [("hook", hook, "Fog and coffee."), *(("line", ja, "x") for ja in lines)]})
     _reel(f"{key}-z", hook, lines)
     projects.save({**load(f"{key}-z"), "theme": key})
     before = load(f"{key}-z")["beats"]
