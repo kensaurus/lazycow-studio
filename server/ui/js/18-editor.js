@@ -10,7 +10,7 @@ Object.assign(I18N.en, {
   "et.t.loop": "Loop", "et.t.safe": "Show where each network's buttons and captions cover the picture (click to cycle)", "et.t.cover": "Use this frame as the cover for every network", "et.t.sound": "Sound in the edit preview: clip sound and the chosen music (the render mixes it properly)", "et.t.undo": "Undo (Ctrl+Z)",
   "et.t.redo": "Redo (Ctrl+Shift+Z)", "et.t.split": "Split the clip at the playhead (Ctrl+B)", "et.t.triml": "Trim the part left of the playhead (Q)", "et.t.trimr": "Trim the part right of the playhead (W)", "et.t.del": "Delete selected (Delete)",
   "et.t.snap": "Snap to the 0.5 s beat grid, clip edges and the playhead (N)", "et.t.magnet": "Main track magnet: no gaps, clips close up (always on)", "et.t.zout": "Zoom out (Ctrl+-)", "et.t.zin": "Zoom in (Ctrl+=)", "et.t.zfit": "Fit the reel (Shift+Z)",
-  "et.t.revert": "Throw away unsaved edits", "et.t.render": "Save the edit and render all sizes and channel packages", "et.t.issues": "Every issue at its time: click one to jump there", "et.t.v2": "V2: cutaways and paper-print insets over the main shots", "et.newd": "The studio finds a clip for each part of the story and makes a draft. You check it, then edit or approve.",
+  "et.t.revert": "Throw away unsaved edits", "et.t.render": "Save the edit and render all sizes and channel packages", "et.t.issues": "Every issue at its time: click one to jump there", "et.over": "On top", "et.t.v2": "A second picture over the main shots: a short cutaway, or a paper print", "et.newd": "The studio finds a clip for each part of the story and makes a draft. You check it, then edit or approve.",
   "ins.edit": "Edit preview (unsaved)", "ins.rendered": "Rendered", "ins.safe": "Safe zone", "ins.textarea": "Text area",
 });
 Object.assign(I18N.ja, {
@@ -23,7 +23,7 @@ Object.assign(I18N.ja, {
   "et.t.loop": "くり返し", "et.t.safe": "各SNSのボタンや説明文が映像に重なる場所を表示（押すたびに切り替え）", "et.t.cover": "このコマを全SNSの表紙にする", "et.t.sound": "編集プレビューの音：素材の音と選んだ音楽（書き出すときに正しくミックスします）", "et.t.undo": "元に戻す（Ctrl+Z）",
   "et.t.redo": "やり直す（Ctrl+Shift+Z）", "et.t.split": "再生位置でクリップを分割（Ctrl+B）", "et.t.triml": "再生位置より左をカット（Q）", "et.t.trimr": "再生位置より右をカット（W）", "et.t.del": "選んだものを削除（Delete）",
   "et.t.snap": "0.5秒の目盛り、クリップの端、再生位置に吸着（N）", "et.t.magnet": "メイントラックは常に間を詰めます", "et.t.zout": "縮小（Ctrl+-）", "et.t.zin": "拡大（Ctrl+=）", "et.t.zfit": "全体を表示（Shift+Z）",
-  "et.t.revert": "未保存の編集を捨てる", "et.t.render": "編集を保存し、全サイズと各SNS用のファイルを書き出す", "et.t.issues": "気になる点を時間順に表示。押すとその位置へ移動", "et.t.v2": "V2：メインのショットに重ねる差し込みとはめ込み", "et.newd": "ストーリーの場面ごとにクリップを選び、下書きを作ります。確認してから、編集するか承認してください。",
+  "et.t.revert": "未保存の編集を捨てる", "et.t.render": "編集を保存し、全サイズと各SNS用のファイルを書き出す", "et.t.issues": "気になる点を時間順に表示。押すとその位置へ移動", "et.over": "重ね", "et.t.v2": "メインの映像に重ねる2枚目の絵：短い差し込み、または紙の写真風のはめ込み", "et.newd": "ストーリーの場面ごとにクリップを選び、下書きを作ります。確認してから、編集するか承認してください。",
   "ins.edit": "編集プレビュー（未保存）", "ins.rendered": "書き出し済み", "ins.safe": "安全範囲", "ins.textarea": "文字の範囲",
 });
 Object.assign(I18N.en, {
@@ -36,7 +36,7 @@ Object.assign(I18N.en, {
   "ins.inset": "Inset (paper print)", "ins.cutaway": "Cutaway", "ins.insetd": "A second clip as a tilted print over the shot underneath. Both play; the sound is the shot underneath.", "ins.cutd": "A detail shot over the running shot. The shot underneath keeps its sound.",
   "ins.when": "When", "ins.why": "Why", "ins.byhand": "added by hand", "ins.consent": "{n}: consent needed", "ins.toCut": "Make it a cutaway", "ins.toInset": "Make it an inset", "ins.dropLayer": "Remove layer",
   "ins.layerhelp": "Changes need Save & render. A layer never sits on the first half second, never overlaps another and never repeats a clip of this reel.", "ins.layergone": "Layer removed. Save & render to apply.", "ins.layerchg": "Layer changed. Save & render to apply.",
-  "ins.caption": "Caption", "ins.ja": "Japanese", "ins.en": "English", "ins.rule": "Rule", "ins.rulev": "Prices and claims are checked against your approved lines when it renders.", "ins.playb": "Play", "ins.pauseb": "Pause",
+  "ins.caption": "Caption", "ins.ja": "Words on the video", "ins.en": "Smaller line under them (another language, or leave it empty)", "ins.rule": "Rule", "ins.rulev": "Prices and claims are checked against your approved lines when it renders.", "ins.playb": "Play", "ins.pauseb": "Pause",
   "ins.unusedtip": "Not used in any reel yet", "ins.usedtip": "Used in: {l}", "ins.nofaces": "no faces", "ins.nofacestip": "Hide clips with faces", "ins.atplace": "my place", "ins.atplacetip": "Only footage taken at your place, by GPS or by its folder", "ins.hidden": "hidden",
   "ins.style": "Style changed. Save & render to apply.", "ins.surprise": "Surprise me", "ins.surprisetip": "A new type, colours, motion and grade at random", "ins.dress": "Type, colours and motion", "ins.house": "standard", "ins.d.typeKit": "Type", "ins.d.palette": "Colours", "ins.d.motion": "Words arrive", "ins.d.ending": "End card", "ins.d.grade": "Colour grade",
   "ins.pickin": "Put the playhead inside a clip", "ins.picktime": "Pick a time first", "ins.qdone": "Trimmed left of the playhead (Q)", "ins.wdone": "Trimmed right of the playhead (W)", "ins.clipgone": "Clip removed, the rest closed up", "ins.capgone": "Caption removed",
@@ -52,7 +52,7 @@ Object.assign(I18N.ja, {
   "ins.inset": "はめ込み（紙の写真風）", "ins.cutaway": "差し込み", "ins.insetd": "下のショットの上に、2つ目のクリップを傾けた写真のように重ねます。両方が動き、音は下のショットのものです。", "ins.cutd": "流れているショットの上に、細部のショットを重ねます。音は下のショットのままです。",
   "ins.when": "時間", "ins.why": "理由", "ins.byhand": "手で追加", "ins.consent": "{n}人：同意が必要", "ins.toCut": "差し込みにする", "ins.toInset": "はめ込みにする", "ins.dropLayer": "レイヤーを削除",
   "ins.layerhelp": "変更は「保存して書き出し」で反映されます。最初の0.5秒には置けず、重ならず、このリールのクリップは繰り返しません。", "ins.layergone": "レイヤーを削除しました。「保存して書き出し」で反映されます。", "ins.layerchg": "レイヤーを変えました。「保存して書き出し」で反映されます。",
-  "ins.caption": "字幕", "ins.ja": "日本語", "ins.en": "英語", "ins.rule": "ルール", "ins.rulev": "書き出すときに、値段や表現を承認済みの言葉と照らし合わせます。", "ins.playb": "再生", "ins.pauseb": "一時停止",
+  "ins.caption": "字幕", "ins.ja": "映像に出る字幕", "ins.en": "その下の小さな行（英語など。空でもかまいません）", "ins.rule": "ルール", "ins.rulev": "書き出すときに、値段や表現を承認済みの言葉と照らし合わせます。", "ins.playb": "再生", "ins.pauseb": "一時停止",
   "ins.unusedtip": "どのリールにもまだ使っていません", "ins.usedtip": "使ったリール：{l}", "ins.nofaces": "顔なし", "ins.nofacestip": "顔が映ったクリップを隠す", "ins.atplace": "自分の場所", "ins.atplacetip": "GPSかフォルダーから、ご自分の場所で撮ったとわかる素材だけ", "ins.hidden": "非表示",
   "ins.style": "スタイルを変えました。「保存して書き出し」で反映されます。", "ins.surprise": "おまかせ", "ins.surprisetip": "書体・色・動き・色調をランダムに変えます", "ins.dress": "書体・色・動き", "ins.house": "標準", "ins.d.typeKit": "書体", "ins.d.palette": "色", "ins.d.motion": "文字の出方", "ins.d.ending": "終わり方", "ins.d.grade": "色調",
   "ins.pickin": "再生位置をクリップの中に置いてください", "ins.picktime": "先に日時を選んでください", "ins.qdone": "再生位置より左をカットしました（Q）", "ins.wdone": "再生位置より右をカットしました（W）", "ins.clipgone": "クリップを削除し、間を詰めました", "ins.capgone": "字幕を削除しました",
@@ -91,10 +91,10 @@ Object.assign(I18N.en, {
   "et.unlisted": "unlisted", "et.c.first": "Covers come from the rendered video. Save & render first, or Revert.", "et.c.cut": "Cutting covers at {s} s…",
   "et.c.set": "Cover set at {s} s for {n} networks", "et.fix": "Fix first", "et.pick": "Pick a theme and a name (lowercase, dashes)", "et.assemble": "Assembling {s} from the library…",
   "et.why": "What is wrong with it? (kept with the reel)", "et.approved": "Approved. Its files are being copied to {f}", "et.alldone": "Nothing left to review",
-  "et.savefirst": "Save & render (or Apply sound) before approving", "et.lufs": "LUFS (target about -14)", "et.trimmed": "Trimmed", "et.moved": "Moved", "et.mixing": "Mixing sound",
-  "et.rendering": "Rendering", "et.mixed": "{s} has its new sound", "et.done": "{s} rendered", "et.did.reject": "Rejected", "et.did.consent": "Consent saved", "et.nosave": "Could not save",
-  "et.nodismiss": "Could not dismiss", "et.g.mountains": "mountains", "et.g.field": "field", "et.g.tent": "tent", "et.g.fire": "fire", "et.g.snow": "snow", "et.g.deck": "deck", "et.g.food": "food",
-  "et.g.car": "car", "et.g.aerial": "aerial", "et.g.desk": "desk", "et.g.night": "night", "et.g.autumn": "autumn", "et.qa.next": "checked on the next render",
+  "et.savefirst": "Save & render (or Apply sound) before approving", "et.wait": "The new version is still being made. Watch it when it is ready, then approve it.", "et.lufs": "LUFS (target about -14)", "et.trimmed": "Trimmed", "et.moved": "Moved", "et.mixing": "Mixing sound",
+  "et.rendering": "Rendering", "et.uploading": "Uploading", "et.mixed": "{s} has its new sound", "et.done": "{s} rendered", "et.did.reject": "Rejected", "et.did.consent": "Consent saved", "et.nosave": "Could not save",
+  "et.nodismiss": "Could not dismiss",
+  "et.qa.next": "checked on the next render", "et.prep": "Preparing a preview of this clip…",
   "et.qa.ok": "sound level, peaks, black and frozen frames, silence and format OK on every size",
 });
 Object.assign(I18N.ja, {
@@ -120,10 +120,10 @@ Object.assign(I18N.ja, {
   "et.mixtip": "書き出した音：クリップの音＋音楽＋効果音", "et.choosem": "音楽なし・クリックで選ぶ", "et.autop": "自動で選択", "et.ytup": "{s} をYouTubeへアップロード中…", "et.unlisted": "限定公開",
   "et.c.first": "表紙は書き出した動画から作ります。先に「保存して書き出し」か「元に戻す」を押してください。", "et.c.cut": "{s}秒の画面で表紙を作っています…", "et.c.set": "{n}個のSNSの表紙を{s}秒の画面にしました", "et.fix": "先に直してください",
   "et.pick": "テーマと名前（英小文字とハイフン）を選んでください", "et.assemble": "素材から {s} を組み立てています…", "et.why": "どこを直しますか？（リールと一緒に残ります）", "et.approved": "承認しました。ファイルを {f} へコピーしています", "et.alldone": "確認待ちはもうありません",
-  "et.savefirst": "承認の前に「保存して書き出し」か「音を反映」を押してください", "et.lufs": "LUFS（目安は-14）", "et.trimmed": "長さを変えました", "et.moved": "動かしました", "et.mixing": "音を作っています", "et.rendering": "書き出し中",
+  "et.savefirst": "承認の前に「保存して書き出し」か「音を反映」を押してください", "et.wait": "新しい版をつくっています。できあがったら見て、それから承認してください。", "et.lufs": "LUFS（目安は-14）", "et.trimmed": "長さを変えました", "et.moved": "動かしました", "et.mixing": "音を作っています", "et.rendering": "書き出し中", "et.uploading": "アップロード中",
   "et.mixed": "{s} の音を付け直しました", "et.done": "{s} の書き出しが終わりました", "et.did.reject": "差し戻しました", "et.did.consent": "同意を保存しました", "et.nosave": "保存できませんでした", "et.nodismiss": "閉じられませんでした",
-  "et.g.mountains": "山", "et.g.field": "畑", "et.g.tent": "テント", "et.g.fire": "火", "et.g.snow": "雪", "et.g.deck": "デッキ", "et.g.food": "料理", "et.g.car": "車", "et.g.aerial": "空撮", "et.g.desk": "机",
-  "et.g.night": "夜", "et.g.autumn": "秋", "et.qa.next": "次の書き出しで確かめます", "et.qa.ok": "音量、黒い画面、止まった画面、無音、形式は、どのサイズも問題ありません",
+ 
+  "et.qa.next": "次の書き出しで確かめます", "et.prep": "このクリップのプレビューを準備しています…", "et.qa.ok": "音量、黒い画面、止まった画面、無音、形式は、どのサイズも問題ありません",
 });
 function commit(fn, label) {
   history.push(JSON.stringify(edit)); future = [];
@@ -224,6 +224,7 @@ function setAspect(a) {
   $("#specLine").innerHTML = `${ico("film", "sm")} ${spec} · 30 fps · H.264`;
 }
 function setMode(m) {
+  const was = mode;
   mode = m;
   const edit_ = m === "edit";
   player.style.display = edit_ ? "none" : "";
@@ -232,6 +233,8 @@ function setMode(m) {
   $("#modeChip").innerHTML = edit_ ? `${ico("scissors", "sm")} ${tr("ins.edit")}` : `${ico("eye", "sm")} ${tr("ins.rendered")}`;
   $("#modeChip").className = "mode chip " + (edit_ ? "warn" : "blue");
   syncSound();
+  // Drawn at once, also while it stands still: only a playing preview was drawn, so the first change of a word gave a black screen.
+  if (edit_) drawPreview(); else if (was === "edit" && reel) seek(t);  // and back to the film at the same moment
 }
 function play() { playing = true; $("#app").classList.add("playing"); lastTick = performance.now(); if (mode === "rendered") player.play().catch(() => {}); /* a newer load interrupts it: harmless, not an error */ $("#play").innerHTML = `${ico("pause")}<span>${tr("ins.pauseb")}</span>`; }
 function pause() { playing = false; $("#app").classList.remove("playing"); player.pause(); pv.pause(); pa.pause(); $("#play").innerHTML = `${ico("play")}<span>${tr("ins.playb")}</span>`; }
@@ -360,7 +363,7 @@ player.addEventListener("loadedmetadata", () => { if (seekWant != null) { player
     lastTick = now;
     if (mode === "edit" && pv.style.display !== "none" && pv.readyState < 2 && pv.dataset.src) $("#busy").dataset.prep = "1";
     const prep = mode === "edit" && pv.style.display !== "none" && pv.readyState < 2 && pv.dataset.src;
-    if (!/chip (blue|warn|bad)|data-cancel|data-keep/.test($("#busy").innerHTML)) $("#busy").innerHTML = prep ? `<span class="chip">${ico("clock", "sm")} preparing a preview of this clip…</span>` : "";
+    if (!/chip (blue|warn|bad)|data-cancel|data-keep/.test($("#busy").innerHTML)) $("#busy").innerHTML = prep ? `<span class="chip">${ico("clock", "sm")} ${esc(tr("et.prep"))}</span>` : "";
     const T = mode === "rendered" ? reel.durationSec : total();
     $("#tc").textContent = fmt(t) + " / " + fmt(T);
     const ph = $("#ph"); if (ph) ph.style.left = t * pps + "px";
@@ -403,7 +406,7 @@ function libTile(it) {
   const season = it.season ? ico(SEASON_ICON[it.season] || "cal", "sm") : "";
   return `<div class="tile ${sel_}" draggable="true" data-asset="${it.id}" title="${esc(it.file)}\n${esc(it.event || "")}\n${esc(tr("et.tiletip"))}">
     <img src="${thumb(it.thumbs[0] || "", 320)}" data-thumbs='${esc(JSON.stringify(it.thumbs))}' loading="lazy" alt="">
-    <div class="tl"><span class="pill">${ico(it.kind === "video" ? "film" : "image", "sm")}${dur}</span>${it.faces ? `<span class="pill" title="${esc(tr("et.faces", { n: it.faces }))}">${ico("user", "sm")}${it.faces}</span>` : ""}</div>
+    <div class="tl"><span class="pill">${ico(it.kind === "video" ? "film" : "image", "sm")}${dur}</span>${it.faces > 0 ? `<span class="pill" title="${esc(tr("et.faces", { n: it.faces }))}">${ico("user", "sm")}${it.faces}</span>` : ""}</div>
     <div class="tr">${used ? `<span class="pill used" title="${esc(tr("ins.usedtip", { l: it.usedIn.join(", ") }))}">×${used}</span>` : `<span class="pill unused" title="${esc(tr("ins.unusedtip"))}">${tr("ux2.pr.i.unused")}</span>`}
       ${it.place.startsWith("away") ? `<span class="pill away" title="${esc(tr("ins.away"))}">${ico("pin", "sm")}${tr("ipl.out")}</span>` : ""}
       ${it.vetoed ? `<span class="pill away" title="${esc(tr("ins.vetotip"))}">${ico("x", "sm")}${tr("ins.hidden")}</span>` : ""}</div>
@@ -427,9 +430,9 @@ function renderLeft() {
       </div>
       <div class="row">
         <select id="fSeason" title="${esc(tr("f.g.season"))}">${["", "spring", "summer", "autumn", "winter"].map((s) => `<option value="${s}" ${f.season === s ? "selected" : ""}>${s ? tr("f.s." + s) : tr("et.anyseason")}</option>`).join("")}</select>
-        <select id="fEvent" title="${esc(tr("et.event"))}" style="flex:1;min-width:0"><option value="">${tr("et.anyevent")}</option>${lib.events.map((e) => `<option ${f.event === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>
+        ${libEvents().length ? `<select id="fEvent" title="${esc(tr("et.event"))}" style="flex:1;min-width:0"><option value="">${tr("et.anyevent")}</option>${libEvents().map((e) => `<option ${f.event === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>` : ""}
       </div>
-      <div class="row">${["mountains", "field", "tent", "fire", "snow", "deck", "food", "car", "aerial", "desk", "night", "autumn"].map((tg) => `<button class="toggle ${f.tag === tg ? "on" : ""}" data-tag="${tg}">${ico(TAG_ICON[tg] || "tag", "sm")}${tr("et.g." + tg)}</button>`).join("")}</div>
+      <div class="row">${libTags().map(([tg, ja]) => `<button class="toggle ${f.tag === tg ? "on" : ""}" data-tag="${esc(tg)}">${ico(TAG_ICON[tg] || "tag", "sm")}${esc(lang === "ja" ? ja : tg)}</button>`).join("")}</div>
       <div class="stats">
         <div class="stat" data-quick="all"><b>${items.length}</b><span>${tr("et.shown")}</span></div>
         <div class="stat" data-quick="unused"><b style="color:var(--accent)">${unused}</b><span>${tr("ux2.pr.i.unused")}</span></div>
@@ -440,7 +443,7 @@ function renderLeft() {
     const q = $("#q");
     q.onkeydown = (e) => { if (e.key === "Enter") { libQuery = q.value; searchLibrary(); } };
     $("#fSeason").onchange = (e) => { libFilters.season = e.target.value || undefined; searchLibrary(); };
-    $("#fEvent").onchange = (e) => { libFilters.event = e.target.value || undefined; searchLibrary(); };
+    if ($("#fEvent")) $("#fEvent").onchange = (e) => { libFilters.event = e.target.value || undefined; searchLibrary(); };
     return;
   }
   if (ltab === "exports") {
@@ -799,7 +802,7 @@ async function renderInspector() {
         [`${ico("cal", "sm")} ${tr("ins.taken")}`, esc(a.captured || tr("ins.unknown"))],
         [`${ico("pin", "sm")} ${tr("ins.place")}`, a.near === 1 ? tr("ins.near") : a.near === 0 ? `<span style="color:var(--bad)">${tr("ins.away")}</span>` : tr("ins.nogps")],
         [`${ico("film", "sm")} ${tr("ins.source")}`, `${a.width}×${a.height}${a.fps ? ` · ${a.fps} fps` : ""}${a.duration ? ` · ${a.duration.toFixed(1)} s` : ""} · ${a.mb} MB`],
-        [`${ico("user", "sm")} ${tr("ins.faces")}`, a.faces ? `<span style="color:var(--warn)">${a.faces}</span>` : tr("ins.none")],
+        [`${ico("user", "sm")} ${tr("ins.faces")}`, a.faces > 0 ? `<span style="color:var(--warn)">${a.faces}</span>` : tr(a.faces < 0 ? "ins.unknown" : "ins.none")],
         [`${ico(SEASON_ICON[a.season] || "cal", "sm")} ${tr("ins.light")}`, `${esc(a.season || "?")} · ${esc(a.tod || "?")} · ${esc(a.orientation || "")}`],
         [`${ico("layers", "sm")} ${tr("ins.used")}`, a.usedIn.length ? a.usedIn.map(esc).join(", ") : `<span style="color:var(--accent)">${tr("ins.unused")}</span>`],
       ])}
@@ -836,8 +839,7 @@ async function renderInspector() {
   }
   if (sel?.type === "layer" && edit.layers?.[sel.i]) {
     const x = edit.layers[sel.i], m = (reel.layers || [])[sel.i] || {};
-    el.innerHTML = `<h3>${ico("layers")}V2 · ${tr(x.kind === "inset" ? "ins.inset" : "ins.cutaway")}</h3>
-      ${why(x.kind === "inset" ? "ins.insetd" : "ins.cutd")}
+    el.innerHTML = `<h3>${ico("layers")}${tr("et.over")} · ${tr(x.kind === "inset" ? "ins.inset" : "ins.cutaway")} ${why(x.kind === "inset" ? "ins.insetd" : "ins.cutd")}</h3>
       ${kv([[tr("ins.file"), esc(x.src.split("/").pop())], [tr("ins.when"), `${x.at.toFixed(2)} → ${(x.at + x.sec).toFixed(2)} s (${x.sec} s)`], [tr("ins.why"), esc(x.role || tr("ins.byhand"))], ...(m.faces ? [[tr("ins.faces"), `<span style="color:var(--warn)">${tr("ins.consent", { n: m.faces })}</span>`]] : [])])}
       <div class="row"><button id="layerKind">${ico("refresh", "sm")}${tr(x.kind === "inset" ? "ins.toCut" : "ins.toInset")}</button><button id="layerDel" data-kind="drop">${ico("trash", "sm")}${tr("ins.dropLayer")}</button></div>
       ${why("ins.layerhelp")}`;
@@ -1070,6 +1072,16 @@ $("#tlBody").addEventListener("drop", (e) => {
 });
 
 /* ---------- library ---------- */
+/** What this project's own footage shows, most seen first (a cafe was offered "mountains", "tent" and "snow"). */
+let libTagsWas = [];
+function libTags() {
+  if (libFilters.tag && libTagsWas.length) return libTagsWas;  // a chosen one narrows the list: the others stay to be chosen
+  const n = new Map();
+  for (const it of lib.items) (it.tags || []).forEach((tg, i) => { const x = n.get(tg) || [tg, it.tagsJa?.[i] || tg, 0]; x[2]++; n.set(tg, x); });
+  return (libTagsWas = [...n.values()].sort((a, b) => b[2] - a[2]).slice(0, 12));
+}
+/** Folders are events; a file that lies loose in the footage folder is not one. */
+const libEvents = () => lib.events.filter((e) => !/\.[a-z0-9]{2,4}$/i.test(e));
 async function searchLibrary() {
   $("#left").style.opacity = .6;
   try { lib = await post("/api/library", { query: libQuery, filters: libFilters, limit: 240 }); }
@@ -1277,7 +1289,9 @@ async function actNow(name) {
   const q = needsReview().filter((r) => r.slug !== bare);
   if (q.length) go(q[0].slug); else { toast(`${ico("check", "sm")} ${tr("et.alldone")}`, 3000); go(""); }
 }
-$("#approve").onclick = () => (isDirty() ? toast(tr("et.savefirst")) : act("approve"));
+/** A new version is being made: a yes now would be for a film that is about to go. */
+const beingMade = (slug) => ["running", "queued"].includes(overview.reels.find((r) => r.slug === slug)?.job?.status);
+$("#approve").onclick = () => (isDirty() ? toast(tr("et.savefirst")) : beingMade(reel?.slug) ? toast(`${ico("hourglass", "sm")} ${esc(tr("et.wait"))}`, 6000) : act("approve"));
 $("#consent").onclick = () => act("consent");
 $("#reject").onclick = () => act("reject");
 $("#qPrev").onclick = () => stepQueue(-1);
@@ -1429,7 +1443,7 @@ const PROB = {
   },
   word(n, ja) { return ja ? `${n}件` : `${n} thing${n === 1 ? "" : "s"}`; },
   /** The server names reels by file name ("aerial-1108"); people know them by their headline. */
-  nice(text) { return String(text || "").replace(/\b[a-z][a-z0-9]*-\d{4}(?:-[a-z0-9]+)*\b/g, (m) => (overview?.reels?.some((r) => r.slug === m) ? `「${reelName(m)}」` : m)); },
+  nice(text) { return String(text || "").replace(/-line\b([^()（）]*[(（])oa(?=[)）])/g, "$1line-oa").replace(/\b[a-z][a-z0-9]*(?:-[a-z0-9]+)+\b/g, (m) => (overview?.reels?.some((r) => r.slug === m) ? `「${reelName(m)}」` : m)).replace(/([(（])(oa|gbp|line-oa)([)）])/g, (_, a, k, z) => a + (NET_NAME[k === "oa" ? "line-oa" : k] || k) + z); },
   draw() {
     const ja = lang === "ja", items = this.items, red = items.filter((i) => i.level === "red"), amber = items.filter((i) => i.level === "amber");
     const btn = $("#probBtn"), strip = $("#probStrip");

@@ -87,7 +87,7 @@ test("one setup list: Home's cards and the number beside Settings are cut from s
   assert.match(body("essentialSteps"), /startSteps\(\)\.filter\(\(s\) => !s\.optional\)/, "the essentials are cut from the one list");
   assert.match(body("homeSteps"), /return essentialSteps\(\)/, "Home's cards are the essentials");
   assert.match(body("paintStartChip"), /setupSteps\(\)/, "the number beside Settings");
-  assert.equal((body("startSteps").match(/set: true/g) || []).length, 3, "videos in and a place to post them; a channel of long videos has its own");
+  assert.equal((body("startSteps").match(/set: true/g) || []).length, 4, "the project's name and time zone, videos in, and a place to post them; a channel of long videos has its own");
   const steps = body("startSteps");
   assert.doesNotMatch(script.replace(steps, ""), /ok: [^,]*postsLog\.some|ok: [^,]*connected\) \|\|/, "no second copy of a step's test outside startSteps");
   for (const id of ["network", "footage", "reel", "book", "vlogs", "ytvlog"]) {
@@ -99,11 +99,14 @@ test("one setup list: Home's cards and the number beside Settings are cut from s
   for (const x of new Set(keys)) assert.equal(html.split(`"${x}":`).length, 3, `${x} has an English and a Japanese label`);
 });
 
-test("setting up is a place of its own, first in the menu: no wizard, and an empty studio opens there (25 Dec 2026)", () => {
+test("setting up is a place of its own: no wizard; an empty studio opens on Today, the one page with the box (27 Dec 2026)", () => {
   assert.doesNotMatch(html, /openWizard|id="startBtn"|id="wz"/);
-  assert.match(script, /if \(footNone\(\)\) location\.replace\("#\/setup"\);/, "only from the bare address: a link to a page still opens that page");
+  assert.doesNotMatch(script, /location\.replace\("#\/setup"\)/, "nobody is sent to Settings");
+  assert.match(script, /const ctAdd = \(\) => \(overviewLoaded && footNone\(\) && !suMade\(\) \? "#\/home" : "#\/footage\/sources"\);/, "the empty pages lead to that one box");
+  assert.doesNotMatch(script.slice(script.indexOf("function renderSetup("), script.indexOf("\n}", script.indexOf("function renderSetup("))), /addDropHtml/, "Settings has no second one");
   const say = script.slice(script.indexOf("function suSay("), script.indexOf("function renderSetup("));
-  assert.ok(say.indexOf('tr("su.ready")') < say.indexOf('tr("su.todo")'), "the first video comes before any sign-in");
+  assert.ok(say.indexOf('tr("su.ready")') < say.indexOf('"su.todo"'), "the first video comes before any sign-in");
+  assert.match(say, /tr\(suNamed\(\) \? "su\.todo" : "su\.next"\)/, "'One thing left' only when one is: with no name yet the gear says 2");
 });
 
 test("the old addresses of Mentions and Reply on Bluesky open them where they stand now, beside the comments", () => {
@@ -251,9 +254,9 @@ test("every settings section is one press away: General's in its list, the AI on
   const read = (f) => readFileSync(new URL(`../server/ui/js/${f}`, import.meta.url), "utf8");
   const secs = [...read("11-settings-accounts.js").match(/const KEYS_SECS = \[[\s\S]*?\]\];/)[0].matchAll(/\["(\w+)", "[\w-]+", "[\w.]+", "(\w+)"\]/g)];
   const of = (g) => secs.filter((s) => s[2] === g).map((s) => s[1]);
-  assert.equal(secs.length, 12);
+  assert.equal(secs.length, 13);
   assert.deepEqual(of("ai").sort(), JSON.parse(read("51-journey.js").match(/const AI_SECS = (\[[^\]]+\])/)[1]).sort());
-  assert.deepEqual(of("agent"), ["connect"]); assert.equal(of("everyday").length, 6);
+  assert.deepEqual(of("agent"), ["connect"]); assert.equal(of("everyday").length, 7);
   assert.doesNotMatch(read("11-settings-accounts.js"), /ks-adv/);
 });
 

@@ -1,7 +1,7 @@
 /* ---------- Home (#/home and #/, BL-115, BL-131) ----------
    What a person needs first. A project with no footage yet gets one box (BL-131, 26 Nov: "Drop your videos here and we
-   make your first reel": drop, Choose a folder or Choose files, the same way in as Footage › Add footage) and a row of starter
-   stories under it. Once footage is in, the setup steps live in the header chip (paintStartChip: the same essentials of
+   make your first reel": drop, Choose a folder or Choose files, the same way in as Footage › Add footage). The starter stories
+   come when there is something to tell them with (27 Dec 2026: here they led to a maker with nothing to cut). Once footage is in, the setup steps live in the header chip (paintStartChip: the same essentials of
    startSteps) and never stack on Home as cards: someone new sees what needs them and what goes out next, someone
    returning the loop, what goes out next, what needs them and last week in one line. Built from the renderers and data
    the other pages already use; ≤ 1.5 screens. */
@@ -18,11 +18,10 @@ function homeStoriesHtml() {
     const all = typeof mkStarterStories === "function" ? (mkStarterStories() || []).filter((s) => s?.id && s?.title) : [];
     list = all.filter((s) => !s.any).slice(0, 4).concat(all.filter((s) => s.any).slice(0, 1));
   } catch { list = []; }
-  const head = `<h3>${ico("film", "sm")}<span>${esc(tr("hm.st.title"))}</span></h3>`;
-  if (!list.length) return `<section class="hm-stories" aria-label="${esc(tr("hm.st.title"))}">${head}<p><a class="btn" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("hm.st.pick"))} ›</a><span class="meta">${esc(tr("hm.st.hint"))}</span></p></section>`;
-  return `<section class="hm-stories" aria-label="${esc(tr("hm.st.title"))}">${head}
+  if (!list.length) return `<section class="hm-stories" aria-label="${esc(tr("hm.st.title"))}"><p><a class="btn" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("hm.st.pick"))} ›</a><span class="meta">${esc(tr("hm.st.hint"))}</span></p></section>`;
+  return `<section class="hm-stories" aria-label="${esc(tr("hm.st.title"))}">
     <ul class="hm-storyrow">${list.map((s) => `<li${s.any ? ' class="any"' : ""}><a href="#/reels" data-openmaker="1" data-starter="${esc(s.id)}"${s.any ? ` title="${esc(s.title)}"` : ""}>${ico(s.icon || "film", "sm")}<b>${esc(s.any ? tr("fr.any") : s.title)}</b></a></li>`).join("")}</ul>
-    <p><a href="#/reels" data-openmaker="1">${esc(tr("hm.st.pick"))} ›</a></p></section>`;
+    <p><a href="#/reels" data-openmaker="1">${esc(tr("fj_c.pick.more"))} ›</a></p></section>`;
 }
 /* BL-144: footage already in the project's folders and not read yet (a new project pointed at a full folder, or a
    look-only studio, which reads nothing by itself). GET /api/sources?look=1 diffs the folders now (names only), at most
@@ -50,7 +49,8 @@ function homeFoundHtml() {
    (takeFiles), and the upload bars show on Footage › Add footage, where uploadFiles goes. Files already in the project's folder
    come first (BL-144). */
 function homeOneHtml() {
-  return `${homeFoundHtml()}${stageHtml({ say: tr("ct.h.say"), cls: "drawn hn", art: art("trail", ""), more: `<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("ah.drop"))}</span>`, esc(tr("ah.limits")), "hm-drop")}</section>${homeTrySampleHtml()}<p class="hm-app"><a href="#/product">${ico("phone", "sm")} ${esc(tr("pv_a.have"))} ›</a></p>${homeStoriesHtml()}` }).replace(/<div class="st-art a-trail"[^>]*><\/div>/, () => `<div class="st-art a-trail">${trMapHtml()}</div>`)}`;
+  if (sampleBusy) return fjHtml({ at: "read", open: true });  // ten seconds and more: the way it goes, moving, instead of a dimmed button
+  return `${homeFoundHtml()}${stageHtml({ say: tr("ct.h.say"), cls: "drawn hn", art: art("trail", ""), more: `<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("ah.drop"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeTrySampleHtml()}<p class="hm-app"><a href="#/product">${ico("phone", "sm")} ${esc(tr("pv_a.have"))} ›</a></p>` }).replace(/<div class="st-art a-trail"[^>]*><\/div>/, () => `<div class="st-art a-trail">${trMapHtml()}</div>`)}`;
 }
 /* No videos at hand: the sample cafe (server/sample.mjs), a project of its own with ten clips in it. In it, Today says what
    it is and offers the way back. */
@@ -58,7 +58,7 @@ let sampleBusy = false;
 const inSample = () => !!wsView?.list?.find((w) => w.id === wsView.running)?.sample;
 function homeTrySampleHtml() {
   if (inSample() || !wsView?.canSample) return "";
-  return `<p class="hm-try"><button type="button" class="btn" id="hmTry" data-kind="open" ${sampleBusy ? "disabled" : ""}>${ico("eye", "sm")}${esc(tr(sampleBusy ? "hm.try.busy" : "hm.try.go"))}</button><span class="meta">${esc(tr("hm.try.sub"))}</span></p>`;
+  return `<p class="hm-try"><button type="button" class="btn" id="hmTry" data-kind="open">${ico("eye", "sm")}${esc(tr("hm.try.go"))}</button><span class="meta">${esc(tr("hm.try.sub"))}</span></p>`;
 }
 function homeInSampleHtml() {
   return inSample() ? `<div class="notice hm-insample">${ico("bulb", "sm")}<span>${esc(tr("hm.try.in"))}</span>${wsView.pinned ? "" : `<button type="button" class="btn" id="hmTryBack" data-kind="open">${esc(tr("hm.try.back"))}</button>`}</div>` : "";
@@ -75,16 +75,6 @@ document.addEventListener("click", async (e) => {
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 9000); }
   finally { sampleBusy = false; renderHome(true); }
 });
-/* The next step once footage is in and no reel is made yet (the setup cards are the header chip's, BL-131): one box,
-   "Make your first reel", that opens the maker on Reels. A project with no themes gets the starter stories under it (the
-   maker shows them too). It goes once any reel of the project's own exists, made or being made. */
-function homeFirstHtml() {
-  const lib = overview.library || {}, n = lib.ranch || lib.total || 0;
-  const none = !!themes && !Object.keys(themes).length;
-  return `<section class="hm-first" aria-labelledby="hmFirstT"><span class="hm-firstico" aria-hidden="true">${ico("clapper")}</span>
-    <div><h3 id="hmFirstT">${esc(tr("hm.first.title"))}</h3><p class="meta">${esc(tr(none ? "hm.first.subnone" : "hm.first.sub", { n: n.toLocaleString() }))}</p></div>
-    <a class="btn primary hm-firstgo" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("hm.first.go"))}</a></section>${none ? homeStoriesHtml() : ""}`;
-}
 /* What needs you: the same lines as the strip under the header and its count (WN.live), each named with its cause. */
 function homeNeedsHtml() {
   const wn = WN.live(WN.expand(WN.items())), shown = wn.slice(0, 4);
@@ -108,7 +98,7 @@ function renderHomePage() {
   loadToday(); loadFootHealth(); if (!board.at) loadJobs();
   // On the way to the first reel: that one card, and nothing about filming more or an empty posting list (37-first-reel.js).
   const fj = fjState();
-  if (fj && fj.at !== "ok") { $("#home").innerHTML = head + fjHtml(fj); return; }
+  if (fj && fj.at !== "ok") { $("#home").innerHTML = head + fjHtml(fj); if (fj.at === "pick") fjPickPics(); return; }
   const steps = homeSteps(), isNew = steps.slice(0, -1).some((s) => !s.ok);  // all but the last (booking / YouTube) done = returning
   // No footage yet: the one box (BL-131); the header chip counts the steps.
   if (!steps.find((s) => s.id === "footage")?.ok) { $("#home").innerHTML = head + homeOneHtml(); trShow(); return; }
@@ -126,6 +116,7 @@ function renderHomePage() {
   $("#home").innerHTML = isNew
     ? `${head}${first ? fjHtml({ at: "pick" }) : `${fjHtml(fj)}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`}`
     : `${head}${fjHtml(fj)}${fwTodayHtml(needBox, nextBox)}`;
+  if (first) fjPickPics();
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-hmall]")) WN.openAt(""); });
 /* ---------- More tools (#/more, BL-118): the full-mode tools, one step away ----------
@@ -190,7 +181,7 @@ function uiCount(id) {
 function themePref() { let v = null; try { v = localStorage.getItem("studio.theme"); } catch { /* private window */ } return v === "light" || v === "dark" ? v : "auto"; }
 function themeApply(v) {
   try { if (v === "auto") localStorage.removeItem("studio.theme"); else localStorage.setItem("studio.theme", v); } catch { /* private window: this visit only */ }
-  if (v === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+  document.documentElement.dataset.theme = themeDark() ? "dark" : "light";  // Auto too: the CSS knows two states, not three
   themeColor(); themeBtnPaint(); if (atHome()) renderHome(true); else renderAll();
   requestAnimationFrame(() => { drawWires(); drawLanes(); });
 }
@@ -215,7 +206,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", themeBtn
 themeBtnPaint();
 function themeDark() { const v = themePref(); return v === "dark" || (v === "auto" && matchMedia("(prefers-color-scheme: dark)").matches); }
 function themeColor() { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeDark() ? "#13140f" : "#fffdf6"); }
-matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (themePref() === "auto") { themeColor(); if (atHome() && page === "keys") renderHome(true); } });
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (themePref() === "auto") themeApply("auto"); });  // the computer turned dark, or light again
 function themeFieldset() {
   const p = themePref();
   const opt = (v) => `<label class="moopt${p === v ? " on" : ""}"><input type="radio" name="studio-theme" value="${v}" data-themepick ${p === v ? "checked" : ""}><b>${ico({ auto: "refresh", light: "sun", dark: "moon" }[v], "sm")} ${esc(tr("d_th." + v))}</b><span class="meta">${esc(tr("d_th." + v + "d"))}</span></label>`;

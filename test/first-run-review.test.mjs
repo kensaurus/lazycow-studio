@@ -36,11 +36,11 @@ const simpleHidden = () => {
   return m[1].split(",").map((s) => s.trim().replace(/^#/, ""));
 };
 
-test("BL-140: simple mode's top bar renders at most 5 controls: Help, problems, language, More", () => {
+test("BL-140: simple mode's top bar renders at most 5 controls: Help, problems, language, Settings, More", () => {
   const all = topBarControls().map((b) => b.id), hidden = simpleHidden();
   const simple = all.filter((id) => !hidden.includes(id));
   assert.ok(simple.length <= 5, `simple mode shows ${simple.length}: ${simple.join(", ")}`);
-  assert.deepEqual(simple.sort(), ["helpBtn", "lang", "moreBtn", "probBtn"]);
+  assert.deepEqual(simple.sort(), ["helpBtn", "lang", "moreBtn", "probBtn", "setBtn"]);
   for (const id of ["aboutBtn", "palBtn", "syncBtn", "themeBtn", "sysBtn", "newsBtn"]) assert.ok(all.includes(id) && hidden.includes(id), `${id}: full mode only`);
   // The number beside Settings only while something is left to set up; More on every level (24 Dec); the key hints only in full mode.
   assert.match(body("paintStartChip"), /b\.hidden = !left;/);

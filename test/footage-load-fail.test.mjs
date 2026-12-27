@@ -109,6 +109,6 @@ test("Posting with posts failed shows Couldn't load posts and no progress bar or
 test("the footage page header does not repeat a failed read", () => {
   const page = take("renderFootage");
   const head = page.slice(page.lastIndexOf("pagehead"), page.lastIndexOf("footStrip"));
-  assert.match(head, /"…"/);
+  assert.match(head, /!footKnown\(\)[^?]*\? "" : tr\("f\.count"/, "no number while it is not known");
   assert.doesNotMatch(head, /footCount|load\.servererr|load\.couldnt|Couldn't load/);
 });

@@ -29,8 +29,8 @@ try { GD.v = JSON.parse(lsGet("lc.guide.v") || "null"); } catch { GD.v = null; }
 if (GD.v && !(GD.v.old && GD.v.pages && GD.v.tips && GD.v.steps)) GD.v = null;
 setTimeout(gdLoad, 400);
 const gdT = (x, k = "") => (lang === "ja" ? x[`${k || "ja"}${k ? "Ja" : ""}`] ?? x[k] : x[k || "en"]);
-/** How high the window is for a page: the guide stands below it (css --gd). */
-const winH = () => innerHeight - (document.documentElement.dataset.gd === "on" && !document.body.classList.contains("fw-full") ? (innerWidth <= 900 ? 70 : 84) : 0);
+/** How high the window is for a page: the one bar at the foot is 30 px more than the 26 the pages count with (css --gd). */
+const winH = () => innerHeight - (document.body.classList.contains("fw-full") ? 0 : 30);
 
 /** The address the guide speaks about: the page, or the tab when that has a line of its own. */
 function gdAddr() {
@@ -49,8 +49,10 @@ function gdLines(addr) {
   const goal = GM.v?.on && GM.v.say && addr !== "pasture" && (GM.v.say.page === base || sec === "today") ? [{ kind: "goal", text: gdT(GM.v.say), page: GM.v.say.page }] : [];
   return [{ kind: "page", text: gdT(p) }, ...now.map((x) => ({ kind: "now", text: gdT(x), page: x.page })), ...goal, ...tips.map((t) => ({ kind: t.for, text: gdT(t), src: t.source }))];
 }
-/** The page after this one: what waits for you if that is somewhere else, else the next one on the way. */
+/** The page after this one: what waits for you if that is somewhere else, else the next one on the way. Nothing while the
+    studio is empty: every page then holds the one key itself. */
 function gdNext(addr) {
+  if (overviewLoaded && footNone() && !suMade()) return null;
   const x = ctNext(), to = x.href.replace("#/", ""), base = to.split("/")[0];
   if (CT.v && ["review", "book", "add"].includes(x.what) && base !== addr.split("/")[0] && base !== GD.v.pages[addr].next.split("/")[0]) return { href: x.href, id: { review: "review", book: "posting", add: "footage/sources" }[x.what] };
   let nx = GD.v.pages[addr].next; if (nx === "review" && ctPlace("review").n === 0 && ctPlace("reels").n) nx = "posting";  // nothing waits for a yes: on to the day it goes out
@@ -62,12 +64,11 @@ function gdHtml(addr) {
   const L = gdLines(addr), x = L[GD.i % L.length], nx = gdNext(addr);
   const src = x.src ? ` <a href="${escUrl(x.src.url)}" target="_blank" rel="noopener">${esc(gdT(x.src, "name"))}</a>` : "";
   const also = GD.v.pages[addr].also.filter((a) => ftShown(a.split("/")[0])).map((a) => `<a class="gd-also s-${ctSec(a)}" href="${ctHref(a)}">${esc(ctName(a))}${CT.v?.places?.[a] ? ` ${ctPill(a)}` : ""}</a>`).join("");
-  return `<a class="gd-cow" href="#/guide" aria-label="${esc(tr("gd.map"))}" title="${esc(tr("gd.map"))}">${pxCow()}</a>
-    <div class="gd-box"><p class="gd-say k-${x.kind}">${x.kind === "page" ? "" : `<b>${esc(tr(`gd.k.${x.kind}`))}</b> `}<span>${esc(x.text)}${src}</span></p>
-      <button type="button" class="gd-open" data-gdopen="1" aria-expanded="${GD.open}" aria-label="${esc(tr("gd.open"))}"><span>${esc(tr("gd.fold"))}</span></button>
-      <button type="button" class="gd-more" data-gdtip="1">${esc(tr("gd.more"))}</button>${gdFilm(GD.v.films?.pages[addr] || GD.v.films?.pages[addr.split("/")[0]], "gd-film")}
-      <nav class="gd-ways" aria-label="${esc(tr("gd.ways"))}"><span class="gd-alsos">${also}</span><a class="gd-next" href="${nx.href}"><i aria-hidden="true"></i><span><small>${esc(tr("gd.next"))}</small>${esc(ctName(nx.id))}</span>${nx.id === "review" && ctPlace("review").n ? ctPill("review") : ""}</a></nav>
-      <button type="button" class="gd-x" data-gdoff="1" aria-label="${esc(tr("gd.off"))}" title="${esc(tr("gd.off"))}">${ico("x", "sm")}</button></div>`;
+  return `<div class="gd-box"><p class="gd-say k-${x.kind}">${x.kind === "page" ? "" : `<b>${esc(tr(`gd.k.${x.kind}`))}</b> `}<span>${esc(x.text)}${src}</span></p>
+      <button type="button" class="gd-open" data-gdopen="1" aria-expanded="${GD.open}" aria-label="${esc(tr("gd.open"))}">${ico("bulb")}<span>${esc(tr("gd.fold"))}</span></button>
+      <button type="button" class="gd-more" data-gdtip="1">${ico("bulb", "sm")}${esc(tr("gd.more"))}</button>${gdFilm(GD.v.films?.pages[addr] || GD.v.films?.pages[addr.split("/")[0]], "gd-film")}
+      <nav class="gd-ways" aria-label="${esc(tr("gd.ways"))}"><span class="gd-alsos">${also}</span>${nx ? `<a class="gd-next s-${ctSec(nx.id)}" href="${nx.href}"><small>${esc(tr("gd.next"))}</small><span>${esc(ctName(nx.id))}</span>${nx.id === "review" && ctPlace("review").n ? ctPill("review") : ""}${ico("chev-r", "sm")}</a>` : ""}</nav>
+      <button type="button" class="gd-x" data-gdoff="1" aria-label="${esc(tr("gd.off"))}" title="${esc(tr("gd.off"))}">${ico("x", "sm")}<span>${esc(tr("gd.off"))}</span></button></div>`;
 }
 /** Said to a screen reader: one line that stays on the page, because the box itself is written anew each time. */
 function gdSay(text) {
@@ -92,10 +93,9 @@ function gdPaint(force) {
       GD.i = !gdSeen.has(addr) ? 0 : now > 0 ? now : L.length > 1 ? 1 + (Math.floor(Date.now() / 864e5) % Math.min(3, L.length - 1)) : 0;
       gdSeen.add(addr); lsSet("lc.guide.seen", [...gdSeen].join(","));
     }
-    const html = GD.off ? `<button type="button" class="gd-back" data-gdon="1" aria-label="${esc(tr("gd.on"))}" title="${esc(tr("gd.on"))}">${pxCow()}</button>` : gdHtml(addr);
+    const html = GD.off ? `<button type="button" class="gd-back" data-gdon="1" aria-label="${esc(tr("gd.on"))}" title="${esc(tr("gd.on"))}">${ico("bulb", "sm")}${esc(tr("gd.on"))}</button>` : gdHtml(addr);
     if (force || turn || el.dataset.was !== html) { if (el.dataset.was !== html) { const f = gdFocus(el); el.innerHTML = html; if (f) (el.querySelector(f) || el.querySelector(".gd-next, .gd-back"))?.focus({ preventScroll: true }); } if (turn) GD.open = false; gdFold(GD.open); el.dataset.was = html; if (turn && known) gdTalk(); }
   }
-  if (was !== h.dataset.gd && (was === "on" || h.dataset.gd === "on") && atHome() && was) setTimeout(() => renderHome(true), 0);  // the page has another height now
 }
 /** The words come as they do in a game: letter by letter, once, and the cow's mouth moves with them. */
 function gdTalk() {
@@ -221,12 +221,12 @@ function gdWalk(id) {
 }
 
 Object.assign(I18N.en, {
-  "nav.guide": "The way", "gd.label": "The guide", "gd.map": "See the whole way", "gd.more": "Another tip", "gd.film": "Watch how", "gd.prevtip": "The tip before", "gd.ways": "Where to go from here", "gd.next": "Next", "gd.off": "Send the cow away", "gd.on": "Call the cow",
+  "nav.guide": "The way", "gd.label": "The guide", "gd.more": "Another tip", "gd.film": "Watch how", "gd.prevtip": "The tip before", "gd.ways": "Where to go from here", "gd.next": "Next", "gd.off": "Hide the tips", "gd.on": "Tips",
   "gd.k.now": "Now:", "gd.k.video": "Better videos:", "gd.k.reach": "More viewers:", "gd.src": "From {n}", "gd.own": "Lazycow's own advice", "gd.yours": "From this project", "gd.here": "You are here", "gd.done": "done", "gd.open": "Read all of it, and more tips", "gd.fold": "Show less",
   "gd.go.footage": "Add videos", "gd.go.make": "Make a video", "gd.go.review": "Open Review", "gd.go.post": "Open Post", "gd.go.learn": "See results",
 });
 Object.assign(I18N.ja, {
-  "nav.guide": "道のり", "gd.label": "案内", "gd.map": "道のり全体を見る", "gd.more": "別のヒント", "gd.film": "動画で見る", "gd.prevtip": "前のヒント", "gd.ways": "ここから行ける所", "gd.next": "次へ", "gd.off": "牛をしまう", "gd.on": "牛を呼ぶ",
+  "nav.guide": "道のり", "gd.label": "案内", "gd.more": "別のヒント", "gd.film": "動画で見る", "gd.prevtip": "前のヒント", "gd.ways": "ここから行ける所", "gd.next": "次へ", "gd.off": "ヒントを隠す", "gd.on": "ヒント",
   "gd.k.now": "いま：", "gd.k.video": "動画を良く：", "gd.k.reach": "もっと届ける：", "gd.src": "出典：{n}", "gd.own": "Lazycowからの助言", "gd.yours": "このプロジェクトの数字から", "gd.here": "いまここ", "gd.done": "済み", "gd.open": "全部読む・ほかのヒント", "gd.fold": "閉じる",
   "gd.go.footage": "動画を追加", "gd.go.make": "動画を作る", "gd.go.review": "確認を開く", "gd.go.post": "投稿を開く", "gd.go.learn": "結果を見る",
 });

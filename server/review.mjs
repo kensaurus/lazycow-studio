@@ -48,6 +48,7 @@ import { projectRoutes } from "./routes/projects.mjs";
 import { createAlerts } from "./notify.mjs";
 import { createGame, gameOf, momentOf, wall } from "./game.mjs";
 import { gameRoutes } from "./routes/game.mjs";
+import { anywhereRoutes } from "./routes/anywhere.mjs";
 import { notifyRoutes } from "./routes/notify.mjs";
 import { aiRoutes } from "./routes/ai.mjs";
 import { vlogsRoutes } from "./routes/vlogs.mjs";
@@ -72,6 +73,7 @@ import { assistantRoutes } from "./routes/assistant.mjs";
 import { createAssistant } from "./assistant.mjs";
 import { createAgentLog } from "./agent-log.mjs";
 import { methodsOf, sentence } from "./api-errors.mjs";
+import { apiHtml, apiIndex, wantsHtml } from "./api-page.mjs";
 import { sampleMaker } from "./sample.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { contentsOf } from "./contents.mjs";
@@ -82,7 +84,8 @@ import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
 import { newestLesson } from "./lessons.mjs";
 import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, QUEUE_DAYS, readDraftsState, writeDraftsState } from "./auto-drafts.mjs";
-import { assemblePage, pageFiles, withReportButton } from "./ui.mjs";
+import { assemblePage, linkedPage, packed, pageFile, pageFiles, withReportButton } from "./ui.mjs";
+import { createDoor, doorFile, doorPort, passedOn, signInPage, tailscale } from "./door.mjs";
 import { lastError, pythonRunner, resultOf, shareRuns } from "./py.mjs";
 import { firstStartRead } from "./first-start.mjs";
 import { approvalRefusal, authFailLine, authLimiter, clientIp, foreign, insideRoots, isSlug, keepPrivate, localPlaces, MIN_TOKEN, onNetwork, overHttps, pathKey, plainLines, plainReel, proxyPeer, strayPath, NET_RX, ownFiles, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
@@ -104,7 +107,7 @@ if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -2279,7 +2282,7 @@ function jobWords(slug = "") {
   if (/^live-/.test(slug)) return ["The went-live check", "公開の確認"];
   if (/^post-due-/.test(slug)) return ["Posting what was due", "予定の投稿"];
   const v = /^vlog-(\d+)$/.exec(slug); if (v) return [`Long video part ${v[1]}`, `長い動画のパート${v[1]}`];
-  const h = /^helper-(.+)-([a-z]+(?:-[a-z]+)?)$/.exec(slug); if (h) return [`Posting ${h[1]} through your Chrome (${h[2]})`, `Chrome経由の投稿：${h[1]}（${h[2]}）`];
+  const h = /^helper-(.+?)-(line-oa|(?:instagram|photo)-story|[a-z]+)$/.exec(slug); if (h) return [`Posting ${h[1]} through your Chrome (${h[2]})`, `Chrome経由の投稿：${h[1]}（${h[2]}）`];
   return null;
 }
 /* A cause a person can act on, in place of a Python error and a file path [en, ja], or null. The renderer's own log
@@ -2381,7 +2384,7 @@ const streams = new Set();
 let broadcastTimer = null;
 /* Every open page reads the next one ahead (server/ui/js/49-ready.js), so each is told when something was saved,
    whoever saved it: this tab, another one, or an agent over MCP. Many saves at once are one word. */
-const READS_BY_POST = new Set(["/api/ui/usage", "/api/library", "/api/agent/test", "/api/game"]);
+const READS_BY_POST = new Set(["/api/ui/usage", "/api/library", "/api/agent/test", "/api/game", "/api/anywhere/enter"]);
 let changedT = null;
 function tellChanged() { changedT ||= setTimeout(() => { changedT = null; forgetSharedReads(); writeEvent("changed", {}); }, 100); }
 function broadcast(event, job, now = false) {
@@ -2526,6 +2529,7 @@ function restartSelf() {
   child.unref();
   if (helper) killTree(helper);
   server.close();
+  doorSwitch(false);
   for (const res of streams) res.end();
   // The tabs the helper opened in your Chrome close with it (never your own tabs); at most 2 s, then exit regardless.
   Promise.race([closeHelper().catch(() => {}), new Promise((r) => setTimeout(r, 2000))]).finally(() => setTimeout(() => process.exit(0), 300));
@@ -2585,7 +2589,7 @@ function send(res, code, body, type = "application/json") {
 function noRoute(req, res, path) {
   const methods = methodsOf(path, () => readFileSync(join(ROOT, "docs", "openapi.yaml"), "utf8")).filter((m) => m !== req.method);
   if (methods.length) { res.setHeader("allow", methods.join(", ")); return send(res, 405, { error: `${path} does not take ${req.method}: use ${methods.join(" or ")}` }); }
-  return send(res, 404, { error: `no such route: ${req.method} ${path} (every route: http://127.0.0.1:${PORT}/api/openapi.yaml)` });
+  return send(res, 404, { error: `no such route: ${req.method} ${path} (every route: http://127.0.0.1:${PORT}/api)` });
 }
 function allowed(path) {
   return insideRoots(path, ALLOWED);
@@ -2689,6 +2693,47 @@ const HEALTH_PRIVATE = MODE.remote || Boolean(API_TOKEN);
    GETs from another site's page (an <img>, fetch or EventSource) are refused too; a top-level navigation (a link,
    Google returning to /oauth/youtube) is not. */
 
+/* The studio from anywhere (server/door.mjs): a listener of its own on 127.0.0.1 that Tailscale hands your own devices to.
+   Off until a person turns it on in Settings, Anywhere. Only a paired device, or the API token, gets past it. */
+const UPLOAD_MS = 6 * 3600e3;  // a long video over mobile data: Node cuts any request off after five minutes by itself
+const DOOR = createDoor({ file: doorFile(HOME_DIR) });
+let doorServer = null, doorError = "", doorOpening = null;
+const doorOpen = new Map();  // answers still being sent (the live events, a video) and the device they go to
+function doorSwitch(on) {
+  if (!on) { doorServer?.close(); doorServer?.closeAllConnections(); doorServer = null; doorError = ""; return Promise.resolve(true); }
+  if (doorServer?.listening) return Promise.resolve(true);
+  doorOpening ||= new Promise((ok) => {
+    const s = createServer((req, res) => { atTheDoor(req, res).catch((e) => { console.error(e); if (res.headersSent) res.destroy(); else send(res, 500, { error: "The studio could not answer that." }); }); });
+    s.requestTimeout = UPLOAD_MS;
+    s.once("error", (e) => { doorError = /** @type {any} */ (e).code === "EADDRINUSE" ? `Port ${doorPort(PORT)} is taken by another program.` : String(e.message); ok(false); });
+    s.listen(doorPort(PORT), "127.0.0.1", () => { doorServer = s; doorError = ""; ok(true); });
+  }).finally(() => { doorOpening = null; });
+  return doorOpening;
+}
+/** Everything that comes in from outside passes here first: the right name, no other site, then a paired device. */
+async function atTheDoor(req, res) {
+  secureHeaders(res);
+  const at = DOOR.on(PORT), host = at ? new URL(at.url).host : "", path = String(req.url || "").split("?")[0];
+  // Tailscale Funnel is the open internet: never through here, also when somebody turned it on later.
+  if (req.headers["tailscale-funnel-request"] !== undefined) return send(res, 403, { error: "The studio is not open to the internet." });
+  if (!at || String(req.headers.host || "").toLowerCase() !== host.toLowerCase()) return send(res, 403, { error: "The studio does not answer to that name." });
+  if (foreign(req, { origin: new RegExp(`^${at.url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"), any: false })) return send(res, 403, { error: "The studio only answers its own page." });
+  const device = DOOR.who(req.headers), byToken = API_TOKEN.length >= MIN_TOKEN && tokenOk(req.headers, API_TOKEN);
+  if (device || byToken) {
+    req.door = { host, device };
+    if (device) { doorOpen.set(res, device.id); res.once("close", () => doorOpen.delete(res)); }
+    return answer(req, res);
+  }
+  if (req.method === "GET" && path === "/") {
+    const nonce = randomBytes(18).toString("base64");
+    res.setHeader("content-security-policy", pagePolicy(nonce, false));
+    return sendText(res, 200, signInPage(nonce), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  }
+  if (path === "/api/health") return send(res, 200, { ok: true });
+  if ((req.method === "POST" && path === "/api/anywhere/enter") || (req.method === "GET" && /^\/(favicon\.svg|favicon\.ico|brand\/[a-z0-9-]+\.png|manifest\.webmanifest)$/.test(path))) { req.door = { host, device: null }; return answer(req, res); }
+  return send(res, 401, { error: "This device is not paired with the studio. On the studio's own computer: Settings, Anywhere, Add a device.", code: "not_paired" });
+}
+
 /* Hand-off links: the studio page asks for one (POST /api/share) and a network's upload page open in
    this browser fetches that one file, so the video lands in its upload box without a file picker.
    One random token per file, valid 15 minutes, only for files the studio already serves. Nothing else
@@ -2772,6 +2817,7 @@ const ROUTES = [
   reelsRoutes({ HOUSE, planCheck, recutSearched, reviewAndStamp, wordsGate, madeOf, aiNotes, ask, manifests, reviewRows, send, body }),
   activityRoutes({ RENDERS, ask, PROBLEMS, tickProblems, writeEvent, send, body }),
   notifyRoutes({ alerts: ALERTS, body, send }),
+  anywhereRoutes({ door: DOOR, tail: tailscale(), port: PORT, doorSwitch, cut: (id, but) => { for (const [r, d] of doorOpen) if (d === id && r !== but) r.destroy(); }, trouble: () => doorError, body, send }),
   gameRoutes({ view: gameView, keep: GAME_KEPT, body, send, today: () => wall(Date.now(), AUDIENCE_TZ).day, tz: AUDIENCE_TZ }),
   agentRoutes({ log: AGENTS, command: agentConnect, send }),
   assistantRoutes({ assistant: ASSISTANT, body, send, guard: diskGuard }),
@@ -2790,13 +2836,17 @@ const server = createServer((req, res) => {
     if (res.headersSent) res.destroy(); else send(res, 500, { error: "The studio could not answer that." });
   });
 });
-async function answer(req, res) {
+server.requestTimeout = UPLOAD_MS;
+function secureHeaders(res) {
   // No other site may show the studio inside a frame: a see-through frame could line Approve or Post up under a decoy
   // button (security review 13 Nov). The studio never frames itself.
   res.setHeader("x-frame-options", "DENY");
   res.setHeader("content-security-policy", "frame-ancestors 'none'");
   res.setHeader("x-content-type-options", "nosniff");
   res.setHeader("referrer-policy", "no-referrer");
+}
+async function answer(req, res) {
+  secureHeaders(res);
   // An address Node passes on but no browser asks for ("//", "*"): refused here, before it is read as a link to a host.
   if (!/^\/(?![\\/])/.test(req.url || "") || !URL.canParse(req.url, "http://127.0.0.1")) return send(res, 400, { error: "That is not an address of the studio." });
   // /api/v1/... is /api/...: the address to build on (docs/openapi.yaml). Rewritten before anything looks at it, so every
@@ -2814,7 +2864,7 @@ async function answer(req, res) {
   if (url.pathname.startsWith("/share/") && LOCAL_HOST.test(req.headers.host || "")) return serveShare(req, res, url);
   AGENTS.note(req, res, url);
   let wrongToken = false;
-  if (API_TOKEN) {
+  if (API_TOKEN && !req.door) {
     const known = LOCAL_HOST.test(req.headers.host || "");
     const tried = tokenAttempt(req.headers, url.pathname === "/" ? url.searchParams.get("token") || "" : "", API_TOKEN);
     wrongToken = tried.state === "wrong";
@@ -2832,12 +2882,17 @@ async function answer(req, res) {
     if (known && tried.state === "wrong" && authFails.fail(ip, tried.key)) console.error(authFailLine(from, req.method, url.pathname));
   }
   // With an API token: opening /?token=<token> once (the address printed at start) keeps it in this browser as a cookie.
-  if (API_TOKEN && url.pathname === "/" && url.searchParams.has("token") && LOCAL_HOST.test(req.headers.host || "")
+  if (API_TOKEN && !req.door && url.pathname === "/" && url.searchParams.has("token") && LOCAL_HOST.test(req.headers.host || "")
       && tokenOk({ authorization: `Bearer ${url.searchParams.get("token")}` }, API_TOKEN)) {
     res.writeHead(303, { location: "/", "set-cookie": tokenCookie(API_TOKEN, overHttps(req, trustsProxy(req))), "cache-control": "no-store" });
     return res.end();
   }
-  const why = refusal(req, TRUST);
+  // This port has no lock while there is no token, so nothing that a tunnel or a proxy hands on is answered here: it could
+  // carry this computer's own name and pass for the owner's browser. The way in from outside is the door (atTheDoor).
+  if (!API_TOKEN && !req.door && passedOn(req.headers)) return send(res, 403, { error: "This came through a proxy or a tunnel, and this studio has no lock on this port. Use Settings, Anywhere, or set STUDIO_API_TOKEN (docs/self-host.md).", code: "no_lock" });
+  // A channel's sign-in comes back to this computer's own address, so it cannot end on a phone.
+  if (req.door && (["/api/youtube/connect", "/api/gphotos/connect"].includes(url.pathname) || /^\/(oauth|api\/connect)\//.test(url.pathname) || (url.pathname === "/api/connections" && req.method !== "GET"))) return send(res, 409, { error: "Connect this on the studio's own computer: the sign-in comes back to that computer.", code: "at_the_computer" });
+  const why = req.door ? null : refusal(req, TRUST);
   if (why === "token") return send(res, 401, { error: wrongToken ? "that is not this studio's API token: copy STUDIO_API_TOKEN again from the .env in the studio's folder"
     : "this studio asks for its API token: open the address it printed when it started (…/?token=…), or send Authorization: Bearer <STUDIO_API_TOKEN>" });
   if (why === "host") return send(res, 403, { error: `the studio does not answer to the name "${String(req.headers.host || "").slice(0, 100)}": add it to STUDIO_ALLOWED_HOSTS (docs/self-host.md)` });
@@ -2846,9 +2901,15 @@ async function answer(req, res) {
     if (req.method === "GET" && url.pathname === "/") {
       // The optional Mushi Mushi report button (docs/integrations.md): off unless .env names a Mushi app and its key.
       const mushi = { MUSHI_PROJECT_ID: process.env.MUSHI_PROJECT_ID || FILE_ENV.MUSHI_PROJECT_ID, MUSHI_API_KEY: process.env.MUSHI_API_KEY || FILE_ENV.MUSHI_API_KEY };
-      const nonce = randomBytes(18).toString("base64"), page = withReportButton(assemblePage(ROOT), mushi);
+      const nonce = randomBytes(18).toString("base64"), page = withReportButton(linkedPage(ROOT), mushi);
       res.setHeader("content-security-policy", pagePolicy(nonce, page.includes("mushi.loader.global.js")));
       return sendText(res, 200, page.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-studio-build": BUILD });
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/ui/")) {  // the page's own style and script (ui.mjs linkedPage): the name changes with the content
+      const f = pageFile(url.pathname, req.headers["accept-encoding"]);
+      if (!f) return send(res, 404, "no", "text/plain");
+      res.writeHead(200, { "content-type": f.type, "content-length": f.body.length, ...(f.encoding ? { "content-encoding": f.encoding } : {}), vary: "accept-encoding", "cache-control": "private, max-age=31536000, immutable" });
+      return res.end(f.body);
     }
     /* The Lazycow icon set (server/brand): favicons, app icons, the mascot, and the web app manifest. */
     if (req.method === "GET" && (url.pathname === "/favicon.svg" || url.pathname === "/favicon.ico" || url.pathname.startsWith("/brand/"))) {
@@ -2876,7 +2937,7 @@ async function answer(req, res) {
       return sendText(res, 200, readFileSync(join(ROOT, DOC_PATHS[name]), "utf8"), { "content-type": "text/plain; charset=utf-8", "cache-control": "no-cache" });
     }
     if (req.method === "GET" && url.pathname === "/api/health") {
-      return send(res, 200, HEALTH_PRIVATE && !tokenOk(req.headers, API_TOKEN) ? { ok: true } : healthView());
+      return send(res, 200, HEALTH_PRIVATE && !req.door?.device && !tokenOk(req.headers, API_TOKEN) ? { ok: true } : healthView());
     }
     if (req.method === "POST" && url.pathname === "/api/restart") {
       const b = await body(req);
@@ -2943,6 +3004,15 @@ async function answer(req, res) {
           env: agentConnect().env, tokenByHand: !!API_TOKEN && String(FILE_ENV_BASE.STUDIO_API_TOKEN || "").trim() !== API_TOKEN, version: PKG.version, platform: process.platform, docker: existsSync("/.dockerenv") } });
     }
     /* The HTTP API's own description (OpenAPI 3.1), for tools and people who call the studio from a script. */
+    if (req.method === "GET" && url.pathname.replace(/\/$/, "") === "/api") {  // the front door for a programmer
+      const index = apiIndex(readFileSync(join(ROOT, "docs", "openapi.yaml"), "utf8"), readFileSync(join(ROOT, "docs", "api.md"), "utf8"),
+        req.door ? `https://${req.door.host}` : `${overHttps(req, trustsProxy(req)) ? "https" : "http"}://${req.headers.host}`);  // the address it was opened at
+      res.setHeader("vary", "accept, accept-language");
+      if (!wantsHtml(req.headers.accept)) return send(res, 200, index);
+      const nonce = randomBytes(18).toString("base64"), lang = url.searchParams.get("lang") || (/^\s*ja\b/.test(req.headers["accept-language"] || "") ? "ja" : "en");
+      res.setHeader("content-security-policy", pagePolicy(nonce, false));
+      return sendText(res, 200, apiHtml(index, { nonce, lang, token: !!API_TOKEN }), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    }
     if (req.method === "GET" && url.pathname === "/api/openapi.yaml") {
       return sendText(res, 200, readFileSync(join(ROOT, "docs", "openapi.yaml"), "utf8"), { "content-type": "application/yaml; charset=utf-8", "cache-control": "no-store" });
     }
@@ -2951,7 +3021,9 @@ async function answer(req, res) {
       res.write(": connected\n\n");
       streams.add(res);
       for (const job of jobs.values()) if (job.status === "queued" || job.status === "running") writeEvent("job", jobView(job));
-      const beat = setInterval(() => res.write(": ping\n\n"), 15000);
+      // A device removed in another studio, or a door shut since, ends the news here too.
+      const gone = () => req.door && (!DOOR.on(PORT) || (req.door.device && !DOOR.who(req.headers)));
+      const beat = setInterval(() => { if (gone()) res.end(); else res.write(": ping\n\n"); }, 15000);
       req.on("close", () => { clearInterval(beat); streams.delete(res); });
       return;
     }
@@ -2988,7 +3060,11 @@ async function answer(req, res) {
       if (!/^[A-Za-z0-9_.-]+\.ttf$/.test(name)) return send(res, 404, "no", "text/plain");
       const full = join(ROOT, "public", "fonts", name);
       if (!existsSync(full)) return send(res, 404, "no", "text/plain");
-      res.writeHead(200, { "content-type": "font/ttf", "cache-control": "max-age=86400" });
+      // A font file never changes under its name: kept for 30 days. Over the network it goes out packed (1.4 MB for 2.5).
+      const head = { "content-type": "font/ttf", "cache-control": "max-age=2592000", vary: "accept-encoding" };
+      const br = (req.door || MODE.remote) && /\bbr\b/.test(req.headers["accept-encoding"] || "") ? await packed(full) : null;
+      if (br) { res.writeHead(200, { ...head, "content-encoding": "br", "content-length": br.length }); return res.end(br); }
+      res.writeHead(200, { ...head, "content-length": statSync(full).size });
       return createReadStream(full).pipe(res);
     }
     if (req.method === "GET" && url.pathname === "/file") {
@@ -3009,6 +3085,9 @@ async function answer(req, res) {
       if (act === "approve") {  // words over the wrong picture wait for a person who checked them (trust.mjs wordsRefusal)
         const why = wordsGate(payload.slug.replace(/^story-/, ""), payload.wordsChecked === true);
         if (why) return send(res, 409, why, "text/plain; charset=utf-8");
+        // A new version on its way: the finished render waits for a yes of its own (reels.py _register), so this one would be lost without a word.
+        const j = jobs.get(payload.slug.replace(/^story-/, ""));
+        if ((j?.status === "running" || (j?.status === "queued" && !j.unlessApproved)) && ["build", "remix"].includes(j.kind)) return send(res, 409, "This reel is being made again right now. Watch the new version when it is ready, then approve it.", "text/plain; charset=utf-8");
         // A shot with a new picture: the video a person watched is not the reel's plan any more.
         const { reels } = await sharedRead("overview", () => ask({ cmd: "overview" }));
         if (reels.find((r) => r.slug === payload.slug.replace(/^story-/, ""))?.picturesPending) return send(res, 409, "A shot of this reel has a new picture that is not in the video yet. Make the reel again, watch it, then approve it.", "text/plain; charset=utf-8");
@@ -3069,5 +3148,9 @@ server.once("listening", () => {
   // The helper's first reel list loads its models and reads every reel (30 to 50 s on 2 Dec 2026, against 4 to 8 s after):
   // asked now, so a page opened after a restart shares this call (sharedRead) or finds the helper warm.
   sharedRead("overview", () => ask({ cmd: "overview" })).catch(() => {});
+  linkedPage(ROOT);  // the page's files are packed now, not while somebody waits for them
+  // The copy before this one may still hold the door's port for a moment (a restart).
+  const openDoor = (left = 40) => DOOR.on(PORT) && doorSwitch(true).then((ok) => { if (!ok && left) setTimeout(openDoor, 500, left - 1).unref(); else if (!ok) console.error(`Anywhere: ${doorError}`); });
+  openDoor();
 });
 listen();

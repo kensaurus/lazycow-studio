@@ -178,7 +178,7 @@ Object.assign(I18N.ja, {
   "p30_ph.ok": "予約はすべて送り先があります。予約を相手側で持つSNSは、PCが止まっていても投稿されます。",
   "p30_ph.drawer": "このPCが{t}に送ります。その時刻にPCとスタジオを起動しておいてください。",
 });
-Object.assign(I18N.en, { "p30_fh.more": "The runway, cameras and where it was filmed" });
+Object.assign(I18N.en, { "p30_fh.more": "Your cameras, and where you filmed" });
 Object.assign(I18N.ja, { "p30_fh.more": "素材の残り・カメラ・撮影場所" });
 /* BL-210 (30 Nov 2026): on a phone the checks and Runs by itself under the schedule fold (1,201 px of a 3,078 px page).
    BL-259 (2 Dec): a desktop folds them too (open, Posting was 2.2 screens; the summary still says how many to look at

@@ -1,7 +1,8 @@
 # The HTTP API, in five calls
 
 The studio page, the MCP server and your own scripts all use the same local API. This page is the short way in. Every
-route, field and answer is in [openapi.yaml](openapi.yaml).
+route, field and answer is in [openapi.yaml](openapi.yaml). With the studio running, `http://127.0.0.1:4317/api` shows the
+same five calls ready to copy, and every route with a search box.
 
 **Before you start:** the studio must be running. It answers at `http://127.0.0.1:4317`, on this computer only. Build on
 the `/api/v1/` paths: a change that would break your script gets a new number.

@@ -17,7 +17,7 @@ function gmTake(v) {
   const was = JSON.stringify({ ...GM.v, at: 0 }), wore = JSON.stringify(GM.v?.wear); GM.v = v; gmDress();
   if (was === JSON.stringify({ ...v, at: 0 })) return;
   gdPaint(wore !== JSON.stringify(v.wear));
-  if (atHome() && page === "pasture") renderHome(true); else if (atHome() && page === "home" && document.querySelector("#home .rp")) { const el = document.querySelector("#home .gm-today"), t = gmTodayHtml(); if (el && t) el.outerHTML = t; else renderHome(true); }
+  if (atHome() && page === "pasture") renderHome(true); else if (atHome() && page === "home" && document.querySelector("#home .rp")) { const el = document.querySelector("#home .rp > .jp"); if (el) el.outerHTML = lpaStripHtml(); }
   if (!v.known) return;
   if (v.first) post("/api/game", { seen: true }).catch(() => {});  // what was there before the pasture opened is not cheered
   else if (v.on && v.fresh.length) gmCheer(v);
@@ -179,12 +179,12 @@ function renderPasture() {
   gmSee.disconnect(); const m = $("#home .gm-scene"); gmFit(); gmSee.observe(m);
   if (f) $(`#home .gm ${f}`)?.focus({ preventScroll: true });
 }
-/** This week on Today: the three goals as one line of a game. Nothing when it is switched off. */
-function gmTodayHtml() {
-  const v = GM.v; if (!v?.known || !v.on) return "";
-  return `<section class="gm-today" aria-label="${esc(tr("gm.t.week"))}"><a class="gm-in" href="#/pasture"><i class="gm-flag" aria-hidden="true"></i><b>${esc(tr("gm.t.week"))}</b></a>
-    <ol>${v.goals.map((g) => `<li class="s-${GM_SEC[g.id]}${g.done ? " done" : ""}"><a href="${ctHref(g.page)}" title="${esc(gmT(g).line)}"><i class="gm-ico" aria-hidden="true">${ico(g.done ? "check" : GM_ICON[g.id])}</i><span><b>${esc(gmT(g).title)}</b>${gmBar(g)}</span><span class="gm-n">${esc(gmCount(g))}</span></a></li>`).join("")}</ol>
-    <a class="gm-when" href="#/pasture" data-gmplan="1">${ico("cal", "sm")}${esc(v.plan && ["ahead", "today"].includes(v.plan.state) ? tr("gm.filming", { d: `${gmDay(v.plan.day)}, ${v.plan.time}` }) : tr("gm.pickday"))}</a></section>`;
+/** This week's goal of a step (film, make, post), under the step's own number on Today; a booked filming day instead of the count.
+    It was a row of its own in the letters of a game, over the same three steps (27 Dec 2026). Nothing when it is switched off. */
+function gmStepHtml(sec) {
+  const v = GM.v, g = v?.known && v.on ? v.goals.find((x) => GM_SEC[x.id] === sec) : null; if (!g) return "";
+  const day = g.id === "film" && !g.done && v.plan && ["ahead", "today"].includes(v.plan.state) ? tr("gm.filming", { d: `${gmDay(v.plan.day)}, ${v.plan.time}` }) : "";
+  return `<a class="jp-goal${g.done ? " done" : ""}" href="#/pasture" data-gmstep="${sec}" title="${esc(`${tr("gm.t.week")}: ${gmT(g).title}. ${gmT(g).line}`)}"><span>${esc(day || tr("gm.t.week"))}</span>${gmBar(g)}<b>${g.done ? ico("check", "sm") : ""}${esc(gmCount(g))}</b></a>`;
 }
 
 /* ---- What happens when you touch things ---- */
@@ -216,12 +216,13 @@ function gmWalk(e) {
 }
 /** Something is done or new in the box: said once, with pixels in the air, and then kept as told. */
 function gmCheer(v) {
+  gmCheer.waits = atHome() && ["home", "pasture"].includes(page) && !document.querySelector("#home > .fj") ? null : v; if (gmCheer.waits) return;  // only on Today and in the pasture, and never over a first video (it stood on Approve): elsewhere it waits
   const goals = v.fresh.filter((id) => id.includes("@")), won = [...v.items, ...v.friends].filter((x) => v.fresh.includes(x.id)), wear = won.find((x) => x.on), id = goals.find((g) => g.startsWith("all@")) ? "all" : goals[0]?.split("@")[0];
   post("/api/game", { seen: true }).then((x) => { GM.v = { ...GM.v, fresh: x.fresh, first: x.first }; }).catch(() => {});
   if (!id && !won.length) return;
   const say = id === "all" ? tr("gm.c.all") : id ? gmT(v.goals.find((g) => g.id === id)).line : tr(wear ? "gm.c.new" : "gm.c.pal"), more = won.slice(0, 3).map(gmT).join(lang === "ja" ? "、" : ", ") + (won.length > 3 ? " …" : "");
   document.querySelector(".gm-cheer")?.remove();
-  const el = document.createElement("div"); el.className = `gm-cheer${location.hash.startsWith("#/review") ? " aside" : ""}`; el.setAttribute("role", "status");  // aside: on Review, Approve sits in the middle
+  const el = document.createElement("div"); el.className = "gm-cheer"; el.setAttribute("role", "status");
   el.innerHTML = `${pxCow()}<p><b>${esc(say)}</b>${more ? `<span>${esc(id ? tr("gm.c.also", { x: more }) : more)}</span>` : ""}</p>${wear ? `<button type="button" class="gm-wearit" data-gmwear="${wear.id}" data-on="${wear.on}">${esc(tr("gm.c.wear"))}</button>` : ""}<button type="button" class="gm-x" data-gmshut="1" aria-label="${esc(tr("al.close"))}">${ico("x", "sm")}</button>`;
   document.body.append(el); clearTimeout(gmCheer.t); gmCheer.t = setTimeout(() => el.remove(), 14_000);
   if (moCalm()) return;
@@ -232,11 +233,12 @@ function gmCheer(v) {
     s.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx * .7}px, ${-up}px)`, opacity: 1, offset: .35, easing: "ease-in" }, { transform: `translate(${dx}px, ${180 + (i * 29) % 160}px)`, opacity: 0 }], { duration: 1500 + (i * 53) % 900, easing: "cubic-bezier(.1, .7, .4, 1)" }).onfinish = () => s.remove();
   }
 }
+addEventListener("hashchange", () => { if (!/^#\/(home|pasture)?$/.test(location.hash)) document.querySelector(".gm-cheer")?.remove(); });  // it covered the buttons of the next page
+addEventListener("hashchange", () => setTimeout(() => { if (gmCheer.waits) gmCheer(gmCheer.waits); }, 600));
 const gmShow = (tab) => { GM.tab = tab; GM.edit = false; GM.day = GM.time = ""; GM.what = null; };
 document.addEventListener("click", (e) => {
   const on = (s) => e.target.closest?.(s); let b;
   if (on("[data-gmshut]")) { on(".gm-cheer").remove(); return; }
-  if (on("[data-gmplan]")) { gmShow("plan"); if (page === "pasture") renderHome(true); return; }
   if ((b = on("[data-gmtab]"))) { gmShow(b.dataset.gmtab); renderHome(true); $(`#gmt-${GM.tab}`)?.focus({ preventScroll: true }); return; }
   if ((b = on("[data-gmsize]"))) { gmSave({ sizes: { [b.dataset.gmsize]: Number(b.dataset.n) } }); return; }
   if ((b = on("[data-gmwear]"))) { const { gmwear: id, on: at } = b.dataset, off = !b.closest(".gm-cheer") && GM.v.wear[at] === id; b.closest(".gm-cheer")?.remove(); gmSave({ wear: { [at]: off ? null : id } }); return; }

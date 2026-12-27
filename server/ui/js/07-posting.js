@@ -190,7 +190,18 @@ function renderPosting() {
   if (!R.length && !postsLog.some((x) => x.network !== "all")) {
     // Nothing made, nothing posted: one sentence and the way forward, not an empty calendar.
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting")])}</div>
-      ${stageHtml({ say: tr("pe.none"), sub: tr("pe.hint"), act: `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>${ftShown("videos") ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("vid.see")}</a>` : ""}<a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("pe.accounts")}</a>` })}`;
+      ${stageHtml({ say: tr("pe.none"), sub: tr("pe.hint"), act: footNone() ? ctNextKey() : `<button class="rp-key" data-openmaker="1" data-kind="make">${ico("clapper")}${tr("act.make")}</button>${ftShown("videos") ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("vid.see")}</a>` : ""}<a class="btn" href="#/accounts" data-kind="open">${ico("user", "sm")}${tr("pe.accounts")}</a>` })}`;
+    return;
+  }
+  // Videos, but no network they could go to and nothing ever booked: the one thing that is missing, not an empty calendar
+  // with a legend of seven lines (a newcomer's first approved video, 27 Dec 2026).
+  const w = booked ? null : rvWhere();
+  if (w && !w.ready.length && lsGet("studio.byhand", "") !== "1") {
+    const r = [...R].filter((x) => x.hook).sort((a, b) => (b.status === "approved") - (a.status === "approved") || (b.updated || 0) - (a.updated || 0))[0], yes = r?.status === "approved";
+    const art = r ? `<div class="po-1" aria-hidden="true"><img src="${thumb(r.hook, 480)}&v=${r.updated || 0}" alt=""><div>${POST_NETS.slice(0, 6).map((n) => netLogo(chOf(n))).join("")}</div></div>` : "";
+    $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.posting")])}</div>
+      ${stageHtml({ cls: art ? "drawn po-first" : "", art, say: tr("pe.where"), sub: tr("pe.wheresub"), act: `<a class="btn rp-key" href="#/accounts" data-kind="bring">${ico("link")}${esc(tr("rv.nonet.go"))}</a>${yes ? `<button type="button" class="btn" data-fjphone="${esc(r.slug)}" data-kind="open">${ico("phone", "sm")}${esc(tr("p30_pk.btn"))}</button>` : needsReview().length ? `<a class="btn" href="#/review" data-kind="open">${ico("eye", "sm")}${esc(tr("nav.review"))}</a>` : ""}<button type="button" class="btn" data-pobyhand="1" data-kind="open">${ico("cal", "sm")}${esc(tr("pe.byhand"))}</button>` })}`;
+    $("#home [data-pobyhand]").onclick = () => { lsSet("studio.byhand", "1"); renderHome(true); };  // no account needed: the week, with reminders
     return;
   }
   if (!SEGMENTS.includes(homeFilter)) homeFilter = "all";
@@ -215,7 +226,7 @@ function renderPosting() {
     filter = jnFilter(postNetBar(upcoming), vxPostBar(onNet));
     body = `${postView === "lanes" ? lanesWeekHtml() : postView === "cal" ? calHtml(list, repeats)
       : shListHtml([...days.entries()], repeats)}
-      ${p30Fold(`<div class="pstatus" data-anchor="checks">${checks.join("")}${autoHtml()}</div>`, checks.length)}${healthStrip()}`;
+      <div class="po-foot">${p30Fold(`<div class="pstatus" data-anchor="checks">${checks.join("")}${autoHtml()}</div>`, checks.length)}${healthStrip()}</div>`;
   } else if (postTab === "reels") {
     // What goes out next is on top: reels with a post coming up, soonest first; then reels waiting for a
     // plan (approved before unreviewed, newest first); then what is out, shelved or still being made.
@@ -256,12 +267,12 @@ function renderPosting() {
     body = list.length ? shSentHtml(list) : stageHtml({ say: tr("posting.norecent"), sub: tr("posting.norecenthint") });
   }
   $("#home").innerHTML = `
-    <div class="pagehead">${crumbs([tr("nav.posting")])}<span class="meta">${tr("posting.sum", { n: upcoming.length })}</span><span class="grow"></span>
+    <div class="pagehead">${crumbs([tr("nav.posting")])}<span class="grow"></span>
       ${upcoming.length || stp ? `<button id="stpOpen" title="${esc(tr("stp.opentip"))}" data-kind="drop">${ico("pause", "sm")}${tr("stp.open")}</button>` : ""}
       ${counts.topost ? `<button class="primary" id="openPlanner" data-kind="send">${ico("cal", "sm")}${tr("plan.open")}</button>`
         : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
-    ${(postsFailed || overviewFailed) && (postsError || overviewError) ? `<div class="notice warn" role="status">${ico("alert", "sm")}<span>${esc(tr("load.servererr", { e: postsError || overviewError }))}</span></div>` : ""}${p30Health()}
-    <div class="jn-bar"><nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}</nav>${filter}</div>
+    ${(postsFailed || overviewFailed) && (postsError || overviewError) ? `<div class="notice warn" role="status">${ico("alert", "sm")}<span>${esc(tr("load.servererr", { e: postsError || overviewError }))}</span></div>` : ""}
+    <div class="jn-bar"><nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}</nav>${filter}${p30Health()}</div>
     ${body}
     ${planner ? plannerHtml() : ""}${stp ? stopHtml() : ""}`;
   const qi = $("#postQ"); if (qi && postFocus) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }

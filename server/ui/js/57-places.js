@@ -63,11 +63,13 @@ function ctPaint() {
 }
 
 /* ---------- The one thing to do next ---------- */
+/** Where videos come in. A studio with nothing in it has one start page, Today; three pages had a box of their own. */
+const ctAdd = () => (overviewLoaded && footNone() && !suMade() ? "#/home" : "#/footage/sources");
 function ctNext() {
   const n = (id) => ctPlace(id).n || 0, ready = overview.reels.filter(readyToPost).length;
   const what = nextUp({ clips: overview.library?.ranch || overview.library?.total || 0, made: n("reels") + n("videos") + n("product") + n("photos"), review: n("review"), ready, booked: n("posting"), sent: n("posting/sent") });
   const c = what === "review" ? n("review") : ready;
-  return { what, n: c, ...{ review: { href: "#/review", icon: "eye", kind: "open" }, book: { href: "#/posting", icon: "cal", kind: "open" }, add: { href: "#/footage/sources", icon: "plus", kind: "bring" },
+  return { what, n: c, ...{ review: { href: "#/review", icon: "eye", kind: "open" }, book: { href: "#/posting", icon: "cal", kind: "open" }, add: { href: ctAdd(), icon: "plus", kind: "bring" },
     make: { href: "#/reels", icon: "clapper", kind: "make" }, wait: { href: "#/posting", icon: "cal", kind: "open" }, learn: { href: "#/results", icon: "wave", kind: "open" } }[what] };
 }
 const ctKey = (href, icon, words, kind = "open", attrs = "") => `<a class="btn rp-key" href="${href}" data-kind="${kind}" ${attrs}>${ico(icon)}${esc(words)}</a>`;
@@ -127,6 +129,8 @@ function peekShut(back = false) {
 if (matchMedia("(hover: hover) and (min-width: 761px)").matches) {
   document.addEventListener("pointerover", (e) => {
     const btn = e.target.closest?.(".topnav button[data-sec]");
+    if (PEEK.gone && btn?.dataset.sec === PEEK.gone) return;  // just pressed: the page it opened is there, the pointer only rests
+    PEEK.gone = "";
     if (btn && btn !== PEEK.btn) { clearTimeout(PEEK.t); PEEK.t = setTimeout(() => peekOpen(btn), PEEK.el ? 90 : 260); }
     else if (btn || e.target.closest?.("#ctPeek")) clearTimeout(PEEK.t);
     else if (PEEK.el || PEEK.t) { clearTimeout(PEEK.t); PEEK.t = setTimeout(peekShut, 260); }
@@ -144,7 +148,7 @@ document.addEventListener("keydown", (e) => {
   const all = [...PEEK.el.querySelectorAll("a")], to = all.indexOf(at) + (/Right|Down/.test(e.key) ? 1 : -1);
   e.preventDefault(); if (to < 0) peekShut(true); else all[Math.min(to, all.length - 1)].focus();
 }, true);
-document.addEventListener("click", (e) => { if (PEEK.el || PEEK.t) { clearTimeout(PEEK.t); if (!e.target.closest?.("#ctPeek") || e.target.closest("a")) peekShut(); } }, true);
+document.addEventListener("click", (e) => { PEEK.gone = e.target.closest?.(".topnav button[data-sec]")?.dataset.sec || ""; if (PEEK.el || PEEK.t) { clearTimeout(PEEK.t); if (!e.target.closest?.("#ctPeek") || e.target.closest("a")) peekShut(); } }, true);
 document.addEventListener("focusin", (e) => { if (PEEK.el && !e.target.closest?.("#ctPeek, .topnav")) peekShut(); });
 
 /* ---------- Pages with nothing in them: what the page is for, drawn, and usable ----------
@@ -180,7 +184,7 @@ function artFootage(tab) {
 /** Footage with none in it. App videos and explainers are made without any, and that is said. */
 function footEmptyHtml(tab) {
   const made = !overview.reels.some((r) => !r.house && vxType(r) !== "explainer") && (ctPlace("product").n || 0) + (ctPlace("explainer").n || 0) > 0;
-  return stageHtml({ say: tr(`ct.f.${tab}`), sub: tr(made ? "ct.f.made" : `ct.f.${tab}.s`), cls: "drawn t3", act: ctKey("#/footage/sources", "plus", tr("ct.go.add"), "bring") + (made && ctPlace("product").n ? `<a class="btn" href="#/product" data-kind="open">${esc(ctName("product"))} ${ctPill("product")}</a>` : ""), art: artFootage(tab) });
+  return stageHtml({ say: tr(`ct.f.${tab}`), sub: tr(made ? "ct.f.made" : `ct.f.${tab}.s`), cls: "drawn t3", act: ctKey(ctAdd(), "plus", tr("ct.go.add"), "bring") + (made && ctPlace("product").n ? `<a class="btn" href="#/product" data-kind="open">${esc(ctName("product"))} ${ctPill("product")}</a>` : ""), art: artFootage(tab) });
 }
 /** Words with no line in it yet: type one and see it on a video at once, or keep one your videos already say. */
 const WC = { tab: "", kind: "hook", ja: "", en: "" };

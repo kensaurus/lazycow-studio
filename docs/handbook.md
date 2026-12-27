@@ -33,18 +33,18 @@ Open the studio at **http://127.0.0.1:4317** on the studio computer. If the page
 Only want one reel to start with? [Your first reel](first-reel.md) is the short way: about ten minutes of your time.
 
 New here, with no terminal? Download the release zip, unzip it, read **README.TXT** and double-click **Start Lazycow**
-([how it works](../scripts/bootstrap/README.md)). The studio opens on **Settings**, with a box for your videos. If
+([how it works](../scripts/bootstrap/README.md)). The studio opens on **Today**, with one box for your videos. If
 you like your tours loud, find "90s pop-up tour" with Ctrl K: pop-up windows explain every page, 1999 style. Esc, or **MAKE IT STOP**, ends it.
 
 | | |
 |:--|:--|
-| ![Settings › Overview: six cards, one for each thing a studio needs, with what is set and what is left](img/pages/setup.gif) *Settings comes first in the menu. A new studio opens here, with the box for your videos at the top.* | ![The DO NOT CLICK pop-up tour: 1999-style windows explain each page](img/pages/popups.gif) *The pop-up tour, for the brave. Esc stops it.* |
+| ![Settings › Overview: six cards, one for each thing a studio needs, with what is set and what is left](img/pages/setup.gif) *Settings is the gear in the corner. A card is ticked when that thing is set.* | ![The DO NOT CLICK pop-up tour: 1999-style windows explain each page](img/pages/popups.gif) *The pop-up tour, for the brave. Esc stops it.* |
 
 *The GIFs in this guide are recorded in the author's own studio, for the author's own business. They open, scroll and play pages; none of them approves or books anything. `node scripts/docs-gifs.mjs` records them again.*
 
-A new studio opens on **Settings › Overview**. The number beside Settings says how much is left. The way to your first post, in order:
+A new studio opens on **Today**, with one box for your videos. The number on the gear in the corner says how much is left to set up. The way to your first post, in order:
 
-1. **System** (top bar). Every line is green or amber. A red line says what is missing.
+1. **⋯ › System** (top bar). Every line is green or amber. A red line says what is missing.
 2. **Footage › Add footage › Choose a folder** (or drop your videos in the box on the first page). Pick the folder or drive with your videos, or press **Add from Google Photos** under **Other ways**. Tagging starts by itself.
 3. **Settings › General › This project**. Type your name, link and hashtags, and the words the studio must never use.
 4. **Make › New video**. A new project has no themes yet: pick the ready-made story closest to your place (cafe, guesthouse or inn, campsite, shop, restaurant, or one for any place) and its first reel is made. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
@@ -101,7 +101,7 @@ Under it:
 - **Since yesterday evening**: what went out, what was made, and what stopped, each failed job named with its reason.
 - **Going out next**: the next posts with their time, network and reel, and the last 7 days' views.
 
-The other tabs are **The way** (a map of the five steps, see [the cow at the foot of the page](#the-cow-at-the-foot-of-the-page)) and **History**.
+The other tabs are **The way** (a map of the five steps, see [the bar at the foot of the page](#the-bar-at-the-foot-of-the-page)), **The pasture** and **History**.
 
 ### More tools
 
@@ -334,11 +334,11 @@ section at the bottom (folded to one line; click it) adds the month's pace and t
 
 ![Settings › AI › Spending limits: the limit per reel, per day and in total, and what has been spent](img/keys-ai.webp)
 
-### The cow at the foot of the page
+### The bar at the foot of the page
 
 ![Today › The way: a pixel map of the five steps; a press on a stop walks the cow there and shows what to do](img/pages/way.gif)
 
-She says what the page is for, gives tips for better videos and for reaching more people, and shows the next page. Press **Another tip** for more, the cow for the whole way (**Today › The way**), or the x to send her away. The small cow in the bar at the foot calls her back. On a phone or in a narrow window, press her words first: the box opens with all of it. Tips about a network link to that network's own page.
+It says what the studio does now, what the page is for, and which page comes next. Press **Another tip** for tips on better videos and on reaching more people, or the x to hide them; **Tips** brings them back. The whole way is a map: **Today › The way**. On a phone, press the round key with the light bulb. Tips about a network link to that network's own page.
 
 The number on a tab says how much is in it. Yellow means something waits for you.
 
@@ -346,7 +346,7 @@ The number on a tab says how much is in it. Yellow means something waits for you
 
 ![Today › The pasture: flowers for clips, a barn and a windmill for videos, letters in the sky for posts, and three goals for the week](img/pages/pasture.gif)
 
-**Today › The pasture** shows everything you have made as a place that grows, with three small goals for the week. Press **+** and **-** to choose how big they are. **Filming day** keeps a day, a time and what you want to film. **Dress up** has things for the cow, and new ones come as you go on. A missed week takes nothing away. **Weekly goals on Today** at the foot of the panel switches it off. Why it works like this: [The pasture](pasture.md).
+**Today › The pasture** shows everything you have made as a place that grows, with three small goals for the week. Press **+** and **-** to choose how big they are. **Filming day** keeps a day, a time and what you want to film. **Dress up** has things for the cow, and new ones come as you go on. A missed week takes nothing away. Each goal also stands in the card of its step on Today; **Weekly goals on Today** at the foot of the panel switches that off. Why it works like this: [The pasture](pasture.md).
 
 ## Every week (10 minutes)
 
@@ -517,9 +517,9 @@ HyperFrames is not installed with the studio. Press **Install HyperFrames** in t
 
 To make your own design, copy the folder `engines/hyperframes/starter`, change its `index.html` (the styles, the fonts in `media/fonts`, the GSAP motion), and give the copy's folder in **Your design folder**. Keep the `<!-- lazycow:scene -->` line: the studio writes the reel there. Explainers, long videos and product videos are always drawn by Remotion. The same setting is `GET`/`POST /api/render-engine` and the `render_engine` MCP tool.
 
-### Layers (V2)
+### Layers (On top)
 
-The V2 row on the timeline holds cutaways (a detail shot for about a second) and insets (a paper print of a second clip). Click one to change it to the other kind, or to remove it. Then press **Save & render**.
+The **On top** row on the timeline holds cutaways (a detail shot for about a second) and insets (a paper print of a second clip). Click one to change it to the other kind, or to remove it. Then press **Save & render**.
 
 ### Words follow the voice, natural sound, headline behind
 
@@ -1102,4 +1102,4 @@ The same word can sit on different counts (30 Nov 2026: an outside review found 
 | Main / a2, a3 | A project's YouTube channels: main gets the Shorts, the others are extra channels |
 | House reel | One of four fixed reels (view, fire, field, winter) that you review one by one (the original ranch workspace only) |
 | Word bank | Every approved headline and line (Make › Words) |
-| V2 / layer | A second picture over the main shots: a cutaway or an inset |
+| On top / layer | A second picture over the main shots: a cutaway or an inset |

@@ -260,7 +260,7 @@ function startSteps() {
   // "Your first day" orders it). Signing in to networks first stood between a new person and the first thing they make.
   return [
     system, footage,
-    { ok: !!AUD_TZ, key: "setup.tz", optional: true, run: () => goPage("setup") },
+    { ok: suNamed(), set: true, key: "setup.tz", optional: true, run: () => goPage("setup") },
     { id: "reel", icon: "film", make: true, ok: overview.reels.some((r) => !r.house && r.rendered), key: "setup.reels", run: () => openMaker() },
     { ok: overview.reels.some((r) => !r.house && r.status === "approved"), key: "setup.review", optional: true, run: () => goPage("review") },
     { id: "network", set: true, icon: "link", href: "#/accounts", ok: Object.values(connections || {}).some((c) => c?.connected) || !!yt.connected || booked, key: "setup.connect", run: () => goPage("accounts") },
@@ -279,9 +279,9 @@ let startKnown = false, startAsking = false;
 async function askStartFacts() {
   if (startAsking) return; startAsking = true;
   try {
-    const [c, y, p] = await Promise.all([api("/api/connections"), api("/api/youtube"), api("/api/posts"),
-      overview.reels.some((r) => !r.house) || vlogView ? null : api("/api/vlogs").then((v) => { vlogView = v; })]);  // a project of long videos has steps of its own
-    connections = c || {}; yt = y || yt; if (Array.isArray(p) && !postsLog.length) postsLog = p;
+    const [c, y, p,, b] = await Promise.all([api("/api/connections"), api("/api/youtube"), api("/api/posts"),
+      overview.reels.some((r) => !r.house) || vlogView ? null : api("/api/vlogs").then((v) => { vlogView = v; }), brandView || api("/api/brand").catch(() => null)]);  // without its answer the name is not known, which is not "left"  // a project of long videos has steps of its own
+    connections = c || {}; brandView ||= b; yt = y || yt; if (Array.isArray(p) && !postsLog.length) postsLog = p;
     startKnown = true; paintStartChip();
   } catch { setTimeout(() => { startAsking = false; }, 60_000); }
 }
@@ -293,6 +293,7 @@ function paintStartChip() {
   b.hidden = !left;
   setupSeen();
   b.textContent = left || ""; b.title = left ? tr(left === 1 ? "su.left1" : "su.leftn", { n: left }) : "";
+  const set = document.getElementById("setBtn"); if (set) { set.title = [tr("nav.settings"), b.title].filter(Boolean).join(" · "); set.setAttribute("aria-label", set.title); }
 }
 function palOpen(mode = "all", q = "") {
   const opener = document.activeElement;
@@ -352,7 +353,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || pal || !atHome()) return;
   if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.isContentEditable) return;
   if (document.querySelector(".lightbox, .modal.on, #wsModal .wsbox, .ctxmenu")) return;
-  if (/^[0-6]$/.test(e.key)) { const b = document.querySelector(`.topnav [data-sec="${["today", ...STEPS, "settings"][+e.key]}"]`); if (b) { e.preventDefault(); location.hash = "#/" + b.dataset.page; } return; }
+  if (/^[0-6]$/.test(e.key)) { const b = document.querySelector(`header button[data-sec="${["today", ...STEPS, "settings"][+e.key]}"]`); if (b) { e.preventDefault(); location.hash = "#/" + b.dataset.page; } return; }
   if (e.key === "[" || e.key === "]") {
     // Every tab of the current section, sub-tabs included (Posting's three, Results' log tabs, Ideas' tools); in simple
     // mode only the tools it shows, and the one open now.
@@ -685,7 +686,7 @@ document.addEventListener("auxclick", (e) => {
   e.preventDefault(); openTab(h);
 });
 document.addEventListener("contextmenu", (e) => {
-  const tab = e.target.closest(".topnav [data-page], .appfoot [data-goto]");
+  const tab = e.target.closest(".topnav [data-page], #setBtn, .appfoot [data-goto]");
   if (!tab || e.shiftKey) return;
   e.preventDefault(); closeCtx();
   const m = document.createElement("div"); m.className = "ctxmenu"; m.setAttribute("role", "menu");
@@ -776,6 +777,7 @@ function tipShow(el) {
   // 0,0 and the tip would stick in the top-left corner over the project chip, taking its clicks.
   if (!el.isConnected) return;
   const text = tipText(el); if (!text) return;
+  if (norm(el.innerText || "") === norm(text) && [el, ...el.querySelectorAll("*")].every((x) => x.scrollWidth <= x.clientWidth + 1 || !x.clientWidth)) return;  // the whole word can be read already
   clearTimeout(tipHideT);
   tipFor = el; tipEl.textContent = text; tipEl.hidden = false;
   const name = (el.getAttribute("aria-label") || el.textContent || "").trim();
@@ -823,6 +825,6 @@ addEventListener("click", (e) => {
 }, true);
 addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".why, span.cnt, .mtr, .nshare > span")) { e.preventDefault(); e.stopPropagation(); e.target.click(); } }, true);
 document.addEventListener("pointerdown", (e) => { tipPress = { x: e.clientX, y: e.clientY }; tipHide(true); });
-addEventListener("hashchange", () => tipHide(true));
+addEventListener("hashchange", () => { tipHide(true); if (pal) palClose(); });  // another page: the help window stayed on top of it
 
 

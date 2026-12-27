@@ -27,7 +27,7 @@ function readyFor(pg) {
 let readyT = 0;
 /* 60 ms on a tab is on the way to a click; a pointer crossing the bar asks for nothing. */
 function readySoon(e) {
-  const t = e.target.closest?.(".topnav [data-page], .subtabs a, a[href^='#/']"); clearTimeout(readyT);
+  const t = e.target.closest?.(".topnav [data-page], #setBtn, .subtabs a, a[href^='#/']"); clearTimeout(readyT);
   if (t) readyT = setTimeout(() => readyFor(t.dataset.page || readyPage(t.getAttribute("href"))), 60);
 }
 document.addEventListener("pointerover", readySoon, { passive: true });

@@ -21,5 +21,5 @@
 .sn-pics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .sn-pic { position: relative; aspect-ratio: 1; background: var(--line); }
 .sn-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sn-pic b { position: absolute; right: 0; bottom: 0; padding: 1px 5px; font-size: 11px; background: var(--ink); color: var(--bg); }
+.sn-pic b { position: absolute; right: 0; bottom: 0; padding: 1px 5px; font-size: 12px; background: var(--ink); color: var(--bg); }
 @media (max-width: 900px) { .sn-body, .sn-two { grid-template-columns: 1fr; } }

@@ -26,8 +26,8 @@ function sbHtml(slug, shots) {
     const on = sbOpen?.slug === slug && sbOpen.shot === x.shot, m = shots?.[i];
     const tip = [tr("sb.shot", { n: x.shot, s: x.sec }), x.shows, x.missing ? tr("sb.missing") : "", x.wrong ? tr("sb.wrong", { w: x.wrong }) : "", v.locked ? "" : tr("sb.tip")].filter(Boolean).join("\n");
     return `<button type="button" class="sbcard${on ? " sel" : ""}${x.wrong || x.missing ? " bad" : ""}" data-sbshot="${x.shot}" data-sbslug="${esc(slug)}" ${v.locked ? "disabled" : ""} aria-expanded="${on}" title="${esc(tip)}" data-kind="open">
-      <span class="rvshot" style="background-image:url('${thumb(m?.thumb || x.thumb || "", 120)}&v=${revCache[slug]?.v || 0}')">${x.wrong || x.missing ? `<i class="rvface">${ico("alert", "sm")}</i>` : m?.faces ? `<i class="rvface" title="${esc(tr("rv.face"))}">${ico("user", "sm")}</i>` : ""}</span>
-      <span class="sbline${same ? " same" : ""}" lang="ja">${same ? "″" : esc(line) || `<i>${esc(tr("sb.nowords"))}</i>`}</span></button>`;
+      <span class="rvshot" style="background-image:url('${thumb(m?.thumb || x.thumb || "", 120)}&v=${revCache[slug]?.v || 0}')">${x.wrong || x.missing ? `<i class="rvface">${ico("alert", "sm")}</i>` : m?.faces > 0 ? `<i class="rvface" title="${esc(tr("rv.face"))}">${ico("user", "sm")}</i>` : ""}</span>
+      <span class="sbline${same ? " same" : ""}" lang="ja">${same ? esc(tr("sb.same")) : esc(line) || `<i>${esc(tr("sb.nowords"))}</i>`}</span></button>`;
   }).join("");
   return `<div class="sbrow" ${v.locked ? `tabindex="0"` : ""} role="group" aria-label="${esc(tr("sb.h"))}">${cards}</div>${sbPanel(slug, v)}`;
 }
@@ -77,6 +77,7 @@ document.addEventListener("click", async (e) => {
     sbOpen = closing ? null : { slug, shot }; sbTyped = null;
     renderHome(true);
     document.querySelector(`[data-sbshot="${shot}"]`)?.focus();  // the redraw made a new button: the keyboard stays on it
+    if (!closing) document.querySelector(".sbsay, .sbpanel")?.scrollIntoView({ block: "nearest" });  // its button lay under the edge of a small window (27 Dec 2026)
     if (!closing) sbAsk(slug, shot);
     return;
   }

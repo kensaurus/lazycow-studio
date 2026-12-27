@@ -23,7 +23,7 @@ const WN = {
     const out = [], add = (lv, key, text, fix, detail = "") => out.push({ lv, key, text, fix, detail });
     const has = new Set(PROB.items.map((i) => i.id));
     const v = sys.verdict?.();
-    if (v === "blocked" || (v === "slow" && innerWidth >= 900)) add(v === "blocked" ? "red" : "amber", "sys", tr(sys.msgKey()), { label: tr("wn.sys"), attrs: 'data-sysopen="1"' });
+    if (v === "blocked" || (v === "slow" && innerWidth >= 900 && sys.health?.verdict !== "ok")) add(v === "blocked" ? "red" : "amber", "sys", tr(sys.msgKey()), { label: tr("wn.sys"), attrs: 'data-sysopen="1"' });
     for (const [k, c] of Object.entries(connections || {})) if (c?.error && !c.connected && !has.has("signin:" + k)) add("red", "conn:" + k, tr("next.reconnect", { n: c.name || NET_NAME[k] || k }), { label: tr("wn.signin"), href: "#/accounts" }, c.error);
     for (const h of autoView?.runs?.health?.items || []) {
       if (h.level === "ok" || has.has("signin:" + h.network) || has.has("check:" + h.network) || connections?.[h.network]?.error) continue;
@@ -125,8 +125,8 @@ const WN = {
     const r = all.filter((x) => x.lv === "red").length, a = all.filter((x) => x.lv === "amber").length, n = this.live(all).length;
     btn.hidden = !n;
     btn.className = `langbtn probbtn ${r ? "red" : a ? "amber" : ""}`;
-    btn.innerHTML = `${ico("alert", "sm")}<span>${n}</span>`;
-    btn.title = n === 1 ? tr("tc.ib.btn1", { w: tr(r ? "tc.ib.red" : "tc.ib.amber") }) : tr("tc.ib.btn", { n, r, a });
+    btn.innerHTML = `${ico(r || a ? "alert" : "list", "sm")}<span>${n}</span>`;  // a reel that waits for a yes is good news, not a warning
+    btn.title = !r && !a ? tr(n === 1 ? "tc.ib.todo1" : "tc.ib.todos", { n }) : n === 1 ? tr("tc.ib.btn1", { w: tr(r ? "tc.ib.red" : "tc.ib.amber") }) : tr("tc.ib.btn", { n, r, a });
     btn.setAttribute("aria-label", btn.title);
     btn.setAttribute("aria-expanded", String(this.open));
   },

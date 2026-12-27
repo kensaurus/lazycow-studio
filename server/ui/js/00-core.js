@@ -29,7 +29,9 @@ const JOB_JA = [[/^finished$/, "完了"], [/^waiting its turn$/, "順番待ち"]
   [/^downloading (\d+) picked items$/, "選んだ$1点を取り込んでいます"], [/^looking for new footage on Drive$/, "ドライブに新しい素材がないか見ています"],
   [/^a closer look on your own vision model$/, "ご自分のAIで、もう少しくわしく見ています"], [/^uploading \S+$/, "動画を送っています"],
   [/^waiting for the helper$/, "ヘルパー待ち"], [/^stopped: some files may be half-made, render again before approving$/, "止めました：途中のファイルがあるかもしれません。承認の前に書き出し直してください"]];
-const jobLabel = (l) => { const t = String(l || ""); if (lang !== "ja") return t; for (const [rx, ja] of JOB_JA) if (rx.test(t)) return t.replace(rx, ja); return t; };
+/* Two steps that spoke to developers ("rendering Story-9x16"), said in both languages. */
+const JOB_FORM = { "9x16": ["tall", "縦"], "16x9": ["wide", "横"], "4x5": ["4:5", "4:5"], "1x1": ["square", "正方形"] };
+const jobLabel = (l) => { const t = String(l || ""), ja = lang === "ja", d = t.match(/^rendering \w+-(9x16|16x9|4x5|1x1)$/), g = t.match(/^grading (\S.*\.\w{2,4})$/); if (d) return ja ? `${JOB_FORM[d[1]][1]}の映像を描いています` : `drawing the ${JOB_FORM[d[1]][0]} version`; if (g) return ja ? `${g[1]} の色を整えています` : `colouring ${g[1]}`; if (!ja) return t; for (const [rx, ja] of JOB_JA) if (rx.test(t)) return t.replace(rx, ja); return t; };
 let revOnly = null;  // a phone opened one reel: Review shows just that one
 /* A photo post's id (a set on Photo posts), as it stands in the posting log beside reels' slugs. */
 const PHOTO_SET_RX = /^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$/;
@@ -194,6 +196,7 @@ async function apiSend(path, opts) {
     const text = await r.text();
     let msg = text, data = null;
     try { data = JSON.parse(text); msg = data.error || text; } catch { /* plain text */ }
+    if (data?.code === "not_paired") location.reload();  // this device was removed: the page to add it again
     if (r.status === 404 && msg === "no") msg = tr("sys.oldserver");
     // A refusal that names its fields (a product render's encoding: [{field, text}]) keeps them for the page.
     throw Object.assign(new Error(plainError(msg, r.status)), { raw: String(msg || r.status), status: r.status, url: data?.url, code: typeof data?.code === "string" ? data.code : "" }, Array.isArray(data?.errors) ? { errors: data.errors } : {});
@@ -308,6 +311,7 @@ const sys = {
     let seen = ""; try { seen = localStorage.getItem("studio.sysSeen") || ""; } catch { /* private mode */ }
     const listed = !document.body.classList.contains("in-editor");  // the pages say it once, in What needs you (20-needs-you.js)
     if ((v === "slow" || v === "blocked") && !listed && seen !== v + h.build) this.say("machine", v === "blocked" ? "bad" : "warn", tr(this.msgKey()), `<button data-sysopen="1" data-kind="open">${tr("sys.why")}</button>`);
+    else if (listed) this.clear("machine");
     this.paintDot();
     if ($("#sysModal").classList.contains("on")) this.render();
   },
@@ -315,10 +319,10 @@ const sys = {
     const h = this.health, v = this.verdict();
     const ja = (c, part) => (lang === "ja" ? SYS_JA[`${c.id}.${part}${part === "fix" ? "." + c.level : ""}`] : null);
     const row = (c) => { const fix = c.fix ? ja(c, "fix") || c.fix : ""; return `<div class="check ${c.level}"><span class="sysdot ${c.level}" style="margin-top:6px"></span><b>${esc(ja(c, "label") || c.label)}</b><span>${esc(c.found)}</span>${fix ? `<span class="fix">${esc(fix)}</span>` : ""}</div>`; };
+    const mine = !!h && h.verdict === "ok" && v !== "ok", pc = !h ? "" : `<h3>${ico("film", "sm")} ${tr("sys.thispc")}</h3><div class="checks">${h.checks.map(row).join("")}</div>`, web = `<h3>${ico("globe", "sm")} ${tr("sys.thisbrowser")}</h3><div class="checks">${(this.browser || []).map(row).join("")}</div>`;  // only the browser or the screen: that comes first
     $("#sysBody").innerHTML = !h ? `<div class="skel skel-line"></div><div class="skel skel-line"></div>` : `
-      <div class="verdict ${v}"><span class="sysdot ${v}"></span><div><b>${tr(VERDICT_KEY[v])}</b><span class="meta">${tr("sys.reeltime", { t: span(h.buildSeconds) })} · ${tr(h.buildSecondsSource === "measured" ? "sys.measured" : "sys.estimated")}</span></div></div>
-      <h3>${ico("film", "sm")} ${tr("sys.thispc")}</h3><div class="checks">${h.checks.map(row).join("")}</div>
-      <h3>${ico("globe", "sm")} ${tr("sys.thisbrowser")}</h3><div class="checks">${(this.browser || []).map(row).join("")}</div>
+      <div class="verdict ${v}"><span class="sysdot ${v}"></span><div><b>${tr(mine ? "sys.v.browser" : VERDICT_KEY[v])}</b><span class="meta">${tr("sys.reeltime", { t: span(h.buildSeconds) })} · ${tr(h.buildSecondsSource === "measured" ? "sys.measured" : "sys.estimated")}</span></div></div>
+      ${mine ? web + pc : pc + web}
       <p class="meta">${esc(h.machine.cpu)} · ${h.machine.ramGb} GB · ${esc(h.machine.platform)} · ${tr("sys.build")} ${esc(h.build)}${h.version ? ` · v${esc(h.version)}` : ""}</p>`;
   },
 };
@@ -357,7 +361,7 @@ async function browserChecks() {
 document.addEventListener("click", async (e) => {
   const x = e.target.closest("[data-sysx]");
   if (x) { const k = x.dataset.sysx; if (k === "machine") { try { localStorage.setItem("studio.sysSeen", sys.verdict() + sys.health?.build); } catch { /* fine */ } } sys.closed.add(k); return sys.clear(k); }
-  if (e.target.closest("#sysBtn") || e.target.closest("[data-sysopen]")) { $("#sysModal").classList.add("on"); sys.render(); return; }
+  if (e.target.closest("#sysBtn") || e.target.closest("[data-sysopen]")) { $("#sysModal").classList.add("on"); sys.clear("machine"); sys.render(); return; }
   if (e.target.closest("#sysClose") || e.target === $("#sysModal")) { $("#sysModal").classList.remove("on"); return; }
   if (e.target.closest("#aboutBtn") || e.target.closest("[data-about]")) { openAbout(); return; }
   if (e.target.closest("#aboutClose, [data-aboutx]") || e.target === $("#aboutModal")) { $("#aboutModal").classList.remove("on"); return; }
@@ -448,20 +452,20 @@ function paintStatus() {
   const st = $("#sbState"), nx = $("#sbNext"), ks = $("#sbKeys"); if (!st) return;
   const busy = overview.reels.filter((r) => typeof busyJob === "function" && busyJob(r));
   const run = busy.find((r) => r.job?.status === "running");
-  const eta = busy.length ? Math.max(...busy.map((r) => r.job?.eta || 0)) : 0;
+  const eta = busy.length ? Math.max(...busy.map((r) => ((r.job?.typical || r.job?.pct >= 25) && r.job.eta) || 0)) : 0;  // an early guess was twice too long (as in 37-first-reel.js)
   const down = !!sys.down;
   const other = [...board.jobs.values()].filter((j) => isActive(j) && !RENDER_KINDS.includes(j.kind));
   const otherTxt = BOARD_GROUPS.map(([g]) => g).concat("other").map((g) => [g, other.filter((j) => groupOf(j) === g).length]).filter(([, n]) => n).map(([g, n]) => `${tr(GROUP_KEY[g])} ${n}`).join(" · ");
   st.className = "sb " + (down ? "m-down" : busy.length || other.length ? "m-busy" : "m-ready");
   if (busy.length || other.length) { st.dataset.goto = "making"; st.title = tr("sb.t.making"); } else { delete st.dataset.goto; st.removeAttribute("title"); }
   st.innerHTML = down ? `<b class="sbm"><i class="led down"></i>${esc(tr("sb.mode.down"))}</b><span>${esc(tr("sb.down"))}</span>`
-    : busy.length ? `<b class="sbm"><i class="led busy"></i>${esc(tr("sb.mode.busy"))}</b><span>${esc(tr("sb.rendering", { n: busy.length, t: eta ? mins(eta) : "…" }))}${run ? `<span class="sbx"> · ${esc(tr("sb.now", { s: reelName(run.slug) }))}</span>` : ""}</span>`
+    : busy.length ? `<b class="sbm"><i class="led busy"></i>${esc(tr("sb.mode.busy"))}</b><span>${esc(eta ? tr("sb.rendering", { n: busy.length, t: mins(eta) }) : tr(busy.length === 1 ? "grp.n1" : "grp.n", { n: busy.length }))}${run ? `<span class="sbx"> · ${esc(tr("sb.now", { s: reelName(run.slug) }))}</span>` : ""}</span>`
     : other.length ? `<b class="sbm"><i class="led busy"></i>${esc(tr("sb.mode.work"))}</b><span>${esc(otherTxt)}</span>`
-    : `<b class="sbm"><i class="led"></i>${esc(tr("sb.mode.ready"))}</b><span>${esc(tr("sb.ready"))}</span>`;
+    : `<b class="sbm"><i class="led"></i>${esc(tr("sb.mode.ready"))}</b><span class="sr">${esc(tr("sb.ready"))}</span>`;
   if (busy.length && otherTxt) st.lastElementChild?.insertAdjacentHTML("beforeend", `<span class="sbx"> · ${esc(otherTxt)}</span>`);
   const next = typeof upcomingPosts === "function" && postsLoaded ? upcomingPosts(1)[0] : null;
-  if (next) { nx.dataset.goto = "posting"; nx.title = tr("sb.t.next"); } else delete nx.dataset.goto;
-  nx.innerHTML = next ? `<b class="sbm">${esc(tr("sb.mode.next"))}</b><span><em>${esc(NET_NAME[next.network] || next.network)}</em> ${esc(untilText(next.at))} · ${esc(reelName(next.slug))}</span>` : "";
+  if (next) { nx.dataset.goto = "posting"; nx.title = `${reelName(next.slug)} · ${tr("sb.t.next")}`; } else delete nx.dataset.goto;
+  nx.innerHTML = next ? `<b class="sbm">${esc(tr("sb.mode.next"))}</b><span><em>${esc(NET_NAME[next.network] || next.network)}</em> ${esc(untilText(next.at))}</span>` : "";
   // "key|what · key|what": the key in a keycap, what it does beside it.
   const keys = atHome() ? (page === "review" ? tr("sb.keysreview") : "") : tr("sb.keyseditor");
   ks.dataset.helpkeys = "1"; ks.title = tr("sb.t.keys");
@@ -574,11 +578,11 @@ function paintNewsPanel() {
 /* Open or shut the bell's panel: under its button, its right edge on the button's (phones: the sheet in 02-retro.css). */
 function newsShow(on, focus) {
   newsOpen = on;
-  const panel = $("#newsPanel"), btn = $("#newsBtn"), r = btn.getBoundingClientRect();
+  const panel = $("#newsPanel"), btn = $("#newsBtn"), r = (btn.offsetWidth ? btn : $("#moreBtn")).getBoundingClientRect();  // on a phone it is an item of the ⋯ menu
   if (on) { panel.style.setProperty("--np-top", `${Math.round(r.bottom + 8)}px`); panel.style.setProperty("--np-right", `${Math.max(8, Math.round(innerWidth - r.right))}px`); }
   panel.hidden = !on; btn.setAttribute("aria-expanded", String(on));
   if (on) { lsSet(NEWS_SEEN, String(Date.now())); paintNews(); }
-  else if (focus) btn.focus();
+  else if (focus) (btn.offsetWidth ? btn : $("#moreBtn")).focus();
 }
 document.addEventListener("click", async (e) => {
   if (e.target.closest("#newsBtn")) { newsShow(!newsOpen); return; }
@@ -650,8 +654,8 @@ function takeOverview(data, typing = false) {
   if (!loadOverview.landed) {
     loadOverview.landed = true;
     const bare = () => /^(#\/?)?$/.test(location.hash);
-    // Nothing in it yet: a new studio opens on Settings, where the box for the videos is and what else there is to set up.
-    if (bare() && !overview.reels.some((r) => !r.house)) { if (footNone()) location.replace("#/setup"); else api("/api/vlogs").then((v) => { if (v?.parts?.some((p) => p.built) && bare()) location.hash = "#/videos"; }).catch(() => {}); }
+    // Nothing in it yet: a new studio stays on Today, which is the one box for the videos (15-home-more.js homeOneHtml).
+    if (bare() && !overview.reels.some((r) => !r.house)) { if (!footNone()) api("/api/vlogs").then((v) => { if (v?.parts?.some((p) => p.built) && bare()) location.hash = "#/videos"; }).catch(() => {}); }
   }
   lastSync = Date.now(); paintSync(); paintStatus();
   paintReelCount();
@@ -870,13 +874,13 @@ function paintJob(j) {
   const was = r.job?.status;
   r.job = j;
   if (reel?.slug === j.slug && !atHome()) {
-    const what = j.kind === "remix" ? "Mixing sound" : j.kind === "youtube" ? "Uploading" : "Rendering";
+    const what = tr(j.kind === "remix" ? "et.mixing" : j.kind === "youtube" ? "et.uploading" : "et.rendering");
     $("#busy").innerHTML = busyChip(j, what);
   }
   const card = document.querySelector(`.rcard[data-open="${CSS.escape(j.slug)}"], [data-fwjob="${CSS.escape(j.slug)}"]`);  // its card, or the desk
   if (!card || was !== j.status || !atHome()) return false;
   const bar = card.querySelector(".live-bar"); if (bar) bar.style.width = (j.pct || 0) + "%";
-  const label = card.querySelector(".live-label"); if (label) label.textContent = j.label || "";
+  const label = card.querySelector(".live-label"); if (label) label.textContent = jobLabel(j.label);
   const sec = card.querySelector(".live-sec"); if (sec) sec.textContent = j.eta != null ? `${j.pct}% · ${mins(j.eta)}` : `${j.seconds || 0}s`;
   return true;
 }
@@ -884,7 +888,7 @@ function paintJob(j) {
 function busyChip(j, what) {
   const stop = j.cancellable ? ` <button class="icon" data-cancel="${esc(j.slug)}" title="${tr("job.stop")}" aria-label="${tr("job.stop")}">${ico("x", "sm")}</button>` : "";
   if (j.status === "queued") return `<span class="chip blue">${ico("hourglass", "sm")} ${what} ${esc(j.slug)}: ${tr("job.queued", { n: j.position })}${j.eta ? ` · <span class="eta">${mins(j.eta)}</span>` : ""}${stop}</span>`;
-  if (j.status === "running") return `<span class="chip warn">${ico("clapper", "sm")} ${what} ${esc(j.slug)} · ${j.pct}% · ${esc(jobLabel(j.label))}${j.eta != null ? ` · <span class="eta">${mins(j.eta)}</span>` : ""}${stop}</span>`;
+  if (j.status === "running") return `<span class="chip warn going" style="--p:${Math.max(2, j.pct || 0)}%">${ico("clapper", "sm")}<b>${what} ${j.pct}%</b><span>${esc(jobLabel(j.label))}</span>${j.eta != null && (j.typical || j.pct >= 25) ? `<span class="eta">${mins(j.eta)}</span>` : ""}${stop}</span>`;
   if (j.status === "error") return `<span class="chip bad" title="${esc((j.lines || []).slice(-1)[0] || "")}">${ico("alert", "sm")} ${tr("job.failed")}: ${esc(plainFail((j.lines || []).slice(-1)[0]))}</span>`;
   if (j.status === "cancelled") return `<span class="chip warn" data-keep="1">${ico("x", "sm")} ${esc(jobLabel(j.label) || tr("job.stopped"))}</span>`;
   return "";

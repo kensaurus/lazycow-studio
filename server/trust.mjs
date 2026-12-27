@@ -207,7 +207,7 @@ export function refusal(req, rules) {
   if (rules.token && !OPEN_WITHOUT_TOKEN.test(req.url || "") && !tokenOk(req.headers, rules.token)) return "token";
   return foreign(req, rules);
 }
-const PAGES = /^\/(oauth\/[a-z-]+)?(\?|$)/;
+const PAGES = /^\/(oauth\/[a-z-]+|api\/?)?(\?|$)/;
 /** The part of refusal() that is about who sent it, not about the token: "origin", "cross-site" or null. Asked before a
  *  wrong token is counted, so a page on another site cannot use up the owner's tries. */
 export function foreign({ method, headers, url = "" }, rules) {

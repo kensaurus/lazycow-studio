@@ -5,8 +5,8 @@
   .ex-lfind input { flex: 1; min-width: 0; }
   .ex-lfind select { flex: none; max-width: 110px; }
   .ex-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-  .exchip { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 2px 8px; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); }
-  .exchip span { font: 600 10.5px/1 var(--mono, ui-monospace, monospace); color: var(--mute); }
+  .exchip { display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 2px 8px; font-size: 12px; border: 1px solid var(--line); border-radius: var(--r); background: transparent; color: var(--text); }
+  .exchip span { font: 600 12px/1 var(--mono, ui-monospace, monospace); color: var(--mute); }
   .exchip.on { background: var(--text); color: var(--bg); border-color: var(--text); } .exchip.on span { color: var(--bg); }
   .exchip.t { color: var(--mute); }
   .ex-none { padding: 10px 6px; }
@@ -23,9 +23,9 @@
   .exlen .band { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: color-mix(in srgb, var(--moss, #2e7d32) 55%, transparent); }
   .exlen .at { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1px; background: var(--text); }
   .exlen.bad b { color: var(--bad); }
-  .exsum { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); }
+  .exsum { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: var(--r); font-size: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); }
   .exsum.bad { border-color: var(--bad); color: var(--bad); } .exsum.warn { border-color: var(--warn); } .exsum.ok { border-color: var(--moss, #2e7d32); color: var(--moss, #2e7d32); }
-  .exsumlist { max-height: 160px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md, 6px); padding: 4px 8px; }
+  .exsumlist { max-height: 160px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md, var(--r)); padding: 4px 8px; }
   .exmsgs { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 12.5px; }
   .exmsgs li .linkbtn { display: flex; gap: 6px; align-items: flex-start; text-align: left; white-space: normal; padding: 2px 0; color: var(--text); }
   .exmsgs li.err svg { color: var(--bad); } .exmsgs li.warn svg { color: var(--warn); }
@@ -39,7 +39,7 @@
 
   /* Storyboard: the filmstrip, its ruler, the scene's frame and its form. */
   .exfilm { position: relative; flex: none; }
-  .exruler { position: relative; height: 16px; margin-right: 40px; font: 10.5px/16px var(--mono, ui-monospace, monospace); color: var(--mute); border-bottom: 1px solid var(--line); }
+  .exruler { position: relative; height: 16px; margin-right: 40px; font: 12px/16px var(--mono, ui-monospace, monospace); color: var(--mute); border-bottom: 1px solid var(--line); }
   .exruler span { position: absolute; top: 0; transform: translateX(-50%); } .exruler span:first-child { transform: none; }
   .exruler .exband { position: absolute; bottom: -1px; height: 3px; background: color-mix(in srgb, var(--moss, #2e7d32) 55%, transparent); }
   .exopts { display: contents; }
@@ -51,11 +51,11 @@
   .exblock:focus-visible { outline: 2px solid var(--text); }
   .exblock.drop { box-shadow: inset 3px 0 0 var(--text); }
   .exb-th { flex: 0 0 34px; height: 60px; display: grid; place-items: center; border-radius: 3px; background: color-mix(in srgb, var(--k) 70%, #000) center / cover no-repeat; color: #fff; }
-  .exb-txt { display: grid; align-content: start; gap: 1px; min-width: 0; font-size: 11.5px; line-height: 1.3; }
-  .exb-txt b { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .exb-txt { display: grid; align-content: start; gap: 1px; min-width: 0; font-size: 12px; line-height: 1.3; }
+  .exb-txt b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .exb-txt span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--text); }
-  .exb-txt i { font: 600 10.5px var(--mono, ui-monospace, monospace); color: var(--mute); font-style: normal; }
-  .exblock em { position: absolute; right: 3px; top: 3px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; font: 700 10.5px/16px var(--mono, ui-monospace, monospace); text-align: center; color: #fff; font-style: normal; }
+  .exb-txt i { font: 600 12px var(--mono, ui-monospace, monospace); color: var(--mute); font-style: normal; }
+  .exblock em { position: absolute; right: 3px; top: 3px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: var(--r); font: 700 12px/16px var(--mono, ui-monospace, monospace); text-align: center; color: #fff; font-style: normal; }
   .exblock .exbad { background: var(--bad); } .exblock .exwarn { background: var(--warn); color: #000; }
   .exadd { flex: 0 0 36px; height: 74px; margin-left: 4px; display: grid; place-items: center; border: 1px dashed var(--line); background: transparent; }
   .exkinds { position: absolute; right: 0; top: 100%; z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; width: min(560px, 100%); padding: 8px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 28px rgb(0 0 0 / .25); }
@@ -66,7 +66,7 @@
   .exviews { display: flex; gap: 0; }
   .exviews button { flex: 1; padding: 4px 8px; font-size: 12px; border-radius: 0; }
   .exviews button.on { background: var(--text); color: var(--bg); }
-  .exphone-f { flex: none; width: 216px; aspect-ratio: 9 / 16; margin: 0 auto; border: 8px solid #111; border-radius: 22px; overflow: hidden; background: #f3ede1; position: relative; box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
+  .exphone-f { flex: none; width: 216px; aspect-ratio: 9 / 16; margin: 0 auto; border: 8px solid #111; border-radius: var(--r); overflow: hidden; background: #f3ede1; position: relative; box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
   .exphone-v, .exphone-s { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background-repeat: no-repeat; }
   .exphone-t { text-align: center; }
   .exmock { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 16px 12px; color: #1d1a16; background: #f3ede1;
@@ -77,35 +77,35 @@
   .exmock.k-cover > :not(.exmock-pic), .exmock.k-end > :not(.exmock-pic) { position: relative; background: rgb(243 237 225 / .88); padding: 2px 6px; border-radius: 3px; }
   .exmock.k-card .exmock-pic { inset: 18% 8% auto 8%; height: 34%; border: 4px solid #fff; transform: rotate(-2deg); box-shadow: 0 3px 8px rgb(0 0 0 / .3); }
   .exmock.k-card { justify-content: flex-end; padding-bottom: 28px; }
-  .exmock-kick { font: 600 9.5px/1.3 var(--mono, ui-monospace, monospace); letter-spacing: .04em; color: #6b6255; align-self: flex-start; }
+  .exmock-kick { font: 600 12px/1.3 var(--mono, ui-monospace, monospace); letter-spacing: .04em; color: #6b6255; align-self: flex-start; }
   .exmock-big { font-size: 34px; line-height: 1; color: var(--k); position: relative; }
   .exmock-ico { color: var(--k); position: relative; } .exmock-ico svg { width: 30px; height: 30px; }
   .exmock-ja { margin: 0; font-size: 14.5px; font-weight: 700; line-height: 1.45; word-break: normal; overflow-wrap: anywhere; position: relative; }
   .exmock-ja mark, .exmock-en mark, .excap-prev mark { background: linear-gradient(transparent 52%, #ffd84d 52%); color: inherit; padding: 0 1px; }
-  .exmock-en { margin: 0; font: 10.5px/1.35 var(--ui, sans-serif); color: #4a443b; position: relative; }
-  .exmock-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: 11.5px; position: relative; }
+  .exmock-en { margin: 0; font: 12px/1.35 var(--ui, sans-serif); color: #4a443b; position: relative; }
+  .exmock-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; position: relative; }
   .exmock-list li { display: flex; gap: 5px; align-items: center; } .exmock-list b { font-family: var(--mono, ui-monospace, monospace); color: var(--k); }
-  .exmock-src { position: absolute; left: 10px; right: 10px; bottom: 8px; font: 8.5px/1.3 var(--ui, sans-serif); color: #6b6255; }
+  .exmock-src { position: absolute; left: 10px; right: 10px; bottom: 8px; font: 12px/1.3 var(--ui, sans-serif); color: #6b6255; }
   .exico { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 
   .exform { min-height: 0; overflow: auto; padding: 0 4px 12px 0; display: grid; align-content: start; gap: 10px; }
   .exform-h { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
-  .exkind { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; background: var(--k); color: #fff; font-weight: 700; font-size: 12.5px; }
+  .exkind { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: var(--r); background: var(--k); color: #fff; font-weight: 700; font-size: 12.5px; }
   .exsec { display: inline-flex; align-items: center; gap: 4px; } .exsec b { font: 700 13px var(--mono, ui-monospace, monospace); min-width: 4ch; text-align: center; }
   .exwords { display: grid; gap: 6px; position: relative; }
   .exmark { position: absolute; right: 0; top: -6px; z-index: 1; }
-  .exmark button { min-height: 24px; height: 24px; padding: 0 8px; font-size: 11.5px; }
+  .exmark button { min-height: 24px; height: 24px; padding: 0 8px; font-size: 12px; }
   .exmark mark { background: #ffd84d; color: #000; padding: 0 3px; margin-right: 3px; }
   .exgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; align-items: start; }
   .exgrid > .exmedia, .exgrid > .exlistf, .exgrid > .exobj { grid-column: 1 / -1; }
   .exfield { display: grid; gap: 3px; min-width: 0; }
-  .exfield > label { font-size: 11.5px; font-weight: 600; color: var(--mute); }
+  .exfield > label { font-size: 12px; font-weight: 600; color: var(--mute); }
   .exfield input, .exfield textarea, .exfield select { width: 100%; min-width: 0; box-sizing: border-box; }
   .exfield textarea { resize: vertical; font: 15px/1.5 var(--title, serif); }
   .exfield.bad input, .exfield.bad textarea { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
   .exfield.warn input, .exfield.warn textarea { border-color: var(--warn); }
-  .exfmsg { font-size: 11.5px; color: var(--bad); } .exfield.warn .exfmsg { color: var(--text); }
-  .exfit { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--mute); }
+  .exfmsg { font-size: 12px; color: var(--bad); } .exfield.warn .exfmsg { color: var(--text); }
+  .exfit { display: flex; align-items: center; gap: 3px; font-size: 12px; color: var(--mute); }
   .exfit .fl { display: block; width: 48px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
   .exfit .fl i { display: block; height: 100%; background: var(--moss, #2e7d32); }
   .exfit .fl.over i { background: var(--bad); }
@@ -114,21 +114,21 @@
   .exmedia-row { display: flex; align-items: center; gap: 10px; }
   .exmedia-th { flex: none; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 4px; background: var(--panel3, #ddd) center / cover no-repeat; color: var(--mute); }
   .exmedia-txt { display: grid; gap: 2px; min-width: 0; flex: 1; } .exmedia-txt .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .exppl { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--warn); font-weight: 600; }
-  .exclip { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 11.5px; } .exclip label { display: grid; gap: 2px; }
-  .expick { margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-md, 6px); background: var(--panel2, var(--panel)); }
+  .exppl { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--warn); font-weight: 600; }
+  .exclip { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; } .exclip label { display: grid; gap: 2px; }
+  .expick { margin-top: 6px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-md, var(--r)); background: var(--panel2, var(--panel)); }
   .expick .row-tight { display: flex; gap: 6px; align-items: center; } .expick input[type=search] { flex: 1; min-width: 0; }
   .expick button.on { background: var(--text); color: var(--bg); }
   .expick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 260px; overflow: auto; margin-top: 6px; }
   .expick-it { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); background: #222 center / cover no-repeat; border-radius: 4px; }
-  .expick-it span { position: absolute; left: 3px; bottom: 3px; display: inline-flex; gap: 2px; align-items: center; padding: 1px 4px; font: 600 10px var(--mono, ui-monospace, monospace); color: #fff; background: rgb(0 0 0 / .6); border-radius: 3px; }
+  .expick-it span { position: absolute; left: 3px; bottom: 3px; display: inline-flex; gap: 2px; align-items: center; padding: 1px 4px; font: 600 12px var(--mono, ui-monospace, monospace); color: #fff; background: rgb(0 0 0 / .6); border-radius: 3px; }
   .expick-it em { position: absolute; right: 3px; top: 3px; padding: 1px 3px; background: var(--warn); color: #000; border-radius: 3px; line-height: 0; }
-  .expick-it i { position: absolute; right: 3px; bottom: 3px; font: 10px var(--mono, ui-monospace, monospace); color: #fff; font-style: normal; text-shadow: 0 0 3px #000; }
+  .expick-it i { position: absolute; right: 3px; bottom: 3px; font: 12px var(--mono, ui-monospace, monospace); color: #fff; font-style: normal; text-shadow: 0 0 3px #000; }
   .expick-it:hover, .expick-it:focus-visible { outline: 2px solid var(--text); }
   .exicons { display: grid; grid-template-columns: repeat(8, 32px); gap: 3px; }
   .exicons button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border: 1px solid var(--line); background: transparent; border-radius: 4px; }
   .exicons button.on { background: var(--text); color: var(--bg); }
-  .exlistf, .exobj, .exfacts { border: 1px solid var(--line); border-radius: var(--r-md, 6px); padding: 6px 10px 10px; margin: 0; min-width: 0; }
+  .exlistf, .exobj, .exfacts { border: 1px solid var(--line); border-radius: var(--r-md, var(--r)); padding: 6px 10px 10px; margin: 0; min-width: 0; }
   .exfacts .row-tight { flex-wrap: nowrap; align-items: center; } .exfacts input[type=search] { flex: 0 1 340px; min-width: 0; }
   .exlistf.bad { border-color: var(--bad); }
   .exlistf legend, .exobj legend, .exfacts legend { font-size: 12px; font-weight: 700; padding: 0 4px; display: inline-flex; gap: 6px; align-items: center; }
@@ -141,10 +141,10 @@
   .exli-f.l-items, .exli-f.l-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .exli-f.l-lines { grid-template-columns: 1fr; }
   .exli-a { display: flex; gap: 2px; }
   .exnums { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-  .exnum { padding: 1px 8px; border-radius: 999px; font: 600 12px var(--mono, ui-monospace, monospace); border: 1px solid var(--line); }
+  .exnum { padding: 1px 8px; border-radius: var(--r); font: 600 12px var(--mono, ui-monospace, monospace); border: 1px solid var(--line); }
   .exnum.ok { border-color: var(--moss, #2e7d32); color: var(--moss, #2e7d32); } .exnum.no { border-color: var(--bad); color: var(--bad); } .exnum.un { color: var(--mute); }
   .exchips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-  .exfact { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 9px; border-radius: 999px; background: color-mix(in srgb, var(--moss, #2e7d32) 14%, transparent); font: 600 12px var(--mono, ui-monospace, monospace); }
+  .exfact { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 9px; border-radius: var(--r); background: color-mix(in srgb, var(--moss, #2e7d32) 14%, transparent); font: 600 12px var(--mono, ui-monospace, monospace); }
   .exfact.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
   .exfact button { padding: 0 2px; min-height: 0; border: 0; background: transparent; line-height: 0; }
   .exfacthits { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
@@ -152,16 +152,16 @@
 
   /* Read, Captions, Facts, Code. */
   .exread-h, .excode-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .exread-l { list-style: none; margin: 0; padding: 12px 16px; display: grid; gap: 3px; font: 14px/1.6 var(--mono, ui-monospace, monospace); background: var(--panel2, var(--panel)); border: 1px solid var(--line); border-radius: var(--r-md, 6px); }
+  .exread-l { list-style: none; margin: 0; padding: 12px 16px; display: grid; gap: 3px; font: 14px/1.6 var(--mono, ui-monospace, monospace); background: var(--panel2, var(--panel)); border: 1px solid var(--line); border-radius: var(--r-md, var(--r)); }
   .exread-l li { white-space: pre-wrap; } .exread-l li.sub { margin: 0; padding-left: 22px; color: var(--text); opacity: .85; } .exread-l li.note { font-size: 12.5px; color: var(--mute); } .exread-l li.gap { height: 8px; }
   .excaps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
-  .excap { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-md, 6px); padding: 10px 12px; display: grid; gap: 5px; }
+  .excap { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-md, var(--r)); padding: 10px 12px; display: grid; gap: 5px; }
   .excap-prev { overflow-wrap: anywhere; }
   .excap h3 { margin: 0 0 4px; font-size: 14px; display: flex; gap: 6px; align-items: center; }
-  .excap label { font-size: 11.5px; font-weight: 600; color: var(--mute); display: flex; justify-content: space-between; }
+  .excap label { font-size: 12px; font-weight: 600; color: var(--mute); display: flex; justify-content: space-between; }
   .excap input, .excap textarea { width: 100%; box-sizing: border-box; }
-  .excount { font: 600 11px var(--mono, ui-monospace, monospace); } .excount.bad { color: var(--bad); }
-  .excap-prev { margin-top: 6px; padding: 10px 12px; border-radius: 10px; background: #fff; color: #0f0f0f; font: 13px/1.5 Roboto, "Segoe UI", sans-serif; box-shadow: inset 0 0 0 1px #ddd; }
+  .excount { font: 600 12px var(--mono, ui-monospace, monospace); } .excount.bad { color: var(--bad); }
+  .excap-prev { margin-top: 6px; padding: 10px 12px; border-radius: var(--r); background: #fff; color: #0f0f0f; font: 13px/1.5 Roboto, "Segoe UI", sans-serif; box-shadow: inset 0 0 0 1px #ddd; }
   .excap.ig .excap-prev { font-family: -apple-system, "Segoe UI", sans-serif; }
   .excap-prev p { margin: 4px 0; } .exhash { color: #065fd4; } .exsrc { white-space: pre-wrap; font: 12px/1.5 inherit; color: #333; margin: 6px 0 0; }
   .excap.tags { grid-column: 1 / -1; }
@@ -171,7 +171,7 @@
   .badline { color: var(--bad); font-weight: 600; }
   .exfx-all { margin-top: 10px; } .exfx-all ul { margin: 6px 0; padding-left: 18px; display: grid; gap: 3px; font-size: 12.5px; }
   .excode { display: flex; flex-direction: column; height: 100%; min-height: 360px; }
-  .excode-b { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-md, 6px); overflow: hidden; background: #1e1d1a; }
+  .excode-b { flex: 1; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-md, var(--r)); overflow: hidden; background: #1e1d1a; }
   .excode-n { list-style: none; margin: 0; padding: 8px 6px 8px 8px; overflow: hidden; text-align: right; font: 12.5px/1.5 var(--mono, ui-monospace, Consolas, monospace); color: #77716a; background: #171614; user-select: none; }
   .excode-n li { padding-right: 4px; } .excode-n li.err { color: #fff; background: #b3261e; } .excode-n li.warn { color: #000; background: #e2b33c; }
   .excode-w { position: relative; min-height: 0; }
@@ -190,8 +190,8 @@
     .ex-list { max-height: 320px; min-width: 0; }
     .ex-head { grid-template-columns: 1fr; grid-template-areas: "t" "m" "a"; }
     .exh-acts { justify-content: flex-start; } .exh-acts button { flex: 1 1 auto; }
-    .extabs { display: grid; grid-template-columns: 5fr 3fr 4fr 5fr 3fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-    .extabs button { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; line-height: 1.2; border-bottom: 0; min-width: 0; white-space: normal; text-align: center; }
+    .extabs { display: grid; grid-template-columns: 5fr 3fr 4fr 5fr 3fr; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+    .extabs button { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 12px; line-height: 1.2; border-bottom: 0; min-width: 0; white-space: normal; text-align: center; }
     .extabs button.on { background: var(--text); color: var(--bg); }
     .extab-b, .extab-b.t-board { overflow: visible; }
     .exblock { flex: 0 0 auto; width: max(96px, calc(var(--w) * 2.4)); }
@@ -209,9 +209,9 @@
   .sk-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 2px 0 8px; scrollbar-width: thin; }
   .exsound { gap: 8px 16px; } .exsound label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; } .exsound select { min-height: 34px; max-width: 220px; }
   .sk-row > .meta { flex-shrink: 0; margin-right: 2px; }
-  .sk-chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 10px 3px 4px; font-size: 12.5px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--text); }
+  .sk-chip { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 10px 3px 4px; font-size: 12.5px; border: 1px solid var(--line); border-radius: var(--r); background: transparent; color: var(--text); }
   .sk-chip.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: 600; }
-  .sk-sw { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgb(0 0 0 / .18); font: 700 11px/1 sans-serif; font-style: normal; overflow: hidden; }
+  .sk-sw { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgb(0 0 0 / .18); font: 700 12px/1 sans-serif; font-style: normal; overflow: hidden; }
   .sk-sw b { position: absolute; right: 0; bottom: 0; width: 9px; height: 9px; border-radius: 50% 0 0 0; }
   .sk-sw.auto { background: transparent; color: var(--mute); }
   .sk-items { display: grid; gap: 6px; margin-top: 6px; }

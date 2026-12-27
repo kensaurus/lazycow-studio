@@ -124,6 +124,30 @@ test("an approved reel is not rendered, also when it was approved while the job 
   assert.deepEqual(runs(), ["start --build late-1 --unless-approved", "end"]);
 });
 
+test("a reel that is being made again cannot be approved: that yes would be lost when the new version is ready", { skip }, async () => {
+  reset({ locked: false, reels: [{ slug: "again-1", status: "rendered", rendered: true, picturesPending: false }] });
+  await call("POST", "/api/render", { slug: "again-1" });
+  await until(() => runs().length, "the render to start");
+  const no = await call("POST", "/api/approve", { slug: "story-again-1" });
+  assert.equal(no.status, 409); assert.match(no.body.error, /being made again right now/);
+  assert.deepEqual(runs().filter((x) => x.startsWith("approve")), [], "nothing reached the catalog");
+  go("again-1");
+  await until(async () => (await job("again-1"))?.status === "done", "the job to end");
+  assert.equal((await call("POST", "/api/approve", { slug: "story-again-1" })).status, 200);
+});
+
+test("a yes to a reel that waits its turn to be mixed again is refused too: it would be lost the same way", { skip }, async () => {
+  reset({ locked: false, reels: [{ slug: "front-1", status: "rendered", rendered: true }, { slug: "line-1", status: "rendered", rendered: true, picturesPending: false }] });
+  await call("POST", "/api/render", { slug: "front-1" });
+  await until(() => runs().length, "the first render to start");
+  assert.equal((await call("POST", "/api/remix", { slug: "line-1" })).status, 200);
+  assert.equal((await job("line-1")).status, "queued");
+  assert.equal((await call("POST", "/api/approve", { slug: "story-line-1" })).status, 409);
+  go("front-1"); go("line-1");
+  await until(async () => (await job("line-1"))?.status === "done", "the mix to end");
+  assert.equal((await call("POST", "/api/approve", { slug: "story-line-1" })).status, 200);
+});
+
 test("a swap is refused while the reel is being made; one that lands under a render that just began is rendered after it", { skip }, async () => {
   reset({ locked: false, reels: [] });
   await call("POST", "/api/render", { slug: "busy-1" });

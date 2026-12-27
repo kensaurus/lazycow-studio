@@ -26,7 +26,9 @@ In the dark theme the head of the page keeps the full colour, and the room behin
 
 - **Type:** Dela Gothic One for what is said (page names, questions, figures), DM Sans for what is read. Both ship with the studio. The typewriter face is only for code.
 - **Words never stand in grey on a colour.** They stand on a sheet, or they are ink.
-- **Today is a poster:** one sentence, the one key it asks for, the next video on a phone, and the cow with your videos for patches.
+- **Today is a poster:** one sentence, the one key it asks for, and your next videos beside it, as tall as the window lets them be. The five steps stand whole below, in the same window when it is 900 px high; a lower window scrolls a little, so the videos stay large. A studio with no video yet has the cow there.
+- **No words on the bare floor.** What a page says stands on a sheet, on a pill or in a bar, never loose on the colour, and never under 12 px. Headings with the line under them, captions of pictures and small labels may stand on it, in ink.
+- **One bar at the foot:** what the studio does now, what the page is for, and the next page. It was two bars and a cow until 27 December 2026.
 
 ## The videos fill the room
 
@@ -69,12 +71,12 @@ Motion answers a hand. Nothing moves by itself except the cow and a job at work.
 
 The owner, 26 December 2026: "think of lazycow studio like a retro cow game, and use it like an end user who has never used it before."
 
-- **A guide on every page.** A pixel cow stands at the foot of the page and talks in a game's box: on the first visit what the page is for, later what the project's own numbers ask for ("3 finished videos have no day yet"), or a tip. **Another tip** turns to the next one.
-- **Always a way on.** Beside her are a related page with its number, and **Next**: what waits for you if that is somewhere else, else the next page on the way. She never sends you to a Review with nothing in it.
+- **A guide on every page.** It speaks in the bar at the foot: on the first visit what the page is for, later what the project's own numbers ask for ("3 finished videos have no day yet"), or a tip. **Another tip** turns to the next one.
+- **Always a way on.** Beside the words are a related page with its number, and **Next**: what waits for you if that is somewhere else, else the next page on the way. It never sends you to a Review with nothing in it, and says nothing about a next page while a studio is empty: there the box is the one thing to press.
 - **The way** (`#/guide`) is the map: five lands in the colours of the five steps, with the cow at the step you are on. A stop says its goal, three things to do, and tips for that step. A new project sees the map on Today, beside the box for its videos.
 - **Advice has a source.** A tip about a network says only what that network says on its own page, with a link and the day it was read (`shared/guide.json`). A tip without one is marked as Lazycow's own. No tip promises views.
-- **She can go.** The x sends her away until you call her, and the choice is kept. The words are there at once for a screen reader; letter by letter is only how they look, and not with animations off.
-- **Pixels are hers.** The pixel letters and stepped corners are for the guide, the map and the small scenes of an empty page. The rest of the studio keeps its own type.
+- **It can go.** The x hides the tips until you press **Tips**, and the choice is kept. The words are there at once for a screen reader; letter by letter is only how they look, and not with animations off.
+- **Pixels are hers.** The cow, the pixel letters and the stepped corners are for the map, the pasture and the small scenes of an empty page. On a page with work on it she was one thing too many (27 December 2026). The rest of the studio keeps its own type.
 
 The same words go to an assistant: `GET /api/guide`, and the MCP tool `studio_guide`.
 
@@ -97,7 +99,7 @@ Weekly goals, a filming day and a place that grows: [pasture.md](pasture.md). It
 
 ## Where it is
 
-`server/ui/css/21-room.css` and `server/ui/js/53-room.js`: the rooms, Today, the cow. `server/ui/css/22-alive.css` and `server/ui/js/54-alive.js`: what answers. `server/ui/css/28-guide.css`, `server/ui/js/58-guide.js`, `server/guide.mjs` and `shared/guide.json`: the guide and the map. `server/ui/css/27-places.css`, `server/ui/js/57-places.js` and `server/contents.mjs`: the numbers, the menu and the empty pages. `test/room.test.mjs` holds the rules above that a test can hold.
+`server/ui/css/21-room.css` and `server/ui/js/53-room.js`: the rooms, Today, the cow. `server/ui/css/30-one-room.css`: one menu, one row of tabs, one bar, Today's poster. `server/ui/css/22-alive.css` and `server/ui/js/54-alive.js`: what answers. `server/ui/css/28-guide.css`, `server/ui/js/58-guide.js`, `server/guide.mjs` and `shared/guide.json`: the guide and the map. `server/ui/css/27-places.css`, `server/ui/js/57-places.js` and `server/contents.mjs`: the numbers, the menu and the empty pages. `test/room.test.mjs` holds the rules above that a test can hold.
 
 ## The cutting room
 

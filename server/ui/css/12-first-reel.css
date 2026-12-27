@@ -20,8 +20,7 @@
   .fj-main { grid-template-columns: 1fr; gap: 16px; padding: 18px 16px; }
   .fj-pic { width: 132px; } .fj-say .row > * { flex: 1 1 100%; justify-content: center; }
 }
-.fj.at-pick .fj-steps { border-bottom: 0; }
-.fj + .hm-grid, .fj + .hm-first { margin-top: 14px; }
+.fj + .hm-grid { margin-top: 14px; }
 .fj-how { margin: 4px 0; } .fj-how summary { cursor: pointer; font-weight: 600; width: max-content; padding: 6px 0; }
 /* A narrower window: the places keep their names (22 Dec 2026: at 900 px only the open one had one, beside 600 px of room). */
 @media (min-width: 761px) and (max-width: 1099px) {

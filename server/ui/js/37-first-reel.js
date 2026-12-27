@@ -15,6 +15,10 @@ Object.assign(I18N.en, {
   "fj_c.ok.sample": "That is the whole job: you watched, you said yes. Now do it with your own videos.",
   "fj_c.rv.making": "Your reel is being made", "fj_c.rv.makingsub": "It comes here by itself when it is ready to watch.",
   "fj_c.how": "How it was made", "fj_c.other": "Another kind of video", "fj_c.nofoot": "nothing added yet",
+  "fj_c.pick.t": "What is it about?", "fj_c.pick.sub": "{n} clips are in. Press one, and the studio starts your first video.", "fj_c.pick.more": "More ideas, or my own words",
+  "fj_c.no.t": "Not that one. Try another?", "fj_c.no.sub": "Press one, and the studio makes a new video from your clips.", "fj_c.no.see": "Look at the first one again",
+  "fj_c.ready.t2": "Your next reel is ready",
+  "fj_c.posted": "I posted it", "fj_c.posted.t": "Where did you post it?", "fj_c.posted.sub": "Then the studio knows this one is out.", "fj_c.posted.ok": "Good. {n} is written down.",
 });
 Object.assign(I18N.ja, { "fj_c.phone3": "動画を保存し、言葉をコピーして、好きなアプリで投稿します。", "fj_c.phonet": "{t}に自動で閉じます。",
   "fj_c.aria": "最初のリールまでの流れ", "fj_c.s1": "動画を追加", "fj_c.s2": "リールを作成", "fj_c.s3": "見て確認", "fj_c.s4": "投稿",
@@ -27,9 +31,14 @@ Object.assign(I18N.ja, { "fj_c.phone3": "動画を保存し、言葉をコピー
   "fj_c.ok.sample": "これで全部です。見て、承認するだけ。次は自分の動画で試してください。",
   "fj_c.rv.making": "リールを作っています", "fj_c.rv.makingsub": "できあがると、ここに自動で表示されます。",
   "fj_c.how": "作り方を見る", "fj_c.other": "ほかの種類の動画を作る", "fj_c.nofoot": "まだありません",
+  "fj_c.pick.t": "どんな動画にしますか？", "fj_c.pick.sub": "クリップが{n}本入りました。ひとつ押すと、最初の動画を作り始めます。", "fj_c.pick.more": "ほかの案、または自分の言葉で",
+  "fj_c.no.t": "別の動画を作りましょう", "fj_c.no.sub": "ひとつ押すと、同じクリップから新しい動画を作ります。", "fj_c.no.see": "最初の動画をもう一度見る",
+  "fj_c.ready.t2": "次のリールができました",
+  "fj_c.posted": "投稿しました", "fj_c.posted.t": "どこに投稿しましたか？", "fj_c.posted.sub": "この動画が公開済みだと記録します。", "fj_c.posted.ok": "{n}への投稿を記録しました。",
 });
 /** Where the first reel is: {at: "read" | "make" | "ready" | "fail" | "ok", r?, job?}, or null when this project is past it
     (a reel booked or out, or an account connected after the first approval) or has nothing to show yet. */
+var fjAdd = 0;  // when the first folder was added: Today shows it being read before the server lists the work
 var fjGo = 0;  // when Make was pressed for the first reel: its card shows before the server lists the reel
 function fjStart() { if (overviewLoaded && !overview.reels.some((r) => !r.house)) { fjGo = Date.now(); location.hash = "#/home"; } }
 function fjStop() { if (fjGo) { fjGo = 0; location.hash = "#/reels"; } }  // nothing could be made: Make reels says why
@@ -37,19 +46,22 @@ function fjState() {
   if (!overviewLoaded || !postsLoaded) return null;
   const own = overview.reels.filter((r) => !r.house), lib = overview.library?.ranch || overview.library?.total || 0;
   if (postsLog.some((p) => p.network !== "all" && ["scheduled", "queued", "posted", "planned"].includes(p.status))) return null;
-  const job = foot.job, reading = job?.status === "running" && job.kind === "watch";
+  const job = foot.job, added = Date.now() - fjAdd < 20_000, reading = job?.status === "running" && job.kind === "watch";
   // The sample was opened just now: it reads its clips and starts its reel by itself, so the box to add videos never shows in it.
   const opened = inSample() && Date.now() - Number(lsGet("lc.tryat", 0)) < 10 * 60_000;
   if (!own.length && Date.now() - fjGo < 60_000) return { at: "make", r: null, job: null };
-  if (!own.length) return (reading && (lib > 0 || job.of > 0)) || opened ? { at: "read", job: reading ? job : null } : null;
+  if (!own.length && opened && lib > 0 && !reading) return { at: "make", r: null, job: null };  // read, and its reel starts by itself: not back to an empty reading bar
+  if (!own.length) return (reading && (lib > 0 || job.of > 0 || Date.now() - fjAdd < 180_000)) || (added && !lib) || opened ? { at: "read", job: reading ? job : null } : null;
   if (own.filter((r) => r.rendered).length > 3) return null;  // well past the first
-  const ok = own.find((r) => r.status === "approved");
+  const ok = own.find((r) => r.status === "approved"), ready = own.find((r) => r.rendered && r.status === "rendered" && !busyJob(r));  // one made again with your own words is not ready yet
+  // One that waits to be watched comes before one that waits to be posted: "Now post it" hid the second video (27 Dec 2026).
+  if (ready) return { at: "ready", r: ready, next: !!ok };
   if (ok) return own.length <= 3 && !Object.values(connections || {}).some((c) => c?.connected) && !yt.connected ? { at: "ok", r: ok } : null;
-  const busy = own.find(busyJob), ready = own.find((r) => r.rendered && r.status === "rendered" && !busyJob(r));  // one made again with your own words is not ready yet
-  if (ready) return { at: "ready", r: ready };
+  const busy = own.find(busyJob);
   if (busy) return { at: "make", r: busy, job: busy.job };
   const bad = own.find((r) => r.job?.status === "error" && !r.rendered);
-  return bad ? { at: "fail", r: bad, job: bad.job } : null;
+  if (bad) return { at: "fail", r: bad, job: bad.job };
+  return own.every((r) => r.status === "rejected") ? { at: "pick", r: own[0], no: true } : null;  // a no to the first one: another, not an empty page
 }
 /** The renderer's seven stages (19-making.js C_BUILD) in four plain phrases. */
 function fjStage(j) {
@@ -61,35 +73,62 @@ function fjHtml(s) {
   if (!s) return "";
   const { at, r, job } = s, now = { read: 0, pick: 1, make: 1, fail: 1, ready: 2, ok: 3 }[at];
   const steps = `<ol class="fj-steps">${["fj_c.s1", "fj_c.s2", "fj_c.s3", "fj_c.s4"].map((k, i) => `<li class="${i < now ? "done" : i === now ? "now" : ""}"${i === now ? ' aria-current="step"' : ""}><i aria-hidden="true">${i < now ? ico("check", "sm") : i + 1}</i><span>${esc(tr(k))}</span></li>`).join("")}</ol>`;
-  if (at === "pick") return `<section class="fj panel at-pick" aria-label="${esc(tr("fj_c.aria"))}">${steps}</section>${homeFirstHtml()}`;
   const pct = Math.max(2, Math.min(99, job?.pct || 0));
-  const bar = `<div class="fj-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="${esc(tr(at === "read" ? "fj_c.read.t" : "fj_c.make.t"))}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+  const bar = `<div class="fj-bar${job?.pct ? "" : " fj-wait"}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${job?.pct ? ` aria-valuenow="${Math.round(pct)}"` : ""} aria-label="${esc(tr(at === "read" ? "fj_c.read.t" : "fj_c.make.t"))}"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+  // Their own pictures while they wait: one after the other in the frame, all of them in a row, lit as they are read.
+  const roll = ["read", "make", "pick"].includes(at) ? fjPics : [], turn = 2.6, lit = at === "read" && job?.of ? Math.round((roll.length * (job.done || 0)) / job.of) : roll.length;
+  const show = roll.length > 1 ? `<span class="fj-roll" style="--all:${roll.length * turn}s">${roll.map((p, i) => `<img src="${thumb(p, 480)}" alt="" style="animation-delay:${(i * turn - ((Date.now() / 1000) % (roll.length * turn))).toFixed(2)}s">`).join("")}</span>` : "";
+  const strip = roll.length > 1 ? `<div class="fj-clips" aria-hidden="true">${roll.map((p, i) => `<img src="${thumb(p, 120)}" alt=""${i < lit ? "" : ' class="dim"'}>`).join("")}</div>` : "";
   const pic = r?.hook ? `style="background-image:url('${thumb(r.hook, 480)}&v=${r.updated || 0}')"` : "";
   const left = job?.eta != null && (job.typical || job.pct >= 25) ? mins(job.eta) : tr("fj_c.make.wait");  // an early guess was twice too long
   const phone = `<button type="button" class="primary big" data-fjphone="${esc(r?.slug || "")}" data-kind="open">${ico("phone", "sm")}${esc(tr("fj_c.ok.phone"))}</button>`;
+  const lib = overview.library?.ranch || overview.library?.total || 0;
   const say = {
-    read: () => `<h2>${esc(tr("fj_c.read.t"))}</h2>${bar}<p class="fj-line" role="status">${job?.of ? `${job.done || 0} / ${job.of}` : ""}</p><p class="meta">${esc(tr("fj_c.read.sub"))}</p>`,
-    make: () => `<h2>${esc(tr("fj_c.make.t"))}</h2>${r ? `<p class="fj-name" lang="ja">${esc(reelName(r.slug))}</p>` : ""}${bar}<p class="fj-line" role="status"><b>${esc(fjStage(job))}</b> · ${esc(left)}</p><p class="meta">${esc(tr("fj_c.make.sub"))}</p>`,
-    ready: () => `<h2>${esc(tr("fj_c.ready.t"))}</h2><p>${esc(tr("fj_c.ready.sub", { s: Math.round(r.seconds || 0), n: r.clips || 0 }))}</p><div class="row wrap"><a class="btn primary big" href="#/review" data-fjwatch="${esc(r.slug)}" data-kind="open">${ico("play", "sm")}${esc(tr("fj_c.ready.go"))}</a></div>`,
+    pick: () => `<h2>${esc(tr(s.no ? "fj_c.no.t" : "fj_c.pick.t"))}</h2><p>${esc(s.no ? tr("fj_c.no.sub") : tr("fj_c.pick.sub", { n: lib.toLocaleString() }))}</p>${homeStoriesHtml()}${s.no ? `<p><a href="#/reel/${esc(r.slug)}">${esc(tr("fj_c.no.see"))} ›</a></p>` : ""}`,
+    read: () => `<h2>${esc(tr(s.open ? "hm.try.busy" : "fj_c.read.t"))}</h2>${bar}<p class="fj-line" role="status">${job?.of ? `${job.done || 0} / ${job.of}` : ""}</p><p class="meta">${esc(tr(s.open ? "hm.try.sub" : "fj_c.read.sub"))}</p>${strip}`,
+    make: () => `<h2>${esc(tr("fj_c.make.t"))}</h2>${r ? `<p class="fj-name" lang="ja">${esc(reelName(r.slug))}</p>` : ""}${bar}<p class="fj-line" role="status"><b>${esc(fjStage(job))}</b> · ${esc(left)}</p><p class="meta">${esc(tr("fj_c.make.sub"))}</p>${strip}`,
+    ready: () => `<h2>${esc(tr(s.next ? "fj_c.ready.t2" : "fj_c.ready.t"))}</h2><p>${esc(tr("fj_c.ready.sub", { s: Math.round(r.seconds || 0), n: r.clips || 0 }))}</p><div class="row wrap"><a class="btn primary big" href="#/review" data-fjwatch="${esc(r.slug)}" data-kind="open">${ico("play", "sm")}${esc(tr("fj_c.ready.go"))}</a></div>`,
     fail: () => `<h2>${esc(tr("fj_c.fail.t"))}</h2><p>${esc(job.cause ? job.cause[lang === "ja" ? 1 : 0] : plainFail((job.lines || []).filter(Boolean).slice(-1)[0]))}</p><div class="row wrap"><button type="button" class="primary big" data-render="${esc(r.slug)}" data-kind="make">${ico("refresh", "sm")}${esc(tr("fj_c.fail.go"))}</button><a class="btn" href="#/making" data-kind="open">${esc(tr("fj_c.fail.more"))}</a></div>`,
     ok: () => (inSample() ? `<h2>${esc(tr("fj_c.ok.t"))}</h2><p>${esc(tr("fj_c.ok.sample"))}</p><div class="row wrap">${wsView.pinned ? "" : `<button type="button" class="primary big" id="hmTryBack" data-kind="open">${esc(tr("hm.try.back"))}</button>`}${phone.replace("primary big", "")}</div>`
-      : `<h2>${esc(tr("fj_c.ok.t"))}</h2><p>${esc(tr("fj_c.ok.sub"))}</p><div class="row wrap">${phone}<a class="btn" href="#/accounts" data-kind="bring">${ico("link", "sm")}${esc(tr("fj_c.ok.connect"))}</a><a class="btn" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("fj_c.ok.more"))}</a></div>`),
+      : `<h2>${esc(tr("fj_c.ok.t"))}</h2><p>${esc(tr("fj_c.ok.sub"))}</p><div class="row wrap">${phone}<button type="button" data-fjposted="${esc(r?.slug || "")}" data-kind="do">${ico("check", "sm")}${esc(tr("fj_c.posted"))}</button><a class="btn" href="#/accounts" data-kind="bring">${ico("link", "sm")}${esc(tr("fj_c.ok.connect"))}</a><a class="btn" href="#/reels" data-openmaker="1" data-kind="make">${ico("clapper", "sm")}${esc(tr("fj_c.ok.more"))}</a></div>`),
   }[at]();
-  return `<section class="fj panel at-${at}" aria-label="${esc(tr("fj_c.aria"))}">${steps}<div class="fj-main"><div class="fj-pic${at === "make" ? " making" : ""}" ${pic} aria-hidden="true">${at === "ready" ? ico("play") : at === "read" || !pic ? ico("film") : ""}</div><div class="fj-say">${say}</div></div></section>`;
+  return `<section class="fj panel at-${at}" aria-label="${esc(tr("fj_c.aria"))}">${steps}<div class="fj-main"><div class="fj-pic${["make", "pick"].includes(at) ? " making" : ""}" ${pic} aria-hidden="true">${at === "ready" ? ico("play") : show || (at === "read" || !pic ? ico("film") : "")}</div><div class="fj-say">${say}</div></div></section>`;
 }
 /* Watch it: Review, already playing. Send to my phone: a QR code in the card itself. */
 document.addEventListener("click", (e) => {
   const w = e.target.closest?.("[data-fjwatch]");
   if (w) { revFocus = w.dataset.fjwatch; revPlay = w.dataset.fjwatch; return; }
+  const done = e.target.closest?.("[data-fjposted]"), net = e.target.closest?.("[data-fjnet]");
+  if (done) {
+    // Posted by hand from the phone: said once here, or Today went on asking for it for good (27 Dec 2026).
+    const nets = (suNets().all.length ? suNets().all : POST_NETS.slice(0, 6)).filter((n) => n !== "instagram-story");
+    fpOpen(tr("fj_c.posted.t"), "out").querySelector("[data-fpbody]").innerHTML = `<p class="meta">${esc(tr("fj_c.posted.sub"))}</p><div class="fj-nets">${nets.map((n) => `<button type="button" data-fjnet="${esc(n)}" data-slug="${esc(done.dataset.fjposted)}" data-kind="do">${netLogo(chOf(n))}<b>${esc(NET_NAME[n] || n)}</b></button>`).join("")}</div>`;
+    return;
+  }
+  if (net) {
+    net.disabled = true;
+    post("/api/posts/plan", { slug: net.dataset.slug, network: net.dataset.fjnet, at: zonedIso(wallOf(Date.now())) }).then((x) => post("/api/posts/done", { id: x.id, url: "" })).then(loadPosting).then(() => {
+      document.getElementById("fpBox")?.close(); toast(`${ico("check", "sm")} ${esc(tr("fj_c.posted.ok", { n: NET_NAME[net.dataset.fjnet] || net.dataset.fjnet }))}`, 5000); renderHome(true);
+    }, (err) => { net.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); });
+    return;
+  }
   const p = e.target.closest?.("[data-fjphone]"); if (!p) return;
   // A box of its own (26 Dec 2026): in the card the code came under the edge of a small screen, as if nothing had happened.
   const body = fpOpen(tr("p30_pk.btn"), "out").querySelector("[data-fpbody]");
   post("/api/pickup", { slug: p.dataset.fjphone }).then((r) => {
-    body.innerHTML = `<div class="fp"><div class="fp-qr">${qrImg(r.url, tr("p30_pk.qr"))}<span lang="en">${esc(r.url)}</span></div><div><ol><li>${esc(tr("fp.1"))}</li><li>${esc(tr("fp.2"))}</li><li>${esc(tr("fj_c.phone3"))}</li></ol><p class="meta">${esc(tr("fj_c.phonet", { t: whenText(r.until) }))} ${esc(tr("fp.fire1"))}</p></div></div>`;
+    body.innerHTML = `<div class="fp"><div class="fp-qr">${qrImg(r.url, tr("p30_pk.qr"))}<span lang="en">${esc(r.url)}</span></div><div><ol><li>${esc(tr("fp.1"))}</li><li>${esc(tr("fp.2"))}</li><li>${esc(tr("fj_c.phone3"))}</li></ol><p class="meta">${esc(tr("fj_c.phonet", { t: whenText(r.until) }))} ${esc(tr("fp.fire1"))}</p><p><button type="button" data-fjposted="${esc(p.dataset.fjphone)}" data-kind="do">${ico("check", "sm")}${esc(tr("fj_c.posted"))}</button></p></div></div>`;
   }, (err) => { body.innerHTML = `<p class="bad" role="alert">${esc(err.message)}</p>`; });
 });
 /* While the first clips are read or the first reel is made, Today asks every 4 s and draws only its card: the overview is
    read every 15 s, and only once a reel is known to be busy, so a sample just started looked as if nothing happened. */
+/* The first ten clips of the library: asked at every look while they are read, then kept. */
+var fjPics = [];
+async function fjLook(at) {
+  if (at !== "read" && (!["make", "pick"].includes(at) || fjPics.length)) return;
+  try { fjPics = ((await post("/api/library", { query: "", filters: {}, limit: 10 })).items || []).map((i) => i.thumbs?.[0]).filter(Boolean); } catch { /* the frame keeps its icon */ }
+}
+/** The choice of a first story shows the clips it will be made of: read once, then the card is drawn again. */
+function fjPickPics() { if (!fjPics.length && !fjPickPics.asked) { fjPickPics.asked = true; fjLook("pick").then(() => { if (fjPics.length && page === "home" && atHome()) renderHome(true); }); } }
 let fjSig = "", fjAsking = false;
 setInterval(async () => {
   if (!["home", "setup", "review", "reels"].includes(page) || !atHome() || fjAsking || document.visibilityState !== "visible" || !overviewLoaded || !postsLoaded) return;
@@ -104,7 +143,8 @@ setInterval(async () => {
     if (seen) seen.job = made;
     const lib = overview.library?.ranch || overview.library?.total || 0;
     if ((made && !seen) || made?.status === "done" || (!lib && watch?.status === "done" && (watch.result?.added || 0) > 0)) await loadOverview();
-    const s = fjState(), sig = JSON.stringify([s?.at, s?.r?.slug, s?.job?.pct, s?.job?.stage, s?.job?.done, s?.job?.eta, lang]);
+    await fjLook(fjState()?.at);
+    const s = fjState(), sig = JSON.stringify([fjPics.length, s?.at, s?.r?.slug, s?.job?.pct, s?.job?.stage, s?.job?.done, s?.job?.eta, lang]);
     if (sig === fjSig) return;
     fjSig = sig;
     const box = document.querySelector("#home .fj");

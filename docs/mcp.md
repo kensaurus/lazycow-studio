@@ -210,7 +210,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 93 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 94 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -262,6 +262,7 @@ Tests (`npm test`):
 | `merge_projects` | Copy everything in one project into another. Nothing there is replaced; it is backed up first. |
 | `move_app` | Move or copy an app, with its videos and explainers, to another project or to a new one of its own. |
 | `alerts` | Alerts to a phone or a webhook: how they are, switch them or single events on and off, send a test. The address is typed by a person in Settings, never through a tool | yes, on this computer; a test goes out |
+| `anywhere` | Whether the studio is open to your own phone and laptop, the address, the paired devices; with `connections`, which services use a post-quantum key exchange ([anywhere.md](anywhere.md)) | no |
 | `back_up` | The project's backups: the last one, where they are, whether that is another disk; `now: true` makes one, of another project too with `project` | yes with `now`, on this computer |
 | `read_log` | Finished jobs, AI spend, how reels were made, YouTube uploads (today's count against the 100-a-day upload allowance) | no |
 | `research_ideas` | Recent web pages and news on a topic, hashtags, keywords, 3-5 post angles with sources | no (reads the web, uses Firecrawl credits) |

@@ -1,6 +1,6 @@
 /* ---------- The way a video goes (docs/journey.md, 51-journey.js) ---------- */
 /* The menu is the way itself: five numbered steps on one line. */
-.jn { display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 10.5px/1 var(--ui, system-ui); font-style: normal; box-sizing: border-box; }
+.jn { display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 12px/1 var(--ui, system-ui); font-style: normal; box-sizing: border-box; }
 header .topnav button { position: relative; gap: 6px; }
 header .topnav button[data-sec]:is([data-sec="footage"], [data-sec="make"], [data-sec="review"], [data-sec="post"], [data-sec="learn"]) { border-right: 0; }
 header .topnav button[data-sec="learn"] { border-right: 1px solid var(--t-line); }
@@ -125,7 +125,7 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
 #home :is(.panel, .rtool) > .row:first-child > h3 { font: var(--h); letter-spacing: 0; text-transform: none; } #home .rtool .ws-seg { margin-top: 14px; }
 /* All tools: a column for each step. */
 .jm-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; align-items: start; } #home .jm-cols .mt-sec { margin: 0; } #home .jm-cols .mt-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.jn-no { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; border: 1.5px solid currentColor; border-radius: 50%; box-sizing: border-box; font: 700 11px/1 var(--ui, system-ui); font-style: normal; }
+.jn-no { display: inline-grid; place-items: center; flex: none; width: 19px; height: 19px; border: 1.5px solid currentColor; border-radius: 50%; box-sizing: border-box; font: 700 12px/1 var(--ui, system-ui); font-style: normal; }
 /* Settings: small numbers do not need a tall box. */
 #home .acctop { align-items: start; }
 /* Reviews that were answered show their beginning. */
@@ -149,7 +149,7 @@ header .topnav button.jn-in { animation: jn-in 1.3s ease-out; }
   header .topnav button:has(#homeCount:not([hidden])) > .jn { translate: -8px 0; } header .topnav #homeCount { left: calc(50% + 3px); right: auto; }
   /* Footage: all six views stand in the open, two rows of three (they ran off the edge with no sign of it) */
   #home .footstrip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; } #home .footstrip .fs-tab { padding: 9px 8px; min-width: 0; } #home .footstrip .fs-tab b { font-size: 12.5px; white-space: nowrap; } #home .footstrip > #srcWatch { grid-column: 1 / -1; margin: 2px; }
-  .wt td:nth-child(6) { white-space: normal; font-size: 11px; } .wt td:nth-child(6) * { white-space: normal; }
+  .wt td:nth-child(6) { white-space: normal; font-size: 12px; } .wt td:nth-child(6) * { white-space: normal; }
   #home .helpnote > div { flex: 1 1 200px; } .fm-eyes { display: block; } .fm-eyes svg { vertical-align: -2px; }
   .jm-cols { grid-template-columns: 1fr; gap: 14px; } .c-sw-body { grid-template-columns: 124px minmax(0, 1fr); }
 }

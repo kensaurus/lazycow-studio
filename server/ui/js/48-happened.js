@@ -100,7 +100,7 @@ function keepHtml() {
   const row = (p) => `<li class="kp-row${p.error ? " bad" : ""}">${ico(p.error ? "alert" : "camera", "sm")}<b>${esc(p.label)}</b>${uiLevel === "simple" ? "" : `<span class="meta kp-from">${esc(p.from)}</span>`}<span class="num">${esc(tr("kp_v.n", { n: p.kept }))}</span>${p.waiting ? `<span class="meta">${ico("clock", "sm")} ${esc(tr("kp_v.wait", { n: p.waiting }))}</span>` : ""}
       <button class="icon sm" data-kind="drop" data-kpdel="${esc(p.id)}" aria-label="${esc(tr("kp_v.stop", { n: p.label }))}" title="${esc(tr("kp_v.stop", { n: p.label }))}">${ico("x", "sm")}</button>${p.error ? `<span class="kp-err meta">${esc(p.error)}</span>` : ""}</li>`;
   const f = (k, w, type = "text") => `<label class="kp-${k}"><span>${esc(tr(`kp_v.${k}`))}</span><input name="${k}" type="${type}" ${type === "number" ? 'min="0" max="60" step="0.5"' : ""} placeholder="${esc(w)}" ${k === "from" ? "required" : ""}></label>`;
-  return `<section class="panel kp"><div class="row"><h3>${ico("camera", "sm")} ${esc(tr("kp_v.h"))}</h3>${why("kp_v.why")}<span class="grow"></span>
+  return `<section class="panel kp"><div class="row"><h3>${ico("camera", "sm")} ${esc(tr("kp_v.h"))} ${why("kp_v.why")}</h3><span class="grow"></span>
       <button data-kpopen="1" aria-expanded="${keepv.open}" data-kind="bring">${ico(keepv.open ? "x" : "plus", "sm")}${esc(tr(keepv.open ? "kp_v.close" : "kp_v.add"))}</button></div>
     ${V.places.length ? `<ul class="kp-rows">${V.places.map(row).join("")}</ul>` : ""}
     ${keepv.open ? `<form class="kp-form" data-kpform="1">${f("from", "me@camera-pc:~/films")}${f("label", tr("kp_v.eg"))}${f("match", "*-vertical.mp4")}${f("skipStart", "0", "number")}${f("skipEnd", "0", "number")}
@@ -128,7 +128,7 @@ Object.assign(I18N.en, {
   "hp_v.loading": "Sorting your footage by day…", "hp_v.empty": "No footage yet: add some first.", "hp_v.people": "With people", "hp_v.newtip": "{n} of {t} never shown", "hp_v.new": "never shown",
   "hp_v.pick": "Tap 4 or more pictures, in order", "hp_v.first": "title", "hp_v.last": "name", "hp_v.line": "a line (optional)", "hp_v.linefor": "Line on picture {n}", "hp_v.drop": "Take out",
   "hp_v.title": "Title: what happened?", "hp_v.make": "Make it", "hp_v.made": "Being made.", "hp_v.open": "See it",
-  "kp_v.h": "A camera that deletes its films", "kp_v.why": "The studio copies its new films here before they go, at every look for new footage. A folder on this computer, or on another one of yours: name@computer:folder, with the SSH key you already use.",
+  "kp_v.h": "Keep the clips of a security camera", "kp_v.why": "The studio copies its new films here before they go, at every look for new footage. A folder on this computer, or on another one of yours: name@computer:folder, with the SSH key you already use.",
   "kp_v.add": "Add", "kp_v.close": "Close", "kp_v.n": "{n} kept", "kp_v.wait": "{n} still recording", "kp_v.stop": "Stop copying from {n}", "kp_v.stopped": "Stopped. What was copied stays.", "kp_v.from": "Folder", "kp_v.label": "Name", "kp_v.eg": "Sky camera",
   "kp_v.match": "Only files like", "kp_v.skipStart": "Cut first (s)", "kp_v.skipEnd": "Cut last (s)", "kp_v.save": "Copy from here", "kp_v.saved": "Saved. The first copy is running.",
 });
@@ -138,7 +138,7 @@ Object.assign(I18N.ja, {
   "hp_v.loading": "素材を日ごとに並べています…", "hp_v.empty": "素材がまだありません。先に追加してください。", "hp_v.people": "人が写るものも", "hp_v.newtip": "{t}のうち{n}は未公開", "hp_v.new": "まだ見せていません",
   "hp_v.pick": "見せたい順に、4つ以上選ぶ", "hp_v.first": "タイトル", "hp_v.last": "名前", "hp_v.line": "ことば（なくてもよい）", "hp_v.linefor": "{n}枚目のことば", "hp_v.drop": "外す",
   "hp_v.title": "タイトル：何がありましたか？", "hp_v.make": "作る", "hp_v.made": "作っています。", "hp_v.open": "見る",
-  "kp_v.h": "動画を自動で消すカメラ", "kp_v.why": "新しい動画を、消える前にここへ写します。素材を確認するたびに動きます。このパソコンのフォルダ、またはご自分の別のパソコンのフォルダ（名前@パソコン:フォルダ、いま使っているSSHの鍵）。",
+  "kp_v.h": "防犯カメラの映像を残す", "kp_v.why": "新しい動画を、消える前にここへ写します。素材を確認するたびに動きます。このパソコンのフォルダ、またはご自分の別のパソコンのフォルダ（名前@パソコン:フォルダ、いま使っているSSHの鍵）。",
   "kp_v.add": "追加", "kp_v.close": "閉じる", "kp_v.n": "{n}本", "kp_v.wait": "撮影中 {n}本", "kp_v.stop": "{n}から写すのをやめる", "kp_v.stopped": "やめました。写した動画は残ります。", "kp_v.from": "フォルダ", "kp_v.label": "名前", "kp_v.eg": "空のカメラ",
   "kp_v.match": "このファイル名だけ", "kp_v.skipStart": "最初を切る（秒）", "kp_v.skipEnd": "最後を切る（秒）", "kp_v.save": "ここから写す", "kp_v.saved": "保存しました。最初のコピーをしています。",
 });

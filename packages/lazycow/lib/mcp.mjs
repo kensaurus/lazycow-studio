@@ -2324,6 +2324,21 @@ const TOOLS = [
     },
   },
   {
+    name: "anywhere",
+    title: "The studio on your phone, anywhere",
+    description: "Whether the studio can be opened from the person's own phone and laptop (through Tailscale, never the open internet), at which address, which devices are paired, and what is still to do. With `connections: true` it also checks which services agree a post-quantum key exchange. Read-only: a person turns it on and adds devices in Settings, General, Anywhere, on the studio's own computer.",
+    inputSchema: { type: "object", properties: { connections: { type: "boolean", description: "Also check the connections to each service (a few seconds)." } }, additionalProperties: false },
+    annotations: { title: "Anywhere", ...RO_WEB },
+    async run(a) {
+      const v = await studio("GET", "/api/anywhere"), q = a.connections === true ? await studio("GET", "/api/anywhere/connections", undefined, { timeoutMs: 30_000 }) : null;
+      const todo = { missing: "Tailscale is not installed on the studio's computer.", signin: "Tailscale is not signed in.", https: "HTTPS certificates are not on in Tailscale.", ready: "Tailscale is ready: a person can press Turn on in Settings, General, Anywhere." };
+      const devices = (v.devices || []).map((d) => ({ name: d.name, seen: new Date(d.seen).toISOString() }));
+      return reply([v.on ? `On, at ${v.url}. Paired devices: ${devices.map((d) => d.name).join(", ") || "none yet"}.${v.trouble ? ` Trouble: ${v.trouble}` : ""}` : `Off: only the studio's own computer can open it. ${todo[v.tailscale?.state] || ""}`,
+        ...(q ? q.services.map((s) => `- ${s.name}: ${s.state === "safe" ? "post-quantum" : s.state === "classic" ? "classic encryption, their side has no post-quantum yet" : "no answer"}`) : [])].join("\n"),
+        { on: v.on, url: v.url, tailscale: v.tailscale, devices, ...(q ? { connections: q.services } : {}) });
+    },
+  },
+  {
     name: "short_link_clicks",
     title: "Results: clicks on each reel's short links",
     description: "Clicks (bots apart) on the short links the studio made through the project's own Shlink server, per reel and network, with the clicks in the first day and week after each post and where they came from (referring site, country). Read-only; says how to set it up when it is not.",
@@ -2443,6 +2458,7 @@ const ASKED_AS = {
   app_video_extras: "own voice recording narrate line earlier old video delete remove version | 自分の声 録音 前の動画 削除",
   back_up: "save export restore copy safe | バックアップ 保存 控え",
   alerts: "notify notification notifications push phone ntfy webhook slack zapier n8n tell me when fails | 通知 お知らせ スマホ プッシュ 知らせて",
+  anywhere: "phone remote access outside home vpn tailscale security post-quantum | スマホ 外出先 リモート 量子 セキュリティ",
   short_link_clicks: "url shortener counts | 短縮url リンクのクリック クリック数",
   mentions: "people talk about us brand bluesky youtube | 話題 誰かが 言及 評判",
 };

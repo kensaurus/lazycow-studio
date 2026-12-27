@@ -78,7 +78,7 @@ test("BL-138: every Footage count on screen goes through footKnown / srcKnown", 
   assert.match(strip, /tab\("add", "plus", tr\("ly_f\.src"\), \(srcKnown\(\) \? `<span title="\$\{esc\(tr\("fs\.placesinfo"/);
   const page = body("renderFootage");
   assert.match(page, /if \(sys\.down\) foot\.away = true;[^\n]*\n  footBack\(\);/, "a page drawn while away is drawn again once back");
-  assert.match(page, /<span class="meta">\$\{!footKnown\(\) \|\| \(foot\.loading && !foot\.items\.length\) \? "…" : tr\("f\.count"/);
+  assert.match(page, /<span class="meta">\$\{!footKnown\(\) \|\| \(foot\.loading && !foot\.items\.length\) \? "" : tr\("f\.count"/, "not known shows nothing, never 0 (docs/room.md); it was a lone … beside the name of the page");
   assert.match(body("sourceMap"), /if \(!m \|\| !srcKnown\(\)\) return/);
   assert.match(script, /setInterval\(\(\) => \{ if \(foot\.away && !sys\.down && page === "footage" && atHome\(\)\) renderHome\(true\); \}, 2000\);/);
 });
@@ -166,7 +166,7 @@ function homeModel(mkStarterStories, wsView = { canSample: true, running: "main"
   return new Function(...names, `${line("inSample")}\n${body("homeTrySampleHtml")}\n${body("homeInSampleHtml")}\n${body("addDropHtml")}\n${body("homeStoriesHtml")}\n${body("homeLookLoad")}\n${body("homeFoundHtml")}\n${body("homeOneHtml")}\nreturn { homeStoriesHtml, homeOneHtml, homeInSampleHtml };`)(...names.map((k) => env[k]));
 }
 
-test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose files), the starter stories and the way beside it", () => {
+test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose files) and the way beside it", () => {
   const page = body("renderHomePage");
   assert.match(page, /if \(!steps\.find\(\(s\) => s\.id === "footage"\)\?\.ok\) \{ \$\("#home"\)\.innerHTML = head \+ homeOneHtml\(\); trShow\(\); return; \}/);
   const one = homeModel(undefined).homeOneHtml();
@@ -174,8 +174,8 @@ test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose 
   assert.match(one, /<span id="hmOneT">ah\.drop<\/span>/);
   assert.match(one, /data-pickfolder="1"/); assert.match(one, /data-choosefiles="1"/);
   assert.equal((one.match(/class="ah-drop /g) || []).length, 1, "one box");
-  assert.match(one, /<section class="hm-stories"/, "the stories row is under the box"); assert.match(one, /a-trail/, "the five steps are drawn beside it");
-  for (const l of ["en", "ja"]) for (const k of ["hm.one.title", "hm.one.sub", "hm.st.title", "hm.st.pick", "hm.st.hint"]) assert.ok(has(l, k), `${l} ${k}`);
+  assert.doesNotMatch(one, /hm-stories/, "stories need something to tell them with: they come after the footage (27 Dec 2026)"); assert.match(one, /a-trail/, "the five steps are drawn beside it");
+  for (const l of ["en", "ja"]) for (const k of ["hm.one.sub", "hm.st.title", "hm.st.pick", "hm.st.hint"]) assert.ok(has(l, k), `${l} ${k}`);
 });
 
 test("the sample cafe is offered where there is no footage, and only there", () => {
@@ -209,25 +209,14 @@ test("BL-131: once footage is in, the setup cards are Settings' own, never cards
   assert.match(script, /const setupSteps = \(\) => startSteps\(\)\.filter\(\(s\) => s\.set && /, "the number beside Settings counts steps of the same list");
 });
 
-/* ---------- Home's next step once footage is in and no reel is made yet ---------- */
-function firstModel(themes) {
-  const env = { tr: (k, v) => (v ? `${k}|${v.n}` : k), esc: (s) => String(s), ico: () => "", overview: { library: { ranch: 32 }, reels: [] }, themes, mkStarterStories: undefined };
-  const names = Object.keys(env);
-  return new Function(...names, `${body("homeStoriesHtml")}\n${body("homeFirstHtml")}\nreturn homeFirstHtml;`)(...names.map((k) => env[k]))();
-}
-
-test("Home with footage and no reel: one next step, Make your first reel, that opens the maker; starter stories when there are no themes", () => {
-  const withThemes = firstModel({ cafe: { title: "Coffee" } });
-  assert.match(withThemes, /^<section class="hm-first" aria-labelledby="hmFirstT">/);
-  assert.match(withThemes, /<h3 id="hmFirstT">hm\.first\.title<\/h3><p class="meta">hm\.first\.sub\|32<\/p>/);
-  assert.equal(count(withThemes, /<a /g), 1, "one action");
-  assert.match(withThemes, /<a class="btn primary hm-firstgo" href="#\/reels" data-openmaker="1" data-kind="make">hm\.first\.go<\/a>/, "it opens Make reels on #/reels");
-  assert.doesNotMatch(withThemes, /hm-stories/, "a project with themes: no stories row");
-  const none = firstModel({});
-  assert.match(none, /hm\.first\.subnone\|32/);
-  assert.match(none, /<\/section><section class="hm-stories"/, "no themes yet: the starter stories under it");
-  assert.doesNotMatch(firstModel(null), /hm-stories/, "themes not read yet: no stories row guessed");
-  for (const l of ["en", "ja"]) for (const k of ["hm.first.title", "hm.first.sub", "hm.first.subnone", "hm.first.go"]) assert.ok(has(l, k), `${l} ${k}`);
+/* ---------- Home's next step once footage is in and no reel is made yet: 37-first-reel.js draws it (test/first-reel.test.mjs) ---------- */
+test("Home with footage and no reel: the ready stories, then the maker with every other idea", () => {
+  const row = homeModel(() => [{ id: "cafe", title: "Cafe" }]).homeStoriesHtml();
+  assert.match(row, /data-starter="cafe"/);
+  assert.match(row, /<p><a href="#\/reels" data-openmaker="1">fj_c\.pick\.more ›<\/a><\/p>/, "more ideas open Make reels");
+  assert.match(body("renderHomePage"), /if \(first\) fjPickPics\(\);/, "their own clips stand beside the choice");
+  assert.ok(!script.includes("function homeFirstHtml("), "one next step, not two boxes");
+  for (const l of ["en", "ja"]) assert.ok(has(l, "hm.first.title"), l);
 });
 
 test("Home's next step goes once a reel of the project's own exists, made or being made, and never on the long-video path", () => {

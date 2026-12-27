@@ -13,12 +13,12 @@ const css = readFileSync(new URL("../server/ui/css/12-first-reel.css", import.me
 const body = (name) => { const at = part.indexOf(`function ${name}(`); return part.slice(at, part.indexOf("\n}", at) + 2); };
 
 const reel = (over = {}) => ({ slug: "cafe-1", house: false, rendered: false, status: "making", seconds: 12.5, clips: 8, hook: "k.jpg", ...over });
-function model({ reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {} } = {}) {
+function model({ reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {}, added = 0 } = {}) {
   const env = {
-    overviewLoaded: true, postsLoaded: true, overview: { reels, library: { ranch: lib } }, postsLog: posts, foot: { job }, connections, yt, fjGo: 0, lang: "en",
+    overviewLoaded: true, postsLoaded: true, overview: { reels, library: { ranch: lib } }, postsLog: posts, foot: { job }, connections, yt, fjGo: 0, fjAdd: added, fjPics: [], lang: "en",
     inSample: () => sample, lsGet: () => tryat, busyJob: (r) => ["queued", "running"].includes(r.job?.status), wsView: {},
     tr: (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k), esc: (s) => String(s), ico: (i) => `<svg ${i}>`, thumb: (p) => `/f?${p}`, mins: (s) => `${s}s left`,
-    reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeFirstHtml: () => "<FIRST>", p30PickHtml: () => "",
+    reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeStoriesHtml: () => "<STORIES>", p30PickHtml: () => "",
   };
   const names = Object.keys(env);
   return new Function(...names, `${body("fjState")}\n${body("fjStage")}\n${body("fjHtml")}\nreturn { fjState, fjHtml, html: () => fjHtml(fjState()) };`)(...names.map((k) => env[k]));
@@ -39,6 +39,27 @@ test("a reel made again with your own words is being made, not ready", () => {
   assert.equal(model({ reels: [again, reel({ slug: "cafe-2", rendered: true, status: "rendered" })] }).fjState().r.slug, "cafe-2", "another one that waits comes first");
   const board = readFileSync(new URL("../server/ui/js/36-storyboard.js", import.meta.url), "utf8");
   assert.match(board, /&v=\$\{revCache\[slug\]\?\.v \|\| 0\}/, "after a remake the cards show the new pictures");
+});
+
+test("the choice of a first story stands in the first screen, with the clips it will be made of (27 Dec 2026)", () => {
+  const html = model().fjHtml({ at: "pick" });
+  assert.match(html, /at-pick[\s\S]*fj-main[\s\S]*fj_c\.pick\.t<\/h2><p>fj_c\.pick\.sub\|\{"n":"10"\}<\/p><STORIES>/, "the choice is inside the stage; it lay under an empty one");
+  assert.equal((html.match(/<li class="done"/g) || []).length, 1);
+});
+
+test("a first folder just added is being read, before the server lists the work", () => {
+  assert.equal(model({ lib: 0, added: Date.now() }).fjState().at, "read");
+  assert.equal(model({ lib: 0, added: Date.now() - 60_000 }).fjState(), null, "nothing came of it: the box again");
+  assert.equal(model({ lib: 0, added: Date.now() - 60_000, job: { kind: "watch", status: "running" } }).fjState().at, "read");
+});
+
+test("a second video that waits comes before \"Now post it\", and a no to every one offers another", () => {
+  const yes = reel({ rendered: true, status: "approved" }), wait = reel({ slug: "day-2", rendered: true, status: "rendered" });
+  const m = model({ reels: [yes, wait] });
+  assert.equal(m.fjState().r.slug, "day-2"); assert.match(m.html(), /fj_c\.ready\.t2/);
+  const no = model({ reels: [reel({ rendered: true, status: "rejected" })] });
+  assert.equal(no.fjState().at, "pick"); assert.match(no.html(), /fj_c\.no\.t[\s\S]*<STORIES>[\s\S]*href="#\/reel\/cafe-1"/);
+  assert.match(model({ reels: [yes] }).html(), /data-fjposted="cafe-1"/, "posted by hand can be said");
 });
 
 test("a search keeps its letters when the list arrives while somebody types", () => {
@@ -77,6 +98,9 @@ test("the time left is said once it means something, not from the first percent"
 
 test("the sample just opened says it is working, and an old sample with its reel deleted does not", () => {
   assert.equal(model({ lib: 0, sample: true, tryat: Date.now() - 5000 }).fjState()?.at, "read");
+  const read = model({ lib: 10, sample: true, tryat: Date.now() - 5000 });
+  assert.equal(read.fjState()?.at, "make", "all read and nothing running yet: on to the reel, never back to an empty reading bar");
+  assert.match(read.html(), /fj-bar fj-wait"(?![^>]*aria-valuenow)/, "no number while there is none");
   assert.equal(model({ lib: 10, sample: true, tryat: Date.now() - 3600e3 }).fjState(), null);
 });
 

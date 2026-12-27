@@ -721,8 +721,9 @@ def reword(slug: str, seed: int | None = None, save_it: bool = True) -> dict:
     # Every line place gets a new line or is taken out (7 Dec 2026: a place the draw could not fill kept its old line,
     # the one that was over the wrong picture).
     beats = drop_left_out(beats, drawn.get("at") or list(range(len(drawn["lines"]))), drawn["lines"])
-    said = lambda rows: [b.get("ja") for b in rows if b.get("ja")]  # noqa: E731
-    if said(beats) == said(project["beats"]):  # a new theme has one headline: nothing to draw, and nothing to make again
+    # A new theme has one headline and a few lines: nothing to draw, and nothing to make again. The same lines in another
+    # order are the same words too (27 Dec 2026: they were saved as new, and the video no longer matched its plan unseen).
+    if signature(beats) == signature(project["beats"]):
         return {"slug": slug, "beats": project["beats"], "same": True}
     project["beats"] = beats
     project.update(vary_copy(project, theme, rng))

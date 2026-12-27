@@ -82,6 +82,10 @@ function cxCounts(type = vxSel) {
   return c;
 }
 function cxStageOn(k) { return page === "reels" ? homeFilter === k || (k === "all" && !CX_STAGES.some(([s]) => s === homeFilter)) : page === k; }
+/* A narrow window shows the kinds and the videos; stages, theme, network and grouping are behind Filter, open while one of them is on. */
+let cxOpen = false;
+const cxFiltered = () => page === "reels" && (homeFilter !== "all" || !!rTheme || !!rNet);
+document.addEventListener("click", (e) => { if (e.target.closest?.("[data-cxopen]")) { cxOpen = !cxOpen; renderHome(true); } });
 function cxNav() {
   if (!overviewLoaded) return "";
   if (!phView && !phLoading) loadPhotos().then(() => { if (CX_VIEWS.includes(page) && atHome()) renderHome(true); });
@@ -100,9 +104,11 @@ function cxNav() {
       : `<button type="button" class="${on ? "on" : ""}${n ? "" : " zero"}" data-hf="${k}" aria-pressed="${on}">${inner}</button>`;
   };
   const side = ["skip", "draft"].filter((k) => c[k] || (page === "reels" && homeFilter === k)).map((k) => `<button type="button" class="side${page === "reels" && homeFilter === k ? " on" : ""}" data-hf="${k}" aria-pressed="${page === "reels" && homeFilter === k}">${esc(tr(STATE_KEY[k]))}<span class="n">${c[k]}</span></button>`).join("");
-  return `<nav class="cxnav" aria-label="${esc(tr("nav.reels"))}">
+  const open = cxOpen || cxFiltered();
+  return `<nav class="cxnav${open ? " open" : ""}" aria-label="${esc(tr("nav.reels"))}">
     ${kinds.length < 3 && vxSel === "all" ? "" : `<div class="cxrow"><div class="vxtypes" role="radiogroup" aria-label="${esc(tr("vx.types"))}">${types}</div></div>`}
-    ${other ? "" : `<div class="cxrow"><div class="cxstages" role="toolbar" aria-label="${esc(tr("cx.stage"))}">${CX_STAGES.map(stage).join("")}${side ? `<span class="cxgap" aria-hidden="true"></span>${side}` : ""}</div></div>`}</nav>`;
+    ${other || cxFiltered() ? "" : `<button type="button" class="btn cx-key" data-cxopen="1" aria-expanded="${open}" data-kind="open">${ico("layers", "sm")}${esc(tr("jn_post.filter"))}</button>`}
+    ${other ? "" : `<div class="cxrow stages"><div class="cxstages" role="toolbar" aria-label="${esc(tr("cx.stage"))}">${CX_STAGES.map(stage).join("")}${side ? `<span class="cxgap" aria-hidden="true"></span>${side}` : ""}</div></div>`}</nav>`;
 }
 /** A card's title without its hashtags ("… #Shorts"): the cover already says what it is, so two lines show more words. */
 function vxTitle(r) {
@@ -390,7 +396,7 @@ function btHtml() {
   const most = (f) => Math.max(1, ...rows.map((r) => r[f] || 0));
   const cell = (v, n, top, fmt = num) => (v == null ? none : `<span class="bt-bar" title="${esc(tr("bty.med", { n }))}">${meterHtml(v, top)}<b>${esc(fmt(v))}</b></span>`);
   // BL-241 (30 Nov 2026): on a phone By type folds to its title (681 px of a 2,424 px Results page).
-  const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))}</h2>${why("bty.note")}</div>
+  const bt = `<section class="bytype" aria-labelledby="bt-h"><div class="inshead"><h2 id="bt-h">${esc(tr("bty.h"))} ${why("bty.note")}</h2></div>
     <div class="bt-wrap"><table class="bt-table"><thead><tr><th scope="col">${esc(tr("bty.type"))}</th><th scope="col">${esc(tr("bty.posted"))}</th><th scope="col">${esc(tr("bty.eng"))}</th><th scope="col">${esc(tr("bty.kept"))}</th><th scope="col">${esc(tr("bty.ig"))}</th></tr></thead>
     <tbody>${rows.map((r) => `<tr class="${r.posted ? "" : "bt-nil"}${best === r.type ? " best" : ""}"><th scope="row">${vxTag(r.type)}</th>
       ${r.posted ? `<td data-l="${esc(tr("bty.posted"))}"><b title="${esc(r.out ? tr("t43_bt.out") : tr("bty.posts", { n: r.posts }))}">${r.posted}</b></td>

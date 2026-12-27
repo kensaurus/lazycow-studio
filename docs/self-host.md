@@ -63,7 +63,8 @@ The port is published on `127.0.0.1` only. Pick one way in, and put the name you
 
 - **SSH tunnel** (nothing to set up): `ssh -L 4317:127.0.0.1:4317 you@your-server`, then open
   `http://127.0.0.1:4317` on your own computer.
-- **Tailscale**: `tailscale serve --bg 4317` on the server, then
+- **Tailscale**: outside Docker, Settings › Anywhere does it with one button and pairs each device ([anywhere.md](anywhere.md)).
+  In Docker: `tailscale serve --bg 4317` on the server, then
   `STUDIO_ALLOWED_HOSTS=your-server.your-tailnet.ts.net` and open `https://your-server.your-tailnet.ts.net`.
 - **An HTTPS reverse proxy** in front, for example Caddy: `studio.example.com { reverse_proxy 127.0.0.1:4317 }` and
   `STUDIO_ALLOWED_HOSTS=studio.example.com`. The proxy must pass the `Host` header through unchanged and not buffer

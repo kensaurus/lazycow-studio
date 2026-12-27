@@ -15,7 +15,7 @@ var IPL = { all: false, busy: false }, IPL_SHOWN = 18;
 function importPlaceHtml() {
   const a = foot.g?.ask?.[0]; if (!a) return "";
   const n = a.items.length, out = a.items.filter((i) => i.out).length, list = IPL.all ? a.items : a.items.slice(0, IPL_SHOWN);
-  return `<section class="panel ipl" aria-labelledby="iplH"><div class="fh-head"><h3 id="iplH">${ico("pin")} ${esc(n === 1 ? tr("ipl.h1") : tr("ipl.h", { n }))}</h3>${why("ipl.why")}</div>
+  return `<section class="panel ipl" aria-labelledby="iplH"><div class="fh-head"><h3 id="iplH">${ico("pin")} ${esc(n === 1 ? tr("ipl.h1") : tr("ipl.h", { n }))} ${why("ipl.why")}</h3></div>
     <ul class="ipl-grid">${list.map((i) => `<li><button type="button" class="ipl-pic ${i.out ? "out" : ""}" data-iplpic="${i.id}" data-kind="quiet" aria-pressed="${i.out}" aria-label="${esc(i.file)}${i.out ? ` (${esc(tr("ipl.out"))})` : ""}">
       ${i.thumb ? `<img src="${file(i.thumb)}" alt="" loading="lazy">` : ico(i.kind === "video" ? "film" : "image")}${i.out ? `<span>${esc(tr("ipl.out"))}</span>` : ""}</button></li>`).join("")}</ul>
     <div class="row">${out < n ? `<button type="button" class="primary" data-iplsay="here" data-kind="do" ${IPL.busy ? "disabled" : ""}>${ico("check", "sm")}${esc(out ? tr("ipl.rest", { n: out }) : tr("ipl.all"))}</button>` : ""}

@@ -7,11 +7,12 @@
  * USAGE: npm test
  */
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { assemblePage, includes, pageFiles } from "../server/ui.mjs";
+import { assemblePage, includes, linkedPage, pageFile, pageFiles } from "../server/ui.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const parts = (dir) => readdirSync(join(root, "server", "ui", dir)).filter((f) => !f.startsWith(".")).map((f) => `${dir}/${f}`).sort();
@@ -43,4 +44,17 @@ test("an include outside server/ui is refused", () => {
     if (part.includes("..")) throw new Error(`bad include: ${part}`);
     return "";
   }), /bad include/);
+});
+
+test("a page never names a file that is gone: the style stays while only the script changes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lc-ui-")), page = (js) => `<style>\n${"a{color:red}".repeat(2000)}\n</style>\n<script>\n${js}${"x();".repeat(6000)}\n</script>\n`;
+  try {
+    mkdirSync(join(dir, "server"), { recursive: true });
+    for (let i = 0; i < 12; i++) {
+      writeFileSync(join(dir, "server", "editor.html"), page(`/*${"i".repeat(i + 1)}*/`));
+      const names = [...linkedPage(dir).matchAll(/"(\/ui\/[^"]+)"/g)].map((m) => m[1]);
+      assert.equal(names.length, 2);
+      for (const n of names) assert.ok(pageFile(n, ""), `${n} after ${i + 1} changes`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

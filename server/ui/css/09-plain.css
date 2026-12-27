@@ -16,7 +16,7 @@
 .vi .seg { margin: 6px 0; }
 
 /* The "?" that holds an explanation (why() in 00-core.js): beside the heading or the control it is about. */
-.why { display: inline-grid; place-items: center; flex: none; align-self: center; justify-self: start; width: 18px; height: 18px; margin: 0 6px; border: 1px solid currentColor; border-radius: 50%; color: var(--mute); font: 700 11px/1 var(--mono); vertical-align: middle; cursor: help; opacity: .75; position: relative; }
+.why { display: inline-grid; place-items: center; flex: none; align-self: center; justify-self: start; width: 18px; height: 18px; margin: 0 6px; border: 1px solid currentColor; border-radius: 50%; color: var(--mute); font: 700 12px/1 var(--mono); vertical-align: middle; cursor: help; opacity: .75; position: relative; }
 .why::after { content: ""; position: absolute; inset: -4px; }
 .why:is(:hover, :focus-visible) { opacity: 1; color: var(--ink); }
 :is(h1, h2, h3, h4, b, strong, label, p):has(+ .why) { display: inline-block; }
@@ -33,7 +33,7 @@
   .hm-pic { flex: none; width: 26px; height: 40px; display: grid; place-items: center; overflow: hidden; background: var(--panel2); color: var(--mute); } .hm-pic img { width: 100%; height: 100%; object-fit: cover; }
   .hm-list .hm-when { min-width: 46px; } .td-st { flex: none; }
   .nshare { display: flex; flex: 1 1 90px; gap: 2px; height: 22px; } .nshare > span { position: relative; min-width: 20px; container-type: inline-size; } .nshare .logo-ch { width: 100%; height: 100%; border-radius: 0; }
-  .nshare > span > b { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); color: #fff; font: 700 11px/1 var(--mono); }
+  .nshare > span > b { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); color: #fff; font: 700 12px/1 var(--mono); }
   .vsb { display: grid; gap: 4px; } .vsb > span { display: grid; grid-template-columns: minmax(48px, max-content) minmax(30px, 1fr) max-content; align-items: center; gap: 8px; font-size: 12.5px; }
   .vsb em { font-style: normal; color: var(--mute); } .vsb i { display: block; height: 12px; background: var(--panel2); } .vsb u { display: block; height: 100%; background: var(--moss); } .vsb > span + span u { background: var(--mute); }
   .vsb b { font: 700 13px/1 var(--mono); } .incard.bad .vsb > span + span u { background: var(--bad); } .indo { display: flex; gap: 6px; } .indo .i { flex: none; margin-top: 3px; color: var(--moss); }

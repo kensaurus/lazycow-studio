@@ -52,6 +52,8 @@ after(async () => {
   for (const d of [home, data]) if (d) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
+/** Refresh, the way a person does it: ⋯, then Refresh (27 Dec 2026: the bar keeps no button of its own for it while the numbers are fresh). */
+const refresh = async (page) => { await page.locator("#moreBtn").click(); await page.locator('#moreMenu [data-moreact="sync"]').click(); };
 const reel = (slug, status) => ({ slug, title: slug, hookText: slug, theme: "cafe", house: false, seconds: 15, clips: 5, type: "reel", rendered: true, updated: "2026-12-01T00:00:00Z", status, checks: [], faces: 0, channels: 0, notes: "" });
 const problem = (id) => ({ id, level: "red", title: `Cafe Kumo: ${id}`, detail: "It did not finish.", fix: { label: "See the log", href: "#/log" }, dismissable: true, first: new Date().toISOString() });
 /** A page on this studio. `stubs`: {"/api/path": answer}, changed by the test as it goes. */
@@ -120,11 +122,12 @@ test("the bell's panel is on the screen, under its button, and Escape gives the 
   for (const width of [1440, 900, 390]) {
     const { ctx, page } = await open({ width, stubs: returning(), full: true });
     await page.goto(`${base}/#/home`); await page.locator("#home .hm-grid").waitFor({ timeout: 30_000 });
-    await page.click("#newsBtn");
+    const phone = width <= 960, key = phone ? "moreBtn" : "newsBtn";  // on a phone or a tablet the bell is an item of the ⋯ menu
+    if (phone) { await page.click("#moreBtn"); await page.click('#moreMenu [data-moreact="news"]'); } else await page.click("#newsBtn");
     const seen = await page.evaluate(() => { const r = document.querySelector("#newsPanel").getBoundingClientRect(); return { top: !!document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(40, r.height / 2))?.closest("#newsPanel"), inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 }; });
     assert.deepEqual(seen, { top: true, inside: true }, `at ${width} px`);
     await page.keyboard.press("Escape");
-    assert.deepEqual(await page.evaluate(() => [document.querySelector("#newsPanel").hidden, document.querySelector("#newsBtn").getAttribute("aria-expanded"), document.activeElement.id]), [true, "false", "newsBtn"]);
+    assert.deepEqual(await page.evaluate(() => [document.querySelector("#newsPanel").hidden, document.querySelector("#newsBtn").getAttribute("aria-expanded"), document.activeElement.id]), [true, "false", key]);
     await ctx.close();
   }
 });
@@ -133,7 +136,7 @@ test("a tip does not stay over the page after a click", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page } = await open({ stubs: returning() });
   await page.goto(`${base}/#/home`); await page.locator("#home .hm-grid").waitFor({ timeout: 30_000 });
-  const gear = page.locator(".topnav [data-page=setup]").first(), box = await gear.boundingBox();
+  const gear = page.locator("#setBtn"), box = await gear.boundingBox();
   const shown = () => page.evaluate(() => typeof tipFor !== "undefined" && !!tipFor);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
   await page.waitForFunction(() => !!tipFor, null, { timeout: 5000 });  // a real hover still gets its tip
@@ -302,16 +305,20 @@ test("the three tabs of Comments open what they say, also from the old addresses
   await ctx.close();
 });
 
-test("a new studio opens on Settings: files already in the folder are offered there, and the reading is counted", async (t) => {
+test("a new studio opens on Today: the one box, files already in the folder offered there, the reading counted, and no other page has a box", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page, errors } = await open({ stubs: empty() });
   await page.route("**/api/sources?look=1", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.fulfill({ json: { sources: [], last: { new: 12, sources: [] } } }); });
   let job = null; await page.route("**/api/jobs", (r) => r.fulfill({ json: { jobs: job ? [job] : [] } }));
-  await page.goto(`${base}/`); await page.waitForFunction(() => location.hash === "#/setup", null, { timeout: 30_000 });
-  await page.locator(".su .hm-found [data-srcwatch]").waitFor({ timeout: 15_000 });
-  assert.equal(await page.locator("#setCount").textContent(), "2");
-  const say = (d) => page.waitForFunction((n) => document.querySelector(".su-say h2")?.textContent.includes(`${n} of 12`), d, { timeout: 12_000 });
+  await page.goto(`${base}/`); await page.locator("#home .hm-one .addbox, #home .hm-one [data-addpick], #home .hm-one button").first().waitFor({ timeout: 30_000 });
+  assert.equal(await page.evaluate(() => document.querySelector("header [data-page].on")?.dataset.page), "home", "nobody is sent to Settings first");
+  await page.locator("#home .hm-found [data-srcwatch]").waitFor({ timeout: 15_000 });
+  await page.waitForFunction(() => document.querySelector("#setCount").textContent === "3", null, { timeout: 10_000 });  // the project's name, the videos, where they go: the cards that say To do
+  const say = (d) => page.waitForFunction((n) => document.querySelector("#home")?.innerText.replace(/\s/g, "").match(new RegExp(`${n}(/|of)12`)), d, { timeout: 12_000 });
   for (const done of [3, 9]) { job = { id: 1, kind: "watch", slug: "watch", status: "running", done, of: 12, lines: [] }; await say(done); }
+  job = null; await page.goto(`${base}/#/setup`); await page.locator(".su-say h2").waitFor(); assert.equal(await page.locator("#home .hm-one").count(), 0, "Settings leads to the box, it has none of its own");
+  assert.equal(await page.locator(".su-say a").getAttribute("href"), "#/home");
+  assert.equal(await page.locator(".su-card h3 em").filter({ hasText: "To do" }).count(), 3, "the number on the gear is the number of these cards");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -329,7 +336,7 @@ test("a job that ends, Refresh, and an unanswered read: nobody is left with an a
     return Promise.race([api("/api/posts").then((v) => v.length), new Promise((go) => setTimeout(() => go("joined the dead read"), 4000))]);
   });
   assert.equal(r, 0); assert.equal(asked, 2, "two at once are one request, one after the news is a new one");
-  asked = 0; await page.evaluate(() => { api("/api/posts").catch(() => {}); }); await page.locator("#syncBtn").click();
+  asked = 0; await page.evaluate(() => { api("/api/posts").catch(() => {}); }); await refresh(page);
   await page.waitForFunction(() => !document.querySelector("#syncBtn").disabled, null, { timeout: 15_000 });
   assert.ok(asked >= 2, "Refresh asks again");
   for (const d of dead) await d.abort().catch(() => {});
@@ -380,7 +387,7 @@ test("a page whose reads fail asks a few times, not without end", async (t) => {
     await page.keyboard.type("half a key"); await page.waitForTimeout(3000);
     assert.equal(await page.evaluate(() => document.activeElement?.id === "typed" && document.activeElement.value), "half a key", `${hash}: still being typed`);
     if (hash === "workflow") continue;  // it does not show /api/autopost
-    await page.waitForFunction(() => apiRests.size); delete asked["/api/autopost"]; await page.locator("#syncBtn").click(); await page.waitForTimeout(500);
+    await page.waitForFunction(() => apiRests.size); delete asked["/api/autopost"]; await refresh(page); await page.waitForTimeout(500);
     assert.ok(asked["/api/autopost"], `${hash}: Refresh does not wait for the rest`);
   }
   assert.deepEqual(errors, []);
@@ -419,7 +426,7 @@ test("what is drawn does not lie: no broken-script warning while a script opens,
   assert.match(await page.locator("#home").innerText(), /could not be opened[^]*the disk is away/, "a script that could not be read says so, not Opening");
   await page.locator("[data-exretry]").click(); await page.locator("#exFilm").waitFor();
   await page.route("**/api/explainers/script**", (r) => r.fulfill({ status: 500, json: { error: "the disk is away" } }), { times: 1 });
-  await page.evaluate(() => { EX.sel = null; renderHome(true); }); await page.locator("[data-exretry]").waitFor(); await page.locator("#syncBtn").click(); await page.locator("#exFilm").waitFor();  // Refresh too
+  await page.evaluate(() => { EX.sel = null; renderHome(true); }); await page.locator("[data-exretry]").waitFor(); await refresh(page); await page.locator("#exFilm").waitFor();  // Refresh too
   await page.goto(`${base}/#/making`); await page.locator(".rcard .rcbar").first().waitFor();
   assert.deepEqual(await page.evaluate(() => {
     const bar = document.querySelector(".rcard .rcbar"), box = bar.getBoundingClientRect(), on = [...bar.children].filter((x) => x.textContent.trim()).map((x) => [x.textContent.trim(), x.getBoundingClientRect(), x.scrollWidth > x.clientWidth + 1]);
@@ -487,7 +494,8 @@ test("no key of the top bar leaves the window, in both languages, also with a wa
       out.push(...await page.evaluate(() => {
         const warn = document.querySelector("#probBtn"), name = document.querySelector("#wsBtn .wsname"), n = document.querySelector("#homeCount");
         warn.hidden = false; warn.textContent = "⚠ 12"; name.textContent = "A long project name"; n.hidden = false; n.textContent = "12";
-        return [...document.querySelectorAll("header button")].filter((b) => b.getClientRects().length && b.getBoundingClientRect().right > innerWidth + 1).map((b) => `${innerWidth}: ${b.id || b.textContent}`);
+        const foot = document.querySelector("header").getBoundingClientRect().bottom;  // a second line is cut off: the menu was gone at 900 px (27 Dec 2026)
+        return [...document.querySelectorAll("header button")].filter((b) => { const r = b.getBoundingClientRect(); return b.getClientRects().length && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > foot + 1 || r.top < -1); }).map((b) => `${innerWidth}: ${b.id || b.textContent}`);
       }));
     }
     assert.deepEqual(out, [], lang);
@@ -609,7 +617,170 @@ test("the guide leaves the reel editor alone: the player keeps its row, and the 
   const ed = await look();
   assert.deepEqual([ed.cow, ed.gd], [0, "0px"], "no cow over the editor"); assert.ok(ed.stage > 250, `the player is ${ed.stage} px high`);
   await page.evaluate(() => showHome());
-  assert.ok((await look()).cow > 60, "back beside a page");
+  assert.ok((await look()).cow >= 40, "back in the bar at the foot of a page");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Auto on a dark computer is dark all the way, and follows the computer while the page is open", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(`${base}/#/reels`); await page.locator("#home .pagehead").waitFor({ timeout: 30_000 });
+  const look = () => page.evaluate(() => ({ theme: document.documentElement.dataset.theme, panel: getComputedStyle(document.documentElement).getPropertyValue("--panel").trim(), ink: getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() }));
+  const auto = await look(); assert.equal(auto.theme, "dark");
+  await page.evaluate(() => { themeApply("dark"); }); assert.deepEqual(await look(), auto, "Auto is the same dark as Dark");  // 27 Dec 2026: half the page stayed light
+  await page.evaluate(() => { themeApply("auto"); }); await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light"); assert.notEqual((await look()).panel, auto.panel);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("one row of tabs on every page, whole or behind one key, and one bar at the foot", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  await page.goto(`${base}/#/home`); await page.locator("#home .pagehead").waitFor({ timeout: 30_000 });
+  for (const at of ["posting", "words", "footage/library", "results", "accounts", "comments", "setup"]) for (const width of [1440, 1100, 800]) {
+    await page.setViewportSize({ width, height: 900 }); await page.goto(`${base}/#/${at}`); await page.waitForFunction((p) => document.querySelector("header [data-page].on") && location.hash === `#/${p}` && document.querySelector("#home > .pagehead"), at); await page.waitForTimeout(150);
+    const r = await page.evaluate(() => { const seen = (e) => e.getClientRects().length > 0; return {
+      loose: [...document.querySelectorAll("#home > nav.tabs, #home > .itabs, #home > .footstrip, #home > .jn-bar > nav.tabs:not(.ver-pick)")].filter(seen).length,
+      out: [...document.querySelectorAll("#home > .pagehead a, #home > .pagehead button")].filter((e) => seen(e) && !e.closest(".subtabs")).filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.textContent.trim()),
+      wide: document.documentElement.scrollWidth - innerWidth, bar: document.querySelector("#bar").offsetHeight }; });
+    assert.deepEqual([r.loose, r.out, Math.max(0, r.wide)], [0, [], 0], `${at} at ${width} px`); assert.ok(r.bar > 30 && r.bar < 70, `the bar is ${r.bar} px at ${at}`);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Today on a tablet: five whole steps in the first window, no words cut, the key beside the video", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  await page.goto(`${base}/#/home`); await page.locator("#home .jp-st").first().waitFor({ timeout: 30_000 });
+  for (const lang of ["en", "ja"]) {
+    if (await page.evaluate((l) => document.documentElement.lang !== l, lang)) await page.evaluate(() => document.querySelector("#lang").click());
+    await page.waitForFunction((l) => document.documentElement.lang === l, lang); await page.locator("#home .jp-st").first().waitFor();
+    for (const width of [800, 900, 1024, 1180, 1440]) {
+      await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(120);
+      const r = await page.evaluate(() => { const box = (e) => e.getBoundingClientRect(), key = document.querySelector("#home .rp-key"), film = document.querySelector("#home .rp-film"), bar = box(document.querySelector("#bar")).top; return {
+        cut: [...document.querySelectorAll("#home .jp-st")].filter((e) => e.scrollWidth > e.clientWidth + 1 || [...e.querySelectorAll("*")].some((x) => x.getClientRects().length && box(x).right > box(e).right + 1)).map((e) => e.className),
+        low: Math.max(0, Math.round(Math.max(...[...document.querySelectorAll("#home .jp-st")].map((e) => box(e).bottom)) - bar)), over: key && film ? Math.max(0, Math.round(box(key).right - box(film).left)) : 0 }; });
+      assert.deepEqual(r, { cut: [], low: 0, over: 0 }, `${lang} at ${width} px`);
+    }
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a message of the studio (\"Restart to use it\") covers neither the bar at the foot nor a phone's menu", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  await page.goto(`${base}/#/home`); await page.locator("#home .jp-st").first().waitFor({ timeout: 30_000 });
+  await page.evaluate(() => sys.say("test", "warn", "A newer version of the studio is ready. Restart to use it.", ""));
+  for (const width of [390, 800, 1440]) {
+    await page.setViewportSize({ width, height: 844 }); await page.waitForTimeout(120);
+    const over = await page.evaluate(() => { const m = document.querySelector(".sysmsg[data-sys=test]").getBoundingClientRect();
+      return [...document.querySelectorAll("#bar, #bar > *, .topnav")].filter((e) => { const r = e.getBoundingClientRect(); return r.height && e.checkVisibility() && r.top < m.bottom && r.bottom > m.top && r.left < m.right && r.right > m.left; }).map((e) => e.id || e.className); });
+    assert.deepEqual(over, [], `at ${width} px`);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// 28 Dec 2026, found on a new picture for the docs: the bar at the foot and every small progress bar share the class "bar",
+// so the spending limits, uploads and long videos had black blocks 56 px tall, and the reel editor had none.
+test("a progress bar is a thin line on a page and in the editor; only the bar at the foot is tall", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  await page.goto(`${base}/#/home`); await page.locator("#home .jp-st").first().waitFor({ timeout: 30_000 });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const high = await page.evaluate(() => { const app = document.querySelector(".app"), was = app.className, out = [];
+      const add = (to) => { const d = document.createElement("div"); d.className = "bar"; d.innerHTML = "<i></i>"; to.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; };
+      out.push(add(document.querySelector("#home .jp-st"))); app.classList.remove("at-home"); const box = document.createElement("div"); app.append(box); out.push(add(box)); box.remove(); app.className = was;
+      return out; });
+    assert.ok(high.every((h) => h > 2 && h <= 10), `at ${width} px: ${high}`);
+  }
+  assert.ok(await page.evaluate(() => document.querySelector("#bar").getBoundingClientRect().height) >= 40);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// 27 Dec 2026, a newcomer's walk by hand: the first changed word gave a black screen, and every picture in the editor's
+// library lay under a black box (the guide's page and a picture's corner badge had the same short class).
+test("the editor shows the picture as soon as a word is changed, and the library shows its pictures", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  await page.goto(`${base}/#/home`); await page.locator("#home .jp-st").first().waitFor({ timeout: 30_000 });
+  const r = await page.evaluate(() => {
+    reel = { slug: "kumo-latte", durationSec: 4, beats: [] }; edit = { slug: "kumo-latte", beats: [], shots: [{ kind: "video", assetId: 7, sec: 4, start: 0 }] }; mode = "rendered"; t = 1;
+    setMode("edit"); const drawn = pv.dataset.src; reel = edit = null;
+    document.body.insertAdjacentHTML("beforeend", '<div class="tile" id="probe" style="width:150px;height:190px"><div class="tr"><span>x1</span></div></div>');
+    return { drawn, badge: document.querySelector("#probe .tr").getBoundingClientRect().height < 40 };
+  });
+  assert.deepEqual(r, { drawn: "/proxy?id=7", badge: true });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("the cow's good news never lies on Review: it waits for Today", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  await page.goto(`${base}/#/review`); await page.locator("#home .rvacts").first().waitFor({ timeout: 30_000 });
+  await page.evaluate(() => { document.querySelector(".gm-cheer")?.remove(); GM.v = { ...(GM.v || {}), goals: [], items: [{ id: "hat", on: "head" }], friends: [], fresh: ["hat"] }; gmCheer(GM.v); });
+  assert.equal(await page.locator(".gm-cheer").count(), 0);
+  await page.evaluate(() => { location.hash = "#/home"; });
+  await page.locator(".gm-cheer").waitFor({ timeout: 10_000 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("Post without a network and without a post asks one thing: where the videos should go", async (t) => {
+  if (!browser) return t.skip(why);
+  const stubs = { ...returning(), "/api/posts": [], "/api/autopost": { ready: { youtube: false }, networks: ["youtube"], runs: {}, waiting: [], chrome: false, startup: {}, planning: false, checking: false, today: "2026-12-28",
+    settings: { plan: { on: true, networks: [], aheadDays: 14, tiktokAheadDays: 9, tiktokPerDay: 1, hour: 9, themeDays: 3, skipStalled: true, rankByScore: true, skipSeen: true }, verify: { on: true, missingAfterH: 6 },
+      catchUp: { on: true, graceH: 2 }, tidy: { on: true }, health: { on: true, warnDays: 3 }, drafts: { on: false, perDay: 2, queueDays: 14 }, learn: { steer: true, explore: 15 }, explainers: { approve: false } } } };
+  const { ctx, page, errors } = await open({ stubs, full: true });
+  await page.goto(`${base}/#/posting`); await page.locator("#home .st .rp-key").waitFor({ timeout: 30_000 });
+  assert.deepEqual(await page.evaluate(() => [document.querySelector("#home .st .rp-key").getAttribute("href"), document.querySelectorAll("#home .p30-health, #home .po-foot").length]), ["#/accounts", 0]);
+  // Somebody who posts everything by hand has no account to connect: one press opens the week, and it stays.
+  await page.locator("[data-pobyhand]").click(); await page.locator("#lnWeek").waitFor();
+  await page.reload(); await page.locator("#lnWeek").waitFor({ timeout: 30_000 });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("on a phone the lamp sits in the header, never on the page", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), width: 390, height: 844 });
+  await page.goto(`${base}/#/home`); await page.locator("#guide .gd-open").waitFor({ timeout: 30_000 });
+  assert.ok(await page.evaluate(() => document.querySelector("#guide .gd-open").getBoundingClientRect().bottom <= document.querySelector(".app > header").getBoundingClientRect().bottom + 1));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a beginner's walk: Reject is a row of its own, help closes with the page, YouTube without its Google app opens the steps", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  await page.goto(`${base}/#/review`); await page.locator("#home [data-tdrej]").first().click({ timeout: 30_000 });
+  const box = await page.evaluate(() => { const b = document.querySelector(".td-rej").getBoundingClientRect(), k = document.querySelector("[data-tdrej]").getBoundingClientRect(), bar = document.querySelector(".rvacts").getBoundingClientRect(); return { under: b.top >= k.bottom - 1, wide: b.width > bar.width * 0.9, key: k.height < 60 }; });
+  assert.deepEqual(box, { under: true, wide: true, key: true });
+  await page.evaluate(() => { palOpen("help"); location.hash = "#/accounts"; });
+  await page.waitForFunction(() => page === "accounts" && !document.querySelector("#pal .palbox"), null, { timeout: 10_000 });
+  await page.evaluate(() => { yt = { app: false, connected: false }; renderHome(true); });
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll("#home a[href='/api/youtube/connect']")].filter((a) => a.closest(".acr-row, .acr, li, article")).length), 0);
+  assert.equal(await page.evaluate(async () => { await document.fonts.load("800 20px 'Dela Gothic One'", "確認"); return [...document.fonts].find((f) => f.family.includes("Dela")).weight; }), "100 900", "one weight for all: no smeared second one");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("your own words on a picture: the box and its button are whole in a small window", async (t) => {
+  if (!browser) return t.skip(why);
+  const board = { shots: [1, 2, 3, 4, 5].map((n) => ({ shot: n, sec: 2, lines: [{ ja: `Line ${n}` }], shows: "" })) };
+  const { ctx, page, errors } = await open({ stubs: { ...returning(), "/api/reel": { slug: "kumo-latte", beats: [], shots: [1, 2, 3, 4, 5].map((n) => ({ file: `${n}.mov`, sec: 2, thumb: "", faces: 0 })) }, "/api/storyboard": board, "/api/storyboard/others": { others: [] } }, width: 1240, height: 700 });
+  await page.goto(`${base}/#/review`); await page.locator("#home .rvacts").first().waitFor({ timeout: 30_000 });
+  await page.locator("[data-sbshot='2']").first().click({ timeout: 10_000 });
+  const seen = await page.evaluate(() => { const b = document.querySelector(".sbsay button").getBoundingClientRect(), at = document.elementFromPoint(b.x + b.width / 2, b.bottom - 3); return !!at?.closest(".sbsay button"); });
+  assert.equal(seen, true, "Use these words can be pressed without scrolling");
   assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -87,6 +87,8 @@ function fakeStudio() {
     "GET /api/posts": () => [{ id: 1, slug: "fire-1107", network: "bluesky", status: "posted", at: "2026-11-10T19:00", url: "https://bsky.app/x" }],
     "POST /api/posts/plan": () => ({ id: 42 }),
     "POST /api/backup": () => ({ file: "C:/data/backups/lazycow-backup-main-20261220-030000.zip", name: "lazycow-backup-main-20261220-030000.zip", bytes: 33000000, files: 460, posts: 846, removed: 0 }),
+    "GET /api/anywhere": () => ({ on: true, url: "https://k.tail1.ts.net", tailscale: { state: "ready" }, devices: [{ id: "a", name: "Phone", seen: 1 }] }),
+    "GET /api/anywhere/connections": () => ({ services: [{ name: "YouTube", state: "safe" }] }),
     "POST /api/alerts": (q, b) => ({ on: b.on === true, kind: "ntfy", lang: "en", filmDay: 5, events: { "post.failed": true }, address: { set: true, host: "ntfy.sh" }, key: { set: false }, last: null }),
     "POST /api/posts/move": () => [{ id: 7, slug: "fire-1107", network: "youtube", status: "scheduled", at: "2026-11-21T19:00+09:00" }],
     "POST /api/posts/stop": (q, b) => (b.done ? { stopped: b.done.map((id) => ({ id, status: "dropped" })) }
@@ -324,6 +326,7 @@ const CASES = {
   add_theme_preset: [{ preset: "sound" }, "POST /api/themes/presets/apply"],
   back_up: [{ now: true }, "POST /api/backup"],
   alerts: [{ on: true }, "POST /api/alerts"],
+  anywhere: [{ connections: true }, "GET /api/anywhere/connections"],
 };
 
 /** The short list an agent sees unless LAZYCOW_MCP_TOOLS=all. */
@@ -363,7 +366,7 @@ test("by default an agent sees a short list, and every other tool runs through f
     await every.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     const goesOut = new Set((await every.call("tools/list", {})).result.tools.filter((t) => t.annotations.openWorldHint).map((t) => t.name));
     const web = reads.filter((n) => goesOut.has(n)).sort();
-    assert.deepEqual(web, ["check_connections", "gbp_performance", "list_comments", "short_link_clicks", "visits_by_reel", "website_searches", "youtube_channel"]);
+    assert.deepEqual(web, ["anywhere", "check_connections", "gbp_performance", "list_comments", "short_link_clicks", "visits_by_reel", "website_searches", "youtube_channel"]);
 
     // What a person would ask for, in their words, comes first.
     for (const [query, name] of [["photo posts", "make_photo_posts"], ["switch project", "switch_project"], ["read comments", "list_comments"],

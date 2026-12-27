@@ -367,6 +367,8 @@ test("with any name allowed, a page of another site still cannot use the studio"
   assert.equal(foreign(at({ origin: "http://10.0.0.5:4317" }), any), null);
   assert.ok(foreign(at({ origin: "https://evil.example" }), any));
   assert.ok(foreign(at({ "sec-fetch-site": "cross-site" }), any));
+  const link = (url) => foreign({ method: "GET", url, headers: { host: "127.0.0.1:4317", "sec-fetch-site": "cross-site", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" } }, any);
+  assert.deepEqual(["/", "/api", "/api/?lang=ja", "/api/posts", "/api/overview?x=1"].map(link), [null, null, null, "cross-site", "cross-site"], "a link may open the two pages, never the data");
 });
 
 test("the files with keys an older version wrote for everybody are made private at the start (macOS, Linux)", () => {
