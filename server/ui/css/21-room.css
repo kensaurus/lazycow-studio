@@ -43,7 +43,7 @@ header :is(.wschip, .palbtn, .langbtn, .helpbtn, .icon) { border-radius: 99px !i
 @media (min-width: 761px) and (max-width: 1240px) { header .topnav button { font-size: 14px !important; padding-inline: 7px; } .app.at-home header { gap: 6px; } }
 @media (min-width: 761px) and (max-width: 1000px) { .app.at-home header { gap: 4px; } .app.at-home header .topnav { gap: 0; } header .topnav button { padding-inline: 4px; } header .topnav button[data-page="home"] > svg { display: none; } .app.at-home header .wschip { min-width: 34px; } }
 @media (min-width: 761px) and (max-width: 940px) { .app.at-home header .wschip svg { display: none; } header :is(.icon, .palbtn, .langbtn) { padding-inline: 7px; } }
-@media (min-width: 961px) and (max-width: 1120px) { header .topnav button { padding-inline: 5px; gap: 4px; } header .topnav .jc { display: none; } }
+@media (min-width: 961px) and (max-width: 1120px) { header .topnav button { min-width: 24px; justify-content: center; padding-inline: 5px; gap: 4px; } header .topnav .jc { display: none; } }
 header .palbtn, header .wschip { background: #232320 !important; border-color: transparent !important; }
 .appfoot { background: var(--night); border: 0; font: 600 12.5px/1 var(--ui); } .appfoot :is(b, span, em, a) { font-family: var(--ui) !important; }
 .appfoot .sbm { border-radius: 99px; margin: 3px 4px 3px 0; }

@@ -329,7 +329,7 @@ function renderLog() {
   const PAGE = 25;
   const pager = (total) => {
     const pages = Math.max(1, Math.ceil(total / PAGE)); logPage = Math.min(logPage, pages - 1);
-    return pages < 2 ? "" : `<div class="pager"><button data-lpage="${logPage - 1}" ${logPage ? "" : "disabled"}>${ico("chev-l", "sm")}</button><span class="meta">${tr("log.page", { i: logPage + 1, n: pages, t: total })}</span><button data-lpage="${logPage + 1}" ${logPage < pages - 1 ? "" : "disabled"}>${ico("chev-r", "sm")}</button></div>`;
+    return pages < 2 ? "" : `<div class="pager"><button data-lpage="${logPage - 1}" aria-label="${esc(tr("posting.prev"))}" title="${esc(tr("posting.prev"))}" ${logPage ? "" : "disabled"}>${ico("chev-l", "sm")}</button><span class="meta">${tr("log.page", { i: logPage + 1, n: pages, t: total })}</span><button data-lpage="${logPage + 1}" aria-label="${esc(tr("posting.next"))}" title="${esc(tr("posting.next"))}" ${logPage < pages - 1 ? "" : "disabled"}>${ico("chev-r", "sm")}</button></div>`;
   };
   const search = (ph) => `<div class="search" style="width:min(320px,100%);margin:0">${ico("search", "sm")}<input id="logQ" value="${esc(logQ)}" placeholder="${esc(ph)}"></div>`;
   // Job times are stored in UTC ("…Z"): shown on this computer's clock, like every other time in the studio.
@@ -369,7 +369,7 @@ function renderLog() {
     // batch C: the other project's due-post runs are hidden unless the swimlane's switch shows them
     const list = J.filter((j) => (cLogOther || !cIsOther(j)) && (logKind === "all" || j.kind === logKind || (logKind === "error" && j.status === "error")) && (!q || `${j.slug} ${j.slug ? reelName(j.slug) : ""} ${j.kind} ${j.last || ""}`.toLowerCase().includes(q)));
     body = `${cSwimHtml()}<div class="row">${search(tr("log.findjob"))}<div class="seg">${["all", ...kinds, "error"].map((k) => `<button class="${logKind === k ? "on" : ""}" data-lkind="${esc(k)}">${esc(k === "all" ? tr("st.all") : k === "error" ? tr("log.failed") : jobKind(k))}</button>`).join("")}</div></div>
-      ${list.length ? `<table class="kvt td-logt"><thead><tr><th>${tr("log.when")}</th><th>${tr("posting.reel")}</th><th>${tr("log.kind")}</th><th>${tr("posting.state")}</th><th>${tr("log.secs")}</th><th></th></tr></thead><tbody>
+      ${list.length ? `<table class="kvt td-logt" tabindex="0" aria-label="${esc(tr("log.t.activity", { n: list.length }))}"><thead><tr><th>${tr("log.when")}</th><th>${tr("posting.reel")}</th><th>${tr("log.kind")}</th><th>${tr("posting.state")}</th><th>${tr("log.secs")}</th><th></th></tr></thead><tbody>
       ${list.slice(logPage * PAGE, logPage * PAGE + PAGE).map((j) => `<tr><td class="meta">${when(j.ended)}</td><td>${j.slug && overview.reels.some((r) => r.slug === j.slug) ? `<a href="#/reel/${esc(j.slug)}" title="${esc(j.slug)}" lang="ja">${esc(reelName(j.slug))}</a>` : esc(jobName(j.slug))}</td><td>${mp(j.kind === "youtube" ? "play" : j.kind === "remix" ? "volume" : j.kind === "build" ? "clapper" : "layers", esc(jobKind(j.kind)))}</td>
         <td>${mp(j.status === "done" ? "check" : j.status === "error" ? "alert" : "x", esc(j.status === "done" ? tr("pal.done") : j.status === "error" ? tr("log.failed") : jobLabel(j.status)), j.status === "done" ? "s-posted" : j.status === "error" ? "bad" : "")}</td><td>${j.seconds != null ? span(j.seconds) : ""}</td><td class="meta"><span class="clamp" title="${esc(j.last || "")}">${esc(j.last || "")}</span></td></tr>`).join("")}</tbody></table>${pager(list.length)}`
       : `<p class="note">${tr("log.nojobs")}</p>`}`;

@@ -409,7 +409,8 @@ function arrange() {
     k.el.classList.toggle("folded", !pair && folds.has(k.id));
     const head = pair ? k.el.querySelector(":scope > .sheet > h2, :scope > .sheet > h3") : k.el.querySelector(":scope > h2, :scope > h3, :scope > .fh-head, :scope > summary");
     if (head && !head.querySelector(".grip")) {
-      head.insertAdjacentHTML("afterbegin", `<button type="button" class="grip" draggable="false" title="${esc(tr("ar.grip"))}" aria-label="${esc(tr("ar.grip"))}">⠿</button>`);
+      // A fold's line is a button itself: there the handle is for the pointer only, and Alt+Up/Down works on the line.
+      head.insertAdjacentHTML("afterbegin", head.tagName === "SUMMARY" ? `<span class="grip" aria-hidden="true" title="${esc(tr("ar.grip"))}">⠿</span>` : `<button type="button" class="grip" draggable="false" title="${esc(tr("ar.grip"))}" aria-label="${esc(tr("ar.grip"))}">⠿</button>`);
       if (!pair && k.el.tagName !== "DETAILS") head.insertAdjacentHTML("beforeend", `<button type="button" class="foldbtn" title="${esc(tr("ar.fold"))}" aria-label="${esc(tr("ar.fold"))}" aria-expanded="${!folds.has(k.id)}">▾</button>`);
     }
   }
@@ -459,10 +460,11 @@ function endArrange() {
   flip(() => { if (after) target.after(el); else target.before(el); });
   saveOrder(); toast(`${ico("check", "sm")} ${esc(tr("ar.saved"))}`, 2200);
 }
+document.addEventListener("click", (e) => { if (e.target.closest?.("summary > .grip")) e.preventDefault(); });  // the handle never opens the fold
 document.addEventListener("pointerup", endArrange);
 document.addEventListener("pointercancel", endArrange);
 document.addEventListener("keydown", (e) => {
-  const g = e.target.closest?.("#home .grip"); if (!g || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+  const g = e.target.closest?.("#home .grip, #home summary:has(> .grip)"); if (!g || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
   e.preventDefault();
   const bs = blocks(), el = bs.find((x) => x.contains(g)), i = bs.indexOf(el), j = i + (e.key === "ArrowUp" ? -1 : 1);
   if (!el || j < 0 || j >= bs.length) return;
@@ -806,7 +808,7 @@ document.addEventListener("pointerout", (e) => {
   if (to && (to === tipEl || tipFor?.contains(to))) return;
   if (e.target === tipEl || tipFor?.contains(e.target) || e.target.closest?.("[data-tip]")) tipHide(false);
 });
-document.addEventListener("focusin", (e) => { const el = e.target.closest?.("[title], [data-tip]"); if (el && el.matches(":focus-visible")) { clearTimeout(tipShowT); tipShowT = setTimeout(() => tipShow(el), 300); } });
+document.addEventListener("focusin", (e) => { const el = (e.target.tagName === "SUMMARY" && e.target.querySelector(".why")) || e.target.closest?.("[title], [data-tip]"); if (el && e.target.matches(":focus-visible")) { clearTimeout(tipShowT); tipShowT = setTimeout(() => tipShow(el), 300); } });
 document.addEventListener("focusout", () => tipHide(true));
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !tipEl.hidden) { whyOpen = null; tipHide(true); } });
 /* An explanation is behind a "?" (why() in 00-core.js): a press or Enter opens it, also on a phone, where nothing hovers.

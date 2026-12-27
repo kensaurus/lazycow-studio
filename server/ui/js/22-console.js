@@ -159,7 +159,7 @@ function vxNumHtml(r, links = false) {
   const nums = [n?.yt ? `<span title="${esc(tr("vx.kepttip"))}">${ico("play", "sm")}${esc(tr("vx.yt", { n: vxNum(n.yt.views) }))}${n.yt.kept != null ? ` · <b>${esc(tr("vx.kept", { n: n.yt.kept }))}</b>` : ""}${n.yt.times ? ` · <b class="vxtimes ${timesTone(n.yt.times)}" title="${esc(tr("t43_tb.timestip"))}">${esc(timesText(n.yt.times))}×</b>` : ""}</span>` : "",
     n?.ig ? `<span>${ico("image", "sm")}${esc(tr("vx.ig", { n: vxNum(n.ig.plays) }))}</span>` : ""].filter(Boolean);
   if (!nums.length && !out.length) return "";
-  return `<div class="vxnum meta">${nums.join("")}${out.length ? `<span class="vxlinks" aria-label="${esc(tr("vx.outon"))}">${out.map((k) => `<a href="${escUrl(st[k].url)}" target="_blank" rel="noopener" title="${esc(NET_NAME[k] || k)}">${netLogo(k, "xs")}</a>`).join("")}</span>` : ""}</div>`;
+  return `<div class="vxnum meta">${nums.join("")}${out.length ? `<span class="vxlinks" aria-label="${esc(tr("vx.outon"))}">${out.map((k) => `<a href="${escUrl(st[k].url)}" target="_blank" rel="noopener" aria-label="${esc(NET_NAME[k] || k)}" title="${esc(NET_NAME[k] || k)}">${netLogo(k, "xs")}</a>`).join("")}</span>` : ""}</div>`;
 }
 /** New video: what to make, in plain words. Reel and site walk open Make reels with that cut; the rest open their page. */
 function vxNewHtml() {

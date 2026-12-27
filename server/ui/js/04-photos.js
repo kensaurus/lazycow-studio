@@ -61,7 +61,7 @@ function phMock(s) {
   const avatar = `<span class="ph-av">${esc(name.slice(0, 1))}</span>`;
   const capShort = (t) => esc((t || "").split("\n").filter(Boolean).slice(0, 2).join(" "));
   if (phTab === "ig") return `<div class="ph-phone"><div class="ph-top">${avatar}<b>${esc(handle)}</b><span class="meta">${esc(s.themeJa)}</span></div>
-      <div class="ph-swipe" data-phswipe>${slides.join("")}</div>
+      <div class="ph-swipe" data-phswipe tabindex="0" role="group" aria-label="${esc(tr("ph.pics", { n: s.slides.length }))}">${slides.join("")}</div>
       <div class="ph-dots">${s.slides.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>
       <div class="ph-acts">♡ 💬 ↗<span style="flex:1"></span>🔖</div>
       <p class="ph-txt"><b>${esc(handle)}</b> ${capShort(s.captions?.instagram)} <span class="meta">… ${tr("ph.more")}</span></p></div>

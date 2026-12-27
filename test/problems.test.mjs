@@ -331,6 +331,13 @@ test("a numbers read that stopped is amber, in Numbers, with the log and the Chr
   assert.match(p.detail, /^Read 0 of 6 posts in your Chrome\. Nothing you made or booked is affected/);
   assert.doesNotMatch(p.detail + p.fix.label, /render/i, "never the render fix");
   assert.ok(p.ja.title && p.ja.fix && p.ja.also);
+  const { signedOutProblem, missedNoteJa } = await import("../server/problems.mjs"), { notFoundWords } = await import("../server/helper.mjs");
+  const out = signedOutProblem("line-oa", "LINE");
+  assert.equal(out.title, "Your Chrome is signed out of LINE"); assert.deepEqual(out.fix, { label: "Sign in", href: "#/accounts" }); assert.match(out.ja.title, /LINE/);
+  assert.notEqual(out.id, p.id, "a finished read of another network leaves it"); assert.ok(isNumbersJob(out.id.slice(4)));
+  const none = notFoundWords("LinkedIn", ["2026-12-20", "2026-12-06"], "2026-12-13T19:00+09:00");
+  assert.equal(none, "LinkedIn: the post was not found on its page: nothing of 2026-12-13, only of 2026-12-20, 2026-12-06.");
+  assert.equal(missedNoteJa(`not found 12/27 08:05: ${none}`), "12/27 08:05に確認：ページに見つかりません。2026-12-13の投稿はなく、あるのは2026-12-20, 2026-12-06.");
 });
 
 test("a store with saveTo starts from the shared list and never writes it", async () => {

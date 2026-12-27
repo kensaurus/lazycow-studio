@@ -473,7 +473,7 @@ function paintStatus() {
     errors and steps stay on the page. A span, because it also stands inside buttons and folds. */
 const why = (key, vars) => whyText(tr(key, vars));
 /* Small pictures that say what a sentence used to: a filled bar, a number beside an icon, one bar per day. The words are the tip. */
-const meterHtml = (n, max, tip = "", tone = "") => `<span class="mtr ${tone}" role="img" ${tip ? `tabindex="0"` : ""} aria-label="${esc(tip)}" title="${esc(tip)}"><i style="width:${max ? Math.min(100, Math.round(100 * n / max)) : 0}%"></i></span>`;
+const meterHtml = (n, max, tip = "", tone = "") => `<span class="mtr ${tone}" ${tip ? `role="img" tabindex="0" aria-label="${esc(tip)}" title="${esc(tip)}"` : `aria-hidden="true"`}><i style="width:${max ? Math.min(100, Math.round(100 * n / max)) : 0}%"></i></span>`;
 const countHtml = (icon, n, tip, href = "", tone = "", word = "") => `<${href ? `a href="${href}"` : `span role="img" tabindex="0"`} class="cnt ${tone}" title="${esc(tip)}" aria-label="${esc(tip)}">${ico(icon, "sm")}<b>${esc(String(n))}</b>${word ? `<em>${esc(word)}</em>` : ""}</${href ? "a" : "span"}>`;
 const daysHtml = (days, tip = "") => { const top = Math.max(1, ...days.map((d) => d.n)); return `<span class="dys" role="img" ${tip ? `tabindex="0" title="${esc(tip)}"` : ""} aria-label="${esc(tip)}">${days.map((d) => `<i class="${d.n ? "" : "none"}" title="${esc(d.tip)}"><u style="height:${d.n ? 25 + Math.round(75 * d.n / top) : 0}%"></u></i>`).join("")}</span>`; };
 /* Where the views come from: one bar, a network's mark in its share. nets: [{network, views}] */
@@ -483,6 +483,10 @@ const netShareHtml = (nets) => { const by = {}; for (const n of nets || []) if (
 /* Two numbers against each other, as bars. */
 const versusHtml = (rows) => { const top = Math.max(...rows.map((r) => Math.abs(r[1])), 1e-9); return `<span class="vsb">${rows.map(([name, v, text]) => `<span><em>${esc(name)}</em><i><u style="width:${Math.max(2, Math.round(100 * Math.abs(v) / top))}%"></u></i><b>${esc(text)}</b></span>`).join("")}</span>`; };
 const whyText = (text) => { const t = esc(String(text).replace(/<[^>]+>/g, "")); return `<span class="why" role="button" tabindex="0" aria-label="${t}" data-tip="${t}">?</span>`; };
+/* In a fold's own line (<summary>) the "?" is part of that line, not a second button inside a button: a screen reader reads its words
+   with the line, a press on it opens the tip, and the tip shows while the line has the keyboard (08-palette-wizard.js). */
+const whySumText = (text) => whyText(text).replace('role="button" tabindex="0"', 'role="img"');
+const whySum = (key, vars) => whySumText(tr(key, vars));
 setInterval(paintStatus, 5000);
 setTimeout(loadJobs, 1500);
 /* ---------- Posting news: what goes out next, what just went out, what failed ----------
@@ -1023,7 +1027,7 @@ function live() {
       return;
     }
     if (j.status === "done" && RENDER_KINDS.includes(j.kind)) { toast(`${ico("check", "sm")} ${esc(tr("job.readyreview", { s: reelName(j.slug) }))}`); loadOverview(); }  // the headline, not "theme-1126"
-    else if (j.status === "error" && !RENDER_KINDS.includes(j.kind)) toast(`${ico("alert", "sm")} ${esc(boardName(j))}: ${esc(plainFail((j.lines || []).slice(-1)[0] || j.label))}`, 8000);
+    else if (j.status === "error" && !RENDER_KINDS.includes(j.kind)) toast(`${ico("alert", "sm")} ${esc(boardName(j))}: ${esc(j.cause ? j.cause[lang === "ja" ? 1 : 0] : plainFail((j.lines || []).slice(-1)[0] || j.label))}`, 8000);
     if ((j.status === "error" || j.status === "cancelled") && atHome()) loadOverview();
   });
 }

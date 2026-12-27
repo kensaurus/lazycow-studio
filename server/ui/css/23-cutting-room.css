@@ -39,6 +39,8 @@
 .playhead { background: var(--fire); width: 3px; margin-left: -1px; } .playhead::before { left: -7px; top: 2px; width: 17px; height: 20px; border: 0; background: var(--fire); border-radius: 6px 6px 9px 9px; }
 .app:not(.at-home) .iss-m { border-radius: 8px; border: 0; font: 700 12px/1 var(--ui); } .iss-m.wide { border-radius: 4px !important; } .tl-empty { padding: 10px 12px; }
 .app:not(.at-home) .track > * { z-index: 1; }
+/* The Issues lane: a single clip's marker lies above the band of a whole-reel issue, which is as tall as the lane to press. */
+.app:not(.at-home) .track > .iss-m { z-index: 3; } .app:not(.at-home) .track > .iss-m.wide { z-index: 2; } .app:not(.at-home) .track > .iss-m:is(:hover, :focus-visible):not(.wide) { z-index: 4; }
 
 html:not(.mo-calm) .app.playing .playhead::before { animation: ph-beat .5s ease-in-out infinite alternate; } @keyframes ph-beat { to { transform: scale(1.18); } }
 html:not(.mo-calm) .app:not(.at-home) .blk:active { transform: scale(.985); } html:not(.mo-calm) .app:not(.at-home) .blk.landed { animation: blk-land .45s var(--spring); } @keyframes blk-land { from { transform: translateY(-9px) scale(1.03); } }

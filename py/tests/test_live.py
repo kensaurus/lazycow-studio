@@ -43,6 +43,10 @@ def test_missing_only_after_the_grace_hours(fresh):
     assert row(pid)["status"] == "scheduled"
     assert live.missing(pid, "not on the profile", NOW + timedelta(hours=4))
     assert row(pid)["status"] == "missing" and "not on the profile" in row(pid)["note"]
+    first = row(pid)["note"]
+    assert not live.missing(pid, "not on the profile", NOW + timedelta(hours=9)) and row(pid)["note"] == first, "the same answer again"
+    assert not live.missing(pid, "nothing of that day", NOW + timedelta(hours=10))
+    assert row(pid)["status"] == "missing" and row(pid)["note"].endswith("nothing of that day") and row(pid)["note"].count("not found ") == 1
     assert live.seen(pid, "", "found later", NOW + timedelta(hours=5)) and row(pid)["status"] == "posted"
 
 

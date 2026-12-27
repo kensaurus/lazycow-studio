@@ -144,6 +144,9 @@ def missing(post_id: int, why: str, now: datetime | None = None) -> bool:
     after = timedelta(hours=st["missingAfterH"])
     with posting.connect() as con:
         row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if row and row["status"] == "missing" and why not in (row["note"] or ""):  # looked for again: the newest answer, not one more
+            kept = [x for x in (row["note"] or "").split(" · ") if x and not x.startswith("not found ")]
+            con.execute("UPDATE posts SET note = ? WHERE id = ?", (" · ".join([*kept, f"not found {now:%m/%d %H:%M}: {why}"]), post_id))
         if not row or row["status"] not in HOLDS:
             return False
         at = _when(row["at"])

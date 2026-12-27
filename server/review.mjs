@@ -37,7 +37,7 @@ import { homedir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
 import { ONLY_FOOTAGE } from "./dropbox.mjs";
 import { withLimit, tiktokVideoUrl } from "./helper.mjs";
-import { blindNetworks, setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
+import { setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, readOutcome, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
 import { shelfPrefix, shelveOld } from "./shelf.mjs";
 import { addJob, buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, recentJobs, resolveTool, systemFacts } from "./health.mjs";
 import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, YT_PER_DAY } from "./swap.mjs";
@@ -76,7 +76,7 @@ import { sampleMaker } from "./sample.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { contentsOf } from "./contents.mjs";
 import { guideOf } from "./guide.mjs";
-import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, supersededHelperRuns } from "./problems.mjs";
+import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, signedOutProblem, supersededHelperRuns } from "./problems.mjs";
 import { sharedRead, lastRead, nextAsk, forgetSharedReads, forgetAroundWrite, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
@@ -2251,8 +2251,11 @@ function startPerfBrowser({ networks = [], why = "asked" } = {}) {
     job.result = { stored, left, summary };
     // A network none of whose posts could be read ends the job as an error even when another network's were: X went
     // unread for five days behind "done" (11-16 Dec 2026).
-    const blind = blindNetworks(stored, left);
-    endHelperJob(job, blind.length || (real && !stored.length) ? "error" : "done", summary + (blind.length ? ` ${blind.join(", ")}: the page could not be read; it may have changed.` : ""));
+    const { blind, signin, ok, failed } = readOutcome(stored, left);
+    for (const [n, name] of signin) PROBLEMS.record(signedOutProblem(n, name), 2);  // kept while the hourly read still finds it so
+    if (ok.filter((n) => PROBLEMS.clear(`job:helper-perf-signin-${n}`)).length || signin.length) setTimeout(() => tickProblems().catch(() => {}), 1000);
+    if (blind.length) job.causeOf = [`${blind.join(", ")}: the page could not be read; it may have changed.`, `${blind.join("・")}：ページを読み取れませんでした。ページが変わったのかもしれません。`];
+    endHelperJob(job, failed ? "error" : "done", summary + (blind.length ? ` ${job.causeOf[0]}` : "") + (signin.length ? ` Sign in to ${signin.map((x) => x[1]).join(", ")} in your Chrome.` : ""));
   })(), 15 * 60e3, "Reading the numbers")).catch((e) => endHelperJob(job, "error", `Reading the numbers stopped: ${String(e.message || e).split(/\r?\n/)[0]}`));
   return job;
 }
@@ -2308,7 +2311,7 @@ function noteJobProblem(job) {
   const last = String((job.lines || []).slice(-1)[0] || job.label || "");
   const cause = jobCause(job.lines || [], last);
   // Reading numbers: its own group and fix (problems.mjs numbersJobProblem), never "Making stopped" with a render fix.
-  if (isNumbersJob(job.slug)) { PROBLEMS.record(numbersJobProblem(job.slug, { detail: last.slice(0, 240) })); setTimeout(() => tickProblems().catch(() => {}), 2000); return; }
+  if (isNumbersJob(job.slug)) { PROBLEMS.record(numbersJobProblem(job.slug, { detail: last.slice(0, 240), detailJa: job.causeOf?.[1] || "" })); setTimeout(() => tickProblems().catch(() => {}), 2000); return; }
   PROBLEMS.record({
     id: `job:${job.slug}`, level: "red",
     title: verUse ? `The new version of ${job.slug.slice(4)} was not used` : named ? `${named[0]} did not finish` : `The ${what} of ${job.slug} did not finish`,

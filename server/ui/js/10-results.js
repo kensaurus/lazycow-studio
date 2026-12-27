@@ -68,7 +68,7 @@ function predHtml() {
     ${predChart(v) || `<p>${esc(v.summary || "")}${v.spearman != null ? " " + esc(tr(v.spearman >= 0.2 ? "pa.rankUp" : v.spearman <= -0.2 ? "pa.rankDown" : "pa.rankNone", { r: v.spearman })) : ""}</p>`}
     <p class="rb-does">${ico("info", "sm")} ${esc(tr(v.rankBy === "learned" ? "rb.pa.order" : v.spearman != null && v.spearman >= 0.3 ? "rb.pa.orderok" : v.rankBy || v.spearman == null ? "rb.pa.ordernone" : "rb.pa.order", { r: v.spearman != null ? signed(v.spearman) : "–" }))}</p>
     ${todo.length ? `<p class="row wrap">${why("pa.unscored", { n: todo.length })}<button data-scoreall ${scoreBusy ? "disabled" : ""} data-kind="ai">${ico("chat", "sm")}${scoreBusy ? esc(scoreBusy) : tr("pa.scoreall", { n: todo.length, u: usd(todo.length * 0.0075) })}</button></p>` : ""}
-    ${done.length || next.length ? `<details class="pfold"><summary>${tr("pa.details", { n: done.length + next.length })}${why("pa.how")}</summary><table class="facts predtable"><thead><tr><th>${tr("pa.reel")}</th><th class="num">${tr("pa.score")}</th><th><span class="rscale"><span>0.1×</span><span>1×</span><span>10×</span></span></th><th class="num">${tr("pa.pred")}</th><th class="num">${tr("pa.act")}</th><th></th></tr></thead>
+    ${done.length || next.length ? `<details class="pfold"><summary>${tr("pa.details", { n: done.length + next.length })}${whySum("pa.how")}</summary><table class="facts predtable"><thead><tr><th>${tr("pa.reel")}</th><th class="num">${tr("pa.score")}</th><th><span class="rscale"><span>0.1×</span><span>1×</span><span>10×</span></span></th><th class="num">${tr("pa.pred")}</th><th class="num">${tr("pa.act")}</th><th></th></tr></thead>
       <tbody>${done.map(row).join("")}${next.length ? `<tr class="sub"><td colspan="6">${tr("pa.next")}</td></tr>${next.map(row).join("")}` : ""}</tbody></table></details>` : ""}</section>`;
 }
 document.addEventListener("click", async (e) => {
@@ -1006,7 +1006,7 @@ function rbTestHtml(k) {
   const steps = k === "hook" && y?.hook ? [tr("rb.test.s1"), tr("rb.test.hook2", { p: esc(y.hook.phrase) }), tr("rb.test.s3")]
     : k === "watch" && y?.watch ? [tr("rb.test.s1"), tr("rb.test.len2", { s: y.watch.split }), tr("rb.test.s3")] : null;
   if (!steps) return "";
-  return `<details class="rb-test"><summary>${ico("layers", "sm")}<b>${esc(tr("rb.test.h"))}</b>${why("rb.test.sub")}</summary>
+  return `<details class="rb-test"><summary>${ico("layers", "sm")}<b>${esc(tr("rb.test.h"))}</b>${whySum("rb.test.sub")}</summary>
     <ol>${steps.map((s) => `<li>${s}</li>`).join("")}</ol>${why("rb.test.read")}
     <div class="row"><button type="button" class="primary" data-rbtest="${k === "hook" ? "hook" : "length"}" data-kind="make">${ico("clapper", "sm")}${esc(tr("rb.test.go"))}</button>
     <a class="btn" href="#/posting" data-kind="open">${ico("cal", "sm")}${esc(tr("rb.test.week"))}</a></div></details>`;
@@ -1085,7 +1085,7 @@ function rbNextHtml(perfWait, vlogOnly) {
         ${vlogOnly ? `<p class="meta">${tr("rs.notry")}</p>` : rbTryList() || rbNoSug()}
         ${perfSuggest?.note && !vlogOnly ? `<p class="meta">${esc(perfSuggest.note)}</p>` : ""}</section>
       <section class="sheet" data-anchor="worked"><h2>${tr("res.learned")}</h2>
-        ${pv ? `<div class="learnprog">${pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? `<p><b>${esc(findHead(pv))}</b>${(pv.measured || 0) >= (pv.needed || 15) ? whyText(tr("res.measuredok", { n: pv.measured || 0, of: pv.needed || 15 })) : ""}</p>` : ""}<div class="sbar big" role="progressbar" aria-valuenow="${pv.measured || 0}" aria-valuemax="${pv.needed || 15}"><i style="width:${pct}%"></i></div>
+        ${pv ? `<div class="learnprog">${pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? `<p><b>${esc(findHead(pv))}</b>${(pv.measured || 0) >= (pv.needed || 15) ? whyText(tr("res.measuredok", { n: pv.measured || 0, of: pv.needed || 15 })) : ""}</p>` : ""}<div class="sbar big" role="progressbar" aria-label="${esc(tr("res.learned"))}" aria-valuemin="0" aria-valuenow="${pv.measured || 0}" aria-valuemax="${pv.needed || 15}"><i style="width:${pct}%"></i></div>
           ${(pv.measured || 0) >= (pv.needed || 15) ? "" : `<p class="meta">${tr("res.measured", { n: pv.measured || 0, of: pv.needed || 15 })}</p>`}</div>` : perfWait || `<p class="meta">${tr("res.soon")}</p>`}
         ${pv?.measured >= (pv?.needed || 15) && !pv.worked?.length ? `<p class="t43-none">${ico("info", "sm")} <b>${esc(tr("t43_none"))}</b></p>` : ""}
         ${pv?.worked?.length ? `<h3>${tr("res.worked")}${why("rb.does.worked")}</h3><ul class="idealist">${pv.worked.map(effectRow).join("")}</ul>` : ""}
@@ -1173,7 +1173,7 @@ function renderResults() {
       ${need.map((x) => `<form class="numform" data-perfmanual="${x.post_id}"><span>${netLogo(x.network, "sm")} <b>${esc(x.slug)}</b> <span class="meta">${esc(NET_NAME[x.network] || x.network)} · ${x.url ? `<a href="${escUrl(x.url)}" target="_blank" rel="noopener">${tr("res.open")} ↗</a>` : ""}</span></span>
         ${["views", "likes", "comments", "shares", "saves"].map((f) => `<label><span class="meta">${esc(f)}</span><input name="${f}" type="number" min="0" inputmode="numeric"></label>`).join("")}
         <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("key.save")}</button></form>`).join("")}</section>` : ""}
-    <details class="sheet importsheet"><summary><b>${tr("res.import")}</b> ${whyText(`${tr("res.importwhen")}. ${tr("res.importhint")}`)}</summary>
+    <details class="sheet importsheet"><summary><b>${tr("res.import")}</b> ${whySumText(`${tr("res.importwhen")}. ${tr("res.importhint")}`)}</summary>
         <form data-perfimport="1" class="accform"><label><span class="meta">${tr("res.net")}</span><select name="network">${["tiktok", "x", "pinterest", "linkedin", "threads", "gbp"].map((n) => `<option value="${n}">${esc(NET_NAME[n])}</option>`).join("")}</select></label>
           <label><span class="meta">${tr("res.csv")}</span><textarea name="csv" rows="4" spellcheck="false"></textarea></label><button class="primary" type="submit" data-kind="bring">${ico("download", "sm")}${tr("res.importgo")}</button></form></details>` : ""}`; });
 }

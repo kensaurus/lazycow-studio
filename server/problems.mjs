@@ -72,6 +72,10 @@ const CAP = { voice: ["Voice-over", "ナレーション"], music: ["Music", "音
 const capList = (caps, ja) => (caps || []).map((c) => (CAP[c] || [c, c])[ja ? 1 : 0]).join(ja ? "、" : ", ");
 const nList = (xs) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
+/** The helper's own "not found" note (server/helper.mjs notFoundWords) in Japanese; a person's words stay as they are. */
+export const missedNoteJa = (note) => note.replace(/not found (\d\d\/\d\d \d\d:\d\d): [^:]+: the post was not found on its page/g, "$1に確認：ページに見つかりません")
+  .replace(/: nothing of ([\d-]+), only of ([\d, -]+\d)/g, "。$1の投稿はなく、あるのは$2").replace(/\. It shows posts of ([\d, -]+\d)/g, "。あるのは$1");
+
 /**
  * An AI service that is out of credit or whose key is refused, from py/studio/fallback.py's health view (problems):
  * amber when every block that uses it has a backup that takes over, red when some have none. Fixed, not dismissed:
@@ -174,6 +178,17 @@ export function reachProblems(reach, { paused = true } = {}) {
    the numbers wait for the next read. Their own group ("Numbers") and fix, not "Making stopped" with a render fix
    (24 Nov: "Reading view numbers did not finish" said "Open the reel and press Save & render again"). */
 export const isNumbersJob = (slug = "") => /^(helper-perf|perf)(-|$)/.test(String(slug));
+/** Your Chrome is signed out of a network: one thing to do, not a job that "did not finish" (27 Dec 2026: LINE, 14 times in a day).
+    A line per network, so it neither hides a network that could not be read nor goes when only another one was read. */
+export function signedOutProblem(network, name) {
+  return {
+    id: `job:helper-perf-signin-${network}`, level: "amber", group: "numbers",
+    title: `Your Chrome is signed out of ${name}`,
+    detail: `Sign in to ${name} in your Chrome. Until then the studio cannot check there whether your posts went out. What is booked there stays booked.`,
+    fix: { label: "Sign in", href: "#/accounts" }, also: { label: "See the log", href: "#/log/activity" }, dismissable: true,
+    ja: { title: `Chromeで${name}からサインアウトしています`, detail: `Chromeで${name}にサインインしてください。それまでは、投稿が出たかどうかをスタジオが確かめられません。予約済みの投稿はそのまま残ります。`, fix: "サインインする", also: "ログを見る" },
+  };
+}
 /** The problem for a numbers job that ended in an error: amber (only numbers are late), see the log, check the Chrome link. */
 export function numbersJobProblem(slug, { detail = "", detailJa = "" } = {}) {
   const chrome = slug === "helper-perf";
@@ -276,14 +291,14 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
       alert: { event: p.status === "failed" ? "post.failed" : "post.missed", reel: p.slug, network: p.network, at: p.at },
       title: missing ? `${p.slug} may not be live on ${netName(p.network)}` : `${p.slug} did not go out on ${netName(p.network)}`,
       detail: missing
-        ? `It was booked for ${when(p.at)}, and the studio has not found it live since${p.note ? ` (${String(p.note).slice(0, 140)})` : ""}. Look on ${netName(p.network)}: if it is there, press "It's out" on Posting; if not, book it again.`
+        ? `It was booked for ${when(p.at)}, and the studio has not found it live since${p.note ? ` (${String(p.note).slice(0, 240)})` : ""}. Look on ${netName(p.network)}: if it is there, press "It's out" on Posting; if not, book it again.`
         : `It was booked for ${when(p.at)}${p.note ? `: ${String(p.note).slice(0, 160)}` : ""}. Book it again, or post it by hand.`,
       fix: { label: "See the schedule", href: "#/posting" },
       ...(missing && look ? { also: { label: `Look on ${netName(p.network)}`, href: look } } : {}),
       dismissable: true,
       ja: { title: missing ? `${p.slug}は${netName(p.network)}で公開されていないかもしれません` : `${p.slug}は${netName(p.network)}に投稿されませんでした`,
         detail: missing
-          ? `${whenJa(p.at)}に予約していましたが、公開を確認できていません${p.note ? `（${String(p.note).slice(0, 140)}）` : ""}。${netName(p.network)}で確かめて、出ていれば「投稿」で「公開済み」を押し、出ていなければ予約し直してください。`
+          ? `${whenJa(p.at)}に予約していましたが、公開を確認できていません${p.note ? `（${missedNoteJa(String(p.note)).slice(0, 240)}）` : ""}。${netName(p.network)}で確かめて、出ていれば「投稿」で「公開済み」を押し、出ていなければ予約し直してください。`
           : `${whenJa(p.at)}に予約していました${p.note ? `：${String(p.note).slice(0, 160)}` : ""}。予約し直すか、手動で投稿してください。`,
         fix: "投稿を見る", also: `${netName(p.network)}で見る` },
     });

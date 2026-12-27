@@ -1416,12 +1416,13 @@ const PROB = {
       const seen = helperView?.signins?.[n] ?? null, said = +lsGet("studio.signedin." + n, 0);
       if (seen === true || (seen === null && (planLeaves(n) || signedByPosts(n) || (said && Date.now() - said < 30 * 864e5)))) continue;
       const name = NET_NAME[n] || n;
+      if ((this.raw || []).some((i) => i.id === "job:helper-perf-signin-" + n)) continue;  // said once
       out.push({ id: `check:${n}`, level: "amber", local: true, first: new Date().toISOString(), dismissable: false,
-        title: `${name} needs a one-time sign-in check`,
-        detail: `The studio cannot tell from outside whether your Chrome is signed in to ${name}. On Settings › Accounts press "Open ${name} in my Chrome"; if it shows your account, press "I'm signed in".`,
+        title: seen === false ? `Your Chrome is signed out of ${name}` : `${name} needs a one-time sign-in check`,
+        detail: seen === false ? `On Settings › Accounts press "Open ${name} in my Chrome" and sign in.` : `The studio cannot tell from outside whether your Chrome is signed in to ${name}. On Settings › Accounts press "Open ${name} in my Chrome"; if it shows your account, press "I'm signed in".`,
         fix: { label: "Open Accounts", href: "#/accounts" },
-        ja: { title: `${name}：Chromeでのサインインを一度確認してください`,
-          detail: `スタジオは外から${name}にサインインしているか分かりません。設定 › アカウントで「Open ${name} in my Chrome」を押し、自分のアカウントが表示されたら「I'm signed in」を押してください。`,
+        ja: { title: seen === false ? `Chromeで${name}からサインアウトしています` : `${name}：Chromeでのサインインを一度確認してください`,
+          detail: seen === false ? `設定 › アカウントで${name}をChromeで開き、サインインしてください。` : `スタジオは外から${name}にサインインしているか分かりません。設定 › アカウントで「Open ${name} in my Chrome」を押し、自分のアカウントが表示されたら「I'm signed in」を押してください。`,
           fix: "アカウントを開く" } });
     }
     return out;

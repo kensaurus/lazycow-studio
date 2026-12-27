@@ -244,7 +244,7 @@ export async function helperStatus(home) {
   let s = home ? signins(home) : {};
   if (browser.mode === "extension") {
     // Your Chrome: only what it says right now counts; the helper's old window does not.
-    s = Object.fromEntries(Object.keys(SIGNIN).map((n) => [n, null]));
+    s = { ...Object.fromEntries(Object.keys(SIGNIN).map((n) => [n, null])), ...(home ? seenSignedOut(lastSeen(home)) : {}) };
     if (ctx) s = { ...s, ...(await liveSignins(ctx).catch(() => ({}))) };
   }
   return { installed: !!pw, open: !!ctx, pages: ctx ? ctx.pages().map((pg) => pg.url().split("?")[0]) : [], signins: s, browser };
@@ -277,11 +277,20 @@ function lastSeen(home) {
 }
 function remember(home, network, signedIn) {
   try {
-    const s = lastSeen(home); s[network] = { signedIn, at: new Date().toISOString() };
+    const s = lastSeen(home); s[network] = { signedIn, at: new Date().toISOString(), by: browserMode.using || "" };
     writeFileSync(stateFile(home), JSON.stringify(s, null, 2));
   } catch { /* the badge is a convenience; never fail a post over it */ }
 }
 
+function forget(home, network) {
+  try { const s = lastSeen(home); if (s[network]?.signedIn === false) { delete s[network]; writeFileSync(stateFile(home), JSON.stringify(s, null, 2)); } } catch { /* as in remember */ }
+}
+/** Sites without a sign-in cookie (LINE): signed out when your Chrome was last asked to sign in there, for a day. Accounts said "Ready"
+    while every hourly read ended at LINE's sign-in page (27 Dec 2026). `seen` is helper-state.json. */
+export function seenSignedOut(seen, now = Date.now()) {
+  return Object.fromEntries(Object.entries(seen || {}).filter(([n, v]) => SIGNIN[n] && !SIGNIN[n].cookie && v?.by === "extension" && v.signedIn === false
+    && now - Date.parse(v.at) < 26 * 3600e3).map(([n]) => [n, false]));
+}
 /** Per network: true (signed in), false (not), or null (cannot tell yet), for the helper's own window. */
 export function signins(home) {
   const out = Object.fromEntries(Object.keys(SIGNIN).map((n) => [n, null]));
@@ -329,6 +338,7 @@ export async function openSignin({ home, networks }) {
   if (browserMode.using === "extension") {
     const out = signinTabs(SIGNIN, now, networks);
     for (const n of out) {
+      forget(home, n);  // the person signs in now: "signed out" is no longer known, the next read says
       const page = await c.newPage();
       await page.goto(SIGNIN[n].url, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
     }
@@ -2174,6 +2184,14 @@ export function parseXLabel(label) {
 }
 
 /** The networks whose pages showed posts but no numbers the studio understands, and not one post read: [id]. */
+/** How a read of your Chrome ended. `signin`: networks it is signed out of, [id, name]; `ok`: networks that did open;
+    `failed`: something could not be read (a sign-out is its own line, problems.mjs signedOutProblem, not a failed job). */
+export function readOutcome(stored, left) {
+  const out = [...new Set(left.filter((x) => x.state === "signin").map((x) => x.network))], blind = blindNetworks(stored, left);
+  const real = left.filter((x) => x.unread || !["missing", "unsure", "found", "unreadable", "signin"].includes(x.state)).length;
+  const ok = [...new Set([...stored, ...left.filter((x) => !x.unread && ["missing", "unsure", "found", "unreadable"].includes(x.state))].map((x) => x.network))].filter((n) => !out.includes(n));
+  return { signin: out.map((n) => [n, NAMES[n] || n]), blind, ok, failed: blind.length > 0 || (real > 0 && !stored.length) };
+}
 export const blindNetworks = (stored, left) => [...new Set(left.filter((x) => x.unread).map((x) => x.network))].filter((n) => !stored.some((x) => x.network === n));
 
 /** Everything on an X post that can carry its counts, as one line for parseXLabel: the labels of its groups and buttons
@@ -2258,6 +2276,20 @@ export function matchPost(cands, { at, text, remoteId }) {
   }
   const byText = head ? cands.filter(texty) : [];
   return byText.length === 1 ? byText[0] : null;
+}
+
+/** The days of the posts a LinkedIn page showed, newest first, on the booking's own clock ("+09:00"): the upper bits of a post's
+    number are the time it went out, in milliseconds ("share" and "ugcPost" numbers say when it was booked). So "not found" can say what was there instead. */
+export function linkedinDays(text, at = "") {
+  const off = /([+-])(\d{2}):(\d{2})$/.exec(at), shift = off ? (off[1] === "-" ? -1 : 1) * (Number(off[2]) * 60 + Number(off[3])) * 60e3 : 0;
+  const times = [...String(text || "").matchAll(/urn:li:activity:(\d{19})/g)].map((m) => Number(BigInt(m[1]) >> 22n));
+  return [...new Set(times.filter((t) => t > Date.UTC(2020, 0, 1)).sort((a, b) => b - a).map((t) => new Date(t + shift).toISOString().slice(0, 10)))];
+}
+
+/** "Not found", with the days of the posts that were there instead (at most six). problems.mjs missedNoteJa reads it for Japanese. */
+export function notFoundWords(name, days = [], at = "") {
+  const day = String(at).slice(0, 10), list = days.slice(0, 6).join(", ");
+  return `${name}: the post was not found on its page${!list ? "" : days.includes(day) ? `. It shows posts of ${list}` : `: nothing of ${day}, only of ${list}`}.`;
 }
 
 /** Numbers written as "label  123" or "123  label" in a page's text (an analytics panel), for the given labels. */
@@ -2389,7 +2421,10 @@ async function readFromData(page, network, listUrl, items, { perPostUrl } = {}) 
           if (Object.keys(nums).length) hit = { id: it.remote_id || null, numbers: nums };
         }
       }
-      if (!hit) { out.push({ ...it, state: "missing", message: `${NAMES[network] || network}: the post was not found on its page.` }); continue; }
+      if (!hit) {
+        const days = network === "linkedin" ? linkedinDays(JSON.stringify(cap.bodies) + await page.content().catch(() => ""), it.at) : [];
+        out.push({ ...it, state: "missing", message: notFoundWords(NAMES[network] || network, days, it.at) }); continue;
+      }
       out.push({ ...it, state: "read", numbers: hit.numbers, remote_id: hit.id || it.remote_id || null, page: pageUrl?.startsWith("https://") ? pageUrl : null });
     }
   } finally { cap.stop(); }

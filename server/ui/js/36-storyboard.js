@@ -29,7 +29,7 @@ function sbHtml(slug, shots) {
       <span class="rvshot" style="background-image:url('${thumb(m?.thumb || x.thumb || "", 120)}&v=${revCache[slug]?.v || 0}')">${x.wrong || x.missing ? `<i class="rvface">${ico("alert", "sm")}</i>` : m?.faces ? `<i class="rvface" title="${esc(tr("rv.face"))}">${ico("user", "sm")}</i>` : ""}</span>
       <span class="sbline${same ? " same" : ""}" lang="ja">${same ? "″" : esc(line) || `<i>${esc(tr("sb.nowords"))}</i>`}</span></button>`;
   }).join("");
-  return `<div class="sbrow" role="group" aria-label="${esc(tr("sb.h"))}">${cards}</div>${sbPanel(slug, v)}`;
+  return `<div class="sbrow" ${v.locked ? `tabindex="0"` : ""} role="group" aria-label="${esc(tr("sb.h"))}">${cards}</div>${sbPanel(slug, v)}`;
 }
 function sbPanel(slug, v) {
   if (sbOpen?.slug !== slug || v.locked) return "";
