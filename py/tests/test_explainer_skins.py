@@ -224,6 +224,18 @@ def test_a_report_says_when_its_picture_was_shot():
     assert ex.report_stamp({}) == (None, None)
 
 
+def test_a_drawing_fills_the_screen_without_the_camcorder_marks(lib):
+    s = script(facts=["kumo-seats", "kumo-height"])
+    r = next(sc for sc in s["scenes"] if sc["kind"] == "report")
+    r["plain"] = True
+    assert check(s, lib)["ok"]
+    r["plain"] = "yes"
+    assert any("plain is true or false" in e for e in check(s, lib)["errors"])
+    tsx = (ROOT / "src" / "Explainer.tsx").read_text(encoding="utf-8")
+    drawn = tsx.split("const Report: ", 1)[1].split("<Snow ", 1)[0]
+    assert "s.plain ? null : <svg" in drawn and "s.tod && !s.plain" in drawn and "s.stamp !== false && !s.plain" in drawn
+
+
 def test_an_inout_side_photo_is_cut_to_its_half(lib):
     s = script(facts=["kumo-seats", "kumo-height"])
     s["scenes"][7]["left"]["src"] = "lib:101"

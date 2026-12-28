@@ -2,6 +2,19 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.61.1 (2026-12-28)
+
+The first pages you read are drawn now.
+
+### Changed
+- **The npm page** opens with the app at work, then one small table: what you want to do, and what to type. Drawings show your first reel, how the
+  studio works, and how an AI agent uses it. They replace the long text.
+- **The README, the first-reel guide, the handbook and the architecture page** use the same drawings, in light and dark. The README and the first-reel guide have them in Japanese too.
+- **Explainers:** a drawing can fill the whole screen, without the camera marks (`plain: true` on a `report` scene).
+
+### Fixed
+- The docs said the sample cafe has ten clips. It has ten photos. One dead link is gone.
+
 ## 0.61.0 (2026-12-27)
 
 One room at a time: the menu starts where the day starts, and the videos fill the page.

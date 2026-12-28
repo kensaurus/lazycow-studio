@@ -534,6 +534,8 @@ def _check_kind(at: str, kind: str, s: dict, errors: list[str], warnings: list[s
             errors.append(f"{at}: tod is one of {', '.join(TOD)} (or leave it out: the library says when the clip was shot)")
         if s.get("stamp") is not None and not isinstance(s["stamp"], bool):
             errors.append(f"{at}: stamp is true or false (the capture date in the corner)")
+        if s.get("plain") is not None and not isinstance(s["plain"], bool):
+            errors.append(f"{at}: plain is true or false (a drawing full screen, without the camcorder marks)")
     if kind == "inout":
         for k in ("left", "right"):
             v = s.get(k)

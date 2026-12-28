@@ -64,7 +64,7 @@ export type ExplainerScene =
   | ({ kind: "plan"; sec: number; pins: (Words & { icon?: IconName; x?: number; y?: number })[]; kicker?: string } & Words)
   | ({ kind: "myth"; sec: number; myth: Words; fact: Words; kicker?: string } & Words)
   | ({ kind: "type"; sec: number; kicker?: string } & Words)
-  | ({ kind: "report"; sec: number; src: string; shot?: string; tod?: "morning" | "day" | "dusk" | "night"; stamp?: boolean; source?: string; kicker?: string } & Words)
+  | ({ kind: "report"; sec: number; src: string; shot?: string; tod?: "morning" | "day" | "dusk" | "night"; stamp?: boolean; plain?: boolean; source?: string; kicker?: string } & Words)
   | ({ kind: "inout"; sec: number; left: Words & { icon: IconName; src?: string; items?: string[] }; right: Words & { icon: IconName; src?: string; items?: string[] }; kicker?: string } & Words)
   | ({ kind: "screen"; sec: number; src: string; kicker?: string } & Words)
   | ({ kind: "end"; sec: number; src?: string; lines: string[]; mascot?: Mascot } & Words);
@@ -1322,7 +1322,8 @@ const TypeScene: React.FC<{ s: Extract<ExplainerScene, { kind: "type" }>; accent
   );
 };
 
-/* A field report: the footage full screen, a camcorder date stamp of when it was shot, and the time of day it was. */
+/* A field report: the footage full screen, a camcorder date stamp of when it was shot, and the time of day it was.
+ * plain: a drawing or an animation full screen, without the camcorder marks (it was never filmed). */
 const TOD_MARK: [string, string, string][] = [["morning", "朝", "MORNING"], ["day", "昼", "DAY"], ["dusk", "夕", "DUSK"], ["night", "夜", "NIGHT"]];
 const Report: React.FC<{ s: Extract<ExplainerScene, { kind: "report" }>; accent: string }> = ({ s, accent }) => {
   const k = useSkin();
@@ -1336,17 +1337,17 @@ const Report: React.FC<{ s: Extract<ExplainerScene, { kind: "report" }>; accent:
     <AbsoluteFill style={{ background: "#000" }}>
       <AbsoluteFill style={{ transform: `scale(${push})` }}><Picture src={s.src} /></AbsoluteFill>
       <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.08) 40%, rgba(0,0,0,0.1) 70%, rgba(0,0,0,0.55) 100%)" }} />
-      <svg width="1080" height="1920" style={{ position: "absolute", inset: 0 }}>
+      {s.plain ? null : <svg width="1080" height="1920" style={{ position: "absolute", inset: 0 }}>
         {[corner(56, 118, 1, 1, 0), corner(1024, 118, -1, 1, 1), corner(56, 1830, 1, -1, 2), corner(1024, 1830, -1, -1, 3)]}
         {blink ? <circle cx={968} cy={170} r={13} fill="#ff3b30" /> : null}
-      </svg>
+      </svg>}
       {s.kicker ? <div style={{ position: "absolute", top: 136, left: 90, right: 160, fontFamily: k.latin, fontWeight: k.fonts.latin === "dmsans" ? 700 : undefined, fontSize: 40, lineHeight: "50px", color: k.kick,
         textTransform: "uppercase", letterSpacing: 1.5, whiteSpace: "nowrap", overflow: "hidden", textShadow: "0 2px 12px rgba(0,0,0,0.45)" }}>{s.kicker}</div> : null}
       <div style={{ position: "absolute", top: 230, left: 80, right: 80, color: "#fff", textShadow: "0 4px 24px rgba(0,0,0,0.55)" }}>
         <div style={{ fontFamily: k.head, fontWeight: headWeight(k), fontSize: px, lineHeight: 1.3, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} /></div>
         {s.en ? <div style={{ fontFamily: k.latin, fontSize: 40, lineHeight: 1.25, marginTop: 16 }}>{s.en}</div> : null}
       </div>
-      {s.tod ? (
+      {s.tod && !s.plain ? (
         <div style={{ position: "absolute", top: 1440, left: 90, display: "flex", gap: 14 }}>
           {TOD_MARK.map(([id, ja, en]) => {
             const on = id === s.tod;
@@ -1360,7 +1361,7 @@ const Report: React.FC<{ s: Extract<ExplainerScene, { kind: "report" }>; accent:
           })}
         </div>
       ) : null}
-      {s.shot && s.stamp !== false ? (
+      {s.shot && s.stamp !== false && !s.plain ? (
         <div style={{ position: "absolute", top: 1458, right: 96, fontFamily: FAMILY.dot, fontSize: 60, color: "#ffb347", letterSpacing: 2,
           textShadow: "0 0 10px rgba(255,150,40,0.85), 0 2px 4px rgba(0,0,0,0.6)" }}>{s.shot}</div>
       ) : null}

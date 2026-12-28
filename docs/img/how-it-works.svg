@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 596" width="480" height="596" role="img" aria-labelledby="t d" font-family="'DM Sans', system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif">
+  <title id="t">How Lazycow works</title>
+  <desc id="d">Your browser, an AI agent over MCP and your own script all talk to one studio on your computer, at 127.0.0.1:4317. There it reads your footage without changing it, picks moments with CLIP on your processor, and makes the reel with Remotion and ffmpeg. You press Approve. Only then does a reel go to the networks you connected. Cloud AI is off until you add your own key.</desc>
+  <!-- Colours: docs/room.md. A card with its own paper, so it reads on a light and on a dark page. -->
+  <rect x="1.5" y="1.5" width="477" height="593" rx="12" fill="#fffaf0" stroke="#111111" stroke-width="3"/>
+  <rect x="18" y="18" width="140" height="62" rx="6" fill="#ffd23f" stroke="#111111" stroke-width="3"/>
+  <text x="88" y="44" font-size="18" font-weight="800" fill="#111111" text-anchor="middle">You</text>
+  <text x="88" y="67" font-size="16" font-weight="400" fill="#111111" text-anchor="middle">in a browser</text>
+  <path d="M88 80V99" stroke="#111111" stroke-width="3" fill="none"/><path d="M81 98h14l-7 9z" fill="#111111"/>
+  <rect x="170" y="18" width="140" height="62" rx="6" fill="#c0a8ff" stroke="#111111" stroke-width="3"/>
+  <text x="240" y="44" font-size="18" font-weight="800" fill="#111111" text-anchor="middle">AI agent</text>
+  <text x="240" y="67" font-size="16" font-weight="400" fill="#111111" text-anchor="middle">over MCP</text>
+  <path d="M240 80V99" stroke="#111111" stroke-width="3" fill="none"/><path d="M233 98h14l-7 9z" fill="#111111"/>
+  <rect x="322" y="18" width="140" height="62" rx="6" fill="#7cc4ff" stroke="#111111" stroke-width="3"/>
+  <text x="392" y="44" font-size="18" font-weight="800" fill="#111111" text-anchor="middle">Your script</text>
+  <text x="392" y="67" font-size="16" font-weight="400" fill="#111111" text-anchor="middle">over HTTP</text>
+  <path d="M392 80V99" stroke="#111111" stroke-width="3" fill="none"/><path d="M385 98h14l-7 9z" fill="#111111"/>
+  <rect x="18" y="109" width="444" height="316" rx="6" fill="#fff" stroke="#111111" stroke-width="3"/>
+  <path d="M18 144V115a6 6 0 0 1 6-6H456a6 6 0 0 1 6 6V144z" fill="#111111"/>
+  <text x="34" y="133" font-size="18" font-weight="800" fill="#fff">Your computer</text>
+  <text x="448" y="133" font-size="16" font-weight="400" fill="#fff" text-anchor="end">127.0.0.1:4317</text>
+  <rect x="34" y="160" width="412" height="58" rx="6" fill="#f1dfb4" stroke="#111111" stroke-width="3"/>
+  <text x="50" y="184" font-size="18" font-weight="800" fill="#111111">Your photos and videos</text>
+  <text x="50" y="206" font-size="16" font-weight="400" fill="#111111">Read only. Never moved, changed or deleted.</text>
+  <path d="M131 218V237" stroke="#111111" stroke-width="3" fill="none"/><path d="M124 236h14l-7 9z" fill="#111111"/>
+  <rect x="34" y="247" width="194" height="82" rx="6" fill="#6fdc8c" stroke="#111111" stroke-width="3"/>
+  <text x="48" y="272" font-size="18" font-weight="800" fill="#111111">Picks moments</text>
+  <text x="48" y="295" font-size="16" font-weight="400" fill="#111111">CLIP, on your</text>
+  <text x="48" y="315" font-size="16" font-weight="400" fill="#111111">own processor</text>
+  <path d="M228 288H243" stroke="#111111" stroke-width="3" fill="none"/><path d="M242 281v14l9 -7z" fill="#111111"/>
+  <rect x="252" y="247" width="194" height="82" rx="6" fill="#ff9eb8" stroke="#111111" stroke-width="3"/>
+  <text x="266" y="272" font-size="18" font-weight="800" fill="#111111">Makes the reel</text>
+  <text x="266" y="295" font-size="16" font-weight="400" fill="#111111">Remotion draws,</text>
+  <text x="266" y="315" font-size="16" font-weight="400" fill="#111111">ffmpeg cuts</text>
+  <path d="M349 329V344" stroke="#111111" stroke-width="3" fill="none"/><path d="M342 343h14l-7 9z" fill="#111111"/>
+  <rect x="34" y="354" width="412" height="58" rx="6" fill="#ffd23f" stroke="#111111" stroke-width="3"/>
+  <circle cx="64" cy="383" r="18" fill="#fff" stroke="#111111" stroke-width="3"/><path d="M56 383l6 7 11 -14" fill="none" stroke="#111111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="94" y="379" font-size="20" font-weight="800" fill="#111111">You press Approve</text>
+  <text x="94" y="401" font-size="16" font-weight="400" fill="#111111">No agent has a tool for this.</text>
+  <path d="M158 412V449" stroke="#111111" stroke-width="3" fill="none"/><path d="M151 448h14l-7 9z" fill="#111111"/>
+  <rect x="18" y="459" width="282" height="116" rx="6" fill="#7cc4ff" stroke="#111111" stroke-width="3"/>
+  <text x="34" y="486" font-size="18" font-weight="800" fill="#111111">The networks you use</text>
+  <text x="34" y="511" font-size="16" font-weight="400" fill="#111111">The studio posts, your Chrome</text>
+  <text x="34" y="533" font-size="16" font-weight="400" fill="#111111">fills in the form, or you post</text>
+  <text x="34" y="555" font-size="16" font-weight="400" fill="#111111">the ready file by hand.</text>
+  <path d="M388 425V459" stroke="#111111" stroke-width="3" stroke-dasharray="6 6"/>
+  <rect x="316" y="459" width="146" height="116" rx="6" fill="#fff" stroke="#111111" stroke-width="3" stroke-dasharray="6 6"/>
+  <text x="330" y="486" font-size="18" font-weight="800" fill="#111111">Cloud AI</text>
+  <text x="330" y="511" font-size="16" font-weight="400" fill="#111111">Off, until you</text>
+  <text x="330" y="533" font-size="16" font-weight="400" fill="#111111">add your own</text>
+  <text x="330" y="555" font-size="16" font-weight="400" fill="#111111">paid key.</text>
+</svg>
