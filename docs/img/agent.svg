@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 436" width="480" height="436" role="img" aria-labelledby="t d" font-family="'DM Sans', system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif">
+  <title id="t">What an AI agent does, and what stays with you</title>
+  <desc id="d">You ask: make one reel from my folder. The agent makes a draft with the studio and sends a link. You watch it and press Approve; there is no approve tool. Then the agent can book the approved reel.</desc>
+  <!-- Colours: docs/room.md. A card with its own paper, so it reads on a light and on a dark page. -->
+  <rect x="1.5" y="1.5" width="477" height="433" rx="12" fill="#fffaf0" stroke="#111111" stroke-width="3"/>
+  <text x="446" y="36" font-size="16" font-weight="800" fill="#111111" text-anchor="end">You</text>
+  <rect x="122" y="46" width="340" height="48" rx="6" fill="#fff" stroke="#111111" stroke-width="3"/>
+  <path d="M442 94v14l-16 -14" fill="#fff" stroke="#111111" stroke-width="3" stroke-linejoin="round"/><path d="M424 92h20v3h-20z" fill="#fff"/>
+  <text x="138" y="76" font-size="18" font-weight="400" fill="#111111">Make one reel from my folder.</text>
+  <text x="34" y="122" font-size="16" font-weight="800" fill="#111111">Your agent</text>
+  <rect x="18" y="132" width="380" height="74" rx="6" fill="#c0a8ff" stroke="#111111" stroke-width="3"/>
+  <path d="M38 206v14l16 -14" fill="#c0a8ff" stroke="#111111" stroke-width="3" stroke-linejoin="round"/><path d="M36 204h20v3h-20z" fill="#c0a8ff"/>
+  <text x="34" y="160" font-size="18" font-weight="800" fill="#111111">Your draft is ready. Watch it here.</text>
+  <text x="34" y="186" font-size="16" font-weight="400" fill="#111111">It picked the clips. Nothing is posted.</text>
+  <text x="446" y="234" font-size="16" font-weight="800" fill="#111111" text-anchor="end">You</text>
+  <rect x="82" y="244" width="380" height="74" rx="6" fill="#6fdc8c" stroke="#111111" stroke-width="3"/>
+  <circle cx="112" cy="281" r="18" fill="#fff" stroke="#111111" stroke-width="3"/><path d="M104 281l6 7 11 -14" fill="none" stroke="#111111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="142" y="274" font-size="20" font-weight="800" fill="#111111">You press Approve</text>
+  <text x="142" y="299" font-size="16" font-weight="400" fill="#111111">There is no tool for this.</text>
+  <text x="34" y="340" font-size="16" font-weight="800" fill="#111111">Your agent</text>
+  <rect x="18" y="350" width="380" height="56" rx="6" fill="#c0a8ff" stroke="#111111" stroke-width="3"/>
+  <path d="M38 406v14l16 -14" fill="#c0a8ff" stroke="#111111" stroke-width="3" stroke-linejoin="round"/><path d="M36 404h20v3h-20z" fill="#c0a8ff"/>
+  <text x="34" y="384" font-size="18" font-weight="800" fill="#111111">Booked, on the networks you chose.</text>
+</svg>

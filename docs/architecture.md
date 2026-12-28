@@ -1,19 +1,27 @@
 # Architecture
 
-Lazycow Studio runs on one computer. A Node server (`server/review.mjs`, on `127.0.0.1:4317` only) serves the studio page and an HTTP API. It keeps one Python helper running for search (`python -m studio service`), and starts a separate Python process for each render, upload, post, research call or AI call. Renders use ffmpeg for the picture and sound and Remotion for the words on screen. Footage is read and never changed, and the catalog, renders and secrets stay in one data folder. Tagging, search, clip picking, rendering and the "what worked" model run on your computer and need no key. Cloud AI (OpenRouter, fal.ai) and web research (Firecrawl) are used only when you add their keys. Posting goes to the networks you connect.
+Lazycow Studio runs on one computer, and nothing is posted before a person presses Approve.
 
-On this page:
-- [The pieces](#the-pieces)
-- [The reel pipeline](#the-reel-pipeline)
-- [How it picks which moments to use](#how-it-picks-which-moments-to-use)
-- [AI and ML models](#ai-and-ml-models)
-- [Run it fully local](#run-it-fully-local)
-- [Use your own LLM](#use-your-own-llm)
-- [What leaves your computer](#what-leaves-your-computer)
-- [Projects and a second studio](#projects-and-a-second-studio)
-- [Where data lives](#where-data-lives)
-- [Key decisions](#key-decisions)
-- [Where to read the code](#where-to-read-the-code)
+<p align="center"><img src="img/how-it-works.svg" width="480" alt="You in a browser, an AI agent and your own script all reach one studio on your computer. It reads your photos and videos without changing them, picks the moments and makes the reel there. You press Approve. Then it goes to the networks you use. Cloud AI is off until you add your own paid key."></p>
+
+| Part | What it does |
+|:--|:--|
+| **Node server** | `server/review.mjs`, on `127.0.0.1:4317` only: the studio page, the HTTP API and the render queue |
+| **Python** | One helper stays on for search (`python -m studio service`). Each render, upload, post, research call or AI call is a process of its own |
+| **ffmpeg and Remotion** | ffmpeg makes the picture and the sound, Remotion the words on screen |
+| **One data folder** | The catalog, the renders and the secrets. Footage is read and never changed |
+| **Only with your key** | Cloud AI (OpenRouter, fal.ai) and web research (Firecrawl). Tagging, search, clip picking, rendering and the "what worked" model need none |
+
+## Find your answer
+
+| You ask | Read |
+|:--|:--|
+| What runs where? | [The pieces](#the-pieces) · [The reel pipeline](#the-reel-pipeline) |
+| Why did it pick that clip? | [How it picks which moments to use](#how-it-picks-which-moments-to-use) |
+| Is it private? What is sent? | [What leaves your computer](#what-leaves-your-computer) · [Run it fully local](#run-it-fully-local) |
+| Which AI is in it? Can I use mine? | [AI and ML models](#ai-and-ml-models) · [Use your own LLM](#use-your-own-llm) |
+| Where are my files? | [Where data lives](#where-data-lives) · [Projects and a second studio](#projects-and-a-second-studio) |
+| Why is it built this way? | [Key decisions](#key-decisions) · [Where to read the code](#where-to-read-the-code) |
 
 ## The pieces
 

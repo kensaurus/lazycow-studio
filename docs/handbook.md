@@ -11,7 +11,29 @@ The [README](../README.md) says what the studio is. [architecture.md](architectu
 Open the studio at **http://127.0.0.1:4317** on the studio computer. If the page does not load, open a terminal in the studio folder and run `npm run review`.
 
 
-![Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.](media/before-after.gif)
+## Find your page
+
+Which page are you looking at? Its colour in the app is the colour here. Press a picture.
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="#today"><img src="img/pages/today.gif" alt="The Today page, yellow: a cow and your next videos"></a><br/><b><a href="#today">Today</a></b><br/>What needs you now · <a href="#the-pasture">The pasture</a></td>
+<td width="33%" valign="top"><a href="#footage"><img src="img/tour/01-footage.webp" alt="The Footage page, green: a map of what you filmed"></a><br/><b><a href="#footage">1 · Footage</a></b><br/><a href="#add-new-footage">Add footage</a> · <a href="#change-a-picture-that-does-not-fit-its-words">Change a picture</a> · <a href="#never-use-a-clip-again">Never use a clip</a></td>
+<td width="33%" valign="top"><a href="#make"><img src="img/make-reels.webp" alt="The Make page, pink: themes and the button Make 1 reel"></a><br/><b><a href="#make">2 · Make</a></b><br/><a href="#make-new-reels">New reels</a> · <a href="#the-reel-editor">The editor</a> · <a href="#photo-posts-carousels-from-your-photos">Photo posts</a> · <a href="#a-long-video-from-a-trip">Long videos</a></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="#review"><img src="img/tour/05-approve.webp" alt="The Review page, black: a reel plays beside the green Approve button"></a><br/><b><a href="#review">3 · Review</a></b><br/><a href="#fix-one-reel">Fix one reel</a> · <a href="#someone-is-on-camera">Someone is on camera</a> · <a href="#words-over-the-wrong-picture">Wrong picture</a></td>
+<td width="33%" valign="top"><a href="#post"><img src="img/posting-calendar.webp" alt="The Post page, blue: a week with a row for each network"></a><br/><b><a href="#post">4 · Post</a></b><br/><a href="#when-to-post">When to post</a> · <a href="#post-one-reel-now-by-hand">Post one now</a> · <a href="#who-posts-on-each-network">Who posts where</a></td>
+<td width="33%" valign="top"><a href="#learn"><img src="img/pages/results.gif" alt="The Learn page, violet: views and what the numbers say"></a><br/><b><a href="#learn">5 · Learn</a></b><br/><a href="#website-visits-from-each-reel">Website visits</a> · <a href="#what-each-count-counts">What each count counts</a></td>
+</tr>
+</table>
+
+| Something else? | |
+|:--|:--|
+| 🔴 **It went wrong** | [When something goes wrong](#when-something-goes-wrong) |
+| ⚙ **A setting** | [Settings](#settings) · [AI](#settings--ai) · [Projects](#switch-keep-share-or-merge-a-project) · [Backups](#backups-and-putting-one-back) |
+| 📅 **The routine** | [Your first day](#your-first-day) · [Every week](#every-week-10-minutes) · [Every month](#every-month-20-minutes) |
+| 🔤 **A word you do not know** | [Words used in the studio](#words-used-in-the-studio) |
 
 ## Contents
 

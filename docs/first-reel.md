@@ -1,11 +1,13 @@
 # Your first reel
 
-From the download to one approved reel. It takes about ten minutes of your own time. The computer needs longer: 10 to 30
-minutes to set up, then about 6 to 14 minutes to make a reel: a short, upright video for the phone. You can walk away from both.
+From the download to one reel: a short, upright video for the phone. About ten minutes of your own time. While the cow sleeps, the computer works, and you can walk away.
 
-**Before you start:** a 64-bit Windows 10 or 11 PC, or a Mac with Apple silicon (macOS 14 or newer), with 6 GB of memory
-and 9 GB of free disk. Not sure? The setup checks it for you, and says so ([what you need](reference.md#what-you-need)). And a folder with at least ten of your own video
-clips, each about 5 seconds or longer. Not sure your clips will do? Read the [filming guide](filming-guide.md).
+<p align="center"><img src="img/first-reel.svg" width="480" alt="Five steps, one square for each minute of your time. 1, Install: 2 minutes, then the computer works alone for 10 to 30. 2, Add your videos: 1 minute, then a wait. 3, Make a reel: 1 minute, then 6 to 14. 4, Watch, then Approve: 5 minutes. 5, Post it: 2 minutes."></p>
+
+**Have ready:**
+
+- **A computer**: 64-bit Windows 10 or 11, or a Mac with Apple silicon (macOS 14 or newer). 6 GB of memory, 9 GB of free disk. The setup checks this for you ([what you need](reference.md#what-you-need)).
+- **Ten video clips**: Your own, in one folder, each about 5 seconds or longer. Not sure they will do? [Filming guide](filming-guide.md). None at all? There is a sample cafe in step 1.
 
 ## 1. Install it (2 minutes, then wait)
 

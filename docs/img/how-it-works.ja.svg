@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 596" width="480" height="596" role="img" aria-labelledby="t d" font-family="'DM Sans', system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif">
+  <title id="t">Lazycow のしくみ</title>
+  <desc id="d">ブラウザ、AIエージェント（MCP）、自分のスクリプト（HTTP）は、どれもあなたのパソコンの中のスタジオ（127.0.0.1:4317）につながります。スタジオは素材を読むだけで変えず、CLIPで場面を選び、Remotion と ffmpeg でリールを作ります。あなたが承認を押したあとで、つないだSNSへ出ます。クラウドのAIは、キーを入れるまでオフです。</desc>
+  <!-- Colours: docs/room.md. A card with its own paper, so it reads on a light and on a dark page. -->
+  <rect x="1.5" y="1.5" width="477" height="593" rx="12" fill="#fffaf0" stroke="#111111" stroke-width="3"/>
+  <rect x="18" y="18" width="140" height="62" rx="6" fill="#ffd23f" stroke="#111111" stroke-width="3"/>
+  <text x="88" y="44" font-size="18" font-weight="800" fill="#111111" text-anchor="middle">あなた</text>
+  <text x="88" y="67" font-size="16" font-weight="400" fill="#111111" text-anchor="middle">ブラウザで</text>
+  <path d="M88 80V99" stroke="#111111" stroke-width="3" fill="none"/><path d="M81 98h14l-7 9z" fill="#111111"/>
+  <rect x="170" y="18" width="140" height="62" rx="6" fill="#c0a8ff" stroke="#111111" stroke-width="3"/>
+  <text x="240" y="44" font-size="18" font-weight="800" fill="#111111" text-anchor="middle">AI</text>
+  <text x="240" y="67" font-size="16" font-weight="400" fill="#111111" text-anchor="middle">MCPで</text>
+  <path d="M240 80V99" stroke="#111111" stroke-width="3" fill="none"/><path d="M233 98h14l-7 9z" fill="#111111"/>
+  <rect x="322" y="18" width="140" height="62" rx="6" fill="#7cc4ff" stroke="#111111" stroke-width="3"/>
+  <text x="392" y="44" font-size="18" font-weight="800" fill="#111111" text-anchor="middle">スクリプト</text>
+  <text x="392" y="67" font-size="16" font-weight="400" fill="#111111" text-anchor="middle">HTTPで</text>
+  <path d="M392 80V99" stroke="#111111" stroke-width="3" fill="none"/><path d="M385 98h14l-7 9z" fill="#111111"/>
+  <rect x="18" y="109" width="444" height="316" rx="6" fill="#fff" stroke="#111111" stroke-width="3"/>
+  <path d="M18 144V115a6 6 0 0 1 6-6H456a6 6 0 0 1 6 6V144z" fill="#111111"/>
+  <text x="34" y="133" font-size="18" font-weight="800" fill="#fff">あなたのパソコン</text>
+  <text x="448" y="133" font-size="16" font-weight="400" fill="#fff" text-anchor="end">127.0.0.1:4317</text>
+  <rect x="34" y="160" width="412" height="58" rx="6" fill="#f1dfb4" stroke="#111111" stroke-width="3"/>
+  <text x="50" y="184" font-size="18" font-weight="800" fill="#111111">写真と動画</text>
+  <text x="50" y="206" font-size="16" font-weight="400" fill="#111111">読むだけ。動かさず、変えず、消しません。</text>
+  <path d="M131 218V237" stroke="#111111" stroke-width="3" fill="none"/><path d="M124 236h14l-7 9z" fill="#111111"/>
+  <rect x="34" y="247" width="194" height="82" rx="6" fill="#6fdc8c" stroke="#111111" stroke-width="3"/>
+  <text x="48" y="272" font-size="18" font-weight="800" fill="#111111">場面を選ぶ</text>
+  <text x="48" y="295" font-size="16" font-weight="400" fill="#111111">CLIPが、この</text>
+  <text x="48" y="315" font-size="16" font-weight="400" fill="#111111">パソコンの中で</text>
+  <path d="M228 288H243" stroke="#111111" stroke-width="3" fill="none"/><path d="M242 281v14l9 -7z" fill="#111111"/>
+  <rect x="252" y="247" width="194" height="82" rx="6" fill="#ff9eb8" stroke="#111111" stroke-width="3"/>
+  <text x="266" y="272" font-size="18" font-weight="800" fill="#111111">リールを作る</text>
+  <text x="266" y="295" font-size="16" font-weight="400" fill="#111111">文字は Remotion</text>
+  <text x="266" y="315" font-size="16" font-weight="400" fill="#111111">編集は ffmpeg</text>
+  <path d="M349 329V344" stroke="#111111" stroke-width="3" fill="none"/><path d="M342 343h14l-7 9z" fill="#111111"/>
+  <rect x="34" y="354" width="412" height="58" rx="6" fill="#ffd23f" stroke="#111111" stroke-width="3"/>
+  <circle cx="64" cy="383" r="18" fill="#fff" stroke="#111111" stroke-width="3"/><path d="M56 383l6 7 11 -14" fill="none" stroke="#111111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="94" y="379" font-size="20" font-weight="800" fill="#111111">あなたが承認を押す</text>
+  <text x="94" y="401" font-size="16" font-weight="400" fill="#111111">AIには、このためのツールがありません。</text>
+  <path d="M158 412V449" stroke="#111111" stroke-width="3" fill="none"/><path d="M151 448h14l-7 9z" fill="#111111"/>
+  <rect x="18" y="459" width="282" height="116" rx="6" fill="#7cc4ff" stroke="#111111" stroke-width="3"/>
+  <text x="34" y="486" font-size="18" font-weight="800" fill="#111111">使っているSNSへ</text>
+  <text x="34" y="511" font-size="16" font-weight="400" fill="#111111">スタジオが投稿、Chromeが</text>
+  <text x="34" y="533" font-size="16" font-weight="400" fill="#111111">入力、または用意された</text>
+  <text x="34" y="555" font-size="16" font-weight="400" fill="#111111">ファイルを自分で投稿。</text>
+  <path d="M388 425V459" stroke="#111111" stroke-width="3" stroke-dasharray="6 6"/>
+  <rect x="316" y="459" width="146" height="116" rx="6" fill="#fff" stroke="#111111" stroke-width="3" stroke-dasharray="6 6"/>
+  <text x="330" y="486" font-size="18" font-weight="800" fill="#111111">クラウドAI</text>
+  <text x="330" y="511" font-size="16" font-weight="400" fill="#111111">自分の有料</text>
+  <text x="330" y="533" font-size="16" font-weight="400" fill="#111111">キーを入れる</text>
+  <text x="330" y="555" font-size="16" font-weight="400" fill="#111111">までオフ。</text>
+</svg>

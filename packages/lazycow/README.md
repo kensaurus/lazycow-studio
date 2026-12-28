@@ -1,49 +1,49 @@
 # lazycow
 
-**Lazycow Studio from the command line, from your AI agent and from your code.**
-
-[Lazycow Studio](https://github.com/kensaurus/lazycow-studio) turns the photos and videos you never edited into short vertical reels and YouTube trip films. It runs on your own computer, and a person approves every post. This package connects to it in three ways:
-
-| You want to… | Run |
-|:--|:--|
-| Check this computer first (nothing is downloaded) | `npx lazycow doctor` |
-| Install the studio (no terminal skills needed after this line) | `npx lazycow install` |
-| Put a new version over the studio you have | `npx lazycow@latest update` |
-| Let Claude Code, Claude Desktop or Cursor drive it | `claude mcp add --scope user lazycow -- npx -y lazycow mcp` |
-| Find out why the agent does not reach the studio | `npx lazycow doctor --mcp` |
-| Script it from Node | `import { createClient } from "lazycow"` |
-
-Approving a reel stays a person's job in the studio. Agents and scripts can make, plan and post approved reels. They cannot approve.
+**Your phone videos, made into short reels on your own computer. You press Approve.**
 
 ![In Review a reel plays and the pointer rests on Approve; then the Posting week shows reels already booked, one a day per network](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/approve.gif)
 
-[Watch how it works: short films](https://kensaur.us/lazycow/guide/#idea) · [See the studio's pages](#every-page-in-motion)
+This package installs [Lazycow Studio](https://github.com/kensaurus/lazycow-studio), and connects it to your AI agent or your code.
 
-**First time here?** Run `npx lazycow install`. When the studio opens, press **Try it with a sample cafe** on Today: it makes a reel from ten ready clips, so you need no footage of your own. Then follow [your first reel](https://github.com/kensaurus/lazycow-studio/blob/main/docs/first-reel.md), about ten minutes.
-
-| You are… | Start with |
+| You want to… | Run |
 |:--|:--|
-| The owner of a small business, or a creator | [The studio's own page](https://github.com/kensaurus/lazycow-studio#three-steps): download, unzip, double-click |
-| Using an AI agent | [Connect an AI agent](#connect-an-ai-agent-mcp) |
-| Writing a script | [Use the API from code](#use-the-api-from-code) |
+| **Make reels** from your videos | `npx lazycow install` |
+| **Let an AI agent** help (Claude, Cursor) | `claude mcp add --scope user lazycow -- npx -y lazycow mcp` |
+| **Write a script** | `import { createClient } from "lazycow"` |
+
+Not sure your computer can run it? `npx lazycow doctor` tells you, and downloads nothing.
+
+[Watch how it works: short films](https://kensaur.us/lazycow/guide/#idea) · [See every page in motion](#every-page-in-motion) · [Prefer to click? Download, unzip, double-click](https://github.com/kensaurus/lazycow-studio#three-steps)
+
+## Your first reel
+
+<p align="center"><img src="https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/first-reel.svg" width="480" alt="Your first reel in five steps, one square for each minute of your time. 1, Install: 2 minutes, then the computer works alone for 10 to 30. 2, Add your videos: 1 minute, then a wait. 3, Make a reel: 1 minute, then 6 to 14. 4, Watch, then Approve: 5 minutes. 5, Post it: 2 minutes."></p>
+
+```
+npx lazycow install
+```
+
+**No videos at hand?** When the studio opens, press **Try it with a sample cafe** on Today. It makes a reel from ten ready photos. Step by step, with pictures: [your first reel](https://github.com/kensaurus/lazycow-studio/blob/main/docs/first-reel.md).
 
 Free under Apache-2.0. One part has its own licence: [Remotion](https://www.remotion.dev/license), which draws the words, is free for people and for companies of up to 3 employees; **a larger company needs a Remotion company licence**.
 
 ## How it works
 
-The studio has three parts. A Node server (listening on `127.0.0.1:4317` only) serves the page and an HTTP API. A Python engine catalogs, tags and picks clips. Remotion and ffmpeg render the reels. Tagging and search use OpenCLIP on your own processor, so the main flow needs no key and no LLM. Cloud AI runs only when you add a key: on OpenRouter, a reviewer and suggested lines; on fal.ai, tools such as slow motion, music and voice. The writing jobs and the picture questions can run on your own model instead: any OpenAI-compatible server, local (Ollama, LM Studio, vLLM, llama.cpp) or hosted (Settings › AI › Your own model, or `STUDIO_LLM_BASE_URL` in `.env`). This package's MCP server calls no model itself, so your agent can use any model.
+<p align="center"><img src="https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/how-it-works.svg" width="480" alt="You in a browser, an AI agent over MCP and your script over HTTP all reach one studio on your computer, at 127.0.0.1:4317. It reads your photos and videos without changing them, picks moments with CLIP on your own processor, and makes the reel with Remotion and ffmpeg. You press Approve. Then the reel goes to the networks you use. Cloud AI is off until you add your own paid key."></p>
 
-```
-your agent ──MCP──▶ npx lazycow mcp ──HTTP──▶ studio server 127.0.0.1:4317 ──▶ Python engine (CLIP on your CPU)
-                                                     │                                 │
-                                         approved reels only                 Remotion + ffmpeg render
-                                                     ▼                                 ▼
-                                   YouTube, Facebook, Bluesky, your Chrome     data folder (catalog, renders)
-```
+- **No key, no account.** Finding clips, words, music and the finished video need neither.
+- **Approve is yours.** An agent has no tool for it, and a script should leave it to you.
+- **Paid AI is a choice.** With your own key: a reviewer and suggested lines (OpenRouter), slow motion, music and voice (fal.ai).
+- **Or use your own model** for the writing and the picture questions: Ollama, LM Studio, vLLM, llama.cpp, or any OpenAI-compatible server (Settings › AI, or `STUDIO_LLM_BASE_URL` in `.env`).
 
-Read more: [architecture and diagrams](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md), [every AI and ML model](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#ai-and-ml-models), [run it fully local](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#run-it-fully-local), [use your own LLM](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#use-your-own-llm), [what leaves your computer](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#what-leaves-your-computer).
+| Read more | |
+|:--|:--|
+| [What leaves your computer](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#what-leaves-your-computer) | [Run it fully local](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#run-it-fully-local) |
+| [How it picks moments](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#how-it-picks-which-moments-to-use) | [Every AI and ML model](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#ai-and-ml-models) |
+| [Use your own LLM](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#use-your-own-llm) | [Architecture](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md) |
 
-Filming for it: each file gives at most one 1-4 s shot per reel, so film many short takes (5-15 s). [How it picks which moments to use](https://github.com/kensaurus/lazycow-studio/blob/main/docs/architecture.md#how-it-picks-which-moments-to-use) · [Filming guide](https://github.com/kensaurus/lazycow-studio/blob/main/docs/filming-guide.md) · [撮影ガイド](https://github.com/kensaurus/lazycow-studio/blob/main/docs/filming-guide.ja.md)
+**What to film:** many short takes of 5 to 15 seconds. A reel uses at most one shot of 1 to 4 seconds from each file. [Filming guide](https://github.com/kensaurus/lazycow-studio/blob/main/docs/filming-guide.md) · [撮影ガイド](https://github.com/kensaurus/lazycow-studio/blob/main/docs/filming-guide.ja.md)
 
 ## Check this computer first
 
@@ -51,25 +51,50 @@ Filming for it: each file gives at most one 1-4 s shot per reel, so film many sh
 npx lazycow doctor
 ```
 
-One screen, before anything is downloaded: system and processor type, threads, memory, free disk where the studio goes, graphics, any Python, Node or ffmpeg already there, whether each download site answers (5 s each, all at once), and a 3-second processor test that estimates the time per reel from the reference PC (Ryzen 9 5950X, 32 threads: a median 357 s over 364 real builds). It ends with **READY**, **SLOW** or **BLOCKED**, the reason and the fix, and exits 0, 1 or 2. `--json` for scripts, `--dir <folder>` to check another drive, `--offline` to skip the network.
+One screen, and nothing is downloaded. It ends with one word:
+
+| It says | It means | Exit code |
+|:--|:--|:--|
+| ✅ **READY** | Go on: `npx lazycow install` | 0 |
+| 🐢 **SLOW** | It will run, slower or with less room. The line says why | 1 |
+| ⛔ **BLOCKED** | It cannot run here yet. The line says why, and what to do | 2 |
+
+An Intel Mac is BLOCKED: the footage search runs on PyTorch, which has had no Intel-Mac (macOS x86) builds since 2.2.
+
+<details>
+<summary><b>What it checks, and what it prints</b></summary>
+
+System and processor type, threads, memory, free disk where the studio goes, graphics, any Python, Node or ffmpeg already there, and whether each download site answers (5 s each, all at once). A 3-second processor test then estimates the time per reel from the reference PC (Ryzen 9 5950X, 32 threads: a median 357 s over 364 real builds). Shortened, it looks like this:
 
 ```
 Lazycow check · Windows 11 x64 · 32 threads · 64 GB RAM
 ✓ Free space on C: 774 GB (needs 6 GB to install, 20 GB for renders)
-✓ Downloads reachable: github.com, release-assets.githubusercontent.com, nodejs.org, pypi.org, … (10 of 10)
+✓ Downloads reachable: github.com, nodejs.org, pypi.org, … (10 of 10)
 ! Graphics: AMD found. Lazycow renders on the processor today.
-Estimated time per reel: about 6 minutes (processor test: 1.06x the AMD Ryzen 9 5950X)
+Estimated time per reel: about 6 minutes
 Verdict: READY. Install downloads about 1.3 GB and takes 10–30 minutes.
 ```
 
-No Node yet? The same core check (system, memory, disk, download sites) in one line:
+`--json` for scripts, `--dir <folder>` to check another drive, `--offline` to skip the network.
+
+</details>
+
+<details>
+<summary><b>No Node yet? The same core check in one line</b></summary>
+
+Windows PowerShell:
 
 ```
-irm https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.ps1 | iex     # Windows PowerShell
-curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.sh | sh   # macOS, Linux
+irm https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.ps1 | iex
 ```
 
-An Intel Mac is BLOCKED: the footage search runs on PyTorch, which has had no Intel-Mac (macOS x86) builds since 2.2.
+macOS, Linux:
+
+```
+curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.sh | sh
+```
+
+</details>
 
 ## Install the studio
 
@@ -77,50 +102,75 @@ An Intel Mac is BLOCKED: the footage search runs on PyTorch, which has had no In
 npx lazycow install
 ```
 
-Step 1 is the check above. When it says BLOCKED, nothing is downloaded; `--force` installs anyway.
+1. It runs the check above. BLOCKED downloads nothing (`--force` installs anyway).
+2. It downloads this version from GitHub and checks it against the SHA-256 built into this package.
+3. It unpacks to `~/Lazycow Studio` and starts the setup, which brings its own Node, Python and ffmpeg: 10 to 30 minutes.
 
-It downloads this version's release zip from GitHub, checks it against the SHA-256 built into the package, unpacks it to `~/Lazycow Studio`, and starts the double-click setup (on Linux, and on a Mac with `--yes`, it runs in the same terminal). The setup installs Node, Python and ffmpeg for Lazycow only, in 10 to 30 minutes. Options: `--dir <new or empty folder>`, `--yes` (take every suggestion).
+**It never deletes or overwrites anything.** A folder with something in it is refused, and so is a file of that name.
 
-It never deletes or overwrites anything: a folder with something in it, or a file of that name, is refused. If unpacking fails, the checked download is kept and the message has the command that uses it. When the setup runs in the terminal and stops, the command exits 1.
+| Option | What it does |
+|:--|:--|
+| `--dir <folder>` | Installs into another folder, new or empty |
+| `--yes` | Takes every suggestion |
+| `--force` | Installs on a BLOCKED computer |
+
+On Linux, and on a Mac with `--yes`, the setup runs in the same terminal; when it stops, the command exits 1. If unpacking fails, the checked download is kept and the message has the command that uses it.
 
 Prefer to click? Download the zip from [Releases](https://github.com/kensaurus/lazycow-studio/releases), unzip it, read `README.TXT`, and double-click **Start Lazycow**.
 
 ## Update, repair, remove
 
-Close the studio first. Then:
+Close the studio first.
 
-```
-npx lazycow@latest update            # the newest version over the studio you have
-npx lazycow@latest update --force    # a repair: the program files as they were released
-```
+| | Run |
+|:--|:--|
+| **Update** to the newest version | `npx lazycow@latest update` |
+| **Repair**: the program files as they were released | `npx lazycow@latest update --force` |
+| **Remove** | [How to remove it](https://github.com/kensaurus/lazycow-studio/blob/main/docs/reference.md#update-repair-remove) |
 
-Only the program's files change. Your reels, settings, sign-ins and footage are not in a release, so they stay. The files it replaced are kept in `before-update-<old version>` in the studio folder until you delete them, and are put back if a step fails. To remove Lazycow, see [Update, repair, remove](https://github.com/kensaurus/lazycow-studio/blob/main/docs/reference.md#update-repair-remove).
+Only the program's files change. Your reels, settings, sign-ins and footage stay. The files it replaced are kept in `before-update-<old version>` in the studio folder until you delete them, and are put back if a step fails.
 
 ## Connect an AI agent (MCP)
 
-Claude Code (`--scope user` makes it work in every folder):
+<p align="center"><img src="https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/agent.svg" width="480" alt="You: make one reel from my folder. Your agent: your draft is ready, watch it here; it picked the clips and nothing is posted. You press Approve; there is no tool for this. Your agent: booked, on the networks you chose."></p>
+
+**Claude Code** (`--scope user` makes it work in every folder):
 
 ```
 claude mcp add --scope user lazycow -- npx -y lazycow mcp
 ```
 
-Claude Desktop or Cursor (`claude_desktop_config.json` / `.cursor/mcp.json`):
+**Claude Desktop or Cursor** (`claude_desktop_config.json` / `.cursor/mcp.json`):
 
 ```json
 {
   "mcpServers": {
-    "lazycow": { "command": "npx", "args": ["-y", "lazycow", "mcp"] }
+    "lazycow": {
+      "command": "npx",
+      "args": ["-y", "lazycow", "mcp"]
+    }
   }
 }
 ```
 
-The server finds the studio by itself: `STUDIO_PORT` and `STUDIO_API_TOKEN` when set, else the `.env` in `LAZYCOW_DIR`, else the folder the setup recorded. So your agent config never holds a copy of the token.
+**Then say what you want:**
 
-It does not work? `npx lazycow doctor --mcp` checks the port, the studio, the token and the tools one after another, and says what to do about the first one that is wrong. More in [It does not work](https://github.com/kensaurus/lazycow-studio/blob/main/docs/mcp.md#it-does-not-work).
+- *"What is waiting for my review?"*
+- *"Open the sample cafe in Lazycow and tell me when the reel is ready."*
+- *"Add my folder C:\Videos\Shop to Lazycow, start from the shop story and make one reel."*
+
+**It does not work?** `npx lazycow doctor --mcp` checks the port, the studio, the token and the tools one after another, and says what to do about the first one that is wrong. More in [It does not work](https://github.com/kensaurus/lazycow-studio/blob/main/docs/mcp.md#it-does-not-work).
+
+The server finds the studio by itself: `STUDIO_PORT` and `STUDIO_API_TOKEN` when set, else the `.env` in `LAZYCOW_DIR`, else the folder the setup recorded. So your agent config never holds a copy of the token. It calls no model itself, so your agent can use any model.
+
+### The tools
 
 Your agent sees 13 everyday tools, plus `find_tools`, `use_read_tool` and `use_write_tool`, which reach the others when it needs them. Set `LAZYCOW_MCP_TOOLS=all` to list every tool at once.
 
-The 94 tools ("reads" change nothing; "spends" means paid AI, priced first and kept inside the studio's limits):
+<details>
+<summary><b>The 94 tools, by area</b></summary>
+
+"Reads" change nothing "spends" means paid AI, priced first and kept inside the studio's limits.
 
 | Area | Tools |
 |:--|:--|
@@ -143,11 +193,11 @@ The 94 tools ("reads" change nothing; "spends" means paid AI, priced first and k
 
 `find_tools` takes a few words in English or Japanese ("re-edit a reel", 「予約をずらしたい」), or a tool's name. It answers with the best match in full and the names of others, and marks every tool that can cost money.
 
-Every tool, its inputs and examples: [docs/mcp.md](https://github.com/kensaurus/lazycow-studio/blob/main/docs/mcp.md). The same studio over HTTP, for scripts:
-[docs/api.md](https://github.com/kensaurus/lazycow-studio/blob/main/docs/api.md).
+</details>
 
-Each tool answers with a plain sentence and the data, and the same data as `structuredContent` for programs (a list
-arrives as `{ "items": [...] }`). Account secrets never leave the studio.
+Every tool, its inputs and examples: [docs/mcp.md](https://github.com/kensaurus/lazycow-studio/blob/main/docs/mcp.md). The same studio over HTTP, for scripts: [docs/api.md](https://github.com/kensaurus/lazycow-studio/blob/main/docs/api.md).
+
+Each tool answers with a plain sentence and the data, and the same data as `structuredContent` for programs (a list arrives as `{ "items": [...] }`). Account secrets never leave the studio.
 
 Listed in the official MCP Registry as `io.github.kensaurus/lazycow`.
 
@@ -156,21 +206,25 @@ Listed in the official MCP Registry as `io.github.kensaurus/lazycow`.
 ```js
 import { createClient } from "lazycow";
 
-const studio = createClient();            // or createClient({ port: 4318, token: "..." })
+const studio = createClient();
+// or createClient({ port: 4318, token: "..." })
+
 const health = await studio.health();
 const { reels } = await studio.overview();
-const anything = await studio.request("GET", "/api/posts");
+const posts = await studio.request("GET", "/api/posts");
 ```
-
-Every route is in the studio's [OpenAPI document](https://github.com/kensaurus/lazycow-studio/blob/main/docs/openapi.yaml). Every failure is a `StudioError` with `status`, `path` and `body`: a refusal, a studio that is not running (`status` is 0), and an answer that was cut off or is not valid JSON (`status` is what the studio sent, such as 200). The answers are typed (`Health`, `Overview`, `Reel`, `Post` and more); for any other route, name the type: `studio.get<MyType>("/api/…")`.
 
 From a shell:
 
-```
-npx lazycow status            # or --json: only JSON on stdout, exit 1 when it is not running
-npx lazycow api GET /api/posts
-npx lazycow open
-```
+| Run | You get |
+|:--|:--|
+| `npx lazycow status` | Is it running? `--json` prints only JSON and exits 1 when it is not |
+| `npx lazycow api GET /api/posts` | Any route's answer |
+| `npx lazycow open` | The studio in your browser |
+
+- **Every route:** the studio's [OpenAPI document](https://github.com/kensaurus/lazycow-studio/blob/main/docs/openapi.yaml).
+- **Every failure** is a `StudioError` with `status`, `path` and `body`: a refusal, a studio that is not running (`status` is 0), and an answer that was cut off or is not valid JSON (`status` is what the studio sent, such as 200).
+- **Typed answers:** `Health`, `Overview`, `Reel`, `Post` and more. For any other route, name the type: `studio.get<MyType>("/api/…")`.
 
 ## Every page, in motion
 
@@ -183,7 +237,7 @@ Recorded in the author's own studio (everyone on camera agreed). Each GIF opens,
 | ![The reel editor: library, player, properties and timeline](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/editor.gif) **The reel editor.** Library, player, properties and a timeline of words, clips, music and effects. | ![Post › Week: a lane per network, a column per day, approved reels in a tray](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/posting.gif) **Posting.** A lane per network and a column per day; drop an approved reel on a slot, then press Book it. |
 | ![Results: views by network, predicted against actual, best time to post](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/results.gif) **Results.** Views by network, each post's predicted range against its real views, and the best time to post. | ![Footage: what to film next, how many reels are left, and a map of what you filmed](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/footage.gif) **Footage.** What to film next, how many reels your unused clips are enough for, and what you filmed. |
 | ![Settings › Accounts: each network and the one step left](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/accounts.gif) **Accounts.** Each network, how it gets posted, and the one step left. | ![Settings › Overview: six cards, what is set and what is left](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/setup.gif) **Settings.** Six cards: what is set up, and what is left. |
-| ![The DO NOT CLICK 1999 pop-up tour](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/popups.gif) **DO NOT CLICK.** The opt-in 1999 pop-up tour of every page. Esc stops it. | More in the [user guide](https://github.com/kensaurus/lazycow-studio/blob/main/docs/user-guide.md#a-tour-page-by-page). |
+| ![The DO NOT CLICK 1999 pop-up tour](https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/pages/popups.gif) **DO NOT CLICK.** The opt-in 1999 pop-up tour of every page. Esc stops it. | More in the [handbook](https://github.com/kensaurus/lazycow-studio/blob/main/docs/handbook.md#a-tour-page-by-page). |
 
 ## More from kensaurus
 

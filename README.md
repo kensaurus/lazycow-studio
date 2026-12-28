@@ -114,8 +114,13 @@ Next: [your first reel](docs/first-reel.md), about ten minutes of your time. The
 | You forget to post for weeks | A week of posts after you approve each one: booked, or ready for you to post |
 | You don't know what to film | It tells you what to film next |
 
-- **Nothing is posted until you press Approve.** AI can make drafts. It cannot approve.
-- **Your footage stays on your computer.** The studio only reads your files. Clips leave it only in posts you approve, or if you add a key for a paid AI tool.
+## Where your videos are
+
+On your computer, the whole way. Nothing is posted until you press **Approve**.
+
+<p align="center"><img src="docs/img/how-it-works.svg" width="480" alt="You in a browser, an AI agent and your own script all reach one studio on your computer. It reads your photos and videos without changing them, picks the moments and makes the reel there. You press Approve. Then it goes to the networks you use. Cloud AI is off until you add your own paid key."></p>
+
+Clips leave your computer only in posts you approve, or if you add a key for a paid AI tool. [The full list of what is sent, and where](docs/architecture.md#what-leaves-your-computer).
 
 ## See the app
 
