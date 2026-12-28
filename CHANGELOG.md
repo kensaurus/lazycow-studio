@@ -2,6 +2,11 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.61.2 (2026-12-28)
+
+### Fixed
+- **Explainers, the riso look:** a headline that nearly fills the width no longer prints its second colour over the English line below.
+
 ## 0.61.1 (2026-12-28)
 
 The first pages you read are drawn now.

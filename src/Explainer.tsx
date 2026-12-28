@@ -374,7 +374,7 @@ const Head: React.FC<{ w: Words; top?: number; size?: number; color?: string; st
     <>
       {k.texture === "torn" ? <Torn x={52} y={top - 30} w={976} h={tall + 64} seed={`head-${w.ja}`} /> : null}
       <div style={{ position: "absolute", top, left: 80, right: 80, color: color ?? k.ink }}>
-        {k.misregister ? <div aria-hidden="true" style={{ ...face, position: "absolute", left: k.misregister, top: k.misregister * 0.6, color: k.accent, opacity: 0.85, mixBlendMode: "multiply" }}>{String(w.ja || "").replace(/\*/g, "")}</div> : null}
+        {k.misregister ? <div aria-hidden="true" style={{ ...face, position: "absolute", left: k.misregister, top: k.misregister * 0.6, width: "100%", color: k.accent, opacity: 0.85, mixBlendMode: "multiply" }}>{String(w.ja || "").replace(/\*/g, "")}</div> : null}
         <div style={{ ...face, position: "relative", mixBlendMode: k.misregister ? "multiply" : undefined }}><Rich text={w.ja} start={start} /></div>
         {w.en ? <div style={{ fontFamily: k.latin, fontSize: en, lineHeight: 1.25, marginTop: 18, opacity: 0.82 }}>{w.en}</div> : null}
       </div>
@@ -533,7 +533,7 @@ const CoverTitle: React.FC<{ s: { ja: string; en?: string; kicker?: string }; ac
         color: k.cover === "sign" ? "#fff" : k.cover === "riso" || k.cover === "torn" ? k.accent : k.kick, textTransform: "uppercase", letterSpacing: 1.5, whiteSpace: "nowrap", overflow: "hidden",
         textShadow: light || k.cover === "sign" ? undefined : "0 2px 12px rgba(0,0,0,0.45)" }}>{s.kicker}</div>
       <div style={{ position: "absolute", top: 230, left: 80, right: 80, color: ink, textShadow: light ? undefined : "0 4px 24px rgba(0,0,0,0.5)" }}>
-        {k.misregister ? <div aria-hidden="true" style={{ ...face, position: "absolute", left: k.misregister, top: k.misregister * 0.6, color: k.accent, opacity: 0.85, mixBlendMode: "multiply" }}>{String(s.ja || "").replace(/\*/g, "")}</div> : null}
+        {k.misregister ? <div aria-hidden="true" style={{ ...face, position: "absolute", left: k.misregister, top: k.misregister * 0.6, width: "100%", color: k.accent, opacity: 0.85, mixBlendMode: "multiply" }}>{String(s.ja || "").replace(/\*/g, "")}</div> : null}
         <div style={{ ...face, position: "relative", mixBlendMode: k.misregister ? "multiply" : undefined }}><Rich text={s.ja} start={start} /></div>
         {s.en ? <div style={{ fontFamily: k.latin, fontSize: 46, lineHeight: 1.25, marginTop: 20 }}>{s.en}</div> : null}
       </div>
