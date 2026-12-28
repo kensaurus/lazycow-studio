@@ -81,6 +81,15 @@ def test_the_skins_are_the_researchs_seven_and_the_composition_draws_each_of_the
         assert (ROOT / "public" / "fonts" / f).exists() and f in tsx, f
 
 
+def test_the_second_ink_wraps_where_the_headline_does():
+    """The riso skin prints a headline twice. The second copy starts a few pixels to the right: without the headline's own
+    width it had that much less room, wrapped one character early and landed on the English line."""
+    tsx = (ROOT / "src" / "Explainer.tsx").read_text(encoding="utf-8")
+    copies = re.findall(r"left: k\.misregister,[^}]*", tsx)
+    assert len(copies) == 2, "the cover's headline and a scene's"
+    assert all('width: "100%"' in c for c in copies), copies
+
+
 def test_a_script_names_a_skin_or_none(lib):
     assert check(script(skin="chalk"), lib)["ok"]
     assert check(script(skin="auto"), lib)["ok"]
