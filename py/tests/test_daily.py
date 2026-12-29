@@ -188,9 +188,10 @@ def test_a_persons_long_line_is_broken_to_fit_the_screen(data, folder):
 
 
 def test_the_draft_keeps_the_rules_and_both_shots_look_alike(data, tmp_path, monkeypatch):
-    from studio import projects, reels, wording
+    from studio import brand, projects, reels, wording
 
     saved = []
+    monkeypatch.setattr(brand, "end_card", lambda: ("また明日", "See you tomorrow"))  # not the brand of whoever runs the test
     monkeypatch.setattr(projects, "save", saved.append)
     monkeypatch.setattr(projects, "load", lambda slug: None)
     monkeypatch.setattr(wording, "shot_facts", lambda rows: [])
@@ -207,6 +208,8 @@ def test_the_draft_keeps_the_rules_and_both_shots_look_alike(data, tmp_path, mon
     assert p["beats"][-1]["endSec"] == 24.0  # the words end with the picture
     alone = daily.reel({**camera, "line": {"ja": "", "en": ""}}, "2026-12-27", plan, shots, random.Random(3))
     assert alone["beats"][0]["ja"] == "12月27日" and alone["kicker"] is None  # no approved line fits: the date alone
+    monkeypatch.setattr(brand, "end_card", lambda: ("See you tomorrow", ""))  # a studio that writes in English
+    assert daily.reel({**camera, "line": {"ja": "", "en": ""}}, "2026-12-27", plan, shots, random.Random(3))["beats"][0]["ja"] == "27 Dec 2026"
 
 
 def test_an_approved_line_is_used_only_when_the_film_shows_what_it_is_about(data, monkeypatch):
