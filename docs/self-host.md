@@ -277,6 +277,11 @@ Set it in `.env` (or the container's environment) and restart. `test/env-example
 | `STUDIO_GAP_CONFIRM` | `1` only when a person approved a gap-fill video spend. |
 | `STUDIO_EXTRA_SOURCES` | More footage folders outside `STUDIO_SOURCE`, semicolon-separated. |
 | `STUDIO_WATCH_MINUTES` | Minutes between checks of every footage folder for new files (`0` = off). |
+| `STUDIO_SPARES` | How many Pythons wait ready, so short questions are answered sooner (0 to 8, default 2; about 40 MB each; `0` = none). |
+| `STUDIO_READ_LIMIT_S` | Seconds the footage search may take over a look before it is started again (default 300). |
+| `STUDIO_WORK_LIMIT_S` | The same for work that writes (default 600). |
+| `STUDIO_QUIET_RENDER_MIN` | Minutes a render may be silent before it is stopped and tried once more (default 45). |
+| `STUDIO_QUIET_WATCH_MIN` | The same for a check for new footage (default 120). |
 | `STUDIO_YT_CLIENT_ID` | Your Google Cloud desktop OAuth client ID, for YouTube posting. |
 | `STUDIO_YT_CLIENT_SECRET` | Its secret. |
 | `STUDIO_TZ` | Your audience's time zone; post times are picked and shown in it. |

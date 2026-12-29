@@ -28,6 +28,9 @@ const JOB_JA = [[/^finished$/, "完了"], [/^waiting its turn$/, "順番待ち"]
   [/^looking at the new videos and photos$/, "新しい動画と写真を見ています"], [/^looking at (\d+) files an earlier look did not finish$/, "前回見終わらなかった$1点を見ています"],
   [/^downloading (\d+) picked items$/, "選んだ$1点を取り込んでいます"], [/^looking for new footage on Drive$/, "ドライブに新しい素材がないか見ています"],
   [/^a closer look on your own vision model$/, "ご自分のAIで、もう少しくわしく見ています"], [/^uploading \S+$/, "動画を送っています"],
+  [/^looking at the opening the reel has$/, "今の出だしを見ています"], [/^opening ([ABC]): looking for another headline$/, "出だし$1：別の見出しを探しています"],
+  [/^opening ([ABC]): looking for another first shot$/, "出だし$1：別の最初の映像を探しています"], [/^opening ([ABC]): rendering it$/, "出だし$1を書き出しています"], [/^three openings to compare$/, "出だしを3つ比べられます"],
+  [/^finding the day's films$/, "その日の映像を探しています"], [/^looking through (\d+) (?:stills|films)$/, "$1件の映像を見ています"], [/^making the time-lapse \((.+)x\)$/, "タイムラプスを作っています（$1倍）"], [/^words and music$/, "ことばと音楽を付けています"],
   [/^waiting for the helper$/, "ヘルパー待ち"], [/^stopped: some files may be half-made, render again before approving$/, "止めました：途中のファイルがあるかもしれません。承認の前に書き出し直してください"]];
 /* Two steps that spoke to developers ("rendering Story-9x16"), said in both languages. */
 const JOB_FORM = { "9x16": ["tall", "縦"], "16x9": ["wide", "横"], "4x5": ["4:5", "4:5"], "1x1": ["square", "正方形"] };
@@ -58,10 +61,22 @@ const trA = (k, vars) => tr(!RANCH_WS && I18N.en[k + "Any"] != null ? k + "Any" 
 const DEVICE_ICON = { dji: "drone", phone: "phone", canon: "camera", gopro: "camera", insta360: "camera" };
 const TAG_ICON = { snow: "snow", autumn: "leaf", night: "moon", sunset: "sun", flowers: "flower", fire: "flame", aerial: "drone", people: "user" };
 const SEASON_ICON = { winter: "snow", autumn: "leaf", summer: "sun", spring: "flower" };
+/* Every network, as the server wrote it into the page (server/networks.mjs, from shared/channels.json and the plugins that
+   are on), in the order the page shows them. The lists below are read from it, by the name bookings use. */
+const NETS = JSON.parse(document.getElementById("nets")?.textContent || "[]");
+const POST_NETS = NETS.filter((n) => n.row != null).map((n) => n.id);
+/* How many days ahead the plan may book each one, and which of them your Chrome books. */
+const AMC_LIMIT = Object.fromEntries(NETS.filter((n) => n.ahead).sort((a, b) => (a.turn ?? 1e3) - (b.turn ?? 1e3)).map((n) => [n.id, n.ahead]));
+const CHROME_NETS = Object.fromEntries(Object.entries(AMC_LIMIT).filter(([k]) => NETS.some((n) => n.id === k && n.send === "chrome")));
+const HELPER_NETS = NETS.filter((n) => n.helper).map((n) => n.id);  // the browser helper can open these
+/* Their short names. Some networks write theirs in Japanese themselves: read in the page's language at each use. */
+const NET_NAME = Object.defineProperties({}, Object.fromEntries(NETS.map((n) => [n.id, { enumerable: true, get: () => (lang === "ja" && n.ja) || n.name }])));
+/* NETS end */
 /* Each network: its brand mark (#n-… in the sprite; a letter where there is none) and brand colour. */
 const CH_STYLE = { instagram: ["@instagram", "#c13584"], "instagram-story": ["@instagram", "#e1306c"], "photo-story": ["@instagram", "#e1306c"], threads: ["@threads", "#101010"], facebook: ["@facebook", "#1877f2"], "youtube-shorts": ["@youtube", "#e62117"], tiktok: ["@tiktok", "#101010"], x: ["@x", "#000"],
   linkedin: ["@linkedin", "#0a66c2"], line: ["@line", "#06c755"], "line-voom": ["@line", "#06c755"], "line-oa": ["@line", "#06c755"], gbp: ["@gbp", "#4285f4"], pinterest: ["@pinterest", "#e60023"], bluesky: ["@bluesky", "#0085ff"], note: ["@note", "#41c9b4"],
   kensaurus: ["k", "#4d6b52"], zenn: ["Z", "#3ea8ff"], xiaohongshu: ["@xiaohongshu", "#ff2442"] };
+for (const n of NETS) if (n.mark) CH_STYLE[n.ch] ??= [n.mark, n.color || "#555"];  // a network without a picture here brings its own letter
 function netLogo(id, size = "") {
   const [mark, color] = CH_STYLE[id] || CH_STYLE[chOf(id)] || ["•", "#555"];
   const inner = mark.startsWith("@") ? `<svg class="ni" aria-hidden="true"><use href="#n-${mark.slice(1)}"/></svg>` : esc(mark);
@@ -595,7 +610,7 @@ addEventListener("resize", () => { if (newsOpen) newsShow(false); });
 let postsHash = "";
 async function pollPosts() {
   let list; try { list = await api("/api/posts"); } catch { return; }
-  const h = JSON.stringify(list.map((p) => [p.id, p.status, p.at, p.url, p.seen_at]));
+  const h = JSON.stringify(list.map((p) => [p.id, p.status, p.at, p.url, p.seen_at, mayBeOut(p), handingOver(p)]));
   if (h !== postsHash) {
     postsHash = h; postsLog = list; postNews(list); if (page === "posting") loadAuto();
     const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
@@ -933,6 +948,7 @@ function live() {
   es.onopen = () => { board.live = true; loadJobs(); if (sys.down) { apiNow(); sys.offline(false); loadOverview().catch(() => {}); } };
   // A short note from the server (e.g. drafts made by themselves from new footage).
   es.addEventListener("problems", () => PROB.load());
+  es.addEventListener("setup", () => spLoad());  // a plan came, was set or was undone (66-one-prompt.js)
   es.addEventListener("changed", () => ctStale());  // something was saved, here, in another tab or by an agent: sharedEvents() forgets what was read ahead
   es.addEventListener("comments", (e) => {
     try {
@@ -953,6 +969,7 @@ function live() {
     if (j.kind === "make" && !isActive(j)) loadOverview().catch(() => {});
     if (j.slug === "stills") phJob(j);
     if (j.kind === "assistant") asJob(j);  // 52-assistant.js
+    if (j.kind === "daily") dailyJob(j);  // 65-daily.js
     if (j.kind === "build" && !isActive(j)) sbForget(j.slug);  // 36-storyboard.js
     if (j.kind === "product") pvJob(j);  // Product videos (22-product.js): its progress panel
     if (j.slug === "stills-story") phStoryJob(j);

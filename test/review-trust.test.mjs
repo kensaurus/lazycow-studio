@@ -14,8 +14,10 @@ import { request } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fingerprint } from "../server/plugins.mjs";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { started } from "./helpers/started.mjs";
 
 const SERVER = fileURLToPath(new URL("../server/review.mjs", import.meta.url));
 let child, port, data, home, file;
@@ -57,18 +59,26 @@ before(async () => {
     PLAYWRIGHT_MCP_EXTENSION_TOKEN: "",
   };
   child = spawn(process.execPath, [SERVER], { env, stdio: ["ignore", "pipe", "pipe"] });
-  let log = "";
-  await new Promise((ok, fail) => {
-    const t = setTimeout(() => fail(new Error(`review.mjs did not start: ${log}`)), 20_000);
-    child.stdout.on("data", (c) => { log += c; if (log.includes(`127.0.0.1:${port}`)) { clearTimeout(t); ok(); } });
-    child.stderr.on("data", (c) => { log += c; });
-    child.on("exit", (code) => { clearTimeout(t); fail(new Error(`review.mjs exited ${code}: ${log}`)); });
-  });
+  await started(child, port);
 });
 after(() => {
   child?.removeAllListeners("exit");
   child?.kill();
   for (const d of [home, data]) try { rmSync(d, { recursive: true, force: true }); } catch { /* best effort */ }
+});
+
+test("a plugin that is on is in the page from the first look, and a script cannot switch it (28 Dec 2026)", async () => {
+  // First in this file on purpose: nothing has asked for the network list yet, and the page wrote its own without the plugin.
+  const dir = join(home, "plugins", "town-tube"), files = { "connector.py": "x = 1\n", "plugin.json": "{}" };
+  mkdirSync(dir, { recursive: true });
+  for (const [n, text] of Object.entries(files)) writeFileSync(join(dir, n), text);
+  const hash = fingerprint(Object.fromEntries(Object.entries(files).map(([n, text]) => [n, Buffer.from(text)])));
+  writeFileSync(join(home, "plugins.json"), JSON.stringify({ on: { "town-tube": { hash, channel: { id: "town-tube", name: "Town Tube", off: true, tier: "more" } } } }));
+  const nets = async () => JSON.parse(/id="nets">([\s\S]*?)<\/script>/.exec((await call("GET", "/")).body)[1]).map((n) => n.id);
+  assert.ok((await nets()).includes("town-tube"));
+  assert.equal((await call("POST", "/api/plugins", { headers: own(), body: { id: "town-tube", on: false } })).status, 403);
+  rmSync(join(home, "plugins.json"));
+  assert.ok(!(await nets()).includes("town-tube"));
 });
 
 test("loopback page requests work; a DNS-rebinding Host and another site's subresource GETs are refused", async () => {
@@ -157,8 +167,7 @@ test("the helper starts once: a server that waited for its port does not start a
   const src = readFileSync(SERVER, "utf8");
   const at = src.indexOf('server.once("listening"');
   const block = src.slice(at, src.indexOf("});", at));
-  assert.match(block, /if \(!helper\) startHelper\(\);/);
-  assert.doesNotMatch(block.replace(/if \(!helper\) startHelper\(\);/, ""), /startHelper\(\)/);
+  assert.equal(block.match(/helper\.start\(\);/g)?.length, 1);  // start() does nothing while one runs (test/service.test.mjs)
 });
 
 test("a cancelled build of a reel that no longer exists is not a card on the Reels page", async () => {
@@ -170,6 +179,16 @@ test("a cancelled build of a reel that no longer exists is not a card on the Ree
 
 // 30 Nov 2026 review: on a new install the first on/off switch wrote networks.json without a "chrome" list, and every
 // Chrome network but X then read as "Your Chrome posts it". And the Chrome switch alone must not turn a network on.
+test("on a new install the first switch changes one network and leaves every other as it was", async () => {
+  const on = async () => JSON.parse((await call("GET", "/api/channels")).body).channels.filter((c) => !c.off).map((c) => c.id);
+  const before = await on();
+  assert.ok(before.length && !["bluesky", "threads", "mastodon", "webhook"].some((n) => before.includes(n)), "only the common ones");
+  assert.equal((await call("POST", "/api/channels/set", { headers: own(), body: { id: "mastodon", on: true } })).status, 200);
+  assert.deepEqual((await on()).sort(), [...before, "mastodon"].sort());
+  assert.equal((await call("POST", "/api/channels/set", { headers: own(), body: { id: "mastodon", on: false } })).status, 200);
+  assert.deepEqual(await on(), before);
+});
+
 test("a new install keeps Chrome posting off after any network change; X can never be turned on", async () => {
   const chrome = async () => Object.fromEntries(JSON.parse((await call("GET", "/api/channels")).body).channels.filter((c) => "chrome" in c).map((c) => [c.id, c.chrome]));
   assert.ok(Object.values(await chrome()).every((v) => v === false), "nothing through Chrome on a new install");

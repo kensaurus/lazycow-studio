@@ -133,6 +133,8 @@ function renderPhotos() {
     ? `<p class="meta ok">${ico("send", "sm")} ${esc(tr("ph.story.posted", { d: when(s.storyPosted.at) }))}${s.storyPosted.url ? ` · <a href="${escUrl(s.storyPosted.url)}" target="_blank" rel="noopener">${tr("ph.story.view")}</a>` : ""}</p>`
     : sj ? `<button class="primary" disabled data-kind="send">${ico("clock", "sm")}${esc(tr("ph.story.posting"))} ${esc(sj.label || "")}</button>`
     : s.storyQueued ? `<p class="meta ok">${ico("cal", "sm")} ${esc(tr("ph.booked", { d: when(s.storyQueued.at) }))}</p><button class="sm" data-phunbook="${esc(s.id)}" data-kind="drop">${ico("x", "sm")}${tr("ph.unbook")}</button>`
+    : s.storyFailed?.maybe && !s.storyQueued ? `<p class="meta bad">${ico("alert", "sm")} ${esc(tr("ph.maybe"))} <a href="https://www.instagram.com/" target="_blank" rel="noopener">${tr("ph.look")} ↗</a></p><button class="primary" data-phout="${s.storyFailed.id}" data-kind="do">${ico("check", "sm")}${tr("x.markposted")}</button>
+       <button data-phsched="${esc(s.id)}" title="${esc(tr("ph.sched.tip"))}" data-kind="send">${ico("cal", "sm")}${tr("ph.notthere")}</button>`
     : `${s.storyFailed ? `<p class="meta bad" title="${esc(s.storyFailed.why)}">${ico("alert", "sm")} ${esc(tr("ph.failed", { m: s.storyFailed.why.slice(0, 80) }))}</p>` : ""}<button class="primary" data-phsched="${esc(s.id)}" title="${esc(tr("ph.sched.tip"))}" data-kind="send">${ico("cal", "sm")}${tr("ph.sched")}</button>
        <button data-phstory="${esc(s.id)}" title="${esc(tr("ph.story.post"))}" data-kind="send">${ico("send", "sm")}${tr("ph.now")}</button>`;
   const ready = s.approved ? `<p class="meta ok">${ico("check", "sm")} ${esc(tr("ph.sent", { d: shortDay(String(s.approved.at).slice(0, 10)) }))} <span class="mono" title="${esc(s.approved.folder)}">${esc(String(s.approved.folder).split(/[\\/]/).pop())}</span></p>`
@@ -146,12 +148,18 @@ const PH_STYLES = [["pano", "Seamless panorama", "つながるパノラマ"], ["
 const PH_THEMES = [["autumn", "Autumn", "秋"], ["stay", "Tents", "テント泊"], ["views", "Views", "景色"], ["work", "Work", "山で働く"], ["food", "Food", "ごはん"], ["night", "Night", "夜"], ["winter", "Winter", "冬"]];
 const subTabsHtml = () => "";  // renderHome adds the section's tabs itself (subTabs)
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-phsel],[data-phtab],[data-phmake],[data-phcopy],[data-phdel],[data-phok],[data-phstory],[data-phsched],[data-phunbook]");
+  const t = e.target.closest("[data-phsel],[data-phtab],[data-phmake],[data-phcopy],[data-phdel],[data-phok],[data-phstory],[data-phsched],[data-phunbook],[data-phout]");
   if (!t || page !== "photos") return;
   if (t.dataset.phsel) { phSel = t.dataset.phsel; renderHome(true); return; }
   if (t.dataset.phtab) { phTab = t.dataset.phtab; renderHome(true); return; }
   const s = (phView?.sets || []).find((x) => x.id === phSel) || phView?.sets?.[0];
   if (t.dataset.phcopy && s) { try { await navigator.clipboard.writeText(s.captions?.[t.dataset.phcopy] || ""); toast(`${ico("copy", "sm")} ${tr("ph.copied")}`); } catch (err) { toast(esc(err.message)); } return; }
+  if (t.dataset.phout) {  // "maybe out": the person looked, and the Story is there
+    t.disabled = true;
+    try { await api("/api/posts/done", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: +t.dataset.phout }) }); await loadPhotos(); if (typeof pollPosts === "function") pollPosts(); }
+    catch (err) { t.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+    return;
+  }
   if (t.dataset.phok) {
     t.disabled = true;
     try { const r = await api("/api/stills/approve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: t.dataset.phok }) });

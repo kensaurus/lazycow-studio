@@ -11,7 +11,7 @@
  */
 import { readFileSync } from "node:fs";
 import { shareRuns } from "../py.mjs";
-import { footLooks } from "../shared-reads.mjs";
+import { footLooks, sharedRead } from "../shared-reads.mjs";
 
 /** @param {Record<string, any>} use */
 export function extraRoutes(use) {
@@ -122,7 +122,7 @@ export function extraRoutes(use) {
   /* For the project's own website (py/studio/website.py, BL-253): each reel on YouTube as an embed with its
      VideoObject JSON-LD, and an llms.txt draft from the project's facts. Nothing is posted; the person pastes them. */
   if (req.method === "GET" && (url.pathname === "/api/site/videos" || url.pathname === "/api/site/llms")) {
-    try { return send(res, 200, await websitePy(url.pathname.endsWith("llms") ? "llms" : "videos")); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "website" }); }
+    try { return send(res, 200, await sharedRead(`site ${url.pathname.slice(10)}`, () => websitePy(url.pathname.slice(10)), Date.now, 5 * 60_000)); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "website" }); }
   }
   /* Lighthouse on the home and booking pages (or ?url=, an https address) through PageSpeed Insights, with the
      person's own free key (PAGESPEED_API_KEY, saved by POST /api/settings {pagespeed_key}). Read-only. */

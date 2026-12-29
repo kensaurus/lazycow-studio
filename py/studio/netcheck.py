@@ -38,6 +38,8 @@ import sys
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 
+from studio import networks
+
 YT = "https://www.googleapis.com/auth/"
 # Scope -> (what it does in the studio, needed to post?)
 YT_SCOPES = {
@@ -59,17 +61,18 @@ FB_PERMS = {
     "instagram_manage_insights": ("read Instagram Story numbers (they last 24 hours)", False),
     "business_management": ("find a Page kept in a business portfolio", False),
 }
-STUDIO_NETS = ("youtube", "facebook", "instagram-story", "photo-story", "bluesky")
-NAMES = {"youtube": "YouTube", "facebook": "Facebook", "instagram-story": "Instagram Stories",
-         "photo-story": "Instagram Stories (photo posts)", "bluesky": "Bluesky",
-         "tiktok": "TikTok", "x": "X", "linkedin": "LinkedIn", "gbp": "Google Maps", "line-oa": "LINE", "pinterest": "Pinterest",
-         "threads": "Threads", "instagram": "Instagram"}
+STUDIO_NETS = ("youtube", "facebook", "instagram-story", "photo-story", "bluesky")  # those with a check of their own, below
+NAMES = {n: c["name"] if n in ("instagram-story", "photo-story") else c["short"] for n, c in networks.BUILT_IN.items()}
 FAIL_DAYS = 14
 IN_USE_DAYS = 30
 # Networks the owner's Chrome posts to (server/autoplan.mjs CHROME_NETS, plus the ones the helper fills in): a network
 # the project uses but never booked gets the Chrome check only if it is one of these (Instagram is posted by hand).
-CHROME_POSTS = ("x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest", "threads", "line-voom")
+CHROME_POSTS = tuple(n for n, c in networks.BUILT_IN.items() if c.get("helper") and c["send"] != "studio")
 EXPIRY_WARN_DAYS = 14
+
+
+def _name(net: str) -> str:
+    return NAMES.get(net) or networks.name(net)
 
 
 def _now() -> datetime:
@@ -238,6 +241,24 @@ def _ig_checks() -> tuple[list[dict], str | None]:
                    "https://business.facebook.com/latest/settings/instagram_account")], None
 
 
+def _own_check(net: str) -> tuple[list[dict], str | None]:
+    """Any other network the studio sends to itself (Mastodon, a webhook, a plugin): its stored sign-in, and the live look
+    its connector offers (check())."""
+    from studio.publish import _module
+
+    try:
+        mod = _module(net)
+    except ValueError as err:  # a plugin that is off
+        return [_check("signin", False, str(err), "Settings › Accounts › Plugins.")], None
+    st = mod.status()
+    if not st.get("connected"):
+        return [_check("signin", False, _scrub(st.get("error") or f"{mod.NAME} is not connected."), f"Accounts › {mod.NAME} › Connect.")], st.get("account")
+    until = _when(st.get("until"))
+    live = mod.check() if callable(getattr(mod, "check", None)) else {"ok": True, "say": f"Connected to {st.get('account')}."}
+    ok = live.get("ok") if live.get("ok") in (True, False) else None
+    return [_check("signin", ok, _scrub(str(live.get("say") or "")), str(live.get("fix") or ""), until=until)], st.get("account")
+
+
 def _bsky_checks() -> tuple[list[dict], str | None]:
     from studio.connectors import bluesky as bs
 
@@ -338,6 +359,7 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
     nets = used | asked
     # A photo post's Story goes out through the same Instagram account as a reel's (studio.stills, publish.py), not Chrome.
     runners = {"youtube": _yt_checks, "facebook": _fb_checks, "instagram-story": _ig_checks, "photo-story": _ig_checks, "bluesky": _bsky_checks}
+    runners |= {n: (lambda n=n: _own_check(n)) for n in networks.sent_by("studio") if n not in runners and n != "instagram"}
     out = []
     for net in sorted(nets | {n for n in STUDIO_NETS if n in nets or req.get("all")}, key=lambda n: (n not in STUDIO_NETS, n)):
         if net in runners:
@@ -357,9 +379,9 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
                         "Settings › General › Chrome link key, or open the studio's Chrome helper.")] if chrome is False else [])
             seen = (req.get("signins") or {}).get(net) if by_chrome and chrome is not False else None
             if seen is False:
-                checks.append(_check("signin", False, f"{NAMES.get(net, net)} is signed out in Chrome.", f"Accounts › {NAMES.get(net, net)} › Sign in."))
+                checks.append(_check("signin", False, f"{_name(net)} is signed out in Chrome.", f"Accounts › {_name(net)} › Sign in."))
             elif seen is True:
-                checks.append(_check("signin", True, f"{NAMES.get(net, net)} is signed in in Chrome."))
+                checks.append(_check("signin", True, f"{_name(net)} is signed in in Chrome."))
         fail = last_failure(posts, net, now)
         if fail:
             note = str(fail.get("note") or "")
@@ -370,7 +392,7 @@ def check(req: dict | None = None, posts: list[dict] | None = None) -> dict:
                                                           + (" because of the problem above." if same else f": {note}" if note else ".")),
                                  "Fix that, then Post › book it again (or post it by hand)." if same else
                                  "Fix what it says, then Post › book it again (or post it by hand)."))
-        out.append({"network": net, "name": NAMES.get(net, net), "via": via, "account": account, "state": _state(checks), **health(via, checks, now), "checks": checks})
+        out.append({"network": net, "name": _name(net), "via": via, "account": account, "state": _state(checks), **health(via, checks, now), "checks": checks})
     counts = {k: sum(1 for n in out if n["state"] == k) for k in ("ok", "warn", "bad")}
     return {"at": now.isoformat(timespec="seconds"), "networks": out, "counts": counts}
 

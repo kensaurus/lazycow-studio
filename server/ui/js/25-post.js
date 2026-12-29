@@ -157,7 +157,7 @@ Object.assign(I18N.ja, { "key.alltime": "リール用AIツールの累計（こ�
 function p30Health() {
   if (!postsLoaded) return "";
   const now = Date.now(), week = now + 7 * 864e5, back = now - 7 * 864e5;
-  const mine = postsLog.filter((p) => p.status === "queued" && p.network !== "all" && p.at && Date.parse(p.at) > now && Date.parse(p.at) < week)
+  const mine = postsLog.filter((p) => p.status === "queued" && !handingOver(p) && p.network !== "all" && p.at && Date.parse(p.at) > now && Date.parse(p.at) < week)
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const bad = postsLog.filter((p) => ["failed", "missing"].includes(p.status) && p.at && Date.parse(p.at) > back && Date.parse(p.at) < now).length;
   const parts = [];
@@ -171,12 +171,18 @@ Object.assign(I18N.en, {
   "p30_ph.bad": "{n} posts failed or went missing in the last 7 days: see What needs you.",
   "p30_ph.ok": "Every booked post has its way out; the networks that hold their own schedule post even with this computer off.",
   "p30_ph.drawer": "This computer sends it {t}: keep it on with the studio running then.",
+  "p30_ph.handing": "It is being handed to {n}. If no answer comes within half an hour, Today asks you to look there.",
+  "stp.maybe": "May be there already: look first",
+  "dbt.look": "Look on {n}", "vst.partn": "Part {n}", "dbt.yes": "It is there", "dbt.no": "It is not there", "dbt.ask": "Did you look, and it is not there? It can then go out again.", "dbt.free": "Good. You can book it again now.",
 });
 Object.assign(I18N.ja, {
   "p30_ph.here": "このPCが送るのは{n}件です。つけたままにしてください（最初は{t}）。",
   "p30_ph.bad": "この7日で{n}件が失敗または未確認です。「対応が必要」を見てください。",
   "p30_ph.ok": "予約はすべて送り先があります。予約を相手側で持つSNSは、PCが止まっていても投稿されます。",
   "p30_ph.drawer": "このPCが{t}に送ります。その時刻にPCとスタジオを起動しておいてください。",
+  "p30_ph.handing": "{n}に渡しています。30分たっても返事がなければ、「今日」で確認をお願いします。",
+  "stp.maybe": "投稿済みかも：先に確認",
+  "dbt.look": "{n}で確認", "vst.partn": "第{n}話", "dbt.yes": "ありました", "dbt.no": "ありませんでした", "dbt.ask": "確認して、ありませんでしたか？もう一度投稿できるようになります。", "dbt.free": "もう一度予約できます。",
 });
 Object.assign(I18N.en, { "p30_fh.more": "Your cameras, and where you filmed" });
 Object.assign(I18N.ja, { "p30_fh.more": "素材の残り・カメラ・撮影場所" });

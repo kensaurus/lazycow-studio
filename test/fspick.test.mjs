@@ -19,6 +19,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { checkFolder, typedFolder } from "../server/fspick.mjs";
 import { assemblePage } from "../server/ui.mjs";
+import { started } from "./helpers/started.mjs";
 
 const SERVER = fileURLToPath(new URL("../server/review.mjs", import.meta.url));
 let child, port, home, data, dir, file;
@@ -45,13 +46,7 @@ before(async () => {
     PLAYWRIGHT_MCP_EXTENSION_TOKEN: "",
   };
   child = spawn(process.execPath, [SERVER], { env, stdio: ["ignore", "pipe", "pipe"] });
-  let log = "";
-  await new Promise((ok, fail) => {
-    const t = setTimeout(() => fail(new Error(`review.mjs did not start: ${log}`)), 20_000);
-    child.stdout.on("data", (c) => { log += c; if (log.includes(`127.0.0.1:${port}`)) { clearTimeout(t); ok(); } });
-    child.stderr.on("data", (c) => { log += c; });
-    child.on("exit", (code) => { clearTimeout(t); fail(new Error(`review.mjs exited ${code}: ${log}`)); });
-  });
+  await started(child, port);
 });
 after(() => {
   child?.removeAllListeners("exit");

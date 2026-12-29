@@ -111,6 +111,15 @@ export function wordsRoutes(use) {
       const b = await body(req);
       return send(res, 200, await ask({ cmd: "brand_save", brand: b }));
     }
+    /* "Made with Lazycow" under the posts of the next videos: this project's choice, off until turned on (py/studio/credit.py). */
+    if (req.method === "GET" && url.pathname === "/api/credit") {
+      return send(res, 200, await ask({ cmd: "credit" }));
+    }
+    if (req.method === "POST" && url.pathname === "/api/credit") {
+      const b = await body(req);
+      if (typeof b.on !== "boolean") return send(res, 400, { error: "on: true or false", code: "bad_input" });
+      return send(res, 200, await ask({ cmd: "credit", set: { on: b.on } }));
+    }
     return false;
   }
   return async (/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) => (await answer(req, res, url)) !== false;

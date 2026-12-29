@@ -469,7 +469,7 @@ function pickerHtml() {
         ${l ? `<div class="pk-crumbs">${l.parent ? `<button data-fsgo="${esc(l.parent)}" title="${esc(tr("src.up"))}">${ico("chev-u", "sm")}</button>` : ""}${crumbsHtml}</div>
           <div class="pk-here"><span class="meta">${tr("src.here", { n: l.media, d: l.dirs.length })}</span><span class="grow"></span>
             ${l.included ? `<span class="chip ok">${ico("check", "sm")}${tr("fr.isfolder", { s: esc(srcName(l.included)) })}</span>` : ""}
-            <button class="primary" id="fsDiscover" data-path="${esc(l.path)}" ${job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("search", "sm")}${tr(l.included ? "fr.lookin" : "src.look")}</button></div>
+            ${p.want === "daily" ? `<button class="primary" data-dluse="${esc(l.path)}" data-kind="bring">${ico("check", "sm")}${esc(tr("dl_v.use"))}</button>` : `<button class="primary" id="fsDiscover" data-path="${esc(l.path)}" ${job?.status === "running" ? "disabled" : ""} data-kind="bring">${ico("search", "sm")}${tr(l.included ? "fr.lookin" : "src.look")}</button>`}</div>
           ${job?.status === "running" ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${esc(jobLabel(job.label))}</div>` : ""}
           ${r ? reportHtml(r) : `<div class="pk-dirs">${l.dirs.map((d) => `<button ${d.hidden ? 'class="hid" ' : ""}data-fsgo="${esc(d.path)}" title="${esc(d.path)}">${ico("folder", "sm")}<span>${esc(d.name)}</span></button>`).join("") || `<p class="note">${tr("src.nodirs")}</p>`}</div>`}`
         : `<p class="note">${p.loading ? "…" : tr("src.start")}</p>`}

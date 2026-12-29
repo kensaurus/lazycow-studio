@@ -371,6 +371,19 @@ def test_a_passing_failure_is_tried_again_a_few_minutes_later_then_goes_out(net,
     assert _row(pid)["status"] == "posted" and not _row(pid)["note"], "the retry note is gone once it went out"
 
 
+def test_a_longer_pause_that_the_network_asks_for_is_kept(net):
+    from studio.connectors.kit import Later
+
+    row = {"id": 0, "note": "", "at": None, "network": "bluesky", "slug": "x"}
+    now, kept = datetime.now(timezone.utc), []
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(posting, "requeue", lambda pid, tries, of, after, why: kept.append(after - now))
+        for asked in (None, 60, 1800):
+            assert publish._retry_or_fail(row, Later("could not reach x (HTTP 503)", asked), now)["status"] == "retrying"
+        assert kept == [timedelta(minutes=5), timedelta(minutes=5), timedelta(minutes=30)]
+        assert publish._retry_or_fail(row, Later("could not reach x (HTTP 503)", 7200), now)["status"] == "failed", "a pause past the window: the person decides"
+
+
 def test_three_passing_failures_stay_failed_saying_how_many_tries(net, monkeypatch):
     mod = net(Flaky(["Instagram 400 (the upload did not finish)"] * 3))
     pid = _due_now("retry-b")

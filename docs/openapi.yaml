@@ -683,6 +683,34 @@ paths:
         "200": { description: The brand as GET returns it., content: { application/json: { schema: { type: object } } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/credit:
+    get:
+      tags: [System]
+      operationId: getCredit
+      summary: Whether this project's posts carry one line saying they were made with Lazycow (py/studio/credit.py). Off by default.
+      responses:
+        "200":
+          description: The choice, the line in both languages, and the networks that carry it.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  "on": { type: boolean }
+                  line: { type: object, properties: { en: { type: string }, ja: { type: string } } }
+                  networks: { type: array, items: { type: string } }
+    post:
+      tags: [System]
+      operationId: saveCredit
+      summary: Turn the line on or off for the videos made from now on. For a person to decide, not an agent.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: ["on"], properties: { "on": { type: boolean } } } } }
+      responses:
+        "200": { description: The choice as GET returns it., content: { application/json: { schema: { type: object } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/openapi.yaml:
     get:
       tags: [System]
@@ -726,6 +754,7 @@ paths:
                 format: { type: string, enum: [auto, none, countdown, timeline, pov, report], description: "What kind of reel each one is (py/studio/premise.py), from the recipes that work on any footage. auto = drawn per reel against what was seen around now; a value asks for it; left out = none. A preset recipe wins. One the footage cannot carry (a day with shots from fewer than three times of day, a field report without one capture day, a countdown with fewer than two lines) falls back to none, and made.premise.fellBack says why. An unknown value is a 400." }
                 sound: { type: string, enum: [auto, music, ambient, under], description: "music = a licence-clean track over everything; ambient = the clips' own sound only; under = the clips' own sound with the track quiet under it (volume 0.35). auto = drawn per reel; left out = music. ambient and under need 60 % of the reel's seconds on clips that carry sound, or the reel falls back to music." }
                 text: { type: string, enum: [auto, captions, single, stack, topline], description: "How the words sit on screen: captions = headline, lines replacing each other, end card; single = the headline held over the whole reel; stack = the lines stay and build a list; topline = one plain line at the top, like a phone's text tool. auto = drawn per reel; left out = captions. The project keeps textMode." }
+                asks: { type: boolean, default: false, description: "Ask, then answer (py/studio/asking.py): each new reel answers the approved question that waits, when its footage shows the answer, and ends on a new one. made.question says what it did, or why it could do neither." }
                 treatments: { type: boolean, default: true, description: "Up to two shots a reel are played backwards (sky and landscape only), slowed (footage of 50 fps or more), sped up or pushed in; each keeps treat on its shot. false keeps every shot as filmed." }
                 preset:
                   type: object
@@ -1084,6 +1113,60 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { description: "Busy with a job (`busy`), nothing to stop (`conflict`), not installed (`missing`), not signed in (`signed_out`) or in a container (`docker`)." }
         "507": { $ref: "#/components/responses/DiskFull" }
+  /api/setup:
+    get:
+      tags: [System]
+      operationId: setupOptions
+      summary: "One prompt setup: every setting an agent may propose with its value now, what only a person does, the plan that waits and the last one."
+      description: More in docs/one-prompt-setup.md.
+      parameters:
+        - { name: plan, in: query, description: "1: only the waiting plan and the last one.", schema: { type: string, enum: ["1"] } }
+      responses:
+        "200":
+          description: The settings and the plans.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  settings: { type: array, items: { type: object, additionalProperties: true }, description: "id, group, what, does, type, now, and its limits (min, max, choices)." }
+                  yours: { type: array, items: { type: object, additionalProperties: true }, description: "What only a person does: id, what, page." }
+                  today: { type: string }
+                  waiting: { type: [object, "null"], additionalProperties: true, description: "The plan that waits: id, wish, summary, rows, questions, left." }
+                  last: { type: [object, "null"], additionalProperties: true, description: "The last plan that was set. Each row has a state: set, failed (with problem), changed, out, back or kept." }
+    post:
+      tags: [System]
+      operationId: proposeSetup
+      summary: Send a plan for the settings. A person sets it, undoes it or puts it aside.
+      description: "`propose` checks every value and changes nothing. `open` and `say` are the chat, which only builds the plan. All but `propose` are for the person on the page: a call with an `X-Lazycow-Client` header (every MCP client sends one) is refused."
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [propose, open, say, apply, undo, drop] }
+                text: { type: string, maxLength: 600, description: "say: one answer in the chat." }
+                lang: { type: string, enum: [en, ja], description: "open, say." }
+                add: { type: boolean, description: "propose: more of the plan that waits." }
+                say: { type: string, maxLength: 400, description: "propose with add: a sentence for the person." }
+                take_out: { type: array, items: { type: string }, description: "propose with add: settings to take out again." }
+                ready: { type: boolean, description: "propose with add: nothing more to ask." }
+                wish: { type: string, maxLength: 2000, description: "propose: what the person asked for, in their own words." }
+                summary: { type: string, maxLength: 400 }
+                changes: { type: array, maxItems: 40, items: { type: object, required: [set, to], properties: { set: { type: string }, to: {}, why: { type: string, maxLength: 240 } } } }
+                questions: { type: array, maxItems: 3, items: { type: object, required: [ask], properties: { ask: { type: string }, choices: { type: array, items: { type: string } } } } }
+                left: { type: array, items: { type: object, required: [id], properties: { id: { enum: [accounts, keys, footage, review, projects], type: string }, why: { type: string } } } }
+                id: { type: string, description: "apply, undo, drop: the plan's id." }
+                only: { type: array, items: { type: string }, description: "apply: the keys of the rows to set, as they were seen. Without it, all." }
+      responses:
+        "200": { description: "propose: the plan, and what was set that way already (same). Otherwise waiting and last, as from GET." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { description: "An MCP client tried to apply, undo or drop (`person`)." }
+        "409": { description: "The plan is not waiting any more, or there is nothing to undo (`conflict`); or the studio is setting it up now (`busy`)." }
   /api/render:
     post:
       tags: [Reels and render queue]
@@ -1101,6 +1184,220 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { description: The reel is approved, booked or out. }
         "507": { $ref: "#/components/responses/DiskFull" }
+  /api/opening:
+    get:
+      tags: [Reels and render queue]
+      operationId: checkOpening
+      summary: The first second of a rendered video - words on the first frame, and movement (py/studio/opening.py). Changes nothing.
+      description: >-
+        Two parts, each ok or look. words: the headline stands whole on frame one. moves: the mean change between
+        neighbouring frames in the first second (0 = a still picture); under `limit` it reads as a photo. Advice from one
+        channel's own Shorts, so it never stops an approval. No parts while the video is not rendered. A still opening:
+        POST /api/alternate with moving true.
+      parameters:
+        - { name: slug, in: query, required: true, schema: { $ref: "#/components/schemas/Slug" } }
+      responses:
+        "200":
+          description: The marks and the worse of them.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  slug: { type: string }
+                  verdict: { type: string, enum: [ok, look] }
+                  parts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, enum: [words, moves], description: "What was looked at." }
+                        verdict: { type: string, enum: [ok, look] }
+                        value: { type: number, description: "words: seconds until they come; moves: how much changes." }
+                        limit: { type: number }
+                        says: { type: string }
+                        fix: { type: string, enum: [again], description: "words: making the video again puts them on frame one (POST /api/render)." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/asks:
+    get:
+      tags: [Reels and render queue]
+      operationId: listQuestions
+      summary: Ask, then answer - the questions a reel can end on, and which reel asks and answers what (py/studio/asking.py). Changes nothing.
+      description: >-
+        A reel may end on an approved question with a one-word answer; a later reel answers it over a shot that shows it,
+        and names the series. ledger is worked out from the reels, their reviews and their bookings, the first asked first.
+        state: open (the reel that asks still waits for a yes), owed (it is approved, booked or out and nothing answers it),
+        answered, closed (it is not going out). early: networks where the answer is booked before the question.
+      parameters:
+        - { name: could, in: query, description: "A reel that asks: answers {of, reels: [{slug, match}]}, the reels in Review whose footage shows the answer.", schema: { $ref: "#/components/schemas/Slug" } }
+      responses:
+        "200":
+          description: The questions and the ledger.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  questions: { type: array, items: { $ref: "#/components/schemas/ReelQuestion" } }
+                  ledger:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        slug: { type: string, description: The reel that asks. }
+                        id: { type: string }
+                        ja: { type: string }
+                        en: { type: string }
+                        seriesJa: { type: string }
+                        seriesEn: { type: string }
+                        asked: { type: [string, "null"], description: When it is first booked or was posted. }
+                        state: { type: string, enum: [open, owed, answered, closed] }
+                        answer: { type: [string, "null"], description: The reel that answers. }
+                        answerState: { type: [string, "null"] }
+                        early: { type: array, items: { type: string } }
+                  stray: { type: array, items: { type: object, properties: { slug: { type: string }, of: { type: string } } }, description: Approved reels that answer a question nobody will see. }
+                  owed: { type: integer }
+                  free: { type: integer, description: Approved questions no reel asks yet. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    post:
+      tags: [Reels and render queue]
+      operationId: saveQuestion
+      summary: Add or change a question (save, a person's own words), suggest one (propose, an assistant's), or approve, retire or set aside one (status).
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/ReelQuestion"
+                - type: object
+                  required: [action]
+                  properties:
+                    action: { type: string, enum: [save, propose, status] }
+                    by: { type: string, description: "propose: who wrote it." }
+      responses:
+        "200":
+          description: The question as it is kept.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ReelQuestion" } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/asks/reel:
+    post:
+      tags: [Reels and render queue]
+      operationId: questionInReel
+      summary: Let a reel end on a question, answer an earlier reel's question, or take either off. An approved reel is refused.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              description: Exactly one of ask, answer and off.
+              properties:
+                slug: { $ref: "#/components/schemas/Slug" }
+                ask: { type: string, description: "A question's id." }
+                answer: { type: string, description: The reel that asked. 400 when no shot of this reel shows the answer. }
+                anyway: { type: boolean, description: "answer: a person watched the reel and says a shot shows it." }
+                off: { type: string, enum: [ask, answer] }
+                render: { type: boolean, default: false, description: Make the reel again now. }
+      responses:
+        "200":
+          description: What the reel holds now, and its render job when asked for.
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "507": { $ref: "#/components/responses/DiskFull" }
+  /api/openings:
+    get:
+      tags: [Reels and render queue]
+      operationId: listOpenings
+      summary: Three openings of one reel - what was made, and whether it still belongs to the reel (py/studio/openings.py). Changes nothing.
+      parameters:
+        - { name: slug, in: query, required: true, schema: { $ref: "#/components/schemas/Slug" } }
+      responses:
+        "200":
+          description: The openings. Their files are GET /api/versions/file with the item's n.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  slug: { type: string }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        n: { type: integer, description: The version it is kept as. }
+                        letter: { type: string, enum: [A, B, C] }
+                        ja: { type: string }
+                        en: { type: string }
+                        clip: { type: string }
+                        changes: { type: array, items: { type: string, enum: [shot, words] }, description: What differs from the reel; empty for the reel's own opening. }
+                        moves: { type: number, description: "As in GET /api/opening." }
+                        parts: { type: array, items: { type: object, additionalProperties: true } }
+                        drawn: { type: string, description: "part: only the opening was drawn again and joined to the rest; whole." }
+                        seconds: { type: number }
+                        current: { type: boolean, description: The reel has this opening. }
+                  stale: { type: boolean, description: The reel changed since they were made. }
+                  cannot: { type: [string, "null"], description: Why three cannot be made now. }
+                  locked: { type: boolean, description: "The reel is approved: choosing another opening approves that one." }
+                  youtube:
+                    type: object
+                    description: What YouTube says about its own test of video cuts, and the day that was read.
+                    properties: { status: { type: string }, read: { type: string }, announced: { type: string }, url: { type: string } }
+                  job: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    post:
+      tags: [Reels and render queue]
+      operationId: makeOpenings
+      summary: Make three files of a rendered reel that differ only in the first shot or the headline (an `openings` job in the render queue, under openings-<slug>).
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SlugBody" }
+      responses:
+        "200": { $ref: "#/components/responses/JobView" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { description: "This reel cannot have three now; error says why and what to do." }
+        "507": { $ref: "#/components/responses/DiskFull" }
+  /api/openings/pick:
+    post:
+      tags: [Reels and render queue]
+      operationId: pickOpening
+      summary: A person chose one. A reel nobody approved is made again with it; on an approved one this is the approval of that opening, and its bookings follow.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug, n]
+              properties: { slug: { $ref: "#/components/schemas/Slug" }, n: { type: integer } }
+      responses:
+        "200":
+          description: "{ slug, n, same | render | use, job }"
+          content: { application/json: { schema: { type: object, additionalProperties: true } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "That reel is being changed now." }
+        "507": { $ref: "#/components/responses/DiskFull" }
+  /api/openings/zip:
+    get:
+      tags: [Reels and render queue]
+      operationId: openingsZip
+      summary: The three files and a note on what differs, as one zip.
+      parameters:
+        - { name: slug, in: query, required: true, schema: { $ref: "#/components/schemas/Slug" } }
+      responses:
+        "200": { description: The zip., content: { application/zip: { schema: { type: string, format: binary } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
   /api/alternate:
     post:
       tags: [Reels and render queue]
@@ -1111,7 +1408,12 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/SlugBody" }
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { $ref: "#/components/schemas/Slug" }
+                moving: { type: boolean, description: "Take the first fitting clip that moves in its first second; 400 when none does." }
       responses:
         "200":
           description: The new reel.
@@ -2249,6 +2551,97 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  # ---------------------------------------------------------------- A Short a day from a camera
+  /api/daily:
+    get:
+      tags: [Footage]
+      operationId: listDailyCameras
+      summary: The cameras that can give a Short a day, what became of their last days, and the limits.
+      responses:
+        "200":
+          description: Kept cameras (`/api/sources/keep`) that are not set up yet come with `new`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cameras: { type: array, items: { $ref: "#/components/schemas/DailyCamera" } }
+                  limits: { type: object, additionalProperties: { type: number } }
+                  ranges: { type: object, description: "Per limit: usual, min, max.", additionalProperties: { type: object, properties: { usual: { type: number }, min: { type: number }, max: { type: number } } } }
+                  seconds: { type: object, properties: { min: { type: number }, max: { type: number } } }
+                  retries: { type: object, description: "Per `camera day`: when it is tried again, and whether it waits for a person.", additionalProperties: { type: object, properties: { next: { type: string, format: date-time }, stopped: { type: boolean } } } }
+                  making: { description: The job that runs now., anyOf: [{ $ref: "#/components/schemas/Job" }, { type: "null" }] }
+        "500": { $ref: "#/components/responses/ServerError" }
+    post:
+      tags: [Footage]
+      operationId: saveDailyCamera
+      summary: Add a camera's folder, or change its settings or the limits. A new one is off.
+      description: >-
+        While `on`, the studio looks at the camera's day once it is over (after `hour`), picks the stretch with the most
+        light and movement, and makes one upright time-lapse with the date, a line of words and music. It is a draft: it
+        waits in Review. It works for the project that is open.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: string, description: "A camera of the list. Left out: `from` adds one." }
+                from: { type: string, maxLength: 600, description: "A folder on this computer, or `keep:<id>`." }
+                label: { type: string, maxLength: 60 }
+                on: { type: boolean }
+                hour: { type: integer, minimum: 0, maximum: 23, description: "From noon on: that day's film. Before noon: the day before's." }
+                seconds: { type: number, minimum: 20, maximum: 30 }
+                crop: { description: "`auto` (where most happens), `left`, `middle`, `right`, or a percentage from the left.", anyOf: [{ type: string, enum: [auto, left, middle, right] }, { type: number, minimum: 0, maximum: 100 }] }
+                blur: { type: boolean, description: Blur faces. }
+                match: { type: string, maxLength: 80 }
+                line: { type: object, description: "The words on every one. Empty: an approved line that fits the picture, else the date alone.", properties: { ja: { type: string, description: In the project's own language. }, en: { type: string } } }
+                limits: { type: object, additionalProperties: { type: [number, "null"] }, description: "`null`: the usual value." }
+      responses:
+        "200": { description: The camera and the limits., content: { application/json: { schema: { type: object, properties: { camera: { anyOf: [{ $ref: "#/components/schemas/DailyCamera" }, { type: "null" }] }, limits: { type: object, additionalProperties: { type: number } } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/daily/remove:
+    post:
+      tags: [Footage]
+      operationId: removeDailyCamera
+      summary: Forget a camera. Its films and its reels stay.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [id], properties: { id: { type: string } } }
+      responses:
+        "200": { description: "`{ removed }`", content: { application/json: { schema: { type: object, properties: { removed: { type: integer } } } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/daily/make:
+    post:
+      tags: [Footage]
+      operationId: makeDailyShort
+      summary: Make one camera's day now (job key `daily`), then render it.
+      description: "The job's result: `{state: made, slug}`, or `{state: nothing, code, why}` for a day with nothing worth showing."
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+                day: { type: string, format: date, description: "Left out: the last whole day." }
+                again: { type: boolean, description: Also when that day was made before. }
+      responses:
+        "200": { $ref: "#/components/responses/JobView" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   # ---------------------------------------------------------------- Google Photos
   /api/gphotos:
     get:
@@ -2640,6 +3033,39 @@ paths:
         "200": { $ref: "#/components/responses/Connections" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/plugins:
+    get:
+      tags: [Posting from the studio]
+      operationId: listPlugins
+      summary: The plugins in the plugins folder, and which are on (docs/plugins.md). No plugin that is off is run.
+      responses:
+        "200": { $ref: "#/components/responses/Plugins" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Posting from the studio]
+      operationId: turnPlugin
+      summary: Turn a plugin on or off. Only a person on the studio's own page can.
+      description: >-
+        A plugin is a program that runs with the studio's rights, so this answers only the studio's own page
+        (Sec-Fetch-Site same-origin). A script or an agent gets 403, a phone gets 409. `hash` is the fingerprint of the
+        files that were shown: when a file changed since, it is refused.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, on]
+              properties:
+                id: { type: string, pattern: "^[a-z][a-z-]*$" }
+                on: { type: boolean }
+                hash: { type: string, pattern: "^[0-9a-f]{64}$", description: "Needed to turn one on." }
+      responses:
+        "200": { $ref: "#/components/responses/Plugins" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/connect/start:
     post:
       tags: [Posting from the studio]
@@ -2798,6 +3224,17 @@ paths:
       tags: [Posting log]
       operationId: markBooked
       summary: Record a booking made on the site itself (scheduled there), with its link and time.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody: { $ref: "#/components/requestBodies/PostAction" }
+      responses:
+        "200": { $ref: "#/components/responses/Posts" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/posts/notthere:
+    post:
+      tags: [Posting log]
+      operationId: markNotThere
+      summary: A person looked on the network and a post that may be out is not there, so it can be booked again.
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody: { $ref: "#/components/requestBodies/PostAction" }
       responses:
@@ -3390,7 +3827,7 @@ paths:
       tags: [Other videos]
       operationId: listStills
       summary: Photo posts made so far (carousels and their Story), newest first, with the running make job if any.
-      description: Each set is the meta.json of <data>/stills/<id>/ — look (style), subject (theme), slides, the Story, the photos used (asset ids, no paths outside the studio) and the caption for each network (instagram, facebook, threads, x, bluesky). A set made in a Story format (BL-185) also has format, its 1080x1920 frames as slides, guides (a copy of each frame with its sticker zone marked) and sticker ({kind, frames, zone, en, ja}, the sticker to add by hand in the Instagram app; null for a format with none). templates lists the looks, the subjects and the Story formats ([id, en, ja, sticker kind or null]). Nothing here posts.
+      description: Each set is the meta.json of <data>/stills/<id>/ — look (style), subject (theme), slides, the Story, the photos used (asset ids, no paths outside the studio) and the caption for each network (instagram, facebook, threads, x, bluesky). A set made in a Story format (BL-185) also has format, its 1080x1920 frames as slides, guides (a copy of each frame with its sticker zone marked) and sticker ({kind, frames, zone, en, ja}, the sticker to add by hand in the Instagram app; null for a format with none). storyFailed is {id, at, why, maybe}: with maybe true nobody could tell whether Instagram has the Story; POST /api/posts/done {id} says it is out. templates lists the looks, the subjects and the Story formats ([id, en, ja, sticker kind or null]). Nothing here posts.
       responses:
         "200": { description: "{sets: [...], looks: [...], templates: {styles, themes, formats}, job: {...} | null}" }
   /api/stills/make:
@@ -6877,7 +7314,7 @@ paths:
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 30, default: 1 } }
       responses:
         "200":
-          description: "{ now, days, rows: [{ slug, kind, status, started, ended, seconds, last, stageSec?, stage?, stages? }] } (at most 6,000 rows)"
+          description: "{ now, days, rows: [{ slug, kind, status, started, ended, seconds, last, again?, stageSec?, stage?, stages? }] } (at most 6,000 rows; again: this failure was tried once more by itself; rounds that found nothing to do are left out)"
   /api/log/lines:
     get:
       tags: [Results]
@@ -7498,6 +7935,32 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
           example: { error: the studio only answers its own page on this machine }
+    Plugins:
+      description: Every plugin in the folder.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [folder, plugins]
+            properties:
+              folder: { type: string }
+              plugins:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
+                    version: { type: string }
+                    about: { type: string }
+                    aboutJa: { type: string }
+                    on: { type: boolean }
+                    changed: { type: boolean, description: "It was on, and a file changed since: off until somebody looks." }
+                    problem: { type: string, description: "Why it cannot run, or empty." }
+                    hash: { type: string, description: "The SHA-256 fingerprint of its files." }
+                    files: { type: array, items: { type: object, properties: { name: { type: string }, bytes: { type: integer } } } }
+                    channel: { type: object, additionalProperties: true, description: "Its entry for the network list." }
+              channels: { type: object, additionalProperties: true, description: "After a change: the network list now, as GET /api/channels gives it." }
     BadRequest:
       description: A missing or malformed field (a plain sentence), or a Python ValueError.
       content:
@@ -7591,6 +8054,20 @@ components:
         image/x-icon: { schema: { type: string, format: binary } }
 
   schemas:
+    ReelQuestion:
+      type: object
+      description: A question a reel can end on. ja is the project's first language, whatever it is.
+      properties:
+        id: { type: string }
+        ja: { type: string, description: "At most 2 rows of 14 full-width characters, ending in a question mark." }
+        en: { type: string }
+        answerJa: { type: string, description: One word. }
+        answerEn: { type: string }
+        seriesJa: { type: string }
+        seriesEn: { type: string }
+        shows: { type: string, description: What the picture shows when the answer is true. A reel answers only over a shot that shows it. }
+        status: { type: string, enum: [approved, suggested, retired] }
+        in: { type: [string, "null"], description: The reel that asks it. }
     TwoLanguages: { type: object, description: "Words in Japanese, English or both.", properties: { ja: { type: string, maxLength: 90 }, en: { type: string, maxLength: 90 } } }
     KeptCamera:
       type: object
@@ -7605,6 +8082,37 @@ components:
         waiting: { type: integer, description: Films there that changed less than five minutes ago; they are copied once they are still. }
         error: { type: [string, "null"] }
         far: { type: boolean, description: On another computer. }
+    DailyCamera:
+      type: object
+      properties:
+        id: { type: string }
+        from: { type: string }
+        label: { type: string }
+        on: { type: boolean }
+        seconds: { type: number }
+        hour: { type: integer }
+        crop: { type: [string, number] }
+        blur: { type: boolean }
+        match: { type: string }
+        line: { type: object, properties: { ja: { type: string }, en: { type: string } } }
+        since: { type: [string, "null"], description: The day it was turned on. Earlier days are made only when asked for. }
+        new: { type: boolean, description: A kept camera that is not set up here yet. }
+        there: { type: boolean, description: The folder can be read now. }
+        day: { type: string, format: date, description: Its last whole day. }
+        waiting: { type: array, items: { type: string }, description: Its drafts that nobody has said yes or no to. }
+        held: { type: boolean, description: Too many wait, so none is made. }
+        runs:
+          type: array
+          description: Its last seven days, newest first.
+          items:
+            type: object
+            properties:
+              day: { type: string, format: date }
+              at: { type: string }
+              state: { type: string, enum: [made, nothing, failed] }
+              slug: { type: string }
+              code: { type: string, enum: [little, still, black, white, blurred, frozen, recording, empty, unreadable] }
+              why: { type: string }
     MomentsStatus:
       type: object
       properties:

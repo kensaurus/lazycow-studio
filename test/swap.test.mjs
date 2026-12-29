@@ -7,14 +7,15 @@ import { bookedBeforeNewWords, classify, changedAt, CHANGE_STAMPS, pickNext, not
 
 const NOW = Date.parse("2026-11-10T12:00:00Z");
 const reel = { wordsAt: "2026-11-10T09:00:00Z" };
-const booking = (o = {}) => ({ id: 1, slug: "a", network: "x", status: "scheduled", created: "2026-11-09 10:00:00", at: "2026-11-20T19:00:00+09:00", ...o });
+const local = (t) => new Date(t).toLocaleString("sv-SE");  // the log's own stamp: this computer's time, no offset
+const booking = (o = {}) => ({ id: 1, slug: "a", network: "x", status: "scheduled", created: local("2026-11-09T10:00:00Z"), at: "2026-11-20T19:00:00+09:00", ...o });
 
 test("which bookings still need a swap, and why not yet", () => {
   const ctx = { needsReview: false, busy: false, now: NOW };
   assert.equal(classify(booking(), reel, ctx), "ready");
   assert.equal(classify(booking({ at: "2026-11-09T19:00:00+09:00" }), reel, ctx), null, "already past: out, not 'soon'");
   assert.equal(classify(booking({ at: new Date(NOW + 10 * 60e3).toISOString() }), reel, ctx), "soon");
-  assert.equal(classify(booking({ created: "2026-11-10 10:00:00" }), reel, ctx), null, "booked after the new words");
+  assert.equal(classify(booking({ created: local("2026-11-10T10:00:00Z") }), reel, ctx), null, "booked after the new words");
   assert.equal(classify(booking({ status: "queued" }), reel, ctx), null, "the studio sends it from the newest render");
   assert.equal(classify(booking({ network: "line-oa" }), reel, ctx), "elsewhere");
   assert.equal(classify(booking(), reel, { ...ctx, needsReview: true }), "review");
@@ -64,7 +65,7 @@ test("YouTube's allowance is spent when an upload starts and caps the day", () =
 
 test("a post booked before its reel got new words cannot be proved missing by the new words (aerial-1108, 14 Nov)", () => {
   assert.equal(bookedBeforeNewWords(booking(), reel), true, "booked 9 Nov, new words 10 Nov");
-  assert.equal(bookedBeforeNewWords(booking({ created: "2026-11-10 10:00:00" }), reel), false, "booked after the new words");
+  assert.equal(bookedBeforeNewWords(booking({ created: local("2026-11-10T10:00:00Z") }), reel), false, "booked after the new words");
   assert.equal(bookedBeforeNewWords(booking(), {}), false, "words never changed");
   assert.equal(bookedBeforeNewWords(undefined, reel), false, "a row the log no longer has");
 });
@@ -74,4 +75,9 @@ test("the Posting page's Replace line reads the same change stamps as the automa
   const body = ui.slice(ui.indexOf("function staleBooking("), ui.indexOf("function staleLine("));
   assert.ok(body.length > 0);
   for (const k of CHANGE_STAMPS) assert.ok(body.includes(`"${k}"`), `staleBooking reads ${k}`);
+});
+
+test("a change an hour after the booking counts, in any time zone", () => {
+  assert.equal(classify(booking({ created: local("2026-11-10T08:00:00Z") }), reel, { needsReview: false, busy: false, now: NOW }), "ready");
+  assert.equal(classify(booking({ created: local("2026-11-10T09:30:00Z") }), reel, { needsReview: false, busy: false, now: NOW }), null);
 });

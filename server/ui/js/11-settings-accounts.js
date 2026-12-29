@@ -377,7 +377,7 @@ function brandCard() {
   if (!b.editable) {
     return `<section class="sheet" data-anchor="brand"><h2>${ico("user", "sm")} ${tr("br.h")}${why("br.fixed", { n: b.name })}</h2>
       <dl class="kv"><dt>${tr("br.link")}</dt><dd>${esc(b.link || "—")}</dd><dt>${tr("br.tags")}</dt><dd>${esc((b.tags || []).join(" ") || "—")}</dd>
-        <dt>${tr("br.place")}</dt><dd>${place ? `${esc(tr("br.placeis", { km: place.radiusKm }))} <a class="linkish" href="https://www.google.com/maps?q=${encodeURIComponent(`${place.lat},${place.lon}`)}" target="_blank" rel="noopener" title="${esc(`${place.lat}, ${place.lon}`)}">${tr("br.map")} ↗</a>` : esc(tr("br.noplace"))}</dd></dl></section>`;
+        <dt>${tr("br.place")}</dt><dd>${place ? `${esc(tr("br.placeis", { km: place.radiusKm }))} <a class="linkish" href="https://www.google.com/maps?q=${encodeURIComponent(`${place.lat},${place.lon}`)}" target="_blank" rel="noopener" title="${esc(`${place.lat}, ${place.lon}`)}">${tr("br.map")} ↗</a>` : esc(tr("br.noplace"))}</dd></dl></section>${shSetHtml()}`;
   }
   return `<section class="sheet" data-anchor="brand"><h2>${ico("user", "sm")} ${tr("br.h")} ${why("br.lead")}</h2>
     <form class="capgrid brandform" data-brandform="1">
@@ -395,7 +395,7 @@ function brandCard() {
       <label class="wide"><span class="meta">${tr("br.banned")}</span><textarea name="banned" rows="3" placeholder="${esc(tr("br.bannedph"))}">${esc((b.rules?.banned || []).join("\n"))}</textarea></label>
       <label class="meta chk"><input type="checkbox" name="noPrices" ${b.rules?.noPrices ? "checked" : ""}> ${tr("br.noprices")}</label>
       <button class="primary" type="submit" data-kind="do">${ico("check", "sm")}${tr("br.save")}</button>
-      ${brandMsg ? `<p class="${brandMsg.ok ? "okline" : "bad"}">${ico(brandMsg.ok ? "check" : "alert", "sm")} ${esc(brandMsg.key ? tr(brandMsg.key) : brandMsg.text)}</p>` : ""}</form></section>`;
+      ${brandMsg ? `<p class="${brandMsg.ok ? "okline" : "bad"}">${ico(brandMsg.ok ? "check" : "alert", "sm")} ${esc(brandMsg.key ? tr(brandMsg.key) : brandMsg.text)}</p>` : ""}</form></section>${shSetHtml()}`;
 }
 let brandMsg = null;
 document.addEventListener("submit", async (e) => {
@@ -712,8 +712,6 @@ document.addEventListener("keydown", (e) => {
    data-saidsigned, data-chromeconnect), its posting times as the planner reads them (server/autoplan.mjs bookingHours),
    and on the sites your Chrome schedules a rehearsal (POST /api/helper/schedule {rehearse: true}:
    every step but the last press; nothing is posted or logged). ---------- */
-const AMC_SCHED = ["x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest"];  // helper.mjs SCHEDULERS
-const AMC_LIMIT = { x: 365, tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9, facebook: 29, bluesky: 60, youtube: 60, instagram: 60 };  // autoplan.mjs AUTO_LIMITS
 const amc = { draft: {}, ask: null, run: {} };
 /* The hours Plan posts uses, as the server says them (GET /api/channels hours, autoplan.mjs bookingHours): the usual hour
    and the test hours, or the weekdays of a network that posts on set days (key: how those days are said). */
@@ -778,7 +776,7 @@ function amcPanel(o, { viaChrome, chromeOn, how, what, sent, day, fresh }) {
   const posts = !known ? bookingsWait() : [o.next.length ? tr("am.next", { t: whenText(o.next[0].at) }) : tr("am.nonext"), o.next.length ? tr("am.booked", { n: o.next.length }) : "", tr("amc.sent", { n: sent })].filter(Boolean).join(" · ");
   // 6. A rehearsal on the sites your Chrome schedules (approved reels only; nothing is posted).
   let tryRow = "";
-  if (AMC_SCHED.includes(n) && x.how === "helper") {
+  if (n in CHROME_NETS && x.how === "helper") {
     const R = amc.run[n], reel = amcReel(n), at = amcAt(n);
     let v;
     if (R?.busy) v = `<span class="amc-prog" role="status">${ico("refresh", "sm")}${esc(tr("amc.trying", { l: R.label || "" }))}</span>`;
@@ -972,11 +970,13 @@ function drawAccounts() {
       <details class="accother" ${signErr[id + ":setup"] ? "open" : ""}><summary class="meta">${tr("acc.fb.change")}</summary>${fbSetup(id, c)}</details>`;
   };
   /* The other way (keys pasted by hand) stays, folded away: an app password never runs out. */
-  const manual = (id, c) => `<p class="meta">${esc(c.how || "")}</p>
-      ${(c.links || []).length ? `<div class="row acclinks">${c.links.map((l) => `<a class="btn" href="${escUrl(l.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(l.label)} ↗</a>`).join("")}</div>` : ""}
-      <form class="accform" data-accform="${esc(id)}">${(c.fields || []).map((f) => `<label><span class="meta">${esc(f.label)}</span><input name="${esc(f.key)}" type="${f.secret ? "password" : "text"}" autocomplete="off" spellcheck="false" placeholder="${esc(f.key === "handle" && c.account ? c.account.replace(/^@/, "") : f.placeholder || "")}" value="${esc(accDraft[id]?.[f.key] ?? (f.key === "handle" ? (c.account || "").replace(/^@/, "") : ""))}" ${f.optional ? "" : "required"}></label>`).join("")}
+  const manual = (id, c) => { const own = (o, k) => (lang === "ja" && o[k + "Ja"]) || o[k] || ""; return `<p class="meta">${esc(own(c, "how"))}</p>
+      ${(c.links || []).length ? `<div class="row acclinks">${c.links.map((l) => `<a class="btn" href="${escUrl(l.url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${esc(own(l, "label"))} ↗</a>`).join("")}</div>` : ""}
+      <form class="accform" data-accform="${esc(id)}">${(c.fields || []).map((f) => { const v = accDraft[id]?.[f.key] ?? (f.key === "handle" && c.account ? c.account.replace(/^@/, "") : ""); return `<label><span class="meta">${esc(own(f, "label"))}</span>${f.options
+        ? `<select name="${esc(f.key)}">${f.options.map((o) => `<option value="${esc(o.value)}" ${v === o.value ? "selected" : ""}>${esc(own(o, "label"))}</option>`).join("")}</select>`
+        : `<input name="${esc(f.key)}" type="${f.secret ? "password" : "text"}" autocomplete="off" spellcheck="false" placeholder="${esc(f.key === "handle" && c.account ? c.account.replace(/^@/, "") : f.placeholder || "")}" value="${esc(v)}">`}${f.make ? `<button type="button" data-accmake="${esc(f.key)}" data-kind="make">${ico("shield", "sm")}${esc(tr("pg_n.make"))}</button>` : ""}</label>`; }).join("")}
         ${errBox(accErr[id])}
-        <button class="primary" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.connect")}</button></form>`;
+        <button class="primary" type="submit" data-kind="bring">${ico("link", "sm")}${tr("acc.connect")}</button></form>`; };
   const until = (c) => c.until ? `<p class="meta">${tr("acc.until", { d: esc(new Date(c.until).toLocaleDateString(lang === "ja" ? "ja-JP" : undefined, { month: "short", day: "numeric" })) })}</p>`
     : c.fallback ? `${why("acc.bsky.kept")}` : "";
   /* Each network the project uses lands in one of three groups, by what the person has to do:
@@ -984,7 +984,6 @@ function drawAccounts() {
   freshYt();
   const signedIn = (n) => helperView?.signins?.[n] ?? null;
   const viaChrome = helperView?.browser?.mode === "extension", chromeOn = viaChrome && !!helperView?.browser?.connected;
-  const SCHED_NETS = ["x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest"];  // the studio schedules these itself through your Chrome
   if (!channelsSpec?.channels) {  // the project's network list is still loading: show the shape, not a half page
     $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.settings")])}</div><div class="skel skel-line" style="width:55%"></div><div class="skel skel-line" style="width:35%"></div><div class="agrid" style="margin-top:14px">${'<div class="skel" style="height:150px"></div>'.repeat(4)}</div>`;
     return;
@@ -1016,7 +1015,7 @@ function drawAccounts() {
   const card = (n) => { const x = st[n], s = chanOf(n), c = connections[n];
     const igs = connections["instagram-story"], storyBad = n === "facebook" && igs && !igs.connected;
     const igr = n === "instagram" && c?.connected;  // Instagram reels sent through the Facebook connection (instagram_reel.py)
-    const line = igr ? tr("igr.line") : n === "facebook" && igs?.connected ? tr("acc.fbline") : x.how === "studio" ? tr(n === "youtube" || c?.canSchedule ? "acc.canhold" : "acc.studiosends") : x.how === "helper" ? tr(viaChrome ? (SCHED_NETS.includes(n) ? "acc.chrome.sched" : "acc.chrome.fill") : "acc.help.ready") : tr("acc.hand.ready");
+    const line = igr ? tr("igr.line") : n === "facebook" && igs?.connected ? tr("acc.fbline") : x.how === "studio" ? tr(n === "youtube" || c?.canSchedule ? "acc.canhold" : "acc.studiosends") : x.how === "helper" ? tr(viaChrome ? (n in CHROME_NETS ? "acc.chrome.sched" : "acc.chrome.fill") : "acc.help.ready") : tr("acc.hand.ready");
     const off = igr ? `<p class="meta">${ico("info", "sm")} ${tr("igr.via")}</p>` : c?.connected ? `<button type="button" class="acoff" data-accoff="${esc(n)}" data-kind="drop">${ico("x", "sm")}${tr("acc.disconnect")}</button>`  /* BL-067: a real button, not a link */ : x.how === "helper" && !viaChrome ? `<button class="linkish" data-helpsign="${esc(n)}">${tr("acc.help.again")}</button>` : "";
     return `<article class="acard ready" id="acc-${esc(n)}" style="--nc:${CH_STYLE[n]?.bg || CH_STYLE[chOf(n)]?.bg || "var(--accent)"}">${headOf(n, x)}
       <p class="meta acline" title="${esc(line)}">${line}</p>
@@ -1071,7 +1070,7 @@ function drawAccounts() {
     : { "line-voom": tr("off.linevoomAny") };
   /* Not used: every network that is off, the common ones first (BL-116; `nets` is in that order). One that is on is in
      its own row above, so the three numbers at the top are the three lists below (20 Dec 2026: "3 not used" over a list of 1). */
-  const offWhy = (n) => OFF_WHY[chOf(n)] || OFF_WHY[n] || chanOf(n)?.who || "";
+  const offWhy = (n) => OFF_WHY[chOf(n)] || OFF_WHY[n] || (lang === "ja" && chanOf(n)?.whoJa) || chanOf(n)?.who || "";
   const igStory = (n) => (n === "instagram" ? `<span class="meta">${esc(tr(connections["instagram-story"]?.connected ? "jn_a.igon" : "jn_a.ighow"))}</span>` : "");
   const offRow = (n) => `<li>${netLogo(n === "youtube" ? "youtube" : n, 22)}<span title="${esc(offWhy(n))}"><b>${esc(NET_NAME[n] || n)}</b> <span class="meta">${esc(offWhy(n))}</span>${igStory(n)}</span>
       <label class="switch"><input type="checkbox" data-neton="${esc(chOf(n))}" ${st[n].group === "off" ? "" : "checked"}><span>${tr("acc.use")}</span></label></li>`;
@@ -1102,6 +1101,7 @@ function drawAccounts() {
     ${off.length ? `<details class="accsec accfold acc-more" ${none ? "open" : ""}><summary><h2>${ico("eye", "sm")}${tr(none ? "acc.noneh" : "acc.g.off")}<span class="count">${off.length}</span>${none ? "" : whySum("acc.g.offnote")}</h2><span class="acc-readylogos" aria-hidden="true">${off.map((n) => netLogo(chOf(n), "sm")).join("")}</span></summary><ul class="offlist">${off.map(offRow).join("")}</ul></details>` : ""}
     ${playbooks.length ? `<details class="accsec accfold" id="strategy"><summary><h2>${ico("info", "sm")}${tr("pb.all")}</h2>${whySum("pb.allnote")}</summary>
       <div class="agrid pbgrid">${nets.filter((n) => st[n].group !== "off" && pbOf(n)).map((n) => `<article class="acard pbcard">${`<div class="row">${netLogo(n === "youtube" ? "youtube" : n, 24)}<div class="acname"><b>${esc(NET_NAME[n] || n)}</b><div class="meta">${esc(pbOf(n).role || "")}</div></div></div>`}${playbookHtml(n).replace('<details class="pb">', '<details class="pb pball" open>')}</article>`).join("")}</div></details>` : ""}
+    ${pluginsHtml()}
     <details class="accsec accfold"><summary><h2>${ico("user", "sm")}${tr("acc.h3")}</h2>${whySum("acc.h3note")}</summary><div class="kits">${kitHtml}</div></details>`;
 }
 
@@ -1198,8 +1198,10 @@ document.addEventListener("submit", async (e) => {
   try {
     connections = await post("/api/connections", { network: net, fields });
     delete accErr[net]; delete accDraft[net]; accOpen.delete(net);
+    if (ncView?.networks) ncView.networks = ncView.networks.filter((x) => x.network !== net);  // what the check said before is about no sign-in: ask again
+    ncKey = null;
     toast(`${ico("check", "sm")} ${tr("acc.done", { n: connections[net]?.name || net })}`, 5000);
-  } catch (err) { accErr[net] = err.message.replace(/^w*Error: /, ""); }
+  } catch (err) { accErr[net] = err.message.replace(/^\w*Error: /, ""); }
   renderHome(true);
   if (accErr[net]) document.querySelector(`[data-accform="${net}"] .accerr`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 });

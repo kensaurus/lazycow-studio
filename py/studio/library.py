@@ -628,10 +628,10 @@ def usage() -> dict[str, list[str]]:
     except ModuleNotFoundError:
         REELS = []
 
-    from studio.projects import all_projects
+    from studio.projects import kept_projects
 
     used: dict[str, list[str]] = {}
-    for reel in list(REELS) + all_projects():
+    for reel in list(REELS) + kept_projects():
         for shot in reel["shots"]:
             key = Path(shot["src"]).name.lower()
             used.setdefault(key, [])

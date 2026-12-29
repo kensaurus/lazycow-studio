@@ -50,7 +50,7 @@ function homeFoundHtml() {
    come first (BL-144). */
 function homeOneHtml() {
   if (sampleBusy) return fjHtml({ at: "read", open: true });  // ten seconds and more: the way it goes, moving, instead of a dimmed button
-  return `${homeFoundHtml()}${stageHtml({ say: tr("ct.h.say"), cls: "drawn hn", art: art("trail", ""), more: `<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("ah.drop"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeTrySampleHtml()}<p class="hm-app"><a href="#/product">${ico("phone", "sm")} ${esc(tr("pv_a.have"))} ›</a></p>` }).replace(/<div class="st-art a-trail"[^>]*><\/div>/, () => `<div class="st-art a-trail">${trMapHtml()}</div>`)}`;
+  return `${homeFoundHtml()}${stageHtml({ say: tr("ct.h.say"), cls: "drawn hn", art: art("trail", ""), more: `<section class="hm-one" aria-labelledby="hmOneT">${addDropHtml(`<span id="hmOneT">${esc(tr("ah.drop"))}</span>`, esc(tr("hm.one.sub")), "hm-drop")}</section>${homeTrySampleHtml()}<p class="hm-app"><button type="button" class="linkish" data-cvopen data-kind="open">${ico("sparkle", "sm")} ${esc(tr("sp.t"))} ›</button></p><p class="hm-app"><a href="#/product">${ico("phone", "sm")} ${esc(tr("pv_a.have"))} ›</a></p>` }).replace(/<div class="st-art a-trail"[^>]*><\/div>/, () => `<div class="st-art a-trail">${trMapHtml()}</div>`)}`;
 }
 /* No videos at hand: the sample cafe (server/sample.mjs), a project of its own with ten clips in it. In it, Today says what
    it is and offers the way back. */
@@ -101,7 +101,7 @@ function renderHomePage() {
   if (fj && fj.at !== "ok") { $("#home").innerHTML = head + fjHtml(fj); if (fj.at === "pick") fjPickPics(); return; }
   const steps = homeSteps(), isNew = steps.slice(0, -1).some((s) => !s.ok);  // all but the last (booking / YouTube) done = returning
   // No footage yet: the one box (BL-131); the header chip counts the steps.
-  if (!steps.find((s) => s.id === "footage")?.ok) { $("#home").innerHTML = head + homeOneHtml(); trShow(); return; }
+  if (!steps.find((s) => s.id === "footage")?.ok) { $("#home").innerHTML = head + homeOneHtml(); trShow(); cvFirst(); return; }  // it starts with the chat, once (67-canvas.js)
   // Goes out: what is left of today with where it stands (a failed one too), then the next ones booked, five lines in all.
   const today = wallOf(Date.now()).slice(0, 10), outs = laneData([today]).items.filter((x) => x.state !== "out"), more = upcomingPosts(9).filter((p) => dayOf(p.at) !== today).slice(0, Math.max(0, 5 - outs.length));
   const hmPic = (slug) => { const r = overview.reels.find((y) => y.slug === slug); return `<span class="hm-pic" aria-hidden="true">${r?.hook ? `<img src="${thumb(r.hook, 80)}&v=${r.updated || 0}" alt="" loading="lazy">` : ico("film", "sm")}</span>`; };
@@ -114,8 +114,8 @@ function renderHomePage() {
   // of the project's own yet, the one next step on top.
   const first = steps.some((s) => s.id === "reel") && !overview.reels.some((r) => !r.house);
   $("#home").innerHTML = isNew
-    ? `${head}${first ? fjHtml({ at: "pick" }) : `${fjHtml(fj)}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`}`
-    : `${head}${fjHtml(fj)}${fwTodayHtml(needBox, nextBox)}`;
+    ? `${head}${first ? fjHtml({ at: "pick" }) : `${fjHtml(fj)}${shHtml()}<div class="hm-grid"><div class="td-col">${needBox}</div><div class="td-col">${nextBox}</div></div>`}`
+    : `${head}${fjHtml(fj)}${shHtml()}${fwTodayHtml(needBox, nextBox)}`;
   if (first) fjPickPics();
 }
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-hmall]")) WN.openAt(""); });

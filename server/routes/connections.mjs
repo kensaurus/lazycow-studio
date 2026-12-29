@@ -50,8 +50,8 @@ export function connectionsRoutes(use) {
     }
     /* The network sends the browser back here. Facebook returns to http://localhost:<port> (Meta allows localhost
        for apps in development mode), Bluesky to 127.0.0.1; both land on the studio's own Accounts page. */
-    const back = /^\/oauth\/(bluesky|facebook)$/.exec(url.pathname);
-    if (req.method === "GET" && back) {
+    const back = /^\/oauth\/([a-z-]{1,40})$/.exec(url.pathname);
+    if (req.method === "GET" && back && SIGNIN_NETS.includes(back[1])) {
       const net = back[1], params = {};
       for (const k of ["code", "state", "iss", "error", "error_description", "error_reason"]) {
         const v = url.searchParams.get(k);

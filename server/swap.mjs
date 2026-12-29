@@ -17,7 +17,7 @@ export const MAX_TRIES = 3;
 export const RETRY_AFTER_MIN = [10, 60];
 const SOON_MS = 30 * 60e3;
 
-const stampMs = (c) => Date.parse(String(c).replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(c)) ? "" : "Z"));  // the log's created stamps are UTC
+const stampMs = (c) => Date.parse(String(c).replace(" ", "T"));  // the log's created stamps are this computer's own time (py/studio/db.py)
 
 /* The reel got new words after this booking was made, so the network shows the older text: looking there for the reel's
    current first line cannot prove the post missing (aerial-1108 on Google Maps, 14 Nov: live with its 9 Nov words,

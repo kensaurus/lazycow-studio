@@ -31,6 +31,7 @@ from __future__ import annotations
 import math
 import os
 import statistics
+import time
 from datetime import datetime
 
 import numpy as np
@@ -302,7 +303,7 @@ def _value(r: dict, metric: str) -> float | None:
 def comparable(now: datetime | None = None, posts: list[dict] | None = None, rows: list[dict] | None = None) -> dict:
     """{units, byPost, networks, tooNew}: one unit per live post with a reading at least MIN_AGE_H old."""
     from studio import perf
-    from studio.projects import load
+    from studio.projects import look
 
     posts = perf.live_posts(now) if posts is None else posts
     posts = [p for p in posts if p["network"] != "photo-story"]  # photo posts are not reels (studio.stills.look_results)
@@ -333,7 +334,7 @@ def comparable(now: datetime | None = None, posts: list[dict] | None = None, row
         if v is None:
             continue
         if p["slug"] not in projects:
-            projects[p["slug"]] = load(p["slug"]) or {"slug": p["slug"]}
+            projects[p["slug"]] = look(p["slug"]) or {"slug": p["slug"]}
         units.append({"post_id": p["id"], "slug": p["slug"], "network": net, "metric": networks[net]["metric"], "value": v,
                       "age_h": r["age_h"], "source": r["source"], "at": p.get("out_at") or p.get("at"),
                       "features": reel_features(projects[p["slug"]], p)})
@@ -493,8 +494,23 @@ class Model:
         return base + float(w @ beta)
 
 
+_FIT: tuple[float, tuple, Model] | None = None
+FIT_KEEP_S = 600  # a post's weight halves in weeks (_recency), so ten minutes change nothing
+
+
 def fit(units: list[dict]) -> Model | None:
-    return Model(units) if units else None
+    """The model over these posts. The last one is kept while the posts, their numbers and their choices are the same:
+    working it out takes half a second, and one answer asks for it twice (28 Dec 2026). Read it, never change it."""
+    global _FIT
+    if not units:
+        return None
+    of = tuple((u["network"], u["y"], str(u.get("at")), *(u["features"].get(f, "unknown") for f in FEATURES)) for u in units)
+    now, had = time.monotonic(), _FIT
+    if had and now - had[0] < FIT_KEEP_S and had[1] == of:
+        return had[2]
+    model = Model(units)
+    _FIT = (now, of, model)
+    return model
 
 
 # ---------- plain words ----------

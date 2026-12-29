@@ -34,7 +34,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { lineBox, storyLayout } from "../shared/story-layout.mjs";
+import { lineBox, rowFont, seriesBox, storyLayout } from "../shared/story-layout.mjs";
 import { endingOf, enFont, kitOf, motionOf, paletteOf, useKitFonts, type Ending, type Kit, type Motion, type Palette } from "./typekit";
 import { spokenStates } from "../shared/spoken.mjs";
 import {
@@ -144,6 +144,14 @@ export type StoryProps = {
    *  other), single (the headline held, no lines), stack (lines stay and build a list), topline (one plain line at the
    *  top, like a phone's text tool). Missing = captions. */
   textMode?: TextMode | null;
+  /** Ask, then answer (py/studio/asking.py): the question this reel ends on, and the answer to an earlier one. */
+  series?: StorySeries | null;
+};
+
+export type StorySeries = {
+  ask?: { ja: string; en: string; seriesJa: string; seriesEn: string; nextJa: string; nextEn: string };
+  /** The question stands from `from`, its answer comes at `at` over the shot that shows it, both leave at `to` (seconds). */
+  answer?: { ja: string; en: string; seriesJa: string; seriesEn: string; answerJa: string; answerEn: string; from: number; at: number; to: number };
 };
 
 export type TextMode = "captions" | "single" | "stack" | "topline";
@@ -520,6 +528,57 @@ const End: React.FC<{ beat: StoryBeat; handle: string; ending: Ending }> = ({ be
   );
 };
 
+/* The card a reel that asks ends on: the series, the question, "the answer is in the next one", then whose reel it is. A
+   project in one language has no second one under it. */
+const Ask: React.FC<{ beat: StoryBeat; handle: string; ask: NonNullable<StorySeries["ask"]> }> = ({ beat, handle, ask }) => {
+  const { width, height } = useVideoConfig();
+  const { alpha, live } = useBeatProgress(beat);
+  const { k, p } = useDress();
+  if (!live) return null;
+  const L = storyLayout(width, height), s = L.safe, w = s.right - s.x - 20;
+  const rows = ask.ja.split("\n"), own = /[\u3040-\u30ff\u3400-\u9fff]/.test(ask.ja), tall = height / width > 1.5;
+  const size = rowFont(rows, w, tall ? 104 : 92), small = tall ? 40 : 34;
+  const name = [ask.seriesJa, ask.en && ask.seriesEn !== ask.seriesJa ? ask.seriesEn : ""].filter(Boolean).join("  ");
+  return (
+    <>
+      <AbsoluteFill style={{ background: "rgba(20,22,18,0.56)", opacity: alpha }} />
+      <div style={{ position: "absolute", left: s.x + 10, top: s.y, width: w, height: s.bottom - s.y, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", color: p.text, textShadow: SHADOW, opacity: alpha }}>
+        <div style={{ fontFamily: k.jaFamily, fontWeight: k.lineWeight, fontSize: small, letterSpacing: "0.08em" }}>{name}</div>
+        <div style={{ width: 64, height: 3, background: p.bar, margin: "22px 0 26px" }} />
+        <div style={{ fontFamily: k.jaFamily, fontWeight: k.hookWeight, fontSize: size, lineHeight: 1.3, whiteSpace: "pre" }}>{ask.ja}</div>
+        {ask.en ? <div style={{ ...enFont(k), fontSize: Math.round(L.line.enFont * 1.15 * k.enScale), lineHeight: 1.3, marginTop: 14 }}>{ask.en}</div> : null}
+        <div style={{ fontFamily: k.jaFamily, fontWeight: k.lineWeight, fontSize: small, marginTop: 44 }}>{own ? ask.nextJa : ask.nextEn}</div>
+        {own && ask.en ? <div style={{ ...enFont(k), fontSize: Math.round(small * k.enScale), marginTop: 4 }}>{ask.nextEn}</div> : null}
+        <div style={{ fontFamily: k.jaFamily, fontWeight: k.lineWeight, fontSize: Math.round(small * 0.8), marginTop: 48, opacity: 0.9 }}>{[beat.ja, handle].filter(Boolean).join("  ")}</div>
+      </div>
+    </>
+  );
+};
+
+/* The answer to the question an earlier reel asked: the question once more, then its one word over the shot that shows it. */
+const Answer: React.FC<{ answer: NonNullable<StorySeries["answer"]>; style: TextStyle }> = ({ answer: a, style }) => {
+  const { width, height, fps } = useVideoConfig();
+  const t = useCurrentFrame() / fps;
+  const { k, p } = useDress();
+  if (t < a.from || t >= a.to) return null;
+  const B = seriesBox(storyLayout(width, height, undefined, style));
+  const alpha = Math.min(interpolate(t, [a.from, a.from + 0.3], [0, 1], CLAMP), interpolate(t, [a.to - 0.25, a.to], [1, 0], CLAMP));
+  const word = interpolate(t, [a.at, a.at + 0.2], [0, 1], CLAMP), q = a.ja.replace(/\n/g, "");
+  return (
+    <>
+      <AbsoluteFill style={{ opacity: alpha, background: `linear-gradient(${B.low ? 0 : 180}deg, rgba(20,22,18,0.62) 0%, rgba(20,22,18,0.4) 24%, rgba(20,22,18,0) 42%)` }} />
+      <div style={{ position: "absolute", left: B.x, top: B.y, width: B.w, height: B.h, display: "flex", flexDirection: "column", justifyContent: B.low ? "flex-end" : "flex-start", color: p.text, textShadow: SHADOW, opacity: alpha }}>
+        <div style={{ fontFamily: k.jaFamily, fontWeight: k.lineWeight, fontSize: B.name, letterSpacing: "0.06em", opacity: 0.92 }}>{a.seriesJa}</div>
+        <div style={{ fontFamily: k.jaFamily, fontWeight: k.lineWeight, fontSize: rowFont([q], B.w, B.font * 1.2), lineHeight: 1.35, whiteSpace: "nowrap" }}>{q}</div>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 26, opacity: word, transform: `scale(${0.9 + 0.1 * word})`, transformOrigin: "0 60%" }}>
+          <span style={{ fontFamily: k.jaFamily, fontWeight: k.hookWeight, fontSize: rowFont([a.answerJa], B.w * 0.7, B.word), lineHeight: 1.25 }}>{a.answerJa}</span>
+          {a.answerEn && a.answerEn !== a.answerJa ? <span style={{ ...enFont(k), fontSize: Math.round(B.font * 1.3 * k.enScale) }}>{a.answerEn}</span> : null}
+        </div>
+      </div>
+    </>
+  );
+};
+
 /* The headline behind the subject: the opening shot's own subject (a transparent cut-out, py/studio/ai.py behind) is
    drawn again over the words, moving exactly as ShotLayer moves that shot (same push), so the words sit behind it. */
 const Behind: React.FC<{ shot: StoryShot; frames: number }> = ({ shot, frames }) => {
@@ -566,7 +625,7 @@ const TopLine: React.FC<{ beat: StoryBeat }> = ({ beat }) => {
   );
 };
 
-export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 = [], layers16x9 = [], beats, handle, bed, style = "column", look = null, recipe = null, kicker = null, loop = false, typeKit = null, palette = null, motion = null, ending = null, textMode = null }) => {
+export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 = [], layers16x9 = [], beats, handle, bed, style = "column", look = null, recipe = null, kicker = null, loop = false, typeKit = null, palette = null, motion = null, ending = null, textMode = null, series = null }) => {
   const { fps, width, height } = useVideoConfig();
   const dress = React.useMemo(() => ({ k: kitOf(typeKit), p: paletteOf(palette), m: motionOf(motion) }), [typeKit, palette, motion]);
   useKitFonts(dress.k);
@@ -640,8 +699,10 @@ export const Story: React.FC<StoryProps> = ({ shots9x16, shots16x9, layers9x16 =
             </React.Fragment>
           );
         }
+        if (series?.ask) return <Ask key={i} beat={beat} handle={handle} ask={series.ask} />;
         return <End key={i} beat={beat} handle={handle} ending={endingOf(ending)} />;
       })}
+      {series?.answer ? <Answer answer={series.answer} style={style} /> : null}
       {shots[0]?.fg && width <= height && (look === null || look === "ember") ? (
         <Sequence from={0} durationInFrames={Math.round(shots[0].durationSec * fps)}>
           <Behind shot={shots[0]} frames={Math.round(shots[0].durationSec * fps) + fade} />

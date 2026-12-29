@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { Script } from "node:vm";
 import { assemblePage, includes, linkedPage, pageFile, pageFiles } from "../server/ui.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -35,6 +36,8 @@ test("the joined page keeps the shell's shape: no include left, one main script 
   assert.doesNotMatch(html, /<!--ui:/, "every include was replaced");
   const main = [...html.matchAll(/^<script>\n([\s\S]*?)^<\/script>$/gm)];
   assert.equal(main.length, 1, "one main <script>");
+  // Every part is one script: a name two parts declare stops the whole page (29 Dec 2026: a blank studio, every other test green).
+  assert.doesNotThrow(() => new Script(main[0][1]), "the browser can read it");
   for (const p of parts("js")) assert.ok(main[0][1].includes(lf(readFileSync(join(root, "server", "ui", p), "utf8"))), p);
   assert.equal(pageFiles(root).length, 1 + includes(root).length, "the build id covers the shell and every part");
 });

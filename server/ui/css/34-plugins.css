@@ -1,0 +1,9 @@
+/* Settings › Accounts › Plugins (js/63-plugins.js): the same rows as the networks above, and the folder they come from. */
+.pg-mark { display: grid; place-items: center; width: 28px; height: 28px; background: var(--nc); color: #fff; font-weight: 700; border-radius: 3px; }
+.pg-warn { margin: 0; font-weight: 600; } .pg-warn svg { color: var(--warn); }
+.pg-files { list-style: none; margin: 0; padding: 0; } .pg-files li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.pg-files code, .pg-foot code { overflow-wrap: anywhere; }
+.pg-row .acr-panel .primary { justify-self: start; }
+.pg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 0; font-size: 13px; }
+.accform label > button { justify-self: start; }
+.acr-panel .accform:has([data-accmake]) { align-items: start; }

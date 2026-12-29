@@ -169,7 +169,7 @@ function storyModel(fit) {
     showMaker: false, sys: { health: { verdict: "ok" } }, toast: (t) => calls.toasts.push(t), autopilot: (k) => calls.made.push(k),
     mkFitOf: async () => fit, mkStoryTheme: (s) => s.theme };
   env.mkIsAny = (key) => STORIES.some((s) => s.any && (key === s.id || String(key).startsWith(s.id + "-")));
-  const fn = make(Object.keys(env), env, `${body("mkFew")}\n${body("mkUseStory")}`, "mkUseStory");
+  const fn = make(Object.keys(env), env, `${body("mkFew")}\n${body("mkTheme")}\n${body("mkUseStory")}`, "mkUseStory");
   return { run: () => fn("cafe"), MK, calls };
 }
 

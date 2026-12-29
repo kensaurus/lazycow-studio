@@ -9,6 +9,9 @@ import os
 import tempfile
 
 os.environ["STUDIO_DATA"] = tempfile.mkdtemp(prefix="lazycow-studio-test-")
+# Footage too: the owner's is a Google Drive folder, and a search for a made-up clip walked all of it (37 s a test, 29 Dec 2026).
+os.environ["STUDIO_SOURCE"] = os.path.join(os.environ["STUDIO_DATA"], "footage")
+os.makedirs(os.environ["STUDIO_SOURCE"])
 os.environ["STUDIO_AESTHETIC_FETCH"] = "0"  # no download of the aesthetic head during tests
 os.environ.setdefault("STUDIO_RANCH", "1")
 

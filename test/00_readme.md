@@ -19,6 +19,7 @@
 | `profiles.test.mjs` | Profile kits |
 | `reels-count.test.mjs` | The Reels tab count leaves "…" when `/api/overview` fails, and shows the number once it arrives |
 | `footage-load-fail.test.mjs` | Footage › Add footage and Posting show a hard read error, not a drop zone or a Please wait bar |
+| `networks.test.mjs`, `plugins.test.mjs` | One source for every list of networks: the same lists as before, new ones off. A plugin's network is there only while its files are the ones a person looked at, and only a person turns one on (`py/tests/test_networks.py`, `test_plugins.py`, `test_connectors_own.py`, `test_plugin_peertube.py`) |
 | `ui-dead.test.mjs` | Every label, style class and top-level name of the page is used (`npm run knip` does the same for files, exports and packages) |
 | `py-runner.test.mjs` | Each way a Python call can end: answer, refusal, crash, cut off, too slow, Python missing |
 | `ws-version.test.mjs` | The installed `ws` is 8.23.0 or newer |

@@ -34,7 +34,7 @@
     "guide": { "en": "The whole way, from a clip on your phone to a post people watch.", "ja": "スマホの動画が、見られる投稿になるまでの道。", "next": "home", "also": ["projects", "more"] },
     "pasture": { "en": "Three small goals for the week, and everything you have made so far.", "ja": "今週の小さな目標3つと、これまでに作ったもの。", "next": "footage", "also": ["guide", "home"] },
     "log": { "en": "Everything the studio did, and when.", "ja": "スタジオがしたことと、その時刻。", "next": "home", "also": ["posting/sent", "making"] },
-    "setup": { "en": "Set up once. After that you start at Today.", "ja": "準備は一度だけ。次からは「今日」から始めます。", "next": "footage/sources", "also": ["accounts", "projects"] },
+    "setup": { "en": "Set it up in a chat, once. After that you start at Today.", "ja": "話しながら一度だけ設定。次からは「今日」から始めます。", "next": "footage/sources", "also": ["accounts", "projects"] },
     "accounts": { "en": "Sign in to each network once, so posts can go out by themselves.", "ja": "SNSに一度サインインすると、投稿が自動で出ます。", "next": "posting", "also": ["setup", "comments"] },
     "workflow": { "en": "What runs by itself, and which AI does each step.", "ja": "自動で動くことと、各手順のAI。", "next": "home", "also": ["keys", "assistant"] },
     "keys": { "en": "Your project's place, time zone and spending limits.", "ja": "プロジェクトの場所、時間帯、費用の上限。", "next": "accounts", "also": ["workflow", "setup"] },

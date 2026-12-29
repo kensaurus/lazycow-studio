@@ -104,6 +104,9 @@ def main() -> None:
     vs.add_argument("--slug", help="comma-separated reels (use and discard: one)")
     vs.add_argument("--booked", action="store_true", help="recut: every approved reel with a booking still ahead whose review found problems")
     vs.add_argument("--n", type=int, help="use / discard: the version number")
+    op = sub.add_parser("openings", help="three openings of one reel that differ only in the first shot or the headline (studio.openings)")
+    op.add_argument("action", choices=["make", "list", "zip"])
+    op.add_argument("--slug", required=True)
     lv = sub.add_parser("levels", help="sound level of finished reels: check, or fix in place by gain alone")
     lv.add_argument("action", choices=["check", "fix"])
     lv.add_argument("--slug", help="comma-separated reels")
@@ -220,6 +223,12 @@ def main() -> None:
     kp.add_argument("--skip-start", default="0", help="seconds left out at the start of each video")
     kp.add_argument("--skip-end", default="0", help="seconds left out at the end")
     kp.add_argument("--local", action="store_true", help="add: refuse a folder on another computer")
+
+    dy = sub.add_parser("daily", help="a camera's day as one upright time-lapse, waiting in Review (studio.daily)")
+    dy.add_argument("action", choices=["list", "save", "remove", "make"])
+    dy.add_argument("camera", nargs="?", default="", help="make, remove: the camera's id; save: its settings as JSON")
+    dy.add_argument("--day", default=None, help="make: YYYY-MM-DD (left out: the last whole day)")
+    dy.add_argument("--again", action="store_true", help="make: also when that day has a reel, or had nothing to show")
 
     fo = sub.add_parser("footage", help="footage left, cameras, reuse and what to film next")
     fo.add_argument("action", choices=["health", "cameras", "moments"])
@@ -388,6 +397,10 @@ def main() -> None:
         if args.list or not (args.synth or args.fetch or args.seed):
             for t in sound.library():
                 print(f"{t['kind']:5} {t.get('license', ''):5} {t.get('duration', 0):6.1f}s {t.get('title', '')[:40]:40} {t.get('creator', '')}")
+    elif args.cmd == "openings":
+        from studio import openings
+
+        print("RESULT " + json.dumps(openings.make(args.slug) if args.action == "make" else openings.handle({"slug": args.slug, "action": args.action}), ensure_ascii=False), flush=True)
     elif args.cmd == "versions":
         from studio import versions
 
@@ -682,6 +695,17 @@ def main() -> None:
         except ValueError as e:
             raise SystemExit(str(e)) from None
         print("RESULT " + json.dumps(out, ensure_ascii=False))
+    elif args.cmd == "daily":
+        from studio import daily
+
+        if args.action == "make":  # what breaks is said in full: server/daily.mjs reads from it whether another try helps
+            out = daily.make(args.camera, args.day, args.again, lambda line: print(line, flush=True))
+        else:
+            try:
+                out = {"list": daily.view, "save": lambda: daily.save(json.loads(args.camera)), "remove": lambda: daily.remove(args.camera)}[args.action]()
+            except ValueError as e:
+                raise SystemExit(str(e)) from None
+        print("RESULT " + json.dumps(out, ensure_ascii=False))
     elif args.cmd == "footage":
         from studio import footage
 
@@ -749,10 +773,10 @@ def main() -> None:
             out = posting.posts()
         print("RESULT " + json.dumps(out, ensure_ascii=False))
     elif args.cmd == "publish":
-        from studio import publish
+        from studio import posting, publish
 
         if args.due:
-            out = publish.run_due()
+            out = {"results": publish.run_due(), "next": posting.next_look()}
         elif args.stories:
             out = publish.stories_from_schedule()
         elif args.replace:

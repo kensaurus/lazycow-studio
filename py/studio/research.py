@@ -55,7 +55,7 @@ from pathlib import Path
 
 from studio.config import RANCH, ROOT, SPEC, _parse_env, daily_budget, openrouter_key, project_file, ranch_data
 from studio.guard import problems as guard_problems
-from studio.providers.http import with_agent
+from studio.providers.http import _tls, with_agent
 
 API = "https://api.firecrawl.dev/v2"
 HOME = Path(os.environ.get("STUDIO_HOME") or (Path.home() / ".lazycow"))
@@ -221,17 +221,6 @@ def _run_info() -> dict:
 
 
 # ---------- HTTP ----------
-
-def _tls():
-    try:
-        import ssl
-
-        import certifi
-
-        return ssl.create_default_context(cafile=certifi.where())
-    except Exception:
-        return None
-
 
 def _call(method: str, url: str, *, data: bytes | None = None, headers: dict | None = None, timeout: int = 60):
     """One HTTP request -> (status, headers, body). An HTTP error status is an answer, not an exception. The studio's

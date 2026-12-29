@@ -37,18 +37,9 @@ def grade_lut(grade: str | None) -> tuple[str, float] | None:
 
 def recent(n: int = RECENT) -> list[dict]:
     """The style fields of the n newest reels (by file time), newest first."""
-    from studio.projects import DIR
+    from studio.projects import kept_projects
 
-    if not DIR.exists():
-        return []
-    out = []
-    for p in sorted(DIR.glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True)[:n]:
-        try:
-            r = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        out.append({k: r.get(k) for k in FIELDS})
-    return out
+    return [{k: r.get(k) for k in FIELDS} for r in kept_projects(newest=n)]
 
 
 def pick(rng, recent_styles: list[dict] | None = None, chance: dict | None = None) -> dict:

@@ -11,6 +11,7 @@
  *           Lines also take a side ("left" / "right"): the build puts each line on
  *           the side of its shot where the picture is quiet, so words do not cover
  *           the subject. Every box stays inside the safe zone (test/story.test.mjs).
+ *           seriesBox is where a reel answers the question an earlier one asked.
  * DEPENDENCIES: shared/layout.mjs (safe zones from spec.json)
  * USAGE: storyLayout(w, h, hookColumns, style) and lineBox(L, side) from Story.tsx and the tests
  * NOTES: Japanese sizes leave 12% line spacing. Change a size here, not in TSX.
@@ -93,6 +94,19 @@ export function lineBox(L, side) {
   const x = align === "right" ? L.line.x + L.line.w - w : align === "center" ? L.line.x : L.line.x;
   return { ...L.line, x, w, align };
 }
+
+/**
+ * Ask, then answer (py/studio/asking.py). series: the series' name, the question asked before and its answer, across the
+ * part of the picture the lines leave free (over them, or under them where the style sets the lines high). ask: the whole
+ * text area, for the question a reel ends on.
+ */
+export function seriesBox(L) {
+  const s = L.safe, tall = L.line.font > 50, h = tall ? 330 : 250;
+  const low = L.style === "lower";
+  return { x: s.x + 10, y: low ? s.bottom - h - 10 : s.y + 20, w: s.right - s.x - 20, h, font: tall ? 40 : 34, name: tall ? 32 : 28, word: tall ? 128 : 100, low };
+}
+/** The largest size, up to `most`, at which the widest of `rows` fits `w`. */
+export const rowFont = (rows, w, most) => Math.floor(Math.min(most, w / (Math.max(1, ...rows.map(emWidth)) * 1.06)));
 
 export function inside(box, s) {
   return box.x >= s.x && box.y >= s.y && box.x + box.w <= s.right && box.y + box.h <= s.bottom;

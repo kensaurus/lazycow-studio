@@ -1906,6 +1906,8 @@ def make_copy(slug: str, into: str) -> dict:
             raise AiError(f"{into} is approved or scheduled; AI tools will not change it.", "locked", 409)
         return have
     p = json.loads(json.dumps(load_project(slug)))
+    for part in ("ask", "answer"):  # a question is asked once and answered once (studio.asking)
+        p.pop(part, None)
     p.update(slug=into, ai_of=slug, ai=[], made_by=f"AI copy of {slug}", made_at=datetime.now().isoformat(timespec="seconds"))
     _projects().save(p)
     src, dst = _mezz(slug) / "picks.json", _mezz(into) / "picks.json"

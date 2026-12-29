@@ -86,7 +86,7 @@ def test_freeze_once_per_booking_and_report_counts_only_timely_predictions(monke
                 {"id": 902, "slug": "b", "network": "tiktok", "status": "posted", "at": "2026-11-02T19:00+09:00"},
                 {"id": 903, "slug": "c", "network": "youtube", "status": "scheduled", "at": "2026-12-01T19:00+09:00"}]
     monkeypatch.setattr(predict, "_bookings", lambda: bookings)
-    monkeypatch.setattr(projects, "load", lambda slug: {"slug": slug})
+    monkeypatch.setattr(projects, "look", lambda slug: {"slug": slug})
     monkeypatch.setattr(learn, "reel_features", features_as("film"))
     monkeypatch.setattr(perf, "readings", lambda *a, **k: [{"post_id": 902}])  # 902 already had numbers
     monkeypatch.setattr(learn, "comparable", lambda *a, **k: {"units": [], "byPost": {}, "networks": {}, "tooNew": 0})
@@ -135,7 +135,7 @@ def test_bookings_are_ordered_by_the_learned_model_when_the_score_does_not_go_wi
     out = {"a": {"score": 90}, "b": {"score": 10}}
     monkeypatch.setattr(P.learn, "fit", lambda units: object())
     monkeypatch.setattr(P.learn, "comparable", lambda: {"units": []})
-    monkeypatch.setattr("studio.projects.load", lambda slug: {"slug": slug, "shots": [{"src": "a.mp4", "sec": 2}]} if slug != "c" else {"slug": slug})
+    monkeypatch.setattr("studio.projects.look", lambda slug: {"slug": slug, "shots": [{"src": "a.mp4", "sec": 2}]} if slug != "c" else {"slug": slug})
     asked = []
     monkeypatch.setattr(P, "predict", lambda project, network, model=None, **k: asked.append(network) or {"mid": 2.0 if project["slug"] == "b" else 0.5})
     out["c"] = {"score": 50}

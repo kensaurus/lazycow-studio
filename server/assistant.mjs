@@ -101,6 +101,10 @@ export function programArgs({ job, model = "", config }) {
     "--permission-mode", "dontAsk", "--allowedTools", tools.join(","), "--no-session-persistence", "--max-turns", String(JOBS[job].turns), "--json-schema", JSON.stringify(REPORT), ...(model ? ["--model", model] : [])];
 }
 
+/** The arguments of a chat: quick answers matter more than long thought, so a quick model unless the person chose one. */
+export const talkArgs = (system, model = "") => ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--settings", '{"disableAllHooks":true}',
+  "--permission-mode", "dontAsk", "--no-session-persistence", "--effort", "low", "--model", model || "sonnet", "--system-prompt", system];
+
 const LIMIT = /You've hit your|usage limit|limit reached|out of (?:extra )?usage|Credit balance is too low/i;
 const SIGNED_OUT = /Not logged in|Please run \/login|Invalid API key|OAuth token (?:has )?expired|authentication_error/i;
 /** Why a run ended badly, as one word the page can explain. */
@@ -259,11 +263,19 @@ export function createAssistant({ dir, command, env = process.env, docker = fals
     return view();
   }
 
+  /** The same program kept open for a chat (one prompt setup, server/setup-chat.mjs): no tools at all, words in and words out. */
+  function talk(system) {
+    const bin = program();
+    if (!bin || sign?.state === "signed_out") throw new AssistantError("Claude Code is not ready on this computer.", bin ? "signed_out" : docker ? "docker" : "missing", 409);
+    mkdirSync(desk, { recursive: true });
+    return start_(bin, talkArgs(system, kept.model), { env: programEnv(env, kept.folder), cwd: desk, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+  }
+
   function stop() {
     if (!now || !child) throw new AssistantError("Nothing is running.", "conflict", 409);
     now.stopped = true;
     child.kill();
     return view();
   }
-  return { view, start: begin, stop, save, busy: () => Boolean(now), kill: () => child?.kill() };
+  return { view, start: begin, stop, save, busy: () => Boolean(now), talk, kill: () => child?.kill() };
 }

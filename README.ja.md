@@ -161,7 +161,9 @@ curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scrip
 
 | SNS | 承認のあと、誰が投稿するか |
 |:--|:--|
-| YouTube ショート、Facebook ページ、Instagram ストーリーズ、Bluesky | スタジオ |
+| YouTube ショート、Facebook ページ、Instagram ストーリーズ、Bluesky、Mastodon | スタジオ |
+| n8n、Make、Zapier、自分のプログラム（[つなぎ方](docs/integrations.md)） | 予約した時刻に、スタジオが動画を渡します |
+| そのほかのネットワーク（[プラグイン](docs/plugins.md)） | プラグインをオンにすると、スタジオが投稿します |
 | TikTok、LinkedIn、Pinterest、Google マップ、LINE | あなた（ファイルと文章は用意します）。あなたの Chrome に入力させることもできます。各サイトの規約がスクリプトを禁じているため、はじめはオフです。 |
 | X | あなた |
 

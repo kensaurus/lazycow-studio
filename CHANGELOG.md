@@ -2,6 +2,57 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.62.0 (2026-12-29)
+
+A new studio builds itself while you talk. It is faster, harder to stop, and open to networks of your own.
+
+### Added
+- **Your studio builds itself while you talk.** An empty project starts as a blank page with a few short questions. Each answer adds a real
+  piece. Check it, press once, undo with one press. With Claude Code, your own agent, or none ([docs/one-prompt-setup.md](docs/one-prompt-setup.md)).
+- **Mastodon.** Connect your account on any Mastodon server; the studio reads that server's own limits. Off until you connect it.
+- **Your own webhook.** At its booked time a video goes to n8n, Make, Zapier or your own program, signed the Standard Webhooks way
+  ([docs/integrations.md](docs/integrations.md)).
+- **Plugins.** A folder with two files adds a network. It stays off until you have looked at its files and turned it on, and goes off again
+  when a file changes ([docs/plugins.md](docs/plugins.md)). An example for PeerTube is in `examples/plugins`.
+- **Opening check in Review.** Two marks before you approve: words you can read in the first frame, and something that moves in the first second.
+  One button makes another opening, one makes the video again with its words on the first frame.
+- **Share your reel.** After your first approved video, a card opens a post for you to finish. One line, "Made with Lazycow", can stand under your
+  posts; it is off until you turn it on.
+- **A Short a day from a camera.** Choose the folder your camera saves to in Footage › Add footage. Once the day is over, the studio picks the stretch
+  with the most light and movement and makes one upright time-lapse with the date, a line of words and music. It waits in Review. A day with nothing
+  to show makes nothing and says why. Off until you turn it on.
+- **Ask, then answer.** A reel can end on a short question ("Will the mountain show?"), and a later reel answers it in one word and names the series.
+  You approve the questions in Make › Words › Questions. An answer needs a shot that shows it, is booked after its question, and Today says when one is
+  owed. Off until you choose it, for one reel in Review or for a whole run in Make.
+- **Compare three openings.** Three files of one reel that differ only in the first shot or the headline, side by side in Review and in one download.
+  Only the first seconds are drawn again. The one you pick is the reel. YouTube says its own test of three cuts is coming soon (read 28 December 2026).
+- Seven MCP tools: `other_opening`, `list_plugins`, `daily_short`, `three_openings`, `reel_questions`, `propose_question`, `question_in_reel`.
+
+### Changed
+- **Pages answer sooner.** Lists that did not change are not read again, and two Pythons wait ready for the next question (`STUDIO_SPARES`).
+  Learn's scores take less than half the time, and a quick question no longer waits behind a long sum.
+- **A clip that moved to another folder is found at once.** Before, each look walked through the whole footage folder; on a cloud drive with
+  14,000 folders that took 39 seconds. A clip that is gone is looked for once in two minutes.
+- **"Send what is due" runs only when something can be due.** It ran every few minutes, day and night.
+- **Every network is described in one place**, `shared/channels.json`. The server, Python and the page read it from there.
+
+### Fixed
+- **"Stop bookings" no longer removes a post that may be on the network after all.** You look there first, or your Chrome takes it back.
+  A hand-over that broke off is put before you within about half an hour, not at its booking time.
+- **The studio gets going again by itself.** A search helper that stops is started again and answers the questions that waited. A render that
+  hangs is stopped and started once more, a passing failure gets a second try, and a render that goes down with the studio three times is left alone, with a note.
+- **A post never goes out twice by itself.** When the answer to a post is lost, the studio looks on Bluesky, Facebook or Instagram whether it is
+  there. When nobody can tell, or the computer stopped in the middle, the post says "maybe out" and waits for you. Nothing sends or plans it again.
+  Asking for the same YouTube upload again is refused too, until you press "It is there" or "It is not there".
+  The same now holds for plugins, for YouTube uploads (an interrupted one goes on where it stopped) and for bookings made in your Chrome.
+- **A video changed within hours of its booking** is swapped for the new version. The check read the booking time in the wrong time zone, so away from
+  UTC it could miss the change.
+- **A photo Story that may be out** has a link to look on Instagram, "Mark posted", and "Not there: book again".
+- **On a new install, the first network you switched on also turned on** every network that is off until chosen.
+- A network you just connected no longer says "Needs a fix" from before, and gets its files without a restart.
+- A job's result is no longer lost when it reaches the studio in two pieces.
+- When a network asks for a longer pause, the next try waits that long.
+
 ## 0.61.2 (2026-12-28)
 
 ### Fixed

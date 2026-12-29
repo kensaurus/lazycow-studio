@@ -122,6 +122,7 @@ The agent can check the studio, make reels, plan posts and publish approved reel
 |:--|:--|:--|
 | **Project** | One brand, client or trip, with its own footage, words, accounts and reels | pressing the project name beside the logo, then **New project** |
 | **Footage** | Your photos and videos. The studio reads them and never changes them. | **Footage › Add footage › Choose a folder**, or **Add from Google Photos** |
+| **A Short a day from a camera** | A camera's day as one upright time-lapse, with the date, a line of words and music. It takes clips, one long film a day, or a picture every few minutes. Black, blurred and frozen stretches are left out, and the speed follows from how much moves. It works for the project that is open, and starts with the day you turn it on. | **Footage › Add footage › Add a camera's folder**, then **Every day**. The gear sets the part of the picture, the hour, the length and the words |
 | **Theme** | The story of a reel: a headline, two or three true lines, and the kind of shots each line needs | **Make › New video › New theme** |
 | **Reel** | One short vertical video (9:16), with files cut for each network | **Make reels**, then **Review** |
 | **Reel style** | The type pairing, colours, how the words arrive, the end card, and the colour grade. Each new reel draws its own. | the reel editor's **Type, colours and motion**, or **Surprise me** |

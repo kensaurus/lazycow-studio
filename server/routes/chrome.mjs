@@ -10,7 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { postSlots } from "../autoplan.mjs";
+import { asksFirst, postSlots } from "../autoplan.mjs";
 import { PERF_NETWORKS, SCHEDULERS, autoReconnect, beginConnect, browserState, cancelConnect, closeHelper, headlineOf, helperStatus, openSignin, planWeek, postFor, prepare as helperPrepare, setExtensionToken } from "../helper.mjs";
 import { NET_RX, SLUG_RX, approvalRefusal } from "../trust.mjs";
 
@@ -145,7 +145,8 @@ export function chromeRoutes(use) {
       const band = (await perf("times", {}).catch(() => null))?.best?.hour || "";  // BL-250, as the daily plan
       // Reels the person names are booked as asked; without names, one that repeats what the network showed stays out.
       const seen = asked ? null : await seenBook();
-      const r = planWeek({ reels, networks: nets, posts, start: b.start, days, timeZone: tz, slots: postSlots(channelsView(), tz, band), seen });
+      const after = asked ? {} : asksFirst(await ask({ cmd: "plan_inputs", slugs: reels.map((x) => x.slug) }).catch(() => ({})));  // answers after their questions
+      const r = planWeek({ reels, networks: nets, posts, start: b.start, days, timeZone: tz, slots: postSlots(channelsView(), tz, band), seen, after });
       if (b.confirm !== true) return send(res, 200, { dryRun: true, ...r, notApproved });
       const batch = { signin: new Set() };
       for (const p of r.plan) {

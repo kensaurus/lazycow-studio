@@ -167,29 +167,27 @@ def _bookings() -> list[dict]:
     return [p for p in posting.posts() if p.get("network") not in (None, "all") and p.get("status") in ("scheduled", "queued", "posted", "planned")]
 
 
-def freeze(now: datetime | None = None) -> dict:
-    """Every booking without a prediction gets one now. Returns {made, late}."""
+def freeze(now: datetime | None = None, data: dict | None = None) -> dict:
+    """Every booking without a prediction gets one now. Returns {made, late}. data: learn.comparable(), when it is at hand."""
     from studio import perf
-    from studio.projects import load
+    from studio.projects import look
 
     now = now or _now()
-    data = learn.comparable()
-    model = learn.fit(data["units"])
-    has_numbers = {r["post_id"] for r in perf.readings()}
     made = late = 0
-    rows_cache: dict[str, dict] = {}
     near = None
     with _connect() as con:
         known = {r[0] for r in con.execute("SELECT post_id FROM predictions")}
-        for p in _bookings():
-            if p["id"] in known:
-                continue
+        new = [p for p in _bookings() if p["id"] not in known]
+        if not new:  # nearly every time: no model to work out for nothing
+            return {"made": 0, "late": 0}
+        model = learn.fit((data or learn.comparable())["units"])
+        has_numbers = {r["post_id"] for r in perf.readings()}
+        for p in new:
             slug = p["slug"]
             try:
-                project = rows_cache.get(slug) or load(slug)
+                project = look(slug)
             except Exception:
                 continue
-            rows_cache[slug] = project
             pr = predict(project, p["network"], p.get("at"), model=model)
             if near is None:
                 near = _near_all(sorted({b["slug"] for b in _bookings()}))
@@ -281,12 +279,13 @@ def honest_summary(inside: int, counted: int, width: float | None, sk: dict) -> 
     return head + f". The predictions do not yet put posts in a better order than chance ({r}): treat them as a guess."
 
 
-def report(overview_rows: list[dict] | None = None) -> dict:
+def report(overview_rows: list[dict] | None = None, data: dict | None = None) -> dict:
     """Every frozen prediction with its actual result when measured; coverage of the 80 % ranges; score vs result;
     skill: how well the predicted middle values order the actual results, overall and per network."""
-    freeze()
-    data = learn.comparable()
-    from studio.projects import load
+    from studio.projects import look
+
+    data = data or learn.comparable()
+    freeze(data=data)
 
     actual = {u["post_id"]: math.exp(u["y"]) for u in data["units"]}
     rows_by = {r["slug"]: r for r in overview_rows or []}
@@ -295,7 +294,7 @@ def report(overview_rows: list[dict] | None = None) -> dict:
     def score_of(slug: str) -> float | None:
         if slug not in cache:
             try:
-                sec = learn.reel_features(load(slug), None).get("seconds")
+                sec = learn.reel_features(look(slug), None).get("seconds")
             except Exception:
                 sec = None
             cache[slug] = score(rows_by.get(slug) or {"slug": slug, "sameHook": 0}, sec).get("score")
@@ -373,12 +372,12 @@ def near_repeats(hooks: dict[str, str], posts: list[dict], now: datetime | None 
 
 def _near_all(slugs: list[str]) -> dict[str, int]:
     from studio import posting
-    from studio.projects import load
+    from studio.projects import look
 
     hooks = {}
     for slug in slugs:
         try:
-            hooks[slug] = _hook(load(slug))
+            hooks[slug] = _hook(look(slug))
         except Exception:
             hooks[slug] = ""
     try:
@@ -397,17 +396,21 @@ RANK_TRUST = 0.3
 def scores(overview_rows: list[dict], report_data: dict | None = None) -> dict:
     """The score of every reel in the overview, with its parts, and `rank`: the number Plan posts orders by (the score,
     or the learned model's expected result when the score does not go with views). `rankBy` says which, `rankWhy` why."""
-    from studio.projects import load
+    from studio.projects import look
 
     near = _near_all([r["slug"] for r in overview_rows])
     out = {}
     for r in overview_rows:
         try:
-            sec = learn.reel_features(load(r["slug"]), None).get("seconds")
+            sec = learn.reel_features(look(r["slug"]), None).get("seconds")
         except Exception:
             sec = None
         out[r["slug"]] = score({**r, "nearHook": near.get(r["slug"], 0)}, sec)
-    return {"scores": out, **_rank_by(overview_rows, out, report_data)}
+    try:
+        data = learn.comparable()  # once for this answer: the report and the order below both need it
+    except Exception:
+        data = None
+    return {"scores": out, **_rank_by(overview_rows, out, report_data, data)}
 
 
 def _learned_model(rho: float | None, units: list[dict], sk: dict | None = None):
@@ -425,17 +428,17 @@ def _learned_model(rho: float | None, units: list[dict], sk: dict | None = None)
         return None
 
 
-def _rank_by(rows: list[dict], out: dict, rep: dict | None = None) -> dict:
+def _rank_by(rows: list[dict], out: dict, rep: dict | None = None, data: dict | None = None) -> dict:
     """Fill `rank` in each score: the score itself while it predicts views, else the learned middle value (x a typical post)."""
-    from studio.projects import load
+    from studio.projects import look
 
     try:
-        rep = rep if rep is not None else report(rows)
+        rep = rep if rep is not None else report(rows, data)
     except Exception:
         rep = {}
     rho = rep.get("spearman")
     try:
-        units = learn.comparable()["units"] if rho is not None and rho < RANK_TRUST else []
+        units = (data or learn.comparable())["units"] if rho is not None and rho < RANK_TRUST else []
     except Exception:
         units = []
     sk = rep.get("skill") or {}
@@ -454,7 +457,7 @@ def _rank_by(rows: list[dict], out: dict, rep: dict | None = None) -> dict:
         return {"rankBy": "score", "spearman": rho, "rankWhy": why, "rankWhyJa": why_ja}
     for slug, v in out.items():
         try:
-            reel = load(slug)
+            reel = look(slug)
             # YouTube's expectation (the network with numbers to learn from); a reel with no shots on record has no
             # learned value: it sorts last instead of getting invented features (29 Nov review).
             v["rank"] = round(predict(reel, "youtube", model=model)["mid"] * 100, 1) if reel and reel.get("shots") else None

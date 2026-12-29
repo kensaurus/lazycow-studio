@@ -20,6 +20,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -53,7 +54,7 @@ def _asset(asset_id: int) -> dict:
     }
 
 
-def _subdirs(folder: Path) -> int:
+def _subdirs(folder: Path, changed: float | None = None) -> int:
     """How many folders `folder` holds (one per network a reel was packaged for), 0 when it does not exist.
     One directory listing: os.scandir knows each entry's type from the listing itself, where Path.is_dir() stats
     every entry again - about 0.5 ms each on a Google Drive folder, 2,500 of them on every page load."""
@@ -62,9 +63,11 @@ def _subdirs(folder: Path) -> int:
 
     # Kept per folder for SUBDIRS_TTL seconds: on Google Drive a listing, and even a stat, costs about 8 ms, and 333 of
     # them were 2.7-2.9 s of the overview's 4.5 s (29 Nov 2026). A reel packaged just now shows its networks a minute later.
+    # changed: when the reel was last rendered. A reel is packaged when it is rendered: one that has been still for a while
+    # keeps its count longer (28 Dec 2026: 460 listings on Google Drive every 90 s were 2 s of the page that came next).
     now = time.monotonic()
     hit = _SUBDIRS.get(str(folder))
-    if hit and now - hit[0] < SUBDIRS_TTL:
+    if hit and now - hit[0] < (SUBDIRS_TTL if changed is None or time.time() - changed < 1800 else SUBDIRS_TTL_STILL):
         return hit[1]
     try:
         with os.scandir(folder) as it:
@@ -76,6 +79,7 @@ def _subdirs(folder: Path) -> int:
 
 
 SUBDIRS_TTL = 90.0
+SUBDIRS_TTL_STILL = 900.0
 
 
 _SUBDIRS: dict[str, tuple[float, int]] = {}
@@ -119,11 +123,37 @@ def _explainer_rows(explainer) -> list[dict]:
 _KEPT: dict[str, tuple[int, int, dict]] = {}
 
 
-def _read_kept(path: Path) -> tuple[float | None, dict]:
-    """(when it changed, its JSON), or (None, {}) when it is not there. Read again only when the file's time or size
-    changed: the overview reads two files a reel, 900 of them, every time a page opens. Never change what it returns."""
+def _files(folder: Path) -> dict[str, os.stat_result]:
+    """The files of one folder with their times and sizes, in one listing: asking for each of four was four trips."""
     try:
-        st = path.stat()
+        with os.scandir(folder) as it:
+            return {e.name: e.stat() for e in it if not e.is_dir()}
+    except OSError:
+        return {}
+
+
+_NOTHING: dict = {}  # the same empty record each time, so "nothing yet" is also the same as last time
+_SAME: dict[tuple[str, str], tuple[float, tuple, object]] = {}
+
+
+def _same(what: str, slug: str, of: tuple, work, seconds: float = 600.0):
+    """work() for one reel, kept while everything it is worked out from (`of`) is the same as last time. Records from
+    kept_projects() and the library are the same object until their file changes, so they are compared by identity."""
+    hit = _SAME.get((what, slug))
+    now = time.monotonic()
+    if hit and now - hit[0] < seconds and len(hit[1]) == len(of) and all(a is b or (not isinstance(a, dict) and a == b) for a, b in zip(hit[1], of)):
+        return hit[2]
+    value = work()
+    _SAME[(what, slug)] = (now, of, value)
+    return value
+
+
+def _read_kept(path: Path, st: os.stat_result | None = None) -> tuple[float | None, dict]:
+    """(when it changed, its JSON), or (None, {}) when it is not there. Read again only when the file's time or size
+    changed: the overview reads two files a reel, 900 of them, every time a page opens. Never change what it returns.
+    st: what a listing of its folder already said."""
+    try:
+        st = st or path.stat()
     except OSError:
         _KEPT.pop(str(path), None)
         return None, {}
@@ -160,11 +190,12 @@ def _overview() -> dict:
     rows = _library_rows()
     from collections import Counter
 
+    from studio.asking import mark
     from studio.levels import _record, fixed_at
-    from studio.versions import used_at
+    from studio.versions import with_versions, used_at
     from studio.wording import signature
 
-    reels_all = all_reels()
+    reels_all, versioned = all_reels(look=True), with_versions()
     sigs = Counter(signature(r.get("beats") or []) for r in reels_all)
     hooks = Counter(next((b["ja"].replace("\n", "") for b in r.get("beats") or [] if b.get("kind") == "hook"), "") for r in reels_all)
     out = []
@@ -173,18 +204,21 @@ def _overview() -> dict:
     tags, by_id = {k: set(r.get("top") or ()) for k, r in rows.items()}, {r["id"]: r.get("path") or "" for r in rows.values() if r.get("id") is not None}
     led = novelty.ledger()  # one ledger for every card's freshness (how new it is next to the reels seen around it)
     sound_fixes = _record()
+    # Only which reels are approved or out matters to a shot's "also in ..." note: the same set, the same notes.
+    out_now = frozenset(s for s, r in status.items() if r.get("status") in OUT_STATUS)
 
     def card(reel: dict) -> dict:
         slug = reel["slug"]
         try:
-            fresh = novelty.freshness(reel, led)
+            fresh = _same("fresh", slug, (reel, led), lambda: novelty.freshness(reel, led))
         except Exception:  # an odd old project never stops the overview
             fresh = None
         folder = DATA / "renders" / f"story-{slug}"
         manifest = folder / "manifest.json"
-        _, audio = _read_kept(folder / "audio.json")
+        files = listed.get(slug) or {}
+        _, audio = _read_kept(folder / "audio.json", files["audio.json"]) if "audio.json" in files else (None, _NOTHING)
         row = status.get(slug) or {}
-        rendered_at, man = _read_kept(manifest)
+        rendered_at, man = _read_kept(manifest, files["manifest.json"]) if "manifest.json" in files else (None, _NOTHING)
         rendered = rendered_at is not None
         stats = man.get("stats", {})
         faces_used = {str(s.get("file") or "").lower(): s.get("faces") or 0 for s in man.get("shots") or [] if isinstance(s, dict)}
@@ -201,8 +235,8 @@ def _overview() -> dict:
             "fresh": fresh and fresh["score"], "freshParts": fresh and fresh["parts"], "family": fresh and fresh["family"],
             "rendered": rendered,
             "updated": rendered_at,
-            "hook": str(folder / "hook.jpg") if (folder / "hook.jpg").exists() else None,
-            "end": str(folder / "end.jpg") if (folder / "end.jpg").exists() else None,
+            "hook": str(folder / "hook.jpg") if "hook.jpg" in files else None,
+            "end": str(folder / "end.jpg") if "end.jpg" in files else None,
             "status": row.get("status") or ("rendered" if rendered else "draft"),
             "notes": row.get("notes") or "",
             "faces": stats.get("faces", 0) or 0,
@@ -210,12 +244,12 @@ def _overview() -> dict:
             "lufs": stats.get("lufs"),
             "music": (audio.get("music") or {}).get("title"),
             "sfx": len(audio.get("sfx") or []),
-            "channels": _subdirs(DRAFTS / slug),
+            "channels": _subdirs(DRAFTS / slug, rendered_at),
             "madeBy": reel.get("made_by", "house reel" if slug in house else ""),
             "style": reel.get("style", "column"),
             "look": reel.get("look"),
             "variant": reel.get("variant"),  # the cut: None (short loop), b-explainer, site-walk; Review labels it
-            "checks": shot_checks(reel, rows, faces_used, status),
+            "checks": _same("checks", slug, (reel, rows, man, out_now), lambda: shot_checks(reel, rows, faces_used, status)),
             "bpm": reel.get("bpm"),
             "season": reel.get("season") if reel.get("season") in ("spring", "summer", "autumn", "winter") else None,  # when it may be posted; None: what its pictures show
             "seasonSeen": seen.season(reel, seen.footage(reel, by_id, man or None), tags),  # the season the daily plan holds it to
@@ -223,7 +257,8 @@ def _overview() -> dict:
             # Words: other reels with exactly these words, other reels with this headline, and new words not rendered yet.
             "sameWords": sigs[signature(reel.get("beats") or [])] - 1,
             "sameHook": hooks[next((b["ja"].replace("\n", "") for b in reel.get("beats") or [] if b.get("kind") == "hook"), "")] - 1,
-            "wordsPending": bool(rendered and man.get("beats") and signature(man["beats"]) != signature(reel.get("beats") or [])),
+            "wordsPending": bool(rendered and man.get("beats") and (signature(man["beats"]) != signature(reel.get("beats") or []) or man.get("series") != mark(reel))),
+            "ask": (reel.get("ask") or {}).get("ja"), "answer": (reel.get("answer") or {}).get("ja"),  # studio.asking: the question it ends on, the one it answers
             # Other pictures in the plan than in the render (a swapped shot that is not rendered yet): not ready to approve.
             "picturesPending": rendered and pictures_pending(reel, man),
             # When this reel last got new words: a booking made before then holds the old words on its network.
@@ -231,7 +266,7 @@ def _overview() -> dict:
             # When its sound was last moved onto the level by a noticeable amount (studio.levels): the same rule.
             "soundAt": fixed_at(slug, sound_fixes),
             # When a person made another version the reel (studio.versions): bookings made before hold the earlier one.
-            "versionAt": used_at(slug),
+            "versionAt": used_at(slug) if slug in versioned else None,
             # When an explainer's script last changed between renders (studio.explainer.script_changed_at): the same rule.
             "scriptAt": (man.get("explainer") or {}).get("changedAt"),
             "hookText": next((b["ja"].replace("\n", " ") for b in reel.get("beats") or [] if b.get("kind") == "hook"), ""),
@@ -241,8 +276,10 @@ def _overview() -> dict:
 
     # The networks' folders of all reels side by side: on a Google Drive folder one listing waits about 10 ms, and one
     # after the other they were 6 s of the first page after a start.
+    slugs = [str(r.get("slug")) for r in reels_all]
     with ThreadPoolExecutor(16) as many:
-        list(many.map(_subdirs, [DRAFTS / str(r.get("slug")) for r in reels_all]))
+        listed = dict(zip(slugs, many.map(lambda s: _files(DATA / "renders" / f"story-{s}"), slugs)))
+        list(many.map(lambda s: _subdirs(DRAFTS / s, listed[s]["manifest.json"].st_mtime if "manifest.json" in listed[s] else None), slugs))
     for reel in reels_all:
         try:
             out.append(card(reel))
@@ -287,24 +324,26 @@ _COUNTS: dict = {"at": 0.0, "mark": None, "data": {}, "rows": {}, "ours": []}
 
 
 def _library_mark() -> tuple:
-    """How many clips the library has and the newest one: a cheap look that says whether there are new ones."""
+    """How many clips the library has, the newest one, and the reels that use them: a cheap look that says whether the
+    rows below are still right."""
+    from studio import novelty
     from studio.db import connect
 
     try:
         with connect() as con:
-            return tuple(con.execute("SELECT COUNT(*), MAX(asset_id) FROM library").fetchone())
+            return (*con.execute("SELECT COUNT(*), MAX(asset_id) FROM library").fetchone(), *novelty._stamp())
     except sqlite3.Error:
         return ()
 
 
 def _library_rows() -> dict:
-    """file name (lower) -> library row; read again after a minute, or as soon as clips were added (26 Dec 2026: a
-    new studio with its first 16 clips went on asking for footage for a minute)."""
+    """file name (lower) -> library row; read again as soon as clips were added or a reel changed (_library_mark), and
+    every five minutes for what the mark does not see (new tags on old clips)."""
     import time
 
     old = time.time() - _COUNTS["at"]
-    mark = _library_mark() if 0.5 < old <= 60 else _COUNTS["mark"]
-    if old > 60 or mark != _COUNTS["mark"]:
+    mark = _library_mark() if 0.5 < old <= 300 else _COUNTS["mark"]
+    if old > 300 or mark != _COUNTS["mark"]:
         _COUNTS["mark"] = _library_mark()
         from studio.library import items
 
@@ -566,7 +605,7 @@ def drop_draft(slug: str) -> None:
 
 
 def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "short", vary: bool = False, learned: bool = False,
-               by: str = "person", preset: dict | None = None, shape: dict | None = None, kind: dict | None = None) -> list[dict]:
+               by: str = "person", preset: dict | None = None, shape: dict | None = None, kind: dict | None = None, asks: bool = False) -> list[dict]:
     """Propose one reel per theme from the newest footage. Rendering is queued by the server.
     cut "long" makes the 40-60 s explainer for LinkedIn and Facebook instead of the short loop; cut "walk" the 25-40 s
     site walk (few long, calm shots, like a camera time-lapse: assemble.walk_theme);
@@ -581,7 +620,9 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     left out is drawn, treatments False keeps every shot plain.
     kind (7 Dec 2026, studio.premise): {"format", "sound", "text"}, each "auto" (drawn against what was seen around
     now), a value, or left out (the plain one); cut "auto" draws the cut too. Each reel keeps made.premise: what was
-    drawn, in words, and any part its footage could not carry (set back to the plain one)."""
+    drawn, in words, and any part its footage could not carry (set back to the plain one).
+    asks (28 Dec 2026, studio.asking): each reel answers the question that waits and ends on a new one, where its footage
+    allows it; off unless the run says so."""
     import random
     from datetime import date, datetime, timedelta
 
@@ -742,7 +783,12 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
             note_lesson("reel", slug, mode=steer.get("mode"), why=steer.get("why"), whyJa=steer.get("whyJa"), by=project["made"]["by"],
                               picks=steer.get("picks") or {})
         kind_made = {k: (why_kind or {}).get(k) or pm.of(project)[k] for k in pm.PARTS}
-        made.append({"slug": slug, "theme": key, "cut": kind_made["cut"], "clips": len(project["shots"]), "style": project.get("style"), "sfx": project.get("sfx"),
+        asked = {}
+        if asks:
+            from studio.asking import for_run
+
+            asked = {"question": for_run(slug)}
+        made.append({**asked, "slug": slug, "theme": key, "cut": kind_made["cut"], "clips": len(project["shots"]), "style": project.get("style"), "sfx": project.get("sfx"),
                      "steer": steer.get("mode"), "premise": pm.key(kind_made)})
     return made
 
@@ -780,7 +826,10 @@ def _diversity(cmd: str, req: dict) -> object:
     projects = {p["slug"]: p for p in all_projects() if p.get("slug")}
     slugs = [str(s).removeprefix("story-") for s in req.get("slugs") or []]
     if cmd == "plan_inputs":
-        return {s: {"fresh": novelty.freshness(projects[s], led)["score"], "clips": novelty.uses(projects[s])["clip"]}
+        from studio.asking import must_follow
+
+        after = must_follow()  # a reel that answers a question goes out after the reel that asks it
+        return {s: {"fresh": novelty.freshness(projects[s], led)["score"], "clips": novelty.uses(projects[s])["clip"], **({"after": after[s]} if s in after else {})}
                 for s in slugs if s in projects}
     if not slugs and req.get("status"):
         from studio.review_actions import list_drafts
@@ -849,19 +898,19 @@ _FOOTAGE: dict = {}
 
 def _reels_stamp() -> tuple:
     """How many reel files there are and when the newest changed: a reel made or changed uses clips (library usage)."""
-    from studio.config import PROJECTS
+    from studio import novelty
 
-    try:
-        times = [f.stat().st_mtime_ns for f in PROJECTS.glob("*.json")]
-    except OSError:
-        return (0, 0)
-    return (len(times), max(times, default=0))
+    return novelty._stamp()
 
 
 def handle(req: dict) -> object:
     cmd = req.get("cmd")
     if "studio.assemble" in sys.modules:  # a theme saved by another process (or by hand) is seen on the next request
         sys.modules["studio.assemble"].load_themes()
+    if "studio.reels" in sys.modules:  # and so is a network switched on or off
+        from studio import reels
+
+        reels.channels_now()
     if cmd == "library":
         from studio.library import items
 
@@ -915,17 +964,16 @@ def handle(req: dict) -> object:
         # process of its own and hands the answer in (counted, for the state it was begun on). 25 Dec 2026: Review and
         # Words, opened right after Today, waited 4 s behind it.
         if "counted" in req:
-            *was, themes = (int(n) for n in req["of"].split())
-            if themes == _FOOTAGE.get("themes", 0):  # a theme saved meanwhile: shown once, not kept
-                _FOOTAGE.update(data=req["counted"], at=_t.time(), stamp=tuple(was))
+            was, _, themes = req["of"].rpartition(" ")
+            if themes == str(_FOOTAGE.get("themes", 0)):  # a theme saved meanwhile: shown once, not kept
+                _FOOTAGE.update(data=req["counted"], at=_t.time(), stamp=was)
             return req["counted"]
         # Kept ten minutes, and counted again as soon as a reel is made or changed (BL-134: the estimate stayed put
         # while reels were being made from the clips it counted).
-        stamp = _reels_stamp()
+        stamp = " ".join(map(str, _reels_stamp()))  # text: it travels through JavaScript and back, and must come back unchanged
         if req.get("fresh") or not _FOOTAGE.get("data") or _t.time() - _FOOTAGE.get("at", 0) > 600 or _FOOTAGE.get("stamp") != stamp:
             if req.get("peek"):
-                # as text: a file time in nanoseconds is more than a JavaScript number holds, and came back changed
-                return {"count": " ".join(map(str, (*stamp, _FOOTAGE.get("themes", 0))))}
+                return {"count": f"{stamp} {_FOOTAGE.get('themes', 0)}"}
             _FOOTAGE.update(data=footage.report(), at=_t.time(), stamp=stamp)
         return _FOOTAGE["data"]
     if cmd == "moments":  # how much of the footage is read into moments (studio.moments)
@@ -961,6 +1009,10 @@ def handle(req: dict) -> object:
         out = genres.apply(str(req.get("id") or ""), str(req.get("key") or "") or None, "ja" if req.get("lang") == "ja" else "en")
         _themes_changed()
         return out
+    if cmd == "theme_check":  # an agent's theme, checked before a person sees it (server/setup.mjs): saves nothing
+        from studio.assemble import clean_theme
+
+        return clean_theme(str(req.get("key") or ""), req.get("theme") or {})
     if cmd == "theme_save":
         from studio.assemble import save_theme
 
@@ -1068,6 +1120,11 @@ def handle(req: dict) -> object:
         from studio import look_at
 
         return look_at.reel(req["reel"]) if req.get("reel") else look_at.pictures(req.get("ids") or [], bool(req.get("people")))
+    if cmd == "daily":  # a camera's day as a Short (studio.daily); the making itself runs as a process of its own
+        from studio import daily
+
+        act = req.get("action")
+        return daily.due() if act == "due" else daily.save(req.get("camera") or {}) if act == "save" else daily.remove(str(req.get("id"))) if act == "remove" else daily.view()
     if cmd in ("happenings", "happening_make"):
         # A reel about one thing that happened, from the pictures of that day (studio.happening).
         from studio import happening
@@ -1107,7 +1164,23 @@ def handle(req: dict) -> object:
     if cmd == "alternate":
         from studio.assemble import alternate_opening
 
-        return alternate_opening(req["slug"])
+        return alternate_opening(req["slug"], moving=bool(req.get("moving")))
+    if cmd == "opening":
+        from studio.opening import check
+
+        return check(str(req["slug"]))
+    if cmd == "openings":
+        from studio.openings import handle as openings
+
+        return openings(req)
+    if cmd == "asks":
+        from studio.asking import handle as asks
+
+        return asks(req)
+    if cmd == "credit":
+        from studio import credit
+
+        return credit.save(req["set"]) if isinstance(req.get("set"), dict) else credit.view()
     if cmd == "posts":
         from studio import posting
 
@@ -1121,10 +1194,16 @@ def handle(req: dict) -> object:
             return posting.stopped(int(req["id"]), str(req.get("from") or ""), str(req.get("how") or "removed by hand"))
         if action == "plan":
             return {"id": posting.plan(req["slug"], req["network"], req["at"])}
-        if action == "done":
+        if action == "handing":  # your Chrome is about to press Schedule (server/review.mjs startHelperSchedule)
+            return posting.handing(req["slug"], req["network"], req["at"], int(req["id"]) if req.get("id") else None)
+        if action == "handed":
+            posting.handed(int(req["id"]), str(req.get("unsure") or ""), req.get("note"))
+        elif action == "done":
             posting.done(int(req["id"]), req.get("url", ""), req.get("at"))
         elif action == "booked":
             posting.booked(int(req["id"]), req.get("url", ""), req.get("at"))
+        elif action == "notthere":
+            posting.not_there(int(req["id"]))
         elif action == "link":
             posting.link(int(req["id"]), req.get("url", ""))
         elif action == "drop":
@@ -1135,6 +1214,9 @@ def handle(req: dict) -> object:
             posting.skip(req["slug"], bool(req.get("on", True)))
         elif action == "move":
             posting.move(int(req["id"]), str(req["at"]))
+            from studio.asking import follow_move
+
+            follow_move(int(req["id"]))  # its answer goes along, when it would now come first
         return posting.posts()
     if cmd == "connections":
         # Accounts page: which networks the studio can post to itself. Secrets go in, never come back out.
@@ -1153,6 +1235,13 @@ def handle(req: dict) -> object:
         elif action == "disconnect":
             publish.disconnect(req["network"])
         return publish.connections(port)
+    if cmd == "plugins":
+        # Networks other people wrote (studio.plugins). "turn" comes from Settings on this computer only (server/routes/plugins.mjs).
+        from studio import plugins
+
+        if req.get("action") == "turn":
+            return plugins.turn(str(req["id"]), req.get("on") is True, str(req.get("hash") or ""))
+        return plugins.listing()
     if cmd == "profiles":
         from studio.config import project_file
 
@@ -1185,7 +1274,7 @@ def handle(req: dict) -> object:
         learned = req.get("learned")
         return _autopilot(req.get("themes") or [], req.get("since"), bool(req.get("faces")), req.get("cut") if req.get("cut") in CUTS or req.get("cut") == "auto" else "short", bool(req.get("vary")),
                           steer_on() if learned is None else bool(learned), "auto" if req.get("by") == "auto" else "person",
-                          req.get("preset") if isinstance(req.get("preset"), dict) else None, _shape_of(req), _kind_of(req))
+                          req.get("preset") if isinstance(req.get("preset"), dict) else None, _shape_of(req), _kind_of(req), req.get("asks") is True)
     if cmd == "fit":
         keys = req.get("themes")
         return _theme_fit([str(k) for k in keys] if isinstance(keys, list) else None, bool(req.get("faces")))

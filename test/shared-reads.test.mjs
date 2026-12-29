@@ -60,7 +60,7 @@ test("the server shares its reads and warms the reel list as it starts (review.m
   assert.match(src, /structuredClone\(await read\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\)/, "a copy: jobs are laid on it");
   assert.match(readFileSync(new URL("../server/routes/posts.mjs", import.meta.url), "utf8"), /\? lastRead : sharedRead\)\("posts", \(\) => ask\(\{ cmd: "posts" \}\)\)/);
   assert.match(src, /if \(req\.method !== "GET" && req\.method !== "HEAD" && !READS_BY_POST\.has\(url\.pathname\)\) \{\r?\n\s*forgetAroundWrite\(res, tellChanged\);/, "a write forgets them");
-  assert.match(src, /if \(!changesNothing\(req\)\) forgetSharedReads\(\);/, "so does any other helper command");
+  assert.match(src, /if \(!changesNothing\(req\)\) \{ forgetSharedReads\(\); DUE\.forget\("post-due"\); \}/, "so does any other helper command, and what is due is looked at again (an approval)");
   assert.match(src, /const changesNothing = \(req\) => \(SHARED_CMDS\.has\(req\.cmd\) && !req\.action\) \|\| \(req\.cmd === "storyboard" && req\.action !== "swap"\) \|\| req\.cmd === "perf_read"\s*\|\| \(req\.cmd === "live" && \(\(req\.action === "settings" && !req\.set\) \|\| req\.action === "waiting"\)\);/, "a swap changes a reel; reading its storyboard, or the scores, does not");
   assert.match(src, /const READS_BY_POST = new Set\(\["\/api\/ui\/usage", "\/api\/library", "\/api\/agent\/test", "\/api\/game", "\/api\/anywhere\/enter"\]\);/, "pairing a phone, counting a page visit, searching the footage, testing the line to an AI app and the choices on the pasture forget nothing");
   assert.match(src, /server\.once\("listening"[^]*?sharedRead\("overview", \(\) => ask\(\{ cmd: "overview" \}\)\)\.catch/, "warmed at start");
@@ -154,4 +154,18 @@ test("what somebody opened goes before the sums, and nothing goes before a write
   assert.equal(nextAsk([read("perf_read"), write("save"), read("review")]), 0, "a change asked for earlier is seen");
   assert.equal(nextAsk([write("save"), read("library")]), 0);
   assert.equal(nextAsk([read("posts"), read("overview")]), 0, "otherwise in the order they came");
+  assert.equal(nextAsk([read("perf_read"), read("contents"), read("connections"), read("themes")]), 2, "a quick question before the sums");
+  assert.equal(nextAsk([read("perf_read"), write("save"), read("connections")]), 0, "never past a write");
+  assert.equal(nextAsk([read("perf_read"), read("contents")]), 0, "the sums themselves in their order");
+});
+
+test("a round that found nothing to do forgets no answer (a check of what is due ran every few minutes, all day)", async () => {
+  forgetSharedReads();
+  let calls = 0;
+  const fn = async () => ({ n: ++calls });
+  await sharedRead("overview", fn);
+  onJobEvent({ status: "done", idle: "nothing" });
+  assert.equal((await sharedRead("overview", fn)).n, 1);
+  onJobEvent({ status: "done" });
+  assert.equal((await sharedRead("overview", fn)).n, 2);
 });

@@ -526,7 +526,7 @@ function renderFootage() {
     ${footStrip()}
     ${importPlaceHtml()}
     ${tab === "map" ? footMapHtml() : ""}${tab === "seen" ? seenHtml() : ""}${tab === "days" ? hapHtml() : ""}
-    ${tab === "add" ? (footNone() && !foot.job && !srcHard() ? stageHtml({ say: tr("ct.f.add"), cls: "drawn t3 fa", more: addHub() + keepHtml(), art: art("fall", artTiles(9)) }) : addHub() + keepHtml()) : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
+    ${tab === "add" ? (footNone() && !foot.job && !srcHard() ? stageHtml({ say: tr("ct.f.add"), cls: "drawn t3 fa", more: addHub() + keepHtml() + dailyHtml(), art: art("fall", artTiles(9)) }) : addHub() + keepHtml() + dailyHtml()) : tab === "health" ? footHealth() || `<section class="panel"><div class="skel skel-line"></div><div class="skel skel-line"></div></section>` : ""}
     ${srcHard() ? "" : (foot.job && (foot.job.status !== "done" || (foot.job.result?.added ?? foot.job.result?.downloaded ?? 0) > 0) ? `<div class="jobline s-${foot.job.status === "error" ? "skip" : foot.job.status === "done" ? "posted" : "scheduled"}">${ico(foot.job.status === "done" ? "check" : foot.job.status === "error" ? "alert" : "clock", "sm")} ${esc(foot.job.kind === "import" ? "Google Photos" : tr("src.title"))} · ${esc(foot.job.status === "error" ? (foot.job.lines || []).slice(-1)[0] || "failed" : foot.job.status === "done" && foot.job.result ? tr("src.donemsg", { n: foot.job.result.added ?? foot.job.result.new ?? 0 }) : jobLabel(foot.job.label))}${foot.job.status === "running" && foot.job.of ? ` · ${foot.job.done}/${foot.job.of}` : ""}</div>` : "")}
     ${foot.session ? `<div class="jobline s-scheduled">${ico("clock", "sm")} ${tr("f.gwait")} <span class="meta">${trA("f.gpick")}</span> <a href="${escUrl(foot.session.pickerUri)}" target="_blank" rel="noopener">Google Photos ↗</a></div>` : ""}
     ${tab === "lib" ? `<div class="seg">${segs.map(([k, label]) => `<button class="${foot.f === k ? "on" : ""}" data-foot="${k}">${tr(label)}</button>`).join("")}</div>
@@ -548,6 +548,7 @@ function renderFootage() {
 let footTimer = null, logTimer = null;
 document.addEventListener("change", (e) => {
   if (e.target.name === "autoCut") { autoCut = e.target.value; return renderHome(true); }
+  if (e.target.id === "autoAsks") { autoAsks = e.target.checked; return; }  // no repaint: the open options stay open
   if (e.target.id === "autoVary") { autoVary = e.target.checked; return; }
   if (e.target.id === "autoMix") { autoMix = e.target.checked; return renderHome(true); }
   if (e.target.id !== "footGroup") return;
@@ -758,7 +759,7 @@ async function otherOpening(slug) {
 let autoChain = Promise.resolve(), autoWaiting = 0;
 function autopilot(list) {
   const pre = window.makerPreset, preset = pre && (pre.look || pre.style || pre.recipe) ? { look: pre.look, style: pre.style, recipe: pre.recipe, mode: pre.mode } : undefined;
-  const opts = { since: new Date(Date.now() - autoDays * 864e5).toISOString().slice(0, 10), faces: autoFaces, cut: autoCut, vary: autoVary, learned: lpaLearnedNow(), preset,
+  const opts = { since: new Date(Date.now() - autoDays * 864e5).toISOString().slice(0, 10), faces: autoFaces, cut: autoCut, vary: autoVary, learned: lpaLearnedNow(), preset, asks: autoAsks,
     // what kind of reel each one is (py/studio/premise.py): drawn per reel, the kinds seen least lately first
     ...(autoMix ? { format: pre?.recipe ? undefined : "auto", sound: "auto", text: "auto" } : {}) };
   if (pre) window.makerPreset = null;  // used once: this batch is made like the suggestion
@@ -775,10 +776,10 @@ function makeWhy(line) {
   const few = /^only (\d+) usable assets? for this theme$/.exec(m[2]);
   return few ? tr("mk.fewclips", { t: themeTitle(m[1]), n: few[1] }) : `${themeTitle(m[1])}: ${m[2]}`;
 }
-async function runAutopilot(list, { since, faces, cut, vary, learned, preset, format, sound, text }) {
+async function runAutopilot(list, { since, faces, cut, vary, learned, preset, format, sound, text, asks }) {
   toast(`${ico("clapper", "sm")} ${esc(tr("mk.picking", { n: list.length }))}`, 5000);
   try {
-    const res = await post("/api/autopilot", { themes: list, since, faces, cut, vary, learned, preset, format, sound, text });  // learned undefined: the setting decides
+    const res = await post("/api/autopilot", { themes: list, since, faces, cut, vary, learned, preset, format, sound, text, asks });  // learned undefined: the setting decides
     // Nothing made (no usable footage for the theme, ...): say why, never "Queued ." for an empty list.
     const why = (res.failed || []).map(makeWhy).join(" ");
     if (!(res.made || []).length) fjStop();

@@ -149,10 +149,18 @@ def scene_html(props: dict, aspect: str, sounds=lambda src: True) -> str:
         ja = html.escape(str(b.get("ja") or "")).replace("\n", "<br>")
         en = html.escape(str(b.get("en") or ""))
         kind = re.sub(r"[^a-z]", "", str(b.get("kind") or "line")) or "line"
+        ask = (props.get("series") or {}).get("ask") if kind == "end" else None  # the question the reel ends on (studio.asking)
+        if ask:
+            ja, en = (html.escape(str(ask.get(x) or "")).replace("\n", "<br>") for x in ("ja", "en"))
         out.append(f'  <div id="line{k}" class="clip lc-line lc-{kind}" data-start="{_t(start)}" data-duration="{_t(end - start)}" data-track-index="1">'
                    f'<div class="lc-in"><div class="lc-ja" lang="ja">{ja}</div>' + (f'<div class="lc-en" lang="en">{en}</div>' if en else "")
                    + (f'<div class="lc-handle">{html.escape(str(props.get("handle") or ""))}</div>' if kind == "end" and props.get("handle") else "")
                    + "</div></div>")
+    said = (props.get("series") or {}).get("answer")  # and the answer to an earlier one, over the shot that shows it
+    if said:
+        ja, en = html.escape(f"{said.get('ja', '')} {said.get('answerJa', '')}".replace("\n", "")), html.escape(f"{said.get('en', '')} {said.get('answerEn', '')}".strip())
+        out.append(f'  <div id="answer" class="clip lc-line lc-answer" data-start="{_t(said["at"])}" data-duration="{_t(min(said["to"], total) - said["at"])}" data-track-index="2">'
+                   f'<div class="lc-in"><div class="lc-ja" lang="ja">{ja}</div>' + (f'<div class="lc-en" lang="en">{en}</div>' if en else "") + "</div></div>")
     out.append("</div>")
     return "\n".join(out)
 

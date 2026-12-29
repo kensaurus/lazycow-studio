@@ -577,7 +577,7 @@ test("Pinterest: titles that share an opening still find their own pin", () => {
 
 /* 15 Dec 2026: three LinkedIn posts were "scheduled" here and never went out: the page was closed while the video was
    still uploading, and nothing read LinkedIn's list back. */
-import { linkedinFailedRows, linkedinListed, retryable } from "../server/helper.mjs";
+import { handOver, linkedinFailedRows, linkedinListed, retryable } from "../server/helper.mjs";
 import { serverSource } from "./fixtures/server-source.mjs";
 const LI_LIST = `A company’s scheduled posts
 Sorry, an error occurred with your video and this post cannot be shared as scheduled. Please try again
@@ -667,4 +667,43 @@ test("a project never posts to another project's Google Maps listing", async () 
   assert.deepEqual(listingFor({ project: "main", others: givenToOthers(home, "main"), found: ["111111"] }), { id: "111111", keep: true });
   rmSync(home, { recursive: true, force: true });
   assert.equal(listingFor({ given: "111111", project: "cafe", others: ["111111"] }).id, "111111", "two projects may be given the same one on purpose");
+});
+
+test("the plan leaves a reel alone where its post may be out already", () => {
+  const reels = [{ slug: "one", theme: "a", status: "approved", networks: ["x"], headline: "One" }];
+  const plan = (note) => planWeek({ reels, networks: ["x"], posts: [{ id: 1, slug: "one", network: "x", status: "failed", at: "2026-01-01T19:00:00+09:00", note }], now: NOW, timeZone: "Asia/Tokyo", days: 2, themeDays: 0 }).plan.length;
+  assert.equal(plan("X refused it"), 1, "a plain failure is planned again");
+  assert.equal(plan("maybe out: X did not say whether it has the post."), 0);
+});
+
+/* A booking made in your Chrome: its row is there before the press, and only "surely not" takes it away again. */
+const handing = async (press, { postId } = {}) => {
+  const said = [], ask = async (q) => { said.push(q); return q.action === "handing" ? { id: 7, note: postId ? "mine" : null } : []; };
+  const r = await handOver({ ask, slug: "one", network: "x", at: "2027-01-20T19:00+09:00", postId, press }).catch((e) => ({ threw: e.message }));
+  return { r, said, last: said.at(-1) };
+};
+
+test("a booking in your Chrome is written down before anything is pressed", async () => {
+  let before;
+  const { r, said } = await handing(async (step) => { before = 1; step(6); return { state: "scheduled", message: "ok", proof: { url: "https://x.com/1" } }; });
+  assert.equal(before, 1); assert.equal(said[0].action, "handing"); assert.equal(r.postId, 7);
+  assert.deepEqual([said[1].action, said[1].id, said[1].url], ["booked", 7, "https://x.com/1"]);
+});
+
+test("a press without an answer stays as maybe out; a booking surely not made leaves nothing", async () => {
+  let { last } = await handing(async () => ({ state: "failed", unsure: true, message: "X: Schedule was pressed but the post box is still open." }));
+  assert.deepEqual([last.action, last.unsure], ["handed", "X: Schedule was pressed but the post box is still open."]);
+  ({ last } = await handing(async () => ({ state: "signin", message: "Sign in" }), { postId: 7 }));
+  assert.deepEqual([last.action, last.unsure, last.note], ["handed", "", "mine"], "the planned row it came from is planned again");
+  let got = await handing(async () => { throw new Error("no Chrome"); });
+  assert.deepEqual([got.r.threw, got.last.unsure], ["no Chrome", ""]);
+  got = await handing(async (step) => { step(6); step(1); throw new Error("the line dropped"); });
+  assert.match(got.last.unsure, /X did not say/, "stage 6 is the press: from there on it may stand");
+});
+
+test("every 'may not have been scheduled' says so to the posting log too", () => {
+  const src = readFileSync(new URL("../server/helper.mjs", import.meta.url), "utf8");
+  const lines = src.split("\n").filter((l) => /may not have been scheduled|probably not go out/.test(l));
+  assert.ok(lines.length >= 7);
+  for (const l of lines) assert.match(l, /return unsure\(/, l.trim().slice(0, 100));
 });

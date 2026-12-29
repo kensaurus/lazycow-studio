@@ -19,7 +19,7 @@ import { NET_RX, SLUG_RX, approvalRefusal } from "../trust.mjs";
 export function postsRoutes(use) {
   const { QUIET, pick, AUDIENCE_TZ, py, pyResult, autoRuns, lastLesson, liveSettings, runChecks, autoReady, autoPlan, ICS_PREFIX, ask, jobs,
     startTask, AUTO_DRAFTS_ENV, draftsPerDay, draftsToday, draftsState, watchView, autoReplaceState, saveAutoReplace, staleBookings, swapping,
-    tickReplace, startHelperReplace, STOP_KEY, startStopBookings, jobView, reviewRows, send, body, state } = use;
+    tickReplace, startHelperReplace, STOP_KEY, startStopBookings, jobView, reviewRows, send, body, questionGone, state } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     if (req.method === "POST" && url.pathname === "/api/publish") {
       const b = await body(req);
@@ -149,7 +149,7 @@ export function postsRoutes(use) {
       const rows = await ask({ cmd: "posts" }).catch(() => []);
       const row = Array.isArray(rows) ? rows.find((p) => p.id === b.id) : null;
       if (row?.network === "youtube" && row.status === "scheduled" && row.remote_id) {
-        try { await pyResult(["youtube", "move", "--id", String(b.id), "--at", b.at], null, 120_000); forgetSharedReads(); return send(res, 200, await ask({ cmd: "posts" })); }
+        try { await pyResult(["youtube", "move", "--id", String(b.id), "--at", b.at], null, 120_000); forgetSharedReads(); await ask({ cmd: "asks", action: "moved", id: b.id }).catch((e) => console.error(`[asks] ${e.message || e}`)); return send(res, 200, await ask({ cmd: "posts" })); }
         catch (e) { return send(res, 400, { error: String(e.message || e).replace(/^RuntimeError: /, "") }); }
       }
       try { return send(res, 200, await ask({ cmd: "posts", action: "move", id: b.id, at: b.at })); }
@@ -158,7 +158,9 @@ export function postsRoutes(use) {
     if (req.method === "POST" && url.pathname === "/api/posts/skip") {
       const b = await body(req);
       if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "bad slug" });
-      return send(res, 200, await ask({ cmd: "posts", action: "skip", slug: b.slug, on: b.on !== false }));
+      const rows = await ask({ cmd: "posts", action: "skip", slug: b.slug, on: b.on !== false });
+      if (b.on !== false) await questionGone(b.slug);  // a question nobody will see is not answered either
+      return send(res, 200, rows);
     }
     if (req.method === "GET" && url.pathname === "/api/posts") {
       return send(res, 200, await (url.searchParams.get("last") === "1" ? lastRead : sharedRead)("posts", () => ask({ cmd: "posts" })));
@@ -168,7 +170,7 @@ export function postsRoutes(use) {
       if (!SLUG_RX.test(b.slug || "") || !NET_RX.test(b.network || "") || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}([+-]\d{2}:\d{2})?$/.test(b.at || "")) return send(res, 400, { error: "slug, network and time (YYYY-MM-DDTHH:MM)" });
       return send(res, 200, await ask({ cmd: "posts", action: "plan", slug: b.slug, network: b.network, at: b.at }));
     }
-    if (req.method === "POST" && ["/api/posts/done", "/api/posts/drop", "/api/posts/booked", "/api/posts/link"].includes(url.pathname)) {
+    if (req.method === "POST" && ["/api/posts/done", "/api/posts/drop", "/api/posts/booked", "/api/posts/notthere", "/api/posts/link"].includes(url.pathname)) {
       const b = await body(req);
       if (!Number.isInteger(b.id)) return send(res, 400, { error: "id" });
       const action = url.pathname.split("/").pop();

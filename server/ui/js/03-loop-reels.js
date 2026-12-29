@@ -370,7 +370,7 @@ function makerHtml() {
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
         <button class="primary big" id="autoGo" ${n && !block && !MK.busy && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${MK.busy ? esc(tr("mk.st.busy")) : n ? mkGoLabel(n) : tr(themes && !keys.length ? "make.pickstory" : "make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
-        <details class="mk-more"><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoMix ? " · " + esc(tr("make.mix")) : ""}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
+        <details class="mk-more"><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoMix ? " · " + esc(tr("make.mix")) : ""}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoAsks ? " · " + esc(tr("aq.make")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
           <div class="row" role="radiogroup" aria-label="${esc(tr("make.cut"))}"><span class="meta">${tr("make.cut")}</span>
             <label class="toggle ${autoCut === "auto" ? "on" : ""}"><input type="radio" name="autoCut" value="auto" ${autoCut === "auto" ? "checked" : ""}>${ico("layers", "sm")}${tr("make.cutauto")}</label>
             <label class="toggle ${autoCut === "short" ? "on" : ""}"><input type="radio" name="autoCut" value="short" ${autoCut === "short" ? "checked" : ""}>${ico("film", "sm")}${tr("make.cutshort")}</label>
@@ -381,6 +381,7 @@ function makerHtml() {
           <div class="row">
             <label class="meta" title="${esc(tr("make.mixtip"))}"><input type="checkbox" id="autoMix" ${autoMix ? "checked" : ""}> ${tr("make.mix")}</label>
             <label class="meta" title="${esc(tr("make.varytip"))}"><input type="checkbox" id="autoVary" ${autoVary ? "checked" : ""}> ${tr("make.vary")}</label>
+            <label class="meta" title="${esc(tr("aq.maketip"))}"><input type="checkbox" id="autoAsks" ${autoAsks ? "checked" : ""}> ${tr("aq.make")}</label>
             <label class="meta"><input type="checkbox" id="autoFaces" ${autoFaces ? "checked" : ""}> ${tr("make.faces")}</label>
             <span class="meta">${tr("make.since")}</span>
             <select id="autoDays">${[30, 60, 90, 365].map((d) => `<option value="${d}" ${d === autoDays ? "selected" : ""}>${tr(d === 365 ? "make.year" : "make.days", { n: d })}</option>`).join("")}</select>
@@ -535,12 +536,6 @@ function makerEstimate() {
     ${blocked ? `<span class="warnline">${ico("alert", "sm")} ${tr("sys.blockedmsg")} <button data-sysopen="1" data-kind="open">${tr("sys.why")}</button></span>` : ""}
     <span class="meta">${tr("make.keepworking")}</span></div>`;
 }
-const NET_NAME = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", threads: "Threads", x: "X", linkedin: "LinkedIn", "line-oa": "LINE", pinterest: "Pinterest", bluesky: "Bluesky", xiaohongshu: "小红书",
-  // Two names the networks write in Japanese themselves (batch D): read in the page's language at each use.
-  // LINE's short videos (投稿), which replaced VOOM on 30 Sep 2026; the id keeps its old name so bookings still match.
-  get "line-voom"() { return lang === "ja" ? "LINE ショート動画" : "LINE short video"; },
-  get "instagram-story"() { return lang === "ja" ? "Instagram ストーリーズ" : "Instagram Story"; },
-  get "photo-story"() { return lang === "ja" ? "ストーリーズ（写真投稿）" : "Story (photo post)"; }, get gbp() { return lang === "ja" ? "Google マップ" : "Google Maps"; } };
 /* Where a reel is out, in one line: seven squares (one per network) and a sentence. */
 function netStrip(r) {
   const st = postState(r.slug);

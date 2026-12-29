@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -482,8 +483,12 @@ _CACHE: dict = {}
 def _stamp() -> tuple:
     from studio.config import PROJECTS
 
-    files = list(Path(PROJECTS).glob("*.json")) if Path(PROJECTS).exists() else []
-    return len(files), max((f.stat().st_mtime for f in files), default=0.0)
+    try:
+        with os.scandir(PROJECTS) as it:  # the listing holds each file's time already
+            times = [e.stat().st_mtime for e in it if e.name.endswith(".json")]
+    except OSError:
+        times = []
+    return len(times), max(times, default=0.0)
 
 
 def _review_rows() -> tuple[dict[str, str], list[dict]]:
@@ -508,7 +513,7 @@ def ledger(skip: str | None = None, now: datetime | None = None, projects: list[
     if projects is not None or bookings is not None or now is not None:
         return Ledger(projects or [], bookings or [], now, skip, statuses, rejections)
     from studio import posting
-    from studio.projects import all_projects
+    from studio.projects import kept_projects
 
     stamp = _stamp()
     hit = _CACHE.get(skip)
@@ -522,7 +527,7 @@ def ledger(skip: str | None = None, now: datetime | None = None, projects: list[
         statuses, rejected = _review_rows()
     except Exception:  # noqa: BLE001 - no catalog yet: nothing is approved or rejected
         statuses, rejected = {}, []
-    led = Ledger(all_projects(), rows, None, skip, statuses, rejected)
+    led = Ledger(kept_projects(), rows, None, skip, statuses, rejected)
     _CACHE[skip] = (stamp, time.time(), led)
     return led
 

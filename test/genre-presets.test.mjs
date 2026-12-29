@@ -77,8 +77,10 @@ test("Make reels: Start from a story has a Genres tab; one press saves the genre
   assert.match(html, /data-mkgenre="\$\{esc\(g\.id\)\}"/);
   const use = /\nasync function mkUseGenre\(id\) \{[\s\S]*?\n\}\n/.exec(html)?.[0] || "";
   assert.ok(use, "mkUseGenre is in the page");
-  assert.match(use, /await post\("\/api\/themes\/presets\/apply", \{ id, lang: lang === "ja" \? "ja" : "en" \}\);[\s\S]*themes = await api\("\/api\/themes"\);\s*themesChanged\(\);/);
-  assert.match(use, /autoThemes\.add\(key\);[\s\S]{0,400}autopilot\(\[key\]\)/, "ticked, and its first reel made when enough clips fit");
+  assert.match(use, /await post\("\/api\/themes\/presets\/apply", \{ id, lang: lang === "ja" \? "ja" : "en" \}\);[\s\S]*await mkTheme\(key\);/);
+  const theme = /\nasync function mkTheme\(key\) \{[\s\S]*?\n\}\n/.exec(html)?.[0] || "";
+  assert.match(theme, /themes = await api\("\/api\/themes"\);\s*themesChanged\(\);/);
+  assert.match(theme, /autoThemes\.add\(key\);[\s\S]{0,400}autopilot\(\[key\]\)/, "ticked, and its first reel made when enough clips fit");
   for (const key of ["sf.tabs", "sf.tab.stories", "sf.tab.genres", "sf.use", "sf.genreslead"]) {
     assert.equal([...html.matchAll(new RegExp(`"${key.replace(/\./g, "\\.")}": "`, "g"))].length, 2, `${key} in English and Japanese`);
   }

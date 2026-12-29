@@ -31,17 +31,19 @@ import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createInterface } from "node:readline";
 import { gzipSync } from "node:zlib";
 import { homedir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
 import { ONLY_FOOTAGE } from "./dropbox.mjs";
 import { withLimit, tiktokVideoUrl } from "./helper.mjs";
-import { setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, readOutcome, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
+import { setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, handOver, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, readOutcome, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
+import { followJob } from "./job-lines.mjs";
 import { shelfPrefix, shelveOld } from "./shelf.mjs";
 import { addJob, buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, recentJobs, resolveTool, systemFacts } from "./health.mjs";
 import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, YT_PER_DAY } from "./swap.mjs";
-import { AUTO_NETS, bookingHours, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount, withChrome } from "./autoplan.mjs";
+import { AUTO_NETS, bookingHours, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, asksFirst, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount, withChrome } from "./autoplan.mjs";
+import { networkId, pageNets, SIGNIN as SIGNIN_NETS, usePlugins } from "./networks.mjs";
+import { pluginChannels } from "./plugins.mjs";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
 import { extraRoutes } from "./routes/extras.mjs";
 import { projectRoutes } from "./routes/projects.mjs";
@@ -62,15 +64,20 @@ import { explainersRoutes } from "./routes/explainers.mjs";
 import { stillsRoutes } from "./routes/stills.mjs";
 import { footageRoutes } from "./routes/footage.mjs";
 import { wordsRoutes } from "./routes/words.mjs";
+import { asksRoutes } from "./routes/asks.mjs";
 import { versionsRoutes } from "./routes/versions.mjs";
 import { resultsRoutes } from "./routes/results.mjs";
 import { editorRoutes } from "./routes/editor.mjs";
-import { settingsRoutes } from "./routes/settings.mjs";
+import { keepTimeZone, settingsRoutes, zoneKept } from "./routes/settings.mjs";
+import { pluginsRoutes } from "./routes/plugins.mjs";
 import { reelsRoutes } from "./routes/reels.mjs";
 import { activityRoutes } from "./routes/activity.mjs";
 import { agentRoutes } from "./routes/agent.mjs";
 import { assistantRoutes } from "./routes/assistant.mjs";
-import { createAssistant } from "./assistant.mjs";
+import { createSetup, SetupError } from "./setup.mjs";
+import { createSetupChat } from "./setup-chat.mjs";
+import { setupRoutes } from "./routes/setup.mjs";
+import { createAssistant, whyBad } from "./assistant.mjs";
 import { createAgentLog } from "./agent-log.mjs";
 import { methodsOf, sentence } from "./api-errors.mjs";
 import { apiHtml, apiIndex, wantsHtml } from "./api-page.mjs";
@@ -79,14 +86,17 @@ import { stillToGo, waitsForReview } from "./counts.mjs";
 import { contentsOf } from "./contents.mjs";
 import { guideOf } from "./guide.mjs";
 import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, signedOutProblem, supersededHelperRuns } from "./problems.mjs";
+import { limitMs, pythonService } from "./service.mjs";
+import { dailyShorts } from "./daily.mjs";
+import { dueGate, dueNow, fileStamp, MOST_STARTS, passingFailure, resumable, shorterLog, silentFor, waitLonger, writeWhole } from "./recovery.mjs";
 import { sharedRead, lastRead, nextAsk, forgetSharedReads, forgetAroundWrite, onJobEvent, footLooks, daysLook } from "./shared-reads.mjs";
 import { createTileProxy, DEFAULT_TILE_URL, validTemplate } from "./tiles.mjs";
 import { cleanPicks, createUsage, featureIds, keepNetworksOnUpgrade, madeBefore, readLevel, readPicks, tierOf, writeLevel, writePicks } from "./uiprefs.mjs";
 import { newestLesson } from "./lessons.mjs";
 import { draftsFile, draftsRoom, nextDraftsState, queueCoverage, queueFullWhy, QUEUE_DAYS, readDraftsState, writeDraftsState } from "./auto-drafts.mjs";
-import { assemblePage, linkedPage, packed, pageFile, pageFiles, withReportButton } from "./ui.mjs";
+import { assemblePage, linkedPage, packed, pageFile, pageFiles, withNets, withReportButton } from "./ui.mjs";
 import { createDoor, doorFile, doorPort, passedOn, signInPage, tailscale } from "./door.mjs";
-import { lastError, pythonRunner, resultOf, shareRuns } from "./py.mjs";
+import { lastError, pythonRunner, resultOf, shareRuns, spareCount } from "./py.mjs";
 import { firstStartRead } from "./first-start.mjs";
 import { approvalRefusal, authFailLine, authLimiter, clientIp, foreign, insideRoots, isSlug, keepPrivate, localPlaces, MIN_TOKEN, onNetwork, overHttps, pathKey, plainLines, plainReel, proxyPeer, strayPath, NET_RX, ownFiles, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
 
@@ -107,7 +117,7 @@ if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -240,7 +250,7 @@ const TYPES = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".jpg": "image/j
   ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".oga": "audio/ogg", ".flac": "audio/flac", ".json": "application/json" };
 const ENV = { ...process.env, PYTHONPATH: join(ROOT, "py"), PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" };
 for (const [key, value] of Object.entries(FILE_ENV)) if (key.startsWith("STUDIO_") && !process.env[key]) ENV[key] = value;
-const PYTHON = pythonRunner({ py: PY, cwd: ROOT, env: ENV, kill: killTree });  // ENV is read at each call: saving a key changes it
+const PYTHON = pythonRunner({ py: PY, cwd: ROOT, env: ENV, kill: killTree, spares: spareCount(ENV.STUDIO_SPARES, QUIET ? 0 : 2) });  // ENV is read at each call: saving a key changes it
 
 /** The long videos of this project: the plan (parts, days, chapters) and, per part, what was built and any job. */
 const vlogBusy = () => [...jobs.values()].some((j) => j.kind === "vlog" && ["queued", "running"].includes(j.status));
@@ -287,7 +297,7 @@ let restartPending = false;
 function restartWhenIdle() {
   const busy = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
   if (busy.some((j) => !["build", "remix"].includes(j.kind) && j.slug !== "helper-perf")) return false;
-  saveQueue(); queueFrozen = true;
+  keepQueue();
   for (const j of busy) { j.cancelled = true; killTree(j.child); }
   restartSelf();
   return true;
@@ -426,7 +436,7 @@ const GUIDE = JSON.parse(readFileSync(join(ROOT, "shared", "guide.json"), "utf8"
 async function guideView() {
   const [contents, posts] = await Promise.all([contentsView(), lastRead("posts", () => ask({ cmd: "posts" })).catch(() => null)]);
   const video = { "youtube-shorts": "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", threads: "Threads", x: "X", linkedin: "LinkedIn", pinterest: "Pinterest", bluesky: "Bluesky" };  // where a short video can go
-  const networks = (channelsView()?.channels || []).filter((c) => !c.off && c.id in video).map((c) => ({ id: c.id === "youtube-shorts" ? "youtube" : c.id, name: video[/** @type {keyof typeof video} */ (c.id)] }));
+  const networks = (channelsView()?.channels || []).filter((c) => !c.off && c.id in video).map((c) => ({ id: networkId(c.id), name: video[/** @type {keyof typeof video} */ (c.id)] }));
   return { at: new Date().toISOString(), ...guideOf({ guide: GUIDE, contents, posts: Array.isArray(posts) ? posts : posts?.posts || null, networks }) };
 }
 /* The pasture (game.mjs): this week's three goals, what has grown, the next filming day. Counted, never stored; the
@@ -630,6 +640,9 @@ let learnedBand = "";  // the hour band the readings found better (BL-250), as t
 /** This project's network switches and account names over the shared channels.json (same rule as py/studio/reels.py). */
 function channelsView() {
   const spec = JSON.parse(readFileSync(join(ROOT, "shared", "channels.json"), "utf8"));
+  const plugins = pluginChannels(HOME_DIR);  // the networks of the plugins a person turned on, off in every project until switched on
+  usePlugins(plugins);  // (the page and the plan may be asked for first: netsNow)
+  spec.channels.push(...plugins);
   const own = join(DATA, "networks.json");
   const o = existsSync(own) ? JSON.parse(readFileSync(own, "utf8")) : {};
   // A project that never chose its networks (no networks.json, not the ranch): the common ones on, the rest off
@@ -654,6 +667,9 @@ function channelsView() {
   for (const c of spec.channels) c.hours = hours[c.id];
   return spec;
 }
+/** What the page is told about each network, with the plugins as they are at this moment. Also run once at the start, for the plan. */
+const netsNow = () => { usePlugins(pluginChannels(HOME_DIR)); return pageNets(); };
+netsNow();
 /** The networks your Chrome posts on now (channelsView's chrome flags). */
 const chromeNets = () => (channelsView().channels || []).filter((c) => c.chrome).map((c) => c.id);
 /** Why the helper may not post on this network, or "" (X never; the others only where Chrome posting is on). */
@@ -670,6 +686,9 @@ function setNetwork(id, { on, account, trial, chrome, friends }) {
   // new install the first on/off switch wrote a file with no "chrome" key, which then read as "an older project": every
   // Chrome network but X on).
   if (!Array.isArray(o.chrome)) o.chrome = CHROME_NETS.filter((n) => chromeOn(n, o, existed));
+  // The same for on and off (28 Dec 2026): on a new install the first switch wrote only itself, and every network that is
+  // off until chosen (Threads, LINE, Bluesky ...) read as on.
+  if (!existed) for (const c of channelsView().channels) { const list = c.off ? "off" : "on"; o[list] = [...(o[list] || []), c.id]; }
   o.on = o.on || []; o.off = o.off || []; o.accounts = o.accounts || {};
   if (typeof on === "boolean") {  // an account name, the Chrome switch or LINE's friends leave on/off as they were
     o.on = o.on.filter((x) => x !== id); o.off = o.off.filter((x) => x !== id);
@@ -1060,6 +1079,12 @@ async function seenBook() {
   if ((await liveSettings()).plan.skipSeen === false) return null;
   return askWorker({ cmd: "seen", book: true }).catch((e) => { console.error(`[plan] what viewers saw not read (${e.message || e}): repeats are not refused this run`); return null; });
 }
+/* A reel nobody will see (rejected, or marked "Don't post") may have asked a question: the reel that answers it is made
+   again without the answer (py/studio/asking.py after_gone; an approved one stays, and Today says so). */
+async function questionGone(slug) {
+  const { again = [] } = await ask({ cmd: "asks", action: "gone", slug }).catch((e) => { console.error(`[asks] ${slug}: ${e.message || e}`); return {}; });
+  for (const s of again) try { startRender(s, "build", { fresh: true, unlessApproved: true }); } catch (e) { console.error(`[asks] ${s}: ${e.message || e}`); }
+}
 /* The next days' bookings from the approved reels (server/autoplan.mjs). confirm: false = what it would book. */
 let planning = null;
 async function autoPlan({ confirm = true, why = "timer" } = {}) {
@@ -1081,11 +1106,12 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
       .catch((e) => { console.error(`[auto-plan] freshness and clips not read (${e.message || e}): planned by score only this run`); return {}; });
     const seen = await seenBook();
     const footage = Object.fromEntries(Object.entries(inputs || {}).map(([k, v]) => [k, v?.clips || []]));
+    const after = asksFirst(inputs);
     const reels = ms.map((m) => ({ slug: m.slug, headline: headlineOf(m, m.channels?.[0]), networks: chosen.filter((n) => fitsNetwork(m, n, spec)),
       score: sig.scores[m.slug], seconds: m.durationSec, fresh: inputs?.[m.slug]?.fresh, clips: inputs?.[m.slug]?.clips }));
     const plan = planAhead({ reels, networks: chosen.filter((n) => ready[n]), posts, timeZone: tz, line: { friends: spec.channels.find((c) => c.id === "line-oa")?.friends || 0 }, aheadDays: st.aheadDays,
       tiktokAheadDays: st.tiktokAheadDays, youtubeLeft: Math.max(0, YT_PER_DAY - autoReplaceState().yt), stalled: sig.stalled, unearned: sig.unearned || [], unseen: sig.unseen || [], themeDays: st.themeDays ?? 3,
-      slots: postSlots(spec, tz, sig.bestHour), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage, seen, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
+      slots: postSlots(spec, tz, sig.bestHour), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage, after, seen, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
     const waiting = chosen.filter((n) => n in ready && !ready[n]);  // Instagram without its connection is not waited on
     if (!confirm) return { dryRun: true, ...plan, waiting, approved: reels.length };
     for (const s of plan.skipped.filter((x) => x.stalled || x.unearned)) console.log(`[auto-plan] ${s.network} ${s.why}`);
@@ -1307,16 +1333,8 @@ function startAi(input, render) {
   const child = spawn(PY, ["-m", "studio.ai", "run"], { cwd: ROOT, env: ENV, windowsHide: true });
   let out = "", err = "";
   child.stdin.on("error", () => {});
-  child.stdout.on("data", (chunk) => {
-    out += chunk;
-    for (const line of chunk.toString().split(/\r?\n/)) {
-      const stage = /^STAGE (\d+)\/(\d+) (.*)$/.exec(line), step = /^PROGRESS (\d+)\/(\d+) (.*)$/.exec(line);
-      if (stage) Object.assign(job, { stage: +stage[1], stages: +stage[2], done: 0, of: 0, label: stage[3] });
-      else if (step) Object.assign(job, { done: +step[1], of: +step[2], label: step[3] });
-      else continue;
-      broadcast("job", job);
-    }
-  });
+  followJob(child, job, { changed: () => broadcast("job", job), result: false });
+  child.stdout.on("data", (chunk) => { out += chunk; });
   child.stderr.on("data", (c) => { err += c; });
   const finish = (code) => {
     if (job.ended) return;
@@ -1365,85 +1383,25 @@ function aiNotes(slug) {
 }
 
 /* ---------- the python helper (CLIP stays loaded) ---------- */
-/* If it dies (out of memory, a bad file, a killed process), every waiting request fails at once
-   with the reason instead of hanging, and the next request starts a fresh helper. */
-let helper = null;
-let helperReady = null;
-let helperState = "down";
-let helperError = "";
-let helperTail = "";
-const pending = new Map();
-let asked = 0;  // the question the helper is on (its id), 0 when it is free
-let waiting = [];  // the questions behind it: { id, cmd, reads, line } (nextAsk in shared-reads.mjs picks)
-let seq = 0;
-function startHelper() {
-  if (!existsSync(PY)) { helperState = "down"; helperError = `Python is not set up yet (nothing at ${PY}). Run "npm run setup" once, or double-click Start Lazycow.`; helperReady = Promise.reject(new Error(helperError)); helperReady.catch(() => {}); return; }
-  helperState = "starting"; helperTail = "";
-  const proc = spawn(PY, ["-m", "studio", "service"], { cwd: ROOT, env: ENV, windowsHide: true });
-  helper = proc;
-  helperReady = new Promise((ok, fail) => {
-    const rl = createInterface({ input: proc.stdout });
-    rl.on("line", (line) => {
-      let msg;
-      try { msg = JSON.parse(line); } catch { return; }
-      if (msg.ready) { helperState = "ready"; helperError = ""; return ok(); }
-      const p = pending.get(msg._rid);
-      if (helper === proc && msg._rid === asked) { asked = 0; askNext(); }
-      // A person's mistake (ValueError) is a 400 with the plain sentence; the technical place goes to server.log.
-      if (p) { pending.delete(msg._rid); if (msg.ok) p.resolve(msg.data); else { if (msg.detail) console.error(`helper: ${msg.detail}: ${msg.error}`); p.reject(Object.assign(new Error(msg.error), { status: msg.input ? 400 : 500 })); } }
-    });
-    // Exit and spawn error end the same way. A helper that is no longer the current one (an orphan from
-    // an earlier start) must not mark the live one down or reject its requests.
-    let ended = false;
-    const down = (reason) => {
-      if (ended) return;
-      ended = true;
-      const err = new Error(`The footage search stopped (${reason}). Try again: it restarts by itself.`);
-      fail(err);
-      if (helper !== proc) return;
-      helper = null; asked = 0; waiting = [];
-      helperState = "down";
-      helperError = reason;
-      for (const [id, p] of pending) { pending.delete(id); p.reject(err); }
-    };
-    proc.on("exit", (code) => down(lastError(helperTail) || `exited with code ${code}`));
-    proc.on("error", (err) => down(err.message));
-  });
-  helperReady.catch(() => {});
-  proc.stdin.on("error", () => {});  // a write racing the helper's exit must not crash the server
-  proc.stderr.on("data", (c) => { helperTail = (helperTail + c).slice(-4000); });
-}
+/* server/service.mjs looks after it: when it dies (out of memory, a bad file) or hangs, a new one starts, the question it
+   was on is asked again when it only reads, and the ones behind it wait for the new helper. */
+const pythonHere = () => {
+  if (!existsSync(PY)) throw new Error(`Python is not set up yet (nothing at ${PY}). Run "npm run setup" once, or double-click Start Lazycow.`);
+  return spawn(PY, ["-m", "studio", "service"], { cwd: ROOT, env: ENV, windowsHide: true });
+};
 // These change neither the reels nor the posts, so the answers shared-reads.mjs keeps stay good. Asking which accounts are
 // connected used to drop them, and every page that opens asks that: the reel list was then worked out again (20 Dec 2026).
 const SHARED_CMDS = new Set(["overview", "posts", "connections", "profiles", "themes", "footage", "moments", "audio_list", "log",
-  "yt_status", "footage_places", "review_list", "reject_reasons", "paused_looks", "contents", "library", "ids", "asset", "review"]);
+  "yt_status", "footage_places", "review_list", "reject_reasons", "paused_looks", "contents", "library", "ids", "asset", "review", "plugins", "asks", "openings"]);
 const changesNothing = (req) => (SHARED_CMDS.has(req.cmd) && !req.action) || (req.cmd === "storyboard" && req.action !== "swap") || req.cmd === "perf_read"
   || (req.cmd === "live" && ((req.action === "settings" && !req.set) || req.action === "waiting"));  // the posting page's own reads
+/* How long one question may take before the helper counts as hung: a look, and work that writes (.env, in seconds). */
+const askLimit = (req) => (changesNothing(req) ? limitMs(ENV.STUDIO_READ_LIMIT_S, 300) : limitMs(ENV.STUDIO_WORK_LIMIT_S, 600));
+const helper = pythonService({ start: pythonHere, kill: killTree, reads: changesNothing, next: nextAsk, timeoutMs: askLimit, name: "helper",
+  stopped: (why) => `The footage search stopped (${why}). Try again: it restarts by itself.` });
 async function ask(req) {
-  if (!changesNothing(req)) forgetSharedReads();
-  if (!helper) startHelper();
-  await helperReady;
-  if (!helper) throw new Error(`The footage search is not running: ${helperError || "starting"}`);
-  const id = ++seq;
-  return new Promise((resolveP, rejectP) => {
-    pending.set(id, { resolve: resolveP, reject: rejectP });
-    // `_rid` matches the reply to this request; commands keep their own `id` (an asset id).
-    waiting.push({ id, cmd: req.cmd, reads: changesNothing(req), line: JSON.stringify({ ...req, _rid: id }) + "\n" });
-    askNext();
-    setTimeout(() => {
-      if (!pending.delete(id)) return;
-      waiting = waiting.filter((w) => w.id !== id);
-      if (asked === id) { asked = 0; askNext(); }
-      rejectP(new Error("helper timeout"));
-    }, 600000);
-  });
-}
-/** Give the helper its next question, when it is free. */
-function askNext() {
-  if (asked || !waiting.length || !helper) return;
-  const [w] = waiting.splice(nextAsk(waiting), 1);
-  asked = w.id;
-  helper.stdin.write(w.line);
+  if (!changesNothing(req)) { forgetSharedReads(); DUE.forget("post-due"); }  // an approval lets a post that waited go out
+  return helper.ask(req);
 }
 
 /* Make reels' picking runs in a second service of its own (29 Nov 2026): each theme's pick takes one to two minutes,
@@ -1451,52 +1409,15 @@ function askNext() {
    made (Posting took 24 s to open during a batch of 21). Started on first use, stopped after 10 idle minutes.
    Counting what each theme would find (fit) goes there too (BL-191). What a page saves or keeps for long (a theme, the
    footage health that a saved theme resets) stays with the helper: the two do not see each other's memory. */
-let worker = null, workerReady = null, workerSeq = 0, workerIdle = null;
-const workerPending = new Map();
-function startWorker() {
-  const proc = spawn(PY, ["-m", "studio", "service"], { cwd: ROOT, env: ENV, windowsHide: true });
-  worker = proc;
-  let tail = "";
-  workerReady = new Promise((ok, fail) => {
-    const rl = createInterface({ input: proc.stdout });
-    rl.on("line", (line) => {
-      let msg;
-      try { msg = JSON.parse(line); } catch { return; }
-      if (msg.ready) return ok();
-      const p = workerPending.get(msg._rid);
-      if (p) { workerPending.delete(msg._rid); if (msg.ok) p.resolve(msg.data); else { if (msg.detail) console.error(`picker: ${msg.detail}: ${msg.error}`); p.reject(Object.assign(new Error(msg.error), { status: msg.input ? 400 : 500 })); } }
-    });
-    const down = (reason) => {
-      fail(new Error(reason));
-      if (worker === proc) worker = null;
-      for (const [id, p] of workerPending) { workerPending.delete(id); p.reject(new Error(`Make reels' picker stopped (${reason}). Try again.`)); }
-    };
-    proc.on("exit", (code) => down(lastError(tail) || `exited with code ${code}`));
-    proc.on("error", (e) => down(e.message));
-  });
-  workerReady.catch(() => {});
-  proc.stdin.on("error", () => {});
-  proc.stderr.on("data", (c) => { tail = (tail + c).slice(-4000); });
-}
-async function askWorker(req) {
-  clearTimeout(workerIdle);
-  if (!worker) startWorker();
-  await workerReady;
-  if (!worker) throw new Error("Make reels' picker is not running. Try again.");
-  const id = ++workerSeq;
-  try {
-    return await new Promise((resolveP, rejectP) => {
-      workerPending.set(id, { resolve: resolveP, reject: rejectP });
-      worker.stdin.write(JSON.stringify({ ...req, _rid: id }) + "\n");
-      setTimeout(() => { if (workerPending.has(id)) { workerPending.delete(id); rejectP(new Error("picker timeout")); } }, 600000);
-    });
-  } finally {
-    if (!workerPending.size) workerIdle = setTimeout(() => { if (worker && !workerPending.size) { try { worker.kill(); } catch { /* gone */ } worker = null; } }, 10 * 60_000);
-  }
-}
-process.on("exit", () => { try { worker?.kill(); } catch { /* gone */ } });
+const PICKER_READS = new Set(["fit", "seen", "happenings"]);
+const picker = pythonService({ start: pythonHere, kill: killTree, reads: (req) => PICKER_READS.has(req.cmd), timeoutMs: () => limitMs(ENV.STUDIO_WORK_LIMIT_S, 600),
+  idleMs: 10 * 60_000, name: "picker", stopped: (why) => `Make reels' picker stopped (${why}). Try again.` });
+async function askWorker(req) { return picker.ask(req); }
+process.on("exit", () => picker.stop());
 
 /* ---------- render queue: one job at a time (parallel builds fight over CPU and the GPU encoder) ---------- */
+/* The kinds of the render queue. openings: three openings of one reel (py/studio/openings.py), kept under "openings-<slug>". */
+const QUEUE_KINDS = ["build", "remix", "product", "openings"];
 const jobs = new Map();
 const queue = [];
 let running = null;
@@ -1506,17 +1427,26 @@ const QUEUE_FILE = join(RENDERS, "queue.json");
 let queueFrozen = false;
 function saveQueue() {
   if (queueFrozen) return;
-  const list = [...(running && !running.cancelled ? [running] : []), ...queue].filter((j) => ["build", "remix", "product"].includes(j.kind)).map((j) => ({ slug: j.slug, kind: j.kind, ...(j.unlessApproved ? { unlessApproved: true } : {}) }));
-  try { mkdirSync(RENDERS, { recursive: true }); writeFileSync(QUEUE_FILE, JSON.stringify(list)); } catch { /* resuming is a convenience */ }
+  const list = [...(running && !running.cancelled ? [running] : []), ...queue].filter((j) => QUEUE_KINDS.includes(j.kind)).map((j) => ({ slug: j.slug, kind: j.kind, ...(j.unlessApproved ? { unlessApproved: true } : {}), ...(j.starts ? { starts: j.starts } : {}), ...(j.tries ? { tries: j.tries } : {}) }));
+  try { writeWhole(QUEUE_FILE, JSON.stringify(list)); } catch { /* resuming is a convenience */ }
+}
+/** A restart somebody asked for: the render it interrupts did nothing wrong, so this start does not count. */
+function keepQueue() { if (running?.starts) running.starts--; saveQueue(); queueFrozen = true; }
+/** The studio stopped each time this render ran (no memory left, a driver): a person starts it, not the studio. */
+function leftAlone(e) {
+  const job = { slug: e.slug, kind: e.kind, status: "error", queued: Date.now(), ended: Date.now(), stage: 0, stages: 0, done: 0, of: 0, label: "not started again",
+    lines: [`The studio stopped ${MOST_STARTS} times while this was being made, so it was not started again by itself. Open the reel and press Make again.`] };
+  jobs.set(e.slug, job); recordJob(job); broadcast("job", job, true);
 }
 function restoreQueue() {
   if (QUIET) return;  // STUDIO_QUIET: a second studio for looking only (nothing runs by itself)
   let list = [];
   try { list = JSON.parse(readFileSync(QUEUE_FILE, "utf8")); } catch { return; }
-  let n = 0;
+  let n = 0, left = 0;
   for (const e of Array.isArray(list) ? list : []) {
-    try { if (isSlug(e.slug) && ["build", "remix", "product"].includes(e.kind) && (e.kind !== "product" || pvParse(e.slug))) { startRender(e.slug, e.kind, { unlessApproved: !!e.unlessApproved }); n++; } } catch { /* a reel that cannot render now is skipped */ }
+    try { if (isSlug(e.slug) && QUEUE_KINDS.includes(e.kind) && (e.kind !== "product" || pvParse(e.slug))) { if (!resumable(e)) { leftAlone(e); left++; continue; } startRender(e.slug, e.kind, { unlessApproved: !!e.unlessApproved, starts: e.starts, tries: e.tries }); n++; } } catch { /* a reel that cannot render now is skipped */ }
   }
+  if (left) saveQueue();
   if (n) console.log(`resumed ${n} render${n === 1 ? "" : "s"} from before the restart`);
 }
 setTimeout(restoreQueue, 2500);
@@ -1551,7 +1481,7 @@ function cancelJob(slug) {
     killTree(job.child);
     return job;
   }
-  if (!["build", "remix", "product"].includes(job.kind)) { const err = new Error(job.kind + " cannot be stopped"); err.status = 409; throw err; }
+  if (!QUEUE_KINDS.includes(job.kind)) { const err = new Error(job.kind + " cannot be stopped"); err.status = 409; throw err; }
   if (job.status === "queued") {
     queue.splice(queue.indexOf(job), 1);
     saveQueue();
@@ -1571,7 +1501,7 @@ function slugGuard(slug) {
 /* fresh: the plan has just changed, so a render that runs already may have read the old one: another follows it.
    unlessApproved: asked for by a page or a tool that must not touch an approved reel, also when it was approved while the
    job waited its turn (py/studio/__main__.py --unless-approved). */
-function startRender(slug, kind = "build", { fresh = false, unlessApproved = false } = {}) {
+function startRender(slug, kind = "build", { fresh = false, unlessApproved = false, starts = 0, tries = 0, first = false } = {}) {
   slugGuard(slug);
   diskGuard();
   const prev = jobs.get(slug);
@@ -1581,27 +1511,37 @@ function startRender(slug, kind = "build", { fresh = false, unlessApproved = fal
     return prev;
   }
   if (prev?.status === "queued") queue.splice(queue.indexOf(prev), 1);
-  const job = { slug, kind, status: "queued", queued: Date.now(), lines: [], stage: 0, stages: kind === "product" ? 4 : 7, done: 0, of: 0, label: kind === "remix" ? "waiting to mix sound" : "waiting its turn", ...(unlessApproved ? { unlessApproved } : {}) };
+  const job = { slug, kind, status: "queued", queued: Date.now(), lines: [], stage: 0, stages: kind === "product" ? 4 : 7, done: 0, of: 0, label: kind === "remix" ? "waiting to mix sound" : "waiting its turn", ...(unlessApproved ? { unlessApproved } : {}), starts: Number(starts) || 0, tries: Number(tries) || 0 };
   jobs.set(slug, job);
-  queue.push(job);
+  if (first) queue.unshift(job); else queue.push(job);
   pump();
   saveQueue();
   return job;
+}
+/** The same render once more, first in the line. False when it cannot start (a full disk). */
+function tryAgain(job) {
+  const why = job.lines.slice(-1)[0] || "it ended without a word";
+  try { startRender(job.slug, job.kind, { unlessApproved: !!job.unlessApproved, tries: 1, first: true }).lines.push(`Trying again by itself after: ${why}`); }
+  catch (e) { job.lines.push(String(e.message || e)); return false; }
+  console.log(`[again] ${job.kind} ${job.slug}: ${why}`);
+  return true;
 }
 function pump() {
   if (running || !queue.length) return;
   const job = queue.shift();
   running = job;
+  job.starts = (job.starts || 0) + 1;  // written down before it starts: what stops the studio is found by it
   saveQueue();
   mkdirSync(RENDERS, { recursive: true });
   // A product video (py/studio/product.py) waits in the same line: one render at a time, whatever it is.
-  const args = job.kind === "remix" ? ["reels", "--remix", job.slug] : job.kind === "product" ? ["product", "build", job.slug] : ["reels", "--build", job.slug, ...(job.unlessApproved ? ["--unless-approved"] : [])];
+  const args = job.kind === "remix" ? ["reels", "--remix", job.slug] : job.kind === "product" ? ["product", "build", job.slug] : job.kind === "openings" ? ["openings", "make", "--slug", job.slug.slice(9)] : ["reels", "--build", job.slug, ...(job.unlessApproved ? ["--unless-approved"] : [])];
   const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env: ENV, detached: process.platform !== "win32", windowsHide: true });
   Object.defineProperty(job, "child", { value: child, enumerable: false, configurable: true });
   Object.assign(job, { status: "running", started: Date.now(), label: job.kind === "remix" ? "mixing sound" : "starting" });
   broadcast("job", job);
   const push = (chunk) => {
     let moved = false;
+    job.heard = Date.now();
     for (const line of chunk.toString().split(/\r?\n/)) {
       const stage = /^STAGE (\d+)\/(\d+) (.*)$/.exec(line);
       // When each stage began (batch C: the stage strip's time in the stage, and per-stage times for the next ETA).
@@ -1627,7 +1567,7 @@ function pump() {
     finished = true;
     job.status = job.cancelled ? "cancelled" : code === 0 ? "done" : "error"; job.ended = Date.now();
     if (job.cancelled) job.label = "stopped: some files may be half-made, render again before approving";
-    else if (code === 0) { job.stage = job.stages; job.done = 1; job.of = 1; job.label = job.kind === "product" ? "ready: the file meets the preset's spec" : job.skipped || "ready to review"; }
+    else if (code === 0) { job.stage = job.stages; job.done = 1; job.of = 1; job.label = job.kind === "product" ? "ready: the file meets the preset's spec" : job.kind === "openings" ? "three openings to compare" : job.skipped || "ready to review"; }
     if (job.kind === "product") {
       job.result = resultOf(out) ?? null;
     }
@@ -1636,8 +1576,11 @@ function pump() {
       const id = pvParse(job.slug);
       if (id) job.result = { ...job.result, url: `/api/product/file?name=${id.name}&kind=video&preset=${id.preset}` };
     }
+    if (job.stuck) job.lines.push(job.stuck);
     try { writeFileSync(join(RENDERS, `job-${job.slug}.log`), job.lines.join("\n")); } catch { /* the log is a convenience */ }
-    recordJob(job);
+    // A passing trouble (the drawing program ended, a drive did not answer): once more by itself, before anybody is told.
+    const again = job.status === "error" && !job.tries && !job.again && jobs.get(job.slug) === job && passingFailure(code, job.lines) && tryAgain(job);
+    recordJob(job, { again });
     if (jobs.get(job.slug) === job) broadcast("job", job);  // a newer job for this reel speaks for it now
     if (running === job) running = null;
     if (job.again && !job.cancelled && jobs.get(job.slug) === job) {
@@ -1650,8 +1593,22 @@ function pump() {
   child.on("error", (err) => { job.lines.push(`could not start: ${err.message}`); finish(null); });
 }
 setInterval(() => { if (running?.status === "running") broadcast("job", running, true); }, 1000);
-/* A footage scan or a Google Photos import: beside the render queue, reported through /api/events. */
-function startTask(key, kind, args, onDone = null, env = ENV) {
+/* A render says something every few seconds, and its quiet steps (ffmpeg) end at their own limit of 15 minutes. Quiet for
+   much longer, it hangs, and everything behind it would wait for ever. The same for the footage watch: one that hangs (a
+   drive that went away) is taken for "still running", and no new footage is ever found. A post is never stopped like
+   this: nobody can tell whether the network has it already. (.env, in minutes) */
+const QUIET_RENDER_MS = limitMs(ENV.STUDIO_QUIET_RENDER_MIN, 45) * 60, QUIET_WATCH_MS = limitMs(ENV.STUDIO_QUIET_WATCH_MIN, 120) * 60;
+setInterval(() => {
+  for (const [job, most] of [[running, QUIET_RENDER_MS], [jobs.get("footage"), QUIET_WATCH_MS]]) {
+    if (!job?.child || job.cancelled || job.stuck || (job.kind !== "watch" && job !== running) || silentFor(job) < most) continue;
+    job.stuck = `It hung: nothing was heard from it for ${Math.round(most / 60_000)} minutes, so it was stopped.`;
+    console.error(`[stuck] ${job.kind} ${job.slug}`);
+    killTree(job.child);
+  }
+}, 60_000).unref();
+/* A footage scan or a Google Photos import: beside the render queue, reported through /api/events. nothing(result): a round
+   that found nothing to do (job.idle) leaves no line in the history, and no answer kept for the pages is forgotten. */
+function startTask(key, kind, args, onDone = null, env = ENV, nothing = null) {
   const prev = jobs.get(key);
   if (prev && prev.status === "running") return prev;
   const job = { slug: key, kind, status: "running", queued: Date.now(), started: Date.now(), lines: [], stage: 0, stages: 2, done: 0, of: 0, label: "starting" };
@@ -1659,23 +1616,15 @@ function startTask(key, kind, args, onDone = null, env = ENV) {
   const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env, windowsHide: true });
   job.child = child;  // a long video can be stopped (cancelJob)
   let err = "";
-  child.stdout.on("data", (chunk) => {
-    for (const line of chunk.toString().split(/\r?\n/)) {
-      const stage = /^STAGE (\d+)\/(\d+) (.*)$/.exec(line), step = /^PROGRESS (\d+)\/(\d+) (.*)$/.exec(line);
-      if (stage) Object.assign(job, { stage: +stage[1], stages: +stage[2], done: 0, of: 0, label: stage[3] });
-      else if (step) Object.assign(job, { done: +step[1], of: +step[2], label: step[3] });
-      else if (line.startsWith("RESULT ")) job.result = JSON.parse(line.slice(7));
-      else continue;
-      broadcast("job", job);
-    }
-  });
+  followJob(child, job, { changed: () => broadcast("job", job), heard: () => { job.heard = Date.now(); } });
   child.stderr.on("data", (c) => { err += c; });
   child.on("exit", (code) => {
     job.ended = Date.now();
     job.status = job.cancelled ? "cancelled" : code === 0 ? "done" : "error";
     if (job.cancelled) job.label = "stopped";
     else if (code === 0) Object.assign(job, { stage: job.stages, done: 1, of: 1, label: "finished" });
-    else job.lines.push(lastError(err) || `${kind} failed`);
+    else job.lines.push(job.stuck || lastError(err) || `${kind} failed`);
+    if (job.status === "done" && nothing?.(job.result)) job.idle = "nothing";
     recordJob(job);
     broadcast("job", job, true);
     if (job.status === "done" && onDone) Promise.resolve().then(() => onDone(job)).catch((e) => console.error(`[${key}] after: ${e.message || e}`));
@@ -1693,7 +1642,8 @@ function startWatch(why) {
   if (busy?.status === "running") return busy;
   watch.last = Date.now();
   watch.why = why;
-  return startTask("footage", "watch", ["sources", "watch"], (job) => { if ((job.result?.added || 0) > 0 || why === "sample") autoDrafts(why === "sample" ? SAMPLE_WHY : `${job.result.added} new files`); });
+  return startTask("footage", "watch", ["sources", "watch"], (job) => { if ((job.result?.added || 0) > 0 || why === "sample") autoDrafts(why === "sample" ? SAMPLE_WHY : `${job.result.added} new files`); },
+    ENV, (r) => why === "timer" && !!r && !["new", "added", "retagged", "kept", "look"].some((k) => r[k]));
 }
 /* Drafts from new footage, by themselves: when the watcher or a Google Photos import brings in new clips, the
    studio proposes a few reels from the last days' footage (different looks, the learned choices) and renders
@@ -1755,6 +1705,11 @@ async function autoDrafts(why) {
   if (made.length) writeEvent("note", { text: `${made.length} new reel${made.length > 1 ? "s" : ""} from ${why}, being made now. Each comes to Review when it is finished.` });
   console.log(`[auto-drafts] ${why}: ${made.map((m) => m.slug).join(", ") || "none"}`);
 }
+/* A camera's day as a Short (server/daily.mjs, py/studio/daily.py): off until a person turns a camera on. */
+const DAILY = dailyShorts({ DATA, QUIET, ask, startTask, startRender, diskGuard, writeEvent, ENV,
+  busy: () => Boolean(running || queue.length || jobs.get("footage")?.status === "running" || jobs.get("daily")?.status === "running") });
+setTimeout(() => DAILY.tick(), 5 * 60_000).unref();
+setInterval(() => DAILY.tick(), 10 * 60_000).unref();
 function watchView() {
   return { every: watch.every, last: watch.last ? new Date(watch.last).toISOString() : null, why: watch.why,
     next: watch.next ? new Date(watch.next).toISOString() : null };
@@ -1774,7 +1729,7 @@ async function tickPosts() {
     if (jobs.get("post-due")?.status === "running") return;
     const rows = await ask({ cmd: "posts" });
     const now = Date.now();
-    if (rows.some((r) => r.status === "queued" && r.at && Date.parse(r.at) <= now && !(retryAfter(r.note) > now))) startTask("post-due", "post", ["publish", "--due"]);
+    if (dueNow(rows, retryAfter, now)) sendDue("post-due", DATA, ENV);
     // Once an hour: an Instagram Story beside every reel booked on YouTube (py/studio/publish.py stories_from_schedule;
     // the owner, 16 Nov). It queues nothing until Instagram is reachable through the Facebook connection.
     if (now - tickPosts.stories > 3600e3 && jobs.get("post-stories")?.status !== "running") {
@@ -1782,6 +1737,13 @@ async function tickPosts() {
       startTask("post-stories", "post", ["publish", "--stories"]);
     }
   } catch { /* the helper is starting or busy; next minute */ }
+}
+/* One round of "send what is due" for a project, only when it could find something new (recovery.mjs dueGate): a post that
+   waits for its approval was looked at every minute, and every other project every 5 minutes, all day. */
+const DUE = dueGate();
+function sendDue(key, dataDir, env) {
+  const stamp = fileStamp(join(dataDir, "catalog", "catalog.sqlite"));
+  if (DUE.needed(key, stamp)) startTask(key, "post", ["publish", "--due"], (j) => DUE.ran(key, stamp, j.result?.next), env, (r) => !!r && r.results.every((x) => x.status === "held"));
 }
 tickPosts.stories = 0;
 setInterval(tickPosts, 60_000);
@@ -1806,7 +1768,8 @@ function tickOtherPosts() {
   for (const o of all) {
     if (o.id === open || !/^[a-z0-9-]{1,60}$/.test(o.id) || jobs.get(`post-due-${o.id}`)?.status === "running") continue;
     if (o.ws && !existsSync(join(String(o.ws.env?.STUDIO_DATA || ""), "catalog"))) continue;  // a project with no data yet
-    startTask(`post-due-${o.id}`, "post", ["publish", "--due"], null, projectEnv(o.ws));
+    const env = projectEnv(o.ws);
+    sendDue(`post-due-${o.id}`, String(env.STUDIO_DATA || join(ROOT, "data")), env);
   }
 }
 setInterval(tickOtherPosts, 5 * 60_000).unref();
@@ -1991,17 +1954,7 @@ function startUpload(slug, { at, privacy }) {
   const args = ["youtube", "upload", slug, "--privacy", privacy || "private", ...(at ? ["--at", at] : [])];
   const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env: ENV, windowsHide: true });
   let err = "";
-  child.stdout.on("data", (chunk) => {
-    for (const line of chunk.toString().split(/\r?\n/)) {
-      const stage = /^STAGE (\d+)\/(\d+) (.*)$/.exec(line);
-      const step = /^PROGRESS (\d+)\/(\d+) (.*)$/.exec(line);
-      if (stage) Object.assign(job, { stage: +stage[1], stages: +stage[2], done: 0, of: 0, label: stage[3] });
-      else if (step) Object.assign(job, { done: +step[1], of: +step[2], label: step[3] });
-      else if (line.startsWith("RESULT ")) job.result = JSON.parse(line.slice(7));
-      else continue;
-      broadcast("job", job);
-    }
-  });
+  followJob(child, job, { changed: () => broadcast("job", job) });
   child.stderr.on("data", (c) => { err += c; });
   child.on("exit", (code) => {
     job.ended = Date.now();
@@ -2052,7 +2005,7 @@ function endHelperJob(job, status, message) {
   if (status === "done") Object.assign(job, { stage: job.stages, done: 1, of: 1 });
   else job.lines.push(message);
   recordJob(job);
-  if (job.slug === "helper-perf") { perfCache.clear(); warmPerf(); }  // new readings: Results and the planner read them
+  if (job.slug === "helper-perf" && !job.idle) { perfCache.clear(); warmPerf(); }  // new readings: Results and the planner read them
   broadcast("job", job, true);
 }
 /** Queue one scheduling job. batch: shared by a week's jobs, so one "sign in" stops the rest on that network. */
@@ -2096,19 +2049,11 @@ function startHelperSchedule({ slug, network, at, postId, rehearse = false, batc
     Object.assign(job, { status: "running", started: Date.now(), label: `opening ${network}` });
     broadcast("job", job, true);
     const sized = await chromeSized(again.what.file, manifests().find((x) => x.slug === slug)?.durationSec, (label) => { job.label = label; broadcast("job", job); });
-    const r = await helperSchedule({ home: HOME_DIR, network, file: sized, text: again.what.text, at, rehearse,
+    const press = (reached) => helperSchedule({ home: HOME_DIR, network, file: sized, text: again.what.text, at, rehearse,
       extra: { ...again.what.extra, project: ACTIVE_WS?.id || "main", account: channelsView().channels.find((c) => c.id === network)?.account || "", otherLocations: otherListings(), ...(GBP_LOCATION ? { location: GBP_LOCATION } : {}), ...(LINKEDIN_PAGE ? { linkedinPage: LINKEDIN_PAGE } : {}) },
-      onStep: (label, stage, stages) => { Object.assign(job, { label, stage, stages }); broadcast("job", job); } });
+      onStep: (label, stage, stages) => { reached(stage); Object.assign(job, { label, stage, stages }); broadcast("job", job); } });
+    const r = rehearse ? await press(() => {}) : await handOver({ ask, slug, network, at, postId, press });
     if (r.state === "signin") batch?.signin?.add(network);
-    if (r.state === "scheduled") {
-      try {
-        const id = postId ?? (await ask({ cmd: "posts", action: "plan", slug, network, at })).id;
-        await ask({ cmd: "posts", action: "booked", id, url: r.proof?.url || "", at });
-        r.postId = id;
-      } catch (e) {
-        r.message += ` It is scheduled on the site, but the posting log could not be updated (${String(e.message || e).split(/\r?\n/)[0]}): add it as booked by hand.`;
-      }
-    }
     job.result = r;
     endHelperJob(job, ["scheduled", "rehearsed"].includes(r.state) ? "done" : "error", r.message);
   }).catch((e) => endHelperJob(job, "error", `The helper stopped: ${String(e.message || e).split(/\r?\n/)[0]}`));
@@ -2198,6 +2143,8 @@ function startStopBookings({ from, networks = [], slugs = [], overCap = 0 }) {
 /* Performance from the networks' own pages (TikTok, X, Pinterest, Google Maps, LinkedIn), read in your Chrome by the
    helper: read only. Each reading is stored like /api/perf/manual with source "browser"; one job, in the helper lane. */
 const SPECIFIC_POST = /\/status\/\d+|\/pin\/\d+|\/video\/\d+|\/feed\/update\/urn/;
+const PERF_TRIES = join(DATA, "perf-tries.json");
+const perfTries = () => { try { return waitLonger(JSON.parse(readFileSync(PERF_TRIES, "utf8"))); } catch { return waitLonger(); } };
 function startPerfBrowser({ networks = [], why = "asked" } = {}) {
   const key = "helper-perf";
   const prev = jobs.get(key);
@@ -2210,12 +2157,16 @@ function startPerfBrowser({ networks = [], why = "asked" } = {}) {
     broadcast("job", job, true);
     const { needsNumbers = [] } = await perf("needs", networks.length ? { networks } : {});
     const ms = manifests();
-    const items = needsNumbers.filter((n) => PERF_NETWORKS.includes(n.network)).map((n) => {
+    // A post that could not be read waits longer each time (1, 2, 4 hours, at most a day). A person who asks gets them all.
+    const later = perfTries(), wait = (n) => `${n.post_id} ${n.checkpoint}`;
+    const wanted = needsNumbers.filter((n) => PERF_NETWORKS.includes(n.network)), now = why === "timer" ? wanted.filter((n) => later.ready(wait(n))) : wanted;
+    const items = now.map((n) => {
       const what = (() => { try { return postFor(ms.find((m) => m.slug === n.slug), n.network); } catch { return null; } })();
       return { ...n, hint: what?.text?.split("\n").find((l) => l.trim()) || "" };
     });
     if (!items.length) {
-      job.result = { stored: [], left: [], summary: "Every post that is out already has its numbers for now." };
+      if (why === "timer") job.idle = wanted.length ? "waiting" : "nothing";
+      job.result = { stored: [], left: [], summary: wanted.length ? `${wanted.length} post${wanted.length === 1 ? "" : "s"} could not be read before; they are tried again later.` : "Every post that is out already has its numbers for now." };
       return endHelperJob(job, "done", job.result.summary);
     }
     // Each network's account name from Settings (Pinterest finds an unlinked pin on its own page by title).
@@ -2245,6 +2196,9 @@ function startPerfBrowser({ networks = [], why = "asked" } = {}) {
         if (own && !SPECIFIC_POST.test(r.url || "")) await ask({ cmd: "posts", action: "link", id: r.post_id, url: own }).catch(() => {});
       } catch (e) { left.push({ post_id: r.post_id, network: r.network, slug: r.slug, state: "failed", message: String(e.message || e).split(/\r?\n/)[0] }); }
     }
+    const got = new Set(stored.map((x) => x.post_id)), signedOut = new Set(left.filter((x) => x.state === "signin").map((x) => x.post_id));
+    for (const n of now) if (got.has(n.post_id)) later.worked(wait(n)); else later.failed(wait(n), Date.now(), signedOut.has(n.post_id) ? 3 * 3600e3 : undefined);
+    try { writeWhole(PERF_TRIES, JSON.stringify(later.tries)); } catch { /* tried again next hour, as before */ }
     // A post that shows no counts yet (state "missing": too new, or the site has not counted it) is not a failure: it
     // is read again on the next hourly round. Only a real problem (sign-in, a failed read, a page whose counts the
     // studio no longer understands: `unread`) makes the job an error.
@@ -2269,11 +2223,13 @@ function loadHistory() {
       .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
   } catch { return []; }
 }
+/* Rounds that found nothing filled the history (15,635 of 22,637 lines on 28 Dec 2026): they go to jobs.old.jsonl once. */
+if (!QUIET) shorterLog(join(RENDERS, "jobs.jsonl"), (r) => /^post-due(-|$)/.test(r.slug || "") && r.status === "done" && r.last === "finished");
 const history = loadHistory();
 /* The Problems list: problems.json beside the project's data, checked every 5 minutes and after each job. */
 // A look-only studio (STUDIO_QUIET) starts from the running studio's list but keeps its own copy, never rewriting it.
 const PROBLEMS = problemStore(join(DATA, "problems.json"), QUIET ? { saveTo: join(DATA, "tmp", `problems-${PORT}.json`) } : {});
-const PROBLEM_KINDS = { build: "make", remix: "remix", versions: "re-cut", vlog: "long video", vlogup: "upload", publish: "post", upload: "upload", product: "product video" };
+const PROBLEM_KINDS = { build: "make", remix: "remix", versions: "re-cut", vlog: "long video", vlogup: "upload", publish: "post", upload: "upload", product: "product video", openings: "three openings" };
 /* What a job did, in words ("helper-perf" is "Reading view numbers"): [English, Japanese], or null for a reel's own name. */
 function jobWords(slug = "") {
   if (slug === "helper-perf") return ["Reading view numbers", "再生数の読み取り"];
@@ -2281,6 +2237,7 @@ function jobWords(slug = "") {
   if (slug === "footage") return ["Checking footage folders", "素材フォルダの確認"];
   if (/^live-/.test(slug)) return ["The went-live check", "公開の確認"];
   if (/^post-due-/.test(slug)) return ["Posting what was due", "予定の投稿"];
+  const op = /^openings-(.+)$/.exec(slug); if (op) return [`Three openings of ${op[1]}`, `${op[1]}の3つの出だし`];
   const v = /^vlog-(\d+)$/.exec(slug); if (v) return [`Long video part ${v[1]}`, `長い動画のパート${v[1]}`];
   const h = /^helper-(.+?)-(line-oa|(?:instagram|photo)-story|[a-z]+)$/.exec(slug); if (h) return [`Posting ${h[1]} through your Chrome (${h[2]})`, `Chrome経由の投稿：${h[1]}（${h[2]}）`];
   return null;
@@ -2310,6 +2267,7 @@ function noteJobProblem(job) {
   const reelJob = ["build", "remix"].includes(job.kind) && SLUG_RX.test(job.slug || "");
   const fix = verUse ? ["Versions", "バージョン", "#/versions"] : /^vlog/.test(job.slug || "") ? ["Long videos", "長い動画", "#/videos"]
     : job.kind === "product" ? ["Product videos", "プロダクト動画", "#/product"]
+    : job.kind === "openings" ? ["Open the reel", "リールを開く", `#/reel/${job.slug.slice(9)}`]
     : reelJob ? ["Open the reel", "リールを開く", `#/reel/${job.slug}`] : ["See the log", "ログを見る", "#/log/activity"];
   const last = String((job.lines || []).slice(-1)[0] || job.label || "");
   const cause = jobCause(job.lines || [], last);
@@ -2347,7 +2305,8 @@ async function tickProblems() {
     let readErrs = {};
     try { readErrs = readErrors(DATA); } catch { /* no numbers read yet */ }
     for (const id of supersededHelperRuns(PROBLEMS.open(), Array.isArray(posts) ? posts : [])) PROBLEMS.clear(id);  // over: the network booked fine since
-    if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, parts, connections, perf: perfNow, reach, aiHealth, readErrors: readErrs, zone: { audience: AUDIENCE_TZ, here: Intl.DateTimeFormat().resolvedOptions().timeZone, networks: (channelsView().channels || []).filter((c) => c.chrome && !c.off).map((c) => c.id) }, backup: { ...backupFile(DATA, "backup-last.json"), on: backupFile(DATA, "backup.json").on !== false } }))) writeEvent("problems", { count: PROBLEMS.open().length });
+    const asks = await ask({ cmd: "asks" }).catch(() => null);  // questions a reel still has to answer
+    if (PROBLEMS.checked(findProblems({ posts: Array.isArray(posts) ? posts : [], reviews, asks, parts, connections, perf: perfNow, reach, aiHealth, readErrors: readErrs, zone: { audience: AUDIENCE_TZ, here: Intl.DateTimeFormat().resolvedOptions().timeZone, networks: (channelsView().channels || []).filter((c) => c.chrome && !c.off).map((c) => c.id) }, backup: { ...backupFile(DATA, "backup-last.json"), on: backupFile(DATA, "backup.json").on !== false } }))) writeEvent("problems", { count: PROBLEMS.open().length });
     ALERTS.tick();  // tells the person away from the computer (server/notify.mjs): not waited for, never throws
   })().finally(() => { problemsRunning = null; });
   return problemsRunning;
@@ -2363,14 +2322,16 @@ try {  // a project switch, said once in the project it switched to
     ja: { title: `このスタジオは「${sw.from === "the main project" ? "メインのプロジェクト" : sw.from}」から切り替わりました`, detail: `${new Date(sw.at).toLocaleString("ja-JP")}。もう一方のプロジェクトの予約投稿は裏で投稿され続けます。プロジェクトメニューからいつでも戻せます。`, fix: "プロジェクト" } }, 2);
 } catch { /* no switch */ }
 
-function recordJob(job) {
-  noteJobProblem(job);
+/** again: this failure is being tried once more, so it is written down but nobody is called. */
+function recordJob(job, { again = false } = {}) {
+  if (!again && job.idle !== "waiting") noteJobProblem(job);
+  if (job.idle) return;
   if (job.kind === "ai") setTimeout(() => tickProblems().catch(() => {}), 1500);  // a service may have run out during it
   const row = {
     slug: job.slug, kind: job.kind, status: job.status, started: new Date(job.started || job.queued).toISOString(),
     ended: new Date(job.ended || Date.now()).toISOString(), seconds: Math.round(((job.ended || Date.now()) - (job.started || job.queued)) / 1000),
     last: job.status === "error" ? (job.lines || []).slice(-1)[0] || "" : job.label || "",
-    ...(job.stageAt ? { stageSec: stageSeconds(job) } : {}), ...(job.status === "error" && job.stages ? { stage: job.stage, stages: job.stages } : {}),
+    ...(again ? { again } : {}), ...(job.stageAt ? { stageSec: stageSeconds(job) } : {}), ...(job.status === "error" && job.stages ? { stage: job.stage, stages: job.stages } : {}),
   };
   addJob(history, row);
   if (["build", "remix"].includes(job.kind) && job.status === "done") autoScore(job.slug);
@@ -2445,7 +2406,7 @@ function jobView(job) {
   return { slug: job.slug, kind: job.kind, status: job.status, position: pos, stage: job.stage, stages: job.stages,
     done: job.done || 0, of: job.of || 0, pct: jobPct(job), label: job.label, result: job.result || null,
     lines: job.lines.slice(-6), seconds: Math.round(((job.ended || Date.now()) - from) / 1000), eta: jobEta(job),
-    cancellable: (["build", "remix", "product"].includes(job.kind) || job.slug === "stills") && ["queued", "running"].includes(job.status),
+    cancellable: (QUEUE_KINDS.includes(job.kind) || job.slug === "stills") && ["queued", "running"].includes(job.status),
     ...(job.stageAt && from ? { stageAt: Object.fromEntries(Object.entries(job.stageAt).map(([k, t]) => [k, Math.max(0, Math.round((t - from) / 1000))])) } : {}),
     ...(["build", "remix"].includes(job.kind) ? { typical: medianSeconds(history, job.kind), stageTypical: stageTypical(job.kind) } : {}),
     ...(job.causeOf ? { cause: job.causeOf } : {}) };
@@ -2488,7 +2449,7 @@ function reelGb() {
 }
 function healthView() {
   encoders ??= probeEncoders(FFMPEG);
-  const facts = systemFacts({ dataDir: DATA, mediaDir: MEDIA, python: PY, ffmpeg: FFMPEG, helper: helperState, helperError, encoders, reelGb: reelGb(), history });
+  const facts = systemFacts({ dataDir: DATA, mediaDir: MEDIA, python: PY, ffmpeg: FFMPEG, helper: helper.state.at, helperError: helper.state.error, helperRestarts: helper.state.restarts, encoders, reelGb: reelGb(), history });
   const current = buildId(SERVED);
   let version = "";
   try { version = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version; } catch { /* optional */ }
@@ -2527,7 +2488,7 @@ function restartSelf() {
   } catch (e) { console.error(`[restart] server.log: ${e.code || e.message}; the new server starts without it`); }
   const child = spawn(process.execPath, [SELF], { cwd: ROOT, env: SHELL_ENV, detached: true, stdio: ["ignore", fd, fd], windowsHide: true });
   child.unref();
-  if (helper) killTree(helper);
+  helper.stop();
   server.close();
   doorSwitch(false);
   for (const res of streams) res.end();
@@ -2670,7 +2631,6 @@ const body = (req) => readJson(req).then(localPlaces);
    through DNS rebinding (Host check) or make it act through a cross-site POST (Origin check). */
 /* Networks with a one-click sign-in (POST /api/connect/start, GET /oauth/<network>). localhost is in LOCAL_HOST
    on purpose: Facebook's login returns to http://localhost:<port>/oauth/facebook. */
-const SIGNIN_NETS = ["bluesky", "facebook"];
 // STUDIO_API_TOKEN (optional, .env): every caller must carry it (server/trust.mjs tokenOk). Empty = off, as before.
 const API_TOKEN = String(pick("STUDIO_API_TOKEN", "")).trim();
 /* Server mode (docs/self-host.md): STUDIO_HOST other than loopback, or STUDIO_ALLOWED_HOSTS, opens the studio beyond this
@@ -2772,6 +2732,63 @@ const ALERTS = createAlerts({ data: DATA, studio: PKG.version, tz: AUDIENCE_TZ, 
     const [o, posts] = await Promise.all([sharedRead("overview", () => ask({ cmd: "overview" })), sharedRead("posts", () => ask({ cmd: "posts" }))]).catch(() => []);
     return { problems: PROBLEMS.open(), reels: Array.isArray(posts) ? o?.reels || null : null, posts, busy: [...jobs.values()].filter((j) => ["queued", "running"].includes(j.status)).map((j) => j.slug), plan: filmingDay() };
   } });
+/* One prompt setup (server/setup.mjs): what each setting is now, and how it is saved. Every value goes through the same
+   saving as the page's own forms, so the same checks hold. */
+const SETUP_BRAND = { "project.name": "name", "project.nameEn": "nameEn", "project.about": "about", "project.link": "link", "project.handle": "handle", "project.hashtags": "tags", "project.place": "place", "project.banned": "banned", "project.noPrices": "noPrices" };
+const setupJson = (/** @type {string} */ name) => JSON.parse(readFileSync(join(ROOT, "shared", name), "utf8"));
+const setupTheme = (/** @type {any} */ t) => ({ title: t.title, hook: { ja: t.hook, en: t.hookEn || "" }, lines: t.lines.map((/** @type {string} */ l, /** @type {number} */ n) => ({ ja: l, en: t.linesEn[n] || "" })), shots: t.shots, shotsEn: t.shotsEn.length ? t.shotsEn : t.shots, tags: t.tags });
+/** A starter story in the person's language, as Make's own cards save it (server/ui/js/21-make.js mkStoryTheme). */
+const setupStory = (/** @type {any} */ t, /** @type {boolean} */ ja) => { const both = (/** @type {any} */ x) => ({ ja: (ja ? x?.ja : x?.en) || "", en: ja ? x?.en || "" : "" });
+  return { title: both(t.title).ja, hook: both(t.hook), lines: (t.lines || []).map(both), shots: ja && t.shotsJa?.length === t.shots.length ? t.shotsJa : t.shots, shotsEn: t.shots, tags: t.tags || [], style: t.style || "column" }; };
+async function setupFacts() {
+  const [b, live, ui, themes, sources] = await Promise.all([ask({ cmd: "brand" }), liveSettings(), uiView(), ask({ cmd: "themes" }), pyResult(["sources", "list"])]);
+  const g = GAME_KEPT.read(), tz = zoneKept || AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone, nets = channelsView().channels;
+  const stories = setupJson("starter-stories.json").stories, genres = setupJson("genre-presets.json").presets;
+  return {
+    now: { ...Object.fromEntries(Object.entries(SETUP_BRAND).map(([id, k]) => [id, k === "banned" || k === "noPrices" ? b.rules[k] : b[k] ?? null])),
+      "project.timezone": tz, "page.level": ui.level, networks: nets.filter((c) => !c.off).map((c) => c.id),
+      ...Object.fromEntries([["plan", ["on", "hour", "aheadDays", "themeDays", "tiktokPerDay"]], ["drafts", ["on", "perDay", "queueDays"]], ["learn", ["steer", "explore"]]].flatMap(([k, list]) => list.map((x) => [`${k}.${x}`, live[k][x]]))),
+      "goals.on": g.on !== false, ...Object.fromEntries(["film", "make", "post"].map((k) => [`goals.${k}`, g.sizes?.[k] ?? null])), "goals.filmDay": g.plan || null },
+    fixed: [...(b.editable ? [] : Object.keys(SETUP_BRAND)), ...(process.env.STUDIO_TZ ? ["project.timezone"] : [])],
+    networks: nets.map((c) => ({ id: c.id, name: c.name || c.id })), presets: [...stories, ...genres].map((p) => ({ id: p.id, what: p.about.en, name: p.theme.title, hook: p.theme.hook, ...(stories.includes(p) && !p.any ? { own: p.kind } : {}) })), themes, folders: sources.sources.map((s) => s.path), today: wall(Date.now(), tz).day,
+  };
+}
+async function setupWrite(/** @type {string} */ set, /** @type {any} */ to, lang = "en") {
+  if (SETUP_BRAND[set]) return void await ask({ cmd: "brand_save", brand: { [SETUP_BRAND[set]]: to } });
+  const [area, key] = set.split(".");
+  if (["plan", "drafts", "learn"].includes(area)) return void await ask({ cmd: "live", action: "settings", set: { [area]: { [key]: to } } });
+  if (area === "goals") return GAME_KEPT.save(key === "on" ? { on: to } : key === "filmDay" ? { plan: to } : { sizes: { [key]: to } }, [], wall(Date.now(), AUDIENCE_TZ).day);
+  if (set === "page.level") return writeLevel(UI_FILE, to, true);
+  if (set === "networks") { for (const c of channelsView().channels) if (!c.off !== to.includes(c.id)) setNetwork(c.id, { on: to.includes(c.id) }); return; }
+  if (set === "project.timezone") {
+    keepTimeZone(to, { ROOT, ACTIVE_WS, readWorkspaces, writeWorkspaces });
+    restartPending = true;  // read at the start; an upload or an import that runs is waited for
+    setTimeout(() => { if (!vlogChain) restartWhenIdle(); }, 1500);
+    return;
+  }
+  if (set === "footage.folder") { await pyResult(["sources", "add", to, "--mode", "trusted"]); startWatch("added a folder"); return { path: to }; }
+  const taken = await ask({ cmd: "themes" }), free = (/** @type {string} */ k) => { let key = k; for (let n = 2; taken[key]; n++) key = `${k.slice(0, 20)}-${n}`; return key; };
+  const story = set === "theme.preset" && setupJson("starter-stories.json").stories.find((/** @type {any} */ s) => s.id === to);
+  const made = story ? await ask({ cmd: "theme_save", key: free(to), theme: setupStory(story.theme, lang === "ja") })
+    : set === "theme.preset" ? await ask({ cmd: "genre_apply", id: to, key: free(to), lang })
+    : await ask({ cmd: "theme_save", key: free(to.key || "my-theme"), theme: setupTheme(to) });
+  return { key: made.key, was: JSON.stringify((await ask({ cmd: "themes" }))[made.key]?.edit || null) };
+}
+/* Undo takes away only what the setup added. A theme the person has worked on since stays. */
+async function setupRemove(/** @type {string} */ set, /** @type {any} */ made) {
+  if (set === "footage.folder") return pyResult(["sources", "remove", made.path]);
+  const t = (await ask({ cmd: "themes" }))[made.key];
+  if (!t) return;
+  if (JSON.stringify(t.edit || null) !== made.was) throw new Error("You changed this theme since, so it stays.");
+  await ask({ cmd: "theme_delete", key: made.key });
+}
+const SETUP = createSetup({ file: QUIET ? join(DATA, "tmp", `setup-${PORT}.json`) : join(DATA, "setup.json"), facts: setupFacts, write: setupWrite, remove: setupRemove, changed: () => writeEvent("setup", {}),
+  check: async (set, to) => {
+    if (set === "footage.folder") { const at = folderArg(to); if (!at || !existsSync(at) || !statSync(at).isDirectory()) throw new Error("There is no such folder on this computer."); }
+    if (set === "theme.add") await ask({ cmd: "theme_check", key: to.key || "my-theme", theme: setupTheme(to) });
+    return to;
+  } });
+const SETUP_CHAT = createSetupChat({ setup: SETUP, whyBad, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, changed: () => writeEvent("setup", {}), launch: (system) => ASSISTANT.talk(system) });
 /* What Settings › Claude & API shows and its test starts: this computer's real paths, never the token itself. The port
    goes in only when the MCP server would not find it by itself (it reads .env); a token that is not in .env has to be
    filled in by the person. */
@@ -2788,7 +2805,7 @@ const ASSISTANT = createAssistant({ dir: DATA, command: () => ({ ...agentConnect
     jobs.set("assistant", J);
     broadcast("job", J, !on);
   } });
-process.on("exit", () => ASSISTANT.kill());
+process.on("exit", () => { ASSISTANT.kill(); SETUP_CHAT.close(); });
 /* The groups of routes in server/routes/, asked one after another; each hands in what its routes need. Every path belongs to
    one group only, so their order does not matter. */
 const ROUTES = [
@@ -2798,18 +2815,20 @@ const ROUTES = [
   productRoutes({ DATA, PRODUCT, PV_PRESETS, dropUpload, PV_NAME, pvFormat, pvParse, pvBusy, pvTurn, pvRun, pvEncoding, pvFail, jobs, diskGuard, startRender, jobView, send, sendFile, body }),
   youtubeRoutes({ PORT, pyResult, ask, startUpload, jobView, reviewRows, send, body }),
   connectionsRoutes({ PORT, HOME_DIR, pyRun, ask, send, body, SIGNIN_NETS }),
+  pluginsRoutes({ ask, send, body, channelsView }),
   postsRoutes({ QUIET, pick, AUDIENCE_TZ, py, pyResult, autoRuns, lastLesson, liveSettings, runChecks, autoReady, autoPlan, ICS_PREFIX, ask, jobs, startTask, AUTO_DRAFTS_ENV, draftsPerDay,
     draftsToday, draftsState, watchView, autoReplaceState, saveAutoReplace, staleBookings, swapping, tickReplace, startHelperReplace, STOP_KEY, startStopBookings, jobView, reviewRows, send,
-    body, state: { get planning() { return Boolean(planning); }, get checking() { return Boolean(checking); } } }),
+    body, questionGone, state: { get planning() { return Boolean(planning); }, get checking() { return Boolean(checking); } } }),
   chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
     startPerfBrowser, jobView, manifests, reviewRows, send, allowed, body, shareLink }),
   workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, projectsSummary, cleanName, setPending, createWorkspace,
     forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
   explainersRoutes({ DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body }),
   stillsRoutes({ STORY_FORMATS, DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
-  footageRoutes({ jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView,
+  footageRoutes({ jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView, daily: DAILY,
     manifests, reviewRows, send, allowed, body }),
   wordsRoutes({ ROOT, words, replayPy, ask, askWorker, send, body }),
+  asksRoutes({ ask, startRender, startTask, jobs, jobView, diskGuard, tickProblems, send, sendFile, body }),
   versionsRoutes({ DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   resultsRoutes({ research, engage, researchInput, perf, perfInput, perfQuery, perfCache, perfCached, comments, ask, startScoreAll, jobView, send, body }),
   editorRoutes({ PREMISE_PARTS, ask, askWorker, jobs, diskGuard, startRender, broadcast, jobView, send, body }),
@@ -2821,6 +2840,8 @@ const ROUTES = [
   gameRoutes({ view: gameView, keep: GAME_KEPT, body, send, today: () => wall(Date.now(), AUDIENCE_TZ).day, tz: AUDIENCE_TZ }),
   agentRoutes({ log: AGENTS, command: agentConnect, send }),
   assistantRoutes({ assistant: ASSISTANT, body, send, guard: diskGuard }),
+  setupRoutes({ setup: SETUP, body, send, chat: SETUP_CHAT,
+    guard: () => { if (QUIET) throw new SetupError("This studio is for looking only: it changes no setting.", "conflict", 409); } }),
 ];
 /* Scripts run only from the studio's own page, each marked with a number made for that one answer: text from a project
    file, a comment or a web page that got into the page as HTML cannot run (security review 24 Dec 2026). Pictures and
@@ -2901,7 +2922,7 @@ async function answer(req, res) {
     if (req.method === "GET" && url.pathname === "/") {
       // The optional Mushi Mushi report button (docs/integrations.md): off unless .env names a Mushi app and its key.
       const mushi = { MUSHI_PROJECT_ID: process.env.MUSHI_PROJECT_ID || FILE_ENV.MUSHI_PROJECT_ID, MUSHI_API_KEY: process.env.MUSHI_API_KEY || FILE_ENV.MUSHI_API_KEY };
-      const nonce = randomBytes(18).toString("base64"), page = withReportButton(linkedPage(ROOT), mushi);
+      const nonce = randomBytes(18).toString("base64"), page = withReportButton(withNets(linkedPage(ROOT), netsNow()), mushi);
       res.setHeader("content-security-policy", pagePolicy(nonce, page.includes("mushi.loader.global.js")));
       return sendText(res, 200, page.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-studio-build": BUILD });
     }
@@ -2952,7 +2973,7 @@ async function answer(req, res) {
       }
       if (other) return send(res, 409, { error: `${other.slug} is busy (${other.kind}: ${other.label}). Restart when it finishes.` });
       // Renders resume after the restart (renders/queue.json), the interrupted one first: no need to wait for them.
-      saveQueue(); queueFrozen = true;
+      keepQueue();
       for (const j of busy) { j.cancelled = true; killTree(j.child); }
       send(res, 200, { restarting: true, from: BUILD });
       return restartSelf();
@@ -3097,6 +3118,7 @@ async function answer(req, res) {
       if (act === "approve") args.push("--copy-later");
       const result = await py(args, 600_000);
       if (act === "approve" && result.code === 0) startTask(`ready-${payload.slug}`, "ready", ["ready", payload.slug]);
+      if (act === "reject" && result.code === 0) await questionGone(payload.slug.replace(/^story-/, ""));
       return send(res, result.code === 0 ? 200 : 400, result.code === 0 ? result.out : result.err, "text/plain; charset=utf-8");
     }
     // An API caller (lazycow client, MCP, a script) gets a JSON answer that says what is wrong and where the list is.
@@ -3144,7 +3166,7 @@ server.once("listening", () => {
   if (MODE.remote) console.log(`server mode: listening on ${MODE.bind}:${PORT}, answering ${MODE.extra.join(", ") || "loopback"} with the API token required (docs/self-host.md)`);
   // Work that runs before the port is free (a restart waiting for the old server to let go) may have started the
   // helper already: a second start orphaned the first, a whole Python with its model loaded (Kenya, 14 Nov).
-  if (!helper) startHelper();
+  helper.start();  // nothing when it runs already
   // The helper's first reel list loads its models and reads every reel (30 to 50 s on 2 Dec 2026, against 4 to 8 s after):
   // asked now, so a page opened after a restart shares this call (sharedRead) or finds the helper warm.
   sharedRead("overview", () => ask({ cmd: "overview" })).catch(() => {});

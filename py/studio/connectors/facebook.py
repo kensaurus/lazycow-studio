@@ -50,6 +50,7 @@ from datetime import datetime
 from pathlib import Path
 
 from studio.config import DATA as CONFIG
+from studio.connectors import kit
 from studio.youtube import SECRETS, _call, _json, _protect, _unprotect, _write_secret
 
 NAME = "Facebook"
@@ -232,6 +233,19 @@ def _get(path: str, token: str, **params) -> tuple[int, dict, bytes]:
     q = urllib.parse.urlencode({**params, "access_token": token})
     status_, _, body = _http("GET", f"{GRAPH}/{path}?{q}")
     return status_, _json(body), body
+
+
+def linked_instagram(creds: dict, fields: str) -> dict:
+    """The Instagram account linked to the Page, with the fields asked for, or a RuntimeError saying what is missing."""
+    code, data, body = _get(str(creds.get("page_id") or ""), creds["token"], fields="instagram_business_account{%s}" % fields)
+    if code != 200:
+        raise RuntimeError(_fb_error(code, body))
+    ig = data.get("instagram_business_account") or {}
+    if not ig.get("id"):
+        raise RuntimeError("Facebook does not show an Instagram account for this Page: link the Instagram professional account "
+                           "to the Page in Meta Business Suite, then connect Facebook again and allow instagram_basic and "
+                           "instagram_content_publish")
+    return ig
 
 
 def _post_form(path: str, token: str, form: dict) -> tuple[int, dict, bytes]:
@@ -518,6 +532,30 @@ def delete(remote_id: str) -> None:
     raise RuntimeError(_fb_error(status_, body))
 
 
+def _reel_out(video_id: str, token: str) -> tuple[int, dict, bytes] | None:
+    """The answer the publishing step would have given, when Facebook has published or scheduled this reel."""
+    status_, d, _ = _get(video_id, token, fields="status")
+    phase = (d.get("status") or {}).get("publishing_phase") or {}
+    return (200, {"success": True}, b"") if status_ == 200 and phase.get("publish_status") in ("published", "scheduled") else None
+
+
+def ig_out(ig_id: str, container: str, token: str, edge: str) -> tuple[int, dict, bytes] | None:
+    """The same for Instagram ("media" for a reel, "stories" for a Story): the upload says PUBLISHED, and the newest
+    one there, when it is minutes old, is the post. Its number may stay unknown; that it is out does not."""
+    status_, d, _ = _get(container, token, fields="status_code")
+    if status_ != 200 or d.get("status_code") != "PUBLISHED":
+        return None
+    media = ""
+    try:
+        _, rows, _ = _get(f"{ig_id}/{edge}", token, fields="id,timestamp", limit="1")
+        newest = (rows.get("data") or [{}])[0]
+        if time.time() - datetime.fromisoformat(str(newest.get("timestamp"))).timestamp() < 600:
+            media = str(newest.get("id") or "")
+    except (RuntimeError, ValueError):
+        pass
+    return 200, {"id": media, "out": True}, b""
+
+
 def post(video: Path, text: str, at: datetime | None = None) -> dict:
     video = Path(video)
     if not video.exists():
@@ -554,7 +592,7 @@ def post(video: Path, text: str, at: datetime | None = None) -> dict:
         form.update(video_state="SCHEDULED", scheduled_publish_time=str(ts))
     else:
         form["video_state"] = "PUBLISHED"
-    status_, done, body = _post_form(f"{page_id}/video_reels", token, form)
+    status_, done, body = kit.last_step(NAME, lambda: _post_form(f"{page_id}/video_reels", token, form), lambda: _reel_out(video_id, token))
     if status_ != 200 or not done.get("success"):
         raise RuntimeError(_fb_error(status_, body) + " (the reel was uploaded but not published)")
 
