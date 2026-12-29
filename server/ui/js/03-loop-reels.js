@@ -182,37 +182,31 @@ function renderReels() {
   mkPicksSync(); mkFootWatch();  // the ticks are kept per project (BL-136); the footage numbers follow new reels (BL-134)
   if (!SEGMENTS.includes(homeFilter)) homeFilter = "all";
   const counts = stateCounts(R);
-  // One console for every video type (server/ui/js/22-console.js): the type and the stage in one navigation above
-  // (cxNav, drawn by subTabs), then theme and network here.
-  const other = vxSel === "vlog" || vxSel === "photo";
+  // One console for every video type (server/ui/js/22-console.js). What is looked for, the kind, the stage, the theme and
+  // the network are the same choices on the wall (69-wall.js) and on the desk (46-full-window.js).
+  const other = vxSel === "vlog" || vxSel === "photo", terms = wlTerms();
   vxLoadPerf();
-  const shown = vxFilter(R, vxSel).filter((r) => !r.house && cxKeep(r, homeFilter) && reelPicked(r))
-    .sort((a, b) => STATE_ORDER.indexOf(reelState(a)) - STATE_ORDER.indexOf(reelState(b)));
-  const house = homeFilter === "all" && !rTheme && !rNet && vxSel === "all" ? R.filter((r) => r.house) : [];
+  const shown = vxFilter(R, vxSel).filter((r) => !r.house && cxKeep(r, homeFilter) && reelPicked(r) && wlHit(r, terms));
   const simple = uiLevel === "simple";
   const few = simple && !none && R.filter((r) => !r.house).length <= 3;  // up to three reels: the reels themselves, nothing to sort them with
-  const desk = !none && !few && !other && shown.length && fwDesk();  // a wide window: the list, one reel large, its facts (46-full-window.js)
+  const many = !none && !few && !other, desk = many && shown.length && fwDesk();
   $("#home").innerHTML = `
-    <div class="pagehead rhead">${crumbs([tr("nav.reels"), homeFilter === "all" ? null : "#/"], ...(homeFilter === "all" ? [] : [[tr(homeFilter === "ready" ? "cx.ready" : STATE_KEY[homeFilter])]]))}
+    <div class="pagehead rhead">${crumbs([tr("nav.reels")])}
       ${footLeftHtml()}
-      <span class="grow"></span>${none || few || other ? "" : fwViewHtml()}
+      <span class="grow"></span>${many && !showMaker ? wlViewHtml() : ""}
       ${none ? "" : `${simple ? `<button id="toggleMaker" class="primary ${showMaker ? "on" : ""}" data-kind="make">${ico("clapper", "sm")}${tr("act.make")}</button>
       <button type="button" class="linkbtn" data-vxnew="1" aria-expanded="${vxNewOpen}">${esc(tr("fj_c.other"))}</button>` : `<button class="primary" data-vxnew="1" aria-expanded="${vxNewOpen}" data-kind="make">${ico("plus", "sm")}${tr("vx.new")}</button>`}`}
     </div>
     ${desk ? `<div id="queueBox">${queueBoxHtml()}</div>${fwReelsHtml(R, shown)}` : `${vxNewHtml()}
-    ${homeFilter === "all" && !showMaker && vxSel === "all" ? (none ? (fjState() ? fjHtml(fjState()) : firstHtml()) : few ? (fjState()?.at === "make" ? fjHtml(fjState()) : "") : leadHtml()) : ""}
+    ${homeFilter === "all" && !showMaker && vxSel === "all" && !many ? (none ? (fjState() ? fjHtml(fjState()) : firstHtml()) : fjState()?.at === "make" ? fjHtml(fjState()) : "") : ""}
     ${showMaker ? makerHtml() : ""}
     <div id="queueBox">${queueBoxHtml()}</div>
-    ${homeFilter === "all" && vxSel === "all" ? vlogRowHtml() : ""}
-    ${other ? vxOtherHtml() : none ? "" : few && shown.length ? (fjState()?.at === "make" ? "" : groupCards("none", shown)) : `<div class="reeltools">${reelPickBar(R)}${shown.length ? groupBar() : ""}</div>
-    ${shown.length ? groupReels(shown).map(groupHtml).join("") : vxSel !== "all" && !vxFilter(R, vxSel).some((r) => !r.house) ? vxEmptyHtml() : `<div class="reels"><div class="empty mascot" style="grid-column:1/-1">${kenji("point")}<b>${tr("home.emptyfilter")}</b><span>${tr("home.emptyfilterhint")}</span>
-        <button data-hf="all" data-rpickclear="1" data-kind="open">${tr("st.all")}</button></div></div>`}`}
-    ${house.length ? groupHtml({ key: "house", items: house, house: true }, 99) : ""}`}`;
+    ${many ? (showMaker ? "" : wlHtml()) : `${homeFilter === "all" && vxSel === "all" ? vlogRowHtml() : ""}
+    ${other ? vxOtherHtml() : few && shown.length && fjState()?.at !== "make" ? `<div class="reels">${shown.map(reelCard).join("")}</div>` : ""}`}`}`;
 }
 /* ---------- layout pass (18 Nov): Reels filters by theme and network (beside the state filter), and the groups past
    the newest two folded to one line each with their counts and first pictures: 242 reels were a 9-screen stack. ---------- */
 let rTheme = "", rNet = "";
-const reelOpen = new Set();  // groups opened by hand this visit (past the second, a group starts folded)
 const reelPicked = (r) => (!rTheme || r.theme === rTheme) && (!rNet || !!postState(r.slug)[rNet]);
 function reelPickBar(R) {
   const own = R.filter((r) => !r.house), ths = [...new Set(own.map((r) => r.theme).filter(Boolean))].sort();
@@ -235,18 +229,10 @@ const THEME_KIND = { aerial: "views", autumn: "views", altitude: "views", season
   carstay: "stay", field: "stay", warm: "stay", day: "stay", office: "work", focus: "work", connect: "work", reasons: "work", pov: "work",
   fire: "night", nightfire: "night", lookup: "night", loud: "sound" };
 const kindOf = (r) => THEME_KIND[r.theme] || "other";
-/* Stages for grouping: "to post" is split into "needs your review" and "approved, ready to post". */
-const STAGES = {
-  making: { icon: "clapper", hue: 265, label: "st.making" },
-  review: { icon: "eye", hue: 35, label: "st.review" }, topost: { icon: "send", hue: 145, label: "grp.ready" },
-  scheduled: { icon: "cal", hue: 215, label: "st.scheduled" }, posted: { icon: "check", hue: 135, label: "st.posted" },
-  draft: { icon: "hourglass", hue: 30, label: "st.draft" },
-  skip: { icon: "x", hue: 0, label: "st.skip" }, house: { icon: "film", hue: 150, label: "st.house" },
-};
+/* "To post" is split into "needs your review" and "approved, ready to post". */
 const stageOf = (r) => { const s = reelState(r); return s === "topost" && r.status === "rendered" ? "review" : s; };
 const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window: keep it for this visit only */ } };
-let reelGroup = lsGet("lc.reels.group", "week");  // by day: the newest two days open, the rest one line each
 const reelFold = new Set(JSON.parse(lsGet("lc.reels.fold", "[]") || "[]"));
 const kTile = (t, cls = "") => `<span class="ktile ${cls}" style="--h:${t.hue}" aria-hidden="true">${ico(t.icon, "sm")}</span>`;
 // When a reel was made: being made counts as now (it showed under "January 1970", 14 Nov); never made, no time at all.
@@ -271,58 +257,17 @@ function weekLabel(k) {
   return new Date(+y, +m - 1, 1).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { year: "numeric", month: "long" });
 }
 function groupReels(list) {
-  if (reelGroup === "none") return [{ key: "all", items: list }];
   const by = new Map();
-  for (const r of list) {
-    const k = reelGroup === "kind" ? kindOf(r) : reelGroup === "stage" ? stageOf(r) : weekKey(r);
-    if (!by.has(k)) by.set(k, []);
-    by.get(k).push(r);
-  }
-  // newest group first, and the newest reels first inside it (the ones being made at the very top)
+  for (const r of list) { const k = weekKey(r); if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
   // reels being made first, in their place in line (the one rendering now leads); then the newest made
   const newest = (a, b) => madeAt(b) - madeAt(a) || (a.job?.position ?? 0) - (b.job?.position ?? 0);
-  if (reelGroup === "week") return [...by.entries()].map(([key, items]) => ({ key, items: [...items].sort(newest) }))
-    .sort((a, b) => Math.max(...b.items.map(madeAt)) - Math.max(...a.items.map(madeAt)));
-  const order = Object.keys(reelGroup === "kind" ? KINDS : STAGES);
-  return order.filter((k) => by.has(k)).map((key) => ({ key, items: by.get(key) }));
-}
-const reelMore = new Set();
-const REELS_SHOWN = 8;  // one row on a desktop (layout pass, 18 Nov); "Show all" opens the rest
-/** The first cards of a group, and a button for the rest: 110 reels were one 11,000 px page. */
-function groupCards(id, items) {
-  const few = innerWidth <= 760 ? 4 : REELS_SHOWN, all = reelMore.has(id), shown = all ? items : items.slice(0, few);  // a phone's cards stand under each other
-  return `<div class="reels">${shown.map(reelCard).join("")}</div>${items.length > few ? `<button class="rg-more" data-rmore="${esc(id)}" aria-expanded="${all}">${ico(all ? "chev-u" : "plus", "sm")}${tr(all ? "grp.less" : "grp.more", { n: items.length })}</button>` : ""}`;
-}
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-rmore]"); if (!b) return; const id = b.dataset.rmore; reelMore.has(id) ? reelMore.delete(id) : reelMore.add(id); renderHome(true); });
-function groupHtml(g, i = 0) {
-  if (reelGroup === "none" && !g.house) return groupCards("none", g.items);
-  const id = g.house ? "house" : `${reelGroup}:${g.key}`, fold = reelFold.has(id) || (i >= tdOpenGroups() && !reelOpen.has(id));
-  const t = g.house ? STAGES.house : reelGroup === "kind" ? KINDS[g.key] : reelGroup === "stage" ? STAGES[g.key] : { icon: "cal", hue: 45 };
-  const name = g.house ? tr("st.house") : reelGroup === "week" ? weekLabel(g.key) : tr(t.label);
-  // Folded: the group's first pictures on its one line, so a folded day still shows what is in it.
-  const thumbs = fold ? `<span class="rg-thumbs" aria-hidden="true">${g.items.slice(0, 8).map((r) => `<i style="background-image:url('${r.hook ? thumb(r.hook, 60) + "&v=" + (r.updated || 0) : ""}')"></i>`).join("")}</span>` : "";
-  // What is inside, at a glance: how many need review, are ready, are out.
-  const mix = reelGroup === "stage" ? "" : ["review", "topost", "scheduled", "posted"].map((k) => {
-    const n = g.items.filter((r) => stageOf(r) === k).length;
-    return n ? `<span class="rg-mix" style="--h:${STAGES[k].hue}">${ico(STAGES[k].icon, "sm")}${n} ${esc(tr(STAGES[k].label))}</span>` : "";
-  }).join("");
-  return `<section class="rgroup${fold ? " folded" : ""}" style="--h:${t.hue}">
-    <button class="rg-head" data-rfold="${esc(id)}" data-ri="${i}" aria-expanded="${!fold}">${kTile(t)}<h2>${esc(name)}</h2><span class="rg-n">${tr(g.items.length === 1 ? "grp.n1" : "grp.n", { n: g.items.length })}</span>${mix}<span class="rg-rule"></span>${thumbs}${ico(fold ? "chev-r" : "chev-u", "sm")}</button>
-    ${fold ? "" : groupCards(id, g.items)}</section>`;
-}
-function groupBar() {
-  const opts = [["kind", "layers", "grp.kind"], ["stage", "send", "grp.stage"], ["week", "cal", "grp.week"], ["none", "list", "grp.none"]];
-  return `<div class="grpbar" role="radiogroup" aria-label="${esc(tr("grp.by"))}"><span class="meta">${tr("grp.by")}</span>${opts.map(([k, i, l]) =>
-    `<button role="radio" aria-checked="${reelGroup === k}" class="${reelGroup === k ? "on" : ""}" data-rgroup="${k}">${ico(i, "sm")}${tr(l)}</button>`).join("")}</div>`;
+  return [...by.entries()].map(([key, items]) => ({ key, items: [...items].sort(newest) })).sort((a, b) => Math.max(...b.items.map(madeAt)) - Math.max(...a.items.map(madeAt)));
 }
 document.addEventListener("click", (e) => {
-  const g = e.target.closest?.("[data-rgroup]"), f = e.target.closest?.("[data-rfold]");
-  if (g) { reelGroup = g.dataset.rgroup; lsSet("lc.reels.group", reelGroup); renderHome(true); return; }
-  if (f) {
-    const id = f.dataset.rfold, folded = f.getAttribute("aria-expanded") === "false";
-    if (folded) { reelFold.delete(id); reelOpen.add(id); } else { reelFold.add(id); reelOpen.delete(id); }
-    lsSet("lc.reels.fold", JSON.stringify([...reelFold])); renderHome(true);
-  }
+  const f = e.target.closest?.("[data-rfold]"); if (!f) return;
+  const id = f.dataset.rfold;
+  f.getAttribute("aria-expanded") === "false" ? reelFold.delete(id) : reelFold.add(id);
+  lsSet("lc.reels.fold", JSON.stringify([...reelFold])); renderHome(true);
 });
 /* Make reels, in two steps anyone can follow: pick themes (none is picked to start, each with its own colour
    and icon, and a footage badge), then one big button. The rest has safe defaults and sits under
@@ -339,7 +284,8 @@ function themePill(k, v) {
 }
 /* Six stories first (24 Dec 2026: 24 tick boxes were the first thing on Make); the ones already picked always show. */
 const MK_FEW = 6;
-let mkAllThemes = false;
+let mkAllThemes = false, autoMood = "any", mkMoreOpen = false;
+document.addEventListener("toggle", (e) => { if (e.target.classList?.contains("mk-more")) mkMoreOpen = e.target.open; }, true);  // stays open while the page repaints
 const mkShown = (list) => (mkAllThemes || list.length <= MK_FEW + 2 ? list : list.filter(([k], i) => i < MK_FEW || autoThemes?.has(k)));
 document.addEventListener("click", (e) => { if (e.target.closest?.("[data-mkallthemes]")) { mkAllThemes = !mkAllThemes; renderHome(true); } });
 function makerHtml() {
@@ -370,7 +316,7 @@ function makerHtml() {
         <div class="mk-step"><span class="mk-num">2</span><b>${tr("make.step2")}</b></div>
         ${lpaPresetHtml()}${lpaUseHtml()}${makerEstimate()}${mkWhyHtml(block)}
         <button class="primary big" id="autoGo" ${n && !block && !MK.busy && sys.health?.verdict !== "blocked" ? "" : "disabled"}${block || MK.fail ? ' aria-describedby="mkWhy"' : ""} data-kind="make">${ico("clapper")}${MK.busy ? esc(tr("mk.st.busy")) : n ? mkGoLabel(n) : tr(themes && !keys.length ? "make.pickstory" : "make.pickfirst")}${autoWaiting ? ` <span class="meta">· ${tr("make.waiting", { n: autoWaiting })}</span>` : ""}</button>
-        <details class="mk-more"><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoMix ? " · " + esc(tr("make.mix")) : ""}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoAsks ? " · " + esc(tr("aq.make")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
+        <details class="mk-more"${mkMoreOpen ? " open" : ""}><summary class="meta">${ico("layers", "sm")} ${tr("make.more")} <span class="meta">· ${esc(tr(cutKey(autoCut)))}${autoMix ? " · " + esc(tr("make.mix")) : ""}${autoMood !== "any" ? " · " + esc(tr(`td_cut.${autoMood}`)) : ""}${autoVary ? " · " + esc(tr("make.vary")) : ""}${autoAsks ? " · " + esc(tr("aq.make")) : ""}${autoFaces ? " · " + esc(tr("make.facesshort")) : ""}</span></summary>
           <div class="row" role="radiogroup" aria-label="${esc(tr("make.cut"))}"><span class="meta">${tr("make.cut")}</span>
             <label class="toggle ${autoCut === "auto" ? "on" : ""}"><input type="radio" name="autoCut" value="auto" ${autoCut === "auto" ? "checked" : ""}>${ico("layers", "sm")}${tr("make.cutauto")}</label>
             <label class="toggle ${autoCut === "short" ? "on" : ""}"><input type="radio" name="autoCut" value="short" ${autoCut === "short" ? "checked" : ""}>${ico("film", "sm")}${tr("make.cutshort")}</label>
@@ -383,6 +329,7 @@ function makerHtml() {
             <label class="meta" title="${esc(tr("make.varytip"))}"><input type="checkbox" id="autoVary" ${autoVary ? "checked" : ""}> ${tr("make.vary")}</label>
             <label class="meta" title="${esc(tr("aq.maketip"))}"><input type="checkbox" id="autoAsks" ${autoAsks ? "checked" : ""}> ${tr("aq.make")}</label>
             <label class="meta"><input type="checkbox" id="autoFaces" ${autoFaces ? "checked" : ""}> ${tr("make.faces")}</label>
+            <label class="meta">${esc(tr("t43_f.mood"))} <select id="autoMood">${["any", "calm", "steady", "lively"].map((m) => `<option value="${m}" ${m === autoMood ? "selected" : ""}>${esc(tr(m === "any" ? "make.cutauto" : `td_cut.${m}`))}</option>`).join("")}</select></label>
             <span class="meta">${tr("make.since")}</span>
             <select id="autoDays">${[30, 60, 90, 365].map((d) => `<option value="${d}" ${d === autoDays ? "selected" : ""}>${tr(d === 365 ? "make.year" : "make.days", { n: d })}</option>`).join("")}</select>
             <button id="newReelInline" data-kind="make">${ico("plus", "sm")}${tr("act.one")}…</button></div>
@@ -410,7 +357,7 @@ function queueHtml() {
     const j = r.job, st = j.status;
     const pill = st === "running" ? mp("clapper", `${tr("q.running")} ${j.pct || 0}%`, "s-scheduled") : st === "queued" ? mp("hourglass", tr("q.queued", { n: j.position }), "") : mp("alert", tr("q.failed"), "bad");
     const err = st === "error" ? esc(plainFail((j.lines || []).filter(Boolean).slice(-1)[0])) : "";
-    return `<div class="qrow st-${st}"><span class="mthumb sm" style="background-image:url('${r.hook ? thumb(r.hook, 120) : ""}')"></span>
+    return `<div class="qrow st-${st}">${r.hook ? `<span class="mthumb sm" style="background-image:url('${thumb(r.hook, 120)}')"></span>` : `<span class="mthumb sm none" aria-hidden="true">${ico("film", "sm")}</span>`}
       <span class="grow" style="min-width:0" title="${esc(r.slug)}${st === "error" ? " · " + esc((j.lines || []).filter(Boolean).slice(-1)[0] || "") : ""}"><b lang="ja" class="clamp">${esc(reelName(r.slug))}</b>${psStrip(r) || `<span class="meta clamp">${st === "error" ? err : esc(jobLabel(j.label))}</span>`}</span>
       ${pill}<span class="meta qeta" title="${esc(j.typical ? tr("c_ps.usual", { t: mmss(j.typical) }) : "")}">${j.eta != null && st !== "error" && j.typical ? mins(j.eta) : ""}</span>
       ${st === "error" ? `<button data-render="${esc(r.slug)}" data-kind="make">${ico("refresh", "sm")}${tr("q.retry")}</button>` : j.cancellable ? `<button class="icon" data-cancel="${esc(r.slug)}" title="${tr("job.stop")}" aria-label="${tr("job.stop")}">${ico("x", "sm")}</button>` : ""}</div>`;
@@ -418,7 +365,7 @@ function queueHtml() {
   return `<section class="panel queue"><div class="row"><h3>${ico("clapper")} ${tr("q.title")}</h3>
       <span class="mps">${live.length ? mp("film", tr("q.count", { n: live.length }), "s-scheduled") : ""}${left ? mp("clock", tr("q.left", { t: span(left) }), "") : ""}${finish ? mp("cal", tr("q.finish", { t: finish }), "") : ""}${failed.length ? mp("alert", tr("q.errors", { n: failed.length }), "bad") : ""}</span>
       <span class="grow"></span>${live.length > 1 ? `<button data-stopall="1" data-kind="drop">${ico("x", "sm")}${tr("q.stopall")}</button>` : ""}</div>
-    ${run ? `<p class="meta">${tr("q.now", { s: esc(run.slug), l: esc(jobLabel(run.job.label)) })}</p>` : ""}
+    ${run ? `<p class="meta">${tr("q.now", { s: esc(reelName(run.slug)), l: esc(jobLabel(run.job.label)) })}</p>` : ""}
     <details class="qlist" ${page === "making" || live.length + failed.length <= 6 ? "open" : ""}><summary class="meta">${tr("q.details")}</summary>${[...failed, ...order].map(row).join("")}</details>
     <p class="meta">${tr("make.keepworking")}</p></section>`;
 }

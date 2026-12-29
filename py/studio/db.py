@@ -130,7 +130,9 @@ LATER_COLUMNS = [("spend", "provider", "TEXT"), ("spend", "slug", "TEXT"), ("ass
                  # A position estimated from a GPS file filmed close in time (studio.gps.estimate); never a real one.
                  ("assets", "est_lat", "REAL"), ("assets", "est_lon", "REAL"), ("assets", "est_from", "INTEGER"),
                  ("assets", "est_gap_min", "INTEGER"),
-                 ("posts", "seen_at", "TEXT")]
+                 ("posts", "seen_at", "TEXT"),
+                 # 1 = a person chose this Story and its time. The note says so while it waits; a send writes over the note (posting.claim).
+                 ("posts", "chosen", "INTEGER")]
 
 
 def _post_status_guard(con: sqlite3.Connection) -> None:

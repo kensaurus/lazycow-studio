@@ -667,16 +667,17 @@ async function uploadFiles(files) {
 function hashFor(el) {
   if (!el) return "";
   if (el.matches(".rcard[data-open]")) return "#/reel/" + el.dataset.open;
+  if (el.dataset.wlsel) return "#/reel/" + el.dataset.wlsel;
   if (el.dataset.page) return "#/" + el.dataset.page;
   if (el.dataset.goto) return "#/" + el.dataset.goto;
   return "";
 }
-const NEWTAB_SEL = ".rcard[data-open], [data-page], [data-goto]";
+const NEWTAB_SEL = ".rcard[data-open], .wl-pic[data-wlsel], [data-page], [data-goto]";
 function openTab(hash) { window.open(location.pathname + hash, "_blank", "noopener"); }
 document.addEventListener("click", (e) => {
   if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
   const el = e.target.closest(NEWTAB_SEL), h = hashFor(el);
-  if (!h || e.target.closest("button:not([data-page]):not([data-goto]), a, input, select, label") && !e.target.closest("[data-page], [data-goto]")) return;
+  if (!h || e.target.closest("button:not([data-page]):not([data-goto]):not([data-wlsel]), a, input, select, label") && !e.target.closest("[data-page], [data-goto]")) return;
   e.preventDefault(); e.stopImmediatePropagation(); openTab(h);
 }, true);
 document.addEventListener("mousedown", (e) => { if (e.button === 1 && hashFor(e.target.closest(NEWTAB_SEL))) e.preventDefault(); });  // no autoscroll
@@ -698,9 +699,9 @@ document.addEventListener("contextmenu", (e) => {
   m.firstChild.focus();
 });
 document.addEventListener("contextmenu", (e) => {
-  const card = e.target.closest(".rcard[data-open], .rvrow, .fw-row, .fw-stage");
+  const card = e.target.closest(".rcard[data-open], .rvrow, .fw-row, .fw-stage, .wl-t");
   if (!card || e.shiftKey) { if (!e.defaultPrevented) closeCtx(); return; }  // Shift + right-click keeps the browser's own menu; a page tab's menu stays
-  const slug = card.dataset.open || card.dataset.fwsel || (card.matches(".fw-stage") ? FW.sel : "") || card.querySelector("[data-revok]")?.dataset.revok; if (!slug) return;
+  const slug = card.dataset.open || card.dataset.wl || card.dataset.fwsel || (card.matches(".fw-stage") ? FW.sel : "") || card.querySelector("[data-revok]")?.dataset.revok; if (!slug) return;
   const r = overview.reels.find((x) => x.slug === slug); if (!r) return;
   e.preventDefault(); closeCtx();
   const items = [
@@ -731,7 +732,7 @@ window.addEventListener("blur", closeCtx);
 document.addEventListener("keydown", (e) => {
   const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.isContentEditable;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (pal) palClose(); else palOpen(); return; }
-  if (!pal && !typing && e.key === "/") { e.preventDefault(); palOpen(); return; }
+  if (!pal && !typing && e.key === "/") { e.preventDefault(); if (!wlSlash()) palOpen(); return; }
   if (!pal && !typing && e.key === "?") { e.preventDefault(); palOpen("help"); return; }
   if (!pal) return;
   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); palClose(); return; }

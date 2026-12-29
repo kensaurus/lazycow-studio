@@ -4,7 +4,14 @@
    write the title, press Make it. One screen; what the person picked stays while they look at another day.
    Below it: the cameras that delete their films (py/studio/keep.py), drawn into Footage › Add footage by keepHtml(). */
 var hap = { v: null, day: null, items: {}, tray: [], busy: false, making: false, title: "", people: false };  // var: 17-footage.js draws hapHtml()
-const hapWhen = (w) => (/^20\d\d-?[01]\d-?[0-3]\d$/.test(w) ? new Date(`${w.replace(/^(\d{4})-?(\d\d)-?(\d\d)$/, "$1-$2-$3")}T12:00:00`).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : w);
+/* A folder that starts with a day reads as that day and its own words: "20260815-lake-trip" is "15 Aug 2026 · lake trip". */
+const hapWhen = (w) => {
+  const m = /^(20\d\d)-?([01]\d)-?([0-3]\d)(?!\d)[-_ ]*(.*)$/.exec(w), said = (s) => s.replace(/[-_\s]+/g, " ").trim();
+  if (!m) return said(w);
+  const day = new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00`);
+  if (isNaN(day)) return said(w);
+  return [day.toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", year: "numeric" }), said(m[4])].filter(Boolean).join(" · ");
+};
 const hapAgain = () => { if (page === "footage" && footTabNow() === "days") renderHome(true); };
 async function hapLoad() {
   if (hap.busy) return;
@@ -30,15 +37,18 @@ function hapHtml() {
   if (!days.length) return `<section class="panel hp"><p>${esc(tr("hp_v.empty"))}</p></section>`;
   if (hap.day) hapDay(hap.day);
   const items = hap.items[hap.day], at = (id) => hap.tray.findIndex((t) => t.id === id);
+  const twin = (d) => { const n = days.filter((x) => hapWhen(x.where) === hapWhen(d.where)).indexOf(d); return n ? ` (${n + 1})` : ""; };  // two folders of one day
   const day = (d) => `<li><button class="hp-day${hap.day === d.where ? " on" : ""}" data-hpday="${esc(d.where)}" aria-pressed="${hap.day === d.where}">
-      <span class="hp-three">${d.items.slice(0, 3).map(hapPic).join("")}</span><b>${esc(hapWhen(d.where))}</b><span class="meta num" title="${esc(tr("hp_v.newtip", { n: d.new, t: d.files }))}">${d.new}<i class="hp-dot"></i></span></button></li>`;
+      <span class="hp-three">${d.items.slice(0, 3).map(hapPic).join("")}</span><b title="${esc(d.where)}">${esc(hapWhen(d.where) + twin(d))}</b><span class="meta num" title="${esc(tr("hp_v.newtip", { n: d.new, t: d.files }))}">${d.new}<i class="hp-dot"></i></span></button></li>`;
   const pick = (x) => { const i = at(x.id); return `<li><button class="hp-pic${i >= 0 ? " on" : ""}" data-hppick="${x.id}" aria-pressed="${i >= 0}" title="${esc(x.shows.join(", "))}">${hapPic(x)}${x.new ? `<i class="hp-dot" title="${esc(tr("hp_v.new"))}"></i>` : ""}${x.kind === "video" ? `<span class="hp-sec">${ico("play", "sm")} ${Math.round(x.seconds || 0)}s</span>` : x.is360 ? `<span class="hp-sec">360°</span>` : ""}${i >= 0 ? `<b class="hp-n">${i + 1}</b>` : ""}</button></li>`; };
+  const loose = Array.isArray(items) ? items.filter((x) => x.placeFrom === "folder").length : 0;
   const last = hap.tray.length - 1;
   const slot = (t, i) => `<li class="hp-slot">${hapPic(t)}<b class="hp-n">${i + 1}</b><button class="hp-x icon" data-kind="drop" data-hpdrop="${t.id}" aria-label="${esc(tr("hp_v.drop"))}">${ico("x", "sm")}</button>
       ${i === 0 || i === last ? `<span class="hp-fix">${esc(tr(i === 0 ? "hp_v.first" : "hp_v.last"))}</span>` : `<input data-hpline="${t.id}" maxlength="90" value="${esc(t.line || "")}" placeholder="${esc(tr("hp_v.line"))}" aria-label="${esc(tr("hp_v.linefor", { n: i + 1 }))}">`}</li>`;
   return `<section class="panel hp">
     <div class="row"><h2>${ico("cal", "sm")} ${esc(tr("hp_v.h"))}${why("hp_v.why")}</h2><span class="grow"></span>
       <label class="switch"><input type="checkbox" data-hppeople="1" ${hap.people ? "checked" : ""}><span>${esc(tr("hp_v.people"))}</span></label></div>
+    ${loose ? `<p class="meta hp-loose">${ico("pin", "sm")} ${esc(tr("hp_v.loose", { n: loose, t: items.length }))}</p>` : ""}
     <div class="hp-body"><ul class="hp-days" data-keepscroll="hpdays">${days.map(day).join("")}</ul>
       ${Array.isArray(items) ? `<ul class="hp-grid" data-keepscroll="hpgrid">${items.map(pick).join("")}</ul>` : items?.error ? `<div class="hp-wrong"><p class="meta warnline">${ico("alert", "sm")} ${esc(items.error)}</p><button data-hpdayagain="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("fm_m.retry"))}</button></div>` : `<div class="loading-block" role="status"><span class="spin"></span></div>`}</div>
     <div class="hp-tray${hap.tray.length ? "" : " none"}">
@@ -126,6 +136,7 @@ Object.assign(I18N.en, {
   "hp_v.tab": "By day", "hp_v.tabinfo": "{n} new days", "hp_v.tabnone": "one day, one story", "hp_v.h": "What happened that day?",
   "hp_v.why": "A reel about one real thing: tap the pictures in the order they should play, give some a line, write the title. Days with the most pictures nobody has seen come first. Photos move and stay at most 1.5 s.",
   "hp_v.loading": "Sorting your footage by day…", "hp_v.empty": "No footage yet: add some first.", "hp_v.people": "With people", "hp_v.newtip": "{n} of {t} never shown", "hp_v.new": "never shown",
+  "hp_v.loose": "{n} of {t} do not say where they were taken. Leave out shops and stops on the way.",
   "hp_v.pick": "Tap 4 or more pictures, in order", "hp_v.first": "title", "hp_v.last": "name", "hp_v.line": "a line (optional)", "hp_v.linefor": "Line on picture {n}", "hp_v.drop": "Take out",
   "hp_v.title": "Title: what happened?", "hp_v.make": "Make it", "hp_v.made": "Being made.", "hp_v.open": "See it",
   "kp_v.h": "Keep the clips of a security camera", "kp_v.why": "The studio copies its new films here before they go, at every look for new footage. A folder on this computer, or on another one of yours: name@computer:folder, with the SSH key you already use.",
@@ -136,6 +147,7 @@ Object.assign(I18N.ja, {
   "hp_v.tab": "日ごと", "hp_v.tabinfo": "新しい日 {n}", "hp_v.tabnone": "その日の出来事", "hp_v.h": "その日、何がありましたか？",
   "hp_v.why": "本当にあった、ひとつの出来事のリールです。写真を見せたい順に選び、いくつかにことばを付けて、タイトルを書きます。まだだれも見ていない写真が多い日が先に並びます。写真は動き、長くて1.5秒です。",
   "hp_v.loading": "素材を日ごとに並べています…", "hp_v.empty": "素材がまだありません。先に追加してください。", "hp_v.people": "人が写るものも", "hp_v.newtip": "{t}のうち{n}は未公開", "hp_v.new": "まだ見せていません",
+  "hp_v.loose": "{t}のうち{n}は、撮った場所の記録がありません。お店や道の途中の写真は外してください。",
   "hp_v.pick": "見せたい順に、4つ以上選ぶ", "hp_v.first": "タイトル", "hp_v.last": "名前", "hp_v.line": "ことば（なくてもよい）", "hp_v.linefor": "{n}枚目のことば", "hp_v.drop": "外す",
   "hp_v.title": "タイトル：何がありましたか？", "hp_v.make": "作る", "hp_v.made": "作っています。", "hp_v.open": "見る",
   "kp_v.h": "防犯カメラの映像を残す", "kp_v.why": "新しい動画を、消える前にここへ写します。素材を確認するたびに動きます。このパソコンのフォルダ、またはご自分の別のパソコンのフォルダ（名前@パソコン:フォルダ、いま使っているSSHの鍵）。",

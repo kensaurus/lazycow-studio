@@ -373,7 +373,7 @@ function renderReview() {
     const ready = m && m !== "loading" && !m.error;
     const words = ready ? (m.beats || []).filter((b) => b.kind !== "end") : [];
     const isEx = vxType(r) === "explainer";  // an explainer shows its scenes, not clips (py/studio/explainer.py)
-    const strip = ready && isEx ? `<span class="rvkinds">${(m.explainer?.scenes || []).map((k) => `<span class="tag">${esc(k)}</span>`).join("")}</span>`
+    const strip = ready && isEx ? `<span class="rvkinds">${(m.explainer?.scenes || []).filter((k) => k !== "cover" && k !== "end").map((k) => `<span class="tag">${esc(k)}</span>`).join("")}</span>`
       : ready ? (m.shots || []).map((x) => `<span class="rvshot" style="background-image:url('${thumb(x.thumb, 120)}')" title="${esc(`${x.file} · ${x.sec}s`)}">${x.faces > 0 ? `<i class="rvface" title="${esc(tr("rv.face"))}">${ico("user", "sm")}</i>` : ""}</span>`).join("") : `<div class="skel"><i></i></div>`;
     const board = ready && !isEx ? sbHtml(r.slug, m.shots) : "";  // each line under its picture (36-storyboard.js)
     const flags = [isEx ? `<span class="tag rv-cut">${ico("info", "sm")}${esc(tr("vx.one.explainer"))}</span>` : `<span class="tag rv-cut" title="${esc(tr(cutKey(r.variant) + "hint"))}">${ico(r.variant === "site-walk" ? "camera" : r.variant === "b-explainer" ? "list" : "film", "sm")}${esc(cutKey(r.variant) === "make.cutshort" ? tr("rv.cutshort") : tr(cutKey(r.variant)))}</span>`, tdAutoTag(r),
@@ -626,9 +626,6 @@ function tdPhNext(sets) {
   const q = (sets || []).filter((x) => x.storyQueued && !x.storyPosted).map((x) => x.storyQueued.at).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   return `<span class="meta td-phnext">${ico("cal", "sm")} ${esc(q ? tr("td_ph.next", { d: tdPhWhen(q) }) : tr("td_ph.nonext"))}</span>`;
 }
-/* Make › All reels (landing): with the monitor at the top, every day starts folded to one line (counts and first
-   pictures), so the page stays within two screens; a day opened by hand stays open for the visit. */
-const tdOpenGroups = () => (page === "reels" && homeFilter === "all" && vxSel === "all" && !showMaker && overview?.reels?.some((r) => !r.house) ? (innerWidth <= 1100 ? 1 : 0) : 2);  // a narrow window has no player beside the list: the newest day is open, so the videos show
 /* ===== end Track D block ===== */
 /* The queue scrolls by itself (never the page) to keep the reel in focus in view. */
 function rvqInView() {

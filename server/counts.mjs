@@ -16,6 +16,9 @@ const GOING = ["planned", "scheduled", "queued"];
 export const stillToGo = (p, now = Date.now()) => p.network !== "all" && GOING.includes(p.status) && !!p.at && Date.parse(p.at) > now;
 /** Out: posted, or booked on a site whose time has passed (until a check says otherwise). @param {Post} p @param {number} [now] */
 export const wentOut = (p, now = Date.now()) => p.status === "posted" || (p.status === "scheduled" && !!p.at && Date.parse(p.at) <= now);
+/** Don't post, and nothing booked ahead. A marked reel with a booking still needs its yes: the studio sends only approved ones
+ *  (29 Dec 2026: such a reel waited where nobody saw it). `posts`: the reel's own. @param {Post[]} posts @param {number} [now] */
+export const isShelved = (posts, now = Date.now()) => posts.some((p) => p.status === "skipped") && !posts.some((p) => stillToGo(p, now));
 /** Waits for a person's yes or no. `busy`: it is being made again now; `shelved`: marked Don't post.
  *  @param {{rendered?: unknown, status?: string, house?: unknown, wordsPending?: unknown, picturesPending?: unknown}} r @param {{busy?: unknown, shelved?: unknown}} [is] */
 export const waitsForReview = (r, { busy, shelved } = {}) => !!r.rendered && r.status === "rendered" && !r.house && !busy && !r.wordsPending && !r.picturesPending && !shelved;

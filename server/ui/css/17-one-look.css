@@ -150,8 +150,8 @@
 @media (min-width: 761px) and (max-width: 1099px) { #home .footstrip > #srcWatch { font-size: 0; gap: 0; } }
 @media (min-width: 761px) { #home .footstrip { flex-wrap: nowrap; } #home .footstrip .fs-tab { flex: 0 1 auto; padding-inline: 11px; } #home .footstrip > #srcWatch { flex: none; margin: 0 4px 0 auto; } }
 #home :is(.cxstages, .cxrow > div, .cxrow > nav, .exchips) { gap: 6px; }
-#home .cxrow :is(a, button):not(.vxtypes > *, .linkbtn, [data-kind]), #home .exchip { margin: 0; border: 1px solid var(--hair); min-height: 30px; padding: 3px 10px; font: 500 13px/1.45 var(--ui, system-ui); color: var(--mute); background: none; }
-#home .cxrow :is(a, button).on:not(.vxtypes > *), #home .exchip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); } #home .cxrow :is(a, button) .n, #home .exchip span { font: 600 12px/1.45 var(--ui, system-ui); color: inherit; }
+#home .cxrow :is(a, button):not(.vxtypes > *, .linkbtn, [data-kind]) { margin: 0; border: 1px solid var(--hair); min-height: 30px; padding: 3px 10px; font: 500 13px/1.45 var(--ui, system-ui); color: var(--mute); background: none; }
+#home .cxrow :is(a, button).on:not(.vxtypes > *) { background: var(--ink); border-color: var(--ink); color: var(--bg); } #home .cxrow :is(a, button) .n { font: 600 12px/1.45 var(--ui, system-ui); color: inherit; }
 #home .h-tag.on .meta { color: inherit; }
 #home :is(button, a, .toggle).on:not(:focus-visible) { box-shadow: none !important; }
 #home .fw-row.on:not(:focus-visible), #home .rvq.on:not(:focus-visible) { box-shadow: inset 3px 0 0 var(--moss) !important; }

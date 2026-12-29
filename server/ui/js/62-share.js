@@ -43,7 +43,7 @@ function opLoad(r) {
   const at = r.updated || 0, was = opSaid[r.slug];
   if (!r.rendered || (was && was.v === at)) return;
   opSaid[r.slug] = { v: at, parts: null };
-  api("/api/opening?slug=" + encodeURIComponent(r.slug)).then((x) => { opSaid[r.slug] = { v: at, parts: x.parts || [] }; opFill(r); }).catch(() => {});  // no marks: Approve does not wait for them
+  api("/api/opening?slug=" + encodeURIComponent(r.slug)).then((x) => { opSaid[r.slug] = { v: at, parts: x.parts || [], pull: x.pull || [] }; opFill(r); }).catch(() => {});  // no marks: Approve does not wait for them
 }
 /* The marks fill their own place: nothing else on the page has to be drawn again for them. */
 function opFill(r) { document.querySelectorAll("[data-opslot]").forEach((el) => { if (el.dataset.opslot === r.slug) el.innerHTML = opMarks(r); }); }
@@ -58,7 +58,7 @@ function opMarks(r) {
   const key = still ? `<button type="button" class="mini" data-opgo="${esc(r.slug)}" title="${esc(tr("op_f.goh"))}" ${opBusy ? "disabled" : ""} data-kind="make">${opBusy === r.slug ? `<span class="spin sm"></span>${esc(tr("op_f.busy"))}` : `${ico("clapper", "sm")}${esc(tr("op_f.go"))}`}</button>` : "";
   const late = parts.some((p) => p.id === "words" && p.fix === "again") && !r.house && r.status !== "approved";
   const again = late ? `<button type="button" class="mini" data-opagain="${esc(r.slug)}" title="${esc(tr("op_f.againh"))}" ${opBusy ? "disabled" : ""} data-kind="make">${ico("refresh", "sm")}${esc(tr("op_f.again"))}</button>` : "";
-  return `<div class="op-row">${parts.map(mark).join("")}${again}${key}</div>`;
+  return `<div class="op-row">${parts.map(mark).join("")}${opSaid[r.slug].pull?.length ? plReelMarks(opSaid[r.slug].pull) : ""}${again}${key}</div>`;
 }
 
 /* ---- Show us your reel ---- */

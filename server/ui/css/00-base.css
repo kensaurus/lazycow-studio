@@ -269,7 +269,6 @@
     #home a.meta, #home .meta a, #home p a, #home .capacts a, #home .linkbtn, #home summary.meta { display: inline-block; min-height: 28px; line-height: 28px; }
     /* the last small ones the phone sweep found: "N to check", table links, the number boxes and
        folds of Runs by itself, the review lead link */
-    #home .leadh a { display: inline-flex; align-items: center; min-height: 28px; }
     #home button.checkbtn { display: inline-flex !important; align-items: center !important; min-height: 28px !important; }
     #home td a { display: inline-block; min-height: 28px; line-height: 28px; }
     #home .ab-num input { min-height: 32px; }
@@ -322,6 +321,7 @@
   .dblock { margin: 0; padding: 8px 14px; background: color-mix(in srgb, var(--warn) 14%, transparent); border-bottom: 1px solid var(--line); font-size: 12.5px; }
   .dplan { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
   .mthumb.sm { width: 22px; height: 39px; display: inline-block; vertical-align: middle; }
+  .mthumb.none { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--mute); display: inline-grid; place-items: center; }
   .lb-card.planner { display: block; width: min(860px, calc(100vw - 24px)); padding: 14px 16px; overflow: auto; }
   .planner .row { margin: 8px 0; }
   .planner .toggle input { display: none; }

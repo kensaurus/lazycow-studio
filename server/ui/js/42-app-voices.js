@@ -31,6 +31,8 @@ const vcWho = () => {
 };
 /** A voice's name as a person reads it: its own, or what it is and its number. */
 const vcName = (v) => (v.engine === "aivis" || v.paid || !v.natural ? v.name.replace(/^Microsoft | Desktop$/g, "") : tr(`pv_v.${v.gender === "Male" ? "m" : "f"}`, { n: v.engine ? v.n : v.natural.slice(1) }));
+/** The same where voices of several makers stand in one list: "Woman 1" was there twice. */
+const vcFull = (v) => (v.engine === "aivis" || v.paid || !v.natural ? vcName(v) : `${vcName(v)} · ${v.engine ? v.engine[0].toUpperCase() + v.engine.slice(1) : "Supertonic"}`);
 const vcSize = (mb) => (mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`);
 const vcMoney = (n) => (n < 0.01 ? "0.01" : n.toFixed(2));
 /** [{id, name, voices, engine?, paid?}]: what is here first, then what can be fetched, then what costs. */

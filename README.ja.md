@@ -206,3 +206,5 @@ claude mcp add --scope user lazycow -- npx -y lazycow mcp
 
 Lazycow Studio は **[kensaurus](https://kensaur.us)** が作っています。使うだけなら、何もしなくて大丈夫です。https://kensaur.us へのリンクをいただけると、とてもうれしいです。
 
+AIエージェントでアプリを作る方へ。オープンソースをあと2つ公開しています。アプリにつける不具合報告ボタン [Mushi Mushi](https://kensaur.us/mushi-mushi/) と、コーディング用AIの手順書集 [kenji skills](https://github.com/kensaurus/skills) です。
+

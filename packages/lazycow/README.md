@@ -168,7 +168,7 @@ The server finds the studio by itself: `STUDIO_PORT` and `STUDIO_API_TOKEN` when
 Your agent sees 15 everyday tools, plus `find_tools`, `use_read_tool` and `use_write_tool`, which reach the others when it needs them. Set `LAZYCOW_MCP_TOOLS=all` to list every tool at once.
 
 <details>
-<summary><b>The 103 tools, by area</b></summary>
+<summary><b>The 106 tools, by area</b></summary>
 
 "Reads" change nothing "spends" means paid AI, priced first and kept inside the studio's limits.
 
@@ -188,6 +188,7 @@ Your agent sees 15 everyday tools, plus `find_tools`, `use_read_tool` and `use_w
 | Versions | `reel_versions` (reads); `recut_reels` (a better cut beside the live one, in the background); `keep_live_version` (throws one candidate away). Switching to a better cut approves it, so a person does that in the studio |
 | AI assist | `ai_estimate`, `ai_review` (reads); `ai_run` (spends, never changes an approved reel) |
 | Ask, then answer | `reel_questions` (reads: the questions, and what is owed an answer), `propose_question` (a suggestion for a person to approve) |
+| Scripts | `video_ideas` (the questions people ask, and recipes to start from), `check_script` (will people stay and press?), `save_script` (keep one as a draft, and make its video if asked) |
 | Words and plans | `check_words` (any text: does it read as machine-written?), `check_plan` (a reel's plan before it renders), `word_bank` (how deep the bank is per topic), `replay_lines` (after a change to the words-and-picture rule: which judged lines it now gets wrong) (reads); `suggest_lines` (new lines from the approved copy, saved as suggested for a person to approve; spends), `add_lines` (the same with lines you wrote yourself, at no cost) |
 | Results | `perf_summary`, `perf_insights` (what the numbers say, each with its test), `perf_predictions` (are the predictions better than chance), `perf_suggest`, `perf_posts`, `perf_reel` (one reel beside its recipe), `best_times`, `visits_by_reel`, `short_link_clicks`, `gbp_performance`, `gbp_applied`, `youtube_channel`, `list_comments`, `mentions` (reads) |
 | Your website | `website_snippets` (video embeds with schema.org data, an llms.txt draft, page speed), `website_searches` (Search Console), `youtube_metadata` (what a reel is uploaded with) (reads) |

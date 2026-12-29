@@ -61,7 +61,7 @@ html:not(.mo-calm) .rp-film button img { transition: transform .5s var(--out); }
 #home :is(.calnav, .jp-legend, .lnkey, .rb-fold > summary, .f-groupby):not(#_) { background: var(--panel); color: var(--ink); --mute: #55544c; border-radius: var(--r); padding: 8px 14px; box-sizing: border-box; } #home .calnav :is(h3, .meta, button) { color: var(--ink); } :root[data-theme="dark"] #home :is(.calnav, .jp-legend, .lnkey, .rb-fold > summary) { --mute: #cfcdc4; }
 #home > .pager, #home > div > .pager { background: var(--panel); color: var(--ink); --on: var(--ink); --on2: var(--ink); --mute: var(--ink); border-radius: var(--r); padding: 6px 12px; width: max-content; margin-inline: auto; } #home > .helpnote { background: var(--panel); color: var(--ink); border-radius: var(--r); padding: 14px 18px; }
 #home :is(.views-key, .rp-film > button)::after { content: none !important; }
-#home .views-key > span > :is(.n, .count, .subn, .ly-n, b, small) { margin-left: 7px; } #home .grpbar { background: var(--panel); border-radius: var(--r); padding: 6px 14px; width: max-content; max-width: 100%; box-sizing: border-box; flex-wrap: wrap; } #home .grpbar:not(#_) { --mute: var(--ink); color: var(--ink); } #home .grpbar:not(#_) button:not(.on) { color: var(--ink); }
+#home .views-key > span > :is(.n, .count, .subn, .ly-n, b, small) { margin-left: 7px; }
 /* What runs by itself and which networks are on: two halves of one row, each opens to the whole width. */
 .po-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: start; margin-top: 12px; } .po-foot > details { flex: 1 1 320px; min-width: 0; margin: 0 !important; } .po-foot > details[open] { flex-basis: 100%; } #home .po-foot > details > summary { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 8px; font: 700 14px/1.3 var(--ui); color: var(--ink); } #home .po-foot > details:not([open]) { padding: 0 16px; background: var(--panel); border-radius: var(--r); }
 /* A tablet or half a window: the six names of the way always stand whole; what is also behind ⋯ makes room for them. */
@@ -72,7 +72,7 @@ html:not(.mo-calm) .rp-film button img { transition: transform .5s var(--out); }
 /* The last loose lines: an answered comment is a card, and what stands beside a photo post's name is a pill. */
 #home .cmcard { background: var(--panel); border-radius: var(--r); padding: 14px 16px; } #home .td-phnext { background: var(--panel); color: var(--ink); border-radius: var(--r); padding: 6px 12px; } #home :is(.accsec, .sheet) h2 .count { font-size: 12px; }
 /* Make in a narrow window: the kinds, one Filter key, then the newest videos. */
-.cx-key { display: none; } @media (max-width: 1100px) { #home .cx-key { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; } #home .cxnav:not(.open) .cxrow.stages, #home:has(.cxnav:not(.open)) .reeltools { display: none; } }
+.cx-key { display: none; } @media (max-width: 1100px) { #home .cx-key { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; } #home .cxnav:not(.open) .cxrow.stages { display: none; } }
 @media (min-width: 701px) and (max-width: 960px) { .app.at-home { --film: clamp(240px, calc(100dvh - 164px - var(--steps) - 146px), 620px); } }  /* the tabs take a second line there */
 /* A message of the studio stands above the bar at the foot (on a phone: above the menu), never on it. */
 .sysbar { bottom: 66px; } @media (max-width: 760px) { .sysbar { bottom: calc(76px + env(safe-area-inset-bottom)); } }

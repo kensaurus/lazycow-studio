@@ -595,6 +595,31 @@ def veto(asset_id: int, on: bool, note: str = "") -> dict:
     return {"id": asset_id, "vetoed": on}
 
 
+def set_aside_copies(paths: list[Path]) -> int:
+    """The same picture came in a second time from another place (a phone's folder on Drive, then Google Photos, which hands
+    over a smaller file, so the bytes differ): the later one is set aside, or a reel would take it for new footage. The same
+    picture = same file name, same kind, taken in the same minute. A file whose first copy may not be used, or is gone, stays."""
+    from studio.config import held
+
+    fresh, aside = {str(p) for p in paths}, 0
+    with connect() as con:
+        _migrate(con)
+        out = {r[0] for r in con.execute("SELECT path FROM vetoes")}
+        first: dict[tuple, str] = {}
+        rows = con.execute("SELECT path, kind, captured_at FROM assets WHERE captured_at IS NOT NULL ORDER BY id").fetchall()
+        key = lambda r: (re.split(r"[\\/]", r["path"])[-1].lower(), r["kind"], (taken(r["captured_at"], r["kind"]) or "")[:16])  # noqa: E731
+        there = still_there([r["path"] for r in rows if r["path"] not in fresh])  # a deleted picture may be picked again
+        for r in rows:
+            if r["path"] in there and not held(r["path"]):
+                first.setdefault(key(r), r["path"])
+        for r in rows:
+            if r["path"] in fresh and r["path"] not in out and key(r) in first:
+                con.execute("INSERT OR REPLACE INTO vetoes (path, note, at) VALUES (?, ?, ?)",
+                            (r["path"], f"copy of {first[key(r)]}"[:200], datetime.now().isoformat(timespec="seconds")))
+                aside += 1
+    return aside
+
+
 def prefer_originals(rows: list) -> list:
     """The same shot twice, once picked from Google Photos (a 1080p copy at a fraction of the bitrate, its location
     removed) and once as the camera's own file in a footage folder: only the original counts. Same file name and kind;
@@ -706,6 +731,10 @@ def items(query: str = "", filters: dict | None = None, limit: int = 400) -> lis
         hits = [dict(it) for it, _ in base if str(it.get("file") or "").lower() == name]
         if hits:
             return _filtered(hits, filters, False, limit)
+    if (named := _named(name)) is not None:  # a day or a part of a file name, as the search box offers
+        hits = [dict(it) for it, _ in base if named(it)]
+        if hits:
+            return _filtered(hits, filters, False, limit)
     from studio.shotwords import search_form
 
     q = text_embedding(search_form(query)) if query.strip() else None
@@ -723,6 +752,23 @@ def items(query: str = "", filters: dict | None = None, limit: int = 400) -> lis
     if q is not None:
         _lift_by_moments(out, search_form(query))
     return _filtered(out, filters, q is not None, limit)
+
+
+def _named(q: str):
+    """What a query names instead of describes: a day or month ("2026-10-20", "20261020", "2026-10", "10月20日") or a part
+    of a file or folder name with a number in it ("img_04"). None for words, which the picture search reads. The day is
+    the day where it was filmed, not UTC's."""
+    from studio.staging import capture_day
+
+    if m := re.fullmatch(r"(20\d\d)[-/.]?(0[1-9]|1[0-2])(?:[-/.]?(0[1-9]|[12]\d|3[01]))?", q):
+        day = "-".join(x for x in m.groups() if x)
+        return lambda it: (capture_day(it.get("captured")) or "").startswith(day)
+    if m := re.fullmatch(r"(\d{1,2})月(\d{1,2})日", q):
+        day = f"-{int(m[1]):02d}-{int(m[2]):02d}"
+        return lambda it: (capture_day(it.get("captured")) or "")[4:10] == day
+    if len(q) >= 4 and " " not in q and re.search(r"\d", q):
+        return lambda it: q in str(it.get("file") or "").lower() or q in str(it.get("event") or "").lower()
+    return None
 
 
 MOMENT_LIFT_MAX = 0.06  # at most about a good match's lead: a moment can bring a clip to the top, not far past it
@@ -758,6 +804,24 @@ def _lift_by_moments(out: list[dict], query: str) -> None:
             item["match"] = round(item["match"] + min(MOMENT_LIFT_MAX, (z_moment - z_clip) * sd), 4)
 
 
+def still_there(paths: list[str]) -> set[str]:
+    """The paths a reel can use. A folder that answers without the file: the file is gone (the sky camera's old cuts were
+    replaced; a reel was made of one on 29 Dec 2026 and could not be rendered). A folder that does not answer is on a drive
+    that is not plugged in: its files count as there. One listing per folder, not one question per file."""
+    folders: dict[str, set[str] | None] = {}
+    ok = set()
+    for path in paths:
+        folder, name = os.path.split(path)
+        if folder not in folders:
+            try:
+                folders[folder] = {n.lower() for n in os.listdir(folder)}
+            except OSError:
+                folders[folder] = None
+        if folders[folder] is None or name.lower() in folders[folder]:
+            ok.add(path)
+    return ok
+
+
 def _base_items() -> list[tuple[dict, "np.ndarray"]]:
     """Every catalog row as the editor sees it, before any search: (item, CLIP embedding)."""
     with connect() as con:
@@ -777,7 +841,8 @@ def _base_items() -> list[tuple[dict, "np.ndarray"]]:
     from studio.ingest import is_output
 
     rows = [r for r in rows if not is_output(Path(r["path"]))]
-    rows = prefer_originals(rows)
+    there = still_there([r["path"] for r in rows])
+    rows = prefer_originals([r for r in rows if r["path"] in there])
     used = usage()
     in_vlogs = vlog_usage()
     from studio.eyes import seen_of

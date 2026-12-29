@@ -8,6 +8,8 @@ const stillToGo = (p, now = Date.now()) => p.network !== "all" && GOING.includes
 const isBooked = (p, now = Date.now()) => stillToGo(p, now) && p.status !== "planned";
 /* Out: posted, or booked on a site whose time has passed (until a check says otherwise). */
 const wentOut = (p, now = Date.now()) => p.status === "posted" || (p.status === "scheduled" && !!p.at && Date.parse(p.at) <= now);
+/* Don't post, and nothing booked ahead: a marked reel with a booking still needs its yes. `posts`: the reel's own. */
+const isShelved = (posts, now = Date.now()) => posts.some((p) => p.status === "skipped") && !posts.some((p) => stillToGo(p, now));
 /* Waits for a person's yes or no. */
 const waitsForReview = (r, { busy, shelved } = {}) => !!r.rendered && r.status === "rendered" && !r.house && !busy && !r.wordsPending && !r.picturesPending && !shelved;
 /* The one thing to do next (server/contents.mjs has the same rule; test/contents.test.mjs runs both). */

@@ -30,6 +30,7 @@ import { loadFont as loadKlee } from "@remotion/google-fonts/KleeOne";
 import { loadFont as loadKalam } from "@remotion/google-fonts/Kalam";
 import { loadFont as loadDela } from "@remotion/google-fonts/DelaGothicOne";
 import SKIN_TABLE from "../shared/explainer-skins.json";
+import { Drawing, finishOf, type DrawnScene } from "./drawn";
 
 const { fontFamily: KLEE } = loadKlee("normal", { weights: ["600"] });
 const { fontFamily: KALAM } = loadKalam("normal", { weights: ["700"] });
@@ -44,8 +45,8 @@ export const ICONS = ["tent", "car", "kotatsu", "laptop", "wifi", "shower", "fir
 export type IconName = (typeof ICONS)[number];
 type Mascot = boolean | "tl" | "tr" | "bl" | "br";
 export type ExplainerScene =
-  | ({ kind: "cover"; sec: number; src?: string; kicker?: string; big?: string; source?: string; mascot?: Mascot } & Words)
-  | ({ kind: "number"; sec: number; value: number; decimals?: number; unit?: string; source?: string; kicker?: string } & Words)
+  | ({ kind: "cover"; sec: number; screenshot?: boolean; src?: string; kicker?: string; big?: string; source?: string; mascot?: Mascot } & Words)
+  | ({ kind: "number"; sec: number; screenshot?: boolean; src?: string; value: number; decimals?: number; unit?: string; source?: string; kicker?: string } & Words)
   | ({ kind: "tally"; sec: number; count: number; source?: string; kicker?: string } & Words)
   | ({ kind: "checklist"; sec: number; items: Item[]; note?: string; kicker?: string } & Words)
   | ({ kind: "nogo"; sec: number; items: Item[]; note?: string; kicker?: string } & Words)
@@ -53,24 +54,27 @@ export type ExplainerScene =
   | ({ kind: "route"; sec: number; from: Words; to: Words; via?: string; kicker?: string } & Words)
   | ({ kind: "pair"; sec: number; left: Words & { icon: IconName; src?: string }; right: Words & { icon: IconName; src?: string }; kicker?: string } & Words)
   | ({ kind: "thermo"; sec: number; value: number; unit?: string; label?: Words; compare?: { value: number; label?: Words }; min?: number; max?: number; source?: string; kicker?: string } & Words)
-  | ({ kind: "compare"; sec: number; left: Words & { value: string }; right: Words & { value: string }; vs?: string; source?: string; kicker?: string } & Words)
+  | ({ kind: "compare"; sec: number; screenshot?: boolean; src?: string; left: Words & { value: string }; right: Words & { value: string }; vs?: string; source?: string; kicker?: string } & Words)
   | ({ kind: "clock"; sec: number; hours: (Words & { at: string })[]; kicker?: string } & Words)
   | ({ kind: "bars"; sec: number; bars: (Words & { value: number; shown?: string })[]; unit?: string; source?: string; kicker?: string } & Words)
   | ({ kind: "icons"; sec: number; items: (Words & { icon: IconName })[]; note?: string; kicker?: string } & Words)
-  | ({ kind: "steps"; sec: number; steps: Words[]; kicker?: string } & Words)
-  | ({ kind: "quote"; sec: number; by?: string; kicker?: string } & Words)
+  | ({ kind: "steps"; sec: number; screenshot?: boolean; src?: string; steps: Words[]; kicker?: string } & Words)
+  | ({ kind: "quote"; sec: number; screenshot?: boolean; src?: string; by?: string; kicker?: string } & Words)
   | ({ kind: "capacity"; sec: number; value: number; of: number; icon?: IconName; unit?: string; source?: string; kicker?: string } & Words)
   | ({ kind: "elevation"; sec: number; value: number; unit?: string; base?: number; from?: Words; to?: Words; source?: string; kicker?: string } & Words)
   | ({ kind: "plan"; sec: number; pins: (Words & { icon?: IconName; x?: number; y?: number })[]; kicker?: string } & Words)
-  | ({ kind: "myth"; sec: number; myth: Words; fact: Words; kicker?: string } & Words)
-  | ({ kind: "type"; sec: number; kicker?: string } & Words)
+  | ({ kind: "myth"; sec: number; screenshot?: boolean; src?: string; myth: Words; fact: Words; kicker?: string } & Words)
+  | ({ kind: "type"; sec: number; screenshot?: boolean; src?: string; kicker?: string } & Words)
   | ({ kind: "report"; sec: number; src: string; shot?: string; tod?: "morning" | "day" | "dusk" | "night"; stamp?: boolean; plain?: boolean; source?: string; kicker?: string } & Words)
   | ({ kind: "inout"; sec: number; left: Words & { icon: IconName; src?: string; items?: string[] }; right: Words & { icon: IconName; src?: string; items?: string[] }; kicker?: string } & Words)
   | ({ kind: "screen"; sec: number; src: string; kicker?: string } & Words)
-  | ({ kind: "end"; sec: number; src?: string; lines: string[]; mascot?: Mascot } & Words);
+  | ({ kind: "draw"; sec: number; source?: string; kicker?: string } & DrawnScene & Words)
+  | ({ kind: "end"; sec: number; screenshot?: boolean; src?: string; lines: string[]; mascot?: Mascot } & Words);
 export type ExplainerProps = {
   scenes: ExplainerScene[]; accent?: string; series?: string;
   music?: { src: string; volume?: number; start?: number }; effects?: string; voice?: { src: string; at: number; sec: number }[]; snow?: boolean; pencil?: string;
+  /* Spoken lines, a few words at a time, as people read them with the sound off (py/studio/explainer_sound.py subs). */
+  subs?: { text: string; at: number; to: number }[];
   /* The visual style (shared/explainer-skins.json); py/studio/explainer.py stage() always names one. */
   skin?: string;
 };
@@ -129,6 +133,10 @@ export const skinOf = (id: string | undefined, accent = "#c8321f"): Skin => {
 };
 const SkinCtx = React.createContext<Skin>(skinOf("paper"));
 const useSkin = () => React.useContext(SkinCtx);
+/* The footage behind a scene that may have a src (type, quote, number, steps, compare, myth): Paper shows it in place of the
+   skin's page. deep: the drawing reaches far down, so the veil does too. screenshot: an app's screen, whose own words would fight with the scene's, so it is out of focus. */
+const SOFT = { filter: "blur(16px)", transform: "scale(1.06)" };
+const BehindCtx = React.createContext<{ src: string; deep?: boolean; screenshot?: boolean } | undefined>(undefined);
 const faces = new Map<string, Promise<unknown>>();
 const loadLocal = (key: FontKey) => {
   const f = LOCAL_FONTS[key];
@@ -178,14 +186,15 @@ const Stroke: React.FC<{ pts: Pt[]; seed: string; start?: number; dur?: number; 
   );
 };
 
-/* A highlighter that wipes in behind a word. */
-const Marked: React.FC<{ text: string; start?: number; color?: string }> = ({ text, start = 4, color }) => {
+/* A highlighter that wipes in behind a word. `white`: the words are white (on footage or a dark card), so a light marker goes darker until they read. */
+const underWhite = (c: string) => { let m = c; while (/^#[0-9a-f]{6}$/i.test(m) && 1.05 / (light(m) + 0.05) < 3) m = mix(m, "#000000", 0.08); return m; };
+const Marked: React.FC<{ text: string; start?: number; color?: string; white?: boolean }> = ({ text, start = 4, color, white }) => {
   const k = useSkin();
   const frame = useCurrentFrame();
   const w = interpolate(frame, [start, start + 10], [0, 100], { ...CLAMP, easing: Easing.out(Easing.quad) });
   return (
     <span style={{ position: "relative", display: "inline-block" }}>
-      <span style={{ position: "absolute", left: -8, right: -8, top: "48%", bottom: "2%", background: color ?? k.mark, transform: "rotate(-1.2deg)",
+      <span style={{ position: "absolute", left: -8, right: -8, top: "48%", bottom: "2%", background: color ?? (white ? underWhite(k.mark) : k.mark), transform: "rotate(-1.2deg)",
         clipPath: `inset(0 ${100 - w}% 0 0)`, borderRadius: 6, mixBlendMode: k.texture === "halftone" ? "multiply" : undefined }} />
       <span style={{ position: "relative" }}>{text}</span>
     </span>
@@ -193,13 +202,17 @@ const Marked: React.FC<{ text: string; start?: number; color?: string }> = ({ te
 };
 
 /* Words with *marked* parts: 「昨冬は*−14.9℃*」. */
-const Rich: React.FC<{ text: string; start?: number }> = ({ text, start }) => (
-  <>{String(text || "").split(/(\*[^*]+\*)/).map((part, i) => (part.startsWith("*") && part.endsWith("*") && part.length > 2 ? <Marked key={i} text={part.slice(1, -1)} start={start} /> : <React.Fragment key={i}>{part}</React.Fragment>))}</>
+/* *Marked* words may run over a line break: each line is marked for itself. As one box, they would stand beside the
+   words before them, in the wrong order. */
+const Rich: React.FC<{ text: string; start?: number; white?: boolean }> = ({ text, start, white }) => (
+  <>{String(text || "").split(/(\*[^*]+\*)/).map((part, i) => (part.startsWith("*") && part.endsWith("*") && part.length > 2
+    ? <React.Fragment key={i}>{part.slice(1, -1).split("\n").map((line, j) => <React.Fragment key={j}>{j ? "\n" : null}{line.trim() ? <Marked text={line} start={start} white={white} /> : line}</React.Fragment>)}</React.Fragment>
+    : <React.Fragment key={i}>{part}</React.Fragment>))}</>
 );
 
-/* How wide a line of text is, in em: full-width (Japanese) 1, Latin and digits about 0.56. Same measure as
+/* How wide a line of text is, in em: full-width (Japanese, and one-letter units such as ℃) 1, Latin and digits about 0.56. Same measure as
    py/studio/explainer.py text_em, so the checks there and the sizes here agree. */
-export const textEm = (s: string) => [...String(s || "").replace(/\*/g, "")].reduce((t, c) => t + (/[　-鿿＀-￯぀-ヿ]/.test(c) ? 1 : c === " " ? 0.3 : 0.56), 0);
+export const textEm = (s: string) => [...String(s || "").replace(/\*/g, "")].reduce((t, c) => t + (/[　-鿿＀-￯぀-ヿ℀-⅏]/.test(c) ? 1 : c === " " ? 0.3 : 0.56), 0);
 /* A big number's width in em, in Dela Gothic One (measured from public/fonts/DelaGothicOne-Regular.ttf, 27 Nov 2026:
    digits 0.59-0.92, ":" "," "." 0.27, "+" 0.57, "-" 0.49). textEm's 0.56 a digit fits the handwriting fonts, not this
    one: "18:00" is 3.57 em, so at 150 px it ran off the right edge of a compare scene (ex-if-hurt). The other skins'
@@ -311,6 +324,17 @@ const Paper: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const drift = interpolate(frame, [0, Math.max(1, durationInFrames)], [1, 1.035], CLAMP);
   const pencil = React.useContext(PencilCtx);
   const grain = { grain: 0.35, contour: 0.16, halftone: 0.3, torn: 0.28 }[k.texture] ?? 0;
+  const behind = React.useContext(BehindCtx);
+  if (behind) {
+    return (
+      <AbsoluteFill style={{ background: "#000" }}>
+        <AbsoluteFill style={{ transform: `scale(${1 + (drift - 1) * 2})` }}><Picture src={behind.src} style={behind.screenshot ? SOFT : undefined} /></AbsoluteFill>
+        <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(0,0,0,0.44) 0%, rgba(0,0,0,${VEIL}) 34%, rgba(0,0,0,${VEIL}) ${behind.deep ? 86 : 62}%, rgba(0,0,0,0.2) 100%)` }} />
+        <AbsoluteFill>{children}</AbsoluteFill>
+        <Snow color="rgba(255,255,255,0.7)" />
+      </AbsoluteFill>
+    );
+  }
   return (
     <AbsoluteFill style={{ background: k.bg }}>
       {pencil && k.pencil ? <Sequence from={4} durationInFrames={27}><Audio src={staticFile(pencil)} volume={0.3} /></Sequence> : null}
@@ -534,7 +558,7 @@ const CoverTitle: React.FC<{ s: { ja: string; en?: string; kicker?: string }; ac
         textShadow: light || k.cover === "sign" ? undefined : "0 2px 12px rgba(0,0,0,0.45)" }}>{s.kicker}</div>
       <div style={{ position: "absolute", top: 230, left: 80, right: 80, color: ink, textShadow: light ? undefined : "0 4px 24px rgba(0,0,0,0.5)" }}>
         {k.misregister ? <div aria-hidden="true" style={{ ...face, position: "absolute", left: k.misregister, top: k.misregister * 0.6, width: "100%", color: k.accent, opacity: 0.85, mixBlendMode: "multiply" }}>{String(s.ja || "").replace(/\*/g, "")}</div> : null}
-        <div style={{ ...face, position: "relative", mixBlendMode: k.misregister ? "multiply" : undefined }}><Rich text={s.ja} start={start} /></div>
+        <div style={{ ...face, position: "relative", mixBlendMode: k.misregister ? "multiply" : undefined }}><Rich text={s.ja} start={start} white={!light} /></div>
         {s.en ? <div style={{ fontFamily: k.latin, fontSize: 46, lineHeight: 1.25, marginTop: 20 }}>{s.en}</div> : null}
       </div>
       {["shade", "contour", "slate"].includes(k.cover) && !("big" in s && (s as { big?: string }).big) ? (
@@ -556,15 +580,33 @@ const ground = (accent: string) => {
   return c;
 };
 
+/* Words on footage: a veil dark enough for white on snow (4.5:1) where the words stand, lighter above and below, and an accent light enough to read on it. */
+const VEIL = 0.58;
+const onDark = (accent: string) => {
+  let c = accent;
+  while ((light(c) + 0.05) / (light(mix("#ffffff", "#000000", VEIL)) + 0.05) < 3) c = mix(c, "#ffffff", 0.1);
+  return c;
+};
+const Behind: React.FC<{ s: { src?: string; screenshot?: boolean }; deep?: boolean; accent: string; children: (accent: string) => React.ReactNode }> = ({ s: { src, screenshot }, deep, accent, children }) => {
+  const k = useSkin();
+  if (!src) return <>{children(accent)}</>;
+  const lit: Skin = { ...k, ink: "#ffffff", soft: "rgba(255,255,255,0.88)", line: "#ffffff", mark: mix(ground(accent), "#000000", 0.2), kick: "#ffffff", panel: "#1d1d1d", no: "#ff6b5e", texture: "film", misregister: undefined, dark: true };
+  return <SkinCtx.Provider value={lit}><BehindCtx.Provider value={{ src, deep, screenshot }}>{children(onDark(accent))}</BehindCtx.Provider></SkinCtx.Provider>;
+};
+
 const Cover: React.FC<{ s: Extract<ExplainerScene, { kind: "cover" }>; accent: string }> = ({ s, accent }) => {
   const k = useSkin();
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const scale = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.0, 1.08], CLAMP);
-  const px = fitSize(s.ja, 920, 96);
+  const px = fitSize(s.ja, 895, 96);
+  // An app's own words under a headline that stands on no panel: the screen is out of focus and darker down to there.
+  const under = s.src && s.screenshot && ["shade", "contour"].includes(k.cover) ? 230 + (String(s.ja || "").split("\n").length + (s.en ? 1 : 0)) * px * 1.28 + 40 : 0;
+  const fade = `linear-gradient(180deg, #000 ${under}px, transparent ${under + 90}px)`;
   return (
     <AbsoluteFill style={{ background: s.src ? "#000" : ground(accent) }}>
       {s.src ? <AbsoluteFill style={{ transform: `scale(${scale})` }}><Picture src={s.src} /></AbsoluteFill> : null}
+      {under && s.src ? <AbsoluteFill style={{ maskImage: fade, WebkitMaskImage: fade }}><Picture src={s.src} style={SOFT} /><AbsoluteFill style={{ background: "rgba(0,0,0,0.5)" }} /></AbsoluteFill> : null}
       <AbsoluteFill style={{ background: s.src ? "linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.05) 45%, rgba(0,0,0,0.45) 100%)" : PLAIN }} />
       <CoverTitle s={s} accent={accent} px={px} />
       {s.big ? (
@@ -618,18 +660,24 @@ const NumberFrame: React.FC<{ accent: string; cy?: number }> = ({ accent, cy = 9
   );
 };
 
+// As many decimals as the number was written with: 11.5 must never be shown as 12.
+const places = (v: number) => Math.min(3, (String(v).split(".")[1] ?? "").length);
+
 const NumberScene: React.FC<{ s: Extract<ExplainerScene, { kind: "number" }>; accent: string }> = ({ s, accent }) => {
   const k = useSkin();
   const frame = useCurrentFrame();
   const v = interpolate(frame, [0, 22], [0, s.value], { ...CLAMP, easing: Easing.out(Easing.cubic) });
-  const shown = `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(s.decimals ?? 0)}`;
-  const size = Math.min(250, Math.floor(900 / Math.max(1, textEm(shown) + textEm(s.unit || "") * 0.5)));
+  const shown = `${v < 0 ? "−" : ""}${Math.abs(v).toFixed(s.decimals ?? places(s.value))}`;
+  const word = /^[A-Za-z]/.test(s.unit || "");  // "40 minutes", but "40分"
+  const width = k.fonts.num === "dela" ? delaEm : textEm;
+  const final = `${s.value < 0 ? "−" : ""}${Math.abs(s.value).toFixed(s.decimals ?? places(s.value))}`;  // sized once: it must not shrink while it counts up
+  const size = Math.min(250, Math.floor((word ? 750 : 820) / Math.max(1, width(final) + width(s.unit || "") * 0.48 + (word ? 0.18 : 0))));
   return (
     <Paper>
       <Kicker text={s.kicker} accent={accent} />
       <Head w={{ ja: s.ja, en: s.en }} />
       <div style={{ position: "absolute", top: 760, left: 0, right: 0, textAlign: "center", fontFamily: k.num, fontWeight: numWeight(k), fontSize: size, color: accent, letterSpacing: -6, whiteSpace: "nowrap" }}>
-        {shown}<span style={{ fontSize: Math.round(size * 0.48) }}>{s.unit}</span>
+        {shown}<span style={{ fontSize: Math.round(size * 0.48), marginLeft: word ? Math.round(size * 0.18) : 0, letterSpacing: word ? 0 : undefined }}>{s.unit}</span>
       </div>
       <svg width="1080" height="1920" style={{ position: "absolute", inset: 0 }}><NumberFrame accent={accent} /></svg>
       <Source text={s.source} />
@@ -899,7 +947,7 @@ const Bars: React.FC<{ s: Extract<ExplainerScene, { kind: "bars" }>; accent: str
       </svg>
       {s.bars.map((b, i) => {
         const t = grow(i), x = left + i * (bw + gap), h = (b.value / most) * tall * t;
-        const label = b.shown ?? `${(b.value * t).toFixed(Number.isInteger(b.value) ? 0 : 1)}${s.unit ?? ""}`;
+        const label = b.shown ?? `${(b.value * t).toFixed(places(b.value))}${s.unit ?? ""}`;
         return (
           <React.Fragment key={i}>
             <div style={{ position: "absolute", top: base - h - 82, left: x - 30, width: bw + 60, textAlign: "center", fontFamily: k.num, fontWeight: numWeight(k), fontSize: Math.min(64, Math.floor((bw + 50) / Math.max(1, delaEm(label)))), color: b.value === most ? accent : k.ink, whiteSpace: "nowrap" }}>{label}</div>
@@ -979,7 +1027,7 @@ const Steps: React.FC<{ s: Extract<ExplainerScene, { kind: "steps" }>; accent: s
 const Quote: React.FC<{ s: Extract<ExplainerScene, { kind: "quote" }>; accent: string }> = ({ s, accent }) => {
   const k = useSkin();
   const frame = useCurrentFrame();
-  const px = fitSize(s.ja, 860, 104, 64);
+  const px = fitSize(s.ja, 830, 104, 64);  // 30 px to spare in its 860: handwritten digits are wider than textEm says
   const lines = String(s.ja).split("\n").length;
   const textTop = 720, under = textTop + lines * px * 1.34 + 24;
   const rise = interpolate(frame, [0, 10], [24, 0], { ...CLAMP, easing: Easing.out(Easing.cubic) });
@@ -1011,11 +1059,11 @@ const End: React.FC<{ s: Extract<ExplainerScene, { kind: "end" }>; accent: strin
   const push = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.0, 1.06], CLAMP);
   return (
     <AbsoluteFill style={{ background: s.src ? "#000" : ground(accent) }}>
-      {s.src ? <AbsoluteFill style={{ transform: `scale(${push})` }}><Picture src={s.src} /></AbsoluteFill> : null}
+      {s.src ? <AbsoluteFill style={{ transform: `scale(${push})` }}><Picture src={s.src} style={s.screenshot ? SOFT : undefined} /></AbsoluteFill> : null}
       <Snow color="rgba(255,255,255,0.85)" />
       <AbsoluteFill style={{ background: s.src ? "linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.65) 60%, rgba(0,0,0,0.8) 100%)" : PLAIN }} />
       <div style={{ position: "absolute", top: s.src ? 980 : 760, left: 80, right: 80, color: "#fff", ...(s.src ? {} : { transform: `scale(${push})`, transformOrigin: "0 40%" }) }}>
-        <div style={{ fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 920, 80), lineHeight: 1.3, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} /></div>
+        <div style={{ fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 920, 80), lineHeight: 1.3, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} white /></div>
         {s.en ? <div style={{ fontFamily: k.latin, fontSize: 42, marginTop: 14 }}>{s.en}</div> : null}
         {(s.lines || []).length ? (
           <div style={{ marginTop: 44, borderTop: `4px solid ${s.src ? accent : "rgba(255,255,255,0.7)"}`, paddingTop: 28 }}>
@@ -1150,7 +1198,7 @@ const fmtNum = (v: number, decimals = 0) => v.toLocaleString("en-US", { minimumF
 const Elevation: React.FC<{ s: Extract<ExplainerScene, { kind: "elevation" }>; accent: string }> = ({ s, accent }) => {
   const k = useSkin();
   const frame = useCurrentFrame();
-  const unit = s.unit ?? "m", lo = s.base ?? 0, decimals = Number.isInteger(s.value) ? 0 : 1;
+  const unit = s.unit ?? "m", lo = s.base ?? 0, decimals = places(s.value);
   const base = 1520, peak: Pt = [790, 1100], x0 = s.base != null ? 230 : 110, x1 = 980;
   const pts: Pt[] = [];
   for (let i = 0; i <= 26; i++) {
@@ -1344,7 +1392,7 @@ const Report: React.FC<{ s: Extract<ExplainerScene, { kind: "report" }>; accent:
       {s.kicker ? <div style={{ position: "absolute", top: 136, left: 90, right: 160, fontFamily: k.latin, fontWeight: k.fonts.latin === "dmsans" ? 700 : undefined, fontSize: 40, lineHeight: "50px", color: k.kick,
         textTransform: "uppercase", letterSpacing: 1.5, whiteSpace: "nowrap", overflow: "hidden", textShadow: "0 2px 12px rgba(0,0,0,0.45)" }}>{s.kicker}</div> : null}
       <div style={{ position: "absolute", top: 230, left: 80, right: 80, color: "#fff", textShadow: "0 4px 24px rgba(0,0,0,0.55)" }}>
-        <div style={{ fontFamily: k.head, fontWeight: headWeight(k), fontSize: px, lineHeight: 1.3, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} /></div>
+        <div style={{ fontFamily: k.head, fontWeight: headWeight(k), fontSize: px, lineHeight: 1.3, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} white /></div>
         {s.en ? <div style={{ fontFamily: k.latin, fontSize: 40, lineHeight: 1.25, marginTop: 16 }}>{s.en}</div> : null}
       </div>
       {s.tod && !s.plain ? (
@@ -1371,6 +1419,53 @@ const Report: React.FC<{ s: Extract<ExplainerScene, { kind: "report" }>; accent:
         </div>
       ) : null}
       <Snow color="rgba(255,255,255,0.85)" />
+    </AbsoluteFill>
+  );
+};
+
+/* A moving drawing fills the screen, its few words on top (src/drawn.tsx). */
+/* A title over a drawing: bare letters, a paper card, a strip of tape, or a slab of the film's own colour. */
+const DRAWN_TITLE = (kind: string, accent: string): React.CSSProperties => kind === "plain" ? {} : {
+  display: "inline-block", padding: "18px 38px",
+  ...(kind === "card" ? { background: "#fffaf0", color: "#2b2622", boxShadow: "0 10px 30px rgba(0,0,0,.22)" }
+    : kind === "tape" ? { background: "#ffd84d", color: "#26203a", transform: "rotate(-2.5deg)", boxShadow: "0 8px 0 rgba(0,0,0,.18)" }
+    : { background: accent, color: "#fff" }),
+};
+const Drawn: React.FC<{ s: Extract<ExplainerScene, { kind: "draw" }> }> = ({ s }) => {
+  const k = useSkin();
+  const light = ["day", "cold", "dawn", "sun"].includes(s.sky || "day"), finish = finishOf(k.id, k.accent), title = finish.title || "plain";
+  return (
+    <AbsoluteFill>
+      <Drawing scene={s} font={k.head} weight={headWeight(k)} finish={finish} />
+      {title === "plain" ? <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(8,14,34,${light ? 0.5 : 0.4}) 0%, rgba(8,14,34,0) 34%)` }} /> : null}
+      <div style={{ position: "absolute", top: title === "slab" ? 190 : 210, left: 70, right: 70, color: "#fff", textAlign: title === "slab" ? "left" : "center", ...(title === "plain" ? { textShadow: "0 4px 22px rgba(0,0,0,0.5)" } : {}) }}>
+        <div style={{ ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 940, 92), lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} /></div>
+        {s.en ? <div style={{ fontFamily: k.latin, fontSize: 38, lineHeight: 1.25, marginTop: 14 }}>{s.en}</div> : null}
+      </div>
+      {s.source ? <div style={{ position: "absolute", top: 1700, left: 60, right: 60, textAlign: "center", fontFamily: k.head, fontSize: 28, lineHeight: 1.35, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.7)" }}>{s.source}</div> : null}
+    </AbsoluteFill>
+  );
+};
+
+/* The last picture of a drawn film: the real place, bright, held in the film's own style (a print on paper, a band of
+   colour, a chalked title), so the film does not leave its look for a dark card at the end. */
+const DrawnEnd: React.FC<{ s: Extract<ExplainerScene, { kind: "end" }> }> = ({ s }) => {
+  const k = useSkin(), frame = useCurrentFrame(), { durationInFrames } = useVideoConfig();
+  const title = finishOf(k.id, k.accent).title || "plain", print = title === "card" || title === "tape", tape = title === "tape";
+  const push = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.02, 1.1], CLAMP);
+  const land = interpolate(frame, [0, 12], [0, 1], { ...CLAMP, easing: Easing.out(Easing.back(1.4)) });
+  const name = (s.lines || []).map((l, i) => <div key={i} style={{ fontSize: fitSize(l, 900, 46, 30), lineHeight: 1.4, whiteSpace: "nowrap" }}>{l}</div>);
+  const at: React.CSSProperties = print ? { top: 470, left: 90, right: 90, height: 860, border: "20px solid #fffdf8", boxShadow: "0 24px 50px rgba(0,0,0,.32)", transform: `rotate(${(tape ? 2.2 : -1.6) * land}deg) scale(${0.9 + 0.1 * land})` } : { inset: title === "slab" ? "0 0 330px 0" : 0 };
+  return (
+    <AbsoluteFill style={{ background: tape ? k.accent : title === "slab" ? k.accent : k.bg }}>
+      <div style={{ position: "absolute", overflow: "hidden", ...at }}>{s.src ? <AbsoluteFill style={{ transform: `scale(${push})` }}><Picture src={s.src} style={s.screenshot ? SOFT : undefined} /></AbsoluteFill> : null}</div>
+      {title === "plain" ? <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(8,14,34,.62) 0%, rgba(8,14,34,0) 36%, rgba(8,14,34,0) 66%, rgba(8,14,34,.66) 100%)" }} /> : null}
+      <div style={{ position: "absolute", top: title === "slab" ? 190 : 180, left: 70, right: 70, color: "#fff", textAlign: title === "slab" ? "left" : "center", ...(title === "plain" ? { textShadow: "0 4px 22px rgba(0,0,0,0.6)" } : {}) }}>
+        <div style={{ ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 860, 84), lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} /></div>
+        {s.en ? <div style={{ fontFamily: k.latin, fontSize: 38, lineHeight: 1.25, marginTop: 14 }}>{s.en}</div> : null}
+      </div>
+      <div style={{ position: "absolute", top: print ? 1392 : 1640, left: 70, right: 70, textAlign: "center", fontFamily: k.head, fontWeight: headWeight(k), color: print && !tape && !k.dark ? "#2b2622" : "#fff", ...(title === "plain" ? { textShadow: "0 2px 12px rgba(0,0,0,.7)" } : {}) }}>{name}</div>
+      {s.mascot ? <Cow at={s.mascot === true ? "tr" : s.mascot} accent={k.accent} /> : null}
     </AbsoluteFill>
   );
 };
@@ -1403,7 +1498,7 @@ const InOut: React.FC<{ s: Extract<ExplainerScene, { kind: "inout" }>; accent: s
         )}
         {(w.items || []).slice(0, 3).map((l, i) => (
           <div key={i} style={{ position: "absolute", left: x + 20, top: 1420 + i * 76, width: 420, textAlign: "center", opacity: interpolate(frame, [st + 8 + i * 4, st + 14 + i * 4], [0, 1], CLAMP),
-            fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(l, 420, 38, 28), lineHeight: 1.3, color: k.ink, whiteSpace: "nowrap" }}><Rich text={l} start={st + 12 + i * 4} /></div>
+            fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(l, 430, 52, 28), lineHeight: 1.3, color: k.ink, whiteSpace: "nowrap" }}><Rich text={l} start={st + 12 + i * 4} /></div>
         ))}
       </React.Fragment>
     );
@@ -1425,11 +1520,12 @@ const LoopTail: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 /* Each scene after the first comes in the skin's way: paper rises like a new page, contour and chalk fade, the
    blueprint wipes across, riso stamps down, the station sign slides in like a train, the collage drops onto the table. */
+const HOLD = 11;  // frames the page before stays underneath, so a cut never flashes an empty page
 const Enter: React.FC<{ children: React.ReactNode; first: boolean }> = ({ children, first }) => {
   const k = useSkin();
   const frame = useCurrentFrame();
   if (first) return <>{children}</>;
-  const t = interpolate(frame, [0, k.motion === "wipe" ? 11 : 8], [0, 1], { ...CLAMP, easing: Easing.out(Easing.cubic) });
+  const t = interpolate(frame, [0, k.motion === "wipe" ? HOLD : 8], [0, 1], { ...CLAMP, easing: Easing.out(Easing.cubic) });
   const style: React.CSSProperties =
     k.motion === "fade" ? { opacity: t }
       : k.motion === "wipe" ? { clipPath: `inset(0 ${(100 - t * 100).toFixed(2)}% 0 0)` }
@@ -1437,30 +1533,31 @@ const Enter: React.FC<{ children: React.ReactNode; first: boolean }> = ({ childr
           : k.motion === "slide" ? { opacity: Math.min(1, t * 1.4), transform: `translateX(${(1 - t) * 160}px)` }
             : k.motion === "drop" ? { opacity: Math.min(1, t * 1.5), transform: `translateY(${-(1 - interpolate(frame, [0, 10], [0, 1], { ...CLAMP, easing: Easing.out(Easing.back(1.5)) })) * 90}px) rotate(${(1 - t) * -2.4}deg)` }
               : { opacity: t, transform: `translateY(${(1 - t) * 70}px) rotate(${(1 - t) * 0.8}deg)` };
-  return <AbsoluteFill style={style}>{children}</AbsoluteFill>;
+  return <AbsoluteFill style={{ background: k.bg, ...style }}>{children}</AbsoluteFill>;
 };
 
 const sceneBody = (s: ExplainerScene, accent: string): React.ReactNode => {
   switch (s.kind) {
     case "cover": return <Cover s={s} accent={accent} />;
-    case "number": return <NumberScene s={s} accent={accent} />;
+    case "number": return <Behind s={s} accent={accent}>{(a) => <NumberScene s={s} accent={a} />}</Behind>;
     case "tally": return <Tally s={s} accent={accent} />;
     case "checklist": case "nogo": return <ListScene s={s} accent={accent} />;
     case "card": return <Card s={s} accent={accent} />;
     case "route": return <Route s={s} accent={accent} />;
     case "pair": return <Pair s={s} accent={accent} />;
     case "thermo": return <Thermo s={s} accent={accent} />;
-    case "compare": return <Compare s={s} accent={accent} />;
+    case "compare": return <Behind s={s} deep accent={accent}>{(a) => <Compare s={s} accent={a} />}</Behind>;
     case "clock": return <Clock s={s} accent={accent} />;
     case "bars": return <Bars s={s} accent={accent} />;
     case "icons": return <Icons s={s} accent={accent} />;
-    case "steps": return <Steps s={s} accent={accent} />;
-    case "quote": return <Quote s={s} accent={accent} />;
+    case "steps": return <Behind s={s} deep accent={accent}>{(a) => <Steps s={s} accent={a} />}</Behind>;
+    case "quote": return <Behind s={s} accent={accent}>{(a) => <Quote s={s} accent={a} />}</Behind>;
     case "capacity": return <Capacity s={s} accent={accent} />;
     case "elevation": return <Elevation s={s} accent={accent} />;
     case "plan": return <Plan s={s} accent={accent} />;
-    case "myth": return <Myth s={s} accent={accent} />;
-    case "type": return <TypeScene s={s} accent={accent} />;
+    case "myth": return <Behind s={s} deep accent={accent}>{(a) => <Myth s={s} accent={a} />}</Behind>;
+    case "type": return <Behind s={s} accent={accent}>{(a) => <TypeScene s={s} accent={a} />}</Behind>;
+    case "draw": return <Drawn s={s} />;
     case "report": return <Report s={s} accent={accent} />;
     case "inout": return <InOut s={s} accent={accent} />;
     case "screen": return <Screen s={s} accent={accent} />;
@@ -1475,7 +1572,7 @@ const under = (voice: ExplainerProps["voice"], t: number) => {
   return 0.26 + 0.74 * near;
 };
 
-export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAccent = "#c8321f", series, music, effects, voice, snow = false, pencil, skin: skinName }) => {
+export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAccent = "#c8321f", series, music, effects, voice, subs, snow = false, pencil, skin: skinName }) => {
   const skin = React.useMemo(() => skinOf(skinName, scriptAccent), [skinName, scriptAccent]);
   const accent = skin.accent;
   useSkinFonts(skin, (scenes || []).some((s) => s.kind === "report") ? ["dot"] : []);
@@ -1492,15 +1589,28 @@ export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAcce
     <JaCtx.Provider value={hasJa(scenes)}>
     <SnowCtx.Provider value={snow}>
     <PencilCtx.Provider value={pencil}>
-    <AbsoluteFill style={{ background: skin.bg }}>
+    {/* A line that still has to wrap breaks between phrases, into even lines: never one letter alone. */}
+    <AbsoluteFill lang={hasJa(scenes) ? "ja" : "en"} style={{ background: skin.bg, wordBreak: "auto-phrase", lineBreak: "strict", textWrap: "balance" } as React.CSSProperties}>
       {music ? (
         <Audio src={staticFile(music.src)} startFrom={Math.round((music.start ?? 0) * fps)}
           volume={(f) => (music.volume ?? 0.5) * under(voice, f / fps) * Math.min(interpolate(f, [0, 12], [0, 1], CLAMP), interpolate(f, [total - 40, total - 2], [1, 0], CLAMP))} />
       ) : null}
       {effects ? <Audio src={staticFile(effects)} volume={0.45} /> : null}
       {(voice || []).map((v, i) => <Sequence key={`v${i}`} from={Math.round(v.at * fps)} durationInFrames={Math.ceil(v.sec * fps) + 6}><Audio src={staticFile(v.src)} volume={1.5} /></Sequence>)}
-      {scenes.map((s, i) => (
-        <Sequence key={i} from={starts[i]} durationInFrames={Math.max(1, Math.round(s.sec * fps))}><Enter first={i === 0}>{sceneBody(s, accent)}</Enter></Sequence>
+      {scenes.map((s, i) => {
+        const frames = Math.max(1, Math.round(s.sec * fps));
+        return (
+          <Sequence key={i} from={starts[i]} durationInFrames={frames + (i < scenes.length - 1 ? HOLD : 0)}>
+            <Freeze frame={frames - 1} active={(f) => f >= frames}>
+              <Sequence durationInFrames={frames}><Enter first={i === 0}>{s.kind === "end" && s.src && scenes.some((x) => x.kind === "draw") ? <DrawnEnd s={s} /> : sceneBody(s, accent)}</Enter></Sequence>
+            </Freeze>
+          </Sequence>
+        );
+      })}
+      {(subs || []).filter((x) => frame >= Math.round(x.at * fps) && frame < Math.round(x.to * fps)).slice(-1).map((x) => (
+        <div key={x.at} style={{ position: "absolute", top: 1500, left: 60, right: 60, display: "flex", justifyContent: "center" }}>
+          <div style={{ background: "rgba(10,12,24,0.78)", color: "#fff", borderRadius: 18, padding: "14px 30px", fontFamily: skin.head, fontWeight: headWeight(skin), fontSize: 52, lineHeight: 1.3, textAlign: "center" }}>{x.text}</div>
+        </div>
       ))}
       {/* Seamless loop: the last 12 frames fade into the very first frame, so the replay starts where the film ends. */}
       {scenes[0] && scenes[0].kind === "cover" && total > 24 ? (

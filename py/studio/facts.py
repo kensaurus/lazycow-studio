@@ -269,8 +269,13 @@ def screen_texts(scene: dict) -> list[tuple[str, str]]:
         if t:
             out.append((where, t))
 
-    for k in ("ja", "en", "kicker", "big", "source", "note", "via", "by", "unit", "vs"):
+    for k in ("ja", "en", "say", "kicker", "big", "source", "note", "via", "by", "unit", "vs"):
         add(k, scene.get(k))
+    if scene.get("kind") == "draw":
+        from studio import drawn
+
+        for j, text in enumerate(drawn.words(scene)):
+            add(f"things[{j + 1}].text", text)
     for k in ("value", "count", "of", "base"):
         if scene.get("kind") in ("number", "thermo", "tally", "capacity", "elevation"):
             add(k, scene.get(k))
@@ -437,7 +442,8 @@ def _line_key(text: str) -> str:
 
 
 def _lines(script: dict) -> dict[str, str]:
-    """{normalised line: where} for every on-screen line long enough to count, the brand / link line aside."""
+    """{normalised line: where} for every on-screen line long enough to count. The brand, the link and the signature under
+    the end card (an app's name, "App Store", an address) are aside: they are the same in every film on purpose."""
     host = _link_host()
     brand_words = [w.lower() for w in _brand_words()]
     out: dict[str, str] = {}
@@ -447,6 +453,8 @@ def _lines(script: dict) -> dict[str, str]:
         for where, text in screen_texts(s):
             key = _line_key(text)
             if len(key.replace(" ", "")) < LINE_MIN or where.endswith((".value", ".at")) or where in ("value", "count"):
+                continue
+            if s.get("kind") == "end" and where.startswith("lines["):
                 continue
             if (host and host in key) or _STRIP.fullmatch(key) or any(w and w in key for w in brand_words):
                 continue

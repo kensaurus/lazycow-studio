@@ -82,16 +82,16 @@ test("the AI score shows no number while it does not go with views (BL-208)", as
   const { assemblePage } = await import("../server/ui.mjs");
   const { fileURLToPath } = await import("node:url");
   const html = assemblePage(fileURLToPath(new URL("..", import.meta.url)));
-  assert.match(html, /scoreTrust = r\.rankBy === "learned" \? \{ rho: r\.spearman \} : null/);
+  assert.match(html, /scoreTrust = r\.trusted === false \? \{ rho: r\.spearman \} : null/);
   // a list leaves an untrusted score out; the one reel in focus shows it muted, with no number
-  assert.match(html, /if \(scoreTrust\) return !full \? "" : `<span class="scorebadge muted"/);
+  assert.match(html, /if \(scoreTrust\) return !full \|\| fix \? fix : `<span class="scorebadge muted"/);
 });
 
-test("full mode on a phone: Reels leads with two reels to review, Results folds By type and links Try next (BL-241)", async () => {
+test("Videos leads with one key for what waits, Results folds By type and links Try next (BL-241)", async () => {
   const { assemblePage } = await import("../server/ui.mjs");
   const { fileURLToPath } = await import("node:url");
   const html = assemblePage(fileURLToPath(new URL("..", import.meta.url)));
-  assert.match(html, /wait = waiting\.slice\(0, matchMedia\("\(max-width: 700px\)"\)\.matches \? 2 : 4\)/);
+  assert.match(html, /class="wl-next"/, "the wall's next step: review, make, book (69-wall.js)");
   assert.match(html, /<details class="p30-fold"><summary>\$\{esc\(tr\("bty\.h"\)\)\}<\/summary>/);
   assert.match(html, /class="rb-nextlink"/);
 });
@@ -167,7 +167,15 @@ test("Review offers a re-cut when captions sit over the wrong picture, for a ree
 });
 
 test("a reel marked Don't post does not wait for review (2 Dec: nightsound-1129-walk-3)", () => {
-  assert.match(html, /const needsReview = \(\) => overview\.reels\.filter\(\(r\) => [^\n]*shelved: isSkipped\(r\.slug\) \}\)\);/);
+  // Run, not read: 29 Dec 2026 a marked reel with a booking ahead does wait (the studio sends only approved ones).
+  const line = (rx) => { const m = rx.exec(html); assert.ok(m, String(rx)); return m[0]; };
+  const waits = (posts) => new Function("overview", "postsOf", "busyJob", ["GOING", "stillToGo", "isShelved", "waitsForReview", "needsReview"]
+    .map((n) => line(new RegExp(`^const ${n} = [^;]*;$`, "m"))).join("\n") + "\nreturn needsReview().map((r) => r.slug);")(
+    { reels: [{ slug: "a", rendered: true, status: "rendered" }] }, () => posts, () => false);
+  const mark = { status: "skipped", network: "all" }, post = (status, days) => ({ status, network: "youtube", at: new Date(Date.now() + days * 864e5).toISOString() });
+  assert.deepEqual(waits([]), ["a"]);
+  for (const gone of [[], [post("scheduled", -1)], [post("dropped", 2)]]) assert.deepEqual(waits([mark, ...gone]), []);
+  assert.deepEqual(waits([mark, post("scheduled", 2)]), ["a"]);
 });
 
 test("a draft can be put aside with Don't post, so a failed make you do not want stops waiting (2 Dec: carstay-1129-4)", () => {

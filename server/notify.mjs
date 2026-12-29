@@ -22,7 +22,7 @@ import { createHash, createHmac } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";
-import { waitsForReview } from "./counts.mjs";
+import { isShelved, waitsForReview } from "./counts.mjs";
 import { HELPER_RUN_RX } from "./problems.mjs";
 
 export const WEBHOOK_VERSION = 1;
@@ -96,7 +96,7 @@ export function problemAlerts(/** @type {any[]} */ problems, ja = false) {
 /** The reels that wait for a yes or no (the same rule as Today's number). @returns {Alert[]} */
 export function reelAlerts(/** @type {any[]} */ reels, /** @type {any[]} */ posts, /** @type {string[]} */ busy, ja = false) {
   const shelved = new Set(posts.filter((p) => p.status === "skipped").map((p) => p.slug));
-  return reels.filter((r) => waitsForReview(r, { busy: busy.includes(r.slug), shelved: shelved.has(r.slug) }))
+  return reels.filter((r) => waitsForReview(r, { busy: busy.includes(r.slug), shelved: shelved.has(r.slug) && isShelved(posts.filter((p) => p.slug === r.slug)) }))
     .map((r) => ({ key: `reel:${r.slug}`, event: "reel.ready", level: "info", title: clean(ja ? `${r.slug}の確認をお願いします` : `${r.slug} is ready to review`, 160),
       detail: clean(r.title || r.headline || "", 120), reel: r.slug, page: `#/reel/${r.slug}` }));
 }

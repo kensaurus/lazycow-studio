@@ -1178,10 +1178,12 @@ CLAIM_STOP = {"提供", "利用", "可能", "施設", "宿泊", "体験", "開�
 
 
 def _covered(claim: str, corpus: str) -> bool:
-    """Does our approved copy talk about this at all? Any meaningful word of the claim found in it counts."""
+    """Does our approved copy talk about this at all? Any meaningful word of the claim found in it counts; a katakana word
+    only whole (「カーペット」 says nothing about 「ペット」)."""
     words = MIXED.findall(claim) + KANA.findall(claim) + KANJI.findall(claim) + [w.lower() for w in WORD.findall(claim)]
     words = [w for w in words if w not in CLAIM_STOP and w.lower() not in STOP]
-    return any(w.lower() in corpus for w in words) if words else True
+    found = lambda w: re.search(rf"(?<![ァ-ヴー]){re.escape(w)}", corpus) if KANA.fullmatch(w) else w in corpus  # noqa: E731
+    return any(found(w.lower()) for w in words) if words else True
 
 
 def page(req: dict) -> dict:

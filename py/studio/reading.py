@@ -34,7 +34,9 @@ def _swap(text: str, table: dict[str, str]) -> str:
         return text
     one = lambda k: rf"(?<![A-Za-z0-9]){re.escape(k)}(?![A-Za-z0-9])" if re.match(r"[A-Za-z0-9]", k) else re.escape(k)  # noqa: E731
     low = {k.lower(): v for k, v in table.items()}
-    return re.sub("|".join(one(k) for k in keys), lambda m: low[m[0].lower()], text, flags=re.I)
+    # Two letters can match without regard to case and still have different small forms (µ the sign, μ the letter).
+    say = lambda w: low.get(w.lower()) or next((table[k] for k in keys if re.fullmatch(re.escape(k), w, re.I)), w)  # noqa: E731
+    return re.sub("|".join(one(k) for k in keys), lambda m: say(m[0]), text, flags=re.I)
 
 
 def _live(m: re.Match) -> str:

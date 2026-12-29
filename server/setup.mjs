@@ -63,6 +63,8 @@ export const YOURS = [
 ];
 
 /* What looks like a key or a password: it belongs in the settings page's own box, never in a plan that is shown and kept. */
+/** "My password is …", as a person writes it in a chat. */
+const TOLD = /\b(?:pass ?(?:word|code|phrase)|passwd|pin(?: code)?|api[ _-]?key|access token)\b\s*(?:is|was|[:=])\s*\S{4,}|(?:パスワード|暗証番号|認証コード|(?:API|api) ?キー)\s*(?:は|が|[:：=＝])\s*[!-~]{4,}/i;
 const SECRET = /\b(?:sk|pk|rk)[-_][\w-]{12,}|\bgh[a-z]_\w{16,}|github_pat_\w{16,}|\bAKIA[0-9A-Z]{12,}|\bxox[a-z]-[\w-]{10,}|\bAIza[\w-]{20,}|-----BEGIN |\beyJ[\w-]{16,}\.[\w-]{16,}/;
 const DAY = /^\d{4}-\d\d-\d\d$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const line = (/** @type {any} */ v, max = 400) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -124,12 +126,12 @@ function fit(/** @type {string} */ id, /** @type {any} */ v, /** @type {any} */ 
 
 /**
  * @typedef {{key: string, set: string, was: any, to: any, why: string, show?: {title?: any, hook?: any}, state?: "set"|"failed"|"changed"|"out"|"back"|"kept", problem?: string, made?: any}} Row
- * @typedef {{id: string, wish: string, summary: string, by: string, at: number, rows: Row[], questions: {ask: string, choices: string[], many?: boolean}[], had?: Row[], talk?: {who: string, say: string}[], ready?: boolean, left: {id: string, why: string}[], done?: number, undone?: number}} Plan
+ * @typedef {{id: string, wish: string, summary: string, by: string, at: number, rows: Row[], questions: {ask: string, choices: string[], many?: boolean, why?: string, best?: string[], because?: string, hint?: string, sets?: string}[], had?: Row[], talk?: {who: string, say: string}[], ready?: boolean, left: {id: string, why: string}[], done?: number, undone?: number}} Plan
  * @param {{file: string, facts: () => Promise<any>, write: (set: string, to: any, lang?: string) => Promise<any>, remove: (set: string, made: any) => Promise<any>, check?: (set: string, to: any) => Promise<any>, changed?: () => void, now?: () => number}} use
  */
 export function createSetup({ file, facts, write, remove, check = async (_s, to) => to, changed = () => {}, now = Date.now }) {
-  /** @type {{waiting: Plan|null, past: Plan[]}} */ let kept = { waiting: null, past: [] };
-  try { const v = JSON.parse(readFileSync(file, "utf8")); kept = { waiting: v.waiting || null, past: Array.isArray(v.past) ? v.past : [] }; } catch { /* the first time */ }
+  /** @type {{waiting: Plan|null, past: Plan[], away?: Plan|null}} */ let kept = { waiting: null, past: [] };
+  try { const v = JSON.parse(readFileSync(file, "utf8")); kept = { waiting: v.waiting || null, past: Array.isArray(v.past) ? v.past : [], away: v.away || null }; } catch { /* the first time */ }
   const save = () => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(`${file}.part`, JSON.stringify(kept, null, 1)); renameSync(`${file}.part`, file); changed(); };
   const problem = (/** @type {any} */ e) => line(e?.message || String(e), 300);
   let busy = false;
@@ -142,7 +144,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
   const dress = (/** @type {Row[]} */ rows) => rows.map((r) => ({ ...r, what: SETTINGS[r.set]?.what || T(r.set, r.set), group: SETTINGS[r.set]?.group || "project", type: SETTINGS[r.set]?.type || "text", adds: Boolean(SETTINGS[r.set]?.adds) }));
   const dressed = (/** @type {Plan|null} */ p) => p && { ...p, rows: dress(p.rows), ...(p.had ? { had: dress(p.had) } : {}),
     left: p.left.map((l) => ({ ...YOURS.find((y) => y.id === l.id), ...l })) };
-  const state = () => ({ waiting: dressed(kept.waiting), last: dressed(kept.past[0] || null), groups: GROUPS });
+  const state = () => ({ waiting: dressed(kept.waiting), last: dressed(kept.past[0] || null), away: kept.away ? { id: kept.away.id, n: kept.away.rows.length } : null, groups: GROUPS });
 
   /** Everything that can be set, with its value now. */
   async function options() {
@@ -156,7 +158,12 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
 
   const secret = (/** @type {any} */ v) => { if (SECRET.test(typeof v === "string" ? v : JSON.stringify(v))) throw new SetupError("There is something that looks like a key or a password in it. Leave it out: the person types keys into Settings themselves.", "secret"); };
   const blank = (/** @type {string} */ wish, /** @type {string} */ by) => /** @type {Plan} */ ({ id: randomBytes(5).toString("hex"), wish, summary: "", by: line(by, 40), at: now(), rows: [], questions: [], left: [], talk: [] });
-  const asked = (/** @type {any[]} */ list_) => list_.map((q) => ({ ask: line(q?.ask, 200), choices: Array.isArray(q?.choices) ? [...new Set(q.choices.map((/** @type {any} */ x) => line(String(x), 60)).filter(Boolean))].slice(0, 24) : [], ...(q?.many ? { many: true } : {}) })).filter((q) => q.ask);
+  /** A question as the page shows it: the answers to press, which of them is the best guess and why, why it is asked, an example to type from, and the setting it is about. */
+  const asked = (/** @type {any[]} */ list_) => list_.map((q) => {
+    const choices = Array.isArray(q?.choices) ? [...new Set(q.choices.map((/** @type {any} */ x) => line(String(x), 60)).filter(Boolean))].slice(0, 24) : [];
+    const best = (Array.isArray(q?.best) ? q.best : [q?.best]).map((/** @type {any} */ x) => line(x, 60)).filter((/** @type {string} */ x) => choices.includes(x)).slice(0, q?.many ? 24 : 1), more = { why: line(q?.why, 160), because: best.length ? line(q?.because, 120) : "", hint: line(q?.hint, 120), sets: Object.hasOwn(SETTINGS, String(q?.sets)) ? String(q.sets) : "" };
+    return { ask: line(q?.ask, 200), choices, ...(q?.many ? { many: true } : {}), ...(best.length ? { best } : {}), ...Object.fromEntries(Object.entries(more).filter(([, v]) => v)) };
+  }).filter((q) => q.ask);
   const twin = (/** @type {Row} */ a, /** @type {Row} */ b) => a.set === b.set && (!SETTINGS[a.set].adds || same(a.to, b.to, SETTINGS[a.set].type) || (a.to?.title && a.to.title === b.to?.title));
 
   /** Take a plan, or with `add` more of the one that waits: a setting named again takes the place of the first. All of it or
@@ -170,6 +177,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
     if (!Array.isArray(out)) throw new SetupError("take_out: a list of settings");
     if (!changes.length && !questions.length && !(old && (out.length || b.say || b.ready))) throw new SetupError("changes: at least one {set, to, why}, or a question");
     secret(b);
+    if (!b.add && kept.waiting?.by === "chat" && kept.waiting.rows.length) throw new SetupError("The person is building a plan on the page right now. Send add: true to add to it; a new one would erase their answers.", "conflict", 409);
     f ||= await facts();
     const seen = /** @type {Row[]} */ ([]), already = /** @type {string[]} */ ([]);
     for (const c of changes) {
@@ -182,7 +190,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
       if (seen.some((x) => twin(x, r))) throw new SetupError(`${id}: twice in one plan`);
       if (!s.adds && same(f.now[id], to, s.type)) { already.push(id); continue; }
       try { r.to = to = await check(id, to); } catch (e) { throw new SetupError(`${id}: ${problem(e)}`); }
-      if (s.type === "preset") { const p = f.presets.find((/** @type {any} */ x) => x.id === to); r.show = { title: p?.name, hook: p?.hook }; }
+      if (s.type === "preset") { const p = f.presets.find((/** @type {any} */ x) => x.id === to); r.show = { title: p?.name, hook: p?.hook, ...(p?.shots ? { shots: p.shots } : {}) }; }
       seen.push(r);
     }
     if (busy) throw new SetupError("The studio is setting up the plan before this one.", "busy", 409);
@@ -206,7 +214,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
   function hear(/** @type {string} */ text, by = "") {
     const say = line(text, 600);
     if (!say) throw new SetupError("text: what you want to say");
-    secret(say);
+    if (SECRET.test(say) || TOLD.test(say)) throw new SetupError("That looks like a password or a key, so it went nowhere. Keep those out of the chat: you type them into Settings yourself.", "secret");
     if (busy) throw new SetupError("The studio is setting this up now.", "busy", 409);
     const p = kept.waiting ? { ...kept.waiting } : blank("", by);
     if (by) p.by = line(by, 40);
@@ -216,6 +224,9 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
     kept.waiting = p; save();
     return state();
   }
+
+  /** Whose chat the plan is from now on. */
+  const mine = (/** @type {string} */ by) => { if (kept.waiting) { kept.waiting = { ...kept.waiting, by: line(by, 40) }; save(); } };
 
   const apply = (/** @type {string} */ id, /** @type {(number|string)[]|undefined} */ only = undefined) => alone(async () => {
     const p = kept.waiting;
@@ -263,8 +274,14 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
 
   function drop(/** @type {string} */ id) {
     if (kept.waiting?.id !== id) throw new SetupError("That plan is not waiting any more.", "conflict", 409);
-    kept.waiting = null; save();
+    kept.away = kept.waiting; kept.waiting = null; save();
     return state();
   }
-  return { facts, options, state, propose, hear, apply, undo, drop };
+  /** The plan that was thrown away last, back again: one press is quickly made. */
+  function back(/** @type {string} */ id) {
+    if (kept.away?.id !== id || kept.waiting) throw new SetupError("That plan cannot come back any more.", "conflict", 409);
+    kept.waiting = kept.away; kept.away = null; save();
+    return state();
+  }
+  return { facts, options, state, propose, hear, mine, apply, undo, drop, back };
 }

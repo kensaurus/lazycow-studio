@@ -230,3 +230,5 @@ Object.assign(I18N.ja, {
   "gd.k.now": "いま：", "gd.k.video": "動画を良く：", "gd.k.reach": "もっと届ける：", "gd.src": "出典：{n}", "gd.own": "Lazycowからの助言", "gd.yours": "このプロジェクトの数字から", "gd.here": "いまここ", "gd.done": "済み", "gd.open": "全部読む・ほかのヒント", "gd.fold": "閉じる",
   "gd.go.footage": "動画を追加", "gd.go.make": "動画を作る", "gd.go.review": "確認を開く", "gd.go.post": "投稿を開く", "gd.go.learn": "結果を見る",
 });
+// The words above came after the page was named: its name once more (a screen reader heard "gd.label").
+document.querySelectorAll('[data-tl="gd.label"]').forEach((el) => el.setAttribute("aria-label", tr("gd.label")));

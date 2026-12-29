@@ -149,6 +149,14 @@ test("each request names the app and the tool, plain characters only, and one ca
   fake.close();
 });
 
+test("list_reels finds a reel by a word anywhere on its screen, in any width or kana", async () => {
+  const row = (slug, title, words) => ({ slug, title, words, theme: "morning", status: "approved", house: false, rendered: true, seconds: 14, clips: 7, job: { status: "none" } });
+  const fake = await standIn(studioLike({ "/api/overview": { reels: [row("a", "Morning", "コーヒーの香り"), row("b", "Evening", "窓ぎわの席"), row("c", "Night cafe", "")] }, "/api/drafts": [] }));
+  const got = await mcp({ STUDIO_PORT: String(fake.port), LAZYCOW_MCP_TOOLS: "all" }, [["list_reels", { search: "こーひー" }], ["list_reels", { search: "ＣＡＦＥ night" }], ["list_reels", { search: "席 morning" }], ["list_reels", { search: "nowhere" }]]);
+  assert.deepEqual(got.map((g) => g.structuredContent.items.map((r) => r.slug)), [["a"], ["c"], ["b"], []]);
+  fake.close();
+});
+
 test("list_reels: 20 unless more are asked for, and a third of the characters; an unknown reel points to it", async () => {
   const reels = Array.from({ length: 90 }, (_, i) => ({ slug: `morning-${i}`, title: `Morning at the cafe ${i}`, theme: "morning", status: "approved", house: false, rendered: true, seconds: 14, clips: 7, job: { status: "none" } }));
   const fake = await standIn(studioLike({ "/api/overview": { reels }, "/api/drafts": [] }));

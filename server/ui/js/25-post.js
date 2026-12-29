@@ -217,9 +217,9 @@ document.addEventListener("click", (e) => {
 });
 Object.assign(I18N.en, { "p30_ps.look": "Before these go out: {n} to look at, and Runs by itself", "p30_ps.auto": "Runs by itself" });
 Object.assign(I18N.ja, { "p30_ps.look": "投稿の前に：確認{n}件と自動で動くこと", "p30_ps.auto": "自動で動くこと" });
-Object.assign(I18N.en, { "p30_sc.short": "AI score: not predictive yet",
+Object.assign(I18N.en, { "p30_sc.fix": "{n} lines over the wrong picture", "p30_sc.fix1": "1 line over the wrong picture", "p30_sc.fixline": "“{l}” stands over: {s}", "p30_sc.unread": "Not checked by AI", "p30_sc.short": "Words fit the pictures",
   "p30_sc.untrusted": "The AI review's score has not gone with views here (rank correlation {r}; it counts from 0.3), so no number is shown. Its notes on words and picture still apply." });
-Object.assign(I18N.ja, { "p30_sc.short": "AIスコア：まだ当てになりません",
+Object.assign(I18N.ja, { "p30_sc.fix": "{n}行が映像と違います", "p30_sc.fix1": "1行が映像と違います", "p30_sc.fixline": "「{l}」の映像：{s}", "p30_sc.unread": "AIの確認はまだ", "p30_sc.short": "言葉と映像は合っています",
   "p30_sc.untrusted": "AIレビューのスコアは、ここでは再生数と連動していません（順位相関 {r}、0.3 から使います）。そのため数字は出しません。言葉と映像についての指摘は有効です。" });
 /* BL-218 (30 Nov 2026): counts named for what they count (docs/handbook.md › What each count counts). */
 Object.assign(I18N.en, { "am.hub": "{n} networks" });

@@ -189,3 +189,9 @@ test("the plan shows a network's name, never the id of its files", () => {
   assert.deepEqual(["youtube-shorts", "tiktok", "other"].map(name), ["YouTube Shorts", "TikTok", "other"]);
   assert.doesNotMatch(readFileSync(new URL("../server/ui/js/67-canvas.js", import.meta.url), "utf8"), /NET_NAME\[n\] \|\| n/);
 });
+
+test("the first screen says how to use your own agent: what to copy, where to paste, who presses, in both languages", () => {
+  const src = readFileSync(new URL("../server/ui/js/67-canvas.js", import.meta.url), "utf8");
+  assert.match(src, /<details class="cv-own">/); assert.match(src, /data-copy="cvPrompt"/); assert.match(src, /id="cvPrompt" hidden>\$\{esc\(spPrompt\(\)\)\}/);
+  for (const k of ["cv.own", "cv.own1", "cv.own2b", "cv.own2", "cv.own3"]) assert.equal(src.split(`"${k}": "`).length - 1, 2, `${k} in English and Japanese`);
+});

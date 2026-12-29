@@ -55,7 +55,7 @@ Short films with a voice and subtitles. Press a picture. [All of them on one pag
    - Mac, the first time: open **Start Lazycow.command** once, then **System Settings › Privacy & Security › Open Anyway**.
    - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
 3. A window full of writing opens. That is normal. Press Enter at each question, and leave it. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then opens in your browser.
-4. A blank page asks what you do. Answer a few short questions and your studio builds itself in front of you. Or skip it. [How it works](docs/one-prompt-setup.md).
+4. A blank page asks what you do. Answer a few short questions and your studio builds itself in front of you. Or skip it. [How it works, with a picture](docs/one-prompt-setup.md).
 
 If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).
 
@@ -229,6 +229,7 @@ The names "Lazycow" and "Lazycow Studio" and the icon are trademarks of kensauru
 
 Lazycow Studio is made by **Kenji Sakuramoto ([kensaurus](https://kensaur.us))** and contributors, and published by kensaurus LLC.
 
+- **Building with an AI agent?** Two more open-source tools from us: [Mushi Mushi](https://kensaur.us/mushi-mushi/), a bug button for your app that finds the cause, and [kenji skills](https://github.com/kensaurus/skills), step-by-step playbooks for coding agents.
 - **Using it?** Nothing to do. A link back to https://kensaur.us is always appreciated.
 - **Forking it?** Keep `LICENSE` and [`NOTICE`](NOTICE), give your fork its own name and icon, and please keep "Based on Lazycow Studio by kensaurus" in your About screen.
 - **Helping?** Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [Code of Conduct](.github/CODE_OF_CONDUCT.md). Security problems: [SECURITY.md](.github/SECURITY.md).

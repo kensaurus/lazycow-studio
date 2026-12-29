@@ -80,3 +80,22 @@ test("the look and the newer kinds are labelled in English and Japanese, under s
   }
   assert.match(script, /const m = \/\^sk\\\.\(\[kf\]\)\\\.\(\.\+\)\$\/\.exec\(k\); if \(m && I18N\[L\]\[`exe\.\$\{m\[1\]\}\.\$\{m\[2\]\}`\] == null\)/, "sk.k.* and sk.f.* read as the editor's exe.k.* and exe.f.*");
 });
+
+test("a big number is drawn with the decimals it was written with: 11.5 is never shown as 12", () => {
+  const src = readFileSync(new URL("../src/Explainer.tsx", import.meta.url), "utf8");
+  const line = src.match(/^const places = \(v: number\) => (.+);\r?$/m);
+  assert.ok(line, "places() decides the decimals");
+  // eslint-disable-next-line no-new-func
+  const places = new Function("v", `return ${line[1]};`);
+  assert.deepEqual([12, 11.5, -2.25, 0.1, 1290].map((v) => Math.abs(v).toFixed(places(v))), ["12", "11.5", "2.25", "0.1", "1290"]);
+  assert.doesNotMatch(src, /toFixed\(s\.decimals \?\? 0\)|\.value\) \? 0 : 1/, "no drawn value is rounded behind the writer's back");
+});
+
+test("the scene before stays underneath while the next one comes in, so a cut never shows an empty page", () => {
+  const src = readFileSync(new URL("../src/Explainer.tsx", import.meta.url), "utf8");
+  const hold = Number(src.match(/^const HOLD = (\d+);/m)?.[1]);
+  const longest = Math.max(...[...src.slice(src.indexOf("const Enter:"), src.indexOf("const sceneBody")).matchAll(/interpolate\(frame, \[0, (?:[^\]]*: )?(\d+)\]/g)].map((m) => Number(m[1])));
+  assert.ok(longest > 0 && hold >= longest, `held ${hold} frames, the slowest entrance takes ${longest}`);
+  assert.match(src, /durationInFrames=\{frames \+ \(i < scenes\.length - 1 \? HOLD : 0\)\}/);
+  assert.match(src, /<Freeze frame=\{frames - 1\} active=\{\(f\) => f >= frames\}>/);
+});

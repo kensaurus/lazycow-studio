@@ -196,6 +196,6 @@ body { --mono: var(--ui); } :is(code, pre, kbd, .mono, .srcpath, .c-sw-lines, .m
 :root[data-theme="dark"] #home .calgrid .chead.sat { color: #8fc7ff; } :root[data-theme="dark"] #home .calgrid .chead.sun { color: #ff9d94; }
 :root[data-theme="dark"] #home .footstrip .fs-tab.warn:not(.on) span { color: #ff9d94 !important; }
 /* Words of controls that stand on the colour itself; a picked row on yellow; the keys in a window's coloured band. */
-#home :is(.lead > .leadh, .grpbar, .lnkey, .td-phnext, .ph-cap > .row, .lnnav) { --mute: var(--on2); --muted: var(--on2); color: var(--on2); } #home .grpbar button:not(.on), #home .lead > .leadh a { color: var(--on2); }
+#home :is( .lnkey, .td-phnext, .ph-cap > .row, .lnnav) { --mute: var(--on2); --muted: var(--on2); color: var(--on2); }
 #home .fm-g.on { color: #111; --mute: #38372f; }
 :is(.lb-card.planner > .pk-head, .wsbox > .dh) button:not(.primary) { color: #111 !important; border-color: rgb(17 17 17 / .45) !important; } :is(.lb-card.planner > .pk-head, .wsbox > .dh) button:not(.primary):hover { background: #111 !important; color: #fff !important; }

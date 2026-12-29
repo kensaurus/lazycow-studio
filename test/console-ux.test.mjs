@@ -51,7 +51,7 @@ test("the stage filter: approved means approved and not booked; to review means 
 });
 
 test("Reels has one navigation under its tabs: the type row and the stage row", () => {
-  assert.match(body("subTabs"), /if \(CX_VIEWS\.includes\(page\) && head && !document\.querySelector\("#home \.fw"\)\) head\.insertAdjacentHTML\("afterend", cxNav\(\)\);/, "the desk of a wide window has them in its list");
+  assert.match(body("subTabs"), /if \(CX_VIEWS\.includes\(page\) && head && !document\.querySelector\("#home :is\(\.fw, \.wl\)"\)\) head\.insertAdjacentHTML\("afterend", cxNav\(\)\);/, "the wall and the desk have them of their own");
   const nav = body("cxNav");
   assert.match(nav, /const kinds = VX_TYPES\.filter\(\(t\) => uiLevel !== "simple" \|\| tc\[t\] \|\| vxSel === t\)/, "every type once; simple mode only the ones this project has");
   assert.match(nav, /if \(!tc\.all && !tc\.vlog && !tc\.photo\) return "";/, "nothing made yet: no rows of zeros");

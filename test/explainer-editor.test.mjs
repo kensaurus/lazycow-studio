@@ -26,8 +26,9 @@ const python = readFileSync(new URL("../py/studio/explainer.py", import.meta.url
 test("a line's width is counted as the renderer counts it: Japanese 1, a space 0.3, the rest 0.56, marks free", () => {
   assert.ok(Math.abs(ex.exeEm("標高1,444m") - (2 + 6 * 0.56)) < 1e-9);
   assert.equal(ex.exeEm("*何度*寒い"), 4);
+  assert.ok(Math.abs(ex.exeEm("10℃") - (2 * 0.56 + 1)) < 1e-9, "℃ is one full-width letter: counted as 0.56, a heading left one letter alone on its second line");
   assert.ok(Math.abs(ex.exeEm("a b") - (0.56 * 2 + 0.3)) < 1e-9);
-  assert.match(python, /out \+= 1\.0 if \(0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF\) else 0\.3 if c == " " else 0\.56/, "the same rule as explainer.py text_em");
+  assert.match(python, /out \+= 1\.0 if \(0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF or 0x2100 <= o <= 0x214F\) else 0\.3 if c == " " else 0\.56/, "the same rule as explainer.py text_em");
 });
 
 test("the fit meter: too many lines or a line too wide is red, with the numbers to fix it", () => {
@@ -139,4 +140,34 @@ test("a new explainer takes a name no other one has", () => {
   const free = new Function("EX", `${src.slice(src.indexOf("function exFree("), src.indexOf("function exStartFor("))}; return exFree;`)({ list: { scripts: [{ slug: "my-explainer" }, { slug: "my-explainer-2" }] } });
   assert.equal(free("my-explainer"), "my-explainer-3");
   assert.equal(free("cheezu-explained"), "cheezu-explained");
+});
+
+test("a save that comes back late leaves the script now on the page alone", () => {
+  // 29 Dec 2026: a new script opened while another was being saved was replaced by it, and its words were gone.
+  assert.match(body("exOpen"), /EX\.sel = sel; EX\.at = \{\};/);
+  const from = script.indexOf("const at = EX.at, still"), save = script.slice(from, from + 1900);
+  assert.match(save, /still = \(\) => EX\.at === at;/);
+  assert.match(save, /if \(still\(\) && EX\.sel !== r\.slug\)/);
+  assert.match(save, /if \(still\(\)\) EX\.res = \{ ok: true/);
+  assert.match(script, /'\[data-exsel="new"\]'\) \|\| EX\.sel !== "new" \|\| EX\.busy !== "save"\) return;\n  EX\.sel = null; exOpen\("new"\)/, "New script during a save opens a fresh one");
+});
+
+test("the preview of a script not saved yet shows, and only after it was made", () => {
+  const sheet = new Function("EX", "slug", `${body("exSheet")}\nreturn exSheet(slug);`);
+  const EX = { sel: "new", sheetSlug: null, sheetAt: 0, list: { sheets: [], scripts: [] } };
+  assert.equal(sheet(EX, "new"), null);
+  assert.match(body("exSheet"), /sel === "new" \? EX\.sheetSlug : sel/);
+});
+
+test("\"people may be in the picture\" is one line for all its scenes, the other remarks keep their own", () => {
+  const run = new Function("list", `const tr = (k, v) => k + (v ? JSON.stringify(v) : ""), esc = (x) => x, ico = () => "";\n${body("exMsgListHtml")}\nreturn exMsgListHtml(list);`);
+  const people = (scene) => ({ lv: "warn", scene, field: "src", text: "library id 22 may show people (person 0.66, faces 0)", raw: "" });
+  const html2 = run([people(0), people(3), { lv: "err", scene: 1, field: "ja", text: "too long", raw: "" }]);
+  assert.equal(html2.match(/<li/g).length, 2);
+  assert.match(html2, /exe\.peoplein\{"n":"1, 4"\}/);
+  assert.match(html2, /too long/);
+});
+
+test("the guide's bar has its name, not the name's key", () => {
+  assert.ok(script.lastIndexOf(`[data-tl="gd.label"]`) > script.indexOf(`"gd.label": "The guide"`));
 });

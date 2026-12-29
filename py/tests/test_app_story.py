@@ -153,6 +153,12 @@ def test_an_apps_own_reading_wins_and_bad_ones_are_left_out():
 def test_words_the_voices_misread_are_given_in_kana():
     assert reading.read("灯りがついたら、24枚撮りのカメラ", "ja", {}).count("あかり") == 1
     assert "まいどり" in reading.read("24枚撮りのカメラ", "ja", {})
+    assert "まきを割" in reading.read("薪を割ります", "ja", {}) and "たきぎのう" in reading.read("薪能の夜", "ja", {})
+    assert "けむりって、" in reading.read("焚き火の煙って、なぜか", "ja", {}) and "煙って見えない" in reading.read("煙って見えない", "ja", {}), "a smoky view keeps its verb"
+
+
+def test_a_sign_that_only_looks_like_the_letter_does_not_stop_the_voice():
+    assert reading.read("10 \u00b5m", "ja", {"\u03bcm": "マイクロメートル"}) == "10 マイクロメートル"
 
 
 def test_the_reading_table_is_kana_only():

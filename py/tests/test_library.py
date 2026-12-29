@@ -72,3 +72,24 @@ def test_a_file_name_finds_that_file_not_pictures_like_its_words(monkeypatch):
     monkeypatch.setattr(library, "text_embedding", lambda q: (_ for _ in ()).throw(AssertionError("no picture search for a file name")))
     assert [i["file"] for i in library.items("img_0413.JPG")] == ["IMG_0413.jpg"]
     assert [i["file"] for i in library.items(" DJI_0001.MP4 ")] == ["DJI_0001.MP4"]
+
+
+def test_a_day_or_a_part_of_a_file_name_finds_those_files(monkeypatch):
+    import numpy as np
+
+    from studio import library
+
+    def row(i, name, captured, event=""):
+        return ({"id": i, "file": name, "kind": "video", "is360": False, "place": "", "faces": 0, "person": 0, "usedIn": [],
+                 "season": "", "top": [], "tagsJa": [], "tags": [], "thumbs": [], "event": event, "captured": captured}, np.ones(4))
+    monkeypatch.setenv("STUDIO_TZ", "Asia/Tokyo")
+    monkeypatch.setattr(library, "_base_items", lambda: [
+        row(1, "VID_A.mp4", "2026-10-19T20:00:00Z"), row(2, "IMG_0412.jpg", "2026-10-20T03:53:42.000000Z"), row(3, "DJI_0412.MP4", "2025-10-02T03:00:00Z", "20251002-lake")])
+    monkeypatch.setattr(library, "text_embedding", lambda q: (_ for _ in ()).throw(AssertionError("no picture search for a day or a name")))
+    found = lambda q: sorted(i["id"] for i in library.items(q))  # noqa: E731
+    assert found("2026-10-20") == [1, 2], "05:00 in Japan on the 20th is still the 19th in UTC"
+    assert found("20261020") == found("10月20日") == [1, 2]
+    assert found("2025-10") == [3]
+    assert found("0412") == [2, 3]
+    assert found("20251002-la") == [3]
+    assert library._named("campfire") is None, "a word is what the picture shows"

@@ -270,6 +270,8 @@ def _overview() -> dict:
             # When an explainer's script last changed between renders (studio.explainer.script_changed_at): the same rule.
             "scriptAt": (man.get("explainer") or {}).get("changedAt"),
             "hookText": next((b["ja"].replace("\n", " ") for b in reel.get("beats") or [] if b.get("kind") == "hook"), ""),
+            # Every other line on its screen, so a video is found by a word anywhere in it (the wall's search, list_reels).
+            "words": " ".join(str(b.get("ja") or "").replace("\n", "") for b in reel.get("beats") or [] if b.get("kind") != "hook").strip()[:600],
             # Who made it and why it looks this way (Track A writes made: {by, at, steer}); Review and the editor show it.
             "made": _made_view(reel.get("made") or man.get("made"), reel),
         }
@@ -919,7 +921,7 @@ def handle(req: dict) -> object:
         return {"items": rows, "events": events}
     if cmd == "asset":
         return _asset(int(req["id"]))
-    if cmd in ("explainer_check", "explainer_save", "explainer_list", "explainer_add", "explainer_script"):
+    if cmd in ("explainer_check", "explainer_save", "explainer_list", "explainer_add", "explainer_script", "explainer_discard"):
         # Explainers (studio.explainer): check a script, save it as a draft, the script library, a folder of scripts.
         from studio import explainer
 
@@ -928,7 +930,9 @@ def handle(req: dict) -> object:
             res.pop("media", None)
             return res
         if cmd == "explainer_save":
-            return explainer.draft(req.get("script"))
+            return explainer.draft(req.get("script"), agent=req.get("agent") is True, replace=req.get("replace") is not False)
+        if cmd == "explainer_discard":
+            return explainer.discard(str(req.get("slug") or ""))
         if cmd == "explainer_add":
             return explainer.add(str(req["path"]))
         if cmd == "explainer_script":
@@ -937,6 +941,24 @@ def handle(req: dict) -> object:
 
         tracks = [{"id": t["id"], "title": t.get("title") or t["id"]} for t in sound.library() if t["kind"] == "music" and t.get("license") in ("CC0", "PDM")]
         return {"scripts": _explainer_rows(explainer), "voices": voice.voices(), "music": tracks}
+    if cmd == "pulls":
+        # What makes a viewer stay and press (studio.pull): the recipes and people's questions, one question kept or taken
+        # off, a whole script from a question (not saved).
+        from studio import pull
+
+        action = req.get("action")
+        if action == "script":
+            made = pull.start(req)
+            from studio import explainer
+
+            res = explainer.check(made)
+            return {"script": made, "ok": res["ok"], "errors": res["errors"], "warnings": res["warnings"], "seconds": res["seconds"], "pull": res["pull"]}
+        if action == "keep":
+            pull.keep(req.get("q"))
+        elif action == "drop":
+            pull.drop(req.get("q"))
+        w = pull.words()
+        return {"recipes": w["recipes"], "marks": w["marks"], "questions": pull.questions(lang="ja" if req.get("lang") == "ja" else "en")}
     if cmd == "explainer_facts":
         # The fact registry scripts cite (studio.facts), read only, for the explainer editor's fact chips and its Facts
         # tab. A studio without the registry (an older one, or a public clone with no facts) says so.
@@ -1166,9 +1188,10 @@ def handle(req: dict) -> object:
 
         return alternate_opening(req["slug"], moving=bool(req.get("moving")))
     if cmd == "opening":
+        from studio import pull
         from studio.opening import check
 
-        return check(str(req["slug"]))
+        return {**check(str(req["slug"])), "pull": pull.of_reel(str(req["slug"]))}
     if cmd == "openings":
         from studio.openings import handle as openings
 

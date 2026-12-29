@@ -217,6 +217,13 @@ function jobLine(job) {
   const pos = job.position ? `, number ${job.position} in the queue` : "";
   return `${job.status} (${job.pct ?? 0}%: ${job.label || ""}${pos}${eta})`;
 }
+/** What a script's check found, as text and data (check_script, save_script). */
+function scriptSays(v) {
+  const looks = (v.pull?.parts || []).filter((p) => p.verdict !== "ok");
+  return [[v.ok ? `The script passes (${v.seconds} s, ${v.scenes} scenes).` : `The script does not pass: ${(v.errors || []).join("; ")}`,
+    v.pull?.of ? `${v.pull.good} of ${v.pull.of} marks for staying and pressing.` : "", ...looks.map((p) => `- ${p.id}${p.scene != null ? ` (scene ${p.scene + 1})` : ""}: ${p.says}`),
+    ...(v.warnings || []).map((w) => `- note: ${w}`)].filter(Boolean).join("\n"), v];
+}
 const slimJob = (j) => (j && j.status !== "none" ? { status: j.status, kind: j.kind, pct: j.pct, label: j.label, position: j.position, eta: j.eta } : null);
 function slimReel(r) {
   return {
@@ -402,7 +409,7 @@ const TOOLS = [
       const last = v.last ? `Last setup (${v.last.undone ? "undone" : "done"}): ${v.last.rows.map((r) => `${r.set} ${r.state}${r.problem ? ` (${r.problem})` : ""}`).join("; ")}.` : "";
       return lean([`${v.settings.length} settings. Today is ${v.today}.`, ...v.settings.map((s) => `- ${s.id} (${how(s)}${s.fixed ? ", fixed in this project" : ""})${s.adds ? " adds one; may be in a plan more than once" : `, now ${JSON.stringify(s.now)}`}. ${s.does}`),
         "Only the person can do these:", ...v.yours.map((y) => `- ${y.id}: ${y.what.en} (${BASE}/${y.page})`),
-        v.waiting ? `A plan waits for the person (wish: also what they said on the page): ${JSON.stringify({ wish: v.waiting.wish, changes: v.waiting.rows.map((r) => ({ set: r.set, to: r.to, why: r.why })), questions: v.waiting.questions })}. A new one takes its place.` : "No plan is waiting.", last].filter(Boolean).join("\n"), v);
+        v.waiting ? `A plan waits for the person (wish: also what they said on the page): ${JSON.stringify({ wish: v.waiting.wish, changes: v.waiting.rows.map((r) => ({ set: r.set, to: r.to, why: r.why })), questions: v.waiting.questions, chat: (v.waiting.talk || []).slice(-6) })}. ${v.waiting.by === "chat" ? "They are building it on the page: add to it with add: true." : "A new one takes its place; add: true adds to it."}` : "No plan is waiting.", last].filter(Boolean).join("\n"), v);
     },
   },
   {
@@ -422,7 +429,10 @@ const TOOLS = [
           set: { type: "string", description: "The id of a setting in setup_options." },
           to: { description: "The new value, as setup_options describes it." },
           why: { type: "string", maxLength: 240, description: "One short sentence for the person, in their language." } }, required: ["set", "to"], additionalProperties: false } },
-        questions: { type: "array", maxItems: 3, description: "Only when you cannot ask in the chat.", items: { type: "object", properties: { ask: { type: "string", maxLength: 200 }, choices: { type: "array", maxItems: 5, items: { type: "string", maxLength: 60 } } }, required: ["ask"], additionalProperties: false } },
+        questions: { type: "array", maxItems: 3, description: "Only when you cannot ask in the chat: they press an answer on their page, and setup_options gives it back (chat). Help with the answer: give choices, say which one you advise and why.", items: { type: "object", properties: {
+          ask: { type: "string", maxLength: 200 }, choices: { type: "array", maxItems: 5, items: { type: "string", maxLength: 60 } }, many: { type: "boolean", description: "More than one choice may be pressed." },
+          why: { type: "string", maxLength: 160, description: "What the answer is for." }, best: { type: "array", items: { type: "string", maxLength: 60 }, description: "The choice you advise, spelled as in choices (several with many)." }, because: { type: "string", maxLength: 120, description: "Why you advise it." },
+          hint: { type: "string", maxLength: 120, description: "An example for a free answer." }, sets: { type: "string", description: "The setting it is about, so that its place on the page lights up." } }, required: ["ask"], additionalProperties: false } },
         left: { type: "array", maxItems: 5, description: "What the person still does themselves.", items: { type: "object", properties: { id: { type: "string", enum: ["accounts", "keys", "footage", "review", "projects"] }, why: { type: "string", maxLength: 200 } }, required: ["id"], additionalProperties: false } },
       },
       additionalProperties: false,
@@ -463,6 +473,7 @@ const TOOLS = [
       properties: {
         status: { type: "string", enum: ["any", "draft", "rendered", "approved", "rejected", "reroll", "making"], default: "any", description: "Only reels in this review status. \"making\" = a render is queued or running." },
         theme: { type: "string", description: "Only reels of this theme (see list_themes)." },
+        search: { type: "string", maxLength: 200, description: "Only reels with these words in the title, the slug, the theme or the text on screen. Several words must all match." },
         include_house: { type: "boolean", default: false, description: "Also list the built-in house reels (view, fire, field, winter)." },
         limit: { type: "integer", minimum: 1, maximum: 200, default: 20 },
       },
@@ -479,6 +490,10 @@ const TOOLS = [
       if (status === "making") reels = reels.filter((r) => ["queued", "running"].includes(r.job?.status));
       else if (status !== "any") reels = reels.filter((r) => r.status === status);
       if (a.theme) reels = reels.filter((r) => r.theme === a.theme);
+      // The same folding as the console's search box (ui/js/69-wall.js wlNorm): width, case, katakana as hiragana.
+      const fold = (s) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      const terms = fold(a.search).split(/\s+/).filter(Boolean);
+      if (terms.length) reels = reels.filter((r) => { const hay = fold([r.title, r.hookText, r.slug, r.theme, r.words].filter(Boolean).join(" ")); return terms.every((w) => hay.includes(w)); });
       const total = reels.length;
       const rows = reels.slice(0, a.limit || 20).map(slimReel);
       const tally = Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ") || "none";
@@ -1167,6 +1182,71 @@ const TOOLS = [
       const lines = a.preset ? (await studio("GET", `/api/product/plan?name=${encodeURIComponent(a.name)}&preset=${withStory(a)}`)).voiceLines || [] : [];
       return reply([`${earlier.length} earlier videos of ${a.name}${earlier.length ? ":" : "."}`, ...earlier.map((v) => `- ${v.id} (${v.preset}, ${v.seconds} s, ${v.made})`),
         ...(a.preset ? [lines.length ? "It says:" : "It says nothing: its voice is off.", ...lines.map((l) => `- ${l.line}${l.recorded ? " (your recording)" : ""}`)] : [])].join("\n"), { name: a.name, versions: earlier, lines });
+    },
+  },
+  {
+    name: "video_ideas",
+    title: "Scripts: questions people ask, and where to start",
+    description: "What a video script can start from: the questions people ask (comments the studio has read, the person's own list, the topics they answered), the ones no video answers yet first; five recipes (question, myth, mistake, number, mystery) with their fields; and what each mark on a script means, with its source. keep adds a question somebody asked. Then write the words yourself from facts you can point to and use save_script.",
+    inputSchema: { type: "object", properties: {
+      keep: { type: "string", maxLength: 120, description: "A question somebody really asked, to add to the list." },
+      lang: { type: "string", enum: ["en", "ja"], default: "en", description: "The language of the ready-made words." },
+    }, additionalProperties: false },
+    annotations: { title: "Scripts: questions and recipes", ...LOCAL_WRITE },
+    async run(a) {
+      const lang = a.lang || "en";
+      const v = a.keep ? await studio("POST", "/api/pulls/question", { q: a.keep, lang }) : await studio("GET", `/api/pulls?lang=${lang}`);
+      const qs = (v.questions || []).slice(0, 40);
+      return reply([qs.length ? `Questions (${v.questions.length}):` : "No questions yet: add one with keep, or answer the topics in Post > Comments > Your answers.",
+        ...qs.map((q) => `- ${q.q} (${q.from}${q.used ? `; answered in ${q.used}` : ""})${q.answer ? ` Your answer: ${q.answer}` : ""}`),
+        `Recipes: ${(v.recipes || []).map((r) => `${r.id} (${r.about?.[lang] || ""})`).join(", ")}.`].join("\n"), v);
+    },
+  },
+  {
+    name: "check_script",
+    title: "Scripts: check one before it is made",
+    description: "Read an explainer script before anything is rendered or saved: errors that stop it, warnings, and marks for whether people stay and press (such as a reason to stay in the first line, a moving first picture, an early answer, one thing to do). The marks are advice. The script format is docs/handbook.md, Explainers. Show the idea instead of writing it: a scene of kind draw is a moving drawing made from names (shared/drawings.json), and say holds the sentence the voice speaks while the screen keeps a few words. Give script, or slug for one that is saved.",
+    inputSchema: { type: "object", properties: { script: { type: "object", description: "{slug, title, scenes, yt, ig, tags, …}" }, slug: { type: "string", pattern: SLUG } }, additionalProperties: false },
+    annotations: { title: "Check a script", ...RO },
+    async run(a) {
+      if (!a.script === !a.slug) throw new Error("Give script or slug, one of the two.");
+      const script = a.script || (await studio("GET", `/api/explainers/script?slug=${encodeURIComponent(bare(a.slug))}`)).script;
+      if (!script) throw new Error(`There is no script called ${a.slug}.`);
+      return reply(...scriptSays(await studio("POST", "/api/explainers/check", { script })));
+    },
+  },
+  {
+    name: "save_script",
+    title: "Scripts: write one and keep it as a draft",
+    description: "Keep an explainer script as a draft. Either script (the whole thing), or recipe with fields: the studio builds the scenes from your words, finds a moving clip for the first picture and writes the captions. render true also queues the video. Nothing is approved or posted: the draft waits for a person in Review, also where explainers are approved by themselves (ask false lifts that). Use only facts you can point to; a script that does not pass its check is not kept and the answer says why. A script that is there already under the same slug is not written over, unless you give replace true.",
+    inputSchema: { type: "object", properties: {
+      script: { type: "object", description: "A whole script (docs/handbook.md, Explainers)." },
+      recipe: { type: "string", pattern: SLUG, description: "question, myth, mistake, number or mystery (video_ideas lists their fields)." },
+      fields: { type: "object", additionalProperties: false, properties: Object.fromEntries(["question", "answer", "why", "place", "press"].map((k) => [k, { type: "string", maxLength: 120 }])), description: "Short lines, in the viewer's language." },
+      look: { type: "string", maxLength: 160, description: "What the first picture should show, in English." },
+      lang: { type: "string", enum: ["en", "ja"], default: "en" },
+      slug: { type: "string", pattern: SLUG, maxLength: 60, description: "Its name, with recipe." },
+      render: { type: "boolean", default: false, description: "Also make the video now (a few minutes, one at a time)." },
+      replace: { type: "boolean", default: false, description: "Write over the script that has this slug already. One that is approved, booked or out is never written over." },
+      ask: { type: "boolean", default: true, description: "Wait for a person's yes. false only when the person said that finished videos may go out by themselves." },
+    }, additionalProperties: false },
+    annotations: { title: "Keep a script as a draft", ...LOCAL_WRITE },
+    async run(a) {
+      if (!a.script === !a.recipe) throw new Error("Give script, or recipe with fields.");
+      if (a.recipe && ["question", "answer", "why", "place", "press"].some((k) => !String(a.fields?.[k] || "").trim())) throw new Error("fields: question, answer, why, place and press all need words.");
+      const made = a.script || (await studio("POST", "/api/pulls/script", { recipe: a.recipe, fields: a.fields, look: a.look || "", lang: a.lang || "en" }, { timeoutMs: 120_000 })).script;
+      const script = { ...made, ...(a.slug ? { slug: a.slug } : {}), ask: a.ask !== false };
+      const seen = await studio("POST", "/api/explainers/check", { script });
+      if (!seen.ok) { const [text, data] = scriptSays(seen); return reply(`Not kept. ${text}`, { ...data, saved: false, script }); }
+      // The studio refuses in the same step as it writes, so two agents cannot both take a name (and an approved video is never written over).
+      let kept;
+      try { kept = await studio("POST", "/api/explainers/save", { script, render: a.render === true, agent: true, replace: a.replace === true }); } catch (err) {
+        const why = { taken: `There is a script called ${script.slug} already. Give another slug, or replace: true to write over it.`, locked: `${script.slug} is approved, booked or already out, so it is not written over. Give another slug.` }[err.code];
+        if (!why) throw err;
+        return reply(`Not kept. ${why}`, { slug: script.slug, saved: false, script });
+      }
+      const [text] = scriptSays(seen);
+      return reply(`Kept as a draft: ${kept.slug}.${kept.job ? ` Its video: ${jobLine(kept.job)}.` : ""} ${text}`, { slug: kept.slug, saved: true, pull: seen.pull, warnings: seen.warnings, job: slimJob(kept.job), script });
     },
   },
   {
@@ -2280,7 +2360,7 @@ const TOOLS = [
       const q = encodeURIComponent(a.slug);
       const [plan, opening] = await Promise.all([studio("GET", `/api/plan-check?slug=${q}`), studio("GET", `/api/opening?slug=${q}`).catch(() => null)]);  // an older studio has no opening check
       const v = { ...plan, ...(opening?.parts?.length ? { opening } : {}) };
-      const lines = [...(v.parts || []), ...(opening?.parts || [])].filter((p) => p.verdict !== "ok").map((p) => `${p.verdict}: ${p.id}: ${p.says}${p.items?.[0]?.says ? ` (${p.items[0].says})` : ""}`);
+      const lines = [...(v.parts || []), ...(opening?.parts || []), ...(opening?.pull || [])].filter((p) => p.verdict !== "ok").map((p) => `${p.verdict}: ${p.id}: ${p.says}${p.items?.[0]?.says ? ` (${p.items[0].says})` : ""}`);
       return reply([v.level === "off" ? "The plan check is off in this project." : `${a.slug}: ${v.verdict}.`, ...lines].join("\n"), v);
     },
   },
@@ -2672,6 +2752,9 @@ const ASKED_AS = {
   closer_look: "vision model ollama signs settings | 画像認識 看板",
   closer_look_run: "vision scan now | 画像認識を実行",
   render_engine: "remotion hyperframes template | エンジン テンプレート",
+  video_ideas: "what video should I make a video about next faq frequently asked questions hook ideas viral topic script | 何の動画 よくある質問 ネタ 企画 台本のアイデア",
+  check_script: "will people stay hook good opening retention call to action script review | 台本を確認 台本チェック 出だしは良い 見続けて",
+  save_script: "write script question answer hook explainer draft from idea | 台本を書 台本を作 質問に答える動画",
   app_stories: "feature explainer walkthrough tutorial how to demo tour steps scenes storyboard app video pronunciation reading | 機能紹介 使い方 解説 手順 チュートリアル 読み方 発音",
   natural_voice: "voiceover narrator speak read aloud tts download human | 自然な声 ナレーション 読み上げ 音声をダウンロード",
   website_snippets: "embed html schema json-ld seo | 埋め込み 構造化データ サイトに載せ",

@@ -8,12 +8,12 @@
    leaves), which hides the bars but not that row.
    A narrow or low window keeps the pages as they were. */
 Object.assign(I18N.en, {
-  "fw.full": "Full screen (F)", "fw.leave": "Leave full screen (Esc)", "fw.list": "List", "fw.side": "Details", "fw.desk": "One at a time", "fw.cards": "Cards", "fw.view": "How to show the reels",
+  "fw.full": "Full screen (F)", "fw.leave": "Leave full screen (Esc)", "fw.list": "List", "fw.side": "Details", "fw.desk": "One at a time", "fw.view": "How to show the reels",
   "fw.prev": "Previous (K)", "fw.next": "Next (J)", "fw.of": "{i} of {n}", "fw.where": "Where it is", "fw.nowhere": "Not booked anywhere", "fw.edit": "Open in the editor",
   "fw.stage": "Stage", "fw.kind": "Kind", "fw.week": "This week", "fw.novideo": "No video yet", "fw.faces": "Faces: no consent yet", "pal.k.full": "Full screen", "pal.k.jk": "Next, previous reel",
 });
 Object.assign(I18N.ja, {
-  "fw.full": "全画面（F）", "fw.leave": "全画面を終わる（Esc）", "fw.list": "一覧", "fw.side": "詳細", "fw.desk": "1本ずつ", "fw.cards": "カード", "fw.view": "リールの見せ方",
+  "fw.full": "全画面（F）", "fw.leave": "全画面を終わる（Esc）", "fw.list": "一覧", "fw.side": "詳細", "fw.desk": "1本ずつ", "fw.view": "リールの見せ方",
   "fw.prev": "前へ（K）", "fw.next": "次へ（J）", "fw.of": "{n}本中{i}本目", "fw.where": "投稿先", "fw.nowhere": "予約はまだありません", "fw.edit": "エディターで開く",
   "fw.stage": "段階", "fw.kind": "種類", "fw.week": "今週", "fw.novideo": "動画はまだありません", "fw.faces": "顔の同意がまだです", "pal.k.full": "全画面", "pal.k.jk": "次・前のリール",
 });
@@ -40,10 +40,10 @@ const fwLaneH = (rows) => (fwWide() ? Math.max(58, Math.min(96, Math.floor((winH
 
 /* ---- A redraw keeps the place: how far each part was scrolled, and the row the keyboard was on. The details start at
    the top again when another reel is chosen. ---- */
-const FW_LISTS = [".fw-rows", ".rvq-list", ".ph-list", ".fw-tcol"], FW_FACTS = [".fw-side", ".rvbody", ".ph-main"];
-const fwChosen = () => document.querySelector("#home :is(.fw-row.on, .rvq.sel, .ph-list .on)")?.textContent || "";
+const FW_LISTS = [".wl-main", ".fw-rows", ".rvq-list", ".ph-list", ".fw-tcol"], FW_FACTS = [".fw-side", ".rvbody", ".ph-main"];
+const fwChosen = () => document.querySelector("#home :is(.wl-t.on, .fw-row.on, .rvq.sel, .ph-list .on)")?.textContent || "";
 function fwBefore(same) {
-  FW.kept = same ? { chosen: fwChosen(), row: document.activeElement?.dataset?.fwsel, pick: document.activeElement?.id === "fullBtn" ? "#fullBtn" : ["fwstage", "rpick", "fwside", "fwview", "fwstep"].map((k) => { const v = document.activeElement?.dataset?.[k]; return v === undefined ? "" : `[data-${k}="${v}"]`; }).join(""), tops: [...FW_LISTS, ...FW_FACTS].map((q) => [q, document.querySelector(`#home ${q}`)?.scrollTop || 0]).filter(([, y]) => y) } : null;
+  FW.kept = same ? { chosen: fwChosen(), row: document.activeElement?.dataset?.fwsel, pick: document.activeElement?.id === "fullBtn" ? "#fullBtn" : ["fwstage", "rpick", "fwside", "fwstep"].map((k) => { const v = document.activeElement?.dataset?.[k]; return v === undefined ? "" : `[data-${k}="${v}"]`; }).join(""), tops: [...FW_LISTS, ...FW_FACTS].map((q) => [q, document.querySelector(`#home ${q}`)?.scrollTop || 0]).filter(([, y]) => y) } : null;
 }
 function fwPlace() {
   const k = FW.kept; FW.kept = null; if (!k) return;
@@ -70,7 +70,7 @@ const fwPlaying = () => { const v = document.querySelector("#home video.fw-vid")
 function fwStart() { const v = document.querySelector("#home video.fw-vid"); v?.play?.().catch(() => {}); }
 
 /* ---- Reels: the desk ---- */
-const fwDesk = () => fwWide() && lsGet("lc.reels.view", "desk") === "desk" && !showMaker && !vxNewOpen;
+const fwDesk = () => fwWide() && wlView() === "desk" && !showMaker && !vxNewOpen;
 function fwSelect(slug, focus) {
   if (!slug || slug === FW.sel) return;
   const on = fwPlaying(); FW.sel = slug; FW.picked = true; lsSet("lc.fw.sel", slug); qplay = null;
@@ -90,6 +90,7 @@ function fwFilterHtml(R) {
   const stages = CX_STAGES.concat(["skip", "draft"].map((k) => [k, STATE_KEY[k]])).filter(([k, , href]) => !href && (k === "all" || c[k] || homeFilter === k));
   const away = CX_STAGES.filter(([k, , href]) => href && c[k] && ftShown(k));  // these have a page of their own: a link, not a choice in the list
   return `<div class="fw-find">
+    <label class="wl-q">${ico("search", "sm")}<span class="sr-only">${esc(tr("wl.find"))}</span><input type="search" data-wlq value="${esc(WL.q)}" placeholder="${esc(tr("wl.find"))}" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">/</kbd></label>
     ${kinds.length < 3 && vxSel === "all" ? "" : `<div class="fw-kinds" role="radiogroup" aria-label="${esc(tr("fw.kind"))}">${kinds.map((t) => `<button type="button" role="radio" aria-checked="${vxSel === t}" class="${vxSel === t ? "on" : ""}" data-vxtype="${t}" title="${esc(tr(`vx.${t}`))}" aria-label="${esc(`${tr(`vx.${t}`)} ${tc[t] ?? 0}`)}">${esc(tr(`vx.${t}`))}<span class="n">${tc[t] ?? 0}</span></button>`).join("")}</div>`}
     <label class="fw-stagepick"><span class="sr-only">${esc(tr("fw.stage"))}</span><select data-fwstage="1">${stages.map(([k, label]) => `<option value="${k}"${homeFilter === k ? " selected" : ""}>${esc(`${k === "all" ? tr("jn_l.anystage") : tr(label)} (${c[k] ?? 0})`)}</option>`).join("")}</select></label>
     ${away.length ? `<div class="fw-away">${away.map(([k, label, href]) => `<a href="${href}">${esc(tr(label))} ${postsLoaded ? `<b>${c[k]}</b> ` : ""}›</a>`).join("")}</div>` : ""}
@@ -104,7 +105,7 @@ function fwWhere(r) {
     return `<li>${netLogo(chOf(n), "sm")}<b>${esc(NET_NAME[n] || n)}</b><span class="fw-st ${cls}" title="${esc(postWord(st[n].status))}">${ico(icon, "sm")}<span class="sr-only">${esc(postWord(st[n].status))}</span></span><span class="meta">${st[n].at ? esc(whenText(st[n].at).replace(/ JST$/, "")) : ""}</span></li>`; }).join("")}</ul>` : `<p class="meta">${esc(tr("fw.nowhere"))}</p>`}</section>`;
 }
 function fwReelsHtml(R, shown) {
-  const groups = groupReels(shown), was = FW.list, by = JSON.stringify([homeFilter, vxSel, rTheme, rNet, reelGroup]);
+  const groups = groupReels(shown), was = FW.list, by = JSON.stringify([homeFilter, vxSel, rTheme, rNet, WL.q]);
   FW.list = groups.flatMap((g) => g.items.map((r) => r.slug));
   // The chosen reel left this list (Don't post, or it was booked): the next one below takes its place, not the top.
   if (FW.by === by && !FW.list.includes(FW.sel) && was.includes(FW.sel)) { const at = was.indexOf(FW.sel), near = [...was.slice(at + 1), ...was.slice(0, at).reverse()].find((s) => FW.list.includes(s)); if (near) FW.sel = near; }
@@ -112,23 +113,15 @@ function fwReelsHtml(R, shown) {
   // Nobody chose yet: the top of the list, also when the order changes as the posts come in; never under a started video.
   if (!FW.list.includes(FW.sel) || (!FW.picked && !(FW.vid?.isConnected && FW.vid.currentTime > 0))) FW.sel = FW.list[0];
   const i = FW.list.indexOf(FW.sel), r = shown.find((x) => x.slug === FW.sel);
-  const name = (g) => (reelGroup === "week" ? weekLabel(g.key) : reelGroup === "kind" ? tr(KINDS[g.key].label) : reelGroup === "stage" ? tr(STAGES[g.key].label) : "");
   const nav = (by, icon, key, off) => `<button type="button" class="fw-nav icon ${by < 0 ? "prev" : "next"}" data-fwstep="${by}" ${off ? "disabled" : ""} title="${esc(tr(key))}" aria-label="${esc(tr(key))}">${ico(icon)}</button>`;
   return `<div class="fw">
-    <aside class="fw-list" aria-label="${esc(tr("fw.list"))}">${fwFilterHtml(R)}<div class="fw-rows">${groups.map((g) => `${name(g) ? `<h3>${esc(name(g))} <span>${g.items.length}</span></h3>` : ""}<ol>${g.items.map(fwRow).join("")}</ol>`).join("")}</div></aside>
+    <aside class="fw-list" aria-label="${esc(tr("fw.list"))}">${fwFilterHtml(R)}<div class="fw-rows">${groups.map((g) => `<h3>${esc(weekLabel(g.key))} <span>${g.items.length}</span></h3><ol>${g.items.map(fwRow).join("")}</ol>`).join("")}</div></aside>
     <section class="fw-stage" aria-label="${esc(vxTitle(r))}">${nav(-1, "chev-l", "fw.prev", i <= 0)}${fwPlayer(r, `aria-label="${esc(vxTitle(r))}"`)}${nav(1, "chev-r", "fw.next", i >= FW.list.length - 1)}<span class="fw-pos">${esc(tr("fw.of", { i: i + 1, n: FW.list.length }))}</span></section>
     <aside class="fw-side" aria-label="${esc(tr("fw.side"))}"><article class="rcard fw-card st-${reelState(r)}">${reelFacts(r)}</article>
       ${r.job?.status === "error" ? `<p class="warnline" role="note">${ico("alert", "sm")} ${esc(plainFail((r.job.lines || []).slice(-1)[0]))}</p>` : ""}${needsConsent(r) ? `<p class="meta fw-faces">${ico("user", "sm")} ${esc(tr("fw.faces"))} ${why("card.consenttip")}</p>` : ""}
       ${r.rendered && vxType(r) !== "explainer" ? `<button type="button" class="fw-open" data-fwopen="${esc(r.slug)}" data-kind="open">${ico("film", "sm")}${esc(tr("fw.edit"))}</button>` : ""}
       ${fwWhere(r)}</aside></div>`;
 }
-/** Desk or cards, on the page's top row (wide windows only). */
-function fwViewHtml() {
-  if (!fwWide()) return "";
-  const v = lsGet("lc.reels.view", "desk"), b = (k, icon, key) => `<button type="button" role="radio" aria-checked="${v === k}" class="${v === k ? "on" : ""}" data-fwview="${k}" title="${esc(tr(key))}" aria-label="${esc(tr(key))}">${ico(icon, "sm")}</button>`;
-  return `<span class="fw-seg" role="radiogroup" aria-label="${esc(tr("fw.view"))}">${b("desk", "phone", "fw.desk")}${b("cards", "grid", "fw.cards")}</span>`;
-}
-
 /* ---- Today: the next post, as it will look ---- */
 function fwNextPosts() {
   const seen = new Set(), out = [];
@@ -162,7 +155,7 @@ function fwSides() {
   head.insertAdjacentHTML("beforeend", `<span class="fw-seg fw-tools">${desk ? b("list", "left", "fw.list") : ""}${desk?.matches(".fw, .ve, .rv-md, .ph-wrap") ? b("side", "right", "fw.side") : ""}<button type="button" id="fullBtn" class="toggle">${ico("fit", "sm")}</button></span>`);
   if (at) head.querySelector(`.fw-tools ${at}`)?.focus({ preventScroll: true });
 }
-function fwAfter() { fwKeep(); fwSides(); fwBtn(); fwPlace(); }
+function fwAfter() { fwKeep(); fwSides(); fwBtn(); fwPlace(); wlAfter(); }
 function fwBtn() {
   const b = $("#fullBtn"); if (!b) return;
   const t = tr(FW.full ? "fw.leave" : "fw.full"); b.title = t; b.setAttribute("aria-label", t); b.setAttribute("aria-pressed", String(FW.full)); b.classList.toggle("on", FW.full);
@@ -195,11 +188,10 @@ document.addEventListener("change", (e) => {
   homeFilter = s.value; renderHome(true);
 });
 document.addEventListener("click", (e) => {
-  const t = e.target.closest?.("[data-fwsel], [data-fwstep], [data-fwview], [data-fwopen], [data-fwnext], [data-fwside], #fullBtn"); if (!t) return;
+  const t = e.target.closest?.("[data-fwsel], [data-fwstep], [data-fwopen], [data-fwnext], [data-fwside], #fullBtn"); if (!t) return;
   const d = t.dataset;
   if (d.fwsel) fwSelect(d.fwsel, true);
   else if (d.fwstep) fwStep(Number(d.fwstep));
-  else if (d.fwview) { lsSet("lc.reels.view", d.fwview); renderHome(true); }
   else if (d.fwopen) location.hash = "#/reel/" + d.fwopen;
   else if (d.fwnext) { const on = fwPlaying(); FW.next = Number(d.fwnext); renderHome(true); if (on) fwStart(); }
   else if (d.fwside) { const k = `lc.fw.no${d.fwside}`; lsSet(k, lsGet(k, "") === "1" ? "" : "1"); fwSides(); fwBtn(); drawLanes(); document.querySelector(`[data-fwside="${d.fwside}"]`)?.focus(); }

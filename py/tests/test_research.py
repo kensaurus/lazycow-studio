@@ -221,6 +221,11 @@ def test_a_page_the_site_refuses_is_a_plain_error(env, monkeypatch, status, code
 
 # ---------- read a page ----------
 
+def test_a_katakana_word_inside_a_longer_one_is_another_word():
+    assert not research._covered("ペット同伴可", "カーペットを歩く実験では")
+    assert research._covered("ペット同伴可", "犬などのペットも一緒に")
+
+
 @pytest.mark.ranch  # "what they say that we don't" is measured against the ranch workspace's approved copy (overlay)
 def test_page_read_gives_summary_points_and_what_they_say_that_we_dont(env, monkeypatch):
     fake = use(monkeypatch, [("POST", "/v2/scrape", [(200, {"success": True, "data": {

@@ -124,6 +124,30 @@ def score(row: dict, seconds: float | None = None, review: dict | None = None) -
             "basis": (review or {}).get("basis") or ("video" if review else None)}
 
 
+def _seconds(project: dict) -> float | None:
+    """How long the reel is. An explainer has scenes, not shots with seconds: its last line's end (29 Dec 2026: every
+    explainer read as "no AI review yet", because its length was missing)."""
+    sec = learn.reel_features(project, None).get("seconds")
+    return sec or max((float(b.get("endSec") or 0) for b in project.get("beats") or [] if isinstance(b, dict)), default=0.0) or None
+
+
+def to_fix(slug: str, review: dict | None = None) -> list[dict] | None:
+    """The lines the reviewer saw over another picture; None when nobody has reviewed the video as it is now."""
+    from studio.ai import master
+
+    review = review if review is not None else ai_review(slug)
+    if not review:
+        return None
+    wrong = [m for m in review.get("mismatches") or [] if isinstance(m, dict) and m.get("line")]
+    try:
+        st = master(slug).stat()
+    except (OSError, ValueError):
+        return None
+    if review.get("stamp") != f"{st.st_size}-{int(st.st_mtime)}":
+        return None
+    return [{"line": str(m["line"]).replace("\n", " ")[:120], "at": m.get("at"), "shows": str(m.get("shows") or "")[:160]} for m in wrong[:6]]
+
+
 # ---------- prediction: how it should do on one network ----------
 
 def _prior_sd() -> float:
@@ -192,7 +216,7 @@ def freeze(now: datetime | None = None, data: dict | None = None) -> dict:
             if near is None:
                 near = _near_all(sorted({b["slug"] for b in _bookings()}))
             sc = score({"slug": slug, "nearHook": near.get(slug, 0)},  # as it stood when booked, by the cards' rule
-                       learn.reel_features(project, None).get("seconds")).get("score")
+                       _seconds(project)).get("score")
             is_late = 1 if p["id"] in has_numbers else 0
             con.execute("INSERT INTO predictions (post_id, slug, network, made_at, mid, lo, hi, sd, posts, score, late) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                         (p["id"], slug, p["network"], now.isoformat(timespec="seconds"), pr["mid"], pr["lo"], pr["hi"], pr["sd"], pr["posts"], sc, is_late))
@@ -402,15 +426,20 @@ def scores(overview_rows: list[dict], report_data: dict | None = None) -> dict:
     out = {}
     for r in overview_rows:
         try:
-            sec = learn.reel_features(look(r["slug"]), None).get("seconds")
+            sec = _seconds(look(r["slug"]))
         except Exception:
             sec = None
         out[r["slug"]] = score({**r, "nearHook": near.get(r["slug"], 0)}, sec)
+        fix = to_fix(r["slug"])
+        out[r["slug"]].update(fix=fix or [], checked=fix is not None)
     try:
         data = learn.comparable()  # once for this answer: the report and the order below both need it
     except Exception:
         data = None
-    return {"scores": out, **_rank_by(overview_rows, out, report_data, data)}
+    ranked = _rank_by(overview_rows, out, report_data, data)
+    rho = ranked.get("spearman")
+    # trusted: does a higher score go with more views here? Until then the page shows what to fix, not the number.
+    return {"scores": out, **ranked, "trusted": rho is None or rho >= RANK_TRUST}
 
 
 def _learned_model(rho: float | None, units: list[dict], sk: dict | None = None):

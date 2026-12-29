@@ -57,6 +57,13 @@ def test_the_files_play_in_their_order_with_the_makers_words(world):
     assert p["beats"][0]["startSec"] == 0 and p["beats"][-1]["endSec"] == total
 
 
+def test_a_file_that_does_not_say_where_it_was_taken_is_marked(world, monkeypatch):
+    rows = [{**ROWS[0], "place": "ranch (folder)"}, {**ROWS[1], "place": "ranch"}, {**ROWS[3], "place": "ranch (no home place)"}]
+    monkeypatch.setattr(seen, "_items", lambda: rows)
+    items = happening.found()["happenings"][0]["items"]
+    assert {x["id"]: x.get("placeFrom") for x in items} == {1: "folder", 2: None, 4: None}
+
+
 def test_a_photo_always_travels_and_never_stands_longer_than_a_second_and_a_half(world):
     p = happening.make(HAND, rng_seed=5)
     photos = [s for s in p["shots"] if not s["src"].endswith(".mp4")]

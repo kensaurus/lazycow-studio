@@ -295,6 +295,17 @@ test("a network that took a post this month is signed in; one the daily plan lea
   assert.deepEqual(await fresh.local(), [], "a project that has sent nothing anywhere is not asked to sign in everywhere");
 });
 
+test("Prepare files for a Story makes the files of a network it borrows from, one that is in use", () => {
+  const make = (channels) => new Function("channelsSpec", "chOf", `${html.match(/const STORY_FILES = .*/)[0]}\n${body("filesFor")}\nreturn filesFor;`)(
+    channels && { channels }, (net) => (net === "youtube" ? "youtube-shorts" : net));
+  const all = [{ id: "instagram" }, { id: "tiktok" }, { id: "youtube-shorts" }];
+  assert.equal(make(all)("instagram-story"), "instagram");
+  assert.equal(make([{ id: "instagram", off: true }, { id: "tiktok", off: true }, { id: "youtube-shorts" }])("instagram-story"), "youtube-shorts", "a network that is off gets no files");
+  assert.equal(make(null)("instagram-story"), "instagram");
+  assert.equal(make(all)("youtube"), "youtube-shorts"); assert.equal(make(all)("facebook"), "facebook");
+  assert.match(script, /"\/api\/package", \{ slug, channels: \[filesFor\(net\)\] \}/);
+});
+
 test("BL-149: problems are put into the page's language when read: back in English, no Japanese button", async () => {
   const server = [{ id: "signin:bluesky", level: "red", title: "Bluesky is signed out", fix: { label: "Sign in to Bluesky again", href: "#/accounts" }, ja: { title: "Blueskyのサインインが切れています", fix: "Blueskyにもう一度サインイン" } }];
   const env = { sort3: (x) => [...x], fetch: async () => ({ json: async () => ({ items: server }) }), channelsSpec: { channels: [{ id: "x" }] },
