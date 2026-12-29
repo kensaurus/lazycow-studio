@@ -176,7 +176,7 @@ test("a time zone that waits for the restart is the zone now, so an undo before 
 });
 
 test("before and after show a value as it is; only a time zone loses its underscore", () => {
-  const src = readFileSync(new URL("../server/ui/js/66-one-prompt.js", import.meta.url), "utf8"), fn = /\nfunction spVal\(r, v\) \{[\s\S]*?\n\}\n/.exec(src)?.[0] || "";
+  const src = readFileSync(new URL("../server/ui/js/66-one-prompt.js", import.meta.url), "utf8").replace(/\r\n/g, "\n"), fn = /\nfunction spVal\(r, v\) \{[\s\S]*?\n\}\n/.exec(src)?.[0] || "";
   const val = new Function("esc", "tr", `${fn}; return spVal;`)((/** @type {any} */ x) => String(x), (/** @type {string} */ k) => k);
   assert.equal(val({ type: "folder", set: "footage.folder" }, "C:\\my_videos"), "<span>C:\\my_videos</span>");
   assert.equal(val({ type: "link", set: "project.link" }, "https://x.com/my_page"), "<span>https://x.com/my_page</span>");
