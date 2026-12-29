@@ -34,7 +34,7 @@ def test_thin_networks_leave_the_fit_and_outliers_are_clipped(monkeypatch):
     values = {0: 100, 1: 0, 2: 0, 3: 1, 4: 0, 5: 0, 6: 10, 7: 20, 8: 15, 9: 5000, 10: 12, 11: 18}
     rows = [{"post_id": i, "age_h": 100, "fetched_at": "x", "source": "api", "views": v} for i, v in values.items()]
     monkeypatch.setattr(learn, "_value", lambda r, m: r.get("views") if m == "views" else None)
-    monkeypatch.setattr("studio.projects.load", lambda slug: {"slug": slug})
+    monkeypatch.setattr("studio.projects.look", lambda slug: {"slug": slug})
     data = learn.comparable(posts=posts, rows=rows)
     assert data["networks"]["facebook"]["thin"] and not data["networks"]["facebook"]["silent"]  # it showed one post: thin, not silent
     assert all(u["network"] == "youtube" for u in data["units"])

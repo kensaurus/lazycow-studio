@@ -196,7 +196,6 @@ function crumbs(...parts) {
 
 /* Posting state per reel and network: the log, corrected by what YouTube reports
    (a scheduled Short whose time has passed and is public now counts as posted). */
-const POST_NETS = ["youtube", "instagram", "tiktok", "facebook", "threads", "x", "linkedin", "gbp", "line-voom", "line-oa", "pinterest", "bluesky", "xiaohongshu"];
 const POST_RANK = { posted: 3, scheduled: 2, planned: 1, failed: 1, missing: 1 };  // missing: not found after its time (py/studio/live.py)
 /* The posting log by reel, sorted out once per log: each page asks for hundreds of reels' state, and every one read
    the whole log (24 Dec 2026). The rows are the log's own, so a changed status shows at once. */
@@ -209,6 +208,10 @@ function postsOf(slug) {
   }
   return postsBy.by.get(slug) || [];
 }
+/** Nobody could tell whether the network has it (py/studio/posting.py MAYBE): "Mark posted" settles this very row. */
+const mayBeOut = (p) => p?.status === "failed" && String(p.note || "").startsWith("maybe out: ");
+/** Being handed over to the network now, or left half way by a studio that stopped (py/studio/posting.py SEND_NOTE). */
+const handingOver = (p) => (p?.status === "queued" || p?.here) && /^(sending|publishing) since /.test(String(p.note || ""));
 function postState(slug) {
   const out = {};
   for (const p of postsOf(slug)) {
@@ -219,7 +222,7 @@ function postState(slug) {
       if (v && v.privacy === "public") st = "posted";
     }
     if (p.status === "scheduled" && p.at && new Date(p.at).getTime() < Date.now()) st = "posted";  // the site published it at its time (until a check says otherwise)
-    if ((POST_RANK[st] || 0) > (POST_RANK[out[p.network]?.status] || 0)) out[p.network] = { ...p, status: st };
+    if ((POST_RANK[st] || 0) > (POST_RANK[out[p.network]?.status] || 0)) out[p.network] = { ...p, status: st, here: p.status === "queued" };  // here: this computer sends it
   }
   return out;
 }
@@ -270,6 +273,23 @@ function resumeVideos(was) {
     v.muted = w.muted; v.volume = w.volume; v.playbackRate = w.rate; v.currentTime = w.t; if (w.off) { v.autoplay = false; v.pause(); } else v.play().catch(() => {});
   }
 }
+/* Any read that comes back draws the page again, and the control under the keyboard was thrown away with the old page: a
+   key pressed just then went nowhere (28 Dec 2026, Approve). It is found again by its own id or its own data values, all
+   of them equal, so Approve of one reel never becomes Approve of the next; when several are alike, the one in the same place. */
+function focusHeld() {
+  const a = document.activeElement; if (!a || a === document.body || !document.getElementById("home")?.contains(a)) return null;
+  const q = a.id ? `#${CSS.escape(a.id)}` : a.tagName.toLowerCase() + Object.entries(a.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join("");
+  if (!a.id && !Object.keys(a.dataset).length) return null;
+  let sel = null; try { sel = a.selectionStart == null ? null : [a.selectionStart, a.selectionEnd]; } catch { /* a field with no text cursor */ }
+  return { q, i: [...document.querySelectorAll(`#home ${q}`)].indexOf(a), value: a.value, sel };
+}
+function focusBack(was) {
+  if (!was || (document.activeElement && document.activeElement !== document.body)) return;  // the page chose a place itself
+  const all = document.querySelectorAll(`#home ${was.q}`), el = all.length === 1 ? all[0] : all[was.i];
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  if (was.sel && el.value === was.value) try { el.setSelectionRange(...was.sel); } catch { /* a field with no text cursor */ }
+}
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement?.matches("#home video") && renderHome.later) { renderHome.later = false; renderHome(true); } });
 function renderHome(force) {
   if (renderHome.shown === page && document.fullscreenElement?.matches("#home video")) { renderHome.later = true; return; }
@@ -283,6 +303,7 @@ function renderHome(force) {
   }
   homeSig = sig;
   const watched = renderHome.shown === page ? watchedVideos() : [];
+  const held = renderHome.shown === page ? focusHeld() : null;
   fwBefore(renderHome.shown === page);  // how far the parts of a desk were scrolled (46-full-window.js)
   if (renderHome.shown !== page) moVisit();  // a new page visit: its graphics may play their entrance once more
   uiCount(ftNow());  // the private usage count (BL-120): once per page or tool opened
@@ -306,6 +327,7 @@ function renderHome(force) {
   navFades(); requestAnimationFrame(navFades);  // again once the new page is laid out
   keepQuickPlay();
   resumeVideos(watched);
+  focusBack(held);
   // The opening fade plays when a page is opened, not each time its data refreshes (that read as flicker).
   if (renderHome.shown !== page) { renderHome.shown = page; $("#home").classList.remove("enter"); void $("#home").offsetWidth; $("#home").classList.add("enter"); }
   else $("#home").classList.remove("enter");
@@ -319,7 +341,7 @@ function renderHome(force) {
    the list is read again so nothing missed while the connection was down stays wrong. */
 var board = { jobs: new Map(), at: 0, live: false, loading: false };  // var: the status bar reads it from the first paint
 var RENDER_KINDS = ["build", "remix"];
-var BOARD_GROUPS = [["assistant", ["assistant"]], ["videos", ["vlog"]], ["ai", ["ai", "score"]], ["post", ["post", "helper", "youtube", "live"]], ["make", ["make"]], ["footage", ["watch", "discover", "footage", "gphotos", "cameras", "import", "takeout", "places"]]];
+var BOARD_GROUPS = [["assistant", ["assistant"]], ["videos", ["vlog"]], ["ai", ["ai", "score"]], ["post", ["post", "helper", "youtube", "live"]], ["make", ["make"]], ["footage", ["watch", "discover", "footage", "gphotos", "cameras", "import", "takeout", "places", "daily"]]];
 function groupOf(j) { return (BOARD_GROUPS.find(([, ks]) => ks.includes(j.kind)) || ["other"])[0]; }
 function isActive(j) { return ["queued", "running"].includes(j.status); }
 async function loadJobs() {
@@ -361,6 +383,7 @@ function boardName(j) {
   if (s === "footage") return tr("job.foldercheck");
   if (s === "post-stories") return tr("job.stories");
   if (s === "places") return tr("geo.job");
+  if (s === "daily") return tr("job.daily");
   return s.replace(/^(ai|post|replace|helper|make)-/, "").replace(/^score-all$/, tr("bd.scoreall"));
 }
 function jobRow(j) {

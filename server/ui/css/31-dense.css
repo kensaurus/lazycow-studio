@@ -5,6 +5,8 @@
   /* Buttons: a flat fill in place of a line round nothing. */
   :is(#home, .modal, .rvacts) :is(button, .btn)[data-kind]:not(.primary, .on, .linkbtn, .linkish, .icon-only, .x, .rp-key, .su-go),
   #home .rvacts > :is(button, .btn):not(.primary) { border-color: transparent !important; background-color: var(--flat) !important; color: var(--text) !important; box-shadow: none !important; }
+  /* On the coloured head of a dialog in both themes: black words, light key (the flat black hid the word Close). */
+  #home :is(.lb-card.planner > .pk-head, .wsbox > .dh) button[data-kind]:not(#_) { background-color: rgb(255 255 255 / .5) !important; color: #111 !important; }
   :is(#home, .modal, .rvacts) :is(button, .btn)[data-kind]:not(.primary, .on, .linkbtn, .linkish, .icon-only, .x, .rp-key, .su-go):hover:not(:disabled),
   #home .rvacts > :is(button, .btn):not(.primary):hover { background-color: var(--flat2) !important; }
   :root { --flat: light-dark(#ece8da, #2b2b26); --flat2: light-dark(#ded8c4, #3b3b34); }

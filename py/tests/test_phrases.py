@@ -150,6 +150,18 @@ def test_two_searches_at_once_load_the_model_once(monkeypatch):
     assert loads == [1] and got == ["the model"] * 4
 
 
+def test_the_footage_count_is_kept_with_the_stamp_the_studio_really_makes(monkeypatch, tmp_path):
+    """28 Dec 2026: the stamp became a time with decimals, read here as whole numbers: "Is the footage enough" answered 400."""
+    from studio import config
+
+    (tmp_path / "a.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(config, "PROJECTS", tmp_path)
+    monkeypatch.setattr(service, "_FOOTAGE", {})
+    of = service.handle({"cmd": "footage", "peek": True})["count"]
+    service.handle({"cmd": "footage", "counted": {"reelsLeft": 7}, "of": of})
+    assert service.handle({"cmd": "footage", "peek": True}) == {"reelsLeft": 7}
+
+
 def test_the_footage_count_is_handed_in_and_kept_only_for_the_state_it_was_begun_on(monkeypatch):
     from studio import footage
 

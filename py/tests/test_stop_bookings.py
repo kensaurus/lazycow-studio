@@ -198,6 +198,8 @@ def test_youtube_unschedule_reads_again_while_youtube_still_shows_the_old_time(m
 def test_youtube_unschedule_keeps_the_short_private_with_no_publish_time(monkeypatch):
     from studio import youtube
 
+    monkeypatch.setattr(youtube.time, "sleep", lambda s: None)  # it asks YouTube again after a while; 45 s of waiting here
+
     held = {"privacyStatus": "private", "publishAt": "2026-12-01T10:00:00Z", "selfDeclaredMadeForKids": False, "embeddable": True,
             "license": "youtube", "containsSyntheticMedia": False}
     sent = []
@@ -251,3 +253,45 @@ def test_over_cap_takes_back_only_what_is_past_the_weekly_limit_keeping_the_earl
     assert [r["id"] for r in out["rows"]] == yt[5:] and out["overCap"] == 5, "the two latest YouTube bookings of the week"
     assert not set(bs) & {r["id"] for r in out["rows"]} and nxt not in {r["id"] for r in out["rows"]}
     assert posting.over_cap_ids(2) >= set(yt[2:]) | {bs[2]}
+
+
+# ---------- a post that may be on the network after all (28 Dec 2026) ----------
+def _since(step, minutes):
+    return f"{step} since {(datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()}"
+
+
+@pytest.fixture
+def doubts():
+    return {"x": posting.record("m-1", "x", "failed", _at(5), note=posting.MAYBE + "no answer"),
+            "yt": posting.record("m-2", "youtube", "failed", _at(5), note=posting.MAYBE + "no answer"),
+            "yt_id": posting.record("m-3", "youtube", "failed", _at(6), "abcDEF12345", note=posting.MAYBE + "no answer"),
+            "li": posting.record("m-4", "linkedin", "failed", _at(5), note=posting.MAYBE + "no answer"),
+            "stopped": posting.record("m-5", "youtube", "queued", _at(7), note=_since("publishing", 45)),
+            "refused": posting.record("m-6", "x", "failed", _at(5), note="X said no")}
+
+
+def test_stop_never_forgets_a_post_that_may_be_out(doubts, monkeypatch):
+    from studio import youtube
+
+    private = []
+    monkeypatch.setattr(youtube, "unschedule", lambda vid: private.append(vid) or {"was": "2027"})
+    want = {"x": "helper", "yt": "by-hand", "yt_id": "youtube", "li": "by-hand", "stopped": "by-hand", "refused": "drop"}
+    dry = {r["id"]: r for r in posting.stop_from(_day(1))["rows"]}
+    assert {k: dry[i]["how"] for k, i in doubts.items()} == want
+    assert {k for k, i in doubts.items() if dry[i].get("maybe")} == set(want) - {"refused"}
+    assert _row(doubts["stopped"])["status"] == "queued", "a dry run changes nothing"
+    out = posting.stop_from(_day(1), dry_run=False)
+    assert (out["done"], out["failed"]) == (2, 0) and private == ["abcDEF12345"]
+    assert [r["id"] for r in out["left"]["helper"]] == [doubts["x"]] and len(out["left"]["by-hand"]) == 3
+    assert _row(doubts["refused"]) is None and _row(doubts["yt_id"])["status"] == "dropped"
+    for k in ("x", "yt", "li", "stopped"):
+        assert posting.maybe_out(_row(doubts[k])), k + " waits for somebody to look"
+    assert posting.stopped(doubts["yt"], _day(1))["status"] == "dropped" and "stopped from" in _row(doubts["yt"])["note"]
+
+
+def test_remove_waits_until_somebody_looked_at_a_half_handed_over_post(doubts):
+    with pytest.raises(ValueError, match="look on the network first"):
+        posting.drop(doubts["stopped"])
+    assert [r["id"] for r in posting.leave_to_person()] == [doubts["stopped"]] and "YouTube" in _row(doubts["stopped"])["note"]
+    posting.drop(doubts["stopped"])  # they looked: it is not there
+    assert _row(doubts["stopped"]) is None

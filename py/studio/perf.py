@@ -55,6 +55,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from studio.db import connect
+from studio.posting import aware as _when  # a posts.at value as a moment
 
 JST = timezone(timedelta(hours=9))
 # Snapshot checkpoints: a post is read once it is at least this old, once per checkpoint.
@@ -121,17 +122,6 @@ def _scrub(text: str) -> str:
 
 def _now() -> datetime:
     return datetime.now(timezone.utc).astimezone()
-
-
-def _when(at: str | None) -> datetime | None:
-    """A posts.at value: ISO with an offset, or naive (this PC's zone, as studio.posting writes it)."""
-    if not at:
-        return None
-    try:
-        t = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.astimezone()
 
 
 def checkpoint(age_h: float | None) -> str | None:

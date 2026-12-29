@@ -27,6 +27,7 @@ from datetime import datetime
 from pathlib import Path
 
 from studio.connectors import facebook as fb
+from studio.connectors import kit
 
 NAME = "Instagram Stories"
 HOW = ("Uses your Facebook connection: the Instagram professional account linked to the Facebook Page. Connect "
@@ -50,14 +51,7 @@ def _creds() -> dict:
 def account(creds: dict | None = None) -> dict:
     """{id, username} of the Instagram account linked to the Page, or a RuntimeError saying what is missing."""
     creds = creds or _creds()
-    code, data, body = fb._get(str(creds.get("page_id") or ""), creds["token"], fields="instagram_business_account{id,username}")
-    if code != 200:
-        raise RuntimeError(fb._fb_error(code, body))
-    ig = data.get("instagram_business_account") or {}
-    if not ig.get("id"):
-        raise RuntimeError("Facebook does not show an Instagram account for this Page: link the Instagram professional account "
-                           "to the Page in Meta Business Suite, then connect Facebook again and allow instagram_basic and "
-                           "instagram_content_publish")
+    ig = fb.linked_instagram(creds, "id,username")
     return {"id": str(ig["id"]), "username": ig.get("username") or ""}
 
 
@@ -122,13 +116,14 @@ def post(video: Path, text: str = "", at: datetime | None = None) -> dict:
         raise RuntimeError("Instagram was still processing the video after 5 minutes; the next run tries again")
 
     print("STAGE 4/4 publishing the story", flush=True)
-    code, done, body = fb._post_form(f"{ig['id']}/media_publish", token, {"creation_id": container})
+    code, done, body = kit.last_step("Instagram", lambda: fb._post_form(f"{ig['id']}/media_publish", token, {"creation_id": container}),
+                                     lambda: fb.ig_out(ig["id"], container, token, "stories"))
     media = str(done.get("id") or "")
-    if code != 200 or not media:
+    if code != 200 or not (media or done.get("out")):
         raise RuntimeError(fb._fb_error(code, body).replace("Facebook", "Instagram", 1) + " (uploaded but not published)")
     url = f"https://www.instagram.com/stories/{ig['username']}/" if ig["username"] else ""
     try:
-        c2, m, _ = fb._get(media, token, fields="permalink")
+        c2, m, _ = fb._get(media, token, fields="permalink") if media else (0, {}, b"")
         url = (m.get("permalink") if c2 == 200 else None) or url
     except RuntimeError:
         pass

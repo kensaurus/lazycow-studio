@@ -9,13 +9,14 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isSlug } from "../trust.mjs";
+import { sharedRead } from "../shared-reads.mjs";
 
 /** @param {Record<string, any>} use */
 export function activityRoutes(use) {
   const { RENDERS, ask, PROBLEMS, tickProblems, writeEvent, send, body } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     if (req.method === "GET" && url.pathname === "/api/log") {
-      return send(res, 200, await ask({ cmd: "log" }));
+      return send(res, 200, await sharedRead("log", () => ask({ cmd: "log" }), Date.now, 60_000));
     }
     /* Batch C, read only: the job swimlane on Today › History. Every finished job of the last `days` (1-30) from
        jobs.jsonl, oldest first; and one render's own log lines (renders/job-<slug>.log, the newest run of that reel). */

@@ -672,7 +672,7 @@ function staleBooking(p) {
   // changedAt), so the page and the swap agree on which bookings hold an older version.
   const changed = Math.max(0, ...["wordsAt", "soundAt", "versionAt", "scriptAt"].map((k) => Date.parse(r?.[k] || "") || 0));
   if (!changed) return false;
-  return changed > new Date(p.created.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(p.created) ? "" : "Z")).getTime() + 60e3;
+  return changed > Date.parse(p.created.replace(" ", "T")) + 60e3;
 }
 function staleLine(p) {
   if (!staleBooking(p)) return "";

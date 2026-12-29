@@ -1152,8 +1152,9 @@ def film_next() -> list[dict]:
     return thin
 
 
-def alternate_opening(slug: str) -> dict:
-    """A second reel with a different first shot, so both openings can be posted."""
+def alternate_opening(slug: str, moving: bool = False) -> dict:
+    """A second reel with a different first shot, so both openings can be posted. moving: the new first shot is one that
+    moves in its first second (studio.opening), and it starts there."""
     from studio.projects import load
 
     project = load(slug)
@@ -1168,15 +1169,24 @@ def alternate_opening(slug: str) -> dict:
     pool = [p for p in pool if p["file"].lower() not in used and "people" not in p["top"] and not p.get("vetoed") and (p["duration"] or 0) >= 2.5]
     if not pool:
         raise RuntimeError("no other opening clip is free")
-    pick = pool[0]
+    pick, start = pool[0], None
+    if moving:
+        from studio.opening import liveliest
+
+        found = liveliest(pool, float(project["shots"][0]["sec"]))
+        if not found:
+            raise RuntimeError("none of the clips that fit this opening moves in its first second: film one with movement in it, or choose another first shot in the editor")
+        pick, start = found["clip"], found["start"]
     base, n = f"{slug}-b", 2
     while load(base):
         base, n = f"{slug}-b{n}", n + 1
     nxt = json.loads(json.dumps(project))
     nxt["slug"] = base
-    nxt["shots"][0] = {"src": _src(pick["path"]), "sec": project["shots"][0]["sec"], "role": "alternate opening"}
+    nxt["shots"][0] = {"src": _src(pick["path"]), "sec": project["shots"][0]["sec"], "role": "alternate opening", **({"start": start} if start is not None else {})}
     nxt["made_by"] = f"alternate opening of {slug}"
     nxt["theme"] = key
+    for part in ("ask", "answer"):  # a question is asked once and answered once: the first reel keeps it (studio.asking)
+        nxt.pop(part, None)
     save(nxt)
     return {"slug": base, "opening": pick["file"]}
 

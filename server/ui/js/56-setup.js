@@ -85,7 +85,7 @@ function renderSetup() {
   const head = `<div class="pagehead">${crumbs([tr("nav.settings")])}</div>`;
   if (!overviewLoaded) { $("#home").innerHTML = head + loadingHtml(tr("nav.settings")); return; }  // each card waits for its own facts
   const cards = suCards(), s = suSay(cards);
-  $("#home").innerHTML = `${head}<div class="su">
+  $("#home").innerHTML = `${head}<div class="su">${spBox()}
     <section class="su-say"><h2>${esc(s.say)}</h2>${s.act ? `<p>${s.act}</p>` : ""}</section>
     <ol class="su-cards">${cards.map((c) => `<li class="su-card s-${c.id}${c.ok ? " ok" : ""}${s.next?.id === c.id ? " next" : ""}">
       <h3><a href="${c.href}">${esc(tr("su.t." + c.id))}</a>${c.ok ? `<i class="su-ok" title="${esc(tr("su.ok"))}">${ico("check", "sm")}<span class="sr">${esc(tr("su.ok"))}</span></i>` : `<em>${esc(tr(c.need || c.todo ? "su.need" : "su.opt"))}</em>`}</h3>

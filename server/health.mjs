@@ -320,7 +320,7 @@ export function judgeSystem(s) {
   // A stopped helper is a hiccup (it restarts on the next search), not a computer that is too weak: never "blocked".
   const venvPy = platform === "win32" ? "venv\\Scripts\\python.exe" : "venv/bin/python";
   add("helper", s.helper === "ready" ? "ok" : s.helper === "starting" ? "unknown" : "slow", "Footage search",
-    s.helper === "ready" ? "loaded" : s.helper === "starting" ? "loading the model (about 20 s after start)" : `stopped${s.helperError ? `: ${s.helperError}` : ""}`,
+    s.helper === "ready" ? `loaded${s.helperRestarts ? `; it stopped and started again by itself ${s.helperRestarts} time${s.helperRestarts === 1 ? "" : "s"} since the studio started` : ""}` : s.helper === "starting" ? "loading the model (about 20 s after start)" : `stopped${s.helperError ? `: ${s.helperError}` : ""}`,
     s.helper === "down" ? `It restarts by itself on the next search. If it keeps stopping, run the studio's Python (${venvPy} in the data folder) with -m studio service, from the py folder, to see why.` : "");
 
   add("gpu", "ok", "Video encoding", `on the processor (x264)${s.hardware?.length ? ` · this ffmpeg could also use ${s.hardware.join(" / ")} graphics encoders` : ""}`,
@@ -335,7 +335,7 @@ export function judgeSystem(s) {
 }
 
 /** Gather the facts `judgeSystem` needs. Cheap enough to call every few seconds except `reelGb` (cached by the caller). */
-export function systemFacts({ dataDir, mediaDir, python, ffmpeg, toolsDir, helper, helperError, encoders, reelGb, history }) {
+export function systemFacts({ dataDir, mediaDir, python, ffmpeg, toolsDir, helper, helperError, helperRestarts = 0, encoders, reelGb, history }) {
   const cpus = os.cpus();
   const threads = cpus.length || 1;
   const free = freeDiskBytes(dataDir);
@@ -352,7 +352,7 @@ export function systemFacts({ dataDir, mediaDir, python, ffmpeg, toolsDir, helpe
     python: existsSync(python), ffmpeg: status.found, dataWritable, mediaReachable: existsSync(mediaDir),
     ffmpegInfo: { path: tool.path, source: tool.source, version: status.version, tooOld: status.tooOld },
     toolsDir: toolsDir || tool.toolsDir || "",
-    helper, helperError, hardware: encoders?.hardware || [],
+    helper, helperError, helperRestarts, hardware: encoders?.hardware || [],
     buildSeconds: typical ?? guessBuildSeconds(threads), buildSecondsSource: typical ? "measured" : "estimate",
     platform: `${os.platform()} ${os.release()}`, os: os.platform(),
   };

@@ -23,7 +23,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push replaces the run of the older one: always on a pull request, and on main of a private copy, where minutes bill.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event.repository.private && github.ref == 'refs/heads/main') }}
 
 jobs:
   node:

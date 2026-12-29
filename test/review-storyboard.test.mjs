@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { started } from "./helpers/started.mjs";
 
 const SERVER = fileURLToPath(new URL("../server/review.mjs", import.meta.url));
 const FAKE = `
@@ -76,13 +77,7 @@ before(async () => {
   child = spawn(process.execPath, [SERVER], { stdio: ["ignore", "pipe", "pipe"], env: { ...base, LAZYCOW_FAKE: box, STUDIO_PORT: String(port), STUDIO_HOME: home, STUDIO_DATA: data,
     STUDIO_SOURCE: join(data, "footage"), STUDIO_PY: PYTHON, STUDIO_TOOLS: join(data, "bin"), STUDIO_WATCH_MINUTES: "0", STUDIO_AUTO_DRAFTS: "0", STUDIO_QUIET: "1",
     STUDIO_PROJECTS: join(data, "projects"), PLAYWRIGHT_MCP_EXTENSION_TOKEN: "" } });
-  let log = "";
-  await new Promise((ok, fail) => {
-    const t = setTimeout(() => fail(new Error(`review.mjs did not start: ${log}`)), 20_000);
-    child.stdout.on("data", (c) => { log += c; if (log.includes(`127.0.0.1:${port}`)) { clearTimeout(t); ok(); } });
-    child.stderr.on("data", (c) => { log += c; });
-    child.on("exit", (code) => { clearTimeout(t); fail(new Error(`review.mjs exited ${code}: ${log}`)); });
-  });
+  await started(child, port);
 });
 after(() => {
   if (box) for (const s of ["late-1", "busy-1", "wait-1"]) go(s);  // a render still waiting ends by itself

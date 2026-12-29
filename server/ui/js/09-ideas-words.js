@@ -95,7 +95,8 @@ function renderWords() {
       <td>${l.status === "retired" ? `<button data-wstatus="approved" data-ja="${esc(l.ja)}" data-kind="do">${ico("check", "sm")}${tr("w.use")}</button>` : `<button class="linkbtn" data-wstatus="retired" data-ja="${esc(l.ja)}">${tr("w.retire")}</button>`}</td></tr>`;
   const kept = W.lines.filter((l) => l.status !== "suggested");
   const plainN = kept.filter((l) => l.tells?.length && l.status !== "retired").length;
-  const tabN = { headlines: kept.filter((l) => l.kind === "hook").length, lines: kept.length, waiting: waiting.length, same: repeats.length, plain: plainN };
+  const tabN = { headlines: kept.filter((l) => l.kind === "hook").length, lines: kept.length, waiting: waiting.length, same: repeats.length, plain: plainN, questions: aqView ? aqView.questions.filter((q) => q.status !== "retired").length : "" };
+  aqLoad();  // its number on the tab (64-asks.js)
   const tabWarn = { waiting: waiting.length > 0, same: repeats.length > 0, plain: plainN > 0 };
   const tabs = `<nav class="tabs posttabs ly-tabs" role="tablist" aria-label="${esc(tr("nav.words"))}">${W_TABS.map((t) => `<a role="tab" href="#/words/${t}" aria-selected="${wTab === t}" class="${wTab === t ? "on" : ""}">${esc(tr("ly_w.t." + t))}<span class="ly-n${tabWarn[t] ? " warn" : ""}">${tabN[t]}</span></a>`).join("")}</nav>`;
   const growHtml = `<section class="panel"><div class="row"><h3>${ico("type")} ${tr("w.grow")}${why("w.growhint")}</h3></div>
@@ -122,19 +123,19 @@ function renderWords() {
       <label class="ly-find">${ico("search", "sm")}<input type="search" data-lq="1" data-lyfocus="lq" value="${esc(lQ)}" placeholder="${esc(tr("ly_w.find"))}" aria-label="${esc(tr("ly_w.find"))}"></label><span class="grow"></span>${lyPager(lAt, lines.length, LP, "data-wlpage")}</div>
       ${lines.length ? `<div class="tablewrap"><table class="wtable ly-table"><thead><tr><th></th><th>${tr("w.text")}</th><th>${tr("w.usedh")}</th><th>${tr("w.src")}</th><th></th></tr></thead>
       <tbody>${lines.slice(lAt * LP, lAt * LP + LP).map(lineRow).join("")}</tbody></table></div>` : `<p class="note">${tr(kept.length ? "ly_w.nomatch" : "w.nolines")}</p>`}</section>`;
-  if (!kept.length && !waiting.length && !["same", "plain"].includes(wTab)) { lyKeepFocus(() => { $("#home").innerHTML = head + tabs + wordsEmptyHtml(wTab); }); return; }
+  if (!kept.length && !waiting.length && !["same", "plain", "questions"].includes(wTab)) { lyKeepFocus(() => { $("#home").innerHTML = head + tabs + wordsEmptyHtml(wTab); }); return; }
   if (wTab === "same" && !repeats.length && !pending.length) { $("#home").innerHTML = head + tabs + wordsSameEmpty(); return; }
-  const body = { headlines: () => wHeadlinesHtml(), lines: () => linesHtml, waiting: () => growHtml, same: () => sameHtml, plain: () => plainTabHtml(kept) }[wTab] || (() => wHeadlinesHtml());
+  const body = { headlines: () => wHeadlinesHtml(), lines: () => linesHtml, waiting: () => growHtml, same: () => sameHtml, plain: () => plainTabHtml(kept), questions: () => aqTabHtml() }[wTab] || (() => wHeadlinesHtml());
   lyKeepFocus(() => { $("#home").innerHTML = `${head}
     <p class="intro">${tr("w.intro")}</p>
     <div class="wtiles ly-tiles" ${W.reels || kept.length ? "" : "hidden"}>${tile(W.reels, tr("w.reels"))}${tile(W.wordSets, tr("w.sets"), W.wordSets < W.reels / 2 ? "warn" : "")}${tile(W.hooksUsed, tr("w.hooks"))}${tile(repeats.length, tr("w.repeat"), repeats.length ? "warn" : "ok")}</div>
-    ${perHook > 4 ? `<div class="notice warn">${ico("alert", "sm")}<span>${tr("w.low", { n: W.reels, k: perHook })}</span>${wTab === "waiting" ? "" : `<a class="btn" href="#/words/waiting" data-kind="open">${ico("plus", "sm")}${esc(tr("w.add"))}</a>`}</div>` : ""}
+    ${perHook > 4 && wTab !== "questions" ? `<div class="notice warn">${ico("alert", "sm")}<span>${tr("w.low", { n: W.reels, k: perHook })}</span>${wTab === "waiting" ? "" : `<a class="btn" href="#/words/waiting" data-kind="open">${ico("plus", "sm")}${esc(tr("w.add"))}</a>`}</div>` : ""}
     ${tabs}${body()}`; });
 }
 /* ---------- layout pass (18 Nov): Words in four tabs (#/words/headlines · lines · waiting · same). Headlines is a compact
    sortable table with the wear bar, a page at a time; a headline's reels, dates and networks open in the side panel
    beside it instead of folding open inside the list (the page was 13 screens). ---------- */
-const W_TABS = ["headlines", "lines", "waiting", "same", "plain"];
+const W_TABS = ["headlines", "lines", "waiting", "questions", "same", "plain"];
 let wTab = "headlines", wSel = "", wSort = "wear", wPage = 0, lPage = 0, lKind = "all", lQ = "";
 function lyPager(at, total, per, attr) {
   if (total <= per) return "";
@@ -347,7 +348,7 @@ function renderReview() {
   const known = overviewLoaded && (one || postsLogIn || postsFailed);  // until the posting log is in, a shelved reel would be offered for approval
   const waiting = one ? [one] : reviewList(), kinds = one || !known ? "" : rvKinds(waiting), list = one ? [one] : vxFilter(waiting, rvKind);
   const faces = list.some((r) => r.faces > 0 && !r.blurFaces);
-  const head = `<div class="pagehead">${crumbs([tr("nav.review")])}<span class="meta">${known ? tr("rv.count", { n: list.filter((r) => r.status !== "approved").length }) : "…"}</span>${known && list.length && !(uiLevel === "simple" && rvWhere()?.ready.length === 0) ? whyText(`${tr("rv.intro")} ${afterApprove()}`) : ""}${kinds}<span class="grow"></span>${known && (faces || consentAll()) ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${tr("rv.consentall")}</label>` : ""}</div>` + rvAskHtml();
+  const head = `<div class="pagehead">${crumbs([tr("nav.review")])}<span class="meta">${known ? tr("rv.count", { n: list.filter((r) => r.status !== "approved").length }) : "…"}</span>${known && list.length && !(uiLevel === "simple" && rvWhere()?.ready.length === 0) ? whyText(`${tr("rv.intro")} ${afterApprove()}`) : ""}${kinds}<span class="grow"></span>${known && (faces || consentAll()) ? `<label class="chk rvconsent" title="${esc(tr("rv.consentall.why"))}"><input type="checkbox" data-consentall="1" ${consentAll() ? "checked" : ""}> ${tr("rv.consentall")}</label>` : ""}</div>` + (rvAskHtml() || shHtml());  // one question at a time: where it goes out first
   if (!known) { $("#home").innerHTML = head + loadingHtml(tr("nav.review")); return; }
   const where = rvWhere();
   if (!list.length) {
@@ -364,7 +365,7 @@ function renderReview() {
   let at = list.findIndex((r) => r.slug === revFocus);
   if (at < 0) at = Math.min(rvAt, list.length - 1);
   rvAt = at; revFocus = list[at].slug;
-  list.slice(at, at + 3).forEach((r) => { if (!revCache[r.slug]) loadRev(r.slug); if (vxType(r) !== "explainer") loadRvPlan(r.slug); });  // the one in focus and the next two (an explainer has no cut plan to check)
+  list.slice(at, at + 3).forEach((r) => { if (!revCache[r.slug]) loadRev(r.slug); if (vxType(r) !== "explainer") loadRvPlan(r.slug); opLoad(r); });  // the one in focus and the next two (an explainer has no cut plan to check)
   // The plan check says "worth fixing first": then Fix it leads, and no score of 100 stands beside it (24 Dec 2026).
   const fixFirst = (r) => rvPlan[r.slug]?.verdict === "fix" && vxType(r) !== "explainer" && !one;
   const row = (r) => {
@@ -394,6 +395,7 @@ function renderReview() {
         ${board ? "" : `<div class="rvwords">${words.map((b) => `<span class="${b.kind === "hook" ? "rvhook" : ""}">${esc(b.ja.replace(/\n/g, " "))}</span>`).join("")}</div>`}
         ${board || `<div class="rvstrip">${strip}</div>`}
         ${isEx || (uiLevel === "simple" && rvPlan[r.slug]?.verdict === "look") ? "" : rvPlanHtml(r.slug)}
+        ${opHtml(r)}${o3Html(r)}${aqHtml(r)}
         ${uiLevel === "simple" ? `${check ? `<div class="row-tight">${check}</div>` : ""}<details class="fj-how"${rvHow ? " open" : ""}><summary>${esc(tr("fj_c.how"))}</summary>${!isEx && rvPlan[r.slug]?.verdict === "look" ? rvPlanHtml(r.slug) : ""}${how}<div class="row-tight">${flags}</div></details>` : `<div class="row-tight">${check}${flags}</div>`}
         ${where && !where.ready.length ? rvNoNetHtml(r, where) : cLandsHtml(r)}</div>
       <div class="rvacts">${fixFirst(r) ? (fast ? slowBtn : openBtn) : ""}${r.status === "approved" ? `<span class="okline">${ico("check", "sm")}${tr("ed.st.approved")}</span>`
@@ -656,7 +658,7 @@ document.addEventListener("click", async (e) => {
   try {
     if (r?.faces > 0 && !r.consent && !r.blurFaces) await post("/api/consent", { slug: "story-" + slug });
     await post("/api/approve", { slug: "story-" + slug, ...(ok.dataset.words ? { wordsChecked: true } : {}) });
-    delete rvWords[slug]; aliveFly(pic, "post");
+    delete rvWords[slug]; shAsk(); aliveFly(pic, "post");
     if (r) { r.status = "approved"; revBusy = ""; if (revPlay === slug) revPlay = ""; renderHome(true); }  // on to the next reel now: reading the whole list again took three seconds, and Approve seemed to do nothing
     // Nothing can book it (no network ready): it is approved and kept; the first time, ask where it should go (BL-132).
     const w = rvWhere();

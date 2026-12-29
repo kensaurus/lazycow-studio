@@ -155,7 +155,8 @@ test("a theme saved, deleted or taken from a story reads its badges again at onc
   const after = (re) => assert.match(html, re);
   after(/await post\("\/api\/themes", \{ key, theme \}\);\s*themes = await api\("\/api\/themes"\);\s*themesChanged\(\);/);  // the theme editor
   after(/await post\("\/api\/themes\/delete", \{ key: k \}\); themes = await api\("\/api\/themes"\); themesChanged\(\);/);
-  after(/await post\("\/api\/themes", \{ key, theme: mkStoryTheme\(s\) \}\);\s*themes = await api\("\/api\/themes"\);\s*themesChanged\(\);/);  // a starter story
+  after(/await post\("\/api\/themes", \{ key, theme: mkStoryTheme\(s\) \}\);\s*await mkTheme\(key\);/);
+  after(/async function mkTheme\(key\) \{\s*themes = await api\("\/api\/themes"\);\s*themesChanged\(\);/);  // a starter story
   // The server side: py/tests/test_make_first_run.py test_a_saved_or_deleted_theme_is_in_what_to_film_next_at_once.
   assert.match(read("py/studio/service.py").replace(/\r\n/g, "\n"), /saved = save_theme\([^\n]*\n\s*_themes_changed\(\)/);
 });

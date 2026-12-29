@@ -7,6 +7,7 @@
  * USAGE: an entry in ROUTES, server/review.mjs (after the host, origin and token rules: never call it before them)
  */
 import { SLUG_RX, staleWordsNote } from "../trust.mjs";
+import { sharedRead } from "../shared-reads.mjs";
 
 /** @param {Record<string, any>} use */
 export function reelsRoutes(use) {
@@ -66,7 +67,7 @@ export function reelsRoutes(use) {
       const slugs = (url.searchParams.get("slugs") || "").split(",").map((x) => x.trim()).filter((x) => SLUG_RX.test(x.replace(/^story-/, ""))).slice(0, 500);
       const status = url.searchParams.get("status") || "";
       if (status && !["draft", "rendered", "approved", "rejected", "reroll", "posted"].includes(status)) return send(res, 400, { error: "bad status" });
-      return send(res, 200, await ask({ cmd: "diverse", k, lam, slugs, status }));
+      return send(res, 200, await sharedRead(`diverse ${JSON.stringify([k, lam, slugs, status])}`, () => ask({ cmd: "diverse", k, lam, slugs, status }), Date.now, 60_000));
     }
     if (req.method === "GET" && url.pathname === "/api/drafts") {
       return send(res, 200, (await reviewRows()));

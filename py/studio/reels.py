@@ -22,11 +22,13 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 from studio.config import DATA, RANCH, RANCH_BRAND, RANCH_DRIVE, ROOT, SOURCE, ffmpeg_bin, on_network, ranch_data, shelf
 from studio.guard import assert_copy
 from studio.ingest import is_output
+from studio.opening import SNAP as OPEN_SNAP
 from studio.remotion import _loud
 from studio.staging import mark_kind, number_lines, portrait_shots, shot_marks, staging
 from studio.shot import BLUR_VERSION, glide_clip, is_360, render_shot
@@ -54,7 +56,16 @@ except ModuleNotFoundError:
 
 from studio.config import channel_who, project_file  # noqa: E402  (a project may switch networks off in its own copy)
 
-CHANNEL_SPEC = json.loads(project_file("channels.json").read_text(encoding="utf-8"))
+def _channel_list() -> dict:
+    """The channel list, with the channels of the plugins that are on (studio.plugins)."""
+    from studio import plugins
+
+    spec = json.loads(project_file("channels.json").read_text(encoding="utf-8"))
+    spec["channels"] += plugins.channels()
+    return spec
+
+
+CHANNEL_SPEC = _channel_list()
 
 
 # The networks most people post to (BL-116): a channel's "tier" in channels.json says common or more; one without a
@@ -134,14 +145,53 @@ def _own_networks(spec: dict) -> dict:
 
 CHANNEL_SPEC = _own_networks(CHANNEL_SPEC)
 CHANNELS = {c["id"]: c for c in CHANNEL_SPEC["channels"]}
+
+
+def _switches() -> tuple:
+    """When the files that say which networks are on were last written (server/review.mjs setNetwork, studio.plugins)."""
+    from studio.plugins import HOME
+
+    def stamp(p: Path) -> tuple | None:
+        try:
+            s = p.stat()
+        except OSError:
+            return None
+        return s.st_mtime_ns, s.st_size
+
+    return stamp(DATA / "networks.json"), stamp(HOME / "plugins.json")
+
+
+_seen_switches = _switches()
+
+
+def channels_now() -> None:
+    """The running service asks this before each request: a network switched on a moment ago gets its files made now, not
+    after the next restart (28 Dec 2026)."""
+    global _seen_switches
+    now = _switches()
+    if now != _seen_switches:
+        read_channels_again()
+        _seen_switches = now
+
+
+def read_channels_again() -> None:
+    """The same objects, with the list as it is now (the running service keeps them)."""
+    spec = _own_networks(_channel_list())
+    CHANNEL_SPEC.clear()
+    CHANNEL_SPEC.update(spec)
+    CHANNELS.clear()
+    CHANNELS.update({c["id"]: c for c in spec["channels"]})
+
+
 from studio.shot import PHOTO_EXT  # noqa: E402  (every still the renderer can read)
 
 
-def all_reels() -> list[dict]:
-    """House reels, with any editor project of the same slug taking its place, plus new projects."""
-    from studio.projects import all_projects
+def all_reels(look: bool = False) -> list[dict]:
+    """House reels, with any editor project of the same slug taking its place, plus new projects. look: the caller only
+    reads them (projects.kept_projects)."""
+    from studio.projects import all_projects, kept_projects
 
-    projects = {p["slug"]: p for p in all_projects()}
+    projects = {p["slug"]: p for p in (kept_projects() if look else all_projects())}
     house = REELS if RANCH else []  # the house reels are the ranch's own; a project made in the studio has none
     merged = [projects.pop(r["slug"], r) for r in house]
     return merged + list(projects.values())
@@ -213,8 +263,30 @@ def off_site(src: Path) -> bool:
 from studio.media import VIDEO as VIDEO_EXT, only_footage, taken  # noqa: E402
 
 
+_GONE: dict[Path, float] = {}  # files a walk did not find, and until when that answer holds
+GONE_FOR = 120.0  # s
+
+
+def _elsewhere(path: Path) -> Path | None:
+    """Where a file that left its place is now: by the catalogue, else by a walk through its folder and all below. A
+    footage folder on Google Drive takes over half a minute to walk, so a file that is nowhere is not looked for again
+    for a while: a reel asks for each of its shots many times."""
+    from studio.db import connect
+
+    like = str(path.parent).lower().rstrip("\\/").replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
+    with connect() as con:
+        known = [Path(r["path"]) for r in con.execute("SELECT path FROM assets WHERE lower(path) LIKE ? ESCAPE '!' ORDER BY path", (like,))]
+    if hit := next((p for p in known if p.name.lower() == path.name.lower() and path.parent in p.parents and p.exists()), None):
+        return hit
+    if _GONE.get(path, 0.0) > time.monotonic() or not path.parent.exists():
+        return None
+    if (hit := next(iter(path.parent.rglob(path.name)), None)) is None:
+        _GONE[path] = time.monotonic() + GONE_FOR
+    return hit
+
+
 def resolve(rel: str) -> Path:
-    """A source path under the Drive media root; falls back to a search in its folder."""
+    """A source path under the Drive media root; falls back to a search in its folder (_elsewhere)."""
     if on_network(rel):
         # A network share is never footage: only looking at \\host\share makes Windows sign in to that host with the
         # owner's account (security review 13 Nov; imported project files are filtered too, server/trust.mjs strayPath).
@@ -225,11 +297,9 @@ def resolve(rel: str) -> Path:
         raise FileNotFoundError(rel)
     if path.exists():
         return path
-    folder = (SOURCE / rel).parent
-    hits = list(folder.rglob(Path(rel).name)) if folder.exists() else []
-    if not hits:
+    if (hit := _elsewhere(path)) is None:
         raise FileNotFoundError(path)
-    return hits[0]
+    return hit
 
 
 # Length per cut (shared/spec.json "variants"): the short loop stays 8-25 s; the long explainer for
@@ -244,7 +314,7 @@ def open_on_words(beats: list[dict]) -> list[dict]:
     """The headline from the first frame: a hook that starts within the first half second (check_reel's rule) starts
     at 0.0, so the frame the feed shows first carries the words (27 Nov: 83 % of Shorts viewers swipe away; reels whose
     headline typed in from 0.1 s opened on a frame with no words). src/Story.tsx draws a hook at 0.0 whole, at once."""
-    return [{**b, "startSec": 0.0} if b.get("kind") == "hook" and float(b.get("startSec") or 0) <= 0.5 else b for b in beats]
+    return [{**b, "startSec": 0.0} if b.get("kind") == "hook" and float(b.get("startSec") or 0) <= OPEN_SNAP else b for b in beats]
 
 
 def _seconds_twice(shots: list[dict]) -> str | None:
@@ -296,7 +366,7 @@ def check_reel(reel: dict) -> list[str]:
     if abs(end - total) > 0.05:
         problems.append(f"words end at {end}s but picture at {total}s")
     hook = next((b for b in reel["beats"] if b["kind"] == "hook"), None)
-    if not hook or hook["startSec"] > 0.5:
+    if not hook or hook["startSec"] > OPEN_SNAP:
         problems.append("no hook in the first half second")
     from studio.layers import check as check_layers
 
@@ -747,7 +817,28 @@ def _own_post_text(reel: dict, channel: str) -> str:
         return lines(f"TITLE: {reel.get('yt_title') or x}", f"DESCRIPTION:\n{ja}", link, " ".join(tags[:3]))
     if channel == "linkedin":
         return lines(post.get("linkedin") or words, link, " ".join(tags[:3]))
-    return lines(words, link, " ".join(tags[:5]))
+    return within(lines(words, link, " ".join(tags[:5])), channel)
+
+
+def within(text: str, channel: str) -> str:
+    """A post in the general shape, no longer than its network takes (studio.networks.text_max): the words are cut, the
+    link and the hashtags at the end stay whole."""
+    from studio.networks import text_max
+
+    most = text_max(channel)
+    text = text.strip()
+    if not most or len(text) <= most:
+        return text + "\n"
+    parts = text.split("\n\n")
+    tail: list[str] = []
+    while len(parts) > 1 and re.match(r"https?://|#", parts[-1]):
+        tail.insert(0, parts.pop())
+    end = "".join("\n\n" + p for p in tail)
+    if len(end) > most // 2:
+        end = ""
+    room = most - len(end)
+    words = "\n\n".join(parts)
+    return (words if len(words) <= room else words[: room - 1].rstrip() + "…") + end + "\n"
 
 
 def _post_text(reel: dict, channel: str) -> str:
@@ -829,7 +920,7 @@ def _house_post_text(reel: dict, channel: str) -> str:
         return f"# {reel['title_ja']}{_RANCH['zennTitle']}\n\n" + _RANCH["zennBody"] + f"{SITE}?{_utm('zenn', reel)}\n"
     if channel == "note":
         return f"# {reel['title_ja']}\n\n下書きです。公開前に本人が確認します。\n\n{post['ja']}\n\n{post['price_ja']}\n{SITE}{post['path']}?{_utm('note', reel)}\n"
-    raise KeyError(channel)
+    return _own_post_text(reel, channel)  # a network with no house text of its own (Mastodon, a webhook, a plugin)
 
 
 # The most of a picture's width a cover may lose. The words of a wide cut sit close to its sides.
@@ -999,6 +1090,32 @@ def spoken_spans(beats: list[dict], voice: dict | None, on: bool = True) -> list
     return out
 
 
+def story_props(reel: dict, tall: list[dict], wide: list[dict], ltall: list[dict], lwide: list[dict], bed: dict | None) -> dict:
+    """What src/Story.tsx draws of a reel whose shots are cut and graded (tall and wide get their marks here)."""
+    from studio.asking import on_screen
+
+    beats = open_on_words(spoken_spans(place_words(reel), reel.get("voice"), reel.get("spokenWords", True)))
+    stage_ = staging(reel)  # look, recipe, kicker, loop (src/looks.tsx); the theme's when the project has none
+    if stage_["recipe"] == "countdown" and not any(b.get("n") for b in beats):
+        beats = number_lines(beats)
+    beats, series = on_screen(reel, beats)
+    for k, label in enumerate(shot_marks(reel, mark_kind(stage_))):
+        if label:
+            for bucket in (tall, wide):
+                bucket[k]["label"], bucket[k]["labelEn"] = label
+    if stage_["look"] == "split":
+        for k, upright in enumerate(portrait_shots(reel)):
+            if upright:
+                tall[k]["portrait"] = wide[k]["portrait"] = True
+    fg = behind_layer(reel, stage_.get("look"))
+    if fg and tall:
+        tall[0]["fg"] = fg  # the headline goes behind the opening shot's subject (src/Story.tsx Behind; tall sizes only)
+    return {"shots9x16": tall, "shots16x9": wide, "layers9x16": ltall, "layers16x9": lwide, "beats": beats, "handle": _brand_handle(), "bed": bed, "style": reel.get("style", "column"), **stage_,
+            **{k: reel[k] for k in ("typeKit", "palette", "motion", "ending") if reel.get(k)},
+            **({"textMode": reel["textMode"]} if reel.get("textMode") in ("single", "stack", "topline") else {}),  # studio.premise
+            **({"series": series} if series else {})}
+
+
 def build(slug: str, reel: dict | None = None, out: Path | None = None, candidate: bool = False) -> dict:
     """Render a reel. candidate (studio.versions): `reel` is a new cut of it, rendered into `out`, at 9:16 only (the size
     that is compared and reviewed; the others are made when a person chooses it); the live reel, its approval and its
@@ -1013,6 +1130,9 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     from studio.plancheck import gate
 
     gate(reel)  # what makes a plan hard to watch, in the log; a project set to "refuse" stops a plan with a fix here
+    from studio.asking import on_screen
+
+    on_screen(reel, reel["beats"])  # its question and answer (studio.asking): an answer with no shot under it stops here, before the long work
     plan_json()
     stage(1, "grading the best moment of each clip")
     tall, wide, meta = _shots(reel)
@@ -1022,24 +1142,8 @@ def build(slug: str, reel: dict | None = None, out: Path | None = None, candidat
     ltall, lwide, lmeta = render_layers(reel, ROOT / "public" / "mezz" / shelf(reel["slug"]), bool(reel.get("blurFaces")))
     total = sum(s["sec"] for s in reel["shots"])
     bed = _bed(reel, total)
-    beats = open_on_words(spoken_spans(place_words(reel), reel.get("voice"), reel.get("spokenWords", True)))
-    stage_ = staging(reel)  # look, recipe, kicker, loop (src/looks.tsx); the theme's when the project has none
-    if stage_["recipe"] == "countdown" and not any(b.get("n") for b in beats):
-        beats = number_lines(beats)
-    for k, mark in enumerate(shot_marks(reel, mark_kind(stage_))):
-        if mark:
-            for bucket in (tall, wide):
-                bucket[k]["label"], bucket[k]["labelEn"] = mark
-    if stage_["look"] == "split":
-        for k, upright in enumerate(portrait_shots(reel)):
-            if upright:
-                tall[k]["portrait"] = wide[k]["portrait"] = True
-    fg = behind_layer(reel, stage_.get("look"))
-    if fg and tall:
-        tall[0]["fg"] = fg  # the headline goes behind the opening shot's subject (src/Story.tsx Behind; tall sizes only)
-    props = {"shots9x16": tall, "shots16x9": wide, "layers9x16": ltall, "layers16x9": lwide, "beats": beats, "handle": _brand_handle(), "bed": bed, "style": reel.get("style", "column"), **stage_,
-             **{k: reel[k] for k in ("typeKit", "palette", "motion", "ending") if reel.get(k)},
-             **({"textMode": reel["textMode"]} if reel.get("textMode") in ("single", "stack", "topline") else {})}  # studio.premise
+    props = story_props(reel, tall, wide, ltall, lwide, bed)
+    beats = props["beats"]
     out = out or DATA / "renders" / f"story-{slug}"
     out.mkdir(parents=True, exist_ok=True)
     props_path = out / "props.json"
@@ -1278,6 +1382,15 @@ def _wave(master: Path, out: Path) -> Path:
     return wave
 
 
+def _in_step(out: Path, slug: str) -> None:
+    """The studio shows files and post text from the manifest: it is kept in step with what was just packaged."""
+    manifest_path = out / "manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["channels"] = _channel_info(slug)
+        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def _channel_info(slug: str) -> list[dict]:
     channels = []
     for cid, spec in CHANNELS.items():
@@ -1313,6 +1426,7 @@ def write_manifest(reel: dict, meta: list[dict], masters: dict[str, Path], bed: 
 
     from studio.db import connect
     from studio.media import haversine_km
+    from studio.asking import mark
     from studio.shot import before_after
 
     out = out or DATA / "renders" / f"story-{reel['slug']}"
@@ -1401,6 +1515,7 @@ def write_manifest(reel: dict, meta: list[dict], masters: dict[str, Path], bed: 
             "lufs": _lufs(masters["9x16"]),
         },
         "beats": reel["beats"],
+        "series": mark(reel),  # the question and answer this video holds (studio.asking)
         "audio": {"bed": bed, "wave": str(wave), **(audio or {})},
         "shots": shots,
         "layers": [{"file": x["src"].name, "path": str(x["src"]), "kind": (reel.get("layers") or [])[k]["kind"], "at": (reel.get("layers") or [])[k]["at"],
@@ -1504,16 +1619,16 @@ def package(slug: str, only: list[str] | None = None) -> list[str]:
         name = "post.md" if channel in ("zenn", "note") else "post.txt"
         from studio.shortlinks import shorten_text  # the project's own Shlink, when set up and on (BL-249)
 
-        (folder / name).write_text(shorten_text(_post_text(reel, channel), channel, slug), encoding="utf-8")
+        from studio.asking import with_question  # the question the reel ends on, where people can answer it
+        from studio.credit import with_credit  # "Made with Lazycow", when the project turned it on
+
+        words = with_question(shorten_text(_post_text(reel, channel), channel, slug), channel, reel)
+        (folder / name).write_text(with_credit(words, channel), encoding="utf-8")
         if audio:
             from studio.sound import credits
 
             (folder / "credits.txt").write_text(credits(audio), encoding="utf-8")
         made.append(channel)
-    # The studio shows files and post text from the manifest: keep it in step with what was just packaged.
-    manifest_path = out / "manifest.json"
-    if made and manifest_path.exists():
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["channels"] = _channel_info(slug)
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    if made:
+        _in_step(out, slug)
     return made

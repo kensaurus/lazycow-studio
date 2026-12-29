@@ -24,6 +24,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
 import { onNetwork } from "./trust.mjs";
+import { CHROME, CHROME_LIMITS, SHARED } from "./networks.mjs";
 import { ChromeBridge, chromeExecutable, chromeWindows, closeChromeWindows, EXTENSION_STORE, findExtensionProfile, openInChrome } from "./chrome-bridge.mjs";
 
 /* Where to sign in, and the cookie a signed-in visitor carries (only its presence is read, never its value). */
@@ -518,10 +519,10 @@ export async function prepare({ home, network, url, file, text, name, account = 
    ==================================================================================================== */
 
 /** Networks the helper can schedule end to end. */
-export const SCHEDULERS = ["x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest"];
-/** Days ahead each site accepts a scheduled post (TikTok: 10 days; the others far more). */
+export const SCHEDULERS = CHROME;
+/** Days ahead each site accepts a scheduled post (TikTok: 10 days; the others far more): `ahead` in shared/channels.json. */
 /* Pinterest takes 30 days; 9 keeps at most ~9 Pins waiting there at once (third-party guides speak of a cap of 10). */
-export const MAX_DAYS_AHEAD = { x: 365, tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9 };
+export const MAX_DAYS_AHEAD = CHROME_LIMITS;
 /** A post time must carry its zone, so "19:00" never means the wrong 19:00. */
 export const AT_RX = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?(Z|[+-]\d{2}:\d{2})$/;
 /** A booked time as its audience reads it, from its own offset: "2026-11-22 19:00 JST". The network's own scheduler is
@@ -546,6 +547,9 @@ const pad = (n) => String(n).padStart(2, "0");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /* Statuses that hold a slot in the posting log (a dropped or failed post frees it). */
 const HOLDS = new Set(["planned", "queued", "scheduled", "posted"]);
+/** A failed post that may be public after all (py/studio/posting.py MAYBE): the plan leaves its reel alone there until a
+    person has looked. */
+export const maybeOut = (/** @type {{ status: string, note?: string | null }} */ r) => r.status === "failed" && String(r.note || "").startsWith("maybe out: ");
 
 function parts(year, month, day, hour, minute, timeZone) {
   const weekday = WD[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
@@ -768,14 +772,14 @@ export function weeklySlots(spec) {
   for (const ch of spec?.channels || []) {
     const at = {};
     for (const m of (ch.postTimesJst || []).map((h) => /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{2}:\d{2})$/.exec(h))) if (m) at[WEEKDAYS.indexOf(m[1])] ??= m[2];
-    if (Object.keys(at).length) out[ch.id === "youtube-shorts" ? "youtube" : ch.id] = { at, once: Object.keys(at).length === 1 };
+    if (Object.keys(at).length) out[ch.net || ch.id] = { at, once: Object.keys(at).length === 1 };
   }
   return out;
 }
-export const WEEKLY = weeklySlots(JSON.parse(readFileSync(new URL("../shared/channels.json", import.meta.url), "utf8")));
+export const WEEKLY = weeklySlots(SHARED);
 const weekOf = (day) => { const t = Date.parse(`${day}T00:00:00Z`); return new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * 86400e3).toISOString().slice(0, 10); };
 export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start, days = 7, timeZone = "Asia/Tokyo", now = Date.now(), limits = MAX_DAYS_AHEAD,
-  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {}, perWeek = Infinity, seen = null }) {
+  themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = true, footage = {}, after = {}, perWeek = Infinity, seen = null }) {
   // limits: days ahead per network; the Chrome networks by default, more (Facebook, Bluesky, YouTube) from server/autoplan.mjs.
   const nets = networks.filter((n) => n in limits);
   // Networks where explainers have their own slot beside the day's reel (EXPLAINER_GAP above); exOn: day -> its explainer.
@@ -785,7 +789,7 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
   const first = start || addDays(dayIn(new Date(now), timeZone), 1);
   const headlineBy = new Map(reels.map((r) => [r.slug, String(r.headline || "").trim()]));
   const off = new Set(posts.filter((r) => r.network === "all" && r.status === "skipped").map((r) => r.slug));
-  const held = (r) => HOLDS.has(r.status) && r.at;
+  const held = (r) => (HOLDS.has(r.status) || maybeOut(r)) && r.at;
   // Per network: which days hold a post (and its headline), and which reels it has already had.
   const days_ = Object.fromEntries(nets.map((n) => [n, new Map()]));
   const used = Object.fromEntries(nets.map((n) => [n, new Set()]));
@@ -826,6 +830,17 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
     }
     return { keep, worn, season };
   };
+  /* after: {a reel that answers a question: the reel that asks it} (py/studio/asking.py). The answer waits until the
+     question is on that network on an earlier day. Where the question can never go (it does not fit the network, or went
+     out elsewhere only), the answer may: it shows the question again itself. */
+  const asker = (r) => (Object.hasOwn(after, r.slug) ? after[r.slug] : null);
+  const asked = (r, net, day) => { const q = asker(r); if (!q) return true;
+    const on = [...posts.filter((p) => p.network === net && p.slug === q && held(p)).map((p) => dayIn(p.at, timeZone)), ...plan.filter((p) => p.network === net && p.slug === q).map((p) => p.day)].sort()[0];
+    if (on) return on < day;
+    const reel = reels.find((x) => x.slug === q);
+    return reel && !off.has(q) ? !(reel.networks || []).includes(net) : posts.some((p) => p.slug === q && held(p)); };
+  const waits = (net, day) => { const r = reels.find((x) => (x.networks || []).includes(net) && !used[net].has(x.slug) && !off.has(x.slug) && !asked(x, net, day));
+    return r ? `. ${r.slug} waits: it answers what ${asker(r)} asks, which goes out here first` : ""; };
   const notNew = ({ worn, season }, net) => (worn ? `every approved reel left repeats what ${NAMES[net] || net} showed: the freshest, ${worn.slug}, is ${Math.round(100 * worn.share)}% seen within ${seen.window} days (at most ${Math.round(100 * (seen.max ?? 0.55))}%). Make reels from other footage`
     : season ? `every approved reel left is out of season: ${season.slug} shows ${season.season}` : "");
   const hmIn = (at) => new Date(at).toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false });
@@ -867,13 +882,13 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
       const onNet = [...slugsOn[net]].flatMap(([d, s]) => s.map((x) => [d, x]));
       const near = [...heads[net]].filter(([d]) => dayGap(d, day) <= HEADLINE_DAYS).flatMap(([, h]) => h).filter(Boolean);  // HEADLINE_DAYS
       const besides = [addDays(day, -1), day, addDays(day, 1)].flatMap((d) => slugsOn[net].get(d) || []);
-      const can = newEnough(reels.filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r)) && !themeClash(r.slug, onNet, day, gap)), net, day);
+      const can = newEnough(reels.filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r)) && !themeClash(r.slug, onNet, day, gap) && asked(r, net, day)), net, day);
       const pick = can.keep
         .map((r, k) => ({ r, k, c: clipClash(r, besides), s: staleOf(r) }))
-        .sort((a, b) => (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || a.c - b.c || a.s - b.s || scoreOf(b.r) - scoreOf(a.r)
+        .sort((a, b) => (asker(b.r) ? 1 : 0) - (asker(a.r) ? 1 : 0) || (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || a.c - b.c || a.s - b.s || scoreOf(b.r) - scoreOf(a.r)
           || freshOf(b.r) - freshOf(a.r) || a.k - b.k)[0]?.r;
       if (!pick && notNew(can, net)) { skipped.push({ day, network: net, repeats: true, why: notNew(can, net) }); break; }
-      if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have the day before, that day or after${gap ? ` and a theme it did not have within ${gap} day${gap > 1 ? "s" : ""}` : ""} (${n} a day)` }); break; }
+      if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have the day before, that day or after${gap ? ` and a theme it did not have within ${gap} day${gap > 1 ? "s" : ""}` : ""} (${n} a day)${waits(net, day)}` }); break; }
       plan.push({ slug: pick.slug, network: net, at, day, headline: headOf(pick) });
       booked[net]++;
       used[net].add(pick.slug);
@@ -941,13 +956,13 @@ export function planWeek({ reels = [], networks = SCHEDULERS, posts = [], start,
         .filter((r) => !off.has(r.slug) && (r.networks || []).includes(net) && !used[net].has(r.slug) && !near.includes(headOf(r))
           && !(headOf(r) && headsWithin(HEADLINE_DAYS).includes(headOf(r)))
           && !(ownSlot(net) && isExplainerSlug(r.slug))
-          && !themeClash(r.slug, onNet, day, themeGap) && !(yt && headOf(r) && ytTitles.includes(headOf(r)))), net, day);
+          && !themeClash(r.slug, onNet, day, themeGap) && !(yt && headOf(r) && ytTitles.includes(headOf(r))) && asked(r, net, day)), net, day);
       const pick = can.keep
         .map((r, k) => ({ r, k, p: penalty(r), c: clipClash(r, besides), s: staleOf(r) }))
-        .sort((a, b) => a.p - b.p || (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || a.c - b.c || a.s - b.s || scoreOf(b.r) - scoreOf(a.r)
+        .sort((a, b) => (asker(b.r) ? 1 : 0) - (asker(a.r) ? 1 : 0) || a.p - b.p || (count.get(a.r.slug) || 0) - (count.get(b.r.slug) || 0) || a.c - b.c || a.s - b.s || scoreOf(b.r) - scoreOf(a.r)
           || freshOf(b.r) - freshOf(a.r) || a.k - b.k)[0]?.r;
       if (!pick && notNew(can, net)) { skipped.push({ day, network: net, repeats: true, why: notNew(can, net) }); continue; }
-      if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have within ${HEADLINE_DAYS} days${themeGap ? ` and a theme it did not have within ${themeGap} days` : ""}${yt ? ` and a title it did not have within ${YT_GATE.titleDays} days` : ""}` }); continue; }
+      if (!pick) { skipped.push({ day, network: net, why: `no approved reel left that it has not had, with a headline it did not have within ${HEADLINE_DAYS} days${themeGap ? ` and a theme it did not have within ${themeGap} days` : ""}${yt ? ` and a title it did not have within ${YT_GATE.titleDays} days` : ""}${waits(net, day)}` }); continue; }
       plan.push({ slug: pick.slug, network: net, at, day, headline: String(pick.headline || "").trim(),
         ...(test ? { test, usual: hours.usual, why: `test hour: ${hm} instead of the usual ${hours.usual}, so Results can compare hours` }
           : hours?.learned && hm === hours.usual ? { why: `${hm}: your posts at ${hours.learned} did better (Learn › best time)` } : {}) });
@@ -1016,6 +1031,8 @@ async function typeLines(page, lines, { closeTags = false } = {}) {
   }
 }
 const fail = (message, proof = null) => ({ state: "failed", message, proof });
+/** The last button was pressed and the site did not say what came of it: the booking may stand (handOver keeps it so). */
+const unsure = (message) => ({ ...fail(message), unsure: true });
 const NAMES = { facebook: "Facebook", x: "X", tiktok: "TikTok", gbp: "Google Maps", pinterest: "Pinterest", linkedin: "LinkedIn", "line-oa": "LINE" };
 
 /* ---------- X: https://x.com/compose/post ---------- */
@@ -1115,7 +1132,7 @@ async function scheduleX(page, { file, text, at, timeZone, rehearse, step }) {
   step("pressing Schedule", 6);
   await btn.dispatchEvent("click");
   const gone = await until(async () => (await page.locator(`[role="dialog"] ${X_BOX}`).count()) === 0, 90000);
-  if (!gone) return fail("X: Schedule was pressed but the post box is still open, so it may not have been scheduled. Check the helper window before trying again.");
+  if (!gone) return unsure("X: Schedule was pressed but the post box is still open, so it may not have been scheduled. Check the helper window before trying again.");
   step("checking the scheduled list", 7);
   const proofUrl = "https://x.com/compose/post/unsent/scheduled";
   await page.goto(proofUrl, { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
@@ -1269,7 +1286,7 @@ async function scheduleTikTok(page, { file, text, at, timeZone, rehearse, step }
     return false;
   }, 3 * 60e3, 1500);
   step("checking TikTok took it", 7);
-  if (!done) return fail("TikTok: 投稿予約する was pressed but TikTok did not move on to its content list, so it may not have been scheduled. Check the helper window before trying again.");
+  if (!done) return unsure("TikTok: 投稿予約する was pressed but TikTok did not move on to its content list, so it may not have been scheduled. Check the helper window before trying again.");
   return { state: "scheduled", message: `TikTok: scheduled for ${onSite(at, (want.date) + " " + (want.time))}.`, proof: { url: "https://www.tiktok.com/tiktokstudio/content", shown: `${want.date} ${want.time}`, seen: true } };
 }
 
@@ -1434,7 +1451,7 @@ async function scheduleGbp(page, { home, file, text, at, extra, timeZone, rehear
   await f.getByRole("button", { name: /^Post$/ }).last().click();
   const closed = await until(async () => f.isDetached() || !(await f.getByText("Schedule this post").count().catch(() => 0)), 90000, 1500);
   step("checking the post list", 7);
-  if (!closed) return fail("Google Maps: Post was pressed but the box is still open, so it may not have been scheduled. Check the helper window before trying again.");
+  if (!closed) return unsure("Google Maps: Post was pressed but the box is still open, so it may not have been scheduled. Check the helper window before trying again.");
   const seen = await until(async () => {
     for (const fr of page.frames()) if ((await pageText(fr)).includes(want.listed)) return true;
     return false;
@@ -1571,7 +1588,7 @@ async function scheduleLine(page, { home, file, text, at, extra, timeZone, rehea
   if (!confirmed) { await shot("confirm"); return fail(`LINE: the confirm box for ${date} ${time} did not appear, so nothing was sent. The window stays open.`); }
   void confirmed;
   const left = await until(async () => !/\/broadcast\/create/.test(page.url()), 30000, 1000);
-  if (!left) { await shot("after"); return fail("LINE: 配信 was pressed but the page did not move on, so it may not have been scheduled. Check the window before trying again."); }
+  if (!left) { await shot("after"); return unsure("LINE: 配信 was pressed but the page did not move on, so it may not have been scheduled. Check the window before trying again."); }
   await sleep(3000);
   const listText = await pageText(page);
   const seen = /予約/.test(listText) && listText.includes(time);
@@ -1799,11 +1816,11 @@ async function scheduleLinkedIn(page, { file, text, at, extra, timeZone, rehears
   step("pressing Schedule", 6);
   await btn.click();
   const gone = await until(async () => !(await liDialog(page).isVisible().catch(() => false)), 90000);
-  if (!gone) return fail("LinkedIn: Schedule was pressed but the post box is still open, so it may not have been scheduled. Check the window before trying again.");
+  if (!gone) return unsure("LinkedIn: Schedule was pressed but the post box is still open, so it may not have been scheduled. Check the window before trying again.");
   step("waiting for LinkedIn to take the whole video", 7);
   const sent = await uploads.wait(12 * 60e3);
   uploads.stop();
-  if (!sent) return fail("LinkedIn: the video was still uploading after 12 minutes, so the post will probably not go out. Look at the page's scheduled posts before trying again.");
+  if (!sent) return unsure("LinkedIn: the video was still uploading after 12 minutes, so the post will probably not go out. Look at the page's scheduled posts before trying again.");
   step("checking LinkedIn's scheduled list", 7);
   let listed = "unseen";
   for (let i = 0; i < 3 && listed !== "booked"; i++) {
@@ -1959,12 +1976,12 @@ async function schedulePinterest(page, { file, text, at, extra, timeZone, rehear
   await btn.click();
   const confirmBox = page.getByRole("dialog").filter({ hasText: /Schedule for|予約日時|に予約/ }).last();
   if (!(await confirmBox.waitFor({ state: "visible", timeout: 15000 }).then(() => true).catch(() => false))) {
-    return fail("Pinterest did not ask to confirm the time, so it may not have been scheduled. The window stays open.");
+    return unsure("Pinterest did not ask to confirm the time, so it may not have been scheduled. The window stays open.");
   }
   const said = (await confirmBox.innerText().catch(() => "")).replace(/\s+/g, " ");
   await confirmBox.getByRole("button", { name: /^(Schedule|予約|予約する)$/ }).last().click();
   const done = await until(async () => (await draftCount()) < before, 90000, 1500);
-  if (!done) return fail(`Pinterest: the time was confirmed ("${said.slice(0, 60)}") but the draft is still there, so it was not scheduled. Check the window before trying again.`);
+  if (!done) return unsure(`Pinterest: the time was confirmed ("${said.slice(0, 60)}") but the draft is still there, so it may not have been scheduled. Check the window before trying again.`);
   step("checking", 7);
   return { state: "scheduled", message: `Pinterest: scheduled on "${board}" for ${onSite(at, (L.date) + " " + (L.time))}.`, proof: { url: page.url(), shown: `${L.date} ${L.time}`, board } };
 }
@@ -1985,6 +2002,31 @@ export function capped(work, ms, why) {
   let timer;
   const limit = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error(why), { plain: true })), ms); });
   return Promise.race([Promise.resolve(work), limit]).finally(() => clearTimeout(timer));
+}
+/** One booking made in your Chrome, with its row in the posting log written before anything is pressed. A site that does not
+    answer, or a studio that stops there, then leaves "maybe out" (py/studio/posting.py MAYBE), which the plan never books
+    again; a booking that was surely not made leaves no row, or the planned one it came from.
+    press(step): makes the booking (schedule) and calls step(stage) as it goes; from stage 6 on it may stand.
+    @param {{ ask: (q: object) => Promise<any>, slug: string, network: string, at: string, postId?: number, press: (step: (stage: number) => void) => Promise<any> }} o */
+export async function handOver({ ask, slug, network, at, postId, press }) {
+  const row = await ask({ cmd: "posts", action: "handing", slug, network, at, id: postId ?? null });
+  let stage = 0, r;
+  try { r = await press((s) => { stage = Math.max(stage, s); }); }
+  catch (err) {
+    await ask({ cmd: "posts", action: "handed", id: row.id, note: row.note, unsure: stage < 6 ? "" : `${NAMES[network] || network} did not say whether it has the post. Look there before you post it again.` });
+    throw err;
+  }
+  if (r.state !== "scheduled") {
+    await ask({ cmd: "posts", action: "handed", id: row.id, note: row.note, unsure: r.unsure ? r.message : "" });
+    return r;
+  }
+  try {
+    await ask({ cmd: "posts", action: "booked", id: row.id, url: r.proof?.url || "", at });
+    r.postId = row.id;
+  } catch (e) {
+    r.message += ` It is scheduled on the site, but the posting log could not be updated (${String(e.message || e).split(/\r?\n/)[0]}): add it as booked by hand.`;
+  }
+  return r;
 }
 /* A click that timed out before the last button was pressed booked nothing: another tab came to the front and Chrome
    paused this one (LINE, 15 Dec 2026). Safe to try once more on a fresh page; from stage 6 on it never is. */
@@ -2029,7 +2071,8 @@ export async function schedule({ home, network, file, text, at, extra = {}, rehe
     const why = err.plain ? err.message : String(err.message || err).split(/\r?\n/)[0].replace(/^\w*Error: /, "");
     await keepPictureAndClose(page, home, network, "failed");
     if (!again && retryable(why, reached)) return schedule({ home, network, file, text, at, extra, rehearse, onStep, again: true });
-    return fail(`${name}: the helper stopped (${why}). ${reached < 6 ? "Nothing was scheduled." : `Check on ${name} whether it was scheduled before trying again.`}`);
+    return reached < 6 ? fail(`${name}: the helper stopped (${why}). Nothing was scheduled.`)
+      : unsure(`${name}: the helper stopped (${why}). Check on ${name} whether it was scheduled before trying again.`);
   }
 }
 

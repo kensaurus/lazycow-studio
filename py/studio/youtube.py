@@ -36,7 +36,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import contextmanager
 from datetime import datetime, timezone
+from http.client import HTTPException
 from pathlib import Path
 
 from studio.config import DATA, RANCH, ROOT, ranch_data
@@ -211,7 +213,7 @@ def _protect(data: bytes, name: str = "youtube_token") -> bytes:
     src = Blob(len(data), ctypes.cast(ctypes.create_string_buffer(data, len(data)), ctypes.POINTER(ctypes.c_char)))
     out = Blob()
     if not ctypes.windll.crypt32.CryptProtectData(ctypes.byref(src), None, None, None, None, 0, ctypes.byref(out)):
-        raise OSError("could not encrypt the YouTube token for this Windows user")
+        raise OSError("could not encrypt the sign-in for this Windows user")
     try:
         return ctypes.string_at(out.pbData, out.cbData)
     finally:
@@ -230,7 +232,7 @@ def _unprotect(data: bytes) -> bytes:
     src = Blob(len(data), ctypes.cast(ctypes.create_string_buffer(data, len(data)), ctypes.POINTER(ctypes.c_char)))
     out = Blob()
     if not ctypes.windll.crypt32.CryptUnprotectData(ctypes.byref(src), None, None, None, None, 0, ctypes.byref(out)):
-        raise OSError("the stored YouTube token belongs to another Windows user; connect again")
+        raise OSError("the stored sign-in belongs to another Windows user; connect again")
     try:
         return ctypes.string_at(out.pbData, out.cbData)
     finally:
@@ -474,7 +476,10 @@ def _call(method: str, url: str, *, data: bytes | None = None, headers: dict | N
             body = r.read()
             return r.status, dict(r.headers), body
     except urllib.error.HTTPError as err:
-        return err.code, dict(err.headers), err.read()
+        try:
+            return err.code, dict(err.headers), err.read()
+        except (OSError, HTTPException):  # its words stopped on the way: the status alone says enough
+            return err.code, dict(err.headers), b""
 
 
 def _tls():
@@ -1021,6 +1026,8 @@ def upload(slug: str, at: str | None = None, privacy: str = "private", force: bo
     done = [p for p in posts() if p["slug"] == slug and p["network"] == "youtube" and p["status"] in ("scheduled", "posted")]
     if done and not force:
         raise RuntimeError(f"{slug} is already on YouTube: {done[0]['url']}")
+    if not force:
+        _look_first(slug)
     meta = metadata(slug)
     video: Path | None = meta["video"]
     if not video or not video.exists():
@@ -1034,11 +1041,11 @@ def upload(slug: str, at: str | None = None, privacy: str = "private", force: bo
         "status": st,
         **({"localizations": meta["localizations"]} if meta["localizations"] else {}),
     }
-    result = _resumable(video, resource)
+    with _kept(slug, at) as keep:
+        result = _resumable(video, resource)
     vid = result["id"]
     url = f"https://youtube.com/shorts/{vid}"
-    record(slug, "youtube", "scheduled" if at else "posted", at or datetime.now().isoformat(timespec="minutes"), vid, url,
-           note=f"{privacy if not at else 'private until ' + at}")
+    keep(vid, url, f"{privacy if not at else 'private until ' + at}")
     if at or privacy == "public":
         try:
             if MANAGE in ((_load_token() or {}).get("scopes") or []):
@@ -1053,8 +1060,90 @@ def upload(slug: str, at: str | None = None, privacy: str = "private", force: bo
             "publishAt": result.get("status", {}).get("publishAt"), "title": meta["title"]}
 
 
+def _since(row, made: str | None) -> bool:
+    """Was this row written for the film built at `made`? A series uses the folders vlog-1, vlog-2, ... again for its next film."""
+    return not made or datetime.fromisoformat(dict(row).get("created") or "1970-01-01") >= datetime.fromisoformat(made)
+
+
+def _keep_aside(d: Path, made: str | None) -> None:
+    """An earlier film's record in the same folder: kept beside, never reused, its video not touched."""
+    try:
+        old = json.loads((d / "uploaded.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if old and old.get("made") != made:
+        (d / "uploaded.json").replace(d / f"uploaded-{old.get('id') or 'earlier'}.json")
+
+
+def _look_first(slug: str, made: str | None = None) -> None:
+    """An upload whose answer was lost may be on the channel already: a person looks before it goes up a second time
+    (posting.not_there() when it is not). made: only rows of the film built then count."""
+    from studio import posting
+
+    if any(p["slug"] == slug and p["network"] == "youtube" and posting.in_doubt(p) and _since(p, made) for p in posts()):
+        raise RuntimeError(f"{slug} may be on YouTube already: the last upload got no answer. Look in YouTube Studio first; "
+                           'then press "It is there" or "It is not there" beside the video')
+
+
+def found_long(row, url: str, at: str | None = None) -> None:
+    """A person found a long video on the channel after its answer was lost: uploaded.json is written as the upload would
+    have done, so the page and the series links know it. Nothing happens for a film built since, or a link without an id."""
+    vid = re.search(r"(?:youtu\.be/|v=|/shorts/|/video/)([\w-]{11})", url or "")
+    n = re.fullmatch(r"vlog-(\d+)", row["slug"])
+    if not vid or not n:
+        return
+    d = _vlog_dir(int(n[1]))
+    try:
+        info = json.loads((d / "youtube.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if _uploaded(int(n[1]), info.get("made")) or not _since(row, info.get("made")):
+        return
+    _keep_aside(d, info.get("made"))
+    meta = info.get("youtube") or {}
+    out = {"id": vid[1], "url": f"https://youtu.be/{vid[1]}", "privacy": None, "publishAt": at, "title": meta.get("title"), "account": ACCOUNT,
+           "note": "found on YouTube by a person", "at": datetime.now().astimezone().isoformat(timespec="seconds"), "made": info.get("made"),
+           **({"series": meta.get("series"), "captions": None} if meta.get("template") else {})}
+    (d / "uploaded.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+@contextmanager
+def _kept(slug: str, at: str | None):
+    """Around one upload. The posting log gets its row right before the last piece goes, so a lost answer or a studio that
+    stops there leaves "maybe out" and the plan does not upload the video a second time. Yields keep(id, url, note), which
+    writes the video YouTube made; an upload YouTube surely does not have leaves no row."""
+    from studio import posting
+    from studio.connectors import kit
+
+    row: list[int] = []
+    when = at or datetime.now().isoformat(timespec="minutes")
+
+    def last_piece():
+        if not row:
+            row.append(posting.handing(slug, "youtube", when)["id"])
+
+    def keep(vid: str, url: str, note: str) -> None:
+        status = "scheduled" if at else "posted"
+        if row:
+            settle(row[0], status, url, vid, note)
+        else:
+            record(slug, "youtube", status, when, vid, url, note=note)
+
+    try:
+        with kit.telling(last_piece):
+            yield keep
+    except Exception as err:
+        if row:
+            posting.handed(row[0], str(err) if isinstance(err, kit.Unsure) else "")
+        raise
+
+
 def _resumable(video: Path, resource: dict) -> dict:
-    """YouTube's resumable upload (8 MB chunks, server errors tried again): the video resource it returns."""
+    """YouTube's resumable upload in 8 MB pieces: the video resource it returns. After a lost answer or a server error the
+    upload is asked how much of the file arrived ("Resume an interrupted upload" in YouTube's guide) and goes on from there,
+    so a video is never sent as a second upload. No answer about the last piece: kit.Unsure."""
+    from studio.connectors import kit
+
     size = video.stat().st_size
     print("STAGE 1/2 asking YouTube for an upload slot", flush=True)
     status_, headers, body = _call(
@@ -1067,28 +1156,44 @@ def _resumable(video: Path, resource: dict) -> dict:
     if status_ != 200 or not location:
         raise RuntimeError(_google_error(status_, body))
     print(f"STAGE 2/2 uploading {video.name}", flush=True)
-    sent, result = 0, None
+    sent, tries, asking, last = 0, 0, False, False
     with video.open("rb") as f:
-        while sent < size:
-            chunk = f.read(CHUNK)
-            end = sent + len(chunk) - 1
-            for attempt in range(5):
-                code, hdrs, body = _call("PUT", location, data=chunk, timeout=600,
+        while True:
+            f.seek(sent)
+            chunk = b"" if asking else f.read(CHUNK)
+            if not last and sent + len(chunk) >= size:
+                kit.going_out()  # YouTube makes the video when it has the last piece
+                last = True
+            try:
+                code, hdrs, body = _call("PUT", location, data=chunk, timeout=60 if asking else 600,
                                          headers={"authorization": f"Bearer {access_token()}", "content-length": str(len(chunk)),
-                                                  "content-range": f"bytes {sent}-{end}/{size}"})
-                if code in (200, 201, 308):
-                    break
-                if code >= 500 and attempt < 4:
-                    time.sleep(2 ** attempt)
-                    continue
-                raise RuntimeError(_google_error(code, body))
-            sent = end + 1
-            print(f"PROGRESS {sent // 1024}/{size // 1024} uploading {video.name}", flush=True)
+                                                  "content-range": f"bytes */{size}" if asking else f"bytes {sent}-{sent + len(chunk) - 1}/{size}"})
+            except Exception as err:  # noqa: BLE001 - no answer: asked below what arrived
+                if not (kit.lost_line(err) or last):
+                    raise
+                code, hdrs, body = 0, {}, b""
             if code in (200, 201):
-                result = _json(body)
-    if not result or not result.get("id"):
-        raise RuntimeError("YouTube did not confirm the upload")
-    return result
+                made = _json(body)
+                if made.get("id"):
+                    print(f"PROGRESS {size // 1024}/{size // 1024} uploading {video.name}", flush=True)
+                    return made
+            elif code == 308:  # the part that arrived; no Range: nothing yet
+                m = re.search(r"-(\d+)$", {k.lower(): v for k, v in hdrs.items()}.get("range") or "")
+                got = int(m.group(1)) + 1 if m else 0
+                if got > sent:
+                    tries = 0
+                    print(f"PROGRESS {got // 1024}/{size // 1024} uploading {video.name}", flush=True)
+                fresh, sent = got > sent or asking, got
+                if fresh and sent < size:
+                    asking = False
+                    continue
+            elif 0 < code < 500:
+                raise kit.lost("YouTube") if asking and last else RuntimeError(_google_error(code, body))
+            tries += 1
+            if tries > 4:
+                raise kit.lost("YouTube") if last else RuntimeError("could not reach YouTube: the upload did not finish")
+            time.sleep(2 ** (tries - 1))
+            asking = True
 
 
 def _set_thumbnail(video_id: str, image: Path) -> None:
@@ -1149,13 +1254,18 @@ def upload_vlog(n: int, privacy: str = "unlisted", at: str | None = None, force:
         same = _uploaded(n, info.get("made"))
         if same and not force:
             raise RuntimeError(f"part {n} is already on YouTube: {same['url']}")
-        old = _uploaded(n)
-        if old and not same:  # an earlier film's record: kept beside, never reused
-            (d / "uploaded.json").replace(d / f"uploaded-{old.get('id') or 'earlier'}.json")
+        if not force:
+            _look_first(slug, info.get("made"))
+            mine = [p for p in posts() if p["slug"] == slug and p["network"] == "youtube" and p["status"] in ("scheduled", "posted") and _since(p, info.get("made"))]
+            if mine:  # marked by a person without its link
+                raise RuntimeError(f"part {n} is already on YouTube: {mine[0]['url'] or 'its link is not known here'}")
+        _keep_aside(d, info.get("made"))
     else:
         done = [p for p in posts() if p["slug"] == slug and p["network"] == "youtube" and p["status"] in ("scheduled", "posted")]
         if done and not force:
             raise RuntimeError(f"part {n} is already on YouTube: {done[0]['url']}")
+        if not force:
+            _look_first(slug)
     description = str(meta.get("description") or "")
     if series:
         from studio import vlog
@@ -1171,7 +1281,8 @@ def upload_vlog(n: int, privacy: str = "unlisted", at: str | None = None, force:
     resource = {"snippet": {"title": meta["title"][:100], "description": description[:5000],
                             "tags": fit_tags([str(t) for t in (meta.get("tags") or [])]), "categoryId": TRAVEL,
                             "defaultLanguage": lang, "defaultAudioLanguage": lang}, "status": st}
-    result = _resumable(video, resource)
+    with _kept(slug, at) as keep:
+        result = _resumable(video, resource)
     vid = result["id"]
     url = f"https://youtu.be/{vid}"
     note = f"{ACCOUNT}: " + (f"private until {at}, then public" if at else privacy)
@@ -1189,7 +1300,7 @@ def upload_vlog(n: int, privacy: str = "unlisted", at: str | None = None, force:
             captions = upload_captions(vid, d / "subtitles.srt", cap_lang, "日本語" if cap_lang == "ja" else "English")["id"]
         except Exception as err:  # the upload stands; the .srt can be added in Studio
             note += f"; captions not added ({str(err)[:120]})"
-    record(slug, "youtube", "scheduled" if at else "posted", at or datetime.now().isoformat(timespec="minutes"), vid, url, note=note)
+    keep(vid, url, note)
     out = {"id": vid, "url": url, "privacy": result.get("status", {}).get("privacyStatus"), "publishAt": result.get("status", {}).get("publishAt"),
            "title": meta["title"], "account": ACCOUNT, "note": note, "at": datetime.now().astimezone().isoformat(timespec="seconds"),
            "made": info.get("made"), **({"series": meta.get("series"), "captions": captions} if series else {})}

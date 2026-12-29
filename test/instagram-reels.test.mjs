@@ -11,7 +11,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { AUTO_NETS, fitsNetwork, OPTIONAL_NETS, planAhead, postSlots, readyMap, retryAfter } from "../server/autoplan.mjs";
+import { dueNow } from "../server/recovery.mjs";
 import { assemblePage } from "../server/ui.mjs";
+import { pageNets } from "../server/networks.mjs";
 import { serverSource } from "./fixtures/server-source.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -50,7 +52,10 @@ test("an Instagram reel is planned like the other daily networks, short cuts onl
 test("a queued post waiting for its retry is left alone until its time", () => {
   assert.equal(retryAfter("retry 1/2 after 2026-11-27T19:05+09:00: could not reach Facebook"), Date.parse("2026-11-27T19:05+09:00"));
   assert.ok(Number.isNaN(retryAfter("")) && Number.isNaN(retryAfter("could not reach Facebook")));
-  assert.match(server, /r\.status === "queued" && r\.at && Date\.parse\(r\.at\) <= now && !\(retryAfter\(r\.note\) > now\)\)\) startTask\("post-due"/);
+  const row = { status: "queued", at: "2026-11-27T19:00+09:00", note: "retry 1/2 after 2026-11-27T19:05+09:00: could not reach Facebook" };
+  assert.equal(dueNow([row], retryAfter, Date.parse("2026-11-27T19:04+09:00")), false);
+  assert.equal(dueNow([row], retryAfter, Date.parse("2026-11-27T19:05+09:00")), true);
+  assert.match(server, /if \(dueNow\(rows, retryAfter, now\)\) sendDue\("post-due"/);
 });
 
 test("the trial-reels switch: on under 1,000 followers until chosen, saved per project", () => {
@@ -78,8 +83,10 @@ test("the trial-reels switch: on under 1,000 followers until chosen, saved per p
 test("the page sends Instagram reels from the studio only while connected, else keeps the by-hand way", () => {
   const line = script.split("\n").find((l) => l.startsWith("const STUDIO_NETS = "));
   // eslint-disable-next-line no-new-func
-  const make = new Function("connections", `${line}\nreturn STUDIO_NETS;`);
+  const make = (connections) => new Function("NETS", "connections", `${line}\nreturn STUDIO_NETS;`)(JSON.parse(pageNets()), connections);
   assert.equal(make({}).includes("instagram"), false);
   assert.equal(make({ instagram: { connected: true } }).includes("instagram"), true);
   assert.equal(make({}).includes("facebook") && make({}).includes("bluesky"), true);
+  assert.equal(make({}).includes("mastodon") || make({}).includes("webhook"), false, "nor any other network a project may leave out");
+  assert.equal(make({ mastodon: { connected: true } }).includes("mastodon"), true);
 });

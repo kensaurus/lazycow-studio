@@ -20,6 +20,7 @@ NOTES: Only a person makes a version the reel (use): the MCP server never calls 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -64,7 +65,8 @@ def _write_meta(slug: str, n: int, meta: dict) -> None:
 
 
 def listing(slug: str) -> list[dict]:
-    """Every version of a reel, newest first: {n, status (live | candidate | earlier | discarded), made, why, changes,
+    """Every version of a reel, newest first: {n, status (live | candidate | earlier | discarded | opening: one of
+    studio.openings' three), made, why, changes,
     review, qa}."""
     d = _dir(slug)
     if not d.exists():
@@ -366,7 +368,7 @@ def use(slug: str, n: int) -> dict:
     from studio.review_actions import approve
 
     meta = _meta(slug, n)
-    if not meta or meta.get("status") not in ("candidate", "earlier", "notbetter"):
+    if not meta or meta.get("status") not in ("candidate", "earlier", "notbetter", "opening"):
         raise ValueError(f"{slug} v{n} is not a version that can be used ({meta.get('status') if meta else 'missing'})")
     live = snapshot(slug)
     d = _dir(slug, n)
@@ -413,6 +415,15 @@ def discard(slug: str, n: int) -> dict:
     meta.update(status="discarded", discardedAt=_now())
     _write_meta(slug, n, meta)
     return meta
+
+
+def with_versions() -> set[str]:
+    """The reels that have other versions at all, in one listing (most have none)."""
+    try:
+        with os.scandir(VERS) as it:
+            return {e.name for e in it}
+    except OSError:
+        return set()
 
 
 def used_at(slug: str) -> str | None:

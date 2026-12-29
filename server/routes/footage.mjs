@@ -1,6 +1,6 @@
 /**
  * FILE: server/routes/footage.mjs
- * PURPOSE: Footage: scan, the folders and the folder picker, the drop box for other people's phones, files dragged onto the page,
+ * PURPOSE: Footage: scan, the folders and the folder picker, the cameras (kept films, a Short a day), the drop box for other people's phones, files dragged onto the page,
  *          a reel sent to a phone, Google Photos, the library and one clip, health, places, moments, cameras and map tiles.
  * OVERVIEW: footageRoutes(use) takes what the routes need from server/review.mjs and returns handle(req, res, url): true when it
  *           answered the request, false when the path is not one of these.
@@ -15,12 +15,22 @@ import { headlineOf } from "../helper.mjs";
 import { closePickup, openPickup, pickupState } from "../pickup.mjs";
 import { shareRuns } from "../py.mjs";
 import { NET_RX, SLUG_RX, approvalRefusal, onNetwork, readJson } from "../trust.mjs";
+import { sharedRead } from "../shared-reads.mjs";
 import qrcode from "qrcode-generator";
+
+const CAMERA_RX = /^[a-z0-9][a-z0-9-]{0,60}$/;
+const DAILY_KEYS = ["id", "from", "label", "on", "seconds", "hour", "crop", "blur", "match", "line", "limits"];
 
 /** @param {Record<string, any>} use */
 export function footageRoutes(use) {
   const { WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView,
-    jobs, folderArg, writeEvent, jobView, manifests, reviewRows, send, allowed, body } = use;
+    jobs, folderArg, writeEvent, jobView, daily, manifests, reviewRows, send, allowed, body } = use;
+  /** The library: a search, or the newest clips. Every page asks for the second when it opens (1 s, 200 KB): one minute's
+   *  answer is shared, and any write or finished job forgets it. */
+  const libraryLook = (/** @type {string} */ query, /** @type {Record<string, any>} */ filters, /** @type {number} */ limit) => {
+    const look = () => ask({ cmd: "library", query, filters, limit });
+    return query || Object.keys(filters).length ? look() : sharedRead(`library ${limit}`, look, Date.now, 60_000);
+  };
   let dropQuiet = null;
   const importing = () => jobs.get("gphotos")?.status === "running";
   const counting = shareRuns();
@@ -160,6 +170,28 @@ export function footageRoutes(use) {
       if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{0,60}$/.test(id)) return send(res, 400, { error: "id: from GET /api/sources/keep", code: "bad_input" });
       return send(res, 200, await pyResult(["keep", "remove", id]));
     }
+    /* A camera's day as a Short (py/studio/daily.py, server/daily.mjs): the cameras, their settings, and "make one now". */
+    if (req.method === "GET" && url.pathname === "/api/daily") {
+      return send(res, 200, { ...(await ask({ cmd: "daily", action: "view" })), retries: daily.retries(), making: jobs.get("daily")?.status === "running" ? jobView(jobs.get("daily")) : null });
+    }
+    if (req.method === "POST" && url.pathname === "/api/daily") {
+      const b = await body(req);
+      const from = b.from === undefined ? undefined : typeof b.from === "string" ? b.from.trim() : "";
+      if (from !== undefined && (!from || from.length > 600 || from.startsWith("-") || onNetwork(from))) return send(res, 400, { error: "from: a folder on this computer, or keep:<id> from GET /api/sources/keep", code: "bad_input" });
+      if (b.id !== undefined && !CAMERA_RX.test(b.id)) return send(res, 400, { error: "id: from GET /api/daily", code: "bad_input" });
+      const camera = Object.fromEntries(DAILY_KEYS.filter((k) => b[k] !== undefined).map((k) => [k, k === "from" ? from : b[k]]));
+      try { return send(res, 200, await ask({ cmd: "daily", action: "save", camera })); }
+      catch (/** @type {any} */ e) { return send(res, 400, { error: e.message, code: "bad_input" }); }
+    }
+    if (req.method === "POST" && (url.pathname === "/api/daily/remove" || url.pathname === "/api/daily/make")) {
+      const { id, day, again } = await body(req);
+      if (typeof id !== "string" || !CAMERA_RX.test(id)) return send(res, 400, { error: "id: from GET /api/daily", code: "bad_input" });
+      if (url.pathname === "/api/daily/remove") return send(res, 200, await ask({ cmd: "daily", action: "remove", id }));
+      if (day !== undefined && !/^\d{4}-\d\d-\d\d$/.test(day)) return send(res, 400, { error: "day: YYYY-MM-DD", code: "bad_input" });
+      const { cameras } = await ask({ cmd: "daily", action: "view" });
+      if (!cameras.some((/** @type {any} */ c) => c.id === id && !c.new)) return send(res, 404, { error: "no camera with that id", code: "not_found" });
+      return send(res, 200, jobView(daily.make({ camera: id, day, again: again === true })));
+    }
     if (req.method === "POST" && url.pathname === "/api/sources/watch") {
       return send(res, 200, jobView(startWatch("asked")));
     }
@@ -213,7 +245,7 @@ export function footageRoutes(use) {
     }
     if (req.method === "POST" && url.pathname === "/api/library") {
       const b = await body(req);
-      return send(res, 200, await ask({ cmd: "library", query: b.query || "", filters: b.filters || {}, limit: b.limit || 300 }));
+      return send(res, 200, await libraryLook(b.query || "", b.filters || {}, b.limit || 300));
     }
     /* The same search as a GET (30 Nov 2026: a read-only client, such as a screenshot run or an agent allowed GETs only,
        saw an empty library): ?q=&limit=&filters=<JSON>. */
@@ -222,7 +254,7 @@ export function footageRoutes(use) {
       try { filters = JSON.parse(url.searchParams.get("filters") || "{}"); } catch { return send(res, 400, { error: "filters: a JSON object" }); }
       if (!filters || typeof filters !== "object" || Array.isArray(filters)) return send(res, 400, { error: "filters: a JSON object" });
       const limit = Math.max(1, Math.min(1000, Number(url.searchParams.get("limit")) || 300));
-      return send(res, 200, await ask({ cmd: "library", query: String(url.searchParams.get("q") || "").slice(0, 500), filters, limit }));
+      return send(res, 200, await libraryLook(String(url.searchParams.get("q") || "").slice(0, 500), filters, limit));
     }
     if (req.method === "GET" && url.pathname === "/api/asset") {
       return send(res, 200, await ask({ cmd: "asset", id: Number(url.searchParams.get("id")) }));

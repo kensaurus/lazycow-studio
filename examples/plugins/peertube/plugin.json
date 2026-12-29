@@ -1,0 +1,24 @@
+{
+  "api": 1,
+  "id": "peertube",
+  "name": "PeerTube",
+  "version": "1.0.0",
+  "about": "Uploads each video to your channel on a PeerTube server.",
+  "aboutJa": "PeerTubeサーバーのチャンネルへ動画をアップロードします。",
+  "connector": "connector.py",
+  "channel": {
+    "who": "Your channel on your PeerTube server",
+    "whoJa": "PeerTubeサーバーのチャンネル",
+    "files": [{ "aspect": "9x16", "w": 1080, "h": 1920 }],
+    "cover": [1080, 1920],
+    "maxSec": 3600,
+    "postTimesJst": ["19:00"],
+    "ahead": 60,
+    "credit": true,
+    "question": true,
+    "color": "#f1680d",
+    "mark": "PT",
+    "note": "The studio uploads it at its time. The sign-in lasts two weeks from the last upload.",
+    "noteJa": "スタジオが時刻どおりにアップロードします。サインインは最後のアップロードから2週間続きます。"
+  }
+}

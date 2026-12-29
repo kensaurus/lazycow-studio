@@ -168,7 +168,7 @@ function homeModel(mkStarterStories, wsView = { canSample: true, running: "main"
 
 test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose files) and the way beside it", () => {
   const page = body("renderHomePage");
-  assert.match(page, /if \(!steps\.find\(\(s\) => s\.id === "footage"\)\?\.ok\) \{ \$\("#home"\)\.innerHTML = head \+ homeOneHtml\(\); trShow\(\); return; \}/);
+  assert.match(page, /if \(!steps\.find\(\(s\) => s\.id === "footage"\)\?\.ok\) \{ \$\("#home"\)\.innerHTML = head \+ homeOneHtml\(\); trShow\(\); cvFirst\(\); return; \}/);
   const one = homeModel(undefined).homeOneHtml();
   assert.match(one, /<section class="hm-one"[^>]*><div class="ah-drop hm-drop">/);
   assert.match(one, /<span id="hmOneT">ah\.drop<\/span>/);
@@ -203,8 +203,8 @@ test("BL-131: once footage is in, the setup cards are Settings' own, never cards
   const page = body("renderHomePage");
   assert.ok(!script.includes("function homeSetupHtml("), "no setup cards renderer left");
   assert.doesNotMatch(page, /hm-setup|fw-steps|homeSetupHtml/);
-  assert.match(page, /\? `\$\{head\}\$\{first \? fjHtml\(\{ at: "pick" \}\) : `\$\{fjHtml\(fj\)\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`\}`/, "before the first reel: its one step alone");
-  assert.match(page, /: `\$\{head\}\$\{fjHtml\(fj\)\}\$\{fwTodayHtml\(needBox, nextBox\)\}`;/, "after it: the poster, the loop and the lists, at every width");
+  assert.match(page, /\? `\$\{head\}\$\{first \? fjHtml\(\{ at: "pick" \}\) : `\$\{fjHtml\(fj\)\}\$\{shHtml\(\)\}<div class="hm-grid"><div class="td-col">\$\{needBox\}<\/div><div class="td-col">\$\{nextBox\}<\/div><\/div>`\}`/, "before the first reel: its one step alone");
+  assert.match(page, /: `\$\{head\}\$\{fjHtml\(fj\)\}\$\{shHtml\(\)\}\$\{fwTodayHtml\(needBox, nextBox\)\}`;/, "after it: the poster, the loop and the lists, at every width");
   // What needs you comes before the five steps on a phone: test/browser.test.mjs measures it.
   assert.match(script, /const setupSteps = \(\) => startSteps\(\)\.filter\(\(s\) => s\.set && /, "the number beside Settings counts steps of the same list");
 });

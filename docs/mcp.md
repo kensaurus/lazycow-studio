@@ -20,7 +20,8 @@ The agent answers with a link when the reel is done. You watch it and press **Ap
 
 The agent does not see every tool at once: a long list fills its context and makes it choose worse. It sees the everyday
 ones (`studio_status`, `list_reels`, `reel_details`, `make_reels`, `job_status`, `list_posts`, `plan_post`, `publish_reel`,
-`list_accounts`, `list_themes`, `perf_summary`, `perf_suggest`, `check_words`) and three that reach the rest:
+`list_accounts`, `list_themes`, `setup_options`, `propose_setup`, `perf_summary`, `perf_suggest`, `check_words`) and three that
+reach the rest:
 
 | Tool | What it does | Changes anything? |
 | --- | --- | --- |
@@ -210,7 +211,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 94 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 103 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -230,11 +231,18 @@ Tests (`npm test`):
 | `slow_lines` | Lines too fast to read (`check_plan`) stay up longer: the shots under them run on, then the reel renders again. No word and no picture changes | yes, on this computer |
 | `render_reel` | Render a reel planned with `render: false` | yes, on this computer |
 | `pick_diverse_reels` | k reels that are fresh and unlike each other (MMR over freshness and sameness), from a review status or a list | no |
+| `setup_options` | Every setting an agent may propose, with its value now and its limits; what stays with the person; the plan that waits | no |
+| `propose_setup` | Sends a setup plan, or adds to the one that waits. Nothing changes until the person presses ([one-prompt-setup.md](one-prompt-setup.md)) | only the waiting plan |
 | `list_themes` | Themes a reel can be made for (a theme made from a genre preset names its genre), and the genre presets any project can add | no |
 | `add_footage_folder` | Add a folder with your photos and videos; the studio reads it and keeps watching it. The files stay where they are | yes, on this computer |
 | `add_theme_preset` | Save a starter story (`cafe`, `guesthouse`, `campsite`, `shop`, `restaurant`, `day-here`, `how-made`, `come-visit`) or a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
 | `make_reels` | One new reel per theme from the newest footage, queued to render. Each reel draws what kind of reel it is (`format`, `sound`, `text`, all `auto` by default; `cut: "auto"` draws the cut too), the kinds seen least lately first. A drawn format its footage cannot carry is replaced by another before the reel goes without one; a sound, text or cut it cannot carry falls back to the plain one. `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
 | `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
+| `other_opening` | Make a second reel from one that opens on another clip, one that moves | yes, on this computer |
+| `three_openings` | Three files of one reel that differ only in the first shot or the headline, kept with it to compare; `make: false` shows them. A person picks the one that is posted | yes, on this computer |
+| `reel_questions` | The questions reels can end on, which reel asks and which answers, and what is still owed; with `could`, the reels whose footage shows an answer | no |
+| `propose_question` | Suggest a question with a one-word answer; no reel uses it before a person approves it | yes, as a suggestion |
+| `question_in_reel` | A reel in Review ends on an approved question (`ask`), answers one (`answer`) or loses either (`off`), and is made again | yes, on this computer |
 | `remix_reel` | Re-render only a reel's sound | yes, on this computer |
 | `reel_versions` | Better cuts waiting beside their live reels (what changed, the AI review before and after, the first booking), reels a re-cut could help, and those that stay as they are; with `slug`, every version of one reel | no |
 | `recut_reels` | Make a better cut beside the live one (`slug`, `slugs` or `booked: true`) as a background job (`job_status` slug `versions`); nothing live changes | yes, on this computer |
@@ -254,6 +262,7 @@ Tests (`npm test`):
 | `move_post` | Move a booking to another time (a Short scheduled on YouTube moves there too) | yes, and on YouTube |
 | `stop_bookings` | Stop every booking from a day on (a dry run unless `confirm`; `done` for by-hand ones) | yes, on the networks |
 | `list_accounts` | Networks on or off, account names, which ones are connected. Never passwords, tokens or keys | no |
+| `list_plugins` | The plugins on this computer ([plugins.md](plugins.md)): which are on, which went off because a file changed, and what is wrong with one. Only a person can turn one on, on the studio's own page. Read-only | nothing |
 | `check_connections` | Before posting: each sign-in still works, carries every permission the studio uses, Chrome is linked, how long the sign-in still lasts (where the network says), whether a post will go out, and the latest failed post per network, each with its fix. Read-only | no |
 | `publish_reel` | Post an **approved** reel now, or schedule it | yes, **posts to the internet** |
 | `schedule_reel` | Schedule an **approved** reel on TikTok or Google Maps through the browser helper ([helper.md](helper.md)) | yes, **schedules on the internet** |
@@ -296,6 +305,7 @@ Tests (`npm test`):
 | `make_happening` | A draft about one real event from the files you choose, in order, with your own title and lines; photos move and stay at most 1.5 s | yes (a draft; `render: false` plans only, and `replace: true` plans that one again) |
 | `seen_again` | Per channel, the share of its videos it had already shown in the days before, sent and booked; the scenes shown most and those never shown | no |
 | `keep_camera_films` | Cameras that delete their films after some days: the places the studio copies new ones from at every look, and how many it kept; `from` adds a folder on this computer, `remove` stops one (what was copied stays). A folder on another computer is added by a person | only its own list; copies files into your data folder |
+| `daily_short` | A camera's folder becomes one upright time-lapse a day, with the date, a line of words and music; also `make` one day now, or change the hour, length, crop, words and limits | its own list, films in your data folder, and drafts; never approves or posts |
 | `footage_map` | Every clip placed by what it shows and grouped into themes, how often each was used, the seasons covered, and up to five suggestions of what to film next | no |
 | `closer_look` | Whether the closer look is on (the project's own vision model reads signs and says what happens in each clip; never a paid service), how many clips it has looked at; `on` and `perRun` change it | only its own setting |
 | `closer_look_run` | Start the closer look on the next batch of clips (a background job) | starts a job on your computer |
@@ -309,7 +319,7 @@ Tests (`npm test`):
 | `gbp_applied` | Record that the person applied for Google's Basic API Access (`case`, `on`), so the studio waits for Google instead of offering the form again; `remove: true` forgets it | no |
 | `short_link_clicks` | Clicks (bots apart) on the studio's short links through the project's own Shlink server, per reel and network, first day and first week | no |
 | `mentions` | Other people's recent Bluesky posts and YouTube videos that name the project, sorted into praise, question, complaint, visit, mention | no |
-| `check_plan` | One reel's plan before it renders: lines too fast to read, repeated pictures, an even rhythm, machine-written words; each ok, look or fix | no |
+| `check_plan` | One reel's plan before it renders: lines too fast to read, repeated pictures, an even rhythm, machine-written words; each ok, look or fix. Once rendered, also its first second: words on the first frame, and movement | no |
 
 **App videos need no AI and post nothing.** `make_product_video({ link, preset })` reads an app's App Store or Google Play
 page, or photographs its website at phone size, and makes its intro video. Or give `files` (screenshots, screen recordings

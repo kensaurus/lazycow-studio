@@ -119,3 +119,59 @@ def test_the_public_list_has_no_owner_only_network_and_nothing_needs_one(tmp_pat
 @pytest.mark.ranch
 def test_the_ranch_still_has_its_owner_only_networks():
     assert set(OWNER_ONLY) <= {c["id"] for c in _spec()["channels"]}
+
+
+# ---------- one place says what each network is (28 Dec 2026) ----------
+# The lists as they were written out by hand until then: what comes out of channels.json must be the same.
+WAS_NETWORKS = ("youtube", "instagram", "instagram-story", "photo-story", "threads", "facebook", "tiktok", "x", "linkedin", "gbp", "line-voom", "line-oa",
+                "pinterest", "bluesky", "xiaohongshu", "kensaurus", "zenn", "note")
+WAS_CHECK_NAMES = {"youtube": "YouTube", "facebook": "Facebook", "instagram-story": "Instagram Stories", "photo-story": "Instagram Stories (photo posts)",
+                   "bluesky": "Bluesky", "tiktok": "TikTok", "x": "X", "linkedin": "LinkedIn", "gbp": "Google Maps", "line-oa": "LINE", "pinterest": "Pinterest",
+                   "threads": "Threads", "instagram": "Instagram"}
+NEW = {"mastodon", "webhook"}
+
+
+def test_the_lists_that_come_out_of_the_channel_list_are_the_ones_from_before():
+    from studio import netcheck, networks, posting
+    from studio.connectors import REGISTRY, bluesky, facebook, instagram_reel, instagram_story
+
+    here = {c.get("net") or c["id"] for c in networks.SHARED["channels"] + networks.SHARED["also"]}
+    was = {n for n in WAS_NETWORKS if n in here or n not in OWNER_ONLY}  # a public clone has no article drafts
+    assert set(posting.NETWORKS) - NEW == was
+    assert {n: netcheck.NAMES[n] for n in WAS_CHECK_NAMES} == WAS_CHECK_NAMES
+    assert set(netcheck.CHROME_POSTS) == {"x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest", "threads", "line-voom"}
+    assert {n: m for n, m in REGISTRY.items() if n not in NEW} == {"bluesky": bluesky, "facebook": facebook, "instagram-story": instagram_story, "instagram": instagram_reel}
+    assert {c: networks.text_max(c) for c in ("bluesky", "x", "threads", "pinterest")} == {"bluesky": 300, "x": 280, "threads": 500, "pinterest": 500}
+
+
+def test_both_channel_lists_say_the_same_facts():
+    facts = ("net", "send", "connector", "signin", "helper", "optional", "ahead", "turn", "row", "short", "shortJa", "textMax", "color", "mark", "credit", "question")
+    own, pub = ({c["id"]: {k: c.get(k) for k in facts} for c in _spec(p)["channels"]} for p in (False, True))
+    assert {k: v for k, v in own.items() if k not in OWNER_ONLY} == pub
+    assert _spec(False)["also"] == _spec(True)["also"]
+
+
+@pytest.mark.parametrize("ranch,own", [(True, None), (False, None), (False, {"on": ["x"], "off": ["tiktok"]}), (True, {"on": ["x"], "off": []})])
+def test_a_new_network_is_off_everywhere_until_somebody_switches_it_on(tmp_path, monkeypatch, ranch, own):
+    monkeypatch.setattr(reels, "DATA", tmp_path)
+    monkeypatch.setattr(reels, "RANCH", ranch)
+    monkeypatch.setattr(config, "PROJECTS", tmp_path / "projects")
+    if own:
+        (tmp_path / "networks.json").write_text(json.dumps(own), encoding="utf-8")
+    for public in (False, True):
+        by = {c["id"]: c for c in reels._own_networks(_spec(public))["channels"]}
+        assert all(by[n].get("off") is True and by[n]["tier"] == "more" and by[n]["optional"] is True for n in NEW)
+        assert not any(reels.wants({"shots": [{"sec": 8}]}, by[n]) for n in NEW), "no files are made for it"
+    (tmp_path / "networks.json").write_text(json.dumps({"on": ["mastodon"], "off": []}), encoding="utf-8")
+    assert "off" not in {c["id"]: c for c in reels._own_networks(_spec())["channels"]}["mastodon"]
+
+
+def test_a_network_without_a_shape_of_its_own_gets_the_words_the_link_and_the_tags_within_its_limit(monkeypatch):
+    from studio import networks
+
+    monkeypatch.setattr(networks, "text_max", lambda c: 100 if c == "mastodon" else None)
+    text = "あ" * 100 + "\n\nhttps://cafe.example/?a=1\n\n#cafe #lunch\n"
+    out = reels.within(text, "mastodon")
+    assert len(out.strip()) <= 100 and out.endswith("…\n\nhttps://cafe.example/?a=1\n\n#cafe #lunch\n")
+    assert reels.within(text, "webhook") == text
+    assert len(reels.within("words " * 30, "mastodon").strip()) <= 100

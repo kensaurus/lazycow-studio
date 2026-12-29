@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 92 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each of the 101 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -95,6 +95,7 @@ function fakeStudio() {
       : b.dryRun === false ? { job: { slug: "posts-stop", status: "running" } }
       : { from: b.from, rows: [{ id: 7, network: "bluesky", how: "drop" }, { id: 8, network: "youtube", how: "youtube" }] }),
     "GET /api/connections": () => ({ bluesky: { name: "Bluesky", connected: true, account: "@test", canSchedule: false, error: null } }),
+    "GET /api/plugins": () => ({ folder: "C:/x/plugins", plugins: [{ id: "town-tube", name: "Town Tube", version: "1.0.0", about: "", on: true, changed: false, problem: "", hash: "a".repeat(64), files: [{ name: "plugin.json", bytes: 90 }], channel: { id: "town-tube" } }] }),
     "GET /api/connections/check": () => ({ at: "2026-11-18T20:00:00+09:00", counts: { ok: 1, warn: 0, bad: 1 }, networks: [
       { network: "youtube", name: "YouTube", via: "studio", account: "Test", state: "ok", checks: [{ id: "signin-main", ok: true, say: "Test: signed in.", fix: "", url: "" }] },
       { network: "bluesky", name: "Bluesky", via: "studio", account: "@test", state: "bad", checks: [{ id: "lastpost", ok: false, say: "The post did not go out: Bluesky 401", fix: "Book it again.", url: "" }] }] }),
@@ -136,6 +137,8 @@ function fakeStudio() {
     "POST /api/happenings": () => ({ project: { slug: "day-1031", look: "whip", shots: [{ sec: 2 }, { sec: 2 }, { sec: 2 }, { sec: 2 }] }, job: { slug: "day-1031", status: "queued" } }),
     "GET /api/sources/keep": () => ({ at: null, places: [{ id: "sky", label: "Sky", kept: 14, error: null }] }),
     "POST /api/sources/keep": () => ({ id: "sky", label: "Sky" }),
+    "GET /api/daily": () => ({ cameras: [{ id: "garden", label: "Garden", from: "/films", on: true, hour: 20, waiting: [], runs: [{ day: "2026-12-27", state: "nothing", code: "still", why: "nothing moved" }] }], limits: { still: 1 } }),
+    "POST /api/daily": () => ({ camera: { id: "garden", label: "Garden", on: true, hour: 20 }, limits: {} }),
     "GET /api/words/replay": () => ({ at: "2026-12-24T17:00:00+09:00", code: "0.51.5", accepted: { at: "2026-12-20T10:00:00+09:00", code: "0.51.4" }, saved: false, cases: 3, bad: 1, good: 2, judged: 0, added: 0,
       back: [], refused: [{ id: "fog-1:1:0a1b2c", ja: "朝ごはん。", en: "Breakfast.", by: "ai-review", why: "", reel: "approved", shots: [{ clip: "a.mp4", tags: ["kitchen"], tod: "day", season: null }] }],
       better: [], open: { bad: [{ id: "fog-1:0:0a1b2c", ja: "星。", en: "", by: "ai-review", why: "a field at noon", reel: "rejected", shots: [] }], good: [] }, unplaced: [] }),
@@ -166,7 +169,16 @@ function fakeStudio() {
     "GET /api/visits/reels": () => ({ source: "plausible", days: 30, total: 10, reels: [{ slug: "fire-1", visits: 10, keyEvents: 0, networks: { youtube: 9, bluesky: 1 } }], none: ["lake-2"], other: [], byNetwork: true, sentence: "10 visits in 30 days came from 1 reel." }),
     "GET /api/perf/times": () => ({ network: "youtube", zone: "Asia/Tokyo", measured: 20, need: 8, days: [], hours: [{ level: "18-20", sentence: "posting at 18-20: about 1.4x" }], best: { hour: "18-20" }, sentence: "posting at 18-20: about 1.4x." }),
     "GET /api/plan-check": () => ({ slug: "r1", level: "warn", verdict: "look", parts: [{ id: "reading", verdict: "look", says: "1 line too fast to read.", items: [{ says: "10 characters in 2.0 s" }] }] }),
+    "GET /api/opening": () => ({ slug: "r1", verdict: "look", parts: [{ id: "words", verdict: "ok", value: 0, says: "The words are there on the first frame." }, { id: "moves", verdict: "look", value: 0.4, limit: 2, says: "The first second stands almost still." }] }),
+    "GET /api/openings": (q) => ({ slug: q.get("slug"), items: [], youtube: { status: "coming soon", read: "2026-12-28" }, job: null }),
+    "POST /api/openings": (q, b) => job(`openings-${b.slug}`),
+    "GET /api/asks": () => ({ questions: [{ id: "q1", ja: "今日は焼ける？", answerJa: "焼けた", seriesJa: "今日の窯", status: "approved", in: "bread-1105" }], ledger: [{ id: "q1", slug: "bread-1105", ja: "今日は焼ける？", state: "owed", early: [] }], stray: [], free: 0, owed: 1 }),
+    "POST /api/asks": (q, b) => ({ id: "q2", ja: b.ja, answerJa: b.answerJa, status: "suggested" }),
+    "POST /api/asks/reel": (q, b) => ({ slug: b.slug, of: b.answer, answerJa: "焼けた", job: job(b.slug) }),
+    "POST /api/alternate": (q, b) => ({ slug: `${b.slug}-b`, opening: "IMG_1.MOV" }),
     "GET /api/look": () => ({ sheets: [{ mime: "image/jpeg", data: "/9j/2Q==", shows: ["30", "31"] }], left_out: {} }),
+    "GET /api/setup": () => ({ today: "2026-12-29", settings: [{ id: "goals.make", type: "number", now: null, min: 1, max: 20, does: "Videos a week.", what: { en: "Videos", ja: "本数" } }], yours: [{ id: "accounts", page: "#/accounts", what: { en: "Sign in", ja: "サインイン" } }], waiting: null, last: null }),
+    "POST /api/setup": (q, b) => ({ plan: { id: "a", rows: b.changes, questions: [], left: [] }, same: [] }),
     "GET /api/assistant": () => ({ state: "ready", who: "someone@example.com", plan: "pro", busy: false, now: null, runs: [{ job: "reels", state: "done", made: ["ev-one"], lines: 0 }], limits: [{ window: "seven_day", used: 12, ends: 4102444800000 }] }),
     "POST /api/assistant": () => ({ state: "ready", busy: true, now: { job: "check", n: 2, steps: [] } }),
     "GET /api/words": () => ({ approved: { hook: 4, line: 9 }, suggested: 2, reels: 30, wordSets: 28, topHook: null, depth: [{ topic: "view", hooks: 2, lines: 2, uses: 30, perLine: 7.5, thin: true }] }),
@@ -242,6 +254,11 @@ const CASES = {
   list_themes: [{}, "GET /api/themes"],
   make_reels: [{ themes: ["fire"], since: "2026-10-01", mood: "calm", arc: "build", treatments: false }, "POST /api/autopilot"],
   make_reel: [{ theme: "fire", slug: "fire-1114" }, "POST /api/assemble"],
+  other_opening: [{ slug: "fire-1107" }, "POST /api/alternate"],
+  three_openings: [{ slug: "fire-1107" }, "POST /api/openings"],
+  reel_questions: [{}, "GET /api/asks"],
+  propose_question: [{ ja: "今日は焼ける？", en: "Bread today?", answerJa: "焼けた", answerEn: "Yes", seriesJa: "今日の窯", shows: "a loaf of bread in an oven" }, "POST /api/asks"],
+  question_in_reel: [{ slug: "fire-1107", answer: "bread-1105" }, "POST /api/asks/reel"],
   remix_reel: [{ slug: "fire-1107" }, "POST /api/remix"],
   make_product_video: [{ kitUrl: "https://kits.example/demo/manifest.json", preset: "social-9x16", name: "demo-1-0" }, "POST /api/product/render"],
   app_video_extras: [{ name: "demo-1-0", delete_version: "social-9x16~20261222120000" }, "POST /api/product/version/delete"],
@@ -256,6 +273,7 @@ const CASES = {
   move_post: [{ id: 7, at: "2026-11-21T19:00+09:00" }, "POST /api/posts/move"],
   list_accounts: [{}, "GET /api/connections"],
   check_connections: [{}, "GET /api/connections/check"],
+  list_plugins: [{}, "GET /api/plugins"],
   publish_reel: [{ slug: "fire-1107", network: "bluesky" }, "POST /api/publish"],
   schedule_reel: [{ slug: "fire-1107", network: "tiktok", at: "2026-11-20T19:00+09:00" }, "POST /api/helper/schedule"],
   list_projects: [{}, "GET /api/workspaces"],
@@ -279,6 +297,8 @@ const CASES = {
   word_bank: [{}, "GET /api/words"],
   add_lines: [{ lines: [{ kind: "line", ja: "焼きたてのパン。", en: "Fresh bread.", from: "Bread baked here every morning." }] }, "POST /api/words"],
   look_at_pictures: [{ ids: [30, 31] }, "GET /api/look"],
+  setup_options: [{}, "GET /api/setup"],
+  propose_setup: [{ wish: "I run a cafe", changes: [{ set: "goals.make", to: 2, why: "Two a week" }] }, "POST /api/setup"],
   assistant_status: [{}, "GET /api/assistant"],
   ask_assistant: [{ job: "check", n: 2 }, "POST /api/assistant"],
   suggest_lines: [{ n: 4, topic: "bread" }, "POST /api/words"],
@@ -292,6 +312,7 @@ const CASES = {
   find_happenings: [{ where: "2026-10-31" }, "GET /api/happenings"],
   make_happening: [{ title: { en: "One burned." }, clips: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }] }, "POST /api/happenings"],
   keep_camera_films: [{ from: "/films", label: "Sky" }, "POST /api/sources/keep"],
+  daily_short: [{ from: "/films", label: "Garden", on: true }, "POST /api/daily"],
   closer_look: [{ on: true }, "POST /api/eyes/settings"],
   closer_look_run: [{}, "POST /api/eyes/run"],
   moments: [{}, "GET /api/footage/moments"],
@@ -331,14 +352,16 @@ const CASES = {
 
 /** The short list an agent sees unless LAZYCOW_MCP_TOOLS=all. */
 const SHORT = ["studio_status", "list_reels", "reel_details", "make_reels", "job_status", "list_posts", "plan_post", "publish_reel", "list_accounts",
-  "perf_summary", "perf_suggest", "check_words", "list_themes", "find_tools", "use_read_tool", "use_write_tool"];
+  "perf_summary", "perf_suggest", "check_words", "list_themes", "setup_options", "propose_setup", "find_tools", "use_read_tool", "use_write_tool"];
 
 test("by default an agent sees a short list, and every other tool runs through find_tools and the two runners", { timeout: 120_000 }, async () => {
   const { server, port, calls } = await fakeStudio();
-  const c = client([SERVER], port, ""), every = client([SERVER], port, "all");
+  const c = client([SERVER], port, ""), every = client([SERVER], port, "all"), fresh = client([SERVER], port, "");
+  const hello = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } };
+  let at = c;
   try {
-    await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
-    const run = async (name, a) => (await c.call("tools/call", { name, arguments: a })).result;
+    await c.call("initialize", hello);
+    const run = async (name, a) => (await at.call("tools/call", { name, arguments: a })).result;
     const listed = (await c.call("tools/list", {})).result.tools;
     assert.deepEqual(listed.map((t) => t.name).sort(), [...SHORT].sort());
     const by = Object.fromEntries(listed.map((t) => [t.name, t]));
@@ -387,6 +410,9 @@ test("by default an agent sees a short list, and every other tool runs through f
     assert.ok(first.inputSchema && rest.length >= 2 && rest.every((t) => !t.inputSchema && t.title && t.run_with));
     assert.ok(full.structuredContent.tools.every((t) => t.inputSchema));
     assert.ok(best.content[0].text.length * 2 < full.content[0].text.length, `${best.content[0].text.length} of ${full.content[0].text.length} characters`);
+    // From here on over a second connection: every tool twice is close to what one may ask for in a minute (RATE, server/mcp.mjs).
+    await fresh.call("initialize", hello);
+    at = fresh;
     // A name finds exactly that tool; money is marked where it can be spent, and nowhere else.
     const named = await run("find_tools", { query: "ai_run" });
     assert.deepEqual(named.structuredContent.tools.map((t) => [t.name, t.costs_money]), [["ai_run", true]]);
@@ -406,7 +432,7 @@ test("by default an agent sees a short list, and every other tool runs through f
     assert.ok(none.isError && /find_tools/.test(none.content[0].text));
     // A tool named in an older setup or script keeps working although it is not listed.
     assert.ok(!(await run("list_projects", {})).isError);
-  } finally { await c.stop(); await every.stop(); server.close(); }
+  } finally { await c.stop(); await every.stop(); await fresh.stop(); server.close(); }
 });
 
 for (const [label, args] of [["server/mcp.mjs", [SERVER]], ["the npm package (lazycow mcp)", [BIN, "mcp"]]]) {

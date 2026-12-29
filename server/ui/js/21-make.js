@@ -82,22 +82,26 @@ function mkGenreCards(L) {
       <span class="mk-sc-a meta">${esc(busy ? tr("mk.st.busy") : g.about?.[L] || "")}</span></button>`;
   }).join("");
 }
+/* A new theme is ticked. One press to the first reel when enough clips fit (BL-145); otherwise it waits and says why. */
+async function mkTheme(key) {
+  themes = await api("/api/themes");
+  themesChanged();
+  if (!autoThemes) autoThemes = new Set();
+  autoThemes.add(key);
+  MK.gallery = false; showMaker = true;
+  const name = themeTitle(key), fit = await mkFitOf(key);
+  if (fit >= MK.need && sys.health?.verdict !== "blocked") {
+    MK.fail = null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.made", { k: name }))}`, 6000);
+    autopilot([key]); mkFirstMade();
+  } else { MK.fail = fit < MK.need ? mkFew(key, fit) : null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.ready", { k: name }))}`, 7000); }
+}
 async function mkUseGenre(id) {
   if (MK.busy) return;
   MK.busy = `genre:${id}`; renderHome(true);
   try {
     const r = await post("/api/themes/presets/apply", { id, lang: lang === "ja" ? "ja" : "en" });
     const key = r.key;
-    themes = await api("/api/themes");
-    themesChanged();
-    if (!autoThemes) autoThemes = new Set();
-    autoThemes.add(key);
-    MK.gallery = false; showMaker = true;
-    const name = themeTitle(key), fit = await mkFitOf(key);
-    if (fit >= MK.need && sys.health?.verdict !== "blocked") {
-      MK.fail = null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.made", { k: name }))}`, 6000);
-      autopilot([key]); mkFirstMade();
-    } else { MK.fail = fit < MK.need ? mkFew(key, fit) : null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.ready", { k: name }))}`, 7000); }
+    await mkTheme(key);
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   MK.busy = null; renderHome(true);
 }
@@ -128,17 +132,7 @@ async function mkUseStory(id) {
   for (let n = 2; themes && themes[key]; n++) key = `${s.id.slice(0, 20)}-${n}`;
   try {
     await post("/api/themes", { key, theme: mkStoryTheme(s) });
-    themes = await api("/api/themes");
-    themesChanged();
-    if (!autoThemes) autoThemes = new Set();
-    autoThemes.add(key);
-    MK.gallery = false; showMaker = true;
-    const name = themeTitle(key), fit = await mkFitOf(key);
-    // One press to the first reel when enough clips fit (BL-145); otherwise it waits, ticked, and says why.
-    if (fit >= MK.need && sys.health?.verdict !== "blocked") {
-      MK.fail = null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.made", { k: name }))}`, 6000);
-      autopilot([key]); mkFirstMade();
-    } else { MK.fail = fit < MK.need ? mkFew(key, fit) : null; toast(`${ico("check", "sm")} ${esc(tr("mk.st.ready", { k: name }))}`, 7000); }
+    await mkTheme(key);
   } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
   MK.busy = null; renderHome(true);
 }

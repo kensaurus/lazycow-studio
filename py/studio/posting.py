@@ -21,9 +21,17 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta, timezone
 
+from studio import networks as known_nets  # `networks` is an argument below
 from studio.db import connect
 
-NETWORKS = ("youtube", "instagram", "instagram-story", "photo-story", "threads", "facebook", "tiktok", "x", "linkedin", "gbp", "line-voom", "line-oa", "pinterest", "bluesky", "xiaohongshu", "kensaurus", "zenn", "note")
+
+def __getattr__(name: str):
+    """NETWORKS: every network a booking may name, read when asked, since a plugin adds one (studio.networks)."""
+    if name == "NETWORKS":
+        return known_nets.ids()
+    raise AttributeError(name)
+
+
 
 
 def audience_tz():
@@ -93,8 +101,8 @@ def _check_time(at: str) -> str:
 
 
 def plan(slug: str, network: str, at: str, note: str = "") -> int:
-    if network not in NETWORKS:
-        raise ValueError(f"network: one of {', '.join(NETWORKS)}")
+    if network not in (known := known_nets.ids()):
+        raise ValueError(f"network: one of {', '.join(known)}")
     return record(slug, network, "planned", _check_time(at), note=note)
 
 
@@ -118,11 +126,33 @@ def done(post_id: int, url: str = "", at: str | None = None) -> None:
     if url and not url.startswith("https://"):
         raise ValueError("the link must start with https://")
     with connect() as con:
-        row = con.execute("SELECT status, at FROM posts WHERE id = ?", (post_id,)).fetchone()
+        row = con.execute("SELECT status, at, note, slug, network, created FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
-        con.execute("UPDATE posts SET status = 'posted', url = COALESCE(NULLIF(?, ''), url), at = ? WHERE id = ?",
-                    (url, with_offset(_went_out_at(row["status"], row["at"], at)), post_id))
+        maybe = maybe_out(row)  # it was out all along: at its own time, and the doubt is gone from the note
+        con.execute("UPDATE posts SET status = 'posted', url = COALESCE(NULLIF(?, ''), url), at = ?, note = ? WHERE id = ?",
+                    (url, with_offset(_went_out_at("scheduled" if maybe else row["status"], row["at"], at)), "" if maybe else row["note"], post_id))
+    if maybe:
+        _long_found(row, url)
+
+
+def _long_found(row, url: str, at: str | None = None) -> None:
+    if row["network"] == "youtube" and str(row["slug"]).startswith("vlog-"):
+        from studio import youtube
+
+        youtube.found_long(row, url, at)
+
+
+def not_there(post_id: int) -> None:
+    """A person looked on the network and the post is not there: the doubt is over, and it may be booked or sent again."""
+    with connect() as con:
+        row = con.execute("SELECT status, note FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not row:
+            raise KeyError(post_id)
+        if not in_doubt(row):
+            raise ValueError("only a post that may be out needs this answer")
+        con.execute("UPDATE posts SET status = 'failed', note = ? WHERE id = ? AND status = ? AND note = ?",
+                    ("a person looked: it is not there", post_id, row["status"], row["note"]))
 
 
 def link(post_id: int, url: str) -> None:
@@ -141,13 +171,15 @@ def booked(post_id: int, url: str = "", at: str | None = None) -> None:
     if url and not url.startswith("https://"):
         raise ValueError("the link must start with https://")
     with connect() as con:
-        row = con.execute("SELECT status, at FROM posts WHERE id = ?", (post_id,)).fetchone()
+        row = con.execute("SELECT status, at, note, slug, network, created FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
         if row["status"] == "posted":
             raise ValueError("this one already went out")
-        con.execute("UPDATE posts SET status = 'scheduled', url = COALESCE(NULLIF(?, ''), url), at = ? WHERE id = ?",
+        con.execute("UPDATE posts SET status = 'scheduled', url = COALESCE(NULLIF(?, ''), url), at = ?, note = CASE WHEN note GLOB 'publishing since *' OR note GLOB 'maybe out: *' THEN '' ELSE note END WHERE id = ?",
                     (url, with_offset(_check_time(at) if at else row["at"]), post_id))
+    if in_doubt(row):
+        _long_found(row, url, with_offset(at or row["at"]))
 
 
 def move(post_id: int, at: str) -> str:
@@ -173,8 +205,7 @@ def move(post_id: int, at: str) -> str:
             except ValueError:
                 continue
             if o.astimezone(when.tzinfo).date() == when.date():
-                name = {"x": "X", "gbp": "Google Maps", "line-oa": "LINE", "youtube": "YouTube", "tiktok": "TikTok", "linkedin": "LinkedIn",
-                        "facebook": "Facebook", "bluesky": "Bluesky", "threads": "Threads", "pinterest": "Pinterest"}.get(row["network"], row["network"])
+                name = known_nets.name(row["network"])
                 raise ValueError(f"{name} already has a post that day (one a day)")
         stored = when.isoformat(timespec="minutes")
         con.execute("UPDATE posts SET at = ? WHERE id = ?", (stored, post_id))
@@ -195,18 +226,22 @@ def retire(post_id: int) -> None:
 
 def drop(post_id: int) -> None:
     with connect() as con:
-        row = con.execute("SELECT status FROM posts WHERE id = ?", (post_id,)).fetchone()
+        row = con.execute("SELECT status, note FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
         if row["status"] not in ("planned", "queued", "failed"):
             raise ValueError("only a planned post can be removed; this one already went out")
+        if row["status"] == "queued" and (sending_of(row["note"]) or ("", False)) == ("publishing", True):
+            raise ValueError("this post is going out right now: look at it again in a few minutes")
+        if row["status"] == "queued" and in_doubt(row):
+            raise ValueError("the studio stopped while it handed this post over: look on the network first, it may be there")
         con.execute("DELETE FROM posts WHERE id = ? AND status IN ('planned', 'queued', 'failed')", (post_id,))
 
 
 def queue(slug: str, network: str, at: str) -> int:
     """The studio itself posts this at `at` (a connected network that cannot hold a schedule, e.g. Bluesky)."""
-    if network not in NETWORKS:
-        raise ValueError(f"network: one of {', '.join(NETWORKS)}")
+    if network not in (known := known_nets.ids()):
+        raise ValueError(f"network: one of {', '.join(known)}")
     return record(slug, network, "queued", _check_time(at))
 
 
@@ -215,7 +250,7 @@ def due(now: datetime | None = None) -> list[dict]:
     now = now or datetime.now(timezone.utc).astimezone()
     out = []
     for r in posts():
-        if r["status"] != "queued" or not r["at"]:
+        if r["status"] != "queued" or not r["at"] or (sending_of(r["note"]) or ("", False))[1]:
             continue
         at = datetime.fromisoformat(r["at"])
         if at.tzinfo is None:
@@ -223,6 +258,27 @@ def due(now: datetime | None = None) -> list[dict]:
         if at <= now:
             out.append(r)
     return out
+
+
+def next_look(now: datetime | None = None) -> str | None:
+    """When a run of `publish --due` could next have something to do: the earliest booked time or second try among the
+    queued posts; five minutes from now for one whose time has come but that did not go out (it waits for a person's
+    approval, or another run is sending it). None: nothing waits. The server runs nothing before (server/recovery.mjs)."""
+    now = now or datetime.now(timezone.utc).astimezone()
+    times = []
+    for r in posts():
+        if r["status"] != "queued" or not r["at"]:
+            continue
+        since = SEND_NOTE.match(r.get("note") or "")
+        if since and aware(since.group(2)):  # being sent: looked at again once its sender must be gone (interrupted)
+            times.append(max(now + timedelta(minutes=1), aware(since.group(2)) + SEND_STALE))
+            continue
+        at = datetime.fromisoformat(r["at"])
+        at = at if at.tzinfo else at.astimezone()
+        again = (retry_of(r.get("note")) or (0, None))[1]
+        at = max(at, again) if again else at
+        times.append(at if at > now else now + timedelta(minutes=5))
+    return min(times).isoformat(timespec="seconds") if times else None
 
 
 def settle(post_id: int, status: str, url: str = "", remote_id: str = "", note: str = "") -> None:
@@ -233,6 +289,113 @@ def settle(post_id: int, status: str, url: str = "", remote_id: str = "", note: 
     with connect() as con:
         con.execute("UPDATE posts SET status = ?, url = COALESCE(NULLIF(?, ''), url), remote_id = COALESCE(NULLIF(?, ''), remote_id), note = ? WHERE id = ?",
                     (status, url, remote_id, note, post_id))
+
+
+# A row that is being sent says so in its note, "sending since <time>", and "publishing since <time>" from the moment the
+# post may be public. Two senders never take the same row, and a studio that stopped in the middle knows how far it was.
+SEND_NOTE = re.compile(r"^(sending|publishing) since (\S+)$")
+SEND_STALE = timedelta(minutes=30)      # a send takes minutes: one this old was left by a studio that stopped
+MAYBE = "maybe out: "                   # a failed post that may be public after all: never sent or planned again by itself
+SENDABLE = ("planned", "queued", "failed", "missing")
+
+
+def sending_of(note: str | None) -> tuple[str, bool] | None:
+    """("sending" or "publishing", is somebody still at it?), or None."""
+    m = SEND_NOTE.match(note or "")
+    since = aware(m.group(2)) if m else None
+    return (m.group(1), datetime.now(timezone.utc) - since < SEND_STALE) if m and since else None
+
+
+def maybe_out(row) -> bool:
+    return row["status"] == "failed" and str(row["note"] or "").startswith(MAYBE)
+
+
+def in_doubt(row) -> bool:
+    """May the network have this post although nobody can say so? "maybe out", or handed over by a studio that stopped."""
+    return maybe_out(row) or (row["status"] == "queued" and sending_of(row["note"]) == ("publishing", False))
+
+
+def _send_note(step: str) -> str:
+    return f"{step} since {datetime.now(timezone.utc).isoformat(timespec='microseconds')}"  # exact: the note is also the sender's claim
+
+
+def claim(post_id: int) -> str:
+    """Take the row for sending: the claim (the row's note), or "" when somebody else is sending it, or it is out or
+    taken back already."""
+    with connect() as con:
+        row = con.execute("SELECT status, note FROM posts WHERE id = ?", (post_id,)).fetchone()
+        if not row:
+            raise ValueError(f"no booking {post_id}")
+        if row["status"] not in SENDABLE or (row["status"] == "queued" and (sending_of(row["note"]) or ("", False))[1]):
+            return ""
+        mine = _send_note("sending")
+        took = con.execute("UPDATE posts SET status = 'queued', note = ? WHERE id = ? AND status = ? AND note IS ?",
+                           (mine, post_id, row["status"], row["note"])).rowcount == 1
+        return mine if took else ""
+
+
+def publishing(post_id: int, mine: str) -> str:
+    """The next request makes the post public: the new claim, or "" when the row is no longer this sender's (it took so
+    long that another one took over, or a person took the booking back). Then nothing may be sent."""
+    now = _send_note("publishing")
+    with connect() as con:
+        return now if con.execute("UPDATE posts SET note = ? WHERE id = ? AND status = 'queued' AND note = ?", (now, post_id, mine)).rowcount == 1 else ""
+
+
+def still_mine(post_id: int, mine: str) -> bool:
+    with connect() as con:
+        return con.execute("SELECT 1 FROM posts WHERE id = ? AND status = 'queued' AND note = ?", (post_id, mine)).fetchone() is not None
+
+
+# A post handed over outside studio.publish (your Chrome presses Schedule, a Short's last piece goes to YouTube): the row is
+# written before, so an answer that never comes, or a studio that stops there, still leaves something the plan can see.
+
+def handing(slug: str, network: str, at: str, post_id: int | None = None) -> dict:
+    """{id, note}: the row that says this post is being handed over; `note` is the planned row's own, for handed()."""
+    if post_id is None:
+        return {"id": record(slug, network, "queued", _check_time(at), note=_send_note("publishing")), "note": None}
+    with connect() as con:
+        row = con.execute("SELECT note FROM posts WHERE id = ? AND status = 'planned'", (post_id,)).fetchone()
+        if not row or con.execute("UPDATE posts SET status = 'queued', note = ? WHERE id = ? AND status = 'planned'", (_send_note("publishing"), post_id)).rowcount != 1:
+            raise ValueError(f"post {post_id} is not planned any more")
+        return {"id": post_id, "note": row["note"] or ""}
+
+
+def handed(post_id: int, unsure: str = "", note: str | None = None) -> None:
+    """The hand-over ended without a booking. unsure: why nobody can tell whether the network has the post; the row stays,
+    "maybe out". Empty: it was surely not taken, so the row goes, or is planned again with the `note` it had."""
+    if unsure:
+        return settle(post_id, "failed", note=(MAYBE + unsure)[:400])
+    with connect() as con:
+        if note is None:
+            con.execute("DELETE FROM posts WHERE id = ? AND status = 'queued'", (post_id,))
+        else:
+            con.execute("UPDATE posts SET status = 'planned', note = ? WHERE id = ? AND status = 'queued'", (note, post_id))
+
+
+def interrupted() -> list[dict]:
+    """Rows whose sender is gone. Those it had not begun to publish are free again; the others are returned."""
+    gone = []
+    with connect() as con:
+        for r in posts():
+            step = sending_of(r["note"]) if r["status"] == "queued" else None
+            if step and not step[1]:
+                if step[0] == "publishing":
+                    gone.append(r)
+                else:
+                    con.execute("UPDATE posts SET note = '' WHERE id = ? AND note = ?", (r["id"], r["note"]))
+    return gone
+
+
+def leave_to_person() -> list[dict]:
+    """Every post whose sender is gone in the middle of handing it over becomes "maybe out": a person looks before it is
+    posted again. Returns those rows, each with `why`."""
+    gone = interrupted()
+    for r in gone:
+        where = "Instagram" if r["network"] == "photo-story" else known_nets.name(r["network"])
+        r["why"] = f"The studio stopped while it handed this post over. Look on {where} before you post it again."
+        settle(int(r["id"]), "failed", note=MAYBE + r["why"])
+    return gone
 
 
 RETRY_NOTE = re.compile(r"^retry (\d+)/(\d+) after (\S+?): ")
@@ -307,10 +470,14 @@ def stop_start(since: str, now: datetime | None = None) -> datetime:
 
 def stop_how(row: dict) -> str:
     """How one booking is taken back: drop (the studio's own: removed), youtube (made private with no publish time, kept),
-    facebook (publish.unbook), helper (your Chrome, X and TikTok) or by-hand (BL-021: nothing can take it back yet)."""
+    facebook (publish.unbook), helper (your Chrome, X and TikTok) or by-hand (BL-021: nothing can take it back yet).
+    A post that may be on the network after all (in_doubt) is never only dropped here: it is taken back there, or a
+    person looks."""
+    net = row["network"]
+    if in_doubt(row):
+        return "youtube" if net == "youtube" and row.get("remote_id") else "helper" if net in STOP_HELPER else "by-hand"
     if row["status"] in STOP_OWN:
         return "drop"
-    net = row["network"]
     if net == "youtube" and row.get("remote_id"):
         return "youtube"
     if net == "facebook" and row.get("remote_id"):
@@ -356,9 +523,9 @@ def stop_rows(since: str, networks: list[str] | None = None, now: datetime | Non
     start = stop_start(since, now)
     nets = set(networks or [])
     only = {str(s).removeprefix("story-") for s in slugs or []}
-    unknown = nets - set(NETWORKS)
+    unknown = nets - set(known_nets.ids())
     if unknown:
-        raise ValueError(f"networks: one of {', '.join(NETWORKS)} (not {', '.join(sorted(unknown))})")
+        raise ValueError(f"networks: one of {', '.join(known_nets.ids())} (not {', '.join(sorted(unknown))})")
     out = []
     every = posts()
     over = over_cap_ids(over_cap, every) if over_cap else None
@@ -374,7 +541,7 @@ def stop_rows(since: str, networks: list[str] | None = None, now: datetime | Non
             continue
         how = stop_how(r)
         one = {"id": r["id"], "slug": r["slug"], "network": r["network"], "at": r["at"], "status": r["status"], "how": how,
-               "remote_id": r.get("remote_id") or ""}
+               "remote_id": r.get("remote_id") or "", **({"maybe": True} if in_doubt(r) else {})}
         if how == "by-hand":
             one["url"], one["steps"] = _stop_place(r["network"])
         out.append(one)
@@ -391,11 +558,15 @@ def stop_note(since: str, how: str, old: str | None = None) -> str:
 
 def stopped(post_id: int, since: str, how: str = "removed by hand") -> dict:
     """A booking taken back on the network (by hand, or by the Chrome helper): "dropped", with a note saying from when;
-    the row stays as history. One the studio holds itself (planned, queued, failed) is removed as drop() does."""
+    the row stays as history. One the studio holds itself (planned, queued, failed) is removed as drop() does, unless the
+    network may have it (in_doubt): then somebody has looked now, and the row stays as history too."""
     with connect() as con:
         row = con.execute("SELECT * FROM posts WHERE id = ?", (post_id,)).fetchone()
     if not row:
         raise KeyError(post_id)
+    if in_doubt(row):
+        settle(post_id, "dropped", note=stop_note(since, how, row["note"]))
+        return {"id": post_id, "status": "dropped"}
     if row["status"] in STOP_OWN:
         drop(post_id)
         return {"id": post_id, "status": "removed"}
@@ -418,6 +589,8 @@ def stop_from(since: str, networks: list[str] | None = None, dry_run: bool = Tru
       facebook  publish.unbook (deleted on Facebook, the row "dropped").
     helper rows (X, TikTok) are left for the server's Chrome helper queue, which calls stopped() after each one;
     by-hand rows are left as they are until the person says each is done there (stopped())."""
+    if not dry_run:
+        leave_to_person()  # what a stopped studio left half handed over is a doubt, not a row to remove
     rows = stop_rows(since, networks, slugs=slugs, over_cap=over_cap)
     counts: dict[str, int] = {}
     for r in rows:

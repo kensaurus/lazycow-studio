@@ -8,6 +8,9 @@
  *           `RESULT {"ok": true, "data": …}` or `RESULT {"ok": false, "error": …, "status", "code", "errors"}`: it gives
  *           the data, or throws an Error with the status and code the page and the API show.
  *           shareRuns() keeps the calls that are running: the same question asked twice shares one run.
+ *           spares: how many Pythons wait ready (py/spare.py). Starting one and loading numpy and the like was 0.3 to
+ *           0.4 s of every question (28 Dec 2026). They start after the first question, one takes one question, and they
+ *           end when nothing was asked for spareIdleMs. No spare ready: the question starts its own, as always.
  * DEPENDENCIES: node:child_process
  * USAGE: import { lastError, pythonRunner, resultOf, shareRuns } from "./py.mjs";
  * NOTES: A call never blocks the server. Secrets go on stdin, never on the command line.
@@ -37,20 +40,51 @@ export function shareRuns() {
 
 const failure = (message, extra) => Object.assign(new Error(message), extra);
 
-export function pythonRunner({ py, cwd, env, kill, before = ["-m"] }) {
+/** How many Pythons wait ready: STUDIO_SPARES, 0 to 8, else the usual number. */
+export const spareCount = (value, usual = 2) => (/^[0-8]$/.test(String(value ?? "").trim()) ? Number(value) : usual);
+
+export function pythonRunner({ py, cwd, env, kill, before = ["-m"], spares = 0, spareIdleMs = 10 * 60_000 }) {
+  const ready = new Set();
+  let quiet = null;
+  const endSpares = () => { for (const c of ready) c.stdin.end(); ready.clear(); };  // an empty line: it ends by itself
+  function refill() {
+    if (!spares) return;
+    clearTimeout(quiet); quiet = setTimeout(endSpares, spareIdleMs); quiet.unref();
+    while (ready.size < spares) {
+      const c = spawn(py, [...before, "spare"], { cwd, env, windowsHide: true });
+      const gone = () => ready.delete(c);
+      c.on("exit", gone); c.on("error", gone); c.stdin.on("error", gone);
+      c.unref(); for (const s of [c.stdin, c.stdout, c.stderr]) /** @type {any} */ (s).unref?.();  // a waiting spare never keeps the studio from ending
+      ready.add(c);
+    }
+  }
+  /** A waiting Python that takes this question, or null. */
+  function spare(args, own) {
+    const c = [...ready].find((x) => x.exitCode === null && x.stdin.writable);
+    if (!c) return null;
+    ready.delete(c);
+    c.ref(); for (const s of [c.stdin, c.stdout, c.stderr]) /** @type {any} */ (s).ref?.();
+    c.stdin.write(JSON.stringify({ args, env: own }) + "\n");
+    return c;
+  }
+
   function run(args, { input = null, timeoutMs = 60_000, env: own = env } = {}) {
     return new Promise((done) => {
-      const child = spawn(py, [...before, ...args], { cwd, env: own, windowsHide: true });
+      const child = spare(args, own) || spawn(py, [...before, ...args], { cwd, env: own, windowsHide: true });
       let out = "", err = "", late = false;
       const timer = setTimeout(() => { late = true; kill(child); }, timeoutMs);
-      const end = (code, startError = null) => { clearTimeout(timer); done({ code, out, err, late, startError }); };
+      let over = false;
+      const end = (code, startError = null) => { if (over) return; over = true; clearTimeout(timer); refill(); done({ code, out, err, late, startError }); };
       child.stdout.setEncoding("utf8"); child.stderr.setEncoding("utf8");
       child.stdout.on("data", (c) => { out += c; });
       child.stderr.on("data", (c) => { err += c; });
       child.stdin.on("error", () => {});
       child.on("error", (e) => end(null, e));
-      child.on("exit", (code) => end(code));
-      if (input != null) child.stdin.end(input);
+      // The last words may still be in the pipe when the process has ended: "close" comes after them. A program it left
+      // running can hold the pipe open, so not for longer than a second.
+      child.on("close", (code) => end(code));
+      child.on("exit", (code) => setTimeout(end, 1000, code));
+      child.stdin.end(input ?? undefined);
     });
   }
 
@@ -64,5 +98,5 @@ export function pythonRunner({ py, cwd, env, kill, before = ["-m"] }) {
     return said.data;
   }
 
-  return { run, result };
+  return { run, result, endSpares, get spares() { return ready.size; } };
 }

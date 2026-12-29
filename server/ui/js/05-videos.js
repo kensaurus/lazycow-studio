@@ -171,11 +171,21 @@ const VYT_P = { private: "vyt.p.private", unlisted: "vyt.p.unlisted", public: "v
 const VYT_HOW = { private: "vyt.how.private", unlisted: "vyt.how.unlisted", public: "vyt.how.public" };
 const VYT_ASK = { private: "vyt.ask.private", unlisted: "vyt.ask.unlisted", public: "vyt.ask.public" };
 const acctName = (a) => a ? `${a.channel || a.email || a.id}${a.handle ? " " + a.handle : ""}` : "";
+/** An upload whose answer was lost: a person looks before the part goes up again (py/studio/youtube.py _look_first). An
+    earlier film's in the same folder is asked about too, so every open question has its two buttons on this page. */
+const vlogDoubt = (p) => postsOf(`vlog-${p.n}`).find((x) => x.network === "youtube" && mayBeOut(x));
+function vlogDoubtHtml(x) {
+  return `<div class="vldoubt"><p class="bad">${ico("alert", "sm")} ${esc(tr("stp.maybe"))}${x.at ? ` · ${esc(whenText(x.at))}` : ""}</p><div class="row wrap"><a class="btn primary" href="https://studio.youtube.com/" target="_blank" rel="noopener" data-kind="open">${esc(tr("dbt.look", { n: "YouTube" }))} ↗</a>
+    <input type="url" data-dbtlink="${x.id}" placeholder="https://youtu.be/…" aria-label="${esc(tr("pd.link"))}"><button data-dbtyes="${x.id}" data-kind="do">${ico("check", "sm")}${esc(tr("dbt.yes"))}</button><button data-notthere="${x.id}" data-kind="do">${ico("x", "sm")}${esc(tr("dbt.no"))}</button></div></div>`;
+}
+/** Questions about parts the plan of today does not have any more. */
+const vlogLostHtml = (v) => postsLog.filter((x) => /^vlog-\d+$/.test(x.slug) && x.network === "youtube" && mayBeOut(x) && !v.parts.some((p) => `vlog-${p.n}` === x.slug))
+  .map((x) => `<section class="vlyt"><b>${esc(tr("vst.partn", { n: x.slug.slice(5) }))}</b>${vlogDoubtHtml(x)}</section>`).join("");
 function vlogYtHtml(v) {
   if (ytAccounts == null) { loadYtAccounts(); return `<section class="vlyt"><div class="skel skel-line" style="width:50%"></div></section>`; }
   // Ready: built from the current plan (a greyed-out build of an earlier plan is not offered), not up yet.
   const current = (p) => !(p.built?.made && v.plan?.made && p.built.made < v.plan.made);
-  const s = v.youtube || {}, ready = v.parts.filter((p) => p.built && current(p) && !p.uploaded && !p.upload);
+  const s = v.youtube || {}, ready = v.parts.filter((p) => p.built && current(p) && !p.uploaded && !p.upload && !vlogDoubt(p));
   const uploading = v.parts.filter((p) => p.upload && p.upload.status !== "error");
   if (!ytAccounts.length) return `<section class="vlyt"><div class="row wrap"><b>${ico("play", "sm")} ${tr("vyt.h")}</b><span class="meta">${tr("vyt.none")}</span>
     <a class="btn primary" href="/api/youtube/connect?account=new" data-kind="bring">${ico("play", "sm")}${tr("vyt.connect")}</a></div></section>`;
@@ -193,15 +203,19 @@ function vlogYtHtml(v) {
     <p class="meta">${tr(s.schedule ? "vyt.howsched" : VYT_HOW[s.privacy] || VYT_HOW.unlisted, { a: esc(acctName(on)) })}</p></section>`;
 }
 function vlogYtButton(p, plan) {
-  if (p.uploaded || (p.upload && p.upload.status !== "error") || !ytAccounts?.length) return "";
+  if (p.uploaded || (p.upload && p.upload.status !== "error") || !ytAccounts?.length || vlogDoubt(p)) return "";
   if (p.built?.made && plan?.made && p.built.made < plan.made) return "";  // an earlier plan's cut: build it again first
   return `<button data-vyt1="${p.n}" data-kind="send">${ico("play", "sm")}${tr("vyt.one")}</button>`;
 }
 function vlogYtState(p) {
+  const doubt = !(p.upload && p.upload.status !== "error") && vlogDoubt(p);
+  return (doubt ? vlogDoubtHtml(doubt) : "") + (doubt && p.upload ? "" : vlogUpState(p));
+}
+function vlogUpState(p) {
   if (p.uploaded) {
     const u = p.uploaded, acct = ytAccounts?.find((a) => a.id === u.account);
-    const when = u.publishAt ? tr("vyt.st.at", { t: whenText(u.publishAt) }) : tr(VYT_P[u.privacy] || VYT_P.unlisted);
-    return `<p class="meta">${ico("check", "sm")} ${tr("vyt.st.on")} · ${esc(when)}${acct ? ` · ${esc(acctName(acct))}` : ""} · <a href="${escUrl(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a>${/thumbnail not set/.test(u.note || "") ? ` · <span class="warn">${tr("vyt.nothumb")}</span>` : ""}</p>`;
+    const when = u.publishAt ? tr("vyt.st.at", { t: whenText(u.publishAt) }) : u.privacy === null ? "" : tr(VYT_P[u.privacy] || VYT_P.unlisted);
+    return `<p class="meta">${ico("check", "sm")} ${tr("vyt.st.on")}${when ? ` · ${esc(when)}` : ""}${acct ? ` · ${esc(acctName(acct))}` : ""} · <a href="${escUrl(u.url)}" target="_blank" rel="noopener">${esc(u.url)}</a>${/thumbnail not set/.test(u.note || "") ? ` · <span class="warn">${tr("vyt.nothumb")}</span>` : ""}</p>`;
   }
   if (p.upload?.status === "error") return `<p class="bad">${ico("alert", "sm")} ${tr("vyt.st.fail")}: ${esc(p.upload.label)}</p>`;
   if (p.upload) return `<div class="vlprog"><div class="bar"><i style="width:${p.upload.pct || 0}%"></i></div><span class="meta">${tr("vyt.st.up")} · ${p.upload.pct || 0}%</span></div>`;
@@ -214,9 +228,17 @@ document.addEventListener("change", async (e) => {
   catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
 });
 document.addEventListener("click", async (e) => {
+  const y = e.target.closest?.("[data-dbtyes]"); if (!y) return;
+  const id = +y.dataset.dbtyes, link = ($(`[data-dbtlink="${id}"]`)?.value || "").trim(), row = postsLog.find((x) => x.id === id);
+  if (!/^https:\/\/(www\.|m\.|studio\.)?(youtu\.be|youtube\.com)\/.*[\w-]{11}/.test(link)) { toast(`${ico("alert", "sm")} ${tr("pd.badlink")}`, 5000); return; }
+  y.disabled = true;
+  try { await post(Date.parse(row?.at) > Date.now() ? "/api/posts/booked" : "/api/posts/done", { id, url: link }); await pollPosts(); await loadVlogs(); }
+  catch (err) { y.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+});
+document.addEventListener("click", async (e) => {
   const one = e.target.closest?.("[data-vyt1]"), all = e.target.closest?.("[data-vytall]");
   if ((!one && !all) || !vlogView) return;
-  const parts = one ? [Number(one.dataset.vyt1)] : vlogView.parts.filter((p) => p.built && !p.uploaded && !p.upload).map((p) => p.n);
+  const parts = one ? [Number(one.dataset.vyt1)] : vlogView.parts.filter((p) => p.built && !p.uploaded && !p.upload && !vlogDoubt(p)).map((p) => p.n);
   const s = vlogView.youtube || {}, acct = ytAccounts?.find((a) => a.id === s.account) || ytAccounts?.[0];
   if (!(await askYes(tr(s.schedule ? "vyt.asksched" : VYT_ASK[s.privacy] || VYT_ASK.unlisted, { n: parts.length, a: acctName(acct) })))) return;
   (one || all).disabled = true;
@@ -316,7 +338,7 @@ function renderVideos() {
     return;
   }
   const yard = vs.data?.coverage;
-  $("#home").innerHTML = `${head}${vlogSumHtml(v)}${vlogYtHtml(v)}${vlogStudioHtml(v)}
+  $("#home").innerHTML = `${head}${vlogSumHtml(v)}${vlogLostHtml(v)}${vlogYtHtml(v)}${vlogStudioHtml(v)}
     <div class="vllist">${v.parts.map(card).join("")}</div>
     <details class="vsmore" ${vs.moreOpen ? "open" : ""} data-vsmore="1"><summary><b>${ico("plus", "sm")} ${tr("vid.more")}</b>
       <span class="meta">${yard?.more ? tr("vs.yard.more", { n: yard.more }) : tr("vid.morewhy")}</span></summary>${vlogPlannerHtml(v, busy, form)}</details>`;

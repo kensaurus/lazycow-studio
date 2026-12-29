@@ -9,6 +9,9 @@ Every outside service the studio talks to, why it uses it, and what is worth add
 | YouTube Data API v3 | Upload and schedule Shorts; upload long videos (private, unlisted, public or scheduled); read views. Several channels per project: `main` for Shorts, `a2`, `a3`, ... for more. Uploads have their own allowance since 1 June 2026: 100 a day per Google app; the swap uses at most 20 ([getting started](https://developers.google.com/youtube/v3/getting-started)). | The owner's own Google app (OAuth, PKCE, loopback). One app can be shared with every project. | `%STUDIO_DATA%\secrets\youtube_token.bin` and `youtube_token-a<N>.bin` (DPAPI on Windows); a shared app in `%STUDIO_HOME%\youtube_client.json` |
 | Meta Graph API | Schedule Facebook Page Reels up to 29 days ahead; read views | The owner's own Meta app; the Page token has no expiry date | `%STUDIO_DATA%\secrets` |
 | Bluesky (atproto) | Video posts. The studio sends each at its time. | "Sign in with Bluesky" (OAuth, about 2 weeks) or an app password | `%STUDIO_DATA%\secrets` |
+| Mastodon (off until you switch it on) | Video posts on your own server. The studio sends each at its time. [How](#mastodon) | Your server's address and an access token you make there | `%STUDIO_DATA%\secrets`, sealed |
+| Your own webhook (off until you switch it on) | Hands each booked video to n8n, Make, Zapier or your script. [How](#your-own-webhook) | A signed POST with the file (`py/studio/connectors/webhook.py`) | `%STUDIO_DATA%\secrets`, sealed |
+| Plugins (off until you turn one on) | A network somebody else wrote. [How](plugins.md) | A folder in `<STUDIO_HOME>/plugins` | Each plugin's own file in `%STUDIO_DATA%\secrets`, sealed |
 | The owner's Chrome (Playwright extension) | Book TikTok, Google Maps, LINE and LinkedIn in each site's own scheduler (never X, which forbids it) | `server/helper.mjs`, [helper.md](helper.md) | `PLAYWRIGHT_MCP_EXTENSION_TOKEN` in `.env` |
 | Google Photos Picker API | Import picked photos and videos | OAuth, read-only scope | `%STUDIO_DATA%\secrets` |
 | Firecrawl | Learn › Research: web research, read-only | API key | `FIRECRAWL_API_KEY` in `.env` |
@@ -18,6 +21,72 @@ Every outside service the studio talks to, why it uses it, and what is worth add
 | Openverse | CC0 and public-domain music | No key, 200 searches a day | — |
 | Mushi Mushi (optional, off by default) | A bug-report button on the studio page: a report carries a screenshot, the console log and the page state to your own Mushi Mushi app, which explains it against this repo | The script tag from Mushi Mushi's Set up page, added to `<head>` only when both settings are set (`server/ui.mjs` `reportButton`) | `MUSHI_PROJECT_ID` and `MUSHI_API_KEY` in `.env` |
 | ntfy, or a webhook (off by default) | [Alerts](#alerts): tell a person away from the computer that something needs them | One HTTP POST per alert to the address you give (`server/notify.mjs`) | `%STUDIO_DATA%\secrets`, sealed |
+
+## Mastodon
+
+1. On your server, open **Preferences › Development › New application**. Tick `profile`, `write:media` and
+   `write:statuses`, save, and copy **Your access token**.
+2. In the studio: **Settings › Accounts**, switch Mastodon on, and paste the server's address and the token.
+
+The studio reads from your server how many letters, how big a file and which kinds of video it takes, and keeps to
+that. Every try of one post carries the same key, so a post that is tried again does not appear twice.
+
+Other servers with the same API, such as Pixelfed or GoToSocial, may work. Nobody has tried them with the studio.
+
+## Your own webhook
+
+For a network the studio does not know, or a workflow of your own. At the booked time the studio sends one POST to your
+address. Your side posts it wherever you like.
+
+**Settings › Accounts**, switch Webhook on, paste the address, press **Make a key**, and keep the key for your side. The
+studio sends a small test first (`lazycow.test`) and connects only when your side answers 2xx.
+
+The address must be `https://`. `http://` works only on this computer and your own network. The studio follows no
+redirect.
+
+The request is `multipart/form-data` with two parts: `event` (JSON) and `video` (the file). The studio cannot be reached
+from outside, so it sends the file itself, not a link. Choose **Words and facts only** when your service takes small files only.
+
+```json
+{
+  "type": "post.due",
+  "timestamp": "2027-01-04T10:00:00Z",
+  "data": {
+    "id": "morning-coffee",
+    "title": "Morning at the cafe",
+    "text": "Good morning.\nhttps://cafe.example #cafe",
+    "language": "en",
+    "tags": ["cafe"],
+    "link": "https://cafe.example",
+    "video": { "name": "morning-coffee.mp4", "type": "video/mp4", "bytes": 8123456, "sha256": "…", "seconds": 14.2, "attached": true }
+  }
+}
+```
+
+When your address is on this very computer, `video.path` says where the file is.
+
+It is signed as [Standard Webhooks](https://www.standardwebhooks.com/) says, over the text of the `event` part:
+
+| Header | Means |
+|:--|:--|
+| `webhook-id` | The same for every try of one post. Act on each id once. |
+| `webhook-timestamp` | Seconds since 1970. Refuse one older than five minutes. |
+| `webhook-signature` | `v1,` and the base64 HMAC-SHA256 of `<id>.<timestamp>.<event>` |
+
+```js
+const key = Buffer.from(secret.replace("whsec_", ""), "base64");
+const want = createHmac("sha256", key).update(`${id}.${timestamp}.${eventText}`).digest();
+const got = Buffer.from(signature.replace("v1,", ""), "base64");
+const ok = want.length === got.length && timingSafeEqual(want, got) && Math.abs(Date.now() / 1000 - timestamp) < 300;
+// The signature covers the event. The event names the file's SHA-256: compare it with the file you got.
+```
+
+| Your answer | What the studio does |
+|:--|:--|
+| 2xx | Done. With `{"url": "https://…"}` in the answer, that link is kept as the post's address. |
+| 429 or 5xx | Tries again later. A short `Retry-After` is waited out. |
+| 410 | Sends nothing more until you connect again. |
+| anything else | The post failed, with your words as the reason. |
 
 ## Alerts
 

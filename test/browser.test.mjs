@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { started } from "./helpers/started.mjs";
 
 const SERVER = fileURLToPath(new URL("../server/review.mjs", import.meta.url));
 const freePort = () => new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
@@ -36,14 +37,8 @@ before(async () => {
     STUDIO_PY: join(data, "no-python.exe"), STUDIO_TOOLS: join(data, "bin"), STUDIO_WATCH_MINUTES: "0", STUDIO_AUTO_DRAFTS: "0", STUDIO_QUIET: "1",
     PLAYWRIGHT_MCP_EXTENSION_TOKEN: "", STUDIO_API_TOKEN: "",
   };
-  let log = "";
   child = spawn(process.execPath, [SERVER], { env, stdio: ["ignore", "pipe", "pipe"] });
-  await new Promise((ok, fail) => {
-    const t = setTimeout(() => fail(new Error(`review.mjs did not start: ${log}`)), 30_000);
-    child.stdout.on("data", (c) => { log += c; if (log.includes(`127.0.0.1:${port}`)) { clearTimeout(t); ok(); } });
-    child.stderr.on("data", (c) => { log += c; });
-    child.on("exit", (code) => { clearTimeout(t); fail(new Error(`review.mjs exited ${code}: ${log}`)); });
-  });
+  await started(child, port, 30_000);
   base = `http://127.0.0.1:${port}`;
 });
 after(async () => {
@@ -368,6 +363,7 @@ test("what somebody typed stays when the window gets narrow, and To review keeps
   const tools = () => page.locator(".fw-tools button").count();
   await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForFunction(() => !document.querySelector(".fw-tools [data-fwside]")); await page.setViewportSize({ width: 1600, height: 900 }); await page.waitForFunction(() => document.querySelector(".fw-tools [data-fwside]"));
   assert.equal(await tools(), 3, "the window's buttons come and go with its size, without a redraw");
+  for (const q of ["#fullBtn", ".fw-tools [data-fwside]"]) assert.ok(await page.evaluate((q) => { document.querySelector(q).focus(); fwSides(); fwBtn(); return document.activeElement.matches(q); }, q), `${q} keeps the keyboard when the window changed its size`);
   await page.evaluate(() => { document.querySelector("#fullBtn").focus(); renderHome(true); }); await page.keyboard.press("Enter");  // also after the page refreshed itself
   assert.deepEqual([await page.evaluate(() => FW.full), await page.evaluate(() => location.hash)], [true, "#/review"], "Enter on Full screen is Full screen, not the editor");
   assert.deepEqual(errors, []);
@@ -539,6 +535,24 @@ test("words somebody sent are shown as text, and a script written into the page 
     assert.equal(await page.evaluate(() => window.pwned ?? null), null);
     assert.deepEqual(errors, []);
   } finally { await ctx.close(); }
+});
+
+test("a redraw behind the page keeps the keyboard where it is, and never moves it to another reel's Approve", async (t) => {
+  if (!browser) return t.skip(why);
+  const stubs = returning(); stubs["/api/overview"].reels = ["kumo-1", "kumo-2"].map((s) => reel(s, "rendered"));
+  const { ctx, page, errors } = await open({ stubs });
+  await page.goto(`${base}/#/review`);
+  await page.locator("[data-revok]").first().waitFor();
+  const on = await page.evaluate(() => {
+    const b = document.querySelector("[data-revok]"), was = b.dataset.revok; b.focus();
+    renderHome(true);
+    const now = document.activeElement, kept = now !== b && now?.dataset?.revok === was;
+    now.dataset.revok = "gone-1"; renderHome(true);
+    return { kept, moved: document.activeElement?.dataset?.revok || "" };
+  });
+  assert.deepEqual(on, { kept: true, moved: "" });
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });
 
 test("a question holds the page: a held key answers nothing, no shortcut reaches past it, going elsewhere is a no", async (t) => {

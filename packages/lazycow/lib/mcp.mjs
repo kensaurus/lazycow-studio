@@ -93,6 +93,7 @@ const META_CODE = "kensaur.us/code";  // on a failed call: which kind of trouble
 const INSTRUCTIONS = [
   "Lazycow Studio makes short vertical videos (reels) from the owner's footage on this computer.",
   "Nothing in it yet (no footage, no themes)? Two ways to a first reel. With no videos at hand: use_write_tool switch_project {\"id\":\"sample\"} opens a sample cafe that makes one reel by itself. With the owner's videos: use_write_tool add_footage_folder {\"path\":\"...\"}, then use_write_tool add_theme_preset {\"preset\":\"cafe\"} (or another starter story), then make_reels with that one theme. Then follow job_status, and give the owner the review link.",
+  "One prompt setup: when the person describes their business or how they want the studio to work, call setup_options, then chat: at most four short questions, one at a time, and after each answer propose_setup with add: true, so they watch the plan grow on their page. The person sees before and after in the studio and presses once; you never apply it.",
   "Flow: make_reels (or make_reel) renders drafts -> a person reviews and approves them in the studio -> plan_post or publish_reel.",
   "Renders and uploads are background jobs: poll job_status with the slug the tool returns.",
   "Only reels whose review status is \"approved\" can be published; approving is done by a person in the studio, never by an agent.",
@@ -390,6 +391,51 @@ const TOOLS = [
     },
   },
   {
+    name: "setup_options",
+    title: "One prompt setup: what can be set",
+    description: "Everything about the open project that can be set up from one sentence: each setting with its value now, its limits and what it does; the ready-made themes; what only the person can do (signing in, keys, spending, approving) with its page; the plan that waits for them; and how the last one ended, row by row. Read this first, then send one plan with propose_setup. It changes nothing.",
+    inputSchema: noArgs,
+    annotations: { title: "What can be set up", ...RO },
+    outputSchema: shape({ settings: { type: "array", items: shape({ id: S, type: S, does: S }, ["id"]) }, yours: L, today: S, waiting: { type: ["object", "null"] }, last: { type: ["object", "null"] } }, ["settings", "yours", "waiting", "last"]),
+    async run() {
+      const v = await studio("GET", "/api/setup");
+      const how = (s) => [s.type, s.choices ? `one of ${s.choices.map((c) => c.id || c).join(", ")}` : s.max !== undefined ? `${s.min ?? 0} to ${s.max}` : ""].filter(Boolean).join(", ");
+      const last = v.last ? `Last setup (${v.last.undone ? "undone" : "done"}): ${v.last.rows.map((r) => `${r.set} ${r.state}${r.problem ? ` (${r.problem})` : ""}`).join("; ")}.` : "";
+      return lean([`${v.settings.length} settings. Today is ${v.today}.`, ...v.settings.map((s) => `- ${s.id} (${how(s)}${s.fixed ? ", fixed in this project" : ""})${s.adds ? " adds one; may be in a plan more than once" : `, now ${JSON.stringify(s.now)}`}. ${s.does}`),
+        "Only the person can do these:", ...v.yours.map((y) => `- ${y.id}: ${y.what.en} (${BASE}/${y.page})`),
+        v.waiting ? `A plan waits for the person (wish: also what they said on the page): ${JSON.stringify({ wish: v.waiting.wish, changes: v.waiting.rows.map((r) => ({ set: r.set, to: r.to, why: r.why })), questions: v.waiting.questions })}. A new one takes its place.` : "No plan is waiting.", last].filter(Boolean).join("\n"), v);
+    },
+  },
+  {
+    name: "propose_setup",
+    title: "One prompt setup: send the plan",
+    description: "Send the person one plan for the studio's settings, made from what they said. Nothing changes: they see each change as before and after with your reason, may leave rows out, and press once; one press undoes it all. Only settings from setup_options. One value that is not allowed refuses the whole plan and names it: mend that and send the whole plan again. Take facts (names, links, places, folders) only from the person. Never put a key or a password in it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        wish: { type: "string", minLength: 1, maxLength: 2000, description: "What the person asked for, in their own words. Needed for a new plan." },
+        summary: { type: "string", maxLength: 400, description: "One or two sentences on what the plan does, in their language." },
+        add: { type: "boolean", description: "true: more of the plan that waits; a setting named again takes the place of the first. Use it to build the plan answer by answer while you chat: the person watches it grow on their page." },
+        say: { type: "string", maxLength: 400, description: "With add: one short sentence to them, shown on the page." },
+        take_out: { type: "array", maxItems: 40, items: { type: "string" }, description: "With add: ids of settings to take out of the plan again." },
+        ready: { type: "boolean", description: "With add: true when you have asked all you need." },
+        changes: { type: "array", maxItems: 40, description: "What to set.", items: { type: "object", properties: {
+          set: { type: "string", description: "The id of a setting in setup_options." },
+          to: { description: "The new value, as setup_options describes it." },
+          why: { type: "string", maxLength: 240, description: "One short sentence for the person, in their language." } }, required: ["set", "to"], additionalProperties: false } },
+        questions: { type: "array", maxItems: 3, description: "Only when you cannot ask in the chat.", items: { type: "object", properties: { ask: { type: "string", maxLength: 200 }, choices: { type: "array", maxItems: 5, items: { type: "string", maxLength: 60 } } }, required: ["ask"], additionalProperties: false } },
+        left: { type: "array", maxItems: 5, description: "What the person still does themselves.", items: { type: "object", properties: { id: { type: "string", enum: ["accounts", "keys", "footage", "review", "projects"] }, why: { type: "string", maxLength: 200 } }, required: ["id"], additionalProperties: false } },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Propose a setup", ...LOCAL_WRITE },
+    outputSchema: shape({ plan: shape({ id: S, rows: L, questions: L }, ["id", "rows"]), same: L, page: S }, ["plan", "same", "page"]),
+    async run(a) {
+      const { plan, same } = await studio("POST", "/api/setup", { action: "propose", ...a }), page = `${BASE}/#/setup`;
+      return reply(`The plan waits for the person at ${page}: ${plan.rows.length} change${plan.rows.length === 1 ? "" : "s"}${plan.questions.length ? ` and ${plan.questions.length} question${plan.questions.length === 1 ? "" : "s"}` : ""}. Nothing has changed yet. Ask them to look and press Set it up; setup_options says afterwards how it ended.${same.length ? ` Set that way already: ${same.join(", ")}.` : ""}`, { plan, same, page });
+    },
+  },
+  {
     name: "weekly_goals",
     title: "This week's goals, and the filming day",
     description: "The three small goals of the week (clips filmed, videos made, posts sent out or booked), how far each one is, what has grown since the start, and the day a person chose to film next. Without arguments it only reads. With sizes, film_day or on it changes that. The goals follow the person's own pace until a size is set. Nothing is lost in a week without work, and approving a video never counts, so do not press a person to approve for the sake of a goal.",
@@ -590,6 +636,49 @@ const TOOLS = [
     },
   },
   {
+    name: "daily_short",
+    title: "A Short a day from a camera",
+    description: "Points the studio at a camera's folder: once a day it picks the stretch of the day with the most light and movement and makes one upright time-lapse with the date, a line of words and music, a draft that waits in Review for a person's yes. Clips, one long film a day and stills every few minutes all work. Without arguments: the cameras, what became of their last days (made, nothing to show and why, failed) and the limits. With from: add a folder on this computer (off until on is true). With camera: change its settings. make: one day now. A day with nothing worth showing makes nothing.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        from: { type: "string", minLength: 2, maxLength: 600, description: "The full path of the camera's folder on this computer, or keep:<id> for a place of keep_camera_films." },
+        camera: { type: "string", maxLength: 60, description: "The id of a camera that is there already." },
+        label: { type: "string", maxLength: 60, description: "A name for it, such as Garden camera." },
+        on: { type: "boolean", description: "One each day (true), or only when asked (false, the usual)." },
+        hour: { type: "integer", minimum: 0, maximum: 23, description: "The hour to look: from noon on it is that day's film, before noon the day before's. Usually 20." },
+        seconds: { type: "number", minimum: 20, maximum: 30, description: "Length of the reel. Usually 24." },
+        crop: { type: "string", enum: ["auto", "left", "middle", "right"], description: "Which part of a wide picture the upright film shows; auto: where most happens." },
+        blur: { type: "boolean", description: "Blur faces (usual: true)." },
+        match: { type: "string", maxLength: 80, description: "Only files whose name fits, such as *-vertical.mp4." },
+        line: { type: "string", maxLength: 80, description: "The words on every one, in the project's language, as the person gave them. Empty: an approved line from the word bank that fits the picture, else the date alone." },
+        line_en: { type: "string", maxLength: 120, description: "The English under them." },
+        limits: { type: "object", additionalProperties: { type: ["number", "null"] }, description: "What counts as dark, blurred, frozen or still, the speeds, and how many drafts may wait; names and ranges come with the list. null: the usual value." },
+        make: { type: "boolean", description: "Make one day now, also when that day was done before." },
+        day: { type: "string", pattern: "^\\d{4}-\\d\\d-\\d\\d$", description: "With make: the day. Left out: the last whole one." },
+        remove: { type: "string", description: "The id of a camera to forget. Its films and reels stay." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "A Short a day from a camera", ...LOCAL_WRITE },
+    async run(a) {
+      if (a.remove) { const r = await studio("POST", "/api/daily/remove", { id: a.remove }); return reply(r.removed ? `Forgot ${a.remove}. Its films and reels stay.` : `There is no camera called ${a.remove}.`, r); }
+      const line = a.line !== undefined || a.line_en !== undefined ? { ja: a.line || "", en: a.line_en || "" } : undefined;
+      const set = Object.fromEntries(Object.entries({ from: a.from, label: a.label, on: a.on, hour: a.hour, seconds: a.seconds, crop: a.crop, blur: a.blur, match: a.match, line, limits: a.limits }).filter(([, v]) => v !== undefined));
+      const saved = Object.keys(set).length ? await studio("POST", "/api/daily", { ...set, ...(a.camera ? { id: a.camera } : {}) }) : null;
+      const id = saved?.camera?.id || a.camera;
+      if (a.make) {
+        if (!id) return reply("Which camera? Give camera (daily_short without arguments lists them) or from.", null);
+        const job = await studio("POST", "/api/daily/make", { id, ...(a.day ? { day: a.day } : {}), again: true });
+        return reply(`Making it: job_status slug=daily. Its answer names the reel, or says why the day had nothing to show. The reel is then rendered and waits in Review.`, { ...(saved || {}), job });
+      }
+      if (saved) return reply(saved.camera ? `${saved.camera.label} (${saved.camera.id}): ${saved.camera.on ? `one each day, after ${saved.camera.hour}:00` : "saved, off"}.` : "The limits are saved.", saved);
+      const v = await studio("GET", "/api/daily");
+      const last = (/** @type {any} */ c) => c.runs?.[0] ? `; ${c.runs[0].day}: ${c.runs[0].state}${c.runs[0].slug ? ` ${c.runs[0].slug}` : ""}${c.runs[0].why ? ` (${c.runs[0].why})` : ""}` : "";
+      return reply((v.cameras || []).map((/** @type {any} */ c) => `- ${c.label} (${c.new ? c.from : c.id}): ${c.on ? "each day" : "off"}${last(c)}${c.held ? `; ${c.waiting.length} drafts wait for a yes, so none is made` : ""}`).join("\n") || "No camera yet: give from, its folder.", v);
+    },
+  },
+  {
     name: "make_reels",
     title: "Make reels (autopilot)",
     description: "Start making new reels: one per theme from the newest footage (clips picked by the studio, approved words, licence-clean music), each queued to render one after another. Returns the new slugs; follow each with job_status. Rendering takes minutes per reel. The new reels still need a person's review and approval in the studio before they can be published.",
@@ -604,6 +693,7 @@ const TOOLS = [
         vary: { type: "boolean", default: true, description: "Give each reel a different text layout and effects." },
         mood: { type: "string", enum: ["calm", "steady", "lively"], description: "The pace of a short reel's cuts and the tempo of its track: calm = long shots and a slow track, lively = quick cuts; a field report keeps its own calm pace. Leave out to let each reel draw one (what was seen least lately, and what worked once enough posts are measured)." },
         arc: { type: "string", enum: ["build", "settle", "pulse", "even"], description: "How a short reel's shot lengths move: build = shots get shorter towards the end, settle = quick cuts first then longer shots, pulse = short and long in turn, even = an even pace. Every arc opens on a short hook shot and ends on a held shot. Leave out to draw one." },
+        asks: { type: "boolean", default: false, description: "Ask, then answer: each new reel answers the approved question that waits, when its footage shows the answer, and ends on a new one. See reel_questions." },
         treatments: { type: "boolean", default: true, description: "Let a short reel play one or two shots backwards (sky and landscape only), in slow motion (footage of 50 fps or more), sped up or pushed in. false keeps every shot as filmed." },
         format: { type: "string", enum: ["auto", "none", "countdown", "timeline", "pov", "report"], default: "auto", description: "What kind of reel each one is, from the recipes that work on any footage: auto = drawn per reel, the kinds seen least lately first (one the footage cannot carry, such as a day with shots from fewer than three times of day, is replaced by another, and by none only when every other failed too; a format you name is never swapped for another); none = the plain reel. Ignored when recipe is given." },
         sound: { type: "string", enum: ["auto", "music", "ambient", "under"], default: "auto", description: "music = a licence-clean track over everything; ambient = the clips' own sound only; under = the clips' own sound with the track quiet under it; auto = drawn per reel. ambient and under need clips that carry sound (60% of the reel), or the reel falls back to music." },
@@ -621,7 +711,8 @@ const TOOLS = [
       const preset = REEL_RECIPES.includes(a.recipe) || a.recipe === "none" ? { preset: { recipe: a.recipe, mode: "asked" } } : {};
       const shape = { ...(a.mood ? { mood: a.mood } : {}), ...(a.arc ? { arc: a.arc } : {}), ...(a.treatments === false ? { treatments: false } : {}) };
       const kind = { format: preset.preset ? undefined : a.format || "auto", sound: a.sound || "auto", text: a.text || "auto" };
-      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, render: a.render !== false, ...preset, ...shape, ...kind }, { timeoutMs: 600_000 });
+      const asks = a.asks === true ? { asks: true } : {};
+      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, render: a.render !== false, ...asks, ...preset, ...shape, ...kind }, { timeoutMs: 600_000 });
       const made = r.made || [];
       if (!made.length) {
         const why = (r.failed || []).join(" ");
@@ -876,6 +967,114 @@ const TOOLS = [
       const slug = bare(a.slug);
       const job = await studio("POST", "/api/render", { slug });
       return reply(`${slug}: ${jobLine(job)}. Check progress with job_status slug=${slug}.`, { slug, ...slimJob(job) });
+    },
+  },
+  {
+    name: "other_opening",
+    title: "Reel: another opening",
+    description: "Make a second reel from one, with a different first shot, and queue it to render; the first one stays as it is, and a person approves either in Review. moving (default true) takes a clip with motion in its first second, for a reel whose `opening` in check_plan starts almost still; it answers with a reason when no fitting clip has any. For reels made from a story, not explainers. Follow it with job_status.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG, description: "The reel to copy." },
+        moving: { type: "boolean", description: "Open on a clip with motion (default true)." },
+      },
+      required: ["slug"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Reel: another opening", ...LOCAL_WRITE },
+    async run(a) {
+      const slug = bare(a.slug), made = await studio("POST", "/api/alternate", { slug, moving: a.moving !== false }, { timeoutMs: 120_000 });
+      return reply(`${made.slug} is queued: ${slug} again, opening on ${made.opening}. Check progress with job_status slug=${made.slug}.`, made);
+    },
+  },
+  {
+    name: "three_openings",
+    title: "Reel: three openings to compare",
+    description: "Make three files of one rendered reel that differ only in the first shot or the headline, each checked to open with words and movement. They are kept with the reel: the owner compares them side by side in Review and picks the one that is posted. Queued like a render; look with make: false. The answer carries what YouTube says about its own test of video cuts, and when that was read.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG, description: "A rendered reel made of footage." },
+        make: { type: "boolean", description: "false: only show the three there are (default true: make them, again when there are some)." },
+      },
+      required: ["slug"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Reel: three openings to compare", ...LOCAL_WRITE },
+    async run(a) {
+      const slug = bare(a.slug);
+      if (a.make !== false) {
+        const job = await studio("POST", "/api/openings", { slug });
+        return reply(`Three openings of ${slug}: ${jobLine(job)}. Check progress with job_status slug=openings-${slug}; the owner compares and picks at ${REVIEW}.`, slimJob(job));
+      }
+      const v = await studio("GET", `/api/openings?slug=${slug}`);
+      return reply(v.items.length ? [`${slug}: ${v.items.length} openings${v.stale ? " (the reel changed since: make them again)" : ""}.`,
+        ...v.items.map((i) => `- ${i.letter}: "${String(i.ja).replace(/\n/g, " ")}" on ${i.clip}, movement ${i.moves}${i.current ? " (the reel has this one)" : ""}`),
+        `YouTube's test of video cuts: ${v.youtube.status} (read ${v.youtube.read}).`].join("\n") : `${slug} has no openings to compare yet.${v.cannot ? ` ${v.cannot}` : ""}`, v);
+    },
+  },
+  {
+    name: "reel_questions",
+    title: "Ask, then answer: the questions",
+    description: "Reels can end on a question with a one-word answer, and a later reel answers it. The project's questions (approved or suggested), which reel asks each, and which are still owed an answer, the one asked first first. could: a reel that asks, to list the reels in Review whose footage shows its answer. Changes nothing.",
+    inputSchema: { type: "object", properties: { could: { type: "string", pattern: SLUG, description: "The reel that asks." } }, additionalProperties: false },
+    annotations: { title: "Ask, then answer: the questions", ...RO },
+    async run(a) {
+      if (a.could) {
+        const v = await studio("GET", `/api/asks?could=${bare(a.could)}`);
+        return reply(v.reels.length ? `These show the answer to ${v.of}: ${v.reels.map((r) => `${r.slug} (${r.match})`).join(", ")}. Use question_in_reel with answer.` : `No reel in Review shows the answer to ${v.of} yet.`, v);
+      }
+      const v = await studio("GET", "/api/asks"), flat = (/** @type {any} */ t) => String(t || "").replace(/\n/g, "");
+      return reply([`${v.questions.length} questions, ${v.free} free, ${v.owed} owed.`,
+        ...v.ledger.map((r) => `- ${r.state}: ${r.slug} asks "${flat(r.ja)}"${r.answer ? `, ${r.answer} answers` : ""}`),
+        ...v.questions.filter((q) => !q.in).map((q) => `- ${q.status === "approved" ? "free" : q.status}: ${q.id} "${flat(q.ja)}" -> ${q.answerJa} (series: ${q.seriesJa})`)].join("\n"), v);
+    },
+  },
+  {
+    name: "propose_question",
+    title: "Ask, then answer: suggest a question",
+    description: "Suggest a question a reel can end on. It is saved as a suggestion: no reel uses it before a person approves it in Make › Words › Questions. Never a claim: the answer has to be something the project's own footage shows.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ja: { type: "string", maxLength: 80, description: "The question in the project's first language, at most 2 rows of 14 full-width characters, ending in a question mark." },
+        en: { type: "string", maxLength: 120, description: "The same in English." },
+        answerJa: { type: "string", maxLength: 24, description: "The answer: one word." },
+        answerEn: { type: "string", maxLength: 24, description: "The answer in English: one word." },
+        seriesJa: { type: "string", maxLength: 40, description: "The series the question and its answer belong to." },
+        seriesEn: { type: "string", maxLength: 60 },
+        shows: { type: "string", maxLength: 160, description: "In English: what the picture shows when that answer is true, e.g. a mountain in clear weather." },
+      },
+      required: ["ja", "answerJa", "seriesJa", "shows"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Ask, then answer: suggest a question", ...LOCAL_WRITE },
+    async run(a) {
+      const q = await studio("POST", "/api/asks", { action: "propose", by: "assistant", ...a });
+      return reply(`Suggested (${q.id}): "${q.ja.replace(/\n/g, "")}" -> ${q.answerJa}. The owner approves it in Make › Words › Questions.`, q);
+    },
+  },
+  {
+    name: "question_in_reel",
+    title: "Ask, then answer: put it in a reel",
+    description: "Let a reel in Review end on an approved question (ask), answer the question an earlier reel asked (answer: that reel; refused when no shot shows it), or take either off. The reel is made again. An approved, booked or posted reel is refused.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string", pattern: SLUG },
+        ask: { type: "string", maxLength: 40, description: "A question's id from reel_questions." },
+        answer: { type: "string", pattern: SLUG, description: "The reel that asked." },
+        off: { type: "string", enum: ["ask", "answer"] },
+        render: { type: "boolean", default: true },
+      },
+      required: ["slug"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Ask, then answer: put it in a reel", ...LOCAL_WRITE },
+    async run(a) {
+      const slug = bare(a.slug), r = await studio("POST", "/api/asks/reel", { slug, ...(a.ask ? { ask: a.ask } : {}), ...(a.answer ? { answer: bare(a.answer) } : {}), ...(a.off ? { off: a.off } : {}), render: a.render !== false }, { timeoutMs: 120_000 });
+      return reply(`${slug}: ${a.off ? `the ${a.off === "ask" ? "question" : "answer"} is off` : a.ask ? `ends on "${String(r.ja).replace(/\n/g, "")}"` : `answers ${r.of}: ${r.answerJa}`}.${r.job ? ` ${jobLine(r.job)}. Follow it with job_status slug=${slug}.` : " Not rendered yet."}`, r);
     },
   },
   {
@@ -1433,6 +1632,20 @@ const TOOLS = [
         ...n.checks.filter((c) => c.ok !== true).map((c) => `  - ${c.say}${c.fix ? ` Fix: ${c.fix}` : ""}${c.url ? ` ${c.url}` : ""}`)]);
       const c = r.counts || {};
       return reply(`${c.ok || 0} fine, ${c.warn || 0} worth a look, ${c.bad || 0} with a problem.\n${lines.join("\n")}`, scrub(r));
+    },
+  },
+  {
+    name: "list_plugins",
+    title: "List plugins",
+    description: "The plugins on the studio's computer: each adds a network that somebody else wrote. Says which are on, which went off because a file changed, and what is wrong with a broken one. Read-only: a plugin is a program, so only a person can turn one on, in Settings › Accounts › Plugins.",
+    inputSchema: noArgs,
+    outputSchema: shape({ folder: S, plugins: { type: "array", items: shape({ id: S, name: S, version: S, on: B, changed: B, problem: S }) } }, ["plugins"]),
+    annotations: { title: "List plugins", ...RO },
+    async run() {
+      const r = await studio("GET", "/api/plugins");
+      const plugins = (r.plugins || []).map((p) => ({ id: p.id, name: p.name, version: p.version, about: p.about, on: p.on, changed: p.changed, problem: p.problem, files: (p.files || []).length }));
+      const say = plugins.map((p) => `${p.on ? "ON" : p.problem ? "PROBLEM" : "OFF"} ${p.name}${p.version ? ` ${p.version}` : ""}${p.problem ? `: ${p.problem}` : ""}`);
+      return reply(plugins.length ? say.join("\n") : "No plugin yet. A person puts one in the plugins folder and turns it on in Settings › Accounts › Plugins.", { folder: r.folder, plugins });
     },
   },
   {
@@ -2061,12 +2274,14 @@ const TOOLS = [
   {
     name: "check_plan",
     title: "Reel: check the plan before rendering",
-    description: "Read one reel's plan (shots and words) and say what would make it hard to watch or feel generated, before minutes go into a render: lines on screen too fast to read (characters a second against the project's limits), shots that repeat an earlier picture, every shot the same length, and machine-written words. Each part is ok, look or fix, with what to change. Once rendered, a part `picture` (fix) is added when the AI review found words over the wrong picture: Approve (a person's action in Review) refuses it until that person checks the words. The project's level decides what a render does with it (warn: logs it; refuse: stops a plan with a fix; off). Read-only.",
+    description: "Read one reel's plan (shots and words) and say what would make it hard to watch or feel generated, before minutes go into a render: lines on screen too fast to read (characters a second against the project's limits), shots that repeat an earlier picture, every shot the same length, and machine-written words. Each part is ok, look or fix, with what to change. Once rendered, a part `picture` (fix) is added when the AI review found words over the wrong picture: Approve (a person's action in Review) refuses it until that person checks the words. A rendered reel also carries `opening`: whether its words stand on the first frame and whether the first second has motion (advice; other_opening makes a livelier one). The project's level decides what a render does with it (warn: logs it; refuse: stops a plan with a fix; off). Read-only.",
     inputSchema: { type: "object", properties: { slug: { type: "string", pattern: "^[a-z0-9-]+$" } }, required: ["slug"], additionalProperties: false },
     annotations: { title: "Reel: check the plan before rendering", ...RO },
     async run(a) {
-      const v = await studio("GET", `/api/plan-check?slug=${encodeURIComponent(a.slug)}`);
-      const lines = (v.parts || []).filter((p) => p.verdict !== "ok").map((p) => `${p.verdict}: ${p.id}: ${p.says}${p.items?.[0]?.says ? ` (${p.items[0].says})` : ""}`);
+      const q = encodeURIComponent(a.slug);
+      const [plan, opening] = await Promise.all([studio("GET", `/api/plan-check?slug=${q}`), studio("GET", `/api/opening?slug=${q}`).catch(() => null)]);  // an older studio has no opening check
+      const v = { ...plan, ...(opening?.parts?.length ? { opening } : {}) };
+      const lines = [...(v.parts || []), ...(opening?.parts || [])].filter((p) => p.verdict !== "ok").map((p) => `${p.verdict}: ${p.id}: ${p.says}${p.items?.[0]?.says ? ` (${p.items[0].says})` : ""}`);
       return reply([v.level === "off" ? "The plan check is off in this project." : `${a.slug}: ${v.verdict}.`, ...lines].join("\n"), v);
     },
   },
@@ -2363,11 +2578,13 @@ const TOOLS = [
 ];
 /* ---------- the short list, and the way to the rest ---------- */
 const CORE = new Set(["studio_status", "list_reels", "reel_details", "make_reels", "job_status", "list_posts", "plan_post", "publish_reel",
-  "list_accounts", "perf_summary", "perf_suggest", "check_words", "list_themes"]);
+  "list_accounts", "perf_summary", "perf_suggest", "check_words", "list_themes", "setup_options", "propose_setup"]);
 /* What people ask for, in words the tools' own texts do not use, and in Japanese (the studio's two languages). Only
    find_tools reads it: these never go into a tool list, so they cost an agent nothing. */
 const ASKED_AS = {
   studio_status: "health running computer ready version | 状態 動いて 起動 確認 調子",
+  setup_options: "settings configuration what can be configured options limits | 設定の一覧 設定できること 今の設定",
+  propose_setup: "configure set up everything for me one prompt onboarding first time | 設定して まとめて設定 初期設定 おまかせ設定",
   studio_guide: "advice help improve better reach followers viewers grow beginner how to start | コツ ヒント 助言 次に何 伸ばす 見てもらう 始め方",
   weekly_goals: "habit routine motivation streak plan a filming day this week target | 今週の目標 目標 習慣 撮影の日 撮影日 予定",
   list_reels: "videos drafts approved waiting review | リール一覧 動画一覧 下書き 承認待ち リールを見",
@@ -2384,6 +2601,11 @@ const ASKED_AS = {
   slow_lines: "text too fast read longer seconds caption duration readable | 字幕が速い 読めない 読む時間 表示時間 長く表示",
   set_season: "summer winter spring autumn when to post time of year hold until | 季節 夏に投稿 冬に投稿 時期",
   render_reel: "start build export plan | レンダリングして 書き出 レンダリングを始",
+  three_openings: "a/b test hook variants compare cuts thumbnail youtube test which opening three versions | 出だしを3つ 比べる 比較 テスト ABテスト 冒頭を比べ",
+  reel_questions: "series cliffhanger teaser quiz next episode owed answer | 問い 質問 答え 続き シリーズ 次回 クイズ",
+  propose_question: "new question idea series ask viewers | 問いを提案 質問を追加 新しい問い",
+  question_in_reel: "end on a question answer it in the next reel ending | 問いで終わ 質問で終わ 問いに答え 答えを入れ",
+  other_opening: "different first shot opening boring still motion alternate | 出だし 冒頭 最初の画面 つかみ 動きのある",
   remix_reel: "audio volume mix music change louder quieter song | 音を直 音量 音だけ 曲を変 音楽を変 bgm",
   connect_mushi: "mushi console connect link sign in approve projects apps key code | Mushi 接続 つなぐ 連携 承認",
   send_video_to_mushi: "mushi console app video share team watch upload send | Mushi 送る 共有 アプリ動画",
@@ -2399,8 +2621,9 @@ const ASKED_AS = {
   list_posts: "schedule calendar booked upcoming when | 投稿一覧 予約一覧 投稿予定 カレンダー 予定",
   stop_bookings: "cancel unschedule pause posting delete bookings posts | 予約を止 投稿を止 予約を取り消 予約をキャンセル 投稿を停止",
   plan_post: "remind book calendar | 投稿を計画 予定に入れ リマインダー",
-  move_post: "reschedule change time postpone date later earlier | 日時を変 予約を変 時間を変 日程を変 延期 ずらし 移動",
+  move_post: "move a booking reschedule change time postpone date later earlier | 日時を変 予約を変 時間を変 日程を変 延期 ずらし 移動",
   list_accounts: "networks connected social | アカウント 連携 接続先",
+  list_plugins: "plugin add-on extension custom network peertube | プラグイン 拡張 追加の投稿先",
   check_connections: "sign in login expired token broken test permission | ログイン サインイン 接続を確認 期限切れ 権限",
   publish_reel: "upload post now share send | 公開 投稿して アップロード 今すぐ投稿",
   schedule_reel: "tiktok google maps book | tiktok 予約投稿 予約する ティックトック",
@@ -2442,6 +2665,7 @@ const ASKED_AS = {
   find_happenings: "event story day what happened album trip evening unused pictures | できごと 出来事 思い出 その日 何があった 使っていない写真",
   make_happening: "event story day tell what happened from photos album | できごとの動画 思い出の動画 写真から動画",
   keep_camera_films: "timelapse sky trail security camera recorder copy before deleted import ssh | カメラ 消える前に 取り込み 自動 空 タイムラプス",
+  daily_short: "timelapse time-lapse every day automatic camera security sky garden weather one a day | 毎日 カメラ タイムラプス 自動 防犯カメラ 空 天気 1日1本",
   replay_lines: "regression rule change broke captions wrong picture judged test check again | ルールを変 判定をやり直 文字と映像 回帰",
   seen_again: "repeat repetitive same footage monotonous boring duplicate | くり返し 同じ映像 マンネリ 見たことがある",
   moments: "index progress clips | 素材の読み込み 場面",

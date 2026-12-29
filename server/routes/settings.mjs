@@ -18,6 +18,24 @@ const writePrivate = (/** @type {string} */ p, /** @type {string} */ text) => {
   try { chmodSync(p, 0o600); } catch { /* a disk without permissions (FAT, some network mounts): the key is saved */ }
 };
 
+/** The zone saved since the start. It counts from the restart that follows, so until then a page or an undo that asks must read it here. */
+export let zoneKept = "";
+
+/** Keep a project's time zone: with the project, or for the first one in .env. The studio reads it when it starts.
+ *  @param {string} tz @param {{ROOT: string, ACTIVE_WS: any, readWorkspaces: () => any, writeWorkspaces: (w: any) => void}} use */
+export function keepTimeZone(tz, { ROOT, ACTIVE_WS, readWorkspaces, writeWorkspaces }) {
+  if (!process.env.STUDIO_TZ) zoneKept = tz;  // set outside the studio, that one goes on counting
+  if (ACTIVE_WS) {
+    const w = readWorkspaces(), it = w.list.find((/** @type {any} */ x) => x.id === ACTIVE_WS.id);
+    if (it) { it.env = { ...(it.env || {}), STUDIO_TZ: tz }; writeWorkspaces(w); }
+    return;
+  }
+  const p = join(ROOT, ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
+  const i = lines.findIndex((l) => /^\s*STUDIO_TZ\s*=/.test(l));
+  if (i >= 0) lines[i] = `STUDIO_TZ=${tz}`; else lines.push(`STUDIO_TZ=${tz}`);
+  writePrivate(p, lines.join("\n").replace(/\n*$/, "\n"));
+}
+
 /** @param {Record<string, any>} use */
 export function settingsRoutes(use) {
   const { ROOT, readWorkspaces, writeWorkspaces, ACTIVE_WS, channelsView, chromeRefusal, setNetwork, research, AI_SETTINGS, AI_PROVIDER_RX,
@@ -116,15 +134,7 @@ export function settingsRoutes(use) {
       }
       const tz = String(b.tz || "").trim();
       try { if (!tz) throw 0; new Intl.DateTimeFormat("en", { timeZone: tz }); } catch { return send(res, 400, { error: "Pick a time zone from the list, for example Asia/Tokyo." }); }
-      if (ACTIVE_WS) {
-        const w = readWorkspaces(), it = w.list.find((x) => x.id === ACTIVE_WS.id);
-        if (it) { it.env = { ...(it.env || {}), STUDIO_TZ: tz }; writeWorkspaces(w); }
-      } else {
-        const p = join(ROOT, ".env"), lines = existsSync(p) ? readFileSync(p, "utf8").split(/\r?\n/) : [];
-        const i = lines.findIndex((l) => /^\s*STUDIO_TZ\s*=/.test(l));
-        if (i >= 0) lines[i] = `STUDIO_TZ=${tz}`; else lines.push(`STUDIO_TZ=${tz}`);
-        writePrivate(p, lines.join("\n").replace(/\n*$/, "\n"));
-      }
+      keepTimeZone(tz, { ROOT, ACTIVE_WS, readWorkspaces, writeWorkspaces });
       if (process.env.STUDIO_TZ) return send(res, 200, { ok: true, note: "Saved. This computer also sets STUDIO_TZ itself, which still wins." });
       send(res, 200, { ok: true, restarting: true });
       return setTimeout(() => restartSelf(), 300);

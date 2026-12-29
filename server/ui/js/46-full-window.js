@@ -154,10 +154,13 @@ const FW_DESKS = ".fw, .rv-md:not(.alone), .ex-md, .ve, .ph-wrap";
 function fwSides() {
   const home = $("#home"), desk = home.querySelector(FW_DESKS), head = home.querySelector(".pagehead");
   document.body.classList.toggle("fw-nolist", lsGet("lc.fw.nolist", "") === "1"); document.body.classList.toggle("fw-noside", lsGet("lc.fw.noside", "") === "1");
-  head?.querySelector(".fw-tools")?.remove();
+  // The buttons are made anew, also when only the window changed its size: the one under the keyboard keeps it.
+  const old = head?.querySelector(".fw-tools"), a = old?.contains(document.activeElement) ? document.activeElement : null, at = a && (a.id ? `#${a.id}` : `[data-fwside="${a.dataset.fwside}"]`);
+  old?.remove();
   if (!head || !fwWide()) return;
   const b = (k, icon, key) => { const off = lsGet(`lc.fw.no${k}`, "") === "1"; return `<button type="button" class="toggle${off ? "" : " on"}" data-fwside="${k}" aria-pressed="${!off}" title="${esc(tr(key))}" aria-label="${esc(tr(key))}">${ico(icon, "sm")}</button>`; };
   head.insertAdjacentHTML("beforeend", `<span class="fw-seg fw-tools">${desk ? b("list", "left", "fw.list") : ""}${desk?.matches(".fw, .ve, .rv-md, .ph-wrap") ? b("side", "right", "fw.side") : ""}<button type="button" id="fullBtn" class="toggle">${ico("fit", "sm")}</button></span>`);
+  if (at) head.querySelector(`.fw-tools ${at}`)?.focus({ preventScroll: true });
 }
 function fwAfter() { fwKeep(); fwSides(); fwBtn(); fwPlace(); }
 function fwBtn() {

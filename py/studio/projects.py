@@ -35,9 +35,55 @@ def all_projects() -> list[dict]:
     return out
 
 
+_KEPT: dict[str, tuple[int, int, dict | None]] = {}
+
+
+def kept_projects(newest: int | None = None) -> list[dict]:
+    """all_projects() for a caller that only looks: a file is read again only when its time or size changed (460 files
+    were read and parsed twice for every page, 28 Dec 2026). The records are shared: never change one.
+    newest: only that many, the file changed last first."""
+    try:
+        with os.scandir(DIR) as it:
+            files = sorted((e.name, e.stat()) for e in it if e.name.endswith(".json"))
+    except OSError:
+        return []
+    if newest is not None:
+        files = sorted(files, key=lambda f: f[1].st_mtime, reverse=True)[:newest]
+    out, now = [], {}
+    for name, st in files:
+        path = str(DIR / name)
+        hit = _KEPT.get(path)
+        if not hit or hit[:2] != (st.st_mtime_ns, st.st_size):
+            try:
+                hit = (st.st_mtime_ns, st.st_size, json.loads(Path(path).read_text(encoding="utf-8")))
+            except (OSError, ValueError) as e:
+                print(f"projects: {name} left out, it cannot be read ({e})", file=sys.stderr)
+                continue  # perhaps half written: read again the next time
+        now[path] = hit
+        out.append(hit[2])
+    if newest is None:
+        _KEPT.clear()  # a file that is gone, or a folder that is not the project's any more
+    _KEPT.update(now)
+    return out
+
+
 def load(slug: str) -> dict | None:
     path = DIR / f"{slug}.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def look(slug: str) -> dict | None:
+    """load() for a caller that only looks: the file is read again only when it changed (one answer about the scores
+    read 471 files three times, 28 Dec 2026). The record is shared with kept_projects(): never change it."""
+    path = DIR / f"{slug}.json"
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    hit = _KEPT.get(str(path))
+    if not hit or hit[:2] != (st.st_mtime_ns, st.st_size):
+        hit = _KEPT[str(path)] = (st.st_mtime_ns, st.st_size, json.loads(path.read_text(encoding="utf-8")))
+    return hit[2]
 
 
 # What the editor shows and sends (toProject, server/ui/js/18-editor.js): one of these left out was taken out by a person.

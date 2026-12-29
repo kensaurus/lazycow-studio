@@ -97,7 +97,7 @@ test("a post booked but not seen live is red, with a link to look on the network
   const [p] = findProblems({ posts, now: NOW + 10 * 3600e3 });
   assert.equal(p.id, "missed:7");
   assert.match(p.title, /carstay-1108 may not be live on Google Maps/);
-  assert.match(p.detail, /It's out/);
+  assert.match(p.detail, /Mark posted/);
   assert.equal(p.also.href, "https://business.google.com/locations");
 });
 
@@ -455,4 +455,17 @@ test("a computer on another clock than the audience's is said once a browser net
   assert.match(findProblems({ zone: { ...zone, here: "Asia/Kolkata" }, now: NOW })[0].detail, /3\.5 h behind/);
   assert.match(findProblems({ zone: { ...zone, here: "Australia/Sydney" }, now: NOW })[0].detail, /2 h ahead of/);
   for (const fine of [null, { ...zone, here: "Asia/Seoul" }, { ...zone, audience: "" }, { ...zone, networks: [] }, { ...zone, here: "Not/AZone" }]) assert.deepEqual(findProblems({ zone: fine, now: NOW }), []);
+});
+
+test("a post that may be out asks the person to look, and names the button that is there", () => {
+  const at = new Date(Date.now() - 3600e3).toISOString();
+  const list = findProblems({ posts: [{ id: 9, slug: "a", network: "bluesky", status: "failed", at, note: "maybe out: Bluesky did not say whether it has the post. Look there before you post it again." }], now: Date.now() });
+  const p = list.find((x) => x.id === "missed:9");
+  assert.match(p.title, /may be live on Bluesky already/); assert.match(p.detail, /^Bluesky did not say[\s\S]*Mark posted" on Posting/); assert.match(p.ja.detail, /投稿済みにする/);
+  assert.ok(p.also.href, "and where to look");
+  const one = (post) => findProblems({ posts: [{ id: 9, slug: "a", status: "failed", at, note: "maybe out: It did not say.", ...post }], now: Date.now() }).find((x) => x.id === "missed:9");
+  const later = one({ network: "youtube", at: new Date(Date.now() + 5 * 86400e3).toISOString() });
+  assert.match(later.title, /may be booked on YouTube already/); assert.match(later.detail, /press "Scheduled on YouTube" on Posting/); assert.match(later.ja.detail, /YouTubeで予約済み/);
+  const story = one({ network: "photo-story", slug: "1121-090000-09-shapes-stay" });
+  assert.match(story.title, /may be live on Instagram Stories already/); assert.match(story.detail, /Mark posted" on Photo posts/); assert.equal(story.fix.href, "#/reel/1121-090000-09-shapes-stay"); assert.match(story.also.href, /instagram\.com/);
 });

@@ -35,6 +35,8 @@ Press **Choose a folder** and pick the folder with your videos. Ten short ones a
 
 Are they still on your phone? Open **Footage › Add footage**, press **From my phone**, and point the phone's camera at the square.
 
+Do you have a camera that films all day, in the garden or over the door? On the same page, press **Add a camera's folder** and tick **Every day**. Each evening you get one short film of the day, with the date on it. It waits in **Review** for your yes. On a day when nothing happened you get none.
+
 No videos yet? Press **Try it with a sample cafe**. You get ten photos of a cafe that does not exist, and a finished video of it.
 
 ## 3. Make your first video
@@ -53,6 +55,12 @@ Your video waits in **Review**. Watch it to the end.
 - You would say it differently: press a picture under it, write your own words, and press **Use these words**.
 - It is not for you: press **Reject**. Nothing happens to your own videos.
 
+If it says **Starts almost still**, you can press **Open on movement**. You get a second video that begins with a livelier clip, and you keep the first.
+
+Not sure about the beginning? Press **Compare three openings**. You see three videos side by side. Only the first seconds differ. Press **Use this one** under the one you like. You can also download all three.
+
+Want people to come back? Open **End on a question** and choose one. The video ends on it, for example "Will the mountain show?". A later video shows the answer. You write the questions in **Make › Words › Questions**, and **Today** tells you when one still waits for its answer.
+
 Read the words on the screen carefully. Are they true for your place? You know that. Lazycow does not.
 
 ## 5. Put it out
@@ -62,6 +70,8 @@ Read the words on the screen carefully. Are they true for your place? You know t
 - **By hand:** press **Send to my phone**, point the phone's camera at the square, and post the video in the app you always use.
 - **By itself, on YouTube and Facebook:** press **Connect an account** and choose one. The page shows you each step. You do this once; count on ten minutes for YouTube. After that, every video you approve gets a day and a time: at most one a day, and five a week. Leave the computer on at those times.
 - **Instagram, TikTok and the others** want you to press the button yourself. The studio has the video and the words ready, and you post them by hand, as above.
+
+After your first **Approve**, a card asks to see your reel. It opens a page on GitHub with the questions ready; you add your link and send it, if you like. Lazycow sends nothing by itself.
 
 ## 6. Ten minutes a week
 

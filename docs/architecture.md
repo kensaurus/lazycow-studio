@@ -441,6 +441,20 @@ The cost: sign-ins expire, and a site redesign can break a step. The helper chec
 - Loading CLIP takes 10–20 seconds, so the helper keeps it loaded.
 - Renders take minutes and use a lot of memory, so each runs alone and can be stopped (`/api/job/cancel`).
 
+**What happens when something breaks?**
+
+| What | What the studio does by itself |
+|---|---|
+| The footage search ends or hangs | Starts a new one. A look is asked again; the questions behind it wait for the new one. Work that may have been written is never done twice. |
+| A render ends on a passing trouble (the drawing program, memory, a drive that did not answer) | Makes it once more, first in the line. A rule of the reel (its words, its length, the facts) is never tried again: a person changes something. |
+| A render says nothing for 45 minutes | Stops it, then the same. |
+| The studio or the computer stops during a render | Continues the line after the start. A render that was running at three such stops is left alone, with a note. |
+| A post fails because the network was not reachable | Sends it again after 5 and 10 minutes. |
+| The answer to a post is lost, or the studio stops while it sends one | Looks on the network whether the post is there (Bluesky, Facebook, Instagram), and asks YouTube how much of the video arrived. When nobody can tell, also after a press in your Chrome or in a plugin, it says "maybe out", and neither sends nor plans that post again. |
+| Numbers that cannot be read in your Chrome | Reads them again after 1, 2, 4 hours, at most a day later. |
+
+The rules are in `server/recovery.mjs` and `server/service.mjs`, each tested alone. The limits are settings (`docs/self-host.md`).
+
 **Why only approved words?**
 - Every on-screen line comes from the website's approved copy, and `py/studio/guard.py` refuses banned claims (`shared/guard.mjs` is the same rule for the Node tests).
 - The studio never writes new claims about the place. AI-suggested lines wait as "suggested" until a person approves them.

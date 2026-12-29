@@ -961,7 +961,12 @@ def post_text(reel: dict, channel: str) -> str:
         return _fit("\n".join(p for p in ((sc.get("x") or sc["title"]).strip(), link) if p), 280, x_length) + "\n"
     if channel in ("line-voom", "line-oa"):
         return "\n\n".join(p for p in (ig, link) if p) + "\n"
-    return cap + "\n"
+    if channel in ("instagram", "facebook", "tiktok"):
+        return cap + "\n"
+    from studio.reels import within
+
+    words = without_profile_link(ig) if link else ig
+    return within("\n\n".join(p for p in (words, link, "" if "#" in ig else " ".join(tags[:5])) if p), channel)
 
 
 # What comes after a post's own words in post.txt: Pinterest's link field, the link for Threads' first reply.
@@ -985,6 +990,10 @@ def with_voice_line(text: str, channel: str, lang: str) -> str:
         words = words.strip()
         post = head + mark + (words if len(words) <= room else words[:room - 1].rstrip() + "…")
     out = post.rstrip("\n") + ("\n" if channel in ("x", "bluesky") else "\n\n") + line + "\n" + rest
+    from studio.networks import text_max
+
+    if channel not in (*MOST, "x", "bluesky") and len(out.strip()) > (text_max(channel) or len(out)):
+        return text
     if (channel == "x" and x_length(out.strip()) > 280) or (channel == "bluesky" and len(out.strip()) > 300):
         return text
     return out
@@ -994,9 +1003,10 @@ def package(slug: str, only: list[str] | None = None) -> list[str]:
     """One draft folder per network: the 9:16 master (scaled where a network wants another size), its cover, the post
     text and credits.txt. Same folders and names as a reel's (studio.reels.package), so posting reads them unchanged."""
     from studio import explainer_sound
+    from studio.credit import with_credit
     from studio.guard import assert_copy
     from studio.held import remove
-    from studio.reels import CHANNEL_SPEC, CHANNELS, DRAFTS, _channel_info, _cover, _place, file_prefix, get_reel
+    from studio.reels import CHANNEL_SPEC, CHANNELS, DRAFTS, _cover, _in_step, _place, file_prefix, get_reel
     from studio.sound import credits
 
     reel = get_reel(slug)
@@ -1016,7 +1026,8 @@ def package(slug: str, only: list[str] | None = None) -> list[str]:
         text = shorten_text(post_text(reel, channel), channel, slug)
         if (audio.get("voice") or {}).get("made"):
             text = with_voice_line(text, channel, explainer_sound.lang_of(reel["explainer"]))
-        assert_copy(text)
+        assert_copy(text)  # the project's rules are for its own words; the studio's line comes after
+        text = with_credit(text, channel)
         folder = DRAFTS / slug / channel
         folder.mkdir(parents=True, exist_ok=True)
         try:
@@ -1039,11 +1050,8 @@ def package(slug: str, only: list[str] | None = None) -> list[str]:
         (folder / "post.txt").write_text(text, encoding="utf-8")
         (folder / "credits.txt").write_text(credits(audio), encoding="utf-8")
         made.append(channel)
-    manifest_path = out / "manifest.json"
-    if made and manifest_path.exists():
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["channels"] = _channel_info(slug)
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    if made:
+        _in_step(out, slug)
     return made
 
 

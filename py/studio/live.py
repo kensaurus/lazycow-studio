@@ -288,7 +288,7 @@ def catch_up(now: datetime | None = None) -> dict:
     grace = timedelta(hours=st["graceH"]) if st["on"] else timedelta(minutes=15)
     send, missed = [], []
     for r in waiting(now):
-        if r["status"] != "queued":
+        if r["status"] != "queued" or posting.sending_of(r.get("note")):  # being sent now
             continue
         late = timedelta(hours=r["late_h"])
         # A send that failed on a passing error waits for its next try (studio.publish BL-156): its lateness is the
@@ -314,7 +314,7 @@ def tidy() -> dict:
     done = []
     with posting.connect() as con:
         for r in rows:
-            if r["status"] == "failed" and r["at"] and (r["network"], r["at"][:10]) in holds:
+            if r["status"] == "failed" and r["at"] and (r["network"], r["at"][:10]) in holds and not posting.maybe_out(r):
                 con.execute("UPDATE posts SET status = 'replaced', note = ? WHERE id = ?",
                             (_note(r["note"], "replaced: the same day was booked again"), r["id"]))
                 done.append(r["id"])

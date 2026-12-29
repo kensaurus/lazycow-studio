@@ -110,6 +110,9 @@ export function withReportButton(html, env) {
   return html;
 }
 
+/** The page with what it knows about each network (server/networks.mjs pageNets), in the place editor.html keeps for it. */
+export const withNets = (html, json) => html.replace(/(<script type="application\/json" id="nets">)[\s\S]*?(<\/script>)/, (_, a, b) => a + json + b);
+
 /** Every file the page is made of: the shell first, then the parts in the order they are included. */
 export function pageFiles(root) {
   return [join(root, "server", "editor.html"), ...includes(root).map((p) => join(root, "server", "ui", p))];

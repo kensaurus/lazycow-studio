@@ -1,0 +1,10 @@
+/* Beside Approve: the first second in two marks. After it: "Show us your reel" (js/62-share.js). */
+.op-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 8px 0; font-size: 13px; }
+.op-m { display: inline-flex; align-items: center; gap: 5px; }
+.op-m.ok svg { color: var(--ok); } .op-m.look { font-weight: 600; } .op-m.look > svg { color: var(--warn); }
+.sh-card { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 12px 16px; margin: 0 0 12px; background: var(--pop); color: var(--pop-ink); }
+.sh-card > svg, .sh-card > img { width: 56px; height: 56px; }
+.sh-card h3, .sh-card p { margin: 0; color: inherit; } .sh-card h3 { font-size: 18px; }
+.sh-card .linkish:not(#_) { color: inherit; }
+.sh-line { margin: 8px 0 12px; padding: 8px 10px; background: var(--panel2); overflow-wrap: anywhere; } .sh-line:not(.on) { color: var(--mute); }
+@media (max-width: 760px) { .sh-card { grid-template-columns: 44px minmax(0, 1fr); } .sh-card > svg, .sh-card > img { width: 44px; height: 44px; } .sh-card > .btn, .sh-card > button { grid-column: 2; justify-self: start; } }

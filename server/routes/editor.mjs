@@ -108,11 +108,17 @@ export function editorRoutes(use) {
       if (!SLUG_RX.test(url.searchParams.get("slug") || "")) return send(res, 400, { error: "bad slug" });  // never a path ("../x")
       return send(res, 200, await ask({ cmd: "project", slug: url.searchParams.get("slug") }));
     }
+    /* The first second of a rendered video (py/studio/opening.py): words on frame one, and movement. Reads only. */
+    if (req.method === "GET" && url.pathname === "/api/opening") {
+      const slug = url.searchParams.get("slug") || "";
+      if (!SLUG_RX.test(slug)) return send(res, 400, { error: "bad slug" });
+      return send(res, 200, await ask({ cmd: "opening", slug }));
+    }
     if (req.method === "POST" && url.pathname === "/api/alternate") {
       const b = await body(req);
       if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "bad slug" });
       diskGuard();
-      const made = await ask({ cmd: "alternate", slug: b.slug });
+      const made = await ask({ cmd: "alternate", slug: b.slug, moving: b.moving === true });
       startRender(made.slug);
       return send(res, 200, made);
     }
@@ -156,7 +162,7 @@ export function editorRoutes(use) {
       for (const t of themesIn) {
         mk.label = `picking footage for ${t}`; broadcast("job", mk, true);
         if (unknown.includes(t)) { mk.lines.push(`${t}: no such theme. ${themesHere.length ? `Themes here: ${themesHere.slice(0, 20).join(", ")}` : "This project has none yet"}`); mk.done++; continue; }
-        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take", "auto"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); if (b.render !== false) startRender(m.slug); } }
+        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take", "auto"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(b.asks === true ? { asks: true } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); if (b.render !== false) startRender(m.slug); } }
         catch (e) { console.error(`[autopilot] ${t}: ${e.message || e}`); mk.lines.push(`${t}: ${String(e.message || e).split(/\r?\n/)[0]}`); }
         mk.done++; broadcast("job", mk, true);
       }

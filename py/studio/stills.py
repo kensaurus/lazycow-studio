@@ -765,6 +765,12 @@ def next_story_slot(now: datetime | None = None) -> datetime:
     raise RuntimeError(f"every day of the next {STORY_DAYS} already has a photo Story")
 
 
+def _story_out(meta: dict) -> dict | None:
+    """When and where this set went out as a Story: what post_story kept, or the posting log's row when a person said so."""
+    row = next((r for r in story_rows() if r["slug"] == meta["id"] and r["status"] == "posted"), None)
+    return meta.get("storyPosted") or (row and {"at": row["at"], "url": row["url"] or "", "id": row["remote_id"] or "", "post": int(row["id"])})
+
+
 def schedule_story(set_id: str, at: str | None = None, force: bool = False) -> dict:
     """Book the set as an Instagram Story: the studio sends it at its time (publish.run_due, every minute), as it does
     the reels' Stories. Next free lunchtime unless `at` is given. A set that shows a face needs force=True."""
@@ -772,8 +778,8 @@ def schedule_story(set_id: str, at: str | None = None, force: bool = False) -> d
     from studio.connectors import instagram_story
 
     meta = _meta(set_id)
-    if meta.get("storyPosted"):
-        raise ValueError(f"this set went to Instagram as a Story at {meta['storyPosted']['at']}")
+    if out := _story_out(meta):
+        raise ValueError(f"this set went to Instagram as a Story at {out['at']}")
     if any(r["slug"] == set_id and r["status"] == "queued" for r in story_rows()):
         raise ValueError("this set is already booked as a Story")
     if not instagram_story.status().get("connected"):
@@ -817,20 +823,25 @@ def post_story(set_id: str, post_id: int | None = None) -> dict:
     from studio.connectors import instagram_story
 
     meta = _meta(set_id)
-    if meta.get("storyPosted"):
+    if out := _story_out(meta):
         if post_id:
             posting.drop(int(post_id))
-        raise RuntimeError(f"this set went to Instagram as a Story at {meta['storyPosted']['at']}")
+        raise RuntimeError(f"this set went to Instagram as a Story at {out['at']}")
     print("STAGE 1/2 making the Story video", flush=True)
     video = story_video(set_id)
     meta["storyVideo"] = "story.mp4"
     if not post_id:
         post_id = posting.record(set_id, STORY_NET, "queued", datetime.now(_tz()).isoformat(timespec="minutes"))
     print("STAGE 2/2 sending it to Instagram", flush=True)
+    from studio import publish
+
     try:
-        sent = instagram_story.post(video)
+        with publish.sending(post_id, "Instagram"):
+            sent = instagram_story.post(video)
+    except publish.AlreadySending:
+        raise
     except Exception as err:
-        posting.settle(post_id, "failed", note=str(err)[:400])
+        publish.keep_failed(post_id, err)
         raise
     url, rid = sent.get("url") or "", str(sent.get("remote_id") or "")
     posting.settle(post_id, "posted", url, rid)
@@ -1094,6 +1105,8 @@ def list_sets() -> list[dict]:
             continue
     out.sort(key=lambda m: (m.get("created") or "", m.get("id") or ""), reverse=True)
     # The posting log and the Story readings are the record: a booking, a send and its numbers, kept after it expires.
+    from studio import posting
+
     try:
         rows, results = story_rows(), story_results()
     except Exception:  # noqa: BLE001 - the sets still list without the catalog
@@ -1103,9 +1116,13 @@ def list_sets() -> list[dict]:
         m.pop("storyQueued", None)
         if q:
             m["storyQueued"] = {"id": int(q["id"]), "at": q["at"]}
+        said = next((r for r in rows if r["slug"] == m.get("id") and r["status"] == "posted"), None)
+        if said and not m.get("storyPosted"):  # a person said it is out ("Mark posted")
+            m["storyPosted"] = {"at": said["at"], "url": said["url"] or "", "id": said["remote_id"] or "", "post": int(said["id"])}
         failed = next((r for r in rows if r["slug"] == m.get("id") and r["status"] == "failed"), None)
         if failed and not m.get("storyPosted"):
-            m["storyFailed"] = {"id": int(failed["id"]), "at": failed["at"], "why": failed.get("note") or ""}
+            maybe = posting.maybe_out(failed)
+            m["storyFailed"] = {"id": int(failed["id"]), "at": failed["at"], "maybe": maybe, "why": (failed.get("note") or "")[len(posting.MAYBE) if maybe else 0:]}
         if m.get("id") in results:
             m["storyResult"] = results[m["id"]]
     return out

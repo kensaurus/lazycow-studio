@@ -153,6 +153,36 @@ def test_a_network_share_is_never_opened_as_footage(tmp_path, monkeypatch):
     assert reels.resolve("a.mp4") == tmp_path / "a.mp4"
 
 
+def test_a_moved_clip_is_found_in_the_catalogue_and_a_missing_one_is_looked_for_once(tmp_path, monkeypatch):
+    """29 Dec 2026: every look for a clip that is gone walked the whole footage folder, 37 s on a Google Drive."""
+    from pathlib import Path
+
+    import pytest
+
+    from studio import reels
+    from studio.db import connect
+
+    monkeypatch.setattr(reels, "SOURCE", tmp_path)
+    walks, real = [], Path.rglob
+    monkeypatch.setattr(Path, "rglob", lambda self, name: walks.append(name) or real(self, name))
+    (tmp_path / "2026" / "autumn").mkdir(parents=True)
+    now = tmp_path / "2026" / "autumn" / "moved_1.mp4"
+    now.write_bytes(b"x")
+    with connect() as con:
+        con.execute("INSERT INTO assets (path, kind) VALUES (?, 'video')", (str(now),))
+        con.execute("INSERT INTO assets (path, kind) VALUES (?, 'video')", (str(tmp_path / "2025" / "movedX1.mp4"),))
+    assert reels.resolve("moved_1.mp4") == now and walks == []
+    assert reels.resolve("2026/moved_1.mp4") == now and walks == []
+    for _ in range(3):
+        with pytest.raises(FileNotFoundError):
+            reels.resolve("gone.mp4")
+    assert walks == ["gone.mp4"], "one walk, not one for each shot that names it"
+    (tmp_path / "gone.mp4").write_bytes(b"x")
+    assert reels.resolve("gone.mp4") == tmp_path / "gone.mp4", "back in its place: found at once"
+    (tmp_path / "2026" / "new.mp4").write_bytes(b"x")
+    assert reels.resolve("new.mp4") == tmp_path / "2026" / "new.mp4", "not in the catalogue yet: the walk still finds it"
+
+
 def test_a_pasted_key_with_a_line_break_cannot_add_another_setting(tmp_path, monkeypatch):
     from studio import ai
 

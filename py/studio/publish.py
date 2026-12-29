@@ -27,8 +27,12 @@ import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from studio import posting
+from studio import networks, posting
+
+if TYPE_CHECKING:
+    from studio.connectors.contract import Connector, Job
 
 # A time closer than this is "now": networks refuse schedules a few minutes out.
 SOON = timedelta(minutes=10)
@@ -38,9 +42,13 @@ def _now() -> datetime:
     return datetime.now(timezone.utc).astimezone()
 
 
-def _registry() -> dict:
+def _registry() -> dict[str, Connector]:
+    """Every connector by network: the built-in ones and the plugins a person turned on."""
+    from studio import plugins
     from studio.connectors import REGISTRY
-    return REGISTRY
+
+    extra = plugins.active()
+    return {**REGISTRY, **extra} if extra else REGISTRY
 
 
 def connections(port: int = 4317) -> dict:
@@ -59,8 +67,14 @@ def connections(port: int = 4317) -> dict:
             one = mod.signin(port) if hasattr(mod, "signin") else None
         except Exception:
             one = None
-        out[net] = {"name": mod.NAME, "how": mod.HOW, "fields": mod.FIELDS, "links": getattr(mod, "LINKS", []), "canSchedule": bool(mod.can_schedule),
+        out[net] = {"name": mod.NAME, "how": mod.HOW, "howJa": getattr(mod, "HOW_JA", ""), "fields": mod.FIELDS, "links": getattr(mod, "LINKS", []), "canSchedule": bool(mod.can_schedule),
                     "signin": one, **st}
+        try:
+            most = mod.text_limit() if hasattr(mod, "text_limit") else None  # what the account's own server takes
+        except Exception:
+            most = None
+        if most:
+            out[net]["textMax"] = most
     why = out.pop("_why", {})
     if "facebook" in out and "instagram" in why:
         out["facebook"]["igReels"] = {"connected": False, "error": why["instagram"]}
@@ -99,6 +113,11 @@ def disconnect(net: str) -> None:
 def _module(net: str):
     reg = _registry()
     if net not in reg:
+        from studio import plugins
+
+        for p in plugins.listing()["plugins"]:
+            if p["id"] == net:
+                raise ValueError(f"The plugin {p['name']} is off. {p['problem']} Settings › Accounts › Plugins".replace("  ", " "))
         raise ValueError(f"{net} cannot be posted from the studio yet; use its upload page")
     return reg[net]
 
@@ -154,6 +173,30 @@ def _when(at: str | None) -> datetime | None:
     return t if t.tzinfo else t.astimezone()
 
 
+def _job(slug: str, net: str, post_id: int) -> Job:
+    """What a connector with WANTS_JOB is told about the post (studio.connectors.contract.Job). `key` is the row's own:
+    the same on every try, and never another post's, also when a dropped row's number is given out again."""
+    import hashlib
+
+    from studio.brand import brand
+    from studio.config import DATA
+    from studio.credit import KANA
+    from studio.reels import DRAFTS, get_reel
+
+    row = next((p for p in posting.posts() if int(p["id"]) == int(post_id)), {})
+    said = f"{post_id}|{row.get('created')}|{slug}|{net}|{DATA}"
+    reel = get_reel(slug)
+    ex, words = reel.get("explainer") or {}, reel.get("posts") or {}
+    title = str(ex.get("title") or reel.get("title_ja") or reel.get("title") or slug).split("\n")[0].strip()
+    b = brand()
+    cover = next(iter(sorted((DRAFTS / slug / net).glob("cover*.jpg"))), None)
+    shots = reel.get("shots") or ex.get("scenes") or []
+    return {"key": hashlib.sha256(said.encode("utf-8")).hexdigest()[:32], "slug": slug, "network": net, "title": title[:200],
+            "language": "ja" if KANA.search(title + str(words.get("ja") or "")) else "en",
+            "seconds": round(sum(float(s.get("sec") or 0) for s in shots if isinstance(s, dict)), 1),
+            "link": str(b.get("link") or ""), "tags": [str(t) for t in reel.get("tags") or b.get("tags") or []][:10], "cover": cover}
+
+
 class NotApproved(ValueError):
     """The reel's review status is not "approved": nothing is sent."""
 
@@ -176,6 +219,53 @@ def assert_approved(slug: str) -> None:
         raise NotApproved(f'{slug} is "{status}", not approved. Approve it in the studio first; only approved reels are posted.')
 
 
+class AlreadySending(ValueError):
+    """Somebody else is sending this row, or it is out already: nothing is sent."""
+
+
+@contextmanager
+def sending(post_id: int, name: str):
+    """Around one send. The row says how far it is, so nothing goes out twice: not from two senders at once, and not after
+    a studio that stopped in the middle (studio.posting SEND_NOTE)."""
+    from studio.connectors import kit
+
+    mine = posting.claim(post_id)
+    if not mine:
+        raise AlreadySending("this post is being sent right now, or it is out already")
+
+    def tell():
+        nonlocal mine
+        now = posting.publishing(post_id, mine)
+        if not now:
+            raise AlreadySending("this send took so long that another one took over, or the booking was taken back: nothing was sent here")
+        mine = now
+
+    with kit.telling(tell) as send:
+        try:
+            yield
+        except AlreadySending:
+            raise
+        except Exception as err:
+            if not posting.still_mine(post_id, mine):  # the row says something newer than this failure
+                raise AlreadySending(f"another send has this post now ({err})") from err
+            if isinstance(err, kit.Unsure):
+                raise
+            # After the network's yes only a connector's own plain words are a refusal. A lost connection or an accident in its
+            # code leaves the post where it is: sending it again would be a second one.
+            if send.taken and (type(err) is not RuntimeError or kit.lost_line(err) or passing(err)):
+                raise kit.Unsure(f"{name} took the post, then something went wrong ({str(err)[:160]}). Look there before you post it again.") from err
+            if send.out and not isinstance(err, kit.Later) and kit.may_have_arrived(err):
+                raise kit.lost(name) from err
+            raise
+
+
+def keep_failed(post_id: int, err: Exception) -> None:
+    """The reason a post failed, and whether it may be out all the same."""
+    from studio.connectors.kit import Unsure
+
+    posting.settle(post_id, "failed", note=((posting.MAYBE if isinstance(err, Unsure) else "") + str(err))[:400])
+
+
 def publish(slug: str, net: str, at: str | None = None, post_id: int | None = None) -> dict:
     assert_approved(slug)
     mod = _module(net)
@@ -192,10 +282,18 @@ def publish(slug: str, net: str, at: str | None = None, post_id: int | None = No
         return {"id": pid, "status": "queued", "at": when.isoformat(timespec="minutes"), "network": net, "slug": slug}
     if not post_id:
         post_id = posting.record(slug, net, "queued", (when if later else _now()).isoformat(timespec="minutes"))
+    from studio.connectors.kit import Unsure
+
     try:
-        out = mod.post(video, text, when if later else None)
+        with sending(post_id, mod.NAME):
+            extra = {"job": _job(slug, net, post_id)} if getattr(mod, "WANTS_JOB", False) is True else {}
+            out = mod.post(video, text, when if later else None, **extra)
+    except AlreadySending:
+        raise
     except Exception as err:
-        posting.settle(post_id, "failed", note=str(err)[:400])
+        keep_failed(post_id, err)
+        if isinstance(err, Unsure):
+            raise
         raise RuntimeError(f"{mod.NAME} refused the post: {err}") from err
     status = "scheduled" if later and out.get("scheduled") else "posted"
     posting.settle(post_id, status, out.get("url", ""), str(out.get("remote_id", "")))
@@ -215,9 +313,9 @@ def replace(post_id: int) -> dict:
     when = _when(at)
     if row["status"] not in ("scheduled", "queued") or not when or when - _now() < SOON:
         raise ValueError(f"booking {post_id} is {row['status']} at {at}: only a booking more than a few minutes away can be replaced")
-    if row["status"] == "queued" and net in ("bluesky", "facebook"):
+    if row["status"] == "queued" and net in networks.sent_by("studio") and net != "youtube":
         # The studio sends these itself at the time, from the reel's current files: nothing to swap.
-        name = "Bluesky" if net == "bluesky" else "Facebook"
+        name = networks.name(net)
         return {"id": post_id, "status": row["status"], "network": net, "slug": slug, "note": f"{name} sends the new render at its time"}
     if net == "facebook":
         from studio.connectors import facebook
@@ -296,7 +394,7 @@ def stories_from_schedule(now: datetime | None = None) -> dict:
     return {"queued": len(added), "stories": added, "dropped": len(dropped)}
 
 
-DUE_LOCK_STALE_S = 30 * 60  # a run holds the lock for minutes; one this old was left by a run that crashed or was stopped
+DUE_LOCK_STALE_S = posting.SEND_STALE.total_seconds()  # a run holds the lock for minutes; one this old was left by a run that crashed or was stopped
 
 
 @contextmanager
@@ -338,7 +436,7 @@ def run_due() -> list[dict]:
 # ...)" and on 26 Nov with "Instagram 400 (the upload did not finish)"; both stayed failed although a second try would
 # have gone out. A queued send that fails on a passing error is tried again RETRY_IN minutes later (twice), as long as
 # it is within RETRY_WINDOW of its time; a clear refusal (permission, an expired sign-in, the network's rules, a rate
-# limit, a missing file) is never tried again.
+# limit, a missing file) is never tried again. Nor is a post whose last step got no answer (kit.Unsure): it may be out.
 RETRY_IN = (5, 10)                  # minutes before the 2nd and the 3rd try
 RETRY_WINDOW = timedelta(hours=1)   # no retry for a post more than this late
 _PASSING = re.compile(r"could not reach|timed out|time-?out|connection (?:was )?(?:aborted|reset|refused|closed)|Errno 1005\d|Errno 1006\d"
@@ -351,21 +449,26 @@ _REFUSAL = re.compile(r"permission|not allowed|lacks|expired|revoked|not connect
 
 def passing(err) -> bool:
     """Is this failure worth a second try a few minutes later? A passing network error is; a refusal is not."""
+    from studio.connectors.kit import Unsure
+
     text = str(err)
-    return bool(_PASSING.search(text)) and not _REFUSAL.search(text)
+    return not isinstance(err, Unsure) and bool(_PASSING.search(text)) and not _REFUSAL.search(text)
 
 
 def _retry_or_fail(row: dict, err: Exception, now: datetime) -> dict:
     """After a failed send (already kept as failed): queue it again for another try, or leave it failed saying how many."""
+    from studio.connectors.kit import Unsure
+
     pid, why = int(row["id"]), str(err)[:300]
     tries = (posting.retry_of(row.get("note")) or (0, None))[0]
     at = _when(row.get("at"))
-    if passing(err) and tries < len(RETRY_IN) and (not at or now - at <= RETRY_WINDOW):
-        after = now + timedelta(minutes=RETRY_IN[tries])
+    asked = timedelta(seconds=getattr(err, "retry_after", None) or getattr(err.__cause__, "retry_after", None) or 0)  # the pause the network's own answer asks for
+    if passing(err) and tries < len(RETRY_IN) and (not at or now - at <= RETRY_WINDOW) and asked <= RETRY_WINDOW:
+        after = now + max(timedelta(minutes=RETRY_IN[tries]), asked)
         posting.requeue(pid, tries + 1, len(RETRY_IN), after, why)
         return {"id": row["id"], "status": "retrying", "error": why, "retryAt": after.isoformat(timespec="minutes"),
                 "network": row["network"], "slug": row["slug"]}
-    if tries:
+    if tries and not isinstance(err, Unsure):
         posting.settle(pid, "failed", note=f"{why} (tried {tries + 1} times)"[:400])
     return {"id": row["id"], "status": "failed", "error": why, "network": row["network"], "slug": row["slug"]}
 
@@ -375,6 +478,8 @@ def _run_due() -> list[dict]:
 
     results = []
     now = _now()
+    for r in posting.leave_to_person():
+        results.append({"id": r["id"], "status": "failed", "error": r["why"], "network": r["network"], "slug": r["slug"]})
     for pid in live.catch_up()["missed"]:
         results.append({"id": pid, "status": "missing", "error": "missed while the studio was not running"})
     for row in posting.due():
@@ -388,7 +493,7 @@ def _run_due() -> list[dict]:
                 results.append(stills.send_due(row))
                 continue
             results.append(publish(row["slug"], row["network"], None, int(row["id"])))
-        except NotApproved as err:
+        except (NotApproved, AlreadySending) as err:
             # A reel sent back to review (new words, a new render) waits in the queue instead of failing:
             # it goes out on the next run after a person approves it again.
             results.append({"id": row["id"], "status": "held", "error": str(err), "network": row["network"], "slug": row["slug"]})

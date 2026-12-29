@@ -15,7 +15,7 @@ def test_a_damaged_record_or_reel_leaves_the_other_reels_on_the_page(tmp_path, m
     monkeypatch.setattr(review_actions, "list_drafts", lambda: [])
     beats = [{"kind": "hook", "ja": "朝", "en": ""}]
     plans = [{"slug": s, "title_ja": s, "shots": [{"src": "a.mp4", "sec": 2}], "beats": beats} for s in ("list", "nofile", "cut", "fine")]
-    monkeypatch.setattr(reels, "all_reels", lambda: [*plans, {**plans[0], "slug": "odd", "shots": [{"src": "a.mp4", "sec": "x"}]}])
+    monkeypatch.setattr(reels, "all_reels", lambda look=False: [*plans, {**plans[0], "slug": "odd", "shots": [{"src": "a.mp4", "sec": "x"}]}])
     for slug, record in (("list", "[1]"), ("nofile", json.dumps({"shots": [{"path": "x"}]})), ("cut", '{"shots": ['), ("fine", json.dumps({"shots": []}))):
         at = tmp_path / "renders" / f"story-{slug}"
         at.mkdir(parents=True)
@@ -32,7 +32,7 @@ def test_the_list_says_the_season_the_daily_plan_holds_a_reel_to(tmp_path, monke
     monkeypatch.setattr(service, "_film_next", lambda: None)
     monkeypatch.setattr(review_actions, "list_drafts", lambda: [])
     plan = lambda slug, src, **more: {"slug": slug, "season": "mixed", "shots": [{"src": src, "sec": 2}], "beats": [], **more}  # noqa: E731
-    monkeypatch.setattr(reels, "all_reels", lambda: [plan("a", "snow.mp4"), plan("b", "field.mp4"), plan("c", "field.mp4", theme="autumn"), plan("d", "snow.mp4", season="spring")])
+    monkeypatch.setattr(reels, "all_reels", lambda look=False: [plan("a", "snow.mp4"), plan("b", "field.mp4"), plan("c", "field.mp4", theme="autumn"), plan("d", "snow.mp4", season="spring")])
     assert {r["slug"]: (r["season"], r["seasonSeen"]) for r in service._overview()["reels"]} == {"a": (None, "winter"), "b": (None, None), "c": (None, "autumn"), "d": ("spring", "spring")}
 
 

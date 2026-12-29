@@ -6,9 +6,11 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-process.env.STUDIO_DROP_PORT = "4391";  // never the studio's own drop box port
-const { cameraBytes, isPrivate, safeName, openDrop, closeDrop, dropState, lanAddress, saveUpload, dropPage } = await import("../server/dropbox.mjs");
 const { createServer } = await import("node:http");
+// A port nobody has now: never the studio's own drop box port, nor one another program took (28 Dec 2026: 4391 was taken).
+const PORT = await new Promise((ok) => { const s = createServer().listen(0, "0.0.0.0", () => { const { port } = /** @type {any} */ (s.address()); s.close(() => ok(port)); }); });
+process.env.STUDIO_DROP_PORT = String(PORT);
+const { cameraBytes, isPrivate, safeName, openDrop, closeDrop, dropState, lanAddress, saveUpload, dropPage } = await import("../server/dropbox.mjs");
 const JPEG = "\xff\xd8\xff", MOVIE = "\0\0\0\x14ftypqt  ";  // how a real photo and a real video begin
 const bytes = (s) => Buffer.from(s, "latin1");
 
@@ -32,11 +34,11 @@ test("a phone sends a photo; a wrong link, a wrong type and a short upload are r
   const st = openDrop({ hours: 1, inbox, onFiles: () => { told += 1; } });
   try {
     assert.equal(st.open, true);
-    const base = `http://127.0.0.1:4391/d/${st.url.split("/d/")[1]}`;
+    const base = `http://127.0.0.1:${PORT}/d/${st.url.split("/d/")[1]}`;
     const page = await fetch(base + "/");
     assert.equal(page.status, 200);
     assert.match(page.headers.get("content-security-policy"), /script-src 'self'/);
-    assert.equal((await fetch("http://127.0.0.1:4391/d/not-the-token/")).status, 404);
+    assert.equal((await fetch(`http://127.0.0.1:${PORT}/d/not-the-token/`)).status, 404);
     assert.equal((await fetch(base + "/up?name=setup.exe", { method: "POST", body: "MZ" })).status, 415);
     const ok = await fetch(`${base}/up?name=${encodeURIComponent("IMG_0001.JPG")}&who=${encodeURIComponent("Aki Tanaka")}`, { method: "POST", body: bytes(JPEG + "a photo") });
     assert.equal(ok.status, 200);

@@ -17,16 +17,17 @@
  */
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { maybeOut } from "./helper.mjs";
+import { netName as shortName } from "./networks.mjs";
 
 const RANK = { red: 0, amber: 1, info: 2 };
 const SENT = new Set(["scheduled", "queued", "planned"]);
 const MISSED = new Set(["failed", "missed", "missing"]);  // "missing": booked, but not seen live hours later (py/studio/live.py)
 const HOLDS = new Set(["scheduled", "queued", "posted"]);  // a booking made again after a miss that still stands (or went out)
-const NET = { youtube: "YouTube", facebook: "Facebook", bluesky: "Bluesky", x: "X", tiktok: "TikTok", linkedin: "LinkedIn",
-  gbp: "Google Maps", "line-oa": "LINE", pinterest: "Pinterest", threads: "Threads", instagram: "Instagram", "instagram-story": "Instagram Stories" };
-const netName = (n) => NET[n] || n;
+const netName = (n) => (n === "instagram-story" || n === "photo-story" ? "Instagram Stories" : shortName(n));
 // Where a person checks a post with their own eyes, per network (the post's own link wins when the studio has one).
-const LOOK = { gbp: "https://business.google.com/locations", x: "https://x.com/compose/post/unsent/scheduled",
+const IG = "https://www.instagram.com/";
+const LOOK = { instagram: IG, "instagram-story": IG, "photo-story": IG, pinterest: "https://www.pinterest.com/", bluesky: "https://bsky.app/profile/me", gbp: "https://business.google.com/locations", x: "https://x.com/compose/post/unsent/scheduled",
   tiktok: "https://www.tiktok.com/tiktokstudio/content", linkedin: "https://www.linkedin.com/feed/", "line-oa": "https://manager.line.biz/",
   facebook: "https://business.facebook.com/latest/content_calendar", youtube: "https://studio.youtube.com/" };
 // Where to see why a network shows nobody the posts.
@@ -253,7 +254,7 @@ export function zoneProblem(zone, now = Date.now()) {
   };
 }
 
-export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, zone = null, now = Date.now() } = {}) {
+export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, zone = null, asks = null, now = Date.now() } = {}) {
   const out = [backupProblem(backup), zoneProblem(zone, now)].filter(Boolean);
   // 1. Booked, but the reel is not approved: the studio posts and swaps only approved reels. Photo-post Stories are not
   //    reels and have no review: their gate is the face check at booking (py/studio/stills.py, BL-095), and they go out
@@ -285,22 +286,22 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
     // A booking the network already refused ("failed" before its day: live.refused) shows now, while it can be booked again.
     if (!MISSED.has(p.status) || !(t > now - 14 * DAY) || (t > now && p.status !== "failed")) continue;
     if (posts.some((o) => rebooked(p, o))) continue;
-    const missing = p.status === "missing", look = /^https?:\/\//.test(p.url || "") ? p.url : LOOK[p.network];
+    const maybe = maybeOut(p), photo = p.network === "photo-story", long = /^vlog-\d+$/.test(p.slug), ahead = t > now, missing = maybe || p.status === "missing", look = /^https?:\/\//.test(p.url || "") ? p.url : LOOK[p.network];
     out.push({
       id: `missed:${p.id ?? `${p.slug}:${p.network}:${p.at}`}`, level: "red",
       alert: { event: p.status === "failed" ? "post.failed" : "post.missed", reel: p.slug, network: p.network, at: p.at },
-      title: missing ? `${p.slug} may not be live on ${netName(p.network)}` : `${p.slug} did not go out on ${netName(p.network)}`,
+      title: maybe ? `${p.slug} may be ${ahead ? "booked" : "live"} on ${netName(p.network)} already` : missing ? `${p.slug} may not be live on ${netName(p.network)}` : `${p.slug} did not go out on ${netName(p.network)}`,
       detail: missing
-        ? `It was booked for ${when(p.at)}, and the studio has not found it live since${p.note ? ` (${String(p.note).slice(0, 240)})` : ""}. Look on ${netName(p.network)}: if it is there, press "It's out" on Posting; if not, book it again.`
+        ? maybe ? `${String(p.note).slice(11, 300)} ${long ? 'Look there, then press "It is there" or "It is not there" on Long videos.' : `If it is there, ${ahead ? `press "Scheduled on ${netName(p.network)}" on Posting` : `press "Mark posted" on ${photo ? "Photo posts" : "Posting"}`}; if not, press ${photo ? '"Not there: book again"' : '"It is not there"'} in the same place.`}` : `It was booked for ${when(p.at)}, and the studio has not found it live since${p.note ? ` (${String(p.note).slice(0, 240)})` : ""}. Look on ${netName(p.network)}: if it is there, press "Mark posted" on Posting; if not, book it again.`
         : `It was booked for ${when(p.at)}${p.note ? `: ${String(p.note).slice(0, 160)}` : ""}. Book it again, or post it by hand.`,
-      fix: { label: "See the schedule", href: "#/posting" },
+      fix: photo ? { label: "Open the photo post", href: `#/reel/${p.slug}` } : long ? { label: "Long videos", href: "#/videos" } : { label: "See the schedule", href: "#/posting" },
       ...(missing && look ? { also: { label: `Look on ${netName(p.network)}`, href: look } } : {}),
       dismissable: true,
-      ja: { title: missing ? `${p.slug}は${netName(p.network)}で公開されていないかもしれません` : `${p.slug}は${netName(p.network)}に投稿されませんでした`,
+      ja: { title: maybe ? `${p.slug}はもう${netName(p.network)}に${ahead ? "予約されて" : "出て"}いるかもしれません` : missing ? `${p.slug}は${netName(p.network)}で公開されていないかもしれません` : `${p.slug}は${netName(p.network)}に投稿されませんでした`,
         detail: missing
-          ? `${whenJa(p.at)}に予約していましたが、公開を確認できていません${p.note ? `（${missedNoteJa(String(p.note)).slice(0, 240)}）` : ""}。${netName(p.network)}で確かめて、出ていれば「投稿」で「公開済み」を押し、出ていなければ予約し直してください。`
+          ? maybe ? `${whenJa(p.at)}の投稿は、${netName(p.network)}からの返事が届かず、${ahead ? "予約された" : "公開された"}か分かりません。${netName(p.network)}で確かめて、${long ? "「長い動画」で「ありました」か「ありませんでした」を押してください。" : `${ahead ? `予約されていれば「投稿」で「${netName(p.network)}で予約済み」` : `出ていれば「${photo ? "写真投稿" : "投稿"}」で「投稿済みにする」`}を押し、なければ同じ場所で「${photo ? "出ていないので予約し直す" : "ありませんでした"}」を押してください。`}` : `${whenJa(p.at)}に予約していましたが、公開を確認できていません${p.note ? `（${missedNoteJa(String(p.note)).slice(0, 240)}）` : ""}。${netName(p.network)}で確かめて、出ていれば「投稿」で「投稿済みにする」を押し、出ていなければ予約し直してください。`
           : `${whenJa(p.at)}に予約していました${p.note ? `：${String(p.note).slice(0, 160)}` : ""}。予約し直すか、手動で投稿してください。`,
-        fix: "投稿を見る", also: `${netName(p.network)}で見る` },
+        fix: photo ? "写真投稿を開く" : long ? "長い動画" : "投稿を見る", also: `${netName(p.network)}で見る` },
     });
   }
   // 2b. A network that keeps losing posts. Booking the same reel again hides each single miss above, so three losses in
@@ -415,7 +416,40 @@ export function findProblems({ posts = [], reviews = [], parts = [], connections
         fix: "Metaアプリを公開する" },
     });
   }
+  out.push(...asksProblems(asks));
   return sort(out);
+}
+
+/**
+ * Ask, then answer (py/studio/asking.py): questions a reel asked that no reel answers yet (all in one row, the one asked
+ * first by name), an answer booked before its question, and an answer to a question nobody will see.
+ * asks: GET /api/asks {ledger: [{slug, ja, state, early, answer}], stray: [{slug, of}]}.
+ */
+export function asksProblems(asks) {
+  const out = [], owed = (asks?.ledger || []).filter((r) => r.state === "owed"), q = (r) => String(r.ja || "").replace(/\n/g, "");
+  if (owed.length) {
+    const more = owed.length - 1;
+    out.push({
+      id: "asks:owed", level: "amber", dismissable: true, title: owed.length === 1 ? "A question waits for its answer" : `${owed.length} questions wait for their answers`,
+      detail: `"${q(owed[0])}", asked in ${owed[0].slug}${more ? `, and ${more} more` : ""}. Choose a reel that shows the answer.`,
+      fix: { label: "Answer it", href: "#/words/questions" },
+      ja: { title: owed.length === 1 ? "答えを待っている問いがあります" : `答えを待っている問いが${owed.length}つあります`,
+        detail: `「${q(owed[0])}」（${owed[0].slug}）${more ? `ほか${more}件` : ""}。答えが映っているリールを選んでください。`, fix: "答える" },
+    });
+  }
+  for (const r of (asks?.ledger || []).filter((x) => x.early?.length)) out.push({
+    id: `asks:early:${r.slug}`, level: "amber", dismissable: true, title: `The answer goes out before the question: ${r.answer}`,
+    detail: `On ${r.early.map(netName).join(", ")}, ${r.answer} is booked before ${r.slug}, which asks "${q(r)}". Move ${r.answer} to a later day.`,
+    fix: { label: "Open the calendar", href: "#/posting" },
+    ja: { title: `問いより先に答えが出ます：${r.answer}`, detail: `${r.early.map(netName).join("、")}では、「${q(r)}」と問う${r.slug}より先に${r.answer}が予約されています。${r.answer}を後の日に移してください。`, fix: "カレンダーを開く" },
+  });
+  for (const r of asks?.stray || []) out.push({
+    id: `asks:stray:${r.slug}`, level: "amber", dismissable: true, title: `${r.slug} answers a question nobody will see`,
+    detail: `${r.of}, which asks it, is not going out. ${r.slug} still makes sense by itself: it shows the question again. Reject it if you do not want that.`,
+    fix: { label: "Open the reel", href: `#/reel/${r.slug}` },
+    ja: { title: `${r.slug}は、誰も見ない問いに答えています`, detail: `問いを出す${r.of}は投稿されません。${r.slug}は問いももう一度映すので、このままでも伝わります。やめるときは却下してください。`, fix: "リールを開く" },
+  });
+  return out;
 }
 
 const AUTH_RX = /invalid_grant|expired|revoked/i;

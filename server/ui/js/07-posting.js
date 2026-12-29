@@ -104,6 +104,16 @@ function lnConfirmHtml() {
       ${rep ? `<span class="meta warnline">${ico("alert", "sm")} ${esc(tr("ln.repeat", { n }))}</span>` : ""}${offSeason(r?.seasonSeen, x.day) ? `<span class="meta warnline">${ico("alert", "sm")} ${esc(tr("ln.offseason", { s: tr(SEASON_KEY[r.seasonSeen]) }))}</span>` : ""}</div>
     <div class="lc-acts"><button type="button" class="primary" data-lnbook="1" ${x.busy ? "disabled" : ""} data-kind="send">${ico("send", "sm")}${esc(x.busy ? tr("ln.booking") : tr("ln.book"))}</button><button type="button" data-lncancel="1" data-kind="quiet">${esc(tr("ln.cancel"))}</button></div></div>`;
 }
+/* Book one post where that network books: your Chrome, the studio itself, or a plan to post by hand. */
+async function planPut(x) {
+  if (planBooks(x.net)) {  // older reels may not have this network's files yet
+    const d = await api("/api/reel?slug=" + encodeURIComponent(x.slug));
+    if (!d.channels?.some((c) => c.name === chOf(x.net) && c.files?.some((name) => /\.mp4$/i.test(name)))) await post("/api/package", { slug: x.slug, channels: [chOf(x.net)] });
+  }
+  if (x.net in CHROME_NETS) await post("/api/helper/schedule", { slug: x.slug, network: x.net, at: x.at });
+  else if (STUDIO_NETS.includes(x.net)) await post("/api/publish", { slug: x.slug, network: x.net, at: x.at });
+  else await post("/api/posts/plan", { slug: x.slug, network: x.net, at: x.at });
+}
 /* Book one reel in one slot, the way Plan posts books each of its rows. */
 async function lnBook() {
   const x = LANES.pending; if (!x || x.busy) return;
@@ -114,13 +124,7 @@ async function lnBook() {
       await post("/api/youtube/upload", { slug: x.slug, at: x.at, privacy: "private" });
       toast(`${ico("clock", "sm")} ${esc(tr("ln.ytup", { s: reelName(x.slug) }))}`, 7000);
     } else {
-      if (planBooks(x.net)) {  // older reels may not have this network's files yet
-        const d = await api("/api/reel?slug=" + encodeURIComponent(x.slug));
-        if (!d.channels?.some((c) => c.name === chOf(x.net) && c.files?.some((name) => /\.mp4$/i.test(name)))) await post("/api/package", { slug: x.slug, channels: [chOf(x.net)] });
-      }
-      if (x.net in CHROME_NETS) await post("/api/helper/schedule", { slug: x.slug, network: x.net, at: x.at });
-      else if (STUDIO_NETS.includes(x.net)) await post("/api/publish", { slug: x.slug, network: x.net, at: x.at });
-      else await post("/api/posts/plan", { slug: x.slug, network: x.net, at: x.at });
+      await planPut(x);
       toast(`${ico("check", "sm")} ${esc(tr("ln.booked", { s: reelName(x.slug), n, t: whenText(x.at) }))}`, 6000);
     }
     if (LANES.pending === x) LANES.pending = null;  // another slot may have been opened meanwhile
@@ -354,12 +358,13 @@ function openFor(net) {
     .sort((a, b) => STATE_ORDER.indexOf(reelState(a)) - STATE_ORDER.indexOf(reelState(b)) || a.slug.localeCompare(b.slug));
 }
 /* A post as the network will show it: the account, when it goes out, the cover and the text (hashtags and links
-   picked out), with its length. Only the limit the studio itself enforces is checked (Bluesky, 300). */
+   picked out), with its length. Only the limit the studio itself enforces is checked: a network it sends to itself. */
 function postPreview(slug, net, text, conn, p) {
   const r = overview.reels.find((x) => x.slug === slug);
   const cover = r?.hook ? thumb(r.hook, 240) + "&v=" + (r.updated || 0) : "";
   const body = esc(text).replace(/https?:\/\/[^\s<]+/g, (u) => `<u>${u}</u>`).replace(/(^|\s)(#[^\s#<]+)/gu, "$1<b class=\"pvtag\">$2</b>");
-  const n = [...text].length, cap = net === "bluesky" ? 300 : 0;
+  const own = NETS.find((x) => x.id === net && x.connector), cap = own ? conn?.textMax || own.textMax || 0 : 0;
+  const n = [...(own?.linkLen ? text.replace(/https?:\/\/\S+/g, "x".repeat(own.linkLen)) : text)].length;  // Mastodon counts every link the same
   return `<figure class="pvcard" aria-label="${esc(tr("pv.as", { n: NET_NAME[net] || net }))}">
     <figcaption class="pvhead">${netLogo(chOf(net), "sm")}<b>${esc(conn?.account || NET_NAME[net] || net)}</b><span class="meta">${p?.at && p.status !== "posted" ? esc(whenText(p.at)) : ""}</span></figcaption>
     <div class="pvbody">${cover ? `<span class="pvthumb" style="background-image:url('${cover}')" aria-hidden="true"></span>` : ""}<p class="pvtext" lang="ja">${body || `<span class="meta">${tr("pv.empty")}</span>`}</p></div>
@@ -382,8 +387,8 @@ function paintDrawer() {
   // 30 Nov 2026: YouTube's picture of a booked (not yet public) Short 404s; the card falls back to the reel's own cover
   // (ytThumbMiss / ytThumbCheck, server/ui/js/24-ui-fixes.js).
   const ytId = /(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/.exec(p?.url || "")?.[1];
-  const sendsHere = p?.status === "queued" && p.at && Date.parse(p.at) > Date.now();  // the studio itself sends it (BL-216)
-  const liveHtml = sendsHere ? `<p class="note">${ico("clock", "sm")} ${esc(tr("p30_ph.drawer", { t: whenText(p.at) }))}</p>` : !live ? "" : `<div class="dlive s-${p.status}">
+  const sendsHere = p?.here && p.at && Date.parse(p.at) > Date.now();  // the studio itself sends it (BL-216)
+  const liveHtml = sendsHere ? `<p class="note">${ico(handingOver(p) ? "hourglass" : "clock", "sm")} ${esc(handingOver(p) ? tr("p30_ph.handing", { n: NET_NAME[net] || net }) : tr("p30_ph.drawer", { t: whenText(p.at) }))}</p>` : !live ? "" : `<div class="dlive s-${p.status}">
       <div class="row">${ico(p.status === "posted" ? "check" : "cal", "sm")}<b>${tr(p.status === "posted" ? "pd.livetitle" : "pd.bookedtitle", { n: esc(NET_NAME[net] || net) })}</b><span class="meta">${p.at ? esc(whenText(p.at)) : ""}</span></div>
       ${p.url ? `<a class="dlive-link" href="${escUrl(p.url)}" target="_blank" rel="noopener">${ytId ? `<img src="https://i.ytimg.com/vi/${esc(ytId)}/mqdefault.jpg" data-fallback="${r.hook ? esc(thumb(r.hook, 240)) : ""}" alt="" loading="lazy" data-ytthumb="1">` : netLogo(cid)}<span><b>${tr("pd.view")} ↗</b><span class="meta clamp">${esc(p.url.replace(/^https:\/\/(www\.)?/, ""))}</span></span></a>` : `<p class="note">${tr("pd.nolink")}</p>`}
       <div class="row"><input id="dFix" type="url" value="${esc(p.url || "")}" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button data-dlink="${p.id}" data-kind="do">${ico("check", "sm")}${tr("pd.savelink")}</button></div>
@@ -414,7 +419,7 @@ function paintDrawer() {
           ${postPreview(slug, net, ch.post || "", conn, p)}</li>
         <li><b>${tr("pd.s3", { n: esc(NET_NAME[net] || net) })}</b><div class="row">${upload ? `<a class="btn" href="${escUrl(upload)}" target="_blank" rel="noopener" data-kind="open">${ico("send", "sm")}${tr("pd.open", { n: esc(NET_NAME[net] || net) })} ↗</a>` : ""}<span class="meta">${esc(spec?.who || "")}</span></div></li>
         <li><b>${tr("pd.s4")}</b><div class="row"><input id="dLink" type="url" placeholder="https://…" aria-label="${esc(tr("pd.link"))}"><button class="primary" data-dposted="1" ${p?.status === "posted" || (p?.status === "scheduled" && Date.parse(p.at) > Date.now()) ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${tr("x.markposted")}</button></div>
-          ${net !== "youtube" && p?.status !== "posted" ? `<div class="row"><button data-dbooked="1" ${p?.status === "scheduled" ? "disabled" : ""} data-kind="do">${ico("cal", "sm")}${tr("pd.booked", { n: esc(NET_NAME[net] || net) })}</button><span class="meta">${tr("pd.bookedhint")}</span></div>` : ""}</li>
+          ${(net !== "youtube" || mayBeOut(p)) && p?.status !== "posted" ? `<div class="row"><button data-dbooked="1" ${p?.status === "scheduled" ? "disabled" : ""} data-kind="do">${ico("cal", "sm")}${tr("pd.booked", { n: esc(NET_NAME[net] || net) })}</button><span class="meta">${tr("pd.bookedhint")}</span></div>` : ""}</li>
       </ol>
       ${live ? "" : `<div class="dplan"><span class="meta">${ico("cal", "sm")} ${tr(net === "youtube" ? "pd.ytplan" : "pd.plan")}</span>
         <div class="row"><input type="datetime-local" id="dAt" value="${esc(p?.at && p.status !== "posted" ? wallOf(new Date(p.at).getTime()) : freeSlot(net))}">${tzHint()}
@@ -429,16 +434,26 @@ function paintDrawer() {
       <div style="flex:1;min-width:0"><b class="clamp">${esc(r.title || slug)}</b><div class="meta">${esc(slug)}</div><div class="mps">${status}</div></div>
       <a class="chip" href="#/reel/${esc(slug)}" title="${tr("pd.edit")}">${ico("eye", "sm")}${tr("pd.edit")}</a></div>
     ${spec?.blocker ? `<p class="dblock">${ico("alert", "sm")} ${esc(spec.blocker)}</p>` : ""}
-    <div class="dbody">${liveHtml}${pubHtml}${body}</div>
+    <div class="dbody">${liveHtml}${mayBeOut(p) ? doubtHtml(p, upload, !!ch) : ""}${pubHtml}${body}</div>
     <div class="dfoot"><span class="meta">${tr("pd.left", { n: rest.length, c: esc(NET_NAME[net] || net) })}</span><span class="grow"></span>
       ${rest.length ? `<button data-dnext="${esc(rest[0].slug)}" data-kind="open">${tr("pd.next")}</button>` : ""}</div>
   </aside>`;
   host.querySelector(".drawer button, .drawer a")?.focus({ preventScroll: true });
 }
+/** The network may have it already: look there, and say so when it is not (when it is, "Mark posted" or "Scheduled on"). */
+const doubtHtml = (p, look, steps) => `<div class="dpub doubt"><p class="bad">${ico("alert", "sm")} ${esc(tr("stp.maybe"))}</p>
+  <div class="row wrap">${look ? `<a class="btn primary" href="${escUrl(look)}" target="_blank" rel="noopener" data-kind="open">${esc(tr("dbt.look", { n: NET_NAME[p.network] || p.network }))} ↗</a>` : ""}${steps ? `<button data-dbtgo="1" data-kind="do">${ico("check", "sm")}${esc(tr("dbt.yes"))}</button>` : ""}<button data-notthere="${p.id}" data-kind="do">${ico("x", "sm")}${esc(tr("dbt.no"))}</button></div></div>`;
+document.addEventListener("click", async (e) => {
+  if (e.target.closest?.("[data-dbtgo]")) { $("#dLink")?.scrollIntoView({ block: "center" }); $("#dLink")?.focus({ preventScroll: true }); return; }  // its link goes in the last step, beside "Mark posted"
+  const b = e.target.closest?.("[data-notthere]"); if (!b) return;
+  if (!(await askYes(tr("dbt.ask")))) return;
+  b.disabled = true;
+  try { await post("/api/posts/notthere", { id: +b.dataset.notthere }); toast(`${ico("check", "sm")} ${esc(tr("dbt.free"))}`, 6000); await pollPosts(); if (page === "videos") renderHome(true); else await loadPosting(); }
+  catch (err) { b.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+});
 /* Networks the browser helper knows how to open even without a saved upload page; on a Chrome network only where
    Chrome posting is on (Settings › Accounts; never X: docs/network-rules.md). */
 const helperMay = (net) => HELPER_NETS.includes(net) && chanOf(net)?.chrome !== false;
-const HELPER_NETS = ["bluesky", "x", "threads", "linkedin", "tiktok", "pinterest", "facebook", "gbp", "line-voom", "line-oa"];
 const helping = new Set();
 async function drawerAct(e) {
   if (!drawer) return false;
@@ -507,7 +522,7 @@ async function drawerAct(e) {
       const link = ($("#dLink")?.value || "").trim();
       if (link && !/^https:\/\//.test(link)) { toast(`${ico("alert", "sm")} ${tr("pd.badlink")}`, 4000); return true; }
       const p = postState(slug)[net];
-      const id = p?.status === "planned" ? p.id : (await post("/api/posts/plan", { slug, network: net, at: at() })).id;
+      const id = p?.status === "planned" || mayBeOut(p) ? p.id : (await post("/api/posts/plan", { slug, network: net, at: at() })).id;
       await post("/api/posts/booked", { id, url: link, at: at() });
       toast(`${ico("cal", "sm")} ${tr("pd.bookeddone", { n: NET_NAME[net], t: whenText(at()) })}`); await loadPosting(); return true;
     }
@@ -515,7 +530,7 @@ async function drawerAct(e) {
       const link = ($("#dLink")?.value || "").trim();
       if (link && !/^https:\/\//.test(link)) { toast(`${ico("alert", "sm")} ${tr("pd.badlink")}`, 4000); return true; }
       let p = postState(slug)[net];
-      const id = p?.status === "planned" ? p.id : (await post("/api/posts/plan", { slug, network: net, at: zonedIso(wallOf(Date.now())) })).id;
+      const id = p?.status === "planned" || mayBeOut(p) ? p.id : (await post("/api/posts/plan", { slug, network: net, at: zonedIso(wallOf(Date.now())) })).id;
       await post("/api/posts/done", { id, url: link });
       // Stay on this post: the panel now leads with "View post"; Next is one click away in the footer.
       toast(`${ico("check", "sm")} ${tr("pd.done", { n: NET_NAME[net], s: slug })}`); await loadPosting();
@@ -553,12 +568,11 @@ let planner = null;
    one network, and a day's slots on one network get different reels. */
 /* What each network can really do from here. Booked for real: YouTube, the studio's own posts, and the sites your Chrome
    schedules (each only so far ahead, the same limits as server/helper.mjs). Anything else stays a reminder. */
-const CHROME_NETS = { x: 365, tiktok: 10, gbp: 180, "line-oa": 180, linkedin: 90, pinterest: 9 };  // same as helper.mjs MAX_DAYS_AHEAD
 /* Sent by the studio through its own connection. Instagram reels only while the Facebook connection can publish to the
    linked Instagram account (connections.instagram is listed only then: py/studio/publish.py connections); without it
-   Instagram stays a reminder you post by hand. */
-const STUDIO_NETS = { includes: (n) => n === "facebook" || n === "bluesky" || (n === "instagram" && !!connections?.instagram?.connected) };
-const BOOK_AHEAD = { ...CHROME_NETS, facebook: 29 };  // days ahead each site accepts a booking (Facebook refuses reels beyond 29)
+   Instagram stays a reminder you post by hand. The same for every optional network (Mastodon, a webhook, a plugin). */
+const STUDIO_NETS = { includes: (n) => NETS.some((x) => x.id === n && x.connector && x.row != null && (!x.optional || !!connections?.[n]?.connected)) };
+const BOOK_AHEAD = { ...CHROME_NETS, facebook: AMC_LIMIT.facebook };  // days ahead each site accepts a booking (Facebook refuses reels beyond 29)
 const PLAN_GAP = { facebook: 2 };  // the fewest days between two posts (GAP in server/helper.mjs)
 const PLAN_WEEKLY = ["linkedin", "line-oa"];  // at most one a week: its first slot, never within 7 days of another
 /* When your Chrome last had this network open, if within 30 days (0 = not): it booked a post there, or read one that is
@@ -660,13 +674,7 @@ async function runPlanner() {
   for (const [i, x] of rest.entries()) {
     say(tr("plan.doing", { i: i + 1, n: plan.length }));
     try {
-      if (planBooks(x.net)) {  // older reels may not have this network's files yet
-        const d = await api("/api/reel?slug=" + encodeURIComponent(x.slug));
-        if (!d.channels?.some((c) => c.name === chOf(x.net) && c.files?.some((name) => /\.mp4$/i.test(name)))) await post("/api/package", { slug: x.slug, channels: [chOf(x.net)] });
-      }
-      if (x.net in CHROME_NETS) await post("/api/helper/schedule", { slug: x.slug, network: x.net, at: x.at });
-      else if (STUDIO_NETS.includes(x.net)) await post("/api/publish", { slug: x.slug, network: x.net, at: x.at });
-      else await post("/api/posts/plan", { slug: x.slug, network: x.net, at: x.at });
+      await planPut(x);
       ok++;
     } catch (err) { failed.push(`${x.net} ${x.slug}: ${err.message}`); }
   }
@@ -792,7 +800,7 @@ function stpHandHtml(rows) {
     ${[...by.entries()].map(([n, xs]) => { const left = xs.filter((x) => !stp.done.has(x.id));
       return `<div class="stp-net"><div class="row wrap">${netLogo(n, "sm")}<b>${esc(NET_NAME[n] || n)}</b>${xs[0].url ? `<a class="btn" href="${escUrl(xs[0].url)}" target="_blank" rel="noopener" data-kind="open">${ico("link", "sm")}${tr("stp.hand.open", { n: esc(NET_NAME[n] || n) })}</a>` : ""}<span class="grow"></span>${left.length > 1 ? `<button data-stpdonenet="${esc(n)}" data-kind="do">${ico("check", "sm")}${tr("stp.hand.all", { n: left.length })}</button>` : ""}</div>
         <p class="meta">${esc(STP_STEP[n] ? tr(STP_STEP[n]) : xs[0].steps || "")}</p>
-        <ul class="stp-list">${xs.map((r) => `<li>${esc(whenText(r.at))} · <span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span><span class="grow"></span>${stp.done.has(r.id) ? `<span class="okline">${ico("check", "sm")}${tr("stp.hand.ticked")}</span>` : `<button data-stpdone="${r.id}" data-kind="do">${ico("check", "sm")}${tr("stp.hand.done")}</button>`}</li>`).join("")}</ul></div>`; }).join("")}</div>`;
+        <ul class="stp-list">${xs.map((r) => `<li>${esc(whenText(r.at))} · <span class="clamp" lang="ja" title="${esc(r.slug)}">${esc(reelName(r.slug))}</span>${r.maybe ? `<span class="warnline">${ico("alert", "sm")}${tr("stp.maybe")}</span>` : ""}<span class="grow"></span>${stp.done.has(r.id) ? `<span class="okline">${ico("check", "sm")}${tr("stp.hand.ticked")}</span>` : `<button data-stpdone="${r.id}" data-kind="do">${ico("check", "sm")}${tr("stp.hand.done")}</button>`}</li>`).join("")}</ul></div>`; }).join("")}</div>`;
 }
 function stopHtml() {
   const S = stp, rows = stpRows(), busy = stpBusy(), j = S.job;

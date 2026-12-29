@@ -140,7 +140,7 @@ test("the YouTube gate: 18 s or more first, no title again within 14 days, no op
 });
 
 test("every network the studio books by itself is known", () => {
-  assert.deepEqual([...AUTO_NETS].sort(), ["bluesky", "facebook", "gbp", "instagram", "line-oa", "linkedin", "pinterest", "tiktok", "x", "youtube"]);
+  assert.deepEqual([...AUTO_NETS].sort(), ["bluesky", "facebook", "gbp", "instagram", "line-oa", "linkedin", "mastodon", "pinterest", "tiktok", "webhook", "x", "youtube"]);
   assert.equal(todayIn("Asia/Tokyo", Date.parse("2026-11-11T16:00:00Z")), "2026-11-12");
 });
 

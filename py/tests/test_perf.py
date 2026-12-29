@@ -311,7 +311,7 @@ def test_numbers_and_times_from_exports():
 def test_comparable_uses_the_reading_nearest_its_age_and_divides_by_the_network_median(world, monkeypatch):
     # YouTube is read at 7 days (168 h; 29 Nov 2026 lessons review: Shorts keep being tested in the feed for days), every
     # other network at 72 h.
-    monkeypatch.setattr("studio.projects.load", lambda slug: {"slug": slug, "theme": "autumn", "look": "punch", "shots": [{"sec": 2}] * 7})
+    monkeypatch.setattr("studio.projects.look", lambda slug: {"slug": slug, "theme": "autumn", "look": "punch", "shots": [{"sec": 2}] * 7})
     posts = [{**post(i, "youtube", slug=f"autumn-{i}"), "out_at": "x"} for i in (1, 2, 3)]
     rows = []
     for pid, views in ((1, 100), (2, 300), (3, 900)):
@@ -337,7 +337,7 @@ def test_comparable_uses_the_reading_nearest_its_age_and_divides_by_the_network_
 def test_a_network_that_showed_every_post_to_nobody_is_left_out_of_the_model(world, monkeypatch):
     """16 Nov: 17 of 26 "measured" posts were TikTok, Facebook and Bluesky zeros. They each scored exactly the median,
     said nothing about any choice, and still counted towards "ready"."""
-    monkeypatch.setattr("studio.projects.load", lambda slug: {"slug": slug, "theme": "autumn", "look": "punch", "shots": [{"sec": 2}] * 7})
+    monkeypatch.setattr("studio.projects.look", lambda slug: {"slug": slug, "theme": "autumn", "look": "punch", "shots": [{"sec": 2}] * 7})
     posts, rows = [], []
     for i, (net, views) in enumerate([("youtube", 100), ("youtube", 300), ("youtube", 900),
                                        ("tiktok", 0), ("tiktok", 0), ("tiktok", 0), ("x", 0), ("x", 5), ("x", 0)], start=1):

@@ -31,6 +31,7 @@ import urllib.request
 from pathlib import Path
 
 from studio.config import DATA, SPEC, STUDIO_NAME, ffmpeg_bin, ffprobe_bin
+from studio.remotion import _has_audio
 
 LIB = DATA / "audio"
 OPENVERSE = "https://api.openverse.org/v1/audio/"
@@ -599,14 +600,6 @@ def sfx_plan(reel: dict) -> list[dict]:
         plan.append({"name": "riser", "file": str(have["riser"]), "at": round(max(0.0, end["startSec"] - 1.2), 2), "gain": 0.28})
         plan.append({"name": "hit", "file": str(have["hit"]), "at": round(end["startSec"], 2), "gain": 0.5})
     return plan
-
-
-def _has_audio(path: Path) -> bool:
-    probe = subprocess.run(
-        [str(ffprobe_bin()), "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0", str(path)],
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
-    )
-    return bool((probe.stdout or "").strip())
 
 
 PEAK_SAFE = -1.3  # dBTP a finished mix must stay under (the QA gate allows -1.0; AAC adds a few tenths)

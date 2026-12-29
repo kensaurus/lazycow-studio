@@ -44,6 +44,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import secrets
 import time
 import unicodedata
 import urllib.parse
@@ -51,6 +52,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from studio.connectors import bluesky_oauth as oauth
+from studio.connectors import kit
 from studio.youtube import SECRETS, _call, _json, _protect, _unprotect, _write_secret
 
 NAME = "Bluesky"
@@ -415,6 +417,15 @@ def account() -> tuple[str, str, str, object]:
     return did, pds, handle, call
 
 
+TID_LETTERS = "234567abcdefghijklmnopqrstuvwxyz"
+
+
+def tid() -> str:
+    """A record key as the AT Protocol writes them (atproto.com/specs/tid): 53 bits of microseconds and 10 random ones."""
+    n = (time.time_ns() // 1000 << 10) | secrets.randbelow(1024)
+    return "".join(TID_LETTERS[n >> 5 * i & 31] for i in range(12, -1, -1))
+
+
 def post(video: Path, text: str, at: datetime | None = None) -> dict:
     video = Path(video)
     check_text(text)
@@ -443,9 +454,16 @@ def post(video: Path, text: str, at: datetime | None = None) -> dict:
     f = facets(text)
     if f:
         record["facets"] = f
-    status_, _, body = call("POST", f"{pds}/xrpc/com.atproto.repo.createRecord",
-                            data=json.dumps({"repo": did, "collection": "app.bsky.feed.post", "record": record}).encode("utf-8"),
-                            headers={"content-type": "application/json"})
+    # The post's own name (rkey) is chosen here, so a lost answer can be looked up.
+    where = {"repo": did, "collection": "app.bsky.feed.post", "rkey": tid()}
+
+    def there():
+        s, h, b = call("GET", f"{pds}/xrpc/com.atproto.repo.getRecord?{urllib.parse.urlencode(where)}")
+        return (s, h, b) if s == 200 and _json(b).get("uri") else None
+
+    status_, _, body = kit.last_step(NAME, lambda: call("POST", f"{pds}/xrpc/com.atproto.repo.createRecord",
+                                                        data=json.dumps({**where, "record": record}).encode("utf-8"),
+                                                        headers={"content-type": "application/json"}), there)
     uri = _json(body).get("uri") if status_ == 200 else None
     if not uri:
         raise RuntimeError(_xrpc_error(status_, body) + " (the post was not created)")

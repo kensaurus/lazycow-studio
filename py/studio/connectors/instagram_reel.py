@@ -51,6 +51,7 @@ from datetime import datetime
 from pathlib import Path
 
 from studio.connectors import facebook as fb
+from studio.connectors import kit
 
 NAME = "Instagram Reels"
 HOW = ("Uses your Facebook connection: the Instagram professional account linked to the Facebook Page. Connect "
@@ -87,14 +88,7 @@ def _ig(text: str) -> str:
 def account(creds: dict | None = None) -> dict:
     """{id, username, followers} of the Instagram account linked to the Page, or a RuntimeError saying what is missing."""
     creds = creds or _creds()
-    code, data, body = fb._get(str(creds.get("page_id") or ""), creds["token"], fields="instagram_business_account{id,username,followers_count}")
-    if code != 200:
-        raise RuntimeError(fb._fb_error(code, body))
-    ig = data.get("instagram_business_account") or {}
-    if not ig.get("id"):
-        raise RuntimeError("Facebook does not show an Instagram account for this Page: link the Instagram professional account "
-                           "to the Page in Meta Business Suite, then connect Facebook again and allow instagram_basic and "
-                           "instagram_content_publish")
+    ig = fb.linked_instagram(creds, "id,username,followers_count")
     n = ig.get("followers_count")
     return {"id": str(ig["id"]), "username": ig.get("username") or "", "followers": int(n) if isinstance(n, (int, float)) else None}
 
@@ -256,13 +250,14 @@ def post(video: Path, text: str = "", at: datetime | None = None) -> dict:
         raise RuntimeError("Instagram was still processing the reel after 5 minutes")
 
     print("STAGE 4/4 publishing the reel", flush=True)
-    code, done, body = fb._post_form(f"{ig['id']}/media_publish", token, {"creation_id": container})
+    code, done, body = kit.last_step("Instagram", lambda: fb._post_form(f"{ig['id']}/media_publish", token, {"creation_id": container}),
+                                     lambda: fb.ig_out(ig["id"], container, token, "media"))
     media = str(done.get("id") or "")
-    if code != 200 or not media:
+    if code != 200 or not (media or done.get("out")):
         raise RuntimeError(_ig(fb._fb_error(code, body)) + " (uploaded but not published)")
     url = f"https://www.instagram.com/{ig['username']}/reels/" if ig["username"] else ""
     try:
-        c2, m, _ = fb._get(media, token, fields="permalink")
+        c2, m, _ = fb._get(media, token, fields="permalink") if media else (0, {}, b"")
         url = (m.get("permalink") if c2 == 200 else None) or url
     except RuntimeError:
         pass

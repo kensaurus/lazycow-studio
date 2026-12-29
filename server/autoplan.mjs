@@ -12,13 +12,15 @@
  * USAGE: fitsNetwork(manifest, network, spec) · postSlots(spec, timeZone) · bookingHours(spec, timeZone) · planAhead({reels, networks, posts, slots, ...}) · todayIn(timeZone)
  * NOTES: Only approved reels reach here (the server filters); approving stays with a person (explainers that pass every check, when the person turns that on: review.mjs approveExplainers).
  */
-import { planWeek, MAX_DAYS_AHEAD, PER_WEEK, THEME_DAYS_ALL, weeklySlots } from "./helper.mjs";
+import { planWeek, PER_WEEK, THEME_DAYS_ALL, weeklySlots } from "./helper.mjs";
+import { BOOKED, channelId, CHROME, LIMITS, netName, networkId, OPTIONAL } from "./networks.mjs";
 
-/* The networks the studio can book by itself, and how many days ahead each accepts (Facebook refuses reels beyond
-   29 days; YouTube, Bluesky and Instagram reels have no limit of their own, so two months keeps the queue honest). */
-export const AUTO_LIMITS = { ...MAX_DAYS_AHEAD, facebook: 29, bluesky: 60, youtube: 60, instagram: 60 };
-export const AUTO_NETS = Object.keys(AUTO_LIMITS);
-export const CHROME_NETS = ["x", "tiktok", "gbp", "line-oa", "linkedin", "pinterest"];
+/* The networks the studio can book by itself, and how many days ahead each accepts: `ahead` in shared/channels.json
+   (Facebook refuses reels beyond 29 days; YouTube, Bluesky and Instagram reels have no limit of their own, so two months
+   keeps the queue honest). Live lists: a plugin that is turned on joins them (server/networks.mjs). */
+export const AUTO_LIMITS = LIMITS;
+export const AUTO_NETS = BOOKED;
+export const CHROME_NETS = CHROME;
 /* 30 Nov 2026 (an outside review; docs/network-rules.md): driving a signed-in Chrome is against several networks' own
    terms. X's automation rules name "scripting the X website" and permanent suspension, so the helper never posts there:
    X is "You post it". The others go through your Chrome only where you turned that on (networks.json "chrome"); a new
@@ -67,9 +69,7 @@ export function withChrome(o = {}, network, on, existed = false) {
 /* Instagram reels go out through the Facebook connection's Instagram account (py/studio/connectors/instagram_reel.py,
    queued and sent by the studio at their time) only while that connection can publish there (instagram_content_publish).
    Until then Instagram stays as it was: a reminder you post by hand, not a network the plan books or waits on. */
-export const OPTIONAL_NETS = ["instagram"];
-const CHANNEL_ID = { youtube: "youtube-shorts" };
-const NET_NAMES = { youtube: "YouTube", facebook: "Facebook", bluesky: "Bluesky", x: "X", tiktok: "TikTok", linkedin: "LinkedIn", gbp: "Google Maps", "line-oa": "LINE", pinterest: "Pinterest", instagram: "Instagram" };
+export const OPTIONAL_NETS = OPTIONAL;  // "optional" in shared/channels.json: Mastodon, the webhook and plugins too
 
 /** Which networks the daily plan can book on now: {network: true|false}. conns: the studio's connections (GET
     /api/connections); chrome: the helper is linked to your Chrome; chromeNets: the networks your Chrome posts (chromeOn). An optional network (Instagram) is left out
@@ -100,7 +100,7 @@ export const EXPLAINER_NOT_FOR = ["xiaohongshu", "gbp", "linkedin", "kensaurus",
 
 /** May this reel go out on this network? spec: channels.json as this project sees it (channelsView). */
 export function fitsNetwork(manifest, network, spec) {
-  const ch = (spec?.channels || []).find((c) => c.id === (CHANNEL_ID[network] || network));
+  const ch = (spec?.channels || []).find((c) => c.id === channelId(network));
   if (!ch || ch.off) return false;
   if (manifest?.kind === "explainer" && EXPLAINER_NOT_FOR.includes(network)) return false;
   const long = isLong(manifest?.slug);
@@ -117,7 +117,7 @@ export function fitsNetwork(manifest, network, spec) {
     network is left out of the plan altogether: no bookings and no "skipped" rows saying no reel fitted (29 Nov:
     Instagram Reels switched off, so that account gets Stories only, still showed up as skipped every day). */
 export function switchedOff(network, spec) {
-  const ch = (spec?.channels || []).find((c) => c.id === (CHANNEL_ID[network] || network));
+  const ch = (spec?.channels || []).find((c) => c.id === channelId(network));
   return !!ch?.off;
 }
 
@@ -133,7 +133,7 @@ export function postSlots(spec, timeZone = "Asia/Tokyo", bestBand = "") {
   for (const ch of spec?.channels || []) {
     const hours = [...new Set((ch.postTimesJst || []).filter((h) => /^\d{2}:\d{2}$/.test(h)))];
     if (ch.off || !hours.length) continue;
-    const net = Object.keys(CHANNEL_ID).find((n) => CHANNEL_ID[n] === ch.id) || ch.id;
+    const net = networkId(ch.id);
     const band = /^(\d{2})-(\d{2})$/.exec(bestBand || "");
     const learned = band && hours.find((h) => +h.slice(0, 2) >= +band[1] && +h.slice(0, 2) <= +band[2]);
     const usual = learned || (hours.includes("19:00") ? "19:00" : hours[0]);
@@ -149,7 +149,7 @@ export function bookingHours(spec, timeZone = "Asia/Tokyo", bestBand = "") {
   const all = { channels: (spec?.channels || []).map((c) => ({ ...c, off: false })) };
   const daily = postSlots(all, timeZone, bestBand), weekly = weeklySlots(all), out = {};
   for (const { id } of all.channels) {
-    const net = Object.keys(CHANNEL_ID).find((n) => CHANNEL_ID[n] === id) || id, days = weekly[net] && Object.keys(weekly[net].at).map(Number);
+    const net = networkId(id), days = weekly[net] && Object.keys(weekly[net].at).map(Number);
     out[id] = days ? { usual: weekly[net].at[days[0]], others: [], days } : daily[net] || { usual: "19:00", others: [] };
   }
   return out;
@@ -175,6 +175,9 @@ export function todayIn(timeZone, now = Date.now()) {
   return new Date(now).toLocaleDateString("sv", { timeZone });
 }
 
+/** {the reel that answers: the reel that asks} from the service's plan_inputs (py/studio/asking.py must_follow). */
+export const asksFirst = (inputs) => Object.fromEntries(Object.entries(inputs || {}).filter(([, v]) => v?.after).map(([k, v]) => [k, v.after]));
+
 /** The bookings to make: planWeek over every chosen network from today, `aheadDays` long, each network capped at
     its own limit (TikTok at `tiktokAheadDays`, a day inside its 10 so a slow upload never lands past it).
     YouTube takes at most `youtubeLeft` new uploads (its daily upload allowance, shared with the automatic swap).
@@ -184,9 +187,10 @@ export function todayIn(timeZone, now = Date.now()) {
     slots: each network's hours (postSlots); a booking at a test hour carries test: "hour", usual and why. perWeek: posts a
     week per network at most (helper.mjs PER_WEEK, 5). explainerSlot: an explainer beside the day's reel, a second post
     that day; off since 30 Nov 2026 (one post per network per day, as the wizard promises). seen: what each network's
-    viewers have seen (py/studio/seen.py book()): a reel that repeats too much there, or is out of season, is not booked. */
+    viewers have seen (py/studio/seen.py book()): a reel that repeats too much there, or is out of season, is not booked.
+    after: which reel waits for which (asksFirst): a reel that answers a question goes out on a later day than the question. */
 export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZone = "Asia/Tokyo", now = Date.now(),
-  line = {}, aheadDays = 14, tiktokAheadDays = 9, youtubeLeft = Infinity, stalled = [], unearned = [], unseen = [], themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = false, footage = {}, perWeek = PER_WEEK, seen = null } = {}) {
+  line = {}, aheadDays = 14, tiktokAheadDays = 9, youtubeLeft = Infinity, stalled = [], unearned = [], unseen = [], themeDays = THEME_DAYS_ALL, slots = {}, perDay = {}, explainerSlot = false, footage = {}, after = {}, perWeek = PER_WEEK, seen = null } = {}) {
   const limits = { ...AUTO_LIMITS, tiktok: Math.min(AUTO_LIMITS.tiktok, tiktokAheadDays) };
   const earn = Object.fromEntries((unearned || []).filter((u) => u?.network && !stalled.includes(u.network)).map((u) => [u.network, u]));
   const quiet = new Set([...stalled, ...Object.keys(earn)]);
@@ -197,15 +201,15 @@ export function planAhead({ reels = [], networks = AUTO_NETS, posts = [], timeZo
   const fresh = new Set(unseen.filter((n) => nets.includes(n)));
   const daily = { ...perDay };
   for (const n of fresh) daily[n] = 1;
-  const r = planWeek({ reels, networks: nets, posts, start, days: aheadDays, timeZone, now, limits, themeDays, slots, perDay: daily, explainerSlot, footage, perWeek, seen });
+  const r = planWeek({ reels, networks: nets, posts, start, days: aheadDays, timeZone, now, limits, themeDays, slots, perDay: daily, explainerSlot, footage, after, perWeek, seen });
   let yt = 0;
   // Said the same way as Needs you (server/problems.mjs reachProblems): one rule, one sentence, so the page shows why.
   const plan = [], skipped = [...networks.filter((n) => n in limits && quiet.has(n)).map((n) => earn[n] ? ({ day: start, network: n, unearned: true,
-    why: `${NET_NAMES[n] || n} paused: ${earn[n].posts} posts in ${earn[n].days} days reached about ${earn[n].perPost} ${earn[n].metric} each (Learn › Reach); the studio tries it again when fewer than 10 of its posts are in the last ${earn[n].days} days` })
+    why: `${netName(n)} paused: ${earn[n].posts} posts in ${earn[n].days} days reached about ${earn[n].perPost} ${earn[n].metric} each (Learn › Reach); the studio tries it again when fewer than 10 of its posts are in the last ${earn[n].days} days` })
     : ({ day: start, network: n, stalled: true,
-    why: `${NET_NAMES[n] || n} paused until a post is seen: every post measured on the account in use now is at 0 views (Learn › Reach: stalled); the studio books it again when one is seen` })),
+    why: `${netName(n)} paused until a post is seen: every post measured on the account in use now is at 0 views (Learn › Reach: stalled); the studio books it again when one is seen` })),
   ...[...fresh].filter((n) => (perDay[n] ?? 1) > 1).map((n) => ({ day: start, network: n, unseen: true,
-    why: `${NET_NAMES[n] || n}: one post a day until a post there is seen (every measured post on the account in use now has nothing yet)` })),
+    why: `${netName(n)}: one post a day until a post there is seen (every measured post on the account in use now has nothing yet)` })),
   ...r.skipped.filter((s) => s.why !== "already past" && s.why !== "already has a post that day")];
   const room = lineRoom(r.plan, posts, { ...line, timeZone });
   skipped.push(...room.over.map((p) => ({ day: p.day, network: p.network, why: p.why })));

@@ -24,13 +24,18 @@ export function sharedRead(key, fn, now = Date.now, keepMs = SHARED_MS) {
    before the sums a page reads for its other parts: opening a reel in the editor waited up to 11 s behind the scores and the
    posts (25 Dec 2026). Nothing passes a question that may write, so an answer never misses a change asked for before it. */
 const OPENED = new Set(["review", "ids", "asset", "project", "library"]);
+/* Sums over every reel and post, a second or more: a question that takes a hundredth of a second (the accounts, the themes)
+   does not wait behind one that has not begun (28 Dec 2026: Learn opened in 5.2 s, four of them waiting). */
+const SUMS = new Set(["perf_read", "contents"]);
 /** @param {{ cmd: string, reads: boolean }[]} waiting in the order they were asked @returns {number} the one to ask next */
 export function nextAsk(waiting) {
+  let quick = -1;
   for (let i = 0; i < waiting.length; i++) {
     if (OPENED.has(waiting[i].cmd)) return i;
-    if (!waiting[i].reads) return 0;
+    if (!waiting[i].reads) break;
+    if (quick < 0 && !SUMS.has(waiting[i].cmd)) quick = i;
   }
-  return 0;
+  return Math.max(0, quick);
 }
 /* A tab's first look (?last=1): the last answer is good for up to 12 hours, as long as nothing was written since, so a
    new tab does not wait 1 to 2 s for a list that has not changed. The page reads the real list a few seconds later. */
@@ -80,5 +85,5 @@ export function forgetAroundWrite(res, changed) {
    helper: when one ends the reels and posts it changed must be read again, or a page that polled just before the end
    would get the old list back on the job's "done" (completion judge, 2 Dec 2026). */
 export function onJobEvent(job) {
-  if (job && !["running", "queued"].includes(job.status)) forgetSharedReads();
+  if (job && !job.idle && !["running", "queued"].includes(job.status)) forgetSharedReads();  // idle: a round that found nothing
 }

@@ -13,8 +13,8 @@ test("every autopilot pick goes to the picker service, never the footage helper"
 });
 
 test("the picker stops after idle minutes and with the server", () => {
-  assert.match(src, /workerIdle = setTimeout\([\s\S]{0,120}worker\.kill\(\)/);
-  assert.match(src, /process\.on\("exit", \(\) => \{ try \{ worker\?\.kill\(\)/);
+  assert.match(src, /const picker = pythonService\(\{[\s\S]{0,300}idleMs: 10 \* 60_000/);
+  assert.match(src, /process\.on\("exit", \(\) => picker\.stop\(\)\)/);
 });
 
 // BL-191: what a page asks for and only reads, but takes long, goes there too; what writes or is kept for long does not.
