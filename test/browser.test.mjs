@@ -363,6 +363,7 @@ test("what somebody typed stays when the window gets narrow, and To review keeps
   const tools = () => page.locator(".fw-tools button").count();
   await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForFunction(() => !document.querySelector(".fw-tools [data-fwside]")); await page.setViewportSize({ width: 1600, height: 900 }); await page.waitForFunction(() => document.querySelector(".fw-tools [data-fwside]"));
   assert.equal(await tools(), 3, "the window's buttons come and go with its size, without a redraw");
+  for (const q of ["#fullBtn", ".fw-tools [data-fwside]"]) assert.ok(await page.evaluate((q) => { document.querySelector(q).focus(); fwSides(); fwBtn(); return document.activeElement.matches(q); }, q), `${q} keeps the keyboard when the window changed its size`);
   await page.evaluate(() => { document.querySelector("#fullBtn").focus(); renderHome(true); }); await page.keyboard.press("Enter");  // also after the page refreshed itself
   assert.deepEqual([await page.evaluate(() => FW.full), await page.evaluate(() => location.hash)], [true, "#/review"], "Enter on Full screen is Full screen, not the editor");
   assert.deepEqual(errors, []);

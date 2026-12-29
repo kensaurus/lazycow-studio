@@ -51,6 +51,7 @@ A new studio builds itself while you talk. It is faster, harder to stop, and ope
 - **On a new install, the first network you switched on also turned on** every network that is off until chosen.
 - A network you just connected no longer says "Needs a fix" from before, and gets its files without a restart.
 - A job's result is no longer lost when it reaches the studio in two pieces.
+- When the window changes its size, the button under the keyboard keeps its place: Enter on Full screen no longer opens the editor.
 - When a network asks for a longer pause, the next try waits that long.
 
 ## 0.61.2 (2026-12-28)
