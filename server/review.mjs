@@ -2762,10 +2762,19 @@ async function setupFacts() {
       ...Object.fromEntries([["plan", ["on", "hour", "aheadDays", "themeDays", "tiktokPerDay"]], ["drafts", ["on", "perDay", "queueDays", "kinds"]], ["learn", ["steer", "explore"]]].flatMap(([k, list]) => list.map((x) => [`${k}.${x}`, live[k][x]]))),
       "goals.on": g.on !== false, ...Object.fromEntries(["film", "make", "post"].map((k) => [`goals.${k}`, g.sizes?.[k] ?? null])), "goals.filmDay": g.plan || null },
     fixed: [...(b.editable ? [] : Object.keys(SETUP_BRAND)), ...(process.env.STUDIO_TZ ? ["project.timezone"] : [])],
-    networks: nets.map((c) => ({ id: c.id, name: c.name || c.id })), kinds: VIDEO_KINDS.map((k) => ({ id: k.id, name: k.name, about: k.about, story: k.story, words: k.words })), presets: [...stories, ...genres].map((p) => ({ id: p.id, what: p.about.en, name: p.theme.title, hook: p.theme.hook, shots: { en: p.theme.shots || [], ja: p.theme.shotsJa || p.theme.shots || [] }, ...(stories.includes(p) && !p.any ? { own: p.kind } : {}) })), themes, folders: sources.sources.map((s) => s.path), today: wall(Date.now(), tz).day,
+    others: otherNames().map((x) => x.name), networks: nets.map((c) => ({ id: c.id, name: c.name || c.id })), kinds: VIDEO_KINDS.map((k) => ({ id: k.id, name: k.name, about: k.about, story: k.story, words: k.words })), presets: [...stories, ...genres].map((p) => ({ id: p.id, what: p.about.en, name: p.theme.title, hook: p.theme.hook, shots: { en: p.theme.shots || [], ja: p.theme.shotsJa || p.theme.shots || [] }, ...(stories.includes(p) && !p.any ? { own: p.kind } : {}) })), themes, folders: sources.sources.map((s) => s.path), today: wall(Date.now(), tz).day,
   };
 }
+/** The names the open project cannot take in Settings. Only the first project, while nobody named it in the list or in .env, is listed by that name. */
+const otherNames = () => ((ACTIVE_WS?.id || "main") !== "main" || readWorkspaces().list.find((x) => x.id === "main")?.name || FILE_ENV_BASE.STUDIO_WORKSPACE ? [] : workspacesView().list.filter((x) => x.id !== "main"));
+/** One name for one project, in Settings and in the setup chat too. A name it has already is no clash: the other settings must still save. */
+function brandNameFree(/** @type {any} */ name) {
+  const others = otherNames();
+  const clash = !others.length || !String(name || "").trim() || sameName(workspacesView().list.filter((x) => x.id === "main"), String(name)) ? null : sameName(others, String(name));
+  if (clash) throw Object.assign(new Error(`There is already a project called ${clash.name}. Give this one another name.`), { status: 409, code: "name_taken" });
+}
 async function setupWrite(/** @type {string} */ set, /** @type {any} */ to, lang = "en") {
+  if (set === "project.name") brandNameFree(to);
   if (SETUP_BRAND[set]) return void await ask({ cmd: "brand_save", brand: { [SETUP_BRAND[set]]: to } });
   const [area, key] = set.split(".");
   if (["plan", "drafts", "learn"].includes(area)) return void await ask({ cmd: "live", action: "settings", set: { [area]: { [key]: to } } });
@@ -2796,6 +2805,7 @@ async function setupRemove(/** @type {string} */ set, /** @type {any} */ made) {
 }
 const SETUP = createSetup({ file: QUIET ? join(DATA, "tmp", `setup-${PORT}.json`) : join(DATA, "setup.json"), facts: setupFacts, write: setupWrite, remove: setupRemove, changed: () => writeEvent("setup", {}),
   check: async (set, to) => {
+    if (set === "project.name") brandNameFree(to);
     if (set === "footage.folder") { const at = folderArg(to); if (!at || !existsSync(at) || !statSync(at).isDirectory()) throw new Error("There is no such folder on this computer."); }
     if (set === "theme.add") await ask({ cmd: "theme_check", key: to.key || "my-theme", theme: setupTheme(to) });
     return to;
@@ -2840,7 +2850,7 @@ const ROUTES = [
   stillsRoutes({ STORY_FORMATS, DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   footageRoutes({ jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView, daily: DAILY,
     manifests, reviewRows, send, allowed, body }),
-  wordsRoutes({ ROOT, words, replayPy, ask, askWorker, send, body }),
+  wordsRoutes({ ROOT, words, replayPy, ask, askWorker, send, body, brandNameFree }),
   asksRoutes({ ask, startRender, startTask, jobs, jobView, diskGuard, tickProblems, send, sendFile, body }),
   versionsRoutes({ DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   resultsRoutes({ research, engage, researchInput, perf, perfInput, perfQuery, perfCache, perfCached, comments, ask, startScoreAll, jobView, send, body }),

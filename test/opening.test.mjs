@@ -99,4 +99,10 @@ test("a second project of the same name is refused, with the one that is there a
   assert.notEqual(main, "Main");
   const first = await post("/api/workspaces", { name: main.toUpperCase() });
   assert.deepEqual([first.status, first.id, first.name], [409, "main", main]);
+  // And the other way round: Settings cannot give the first project a name from the list. Where .env names it, that name stays on the list.
+  if (main === "Slow Rails") {
+    const said = await post("/api/brand", { name: "tester" });
+    assert.deepEqual([said.status, said.code], [409, "name_taken"]);
+    assert.notEqual((await post("/api/brand", { name: "slow rails", link: "https://example.com" })).status, 409, "its own name is no clash: the rest of the form still saves");
+  }
 });

@@ -273,9 +273,11 @@ function cvNextHtml() {
   const ok = last.rows.filter((r) => ["set", "same"].includes(r.state)), r = ok.find((x) => /^theme\./.test(x.set)); if (!r) return "";
   const v = r.type === "theme" ? r.to : null, title = v ? v.title : spSay(r.show?.title), shots = (v ? v.shots : spSay(r.show?.shots)) || [], kinds = ok.find((x) => x.type === "kinds")?.to || [];
   if (!title || !shots.length) return "";
+  vkLoad();
+  const own = vkOwnHtml(kinds, "btn");
   return `<section class="hm-next" aria-labelledby="hmNextT">${cvScene(v ? cvKind(`${cvAboutNow()} ${v.title} ${v.hook}`) : CV_SCENES[r.to] ? r.to : "any")}<div><h3 id="hmNextT">${esc(tr("cv.next.t", { t: title }))}</h3><p class="meta">${esc(tr("cv.next.s"))}</p>
     <ol>${shots.slice(0, 6).map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
-    <p class="meta">${kinds.length ? `${esc(tr("cv.next.k", { k: kinds.map(cvKindName).join(lang === "ja" ? "・" : ", ") }))} ` : ""}<a href="#/setup">${esc(tr("cv.next.c"))} ›</a></p></div></section>`;
+    <p class="meta">${kinds.length ? `${esc(tr("cv.next.k", { k: kinds.map(cvKindName).join(lang === "ja" ? "・" : ", ") }))} ` : ""}<a href="#/setup">${esc(tr("cv.next.c"))} ›</a></p>${own ? `<p class="hm-own">${own}</p>` : ""}</div></section>`;
 }
 /** A project with nothing in it starts with the chat, once; it can be left at once and is always on Settings. It opens when
     the studio is ready to talk, and not at all where nothing may be changed. */

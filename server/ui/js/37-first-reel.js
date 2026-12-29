@@ -78,7 +78,7 @@ function fjOwnHtml(mine) {
   vkLoad();
   const on = VK.v?.chosen || [];
   return `<div class="fj-own">${mine.slice(0, 3).map(([key, t], i) => `<button type="button" class="${i ? "" : "primary big"}" data-fjmake="${esc(key)}" data-kind="make">${ico("clapper", "sm")}${esc(tr("fj_c.own.go", { t: t.title }))}</button>`).join("")}</div>
-    ${on.length ? `<p class="meta">${esc(tr("cv.next.k", { k: on.map(vkName).join(lang === "ja" ? "・" : ", ") }))} <a href="#/reels" data-openmaker="1">${esc(tr("vk.change"))} ›</a></p>` : ""}
+    ${on.length ? `<p class="meta">${esc(tr("cv.next.k", { k: on.map(vkName).join(lang === "ja" ? "・" : ", ") }))} <a href="#/reels" data-openmaker="1">${esc(tr("vk.change"))} ›</a></p>${vkOwnHtml(on) ? `<p class="meta vk-own">${vkOwnHtml(on)}</p>` : ""}` : ""}
     <details class="fj-else"><summary>${esc(tr("fj_c.own.else"))}</summary>${homeStoriesHtml()}</details>`;
 }
 function fjHtml(s) {

@@ -203,9 +203,37 @@ def _forget_secret(path: Path) -> None:
         kept = path.read_bytes()
     except OSError:
         kept = b""
-    if kept.startswith(MARK):
+    if kept.startswith(MARK) and not _held_elsewhere(path, kept):
         _vault_drop(kept[len(MARK):].decode())
     path.unlink(missing_ok=True)
+
+
+def _held_elsewhere(path: Path, kept: bytes) -> bool:
+    """An entry named before 0.64.0 can be the sign-in of another project as well: then only this project's file goes.
+    Not sure counts as yes. An entry left behind is harmless; one taken away signs the other project out."""
+    name = kept[len(MARK):].decode()
+    if _own_name(name) == name:
+        return False
+    listed = Path(os.environ.get("STUDIO_HOME") or Path.home() / ".lazycow") / "workspaces.json"
+    try:
+        said = json.loads(listed.read_text(encoding="utf-8"))
+        others = [Path((w.get("env") or {}).get("STUDIO_DATA") or "") / "secrets" for w in [*(said.get("list") or []), *(said.get("gone") or [])] if w.get("id") != "main"]
+    except FileNotFoundError:
+        return False  # the only project there is
+    except (OSError, ValueError, AttributeError, TypeError):
+        return True
+    here = path.parent.resolve()
+    if here in [o.resolve() for o in others]:
+        return True  # the first project is not in that list by its folder, and it may hold the same entry
+    for o in others:
+        try:
+            if (o / path.name).read_bytes() == kept:
+                return True
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return True
+    return False
 
 
 def _write_secret(path: Path, data: bytes) -> None:

@@ -126,7 +126,7 @@ function wlOnHtml() {
 }
 function wlEmptyHtml() {
   const q = WL.q.trim(), filtered = q || rTheme || rNet || (!wlOnEx() && vxSel !== "all");
-  return `<div class="empty mascot">${kenji("point")}<b>${esc(q ? tr("wl.nomatch", { q }) : tr(filtered ? "wl.nofilter" : "wl.none"))}</b><span class="row wrap">${filtered ? `<button type="button" data-wloff="all" data-kind="open">${ico("x", "sm")}${esc(tr("wl.clearall"))}</button>` : homeFilter !== "all" ? `<button type="button" data-wlstage="all" data-kind="open">${esc(tr("st.all"))}</button>` : ""}${q ? `<button type="button" class="primary" data-wlidea="1" data-kind="make">${ico("bulb", "sm")}${esc(tr("wl.idea"))}</button>` : ""}</span></div>`;
+  return `<div class="empty mascot">${kenji("point")}<b>${esc(q ? tr("wl.nomatch", { q }) : tr(filtered ? "wl.nofilter" : "wl.none"))}</b><span class="row wrap">${filtered ? `<button type="button" data-wloff="all" data-kind="open">${ico("x", "sm")}${esc(tr("wl.clearall"))}</button>` : homeFilter !== "all" ? `<button type="button" data-wlstage="all" data-kind="open">${esc(tr("st.all"))}</button>` : ""}${q ? `<button type="button" class="primary" data-wlidea="1" data-kind="make">${ico("bulb", "sm")}${esc(tr("wl.idea"))}</button>` : page === "explainer" && !filtered && homeFilter === "all" ? `<a class="btn primary" href="#/explainer/new" data-kind="make">${ico("plus", "sm")}${esc(tr("ex.new"))}</a>` : ""}</span></div>`;
 }
 /** The chosen video beside the wall: it plays, its facts, where it is, and what can be done with it. */
 function wlSideHtml() {

@@ -2,6 +2,16 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.64.1 (2026-12-30)
+
+### Fixed
+- **Mac and Linux: disconnecting an account in one project could sign another project out.** Sign-ins made before 0.64.0 can share one entry
+  in the computer's key store. That entry now stays for as long as another project uses it. Windows was not affected.
+- The first project could still get the name of another one, in the setup chat or in Settings. It is refused there too. The chat says that the
+  name is taken, asks for a different one, and keeps the rest of what you said. The sample cafe takes a free name as well.
+- Whoever chose **Animation** or **Explainer** in the setup chat was told what to film. Today now also leads to the page where drawn videos are
+  made, which needs no footage, and that page has a button to start while it is empty.
+
 ## 0.64.0 (2026-12-30)
 
 ### Added

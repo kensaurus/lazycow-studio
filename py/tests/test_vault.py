@@ -47,3 +47,40 @@ def test_two_projects_never_share_a_sign_in(monkeypatch, tmp_path):
     store["facebook"] = b"from before"  # the name of an older version is still read
     assert yt._unprotect(b"vault:facebook") == b"from before"
     assert yt._own_name("alerts_0a1b2c3d") == "alerts_0a1b2c3d"
+
+
+def test_disconnecting_leaves_a_sign_in_another_project_still_uses(monkeypatch, tmp_path):
+    """Until 0.64.0 the projects of a Mac or Linux computer could point at one and the same entry."""
+    store, home = {}, tmp_path / "home"
+    monkeypatch.setattr(yt.sys, "platform", "linux")
+    monkeypatch.setattr(yt, "_vault_drop", lambda name: store.pop(name, None))
+    monkeypatch.setenv("STUDIO_HOME", str(home))
+    home.mkdir()
+
+    def file(who, body=b"vault:facebook"):
+        (tmp_path / who / "secrets").mkdir(parents=True, exist_ok=True)
+        f = tmp_path / who / "secrets" / "facebook.bin"
+        f.write_bytes(body)
+        return f
+
+    def listed(**k):
+        (home / "workspaces.json").write_text(json.dumps({x: [{"id": w, "env": {"STUDIO_DATA": str(tmp_path / w)}} for w in ws] for x, ws in k.items()}), encoding="utf-8")
+
+    def disconnect(who):
+        store["facebook"] = b"token"
+        yt._forget_secret(file(who))
+        assert not (tmp_path / who / "secrets" / "facebook.bin").exists()
+        return "facebook" in store
+
+    assert not disconnect("first"), "the only project: nothing is left behind"
+    listed(list=["cafe"])
+    file("cafe")
+    assert disconnect("first"), "the cafe still uses it"
+    assert disconnect("cafe"), "the first project may still use it"
+    file("cafe", b"vault:facebook_0a1b2c3d")
+    assert not disconnect("first"), "the cafe has an entry of its own by now"
+    listed(list=[], gone=["cafe"])
+    file("cafe")
+    assert disconnect("first"), "a project taken off the list can come back"
+    (home / "workspaces.json").write_text("{", encoding="utf-8")
+    assert disconnect("first"), "a list that cannot be read is not a reason to sign somebody out"

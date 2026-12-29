@@ -155,6 +155,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
       ...(s.adds ? { adds: true } : { now: f.now[id] ?? null }), ...(s.min !== undefined ? { min: s.min } : {}), ...(s.max !== undefined ? { max: s.max } : {}),
       ...(s.of ? { choices: s.of } : s.type === "kinds" ? { choices: (f.kinds || []).map((/** @type {any} */ k) => ({ id: k.id, what: `${k.name.en}. ${k.about.en}`, name: k.name })) } : s.type === "networks" ? { choices: f.networks } : s.type === "preset" ? { choices: f.presets } : {}),
       ...(s.type === "theme" ? { there: Object.entries(f.themes).map(([key, t]) => ({ key, title: /** @type {any} */ (t).title })) } : s.type === "folder" ? { there: f.folders } : {}),
+      ...(id === "project.name" && f.others?.length ? { taken: f.others } : {}),  // names of other projects here: refused
       ...(f.fixed.includes(id) ? { fixed: true } : {}) })), yours: YOURS, today: f.today, ...state() };
   }
 
@@ -191,7 +192,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
       const r = /** @type {Row} */ ({ key: randomBytes(3).toString("hex"), set: id, was: s.adds ? null : f.now[id] ?? null, to, why: line(c.why, 240) });
       if (seen.some((x) => twin(x, r))) throw new SetupError(`${id}: twice in one plan`);
       if (!s.adds && same(f.now[id], to, s.type)) { already.push(id); continue; }
-      try { r.to = to = await check(id, to); } catch (e) { throw new SetupError(`${id}: ${problem(e)}`); }
+      try { r.to = to = await check(id, to); } catch (e) { throw e?.code === "name_taken" ? new SetupError(problem(e), e.code, 409) : new SetupError(`${id}: ${problem(e)}`); }
       if (s.type === "preset") { const p = f.presets.find((/** @type {any} */ x) => x.id === to); r.show = { title: p?.name, hook: p?.hook, ...(p?.shots ? { shots: p.shots } : {}) }; }
       if (s.type === "kinds") r.show = { names: Object.fromEntries(f.kinds.map((/** @type {any} */ k) => [k.id, k.name])) };
       seen.push(r);

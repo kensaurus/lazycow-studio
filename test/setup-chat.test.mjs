@@ -13,16 +13,16 @@ import { PassThrough } from "node:stream";
 import { after, test } from "node:test";
 import { createSetup, SetupError } from "../server/setup.mjs";
 import { whyBad } from "../server/assistant.mjs";
-import { createSetupChat, pricesOut, SCRIPT, weekly, WORDS } from "../server/setup-chat.mjs";
+import { chatBrief, createSetupChat, pricesOut, SCRIPT, weekly, WORDS } from "../server/setup-chat.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "lazycow-chat-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 const VIDEO = JSON.parse(readFileSync(new URL("../shared/video-kinds.json", import.meta.url), "utf8")).kinds;
 let count = 0;
-function studio(agent = null, restMs = undefined, fixed = /** @type {string[]} */ ([])) {
+function studio(agent = null, restMs = undefined, fixed = /** @type {string[]} */ ([]), more = {}) {
   const store = { "project.name": "", "project.about": "", "project.noPrices": false, "drafts.kinds": [], "project.timezone": "Asia/Tokyo", networks: ["youtube"], "goals.make": null, "goals.post": null, "plan.hour": 9 }, themes = {};
   const facts = async () => structuredClone({ kinds: VIDEO, now: store, fixed, networks: [{ id: "youtube", name: "YouTube" }, { id: "tiktok", name: "TikTok" }], presets: [{ id: "cafe", what: "Coffee", name: { en: "Coffee, made slowly", ja: "コーヒー" }, hook: { en: "Coffee", ja: "コーヒー" }, own: { en: "A cafe", ja: "カフェ" } }], themes, folders: [], today: "2026-12-29" });
-  const setup = createSetup({ file: join(dir, `${++count}.json`), facts, write: async (set, to) => { if (set.startsWith("theme.")) { themes[to.key || to] = {}; return { key: to.key || to }; } store[set] = to; }, remove: async () => {} });
+  const setup = createSetup({ file: join(dir, `${++count}.json`), facts, write: async (set, to) => { if (set.startsWith("theme.")) { themes[to.key || to] = {}; return { key: to.key || to }; } store[set] = to; }, remove: async () => {}, ...more });
   const heard = [], killed = [];
   /* A Claude Code that answers each message with the next text of `agent`, in pieces that cut lines in two. */
   let started = 0;
@@ -309,4 +309,19 @@ test("a plan that is put away while an answer is worked in ends in plain words",
   const s = studio([lines({ done: true })]); await s.chat.open("en"); const p = s.chat.hear("A cafe", "en");
   s.setup.drop(s.setup.state().waiting.id); s.chat.close();
   await assert.rejects(p, (e) => e instanceof SetupError && e.code === "conflict"); assert.equal(s.chat.state().busy, false);
+});
+
+test("a name another project has is asked again, and the rest of the sentence stays", async () => {
+  const check = async (set, to) => { if (set === "project.name" && to === "Petit Four") throw Object.assign(new Error("There is already a project called Petit Four."), { code: "name_taken", status: 409 }); return to; };
+  const s = studio(null, undefined, [], { check });
+  await s.chat.open("en"); await s.chat.hear("A cafe called Petit Four, on TikTok, 3 a week", "en");
+  let w = s.setup.state().waiting;
+  assert.ok(!w.rows.some((r) => r.set === "project.name"), "never two of one name");
+  assert.deepEqual(w.rows.find((r) => r.set === "networks")?.to, ["tiktok"], "what else they said is kept");
+  assert.match(w.talk.at(-2).say, /has that name already/); assert.equal(w.questions[0].ask, "What is it called?");
+  await s.chat.hear("Petit Four Lyon", "en"); w = s.setup.state().waiting;
+  assert.equal(w.rows.find((r) => r.set === "project.name").to, "Petit Four Lyon");
+  const brief = chatBrief({ settings: [{ id: "project.name", type: "text", does: "", taken: ["Petit Four"] }] });
+  assert.match(brief, /cannot have too: \["Petit Four"\]/, "Claude knows the taken names before it praises one"); assert.doesNotMatch(chatBrief({ settings: [] }), /other projects, which/);
+  await assert.rejects(s.setup.propose({ add: true, changes: [{ set: "project.name", to: "Petit Four" }] }), (e) => e.code === "name_taken" && e.status === 409, "an agent hears it too");
 });

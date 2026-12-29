@@ -10,19 +10,20 @@ import test from "node:test";
 
 const part = readFileSync(new URL("../server/ui/js/37-first-reel.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const css = readFileSync(new URL("../server/ui/css/12-first-reel.css", import.meta.url), "utf8");
-const body = (name) => { const at = part.indexOf(`function ${name}(`); return part.slice(at, part.indexOf("\n}", at) + 2); };
+const kindsPart = readFileSync(new URL("../server/ui/js/70-kinds.js", import.meta.url), "utf8");
+const body = (name, from = part) => { const at = from.indexOf(`function ${name}(`); return from.slice(at, from.indexOf("\n}", at) + 2); };
 
 const reel = (over = {}) => ({ slug: "cafe-1", house: false, rendered: false, status: "making", seconds: 12.5, clips: 8, hook: "k.jpg", ...over });
-function model({ themes = {}, uploads = [], reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {}, added = 0 } = {}) {
+function model({ themes = {}, uploads = [], reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {}, added = 0, chosen = ["vlog", "travel"] } = {}) {
   const env = {
     overviewLoaded: true, postsLoaded: true, overview: { reels, library: { ranch: lib } }, postsLog: posts, foot: { job }, connections, yt, fjGo: 0, fjAdd: added, fjPics: [], lang: "en",
     inSample: () => sample, lsGet: () => tryat, busyJob: (r) => ["queued", "running"].includes(r.job?.status), wsView: {},
     tr: (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k), esc: (s) => String(s), ico: (i) => `<svg ${i}>`, thumb: (p) => `/f?${p}`, mins: (s) => `${s}s left`,
     reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeStoriesHtml: () => "<STORIES>", p30PickHtml: () => "",
-    themes, uploads, vkLoad: () => {}, VK: { v: { chosen: ["vlog", "travel"] } }, vkName: (k) => k,
+    themes, uploads, vkLoad: () => {}, VK: { v: { chosen, kinds: [{ id: "vlog" }, { id: "travel" }, { id: "animation", page: "explainers" }] } }, VK_PAGE: { explainers: "#/explainer" }, vkName: (k) => k,
   };
   const names = Object.keys(env);
-  return new Function(...names, `${body("fjState")}\n${body("fjStage")}\n${body("fjOwnHtml")}\n${body("fjHtml")}\nreturn { fjState, fjHtml, html: () => fjHtml(fjState()) };`)(...names.map((k) => env[k]));
+  return new Function(...names, `${body("fjState")}\n${body("fjStage")}\n${body("vkOwnHtml", kindsPart)}\n${body("fjOwnHtml")}\n${body("fjHtml")}\nreturn { fjState, fjHtml, html: () => fjHtml(fjState()) };`)(...names.map((k) => env[k]));
 }
 
 test("nothing to say with no footage and no reel, and once a reel is booked or out", () => {
@@ -46,6 +47,8 @@ test("the video described in the setup is offered first, with its kinds; the rea
   const html = model({ themes: { "my-theme": { title: "Weekend by train", own: true }, sunset: { title: "Sunset" } } }).fjHtml({ at: "pick" });
   assert.match(html, /fj_c\.own\.t[\s\S]*class="primary big" data-fjmake="my-theme"[\s\S]*Weekend by train[\s\S]*vlog, travel[\s\S]*<details[\s\S]*<STORIES>/);
   assert.doesNotMatch(html, /fj_c\.pick\.t|data-fjmake="sunset"/, "it is not asked again what the video is about");
+  assert.doesNotMatch(html, /vk\.own/, "both are cut from footage");
+  assert.match(model({ themes: { "my-theme": { title: "Weekend by train", own: true } }, chosen: ["animation"] }).fjHtml({ at: "pick" }), /href="#\/explainer">vk\.own\.animation/, "drawn videos have a page of their own, and it says so");
 });
 test("files on their way in say how far they are, on Today", () => {
   const m = model({ lib: 0, uploads: [{ state: "done", pct: 1 }, { state: "up", pct: .5 }] });
