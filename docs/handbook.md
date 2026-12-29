@@ -71,7 +71,7 @@ A new studio opens on **Today**, with one box for your videos. The number on the
 3. **Settings › General › This project**. Type your name, link and hashtags, and the words the studio must never use. **Tell others about Lazycow** can add one line under your posts on YouTube, Facebook and LinkedIn; it is off until you turn it on.
 4. **Make › New video**. A new project has no themes yet: pick the ready-made story closest to your place (cafe, guesthouse or inn, campsite, shop, restaurant, or one for any place) and its first reel is made. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
 5. **Make reels**. Each reel takes about six minutes. You can keep working.
-   Under **More**, the length: the short loop (13-25 s), the long explainer (40-60 s) or **Site walk (25-40 s)**: five long, slow moving shots with the headline from the first frame and the loop ending, the cut that keeps viewers like a camera time-lapse. A site walk needs at least three video clips of about 6 s or more; film slow, steady shots of 10 s or longer for it.
+   Under **More**, the length: the short loop (13-25 s), the long explainer (40-60 s) or **Slow shots (25-40 s)**: five long, slow moving shots with the headline from the first frame and the loop ending, the cut that keeps viewers like a camera time-lapse. A site walk needs at least three video clips of about 6 s or more; film slow, steady shots of 10 s or longer for it.
 6. **Review**. Watch each reel. Press **Approve** or **Reject**.
 7. **Settings › Accounts**. Connect each network once.
 8. **Post › Plan posts**. The studio books your approved reels: at most one post a day and five a week per network.
@@ -1125,7 +1125,7 @@ The same word can sit on different counts (30 Nov 2026: an outside review found 
 | Files filmed here | Footage header, What to film | The library files whose place (GPS, or a folder marked as this place) is your place; only these make reels |
 | Usable videos | Footage health | Files filmed here that are videos, long enough, not vetoed and not junk |
 | Clips | Make reels, reel cards | Pieces of video the picker can use, after cuts; one file can give several |
-| Reels and videos | Reels header | Every reel, Site walk, explainer and long video of the project; photo posts are counted on their own |
+| Reels and videos | Reels header | Every reel, slow-shots reel, explainer and long video of the project; photo posts are counted on their own |
 | Reels made | Workflow | Reels with a finished render, set aside or not; drafts not yet rendered are not counted |
 | Approved | Reels chips, Workflow | Reels a person approved; the chip counts those still waiting to be booked, Workflow counts every one ever approved |
 | Networks in use | Settings, Accounts | The networks switched on in Settings › Accounts: the ones under Ready and Needs one step together. Stories belong to their network and are not counted again |

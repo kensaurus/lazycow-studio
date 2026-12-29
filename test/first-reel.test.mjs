@@ -13,15 +13,16 @@ const css = readFileSync(new URL("../server/ui/css/12-first-reel.css", import.me
 const body = (name) => { const at = part.indexOf(`function ${name}(`); return part.slice(at, part.indexOf("\n}", at) + 2); };
 
 const reel = (over = {}) => ({ slug: "cafe-1", house: false, rendered: false, status: "making", seconds: 12.5, clips: 8, hook: "k.jpg", ...over });
-function model({ reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {}, added = 0 } = {}) {
+function model({ themes = {}, uploads = [], reels = [], lib = 10, posts = [], job = null, sample = false, tryat = 0, connections = {}, yt = {}, added = 0 } = {}) {
   const env = {
     overviewLoaded: true, postsLoaded: true, overview: { reels, library: { ranch: lib } }, postsLog: posts, foot: { job }, connections, yt, fjGo: 0, fjAdd: added, fjPics: [], lang: "en",
     inSample: () => sample, lsGet: () => tryat, busyJob: (r) => ["queued", "running"].includes(r.job?.status), wsView: {},
     tr: (k, v) => (v ? `${k}|${JSON.stringify(v)}` : k), esc: (s) => String(s), ico: (i) => `<svg ${i}>`, thumb: (p) => `/f?${p}`, mins: (s) => `${s}s left`,
     reelName: (s) => `R:${s}`, plainFail: () => "plain reason", homeStoriesHtml: () => "<STORIES>", p30PickHtml: () => "",
+    themes, uploads, vkLoad: () => {}, VK: { v: { chosen: ["vlog", "travel"] } }, vkName: (k) => k,
   };
   const names = Object.keys(env);
-  return new Function(...names, `${body("fjState")}\n${body("fjStage")}\n${body("fjHtml")}\nreturn { fjState, fjHtml, html: () => fjHtml(fjState()) };`)(...names.map((k) => env[k]));
+  return new Function(...names, `${body("fjState")}\n${body("fjStage")}\n${body("fjOwnHtml")}\n${body("fjHtml")}\nreturn { fjState, fjHtml, html: () => fjHtml(fjState()) };`)(...names.map((k) => env[k]));
 }
 
 test("nothing to say with no footage and no reel, and once a reel is booked or out", () => {
@@ -39,6 +40,18 @@ test("a reel made again with your own words is being made, not ready", () => {
   assert.equal(model({ reels: [again, reel({ slug: "cafe-2", rendered: true, status: "rendered" })] }).fjState().r.slug, "cafe-2", "another one that waits comes first");
   const board = readFileSync(new URL("../server/ui/js/36-storyboard.js", import.meta.url), "utf8");
   assert.match(board, /&v=\$\{revCache\[slug\]\?\.v \|\| 0\}/, "after a remake the cards show the new pictures");
+});
+
+test("the video described in the setup is offered first, with its kinds; the ready-made stories come after it (29 Dec 2026)", () => {
+  const html = model({ themes: { "my-theme": { title: "Weekend by train", own: true }, sunset: { title: "Sunset" } } }).fjHtml({ at: "pick" });
+  assert.match(html, /fj_c\.own\.t[\s\S]*class="primary big" data-fjmake="my-theme"[\s\S]*Weekend by train[\s\S]*vlog, travel[\s\S]*<details[\s\S]*<STORIES>/);
+  assert.doesNotMatch(html, /fj_c\.pick\.t|data-fjmake="sunset"/, "it is not asked again what the video is about");
+});
+test("files on their way in say how far they are, on Today", () => {
+  const m = model({ lib: 0, uploads: [{ state: "done", pct: 1 }, { state: "up", pct: .5 }] });
+  assert.deepEqual([m.fjState().at, m.fjState().job.done, m.fjState().job.pct], ["read", 1, 75]);
+  assert.match(m.html(), /fj_c\.copy\.t[\s\S]*1 \/ 2/);
+  assert.equal(model({ lib: 0, uploads: [{ state: "error", pct: .2 }] }).fjState(), null, "one that failed is not on its way");
 });
 
 test("the choice of a first story stands in the first screen, with the clips it will be made of (27 Dec 2026)", () => {

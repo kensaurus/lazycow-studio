@@ -6,6 +6,15 @@ async function loadWorkspaces() {
   try { wsView = await api("/api/workspaces"); } catch { wsView = null; }
   if (first && wsView && overview && atHome() && ["home", "setup"].includes(page)) renderHome(true);  // the sample cafe's button waits for this answer
   paintWsChip(); if (wsPanel) paintWs();
+  if (wsView?.pending) waitForSwitch();  // the page was loaded again while a project waits to open
+  if (first && wsView) wsOpened();
+}
+/** The project they waited for is open: say so, and what became of the videos that were left in the line. */
+function wsOpened() {
+  let was = null;
+  try { was = JSON.parse(sessionStorage.getItem("lc.ws.opened") || "null"); sessionStorage.removeItem("lc.ws.opened"); } catch { /* private window */ }
+  const n = wsView.list.find((x) => x.id === wsView.running)?.name;
+  if (was && n) toast(`${ico("check", "sm")} ${esc(tr("ws.opened", { n }))}${was.k ? ` ${esc(tr(was.k === 1 ? "ws.rest1" : "ws.rest", was))}` : ""}`, 12000);
 }
 /* ---------- All projects at once (owner, 14 Nov: "would be helpful if we can see all projects status and progress at
    once somewhere too - really bad uiux and user journey to keep pressing between different projects"). One card per
@@ -25,7 +34,7 @@ function projCard(x) {
   const bar = (pct) => `<span class="sbar"><i style="width:${Math.max(2, pct || 0)}%"></i></span>`;
   const head = `<div class="pjhead"><span class="wsdot big"></span><b class="pjname">${esc(x.name)}</b>
     ${x.here ? `<span class="chip ok">${tr("pj.here")}</span>` : x.open === false ? `<span class="chip">${tr("pj.closed")}</span>${why("pj.closedwhy")}` : `<span class="chip">${tr("pj.elsewhere")}</span>`}
-    <span class="grow"></span>${x.open === false ? `<button data-wsopen="1" data-kind="open">${ico("folder", "sm")}${tr("pj.openit")}</button>` : x.here ? "" : `<a class="btn" href="${escUrl(x.url)}" data-kind="open">${tr("pj.go")} ↗</a>`}</div>`;
+    <span class="grow"></span>${x.open === false ? `<button data-wsopen="${esc(x.id)}" data-kind="open">${ico("folder", "sm")}${tr("pj.openit")}</button>` : x.here ? "" : `<a class="btn" href="${escUrl(x.url)}" data-kind="open">${tr("pj.go")} ↗</a>`}</div>`;
   const has = wsView?.list?.find((w) => w.id === x.id), holds = has ? `<p class="pjholds">${esc(wmHolds(has))}</p>` : "";
   const need = x.here && overviewLoaded ? WN.live(WN.expand(WN.items())).length : null;  // this window's own project: the header's number
   if (x.open === false) return `<article class="pjcard" style="--ws:${esc(x.color || "#888")}">${head}${holds}</article>`;
@@ -60,16 +69,46 @@ function renderProjects() {
     ${projView.error ? `<p class="meta warnline">${ico("alert", "sm")} ${esc(projView.error)}</p>` : ""}
     <div class="pjgrid">${(projView.list || []).map(projCard).join("")}</div>`;
 }
+/** A project's name as a person knows it: the main one, never renamed, goes by the name given in Settings while it is open. */
+function wsSaid(w) {
+  const own = brandView?.name && brandView.name !== "Lazycow" ? brandView.name : "";
+  return w?.id === "main" && w.name === "Main" ? (w.id === wsView?.running && own) || tr("ws.main") : w?.name || "";
+}
 function paintWsChip() {
   const ws = wsView?.list?.find((x) => x.id === wsView.running);
   const b = $("#wsBtn"); if (!b || !ws) return;
   b.style.setProperty("--ws", ws.color); $("#app").style.setProperty("--ws", ws.color);
   // The project name always shows, Main included (a studio with no STUDIO_WORKSPACE hides the other .workspace labels).
-  const nm = b.querySelector(".wsname"); const own = brandView?.name && brandView.name !== "Lazycow" ? brandView.name : "", said = ws.id === "main" && ws.name === "Main" ? own || tr("ws.main") : ws.name; nm.textContent = said; nm.hidden = false;  // a studio nobody named yet
-  b.title = `${tr("ws.title")}: ${said}`;
+  const nm = b.querySelector(".wsname"), said = wsSaid(ws); nm.textContent = said; nm.hidden = false;  // a studio nobody named yet
+  const p = wsView.pending; let to = b.querySelector(".wsto");
+  if (p && !to) { nm.insertAdjacentHTML("afterend", '<span class="wsto"></span>'); to = b.querySelector(".wsto"); }
+  if (to) { to.hidden = !p; to.textContent = p ? `› ${p.name} ${p.busy ? `${p.pct}%` : "…"}` : ""; }
+  b.title = `${tr("ws.title")}: ${said}${p ? ` · ${tr("ws.waiting", { n: p.name })}` : ""}`;
   b.hidden = false;
   // The name given in Settings, on every page: read once (only Settings knew it).
   if (!brandView && ws.id === "main" && ws.name === "Main" && !paintWsChip.asked) { paintWsChip.asked = true; api("/api/brand").then((x) => { brandView ||= x; paintWsChip(); }).catch(() => {}); }
+}
+/* While another project waits to open: what is finished first, how far it is, and what happens to the rest. The words and
+   the bar move every 3 s (waitForSwitch), without redrawing the buttons under someone's hand. */
+const wsOpenNow = (p) => p.busy ? tr("ws.now", { v: (reelName(p.slug) || p.slug).replace(/[.。]\s*$/, ""), s: jobLabel(p.label) }) : tr("ws.nownone");
+const wsOpenWhen = (p) => !p.busy ? "" : p.left != null ? mins(p.left) : `${p.pct}%`;
+function wsOpening() {
+  const p = wsView.pending; if (!p) return "";
+  const there = wsView.elsewhere?.[p.id], from = wsSaid(wsView.list.find((x) => x.id === wsView.running)), n = p.after === "all" ? p.busy : p.paused;
+  return `<section class="wsopen" data-kind="${esc(`${p.id} ${p.after} ${n}`)}" aria-label="${esc(tr("ws.switching", { n: p.name }))}">
+    <div class="wso-h"><b>${esc(tr("ws.switching", { n: p.name }))}</b><span class="wso-t">${esc(wsOpenWhen(p))}</span></div>
+    <span class="sbar big" role="progressbar" aria-label="${esc(wsOpenNow(p))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.pct}"><i style="width:${Math.max(2, p.pct)}%"></i></span>
+    <p class="wso-now">${esc(wsOpenNow(p))}</p>
+    ${n > (p.after === "all" ? 1 : 0) ? `<p class="meta">${esc(tr(p.after === "all" ? "ws.all" : n === 1 ? "ws.rest1" : "ws.rest", { k: n, p: from }))}</p>` : ""}
+    <div class="row">${there ? `<a class="btn" href="${escUrl(there)}" target="_blank" rel="noopener" data-kind="open">${esc(tr("ws.there"))} ↗</a>` : ""}<button type="button" data-wscancel="1" data-kind="quiet">${esc(tr("ws.stay", { p: from }))}</button>
+      ${p.after === "all" ? `<button type="button" class="linkish" data-wsafter="one">${esc(tr("ws.sooner"))}</button>` : p.paused ? `<button type="button" class="linkish" data-wsafter="all">${esc(tr("ws.finish", { k: p.paused + p.busy }))}</button>` : ""}</div></section>`;
+}
+function wsOpeningMoves() {
+  const p = wsView?.pending, at = $("#wsModal .wsopen"); if (!at || !p) return !p === !at;
+  if (at.dataset.kind !== `${p.id} ${p.after} ${p.after === "all" ? p.busy : p.paused}`) return false;
+  at.querySelector(".wso-t").textContent = wsOpenWhen(p); at.querySelector(".wso-now").textContent = wsOpenNow(p);
+  at.querySelector(".sbar").setAttribute("aria-valuenow", p.pct); at.querySelector(".sbar i").style.width = `${Math.max(2, p.pct)}%`;
+  return true;
 }
 function paintWs() {
   let host = $("#wsModal");
@@ -83,7 +122,9 @@ function paintWs() {
   const line = (w) => {
     const x = sum[w.id], ps = x?.posts, there = wsView.elsewhere?.[w.id];
     const posts = ps?.booked ? tr(ps.booked === 1 ? "ws.booked1" : "ws.bookedn", { n: ps.booked }) + (ps.next ? ` · ${tr("ws.next", { t: whenText(ps.next.at) })}` : "") : "";
-    return [w.id === here ? "" : there ? tr("ws.therenote", { m: mine.name || "" }) : "", wmHolds(w), posts].filter(Boolean).join(" · ");
+    // Two of one name, from before that was refused: their folders tell them apart.
+    const twin = wsView.list.some((y) => y.id !== w.id && y.name === w.name) ? tr("ws.twin", { f: String(w.data || w.id).split(/[\\/]/).pop() }) : "";
+    return [twin, w.id === here ? "" : there ? tr("ws.therenote", { m: wsSaid(mine) }) : "", wmHolds(w), posts].filter(Boolean).join(" · ");
   };
   const more = (w) => `<div class="wsmore">${wmHtml(w)}
       ${WM.show ? "" : `<b class="wmset">${esc(tr("wm.set"))}</b><label><span class="meta">${tr("ws.name")}</span><input data-wsname="${esc(w.id)}" value="${esc(w.name)}" maxlength="40"></label>
@@ -92,29 +133,35 @@ function paintWs() {
       ${w.id === here || w.main ? "" : `<p><button type="button" class="linkbtn" data-wsforget="${esc(w.id)}" data-kind="drop">${ico("x", "sm")}${tr("ws.forget")}</button></p>`}`}</div>`;
   const row = (w) => {
     const cur = w.id === here, there = wsView.elsewhere?.[w.id], open = wsMore === w.id, sub = line(w);
-    const inner = `<span class="wstile" aria-hidden="true">${esc([...String(w.name || "?")][0].toUpperCase())}</span><span class="wstext"><b>${esc(w.name)}</b>${sub ? `<span class="meta">${esc(sub)}</span>` : ""}</span>`;
+    const inner = `<span class="wstile" aria-hidden="true">${esc([...(wsSaid(w) || "?")][0].toUpperCase())}</span><span class="wstext"><b>${esc(wsSaid(w))}</b>${sub ? `<span class="meta">${esc(sub)}</span>` : ""}</span>`;
     const go = `<span class="wsgo">${tr("ws.switch")}${there || wsView.pinned ? " ↗" : ""}</span>`;
     return `<li class="${cur ? "cur" : ""}" style="--ws:${esc(w.color)}"><div class="wsline">${cur ? `<div class="wsmain" aria-current="true">${inner}<span class="wsnow">${ico("check", "sm")}${tr("ws.current")}</span></div>`
       : there ? `<a class="wsmain" href="${escUrl(there)}" target="_blank" rel="noopener">${inner}${go}</a>` : `<button type="button" class="wsmain" data-wsgo="${esc(w.id)}" data-kind="open">${inner}${go}</button>`}
       <button type="button" class="icon" data-wsmore="${esc(w.id)}" aria-expanded="${open}" aria-label="${esc(tr("ws.more", { n: w.name }))}" title="${esc(tr("ws.more", { n: w.name }))}" data-kind="quiet"><span aria-hidden="true">•••</span></button></div>${open ? more(w) : ""}</li>`;
   };
-  const form = () => `<form class="wsnew" data-wsnew="1"><label><span class="meta">${tr("ws.name")}</span><input name="name" required maxlength="40" placeholder="${esc(tr("ws.nameph"))}"></label>
+  const form = () => `<form class="wsnew" data-wsnew="1"><label><span class="meta">${tr("ws.name")}</span><input name="name" required maxlength="40" placeholder="${esc(tr("ws.nameph"))}"></label><div class="wsclash" role="alert"></div>
       ${why("ws.note")}
       <details><summary>${esc(tr("ws.options"))}</summary><label><span class="meta">${tr("ws.source")}</span><input name="source" placeholder="${esc(tr("ws.sourceph"))}"></label>
       <fieldset><legend class="meta">${tr("ws.nets")}</legend><div class="netpick">${POST_NETS.filter((n) => chanOf(n)).map((n) => `<label class="np">${netLogo(chOf(n), 18)}<input type="checkbox" name="net" value="${esc(chOf(n))}" ${["youtube", "tiktok"].includes(n) ? "checked" : ""}>${esc(NET_NAME[n] || n)}</label>`).join("")}</div></fieldset></details>
       <div class="row"><button class="primary" type="submit" data-kind="do">${ico("plus", "sm")}${tr("ws.create")}</button><button type="button" data-wsnewx="1" data-kind="quiet">${tr("ws.cancel")}</button></div></form>`;
   host.innerHTML = `<div class="dscrim" data-wsclose="1"></div><div class="wsbox" role="dialog" aria-modal="true" aria-label="${esc(tr("ws.title"))}">
     <div class="dh"><b>${tr("ws.title")}</b><span class="grow"></span><button class="icon" data-wsclose="1" aria-label="${esc(tr("src.close"))}">${ico("x", "sm")}</button></div>
-    ${wsView.pending ? `<div class="notice warn" role="status">${ico("clock", "sm")}<span>${tr("ws.pending", { n: esc(wsView.pending.name), k: wsView.pending.busy })}${wsView.pending.what ? " " + tr("ws.pendingwhat", { w: esc(wsView.pending.what) }) : ""}${wsView.elsewhere?.[wsView.pending.id] ? ` <a href="${escUrl(wsView.elsewhere[wsView.pending.id])}" target="_blank" rel="noopener">${tr("ws.there")} ↗</a>` : ""}</span><button data-wscancel="1" data-kind="quiet">${tr("ws.cancel")}</button></div>` : ""}
+    ${wsOpening()}
     <ul class="wslist">${wsView.list.map(row).join("")}</ul>
-    ${booked && wsView.list.some((w) => w.id !== here && !wsView.elsewhere?.[w.id]) ? `<p class="wswait">${ico("clock", "sm")}<span>${esc(tr(booked === 1 ? "ws.autonote1" : "ws.autonote", { n: booked, p: mine.name || "" }))}</span></p>` : ""}
+    ${booked && wsView.list.some((w) => w.id !== here && !wsView.elsewhere?.[w.id]) ? `<p class="wswait">${ico("clock", "sm")}<span>${esc(tr(booked === 1 ? "ws.autonote1" : "ws.autonote", { n: booked, p: wsSaid(mine) }))}</span></p>` : ""}
     ${wsNew ? form() : `<div class="wsfoot"><button class="primary" data-wsnewopen="1" data-kind="do">${ico("plus", "sm")}${tr("ws.new")}</button><span class="grow"></span>
       ${wsView.list.length > 1 ? `<a class="linkish" href="#/projects" data-wsclose="1">${tr("pj.all")}</a>` : ""}
       <label class="linkish wsimp" tabindex="0">${tr("ws.import")}<input type="file" accept=".zip,.json,application/zip,application/json" data-wsimport="1" hidden></label></div>`}</div>`;
 }
 document.addEventListener("click", async (e) => {
   const t = e.target;
-  if (t.closest("[data-wsopen], #wsBtn")) { wsPanel = true; wsNew = false; wsMore = ""; paintWs(); loadWorkspaces(); loadProjects(); return; }
+  const from = t.closest("[data-wsopen], #wsBtn"), wanted = from?.dataset.wsopen;
+  if (from) {
+    wsPanel = true; wsNew = false; wsMore = ""; paintWs(); const seen = loadWorkspaces(); loadProjects();
+    // "Open it" on a project's card opens it: the list with a second Open under it was one press too many (30 Dec 2026).
+    if (wanted && wanted !== "1") { await seen; const w = wsView?.list?.find((x) => x.id === wanted); if (w && wsView.running !== wanted) try { await switchProject(wanted, w.name); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); } }
+    return;
+  }
   if (!wsPanel) return;
   if (t.closest("[data-wsclose]")) { wsPanel = false; paintWs(); return; }
   const mb = t.closest("[data-wsmore]");
@@ -128,8 +175,12 @@ document.addEventListener("click", async (e) => {
     if (fg) { if (!(await askDrop(tr("ws.askforget")))) return; wsView = await post("/api/workspaces/forget", { id: fg.dataset.wsforget }); paintWs(); return; }
     const go2 = t.closest("[data-wsgo]");
     if (go2) { const w = wsView.list.find((x) => x.id === go2.dataset.wsgo); return await switchProject(go2.dataset.wsgo, w?.name || ""); }
+    const aft = t.closest("[data-wsafter]");
+    if (aft) { wsView = { ...wsView, ...await post("/api/workspaces/switch", { id: wsView.pending.id, whenIdle: true, after: aft.dataset.wsafter }) }; paintWs(); paintWsChip(); $("#wsModal [data-wscancel]")?.focus(); return; }
+    const use = t.closest("[data-wsuse]");
+    if (use) { const f = use.closest("form"); f.elements.name.value = use.dataset.wsuse; f.requestSubmit(); return; }
     if (t.closest("[data-wscancel]")) {
-      wsView = await post("/api/workspaces/switch", { cancel: true }); paintWs();
+      wsView = await post("/api/workspaces/switch", { cancel: true }); paintWs(); paintWsChip();
       // The work ended a moment before Cancel arrived: the studio is already opening the other project.
       if (wsView.active !== wsView.running) { toast(`${ico("clock", "sm")} ${esc(tr("ws.toolate", { n: wsView.list.find((x) => x.id === wsView.active)?.name || wsView.active }))}`, 10000); waitForSwitch(); }
       return;
@@ -167,8 +218,9 @@ async function switchProject(id, name) {
   // Renders or uploads still running: the studio switches by itself when they end (never cuts one off).
   const r = await post("/api/workspaces/switch", { id, whenIdle: true });
   if (r.waiting) {
-    wsView = { ...wsView, ...r }; paintWs();
-    toast(`${ico("clock", "sm")} ${tr("ws.waiting", { n: name, k: r.waiting })}`, 10000);
+    wsView = { ...wsView, ...r }; paintWs(); paintWsChip();
+    $("#wsModal .wsopen")?.scrollIntoView({ block: "nearest" });
+    if (!wsPanel) toast(`${ico("clock", "sm")} ${esc(tr("ws.waiting", { n: name }))}`, 8000);
     waitForSwitch();
     return;
   }
@@ -187,33 +239,46 @@ async function openInMain(id, name) {
     if (err.code === "pinned" && err.url) return toast(`${ico("folder", "sm")} ${esc(tr("ws.byhand", { n: name }))} <a href="${escUrl(err.url)}" target="_blank" rel="noopener">${esc(tr("ws.main"))} ↗</a>`, 20000);
     throw err.code === "no_main" ? new Error(tr("ws.nomain", { n: name, p: wsView.list.find((x) => x.id === wsView.pinned)?.name || wsView.pinned })) : err;
   }
-  if (r.waiting) return toast(`${ico("clock", "sm")} ${esc(tr("ws.waiting", { n: name, k: r.waiting }))} <a href="${escUrl(r.url)}">${esc(tr("ws.main"))} ↗</a>`, 15000);
+  if (r.waiting) return toast(`${ico("clock", "sm")} ${esc(tr("ws.waiting", { n: name }))} <a href="${escUrl(r.url)}">${esc(tr("ws.main"))} ↗</a>`, 15000);
   location.href = r.url;
 }
 /* While a switch waits for jobs, the page watches for the restart and opens the new project when it is up. */
 function waitForSwitch() {
+  if (waitForSwitch.on) return;
+  waitForSwitch.on = true;
   // Reload when the studio runs another project. Waiting to see it down missed a restart quicker than one poll, and
   // the page stayed on the old project while the studio ran the new one.
   const started = Date.now(), from = wsView?.running || "main";
   const tick = async () => {
     let v = null;
     try { v = await api("/api/workspaces"); } catch { /* restarting on the new project */ }
-    if (v && v.running !== from) { location.href = "/#/"; location.reload(); return; }
-    if (v && !v.pending && v.active === from) return;  // cancelled: nothing left to wait for
-    if (Date.now() - started < 3 * 3600e3) setTimeout(tick, 3000);
+    if (v && v.running !== from) {
+      try { sessionStorage.setItem("lc.ws.opened", JSON.stringify({ k: wsView?.pending?.paused || 0, p: wsView?.list?.find((x) => x.id === from)?.name || "" })); } catch { /* private window */ }
+      location.href = "/#/"; location.reload(); return;
+    }
+    if (v) { wsView = v; paintWsChip(); if (wsPanel && !wsOpeningMoves()) paintWs(); }
+    if (v && !v.pending && v.active === from) { waitForSwitch.on = false; return; }  // cancelled: nothing left to wait for
+    if (Date.now() - started < 12 * 3600e3) setTimeout(tick, 3000); else waitForSwitch.on = false;
   };
   setTimeout(tick, 3000);
 }
 document.addEventListener("submit", async (e) => {
   const f = e.target.closest("[data-wsnew]"); if (!f) return;
   e.preventDefault();
-  const fd = new FormData(f);
+  const fd = new FormData(f), go = f.querySelector("[type=submit]"), clash = f.querySelector(".wsclash");
+  if (go.disabled) return;  // a second press while the first is worked on made a second project
+  go.disabled = true; clash.innerHTML = "";
   try {
     wsView = await post("/api/workspaces", { name: fd.get("name"), source: String(fd.get("source") || "").trim() || undefined, networks: fd.getAll("net") });
     wsNew = false; paintWs();
-    toast(`${ico("check", "sm")} ${tr(wsView.back ? "ws.back" : "ws.made", { n: String(fd.get("name")) })}`, 6000);
+    toast(`${ico("check", "sm")} ${tr(wsView.back ? "ws.back" : "ws.made", { n: esc(String(fd.get("name"))) })}`, 2500);
     if (wsView.made) await switchProject(wsView.made, String(fd.get("name")));  // a new project is made to be used: open it
-  } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+  } catch (err) {
+    if (err.code !== "name_taken" || !f.isConnected) return toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000);
+    const { id, name, free } = err.said;
+    clash.innerHTML = `<p>${esc(tr("ws.taken", { n: name }))}</p><div class="row">${id === wsView.running ? "" : `<button type="button" data-wsgo="${esc(id)}" data-kind="open">${esc(tr("ws.openthat", { n: name }))}</button>`}<button type="button" data-wsuse="${esc(free)}" data-kind="quiet">${esc(tr("ws.usefree", { n: free }))}</button></div>`;
+    f.elements.name.focus(); f.elements.name.select();
+  } finally { go.disabled = false; }
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && wsPanel) { wsPanel = false; paintWs(); } });
 // Esc closes the footage viewer and the folder picker, as it closes every other dialog.

@@ -11,7 +11,7 @@ import { daysLook, footLooks } from "../shared-reads.mjs";
 
 /** @param {Record<string, any>} use */
 export function editorRoutes(use) {
-  const { PREMISE_PARTS, ask, askWorker, jobs, diskGuard, startRender, broadcast, jobView, send, body } = use;
+  const { PREMISE_PARTS, VIDEO_KINDS, ask, askWorker, jobs, diskGuard, startRender, broadcast, jobView, send, body } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     if (req.method === "POST" && url.pathname === "/api/assemble") {
       const b = await body(req);
@@ -157,18 +157,33 @@ export function editorRoutes(use) {
         if (b[k] !== "auto" && !known.includes(b[k])) return send(res, 400, { error: `${k} must be auto or one of ${known.join(", ")}` });
         shape[k] = b[k];
       }
+      // 29 Dec 2026 (py/studio/kinds.py): the kind of video. Left out, the project's own kinds take turns; "none" is no kind.
+      if (b.kind !== undefined && b.kind !== null && b.kind !== "" && b.kind !== "auto") {
+        if (b.kind !== "none" && !VIDEO_KINDS.includes(b.kind)) return send(res, 400, { error: `kind must be auto, none or one of ${VIDEO_KINDS.join(", ")}` });
+        shape.kind = b.kind;
+      }
       const mk = { slug: `make-${Date.now().toString(36)}`, kind: "make", status: "running", queued: Date.now(), started: Date.now(), lines: [], stage: 0, stages: 1, done: 0, of: themesIn.length, label: "picking footage" };
       jobs.set(mk.slug, mk); broadcast("job", mk, true);
       for (const t of themesIn) {
         mk.label = `picking footage for ${t}`; broadcast("job", mk, true);
         if (unknown.includes(t)) { mk.lines.push(`${t}: no such theme. ${themesHere.length ? `Themes here: ${themesHere.slice(0, 20).join(", ")}` : "This project has none yet"}`); mk.done++; continue; }
-        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["long", "walk", "take", "auto"].includes(b.cut) ? b.cut : "short", vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(b.asks === true ? { asks: true } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); if (b.render !== false) startRender(m.slug); } }
+        try { for (const m of await askWorker({ cmd: "autopilot", themes: [t], since: b.since || null, faces: !!b.faces, cut: ["short", "long", "walk", "take", "auto"].includes(b.cut) ? b.cut : null, vary: b.vary !== false, ...(typeof b.learned === "boolean" ? { learned: b.learned } : {}), ...(b.asks === true ? { asks: true } : {}), ...(preset ? { preset } : {}), ...shape })) { made.push(m); if (b.render !== false) startRender(m.slug); } }
         catch (e) { console.error(`[autopilot] ${t}: ${e.message || e}`); mk.lines.push(`${t}: ${String(e.message || e).split(/\r?\n/)[0]}`); }
         mk.done++; broadcast("job", mk, true);
       }
       Object.assign(mk, { status: made.length || !themesIn.length ? "done" : "error", ended: Date.now(), label: `${made.length} new reel${made.length === 1 ? "" : "s"} ${b.render === false ? "planned" : "queued"}`, result: { made } });
       broadcast("job", mk, true);
       return send(res, 200, { made, failed: mk.lines });  // failed: "theme: why" for each theme that made nothing
+    }
+    /* The broad kinds of video this project makes (py/studio/kinds.py): every new reel is made as one of them, in turn. */
+    if (url.pathname === "/api/kinds" && (req.method === "GET" || req.method === "POST")) {
+      if (req.method === "POST") {
+        const b = await body(req), odd = Array.isArray(b.kinds) ? b.kinds.find((k) => !VIDEO_KINDS.includes(k)) : "";
+        if (odd !== undefined) return send(res, 400, { error: `kinds: a list of up to three of ${VIDEO_KINDS.join(", ")}` });
+        if (new Set(b.kinds).size > 3) return send(res, 400, { error: "kinds: at most 3" });
+        await ask({ cmd: "live", action: "settings", set: { drafts: { kinds: b.kinds } } });
+      }
+      return send(res, 200, await ask({ cmd: "kinds" }));
     }
     if (req.method === "POST" && url.pathname === "/api/remix") {
       const b = await body(req);

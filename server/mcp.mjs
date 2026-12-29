@@ -253,6 +253,8 @@ const AI_TOOLS = ["review", "sharpen", "slowmo", "living", "foley", "behind", "m
    has no shared/; test/product.test.mjs keeps the two in step). */
 /* Word recipes a reel can be staged with: the keys of shared/looks.json "recipes" (inlined for the same reason;
    test/looks.test.mjs keeps the two in step). */
+/** The kinds of video: the ids of shared/video-kinds.json (inlined for the same reason; test/video-kinds.test.mjs keeps them in step). */
+const VIDEO_KINDS = ["advert", "explainer", "viral", "teaching", "animation", "vlog", "travel", "music", "dj", "product", "behind", "event"];
 const REEL_RECIPES = ["countdown", "timeline", "pov", "altitude", "report", "myth", "packing", "route", "quiz"];
 const PRODUCT_PRESETS = ["appstore-iphone", "appstore-iphone-55", "appstore-ipad", "play-promo", "social-9x16", "social-1x1"];
 const KIT_NAME = "^[a-z0-9]+(-[a-z0-9]+)*$";
@@ -703,7 +705,8 @@ const TOOLS = [
         render: { type: "boolean", default: true, description: "false: plan only, nothing is rendered. Look at it with reel_storyboard, exchange a picture with swap_shot, then render_reel." },
         since: { type: "string", pattern: DATE, description: "Use footage shot on or after this date (YYYY-MM-DD). Default: the last 60 days." },
         faces: { type: "boolean", default: false, description: "Allow clips with faces (they then need consent or Blur faces before approval)." },
-        cut: { type: "string", enum: ["short", "long", "walk", "take", "auto"], default: "short", description: "auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take: two held shots of about 12 s, one line (20-30 s), the closest to a camera time-lapse; long = a 40-60 s explainer for LinkedIn and Facebook; walk = a 25-40 s site walk: five long, calm shots (5-9 s each) like a camera time-lapse, for Shorts, Reels and TikTok." },
+        kind: { type: "string", enum: ["auto", "none", ...VIDEO_KINDS], default: "auto", description: "The kind of video, which decides the cut, pace, sound and words you leave open: advert, explainer, viral, teaching, animation, vlog, travel, music (background music), dj (live sets), product, behind (the scenes), event. auto = the project's own kinds take turns (video_kinds); none = no kind." },
+        cut: { type: "string", enum: ["short", "long", "walk", "take", "auto"], description: "Left out: the kind of video decides, and without one it is short. auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take: two held shots of about 12 s, one line (20-30 s), the closest to a camera time-lapse; long = a 40-60 s explainer for LinkedIn and Facebook; walk = a 25-40 s site walk: five long, calm shots (5-9 s each) like a camera time-lapse, for Shorts, Reels and TikTok." },
         vary: { type: "boolean", default: true, description: "Give each reel a different text layout and effects." },
         mood: { type: "string", enum: ["calm", "steady", "lively"], description: "The pace of a short reel's cuts and the tempo of its track: calm = long shots and a slow track, lively = quick cuts; a field report keeps its own calm pace. Leave out to let each reel draw one (what was seen least lately, and what worked once enough posts are measured)." },
         arc: { type: "string", enum: ["build", "settle", "pulse", "even"], description: "How a short reel's shot lengths move: build = shots get shorter towards the end, settle = quick cuts first then longer shots, pulse = short and long in turn, even = an even pace. Every arc opens on a short hook shot and ends on a held shot. Leave out to draw one." },
@@ -726,7 +729,7 @@ const TOOLS = [
       const shape = { ...(a.mood ? { mood: a.mood } : {}), ...(a.arc ? { arc: a.arc } : {}), ...(a.treatments === false ? { treatments: false } : {}) };
       const kind = { format: preset.preset ? undefined : a.format || "auto", sound: a.sound || "auto", text: a.text || "auto" };
       const asks = a.asks === true ? { asks: true } : {};
-      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || "short", vary: a.vary !== false, render: a.render !== false, ...asks, ...preset, ...shape, ...kind }, { timeoutMs: 600_000 });
+      const r = await studio("POST", "/api/autopilot", { themes: a.themes || [], since: a.since || null, faces: !!a.faces, cut: a.cut || null, kind: a.kind || "auto", vary: a.vary !== false, render: a.render !== false, ...asks, ...preset, ...shape, ...kind }, { timeoutMs: 600_000 });
       const made = r.made || [];
       if (!made.length) {
         const why = (r.failed || []).join(" ");
@@ -735,6 +738,17 @@ const TOOLS = [
         throw new ToolError(`No reels were made. ${why}${missing.length ? ` There is no theme called ${missing.join(", ")}.` : ""} ${known.length ? `Themes here: ${known.join(", ")}. With the right theme, add footage (add_footage_folder) or try an earlier since date.` : "This project has no themes yet: add a starter story with add_theme_preset, or try the sample cafe with switch_project {\"id\":\"sample\"}."}`.replace(/ {2,}/g, " "));
       }
       return reply(`${a.render === false ? "Planned" : "Queued"} ${made.length} reel${made.length === 1 ? "" : "s"}${a.render === false ? "" : " to render"}: ${made.map((m) => `${m.slug}${m.premise ? ` (${m.premise})` : ""}`).join(", ")}. ${a.render === false ? "Nothing is rendered yet: look at each with reel_storyboard, then render_reel." : `Check progress with job_status; when it is done, the owner watches and approves it at ${REVIEW}.`}`, made);
+    },
+  },
+  {
+    name: "video_kinds",
+    title: "Kinds of video this project makes",
+    description: "Read or set the broad kinds of video a project makes: advert, explainer, viral, teaching, animation, vlog, travel, music, dj, product, behind, event. New reels take turns at them, and the cut, pace, sound and words follow. Leave kinds out to only read. Up to three; an empty list means any kind.",
+    inputSchema: { type: "object", properties: { kinds: { type: "array", maxItems: 3, uniqueItems: true, items: { type: "string", enum: VIDEO_KINDS }, description: "The whole list. Only what the person asked for." } }, additionalProperties: false },
+    annotations: { title: "Kinds of video this project makes", ...LOCAL_WRITE },
+    async run(a) {
+      const v = Array.isArray(a.kinds) ? await studio("POST", "/api/kinds", { kinds: a.kinds }) : await studio("GET", "/api/kinds");
+      return reply(`${v.chosen.length ? `This project makes: ${v.chosen.join(", ")}.` : "No kind is chosen: any kind is made."}\n${v.kinds.map((/** @type {any} */ k) => `- ${k.id}: ${k.name.en}. ${k.about.en}`).join("\n")}`, v);
     },
   },
   {
@@ -1806,10 +1820,11 @@ const TOOLS = [
   {
     name: "switch_project",
     title: "Switch project",
-    description: "Open another project. The studio restarts on that project's folders (a few seconds); it refuses while any job is still running. Every later tool call works on the new project. The id \"sample\" makes and opens the sample cafe: ten public-domain clips and no networks, to try the studio without footage of your own; it then drafts one reel by itself.",
+    description: "Open another project. The studio restarts on that project's folders (a few seconds). While videos are being made it refuses, unless wait is given: then it opens by itself later. Every later tool call works on the new project. The id \"sample\" makes and opens the sample cafe: ten public-domain clips and no networks, to try the studio without footage of your own; it then drafts one reel by itself.",
     inputSchema: {
       type: "object",
-      properties: { id: { type: "string", pattern: "^[a-z0-9-]+$", description: "Project id from list_projects (\"main\" is the first one), or \"sample\" for the sample cafe." } },
+      properties: { id: { type: "string", pattern: "^[a-z0-9-]+$", description: "Project id from list_projects (\"main\" is the first one), or \"sample\" for the sample cafe." },
+        wait: { type: "string", enum: ["one", "all"], description: "While videos are being made: one = open after the video being made (the others keep their place and go on when their project is open again); all = finish the whole line first. Left out: refuse." } },
       required: ["id"],
       additionalProperties: false,
     },
@@ -1819,7 +1834,9 @@ const TOOLS = [
       if (a.id === "sample" && !before.list?.some((/** @type {{id: string}} */ w) => w.id === "sample"))  // a project of that name comes first
         a = { id: (await studio("POST", "/api/workspaces/sample", {}, { timeoutMs: 5 * 60_000 })).made };
       if (before.running === a.id) return reply(`${a.id} is already open.`);
-      await studio("POST", "/api/workspaces/switch", { id: a.id });
+      const asked = await studio("POST", "/api/workspaces/switch", { id: a.id, ...(a.wait ? { whenIdle: true, after: a.wait } : {}) });
+      const p = asked.pending;
+      if (p) return reply(`${p.name} opens by itself later. It waits for ${p.busy} ${p.busy === 1 ? "video" : "videos"} (now ${p.what}${p.left == null ? "" : `, about ${Math.max(1, Math.round(p.left / 60))} min`}).${p.paused ? ` ${p.paused} more keep their place and go on when their project is open again.` : ""} Until then every tool works on ${before.running}. list_projects shows when it is open.`);
       // The studio hands its port to a fresh copy of itself: wait for that copy to answer.
       const until = Date.now() + 30_000;
       while (Date.now() < until) {
@@ -2672,6 +2689,7 @@ const ASKED_AS = {
   list_themes: "genre topic subject | テーマ一覧 テーマ 題材",
   add_theme_preset: "new theme genre starter story first cafe shop restaurant inn guesthouse campsite | テーマを追加 新しいテーマ",
   add_footage_folder: "add my videos photos footage folder import load drive directory | 素材を追加 フォルダを追加 動画を追加 写真を追加 動画を取り込 フォルダを読",
+  video_kinds: "type category genre style advert ad explainer viral teaching tutorial animation vlog travel music bgm dj product event | 動画の種類 ジャンル 広告 解説 バズ 教える アニメ 旅 音楽",
   make_reels: "create generate new video automatic | リールを作 動画を作 新しいリール 自動で作 生成",
   make_reel: "create one video | リールを1本 一本だけ作",
   reel_storyboard: "words captions match pictures frames alternatives which line shot other clip before rendering mismatch | 絵コンテ 文字と映像 字幕と映像 場面ごと 別の映像 映像が合",

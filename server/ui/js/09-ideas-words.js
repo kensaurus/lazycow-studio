@@ -495,7 +495,7 @@ function tdCut(made) {
 function tdKind(made) {
   const k = made?.kind; if (!k && !made?.leftOut) return "";
   const parts = (k?.fellBack || []).map((p) => tr(`td_kind.p.${p}`)).join(lang === "ja" ? "・" : ", ");
-  return [k ? (lang === "ja" ? k.wordsJa || k.words : k.words) : "", parts ? tr("td_kind.fb", { p: parts }) : "",
+  return [k?.video ? (lang === "ja" ? k.video.ja : k.video.en) : "", k ? (lang === "ja" ? k.wordsJa || k.words : k.words) : "", parts ? tr("td_kind.fb", { p: parts }) : "",
     made.leftOut ? tr("td_kind.left", { n: made.leftOut }) : ""].filter(Boolean).join(" · ");
 }
 function tdWhyChip(slug) {

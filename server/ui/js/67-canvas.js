@@ -24,10 +24,10 @@ const CV_AT = [
   { id: "week", ask: "pace", sets: ["goals.film", "goals.make", "goals.post"], art: `<i></i>`.repeat(7) },
   { id: "rules", ask: "prices", sets: ["project.noPrices", "project.banned"], art: `<svg viewBox="0 0 60 34"><path d="M2 17 16 2h42v30H16z"/><circle cx="17" cy="17" r="3"/></svg>` },
   { id: "clock", ask: "zone", sets: ["project.timezone"], art: `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><path d="M50 26v24h16"/></svg>` },
-  { id: "film", ask: "story", sets: ["theme.preset", "theme.add"], art: `<svg viewBox="0 0 60 60"><path d="M22 16v28l24-14z"/></svg>` },
+  { id: "film", ask: "video", sets: ["drafts.kinds", "theme.preset", "theme.add"], art: `<svg viewBox="0 0 60 60"><path d="M22 16v28l24-14z"/></svg>` },
   { id: "more", ask: "", sets: [], art: "" },
 ];
-const CV_STEPS = CV_AT.filter((a) => a.ask && a.id !== "film");  // the poster follows from what it is
+const CV_STEPS = [CV_AT.find((a) => a.id === "film"), ...CV_AT.filter((a) => a.ask && a.id !== "film")];  // the kinds of video come first
 const cvAt = (set, type = "") => (CV_AT.find((a) => a.sets.includes(set)) || CV_AT.find((a) => a.id === (type === "preset" || type === "theme" ? "film" : "more"))).id;
 const cvId = (r) => (r.adds ? r.key : r.set);
 
@@ -50,6 +50,7 @@ function cvWords(v) {
 const cvWhole = (t) => String(t).split("\n").map((line) => cvWords(line).map((w) => `<span class="w">${esc(w.trimEnd())}</span>${w.endsWith(" ") ? " " : ""}`).join("")).join("<br>");
 const cvNameNow = () => [...(cvPlan()?.had || []), ...(cvPlan()?.rows || [])].find((r) => r.set === "project.name")?.to || tr("cv.yourname");
 const cvBars = (v, cow = true) => cvNth(Array.from({ length: Math.max(7, Math.min(v, 14)) }, (_, i) => i < v), (on, at) => `<i class="${on ? "on" : ""}" ${at}>${on && cow ? pxCow() : ""}</i>`);
+const cvKindName = (id) => spSay(sp.v?.chat?.kinds?.find((k) => k.id === id)?.name) || id;
 const cvAboutNow = () => [...(cvPlan()?.had || []), ...(cvPlan()?.rows || [])].find((r) => r.set === "project.about")?.to || "";
 /** What one row of the plan looks like on the page: [class, inside]. */
 function cvLook(r) {
@@ -57,6 +58,7 @@ function cvLook(r) {
   if (r.set === "project.name") { let n = 0; return ["name", `<b aria-label="${esc(v)}">${cvWords(v).map((w) => `<span class="w" aria-hidden="true">${[...w.trimEnd()].map((c) => `<span style="--i:${n++}">${esc(c)}</span>`).join("")}</span>${w.endsWith(" ") ? " " : ""}`).join("")}</b>`]; }
   if (r.set === "project.about") return ["about", `<div class="cv-win">${cvScene(r.kind || cvKind(v))}<i></i><i></i></div><p>${esc(v)}</p>`];
   if (r.set === "project.timezone") return ["clock", cvClock(v)];
+  if (r.type === "kinds") return ["kinds", v.map((k, i) => `<button type="button" data-cvask="video" data-kind="quiet" style="--i:${i}">${cvScene(k, true)}<b>${esc(cvKindName(k))}</b></button>`).join("")];
   if (r.type === "networks") return ["nets", cvNth(v, (n, at) => `<span ${at} title="${esc(spNet(n))}"><span class="cv-post">${netLogo(chOf(n))}</span><small>${esc(spNet(n))}</small></span>`)];
   if (r.type === "preset") return poster(CV_SCENES[v] ? v : cvKind(`${spSay(r.show?.title)} ${(r.show?.shots?.en || []).join(" ")}`), spSay(r.show?.hook), spSay(r.show?.title), spSay(r.show?.shots) || []);
   if (r.type === "theme") return poster(cvKind(`${cvAboutNow()} ${v.title} ${v.hook}`), v.hook, v.title, v.shots || []);
@@ -96,6 +98,7 @@ function cvPieces(p, q, busy) {
     for (const el of old.values()) el.remove();
     const now = !busy && !cv.look && q?.sets && cvAt(q.sets) === a.id, ask = li.querySelector(".cv-askit");
     li.classList.toggle("full", mine.length > 0); li.classList.toggle("many", mine.length > 1); li.classList.toggle("now", Boolean(now)); li.hidden = !a.ask && !mine.length;
+    if (ask && a.id === "film") ask.dataset.cvask = mine.some((r) => r.type === "preset" || r.type === "theme") ? "story" : a.ask;
     if (ask) { ask.disabled = Boolean(busy || other || p?.rows.length && cv.over); const w = tr(mine.length ? "cv.change" : "cv.tell", { w: tr("cv.p." + a.id) }); if (ask.title !== w) { ask.title = w; ask.firstChild.textContent = w; } }
   }
   page.classList.toggle("built", CV_AT.some((a) => a.ask && a.id !== "nets" && page.querySelector(`[data-cvat="${a.id}"]`).classList.contains("full")));
@@ -118,7 +121,7 @@ function cvPuff(li) {
 function cvGhost(x = "") {
   const box = cvBox(); if (!box) return; box.querySelectorAll(".cv-ghost").forEach((g) => g.remove()); box.querySelectorAll(".cv-pl.try").forEach((l) => l.classList.remove("try"));
   const q = cvPlan()?.questions?.[0] || cv.hello, set = q?.sets; if (!x || !set || cv.busy || cv.look) return;
-  const n = Number(/\d+/.exec(x)?.[0]), id = cvAt(set), rows = set === "project.about" ? [{ set, to: x }] : set === "networks" ? (cvNetId(x) ? [{ set, type: "networks", to: [...new Set([...cv.picks].map(cvNetId).filter(Boolean).concat(cvNetId(x)))] }] : []) : /^goals\./.test(set) ? (n ? [{ set: "goals.make", to: n }] : []) : set === "project.noPrices" ? [{ set, to: /\b(?:no|never|not|don.?t)\b|ない|ません|いいえ/i.test(x) }] : set === "project.timezone" ? [{ set, to: x }] : [];
+  const n = Number(/\d+/.exec(x)?.[0]), id = cvAt(set), rows = set === "drafts.kinds" ? (cvVideo(x) ? [{ set, type: "kinds", to: [...new Set([...cv.picks].map(cvVideo).filter(Boolean).concat(cvVideo(x)))].slice(-3) }] : []) : set === "project.about" ? [{ set, to: x }] : set === "networks" ? (cvNetId(x) ? [{ set, type: "networks", to: [...new Set([...cv.picks].map(cvNetId).filter(Boolean).concat(cvNetId(x)))] }] : []) : /^goals\./.test(set) ? (n ? [{ set: "goals.make", to: n }] : []) : set === "project.noPrices" ? [{ set, to: /\b(?:no|never|not|don.?t)\b|ない|ません|いいえ/i.test(x) }] : set === "project.timezone" ? [{ set, to: x }] : [];
   if (!rows.length) return; const li = box.querySelector(`[data-cvat="${id}"]`), ul = document.createElement("ul"); ul.className = "cv-rs cv-ghost"; ul.setAttribute("aria-hidden", "true"); ul.innerHTML = rows.map((r) => { const [cls, inside] = cvLook(r); return `<li class="cv-r cv-${cls}">${inside}</li>`; }).join(""); li.append(ul); li.classList.add("try"); if (id !== cv.at) cvCow(id);
 }
 /** Words that are too long for their place get smaller, down to what can still be read. */
@@ -150,6 +153,7 @@ const cvNetId = (name) => { const t = name.toLowerCase(); return /^google/.test(
 /** The picture on an answer: what it is, a logo, frames of film, a tag, a clock. */
 function cvPicture(q, x) {
   const set = q.sets || "", n = Number(/\d+/.exec(x)?.[0]);
+  if (set === "drafts.kinds") return cvVideo(x) ? cvScene(cvVideo(x)) : "";
   if (set === "project.about") return cvScene(cvKind(x));
   if (set === "networks") return cvNetId(x) ? netLogo(cvNetId(x)) : "";
   if (/^goals\./.test(set) && n) return `<span class="cv-fr" aria-hidden="true">${cvBars(n, false)}</span>`;
@@ -164,15 +168,15 @@ function cvCard(q) {
   const lead = q.many ? [] : q.choices.filter((x) => best.includes(x)), rest = q.choices.filter((x) => !lead.includes(x));
   return `<h3 id="cvAsk">${esc(q.ask)}</h3>${q.why ? `<p class="cv-why">${esc(q.why)}</p>` : ""}
     ${lead.map((x) => pick(x, `${tag}${q.because ? `<small>${esc(q.because)}</small>` : ""}`, "best")).join("")}
-    ${rest.length ? `<div class="cv-opts${pics ? ` pics ${q.sets === "project.about" ? "big" : ""}` : ""}" role="group" aria-labelledby="cvAsk">${rest.map((x) => pick(x, q.many && best.includes(x) ? tag : "")).join("")}</div>` : ""}
-    ${q.many ? `${q.because ? `<p class="cv-why">${tag} ${esc(q.because)}</p>` : ""}<button type="button" class="primary" data-cvpicked data-kind="do" ${cv.picks.size ? "" : "disabled"}>${ico("check", "sm")}${esc(cv.picks.size === 1 ? tr("cv.this") : tr("cv.these", { n: cv.picks.size }))}</button>` : ""}
+    ${rest.length ? `<div class="cv-opts${pics ? ` pics ${q.sets === "project.about" ? "big" : q.sets === "drafts.kinds" ? "big kinds" : ""}` : ""}" role="group" aria-labelledby="cvAsk">${rest.map((x) => pick(x, q.many && best.includes(x) ? tag : "")).join("")}</div>` : ""}
+    ${q.many ? `${q.because ? `<p class="cv-why">${tag} ${esc(q.because)}</p>` : ""}<button type="button" class="primary" data-cvpicked data-kind="do" ${cv.picks.size || best.length ? "" : "disabled"}>${ico("check", "sm")}${esc(cv.picks.size === 1 ? tr("cv.this") : cv.picks.size ? tr("cv.these", { n: cv.picks.size }) : tr("cv.sug", { n: best.length }))}</button>` : ""}
     <div class="cv-quick">${q.choices.length && !best.length && quick.choose ? `<button type="button" class="linkish" data-cvtell="${esc(quick.choose)}">${esc(quick.choose)}</button>` : ""}${quick.skip ? `<button type="button" class="linkish" data-cvtell="${esc(quick.skip)}">${esc(quick.skip)}</button>` : ""}${begun && quick.rest ? `<button type="button" class="linkish" data-cvtell="${esc(quick.rest)}">${ico("sparkle", "sm")}${esc(quick.rest)}</button>` : ""}</div>`;
 }
 const cvStepsHtml = (p, q) => { const rows = [...(p?.had || []), ...(p?.rows || [])]; return CV_STEPS.map((a) => { const done = cvRowsAt(a.id, rows).length > 0, now = !done && q?.sets && cvAt(q.sets) === a.id; return `<li class="${done ? "done" : ""}${now ? " now" : ""}"${now ? ` aria-current="step"` : ""}><i aria-hidden="true"></i><span>${esc(tr("cv.s." + a.id))}</span>${done ? `<span class="sr"> ${esc(tr("cv.isdone"))}</span>` : ""}</li>`; }).join(""); };
 function cvPaint() {
   const box = cvBox(); if (!box?.open || cv.over) return;
   const p = cvPlan(), c = sp.v?.chat || {}, busy = cv.busy || c.busy, other = cvOther(), n = p ? p.rows.filter((r) => !sp.off.has(r.key)).length : 0, q = p?.questions?.[0] || (p?.talk?.length ? null : cv.hello), at = (s) => box.querySelector(s);
-  if ((q?.ask || "") !== cv.q) { cv.q = q?.ask || ""; const have = q?.many && [...(p?.had || []), ...(p?.rows || [])].find((r) => r.type === "networks")?.to; cv.picks = new Set(!q?.many ? [] : have ? q.choices.filter((x) => have.includes(cvNetId(x))) : q.best || []); }
+  if ((q?.ask || "") !== cv.q) { cv.q = q?.ask || ""; const films = q?.sets === "drafts.kinds", idOf = films ? cvVideo : cvNetId, have = q?.many && [...(p?.had || []), ...(p?.rows || [])].find((r) => r.type === (films ? "kinds" : "networks"))?.to; cv.picks = new Set(!q?.many ? [] : have ? q.choices.filter((x) => have.includes(idOf(x))) : films ? [] : q.best || []); }
   if (p?.ready && p.rows.length && !busy && !other && !cv.asked && cv.shown !== p.id) { cv.shown = p.id; cv.look = true; }  // the last answer: what comes next is the list to check
   const look = Boolean(cv.look && p?.rows.length), why_ = c.why || cv.err, all_ = p?.talk || [], from = all_.findLastIndex((t) => t.who === "you"), said = cv.asked || q && !busy && all_.length && all_.at(-1).say !== q.ask ? [] : all_.slice(Math.max(0, busy && cv.mine ? all_.length : from)).filter((t, i, all) => !(q && !busy && i === all.length - 1 && t.who === "agent" && t.say === q.ask));
   const talk = [...said, cv.mine && p?.talk?.findLast((t) => t.who === "you")?.say !== cv.mine.replace(/\s+/g, " ") && { who: "you", say: cv.mine }].filter(Boolean);
@@ -259,7 +263,19 @@ async function cvEnd() {
   location.hash = bad ? "#/setup" : "#/";  // what did not work is told there, row by row
   box.querySelector(".cv-fin").innerHTML = `<b>${esc(tr("cv.fin"))}</b><span>${esc(tr("cv.opens"))}</span>`; box.classList.add("over"); box.querySelector(".cv-page").style.setProperty("--p", "1");
   setTimeout(() => cvCow("nets", true), cvStill() ? 0 : 620);
-  await new Promise((r) => setTimeout(r, cvStill() ? 300 : 1900));
+  await Promise.all([new Promise((r) => setTimeout(r, cvStill() ? 300 : 1900)), cvWarm()]);
+}
+/** What Today shows is worked out while the finished studio is in sight, so that the way there never ends on "Loading". At most 12 seconds. */
+const cvWarm = () => Promise.race([fetch("/api/overview").catch(() => null), new Promise((r) => setTimeout(r, 12_000))]);
+/** On Today, once it is set up and nothing is filmed yet: the first video by name, what to film for it, and what the studio will make of it. */
+function cvNextHtml() {
+  const last = sp.v?.last; if (!last || last.undone) return "";
+  const ok = last.rows.filter((r) => ["set", "same"].includes(r.state)), r = ok.find((x) => /^theme\./.test(x.set)); if (!r) return "";
+  const v = r.type === "theme" ? r.to : null, title = v ? v.title : spSay(r.show?.title), shots = (v ? v.shots : spSay(r.show?.shots)) || [], kinds = ok.find((x) => x.type === "kinds")?.to || [];
+  if (!title || !shots.length) return "";
+  return `<section class="hm-next" aria-labelledby="hmNextT">${cvScene(v ? cvKind(`${cvAboutNow()} ${v.title} ${v.hook}`) : CV_SCENES[r.to] ? r.to : "any")}<div><h3 id="hmNextT">${esc(tr("cv.next.t", { t: title }))}</h3><p class="meta">${esc(tr("cv.next.s"))}</p>
+    <ol>${shots.slice(0, 6).map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+    <p class="meta">${kinds.length ? `${esc(tr("cv.next.k", { k: kinds.map(cvKindName).join(lang === "ja" ? "・" : ", ") }))} ` : ""}<a href="#/setup">${esc(tr("cv.next.c"))} ›</a></p></div></section>`;
 }
 /** A project with nothing in it starts with the chat, once; it can be left at once and is always on Settings. It opens when
     the studio is ready to talk, and not at all where nothing may be changed. */
@@ -273,7 +289,7 @@ function cvFirst() {
 }
 /** On Today while a plan waits: what it is and how far, so that nobody loses it. */
 function cvWaitsHtml() {
-  if (!sp.v) { spLoad().then(() => { if (cvPlan()?.rows.length && atHome() && page === "home" && !cvIsOpen()) renderHome(true); }); return ""; }
+  if (!sp.v) { spLoad().then(() => { if ((cvPlan()?.rows.length || sp.v?.last) && atHome() && page === "home" && !cvIsOpen()) renderHome(true); }); return ""; }
   const p = sp.v.waiting; if (!p?.rows.length) return "";
   const name = p.rows.find((r) => r.set === "project.name")?.to || tr("sp.plan");
   return `<button type="button" class="cv-waits" data-cvopen data-kind="open">${pxCow()}<span><b>${esc(tr("cv.carry", { w: name }))}</b><small>${esc(tr(p.rows.length === 1 ? "sp.n1" : "sp.nn", { n: p.rows.length }))}</small></span></button>`;
@@ -300,8 +316,8 @@ document.addEventListener("click", (e) => {
   if ("cvask" in d) return void cvAsk(d.cvask);
   if ("cvtell" in d) return void cvTell(d.cvtell);
   if ("cvlang" in d) { cv.turn = true; cvBox().close(); setLang(lang === "ja" ? "en" : "ja"); return void cvOpen(); }
-  if ("cvpicked" in d) return void cvTell([...cv.picks].join(", "));
-  if ("cvpick" in d) { if (!(cvPlan()?.questions?.[0] || cv.hello)?.many) return void cvTell(d.cvpick); cv.picks[cv.picks.has(d.cvpick) ? "delete" : "add"](d.cvpick); return cvPaint(); }
+  if ("cvpicked" in d) return void cvTell([...(cv.picks.size ? cv.picks : (cvPlan()?.questions?.[0] || cv.hello)?.best || [])].join(", "));
+  if ("cvpick" in d) { if (!(cvPlan()?.questions?.[0] || cv.hello)?.many) return void cvTell(d.cvpick); cv.picks[cv.picks.has(d.cvpick) ? "delete" : "add"](d.cvpick); if (cvVideo(d.cvpick) && cv.picks.size > 3) cv.picks.delete([...cv.picks][0]); return cvPaint(); }
   if ("cvlook" in d) { cv.look = d.cvlook === "1"; return cvPaint(); }
   if ("cvoff" in d) { sp.off[sp.off.has(d.cvoff) ? "delete" : "add"](d.cvoff); return cvPaint(); }
   if ("cvhere" in d) return void cvHere();
@@ -309,18 +325,20 @@ document.addEventListener("click", (e) => {
 });
 Object.assign(I18N.en, {
   "cv.t": "Let us build your studio", "cv.own": "Use my own AI agent", "cv.own1": "Once.", "cv.own2b": "Copy the request", "cv.own2": "Paste it into Claude Code, Cursor or another agent.", "cv.own3": "It fills this page. You check it and press, not your agent.", "cv.skip": "Skip", "cv.later": "Later", "cv.say": "Your answer", "cv.own_": "Or say it your way", "cv.also": "Anything else? Say it here", "cv.eg": "For example: {w}", "cv.send": "Send", "cv.page": "Your studio so far", "cv.steps": "What we go through", "cv.isdone": "done",
-  "cv.hi": "Six short questions, and your studio is ready to use. Press an answer, or type your own. You can change everything later.", "cv.blank": "This is your studio, still a drawing. Each answer builds a part of it.", "cv.changes": "ready to set up", "cv.thinks": "Building it in", "cv.slow": "Still building. You can go on typing.",
-  "cv.p.name": "Name", "cv.p.about": "What it is", "cv.p.clock": "Clock", "cv.p.film": "First video", "cv.p.nets": "Where it goes", "cv.p.week": "Every week", "cv.p.rules": "House rules", "cv.p.more": "Also", "cv.s.name": "Name", "cv.s.about": "Topic", "cv.s.clock": "Clock", "cv.s.nets": "Networks", "cv.s.week": "Pace", "cv.s.rules": "Rules", "cv.w.film": "Film", "cv.w.make": "Make", "cv.w.post": "Post", "cv.w.filmday": "Film day", "cv.k.how-made": "How it is made", "cv.k.come-visit": "A place to visit", "cv.k.day-here": "A day here", "cv.k.cafe": "Cafe", "cv.k.guesthouse": "Guesthouse", "cv.k.campsite": "Campsite", "cv.k.shop": "Shop", "cv.k.restaurant": "Restaurant", "cv.yourname": "Your name", "cv.first": "Your first video", "cv.shots": "Film this", "cv.tell": "Tell me: {w}", "cv.change": "Change: {w}",
-  "cv.best": "Suggested", "cv.this": "Use this one", "cv.these": "Use these {n}", "cv.isready": "Your studio is ready to set up.", "cv.isready2": "Look it over. Press a part of the picture to change it.", "cv.nothing": "Nothing is set yet.", "cv.without": "Start without it",
+  "cv.hi": "Seven short questions, and your studio is ready to use. Press an answer, or type your own. You can change everything later.", "cv.blank": "This is your studio, still a drawing. Each answer builds a part of it.", "cv.changes": "ready to set up", "cv.thinks": "Building it in", "cv.slow": "Still building. You can go on typing.",
+  "cv.p.name": "Name", "cv.p.about": "What it is", "cv.p.clock": "Clock", "cv.next.t": "First video: {t}", "cv.next.s": "Film these with your phone, a few seconds each, then add them above.", "cv.next.k": "It will be made as: {k}.", "cv.next.c": "See the setup",
+  "cv.p.film": "Your videos", "cv.s.film": "Kind", "cv.p.nets": "Where it goes", "cv.p.week": "Every week", "cv.p.rules": "House rules", "cv.p.more": "Also", "cv.s.name": "Name", "cv.s.about": "Topic", "cv.s.clock": "Clock", "cv.s.nets": "Networks", "cv.s.week": "Pace", "cv.s.rules": "Rules", "cv.w.film": "Film", "cv.w.make": "Make", "cv.w.post": "Post", "cv.w.filmday": "Film day", "cv.k.how-made": "How it is made", "cv.k.come-visit": "A place to visit", "cv.k.day-here": "A day here", "cv.k.cafe": "Cafe", "cv.k.guesthouse": "Guesthouse", "cv.k.campsite": "Campsite", "cv.k.shop": "Shop", "cv.k.restaurant": "Restaurant", "cv.yourname": "Your name", "cv.first": "Your first video", "cv.shots": "Film this", "cv.tell": "Tell me: {w}", "cv.change": "Change: {w}",
+  "cv.best": "Suggested", "cv.this": "Use this one", "cv.these": "Use these {n}", "cv.sug": "Use the {n} suggested", "cv.isready": "Your studio is ready to set up.", "cv.isready2": "Look it over. Press a part of the picture to change it.", "cv.nothing": "Nothing is set yet.", "cv.without": "Start without it",
   "cv.look": "Check it", "cv.lookt": "Before and after", "cv.more": "Change something", "cv.out": "Leave out: {w}", "cv.back": "Put back: {w}", "cv.aweek": "{n} a week", "cv.noprices": "No prices", "cv.prices": "Prices are fine", "cv.carry": "Carry on: {w}",
   "cv.retry": "Try again", "cv.other": "{w} is building this with you. Answer there.", "cv.here": "Go on here instead", "cv.otherq": "{w} asks this. It gets your answer.", "cv.othera": "{w} gets your answer. Tell it to go on.", "cv.had": "Set that way already", "cv.fin": "This is your studio.", "cv.opens": "Opening it", "cv.done": "Your studio is set up.",
   "cv.claude": "Claude answers here, on your own plan. Nothing changes until you press.", "cv.claudewhy": "Your answers and the studio's settings go to Claude through Claude Code on this computer. Never type a password or a key here.", "cv.script": "Set questions. Nothing leaves this computer, and nothing changes until you press.", "cv.scriptwhy": "With Claude Code on this computer, or your own AI agent, this becomes a real chat.",
 });
 Object.assign(I18N.ja, {
   "cv.t": "スタジオを一緒に作りましょう", "cv.own": "自分のAIエージェントを使う", "cv.own1": "最初の一度だけ。", "cv.own2b": "お願い文をコピー", "cv.own2": "Claude CodeやCursorなどに貼り付けます。", "cv.own3": "このページが埋まっていきます。確かめて押すのは、エージェントではなくあなたです。", "cv.skip": "あとで", "cv.later": "続きはあとで", "cv.say": "答えを書く", "cv.own_": "自分の言葉でも書けます", "cv.also": "ほかに希望があれば、書いてください", "cv.eg": "例：{w}", "cv.send": "送る", "cv.page": "今のスタジオ", "cv.steps": "質問の流れ", "cv.isdone": "済み",
-  "cv.hi": "短い質問が6つ。終わればすぐ使えます。答えを押すか、自由に書いてください。あとから全部変えられます。", "cv.blank": "まだ下絵のスタジオです。答えるたびに、できていきます。", "cv.changes": "件、準備ができました", "cv.thinks": "反映しています", "cv.slow": "まだ反映しています。続けて書いても大丈夫です。",
-  "cv.p.name": "名前", "cv.p.about": "どんなところ", "cv.p.clock": "時計", "cv.p.film": "最初の動画", "cv.p.nets": "出す場所", "cv.p.week": "毎週", "cv.p.rules": "決まりごと", "cv.p.more": "そのほか", "cv.s.name": "名前", "cv.s.about": "内容", "cv.s.clock": "時計", "cv.s.nets": "投稿先", "cv.s.week": "本数", "cv.s.rules": "決まり", "cv.w.film": "撮る", "cv.w.make": "作る", "cv.w.post": "出す", "cv.w.filmday": "撮る日", "cv.k.how-made": "手作りのもの", "cv.k.come-visit": "訪れる場所", "cv.k.day-here": "毎日の暮らし", "cv.k.cafe": "カフェ", "cv.k.guesthouse": "ゲストハウス", "cv.k.campsite": "キャンプ場", "cv.k.shop": "お店", "cv.k.restaurant": "レストラン", "cv.yourname": "お名前", "cv.first": "最初の動画", "cv.shots": "撮るもの", "cv.tell": "教える：{w}", "cv.change": "変える：{w}",
-  "cv.best": "おすすめ", "cv.this": "これにする", "cv.these": "この{n}つにする", "cv.isready": "スタジオの準備ができました。", "cv.isready2": "見てみてください。直したいところは、絵を押せば変えられます。", "cv.nothing": "まだ何も決まっていません。", "cv.without": "このまま始める",
+  "cv.hi": "短い質問が7つ。終わればすぐ使えます。答えを押すか、自由に書いてください。あとから全部変えられます。", "cv.blank": "まだ下絵のスタジオです。答えるたびに、できていきます。", "cv.changes": "件、準備ができました", "cv.thinks": "反映しています", "cv.slow": "まだ反映しています。続けて書いても大丈夫です。",
+  "cv.p.name": "名前", "cv.p.about": "何についてか", "cv.p.clock": "時計", "cv.next.t": "最初の動画：{t}", "cv.next.s": "スマホで数秒ずつ撮って、上の枠に入れてください。", "cv.next.k": "作り方：{k}。", "cv.next.c": "設定を見る",
+  "cv.p.film": "動画", "cv.s.film": "種類", "cv.p.nets": "出す場所", "cv.p.week": "毎週", "cv.p.rules": "決まりごと", "cv.p.more": "そのほか", "cv.s.name": "名前", "cv.s.about": "内容", "cv.s.clock": "時計", "cv.s.nets": "投稿先", "cv.s.week": "本数", "cv.s.rules": "決まり", "cv.w.film": "撮る", "cv.w.make": "作る", "cv.w.post": "出す", "cv.w.filmday": "撮る日", "cv.k.how-made": "手作りのもの", "cv.k.come-visit": "訪れる場所", "cv.k.day-here": "毎日の暮らし", "cv.k.cafe": "カフェ", "cv.k.guesthouse": "ゲストハウス", "cv.k.campsite": "キャンプ場", "cv.k.shop": "お店", "cv.k.restaurant": "レストラン", "cv.yourname": "お名前", "cv.first": "最初の動画", "cv.shots": "撮るもの", "cv.tell": "教える：{w}", "cv.change": "変える：{w}",
+  "cv.best": "おすすめ", "cv.this": "これにする", "cv.these": "この{n}つにする", "cv.sug": "おすすめの{n}つにする", "cv.isready": "スタジオの準備ができました。", "cv.isready2": "見てみてください。直したいところは、絵を押せば変えられます。", "cv.nothing": "まだ何も決まっていません。", "cv.without": "このまま始める",
   "cv.look": "確かめる", "cv.lookt": "変更の前と後", "cv.more": "直したい", "cv.out": "外す：{w}", "cv.back": "戻す：{w}", "cv.aweek": "週{n}本", "cv.noprices": "値段は出さない", "cv.prices": "値段を出してよい", "cv.carry": "続きをする：{w}",
   "cv.retry": "もう一度", "cv.other": "{w}と話しながら作っています。答えはそちらへ。", "cv.here": "ここで続ける", "cv.otherq": "{w}からの質問です。答えは{w}に届きます。", "cv.othera": "答えを{w}に渡します。続けるように伝えてください。", "cv.had": "もうこの設定です", "cv.fin": "これがあなたのスタジオです。", "cv.opens": "開いています", "cv.done": "スタジオの設定ができました。",
   "cv.claude": "Claudeがお答えします（ご自分のプランで動きます）。押すまで何も変わりません。", "cv.claudewhy": "答えとスタジオの設定は、このパソコンのClaude CodeからClaudeに送られます。パスワードやキーは書かないでください。", "cv.script": "決まった質問です。このパソコンの外には何も送りません。押すまで何も変わりません。", "cv.scriptwhy": "このパソコンのClaude Codeや、ご自分のAIエージェントを使うと、自由に話せます。",

@@ -130,6 +130,8 @@ TRAVEL = "19"  # YouTube category: Travel & Events
 # ---------- secrets: DPAPI on Windows, the Keychain on macOS, the Secret Service on Linux ----------
 # On macOS and Linux the .bin file holds only a marker ("vault:<name>"); the token itself is in the
 # operating system's store. Without one (a bare Linux server), the file is kept owner-only (0600).
+# The name ends in a mark of the project's data folder: until 0.64.0 it was "facebook" for every project, so a second
+# project's sign-in took the place of the first one's, which then posted to the wrong Page.
 
 VAULT = "lazycow-studio"
 MARK = b"vault:"
@@ -188,6 +190,24 @@ def _vault_drop(name: str) -> None:
         subprocess.run(["secret-tool", "clear", "service", VAULT, "key", name], capture_output=True)
 
 
+def _own_name(name: str) -> str:
+    """The name in the key store, one for each project's data folder; a name that has such a mark already keeps it."""
+    if re.search(r"_[0-9a-f]{8}$", name):
+        return name
+    return f"{name}_{hashlib.sha256(str(SECRETS.resolve()).lower().encode()).hexdigest()[:8]}"
+
+
+def _forget_secret(path: Path) -> None:
+    """A disconnect: the file goes, and what it points at in the system's key store."""
+    try:
+        kept = path.read_bytes()
+    except OSError:
+        kept = b""
+    if kept.startswith(MARK):
+        _vault_drop(kept[len(MARK):].decode())
+    path.unlink(missing_ok=True)
+
+
 def _write_secret(path: Path, data: bytes) -> None:
     """Owner-only on macOS and Linux (0700 folder, 0600 file); Windows keeps its own ACLs."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -203,6 +223,7 @@ def _write_secret(path: Path, data: bytes) -> None:
 
 def _protect(data: bytes, name: str = "youtube_token") -> bytes:
     if sys.platform != "win32":
+        name = _own_name(name)
         return MARK + name.encode() if _vault_put(name, data) else data
     import ctypes
     from ctypes import wintypes
@@ -415,7 +436,7 @@ def set_app(text: str) -> dict:
     keep = {"installed": {k: app[k] for k in ("client_id", "client_secret", "project_id", "auth_uri", "token_uri") if k in app}}
     SECRETS.mkdir(parents=True, exist_ok=True)
     if _token_path().exists():  # a sign-in belongs to the app that made it
-        _token_path().unlink()
+        _forget_secret(_token_path())
     _write_secret(SECRETS / "youtube_client.json", json.dumps(keep).encode("utf-8"))
     return app_info()
 
@@ -436,7 +457,7 @@ def disconnect() -> None:
     if tok and tok.get("refresh_token"):
         _call("POST", "https://oauth2.googleapis.com/revoke", data=urllib.parse.urlencode({"token": tok["refresh_token"]}).encode(),
               headers={"content-type": "application/x-www-form-urlencoded"}, timeout=20)
-    _token_path().unlink(missing_ok=True)
+    _forget_secret(_token_path())
 
 
 def expected_channel() -> str:

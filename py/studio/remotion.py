@@ -65,9 +65,11 @@ def tidy_bundles(now: float | None = None) -> int:
 
 
 def render_cmd(composition: str, props: Path, out: Path, *extra: str) -> list[str]:
+    """120 s for one picture, not Remotion's 30: on a busy or small computer a piece of video took longer, and the video was given up
+    at half, twice (30 Dec 2026: the first one of a new project)."""
     tidy_bundles()
     npx = shutil.which("npx") or "npx"
-    return [npx, "remotion", "render", "src/index.ts", composition, str(out), f"--props={props}", f"--public-dir={public_dir()}", *extra]
+    return [npx, "remotion", "render", "src/index.ts", composition, str(out), f"--props={props}", f"--public-dir={public_dir()}", "--timeout=120000", *extra]
 
 
 def _remotion(composition: str, props: Path, out: Path, *extra: str) -> bool:

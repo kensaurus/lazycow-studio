@@ -99,3 +99,26 @@ export const FILMS = [
       { en: "Missed a week? Nothing is lost. Come back when you like.", ja: "1週間休んでも、なにも減りません。またいつでもどうぞ。", do: async (h) => { await h.look(null); } },
     ] },
 ];
+
+/** Films that are not on the web page's guide (test/guide.test.mjs holds FILMS to it): made with --only <id>, in a brand-new studio whose
+ *  Claude Code is signed in. `thinks` leaves out the seconds the answer took, after a look at the dots. */
+const until = async (/** @type {any} */ h, /** @type {string} */ js) => { for (let k = 0; k < 450; k++) { if (await h.page.evaluate(js).catch(() => false)) return; await h.page.waitForTimeout(200); } throw new Error("The page did not get there: " + js); };  // the page allows no eval, which waitForFunction needs
+const thinks = async (/** @type {any} */ h) => { await h.wait(1.1); await h.cut(async () => { await until(h, "!document.querySelector('.cv-talk .dots') && !cv.busy"); await h.page.waitForTimeout(300); }); };
+const opt = (/** @type {any} */ h, /** @type {string} */ en, /** @type {string} */ ja) => h.press(`.cv-opts [data-cvpick="${h.lang === "ja" ? ja : en}"]`);
+/** @type {(typeof FILMS[number] & { later?: { en: string, ja: string } })[]} */
+export const MORE = [
+  { id: "setup", color: "#7cc0ff", fresh: true, start: at("home"), settle: 3500, later: { en: "A few seconds later", ja: "数秒後" },
+    title: { en: "One chat sets up your studio", ja: "おしゃべりで、設定が終わる" }, next: { en: "Next: bring in your videos", ja: "次は、動画を入れます" },
+    steps: [
+      { en: "A new studio is empty, and there are about thirty things to set. You don't have to find them. It asks you.", ja: "新しいスタジオは、からっぽです。決めることは30ほどありますが、探さなくて大丈夫。スタジオのほうから聞いてきます。" },
+      { en: "First: what kind of videos? An advert, a lesson, a vlog, a DJ set. Slow Rails is about train trips, so I press Vlog, and Travel.", ja: "まず、どんな動画ですか？広告、レッスン、Vlog、DJ。ここは列車の旅なので、「Vlog」と「旅・観光」を押します。", say: { ja: "まず、どんな動画ですか？広告、レッスン、ブイログ、ディージェー。ここは列車の旅なので、ブイログと、旅・観光を押します。" }, do: async (h) => { await h.look(".cv-opts"); await h.wait(5); await opt(h, "Vlog", "Vlog"); await opt(h, "Travel", "旅・観光"); await h.wait(.6); } },
+      { en: "This choice changes how each video is cut, how it sounds, and how it uses words.", ja: "ここで選んだものが、動画のつなぎ方、音、言葉の入れ方まで決めます。", do: async (h) => { await h.look(null); await h.press("[data-cvpicked]"); await thinks(h); } },
+      { en: "Then I say what it is about, in my own words.", ja: "次に、何の動画かを、自分の言葉で書きます。", do: async (h) => { await h.type("#cvSay", h.lang === "ja" ? "アルプスを列車でめぐる週末の旅。チャンネル名は Slow Rails です" : "Weekend trips by train in the Alps. The channel is called Slow Rails."); await h.page.keyboard.press("Enter"); await thinks(h); } },
+      { en: "One sentence, and it has the name, the subject, and a first idea for a video. The little studio is built while you talk.", ja: "ひとことで、名前と、テーマと、最初の動画の案まで決まりました。話すたびに、小さなスタジオが建っていきます。" },
+      { en: "Where, and how often? YouTube and Instagram, two a week. And never a price.", ja: "どこに、どのくらい？YouTubeとInstagramに、週2本。値段は書かない。", say: { ja: "どこに、どのくらい？ユーチューブとインスタグラムに、週に2本。値段は書かない。" }, do: async (h) => { await h.type("#cvSay", h.lang === "ja" ? "YouTubeとInstagramに週2本。値段は書かないで" : "YouTube and Instagram, two a week, no prices"); await h.page.keyboard.press("Enter"); await thinks(h);
+        await h.cut(async () => { for (let k = 0; k < 8 && !(await h.page.locator("[data-spgo]:visible").count()); k++) { await h.page.locator(".cv-quick button:visible").last().click(); await h.page.waitForTimeout(400); await until(h, "!document.querySelector('.cv-talk .dots') && !cv.busy"); await h.page.waitForTimeout(500); } }); } },
+      { en: "Nothing has changed yet. Here is the list, before and after. Take the tick away from anything you don't like.", ja: "まだ何も変わっていません。変わるところが、前と後で並びます。いやなものは、チェックを外します。", do: async (h) => { await h.wait(.6); await h.look("[data-sprow]"); await h.wait(3); await h.look(null); } },
+      { en: "Then press Set it up.", ja: "そして「設定する」を押します。", do: async (h) => { await h.press("[data-spgo]"); await h.wait(1.5); await h.cut(async () => { await until(h, "!document.querySelector('dialog[open]')").catch(() => {}); await h.page.waitForTimeout(1500); if (await h.page.locator("dialog[open]").count()) await h.page.locator("[data-cvclose]:visible").first().click().catch(() => {}); await h.page.goto(`${h.base}/#/home`); await h.page.waitForTimeout(2500); }); } },
+      { en: "And it tells you what to do next: the shots to film, for your first video. Changed your mind? Undo all is in Settings.", ja: "次にすることも、教えてくれます。最初の動画のために撮るのは、これだけ。気が変わったら、設定の「すべて元に戻す」で戻せます。", do: async (h) => { await h.look(".hm-next"); } },
+    ] },
+];

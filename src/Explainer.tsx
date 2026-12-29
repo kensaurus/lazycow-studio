@@ -31,6 +31,7 @@ import { loadFont as loadKalam } from "@remotion/google-fonts/Kalam";
 import { loadFont as loadDela } from "@remotion/google-fonts/DelaGothicOne";
 import SKIN_TABLE from "../shared/explainer-skins.json";
 import { Drawing, finishOf, type DrawnScene } from "./drawn";
+import { inLines } from "./lines.mjs";
 
 const { fontFamily: KLEE } = loadKlee("normal", { weights: ["600"] });
 const { fontFamily: KALAM } = loadKalam("normal", { weights: ["700"] });
@@ -1440,7 +1441,7 @@ const Drawn: React.FC<{ s: Extract<ExplainerScene, { kind: "draw" }> }> = ({ s }
       <Drawing scene={s} font={k.head} weight={headWeight(k)} finish={finish} />
       {title === "plain" ? <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(8,14,34,${light ? 0.5 : 0.4}) 0%, rgba(8,14,34,0) 34%)` }} /> : null}
       <div style={{ position: "absolute", top: title === "slab" ? 190 : 210, left: 70, right: 70, color: "#fff", textAlign: title === "slab" ? "left" : "center", ...(title === "plain" ? { textShadow: "0 4px 22px rgba(0,0,0,0.5)" } : {}) }}>
-        <div style={{ ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 940, 92), lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} /></div>
+        <div style={{ display: "inline-block", ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 940, 92), lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={inLines(s.ja, 940 / fitSize(s.ja, 940, 92), textEm)} start={2} /></div>
         {s.en ? <div style={{ fontFamily: k.latin, fontSize: 38, lineHeight: 1.25, marginTop: 14 }}>{s.en}</div> : null}
       </div>
       {s.source ? <div style={{ position: "absolute", top: 1700, left: 60, right: 60, textAlign: "center", fontFamily: k.head, fontSize: 28, lineHeight: 1.35, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.7)" }}>{s.source}</div> : null}
@@ -1462,10 +1463,10 @@ const DrawnEnd: React.FC<{ s: Extract<ExplainerScene, { kind: "end" }> }> = ({ s
       <div style={{ position: "absolute", overflow: "hidden", ...at }}>{s.src ? <AbsoluteFill style={{ transform: `scale(${push})` }}><Picture src={s.src} style={s.screenshot ? SOFT : undefined} /></AbsoluteFill> : null}</div>
       {title === "plain" ? <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(8,14,34,.62) 0%, rgba(8,14,34,0) 36%, rgba(8,14,34,0) 66%, rgba(8,14,34,.66) 100%)" }} /> : null}
       <div style={{ position: "absolute", top: title === "slab" ? 190 : 180, left: 70, right: 70, color: "#fff", textAlign: title === "slab" ? "left" : "center", ...(title === "plain" ? { textShadow: "0 4px 22px rgba(0,0,0,0.6)" } : {}) }}>
-        <div style={{ ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 860, 84), lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} /></div>
+        <div style={{ display: "inline-block", ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 860, 84), lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={inLines(s.ja, 860 / fitSize(s.ja, 860, 84), textEm)} start={2} /></div>
         {s.en ? <div style={{ fontFamily: k.latin, fontSize: 38, lineHeight: 1.25, marginTop: 14 }}>{s.en}</div> : null}
       </div>
-      <div style={{ position: "absolute", top: print ? 1392 : 1640, left: 70, right: 70, textAlign: "center", fontFamily: k.head, fontWeight: headWeight(k), color: print && !tape && !k.dark ? "#2b2622" : "#fff", ...(title === "plain" ? { textShadow: "0 2px 12px rgba(0,0,0,.7)" } : {}) }}>{name}</div>
+      <div style={{ position: "absolute", top: print ? 1392 : 1680, left: 70, right: 70, textAlign: "center", fontFamily: k.head, fontWeight: headWeight(k), color: print && !tape && !k.dark ? "#2b2622" : "#fff", ...(title === "plain" ? { textShadow: "0 2px 12px rgba(0,0,0,.7)" } : {}) }}>{name}</div>
       {s.mascot ? <Cow at={s.mascot === true ? "tr" : s.mascot} accent={k.accent} /> : null}
     </AbsoluteFill>
   );
@@ -1610,7 +1611,7 @@ export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAcce
       })}
       {(subs || []).filter((x) => frame >= Math.round(x.at * fps) && frame < Math.round(x.to * fps)).slice(-1).map((x) => (
         <div key={x.at} style={{ position: "absolute", top: 1500, left: 60, right: 60, display: "flex", justifyContent: "center" }}>
-          <div style={{ background: "rgba(10,12,24,0.78)", color: "#fff", borderRadius: 18, padding: "14px 30px", fontFamily: skin.head, fontWeight: headWeight(skin), fontSize: 52, lineHeight: 1.3, textAlign: "center" }}>{x.text}</div>
+          <div style={{ background: "rgba(10,12,24,0.78)", color: "#fff", borderRadius: 18, padding: "14px 30px", fontFamily: skin.head, fontWeight: headWeight(skin), fontSize: 52, lineHeight: 1.3, textAlign: "center", whiteSpace: "pre-line" }}>{inLines(x.text, 16.6, textEm)}</div>
         </div>
       ))}
       {/* Seamless loop: the last 12 frames fade into the very first frame, so the replay starts where the film ends. */}

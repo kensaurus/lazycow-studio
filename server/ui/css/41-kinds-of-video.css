@@ -1,0 +1,9 @@
+/* The kinds of video on Make (js/70-kinds.js): pictures to press, edge to edge; the chosen ones stay when it is closed. */
+.vk { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(172px, 46%), 1fr)); gap: 3px; margin-bottom: 8px; } .vk:not(.open) { grid-template-columns: repeat(auto-fill, minmax(min(172px, 46%), 220px)); }
+#home .vk button { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 48px; padding: 0 30px 0 0; border: 0; border-radius: 0; background: var(--panel2); color: var(--text); text-align: left; white-space: normal; overflow: hidden; }
+#home .vk button[aria-pressed="true"]:not(#_, :hover, :focus-visible) :is(b, .i) { color: var(--panel); }
+.vk .cv-scene { width: 74px; height: 48px; } .vk b { font-size: 14px; line-height: 1.25; } .vk button > .i, .vk button > svg:not(.cv-scene) { position: absolute; right: 9px; top: calc(50% - 8px); }
+#home .vk button:is(:hover, :focus-visible) { background: var(--sun); color: #111; } #home .vk button[aria-pressed="true"]:not(#_) { background: var(--ink); color: var(--panel); } #home .vk button[aria-pressed="true"]:not(#_):is(:hover, :focus-visible) { background: var(--sun); color: #111; }
+.vk button:not(:hover, :focus-visible, [aria-pressed="true"]) .cv-scene g { animation-play-state: paused; } .vk-own { margin: 0 0 8px; } .vk-own a { margin-right: 16px; }
+
+.fj-own { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; } #home .fj-own button { min-height: 56px; font-size: 18px; } .fj-else { margin-top: 14px; } .fj-else summary { cursor: pointer; width: fit-content; min-height: 40px; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }

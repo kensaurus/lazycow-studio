@@ -131,6 +131,10 @@ def _end(home: Path, got: dict) -> None:
     if _answers(got["url"]) or (got.get("starting") and time.time() - got["used"] < START):  # never another program with an old number
         with only(home, "line.lock", 60), contextlib.suppress(OSError):
             os.kill(got["pid"], signal.SIGTERM)
+            for _ in range(40):  # "stopped" is said when it is: on a busy computer it answered for a moment longer
+                if not _answers(got["url"]):
+                    break
+                time.sleep(0.25)
     (home / "awake.json").unlink(missing_ok=True)
 
 

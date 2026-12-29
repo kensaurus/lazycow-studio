@@ -178,7 +178,7 @@ function renderReels() {
   loadFootHealth();
   const R = overview.reels, review = needsReview(), none = !R.some((r) => !r.house);
   if (none) homeFilter = "all";
-  if (!autoThemes && themes) autoThemes = new Set();  // nothing ticked: one click never queues every theme by surprise
+  if (!autoThemes && themes) autoThemes = new Set(Object.keys(themes).length === 1 ? Object.keys(themes) : []);  // nothing ticked: one click never queues every theme by surprise; the only one there is needs no picking
   mkPicksSync(); mkFootWatch();  // the ticks are kept per project (BL-136); the footage numbers follow new reels (BL-134)
   if (!SEGMENTS.includes(homeFilter)) homeFilter = "all";
   const counts = stateCounts(R);
@@ -301,6 +301,7 @@ function makerHtml() {
       <div style="flex:1;min-width:0">
         <h2>${tr("act.make")} ${why("make.lead")}</h2>
         ${tooLittle ? `<p class="warnline">${ico("alert", "sm")} ${tr("make.toolittle", { n: lib })} <button data-goto="footage" data-kind="bring">${ico("plus", "sm")}${tr("make.addfootage")}</button></p>` : ""}
+        ${vkHtml()}
         <div class="mk-step mk-picks"><span class="mk-num">1</span><b>${tr("make.step1")}</b>${keys.length ? `<span class="meta">${tr("make.picked", { n, of: keys.length })}</span>` : ""}<span class="grow"></span>
           ${keys.length > 2 ? `<button class="chip" data-auto-pick="all">${ico("check", "sm")}${tr("make.all")}</button>
           ${thin.length ? `<button class="chip" data-auto-pick="fresh" title="${esc(tr("make.freshtip"))}">${ico("camera", "sm")}${tr("make.fresh")}</button>` : ""}
@@ -530,12 +531,12 @@ function reelCard(r) {
   const unreviewed = r.status === "rendered" && !r.house && s !== "making";
   const vid = !busyJob(r) ? reelVid(r) : "";
   return `<article class="rcard st-${s}" data-open="${r.slug}"${vid ? ` data-vid="${esc(vid)}"` : ""} tabindex="0" role="link" title="${esc(`${r.house ? "★ " : ""}${tr(KINDS[kindOf(r)].label)} · ${r.slug}${r.sameHook > 2 ? " · " + tr("w.samehook", { n: r.sameHook }) : ""}`)}" aria-label="${esc(`${r.title || r.slug} · ${stateLine(r, s)}${unreviewed ? " · " + tr("st.review") : ""}`)}">
-    <div class="thumb" style="background-image:url('${r.hook ? thumb(r.hook, 360) + "&v=" + (r.updated || 0) : ""}')">
+    <div class="thumb"${r.hook ? ` style="background-image:url('${thumb(r.hook, 360)}&v=${r.updated || 0}')"` : ' data-bare="1"'}>${r.hook || busyJob(r) || j.status === "error" ? "" : ico("clapper")}
       <span class="spill s-${s}">${s === "posted" ? ico("check", "sm") : s === "scheduled" ? ico("cal", "sm") : ""}${esc(stateLine(r, s))}</span>
       ${unreviewed ? `<span class="review-dot" title="${tr("st.review")}">${ico("eye", "sm")}</span>` : ""}${consent}
       ${quickPlayHtml(r)}
       ${reelJobHtml(r)}
-      ${r.job?.status === "error" ? `<div class="ring"><div class="meta" style="color:var(--bad)" title="${esc((j.lines || []).slice(-1)[0] || "")}">${ico("alert")}<br>${esc(plainFail((j.lines || []).slice(-1)[0]))}</div></div>` : ""}
+      ${r.job?.status === "error" ? `<div class="ring"><div class="meta failed" title="${esc((j.lines || []).slice(-1)[0] || "")}">${ico("alert")}<br>${esc(plainFail((j.lines || []).slice(-1)[0]))}</div></div>` : ""}
     </div>
     ${reelFacts(r)}</article>`;
 }

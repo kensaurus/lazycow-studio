@@ -93,3 +93,9 @@ def test_an_app_screen_behind_words_is_cut_off_and_a_screen_scene_is_whole():
 def test_the_list_is_whole():
     t = json.loads((drawn.ROOT / "shared" / "drawings.json").read_text(encoding="utf-8"))
     assert set(t["whole"]) | set(t["text"]) <= set(t["things"])
+
+
+def test_a_thing_can_keep_its_back_to_a_light_and_says_what_is_missing():
+    moth = {"is": "moth", "x": 8, "y": 48, "back": True, "to": {"x": 38, "y": 42}}
+    assert any("turns its back to" in e for e in drawn.check(scene(things=[moth])))
+    assert not drawn.check(scene(things=[{**moth, "around": {"x": 55, "y": 62}}]))

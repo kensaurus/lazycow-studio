@@ -1,0 +1,102 @@
+/**
+ * FILE: test/browser-answers.test.mjs
+ * PURPOSE: The page in a real browser: answers that come late, fail or get old.
+ * USAGE: npm test (skipped, with the reason, where no Chrome or Edge is installed). The studio they open: test/helpers/browser-studio.mjs
+ */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { base, browser, desk, deskView, open, quiet, reel, refresh, returning, why } from "./helpers/browser-studio.mjs";
+
+test("a job that ends, Refresh, and an unanswered read: nobody is left with an answer from before", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs: desk(), full: true });
+  await deskView(page); await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 }); await quiet(page);
+  let asked = 0, own = true; const dead = [];
+  // The test asks at an address of its own: on a slow computer the page's own late read of its posts was counted too.
+  await page.route(/\/api\/posts(\?by=test)?$/, (r) => { if (own && !r.request().url().endsWith("?by=test")) return r.fulfill({ json: [] }); asked++; if (asked === 1) { dead.push(r); return; } return r.fulfill({ json: [] }); });  // the first is never answered
+  const r = await page.evaluate(async () => {
+    const lost = api("/api/posts?by=test"); lost.catch(() => {}); const young = api("/api/posts?by=test"); young.catch(() => {});
+    const events = new BroadcastChannel("lc.events"); events.postMessage({ name: "comments", data: "{}" });  // news from the studio
+    for (let i = 0; i < 200 && apiOpen.has("/api/posts?by=test"); i++) await new Promise((go) => setTimeout(go, 50));  // until the page has heard it
+    return Promise.race([api("/api/posts?by=test").then((v) => v.length), new Promise((go) => setTimeout(() => go("joined the dead read"), 20_000))]);
+  });
+  assert.equal(r, 0); assert.equal(asked, 2, "two at once are one request, one after the news is a new one");
+  own = false; asked = 0; await page.evaluate(() => { api("/api/posts").catch(() => {}); }); await refresh(page);
+  await page.waitForFunction(() => !document.querySelector("#syncBtn").disabled, null, { timeout: 15_000 });
+  assert.ok(asked >= 2, "Refresh asks again");
+  for (const d of dead) await d.abort().catch(() => {});
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("what somebody typed stays when the window gets narrow, and To review keeps its decisions readable without the details", async (t) => {
+  if (!browser) return t.skip(why);
+  const s = desk(); s["/api/overview"] = { ...s["/api/overview"], reels: ["one", "two", "three", "four", "five"].map((k) => ({ ...reel(`kumo-${k}`, "rendered"), faces: 2, hook: `C:/r/kumo-${k}/hook.jpg` })) };
+  const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs: s, full: true });
+  for (const hash of ["explainer/new", "home"]) {
+    await page.goto(`${base}/#/${hash}`); await page.waitForFunction((h) => location.hash === `#/${h}` && document.querySelector("#home")?.children.length, hash);
+    // Only the redraw that follows the window is counted (the page's own late reads redraw it too, whenever they come).
+    await page.evaluate(() => { window.realHome ??= renderHome; window.followed = 0; renderHome = () => { if (new Error().stack.includes("fwRedraw")) window.followed++; };
+      const i = document.createElement("textarea"); i.id = "typed"; document.querySelector("#home").append(i); i.focus(); });
+    await page.keyboard.type("half a reply"); await page.evaluate(() => document.activeElement.blur());
+    await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForFunction(() => fwLate);
+    assert.equal(await page.evaluate(() => window.followed), 0, `${hash}: not over the words`);
+    await page.evaluate(() => { const i = document.querySelector("#typed"); i.focus(); i.value = ""; i.blur(); }); await page.waitForFunction(() => window.followed === 1);  // and once they are sent
+    await page.evaluate(() => { document.querySelector("#typed").remove(); renderHome = window.realHome; }); await page.setViewportSize({ width: 1600, height: 900 });
+  }
+  await page.goto(`${base}/#/review`); await page.locator(".rvfocus").waitFor({ timeout: 30_000 });
+  await page.evaluate(() => { localStorage.setItem("lc.fw.noside", "1"); fwSides(); });
+  const b = await page.evaluate(() => [...document.querySelectorAll(".rvfocus .rvacts > :is(button, a)")].map((e) => Math.round(e.getBoundingClientRect().height)));
+  assert.ok(b.length >= 3 && b.every((h) => h <= 60), `button heights ${b}`);
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.querySelector(".rvfocus .rvacts")).backgroundColor), "rgba(0, 0, 0, 0)", "its words stand on the page, not on the dark stage");
+  assert.ok(await page.locator(".rvfocus .t-unsure").first().isVisible(), "faces that need consent are still named before Approve");
+  const tools = () => page.locator(".fw-tools button").count();
+  await page.setViewportSize({ width: 1000, height: 900 }); await page.waitForFunction(() => !document.querySelector(".fw-tools [data-fwside]")); await page.setViewportSize({ width: 1600, height: 900 }); await page.waitForFunction(() => document.querySelector(".fw-tools [data-fwside]"));
+  assert.equal(await tools(), 3, "the window's buttons come and go with its size, without a redraw");
+  for (const q of ["#fullBtn", ".fw-tools [data-fwside]"]) assert.ok(await page.evaluate((q) => { document.querySelector(q).focus(); fwSides(); fwBtn(); return document.activeElement.matches(q); }, q), `${q} keeps the keyboard when the window changed its size`);
+  await page.evaluate(() => { document.querySelector("#fullBtn").focus(); renderHome(true); }); await page.keyboard.press("Enter");  // also after the page refreshed itself
+  assert.deepEqual([await page.evaluate(() => FW.full), await page.evaluate(() => location.hash)], [true, "#/review"], "Enter on Full screen is Full screen, not the editor");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a page whose reads fail asks a few times, not without end", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true }), asked = {};
+  await page.route(/\/api\/(autopost|levels|workflow|brand|helper|posts\/stale)/, (r) => { const p = new URL(r.request().url()).pathname; asked[p] = (asked[p] || 0) + 1; return r.fulfill({ status: 500, json: { error: "not set up" } }); });
+  for (const hash of ["review", "posting", "workflow", "keys"]) {
+    await page.goto(`${base}/#/${hash}`); await quiet(page); for (const k of Object.keys(asked)) delete asked[k];
+    await page.waitForTimeout(2500);
+    assert.ok(Object.values(asked).every((n) => n <= 5), `${hash} in 2.5 s: ${JSON.stringify(asked)}`);
+    // A failed read changed nothing: the page is not drawn again under a key being typed, and Refresh asks at once.
+    await quiet(page);
+    await page.evaluate(() => { const i = document.createElement("input"); i.id = "typed"; document.querySelector("#home").append(i); i.focus(); });
+    await page.keyboard.type("half a key"); await page.waitForTimeout(3000);
+    assert.equal(await page.evaluate(() => document.activeElement?.id === "typed" && document.activeElement.value), "half a key", `${hash}: still being typed`);
+    if (hash === "workflow") continue;  // it does not show /api/autopost
+    // No clock here: the reads that rest are let go in the same moment Refresh is pressed, however slow the computer is.
+    await page.locator("#moreBtn").click(); await page.waitForFunction(() => apiRests.size); delete asked["/api/autopost"];
+    const left = await page.evaluate(async () => { const held = [...apiRests]; document.querySelector('#moreMenu [data-moreact="sync"]').click(); await new Promise((go) => setTimeout(go, 0)); return held.length ? held.filter((go) => apiRests.has(go)).length : "none was resting"; });
+    assert.equal(left, 0, `${hash}: Refresh lets the resting reads go at once`);
+    for (let i = 0; i < 200 && !asked["/api/autopost"]; i++) await page.waitForTimeout(50);
+    assert.ok(asked["/api/autopost"], `${hash}: Refresh asks again`);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("a page whose read failed comes back by itself once the studio answers", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ stubs: returning(), full: true });
+  const caps = "voice music sfx upscale slowmo img2video bg-cut llm vision".split(" "), view = { order: caps, template: null, perReel: 0, reelSeconds: 15, templates: [], undo: { can: false }, ownLlm: null, reviewBasis: "video", units: [], rejected: [],
+    capabilities: Object.fromEntries(caps.map((c) => [c, { on: false, capability: c, what: "", choices: [], perReel: null }])), spend: { month: "2026-12", total: 0, calls: 0, byCapability: [], byProvider: [] } };
+  for (const hash of ["workflow", "keys/blocks"]) {
+    let away = true, asked = 0; await page.route("**/api/workflow", (r) => (asked++, away) ? r.fulfill({ status: 500, json: { error: "the disk is away" } }) : r.fulfill({ json: view }));
+    await page.evaluate(() => { wfView = null; }); await page.goto(`${base}/#/${hash}`); await page.evaluate(() => renderHome(true)); await page.getByText("the disk is away").first().waitFor();
+    asked = 0; const end = Date.now() + 9000; while (asked < 3 && Date.now() < end) await page.waitForTimeout(100);
+    assert.ok(asked >= 3, `${hash}: asked again ${asked} times while nobody touched the page`); away = false; await page.getByText("the disk is away").first().waitFor({ state: "detached", timeout: 8000 });
+    assert.equal(await page.evaluate(() => !!wfView.capabilities), true, hash); await page.unroute("**/api/workflow");
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

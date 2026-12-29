@@ -9,6 +9,10 @@
 # they bill (Windows ~2x, macOS ~10x Linux), so there they run only with release intent: a manual run
 # (workflow_dispatch), a v* tag, or a pull request from a release/* branch. Pushes and other pull requests run
 # Linux only, on vars.LINUX_RUNNER when the repository sets one, else GitHub's Ubuntu 24.04.
+#
+# Nothing is tested twice: a release used to run the same files through all six jobs three times (pull request, main,
+# tag). The `same` job skips the tests on main and on a tag only when these exact files (the same git tree) already
+# passed both required checks. Any doubt, or no answer from GitHub, and everything runs. A run by hand always tests.
 name: CI
 
 on:
@@ -20,6 +24,8 @@ on:
 
 permissions:
   contents: read
+  checks: read          # `same` reads whether these files already passed
+  pull-requests: read   # and which pull request they came from
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -27,7 +33,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event.repository.private && github.ref == 'refs/heads/main') }}
 
 jobs:
+  same:
+    name: Already tested?
+    runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.LINUX_RUNNER) || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    outputs:
+      tested: ${{ steps.look.outputs.tested }}
+    steps:
+      - id: look
+        # Not for a tag of a private copy: its pull request may have run on Linux only, and a tag means all three systems.
+        if: github.event_name == 'push' && !(github.event.repository.private && startsWith(github.ref, 'refs/tags/v'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: repos/${{ github.repository }}
+        run: |
+          tested=""
+          tree=$(gh api "$R/commits/$GITHUB_SHA" --jq .commit.tree.sha) || tree=""
+          # A squash merge has the files of the pull request's last commit, and a release tag sits on that merge.
+          heads=$(gh api "$R/commits/$GITHUB_SHA/pulls" --jq '.[] | select(.merged_at != null) | .head.sha') || heads=""
+          for sha in $heads; do
+            [ -n "$tree" ] && [ "$(gh api "$R/commits/$sha" --jq .commit.tree.sha)" = "$tree" ] || continue
+            # Only this workflow's own checks count (GitHub Actions is app 15368), the latest of each name.
+            ok=$(gh api "$R/commits/$sha/check-runs?filter=latest&per_page=100" \
+              --jq '[.check_runs[] | select(.app.id == 15368 and .conclusion == "success") | .name] | map(select(. == "npm test" or . == "pytest")) | unique | length') || ok=0
+            if [ "$ok" = 2 ]; then tested=$sha; break; fi
+          done
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+          if [ -n "$tested" ]; then echo "These exact files passed npm test and pytest at $tested: not run again." >> "$GITHUB_STEP_SUMMARY"; fi
+
   node:
+    needs: same
+    if: ${{ !cancelled() && !needs.same.outputs.tested }}
     name: npm test (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -46,11 +82,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
+      # Four files at a time: most of a browser test is waiting, so Node's own choice (one less than the processors) is slow.
+      - run: node --test --test-concurrency=4 "test/*.test.mjs"
       - run: npm run typecheck
+        if: ${{ !cancelled() }}
       - run: npm run knip   # unused files, exports and packages: none ("knip" in package.json)
+        if: ${{ !cancelled() }}
 
   python:
+    needs: same
+    if: ${{ !cancelled() && !needs.same.outputs.tested }}
     name: pytest (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -117,27 +158,32 @@ jobs:
           TORCH: ${{ runner.os != 'macOS' && '--torch-backend cpu' || '' }}
         run: |
           uv pip sync $TORCH --require-hashes "$LOCK"
-          uv pip install "pytest>=8.0"
+          uv pip install "pytest>=8.0" "pytest-xdist==3.8.0"
       - name: Unused imports, undefined and shadowed names (ruff F, none allowed)
         if: runner.os == 'Linux'
         run: uvx ruff@0.17.7 check --select F . ../scripts
-      - run: python -m pytest -q
+      # Four workers, a whole file on one worker (tests in a file may lean on each other). One thread each for the maths
+      # libraries, or the four fight over the processors.
+      - run: python -m pytest -q -n 4 --dist loadfile
+        env:
+          OMP_NUM_THREADS: "1"
 
   # The branch protection on the public repository requires checks named "npm test" and "pytest". With the OS matrix
-  # the jobs are named per system, so these two report one result each: green only when every system that ran passed.
+  # the jobs are named per system, so these two report one result each: green only when every system that ran passed,
+  # or when `same` found these exact files green already.
   node-all:
     name: npm test
-    needs: node
+    needs: [same, node]
     if: ${{ always() }}
     runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.LINUX_RUNNER) || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
-      - run: test "${{ needs.node.result }}" = "success"
+      - run: test "${{ needs.node.result }}" = "success" || { test -n "${{ needs.same.outputs.tested }}" && test "${{ needs.node.result }}" = "skipped"; }
   python-all:
     name: pytest
-    needs: python
+    needs: [same, python]
     if: ${{ always() }}
     runs-on: ${{ (github.actor != 'dependabot[bot]' && vars.LINUX_RUNNER) || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
-      - run: test "${{ needs.python.result }}" = "success"
+      - run: test "${{ needs.python.result }}" = "success" || { test -n "${{ needs.same.outputs.tested }}" && test "${{ needs.python.result }}" = "skipped"; }

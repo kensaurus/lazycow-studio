@@ -70,6 +70,7 @@
 .wmapp label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .wmapp p { flex-basis: 100%; margin: 0; }
 .pjcard .pjholds { margin: 0; }
+.wsopen .sbar { display: block; margin: 8px 0; padding: 0; } .wsopen .sbar i { margin: 0; } .wsopen .sbar i { height: 10px; min-width: 6px; background: var(--grass); }
 .wswait { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 14px; line-height: 1.45; }
 .wswait svg { flex: none; margin-top: 3px; }
 .wsfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-top: 4px; }

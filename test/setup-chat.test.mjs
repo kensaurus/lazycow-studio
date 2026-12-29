@@ -17,10 +17,11 @@ import { createSetupChat, pricesOut, SCRIPT, weekly, WORDS } from "../server/set
 
 const dir = mkdtempSync(join(tmpdir(), "lazycow-chat-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
+const VIDEO = JSON.parse(readFileSync(new URL("../shared/video-kinds.json", import.meta.url), "utf8")).kinds;
 let count = 0;
 function studio(agent = null, restMs = undefined, fixed = /** @type {string[]} */ ([])) {
-  const store = { "project.name": "", "project.about": "", "project.noPrices": false, "project.timezone": "Asia/Tokyo", networks: ["youtube"], "goals.make": null, "goals.post": null, "plan.hour": 9 }, themes = {};
-  const facts = async () => structuredClone({ now: store, fixed, networks: [{ id: "youtube", name: "YouTube" }, { id: "tiktok", name: "TikTok" }], presets: [{ id: "cafe", what: "Coffee", name: { en: "Coffee, made slowly", ja: "コーヒー" }, hook: { en: "Coffee", ja: "コーヒー" }, own: { en: "A cafe", ja: "カフェ" } }], themes, folders: [], today: "2026-12-29" });
+  const store = { "project.name": "", "project.about": "", "project.noPrices": false, "drafts.kinds": [], "project.timezone": "Asia/Tokyo", networks: ["youtube"], "goals.make": null, "goals.post": null, "plan.hour": 9 }, themes = {};
+  const facts = async () => structuredClone({ kinds: VIDEO, now: store, fixed, networks: [{ id: "youtube", name: "YouTube" }, { id: "tiktok", name: "TikTok" }], presets: [{ id: "cafe", what: "Coffee", name: { en: "Coffee, made slowly", ja: "コーヒー" }, hook: { en: "Coffee", ja: "コーヒー" }, own: { en: "A cafe", ja: "カフェ" } }], themes, folders: [], today: "2026-12-29" });
   const setup = createSetup({ file: join(dir, `${++count}.json`), facts, write: async (set, to) => { if (set.startsWith("theme.")) { themes[to.key || to] = {}; return { key: to.key || to }; } store[set] = to; }, remove: async () => {} });
   const heard = [], killed = [];
   /* A Claude Code that answers each message with the next text of `agent`, in pieces that cut lines in two. */
@@ -45,7 +46,7 @@ const lines = (...x) => x.map((l) => JSON.stringify(l)).join("\n");
 
 test("each answer adds to the plan; nothing is set before the press", async () => {
   const s = studio([lines({ say: "Lovely." }, { set: "project.name", to: "Petit Four", why: "Its name" }, { ask: "Where do you post?", choices: ["TikTok"] }),
-    lines({ say: "Got it." }, { set: "networks", to: ["tiktok"] }, { set: "project.name", to: "Petit Four Lyon" }, { done: true })]);
+    lines({ say: "Got it." }, { set: "networks", to: ["tiktok"] }, { set: "project.name", to: "Petit Four Lyon" }, { done: true }), lines({ set: "project.timezone", to: "Asia/Tokyo" }, { done: true })]);
   await s.chat.open("en");
   assert.equal(s.setup.state().waiting, null, "opening it plans nothing");
   await s.chat.hear("A bakery called Petit Four", "en");
@@ -56,7 +57,9 @@ test("each answer adds to the plan; nothing is set before the press", async () =
   await s.chat.hear("TikTok, and it is Petit Four Lyon", "en");
   w = s.setup.state().waiting;
   assert.deepEqual(w.rows.map((r) => [r.set, r.to]), [["project.name", "Petit Four Lyon"], ["networks", ["tiktok"]]], "a second value takes the place of the first");
-  assert.equal(w.ready, true); assert.deepEqual(w.questions, []);
+  assert.match(w.questions[0].ask, /clock/, "the agent does not know this computer's clock: the page asks, once"); assert.equal(w.ready, false);
+  await s.chat.hear("Asia/Tokyo", "en"); w = s.setup.state().waiting;
+  assert.equal(w.ready, true); assert.deepEqual(w.questions, []); assert.equal(w.rows.length, 2); assert.equal(w.had[0].set, "project.timezone", "right already: shown, no change");
   assert.equal(s.store["project.name"], "");
   assert.match(w.wish, /bakery[\s\S]*Lyon/);
   await s.setup.apply(w.id, w.rows.map((r) => r.key));
@@ -72,12 +75,24 @@ test("a press sets only what the person saw", async () => {
   assert.deepEqual(s.store["project.name"], ""); assert.ok(s.setup.state().waiting);
 });
 
+test("a question stays open when more comes after it in the same answer", async () => {
+  // 30 Dec 2026, filmed: asked, then a setting and "done" in one breath. The question was wiped and the list came instead.
+  const s = studio([lines({ say: "Lovely." }, { ask: "Where do you post?", choices: ["TikTok"], sets: "networks" }, { set: "project.name", to: "Slow Rails" }, { done: true }),
+    lines({ ask: "What is it called?", sets: "project.name" }, { set: "project.name", to: "Slow Rails 2" }, { ask: "How often?", choices: ["2 a week"], sets: "goals.post" })]);
+  await s.chat.hear("Train trips, called Slow Rails", "en");
+  let w = s.setup.state().waiting;
+  assert.deepEqual([w.questions.map((q) => q.ask), w.ready, w.rows.map((r) => r.to)], [["Where do you post?"], false, ["Slow Rails"]]);
+  assert.equal(w.talk.filter((t) => t.say === "Where do you post?").length, 1, "said once");
+  await s.chat.hear("TikTok", "en"); w = s.setup.state().waiting;
+  assert.deepEqual([w.questions.map((q) => q.ask), w.ready], [["How often?"], false], "one that is answered in the same breath goes, the last one asked stays");
+});
+
 test("a line that is not allowed goes back once, and the others stay", async () => {
   const s = studio([lines({ say: "Sure." }, { set: "plan.hour", to: 30 }, { set: "keys.openai", to: "x" }, { set: "project.name", to: "Kumo" }) + "\nnot json\n", lines({ set: "plan.hour", to: 20 }, { say: "Sorry." })]);
   await s.chat.hear("Kumo, in the evening", "en");
   assert.deepEqual(s.setup.state().waiting.rows.map((r) => [r.set, r.to]), [["project.name", "Kumo"], ["plan.hour", 20]]);
   assert.equal(s.heard.length, 2); assert.match(s.heard[1], /plan\.hour.*23[\s\S]*keys\.openai/);
-  assert.equal(s.setup.state().waiting.talk.filter((t) => t.who === "agent").length, 1, "the mending is not part of the chat");
+  assert.equal(s.setup.state().waiting.talk.filter((t) => t.who === "agent" && !/clock/.test(t.say)).length, 1, "the mending is not part of the chat");
 });
 
 test("back to how it is now, or taken out: the piece goes", async () => {
@@ -128,12 +143,12 @@ test("without an agent the built-in questions build the same plan", async () => 
   const s = studio();
   await s.chat.open("en");
   assert.equal(s.chat.state().mode, "script");
-  for (const [say, asks] of [["A cafe", /called/i], ["Petit Four", /where/i], ["YouTube, TikTok", /how many/i], ["2", /prices/i], ["No prices", /clock/i], ["Europe/Paris", null]]) {
+  for (const [say, asks] of [["Vlog, Advert", /about/i], ["A cafe", /called/i], ["Petit Four", /where/i], ["YouTube, TikTok", /how many/i], ["2", /prices/i], ["No prices", /clock/i], ["Europe/Paris", null]]) {
     await s.chat.hear(say, "en");
     const w = s.setup.state().waiting;
     if (asks) assert.match(w.questions[0].ask, asks, say); else assert.equal(w.ready, true);
   }
-  assert.deepEqual(Object.fromEntries(s.setup.state().waiting.rows.map((r) => [r.set, r.to])), { "project.about": "A cafe", "project.name": "Petit Four", "theme.preset": "cafe", networks: ["youtube", "tiktok"], "goals.make": 2, "goals.post": 2, "project.noPrices": true, "project.timezone": "Europe/Paris" });
+  assert.deepEqual(Object.fromEntries(s.setup.state().waiting.rows.map((r) => [r.set, r.to])), { "drafts.kinds": ["vlog", "advert"], "project.about": "A cafe", "project.name": "Petit Four", "theme.preset": "cafe", networks: ["youtube", "tiktok"], "goals.make": 2, "goals.post": 2, "project.noPrices": true, "project.timezone": "Europe/Paris" });
 });
 
 test("two tabs that open at once share one program, and it is let go", async () => {
@@ -151,6 +166,7 @@ test("signed out, or at the plan's limit: the chat says so and goes on with the 
     assert.deepEqual([s.chat.state().mode, s.chat.state().why], ["script", ""], result);
     assert.ok(w.talk.some((t) => says.test(t.say)), result);
     assert.equal(w.rows.find((r) => r.set === "project.about").to, "A cafe", "what was said when it signed out counts");
+    assert.match(w.questions[0].ask, /what kind of videos suit it/i, "the kind was not said yet"); await s.chat.hear("Vlog", "en"); w = s.setup.state().waiting;
     assert.match(w.questions[0].ask, /called/); await s.chat.hear("Petit Four", "en"); w = s.setup.state().waiting;
     assert.match(w.questions[0].ask, /how many/i, "where to post is in the plan already");
     assert.equal(w.rows.find((r) => r.set === "project.name").to, "Petit Four");
@@ -161,10 +177,10 @@ test("signed out, or at the plan's limit: the chat says so and goes on with the 
 
 test("a built-in question about a setting that is fixed here is not asked", async () => {
   const s = studio(null, undefined, ["project.timezone", "project.name"]);
-  assert.match((await s.chat.open("en")).hello.ask, /what are your videos about/i);
-  for (const say of ["A cafe", "YouTube, TikTok", "2", "No prices"]) await s.chat.hear(say, "en");
+  assert.match((await s.chat.open("en")).hello.ask, /what kind of videos/i);
+  for (const say of ["Vlog", "A cafe", "YouTube, TikTok", "2", "No prices"]) await s.chat.hear(say, "en");
   const w = s.setup.state().waiting;
-  assert.equal(w.ready, true); assert.deepEqual(w.questions, []); assert.equal(w.rows.length, 6);
+  assert.equal(w.ready, true); assert.deepEqual(w.questions, []); assert.equal(w.rows.length, 7);
 });
 
 test("a network and a kind of place are understood as people type them", async () => {
@@ -183,6 +199,7 @@ test("one sentence answers several questions, and none of them is asked again", 
   const s = studio(); await s.chat.open("en");
   await s.chat.hear("A bakery in Leeds called Mill & Moon, only TikTok, three videos a week, never show prices", "en");
   assert.deepEqual(rowsOf(s), { "project.about": "A bakery in Leeds", "theme.preset": "cafe", "project.name": "Mill & Moon", networks: ["tiktok"], "goals.make": 3, "goals.post": 3, "project.noPrices": true });
+  assert.match(s.setup.state().waiting.questions[0].ask, /what kind of videos suit it/i); await s.chat.hear("Behind the scenes", "en");
   assert.match(s.setup.state().waiting.questions[0].ask, /clock/);
   const j = studio(); await j.chat.open("ja"); await j.chat.hear("北の小さなパン屋「こむぎ」です。週に二本", "ja");
   assert.deepEqual(rowsOf(j), { "project.about": "北の小さなパン屋", "theme.preset": "cafe", "project.name": "こむぎ", "goals.make": 2, "goals.post": 2 });
@@ -191,7 +208,8 @@ test("one sentence answers several questions, and none of them is asked again", 
 test("choose for me, skip this and fill in the rest", async () => {
   const s = studio(); const hello = (await s.chat.open("en")), quick = hello.quick;
   assert.ok(hello.hello.why && hello.hello.hint, "a question says what it is for and gives an example");
-  await s.chat.hear(quick.choose, "en"); assert.equal(rowsOf(s)["theme.preset"], "cafe", "a choice is made, not left out");
+  await s.chat.hear(quick.choose, "en"); assert.deepEqual(rowsOf(s)["drafts.kinds"], ["viral", "behind"], "a choice is made, not left out");
+  await s.chat.hear(quick.choose, "en"); assert.equal(rowsOf(s)["theme.preset"], "cafe");
   await s.chat.hear(quick.skip, "en"); assert.equal(rowsOf(s)["project.name"], undefined);
   const q = s.setup.state().waiting.questions[0]; assert.match(q.ask, /where/i); assert.ok(q.because); assert.ok(q.best.every((b) => q.choices.includes(b)));
   await s.chat.hear(quick.rest, "en"); const w = s.setup.state().waiting;
@@ -205,7 +223,8 @@ test("everything skipped is never called ready with nothing in it", async () => 
 
 test("words that name no kind of place still end with a first video", async () => {
   const s = studio(); const { quick } = await s.chat.open("en"); await s.chat.hear("Old maps", "en");
-  for (let i = 0; i < 5; i++) await s.chat.hear(quick.skip, "en");
+  await s.chat.hear("Mostly maps", "en"); assert.equal(rowsOf(s)["project.about"], "Old maps", "what it is about stays"); assert.match(s.setup.state().waiting.questions[0].ask, /what kind of videos suit it/i);
+  for (let i = 0; i < 6; i++) await s.chat.hear(quick.skip, "en");
   assert.match(s.setup.state().waiting.questions[0].ask, /first video/i);
 });
 
@@ -238,7 +257,7 @@ test("no to prices is never taken for yes, and what says neither is asked again"
   for (const t of ["Never", "Don't show prices", "Please no", "Nope", "Not really", "No prices", "載せないで", "だめです", "見せません", "出さない"]) assert.equal(pricesOut(t), true, t);
   for (const t of ["Yes, that is fine", "yes", "Sure", "I don't mind", "No problem", "出してよい", "はい"]) assert.equal(pricesOut(t), false, t);
   for (const t of ["Not sure", "sometimes", "大丈夫です", "hm"]) assert.equal(pricesOut(t), null, t);
-  const s = studio(); for (const t of ["A cafe", "Petit Four", "TikTok", "2", "hm"]) await s.chat.hear(t, "en");
+  const s = studio(); for (const t of ["A cafe", "Vlog", "Petit Four", "TikTok", "2", "hm"]) await s.chat.hear(t, "en");
   const w = s.setup.state().waiting; assert.match(w.questions[0].ask, /prices/); assert.ok(!w.rows.some((r) => r.set === "project.noPrices"));
 });
 
@@ -263,12 +282,12 @@ test("a whole sentence: greetings, St. Ives, a network they do not want, and yar
 });
 
 test("who does not know gets the suggested answer, never their own words as the name", async () => {
-  const s = studio(); await s.chat.hear("A cafe", "en"); await s.chat.hear("I don't know yet", "en");
+  const s = studio(); await s.chat.hear("A cafe", "en"); await s.chat.hear("I don't know", "en"); assert.deepEqual(rowsOf(s)["drafts.kinds"], ["viral", "behind"]); await s.chat.hear("I don't know yet", "en");
   const w = s.setup.state().waiting; assert.ok(!w.rows.some((r) => r.set === "project.name")); assert.match(w.questions[0].ask, /where/i);
 });
 
 test("an answer to a question that is not open any more is refused, not put in the wrong place", async () => {
-  const s = studio(); for (const t of ["A cafe", "Petit Four", "TikTok"]) await s.chat.hear(t, "en");
+  const s = studio(); for (const t of ["A cafe", "Vlog", "Petit Four", "TikTok"]) await s.chat.hear(t, "en");
   await s.chat.ask("name");
   await assert.rejects(s.chat.hear("2 a week", "en", "goals.make"), (e) => e.status === 409 && e.code === "conflict");
   assert.equal(s.setup.state().waiting.rows.find((r) => r.set === "project.name").to, "Petit Four");
@@ -281,7 +300,7 @@ test("an agent outside: its question is answered there, the person can go on her
   await s.chat.open("en"); await s.chat.hear("Calm", "en");
   let w = s.setup.state().waiting; assert.equal(w.by, "Codex"); assert.deepEqual(w.talk.at(-1), { who: "you", say: "Calm" }); assert.equal(w.rows.length, 1, "nobody else read it");
   await s.chat.here("en"); w = s.setup.state().waiting;
-  assert.equal(w.by, "chat"); assert.match(w.questions[0].ask, /what are your videos about/i); assert.deepEqual(w.rows.map((r) => r.set), ["goals.make"], "a press is no answer");
+  assert.equal(w.by, "chat"); assert.match(w.questions[0].ask, /what kind of videos/i); assert.deepEqual(w.rows.map((r) => r.set), ["goals.make"], "a press is no answer");
   await assert.rejects(s.setup.propose({ wish: "x", changes: [{ set: "goals.make", to: 5 }] }, "Codex"), /add: true/);
   await s.setup.propose({ add: true, changes: [{ set: "goals.make", to: 5 }] }, "Codex"); assert.equal(s.setup.state().waiting.rows[0].to, 5);
 });

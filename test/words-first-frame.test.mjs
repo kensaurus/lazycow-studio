@@ -54,7 +54,8 @@ test("Site walk is a cut on Make reels, in the API, the MCP tool and the Review 
   assert.match(read("server/ui/js/03-loop-reels.js"), /name="autoCut" value="walk"/);
   // One take (29 Nov 2026) is a cut beside it: two held shots of about 12 s.
   // auto (7 Dec 2026, py/studio/premise.py): each reel draws its cut.
-  assert.match(serverSource(), /cut: \["long", "walk", "take", "auto"\]\.includes\(b\.cut\) \? b\.cut : "short"/);
+  // None said: the kind of video decides, else short (29 Dec 2026, py/studio/kinds.py; test/video-kinds.test.mjs).
+  assert.match(serverSource(), /cut: \["short", "long", "walk", "take", "auto"\]\.includes\(b\.cut\) \? b\.cut : null/);
   assert.match(read("server/mcp.mjs"), /cut: \{ type: "string", enum: \["short", "long", "walk", "take", "auto"\]/);
   assert.match(read("docs/openapi.yaml"), /cut: \{ type: string, enum: \[short, long, walk, take, auto\]/);
   for (const key of ["make.cuttake", "make.cuttakehint"]) assert.equal(read("server/ui/js/01-i18n.js").split(`"${key}":`).length - 1, 2, `${key} in English and Japanese`);
@@ -62,8 +63,8 @@ test("Site walk is a cut on Make reels, in the API, the MCP tool and the Review 
   assert.match(read("server/ui/js/09-ideas-words.js"), /tr\(cutKey\(r\.variant\)\)/, "the Review card names the reel's cut");
   const i18n = read("server/ui/js/01-i18n.js");
   for (const key of ["make.cutwalk", "make.cutwalkhint"]) assert.equal(i18n.split(`"${key}":`).length - 1, 2, `${key} in English and Japanese`);
-  assert.match(i18n, /"make\.cutwalk": "Site walk \(25-40 s\)"/);
-  assert.match(i18n, /"make\.cutwalk": "敷地を歩く（25〜40秒）"/);
+  assert.match(i18n, /"make\.cutwalk": "Slow shots \(25-40 s\)"/);
+  assert.match(i18n, /"make\.cutwalk": "ゆっくり長め（25〜40秒）"/);
   const spec = JSON.parse(read("shared/spec.json"));
   assert.deepEqual(spec.variants["site-walk"].targetSec, [25, 40]);
   assert.deepEqual(spec.variants["site-walk"].shotSec, [5, 9]);

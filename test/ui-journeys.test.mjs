@@ -187,7 +187,7 @@ test("a project already open in its own studio opens there at once, not by a swi
   assert.match(server, /pinned: PINNED,\s+\/\/ a studio started for one project/, "a pinned studio says which project it holds");
   assert.match(server, /elsewhere: \{ \.\.\.otherStudios \}/, "the main studio lists projects open in other studios");
   assert.match(script, /there \? `<a class="wsmain" href="\$\{escUrl\(there\)\}" target="_blank"/, "its row opens that studio");
-  assert.match(script, /tr\("ws\.pendingwhat"/, "a waiting switch says what it waits for");
+  assert.match(script, /p\.busy \? tr\("ws\.now", \{ v: /, "a waiting switch says what it waits for");
 });
 
 test("the number beside Settings waits for the accounts and posts before it calls a studio unfinished", () => {

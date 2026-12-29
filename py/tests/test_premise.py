@@ -2,6 +2,7 @@
 against what was seen around now, checked on the reel that was made, and set back to the plain part when the footage
 cannot carry it. Tests use the example business (Cafe Kumo) and made-up shots."""
 import random
+import re
 
 import pytest
 
@@ -149,7 +150,7 @@ def test_the_autopilot_draws_a_premise_falls_back_where_the_footage_cannot_carry
 
     monkeypatch.setattr(assemble, "assemble", fake)
     monkeypatch.setattr(premise, "draw",
-                        lambda rng, led, asked, own: {"format": "none", "cut": "short", "sound": "ambient", "text": "captions", "drawn": ["sound"]})
+                        lambda rng, led, asked, own, kind: {"format": "none", "cut": "short", "sound": "ambient", "text": "captions", "drawn": ["sound"]})
     monkeypatch.setattr(novelty, "same_as_recent", lambda *a, **k: {"max": 0, "mean": 0, "with": None, "too": False, "against": 0})
     out = service._autopilot(["lunch"], None, False, by="auto", kind={"sound": "auto"})[0]
     assert [m.get("sound") for m in made] == ["ambient", None]  # a photo has no sound of its own: made again with music
@@ -353,6 +354,19 @@ def test_worn_long_clips_still_leave_the_short_loop_and_a_skipped_theme_leaves_n
     (tmp_path / "b").mkdir()
     out, _ = _autopilot_with(monkeypatch, tmp_path / "b", plain_worn, [{"sound": "ambient"}])
     assert out["skipped"] == "all worn" and not list((tmp_path / "b").glob("*.json"))
+
+
+def test_a_long_cut_that_was_drawn_is_named_long_so_it_is_never_booked_as_a_short(monkeypatch, tmp_path):
+    def fake(kw):
+        return {"variant": kw["variant"], "shots": [{"src": "a.jpg", "sec": 2}]}
+
+    out, projects = _autopilot_with(monkeypatch, tmp_path, fake, [{"cut": "long"}])
+    assert re.search(r"-long(-\d+)?$", out["slug"]) and projects.load(out["slug"])["slug"] == out["slug"]
+    assert [p.stem for p in tmp_path.glob("*.json")] == [out["slug"]], "the first name leaves no second draft"
+    again, _ = _autopilot_with(monkeypatch, tmp_path, fake, [{"cut": "long"}])
+    assert again["slug"] == f"{out['slug']}-2"
+    short, _ = _autopilot_with(monkeypatch, tmp_path, fake, [{}])
+    assert "-long" not in short["slug"]
 
 
 def test_a_draw_that_passes_the_sameness_gate_beats_one_that_does_not(monkeypatch, tmp_path):

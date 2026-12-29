@@ -11,18 +11,17 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fingerprint } from "../server/plugins.mjs";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./helpers/free-port.mjs";
 import { started } from "./helpers/started.mjs";
 
 const SERVER = fileURLToPath(new URL("../server/review.mjs", import.meta.url));
 let child, port, data, home, file;
 
-const freePort = () => new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
 
 /** One request with exactly these headers; resolves {status, headers, body}. */
 function call(method, path, { headers = {}, body } = {}) {

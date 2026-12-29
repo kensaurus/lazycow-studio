@@ -24,16 +24,35 @@ You can leave in the middle: Today shows the plan that waits. A plan you threw a
 |:--|:--|
 | Claude Code on this computer | A real chat, on the plan you are signed in with. An answer took 2 to 6 seconds when we measured it (29 Dec 2026). It gets no tools: it can only write lines, and the studio checks each one. |
 | Your own agent | Press *Use my own AI agent* in the chat and copy the request. [Connect it](mcp.md) first. You talk there, and the page here fills while you do. |
-| No agent | The studio asks six questions of its own. They cover less, and need no account and no internet. |
+| No agent | The studio asks seven questions of its own. They cover less, and need no account and no internet. |
 
 Nothing changes before you press. The studio refuses that press from an agent that is connected to it ([how far that goes](#for-agents-and-scripts)).
+
+## What kind of videos
+
+The first question. Pick up to three; new videos take turns. It is not a label: it changes what is made.
+
+| Kind | How its reels are made |
+|:--|:--|
+| Advert · App or product | quick cuts to music, words as captions, the best shot late |
+| Viral short | the quickest, a strong first second, a countdown or a first-person view |
+| How-to and lessons | even pace, words that stack up step by step, a voice over quiet music |
+| Vlog · Behind the scenes | long shots in the order they happened, with their own sound |
+| Travel | a day from morning to evening, few words, a calm end |
+| Background music | one or two held shots under one track, one line of words |
+| DJ and live sets | the set's own sound, cut with energy |
+| Events | one day in order, music, captions |
+| Explainer · Animation | short reels too, and the row on Make leads to Explainers, where scenes are drawn |
+
+Change them any time in the row on top of Make. When your clips cannot carry the first choice, for example a vlog from clips without sound,
+the studio takes the next one and says so under the reel (*why*).
 
 ## What it can set
 
 | | |
 |:--|:--|
 | Your project | name, one line about it, link, hashtags, account name, home place, words never used, no prices, time zone, simple or full page |
-| Making videos | themes (ready-made or new), a footage folder on this computer, drafts from new footage, how much to try something new |
+| Making videos | kinds of video, themes (ready-made or new), a footage folder on this computer, drafts from new footage, how much to try something new |
 | Posting | which networks you use, booking approved videos by itself, how far ahead, how often |
 | Each week | goals, the next filming day |
 

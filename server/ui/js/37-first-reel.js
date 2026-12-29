@@ -6,6 +6,7 @@
    fjState reads the same reels, jobs and posts as every other page; nothing is kept. Keys fj.*, styles .fj-*. */
 Object.assign(I18N.en, {
   "fj_c.aria": "Your first reel, step by step", "fj_c.s1": "Add videos", "fj_c.s2": "We make a reel", "fj_c.s3": "You watch it", "fj_c.s4": "Post it",
+  "fj_c.copy.t": "Copying your videos", "fj_c.own.t": "Your first video is ready to make.", "fj_c.own.sub": "{n} clips are in. One press, and the studio cuts it for you.", "fj_c.own.go": "Make “{t}”", "fj_c.own.else": "Make something else",
   "fj_c.read.t": "Looking at your videos", "fj_c.read.sub": "The studio finds the good moments in each clip. Your files stay where they are.",
   "fj_c.make.t": "Making your first reel", "fj_c.make.wait": "a few minutes on a fast computer, longer on an older one", "fj_c.make.sub": "You can close this page. Leave the computer on.",
   "fj_c.make.st.pick": "Picking the best moments", "fj_c.make.st.draw": "Putting pictures and words together", "fj_c.make.st.sound": "Adding the music", "fj_c.make.st.end": "Last checks", "fj_c.make.st.queue": "Starting",
@@ -22,6 +23,7 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N.ja, { "fj_c.phone3": "動画を保存し、言葉をコピーして、好きなアプリで投稿します。", "fj_c.phonet": "{t}に自動で閉じます。",
   "fj_c.aria": "最初のリールまでの流れ", "fj_c.s1": "動画を追加", "fj_c.s2": "リールを作成", "fj_c.s3": "見て確認", "fj_c.s4": "投稿",
+  "fj_c.copy.t": "動画をコピーしています", "fj_c.own.t": "最初の動画を作れます。", "fj_c.own.sub": "クリップが{n}本入りました。ひとつ押すだけで、スタジオが編集します。", "fj_c.own.go": "「{t}」を作る", "fj_c.own.else": "ほかの動画を作る",
   "fj_c.read.t": "動画を確認しています", "fj_c.read.sub": "クリップごとに良い場面を探しています。ファイルは元の場所のままです。",
   "fj_c.make.t": "最初のリールを作っています", "fj_c.make.wait": "速いパソコンなら数分、古いものはもう少しかかります", "fj_c.make.sub": "このページは閉じても大丈夫です。パソコンの電源は入れたままにしてください。",
   "fj_c.make.st.pick": "良い場面を選んでいます", "fj_c.make.st.draw": "映像と文字を組み合わせています", "fj_c.make.st.sound": "音楽を付けています", "fj_c.make.st.end": "最後の確認をしています", "fj_c.make.st.queue": "準備しています",
@@ -51,13 +53,15 @@ function fjState() {
   const opened = inSample() && Date.now() - Number(lsGet("lc.tryat", 0)) < 10 * 60_000;
   if (!own.length && Date.now() - fjGo < 60_000) return { at: "make", r: null, job: null };
   if (!own.length && opened && lib > 0 && !reading) return { at: "make", r: null, job: null };  // read, and its reel starts by itself: not back to an empty reading bar
+  const up = !own.length && !lib && uploads.length ? { of: uploads.length, done: uploads.filter((u) => u.state === "done").length, pct: (uploads.reduce((s, u) => s + (u.pct || 0), 0) / uploads.length) * 100 } : null;
+  if (up && up.done < up.of && uploads.some((u) => ["up", "wait"].includes(u.state))) return { at: "read", job: up, copy: true };
   if (!own.length) return (reading && (lib > 0 || job.of > 0 || Date.now() - fjAdd < 180_000)) || (added && !lib) || opened ? { at: "read", job: reading ? job : null } : null;
   if (own.filter((r) => r.rendered).length > 3) return null;  // well past the first
   const ok = own.find((r) => r.status === "approved"), ready = own.find((r) => r.rendered && r.status === "rendered" && !busyJob(r));  // one made again with your own words is not ready yet
   // One that waits to be watched comes before one that waits to be posted: "Now post it" hid the second video (27 Dec 2026).
   if (ready) return { at: "ready", r: ready, next: !!ok };
   if (ok) return own.length <= 3 && !Object.values(connections || {}).some((c) => c?.connected) && !yt.connected ? { at: "ok", r: ok } : null;
-  const busy = own.find(busyJob);
+  const busy = own.find((r) => r.job?.status === "running") || own.find(busyJob);  // the one being made, before those that wait
   if (busy) return { at: "make", r: busy, job: busy.job };
   const bad = own.find((r) => r.job?.status === "error" && !r.rendered);
   if (bad) return { at: "fail", r: bad, job: bad.job };
@@ -68,6 +72,14 @@ function fjStage(j) {
   if (!j || j.status === "queued") return tr("fj_c.make.st.queue");
   const k = j.stage || 1;
   return tr(k <= 1 ? "fj_c.make.st.pick" : k <= 4 ? "fj_c.make.st.draw" : k === 5 ? "fj_c.make.st.sound" : "fj_c.make.st.end");
+}
+/** The video that was described in the setup: one press makes it, once as each kind of video the project makes. */
+function fjOwnHtml(mine) {
+  vkLoad();
+  const on = VK.v?.chosen || [];
+  return `<div class="fj-own">${mine.slice(0, 3).map(([key, t], i) => `<button type="button" class="${i ? "" : "primary big"}" data-fjmake="${esc(key)}" data-kind="make">${ico("clapper", "sm")}${esc(tr("fj_c.own.go", { t: t.title }))}</button>`).join("")}</div>
+    ${on.length ? `<p class="meta">${esc(tr("cv.next.k", { k: on.map(vkName).join(lang === "ja" ? "・" : ", ") }))} <a href="#/reels" data-openmaker="1">${esc(tr("vk.change"))} ›</a></p>` : ""}
+    <details class="fj-else"><summary>${esc(tr("fj_c.own.else"))}</summary>${homeStoriesHtml()}</details>`;
 }
 function fjHtml(s) {
   if (!s) return "";
@@ -83,9 +95,10 @@ function fjHtml(s) {
   const left = job?.eta != null && (job.typical || job.pct >= 25) ? mins(job.eta) : tr("fj_c.make.wait");  // an early guess was twice too long
   const phone = `<button type="button" class="primary big" data-fjphone="${esc(r?.slug || "")}" data-kind="open">${ico("phone", "sm")}${esc(tr("fj_c.ok.phone"))}</button>`;
   const lib = overview.library?.ranch || overview.library?.total || 0;
+  const mine = s.no ? [] : Object.entries(themes || {}).filter(([, t]) => t.own);  // the setup chat made one: it is not asked again what it is about
   const say = {
-    pick: () => `<h2>${esc(tr(s.no ? "fj_c.no.t" : "fj_c.pick.t"))}</h2><p>${esc(s.no ? tr("fj_c.no.sub") : tr("fj_c.pick.sub", { n: lib.toLocaleString() }))}</p>${homeStoriesHtml()}${s.no ? `<p><a href="#/reel/${esc(r.slug)}">${esc(tr("fj_c.no.see"))} ›</a></p>` : ""}`,
-    read: () => `<h2>${esc(tr(s.open ? "hm.try.busy" : "fj_c.read.t"))}</h2>${bar}<p class="fj-line" role="status">${job?.of ? `${job.done || 0} / ${job.of}` : ""}</p><p class="meta">${esc(tr(s.open ? "hm.try.sub" : "fj_c.read.sub"))}</p>${strip}`,
+    pick: () => `<h2>${esc(tr(s.no ? "fj_c.no.t" : mine.length ? "fj_c.own.t" : "fj_c.pick.t"))}</h2><p>${esc(s.no ? tr("fj_c.no.sub") : tr(mine.length ? "fj_c.own.sub" : "fj_c.pick.sub", { n: lib.toLocaleString() }))}</p>${mine.length ? fjOwnHtml(mine) : homeStoriesHtml()}${s.no ? `<p><a href="#/reel/${esc(r.slug)}">${esc(tr("fj_c.no.see"))} ›</a></p>` : ""}`,
+    read: () => `<h2>${esc(tr(s.copy ? "fj_c.copy.t" : s.open ? "hm.try.busy" : "fj_c.read.t"))}</h2>${bar}<p class="fj-line" role="status">${job?.of ? `${job.done || 0} / ${job.of}` : ""}</p><p class="meta">${esc(tr(s.open ? "hm.try.sub" : "fj_c.read.sub"))}</p>${strip}`,
     make: () => `<h2>${esc(tr("fj_c.make.t"))}</h2>${r ? `<p class="fj-name" lang="ja">${esc(reelName(r.slug))}</p>` : ""}${bar}<p class="fj-line" role="status"><b>${esc(fjStage(job))}</b> · ${esc(left)}</p><p class="meta">${esc(tr("fj_c.make.sub"))}</p>${strip}`,
     ready: () => `<h2>${esc(tr(s.next ? "fj_c.ready.t2" : "fj_c.ready.t"))}</h2><p>${esc(tr("fj_c.ready.sub", { s: Math.round(r.seconds || 0), n: r.clips || 0 }))}</p><div class="row wrap"><a class="btn primary big" href="#/review" data-fjwatch="${esc(r.slug)}" data-kind="open">${ico("play", "sm")}${esc(tr("fj_c.ready.go"))}</a></div>`,
     fail: () => `<h2>${esc(tr("fj_c.fail.t"))}</h2><p>${esc(job.cause ? job.cause[lang === "ja" ? 1 : 0] : plainFail((job.lines || []).filter(Boolean).slice(-1)[0]))}</p><div class="row wrap"><button type="button" class="primary big" data-render="${esc(r.slug)}" data-kind="make">${ico("refresh", "sm")}${esc(tr("fj_c.fail.go"))}</button><a class="btn" href="#/making" data-kind="open">${esc(tr("fj_c.fail.more"))}</a></div>`,
@@ -96,6 +109,8 @@ function fjHtml(s) {
 }
 /* Watch it: Review, already playing. Send to my phone: a QR code in the card itself. */
 document.addEventListener("click", (e) => {
+  const m = e.target.closest?.("[data-fjmake]");
+  if (m) return void autopilot([m.dataset.fjmake]);
   const w = e.target.closest?.("[data-fjwatch]");
   if (w) { revFocus = w.dataset.fjwatch; revPlay = w.dataset.fjwatch; return; }
   const done = e.target.closest?.("[data-fjposted]"), net = e.target.closest?.("[data-fjnet]");

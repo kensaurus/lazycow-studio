@@ -22,7 +22,7 @@ const T = (en, ja) => ({ en, ja });
 export const SETTINGS = {
   "project.name": { group: "project", type: "text", min: 1, max: 60, what: T("Name", "名前"), does: { en: "The project's name: the last picture of every video, and its posts." } },
   "project.nameEn": { group: "project", type: "text", max: 60, what: T("Second name", "もう一つの名前"), does: { en: "The name in a second language, small under the first." } },
-  "project.about": { group: "project", type: "text", max: 160, what: T("What it is", "どんな所か"), does: { en: "One line on what this place or product is, in the person's own words." } },
+  "project.about": { group: "project", type: "text", max: 160, what: T("What it is", "何についてか"), does: { en: "One line on what this place or product is, in the person's own words." } },
   "project.link": { group: "project", type: "link", max: 300, what: T("Link", "リンク"), does: { en: "The web address that posts lead to. Only one the person gave." } },
   "project.handle": { group: "project", type: "text", max: 40, what: T("Account name", "アカウント名"), does: { en: "The @name shown at the end of a video. It signs in nowhere." } },
   "project.hashtags": { group: "project", type: "tags", max: 8, what: T("Hashtags", "ハッシュタグ"), does: { en: "Hashtags of the project's own, under every post. Two or three are enough." } },
@@ -37,6 +37,7 @@ export const SETTINGS = {
   "plan.aheadDays": { group: "post", type: "number", min: 1, max: 60, what: T("Days booked ahead", "何日先まで予約するか"), does: { en: "How many days ahead it books." } },
   "plan.themeDays": { group: "post", type: "number", min: 0, max: 14, what: T("Days between videos on one theme", "同じ話題をあける日数"), does: { en: "The same theme rests this many days." } },
   "plan.tiktokPerDay": { group: "post", type: "number", min: 1, max: 4, what: T("TikTok posts a day", "TikTokの1日の投稿数"), does: { en: "At most this many a day on TikTok. One is a good start." } },
+  "drafts.kinds": { group: "make", type: "kinds", max: 3, what: T("Kinds of video", "動画の種類"), does: { en: "What the project's videos are, one to three: new videos are made as each in turn, and the cut, pace, sound and words follow. Settle it first." } },
   "drafts.on": { group: "make", type: "switch", what: T("Make drafts from new footage", "新しい素材から下書きを作る"), does: { en: "New footage becomes drafts by itself. They wait for the person." } },
   "drafts.perDay": { group: "make", type: "number", min: 1, max: 10, what: T("Drafts a day", "1日の下書きの数"), does: { en: "At most this many a day." } },
   "drafts.queueDays": { group: "make", type: "number", min: 1, max: 60, what: T("Stop when this many days are covered", "何日分たまったら休むか"), does: { en: "No new drafts while approved and booked videos already cover this many days." } },
@@ -90,6 +91,7 @@ function fit(/** @type {string} */ id, /** @type {any} */ v, /** @type {any} */ 
     case "tags": { const t = list(v, id).map((x) => (x.startsWith("#") ? x : `#${x}`)); if (t.length > /** @type {number} */ (s.max) || t.some((x) => !/^#[^\s#]{1,60}$/.test(x))) throw bad(`at most ${s.max} hashtags, without spaces`); return t; }
     case "words": { const t = list(v, id); if (t.length > /** @type {number} */ (s.max)) throw bad(`at most ${s.max}`); return t; }
     case "networks": { const t = list(v, id), known = f.networks.map((/** @type {any} */ n) => n.id), odd = t.find((x) => !known.includes(x)); if (odd) throw bad(`there is no network ${odd.slice(0, 40)}. There are: ${known.join(", ")}`); return t; }
+    case "kinds": { const t = list(v, id), odd = t.find((x) => !f.kinds.some((/** @type {any} */ k) => k.id === x)); if (odd || t.length > /** @type {number} */ (s.max)) throw bad(odd ? `there is no kind ${odd.slice(0, 40)}. There are: ${f.kinds.map((/** @type {any} */ k) => k.id).join(", ")}` : `at most ${s.max}`); return t; }
     case "timezone": try { if (typeof v !== "string" || !/^[A-Za-z]/.test(v)) throw 0; new Intl.DateTimeFormat("en", { timeZone: v }); return v; } catch { throw bad("a time zone such as Asia/Tokyo"); }
     case "place": {
       if (v === null) return null;
@@ -151,7 +153,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
     const f = await facts();
     return { settings: Object.entries(SETTINGS).map(([id, s]) => ({ id, group: s.group, what: s.what, does: s.does.en, type: s.type,
       ...(s.adds ? { adds: true } : { now: f.now[id] ?? null }), ...(s.min !== undefined ? { min: s.min } : {}), ...(s.max !== undefined ? { max: s.max } : {}),
-      ...(s.of ? { choices: s.of } : s.type === "networks" ? { choices: f.networks } : s.type === "preset" ? { choices: f.presets } : {}),
+      ...(s.of ? { choices: s.of } : s.type === "kinds" ? { choices: (f.kinds || []).map((/** @type {any} */ k) => ({ id: k.id, what: `${k.name.en}. ${k.about.en}`, name: k.name })) } : s.type === "networks" ? { choices: f.networks } : s.type === "preset" ? { choices: f.presets } : {}),
       ...(s.type === "theme" ? { there: Object.entries(f.themes).map(([key, t]) => ({ key, title: /** @type {any} */ (t).title })) } : s.type === "folder" ? { there: f.folders } : {}),
       ...(f.fixed.includes(id) ? { fixed: true } : {}) })), yours: YOURS, today: f.today, ...state() };
   }
@@ -191,6 +193,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
       if (!s.adds && same(f.now[id], to, s.type)) { already.push(id); continue; }
       try { r.to = to = await check(id, to); } catch (e) { throw new SetupError(`${id}: ${problem(e)}`); }
       if (s.type === "preset") { const p = f.presets.find((/** @type {any} */ x) => x.id === to); r.show = { title: p?.name, hook: p?.hook, ...(p?.shots ? { shots: p.shots } : {}) }; }
+      if (s.type === "kinds") r.show = { names: Object.fromEntries(f.kinds.map((/** @type {any} */ k) => [k.id, k.name])) };
       seen.push(r);
     }
     if (busy) throw new SetupError("The studio is setting up the plan before this one.", "busy", 409);
@@ -202,10 +205,13 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
     const had = [...(before?.had || []).filter((h) => !already.includes(h.set)), ...already.map((id) => ({ key: `had-${id}`, set: id, was: f.now[id], to: f.now[id], why: "" }))].filter((h) => !out.includes(h.set) && !rows.some((r) => r.set === h.set));
     if (!rows.length && !questions.length && !b.say && !before) throw new SetupError(`Everything in it is set that way already: ${already.join(", ")}.`, "already");
     const p = before ? { ...before } : blank(wish, by);
-    Object.assign(p, { rows, had, questions: asked(questions), ...(line(b.summary, 400) ? { summary: line(b.summary, 400) } : {}), ...(b.ready ? { ready: true } : { ready: questions.length ? false : p.ready || false }) });
+    // In the chat (keep) a question stays until it is answered: a setting that came after it in the same
+    // breath wiped it, and the page went to the list with the question unanswered (filmed, 30 Dec 2026).
+    const open = !b.keep || b.questions || b.ready ? [] : (before?.questions || []).filter((q) => !q.sets || !seen.some((r) => r.set === q.sets));
+    Object.assign(p, { rows, had, questions: b.questions ? asked(questions) : open, ...(line(b.summary, 400) ? { summary: line(b.summary, 400) } : {}), ...(b.ready ? { ready: true } : { ready: questions.length || open.length ? false : p.ready || false }) });
     const mine = left.map((/** @type {any} */ l) => ({ id: String(l?.id), why: line(l?.why, 200) })).filter((/** @type {any} */ l) => YOURS.some((y) => y.id === l.id));
     p.left = [...p.left.filter((x) => !mine.some((/** @type {any} */ l) => l.id === x.id)), ...mine].slice(0, YOURS.length);
-    p.talk = [...(p.talk || []), ...(line(b.say, 400) ? [{ who: "agent", say: line(b.say, 400) }] : []), ...p.questions.map((q) => ({ who: "agent", say: q.ask }))].slice(-60);
+    p.talk = [...(p.talk || []), ...(line(b.say, 400) ? [{ who: "agent", say: line(b.say, 400) }] : []), ...(b.questions ? p.questions : []).map((q) => ({ who: "agent", say: q.ask }))].slice(-60);
     kept.waiting = p; save();
     return { plan: dressed(p), same: already };
   }
