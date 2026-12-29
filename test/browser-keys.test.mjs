@@ -26,6 +26,11 @@ test("what is drawn does not lie: no broken-script warning while a script opens,
   await page.route("**/api/explainers/script**", (r) => r.fulfill({ status: 500, json: { error: "the disk is away" } }), { times: 1 });
   await page.evaluate(() => { EX.sel = null; renderHome(true); }); await page.locator("[data-exretry]").waitFor(); await refresh(page); await page.locator("#exFilm").waitFor();  // Refresh too
   await page.goto(`${base}/#/making`); await page.locator(".rcard .rcbar").first().waitFor();
+  assert.match(await page.evaluate(() => {
+    VK.v = { kinds: [{ id: "animation", name: { en: "Animation", ja: "" }, about: { en: "", ja: "" }, page: "explainers" }], chosen: ["animation"], most: 3 };
+    sp.v = { last: { rows: [{ set: "drafts.kinds", type: "kinds", to: ["animation"], state: "set" }, { set: "theme.preset", type: "preset", to: "cafe", state: "set", show: { title: { en: "Coffee", ja: "" }, shots: { en: ["The cup"], ja: ["The cup"] } } }] } };
+    return cvNextHtml();
+  }), /href="#\/explainer\/new"/, "whoever chose Animation is shown the page where drawn videos are made, not only what to film");
   assert.deepEqual(await page.evaluate(() => {
     const bar = document.querySelector(".rcard .rcbar"), box = bar.getBoundingClientRect(), on = [...bar.children].filter((x) => x.textContent.trim()).map((x) => [x.textContent.trim(), x.getBoundingClientRect(), x.scrollWidth > x.clientWidth + 1]);
     return [...on.filter(([, r, cut]) => cut || r.right > box.right + 1).map(([w]) => `cut: ${w}`), ...on.flatMap(([w, a], i) => on.slice(i + 1).filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1).map(([v]) => `${w} over ${v}`))];

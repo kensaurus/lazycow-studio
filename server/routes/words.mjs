@@ -12,7 +12,7 @@ import { SLUG_RX } from "../trust.mjs";
 
 /** @param {Record<string, any>} use */
 export function wordsRoutes(use) {
-  const { ROOT, words, replayPy, ask, askWorker, send, body } = use;
+  const { ROOT, words, replayPy, ask, askWorker, send, body, brandNameFree } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     if (req.method === "GET" && url.pathname === "/api/words") {
       // ?write=1: also the approved sentences, the house rules and the lines there are, for an assistant that writes lines itself
@@ -109,6 +109,7 @@ export function wordsRoutes(use) {
     }
     if (req.method === "POST" && url.pathname === "/api/brand") {
       const b = await body(req);
+      try { brandNameFree(b.name); } catch (e) { return send(res, e.status || 500, { error: e.message, code: e.code }); }
       return send(res, 200, await ask({ cmd: "brand_save", brand: b }));
     }
     /* "Made with Lazycow" under the posts of the next videos: this project's choice, off until turned on (py/studio/credit.py). */

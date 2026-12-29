@@ -60,6 +60,10 @@ test("two presses make one sample, and a later press opens the same one", () => 
   assert.deepEqual(readdirSync(s.list()[0].env.STUDIO_SOURCE), ["a.mp4", "b.mp4"]);
   assert.ok(!existsSync(join(d, "sample-clips.part")));
 }));
+test("beside a Sample Cafe of the person's own, the sample takes a free name", () => inTemp(async (d) => {
+  const s = studio(d); s.create({ name: "Sample Cafe" });
+  assert.equal((await s.make()).name, "Sample Cafe 2");
+}));
 test("a project taken off the list keeps its files when a new one has its name", () => inTemp(async (d) => {
   const s = studio(d), mine = s.create({ name: "Sample Cafe" }), brand = join(mine.env.STUDIO_DATA, "brand.json");
   writeFileSync(brand, '"my real cafe"');

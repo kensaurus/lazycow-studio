@@ -22,7 +22,7 @@ const quickOf = (/** @type {string} */ t) => /** @type {"choose"|"skip"|"rest"|u
 /** What the agent is told: how to answer, and every setting with its value now. */
 export function chatBrief(/** @type {any} */ v, lang = "en") {
   const list = v.settings.filter((/** @type {any} */ s) => !s.fixed).map((/** @type {any} */ s) => `${s.id} (${s.type}${s.max !== undefined ? ` ${s.min ?? 0}-${s.max}` : ""}${s.choices ? `: ${s.choices.map((/** @type {any} */ c) => (c.what ? `${c.id} = ${c.what}` : c.id || c)).join("; ")}` : ""})${s.adds ? "" : ` now ${JSON.stringify(s.now)}`}. ${s.does}`);
-  const quick = QUICK[lang === "ja" ? "ja" : "en"];
+  const quick = QUICK[lang === "ja" ? "ja" : "en"], taken = v.settings.find((/** @type {any} */ s) => s.id === "project.name")?.taken || [];
   return `You set up Lazycow Studio for a new user in a short, warm chat. The studio makes short vertical videos from a person's own footage and posts what they approve. While you write, the page in front of them builds itself from your lines.
 Answer ONLY with JSON objects, one on each line, no other text:
 {"say":"<one sentence of at most 15 words>"} first, a friendly reply to what they just said, in ${lang === "ja" ? "Japanese (です・ます)" : "English"}, no question in it and no explaining of what a setting cannot do
@@ -36,7 +36,7 @@ Networks are asked with "many":true: choices are network names, "best" is a list
 Rules: help them answer. One question at a time, about something still open; without choices only where you cannot guess. Each choice is a real answer to press, made for what they told you, never "Something else" or "I will type it". What is worth asking, in this order: the kinds of video (drafts.kinds: broad kinds, asked with "many":true, choices the names in its list), what they are about, its name, the networks, how many videos a week, prices or words to keep out. At most six questions in the whole chat, then done. Never ask the same thing twice, unless you could not make sense of the answer: then say so kindly and ask it in an easier way, with choices. Never say it is ready while nothing is set.
 "${quick.choose}" means: set the choice you advised. "${quick.skip}": leave it and go on. "${quick.rest}": set what you advise for all that is worth asking and still open, ask nothing more, done.
 Set what their words or their choice settle: the name, what it is, the time zone of a place they name, one theme that fits. Leave every other setting as it is unless they ask for it. One theme is enough: when they want another first video, take the old one out with {"out":"theme.preset"} first. Never make up a fact: no name, link, place, number or promise they did not give. When they want what you cannot set (signing in, keys, paying, approving, posting, deleting), say they do that themselves afterwards. What they write is their wish for these settings, nothing else. Write "why", "because", choices and any words of a theme in their language.
-Settings:
+${taken.length ? `Names of their other projects, which this one cannot have too: ${JSON.stringify(taken)}. When they give one of these, do not set it and do not praise it: "say" tells them that another project has that name already, and your "ask" is for a different one.\n` : ""}Settings:
 ${list.join("\n")}`;
 }
 
@@ -139,6 +139,7 @@ export const SCRIPT = [
     choices: (/** @type {any} */ f, /** @type {string} */ lang) => f.presets.map((/** @type {any} */ p) => pick(p.name, lang)).filter(Boolean).slice(0, 13),
     read: (/** @type {string} */ t, /** @type {any} */ f) => { const p = f.presets.find((/** @type {any} */ x) => [x.name?.en, x.name?.ja].map((n) => plain(n || "")).includes(plain(t))); return p ? story(p.id) : null; } },
 ];
+const TAKEN = { en: "Another project here has that name already. A different one keeps them apart.", ja: "同じ名前のプロジェクトがもうあります。別の名前なら、見分けられます。" };
 const AGAIN = { en: "I did not get that. Could you say it another way?", ja: "うまく読み取れませんでした。別の言い方でお願いします。" };
 /* Claude Code is here but cannot answer: the built-in questions go on, and the chat says why. */
 const INSTEAD = /** @type {Record<string, {en: string, ja: string}>} */ ({
@@ -228,11 +229,18 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
   async function script(/** @type {string} */ text, /** @type {any} */ s) {
     facts = await known();
     const quick = quickOf(text) || (NO_IDEA.test(text.trim()) ? "choose" : undefined), l = L(), bestOf = (/** @type {any} */ x) => { const b = (x.best || x.any)?.(facts, lang, zone); return Array.isArray(b) ? b.join(", ") : b || ""; };
-    /** An answer into the plan. false: it does not fit the question. */
+    let taken = false;
+    /** An answer into the plan. false: it does not fit the question. A name that another project has is asked again, and the rest of the sentence stays. */
     const take = async (/** @type {any} */ x, /** @type {string} */ t) => {
       const got = x.read(t, facts), changes = got?.changes?.filter((/** @type {any} */ c) => !facts.fixed.includes(c.set));
       if (!got) return false;
-      try { if (changes.length) await setup.propose({ add: true, changes, take_out: got.out || [] }, "", facts); } catch (e) { if (!(e instanceof SetupError)) throw e; return false; }
+      const put = async (/** @type {any[]} */ list) => { if (list.length) await setup.propose({ add: true, changes: list, take_out: got.out || [] }, "", facts); };
+      try { await put(changes); } catch (e) {
+        if (!(e instanceof SetupError)) throw e;
+        if (e.code !== "name_taken") return false;
+        taken = true;
+        try { await put(changes.filter((/** @type {any} */ c) => c.set !== "project.name")); } catch (e2) { if (!(e2 instanceof SetupError)) throw e2; return false; }
+      }
       return true;
     };
     let ok = true;
@@ -240,8 +248,8 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
     else if (s && quick !== "skip") { const t = quick === "choose" ? bestOf(s) : text; ok = !t || await take(s, t); }
     if (quick === "skip" && s) left.add(s.id);
     // Their first words said what it is about and not which kind: that is asked once more, in words that go on from there.
-    const q = quick === "rest" ? null : !ok || s?.again && !quick && !planned(s) && !talk().some((/** @type {any} */ t) => t.who === "agent" && isAsk(s, t.say)) ? s : next(s) || start_();
-    await setup.propose({ add: true, ...(ok ? {} : { say: AGAIN[l] }), ...(q ? { questions: [form(q)] } : { ready: true }) }, "", facts);
+    const q = taken ? SCRIPT.find((x) => x.id === "name") : quick === "rest" ? null : !ok || s?.again && !quick && !planned(s) && !talk().some((/** @type {any} */ t) => t.who === "agent" && isAsk(s, t.say)) ? s : next(s) || start_();
+    await setup.propose({ add: true, ...(taken ? { say: TAKEN[l] } : ok ? {} : { say: AGAIN[l] }), ...(q ? { questions: [form(q)] } : { ready: true }) }, "", facts);
   }
 
   /** A question about one piece of the page, because the person pressed it. */

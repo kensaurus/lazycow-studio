@@ -14,6 +14,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { freeName } from "./opening.mjs";
 
 const SECONDS = 6, FPS = 30;
 /** One slow move per clip, in turn, so no two neighbours move alike. `on` is the frame number, d the last one. */
@@ -87,7 +88,7 @@ export function sampleMaker({ root, ffmpeg, home, projects, create, clips = samp
       tidy();
       const n = await clips({ root, ffmpeg, to: tmp });
       if (have) { into(have.env?.STUDIO_SOURCE || ""); return { made: have.id, name: have.name, fresh: false, clips: n }; }  // its clips were deleted
-      const made = create({ name: "Sample Cafe", color: "#a16207" }, (data, source) => { into(source); sampleFiles({ root, data, lang }); return { sample: true }; });
+      const made = create({ name: freeName(projects(), "Sample Cafe"), color: "#a16207" }, (data, source) => { into(source); sampleFiles({ root, data, lang }); return { sample: true }; });
       return { made: made.id, name: made.name, fresh: true, clips: n };
     } finally { tidy(); }
   };
