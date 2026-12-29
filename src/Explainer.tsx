@@ -186,8 +186,9 @@ const Stroke: React.FC<{ pts: Pt[]; seed: string; start?: number; dur?: number; 
   );
 };
 
-/* A highlighter that wipes in behind a word. `white`: the words are white (on footage or a dark card), so a light marker goes darker until they read. */
-const underWhite = (c: string) => { let m = c; while (/^#[0-9a-f]{6}$/i.test(m) && 1.05 / (light(m) + 0.05) < 3) m = mix(m, "#000000", 0.08); return m; };
+/* A highlighter that wipes in behind a word. `white`: the words are white (on footage or a dark card), so a light marker goes darker, or lets
+   more of the picture through (the skins write theirs as rgba), until they read. */
+const underWhite = (c: string) => { const a = /^rgba\((.+),\s*([\d.]+)\)$/.exec(c); if (a) return `rgba(${a[1]}, ${Math.min(Number(a[2]), 0.42)})`; let m = c; while (/^#[0-9a-f]{6}$/i.test(m) && 1.05 / (light(m) + 0.05) < 3) m = mix(m, "#000000", 0.08); return m; };
 const Marked: React.FC<{ text: string; start?: number; color?: string; white?: boolean }> = ({ text, start = 4, color, white }) => {
   const k = useSkin();
   const frame = useCurrentFrame();
