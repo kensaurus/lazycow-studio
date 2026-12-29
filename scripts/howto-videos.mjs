@@ -16,7 +16,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FILMS } from "./howto/steps.mjs";
+import { FILMS, MORE } from "./howto/steps.mjs";
 import { record } from "./howto/record.mjs";
 
 const arg = (/** @type {string} */ k, /** @type {string} */ d) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] ?? d : d; };
@@ -31,7 +31,7 @@ const STEP = { idea: 0, "install-windows": 1, "install-mac": 1, add: 2, make: 3,
 const run = (/** @type {string} */ bin, /** @type {string[]} */ args) => execFileSync(bin, args, { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
 const secondsOf = (/** @type {string} */ f) => Number(run(FFPROBE, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]));
 
-const films = FILMS.filter((f) => !ONLY.length || ONLY.includes(f.id)), work = join(OUT, "work");
+const films = [...FILMS, ...MORE.filter((f) => ONLY.includes(f.id))].filter((f) => !ONLY.length || ONLY.includes(f.id)), work = join(OUT, "work");
 if (!REDRAW && films.some((f) => f.start("http://x", "en").startsWith("http")) && (!BASE || process.env.HOWTO_STUDIO !== "yes")) {
   console.error("These films press Make, Approve and Send. Give them a studio of its own: HOWTO_STUDIO=yes node scripts/howto-videos.mjs --url http://127.0.0.1:<its port>");
   process.exit(2);
@@ -59,7 +59,7 @@ for (const lang of LANGS) for (const film of films) {
   }
   const path = `${lang}/${film.id}`;
   drawn.push({ dest: join(OUT, lang, film.id), props: { dir: path, lang, number: SAID[lang].part(/** @type {any} */ (STEP)[film.id]), title: film.title[lang], next: film.next[lang], color: film.color, lines: film.steps.map((s) => s[lang]),
-    voices: files.slice(1).map((_, i) => `${path}/voice/${i + 1}.wav`), titleVoice: `${path}/voice/0.wav`, later: SAID[lang].later, label: SAID[lang][film.start("", lang).startsWith("file") ? "drawn" : "label"].replace("{v}", was.voice), log: JSON.parse(readFileSync(log, "utf8")), seconds: seconds.slice(1) } });
+    voices: files.slice(1).map((_, i) => `${path}/voice/${i + 1}.wav`), titleVoice: `${path}/voice/0.wav`, later: /** @type {any} */ (film).later?.[lang] || SAID[lang].later, label: SAID[lang][film.start("", lang).startsWith("file") ? "drawn" : "label"].replace("{v}", was.voice), log: JSON.parse(readFileSync(log, "utf8")), seconds: seconds.slice(1) } });
 }
 
 const { bundle } = await import("@remotion/bundler"), { renderMedia, renderStill, selectComposition } = await import("@remotion/renderer");

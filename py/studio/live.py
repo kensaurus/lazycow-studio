@@ -43,7 +43,8 @@ DEFAULTS: dict = {
     # (review.mjs autoDrafts; .env STUDIO_AUTO_DRAFTS, when set, wins: 0 turns it off). learn: new reels use what
     # worked (studio.learn.steer_on; .env STUDIO_PERF_STEER, when set, wins) and `explore` % of them try something new.
     # queueDays (30 Nov 2026): no drafts while approved and booked reels already cover this many days (auto-drafts.mjs).
-    "drafts": {"on": True, "perDay": 2, "queueDays": 14},
+    # kinds (29 Dec 2026, studio.kinds): the kinds of video new reels are made as, in turn; none: any kind.
+    "drafts": {"on": True, "perDay": 2, "queueDays": 14, "kinds": []},
     "learn": {"steer": True, "explore": 30},
     # explainers.approve (owner, 27 Nov 2026: "approve all for me ... and automate it"): before each daily plan, rendered
     # explainers that pass every check are approved by themselves (studio.explainer.approve_checked); off by default.
@@ -102,6 +103,10 @@ def save_settings(fields: dict) -> dict:
                           "graceH": (0, 48), "warnDays": (1, 30), "perDay": (1, 10), "queueDays": (1, 60), "explore": (0, 60)}.get(kk, (0, 10_000))
                 if not lo <= vv <= hi:
                     raise ValueError(f"{k}.{kk}: from {lo} to {hi}")
+            elif kk == "kinds":
+                from studio.kinds import clean
+
+                vv = clean(vv)
             elif isinstance(want, list):
                 if not isinstance(vv, list) or not all(isinstance(x, str) and x in posting.NETWORKS for x in vv):
                     raise ValueError(f"{k}.{kk}: a list of networks")

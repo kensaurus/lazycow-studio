@@ -2,6 +2,45 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.64.0 (2026-12-30)
+
+### Added
+- **Twelve kinds of video.** Advert, explainer, viral short, how-to, animation, vlog, travel, background music, DJ and live sets, app or
+  product, behind the scenes, events. The setup chat asks for them first; the row on top of Make changes them later (three at most, and new
+  videos take turns). The kind decides how a reel is cut, what it sounds like and how it uses words, and which theme it starts from: a vlog
+  keeps its own sound and long shots, an advert is quick and says what to do next. Where the footage cannot carry a kind's first choice,
+  the reel's *why* says what it fell back to. For agents: `video_kinds`, and `kind` on `make_reels`.
+- **From the chat to the first video in one line.** After the setup, Today shows the first video with the shots to film. Files you add are
+  counted there while they are copied and read, and then one press makes the video you described. It no longer asks again what it is about.
+- **You see what a project switch waits for.** A bar, the video being finished, the time left, and what happens to the others. Stay, or
+  finish them all first.
+- **A release in two commands** (`scripts/release.mjs`), and a file is no longer tested three times on its way out.
+- A drawn thing can keep its back to a light (`back: true` with `around`), as moths really do.
+
+### Fixed
+- Two projects could have the same name. A taken name is now refused with the one that is there and a free one, and the first project is
+  shown by the name given in Settings, not as "Main".
+- The videos waiting in a project's line were lost when the studio started again while a switch was waiting.
+- A running studio keeps the page it started with. After an update on disk, a page newer than its server showed "undefined%".
+- Footage › Add said "0 clips" and "ready" while ten new clips were being read.
+- With one theme, Make asks for no pick.
+- On a busy computer Today offered the setup once more after it was done. It asks first now, and shows the first video at once.
+- In the setup chat a question could disappear when the agent wrote a setting after it. It stays until it is answered.
+- Reels got 30 seconds for each picture, long videos 120. On a slow computer the first video of a new project failed because of it.
+- In drawn explainers a caption could break inside a word and cover the name below it. Lines end between phrases now.
+- On Make, a video that was not made is a plain tile with an icon, not a black one, and its error can be read.
+- "Site walk" is now called "Slow shots": it is a way to cut, not a kind of place.
+- In an upright app film, a part lifted off the screen lost its first and last letters at the edges of the frame.
+- On a Mac and a Linux desktop each project keeps its own sign-ins. Until now a second project's sign-in could take the place
+  of the first one's. If you use several projects there, look once at the connected accounts in each. Windows was not affected.
+- Disconnecting an account also removes its sign-in from the system's key store.
+- Opening another project waits for bookings that are still on their way to your Chrome. Without that they could be lost.
+- An Explainer reel drawn as the long cut (40 to 60 seconds) is named so, and goes to LinkedIn and Facebook, not to Shorts.
+- Videos that wait in line stay in line when the disk is too full at the start.
+- "Open it" on a project opens it with one press. It used to show a list with a second Open.
+- In a low window the setup chat hid its own question and squeezed the typing box. It fits from 620 px of height now, and the twelve kinds
+  stand two by two on a phone.
+
 ## 0.63.0 (2026-12-29)
 
 ### Added

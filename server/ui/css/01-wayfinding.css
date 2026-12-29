@@ -18,6 +18,10 @@
   .swrow { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
   .sw { width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; background: var(--sw); border: 2px solid transparent; }
   .sw.on { border-color: var(--text); }
+  .wsopen { display: grid; gap: 7px; padding: 13px 14px; background: color-mix(in srgb, var(--sun, #ffd23f) 26%, var(--panel)); border-left: 5px solid var(--sun, #ffd23f); }
+  .wsopen p { margin: 0; } .wso-h { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: var(--fs-md); } .wso-t { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .wsopen .row { margin-top: 3px; gap: 6px 14px; align-items: center; flex-wrap: wrap; }
+  .wsto { margin-left: 6px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; } .wsto[hidden] { display: none; }
+  .wsclash:empty { display: none; } .wsclash { padding: 10px 12px; background: color-mix(in srgb, var(--sun, #ffd23f) 26%, var(--panel)); border-left: 5px solid var(--sun, #ffd23f); } .wsclash p { margin: 0 0 8px; }
   .wsnew { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r); }
   .wsnew label, .accform label { display: grid; gap: 3px; }
   .wsnew fieldset { border: 0; padding: 0; margin: 0; }

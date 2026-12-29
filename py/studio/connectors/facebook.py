@@ -51,7 +51,7 @@ from pathlib import Path
 
 from studio.config import DATA as CONFIG
 from studio.connectors import kit
-from studio.youtube import SECRETS, _call, _json, _protect, _unprotect, _write_secret
+from studio.youtube import SECRETS, _call, _forget_secret, _json, _protect, _unprotect, _write_secret
 
 NAME = "Facebook"
 HOW = ("In Graph API Explorer (any Meta app where you are an admin) add pages_show_list, pages_read_engagement, "
@@ -196,7 +196,7 @@ def app_mode(now: float | None = None) -> dict | None:
 
 
 def disconnect() -> None:
-    _path().unlink(missing_ok=True)
+    _forget_secret(_path())
 
 
 # ---------- HTTP ----------

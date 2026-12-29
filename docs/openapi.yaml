@@ -746,7 +746,8 @@ paths:
                 render: { type: boolean, default: true, description: "false: plan only; POST /api/render makes it." }
                 since: { type: [string, "null"], description: Only footage from this date on. }
                 faces: { type: boolean }
-                cut: { type: string, enum: [short, long, walk, take, auto], default: short, description: "auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take, two held shots of about 12 s (20-30 s); long = the 40-60 s explainer for LinkedIn and Facebook; walk = the 25-40 s site walk (five long, calm shots, like a camera time-lapse)." }
+                kind: { type: string, enum: [auto, none, advert, explainer, viral, teaching, animation, vlog, travel, music, dj, product, behind, event], default: auto, description: "The kind of video (shared/video-kinds.json): it decides the parts left open or on auto (cut, format, sound, text, mood, arc, treatments). auto = the project's own kinds take turns (GET /api/kinds); none = no kind. An unknown value is a 400." }
+                cut: { type: string, enum: [short, long, walk, take, auto], description: "Left out: the kind of video decides, and without one it is short. auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take, two held shots of about 12 s (20-30 s); long = the 40-60 s explainer for LinkedIn and Facebook; walk = the 25-40 s site walk (five long, calm shots, like a camera time-lapse)." }
                 vary: { type: boolean, default: true }
                 learned: { type: boolean, description: "Steer the look from measured results (docs/perf-api.md). Left out: the Use what worked setting (learn.steer, on by default; GET /api/loop). Steering starts at 15 measured posts; about 30 % of steered reels try something new." }
                 mood: { type: string, enum: [calm, steady, lively], description: "The pace of every short reel's cuts and the tempo of its track (a field report keeps its own calm pace). Left out: each reel draws one (the least seen lately; past 15 measured posts, what worked gets a lead). An unknown value is a 400." }
@@ -777,6 +778,33 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "507": { $ref: "#/components/responses/DiskFull" }
+  /api/kinds:
+    get:
+      tags: [Reels and render queue]
+      operationId: videoKinds
+      summary: The broad kinds of video, and which ones this project makes.
+      responses:
+        "200":
+          description: Every kind in words, the chosen ones, and how many may be chosen.
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/VideoKinds" } }
+    post:
+      tags: [Reels and render queue]
+      operationId: setVideoKinds
+      summary: Choose the kinds of video this project makes. New reels take turns at them.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [kinds], properties: { kinds: { type: array, maxItems: 3, items: { type: string }, description: "The whole list; empty for any kind." } } }
+      responses:
+        "200":
+          description: As GET.
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/VideoKinds" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/assemble:
     post:
       tags: [Reels and render queue]
@@ -7535,6 +7563,11 @@ paths:
                       made: { type: string }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: There is a project of that name already (code `name_taken`; `id` is that project, `free` a name nobody has).
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true, properties: { error: { type: string }, code: { type: string }, id: { type: string }, name: { type: string }, free: { type: string } } }
   /api/workspaces/edit:
     post:
       tags: [Projects]
@@ -7768,7 +7801,8 @@ paths:
       operationId: switchProject
       summary: >-
         Open another project; the server restarts on it. While jobs run it is refused (409), unless whenIdle is true:
-        then the switch waits and happens by itself when the last job ends (202). A studio pinned to one project
+        then the switch waits (202) and happens by itself when the video being made is finished. The renders behind it
+        keep their place and go on when this project is open again; with after "all" they are finished first. A studio pinned to one project
         (STUDIO_PROJECT) never switches: it answers 409 with the main studio's address (code `pinned`, or `no_main` when
         none runs), or with there true asks the main studio to open the project and answers its address.
       parameters: [{ $ref: "#/components/parameters/Origin" }]
@@ -7782,6 +7816,7 @@ paths:
               properties:
                 id: { type: string }
                 whenIdle: { type: boolean, description: Wait for running jobs instead of refusing (the page sends true). }
+                after: { type: string, enum: [one, all], default: one, description: "What the wait is for: the video being made, or every video in the line. Sent again while a switch waits, it changes the choice." }
                 there: { type: boolean, description: In a pinned studio, open the project in the main studio on this computer. }
                 cancel: { type: boolean, description: Drop a switch that is waiting. }
       responses:
@@ -8117,6 +8152,12 @@ components:
         image/x-icon: { schema: { type: string, format: binary } }
 
   schemas:
+    VideoKinds:
+      type: object
+      properties:
+        kinds: { type: array, items: { type: object, additionalProperties: true, properties: { id: { type: string }, name: { type: object, additionalProperties: true }, about: { type: object, additionalProperties: true }, page: { type: string, description: "The page that makes this kind best, when it is more than cut footage: explainers or products." } } } }
+        chosen: { type: array, items: { type: string } }
+        most: { type: integer }
     ReelQuestion:
       type: object
       description: A question a reel can end on. ja is the project's first language, whatever it is.

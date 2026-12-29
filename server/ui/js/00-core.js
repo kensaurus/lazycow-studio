@@ -214,7 +214,7 @@ async function apiSend(path, opts) {
     if (data?.code === "not_paired") location.reload();  // this device was removed: the page to add it again
     if (r.status === 404 && msg === "no") msg = tr("sys.oldserver");
     // A refusal that names its fields (a product render's encoding: [{field, text}]) keeps them for the page.
-    throw Object.assign(new Error(plainError(msg, r.status)), { raw: String(msg || r.status), status: r.status, url: data?.url, code: typeof data?.code === "string" ? data.code : "" }, Array.isArray(data?.errors) ? { errors: data.errors } : {});
+    throw Object.assign(new Error(plainError(msg, r.status)), { raw: String(msg || r.status), status: r.status, url: data?.url, code: typeof data?.code === "string" ? data.code : "", said: data }, Array.isArray(data?.errors) ? { errors: data.errors } : {});
   }
   return r.headers.get("content-type")?.includes("json") ? r.json() : r.text();
 }

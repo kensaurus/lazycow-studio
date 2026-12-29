@@ -17,7 +17,7 @@ type To = { x?: number; y?: number; size?: number; turn?: number; from?: number;
 export type Thing = {
   is: string; x: number; y: number; size?: number; tint?: string; flip?: boolean; turn?: number; at?: number; until?: number; to?: To;
   do?: string; mood?: string; pose?: string; lit?: boolean; bare?: boolean; text?: string; of?: string; n?: number; bend?: number; stop?: number;
-  over?: number; around?: { x: number; y: number }; wide?: number; tall?: number; every?: number; value?: number; face?: boolean; fade?: number;
+  over?: number; around?: { x: number; y: number }; wide?: number; tall?: number; every?: number; value?: number; face?: boolean; back?: boolean; fade?: number;
 };
 export type DrawnScene = { sky?: string; ground?: string; horizon?: number; weather?: string; look?: { x: number; y: number; zoom: number; from?: number; by?: number }; things: Thing[] };
 type C = CanvasRenderingContext2D;
@@ -164,7 +164,7 @@ const snowman: Draw = (c, t, o) => { foot(c, 90); circ(c, 0, -74, 80, "#fff"); c
 const stool: Draw = (c, _t, o) => { foot(c, 90); [-54, 54].forEach((x) => line(c, o.tint || "#9a6b42", 16, () => { c.moveTo(x * 0.8, -110); c.lineTo(x, 0); })); box(c, -84, -128, 168, 28, 12, o.tint || "#b9834f"); };
 const bag: Draw = (c, t, o) => { const p = o.value ?? 0.3, w = 92 + 46 * p; foot(c, 90); fill(c, o.tint || "#e24f3b", () => { c.moveTo(-84, 0); c.quadraticCurveTo(-w, -120, -84, -240); c.lineTo(84, -240); c.quadraticCurveTo(w, -120, 84, 0); }); [-240, -14].forEach((y) => box(c, -88, y, 176, 18, 3, "rgba(255,255,255,.4)")); face(c, 0, -120, 1.1 + 0.3 * p, o.mood || (p > 0.7 ? "surprised" : "flat"), t, "#fff"); };
 /** Ice that grows from its foot: value 0 to 1, the oldest ice (marked) goes up. */
-const frost: Draw = (c, _t, o) => { const g = o.value ?? 1; for (let i = 0; i < 13; i++) { const x = -190 + i * 31, h = (170 + 60 * R(i)) * g; box(c, x, -h, 22, h, 5, "#dff3ff"); box(c, x + 3, -h, 6, h, 3, "#fff"); poly(c, "#6b4a35", [x - 5, -h], [x + 11, -h - 26], [x + 27, -h]); box(c, x, -h, 22, 20, 4, o.tint || "#ff8a5c"); } };
+const frost: Draw = (c, _t, o) => { const g = o.value ?? 1; for (let i = 0; i < 13; i++) { const x = -190 + i * 31, h = (170 + 60 * R(i)) * g; box(c, x, -h, 24, h, 5, "#dff3ff"); box(c, x + 3, -h, 6, h, 3, "#fff"); box(c, x, -h, 24, Math.min(h, 34), 4, o.tint || "#8cc4ee"); circ(c, x + 4, -h - 2, 9 + 8 * R(i + 20), "#5d3f2c"); circ(c, x + 19, -h + 1, 8 + 9 * R(i + 40), "#75523c"); } };
 const icicles: Draw = (c, t, o) => { const g = o.value ?? 1; for (let i = 0; i < 9; i++) { const x = -190 + i * 47, h = (120 + 120 * R(i + 2)) * g; poly(c, "#cfeaff", [x - 19, 0], [x, h], [x + 19, 0]); poly(c, "#fff", [x - 10, 0], [x - 3, h * 0.7], [x, 0]); const q = (t * 0.8 + R(i)) % 1; if (g > 0.6) oval(c, x, h + q * 160, 5, 8, "#9ed6ff"); } };
 const car: Draw = (c, _t, o) => { oval(c, 0, 4, 210, 16, shade); fill(c, o.tint || "#4f9ea6", () => { c.moveTo(-200, -40); c.lineTo(-196, -112); c.lineTo(-120, -124); c.lineTo(-70, -196); c.lineTo(96, -196); c.lineTo(146, -120); c.lineTo(202, -104); c.lineTo(204, -40); }); poly(c, "#d5edf5", [-96, -124], [-60, -178], [6, -178], [6, -124]); poly(c, "#d5edf5", [22, -124], [22, -178], [86, -178], [122, -124]); [-116, 120].forEach((x) => { circ(c, x, -36, 40, "#252a38"); circ(c, x, -36, 18, "#aab2c4"); }); };
 const mountain: Draw = (c, _t, o) => { poly(c, o.tint || "#4c6b8f", [-560, 0], [-90, -560], [60, -520], [560, 0]); poly(c, "rgba(0,0,0,.14)", [60, -520], [560, 0], [120, 0]); poly(c, "#fff", [-90, -560], [60, -520], [150, -424], [70, -450], [10, -404], [-60, -452], [-160, -404], [-190, -441]); };
@@ -300,6 +300,8 @@ export const placed = (o: Thing, t: number) => {
   if (o.do === "spin") turn += own * 60;
   if (o.do === "pulse") size *= 1 + 0.06 * Math.sin(own * 6);
   if (o.do === "orbit" && o.around) { const a = (own / (o.every ?? 3)) * 2 * PI + ((o.turn ?? 0) * PI) / 180; x = o.around.x + Math.cos(a) * (o.wide ?? 25); y = o.around.y + Math.sin(a) * (o.tall ?? 10); turn = o.bare ? 0 : 14 * Math.sin(a); }
+  // An insect flies with its back to the brightest thing: its top points at what it goes round, more and more as it comes near.
+  if (o.back && o.around) turn = mix(turn, (Math.atan2((o.around.x - x) * W, (y - o.around.y) * H) * 180) / PI, m ? q : 1);
   return { x, y, size, turn, own };
 };
 /** 0 to 1 while a value grows (do: "grow"): ice, a filling bag, a thermometer. */

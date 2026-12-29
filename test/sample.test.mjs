@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { sameName } from "../server/opening.mjs";
 import { clipArgs, sampleClips, sampleFiles, sampleMaker } from "../server/sample.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)), FROM = join(ROOT, "examples/sample-cafe");
@@ -46,7 +47,7 @@ function studio(/** @type {string} */ home, over = {}) {
   const cut = (/** @type {string} */ name) => { const at = server.indexOf(`function ${name}(`); return server.slice(at, server.indexOf("\n}", at) + 2); };
   const src = ["readWorkspaces", "createWorkspace", "forgetWorkspace"].map(cut).join("\n"), file = join(home, "workspaces.json");
   const list = () => { try { return JSON.parse(readFileSync(file, "utf8")).list; } catch { return []; } };
-  const env = { cleanName: (/** @type {string} */ s) => s, WS_FILE: file, writeWorkspaces: (/** @type {any} */ w) => writeFileSync(file, JSON.stringify(w)), HOME_DIR: home, ROOT, join, resolve,
+  const env = { cleanName: (/** @type {string} */ s) => s, sameName, workspacesView: () => ({ list: list() ?? [] }), WS_FILE: file, writeWorkspaces: (/** @type {any} */ w) => writeFileSync(file, JSON.stringify(w)), HOME_DIR: home, ROOT, join, resolve,
     existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, AUDIENCE_TZ: "Asia/Tokyo", NET_RX: /./, tierOf: () => "common", WS_COLORS: ["#a16207"], PY: "", TOOLS_DIR: "" };
   const { create, forget } = new Function(...Object.keys(env), `${src}\nreturn { create: createWorkspace, forget: forgetWorkspace };`)(...Object.values(env));
   const clips = async (/** @type {{to: string}} */ { to }) => { mkdirSync(to, { recursive: true }); for (const n of ["a", "b"]) writeFileSync(join(to, `${n}.mp4`), n); return 2; };
@@ -74,7 +75,7 @@ test("a project added again by its name comes back as it was, with its own foota
   const { back, ...again } = s.create({ name: "My Shop", networks: ["facebook"] }, null, { back: true });
   assert.deepEqual([back, again, s.list()], [true, mine, [mine]]);
   assert.equal(readFileSync(nets, "utf8"), '"as I set them"');
-  assert.equal(s.create({ name: "My Shop" }, null, { back: true }).id, "my-shop-2", "while it is on the list, a second one is new");
+  assert.throws(() => s.create({ name: "my shop" }, null, { back: true }), (/** @type {any} */ e) => e.code === "name_taken" && e.status === 409, "while it is on the list, a second one of its name is refused");
 }));
 test("a new project never opens another one's folder, whatever its name is written in", () => inTemp((d) => {
   const s = studio(d), a = s.create({ name: "喫茶こぐま", networks: ["facebook"] }, null, { back: true });

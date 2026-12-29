@@ -73,6 +73,7 @@
 - `networks.mjs`: what each network is (who sends it, how far ahead, its name), read from `shared/channels.json` and the plugins that are on; the lists the other files use come from it (`py/studio/networks.py` is the same for Python).
 - `plugins.mjs`, `routes/plugins.mjs`: networks other people wrote (`docs/plugins.md`, page part `ui/js/63-plugins.js`): which of the plugins a person turned on still have the same files, the list (GET) and the switch that only the studio's own page can press (POST `/api/plugins`).
 - `daily.mjs`: A Short a day from a camera (`py/studio/daily.py`, page part `ui/js/65-daily.js`): looks for a day that is due every 10 minutes, never beside a render; tries a day again later when films may still come or something passing went wrong, and renders the draft for Review.
+- `opening.mjs`: When another project may open, what it waits for, and names that are taken.
 - `pickup.mjs`: Send a reel to your phone by QR code, to post by hand.
 - `problems.mjs`: What went wrong, kept until it is fixed.
 - `shared-reads.mjs`: Share one answer between identical reads that arrive together (review.mjs: GET /api/overview, /api/posts).

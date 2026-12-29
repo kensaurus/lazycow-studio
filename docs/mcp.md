@@ -211,7 +211,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 106 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 107 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -237,6 +237,7 @@ Tests (`npm test`):
 | `add_footage_folder` | Add a folder with your photos and videos; the studio reads it and keeps watching it. The files stay where they are | yes, on this computer |
 | `add_theme_preset` | Save a starter story (`cafe`, `guesthouse`, `campsite`, `shop`, `restaurant`, `day-here`, `how-made`, `come-visit`) or a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
 | `make_reels` | One new reel per theme from the newest footage, queued to render. Each reel draws what kind of reel it is (`format`, `sound`, `text`, all `auto` by default; `cut: "auto"` draws the cut too), the kinds seen least lately first. A drawn format its footage cannot carry is replaced by another before the reel goes without one; a sound, text or cut it cannot carry falls back to the plain one. `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
+| `video_kinds` | The broad kinds of video this project makes (advert, explainer, viral, teaching, animation, vlog, travel, music, dj, product, behind, event), up to three; new reels take turns at them | yes, on this computer |
 | `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
 | `other_opening` | Make a second reel from one that opens on another clip, one that moves | yes, on this computer |
 | `three_openings` | Three files of one reel that differ only in the first shot or the headline, kept with it to compare; `make: false` shows them. A person picks the one that is posted | yes, on this computer |

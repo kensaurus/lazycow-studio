@@ -25,6 +25,7 @@ def test_render_cmd_points_remotion_at_the_linked_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(remotion, "tidy_bundles", lambda: 0)
     cmd = remotion.render_cmd("Story-9x16", tmp_path / "p.json", tmp_path / "o.mp4", "--concurrency=4")
     assert f"--public-dir={tmp_path / '.remotion-public'}" in cmd and cmd[-1] == "--concurrency=4"
+    assert "--timeout=120000" in cmd, "a slow computer gets time for each picture"
 
 
 def test_only_stale_bundles_are_tidied(tmp_path, monkeypatch):

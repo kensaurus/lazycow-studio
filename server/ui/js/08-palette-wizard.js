@@ -632,7 +632,11 @@ function paintUploads() {
   }
 }
 async function uploadFiles(files) {
-  if (foot.drawer !== "add" || page !== "footage") footTabGo("add");
+  // The first footage of a project: Today shows it being copied and read, and then what comes next (37-first-reel.js). The Add
+  // page said "0 clips" for half a minute after ten files were in (a walk as a newcomer, 29 Dec 2026).
+  const first = overviewLoaded && !(overview.library?.ranch || overview.library?.total) && !overview.reels.some((r) => !r.house);
+  if (first) { fjAdd = Date.now(); if (page !== "home") location.hash = "#/home"; else renderHome(true); }
+  else if (foot.drawer !== "add" || page !== "footage") footTabGo("add");
   for (const f of files) uploads.push({ id: ++upSeq, name: f.name, file: f, pct: 0, state: "wait", err: "" });
   upNote = `${ico("clock", "sm")} ${esc(tr("ah.upstart", { n: files.length }))}`;
   upLive(tr("ah.upstart", { n: files.length }));
@@ -655,6 +659,7 @@ async function uploadFiles(files) {
   upLive(msg);
   if (n) toast(`${ico("check", "sm")} ${esc(tr("dz.done", { n }))}`, 7000);
   paintUploads();
+  if (first && n) { fjAdd = Date.now(); try { foot.job = await post("/api/sources/watch", {}); } catch { /* it starts by itself in a moment */ } if (atHome() && page === "home") renderHome(true); }
   // The catalog runs about 20 s after the last file; the map's counts are read again once it has had time.
   if (n) setTimeout(() => { foot.mapLib = null; loadSources(); }, 30e3);
   setTimeout(() => {
@@ -777,6 +782,7 @@ function tipShow(el) {
   // A live re-render (a job's progress) can replace the button between hover and show: a detached element measures
   // 0,0 and the tip would stick in the top-left corner over the project chip, taking its clicks.
   if (!el.isConnected) return;
+  if (document.querySelector("dialog.cv[open]")?.contains(el) === false) return;  // nor for a button under the setup page: its tip lay on the finished sign (filmed, 29 Dec 2026)
   const text = tipText(el); if (!text) return;
   if (norm(el.innerText || "") === norm(text) && [el, ...el.querySelectorAll("*")].every((x) => x.scrollWidth <= x.clientWidth + 1 || !x.clientWidth)) return;  // the whole word can be read already
   clearTimeout(tipHideT);

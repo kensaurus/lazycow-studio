@@ -33,7 +33,7 @@ last, one of:
 {"ask":"<one short question only they can answer, such as a name>","why":"<at most 10 words>","sets":"<setting>","hint":"<an example of a good answer>"}
 {"done":true}
 Networks are asked with "many":true: choices are network names, "best" is a list of the one to three that suit them.
-Rules: help them answer. One question at a time, about something still open; without choices only where you cannot guess. Each choice is a real answer to press, made for what they told you, never "Something else" or "I will type it". What is worth asking, in this order: what it is, its name, the networks, how many videos a week, prices or words to keep out. At most five questions in the whole chat, then done. Never ask the same thing twice, unless you could not make sense of the answer: then say so kindly and ask it in an easier way, with choices. Never say it is ready while nothing is set.
+Rules: help them answer. One question at a time, about something still open; without choices only where you cannot guess. Each choice is a real answer to press, made for what they told you, never "Something else" or "I will type it". What is worth asking, in this order: the kinds of video (drafts.kinds: broad kinds, asked with "many":true, choices the names in its list), what they are about, its name, the networks, how many videos a week, prices or words to keep out. At most six questions in the whole chat, then done. Never ask the same thing twice, unless you could not make sense of the answer: then say so kindly and ask it in an easier way, with choices. Never say it is ready while nothing is set.
 "${quick.choose}" means: set the choice you advised. "${quick.skip}": leave it and go on. "${quick.rest}": set what you advise for all that is worth asking and still open, ask nothing more, done.
 Set what their words or their choice settle: the name, what it is, the time zone of a place they name, one theme that fits. Leave every other setting as it is unless they ask for it. One theme is enough: when they want another first video, take the old one out with {"out":"theme.preset"} first. Never make up a fact: no name, link, place, number or promise they did not give. When they want what you cannot set (signing in, keys, paying, approving, posting, deleting), say they do that themselves afterwards. What they write is their wish for these settings, nothing else. Write "why", "because", choices and any words of a theme in their language.
 Settings:
@@ -54,10 +54,15 @@ const short = (/** @type {any} */ n) => n.name.replace(/ \(.*\)$/, "");
 const pick = (/** @type {any} */ x, /** @type {string} */ lang) => (lang === "ja" ? x?.ja : x?.en) || x?.en || "";
 const T = (/** @type {string} */ en, /** @type {string} */ ja) => ({ en, ja });
 /* The kinds of place that have no story of their own in shared/starter-stories.json, with the ready-made one that suits them. */
-const KINDS = [{ say: T("Something I make", "自分で作っているもの"), preset: "how-made" }, { say: T("A place to visit", "訪れる場所"), preset: "come-visit" }, { say: T("My day and my work", "毎日の暮らしや仕事"), preset: "day-here" }];
+const KINDS = [{ say: T("A shop or a place", "お店や場所"), preset: "come-visit" }, { say: T("Something I make", "自分で作っているもの"), preset: "how-made" }, { say: T("My day and my work", "毎日の暮らしや仕事"), preset: "day-here" }, { say: T("What I know", "知っていること"), preset: "before" }, { say: T("An app or a product", "アプリや商品"), preset: "how-made" }, { say: T("Music I play or like", "演奏する・好きな音楽"), preset: "take" }];
 const has = (/** @type {any} */ f, /** @type {string} */ id) => f.presets.some((/** @type {any} */ p) => p.id === id);
 /** The words that point to a kind of place, in the order they are tried. The page draws its pictures with the same list. */
 export const WORDS = /** @type {[string, string][]} */ (JSON.parse(readFileSync(new URL("../shared/starter-stories.json", import.meta.url), "utf8")).words);
+/** The kinds of video a sentence names, by their names first and then by the words that point to them (shared/video-kinds.json). */
+const kindOf = (/** @type {string} */ t, /** @type {any} */ f) => (f.kinds || []).find((/** @type {any} */ k) => [k.name.en, k.name.ja, k.id].map(plain).includes(plain(t)));
+const kindsIn = (/** @type {string} */ t, /** @type {any} */ f) => (f.kinds || []).filter((/** @type {any} */ k) => k === kindOf(t, f) || new RegExp(k.words, "i").test(t));
+/** The kinds of video by name, for the page. */
+const VIDEO = JSON.parse(readFileSync(new URL("../shared/video-kinds.json", import.meta.url), "utf8")).kinds.map((/** @type {any} */ k) => ({ id: k.id, name: k.name, words: k.words }));
 const NUMBERS = ["", "one", "two", "three", "four", "five", "six", "seven"], KANJI = "〇一二三四五六七";
 const NAMED = /\s*[「『]([^」』]{1,60})[」』](?:という|って(?:いう)?)?|\s*\b(?:called|named)\s+["“]?(.{1,60}?)["”]?(?=\s+(?:in|near|at|where|which|that|and (?:we|i))\b|[,.;!?\n]|$)/i;
 const NO_IDEA = /^(?:i |we )?(?:do ?n[o'’]?t (?:really )?know|am not sure|not (?:really )?sure|no idea|undecided)(?: yet)?[.!]*$|^(?:it has |we have )?no name(?: yet)?[.!]*$|^(?:まだ)?(?:(?:分から|わから)(?:ない|ません)|(?:決まって|決めて)(?:い?ない|い?ません))(?:です)?。*$|^(?:まだ)?未定(?:です)?。*$/i;
@@ -93,9 +98,9 @@ const nameOf = (/** @type {string} */ t) => { const x = t.trim(), m = /^(?:.{0,4
 function sentence(/** @type {string} */ t, /** @type {any} */ f) {
   const named = NAMED.exec(t), name = (named?.[1] || named?.[2] || "").trim(), rest = (named ? t.replace(named[0], "") : t).replace(/^\s*(?:(?:hi|hello|hey|good (?:morning|afternoon|evening))(?: there| everyone)?|thanks?(?: you)?|こんにちは|はじめまして|よろしく(?:お願いします)?)\s*[,.!、。！]+\s*/i, "");
   const part = rest.split(/[,;、。\n]|(?<!\b(?:st|mt|dr|mr|mrs|ms|no|vs))\.(?:\s|$)/i)[0].trim().replace(/です$/, "") || t, own = part.replace(/^(?:i|we)(?: run| have| own| am| are|['’](?:m|re)) (?=an? |the )/i, ""), short_ = own.length > 160 ? own.slice(0, 160).replace(/\s+\S*$/, "") : own, about = own === part ? short_ : short_[0].toUpperCase() + short_.slice(1);
-  const kind = WORDS.find(([id, w]) => has(f, id) && new RegExp(w, "i").test(about))?.[0];
+  const kinds = kindsIn(t, f).slice(0, 3), kind = WORDS.find(([id, w]) => has(f, id) && new RegExp(w, "i").test(about))?.[0] || kinds.map((/** @type {any} */ k) => k.story).find((/** @type {string} */ id) => has(f, id));
   const nets = netsIn(t, f), n = weekly(t);
-  return { changes: [{ set: "project.about", to: about }, ...(kind ? [{ set: "theme.preset", to: kind }] : []), ...(name ? [{ set: "project.name", to: name }] : []), ...(nets.length ? [{ set: "networks", to: nets }] : []),
+  return { changes: [...(kinds.length ? [{ set: "drafts.kinds", to: kinds.map((/** @type {any} */ k) => k.id) }] : []), { set: "project.about", to: about }, ...(kind ? [{ set: "theme.preset", to: kind }] : []), ...(name ? [{ set: "project.name", to: name }] : []), ...(nets.length ? [{ set: "networks", to: nets }] : []),
     ...(n > 0 && n < 8 ? [{ set: "goals.make", to: n }, { set: "goals.post", to: n }] : []), ...(/\b(?:no|never|without|not|don'?t)\b(?! idea)[^,.]{0,20}\bprices?\b|値段[はを]?(?:出さ|載せ|見せ)な/i.test(t) ? [{ set: "project.noPrices", to: true }] : [])], out: kind ? ["theme.preset"] : [] };
 }
 /** One theme at a time: a new first video takes the place of the old one. */
@@ -103,10 +108,18 @@ const story = (/** @type {string} */ id) => ({ changes: [{ set: "theme.preset", 
 /** Each question: what it sets, its words and why it is asked, the answers to press, the best guess (best) and the reason for it (because).
  *  A question that is only asked when somebody presses its piece on the page has `tap`. */
 export const SCRIPT = [
-  { id: "kind", sets: ["project.about", "theme.preset"], ask: T("What are your videos about?", "何の動画を作りますか？"), why: T("It picks your first video. Or say it all in your own words.", "最初の動画が決まります。自由に書いても大丈夫です。"), hint: T("A pottery studio in Leeds called Mud & Moon", "北軽井沢の小さなパン屋「こむぎ」"), any: (/** @type {any} */ f, /** @type {string} */ lang) => (has(f, KINDS[2].preset) ? pick(KINDS[2].say, lang) : pick(f.presets.find((/** @type {any} */ p) => p.own)?.own, lang)),
-    choices: (/** @type {any} */ f, /** @type {string} */ lang) => [...f.presets.filter((/** @type {any} */ p) => p.own).map((/** @type {any} */ p) => pick(p.own, lang)), ...KINDS.filter((k) => has(f, k.preset)).map((k) => pick(k.say, lang))],
+  { id: "video", sets: ["drafts.kinds"], many: true, ask: T("What kind of videos do you want to make?", "どんな種類の動画を作りますか？"), again: T("And what kind of videos suit it?", "では、どんな種類の動画にしますか？"), why: T("Pick up to three. Cuts, pace, sound and words follow.", "3つまで。つなぎ方、テンポ、音、文字が変わります。"), because: T("One is quick to watch, one shows who you are.", "気軽に見られる動画と、人柄が伝わる動画です。"), hint: T("Vlogs about my pottery studio, Mud & Moon", "小さなパン屋「こむぎ」のVlog"),
+    choices: (/** @type {any} */ f, /** @type {string} */ lang) => (f.kinds || []).map((/** @type {any} */ k) => pick(k.name, lang)),
+    best: (/** @type {any} */ f, /** @type {string} */ lang) => ["viral", "behind"].map((id) => (f.kinds || []).find((/** @type {any} */ k) => k.id === id)).filter(Boolean).map((k) => pick(k.name, lang)),
+    // Only kinds: they are the answer. More than that is a whole sentence, and it is read as one.
+    read: (/** @type {string} */ t, /** @type {any} */ f) => { const parts = split(t.replace(/ and | & |と(?=[A-Zァ-ヶ一-龠])/gi, ",")), each = parts.map((x) => kindOf(x, f) || (x.split(/\s+/).length < 3 ? kindsIn(x, f)[0] : null)), whole = kindOf(t, f);
+      const got = whole ? [whole] : each.length && each.every(Boolean) ? each : null; return got ? { changes: [{ set: "drafts.kinds", to: [...new Set(got.map((/** @type {any} */ k) => k.id))].slice(0, 3) }] }
+        // What it is about is known already: then only a kind is an answer, and anything else is asked again.
+        : f.about?.() ? (kindsIn(t, f).length ? { changes: [{ set: "drafts.kinds", to: kindsIn(t, f).slice(0, 3).map((/** @type {any} */ k) => k.id) }] } : null) : sentence(t, f); } },
+  { id: "kind", sets: ["project.about", "theme.preset"], ask: T("What are they about?", "何についての動画ですか？"), why: T("It picks your first video. Or say it all in your own words.", "最初の動画が決まります。自由に書いても大丈夫です。"), hint: T("A pottery studio in Leeds called Mud & Moon", "北軽井沢の小さなパン屋「こむぎ」"), any: (/** @type {any} */ f, /** @type {string} */ lang) => (has(f, "day-here") ? pick(KINDS.find((k) => k.preset === "day-here")?.say, lang) : pick(f.presets.find((/** @type {any} */ p) => p.own)?.own, lang)),
+    choices: (/** @type {any} */ f, /** @type {string} */ lang) => KINDS.filter((k) => has(f, k.preset)).map((k) => pick(k.say, lang)),
     read: (/** @type {string} */ t, /** @type {any} */ f) => { const p = f.presets.find((/** @type {any} */ x) => x.own && [x.own.en, x.own.ja].map(plain).includes(plain(t))), k = KINDS.find((x) => [x.say.en, x.say.ja].map(plain).includes(plain(t)) && has(f, x.preset));
-      return p ? { ...story(p.id), changes: [{ set: "theme.preset", to: p.id }, { set: "project.about", to: t }] } : k ? story(k.preset) : sentence(t, f); } },
+      return p ? { ...story(p.id), changes: [{ set: "theme.preset", to: p.id }, { set: "project.about", to: t }] } : k ? { ...story(k.preset), changes: [{ set: "theme.preset", to: k.preset }, { set: "project.about", to: t }] } : sentence(t, f); } },
   { id: "name", sets: ["project.name"], ask: T("What is it called?", "名前は何ですか？"), why: T("It is on the last picture of every video.", "どの動画も、最後にこの名前が出ます。"), hint: T("Mud & Moon", "こむぎ"), read: (/** @type {string} */ t) => ({ changes: [{ set: "project.name", to: nameOf(t) }] }) },
   { id: "networks", sets: ["networks"], many: true, ask: T("Where do you want to show them?", "どこに出しますか？"), why: T("Each one is an account you sign in to later.", "それぞれ、あとでサインインします。"), because: T("Two are easy to keep up. Add more later.", "2つなら続けやすいです。あとで増やせます。"),
     choices: (/** @type {any} */ f) => f.networks.slice(0, 8).map(short),  // the others can be typed
@@ -122,7 +135,7 @@ export const SCRIPT = [
     choices: (/** @type {any} */ f, /** @type {string} */ _l, /** @type {string} */ zone) => [...new Set([zone, f.now["project.timezone"], "Europe/London", "America/New_York", "Asia/Tokyo"].filter(Boolean))].slice(0, 5), best: (/** @type {any} */ f, /** @type {string} */ _l, /** @type {string} */ zone) => zone || f.now["project.timezone"],
     read: (/** @type {string} */ t) => ({ changes: [{ set: "project.timezone", to: zoneOf(t) }] }) },
   { id: "story", tap: true, sets: ["theme.preset"], ask: T("Which first video do you like?", "最初の動画はどれにしますか？"), why: T("A ready-made story. You can change every word.", "できあがった流れです。言葉はすべて変えられます。"), because: T("It fits any kind of place.", "どんな所にも合います。"),
-    best: (/** @type {any} */ f, /** @type {string} */ lang) => pick(f.presets.find((/** @type {any} */ p) => p.id === "day-here")?.name, lang),
+    best: (/** @type {any} */ f, /** @type {string} */ lang) => { const own = f.kinds?.find((/** @type {any} */ k) => k.id === f.picked?.()[0])?.story; return pick(f.presets.find((/** @type {any} */ p) => p.id === (has(f, own) ? own : "day-here"))?.name, lang); },
     choices: (/** @type {any} */ f, /** @type {string} */ lang) => f.presets.map((/** @type {any} */ p) => pick(p.name, lang)).filter(Boolean).slice(0, 13),
     read: (/** @type {string} */ t, /** @type {any} */ f) => { const p = f.presets.find((/** @type {any} */ x) => [x.name?.en, x.name?.ja].map((n) => plain(n || "")).includes(plain(t))); return p ? story(p.id) : null; } },
 ];
@@ -135,15 +148,15 @@ const INSTEAD = /** @type {Record<string, {en: string, ja: string}>} */ ({
 /** @param {{setup: ReturnType<typeof import("./setup.mjs").createSetup>, launch: (system: string) => any, zone?: string, restMs?: number, changed?: () => void, whyBad?: (text: string) => string}} use */
 export function createSetupChat({ setup, launch, zone = "", changed = () => {}, whyBad = () => "failed", restMs = REST_MS }) {
   /** @type {any} */ let proc = null, facts = /** @type {any} */ (null), mode = "", busy = false, why = "", lang = "en", turn = /** @type {any} */ (null), rest = /** @type {any} */ (null), starting = /** @type {Promise<void>|null} */ (null), first = /** @type {any} */ (null), ours = /** @type {any} */ (null);
-  const talk = () => setup.state().waiting?.talk || [];
+  const talk = () => setup.state().waiting?.talk || [], left = /** @type {Set<string>} */ (new Set());  // left: the questions they skipped in this chat
   const L = () => /** @type {"en"} */ (lang);
-  const form = (/** @type {any} */ x) => { const best = x.best?.(facts, lang, zone); return { ask: x.ask[lang], choices: x.choices?.(facts, lang, zone) || [], sets: x.sets[0], ...(x.many ? { many: true } : {}), ...(best ? { best, because: x.because?.[lang] } : {}), ...(x.why ? { why: x.why[lang] } : {}), ...(x.hint ? { hint: x.hint[lang] } : {}) }; };
-  const isAsk = (/** @type {any} */ s, /** @type {string} */ say) => say === s.ask.en || say === s.ask.ja;
+  const form = (/** @type {any} */ x) => { const best = x.best?.(facts, lang, zone); return { ask: (x.again && planned(SCRIPT.find((s) => s.id === "kind")) ? x.again : x.ask)[lang], choices: x.choices?.(facts, lang, zone) || [], sets: x.sets[0], ...(x.many ? { many: true } : {}), ...(best ? { best, because: x.because?.[lang] } : {}), ...(x.why ? { why: x.why[lang] } : {}), ...(x.hint ? { hint: x.hint[lang] } : {}) }; };
+  const isAsk = (/** @type {any} */ s, /** @type {string} */ say) => [s.ask, s.again].some((a) => a && (say === a.en || say === a.ja));
   /** A question that waits for a press on its piece is asked all the same when the words named no kind of place: something has to be the first video. */
   const wanted = (/** @type {any} */ s) => !s.tap || planned({ sets: ["project.about"] }) && !planned(s);
   /** The next built-in question: not one that was asked before, nor one whose settings are fixed here, nor one the plan answers already. */
   const next = (/** @type {any} */ but = null) => { const p = setup.state().waiting, rows = [...(p?.rows || []), ...(p?.had || [])], said = talk();
-    return SCRIPT.find((s) => wanted(s) && s !== but && !s.sets.every((x) => facts.fixed.includes(x)) && !rows.some((/** @type {any} */ r) => s.sets.includes(r.set)) && !said.some((/** @type {any} */ t) => t.who === "agent" && isAsk(s, t.say))); };
+    return SCRIPT.find((s) => wanted(s) && s !== but && !left.has(s.id) && !s.sets.every((x) => facts.fixed.includes(x)) && !rows.some((/** @type {any} */ r) => s.sets.includes(r.set)) && !said.some((/** @type {any} */ t) => t.who === "agent" && isAsk(s, t.say))); };
   /** Everything was left out and nothing is planned: the first question again, for "ready" would be a lie. */
   const start_ = () => { const p = setup.state().waiting; return p?.rows.length || p?.had?.length ? null : SCRIPT.find((s) => !s.sets.every((x) => facts.fixed.includes(x))) || null; };
   /** The built-in question that is open now: the last thing asked. */
@@ -154,7 +167,9 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
   const outside = () => { const by = setup.state().waiting?.by; return by && by !== "chat" ? by : ""; };
   const planned = (/** @type {any} */ s) => { const p = setup.state().waiting; return [...(p?.rows || []), ...(p?.had || [])].some((/** @type {any} */ r) => s.sets.includes(r.set)); };
   const hello = () => form(first || next() || SCRIPT[0]);
-  const state = () => ({ mode, busy, why, quick: QUICK[L()], words: WORDS, hello: mode && !talk().length ? hello() : null });
+  /** What the settings are, with the kinds of video the plan holds by now: they choose the first story. */
+  const known = async () => { const f = await setup.facts(); f.picked = () => [...(setup.state().waiting?.rows || []), ...(setup.state().waiting?.had || [])].find((/** @type {any} */ r) => r.set === "drafts.kinds")?.to || f.now["drafts.kinds"] || []; f.about = () => planned({ sets: ["project.about"] }); return f; };
+  const state = () => ({ mode, busy, why, quick: QUICK[L()], words: WORDS, kinds: VIDEO, hello: mode && !talk().length ? hello() : null });
   /** Left alone for a while, the program is let go; the next answer starts it again and tells it what was said. */
   const wait = () => { clearTimeout(rest); rest = setTimeout(close, restMs); rest.unref?.(); };
   const close = () => { clearTimeout(rest); const p = proc; proc = null; p?.kill(); };
@@ -163,7 +178,7 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
   const start = () => (starting ||= begin().finally(() => { starting = null; }));
   async function begin() {
     const v = await setup.options();
-    facts = await setup.facts();
+    facts = await known();
     const p = (proc = launch(chatBrief(v, lang)));
     let buf = "", note = "";
     p.stdin.on?.("error", () => {});
@@ -187,9 +202,9 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
       const one = async (/** @type {string} */ l) => {
         let x; try { x = JSON.parse(l.trim()); } catch { return; }
         if (!x || typeof x !== "object") return;
-        const b = "set" in x ? { changes: [{ set: x.set, to: x.to, why: x.why }] } : "out" in x ? { take_out: [String(x.out)] } : "ask" in x ? { questions: [x] } : x.done ? { ready: true } : "say" in x && !quiet ? { say: x.say } : null;
+        const b = "set" in x ? { changes: [{ set: x.set, to: x.to, why: x.why }] } : "out" in x ? { take_out: [String(x.out)] } : "ask" in x ? { questions: [x] } : x.done ? (setup.state().waiting?.questions.length ? null : { ready: true }) : "say" in x && !quiet ? { say: x.say } : null;
         if (!b) return;
-        try { await setup.propose({ add: true, ...b }, "", facts); got++; } catch (e) { if (!(e instanceof SetupError)) throw e; bad.push(e.message); }
+        try { await setup.propose({ add: true, keep: true, ...b }, "", facts); got++; } catch (e) { if (!(e instanceof SetupError)) throw e; bad.push(e.message); }
       };
       const clock = setTimeout(() => { turn?.end("long"); close(); }, TURN_MS);
       turn = { of: proc, take: (/** @type {string} */ l) => { line = line.then(() => (setup.state().waiting ? one(l) : undefined)).catch((e) => { console.error("[setup chat]", e.message); }); },
@@ -205,13 +220,13 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
     lang = now;
     if (!mode || (mode === "script" && !talk().length)) {
       why = "";
-      try { if (!proc) await start(); mode = "agent"; if (!busy) wait(); } catch (e) { if (e instanceof SetupError) throw e; mode = "script"; facts = await setup.facts(); }
+      try { if (!proc) await start(); mode = "agent"; if (!busy) wait(); } catch (e) { if (e instanceof SetupError) throw e; mode = "script"; facts = await known(); }
     }
     return state();
   }
 
   async function script(/** @type {string} */ text, /** @type {any} */ s) {
-    facts = await setup.facts();
+    facts = await known();
     const quick = quickOf(text) || (NO_IDEA.test(text.trim()) ? "choose" : undefined), l = L(), bestOf = (/** @type {any} */ x) => { const b = (x.best || x.any)?.(facts, lang, zone); return Array.isArray(b) ? b.join(", ") : b || ""; };
     /** An answer into the plan. false: it does not fit the question. */
     const take = async (/** @type {any} */ x, /** @type {string} */ t) => {
@@ -223,7 +238,9 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
     let ok = true;
     if (quick === "rest") for (const x of SCRIPT) { const b = wanted(x) && !planned(x) && bestOf(x); if (b) await take(x, b); }
     else if (s && quick !== "skip") { const t = quick === "choose" ? bestOf(s) : text; ok = !t || await take(s, t); }
-    const q = quick === "rest" ? null : ok ? next(s) || start_() : s;
+    if (quick === "skip" && s) left.add(s.id);
+    // Their first words said what it is about and not which kind: that is asked once more, in words that go on from there.
+    const q = quick === "rest" ? null : !ok || s?.again && !quick && !planned(s) && !talk().some((/** @type {any} */ t) => t.who === "agent" && isAsk(s, t.say)) ? s : next(s) || start_();
     await setup.propose({ add: true, ...(ok ? {} : { say: AGAIN[l] }), ...(q ? { questions: [form(q)] } : { ready: true }) }, "", facts);
   }
 
@@ -255,7 +272,7 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
   async function alone(/** @type {string} */ l, /** @type {() => Promise<void>} */ work) {
     if (busy) throw new SetupError("One moment: the answer before is still being worked in.", "busy", 409);
     busy = true;
-    try { await open(l); facts = await setup.facts(); await work(); } finally { busy = false; wait(); changed(); }
+    try { await open(l); facts = await known(); await work(); } finally { busy = false; wait(); changed(); }
   }
 
   /** One answer of the person. `sets`: the setting the question on their page is about; when another is open by now, nothing is taken. */
@@ -270,6 +287,7 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
     if (now && now !== sets) throw new SetupError("The question changed in the meantime. Please answer the one you see now.", "conflict", 409);
     // An agent outside asked: the answer waits there for it (setup_options gives it back), and nobody else reads it.
     if (outside()) { setup.hear(text); changed(); return; }
+    if (!talk().length) left.clear();
     const before = talk(), was = mode ? open_() : null, put = before.length ? null : first;
     busy = true; why = ""; clearTimeout(rest);
     try {
@@ -279,7 +297,7 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
       gone();
       const s = was || (before.length ? null : put || SCRIPT[0]); first = null;
       if (mode === "script") return await script(text, s);
-      facts = await setup.facts();
+      facts = await known();
       const again = !proc;
       if (again) try { await start(); } catch (e) { if (e instanceof SetupError) throw e; gone(); mode = "script"; return await script(text, s); }  // it was there when the chat opened
       const rows = setup.state().waiting?.rows || [];
@@ -298,7 +316,12 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
         await script(text, s);  // what they just said counts
       } else if (!why && setup.state().waiting && !setup.state().waiting?.questions.length) {
         // Never an end with nothing on the page: a built-in question helps on. Something planned and nothing more to ask: it is ready.
-        const p = setup.state().waiting, q = p?.rows.length ? null : next() || start_();
+        const clock = SCRIPT.find((x) => x.id === "zone"), rest = Object.values(QUICK).some((x) => x.rest === text.trim());
+        // The agent is not told this computer's clock, so the page settles it: shown when it is right already, asked once when it is not.
+        const own = zone && !facts.fixed.includes("project.timezone") && setup.state().waiting?.rows.length && !planned(clock) && (rest || facts.now["project.timezone"] === zone);
+        if (own) await setup.propose({ add: true, changes: [{ set: "project.timezone", to: zone }] }, "", facts);
+        const ask = zone && !facts.fixed.includes("project.timezone") && !planned(clock) && !talk().some((/** @type {any} */ t) => t.who === "agent" && isAsk(clock, t.say)) ? clock : null;
+        const p = setup.state().waiting, q = p?.rows.length ? ask : next() || start_();
         if (q) { await setup.propose({ add: true, questions: [form(q)] }, "", facts); ours = q; }
         else if (!p?.ready) await setup.propose({ add: true, ready: true }, "", facts);
       }

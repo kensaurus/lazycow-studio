@@ -1892,7 +1892,7 @@ def _remotion(props: Path, out: Path, log: Path) -> None:
     print(f"RENDER {conc} tabs ({free_gb():.1f} GB free)", flush=True)
     from studio.remotion import render_cmd
 
-    cmd = render_cmd("Vlog-16x9", props, out, f"--concurrency={conc}", "--timeout=120000")
+    cmd = render_cmd("Vlog-16x9", props, out, f"--concurrency={conc}")
     with log.open("w", encoding="utf-8") as h:
         proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
         for line in proc.stdout:

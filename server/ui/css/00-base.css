@@ -112,7 +112,7 @@
   .spill.inline { position: static; box-shadow: none; }
   .spill:not(.inline) { max-width: calc(100% - 44px); white-space: normal; line-height: 1.25; }  /* wraps inside its card (the corner icon keeps its room) */
   /* Badge fills chosen for at least 4.5:1 text contrast. */
-   .s-draft { --dc: var(--mute); } .rcard.st-draft { --dc: var(--line); } .rcard.st-draft .thumb { filter: grayscale(.6) brightness(.6); }
+   .s-draft { --dc: var(--mute); } .rcard.st-draft { --dc: var(--line); } .rcard.st-draft .thumb:not([data-bare]) { filter: grayscale(.6) brightness(.6); }
   .rcard { border-top: 3px solid var(--dc, var(--line)); }
   .rcard.st-topost { --dc: var(--s-topost); } .rcard.st-scheduled { --dc: var(--s-scheduled); } .rcard.st-posted { --dc: var(--s-posted); }
   .rcard.st-skip { --dc: var(--s-skip); } .rcard.st-skip .thumb { filter: grayscale(.85) brightness(.75); } .rcard.st-making { --dc: var(--s-making); } .rcard.st-house { --dc: var(--s-house); }
@@ -684,7 +684,8 @@
   .empty.mascot.first.slim img { width: 72px; height: 72px; }
   .rcard .body { padding: 9px 10px 11px; }  .rcard .meta { margin-top: 3px; }
   .ring { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.62); text-align: center; padding: 10px; color: #fff; }
-  .rcard .ring .meta { color: rgba(255,255,255,.9); } .rcard .ring button { background: rgba(0,0,0,.35); color: #fff; border-color: rgba(255,255,255,.7); }
+  .rcard .ring .meta { color: rgba(255,255,255,.9); } .rcard .ring .meta.failed { color: #ffb3a6; }
+  .rcard .thumb[data-bare] { background: var(--panel3); } .rcard .thumb[data-bare] > .i { position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; color: var(--mute); } .rcard .ring button { background: rgba(0,0,0,.35); color: #fff; border-color: rgba(255,255,255,.7); }
   .sbar { height: 5px; background: rgba(15,20,15,.12); border-radius: 3px; overflow: hidden; margin-top: 6px; } .sbar i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
   .h-music { height: 40px; } .h-sfx { height: 30px; }
   .blk.music { background: linear-gradient(90deg, #c7dbff, #dbe8ff); border-color: #6f97d6; padding: 3px 8px; font-size: 12px; display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }

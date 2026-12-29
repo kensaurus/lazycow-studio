@@ -136,11 +136,13 @@ def allowed(part: str, p: dict, theme_recipe: str | None = None) -> tuple[str, .
     return PARTS[part]
 
 
-def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: str | None = None) -> dict:
+def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: str | None = None, kind: dict | None = None) -> dict:
     """One premise. asked: {part: "auto" | a value | None}; "auto" is drawn against what was seen around now (led:
     anything with penalty(part, value), such as recent() or studio.novelty.Ledger), a value is kept, None keeps the
     plain part. Parts are drawn in ORDER, each among the values the earlier ones allow. Returns {format, cut, sound,
-    text, drawn, odds}: odds {part: {v, p}}, what was drawn and the chance it had."""
+    text, drawn, odds}: odds {part: {v, p}}, what was drawn and the chance it had.
+    kind {part: {value: weight}} (studio.kinds.lean): the parts of a kind of video. Only its values are drawn, the heavier
+    the likelier, and only there the long explainer is one of them. Where none of them is allowed, all are open again."""
     from studio.novelty import draw_share, gumbel_pick
 
     asked = asked or {}
@@ -160,8 +162,13 @@ def draw(rng: random.Random, led=None, asked: dict | None = None, theme_recipe: 
         if part == "cut":  # only the cuts that can show a format or text somebody named (one take has no countdown)
             named = [k for k in ("format", "text") if asked.get(k) in PARTS[k] and not (k == "format" and theme_recipe)]
             options = [c for c in options if all(asked[k] in allowed(k, {"cut": c}) for k in named)]
-        lean = _lean() if part == "cut" else {}
-        leaned = leaned or bool(lean)
+        own = (kind or {}).get(part) or {}
+        if part == "cut" and "long" in own and not (theme_recipe or any(asked.get(k) in PARTS[k] for k in ("format", "text"))):
+            options = [*options, "long"]
+        if fit := [o for o in options if own.get(o)]:
+            options = fit
+        lean = own if own else _lean() if part == "cut" else {}
+        leaned = leaned or bool(lean and not own)
         for o in options:
             score = math.log(PRIOR[part].get(o, 1.0) * lean.get(o, 1.0))
             if led is not None:

@@ -83,6 +83,7 @@ import { createAgentLog } from "./agent-log.mjs";
 import { methodsOf, sentence } from "./api-errors.mjs";
 import { apiHtml, apiIndex, wantsHtml } from "./api-page.mjs";
 import { sampleMaker } from "./sample.mjs";
+import { KEPT as QUEUE_KINDS, freeName, holdsLine, openingView, sameName, timeToOpen } from "./opening.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
 import { contentsOf } from "./contents.mjs";
 import { guideOf } from "./guide.mjs";
@@ -116,11 +117,14 @@ const QUIET = process.env.STUDIO_QUIET === "1";
 const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.env.STUDIO_PORT) : 4317;
 if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console.error(`STUDIO_PORT is "${process.env.STUDIO_PORT.slice(0, 40)}", which is not a port of four or five digits: using ${PORT}.`);
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
-// The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
-// there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
+// The server's own code: a change here needs a restart. The page has its own fingerprint (pageBuild), which open pages watch.
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
+/* The page is the one this server started with: a page from newer files over an older server asked it for things it did not
+   know ("undefined%"). New files are a new version: the page offers a restart. STUDIO_LIVE_PAGE=1, for work on the page,
+   reads the files on every load. */
+const LIVE_PAGE = process.env.STUDIO_LIVE_PAGE === "1", PAGE_BUILD = buildId(pageFiles(ROOT)), PAGE = LIVE_PAGE ? "" : linkedPage(ROOT);
 const STARTED = Date.now();
 /* Who made this and which version it is: package.json is the one source (shown in the header and About). */
 const PKG = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
@@ -372,16 +376,16 @@ function workspacesView() {
     return { apps, reels: plans ? names(plans, /^[a-z0-9-]+\.json$/).length : null, longs, photos };
   };
   const mainData = SHELL_ENV.STUDIO_DATA || FILE_ENV_BASE.STUDIO_DATA || join(ROOT, "data");
-  const out = [{ id: "main", main: true, ...holds(mainData, SHELL_ENV.STUDIO_PROJECTS || FILE_ENV_BASE.STUDIO_PROJECTS || defaultProjectsDir(ROOT, mainData, ranchOverlay(ROOT, SHELL_ENV.STUDIO_RANCH || FILE_ENV_BASE.STUDIO_RANCH || ""))), name: main.name || FILE_ENV_BASE.STUDIO_WORKSPACE || "Main", color: main.color || WS_COLORS[0], consentAll: !!main.consentAll,
+  // The first project goes by the name given in Settings: "Main" beside a bar that said "Slow Rails" let a second Slow Rails be made.
+  const said = String(shareJson(join(mainData, "brand.json"))?.name || "").trim(), own = said === "Lazycow" ? "" : said;
+  const out = [{ id: "main", main: true, ...holds(mainData, SHELL_ENV.STUDIO_PROJECTS || FILE_ENV_BASE.STUDIO_PROJECTS || defaultProjectsDir(ROOT, mainData, ranchOverlay(ROOT, SHELL_ENV.STUDIO_RANCH || FILE_ENV_BASE.STUDIO_RANCH || ""))), name: main.name || FILE_ENV_BASE.STUDIO_WORKSPACE || own || "Main", color: main.color || WS_COLORS[0], consentAll: !!main.consentAll,
     // as the studio was started (a shell export wins over .env, as everywhere): switching back to Main restarts from SHELL_ENV
     data: mainData, source: SHELL_ENV.STUDIO_SOURCE || FILE_ENV_BASE.STUDIO_SOURCE || "" }];
   for (const x of w.list) {
     if (x.id === "main") continue;
     out.push({ id: x.id, name: x.name, color: x.color, consentAll: !!x.consentAll, ...(x.sample ? { sample: true } : {}), ...holds(x.env?.STUDIO_DATA || "", x.env?.STUDIO_PROJECTS || ""), tz: x.env?.STUDIO_TZ || "", data: x.env?.STUDIO_DATA || "", source: x.env?.STUDIO_SOURCE || "", created: x.created || null });
   }
-  const busyJobs = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
-  const pend = pendingSwitch ? { id: pendingSwitch.id, name: out.find((x) => x.id === pendingSwitch.id)?.name || pendingSwitch.id, since: pendingSwitch.since,
-    busy: busyJobs.length, what: busyJobs[0] ? `${busyJobs[0].slug}: ${busyJobs[0].label || busyJobs[0].kind}`.slice(0, 120) : "" } : null;
+  const pend = pendingSwitch ? openingView(pendingSwitch, [...jobs.values()], out.find((x) => x.id === pendingSwitch.id)?.name || pendingSwitch.id, { pct: jobPct, eta: jobEta }) : null;
   const active = PINNED || w.active;  // a pinned studio shows its own project as the open one
   return { active: out.some((x) => x.id === active) ? active : "main", running: ACTIVE_WS?.id || "main", home: HOME_DIR, list: out, pending: pend, pinned: PINNED, canSample: !PINNED && !QUIET,
     elsewhere: { ...otherStudios } };
@@ -520,7 +524,8 @@ if (!PINNED) {
   setInterval(() => findOtherStudios().catch(() => {}), 30_000).unref();
 }
 const cleanName = (s) => String(s || "").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, 40);
-/* A switch asked for while jobs ran: done by itself as soon as nothing is queued or running (checked every 5 s). */
+/* A switch asked for while jobs ran: done by itself as soon as what it waits for has ended (opening.mjs: the video being
+   made, or the whole line). The renders still in the line are kept and go on when this project is open again. */
 // Kept on disk: a restart that comes first (new code, a long-video part ending) must not forget a switch asked for.
 const SWITCH_FILE = join(HOME_DIR, "switch-pending.json");
 let pendingSwitch = PINNED ? null : (() => { try { const v = JSON.parse(readFileSync(SWITCH_FILE, "utf8")); return v && typeof v.id === "string" ? v : null; } catch { return null; } })();
@@ -529,15 +534,16 @@ function setPending(v) {
   try { if (v) writeFileSync(SWITCH_FILE, JSON.stringify(v)); else unlinkSync(SWITCH_FILE); } catch { /* none to remove */ }
 }
 setInterval(() => {
-  if (!pendingSwitch || [...jobs.values()].some((j) => j.status === "queued" || j.status === "running")) return;
+  if (!timeToOpen(pendingSwitch, [...jobs.values()], lineIsBack)) return;
   const w = readWorkspaces();
-  if (pendingSwitch.id !== "main" && !w.list.some((y) => y.id === pendingSwitch.id)) { setPending(null); return; }
+  if (pendingSwitch.id !== "main" && !w.list.some((y) => y.id === pendingSwitch.id)) { setPending(null); pump(); return; }
   w.active = pendingSwitch.id;
   writeWorkspaces(w);
   console.log(`[projects] switching to ${pendingSwitch.id}: the jobs it waited for have finished`);
+  keepQueue();
   setPending(null);
   restartSelf();
-}, 5000);
+}, 2000);
 /** A new project: its own data folder under STUDIO_HOME/projects/<id>, sharing this studio's Python and ffmpeg.
  *  `fill` writes more into it before it is on the list: when that fails, neither the project nor its folder is left.
  *  `back`: a person asks for a project by the exact name of one taken off the list: that one comes back as it was.
@@ -548,6 +554,8 @@ setInterval(() => {
 function createWorkspace(b, fill, { back } = {}) {
   const name = cleanName(b.name);
   if (!name) throw Object.assign(new Error("name: a short name for the project"), { status: 400 });
+  const clash = !fill && sameName(workspacesView().list, name);
+  if (clash) throw Object.assign(new Error(`There is already a project called ${clash.name}. Give this one another name.`), { status: 409, code: "name_taken" });
   const w = readWorkspaces();
   const old = back ? w.gone.findLast((x) => x.name === name && existsSync(x.env?.STUDIO_DATA || "") && !w.list.some((y) => y.id === x.id)) : null;
   if (old) {
@@ -617,9 +625,7 @@ function importProject(bundle, name) {
   const reels = all.filter((r) => !strayPath(r));  // a network share or a path outside the footage folder: left out (trust.mjs)
   const nets = Array.isArray(bundle.networks?.on) ? bundle.networks.on.filter((n) => /^[a-z-]+$/.test(n)) : [];
   // The project it came from may be on the list too: two of one name cannot be told apart.
-  const wanted = cleanName(name || bundle.name || "Imported") || "Imported", taken = new Set(workspacesView().list.map((x) => x.name));
-  let label = wanted;
-  for (let n = 2; taken.has(label); n++) label = `${wanted.slice(0, 36)} ${n}`;
+  const label = freeName(workspacesView().list, cleanName(name || bundle.name || "Imported") || "Imported");
   const made = createWorkspace({ name: label, color: bundle.color, tz: bundle.tz, networks: nets });
   const data = made.env.STUDIO_DATA;
   const clean = (o) => JSON.parse(JSON.stringify(o ?? null));
@@ -1417,19 +1423,19 @@ async function askWorker(req) { return picker.ask(req); }
 process.on("exit", () => picker.stop());
 
 /* ---------- render queue: one job at a time (parallel builds fight over CPU and the GPU encoder) ---------- */
-/* The kinds of the render queue. openings: three openings of one reel (py/studio/openings.py), kept under "openings-<slug>". */
-const QUEUE_KINDS = ["build", "remix", "product", "openings"];
+/* The kinds of the render queue. openings: three openings of one reel (py/studio/openings.py), kept under "openings-<slug>". The list is in opening.mjs. */
 const jobs = new Map();
 const queue = [];
 let running = null;
 /* The render queue survives a restart: what is running and waiting is written to renders/queue.json on every change
    and queued again when the server starts (the interrupted render first). A reel stopped by hand is not resumed. */
 const QUEUE_FILE = join(RENDERS, "queue.json");
-let queueFrozen = false;
+let noRoom = [];  // read back at the start, but the disk was too full to start them: they stay written down
+let queueFrozen = false, lineIsBack = QUIET;  // until the line of before the start was read back, nothing is written over it
 function saveQueue() {
-  if (queueFrozen) return;
+  if (queueFrozen || !lineIsBack) return;
   const list = [...(running && !running.cancelled ? [running] : []), ...queue].filter((j) => QUEUE_KINDS.includes(j.kind)).map((j) => ({ slug: j.slug, kind: j.kind, ...(j.unlessApproved ? { unlessApproved: true } : {}), ...(j.starts ? { starts: j.starts } : {}), ...(j.tries ? { tries: j.tries } : {}) }));
-  try { writeWhole(QUEUE_FILE, JSON.stringify(list)); } catch { /* resuming is a convenience */ }
+  try { writeWhole(QUEUE_FILE, JSON.stringify([...list, ...noRoom])); } catch { /* resuming is a convenience */ }
 }
 /** A restart somebody asked for: the render it interrupts did nothing wrong, so this start does not count. */
 function keepQueue() { if (running?.starts) running.starts--; saveQueue(); queueFrozen = true; }
@@ -1442,12 +1448,14 @@ function leftAlone(e) {
 function restoreQueue() {
   if (QUIET) return;  // STUDIO_QUIET: a second studio for looking only (nothing runs by itself)
   let list = [];
-  try { list = JSON.parse(readFileSync(QUEUE_FILE, "utf8")); } catch { return; }
+  try { list = JSON.parse(readFileSync(QUEUE_FILE, "utf8")); } catch { /* no line was kept */ }
   let n = 0, left = 0;
   for (const e of Array.isArray(list) ? list : []) {
-    try { if (isSlug(e.slug) && QUEUE_KINDS.includes(e.kind) && (e.kind !== "product" || pvParse(e.slug))) { if (!resumable(e)) { leftAlone(e); left++; continue; } startRender(e.slug, e.kind, { unlessApproved: !!e.unlessApproved, starts: e.starts, tries: e.tries }); n++; } } catch { /* a reel that cannot render now is skipped */ }
+    try { if (isSlug(e.slug) && QUEUE_KINDS.includes(e.kind) && (e.kind !== "product" || pvParse(e.slug))) { if (!resumable(e)) { leftAlone(e); left++; continue; } startRender(e.slug, e.kind, { unlessApproved: !!e.unlessApproved, starts: e.starts, tries: e.tries }); n++; } } catch (err) { if (/** @type {any} */ (err).status === 507) noRoom.push(e); /* anything else that cannot render now is skipped */ }
   }
-  if (left) saveQueue();
+  lineIsBack = true;
+  saveQueue();
+  if (noRoom.length) console.log(`${noRoom.length} not resumed: the disk is too full. They wait for the next start.`);
   if (n) console.log(`resumed ${n} render${n === 1 ? "" : "s"} from before the restart`);
 }
 setTimeout(restoreQueue, 2500);
@@ -1514,6 +1522,7 @@ function startRender(slug, kind = "build", { fresh = false, unlessApproved = fal
   if (prev?.status === "queued") queue.splice(queue.indexOf(prev), 1);
   const job = { slug, kind, status: "queued", queued: Date.now(), lines: [], stage: 0, stages: kind === "product" ? 4 : 7, done: 0, of: 0, label: kind === "remix" ? "waiting to mix sound" : "waiting its turn", ...(unlessApproved ? { unlessApproved } : {}), starts: Number(starts) || 0, tries: Number(tries) || 0 };
   jobs.set(slug, job);
+  noRoom = noRoom.filter((e) => e.slug !== slug);
   if (first) queue.unshift(job); else queue.push(job);
   pump();
   saveQueue();
@@ -1528,7 +1537,7 @@ function tryAgain(job) {
   return true;
 }
 function pump() {
-  if (running || !queue.length) return;
+  if (running || !queue.length || holdsLine(pendingSwitch)) return;  // another project opens next: the line goes on when this one is back
   const job = queue.shift();
   running = job;
   job.starts = (job.starts || 0) + 1;  // written down before it starts: what stops the studio is found by it
@@ -2451,11 +2460,11 @@ function reelGb() {
 function healthView() {
   encoders ??= probeEncoders(FFMPEG);
   const facts = systemFacts({ dataDir: DATA, mediaDir: MEDIA, python: PY, ffmpeg: FFMPEG, helper: helper.state.at, helperError: helper.state.error, helperRestarts: helper.state.restarts, encoders, reelGb: reelGb(), history });
-  const current = buildId(SERVED);
+  const current = buildId(SERVED), pageNow = buildId(pageFiles(ROOT));
   let version = "";
   try { version = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version; } catch { /* optional */ }
   return {
-    ok: true, build: BUILD, current, stale: current !== BUILD, pageBuild: buildId(pageFiles(ROOT)), version, started: new Date(STARTED).toISOString(), restartPending,
+    ok: true, build: BUILD, current, stale: current !== BUILD || (!LIVE_PAGE && pageNow !== PAGE_BUILD), pageBuild: LIVE_PAGE ? pageNow : PAGE_BUILD, version, started: new Date(STARTED).toISOString(), restartPending,
     project: ACTIVE_WS?.id || "main",  // a page left open while another window switched project reloads
     pinned: PINNED,  // a studio started for one project (STUDIO_PROJECT): the main studio offers "Open its studio" for it
     queue: { running: running ? running.slug : null, queued: queue.length },
@@ -2737,6 +2746,8 @@ const ALERTS = createAlerts({ data: DATA, studio: PKG.version, tz: AUDIENCE_TZ, 
    saving as the page's own forms, so the same checks hold. */
 const SETUP_BRAND = { "project.name": "name", "project.nameEn": "nameEn", "project.about": "about", "project.link": "link", "project.handle": "handle", "project.hashtags": "tags", "project.place": "place", "project.banned": "banned", "project.noPrices": "noPrices" };
 const setupJson = (/** @type {string} */ name) => JSON.parse(readFileSync(join(ROOT, "shared", name), "utf8"));
+/** The broad kinds of video (py/studio/kinds.py reads the same file). */
+const VIDEO_KINDS = /** @type {any[]} */ (setupJson("video-kinds.json").kinds);
 const setupTheme = (/** @type {any} */ t) => ({ title: t.title, hook: { ja: t.hook, en: t.hookEn || "" }, lines: t.lines.map((/** @type {string} */ l, /** @type {number} */ n) => ({ ja: l, en: t.linesEn[n] || "" })), shots: t.shots, shotsEn: t.shotsEn.length ? t.shotsEn : t.shots, tags: t.tags });
 /** A starter story in the person's language, as Make's own cards save it (server/ui/js/21-make.js mkStoryTheme). */
 const setupStory = (/** @type {any} */ t, /** @type {boolean} */ ja) => { const both = (/** @type {any} */ x) => ({ ja: (ja ? x?.ja : x?.en) || "", en: ja ? x?.en || "" : "" });
@@ -2748,10 +2759,10 @@ async function setupFacts() {
   return {
     now: { ...Object.fromEntries(Object.entries(SETUP_BRAND).map(([id, k]) => [id, k === "banned" || k === "noPrices" ? b.rules[k] : b[k] ?? null])),
       "project.timezone": tz, "page.level": ui.level, networks: nets.filter((c) => !c.off).map((c) => c.id),
-      ...Object.fromEntries([["plan", ["on", "hour", "aheadDays", "themeDays", "tiktokPerDay"]], ["drafts", ["on", "perDay", "queueDays"]], ["learn", ["steer", "explore"]]].flatMap(([k, list]) => list.map((x) => [`${k}.${x}`, live[k][x]]))),
+      ...Object.fromEntries([["plan", ["on", "hour", "aheadDays", "themeDays", "tiktokPerDay"]], ["drafts", ["on", "perDay", "queueDays", "kinds"]], ["learn", ["steer", "explore"]]].flatMap(([k, list]) => list.map((x) => [`${k}.${x}`, live[k][x]]))),
       "goals.on": g.on !== false, ...Object.fromEntries(["film", "make", "post"].map((k) => [`goals.${k}`, g.sizes?.[k] ?? null])), "goals.filmDay": g.plan || null },
     fixed: [...(b.editable ? [] : Object.keys(SETUP_BRAND)), ...(process.env.STUDIO_TZ ? ["project.timezone"] : [])],
-    networks: nets.map((c) => ({ id: c.id, name: c.name || c.id })), presets: [...stories, ...genres].map((p) => ({ id: p.id, what: p.about.en, name: p.theme.title, hook: p.theme.hook, shots: { en: p.theme.shots || [], ja: p.theme.shotsJa || p.theme.shots || [] }, ...(stories.includes(p) && !p.any ? { own: p.kind } : {}) })), themes, folders: sources.sources.map((s) => s.path), today: wall(Date.now(), tz).day,
+    networks: nets.map((c) => ({ id: c.id, name: c.name || c.id })), kinds: VIDEO_KINDS.map((k) => ({ id: k.id, name: k.name, about: k.about, story: k.story, words: k.words })), presets: [...stories, ...genres].map((p) => ({ id: p.id, what: p.about.en, name: p.theme.title, hook: p.theme.hook, shots: { en: p.theme.shots || [], ja: p.theme.shotsJa || p.theme.shots || [] }, ...(stories.includes(p) && !p.any ? { own: p.kind } : {}) })), themes, folders: sources.sources.map((s) => s.path), today: wall(Date.now(), tz).day,
   };
 }
 async function setupWrite(/** @type {string} */ set, /** @type {any} */ to, lang = "en") {
@@ -2822,7 +2833,7 @@ const ROUTES = [
     body, questionGone, state: { get planning() { return Boolean(planning); }, get checking() { return Boolean(checking); } } }),
   chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
     startPerfBrowser, jobView, manifests, reviewRows, send, allowed, body, shareLink }),
-  workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, projectsSummary, cleanName, setPending, createWorkspace,
+  workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, projectsSummary, cleanName, setPending, pump, createWorkspace,
     forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
   explainersRoutes({ DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body }),
   pullsRoutes({ ask, send, body }),
@@ -2833,7 +2844,7 @@ const ROUTES = [
   asksRoutes({ ask, startRender, startTask, jobs, jobView, diskGuard, tickProblems, send, sendFile, body }),
   versionsRoutes({ DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   resultsRoutes({ research, engage, researchInput, perf, perfInput, perfQuery, perfCache, perfCached, comments, ask, startScoreAll, jobView, send, body }),
-  editorRoutes({ PREMISE_PARTS, ask, askWorker, jobs, diskGuard, startRender, broadcast, jobView, send, body }),
+  editorRoutes({ PREMISE_PARTS, VIDEO_KINDS: VIDEO_KINDS.map((k) => k.id), ask, askWorker, jobs, diskGuard, startRender, broadcast, jobView, send, body }),
   settingsRoutes({ ROOT, readWorkspaces, writeWorkspaces, ACTIVE_WS, channelsView, chromeRefusal, setNetwork, research, AI_SETTINGS, AI_PROVIDER_RX, syncLlmEnv, ai, restartSelf, send, body }),
   reelsRoutes({ HOUSE, planCheck, recutSearched, reviewAndStamp, wordsGate, madeOf, aiNotes, ask, manifests, reviewRows, send, body }),
   activityRoutes({ RENDERS, ask, PROBLEMS, tickProblems, writeEvent, send, body }),
@@ -2924,7 +2935,7 @@ async function answer(req, res) {
     if (req.method === "GET" && url.pathname === "/") {
       // The optional Mushi Mushi report button (docs/integrations.md): off unless .env names a Mushi app and its key.
       const mushi = { MUSHI_PROJECT_ID: process.env.MUSHI_PROJECT_ID || FILE_ENV.MUSHI_PROJECT_ID, MUSHI_API_KEY: process.env.MUSHI_API_KEY || FILE_ENV.MUSHI_API_KEY };
-      const nonce = randomBytes(18).toString("base64"), page = withReportButton(withNets(linkedPage(ROOT), netsNow()), mushi);
+      const nonce = randomBytes(18).toString("base64"), page = withReportButton(withNets(PAGE || linkedPage(ROOT), netsNow()), mushi);
       res.setHeader("content-security-policy", pagePolicy(nonce, page.includes("mushi.loader.global.js")));
       return sendText(res, 200, page.replace(/<script(?=[\s>])/g, `<script nonce="${nonce}"`), { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-studio-build": BUILD });
     }
@@ -3172,7 +3183,6 @@ server.once("listening", () => {
   // The helper's first reel list loads its models and reads every reel (30 to 50 s on 2 Dec 2026, against 4 to 8 s after):
   // asked now, so a page opened after a restart shares this call (sharedRead) or finds the helper warm.
   sharedRead("overview", () => ask({ cmd: "overview" })).catch(() => {});
-  linkedPage(ROOT);  // the page's files are packed now, not while somebody waits for them
   // The copy before this one may still hold the door's port for a moment (a restart).
   const openDoor = (left = 40) => DOOR.on(PORT) && doorSwitch(true).then((ok) => { if (!ok && left) setTimeout(openDoor, 500, left - 1).unref(); else if (!ok) console.error(`Anywhere: ${doorError}`); });
   openDoor();

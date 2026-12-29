@@ -8,6 +8,7 @@
  */
 import React from "react";
 import { AbsoluteFill, Audio, Composition, Easing, OffthreadVideo, Sequence, interpolate, registerRoot, spring, staticFile, useCurrentFrame } from "remotion";
+import { phrasesOf } from "./lines.mjs";
 
 type Box = { x: number; y: number; w: number; h: number };
 type Log = { seconds: number; steps: { t: number; i: number }[]; moves: { t: number; s: number; x: number; y: number }[]; presses: { t: number; x: number; y: number }[]; looks: { t: number; box: Box | null }[]; cuts: number[]; view: { width: number; height: number } };
@@ -40,14 +41,9 @@ const pointer = (log: Log, t: number) => {
   for (const m of log.moves) { if (m.t > t) break; const k = interpolate(t, [m.t, m.t + m.s], [0, 1], { extrapolateRight: "clamp", easing: Easing.inOut(Easing.quad) }); p = { x: p.x + (m.x - p.x) * k, y: p.y + (m.y - p.y) * k }; }
   return p;
 };
-/** Japanese has no spaces: a line may end after a particle or a comma, never inside a word. */
-const LAST = /^(?:[、。！？」』）…]|を|に|で|が|は|と|も|の|へ|て|から|まで|より)$/u, NOT_FIRST = /^(?:[、。！？」』）…・ー]|を|に|で|が|は|と|も|の|へ|て|た|だけ?|か|ね|よ|した|ます?|です|ない|から|まで|し)$/u;
 const whole = (s: string, lang: string): React.ReactNode => {
   if (lang !== "ja") return s;
-  const out: string[] = [""];
-  let last = "";
-  for (const { segment: w } of new Intl.Segmenter("ja", { granularity: "word" }).segment(s)) { if (last && (LAST.test(last) || /^[「『（]$/u.test(w)) && !NOT_FIRST.test(w) && !/^[「『（]$/u.test(last)) out.push(""); out[out.length - 1] += w; last = w; }
-  return <span>{out.map((p, i) => <span key={i} style={{ display: "inline-block" }}>{p}</span>)}</span>;
+  return <span>{phrasesOf(s).map((p, i) => <span key={i} style={{ display: "inline-block" }}>{p}</span>)}</span>;
 };
 const Film: React.FC<Props> = ({ dir, lang, lines, voices, log, later, color }) => {
   const frame = useCurrentFrame(), t = frame / FPS, c = camera(log, t), p = pointer(log, t), step = [...log.steps].reverse().find((s) => s.t <= t) || log.steps[0]!;

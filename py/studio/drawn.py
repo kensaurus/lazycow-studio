@@ -22,7 +22,7 @@ TOP = 19  # per cent down: the title is above this
 OUT = 40             # a thing may start or end this far outside the frame, to walk in or out
 RANGES = {"size": (0.1, 6), "turn": (-1080, 1080), "at": (0, 10), "until": (0, 10), "n": (1, 40), "bend": (-60, 60), "stop": (0, 24), "over": (0.1, 10),
           "wide": (0, 80), "tall": (0, 100), "every": (0.3, 20), "value": (0, 24), "fade": (0, 1)}
-FLAGS = ("flip", "lit", "bare", "face")
+FLAGS = ("flip", "lit", "bare", "face", "back")
 
 
 @lru_cache(maxsize=1)
@@ -117,6 +117,8 @@ def check(scene: dict) -> list[str]:
             errors.append(f'{at}.to: {{"x": 80, "y": 60, "by": 1.5}}')
         if o.get("do") == "orbit" and not (isinstance(o.get("around"), dict) and _num(o["around"].get("x")) and _num(o["around"].get("y"))):
             errors.append(f'{at}.around: what it goes round, {{"x": 50, "y": 50}}')
+        if o.get("back") is True and not isinstance(o.get("around"), dict):
+            errors.append(f'{at}.around: what it turns its back to, {{"x": 50, "y": 50}}')
         if _num(o.get("at")) and o["at"] >= sec:
             errors.append(f"{at}.at: it appears at {o['at']:g} s, after the scene is over ({sec:g} s)")
         if o["is"] in t["text"] and _num(o.get("y")) and o["y"] < TOP and o.get("to") is None:

@@ -13,6 +13,7 @@ import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./helpers/free-port.mjs";
 
 const MCP = fileURLToPath(new URL("../server/mcp.mjs", import.meta.url));
 
@@ -84,7 +85,7 @@ function fakeStudio() {
 
 /** A port nothing listens on. */
 function closedPort() {
-  return new Promise((ok) => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+  return freePort();
 }
 
 /* ---------- a minimal MCP client over stdio ---------- */

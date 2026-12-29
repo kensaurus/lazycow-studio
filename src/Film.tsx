@@ -334,7 +334,7 @@ const Demo: React.FC<{ c: Ctx; s: Shot; f: number }> = ({ c, s, f }) => {
         {off > 0 && s.lift ? (() => {
           // The part that matters, off the screen and large enough to read on a small phone.
           const from = after || pic, q = shown(from, f), r = s.lift.rect, w = r.w * q.k, h = (r.h * q.k * from.h) / from.w;
-          const big = Math.min(1.6, (box.w * 1.14) / w, (H * 0.66) / h), cx = r.x * q.k - q.x + w / 2, cy = (r.y * q.k * from.h) / from.w - q.y + h / 2;
+          const big = Math.min(1.6, Math.min(box.w * 1.14, W * 0.96) / w, (H * 0.66) / h), cx = r.x * q.k - q.x + w / 2, cy = (r.y * q.k * from.h) / from.w - q.y + h / 2;
           const to = { x: box.w / 2, y: Math.min(Math.max(cy, (h * big) / 2), H * 0.88 - (h * big) / 2) };
           return <div style={{ position: "absolute", left: lerp(cx, to.x, off) - w / 2, top: lerp(cy, to.y, off) - h / 2, width: w, transform: `scale(${lerp(1, big, off)}) rotate(${(side * -1.6 * off).toFixed(2)}deg) translateY(${(Math.sin(f / 15) * 3 * u * off).toFixed(2)}px)` }}>
             <Cut pic={{ ...from, crop: r, clip: undefined }} w={w} edge={paint.mate} /></div>;

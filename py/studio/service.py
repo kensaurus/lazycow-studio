@@ -314,7 +314,8 @@ def _made_view(made, reel: dict | None = None) -> dict | None:
     out = {"by": made.get("by"), "at": made.get("at"), "mode": steer.get("mode"), "why": steer.get("why"), "whyJa": steer.get("whyJa")}
     kind = made.get("premise") if isinstance(made.get("premise"), dict) else None
     if kind:  # what kind of reel it was drawn as (studio.premise), and any part its footage could not carry
-        out["kind"] = {"words": kind.get("words"), "wordsJa": kind.get("wordsJa"),
+        video = (made.get("kind") or {}).get("name") if isinstance(made.get("kind"), dict) else None  # studio.kinds: an advert, a vlog ...
+        out["kind"] = {"words": kind.get("words"), "wordsJa": kind.get("wordsJa"), **({"video": video} if video else {}),
                        "fellBack": [str(f).split(":", 1)[0] for f in kind.get("fellBack") or []], "fellBackWhy": kind.get("fellBack") or []}
     left = (reel.get("words") or {}).get("leftOut") if isinstance(reel.get("words"), dict) else None
     if left:  # line places left empty: no approved line suited the shots under them (studio.wording.draw)
@@ -606,8 +607,9 @@ def drop_draft(slug: str) -> None:
     (projects.DIR / f"{slug}.json").unlink(missing_ok=True)
 
 
-def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "short", vary: bool = False, learned: bool = False,
-               by: str = "person", preset: dict | None = None, shape: dict | None = None, kind: dict | None = None, asks: bool = False) -> list[dict]:
+def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str | None = "short", vary: bool = False, learned: bool = False,
+               by: str = "person", preset: dict | None = None, shape: dict | None = None, kind: dict | None = None, asks: bool = False,
+               video: str | None = None) -> list[dict]:
     """Propose one reel per theme from the newest footage. Rendering is queued by the server.
     cut "long" makes the 40-60 s explainer for LinkedIn and Facebook instead of the short loop; cut "walk" the 25-40 s
     site walk (few long, calm shots, like a camera time-lapse: assemble.walk_theme);
@@ -624,7 +626,9 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     now), a value, or left out (the plain one); cut "auto" draws the cut too. Each reel keeps made.premise: what was
     drawn, in words, and any part its footage could not carry (set back to the plain one).
     asks (28 Dec 2026, studio.asking): each reel answers the question that waits and ends on a new one, where its footage
-    allows it; off unless the run says so."""
+    allows it; off unless the run says so.
+    video (29 Dec 2026, studio.kinds): the kind of video, such as vlog; "none" for no kind; left out, the project's own
+    kinds take turns. It fills the parts the run left on "auto", and the mood, arc and treatments it did not name."""
     import random
     from datetime import date, datetime, timedelta
 
@@ -633,7 +637,9 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     from studio.projects import load, save
     from studio.staging import RECIPES
 
+    open_cut = cut is None  # nobody named one: the kind of video decides, and without a kind it is the short loop
     cut = cut if cut in CUTS or cut == "auto" else "short"
+    from studio import kinds as vk
     from studio import premise as pm
     since = since or (date.today() - timedelta(days=60)).isoformat()
     made = []
@@ -648,7 +654,9 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
     for key in themes or list(THEMES):
         if key not in THEMES:
             continue
-        cut = genres.cut_for(key, asked_cut)  # a genre preset's theme (BL-195): one take is made as one take
+        video_now = None if video == "none" else video or vk.turn(vk.of_project(), all_projects())  # this batch's reels count too
+        shape_now = vk.shape(video_now, shape)
+        cut = genres.cut_for(key, "auto" if open_cut and video_now else asked_cut)  # a genre preset's theme (BL-195): one take is made as one take
         base = f"{key}-{date.today().strftime('%m%d')}" + {"long": "-long", "walk": "-walk", "take": "-take"}.get(cut, "")  # "auto": no suffix
         slug, n = base, 2
         while load(slug):
@@ -656,17 +664,17 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
         # A preset's recipe, else the theme's genre recipe (BL-195 presets use BL-183's myth and quiz), picks and times the reel.
         asked_recipe = (preset or {}).get("recipe") or genres.defaults(key).get("recipe")
         own_recipe = asked_recipe if asked_recipe in RECIPES else THEMES[key].get("recipe") if THEMES[key].get("recipe") in RECIPES else None
-        kind_asked = {**{k: (kind or {}).get(k) for k in ("format", "sound", "text")}, "cut": cut}  # a named cut stands, and the other parts are drawn to suit it
+        kind_asked = {**{k: (kind or {}).get(k) or ("auto" if video_now else None) for k in ("format", "sound", "text")}, "cut": cut}  # a named cut stands, and the other parts are drawn to suit it
 
         def draw_kind() -> dict:
-            return pm.draw(random.Random(), pm.recent(all_projects(), skip=slug), kind_asked, own_recipe)  # this batch's reels count too
+            return pm.draw(random.Random(), pm.recent(all_projects(), skip=slug), kind_asked, own_recipe, vk.lean(video_now))
 
         def made_with(p: dict) -> dict:
             recipe = asked_recipe if asked_recipe in RECIPES else (p["format"] if p["format"] in RECIPES and not own_recipe else None)
             return assemble(THEMES[key], slug, allow_faces=faces, since=since, variant=CUTS[p["cut"]],
                             recipe=recipe,  # a preset's recipe (or the drawn format) picks and times the reel too
-                            strict_cap=by == "auto", mood=(shape or {}).get("mood"), arc=(shape or {}).get("arc"),
-                            treatments=(shape or {}).get("treatments", True) is not False,
+                            strict_cap=by == "auto", mood=shape_now.get("mood"), arc=shape_now.get("arc"),
+                            treatments=shape_now.get("treatments", True) is not False,
                             sound=p["sound"] if p["sound"] != "music" else None, text=p["text"] if p["text"] != "captions" else None)
 
         def build() -> dict:
@@ -688,7 +696,7 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
                         return project, p
                     except RuntimeError as err:
                         swap = kind_asked["format"] == "auto" and not own_recipe and p["format"] != "none"
-                        if cut == "auto" and p["cut"] in ("walk", "take") and not (swap and p["cut"] in worked):
+                        if cut == "auto" and p["cut"] in ("walk", "take", "long") and not (swap and p["cut"] in worked):
                             fell.append(f"cut: {err}")  # not enough long clips for a walk or one take: the short loop instead
                             tried["cut"] = p["cut"]
                             p = pm.fits({**p, "cut": "short"}, own_recipe)
@@ -768,11 +776,21 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
             made.append({"theme": key, "cut": cut, "skipped": skipped})
             continue
         project, same = best
+        if cut == "auto" and project.get("variant") == CUTS["long"]:
+            # Drawn, not asked for: the name was taken before the draw. Posting tells the long cut (LinkedIn, Facebook) from
+            # a Short by "-long" in its name (autoplan.mjs isLong), so without it this one was booked as a Short.
+            drop_draft(slug)
+            base, n = f"{base}-long", 2
+            slug = base
+            while load(slug):
+                slug, n = f"{base}-{n}", n + 1
+            project["slug"] = slug
         steer = (project.get("made") or {}).get("steer") or {"mode": "theme", "why": "The theme's own look: Vary the look was off.",
                                                               "whyJa": "テーマ本来の見た目（「見た目を変える」がオフ）。"}
         why_kind = project.pop("premiseWhy", None)
         project["made"] = {"by": "auto" if by == "auto" else "person", "at": datetime.now().astimezone().isoformat(timespec="seconds"), "steer": steer,
-                           "sameness": same, **({"premise": why_kind} if why_kind else {})}
+                           "sameness": same, **({"premise": why_kind} if why_kind else {}),
+                           **({"kind": {"id": video_now, "name": vk.KINDS[video_now]["name"]}} if video_now else {})}
         save(project)
         if all(p["slug"] == slug for p in all_projects()):
             from studio.storyboard import first_reel
@@ -791,7 +809,7 @@ def _autopilot(themes: list[str], since: str | None, faces: bool, cut: str = "sh
 
             asked = {"question": for_run(slug)}
         made.append({**asked, "slug": slug, "theme": key, "cut": kind_made["cut"], "clips": len(project["shots"]), "style": project.get("style"), "sfx": project.get("sfx"),
-                     "steer": steer.get("mode"), "premise": pm.key(kind_made)})
+                     "steer": steer.get("mode"), "premise": pm.key(kind_made), **({"kind": video_now} if video_now else {})})
     return made
 
 
@@ -841,6 +859,18 @@ def _diversity(cmd: str, req: dict) -> object:
     pool = [projects[s] for s in (slugs or list(projects)) if s in projects]
     k = max(1, min(int(req.get("k") or 10), 200))
     return {"picked": novelty.pick_diverse(pool, k, float(req.get("lam") or 0.7), led), "from": len(pool), "k": k}
+
+
+def _video_of(req: dict) -> str | None:
+    """POST /api/autopilot kind: a kind of video (studio.kinds), "none", or left out (the project's own take turns)."""
+    from studio.kinds import KINDS
+
+    v = req.get("kind")
+    if v in (None, "", "auto"):
+        return None
+    if v != "none" and v not in KINDS:
+        raise ValueError(f"unknown kind {v!r}: none, or one of {', '.join(KINDS)}")
+    return v
 
 
 def _shape_of(req: dict) -> dict:
@@ -1295,12 +1325,16 @@ def handle(req: dict) -> object:
 
         # learned: what the run says (Make reels' "Use what worked"); not said (MCP, API, older pages): the setting.
         learned = req.get("learned")
-        return _autopilot(req.get("themes") or [], req.get("since"), bool(req.get("faces")), req.get("cut") if req.get("cut") in CUTS or req.get("cut") == "auto" else "short", bool(req.get("vary")),
+        return _autopilot(req.get("themes") or [], req.get("since"), bool(req.get("faces")), req.get("cut") if req.get("cut") in CUTS or req.get("cut") == "auto" else None, bool(req.get("vary")),
                           steer_on() if learned is None else bool(learned), "auto" if req.get("by") == "auto" else "person",
-                          req.get("preset") if isinstance(req.get("preset"), dict) else None, _shape_of(req), _kind_of(req), req.get("asks") is True)
+                          req.get("preset") if isinstance(req.get("preset"), dict) else None, _shape_of(req), _kind_of(req), req.get("asks") is True, _video_of(req))
     if cmd == "fit":
         keys = req.get("themes")
         return _theme_fit([str(k) for k in keys] if isinstance(keys, list) else None, bool(req.get("faces")))
+    if cmd == "kinds":
+        from studio import kinds
+
+        return kinds.view()
     if cmd == "ping":
         return {"ok": True}
     raise ValueError(f"unknown command {cmd}")

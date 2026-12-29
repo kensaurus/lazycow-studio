@@ -19,7 +19,7 @@ const script = html.slice(html.indexOf("<script>"), html.lastIndexOf("</script>"
 const body = (name) => { const at = script.indexOf(`function ${name}(`); assert.ok(at > 0, name); return script.slice(at, script.indexOf("\n}", at) + 2); };
 const method = (name) => { const at = script.indexOf(`\n  ${name}(`); assert.ok(at > 0, name); return script.slice(at, script.indexOf("\n  },", at) + 4); };
 const css = readFileSync(new URL("../server/ui/css/07-console.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const TR = { "vx.reel": "Reels", "vx.explainer": "Explainers", "vx.photo": "Photo posts", "vx.walk": "Site walks" };
+const TR = { "vx.reel": "Reels", "vx.explainer": "Explainers", "vx.photo": "Photo posts", "vx.walk": "Slow shots" };
 // eslint-disable-next-line no-new-func
 const vx = new Function("tr", "reelState", `${body("vxType")}\n${body("postType")}\n${body("vxTypeCounts")}\n${body("vxTypeLine")}\n${body("vxTitle")}\n${body("cxKeep")}\n${body("btRows")}\n${body("btBest")}
   const TYPES = { "cafe-a": "reel", "cafe-why": "explainer", "cafe-walk": "walk" };

@@ -10,7 +10,7 @@ Object.assign(I18N.en, {
   "t43_how.note": "One reel mixes all its choices, so this shows what happened, not which choice did it. The studio acts on a choice only once it is {p} % sure.",
   "t43_how.like": "Make another like this", "t43_how.why": "Made like {s}, which got {x}× a typical post.",
   "t43_f.look": "Look", "t43_f.style": "Text", "t43_f.recipe": "Recipe", "t43_f.length": "Length", "t43_f.cut": "Cut", "t43_f.mood": "Pace",
-  "t43_cut.short": "Quick cuts", "t43_cut.long": "Long cut", "t43_cut.walk": "Site walk", "t43_cut.take": "One take", "t43_tb.times": "vs typical", "t43_tb.timestip": "How many times a typical post on that network, read at the same age. Empty while it is too new, or when the network shows posts to no one.",
+  "t43_cut.short": "Quick cuts", "t43_cut.long": "Long cut", "t43_cut.walk": "Slow shots", "t43_cut.take": "One take", "t43_tb.times": "vs typical", "t43_tb.timestip": "How many times a typical post on that network, read at the same age. Empty while it is too new, or when the network shows posts to no one.",
   "t43_stop.wn": "{n} more are still booked.", "t43_stop.fix": "Stop the {n} booked", "t43_acc.unseen": "Connected, not shown to anyone", "t43_acc.unseenwhy": "{n} posts, 0 views: posting works, the network shows them to no one.",
 });
 Object.assign(I18N.ja, {

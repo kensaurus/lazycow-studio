@@ -258,6 +258,7 @@ def town():
 
         def do_POST(self):
             Town.posts += 1
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))  # unread words make Windows cut the line before the answer is read
             self.send_response(Town.status)
             self.send_header("Content-Length", "40" if Town.stall else "2")
             self.end_headers()
@@ -304,7 +305,7 @@ def test_a_503_is_not_taken_and_is_tried_again(town, reel, monkeypatch):
     town.status = 503
 
     def act(_mod):
-        kit.busy(kit.call("POST", town.url, data=b"x", timeout=2, name="Fake", once=True), "Fake")
+        kit.busy(kit.call("POST", town.url, data=b"x", timeout=30, name="Fake", once=True), "Fake")
 
     _use(monkeypatch, act)
     row = _all_tries(monkeypatch, _due("once-q"))

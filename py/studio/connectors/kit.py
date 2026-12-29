@@ -362,6 +362,4 @@ class Secret:
             raise RuntimeError(f"the {self.label} sign-in could not be stored on this computer") from err
 
     def forget(self) -> None:
-        if self.path.exists():
-            youtube._vault_drop(self.name)
-        self.path.unlink(missing_ok=True)
+        youtube._forget_secret(self.path)

@@ -8,12 +8,14 @@
  */
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { freeName, sameName } from "../opening.mjs";
 
 /** @param {Record<string, any>} use */
 export function workspacesRoutes(use) {
   const { mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, projectsSummary, cleanName,
-    setPending, createWorkspace, forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf,
+    setPending, pump, createWorkspace, forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf,
     send, body } = use;
+  const taken = (/** @type {{id: string, name: string}} */ x) => ({ error: `There is already a project called ${x.name}. Open it, or give this one another name.`, code: "name_taken", id: x.id, name: x.name, free: freeName(workspacesView().list, x.name) });
   const nameOf = (/** @type {string} */ id) => workspacesView().list.find((/** @type {any} */ x) => x.id === id)?.name || id;
   /** A studio started for one project never switches. With {there: true} it hands the wish to the main studio and answers
    *  when that one has the project open: {url}. Without it, the refusal says where to go. */
@@ -44,7 +46,8 @@ export function workspacesRoutes(use) {
       return send(res, 200, workspacesView());
     }
     if (req.method === "POST" && url.pathname === "/api/workspaces") {
-      const b = await body(req);
+      const b = await body(req), clash = sameName(workspacesView().list, cleanName(b.name));
+      if (clash) return send(res, 409, taken(clash));
       const made = createWorkspace(b, null, { back: true });
       return send(res, 200, { made: made.id, ...(made.back ? { back: true } : {}), ...workspacesView() });
     }
@@ -79,6 +82,8 @@ export function workspacesRoutes(use) {
       if (b.name !== undefined) {
         const n = cleanName(b.name);
         if (!n) return send(res, 400, { error: "A project needs a name.", code: "no_name" });
+        const clash = n === cleanName(workspacesView().list.find((/** @type {any} */ y) => y.id === b.id)?.name) ? null : sameName(workspacesView().list, n, b.id);
+        if (clash) return send(res, 409, taken(clash));
         x.name = n; if (x.id !== "main") x.env.STUDIO_WORKSPACE = n;
       }
       if (b.source !== undefined) {
@@ -100,18 +105,21 @@ export function workspacesRoutes(use) {
       forgetWorkspace(b.id);
       return send(res, 200, workspacesView());
     }
-    /* Switch project. A render or upload in flight is never cut off: with jobs running the switch waits for them
-       (whenIdle, the page's default) and happens by itself when the last one ends; {cancel: true} drops a waiting one. */
+    /* Switch project. A render or upload in flight is never cut off: with jobs running the switch waits (whenIdle, the
+       page's default) and happens by itself. It waits for what runs now; the renders still in the line go on when this
+       project is open again. {after: "all"} finishes the whole line first; {cancel: true} drops a waiting switch. */
     if (req.method === "POST" && url.pathname === "/api/workspaces/switch") {
       const b = await body(req);
       if (PINNED && b.cancel !== true) return openElsewhere(b, res);
-      if (b.cancel === true) { setPending(null); return send(res, 200, workspacesView()); }
+      if (b.cancel === true) { setPending(null); pump(); return send(res, 200, workspacesView()); }
       const w = readWorkspaces();
       if (b.id !== "main" && !w.list.some((y) => y.id === b.id)) return send(res, 404, { error: "no such project" });
       const busy = [...jobs.values()].filter((j) => j.status === "queued" || j.status === "running");
       if (busy.length && b.whenIdle === true) {
-        setPending({ id: b.id, since: new Date().toISOString() });
-        return send(res, 202, { waiting: busy.length, first: `${busy[0].slug}: ${busy[0].label}`, ...workspacesView() });
+        setPending({ id: b.id, since: new Date().toISOString(), after: b.after === "all" ? "all" : "one" });
+        pump();  // "all" after "one": the line moves again
+        const v = workspacesView();
+        return send(res, 202, { waiting: v.pending.busy, first: v.pending.what, ...v });
       }
       if (busy.length) return send(res, 409, { error: `${busy.length} job${busy.length === 1 ? " is" : "s are"} still running (${busy[0].slug}: ${busy[0].label}). Switch when they finish, or stop them first.`, busy: busy.length });
       setPending(null);

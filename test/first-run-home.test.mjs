@@ -158,9 +158,9 @@ test("BL-133: Placed by GPS or Shot here is asked only when the project has a ho
 
 /* ---------- BL-131: Home is one box for a project with no footage; the setup cards never stack on Home ---------- */
 const line = (name) => { const at = script.indexOf(`\nconst ${name} = `); assert.ok(at >= 0, name); return script.slice(at + 1, script.indexOf(";\n", at) + 1); };
-function homeModel(mkStarterStories, wsView = { canSample: true, running: "main", list: [{ id: "main", main: true }] }) {
+function homeModel(mkStarterStories, wsView = { canSample: true, running: "main", list: [{ id: "main", main: true }] }, sp = /** @type {any} */ ({ v: { waiting: null, last: null } })) {
   // foot.look: the folder was looked at and holds nothing new (BL-144's card is then not drawn; test/first-run-2.test.mjs).
-  const env = { stageHtml: ({ more, art }) => `${more}${art}`, art: (c) => `<div class="st-art a-${c}"></div>`, trMapHtml: () => "", cvWaitsHtml: () => "", sp: {}, tr: (k) => k, esc: (s) => String(s).replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", mkStarterStories, wsView, sampleBusy: false,
+  const env = { stageHtml: ({ more, art }) => `${more}${art}`, art: (c) => `<div class="st-art a-${c}"></div>`, trMapHtml: () => "", cvWaitsHtml: () => "", cvNextHtml: () => (sp.v?.last ? `<section class="hm-next"></section>` : ""), sp, tr: (k) => k, esc: (s) => String(s).replace(/</g, "&lt;").replace(/"/g, "&quot;"), ico: () => "", mkStarterStories, wsView, sampleBusy: false,
     foot: { look: { at: Date.now(), new: 0, sources: [] } }, api: () => new Promise(() => {}), atHome: () => true, page: "home", renderHome: () => {}, srcName: (s) => s.label };
   const names = Object.keys(env);
   return new Function(...names, `${line("inSample")}\n${body("homeTrySampleHtml")}\n${body("homeInSampleHtml")}\n${body("addDropHtml")}\n${body("homeStoriesHtml")}\n${body("homeLookLoad")}\n${body("homeFoundHtml")}\n${body("homeOneHtml")}\nreturn { homeStoriesHtml, homeOneHtml, homeInSampleHtml };`)(...names.map((k) => env[k]));
@@ -180,12 +180,20 @@ test("BL-131: no footage yet: Home is the one drop box (Choose a folder, Choose 
 
 test("the sample cafe is offered where there is no footage, and only there", () => {
   const main = homeModel(undefined), one = main.homeOneHtml();
-  assert.match(one, /<\/section><p class="hm-try"><button type="button" class="btn" id="hmTry"[^>]*>hm\.try\.go<\/button>/);
+  assert.match(one, /<\/section><p class="hm-try hm-chat"><button type="button" class="btn" data-cvopen[^>]*>hm\.chat\.go<\/button>[\s\S]*?<\/p><p class="hm-try"><button type="button" class="btn" id="hmTry"[^>]*>hm\.try\.go<\/button>/, "the set-up chat, then the sample");
   assert.equal(main.homeInSampleHtml(), "", "a person's own project says nothing about a sample");
   const sample = homeModel(undefined, { running: "sample-cafe", list: [{ id: "main", main: true }, { id: "sample-cafe", sample: true }] });
   assert.doesNotMatch(sample.homeOneHtml(), /hmTry/, "not offered inside itself");
   assert.match(sample.homeInSampleHtml(), /hm\.try\.in[\s\S]*id="hmTryBack"/, "what it is, and the way back");
   assert.doesNotMatch(homeModel(undefined, { pinned: "shop", running: "shop", list: [] }).homeOneHtml(), /hmTry/, "a pinned or look-only studio cannot");
+});
+
+test("Today offers the setup chat only once it knows that nothing is set up", () => {
+  // 30 Dec 2026, filmed: on a busy computer the answer came late, and a finished setup was offered again.
+  assert.doesNotMatch(homeModel(undefined, undefined, { v: null }).homeOneHtml(), /hm-chat|hm-next/, "not known yet: neither");
+  const done = homeModel(undefined, undefined, { v: { waiting: null, last: { rows: [] } } }).homeOneHtml();
+  assert.match(done, /hm-next/); assert.doesNotMatch(done, /hm-chat/, "set up: the first video, not the chat again");
+  assert.match(script, /location\.hash\)\) spLoad\(\);/, "and Today asks before its other questions");
 });
 
 test("BL-131: the starter stories row: one link to Make reels until the gallery's list is on the page, then its first four", () => {

@@ -21,6 +21,9 @@ function spLoad() {
   })().finally(() => { sp.asking = null; });
   return sp.asking;
 }
+// Today is opened first, and it depends on this: is the project set up, and what is its first video? Asked before the page's other questions;
+// at the back of their line a busy computer took over ten seconds, and a finished setup was offered once more (filmed, 30 Dec 2026).
+if (/^(#\/?(home)?)?$/.test(location.hash)) spLoad();
 const spSay = (x) => (x ? (lang === "ja" ? x.ja : x.en) || x.en || "" : "");
 /** The words to paste into any other agent. */
 const spPrompt = () => tr("sp.prompt", { w: sp.wish.trim() || tr("sp.promptw") });
@@ -34,6 +37,7 @@ function spVal(r, v) {
   if (r.set.startsWith("goals.") && v == null) return none(r.type === "filmday" ? "sp.none" : "sp.pace");
   if (v == null || v === "" || (Array.isArray(v) && !v.length)) return none("sp.none");
   if (r.type === "networks") return `<span class="sp-nets">${v.map((n) => `<span title="${esc(spNet(n))}">${netLogo(chOf(n))}<span class="sr">${esc(spNet(n))}</span></span>`).join("")}</span>`;
+  if (r.type === "kinds") return word(v.map((k) => spSay(r.show?.names?.[k]) || k).join(", "));
   if (r.type === "choice") return word(tr("sp.l." + v));
   if (r.type === "place") return word(`${v.names?.[0] || `${v.lat.toFixed(3)}, ${v.lon.toFixed(3)}`} · ${v.radiusKm} km`);
   if (r.type === "filmday") return word([v.day, v.time, v.what].filter(Boolean).join(" · "));
@@ -103,7 +107,7 @@ async function spDo(action, id, more = {}) {
   spPaint(); toast(`${ico("clock", "sm")} ${esc(tr("sys.restarting"))}`, 20000);
   for (let n = 0; n < 40; n++) {
     await new Promise((r) => setTimeout(r, 2000));
-    try { const a = await (await fetch("/api/health", { cache: "no-store" })).json(); if (Date.parse(a.started) > since) return location.reload(); } catch { /* still restarting */ }
+    try { const a = await (await fetch("/api/health", { cache: "no-store" })).json(); if (Date.parse(a.started) > since) { await cvWarm(); return location.reload(); } } catch { /* still restarting */ }
   }
   sp.busy = ""; sp.err = tr("sys.restartfail"); spPaint();
 }

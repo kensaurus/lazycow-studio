@@ -6,9 +6,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const { createServer } = await import("node:http");
+const { createServer } = await import("node:http"), { freePort } = await import("./helpers/free-port.mjs");
 // A port nobody has now: never the studio's own drop box port, nor one another program took (28 Dec 2026: 4391 was taken).
-const PORT = await new Promise((ok) => { const s = createServer().listen(0, "0.0.0.0", () => { const { port } = /** @type {any} */ (s.address()); s.close(() => ok(port)); }); });
+const PORT = await freePort("0.0.0.0");
 process.env.STUDIO_DROP_PORT = String(PORT);
 const { cameraBytes, isPrivate, safeName, openDrop, closeDrop, dropState, lanAddress, saveUpload, dropPage } = await import("../server/dropbox.mjs");
 const JPEG = "\xff\xd8\xff", MOVIE = "\0\0\0\x14ftypqt  ";  // how a real photo and a real video begin

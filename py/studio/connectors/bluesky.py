@@ -53,7 +53,7 @@ from pathlib import Path
 
 from studio.connectors import bluesky_oauth as oauth
 from studio.connectors import kit
-from studio.youtube import SECRETS, _call, _json, _protect, _unprotect, _write_secret
+from studio.youtube import SECRETS, _call, _forget_secret, _json, _protect, _unprotect, _write_secret
 
 NAME = "Bluesky"
 HOW = ("In the Bluesky app open Settings › Privacy and security › App passwords, add one called "
@@ -141,7 +141,7 @@ def finish_signin(params: dict, port: int) -> dict:
 
 
 def disconnect() -> None:
-    _path().unlink(missing_ok=True)
+    _forget_secret(_path())
 
 
 # ---------- HTTP ----------

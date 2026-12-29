@@ -11,11 +11,11 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { freePort } from "./helpers/free-port.mjs";
 import { started } from "./helpers/started.mjs";
 
 const SERVER = fileURLToPath(new URL("../server/review.mjs", import.meta.url));
@@ -53,7 +53,6 @@ const exeOf = (cmd) => { const r = spawnSync(cmd, ["-c", "import sys; print(sys.
 const PYTHON = exeOf("python3") || exeOf("python");
 const skip = PYTHON ? false : "no plain Python 3.10+ on the PATH";
 let child, port, data, home, box;
-const freePort = () => new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
 const state = (s) => writeFileSync(join(box, "state.json"), JSON.stringify(s));
 const runs = () => (existsSync(join(box, "runs.log")) ? readFileSync(join(box, "runs.log"), "utf8").trim().split(/\r?\n/) : []);
 const reset = (s) => { rmSync(join(box, "runs.log"), { force: true }); state(s); };

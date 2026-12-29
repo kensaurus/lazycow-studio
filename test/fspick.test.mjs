@@ -12,19 +12,18 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { checkFolder, typedFolder } from "../server/fspick.mjs";
 import { assemblePage } from "../server/ui.mjs";
+import { freePort } from "./helpers/free-port.mjs";
 import { started } from "./helpers/started.mjs";
 
 const SERVER = fileURLToPath(new URL("../server/review.mjs", import.meta.url));
 let child, port, home, data, dir, file;
 
-const freePort = () => new Promise((ok) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
 const get = (path) => new Promise((ok, fail) => {
   const r = request({ host: "127.0.0.1", port, method: "GET", path, headers: { host: `127.0.0.1:${port}` }, agent: false }, (res) => {
     let b = ""; res.on("data", (c) => { b += c; }); res.on("end", () => ok({ status: res.statusCode, body: b }));
