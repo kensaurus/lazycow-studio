@@ -13,7 +13,7 @@ import { PassThrough } from "node:stream";
 import { after, test } from "node:test";
 import { createSetup, SetupError } from "../server/setup.mjs";
 import { whyBad } from "../server/assistant.mjs";
-import { createSetupChat } from "../server/setup-chat.mjs";
+import { createSetupChat, SCRIPT } from "../server/setup-chat.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "lazycow-chat-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -145,7 +145,7 @@ test("two tabs that open at once share one program, and it is let go", async () 
 
 test("signed out, or at the plan's limit: the chat says so and goes on with the built-in questions", async () => {
   for (const [result, says] of [["Not logged in · Please run /login", /not signed in/], ["Claude usage limit reached", /limit/]]) {
-    const s = studio([lines({ set: "networks", to: ["tiktok"] }), `bad:${result}`]);
+    const s = studio([lines({ set: "networks", to: ["tiktok"] }, { set: "project.timezone", to: "Asia/Tokyo" }), `bad:${result}`]);
     await s.chat.hear("On TikTok", "en"); await s.chat.hear("A bakery called Petit Four", "en");
     let w = s.setup.state().waiting;
     assert.deepEqual([s.chat.state().mode, s.chat.state().why], ["script", ""], result);
@@ -153,6 +153,8 @@ test("signed out, or at the plan's limit: the chat says so and goes on with the 
     await s.chat.hear("Petit Four", "en"); await s.chat.hear("A cafe", "en"); w = s.setup.state().waiting;
     assert.match(w.questions[0].ask, /how many/i, "where to post is in the plan already");
     assert.equal(w.rows.find((r) => r.set === "project.name").to, "Petit Four");
+    await s.chat.hear("2", "en"); await s.chat.hear("No prices", "en");
+    assert.equal(s.setup.state().waiting.ready, true, "the time zone was said before, and is so already");
   }
 });
 
@@ -162,4 +164,13 @@ test("a built-in question about a setting that is fixed here is not asked", asyn
   for (const say of ["A cafe", "YouTube, TikTok", "2", "No prices"]) await s.chat.hear(say, "en");
   const w = s.setup.state().waiting;
   assert.equal(w.ready, true); assert.deepEqual(w.questions, []); assert.equal(w.rows.length, 5);
+});
+
+test("a network and a kind of place are understood as people type them", async () => {
+  const f = { fixed: [], networks: [["instagram", "Instagram Reels"], ["youtube-shorts", "YouTube Shorts"], ["tiktok", "TikTok"], ["x", "X"], ["bluesky", "Bluesky"], ["gbp", "Google Business Profile"]].map(([id, name]) => ({ id, name })), presets: [{ id: "cafe", own: { en: "Cafe", ja: "カフェ" } }] };
+  const read = (id, t) => SCRIPT.find((s) => s.id === id).read(t, f);
+  for (const [t, to] of [["YouTube, Bluesky", ["youtube-shorts", "bluesky"]], ["TikTok and YouTube", ["tiktok", "youtube-shorts"]], ["Instagram stories.", ["instagram"]], ["TikTokとX", ["tiktok", "x"]], ["google", ["gbp"]], ["Google Maps, Twitter", ["gbp", "x"]]]) assert.deepEqual(read("networks", t), [{ set: "networks", to }], t);
+  for (const t of ["2", "everywhere", "YouTube, my blog"]) assert.equal(read("networks", t), null, t);
+  for (const t of ["A cafe", "cafe.", "Cafe", "カフェ"]) assert.deepEqual(read("kind", t), [{ set: "theme.preset", to: "cafe" }], t);
+  assert.deepEqual(read("kind", "A bakery"), [{ set: "project.about", to: "A bakery" }]);
 });

@@ -166,7 +166,10 @@ test("a plan put away while more of it is checked does not come back", async () 
 });
 
 test("a time zone that waits for the restart is the zone now, so an undo before it works", () => {
-  const dir = mkdtempSync(join(tmpdir(), "lazycow-tz-")); dirs.push(dir);
+  const dir = mkdtempSync(join(tmpdir(), "lazycow-tz-")), was = process.env.STUDIO_TZ; dirs.push(dir);
+  after(() => { if (was === undefined) delete process.env.STUDIO_TZ; else process.env.STUDIO_TZ = was; });
+  process.env.STUDIO_TZ = "Asia/Tokyo"; keepTimeZone("Europe/Rome", { ROOT: dir, ACTIVE_WS: null, readWorkspaces: () => ({}), writeWorkspaces: () => {} });
+  assert.equal(zoneKept, "", "a zone set outside the studio goes on counting"); delete process.env.STUDIO_TZ;
   keepTimeZone("Europe/Paris", { ROOT: dir, ACTIVE_WS: null, readWorkspaces: () => ({}), writeWorkspaces: () => {} });
   assert.equal(zoneKept, "Europe/Paris"); assert.match(readFileSync(join(dir, ".env"), "utf8"), /^STUDIO_TZ=Europe\/Paris$/m);
   assert.match(readFileSync(new URL("../server/review.mjs", import.meta.url), "utf8"), /tz = zoneKept \|\| AUDIENCE_TZ/);
@@ -178,4 +181,11 @@ test("before and after show a value as it is; only a time zone loses its undersc
   assert.equal(val({ type: "folder", set: "footage.folder" }, "C:\\my_videos"), "<span>C:\\my_videos</span>");
   assert.equal(val({ type: "link", set: "project.link" }, "https://x.com/my_page"), "<span>https://x.com/my_page</span>");
   assert.equal(val({ type: "timezone", set: "project.timezone" }, "America/New_York"), "<span>America/New York</span>");
+});
+
+test("the plan shows a network's name, never the id of its files", () => {
+  const src = readFileSync(new URL("../server/ui/js/66-one-prompt.js", import.meta.url), "utf8"), line = /const spNet = .*/.exec(src)?.[0];
+  const name = new Function("NET_NAME", "NETS", "chOf", `${line}; return spNet;`)({ youtube: "YouTube Shorts", tiktok: "TikTok" }, [{ id: "tiktok" }, { id: "youtube" }], (/** @type {string} */ n) => (n === "youtube" ? "youtube-shorts" : n));
+  assert.deepEqual(["youtube-shorts", "tiktok", "other"].map(name), ["YouTube Shorts", "TikTok", "other"]);
+  assert.doesNotMatch(readFileSync(new URL("../server/ui/js/67-canvas.js", import.meta.url), "utf8"), /NET_NAME\[n\] \|\| n/);
 });

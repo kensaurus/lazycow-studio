@@ -24,7 +24,7 @@ function cvLook(r) {
   if (r.set === "project.name") return ["name", `<b>${esc(v)}</b>`];
   if (r.set === "project.about") return ["about", `<p>${esc(v)}</p>`];
   if (r.set === "project.timezone") return ["clock", cvClock(v)];
-  if (r.type === "networks") return ["nets", `<div>${v.map((n) => `<span title="${esc(NET_NAME[n] || n)}">${netLogo(chOf(n))}<small>${esc(NET_NAME[n] || n)}</small></span>`).join("")}</div>`];
+  if (r.type === "networks") return ["nets", `<div>${v.map((n) => `<span title="${esc(spNet(n))}">${netLogo(chOf(n))}<small>${esc(spNet(n))}</small></span>`).join("")}</div>`];
   if (r.type === "preset") return poster(spSay(r.show?.hook), spSay(r.show?.title));
   if (r.type === "theme") return poster(v.hook, v.title);
   if (/^goals\.(film|make|post)$/.test(r.set) && v) return ["week", `<h3>${esc(spSay(r.what))}</h3><div aria-hidden="true">${Array.from({ length: Math.max(7, Math.min(v, 14)) }, (_, i) => `<i class="${i < v ? "on" : ""}"></i>`).join("")}</div><b>${esc(tr("cv.aweek", { n: v }))}</b>`];

@@ -25,13 +25,15 @@ const spSay = (x) => (x ? (lang === "ja" ? x.ja : x.en) || x.en || "" : "");
 /** The words to paste into any other agent. */
 const spPrompt = () => tr("sp.prompt", { w: sp.wish.trim() || tr("sp.promptw") });
 
+/** A network's name, from the id its files go by (youtube-shorts). */
+const spNet = (n) => NET_NAME[n] || NET_NAME[NETS.find((x) => chOf(x.id) === n)?.id] || n;
 /** One value as a person reads it. */
 function spVal(r, v) {
   const word = (s) => `<span>${esc(s)}</span>`, none = (k) => `<i>${esc(tr(k))}</i>`;
   if (r.type === "switch") return word(tr(v ? "sp.on" : "sp.off"));
   if (r.set.startsWith("goals.") && v == null) return none(r.type === "filmday" ? "sp.none" : "sp.pace");
   if (v == null || v === "" || (Array.isArray(v) && !v.length)) return none("sp.none");
-  if (r.type === "networks") return `<span class="sp-nets">${v.map((n) => `<span title="${esc(NET_NAME[n] || n)}">${netLogo(chOf(n))}<span class="sr">${esc(NET_NAME[n] || n)}</span></span>`).join("")}</span>`;
+  if (r.type === "networks") return `<span class="sp-nets">${v.map((n) => `<span title="${esc(spNet(n))}">${netLogo(chOf(n))}<span class="sr">${esc(spNet(n))}</span></span>`).join("")}</span>`;
   if (r.type === "choice") return word(tr("sp.l." + v));
   if (r.type === "place") return word(`${v.names?.[0] || `${v.lat.toFixed(3)}, ${v.lon.toFixed(3)}`} · ${v.radiusKm} km`);
   if (r.type === "filmday") return word([v.day, v.time, v.what].filter(Boolean).join(" · "));

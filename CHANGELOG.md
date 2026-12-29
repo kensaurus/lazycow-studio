@@ -26,7 +26,7 @@ A new studio builds itself while you talk. It is faster, harder to stop, and ope
   owed. Off until you choose it, for one reel in Review or for a whole run in Make.
 - **Compare three openings.** Three files of one reel that differ only in the first shot or the headline, side by side in Review and in one download.
   Only the first seconds are drawn again. The one you pick is the reel. YouTube says its own test of three cuts is coming soon (read 28 December 2026).
-- Seven MCP tools: `other_opening`, `list_plugins`, `daily_short`, `three_openings`, `reel_questions`, `propose_question`, `question_in_reel`.
+- Nine MCP tools: `setup_options`, `propose_setup`, `other_opening`, `list_plugins`, `daily_short`, `three_openings`, `reel_questions`, `propose_question`, `question_in_reel`.
 
 ### Changed
 - **Pages answer sooner.** Lists that did not change are not read again, and two Pythons wait ready for the next question (`STUDIO_SPARES`).

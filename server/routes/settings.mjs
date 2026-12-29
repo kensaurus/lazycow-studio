@@ -24,7 +24,7 @@ export let zoneKept = "";
 /** Keep a project's time zone: with the project, or for the first one in .env. The studio reads it when it starts.
  *  @param {string} tz @param {{ROOT: string, ACTIVE_WS: any, readWorkspaces: () => any, writeWorkspaces: (w: any) => void}} use */
 export function keepTimeZone(tz, { ROOT, ACTIVE_WS, readWorkspaces, writeWorkspaces }) {
-  zoneKept = tz;
+  if (!process.env.STUDIO_TZ) zoneKept = tz;  // set outside the studio, that one goes on counting
   if (ACTIVE_WS) {
     const w = readWorkspaces(), it = w.list.find((/** @type {any} */ x) => x.id === ACTIVE_WS.id);
     if (it) { it.env = { ...(it.env || {}), STUDIO_TZ: tz }; writeWorkspaces(w); }

@@ -30,13 +30,20 @@ ${list.join("\n")}`;
 
 /* The questions without an agent. read(answer, facts) gives the changes; what does not fit asks the same again. */
 const split = (/** @type {string} */ t) => t.split(/[,、，\n]+/).map((x) => x.trim()).filter(Boolean);
+/** A word without its article, its full stop and its capitals. */
+const plain = (/** @type {string} */ t) => t.trim().replace(/^(?:an?|the) /i, "").replace(/[.!。]+$/, "").toLowerCase();
+/** Other names people use for a network. */
+const ALSO = /** @type {Record<string, string>} */ ({ "google maps": "gbp", "googleマップ": "gbp", "google マップ": "gbp", twitter: "x", "ピンタレスト": "pinterest", "インスタ": "instagram" });
+/** A network as a person types it: its name, its id, or the start of either ("YouTube" for YouTube Shorts, "Instagram stories"). */
+const netOf = (/** @type {string} */ t, /** @type {any} */ f) => { const x = ALSO[plain(t)] || plain(t), names = (/** @type {any} */ n) => [n.name.toLowerCase(), n.id];
+  return (f.networks.find((/** @type {any} */ n) => names(n).includes(x)) || f.networks.find((/** @type {any} */ n) => names(n).some((/** @type {string} */ y) => y.startsWith(`${x} `) || x.startsWith(`${y} `))))?.id; };
 const pick = (/** @type {any} */ x, /** @type {string} */ lang) => (lang === "ja" ? x?.ja : x?.en) || x?.en || "";
 export const SCRIPT = [
   { id: "name", sets: ["project.name"], ask: { en: "Hello. What is your place or project called?", ja: "こんにちは。お店やプロジェクトの名前は？" }, read: (/** @type {string} */ t) => [{ set: "project.name", to: t }] },
   { id: "kind", sets: ["theme.preset", "project.about"], ask: { en: "Lovely. What is it?", ja: "いいですね。どんな所ですか？" }, choices: (/** @type {any} */ f, /** @type {string} */ lang) => [...f.presets.filter((/** @type {any} */ p) => p.own).map((/** @type {any} */ p) => pick(p.own, lang)), pick({ en: "Something else", ja: "その他" }, lang)],
-    read: (/** @type {string} */ t, /** @type {any} */ f) => { const p = f.presets.find((/** @type {any} */ x) => x.own && [x.own.en, x.own.ja].includes(t)); return p ? [{ set: "theme.preset", to: p.id }] : /^(Something else|その他)$/.test(t) ? [] : [{ set: "project.about", to: t }]; } },
+    read: (/** @type {string} */ t, /** @type {any} */ f) => { const p = f.presets.find((/** @type {any} */ x) => x.own && [x.own.en, x.own.ja].map(plain).includes(plain(t))); return p ? [{ set: "theme.preset", to: p.id }] : /^(Something else|その他)$/.test(t) ? [] : [{ set: "project.about", to: t }]; } },
   { id: "networks", sets: ["networks"], many: true, ask: { en: "Where do you want to show it?", ja: "どこに出したいですか？" }, choices: (/** @type {any} */ f) => f.networks.slice(0, 8).map((/** @type {any} */ n) => n.name),  // the others can be typed
-    read: (/** @type {string} */ t, /** @type {any} */ f) => { const ids = split(t).map((x) => f.networks.find((/** @type {any} */ n) => [n.name.toLowerCase(), n.id].includes(x.toLowerCase()))?.id); return ids.length && ids.every(Boolean) ? [{ set: "networks", to: ids }] : null; } },
+    read: (/** @type {string} */ t, /** @type {any} */ f) => { const ids = split(t.replace(/ and | & |と/gi, ",")).map((x) => netOf(x, f)); return ids.length && ids.every(Boolean) ? [{ set: "networks", to: ids }] : null; } },
   { id: "pace", sets: ["goals.make", "goals.post"], ask: { en: "How many videos a week?", ja: "週に何本にしますか？" }, choices: () => ["1", "2", "3", "5"], read: (/** @type {string} */ t) => { const n = Number(/\d+/.exec(t)?.[0]); return n ? [{ set: "goals.make", to: n }, { set: "goals.post", to: n }] : null; } },
   { id: "prices", sets: ["project.noPrices"], ask: { en: "May prices be shown in videos?", ja: "動画に値段を出してもいいですか？" }, choices: (/** @type {any} */ _f, /** @type {string} */ lang) => [pick({ en: "Yes, that is fine", ja: "出してよい" }, lang), pick({ en: "No prices", ja: "出さない" }, lang)], read: (/** @type {string} */ t) => [{ set: "project.noPrices", to: /^no\b|出さない|いいえ/i.test(t) }] },
   { id: "zone", sets: ["project.timezone"], ask: { en: "Last one. Which time do your viewers live by?", ja: "最後です。見る人はどの時間帯ですか？" }, choices: (/** @type {any} */ f, /** @type {string} */ _l, /** @type {string} */ zone) => [...new Set([zone, f.now["project.timezone"], "Europe/London", "America/New_York", "Asia/Tokyo"].filter(Boolean))].slice(0, 5), read: (/** @type {string} */ t) => [{ set: "project.timezone", to: t.replace(/ /g, "_") }] },
@@ -55,7 +62,7 @@ export function createSetupChat({ setup, launch, zone = "", changed = () => {}, 
   const talk = () => setup.state().waiting?.talk || [];
   const form = (/** @type {any} */ x) => ({ ask: x.ask[lang], choices: x.choices?.(facts, lang, zone) || [], ...(x.many ? { many: true } : {}) });
   /** The next built-in question: not one whose settings are fixed here, nor one the plan answers already. */
-  const after = (/** @type {number} */ at) => { const rows = setup.state().waiting?.rows || []; return SCRIPT.find((s, n) => n > at && !s.sets.every((x) => facts.fixed.includes(x)) && !rows.some((/** @type {any} */ r) => s.sets.includes(r.set))); };
+  const after = (/** @type {number} */ at) => { const p = setup.state().waiting, rows = [...(p?.rows || []), ...(p?.had || [])]; return SCRIPT.find((s, n) => n > at && !s.sets.every((x) => facts.fixed.includes(x)) && !rows.some((/** @type {any} */ r) => s.sets.includes(r.set))); };
   const hello = () => (mode === "script" ? form(after(-1) || SCRIPT[0]) : { ask: HELLO[/** @type {"en"} */ (lang)], choices: [] });
   const state = () => ({ mode, busy, why, hello: mode ? hello() : null });
   /** Left alone for a while, the program is let go; the next answer starts it again and tells it what was said. */
