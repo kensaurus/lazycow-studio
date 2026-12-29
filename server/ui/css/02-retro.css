@@ -283,15 +283,11 @@
   .panel, .rtool, .fgroup { border: 1px solid var(--ink); }
   /* Reels: the work first. The filters are one toolbar and the reel groups open with an ink bar; the reels start in
      the first screen. */
-  .reeltools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 14px; }
-  .reeltools > * { margin: 0; }
   .appfoot #sbState[data-hf] { cursor: default; } .appfoot #sbState[data-hf]:hover .sbm { filter: brightness(1.12); }
   .rg-head { background: var(--ink); color: var(--bg); padding: 7px 12px; gap: 10px; border: 0; width: 100%; }
   .rg-head h2 { font: 700 12.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: inherit; margin: 0; }
   .rg-head .ktile { background: transparent; border-color: color-mix(in srgb, var(--bg) 40%, transparent); color: var(--t-amber); }
   .rg-head .rg-n { background: transparent; color: var(--t-amber); border: 1px solid var(--t-amber); font: 700 12px/1.4 var(--mono); padding: 0 6px; }
-  .rg-head .rg-mix { color: var(--t-dim); background: transparent; font: 600 12px/1 var(--mono); }
-  .rg-head .rg-mix svg { color: inherit; }
   .rg-head .rg-rule { visibility: hidden; }
   .rg-head:hover { background: var(--t-bg2); }
   .rcard .thumb .dur { background: var(--t-bg); color: var(--t-fg); border: 0; font: 700 12px/1 var(--mono); padding: 4px 6px; opacity: 1; }
@@ -460,7 +456,7 @@
   html.mo-calm .appfoot * { transition: none !important; }
   /* ==== Anti-slop pass (the anti-slop pass of 10 Nov 2026). V3: icons only where they carry information (network logos,
      states, icon-only buttons); text tabs, segment buttons, strip headings and text buttons read on their own. ==== */
-  :is(.subtabs a, nav.tabs a, .seg button, .grpbar button, .itabs a, .itabs button, .ptabs button) > svg.i, :is(.panel > h3:first-child, .sheet > h2:first-child, .pk-head h3, .modal .dialog > h3, .fh-head h3, .panel.collect > summary h3, .colgrid h4, h3.sub, h3.ih) > svg.i, .wsbox > .dh > b > svg.i, .rg-head .ktile, .pagehead > :is(button, .btn):not(.icon) > svg.i, .notice > svg.i:first-child { display: none; }
+  :is(.subtabs a, nav.tabs a, .seg button, .itabs a, .itabs button, .ptabs button) > svg.i, :is(.panel > h3:first-child, .sheet > h2:first-child, .pk-head h3, .modal .dialog > h3, .fh-head h3, .panel.collect > summary h3, .colgrid h4, h3.sub, h3.ih) > svg.i, .wsbox > .dh > b > svg.i, .rg-head .ktile, .pagehead > :is(button, .btn):not(.icon) > svg.i, .notice > svg.i:first-child { display: none; }
   /* P3: strip headings in sentence case, the UI face, short. */
   :is(.panel > h3:first-child, .sheet > h2:first-child, .pk-head h3, .wsbox > .dh b, .modal .dialog > h3, .panel > .fh-head:first-child h3, .panel.collect > summary h3, .colgrid h4) {
     text-transform: none !important; letter-spacing: 0 !important; font: 700 13.5px/1.3 var(--ui, system-ui); }
@@ -489,12 +485,6 @@
   /* S2: the bell is an icon (and its dot); the countdown lives in the status bar. */
   #newsBtn #newsNext { display: none; } #newsBtn { padding: 4px 9px; }
   /* V7: the lead, then a denser sheet. */
-  .lead { display: grid; grid-template-columns: minmax(220px, 1fr) 3fr; gap: 18px; margin: 4px 0 22px; align-items: start; }
-  .lead .leadcol:only-child { grid-column: 1 / -1; }
-  .lead .leadh { margin: 0 0 8px; font: 700 13.5px/1.3 var(--ui, system-ui); display: flex; gap: 10px; align-items: baseline; }
-  .lead .leadh a { font-weight: 600; color: var(--mute); }
-  .lead .leadcol:not(.wide) .rcard { max-width: 300px; }
-  .lead .reels { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
   .rgroup .reels { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
   .rgroup .rcard .t { font-size: 13.5px; }
   /* Where a reel is booked or out is data: always shown. The buttons appear on hover, floating over the foot of the card
@@ -502,8 +492,6 @@
   @media (hover: hover) { .rgroup .rcard { position: relative; }
     .rgroup .rcard .card-acts { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 2; margin: 0; padding: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgb(0 0 0 / .18); opacity: 0; pointer-events: none; transition: opacity .12s ease; }
     .rgroup .rcard:hover .card-acts, .rgroup .rcard:focus-within .card-acts { opacity: 1; pointer-events: auto; } }
-  @media (max-width: 760px) { .lead { grid-template-columns: 1fr; } .lead .leadcol:not(.wide) .rcard { max-width: none; } }
-  .lead .leadh { text-transform: none; letter-spacing: 0; }
   .rcard .netsum { border: 0; background: none; padding: 0; justify-content: flex-start; }
   /* V2 on Posting: today's column is the focal one; the other days are ruled headings. */
   /* V4: the footage reuse bar in the ranch palette: never used = meadow, once = sky, twice = ember, 3+ = fire. */

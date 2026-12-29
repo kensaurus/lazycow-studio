@@ -69,6 +69,25 @@ def test_eighty_percent_ranges_hold_about_eighty_percent_of_new_posts(monkeypatc
     assert 0.7 <= inside / total <= 0.99  # calibrated or a little wide (the prior noise guess is larger than 0.3), never narrow
 
 
+def test_a_score_says_what_to_fix_and_how_far_to_trust_it(monkeypatch, tmp_path):
+    """29 Dec 2026, "why are there so many videos that are not 100": the number went with views at -0.10 and stood on
+    every reel, while four booked reels had a line over the wrong picture and nothing said so."""
+    from studio import ai
+
+    film = tmp_path / "a.mp4"
+    film.write_bytes(b"film")
+    monkeypatch.setattr(ai, "master", lambda slug: film)
+    stamp = f"{film.stat().st_size}-{int(film.stat().st_mtime)}"
+    wrong = {"line": "\u660e\u65e5\n\u6674\u308c", "at": 8.6, "shows": "rain"}
+    assert predict.to_fix("a", {"stamp": stamp, "mismatches": [wrong]}) == [{"line": "\u660e\u65e5 \u6674\u308c", "at": 8.6, "shows": "rain"}]
+    assert predict.to_fix("a", {"stamp": stamp, "mismatches": []}) == [], "read, and nothing wrong"
+    assert predict.to_fix("a", {"stamp": "older", "mismatches": [wrong]}) is None, "a review of an older version says nothing about this one"
+    assert predict._seconds({"slug": "e", "beats": [{"endSec": 3.5}, {"endSec": 18.5}]}) == 18.5, "an explainer's length is its last line's end"
+    monkeypatch.setattr(predict, "ai_review", lambda slug: None)
+    for rho, trusted in ((-0.10, False), (0.4, True), (None, True)):
+        assert predict.scores([], {"spearman": rho, "skill": {"verdict": "none", "rho": 0.1, "n": 40}})["trusted"] is trusted
+
+
 def test_spearman():
     assert predict._spearman([1, 2, 3, 4], [1, 2, 3, 4]) is None  # fewer than 5: no claim
     assert predict._spearman([1, 2, 3, 4, 5], [10, 20, 30, 40, 50]) == 1.0

@@ -34,7 +34,7 @@ const JOB_JA = [[/^finished$/, "完了"], [/^waiting its turn$/, "順番待ち"]
   [/^waiting for the helper$/, "ヘルパー待ち"], [/^stopped: some files may be half-made, render again before approving$/, "止めました：途中のファイルがあるかもしれません。承認の前に書き出し直してください"]];
 /* Two steps that spoke to developers ("rendering Story-9x16"), said in both languages. */
 const JOB_FORM = { "9x16": ["tall", "縦"], "16x9": ["wide", "横"], "4x5": ["4:5", "4:5"], "1x1": ["square", "正方形"] };
-const jobLabel = (l) => { const t = String(l || ""), ja = lang === "ja", d = t.match(/^rendering \w+-(9x16|16x9|4x5|1x1)$/), g = t.match(/^grading (\S.*\.\w{2,4})$/); if (d) return ja ? `${JOB_FORM[d[1]][1]}の映像を描いています` : `drawing the ${JOB_FORM[d[1]][0]} version`; if (g) return ja ? `${g[1]} の色を整えています` : `colouring ${g[1]}`; if (!ja) return t; for (const [rx, ja] of JOB_JA) if (rx.test(t)) return t.replace(rx, ja); return t; };
+const jobLabel = (l) => { const t = String(l || ""), ja = lang === "ja", d = t.match(/^rendering \w+-(9x16|16x9|4x5|1x1)$/), g = t.match(/^grading (\S.*\.\w{2,4})$/); if (/^cutting library id \d+$/.test(t)) return ja ? "素材を切り出しています" : "cutting the clips"; if (d) return ja ? `${JOB_FORM[d[1]][1]}の映像を描いています` : `drawing the ${JOB_FORM[d[1]][0]} version`; if (g) return ja ? `${g[1]} の色を整えています` : `colouring ${g[1]}`; if (!ja) return t; for (const [rx, ja] of JOB_JA) if (rx.test(t)) return t.replace(rx, ja); return t; };
 let revOnly = null;  // a phone opened one reel: Review shows just that one
 /* A photo post's id (a set on Photo posts), as it stands in the posting log beside reels' slugs. */
 const PHOTO_SET_RX = /^\d{4}-\d{6}-\d{2}-[a-z]+-[a-z]+$/;
@@ -743,7 +743,7 @@ function paintReelCount() {
 }
 // House reels are the old hand-made set: never queued for review (same rule as the card's review dot).
 // 2 Dec 2026: a reel marked "Don't post" (nightsound-1129-walk-3, since 29 Nov) still waited for review; it never posts.
-const needsReview = () => overview.reels.filter((r) => waitsForReview(r, { busy: busyJob(r), shelved: isSkipped(r.slug) }));
+const needsReview = () => overview.reels.filter((r) => waitsForReview(r, { busy: busyJob(r), shelved: isShelved(postsOf(r.slug)) }));
 const atHome = () => $("#app").classList.contains("at-home");
 /* Every page keeps its own place: a page opened from the menu starts at its top, Back returns to where you were
    (24 Dec 2026: the scroll was carried over, so a phone opened Post in the middle). */
@@ -773,8 +773,12 @@ function routeTo() {
   // #/ and an unknown address open Home (BL-115); Reels has its own address, #/reels.
   const p = /^#\/(home|setup|more|reels|posting|youtube|footage|log|accounts|ideas|results|keys|settings|words|review|making|videos|photos|explainer|versions|projects|comments|today|workflow|product|assistant|guide|pasture)(?![a-z])/.exec(location.hash);
   const next = p ? ({ settings: "accounts", today: "home" }[p[1]] || p[1]) : "home";  // #/today is Home's other name
-  if (next !== page) homeFilter = "all";
+  const fresh = next !== page;
+  if (fresh) homeFilter = "all";
   page = next;
+  wlRoute(fresh);  // what the wall shows is in the address (69-wall.js)
+  const rv = /^#\/review\/([a-z0-9-]+)/.exec(location.hash);
+  if (rv && page === "review") revFocus = rv[1];  // the address names a reel: that one is in front, not the first in line
   const lt = /^#\/log\/(\w+)(?:\/([\w-]+))?/.exec(location.hash);
   if (page === "log") { const want = lt ? lt[1] : "overview"; if (want !== logTab) { logTab = want; logPage = 0; logQ = ""; logKind = "all"; } if (lt?.[2]) { logQ = lt[2]; logPage = 0; } }
   const pt = /^#\/posting\/(\w+)(?:\/([\w-]+))?/.exec(location.hash);

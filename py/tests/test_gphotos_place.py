@@ -105,3 +105,52 @@ def test_a_wrong_answer_folder_changes_nothing_and_a_broken_file_trusts_nothing(
     folder = gphotos.IMPORTS / DAY
     folder.mkdir(parents=True, exist_ok=True)
     assert config.held_imports() == [folder] and not config.trusted_folder(folder / "a.jpg"), "an answers file that cannot be read trusts nothing"
+
+
+def test_a_sign_in_google_ended_is_not_shown_as_connected(monkeypatch):
+    """29 Dec 2026: "Add from Google Photos" looked ready and failed with "invalid_grant"."""
+    kept = {"refresh_token": "r", "access_token": "a", "expires": 0, "account": "me@example.com"}
+    monkeypatch.setattr(gphotos, "_load", lambda: dict(kept))
+    monkeypatch.setattr(gphotos, "_save", lambda tok: (kept.clear(), kept.update(tok)))
+    monkeypatch.setattr(gphotos, "client", lambda: ("id", "secret"))
+    monkeypatch.setattr(gphotos, "_call", lambda *a, **k: (503, {}, b"{}"))
+    with pytest.raises(RuntimeError):
+        gphotos.session()
+    assert gphotos.status()["connected"], "Google being away for a moment does not end the sign-in"
+    monkeypatch.setattr(gphotos, "_call", lambda *a, **k: (400, {}, b'{"error": "invalid_grant", "error_description": "Token has been expired or revoked."}'))
+    with pytest.raises(RuntimeError, match="Sign in again"):
+        gphotos.session()
+    st = gphotos.status()
+    assert st["ended"] and not st["connected"]
+
+
+def test_a_photo_that_is_already_here_from_another_folder_is_set_aside(place, clean):
+    old, away = place / "camera" / "IMG_1.jpg", gphotos.IMPORTS / "20260101" / "IMG_3.jpg"
+    new = gphotos._folder_today()
+    same, other, only = new / "IMG_1.JPG", new / "IMG_2.jpg", new / "IMG_3.jpg"
+    files = {old: "2026-07-19T13:25:24+00:00", same: "2026-07-19T13:25:24", other: "2026-07-19T13:25:24", only: "2026-07-19T13:25:24",
+             away: "2026-07-19T13:25:24"}
+    for p in files:
+        _add(p)
+    gphotos._say("20260101", "away")  # its first copy may not be used, so this one stays
+    try:
+        with connect() as con:
+            for p, at in files.items():
+                con.execute("UPDATE assets SET captured_at = ? WHERE path = ?", (at, str(p)))
+        assert library.set_aside_copies([same, other, only]) == 1
+        assert library.set_aside_copies([same, other, only]) == 0
+        with connect() as con:
+            assert [tuple(r) for r in con.execute("SELECT path, note FROM vetoes WHERE note LIKE 'copy of%'")] == [(str(same), f"copy of {old}")]
+            con.execute("UPDATE assets SET captured_at = '2026-07-19T14:00:00' WHERE path = ?", (str(old),))
+            con.execute("DELETE FROM vetoes")
+        assert library.set_aside_copies([same]) == 0  # the same name from another time is another picture
+        with connect() as con:
+            con.execute("UPDATE assets SET captured_at = ? WHERE path = ?", (files[old], str(old)))
+        old.unlink()
+        assert library.set_aside_copies([same]) == 0, "a deleted picture that is picked again is the only one"
+        old.parent.rmdir()
+        assert library.set_aside_copies([same]) == 1, "a drive that is not plugged in still has its pictures"
+    finally:
+        with connect() as con:
+            con.execute("DELETE FROM library WHERE asset_id IN (SELECT id FROM assets WHERE path = ?)", (str(old),))
+            con.execute("DELETE FROM assets WHERE path = ?", (str(old),))

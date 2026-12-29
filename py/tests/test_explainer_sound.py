@@ -64,6 +64,35 @@ def test_a_line_is_hurried_to_fit_and_left_out_when_it_cannot(monkeypatch, tmp_p
     assert max(asked) == xs.FASTEST and len(notes) == 1 and "Scene 3" in notes[0]
 
 
+def test_the_voice_is_told_how_a_word_is_said_and_the_captions_keep_the_spelling(monkeypatch, tmp_path):
+    told = []
+
+    def speak(lines, who, speed, folder, say=None, *_):
+        told.append(say)
+        folder.mkdir(parents=True, exist_ok=True)
+        _wav(folder / "a.wav", 1.0)
+        return {x: {"file": str(folder / "a.wav"), "seconds": 1.0} for x in lines}, []
+
+    monkeypatch.setattr(voice, "pick", lambda lang, wanted="": {"id": "v", "name": "V", "lang": lang})
+    monkeypatch.setattr(voice, "speak", speak)
+    scene = {"kind": "draw", "sec": 4, "ja": "同じ", "say": "どちらも、0℃。"}
+    script = {"scenes": [scene], "voice": {"kind": "computer", "readings": {"0℃": "れい度"}}}
+    said, _ = xs.voice(script, [scene], tmp_path)
+    assert told == [{"0℃": "れい度"}] and "0℃" in "".join(x["text"] for x in xs.subs(script, [scene], said))
+    assert xs.checks({**script, "voice": {"kind": "computer", "readings": ["0℃"]}})[0], "a list is not a way to say a word"
+
+
+def test_japanese_is_timed_by_its_syllables_and_a_hurried_line_is_named_with_the_length_it_needs():
+    # やきいもをつよびでやくとそんをします: 18 syllables at 6.8 a second; the estimate may be two or so off
+    assert abs(xs.takes("焼きいもを強火で焼くと、損をします") - 18 / 6.8) < 2.5 / 6.8
+    assert xs.takes("33か国で、日本がいちばん短いもの") > 3, "a digit is said as two or three syllables"
+    scene = {"kind": "cover", "sec": 2.6, "ja": "焼きいもを強火で焼くと、\n損をします"}
+    _, warnings = xs.checks({"scenes": [scene], "voice": "computer"})
+    assert len(warnings) == 1 and "scene 1" in warnings[0] and "hurry" in warnings[0]
+    need = float(warnings[0].split("; ")[1].split(" s")[0])
+    assert xs.checks({"scenes": [{**scene, "sec": need}], "voice": "computer"})[1] == []
+
+
 def test_no_voice_for_the_language_is_said_and_the_film_still_made(monkeypatch, tmp_path):
     monkeypatch.setattr(voice, "pick", lambda lang, wanted="": None)
     said, notes = xs.voice({"scenes": SCENES, "voice": "computer"}, SCENES, tmp_path)

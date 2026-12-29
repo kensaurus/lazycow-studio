@@ -956,7 +956,9 @@ paths:
       tags: [Editing]
       operationId: findHappenings
       summary: What was filmed, day by day, the days with the most pictures nobody was shown first.
-      description: A file without a date is listed under its folder. Read-only.
+      description: >-
+        A file without a date is listed under its folder. An item with `placeFrom: folder` counts as taken here because of its
+        folder, not by a position of its own. Read-only.
       parameters:
         - { name: where, in: query, description: "One day (YYYY-MM-DD) or folder: all its files, in the order they were filmed.", schema: { type: string, maxLength: 200 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 400, default: 30 } }
@@ -1133,12 +1135,14 @@ paths:
                   yours: { type: array, items: { type: object, additionalProperties: true }, description: "What only a person does: id, what, page." }
                   today: { type: string }
                   waiting: { type: [object, "null"], additionalProperties: true, description: "The plan that waits: id, wish, summary, rows, questions, left." }
+                  away: { type: [object, "null"], additionalProperties: true, description: "The plan that was thrown away last, as long as it can come back." }
+                  chat: { type: object, additionalProperties: true, description: "The chat on the page: mode (agent or script), busy, why it stopped, the first question, its quick answers and the words that point to a kind of place." }
                   last: { type: [object, "null"], additionalProperties: true, description: "The last plan that was set. Each row has a state: set, failed (with problem), changed, out, back or kept." }
     post:
       tags: [System]
       operationId: proposeSetup
       summary: Send a plan for the settings. A person sets it, undoes it or puts it aside.
-      description: "`propose` checks every value and changes nothing. `open` and `say` are the chat, which only builds the plan. All but `propose` are for the person on the page: a call with an `X-Lazycow-Client` header (every MCP client sends one) is refused."
+      description: "`propose` checks every value and changes nothing. `open`, `ask` and `say` are the chat, which only builds the plan. All but `propose` are for the person on the page: a call with an `X-Lazycow-Client` header (every MCP client sends one) is refused."
       parameters: [{ $ref: "#/components/parameters/Origin" }]
       requestBody:
         required: true
@@ -1148,9 +1152,11 @@ paths:
               type: object
               required: [action]
               properties:
-                action: { type: string, enum: [propose, open, say, apply, undo, drop] }
+                action: { type: string, enum: [propose, open, ask, here, say, apply, undo, drop, back] }
+                about: { type: string, enum: [kind, name, networks, pace, prices, zone, story], description: "ask: which of its questions the chat asks next." }
+                sets: { type: string, description: "say: the setting the question on the page is about. When another question is open by now, the answer is refused (409, conflict) and nothing is taken." }
                 text: { type: string, maxLength: 600, description: "say: one answer in the chat." }
-                lang: { type: string, enum: [en, ja], description: "open, say." }
+                lang: { type: string, enum: [en, ja], description: "open, ask, say." }
                 add: { type: boolean, description: "propose: more of the plan that waits." }
                 say: { type: string, maxLength: 400, description: "propose with add: a sentence for the person." }
                 take_out: { type: array, items: { type: string }, description: "propose with add: settings to take out again." }
@@ -1158,14 +1164,14 @@ paths:
                 wish: { type: string, maxLength: 2000, description: "propose: what the person asked for, in their own words." }
                 summary: { type: string, maxLength: 400 }
                 changes: { type: array, maxItems: 40, items: { type: object, required: [set, to], properties: { set: { type: string }, to: {}, why: { type: string, maxLength: 240 } } } }
-                questions: { type: array, maxItems: 3, items: { type: object, required: [ask], properties: { ask: { type: string }, choices: { type: array, items: { type: string } } } } }
+                questions: { type: array, maxItems: 3, items: { type: object, required: [ask], properties: { ask: { type: string }, choices: { type: array, items: { type: string } }, many: { type: boolean }, why: { type: string }, best: { type: array, items: { type: string } }, because: { type: string }, hint: { type: string }, sets: { type: string } } } }
                 left: { type: array, items: { type: object, required: [id], properties: { id: { enum: [accounts, keys, footage, review, projects], type: string }, why: { type: string } } } }
-                id: { type: string, description: "apply, undo, drop: the plan's id." }
+                id: { type: string, description: "apply, undo, drop, back: the plan's id. back brings the plan that was dropped last." }
                 only: { type: array, items: { type: string }, description: "apply: the keys of the rows to set, as they were seen. Without it, all." }
       responses:
         "200": { description: "propose: the plan, and what was set that way already (same). Otherwise waiting and last, as from GET." }
         "400": { $ref: "#/components/responses/BadRequest" }
-        "403": { description: "An MCP client tried to apply, undo or drop (`person`)." }
+        "403": { description: "An MCP client tried anything but propose (`person`)." }
         "409": { description: "The plan is not waiting any more, or there is nothing to undo (`conflict`); or the studio is setting it up now (`busy`)." }
   /api/render:
     post:
@@ -3853,6 +3859,39 @@ paths:
         "200": { description: The job. }
         "400": { description: An unknown format. }
         "409": { description: Photo posts are already being made. }
+  /api/pulls:
+    get:
+      tags: [Other videos]
+      operationId: videoIdeas
+      summary: Where a script can start — the recipes (question, myth, mistake, number, mystery), what each mark on a script means and where that comes from, and the questions people ask (comments read, your own list, Your answers), the ones no video answers yet first.
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [en, ja] } }
+      responses:
+        "200": { description: "{recipes: [{id, name, about, fields, scenes}], marks: {id: {ok, look, why, source?}}, questions: [{q, from: comment|you|answers, answer?, used?}]}" }
+  /api/pulls/script:
+    post:
+      tags: [Other videos]
+      operationId: scriptFromQuestion
+      summary: A whole explainer script from one recipe and your words, with a moving clip for the first picture where the library has one. Nothing is saved; send the script to /api/explainers/save to keep it.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [recipe], properties: { recipe: { type: string }, lang: { type: string, enum: [en, ja] }, fields: { type: object, description: "{question, answer, why, place, press}; one left empty stands as sample words" }, look: { type: string, description: What the first picture should show. } } }
+      responses:
+        "200": { description: "{script, ok, errors, warnings, seconds, pull: {parts: [{id, verdict: ok|look, says, scene?}], good, of, opens}}" }
+        "400": { description: An unknown recipe. }
+  /api/pulls/question:
+    post:
+      tags: [Other videos]
+      operationId: keepQuestion
+      summary: Keep a question somebody asked you (q), or take it off your list (remove true).
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [q], properties: { q: { type: string }, remove: { type: boolean }, lang: { type: string, enum: [en, ja] } } }
+      responses:
+        "200": { description: The same answer as GET /api/pulls. }
+        "400": { description: No question written. }
   /api/explainers:
     get:
       tags: [Other videos]
@@ -3879,7 +3918,7 @@ paths:
           application/json:
             schema: { type: object, required: [script], properties: { script: { type: object, description: "The script: {slug, title, accent?, snow?, skin?, music?, effects?, voice?, scenes, yt, ig, tags} (docs/handbook.md, Explainers)." } } }
       responses:
-        "200": { description: "{ok, errors: [str], warnings: [str], seconds, slug, scenes}" }
+        "200": { description: "{ok, errors: [str], warnings: [str], seconds, slug, scenes, pull: {parts: [{id, verdict: ok|look, says, scene?}], good, of}}" }
   /api/explainers/save:
     post:
       tags: [Other videos]
@@ -3888,9 +3927,10 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: { type: object, required: [script], properties: { script: { type: object }, render: { type: boolean } } }
+            schema: { type: object, required: [script], properties: { script: { type: object }, render: { type: boolean }, replace: { type: boolean, default: true, description: "false: refuse a slug that is in use" }, agent: { type: boolean, default: false, description: "true for an AI agent: an approved, booked or posted video is never written over, and ask stays on" } } }
       responses:
-        "200": { description: "{slug, ok, saved, errors, warnings, seconds, job}" }
+        "200": { description: "{slug, ok, saved, errors, warnings, seconds, job, unapproved?}; unapproved: it was approved before and waits for a person's yes again" }
+        "409": { description: "Not written over: code taken (replace false and the slug is in use) or locked (agent true and it is approved, booked or out)." }
         "422": { description: The script does not pass its checks (errors say why). }
   /api/explainers/preview:
     post:
@@ -3914,6 +3954,13 @@ paths:
       responses:
         "200": { description: The JPEG. }
         "404": { description: No preview yet. }
+  /api/explainers/drawing.js:
+    get:
+      tags: [Other videos]
+      operationId: explainerDrawing
+      summary: The code that draws a "draw" scene (src/drawn.tsx), as a script for the page's live preview.
+      responses:
+        "200": { description: "JavaScript; it sets LazycowDrawn {THINGS, paint, placed, finishOf}" }
   /api/explainers/facts:
     get:
       tags: [Other videos]
@@ -3921,6 +3968,19 @@ paths:
       summary: The fact registry explainer scripts cite (py/studio/facts.py), read only; available false when this studio has none.
       responses:
         "200": { description: "{available, facts: [{id, topic, ja, en, numbers, source: {title, publisher, url, read, short?}, expires?, note?}], topics}" }
+  /api/explainers/discard:
+    post:
+      tags: [Other videos]
+      operationId: discardExplainer
+      summary: Take a draft that was never made off the list; its files are kept and its script comes back in the answer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [slug], properties: { slug: { type: string } } }
+      responses:
+        "200": { description: "{slug, removed: true, script, kept}. Saving the script again puts it back" }
+        "409": { description: It is being made, or it was made already (reject it in Review instead) }
   /api/explainers/add:
     post:
       tags: [Other videos]
@@ -6072,7 +6132,9 @@ paths:
           description: >-
             Scores by slug. Each also has `rank`, the number Plan posts orders by: the score while it goes with views (Spearman
             ≥ +0.3 over measured posts), else what the learned model expects (x a typical post × 100). `rankBy` says which (score |
-            learned), `rankWhy` / `rankWhyJa` why (BL-109).
+            learned), `rankWhy` / `rankWhyJa` why (BL-109). `trusted` is false while the score does not go with views here: the page
+            then shows no number. Each score has `checked` (an AI review of the video as it is now) and `fix`: the lines that
+            stand over another picture ({line, at, shows}).
           content:
             application/json:
               schema:
@@ -6081,6 +6143,7 @@ paths:
                   scores: { type: object, additionalProperties: true }
                   rankBy: { type: string, enum: [score, learned] }
                   spearman: { type: number, nullable: true }
+                  trusted: { type: boolean }
                   rankWhy: { type: string }
                   rankWhyJa: { type: string }
   /api/perf/predictions:

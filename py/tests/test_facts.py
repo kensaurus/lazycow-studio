@@ -196,6 +196,13 @@ def other(slug, *, facts=(), line="ここだけの*話*", first="ほかの*は�
                                                            {"kind": "end", "ja": "また", "lines": ["cafe-kumo.example.com", "Cafe Kumo で検索"]}]}
 
 
+def test_the_signature_under_the_end_card_may_be_the_same_in_every_film(lib):
+    s, others = script(), [other(f"cafe-{n}", line=f"話 {n}") for n in range(4)]
+    for x in [s, *others]:
+        x["scenes"][-1] = {"kind": "end", "sec": 4, "ja": "見に来て" if x is s else "また", "lines": ["Quiet Notes", "App Store and Google Play"]}
+    assert not [r for r in run(s, lib, others)["repeats"]["lines"] if "app store" in r["text"]]
+
+
 def test_a_line_on_screen_in_three_other_explainers_is_refused(lib):
     s = script()
     s["scenes"][2]["en"] = "Coffee, wifi and a terrace"

@@ -5,6 +5,7 @@
  * USAGE: npm test
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { editorRoutes } from "../server/routes/editor.mjs";
 import { footageRoutes } from "../server/routes/footage.mjs";
@@ -55,4 +56,15 @@ test("a camera to copy from: the folder never reads as an option, and the first 
 test("copying stops by the place's id only", async () => {
   assert.deepEqual((await call(footageRoutes, "POST", "/api/sources/keep/remove", { id: "sky-camera" })).did, [["keep", "remove", "sky-camera"]]);
   assert.equal((await call(footageRoutes, "POST", "/api/sources/keep/remove", { id: "--all" })).status, 400);
+});
+
+test("a day's folder reads as the day and its own words, and an odd name stays readable", () => {
+  const src = readFileSync(new URL("../server/ui/js/48-happened.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const at = src.indexOf("const hapWhen = "), when = new Function("lang", `${src.slice(at, src.indexOf("\n};", at) + 3)}\nreturn hapWhen;`);
+  assert.equal(when("en")("20260815-lake-trip"), "15 Aug 2026 · lake trip");
+  assert.equal(when("en")("2026-11-08"), "8 Nov 2026");
+  assert.match(when("ja")("20261108"), /2026年11月8日/);
+  assert.equal(when("en")("sky-camera"), "sky camera");
+  assert.equal(when("en")("202610- phone"), "202610 phone");
+  assert.equal(when("en")("20261999"), "20261999");
 });

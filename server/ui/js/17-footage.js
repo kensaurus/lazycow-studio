@@ -362,7 +362,16 @@ foot.drawer = "auto";
 const FOOT_TABS = { health: "health", sources: "add", library: "lib", days: "days", map: "map", seen: "seen" };
 const footAttention = () => { const h = foot.h; return !!h && !h.loading && !h.error && (h.reelsLeft < 4 || (runwayOf(h)?.days ?? Infinity) < 30); };
 const footNone = () => overviewLoaded && !(overview.library?.ranch || overview.library?.total);  // no footage yet: the box to add some, not a health check of nothing
-const footTabNow = () => (foot.drawer === "auto" ? (footNone() ? "add" : footAttention() ? "health" : "lib") : foot.drawer || "lib");
+/* The first view of a visit stays: the health numbers come seconds later, and the page changed under the reader's eyes
+   (29 Dec 2026). What they said last time decides until they are here. */
+const footLand = () => {
+  if (footNone()) return "add";
+  const h = foot.h, known = !!h && !h.loading && !h.error;
+  if (known) localStorage.setItem("footLow", footAttention() ? "1" : "");
+  if (!foot.land && overviewLoaded) foot.land = (known ? footAttention() : localStorage.getItem("footLow")) ? "health" : "lib";
+  return foot.land || "lib";
+};
+const footTabNow = () => (foot.drawer === "auto" ? footLand() : foot.drawer || "lib");
 /* BL-138: a count shows only once the studio has answered with it. Before that, or while the studio is away (restarting,
    unreachable), "…" stands in: "0 clips · 0 places · 0 files" read as a lost library. A real empty library still says 0. */
 function footKnown() { return foot.itemsOk === true && !sys.down; }
@@ -467,7 +476,7 @@ function addHub() {
   // Do not offer "Add footage" while the folder list itself cannot be read (6 Dec 2026).
   if (srcHard()) return loadFailHtml(tr("load.footage"), foot.src.error, "sources");
   const g = foot.g || {}, d = collect?.drop, f = collect?.form, used = addUsed();
-  const gp = !g.connected ? `<a class="btn" href="${gpConnectHref(g)}" data-kind="bring">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : "f.gconnect")}</a>`
+  const gp = !g.connected ? `<a class="btn" href="${gpConnectHref(g)}" data-kind="bring">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : g.ended ? "f.gagain" : "f.gconnect")}</a>`
     : `<button type="button" data-gpadd="1" ${foot.session ? "disabled" : ""} data-kind="bring">${ico("image", "sm")}${tr("f.gphotos")}</button>`;
   const card = {
     cloud: addCard("cloud", `${tr("ah.cloud")}${why("ah.cloud.d")}`, "", `<button type="button" data-srcadd="cloud" data-kind="bring">${ico("folder", "sm")}${tr("ah.drive")}</button>${gp}`),
@@ -550,6 +559,7 @@ document.addEventListener("change", (e) => {
   if (e.target.name === "autoCut") { autoCut = e.target.value; return renderHome(true); }
   if (e.target.id === "autoAsks") { autoAsks = e.target.checked; return; }  // no repaint: the open options stay open
   if (e.target.id === "autoVary") { autoVary = e.target.checked; return; }
+  if (e.target.id === "autoMood") { autoMood = e.target.value; return renderHome(true); }
   if (e.target.id === "autoMix") { autoMix = e.target.checked; return renderHome(true); }
   if (e.target.id !== "footGroup") return;
   foot.group = e.target.value; foot.more.clear(); foot.openG.clear(); foot.closedG.clear();
@@ -694,7 +704,10 @@ document.addEventListener("click", async (e) => {
         const s = await api("/api/gphotos/session?id=" + encodeURIComponent(foot.session.id));
         if (s.mediaItemsSet) { foot.job = await post("/api/gphotos/import", { id: foot.session.id }); break; }
       }
-    } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+    } catch (err) {
+      foot.g = await api("/api/gphotos").catch(() => foot.g);
+      toast(`${ico("alert", "sm")} ${foot.g?.ended ? `${esc(tr("f.gended"))} <a href="${gpConnectHref(foot.g)}">${esc(tr("f.gagain"))}</a>` : esc(err.message)}`, foot.g?.ended ? 20000 : 8000);
+    }
     foot.session = null; return renderHome(true);
   }
   const addto = e.target.closest("[data-addto]");
@@ -735,7 +748,7 @@ document.addEventListener("click", async (e) => {
   const mk = e.target.closest("[data-render]");
   if (mk) {
     e.stopPropagation(); mk.disabled = true;
-    try { const p = await api("/api/project?slug=" + encodeURIComponent(mk.dataset.render)); const r = await post("/api/project", { project: p, render: true }); if (r.problems?.length) throw new Error(r.problems.join("; ")); await loadOverview(); }
+    try { await makeDraft(mk.dataset.render); await loadOverview(); }
     catch (err) { mk.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
     return;
   }
@@ -759,7 +772,7 @@ async function otherOpening(slug) {
 let autoChain = Promise.resolve(), autoWaiting = 0;
 function autopilot(list) {
   const pre = window.makerPreset, preset = pre && (pre.look || pre.style || pre.recipe) ? { look: pre.look, style: pre.style, recipe: pre.recipe, mode: pre.mode } : undefined;
-  const opts = { since: new Date(Date.now() - autoDays * 864e5).toISOString().slice(0, 10), faces: autoFaces, cut: autoCut, vary: autoVary, learned: lpaLearnedNow(), preset, asks: autoAsks,
+  const opts = { since: new Date(Date.now() - autoDays * 864e5).toISOString().slice(0, 10), faces: autoFaces, cut: autoCut, vary: autoVary, learned: lpaLearnedNow(), preset, asks: autoAsks, mood: autoMood,
     // what kind of reel each one is (py/studio/premise.py): drawn per reel, the kinds seen least lately first
     ...(autoMix ? { format: pre?.recipe ? undefined : "auto", sound: "auto", text: "auto" } : {}) };
   if (pre) window.makerPreset = null;  // used once: this batch is made like the suggestion
@@ -776,10 +789,10 @@ function makeWhy(line) {
   const few = /^only (\d+) usable assets? for this theme$/.exec(m[2]);
   return few ? tr("mk.fewclips", { t: themeTitle(m[1]), n: few[1] }) : `${themeTitle(m[1])}: ${m[2]}`;
 }
-async function runAutopilot(list, { since, faces, cut, vary, learned, preset, format, sound, text, asks }) {
+async function runAutopilot(list, { since, faces, cut, vary, learned, preset, format, sound, text, asks, mood }) {
   toast(`${ico("clapper", "sm")} ${esc(tr("mk.picking", { n: list.length }))}`, 5000);
   try {
-    const res = await post("/api/autopilot", { themes: list, since, faces, cut, vary, learned, preset, format, sound, text, asks });  // learned undefined: the setting decides
+    const res = await post("/api/autopilot", { themes: list, since, faces, cut, vary, learned, preset, format, sound, text, asks, mood });  // learned undefined: the setting decides
     // Nothing made (no usable footage for the theme, ...): say why, never "Queued ." for an empty list.
     const why = (res.failed || []).map(makeWhy).join(" ");
     if (!(res.made || []).length) fjStop();

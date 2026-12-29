@@ -137,7 +137,7 @@ function subTabs() {
     const name = head?.querySelector(".bc");
     if (name) name.insertAdjacentHTML("afterend", html); else $("#home").insertAdjacentHTML("afterbegin", html);
   }
-  if (CX_VIEWS.includes(page) && head && !document.querySelector("#home .fw")) head.insertAdjacentHTML("afterend", cxNav());  // what kind and which stage
+  if (CX_VIEWS.includes(page) && head && !document.querySelector("#home :is(.fw, .wl)")) head.insertAdjacentHTML("afterend", cxNav());  // what kind and which stage
   headViews();
 }
 /* One row of tabs (docs/journey.md, 27 Dec 2026). The menu, the tabs and a second row of tabs stood over each other on eleven pages. The
@@ -248,7 +248,7 @@ function reelState(r) {
 const STATE_ORDER = ["topost", "scheduled", "posted", "skip", "making", "draft", "house"];
 const STATE_KEY = { topost: "st.topost", scheduled: "st.scheduled", posted: "st.posted", skip: "st.skip", making: "st.making", draft: "st.draft", house: "st.house" };
 /* In the order a reel moves: being made → to post → scheduled → posted; then the side exits. */
-const SEGMENTS = ["draft", "making", "topost", "ready", "scheduled", "posted", "skip", "all"];
+const SEGMENTS = ["draft", "making", "review", "topost", "ready", "scheduled", "posted", "skip", "house", "all"];
 const FLOW = ["making", "topost", "scheduled", "posted"];
 let showMaker = false;
 function segBar(counts) {
@@ -435,8 +435,3 @@ document.addEventListener("click", (e) => {
 });
 /* The lead of Reels: the reels waiting for you. What goes out next is on Today and Post. The Studio Monitor that stood
    here repeated the stage row above it, the status bar and Post's week in a window of its own (15 Dec 2026 audit). */
-function leadHtml() {
-  const waiting = needsReview(), wait = waiting.slice(0, matchMedia("(max-width: 700px)").matches ? 2 : 4);
-  if (!wait.length) return "";
-  return `<section class="lead revlead"><div class="leadcol wide"><h3 class="leadh">${esc(tr("lead.review", { n: waiting.length }))} <a href="#/review">${tr("act.review")} ›</a></h3><div class="reels">${wait.map(reelCard).join("")}</div></div></section>`;
-}

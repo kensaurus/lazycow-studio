@@ -25,6 +25,7 @@ export function postsRoutes(use) {
       const b = await body(req);
       if (!SLUG_RX.test(b.slug || "") || !NET_RX.test(b.network || "")) return send(res, 400, { error: "slug and network" });
       if (b.at && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}([+-]\d{2}:\d{2})?$/.test(b.at)) return send(res, 400, { error: "time: YYYY-MM-DDTHH:MM, optionally with +HH:MM" });
+      if (b.network === "youtube") return send(res, 400, { error: "YouTube has its own route: POST /api/youtube/upload with slug and at." });  // it started a job that could only fail
       // Refused here with a plain 409, not only later inside the job (publish.assert_approved checks again).
       const unapproved = approvalRefusal((await reviewRows()), b.slug);
       if (unapproved) return send(res, 409, { error: unapproved });

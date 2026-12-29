@@ -2,8 +2,8 @@
    different video type in a single console and how they are doing and posting"). Reels shows every kind together:
    a type filter row (reels, site walks, explainers, long cuts, long videos, photo posts), a type chip and the key
    numbers on each card (YouTube views and the share kept, Instagram plays, from /api/perf/table), the networks it is
-   out on as links, and New video (a type picker). Explainers have their own page, #/explainer/<slug>: the script
-   library on the left, one script on the right; its editor (a storyboard, Read, Captions, Facts & sources, Code) is
+   out on as links, and New video (a type picker). Both #/reels and #/explainer open on the wall
+   (69-wall.js); one script is #/explainer/<slug>: the scripts on the left, one script on the right; its editor (a storyboard, Read, Captions, Facts & sources, Code) is
    server/ui/js/23-explainer.js. Their review, the daily plan, posting and Results are the reels' own
    (py/studio/explainer.py); approving stays in Review. State is `var` (a render can run before this part loads). ---------- */
 var VX_TYPES = ["all", "reel", "walk", "explainer", "long", "vlog", "photo"];
@@ -277,7 +277,8 @@ function exLoad(force) {
 /** Open one script (or a new one) in the editor. */
 function exOpen(sel) {
   if (EX.sel === sel && EX.for === sel) return;
-  EX.sel = sel; EX.res = null; EX.view = "video"; EX.sheetAt = 0; EX.sheetSlug = null;
+  EX.sel = sel; EX.at = {}; EX.res = null; EX.view = "video"; EX.sheetAt = 0; EX.sheetSlug = null;  // at: this opening, so an answer that comes late knows whether its script is still on the page
+  EX.start = sel === "new" && !EX.app;  // a new script starts from a question (js/68-pull.js); an app's has its own pictures already
   if (sel === "new") { EX.text = JSON.stringify(exStart(EX.app), null, 1); EX.app = null; EX.for = sel; return; }
   EX.text = ""; EX.for = null; EX.fail = "";
   api(`/api/explainers/script?slug=${encodeURIComponent(sel)}`).then((v) => {
@@ -287,6 +288,12 @@ function exOpen(sel) {
   }).catch((e) => { if (EX.sel !== sel) return; EX.fail = e.message || "?"; if (page === "explainer" && atHome()) renderHome(true); });
 }
 /** The script that could not be read, asked for once more. */
+/* "New script" while a new one is still being saved: the page is on #/explainer/new already, so the press did nothing, the
+   person typed over the old words, and the save that came back took them away (29 Dec 2026). */
+document.addEventListener("click", (e) => {
+  if (!e.target.closest?.('[data-exsel="new"]') || EX.sel !== "new" || EX.busy !== "save") return;
+  EX.sel = null; exOpen("new"); renderHome(true);
+}, true);
 function exAgain() { const sel = EX.sel; EX.sel = null; apiNow(); exOpen(sel); }
 /** One row per explainer: the scripts in the library and every explainer the overview has, with its state. */
 function exRows() {
@@ -316,6 +323,23 @@ function exPollSheet(slug) {
 }
 /* Typing in the script and the folder box: server/ui/js/23-explainer.js (the editor keeps one script text). */
 document.addEventListener("click", async (e) => {
+  const gone = e.target.closest?.("[data-exdiscard]");
+  if (gone) {
+    gone.disabled = true;
+    try {
+      const v = await post("/api/explainers/discard", { slug: gone.dataset.exdiscard });
+      EX.back = v.script; EX.sel = null; EX.list = null; exLoad(true); await loadOverview().catch(() => {});
+      EX.wall = true; window.history.replaceState(null, "", "#/explainer"); renderHome(true);
+      toast(`${ico("check", "sm")} ${esc(tr("exe.discarded", { n: v.script.title || v.slug }))} <button type="button" class="linkbtn" data-exback="1">${esc(tr("ln.undo"))}</button>`, 12000);
+    } catch (err) { gone.disabled = false; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+    return;
+  }
+  if (e.target.closest?.("[data-exback]") && EX.back) {
+    const script = EX.back; EX.back = null;
+    try { const v = await post("/api/explainers/save", { script }); EX.list = null; exLoad(true); await loadOverview().catch(() => {}); location.hash = `#/explainer/${v.slug}`; renderHome(true); }
+    catch (err) { EX.back = script; toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000); }
+    return;
+  }
   const sel = e.target.closest?.("[data-exsel]");
   if (sel) { location.hash = `#/explainer/${sel.dataset.exsel}`; return; }
   const v = e.target.closest?.("[data-exview]");
@@ -358,17 +382,20 @@ document.addEventListener("click", async (e) => {
     renderHome(true);
     return;
   }
-  if (EX.sel === "new") p.script.slug = exFree(p.script.slug);
+  const at = EX.at, still = () => EX.at === at;  // another script opened meanwhile keeps its place: the save that came back put the old one over it, and the new words were gone (29 Dec 2026)
+  const fresh = EX.sel === "new", free = fresh ? exFree(p.script.slug) : p.script.slug;
+  if (free !== p.script.slug) { p.script.slug = free; exCommit(p.script, false); }  // the editor keeps the name it was saved under: the next save wrote over the other script
   EX.busy = "save"; renderHome(true);
   try {
-    const r = await post("/api/explainers/save", { script: p.script, render: true });
-    EX.res = { ok: true, errors: [], warnings: r.warnings || [], seconds: r.seconds, scenes: p.script.scenes?.length };
-    toast(`${ico("check", "sm")} ${esc(tr("ex.saved"))}`, 5000);
+    const r = await post("/api/explainers/save", { script: p.script, render: true, replace: !fresh });
+    if (still()) EX.res = { ok: true, errors: [], warnings: r.warnings || [], seconds: r.seconds, scenes: p.script.scenes?.length };
+    toast(`${ico("check", "sm")} ${esc(tr(r.unapproved ? "ex.savedagain" : "ex.saved"))}`, r.unapproved ? 9000 : 5000);
     EX.list = null; exLoad(true); await loadOverview().catch(() => {});
-    if (EX.sel !== r.slug) { EX.for = r.slug; EX.sel = r.slug; window.history.replaceState(null, "", `#/explainer/${r.slug}`); }
+    if (still() && EX.sel !== r.slug) { EX.for = r.slug; EX.sel = r.slug; window.history.replaceState(null, "", `#/explainer/${r.slug}`); }
   } catch (err) {
-    EX.res = await post("/api/explainers/check", { script: p.script }).catch(() => ({ ok: false, errors: [err.message], warnings: [] }));
-    if (EX.res.ok) EX.res = { ok: false, errors: [err.message], warnings: EX.res.warnings };
+    const res = await post("/api/explainers/check", { script: p.script }).catch(() => ({ ok: false, errors: [err.message], warnings: [] }));
+    if (still()) EX.res = res.ok ? { ok: false, errors: [err.message], warnings: res.warnings } : res;
+    else toast(`${ico("alert", "sm")} ${esc(p.script.title || p.script.slug)}: ${esc(err.message)}`, 8000);
   } finally { EX.busy = ""; renderHome(true); }
 });
 

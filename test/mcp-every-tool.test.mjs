@@ -3,7 +3,7 @@
  * PURPOSE: Every MCP tool works end to end, and every studio route the MCP server calls is a real, documented route.
  * OVERVIEW: (1) A static contract: each "/api/..." path in server/mcp.mjs is a path in docs/openapi.yaml (which
  *           test/openapi-routes.test.mjs ties to server/review.mjs). (2) A fake studio answers every route the tools use;
- *           each of the 101 tools is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
+ *           each tool is called once with valid arguments, through the packaged copy too (npx lazycow mcp),
  *           and must answer without an error, with text, and through the routes it is documented to use.
  * USAGE: npm test
  */
@@ -16,6 +16,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { guideOf } from "../server/guide.mjs";
 
+const STATUS = Symbol("the answer's HTTP status, when it is not 200");
 const SERVER = fileURLToPath(new URL("../server/mcp.mjs", import.meta.url));
 const BIN = fileURLToPath(new URL("../packages/lazycow/bin/lazycow.mjs", import.meta.url));
 const code = readFileSync(SERVER, "utf8");
@@ -170,6 +171,11 @@ function fakeStudio() {
     "GET /api/perf/times": () => ({ network: "youtube", zone: "Asia/Tokyo", measured: 20, need: 8, days: [], hours: [{ level: "18-20", sentence: "posting at 18-20: about 1.4x" }], best: { hour: "18-20" }, sentence: "posting at 18-20: about 1.4x." }),
     "GET /api/plan-check": () => ({ slug: "r1", level: "warn", verdict: "look", parts: [{ id: "reading", verdict: "look", says: "1 line too fast to read.", items: [{ says: "10 characters in 2.0 s" }] }] }),
     "GET /api/opening": () => ({ slug: "r1", verdict: "look", parts: [{ id: "words", verdict: "ok", value: 0, says: "The words are there on the first frame." }, { id: "moves", verdict: "look", value: 0.4, limit: 2, says: "The first second stands almost still." }] }),
+    "GET /api/pulls": () => ({ recipes: [{ id: "question", about: { en: "Ask it, answer it." } }], marks: {}, questions: [{ q: "Is cold coffee bad?", from: "you" }] }),
+    "POST /api/pulls/script": (q, b) => ({ script: { slug: "cold-coffee", title: b.fields.question, scenes: [] }, ok: true, errors: [], warnings: [], seconds: 20, pull: { parts: [], good: 0, of: 0 } }),
+    "POST /api/explainers/check": (q, b) => ({ ok: true, errors: [], warnings: [], seconds: 20, slug: b.script.slug, scenes: 5, pull: { parts: [{ id: "hook", verdict: "look", says: "Ask something.", scene: 0 }], good: 7, of: 8 } }),
+    "GET /api/explainers/script": (q) => ({ slug: q.get("slug"), script: q.get("slug") === "kumo-saved" ? { slug: "kumo-saved", title: "Kept", scenes: [] } : null }),
+    "POST /api/explainers/save": (q, b) => b.agent !== true ? { saved: false } : b.script.slug === "kumo-out" ? { [STATUS]: 409, error: "approved", code: "locked" } : b.script.slug === "kumo-saved" && b.replace === false ? { [STATUS]: 409, error: "taken", code: "taken" } : ({ slug: b.script.slug, ok: true, saved: true, job: b.render ? job(b.script.slug, "queued") : null }),
     "GET /api/openings": (q) => ({ slug: q.get("slug"), items: [], youtube: { status: "coming soon", read: "2026-12-28" }, job: null }),
     "POST /api/openings": (q, b) => job(`openings-${b.slug}`),
     "GET /api/asks": () => ({ questions: [{ id: "q1", ja: "今日は焼ける？", answerJa: "焼けた", seriesJa: "今日の窯", status: "approved", in: "bread-1105" }], ledger: [{ id: "q1", slug: "bread-1105", ja: "今日は焼ける？", state: "owed", early: [] }], stray: [], free: 0, owed: 1 }),
@@ -216,8 +222,9 @@ function fakeStudio() {
         return res.end('{"error":"not from the studio"}');
       }
       if (!route) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("no such route"); }
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify(route(u.searchParams, body)));
+      const said = route(u.searchParams, body);
+      res.writeHead(said?.[STATUS] || 200, { "content-type": "application/json" });
+      res.end(JSON.stringify(said));
     });
   });
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ server, port: server.address().port, calls })));
@@ -303,6 +310,9 @@ const CASES = {
   ask_assistant: [{ job: "check", n: 2 }, "POST /api/assistant"],
   suggest_lines: [{ n: 4, topic: "bread" }, "POST /api/words"],
   check_plan: [{ slug: "r1" }, "GET /api/plan-check"],
+  video_ideas: [{ lang: "en" }, "GET /api/pulls"],
+  check_script: [{ script: { slug: "cold-coffee", scenes: [] } }, "POST /api/explainers/check"],
+  save_script: [{ recipe: "question", fields: { question: "Is cold coffee bad?", answer: "No", why: "Because heat hides the sugar", place: "We pick sweet beans", press: "Come and taste" }, render: true }, "POST /api/explainers/save"],
   best_times: [{ network: "youtube" }, "GET /api/perf/times"],
   visits_by_reel: [{ days: 30 }, "GET /api/visits/reels"],
   youtube_metadata: [{ slug: "fire-1107" }, "GET /api/youtube/meta"],
@@ -354,6 +364,25 @@ const CASES = {
 const SHORT = ["studio_status", "list_reels", "reel_details", "make_reels", "job_status", "list_posts", "plan_post", "publish_reel", "list_accounts",
   "perf_summary", "perf_suggest", "check_words", "list_themes", "setup_options", "propose_setup", "find_tools", "use_read_tool", "use_write_tool"];
 
+test("save_script does not write over a script that is there, unless told to", { timeout: 60_000 }, async () => {
+  const { server, port, calls } = await fakeStudio();
+  const c = client([SERVER], port, "all");
+  const save = async (a) => (await c.call("tools/call", { name: "save_script", arguments: a })).result;
+  const saved = () => calls.filter((x) => x === "POST /api/explainers/save").length;
+  try {
+    await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
+    const script = { slug: "kumo-saved", title: "New", scenes: [] };
+    const no = await save({ script });
+    assert.equal(no.structuredContent.saved, false);
+    assert.match(no.content[0].text, /^Not kept\. .*kumo-saved.*replace: true/);
+    const out = await save({ script, slug: "kumo-out", replace: true });
+    assert.equal(out.structuredContent.saved, false); assert.match(out.content[0].text, /^Not kept\. kumo-out is approved, booked or already out/);
+    assert.equal(saved(), 2, "the studio is asked in one step, and says no itself");
+    assert.equal((await save({ script, replace: true })).structuredContent.saved, true);
+    assert.equal((await save({ script, slug: "kumo-new" })).structuredContent.saved, true);
+  } finally { await c.stop(); server.close(); }
+});
+
 test("by default an agent sees a short list, and every other tool runs through find_tools and the two runners", { timeout: 120_000 }, async () => {
   const { server, port, calls } = await fakeStudio();
   const c = client([SERVER], port, ""), every = client([SERVER], port, "all"), fresh = client([SERVER], port, "");
@@ -391,6 +420,9 @@ test("by default an agent sees a short list, and every other tool runs through f
     const web = reads.filter((n) => goesOut.has(n)).sort();
     assert.deepEqual(web, ["anywhere", "check_connections", "gbp_performance", "list_comments", "short_link_clicks", "visits_by_reel", "website_searches", "youtube_channel"]);
 
+    // From here on over a second connection: every tool twice is close to what one may ask for in a minute (RATE, server/mcp.mjs).
+    await fresh.call("initialize", hello);
+    at = fresh;
     // What a person would ask for, in their words, comes first.
     for (const [query, name] of [["photo posts", "make_photo_posts"], ["switch project", "switch_project"], ["read comments", "list_comments"],
       ["how much would the AI steps cost, the price", "ai_estimate"], ["backups", "back_up"], ["research events nearby", "research_events"]]) {
@@ -401,7 +433,8 @@ test("by default an agent sees a short list, and every other tool runs through f
     for (const [query, name] of [["re-edit reel", "recut_reels"], ["which caption is over which shot", "reel_storyboard"], ["replace one clip with another", "swap_shot"], ["クリップを差し替えたい", "swap_shot"], ["字幕と映像が合っているか見たい", "reel_storyboard"], ["reschedule a post", "move_post"], ["cancel all posts from Friday", "stop_bookings"],
       ["vlog from my trip", "make_trip_films"], ["carousel", "make_photo_posts"], ["trending topics", "research_ideas"], ["is my youtube login still working", "check_connections"], ["how many views did every post get", "perf_posts"],
       ["リールを再編集したい", "recut_reels"], ["予約の日時を変えたい", "move_post"], ["投稿を止めて", "stop_bookings"], ["コメントを読む", "list_comments"], ["バックアップを取って", "back_up"], ["旅行動画を作って", "make_trip_films"],
-      ["AIの費用はいくら？", "ai_estimate"], ["ﾄﾚﾝﾄﾞを調べて", "research_ideas"], ["写真のカルーセル", "make_photo_posts"], ["字幕を直したい", "suggest_lines"], ["いつ投稿するのがいい？", "best_times"], ["プロジェクトを切り替える", "switch_project"], ["近くのイベント", "research_events"]]) {
+      ["AIの費用はいくら？", "ai_estimate"], ["ﾄﾚﾝﾄﾞを調べて", "research_ideas"], ["写真のカルーセル", "make_photo_posts"], ["字幕を直したい", "suggest_lines"], ["いつ投稿するのがいい？", "best_times"], ["プロジェクトを切り替える", "switch_project"], ["近くのイベント", "research_events"],
+      ["faq video", "video_ideas"], ["よくある質問の動画", "video_ideas"], ["台本を書いて", "save_script"], ["is my script good", "check_script"]]) {
       assert.equal((await run("find_tools", { query })).structuredContent.tools[0].name, name, query);
     }
     // One full answer and names for the rest, so a search stays small; detail: "full" gives them all.
@@ -410,9 +443,6 @@ test("by default an agent sees a short list, and every other tool runs through f
     assert.ok(first.inputSchema && rest.length >= 2 && rest.every((t) => !t.inputSchema && t.title && t.run_with));
     assert.ok(full.structuredContent.tools.every((t) => t.inputSchema));
     assert.ok(best.content[0].text.length * 2 < full.content[0].text.length, `${best.content[0].text.length} of ${full.content[0].text.length} characters`);
-    // From here on over a second connection: every tool twice is close to what one may ask for in a minute (RATE, server/mcp.mjs).
-    await fresh.call("initialize", hello);
-    at = fresh;
     // A name finds exactly that tool; money is marked where it can be spent, and nowhere else.
     const named = await run("find_tools", { query: "ai_run" });
     assert.deepEqual(named.structuredContent.tools.map((t) => [t.name, t.costs_money]), [["ai_run", true]]);

@@ -38,7 +38,7 @@ const SCENES = {
   today: { title: "TODAY.EXE", status: "Today: what needs you, what happened since yesterday evening, what goes out next, and this week's views", statusJa: "今日：あなたの対応待ち、昨日の夕方からの出来事、次に出る投稿、今週の再生数", steps: [
     { go: "#/today", settle: 6000 }, { hold: 30 }] },
   reels: { title: "MAKE.EXE", status: "Make: the list, the reel as tall as the window, and where it goes; J and K move through them", statusJa: "作る：一覧、画面いっぱいの動画、投稿先。JとKで次へ、前へ", steps: [
-    { go: "#/reels", ready: ".fw-stage" }, { hold: 10 }, { key: "Space" }, { hold: 26 }, { key: "j" }, { hold: 16 }, { key: "j" }, { hold: 16 }] },
+    { go: "#/reels", ready: ".wl-t" }, { hold: 10 }, { key: "Space" }, { hold: 26 }, { key: "j" }, { hold: 16 }, { key: "j" }, { hold: 16 }] },
   workflow: { title: "AI.EXE", status: "What AI does: every step a reel goes through, which AI service runs it, and what it costs", statusJa: "AIの役割：リールが通る工程ごとに、動かすAIサービスと費用", steps: [
     { go: "#/workflow" }, { hold: 18 }, { click: "[data-wfnode]" }, { hold: 14 }, { scroll: 760, frames: 12 }, { hold: 6 },
     { click: "[data-tctpl] > summary h3" }, { click: "[data-wftpl]" }, { hold: 16 }] },
@@ -82,15 +82,15 @@ const SCENES = {
 };
 /* The still pictures of the docs, 1280x800 without the window frame: --stills, with --only <name> for one. The file is under docs/img. */
 const STILLS = {
-  "still-reels": { still: "reels.webp", steps: [{ go: "#/reels", ready: ".fw-stage" }] },
-  "still-make": { still: "make-reels.webp", steps: [{ go: "#/reels", ready: ".fw-stage" }, { js: "openMaker()" }, { wait: 2500 }] },
+  "still-reels": { still: "reels.webp", steps: [{ go: "#/reels", ready: ".wl-t" }] },
+  "still-make": { still: "make-reels.webp", steps: [{ go: "#/reels", ready: ".wl-t" }, { js: "openMaker()" }, { wait: 2500 }] },
   "still-week": { still: "posting-calendar.webp", steps: [{ go: "#/posting" }] },
   "still-editor": { still: "review.webp", steps: [{ go: "#/reel/carstay-1108", ready: "#play", settle: 4000 }] },
   "still-limits": { still: "keys-ai.webp", steps: [{ go: "#/keys/caps" }] },
   "still-projects": { still: "long-videos-trip.webp", steps: [{ go: "#/projects" }] },
   "still-footage": { still: "tour/01-footage.webp", steps: [{ go: "#/footage/map", settle: 2000 }] },
   "still-approve": { still: "tour/05-approve.webp", waiting: true, steps: [{ go: "#/review", settle: 3000 }] },
-  "still-tour": { still: "tour/08-tour.webp", steps: [{ go: "#/reels", ready: ".fw-stage" }, { js: "POP.start()" }, { wait: 6500 }] },
+  "still-tour": { still: "tour/08-tour.webp", steps: [{ go: "#/reels", ready: ".wl-t" }, { js: "POP.start()" }, { wait: 6500 }] },
 };
 
 function frameHtml(title, status) {

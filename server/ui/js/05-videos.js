@@ -93,7 +93,7 @@ function cScrubStop() {
 function stopHover() { cScrubStop(); }  // the quick player calls this before it plays
 function cScrubStart(host) {
   if (cScrub.host !== host || !host.isConnected || cScrub.v) return;
-  const src = host.dataset.vid || host.closest(".rcard")?.dataset.vid; if (!src) return;
+  const src = host.dataset.vid || host.closest("[data-vid]")?.dataset.vid; if (!src) return;
   const v = document.createElement("video");
   Object.assign(v, { className: "qvid hover c-scrubv", muted: true, playsInline: true, preload: "none" });
   v.setAttribute("aria-hidden", "true");
@@ -114,7 +114,7 @@ function cScrubSeek() {
 }
 document.addEventListener("pointerover", (e) => {
   if (e.pointerType !== "mouse") return;
-  const host = e.target.closest?.(".rcard[data-vid] .thumb, .rvposter[data-vid], .sh-pic[data-vid]");
+  const host = e.target.closest?.(".wl-pic[data-vid], .ex-row[data-vid] .ex-th, .rcard[data-vid] .thumb, .rvposter[data-vid], .sh-pic[data-vid]");
   if (host === cScrub.host) return;
   cScrubStop();
   if (!host || host.querySelector(".qvid:not(.c-scrubv)")) return;  // the quick player is open on it

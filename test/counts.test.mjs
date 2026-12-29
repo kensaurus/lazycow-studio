@@ -6,7 +6,7 @@ import * as server from "../server/counts.mjs";
 
 const DIR = new URL("../server/ui/js/", import.meta.url);
 const page = new Function("POST_NETS", "chanOf", "reelState",
-  `${readFileSync(new URL("00-counts.js", DIR), "utf8")}\nreturn { stillToGo, isBooked, wentOut, waitsForReview, netsInUse, readyToPost };`)(
+  `${readFileSync(new URL("00-counts.js", DIR), "utf8")}\nreturn { stillToGo, isBooked, wentOut, isShelved, waitsForReview, netsInUse, readyToPost };`)(
   ["youtube", "x", "gone"], (n) => ({ youtube: {}, x: { off: true } })[n], (r) => r.state);
 const NOW = Date.parse("2026-12-20T12:00:00Z");
 const STATES = ["planned", "scheduled", "queued", "posted", "missing", "failed", "replaced", "dropped", "skipped"];  // py/studio/db.py
@@ -27,6 +27,13 @@ test("what waits for review counts the same", () => {
     const r = { status, rendered, [flag || "x"]: true }, is = { busy: flag === "busy", shelved: flag === "shelved" };
     assert.equal(page.waitsForReview(r, is), server.waitsForReview(r, is));
     assert.equal(server.waitsForReview(r, is), status === "rendered" && rendered && !flag, JSON.stringify(r));
+  }
+});
+test("a reel marked Don't post waits for its yes while a booking is ahead", () => {
+  const mark = { status: "skipped", network: "all", at: null }, ahead = { status: "scheduled", network: "x", at: "2026-12-21T09:00:00+09:00" }, past = { ...ahead, at: "2026-12-19T09:00:00+09:00" };
+  for (const [posts, want] of [[[], false], [[ahead], false], [[mark], true], [[mark, past], true], [[mark, ahead], false]]) {
+    assert.equal(server.isShelved(posts, NOW), want, JSON.stringify(posts));
+    assert.equal(page.isShelved(posts, NOW), want);
   }
 });
 test("a booking that was taken back leaves its time free, and Words does not call it booked", () => {

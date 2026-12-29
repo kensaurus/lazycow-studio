@@ -1,0 +1,206 @@
+{
+  "_documentation": {
+    "FILE": "shared/pulls.json",
+    "PURPOSE": "What makes a viewer stay and press, as plain advice: the marks py/studio/pull.py puts on a script, and the recipes a new script can start from (Make > Explainers > New script > Start from a question).",
+    "SHAPE": "marks: {id: {ok {en, ja}, look {en, ja}, why {en, ja}, source? {name, url?}}} ({n} = a number the studio fills in). recipes: [{id, icon, late?, name, about, fields: {question, answer, why, place, press: {label, hint}}, scenes: [{role?, kinds: [the first whose room the words fit], sec, text: '{field}' or {en, ja}, look?: true asks for a moving clip, pic?: true for a still or a clip, myth?/fact?: a field}]}]. late: the answer comes at the end on purpose. samples: the words that stand where a field was left empty; a script that still has one never goes out by itself. topics: a plain question for each topic of Comments > Your answers.",
+    "NOTES": "Neutral words only: any business, any language pair the page speaks. Never promise views. A source is named only where someone measured something. py/tests/test_pull.py checks every recipe in both languages."
+  },
+  "marks": {
+    "hook": {
+      "ok": { "en": "Opens on a reason to stay.", "ja": "出だしに、続きを見る理由があります。" },
+      "look": { "en": "The first line only states something. Ask what people really ask, or show a number or a surprise.", "ja": "最初の一文が説明だけです。よく聞かれる質問や、意外な数字で始めましょう。" },
+      "why": { "en": "A question leaves a gap, and people stay to close it. The gap has to be real: say what it is about.", "ja": "質問には答えを知りたくなる力があります。何の話かは、はっきり書きます。" },
+      "source": { "name": "TikTok Creative Codes: suspense and surprise", "url": "https://ads.tiktok.com/business/en/blog/creative-codes" }
+    },
+    "short": {
+      "ok": { "en": "The first line is read at a glance.", "ja": "最初の一文は、ひと目で読めます。" },
+      "look": { "en": "The first line is long. Keep it to about 20 Japanese letters or 12 words, for at most 4 seconds.", "ja": "最初の一文が長めです。20文字くらい、4秒以内にしましょう。" },
+      "why": { "en": "People decide in the first second or two whether to stay.", "ja": "見続けるかどうかは、最初の1〜2秒で決まります。" }
+    },
+    "moves": {
+      "ok": { "en": "Opens on a moving picture.", "ja": "動く映像で始まります。" },
+      "look": { "en": "The first picture stands still. Open on a clip where something moves, if you have one.", "ja": "最初の画面が止まっています。動きのあるクリップがあれば、それで始めましょう。" },
+      "why": { "en": "In 22 Shorts of one channel, the ones that moved at once kept 19 % of the people they were shown to, the still ones 15 %. A small sample.", "ja": "あるチャンネルのショート22本では、すぐ動く動画は19%、止まった動画は15%の人が見続けました。少ない数での結果です。" },
+      "source": { "name": "The studio's own count, 28 Dec 2026" }
+    },
+    "flat": {
+     "ok": {
+      "en": "A picture is never away for long.",
+      "ja": "映像が長く途切れません。"
+     },
+     "look": {
+      "en": "More than 7 seconds in a row without a picture. Put a clip or photo behind the words, or make those scenes shorter.",
+      "ja": "7秒以上、映像のない場面が続きます。文字の後ろに映像か写真を置くか、短くしましょう。"
+     },
+     "why": {
+      "en": "A row of plain pages feels like slides. An AI reviewer watched seven films with such rows and asked for real footage or shorter pages in six.",
+      "ja": "文字だけの画面が続くと、スライドのように見えます。そんな動画7本をAIに見せると、6本で「実際の映像を入れる」か「短くする」よう指摘されました。"
+     },
+     "source": {
+      "name": "The studio's own count, 29 Dec 2026"
+     }
+    },
+    "shown": {
+      "ok": { "en": "The idea is shown, not only written.", "ja": "文字だけでなく、絵で伝えています。" },
+      "look": { "en": "Most of this is words on a page. Show the reason: a moving drawing, or a clip where it happens.", "ja": "ほとんどが文字の画面です。理由は、動く絵か、実際の映像で見せましょう。" },
+      "why": { "en": "Two sets of videos from one project, side by side: the owner kept the ones where a drawing showed the idea and sent back the ones where words stood on dark footage.", "ja": "同じプロジェクトの動画を2種類並べると、絵で見せた動画が選ばれ、暗い映像に文字をのせた動画は作り直しになりました。" },
+      "source": { "name": "The studio's own review, 29 Dec 2026" }
+    },
+    "whole": {
+      "ok": { "en": "The app's screens are seen whole.", "ja": "アプリの画面が全体まで見えます。" },
+      "look": { "en": "Words cover an app's screen here, and its edges are cut off. Make this one under App videos, where the app is used on screen.", "ja": "アプリの画面に文字が重なり、端も切れています。画面を操作して見せる「アプリ動画」で作りましょう。" },
+      "why": { "en": "A blurred, cropped screenshot explains nothing. A press and what it does explains the app.", "ja": "ぼかした画面写真では何も伝わりません。押すとどうなるかを見せれば伝わります。" }
+    },
+    "own": {
+      "ok": { "en": "Built differently from the videos around it.", "ja": "前後の動画と違う作りです。" },
+      "look": { "en": "This is built like a video near it: the same scenes in the same order, or the same clips. Change what is shown, not only the words.", "ja": "近い時期の動画と、場面の順番か映像が同じです。言葉だけでなく、見せるものを変えましょう。" },
+      "why": { "en": "Each video can look fine alone. Sameness only shows when they are watched one after another, and that is how followers see them.", "ja": "1本ずつなら気になりません。でもフォロワーは続けて見るので、同じ作りだとすぐに飽きられます。" }
+    },
+    "answer": {
+      "ok": { "en": "The answer comes early.", "ja": "答えがすぐに出ます。" },
+      "look": { "en": "Answer the question within 5 seconds: yes or no, or a number.", "ja": "質問には5秒以内に答えましょう。「はい」「いいえ」か、数字で。" },
+      "why": { "en": "An answer that is held back feels like a trick. Give it, then make people curious about the reason.", "ja": "答えを引きのばすと、だまされた気持ちになります。先に答えて、理由で引きつけます。" }
+    },
+    "why": {
+      "ok": { "en": "Gives the reason.", "ja": "理由があります。" },
+      "look": { "en": "Nothing says why. Add the reason that surprises: it is what people pass on.", "ja": "理由がありません。「へえ」と思える理由を足しましょう。人に話したくなるのはそこです。" },
+      "why": { "en": "In a study of about 7,000 newspaper articles, the useful, surprising and awe-inspiring ones were passed on more, the sad ones less.", "ja": "新聞記事およそ7,000本の研究では、役に立つ話、意外な話、心を動かす話ほど人に送られ、悲しい話は送られにくい結果でした。" },
+      "source": { "name": "Berger and Milkman, What Makes Online Content Viral?, 2012", "url": "https://doi.org/10.1509/jmr.10.0353" }
+    },
+    "brand": {
+      "ok": { "en": "Your name waits until people are interested.", "ja": "名前は、興味をもってもらった後に出ます。" },
+      "look": { "en": "Your name is in the first scene. Open with their question and put your name at the end.", "ja": "最初の場面に自分の名前があります。相手の疑問から始めて、名前は最後に出しましょう。" },
+      "why": { "en": "A name on the first frame looks like an advert, and people swipe past adverts.", "ja": "最初に名前が出ると広告に見えて、飛ばされやすくなります。" }
+    },
+    "press": {
+      "ok": { "en": "Ends on one thing to do.", "ja": "最後に、することがひとつあります。" },
+      "look": { "en": "End on one thing to do, not none and not several: come, look, save or ask.", "ja": "最後は、することをひとつだけ書きましょう。「見に来てください」「保存してください」など。" },
+      "why": { "en": "One clear step is easier to take than three. On YouTube Shorts a link in the description cannot be pressed: choose a Related video in YouTube Studio, that one can.", "ja": "することは、ひとつのほうが動きやすくなります。YouTubeショートの説明文のリンクは押せません。YouTube Studioで「関連動画」を選ぶと、押せるリンクになります。" },
+      "source": { "name": "YouTube Help: links in Shorts", "url": "https://support.google.com/youtube/answer/10059070" }
+    },
+    "fresh": {
+      "ok": { "en": "Opens differently from your last ones.", "ja": "最近の動画とは違う始まり方です。" },
+      "look": { "en": "{n} of your last ones open the same way. Try another recipe this time.", "ja": "最近の{n}本と同じ始まり方です。今回は別の型にしましょう。" },
+      "why": { "en": "The same shape again and again is what people call boring, even with new words.", "ja": "言葉が新しくても、同じ形が続くと飽きられます。" }
+    }
+  },
+  "samples": {
+    "question": { "en": "What do people\n*ask you?*", "ja": "よく*聞かれること*は？" },
+    "answer": { "en": "The *short answer*", "ja": "*ひとことの答え*" },
+    "why": { "en": "The reason that *surprises*", "ja": "「へえ」と思う*理由*" },
+    "place": { "en": "What *you* do about it", "ja": "だから*うちでは*" },
+    "press": { "en": "*One thing* to do next", "ja": "次にすることを*ひとつ*" }
+  },
+  "ask": { "en": "What else would you like to know? Ask in the comments.", "ja": "ほかに知りたいことは、コメントで聞いてください。" },
+  "topics": {
+    "price": { "en": "How much does it cost?", "ja": "料金はいくらですか？" },
+    "booking": { "en": "How do I book?", "ja": "予約はどうすればいいですか？" },
+    "access": { "en": "How do I get there?", "ja": "どうやって行けばいいですか？" },
+    "work": { "en": "Can I work there?", "ja": "仕事はできますか？" },
+    "car": { "en": "Can I come by car?", "ja": "車で行けますか？" },
+    "facilities": { "en": "What is there when I arrive?", "ja": "どんな設備がありますか？" },
+    "pets": { "en": "Can I bring my dog?", "ja": "犬も一緒に行けますか？" },
+    "groups": { "en": "Can we come as a group?", "ja": "団体でも行けますか？" },
+    "night": { "en": "What is it like at night?", "ja": "夜はどんな様子ですか？" },
+    "season": { "en": "Which season is best?", "ja": "いつ行くのがいいですか？" }
+  },
+  "recipes": [
+    {
+      "id": "question", "icon": "chat",
+      "name": { "en": "Question", "ja": "質問" },
+      "about": { "en": "Ask it, answer it, then the reason.", "ja": "聞いて、答えて、理由を話す。" },
+      "fields": {
+        "question": { "label": { "en": "What do people ask you?", "ja": "よく聞かれること" }, "hint": { "en": "Is cold coffee bad?", "ja": "コーヒーは冷めるとまずい？" } },
+        "answer": { "label": { "en": "The short answer", "ja": "ひとことの答え" }, "hint": { "en": "No. It turns sweeter", "ja": "いいえ。甘くなります" } },
+        "why": { "label": { "en": "The reason that surprises", "ja": "「へえ」と思う理由" }, "hint": { "en": "Because heat hides the sugar", "ja": "熱いと舌が甘さを感じにくいから" } },
+        "place": { "label": { "en": "What you do about it", "ja": "だから、うちでは" }, "hint": { "en": "We pick beans that stay sweet", "ja": "冷めても甘い豆を選んでいます" } },
+        "press": { "label": { "en": "One thing to do next", "ja": "次にすることをひとつ" }, "hint": { "en": "Come and taste both", "ja": "飲みくらべに来てください" } }
+      },
+      "scenes": [
+        { "kinds": ["cover"], "sec": 3, "text": "{question}", "look": true },
+        { "role": "answer", "kinds": ["type", "quote"], "sec": 4, "text": "{answer}" },
+        { "role": "why", "kinds": ["quote"], "sec": 5, "text": "{why}" },
+        { "role": "place", "kinds": ["report", "quote"], "sec": 4.5, "text": "{place}", "pic": true },
+        { "role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}" }
+      ]
+    },
+    {
+      "id": "myth", "icon": "x",
+      "name": { "en": "Myth", "ja": "思い込み" },
+      "about": { "en": "What people believe, struck through.", "ja": "よくある思い込みに、線を引く。" },
+      "fields": {
+        "question": { "label": { "en": "What do people believe?", "ja": "よくある思い込み" }, "hint": { "en": "Cold coffee is bad", "ja": "冷めたコーヒーはまずい" } },
+        "answer": { "label": { "en": "What is true", "ja": "ほんとうのこと" }, "hint": { "en": "It turns sweeter", "ja": "冷めると甘くなります" } },
+        "why": { "label": { "en": "The reason that surprises", "ja": "「へえ」と思う理由" }, "hint": { "en": "Because heat hides the sugar", "ja": "熱いと舌が甘さを感じにくいから" } },
+        "place": { "label": { "en": "What you do about it", "ja": "だから、うちでは" }, "hint": { "en": "We pick beans that stay sweet", "ja": "冷めても甘い豆を選んでいます" } },
+        "press": { "label": { "en": "One thing to do next", "ja": "次にすることをひとつ" }, "hint": { "en": "Come and taste both", "ja": "飲みくらべに来てください" } }
+      },
+      "scenes": [
+        { "kinds": ["cover"], "sec": 3, "text": { "en": "Do you *believe* this?", "ja": "これ、*信じて*いますか？" }, "look": true },
+        { "role": "answer", "kinds": ["myth"], "sec": 5.5, "text": { "en": "Not quite", "ja": "じつは、ちがいます" }, "myth": "{question}", "fact": "{answer}" },
+        { "role": "why", "kinds": ["quote"], "sec": 5, "text": "{why}" },
+        { "role": "place", "kinds": ["report", "quote"], "sec": 4, "text": "{place}", "pic": true },
+        { "role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}" }
+      ]
+    },
+    {
+      "id": "mistake", "icon": "alert",
+      "name": { "en": "Mistake", "ja": "失敗" },
+      "about": { "en": "What goes wrong, and how to avoid it.", "ja": "よくある失敗と、防ぎ方。" },
+      "fields": {
+        "question": { "label": { "en": "What do people get wrong?", "ja": "よくある失敗" }, "hint": { "en": "Boiling water on fresh coffee?", "ja": "コーヒーに熱湯、注いでいませんか？" } },
+        "why": { "label": { "en": "What happens then", "ja": "そうすると、どうなる" }, "hint": { "en": "It turns bitter because it burns", "ja": "熱すぎるので苦くなります" } },
+        "answer": { "label": { "en": "Do this instead", "ja": "かわりに、こうする" }, "hint": { "en": "Wait one minute first", "ja": "1分待ってから注ぎます" } },
+        "place": { "label": { "en": "What you do about it", "ja": "だから、うちでは" }, "hint": { "en": "We show you at the counter", "ja": "カウンターでお見せしています" } },
+        "press": { "label": { "en": "One thing to do next", "ja": "次にすることをひとつ" }, "hint": { "en": "Save this for tomorrow morning", "ja": "明日の朝のために保存してください" } }
+      },
+      "scenes": [
+        { "kinds": ["cover"], "sec": 3, "text": "{question}", "look": true },
+        { "role": "why", "kinds": ["quote"], "sec": 4.5, "text": "{why}" },
+        { "role": "answer", "kinds": ["type", "quote"], "sec": 4.5, "text": "{answer}" },
+        { "role": "place", "kinds": ["report", "quote"], "sec": 4, "text": "{place}", "pic": true },
+        { "role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}" }
+      ],
+      "late": true
+    },
+    {
+      "id": "number", "icon": "type",
+      "name": { "en": "Number", "ja": "数字" },
+      "about": { "en": "A number first. Then what it is.", "ja": "先に数字。何の数字かは、その後で。" },
+      "fields": {
+        "answer": { "label": { "en": "The number that surprises", "ja": "意外な数字" }, "hint": { "en": "60°C", "ja": "60℃" } },
+        "question": { "label": { "en": "What is it the number of?", "ja": "何の数字？" }, "hint": { "en": "Where coffee tastes sweetest", "ja": "コーヒーが一番甘い温度" } },
+        "why": { "label": { "en": "The reason that surprises", "ja": "「へえ」と思う理由" }, "hint": { "en": "Because heat hides the sugar", "ja": "熱いと舌が甘さを感じにくいから" } },
+        "place": { "label": { "en": "What you do about it", "ja": "だから、うちでは" }, "hint": { "en": "We serve it at that point", "ja": "その温度でお出ししています" } },
+        "press": { "label": { "en": "One thing to do next", "ja": "次にすることをひとつ" }, "hint": { "en": "Come and taste it", "ja": "飲みに来てください" } }
+      },
+      "scenes": [
+        { "kinds": ["cover"], "sec": 3, "text": "{answer}", "look": true },
+        { "role": "answer", "kinds": ["type", "quote"], "sec": 4, "text": "{question}" },
+        { "role": "why", "kinds": ["quote"], "sec": 5, "text": "{why}" },
+        { "role": "place", "kinds": ["report", "quote"], "sec": 4, "text": "{place}", "pic": true },
+        { "role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}" }
+      ]
+    },
+    {
+      "id": "mystery", "icon": "eye",
+      "name": { "en": "Mystery", "ja": "なぞ" },
+      "about": { "en": "Show something odd, name it at the end.", "ja": "ふしぎなものを見せて、最後に正体。" },
+      "fields": {
+        "question": { "label": { "en": "What will people wonder?", "ja": "見た人が「何これ？」と思うこと" }, "hint": { "en": "What is this sound?", "ja": "この音、何でしょう？" } },
+        "why": { "label": { "en": "One clue", "ja": "ヒントをひとつ" }, "hint": { "en": "You hear it because the cup is hot", "ja": "カップが熱いから聞こえます" } },
+        "place": { "label": { "en": "Where it happens", "ja": "どこで起きる？" }, "hint": { "en": "Every morning at our counter", "ja": "毎朝、うちのカウンターで" } },
+        "answer": { "label": { "en": "What it is", "ja": "その正体" }, "hint": { "en": "Coffee breathing out", "ja": "コーヒーが息をはく音" } },
+        "press": { "label": { "en": "One thing to do next", "ja": "次にすることをひとつ" }, "hint": { "en": "Come and hear it", "ja": "聞きに来てください" } }
+      },
+      "scenes": [
+        { "kinds": ["cover"], "sec": 3, "text": "{question}", "look": true },
+        { "role": "why", "kinds": ["quote"], "sec": 4, "text": "{why}" },
+        { "role": "place", "kinds": ["report", "quote"], "sec": 4, "text": "{place}", "pic": true },
+        { "role": "answer", "kinds": ["type", "quote"], "sec": 4.5, "text": "{answer}" },
+        { "role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}" }
+      ],
+      "late": true
+    }
+  ]
+}

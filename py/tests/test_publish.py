@@ -227,6 +227,144 @@ def test_stories_follow_the_youtube_schedule_once_and_drop_when_it_moves(monkeyp
     assert past
 
 
+def test_an_automatic_story_somebody_moved_stays_where_it_was_put(net, monkeypatch):
+    story = Fake(can_schedule=False)
+    story.status = lambda: {"connected": True, "account": "@x", "error": None}
+    monkeypatch.setattr(publish, "_registry", lambda: {"instagram-story": story})
+    at = (datetime.now(timezone.utc) + timedelta(days=40)).astimezone().replace(hour=19, minute=0).isoformat(timespec="minutes")
+    posting.record("st-moved", "youtube", "scheduled", at)
+
+    def mine():
+        return [p for p in posting.posts() if p["network"] == "instagram-story" and p["status"] == "queued" and p["slug"] == "st-moved"]
+
+    publish.stories_from_schedule()
+    noon = datetime.fromisoformat(at).replace(hour=12).isoformat(timespec="minutes")
+    posting.move(mine()[0]["id"], noon)
+    publish.stories_from_schedule()
+    assert [p["at"] for p in mine()] == [noon]
+
+
+def test_a_story_somebody_chose_keeps_its_time_and_the_automatic_one_gives_way(net, monkeypatch):
+    """29 Dec 2026: the owner wanted other reels in three Stories. The daily run would have taken them out again and
+    put the old ones back, because Stories follow YouTube."""
+    story = Fake(can_schedule=False)
+    story.status = lambda: {"connected": True, "account": "@x", "error": None}
+    monkeypatch.setattr(publish, "_registry", lambda: {"instagram-story": story})
+    monkeypatch.setattr(publish, "assert_approved", lambda slug: None)
+    monkeypatch.setattr(publish, "file_for", lambda slug, n: ("v.mp4", "words"))
+    at = _future()
+    posting.record("st-auto", "youtube", "scheduled", at)
+
+    def waiting():
+        return [p["slug"] for p in posting.posts() if p["network"] == "instagram-story" and p["status"] == "queued" and p["slug"] in ("st-auto", "st-mine")]
+
+    publish.stories_from_schedule()
+    assert waiting() == ["st-auto"]
+    out = publish.publish("st-mine", "instagram-story", at)
+    assert waiting() == ["st-mine"] and len(out["instead_of"]) == 1
+    for _ in range(2):
+        publish.stories_from_schedule()
+        assert waiting() == ["st-mine"], "the daily run leaves it, and does not bring the other one back"
+    from studio.db import connect
+
+    with connect() as con:
+        con.execute("UPDATE posts SET note = ? WHERE id = ?", (posting._send_note("publishing"), out["id"]))
+    publish.stories_from_schedule()
+    assert waiting() == ["st-mine"], "never taken back while it is being sent"
+    posting.record("st-mine", "youtube", "scheduled", (datetime.fromisoformat(at) + timedelta(days=9)).isoformat())
+    publish.stories_from_schedule()
+    assert waiting() == ["st-mine"], "its later YouTube day does not bring the same Story a second time in a month"
+    posting.settle(out["id"], "dropped", note="")
+    publish.stories_from_schedule()
+    assert sorted(waiting()) == ["st-auto", "st-mine"], "without it, the automatic ones are back"
+
+
+@pytest.fixture
+def stories(net, monkeypatch):
+    """Instagram Stories, connected, with no other Story waiting; .waiting() lists (slug, time) of the queued ones."""
+    from studio.db import connect
+
+    def clean():
+        with connect() as con:
+            con.execute("DELETE FROM posts WHERE network = 'instagram-story' OR (network = 'youtube' AND status = 'scheduled')")
+
+    clean()
+    story = Flaky([])
+    monkeypatch.setattr(publish, "_registry", lambda: {"instagram-story": story})
+    story.waiting = lambda: sorted((p["slug"], p["at"]) for p in posting.posts() if p["network"] == "instagram-story" and p["status"] == "queued")
+    yield story
+    clean()
+
+
+def _set(pid, **cols):
+    from studio.db import connect
+
+    with connect() as con:
+        con.execute(f"UPDATE posts SET {', '.join(f'{k} = ?' for k in cols)} WHERE id = ?", (*cols.values(), pid))
+
+
+@pytest.mark.parametrize("trigger", ["a passing error", "a studio that stopped"])
+def test_a_chosen_story_is_still_chosen_after_a_send_that_did_not_finish(stories, trigger):
+    """29 Dec 2026: only the note said that a person chose the Story, and both ways back into the queue write over it. The
+    next hourly run found no YouTube booking at that time and removed the Story."""
+    pid = publish.publish("kumo-latte", "instagram-story", _future())["id"]
+    now = datetime.now(timezone.utc).astimezone()
+    _set(pid, at=(now - timedelta(minutes=1)).isoformat(timespec="minutes"))
+    if trigger == "a passing error":
+        stories.errors = [ABORTED]
+        assert [r["status"] for r in _mine(publish.run_due(), pid)] == ["retrying"]
+        assert posting.retry_of(_row(pid)["note"])
+    else:
+        assert posting.claim(pid)
+        _set(pid, note=f"sending since {(now - timedelta(minutes=40)).isoformat()}")
+        posting.interrupted()
+        assert _row(pid)["note"] == ""
+    publish.stories_from_schedule()
+    assert [s for s, _ in stories.waiting()] == ["kumo-latte"], "it still goes out"
+    _set(pid, note="")  # the second try was stopped too
+    publish.stories_from_schedule()
+    assert [s for s, _ in stories.waiting()] == ["kumo-latte"]
+
+
+def test_an_automatic_story_that_waits_for_another_try_is_not_removed(stories):
+    """YouTube's row gets the time the Short really went out, so the times no longer match while the Story waits."""
+    at = (datetime.now(timezone.utc) - timedelta(minutes=2)).astimezone().isoformat(timespec="minutes")
+    pid = posting.queue("kumo-auto", "instagram-story", at)
+    stories.errors = [ABORTED]
+    assert [r["status"] for r in _mine(publish.run_due(), pid)] == ["retrying"]
+    publish.stories_from_schedule()
+    assert [s for s, _ in stories.waiting()] == ["kumo-auto"]
+
+
+@pytest.mark.parametrize("booked_for", ["day 1", "now"])
+def test_a_reel_chosen_as_a_story_does_not_also_go_out_by_itself_two_days_later(stories, booked_for):
+    first, third = _future(24), _future(72)
+    posting.record("kumo-twice", "youtube", "scheduled", third)
+    posting.record("kumo-other", "youtube", "scheduled", _future(96))
+    publish.stories_from_schedule()
+    assert [s for s, _ in stories.waiting()] == ["kumo-other", "kumo-twice"]
+    publish.publish("kumo-twice", "instagram-story", first if booked_for == "day 1" else None)
+    left = [("kumo-twice", first)] if booked_for == "day 1" else []
+    for _ in range(2):
+        assert [w for w in stories.waiting() if w[0] == "kumo-twice"] == left, "one Story of it, the chosen one"
+        assert "kumo-other" in dict(stories.waiting()), "another reel's Story stays"
+        publish.stories_from_schedule()
+
+
+def test_a_reel_is_chosen_as_a_story_once_in_a_month(stories):
+    first = publish.publish("kumo-month", "instagram-story", _future(24))
+    with pytest.raises(ValueError, match="booked as a Story on .* already.*30 days"):
+        publish.publish("kumo-month", "instagram-story", _future(72))
+    assert stories.waiting() == [("kumo-month", first["at"])], "a refusal changes nothing"
+    moved = publish.publish("kumo-month", "instagram-story", _future(72), first["id"])
+    assert stories.waiting() == [("kumo-month", moved["at"])], "its own booking may change its time"
+    publish.publish("kumo-month", "instagram-story", _future(24 * 40))
+    assert len(stories.waiting()) == 2, "more than a month apart is no repeat"
+    publish.publish("kumo-out", "instagram-story")
+    with pytest.raises(ValueError, match="went out as a Story"):
+        publish.publish("kumo-out", "instagram-story", _future(24))
+
+
 def test_a_story_beside_a_bare_youtube_time_is_kept_not_dropped_and_queued_again(monkeypatch):
     """BL-060: YouTube autumn-1108-3 is stored bare ("2026-11-27T18:00"); its story was stored with an offset, so the
     text never matched: every run took the story back and queued it again. Matched by the moment, it stays."""

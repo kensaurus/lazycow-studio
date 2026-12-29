@@ -92,7 +92,9 @@ def found(limit: int = 30, each: int = 40, people: bool = False, where: str | No
                 "id": r["id"], "kind": r["kind"], "at": r.get("captured"), "shows": list(r.get("top") or [])[:4],
                 "new": k in new or left.get(k, 0) >= SHOWN_ENOUGH, "thumb": (r.get("thumbs") or [None])[0],
                 **({"seconds": round(r.get("duration") or 0, 1), "unseen": round(left.get(k, 0), 1)} if r["kind"] == "video" else {}),
-                **({"is360": True} if _is360(r) else {})})
+                **({"is360": True} if _is360(r) else {}),
+                # its folder says it is from here, not the file itself: a stop on the way there looks the same (29 Dec 2026)
+                **({"placeFrom": "folder"} if str(r.get("place") or "").startswith("ranch (") and "no home place" not in r["place"] else {})})
     out = []
     for name, items in groups.items():
         if where and name != where:

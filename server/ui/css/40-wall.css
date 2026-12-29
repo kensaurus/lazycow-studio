@@ -1,0 +1,69 @@
+/* The wall: every video, and how to find one (js/69-wall.js). One row to find, one row of stages, then pictures edge to
+   edge; the chosen video plays beside them. On a narrow window it plays over them. */
+.wl { display: grid; grid-template-columns: minmax(0, 1fr); --wl-w: 148px; }
+.wl.v-big { --wl-w: 232px; }
+.wl-head { display: grid; background: var(--panel); min-width: 0; }
+.wl-find { display: flex; align-items: center; gap: 1px; min-height: 48px; border-bottom: 1px solid var(--line); min-width: 0; }
+.wl-q { position: relative; display: flex; align-items: center; gap: 9px; min-width: 0; padding: 0 12px; background: var(--panel2); color: var(--mute); }
+.wl-find > .wl-q { flex: 1 1 340px; max-width: 560px; align-self: stretch; background: transparent; }
+#home .wl-q input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: transparent; box-shadow: none; outline: 0; color: var(--text); font-size: 16px; }
+.wl-q:focus-within { box-shadow: inset 0 -3px 0 var(--text); } .wl-q kbd { flex: none; min-width: 22px; padding: 2px 6px; font: 700 12px/1.4 var(--mono, ui-monospace, monospace); text-align: center; color: var(--mute); background: var(--panel3); border: 0; border-radius: var(--r); } .wl-q:focus-within kbd { visibility: hidden; }
+#home .wl-find select { height: 44px; max-width: 170px; min-width: 0; padding-left: 12px; border: 0; border-radius: 0; background-color: transparent; font-size: 14px; } #home .wl-find select:hover { background-color: var(--panel2); } #home .wl-find select.on { font-weight: 700; box-shadow: inset 0 -3px 0 var(--text); }
+.wl-find > label { min-width: 0; } .wl-next { flex: none; align-self: stretch; display: flex; } #home .wl-next > .primary { min-height: 48px; padding: 0 18px; border-radius: 0; white-space: nowrap; font-size: 15px; }
+
+.wl-tabs { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); padding: 0 4px; }
+#home .wl-tabs button { all: unset; box-sizing: border-box; flex: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 12px; font-weight: 700; font-size: 14.5px; line-height: 1.2; color: var(--mute); white-space: nowrap; transition: color .15s; }
+#home .wl-tabs button:hover { color: var(--text); background: var(--panel2); } #home .wl-tabs button.on { color: var(--text); } #home .wl-tabs button.zero { font-weight: 500; } #home .wl-tabs button:focus-visible { box-shadow: inset 0 0 0 2px var(--text); }
+.wl-tabs .n { min-width: 22px; padding: 2px 6px; text-align: center; font: 700 12px/1.35 var(--mono, ui-monospace, monospace); background: var(--panel3); color: var(--text); border-radius: var(--r); } .wl-tabs .zero .n { background: none; color: var(--mute); } .wl-tabs .on .n { background: var(--text); color: var(--bg); } .wl-tabs .s-review:not(.zero) .n { background: var(--sun, #ffd23f); color: #111; }
+.wl-ink { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--text); transition: transform .28s cubic-bezier(.2, .8, .2, 1), width .28s cubic-bezier(.2, .8, .2, 1); }
+
+.wl-main { min-width: 0; padding: 0 12px 24px; background: var(--panel); }
+.wl-on { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 36px; font-size: 13px; } .wl-count { font-weight: 700; } .wl-on .grow { flex: 1; } .wl-keys { margin: 0; }
+#home .wl-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 8px; border: 0; border-radius: var(--r); background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; max-width: 260px; } #home .wl-chip:hover { opacity: .82; } .wl-chip svg { flex: none; }
+.wl-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--wl-w), 1fr)); gap: 14px 6px; }
+.wl-t { position: relative; min-width: 0; display: grid; grid-template-rows: auto auto auto; align-content: start; gap: 3px; content-visibility: auto; contain-intrinsic-size: auto calc(var(--wl-w) * 1.78 + 64px); }
+#home .wl-pic { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: block; width: 100%; aspect-ratio: 9 / 16; overflow: hidden; background: var(--panel3); border-radius: var(--r); }
+.wl-pic > img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.wl-blank { display: grid; place-items: center; height: 100%; padding: 14px; text-align: center; font: 700 15px/1.5 var(--title, inherit); color: var(--mute); background: repeating-linear-gradient(135deg, transparent 0 9px, color-mix(in srgb, var(--text) 5%, transparent) 9px 10px); }
+#home .wl-pic:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; } .wl-t.on > .wl-pic:not(#_) { outline: 4px solid var(--sun, #ffd23f); outline-offset: -4px; box-shadow: 0 0 0 2px #111; }
+.wl-flag, .wl-kind, .wl-warn { position: absolute; z-index: 3; top: 0; display: inline-flex; align-items: center; min-height: 22px; padding: 2px 7px; font: 700 12px/1.4 var(--ui, inherit); } .wl-flag { left: 0; background: #111; color: #fff; } .wl-kind { right: 0; background: rgb(17 17 17 / .72); color: #fff; } .wl-warn { right: 0; top: 24px; background: var(--sun, #ffd23f); color: #111; }
+.wl-job { position: absolute; inset: auto 0 0; padding: 0; background: rgb(0 0 0 / .5); } .wl-job .sbar { display: block; margin: 0; height: 6px; border-radius: 0; }
+.wl-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; } .wl-name mark { background: var(--sun, #ffd23f); color: #111; }
+.wl-meta { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--mute); } .wl-meta > span:not(.wl-sec) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wl-sec { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
+.wl-meta .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mute); }
+.wl-meta .s-review { background: #e09b00; } .wl-meta .s-topost { background: #2f9e55; } .wl-meta .s-scheduled { background: #2b7de0; } .wl-meta .s-posted { background: #8a63d2; } .wl-meta .s-making { background: #e8503a; } .wl-meta .s-skip { background: transparent; box-shadow: inset 0 0 0 2px var(--mute); }
+/* What can be done with it: on the foot of the picture, while the mouse is over it. */
+.wl-acts { position: absolute; z-index: 4; top: 0; left: 0; right: 0; aspect-ratio: 9 / 16; display: flex; align-items: flex-end; gap: 1px; padding-bottom: 30px; opacity: 0; pointer-events: none; translate: 0 6px; transition: opacity .15s, translate .2s; }
+#home .wl-acts > button:not(#_) { min-height: 36px; border-radius: 0; background: #fff !important; color: #111 !important; font-size: 13px; justify-content: center; } .wl-acts > button:first-child:not(.icon) { flex: 1; } .wl-acts > .icon { width: 38px; margin-left: auto; font-weight: 800; }
+@media (hover: hover) { .wl-t:hover .wl-acts { opacity: 1; translate: 0; } .wl-t:hover .wl-acts > button { pointer-events: auto; } .wl-t:hover .wl-pic > img { transform: scale(1.03); } }
+
+/* Beside the wall: the video, its facts, where it is. */
+.wl-side { display: none; } .wl.open > .wl-side { display: grid; } .wl-side { gap: 12px; align-content: start; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); padding: 0 14px 18px; }
+.wl-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 1px; min-height: 42px; margin: 0 -14px; padding-left: 14px; background: var(--panel); border-bottom: 1px solid var(--line); } .wl-bar .meta { flex: 1; margin: 0; } #home .wl-bar button { min-width: 42px; min-height: 42px; border-radius: 0; justify-content: center; }
+.wl-screen { margin: -12px -14px 0; display: grid; place-items: center; background: var(--fw-stage); } .wl-side .fw-vid { width: auto; height: min(56dvh, 620px); max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; background-color: #000; } .wl-side .fw-none { background-position: center; background-size: cover; color: #fff; display: grid; place-items: center; }
+.wl-side .rcard.fw-card, .wl-side .rcard.fw-card:hover { border: 0; background: none; box-shadow: none; transform: none; overflow: visible; content-visibility: visible; display: block; } .wl-side .fw-card :is(.rcbar, .body) { padding-inline: 0; } .wl-side .fw-open { justify-content: center; min-height: 40px; }
+
+@media (min-width: 1200px) and (min-height: 620px) {
+  .app.at-home .home:has(> .wl) { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; } .home:has(> .wl) > * { flex: none; }
+  .home > .wl { flex: 1 1 0; min-height: 0; margin: -12px -16px 0; grid-template-rows: auto minmax(0, 1fr); } .wl-head { grid-column: 1 / -1; } .wl-main { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+  .wl.open { grid-template-columns: minmax(0, 1fr) clamp(350px, 27vw, 480px); } .wl > .wl-side { border-left: 1px solid var(--line); min-height: 0; }
+}
+@media not all and (min-width: 1200px) and (min-height: 620px) {
+  .home > .wl { margin-inline: -12px; } .wl-tabs { position: sticky; top: 0; z-index: 11; background: var(--panel); }
+  .wl > .wl-side { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45); } .wl-keys { display: none; }
+}
+@media (max-width: 1100px) { .wl-find { flex-wrap: wrap; } .wl-find > .wl-q { flex: 1 1 100%; max-width: none; border-bottom: 1px solid var(--line); } .wl-find .grow { display: none; } .wl-next { margin-left: auto; } }
+@media (max-width: 760px) {
+  .wl { --wl-w: 104px; } .wl.v-big { --wl-w: 160px; } .wl-find > label:not(.wl-q) { flex: 1 1 30%; } #home .wl-find select { width: 100%; max-width: none; } .wl-next { flex: 1 1 100%; } #home .wl-next > .primary { flex: 1; justify-content: center; } .wl-q kbd { display: none; }
+  .wl > .wl-side { width: 100vw; padding-bottom: 80px; } .wl-main { padding-inline: 8px; }
+}
+  html:not(.mo-calm) .wl-list.go > .wl-t { animation: wl-in .3s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 12ms); } @keyframes wl-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+  html:not(.mo-calm) .wl.open > .wl-side { animation: wl-side .24s cubic-bezier(.2, .8, .2, 1); } @keyframes wl-side { from { opacity: 0; transform: translateX(28px); } }
+html.mo-calm :is(.wl-ink, .wl-acts, .wl-pic > img) { transition: none; } html.mo-calm .wl-t:hover .wl-pic > img { transform: none; }
+/* The three ways to look: ink on the section's colour, in both themes. */
+#home .pagehead .fw-seg > [data-wlview]:not(#_) { background: transparent; color: var(--on, #111); } #home .pagehead .fw-seg > [data-wlview].on:not(#_) { background: #111; color: #fff; }
+/* A phone: the title, the way to look and the new key share a row, so the videos start in the first third. */
+@media (max-width: 760px) {
+  .home:has(> .wl) > .pagehead { position: relative; } #home:has(> .wl) > .pagehead > .primary:not(#_) { position: absolute; top: 6px; right: 12px; width: auto; min-height: 38px; padding: 0 12px; flex: none; } #home:has(> .wl) > .pagehead > .fw-seg:not(#_) { display: none; }
+  .wl-find > label:not(.wl-q) { flex: 1 1 0; } .wl-next { order: 3; } .wl-find > label:has(select) { border-right: 1px solid var(--line); }
+}

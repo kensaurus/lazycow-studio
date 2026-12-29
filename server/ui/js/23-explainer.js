@@ -1,6 +1,6 @@
 /* ---------- The explainer editor: a storyboard, the JSON one tab away (GAP 6, owner 27 Nov 2026: "is there a better
    uiux? script for example should have a human readable tab or line … honestly make effort in the uiux design") ----------
-   #/explainer/<slug>: the scripts on the left (search, status and topic chips, sort), one script on the right. Its head
+   #/explainer is the wall (69-wall.js). #/explainer/<slug>: the scripts on the left (search, status, topic, sort), one script on the right. Its head
    says the state, the length against the 15-60 s band, scenes, topic and facts, with Check, Preview frames, Save &
    render and Review. Five tabs: Storyboard (a filmstrip, width by seconds, coloured by kind, then the chosen scene's
    frame beside a form for its kind: words with a fit meter, a mark button, the length, a picture picker from the
@@ -21,18 +21,18 @@ var EXE_KIND = {
   card: ["camera", "#1d5fc2"], route: ["pin", "#00695c"], pair: ["layers", "#5b4bb5"], thermo: ["snow", "#0277bd"], compare: ["flow", "#6a1b9a"],
   clock: ["clock", "#5d4037"], bars: ["wave", "#ad1457"], icons: ["grid", "#37474f"], steps: ["chev-r", "#7a7a10"], quote: ["chat", "#6d4c41"], end: ["film", "#263238"],
   capacity: ["users", "#00838f"], elevation: ["chev-u", "#33691e"], plan: ["globe", "#4e6e2e"], myth: ["alert", "#bf360c"], type: ["type", "#283593"],
-  report: ["clapper", "#455a64"], inout: ["home", "#8d6e63"], screen: ["phone", "#1f6f8b"],
+  report: ["clapper", "#455a64"], inout: ["home", "#8d6e63"], screen: ["phone", "#1f6f8b"], draw: ["sparkle", "#c2185b"],
 };
 /* Where a scene's words sit: [em per line, most lines] at the smallest size (py/studio/explainer.py SCENES room). */
-var EXE_ROOM = { cover: [13.3, 3], number: [15.6, 2], tally: [15.6, 2], quote: [13.4, 4], screen: [15.6, 2], end: [16.0, 2], elevation: [15.6, 2], myth: [17.3, 3], type: [9.0, 3] };
+var EXE_ROOM = { cover: [13.3, 3], number: [15.6, 2], tally: [15.6, 2], quote: [13.4, 4], screen: [15.6, 2], draw: [13, 2], end: [16.0, 2], elevation: [15.6, 2], myth: [17.3, 3], type: [9.0, 3] };
 /* The kind's own fields, in the order the form shows them (the words, ja and en, and the length come first). */
 var EXE_FIELDS = {
-  cover: ["src", "kicker", "big", "source", "mascot"], number: ["value", "unit", "decimals", "kicker", "source"], tally: ["count", "kicker", "source"],
+  cover: ["src", "kicker", "big", "source", "mascot"], number: ["value", "unit", "decimals", "src", "kicker", "source"], tally: ["count", "kicker", "source"],
   checklist: ["items", "note", "kicker"], nogo: ["items", "note", "kicker"], card: ["src", "label", "kicker"], route: ["from", "to", "via", "kicker"],
-  pair: ["left", "right", "kicker"], thermo: ["value", "unit", "label", "compare", "min", "max", "kicker", "source"], compare: ["left", "right", "vs", "kicker", "source"],
-  clock: ["hours", "kicker"], bars: ["bars", "unit", "kicker", "source"], icons: ["items", "note", "kicker"], steps: ["steps", "kicker"], quote: ["by"], end: ["src", "lines", "mascot"],
+  pair: ["left", "right", "kicker"], thermo: ["value", "unit", "label", "compare", "min", "max", "kicker", "source"], compare: ["left", "right", "vs", "src", "kicker", "source"],
+  clock: ["hours", "kicker"], bars: ["bars", "unit", "kicker", "source"], icons: ["items", "note", "kicker"], steps: ["steps", "src", "kicker"], quote: ["src", "by"], end: ["src", "lines", "mascot"],
   capacity: ["value", "of", "icon", "unit", "kicker", "source"], elevation: ["value", "unit", "base", "from", "to", "kicker", "source"], plan: ["pins", "kicker"],
-  myth: ["myth", "fact", "kicker"], type: ["kicker"], report: ["src", "tod", "stamp", "kicker", "source"], inout: ["left", "right", "kicker"], screen: ["src", "kicker"],
+  myth: ["myth", "fact", "src", "kicker"], type: ["src", "kicker"], report: ["src", "tod", "stamp", "kicker", "source"], inout: ["left", "right", "kicker"], screen: ["src", "kicker"], draw: ["sky", "ground", "weather", "things", "source"],
 };
 var EXE_LIST = { items: { lo: 1, hi: 4 }, steps: { lo: 2, hi: 4 }, hours: { lo: 3, hi: 6 }, bars: { lo: 2, hi: 5 }, lines: { lo: 0, hi: 3 }, pins: { lo: 1, hi: 6 } };
 var EXE_NEW = {
@@ -47,6 +47,7 @@ var EXE_NEW = {
   capacity: { sec: 5, value: 5, of: 5, icon: "tent", unit: "", ja: "", en: "" }, elevation: { sec: 5, value: 0, unit: "m", ja: "", en: "" },
   plan: { sec: 5.5, pins: [{ ja: "", en: "" }, { ja: "", en: "" }], ja: "", en: "" }, myth: { sec: 6, myth: { ja: "", en: "" }, fact: { ja: "", en: "" }, ja: "", en: "" },
   type: { sec: 4, ja: "", en: "" }, screen: { sec: 4.5, src: "", ja: "", en: "" }, report: { sec: 4.5, src: "", ja: "", en: "" },
+  draw: { sec: 5, sky: "night", ground: "grass", things: [{ is: "campfire", x: 40, y: 74 }, { is: "person", x: 74, y: 75, do: "sway", mood: "happy" }], ja: "", en: "", say: "" },
   inout: { sec: 5.5, left: { icon: "star", ja: "", en: "", items: [] }, right: { icon: "kotatsu", ja: "", en: "", items: [] }, ja: "", en: "" },
 };
 /* BL-184: the explainer's look (shared/explainer-skins.json): id, page, ink, accent for each swatch ("tint": the script's accent on cream). */
@@ -69,7 +70,7 @@ const exeSvg = (name, size = 22) => `<svg class="exico" viewBox="0 0 24 24" widt
 /** One written line's width in em: Japanese 1, a space 0.3, anything else 0.56 (py/studio/explainer.py text_em). */
 function exeEm(s) {
   let w = 0;
-  for (const c of String(s || "").replace(/\*/g, "")) { const o = c.codePointAt(0); w += (o >= 0x3000 && o <= 0x9fff) || (o >= 0xff00 && o <= 0xffef) ? 1 : c === " " ? 0.3 : 0.56; }
+  for (const c of String(s || "").replace(/\*/g, "")) { const o = c.codePointAt(0); w += (o >= 0x3000 && o <= 0x9fff) || (o >= 0xff00 && o <= 0xffef) || (o >= 0x2100 && o <= 0x214f) ? 1 : c === " " ? 0.3 : 0.56; }
   return w;
 }
 /** How the words fit their place: each line's width against the room, and whether there are too many lines. */
@@ -86,6 +87,7 @@ function exeRoom(kind, path, sc = {}) {
   if (kind === "plan" && list === "pins") return leaf === "ja" ? [n <= 3 ? 15 : 9.5, 1] : null;
   if (kind === "myth" && f[1] === "ja") return [17, 2];
   if (kind === "elevation" && f[1] === "ja") return [f[0] === "from" ? 12 : 14, 1];
+  if (kind === "draw" && list === "things") return null;
   if (kind === "inout") return f[1] === "ja" ? [10, 2] : f[1] === "items" && f.length === 3 ? [14, 1] : null;
   if (leaf && leaf !== "ja") return null;
   if (list === "lines") return [30, 1];
@@ -212,8 +214,9 @@ function exAsset(id) {
   return EXE.assets[id];
 }
 /* The preview sheet (Explainer-Sheet: 4 a row, 270×480 each under a 44 px label), when one exists for this script. */
-function exSheet(slug) {
-  if (!slug || slug === "new") return null;
+function exSheet(sel) {
+  const slug = sel === "new" ? EX.sheetSlug : sel;  // a script not saved yet has its preview under its own name
+  if (!slug || (sel === "new" && !EX.sheetAt)) return null;
   const k = `${slug}|${EX.sheetAt}`;
   if (EXE.sheets[k] === undefined) {
     EXE.sheets[k] = null;
@@ -234,27 +237,28 @@ function exSheetCrop(sh, i, w) {
 /* ---------- the page ---------- */
 function exListHtml(rows) {
   const st = (x) => exState(x).cls, topics = [...new Set(rows.map((x) => x.topic).filter(Boolean))].sort();
-  const q = EXE.q.trim().toLowerCase();
-  const shown = rows.filter((x) => (!q || `${x.slug} ${x.title}`.toLowerCase().includes(q)) && (EXE.status === "all" || st(x) === EXE.status) && (!EXE.topic || x.topic === EXE.topic))
-    .sort((a, b) => EXE.sort === "title" ? String(a.title).localeCompare(String(b.title)) : EXE.sort === "length" ? (b.seconds || 0) - (a.seconds || 0) : (b.updated || 0) - (a.updated || 0));
-  const chip = (k, label, n) => `<button type="button" class="exchip${EXE.status === k ? " on" : ""}" data-exst="${k}" aria-pressed="${EXE.status === k}">${esc(label)}<span>${n}</span></button>`;
+  const terms = wlTerms(EXE.q);
+  const shown = rows.filter((x) => (!terms.length || terms.every((w) => wlNorm(`${x.slug} ${x.title} ${x.words || ""}`).includes(w))) && (EXE.status === "all" || st(x) === EXE.status) && (!EXE.topic || x.topic === EXE.topic))
+    .sort((a, b) => EXE.sort === "title" ? String(a.title).localeCompare(String(b.title)) : EXE.sort === "length" ? (b.seconds || 0) - (a.seconds || 0) : (b.r?.updated || b.updated || 0) - (a.r?.updated || a.updated || 0));
   const states = [["all", tr("st.all")], ["draft", tr("exe.s.draft")], ["making", tr("st.making")], ["review", tr("sub.review")], ["topost", tr("cx.ready")], ["scheduled", tr("st.scheduled")], ["posted", tr("st.posted")]]
-    .filter(([k]) => k === "all" || rows.some((x) => st(x) === k));
+    .filter(([k]) => k === "all" || k === EXE.status || rows.some((x) => st(x) === k));
+  const opt = (list, on) => list.map(([k, l]) => `<option value="${esc(k)}"${on === k ? " selected" : ""}>${esc(l)}</option>`).join("");
   return `<aside class="ex-list panel" aria-label="${esc(tr("ex.scripts"))}">
-    <div class="ex-lhead"><b>${esc(tr("ex.scripts"))}</b><span class="meta">${shown.length}/${rows.length}</span><span class="grow"></span><button class="sm" data-exsel="new" data-kind="do">${ico("plus", "sm")}${esc(tr("ex.new"))}</button></div>
-    <div class="ex-lfind">${ico("search", "sm")}<input type="search" data-exq value="${esc(EXE.q)}" placeholder="${esc(tr("exe.find"))}" aria-label="${esc(tr("exe.find"))}">
-      <select data-exsort aria-label="${esc(tr("exe.sort"))}">${[["updated", "exe.sort.updated"], ["title", "exe.sort.title"], ["length", "exe.sort.length"]].map(([k, l]) => `<option value="${k}"${EXE.sort === k ? " selected" : ""}>${esc(tr(l))}</option>`).join("")}</select></div>
-    <div class="ex-chips" role="toolbar" aria-label="${esc(tr("exe.status"))}">${states.map(([k, l]) => chip(k, l, k === "all" ? rows.length : rows.filter((x) => st(x) === k).length)).join("")}</div>
-    ${topics.length ? `<div class="ex-chips topics" role="toolbar" aria-label="${esc(tr("exe.topic"))}">${topics.map((t) => `<button type="button" class="exchip t${EXE.topic === t ? " on" : ""}" data-extopic="${esc(t)}" aria-pressed="${EXE.topic === t}">#${esc(tr(`exe.tp.${t}`) === `exe.tp.${t}` ? t : tr(`exe.tp.${t}`))}</button>`).join("")}</div>` : ""}
-    <ol class="ex-rows">${shown.map((x) => { const s = exState(x); return `<li><button class="ex-row${x.slug === EX.sel ? " sel" : ""}" data-exsel="${esc(x.slug)}" title="${esc([x.topic ? `#${x.topic}` : "", x.facts ? tr("exe.nfacts", { n: x.facts }) : ""].filter(Boolean).join(" · "))}" ${x.slug === EX.sel ? 'aria-current="true"' : ""}>
-      <span class="ex-th" style="background-image:url('${x.r?.hook ? thumb(x.r.hook, 120) + "&v=" + (x.r.updated || 0) : ""}')"></span>
-      <span class="ex-rt"><b class="clamp" lang="ja">${esc(vxTitle({ title: x.title, slug: x.slug }))}</b><span class="meta">${x.seconds ? `${x.seconds}s · ` : ""}<i class="dot s-${s.cls}"></i>${esc(s.text)}</span></span></button></li>`; }).join("") || `<li class="meta ex-none">${esc(tr("exe.nomatch"))}</li>`}</ol>
-    <details class="ex-add"${EX.added ? " open" : ""}><summary>${ico("folder", "sm")} ${esc(tr("ex.addfolder"))}</summary>
+    <div class="ex-lhead"><a class="btn" href="#/explainer" data-kind="open">${ico("grid", "sm")}${esc(tr("wl.back"))}</a><span class="grow"></span><button class="sm" data-exsel="new" data-kind="do">${ico("plus", "sm")}${esc(tr("ex.new"))}</button></div>
+    <label class="wl-q">${ico("search", "sm")}<span class="sr-only">${esc(tr("exe.find"))}</span><input type="search" data-exq value="${esc(EXE.q)}" placeholder="${esc(tr("exe.find"))}" autocomplete="off"></label>
+    <div class="ex-lfind"><select data-exst="1" aria-label="${esc(tr("exe.status"))}">${opt(states.map(([k, l]) => [k, `${l} ${k === "all" ? rows.length : rows.filter((x) => st(x) === k).length}`]), EXE.status)}</select>
+      ${topics.length ? `<select data-extopic="1" aria-label="${esc(tr("exe.topic"))}">${opt([["", tr("exe.anytopic")], ...topics.map((k) => [k, tr(`exe.tp.${k}`) === `exe.tp.${k}` ? k : tr(`exe.tp.${k}`)])], EXE.topic || "")}</select>` : ""}
+      <select data-exsort aria-label="${esc(tr("exe.sort"))}">${opt([["updated", tr("exe.sort.updated")], ["title", tr("exe.sort.title")], ["length", tr("exe.sort.length")]], EXE.sort)}</select></div>
+    <ol class="ex-rows">${shown.map((x) => { const s = exState(x), vid = x.r && !busyJob(x.r) ? reelVid(x.r) : ""; return `<li><button class="ex-row${x.slug === EX.sel ? " sel" : ""}" data-exsel="${esc(x.slug)}"${vid ? ` data-vid="${esc(vid)}"` : ""} title="${esc([x.topic ? `#${x.topic}` : "", x.facts ? tr("exe.nfacts", { n: x.facts }) : ""].filter(Boolean).join(" · "))}" ${x.slug === EX.sel ? 'aria-current="true"' : ""}>
+      <span class="ex-th" style="background-image:url('${x.r?.hook ? thumb(x.r.hook, 240) + "&v=" + (x.r.updated || 0) : ""}')"></span>
+      <span class="ex-rt"><b class="clamp" lang="ja">${esc(vxTitle({ title: x.title, slug: x.slug }))}</b><span class="meta">${x.seconds ? `${x.seconds}s · ` : ""}<i class="dot s-${s.cls}"></i>${esc(s.text)}</span></span></button></li>`; }).join("") || `<li class="meta ex-none">${esc(tr("exe.nomatch"))}</li>`}</ol></aside>`;
+}
+/** Scripts written elsewhere: a folder of them, added in one go. Under the start of a new script (68-pull.js). */
+const exAddHtml = () => `<details class="ex-add"${EX.added ? " open" : ""}><summary>${ico("folder", "sm")} ${esc(tr("ex.addfolder"))}</summary>
       <label class="meta" for="exFolder">${esc(tr("ex.folder"))}</label>
       <div class="row-tight"><input id="exFolder" data-exfolder value="${esc(EX.folder)}" placeholder="C:\\explainers" spellcheck="false"><button data-exadd="1" ${EX.busy ? "disabled" : ""} data-kind="do">${ico("check", "sm")}${esc(tr("ex.addgo"))}</button></div>
       ${EX.added ? `<p class="meta">${esc(tr("ex.added", { n: EX.added.made.length }))}${EX.added.failed.length ? ` · <span class="warnline">${esc(tr("ex.failed", { n: EX.added.failed.length }))}</span>` : ""}</p>` : ""}
-    </details></aside>`;
-}
+    </details>`;
 /* An explainer of an app that is connected to Mushi (39-app-mushi.js): is this render there? */
 function exMushiHtml(cur, r, job) {
   const m = cur?.mushi;
@@ -275,6 +279,7 @@ function exHeadHtml(cur, r, doc) {
     <div class="exh-title"><b class="clamp" lang="ja">${esc(EX.sel === "new" ? tr("ex.new") : vxTitle({ title: doc?.title || cur?.title, slug: EX.sel }))}</b>${pill}</div>
     <div class="exh-meta" id="exHeadMeta">${wait ? (EX.fail ? `<span class="exsum bad">${ico("alert", "sm")}${esc(tr("exe.notopen"))}</span>` : `<span class="exm">${esc(tr("exe.opening"))}</span>`) : `${len}<span class="exm">${ico("film", "sm")}${esc(tr("exe.nscenes", { n: sc.length }))}</span>${topic ? `<span class="exm">#${esc(topic)}</span>` : ""}<span class="exm">${ico("shield", "sm")}${esc(tr("exe.nfacts", { n: cited.length }))}</span>${exMushiHtml(cur, r, job)}${exSumHtml()}`}</div>
     <div class="exh-acts">
+      ${cur && EX.sel !== "new" && !r?.rendered && !job && !wait ? `<button class="icon" data-exdiscard="${esc(EX.sel)}" ${EX.busy ? "disabled" : ""} title="${esc(tr("exe.discard"))}" aria-label="${esc(tr("exe.discard"))}" data-kind="drop">${ico("trash", "sm")}</button>` : ""}
       <button data-excheck="1" ${EX.busy || wait ? "disabled" : ""} title="${esc(tr("exe.checktip"))}" data-kind="do">${ico("check", "sm")}${esc(tr("ex.check"))}</button>
       <button data-expreview="1" ${EX.busy || wait ? "disabled" : ""} title="${esc(tr("exe.previewtip"))}" data-kind="open">${ico("eye", "sm")}${esc(tr("exe.frames"))}</button>
       <button class="${reviewable ? "" : "primary"}" data-exsave="1" ${EX.busy || job || wait ? "disabled" : ""} title="Ctrl+S" data-kind="make">${ico("clapper", "sm")}${esc(tr("ex.save"))}</button>
@@ -290,7 +295,14 @@ function exSumHtml() {
 }
 function exMsgListHtml(list) {
   if (!list.length) return "";
-  return `<ul class="exmsgs">${list.map((m) => `<li class="${m.lv}"><button type="button" class="linkbtn" ${m.scene != null ? `data-exgo="${m.scene}"` : ""}>${ico(m.lv === "err" ? "alert" : "info", "sm")}<span>${esc(m.scene != null ? tr("exe.sceneat", { n: m.scene + 1 }) + (m.field ? ` · ${m.field}` : "") + ": " + m.text : m.raw)}</span></button></li>`).join("")}</ul>`;
+  // The same remark about many scenes is one line: seven times "may show people" hid the one that mattered.
+  const seen = new Map();
+  for (const m of list) {
+    const key = m.scene != null && /may show people/.test(m.text) ? "people" : "", at = key && seen.get(key);
+    if (at) at.also.push(m.scene + 1); else seen.set(key || m, { ...m, also: key ? [m.scene + 1] : null });
+  }
+  list = [...seen.values()].map((m) => (m.also ? { ...m, lv: m.lv, raw: tr("exe.peoplein", { n: [...new Set(m.also)].join(", ") }) } : m));
+  return `<ul class="exmsgs">${list.map((m) => `<li class="${m.lv}"><button type="button" class="linkbtn" ${m.scene != null ? `data-exgo="${m.scene}"` : ""}>${ico(m.lv === "err" ? "alert" : "info", "sm")}<span>${esc(m.also ? m.raw : m.scene != null ? tr("exe.sceneat", { n: m.scene + 1 }) + (m.field ? ` · ${m.field}` : "") + ": " + m.text : m.raw)}</span></button></li>`).join("")}</ul>`;
 }
 function exFilmHtml(doc) {
   const sc = doc?.scenes || [], times = exeTimes(sc), total = Math.max(1, times.length ? times[times.length - 1].b : 1), msgs = exeMsgs(EX.res);
@@ -309,6 +321,39 @@ function exFilmHtml(doc) {
     }).join("")}</div><button type="button" class="exadd" data-exaddkind="1" aria-expanded="${EXE.kindPick}" aria-label="${esc(tr("exe.addscene"))}" title="${esc(tr("exe.addscene"))}">${ico("plus", "sm")}</button></div>
     ${EXE.kindPick ? `<div class="exkinds" role="menu">${Object.keys(EXE_NEW).map((k) => `<button type="button" role="menuitem" data-exnewkind="${k}" style="--k:${EXE_KIND[k][1]}">${ico(EXE_KIND[k][0], "sm")}${esc(tr(`exe.k.${k}`))}</button>`).join("")}</div>` : ""}</div>`;
 }
+/* A drawn scene moves in the preview as it will in the film: the same code draws both (/api/explainers/drawing.js). Under
+   "less motion" one moment from the middle stands still. */
+function exDrawnReady() {
+  if (window.LazycowDrawn) return true;
+  if (!EXE.drawn) {
+    EXE.drawn = "coming";
+    const el = document.createElement("script"); el.src = "/api/explainers/drawing.js"; el.nonce = document.querySelector("script[nonce]")?.nonce || "";
+    const show = (how) => { EXE.drawn = how; if (page === "explainer" && atHome()) renderHome(true); };
+    el.onload = () => show("here"); el.onerror = () => show("failed");
+    document.head.append(el);
+  }
+  return false;
+}
+const exSkinNow = (doc) => (doc?.skin && doc.skin !== "auto" ? doc.skin : (EX.list?.scripts || []).find((x) => x.slug === EX.sel)?.skin || "");
+function exDrawnTick() {
+  const c = document.querySelector("canvas[data-exdraw]"), D = window.LazycowDrawn; if (!c || !D) { EXE.tick = 0; return; }
+  const doc = exDoc(), s = doc?.scenes?.[+c.dataset.exdraw]; EXE.tick = requestAnimationFrame(exDrawnTick);
+  if (!s || s.kind !== "draw" || document.hidden) return;
+  const still = moCalm(), sec = Number(s.sec) || 4, f = D.finishOf(exSkinNow(doc), doc.accent || "#c8321f");
+  let t = still ? sec * 0.6 : (performance.now() / 1000) % sec; if (f.on) t = Math.floor(t * f.on) / f.on;
+  if (still && EXE.drew === s) return;
+  EXE.drew = s; const scene = { ...s, things: (Array.isArray(s.things) ? s.things : []).filter((o) => o && D.THINGS[o.is] && Number.isFinite(o.x) && Number.isFinite(o.y)) };
+  c.style.filter = f.filter || ""; D.paint(c.getContext("2d"), t, scene, sec);
+  c.parentElement.querySelectorAll("[data-exsays]").forEach((el) => {
+    const o = s.things?.[+el.dataset.exsays]; if (!o) return; const p = D.placed(o, t);
+    el.hidden = p.own < 0 || (o.until !== undefined && t > o.until); el.style.left = `${p.x}%`; el.style.top = `${p.y}%`;
+  });
+}
+function exDrawnHtml(s, i) {
+  if (!exDrawnReady()) return `<span class="exmock-ico">${EXE.drawn === "failed" ? ico("alert") : "…"}</span>`;
+  cancelAnimationFrame(EXE.tick); EXE.drew = null; EXE.tick = requestAnimationFrame(exDrawnTick);
+  return `<canvas class="exmock-draw" data-exdraw="${i}" width="1080" height="1920" role="img" aria-label="${esc(tr("exe.k.draw"))}"></canvas>${(Array.isArray(s.things) ? s.things : []).map((o, j) => (o?.text ? `<i class="exsays ${o.is === "bubble" ? "b" : ""}" data-exsays="${j}" hidden style="font-size:${(11.6 * (Number(o.size) || 1)).toFixed(1)}px">${esc(o.text)}</i>` : "")).join("")}`;
+}
 /** Words with *marks* as the screen shows them: the marked part highlighted. */
 const exMarked = (s) => esc(String(s || "")).replace(/\*([^*]+)\*/g, "<mark>$1</mark>").replace(/\n/g, "<br>");
 function exPhoneHtml(doc, i) {
@@ -324,11 +369,12 @@ function exPhoneHtml(doc, i) {
   else if (view === "frame" && sh) body = `<div class="exphone-s" style="${exSheetCrop(sh, i, W)}"></div>`;
   else {
     const [icon, color] = EXE_KIND[s.kind] || ["info", "#555"], lib = exeLib(s.src), a = lib ? exAsset(lib.id) : null;
-    const pic = a?.thumbs?.[0] ? `<span class="exmock-pic" style="background-image:url('${thumb(a.thumbs[0], 320)}')"></span>` : "";
+    // A clip shows the moment it starts at, so moving "Starts at" shows what is chosen.
+    const pic = a?.kind === "video" && lib.start != null ? `<video class="exmock-pic" src="/proxy?id=${a.id ?? lib.id}#t=${lib.start}" data-exat="${lib.start}" ${a.thumbs?.[0] ? `poster="${thumb(a.thumbs[0], 320)}"` : ""} preload="auto" muted playsinline tabindex="-1" aria-hidden="true"></video>` : a?.thumbs?.[0] ? `<span class="exmock-pic" style="background-image:url('${thumb(a.thumbs[0], 320)}')"></span>` : "";
     const list = (s.items || s.steps || s.hours || s.bars || s.pins || []).slice(0, 6);
-    body = `<div class="exmock k-${esc(s.kind)}" style="--k:${color};zoom:${(W / 216).toFixed(3)}">${pic}
+    body = `<div class="exmock k-${esc(s.kind)}" style="--k:${color};zoom:${(W / 216).toFixed(3)}">${pic}${s.kind === "draw" ? exDrawnHtml(s, i) : ""}
       ${s.kicker ? `<span class="exmock-kick">${esc(s.kicker)}</span>` : ""}
-      ${s.big || s.value != null || s.count != null ? `<b class="exmock-big">${esc(s.big || (s.value != null ? `${s.value}${s.unit || ""}` : `×${s.count}`))}</b>` : `<span class="exmock-ico">${ico(icon)}</span>`}
+      ${s.big || s.value != null || s.count != null ? `<b class="exmock-big">${esc(s.big || (s.value != null ? `${s.value}${s.unit || ""}` : `×${s.count}`))}</b>` : s.kind === "draw" || (pic && (s.kind === "cover" || s.kind === "end")) ? "" : `<span class="exmock-ico">${ico(icon)}</span>`}
       <p class="exmock-ja" lang="ja">${exMarked(s.ja)}</p>${s.en ? `<p class="exmock-en">${exMarked(s.en)}</p>` : ""}
       ${list.length ? `<ul class="exmock-list">${list.map((x) => `<li>${x.icon ? exeSvg(x.icon, 16) : ""}${x.at ? `<b>${esc(x.at)}</b> ` : x.value != null ? `<b>${esc(x.value)}</b> ` : ""}<span lang="ja">${exMarked(x.ja)}</span></li>`).join("")}</ul>` : ""}
       ${s.source ? `<span class="exmock-src">${esc(s.source)}</span>` : ""}</div>`;
@@ -379,11 +425,12 @@ function exPickHtml() {
   const P = EXE.pick, items = P.items;
   return `<div class="expick" role="dialog" aria-label="${esc(tr("exe.choose"))}"><div class="row-tight">${ico("search", "sm")}<input type="search" data-expickq value="${esc(P.q)}" placeholder="${esc(tr("exe.picksearch"))}">
       <button type="button" class="sm${P.kind === "video" ? " on" : ""}" data-expickk="video">${esc(tr("exe.clips"))}</button><button type="button" class="sm${P.kind === "photo" ? " on" : ""}" data-expickk="photo">${esc(tr("exe.photos"))}</button>
+      <button type="button" class="sm${P.fresh ? " on" : ""}" data-expickfresh="1" aria-pressed="${!!P.fresh}">${esc(tr("exe.fresh"))}</button>
       <button type="button" class="sm" data-expickclose="1" aria-label="${esc(tr("w.cancel"))}">${ico("x", "sm")}</button></div>
     ${exAppPics().length ? `<div class="expick-grid app">${exAppPics().map((p) => `<button type="button" class="expick-it" data-expickapp="${esc(p.ref)}" title="${esc(p.name)}" aria-label="${esc(p.name)}" style="background-image:url('${p.url}')"></button>`).join("")}</div>` : ""}
     ${items == null ? `<div class="skel"><i></i><i></i></div>` : !items.length && exAppPics().length ? "" : !items.length ? `<p class="meta">${esc(tr("exe.picknone"))}</p>`
       : `<div class="expick-grid">${items.slice(0, 60).map((x) => `<button type="button" class="expick-it" data-expickid="${x.id}" title="${esc(`${x.id} · ${x.file} · ${(x.tags || []).join(", ")}`)}" style="background-image:url('${x.thumbs?.[0] ? thumb(x.thumbs[0], 160) : ""}')">
-        <span>${x.kind === "video" ? `${ico("play", "sm")}${exeClock(x.duration || 0)}` : ico("image", "sm")}</span>${(x.person || 0) >= 0.05 || (x.faces || 0) > 0 ? `<em title="${esc(tr("exe.people"))}">${ico("users", "sm")}</em>` : ""}<i>${x.id}</i></button>`).join("")}</div>`}</div>`;
+        <span>${x.kind === "video" ? `${ico("play", "sm")}${exeClock(x.duration || 0)}` : ico("image", "sm")}</span>${(x.person || 0) >= 0.05 || (x.faces || 0) > 0 ? `<em title="${esc(tr("exe.people"))}">${ico("users", "sm")}</em>` : ""}${x.usedIn?.length ? `<b title="${esc(tr("exe.usedin", { n: x.usedIn.length }))}">${x.usedIn.length}×</b>` : ""}<i>${x.id}</i></button>`).join("")}</div>`}</div>`;
 }
 function exIconPick(i, path, cur) {
   return `<div class="exicons" role="radiogroup" aria-label="${esc(tr("exe.f.icon"))}">${Object.keys(EXE_ICON).map((n) => `<button type="button" role="radio" aria-checked="${cur === n}" class="${cur === n ? "on" : ""}" data-exicon="scenes.${i}.${path}" data-v="${n}" title="${n}">${exeSvg(n, 20)}</button>`).join("")}</div>`;
@@ -416,6 +463,20 @@ function exObjHtml(i, key, sc, kind) {
   if (key === "compare") return `<fieldset class="exobj"><legend>${esc(t)}</legend>${exInput(i, "compare.value", { label: tr("exe.f.value"), kind: "number", sc })}${exWords(i, "compare.label", sc, kind, { rowsJa: 1 })}</fieldset>`;
   return `<fieldset class="exobj"><legend>${esc(t)}</legend>${exWords(i, key, sc, kind, { rowsJa: 1 })}</fieldset>`;
 }
+/* A drawn scene: what is in it, each with its place, its size and how it moves. The names come from shared/drawings.json;
+   anything finer (paths, times, moods) is under Code, or a sentence to your assistant. */
+const exDrawings = () => EX.list?.drawings || EX.drawings || { things: {}, skies: [], grounds: [], weathers: [], motions: [], text: [] };
+const exPick = (path, label, now, all, name = (v) => exWord(v)) => `<label class="exdw"><span>${esc(label)}</span><select data-exf="${path}" data-sel="1"><option value="">${esc(tr("exe.d.none"))}</option>${all.map((v) => `<option value="${esc(v)}"${now === v ? " selected" : ""}>${esc(name(v))}</option>`).join("")}</select></label>`;
+const exWord = (v) => (tr(`exe.d.${v}`) === `exe.d.${v}` ? v : tr(`exe.d.${v}`));
+function exThingsHtml(i, sc) {
+  const D = exDrawings(), list = Array.isArray(sc.things) ? sc.things : [], at = `scenes.${i}.things`;
+  const row = (o, j) => `<li class="exthing">${exPick(`${at}.${j}.is`, tr("exe.d.what"), o.is, Object.keys(D.things), (v) => D.things[v]?.[lang] || v)}
+    ${(D.text || []).includes(o.is) ? exInput(i, `things.${j}.text`, { label: tr("exe.d.text"), sc }) : exPick(`${at}.${j}.do`, tr("exe.d.do"), o.do, D.motions)}
+    ${exInput(i, `things.${j}.x`, { label: "←→ %", kind: "number", step: 1, sc })}${exInput(i, `things.${j}.y`, { label: "↑↓ %", kind: "number", step: 1, sc })}${exInput(i, `things.${j}.size`, { label: tr("exe.d.size"), kind: "number", step: 0.1, sc, ph: "1" })}
+    <button type="button" class="icon sm" data-exlist="${at}" data-op="del" data-j="${j}" ${list.length < 2 ? "disabled" : ""} aria-label="${esc(tr("exe.remove"))}">${ico("x", "sm")}</button></li>`;
+  return `<fieldset class="exobj exthings"><legend>${esc(tr("exe.f.things"))} <span class="meta">${list.length} / ${D.most || 24}</span></legend><ol>${list.map(row).join("")}</ol>
+    ${list.length < (D.most || 24) ? `<button type="button" class="sm" data-exlist="${at}" data-op="add">${ico("plus", "sm")}${esc(tr("exe.additem"))}</button>` : ""}<p class="meta">${esc(tr("exe.d.more"))}</p></fieldset>`;
+}
 /* The scene's facts: chips for each it cites, a search over the registry to attach one, and each number in its words
    marked grounded or not (from the checker's sentences). */
 function exFactsHtml(i, sc) {
@@ -437,6 +498,8 @@ function exFormHtml(doc, i) {
     if (k === "src") return exMediaHtml(i, "src", sc);
     if (["items", "steps", "hours", "bars", "lines", "pins"].includes(k)) return exListHtml2(i, k, sc, kind);
     if (["from", "to", "left", "right", "label", "compare", "myth", "fact"].includes(k)) return exObjHtml(i, k, sc, kind);
+    if (k === "things") return exThingsHtml(i, sc);
+    if (["sky", "ground", "weather"].includes(k)) return `<div class="exfield">${exPick(`scenes.${i}.${k}`, tr(`exe.d.${k}`), sc[k], exDrawings()[`${k}s`.replace("skys", "skies")] || [])}</div>`;
     if (k === "icon") return `<div class="exfield"><label>${esc(tr("exe.f.icon"))}</label>${exIconPick(i, "icon", sc.icon)}</div>`;
     if (k === "tod" || k === "stamp") {
       const opts = k === "tod" ? [["", "sk.tod.auto"], ["morning", "sk.tod.morning"], ["day", "sk.tod.day"], ["dusk", "sk.tod.dusk"], ["night", "sk.tod.night"]] : [["", "sk.stamp.on"], ["false", "sk.stamp.off"]];
@@ -453,6 +516,7 @@ function exFormHtml(doc, i) {
       <button type="button" class="icon sm" data-exdel="${i}" title="${esc(tr("exe.del"))}" aria-label="${esc(tr("exe.del"))}" ${doc.scenes.length <= 1 ? "disabled" : ""}>${ico("trash", "sm")}</button></div>
     ${exMsgListHtml(m)}
     ${exWords(i, "", sc, kind, { rowsJa: (EXE_ROOM[kind] || [0, 2])[1] })}
+    ${exInput(i, "say", { label: tr("exe.f.say"), rows: 2, sc, ph: tr("exe.say.ph") })}
     <div class="exgrid">${(EXE_FIELDS[kind] || []).map(field).join("")}</div>
     ${exFactsHtml(i, sc)}</div>`;
 }
@@ -474,13 +538,13 @@ function exSoundHtml(doc) {
   const opt = (val, text, on) => `<option value="${esc(val)}" ${on ? "selected" : ""}>${esc(text)}</option>`, tracks = EX.list?.music || [];
   const pick = (k, label, body) => `<label><span class="meta">${esc(label)}</span><select data-exsound="${k}">${body}</select></label>`;
   return `<div class="sk-row exsound">
-    ${pick("voice", tr("pf_a.voice"), opt("off", tr("pf_a.v.off"), who === "off") + voices.map((x) => opt(x.id, x.natural ? vcName(x) : `${tr("pf_a.v.computer")}: ${x.name}`, x.id === who)).join(""))}
+    ${pick("voice", tr("pf_a.voice"), opt("off", tr("pf_a.v.off"), who === "off") + voices.map((x) => opt(x.id, x.natural ? vcFull(x) : `${tr("pf_a.v.computer")}: ${x.name}`, x.id === who)).join(""))}
     ${pick("music", tr("pf_a.music"), (tracks.length ? opt("auto", tr("pf_a.m.lib"), m === "auto") : "") + opt("made", tr("pf_a.m.auto"), m === "made" || (m === "auto" && !tracks.length)) + opt("off", tr("pf_a.m.off"), m === "off")
       + tracks.map((t) => opt(`lib:${t.id}`, t.title, m.id === t.id)).join(""))}
     ${pick("effects", tr("pf_a.fx"), ["full", "soft", "off"].map((x) => opt(x, tr(`pf_a.fx.${x}`), x === fx)).join(""))}</div>`;
 }
 function exBoardHtml(doc) {
-  return `${exSkinHtml(doc)}${exSoundHtml(doc)}${exFilmHtml(doc)}<div class="exscene">${exPhoneHtml(doc, EXE.scene)}${exFormHtml(doc, EXE.scene)}</div>`;
+  return `${plStripHtml()}${exSkinHtml(doc)}${exSoundHtml(doc)}${exFilmHtml(doc)}<div class="exscene">${exPhoneHtml(doc, EXE.scene)}${exFormHtml(doc, EXE.scene)}</div>`;
 }
 function exReadHtml(doc) {
   const lines = exeReadLines(doc, EXE.facts?.available ? exFactMap() : null, (k) => tr(`exe.k.${k}`).toUpperCase());
@@ -502,7 +566,8 @@ function exCapHtml(doc) {
     <section class="excap ig"><h3>${netLogo("instagram", "sm")} Instagram · Facebook</h3>
       <label>${esc(tr("exe.cap.caption"))} ${count(igFull.length, 2200)}</label>${ta("ig", 5, "")}
       <div class="excap-prev"><p lang="ja">${esc(igFull).replace(/\n/g, "<br>")}</p></div></section>
-    <section class="excap tags"><h3>${ico("type", "sm")} ${esc(tr("exe.cap.tags"))}</h3><input data-exf="tags" data-tags="1" value="${esc(tags.join(", "))}" lang="ja">${why("exe.cap.tagshint")}</section></div>`;
+    <section class="excap tags"><h3>${ico("type", "sm")} ${esc(tr("exe.cap.tags"))}</h3><input data-exf="tags" data-tags="1" value="${esc(tags.join(", "))}" lang="ja">${why("exe.cap.tagshint")}</section>
+    <section class="excap ask"><label class="meta"><input type="checkbox" data-exf="ask" ${doc?.ask ? "checked" : ""}> ${esc(tr("exe.cap.ask"))}</label>${why("exe.cap.asktip")}</section></div>`;
 }
 function exFactsTabHtml(doc) {
   const fm = exFactMap(), cited = exeCited(doc), rep = EX.res?.repeats?.facts || [], today = new Date().toISOString().slice(0, 10);
@@ -537,6 +602,10 @@ function renderExplainer() {
   // Until the reels and this script have loaded, look again shortly (a first visit by address had nothing to repaint it).
   const again = () => { clearTimeout(EXE.retry); EXE.retry = setTimeout(() => { if (page === "explainer") { if (atHome()) renderHome(true); else again(); } }, 800); };
   if (!overviewLoaded) { $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.explainer")])}</div>${loadingHtml(tr("nav.explainer"))}`; again(); return; }
+  if (EX.wall) {  // every explainer on the wall; one script has its own address (69-wall.js)
+    $("#home").innerHTML = `<div class="pagehead rhead">${crumbs([tr("nav.reels"), "#/reels"], [tr("nav.explainer")])}${why("ex.lead")}<span class="grow"></span>${wlViewHtml()}<a class="btn primary" href="#/explainer/new" data-kind="make">${ico("plus", "sm")}${esc(tr("ex.new"))}</a></div>${EX.list ? wlHtml() : loadingHtml(tr("nav.explainer"))}`;
+    return;
+  }
   const rows = exRows().map((x) => ({ ...x, ...((EX.list?.scripts || []).find((s) => s.slug === x.slug) || {}), r: x.r }));
   if (!EX.sel) exOpen(rows[0]?.slug || "new");
   const cur = rows.find((x) => x.slug === EX.sel) || null, r = cur?.r || null;
@@ -550,11 +619,11 @@ function renderExplainer() {
     : tab === "read" ? exReadHtml(doc) : tab === "captions" ? exCapHtml(doc) : tab === "facts" ? exFactsTabHtml(doc) : exBoardHtml(doc);
   const focus = exFocusKeep();
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.reels"), "#/reels"], [tr("nav.explainer")])}${why("ex.lead")}</div>
-    <div class="ex-md">${exListHtml(rows)}<section class="ex-detail panel" aria-label="${esc(cur?.title || EX.sel || "")}">${exHeadHtml(cur, r, doc)}
+    <div class="ex-md${EX.start && EX.sel === "new" ? " start" : ""}">${EX.start && EX.sel === "new" ? "" : exListHtml(rows)}<section class="ex-detail panel" aria-label="${esc(cur?.title || EX.sel || "")}">${EX.start && EX.sel === "new" ? `${plStartHtml()}</section></div>` : `${exHeadHtml(cur, r, doc)}
       ${EXE.sumOpen && EX.res ? `<div class="exsumlist">${exMsgListHtml(exeMsgs(EX.res))}</div>` : ""}
       <nav class="extabs" role="tablist" aria-label="${esc(tr("nav.explainer"))}">${EX_TABS.map(([k, l, ic]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? "on" : ""}" data-extab="${k}">${ico(ic, "sm")}<span>${esc(tr(l))}</span></button>`).join("")}</nav>
       <div class="extab-b t-${tab}">${body}</div>
-      ${r ? `<div class="ex-out">${r.rendered && !r.house ? netStrip(r) : ""}${vxNumHtml(r, true)}</div>` : ""}</section></div>`;
+      ${r ? `<div class="ex-out">${r.rendered && !r.house ? netStrip(r) : ""}${vxNumHtml(r, true)}</div>` : ""}</section></div>`}`;
   exFocusRestore(focus);
   if (tab === "code") exCodeSync();
   document.getElementById(`exb${EXE.scene}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -574,6 +643,7 @@ function exFocusRestore(f) {
 function exPaintMarks() {
   const doc = exDoc();
   const meta = document.getElementById("exHeadMeta"); if (meta) { const s = meta.querySelector(".exsum"); if (s) s.outerHTML = exSumHtml(); else meta.insertAdjacentHTML("beforeend", exSumHtml()); }
+  const strip = document.getElementById("plStrip"); if (strip) strip.outerHTML = plStripHtml();
   const film = document.getElementById("exFilm"); if (film && doc) film.outerHTML = exFilmHtml(doc);
   const code = document.querySelector(".excode-n"); if (code && EXE.tab === "code" && !document.activeElement?.matches?.("[data-extext]")) renderHome(true);
   document.querySelectorAll("#home [data-exf]").forEach((el) => {
@@ -604,12 +674,13 @@ document.addEventListener("input", (e) => {
     if (!cur) return;
     const start = t.dataset.part === "start" ? +t.value : cur.start || 0, len = t.dataset.part === "len" ? +t.value : cur.len || sec;
     exSetPath(doc, path, `lib:${cur.id}@${start}+${len}`); exCommit(doc, false);
+    const film = document.querySelector("#home video.exmock-pic"); if (film && t.dataset.part === "start") film.currentTime = start;  // the picture follows the slider
     t.closest("label").firstChild.textContent = tr(t.dataset.part === "start" ? "exe.inpoint" : "exe.cliplen", { t: exeClock(start), s: len });
     return;
   }
   if (!t.matches?.("[data-exf]") || t.dataset.sel) return;
   const doc = exClone(exDoc() || {});
-  let v = t.value;
+  let v = t.type === "checkbox" ? t.checked : t.value;  // unticked is said: a missing "ask" keeps the one the script had
   if (t.dataset.num) v = v === "" ? undefined : Number(v);
   else if (t.dataset.tags) v = v.split(/[,、\n]/).map((x) => x.trim()).filter(Boolean);
   exSetPath(doc, t.dataset.exf, v); exCommit(doc, false);
@@ -619,6 +690,8 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (t.matches?.("[data-exsort]")) { EXE.sort = t.value; renderHome(true); return; }
+  if (t.matches?.("[data-exst]")) { EXE.status = t.value; renderHome(true); return; }
+  if (t.matches?.("[data-extopic]")) { EXE.topic = t.value; renderHome(true); return; }
   if (t.matches?.("[data-exsound]")) {
     const doc = exClone(exDoc()), k = t.dataset.exsound, v = t.value;
     if (k === "voice") { if (v === "off") delete doc.voice; else doc.voice = { ...(typeof doc.voice === "object" ? doc.voice : {}), kind: "computer", id: v }; }
@@ -626,15 +699,19 @@ document.addEventListener("change", (e) => {
     else if (v === "full") delete doc.effects; else doc.effects = v;
     exCommit(doc); return;
   }
-  if (t.matches?.("[data-exf][data-sel]")) { const doc = exClone(exDoc()); const v = t.value; exSetPath(doc, t.dataset.exf, v === "" ? undefined : v === "true" ? true : v === "false" ? false : v); exCommit(doc); return; }
+  if (t.matches?.("[data-exf][data-sel]")) { const doc = exClone(exDoc()); const v = t.value; exSetPath(doc, t.dataset.exf, v === "" ? undefined : v === "true" ? true : v === "false" ? false : v); if (/\.things\.\d+\.is$/.test(t.dataset.exf)) exSetPath(doc, t.dataset.exf.replace(/is$/, "of"), undefined); exCommit(doc); return; }
   if (t.matches?.("[data-exf], [data-exclip]") && page === "explainer") renderHome(true);
 });
 async function exPickSearch() {
   const P = EXE.pick; if (!P) return;
   P.items = null; renderHome(true);
-  try { const r = await post("/api/library", { query: P.q, filters: P.kind ? { kind: P.kind } : {}, limit: 120 }); if (EXE.pick === P) P.items = r.items || []; }
+  try { const r = await post("/api/library", { query: P.q, filters: { ...(P.kind ? { kind: P.kind } : {}), ...(P.fresh ? { unused: true } : {}) }, limit: 120 }); if (EXE.pick === P) P.items = r.items || []; }
   catch (err) { if (EXE.pick === P) P.items = []; toast(`${ico("alert", "sm")} ${esc(err.message)}`); }
-  if (page === "explainer" && atHome()) renderHome(true);
+  if (page !== "explainer" || !atHome()) return;
+  renderHome(true);
+  if (EXE.pick !== P || P.seen) return;
+  P.seen = true;  // opened below the visible part: brought into view once, when its pictures are there
+  requestAnimationFrame(() => { document.querySelector("#home .expick")?.scrollIntoView({ block: "start" }); document.querySelector("#home [data-expickq]")?.focus({ preventScroll: true }); });
 }
 function exMarkSel(path) {
   const el = document.querySelector(`#home [data-exf="${path}"]`); if (!el) return;
@@ -645,13 +722,11 @@ function exMarkSel(path) {
   el.dispatchEvent(new Event("input", { bubbles: true })); renderHome(true);
 }
 document.addEventListener("click", (e) => {
-  const t = e.target.closest?.("[data-extab],[data-exretry],[data-exst],[data-extopic],[data-exi],[data-exaddkind],[data-exnewkind],[data-exsec],[data-exdup],[data-exdel],[data-exmark],[data-expick],[data-expickid],[data-expickk],[data-expickclose],[data-exicon],[data-exlist],[data-exfactadd],[data-exfactdel],[data-exgo],[data-exv],[data-exformat],[data-excopyread],[data-exsumopen],[data-exskin]");
+  const t = e.target.closest?.("[data-extab],[data-exretry],[data-exi],[data-exaddkind],[data-exnewkind],[data-exsec],[data-exdup],[data-exdel],[data-exmark],[data-expick],[data-expickid],[data-expickk],[data-expickfresh],[data-expickclose],[data-exicon],[data-exlist],[data-exfactadd],[data-exfactdel],[data-exgo],[data-exv],[data-exformat],[data-excopyread],[data-exsumopen],[data-exskin]");
   if (!t || page !== "explainer") return;
   const d = t.dataset, doc0 = exDoc();
   if (d.exretry) { exAgain(); renderHome(true); return; }
   if (d.extab) { EXE.tab = d.extab; try { localStorage.setItem("lc.ex.tab", EXE.tab); } catch { /* private window */ } renderHome(true); return; }
-  if (d.exst) { EXE.status = d.exst; renderHome(true); return; }
-  if (d.extopic != null) { EXE.topic = EXE.topic === d.extopic ? "" : d.extopic; renderHome(true); return; }
   if (d.exsumopen) { EXE.sumOpen = !EXE.sumOpen; renderHome(true); return; }
   if (d.exgo != null) { EXE.scene = +d.exgo; EXE.tab = "board"; EXE.view = ""; EXE.sumOpen = false; renderHome(true); return; }
   if (d.exi != null) { if (EXE.scene !== +d.exi) { EXE.scene = +d.exi; EXE.view = ""; EXE.pick = null; renderHome(true); document.getElementById(`exb${EXE.scene}`)?.focus(); } return; }
@@ -670,6 +745,7 @@ document.addEventListener("click", (e) => {
   if (d.exdel != null) { const i = +d.exdel; if (sc.length > 1) askDrop(tr("exe.delask", { n: i + 1 }), tr("ask.del")).then((ok) => { if (!ok) return; sc.splice(i, 1); EXE.scene = Math.max(0, Math.min(i, sc.length - 1)); exCommit(doc); }); return; }
   if (d.expick) { EXE.pick = EXE.pick?.path === d.expick ? null : { path: d.expick, q: "", kind: "", items: null }; renderHome(true); if (EXE.pick) { exPickSearch(); if (!PV.view) pvLoad().then(() => renderHome(true)); } return; }
   if (d.expickk) { EXE.pick.kind = EXE.pick.kind === d.expickk ? "" : d.expickk; exPickSearch(); return; }
+  if (d.expickfresh) { EXE.pick.fresh = !EXE.pick.fresh; exPickSearch(); return; }
   if (d.expickapp) { exSetPath(doc, EXE.pick.path, d.expickapp); EXE.pick = null; EXE.view = "live"; exCommit(doc); return; }
   if (d.expickid) {
     const it = (EXE.pick?.items || []).find((x) => x.id === +d.expickid), path = EXE.pick.path, owner = exGet(doc, path.split(".").slice(0, 2).join(".")), sec = Number(owner?.sec) || 4;
@@ -681,7 +757,7 @@ document.addEventListener("click", (e) => {
   if (d.exicon) { exSetPath(doc, d.exicon, d.v); exCommit(doc); return; }
   if (d.exlist) {
     const list = exGet(doc, d.exlist) || [], j = +d.j, name = d.exlist.split(".").pop();
-    if (d.op === "add") list.push(name === "lines" || /\.(left|right)\.items$/.test(d.exlist) ? "" : name === "hours" ? { at: "12:00", ja: "", en: "" } : name === "bars" ? { value: 1, ja: "", en: "" } : (exGet(doc, d.exlist.split(".").slice(0, 2).join("."))?.kind === "icons" ? { icon: "star", ja: "", en: "" } : { ja: "", en: "" }));
+    if (d.op === "add") list.push(name === "things" ? { is: "star", x: 50, y: 45, do: "bob" } : name === "lines" || /\.(left|right)\.items$/.test(d.exlist) ? "" : name === "hours" ? { at: "12:00", ja: "", en: "" } : name === "bars" ? { value: 1, ja: "", en: "" } : (exGet(doc, d.exlist.split(".").slice(0, 2).join("."))?.kind === "icons" ? { icon: "star", ja: "", en: "" } : { ja: "", en: "" }));
     else if (d.op === "del") list.splice(j, 1);
     else if (d.op === "up" && j > 0) [list[j - 1], list[j]] = [list[j], list[j - 1]];
     exSetPath(doc, d.exlist, list); exCommit(doc); return;
@@ -718,6 +794,6 @@ document.addEventListener("keydown", (e) => {
    editor's exe.k.* / exe.f.* names. */
 EX_KINDS.push(["capacity", "value, of (1-12), icon?, unit?, source?"], ["elevation", "value, unit?, base?, from?: {ja, en}, to?: {ja, en}, source?"],
   ["plan", "pins: [{ja, en, icon?, x?, y?}] 1-6"], ["myth", "myth: {ja, en}, fact: {ja, en}"], ["type", "ja (one big phrase), en?"],
-  ["report", "src, tod?, stamp?, source?"], ["screen", "src (app:<app>/<picture>)"], ["inout", "left / right: {ja, en, icon | src, items?: [..] up to 3}"],
+  ["draw", "things: [{is, x, y, size?, do?, mood?, at?, to?: {x, y, by}}], sky?, ground?, weather?, say?"], ["report", "src, tod?, stamp?, source?"], ["screen", "src (app:<app>/<picture>)"], ["inout", "left / right: {ja, en, icon | src, items?: [..] up to 3}"],
   ["(skin)", "paper, contour, blueprint, chalk, riso, signboard, cutout; leave it out for the one seen least lately"]);
 for (const L of Object.keys(I18N)) for (const [k, v] of Object.entries(I18N[L])) { const m = /^sk\.([kf])\.(.+)$/.exec(k); if (m && I18N[L][`exe.${m[1]}.${m[2]}`] == null) I18N[L][`exe.${m[1]}.${m[2]}`] = v; }

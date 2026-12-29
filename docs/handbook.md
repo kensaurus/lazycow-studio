@@ -168,11 +168,13 @@ The studio only reads the folder. It never changes, moves or deletes your files,
 
 ### Make
 
-![Make › Videos: the list on the left, the reel as tall as the window, and where it goes on the right](img/pages/reels.gif)
+![Make › Videos: every video as a picture, and the chosen one playing beside them](img/pages/reels.gif)
 
-On a wide window (1200 px and up) **Videos** is one desk: the list on the left, with what to show and at which stage above it; the reel as tall as the window; and on the right what it is, what you can do with it and where it went. J and K go through the reels, Space plays, Enter opens the editor, F fills the screen. The grid button at the top shows the cards instead, and a smaller window always does:
+**Videos** and **Explainers** open on the wall: every video as a picture. One search box finds a word in the title, the theme or anywhere on screen (press `/`). One tab per stage (not made yet, being made, to review, approved, scheduled, posted, not posting) shows how many there are, and the count follows the search. Hover a picture to preview it. Click it to play it beside the wall, with its facts, where it went and what you can do. Double-click, or press Enter, to open it. The arrow keys move, Space plays, Esc closes. The key at the right of the search is the next step for that tab: review what waits, make ten drafts, open the week, or see the results. The address keeps the search, so Back and a bookmark return to it.
 
-The page opens on the reels waiting for you. Two rows above them choose what is listed: the kind (reels, site walks, explainers, long cuts, long videos, photo posts) and the stage (being made, to review, approved, scheduled, posted, not posting), each with its count. The line beside the tabs says how many reels your unused footage is still enough for, and how many more by reusing clips. Then every reel. A card of a measured reel says how it did as a multiple of a typical post (**1.4×**). **Group by** sorts them by kind, by stage, or by **When made** (today, yesterday, then each day of the last week, then by month; the default). With no filter on, every group folds to one line with its counts and first pictures, so the page stays within two screens; click a line to open it (it stays open while you are on the page). With a filter or **Make reels** open, the two newest groups are open with one row of cards each (**Show all** for the rest), and the later groups and the house reels fold. Beside the state filter, **Every theme** and **Every network** narrow the reels to one theme or to those booked or out on one network. A card shows where the reel is booked or out; hover it for **Post**, **New version**, **Other opening** and **Don't post**. Move the mouse across a card's picture to scrub through the reel (it loads only while you point at it; a click still opens the reel, and the play button plays it with sound). A reel that is not posting says why: rejected in review, replaced by a new cut, or set aside. A person badge means someone can be recognised and has not agreed yet.
+The buttons at the top right choose how to look: small pictures, large pictures, or **One at a time** (a window 1200 px and wider): the list on the left, the reel as tall as the window, and on the right what it is and where it went. There J and K go through the reels and F fills the screen.
+
+The line beside the tabs says how many reels your unused footage is still enough for, and how many more by reusing clips. A measured reel says how it did as a multiple of a typical post (**1.4×**). The date on a picture marks the first one of a day, a week or a month.
 
 ![Make › New video: pick themes, then make them; the reels waiting for review below](img/make-reels.webp)
 
@@ -396,7 +398,7 @@ If **Runs by itself** is off, also press **Post › Plan posts › Everything** 
 | Send late posts | Sends posts that came due while the computer was off, if they are up to 2 hours late. Later posts are marked missed, so nothing goes out days late without warning. | When the studio starts |
 | Set aside failures | Marks a failed booking "replaced" when the same day was booked again. | Every hour |
 | Check sign-ins | Warns days before a Facebook token or a Bluesky sign-in runs out. | Once a day |
-| Approve explainers that pass the fact check | Off until you turn it on. Before each plan, approves the rendered explainers whose render is of the script as it is now, whose render passed its quality check, whose every on-screen number comes from a sourced fact, and with no face on screen. The others wait in **Review**; the fold lists each with the reason. Reels made from footage always wait for you. | Before each **Book posts** |
+| Approve explainers that pass the fact check | Off until you turn it on. Before each plan, approves the rendered explainers whose render is of the script as it is now, whose render passed its quality check, whose every on-screen number comes from a sourced fact, and with no face on screen. An explainer with **Ask me before it goes out** ticked (Captions; AI agents tick it by themselves) always waits. The others wait in **Review**; the fold lists each with the reason. Reels made from footage always wait for you. | Before each **Book posts** |
 | Start with Windows | Starts the studio when you sign in, so all of the above keeps running. | At sign-in |
 
 Two more jobs run with no switch on that list:
@@ -560,6 +562,21 @@ waits in **Review** like every reel: only the ones you approve are planned and p
 Stories, Facebook, Bluesky), and their numbers show on their cards with every other video's. To have the studio approve
 the ones that pass every check, turn on **Post › Runs by itself › Approve explainers that pass the fact check**.
 
+**Start from a question.** A new script opens with five short lines: what people ask you, the short answer, the reason
+that surprises, what you do about it, and one thing to do next. Choose how it opens (question, myth, mistake, number or
+mystery) and press **Write the script**: the scenes, the captions and a moving clip for the first picture are filled in,
+and you change what you like. Beside it stands **What people ask**: questions from the comments the studio has read, the
+ones you add yourself, and the topics under **Your answers**. The ones no video answers yet come first.
+
+**Will people stay and press?** Above the storyboard are up to twelve marks: the first line gives a reason to stay, it is
+short, the first picture moves, no more than 7 seconds in a row pass without a picture, the answer comes early, a reason follows, your name comes last, there is one thing to do
+next, the idea is shown and not only written, an app's screen is seen whole, the film is not built like the ones around it,
+and it opens differently from your last ones. Press a mark to read why it matters, with the source where there is
+one; a mark that needs a look also opens its scene. They are advice: a script can be saved without them, and no recipe
+can promise views. In Review, a reel's headline gets the same look (`GET /api/opening`). The recipes and the words of the
+marks are in `shared/pulls.json`; the reading is `py/studio/pull.py`. An AI agent has the same three steps as tools:
+`video_ideas`, `check_script` and `save_script`.
+
 A script is one JSON file:
 
 ```json
@@ -574,18 +591,21 @@ A script is one JSON file:
 `ja` is the main line on screen, in any language; `en` is a smaller line under it, and can stay empty. A cover and an end
 need no picture. Pictures come from the library: `lib:<id>` for a photo, `lib:<id>@<start>+<seconds>` for a clip (**Footage › Library**
 shows each id). `app:<app>/<picture>` is a picture of an app you added under **Make › App videos**. Words between `*` get the highlighter. Every scene has `kind`, `sec` (2-10), `ja`, optional `en` and
-`kicker`; then, by kind: `cover` (src?, big?, source?, mascot?), `number` (value, unit?, decimals?, source?), `tally`
+`kicker`; then, by kind: `cover` (src?, big?, source?, mascot?), `number` (value, unit?, decimals?, src?, source?), `tally`
 (count 1-45), `checklist` / `nogo` (items 1-4, note?), `card` (src, label?), `route` (from, to, via?), `pair` (left,
 right: a photo or one of the icons), `thermo` (value, unit?, label?, compare?, min?, max?, source?), `compare` (left,
-right: value and words, vs?), `clock` (hours: 3-6 of `{at: "07:00", ja, en}`), `bars` (2-5 of `{value, ja, en, shown?}`,
+right: value and words, vs?, src?), `clock` (hours: 3-6 of `{at: "07:00", ja, en}`), `bars` (2-5 of `{value, ja, en, shown?}`,
 unit?), `icons` (3-6 of `{icon, ja, en}`: tent, car, kotatsu, laptop, wifi, shower, fire, star, snowflake, mountain,
-mug, sun, moon, toilet, dumbbell, parking), `steps` (2-4), `quote` (by?) and `end` (src?, lines? up to 3, mascot?).
+mug, sun, moon, toilet, dumbbell, parking), `steps` (2-4, src?), `quote` (src?, by?) and `end` (src?, lines? up to 3, mascot?).
 Eight more: `capacity` (value of `of` 1-12 slots fill with a drawn icon?, unit?, source?), `elevation` (value, unit?,
 base?, from?, to?, source?: a line climbs to the height), `plan` (1-6 pins `{ja, en, x?, y?}` on a drawn site plan, a
-numbered key under it), `myth` (myth and fact, each `{ja, en}`: the myth struck through, the fact stamped), `type` (one
-big phrase, up to 3 lines), `report` (src: the picture full screen with the date it was shot and 朝 昼 夕 夜 from the
+numbered key under it), `myth` (myth and fact, each `{ja, en}`, src?: the myth struck through, the fact stamped), `type` (one
+big phrase, up to 3 lines, src?), `report` (src: the picture full screen with the date it was shot and 朝 昼 夕 夜 from the
 library; tod? and stamp? override them) `inout` (left and right, each `{ja, en, icon | src, items?}` with up to 3
-short lines) and `screen` (src: an app's screen, as wide as the words above it; a tall one moves up while it is read). Their numbers are held to the cited facts like every other scene's.
+short lines) `screen` (src: an app's screen, as wide as the words above it; a tall one moves up while it is read) and `draw` (a moving
+drawing: `things`, a list of `{is, x, y}` with a size, a motion, a mood, a time and a path; `sky?`, `ground?`, `weather?`; every
+name is in `shared/drawings.json`, and each page style finishes the picture its own way: cut paper, print dots, chalk). Their numbers are held to the cited facts like every other scene's.
+With a `src`, a number, a quote, a big phrase, steps, a comparison or a myth stands on that clip or photo under a dark veil; without one it is on the style's page.
 A whole explainer runs 15 to 60 seconds with 3 to 12 scenes.
 
 **The look.** `"skin"` picks one of seven visual styles: `paper` (hand drawn on paper, the first one), `contour`
@@ -599,7 +619,7 @@ now, then keeps it for that explainer, so a new render looks the same and explai
 
 | Setting | In a script | What it does |
 |---|---|---|
-| Voice | `"voice": "off"` (the default), or `{ "kind": "computer", "id": "", "speed": 1 }` | Reads each scene's main line aloud with the natural voice (once downloaded in **App videos › Voice**) or one Windows or macOS already has. Free, and nothing is sent. The music steps back while it speaks. A line too long for its scene is read a little faster; if it still does not fit, that scene stays silent and **Check** says so beforehand. |
+| Voice | `"voice": "off"` (the default), or `{ "kind": "computer", "id": "", "speed": 1 }`, and `"readings": { "0℃": "れい度" }` for words it says wrong (the screen keeps yours) | Reads each scene's main line aloud with the natural voice (once downloaded in **App videos › Voice**) or one Windows or macOS already has. Free, and nothing is sent. The music steps back while it speaks. A line too long for its scene is read a little faster; if it still does not fit, that scene stays silent and **Check** says so beforehand. |
 | Music | `"music": "auto"` (the default), `"made"`, `"off"` or `{ "id": "<file name>" }` | A track from your audio library (CC0 or public domain only), or a piece written on your computer for this explainer. With no track in the library, `auto` writes one. |
 | Sound effects | `"effects": "full"` (the default), `"soft"` or `"off"` | A sound at each change of scene that suits what the scene does, never the same one twice in a row. |
 

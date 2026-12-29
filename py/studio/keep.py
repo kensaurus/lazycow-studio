@@ -297,6 +297,15 @@ def _handed(ident: str, src: Path, films: list[dict]) -> str | None:
                  and (_numbered(p.name, src.name) or _numbered(p.name, f"{src.stem}-cut.mp4")) and (st := p.stat()).st_size and abs(st.st_mtime - at) < 2), None)
 
 
+SHORT = "(too short"
+
+
+def _short(row: dict) -> str:
+    """Written down in place of a file name for a film with nothing left between its two cuts, with those cuts: it is
+    looked at again when they change. Until 29 Dec 2026 such a film was a fault in the console for good."""
+    return f"{SHORT} without {_seconds(row.get('skipStart'), 'skipStart'):g} + {_seconds(row.get('skipEnd'), 'skipEnd'):g} s)"
+
+
 def _hand_over(row: dict, src: Path) -> str:
     """The library's copy: the file itself, or a video without the seconds at both ends that are not footage."""
     from studio.config import ffmpeg_bin
@@ -315,8 +324,10 @@ def _hand_over(row: dict, src: Path) -> str:
             shutil.copy2(src, part)
             return _place(part, folder, src.name).name
     long = float(probe_video(src).get("duration") or 0)
+    if not long:
+        raise RuntimeError(f"{src.name}: this file cannot be read as a film")
     if long - a - b < 1.5:
-        raise RuntimeError(f"{src.name}: nothing is left without its first {a:g} and last {b:g} seconds")
+        return _short(row)  # no fault, and nothing a person can mend: the camera made a film of a few seconds
     part = folder / f".{src.name}.part.mp4"
     done = subprocess.run([str(ffmpeg_bin()), "-y", "-v", "error", "-ss", f"{a}", "-i", str(src), "-t", f"{long - a - b:.3f}", "-map", "0:v:0", "-map", "0:a:0?",
                            "-c:v", "libx264", "-crf", "15", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-map_metadata", "0",
@@ -385,11 +396,11 @@ def _bring(row: dict, res: dict, say, folder: Path) -> None:
         wrong(e)
     for f in films:
         src = folder / f["file"]
-        if f["given"] or not src.is_file():  # given once: a film a person deletes from imports/ does not come back
+        if (f["given"] and (not f["given"].startswith(SHORT) or f["given"] == _short(row))) or not src.is_file():  # given once: a film a person deletes from imports/ does not come back
             continue
         try:
             f["given"] = _handed(row["id"], src, films) or _hand_over(row, src)
-            res["copied"] += 1
+            res["copied"] += not f["given"].startswith(SHORT)
             _write(row["id"], index)  # now, not at the end: a look that is cut off here brings nothing twice
         except (OSError, RuntimeError, ValueError) as e:  # its original is safe here; the next look tries again
             wrong(e)

@@ -2,6 +2,95 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.63.0 (2026-12-29)
+
+### Added
+- **The setup chat helps, and builds a studio you can see.** Every question says what it is for and mostly which answer we would choose,
+  with the reason. *Choose for me*, *Skip this* and *Fill in the rest for me* are always there, and one sentence can answer several
+  questions at once. The page draws a small studio in a pasture: the roof sign, the clock, a postbox for each network, a window for eight
+  kinds of place, and your first video on a screen outside. Point at an answer to see it there first. A plan you left waits on Today;
+  one you threw away can come back. For agents, `propose_setup` questions take `why`, `best`, `because`, `hint` and `sets`.
+  A question your own agent sends is answered on the page, and `setup_options` gives the answer back. An agent adds to the plan you are
+  building (`add: true`); it can no longer replace it.
+- **Moving drawings.** An explainer scene can be drawn: a hare that hops, a cloud on a scale, water that freezes under the ground.
+  Name what is there and what it does; 55 things, their motions, moods and speech bubbles are ready, with no picture to find.
+  Every page style finishes them its own way (cut paper, print dots, chalk, a street sign).
+- **A line to say, a few words to read.** `say` holds the whole sentence the voice speaks; the screen keeps its short headline and
+  shows the sentence as captions, in time with the voice. `readings` tells the voice how to say a word, and the screen keeps your spelling.
+- **Three marks against look-alike videos.** Most of it is words on a page; an app's screen is cut off behind words; it is built
+  like the videos around it. A film can pass every technical check and still be dull: these say so before the render.
+- **The drawing moves while you write it.** The phone beside the storyboard plays the drawn scene, in the page style you chose. "Preview
+  frames" no longer shows pictures of an older script after you changed it.
+- **A closing picture in the film's own style.** A drawn explainer ends on your clip or photo, bright and whole, as a print, on a band
+  of its colour or full size, and no longer on the same dark card.
+- **Ask me before it goes out.** A tick in an explainer's captions: the studio never approves that video by itself, also where
+  fact-checked explainers are approved for you. What an AI agent writes (`save_script`) has it from the start.
+- **App screens keep both sides.** A tablet or computer screen in an upright app video lost its first letters or its last column.
+  The frame now takes the shape of the picture.
+- **Whole katakana words.** Reading another shop's page, the studio took "carpet" (カーペット) for "pets" (ペット).
+- **No score before anyone looked.** "Score 100" appeared on videos nobody had reviewed, from the headline and the length alone.
+  Now the page says that no review has been made yet.
+- **Footage behind the words.** A big phrase, a quote, a number, steps, a comparison or a myth in an explainer can stand on a clip or photo. A script made from a
+  question does it by itself: the first shot goes on behind the answer. A new mark says when 7 seconds pass without a picture.
+- **App screens behind words.** A screen behind a big phrase or an end card is out of focus, so its own words do not fight with
+  the film's. A computer's screen on an opening is shown whole; before, only an empty strip of its middle was left.
+- **Headlines and numbers that read.** A headline without a panel no longer stands on an app's own words; marked words over two
+  lines keep their order; a big number leaves a space before an English word and stays inside its ring.
+- **Your own AI agent, in three steps, on the first screen.** The setup chat now says what to copy, where to paste it, and that you press the button, not your agent.
+- **Today knows your app videos.** A project with videos but no footage was still asked to "make your first video". The list of what is being made says each video by its title, in plain words, and no longer shows a black box where there is no picture yet.
+- **No flash between scenes.** At every cut an explainer showed an empty page for one frame. The scene before now stays underneath until the next one has come in.
+- **A big number keeps its decimals.** 11.5 % was drawn as 12 % unless the script also said how many decimals to show.
+- **A voice that is not rushed.** The check counts Japanese by its syllables and says how long a scene should be when the voice
+  would have to hurry.
+- **A wall for many videos.** Make › Videos and Explainers open on every video as a picture. One search box (`/`) finds a word in a title or
+  anywhere on screen, in any width or kana. One tab per stage shows how many there are. Hover to preview, click to play beside the wall,
+  double-click to open. The address keeps the search, so Back and a bookmark return to it. "One at a time" is the third way to look.
+- **The next step, one key.** Beside the search: review what waits, make ten drafts, open the week or see the results, by tab.
+- **`list_reels` searches.** AI agents find a reel by a word on its screen (`search`).
+- **Start from a question.** A new explainer script asks for five short lines (what people ask, the answer, the reason, what you do about it,
+  one next step) and writes the scenes, the captions and the first picture. Five ways to open: question, myth, mistake, number, mystery.
+- **Will people stay and press?** Eight marks above the storyboard, each with its reason and source. A reel's headline is read the same way in
+  Review. For AI agents: `video_ideas`, `check_script` and `save_script`.
+- **Remove a draft.** An explainer that was never made into a video can be taken off the list, with Undo. Its files are kept.
+- **See what you choose.** The phone beside the storyboard shows the clip at the moment it starts, and follows the slider.
+- **Pictures you have not used.** The picture picker shows in how many reels a picture already is, and "Not used yet" leaves those out. It also
+  finds a day ("2026-10-20", "10月20日") and a part of a file name.
+- **Choose an Instagram Story yourself.** The Story cell in Post opens like the others. A Story you book keeps its time: the automatic one for
+  that time steps back. The same reel is not a Story twice in a month.
+- **What to fix, instead of a score.** While the AI score does not go with your views, no number is shown. A reel whose line stands over the wrong
+  picture says so, in the lists and in Review.
+- **Tempo.** Make can ask for calm, steady or lively reels (More options).
+
+### Fixed
+- **Your yes counts for the video you saw.** An approved explainer whose script is changed waits for your yes again, and the page says so.
+  An AI agent can no longer write over an approved, booked or posted video, or lift "Ask me before it goes out".
+- **A new script never replaces another.** One saved under a name in use got that name's place; now it gets a free name.
+- **The setup chat takes no for an answer.** "Never" or "Don't show prices" was noted as "prices are fine". What says neither yes nor no is
+  asked again. "Twice a week", "London", "It's called Mud & Moon" and "not TikTok" are understood, and "I don't know" is never your name.
+- **No answer is lost or misplaced.** When Claude turned out to be signed out, the answer just given was forgotten. An answer that came while
+  the question changed went to the wrong one. "Go on here instead" was saved as the name.
+- **The setup chat refuses a password in plain words.** "My password is …" was taken as an answer when no AI agent was there.
+- **Marked words on footage read.** White words stood on a bright marker; the marker is now dark enough behind them.
+- "Ten drafts" on the wall of videos renders explainers too. A wrong value in a drawn scene is named, and no longer stops the check.
+- A Story you moved to another time stays there; the hourly run put it back.
+- The voice says 薪 as "maki" (it said "takigi"), and 煙って、 as "kemuri-tte" (it said "kemutte", smoky).
+- A reel marked "not to be posted" that still had a booking waited for approval where nobody saw it. Review shows it now, and `#/review/<reel>`
+  opens that reel.
+- A clip whose file was removed is no longer offered. A reel made of one could not be rendered.
+- A photo that is already here from another folder, and comes in again from Google Photos, is set aside. Reels took the copy for new footage.
+- A new explainer started while another was being saved could be replaced by it, and its words were lost.
+- "Add from Google Photos" looked ready after Google had ended the sign-in. It now says so and takes you to the sign-in.
+- "Preview frames" showed nothing for a script that was not saved yet.
+- The menu stayed open over the page after you pressed one of its steps.
+- "May show people" is one line for all its scenes. Voices of two makers no longer have the same name in the list. By day shows a day and its own
+  words instead of a folder name.
+- A camera film of a few seconds was shown as a fault for good.
+- Explainers read "no AI review yet" after their review: their length was missing. The filter buttons in Review had dark letters on a dark bar.
+- Footage changed from Library to "What to film" by itself a few seconds after it opened.
+- By day says how many of a day's files do not say where they were taken, so shops and stops on the way can be left out.
+- The picture picker opened with its search row half hidden under the scene's buttons.
+- The panel of one post stayed open over the next page. "More options" in Make closed by itself whenever the page refreshed.
+
 ## 0.62.0 (2026-12-29)
 
 A new studio builds itself while you talk. It is faster, harder to stop, and open to networks of your own.

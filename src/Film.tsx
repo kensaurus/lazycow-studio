@@ -254,10 +254,12 @@ const Demo: React.FC<{ c: Ctx; s: Shot; f: number }> = ({ c, s, f }) => {
   const { W, H, u, tall, wide, film } = c;
   const pics = s.pics || [], pic = pics[0], after = pics[1], act = s.act, paint = s.paint;
   const lying = pic.w > pic.h * 1.1;
+  // A nearly square screen in a tall film gets a glass of its own shape: blown up to the usual height, it lost its first letters on the left.
+  const flat = Math.min(pic.w / pic.h, after ? after.w / after.h : Infinity), low = lying && flat < 1.6 ? Math.min(H * 0.48, (W * 0.93) / flat) : H * 0.48;
   // The glass: a phone's screen fills it from side to side and the camera goes up and down in it.
   const roomy = wide && !lying, side = s.side || 1, glide = s.was ? run(f, 0, 18, GLIDE) : 1;
   const seat = (to: number) => W * (to > 0 ? 0.585 : 0.055);
-  const box = roomy ? { x: lerp(seat(s.was?.side ?? side), seat(side), glide), y: H * 0.07, w: W * 0.36, h: H * 1.02 } : tall ? (lying ? { x: W * 0.035, y: H * 0.29, w: W * 0.93, h: H * 0.48 } : { x: W * 0.105, y: H * 0.25, w: W * 0.79, h: H * 0.535 })
+  const box = roomy ? { x: lerp(seat(s.was?.side ?? side), seat(side), glide), y: H * 0.07, w: W * 0.36, h: H * 1.02 } : tall ? (lying ? { x: W * 0.035, y: H * 0.29 + (H * 0.48 - low) / 2, w: W * 0.93, h: low } : { x: W * 0.105, y: H * 0.25, w: W * 0.79, h: H * 0.535 })
     : wide ? (lying ? { x: W * 0.335, y: H * 0.09, w: W * 0.635, h: H * 0.8 } : { x: W * 0.565, y: H * 0.055, w: W * 0.33, h: H * 0.89 })
       : lying ? { x: W * 0.04, y: H * 0.27, w: W * 0.92, h: H * 0.58 } : { x: W * 0.2, y: H * 0.245, w: W * 0.6, h: H * 0.615 };
   const edge = Math.max(4, Math.min(W, H) * (lying ? 0.007 : 0.011)), round = Math.min(W, H) * (lying ? 0.018 : 0.045);
@@ -266,7 +268,7 @@ const Demo: React.FC<{ c: Ctx; s: Shot; f: number }> = ({ c, s, f }) => {
     // Close enough to read, never so close that the screen turns soft or the rest of it is lost.
     const near = Math.min((box.w * 0.9) / r.w, (box.h * 0.6 * a) / r.h, cover * (lying ? 1.8 : 1.25), Math.max(cover, p.w * 1.7));
     const k = Math.max(cover, roomy || (r.w > 0.98 && r.h > 0.98) ? cover : near), high = k / a;  // beside words the screen keeps its full width: a lifted part does the reading
-    return { k, x: Math.min(Math.max((r.x + r.w / 2) * k - box.w / 2, 0), k - box.w), y: Math.min(Math.max((r.y + r.h / 2) * high - box.h * (roomy ? 0.44 : 0.46), 0), Math.max(0, high - box.h)) };
+    return { k, x: r.w > 0.98 ? 0 : Math.min(Math.max((r.x + r.w / 2) * k - box.w / 2, 0), k - box.w), y: Math.min(Math.max((r.y + r.h / 2) * high - box.h * (roomy ? 0.44 : 0.46), 0), Math.max(0, high - box.h)) };
   };
   const cam = s.cam || [], turned = act && after ? act.at + act.len + 4 : Infinity;
   const shown = (p: Pic, at: number) => {

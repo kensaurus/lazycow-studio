@@ -202,10 +202,82 @@ const desk = () => ({
     { id: 3, slug: "kumo-two", network: "youtube", status: "scheduled", at: new Date(Date.now() + 864e5).toISOString(), url: "" },
   ],
 });
+test("the wall: a word on any screen finds the video, the stages count what was found, and the address keeps it", async (t) => {
+  if (!browser) return t.skip(why);
+  const stubs = desk(); stubs["/api/overview"].reels = [{ ...reel("kumo-one", "approved"), words: "コーヒーの香り" }, { ...reel("kumo-two", "rendered"), words: "窓ぎわの席" }, { ...reel("kumo-three", "rendered"), words: "" }]; stubs["/api/posts"] = [];
+  const { ctx, page, errors } = await open({ width: 1440, height: 900, stubs, full: true });
+  await page.goto(`${base}/#/reels`); await page.locator(".wl-t").first().waitFor({ timeout: 30_000 });
+  const names = () => page.evaluate(() => [...document.querySelectorAll(".wl-t")].map((x) => x.dataset.wl).sort());
+  assert.equal((await names()).length, 3);
+  assert.equal(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight), 0, "the page itself does not scroll");
+  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press("/");
+  assert.equal(await page.evaluate(() => !!document.activeElement.matches("[data-wlq]") && !document.querySelector("#palQ")), true, "/ goes to the page's own search box");
+  await page.keyboard.type("こーひー"); await page.waitForFunction(() => document.querySelectorAll(".wl-t").length === 1);
+  assert.deepEqual(await names(), ["kumo-one"]);
+  assert.equal(await page.locator('.wl-tabs .on .n').innerText(), "1", "the stages count what was found");
+  await page.waitForFunction(() => decodeURIComponent(location.hash).includes("q=こーひー"));
+  await page.reload(); await page.locator(".wl-t").first().waitFor(); assert.deepEqual(await names(), ["kumo-one"], "a reload finds the same");
+  await page.locator("[data-wlq]").fill("nothing like this"); await page.waitForFunction(() => !document.querySelector(".wl-t"));
+  assert.ok(await page.locator("#wlWall :is(a, button)").count() >= 1, "nothing found: a way on");
+  await page.locator("[data-wlq]").fill(""); await page.waitForFunction(() => document.querySelectorAll(".wl-t").length === 3);
+  await page.locator(".wl-tabs .s-review").click(); await page.waitForFunction(() => document.querySelectorAll(".wl-t").length === 2);
+  assert.match(page.url(), /show=review/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("the wall: a click plays beside it, the keys move and close it, and a narrow window plays over it", async (t) => {
+  if (!browser) return t.skip(why);
+  const { ctx, page, errors } = await open({ width: 1440, height: 900, stubs: desk(), full: true });
+  await page.goto(`${base}/#/reels`); await page.locator(".wl-t").first().waitFor({ timeout: 30_000 });
+  const on = () => page.evaluate(() => [...document.querySelectorAll(".wl-t")].findIndex((x) => x.classList.contains("on")));
+  await page.locator(".wl-pic").nth(1).click(); await page.locator(".wl-side").waitFor();
+  assert.equal(await on(), 1);
+  const box = await page.evaluate(() => { const a = document.querySelector(".wl-main").getBoundingClientRect(), b = document.querySelector(".wl-side").getBoundingClientRect(); return { beside: b.left >= a.right - 1, in: b.right <= innerWidth + 1 }; });
+  assert.deepEqual(box, { beside: true, in: true });
+  await page.keyboard.press("ArrowRight"); assert.equal(await on(), 2);
+  await page.keyboard.press("Escape"); assert.equal(await page.locator(".wl-side:visible").count(), 0);
+  for (const width of [1100, 800, 390]) {
+    await page.setViewportSize({ width, height: 844 }); await page.locator(".wl-pic").first().waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} px: nothing beside the window`);
+    await page.locator(".wl-pic").first().click(); await page.locator(".wl-side").waitFor();
+    assert.ok(await page.evaluate(() => { const b = document.querySelector(".wl-side").getBoundingClientRect(); return b.left >= -1 && b.right <= innerWidth + 1; }), `${width} px`);
+    await page.keyboard.press("Escape");
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test("explainers: Make it queues one as it is, and a new script keeps the name it was saved under", async (t) => {
+  if (!browser) return t.skip(why);
+  const made = { ...reel("kumo-ex", "draft"), type: "explainer", scenes: 5, seconds: 20 }, script = { slug: "kumo-ex", title: "Kumo", scenes: [{ kind: "cover", ja: "Kumo", sec: 3 }] };
+  const stubs = { ...returning(), "/api/overview": { ...returning()["/api/overview"], reels: [made] }, "/api/explainers": { scripts: [{ slug: "kumo-ex", title: "Kumo", seconds: 20, updated: 1 }] },
+    "/api/project": { slug: "kumo-ex", kind: "explainer", shots: [], explainer: script } };
+  const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs, full: true });
+  const sent = [];
+  await page.route("**/api/{render,project,explainers/save,explainers/check}", async (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    const path = new URL(r.request().url()).pathname, body = r.request().postDataJSON(); sent.push([path, body]);
+    await r.fulfill({ json: path === "/api/render" ? { slug: body.slug, status: "queued" } : { ok: true, saved: true, slug: body.script?.slug, errors: [], warnings: [], problems: ["length 0s"] } });
+  });
+  await page.goto(`${base}/#/explainer`); await page.locator('[data-wl="kumo-ex"]').first().waitFor({ timeout: 30_000 });
+  await page.evaluate(() => makeDraft("kumo-ex"));
+  assert.deepEqual(sent.filter(([p]) => /render|project/.test(p)), [["/api/render", { slug: "kumo-ex" }]], "never checked as a reel with no shots");
+  await page.goto(`${base}/#/explainer/new`); await page.waitForFunction(() => EX.sel === "new");
+  await page.evaluate((s) => { EX.start = false; exCommit(s); }, script); await page.locator("[data-exsave]").waitFor({ timeout: 10_000 });
+  const saves = () => sent.filter(([p]) => p.endsWith("/save")).map(([, b]) => [b.script.slug, b.replace]);
+  for (const n of [1, 2]) { await page.waitForFunction(() => !EX.busy); await page.evaluate(() => document.querySelector("[data-exsave]").click()); await page.waitForTimeout(400); assert.equal(saves().length, n); }
+  assert.deepEqual(saves(), [["kumo-ex-2", false], ["kumo-ex-2", true]], "the second save goes to the same script, not to the older one");
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+/** The desk, one video at a time: the third way to look at Videos (the wall is the first). */
+const deskView = (page) => page.addInitScript(() => localStorage.setItem("lc.reels.view", "desk"));
 test("Reels on a wide window: the list, one reel as tall as the window, its facts; the keys, the sides and the full screen", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs: desk(), full: true });
-  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  await deskView(page); await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
   const now = () => page.evaluate(() => ({ at: FW.list.indexOf(FW.sel), n: FW.list.length, tabs: document.querySelectorAll('.fw-row[tabindex="0"]').length, tall: document.querySelector("video.fw-vid").offsetHeight, bar: !!document.querySelector("header").offsetHeight, over: document.querySelector("#home").scrollHeight - document.querySelector("#home").clientHeight }));
   const first = await now();
   assert.deepEqual([first.at, first.n, first.tabs, first.over], [0, 5, 1, 0], "five reels, one tab stop, and the page itself does not scroll");
@@ -224,8 +296,8 @@ test("Reels on a wide window: the list, one reel as tall as the window, its fact
   await page.click('[data-fwside="list"]'); await page.click('[data-fwside="side"]');
   assert.equal(await page.locator(".fw-list:visible, .fw-side:visible").count(), 0);
   await page.reload(); await page.locator(".fw").waitFor(); assert.equal(await page.locator(".fw-list:visible").count(), 0, "put away stays put away");
-  await page.setViewportSize({ width: 1100, height: 800 }); await page.locator(".rgroup").first().waitFor();
-  assert.equal(await page.locator(".fw, .fw-tools").count(), 0, "a narrow window keeps the cards");
+  await page.setViewportSize({ width: 1100, height: 800 }); await page.locator(".wl-t").first().waitFor();
+  assert.equal(await page.locator(".fw, .fw-tools").count(), 0, "a narrow window has the wall");
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -237,7 +309,7 @@ test("the Reels desk: a reel being made shows its progress, a failed one says wh
   Object.assign(many[2], { job: { slug: "kumo-2", status: "error", lines: ["boom"] }, faces: 2 });
   stubs["/api/overview"].reels = many; stubs["/api/posts"] = [];
   const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs, full: true });
-  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  await deskView(page); await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
   await page.evaluate(() => fwSelect("kumo-1"));
   assert.match(await page.locator(".fw-stage .ring").innerText(), /Drawing[\s\S]*20%/);
   await page.evaluate(() => paintJob({ slug: "kumo-1", status: "running", stage: 3, stages: 7, pct: 55, label: "Sound", eta: 40, cancellable: true }));
@@ -321,7 +393,7 @@ test("a new studio opens on Today: the one box, files already in the folder offe
 test("a job that ends, Refresh, and an unanswered read: nobody is left with an answer from before", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs: desk(), full: true });
-  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 }); await page.waitForTimeout(500);
+  await deskView(page); await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 }); await page.waitForTimeout(500);
   let asked = 0; const dead = [];
   await page.route("**/api/posts", (r) => { asked++; if (asked === 1) { dead.push(r); return; } return r.fulfill({ json: [] }); });  // the first is never answered
   const r = await page.evaluate(async () => {
@@ -413,7 +485,7 @@ test("what is drawn does not lie: no broken-script warning while a script opens,
   const { ctx, page, errors } = await open({ width: 1920, height: 1080, stubs, full: true });
   let answer = () => {}; const late = new Promise((ok) => { answer = () => ok(undefined); });
   await page.route("**/api/explainers/script**", async (r) => { await late; await r.fulfill({ json: { script: { slug: "kumo-explained", title: "Kumo", scenes: [{ kind: "cover", ja: "Kumo", t: 3 }] } } }); });
-  await page.goto(`${base}/#/explainer`); await page.locator(".ex-head").waitFor({ timeout: 30_000 });
+  await page.goto(`${base}/#/explainer/kumo-explained`); await page.locator(".ex-head").waitFor({ timeout: 30_000 });
   assert.equal(await page.locator(".exsum.bad").count(), 0, "a script that has not arrived is not a broken one");
   assert.equal(await page.locator("[data-exsave]").isDisabled(), true, "nothing to save yet");
   answer(); await page.locator("#exFilm").waitFor(); assert.equal(await page.locator("[data-exsave]").isDisabled(), false);
@@ -435,7 +507,7 @@ test("what is drawn does not lie: no broken-script warning while a script opens,
 test("the keys of the desk: from the video too, never behind an open window, and the lists keep the keyboard", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page, errors } = await open({ width: 1600, height: 900, stubs: desk(), full: true });
-  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  await deskView(page); await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
   const at = () => page.evaluate(() => FW.list.indexOf(FW.sel));
   await page.evaluate(() => document.querySelector(".fw-vid").focus()); await page.keyboard.press("j"); assert.equal(await at(), 1, "J from the video");
   for (const [opens, shuts] of [["document.querySelector('#moreBtn').click()", "moreClose(false)"], ["newsShow(true)", "newsShow(false)"]]) {
@@ -459,7 +531,7 @@ test("the keys of the desk: from the video too, never behind an open window, and
 test("the arrows beside the reel are drawn, and the page's top row stays one row from 1200 px", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page, errors } = await open({ width: 1200, height: 800, stubs: desk(), full: true });
-  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  await deskView(page); await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
   // A kind that hides its icon left two empty squares (found in a picture for the guide, 23 Dec 2026).
   for (const by of [-1, 1]) assert.ok(await page.locator(`[data-fwstep="${by}"] svg`).isVisible(), `the arrow ${by}`);
   await page.evaluate(() => { foot.h = { clips: 1700, reelsLeft: 0, fresh: 0, more: { low: 7, high: 9, cap: 3 } }; renderHome(true);
@@ -480,7 +552,7 @@ test("the arrows beside the reel are drawn, and the page's top row stays one row
 test("no key of the top bar leaves the window, in both languages, also with a warning showing", async (t) => {
   if (!browser) return t.skip(why);
   const { ctx, page, errors } = await open({ width: 1500, height: 800, stubs: desk(), full: true });
-  await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
+  await deskView(page); await page.goto(`${base}/#/reels`); await page.locator(".fw").waitFor({ timeout: 30_000 });
   for (const lang of ["en", "ja"]) {
     if (await page.evaluate((l) => document.documentElement.lang !== l, lang)) await page.evaluate(() => document.querySelector("#lang").click());
     await page.waitForFunction((l) => document.documentElement.lang === l, lang);

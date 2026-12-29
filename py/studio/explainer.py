@@ -38,6 +38,7 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+from studio import drawn
 from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin, shelf
 from studio.media import only_footage, taken
 
@@ -69,7 +70,7 @@ SKIN_TIE = 0.25  # exposures this close to the least-seen skin's count as a tie:
 # room = (em per written line, most lines) for the headline at its smallest size (src/Explainer.tsx fitSize: 72 %).
 SCENES: dict[str, dict] = {
     "cover": {"need": (), "media": {"src": "full"}, "room": (13.3, 3)},  # no picture: the accent colour fills the screen
-    "number": {"need": ("value",), "room": (15.6, 2)},
+    "number": {"need": ("value",), "media": {"src": "full"}, "room": (15.6, 2)},
     "tally": {"need": ("count",), "room": (15.6, 2)},
     "checklist": {"need": ("items",), "list": ("items", 1, 4), "room": (17.3, 2)},
     "nogo": {"need": ("items",), "list": ("items", 1, 4), "room": (17.3, 2)},
@@ -77,21 +78,22 @@ SCENES: dict[str, dict] = {
     "route": {"need": ("from", "to"), "room": (17.3, 2)},
     "pair": {"need": ("left", "right"), "room": (17.3, 2)},
     "thermo": {"need": ("value",), "room": (17.3, 2)},
-    "compare": {"need": ("left", "right"), "room": (17.3, 2)},
+    "compare": {"need": ("left", "right"), "media": {"src": "full"}, "room": (17.3, 2)},
     "clock": {"need": ("hours",), "list": ("hours", 3, 6), "room": (17.3, 2)},
     "bars": {"need": ("bars",), "list": ("bars", 2, 5), "room": (17.3, 2)},
     "icons": {"need": ("items",), "list": ("items", 3, 6), "room": (17.3, 2)},
-    "steps": {"need": ("steps",), "list": ("steps", 2, 4), "room": (17.3, 2)},
-    "quote": {"need": (), "room": (13.4, 4)},
+    "steps": {"need": ("steps",), "media": {"src": "full"}, "list": ("steps", 2, 4), "room": (17.3, 2)},
+    "quote": {"need": (), "media": {"src": "full"}, "room": (13.4, 4)},  # number, quote, type, steps, compare and myth: footage behind the words when src is there
     # BL-184: seven more (research 29 Nov §4c). Every number they show is checked against the cited facts (studio.facts).
     "capacity": {"need": ("value", "of"), "room": (17.3, 2)},  # `of` slots fill one by one with a drawn icon, `value` of them
     "elevation": {"need": ("value",), "room": (15.6, 2)},  # a profile line climbs; a marker lands on the value
     "plan": {"need": ("pins",), "list": ("pins", 1, 6), "room": (17.3, 2)},  # a drawn site plan, numbered pins, a key under it
-    "myth": {"need": ("myth", "fact"), "room": (17.3, 3)},  # the myth struck through, the fact stamped under it
-    "type": {"need": (), "room": (9.0, 3)},  # kinetic type only: one big phrase, its weight animates in
+    "myth": {"need": ("myth", "fact"), "media": {"src": "full"}, "room": (17.3, 3)},  # the myth struck through, the fact stamped under it
+    "type": {"need": (), "media": {"src": "full"}, "room": (9.0, 3)},  # kinetic type only: one big phrase, its weight animates in
     "report": {"need": ("src",), "media": {"src": "full"}, "room": (17.3, 2)},  # footage, its capture date, 朝昼夕夜 from the library
     "inout": {"need": ("left", "right"), "room": (17.3, 2)},  # a split: outside | inside, a photo or a drawn icon each side
     "screen": {"need": ("src",), "media": {"src": "screen"}, "room": (15.6, 2)},  # an app's screen, whole, under the words
+    "draw": {"need": ("things",), "room": (13.0, 2)},  # a moving drawing with a few words on top (studio.drawn, src/drawn.tsx)
     "end": {"need": (), "media": {"src": "full"}, "room": (16.0, 2)},
 }
 # Networks an explainer goes to: every network that takes a 9:16 file, and Bluesky (it shows vertical video too).
@@ -101,11 +103,11 @@ NOT_FOR = ("xiaohongshu", "gbp", "linkedin", "kensaurus", "zenn", "note")  # nee
 
 # ---------- reading a script ----------
 def text_em(s: str) -> float:
-    """Width of one written line in em: full-width (Japanese) 1, a space 0.3, anything else 0.56 (src/Explainer.tsx textEm)."""
+    """Width of one written line in em: full-width (Japanese, and units such as ℃) 1, a space 0.3, anything else 0.56 (src/Explainer.tsx textEm)."""
     out = 0.0
     for c in str(s or "").replace("*", ""):
         o = ord(c)
-        out += 1.0 if (0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF) else 0.3 if c == " " else 0.56
+        out += 1.0 if (0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF or 0x2100 <= o <= 0x214F) else 0.3 if c == " " else 0.56
     return out
 
 
@@ -194,8 +196,10 @@ def _texts(script: dict) -> list[tuple[str, str]]:
                         out.append((f"{at} {where}.{k}", v[k]))
                 if isinstance(v.get("label"), dict):
                     add(f"{where}.label", v["label"])
-        for k in ("ja", "en", "kicker", "big", "source", "note", "via", "by", "unit"):
+        for k in ("ja", "en", "say", "kicker", "big", "source", "note", "via", "by", "unit"):
             add(k, s.get(k))
+        for j, text in enumerate(drawn.words(s)):
+            add(f"things[{j + 1}].text", text)
         for k in ("label", "from", "to", "left", "right", "compare", "myth", "fact"):
             if isinstance(s.get(k), dict):
                 add(k, s[k])
@@ -224,7 +228,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
           others: list[dict] | None = None) -> dict:
     """Everything wrong with a script before anything renders. {ok, errors: [str], warnings: [str], seconds, slug, scenes,
     media: [{scene, field, id, shape, kind, start, len}], facts: [cited ids], sources: {scene number: auto source line},
-    repeats: {facts, lines, opener}}. lib: library rows by id (read from the catalog when None); music_ids: the audio
+    repeats: {facts, lines, opener}, pull: what makes a viewer stay and press (studio.pull.read), advice only}. lib: library rows by id (read from the catalog when None); music_ids: the audio
     library's music ids (read when None and the script names one); facts: the fact registry (studio.facts.registry()
     when None); others: the other recent explainers to count repeats in (studio.facts.recent() when None, [] for none)."""
     from studio import facts as fx
@@ -234,7 +238,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
     warnings: list[str] = []
     if not isinstance(script, dict):
         return {"ok": False, "errors": ["the script is not a JSON object ({ ... })"], "warnings": [], "seconds": 0, "slug": None, "scenes": 0, "media": [],
-                "facts": [], "sources": {}, "repeats": {"facts": [], "lines": [], "opener": []}}
+                "facts": [], "sources": {}, "repeats": {"facts": [], "lines": [], "opener": []}, "pull": {"parts": [], "good": 0, "of": 0, "opens": "none"}}
     slug = str(script.get("slug") or "")
     if not SLUG.match(slug):
         errors.append('slug: lowercase letters, digits and dashes, starting with a letter or digit (e.g. "winter-cold-101")')
@@ -262,7 +266,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             errors.append(f"music: {music['id']} is not a CC0 or public-domain track in the audio library (Make › Audio lists them)")
     from studio import explainer_sound
 
-    for mine, theirs in zip((errors, warnings), explainer_sound.checks(script)):
+    for mine, theirs in zip((errors, warnings), explainer_sound.checks(script) if isinstance(script.get("scenes"), list) else ([], [])):
         mine.extend(theirs)
     if isinstance(script.get("yt"), str) and re.search(r"(^|\s)#\S", script["yt"]):
         warnings.append("yt: hashtags go in tags; the studio adds them under the description (here they would show twice)")
@@ -271,7 +275,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
     total = 0.0
     if not isinstance(scenes, list) or not scenes:
         errors.append("scenes: a list of scenes, from a cover to an end")
-        scenes = []
+        scenes, script = [], {**script, "scenes": []}
     elif not 3 <= len(scenes) <= 12:
         errors.append(f"scenes: {len(scenes)}; an explainer has 3 to 12")
     for i, s in enumerate(scenes):
@@ -304,7 +308,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             got = s.get(name)
             if isinstance(got, list) and not lo <= len(got) <= hi:
                 errors.append(f"{at}: {name} has {len(got)}; {lo} to {hi} fit")
-        if i == 0 and kind != "cover":
+        if i == 0 and kind not in ("cover", "draw"):
             warnings.append(f"{at}: the first scene is usually the cover (its frame is what the feed shows)")
         if i == len(scenes) - 1 and kind != "end":
             warnings.append(f"{at}: the last scene is usually the end card")
@@ -362,19 +366,48 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             if row.get("path") and not Path(row["path"]).exists():
                 errors.append(f"{at}: the file for library id {m['id']} cannot be read now (is its drive connected?)")
     reg = fx.registry() if facts is None else facts
+    if others is None:
+        others = fx.recent(exclude=slug)
     found = fx.lint({**script, "scenes": scenes}, facts=reg, others=others)
     errors.extend(found["errors"])
     warnings.extend(found["warnings"])
     filled = fx.with_sources({"scenes": [s if isinstance(s, dict) else {} for s in scenes]}, reg)["scenes"]
     sources = {i + 1: f["source"] for i, (s, f) in enumerate(zip(scenes, filled)) if isinstance(s, dict) and f.get("source") != s.get("source")}
     return {"ok": not errors, "errors": errors, "warnings": warnings, "seconds": round(total, 2), "slug": slug or None,
-            "scenes": len(scenes), "media": media, "facts": fx.all_cited(script), "sources": sources, "repeats": found["repeats"]}
+            "scenes": len(scenes), "media": media, "facts": fx.all_cited(script), "sources": sources, "repeats": found["repeats"],
+            "pull": _pull(script, media, others)}
+
+
+def _pull(script: dict, media: list[dict], others: list[dict]) -> dict:
+    from studio import brand, pull
+
+    own, first = brand.brand(), next((m for m in media if m["scene"] == 0), None)
+    opens = next(iter(script.get("scenes") or []), None)
+    moving = True if isinstance(opens, dict) and opens.get("kind") == "draw" else None if first and isinstance(first["id"], str) else bool(first) and first.get("kind") == "video"  # an app's picture cannot move
+    return pull.read(script, others=others, names=[own.get("name"), own.get("nameEn"), str(own.get("handle") or "").lstrip("@"), *_app_names(media)], moving=moving)
+
+
+def _app_names(media: list[dict]) -> list[str]:
+    """What the apps on the pictures are called: in a project with several apps the brand is the app, not the project."""
+    from studio import product
+
+    out: set[str] = set()
+    for kit in {m.group(1) for x in media if (m := APP.match(str(x["id"])))}:
+        try:
+            out.add(str((product.load_kit(kit).get("app") or {}).get("name") or ""))
+        except product.KitError:
+            pass
+    return sorted(out - {""})
 
 
 def _check_kind(at: str, kind: str, s: dict, errors: list[str], warnings: list[str]) -> None:
     num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
     if kind == "number" and not num(s.get("value")):
         errors.append(f"{at}: value must be a number")
+    if kind == "draw":
+        errors.extend(f"{at} {e}" for e in drawn.check(s))
+    if s.get("say") is not None and not (isinstance(s["say"], str) and len(s["say"].strip()) <= 160):  # empty: the words on screen are read
+        errors.append(f"{at}: say is the line the voice reads, at most 160 letters")
     if kind == "tally" and not (isinstance(s.get("count"), int) and 1 <= s["count"] <= 45):
         errors.append(f"{at}: count must be a whole number, 1 to 45")
     if kind in ("checklist", "nogo"):
@@ -636,9 +669,15 @@ def is_explainer(reel: dict | None) -> bool:
     return bool(reel) and reel.get("kind") == KIND
 
 
-def draft(script, *, lib: dict | None = None) -> dict:
+def draft(script, *, lib: dict | None = None, agent: bool = False, replace: bool = True) -> dict:
     """Check a script; when it passes, keep it in the script library and save its project (a draft: not rendered, not
-    approved). {slug, ok, errors, warnings, seconds, saved}."""
+    approved). {slug, ok, errors, warnings, seconds, saved}, and unapproved: true when a yes given before is taken back.
+
+    A person's yes is for the video they saw. An agent never writes over an approved or booked one, and never lifts "ask me
+    before it goes out" from a script that has it. When a person changes an approved one, it waits for their yes again.
+    A script saved without `ask` keeps the one it had: only false lifts it. replace=False: a slug in use is refused."""
+    from studio.ai import locked
+    from studio.db import connect
     from studio.projects import load, save
 
     res = check(script, lib=lib)
@@ -649,8 +688,23 @@ def draft(script, *, lib: dict | None = None) -> dict:
     if old and not is_explainer(old):
         out.update(ok=False, errors=[f"slug {script['slug']} is a reel already; give the explainer its own slug"])
         return out
+    file = SCRIPTS / f"{script['slug']}.json"
+    kept = (read_script(file)[0] if file.is_file() else None) or (old or {}).get("explainer") or None
+    if kept and not replace:
+        out.update(ok=False, refused="taken", errors=[f"there is a script called {script['slug']} already: give this one another slug"])
+        return out
+    if agent and locked(script["slug"]):
+        out.update(ok=False, refused="locked", errors=[f"{script['slug']} is approved, booked or already out, so it is not written over: give this one another slug"])
+        return out
+    if isinstance(kept, dict) and kept.get("ask") and (agent or "ask" not in script):
+        script = {**script, "ask": True}
+    if isinstance(kept, dict) and fingerprint(kept) != fingerprint(script):
+        with connect() as con:
+            n = con.execute("UPDATE drafts SET status = 'rendered' WHERE slug = ? AND status = 'approved'", (f"story-{script['slug']}",)).rowcount
+        if n:
+            out["unapproved"] = True
     SCRIPTS.mkdir(parents=True, exist_ok=True)
-    (SCRIPTS / f"{script['slug']}.json").write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
+    file.write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
     save(project_of(script))
     out["saved"] = True
     return out
@@ -720,6 +774,30 @@ def scripts() -> list[dict]:
     return out
 
 
+def discard(slug: str) -> dict:
+    """Take a draft that was never made into a video out of the console: its script and its project move to
+    explainers/removed (nothing is erased; saving the returned script again puts it back). One that was made, approved or
+    booked stays: a review rejects it, and what was posted keeps its record."""
+    from studio import projects
+    from studio.db import connect
+
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", slug or ""):
+        raise ValueError("slug")
+    script, proj = script_of(slug), projects.load(slug)
+    if script is None:
+        return {"slug": slug, "removed": False, "error": "no explainer with that name"}
+    with connect() as con:
+        made = con.execute("SELECT 1 FROM drafts WHERE slug = ?", (f"story-{slug}",)).fetchone()
+    if made or (DATA / "renders" / f"story-{slug}" / "manifest.json").exists():
+        return {"slug": slug, "removed": False, "error": "this one was already made into a video: reject it in Review instead"}
+    bin_ = DATA / "explainers" / "removed" / f"{slug}-{datetime.now():%Y%m%d-%H%M%S-%f}"
+    bin_.mkdir(parents=True)
+    for src, name in ((SCRIPTS / f"{slug}.json", "script.json"), (projects.DIR / f"{slug}.json" if proj else None, "project.json")):
+        if src and src.exists():
+            shutil.move(str(src), str(bin_ / name))
+    return {"slug": slug, "removed": True, "script": script, "kept": str(bin_)}
+
+
 def script_of(slug: str) -> dict | None:
     from studio.projects import load
 
@@ -764,13 +842,34 @@ def _app_only(src: Path, size: tuple[int, int]) -> tuple[int, int, int, int]:
     return (round(s["x"] * w), round(s["y"] * h), round((s["x"] + s["w"]) * w), round((s["y"] + s["h"]) * h)) if s and s["w"] > 0.3 and s["h"] > 0.2 else (0, 0, w, h)
 
 
+def _wider_than_tall(src: Path) -> bool:
+    from PIL import Image
+
+    with Image.open(src) as im:
+        return im.width > im.height
+
+
+def _whole(photo, w: int, h: int):
+    """A computer's screen on an upright picture: whole, on a blurred copy of itself. Cut to fill, it would keep a strip
+    of its middle, which on most desktop screens is empty."""
+    from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+
+    back = ImageEnhance.Brightness(ImageOps.fit(photo, (w // 4, h // 4)).filter(ImageFilter.GaussianBlur(24)).resize((w, h))).enhance(0.72)
+    front = ImageOps.contain(photo, (w - 80, h // 2))
+    mask = Image.new("L", front.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, front.width - 1, front.height - 1), 18, fill=255)
+    back.paste(front, ((w - front.width) // 2, max(620, (h - front.height) // 2)), mask)  # under a cover's headline
+    return back
+
+
 def _cut(row: dict, m: dict, dest_dir: Path) -> str:
     """One picture, cut once (named by what it is, so a second render reuses it). Returns its name in dest_dir."""
     src = Path(row["path"])
     w, h = SHAPES[m["shape"]]
     if row.get("kind") == "photo":
         poster = bool(row.get("art")) and m["shape"] == "screen"  # a store picture: its own frame and headline would say it all twice
-        name = f"{re.sub(r'[^a-z0-9-]+', '-', str(m['id']))}-{m['shape']}{'-app' if poster else ''}.jpg"
+        wide = m["shape"] == "full" and isinstance(m["id"], str) and _wider_than_tall(src)
+        name = f"{re.sub(r'[^a-z0-9-]+', '-', str(m['id']))}-{m['shape']}{'-app' if poster else '-whole' if wide else ''}.jpg"
         dest = dest_dir / name
         if not dest.exists() or (isinstance(m["id"], str) and dest.stat().st_mtime < src.stat().st_mtime):
             from PIL import ImageOps
@@ -782,7 +881,7 @@ def _cut(row: dict, m: dict, dest_dir: Path) -> str:
             if poster:
                 photo = photo.crop(_app_only(src, photo.size))
             # Behind a headline an app picture keeps its foot: a store picture's own headline is at its top.
-            fit = ImageOps.contain(photo, (w, h)) if m["shape"] == "screen" else ImageOps.fit(photo, (w, h), centering=(0.5, 1.0 if isinstance(m["id"], str) else 0.5))
+            fit = _whole(photo, w, h) if wide else ImageOps.contain(photo, (w, h)) if m["shape"] == "screen" else ImageOps.fit(photo, (w, h), centering=(0.5, 1.0 if isinstance(m["id"], str) else 0.5))
             fit.save(dest, "JPEG", quality=90)
         return name
     start, length = float(m.get("start", 0)), float(m.get("len") or m["sec"] + 1)
@@ -833,6 +932,8 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
         sc = scenes[m["scene"]]
         if m["field"] == "src":
             sc["src"] = name
+            if APP.match(str(m["id"])) and sc.get("kind") not in ("screen", "card", "report"):
+                sc["screenshot"] = True  # words on an app's screen: the drawing puts the screen, or the part under a headline, out of focus
         else:
             sc[m["field"].split(".")[0]]["src"] = name
     for sc in scenes:
@@ -853,9 +954,10 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
     skin, _ = skin_of(script, old if is_explainer(old) else None)
     props = {"scenes": scenes, "accent": script.get("accent") or "#c8321f", "snow": bool(script.get("snow")), "skin": skin}
     audio: dict = {}
-    if sound:
-        from studio import explainer_sound
+    spoken: list[dict] = []
+    from studio import explainer_sound
 
+    if sound:
         want = explainer_sound.settings(script)
         track = None if want["music"] == "made" else choose_music({"slug": slug, "theme": KIND, "music": want["music"]}, res["seconds"])
         if not track and want["music"] != "off":
@@ -873,11 +975,14 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
             props["effects"], props["pencil"] = f"explainer/{shelf(slug)}/effects.wav", f"explainer/{shelf(slug)}/pencil.wav"
             audio["sfx"] = [{"name": "effects"}, {"name": "pencil"}]
         said, notes = explainer_sound.voice(script, scenes, folder)
+        spoken = said
         if said:
             audio["voice"] = {"made": explainer_sound.made_voice(script)}
             props["voice"] = [{"src": f"explainer/{shelf(slug)}/{Path(x['file']).name}", "at": x["at"], "sec": x["sec"]} for x in said]
         for note in notes:
             print(f"NOTE {note}", flush=True)
+    if subs := explainer_sound.subs(script, scenes, spoken):
+        props["subs"] = subs
     return props, audio
 
 
@@ -1186,10 +1291,16 @@ SAMPLE_LINES = frozenset((
 ))
 
 
+SAMPLE_CAPTIONS = {"en": ("What this video explains, in two or three sentences.", "What this video explains, in one or two lines."),
+                   "ja": ("この動画で説明することを、2〜3文で書きます。", "この動画で説明することを、1〜2行で書きます。")}  # YouTube's, Instagram's
+
+
 def sample_lines(node) -> list[str]:
-    """The sample lines still in a script, in order."""
+    """The sample lines still in a script, in order (a script started from a question has its own: studio.pull)."""
+    from studio.pull import samples
+
     if isinstance(node, str):
-        return [node] if node.strip() in SAMPLE_LINES else []
+        return [node] if node.strip() in SAMPLE_LINES or node.strip() in samples() else []
     kids = node.values() if isinstance(node, dict) else node if isinstance(node, list) else ()
     return [x for k in kids for x in sample_lines(k)]
 
@@ -1197,12 +1308,15 @@ def sample_lines(node) -> list[str]:
 def why_not_approve(*, script: dict | None, library: dict | None, manifest: dict | None, res: dict | None,
                     faces: bool = False, consent: bool = False) -> str | None:
     """None when a rendered explainer may be approved without a person; else the reason it waits for one, in plain words.
+    A script with "ask": true always waits: somebody wants to see it first, and what an AI agent wrote says so by itself.
     The rule (owner, 27 Nov 2026: "approve all for me ... and automate it"): the render is of the script as it is now,
     the render passed its quality check, the script passes every check, each number on screen comes from a sourced fact
     (a script with numbers and no cited facts waits), and no face is on screen without consent. A render from before
     renders kept their script's fingerprint waits too: a file time cannot tell a render that started before an edit."""
     if not script:
         return "its script is missing"
+    if script.get("ask") or (library or {}).get("ask"):
+        return "it waits for your own yes: watch it in Review"
     if not manifest:
         return "it is not rendered yet"
     now = fingerprint(script)
@@ -1354,5 +1468,6 @@ def main(argv: list[str]) -> int:
 
 
 def fingerprint(script: dict) -> str:
-    """A short id for a script's content (the console says when a draft's script changed since its render)."""
-    return hashlib.sha1(json.dumps(script, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:10]
+    """A short id for a script's content (the console says when a draft's script changed since its render). `ask` is about who
+    approves, not about the picture: it never asks for a new render."""
+    return hashlib.sha1(json.dumps({k: v for k, v in script.items() if k != "ask"}, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:10]

@@ -61,6 +61,7 @@ import { postsRoutes } from "./routes/posts.mjs";
 import { chromeRoutes } from "./routes/chrome.mjs";
 import { workspacesRoutes } from "./routes/workspaces.mjs";
 import { explainersRoutes } from "./routes/explainers.mjs";
+import { pullsRoutes } from "./routes/pulls.mjs";
 import { stillsRoutes } from "./routes/stills.mjs";
 import { footageRoutes } from "./routes/footage.mjs";
 import { wordsRoutes } from "./routes/words.mjs";
@@ -117,7 +118,7 @@ if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page (editor.html) is read fresh on every load, so a change
 // there only needs open pages to reload: it has its own fingerprint (pageBuild), which the page watches.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 const STARTED = Date.now();
@@ -2750,7 +2751,7 @@ async function setupFacts() {
       ...Object.fromEntries([["plan", ["on", "hour", "aheadDays", "themeDays", "tiktokPerDay"]], ["drafts", ["on", "perDay", "queueDays"]], ["learn", ["steer", "explore"]]].flatMap(([k, list]) => list.map((x) => [`${k}.${x}`, live[k][x]]))),
       "goals.on": g.on !== false, ...Object.fromEntries(["film", "make", "post"].map((k) => [`goals.${k}`, g.sizes?.[k] ?? null])), "goals.filmDay": g.plan || null },
     fixed: [...(b.editable ? [] : Object.keys(SETUP_BRAND)), ...(process.env.STUDIO_TZ ? ["project.timezone"] : [])],
-    networks: nets.map((c) => ({ id: c.id, name: c.name || c.id })), presets: [...stories, ...genres].map((p) => ({ id: p.id, what: p.about.en, name: p.theme.title, hook: p.theme.hook, ...(stories.includes(p) && !p.any ? { own: p.kind } : {}) })), themes, folders: sources.sources.map((s) => s.path), today: wall(Date.now(), tz).day,
+    networks: nets.map((c) => ({ id: c.id, name: c.name || c.id })), presets: [...stories, ...genres].map((p) => ({ id: p.id, what: p.about.en, name: p.theme.title, hook: p.theme.hook, shots: { en: p.theme.shots || [], ja: p.theme.shotsJa || p.theme.shots || [] }, ...(stories.includes(p) && !p.any ? { own: p.kind } : {}) })), themes, folders: sources.sources.map((s) => s.path), today: wall(Date.now(), tz).day,
   };
 }
 async function setupWrite(/** @type {string} */ set, /** @type {any} */ to, lang = "en") {
@@ -2824,6 +2825,7 @@ const ROUTES = [
   workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, projectsSummary, cleanName, setPending, createWorkspace,
     forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
   explainersRoutes({ DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body }),
+  pullsRoutes({ ask, send, body }),
   stillsRoutes({ STORY_FORMATS, DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   footageRoutes({ jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView, daily: DAILY,
     manifests, reviewRows, send, allowed, body }),

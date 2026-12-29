@@ -740,6 +740,12 @@ def reword(slug: str, seed: int | None = None, save_it: bool = True) -> dict:
 SUGGEST_SYSTEM: str = _RANCH.get("suggestSystem", "")
 
 
+# 29 Dec 2026: the brief asked for headlines that are "short and calm", and 2 of 45 openings asked anything (studio.pull).
+HEADLINES = ("A headline (hook) is short, at most about 20 Japanese letters or 12 words, and gives a reason to keep watching: about "
+             "half of them ask a question people really ask, the others open on a number, a common mistake or something that "
+             "surprises. Say what it is about, promise nothing the copy does not hold, and never give two headlines the same shape.")
+
+
 def suggest_system() -> str:
     """The line-writer's brief: the ranch's house rules, or this project's name and its own banned words."""
     from studio.brand import RANCH, brand, copy_rules
@@ -751,7 +757,7 @@ def suggest_system() -> str:
     return (f"You write on-screen lines for short vertical videos for {name}. Use ONLY facts stated in the approved copy "
             "you are given: never add a number, a place, a feature or a promise the copy does not support"
             + (", or a price" if rules["noPrices"] else "") + "." + (f" Never write: {never}." if never else "")
-            + " A headline (hook) is short and calm; a proof line is one checkable fact. Write the main line in the language "
+            + " " + HEADLINES + " A proof line is one checkable fact. Write the main line in the language "
             "of the approved copy and a plain English version. Put a screen line break as \\n where a reader would pause "
             "(at most 2 rows). Do not repeat or lightly reword the lines in `already`. Reply JSON only: "
             "{\"lines\":[{\"kind\":\"hook|line\",\"ja\":\"...\",\"en\":\"...\",\"from\":\"the approved sentence it rests on\"}]}")

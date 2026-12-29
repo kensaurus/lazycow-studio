@@ -83,7 +83,6 @@
   .w9bar { display: block; height: 18px; background: #fff; border: 2px solid; border-color: #404040 #fff #fff #404040; padding: 2px; min-width: 0; }
   .w9bar.sm { height: 14px; padding: 1px; }
   .w9bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #000080 0 8px, transparent 8px 10px); }
-  .lead.revlead { grid-template-columns: minmax(0, 1fr); }
   /* ===== 16 Nov, second retro pass: the whole app speaks one 1997 dialect. Messages are Windows 98 message boxes,
      "Loading…" is a Please-wait window with a running block bar, About is an About box, and the work board on
      Being made is a Task Manager. All the same silver bevel, navy title bar and VT323 title type. ===== */
@@ -549,7 +548,7 @@
   /* Phones (batch A overflow check at 390): a reel group's header wraps instead of running off the page, and a calendar
      day keeps its thumbnails but drops the time-and-headline line that did not fit its column. */
   @media (max-width: 640px) {
-    .rg-head { flex-wrap: wrap; row-gap: 4px; } .rg-head .rg-rule { display: none; } .rg-head .rg-mix { white-space: nowrap; }
+    .rg-head { flex-wrap: wrap; row-gap: 4px; } .rg-head .rg-rule { display: none; }
     .cday { min-width: 0; overflow: hidden; } .cday .cline { display: none; }
   }
   /* ===== Batch B (17 Nov): Results › expected against actual, views by week, best time to post; Footage › runway and

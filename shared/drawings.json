@@ -1,0 +1,321 @@
+{
+ "_documentation": "What a drawn scene can show (src/drawn.tsx draws it, py/studio/drawn.py checks a script against it). x and y are per cent of the frame; at, until, over and every are seconds of the scene.",
+ "skies": [
+  "night",
+  "dawn",
+  "day",
+  "dusk",
+  "cold",
+  "fire",
+  "space",
+  "room",
+  "inside",
+  "berry",
+  "mint",
+  "sun"
+ ],
+ "grounds": [
+  "none",
+  "grass",
+  "snow",
+  "sand",
+  "floor",
+  "soil"
+ ],
+ "weathers": [
+  "none",
+  "stars",
+  "snow",
+  "rain",
+  "embers",
+  "leaves",
+  "fog"
+ ],
+ "things": {
+  "person": {
+   "en": "person",
+   "ja": "人"
+  },
+  "sleeper": {
+   "en": "sleeper",
+   "ja": "寝袋の人"
+  },
+  "tent": {
+   "en": "tent",
+   "ja": "テント"
+  },
+  "campfire": {
+   "en": "campfire",
+   "ja": "焚き火"
+  },
+  "candle": {
+   "en": "candle",
+   "ja": "ろうそく"
+  },
+  "log": {
+   "en": "log",
+   "ja": "薪"
+  },
+  "hare": {
+   "en": "hare",
+   "ja": "ウサギ"
+  },
+  "fox": {
+   "en": "fox",
+   "ja": "キツネ"
+  },
+  "tanuki": {
+   "en": "tanuki",
+   "ja": "タヌキ"
+  },
+  "dog": {
+   "en": "dog",
+   "ja": "犬"
+  },
+  "bird": {
+   "en": "bird",
+   "ja": "鳥"
+  },
+  "pine": {
+   "en": "pine",
+   "ja": "モミの木"
+  },
+  "larch": {
+   "en": "larch",
+   "ja": "カラマツ"
+  },
+  "birch": {
+   "en": "birch",
+   "ja": "白樺"
+  },
+  "lamp": {
+   "en": "lamp",
+   "ja": "街灯"
+  },
+  "house": {
+   "en": "house",
+   "ja": "家"
+  },
+  "mug": {
+   "en": "mug",
+   "ja": "マグカップ"
+  },
+  "pot": {
+   "en": "pot",
+   "ja": "なべ"
+  },
+  "egg": {
+   "en": "egg",
+   "ja": "卵"
+  },
+  "snowman": {
+   "en": "snowman",
+   "ja": "雪だるま"
+  },
+  "stool": {
+   "en": "stool",
+   "ja": "イス"
+  },
+  "bag": {
+   "en": "bag",
+   "ja": "お菓子の袋"
+  },
+  "frost": {
+   "en": "frost",
+   "ja": "霜柱"
+  },
+  "icicles": {
+   "en": "icicles",
+   "ja": "つらら"
+  },
+  "car": {
+   "en": "car",
+   "ja": "車"
+  },
+  "mountain": {
+   "en": "mountain",
+   "ja": "山"
+  },
+  "steel": {
+   "en": "a block of steel",
+   "ja": "鉄"
+  },
+  "wood": {
+   "en": "a block of wood",
+   "ja": "木"
+  },
+  "potato": {
+   "en": "potato",
+   "ja": "さつまいも"
+  },
+  "thermometer": {
+   "en": "thermometer",
+   "ja": "温度計"
+  },
+  "sun": {
+   "en": "sun",
+   "ja": "太陽"
+  },
+  "moon": {
+   "en": "moon",
+   "ja": "月"
+  },
+  "cloud": {
+   "en": "cloud",
+   "ja": "雲"
+  },
+  "star": {
+   "en": "star",
+   "ja": "星"
+  },
+  "shooting": {
+   "en": "shooting",
+   "ja": "流れ星"
+  },
+  "earth": {
+   "en": "earth",
+   "ja": "地球"
+  },
+  "coin": {
+   "en": "coin",
+   "ja": "五円玉"
+  },
+  "brain": {
+   "en": "brain",
+   "ja": "脳"
+  },
+  "hand": {
+   "en": "hand",
+   "ja": "手"
+  },
+  "foot": {
+   "en": "foot",
+   "ja": "足"
+  },
+  "eye": {
+   "en": "eye",
+   "ja": "目"
+  },
+  "clock": {
+   "en": "clock",
+   "ja": "時計"
+  },
+  "moth": {
+   "en": "moth",
+   "ja": "ガ"
+  },
+  "drop": {
+   "en": "drop",
+   "ja": "しずく"
+  },
+  "flake": {
+   "en": "flake",
+   "ja": "雪の結晶"
+  },
+  "scale": {
+   "en": "scale",
+   "ja": "はかり"
+  },
+  "phone": {
+   "en": "phone",
+   "ja": "スマホ"
+  },
+  "book": {
+   "en": "book",
+   "ja": "本"
+  },
+  "stream": {
+   "en": "stream",
+   "ja": "流れるもの"
+  },
+  "trail": {
+   "en": "trail",
+   "ja": "足跡"
+  },
+  "arrow": {
+   "en": "arrow",
+   "ja": "矢印"
+  },
+  "band": {
+   "en": "band",
+   "ja": "空気の層"
+  },
+  "ring": {
+   "en": "ring",
+   "ja": "丸で囲む"
+  },
+  "bubble": {
+   "en": "bubble",
+   "ja": "ふきだし"
+  },
+  "label": {
+   "en": "label",
+   "ja": "文字"
+  }
+ },
+ "whole": [
+  "stream",
+  "trail",
+  "arrow",
+  "band"
+ ],
+ "text": [
+  "bubble",
+  "label"
+ ],
+ "bits": [
+  "dot",
+  "heat",
+  "note",
+  "smoke",
+  "drop",
+  "bean",
+  "zed",
+  "leaf",
+  "air"
+ ],
+ "prints": [
+  "hare",
+  "fox",
+  "tanuki",
+  "person"
+ ],
+ "bands": [
+  "warm",
+  "cold",
+  "air"
+ ],
+ "motions": [
+  "hop",
+  "walk",
+  "bob",
+  "sway",
+  "shake",
+  "spin",
+  "pulse",
+  "orbit",
+  "grow",
+  "tick",
+  "ring",
+  "blink"
+ ],
+ "moods": [
+  "happy",
+  "sad",
+  "surprised",
+  "asleep",
+  "cold",
+  "thinking",
+  "talking",
+  "flat",
+  "watch"
+ ],
+ "poses": [
+  "stand",
+  "sit",
+  "point",
+  "reach",
+  "up"
+ ],
+ "most": 24
+}

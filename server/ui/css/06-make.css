@@ -27,10 +27,6 @@
     .hero.maker .mk-picks .chip { padding: 3px 7px; }
     .hero.maker .maker-foot { margin-top: 6px; gap: 6px; }
     .hero.maker .note { margin: 4px 0; }
-    .reeltools { gap: 8px; }
-    .reeltools .seg { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; margin: 0; }
-    .reeltools .seg::-webkit-scrollbar { display: none; }
-    .reeltools .seg button { flex: none; }
     /* Reels on a phone with 3 reels was 2.3 screens (a 9:16 card a reel, two to a row, its actions one per line on a
        touch screen). A reel is a row here: its picture 96 px wide on the left, the title, checks and every action on
        the right, the actions on one line. The small ones show their icon; their words stay their name and tip. */
@@ -51,7 +47,6 @@
     .rhead > .grow { flex-basis: 100%; height: 0; }
     .rhead > button { flex: 1 1 0; min-width: 0; padding: 6px 8px; white-space: normal; line-height: 1.15; justify-content: center; text-align: center; }
     .rhead ~ .subtabs { margin-bottom: 10px; }
-    .rhead ~ .lead.revlead { margin-bottom: 12px; }
     .rhead ~ .lead .reels { gap: 6px; }
   }
   /* BL-145: why Make is greyed, or why the last press made nothing: one line with its ways on. */

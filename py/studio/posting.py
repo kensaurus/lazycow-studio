@@ -208,7 +208,8 @@ def move(post_id: int, at: str) -> str:
                 name = known_nets.name(row["network"])
                 raise ValueError(f"{name} already has a post that day (one a day)")
         stored = when.isoformat(timespec="minutes")
-        con.execute("UPDATE posts SET at = ? WHERE id = ?", (stored, post_id))
+        # A Story somebody moved is theirs: else the hourly run puts it back beside its YouTube booking.
+        con.execute("UPDATE posts SET at = ?, chosen = CASE WHEN network = 'instagram-story' THEN 1 ELSE chosen END WHERE id = ?", (stored, post_id))
     return stored
 
 
@@ -238,11 +239,11 @@ def drop(post_id: int) -> None:
         con.execute("DELETE FROM posts WHERE id = ? AND status IN ('planned', 'queued', 'failed')", (post_id,))
 
 
-def queue(slug: str, network: str, at: str) -> int:
+def queue(slug: str, network: str, at: str, note: str = "") -> int:
     """The studio itself posts this at `at` (a connected network that cannot hold a schedule, e.g. Bluesky)."""
     if network not in (known := known_nets.ids()):
         raise ValueError(f"network: one of {', '.join(known)}")
-    return record(slug, network, "queued", _check_time(at))
+    return record(slug, network, "queued", _check_time(at), note=note)
 
 
 def due(now: datetime | None = None) -> list[dict]:
@@ -297,6 +298,12 @@ SEND_NOTE = re.compile(r"^(sending|publishing) since (\S+)$")
 SEND_STALE = timedelta(minutes=30)      # a send takes minutes: one this old was left by a studio that stopped
 MAYBE = "maybe out: "                   # a failed post that may be public after all: never sent or planned again by itself
 SENDABLE = ("planned", "queued", "failed", "missing")
+CHOSEN = "chosen for this time"         # the note of a Story a person booked: it does not follow YouTube, and no other takes its time
+
+
+def picked(row) -> bool:
+    """Did a person choose this Story? Its note says so while it waits; `chosen` says so from the first try to send it."""
+    return bool(row["chosen"]) or str(row["note"] or "").startswith(CHOSEN)
 
 
 def sending_of(note: str | None) -> tuple[str, bool] | None:
@@ -323,14 +330,14 @@ def claim(post_id: int) -> str:
     """Take the row for sending: the claim (the row's note), or "" when somebody else is sending it, or it is out or
     taken back already."""
     with connect() as con:
-        row = con.execute("SELECT status, note FROM posts WHERE id = ?", (post_id,)).fetchone()
+        row = con.execute("SELECT status, note, chosen FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise ValueError(f"no booking {post_id}")
         if row["status"] not in SENDABLE or (row["status"] == "queued" and (sending_of(row["note"]) or ("", False))[1]):
             return ""
         mine = _send_note("sending")
-        took = con.execute("UPDATE posts SET status = 'queued', note = ? WHERE id = ? AND status = ? AND note IS ?",
-                           (mine, post_id, row["status"], row["note"])).rowcount == 1
+        took = con.execute("UPDATE posts SET status = 'queued', note = ?, chosen = ? WHERE id = ? AND status = ? AND note IS ?",
+                           (mine, 1 if picked(row) else None, post_id, row["status"], row["note"])).rowcount == 1
         return mine if took else ""
 
 

@@ -2,6 +2,7 @@
   "_about": "How a Japanese voice says words written in Latin letters (py/studio/reading.py). A voice reads kanji well and Latin letters badly. An app's own names are set per app (film.voice.say). Lowercase keys; the longest match wins.",
   "ja": {
     "灯り": "あかり",
+    "薪": "まき", "薪能": "たきぎのう", "煙って、": "けむりって、",
     "枚撮り": "まいどり",
     "e-tax": "イータックス", "eltax": "エルタックス", "ai": "エーアイ", "pdf": "ピーディーエフ", "qr": "キューアール", "csv": "シーエスブイ", "url": "ユーアールエル", "id": "アイディー", "sns": "エスエヌエス", "pc": "パソコン", "web": "ウェブ", "wi-fi": "ワイファイ", "wifi": "ワイファイ",
     "excel": "エクセル", "word": "ワード", "google": "グーグル", "apple pay": "アップルペイ", "google pay": "グーグルペイ", "apple": "アップル", "iphone": "アイフォーン", "ipad": "アイパッド", "android": "アンドロイド", "app store": "アップストア", "google play": "グーグルプレイ", "youtube": "ユーチューブ", "instagram": "インスタグラム", "tiktok": "ティックトック", "line": "ライン", "facebook": "フェイスブック", "stripe": "ストライプ", "github": "ギットハブ", "chatgpt": "チャットジーピーティー", "claude": "クロード", "slack": "スラック", "discord": "ディスコード", "notion": "ノーション", "paypay": "ペイペイ", "suica": "スイカ", "bluesky": "ブルースカイ",

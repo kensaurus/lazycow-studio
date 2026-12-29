@@ -174,7 +174,7 @@
   .switch input, .sb-auto input, label.chk input, .chk input { width: 18px; height: 18px; }
   .ab-num input, input.ab-num, .ab-num { min-height: 24px; }
   /* Links that stand alone in a line (a "more ›", a crumb, a back link): taller hit box, same line. */
-  .crumb a, .leadh a, .best a, .meta > a, a.meta, .pagehead .meta a, .row-tight a {
+  .crumb a, .best a, .meta > a, a.meta, .pagehead .meta a, .row-tight a {
     display: inline-block; padding-block: 5px; margin-block: -5px; }
   /* ---- batch D: dark mode. Light is the house paper; dark is warm near-black paper with the same frame, palette and
      square corners. Data-theme is always "dark" or "light"; the script in <head> resolves Auto. Every

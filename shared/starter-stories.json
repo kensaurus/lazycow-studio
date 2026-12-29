@@ -2,9 +2,19 @@
   "_documentation": {
     "FILE": "shared/starter-stories.json",
     "PURPOSE": "Ready-made stories for a project's first reel (BL-130): a new project has no themes, and writing a headline, lines and four shots from nothing stops most people. Make reels shows these when the project has none (and under Start from a story); one press saves the story as the project's own, editable theme.",
-    "SHAPE": "stories: [{id, kind {en, ja}, about {en, ja}, icon, any?, theme}]. any: true for a story that fits any kind of place (Home shows the first as an Any place card; Make reels offers it when a story finds too few clips, BL-145). theme is the theme editor's shape (examples/cafe-kumo/themes.json): title {en, ja}, hook {en, ja} (at most 80 characters each), lines [{en, ja}] (1 to 6, 80 at most), shots [English, what the picture search reads] with shotsJa [the same in Japanese, shown on the Japanese page], tags, style (column, centre, lower or split).",
+    "SHAPE": "words: [story id, the words that point to it] in the order they are tried; the setup chat reads a kind of place out of a whole sentence with them. stories: [{id, kind {en, ja}, about {en, ja}, icon, any?, theme}]. any: true for a story that fits any kind of place (Home shows the first as an Any place card; Make reels offers it when a story finds too few clips, BL-145). theme is the theme editor's shape (examples/cafe-kumo/themes.json): title {en, ja}, hook {en, ja} (at most 80 characters each), lines [{en, ja}] (1 to 6, 80 at most), shots [English, what the picture search reads] with shotsJa [the same in Japanese, shown on the Japanese page], tags, style (column, centre, lower or split).",
     "NOTES": "Generic words only: true of most places of that kind, no prices, numbers or claims a business would have to check. People's faces are left out of reels unless allowed, so shots ask for hands, things and places. The page writes the headline in its own language and the other one as the second language. test/starter-stories.test.mjs and py/tests/test_make_first_run.py check every story."
   },
+  "words": [
+    ["campsite", "camp|tent|glamping|キャンプ|テント|焚き火"],
+    ["guesthouse", "guest ?house|\\binn\\b|hotel|hostel|b&b|lodge|宿|ホテル|旅館|民宿|ゲストハウス"],
+    ["restaurant", "restaurant|kitchen|diner|bistro|pizz|ramen|sushi|レストラン|食堂|料理|居酒屋|ラーメン|寿司"],
+    ["cafe", "caf[eé]|coffee|\\btea\\b|baker|bread|cake|カフェ|喫茶|コーヒー|珈琲|パン屋|お茶|ケーキ"],
+    ["how-made", "\\bmake|made|craft|potter|candle|wood|knit|sew|studio|作っている|手作り|工房|陶芸|制作"],
+    ["shop", "shop|store|boutique|florist|market|\\bsell|お店|雑貨|ショップ|花屋|販売"],
+    ["come-visit", "visit|travel|museum|garden|\\bfarm|\\bpark\\b|tour|訪れる|観光|旅|農園|美術館|公園"],
+    ["day-here", "\\bday\\b|daily|life|\\bwork\\b|vlog|暮らし|日常|仕事|一日"]
+  ],
   "stories": [
     {
       "id": "cafe",

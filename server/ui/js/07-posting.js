@@ -261,7 +261,7 @@ function renderPosting() {
             return `<tr class="st-${s}"><td><a class="mrow" href="#/reel/${r.slug}"><span class="mthumb" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"></span><span><b class="clamp">${esc(r.title || r.slug)}</b><span class="meta kindline">${why}</span></span></a></td>
               <td><span class="spill s-${s} inline">${esc(stateLine(r, s))}</span></td>
               ${MNETS.map((n) => { const p = st[n]; const off = (chanOf(n)?.off || notForLong(r.slug, n)) && !p; const cls = (p ? (p.status === "queued" ? "scheduled" : p.status) : skipped ? "skip" : "none") + (off ? " off" : "");
-                return `<td class="mx-n"><span class="mx-l" aria-hidden="true">${netLogo(n, "sm")}</span><button class="cell ${cls}" data-net="${r.slug}" data-ch="${n}" ${off || n === "instagram-story" ? "disabled" : ""} aria-label="${esc(NET_NAME[n] || n)}" title="${esc(`${NET_NAME[n] || n}: ${p ? postWord(p.status) + (p.at ? " " + whenText(p.at) : "") : tr(skipped ? "st.skip" : "st.notyet")}`)}">${p?.status === "posted" ? ico("check", "sm") : ["scheduled", "queued"].includes(p?.status) ? ico("cal", "sm") : p?.status === "planned" ? ico("clock", "sm") : ""}</button></td>`; }).join("")}</tr>`;
+                return `<td class="mx-n"><span class="mx-l" aria-hidden="true">${netLogo(n, "sm")}</span><button class="cell ${cls}" data-net="${r.slug}" data-ch="${n}" ${off ? "disabled" : ""} aria-label="${esc(NET_NAME[n] || n)}" title="${esc(`${NET_NAME[n] || n}: ${p ? postWord(p.status) + (p.at ? " " + whenText(p.at) : "") : tr(skipped ? "st.skip" : "st.notyet")}`)}">${p?.status === "posted" ? ico("check", "sm") : ["scheduled", "queued"].includes(p?.status) ? ico("cal", "sm") : p?.status === "planned" ? ico("clock", "sm") : ""}</button></td>`; }).join("")}</tr>`;
           }).join("") || `<tr><td colspan="${MNETS.length + 2}" class="note">${overview.reels.some((r) => !r.house) ? tr("home.empty") : `${tr("pl.noreels")} <a href="#/reels">${tr("act.make")} ›</a>`}</td></tr>`}</tbody>
         </table>
       </div>${pager}`;
@@ -352,6 +352,7 @@ async function openDrawer(slug, net) {
   } catch (err) { if (drawer?.slug === slug) { drawer.error = err.message; paintDrawer(); } }
 }
 function closeDrawer() { drawer = null; paintDrawer(); }
+addEventListener("hashchange", () => { if (drawer) closeDrawer(); });  // 29 Dec 2026: it stayed over the next page
 /* Reels in Posting order that this network has not had (nothing planned, scheduled or posted). */
 function openFor(net) {
   return overview.reels.filter((r) => !r.house && r.rendered && !busyJob(r) && !isSkipped(r.slug) && !postState(r.slug)[net] && !notForLong(r.slug, net))
@@ -370,13 +371,26 @@ function postPreview(slug, net, text, conn, p) {
     <div class="pvbody">${cover ? `<span class="pvthumb" style="background-image:url('${cover}')" aria-hidden="true"></span>` : ""}<p class="pvtext" lang="ja">${body || `<span class="meta">${tr("pv.empty")}</span>`}</p></div>
     <div class="pvfoot meta"><span class="${cap && n > cap ? "bad" : ""}">${cap ? tr("pv.countcap", { n, c: cap }) : tr("pd.chars", { n })}</span></div></figure>`;
 }
+/* A Story has no files of its own: it goes out as the reel's Instagram, TikTok or Shorts file, without a text (publish.py BORROW). */
+const STORY_FILES = ["instagram", "tiktok", "youtube-shorts"];
+/* The channel whose files are made for a network: a Story's lender is the first one in use (one that is off gets no files). */
+function filesFor(net) {
+  if (net !== "instagram-story") return chOf(net);
+  return STORY_FILES.find((n) => channelsSpec?.channels?.some((c) => c.id === n && !c.off)) || STORY_FILES[0];
+}
+function drawerFiles(d, cid) {
+  const of = (n) => d?.channels?.find((c) => c.name === n && c.videos?.length);
+  if (cid !== "instagram-story") return d?.channels?.find((c) => c.name === cid);
+  const lent = STORY_FILES.map(of).find(Boolean);
+  return lent ? { ...lent, post: "" } : undefined;
+}
 function paintDrawer() {
   let host = $("#drawer");
   if (!host) { host = document.createElement("div"); host.id = "drawer"; document.body.appendChild(host); }
   if (!drawer) { host.innerHTML = ""; return; }
   const { slug, net, data: d, error } = drawer;
   const r = overview.reels.find((x) => x.slug === slug) || { slug };
-  const p = postState(slug)[net], cid = chOf(net), spec = chanOf(net), ch = d?.channels?.find((c) => c.name === cid);
+  const p = postState(slug)[net], cid = chOf(net), spec = chanOf(net), ch = drawerFiles(d, cid);
   const v = ch?.videos?.[0], upload = spec?.upload || "";
   const pill = mp;
   const status = p ? pill(postPill(p.status)[0], `${esc(postWord(p.status))}${p.at ? " " + esc(whenText(p.at)) : ""}`, postPill(p.status)[1])
@@ -546,7 +560,7 @@ async function drawerAct(e) {
     if (t.closest("[data-dprep]")) {
       drawer.prepping = true; paintDrawer();
       try {
-        await post("/api/package", { slug, channels: [chOf(net)] });
+        await post("/api/package", { slug, channels: [filesFor(net)] });
         drawerCache.delete(slug);
         toast(`${ico("check", "sm")} ${tr("pd.prepdone", { n: NET_NAME[net] })}`);
         await openDrawer(slug, net);

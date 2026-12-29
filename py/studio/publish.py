@@ -274,14 +274,18 @@ def publish(slug: str, net: str, at: str | None = None, post_id: int | None = No
         raise ValueError(f"{mod.NAME} is not connected: Accounts › {mod.NAME} › Connect")
     when = _when(at)
     later = bool(when and when - _now() > SOON)
+    chosen = net == "instagram-story" and (later or not post_id)  # a person's own, not a waiting row whose time has come
     video, text = file_for(slug, net)  # fail early, before anything is queued
     if later and not mod.can_schedule:
+        if chosen:
+            _refuse_second(slug, when, post_id)
         if post_id:
             posting.retire(post_id)  # a missed post stays as history; a planned or failed one is replaced
-        pid = posting.queue(slug, net, when.isoformat(timespec="minutes"))
-        return {"id": pid, "status": "queued", "at": when.isoformat(timespec="minutes"), "network": net, "slug": slug}
+        pid = posting.queue(slug, net, when.isoformat(timespec="minutes"), note=posting.CHOSEN if chosen else "")
+        back = _give_way(posting.posts()) if chosen else []
+        return {"id": pid, "status": "queued", "at": when.isoformat(timespec="minutes"), "network": net, "slug": slug, **({"instead_of": back} if back else {})}
     if not post_id:
-        post_id = posting.record(slug, net, "queued", (when if later else _now()).isoformat(timespec="minutes"))
+        post_id = posting.record(slug, net, "queued", (when if later else _now()).isoformat(timespec="minutes"), note=posting.CHOSEN if chosen else "")
     from studio.connectors.kit import Unsure
 
     try:
@@ -299,6 +303,8 @@ def publish(slug: str, net: str, at: str | None = None, post_id: int | None = No
     posting.settle(post_id, status, out.get("url", ""), str(out.get("remote_id", "")))
     if status == "posted":
         posting.done(post_id, out.get("url", ""))  # stamps the time it actually went out
+        if chosen:
+            _give_way(posting.posts())
     return {"id": post_id, "status": status, "url": out.get("url", ""), "network": net, "slug": slug}
 
 
@@ -361,6 +367,41 @@ def unbook(post_id: int, why: str = "") -> dict:
     return {"id": post_id, "status": "dropped", "network": net, "slug": row["slug"], "at": at}
 
 
+STORY_AGAIN = timedelta(days=30)
+
+
+def _stays(row: dict) -> bool:
+    """Never taken back by the hourly run: a Story a person chose, one being sent, and one that waits for another try."""
+    return posting.picked(row) or posting.sending_of(row["note"]) is not None or posting.retry_of(row["note"]) is not None
+
+
+def _stories(rows: list[dict]) -> list[tuple[dict, datetime]]:
+    """The Stories that wait or went out, each with its moment."""
+    timed = [(r, posting.aware(r["at"])) for r in rows if r["network"] == "instagram-story" and r["status"] in ("queued", "posted")]
+    return [(r, at) for r, at in timed if at]
+
+
+def _give_way(rows: list[dict]) -> list[int]:
+    """The automatic Stories that a chosen one replaces are taken back: the one waiting at its very time (one Story at a
+    time), and the same reel's within STORY_AGAIN (it would go out twice)."""
+    stories = _stories(rows)
+    chosen = [(r, at) for r, at in stories if posting.picked(r)]
+    back = [r["id"] for r, at in stories if r["status"] == "queued" and not _stays(r)
+            and any((c["status"] == "queued" and at == t) or (c["slug"] == r["slug"] and abs(at - t) < STORY_AGAIN) for c, t in chosen)]
+    for pid in back:
+        posting.retire(pid)
+    return back
+
+
+def _refuse_second(slug: str, when: datetime, instead: int | None) -> None:
+    """A person books a reel as a Story that they chose already for a day near it. `instead`: the row this booking replaces."""
+    for r, at in _stories(posting.posts()):
+        if r["slug"] == slug and r["id"] != instead and posting.picked(r) and abs(at - when) < STORY_AGAIN:
+            day = f"{at:%Y-%m-%d %H:%M}"
+            raise ValueError(f"{slug} went out as a Story on {day}. The same reel is a Story once in {STORY_AGAIN.days} days: pick a later day or another reel." if r["status"] == "posted"
+                             else f"{slug} is booked as a Story on {day} already. The same reel is a Story once in {STORY_AGAIN.days} days: move that one, or remove it first.")
+
+
 STORY_SOURCE = "youtube"  # the network whose daily bookings the stories follow (one reel a day at 19:00)
 
 
@@ -377,18 +418,23 @@ def stories_from_schedule(now: datetime | None = None) -> dict:
     key = lambda r: (r["slug"], posting.aware(r["at"]) or r["at"])  # noqa: E731
     held = {key(r) for r in rows if r["network"] == STORY_SOURCE and r["status"] in ("scheduled", "queued", "planned", "posted")}
     # A story still waiting whose YouTube booking was moved or replaced is taken back: it follows the schedule.
-    dropped = [r["id"] for r in rows if r["network"] == "instagram-story" and r["status"] == "queued" and key(r) not in held]
+    dropped = [r["id"] for r in rows if r["network"] == "instagram-story" and r["status"] == "queued" and key(r) not in held and not _stays(r)]
     for pid in dropped:
         posting.retire(pid)
+    dropped += _give_way([r for r in rows if r["id"] not in dropped])
     rows = [r for r in rows if r["id"] not in dropped]
     have = {key(r) for r in rows if r["network"] == "instagram-story" and r["status"] not in ("replaced", "dropped")}
+    stories = _stories(rows)
+    taken = {at for r, at in stories if r["status"] == "queued" and _stays(r)}
+    shown = [(r["slug"], at) for r, at in stories]
     added = []
     for r in rows:
         when = _when(r.get("at")) if r.get("at") else None
         if r["network"] != STORY_SOURCE or r["status"] not in ("scheduled", "queued", "planned") or not when or when - now < SOON:
             continue
-        if key(r) in have:
-            continue
+        at = posting.aware(r["at"])
+        if key(r) in have or at in taken or any(s == r["slug"] and at and abs(t - at) < STORY_AGAIN for s, t in shown):
+            continue  # the same reel twice in a month is a repeat, not a second Story
         added.append({"id": posting.queue(r["slug"], "instagram-story", r["at"]), "slug": r["slug"], "at": r["at"]})
         have.add(key(r))
     return {"queued": len(added), "stories": added, "dropped": len(dropped)}

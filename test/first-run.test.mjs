@@ -80,7 +80,8 @@ test("'schedule a post' waits until a reel is approved (Plan posts books approve
 
 test("Home is one drop box with no footage and has no setup cards once footage is in; their styles and words are gone (BL-131)", () => {
   const page = body("renderHomePage");
-  assert.match(page, /if \(!steps\.find\(\(s\) => s\.id === "footage"\)\?\.ok\) \{ \$\("#home"\)\.innerHTML = head \+ homeOneHtml\(\); trShow\(\); cvFirst\(\); return; \}/, "no footage: the one box");
+  assert.match(page, /isNew = \(foot \|\| !suMade\(\)\) && /, "videos without footage (app videos): the full page, not a first-day one");
+  assert.match(page, /if \(!foot && !suMade\(\)\) \{ \$\("#home"\)\.innerHTML = head \+ homeOneHtml\(\); trShow\(\); cvFirst\(\); return; \}/, "no footage: the one box");
   assert.equal((body("homeOneHtml").match(/addDropHtml\(/g) || []).length, 1, "one drop box");
   assert.doesNotMatch(page, /hm-setup|hm-steps|fw-steps|homeSetupHtml/, "no setup cards once footage is in");
   assert.doesNotMatch(css, /\.hm-setup|\.hm-steps/, "the setup cards' styles are gone");

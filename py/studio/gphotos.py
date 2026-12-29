@@ -68,7 +68,7 @@ def status() -> dict:
     except OSError:
         pass
     index = json.loads(INDEX.read_text(encoding="utf-8")) if INDEX.exists() else {}
-    return {"app": bool(client()), "connected": bool(tok), "account": (tok or {}).get("account"), "expected": expected_account() or None,
+    return {"app": bool(client()), "connected": bool(tok) and not tok.get("ended"), "ended": bool((tok or {}).get("ended")), "account": (tok or {}).get("account"), "expected": expected_account() or None,
             "imported": len(index), "ask": places()}
 
 
@@ -218,6 +218,9 @@ def _access_now() -> str:
     form = urllib.parse.urlencode({"client_id": cid, "client_secret": sec, "refresh_token": tok["refresh_token"], "grant_type": "refresh_token"}).encode()
     st, _, body = _call("POST", "https://oauth2.googleapis.com/token", data=form, headers={"content-type": "application/x-www-form-urlencoded"})
     if st != 200:
+        if _json(body).get("error") == "invalid_grant":  # Google ended it: every page says so from now on, not "connected"
+            _save({**tok, "ended": True})
+            raise RuntimeError("Google ended the sign-in to Google Photos. Sign in again under Footage, Add footage.")
         raise RuntimeError(_google_error(st, body) + " (connect Google Photos again)")
     j = _json(body)
     tok.update(access_token=j["access_token"], expires=time.time() + int(j.get("expires_in", 3600)) - 60)
@@ -351,13 +354,14 @@ def import_session(session_id: str) -> dict:
     except RuntimeError:
         pass
     print(f"STAGE 2/{n} looking at the new videos and photos", flush=True)
-    looked = None
+    looked, copies = None, 0
     if new_paths:
         from studio import library
         from studio.ingest import ingest
 
         ingest(IMPORTS, do_hash=False, do_proxy=False, paths=new_paths)
+        copies = library.set_aside_copies(new_paths)
         library.scan()
         looked = eyes.after_tagging(f"3/{n}")
-    return {"picked": len(items), "downloaded": len(new_paths), "skipped": skipped, "folder": str(folder),
+    return {"picked": len(items), "downloaded": len(new_paths), "skipped": skipped, "copies": copies, "folder": str(folder),
             **({"look": looked} if looked is not None else {})}

@@ -74,7 +74,23 @@ def test_title_cards_are_cut_off_and_the_original_is_kept_whole(data, camera):
     assert probe_video(data / "kept" / "cam" / "day.mp4")["duration"] == pytest.approx(8, abs=0.2)
 
 
-def test_a_film_too_short_for_the_cut_is_kept_and_said(data, camera):
+def test_a_film_too_short_for_the_cut_is_no_fault_and_is_tried_again_when_the_cut_changes(data, camera):
+    from studio.config import ffmpeg_bin
+
+    subprocess.run([str(ffmpeg_bin()), "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x64:rate=10:duration=5", "-pix_fmt", "yuv420p", str(camera / "day.mp4")], check=True)
+    keep.add(str(camera), label="cam", skip_start=2, skip_end=3)
+    for _ in range(2):
+        out = keep.run(lambda _: None)
+        assert out["copied"] == 0 and not out["places"][0].get("error")
+    assert names(data / "imports" / "cam") == [] and "day.mp4" in names(data / "kept" / "cam")
+    rows = keep.load()
+    rows[0]["skipEnd"] = 0
+    keep.FILE.write_text(json.dumps(rows), encoding="utf-8")
+    assert keep.run(lambda _: None)["copied"] == 1
+    assert names(data / "imports" / "cam") == ["day-cut.mp4"]
+
+
+def test_a_film_that_cannot_be_read_is_kept_and_said(data, camera):
     (camera / "z.mp4").write_bytes(b"no film at all")
     keep.add(str(camera), label="cam", skip_start=2)
     out = keep.run(lambda _: None)

@@ -50,6 +50,42 @@ def test_an_apps_own_screen_is_shown_whole(app):
         assert abs(im.width / im.height - 390 / 844) < 0.01, "nothing of the screen is cut off"
 
 
+def test_a_computers_screen_behind_a_cover_is_shown_whole(app):
+    shot = app / "desk.png"
+    im = Image.new("RGB", (1440, 900), (240, 240, 240))
+    im.paste((200, 0, 0), (0, 0, 60, 900))
+    im.paste((0, 0, 200), (1380, 0, 1440, 900))
+    im.save(shot)
+    product.add_files({"files": [str(shot)], "app": "Quiet Notes"}, say=lambda *a, **k: None)
+    s = script(STEPS)
+    s["scenes"][0]["src"] = "app:quiet-notes/desk"
+    m = check(s)["media"][0]
+    with Image.open(app / ex._cut(ex.lib_rows([m["id"]])[m["id"]], m, app)) as im:
+        assert im.size == (1080, 1920)
+        left, right = im.getpixel((60, 960)), im.getpixel((1020, 960))
+    assert left[0] > 150 and left[2] < 80 and right[2] > 150 and right[0] < 80, "both edges of the screen are there"
+
+
+def test_an_app_screen_behind_words_is_marked_so_the_drawing_puts_it_out_of_focus(app, monkeypatch):
+    monkeypatch.setattr(ex, "PUBLIC", app / "public")
+    behind = {"kind": "type", "sec": 3, "ja": "Nobody *reads* them", "src": "app:quiet-notes/home"}
+    shown = {"kind": "screen", "sec": 8, "src": "app:quiet-notes/home", "ja": "Your *notes*"}
+    s = script(behind, shown)
+    s["scenes"][0]["src"] = "app:quiet-notes/home"
+    props, _ = ex.stage(s, sound=False)
+    assert [bool(x.get("screenshot")) for x in props["scenes"]] == [True, True, False, False], "a screen shown for itself stays sharp"
+
+
+def test_the_preview_is_staged_with_its_captions_and_without_sound(app, monkeypatch):
+    """Preview frames stages a script without sound: the captions stand there too, and nothing may need the voice."""
+    monkeypatch.setattr(ex, "PUBLIC", app / "public")
+    drawn = {"kind": "draw", "sec": 5, "ja": "*Look*", "say": "Look at this. It rolls away.", "sky": "day", "ground": "grass", "things": [{"is": "mug", "x": 50, "y": 60, "do": "bob"}]}
+    s = script(drawn, STEPS)
+    props, audio = ex.stage(s, sound=False)
+    assert audio == {} and "voice" not in props
+    assert [x["text"] for x in props["subs"]][:1] == ["Look at this."]
+
+
 def test_a_cover_keeps_the_foot_of_an_app_picture(app):
     s = script(STEPS)
     s["scenes"][0]["src"] = "app:quiet-notes/home"
@@ -82,3 +118,26 @@ def test_a_store_picture_shows_the_app_and_not_the_posters_own_headline(app, mon
         assert abs(im.width / im.height - (0.8 * 390) / (0.75 * 844)) < 0.01 and max(im.getpixel((im.width // 2, 20))) < 60  # below the white band
     monkeypatch.setattr(pictures, "read", lambda files, lang="en": [{"screen": None}])
     assert ex._app_only(app / "home.png", (390, 844)) == (0, 0, 390, 844)
+
+
+def test_a_word_scene_may_have_a_picture_behind_it(app):
+    s = script(STEPS, *({"kind": k, "sec": 3, "ja": "It *waits*", "src": "app:quiet-notes/home", **more} for k, more in (("type", {}), ("quote", {}), ("number", {"value": 3}))))
+    got = check(s)
+    assert [m["scene"] for m in got["media"]] == [2, 3, 4] and {m["shape"] for m in got["media"]} == {"full"}
+    del s["scenes"][2]["src"]
+    assert [m["scene"] for m in check(s)["media"]] == [3, 4]
+    drawn = ({**STEPS, "sec": 4}, {"kind": "myth", "sec": 4, "ja": "Notes", "myth": {"ja": "They shout"}, "fact": {"ja": "They wait"}},
+             {"kind": "compare", "sec": 4, "ja": "Notes", "left": {"value": "one", "ja": "a day"}, "right": {"value": "two", "ja": "a night"}})
+    got = check(script(STEPS, *({**d, "src": "app:quiet-notes/home"} for d in drawn)))
+    assert [m["scene"] for m in got["media"]] == [2, 3, 4], got["errors"]
+
+
+def test_the_apps_own_name_on_the_end_is_no_second_ask_and_does_not_open_the_script(app):
+    s = script({"kind": "screen", "sec": 8, "src": "app:quiet-notes/home", "ja": "Your *notes*"})
+    s["scenes"][-1]["lines"] = ["Quiet Notes", "App Store"]
+    marks = lambda: {p["id"]: p["verdict"] for p in check(s)["pull"]["parts"]}
+    assert marks()["press"] == "ok" and marks()["brand"] == "ok"
+    s["scenes"][0]["ja"] = "Quiet Notes *waits*"
+    assert marks()["brand"] == "look"
+    s["scenes"][-1]["lines"] = ["Another app", "App Store"]
+    assert marks()["press"] == "look"

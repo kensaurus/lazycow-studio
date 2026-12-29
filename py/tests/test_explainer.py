@@ -134,7 +134,7 @@ def test_scene_kinds_and_icons_agree_with_the_composition():
 
 
 def test_text_width_is_measured_like_the_composition():
-    assert ex.text_em("あいう") == 3 and ex.text_em("*あ*い") == 2
+    assert abs(ex.text_em("10℃") - 2.12) < 1e-9 and ex.text_em("あいう") == 3 and ex.text_em("*あ*い") == 2
     assert abs(ex.text_em("abc") - 1.68) < 1e-9 and abs(ex.text_em("a b") - 1.42) < 1e-9
 
 
@@ -159,6 +159,47 @@ def test_a_draft_is_a_project_that_rides_the_reel_pipeline(lib, tmp_path, monkey
     # A script that does not pass is not saved.
     bad = ex.draft(script(slug="cafe-bad", scenes=[]), lib=lib)
     assert not bad["saved"] and not projects.load("cafe-bad")
+
+
+def test_a_yes_is_for_the_video_that_was_seen_and_an_agent_never_writes_over_it(lib, tmp_path, monkeypatch):
+    from studio import ai, config, projects
+    from studio.db import connect
+
+    config.ensure_dirs()
+    monkeypatch.setattr(projects, "DIR", tmp_path / "projects")
+    monkeypatch.setattr(ex, "SCRIPTS", tmp_path / "scripts")
+    s = script(slug="cafe-kumo-yes", ask=True)
+
+    def approve():
+        with connect() as con:
+            con.execute("INSERT INTO drafts (slug, status) VALUES (?, 'approved') ON CONFLICT(slug) DO UPDATE SET status = 'approved'", ("story-cafe-kumo-yes",))
+
+    def kept():
+        return json.loads((tmp_path / "scripts" / "cafe-kumo-yes.json").read_text(encoding="utf-8"))
+
+    assert ex.draft(s, lib=lib)["saved"]
+    approve()
+    no = ex.draft({**s, "title": "別の題"}, lib=lib, agent=True)
+    assert no["refused"] == "locked" and not no["saved"] and kept()["title"] == s["title"] and ai.locked("cafe-kumo-yes")
+    assert "unapproved" not in ex.draft(s, lib=lib) and ai.locked("cafe-kumo-yes"), "the same script again keeps the yes"
+    out = ex.draft({**s, "title": "別の題"}, lib=lib)
+    assert out["saved"] and out["unapproved"] and not ai.locked("cafe-kumo-yes"), "a person may change it, and says yes again"
+    # "Ask me before it goes out" is lifted by a person who unticks it, and by nothing else.
+    bare = {k: v for k, v in s.items() if k != "ask"}
+    ex.draft(bare, lib=lib)
+    assert kept()["ask"] is True, "a page opened earlier, or a program that does not know the box"
+    ex.draft({**bare, "ask": False}, lib=lib, agent=True)
+    assert kept()["ask"] is True, "an agent cannot lift it"
+    ex.draft({**bare, "ask": False}, lib=lib)
+    assert not kept()["ask"]
+    assert ex.draft(bare, lib=lib, replace=False)["refused"] == "taken" and ex.draft({**bare, "slug": "cafe-kumo-new"}, lib=lib, replace=False)["saved"]
+
+
+def test_odd_scripts_are_answered_in_words(lib):
+    assert any("scenes: a list" in e for e in errors_of(script(scenes=5), lib)) and any("scenes: a list" in e for e in errors_of(script(scenes="abc"), lib))
+    s = script()
+    s["scenes"][1]["say"] = ""
+    assert errors_of(s, lib) == [], "an empty line to say: the words on the screen are read"
 
 
 def test_a_folder_of_scripts_becomes_drafts_and_says_what_failed(lib, tmp_path, monkeypatch):
@@ -271,6 +312,9 @@ def test_an_explainer_is_approved_by_itself_only_when_every_check_holds():
     s = {"slug": "cafe-auto", "scenes": [{"kind": "cover", "ja": "a"}]}
     c = _clean(s)
     assert ex.why_not_approve(script=s, library=s, **c) is None, "a note (a fact used elsewhere) never holds it"
+    asks = {**s, "ask": True}
+    assert "your own yes" in ex.why_not_approve(script=asks, library=asks, **c), "somebody wants to see it first"
+    assert ex.fingerprint(asks) == ex.fingerprint(s), "the picture is the same: no new render"
     changed = {**s, "title": "new"}
     assert "changed after its render" in ex.why_not_approve(script=changed, library=changed, **c)
     assert "library has a newer version" in ex.why_not_approve(script=s, library=changed, **c)
@@ -376,3 +420,23 @@ def test_a_post_that_carries_the_link_does_not_send_people_to_the_profile(monkey
     assert ex.without_profile_link("くわしくはプロフィールのリンクから。") == "くわしくはプロフィールのリンクから。"  # never an empty post
     monkeypatch.setattr(ex, "_link", lambda ch: "")
     assert "プロフィール" in ex.post_text(reel, "line-oa")  # no link of its own: the line is still true
+
+
+def test_a_draft_made_by_mistake_goes_to_the_removed_folder_and_can_come_back(lib, monkeypatch, tmp_path):
+    from studio import config, projects
+
+    config.ensure_dirs()
+    monkeypatch.setattr(ex, "DATA", tmp_path)
+    monkeypatch.setattr(ex, "SCRIPTS", tmp_path / "scripts")
+    monkeypatch.setattr(projects, "DIR", tmp_path / "projects")
+    s = script()
+    assert ex.draft(s, lib=lib)["saved"]
+    out = ex.discard(s["slug"])
+    assert out["removed"] and out["script"]["scenes"] == s["scenes"]
+    assert not (tmp_path / "scripts" / f"{s['slug']}.json").exists() and projects.load(s["slug"]) is None
+    assert sorted(f.name for f in (tmp_path / "explainers" / "removed").rglob("*.json")) == ["project.json", "script.json"]
+    assert ex.draft(out["script"], lib=lib)["saved"], "saving the script again puts it back"
+    (tmp_path / "renders" / f"story-{s['slug']}").mkdir(parents=True)
+    (tmp_path / "renders" / f"story-{s['slug']}" / "manifest.json").write_text("{}", encoding="utf-8")
+    assert not ex.discard(s["slug"])["removed"] and projects.load(s["slug"]), "one that was made stays"
+    assert not ex.discard("no-such-one")["removed"]

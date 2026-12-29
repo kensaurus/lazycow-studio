@@ -8,7 +8,7 @@
  * USAGE: import { contentsOf, nextUp } from "./contents.mjs"
  * NOTES: `n: null` means not known now; it is never shown as 0.
  */
-import { stillToGo, waitsForReview, wentOut } from "./counts.mjs";
+import { isShelved, stillToGo, waitsForReview, wentOut } from "./counts.mjs";
 
 /** The one thing to do next. `made`: every kind of video or photo post there is.
  *  @param {{clips?: number, made?: number, review?: number, ready?: number, booked?: number, sent?: number}} c */
@@ -25,7 +25,7 @@ export function contentsOf({ overview, posts, vlogs, files, busy = () => false, 
   // "Don't post" is kept under the network "all" (py/studio/posting.py), so it is read from every row, not from `log`.
   const off = new Set((posts || []).filter((p) => p.status === "skipped").map((p) => p.slug)), out = new Set(log.filter((p) => ["planned", "scheduled", "queued", "posted"].includes(p.status)).map((p) => p.slug));
   const newest = (/** @type {any[]} */ xs) => iso(Math.max(0, ...xs.map((r) => r.updated || 0)));
-  const review = reels.filter((/** @type {any} */ r) => waitsForReview(r, { busy: busy(r.slug), shelved: off.has(r.slug) }));
+  const review = reels.filter((/** @type {any} */ r) => waitsForReview(r, { busy: busy(r.slug), shelved: off.has(r.slug) && isShelved(posts.filter((p) => p.slug === r.slug), now) }));
   const ready = reels.filter((/** @type {any} */ r) => r.status === "approved" && r.rendered && !off.has(r.slug) && !out.has(r.slug));
   const ahead = log.filter((p) => stillToGo(p, now)).map((p) => p.at).sort((a, b) => Date.parse(a) - Date.parse(b));
   // The same rows as Post › Sent: every post that is not history, on a network its video is out on.

@@ -295,7 +295,7 @@ function lyRoute() {
   if (page === "footage") {
     const m = /^#\/footage\/(\w+)/.exec(h);
     if (m && FOOT_TABS[m[1]]) { if (foot.drawer !== FOOT_TABS[m[1]]) { foot.drawer = FOOT_TABS[m[1]]; top(); } }
-    else if (lyRoute.prev !== "footage") foot.drawer = "auto";  // a fresh visit opens what needs attention
+    else if (lyRoute.prev !== "footage") Object.assign(foot, { drawer: "auto", land: null });  // a fresh visit opens what needs attention
   }
   if (page === "results") {  // Track B: #/results/next, /where, /posts, /youtube (learn and schedule: the old names)
     const m = /^#\/results\/(\w+)/.exec(h), k = m ? ({ learn: "next", schedule: "where" }[m[1]] || m[1]) : "overview";
@@ -414,8 +414,10 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-copy]");
   if (!b) return;
   const text = document.getElementById(b.dataset.copy)?.textContent || "";
-  try { await navigator.clipboard.writeText(text); toast(`${ico("check", "sm")} ${esc(tr("cc.copied"))}`, 2500); }
-  catch { toast(`${ico("alert", "sm")} ${esc(tr("cc.nocopy"))}`, 5000); }
+  // A window lies over the message at the edge of the page: there the button itself says how it went.
+  const say = (icon, key, ms) => { const html = `${ico(icon, "sm")} ${esc(tr(key))}`; if (!b.closest("dialog")) return toast(html, ms); const was = b.dataset.said ? null : b.innerHTML; b.dataset.said = "1"; b.setAttribute("aria-live", "polite"); b.innerHTML = html; if (was) setTimeout(() => { b.innerHTML = was; delete b.dataset.said; }, ms); };
+  try { await navigator.clipboard.writeText(text); say("check", "cc.copied", 2500); }
+  catch { say("alert", "cc.nocopy", 5000); }
 });
 function ytGoogleCard() {
   const a = yt.appInfo || {}, hint = lsGet("lc.yt.hint", "");

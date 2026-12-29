@@ -17,7 +17,7 @@ let predView = null, scoreMap = null, scoreLoading = false, scoreBusy = "";
 const reelOpening = () => /^#\/reel\//.test(location.hash) && atHome() && !matchMedia("(max-width: 700px)").matches;
 async function loadScores() {
   if (scoreLoading || reelOpening()) return; scoreLoading = true;
-  try { const r = await api("/api/perf/scores"); scoreMap = r.scores || {}; scoreTrust = r.rankBy === "learned" ? { rho: r.spearman } : null; } catch { scoreMap = scoreMap || {}; }
+  try { const r = await api("/api/perf/scores"); scoreMap = r.scores || {}; scoreTrust = r.trusted === false ? { rho: r.spearman } : null; } catch { scoreMap = scoreMap || {}; }
   scoreLoading = false; renderHome(true);
 }
 /* A review from still frames (your own vision model) hears nothing and sees no motion: its hook and look marks are partial. */
@@ -29,18 +29,22 @@ function scoreTitle(sc) {
   if (P.look) bits.push(tr("sc.look", { v: P.look.value }) + pm);
   if (P.fresh) bits.push(P.fresh.value > 0 ? tr(P.fresh.value === 1 ? "sc.repeat1" : "sc.repeat", { n: P.fresh.value }) : tr("sc.fresh"));
   if (P.length) bits.push(tr("sc.len", { v: P.length.value }));
-  return `${tr("sc.title", { n: sc.score })}: ${bits.join(" · ")}${sc.partial ? " · " + tr("sc.partial") : ""}`;
+  return `${scoreTrust ? "" : `${tr("sc.title", { n: sc.score })}: `}${bits.join(" · ")}${sc.partial ? " · " + tr("sc.partial") : ""}`;
 }
 /* BL-208 (30 Nov 2026 review: "the score is shown with authority; nothing shows that a high score predicts a watched
    reel"): while the score does not go with views (Plan posts already orders by the learned model then, BL-109), the
    badge shows no number, only a muted "not predictive yet" with the measured correlation. */
 var scoreTrust = null;
+const scoreFix = (sc) => (sc.fix?.length ? `<span class="tag t-unsure" title="${esc(sc.fix.map((f) => tr("p30_sc.fixline", { l: f.line, s: f.shows })).join("\n"))}">${ico("alert", "sm")}${esc(tr(sc.fix.length === 1 ? "p30_sc.fix1" : "p30_sc.fix", { n: sc.fix.length }))}</span>` : "");
 function scoreBadge(slug, full = false) {  // full: the one reel in focus; a list leaves out a score that predicts nothing yet
   if (!scoreMap) { loadScores(); return ""; }
   const sc = scoreMap[slug]; if (!sc || sc.score == null) return "";
-  if (scoreTrust) return !full ? "" : `<span class="scorebadge muted" title="${esc(tr("p30_sc.untrusted", { r: (scoreTrust.rho ?? 0).toFixed(2) }))}">${esc(tr("p30_sc.short"))}</span>`;
+  const fix = scoreFix(sc);  // a line over the wrong picture is a fact, whatever the number is worth
+  if (scoreTrust) return !full || fix ? fix : `<span class="scorebadge muted" title="${esc(tr("p30_sc.untrusted", { r: (scoreTrust.rho ?? 0).toFixed(2) }))}">${esc(tr(sc.checked ? "p30_sc.short" : "p30_sc.unread"))}</span>`;
+  // Nobody and nothing has looked at the picture yet: a fresh headline and a good length made "Score 100" out of a dull video (29 Dec 2026).
+  if (!sc.parts?.hook && !sc.parts?.look) return !full || fix ? fix : `<span class="scorebadge muted" title="${esc(tr("sc.how"))}">${esc(tr("p30_sc.unread"))}</span>`;
   const tone = sc.score >= 70 ? "hi" : sc.score >= 45 ? "mid" : "lo";
-  return `<span class="scorebadge ${tone} ${sc.partial ? "partial" : ""}" title="${esc(scoreTitle(sc) + "\n" + tr("sc.how") + (fromFrames(sc) ? "\n" + tr("ai.frames", { n: sc.frames || "12–16" }) : ""))}">${tr("sc.short")} ${sc.score}${fromFrames(sc) ? ` <span class="pmark">${tr("ai.partial")}</span>` : ""}</span>`;
+  return fix + `<span class="scorebadge ${tone} ${sc.partial ? "partial" : ""}" title="${esc(scoreTitle(sc) + "\n" + tr("sc.how") + (fromFrames(sc) ? "\n" + tr("ai.frames", { n: sc.frames || "12–16" }) : ""))}">${tr("sc.short")} ${sc.score}${fromFrames(sc) ? ` <span class="pmark">${tr("ai.partial")}</span>` : ""}</span>`;
 }
 /* Predicted vs actual: the range frozen when the post was booked, the result about 3 days after it went out. The bar
    is on a log scale from 0.1x to 10x a typical post on that network; the dot is what happened. */

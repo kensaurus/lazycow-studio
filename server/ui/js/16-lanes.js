@@ -372,7 +372,7 @@ function nodeDetail(n) {
     if (n.src.origin === "added") acts.push(`<button type="button" class="ghost danger" data-srcdel="${esc(n.path)}" data-kind="drop">${ico("x", "sm")}${tr("src.remove")}</button>`);
   } else if (n.id === "gphotos") {
     acts.push(g.connected ? `<button type="button" class="primary" id="gpAdd" ${foot.session ? "disabled" : ""} data-kind="bring">${ico("image", "sm")}${tr("f.gphotos")}</button><a class="btn" href="/api/gphotos/connect" title="${esc(tr("f.gswitchtip"))}" data-kind="bring">${ico("user", "sm")}${tr("f.gswitch")}</a>`
-      : `<a class="btn primary" href="${gpConnectHref(g)}" data-kind="bring">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : "f.gconnect")}</a>`);
+      : `<a class="btn primary" href="${gpConnectHref(g)}" data-kind="bring">${ico("image", "sm")}${tr(g.app === false ? "f.gsetup" : g.ended ? "f.gagain" : "f.gconnect")}</a>`);
   } else if (n.id === "dropbox") {
     acts.push(`<button type="button" class="primary" data-addmore="people" data-kind="bring">${ico("wifi", "sm")}${tr(collect?.drop?.open ? "sm.showqr" : "col.open")}</button>`);
   } else if (n.id === "uploads") {

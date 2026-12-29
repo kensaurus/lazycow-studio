@@ -131,7 +131,7 @@ button.hchip { cursor: pointer; }
   /* Highlighter under the current page and the current filter, like a marked-up notebook. */
   .topnav button.on { background: transparent; border-color: transparent; box-shadow: none; color: var(--text); font-weight: 700; }
   .seg { background: var(--panel); border: 1px solid var(--rule); box-shadow: none; }
-  .seg button.on, .grpbar button.on { background: linear-gradient(transparent 50%, var(--hl) 50% 88%, transparent 88%); color: var(--text); font-weight: 700; box-shadow: none; }
+  .seg button.on { background: linear-gradient(transparent 50%, var(--hl) 50% 88%, transparent 88%); color: var(--text); font-weight: 700; box-shadow: none; }
   .seg .flow-sep { color: var(--mute); }
   /* Cards: paper with a hairline and a soft lift; the stage colour runs along the top. */
   .rcard, .acard, .kit, .accsum, .helpnote, .hchip, .empty, .offlist li, .tpill { border: 1px solid var(--rule); box-shadow: var(--lift); }
@@ -148,15 +148,11 @@ button.hchip { cursor: pointer; }
   .ktile.xs { width: 18px; height: 18px; border-radius: var(--r); box-shadow: none; } .ktile.xs svg.i { width: 11px; height: 11px; }
   .kindline { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; } .kindline .ver { color: var(--text); font-weight: 600; }
   /* Group headers: tile, Mincho title, count, what is inside, and a rule to the edge. Click to fold. */
-  .grpbar { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 4px; margin: 0 0 14px 10px; }
-  .grpbar button { background: transparent; border: 0; padding: 6px 10px; color: var(--mute); }
-  .grpbar button:hover { color: var(--text); }
   .rgroup { margin: 6px 0 22px; }
   .rg-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 2px 10px; background: transparent; border: 0; border-radius: 0; color: var(--text); cursor: pointer; text-align: left; }
    .rg-head:hover h2 { text-decoration: underline; text-decoration-color: hsl(var(--h) 62% 42%); text-underline-offset: 4px; }
   .rg-head h2 { margin: 0; font-size: 21px; white-space: nowrap; }
   .rg-n { font-variant-numeric: tabular-nums; font-weight: 700; padding: 1px 9px; border-radius: var(--r); background: hsl(var(--h) 70% 92%); color: hsl(var(--h) 60% 28%); }
-  .rg-mix { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: hsl(var(--h) 60% 30%); }
   .rg-rule { flex: 1; height: 1px; background: var(--rule); min-width: 20px; }
   .rgroup.folded { margin-bottom: 6px; }
   /* Network strip on a card: only the networks in play, and the words can shorten. */
@@ -194,7 +190,6 @@ button.hchip { cursor: pointer; }
     .topnav button span[data-t] { position: static !important; width: auto !important; height: auto !important; clip: auto !important; }
     .home { padding: 14px 14px 32px; }
     .bc b { font-size: 22px; }
-    .grpbar { margin-left: 0; }
     .rg-head h2 { font-size: 18px; }
     .footage .search, div.search { min-width: 0; } div.search input { min-width: 0; width: 100%; }
   }

@@ -1,23 +1,29 @@
 # One prompt setup
 
-A blank page and a few short questions. With each answer another piece of your studio appears: the name as a sign, the clock of your
-place, your networks, your first video. At the end you check it, press once, and the studio opens.
+A drawing of a small studio and a few short questions. With each answer another part of it is built: the name as a sign on the roof, the
+clock of your place, a postbox for each network, your first video on the screen outside. At the end you check it, press once, and it opens.
 
 > I run a small bakery in Lyon called Petit Four. Two short videos a week on Instagram and TikTok, no prices.
+
+![The setup chat: on the left the list to check, on the right the finished studio "Petit Four" with its sign, clock, postbox and first video](img/one-prompt-setup.webp)
 
 ## Three steps
 
 1. **Answer.** An empty project opens with the chat. You can skip it, and find it again on Settings › Overview.
-   A question you do not like can be answered with anything: "three a week instead" changes a piece that is there already.
+   Each question says what it is for, and mostly which answer we would choose and why. Point at an answer to see it in the drawing first.
+   *Choose for me*, *Skip this* and *Fill in the rest for me* are always there. One sentence can answer several questions at once.
+   Press a part of the drawing to change it.
 2. **Check it.** Every change is listed before and after, with the reason. Untick what you do not want.
 3. **Press Set it up.** *Undo all*, on Settings › Overview, puts everything back.
+
+You can leave in the middle: Today shows the plan that waits. A plan you threw away can be brought back.
 
 ## Who asks the questions
 
 | | |
 |:--|:--|
 | Claude Code on this computer | A real chat, on the plan you are signed in with. An answer took 2 to 6 seconds when we measured it (29 Dec 2026). It gets no tools: it can only write lines, and the studio checks each one. |
-| Your own agent | *Copy for my own agent* gives you the words. [Connect it](mcp.md) first. You talk there, and the page here fills while you do. |
+| Your own agent | Press *Use my own AI agent* in the chat and copy the request. [Connect it](mcp.md) first. You talk there, and the page here fills while you do. |
 | No agent | The studio asks six questions of its own. They cover less, and need no account and no internet. |
 
 Nothing changes before you press. The studio refuses that press from an agent that is connected to it ([how far that goes](#for-agents-and-scripts)).
@@ -60,12 +66,14 @@ more piece of the plan that waits, so the person watches it grow. The same over 
     { "set": "project.noPrices", "to": true, "why": "You asked for no prices." } ] }
 ```
 
+A question can help with its answer: `why`, `choices`, `best` with `because`, a `hint`, and `sets`, the setting it is about.
+
 With `add`: `say` is a sentence for the person, `take_out` removes settings again, `ready` says you have no more questions. A setting named
 again takes the place of the first. What the person says on the page is in the plan's `wish`, which `setup_options` shows.
 
 One value that is not allowed refuses the whole call and names it. Anything that looks like a key or a password is refused.
 
-The page's own calls (`open`, `say`, `apply`, `undo`, `drop`) are refused when they carry the header every MCP client sends. That keeps an agent from
+The page's own calls (`open`, `ask`, `say`, `apply`, `undo`, `drop`, `back`) are refused when they carry the header every MCP client sends. That keeps an agent from
 pressing by mistake. **It is no lock.** A program on this computer that leaves the header out can press. An app on a server needs a real one:
 see [one-prompt-standard.md](one-prompt-standard.md).
 

@@ -129,6 +129,8 @@ function peekShut(back = false) {
 if (matchMedia("(hover: hover) and (min-width: 761px)").matches) {
   document.addEventListener("pointerover", (e) => {
     const btn = e.target.closest?.(".topnav button[data-sec]");
+    const was = PEEK.gone && document.querySelector(`.topnav button[data-sec="${PEEK.gone}"]`)?.getBoundingClientRect();
+    if (was && e.clientX >= was.left && e.clientX <= was.right && e.clientY >= was.top && e.clientY <= was.bottom) return;  // whatever the redraw put under it
     if (PEEK.gone && btn?.dataset.sec === PEEK.gone) return;  // just pressed: the page it opened is there, the pointer only rests
     PEEK.gone = "";
     if (btn && btn !== PEEK.btn) { clearTimeout(PEEK.t); PEEK.t = setTimeout(() => peekOpen(btn), PEEK.el ? 90 : 260); }
