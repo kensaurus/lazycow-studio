@@ -4,6 +4,7 @@
  *          article and plain-language rule stays bilingual.
  * USAGE: npm test
  */
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { assemblePage } from "../server/ui.mjs";
@@ -25,9 +26,9 @@ test("tooltips are real tooltips that Esc can hide (WCAG 1.4.13)", () => {
 });
 
 test("every help article has English and Japanese", () => {
-  const block = html.slice(html.indexOf("const HELP = ["), html.indexOf("const KEYS = ["));
-  const ids = [...block.matchAll(/\{ id: "([a-z]+)"/g)].map((m) => m[1]);
-  assert.ok(ids.length >= 10, `only ${ids.length} help articles`);
-  assert.equal([...block.matchAll(/\n    en: \["/g)].length, ids.length, "an article lacks English");
-  assert.equal([...block.matchAll(/\n    ja: \["/g)].length, ids.length, "an article lacks Japanese");
+  // The articles are the answers of the chat: one text for both (shared/answers.json, 30 Dec 2026).
+  const { answers } = JSON.parse(readFileSync(new URL("../shared/answers.json", import.meta.url), "utf8"));
+  assert.ok(answers.length >= 30, `only ${answers.length} help articles`);
+  for (const a of answers) for (const l of ["en", "ja"]) assert.ok(a[l].q && a[l].a, `${a.id} lacks ${l}`);
+  assert.match(html, /const helps = \(\) => \(GD\.v\?\.answers/); assert.match(html, /id: "ask"[^\n]*cvOpen\(q, null, true\)/, "what the list cannot answer goes to the chat");
 });

@@ -12,7 +12,7 @@ import { freeName, sameName } from "../opening.mjs";
 
 /** @param {Record<string, any>} use */
 export function workspacesRoutes(use) {
-  const { mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, projectsSummary, cleanName,
+  const { mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk, projectsSummary, cleanName,
     setPending, pump, createWorkspace, forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf,
     send, body } = use;
   const taken = (/** @type {{id: string, name: string}} */ x) => ({ error: `There is already a project called ${x.name}. Open it, or give this one another name.`, code: "name_taken", id: x.id, name: x.name, free: freeName(workspacesView().list, x.name) });
@@ -40,7 +40,7 @@ export function workspacesRoutes(use) {
     /* ---------- projects (workspaces) ---------- */
     if (req.method === "GET" && url.pathname === "/api/summary") return send(res, 200, await summaryView());
     if (req.method === "GET" && url.pathname === "/api/contents") return send(res, 200, await contentsView());
-    if (req.method === "GET" && url.pathname === "/api/guide") return send(res, 200, await guideView());
+    if (req.method === "GET" && url.pathname === "/api/guide") { const q = (url.searchParams.get("ask") || "").trim(); return send(res, 200, q ? { answer: await guideAsk(q) } : await guideView()); }
     if (req.method === "GET" && url.pathname === "/api/projects/summary") return send(res, 200, await projectsSummary());
     if (req.method === "GET" && url.pathname === "/api/workspaces") {
       return send(res, 200, workspacesView());

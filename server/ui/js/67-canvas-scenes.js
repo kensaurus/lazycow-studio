@@ -14,17 +14,29 @@ const CV_SCENES = {
   "day-here": "b 0 0 48 30|{cross y 2 3 5 5}|g 0 24 48 6|w 15 12 18 12|^r 24 5 7|n 22 17 4 7|{glow y 17 15 3 3;y 28 15 3 3}|n 6 18 1 6|G 3 12 7 6|G 4 10 5 2|n 40 20 1 4|G 37 15 7 5|c 22 24 4 6",
   // the broad kinds of video (shared/video-kinds.json)
   advert: "y 0 0 48 30|{glow r 38 5 6 1;r 40 10 6 1;r 38 15 6 1;r 3 6 5 1;r 3 14 5 1}|w 13 9 8 8|w 21 7 4 12|w 25 5 4 16|w 29 3 4 20|r 33 3 2 20|k 13 17 5 8|k 11 11 2 4|p 21 12 12 2|G 0 26 48 4",
+  product: "c 0 0 48 30|k 16 2 16 26|w 18 5 12 19|{hop p 19 7 3 3;b 23 7 3 3;g 27 7 2 3}|y 19 12 10 5|s 19 18 10 1|s 19 20 7 1|{glow r 24 21 5 2}|k 22 25 4 1|v 5 20 7 7|G 36 18 7 9",
+  review: "b 0 0 48 30|w 10 3 28 11|w 21 14 5 2|w 22 16 3 1|{glow y 14 6 1 1;y 12 7 5 1;y 13 8 3 1;y 12 9 2 1;y 15 9 2 1;y 23 6 1 1;y 21 7 5 1;y 22 8 3 1;y 21 9 2 1;y 24 9 2 1;y 32 6 1 1;y 30 7 5 1;y 31 8 3 1;y 30 9 2 1;y 33 9 2 1}|G 0 26 48 4|n 17 18 14 9|o 17 18 14 3|c 22 18 4 9|{hop o 8 20 3 5;o 8 18 2 2;B 6 24 6 3;o 37 20 3 5;o 38 18 2 2;B 36 24 6 3}",
+  event: "N 0 0 48 30|{glow y 6 3 1 1;y 43 4 1 1}|w 0 5 48 1|r 4 6 4 3|y 12 6 4 3|g 20 6 4 3|p 28 6 4 3|b 36 6 4 3|{toss y 11 13 1 1;p 19 11 1 1;g 27 12 1 1;r 36 13 1 1;b 23 14 1 1}|{hop o 12 18 4 4;B 11 22 6 8;o 30 18 4 4;r 29 22 6 8}|o 21 19 4 4|G 20 23 6 7|v 3 23 6 7|y 39 23 6 7",
+  behind: "d 0 0 48 30|r 0 0 9 30|r 39 0 9 30|p 3 0 2 30|p 43 0 2 30|r 0 0 48 4|y 0 4 48 1|k 17 9 12 8|k 29 11 4 4|w 19 6 3 3|w 24 6 3 3|{glow r 18 10 2 2}|k 22 17 2 5|k 19 21 2 8|k 25 21 2 8|k 22 22 2 7",
+  news: "B 0 0 48 30|s 14 4 24 24|w 11 2 24 26|k 13 4 20 3|b 13 9 11 9|{rise y 16 10 4 4}|G 13 15 11 3|k 26 9 7 1|m 26 11 7 1|m 26 13 7 1|m 26 15 5 1|m 13 20 20 1|m 13 22 20 1|m 13 24 14 1|{glow r 30 0 9 9;w 34 2 1 3;w 34 6 1 1}",
   explainer: "B 0 0 48 30|w 9 3 30 20|{hop k 20 6 8 2;k 26 8 2 4;k 23 11 4 2;k 23 13 2 2;r 23 16 2 2}|n 22 23 4 5|n 17 27 14 2|{glow y 11 5 3 3;y 34 5 3 3}",
-  viral: "p 0 0 48 30|{rise r 17 8 5 4;r 26 8 5 4;r 15 10 18 5;r 17 15 14 3;r 20 18 8 2;r 22 20 4 2}|w 18 10 2 2|{glow y 5 5 3 3;y 40 8 3 3;y 8 21 3 3;y 37 22 3 3}|k 0 28 48 2|{drift r 6 28 12 2}",
   teaching: "o 0 0 48 30|n 6 2 36 21|G 8 4 32 17|{glow y 12 7 3 2;y 12 11 3 2;y 12 15 3 2}|w 17 7 14 2|w 17 11 18 2|w 17 15 10 2|d 0 25 48 5|w 30 23 6 2|r 14 22 6 3",
+  language: "g 0 0 48 30|G 0 26 48 4|{hop w 8 3 15 12;w 12 15 4 2;w 12 17 2 1;B 15 5 1 1;B 14 6 1 2;B 16 6 1 2;B 13 8 1 5;B 17 8 1 5;B 14 9 3 1}|{rise y 25 9 15 13;y 32 22 4 2;y 34 24 2 1;k 30 11 5 1;k 29 12 1 2;k 35 12 1 8;k 30 14 1 1;k 29 15 1 5}|{glow r 24 4 1 3;r 26 2 1 6;r 28 4 1 3}",
+  recipe: "c 0 0 48 30|p 0 0 48 1|p 0 9 48 1|p 11 0 1 9|p 35 0 1 9|n 5 20 38 6|d 5 26 38 2|r 11 17 13 5|{glow o 12 18 11 1}|r 9 18 2 3|G 5 16 4 2|G 6 19 3 2|G 4 18 3 1|r 27 18 2 4|r 31 19 2 3|r 35 18 2 4|{hop s 18 6 15 6;w 18 11 15 1;s 20 5 13 1;k 33 6 9 3}",
+  fitness: "y 0 0 48 30|o 0 25 48 5|r 21 15 6 7|n 21 8 6 6|d 21 7 6 2|k 22 11 1 1|k 25 11 1 1|n 18 9 2 8|n 28 9 2 8|n 18 15 4 2|n 26 15 4 2|B 20 22 3 4|B 25 22 3 4|k 19 26 4 1|k 25 26 4 1|{hop k 12 5 24 1;k 12 1 3 9;r 9 2 3 7;k 33 1 3 9;r 36 2 3 7;n 18 4 2 6;n 28 4 2 6}",
+  interview: "N 0 0 48 30|{glow p 14 8 1 6;p 11 5 1 12;p 8 8 1 6;b 33 8 1 6;b 36 5 1 12;b 39 8 1 6}|s 19 2 10 13|w 20 3 2 11|m 24 3 1 11|m 26 3 1 11|m 19 6 10 1|m 19 10 10 1|k 17 10 1 6|k 30 10 1 6|k 17 16 14 2|k 23 18 2 7|k 17 25 14 2|{glow r 21 20 6 3}|e 0 27 48 3",
+  viral: "p 0 0 48 30|{rise r 17 8 5 4;r 26 8 5 4;r 15 10 18 5;r 17 15 14 3;r 20 18 8 2;r 22 20 4 2}|w 18 10 2 2|{glow y 5 5 3 3;y 40 8 3 3;y 8 21 3 3;y 37 22 3 3}|k 0 28 48 2|{drift r 6 28 12 2}",
+  comedy: "r 0 0 48 30|d 0 25 48 5|p 6 0 2 25|p 40 0 2 25|y 0 0 48 2|{glow c 12 2 24 23}|k 12 10 10 8|k 26 10 10 8|k 22 12 4 1|w 14 12 6 4|w 28 12 6 4|{drift k 16 13 2 2;k 30 13 2 2}|o 21 13 6 7|n 21 19 6 1|d 16 20 16 3|d 14 21 4 3|d 30 21 4 3|{hop d 12 6 10 2;d 26 6 10 2}",
   animation: "v 0 0 48 30|k 0 0 48 5|k 0 25 48 5|w 3 1 4 3|w 11 1 4 3|w 19 1 4 3|w 27 1 4 3|w 35 1 4 3|w 43 1 4 3|w 3 26 4 3|w 11 26 4 3|w 19 26 4 3|w 27 26 4 3|w 35 26 4 3|w 43 26 4 3|m 10 17 5 5|m 16 12 5 5|{hop y 22 10 8 8;y 23 9 6 10;y 21 11 10 6;k 24 12 1 2;k 27 12 1 2;r 24 15 4 1}|m 34 15 4 4",
+  gaming: "v 0 0 48 30|k 9 1 30 18|N 11 3 26 14|{hop g 22 5 1 1;g 26 5 1 1;g 21 6 7 1;g 20 7 9 3;N 22 8 1 1;N 26 8 1 1;g 20 10 1 1;g 28 10 1 1;g 22 10 2 1;g 25 10 2 1}|{drift w 23 15 3 1;w 24 14 1 1}|{glow y 13 4 3 1;r 32 4 1 1;r 34 4 1 1}|s 14 20 20 6|s 12 22 4 6|s 32 22 4 6|k 17 21 1 3|k 16 22 3 1|r 29 23 2 2|y 27 21 2 2|m 22 22 4 1",
+  pets: "g 0 0 48 30|G 0 25 48 5|n 16 5 16 17|d 12 6 5 11|d 31 6 5 11|c 22 5 4 9|c 19 14 10 7|{glow k 18 10 3 3;k 27 10 3 3;w 18 10 1 1;w 27 10 1 1}|k 22 14 4 2|k 23 16 2 2|{rise p 22 19 4 4}|r 16 22 16 2|y 23 23 3 3|n 14 24 20 2|{toss r 39 14 5 5;w 40 15 1 1}",
+  story: "N 0 0 48 30|{glow w 8 4 1 1;w 42 12 1 1;w 13 10 1 1;w 34 2 1 1}|{rise y 38 3 5 6;N 37 2 4 5}|v 18 9 12 12|v 15 6 4 15|v 29 6 4 15|r 15 5 4 1|r 16 3 2 2|r 29 5 4 1|r 30 3 2 2|N 22 15 4 6|{glow y 16 9 2 2;y 30 9 2 2;y 21 11 2 2;y 25 11 2 2}|d 8 20 32 8|w 9 19 14 7|w 25 19 14 7|s 23 20 2 7|m 11 21 10 1|m 11 23 8 1|m 27 21 10 1|m 27 23 8 1",
   vlog: "b 0 0 48 30|{cross y 4 3 5 5}|G 0 24 48 6|k 16 2 16 23|c 18 4 12 18|d 21 7 6 3|o 21 9 6 6|k 22 11 1 1|k 25 11 1 1|r 23 13 2 1|B 20 15 8 7|{glow r 27 5 2 2}|k 23 25 2 5",
   travel: "b 0 0 48 30|{glow w 5 9 9 2;w 36 5 8 2}|^m 8 14 11|^w 8 14 3|^G 40 17 9|{drift w 14 9 19 3;w 31 7 3 3;w 12 6 3 4;B 17 10 2 1;B 21 10 2 1;B 25 10 2 1;s 20 12 6 4}|G 0 26 48 4",
   music: "N 0 0 48 30|{glow w 6 4 1 1;w 41 6 1 1;w 38 14 1 1;w 9 13 1 1}|n 0 25 48 5|k 17 5 14 18|k 15 7 18 14|k 13 10 22 8|{turn m 17 9 4 1;m 27 18 4 1;m 28 9 2 1}|r 21 11 6 6|w 23 13 2 2|w 35 4 2 11|w 33 14 3 2|c 39 20 5 5|{steam w 40 16 1 2;w 42 15 1 2}",
   dj: "k 0 0 48 30|{glow v 5 0 3 18;p 14 0 3 9;b 32 0 3 9;g 40 0 3 18}|o 21 5 6 6|d 21 4 6 2|r 19 6 2 4|r 27 6 2 4|y 19 11 10 8|{hop y 14 9 5 2;y 29 9 5 2}|m 6 19 36 9|w 10 17 9 3|w 29 17 9 3|{turn r 12 18 2 1;r 34 18 2 1}|{glow y 21 21 2 2;p 25 21 2 2;b 21 24 2 2;g 25 24 2 2}",
-  product: "c 0 0 48 30|k 16 2 16 26|w 18 5 12 19|{hop p 19 7 3 3;b 23 7 3 3;g 27 7 2 3}|y 19 12 10 5|s 19 18 10 1|s 19 20 7 1|{glow r 24 21 5 2}|k 22 25 4 1|v 5 20 7 7|G 36 18 7 9",
-  behind: "d 0 0 48 30|r 0 0 9 30|r 39 0 9 30|p 3 0 2 30|p 43 0 2 30|r 0 0 48 4|y 0 4 48 1|k 17 9 12 8|k 29 11 4 4|w 19 6 3 3|w 24 6 3 3|{glow r 18 10 2 2}|k 22 17 2 5|k 19 21 2 8|k 25 21 2 8|k 22 22 2 7",
-  event: "N 0 0 48 30|{glow y 6 3 1 1;y 43 4 1 1}|w 0 5 48 1|r 4 6 4 3|y 12 6 4 3|g 20 6 4 3|p 28 6 4 3|b 36 6 4 3|{toss y 11 13 1 1;p 19 11 1 1;g 27 12 1 1;r 36 13 1 1;b 23 14 1 1}|{hop o 12 18 4 4;B 11 22 6 8;o 30 18 4 4;r 29 22 6 8}|o 21 19 4 4|G 20 23 6 7|v 3 23 6 7|y 39 23 6 7",
+  relax: "p 0 0 48 30|{rise y 18 4 12 2;y 16 6 16 6;y 18 12 12 2}|^v 6 11 8|^v 42 10 9|b 0 18 48 12|{drift w 8 20 7 1;w 33 21 8 1;w 14 27 6 1;w 30 27 7 1}|e 15 22 18 4|m 16 21 16 1|m 18 17 12 4|s 19 16 10 1|e 20 12 8 4|m 21 11 6 1|{steam w 23 8 1 2;w 25 6 1 2}",
+  beforeafter: "s 0 0 24 30|b 24 0 24 30|m 0 26 24 4|G 24 26 24 4|m 23 4 1 1|m 22 5 2 1|m 21 6 3 1|m 20 7 4 1|m 19 8 5 1|m 18 9 6 1|m 17 10 7 1|m 16 11 8 1|m 15 12 9 1|m 14 13 10 1|r 24 4 1 1|r 24 5 2 1|r 24 6 3 1|r 24 7 4 1|r 24 8 5 1|r 24 9 6 1|r 24 10 7 1|r 24 11 8 1|r 24 12 9 1|r 24 13 10 1|e 14 14 10 12|w 24 14 10 12|k 16 17 5 4|s 18 17 1 4|s 16 18 2 1|n 27 19 4 7|{glow y 28 16 3 2;y 39 5 3 3;w 42 12 1 3;w 41 13 3 1}|k 8 22 5 1|k 9 21 1 5|p 36 23 2 2|y 40 23 2 2|g 36 25 1 1|g 40 25 1 1|w 23 0 2 30|{hop r 20 13 8 5;w 21 15 6 1;w 25 14 1 3;w 26 15 1 1}",
   any: "y 0 0 48 30|g 0 24 48 6|^G 8 18 6|^G 41 17 7|k 17 9 13 9|k 30 11 3 5|w 20 11 6 5|k 22 12 3 3|k 19 7 4 2|{glow r 27 10 2 2}|k 23 18 2 2|k 20 20 1 5|k 27 20 1 5|k 21 19 6 1",
 };
 /** The picture of a kind of place. `mid`: only the middle, for an upright screen; its wall or its sky goes on above it. */
@@ -35,11 +47,13 @@ function cvScene(id, mid = false) {
 }
 /** A kind of video by its name in an answer. */
 const cvVideo = (name) => sp.v?.chat?.kinds?.find((k) => [k.id, k.name.en, k.name.ja].includes(name))?.id;
+/** The kind of video with the most words of its own in a text: "Thai lessons" are a language lesson before they are a lesson. */
+const cvLongest = (t, kinds = []) => kinds.map((k) => [k.id, new RegExp(k.words, "i").exec(t)?.[0].length || 0]).sort((a, b) => b[1] - a[1]).find((x) => x[1])?.[0];
 /** Which picture fits what somebody wrote, in their own words (shared/starter-stories.json words). */
 const cvKind = (text) => {
-  const t = String(text), c = sp.v?.chat, hit = c?.words?.find(([, w]) => new RegExp(w, "i").test(t))?.[0] || CV_LIKE.find(([, w]) => w.test(t))?.[0] || c?.kinds?.find((k) => new RegExp(k.words, "i").test(t))?.id;
+  const t = String(text), c = sp.v?.chat, hit = c?.words?.find(([, w]) => new RegExp(w, "i").test(t))?.[0] || cvLongest(t, c?.kinds) || CV_LIKE.find(([, w]) => w.test(t))?.[0];
   return hit || cvPlan()?.rows.find((r) => r.type === "kinds")?.to[0] || "any";  // nothing it knows: the kind of video they chose
 };
 /** Topics that are no kind of place: only the picture follows from these words, never a setting. */
 const CV_LIKE = [["travel", /\btrains?\b|\brail\w*|\bflights?\b|\broad ?trips?\b|abroad|電車|列車|鉄道|飛行機/i], ["campsite", /\bnature\b|outdoor|\bhik\w*|forest|mountain|garden|自然|山歩き|登山|庭/i], ["come-visit", /\bcit(?:y|ies)\b|\btowns?\b|\bwalks?\b|streets?\b|街|町|散歩/i],
-  ["music", /\bmusic\w*|\bsongs?\b|guitar|piano|曲|ギター|ピアノ/i], ["product", /\bgames?\b|\btech\w*|gadgets?|phones?\b|ゲーム|ガジェット/i], ["teaching", /what i know|\bschool\b|\btips\b|知っていること|学校|コツ/i], ["day-here", /daily|my day|\blife\b|\bfamily\b|暮らし|日常|毎日|家族/i]];
+  ["music", /\bmusic\w*|\bsongs?\b|guitar|piano|曲|ギター|ピアノ/i], ["gaming", /\bgames?\b|ゲーム/i], ["product", /\btech\w*|gadgets?|phones?\b|ガジェット/i], ["teaching", /what i know|\bschool\b|\btips\b|知っていること|学校|コツ/i], ["day-here", /daily|my day|\blife\b|\bfamily\b|暮らし|日常|毎日|家族/i]];

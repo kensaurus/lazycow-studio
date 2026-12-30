@@ -1,0 +1,194 @@
+{
+ "_documentation": {"FILE": "shared/templates.json", "PURPOSE": "Templates for a new script beside the questions of shared/pulls.json: playful ones, and ones that teach a language (Make > Explainers > New script).", "SHAPE": "groups: the three tabs of the page. recipes: [{id, skins (the looks that suit it, the least used one is taken), group, icon, name, about, fields: {key: {label, hint?, type?: 'word', tones?, optional?}}, scenes: [{role?, sec, text, look?, pic?, kinds? | make?}], examples?: {language: {field: value}}}]. make is the scene to write: '{key}' becomes what the person wrote. For a word: '{key}' the whole word, '{key.ask}' without its meaning, '{key.means}' only its meaning, '{key.plain}' without its tones, '{key.says}' the meaning inside a sentence. '{key|a}' says who speaks. mix: true moves the right option to another place. {tongue} is the name of the taught language. text may be {field, else}: the person's line, or this one.", "NOTES": "Read by py/studio/templates.py. Neutral words only. The examples were checked by a language model, not by a teacher: read them before you teach from them. A scene is as long as its words need."},
+ "groups": [{"id": "ask", "icon": "chat", "name": {"en": "Start with a question", "ja": "質問から始める"}, "about": {"en": "Five short lines, and the script is written.", "ja": "短い文を5つ書くと、台本ができます。"}}, {"id": "play", "icon": "sparkle", "name": {"en": "Play", "ja": "遊ぶ"}, "about": {"en": "Guess, choose, count down: people take part.", "ja": "当てる、選ぶ、数える。見る人も参加できます。"}}, {"id": "language", "icon": "globe", "name": {"en": "Teach a language", "ja": "ことばを教える"}, "about": {"en": "Big letters, the sound, time to speak. Any language.", "ja": "大きな文字と音、そして声に出す時間。どの言語でも。"}}],
+ "recipes": [
+  {"id": "guess", "skins": ["riso", "signboard", "chalk"], "group": "play", "icon": "check", "name": {"en": "Guess first", "ja": "当ててみて"}, "about": {"en": "Three answers, a countdown, then the right one lights up.", "ja": "答えは3つ。考える時間のあと、正解が光る。"},
+   "fields": {
+    "question": {"label": {"en": "The question", "ja": "問題"}, "hint": {"en": "What do we do first each morning?", "ja": "朝いちばんにすることは？"}},
+    "right": {"label": {"en": "The right answer", "ja": "正解"}, "hint": {"en": "Open the windows", "ja": "窓を開ける"}},
+    "wrong1": {"label": {"en": "A wrong one", "ja": "はずれ 1"}, "hint": {"en": "Make coffee", "ja": "コーヒーをいれる"}},
+    "wrong2": {"label": {"en": "Another wrong one", "ja": "はずれ 2"}, "hint": {"en": "Count the money", "ja": "レジのお金を数える"}, "optional": true},
+    "why": {"label": {"en": "Why", "ja": "その理由"}, "hint": {"en": "Because last night's smell hides today's", "ja": "前の日の香りが残っているから"}},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Did you get it? Tell us", "ja": "当たった？ コメントで教えて"}}},
+   "scenes": [
+    {"make": {"kind": "quiz", "options": ["{right}", "{wrong1}", "{wrong2}"], "mix": true}, "sec": 8, "text": "{question}", "look": true},
+    {"role": "why", "kinds": ["quote"], "sec": 5, "text": "{why}", "pic": true},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}"}]},
+  {"id": "top", "skins": ["cutout", "chalk", "riso"], "group": "play", "icon": "list", "name": {"en": "Top three, backwards", "ja": "3位から発表"}, "about": {"en": "Third, second… and number one last.", "ja": "3位、2位…そして1位は最後に。"},
+   "fields": {
+    "question": {"label": {"en": "Top three of what?", "ja": "何のベスト3？"}, "hint": {"en": "Three cakes people come back for", "ja": "また食べたいケーキ3つ"}},
+    "third": {"label": {"en": "Number 3", "ja": "3位"}, "hint": {"en": "Lemon", "ja": "レモン"}},
+    "second": {"label": {"en": "Number 2", "ja": "2位"}, "hint": {"en": "Carrot", "ja": "にんじん"}},
+    "first": {"label": {"en": "Number 1", "ja": "1位"}, "hint": {"en": "Burnt cheesecake", "ja": "焦がしチーズ"}},
+    "why": {"label": {"en": "Why number 1 wins", "ja": "1位の理由"}, "hint": {"en": "Because the top cracks like sugar", "ja": "表面がパリッと割れるから"}},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "What is your number 1?", "ja": "あなたの1位は？"}}},
+   "scenes": [
+    {"make": {"kind": "rank", "items": ["{first}", "{second}", "{third}"]}, "sec": 8.5, "text": "{question}", "look": true},
+    {"role": "why", "kinds": ["quote"], "sec": 4.5, "text": "{why}", "pic": true},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}"}]},
+  {"id": "either", "skins": ["signboard", "riso", "blueprint"], "group": "play", "icon": "flow", "name": {"en": "This or that", "ja": "どっち派？"}, "about": {"en": "Two sides, one line each. People take a side.", "ja": "2つを並べて、ひとことずつ。つい選びたくなる。"},
+   "fields": {
+    "question": {"label": {"en": "The question", "ja": "質問"}, "hint": {"en": "Window seat or counter?", "ja": "窓ぎわ？ カウンター？"}},
+    "left": {"label": {"en": "This", "ja": "こっち"}, "hint": {"en": "Window", "ja": "窓ぎわ"}},
+    "leftwhy": {"label": {"en": "What this side says", "ja": "こっちの言い分"}, "hint": {"en": "You can watch the street", "ja": "通りをながめられる"}},
+    "right": {"label": {"en": "That", "ja": "あっち"}, "hint": {"en": "Counter", "ja": "カウンター"}},
+    "rightwhy": {"label": {"en": "What that side says", "ja": "あっちの言い分"}, "hint": {"en": "You can watch the coffee", "ja": "いれる手もとが見える"}},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Which one are you?", "ja": "あなたはどっち？"}}},
+   "scenes": [
+    {"kinds": ["type", "quote"], "sec": 3.5, "text": "{question}", "look": true},
+    {"make": {"kind": "compare", "left": {"value": "{left}", "ja": "{leftwhy}"}, "right": {"value": "{right}", "ja": "{rightwhy}"}}, "sec": 5, "text": {"en": "*Two* good answers", "ja": "答えは*2つ*"}},
+    {"make": {"kind": "talk", "lines": ["{left|a}", "{right|b}", {"who": "a", "ja": "{left}…"}, {"who": "b", "ja": "{right}…"}]}, "sec": 5, "text": {"en": "They *never* agree", "ja": "どちらも*ゆずらない*"}},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}"}]},
+  {"id": "texting", "skins": ["contour", "cutout", "riso"], "group": "play", "icon": "chat", "name": {"en": "Two people texting", "ja": "ふたりのメッセージ"}, "about": {"en": "A small story told in messages.", "ja": "メッセージのやりとりだけで、小さな物語。"},
+   "fields": {
+    "question": {"label": {"en": "Who is texting?", "ja": "だれとだれ？"}, "hint": {"en": "A guest, at 7 in the morning", "ja": "朝7時、お客さんから"}},
+    "l1": {"label": {"en": "First message", "ja": "最初のひとこと"}, "hint": {"en": "Are you open?", "ja": "もう開いてますか？"}},
+    "l2": {"label": {"en": "The answer", "ja": "返事"}, "hint": {"en": "Not yet. But the oven is on.", "ja": "まだです。でもオーブンは動いてます"}},
+    "l3": {"label": {"en": "Then", "ja": "それから"}, "hint": {"en": "So there is bread?", "ja": "ということはパンが？"}},
+    "l4": {"label": {"en": "And the last one", "ja": "最後のひとこと"}, "hint": {"en": "In four minutes.", "ja": "あと4分で焼けます"}, "optional": true},
+    "answer": {"label": {"en": "What it comes down to", "ja": "つまり"}, "hint": {"en": "The first bread is at 7:04", "ja": "焼きたては7時4分"}},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Come before it is gone", "ja": "なくなる前に来てください"}}},
+   "scenes": [
+    {"make": {"kind": "talk", "lines": ["{l1|a}", "{l2|b}", "{l3|a}", "{l4|b}"]}, "sec": 8, "text": "{question}", "look": true},
+    {"role": "answer", "kinds": ["type", "quote"], "sec": 4, "text": "{answer}", "pic": true},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}"}]},
+  {"id": "sum", "skins": ["chalk", "cutout", "paper"], "group": "play", "icon": "plus", "name": {"en": "This + that = ?", "ja": "これ＋あれ＝？"}, "about": {"en": "Two things click together and make a third.", "ja": "2つがくっついて、意外なものに。"},
+   "fields": {
+    "p1": {"label": {"en": "One thing", "ja": "ひとつめ"}, "hint": {"en": "Chocolate", "ja": "チョコ"}},
+    "p2": {"label": {"en": "Another thing", "ja": "ふたつめ"}, "hint": {"en": "Salt", "ja": "塩"}},
+    "whole": {"label": {"en": "What they make", "ja": "できあがり"}, "hint": {"en": "One more bite", "ja": "もうひとくち"}},
+    "why": {"label": {"en": "Why it works", "ja": "その理由"}, "hint": {"en": "Because a little salt makes it taste sweeter", "ja": "少しの塩で、甘さが引き立つから"}},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Come and taste it", "ja": "味わいに来てください"}}},
+   "scenes": [
+    {"kinds": ["type", "quote"], "sec": 3.5, "text": {"en": "{p1} +\n{p2}\n= *?*", "ja": "{p1}＋\n{p2}\n＝*？*"}, "look": true},
+    {"role": "answer", "make": {"kind": "build", "parts": ["{p1}", "{p2}"], "whole": "{whole}"}, "sec": 6, "text": {"en": "Put them *together*", "ja": "*合わせる*と"}},
+    {"role": "why", "kinds": ["quote"], "sec": 4.5, "text": "{why}", "pic": true},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": "{press}"}]},
+  {"id": "word", "skins": ["cutout", "riso", "signboard"], "group": "language", "icon": "type", "name": {"en": "Word of the day", "ja": "今日のことば"}, "about": {"en": "Hear it, say it, then see where it is used.", "ja": "聞いて、言って、使う場面を見る。"},
+   "fields": {
+    "open": {"label": {"en": "First line", "ja": "最初のひとこと"}, "hint": {"en": "Leave it empty for ours", "ja": "空のままなら、おまかせ"}, "optional": true},
+    "word": {"label": {"en": "The word", "ja": "ことば"}, "type": "word", "tones": true},
+    "l1": {"label": {"en": "Somebody says", "ja": "だれかがこう言う"}, "type": "word"},
+    "l2": {"label": {"en": "You answer with it", "ja": "そのことばで答える"}, "type": "word"},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Save this for later", "ja": "保存して、あとで練習"}, "optional": true}},
+   "scenes": [
+    {"make": {"kind": "word", "word": "{word}"}, "sec": 5, "text": {"field": "open", "else": {"en": "*One word*\nof {tongue}", "ja": "{tongue}を\n*ひとこと*"}}, "look": true},
+    {"make": {"kind": "turn", "word": "{word}"}, "sec": 7, "text": {"en": "*Your turn.*\nSay it out loud.", "ja": "*あなたの番*。\n声に出して"}},
+    {"make": {"kind": "talk", "lines": ["{l1|a}", "{l2|b}"]}, "sec": 5, "text": {"en": "When you *use it*", "ja": "*こんなとき*に使う"}},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": {"field": "press", "else": {"en": "*Save this*\nfor later", "ja": "*保存*して、\nあとで練習"}}}],
+   "examples": {
+    "th": {"word": {"t": "ขอบคุณ", "read": "khàawp-khun", "means": {"en": "thank you", "ja": "ありがとう"}, "tones": ["low", "mid"]}, "l1": {"t": "นี่ค่ะ", "read": "nîi khâ", "means": {"en": "Here you are.", "ja": "はい、どうぞ。"}}, "l2": {"t": "ขอบคุณค่ะ", "read": "khàawp-khun khâ", "means": {"en": "Thank you.", "ja": "ありがとうございます。"}}},
+    "ja": {"word": {"t": "おつかれさま", "read": "otsukaresama", "means": {"en": "good work today", "ja": "おつかれさま"}}, "l1": {"t": "お先に失礼します", "read": "osaki ni shitsurei shimasu", "means": {"en": "I'm leaving now.", "ja": "お先に失礼します"}}, "l2": {"t": "おつかれさま！", "read": "otsukaresama!", "means": {"en": "Good work today!", "ja": "おつかれさま！"}}},
+    "en": {"word": {"t": "cosy", "read": "KOH-zee", "means": {"en": "warm and comfortable", "ja": "居心地がいい"}}, "l1": {"t": "Do you like it here?", "read": "", "means": {"en": "Do you like it here?", "ja": "ここ、気に入った？"}}, "l2": {"t": "Yes, it's so cosy.", "read": "", "means": {"en": "Yes, it's so cosy.", "ja": "うん、すごく居心地がいい。"}}}}},
+  {"id": "tones", "skins": ["chalk", "paper", "riso"], "group": "language", "icon": "wave", "name": {"en": "One sound, three words", "ja": "同じ音、ちがう意味"}, "about": {"en": "Words that sound almost the same. The voice draws the difference.", "ja": "よく似た音のことば。ちがいを線で見せる。"},
+   "fields": {
+    "open": {"label": {"en": "First line", "ja": "最初のひとこと"}, "hint": {"en": "Leave it empty for ours", "ja": "空のままなら、おまかせ"}, "optional": true},
+    "a": {"label": {"en": "First word", "ja": "1つめ"}, "type": "word", "tones": true},
+    "b": {"label": {"en": "Second word", "ja": "2つめ"}, "type": "word", "tones": true},
+    "c": {"label": {"en": "Third word", "ja": "3つめ"}, "type": "word", "tones": true},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Save this for later", "ja": "保存して、あとで練習"}, "optional": true}},
+   "scenes": [
+    {"make": {"kind": "tones", "words": ["{a}", "{b}", "{c}"]}, "sec": 6, "text": {"field": "open", "else": {"en": "Almost one sound.\n*Three* meanings.", "ja": "よく似た音。\n意味は*3つ*"}}, "look": false},
+    {"make": {"kind": "quiz", "word": "{b.ask}", "options": ["{b.means}", "{a.means}", "{c.means}"], "mix": true}, "sec": 8, "text": {"en": "Which one is *this*?", "ja": "*これ*は、\nどの意味？"}},
+    {"make": {"kind": "turn", "word": "{b}"}, "sec": 7, "text": {"en": "*Your turn.*\nSay it out loud.", "ja": "*あなたの番*。\n声に出して"}},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": {"field": "press", "else": {"en": "*Save this*\nfor later", "ja": "*保存*して、\nあとで練習"}}}],
+   "examples": {
+    "th": {"a": {"t": "มา", "read": "maa", "means": {"en": "come", "ja": "来る"}, "tones": ["mid"]}, "b": {"t": "ม้า", "read": "máa", "means": {"en": "horse", "ja": "馬"}, "tones": ["high"]}, "c": {"t": "หมา", "read": "mǎa", "means": {"en": "dog", "ja": "犬"}, "tones": ["rising"]}},
+    "ja": {"a": {"t": "おばさん", "read": "obasan", "means": {"en": "aunt", "ja": "親のきょうだい"}}, "b": {"t": "おばあさん", "read": "obāsan", "means": {"en": "grandmother", "ja": "親のお母さん"}}, "c": {"t": "おぼうさん", "read": "obōsan", "means": {"en": "monk", "ja": "お寺の人"}}},
+    "en": {"a": {"t": "ship", "read": "ʃɪp", "means": {"en": "a big boat", "ja": "船"}}, "b": {"t": "sheep", "read": "ʃiːp", "means": {"en": "an animal with wool", "ja": "羊"}}, "c": {"t": "cheap", "read": "tʃiːp", "means": {"en": "not expensive", "ja": "安い"}}}}},
+  {"id": "after", "skins": ["riso", "signboard", "cutout"], "group": "language", "icon": "mic", "name": {"en": "Say it after me", "ja": "あとについて言おう"}, "about": {"en": "Three words. After each one, the viewer has time to speak.", "ja": "ことばを3つ。そのたびに、声に出す時間がある。"},
+   "fields": {
+    "open": {"label": {"en": "First line", "ja": "最初のひとこと"}, "hint": {"en": "Leave it empty for ours", "ja": "空のままなら、おまかせ"}, "optional": true},
+    "a": {"label": {"en": "First word", "ja": "1つめ"}, "type": "word"},
+    "b": {"label": {"en": "Second word", "ja": "2つめ"}, "type": "word"},
+    "c": {"label": {"en": "Third word", "ja": "3つめ"}, "type": "word"},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Save this for later", "ja": "保存して、あとで練習"}, "optional": true}},
+   "scenes": [
+    {"make": {"kind": "turn", "word": "{a}"}, "sec": 7, "text": {"field": "open", "else": {"en": "Say it *after me*", "ja": "*あとについて*\n言ってみて"}}, "look": true},
+    {"make": {"kind": "turn", "word": "{b}"}, "sec": 6.5, "text": {"en": "And *this one*", "ja": "次は*これ*"}},
+    {"make": {"kind": "turn", "word": "{c}"}, "sec": 6.5, "text": {"en": "*Last one*", "ja": "*最後のひとつ*"}},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": {"field": "press", "else": {"en": "*Save this*\nfor later", "ja": "*保存*して、\nあとで練習"}}}],
+   "examples": {
+    "th": {"a": {"t": "สวัสดี", "read": "sà-wàt-dii", "means": {"en": "hello", "ja": "こんにちは"}, "tones": ["low", "low", "mid"]}, "b": {"t": "ขอบคุณ", "read": "khàawp-khun", "means": {"en": "thank you", "ja": "ありがとう"}, "tones": ["low", "mid"]}, "c": {"t": "อร่อย", "read": "à-ràawy", "means": {"en": "delicious", "ja": "おいしい"}, "tones": ["low", "low"]}},
+    "ja": {"a": {"t": "こんにちは", "read": "konnichiwa", "means": {"en": "hello", "ja": "こんにちは"}}, "b": {"t": "ありがとう", "read": "arigatō", "means": {"en": "thank you", "ja": "ありがとう"}}, "c": {"t": "おいしい", "read": "oishii", "means": {"en": "delicious", "ja": "おいしい"}}},
+    "en": {"a": {"t": "hello", "read": "heh-LOH", "means": {"en": "hello", "ja": "こんにちは"}}, "b": {"t": "thank you", "read": "THANGK yoo", "means": {"en": "thank you", "ja": "ありがとう"}}, "c": {"t": "delicious", "read": "dih-LISH-us", "means": {"en": "very good to eat", "ja": "おいしい"}}}}},
+  {"id": "instead", "skins": ["paper", "cutout", "chalk"], "group": "language", "icon": "refresh", "name": {"en": "Say this instead", "ja": "こう言うと自然"}, "about": {"en": "The schoolbook line, and what people really say.", "ja": "教科書の言い方と、ふだんの言い方。"},
+   "fields": {
+    "open": {"label": {"en": "First line", "ja": "最初のひとこと"}, "hint": {"en": "Leave it empty for ours", "ja": "空のままなら、おまかせ"}, "optional": true},
+    "wrong": {"label": {"en": "What learners say", "ja": "習った言い方"}, "type": "word"},
+    "right": {"label": {"en": "What people say", "ja": "ふだんの言い方"}, "type": "word"},
+    "why": {"label": {"en": "Why", "ja": "その理由"}, "hint": {"en": "Friends say it this way every day", "ja": "友だちどうしなら、こちらが自然"}},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Save this for later", "ja": "保存して、あとで練習"}, "optional": true}},
+   "scenes": [
+    {"make": {"kind": "quiz", "options": ["{right}", "{wrong}"], "mix": true}, "sec": 7, "text": {"field": "open", "else": {"en": "Which one is\n*more casual*?", "ja": "*くだけた*言い方は\nどっち？"}}, "look": true},
+    {"role": "why", "kinds": ["quote"], "sec": 4.5, "text": "{why}"},
+    {"make": {"kind": "turn", "word": "{right}"}, "sec": 7, "text": {"en": "*Your turn.*\nSay it out loud.", "ja": "*あなたの番*。\n声に出して"}},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": {"field": "press", "else": {"en": "*Save this*\nfor later", "ja": "*保存*して、\nあとで練習"}}}],
+   "examples": {
+    "th": {"wrong": {"t": "สบายดีไหม", "read": "sà-baai-dii mǎi", "means": {"en": "How are you?", "ja": "元気ですか？"}}, "right": {"t": "เป็นไงบ้าง", "read": "pen-ngai bâang", "means": {"en": "How's it going?", "ja": "最近どう？"}}, "why": {"en": "Both are right.\nThis one is *more casual*", "ja": "どちらも正しい。\n友だちには*くだけた*ほう"}},
+    "ja": {"wrong": {"t": "お元気ですか", "read": "o-genki desu ka", "means": {"en": "How are you?", "ja": "お元気ですか"}}, "right": {"t": "最近どう？", "read": "saikin dō?", "means": {"en": "How's it going?", "ja": "最近どう？"}}, "why": {"en": "Both are right.\nThis one is *more casual*", "ja": "どちらも正しい。\n友だちには*くだけた*ほう"}},
+    "en": {"wrong": {"t": "How are you?", "read": "", "means": {"en": "How are you?", "ja": "お元気ですか？"}}, "right": {"t": "How's it going?", "read": "", "means": {"en": "How's it going?", "ja": "最近どう？"}}, "why": {"en": "Both are right.\nThis one is *more casual*", "ja": "どちらも正しい。\n友だちには*くだけた*ほう"}}}},
+  {"id": "chat", "skins": ["signboard", "riso", "contour"], "group": "language", "icon": "chat", "name": {"en": "Tiny conversation", "ja": "ミニ会話"}, "about": {"en": "Two people, four short lines, then the viewer answers.", "ja": "ふたりで4つのひとこと。最後は見る人が答える。"},
+   "fields": {
+    "open": {"label": {"en": "Where are they?", "ja": "どこでの会話？"}, "hint": {"en": "At a street stall", "ja": "屋台で"}, "optional": true},
+    "l1": {"label": {"en": "One says", "ja": "ひとりが言う"}, "type": "word"},
+    "l2": {"label": {"en": "The other answers", "ja": "もうひとりが答える"}, "type": "word"},
+    "l3": {"label": {"en": "Then", "ja": "それから"}, "type": "word", "optional": true},
+    "l4": {"label": {"en": "And", "ja": "そして"}, "type": "word", "optional": true},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Save this for later", "ja": "保存して、あとで練習"}, "optional": true}},
+   "scenes": [
+    {"make": {"kind": "talk", "lines": ["{l1|a}", "{l2|b}", "{l3|a}", "{l4|b}"]}, "sec": 7, "text": {"field": "open", "else": {"en": "A *tiny* chat\nin {tongue}", "ja": "{tongue}で\n*ひとこと会話*"}}, "look": true},
+    {"make": {"kind": "turn", "word": "{l2}"}, "sec": 7, "text": {"en": "Now *you* answer", "ja": "今度は*あなた*が答える"}},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": {"field": "press", "else": {"en": "*Save this*\nfor later", "ja": "*保存*して、\nあとで練習"}}}],
+   "examples": {
+    "th": {"open": {"en": "At a *street stall*", "ja": "*屋台*で"}, "l1": {"t": "เอาอะไรคะ", "read": "ao à-rai khá", "means": {"en": "What would you like?", "ja": "何にしますか？"}}, "l2": {"t": "ข้าวผัดครับ", "read": "khâao-phàt khráp", "means": {"en": "Fried rice, please.", "ja": "チャーハンをください。"}}, "l3": {"t": "เอาเผ็ดไหมคะ", "read": "ao phèt mǎi khá", "means": {"en": "Do you want it spicy?", "ja": "辛くしますか？"}}, "l4": {"t": "ไม่เผ็ดครับ", "read": "mâi phèt khráp", "means": {"en": "Not spicy, please.", "ja": "辛くしないでください。"}}},
+    "ja": {"open": {"en": "At a *café*", "ja": "*カフェ*で"}, "l1": {"t": "ご注文は？", "read": "go-chūmon wa?", "means": {"en": "Your order?", "ja": "ご注文は？"}}, "l2": {"t": "コーヒーをください", "read": "kōhī o kudasai", "means": {"en": "A coffee, please.", "ja": "コーヒーをください"}}, "l3": {"t": "店内ですか？", "read": "tennai desu ka?", "means": {"en": "For here?", "ja": "店内ですか？"}}, "l4": {"t": "はい、店内で", "read": "hai, tennai de", "means": {"en": "Yes, for here.", "ja": "はい、店内で"}}},
+    "en": {"open": {"en": "At a *café*", "ja": "*カフェ*で"}, "l1": {"t": "What can I get you?", "read": "", "means": {"en": "What can I get you?", "ja": "ご注文は？"}}, "l2": {"t": "A latte, please.", "read": "", "means": {"en": "A latte, please.", "ja": "ラテをください。"}}, "l3": {"t": "For here or to go?", "read": "", "means": {"en": "For here or to go?", "ja": "店内ですか、お持ち帰りですか？"}}, "l4": {"t": "To go, please.", "read": "", "means": {"en": "To go, please.", "ja": "持ち帰りで。"}}}}},
+  {"id": "join", "skins": ["blueprint", "cutout", "paper"], "group": "language", "icon": "layers", "name": {"en": "Build a word", "ja": "ことばのたし算"}, "about": {"en": "Two small words click together into a new one.", "ja": "知っている2つのことばが、新しいことばになる。"},
+   "fields": {
+    "p1": {"label": {"en": "First part", "ja": "1つめ"}, "type": "word"},
+    "p2": {"label": {"en": "Second part", "ja": "2つめ"}, "type": "word"},
+    "whole": {"label": {"en": "Together", "ja": "合わせると"}, "type": "word"},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Save this for later", "ja": "保存して、あとで練習"}, "optional": true}},
+   "scenes": [
+    {"kinds": ["type", "quote"], "sec": 3.5, "text": {"en": "{p1.says} +\n{p2.says}\n= *?*", "ja": "{p1.says}＋\n{p2.says}\n＝*？*"}},
+    {"role": "answer", "make": {"kind": "build", "parts": ["{p1}", "{p2}"], "whole": "{whole}"}, "sec": 6, "text": {"en": "Put them *together*", "ja": "*合わせる*と"}},
+    {"make": {"kind": "turn", "word": "{whole}"}, "sec": 7, "text": {"en": "*Your turn.*\nSay it out loud.", "ja": "*あなたの番*。\n声に出して"}},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": {"field": "press", "else": {"en": "*Save this*\nfor later", "ja": "*保存*して、\nあとで練習"}}}],
+   "examples": {
+    "th": {"p1": {"t": "รถ", "read": "rót", "means": {"en": "car", "ja": "車"}}, "p2": {"t": "ไฟ", "read": "fai", "means": {"en": "fire", "ja": "火"}}, "whole": {"t": "รถไฟ", "read": "rót-fai", "means": {"en": "train", "ja": "列車"}}},
+    "ja": {"p1": {"t": "手", "read": "te", "means": {"en": "hand", "ja": "手"}}, "p2": {"t": "紙", "read": "kami", "means": {"en": "paper", "ja": "紙"}}, "whole": {"t": "手紙", "read": "tegami", "means": {"en": "letter", "ja": "手紙"}}},
+    "en": {"p1": {"t": "rain", "read": "", "means": {"en": "rain", "ja": "雨"}}, "p2": {"t": "bow", "read": "", "means": {"en": "bow", "ja": "弓"}}, "whole": {"t": "rainbow", "read": "", "means": {"en": "rainbow", "ja": "虹"}}}}},
+  {"id": "which", "skins": ["contour", "riso", "chalk"], "group": "language", "icon": "check", "name": {"en": "What does it mean?", "ja": "どういう意味？"}, "about": {"en": "A word, three meanings, a countdown.", "ja": "ことばをひとつ。意味は3つから選ぶ。"},
+   "fields": {
+    "word": {"label": {"en": "The word", "ja": "ことば"}, "type": "word"},
+    "wrong1": {"label": {"en": "A wrong meaning", "ja": "はずれの意味 1"}, "hint": {"en": "Cold water", "ja": "冷たい水"}},
+    "wrong2": {"label": {"en": "Another wrong one", "ja": "はずれの意味 2"}, "hint": {"en": "Glass", "ja": "ガラス"}},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Save this for later", "ja": "保存して、あとで練習"}, "optional": true}},
+   "scenes": [
+    {"make": {"kind": "quiz", "word": "{word.ask}", "options": ["{word.means}", "{wrong1}", "{wrong2}"], "mix": true}, "sec": 8, "text": {"en": "What does\n*this* mean?", "ja": "*これ*、\nどういう意味？"}},
+    {"make": {"kind": "word", "word": "{word}"}, "sec": 5, "text": {"en": "It means\n*{word.says}*", "ja": "意味は、\n*{word.says}*"}},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": {"field": "press", "else": {"en": "*Save this*\nfor later", "ja": "*保存*して、\nあとで練習"}}}],
+   "examples": {
+    "th": {"word": {"t": "น้ำแข็ง", "read": "nám-khǎeng", "means": {"en": "ice", "ja": "氷"}, "tones": ["high", "rising"]}, "wrong1": {"en": "Cold water", "ja": "冷たい水"}, "wrong2": {"en": "Glass", "ja": "ガラス"}},
+    "ja": {"word": {"t": "めがね", "read": "megane", "means": {"en": "glasses", "ja": "目にかけるもの"}}, "wrong1": {"en": "Hat", "ja": "頭にかぶるもの"}, "wrong2": {"en": "Earring", "ja": "耳につけるもの"}},
+    "en": {"word": {"t": "sunflower", "read": "SUN-flou-er", "means": {"en": "a tall yellow flower", "ja": "ひまわり"}}, "wrong1": {"en": "Sunrise", "ja": "日の出"}, "wrong2": {"en": "Sunglasses", "ja": "サングラス"}}}},
+  {"id": "row", "skins": ["cutout", "chalk", "signboard"], "group": "language", "icon": "list", "name": {"en": "Five in a row", "ja": "5つ続けて"}, "about": {"en": "Numbers, colours, food: hear them all, then one is asked.", "ja": "数字、色、食べもの。続けて聞いて、最後にひとつ質問。"},
+   "fields": {
+    "open": {"label": {"en": "First line", "ja": "最初のひとこと"}, "hint": {"en": "Leave it empty for ours", "ja": "空のままなら、おまかせ"}, "optional": true},
+    "a": {"label": {"en": "1", "ja": "1"}, "type": "word"},
+    "b": {"label": {"en": "2", "ja": "2"}, "type": "word"},
+    "c": {"label": {"en": "3", "ja": "3"}, "type": "word"},
+    "d": {"label": {"en": "4", "ja": "4"}, "type": "word", "optional": true},
+    "e": {"label": {"en": "5", "ja": "5"}, "type": "word", "optional": true},
+    "press": {"label": {"en": "One thing to do next", "ja": "次にすることをひとつ"}, "hint": {"en": "Save this for later", "ja": "保存して、あとで練習"}, "optional": true}},
+   "scenes": [
+    {"make": {"kind": "tones", "words": ["{a.plain}", "{b.plain}", "{c.plain}", "{d.plain}", "{e.plain}"]}, "sec": 8, "text": {"field": "open", "else": {"en": "Listen, and\n*say them too*", "ja": "聞いて、\n*いっしょに言おう*"}}},
+    {"make": {"kind": "quiz", "word": "{c.ask}", "options": ["{c.means}", "{a.means}", "{b.means}"], "mix": true}, "sec": 7.5, "text": {"en": "Quick: what\nis *this*?", "ja": "では、\n*これ*は？"}},
+    {"role": "press", "kinds": ["end"], "sec": 3.5, "text": {"field": "press", "else": {"en": "*Save this*\nfor later", "ja": "*保存*して、\nあとで練習"}}}],
+   "examples": {
+    "th": {"open": {"en": "Count to *five*\nin Thai", "ja": "タイ語で\n*5まで*数えよう"}, "a": {"t": "หนึ่ง", "read": "nùeng", "means": {"en": "one", "ja": "1"}}, "b": {"t": "สอง", "read": "sǎawng", "means": {"en": "two", "ja": "2"}}, "c": {"t": "สาม", "read": "sǎam", "means": {"en": "three", "ja": "3"}}, "d": {"t": "สี่", "read": "sìi", "means": {"en": "four", "ja": "4"}}, "e": {"t": "ห้า", "read": "hâa", "means": {"en": "five", "ja": "5"}}},
+    "ja": {"open": {"en": "Count to *five*\nin Japanese", "ja": "日本語で\n*5まで*数えよう"}, "a": {"t": "いち", "read": "ichi", "means": {"en": "one", "ja": "1"}}, "b": {"t": "に", "read": "ni", "means": {"en": "two", "ja": "2"}}, "c": {"t": "さん", "read": "san", "means": {"en": "three", "ja": "3"}}, "d": {"t": "よん", "read": "yon", "means": {"en": "four", "ja": "4"}}, "e": {"t": "ご", "read": "go", "means": {"en": "five", "ja": "5"}}},
+    "en": {"open": {"en": "Five *colours*\nin English", "ja": "英語で\n*色を5つ*"}, "a": {"t": "red", "read": "", "means": {"en": "the colour of a tomato", "ja": "赤"}}, "b": {"t": "blue", "read": "", "means": {"en": "the colour of the sky", "ja": "青"}}, "c": {"t": "green", "read": "", "means": {"en": "the colour of a leaf", "ja": "緑"}}, "d": {"t": "yellow", "read": "", "means": {"en": "the colour of a lemon", "ja": "黄色"}}, "e": {"t": "white", "read": "", "means": {"en": "the colour of snow", "ja": "白"}}}}}
+ ]
+}

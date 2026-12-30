@@ -17,10 +17,11 @@ import re
 import shutil
 from pathlib import Path
 
-from studio import drawn
+from studio import drawn, lesson
 from studio.film import LANG
 
 FPS = 30
+KINDS = ("off", "computer", "own")
 LEVELS = {"full": 1.0, "soft": 0.5, "off": 0.0}
 LEAD, TAIL, FASTEST = 0.25, 0.15, 1.5  # seconds before and after the words in a scene; the most a line is hurried
 NATURAL = 1.15  # hurried more than this, a listener starts to miss words: the check says how long the scene should be
@@ -28,13 +29,18 @@ KANA = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 # What a scene does decides what it sounds like; the second and third are for when the first was just heard.
 HEARD = {"cover": ("thud",), "number": ("thud", "pop", "tick"), "tally": ("tick", "pop"), "thermo": ("swish", "tick"), "bars": ("swish", "tick", "pop"),
          "clock": ("tick", "tap"), "myth": ("paper", "pop", "swish"), "nogo": ("thud", "pop"), "steps": ("tap", "paper", "pop"), "checklist": ("tap", "tick", "pop"),
-         "icons": ("pop", "tap"), "quote": ("paper",), "report": ("shutter", "paper"), "screen": ("swish", "tap", "pop"), "end": ("chime",), "draw": ("whoosh", "swish", "paper")}
+         "icons": ("pop", "tap"), "quote": ("paper",), "report": ("shutter", "paper"), "screen": ("swish", "tap", "pop"), "end": ("chime",), "draw": ("whoosh", "swish", "paper"),
+         "word": ("pop", "paper"), "tones": ("swish", "tap"), "turn": ("whoosh", "pop"), "quiz": ("thud", "pop"), "talk": ("pop", "tap"), "build": ("tap", "paper"), "rank": ("thud", "swish")}
+# What is heard as the parts of a lesson scene come: (the beat, counted from the end when negative, what it sounds like).
+PARTS = {"quiz": ((-1, "chime"),), "turn": ((2, "tap"),), "build": ((-1, "chime"),), "rank": ((-1, "chime"),)}
 PLAIN = ("swish", "paper", "pop", "whoosh")
 
 
 def settings(script: dict) -> dict:
     v = script.get("voice") if isinstance(script.get("voice"), dict) else {"kind": script.get("voice") or "off"}
+    learn = v.get("learn") if isinstance(v.get("learn"), dict) else {}
     return {"music": script.get("music", "auto"), "effects": script.get("effects") or "full",
+            "learn": {"id": str(learn.get("id") or ""), "speed": float(learn.get("speed") or 0.85)},
             "voice": {"kind": v.get("kind") or "off", "id": str(v.get("id") or ""), "speed": float(v.get("speed") or 1.0), **({"readings": v["readings"]} if v.get("readings") else {})}}
 
 
@@ -50,6 +56,12 @@ def words(scene: dict) -> str:
 
 
 def lang_of(script: dict) -> str:
+    """The language the film speaks: the one it names (lang), else Japanese, or another with letters of its own, else English."""
+    if script.get("lang") in lesson.TONGUES:
+        return script["lang"]
+    said = "".join(words(s) for s in script.get("scenes") or [] if isinstance(s, dict))
+    if not KANA.search(said) and (other := lesson.of(said)):
+        return other
     return "ja" if KANA.search("".join(words(s) for s in script.get("scenes") or [] if isinstance(s, dict))) else "en"
 
 
@@ -68,9 +80,14 @@ def checks(script: dict) -> tuple[list[str], list[str]]:
     if script.get("effects") not in (None, "", *LEVELS):
         errors.append('effects: "full", "soft" or "off"')
     v = script.get("voice")
-    if v is not None and not (v in ("off", "computer") or (isinstance(v, dict) and v.get("kind") in ("off", "computer"))):
-        errors.append('voice: "off", "computer", or {"kind": "computer", "id": "<a voice on this computer>", "speed": 1.0}')
+    if v is not None and not (v in KINDS or (isinstance(v, dict) and v.get("kind") in KINDS)):
+        errors.append('voice: "off", "computer", "own" (only what you recorded), or {"kind": "computer", "id": "<a voice on this computer>", "speed": 1.0}')
         return errors, warnings
+    if isinstance(v, dict) and v.get("learn") is not None and not (isinstance(v["learn"], dict) and isinstance(v["learn"].get("speed", 1.0), (int, float)) and 0.6 <= v["learn"].get("speed", 1.0) <= 1.6):
+        errors.append('voice: learn is the voice of the taught language, {"id": "<a voice>", "speed": 0.6 to 1.6}')
+        return errors, warnings
+    if script.get("lang") is not None and script["lang"] not in lesson.TONGUES:
+        errors.append(f"lang: the language the film speaks, one of {', '.join(lesson.TONGUES)}")
     if isinstance(v, dict) and not (isinstance(v.get("speed", 1.0), (int, float)) and 0.6 <= v.get("speed", 1.0) <= 1.6):
         errors.append("voice: speed from 0.6 to 1.6 (1 is normal)")
         return errors, warnings
@@ -80,6 +97,11 @@ def checks(script: dict) -> tuple[list[str], list[str]]:
     want = settings(script)["voice"]
     if want["kind"] == "computer":
         for i, s in enumerate(script.get("scenes") or [], 1):
+            if lesson.is_lesson(s):
+                need = lesson.least(s, _guess(script, s))
+                if need > float(s.get("sec") or 0) + 0.05:
+                    warnings.append(f"scene {i}: hearing it all and answering takes about {need:.1f} s, and it lasts {s.get('sec')} s; make it longer, or it is hurried")
+                continue
             if isinstance(s, dict) and words(s):
                 need = takes(words(s), want["speed"] * FASTEST) + LEAD + TAIL
                 if need > float(s.get("sec") or 0):
@@ -87,6 +109,20 @@ def checks(script: dict) -> tuple[list[str], list[str]]:
                 elif (calm := takes(words(s), want["speed"] * NATURAL) + LEAD + TAIL) > float(s.get("sec") or 0) + 0.05:
                     warnings.append(f"scene {i}: the voice must hurry to say its words in {s.get('sec')} s; {calm:.1f} s would sound natural")
     return errors, warnings
+
+
+def _guess(script: dict, scene: dict) -> list[float]:
+    """About how long each piece of a lesson scene takes to say, before a voice has said it."""
+    want, home, learn = settings(script), lang_of(script), lesson.tongue(script)
+    return [0.0 if not b["text"] else lesson.takes(b["text"], learn, want["learn"]["speed"]) if b["learn"]
+            else takes(b["text"], want["voice"]["speed"]) if home in ("ja", "en") else lesson.takes(b["text"], home, want["voice"]["speed"]) for b in lesson.pieces(scene)]
+
+
+def time_lessons(script: dict, scenes: list[dict]) -> None:
+    """Writes into each lesson scene when its parts come (beats), by how long the words take to say."""
+    for s in scenes:
+        if lesson.is_lesson(s):
+            s["beats"] = lesson.beats(s, _guess(script, s))
 
 
 def _rng(slug: str) -> random.Random:
@@ -126,6 +162,10 @@ def heard(slug: str, scenes: list[dict]) -> list[dict]:
                 if at - before >= 0.35 and at < float(s["sec"]):
                     out.append({"name": rng.choice(("pop", "tap")), "at": round(t + at, 3), "gain": 0.4})
                     before = at
+        when = s.get("beats") or []
+        for n, name in PARTS.get(s.get("kind"), ()):  # the answer, the finished word, number one
+            if when:
+                out.append({"name": name, "at": round(t + when[n] - 0.05, 3), "gain": 0.45})
     return out
 
 
@@ -167,7 +207,7 @@ def subs(script: dict, scenes: list[dict], said: list[dict]) -> list[dict]:
     out, lang, speed = [], lang_of(script), settings(script)["voice"]["speed"]
     heard_at = {Path(x["file"]).stem: x for x in said}
     for i, (s, t) in enumerate(zip(scenes, _starts(scenes)), 1):
-        if not spoken(s):
+        if not spoken(s) or lesson.is_lesson(s):  # a lesson shows every word it says
             continue
         got, bits = heard_at.get(f"say-{i}"), [p for x in _sentences(words(s)) for p in phrases(x, lang, False)]
         at, sec = (got["at"], got["sec"]) if got else (t + LEAD, min(takes(words(s), speed), float(s["sec"]) - LEAD - TAIL))
@@ -186,20 +226,29 @@ def _voice(script: dict, scenes: list[dict], folder: Path) -> tuple[list[dict], 
     from studio import voice as V
 
     want, lang = settings(script)["voice"], lang_of(script)
-    if want["kind"] != "computer":
+    if want["kind"] == "off":
         return [], []
-    who = V.pick(lang, want["id"])
-    if not who:
-        return [], [f"This computer has no {'Japanese' if lang == 'ja' else 'English'} voice, so the explainer has none. Add one in the computer's speech settings."]
     keep, notes, out = folder / "voice", [], []
+    mine = V.own(own_folder(), [x["line"] for x in lines(script)])  # a person's own recording comes before any made voice
+    who = V.pick(lang, want["id"]) if want["kind"] == "computer" else None
+    if not who and want["kind"] == "computer":
+        notes.append(f"This computer has no {_name(lang)} voice, so " + ("only what you recorded is heard." if mine else "the explainer has none. Add one in the computer's speech settings, or record the lines yourself."))
+    if not who and not mine:
+        return [], notes
     why: list[str] = []
-    said, gone = V.speak([words(s) for s in scenes], who, want["speed"], keep, want.get("readings"), why)
+    said, gone = V.speak([x for s in scenes if not lesson.is_lesson(s) and (x := words(s)) not in mine], who, want["speed"], keep, want.get("readings"), why) if who else ({}, [])
+    said = {**said, **mine}
+    taught, quiet = _lessons(script, scenes, folder, mine, who)
+    out += taught
+    notes += quiet
     for i, (s, t) in enumerate(zip(scenes, _starts(scenes)), 1):
         text = words(s)
+        if lesson.is_lesson(s):
+            continue
         if text not in said:
             continue
         got, room = said[text], float(s["sec"]) - LEAD - TAIL
-        if got["seconds"] > room:
+        if got["seconds"] > room and who and text not in mine:
             faster, _ = V.speak([text], who, round(min(want["speed"] * FASTEST, want["speed"] * got["seconds"] / max(room, 0.1) * 1.04), 2), keep, want.get("readings"))
             got = faster.get(text, got)
         if got["seconds"] > room + 0.1:
@@ -208,6 +257,97 @@ def _voice(script: dict, scenes: list[dict], folder: Path) -> tuple[list[dict], 
         dest = folder / f"say-{i}.wav"
         shutil.copy2(got["file"], dest)
         out.append({"file": str(dest), "at": round(t + LEAD, 3), "sec": got["seconds"]})
+    out.sort(key=lambda x: x["at"])
     if gone:
         notes.append(" ".join([f"{len(gone)} scene(s) could not be read aloud and stay silent.", *why]))
     return out, notes
+
+
+def _name(lang: str) -> str:
+    return ((lesson.TONGUES.get(lang) or {}).get("name") or {}).get("en") or "English"
+
+
+def own_folder() -> Path:
+    """Where a person's own recordings are kept: by their words, so a line is recorded once and heard in every video."""
+    from studio.config import DATA
+
+    return DATA / "explainers" / "voice"
+
+
+def asked_lines(script) -> dict:
+    """The lines a script says, which of them are recorded, and whether a voice here speaks the others."""
+    from studio import voice as V
+
+    script = script if isinstance(script, dict) else {}
+    rows, want = lines({**script, "scenes": [s for s in script.get("scenes") or [] if isinstance(s, dict)]}), settings(script)
+    mine = V.own(own_folder(), [r["line"] for r in rows])
+    speaks = {(lang, learn): want["voice"]["kind"] == "computer" and V.pick(lang, (want["learn"] if learn else want["voice"])["id"]) is not None for lang, learn in {(r["lang"], r["learn"]) for r in rows}}
+    return {"lines": [{**r, "recorded": r["line"] in mine, "voice": speaks[r["lang"], r["learn"]], **({"file": Path(mine[r["line"]]["file"]).name, "seconds": mine[r["line"]]["seconds"]} if r["line"] in mine else {})} for r in rows]}
+
+
+def record(line: str, file=None) -> dict:
+    """Keep the person's own recording of a line, or take it away when there is no file."""
+    from studio import voice as V
+
+    if not line.strip():
+        raise ValueError("line: the words this recording says")
+    if not file:
+        (own_folder() / f"own-{V.key(line)}.wav").unlink(missing_ok=True)
+        return {"line": line, "recorded": False}
+    got = V.keep(own_folder(), line, Path(str(file)))
+    return {"line": line, "recorded": True, "file": Path(got["file"]).name, "seconds": got["seconds"]}
+
+
+def lines(script: dict) -> list[dict]:
+    """[{"line", "scene", "lang", "learn"}]: every line the film says, once, in order; what a person can record."""
+    out: dict[str, dict] = {}
+    home, learn = lang_of(script), lesson.tongue(script)
+    for i, s in enumerate(script.get("scenes") or [], 1):
+        if not isinstance(s, dict):
+            continue
+        for b in lesson.pieces(s) if lesson.is_lesson(s) else [{"text": words(s), "learn": False}]:
+            if b["text"]:
+                out.setdefault(b["text"], {"line": b["text"], "scene": i, "lang": learn if b["learn"] else home, "learn": b["learn"]})
+    return list(out.values())
+
+
+def _lessons(script: dict, scenes: list[dict], folder: Path, mine: dict, who: dict | None) -> tuple[list[dict], list[str]]:
+    """The words of the lesson scenes, each in its own language, one after the other; writes each scene's beats."""
+    from studio import voice as V
+
+    todo = [(i, s, t) for i, (s, t) in enumerate(zip(scenes, _starts(scenes)), 1) if lesson.is_lesson(s)]
+    if not todo:
+        return [], []
+    want, learn, notes, out, why = settings(script), lesson.tongue(script), [], [], []
+    bits = [b for _, s, _ in todo for b in lesson.pieces(s) if b["text"] and b["text"] not in mine]
+    teacher = V.pick(learn, want["learn"]["id"]) if learn and want["voice"]["kind"] == "computer" else None
+    if learn and not teacher and any(b["learn"] for b in bits):
+        notes.append(f"No {_name(learn)} voice is here, so {len({b['text'] for b in bits if b['learn']})} line(s) stay silent and are shown only. Record them yourself (the microphone beside each line), or choose another voice.")
+    keep, slow = folder / "voice", want["learn"]["speed"]
+
+    def say(quick: float, only: list[dict]) -> dict:
+        home, _ = V.speak([b["text"] for b in only if not b["learn"]], who, round(want["voice"]["speed"] * quick, 2), keep, want["voice"].get("readings"), why) if who else ({}, [])
+        other, _ = V.speak([b["text"] for b in only if b["learn"]], teacher, round(slow * quick, 2), keep, None, why) if teacher else ({}, [])
+        return {**{(k, False): v for k, v in home.items()}, **{(k, True): v for k, v in other.items()}}
+
+    said = say(1.0, bits)
+    guess = lambda s: _guess(script, s)  # noqa: E731
+    for i, s, t in todo:
+        parts, now = lesson.pieces(s), said
+        long = lambda got: [mine[b["text"]]["seconds"] if b["text"] in mine else got[b["text"], b["learn"]]["seconds"] if (b["text"], b["learn"]) in got else g for b, g in zip(parts, guess(s))]  # noqa: E731
+        need = lesson.least(s, long(now))
+        if need > float(s["sec"]) + 0.05:  # said a little faster, once, before anything overlaps
+            quick = min(FASTEST, need / float(s["sec"]) * 1.06)
+            now = {**said, **say(quick, [b for b in parts if b["text"] and b["text"] not in mine])}
+        took = long(now)
+        s["beats"] = lesson.beats(s, took)
+        if lesson.least(s, took) > float(s["sec"]) + 0.6:
+            notes.append(f"Scene {i} is too short for its words ({lesson.least(s, took):.1f} s are needed), so they run into each other. Make it longer.")
+        for j, (b, at) in enumerate(zip(parts, s["beats"]), 1):
+            got = mine.get(b["text"]) or now.get((b["text"], b["learn"]))
+            if not b["text"] or not got:
+                continue
+            dest = folder / f"say-{i}-{j}.wav"
+            shutil.copy2(got["file"], dest)
+            out.append({"file": str(dest), "at": round(t + at, 3), "sec": got["seconds"]})
+    return out, [*notes, *why]

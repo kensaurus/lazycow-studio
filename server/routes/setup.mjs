@@ -21,7 +21,7 @@ export function setupRoutes({ setup, chat, body, send, guard = () => {}, by = (r
         if (b.action === "propose") send(res, 200, await setup.propose(b, by(req)));
         else if (!["apply", "undo", "drop", "back", ...(chat ? ["open", "ask", "here", "say"] : [])].includes(b.action)) send(res, 400, { error: "action: propose, open, ask, here, say, apply, undo, drop or back", code: "bad_input" });
         else if (req.headers["x-lazycow-client"]) send(res, 403, { error: "A person does this, on Settings › Overview in the studio.", code: "person" });
-        else if (b.action === "open") { guard(); send(res, 200, { ...setup.state(), chat: await chat.open(b.lang) }); }
+        else if (b.action === "open") { guard(); send(res, 200, { ...setup.state(), chat: await chat.open(b.lang, b.help === undefined ? undefined : b.help === true) }); }
         else if (b.action === "ask") { guard(); const c = await chat.ask(String(b.about ?? ""), b.lang); send(res, 200, { ...setup.state(), chat: c }); }
         else if (b.action === "here") { guard(); const c = await chat.here(b.lang); send(res, 200, { ...setup.state(), chat: c }); }
         else if (b.action === "say") { guard(); const c = await chat.hear(String(b.text ?? ""), b.lang, String(b.sets ?? "")); send(res, 200, { ...setup.state(), chat: c }); }

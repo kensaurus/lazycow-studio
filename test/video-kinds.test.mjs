@@ -13,7 +13,7 @@ import { createSetup } from "../server/setup.mjs";
 import { createSetupChat, SCRIPT } from "../server/setup-chat.mjs";
 
 const read = (/** @type {string} */ f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const { kinds } = JSON.parse(read("shared/video-kinds.json")), ids = kinds.map((k) => k.id);
+const { kinds, groups } = JSON.parse(read("shared/video-kinds.json")), ids = kinds.map((k) => k.id);
 const dir = mkdtempSync(join(tmpdir(), "lazycow-kinds-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 let n = 0;
@@ -35,6 +35,14 @@ test("the same kinds stand in the agent tools, on the API page and among the pic
   for (const id of ids) assert.match(drawn, new RegExp(`^  "?${id}"?: "`, "m"), id);
   const stories = [...JSON.parse(read("shared/starter-stories.json")).stories, ...JSON.parse(read("shared/genre-presets.json")).presets].map((x) => x.id);
   for (const k of kinds) { assert.ok(stories.includes(k.story), `${k.id} starts from ${k.story}`); new RegExp(k.words, "i"); }
+});
+
+test("four groups of six, each kind in one of them", () => {
+  assert.equal(groups.length, 4);
+  for (const g of groups) assert.equal(kinds.filter((k) => k.group === g.id).length, 6, g.id);
+  assert.equal(new Set(ids).size, 24); assert.equal(chat().c.state().groups.length, 4, "the setup page gets them too");
+  for (const f of ["server/mcp.mjs", "packages/lazycow/lib/mcp.mjs", "docs/mcp.md"]) for (const id of ids) assert.match(read(f), new RegExp(`\\b${id}\\b`), `${f}: ${id}`);
+  const own = read("server/ui/js/70-kinds.js"); for (const k of kinds.filter((x) => x.page)) assert.equal(own.split(`"vk.go.${k.id}"`).length + own.split(`"vk.own.${k.id}"`).length, 6, `${k.id} has its link in both languages`);
 });
 
 test("the chat asks for the kind first, and the press saves it as a setting", async () => {

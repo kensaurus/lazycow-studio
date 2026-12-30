@@ -35,10 +35,13 @@ test("the routes answer their own paths and leave every other one alone", async 
   }
 });
 
-test("a script is asked for with the five fields only, cut to a line's length", async () => {
-  const { asked, status } = await call("POST", "/api/pulls/script", { recipe: "myth", lang: "ja", look: 7, fields: { question: "a".repeat(500), answer: ["x"], evil: "../../x" } });
+test("a script is asked for with lines and taught words, cut to their length, and nothing else", async () => {
+  const { asked, status } = await call("POST", "/api/pulls/script", { recipe: "myth", lang: "ja", look: 7, learn: "th", fields: { question: "a".repeat(500), answer: ["x"], "../evil": "x", __proto__x: "x",
+    w1: { t: "มา", read: "maa", ja: "b".repeat(90), tones: ["mid", 7, ...Array(20).fill("low")], evil: "x" } } });
   assert.equal(status, 200);
-  assert.deepEqual(Object.keys(asked[0].fields), ["question", "answer", "why", "place", "press"]);
+  assert.deepEqual(Object.keys(asked[0].fields), ["question", "answer", "w1"]);
+  assert.deepEqual(Object.keys(asked[0].fields.w1), ["t", "read", "ja", "tones"]);
+  assert.deepEqual([asked[0].fields.w1.t, asked[0].fields.w1.ja.length, asked[0].fields.w1.tones.length, asked[0].fields.w1.tones[1], asked[0].learn], ["มา", 60, 8, "", "th"]);
   assert.equal(asked[0].fields.question.length, 120);
   assert.equal(asked[0].fields.answer, "");
   assert.equal(asked[0].look, "");

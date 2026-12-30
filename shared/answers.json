@@ -1,0 +1,870 @@
+{
+ "_documentation": "The answers of the studio's chat and of the search box: what people ask, in words (a pattern, English and Japanese), one short answer, and the page or pages where it is done. An answer with `last` is only taken when no other fits. `places` are addresses that shared/guide.json has no line for. Read by server/chat-help.mjs; the page gets them with GET /api/guide. A button named here has to be on that page.",
+ "places": {
+  "footage/health": {
+   "en": "How long your clips last, and what to film next",
+   "ja": "素材があと何日もつか、次に何を撮るか"
+  },
+  "keys/general": {
+   "en": "Everyday settings: language, time zone, tools shown, footage folders, posting by itself, backups",
+   "ja": "よく使う設定：言語、時間帯、道具の数、素材フォルダー、自動投稿、バックアップ"
+  },
+  "keys/anywhere": {
+   "en": "Use the studio on a phone or another computer",
+   "ja": "スマホや別のパソコンから使う"
+  },
+  "keys/studio": {
+   "en": "Light or dark, and how much moves",
+   "ja": "ライトかダークか、動きの多さ"
+  },
+  "keys/brand": {
+   "en": "The project's name, link and words",
+   "ja": "プロジェクトの名前、リンク、言葉"
+  },
+  "keys/chrome": {
+   "en": "The link to Chrome, for networks that have no other way",
+   "ja": "Chromeとのつながり（ほかに方法がないSNS用）"
+  },
+  "keys/google": {
+   "en": "The Google account for YouTube",
+   "ja": "YouTube用のGoogleアカウント"
+  },
+  "keys/about": {
+   "en": "The version of the studio, and what it counts about its use",
+   "ja": "スタジオのバージョンと、利用状況の数え方"
+  },
+  "keys/keys": {
+   "en": "Keys of AI services",
+   "ja": "AIサービスの鍵"
+  },
+  "keys/caps": {
+   "en": "Spending limits",
+   "ja": "費用の上限"
+  }
+ },
+ "answers": [
+  {
+   "id": "add",
+   "icon": "plus",
+   "to": [
+    "footage/sources"
+   ],
+   "words": "\\b(?:add|import|upload|bring in|load|drop|put)\\b.{0,24}\\b(?:videos?|footage|clips?|photos?|pictures?|files?|folders?)\\b|\\bnew (?:footage|clips?|folder)\\b|\\b(?:clips?|footage|photos?|files?)\\b.{0,16}\\b(?:upload|import|load)\\w*|google (?:photos|drive)|(?:動画|素材|写真|クリップ|フォルダー?|ファイル).{0,6}(?:追加|入れ|取り込|足|読み込|アップ)|グーグル(?:フォト|ドライブ)|Google ?(?:フォト|ドライブ)",
+   "en": {
+    "q": "How do I add my videos?",
+    "a": "Choose a folder, or drop videos on the page. The studio looks at every clip and sorts it by itself. Your files stay where they are."
+   },
+   "ja": {
+    "q": "動画はどこから入れますか？",
+    "a": "フォルダーを選ぶか、動画をページに落とします。整理はスタジオがします。元のファイルは動きません。"
+   }
+  },
+  {
+   "id": "make",
+   "icon": "clapper",
+   "to": [
+    "reels"
+   ],
+   "words": "\\b(?:make|create|generate|build|produce|start)\\b.{0,24}\\b(?:videos?|reels?|shorts?|clips? into)\\b|\\bnew (?:video|reel|short)\\b|(?:動画|リール|ショート).{0,6}(?:作|つく|生成)|新しい(?:動画|リール)",
+   "en": {
+    "q": "How do I make a video?",
+    "a": "Press New video, tick a theme, and press Make. The studio picks the clips, the words and the music. It takes a few minutes for each video."
+   },
+   "ja": {
+    "q": "動画はどうやって作りますか？",
+    "a": "「新しい動画」を押し、テーマを選んで「作る」を押します。素材、言葉、音楽はスタジオが選びます。1本に数分かかります。"
+   }
+  },
+  {
+   "id": "edit",
+   "icon": "scissors",
+   "to": [
+    "review",
+    "reels"
+   ],
+   "words": "\\b(?:edit|change|swap|replace|fix|cut|trim|correct|wrong|turn (?:on|off)|add|remove|mute|louder|quieter)\\b(?!.*\\b(?:person|people|faces?|someone|kids?|child\\w*)\\b).{0,30}?\\b(?:(?:music|words?|captions?|text|sound) (?:in|of|on) (?:my|the|a|this) (?:videos?|reels?)|reels?|shots?|words?|captions?|subtitles?|text|music|song|sound|typo|(?<!add )(?<!add my )(?<!add some )(?<!remove )(?:videos?|clips?|pictures?))\\b|(?:字幕|言葉|文字|音楽|曲|音|場面|映像|クリップ|リール|動画).{0,8}(?:変え|直|編集|差し替|入れ替|間違|小さく|大きく)|(?:字幕|言葉|文字|音楽|曲|音).{0,4}消し|\\b(?:no|has no|without) (?:sound|music)\\b|\\bsound\\b.{0,20}\\b(?:sync|off|missing|quiet|loud)\\b|\\b(?:song|music|sound)\\b.{0,12}\\b(?:it (?:picked|chose|uses)|is (?:bad|wrong|awful|too))|音が(?:入|出|し|な|ず)|(?:曲|音楽)が(?:嫌|合わ|うるさ|大き|小さ)|(?:動画|リール)が(?:長|短|暗|明る)すぎ|\\b(?:video|reel)\\b.{0,12}\\b(?:too (?:long|short|dark|bright|fast|slow)|looks? bad)\\b|(?:値段|価格|文字|言葉)が(?:違|間違)|\\bvolume\\b|音量|\\b(?:problem|trouble|issue|wrong|something) with the (?:sound|music|words?|captions?)\\b",
+   "en": {
+    "q": "How do I change a video?",
+    "a": "Open the video. Drag another clip onto the timeline to swap one, change words under Properties, and press Save & render. For music alone, use the Audio tab."
+   },
+   "ja": {
+    "q": "動画の直し方は？",
+    "a": "動画を開きます。クリップはタイムラインに落とすと入れ替わり、言葉はプロパティで変えられます。最後に「保存して書き出し」を押します。音楽だけなら「音」のタブです。"
+   }
+  },
+  {
+   "id": "approve",
+   "icon": "check",
+   "to": [
+    "review"
+   ],
+   "words": "\\b(?:approve|approval|review|reject|say yes)\\b|承認|却下|レビュー|(?:動画|リール).{0,4}確認",
+   "en": {
+    "q": "Where do I approve videos?",
+    "a": "Watch each video under Review, then press Approve or Reject. Nothing goes out before your yes."
+   },
+   "ja": {
+    "q": "動画の承認はどこですか？",
+    "a": "「確認」で1本ずつ見て、承認か却下を押します。承認するまで、何も外に出ません。"
+   }
+  },
+  {
+   "id": "book",
+   "icon": "cal",
+   "to": [
+    "posting"
+   ],
+   "words": "\\bpost\\w*\\b.{0,20}\\b(?:at|to) \\d+(?::\\d+)? ?(?:am|pm|o)\\b|\\d+時(?:に|から)?(?:の)?投稿|\\b(?:schedule|book|plan|calendar|when (?:does|do|will|is))\\b.{0,24}\\b(?:posts?|videos?|reels?|it|them|week|go(?:es)? out|next)\\b|\\bcalendar\\b|\\b(?:all|every|several) (?:the |my )?networks?(?: at once)?\\b|\\bat once\\b|一度に|まとめて|\\b(?:post|publish|share)\\b.{0,20}\\b(?:videos?|reels?|it|this|now|by hand)\\b|予約|カレンダー|投稿(?:する|し|の仕方|方法|日|時)",
+   "en": {
+    "q": "How do I put a video on a day?",
+    "a": "Drag an approved video onto a free place in the week, then press Book it. Plan posts fills the free places for you."
+   },
+   "ja": {
+    "q": "動画の投稿日はどう決めますか？",
+    "a": "承認した動画を、週の空いている所に落とし、「予約する」を押します。「投稿を計画」を使うと、空きをまとめて埋められます。"
+   }
+  },
+  {
+   "id": "unbook",
+   "icon": "refresh",
+   "to": [
+    "posting"
+   ],
+   "words": "\\b(?:cancel|unschedule|unbook|take back|postpone|move|reschedule|stop|(?:change|another) (?:the )?(?:day|time|date))\\b.{0,24}\\b(?:posts?|bookings?|videos?|reels?|day|posting|it)\\b|\\b(?:never|don['’]?t|do not|no) post\\w*\\b.{0,24}\\b(?:today|tomorrow|this week|\\w+days?|weekends?)\\b|(?:今日|明日|今週|曜日?)(?:は|に)?.{0,4}投稿しない|\\b(?:pause|take a break|stop everything|holiday)\\b|(?:予約|投稿).{0,6}(?:取り消|やめ|キャンセル|変更|動か|止め)|日を変え|休み(?:たい|にし)|一時停止",
+   "en": {
+    "q": "How do I move or stop a post?",
+    "a": "Drag the post to another day. Stop bookings takes back all of them from a day you choose. When a network holds the booking itself, the post says where to change it."
+   },
+   "ja": {
+    "q": "投稿の日を変えたり、やめたりするには？",
+    "a": "投稿は、別の日にドラッグして動かせます。「予約を止める」は、選んだ日からの予約をまとめて取り消します。SNS側に予約があるときは、どこで変えるかが投稿に出ます。"
+   }
+  },
+  {
+   "id": "connect",
+   "icon": "user",
+   "to": [
+    "accounts"
+   ],
+   "words": "\\b(?:connect(?:ed)?|link|sign[ -]?in|sign me in|log[ -]?in|(?:log|sign)(?:ed|ging|ing)?[ -]?out|account|password)\\b|\\b(?:add|use|post(?:ing)?|publish(?:ing)?|share)\\b.{0,24}\\b(?:networks?|accounts?|youtube|tiktok|instagram|insta|facebook|linkedin|threads|twitter|bluesky|pinterest|google maps)\\b|サインイン|ログイン|アカウント|\\bwhich networks?\\b|どのSNS|(?:SNS|YouTube|TikTok|Instagram|インスタ|Facebook|LinkedIn|Pinterest|Threads|Bluesky|(?<![a-z])X|LINE).{0,8}(?:つな|接続|連携|追加|投稿(?:する|し|の仕方|方法)|使(?:う|え)|外(?:す|し)|やめ)",
+   "en": {
+    "q": "How do I connect a network?",
+    "a": "Each network has a card with one button. You sign in on the network's own page, once. The chat never needs a password."
+   },
+   "ja": {
+    "q": "SNSはどうつなぎますか？",
+    "a": "SNSごとにカードがあり、ボタンはひとつです。サインインは、そのSNSのページで一度だけ。ここでパスワードは要りません。"
+   }
+  },
+  {
+   "id": "comments",
+   "icon": "chat",
+   "to": [
+    "comments"
+   ],
+   "words": "\\b(?:comments?|repl(?:y|ies)|messages?|mentions?)\\b|コメント|返信|返事",
+   "en": {
+    "q": "Where are the comments?",
+    "a": "Comments from every network are in one list. Write an answer there, and it goes out when you press."
+   },
+   "ja": {
+    "q": "コメントはどこで見ますか？",
+    "a": "どのSNSのコメントも、ひとつの一覧にあります。返事もそこから出せます。"
+   }
+  },
+  {
+   "id": "results",
+   "icon": "wave",
+   "to": [
+    "results"
+   ],
+   "words": "\\b(?:nobody|no ?one|not many people)\\b.{0,20}\\b(?:watch\\w*|see\\w*|views?|lik\\w+|find\\w*)\\b|誰も見|見てくれ|見られて(?:い)?(?:ない|ません)|\\b(?:views?|numbers|results?|statistics|stats|analytics|how (?:did|are|is) .{0,24}(?:do|doing|perform\\w*)|followers|subscribers)\\b|再生数|結果|数字|成績|伸び|フォロワー|登録者",
+   "en": {
+    "q": "How are my videos doing?",
+    "a": "Learn shows what people watched, on every network, and what to try next."
+   },
+   "ja": {
+    "q": "動画の成績はどこですか？",
+    "a": "「結果」で、どのSNSで何が見られたかと、次に試すことが分かります。"
+   }
+  },
+  {
+   "id": "words",
+   "icon": "type",
+   "to": [
+    "words"
+   ],
+   "words": "\\b(?:headlines?|hooks?|word bank|lines? (?:my|the) videos)\\b|見出し|フック|言葉の一覧",
+   "en": {
+    "q": "Where are the words for my videos?",
+    "a": "Words holds every line your videos may say. Keep the good ones and take out the rest."
+   },
+   "ja": {
+    "q": "動画に出る言葉はどこですか？",
+    "a": "「言葉」に、動画で使う文が並びます。良いものだけ残してください。"
+   }
+  },
+  {
+   "id": "ideas",
+   "icon": "bulb",
+   "to": [
+    "ideas",
+    "footage/health"
+   ],
+   "words": "\\b(?:ideas?|inspiration|what (?:to|should i|shall i|can i) (?:film|shoot|record|post))\\b|アイデア|ネタ|何を撮|撮るもの",
+   "en": {
+    "q": "What should I film?",
+    "a": "Research has topics for you, and What to film tells you which clips are missing."
+   },
+   "ja": {
+    "q": "何を撮ればよいですか？",
+    "a": "「リサーチ」にネタがあります。「次に撮るもの」では、足りない素材が分かります。"
+   }
+  },
+  {
+   "id": "explainer",
+   "icon": "type",
+   "to": [
+    "explainer"
+   ],
+   "words": "\\b(?:explainers?|drawn|drawings?|animations?|animated|lessons?|teach(?:ing)?|script|voice(?:[ -]?over)?|narrat\\w+|without (?:footage|filming))\\b|解説|アニメ|図で|レッスン|授業|教える|台本|ナレーション|読み上げ|声|撮影なし",
+   "en": {
+    "q": "Can I make a video without filming?",
+    "a": "Yes. Explainers are drawn: you write or pick the words, choose a voice or record your own, and need no footage. Lessons are made here too."
+   },
+   "ja": {
+    "q": "撮影しなくても動画は作れますか？",
+    "a": "作れます。「解説」は絵で見せる動画です。言葉を選び、声も選ぶか自分で録音できます。素材は要りません。語学などのレッスンもここで作ります。"
+   }
+  },
+  {
+   "id": "long",
+   "icon": "film",
+   "to": [
+    "videos"
+   ],
+   "words": "\\b(?:long(?:er)? videos?|vlogs?|trip|series|episodes?)\\b|長い動画\\S{0,6}(?:作|どこ)?|旅の動画|シリーズ",
+   "en": {
+    "q": "Where are the long videos?",
+    "a": "Long videos turns the clips of one trip into films for YouTube, with a title and chapters."
+   },
+   "ja": {
+    "q": "長い動画はどこで作りますか？",
+    "a": "「長い動画」で、ひとつの旅の素材からYouTube向けの動画を作ります。題名と章も付きます。"
+   }
+  },
+  {
+   "id": "photos",
+   "icon": "image",
+   "to": [
+    "photos"
+   ],
+   "words": "\\b(?:carousels?|photo posts?|stor(?:y|ies)|slides?)\\b|カルーセル|写真(?:の投稿|だけ)|ストーリー",
+   "en": {
+    "q": "Can I post photos?",
+    "a": "Photo posts turns your pictures into a post people swipe through, or a Story."
+   },
+   "ja": {
+    "q": "写真だけの投稿はできますか？",
+    "a": "「写真投稿」で、めくって見る投稿やストーリーズにできます。"
+   }
+  },
+  {
+   "id": "app",
+   "icon": "phone",
+   "to": [
+    "product"
+   ],
+   "words": "\\b(?:app store|google play|app (?:video|film)s?|store videos?)\\b|アプリ(?:の動画|紹介)|ストア",
+   "en": {
+    "q": "Can I make a video of my app?",
+    "a": "Paste the link of your app. The studio makes its store videos, and you upload them yourself."
+   },
+   "ja": {
+    "q": "アプリの動画は作れますか？",
+    "a": "アプリのリンクを貼ると、ストアに合う動画ができます。アップロードはご自分でします。"
+   }
+  },
+  {
+   "id": "ai",
+   "icon": "sparkle",
+   "to": [
+    "assistant"
+   ],
+   "words": "\\b(?:do it for me|assistant|let claude|by itself|automatic(?:ally)?|autopilot)\\b|おまかせ|代わりに|自動で|アシスタント",
+   "en": {
+    "q": "Can it do the work for me?",
+    "a": "Say what you want in one sentence under Assistant. Claude does the steps, and you still approve every video."
+   },
+   "ja": {
+    "q": "代わりに作ってもらえますか？",
+    "a": "「アシスタント」に、してほしいことを一文で書きます。手順はClaudeがします。承認はいつもあなたです。"
+   }
+  },
+  {
+   "id": "agent",
+   "icon": "chat",
+   "to": [
+    "connect"
+   ],
+   "words": "\\b(?:mcp|api|cursor|codex|claude|my own agent|agents?|chatgpt)\\b|エージェント",
+   "en": {
+    "q": "How do I use my own agent?",
+    "a": "Claude & API has one line to paste into Claude Code, Cursor or another agent. After that you can just ask it. The studio works without one too."
+   },
+   "ja": {
+    "q": "自分のエージェントを使うには？",
+    "a": "「Claude・API連携」にある一行を、Claude CodeやCursorなどに貼ります。あとは話しかけるだけです。なくてもスタジオは使えます。"
+   }
+  },
+  {
+   "id": "lang",
+   "icon": "type",
+   "to": [
+    "keys/general"
+   ],
+   "words": "\\b(?:language|english|japanese)\\b.{0,20}\\b(?:studio|page|menu|change|switch|setting)\\b|\\b(?:change|switch)\\b.{0,16}\\blanguage\\b|\\b(?:in|to) (?:english|japanese|another language)\\b|英語でも|日本語でも|[ぁ-んァ-ヶ一-龠]語(?:に|で)(?:し|お願い|変え|使|でき|$)|^\\W*(?:english|japanese|thai|korean|chinese|spanish|french|german)(?: please)?\\W*$|\\b(?:english|japanese|thai|korean|chinese|spanish|french|german) (?:captions?|subtitles?)\\b|(?:表示|画面|メニュー)の?言語|日本語にし|英語にし",
+   "en": {
+    "q": "How do I change the language?",
+    "a": "The language of the studio is under Everyday settings. The words in your videos can stay in another one."
+   },
+   "ja": {
+    "q": "画面の言語を変えるには？",
+    "a": "「よく使う設定」で変えられます。動画の言葉は、別の言語のままにできます。"
+   }
+  },
+  {
+   "id": "dark",
+   "icon": "sun",
+   "to": [
+    "keys/studio"
+   ],
+   "words": "\\b(?:dark|light) ?(?:mode|theme)?\\b|\\bcolou?rs? of the (?:studio|page)\\b|\\btoo bright\\b|\\b(?:motion|animations?) (?:off|less)\\b|ダーク|暗く|明るすぎ|まぶし|画面の色|動きを(?:減|止)",
+   "en": {
+    "q": "Is there a dark mode?",
+    "a": "Yes. This studio has Colours, with Auto, Light and Dark, and Motion if things move too much."
+   },
+   "ja": {
+    "q": "画面を暗くできますか？",
+    "a": "できます。「このスタジオ」の「画面の色」で、自動、ライト、ダークを選べます。動きも減らせます。"
+   }
+  },
+  {
+   "id": "phone",
+   "icon": "phone",
+   "to": [
+    "keys/anywhere"
+   ],
+   "words": "\\b(?:on|from|with) (?:my|the|a) (?:phone|mobile|tablet|ipad|iphone)\\b|\\bother (?:device|computer)\\b|スマホ(?:で|から|でも)|外から|別の(?:PC|パソコン|端末)",
+   "en": {
+    "q": "Can I use it on my phone?",
+    "a": "Yes, while this computer is on. Anywhere shows how to pair your phone. It is off until you turn it on."
+   },
+   "ja": {
+    "q": "スマホからも使えますか？",
+    "a": "このパソコンが起動していれば使えます。「どこでも」に、スマホをつなぐ手順があります。オンにするまでは切れています。"
+   }
+  },
+  {
+   "id": "cost",
+   "icon": "wave",
+   "to": [
+    "keys/caps"
+   ],
+   "words": "\\b(?:cost|price of|free|pay|spend(?:ing)?|money|budget|expensive|subscription|bill)\\b|無料|料金|費用|いくら|課金|お金|予算",
+   "en": {
+    "q": "Does it cost anything?",
+    "a": "The studio is free. Only AI services with a key of your own cost money, and Spending limits stops them at the amount you set."
+   },
+   "ja": {
+    "q": "お金はかかりますか？",
+    "a": "スタジオは無料です。費用がかかるのは、ご自分の鍵を入れたAIサービスだけで、「使う金額の上限」で止まります。"
+   }
+  },
+  {
+   "id": "safe",
+   "icon": "shield",
+   "to": [
+    "guide"
+   ],
+   "words": "\\b(?:private|privacy|safe|secure|stay on my|who (?:can )?sees?|uploaded? (?:any|some)where|cloud)\\b|安全|プライバシー|勝手に|外に出",
+   "en": {
+    "q": "Is it safe?",
+    "a": "Your videos stay on this computer, and nothing goes out without your yes. The way shows every step, from a clip to a post."
+   },
+   "ja": {
+    "q": "安全ですか？",
+    "a": "動画はこのパソコンに残り、承認するまで何も外に出ません。全体の流れは「道のり」で見られます。"
+   }
+  },
+  {
+   "id": "backup",
+   "icon": "layers",
+   "to": [
+    "keys/general"
+   ],
+   "words": "\\bback ?ups?\\b|\\brestore\\b|バックアップ|復元",
+   "en": {
+    "q": "Is my work backed up?",
+    "a": "The studio copies its own records once a day. Everyday settings has Back up now and the folder for the copies. Your footage is not in them."
+   },
+   "ja": {
+    "q": "バックアップはありますか？",
+    "a": "記録は1日1回、自動で写しを取ります。「よく使う設定」の「今すぐバックアップ」でも取れます。素材は入りません。"
+   }
+  },
+  {
+   "id": "undo",
+   "icon": "refresh",
+   "to": [
+    "setup"
+   ],
+   "words": "\\b(?:undo|go back to|revert|put (?:it|them) back)\\b|元に戻|取り消し|前の設定",
+   "en": {
+    "q": "Can I undo a change?",
+    "a": "Settings › Overview shows the last set-up, with one press that undoes all of it. In a video, Ctrl+Z goes one step back."
+   },
+   "ja": {
+    "q": "変えたものを元に戻せますか？",
+    "a": "設定の「概要」に、前回の設定と「すべて元に戻す」があります。動画の中では、Ctrl+Zで一つ戻ります。"
+   }
+  },
+  {
+   "id": "project",
+   "icon": "folder",
+   "to": [
+    "projects"
+   ],
+   "words": "\\b(?:projects?|another (?:brand|business|client|channel)|second (?:brand|business|channel))\\b|プロジェクト|別の(?:お店|ブランド|事業)",
+   "en": {
+    "q": "How do I start another project?",
+    "a": "Press the project's name beside the logo. Each project has its own footage, networks and posts."
+   },
+   "ja": {
+    "q": "別のプロジェクトを始めるには？",
+    "a": "ロゴの横にあるプロジェクト名を押します。素材もSNSも投稿も、プロジェクトごとに別です。"
+   }
+  },
+  {
+   "id": "clip",
+   "icon": "eye",
+   "to": [
+    "footage/library"
+   ],
+   "words": "\\b(?:never (?:use|show)|don['’]?t use|find|search|where (?:is|are)) .{0,24}\\b(?:clips?|footage|photos?)\\b|(?:素材|クリップ).{0,8}(?:探|検索|使わない|使いたくない)",
+   "en": {
+    "q": "How do I find a clip, or keep one out?",
+    "a": "Search your clips in your own words. To keep one out, press it and choose Never auto-pick."
+   },
+   "ja": {
+    "q": "素材を探したり、使わないようにするには？",
+    "a": "ふつうの言葉で探せます。使いたくない素材は、押して「自動で選ばない」にします。"
+   }
+  },
+  {
+   "id": "history",
+   "icon": "list",
+   "to": [
+    "log"
+   ],
+   "words": "\\b(?:history|logs?(?! ?(?:in|out|on)\\b)|what (?:did|has) (?:it|the studio) (?:do|done))\\b|履歴|ログ|何をした",
+   "en": {
+    "q": "What has the studio done?",
+    "a": "History lists every job, when it ran and how it ended."
+   },
+   "ja": {
+    "q": "スタジオは何をしましたか？",
+    "a": "「履歴」に、すべての作業と時刻、結果が並びます。"
+   }
+  },
+  {
+   "id": "key",
+   "icon": "shield",
+   "to": [
+    "keys/keys"
+   ],
+   "words": "\\bapi keys?\\b|\\bkeys?\\b|APIキー|鍵",
+   "en": {
+    "q": "Where do I put an API key?",
+    "a": "You type it yourself under Keys, and it stays encrypted on this computer. Please do not put a key in this chat."
+   },
+   "ja": {
+    "q": "APIキーはどこに入れますか？",
+    "a": "「キー」にご自分で入れます。このパソコンに暗号化して残ります。このチャットには書かないでください。"
+   }
+  },
+  {
+   "id": "find",
+   "icon": "search",
+   "to": [
+    "reels"
+   ],
+   "words": "\\b(?:where|find|lost|search|see|show)\\b.{0,24}\\b(?:videos?|reels?|films?)\\b(?! (?:from|for my))|\\bmy (?:videos?|reels?) (?:is|are|has|have|went|go)\\b|(?:動画|リール)(?:が|は|を)?(?:どこ|見つから|探|消え|なくな)|作った(?:動画|リール)",
+   "last": true,
+   "en": {
+    "q": "Where are the videos I made?",
+    "a": "All of them are under Make, in Videos. The box above them finds one by a word, a theme or its name."
+   },
+   "ja": {
+    "q": "作った動画はどこですか？",
+    "a": "「作る」の「動画」に全部あります。上の欄で、言葉、テーマ、名前から探せます。"
+   }
+  },
+  {
+   "id": "wait",
+   "icon": "clock",
+   "to": [
+    "making"
+   ],
+   "words": "\\b(?:how long(?! (?:can|may|should|are|is my|the clips?))|still (?:making|rendering|working)|render(?:ing)?|progress|taking (?:so |too )?long|slow|being made|queue)\\b|どれくらい|どのくらい|何分|時間がかか|レンダリング|書き出しが|制作中|終わらない|進み具合|遅い",
+   "en": {
+    "q": "How long does a video take?",
+    "a": "Six to ten minutes on most computers, and you can keep working. Being made shows each step and the time that is left."
+   },
+   "ja": {
+    "q": "動画は何分でできますか？",
+    "a": "多くのパソコンで6〜10分です。その間も作業できます。「制作中」に、今の手順と残り時間が出ます。"
+   }
+  },
+  {
+   "id": "download",
+   "icon": "open",
+   "to": [
+    "review",
+    "reels"
+   ],
+   "words": "\\b(?:download|save|export|get)\\b.{0,24}\\b(?:videos?|reels?|files?|it|mp4)\\b|\\bby hand\\b|ダウンロード|保存先|ファイル(?:は|が|を)?(?:どこ|ほし|欲し)|手動で",
+   "en": {
+    "q": "How do I get the video file?",
+    "a": "Open the video, then Exports, then the network. Copy text and Download are there, so you can post it by hand too."
+   },
+   "ja": {
+    "q": "動画のファイルはどこですか？",
+    "a": "動画を開き、「書き出し」からSNSを選びます。文章のコピーとダウンロードがあり、手で投稿することもできます。"
+   }
+  },
+  {
+   "id": "posted",
+   "icon": "trash",
+   "to": [
+    "posting/sent"
+   ],
+   "words": "\\b(?:delete|remove|take down)\\b.{0,24}\\b(?:youtube|tiktok|instagram|facebook|linkedin|pinterest|posted|published)\\b.{0,16}\\b(?:videos?|posts?|reels?)\\b|\\b(?:delete|remove|take down)\\b.{0,30}\\b(?:videos?|posts?|reels?) (?:on|from) (?:youtube|tiktok|instagram|facebook|linkedin|pinterest|x)\\b|(?:YouTube|TikTok|Instagram|インスタ|Facebook)の(?:動画|投稿)を.{0,4}(?:消|削除)|投稿(?:済み|した)の?(?:もの|動画)?を.{0,4}(?:消|削除)",
+   "en": {
+    "q": "How do I delete a post that is out already?",
+    "a": "On the network's own page: the studio cannot take back what is out. Sent has a link to every post."
+   },
+   "ja": {
+    "q": "投稿済みの動画を消すには？",
+    "a": "SNSのページで消します。出たあとの投稿は、スタジオからは消せません。「投稿済み」に、それぞれのリンクがあります。"
+   }
+  },
+  {
+   "id": "reject",
+   "icon": "trash",
+   "to": [
+    "review"
+   ],
+   "words": "\\b(?:delete|remove|get rid of|throw away|discard|trash)\\b(?!.*\\b(?:person|people|faces?|someone|kids?|child\\w*|music|sound|words?|text)\\b).{0,24}\\b(?:videos?|reels?|films?|draft)\\b|(?:動画|リール|下書き).{0,4}(?:消し|消す|削除|捨て|いらない)",
+   "en": {
+    "q": "How do I get rid of a video?",
+    "a": "Press Reject under Review and give a reason. It is not posted, and the studio learns from the reason. Your own clips are never deleted."
+   },
+   "ja": {
+    "q": "いらない動画はどうしますか？",
+    "a": "「確認」で却下を押し、理由を選びます。投稿はされず、理由は次に生かされます。元の素材は消えません。"
+   }
+  },
+  {
+   "id": "blur",
+   "icon": "user",
+   "to": [
+    "review"
+   ],
+   "words": "\\bblur\\b|\\bfaces?\\b|\\b(?:person|people|someone|somebody|child(?:ren)?|kids?)\\b.{0,24}\\b(?:in|from|on|camera|hide|remove)\\b|\\b(?:hide|remove)\\b.{0,16}\\b(?:faces?|person|people|someone|child(?:ren)?|kids?)\\b|顔|ぼか|人が(?:映|写)|モザイク|子ども",
+   "en": {
+    "q": "Somebody is in my video. What now?",
+    "a": "If they agreed, press Consent OK. Otherwise open the video, turn on Blur faces under Properties, and press Save & render."
+   },
+   "ja": {
+    "q": "人が映っています。どうすればよいですか？",
+    "a": "本人が同意していれば「同意OK」を押します。そうでなければ、動画を開いて「顔をぼかす」をオンにし、「保存して書き出し」を押します。"
+   }
+  },
+  {
+   "id": "theme",
+   "icon": "layers",
+   "to": [
+    "reels"
+   ],
+   "words": "\\bthemes?\\b|\\btemplates?\\b|テーマ|テンプレート|ひな形",
+   "en": {
+    "q": "What is a theme?",
+    "a": "A theme is one story you tell again and again: its headline, its lines, and what to film for it. New video lists yours, with ready-made ones to start from."
+   },
+   "ja": {
+    "q": "テーマとは何ですか？",
+    "a": "くり返し使える、ひとつの話の型です。見出し、文、撮るものが入っています。「新しい動画」に並び、できあがったものからも始められます。"
+   }
+  },
+  {
+   "id": "start",
+   "icon": "list",
+   "to": [
+    "guide"
+   ],
+   "words": "\\bhow (?:do i|to|can i) (?:use|work with|start)\\b|(?:これ|ここ)は(?:何|なん)|何ができ|\\bwhat (?:is this|can (?:you|it|i) do)\\b|\\bhow does (?:this|it|the studio|lazycow) work\\b|\\bwhat (?:is|does) (?:this|lazycow|the studio)\\b|\\b(?:tutorial|manual|tour)\\b(?! videos?)|使い方|全体の流れ|仕組み|チュートリアル|説明書",
+   "last": true,
+   "en": {
+    "q": "How does the studio work?",
+    "a": "Clips come in, the studio makes a video, you say yes, and it goes out. The way walks you through it, with a short film for each step."
+   },
+   "ja": {
+    "q": "スタジオはどう使いますか？",
+    "a": "素材を入れると、スタジオが動画を作り、あなたが承認すると投稿されます。「道のり」で、手順ごとに短い動画で見られます。"
+   }
+  },
+  {
+   "id": "settings",
+   "icon": "gear",
+   "to": [
+    "setup"
+   ],
+   "words": "\\b(?:settings?|options?|preferences|configur\\w+|set ?up)\\b|設定(?:は|を|画面|が)|環境設定",
+   "last": true,
+   "en": {
+    "q": "Where are the settings?",
+    "a": "Press the gear at the top right. Overview shows how everything stands, with one button for each part. You can also just tell me what to change."
+   },
+   "ja": {
+    "q": "設定はどこですか？",
+    "a": "右上の歯車です。「概要」で全体の様子が分かり、それぞれにボタンがあります。ここで「こう変えたい」と書いても大丈夫です。"
+   }
+  },
+  {
+   "id": "team",
+   "icon": "user",
+   "to": [
+    "projects"
+   ],
+   "words": "\\b(?:invite|team|colleagues?|together|two people|several people|share (?:the|this|my) (?:project|studio))\\b|招待|チーム|複数人|一緒に使|共有",
+   "en": {
+    "q": "Can we be two?",
+    "a": "Open All projects, then the dots at the end of a row: Invite someone gives them a copy of the project. Later changes are not shared."
+   },
+   "ja": {
+    "q": "ほかの人と使えますか？",
+    "a": "「すべてのプロジェクト」で、行の右の点を押し、招待を選ぶと、プロジェクトの写しを渡せます。その後の変更は共有されません。"
+   }
+  },
+  {
+   "id": "brand",
+   "icon": "type",
+   "to": [
+    "keys/brand"
+   ],
+   "words": "\\b(?:rename(?: \\w+){0,2}|(?:change|project['’]?s) (?:the |my )?name|logo|brand|hashtags?|end ?card|my (?:link|website|address))\\b|ロゴ|ブランド|ハッシュタグ|名前(?:は|を|が)?(?:どこ|どう|変|違|間違)|\\b(?:the|my|our) name is (?:wrong|old|spelled)\\b|リンクを(?:変|入)|ホームページ",
+   "en": {
+    "q": "Where are my name, link and hashtags?",
+    "a": "This project holds what every video and post says about you: the name, the link, the hashtags, and words to keep out."
+   },
+   "ja": {
+    "q": "名前やリンク、ハッシュタグはどこですか？",
+    "a": "「このプロジェクト」に、動画や投稿に入る名前、リンク、ハッシュタグ、使わない言葉があります。"
+   }
+  },
+  {
+   "id": "cover",
+   "icon": "image",
+   "to": [
+    "review"
+   ],
+   "words": "\\bthumbnails?\\b|\\bcovers?\\b|サムネ\\S{0,4}|表紙|カバー画像",
+   "en": {
+    "q": "How do I choose the cover?",
+    "a": "Open the video, stop at the picture you like, and press Use as cover. It counts for every network."
+   },
+   "ja": {
+    "q": "表紙（サムネイル）はどう選びますか？",
+    "a": "動画を開き、好きな場面で止めて「表紙にする」を押します。すべてのSNSで使われます。"
+   }
+  },
+  {
+   "id": "update",
+   "icon": "refresh",
+   "to": [
+    "keys/about"
+   ],
+   "words": "\\b(?:updat(?:e|es|ing)|upgrade|(?:new|newest|latest|which|what) version)\\b|更新|アップデート|新しいバージョン|バージョン",
+   "en": {
+    "q": "How do I update the studio?",
+    "a": "About shows your version. To get the newest one, run this in a terminal: npx lazycow@latest update. Your projects stay as they are."
+   },
+   "ja": {
+    "q": "スタジオを新しくするには？",
+    "a": "「情報」に今のバージョンがあります。新しくするには、ターミナルで npx lazycow@latest update を実行します。プロジェクトはそのままです。"
+   }
+  },
+  {
+   "id": "restore",
+   "icon": "refresh",
+   "to": [
+    "reels"
+   ],
+   "words": "\\b(?:by (?:mistake|accident)|accidentally)\\b|\\b(?:deleted|rejected|removed|lost)\\b.{0,40}\\b(?:back|again|restore|recover)\\b|\\bwhich\\b.{0,20}\\brejected\\b|\\brejected (?:videos?|reels?|ones?)\\b|間違えて.{0,14}(?:消|削除|却下)|(?:消して|削除して|却下して)しま|却下した",
+   "en": {
+    "q": "I rejected a video by mistake. Can I get it back?",
+    "a": "A rejected video is still there. Open it under Make, in Videos, and press Approve. A file you deleted from its folder yourself is in your computer's bin, not here."
+   },
+   "ja": {
+    "q": "間違えて却下した動画は戻せますか？",
+    "a": "却下した動画は残っています。「作る」の「動画」で開いて、承認を押します。フォルダーから自分で消したファイルは、パソコンのごみ箱を見てください。"
+   }
+  },
+  {
+   "id": "computer",
+   "icon": "sun",
+   "to": [
+    "posting"
+   ],
+   "words": "\\b(?:computer|laptop|pc|mac)\\b.{0,30}\\b(?:on|off|asleep|sleep|closed?|shut|running)\\b|\\b(?:close|shut|leave)\\b.{0,16}\\b(?:browser|page|tab|computer|laptop|window)\\b|(?:パソコン|PC|画面|ブラウザ).{0,8}(?:閉じ|消し(?:て|た)|切って|つけ|起動)|スリープ|電源",
+   "en": {
+    "q": "Does my computer have to stay on?",
+    "a": "You can close the page. Leave the computer on at posting times and while a video is being made. A day that YouTube holds itself needs neither."
+   },
+   "ja": {
+    "q": "パソコンは、つけたままにしますか？",
+    "a": "ページは閉じて大丈夫です。投稿の時刻と、動画を作っている間は、パソコンをつけておいてください。YouTube側の予約だけは、消していても出ます。"
+   }
+  },
+  {
+   "id": "pace",
+   "icon": "cal",
+   "to": [
+    "posting"
+   ],
+   "words": "\\bhow (?:many|often)\\b.{0,30}\\b(?:posts?|videos?|week|should)\\b|何本(?:投稿|出|作|が|です|くらい)?|どのくらいの頻度|頻度",
+   "en": {
+    "q": "How many videos a week are good?",
+    "a": "Two or three a week are a good start: enough to learn what works, and easy to keep up. Write “three a week” here, and your goal changes."
+   },
+   "ja": {
+    "q": "週に何本がよいですか？",
+    "a": "まずは週2〜3本がおすすめです。無理なく続いて、反応も分かります。ここに「週に3本」と書くと、目標が変わります。"
+   }
+  },
+  {
+   "id": "clock",
+   "icon": "clock",
+   "to": [
+    "keys/general"
+   ],
+   "words": "\\btime ?zones?\\b|\\b(?:the|my|which) clock\\b|\\b(?:in|by) \\w+ time\\b|時間帯|時計|現地時間",
+   "en": {
+    "q": "Where is the time zone?",
+    "a": "Everyday settings holds the time zone your posts go by. Or write it here: “Set the clock to Tokyo”."
+   },
+   "ja": {
+    "q": "時間帯はどこで変えますか？",
+    "a": "投稿の時間帯は「よく使う設定」にあります。ここに「時計を東京にして」と書いても変えられます。"
+   }
+  },
+  {
+   "id": "blank",
+   "icon": "refresh",
+   "to": [
+    "log"
+   ],
+   "words": "\\b(?:blank|white|empty|black) (?:screen|page)\\b|\\b(?:page|screen|studio)\\b.{0,16}\\b(?:blank|white|frozen|empty|not load\\w*)\\b|(?:画面|ページ)が.{0,4}(?:真っ白|真っ黒|固ま|開か|出な|動か)|ボタンが(?:押せ|反応|効か)",
+   "en": {
+    "q": "The page is blank. What now?",
+    "a": "Load it again with Ctrl+R. If it stays that way, History shows whether a job failed, and closing and starting the studio again loses nothing."
+   },
+   "ja": {
+    "q": "画面が真っ白です。どうすればよいですか？",
+    "a": "Ctrl+Rで読み込み直してください。それでも直らないときは、「履歴」に失敗した作業が出ます。スタジオを一度閉じて開き直しても、何も消えません。"
+   }
+  },
+  {
+   "id": "twice",
+   "icon": "list",
+   "to": [
+    "posting/sent"
+   ],
+   "words": "\\b(?:twice(?! (?:a|per|each) )|two times(?! (?:a|per|each) )|duplicates?|double)\\b|二回|2回|二重|重複",
+   "en": {
+    "q": "A video went out twice. What now?",
+    "a": "Sent lists every post with its network and time. If one is there twice, take the extra one down on the network's own page."
+   },
+   "ja": {
+    "q": "同じ動画が二回出ました。",
+    "a": "「投稿済み」に、すべての投稿がSNSと時刻つきで並びます。二つあるときは、余分なほうをSNSのページで消してください。"
+   }
+  },
+  {
+   "id": "music",
+   "icon": "volume",
+   "to": [
+    "review",
+    "reels"
+   ],
+   "words": "\\b(?:my own|own|other|different) (?:music|songs?|tracks?)\\b|(?:自分|別|好き)の(?:音楽|曲)",
+   "en": {
+    "q": "Can I use my own music?",
+    "a": "Not from a file yet. Open the video and pick another track under Audio, or take the video out and add your song in the network's own app."
+   },
+   "ja": {
+    "q": "自分の音楽を使えますか？",
+    "a": "ファイルからは、まだ入れられません。動画を開いて「音声」で別の曲を選ぶか、動画を保存して、SNSのアプリで曲を付けてください。"
+   }
+  },
+  {
+   "id": "kinds",
+   "icon": "layers",
+   "to": [
+    "reels"
+   ],
+   "words": "\\b(?:which|what) (?:kinds?|types?|sorts?) of (?:videos?|reels?)\\b|\\b(?:do|can|could) you (?:do|make)\\b.{0,24}\\b(?:videos?|reels?)\\b|\\b(?:funnier|more fun|less boring|boring)\\b|どんな動画|動画の種類|(?:動画|リール)(?:は|も)(?:作れ|でき)|面白い動画",
+   "en": {
+    "q": "Which kinds of video can it make?",
+    "a": "Two dozen, from vlogs and recipes to lessons and music. Write the one you want here, for example “Add travel videos”, and new ideas and themes follow it."
+   },
+   "ja": {
+    "q": "どんな種類の動画を作れますか？",
+    "a": "Vlog、レシピ、レッスン、音楽など、20種類以上あります。「旅行の動画も作りたい」のように書くと、アイデアとテーマがそれに合わせて変わります。"
+   }
+  },
+  {
+   "id": "prices",
+   "icon": "type",
+   "to": [
+    "keys/brand"
+   ],
+   "words": "\\bprices?\\b.{0,20}\\b(?:show|hide|out|appear|say|wrong|old)\\b|\\b(?:show|hide|leave out)\\b.{0,16}\\bprices?\\b|(?:値段|価格)(?:を|は|が(?!違|間違))",
+   "en": {
+    "q": "Can prices stay out of my videos?",
+    "a": "Yes. Write “Never show prices” here, and new videos leave them out. For a video that is made already, open it and change the words."
+   },
+   "ja": {
+    "q": "動画に値段を出さないようにできますか？",
+    "a": "できます。ここに「値段は出さないで」と書くと、新しい動画には出ません。できている動画は、開いて言葉を直してください。"
+   }
+  },
+  {
+   "id": "onevideo",
+   "icon": "clapper",
+   "to": [
+    "reels"
+   ],
+   "words": "\\bi want to (?:make|post|share|do) an? \\w+\\b",
+   "en": {
+    "q": "I want to make one video about something",
+    "a": "Press New video, tick a theme that fits, and press Make. You can change every word before it goes out."
+   },
+   "ja": {
+    "q": "ひとつのテーマで1本作りたい",
+    "a": "「新しい動画」を押し、合うテーマを選んで「作る」を押します。言葉は、出す前にすべて直せます。"
+   }
+  }
+ ]
+}

@@ -37,19 +37,20 @@ function plLoad(fresh = false) {
 function plStartHtml() {
   plLoad();
   if (!PL.view) return loadingHtml(tr("pl.t"));
-  const v = PL.view, r = v.recipes.find((x) => x.id === PL.recipe) || v.recipes[0];
+  const v = PL.view, group = lsGroup(), cards = v.recipes.filter((x) => lsGroupOf(x) === group), r = cards.find((x) => x.id === PL.recipe) || cards[0];
+  if (r) PL.recipe = r.id;  // another tab was opened by its address
   if (!r) return `<div class="empty"><b>${ico("alert", "sm")} ${esc(v.error || "?")}</b><button type="button" data-plretry="1" data-kind="bring">${ico("refresh", "sm")}${esc(tr("sys.retry"))}</button></div>`;
   const field = ([k, f]) => `<label for="pl-${k}"><span>${esc(plIn(f.label))}</span><input id="pl-${k}" data-plf="${k}" maxlength="120" value="${esc(PL.f[k] || "")}" placeholder="${esc(plIn(f.hint))}" autocomplete="off"></label>`;
   const row = (q, i) => `<li class="${q.used ? "used" : ""}"><button type="button" data-plq="${i}" title="${esc(q.answer || q.q)}"><b>${esc(q.q)}</b><span class="meta">${esc(q.used ? tr("pl.used") : tr(`pl.from.${q.from}`))}</span></button>${q.from === "you" ? `<button type="button" class="icon" data-pldrop="${i}" title="${esc(tr("pl.off"))}" aria-label="${esc(tr("pl.off"))}" data-kind="drop">${ico("x", "sm")}</button>` : ""}</li>`;
-  return `<div class="pl-start"><div class="pl-head"><h2>${esc(tr("pl.t"))} ${why("pl.why")}</h2><p class="meta">${esc(tr("pl.sub"))}</p><a class="btn" href="#/explainer" data-kind="open">${ico("grid", "sm")}${esc(tr("wl.back"))}</a><button type="button" data-plblank="1" data-kind="open">${ico("type", "sm")}${esc(tr("pl.empty"))}</button></div>
-    <div class="pl-recipes" role="radiogroup" aria-label="${esc(tr("pl.t"))}">${v.recipes.map((x) => `<button type="button" role="radio" aria-checked="${x.id === r.id}" class="${x.id === r.id ? "on" : ""}" data-plr="${x.id}">${ico(x.icon || "info")}<b>${esc(plIn(x.name))}</b><span>${esc(plIn(x.about))}</span></button>`).join("")}</div>
-    <div class="pl-two"><form class="pl-form" data-plform="1">${Object.entries(r.fields).map(field).join("")}
+  return `<div class="pl-start"><div class="pl-head"><h2>${esc(plIn(lsGroups().find((g) => g.id === group)?.name) || tr("pl.t"))} ${group === "ask" ? why("pl.why") : ""}</h2><p class="meta">${esc(tr(group === "ask" ? "pl.sub" : `ls.lead.${group}`))}</p><a class="btn" href="#/explainer" data-kind="open">${ico("grid", "sm")}${esc(tr("wl.back"))}</a><button type="button" data-plblank="1" data-kind="open">${ico("type", "sm")}${esc(tr("pl.empty"))}</button></div>
+    ${lsTabsHtml(group)}<div class="pl-recipes${cards.length === 8 ? " eight" : ""}" role="radiogroup" aria-label="${esc(tr("pl.t"))}">${cards.map((x) => `<button type="button" role="radio" aria-checked="${x.id === r.id}" class="${x.id === r.id ? "on" : ""}" data-plr="${x.id}">${ico(x.icon || "info")}<b>${esc(plIn(x.name))}</b><span>${esc(plIn(x.about))}</span></button>`).join("")}</div>
+    ${group === "ask" ? "" : `${lsFormHtml(r)}</div>`}${group !== "ask" ? "" : `<div class="pl-two"><form class="pl-form" data-plform="1">${Object.entries(r.fields).map(field).join("")}
         <label for="pl-look"><span>${esc(tr("pl.look"))} ${why("pl.lookwhy")}</span><input id="pl-look" data-pllook maxlength="160" value="${esc(PL.look)}" placeholder="${esc(tr("pl.lookph"))}" autocomplete="off"></label>
         ${PL.err ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(PL.err)}</p>` : ""}
         <button type="submit" class="primary" ${PL.busy ? "disabled" : ""} data-kind="make">${PL.busy === "go" ? `<span class="spin sm"></span>${esc(tr("pl.busy"))}` : `${ico("clapper", "sm")}${esc(tr("pl.go"))}`}</button></form>
       <aside class="pl-asked" aria-label="${esc(tr("pl.asked"))}"><h3>${esc(tr("pl.asked"))}</h3>
         <form class="row-tight" data-pladd="1"><input id="pl-new" data-plnew maxlength="120" value="${esc(PL.q)}" placeholder="${esc(tr("pl.addph"))}" aria-label="${esc(tr("pl.addph"))}" autocomplete="off"><button type="submit" ${PL.busy ? "disabled" : ""} data-kind="do">${ico("plus", "sm")}${esc(tr("pl.add"))}</button></form>
-        ${v.questions.length ? `<ul>${v.questions.map(row).join("")}</ul>` : `<p class="meta">${esc(tr("pl.asknone"))}</p>`}</aside></div>${exAddHtml()}</div>`;
+        ${v.questions.length ? `<ul>${v.questions.map(row).join("")}</ul>` : `<p class="meta">${esc(tr("pl.asknone"))}</p>`}</aside></div>${exAddHtml()}</div>`}`;
 }
 /** The marks above the storyboard; the one that is open says what it means and where that comes from. */
 function plStripHtml() {

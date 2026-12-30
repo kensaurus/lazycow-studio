@@ -4,8 +4,13 @@
  * USAGE: npm test (skipped, with the reason, where no Chrome or Edge is installed). The studio they open: test/helpers/browser-studio.mjs
  */
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { base, browser, desk, deskView, open, quiet, reel, refresh, returning, why } from "./helpers/browser-studio.mjs";
+import { base, browser, desk, deskView, empty, open, quiet, reel, refresh, returning, why } from "./helpers/browser-studio.mjs";
+import { createSetup } from "../server/setup.mjs";
+import { createSetupChat } from "../server/setup-chat.mjs";
 
 test("a job that ends, Refresh, and an unanswered read: nobody is left with an answer from before", async (t) => {
   if (!browser) return t.skip(why);
@@ -99,4 +104,46 @@ test("a page whose read failed comes back by itself once the studio answers", as
   }
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+/** What the studio's own chat answers about a project: the real rules, the page gets their words. */
+async function chatOf(/** @type {any} */ now, used = false) {
+  const dir = mkdtempSync(join(tmpdir(), "chat-page-")), kinds = JSON.parse(readFileSync(new URL("../shared/video-kinds.json", import.meta.url), "utf8")).kinds;
+  const facts = async () => ({ now: structuredClone(now), used, fixed: [], networks: [{ id: "tiktok", name: "TikTok" }], presets: [], themes: {}, folders: [], kinds, others: [] });
+  const setup = createSetup({ file: join(dir, "setup.json"), facts, write: async () => {}, remove: async () => {}, changed: () => {}, check: async (_s, t) => t });
+  const chat = createSetupChat({ setup, launch: () => { throw new Error("no Claude here"); } }), help = { plain: null, asked: null };
+  for (const k of ["plain", "asked"]) { await chat.open("en", k === "asked"); help[k] = { ...(await setup.options()), chat: structuredClone(chat.state()) }; }
+  rmSync(dir, { recursive: true, force: true }); return help;
+}
+
+test("the setup chat: a project with videos is never asked how to begin, a new one is, and an old tab opens nothing", async (t) => {
+  if (!browser) return t.skip(why);
+  // As the owner of a studio with 500 videos saw it (30 Dec 2026): nobody ever wrote what the project is, and the page began at question one.
+  const bare = { "project.name": "Cafe Kumo", "project.about": "", networks: ["tiktok"], "drafts.kinds": [], "project.timezone": "Asia/Tokyo" }, old = await chatOf(bare, true), fresh = await chatOf(bare);
+  const title = (/** @type {any} */ page) => page.locator("dialog[open] #cvT").innerText(), beginner = /Let us build your studio/;
+  const today = (/** @type {any} */ page) => page.waitForFunction(() => (document.querySelector("#home")?.innerText.length || 0) > 150, null, { timeout: 30_000 });
+  for (const [mark, opens] of [["", false], ["1", false], [`1:${Date.now() - 2 * 864e5}`, false], [`1:${Date.now()}`, true]]) {
+    const stubs = { ...desk(), "/api/setup": old.plain }, { ctx, page, errors } = await open({ stubs, full: true });
+    await page.route("**/api/setup", (/** @type {any} */ r) => r.fulfill({ json: stubs["/api/setup"] }));  // opening the chat is a POST, which this harness refuses
+    await page.addInitScript((/** @type {string} */ m) => { if (m && !sessionStorage.getItem("once")) { sessionStorage.setItem("once", "1"); sessionStorage.setItem("lc.cv.open", m); } }, mark);
+    await page.goto(`${base}/#/home`); await today(page); await page.waitForTimeout(1500);
+    assert.equal(await page.locator("dialog[open]").count(), opens ? 1 : 0, `the tab remembers "${mark}"`);
+    if (opens) { assert.doesNotMatch(await title(page), beginner); assert.equal(await page.locator(".cv-steps:visible").count(), 0, "no seven steps"); }
+    else {
+      stubs["/api/setup"] = old.asked; await page.locator("#helpBtn").click(); await page.locator("dialog[open] .cv-card").getByText("What can I do for you?").waitFor();
+      assert.doesNotMatch(await title(page), beginner); assert.equal(await page.locator("dialog[open]").getByText("What kind of videos").count(), 0);
+    }
+    assert.deepEqual(errors, []); await ctx.close();
+  }
+  { // The studio does not answer: the words are right all the same.
+    const { ctx, page } = await open({ stubs: desk(), full: true }); await page.route("**/api/setup", (/** @type {any} */ r) => r.fulfill({ status: 503, json: { error: "The studio is starting." } }));
+    await page.goto(`${base}/#/home`); await today(page); await page.evaluate(() => { cvOpen(); });
+    await page.locator("dialog[open]").getByText("The studio is starting.").waitFor(); assert.doesNotMatch(await title(page), beginner); await ctx.close();
+  }
+  { // Somebody new still gets the seven questions.
+    const { ctx, page, errors } = await open({ stubs: { ...empty(), "/api/setup": fresh.plain } }); await page.route("**/api/setup", (/** @type {any} */ r) => r.fulfill({ json: fresh.plain })); await page.goto(`${base}/#/home`);
+    await page.locator("dialog[open] .cv-card").getByText("What kind of videos").waitFor({ timeout: 30_000 }); assert.match(await title(page), beginner); assert.equal(await page.locator(".cv-steps:visible").count(), 1); // …also when the settings, read again, call it a studio in use by now: the chat's word counts.
+    await page.evaluate((/** @type {any} */ has) => { sp.has = has; spPaint(); cvPaint(); }, old.plain.has); assert.match(await title(page), beginner); assert.equal(await page.locator(".cv-steps:visible").count(), 1);
+    assert.deepEqual(errors, []); await ctx.close();
+  }
 });

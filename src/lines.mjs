@@ -6,9 +6,12 @@
  */
 /** Japanese has no spaces: a line may end after a particle or a comma, never inside a word. */
 const LAST = /^(?:[、。！？」』）…]|を|に|で|が|は|と|も|の|へ|て|から|まで|より)$/u, NOT_FIRST = /^(?:[、。！？」』）…・ー]|を|に|で|が|は|と|も|の|へ|て|た|だけ?|か|ね|よ|した|ます?|です|ない|から|まで|し)$/u;
+/** Small Thai words that hang on the one before: "this", "that", the polite endings, the repeat mark. */
+const HANGS = /^(?:นี้|นั้น|ค่ะ|คะ|ครับ|นะ|ไหม|มั้ย|ๆ|ฯ|[\s,.!?…]+)$/u;
 /** The pieces a line may be broken between: words with their space, and in Japanese a word with what hangs on it.
  * @param {string} s @returns {string[]} */
 export const phrasesOf = (s) => {
+  if (/[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/.test(s)) return [...new Intl.Segmenter("th", { granularity: "word" }).segment(s)].reduce((/** @type {string[]} */ out, { segment: w }) => { if (out.length && HANGS.test(w)) out[out.length - 1] += w; else out.push(w); return out; }, []);  // Thai, Lao, Burmese and Khmer have no spaces either
   if (!/[\u3040-\u30ff\u4e00-\u9fff]/.test(s)) return s.match(/\s*\S+/g) || [s];
   const out = [""];
   let last = "";

@@ -1,0 +1,23 @@
+{
+  "_documentation": "The languages a lesson scene can teach (py/studio/lesson.py, src/lesson.tsx, the scene editor). letters: the letters only this language uses, as a regular expression range; none for one that shares its letters, and then the script names it (learn.lang). perSecond: letters read aloud in one second at a normal pace. tones: how the voice moves, as levels from 1 (low) to 5 (high). say: a word in the language, for examples.",
+  "tongues": {
+    "th": {"name": {"en": "Thai", "ja": "タイ語"}, "letters": "\\u0e00-\\u0e7f", "perSecond": 11, "say": "สวัสดี",
+      "tones": {"mid": [3, 3, 3], "low": [2, 1.4, 1], "falling": [4.4, 5, 3, 1.2], "high": [3.6, 4, 5], "rising": [2, 1, 1.6, 4.4]}},
+    "zh": {"name": {"en": "Chinese", "ja": "中国語"}, "perSecond": 4.2, "say": "你好",
+      "tones": {"flat": [5, 5], "rising": [3, 3.6, 5], "dipping": [2, 1, 1, 4], "falling": [5, 3, 1], "neutral": [2.6, 2.2]}},
+    "vi": {"name": {"en": "Vietnamese", "ja": "ベトナム語"}, "perSecond": 14, "say": "xin chào",
+      "tones": {"level": [3.6, 3.6], "falling": [2.4, 1.6, 1], "rising": [3, 3.6, 5], "asking": [3, 1.2, 1.4, 3], "broken": [3, 2.4, 2.8, 5], "heavy": [3, 2, 1]}},
+    "ko": {"name": {"en": "Korean", "ja": "韓国語"}, "letters": "\\uac00-\\ud7a3\\u3131-\\u318e", "perSecond": 5.5, "say": "안녕하세요"},
+    "ja": {"name": {"en": "Japanese", "ja": "日本語"}, "letters": "\\u3040-\\u30ff", "perSecond": 6.8, "say": "こんにちは"},
+    "en": {"name": {"en": "English", "ja": "英語"}, "perSecond": 14, "say": "hello"},
+    "es": {"name": {"en": "Spanish", "ja": "スペイン語"}, "perSecond": 15, "say": "hola"},
+    "fr": {"name": {"en": "French", "ja": "フランス語"}, "perSecond": 15, "say": "bonjour"},
+    "de": {"name": {"en": "German", "ja": "ドイツ語"}, "perSecond": 14, "say": "hallo"},
+    "it": {"name": {"en": "Italian", "ja": "イタリア語"}, "perSecond": 15, "say": "ciao"},
+    "pt": {"name": {"en": "Portuguese", "ja": "ポルトガル語"}, "perSecond": 15, "say": "olá"},
+    "id": {"name": {"en": "Indonesian", "ja": "インドネシア語"}, "perSecond": 14, "say": "halo"},
+    "ru": {"name": {"en": "Russian", "ja": "ロシア語"}, "letters": "\\u0400-\\u04ff", "perSecond": 13, "say": "привет"},
+    "ar": {"name": {"en": "Arabic", "ja": "アラビア語"}, "letters": "\\u0600-\\u06ff", "perSecond": 11, "say": "مرحبا", "rtl": true},
+    "hi": {"name": {"en": "Hindi", "ja": "ヒンディー語"}, "letters": "\\u0900-\\u097f", "perSecond": 11, "say": "नमस्ते"}
+  }
+}

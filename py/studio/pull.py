@@ -28,11 +28,13 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from studio.config import DATA, ROOT
+from studio.lesson import is_lesson
 
 QUESTIONS = DATA / "questions.json"
 FLAT = 7.0           # seconds in a row with no picture: longer feels like slides
 ANSWER_BY = 5.0      # seconds: an answer that starts later feels held back
 FIRST_LETTERS, FIRST_WORDS, FIRST_SEC = 20, 12, 4.0
+SCENE_MOST = 10.0    # a quiz, a word or a talk that opens the film
 SAID_SEC = 6.0       # a first scene whose line is spoken while the drawing already moves may last this long
 LAST, ALIKE = 10, 4  # this many of the last ones with the same shape is said
 MYTH_ROOM = (17, 2)  # the two lines of a myth scene (explainer._check_kind)
@@ -60,6 +62,7 @@ def words() -> dict:
 
 
 def recipes() -> list[dict]:
+    """The ones that start from a question; the playful ones and the lessons are studio.templates."""
     return words()["recipes"]
 
 
@@ -144,25 +147,26 @@ def read(script: dict, others: list[dict] | None = None, names: list[str] | None
     first, last, end = scenes[0], scenes[-1], len(scenes) - 1
     sec = lambda s: float(s["sec"]) if isinstance(s.get("sec"), (int, float)) else 0.0
     text = lambda s: _plain(f"{s.get('ja') or ''} {s.get('say') or ''}")
-    said = bool(first.get("say"))
+    said = bool(first.get("say")) or is_lesson(first)  # a quiz or a word may open a film and take its time
     left = samples()
     role = lambda s, name: s.get("role") == name and str(s.get("ja") or "").strip() not in left
     recipe = next((r for r in recipes() if r["id"] == script.get("recipe")), {})
     names = [n.lower() for n in names or [] if n and len(n) > 1]
 
-    parts = [_part("hook", _hook(first.get("ja")) or said and _hook(first["say"]), 0), _part("short", _short(first.get("ja"), sec(first), SAID_SEC if said else FIRST_SEC), 0)]
+    parts = [_part("hook", is_lesson(first) or _hook(first.get("ja")) or _hook(first.get("say")), 0), _part("short", _short(first.get("ja"), sec(first), SCENE_MOST if is_lesson(first) else SAID_SEC if said else FIRST_SEC), 0)]
     if moving is not None:
         parts.append(_part("moves", moving, 0))
     run = longest = 0.0
     since = worst = None
     for i, s in enumerate(scenes):
-        pictured = s.get("src") or s.get("kind") == "draw" or any(isinstance(s.get(k), dict) and s[k].get("src") for k in ("left", "right"))
+        pictured = s.get("src") or s.get("kind") == "draw" or is_lesson(s) or any(isinstance(s.get(k), dict) and s[k].get("src") for k in ("left", "right"))
         since, run = (None, 0.0) if pictured else (i if since is None else since, run + sec(s))
         if run > longest:
             longest, worst = run, since
-    if longest < sum(map(sec, scenes)):  # a film with no picture at all is a drawn one by choice
+    footage = any(s.get("src") or s.get("kind") == "draw" or any(isinstance(s.get(k), dict) and s[k].get("src") for k in ("left", "right")) for s in scenes)
+    if footage and longest < sum(map(sec, scenes)):  # a film with no picture at all is a drawn one by choice
         parts.append(_part("flat", longest <= FLAT, worst))
-    between = scenes[1:end]
+    between = scenes[0 if is_lesson(first) else 1:end]  # a quiz or a word that opens the film is shown, not told
     if long := sum(map(sec, between)):
         told = [i for i, s in enumerate(scenes) if 0 < i < end and s.get("kind") in TOLD]
         parts.append(_part("shown", sum(sec(scenes[i]) for i in told) <= MOST_TOLD * long, told[-1] if told else None))
@@ -171,14 +175,17 @@ def read(script: dict, others: list[dict] | None = None, names: list[str] | None
         parts.append(_part("whole", not cut, cut[0] if cut else None))
     parts.append(_own(scenes, [o for o in others or [] if isinstance(o, dict)][-AROUND:]))
     if shape(first.get("ja")) == "question" or _ASKS.search(text(first)):
-        if recipe.get("late"):
+        if first.get("kind") == "quiz":  # it answers itself, after the time to think
+            parts.append(_part("answer", True))
+        elif recipe.get("late"):
             parts.append(_part("answer", any(role(s, "answer") for s in scenes[1:]), 1))
         else:
             s = scenes[1]
             told = role(s, "answer") or s.get("kind") in CONCRETE or bool(_YESNO.search(text(s)))
             parts.append(_part("answer", sec(first) <= (SAID_SEC if said else ANSWER_BY) and told and not _ASKS.search(text(s)), 1))
     middle = scenes[1:end]
-    parts.append(_part("why", any(role(s, "why") or s.get("kind") in ("myth", "compare") or _WHY.search(text(s)) for s in middle)))
+    if not script.get("learn"):  # a lesson shows the word; it has nothing to prove
+        parts.append(_part("why", any(role(s, "why") or s.get("kind") in ("myth", "compare") or _WHY.search(text(s)) for s in middle)))
     if names:
         opening = " ".join(_plain(first.get(k)) for k in ("kicker", "ja", "en", "big")).lower()
         parts.append(_part("brand", not any(n in opening for n in names), 0))
@@ -250,9 +257,13 @@ def start(req: dict, find=find_picture, taken=None, goes_on=_goes_on) -> dict:
     from studio.brand import brand
     from studio.explainer import SAMPLE_CAPTIONS, SCENES
 
+    from studio import templates
+
+    if templates.find(req.get("recipe")):
+        return templates.make(req, find, taken, goes_on)
     recipe = next((r for r in recipes() if r["id"] == req.get("recipe")), None)
     if not recipe:
-        raise ValueError(f"recipe: one of {', '.join(r['id'] for r in recipes())}")
+        raise ValueError(f"recipe: one of {', '.join(r['id'] for r in [*recipes(), *templates.recipes()])}")
     lang = "ja" if req.get("lang") == "ja" else "en"
     given = req.get("fields") if isinstance(req.get("fields"), dict) else {}
     own = {k: re.sub(r"[ \t]+", " ", str(given.get(k) or "")).strip()[:120] for k in words()["samples"]}

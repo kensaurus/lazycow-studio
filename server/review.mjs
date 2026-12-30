@@ -85,7 +85,8 @@ import { apiHtml, apiIndex, wantsHtml } from "./api-page.mjs";
 import { sampleMaker } from "./sample.mjs";
 import { KEPT as QUEUE_KINDS, freeName, holdsLine, openingView, sameName, timeToOpen } from "./opening.mjs";
 import { stillToGo, waitsForReview } from "./counts.mjs";
-import { contentsOf } from "./contents.mjs";
+import { contentsOf, inUseBy } from "./contents.mjs";
+import { createHelp, NOT_SURE } from "./chat-help.mjs";
 import { guideOf } from "./guide.mjs";
 import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, signedOutProblem, supersededHelperRuns } from "./problems.mjs";
 import { limitMs, pythonService } from "./service.mjs";
@@ -118,7 +119,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console.error(`STUDIO_PORT is "${process.env.STUDIO_PORT.slice(0, 40)}", which is not a port of four or five digits: using ${PORT}.`);
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page has its own fingerprint (pageBuild), which open pages watch.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 /* The page is the one this server started with: a page from newer files over an older server asked it for things it did not
@@ -231,7 +232,7 @@ const PROXIES = join(DATA, "proxies", "lib");
 // The drafts folder too: a project other than the ranch keeps them in DATA/drafts (py/studio/reels.py DRAFTS), and the
 // post panel's video there answered 403, a black player (the ranch's drafts sit under MEDIA).
 const ALLOWED = [RENDERS, join(DATA, "review"), join(DATA, "library"), join(DATA, "keyframes"), join(DATA, "thumbs"), join(DATA, "audio"), PROXIES, join(ROOT, "public", "mezz"), MEDIA,
-  pick("STUDIO_DRAFTS", join(DATA, "drafts")), join(DATA, "versions"), join(DATA, "stills"), join(DATA, "explainers", "sheets"),
+  pick("STUDIO_DRAFTS", join(DATA, "drafts")), join(DATA, "versions"), join(DATA, "stills"), join(DATA, "explainers", "sheets"), join(DATA, "explainers", "voice"),
   join(DATA, "product")]
   .map(pathKey);  // folded where the file system ignores case (server/trust.mjs)
 const HOUSE = ["view", "fire", "field", "winter"];
@@ -2753,10 +2754,13 @@ const setupTheme = (/** @type {any} */ t) => ({ title: t.title, hook: { ja: t.ho
 const setupStory = (/** @type {any} */ t, /** @type {boolean} */ ja) => { const both = (/** @type {any} */ x) => ({ ja: (ja ? x?.ja : x?.en) || "", en: ja ? x?.en || "" : "" });
   return { title: both(t.title).ja, hook: both(t.hook), lines: (t.lines || []).map(both), shots: ja && t.shotsJa?.length === t.shots.length ? t.shotsJa : t.shots, shotsEn: t.shots, tags: t.tags || [], style: t.style || "column" }; };
 async function setupFacts() {
-  const [b, live, ui, themes, sources] = await Promise.all([ask({ cmd: "brand" }), liveSettings(), uiView(), ask({ cmd: "themes" }), pyResult(["sources", "list"])]);
+  const [b, live, ui, themes, sources, made] = await Promise.all([ask({ cmd: "brand" }), liveSettings(), uiView(), ask({ cmd: "themes" }), pyResult(["sources", "list"]), lastRead("overview", () => ask({ cmd: "overview" }))]);
+  // No newcomer, so the setup chat asks nothing: a reel, or a long video, a photo post, an app film, or a post that is booked or out (30 Dec 2026).
+  const places = !b.editable || (made?.reels || []).some((/** @type {any} */ r) => !r.house) ? null : (await contentsView().catch(() => null))?.places;
   const g = GAME_KEPT.read(), tz = zoneKept || AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone, nets = channelsView().channels;
   const stories = setupJson("starter-stories.json").stories, genres = setupJson("genre-presets.json").presets;
   return {
+    used: places === null || inUseBy(places),
     now: { ...Object.fromEntries(Object.entries(SETUP_BRAND).map(([id, k]) => [id, k === "banned" || k === "noPrices" ? b.rules[k] : b[k] ?? null])),
       "project.timezone": tz, "page.level": ui.level, networks: nets.filter((c) => !c.off).map((c) => c.id),
       ...Object.fromEntries([["plan", ["on", "hour", "aheadDays", "themeDays", "tiktokPerDay"]], ["drafts", ["on", "perDay", "queueDays", "kinds"]], ["learn", ["steer", "explore"]]].flatMap(([k, list]) => list.map((x) => [`${k}.${x}`, live[k][x]]))),
@@ -2810,7 +2814,15 @@ const SETUP = createSetup({ file: QUIET ? join(DATA, "tmp", `setup-${PORT}.json`
     if (set === "theme.add") await ask({ cmd: "theme_check", key: to.key || "my-theme", theme: setupTheme(to) });
     return to;
   } });
-const SETUP_CHAT = createSetupChat({ setup: SETUP, whyBad, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, changed: () => writeEvent("setup", {}), launch: (system) => ASSISTANT.talk(system) });
+const HELP = createHelp({ guide: guideView, pages: GUIDE.pages, problems: () => PROBLEMS.open(), zone: () => zoneKept || AUDIENCE_TZ || "", nets: howNetsStand });
+/** Every network with its name, whether this project uses it, and whether its sign-in is there. null: the studio cannot see it from here (your Chrome, or by hand). */
+async function howNetsStand() {
+  const [c, y] = await Promise.all([lastRead("connections", () => ask({ cmd: "connections", port: PORT })).catch(() => null), lastRead("yt_status", () => ask({ cmd: "yt_status" })).catch(() => null)]);
+  return (channelsView()?.channels || []).map((n) => { const id = networkId(n.id), it = id === "youtube" ? y : c?.[id]; return { id, name: n.short || n.name, used: !n.off, ok: it && typeof it.connected === "boolean" ? it.connected && !it.error : null }; });
+}
+/** One question about the studio, answered from the same words and the same state as in the chat. */
+const guideAsk = async (/** @type {string} */ q) => (await HELP.helpFor(q.slice(0, 600))) || NOT_SURE;
+const SETUP_CHAT = createSetupChat({ setup: SETUP, whyBad, help: HELP, zone: Intl.DateTimeFormat().resolvedOptions().timeZone, changed: () => writeEvent("setup", {}), launch: (system) => ASSISTANT.talk(system) });
 /* What Settings › Claude & API shows and its test starts: this computer's real paths, never the token itself. The port
    goes in only when the MCP server would not find it by itself (it reads .env); a token that is not in .env has to be
    filled in by the person. */
@@ -2843,9 +2855,9 @@ const ROUTES = [
     body, questionGone, state: { get planning() { return Boolean(planning); }, get checking() { return Boolean(checking); } } }),
   chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
     startPerfBrowser, jobView, manifests, reviewRows, send, allowed, body, shareLink }),
-  workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, projectsSummary, cleanName, setPending, pump, createWorkspace,
+  workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk: (/** @type {string} */ q) => guideAsk(q), projectsSummary, cleanName, setPending, pump, createWorkspace,
     forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
-  explainersRoutes({ DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body }),
+  explainersRoutes({ DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload }),
   pullsRoutes({ ask, send, body }),
   stillsRoutes({ STORY_FORMATS, DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   footageRoutes({ jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView, daily: DAILY,

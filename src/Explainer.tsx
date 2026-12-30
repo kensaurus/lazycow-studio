@@ -31,6 +31,8 @@ import { loadFont as loadKalam } from "@remotion/google-fonts/Kalam";
 import { loadFont as loadDela } from "@remotion/google-fonts/DelaGothicOne";
 import SKIN_TABLE from "../shared/explainer-skins.json";
 import { Drawing, finishOf, type DrawnScene } from "./drawn";
+import { keeps, LessonEnd, isLesson, LearnCtx, Lesson, type LessonScene } from "./lesson";
+import { isTall, MORE, useLetters } from "./letters";
 import { inLines } from "./lines.mjs";
 
 const { fontFamily: KLEE } = loadKlee("normal", { weights: ["600"] });
@@ -70,6 +72,7 @@ export type ExplainerScene =
   | ({ kind: "inout"; sec: number; left: Words & { icon: IconName; src?: string; items?: string[] }; right: Words & { icon: IconName; src?: string; items?: string[] }; kicker?: string } & Words)
   | ({ kind: "screen"; sec: number; src: string; kicker?: string } & Words)
   | ({ kind: "draw"; sec: number; source?: string; kicker?: string } & DrawnScene & Words)
+  | LessonScene
   | ({ kind: "end"; sec: number; screenshot?: boolean; src?: string; lines: string[]; mascot?: Mascot } & Words);
 export type ExplainerProps = {
   scenes: ExplainerScene[]; accent?: string; series?: string;
@@ -78,6 +81,8 @@ export type ExplainerProps = {
   subs?: { text: string; at: number; to: number }[];
   /* The visual style (shared/explainer-skins.json); py/studio/explainer.py stage() always names one. */
   skin?: string;
+  /* The language the film teaches, for its lesson scenes (shared/tongues.json). */
+  learn?: { lang: string };
 };
 export type SheetProps = ExplainerProps & { frames?: number[] };
 
@@ -117,8 +122,8 @@ const LOCAL_FONTS: Partial<Record<FontKey, [string, string, string]>> = {
   zenold: ["LC Zen Old Mincho", "ZenOldMincho-Bold.ttf", "700"], dmsans: ["LC DM Sans", "DMSans.ttf", "100 1000"], dot: ["LC DotGothic16", "DotGothic16-Regular.ttf", "400"],
 };
 const FAMILY: Record<FontKey, string> = {
-  klee: KLEE, kalam: KALAM, dela: DELA, zenkaku: "'LC Zen Kaku Gothic New', sans-serif", zenmaru: "'LC Zen Maru Gothic', sans-serif",
-  zenold: "'LC Zen Old Mincho', serif", dmsans: "'LC DM Sans', 'LC Zen Kaku Gothic New', sans-serif", dot: "'LC DotGothic16', monospace",
+  klee: `${KLEE}, ${MORE}`, kalam: `${KALAM}, ${MORE}`, dela: DELA, zenkaku: `'LC Zen Kaku Gothic New', ${MORE}, sans-serif`, zenmaru: `'LC Zen Maru Gothic', ${MORE}, sans-serif`,
+  zenold: `'LC Zen Old Mincho', ${MORE}, serif`, dmsans: `'LC DM Sans', 'LC Zen Kaku Gothic New', ${MORE}, sans-serif`, dot: "'LC DotGothic16', monospace",
 };
 export type Skin = Omit<SkinTokens, "accent" | "bg"> & { id: string; accent: string; bg: string; head: string; latin: string; num: string; dark: boolean };
 const rgb = (c: string) => { const m = /^#([0-9a-f]{6})$/i.exec(c || ""); const n = m ? parseInt(m[1], 16) : 0xc8321f; return [n >> 16, (n >> 8) & 255, n & 255]; };
@@ -133,7 +138,7 @@ export const skinOf = (id: string | undefined, accent = "#c8321f"): Skin => {
   return { ...t, id: key, accent: t.accent || accent, bg, head: FAMILY[t.fonts.head], latin: FAMILY[t.fonts.latin], num: FAMILY[t.fonts.num], dark: r * 0.3 + g * 0.59 + b * 0.11 < 110 };
 };
 const SkinCtx = React.createContext<Skin>(skinOf("paper"));
-const useSkin = () => React.useContext(SkinCtx);
+export const useSkin = () => React.useContext(SkinCtx);
 /* The footage behind a scene that may have a src (type, quote, number, steps, compare, myth): Paper shows it in place of the
    skin's page. deep: the drawing reaches far down, so the veil does too. screenshot: an app's screen, whose own words would fight with the scene's, so it is out of focus. */
 const SOFT = { filter: "blur(16px)", transform: "scale(1.06)" };
@@ -212,9 +217,9 @@ const Rich: React.FC<{ text: string; start?: number; white?: boolean }> = ({ tex
     : <React.Fragment key={i}>{part}</React.Fragment>))}</>
 );
 
-/* How wide a line of text is, in em: full-width (Japanese, and one-letter units such as ℃) 1, Latin and digits about 0.56. Same measure as
+/* How wide a line of text is, in em: full-width (Japanese, Korean, and one-letter units such as ℃) 1, a mark over or under a letter 0, Latin and digits about 0.56. Same measure as
    py/studio/explainer.py text_em, so the checks there and the sizes here agree. */
-export const textEm = (s: string) => [...String(s || "").replace(/\*/g, "")].reduce((t, c) => t + (/[　-鿿＀-￯぀-ヿ℀-⅏]/.test(c) ? 1 : c === " " ? 0.3 : 0.56), 0);
+export const textEm = (s: string) => [...String(s || "").replace(/\*/g, "")].reduce((t, c) => t + (/\p{M}/u.test(c) ? 0 : /[　-鿿＀-￯぀-ヿ℀-⅏가-힣]/.test(c) ? 1 : c === " " ? 0.3 : 0.56), 0);
 /* A big number's width in em, in Dela Gothic One (measured from public/fonts/DelaGothicOne-Regular.ttf, 27 Nov 2026:
    digits 0.59-0.92, ":" "," "." 0.27, "+" 0.57, "-" 0.49). textEm's 0.56 a digit fits the handwriting fonts, not this
    one: "18:00" is 3.57 em, so at 150 px it ran off the right edge of a compare scene (ex-if-hurt). The other skins'
@@ -319,7 +324,7 @@ const ChalkFilter: React.FC = () => (
   </svg>
 );
 
-const Paper: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
+export const Paper: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
   const k = useSkin();
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
@@ -377,7 +382,7 @@ const Tape: React.FC<{ x: number; y: number; rot: number }> = ({ x, y, rot }) =>
     boxShadow: "0 2px 6px rgba(60,45,25,0.18)" }} />
 );
 
-const Kicker: React.FC<{ text?: string; accent: string }> = ({ text, accent }) => {
+export const Kicker: React.FC<{ text?: string; accent: string }> = ({ text, accent }) => {
   const k = useSkin();
   return text ? (
     <div style={{ position: "absolute", top: 150, left: 80, right: 80, fontFamily: k.latin, fontWeight: k.fonts.latin === "dmsans" ? 700 : undefined, fontSize: 40, lineHeight: "50px",
@@ -389,13 +394,14 @@ const Kicker: React.FC<{ text?: string; accent: string }> = ({ text, accent }) =
 
 /* The scene's headline: sized so its longest written line fits the page (never larger than `size`). The riso skin
    prints it twice, the second ink a few pixels off; the collage puts it on a strip of torn paper. */
-const Head: React.FC<{ w: Words; top?: number; size?: number; color?: string; start?: number }> = ({ w, top = 230, size = 82, color, start }) => {
+export const Head: React.FC<{ w: Words; top?: number; size?: number; color?: string; start?: number }> = ({ w, top = 230, size = 82, color, start }) => {
   const k = useSkin();
   const px = fitSize(w.ja, 920, size);
   const lines = String(w.ja || "").split("\n").length;
   const en = Math.round(size * 0.46);
-  const tall = lines * px * 1.32 + (w.en ? 18 + en * 1.25 * Math.ceil(textEm(w.en) * en / 920 + 0.01) : 0);
-  const face = { fontFamily: k.head, fontWeight: k.fonts.head === "klee" ? 600 : 700, fontSize: px, lineHeight: 1.32, whiteSpace: "pre-line" as const };
+  const lead = isTall(w.ja) ? 1.55 : 1.32;
+  const tall = lines * px * lead + (w.en ? 18 + en * 1.25 * Math.ceil(textEm(w.en) * en / 920 + 0.01) : 0);
+  const face = { fontFamily: k.head, fontWeight: k.fonts.head === "klee" ? 600 : 700, fontSize: px, lineHeight: lead, whiteSpace: "pre-line" as const };
   return (
     <>
       {k.texture === "torn" ? <Torn x={52} y={top - 30} w={976} h={tall + 64} seed={`head-${w.ja}`} /> : null}
@@ -408,7 +414,7 @@ const Head: React.FC<{ w: Words; top?: number; size?: number; color?: string; st
   );
 };
 
-const Source: React.FC<{ text?: string }> = ({ text }) => {
+export const Source: React.FC<{ text?: string }> = ({ text }) => {
   const k = useSkin();
   const ja = React.useContext(JaCtx);
   return text ? <div style={{ position: "absolute", bottom: 210, left: 80, right: 80, fontFamily: k.head, fontSize: 30, color: k.soft }}>{ja ? "出典 / " : ""}Source: {text}</div> : null;
@@ -1144,7 +1150,7 @@ const Pair: React.FC<{ s: Extract<ExplainerScene, { kind: "pair" }>; accent: str
 
 /* ---------- BL-184: seven more scene kinds (docs/research/2026-11-29-reel-genres-and-variety.md §4c) ---------- */
 const numWeight = (k: Skin) => (k.fonts.num === "dela" ? 400 : 700);
-const headWeight = (k: Skin) => (k.fonts.head === "klee" ? 600 : 700);
+export const headWeight = (k: Skin) => (k.fonts.head === "klee" ? 600 : 700);
 /* A rounded box drawn by hand, for a capacity slot. */
 const boxPts = (cx: number, cy: number, w: number, h: number): Pt[] => {
   const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, r = Math.min(w, h) * 0.12;
@@ -1564,7 +1570,7 @@ const sceneBody = (s: ExplainerScene, accent: string): React.ReactNode => {
     case "inout": return <InOut s={s} accent={accent} />;
     case "screen": return <Screen s={s} accent={accent} />;
     case "end": return <End s={s} accent={accent} />;
-    default: return null;
+    default: return isLesson(s) ? <Behind s={s} deep accent={accent}>{(a) => <Lesson s={s} accent={a} />}</Behind> : null;
   }
 };
 
@@ -1574,10 +1580,11 @@ const under = (voice: ExplainerProps["voice"], t: number) => {
   return 0.26 + 0.74 * near;
 };
 
-export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAccent = "#c8321f", series, music, effects, voice, subs, snow = false, pencil, skin: skinName }) => {
+export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAccent = "#c8321f", series, music, effects, voice, subs, snow = false, pencil, skin: skinName, learn }) => {
   const skin = React.useMemo(() => skinOf(skinName, scriptAccent), [skinName, scriptAccent]);
   const accent = skin.accent;
   useSkinFonts(skin, (scenes || []).some((s) => s.kind === "report") ? ["dot"] : []);
+  useLetters(scenes, learn?.lang);
   const { fps } = useVideoConfig();
   const frame = useCurrentFrame();
   // The film's own length (not the composition's): the preview sheet draws it inside a one-frame still.
@@ -1591,6 +1598,7 @@ export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAcce
     <JaCtx.Provider value={hasJa(scenes)}>
     <SnowCtx.Provider value={snow}>
     <PencilCtx.Provider value={pencil}>
+    <LearnCtx.Provider value={learn?.lang}>
     {/* A line that still has to wrap breaks between phrases, into even lines: never one letter alone. */}
     <AbsoluteFill lang={hasJa(scenes) ? "ja" : "en"} style={{ background: skin.bg, wordBreak: "auto-phrase", lineBreak: "strict", textWrap: "balance" } as React.CSSProperties}>
       {music ? (
@@ -1604,7 +1612,7 @@ export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAcce
         return (
           <Sequence key={i} from={starts[i]} durationInFrames={frames + (i < scenes.length - 1 ? HOLD : 0)}>
             <Freeze frame={frames - 1} active={(f) => f >= frames}>
-              <Sequence durationInFrames={frames}><Enter first={i === 0}>{s.kind === "end" && s.src && scenes.some((x) => x.kind === "draw") ? <DrawnEnd s={s} /> : sceneBody(s, accent)}</Enter></Sequence>
+              <Sequence durationInFrames={frames}><Enter first={i === 0}>{s.kind === "end" && s.src && scenes.some((x) => x.kind === "draw") ? <DrawnEnd s={s} /> : s.kind === "end" && keeps(scenes) ? <LessonEnd s={s} scenes={scenes} accent={accent} /> : sceneBody(s, accent)}</Enter></Sequence>
             </Freeze>
           </Sequence>
         );
@@ -1635,6 +1643,7 @@ export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAcce
       ) : null}
       {series ? <div style={{ position: "absolute", bottom: 120, right: 80, fontFamily: skin.latin, fontSize: 30, color: "rgba(0,0,0,0.0)" }}>{series}</div> : null}
     </AbsoluteFill>
+    </LearnCtx.Provider>
     </PencilCtx.Provider>
     </SnowCtx.Provider>
     </JaCtx.Provider>

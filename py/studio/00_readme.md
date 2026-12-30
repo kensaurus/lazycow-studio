@@ -63,6 +63,8 @@
 | devices | The editing devices of a long video: how shots join, split screens, picture-in-picture, prints of photos. |
 | devices_build | Puts a long video's editing devices (studio.devices) into its Remotion props during studio.vlog.build: a join per shot (props.shots[k].tin), picture layers over the running film (props.layers), and each chapter's own sound under its photographs (props.ambience). |
 | engines | Which engine draws a reel: Remotion's built-in looks, or your own HyperFrames page. |
+| templates | The ready-made scripts to start a video from (`shared/templates.json`, `docs/templates.md`), and the lesson templates filled in with a teacher's own words. |
+| lesson | The voice of a language lesson: which computer voice reads which language, how long each line and its pause last, and the teacher's own recordings in place of a voice. |
 | explainer_sound | An explainer's sound: music written for it when the audio library has none (or when asked), effects that suit what each scene does, and its words read aloud by this computer's voice. |
 | eyes | A closer look at each clip on your own vision model. Off until you turn it on. |
 | fallback | When an AI service runs out or is down, the same step goes to the next service on that job's backup list. |

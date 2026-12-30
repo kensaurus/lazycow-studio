@@ -22,6 +22,13 @@ def test_every_kind_names_only_what_the_generator_knows():
         assert k["name"]["en"] and k["name"]["ja"] and k["about"]["en"] and k["about"]["ja"]
 
 
+def test_they_stand_in_four_groups_of_six():
+    v = kinds.view()
+    assert [g["id"] for g in v["groups"]] == ["sell", "teach", "fun", "feel"] and len(v["kinds"]) == 24
+    for g in v["groups"]:
+        assert g["name"]["en"] and g["name"]["ja"] and sum(k["group"] == g["id"] for k in v["kinds"]) == 6
+
+
 def test_two_kinds_give_two_different_videos():
     vlog, advert, music = drawn("vlog"), drawn("advert"), drawn("music")
     assert {p["sound"] for p in vlog} == {"ambient", "under"} and {p["sound"] for p in advert} == {"music"}

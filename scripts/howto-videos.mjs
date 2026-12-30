@@ -25,8 +25,8 @@ const LANGS = /** @type {("en" | "ja")[]} */ (arg("lang", "en,ja").split(",")), 
 const tool = (/** @type {string} */ n) => [`${n}.exe`, n].map((x) => join(process.env.STUDIO_TOOLS || "", x)).find((x) => process.env.STUDIO_TOOLS && existsSync(x)) || n;
 const FFMPEG = tool("ffmpeg"), FFPROBE = tool("ffprobe"), PY = process.env.STUDIO_PY || "python";
 const VOICE = { en: process.env.HOWTO_VOICE_EN || "natural:F1", ja: process.env.HOWTO_VOICE_JA || "aivis:888753763" };
-const SAID = { en: { part: (/** @type {number} */ n) => (n ? `Step ${n}` : "Lazycow in a minute"), later: "A few minutes later", label: "The voice is made by a computer ({v}). Kumo Lodge is a made-up inn.", drawn: "The voice is made by a computer ({v}). These windows are drawings: yours look a little different." },
-  ja: { part: (/** @type {number} */ n) => (n ? `その${n}` : "1分でわかるLazycow"), later: "数分後", label: "声はコンピューターが作っています（{v}）。Kumo Lodgeは架空の宿です。", drawn: "声はコンピューターが作っています（{v}）。画面は絵なので、実際とは少し違います。" } };
+const SAID = { en: { part: (/** @type {number} */ n) => (n ? `Step ${n}` : "Lazycow in a minute"), later: "A few minutes later", label: "The voice is made by a computer ({v}). {who}", who: "Kumo Lodge is a made-up inn.", drawn: "The voice is made by a computer ({v}). These windows are drawings: yours look a little different." },
+  ja: { part: (/** @type {number} */ n) => (n ? `その${n}` : "1分でわかるLazycow"), later: "数分後", label: "声はコンピューターが作っています（{v}）。{who}", who: "Kumo Lodgeは架空の宿です。", drawn: "声はコンピューターが作っています（{v}）。画面は絵なので、実際とは少し違います。" } };
 const STEP = { idea: 0, "install-windows": 1, "install-mac": 1, add: 2, make: 3, watch: 4, post: 5, week: 6 };
 const run = (/** @type {string} */ bin, /** @type {string[]} */ args) => execFileSync(bin, args, { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
 const secondsOf = (/** @type {string} */ f) => Number(run(FFPROBE, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]));
@@ -59,7 +59,7 @@ for (const lang of LANGS) for (const film of films) {
   }
   const path = `${lang}/${film.id}`;
   drawn.push({ dest: join(OUT, lang, film.id), props: { dir: path, lang, number: SAID[lang].part(/** @type {any} */ (STEP)[film.id]), title: film.title[lang], next: film.next[lang], color: film.color, lines: film.steps.map((s) => s[lang]),
-    voices: files.slice(1).map((_, i) => `${path}/voice/${i + 1}.wav`), titleVoice: `${path}/voice/0.wav`, later: /** @type {any} */ (film).later?.[lang] || SAID[lang].later, label: SAID[lang][film.start("", lang).startsWith("file") ? "drawn" : "label"].replace("{v}", was.voice), log: JSON.parse(readFileSync(log, "utf8")), seconds: seconds.slice(1) } });
+    voices: files.slice(1).map((_, i) => `${path}/voice/${i + 1}.wav`), titleVoice: `${path}/voice/0.wav`, later: /** @type {any} */ (film).later?.[lang] || SAID[lang].later, label: SAID[lang][film.start("", lang).startsWith("file") ? "drawn" : "label"].replace("{v}", was.voice).replace("{who}", /** @type {any} */ (film).who?.[lang] || SAID[lang].who), log: JSON.parse(readFileSync(log, "utf8")), seconds: seconds.slice(1) } });
 }
 
 const { bundle } = await import("@remotion/bundler"), { renderMedia, renderStill, selectComposition } = await import("@remotion/renderer");

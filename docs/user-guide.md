@@ -27,6 +27,10 @@ A window full of writing opens. That is normal. It works for 10 to 30 minutes, t
 
 After that, **Lazycow Studio** is on your desktop (on Windows it is a cow). It opens in the program you use for websites, but it runs on your own computer. Keep the folder you unpacked: it is the program.
 
+**Then it asks what you do.** The first page is a chat. Write one sentence, such as *I run a small bakery in Lyon called Petit Four, two videos a week, no prices*, and a small studio is built in front of you. Every question has a suggested answer you can just press. At the end you see what will be set, and press **Set it up**. Changed your mind? **Settings › Overview › Undo all**. [More about it](one-prompt-setup.md)
+
+<a href="one-prompt-setup.md"><img src="img/one-prompt-setup.webp" width="640" alt="The chat on the left, the small studio it builds on the right"></a>
+
 ## 2. Bring in your videos
 
 <a href="https://kensaur.us/lazycow/guide/#add"><img src="img/howto/en/add.webp" width="640" alt="Video: bring in your videos"></a>
@@ -94,6 +98,7 @@ What should you film? **Footage › What to film** has a list. Short is good: ho
 
 ## When you are stuck
 
+- **You do not know where something is.** Press **?** at the top (on a phone: the lamp, then **Ask me**) and ask, in your own words: *Where do I add videos?* [What it answers](one-prompt-setup.md#lost-ask).
 - **You do not know what to press.** Look at the bar at the bottom. It says what the page is for, and **Next** takes you on.
 - **There is a red or yellow button at the top.** Press it. Each line says what happened, and has one button to put it right.
 - **You closed everything.** Open **Lazycow Studio** on your desktop. Nothing is lost.
