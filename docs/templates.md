@@ -44,6 +44,17 @@ again. A line you recorded once is used in every video that says it.
 No voice on your computer speaks the language? Then the lines in that language stay silent until you record them, and the page says so. Lines in your
 own language can still be read by the computer.
 
+### Or a natural voice in the language you teach
+
+With an OpenRouter key (**Settings › AI › Keys**), **Voice for Thai** (or your language) lists ElevenLabs v4 and Google's voices, with the price
+beside the name: about $0.08 for 1,000 letters, so a lesson costs a cent or two. Every line is paid once.
+
+1. Choose a voice, then press the loudspeaker to hear one line of your lesson.
+2. Press the tick, and every new lesson in that language starts with it.
+3. The ready-made voices may have an accent. For a native one, press **+** and paste the ID of a voice from ElevenLabs' library.
+
+### For your own recordings
+
 - Record in a quiet room, close to the microphone. A phone headset works.
 - Leave half a second before you speak.
 - The recordings stay on this computer.

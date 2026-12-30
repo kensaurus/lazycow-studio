@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import { after, test } from "node:test";
 import { createHelp, NOT_SURE } from "../server/chat-help.mjs";
 import { parts, sortOf } from "../server/chat-wish.mjs";
@@ -157,4 +158,13 @@ test("a second studio for looking only answers, and says where settings are chan
 test("a project is in use by any kind of work, not only by reels", () => {
   for (const k of ["reels", "videos", "photos", "product", "posting", "posting/sent"]) assert.equal(inUseBy({ [k]: { n: 1 } }), true, k);
   assert.equal(inUseBy({ reels: { n: 0 }, "footage/library": { n: 40 }, words: { n: 3 }, photos: { n: null } }), false, "footage alone is a beginning"); assert.equal(inUseBy(null), false);
+});
+
+test("tabs that open the chat in the same moment share one program, and it is closed at the end", async () => {
+  let started = 0, alive = 0;
+  const facts = async () => { await new Promise((r) => setTimeout(r, 5 + Math.random() * 20)); return { now: structuredClone(HAS), used: true, fixed: [], networks: CH, presets: P, themes: {}, folders: [], kinds: K, others: [] }; };
+  const launch = () => { started++; alive++; const on = () => {}; return { stdin: { on, write: on }, stdout: new PassThrough(), stderr: { on }, on, kill: () => { alive--; } }; };
+  const setup = createSetup({ file: join(dir, "tabs.json"), facts, write: async () => {}, remove: async () => {} }), chat = createSetupChat({ setup, launch: /** @type {any} */ (launch) });
+  await Promise.all(["en", "ja", "en", "en", "ja"].map((l, i) => new Promise((r) => setTimeout(r, i * 7)).then(() => chat.open(l, true))));
+  assert.ok(started >= 1); assert.equal(alive, 1, `${started} started`); chat.close(); assert.equal(alive, 0);
 });

@@ -307,6 +307,7 @@ export function createSetupChat({ setup, launch, help = createHelp(), zone = "",
   async function begin() {
     facts ||= await known();
     const v = await setup.options(facts);
+    if (proc) return;  // another tab was faster: its program answers here too, and none is left behind with nobody to close it
     const p = (proc = launch(chatBrief(v, lang, help.pageMap(), isSet())));
     let buf = "", note = "";
     p.stdin.on?.("error", () => {});

@@ -2,6 +2,18 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.66.0 (2026-12-30)
+
+### Added
+- Language lessons can be read by ElevenLabs v4 (through OpenRouter) in Thai and the other languages it speaks: choose the voice beside the lesson, hear one line, keep it for new lessons. The price is shown first, and a line is paid once.
+- A voice from ElevenLabs' own library can be added by its ID: on the page, with `POST /api/voice/add`, or with `add` in the `natural_voice` tool.
+
+### Changed
+- ElevenLabs v4 is told which language a line is in.
+
+### Fixed
+- Several tabs that opened the setup chat in the same moment each started a Claude program, and only the last one was closed. They share one now.
+
 ## 0.65.1 (2026-12-30)
 
 ### Fixed

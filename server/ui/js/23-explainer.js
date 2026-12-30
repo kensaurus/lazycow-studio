@@ -544,11 +544,11 @@ function exSkinHtml(doc) {
 function exSoundHtml(doc) {
   const v = doc?.voice && typeof doc.voice === "object" ? doc.voice : { kind: doc?.voice || "off" }, m = doc?.music || "auto", fx = doc?.effects || "full";
   const taught = doc?.learn?.lang || "", own = v.kind === "own", ja = doc?.lang ? doc.lang === "ja" : /[\u3040-\u30ff]/.test(JSON.stringify(doc?.scenes || [])), voices = (EX.list?.voices || []).filter((x) => x.lang.toLowerCase().startsWith(ja ? "ja" : "en"));
-  const who = v.kind === "computer" ? (voices.find((x) => x.id === v.id) || voices[0])?.id || "" : "off";
+  const who = v.kind === "computer" ? (String(v.id || "").startsWith("paid:") ? v.id : (voices.find((x) => x.id === v.id) || voices[0])?.id || "") : "off";
   const opt = (val, text, on) => `<option value="${esc(val)}" ${on ? "selected" : ""}>${esc(text)}</option>`, tracks = EX.list?.music || [];
   const pick = (k, label, body) => `<label><span class="meta">${esc(label)}</span><select data-exsound="${k}">${body}</select></label>`;
   return `<div class="sk-row exsound">
-    ${pick("voice", tr("pf_a.voice"), opt("off", tr("pf_a.v.off"), who === "off" && !own) + opt("own", tr("pf_a.v.own"), own) + voices.map((x) => opt(x.id, x.natural ? vcFull(x) : `${tr("pf_a.v.computer")}: ${x.name}`, x.id === who)).join(""))}
+    ${pick("voice", tr("pf_a.voice"), opt("off", tr("pf_a.v.off"), who === "off" && !own) + opt("own", tr("pf_a.v.own"), own) + voices.map((x) => opt(x.id, x.natural ? vcFull(x) : `${tr("pf_a.v.computer")}: ${x.name}`, x.id === who)).join("") + lsPaidOpts(ja ? "ja" : "en", who, opt))}
     ${taught ? lsVoicePick(taught, v, pick, opt) : ""}${pick("music", tr("pf_a.music"), (tracks.length ? opt("auto", tr("pf_a.m.lib"), m === "auto") : "") + opt("made", tr("pf_a.m.auto"), m === "made" || (m === "auto" && !tracks.length)) + opt("off", tr("pf_a.m.off"), m === "off")
       + tracks.map((t) => opt(`lib:${t.id}`, t.title, m.id === t.id)).join(""))}
     ${pick("effects", tr("pf_a.fx"), ["full", "soft", "off"].map((x) => opt(x, tr(`pf_a.fx.${x}`), x === fx)).join(""))}</div>`;

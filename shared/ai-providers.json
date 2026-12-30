@@ -199,10 +199,12 @@
         "elevenlabs/eleven-v4": {
           "capability": "voice", "protocol": "sync_http", "label": "ElevenLabs v4 (through OpenRouter)", "licence": "commercial",
           "price": {"usd": 0.08, "unit": "1000 characters", "source": "openrouter.ai/elevenlabs/eleven-v4 ($80 per M characters)", "asOf": "2026-12-22"},
-          "voiceDefault": "sarah", "maxChars": 5000, "langs": ["ja", "en", "th", "zh", "vi", "ko", "es", "fr", "de", "it", "pt", "id", "ru", "ar", "hi"],
+          "note": "Also reads with any voice of ElevenLabs' own library, by its ID (OpenRouter answers 400 for an ID it does not know).",
+          "voiceDefault": "sarah", "maxChars": 5000, "langs": ["ja", "en", "th", "zh", "vi", "ko", "es", "fr", "de", "it", "pt", "id", "ru", "ar", "hi"], "voiceIds": "[A-Za-z0-9]{20}",
           "speakers": {"george": "Male", "sarah": "Female", "adam": "Male", "alice": "Female", "bella": "Female", "bill": "Male", "brian": "Male", "callum": "Male", "charlie": "Male", "chris": "Male", "daniel": "Male", "eric": "Male", "harry": "Male", "jessica": "Female", "laura": "Female", "liam": "Male", "lily": "Female", "matilda": "Female", "river": "", "roger": "Male", "will": "Male"},
           "path": "/audio/speech", "accept": "audio/mpeg",
-          "input": {"model": "{model}", "input": "{text}", "voice": "{voice}", "response_format": "mp3"}
+          "input": {"model": "{model}", "input": "{text}", "voice": "{voice}", "response_format": "mp3",
+                    "provider": {"only": ["elevenlabs"], "allow_fallbacks": false, "options": {"elevenlabs": {"language_code": "{lang}", "voice_settings": {"stability": 0.5, "similarity_boost": 0.8}}}}}
         }
       }
     },

@@ -2533,15 +2533,19 @@ const TOOLS = [
   {
     name: "natural_voice",
     title: "App videos and explainers: the voices",
-    description: "Every read-aloud voice for app videos. With nothing: the voices that can read now, what can be fetched, and the project's own voice per language. install downloads one once for all projects as a background job (job_status slug=voice-install): aivis (Japanese, several speakers, about 2.1 GB), irodori (Japanese, about 1.8 GB), phonon (English, about 75 MB), supertonic (31 languages, about 400 MB); all free, on this computer. remove frees the space. like keeps one voice as the start for new videos in a language. For one video, give the id as film.voice.id in make_product_video. An id that starts with paid: belongs to an AI service and costs money per line: ask the person first. The person compares voices by ear in Make, App videos, Compare voices. When a video is read by one, say in the post that the voice is made by a computer.",
-    inputSchema: { type: "object", properties: { install: { enum: ["aivis", "irodori", "phonon", "supertonic", true], description: "true: supertonic." }, remove: { enum: ["aivis", "irodori", "phonon", "supertonic", true] }, like: { type: "object", properties: { lang: { enum: ["ja", "en"] }, id: { type: "string", maxLength: 300, description: "A voice's id; empty: forget it." } }, required: ["lang", "id"], additionalProperties: false } }, additionalProperties: false },
+    description: "Every read-aloud voice for app videos. With nothing: the voices that can read now, what can be fetched, and the project's own voice per language. install downloads one once for all projects as a background job (job_status slug=voice-install): aivis (Japanese, several speakers, about 2.1 GB), irodori (Japanese, about 1.8 GB), phonon (English, about 75 MB), supertonic (31 languages, about 400 MB); all free, on this computer. remove frees the space. like keeps one voice as the start for new videos in a language. For one video, give the id as film.voice.id in make_product_video. add keeps a voice of an AI service's own library by its ID (services with add: true, such as ElevenLabs v4), for any language it reads; the answer is its id. A language lesson takes a voice for the taught language in script.voice.learn.id. An id that starts with paid: belongs to an AI service and costs money per line: ask the person first. The person compares voices by ear in Make, App videos, Compare voices. When a video is read by one, say in the post that the voice is made by a computer.",
+    inputSchema: { type: "object", properties: { install: { enum: ["aivis", "irodori", "phonon", "supertonic", true], description: "true: supertonic." }, remove: { enum: ["aivis", "irodori", "phonon", "supertonic", true] }, add: { type: "object", properties: { service: { type: "string", maxLength: 200, description: "From paid, e.g. paid:openrouter:elevenlabs/eleven-v4." }, voice: { type: "string", maxLength: 80, description: "The voice's ID at the service." }, name: { type: "string", maxLength: 40 } }, required: ["service", "voice"], additionalProperties: false }, like: { type: "object", properties: { lang: { type: "string", pattern: "^[a-z]{2}$", description: "ja, en, or a language a lesson teaches, such as th." }, id: { type: "string", maxLength: 300, description: "A voice's id; empty: forget it." } }, required: ["lang", "id"], additionalProperties: false } }, additionalProperties: false },
     annotations: { title: "Voices: list, choose, download, remove", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     async run(a) {
-      if ([a.install, a.remove, a.like].filter(Boolean).length > 1) throw new ToolError("Give one of install, remove or like.");
+      if ([a.install, a.remove, a.like, a.add].filter(Boolean).length > 1) throw new ToolError("Give one of install, remove, like or add.");
       const which = a.install || a.remove, engine = which && which !== true && which !== "supertonic" ? { engine: which } : {};
       if (a.like) {
         const r = await studio("POST", "/api/voice/like", a.like);
-        return reply(a.like.id ? `New ${a.like.lang === "ja" ? "Japanese" : "English"} videos start with ${a.like.id}.` : "Forgotten.", r);
+        return reply(a.like.id ? `New ${{ ja: "Japanese videos", en: "English videos" }[a.like.lang] || `${a.like.lang} lessons`} start with ${a.like.id}.` : "Forgotten.", r);
+      }
+      if (a.add) {
+        const r = await studio("POST", "/api/voice/add", a.add);
+        return reply(`Added: ${r.id}. Nothing was read yet, so nothing was paid.`, r);
       }
       if (a.install) {
         const j = await studio("POST", "/api/voice/install", engine);
@@ -2550,7 +2554,7 @@ const TOOLS = [
       const v = a.remove ? await studio("POST", "/api/voice/remove", engine) : await studio("GET", "/api/voice");
       return reply([...(v.engines || []).map((e) => `- ${e.id} (${e.lang === "ja" ? "Japanese" : "English"}, ${e.megabytes} MB, ${e.license}): ${e.installed ? "here" : "not here"}`),
         `- supertonic (31 languages, ${v.megabytes} MB, ${v.license}): ${v.installed ? "here" : "not here"}`,
-        ...(v.paid || []).map((p) => `- ${p.name} through ${p.through}: about $${p.usd} per 1,000 letters, ${p.key ? "key here" : "no key"}`),
+        ...(v.paid || []).map((p) => `- ${p.name} through ${p.through}: about $${p.usd} per 1,000 letters, ${p.key ? "key here" : "no key"}; reads ${(p.langs || []).join(", ")}${p.add ? "; more voices by ID" : ""} (${p.id})`),
         `Voices: ${(v.voices || []).filter((x) => !x.paid).map((x) => x.id).join(", ") || "none yet"}`,
         ...Object.entries(v.liked || {}).map(([l, id]) => `New ${l} videos start with ${id}.`)].join("\n"), v);
     },

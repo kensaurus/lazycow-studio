@@ -22,14 +22,16 @@ import tempfile
 import time
 from pathlib import Path
 
-from studio import natural_voice, reading, voice_models
-from studio.config import DATA, ffmpeg_bin, ffprobe_bin
+from studio import lesson, natural_voice, reading, voice_models
+from studio.config import DATA, TOOLS, ffmpeg_bin, ffprobe_bin
 from studio.lock import only
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PS = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(Path(__file__).parent / "win" / "say.ps1")]
 KEPT = DATA / "tmp" / "voices-here.json"  # what this computer answered last
 LIKES = DATA / "voices.json"  # the project's own choice (liked)
+LANGS = tuple(dict.fromkeys(("ja", "en", *lesson.TONGUES)))  # what a video speaks, and what a lesson teaches
+SAMPLES = TOOLS / "voice" / "samples"  # lines a person played to hear a voice
 LIKED = ("Zira", "Haruka", "Samantha", "Kyoko")  # the clearest of the built-in ones, first in the list
 
 
@@ -86,15 +88,15 @@ def liked() -> dict[str, str]:
     """The voice this project's new videos start with, per language: {"ja": id, "en": id}."""
     try:
         got = json.loads(LIKES.read_text(encoding="utf-8"))
-        return {k: v for k, v in got.items() if k in ("ja", "en") and isinstance(v, str)}
+        return {k: v for k, v in got.items() if k in LANGS and isinstance(v, str)}
     except (OSError, ValueError, AttributeError):
         return {}
 
 
 def like(lang: str, wanted: str) -> dict[str, str]:
     """Keep a voice as the project's own for a language; "" forgets it."""
-    if lang not in ("ja", "en"):
-        raise ValueError("lang: ja or en")
+    if lang not in LANGS:
+        raise ValueError(f"lang: one of {', '.join(LANGS)}")
     if wanted and not any(v["id"] == wanted for v in voices(lang, paid=True)):
         raise ValueError("That voice is not here. Choose one from the list.")
     got = {**liked(), lang: wanted}
@@ -165,7 +167,7 @@ def speak(lines: list[str], who: dict | None, speed: float, folder: Path, say: d
             raw = {x: Path(tmp) / f"{i}.{'aiff' if sys.platform == 'darwin' and not natural else 'wav'}" for i, x in enumerate(todo)}
             try:
                 if who.get("paid"):
-                    raw = _bought(folder, who["id"], {x: said[x] for x in todo}, Path(tmp), why, buy, again)
+                    raw = _bought(folder, who["id"], {x: said[x] for x in todo}, Path(tmp), why, buy, again, lang)
                 elif engine:
                     voice_models.say({said[x]: p for x, p in raw.items()}, who["id"])
                 elif natural:
@@ -192,10 +194,14 @@ def speak(lines: list[str], who: dict | None, speed: float, folder: Path, say: d
     return made, [x for x in lines if x not in made]
 
 
-def _bought(folder: Path, who: str, said: dict[str, str], tmp: Path, why: list[str] | None, buy: bool, again: bool) -> dict[str, Path]:
+def _bought(folder: Path, who: str, said: dict[str, str], tmp: Path, why: list[str] | None, buy: bool, again: bool, lang: str = "") -> dict[str, Path]:
     """{line: its sound as the service gave it}. That file stays: another speed or a repair of the sound costs nothing again.
     One program at a time looks and buys, so a line asked for twice at once is paid once."""
-    kept = {x: folder / f"ai-{hashlib.sha1(f'{who}|{text}'.encode()).hexdigest()[:16]}.wav" for x, text in said.items()}
+    other = "" if lang in ("", "ja", "en") else f"|{lang}"  # the same letters may be a word of two languages
+    kept = {x: folder / f"ai-{hashlib.sha1(f'{who}|{text}{other}'.encode()).hexdigest()[:16]}.wav" for x, text in said.items()}
+    for p in kept.values():  # played before in the editor: paid already
+        if not p.is_file() and (heard := SAMPLES / p.name).is_file():
+            shutil.copyfile(heard, p)
     if not buy:
         return kept
 
@@ -208,7 +214,7 @@ def _bought(folder: Path, who: str, said: dict[str, str], tmp: Path, why: list[s
         new = {said[x]: p for x, p in kept.items() if not p.is_file() or not p.stat().st_size or (again and _bad(p).is_file())}
         reason = ""
         if new and mine:
-            _, reason = _paid().say({text: tmp / p.name for text, p in new.items()}, who, keep)
+            _, reason = _paid().say({text: tmp / p.name for text, p in new.items()}, who, keep, lang)
         elif new:
             reason = "Another video is being read right now. Try again in a minute."
     if reason and why is not None:
