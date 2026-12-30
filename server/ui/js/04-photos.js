@@ -140,7 +140,7 @@ function renderPhotos() {
   const ready = s.approved ? `<p class="meta ok">${ico("check", "sm")} ${esc(tr("ph.sent", { d: shortDay(String(s.approved.at).slice(0, 10)) }))} <span class="mono" title="${esc(s.approved.folder)}">${esc(String(s.approved.folder).split(/[\\/]/).pop())}</span></p>`
     : `<button data-phok="${esc(s.id)}" title="${esc(tr("ph.sendtip"))}" data-kind="send">${ico("folder", "sm")}${tr("ph.send")}</button>`;
   const del = `<button class="icon-only" data-phdel="${esc(s.id)}" title="${esc(tr("ph.delete"))}" aria-label="${esc(tr("ph.delete"))}" data-kind="drop">${ico("trash", "sm")}</button>`;
-  $("#home").innerHTML = head + subTabsHtml() + bar + `<div class="ph-wrap">${list}<section class="ph-main"><div class="ph-head"><h3>${esc(lang === "ja" ? s.styleJa : s.styleEn)} · ${esc(lang === "ja" ? s.themeJa : s.themeEn)} <span class="meta">· ${esc(tr("ph.slides", { n: s.panels }))}</span></h3><div class="ph-ok">${storyBtn}${ready}${del}</div></div>${tabs}<div class="ph-view">${phMock(s)}</div></section></div>`;
+  $("#home").innerHTML = head + subTabsHtml() + bar + `<div class="ph-wrap">${list}<section class="ph-main"><div class="ph-head"><h3 aria-level="2">${esc(lang === "ja" ? s.styleJa : s.styleEn)} · ${esc(lang === "ja" ? s.themeJa : s.themeEn)} <span class="meta">· ${esc(tr("ph.slides", { n: s.panels }))}</span></h3><div class="ph-ok">${storyBtn}${ready}${del}</div></div>${tabs}<div class="ph-view">${phMock(s)}</div></section></div>`;
   document.querySelector(".ph-list button.on")?.scrollIntoView({ block: "nearest" });
 }
 const PH_STYLES = [["pano", "Seamless panorama", "つながるパノラマ"], ["polaroid", "Polaroid collage", "ポラロイド"], ["film", "Film strip", "フィルム"], ["magazine", "Magazine", "マガジン"], ["dump", "Photo dump", "フォトダンプ"],

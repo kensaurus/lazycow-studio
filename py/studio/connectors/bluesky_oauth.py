@@ -41,6 +41,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
+from studio.lock import only
 from studio.youtube import SECRETS, _call, _json, _protect, _unprotect, _write_secret
 
 SCOPE = "atproto transition:generic"
@@ -50,6 +51,7 @@ ENTRYWAY = "https://bsky.social"
 PLC = "https://plc.directory"
 PENDING_TTL = 10 * 60
 LIFETIME = 14 * 24 * 3600  # a public client's whole session
+REFRESH_WAIT = 90           # seconds one program waits for another that is refreshing
 EARLY = 60                  # refresh this long before the access token runs out
 
 RAN_OUT = "Bluesky sign-in ran out; press Sign in with Bluesky again. (An app password, under Other way, never runs out.)"
@@ -382,8 +384,18 @@ def ran_out(sess: dict) -> bool:
     return bool(sess.get("ran_out")) or time.time() > until(sess)
 
 
-def fresh(sess: dict, save=None) -> dict:
-    """The session with a usable access token (refreshed in place and saved when needed)."""
+def fresh(sess: dict, save=None, load=None) -> dict:
+    """The session with a usable access token (refreshed in place and saved when needed). load: reads the stored session.
+    A refresh token works once, and two programs of the studio may need a new one in the same minute (a post that is due,
+    the replies being read): one asks at a time, and the second takes what the first got. Without that the second was
+    refused, and wrote "ran out" over a sign-in that was good."""
+    if load and not ran_out(sess) and sess.get("refresh") and sess.get("expires", 0) <= time.time():
+        SECRETS.mkdir(parents=True, exist_ok=True)
+        with only(SECRETS, "bluesky.lock", REFRESH_WAIT):
+            now = load() or {}
+            if now.get("did") == sess["did"] and now.get("key") == sess["key"] and now.get("refresh") != sess["refresh"]:
+                sess.update({k: now[k] for k in ("access", "refresh", "expires", "auth_nonce") if k in now})
+            return fresh(sess, save)
     if ran_out(sess) or not sess.get("refresh") and sess.get("expires", 0) <= time.time():
         if not sess.get("ran_out"):
             sess["ran_out"] = True
@@ -418,9 +430,9 @@ def _token_dead(headers: dict, body: bytes) -> bool:
 
 
 def pds_request(sess: dict, method: str, url: str, *, data: bytes | None = None, headers: dict | None = None,
-                timeout: int = 120, save=None):
+                timeout: int = 120, save=None, load=None):
     """One request to the account's server, signed for this session. Returns (status, headers, body)."""
-    fresh(sess, save)
+    fresh(sess, save, load)
     nonce_before = sess.get("pds_nonce")
     retried_token = False
     for attempt in range(3):
@@ -436,7 +448,7 @@ def pds_request(sess: dict, method: str, url: str, *, data: bytes | None = None,
         if status == 401 and _token_dead(rh, body) and not retried_token and sess.get("refresh"):
             retried_token = True
             sess["expires"] = 0
-            fresh(sess, save)
+            fresh(sess, save, load)
             continue
         break
     if save and sess.get("pds_nonce") != nonce_before:

@@ -39,7 +39,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from studio import drawn, lesson
+from studio import breaks, drawn, explainer_ja, kana, lesson, whole
 from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin, shelf
 from studio.media import only_footage, taken
 
@@ -60,6 +60,8 @@ SHAPES = {"full": (1080, 1920), "card": (1440, 1080), "pair": (1440, 648), "half
 ICONS = ("tent", "car", "kotatsu", "laptop", "wifi", "shower", "fire", "star", "snowflake", "mountain", "mug", "sun", "moon",
          "toilet", "dumbbell", "parking")
 MASCOT = (True, False, "tl", "tr", "bl", "br")
+# How a closing picture is shown (src/Explainer.tsx BrightEnd). "shade" is the dark card every film had until 30 Dec 2026.
+ENDINGS = ("page", "print", "stamp", "split", "shade")
 TOD = ("morning", "day", "dusk", "night")  # a report scene's 朝 昼 夕 夜 mark
 # Visual styles (BL-184): shared/explainer-skins.json, drawn by src/Explainer.tsx. A script names one ("skin"), or the
 # studio draws the least-seen one around now (pick_skin), so explainers seen in the same weeks do not look alike.
@@ -333,9 +335,19 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             errors.append(f"{at} source: too long for its two lines; keep the source short (who measured it, when)")
         if s.get("mascot") is not None and (kind not in ("cover", "end") or s["mascot"] not in MASCOT):
             errors.append(f'{at}: mascot is for the cover or end, true or a corner "tl", "tr", "bl", "br"')
+        if s.get("ending") is not None and (kind != "end" or s["ending"] not in ENDINGS):
+            errors.append(f'{at}: ending is for the end, one of {", ".join(ENDINGS)}')
+        elif s.get("ending") not in (None, "shade") and not s.get("src"):
+            errors.append(f"{at}: ending {s['ending']} shows a picture; give the end a src, or leave ending out")
         _check_kind(at, kind, s, errors, warnings)
         if lesson.is_lesson(s):
             errors.extend(lesson.check(at, s, taught, text_em))
+        else:
+            warnings.extend(kana.look(at, s))
+        if kind == "draw":
+            warnings.extend(f"{at}: {w}" for w in drawn.look(s))
+        if isinstance(s.get("ja"), str):
+            warnings.extend(f"{at}: the line breaks inside a phrase: {w}; break it where a reader pauses" for w in breaks.bad(s["ja"], SCENES.get(kind, {"room": (0, 0)})["room"][0]))
         for field, ref, shape in _media_fields(s):
             got = parse_lib(ref)
             if not got:
@@ -378,6 +390,11 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
                                 "check the frame before approving")
             if row.get("path") and not Path(row["path"]).exists():
                 errors.append(f"{at}: the file for library id {m['id']} cannot be read now (is its drive connected?)")
+    if len(scenes) > 2:
+        warnings.extend(whole.look(script, media, rows if media else {}))
+        for field in ("title", "yt", "ig", "bsky", "x"):
+            if isinstance(script.get(field), str) and not lesson.tongue(script) and (found := kana.sure(script[field])):
+                warnings.append(f"{field}: reads like a children's book: {'; '.join(found[:4])}. Use the usual kanji")
     reg = fx.registry() if facts is None else facts
     if others is None:
         others = fx.recent(exclude=slug)
@@ -386,7 +403,8 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
     warnings.extend(found["warnings"])
     filled = fx.with_sources({"scenes": [s if isinstance(s, dict) else {} for s in scenes]}, reg)["scenes"]
     sources = {i + 1: f["source"] for i, (s, f) in enumerate(zip(scenes, filled)) if isinstance(s, dict) and f.get("source") != s.get("source")}
-    return {"ok": not errors, "errors": errors, "warnings": warnings, "seconds": round(total, 2), "slug": slug or None,
+    # warningsJa: the same warnings in the same order, for a page read in Japanese (an unknown one stays English).
+    return {"ok": not errors, "errors": errors, "warnings": warnings, "warningsJa": [explainer_ja.ja(w) or w for w in warnings], "seconds": round(total, 2), "slug": slug or None,
             "scenes": len(scenes), "media": media, "facts": fx.all_cited(script), "sources": sources, "repeats": found["repeats"],
             "pull": _pull(script, media, others)}
 
@@ -651,6 +669,30 @@ def pick_skin(slug: str, led=None) -> str:
     return random.Random(f"skin:{slug}").choice([k for k in SKINS if exp[k] <= low + SKIN_TIE])
 
 
+def with_ending(script: dict, kept: dict | None = None, led=None) -> dict:
+    """The script with a way to show its closing picture: its own; else the one it was given before; else, for a new
+    film, the one people have seen least around now. A film from before endings had a name keeps its dark card, so a
+    new render looks the same; a drawn film and a lesson end in their own way."""
+    import random
+
+    from studio import novelty
+
+    scenes = script.get("scenes") or []
+    end = scenes[-1] if scenes and isinstance(scenes[-1], dict) else {}
+    if end.get("kind") != "end" or not end.get("src") or end.get("ending") or any(s.get("kind") == "draw" or lesson.is_lesson(s) for s in scenes):
+        return script
+    if isinstance(kept, dict):
+        was = next((s.get("ending") for s in reversed(kept.get("scenes") or []) if isinstance(s, dict) and s.get("kind") == "end"), None)
+        if was not in ENDINGS:
+            return script
+    else:
+        led = novelty.ledger(skip=script["slug"]) if led is None else led
+        exp = {k: led.exposure("ending", k, without=script["slug"]) for k in ENDINGS if k != "shade"}
+        low = min(exp.values())
+        was = random.Random(f"ending:{script['slug']}").choice([k for k, n in exp.items() if n <= low + SKIN_TIE])
+    return {**script, "scenes": [*scenes[:-1], {**end, "ending": was}]}
+
+
 def skin_of(script: dict, old: dict | None = None, led=None) -> tuple[str, bool]:
     """(skin, drawn): the script's own skin; else the one drawn for this explainer before (kept, so a new render of the
     same script looks the same); else a new draw (pick_skin)."""
@@ -694,7 +736,7 @@ def draft(script, *, lib: dict | None = None, agent: bool = False, replace: bool
     from studio.projects import load, save
 
     res = check(script, lib=lib)
-    out = {"slug": res["slug"], "ok": res["ok"], "errors": res["errors"], "warnings": res["warnings"], "seconds": res["seconds"], "saved": False}
+    out = {"slug": res["slug"], "ok": res["ok"], "errors": res["errors"], "warnings": res["warnings"], "warningsJa": res.get("warningsJa", []), "seconds": res["seconds"], "saved": False}
     if not res["ok"]:
         return out
     old = load(script["slug"])
@@ -711,6 +753,7 @@ def draft(script, *, lib: dict | None = None, agent: bool = False, replace: bool
         return out
     if isinstance(kept, dict) and kept.get("ask") and (agent or "ask" not in script):
         script = {**script, "ask": True}
+    script = with_ending(script, kept)
     if isinstance(kept, dict) and fingerprint(kept) != fingerprint(script):
         with connect() as con:
             n = con.execute("UPDATE drafts SET status = 'rendered' WHERE slug = ? AND status = 'approved'", (f"story-{script['slug']}",)).rowcount
@@ -769,10 +812,12 @@ def add(path) -> dict:
 def scripts() -> list[dict]:
     """The script library for the console's Explainer picker: each script's slug, title, length, scene kinds, and whether
     it is made (a project) and its review status."""
+    from studio.db import connect
     from studio.projects import load
-    from studio.publish import review_status
 
     out = []
+    with connect() as con:  # one question for all of them: asked one by one, the list took a second and a half
+        status = {r["slug"]: r["status"] for r in con.execute("SELECT slug, status FROM drafts")}
     for f in sorted(SCRIPTS.glob("*.json")) if SCRIPTS.exists() else []:
         data, err = read_script(f)
         if err or not isinstance(data, dict):
@@ -781,7 +826,7 @@ def scripts() -> list[dict]:
         proj = load(str(data.get("slug") or f.stem))
         out.append({"slug": data.get("slug") or f.stem, "file": f.name, "title": data.get("title", ""), "seconds": seconds_of(data),
                     "kinds": [s.get("kind") for s in data.get("scenes") or [] if isinstance(s, dict)],
-                    "made": is_explainer(proj), "status": review_status(data.get("slug") or f.stem) if is_explainer(proj) else None,
+                    "made": is_explainer(proj), "status": status.get(f"story-{data.get('slug') or f.stem}") if is_explainer(proj) else None,
                     "skin": (proj or {}).get("skin") if is_explainer(proj) else data.get("skin"), "skinDrawn": bool((proj or {}).get("skinDrawn")),
                     "rendered": (DATA / "renders" / f"story-{data.get('slug') or f.stem}" / "manifest.json").exists()})
     return out
@@ -939,6 +984,7 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
     folder.mkdir(parents=True, exist_ok=True)
     rows = lib if lib is not None else lib_rows(m["id"] for m in res["media"])
     scenes = with_sources(script)["scenes"]  # a number's source line from its first cited fact, where none is written
+    breaks.settle(scenes)
     for k, m in enumerate(res["media"]):
         print(f"PROGRESS {k}/{len(res['media'])} cutting library id {m['id']}", flush=True)
         name = f"explainer/{shelf(slug)}/{_cut(rows[m['id']], m, folder)}"

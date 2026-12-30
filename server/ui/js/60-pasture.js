@@ -78,7 +78,8 @@ new MutationObserver(() => { trFit(); gmFit(); }).observe(document.documentEleme
 /** A point of the 320 by 150 world in the box as it is now: x is spread over the width, y counts from the bottom. */
 const gmAt = ([x, y]) => [x / 320 * GM.W, GM.H - (150 - y)];
 function gmPlace() {
-  document.querySelectorAll("#home .gm-scene [data-spot]").forEach((el) => { const [x, y] = gmAt(el.dataset.spot.split(",").map(Number)); el.style.left = `${x * GM.s}px`; el.style.top = `${y * GM.s}px`; });
+  const bar = $("#home .gm-year"), low = bar ? bar.offsetTop - 6 : Infinity, end = bar ? bar.offsetLeft + bar.offsetWidth + 30 : 0;  // nobody stands behind the line of weeks
+  document.querySelectorAll("#home .gm-scene [data-spot]").forEach((el) => { const [x, y] = gmAt(el.dataset.spot.split(",").map(Number)), left = x * GM.s, top = y * GM.s; el.style.left = `${left}px`; el.style.top = `${left < end ? Math.min(top, low) : top}px`; });
 }
 function gmDraw(cv) {
   const g = cv.getContext("2d"), dark = themeDark(), { W, H } = GM, T = GM.v.totals, K = "#111", r = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };

@@ -148,3 +148,58 @@ def test_approve_can_leave_the_copy_for_later(tmp_path, monkeypatch):
     with pytest.raises(OSError):
         approve("story-unit-ready")
     assert status() == "rendered", "with the copy inside the approval, a failed copy still stops it"
+
+
+def test_a_yes_or_a_no_is_taken_back_until_a_booking_used_it(tmp_path):
+    """POST /api/undecide: back to waiting; refused once a network has the video, never for a booking of an older render."""
+    import os
+    import time
+    from datetime import datetime, timedelta
+
+    from studio import posting
+    from studio.review_actions import TAKEN_BACK, Used, reject, undecide
+
+    film = tmp_path / "a.mp4"
+    film.write_bytes(b"x")
+    with connect() as con:
+        con.execute("DELETE FROM drafts WHERE slug = 'story-back-a'")
+        con.execute("DELETE FROM posts WHERE slug = 'back-a'")
+        con.execute("DELETE FROM rejections WHERE slug = 'story-back-a'")
+        con.execute("INSERT INTO drafts (slug, status, faces, render_natural, created_at) VALUES ('story-back-a', 'rendered', 0, ?, '2026-12-01')", (str(film),))
+
+    def row():
+        with connect() as con:
+            return dict(con.execute("SELECT status, notes FROM drafts WHERE slug = 'story-back-a'").fetchone())
+
+    with pytest.raises(Used, match="no yes or no"):
+        undecide("back-a")
+    reject("back-a", "", "repeats")
+    assert undecide("back-a")["was"] == "rejected" and row() == {"status": "rendered", "notes": TAKEN_BACK}
+    with connect() as con:
+        assert con.execute("SELECT COUNT(*) FROM rejections WHERE slug = 'story-back-a'").fetchone()[0] == 0
+
+    approve("back-a", copy=False)
+    assert row() == {"status": "approved", "notes": ""}
+    soon = (datetime.now().astimezone() + timedelta(days=3)).isoformat(timespec="minutes")
+    q = posting.queue("back-a", "bluesky", soon)  # the studio's own: it waits for the next yes
+    assert [w["id"] for w in undecide("story-back-a")["waiting"]] == [q]
+    approve("back-a", copy=False)
+    with connect() as con:
+        con.execute("UPDATE posts SET note = ? WHERE id = ?", (posting._send_note("sending"), q))
+    with pytest.raises(Used, match="being sent"):
+        undecide("back-a")
+    posting.settle(q, "posted")
+    with pytest.raises(Used, match="went out"):
+        undecide("back-a")
+    with connect() as con:
+        con.execute("DELETE FROM posts WHERE slug = 'back-a'")
+    y = posting.record("back-a", "youtube", "scheduled", soon, remote_id="v1")
+    with pytest.raises(Used, match="Take that booking off"):
+        undecide("back-a")
+    assert row()["status"] == "approved", "a refusal changes nothing"
+    later = time.time() + 3600  # the reel was made again after that booking: this yes is for the new render
+    os.utime(film, (later, later))
+    assert undecide("back-a")["status"] == "rendered"
+    with connect() as con:
+        assert con.execute("SELECT status FROM posts WHERE id = ?", (y,)).fetchone()[0] == "scheduled", "the network is left alone"
+        con.execute("DELETE FROM posts WHERE slug = 'back-a'")

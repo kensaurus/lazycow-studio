@@ -98,3 +98,10 @@ def test_no_voice_for_the_language_is_said_and_the_film_still_made(monkeypatch, 
     monkeypatch.setattr(voice, "pick", lambda lang, wanted="": None)
     said, notes = xs.voice({"scenes": SCENES, "voice": "computer"}, SCENES, tmp_path)
     assert said == [] and "no English voice" in notes[0]
+
+
+def test_a_short_spoken_piece_is_shown_long_enough_to_be_seen():
+    scene = {"kind": "cover", "sec": 6, "ja": "湯気", "say": "あれ。湯気が、まっすぐ上がっています。"}
+    got = xs.subs({"scenes": [scene]}, [scene], [{"file": "x/say-1.wav", "at": 0.25, "sec": 3.0}])
+    assert got[0]["text"] == "あれ。" and got[0]["to"] - got[0]["at"] >= xs.GLIMPSE - 0.001
+    assert all(a["to"] <= b["at"] for a, b in zip(got, got[1:])) and got[-1]["to"] <= 6

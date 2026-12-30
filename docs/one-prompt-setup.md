@@ -13,7 +13,8 @@ clock of your place, a postbox for each network, your first video on the screen 
 
 1. **Answer.** An empty project opens with the chat. You can skip it, and find it again on Settings › Overview.
    Each question says what it is for, and mostly which answer we would choose and why. Point at an answer to see it in the drawing first.
-   Changed your mind? Say it: *"Name it Mill Street. Sorry, Mill Lane."* The last word counts.
+   Changed your mind? Say it: *"Name it Mill Street. Sorry, Mill Lane."* The last word counts. *"Go back"* opens the question before,
+   *"Start over"* empties the plan. Typing slips are fine, a link becomes your link, and *"Why do you ask?"* gets an answer.
    *Choose for me*, *Skip this* and *Fill in the rest for me* are always there. One sentence can answer several questions at once.
    Press a part of the drawing to change it.
 2. **Check it.** Every change is listed before and after, with the reason. Untick what you do not want.
@@ -32,6 +33,8 @@ Once your studio is set up, the same box on Settings › Overview changes it. Wr
 | *Three videos a week* | Both goals, making and posting. |
 | *Rename it to Mill Lane* | The name. |
 | *Change the clock to New York* | The time zone. |
+| *Hashtags #bread #oven* · *Never say "cheap"* | The tags under your posts. The words that never appear. |
+| *Book approved videos by themselves* | The daily booking. |
 
 You see the same list, before and after, and nothing changes until you press.
 
@@ -46,9 +49,10 @@ A question never changes a setting. Only a clear wish does ("Post on LinkedIn to
 | *Why is nothing going out?* | The real reason in your project: a sign-in that ended, a video that waits for your yes, or no clips yet. |
 | *What should I do now?* | The next step, and its page. |
 | *How do I change the music in my video?* | What to press, by the names on the buttons. |
+| *Find my snow videos* | The page with the search box, and the word to put in it. |
 
 Questions and wishes can go into the same box: *"Post on LinkedIn too"* changes, *"How do I post on LinkedIn?"* explains. It works
-without Claude as well, for the forty things people ask most. It never posts, deletes or signs in for you.
+without Claude as well, for the fifty things people ask most. It never posts, deletes or signs in for you.
 
 ## Who asks the questions
 
@@ -120,7 +124,8 @@ Undo works for the last plan. It takes out the themes and the folder the plan ad
 
 Two tools: `setup_options` lists every setting with its value now and its limits. `propose_setup` sends a plan, or with `add: true` one
 more piece of the plan that waits, so the person watches it grow. The same over HTTP is
-`GET` and `POST /api/setup` ([openapi.yaml](openapi.yaml)).
+`GET` and `POST /api/setup` ([openapi.yaml](openapi.yaml)). `GET /api/setup?lang=ja` gives the studio's own questions in Japanese, so two
+open pages can each read the chat in their language.
 
 ```json
 { "action": "propose",

@@ -73,7 +73,7 @@ export type ExplainerScene =
   | ({ kind: "screen"; sec: number; src: string; kicker?: string } & Words)
   | ({ kind: "draw"; sec: number; source?: string; kicker?: string } & DrawnScene & Words)
   | LessonScene
-  | ({ kind: "end"; sec: number; screenshot?: boolean; src?: string; lines: string[]; mascot?: Mascot } & Words);
+  | ({ kind: "end"; sec: number; screenshot?: boolean; src?: string; lines: string[]; mascot?: Mascot; ending?: Ending } & Words);
 export type ExplainerProps = {
   scenes: ExplainerScene[]; accent?: string; series?: string;
   music?: { src: string; volume?: number; start?: number }; effects?: string; voice?: { src: string; at: number; sec: number }[]; snow?: boolean; pencil?: string;
@@ -86,6 +86,10 @@ export type ExplainerProps = {
 };
 export type SheetProps = ExplainerProps & { frames?: number[] };
 
+/* Where the spoken words stand, px down. A page of drawings and labels that reaches below it is drawn smaller when it is
+   spoken (LiftCtx: how much), so the captions never lie on it. */
+const SUBS = 1500;
+const LiftCtx = React.createContext(1);
 const SnowCtx = React.createContext(false);
 /* Whether the film has any Japanese in it: a film written only in English gets no Japanese labels. */
 const JaCtx = React.createContext(true);
@@ -331,13 +335,13 @@ export const Paper: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
   const drift = interpolate(frame, [0, Math.max(1, durationInFrames)], [1, 1.035], CLAMP);
   const pencil = React.useContext(PencilCtx);
   const grain = { grain: 0.35, contour: 0.16, halftone: 0.3, torn: 0.28 }[k.texture] ?? 0;
-  const behind = React.useContext(BehindCtx);
+  const behind = React.useContext(BehindCtx), lift = React.useContext(LiftCtx);
   if (behind) {
     return (
       <AbsoluteFill style={{ background: "#000" }}>
         <AbsoluteFill style={{ transform: `scale(${1 + (drift - 1) * 2})` }}><Picture src={behind.src} style={behind.screenshot ? SOFT : undefined} /></AbsoluteFill>
         <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(0,0,0,0.44) 0%, rgba(0,0,0,${VEIL}) 34%, rgba(0,0,0,${VEIL}) ${behind.deep ? 86 : 62}%, rgba(0,0,0,0.2) 100%)` }} />
-        <AbsoluteFill>{children}</AbsoluteFill>
+        <AbsoluteFill style={lift === 1 ? undefined : { transform: `scale(${lift})`, transformOrigin: "50% 0" }}>{children}</AbsoluteFill>
         <Snow color="rgba(255,255,255,0.7)" />
       </AbsoluteFill>
     );
@@ -347,7 +351,7 @@ export const Paper: React.FC<{ children?: React.ReactNode }> = ({ children }) =>
       {pencil && k.pencil ? <Sequence from={4} durationInFrames={27}><Audio src={staticFile(pencil)} volume={0.3} /></Sequence> : null}
       <Backdrop />
       {k.texture === "slate" ? <ChalkFilter /> : null}
-      <AbsoluteFill style={{ transform: `scale(${drift})`, transformOrigin: "50% 40%", filter: k.texture === "slate" ? "url(#lc-chalk)" : undefined }}>{children}</AbsoluteFill>
+      <AbsoluteFill style={{ transform: `scale(${drift * lift})`, transformOrigin: lift === 1 ? "50% 40%" : "50% 0", filter: k.texture === "slate" ? "url(#lc-chalk)" : undefined }}>{children}</AbsoluteFill>
       <Snow color={k.dark ? "rgba(255,255,255,0.6)" : "rgba(120,140,165,0.55)"} />
       {grain ? (
         <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, mixBlendMode: "multiply", opacity: grain, pointerEvents: "none" }}>
@@ -416,8 +420,8 @@ export const Head: React.FC<{ w: Words; top?: number; size?: number; color?: str
 
 export const Source: React.FC<{ text?: string }> = ({ text }) => {
   const k = useSkin();
-  const ja = React.useContext(JaCtx);
-  return text ? <div style={{ position: "absolute", bottom: 210, left: 80, right: 80, fontFamily: k.head, fontSize: 30, color: k.soft }}>{ja ? "出典 / " : ""}Source: {text}</div> : null;
+  const ja = React.useContext(JaCtx), lift = React.useContext(LiftCtx);  // stays under the spoken words, at its own size
+  return text ? <div style={{ position: "absolute", ...(lift === 1 ? { bottom: 210 } : { top: 1672 / lift }), left: 80, right: 80, fontFamily: k.head, fontSize: 30 / lift, color: k.soft }}>{ja ? "出典 / " : ""}Source: {text}</div> : null;
 };
 
 const Caption: React.FC<{ w?: Words; top: number; left?: number; right?: number; size?: number; align?: "left" | "center" | "right"; start?: number }> = ({ w, top, left = 80, right = 80, size = 54, align = "center", start }) => {
@@ -611,11 +615,14 @@ const Cover: React.FC<{ s: Extract<ExplainerScene, { kind: "cover" }>; accent: s
   // An app's own words under a headline that stands on no panel: the screen is out of focus and darker down to there.
   const under = s.src && s.screenshot && ["shade", "contour"].includes(k.cover) ? 230 + (String(s.ja || "").split("\n").length + (s.en ? 1 : 0)) * px * 1.28 + 40 : 0;
   const fade = `linear-gradient(180deg, #000 ${under}px, transparent ${under + 90}px)`;
+  // White words straight on the picture need it darker; words on their own panel do not, and the footage keeps its light.
+  const boxed = ["band", "slate", "riso", "sign", "torn"].includes(k.cover) && !s.big;
+  const veil = boxed ? `linear-gradient(180deg, transparent 60%, rgba(0,0,0,${(s as { say?: string }).say ? 0.45 : 0}) 100%)` : "linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.05) 45%, rgba(0,0,0,0.45) 100%)";
   return (
     <AbsoluteFill style={{ background: s.src ? "#000" : ground(accent) }}>
       {s.src ? <AbsoluteFill style={{ transform: `scale(${scale})` }}><Picture src={s.src} /></AbsoluteFill> : null}
       {under && s.src ? <AbsoluteFill style={{ maskImage: fade, WebkitMaskImage: fade }}><Picture src={s.src} style={SOFT} /><AbsoluteFill style={{ background: "rgba(0,0,0,0.5)" }} /></AbsoluteFill> : null}
-      <AbsoluteFill style={{ background: s.src ? "linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.05) 45%, rgba(0,0,0,0.45) 100%)" : PLAIN }} />
+      <AbsoluteFill style={{ background: s.src ? veil : PLAIN }} />
       <CoverTitle s={s} accent={accent} px={px} />
       {s.big ? (
         /* The payoff is on screen from frame 0: the number first, the question after. */
@@ -1065,12 +1072,13 @@ const End: React.FC<{ s: Extract<ExplainerScene, { kind: "end" }>; accent: strin
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
   const push = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.0, 1.06], CLAMP);
+  const tall = (String(s.ja || "").split("\n").length * fitSize(s.ja, 920, 80) * 1.3 + (s.en ? 14 + 52 * Math.ceil((textEm(s.en) * 42) / 920) : 0) + ((s.lines || []).length ? 76 + s.lines.length * 63 : 0)) * (s.src ? 1 : 1.06);
   return (
     <AbsoluteFill style={{ background: s.src ? "#000" : ground(accent) }}>
       {s.src ? <AbsoluteFill style={{ transform: `scale(${push})` }}><Picture src={s.src} style={s.screenshot ? SOFT : undefined} /></AbsoluteFill> : null}
       <Snow color="rgba(255,255,255,0.85)" />
       <AbsoluteFill style={{ background: s.src ? "linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.65) 60%, rgba(0,0,0,0.8) 100%)" : PLAIN }} />
-      <div style={{ position: "absolute", top: s.src ? 980 : 760, left: 80, right: 80, color: "#fff", ...(s.src ? {} : { transform: `scale(${push})`, transformOrigin: "0 40%" }) }}>
+      <div style={{ position: "absolute", top: Math.min(s.src ? 980 : 760, (s as { say?: string }).say ? SUBS - 30 - tall : 1920), left: 80, right: 80, color: "#fff", ...(s.src ? {} : { transform: `scale(${push})`, transformOrigin: "0 40%" }) }}>
         <div style={{ fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 920, 80), lineHeight: 1.3, whiteSpace: "pre-line" }}><Rich text={s.ja} start={2} white /></div>
         {s.en ? <div style={{ fontFamily: k.latin, fontSize: 42, marginTop: 14 }}>{s.en}</div> : null}
         {(s.lines || []).length ? (
@@ -1080,6 +1088,60 @@ const End: React.FC<{ s: Extract<ExplainerScene, { kind: "end" }>; accent: strin
         ) : null}
       </div>
       {s.mascot ? <Cow at={s.mascot === true ? "tr" : s.mascot} accent={accent} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+/* The closing picture, kept bright: it is the answer, and on the dark card nobody saw it (30 Dec 2026). page: the title
+   on the film's own panel, as at the start; print: a photo on the film's colour, the words under it; stamp: the words
+   stamped onto the picture; split: a block of colour rises under the picture. "shade" is the old dark card (End). */
+export type Ending = "shade" | "page" | "print" | "stamp" | "split";
+const BrightEnd: React.FC<{ s: Extract<ExplainerScene, { kind: "end" }>; accent: string }> = ({ s, accent }) => {
+  const k = useSkin(), frame = useCurrentFrame(), { durationInFrames } = useVideoConfig();
+  const deep = mix(ground(accent), "#000000", 0.24);  // PLAIN's lightest shade, flat: white reads on it, and it reads on paper
+  const push = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.0, 1.07], CLAMP), how = s.ending;
+  const land = interpolate(frame, [0, 12], [0, 1], { ...CLAMP, easing: Easing.out(Easing.back(1.3)) });
+  const face: React.CSSProperties = { fontFamily: k.head, fontWeight: headWeight(k), whiteSpace: "pre-line", lineHeight: 1.28 };
+  const names = (color: string, size = 42) => (s.lines || []).map((l, i) => <div key={i} style={{ fontFamily: k.head, fontSize: fitSize(l, 860, size, 28), lineHeight: 1.45, whiteSpace: "nowrap", color }}>{l}</div>);
+  const picture = <AbsoluteFill style={{ transform: `scale(${push})` }}><Picture src={s.src || ""} style={s.screenshot ? SOFT : undefined} /></AbsoluteFill>;
+  const chip = (s.lines || []).length ? <div style={{ position: "absolute", top: SUBS - 60 - s.lines.length * 62, left: 60, right: 60, display: "flex", justifyContent: "center" }}><div style={{ background: "rgba(20,18,16,0.66)", borderRadius: 8, padding: "8px 28px", textAlign: "center" }}>{names("#fff", 40)}</div></div> : null;
+  const flat = String(s.ja || "").replace(/\*/g, ""), en = s.en ? <div style={{ fontFamily: k.latin, fontSize: 38, lineHeight: 1.25, marginTop: 12 }}>{s.en}</div> : null;
+  const cow = s.mascot ? <Cow at={s.mascot === true ? "tr" : s.mascot} accent={accent} /> : null;
+  if (how === "print" || how === "split") {
+    const print = how === "print", top = print ? 1060 : 1010, rise = interpolate(frame, [0, 11], [1, 0], { ...CLAMP, easing: Easing.out(Easing.cubic) });
+    return (
+      <AbsoluteFill style={{ background: print ? deep : "#000" }}>
+        <div style={{ position: "absolute", overflow: "hidden", ...(print ? { top: 150, left: 90, right: 90, height: 820, border: "22px solid #fffdf8", boxShadow: "0 26px 56px rgba(0,0,0,0.34)", transform: `rotate(${-2.2 * land}deg) scale(${0.88 + 0.12 * land})` } : { top: 0, left: 0, right: 0, height: 1040 }) }}>{picture}</div>
+        {print ? null : <div style={{ position: "absolute", inset: `${900 + rise * 1100}px 0 0 0`, background: deep, clipPath: "polygon(0 90px, 100% 0, 100% 100%, 0 100%)" }} />}
+        <div style={{ position: "absolute", top, left: 80, right: 80, color: "#fff", textAlign: print ? "center" : "left", opacity: print ? 1 : 1 - rise }}>
+          <div style={{ ...face, fontSize: fitSize(s.ja, 920, 88) }}><Rich text={s.ja} start={6} white /></div>{en}
+          <div style={{ marginTop: 26 }}>{names("rgba(255,255,255,0.92)")}</div>
+        </div>
+        <Snow color="rgba(255,255,255,0.85)" />{cow}
+      </AbsoluteFill>
+    );
+  }
+  if (how === "stamp") {
+    const hit = interpolate(frame, [7, 13], [0, 1], { ...CLAMP, easing: Easing.in(Easing.cubic) }), shake = frame >= 13 && frame < 19 ? Math.sin(frame * 2.6) * (19 - frame) : 0;
+    return (
+      <AbsoluteFill style={{ background: "#000" }}>
+        <AbsoluteFill style={{ transform: `translate(${shake}px, ${-shake}px)` }}>{picture}</AbsoluteFill>
+        <Snow color="rgba(255,255,255,0.85)" />
+        <div style={{ position: "absolute", top: 1010, left: 60, right: 60, display: "flex", justifyContent: "center", opacity: Math.min(1, hit * 3), transform: `rotate(-5deg) scale(${2.1 - 1.1 * hit})` }}>
+          <div style={{ background: "rgba(255,253,248,0.95)", border: `10px solid ${deep}`, outline: `4px solid ${deep}`, outlineOffset: 8, borderRadius: 10, padding: "26px 46px 20px", textAlign: "center", color: deep }}>
+            <div style={{ ...face, fontSize: fitSize(s.ja, 800, 88) }}>{flat}</div>{en}<div style={{ marginTop: 8 }}>{names("#4a443c", 36)}</div>
+          </div>
+        </div>{cow}
+      </AbsoluteFill>
+    );
+  }
+  const boxedTitle = ["band", "slate", "riso", "sign", "torn"].includes(k.cover);
+  return (
+    <AbsoluteFill style={{ background: "#000" }}>
+      {picture}
+      <AbsoluteFill style={{ background: boxedTitle ? "none" : "linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0) 40%)" }} />
+      <CoverTitle s={{ ja: s.ja, en: s.en }} accent={accent} px={fitSize(s.ja, 895, 96)} />
+      {chip}<Snow color="rgba(255,255,255,0.85)" />{cow}
     </AbsoluteFill>
   );
 };
@@ -1439,15 +1501,18 @@ const DRAWN_TITLE = (kind: string, accent: string): React.CSSProperties => kind 
     : kind === "tape" ? { background: "#ffd84d", color: "#26203a", transform: "rotate(-2.5deg)", boxShadow: "0 8px 0 rgba(0,0,0,.18)" }
     : { background: accent, color: "#fff" }),
 };
+/* The title's size and lines inside its card, tape or slab: 76 px of a box are its own edge. Measured without them, 「日の出の
+   あとも、冷える」 was broken by the browser, in the middle of a phrase, and the box stayed as wide as the page. */
+const boxed = (text: string, kind: string, width: number, most: number) => { const room = (kind === "plain" ? width : width - 76) * 0.985, size = fitSize(text, room, most); return { size, text: inLines(text, room / size, textEm) }; };
 const Drawn: React.FC<{ s: Extract<ExplainerScene, { kind: "draw" }> }> = ({ s }) => {
   const k = useSkin();
-  const light = ["day", "cold", "dawn", "sun"].includes(s.sky || "day"), finish = finishOf(k.id, k.accent), title = finish.title || "plain";
+  const light = ["day", "cold", "dawn", "sun"].includes(s.sky || "day"), finish = finishOf(k.id, k.accent), title = finish.title || "plain", head = boxed(s.ja, title, 940, 92);
   return (
     <AbsoluteFill>
       <Drawing scene={s} font={k.head} weight={headWeight(k)} finish={finish} />
       {title === "plain" ? <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(8,14,34,${light ? 0.5 : 0.4}) 0%, rgba(8,14,34,0) 34%)` }} /> : null}
       <div style={{ position: "absolute", top: title === "slab" ? 190 : 210, left: 70, right: 70, color: "#fff", textAlign: title === "slab" ? "left" : "center", ...(title === "plain" ? { textShadow: "0 4px 22px rgba(0,0,0,0.5)" } : {}) }}>
-        <div style={{ display: "inline-block", ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 940, 92), lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={inLines(s.ja, 940 / fitSize(s.ja, 940, 92), textEm)} start={2} /></div>
+        <div style={{ display: "inline-block", ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: head.size, lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={head.text} start={2} /></div>
         {s.en ? <div style={{ fontFamily: k.latin, fontSize: 38, lineHeight: 1.25, marginTop: 14 }}>{s.en}</div> : null}
       </div>
       {s.source ? <div style={{ position: "absolute", top: 1700, left: 60, right: 60, textAlign: "center", fontFamily: k.head, fontSize: 28, lineHeight: 1.35, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.7)" }}>{s.source}</div> : null}
@@ -1463,16 +1528,19 @@ const DrawnEnd: React.FC<{ s: Extract<ExplainerScene, { kind: "end" }> }> = ({ s
   const push = interpolate(frame, [0, Math.max(1, durationInFrames)], [1.02, 1.1], CLAMP);
   const land = interpolate(frame, [0, 12], [0, 1], { ...CLAMP, easing: Easing.out(Easing.back(1.4)) });
   const name = (s.lines || []).map((l, i) => <div key={i} style={{ fontSize: fitSize(l, 900, 46, 30), lineHeight: 1.4, whiteSpace: "nowrap" }}>{l}</div>);
-  const at: React.CSSProperties = print ? { top: 470, left: 90, right: 90, height: 860, border: "20px solid #fffdf8", boxShadow: "0 24px 50px rgba(0,0,0,.32)", transform: `rotate(${(tape ? 2.2 : -1.6) * land}deg) scale(${0.9 + 0.1 * land})` } : { inset: title === "slab" ? "0 0 330px 0" : 0 };
+  const head = boxed(s.ja, title, 940, 84), rows = Math.max(1, (s.lines || []).length);
+  // The picture takes what is left between the title and the lines under it, and those end above the spoken words.
+  const top = Math.max(470, 180 + 36 + head.text.split("\n").length * head.size * 1.28 + (s.en ? 14 + 48 * Math.ceil((textEm(s.en) * 38) / 940) : 0) + 30), under = SUBS - 42 - rows * 66;
+  const at: React.CSSProperties = print ? { top, left: 90, right: 90, height: under - 62 - top, border: "20px solid #fffdf8", boxShadow: "0 24px 50px rgba(0,0,0,.32)", transform: `rotate(${(tape ? 2.2 : -1.6) * land}deg) scale(${0.9 + 0.1 * land})` } : { inset: title === "slab" ? "0 0 330px 0" : 0 };
   return (
     <AbsoluteFill style={{ background: tape ? k.accent : title === "slab" ? k.accent : k.bg }}>
       <div style={{ position: "absolute", overflow: "hidden", ...at }}>{s.src ? <AbsoluteFill style={{ transform: `scale(${push})` }}><Picture src={s.src} style={s.screenshot ? SOFT : undefined} /></AbsoluteFill> : null}</div>
       {title === "plain" ? <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(8,14,34,.62) 0%, rgba(8,14,34,0) 36%, rgba(8,14,34,0) 66%, rgba(8,14,34,.66) 100%)" }} /> : null}
       <div style={{ position: "absolute", top: title === "slab" ? 190 : 180, left: 70, right: 70, color: "#fff", textAlign: title === "slab" ? "left" : "center", ...(title === "plain" ? { textShadow: "0 4px 22px rgba(0,0,0,0.6)" } : {}) }}>
-        <div style={{ display: "inline-block", ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: fitSize(s.ja, 860, 84), lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={inLines(s.ja, 860 / fitSize(s.ja, 860, 84), textEm)} start={2} /></div>
-        {s.en ? <div style={{ fontFamily: k.latin, fontSize: 38, lineHeight: 1.25, marginTop: 14 }}>{s.en}</div> : null}
+        <div style={{ display: "inline-block", ...DRAWN_TITLE(title, k.accent), fontFamily: k.head, fontWeight: headWeight(k), fontSize: head.size, lineHeight: 1.28, whiteSpace: "pre-line" }}><Rich text={head.text} start={2} /></div>
+        {s.en ? <div style={{ fontFamily: k.latin, fontSize: 38, lineHeight: 1.25, marginTop: 14, color: print && !tape && !k.dark ? "#2b2622" : "#fff" }}>{s.en}</div> : null}
       </div>
-      <div style={{ position: "absolute", top: print ? 1392 : 1680, left: 70, right: 70, textAlign: "center", fontFamily: k.head, fontWeight: headWeight(k), color: print && !tape && !k.dark ? "#2b2622" : "#fff", ...(title === "plain" ? { textShadow: "0 2px 12px rgba(0,0,0,.7)" } : {}) }}>{name}</div>
+      <div style={{ position: "absolute", top: print ? under : 1680, left: 70, right: 70, textAlign: "center", fontFamily: k.head, fontWeight: headWeight(k), color: print && !tape && !k.dark ? "#2b2622" : "#fff", ...(title === "plain" ? { textShadow: "0 2px 12px rgba(0,0,0,.7)" } : {}) }}>{name}</div>
       {s.mascot ? <Cow at={s.mascot === true ? "tr" : s.mascot} accent={k.accent} /> : null}
     </AbsoluteFill>
   );
@@ -1544,6 +1612,23 @@ const Enter: React.FC<{ children: React.ReactNode; first: boolean }> = ({ childr
   return <AbsoluteFill style={{ background: k.bg, ...style }}>{children}</AbsoluteFill>;
 };
 
+/* How far down a page's drawings and labels reach, by kind; the ones left out end above the spoken words. */
+const lowest = (s: ExplainerScene): number => {
+  switch (s.kind) {
+    case "checklist": case "nogo": return s.note ? 1790 : 870 + 190 * (s.items.length - 1);
+    case "card": return s.label ? 1700 + 72 * s.label.ja.split("\n").length : 1500;
+    case "route": case "pair": return 1720;
+    case "thermo": return s.label || s.compare?.label ? 1690 : 1550;
+    case "clock": return 1365 + (s.hours.length - 1) * Math.min(72, 430 / s.hours.length);
+    case "bars": return 1590;
+    case "icons": return s.note ? 1790 : s.items.length === 3 ? 1250 : 1540;
+    case "steps": return 920 + (s.steps.length - 1) * Math.min(250, 760 / Math.max(1, s.steps.length - 1));
+    case "capacity": case "elevation": return 1640;
+    case "plan": return 1290 + Math.min(3, s.pins.length) * 124;
+    case "inout": return 1690;
+    default: return 0;
+  }
+};
 const sceneBody = (s: ExplainerScene, accent: string): React.ReactNode => {
   switch (s.kind) {
     case "cover": return <Cover s={s} accent={accent} />;
@@ -1612,13 +1697,13 @@ export const Explainer: React.FC<ExplainerProps> = ({ scenes, accent: scriptAcce
         return (
           <Sequence key={i} from={starts[i]} durationInFrames={frames + (i < scenes.length - 1 ? HOLD : 0)}>
             <Freeze frame={frames - 1} active={(f) => f >= frames}>
-              <Sequence durationInFrames={frames}><Enter first={i === 0}>{s.kind === "end" && s.src && scenes.some((x) => x.kind === "draw") ? <DrawnEnd s={s} /> : s.kind === "end" && keeps(scenes) ? <LessonEnd s={s} scenes={scenes} accent={accent} /> : sceneBody(s, accent)}</Enter></Sequence>
+              <Sequence durationInFrames={frames}><Enter first={i === 0}>{s.kind === "end" && s.src && s.ending && s.ending !== "shade" ? <BrightEnd s={s} accent={accent} /> : s.kind === "end" && s.src && scenes.some((x) => x.kind === "draw") ? <DrawnEnd s={s} /> : s.kind === "end" && keeps(scenes) ? <LessonEnd s={s} scenes={scenes} accent={accent} /> : <LiftCtx.Provider value={(s as { say?: string }).say?.replace(/\*/g, "").trim() ? Math.min(1, (SUBS - 24) / Math.max(1, lowest(s))) : 1}>{sceneBody(s, accent)}</LiftCtx.Provider>}</Enter></Sequence>
             </Freeze>
           </Sequence>
         );
       })}
       {(subs || []).filter((x) => frame >= Math.round(x.at * fps) && frame < Math.round(x.to * fps)).slice(-1).map((x) => (
-        <div key={x.at} style={{ position: "absolute", top: 1500, left: 60, right: 60, display: "flex", justifyContent: "center" }}>
+        <div key={x.at} style={{ position: "absolute", top: SUBS, left: 60, right: 60, display: "flex", justifyContent: "center" }}>
           <div style={{ background: "rgba(10,12,24,0.78)", color: "#fff", borderRadius: 18, padding: "14px 30px", fontFamily: skin.head, fontWeight: headWeight(skin), fontSize: 52, lineHeight: 1.3, textAlign: "center", whiteSpace: "pre-line" }}>{inLines(x.text, 16.6, textEm)}</div>
         </div>
       ))}

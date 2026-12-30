@@ -4,7 +4,7 @@ Make an intro video for your app on your own computer: for Google Play and YouTu
 
 ## Make one
 
-1. In the studio, open **Make › Another kind of video › App video** (`#/product`).
+1. In the studio, open **Make › App videos** (`#/product`).
 2. Paste your app's link and press **Use this app**. The link can be:
    - its **App Store or Google Play page**: the studio reads the name, icon and pictures.
    - its **website**: when the site links to one app in a store, the studio reads that store page. Otherwise it opens the site once, at phone size, and takes up to seven pictures of it. A page that only asks you to sign in is refused, and the studio says why.

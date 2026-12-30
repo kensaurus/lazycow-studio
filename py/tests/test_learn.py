@@ -20,3 +20,19 @@ def test_a_lesson_line_never_stops_the_work(monkeypatch):
 
     monkeypatch.setattr(config, "DATA", None)  # no data folder: the note is skipped, nothing raises
     learn.note_lesson("reel", "x", mode="explore")
+
+
+def test_the_hour_the_plan_posts_at_comes_from_the_channels(monkeypatch):
+    from studio import learn, live, unused
+
+    spec = {"a": {"short": "Net A", "ahead": 60, "postTimesJst": ["19:00", "12:00"]}, "b": {"short": "Net B", "ahead": 60, "postTimesJst": ["08:00", "12:00"]},
+            "c": {"short": "Net C", "ahead": 7, "postTimesJst": ["Sat 10:00"]}, "d": {"short": "Net D", "postTimesJst": ["07:00"]}}
+    monkeypatch.setattr(unused, "_spec", lambda: spec)
+    monkeypatch.setattr(live, "settings", lambda: {"plan": {"networks": None}})
+    monkeypatch.setenv("STUDIO_TZ", "Asia/Tokyo")
+    assert learn.plan_hours("b") == "The plan posts at 08:00 (Asia/Tokyo)."
+    assert learn.plan_hours() == "The plan posts at 19:00 on Net A, 08:00 on Net B (Asia/Tokyo)."
+    assert learn.plan_hours("c") == "" and learn.plan_hours("d") == ""
+    monkeypatch.setenv("STUDIO_TZ", "Europe/Paris")  # the listed hours are Japan time: the planner uses 19:00 elsewhere
+    assert learn.plan_hours() == "The plan posts at 19:00 (Europe/Paris)."
+    assert "posting time is" not in learn.suggest(data={"units": [], "networks": {}}, network="b")["note"]

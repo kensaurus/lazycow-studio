@@ -20,7 +20,7 @@ const body = (name) => { const at = script.indexOf(`function ${name}(`); assert.
 const NAMES = ["exeEm", "exeFit", "exeRoom", "exeMsgs", "exeTimes", "exeLib", "exeCited", "exeReadLines", "exeMove", "exeJsonLines", "exeHighlight"];
 const consts = script.slice(script.indexOf("var EXE_ROOM ="), script.indexOf("\n", script.indexOf("var EXE_ROOM =")));
 // eslint-disable-next-line no-new-func
-const ex = new Function(`${consts}\nconst exeClock = ${/const exeClock = ([^\n]+);/.exec(script)[1]};\n${NAMES.map(body).join("\n")}\nreturn { ${NAMES.join(", ")} };`)();
+const kit = new Function("lang", `${consts}\nconst exeClock = ${/const exeClock = ([^\n]+);/.exec(script)[1]};\n${NAMES.map(body).join("\n")}\nreturn { ${NAMES.join(", ")} };`), ex = kit("en");
 const python = readFileSync(new URL("../py/studio/explainer.py", import.meta.url), "utf8");
 
 test("a line's width is counted as the renderer counts it: Japanese 1, a space 0.3, the rest 0.56, marks free", () => {
@@ -59,6 +59,8 @@ test("the checker's sentences land on their scene and field; the rest stay whole
     warnings: ["scene 1 (opener): the same first words as 2 other explainer(s)", "facts: none cited"] });
   assert.deepEqual(m.map((x) => [x.lv, x.scene, x.field]), [["err", 2, "ja"], ["err", null, "title"], ["err", 1, "items[2]"], ["warn", 0, ""], ["warn", null, "facts"]]);
   assert.equal(m[0].text, "「あいう」 is too long for one line here");
+  const both = { warnings: ["facts: none cited"], warningsJa: ["facts: 事実の指定がありません"] };
+  assert.deepEqual([ex.exeMsgs(both)[0].text, kit("ja").exeMsgs(both)[0].text, kit("ja").exeMsgs({ warnings: ["facts: none cited"] })[0].text], ["facts: none cited", "facts: 事実の指定がありません", "facts: none cited"], "warnings in the page's language");
   assert.deepEqual(ex.exeMsgs(null), []);
 });
 

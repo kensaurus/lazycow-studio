@@ -1059,6 +1059,17 @@ def move(post_id: int, at: str) -> dict:
     return {**out, "postId": post_id, "slug": row["slug"], "at": stored, "from": row["at"]}
 
 
+def ready_to_upload(slug: str) -> None:
+    """Asked before an old Short is deleted for a new one: signed in, the right channel, and the new file is there."""
+    access_token()
+    wrong = channel_mismatch((_load_token() or {}).get("channel"))
+    if wrong:
+        raise RuntimeError(wrong)
+    video = metadata(slug)["video"]
+    if not video or not video.exists():
+        raise RuntimeError(f"no YouTube file for {slug}; render it first")
+
+
 def upload(slug: str, at: str | None = None, privacy: str = "private", force: bool = False) -> dict:
     if privacy not in ("private", "unlisted", "public"):
         raise RuntimeError("privacy: private, unlisted or public")

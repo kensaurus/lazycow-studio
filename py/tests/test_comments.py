@@ -310,3 +310,71 @@ def test_google_reviews_after_applying_wait_without_the_form_link():
     found, state = c.gbp_fetch(call=call)
     assert found == [] and state["need"] == "wait" and "form" not in state
     assert state["say"] == "You applied on 2026-12-02 (case 2-1); Google reviews in about 7 to 10 business days."
+
+
+def _kept(**items):
+    c.STORE.write_text(json.dumps({"items": {k: {**_item(), "id": k, **v} for k, v in items.items()}, "settings": {"auto": True, "cap": 6}}), encoding="utf-8")
+
+
+def test_an_answer_given_while_the_networks_are_read_is_not_forgotten(monkeypatch):
+    """Reading takes up to a minute; the list was written back from a copy made before it, so the person's answer was gone
+    and the comment got a second one."""
+    _answers(work=("100Mbpsの光回線。", "Fibre, 100 Mbps.", True))
+    _kept(a={}, b={"kind": "praise"})
+    sent = []
+    monkeypatch.setitem(c.REPLY, "youtube", lambda item, text: sent.append(item["id"]) or {"id": "r"})
+
+    def slow():
+        c.reply({"id": "a", "text": "はい、あります。"})
+        c.skip({"id": "b"})
+        return [], {"ok": True}
+    monkeypatch.setattr(c, "FETCH", {"youtube": slow})
+    out = c.check()
+    assert sent == ["a"] and out["autoSent"] == []
+    state = {i["id"]: i["state"] for i in out["items"]}
+    assert state == {"a": "answered", "b": "skipped"}
+
+
+def test_a_reply_with_no_answer_from_the_network_is_never_repeated_by_itself(monkeypatch):
+    _answers(work=("100Mbpsの光回線。", "Fibre, 100 Mbps.", True))
+    _kept(a={})
+    tries = []
+
+    def cut(item, text):
+        tries.append(item["id"])
+        raise TimeoutError("timed out")
+    monkeypatch.setitem(c.REPLY, "youtube", cut)
+    assert c.auto_answer() == [] and c.auto_answer() == []
+    assert tries == ["a"], "it may be out: a second public answer is worse than none"
+    kept = c._load()["items"]["a"]
+    assert "may be out" in kept["autoError"]
+    with pytest.raises(c.CommentsError, match="right now"):
+        c.reply({"id": "a", "text": "はい。"})
+    data = c._load()
+    data["items"]["a"]["sending"] = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    c._save(data)
+    monkeypatch.setitem(c.REPLY, "youtube", lambda item, text: {"id": "r"})
+    assert c.reply({"id": "a", "text": "はい。"})["item"]["state"] == "answered"  # a person looked first
+
+
+def test_a_clear_no_frees_the_comment(monkeypatch):
+    _answers(work=("100Mbpsの光回線。", "Fibre, 100 Mbps.", True))
+    _kept(a={})
+
+    def no(item, text):
+        raise c.CommentsError("one more permission", "scope", 409)
+    monkeypatch.setitem(c.REPLY, "youtube", no)
+    assert c.auto_answer() == [] and "sending" not in c._load()["items"]["a"] and c._load()["items"]["a"]["autoError"] == "one more permission"
+
+
+def test_two_runs_at_once_answer_a_comment_once(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from time import sleep
+
+    _answers(work=("100Mbpsの光回線。", "Fibre, 100 Mbps.", True))
+    _kept(a={})
+    sent = []
+    monkeypatch.setitem(c.REPLY, "youtube", lambda item, text: sent.append(1) or sleep(0.3) or {"id": "r"})
+    with ThreadPoolExecutor(2) as pool:
+        list(pool.map(lambda _: c.auto_answer(), range(2)))
+    assert sent == [1]

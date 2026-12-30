@@ -14,7 +14,7 @@
     --warn: #8a5300; --bad: #b3261e; --blue: #2b5b9c;
     --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "BIZ UDGothic", monospace;
     --r-sm: var(--r); --r-md: var(--r); --r-lg: var(--r); --fast: 160ms;
-    --focus: 0 0 0 2px var(--bg), 0 0 0 3px var(--ink);
+    --focus: 0 0 0 2px var(--panel), 0 0 0 5px var(--ink);  /* the keyboard's ring, one for the whole studio: a light line and a dark one, so one of them is seen on every colour */
   }
   html, body { font-variant-numeric: tabular-nums lining-nums; }
   }
@@ -24,7 +24,6 @@
   .ndot { border-radius: var(--r) !important; }
   }
   body *:not(.newspanel):not(.lb-card):not(.wsbox):not(.dbox):not(.palette):not(.toast):not(.sysmsg) { box-shadow: none; }
-  :focus-visible { box-shadow: var(--focus); }
 
   /* Controls: framed words. Hover darkens the frame; pressed sinks one pixel. */
   @layer legacy {
@@ -39,21 +38,15 @@
 
   /* The one primary: ink frame, vermilion ticks at two corners, an arrow; it fills with ink on hover. */
   button.primary, a.btn.primary, .btn.primary, label.btn.primary {
-    background:
-      linear-gradient(var(--verm), var(--verm)) left top / 7px 2px no-repeat,
-      linear-gradient(var(--verm), var(--verm)) left top / 2px 7px no-repeat,
-      linear-gradient(var(--verm), var(--verm)) right bottom / 7px 2px no-repeat,
-      linear-gradient(var(--verm), var(--verm)) right bottom / 2px 7px no-repeat,
-      transparent;
-    border: 1.5px solid var(--ink); color: var(--ink); font-weight: 700; }
-  button.primary::after, a.btn.primary::after { content: "→"; margin-left: 2px; color: var(--verm); font-weight: 700; transition: transform var(--fast) ease; }
+    border: 1.5px solid var(--ink); font-weight: 700; }
+  button.primary::after, a.btn.primary::after { content: "→"; margin-left: 2px; font-weight: 700; transition: transform var(--fast) ease; }
   button.primary:hover, a.btn.primary:hover { background-color: var(--ink); color: var(--bg); }
   button.primary:hover::after, a.btn.primary:hover::after { transform: translateX(3px); }
   }
 
   /* Selected = ink cell: nav, tabs, filters, toggles, segments. No pills anywhere. */
   button.on, .toggle.on, .seg button.on, .topnav button.on, .subtabs a.on, .itabs a.on, .pnets a.on, a.on[aria-current="true"] {
-    background: var(--ink); color: var(--bg); border-color: var(--ink); box-shadow: none; }
+    background: var(--ink); color: var(--bg); border-color: var(--ink); }
   @layer legacy {
   .seg button.on span, .pnets a.on span, .itabs a.on span { color: var(--bg); }
   .seg { background: transparent; border: 0; border-bottom: 1px solid var(--line); padding: 0 0 8px; gap: 0; }
@@ -161,18 +154,14 @@
   ::-webkit-scrollbar-track { background: transparent; }
   }
   /* Status bar (the bottom row): what the studio is doing, what goes out next, the keys. Like a program's, not a site's footer. */
-  .appfoot { background: var(--ink); color: var(--bg); font: 500 12px/1 var(--mono); padding: 5px 12px; gap: 14px; letter-spacing: .02em; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+  .appfoot { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
   @layer legacy {
-  .appfoot .sb { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .appfoot .sb i.led { width: 7px; height: 7px; border-radius: 50%; background: var(--moss); display: inline-block; flex: none; }
+  .appfoot .sb { display: inline-flex; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .appfoot .sb i.led { border-radius: 50%; display: inline-block; flex: none; }
   .appfoot .sb i.led.busy { background: var(--verm); animation: led 1.2s ease-in-out infinite; } .appfoot .sb i.led.down { background: var(--bad); }
   }
   @keyframes led { 50% { opacity: .35; } }
-  @layer legacy {
-  } .appfoot a, .appfoot .linkbtn { color: var(--bg); }
   .appfoot .sb.keys { flex: 0 1 auto; } .appfoot #sbState, .appfoot #sbNext { flex: 0 1 auto; }
-  @media (max-width: 1560px) { @layer legacy { .appfoot .sb.ver { display: none; }
-  } }
   @media (max-width: 1100px) { @layer legacy { .appfoot .sb.keys { display: none; }
   } }
   /* Installed as an app (Chrome / Edge "Install"): the header becomes the window's title bar and drags the window. */
@@ -184,8 +173,8 @@
   }
   /* Right-click menu on a reel (like a desktop program), keyboard focus ring on the review board. */
   @layer legacy {
-  .ctxmenu { position: fixed; z-index: 90; min-width: 210px; background: var(--bg); border: 1px solid var(--ink); box-shadow: 6px 6px 0 color-mix(in srgb, var(--ink) 12%, transparent); padding: 4px 0; font-size: 13px; }
-  .ctxmenu button { display: flex; width: 100%; border: 0; background: transparent; justify-content: flex-start; gap: 10px; padding: 7px 12px; }
+  .ctxmenu { position: fixed; z-index: 90; min-width: 210px; font-size: 13px; }
+  .ctxmenu button { display: flex; width: 100%; background: transparent; justify-content: flex-start; gap: 10px; }
   .ctxmenu button:hover, .ctxmenu button:focus-visible { background: var(--ink); color: var(--bg); outline: none; }
   .ctxmenu button kbd { margin-left: auto; font: 12px var(--mono); opacity: .6; } .ctxmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
   .rvrow.kfocus { outline: 2px solid var(--ink); outline-offset: 4px; }
@@ -211,10 +200,9 @@
   a { color: var(--ink); text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent); text-underline-offset: 3px; }
   }
   a:hover { text-decoration-color: var(--verm); }
-  .wschip { background: transparent; border: 1px solid var(--edge); color: var(--ink); }
   @layer legacy {
   .checkbtn, .acard .linkish { color: var(--ink); }
-  .linkbtn { color: var(--ink); text-decoration: none; }
+  .linkbtn { color: var(--ink); }
   .langbtn { border-color: var(--line); }
   }
 
@@ -223,7 +211,7 @@
      here" and "do this", green for live/ok, red for trouble. Contrast: paper #f4f1e6 on #0e100c is about 17:1,
      the dim #c9c5b6 about 11:1, amber #ffc24a about 12:1. Pages stay on paper; panels get a title strip like a window. ==== */
   :root { --t-bg: #0e100c; --t-bg2: #1b1e17; --t-line: #34382d; --t-fg: #f4f1e6; --t-dim: #c9c5b6; --t-amber: #ffc24a; --t-green: #8fe3a0; --t-red: #ff7a5c; }
-  header { background: var(--t-bg); color: var(--t-fg); border-bottom: 1px solid #000; box-shadow: none; }
+  header { color: var(--t-fg); box-shadow: none; }
   header button, header a.chip, header .chip, header .crumb, header .crumb a { color: var(--t-fg); background: transparent; border-color: var(--t-line); }
   header button:hover:not(:disabled) { background: var(--t-bg2); border-color: var(--t-dim) !important; }
   header button:focus-visible { outline: 2px solid var(--t-amber) !important; outline-offset: 1px; }
@@ -239,15 +227,14 @@
   .topnav button.on { background: var(--t-amber); color: var(--t-bg); }
   /* The pointer is still on the page just clicked: "header button:hover" (more specific) must not paint it dark. */
   header .topnav button.on:hover:not(:disabled), header .topnav button.on:focus-visible { background: var(--t-amber); color: var(--t-bg); }
-  .topnav button.on::before { color: var(--t-bg); }
   .topnav button.on span[data-t] { background: none; }
   .topnav .chip { background: transparent; border: 1px solid currentColor; color: inherit; font: 700 12px/1.5 var(--mono); }
   .topnav button.on .chip { align-self: center; min-height: 0; height: auto; background: var(--t-bg); border-color: var(--t-bg); color: var(--t-amber); }
   .palbtn { background: var(--t-bg2); border: 1px solid var(--t-line); color: var(--t-dim); font: 500 12px/1 var(--mono); }
-  .palbtn::before { content: ">"; color: var(--t-green); font-weight: 700; }
+  .palbtn::before { color: var(--t-green); font-weight: 700; }
   .palbtn kbd, header kbd { background: transparent; color: var(--t-amber); border: 1px solid var(--t-amber); box-shadow: none !important; }
-  #helpBtn { color: var(--t-amber); border-color: var(--t-amber); font-family: var(--mono); }
-  #newsBtn { color: var(--t-green); font-family: var(--mono); } #newsBtn #newsNext { color: var(--t-green); }
+  #helpBtn { font-family: var(--mono); }
+  #newsBtn { font-family: var(--mono); } 
   #newsBtn .ndot { background: var(--t-red); }
   #syncBtn, #sysBtn, #lang { font: 600 12px/1 var(--mono); }
   header .sysdot.ok, header .sysdot { box-shadow: 0 0 6px currentColor; }
@@ -257,12 +244,10 @@
   header .ver { color: var(--t-dim); font-family: var(--mono); }
 
   /* Status bar: segments like a terminal status line, each led by a coloured mode block. */
-  .appfoot { background: var(--t-bg); color: var(--t-fg); font: 600 12px/1 var(--mono); padding: 0; gap: 0; height: 26px; align-items: stretch; border-top: 1px solid #000; letter-spacing: .01em; }
+  .appfoot { color: var(--t-fg); padding: 0; gap: 0; height: 26px; align-items: stretch; letter-spacing: .01em; }
   .appfoot .sb { padding: 0 12px 0 0; gap: 9px; border-right: 1px solid var(--t-line); }
   .appfoot .sb .sbm { display: inline-flex; align-items: center; gap: 6px; align-self: stretch; padding: 0 10px; font-weight: 800; letter-spacing: .08em; color: var(--t-bg); background: var(--t-green); }
-  .appfoot .sb.m-busy .sbm { background: var(--t-amber); } .appfoot .sb.m-down .sbm { background: var(--t-red); }
-  .appfoot #sbNext .sbm { background: var(--t-fg); }
-  .appfoot #sbNext em { font-style: normal; color: var(--t-amber); }
+  .appfoot #sbNext em { font-style: normal; }
   .appfoot .sb i.led { background: var(--t-bg); width: 6px; height: 6px; }
   .appfoot .grow { border-right: 1px solid var(--t-line); }
   .appfoot .sb.keys { opacity: 1; color: var(--t-dim); gap: 14px; padding-left: 12px; }
@@ -279,14 +264,13 @@
 
   /* Panels: a title strip like a window's, ink with paper type; the body stays on paper. */
   .panel > h3:first-child, .rtool > h3:first-child, .fgroup > h3:first-child { margin: -12px -14px 12px; padding: 8px 14px; background: var(--ink); color: var(--bg); font: 700 12px/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
-  .panel > h3:first-child svg, .rtool > h3:first-child svg { color: var(--t-amber); }
   .panel, .rtool, .fgroup { border: 1px solid var(--ink); }
   /* Reels: the work first. The filters are one toolbar and the reel groups open with an ink bar; the reels start in
      the first screen. */
   .appfoot #sbState[data-hf] { cursor: default; } .appfoot #sbState[data-hf]:hover .sbm { filter: brightness(1.12); }
   .rg-head { background: var(--ink); color: var(--bg); padding: 7px 12px; gap: 10px; border: 0; width: 100%; }
   .rg-head h2 { font: 700 12.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: inherit; margin: 0; }
-  .rg-head .ktile { background: transparent; border-color: color-mix(in srgb, var(--bg) 40%, transparent); color: var(--t-amber); }
+  .rg-head .ktile { background: transparent; border-color: color-mix(in srgb, var(--bg) 40%, transparent); }
   .rg-head .rg-n { background: transparent; color: var(--t-amber); border: 1px solid var(--t-amber); font: 700 12px/1.4 var(--mono); padding: 0 6px; }
   .rg-head .rg-rule { visibility: hidden; }
   .rg-head:hover { background: var(--t-bg2); }
@@ -326,9 +310,8 @@
   /* Footage health: the title strip like other panels, the key figure at display size, a thicker reuse bar. */
   .panel > .fh-head:first-child { margin: -12px -14px 12px; padding: 8px 14px; background: var(--ink); color: var(--t-dim); display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   .panel > .fh-head:first-child h3 { margin: 0; color: var(--bg); font: 700 12px/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; display: flex; gap: 8px; align-items: center; }
-  .panel > .fh-head:first-child h3 svg { color: var(--t-amber); } .panel > .fh-head:first-child .meta { color: var(--t-dim); }
+  .panel > .fh-head:first-child .meta { color: var(--t-dim); }
   .fh-stat > b:first-child { display: block; font: 700 56px/1 var(--mono); letter-spacing: -.03em; margin-bottom: 4px; }
-  .fh-stat.warn > b:first-child { color: var(--verm, #c4442a); }
   .fh-stat { border: 1px solid var(--ink); border-radius: 0; background: transparent; }
   .fh-stack { height: 16px; border-radius: 0; } .fh-stack > * { border-radius: 0; }
   .fh-key i { border-radius: 0; }
@@ -353,7 +336,6 @@
   .cchips { display: flex; flex-wrap: wrap; gap: 3px; }
   .cchip { padding: 2px; border: 1px solid var(--ink); background: var(--bg); line-height: 0; min-height: 0; border-radius: 0; }
   .cchip.st-queued { border-style: dashed; } .cchip.st-planned { border-color: var(--t-amber); background: color-mix(in srgb, var(--t-amber) 18%, var(--bg)); }
-  .cchip.rep { box-shadow: inset 0 -3px 0 var(--verm, #c4442a); }
   .cchip:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
   .cchip.k { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin: 0 4px 0 12px; }
   .calkey { margin-top: 8px; }
@@ -378,7 +360,7 @@
   .appfoot .sb.keys > .kp { flex: none; height: 25px; }
   .appfoot .linkbtn { flex-shrink: 0; }
   @media (max-width: 1280px) { .appfoot .sbx { display: none; } }
-  @media (max-width: 760px) { .appfoot #sbNext span { max-width: 34vw; } .appfoot .linkbtn { display: none; } }
+  @media (max-width: 760px) { .appfoot .linkbtn { display: none; } }
   /* Windows never run past their edges: long words and links wrap, title rows wrap their buttons, nothing scrolls sideways. */
   .modal .dialog, .wsbox, .lb-card, .palbox, .newspanel, .drawer { overflow-x: hidden !important; }
   .modal .dialog :is(p, td, li, dd, .meta, a, span), .wsbox :is(p, li, .meta, span), .lb-card :is(p, .note, .meta) { overflow-wrap: anywhere; }
@@ -386,7 +368,6 @@
   .modal .dialog table.kv td:first-child { white-space: normal; width: 28%; }
   .wsbox > .dh, .lb-card.planner > .pk-head { flex-wrap: wrap; row-gap: 6px; }
   .wslist li { min-width: 0; flex-wrap: wrap; }
-  .wslist li > div { flex: 1 1 260px !important; }  /* the name keeps its room; the buttons drop under it when two do not fit */
   /* Editor header: the reel's own actions (Consent, Reject, Approve) always fit. Found by an end-user test: at 1249 px
      the header was 2301 px wide and Approve sat at x 2202-2301, off screen. In the editor the frame's extras keep their
      icons only (the countdown is in the status bar, the rest one click away). */
@@ -408,7 +389,7 @@
   .app:not(.at-home) .palbtn { min-width: 0; }
   /* Home and More tools joined the top bar (24 Nov): below 1600 px the search button drops its Ctrl K keycap (the status
      bar shows it) so the bar's right end still fits at 1440 px with the problems button showing. */
-  @media (max-width: 1600px) { header .palbtn kbd { display: none; } header .palbtn { min-width: 0; } }
+  @media (max-width: 1600px) { header .palbtn kbd { display: none; } }
   .app:not(.at-home) .topnav button { padding: 0 9px; }
   .app:not(.at-home) header .crumb { min-width: 60px; }
   .app:not(.at-home) #consent, .app:not(.at-home) #reject, .app:not(.at-home) #approve { flex-shrink: 0; }
@@ -461,7 +442,7 @@
   :is(.panel > h3:first-child, .sheet > h2:first-child, .pk-head h3, .wsbox > .dh b, .modal .dialog > h3, .panel > .fh-head:first-child h3, .panel.collect > summary h3, .colgrid h4) {
     text-transform: none !important; letter-spacing: 0 !important; font: 700 13.5px/1.3 var(--ui, system-ui); }
   /* P1: a card is its picture and its headline; the network row is logos only (the date is on the picture). */
-  .rcard .netsum .nwords { display: none; } .rcard .netsum { padding: 4px 6px; min-height: 0; }
+  .rcard .netsum .nwords { display: none; } 
   .rcard .body { gap: 6px; }
   /* S3: the replace backlog, quietly. */
   /* S4: the page title alone, after its section number. */
@@ -581,7 +562,7 @@
   /* Scores and predictions. */
   .scorebadge { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 5px; font: 700 12.5px/1 var(--mono); color: #000; background: var(--meadow); }
   .scorebadge.mid { background: var(--larch); } .scorebadge.lo { background: var(--fire); } .scorebadge.partial { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px currentColor; }
-  .rcard .thumb .scorebadge { position: absolute; left: 6px; bottom: 6px; } .rcard .thumb .scorebadge.partial { color: #fff; background: rgba(0, 0, 0, .55); }
+  .rcard .thumb .scorebadge { position: absolute; } .rcard .thumb .scorebadge.partial { color: #fff; background: rgba(0, 0, 0, .55); }
   .rvbody .scorebadge { margin: 0 8px; }
   .predtable td { vertical-align: middle; } .predtable tr.sub td { font-weight: 700; padding-top: 14px; }
   .rbar { position: relative; display: block; height: 12px; min-width: 180px; background: linear-gradient(90deg, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
@@ -599,10 +580,9 @@
   #uploads .uplist { display: grid; gap: 4px; background: var(--t-bg); color: var(--t-fg); padding: 8px 10px; box-shadow: 6px 6px 0 rgba(0, 0, 0, .25); }
   #uploads .up { display: grid; grid-template-columns: 1fr 90px 54px; gap: 8px; align-items: center; font: 12px var(--mono); }
   #uploads .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #uploads .st { text-align: right; }
-  #uploads .bar { height: 6px; background: var(--t-bg2); overflow: hidden; } #uploads .bar i { display: block; height: 100%; background: var(--meadow); transform-origin: left; transition: transform .1s linear; }
   #uploads .up.error .bar i { background: var(--fire); } #uploads .up.error .st { color: var(--fire); }
   /* Panels arrange like windows. */
-  #home .grip, #home .foldbtn { all: unset; cursor: grab; font: 14px/1 var(--mono); padding: 2px 6px; margin: -2px 6px -2px -4px; opacity: .45; touch-action: none; }
+  #home .grip, #home .foldbtn { all: unset; cursor: grab; font: 14px/1 var(--mono); padding: 2px 6px; margin: -2px 6px -2px -4px; touch-action: none; }
   #home .foldbtn { cursor: pointer; margin: -2px -4px -2px auto; transition: transform .15s ease; }
   #home :is(h2, h3, .fh-head, summary):hover > :is(.grip, .foldbtn), #home :is(.grip, .foldbtn):focus-visible { opacity: 1; }
   #home .grip:focus-visible, #home .foldbtn:focus-visible { outline: 2px solid var(--sky); }
@@ -611,7 +591,6 @@
   #home .folded { padding-bottom: 0 !important; }
   #home .dragging { position: relative; z-index: 30; box-shadow: 10px 10px 0 color-mix(in srgb, var(--ink) 18%, transparent) !important; cursor: grabbing; transition: none; }
   #home .dropbefore { box-shadow: 0 -4px 0 var(--larch) !important; } #home .dropafter { box-shadow: 0 4px 0 var(--larch) !important; }
-  @media (hover: none) { #home .grip, #home .foldbtn { opacity: .8; } }
   /* Page changes: css/21-room.css says how. */
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
   /* The live board. */
@@ -624,7 +603,7 @@
   .bjl.recent .bj { grid-template-columns: 18px minmax(120px, 220px) 1fr 90px; }
   .bj-name { font: 600 12.5px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bj-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bj-t { text-align: right; font: 12px var(--mono); color: var(--mute); white-space: nowrap; }
-  .bj-bar { height: 6px; background: var(--panel3); overflow: hidden; } .bj-bar i { display: block; height: 100%; background: var(--ember); transform-origin: left; transition: transform .3s ease; }
+  .bj-bar { overflow: hidden; } .bj-bar i { display: block; height: 100%; transform-origin: left; }
   .bj.s-queued .bj-bar i { background: var(--line); } .bj.s-error .bj-ic, .bj.s-error .bj-what { color: var(--bad); } .bj.s-done .bj-ic { color: var(--moss); }
   @media (max-width: 760px) { .bj { grid-template-columns: 1fr 70px; } .bj .bj-what, .bj .bj-bar { grid-column: 1 / -1; } .bjl.recent .bj { grid-template-columns: 18px 1fr auto; } .bjl.recent .bj .bj-t { grid-row: 1; grid-column: 3; white-space: nowrap; } .bjl.recent .bj .bj-what { grid-column: 2 / -1; } }
   /* P2: one sentence where a choice has consequences; elsewhere the page speaks through its controls (? has the help). */
@@ -642,20 +621,17 @@
   .pk-head h3, .wsbox > .dh b { font: 700 12.5px/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--text); margin: 0; display: flex; align-items: center; gap: 8px; }
   /* Paper-coloured words only on the ink bars; the folder picker's head has no bar, and its title was invisible. */
   .lb-card.planner > .pk-head h3, .wsbox > .dh b { color: var(--bg); }
-  .pk-head h3 svg, .wsbox > .dh svg, .modal .dialog > h3 svg { color: var(--t-amber); }
   .lb-card.planner > .pk-head button, .wsbox > .dh button { color: var(--bg); background: transparent; border-color: color-mix(in srgb, var(--bg) 35%, transparent); }
   .lb-card.planner > .pk-head button:hover, .wsbox > .dh button:hover { background: var(--t-bg2); }
   /* Search is a prompt: a dark input row with the green caret, the list on paper below. */
-  .palhead { background: var(--t-bg); color: var(--t-fg); border-bottom: 1px solid #000; }
-  .palhead input { background: transparent; color: var(--t-fg); border: 0; font: 600 15px/1.3 var(--mono); caret-color: var(--t-green); }
-  .palhead input::placeholder { color: var(--t-dim); opacity: 1; }
-  .palhead svg { color: var(--t-green); } .palhead kbd { color: var(--t-amber); background: transparent; border-color: var(--t-amber); border-radius: 0; }
+  .palhead input { background: transparent; border: 0; }
+  .palhead input::placeholder { opacity: 1; }
+  .palhead svg { color: var(--t-green); } 
   /* The bell's panel drops from the header, so it is part of the frame: dark, paper text, amber countdowns. */
-  .newspanel { background: var(--t-bg); color: var(--t-fg); border: 1px solid #000; border-radius: 0; box-shadow: 10px 10px 0 color-mix(in srgb, var(--ink) 22%, transparent); }
   .newspanel .meta, .newspanel p { color: var(--t-dim); }
   .newspanel b, .newspanel h3, .newspanel h4 { color: var(--t-fg); }
   .newspanel .nrow { color: var(--t-fg); border-radius: 0; } .newspanel .nrow:hover { background: var(--t-bg2); }
-  .newspanel .chip { color: var(--t-amber); border: 1px solid var(--t-amber); background: transparent; font: 700 12px/1.4 var(--mono); }
+  .newspanel .chip { font: 700 12px/1.4 var(--mono); }
   .newspanel hr, .newspanel .rule { border-color: var(--t-line) !important; }
   .newspanel a.btn, .newspanel .btn, .newspanel button, .newspanel a:not(.nrow) { color: var(--t-fg); border-color: var(--t-line); background: transparent; }
   .newspanel a.btn:hover, .newspanel button:hover { background: var(--t-bg2); color: var(--t-amber); }
@@ -683,10 +659,7 @@
   .colgrid input[type=url] { flex: 1 1 220px; min-width: 0; }
   @media (max-width: 760px) { .colopen { grid-template-columns: 1fr; } .colgrid > section + section { border-left: 0; border-top: 1px solid var(--line); } }
   /* Editor panes: their tab bars are the panes' title strips. */
-  .ptabs { background: var(--t-bg); border-bottom: 1px solid #000; }
-  .ptabs button { color: var(--t-dim); font: 700 12px/1 var(--mono); letter-spacing: 0; text-transform: uppercase; box-shadow: none !important; border-right: 1px solid var(--t-line); padding: 10px 3px; min-width: 0; }
-  .ptabs button:hover { color: var(--t-fg); background: var(--t-bg2); }
-  .ptabs button.on { background: var(--t-amber); color: var(--t-bg); }
+  .ptabs button { letter-spacing: 0; box-shadow: none !important; min-width: 0; }
   .ptabs button svg { color: inherit; }
   /* Phones: the header's first row holds every control (no lone language button on its own row). */
   @media (max-width: 760px) {
@@ -696,10 +669,10 @@
     header #syncBtn { display: none; }
     header .palbtn { padding: 4px 6px; }
     .app.at-home .wschip { gap: 4px; padding: 4px 6px; }
-    .app.at-home .wschip .wsname { display: inline-block; max-width: max(18vw, 150px); }
+    .app.at-home .wschip .wsname { display: inline-block; }
     header #lang .lfull { display: none; } header #lang .lshort { display: inline; }
     /* A long project name ("Highlands & Coast") shrinks with an ellipsis instead of pushing the language button to a second row. */
-    header .wschip { max-width: max(44px, calc(100vw - 284px)); min-width: 0; } header .grow { min-width: 0; }  /* a wrapping row never shrinks an item: cap it to what is left */
+    header .wschip { min-width: 0; } header .grow { min-width: 0; }  /* a wrapping row never shrinks an item: cap it to what is left */
     /* The reel-state chips wrap on a phone: the "›" between them and the divider landed at the ends of lines. */
     .seg .flow-sep, .seg .seg-gap { display: none; }
     .seg[role=toolbar] { gap: 6px; }
@@ -719,11 +692,10 @@
     --m-yellow: var(--larch); --m-green: var(--meadow); --m-cyan: var(--sky); --m-pink: var(--fire); --m-orange: var(--ember); --m-purple: var(--sky);
     --t-amber: var(--m-yellow); --t-green: var(--m-green); --t-red: var(--m-pink); }
   ::selection { background: var(--m-yellow); color: #000; }
-  :focus-visible { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--m-pink) !important; outline: none !important; }
+  :focus-visible { outline: 3px solid transparent !important; outline-offset: 2px; }  /* the ring itself is in 31-dense.css; Windows' high contrast mode drops shadows and paints this line instead */
   /* the frame */
   .topnav button::before { color: var(--m-cyan); } .topnav button.on::before { color: var(--t-bg); }
   #newsBtn, #newsBtn #newsNext { color: var(--m-cyan); }
-  #helpBtn { color: var(--m-purple); border-color: var(--m-purple) !important; }
   .appfoot .sb.m-ready .sbm { background: var(--m-green); } .appfoot .sb.m-busy .sbm { background: var(--m-orange); }
   .appfoot .sb.m-down .sbm { background: var(--m-pink); } .appfoot #sbNext .sbm { background: var(--m-cyan); }
   .appfoot #sbNext em { color: var(--m-cyan); }
@@ -825,7 +797,6 @@
   @media (max-width: 640px) {
     .probstrip { padding: 6px 10px; gap: 6px 8px; }
     .probstrip img, .probstrip .grow > span:not(:first-child) { display: none; }
-    .probstrip .grow { flex-basis: 100%; }
   }
   .probstrip img { width: 40px; height: auto; image-rendering: pixelated; }
   .probstrip .grow { flex: 1 1 260px; min-width: 0; }

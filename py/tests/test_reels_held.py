@@ -201,3 +201,13 @@ def test_the_cover_is_taken_while_the_headline_is_there():
     assert cover_at(hook(0.5, 0.9)) == 0.7, "a very short one: its middle"
     assert cover_at({**hook(0, 2.3), "coverAt": 5}) == 5.0, "a person's choice stands"
     assert cover_at({"beats": []}) == 2.4
+
+
+def test_the_first_stage_counts_forward_from_its_first_clip(capsys):
+    """30 Dec 2026: it said 1% with the same words for two minutes while the best moments were looked for."""
+    for i in range(3):
+        reels._clip_step(3, i, "grading the best moment of each clip")
+    for step in range(1, 7):
+        reels._clip_step(3, 3 + step, "grading a.mp4")
+    said = [line.split()[1] for line in capsys.readouterr().out.splitlines()]
+    assert said == ["0/9", "1/9", "2/9", "4/9", "5/9", "6/9", "7/9", "8/9", "9/9"]

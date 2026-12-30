@@ -273,6 +273,8 @@ def uses(project: dict) -> dict[str, list[str]]:
         # An explainer's visual style (BL-184): the one it was drawn or written with, so the next explainer's draw
         # (studio.explainer.pick_skin) prefers a skin people have not seen lately.
         "skin": [str(skin)] if project.get("kind") == "explainer" and (skin := project.get("skin") or (project.get("explainer") or {}).get("skin")) else [],
+        # How its closing picture is shown (studio.explainer.with_ending), chosen the same way.
+        "ending": [str(s["ending"]) for s in ((project.get("explainer") or {}).get("scenes") or [])[-1:] if isinstance(s, dict) and s.get("ending")] if project.get("kind") == "explainer" else [],
         # 7 Dec 2026: the seconds a reel shows (each SEG_S window of each clip, once rendered), its mood and story shape
         # (studio.arcs) and the treatments of its shots (reverse, slow, fast, punch), so a re-cut of the same clips
         # from other seconds, in another mood, counts as different and the same seconds again count as the same.

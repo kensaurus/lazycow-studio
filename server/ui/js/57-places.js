@@ -68,7 +68,8 @@ const ctAdd = () => (overviewLoaded && footNone() && !suMade() ? "#/home" : "#/f
 function ctNext() {
   const n = (id) => ctPlace(id).n || 0, ready = overview.reels.filter(readyToPost).length;
   const what = nextUp({ clips: overview.library?.ranch || overview.library?.total || 0, made: n("reels") + n("videos") + n("product") + n("photos"), review: n("review"), ready, booked: n("posting"), sent: n("posting/sent") });
-  const c = what === "review" ? n("review") : ready;
+  // Only these two say a number, so only they have words for one ("ct.go.wait1" stood on the key, 30 Dec 2026).
+  const c = { review: n("review"), book: ready }[what] ?? null;
   return { what, n: c, ...{ review: { href: "#/review", icon: "eye", kind: "open" }, book: { href: "#/posting", icon: "cal", kind: "open" }, add: { href: ctAdd(), icon: "plus", kind: "bring" },
     make: { href: "#/reels", icon: "clapper", kind: "make" }, wait: { href: "#/posting", icon: "cal", kind: "open" }, learn: { href: "#/results", icon: "wave", kind: "open" } }[what] };
 }

@@ -1,6 +1,6 @@
 # Reference
 
-Everything the [README](../README.md) leaves out: running from the code, every feature, accounts and settings. In plain words, with videos: [how to use Lazycow](user-guide.md). Page by page: the [handbook](handbook.md). How it works inside: [Architecture](architecture.md).
+Everything the [README](../README.md) leaves out: running from the code, every feature, accounts and settings. In plain words, with videos: [how to use Lazycow](user-guide.md). By what you do: [which one are you?](use-cases.md). Page by page: the [handbook](handbook.md). How it works inside: [Architecture](architecture.md).
 
 ## Quick start
 
@@ -30,7 +30,7 @@ No terminal, no Node, no Python to install first. Just like 1997, minus the CD.
 2. Open **README.TXT** first. Yes, really. It has the steps, and some jokes.
 3. Double-click **Start Lazycow** (Mac, the first time: open **Start Lazycow.command** once, then System Settings › Privacy & Security › **Open Anyway**; right-click › Open stopped working in macOS 15). If Windows says "Windows protected your PC", choose **More info › Run anyway**: the file is new, not bad. You can read every line in [`scripts/bootstrap/windows.ps1`](../scripts/bootstrap/windows.ps1). On Linux, open a terminal in the unzipped folder and run `bash scripts/bootstrap/linux.sh` (or skip the zip: `npx lazycow install` does all of it).
 4. A blue 1997-style setup screen asks where to keep the studio's work and where your footage is, then downloads pinned copies of Node, Python and ffmpeg (each checked against its SHA-256, kept in your user folder, no admin rights). It takes 10 to 30 minutes and downloads about 1.3 GB in all: about 0.65 GB during setup, and the 0.6 GB footage-search model the first time it searches.
-5. The studio opens, and Lazy Kenji shows you around. Next time, double-click **Lazycow Studio** on your desktop.
+5. The studio opens and asks what you do ([what to write](use-cases.md)). Next time, double-click **Lazycow Studio** on your desktop.
 
 Windows 10/11 (64-bit), a Mac with Apple silicon and macOS 14+, or 64-bit Linux (x86_64 or ARM) with glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 or newer; no sudo, and the menu entry goes in `~/.local/share/applications`). If anything goes wrong, double-click Start Lazycow again: it carries on where it stopped, and `setup.log` says what happened. How it works: [scripts/bootstrap/README.md](../scripts/bootstrap/README.md).
 
@@ -96,23 +96,15 @@ Both are optional. By default everything the studio makes goes in `./data` besid
 
 ## Use it from your AI tool
 
-Start the studio first. Then add it to your tool in one click, or one line in Claude Code:
-
-[![Claude Desktop: download lazycow.mcpb](https://img.shields.io/badge/Claude_Desktop-lazycow.mcpb-D97757?logo=claude&logoColor=white)](https://github.com/kensaurus/lazycow-studio/releases/latest/download/lazycow.mcpb)
-[![Add lazycow to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=lazycow&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsImxhenljb3ciLCJtY3AiXX0%3D)
-[![Install lazycow in VS Code](https://img.shields.io/badge/VS_Code-Install_lazycow-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522lazycow%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522lazycow%2522%252C%2522mcp%2522%255D%257D)
+Start the studio first. Then, for Claude Code:
 
 ```
 claude mcp add --scope user lazycow -- npx -y lazycow mcp
 ```
 
-![Claude Code asks "what is waiting for my review?"; the lazycow MCP server lists the 15 reels waiting and says approving stays with you](img/tour/07-agent.webp)
+This needs Node 20 or newer on your PATH. The double-click setup keeps its own Node out of your PATH, so there use the lines in the studio's **Settings › Claude & API** instead: they have your paths filled in.
 
-- **Claude Desktop:** open the downloaded `lazycow.mcpb` to install it as an extension. If the double-click setup installed the studio, leave its settings empty: it finds the port and token in the studio's `.env`. Otherwise, pick the studio folder.
-- **Cursor, VS Code, Claude Code** and any other MCP client run `npx -y lazycow mcp` (`{ "mcpServers": { "lazycow": { "command": "npx", "args": ["-y", "lazycow", "mcp"] } } }`), which needs Node 20 or newer on your PATH. The double-click setup keeps its own Node out of your PATH, so use the lines in the studio's **Settings › Claude & API** instead: they have your paths filled in.
-- **No MCP?** The same studio over HTTP: [OpenAPI 3.1](openapi.yaml), or `npx lazycow api GET /api/overview`.
-
-The agent can check the studio, make reels, plan posts and publish approved reels. It has no approve tool. Every tool: [docs/mcp.md](mcp.md).
+The agent can check the studio, make reels, plan posts and publish approved reels. It has no approve tool. Claude Desktop, Cursor and VS Code in one click, and every tool: [mcp.md](mcp.md). **No MCP?** The same studio over HTTP: [OpenAPI 3.1](openapi.yaml), or `npx lazycow api GET /api/overview`.
 
 **Self-host with Docker.** From a clone, put an API token of 24 characters or more in `.env` (the studio will not start without one), then `docker compose up -d` runs it in a container (image `ghcr.io/kensaurus/lazycow-studio`). Footage folder, port and updates: [docs/self-host.md](self-host.md).
 
@@ -128,8 +120,8 @@ The agent can check the studio, make reels, plan posts and publish approved reel
 | **Reel style** | The type pairing, colours, how the words arrive, the end card, and the colour grade. Each new reel draws its own. | the reel editor's **Type, colours and motion**, or **Surprise me** |
 | **Approve** | Your yes. Only approved reels are booked or posted. | **Approve** in the editor, after you watch the reel |
 | **Booking** | A post held for a set time, on the network or by the studio | **Post › Plan posts**, or **Runs by itself** |
-| **Version** | A better cut of a reel that is already booked, made beside the live one | **Review › Better versions › Use the new version** or **Keep the live one** |
-| **Swap** | The studio replaces an older booking with the newest approved render, at the same time slot | **Swap them by themselves** on the Posting page |
+| **Version** | A better cut of a reel that is already booked, made beside the live one | **Review › Better versions › Switch to the new version** or **Keep the live one** |
+| **Swap** | The studio replaces an older booking with the newest approved render, at the same time slot | **Post › Runs by itself › Swap in the newest version by itself** |
 | **App video** | An intro video for an app, from its store page, its website or your screenshots ([how](product-kit.md)) | **Make › App videos** |
 | **Long video** | A 5 to 15 minute (10 by default), 16:9 YouTube video from a trip, in parts with chapters | **Make › Long videos** |
 | **Photo post** | A carousel (and a Story to share it) made from your photos in one of 22 looks, previewed per network with its captions | **Make › Photo posts** |
@@ -155,7 +147,7 @@ flowchart LR
   R -- Approve --> B[Book<br/>one post a day<br/>per network]
   B --> P[Posted<br/>YouTube, Facebook, Bluesky,<br/>TikTok, LINE ...]
   B -. a better cut is made .-> V{Versions:<br/>a person picks}
-  V -- Use the new version --> S[Swap the bookings<br/>same time slot]
+  V -- Switch to the new version --> S[Swap the bookings<br/>same time slot]
   S --> P
   T --> L[Long videos<br/>a trip in 16:9 parts]
   L --> Y[YouTube<br/>private, unlisted, public<br/>or on a schedule]
@@ -171,9 +163,9 @@ This is the one rule the studio never breaks.
 
 - A new reel is a draft. It cannot be booked, uploaded or posted until a person presses **Approve**.
 - A reel with a face in it cannot be approved until someone confirms the person agreed (**Consent OK**), or blurs the face.
-- A reel whose AI review found words over the wrong picture waits until a person re-cuts it or ticks **I checked the words**. There is no "approve all".
+- A reel whose AI review found words over the wrong picture waits until a person re-cuts it or presses **I checked the words: approve**. There is no "approve all" button.
 - When a reel's words change, it goes back to review.
-- A new version replaces a booked reel only when a person presses **Use the new version**.
+- A new version replaces a booked reel only when a person presses **Switch to the new version**.
 - AI tools, agents and scripts can make drafts and suggest changes. They cannot approve.
 
 ## Everything stays on your computer
@@ -204,19 +196,7 @@ A 9-clip reel takes about 6 to 7 minutes on a 32-thread desktop, and roughly twi
 
 ## More, when you need it
 
-<details>
-<summary><b>First run, in order</b></summary>
-
-1. **System** (top bar): every line green or amber. A red line says what is missing.
-2. **Footage › Add footage › Choose a folder**: pick your footage. Tagging starts by itself.
-3. **Settings › General › This project**: your name, link, hashtags, and words the studio must never use.
-4. **Make › New video**: pick the ready-made story closest to your place. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
-5. **Make reels**, then **Review** each one: watch, trim, swap clips, then **Approve** or **Reject**.
-6. **Settings › Accounts**: connect each network once. **Post › Plan posts** books approved reels: at most one a day and five a week per network.
-
-The short guide with videos is [user-guide.md](user-guide.md); every page and task is in [handbook.md](handbook.md).
-
-</details>
+The first run, in order: [your first reel](first-reel.md), then [what to set once](handbook.md#your-first-day).
 
 <details>
 <summary><b>Try it with a made-up brand</b></summary>

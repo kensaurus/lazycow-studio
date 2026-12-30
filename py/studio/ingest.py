@@ -11,7 +11,9 @@ NOTES: A file whose size and mtime already match is left alone, including its ha
 """
 from __future__ import annotations
 
+import contextlib
 import re
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -99,6 +101,12 @@ def _proxy(src: Path, asset_id: int) -> Path | None:
     return dest
 
 
+def _look_again(con, asset_id: int) -> None:
+    """A file that changed is looked at again when the first look failed: it was still being copied then (library.scan)."""
+    with contextlib.suppress(sqlite3.OperationalError):  # nothing was tagged yet: no such table
+        con.execute("DELETE FROM library WHERE asset_id = ? AND emb IS NULL", (asset_id,))
+
+
 def ingest(
     source: Path,
     do_hash: bool = True,
@@ -110,16 +118,10 @@ def ingest(
     """Catalog every media file under source, or just `paths` when given."""
     ensure_dirs()
     seen = 0
-    added = 0
+    added = unread = 0
     with connect_autocommit() as con:
-        for path in paths if paths is not None else iter_media(source):
-            if only and only.lower() not in str(path).lower():
-                continue
-            if lens_extra(path):  # a pair's _10_ lens / an LRV_ proxy handed in by path
-                continue
-            if limit is not None and seen >= limit:
-                break
-            seen += 1
+        def one(path: Path) -> bool:
+            """Catalogs one file; True when it was new or had changed."""
             stat = path.stat()
             row = con.execute("SELECT id, size, mtime, sha256, proxy_path FROM assets WHERE path = ?", (str(path),)).fetchone()
             if row and row["size"] == stat.st_size and abs((row["mtime"] or 0) - stat.st_mtime) < 1:
@@ -130,10 +132,10 @@ def ingest(
                     proxy = _proxy(path, asset_id)
                     if proxy:
                         con.execute("UPDATE assets SET proxy_path = ? WHERE id = ?", (str(proxy), asset_id))
-                continue
+                return False
             if path.suffix.lower() in VIDEO | PHOTO and not is_camera_file(path):
                 print(f"left out {path.name}: it is not a photo or a video, whatever its name says", flush=True)
-                continue
+                return False
             kind = "video" if path.suffix.lower() in VIDEO else "photo" if path.suffix.lower() in PHOTO else "telemetry"
             fields = {
                 "path": str(path),
@@ -157,7 +159,7 @@ def ingest(
                 probed = probe_video(path)
                 if probed.pop("refused", False):
                     print(f"left out {path.name}: it is not a video, whatever its name says", flush=True)
-                    continue
+                    return False
                 fields.update(probed)
             elif kind == "photo":
                 fields.update({k: v for k, v in exif_photo(path).items() if k in fields or k in ("lat", "lon", "captured_at", "width", "height")})
@@ -180,7 +182,8 @@ def ingest(
                      duration=excluded.duration, codec=excluded.codec, camera=COALESCE(excluded.camera, assets.camera)""",
                 fields,
             )
-            added += 1
+            if row:
+                _look_again(con, row["id"])
             asset_id = con.execute("SELECT id FROM assets WHERE path = ?", (str(path),)).fetchone()["id"]
             if kind == "telemetry":  # a DJI flight log: its rows wait under its own id; join_srt below hands them to its video
                 con.execute("DELETE FROM telemetry WHERE asset_id = ?", (asset_id,))
@@ -192,6 +195,21 @@ def ingest(
                 proxy = _proxy(path, asset_id)
                 if proxy:
                     con.execute("UPDATE assets SET proxy_path = ? WHERE id = ?", (str(proxy), asset_id))
+            return True
+
+        for path in paths if paths is not None else iter_media(source):
+            if only and only.lower() not in str(path).lower():
+                continue
+            if lens_extra(path):  # a pair's _10_ lens / an LRV_ proxy handed in by path
+                continue
+            if limit is not None and seen >= limit:
+                break
+            seen += 1
+            try:
+                added += one(path)
+            except OSError as err:  # one file that is open elsewhere, or gone since it was listed, never stops the others
+                unread += 1
+                print(f"left out for now {path.name}: it could not be read ({err.strerror or err}). The next scan tries it again.", flush=True)
         # A drone video takes its own log's first fix (same name, same folder); then files with no position take one
         # from a GPS file filmed close in time (studio.gps; estimates are kept apart and recomputed every run).
         from studio import gps
@@ -199,4 +217,4 @@ def ingest(
         gps.join_srt(con)
         if added:
             gps.estimate_all(con)
-    return {"seen": seen, "upserted": added}
+    return {"seen": seen, "upserted": added, **({"unread": unread} if unread else {})}

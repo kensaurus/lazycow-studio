@@ -30,6 +30,7 @@ each post instead.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import sys
@@ -39,6 +40,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from studio.config import DATA
+from studio.lock import only
 from studio.onerow import one_row
 
 STORE = DATA / "comments.json"
@@ -48,6 +50,8 @@ AUTO_WAIT = 20 * 60      # seconds a comment waits before an answer goes out by 
 AUTO_MAX_AGE = 3 * 86400  # an old question is the owner's to answer, not the timer's
 DEFAULT_CAP = 6          # answers sent by themselves in a day, all networks together
 MAX_REPLY = 1000         # characters; Bluesky's own limit (300 graphemes) is checked when sending there
+LOCK_WAIT = 20           # seconds one process waits for another that writes the list
+SENDING_MAX = 180        # seconds a reply may take to go out; after that a person may send it again
 FORCE_SSL = "https://www.googleapis.com/auth/youtube.force-ssl"
 YT_API = "https://www.googleapis.com/youtube/v3"
 JST = timezone(timedelta(hours=9))
@@ -289,6 +293,65 @@ def _save(data: dict) -> None:
     tmp = STORE.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(STORE)
+
+
+@contextlib.contextmanager
+def _change():
+    """The list, to be changed and written as one step. Reading the networks takes up to a minute and a person answers
+    meanwhile, in another process: written back from an old copy, the list forgot that answer and it was sent again."""
+    STORE.parent.mkdir(parents=True, exist_ok=True)
+    with only(STORE.parent, "comments.lock", LOCK_WAIT) as mine:
+        if not mine:
+            raise CommentsError("the list of comments is busy; try again in a moment", "busy", 409)
+        data = _load()
+        yield data
+        _save(data)
+
+
+def _claim(ident: str, by_hand: bool) -> dict:
+    """Marks a comment as being answered before the reply leaves, so that no other process, and no later run, sends a second one."""
+    with _change() as data:
+        item = data["items"].get(ident)
+        if not item:
+            raise CommentsError("no such comment; check again", "not_found", 404)
+        if item.get("reply"):
+            raise CommentsError("this comment has a reply from the studio already", "answered", 409)
+        was = _when(item.get("sending"))
+        if was and (not by_hand or (_now() - was).total_seconds() < SENDING_MAX):
+            raise CommentsError("a reply to this comment is going out right now", "busy", 409)
+        item["sending"] = _iso(_now())
+        item.pop("autoError", None)
+        return dict(item)
+
+
+def _refused(err: Exception) -> bool:
+    """The network said no, so nothing is out. A cut line, a timeout or a server's own fault (5xx) says nothing about it."""
+    from studio.connectors.kit import Unsure, may_have_arrived
+
+    return (isinstance(err, (CommentsError, RuntimeError, ValueError, OSError)) and not isinstance(err, Unsure)
+            and not may_have_arrived(err) and not re.search(r"\b5\d\d\b", str(err)))
+
+
+def _send(item: dict, text: str, auto: bool) -> dict:
+    """One claimed reply: sent, then written down. A clear no from the network frees the comment; no answer at all leaves it
+    marked, because the reply may be out: only a person sends it again."""
+    try:
+        got = REPLY[item["network"]](item, text)
+    except Exception as err:
+        with _change() as data:
+            kept = data["items"].get(item["id"], {})
+            if _refused(err):
+                kept.pop("sending", None)
+                kept["autoError"] = str(err)[:200]
+            else:
+                kept["autoError"] = f"The reply may be out: look at the comment before you send it again. ({str(err)[:120]})"
+        raise
+    with _change() as data:
+        kept = data["items"].setdefault(item["id"], {k: v for k, v in item.items() if k != "sending"})
+        kept.pop("sending", None)
+        kept.update(reply={"text": text, "at": _iso(_now()), "auto": auto, "id": got.get("id")}, answered=True)
+        data["sent"].append({"at": _iso(_now()), "id": item["id"], "auto": auto, "author": item.get("author"), "network": item["network"], **({"text": text} if auto else {})})
+        return kept
 
 
 def _merge(data: dict, found: list[dict]) -> int:
@@ -609,8 +672,7 @@ def check(req: dict | None = None) -> dict:
     """Read every network's new comments, then (when the owner turned it on) answer the plain questions.
     {auto: false} only reads: what an agent asks for (server/mcp.mjs list_comments) never sends a reply."""
     req = req or {}
-    data = _load()
-    new_total = 0
+    new_total, read = 0, {}
     for net, fetch in FETCH.items():
         try:
             found, state = fetch()
@@ -618,13 +680,15 @@ def check(req: dict | None = None) -> dict:
             found, state = [], {"ok": False, "say": str(err)}
         except Exception as err:  # noqa: BLE001 - one network down never stops the others
             found, state = [], {"ok": False, "say": f"{type(err).__name__}: {str(err)[:160]}"}
-        new_total += _merge(data, found)
+        read[net] = (found, state, _iso(_now()))
+    with _change() as data:
         # what the list keeps (the last KEEP_DAYS): "100 comments" read on old videos showed beside an empty list
         cut = _now() - timedelta(days=KEEP_DAYS)
-        kept = sum(1 for c in found if (_when(c.get("at")) or _now()) >= cut)
-        data["networks"][net] = {**state, "checked": _iso(_now()), "count": kept, "older": len(found) - kept}
-    data["checked"] = _iso(_now())
-    _save(data)
+        for net, (found, state, at) in read.items():
+            new_total += _merge(data, found)
+            kept = sum(1 for c in found if (_when(c.get("at")) or _now()) >= cut)
+            data["networks"][net] = {**state, "checked": at, "count": kept, "older": len(found) - kept}
+        data["checked"] = _iso(_now())
     sent = auto_answer() if data["settings"].get("auto") and req.get("auto") is not False else []
     out = view()
     out["new"] = new_total
@@ -643,6 +707,8 @@ def auto_ok(item: dict, d: dict, data: dict, now: datetime | None = None) -> str
     at = _when(item.get("at"))
     if item.get("answered") or item.get("skipped") or item.get("reply"):
         return "answered"
+    if item.get("sending"):
+        return "a reply may be out already"
     if item.get("kind") != "question":
         return "not a question"
     if item.get("network") == "gbp":
@@ -672,29 +738,24 @@ def auto_ok(item: dict, d: dict, data: dict, now: datetime | None = None) -> str
 
 
 def auto_answer(now: datetime | None = None) -> list[dict]:
-    data = _load()
     ans = answers()
     sent = []
-    for item in sorted(data["items"].values(), key=lambda x: x.get("at") or ""):
-        d = draft(item, ans)
-        if auto_ok(item, d, data, now):
+    for ident in [i["id"] for i in sorted(_load()["items"].values(), key=lambda x: x.get("at") or "")]:
+        data = _load()  # one at a time, each from the list as it is now: a person may have answered since
+        item = data["items"].get(ident)
+        d = draft(item, ans) if item else {}
+        if not item or auto_ok(item, d, data, now):
             continue
         try:
-            got = REPLY[item["network"]](item, d["text"])
-        except Exception as err:  # noqa: BLE001 - leave it for the owner, say why
-            item["autoError"] = str(err)[:200]
+            _send(_claim(ident, False), d["text"], True)
+        except Exception:  # noqa: BLE001 - left for the owner; the comment says why (_send)
             continue
-        item["reply"] = {"text": d["text"], "at": _iso(_now()), "auto": True, "id": got.get("id")}
-        item["answered"] = True
-        data["sent"].append({"at": _iso(_now()), "id": item["id"], "auto": True, "author": item.get("author"), "network": item["network"], "text": d["text"]})
-        sent.append({"id": item["id"], "network": item["network"], "text": d["text"]})
-        _save(data)  # one at a time: a crash never sends the same answer twice
+        sent.append({"id": ident, "network": item["network"], "text": d["text"]})
     return sent
 
 
 def reply(req: dict) -> dict:
-    data = _load()
-    item = data["items"].get(str(req.get("id") or ""))
+    item = _load()["items"].get(str(req.get("id") or ""))
     if not item:
         raise CommentsError("no such comment; check again", "not_found", 404)
     text = _plain(str(req.get("text") or ""))
@@ -706,28 +767,23 @@ def reply(req: dict) -> dict:
         raise CommentsError("this comment has a reply from the studio already", "answered", 409)
     if item["network"] not in REPLY:
         raise CommentsError(f"{item['network']}: answer on the network itself", "unsupported")
-    got = REPLY[item["network"]](item, text)
-    item["reply"] = {"text": text, "at": _iso(_now()), "auto": False, "id": got.get("id")}
-    item["answered"] = True
-    data["sent"].append({"at": _iso(_now()), "id": item["id"], "auto": False, "author": item.get("author"), "network": item["network"]})
-    _save(data)
-    return {"ok": True, "item": _item_view(item, answers())}
+    done = _send(_claim(item["id"], True), text, False)
+    return {"ok": True, "item": _item_view(done, answers())}
 
 
 def skip(req: dict) -> dict:
-    data = _load()
-    item = data["items"].get(str(req.get("id") or ""))
-    if not item:
-        raise CommentsError("no such comment", "not_found", 404)
-    item["skipped"] = req.get("on") is not False
-    _save(data)
+    with _change() as data:
+        item = data["items"].get(str(req.get("id") or ""))
+        if not item:
+            raise CommentsError("no such comment", "not_found", 404)
+        item["skipped"] = req.get("on") is not False
     return {"ok": True, "item": _item_view(item, answers())}
 
 
 def settings(req: dict) -> dict:
-    data = _load()
+    new = {}
     if "auto" in req:
-        data["settings"]["auto"] = req.get("auto") is True
+        new["auto"] = req.get("auto") is True
     if "cap" in req:
         try:
             cap = int(req.get("cap"))
@@ -735,8 +791,9 @@ def settings(req: dict) -> dict:
             raise CommentsError("cap: a whole number from 1 to 30", "bad_input") from None
         if not 1 <= cap <= 30:
             raise CommentsError("cap: a whole number from 1 to 30", "bad_input")
-        data["settings"]["cap"] = cap
-    _save(data)
+        new["cap"] = cap
+    with _change() as data:
+        data["settings"].update(new)
     return view()
 
 

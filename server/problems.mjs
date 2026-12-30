@@ -64,6 +64,34 @@ function statusOf(reviews, slug) {
 }
 
 /**
+ * Booked, but the reel is not approved. A post the studio sends itself waits (`waits`); one that is booked on the network
+ * goes out there with the video it was booked with (`old`: a reel that was changed since shows its old version); a reminder
+ * is the person's own (`hand`). The soonest first. late: its time has passed and it still waits (up to 14 days). Long
+ * videos and photo-post Stories have no such review: a Story's gate is the face check at booking (py/studio/stills.py).
+ * @returns {{slug: string, status: string|null, days: number, late: boolean, posts: {id: number, network: string, at: string, what: string}[]}[]}
+ */
+export function bookedUnapproved(posts = [], reviews = [], now = Date.now()) {
+  const bySlug = new Map();
+  for (const p of posts) {
+    const t = Date.parse(p.at), what = { scheduled: "old", queued: "waits", planned: "hand" }[p.status];
+    if (!what || !(t > (what === "waits" ? now - 14 * DAY : now)) || /^vlog-/.test(p.slug || "") || p.network === "photo-story" || p.network === "all") continue;
+    const slug = String(p.slug || "").replace(/^story-/, "");
+    (bySlug.get(slug) || bySlug.set(slug, []).get(slug)).push({ id: p.id, network: p.network, at: p.at, what });
+  }
+  const out = [];
+  for (const [slug, list] of bySlug) {
+    const status = statusOf(reviews, slug);
+    if (status === "approved") continue;
+    list.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    const left = Date.parse(list[0].at) - now;
+    out.push({ slug, status, days: Math.max(0, Math.floor(left / DAY)), late: left <= 0, posts: list });
+  }
+  return out.sort((a, b) => Date.parse(a.posts[0].at) - Date.parse(b.posts[0].at));
+}
+const inDays = (n) => (n < 1 ? "within a day" : n === 1 ? "in 1 day" : `in ${n} days`), inDaysJa = (n) => (n < 1 ? "24時間以内" : `あと${n}日`);
+const netsOf = (list, what) => [...new Set(list.filter((p) => p.what === what).map((p) => netName(p.network)))];
+
+/**
  * The problems that are true now. posts: /api/posts rows; reviews: review-list rows; parts: /api/vlogs parts.
  * Returns [{ id, level, title, detail, fix: { label, href }, dismissable }].
  */
@@ -206,6 +234,22 @@ export function numbersJobProblem(slug, { detail = "", detailJa = "" } = {}) {
   };
 }
 
+/** A post to one network that ended in an error: which video, where, why, and what to do. swap: a booking was to get the new video. */
+export function postJobProblem(slug, { title, name, reason = "", swap = false }) {
+  const why = String(reason).replace(/^\w*(?:Error|Exception): /, "").trim() || "It stopped with an error.";
+  const away = /not connected|sign(?:ed)? ?(?:in|out)|unauthori[sz]ed|invalid_grant|token.*(?:expired|revoked)|\b401\b/i.test(why);
+  const next = `${swap ? "The booking is still there, with the old video. " : ""}${away ? `Connect ${name} under Settings › Accounts.` : "The log has the details."}${swap ? " The swap is tried again by itself, at most 3 times." : ""}`;
+  const nextJa = `${swap ? "予約は前の動画のまま残っています。" : ""}${away ? `設定 › アカウントで${name}をつないでください。` : "くわしくはログにあります。"}${swap ? "差し替えは自動でやり直します（3回まで）。" : ""}`;
+  return {
+    id: `job:${slug}`, level: "red", dismissable: true,
+    title: swap ? `“${title}” is not swapped on ${name} yet` : `“${title}” did not go to ${name}`,
+    detail: `${why.replace(/[.。]?$/, ".")} ${next}`.slice(0, 400),
+    fix: away ? { label: `Connect ${name}`, href: "#/accounts" } : { label: "See the log", href: "#/log/activity" },
+    ja: { title: swap ? `「${title}」は${name}でまだ差し替わっていません` : `「${title}」を${name}に送れませんでした`,
+      detail: `${away ? `${name}につながっていません。` : `${why.replace(/[.。]?$/, "。")}`}${nextJa}`.slice(0, 400), fix: away ? `${name}をつなぐ` : "ログを見る" },
+  };
+}
+
 /** Is a backup due? `settings` is <data>/backup.json ({on}), `last` <data>/backup-last.json ({at, ok}). Once in 24 hours; a failed one again after 6. */
 export function backupDue(settings = {}, last = {}, now = Date.now()) {
   if (settings.on === false) return false;
@@ -256,24 +300,19 @@ export function zoneProblem(zone, now = Date.now()) {
 
 export function findProblems({ posts = [], reviews = [], parts = [], connections = {}, perf = null, reach = null, aiHealth = null, readErrors = {}, backup = null, zone = null, asks = null, now = Date.now() } = {}) {
   const out = [backupProblem(backup), zoneProblem(zone, now)].filter(Boolean);
-  // 1. Booked, but the reel is not approved: the studio posts and swaps only approved reels. Photo-post Stories are not
-  //    reels and have no review: their gate is the face check at booking (py/studio/stills.py, BL-095), and they go out
-  //    without an approval (24 Nov: every booked photo set showed as "booked but not approved").
-  const ahead = posts.filter((p) => SENT.has(p.status) && Date.parse(p.at) > now && !/^vlog-/.test(p.slug || "") && p.network !== "photo-story");
-  const bySlug = new Map();
-  for (const p of ahead) (bySlug.get(p.slug) || bySlug.set(p.slug, []).get(p.slug)).push(p);
-  for (const [slug, list] of bySlug) {
-    const st = statusOf(reviews, slug);
-    if (st === "approved") continue;
-    list.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-    const first = list[0];
+  // 1. Booked, but the reel is not approved (bookedUnapproved): what waits, and what goes out with its old video.
+  for (const { slug, days, late, posts: list } of bookedUnapproved(posts, reviews, now)) {
+    const first = list[0], old = netsOf(list, "old"), waits = netsOf(list, "waits"), n = list.length;
     out.push({
       id: `unapproved:${slug}`, level: "red",
       title: `${slug} is booked but not approved`,
-      detail: `${list.length} booked post${list.length === 1 ? "" : "s"}, the next on ${first.network} at ${when(first.at)}. The studio only posts and updates approved reels, so ${list.length === 1 ? "it waits" : "they wait"} until you approve it${st ? ` (now "${st}")` : ""}. If it shows people, press Consent OK first.`,
+      detail: `${n} booked post${n === 1 ? "" : "s"}, the ${late ? "first" : "next"} on ${netName(first.network)} at ${when(first.at)} (${late ? "late" : inDays(days)}). `
+        + (waits.length ? `${nList(waits)}: ${n === 1 ? "it waits" : "waits"} until you approve it. ` : "") + (old.length ? `${nList(old)}: goes out with the video it was booked with. ` : "")
+        + (old.length ? "Watch the video and approve it, then swap the booking for this version." : "Watch the video and approve it: it goes out as booked."),
       fix: { label: "Open the reel", href: `#/reel/${slug}` }, dismissable: false,
       ja: { title: `${slug}は予約済みですが、まだ承認されていません`,
-        detail: `予約済みの投稿${list.length}件、次は${first.network}で${whenJa(first.at)}。スタジオは承認済みのリールだけを投稿・更新するので、承認するまで待ちます${st ? `（今は「${st}」）` : ""}。人が映っている場合は、先に「同意OK」を押してください。`,
+        detail: `予約済みの投稿${n}件、${late ? "最初" : "次"}は${netName(first.network)}で${whenJa(first.at)}（${late ? "時間を過ぎています" : inDaysJa(days)}）。`
+          + (waits.length ? `${waits.join("・")}は、承認するまで待ちます。` : "") + (old.length ? `${old.join("・")}は、予約したときの動画のまま公開されます。` : "") + (old.length ? "動画を見て承認し、そのあと予約をこの動画に差し替えてください。" : "動画を見て承認すると、予約どおりに公開されます。"),
         fix: "リールを開く" },
     });
   }

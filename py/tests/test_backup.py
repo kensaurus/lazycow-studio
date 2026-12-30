@@ -345,3 +345,44 @@ def test_one_place_makes_the_posts_table():
 
     makers = [f.name for f in (ROOT / "py" / "studio").glob("*.py") if "CREATE TABLE IF NOT EXISTS posts" in f.read_text(encoding="utf-8")]
     assert makers == ["db.py"]
+
+
+def _post(pid):
+    return next(p for p in posting.posts() if p["id"] == pid)
+
+
+def test_a_restore_does_not_post_again_what_went_out_since(studio):
+    """The backup is of this morning: a post it still holds as waiting went out at noon. Put back as it was, the studio sent
+    it a second time, or planned the video again."""
+    from datetime import datetime, timedelta
+
+    from studio import live
+
+    now = datetime.now().astimezone()
+    sent = posting.queue("bread-2", "bluesky", (now - timedelta(minutes=20)).isoformat(timespec="minutes"))
+    waits = posting.queue("bread-3", "bluesky", (now + timedelta(days=2)).isoformat(timespec="minutes"))
+    made = backup.make()
+    posting.settle(sent, "posted", "https://example.com/p/1", "r1")
+    posting.drop(waits)
+    later = posting.record("bread-4", "youtube", "scheduled", (now + timedelta(days=3)).isoformat(timespec="minutes"), "abcDEF12345")
+    out = backup.restore(made["file"])
+    assert _post(sent)["status"] == "posted" and _post(sent)["url"].endswith("/p/1")
+    assert [p["remote_id"] for p in posting.posts() if p["slug"] == "bread-4"] == ["abcDEF12345"] and later
+    assert _post(waits)["status"] == "queued"  # taken away here only: back, as asked
+    assert out["carried"] == 2 and not posting.due() and live.catch_up() == {"send": [], "missed": []}
+
+
+def test_a_restore_onto_a_new_disk_asks_about_what_was_due_since(studio, monkeypatch):
+    """Nothing is left to ask: a post that was due after the backup may be out, so a person looks before it is sent."""
+    from datetime import datetime, timedelta
+
+    now = datetime.now().astimezone()
+    pid = posting.queue("bread-2", "bluesky", (now - timedelta(minutes=20)).isoformat(timespec="minutes"))
+    old = posting.queue("bread-3", "bluesky", (now - timedelta(hours=9)).isoformat(timespec="minutes"))
+    real = backup._write_zip
+    monkeypatch.setattr(backup, "_write_zip", lambda final, started, catalog=True: real(final, now - timedelta(hours=5), catalog))
+    made = backup.make()
+    monkeypatch.setattr(backup, "_write_zip", real)
+    (studio / "data" / "catalog" / "catalog.sqlite").unlink()
+    assert backup.restore(made["file"])["look"] == 1
+    assert posting.maybe_out(_post(pid)) and _post(old)["status"] == "queued" and pid not in [p["id"] for p in posting.due()]

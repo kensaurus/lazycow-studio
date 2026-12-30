@@ -13,7 +13,7 @@ function spLoad() {
   sp.asking = (async () => {
     do {
       sp.again = false; const n = sp.n;
-      try { const v = await api("/api/setup?plan=1"); if (n !== sp.n) { sp.again = true; continue; } sp.v = v; } catch (e) { sp.v = { waiting: null, last: null, groups: {}, ...sp.v, gone: e.message }; }  // while the studio starts again, what was known stays
+      try { const v = await api(`/api/setup?plan=1&lang=${lang}`); if (n !== sp.n) { sp.again = true; continue; } sp.v = v; } catch (e) { sp.v = { waiting: null, last: null, groups: {}, ...sp.v, gone: e.message }; }  // while the studio starts again, what was known stays
       const w = sp.v.waiting, id = w?.id || "";
       if (id !== sp.seen) { if (id && w.by !== "chat" && !spHere() && !cvIsOpen()) toast(`${ico("check", "sm")} ${esc(tr("sp.come"))} <button type="button" class="linkish" data-cvopen data-kind="open">${esc(tr("as_v.see"))}</button>`, 12000); Object.assign(sp, { seen: id, off: new Set(), err: "" }); }
       spPaint(); spHas();

@@ -1151,6 +1151,7 @@ paths:
       description: More in docs/one-prompt-setup.md.
       parameters:
         - { name: plan, in: query, description: "1: only the waiting plan and the last one.", schema: { type: string, enum: ["1"] } }
+        - { name: lang, in: query, description: "The chat's built-in questions and answers in this language, whichever they were asked in. An agent's own words stay as they are.", schema: { type: string, enum: [en, ja] } }
       responses:
         "200":
           description: The settings and the plans.
@@ -1184,7 +1185,7 @@ paths:
                 about: { type: string, enum: [kind, name, networks, pace, prices, zone, story], description: "ask: which of its questions the chat asks next." }
                 sets: { type: string, description: "say: the setting the question on the page is about. When another question is open by now, the answer is refused (409, conflict) and nothing is taken." }
                 text: { type: string, maxLength: 600, description: "say: one answer in the chat." }
-                lang: { type: string, enum: [en, ja], description: "open, ask, say." }
+                lang: { type: string, enum: [en, ja], description: "open, ask, here, say: the language of the page that asks." }
                 help: { type: boolean, description: "open: the chat answers questions about the studio, also where nothing is set up yet." }
                 add: { type: boolean, description: "propose: more of the plan that waits." }
                 say: { type: string, maxLength: 400, description: "propose with add: a sentence for the person." }
@@ -1533,12 +1534,95 @@ paths:
       summary: Approve a reel (a person's action in the studio; python -m studio approve).
       description: Matched by the POST /api/<action> catch-all. Approve is blocked while faces are on camera without consent, unless the render blurred faces. Answers once the reel is approved; its files are then copied to the ready folder by a job of their own (`ready-<slug>`).
       parameters: [{ $ref: "#/components/parameters/Origin" }]
-      requestBody: { $ref: "#/components/requestBodies/ReviewSlug" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { type: string, pattern: "^[a-z0-9-]+$", example: story-office-1107, description: "The reel's slug, with or without the story- prefix that /api/drafts shows. A name no draft has is refused with 400." }
+                consent: { type: boolean, description: "true: a person says that everybody in this reel agreed to be filmed. Kept with the reel." }
+                seen: { type: object, additionalProperties: true, description: "updated and status of the reel as /api/overview gave them to the person: refused (409) when it was made again or decided since." }
       responses:
         "200": { $ref: "#/components/responses/ReviewOk" }
         "400": { $ref: "#/components/responses/ReviewFailed" }
         "403": { $ref: "#/components/responses/Forbidden" }
-        "409": { description: "The AI review found words over the wrong picture and nobody checked them (`wordsChecked`), or a shot has a new picture that is not in the video yet." }
+        "409": { description: "The AI review found words over the wrong picture and nobody checked them (`wordsChecked`), or a shot has a new picture that is not in the video yet, or the reel changed since the person saw it (`seen`)." }
+  /api/reels/approve:
+    post:
+      tags: [Reels and render queue]
+      operationId: approveReels
+      summary: Approve up to 50 reels, note consent and swap their old bookings (a person's action).
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slugs]
+              properties:
+                slugs: { type: array, minItems: 1, maxItems: 50, items: { type: string } }
+                consent: { type: boolean, description: "true: a person says that everybody in these reels agreed to be filmed. Kept with each reel that shows people." }
+                seen: { type: object, additionalProperties: { type: object, additionalProperties: true }, description: "For each slug, updated and status as /api/overview gave them: a reel made again or decided since is refused (code changed)." }
+                words: { type: array, items: { type: string }, description: Reels whose flagged words a person has checked. }
+                swap: { type: boolean, default: true, description: Bookings that hold the old video get the new one at the same time. }
+      responses:
+        "200":
+          description: At least one was approved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  approved: { type: array, items: { type: string } }
+                  refused: { type: array, items: { type: object, additionalProperties: true, description: "slug, code (faces | words | making | changed | pictures | error), error" } }
+                  swaps: { type: array, items: { type: object, additionalProperties: true, description: "id, slug, network, at: swapped one after the other" } }
+                  byHand: { type: array, items: { type: object, additionalProperties: true, description: "id, slug, network, at: change these on the network" } }
+                  tooLate: { type: array, items: { type: object, additionalProperties: true, description: "id, slug, network, at: out within 30 minutes, so the old video goes out" } }
+                  swapError: { type: string, description: The reels are approved but their bookings could not be read. The same request asks for the swap again. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: None was approved; `refused` says why for each. }
+  /api/undecide:
+    post:
+      tags: [Reels and render queue]
+      operationId: undecideReel
+      summary: Take back a yes or a no, so the video waits for review again (a person's action).
+      description: >-
+        Refused with 409 once a booking used the yes: it is being sent, a network has it for its time, or it is out. `error` says
+        what to do next. Nothing on a network is changed. Bookings the studio sends itself stay and wait for a new yes
+        (`waiting`); a booking that holds an older video of the reel stays as it is. Taking back a no also removes its reason.
+        The automatic approval of explainers leaves the video to a person until somebody approves it.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { type: string, pattern: "^[a-z0-9-]+$", description: "The reel's slug, with or without story-." }
+      responses:
+        "200":
+          description: It waits for review again.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  slug: { type: string }
+                  was: { type: string, enum: [approved, rejected] }
+                  status: { type: string, enum: [rendered, draft], description: "rendered: ready to watch; draft: its video file is missing, make it again" }
+                  waiting: { type: array, items: { type: object, additionalProperties: true, description: "id, network, name, at: goes out only after a new yes" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: No video has that name. }
+        "409": { description: "code used: a booking used the yes, or there is no answer to take back; `error` says what to do next." }
   /api/consent:
     post:
       tags: [Reels and render queue]
@@ -1599,6 +1683,10 @@ paths:
                   slug: { type: string }
                   title: { type: string }
                   durationSec: { type: number }
+                  previous:
+                    type: [object, "null"]
+                    description: "The approved video this one was made in place of: path and hook (its picture) for GET /file?p=, and when it was made. One copy a reel, for the 40 reels made again last."
+                    properties: { path: { type: string }, hook: { type: [string, "null"] }, made: { type: string } }
                   shots:
                     type: array
                     items:
@@ -3232,6 +3320,7 @@ paths:
               schema: { type: object, properties: { id: { type: integer } } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: No video has that name. }
   /api/posts/done:
     post:
       tags: [Posting log]
@@ -3322,6 +3411,32 @@ paths:
       summary: Japanese national holidays for the calendar (shared/holidays-jp.json, from the Cabinet Office; `npm run holidays` refreshes it).
       responses:
         "200": { description: Holidays by date., content: { application/json: { schema: { type: object, properties: { days: { type: object, additionalProperties: { type: string } } } } } } }
+  /api/job/first:
+    post:
+      tags: [Reels and render queue]
+      operationId: putJobFirst
+      summary: Make a waiting video the next one, or put it back in its own place.
+      description: The line is in the order of the first booked day; a video put first goes before all of them. The one being made is not stopped.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slug]
+              properties:
+                slug: { type: string }
+                on: { type: boolean, default: true, description: "false: back to its own place." }
+      responses:
+        "200":
+          description: The job view, with `queue` (every waiting slug, in order).
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Job" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: This video is not waiting. }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/jobs:
     get:
       tags: [Reels and render queue]
@@ -3337,6 +3452,7 @@ paths:
                 properties:
                   now: { type: integer }
                   queue: { type: array, items: { type: string } }
+                  held: { type: string, description: Why the line stands still (disk full). }
                   jobs: { type: array, items: { type: object, additionalProperties: true } }
   /api/problems:
     get:
@@ -3862,7 +3978,7 @@ paths:
       tags: [Other videos]
       operationId: listStills
       summary: Photo posts made so far (carousels and their Story), newest first, with the running make job if any.
-      description: Each set is the meta.json of <data>/stills/<id>/ — look (style), subject (theme), slides, the Story, the photos used (asset ids, no paths outside the studio) and the caption for each network (instagram, facebook, threads, x, bluesky). A set made in a Story format (BL-185) also has format, its 1080x1920 frames as slides, guides (a copy of each frame with its sticker zone marked) and sticker ({kind, frames, zone, en, ja}, the sticker to add by hand in the Instagram app; null for a format with none). storyFailed is {id, at, why, maybe}: with maybe true nobody could tell whether Instagram has the Story; POST /api/posts/done {id} says it is out. templates lists the looks, the subjects and the Story formats ([id, en, ja, sticker kind or null]). Nothing here posts.
+      description: "Each set is the meta.json of <data>/stills/<id>/ — look (style), subject (theme), slides, the Story, the photos used (asset ids, no paths outside the studio) and the caption for each network (instagram, facebook, threads, x, bluesky). A set made in a Story format (BL-185) also has format, its 1080x1920 frames as slides, guides (a copy of each frame with its sticker zone marked) and sticker ({kind, frames, zone, en, ja}, the sticker to add by hand in the Instagram app; null for a format with none). storyFailed is {id, at, why, maybe}: with maybe true nobody could tell whether Instagram has the Story; POST /api/posts/done {id} says it is out. templates lists the looks, the subjects and the Story formats ([id, en, ja, sticker kind or null]). Nothing here posts."
       responses:
         "200": { description: "{sets: [...], looks: [...], templates: {styles, themes, formats}, job: {...} | null}" }
   /api/stills/make:
@@ -4214,6 +4330,7 @@ paths:
               required: [what]
               properties:
                 what: { type: string, enum: [preview, plan, check] }
+                days: { type: integer, minimum: 1, maximum: 60, description: "preview only: how many days to look at. Left out, the usual window." }
       responses:
         "200": { description: "preview: {plan, skipped, waiting, approved}; check: {tidy, check}" }
         "202": { description: "plan: {started: true}" }
@@ -4243,6 +4360,57 @@ paths:
       responses:
         "200": { description: "{supported, on, file}" }
         "400": { description: Not offered on this system (the message says why). }
+  /api/posts/unused:
+    get:
+      tags: [Posting]
+      operationId: getUnusedVideos
+      summary: Approved videos with no booking, and why each one waits. The same rules as Plan posts; it only reads.
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 60 }, description: How many days to look at. }
+        - { name: slug, in: query, schema: { type: string }, description: "Only this video, with the full reason for each network." }
+      responses:
+        "200":
+          description: The ones that could go out first come first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                properties:
+                  approved: { type: integer }
+                  booked: { type: integer }
+                  free: { type: integer }
+                  perWeek: { type: integer }
+                  counts: { type: object, additionalProperties: { type: integer } }
+                  networks: { type: array, items: { type: object, additionalProperties: true } }
+                  videos: { type: array, items: { type: object, additionalProperties: true, description: "slug, title, code, why, do (what to do about it), from (the first day it fits), networks" } }
+        "400": { description: days is not 1 to 60, or slug is not a name. }
+  /api/posts/unapproved:
+    get:
+      tags: [Posting]
+      operationId: getUnapprovedBookings
+      summary: Booked, but not approved. How many days are left, what waits and what goes out with the old video.
+      responses:
+        "200":
+          description: The soonest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  list:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                      properties:
+                        slug: { type: string }
+                        title: { type: string }
+                        days: { type: integer }
+                        late: { type: boolean }
+                        next: { type: string, enum: [making, make, watch] }
+                        needs: { type: array, items: { type: string, enum: [consent, words] } }
+                        posts: { type: array, items: { type: object, additionalProperties: true, description: "id, network, at, what (old: goes out with the old video; waits: held until approved; hand: a reminder)" } }
   /api/posts/stale:
     get:
       tags: [Posting]
@@ -4414,6 +4582,7 @@ paths:
       responses:
         "200": { description: Every post, after the move }
         "400": { description: Refused, with the reason in plain words }
+        "404": { description: No post has that number }
   /api/posts/replace:
     post:
       tags: [Posting]
@@ -8439,7 +8608,7 @@ components:
     LocalTime:
       type: string
       pattern: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}([+-]\\d{2}:\\d{2})?$"
-      description: "YYYY-MM-DDTHH:MM, optionally with +HH:MM."
+      description: "YYYY-MM-DDTHH:MM, optionally with +HH:MM. Without it, the time is on the audience's clock (audienceTz in GET /api/config), or this computer's when none is set."
       example: "2026-11-16T19:00"
     Error:
       type: object
@@ -8579,6 +8748,7 @@ components:
         seconds: { type: integer }
         eta: { type: [integer, "null"], description: Seconds left, from this machine's history. }
         cancellable: { type: boolean }
+        place: { type: object, additionalProperties: true, description: "Why it stands there: why (asked | resumed | again | booked | line), at, network, says [en, ja]" }
     DraftRow:
       type: object
       properties:

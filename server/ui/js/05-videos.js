@@ -41,7 +41,7 @@ document.addEventListener("click", (e) => {
   const v = e.target.closest?.("[data-vlopen]"); if (!v) return;
   vlogPlay = Number(v.dataset.vlopen);
   location.hash = "#/videos";
-  setTimeout(() => document.getElementById("vl-" + v.dataset.vlopen)?.scrollIntoView({ behavior: "smooth", block: "start" }), 200);
+  setTimeout(() => document.getElementById("vl-" + v.dataset.vlopen)?.scrollIntoView({ behavior: moCalm() ? "auto" : "smooth", block: "start" }), 200);
 });
 /* Quick play (owner, 14 Nov): every made reel plays on its own card. The play button plays the 9:16 film there with
    sound and controls, one at a time, and it keeps its place when the page redraws. With a mouse, moving across a
@@ -377,7 +377,7 @@ document.addEventListener("click", async (e) => {
   if (pl) {
     vlogPlay = pl.dataset.vlgo ? Number(pl.dataset.vlplay) : vlogPlay === Number(pl.dataset.vlplay) ? null : Number(pl.dataset.vlplay);
     renderHome(true);
-    if (pl.dataset.vlgo) document.getElementById("vl-" + pl.dataset.vlgo)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (pl.dataset.vlgo) document.getElementById("vl-" + pl.dataset.vlgo)?.scrollIntoView({ behavior: moCalm() ? "auto" : "smooth", block: "start" });
     return;
   }
   if (cp) {

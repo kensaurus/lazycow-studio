@@ -345,6 +345,10 @@ function queueBoxHtml() {
   const failed = overview.reels.some((r) => r.job?.status === "error" && !r.rendered);
   return failed ? queueHtml() : "";
 }
+/* The next few videos; the rest wait behind one press (24 of them were 1,900 px on a phone, 30 Dec 2026). It stays open over a redraw. */
+const Q_SHOW = 5; let qMore = false;
+document.addEventListener("toggle", (e) => { if (e.target.matches?.(".qmore")) qMore = e.target.open; }, true);
+Object.assign(I18N.en, { "q.more": "{n} more waiting" }); Object.assign(I18N.ja, { "q.more": "ほか{n}本が順番待ち" });
 function queueHtml() {
   const R = overview.reels;
   const live = R.filter((r) => r.job && ["queued", "running"].includes(r.job.status));
@@ -354,7 +358,7 @@ function queueHtml() {
   const run = live.find((r) => r.job.status === "running");
   const order = [...live].sort((a, b) => (a.job.status === "running" ? -1 : b.job.status === "running" ? 1 : (a.job.position || 0) - (b.job.position || 0)));
   const finish = left ? new Date(Date.now() + left * 1000).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
-  const row = (r) => {
+  const rows = [...failed, ...order], row = (r) => {
     const j = r.job, st = j.status;
     const pill = st === "running" ? mp("clapper", `${tr("q.running")} ${j.pct || 0}%`, "s-scheduled") : st === "queued" ? mp("hourglass", tr("q.queued", { n: j.position }), "") : mp("alert", tr("q.failed"), "bad");
     const err = st === "error" ? esc(plainFail((j.lines || []).filter(Boolean).slice(-1)[0])) : "";
@@ -363,11 +367,11 @@ function queueHtml() {
       ${pill}<span class="meta qeta" title="${esc(j.typical ? tr("c_ps.usual", { t: mmss(j.typical) }) : "")}">${j.eta != null && st !== "error" && j.typical ? mins(j.eta) : ""}</span>
       ${st === "error" ? `<button data-render="${esc(r.slug)}" data-kind="make">${ico("refresh", "sm")}${tr("q.retry")}</button>` : j.cancellable ? `<button class="icon" data-cancel="${esc(r.slug)}" title="${tr("job.stop")}" aria-label="${tr("job.stop")}">${ico("x", "sm")}</button>` : ""}</div>`;
   };
-  return `<section class="panel queue"><div class="row"><h3>${ico("clapper")} ${tr("q.title")}</h3>
+  return `<section class="panel queue"><div class="row"><h3 aria-level="2">${ico("clapper")} ${tr("q.title")}</h3>
       <span class="mps">${live.length ? mp("film", tr("q.count", { n: live.length }), "s-scheduled") : ""}${left ? mp("clock", tr("q.left", { t: span(left) }), "") : ""}${finish ? mp("cal", tr("q.finish", { t: finish }), "") : ""}${failed.length ? mp("alert", tr("q.errors", { n: failed.length }), "bad") : ""}</span>
       <span class="grow"></span>${live.length > 1 ? `<button data-stopall="1" data-kind="drop">${ico("x", "sm")}${tr("q.stopall")}</button>` : ""}</div>
     ${run ? `<p class="meta">${tr("q.now", { s: esc(reelName(run.slug)), l: esc(jobLabel(run.job.label)) })}</p>` : ""}
-    <details class="qlist" ${page === "making" || live.length + failed.length <= 6 ? "open" : ""}><summary class="meta">${tr("q.details")}</summary>${[...failed, ...order].map(row).join("")}</details>
+    <details class="qlist" ${page === "making" || live.length + failed.length <= 6 ? "open" : ""}><summary class="meta">${tr("q.details")}</summary>${rows.slice(0, Q_SHOW).map(row).join("")}${rows.length > Q_SHOW ? `<details class="qmore" ${qMore ? "open" : ""}><summary>${esc(tr("q.more", { n: rows.length - Q_SHOW }))}</summary>${rows.slice(Q_SHOW).map(row).join("")}</details>` : ""}</details>
     <p class="meta">${tr("make.keepworking")}</p></section>`;
 }
 document.addEventListener("click", async (e) => {

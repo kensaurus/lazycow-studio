@@ -24,6 +24,7 @@ FPS = 30
 KINDS = ("off", "computer", "own")
 LEVELS = {"full": 1.0, "soft": 0.5, "off": 0.0}
 LEAD, TAIL, FASTEST = 0.25, 0.15, 1.5  # seconds before and after the words in a scene; the most a line is hurried
+GLIMPSE = 0.6   # seconds: spoken words shown for less than this are a flicker
 NATURAL = 1.15  # hurried more than this, a listener starts to miss words: the check says how long the scene should be
 KANA = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 # What a scene does decides what it sounds like; the second and third are for when the first was just heard.
@@ -219,6 +220,10 @@ def subs(script: dict, scenes: list[dict], said: list[dict]) -> list[dict]:
             out.append({"text": x, "at": round(at, 3), "to": round(at + n, 3)})
             at += n
         out[-1]["to"] = round(min(out[-1]["to"] + 0.3, t + float(s["sec"])), 3)
+    for a, b in zip(out, out[1:]):  # a word of its own (「あれ。」) stays long enough to be seen, a moment into the next
+        late = GLIMPSE - (a["to"] - a["at"])
+        if 0 < late and a["to"] == b["at"] and b["to"] - b["at"] - late >= GLIMPSE:
+            a["to"] = b["at"] = round(a["to"] + late, 3)
     return out
 
 

@@ -57,7 +57,7 @@ function lanesWeekHtml() {
   return `<div class="lnwrap${tray ? " withtray" : ""}">
     <div class="lnmain">
       <div class="calnav lnnav"><button class="icon" data-lnweek="-7" aria-label="${esc(tr("ln.prev"))}" title="${esc(tr("ln.prev"))}">${ico("chev-l", "sm")}</button>
-        <h3>${esc(`${fmt(days[0])} – ${fmt(days[6])}`)}</h3><button class="icon" data-lnweek="7" aria-label="${esc(tr("ln.next"))}" title="${esc(tr("ln.next"))}">${ico("chev-r", "sm")}</button>
+        <h3 aria-level="2">${esc(`${fmt(days[0])} – ${fmt(days[6])}`)}</h3><button class="icon" data-lnweek="7" aria-label="${esc(tr("ln.next"))}" title="${esc(tr("ln.next"))}">${ico("chev-r", "sm")}</button>
         <button data-lnweek="0" ${days[0] === today ? "disabled" : ""}>${tr("cal.today")}</button><span class="meta">${tr("ln.count", { n: live })}</span></div>
       ${d.rows.length ? laneSvg(model).replace(`<p class="ln-read`, `${lnConfirmHtml()}<p class="ln-read`) : `<p class="note">${tr("posting.none")}</p>`}
       ${lnKey().replace(/<\/p>$/, `<span title="${esc(tr("tc.testwhy", { h: "19:00" }))}"><span class="tc-test">${esc(tr("tc.test"))}</span></span></p>`)}
@@ -270,15 +270,17 @@ function renderPosting() {
     filter = jnFilter(postNetBar(sent), vxPostBar(onNet));
     body = list.length ? shSentHtml(list) : stageHtml({ say: tr("posting.norecent"), sub: tr("posting.norecenthint") });
   }
+  const empty = trayPool().length ? rwNow().soon.length : 0;  // the empty days of the next two weeks, said on the key that fills them
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.posting")])}<span class="grow"></span>
       ${upcoming.length || stp ? `<button id="stpOpen" title="${esc(tr("stp.opentip"))}" data-kind="drop">${ico("pause", "sm")}${tr("stp.open")}</button>` : ""}
-      ${counts.topost ? `<button class="primary" id="openPlanner" data-kind="send">${ico("cal", "sm")}${tr("plan.open")}</button>`
+      ${counts.topost ? `<button class="primary" id="openPlanner" data-kind="send">${ico("cal", "sm")}${esc(empty === 1 ? tr("rw.fill1") : empty ? tr("rw.fill", { n: empty }) : tr("plan.open"))}</button>`
         : !overview.reels.some((r) => !r.house) ? `<a class="btn" href="#/videos" data-kind="open">${ico("play", "sm")}${tr("posting.trip")}</a>` : `<span class="meta">${tr("plan.noneyet")}</span>`}</div>
     ${(postsFailed || overviewFailed) && (postsError || overviewError) ? `<div class="notice warn" role="status">${ico("alert", "sm")}<span>${esc(tr("load.servererr", { e: postsError || overviewError }))}</span></div>` : ""}
     <div class="jn-bar"><nav class="tabs posttabs" role="tablist">${tabs.map(([k, , label]) => `<a role="tab" aria-selected="${tabOn(k)}" class="${tabOn(k) ? "on" : ""}" href="#/posting/${SCHED_VIEWS.includes(k) ? tcViewSlug(k) : k}" ${SCHED_VIEWS.includes(k) ? `data-pview="${k}"` : ""}>${esc(label)}</a>`).join("")}</nav>${filter}${p30Health()}</div>
-    ${body}
-    ${planner ? plannerHtml() : ""}${stp ? stopHtml() : ""}`;
+    ${postTab === "schedule" ? byRowHtml() + rwRowHtml() : ""}${body}
+    ${planner ? plannerHtml() : ""}${RW ? rwHtml() : ""}${BY.open ? byHtml() : ""}${stp ? stopHtml() : ""}`;
+  rwAfter();
   const qi = $("#postQ"); if (qi && postFocus) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
 }
 document.addEventListener("input", (e) => {
@@ -639,6 +641,28 @@ function plannerPlan(P = planner, pool = plannerPool()) {
   P.left = pool.length - used.size;
   return out;
 }
+/* What a plan by hand does past the daily plan's rules, counted and said in one line; it stops nothing. held: [{net, day, theme}] already
+   booked or out. More than `cap` posts in a week on a network, the same story within `rest` days there, a season that is not now. */
+function planPast(plan, held, { cap, rest, off }) {
+  const all = [...held], n = { week: 0, story: 0, season: 0 }, num = (d) => Date.parse(d + "T00:00Z") / 864e5, week = (d) => Math.floor((num(d) + 3) / 7);
+  for (const x of plan) {
+    const on = all.filter((y) => y.net === x.net);
+    if (on.filter((y) => week(y.day) === week(x.day)).length >= cap) n.week++;
+    if (rest > 0 && x.theme && on.some((y) => y.theme === x.theme && Math.abs(num(y.day) - num(x.day)) < rest)) n.story++;
+    if (off(x.season, x.day)) n.season++;
+    all.push(x);
+  }
+  return n;
+}
+Object.assign(I18N.en, { "plan.past": "Past the studio's usual rules: {l}. You can still book.", "plan.past.week": "{n} over {c} a week", "plan.past.story": "{n} within {c} days of the same story", "plan.past.season": "{n} out of season" });
+Object.assign(I18N.ja, { "plan.past": "いつものルールから外れます：{l}。このまま予約もできます。", "plan.past.week": "週{c}本を超える投稿が{n}件", "plan.past.story": "同じ話題が{c}日以内に続く投稿が{n}件", "plan.past.season": "季節外れが{n}件" });
+function planPastHtml(plan) {
+  const of = new Map(overview.reels.map((r) => [r.slug, r])), set = autoView?.settings?.plan || {}, cap = set.perWeek || 5, rest = set.themeDays ?? 3;
+  const held = postsLog.filter((p) => holdsSlot(p) && p.at).map((p) => ({ net: p.network, day: dayOf(p.at), theme: of.get(p.slug)?.theme }));
+  const n = planPast(plan.map((x) => ({ net: x.net, day: x.day, theme: of.get(x.slug)?.theme, season: of.get(x.slug)?.seasonSeen })), held, { cap, rest, off: offSeason });
+  const l = [["week", cap], ["story", rest], ["season", 0]].filter(([k]) => n[k]).map(([k, c]) => tr("plan.past." + k, { n: n[k], c }));
+  return l.length ? `<p class="note warnline plpast">${ico("alert", "sm")} ${esc(tr("plan.past", { l: l.join(lang === "ja" ? "、" : ", ") }))}</p>` : "";
+}
 function plannerHtml() {
   const P = planner, plan = plannerPlan(), days = [...new Set(plan.map((x) => x.day))];
   const ytN = plan.filter((x) => x.net === "youtube").length;
@@ -656,6 +680,7 @@ function plannerHtml() {
       ${days.map((d) => `<tr><td class="meta">${esc(whenText(zonedIso(d + "T12:00")).replace(/[,\s]*\d{1,2}:\d{2}.*$/, ""))}</td>${[...P.nets].map((n) => { const xs = plan.filter((y) => y.day === d && y.net === n);
         return `<td>${xs.length ? xs.map((x) => `<span class="mthumb sm" title="${esc(`${x.hm} ${x.slug}`)}" style="background-image:url('${x.hook ? thumb(x.hook, 120) + "&v=" + (x.updated || 0) : ""}')"></span>`).join("") : `<span class="meta">—</span>`}</td>`; }).join("")}</tr>`).join("")}</tbody></table>`
       : `<p class="note">${tr("plan.nothing")}</p>`}</div>
+    ${planPastHtml(plan)}
     ${ytN ? `<p class="note warnline">${ico("alert", "sm")} ${tr("plan.ytwarn", { n: ytN })}</p>` : ""}
     ${P.skippedRepeat ? `<p class="note warnline">${ico("alert", "sm")} ${tr("plan.repeatskip", { n: P.skippedRepeat })} <a href="#/words" data-plclose="1">${tr("w.fix")}</a></p>` : ""}
     <div class="row"><span class="meta">${tr("plan.sum", { n: plan.length, d: days.length })}${P.left ? ` · ${tr("plan.left", { n: P.left })}` : ""}</span><span class="grow"></span>
@@ -675,34 +700,41 @@ function tcStalled() {
   if (autoView?.settings?.plan?.skipStalled === false) return new Map();
   return new Map((tcReach?.networks || []).filter((x) => x.stalled || x.unearned?.posts).map((x) => [x.network, x]));  // both rules of server/autoplan.mjs
 }
-function openPlanner() {
+/* The planner by hand: every network, any day. Plan posts itself opens the proposal (72-runway.js openPlanner). */
+function openPlannerByHand() {
   const quiet = tcStalled();
   planner = { nets: new Set(netsInUse().filter((n) => planBooks(n) && planReady(n) && !quiet.has(n))), start: wallOf(Date.now()).slice(0, 10), days: 14, approvedOnly: true, busy: "", armed: false, left: 0, touched: new Set() };
   renderHome(true);
 }
-async function runPlanner() {
-  const plan = plannerPlan(), yts = plan.filter((x) => x.net === "youtube"), rest = plan.filter((x) => x.net !== "youtube");
-  if (!planner.armed) { planner.armed = true; renderHome(true); return; }  // second press confirms (no pop-up)
-  const say = (s) => { planner.busy = s; renderHome(true); };
-  let ok = 0, failed = [];
+/** Book a list of posts one after another: {slug, net, at}. say(text) shows how far it is. The files first, then YouTube, whose uploads take minutes. */
+async function planBook(plan, say) {
+  const yts = plan.filter((x) => x.net === "youtube"), rest = plan.filter((x) => x.net !== "youtube"), failed = [];
+  let ok = 0;
   for (const [i, x] of rest.entries()) {
     say(tr("plan.doing", { i: i + 1, n: plan.length }));
-    try {
-      await planPut(x);
-      ok++;
-    } catch (err) { failed.push(`${x.net} ${x.slug}: ${err.message}`); }
+    try { await planPut(x); ok++; } catch (err) { failed.push({ x, why: err.message }); }
   }
   for (const [i, x] of yts.entries()) {
-    say(tr("plan.yt", { i: i + 1, n: yts.length, s: x.slug }));
+    let late = 0;
+    say(tr("plan.yt", { i: i + 1, n: yts.length, s: reelName(x.slug) }));
     try {
       const done = new Promise((res) => jobWaiters.set(x.slug, res));
       await post("/api/youtube/upload", { slug: x.slug, at: x.at, privacy: "private" });
-      const j = await Promise.race([done, new Promise((res) => setTimeout(() => res({ status: "timeout" }), 20 * 60000))]);
-      if (j.status === "done") ok++; else failed.push(`youtube ${x.slug}: ${j.status}`);
-    } catch (err) { jobWaiters.delete(x.slug); failed.push(`youtube ${x.slug}: ${err.message}`); }
+      const j = await Promise.race([done, new Promise((res) => { late = setTimeout(() => res({ status: "timeout" }), 20 * 60000); })]);
+      if (j.status === "done") ok++; else failed.push({ x, why: j.status === "timeout" ? tr("plan.slow") : plainFail((j.lines || []).slice(-1)[0]) });
+    } catch (err) { failed.push({ x, why: err.message }); } finally { clearTimeout(late); jobWaiters.delete(x.slug); }
   }
-  planner = null; await loadPosting(); await loadOverview(); renderHome(true);
-  toast(`${ico(failed.length ? "alert" : "check", "sm")} ${tr("plan.done", { n: ok })}${failed.length ? `<br>${failed.map(esc).join("<br>")}` : ""}`, failed.length ? 12000 : 5000);
+  return { ok, failed };
+}
+const planFailed = (failed) => failed.map((f) => esc(`${NET_NAME[f.x.net] || f.x.net} · ${reelName(f.x.slug)}: ${f.why}`)).join("<br>");
+async function runPlanner() {
+  const mine = planner;
+  if (!mine.armed) { mine.armed = true; renderHome(true); return; }  // second press confirms (no pop-up)
+  // Closed meanwhile, it goes on and says how it ended (until 30 Dec 2026 closing it stopped the rest without a word).
+  const { ok, failed } = await planBook(plannerPlan(), (s) => { mine.busy = s; if (planner === mine) renderHome(true); });
+  if (planner === mine) planner = null;
+  await loadPosting(); await loadOverview(); renderHome(true);
+  toast(`${ico(failed.length ? "alert" : "check", "sm")} ${tr("plan.done", { n: ok })}${failed.length ? `<br>${planFailed(failed)}` : ""}`, failed.length ? 12000 : 5000);
 }
 document.addEventListener("change", (e) => {
   if (!planner) return;

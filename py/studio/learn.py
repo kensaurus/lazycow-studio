@@ -292,7 +292,20 @@ def reel_features(project: dict, post: dict | None) -> dict:
 
 # ---------- one comparable number per post ----------
 
+COVERED = 0.6  # Analytics has to know this share of a video's public views before its engaged views are compared
+
+
+def half_read(r: dict) -> bool:
+    """YouTube Analytics had not counted most of the views yet: it comes 1 to 3 days late, and until 30 Dec 2026 it was asked
+    from a day too late for a Short that went out before 17:00 in Japan (perf._analytics). Engaged views in such a reading
+    say how late the numbers are, not how the video did."""
+    known, views = (r.get("extra") or {}).get("analytics_views"), r.get("views")
+    return known is not None and (views or 0) >= 20 and known < COVERED * views
+
+
 def _value(r: dict, metric: str) -> float | None:
+    if metric == "engaged_views" and half_read(r):
+        return None
     if metric == "engagements":
         parts = [r.get(k) for k in ("likes", "comments", "shares", "saves")]
         return float(sum(p for p in parts if p is not None)) if any(p is not None for p in parts) else None
@@ -317,6 +330,7 @@ def comparable(now: datetime | None = None, posts: list[dict] | None = None, row
         if not ok:
             too_new += bool(by_post.get(p["id"]))
             continue
+        ok = [r for r in ok if not half_read(r)] or ok
         ref = REF_AGE_NET.get(p["network"], REF_AGE_H)
         best = min(ok, key=lambda r: (abs(math.log(max(r["age_h"], 0.1) / ref)), r["fetched_at"]))
         picked.append((p, best))
@@ -765,12 +779,30 @@ def suggest(network: str | None = None, n=3, explore=None, seed=None, data: dict
     note = (f"Learned from {len(units)} measured posts; about {round(explore * 100)} % of suggestions explore on purpose."
             if ready else f"Exploring only: {len(units)} of {MIN_POSTS} measured posts so far. Suggestions try the least-tested "
                           "choices until there is enough to learn from.")
-    from studio.brand import RANCH
-
-    if RANCH:  # the ranch's own posting rule; another project has no house time
-        note += " The house posting time is 19:00 JST; move it only if another hour keeps winning."
+    if said := plan_hours(network):
+        note += f" {said} Move it only if another hour keeps winning."
     return {"ready": ready, "measured": len(units), "needed": MIN_POSTS, "explore": explore, "network": network, "metric": metric,
             "zone": zone_name(), "suggestions": out, "distribution": best_shares(model, net, np.random.default_rng(seed)), "note": note}
+
+
+def plan_hours(network: str | None = None) -> str:
+    """The hour the plan posts at now, in a sentence, from the channels' own settings (studio.unused usual_hour, the
+    planner's rule): of one network, or of every network the plan books. '' where nothing is booked at a set hour."""
+    from studio import live, unused
+
+    spec = unused._spec()
+    nets = [network] if network else live.settings()["plan"]["networks"] or [n for n, c in spec.items() if c.get("ahead") and not c.get("optional")]
+    at: dict[str, list[str]] = {}
+    for n in nets:
+        c = spec.get(n) or {}
+        if not c.get("ahead") or c.get("off") or any(" " in h for h in c.get("postTimesJst") or []):  # weekday slots have hours of their own
+            continue
+        at.setdefault(unused.usual_hour(c), []).append(c.get("short") or n)
+    if not at:
+        return ""
+    if len(at) == 1:
+        return f"The plan posts at {next(iter(at))} ({zone_name()})."
+    return "The plan posts at " + ", ".join(f"{h} on {' and '.join(names)}" for h, names in sorted(at.items(), key=lambda x: -len(x[1]))) + f" ({zone_name()})."
 
 
 def best_times(network: str | None = None, data: dict | None = None) -> dict:

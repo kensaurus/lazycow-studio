@@ -33,13 +33,16 @@ function roomCow(state, words) {
 function roomSay() {
   const wait = needsReview().length, making = jnCount("make"), next = upcomingPosts(1)[0];
   const go = (href, icon, key, kind) => `<a class="btn rp-key" href="${href}" data-kind="${kind}">${ico(icon)}${esc(tr(key))}</a>`;
-  if (wait) return [tr(wait === 1 ? "rp.wait1" : "rp.wait", { n: wait }), go("#/review", "eye", "rp.review", "open")];
+  if (wait) return [tr(wait === 1 ? "rp.wait1" : "rp.wait", { n: wait }), go("#/review", "eye", "rp.towatch", "open")];
   const ask = cmView?.counts?.open || 0;  // somebody who wrote waits longer than a film that makes itself
   if (ask) return [tr(ask === 1 ? "rp.ask1" : "rp.ask", { n: ask }), go("#/comments", "chat", "cm.reply", "open")];
   // "All quiet" stood here beside a red 3 (27 Dec 2026): what has stopped comes before what makes itself, and quiet is said only when nothing is on the list.
   const live = WN.live(WN.expand(WN.items())), red = live.filter((x) => x.lv === "red").length;
   // The number is the red key's own (27 Dec 2026: "One thing has stopped" stood beside a 3), and the first of them is named.
   if (red) return [tr(live.length === 1 ? "rp.stop1" : "rp.stop", { n: live.length }), `<button type="button" class="btn rp-key" data-probopen="1" data-kind="open">${ico("alert")}${esc(tr("rp.look"))}</button>`, live[0].text];
+  // Days with no post while approved videos lie ready: asked before what makes itself (30 Dec 2026: "why aren't they posted or scheduled?").
+  const bare = postsLogIn ? rwNow().soon.filter((d) => Date.parse(d) - Date.parse(rwToday()) < 7 * 864e5) : [];
+  if (bare.length && trayPool().length) return [bare.length === 1 ? tr("rw.today1", { d: rwName(bare[0]) }) : tr("rw.next7", { n: bare.length }), `<button type="button" class="btn rp-key" data-wnplan="1" data-kind="send">${ico("cal")}${esc(tr("plan.open"))}</button>`];
   if (making) return [tr(making === 1 ? "rp.making1" : "rp.making", { n: making }), go("#/making", "clapper", "rp.watch", "open")];
   if (next) return [tr(live.length ? "rp.booked" : "rp.quiet"), `<button type="button" class="btn rp-key" data-jnnew="1" data-kind="make">${ico("plus")}${esc(tr("rp.new"))}</button>`];
   return [tr("rp.empty"), go("#/reels", "clapper", "rp.new", "make")];
@@ -57,7 +60,7 @@ function roomFilmsHtml() {
   const all = [...xs, ...made.map((r) => ({ r }))]; if (!all.length) return "";
   const i = Math.min(FW.next, all.length - 1);
   return `<ol class="rp-films" aria-label="${esc(tr(xs.length ? "rp.films" : "rp.made"))}">${all.map(({ r, p, nets }, k) => {
-    const name = vxTitle(r), when = p ? whenText(p.at).replace(/ JST$/, "") : tr("rp.done");
+    const name = vxTitle(r), when = p ? whenText(p.at).replace(/ JST$/, "") : tr("rp.madeok");
     return `<li class="rp-film${k === i ? " rp-phone" : ""}">${k === i ? fwPlayer(r, `aria-label="${esc(name)}"`)
       : `<button type="button" data-fwnext="${k}" data-kind="open" aria-label="${esc(`${when}: ${name}`)}"><img src="${thumb(r.hook, 480)}&v=${r.updated || 0}" alt="" loading="lazy"><i aria-hidden="true">${ico("play")}</i></button>`}
       <p class="${k ? "" : "rp-next"}"><a href="${p ? "#/posting" : vxType(r) === "explainer" ? `#/explainer/${esc(r.slug)}` : `#/reel/${esc(r.slug)}`}" title="${esc(name)}"><b>${esc(when)}</b>${nets ? `<span class="fw-nets">${nets.slice(0, 4).map((n) => netLogo(chOf(n), "sm")).join("")}</span>` : ""}<span lang="ja">${esc(name)}</span></a></p></li>`; }).join("")}</ol>`;
@@ -66,16 +69,16 @@ function roomFilmsHtml() {
 function fwTodayHtml(need, next) {
   const [say, act, more] = roomSay(), week = fwWeekHtml(), night = nightHtml(), films = roomFilmsHtml();
   return `<div class="rp"><section class="rp-poster${films ? "" : " bare"}" aria-label="${esc(tr("nav.today"))}">
-      <div class="rp-say"><h2>${esc(say)}</h2>${more ? `<p class="rp-sub">${esc(more)}</p>` : ""}<p class="rp-act">${act}</p></div>
+      <div class="rp-say"><h2>${esc(say)}</h2>${more ? `<p class="rp-sub">${esc(more)}</p>` : ""}<p class="rp-act">${act}</p>${rwTodayHtml()}</div>
       ${films || roomCowHtml([])}</section>
     ${lpaStripHtml()}<div class="hm-grid rp-lists">${need}${next}${night}</div>${week}</div>`;
 }
 
 Object.assign(I18N.en, {
   "rp.wait": "{n} videos wait for your yes.", "rp.wait1": "1 video waits for your yes.", "rp.ask": "{n} comments wait for an answer.", "rp.ask1": "A comment waits for an answer.", "rp.making": "{n} videos are being made.", "rp.making1": "A video is being made.",
-  "rp.quiet": "All quiet. Your posts are booked.", "rp.booked": "Your posts are booked.", "rp.stop": "{n} things need you.", "rp.stop1": "One thing needs you.", "rp.look": "See what to do", "rp.empty": "Nothing is booked yet.", "rp.review": "Watch them", "rp.watch": "See how far", "rp.new": "Make a video", "rp.films": "Your next videos", "rp.made": "Your newest videos", "rp.done": "Made",
+  "rp.quiet": "All quiet. Your posts are booked.", "rp.booked": "Your posts are booked.", "rp.stop": "{n} things need you.", "rp.stop1": "One thing needs you.", "rp.look": "See what to do", "rp.empty": "Nothing is booked yet.", "rp.towatch": "Watch them", "rp.watch": "See how far", "rp.new": "Make a video", "rp.films": "Your next videos", "rp.made": "Your newest videos", "rp.madeok": "Made",
 });
 Object.assign(I18N.ja, {
   "rp.wait": "{n}本が、あなたのOKを待っています。", "rp.wait1": "1本が、あなたのOKを待っています。", "rp.ask": "コメント{n}件が返信を待っています。", "rp.ask1": "コメント1件が返信を待っています。", "rp.making": "{n}本を作っています。", "rp.making1": "1本を作っています。",
-  "rp.quiet": "静かな日です。予約はできています。", "rp.booked": "予約はできています。", "rp.stop": "{n}件、確認が必要です。", "rp.stop1": "1件、確認が必要です。", "rp.look": "直し方を見る", "rp.empty": "まだ予約がありません。", "rp.review": "見てみる", "rp.watch": "進み具合を見る", "rp.new": "動画を作る", "rp.films": "次に出る動画", "rp.made": "新しい動画", "rp.done": "完成",
+  "rp.quiet": "静かな日です。予約はできています。", "rp.booked": "予約はできています。", "rp.stop": "{n}件、確認が必要です。", "rp.stop1": "1件、確認が必要です。", "rp.look": "直し方を見る", "rp.empty": "まだ予約がありません。", "rp.towatch": "見てみる", "rp.watch": "進み具合を見る", "rp.new": "動画を作る", "rp.films": "次に出る動画", "rp.made": "新しい動画", "rp.madeok": "完成",
 });

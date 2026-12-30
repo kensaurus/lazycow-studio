@@ -367,8 +367,10 @@ def test_the_studio_key_wins_over_a_machine_wide_one(tmp_path, monkeypatch):
     monkeypatch.setattr(research, "ROOT", tmp_path)
     monkeypatch.setenv("FIRECRAWL_API_KEY", "fc-machinewide000000")
     assert research.api_key() == "fc-machinewide000000", "the environment is the fallback"
+    assert research.key_from() == "computer", "Settings says that nobody entered it here"
     (tmp_path / ".env").write_text("STUDIO_TZ=Asia/Tokyo\nFIRECRAWL_API_KEY=fc-studioown11111111\n", encoding="utf-8")
     assert research.api_key() == "fc-studioown11111111", "the key saved in Settings (.env) wins, read fresh"
+    assert research.key_from() == "studio"
 
 
 @pytest.mark.ranch  # the ranch workspace's approved facts (overlay)

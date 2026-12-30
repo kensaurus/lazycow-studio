@@ -11,6 +11,8 @@
   #home .rvacts > :is(button, .btn):not(.primary):hover { background-color: var(--flat2) !important; }
   :root { --flat: light-dark(#ece8da, #2b2b26); --flat2: light-dark(#ded8c4, #3b3b34); }
   :is(#home, .modal) :is(button, .btn).primary { box-shadow: none !important; }
+  /* The keyboard's ring (--focus, 02-retro.css) stands above every flat key: the line before this one had taken it from the main buttons (30 Dec 2026). */
+  :focus-visible:not(#_#_#_) { box-shadow: var(--focus) !important; z-index: 2; }
 
   /* The header: the menu is five blocks as high as the bar, numbers are squares like the signs on the map. */
   .app > header :is(.langbtn, .wschip, .icon, .bell, button.chip):not(#_) { border-color: transparent !important; }
@@ -57,7 +59,7 @@
   .su-card.s-you { grid-template-rows: auto minmax(40px, 1fr) auto !important; } #home .su-card.s-you select:not(#_) { max-width: 158px !important; text-overflow: ellipsis; } .su-cards { grid-auto-rows: minmax(min-content, 1fr) !important; } .su-card { min-height: 230px; box-sizing: border-box; }
   /* Dela Gothic One closes up in small kanji: under 28 px Japanese takes the text face, bold. */
   :lang(ja) :is(#home, .modal) :is(.pagehead, .rhead) :is(.bc, .bc *), :lang(ja) #home :is(.rp-key, .fj-say .big, .su-card h3, .su-card h3 a, .vxnew h3, .panel > h3, .td-n, .empty b) { font-family: var(--ui) !important; font-weight: 800 !important; letter-spacing: 0 !important; }
-  .sbsay { display: grid !important; grid-template-columns: 1fr !important; gap: 6px !important; scroll-margin: 12px; } .sbsay textarea { width: 100% !important; box-sizing: border-box; } .sbsay button { justify-self: start; } @media (max-width: 899px) { .sbsay { scroll-margin-bottom: 100px; } }
+  .sbsay { display: grid !important; grid-template-columns: 1fr !important; gap: 6px !important; scroll-margin: 12px; } .sbsay textarea { width: 100% !important; } .sbsay button { justify-self: start; } @media (max-width: 899px) { .sbsay { scroll-margin-bottom: 100px; } }
   :root[data-sec="review"] #home .fj-steps li.now, :root[data-sec="review"] #home .fj-steps li.now > span { background: #fff !important; color: #111 !important; } :root[data-sec="review"] #home .fj-steps li.now > i { background: #111 !important; color: #fff !important; }
   .mk-now { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 8px 0; }
 }

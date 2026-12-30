@@ -24,7 +24,7 @@ const DAILY_KEYS = ["id", "from", "label", "on", "seconds", "hour", "crop", "blu
 /** @param {Record<string, any>} use */
 export function footageRoutes(use) {
   const { WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView,
-    jobs, folderArg, writeEvent, jobView, daily, manifests, reviewRows, send, allowed, body } = use;
+    jobs, folderArg, writeEvent, jobView, daily, manifestOf, reviewRows, send, allowed, body } = use;
   /** The library: a search, or the newest clips. Every page asks for the second when it opens (1 s, 200 KB): one minute's
    *  answer is shared, and any write or finished job forgets it. */
   const libraryLook = (/** @type {string} */ query, /** @type {Record<string, any>} */ filters, /** @type {number} */ limit) => {
@@ -115,7 +115,7 @@ export function footageRoutes(use) {
       if (!SLUG_RX.test(b.slug || "") || (b.network && !NET_RX.test(b.network))) return send(res, 400, { error: "Pick a reel first." });
       const no = approvalRefusal(await reviewRows(), b.slug);
       if (no) return send(res, 409, { error: no });
-      const slug = b.slug.replace(/^story-/, ""), m = manifests().find((x) => x.slug === slug);
+      const slug = b.slug.replace(/^story-/, ""), m = manifestOf(slug);
       if (!m) return send(res, 404, { error: "That reel has no files yet: open it and press Prepare files." });
       const net = b.network || "", own = net === "youtube" ? "youtube-shorts" : net;
       const ch = [own, "instagram", "tiktok", "facebook"].map((n) => m.channels?.find((c) => c.name === n && c.videos?.length)).find(Boolean);
@@ -140,8 +140,11 @@ export function footageRoutes(use) {
       const b = await body(req);
       const path = folderArg(b.path);
       if (!path || !["gps", "trusted"].includes(b.mode)) return send(res, 400, { error: "folder path and mode" });
+      const there = checkFolder(path);  // "not a folder: …" is the sentence the page (59-errors.js) and the MCP tool know
+      if (there.error) return send(res, 400, { error: there.error.replace(/^no such folder/, "not a folder"), next: "Check the path, or connect its drive, then add it again.", code: "not_a_folder" });
       // --label=<text> keeps a label that starts with "-" a value, not an option.
-      const row = await pyResult(["sources", "add", path, "--mode", b.mode, ...(b.label ? [`--label=${String(b.label).replace(/[\u0000-\u001f]/g, " ").slice(0, 80)}`] : [])]);
+      const row = await pyResult(["sources", "add", path, "--mode", b.mode, ...(b.label ? [`--label=${String(b.label).replace(/[\u0000-\u001f]/g, " ").slice(0, 80)}`] : [])])
+        .catch((/** @type {any} */ e) => { throw /^ValueError: /.test(e.message) ? Object.assign(new Error(e.message.slice(12)), { status: 400 }) : e; });
       startWatch("added a folder");
       return send(res, 200, row);
     }

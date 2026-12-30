@@ -182,6 +182,12 @@ document.addEventListener("click", async (e) => {
    One square per post with its network's logo: solid = booked on the network, dashed = the studio sends it, amber = a
    reminder to post by hand, green = already out, a pink underline = its headline repeats on that network. */
 let calMonth = "", HOLIDAYS = null;
+/* The month the calendar opens on: this one, or the next when today stands in its first row already. On 30 December it
+   opened on five weeks of the past, and nothing that was coming (30 Dec 2026). */
+function calHome(today) {
+  const [y, m] = today.split("-").map(Number), next = new Date(Date.UTC(y, m, 1, 12)), row = next.getTime() - ((next.getUTCDay() + 6) % 7) * 864e5;
+  return Date.parse(`${today}T12:00Z`) >= row ? next.toISOString().slice(0, 7) : today.slice(0, 7);
+}
 const HOL_EN = { "元日": "New Year's Day", "成人の日": "Coming of Age Day", "建国記念の日": "Foundation Day", "天皇誕生日": "Emperor's Birthday", "春分の日": "Spring Equinox", "昭和の日": "Showa Day",
   "憲法記念日": "Constitution Day", "みどりの日": "Greenery Day", "こどもの日": "Children's Day", "海の日": "Marine Day", "山の日": "Mountain Day", "敬老の日": "Respect for the Aged Day",
   "秋分の日": "Autumn Equinox", "スポーツの日": "Sports Day", "文化の日": "Culture Day", "勤労感謝の日": "Labour Thanksgiving Day", "休日": "Substitute holiday" };
@@ -198,7 +204,7 @@ function calThumbs(ps) {
 function calHtml(list, repeats) {
   if (HOLIDAYS === null) loadHolidays();
   const today = dayOf(new Date().toISOString());
-  if (!calMonth) calMonth = today.slice(0, 7);
+  if (!calMonth) calMonth = calHome(today);
   const [y, mo] = calMonth.split("-").map(Number);
   const first = new Date(Date.UTC(y, mo - 1, 1, 12)), dow = (first.getUTCDay() + 6) % 7;
   const start = first.getTime() - dow * 864e5;
@@ -234,15 +240,15 @@ function calHtml(list, repeats) {
   }).join("");
   const title = first.toLocaleDateString(L, { year: "numeric", month: "long", timeZone: "UTC" });
   return `<div class="calnav"><button class="icon" data-calm="-1" aria-label="${esc(tr("cal.prev"))}" title="${esc(tr("cal.prev"))}">${ico("chev-l", "sm")}</button>
-      <h3>${esc(title)}</h3><button class="icon" data-calm="1" aria-label="${esc(tr("cal.next"))}" title="${esc(tr("cal.next"))}">${ico("chev-r", "sm")}</button>
-      <button data-calm="0" ${calMonth === today.slice(0, 7) ? "disabled" : ""}>${tr("cal.today")}</button><span class="meta">${tr("cal.count", { n: inMonth })}</span></div>
+      <h3 aria-level="2">${esc(title)}</h3><button class="icon" data-calm="1" aria-label="${esc(tr("cal.next"))}" title="${esc(tr("cal.next"))}">${ico("chev-r", "sm")}</button>
+      <button data-calm="0" ${calMonth === calHome(today) ? "disabled" : ""}>${tr("cal.today")}</button><span class="meta">${tr("cal.count", { n: inMonth })}</span></div>
     <div class="calgrid" role="grid">${heads.map((h, i) => `<div class="chead ${i === 5 ? "sat" : i === 6 ? "sun" : ""}">${esc(h)}</div>`).join("")}${cells}</div>
     <p class="meta calkey"><span class="tc-test" title="${esc(tr("tc.testwhy", { h: "19:00" }))}">${esc(tr("tc.test"))}</span> <span class="cchip k st-scheduled"></span>${tr("pv.k.booked")} <span class="cchip k st-queued"></span>${tr("pv.k.studio")} <span class="cchip k st-planned"></span>${tr("pv.k.hand")} <span class="cchip k st-posted"></span>${tr("cal.k.out")} <span class="cchip k rep"></span>${tr("pv.k.rep")} <span class="dn k sat">${tr("cal.k.sat")}</span> <span class="dn k sun">${tr("cal.k.sun")}</span></p>`;
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-calm]"); if (!b) return;
   const step = +b.dataset.calm, today = dayOf(new Date().toISOString()).slice(0, 7);
-  if (!step) calMonth = today;
+  if (!step) calMonth = calHome(dayOf(new Date().toISOString()));
   else { const [y, m] = (calMonth || today).split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + step, 1)); calMonth = d.toISOString().slice(0, 7); }
   renderHome(true);
 });

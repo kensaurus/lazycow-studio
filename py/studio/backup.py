@@ -397,6 +397,9 @@ def restore(file: str, *, other_project: bool = False) -> dict:
         refused = [n for n, to in put if to is None]
         if refused:
             raise BackupError(f"The backup holds a file that does not belong in one ({refused[0]}). Nothing was restored.")
+        posts = {}
+        if copied and not Path(file).name.startswith("before-restore-"):  # that one is the way back: exactly as it was
+            posts = _carry_posts(copied, catalog_path(), info.get("made"))
         # Its own name, outside the rotation: pruning must not delete the very file being restored.
         now = datetime.now().astimezone()
         broken = _broken_catalog()
@@ -413,8 +416,68 @@ def restore(file: str, *, other_project: bool = False) -> dict:
             raise BackupError(f"The restore stopped: {err}. Everything is as it was before. A copy of that is in {kept}.") from err
         except _HalfDone as err:
             raise BackupError(f"The restore stopped half way: {err}. What was there before is in {kept}: restore that file to go back.") from err
-    return {"restored": len(put) + (1 if copied else 0), "project": PROJECT, "made": info.get("made"), "before": str(kept),
+    return {"restored": len(put) + (1 if copied else 0), "project": PROJECT, "made": info.get("made"), "before": str(kept), **posts,
             **({"damaged": str(aside)} if aside else {})}
+
+
+# What a network was told cannot be taken back by an older catalog: these states are carried over from the one there is now.
+TOLD = ("posted", "scheduled", "missing", "replaced", "dropped")
+
+
+def _posts_of(path: Path) -> list[dict] | None:
+    """The posting log in a catalog; None when there is none to read."""
+    if not path.is_file():
+        return None
+    con = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=BUSY)
+    con.row_factory = sqlite3.Row
+    try:
+        return [dict(r) for r in con.execute("SELECT * FROM posts")]
+    except sqlite3.DatabaseError as err:
+        if _locked(err):
+            raise BackupError("Another program is writing to the catalog. Close it, then restore. Nothing was changed.") from err
+        return None
+    finally:
+        con.close()
+
+
+def _carry_posts(copied: Path, live: Path, made: str | None) -> dict:
+    """An older posting log must not post a second time what went out since the backup. In the copy that will be put back:
+    every post the catalog of now knows a network was told about keeps that state ("carried"), and one that still waits
+    there although its time has passed since the backup becomes "maybe out" when the catalog of now cannot say what became
+    of it ("look": a person looks on the network first)."""
+    from studio import posting
+
+    now_rows = _posts_of(live)
+    key = lambda r: (r["slug"], r["network"], r.get("created"))  # noqa: E731 - an id is given out again after a delete
+    told = {key(r): r for r in now_rows or [] if r["network"] != "all" and (r["status"] in TOLD or posting.in_doubt(r))}
+    since, now = posting.aware(made), datetime.now().astimezone()
+    carried = look = 0
+    con = sqlite3.connect(copied)
+    con.row_factory = sqlite3.Row
+    try:
+        cols = [c[1] for c in con.execute("PRAGMA table_info(posts)")]
+        if not cols:
+            return {}
+        for r in [dict(x) for x in con.execute("SELECT * FROM posts")]:
+            new = told.pop(key(r), None)
+            if new:
+                change = {c: new[c] for c in cols if c != "id" and c in new and new[c] != r[c]}
+                if change:
+                    con.execute(f"UPDATE posts SET {', '.join(f'{c} = ?' for c in change)} WHERE id = ?", (*change.values(), r["id"]))
+                    carried += 1
+            elif now_rows is None and r["status"] == "queued" and since and (at := posting.aware(r["at"])) and since <= at <= now:
+                con.execute("UPDATE posts SET status = 'failed', note = ? WHERE id = ?",
+                            (posting.MAYBE + "it was due after this backup was made. Look on the network before you post it again.", r["id"]))
+                look += 1
+        used = {x[0] for x in con.execute("SELECT id FROM posts")}
+        for new in told.values():
+            mine = [c for c in cols if c in new and (c != "id" or new["id"] not in used)]
+            con.execute(f"INSERT INTO posts ({', '.join(mine)}) VALUES ({', '.join('?' for _ in mine)})", [new[c] for c in mine])
+            carried += 1
+        con.commit()
+    finally:
+        con.close()
+    return {"carried": carried, "look": look}
 
 
 class _HalfDone(RuntimeError):

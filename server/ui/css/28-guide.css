@@ -5,6 +5,7 @@
 /* One bar, 56 px, black like the menu: the room stands between them. Left what the studio does now, then the words, then the next page. */
 .bar:where(#bar) { grid-column: 1 / -1; grid-row: 3; position: relative; z-index: 30; min-width: 0; height: 56px; display: flex; align-items: stretch; background: var(--night); color: #fff; } .app:not(.at-home) .bar:where(#bar) { display: none; }  /* the reel editor needs every row it has */
 .bar .appfoot { flex: 0 1 auto; min-width: 0; height: auto; padding: 0 0 0 12px; gap: 16px; border: 0; align-items: center; font: 600 13.5px/1.2 var(--ui); order: -1; } .bar .appfoot :is(.grow, .ver, .linkbtn) { display: none; } .bar .appfoot .sb { padding: 0; border: 0; gap: 8px; } .bar .appfoot #sbState { flex: none; }
+.bar .appfoot .sb:focus-visible { outline: 3px solid var(--sky2); outline-offset: 3px; box-shadow: none; }
 .bar .appfoot .sb .sbm, .bar .appfoot #sbNext .sbm { background: none; color: #fff; padding: 0; margin: 0; letter-spacing: 0; font-weight: 800; text-transform: none; } .bar .appfoot .sb i.led { width: 10px; height: 10px; background: var(--grass); } .bar .appfoot .sb i.led.busy { background: var(--ember); } .bar .appfoot .sb i.led.down { background: var(--fire); } .bar .appfoot #sbNext .sbm { color: var(--t-dim); font-weight: 600; } .bar .appfoot #sbNext em { color: var(--sky2); font-weight: 800; }
 @media (max-width: 1899px) { .bar .appfoot #sbAi { display: none; } } @media (max-width: 1699px) { .bar .appfoot #sbKeys { display: none; } } @media (max-width: 1239px) { .bar .appfoot #sbNext { display: none; } }
 .gd { flex: 1; min-width: 0; } .gd[hidden] { display: none; }
@@ -55,3 +56,8 @@ html:not(.mo-calm) {
 :root[data-theme="dark"] {
   & .tr-panel { background: #15151d; color: #fff; } & #home .tr-panel h2 { color: #fff; } & .tr-panel h2 i { color: var(--tink, #111); } & .tr-panel ol li::before { border-left-color: var(--sun); } & .tr-tip { background: #2a2a38; } & .tr-tip b { color: #111; } & .tr-tip a { color: #fff; } & #home .tr-pg button { background: #fff; color: #111; } & #home .tr-go .rp-key { background: var(--sun) !important; color: #111 !important; } & #home .tr-go .rp-key svg { color: #111 !important; } }
 body.fw-full .bar:where(#bar) { display: none; } :root:has(body.fw-full, .app:not(.at-home)) { --gd: 0px !important; }
+/* While something renders the bar's left half is long, and the tip was cut to "What pe…" (30 Dec 2026): the keys give up their words
+   first, by the room there really is and not by the window. The words stay as each key's name and tip. */
+@media (min-width: 761px) { .gd { container: gd / inline-size; }
+  @container gd (max-width: 960px) { #guide .gd-alsos { display: none; } #guide :is(.gd-more, .gd-ask, .gd-film):not(#_) { font-size: 0; gap: 0; padding: 0 11px; } }
+  @container gd (max-width: 560px) { #guide .gd-film { display: none; } #guide .gd-next small { display: none; } } }

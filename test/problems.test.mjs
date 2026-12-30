@@ -6,7 +6,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const { backupDue, backupsDue, findProblems, createStore, setZone, supersededHelperRuns } = await import("../server/problems.mjs");
+const { backupDue, backupsDue, bookedUnapproved, findProblems, postJobProblem, createStore, setZone, supersededHelperRuns } = await import("../server/problems.mjs");
 const NOW = Date.parse("2026-11-13T09:00:00+08:00");
 
 test("a backup is due once a day, sooner after a failure, and never when it is turned off", () => {
@@ -45,8 +45,19 @@ test("a booked reel that is not approved is red and cannot be dismissed (focus-1
   assert.deepEqual(found.map((f) => f.id), ["unapproved:focus-1107"], "approved, long-video and past bookings are fine");
   assert.equal(found[0].level, "red");
   assert.equal(found[0].dismissable, false);
-  assert.match(found[0].detail, /line-oa/);
+  assert.match(found[0].detail, /LINE/);  // its name, as every page says it
   assert.equal(found[0].fix.href, "#/reel/focus-1107");
+});
+
+test("booked but not approved: how long there is, what waits, what goes out with the old video, and what is late", () => {
+  const DAY = 86400e3, at = (days) => new Date(NOW + days * DAY).toISOString(), reviews = [{ slug: "story-a", status: "rendered" }, { slug: "story-b", status: "rejected" }];
+  const posts = [{ id: 1, slug: "a", network: "facebook", status: "queued", at: at(5) }, { id: 2, slug: "a", network: "youtube", status: "scheduled", at: at(3.2) }, { id: 3, slug: "b", network: "facebook", status: "queued", at: at(-2) },
+    { id: 4, slug: "c", network: "facebook", status: "queued", at: at(-20) }, { id: 5, slug: "all", network: "all", status: "planned", at: at(1) }];
+  assert.deepEqual(bookedUnapproved(posts, reviews, NOW).map((x) => [x.slug, x.status, x.days, x.late, x.posts.map((p) => p.what)]), [["b", "rejected", 0, true, ["waits"]], ["a", "rendered", 3, false, ["old", "waits"]]]);
+  const found = findProblems({ posts, reviews, now: NOW }), a = found.find((f) => f.id === "unapproved:a"), b = found.find((f) => f.id === "unapproved:b");
+  assert.match(a.detail, /in 3 days/); assert.match(a.detail, /YouTube: goes out with the video it was booked with/); assert.match(a.detail, /Facebook: waits until you approve it/);
+  assert.match(a.ja.detail, /あと3日/); assert.match(a.ja.detail, /YouTubeは、予約したときの動画のまま公開されます/);
+  assert.match(b.detail, /late/, "its time has passed and it still waits: it was on no list");
 });
 
 test("a post that did not go out in the last two weeks is red; older ones are not shown", () => {
@@ -468,4 +479,17 @@ test("a post that may be out asks the person to look, and names the button that 
   assert.match(later.title, /may be booked on YouTube already/); assert.match(later.detail, /press "Scheduled on YouTube" on Posting/); assert.match(later.ja.detail, /YouTubeで予約済み/);
   const story = one({ network: "photo-story", slug: "1121-090000-09-shapes-stay" });
   assert.match(story.title, /may be live on Instagram Stories already/); assert.match(story.detail, /Mark posted" on Photo posts/); assert.equal(story.fix.href, "#/reel/1121-090000-09-shapes-stay"); assert.match(story.also.href, /instagram\.com/);
+});
+
+test("a swap that failed names the video, the network, the reason and what to do", () => {
+  const p = postJobProblem("post-cup-d-youtube", { title: "A quiet table.", name: "YouTube", reason: "RuntimeError: YouTube is not connected", swap: true });
+  assert.equal(p.id, "job:post-cup-d-youtube");
+  assert.doesNotMatch(JSON.stringify({ ...p, id: "" }), /cup-d|RuntimeError/, "no code names on screen");
+  assert.match(p.title, /A quiet table.*YouTube/);
+  assert.match(p.detail, /YouTube is not connected\. The booking is still there.*Connect YouTube.*tried again/);
+  assert.equal(p.fix.href, "#/accounts");
+  assert.match(p.ja.detail, /つながっていません。予約は前の動画のまま/);
+  const other = postJobProblem("post-a-x", { title: "A", name: "X", reason: "The file is too long" });
+  assert.equal(other.fix.href, "#/log/activity");
+  assert.doesNotMatch(other.detail, /booking|tried again/, "a new post is not a swap");
 });

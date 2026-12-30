@@ -12,7 +12,7 @@ async function seenLoad() {
   if (seenv.v?.reading) lookAgain("seen", seenLoad);
 }
 const seenName = (n) => NET_NAME[chOf(n)] || NET_NAME[n] || n;
-const seenDay = (iso) => new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short" });
+const seenDay = (iso) => new Date(iso).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { day: "numeric", month: "short", timeZone: audTz() });
 const seenPct = (x) => (x == null ? "–" : `${Math.round(100 * x)}%`);
 const seenNets = (V) => Object.entries(V.networks || {}).sort((a, b) => b[1].videos.length - a[1].videos.length);
 /** The tab's own line: the share on the channel with the most videos. */

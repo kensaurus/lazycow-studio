@@ -67,6 +67,22 @@ Motion answers a hand. Nothing moves by itself except the cow and a job at work.
 
 **Still, when asked.** With Settings › General › Motion on Reduced, or the system asking for less motion, all of it stops and every page shows its last frame. Rules in `22-alive.css` that move something stand under `html:not(.mo-calm)`; the script asks `moCalm()`.
 
+## For everyone
+
+A page is finished when it works without a mouse, with a screen reader and with weak eyes, in both themes.
+
+| Rule | Where it is |
+|:--|:--|
+| Words are 4.5:1 on what is behind them; 3:1 from 24 px, or 18.7 px bold | the tokens in `21-room.css` |
+| **One ring for the keyboard**, a light line and a dark one, so one of them is seen on every colour | `--focus` in `02-retro.css`, one rule in `31-dense.css` |
+| In a high contrast theme of Windows the ring is a line: shadows are not painted there | `:focus-visible` in `02-retro.css` |
+| Each page has one name (`h1`) and one main part | `crumbs()` in `02-nav-tools.js`, `#home` |
+| A control has a name in words, also when it shows only a sign | the page's own script |
+| What stands still still says it: a rule that fades something in must not start from nothing under `html.mo-calm` | next to the rule that moves |
+
+A component writes no ring of its own, unless its edge is cut off (`clip-path`, a picture to the edge); then it is an `outline` that lies inside.
+`test/access.test.mjs` opens the main pages in a browser, light and dark, and fails with the line of what fell back.
+
 ## The cow knows the way
 
 The owner, 26 December 2026: "think of lazycow studio like a retro cow game, and use it like an end user who has never used it before."
@@ -95,11 +111,12 @@ Weekly goals, a filming day and a place that grows: [pasture.md](pasture.md). It
 ## Kept on purpose
 
 - **About** keeps its 1997 window and its square corners.
-- The rule of square corners everywhere (10 Nov 2026) ends here for the rest.
+- Everything else has one corner of 3 px (`--r`). A key is a flat fill without a line round it, and keys that belong together touch (`31-dense.css`, 27 December 2026).
+- **More tools** and **All projects** are fields of colour from the head to the foot, never white boxes on the floor: a step's field has its number as large as a sign, a project's has the colour the person gave it. That colour keeps its hue and gets our lightness (`oklch(from …)`), so words on it are readable whatever was picked.
 
 ## Where it is
 
-`server/ui/css/21-room.css` and `server/ui/js/53-room.js`: the rooms, Today, the cow. `server/ui/css/30-one-room.css`: one menu, one row of tabs, one bar, Today's poster. `server/ui/css/22-alive.css` and `server/ui/js/54-alive.js`: what answers. `server/ui/css/28-guide.css`, `server/ui/js/58-guide.js`, `server/guide.mjs` and `shared/guide.json`: the guide and the map. `server/ui/css/27-places.css`, `server/ui/js/57-places.js` and `server/contents.mjs`: the numbers, the menu and the empty pages. `test/room.test.mjs` holds the rules above that a test can hold.
+`server/ui/css/21-room.css` and `server/ui/js/53-room.js`: the rooms, Today, the cow. `server/ui/css/30-one-room.css`: one menu, one row of tabs, one bar, Today's poster. `server/ui/css/22-alive.css` and `server/ui/js/54-alive.js`: what answers. `server/ui/css/31-dense.css`: flat keys and the keyboard's ring; its layer is named first in `00-base.css`, so its `!important` wins over every other file. `server/ui/css/28-guide.css`, `server/ui/js/58-guide.js`, `server/guide.mjs` and `shared/guide.json`: the guide and the map. `server/ui/css/27-places.css`, `server/ui/js/57-places.js` and `server/contents.mjs`: the numbers, the menu and the empty pages. `test/room.test.mjs` and `test/access.test.mjs` hold the rules above that a test can hold.
 
 ## The cutting room
 

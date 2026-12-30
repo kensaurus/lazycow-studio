@@ -7,15 +7,17 @@
  * USAGE: an entry in ROUTES, server/review.mjs (after the host, origin and token rules: never call it before them)
  * NOTES: A key is checked, written to .env and never sent back.
  */
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHROME_NETS, NO_CHROME } from "../autoplan.mjs";
 import { NET_RX } from "../trust.mjs";
 
 /* .env holds keys: on macOS and Linux only its owner may read it, also when it was there before. */
-const writePrivate = (/** @type {string} */ p, /** @type {string} */ text) => {
-  writeFileSync(p, text, { mode: 0o600 });
-  try { chmodSync(p, 0o600); } catch { /* a disk without permissions (FAT, some network mounts): the key is saved */ }
+export const writePrivate = (/** @type {string} */ p, /** @type {string} */ text) => {
+  const to = existsSync(p) ? realpathSync(p) : p, part = `${to}.part`;  // in one step: a full disk or a power cut leaves the old keys
+  try { rmSync(part, { force: true }); writeFileSync(part, text, { mode: 0o600 }); renameSync(part, to); }
+  catch (e) { rmSync(part, { force: true }); if (/** @type {any} */ (e).code === "ENOSPC") throw e; writeFileSync(to, text, { mode: 0o600 }); }  // open in an editor, or one file mounted into a container
+  try { chmodSync(to, 0o600); } catch { /* a disk without permissions (FAT, some network mounts): the key is saved */ }
 };
 
 /** The zone saved since the start. It counts from the restart that follows, so until then a page or an undo that asks must read it here. */

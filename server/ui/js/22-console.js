@@ -388,13 +388,13 @@ document.addEventListener("click", async (e) => {
   EX.busy = "save"; renderHome(true);
   try {
     const r = await post("/api/explainers/save", { script: p.script, render: true, replace: !fresh });
-    if (still()) EX.res = { ok: true, errors: [], warnings: r.warnings || [], seconds: r.seconds, scenes: p.script.scenes?.length };
+    if (still()) EX.res = { ok: true, errors: [], warnings: r.warnings || [], warningsJa: r.warningsJa, seconds: r.seconds, scenes: p.script.scenes?.length };
     toast(`${ico("check", "sm")} ${esc(tr(r.unapproved ? "ex.savedagain" : "ex.saved"))}`, r.unapproved ? 9000 : 5000);
     EX.list = null; exLoad(true); await loadOverview().catch(() => {});
     if (still() && EX.sel !== r.slug) { EX.for = r.slug; EX.sel = r.slug; window.history.replaceState(null, "", `#/explainer/${r.slug}`); }
   } catch (err) {
     const res = await post("/api/explainers/check", { script: p.script }).catch(() => ({ ok: false, errors: [err.message], warnings: [] }));
-    if (still()) EX.res = res.ok ? { ok: false, errors: [err.message], warnings: res.warnings } : res;
+    if (still()) EX.res = res.ok ? { ok: false, errors: [err.message], warnings: res.warnings, warningsJa: res.warningsJa } : res;
     else toast(`${ico("alert", "sm")} ${esc(p.script.title || p.script.slug)}: ${esc(err.message)}`, 8000);
   } finally { EX.busy = ""; renderHome(true); }
 });

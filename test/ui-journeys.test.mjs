@@ -149,7 +149,9 @@ test("a waiting project switch follows the project the studio runs, not a downti
 
 test("phones: one header row with the project's name, tab rows show a fade when there is more, state chips wrap cleanly", () => {
   const phone = html.slice(html.indexOf("/* Phones: the header's first row holds every control"), html.indexOf("/* ==== Monokai accents"));
-  assert.match(phone, /\.app\.at-home \.wschip \.wsname \{ display: inline-block; max-width: max\(18vw, 150px\); \}/);
+  // The width is the last rule's (css/21-room.css): the first one was always overridden, and went on 30 Dec 2026.
+  assert.match(phone, /\.app\.at-home \.wschip \.wsname \{ display: inline-block; \}/);
+  assert.match(html, /@media \(max-width: 760px\) \{ [^@]*\.app\.at-home \.wschip \.wsname \{ max-width: clamp\(52px, calc\(100vw - 326px\), 140px\); \}/);
   // The name is never hidden or cut to a few letters: phones give it the room Help and the search prompt took (Help is in
   // Search) and let it wrap at its spaces; no rule anywhere hides it (12 Nov: "● >" with no name at 768 px).
   const last = html.slice(html.lastIndexOf("/* Phones, last so they win"), html.indexOf("</style>"));

@@ -98,7 +98,7 @@ function renderKeys() {
     return `<li class="kl ${on ? "on" : "off"}">
       ${kTile({ icon, hue: on ? 140 : 25 })}
       <div class="kl-main"><b>${tr(title)}${whyText(tr(hint))}</b>${k === "openrouter_key" && aiView?.reviewBasis === "frames" ? `<span class="meta aiframes">${ico("image", "sm")} ${esc(tr("ai.frames", { n: "12–16" }))}</span>` : ""}${on ? creditLine(k) : ""}</div>
-      <span class="kl-state">${on && keyRejected(k) ? `${ico("alert", "sm")}${tr("key.rejected")}` : on ? `${ico("check", "sm")}${tr("key.saved")}` : `${ico("alert", "sm")}${tr("key.missing")}`}</span>
+      <span class="kl-state">${on && keyRejected(k) ? `${ico("alert", "sm")}${tr("key.rejected")}` : on ? `${ico("check", "sm")}${tr(k === "firecrawl_key" && researchView?.keyFrom === "computer" ? "key.here" : "key.saved")}` : `${ico("alert", "sm")}${tr("key.missing")}`}</span>
       ${on ? `<button type="button" class="kl-toggle" data-keyedit="${k}" aria-expanded="${open ? "true" : "false"}">${tr(open ? "key.close" : "key.change")}</button>` : "<span></span>"}
       ${open ? `<form class="kl-form" data-keyform="${k}">
         <label><span class="meta">${tr(on ? "key.replace" : "key.paste")}</span><input name="v" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(tr("key.ph"))}"></label>
@@ -230,13 +230,13 @@ function everydayCard(x) {
       ${row("globe", tr("uix.lang"), lang === "ja" ? "日本語" : "English", `<button type="button" data-uilang="${lang === "ja" ? "en" : "ja"}">${lang === "ja" ? "English" : "日本語"}</button>`)}
       ${row("clock", tr("uix.tz"), esc(tzNow || tr("uix.tznone")), `<select data-uitz="1" aria-label="${esc(tr("uix.tz"))}">${tzOpts}</select><button type="button" data-uitzsave="1" data-kind="do">${ico("check", "sm")}${esc(tr("uix.tzsave"))}</button>`)}
       ${row("layers", tr("uix.footage"), esc(tr("uix.footn", { n: Number(lib.total || lib.ranch || 0).toLocaleString(lang === "ja" ? "ja-JP" : "en-GB") })), `<a class="btn" href="#/footage/sources" data-kind="open">${esc(tr("uix.footadd"))}</a>`)}
-      ${row("cal", tr("uix.post"), esc(!plan ? "…" : plan.on ? tr("uix.posthour", { h: `${String(plan.hour ?? 9).padStart(2, "0")}:00` }) : tr("uix.postoff")), `<a class="btn" href="#/posting" data-wnjump="auto" data-kind="open">${esc(tr("uix.change"))}</a>`)}
+      ${row("cal", tr("uix.post"), esc(!plan ? "…" : plan.on ? tr(netsInUse().length ? "uix.posthour" : "uix.postnone", { h: `${String(plan.hour ?? 9).padStart(2, "0")}:00` }) : tr("uix.postoff")), `<a class="btn" href="#/posting" data-wnjump="auto" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("refresh", tr("uix.startup"), "", st?.other ? `<span class="meta">${esc(tr("ab.startupother"))}</span>` : st?.supported ? `<label class="switch"><input type="checkbox" data-startup ${st.on ? "checked" : ""}><span>${esc(tr(st.on ? "uix.on" : "uix.off"))}</span></label>` : `<span class="meta">${esc(st?.why || "…")}</span>`)}
       ${GM.v ? row("sun", tr("nav.pasture"), esc(tr("gm.set")), `<label class="switch"><input type="checkbox" data-gmon="1" ${GM.v.on ? "checked" : ""}><span>${esc(tr(GM.v.on ? "uix.on" : "uix.off"))}</span></label>`) : ""}
       ${engineRow(row)}
       ${backupRow(row)}
       ${alertsRow(row)}
-      ${row("shield", tr("uix.ai"), x.keysKnown ? esc(tr("uix.aiset", { n: x.ready, m: x.keyCount })) : `<span class="skel skel-line"></span>`, `<a class="btn" href="#/keys/keys" data-kind="open">${esc(tr("uix.change"))}</a>`)}
+      ${row("shield", tr("uix.ai"), x.keysKnown ? esc(researchView?.keyFrom === "computer" ? tr("uix.aisethere", { n: x.ready - 1, m: x.keyCount }) : tr("uix.aiset", { n: x.ready, m: x.keyCount })) : `<span class="skel skel-line"></span>`, `<a class="btn" href="#/keys/keys" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("wave", tr("uix.cap"), aiView && !aiView.unavailable ? esc(tr("uix.capv", { l: usd(Math.max(0, (x.caps.total ?? 20) - (x.spent.total ?? 0))), c: usd(x.caps.total ?? 20) })) : "—", `<a class="btn" href="#/keys/caps" data-kind="open">${esc(tr("uix.change"))}</a>`)}
       ${row("user", tr("nav.accounts"), esc(tr("uix.netsn", { n: netsInUse().length })), `<a class="btn" href="#/accounts" data-kind="open">${esc(tr("uix.change"))}</a>`)}
     </ul></section>`;
@@ -1177,7 +1177,7 @@ document.addEventListener("submit", async (e) => {
     return;
   } catch (err) { signErr[net] = err.message.replace(/^\w*Error: /, ""); }
   renderHome(true);
-  document.querySelector(`[data-signin="${net}"] .accerr`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  document.querySelector(`[data-signin="${net}"] .accerr`)?.scrollIntoView({ block: "nearest", behavior: moCalm() ? "auto" : "smooth" });
 });
 document.addEventListener("submit", async (e) => {
   const f = e.target.closest("[data-accsetup]"); if (!f) return;
@@ -1205,7 +1205,7 @@ document.addEventListener("submit", async (e) => {
     toast(`${ico("check", "sm")} ${tr("acc.done", { n: connections[net]?.name || net })}`, 5000);
   } catch (err) { accErr[net] = err.message.replace(/^\w*Error: /, ""); }
   renderHome(true);
-  if (accErr[net]) document.querySelector(`[data-accform="${net}"] .accerr`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (accErr[net]) document.querySelector(`[data-accform="${net}"] .accerr`)?.scrollIntoView({ block: "nearest", behavior: moCalm() ? "auto" : "smooth" });
 });
 document.addEventListener("change", async (e) => {
   const on = e.target.closest("[data-neton]"), ac = e.target.closest("[data-netacct]"), tri = e.target.closest("[data-igtrial]");

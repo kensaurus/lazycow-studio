@@ -4,6 +4,8 @@
  * OVERVIEW: sortOf(text, bare) gives "wish", "about", "moved" or "". Only a wish may change a setting. A question, a complaint
  *           and small talk never do, whatever network or kind of video they name. parts(text) cuts a sentence into its wishes,
  *           each with what it does: add, take out, or "only this".
+ *           tidy(text) mends names of networks and the commonest typos, aside(text) finds what is said to the chat itself (go
+ *           back, start over, why do you ask, anger), linkIn(text) takes a web address out, aimOf(text) a hope such as "more guests".
  * DEPENDENCIES: none
  * USAGE: import { parts, sortOf } from "./chat-wish.mjs"  (server/setup-chat.mjs, for a studio without Claude)
  * NOTES: 30 Dec 2026: "TikTokにログインするには？" planned TikTok and "Is TikTok free?" too, because a name was enough to be a
@@ -17,7 +19,7 @@ const WANT = /^(?:i|we)(?:['’]?d| would| really| also| still| only| do)*(?: li
 /** "Can you …" is a request in the shape of a question. "Will you …" and "Do you …" are questions. */
 const REQUEST = new RegExp(`^(?:(?:can|could|would) (?:you|we)|how about|why don['’]?t (?:you|we))(?: please| also| maybe| just)* (?=(?:${DO})\\b)`, "i");
 const ASKS = /^(?:how|where|why|what|when|which|who|whose|is|are|am|was|were|do(?! not\b| \w+ (?:videos?|reels?)\b(?!.*\b(?:work|help|look)))|does|did|has|have|had|can|could|will|would|shall|should|may|might|isn['’]?t|aren['’]?t|doesn['’]?t|didn['’]?t|won['’]?t|can['’]?t|show me|tell me|explain|help)\b/i;
-const ASKS_JA = /(?:か|かな|かしら|には|のは|って)[?？。\s]*$|どこ(?!にも|でも|も)|どう(?!ぞ|も)|なぜ|なんで|いつ(?!も)|何(?!も|でも|曜日でも)|いくら|方法|やり方|使い方|とは|教えて(?!い|ま)/;
+const ASKS_JA = /(?:か|かな|かしら|には|のは|(?<![作使言切取撮送待持貼守買売やわま])って)[?？。\s]*$|どこ(?!にも|でも|も)|どう(?!ぞ|も)|なぜ|なんで|いつ(?!も)|何(?!も|でも|曜日でも)|いくら|方法|やり方|使い方|とは|教えて(?!い|ま)/;
 const REQUEST_JA = /(?:て|で)(?:もら(?:え|い)|くれ|いただ|くだ)[^、。]{0,10}[?？。\s]*$/;
 /** Something is wrong, or somebody is unhappy: that is no order. */
 const TROUBLE = /\b(?:doesn['’]?t|does not|isn['’]?t|aren['’]?t|didn['’]?t|won['’]?t|can['’]?t|cannot|not) (?:work|load|show up|open|connect|go|find|happy|sure|good|there)\w*|\b(?:broken|fail(?:ed|s|ing)?|errors?|wrong|banned|rejected|stuck|missing|crash\w*|confus\w*|annoy\w*|terrible|awful|ugly|problems?|trouble|issues?|bugs?|hate|lost)\b|動か(?!し)|でき(?:な|ませ)|困|壊|エラー|失敗|おかし|(?:わか|分か)ら|見つから|見え(?:な|ませ)|消え|なくなっ|禁止|凍結|嫌|悪い|すぎ|間違|遅い|止まっ|真っ白|真っ黒|うるさ|変です/i;
@@ -28,7 +30,7 @@ const WISH_JA = /(?:て|で|たい|ほしい|欲しい|ください|下さい|�
 const TRADE = "shop|store|cafe|café|coffee|bakery|baker|restaurant|bar|pub|studio|farm|farmer|school|hotel|hostel|guesthouse|inn|campsite|business|company|startup|agency|app|brand|channel|salon|barber|gym|gallery|museum|workshop|teacher|tutor|coach|trainer|instructor|guide|chef|cook|artist|painter|illustrator|musician|band|dj|singer|dancer|photographer|designer|developer|writer|author|maker|potter|florist|carpenter|plumber|electrician|builder|mechanic|doctor|dentist|vet|clinic|therapist|lawyer|accountant|realtor|gardener|stylist|streamer|gamer|vlogger|blogger|club|charity|church|shelter|brewery|winery|family";
 const ABOUT = new RegExp(`^(?:i|we)(?: now| also| mostly| mainly| only)?(?: (?:run(?! (?:out|into|late|low|away)\\b)|own|sell(?! (?:nothing|out|anything)\\b)|teach|bake|build|brew|grow(?! (?:tired|old)\\b)|rent|repair|cook|paint|offer|make(?! no\\b)(?! (?:(?:a|some|many|no|too many|the same|more|\\w+) )?(?:videos?|reels?|mistakes?|errors?|sure|sense|it|them|this|that)\\b))| have (?:an? |our |my )?(?:\\w+ ){0,2}(?:${TRADE})s?)\\b|^(?:i|we)(?:['’]?m|['’]?re| am| are)(?: now| also)? (?:an? |the )(?:[\\w-]+ ){0,3}?(?:${TRADE})s?\\b|^(?:i|we)(?:['’]?m|['’]?re| am| are) (?:an? )(?:[\\w-]+ ){0,3}that (?:\\w+s)\\b|^(?:it|this|the (?:project|channel)|we)(?:['’]?s| is|['’]?re| are)(?: now)? (?:all )?about (?!time\\b|to\\b)`, "i");
 const ABOUT_JA = /^(?!.*(?:動画|投稿|リール)を?(?:作|やっ|し))(?:.*(?:やって|して|教えて|売って|作って|営んで|経営して|開いて|焼いて|育てて)い(?:ます|る)(?:[。!！\s]*)$|.*(?:屋|店|カフェ|教室|宿|工房|農園|会社|スタジオ|サロン|ブランド|チャンネル|レストラン|ホテル|について(?:の動画)?)(?:です|になりました|を(?:始め|開き|オープンし)ました)[。!！\s]*$)/;
-const MOVED = /^(?:i|we)(?:['’]?ve| have)?(?: just| now)* moved to |^(?:i|we)(?: now)? live in |^(?:i|we)(?:['’]?m|['’]?re| am| are) (?:now |based )?in |(?:引っ越し|移転し|移り)(?:まし)?た|に住んでいます/i;
+const MOVED = /^(?:i|we|(?:my|our|the) [\w-]+)(?:['’]?ve| have| has)?(?: just| now)* moved to |^(?:i|we)(?: now)? live in |^(?:i|we)(?:['’]?m|['’]?re| am| are) (?:now |based )?in |(?:引っ越し|移転し|移り)(?:まし)?た|に住んでいます/i;
 /** The studio or its captions in another language: that is a setting, no lessons. "Thai lessons" is a wish. */
 const LANGUAGE = /^(?!.*(?:lessons?|teach|learn|class|course|tutor|vocab|phrases|教|習|レッスン|講座|会話|勉強|単語|授業))(?:.*[ぁ-んァ-ヶ一-龠]語(?:に|で|の(?:字幕|画面|表示)|版|表示|$)|.*\b(?:in|to|into) (?:english|japanese|thai|korean|chinese|spanish|french|german|italian|portuguese|vietnamese|indonesian|another language)\b|\W*(?:english|japanese|thai|korean|chinese|spanish|french|german|italian|portuguese|vietnamese|indonesian)(?: please)?\W*$)/i;
 /** A trip is no move: "we are in Tokyo this week". */
@@ -36,12 +38,14 @@ const TRIP = /\b(?:today|tomorrow|until|for (?:a|the|two|three)|(?:this|next) (?
 
 /** The sentence without its greeting, and "can you …" as the order it is. */
 const order = (/** @type {string} */ t) => { const x = t.trim().replace(HELLO, ""), y = x.replace(REQUEST, ""); return { x: y, request: y !== x || REQUEST_JA.test(x) }; };
+/** A question, and no request in the shape of one. */
+export const asking = (/** @type {string} */ text) => { const { x, request } = order(text); return Boolean(x) && !request && (/[?？]\s*$/.test(x) || ASKS.test(x) || /[ぁ-んァ-ヶ一-龠]/.test(x) && ASKS_JA.test(x)); };
 /** What a sentence is. `bare(text)`: what is left of it without the names of networks, kinds, places and numbers.
  *  @returns {"wish" | "about" | "moved" | ""} */
 export function sortOf(/** @type {string} */ text, bare = (/** @type {string} */ t) => t) {
   const { x, request } = order(text), ja = /[ぁ-んァ-ヶ一-龠]/.test(x);
   if (!x || TROUBLE.test(x)) return "";
-  if (!request && (/[?？]\s*$/.test(x) || ASKS.test(x) || ja && ASKS_JA.test(x))) return "";
+  if (asking(text)) return "";
   if (LANGUAGE.test(x)) return "";
   if (MOVED.test(x)) return TRIP.test(x) ? "" : "moved";
   if (ABOUT.test(x) || ja && ABOUT_JA.test(x)) return "about";
@@ -63,3 +67,57 @@ export function parts(/** @type {string} */ text) {
 }
 /** A part without the words that say what it does: the names in it stay. */
 export const names = (/** @type {string} */ t) => t.replace(new RegExp(TAKE.source.replace("take\\b.{1,40}?\\b(?:out|off|away)", "take|out|away"), "gi"), " ");
+
+/* ---------- What people type, before anything reads it (30 Dec 2026: 43 conversations held with the chat) ---------- */
+const NETS = /** @type {[string, string][]} */ ([["youtube", "YouTube"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["tiktok", "TikTok"], ["linkedin", "LinkedIn"], ["pinterest", "Pinterest"], ["bluesky", "Bluesky"]]);
+/** How people write a network in Japanese, or in two words. */
+const SPELT = /** @type {[RegExp, string][]} */ ([[/ユーチューブ|ようつべ/g, "YouTube"], [/インスタグラム|インスタ|いんすた/g, "Instagram"], [/ティックトック|チックトック/g, "TikTok"], [/フェイスブック|フェースブック/g, "Facebook"], [/リンクトイン|リンクドイン/g, "LinkedIn"], [/ピンタレスト/g, "Pinterest"], [/ブルースカイ/g, "Bluesky"], [/スレッズ/g, "Threads"], [/ツイッター/g, "Twitter"], [/グーグル ?マップ/g, "Google Maps"],
+  [/\b(?:tik|tick|tic)[ -]?(?:tok|tock|toc)\b/gi, "TikTok"], [/\byou[ -]tube\b/gi, "YouTube"], [/\bface[ -]book\b/gi, "Facebook"], [/\blinked[ -]in\b/gi, "LinkedIn"], [/\bblue[ -]sky\b(?= (?:too|as well|account)\b|\W*$)/gi, "Bluesky"], [/\b(?:insta|ig)\b/gi, "Instagram"], [/\byt\b/gi, "YouTube"], [/\bfb\b/gi, "Facebook"]]);
+/** Typing slips in the words the chat goes by. */
+const SLIPS = /** @type {[RegExp, string][]} */ ([[/\bcal+e?d\b/gi, "called"], [/\bvids?\b/gi, "videos"], [/\b(?:vidoes|vedios?|viedos?|videoes)\b/gi, "videos"], [/\b(?:tree|thre|threee)(?= (?:videos?|times|posts?|reels?|a week)\b)/gi, "three"], [/\b(?:tow|too)(?= (?:videos?|times|posts?|reels?|a week)\b)/gi, "two"], [/\bad(?= (?:youtube|tiktok|instagram|facebook|linkedin|pinterest|bluesky|threads|x)\b)/gi, "add"], [/\brename (it|this|us) too\b/gi, "rename $1 to"], [/\b(?:vlgos?|vlogz)\b/gi, "vlogs"], [/\breci?pi?es\b/gi, "recipes"], [/\bbake?ry\b/gi, "bakery"], [/\brestaur?a?nt\b/gi, "restaurant"], [/\b(?:wekk?|weak)(?=\W*$)/gi, "week"]]);
+/** One letter wrong, missing, too many or two in the wrong order; two in a long word. */
+function near(/** @type {string} */ a, /** @type {string} */ b) {
+  const most = b.length > 7 ? 2 : 1; if (Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + Number(a[i - 1] !== b[j - 1])); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); }
+  return d[a.length][b.length] <= most;
+}
+/** The sentence with its networks spelt as the studio spells them. Never for a name, which is written as they write it. */
+export function tidy(/** @type {string} */ text) {
+  let t = text; for (const [from, to] of SPELT) t = t.replace(from, to);
+  t = t.replace(/(?<![\w@/.#])[a-z]{5,11}(?![\w@/])/gi, (w) => { const x = w.toLowerCase(), n = NETS.find(([id]) => id === x || near(x, id)); return n ? n[1] : w; });
+  for (const [from, to] of SLIPS) t = t.replace(from, (w, ...m) => { const x = to.replace("$1", m[0]); return x === w.toLowerCase() ? w : /^[A-Z]/.test(w) ? x[0].toUpperCase() + x.slice(1) : x; });
+  return t;
+}
+
+const BACK = /^[^\p{L}\p{N}]*(?:please |can (?:i|we|you) |i want to |let me )?(?:(?:go|step|take me) (?:one step )?back(?: one| a step)?|back|undo(?: (?:it|that|this|the last(?: one)?))?|previous(?: question)?|take (?:that|it) back)(?: please)?\W*$|^(?:(?:ひとつ|一つ|1つ)?(?:前|まえ)(?:の質問)?(?:に|へ)?)?(?:戻(?:る|って|して|りたい|したい)|もどる|もどして)(?:ください|です)?[。!！\s]*$|^(?:今の|いまの|さっきの)(?:は|を)?(?:なし|取り消し|取り消して|やめ)(?:で|て|ください|にして)*[。\s]*$/iu;
+const AFRESH = /^[^\p{L}\p{N}]*(?:please |can (?:i|we) |i want to |let['’]?s |let me )?(?:start (?:over|again|from scratch|from the beginning)|(?:restart|reset)(?: (?:it|this|everything|all|the chat))?|begin again|clear (?:it all|everything|all)|throw (?:it|everything) away)(?: please)?\W*$|^(?:もう(?:いちど|一度)|また)?(?:最初|はじめ|初め)から(?:やり直|始め|はじめ|お願い|もう)?\S{0,8}[。\s]*$|^(?:全部|すべて|全て)(?:を)?(?:取り消|消し|やめ|なし|リセット)\S{0,6}[。\s]*$|^リセット(?:して|する)?(?:ください)?[。\s]*$/iu;
+const WHY_ASK = /^[^\p{L}\p{N}]*(?:but )?(?:why(?: do you (?:ask|need|want)\b.*| (?:is|does) (?:that|it|this) (?:matter|important|needed)\b.*)?|what (?:for|(?:is|['’]s) (?:it|that|this) for|do you mean\b.*|does (?:that|this|it) mean\b.*)|(?:i do ?n[o'’]?t|dont) (?:understand|get (?:it|that|the question))\b.*|huh|like what|for example|such as|(?:an )?examples?(?: please)?|\?+)[^\p{L}\p{N}]*$|^(?:なぜ|なんで|どうして)(?:.{0,8}(?:聞|必要|いる)\S{0,8})?[?？。\s]*$|^(?:どういう(?:意味|こと)|意味が(?:わから|分から)|たとえば|例えば|例(?:を|は))\S{0,12}[?？。\s]*$|^[?？]+$/iu;
+const CROSS = /\b(?:fuck\w*|shit\w*|bullshit|crap|bloody|damn|wtf|stupid|idiot\w*|useless|garbage|rubbish|you suck|this sucks|it sucks|horrible|terrible|awful|worst|confusing|(?:too |so )(?:complicated|hard|difficult)|hate (?:this|you|it))\b(?!.*\b(?:videos?|reels?|clips?|music|song|captions?|voice)\b)|^(?:ちょっと|とても|すごく)?(?:使いにくい|(?:わかり|分かり)にくい|難しい|むずかしい|ややこしい|うざい|うるさい|使えない|役に立たない|ふざけ(?:るな|んな)|ばか|バカ|馬鹿|くそ|クソ|最悪|ひどい|つまらない|だめだ|ダメだ|むかつく|いらいら|イライラ)(?:な|ね|よ|です|する|わ|アプリ)*[。!！\s]*$/iu;
+const ANY = /^[^\p{L}\p{N}]*(?:(?:i['’]?m|i am|we are|we['’]?re) (?=not (?:really )?sure\b))?(?:(?:i |we )?(?:do ?n[o'’]?t|dont) (?:really )?(?:know|care|mind)\b(?! (?:how|where|why|what|who|when|if)\b).*|idk|dunno|no clue|whatever|anything|any(?: of them)?|either(?: one)?|(?:it )?does ?n[o'’]?t matter|up to you|you (?:choose|decide|pick)|surprise me|(?:honestly,? )?i have no idea\b.*|(?:i )?(?:just|only) (?:want to )?(?:try|trying|test|testing)(?: (?:it|this)(?: out)?)?|just make something\b.*|not (?:really )?sure\b(?! (?:how|where|why|if)\b).*)[^\p{L}\p{N}]*$|^(?:なんでも|何でも|どれでも|どちらでも|どっちでも|どこでも)(?:いい|良い|よい|構わ|かまわ|大丈夫|OK)?\S{0,5}[。\s]*$|^(?:よく)?(?:わから|分から|わかん|分かん)な(?:い|く)(?:て|です|けど|が)?(?:、)?(?:(?:とりあえず)?動画(?:を|は)作ってみたい(?:です)?)?[。\s]*$|^(?:とりあえず|ちょっと)?(?:試し(?:たい|てみたい)|お試し)(?:だけ)?(?:です)?[。\s]*$|^(?:お)?(?:任せ|まかせ)(?:します|る|で|ます)?(?:お願いします)?[。\s]*$/iu;
+/** What is said to the chat itself and is no answer: "" when it is one.
+ *  @returns {"back" | "afresh" | "why" | "cross" | "any" | "empty" | ""} */
+export function aside(/** @type {string} */ text) {
+  const t = text.trim(); if (WHY_ASK.test(t)) return "why"; if (!/[\p{L}\p{N}]/u.test(t)) return "empty";
+  return BACK.test(t) ? "back" : AFRESH.test(t) ? "afresh" : CROSS.test(t) ? "cross" : ANY.test(t) ? "any" : "";
+}
+
+const LINK = /(?:https?:\/\/|www\.)[^\s"'<>、。「」]+|(?<![\w@.])(?:[a-z0-9-]+\.)+(?:com|net|org|shop|store|io|co|app|dev|jp|us|uk|de|fr|es|it|eu|info|biz|cafe|studio|site)(?:\.[a-z]{2})?(?:\/[^\s"'<>、。「」]*)?(?![\w@.])/i;
+const ON = /** @type {[RegExp, string][]} */ ([[/(?:^|\.)instagram\.com$/, "Instagram"], [/(?:^|\.)tiktok\.com$/, "TikTok"], [/(?:^|\.)youtube\.com$|^youtu\.be$/, "YouTube"], [/(?:^|\.)facebook\.com$/, "Facebook"], [/(?:^|\.)linkedin\.com$/, "LinkedIn"], [/^(?:x|twitter)\.com$/, "Twitter"], [/(?:^|\.)pinterest\.\w+$/, "Pinterest"], [/^bsky\.app$/, "Bluesky"]]);
+/** A web address in a sentence: the address, the network it belongs to (its name, else ""), and the sentence without it. */
+export function linkIn(/** @type {string} */ text) {
+  const m = LINK.exec(text); if (!m) return null;
+  const said = m[0].replace(/[.,;:!?)]+$/, ""), url = /^https?:/i.test(said) ? said : `https://${said}`; let host = ""; try { host = new URL(url).hostname.toLowerCase(); } catch { return null; }
+  return { url, on: ON.find(([re]) => re.test(host))?.[1] || "", rest: (text.slice(0, m.index) + " " + text.slice(m.index + said.length)).replace(/\s+/g, " ").trim() };
+}
+/** Words around a link that say nothing else: "our website is …", "check out …", 「ホームページは…です」. */
+export const LINK_ONLY = /^[\s\p{P}]*(?:(?:hi|hello|here|this|is|it|its|it's|my|our|the|new|a|see|look|at|check|out|link|links|url|web|website|site|page|shop|store|homepage|address|to|please|use|put|set|change|and|add)[\s\p{P}]*)*$|^(?:新しい|うちの|お店の|店の)?(?:ホームページ|サイト|ウェブサイト|リンク|HP|URL|アドレス)?(?:は|を|に|が)?\s*(?:です|に(?:して|変えて|変更して)|こちら(?:です)?|これ(?:です)?)?(?:ください)?[。\s]*$/iu;
+
+const HOPE = /\b(?:famous|popular|well[- ]known|go(?:ing)? viral|more (?:customers?|clients?|guests?|visitors?|followers?|views?|sales|people|students?|bookings?|orders|money|business|subscribers?)|(?:grow|promote|advertise|market|boost) (?:my|our|the)|get (?:noticed|known|discovered)|be (?:seen|found)|increase (?:my |our )?sales)\b|有名|集客|宣伝したい|(?:お客|客|フォロワー|ファン|売上|売り上げ|再生|予約|生徒)\S{0,4}(?:増や|増え|ほしい|欲しい|伸ば|上げ)|バズ(?:り|らせ)|知ってもら|人気(?:に|を)|広めたい/i;
+const SHOP = /\b(?:i|we|you|me|us|my|our|the|this|it|want|wants|need|would|like|love|to|get|make|help|have|be|become|please|can|for|a|an|some|little|small|shop|store|business|company|brand|place|channel|account|page|online|here|in town|and|with|so|just|more|really|people|know|about)\b|私の|うちの|自分の|小さな|お?店|会社|ブランド|チャンネル|アカウント|ビジネス|もっと|たくさん|を|に|が|の|は|も|で|と|したい|なりたい|ほしい|欲しい|ください|です|ます|する|して|さん|こと/gi;
+/** A hope and nothing on what they do: "make my shop famous". */
+export const aimOf = (/** @type {string} */ t) => HOPE.test(t) && !t.replace(new RegExp(HOPE.source, "gi"), " ").replace(SHOP, " ").replace(/[\s\p{P}]+/gu, "");
+/** What the videos are about, without the words that order one: "Make me a video about my cat" is about a cat. */
+export const subject = (/** @type {string} */ t) => { const x = t.trim().replace(/^(?:(?:hi|hello|please|ok|well|so|actually|i['’]?d like to|i want to|i want|we want to|we want|can you|could you|let['’]?s)[\s,]+)*(?:make|create|do|film|shoot|post|start)?\s*(?:me|us)?\s*(?:an?|some|short|funny|cool|the|my)?\s*(?:videos?|reels?|shorts?|clips?|films?)\s+(?:about|on|of|for|with)\s+/i, "").replace(/,?\s+(?:and|but|so)\s+(?:i |we )?(?:want|need|would like|hope|wish)\b.*$/i, "").replace(/^(?:集客したい|有名にしたい|宣伝したい|やっぱり)、?/, "").replace(/(?:について)?(?:の|を紹介する)?(?:動画|ビデオ|リール|ショート)(?:を|が)?(?:作(?:りたい|って|る|ってみたい)|つく(?:りたい|って|る)|撮りたい|出したい)?(?:です|ください|と思って(?:います|る))?。*$/, ""); return x && x !== t.trim() ? (/^[a-z]/.test(x) ? x[0].toUpperCase() + x.slice(1) : x) : t; };
+/** Only how many a week. */
+export const PACE_ONLY = /^\W*(?:(?:about|maybe|just|only|around)\s+)?(?:once|twice|(?:\d|one|two|three|four|five|six|seven)(?: (?:times|videos|posts|reels))?)\s+(?:a|per|every|each) week\W*$|^\W*(?:every ?day|daily)\W*$|^(?:週に?\s*[1-7１-７一二三四五六七](?:本|回)?|毎日)(?:です|で|くらい|ぐらい|にして|でお願いします)*。?$/i;

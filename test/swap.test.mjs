@@ -81,3 +81,15 @@ test("a change an hour after the booking counts, in any time zone", () => {
   assert.equal(classify(booking({ created: local("2026-11-10T08:00:00Z") }), reel, { needsReview: false, busy: false, now: NOW }), "ready");
   assert.equal(classify(booking({ created: local("2026-11-10T09:30:00Z") }), reel, { needsReview: false, busy: false, now: NOW }), null);
 });
+
+test("a person's approval swaps a booking whose video was made again with the same words, also with the automatic swap off", () => {
+  const ctx = { needsReview: false, busy: false, now: NOW }, again = { updated: Date.parse("2026-11-10T09:00:00Z") / 1000 };
+  assert.equal(classify(booking(), again, ctx), null, "nothing says that it changed: left alone by itself");
+  assert.equal(classify(booking(), again, { ...ctx, asked: { 1: "now" } }), "ready");
+  assert.equal(classify(booking(), again, { ...ctx, asked: { 1: "now" }, needsReview: true }), "review", "a yes taken back stops it");
+  assert.equal(classify(booking({ created: local("2026-11-10T10:00:00Z") }), again, { ...ctx, asked: { 1: "now" } }), null, "booked with this very video");
+  const own = { id: 2, network: "x", why: "ready" }, mine = { id: 1, network: "x", why: "ready" }, s = { on: false, asked: { 1: "now" } };
+  assert.equal(pickNext([own, mine], s, NOW), mine); assert.equal(pickNext([own], s, NOW), null); assert.equal(pickNext([own], { on: true }, NOW), own);
+  noteResult(s, mine, false, NOW, "x"); assert.ok(s.asked[1], "a failed one is still wanted");
+  noteResult(s, mine, true, NOW); assert.deepEqual(s.asked, {});
+});

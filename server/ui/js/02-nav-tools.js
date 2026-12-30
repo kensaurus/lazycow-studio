@@ -191,7 +191,7 @@ function paintNav() {
 function crumbs(...parts) {
   const sec = secOf(page), place = FEATURES[page]?.sec && SECTIONS.find(([s]) => s === sec)?.[1].some((pg, i, all) => (i === 0 && pg === page) || all.filter((y) => ftShown(y)).length > 1);
   const [label] = parts[parts.length - 1] || [""];
-  return `<nav class="bc" aria-label="${esc((place ? [tr("nav." + sec)] : []).concat(parts.map(([l]) => l)).join(" › "))}"><b>${esc(place ? tr("nav." + sec) : label)}</b></nav>`;
+  return `<nav class="bc" aria-label="${esc((place ? [tr("nav." + sec)] : []).concat(parts.map(([l]) => l)).join(" › "))}"><b role="heading" aria-level="1">${esc(place ? tr("nav." + sec) : label)}</b></nav>`;
 }
 
 /* Posting state per reel and network: the log, corrected by what YouTube reports
@@ -379,18 +379,32 @@ function boardName(j) {
   if (s === "vlog-plan") return tr("bd.vlogplan");
   if (/^live-/.test(s)) return tr("job.livecheck");
   if (s === "helper-perf") return tr("job.readnumbers");
-  const rd = /^ready-(?:story-)?(.+)$/.exec(s); if (rd) return tr("job.ready", { s: rd[1] });
+  const rd = /^ready-(?:story-)?(.+)$/.exec(s); if (rd) return tr("job.ready", { s: jobVideo(rd[1]) });
   if (s === "footage") return tr("job.foldercheck");
   if (s === "post-stories") return tr("job.stories");
+  if (/^make-/.test(s)) return tr("job.make");
   if (s === "places") return tr("geo.job");
   if (s === "daily") return tr("job.daily");
-  return s.replace(/^(ai|post|replace|helper|make)-/, "").replace(/^score-all$/, tr("bd.scoreall"));
+  if (s === "ai-score-all" || s === "score-all") return tr("bd.scoreall");
+  if (j.kind === "make" && /^make-/.test(s)) return tr("bd.g.make");  // its id is only a number
+  return jobVideo(s.replace(/^(ai|post|replace|helper)-/, ""));
 }
+/* The video a job is about, and its network: "q-coffee-nap-youtube" → "The coffee nap · YouTube". A video that is gone keeps its words without the dashes. */
+function jobVideo(s) {
+  if (NET_NAME[s]) return NET_NAME[s];
+  const known = (x) => reelName(x) !== x, title = (x) => reelName(x).replace(/(\s+#\S+)+$/, "");  // its hashtags are for the network
+  if (known(s)) return title(s);
+  const net = NETS.map((n) => n.id).filter((id) => s.endsWith("-" + id)).sort((a, b) => b.length - a.length)[0];
+  const v = net ? s.slice(0, -net.length - 1) : s;
+  return (known(v) ? title(v) : v.replace(/[-_]+/g, " ")) + (net ? ` · ${NET_NAME[net]}` : "");
+}
+/* What a job says it does, with the video's title where the server wrote its id. */
+const jobSay = (j) => { const id = String(j.slug || "").replace(/^(ai|post|replace|helper)-/, ""), t = jobLabel(j.label || ""); return id.includes("-") && reelName(id) !== id ? t.split(id).join(jobVideo(id)) : t; };
 function jobRow(j) {
   const pct = j.of ? Math.round(100 * (j.done || 0) / j.of) : j.pct || 0;
   const t = j.status === "running" ? mins(j.seconds || 0) : j.status === "queued" ? tr("bd.waiting", { n: j.position || "…" }) : "";
   return `<li class="bj s-${esc(j.status)}"><span class="bj-name" title="${esc(j.slug)}">${esc(boardName(j))}</span>
-    <span class="bj-what">${esc(jobLabel(j.label))}${j.of > 200 ? ` <span class="meta">${pct}%</span>` : j.of ? ` <span class="meta">${j.done || 0}/${j.of}</span>` : ""}</span>
+    <span class="bj-what">${esc(jobSay(j))}${j.of > 200 ? ` <span class="meta">${pct}%</span>` : j.of ? ` <span class="meta">${j.done || 0}/${j.of}</span>` : ""}</span>
     <span class="bj-bar"><i style="width:${Math.max(0, Math.min(100, pct)).toFixed(1)}%"></i></span><span class="bj-t">${esc(t)}</span></li>`;
 }
 function boardHtml() {
@@ -404,7 +418,7 @@ function boardHtml() {
   return `<section class="sheet boardsheet w9task"><h2><img src="/brand/icon-16.png" alt="" width="16" height="16">${tr("bd.h")} ${live}</h2>
     ${groups.length ? groups.map(([g, js]) => `<h3 class="sub">${tr(GROUP_KEY[g])} <span class="meta">${js.length}</span></h3><ul class="bjl">${js.map(jobRow).join("")}</ul>`).join("") : ""}
     ${recent.length ? `<h3 class="sub">${tr("bd.recent")}</h3><ul class="bjl recent">${recent.map((j) => `<li class="bj s-${esc(j.status)}"><span class="bj-ic" aria-hidden="true">${j.status === "done" ? "✓" : j.status === "cancelled" ? "–" : "✗"}</span>
-      <span class="bj-name" title="${esc(j.slug)}">${esc(boardName(j))}</span><span class="bj-what" title="${esc(j.status === "error" ? (j.lines || []).slice(-1)[0] || "" : "")}">${esc(j.status === "error" ? plainFail((j.lines || []).slice(-1)[0] || j.label) : jobLabel(j.label || ""))}</span>
+      <span class="bj-name" title="${esc(j.slug)}">${esc(boardName(j))}</span><span class="bj-what" title="${esc(j.status === "error" ? (j.lines || []).slice(-1)[0] || "" : "")}">${esc(j.status === "error" ? plainFail((j.lines || []).slice(-1)[0] || j.label) : jobSay(j))}</span>
       <span class="bj-t">${esc(ago(new Date(j.ended).toISOString()))}</span></li>`).join("")}</ul>` : ""}</section>`;
 }
 function paintBoard() {

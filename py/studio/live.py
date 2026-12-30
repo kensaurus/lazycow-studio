@@ -34,6 +34,9 @@ DEFAULTS: dict = {
     # skipSeen: a reel that repeats what a network's viewers saw lately, or is out of season, is not booked there (studio.seen).
     # tiktokPerDay: TikTok posts a day (1-4), each at one of its listed hours (owner, 25 Nov: "2-3 videos a day").
     "plan": {"on": True, "networks": [], "aheadDays": 14, "tiktokAheadDays": 9, "tiktokPerDay": 1, "hour": 9, "themeDays": 3,
+             # perWeek: posts a week on one network at most (server/helper.mjs PER_WEEK; the server read it before a person
+             # could set it); explainerSlot: an explainer may go out beside the day's reel, as a second post.
+             "perWeek": 5, "explainerSlot": False,
              "skipStalled": True, "rankByScore": True, "skipSeen": True},
     "verify": {"on": True, "missingAfterH": 6},
     "catchUp": {"on": True, "graceH": 2},
@@ -99,7 +102,7 @@ def save_settings(fields: dict) -> dict:
                     vv = int(vv)
                 except (TypeError, ValueError):
                     raise ValueError(f"{k}.{kk}: a whole number") from None
-                lo, hi = {"aheadDays": (1, 60), "tiktokAheadDays": (1, 10), "tiktokPerDay": (1, 4), "hour": (0, 23), "themeDays": (0, 14), "missingAfterH": (1, 72),
+                lo, hi = {"aheadDays": (1, 60), "tiktokAheadDays": (1, 10), "tiktokPerDay": (1, 4), "perWeek": (1, 28), "hour": (0, 23), "themeDays": (0, 14), "missingAfterH": (1, 72),
                           "graceH": (0, 48), "warnDays": (1, 30), "perDay": (1, 10), "queueDays": (1, 60), "explore": (0, 60)}.get(kk, (0, 10_000))
                 if not lo <= vv <= hi:
                     raise ValueError(f"{k}.{kk}: from {lo} to {hi}")
@@ -197,7 +200,7 @@ def waiting(now: datetime | None = None) -> list[dict]:
 # ---------- the networks' own APIs ----------
 
 def _youtube_state(video_id: str) -> tuple[str, str]:
-    """('public'|'private'|'unlisted'|'gone'|'unknown', why)."""
+    """('public'|'private'|'unlisted'|'gone'|'unknown', why), or ('waiting', the publish time YouTube holds) when that is still to come."""
     from studio.youtube import _get
 
     try:
@@ -207,7 +210,19 @@ def _youtube_state(video_id: str) -> tuple[str, str]:
     items = j.get("items") or []
     if not items:
         return "gone", "YouTube has no video with this id (deleted, or another channel's)"
-    return str(items[0].get("status", {}).get("privacyStatus") or "unknown"), ""
+    st = items[0].get("status") or {}
+    at = _when(str(st.get("publishAt") or "").replace("Z", "+00:00"))
+    if st.get("privacyStatus") == "private" and at and at > _now():
+        return "waiting", at.isoformat()
+    return str(st.get("privacyStatus") or "unknown"), ""
+
+
+def _moved(row: dict, at: str) -> None:
+    """Somebody gave the post another time on the network itself: the record follows, and it is not booked a second time."""
+    t = _when(at)
+    stored = t.astimezone(posting.audience_tz()).isoformat(timespec="minutes")
+    with posting.connect() as con:
+        con.execute("UPDATE posts SET status = 'scheduled', at = ?, note = ? WHERE id = ?", (stored, _note(row["note"], f"moved on YouTube (was {row['at']})"), row["id"]))
 
 
 def _facebook_state(video_id: str) -> tuple[str, str]:
@@ -242,7 +257,7 @@ def check_api(now: datetime | None = None) -> dict:
     from studio.perf import facebook_id, youtube_id
 
     now = now or _now()
-    out = {"seen": [], "missing": [], "failed": [], "unknown": []}
+    out = {"seen": [], "missing": [], "failed": [], "unknown": [], "moved": []}
     if not settings()["verify"]["on"]:
         return {**out, "off": True}
     # A post whose numbers were already read after its time is out (read before these checks existed, or by hand).
@@ -261,6 +276,9 @@ def check_api(now: datetime | None = None) -> dict:
             state, why = _youtube_state(vid)
             if state == "public":
                 seen(r["id"], f"https://youtube.com/shorts/{vid}", "YouTube API", now) and out["seen"].append(r["id"])
+            elif state == "waiting":
+                _moved(r, why)
+                out["moved"].append(r["id"])
             elif state == "gone":
                 missing(r["id"], why, now) and out["missing"].append(r["id"])
             elif state in ("private", "unlisted") and r["late_h"] >= 1:
@@ -283,6 +301,16 @@ def check_api(now: datetime | None = None) -> dict:
 
 # ---------- after the PC was off ----------
 
+def _why_missed(row: dict) -> str:
+    """A post that waited for its video's approval was not missed because the studio was off."""
+    from studio.publish import review_status
+
+    state = None if row["network"] == "photo-story" else review_status(row["slug"])
+    if state and state != "approved":
+        return f"the video was not approved at {row['at']} (it is \"{state}\")"
+    return f"the studio was not running at {row['at']}"
+
+
 def catch_up(now: datetime | None = None) -> dict:
     """Queued posts (the studio sends them itself) that came due while the studio was not running: at most `graceH`
     late they are left to the normal sender (publish --due) right away; older ones are "missing" (missed), so they are
@@ -297,29 +325,42 @@ def catch_up(now: datetime | None = None) -> dict:
             continue
         late = timedelta(hours=r["late_h"])
         # A send that failed on a passing error waits for its next try (studio.publish BL-156): its lateness is the
-        # retry's, not the booking's, so it is never marked missed while the retries are still to come.
-        if late <= grace or posting.retry_of(r.get("note")):
+        # retry's, not the booking's. A studio that stopped before that try does not send it days later either.
+        again = (posting.retry_of(r.get("note")) or (0, None))[1]
+        if late <= grace or (again and now - again <= grace):
             send.append(r["id"])
             continue
         with posting.connect() as con:
-            con.execute("UPDATE posts SET status = 'missing', note = ? WHERE id = ?",
-                        (_note(r["note"], f"missed: the studio was not running at {r['at']} ({r['late_h']:.0f} h late); book it again"), r["id"]))
-        missed.append(r["id"])
+            if con.execute("UPDATE posts SET status = 'missing', note = ? WHERE id = ? AND status = 'queued' AND note IS ?",
+                           (_note(r["note"], f"missed: {_why_missed(r)} ({r['late_h']:.0f} h late); book it again"), r["id"], r["note"])).rowcount:
+                missed.append(r["id"])
     return {"send": send, "missed": missed}
 
 
 # ---------- tidy ----------
 
 def tidy() -> dict:
-    """A failed row whose network and day already hold a newer booking or post is history: "replaced"."""
-    if not settings()["tidy"]["on"]:
+    """A failed row whose place was booked again is history: "replaced". Its place is the audience's day on that network,
+    a reel's or an explainer's (each has a slot of its own); the booking there is newer than the failure, or it is no
+    replacement but the day's other post; and where a day takes several posts, the day is full again."""
+    st = settings()
+    if not st["tidy"]["on"]:
         return {"replaced": [], "off": True}
     rows = posting.posts()
-    holds = {(r["network"], (r["at"] or "")[:10]) for r in rows if r["status"] in (*HOLDS, "posted")}
+
+    def place(r):
+        return r["network"], posting.day_of(r["at"]), str(r["slug"]).startswith("ex-")
+
+    holds: dict[tuple, list[int]] = {}
+    for r in rows:
+        if r["status"] in (*HOLDS, "posted"):
+            holds.setdefault(place(r), []).append(r["id"])
+    a_day = {"tiktok": (st.get("plan") or DEFAULTS["plan"])["tiktokPerDay"]}
     done = []
     with posting.connect() as con:
         for r in rows:
-            if r["status"] == "failed" and r["at"] and (r["network"], r["at"][:10]) in holds and not posting.maybe_out(r):
+            there = holds.get(place(r), []) if r["status"] == "failed" and r["at"] else []
+            if len(there) >= a_day.get(r["network"], 1) and max(there) > r["id"] and not posting.maybe_out(r):
                 con.execute("UPDATE posts SET status = 'replaced', note = ? WHERE id = ?",
                             (_note(r["note"], "replaced: the same day was booked again"), r["id"]))
                 done.append(r["id"])

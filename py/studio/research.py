@@ -97,6 +97,13 @@ class ResearchError(RuntimeError):
 
 # ---------- the key, the cache, the daily cap ----------
 
+def key_from() -> str | None:
+    """Where the key comes from: "studio" (saved here), "computer" (set for other tools on this machine), or None."""
+    if any(_parse_env(p).get("FIRECRAWL_API_KEY", "").strip() for p in (ROOT / ".env", ROOT / ".env.local")):
+        return "studio"
+    return "computer" if os.environ.get("FIRECRAWL_API_KEY", "").strip() else None
+
+
 def api_key() -> str:
     """The studio's own key wins: .env (what Settings › AI saves), then .env.local, read fresh each call.
     The environment's FIRECRAWL_API_KEY is only the fallback: a machine-wide one set for other tools (an MCP
@@ -1564,7 +1571,7 @@ def status(req: dict | None = None) -> dict:
     from studio.config import own_llm
 
     key = api_key()
-    out = {"ready": bool(key), "credits": None, "cache": cache_info(), "today": usage_today(), "dailyCap": daily_cap(),
+    out = {"ready": bool(key), "keyFrom": key_from(), "credits": None, "cache": cache_info(), "today": usage_today(), "dailyCap": daily_cap(),
            "llm": bool(_llm_key() or own_llm()), "sources": ["https://api.firecrawl.dev/v2/team/credit-usage"] if key else []}
     if key:
         try:

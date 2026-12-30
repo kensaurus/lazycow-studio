@@ -12,7 +12,7 @@
 var cv = { mode: "", busy: false, err: "", mine: "", look: false, picks: new Set(), hello: null, why: "", over: false, tick: 0, q: "", at: "", x: null, walk: 0, slow: 0 };
 const cvBox = () => document.getElementById("cv");
 const cvIsOpen = () => !!cvBox()?.open;
-const cvStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "off";
+const cvStill = () => moCalm();
 const cvPlan = () => sp.v?.waiting || null;
 /** What stands there already: the answers that changed nothing, and all of a project that is set up. */
 const cvIs = () => (cv.mode && sp.v?.chat ? sp.v.chat.has || [] : sp.v?.chat?.has?.length ? sp.v.chat.has : sp.has);
@@ -21,8 +21,8 @@ const cvSet = () => Boolean(cvIs().length || (cv.mode ? sp.v?.chat?.helps : cv.h
 /** The words for a new studio, or those for one that is set up and only changes. */
 const cvTr = (fresh, set) => tr(cvSet() ? set : fresh);
 /** A page an answer leads to, by the name its tab has. */
-const cvPageName = (to) => { const [a, b] = to.split("/"), s = a === "keys" && KEYS_SECS.find((x) => x[0] === b); return s ? tr(s[2]) : to === "setup" ? tr("nav.settings") : a === "reel" ? tr("cv.gofilm") : ctName(GD.v?.pages?.[to] || to === "footage/health" ? to : a); };
-const cvGoes = (list) => (list?.length ? `<span class="cv-go">${list.map((to, i) => `<a class="btn s-${ctSec(to)}${i ? "" : " primary"}" href="${ctHref(to)}" data-cvleave data-kind="open">${esc(cvPageName(to))}</a>`).join("")}</span>` : "");
+const cvPageName = (addr) => { const to = addr.split("?")[0], [a, b] = to.split("/"), s = a === "keys" && KEYS_SECS.find((x) => x[0] === b); return s ? tr(s[2]) : to === "setup" ? tr("nav.settings") : a === "reel" ? tr("cv.gofilm") : ctName(GD.v?.pages?.[to] || to === "footage/health" ? to : a); };
+const cvGoes = (list) => (list?.length ? `<span class="cv-go">${list.map((to, i) => `<a class="btn s-${ctSec(to.split("?")[0])}${i ? "" : " primary"}" href="${ctHref(to)}" data-cvleave data-kind="open">${esc(cvPageName(to))}</a>`).join("")}</span>` : "");
 const cvHas = (p = cvPlan()) => { const said = [...(p?.had || []), ...(p?.rows || [])]; return [...(p?.had || []), ...cvIs().filter((r) => !said.some((x) => x.set === r.set))]; };
 const cvOther = () => { const by = cvPlan()?.by; return by && by !== "chat" ? by : ""; };  // the name of the agent that fills it from outside
 

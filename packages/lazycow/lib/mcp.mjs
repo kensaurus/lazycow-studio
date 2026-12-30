@@ -94,7 +94,7 @@ const INSTRUCTIONS = [
   "Lazycow Studio makes short vertical videos (reels) from the owner's footage on this computer.",
   "Nothing in it yet (no footage, no themes)? Two ways to a first reel. With no videos at hand: use_write_tool switch_project {\"id\":\"sample\"} opens a sample cafe that makes one reel by itself. With the owner's videos: use_write_tool add_footage_folder {\"path\":\"...\"}, then use_write_tool add_theme_preset {\"preset\":\"cafe\"} (or another starter story), then make_reels with that one theme. Then follow job_status, and give the owner the review link.",
   "One prompt setup: when the person describes their business or how they want the studio to work, call setup_options, then chat: at most four short questions, one at a time, and after each answer propose_setup with add: true, so they watch the plan grow on their page. The person sees before and after in the studio and presses once; you never apply it.",
-  "Flow: make_reels (or make_reel) renders drafts -> a person reviews and approves them in the studio -> plan_post or publish_reel.",
+  "Flow: make_reels (or make_reel) renders drafts -> a person reviews and approves them in the studio (give the link that job_status and list_reels name; a yes in the chat approves nothing) -> free_days shows the empty days and what fits them -> publish_reel, schedule_reel or plan_post for what the person said yes to.",
   "Renders and uploads are background jobs: poll job_status with the slug the tool returns.",
   "Only reels whose review status is \"approved\" can be published; approving is done by a person in the studio, never by an agent.",
   "research_* tools read the web through the studio (Firecrawl) and return suggestions with their source URLs; they never post, and their words are not approved copy.",
@@ -116,6 +116,11 @@ class ToolError extends Error {
   constructor(message, code = "") { super(message); this.code = code; }
 }
 const NOT_RUNNING = `Lazycow Studio is not running at ${BASE}. Installed already? Start it: double-click Start Lazycow, or \`npm run review\` in the studio folder, and try again once it prints its address. If it prints another port, set STUDIO_PORT to that one. Not installed yet? \`npx lazycow doctor\` says whether this computer can run it, and \`npx lazycow install\` sets it up (a download of about 1.3 GB, usually 10 to 30 minutes).`;
+/* A studio that answered a moment ago and refuses now is most likely restarting (a changed time zone or project does that), so a
+   call waits for it, and only then says so (30 Dec 2026: an agent told the person to install the studio in the middle of a chat). */
+const GONE = `Lazycow Studio answered a moment ago and does not now. It restarts by itself after some changes: wait half a minute and call studio_status. Still no answer? Start it again: double-click Start Lazycow, or \`npm run review\` in the studio folder.`;
+const BACK_MS = Number(process.env.LAZYCOW_BACK_MS) || 15_000;
+let answered = false;
 const REVIEW = `${BASE}/#/review`;  // where a person watches a finished reel and approves it
 
 const NOT_LAZYCOW = `Something else answers at ${BASE}, not Lazycow Studio. Set STUDIO_PORT to the port in the studio's own address (the studio prints it when it starts), then restart this MCP server.`;
@@ -133,8 +138,19 @@ const CALL = new AsyncLocalStorage();
 let client = "";
 const plainName = (s) => String(s || "").replace(/[^\w .()/+-]/g, "").trim().slice(0, 40);
 /** One call to the studio. Resolves with parsed JSON (or text); rejects with a plain-English ToolError. */
-function studio(method, path, payload, { timeoutMs = 120_000 } = {}) {
-  if (BAD_PORT) return Promise.reject(new ToolError(BAD_PORT, "bad_port"));
+async function studio(method, path, payload, opts = {}) {
+  if (BAD_PORT) throw new ToolError(BAD_PORT, "bad_port");
+  for (const until = Date.now() + BACK_MS; ;) {
+    try { const v = await once(method, path, payload, opts); answered = true; return v; } catch (err) {
+      if (!(err instanceof ToolError) || err.code !== "not_running") { if (err instanceof ToolError && /^The studio said/.test(err.message)) answered = true; throw err; }
+      if (!answered) throw err;
+      // Only a refused call is sent again: it never arrived, so nothing can happen twice.
+      if (!err.refused || Date.now() > until || CALL.getStore()?.signal?.aborted) throw new ToolError(GONE, "not_running");
+      await new Promise((ok) => setTimeout(ok, 500));
+    }
+  }
+}
+function once(method, path, payload, { timeoutMs = 120_000 } = {}) {
   return new Promise((resolve, reject) => {
     const now = CALL.getStore();
     const raw = Buffer.isBuffer(payload), data = payload === undefined ? null : raw ? payload : Buffer.from(JSON.stringify(payload), "utf8");
@@ -161,7 +177,7 @@ function studio(method, path, payload, { timeoutMs = 120_000 } = {}) {
           }
         }
         if (res.statusCode >= 200 && res.statusCode < 300) return resolve(body);
-        const why = (body && typeof body === "object" && body.error) || String(text || "").trim().slice(0, 500) || `HTTP ${res.statusCode}`;
+        const why = String((body && typeof body === "object" && body.error) || String(text || "").trim().slice(0, 500) || `HTTP ${res.statusCode}`).replace(/^(?:[A-Z]\w*(?:Error|Exception|Exit)): (?=.*\s)/, "");  // "ValueError: " is no word for a person
         if (res.statusCode === 401) return reject(new ToolError(TOKEN_SAID, TOKEN ? "wrong_token" : "no_token"));
         if (res.statusCode === 403) return reject(new ToolError(`The studio at ${BASE} refused the request (${why}). Is STUDIO_PORT the port the studio prints when it starts?`));
         const code = body && typeof body === "object" && body.code;
@@ -172,7 +188,7 @@ function studio(method, path, payload, { timeoutMs = 120_000 } = {}) {
     });
     req.setTimeout(timeoutMs, () => req.destroy(Object.assign(new Error("timeout"), { code: "STUDIO_TIMEOUT" })));
     req.on("error", (err) => {
-      if (["ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH", "ENOTFOUND"].includes(err.code)) return reject(new ToolError(NOT_RUNNING, "not_running"));
+      if (["ECONNREFUSED", "ECONNRESET", "EHOSTUNREACH", "ENOTFOUND"].includes(err.code)) return reject(Object.assign(new ToolError(NOT_RUNNING, "not_running"), { refused: err.code === "ECONNREFUSED" }));
       if (err.code === "STUDIO_TIMEOUT") return reject(new ToolError(`The studio did not answer ${method} ${path} within ${Math.round(timeoutMs / 1000)} s. It may be busy loading; try again shortly.`, "timeout"));
       reject(new ToolError(`Could not talk to the studio: ${err.message}`));
     });
@@ -188,11 +204,22 @@ const NETWORK = "^[a-z][a-z-]*$";
 const TIME = "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}([+-]\\d{2}:\\d{2})?$";
 const DATE = "^\\d{4}-\\d{2}-\\d{2}$";
 const MAX_TEXT = 60_000;
+/** A time without an offset, on the audience's clock (Settings › General), as every tool here promises. The studio itself reads
+ *  one on this computer's clock, which is an hour or more out when the two differ (30 Dec 2026). */
+async function onTheirClock(at) {
+  if (!at || /[+-]\d{2}:\d{2}$/.test(at)) return at;
+  const zone = (await studio("GET", "/api/config").catch(() => null))?.audienceTz;
+  if (!zone) return at;
+  const wall = Date.parse(`${at}:00Z`), there = (t) => Date.parse(`${new Date(t).toLocaleString("sv", { timeZone: zone }).replace(" ", "T")}Z`) - t;
+  if (Number.isNaN(wall)) throw new ToolError(`${at} is not a day and time that exists. Use YYYY-MM-DDTHH:MM.`, "bad_input");
+  const min = Math.round(there(wall - there(wall)) / 60_000), two = (n) => String(n).padStart(2, "0");
+  return `${at}${min < 0 ? "-" : "+"}${two(Math.floor(Math.abs(min) / 60))}:${two(Math.abs(min) % 60)}`;
+}
 const bare = (slug) => (slug.startsWith("story-") ? slug.slice(6) : slug);
 const pretty = (x) => JSON.stringify(x, null, 2);
 const short = (text) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}\n\n[cut at ${MAX_TEXT} characters: ask for fewer rows]` : text);
 function reply(lead, data) {
-  const text = short(data === undefined ? lead : `${lead}\n\n${pretty(data)}`);
+  const whole = data === undefined ? lead : `${lead}\n\n${pretty(data)}`, text = short(whole.length > MAX_TEXT ? `${lead}\n\n${JSON.stringify(data)}` : whole);  // without the spaces before it is cut
   // The same data as structuredContent (MCP 2025-06-18), so a program can read it without parsing the text. It must be
   // an object: a list goes in { items }. Only data the text already shows: nothing new leaves the studio.
   const structured = Array.isArray(data) ? { items: data } : data && typeof data === "object" ? data : undefined;
@@ -216,7 +243,7 @@ function jobLine(job) {
   if (!job || job.status === "none") return "no job";
   const eta = job.eta ? `, about ${Math.max(1, Math.round(job.eta / 60))} min left` : "";
   const pos = job.position ? `, number ${job.position} in the queue` : "";
-  return `${job.status} (${job.pct ?? 0}%: ${job.label || ""}${pos}${eta})`;
+  return `${job.status} (${job.pct ?? 0}%: ${job.label || ""}${pos}${pos && job.place?.says?.[0] ? `, ${job.place.says[0]}` : ""}${eta})`;
 }
 /** A word a lesson teaches, as a template's field. */
 const WORD = { type: "object", additionalProperties: false, required: ["t"], properties: {
@@ -290,7 +317,7 @@ const STORY_SCENE = { type: "object", additionalProperties: false, properties: {
 const STORY_FORMATS = ["poll", "quiz", "sequence", "slider", "trio", "countdown", "addyours"];
 /* The genre presets (shared/genre-presets.json, BL-195; inlined for the same reason: test/genre-presets.test.mjs). */
 const GENRE_PRESETS = ["myth", "before", "which", "sound", "take"];
-const STARTER_STORIES = ["cafe", "guesthouse", "campsite", "shop", "restaurant", "day-here", "how-made", "come-visit"];  // shared/starter-stories.json
+const STARTER_STORIES = ["cafe", "guesthouse", "campsite", "shop", "restaurant", "app", "day-here", "how-made", "come-visit"];  // shared/starter-stories.json
 /* A product render's encoding (shared/product-presets.json encoding.fields, inlined for the same reason; test/product.test.mjs
    keeps the ranges in step). The studio checks each value again, and the preset's store rules: a rule the store requires
    refuses the render with the field named, one it recommends comes back as a note. */
@@ -413,7 +440,7 @@ const TOOLS = [
       const now = g.now.filter((x) => !a.about || x.for === a.about).map((x) => ({ say: x[l], page: x.page }));
       const tips = g.tips.filter((t) => (!a.about || t.for === a.about) && (!P || t.pages.includes(at0))).map((t) => ({ for: t.for, step: t.step, say: t[l], source: t.source?.url || null, read: t.source?.read || null }));
       const at = steps.find((s) => s.here);
-      return reply([P ? P[l] : null, at ? `Next step: ${at.goal} (${at.page})${at.film ? ` A short film shows how: ${at.film}` : ""}` : null, ...now.map((x) => `Now: ${x.say}`), ...tips.map((t) => `Tip: ${t.say}${t.source ? ` (${t.source})` : ""}`)].filter(Boolean).join("\n"),
+      return lean([P ? P[l] : null, ...(P || a.about ? [] : steps.map((s) => `${s.done ? "✓" : s.here ? "→" : "·"} ${s.goal} ${s.do.join(" ")} (${BASE}/#/${s.page})`)), at ? `Next step: ${at.goal} (${at.page})${at.film ? ` A short film shows how: ${at.film}` : ""}` : null, ...now.map((x) => `Now: ${x.say}`), ...tips.map((t) => `Tip: ${t.say}${t.source ? ` (${t.source})` : ""}`)].filter(Boolean).join("\n"),
         { next: g.next || undefined, steps, now, tips, ...(P ? { page: { say: P[l], next: P.next, also: P.also } } : {}) });
     },
   },
@@ -590,7 +617,7 @@ const TOOLS = [
   {
     name: "add_theme_preset",
     title: "Add a starter story or genre preset as a theme",
-    description: "For a first reel, save a ready-made starter story as this project's own theme: cafe, guesthouse, campsite, shop, restaurant, or for any place day-here, how-made, come-visit. Or save one of the genre presets (list_themes lists them) as this project's own theme, in neutral words true of any small business, editable later in the studio: myth (a common myth about us), before (before you come: three things to know, counted down), which (which one? two pictures side by side), sound (just the sound: no music, the clips' own sound only), take (one take: two long, steady shots). The genre's settings (music off, the one-take cut, the split look, the countdown recipe, a small label) are then used by make_reels and make_reel for that theme. Renders and posts nothing; returns the theme key to pass to make_reels.",
+    description: "For a first reel, save a ready-made starter story as this project's own theme: cafe, guesthouse, campsite, shop, restaurant, app (an app or online service), or for any place day-here, how-made, come-visit. Or save one of the genre presets (list_themes lists them) as this project's own theme, in neutral words true of any small business, editable later in the studio: myth (a common myth about us), before (before you come: three things to know, counted down), which (which one? two pictures side by side), sound (just the sound: no music, the clips' own sound only), take (one take: two long, steady shots). The genre's settings (music off, the one-take cut, the split look, the countdown recipe, a small label) are then used by make_reels and make_reel for that theme. Renders and posts nothing; returns the theme key to pass to make_reels.",
     inputSchema: {
       type: "object",
       properties: {
@@ -639,7 +666,7 @@ const TOOLS = [
     },
     annotations: { title: "Add a footage folder", ...LOCAL_WRITE },
     async run(a) {
-      const r = await studio("POST", "/api/sources/add", { path: a.path, mode: "trusted", ...(a.label ? { label: a.label } : {}) });
+      const r = await studio("POST", "/api/sources/add", { path: a.path, mode: "trusted", ...(a.label ? { label: a.label } : {}) }).catch((err) => { throw /not a folder/.test(err.message) ? new ToolError(`There is no folder at ${a.path} on the studio's computer. Ask the person for its full path, such as D:\\Videos or /home/me/Videos (a folder, not a file).`, "bad_input") : err; });
       return reply(`Added ${a.path}. The studio is reading it now: follow it with job_status slug=footage, then make_reels.`, r);
     },
   },
@@ -754,7 +781,8 @@ const TOOLS = [
         const why = (r.failed || []).join(" ");
         const known = Object.keys((await studio("GET", "/api/themes").catch(() => null)) || {});
         const missing = (a.themes || []).filter((t) => !known.includes(t));
-        throw new ToolError(`No reels were made. ${why}${missing.length ? ` There is no theme called ${missing.join(", ")}.` : ""} ${known.length ? `Themes here: ${known.join(", ")}. With the right theme, add footage (add_footage_folder) or try an earlier since date.` : "This project has no themes yet: add a starter story with add_theme_preset, or try the sample cafe with switch_project {\"id\":\"sample\"}."}`.replace(/ {2,}/g, " "));
+        const told = /Themes here:/.test(why), lost = missing.length && missing.length === (a.themes || []).length;  // a wrong name needs a right one, not more footage
+        throw new ToolError(`No reels were made. ${why}${told && !/[.!?]$/.test(why) ? "." : ""}${missing.length && !told ? ` There is no theme called ${missing.join(", ")}.` : ""} ${known.length ? `${told ? "" : `Themes here: ${known.join(", ")}. `}${lost ? "Ask again with one of these, or add a story with add_theme_preset." : "Add footage (add_footage_folder) or try an earlier since date."}` : "This project has no themes yet: add a starter story with add_theme_preset, or try the sample cafe with switch_project {\"id\":\"sample\"}."}`.replace(/ {2,}/g, " "));
       }
       return reply(`${a.render === false ? "Planned" : "Queued"} ${made.length} reel${made.length === 1 ? "" : "s"}${a.render === false ? "" : " to render"}: ${made.map((m) => `${m.slug}${m.premise ? ` (${m.premise})` : ""}`).join(", ")}. ${a.render === false ? "Nothing is rendered yet: look at each with reel_storyboard, then render_reel." : `Check progress with job_status; when it is done, the owner watches and approves it at ${REVIEW}.`}`, made);
     },
@@ -1239,6 +1267,25 @@ const TOOLS = [
     },
   },
   {
+    name: "read_script",
+    title: "Scripts: list them, or read one",
+    description: "The explainer scripts of this project, or with slug one whole script as it is saved. To mend one: read it here, change only what was asked, look at it with check_script, then save_script with the whole script and replace: true (one that is approved, booked or out is never written over: give it a new slug). The words of a reel made from clips are not a script: reel_storyboard and set_words.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", pattern: SLUG, description: "The script to read. Leave out for the list." } }, additionalProperties: false },
+    outputSchema: shape({ slug: S, script: O, scripts: { type: "array", items: shape({ slug: S, title: S, made: B, status: SN }, ["slug"]) } }),
+    annotations: { title: "Read a script", ...RO },
+    async run(a) {
+      const list = async () => ((await studio("GET", "/api/explainers")).scripts || []).map((x) => ({ slug: x.slug, title: x.title || "", seconds: x.seconds ?? null, made: Boolean(x.rendered), status: x.status || null }));
+      if (a.slug) {
+        const slug = bare(a.slug), { script } = await studio("GET", `/api/explainers/script?slug=${encodeURIComponent(slug)}`);
+        if (script) return reply(`${slug}: ${(script.scenes || []).length} scenes.`, { slug, script });
+        const near = (await list()).map((x) => x.slug);
+        throw new ToolError(`There is no script called ${slug}. ${near.length ? `There are: ${near.slice(0, 20).join(", ")}.` : "This project has none yet: video_ideas and save_script write one."} For a reel made from clips use reel_storyboard.`, "bad_input");
+      }
+      const scripts = await list();
+      return lean(scripts.length ? [`${scripts.length} script${scripts.length === 1 ? "" : "s"}.`, ...scripts.map((x) => `- ${x.slug}: ${x.title}${x.made ? ` (${x.status || "made"})` : " (no video yet)"}`)].join("\n") : "No scripts yet. video_ideas has the questions and templates to start from, and save_script writes one.", { scripts });
+    },
+  },
+  {
     name: "check_script",
     title: "Scripts: check one before it is made",
     description: "Read an explainer script before anything is rendered or saved: errors that stop it, warnings, and marks for whether people stay and press (such as a reason to stay in the first line, a moving first picture, an early answer, one thing to do). The marks are advice. The script format is docs/handbook.md, Explainers. Show the idea instead of writing it: a scene of kind draw is a moving drawing made from names (shared/drawings.json), and say holds the sentence the voice speaks while the screen keeps a few words. Give script, or slug for one that is saved.",
@@ -1247,7 +1294,7 @@ const TOOLS = [
     async run(a) {
       if (!a.script === !a.slug) throw new Error("Give script or slug, one of the two.");
       const script = a.script || (await studio("GET", `/api/explainers/script?slug=${encodeURIComponent(bare(a.slug))}`)).script;
-      if (!script) throw new Error(`There is no script called ${a.slug}.`);
+      if (!script) throw new ToolError(`There is no script called ${a.slug}. read_script without a slug lists them.`, "bad_input");
       return reply(...scriptSays(await studio("POST", "/api/explainers/check", { script })));
     },
   },
@@ -1578,15 +1625,29 @@ const TOOLS = [
     async run(a) {
       if (a.slug) {
         const job = await studio("GET", `/api/job?slug=${encodeURIComponent(a.slug)}`);
-        if (!job || job.status === "none") return reply(`No job for ${a.slug} since the studio last started. Finished jobs are in read_log.`, { slug: a.slug, status: "none" });
+        if (!job || job.status === "none") {
+          const r = await draftRow(a.slug).catch(() => null), now = r?.status === "rendered" ? ` The reel is made and waits for a person's yes at ${REVIEW}/${bare(a.slug)}.` : r?.status ? ` The reel is there: ${r.status}.` : "";
+          return reply(`No job for ${a.slug} since the studio last started.${now} Finished jobs are in read_log.`, { slug: a.slug, status: "none" });
+        }
         const done = job.status === "done" && job.result?.file ? ` File: ${job.result.file} (${job.result.width}x${job.result.height}, ${job.result.seconds} s; in the studio: ${job.result.url}).` : "";
-        const see = job.status === "done" && ["build", "remix"].includes(job.kind) ? ` The owner watches and approves it at ${REVIEW}.` : "";
+        const see = job.status === "done" && ["build", "remix"].includes(job.kind) ? ` The owner watches and approves it at ${REVIEW}/${a.slug}.` : "";
         return reply(`${a.slug}: ${jobLine(job)}.${done}${see}`, job);
       }
       const [health, o] = await Promise.all([studio("GET", "/api/health"), studio("GET", "/api/overview")]);
       const active = (o.reels || []).filter((r) => ["queued", "running"].includes(r.job?.status)).map((r) => ({ slug: r.slug, ...slimJob(r.job) }));
       const q = health.queue || {};
       return reply(active.length ? `${active.length} render${active.length === 1 ? "" : "s"} active (${q.running ? `${q.running} running` : "none running"}, ${q.queued || 0} waiting).` : "Nothing is rendering.", active);
+    },
+  },
+  {
+    name: "render_next",
+    title: "Make a waiting video next",
+    description: "Put a video that waits to be made at the front of the line, or with on: false back in its own place (the line follows the first booked day). The one being made now is not stopped. Only for a video that waits already: job_status without a slug lists them. It approves and books nothing.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", pattern: SLUG, description: "The waiting video's slug." }, on: { type: "boolean", default: true, description: "false: back to its own place." } }, required: ["slug"], additionalProperties: false },
+    annotations: { title: "Make a waiting video next", ...LOCAL_WRITE },
+    async run(a) {
+      const slug = bare(a.slug), job = await studio("POST", "/api/job/first", { slug, on: a.on !== false }), line = job.queue || [];
+      return reply(`${slug} ${a.on === false ? "is back in its own place" : "is made next"}. ${line.length > 1 ? `The line: ${line.slice(0, 10).join(", ")}${line.length > 10 ? ` and ${line.length - 10} more` : ""}.` : "Nothing else waits."}`, { ...slimJob(job), slug, queue: line });
     },
   },
   {
@@ -1686,11 +1747,53 @@ const TOOLS = [
     outputSchema: shape({ id: { type: "integer" } }, ["id"]),
     annotations: { title: "Plan a post", ...LOCAL_WRITE },
     async run(a) {
-      const slug = bare(a.slug);
+      const slug = bare(a.slug), at = await onTheirClock(a.at);
       const draft = await draftRow(slug).catch(() => null);
-      const r = await studio("POST", "/api/posts/plan", { slug, network: a.network, at: a.at });
-      const warn = draft?.status === "approved" ? "" : ` Note: ${slug} is not approved yet (status: ${draft?.status || "unknown"}); it must be approved in the studio before it can be published.`;
-      return reply(`Planned ${slug} on ${a.network} at ${a.at} (post id ${r.id}).${warn}`, { id: r.id });
+      if (!draft && !(await studio("GET", "/api/overview")).reels?.some((x) => x.slug === slug)) throw new ToolError(`There is no reel called ${slug}, so nothing was planned. list_reels names every reel.`, "bad_input");
+      if (Date.parse(at) < Date.now()) throw new ToolError(`${at} has passed, so nothing was planned. Give a time from now on.`, "bad_input");
+      const twin = (await studio("GET", "/api/posts").catch(() => [])).find?.((/** @type {any} */ p) => p.slug === slug && p.network === a.network && ["planned", "queued", "scheduled"].includes(p.status));
+      const r = await studio("POST", "/api/posts/plan", { slug, network: a.network, at });
+      const warn = draft?.status === "approved" ? "" : ` Note: ${slug} is not approved yet (status: ${draft?.status || "not finished"}); a person approves it at ${REVIEW}/${slug} before it can be published.`;
+      return reply(`Planned ${slug} on ${a.network} at ${at} (post id ${r.id}). This is a reminder: nothing goes out by itself.${twin ? ` It was planned there already for ${twin.at} (post id ${twin.id}), so it is there twice now: move_post changes a day instead.` : ""}${warn}`, { id: r.id });
+    },
+  },
+  {
+    name: "undo_review",
+    title: "Take back a yes or a no",
+    description: "Takes back the answer a person gave to a video in Review, so it waits for their answer again. Only when the person asks for it: it never approves anything. Refused once a booking used the yes (being sent, booked on the network, or out); the message says what to do then.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", pattern: SLUG, description: "The video." } }, required: ["slug"], additionalProperties: false },
+    annotations: { title: "Take back a yes or a no", ...LOCAL_WRITE },
+    async run(a) {
+      const slug = bare(a.slug), r = await studio("POST", "/api/undecide", { slug });
+      return reply(`${slug} waits for review again (it was ${r.was}). The person watches it at ${REVIEW}/${slug}.`);
+    },
+  },
+  {
+    name: "unused_videos",
+    title: "Approved, but not booked: why",
+    description: "Approved videos that no network has a booking for, and the reason for each: ready to book, the week is full, out of season, too close to a video like it, already posted, marked Don't post, or the network is not connected. With slug, one video and its reason on each network. It only reads: book with free_days, after the person said yes.",
+    inputSchema: { type: "object", properties: { slug: { type: "string", pattern: SLUG, description: "Only this video." }, days: { type: "integer", minimum: 1, maximum: 60, description: "How many days to look at, from today." }, limit: { type: "integer", minimum: 1, maximum: 100, default: 20 } }, additionalProperties: false },
+    outputSchema: shape({ approved: N, booked: N, free: N, counts: O, videos: { type: "array", items: shape({ slug: S, title: S, code: S, why: S, do: S, from: SN }, ["slug", "code", "why"]) } }, ["approved", "booked", "free", "videos"]),
+    annotations: { title: "Approved, but not booked", ...RO },
+    async run(a) {
+      const q = new URLSearchParams({ ...(a.days ? { days: String(a.days) } : {}), ...(a.slug ? { slug: bare(a.slug) } : {}) }), r = await studio("GET", `/api/posts/unused${q.size ? `?${q}` : ""}`);
+      const all = r.videos || [], videos = all.slice(0, a.limit || 20).map((v) => ({ slug: v.slug, title: String(v.title || "").replace(/\s+/g, " "), code: v.code, why: v.why, do: v.do || "", from: v.from || null, ...(a.slug ? { networks: v.networks } : {}) }));
+      if (a.slug && !all.length) return reply(`${bare(a.slug)} is not waiting: it is booked already, or nobody has approved it yet. list_posts shows bookings.`, { approved: r.approved, booked: r.booked, free: r.free, counts: r.counts || {}, videos: [] });
+      return lean([`${r.approved} approved, ${r.booked} booked, ${r.free} waiting${videos.length < all.length ? ` (the first ${videos.length} here)` : ""}.`, ...videos.map((v) => `- ${v.slug}${v.title && v.title !== v.slug ? ` "${v.title}"` : ""}: ${v.why}${v.do ? ` ${v.do}` : ""}`)].join("\n"), { approved: r.approved, booked: r.booked, free: r.free, counts: r.counts || {}, videos });
+    },
+  },
+  {
+    name: "bookings_to_watch",
+    title: "Booked, but not approved yet",
+    description: "Videos with a booked day that no person has approved: the soonest first, how many days are left, what happens on the day (it is held until somebody approves, the old video goes out, or it is only a reminder), and what is missing. It only reads. Approving is the person's own press, one video at a time or together, in the studio: give them the links, and never say that a yes in this chat approved something.",
+    inputSchema: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 100, default: 20 } }, additionalProperties: false },
+    outputSchema: shape({ total: N, items: { type: "array", items: shape({ slug: S, title: S, days: N, late: B, next: S, needs: L, posts: L, link: S }, ["slug", "link"]) } }, ["total", "items"]),
+    annotations: { title: "Booked, but not approved yet", ...RO },
+    async run(a) {
+      const all = (await studio("GET", "/api/posts/unapproved")).list || [], items = all.slice(0, a.limit || 20).map((x) => ({ slug: x.slug, title: String(x.title || "").replace(/\s+/g, " "), days: x.days ?? null, late: Boolean(x.late), next: x.next || "", needs: x.needs || [], posts: x.posts || [], link: `${REVIEW}/${bare(x.slug)}` }));
+      const when = (x) => (x.late ? "its time has passed" : x.days === 0 ? "today" : x.days === 1 ? "tomorrow" : x.days == null ? "" : `in ${x.days} days`), next = { making: "a new version is being made", make: "it has to be made first (render_reel)", watch: "ready to watch" }, needs = { consent: "do the people in it agree?", words: "words to check against the picture" }, what = { old: "the old video goes out", waits: "held until approved", hand: "a reminder" };
+      return lean(items.length ? [`${all.length} booked video${all.length === 1 ? "" : "s"} still need${all.length === 1 ? "s" : ""} a person's yes${items.length < all.length ? `, the next ${items.length} here` : ""}.`,
+        ...items.map((x) => `- ${x.slug}${x.title ? ` "${x.title}"` : ""}: ${[when(x), next[x.next], ...x.needs.map((n) => needs[n] || n)].filter(Boolean).join(", ")}. ${x.posts.map((p) => `${p.network} ${String(p.at || "").slice(0, 16)}${what[p.what] ? ` (${what[p.what]})` : ""}`).join(", ")}. ${x.link}`), "The person watches each one and presses Approve there."].join("\n") : "Every booked video is approved.", { total: all.length, items });
     },
   },
   {
@@ -1708,7 +1811,7 @@ const TOOLS = [
     },
     annotations: { title: "Move a post", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
     async run(a) {
-      const r = await studio("POST", "/api/posts/move", { id: a.id, at: a.at });
+      const r = await studio("POST", "/api/posts/move", { id: a.id, at: await onTheirClock(a.at) }).catch((err) => { throw /KeyError/.test(err.message) ? new ToolError(`There is no post with id ${a.id}. list_posts gives each post's id.`, "bad_input") : err; });
       const row = Array.isArray(r) ? r.find((p) => p.id === a.id) : null;
       return reply(`Post ${a.id}${row ? ` (${row.slug} on ${row.network})` : ""} now goes out at ${row?.at || a.at}.`, row ? scrub(row) : {});
     },
@@ -1787,16 +1890,17 @@ const TOOLS = [
       const draft = await draftRow(slug);
       if (!draft) throw new ToolError(`Refused: ${slug} has no review yet: it is still rendering, or there is no reel of that name (check with list_reels). A person approves a finished reel at ${REVIEW}; only then can it be published.`);
       if (draft.status !== "approved") {
-        throw new ToolError(`Refused: ${slug} is "${draft.status}", not "approved". Only reels a person has approved in the studio can be published. Ask the owner to review and approve it first: ${REVIEW}`);
+        throw new ToolError(`Refused: ${slug} is "${draft.status}", not "approved". Only reels a person has approved in the studio can be published. A yes in this chat is not enough: ask them to watch it and press Approve at ${REVIEW}/${slug}`);
       }
+      const at = await onTheirClock(a.at);
       if (a.network === "youtube" || a.network === "youtube-shorts") {
-        const job = await studio("POST", "/api/youtube/upload", { slug, at: a.at || undefined, privacy: a.privacy || "private" });
-        return reply(`YouTube upload of ${slug} started${a.at ? `, scheduled for ${a.at}` : ""} (${a.privacy || "private"}): ${jobLine(job)}. Follow it with job_status slug=${slug}.`, { job: slug, ...slimJob(job) });
+        const job = await studio("POST", "/api/youtube/upload", { slug, at: at || undefined, privacy: a.privacy || "private" });
+        return reply(`YouTube upload of ${slug} started${at ? `, scheduled for ${at}` : ""} (${a.privacy || "private"}): ${jobLine(job)}. Follow it with job_status slug=${slug}.`, { job: slug, ...slimJob(job) });
       }
       if (a.privacy) throw new ToolError("privacy applies to YouTube only; leave it out for other networks.");
-      const job = await studio("POST", "/api/publish", { slug, network: a.network, at: a.at || undefined, id: Number.isInteger(a.post_id) ? a.post_id : undefined });
+      const job = await studio("POST", "/api/publish", { slug, network: a.network, at: at || undefined, id: Number.isInteger(a.post_id) ? a.post_id : undefined });
       const key = `post-${slug}-${a.network}`;
-      return reply(`Posting ${slug} to ${a.network}${a.at ? ` for ${a.at}` : " now"}: ${jobLine(job)}. Follow it with job_status slug=${key}; the result lands in list_posts.`, { job: key, ...slimJob(job) });
+      return reply(`Posting ${slug} to ${a.network}${at ? ` for ${at}` : " now"}: ${jobLine(job)}. Follow it with job_status slug=${key}; the result lands in list_posts.`, { job: key, ...slimJob(job) });
     },
   },
   {
@@ -1820,7 +1924,7 @@ const TOOLS = [
       const draft = await draftRow(slug);
       if (!draft) throw new ToolError(`Refused: no review record for ${slug}, so it cannot be confirmed as approved. Only approved reels can be scheduled; check the slug with list_reels.`);
       if (draft.status !== "approved") {
-        throw new ToolError(`Refused: ${slug} is "${draft.status}", not "approved". Only reels a person has approved in the studio can be scheduled. Ask the owner to review and approve it in the studio first.`);
+        throw new ToolError(`Refused: ${slug} is "${draft.status}", not "approved". Only reels a person has approved in the studio can be scheduled. Ask the owner to watch it and press Approve at ${REVIEW}/${slug} first.`);
       }
       const job = await studio("POST", "/api/helper/schedule", { slug, network: a.network, at: a.at, ...(a.rehearse ? { rehearse: true } : {}) });
       const key = `helper-${slug}-${a.network}`;
@@ -2194,14 +2298,14 @@ const TOOLS = [
   {
     name: "perf_posts",
     title: "Performance: every post",
-    description: "Every post that went out in the last days (default 90), newest first, one row per network: views, likes, comments, shares, saves, average % watched and engaged views, from each post's latest reading; the best post of each network is marked. Read-only.",
-    inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 365, default: 90 } }, additionalProperties: false },
+    description: "Every post that went out in the last days (default 90), newest first, one row per network: views, likes, comments, shares, saves, average % watched and engaged views, from each post's latest reading; the best post of each network is marked. The newest 40 unless you give a limit. Read-only.",
+    inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 365, default: 90 }, network: { type: "string", pattern: NETWORK, description: "Only this network." }, limit: { type: "integer", minimum: 1, maximum: 500, default: 40 } }, additionalProperties: false },
     annotations: { title: "Performance: every post", ...RO },
     async run(a) {
       const t = await studio("GET", `/api/perf/table?days=${a.days || 90}`);
-      const rows = t.rows || [];
-      const line = (x) => `${x.best ? "* " : "- "}${x.slug} on ${x.network} (${String(x.at || "").slice(0, 10)}): ${x.measured ? `${x.views ?? "–"} views, ${x.likes ?? 0} likes, ${x.comments ?? 0} comments` : "no numbers yet"}`;
-      return reply([`${rows.length} posts in ${t.days} days (* = best on its network)`, ...rows.slice(0, 60).map(line)].join("\n"), { days: t.days, rows });
+      const all = (t.rows || []).filter((x) => !a.network || x.network === a.network), rows = all.slice(0, a.limit || 40);
+      const line = (x) => `${x.best ? "* " : "- "}${x.slug} on ${x.network} (${String(x.at || "").slice(0, 10)}): ${x.measured ? `${x.views ?? "–"} views, ${x.likes ?? 0} likes, ${x.comments ?? 0} comments${x.shares ? `, ${x.shares} shares` : ""}${x.saves ? `, ${x.saves} saves` : ""}${x.engaged != null ? `, ${x.engaged} engaged` : ""}${x.avg_view_pct != null ? `, ${Math.round(x.avg_view_pct)}% watched` : ""}` : "no numbers yet"}`;
+      return lean([`${all.length} posts in ${t.days} days${rows.length < all.length ? `, the newest ${rows.length} here (limit shows more)` : ""} (* = best on its network)`, ...rows.map(line)].join("\n"), { days: t.days, total: all.length, rows });
     },
   },
   {
@@ -2221,14 +2325,16 @@ const TOOLS = [
   {
     name: "youtube_channel",
     title: "YouTube: every video on the channel",
-    description: "Each connected YouTube channel: subscribers and total views, Shorts / long videos / live summed separately, and the newest uploads (including ones the studio did not make) with views, engaged views, likes, comments, watch time and % watched. Cached 3 hours; fresh=true reads YouTube again (about 10 quota units). Read-only.",
-    inputSchema: { type: "object", properties: { fresh: { type: "boolean", default: false } }, additionalProperties: false },
+    description: "Each connected YouTube channel: subscribers and total views, Shorts / long videos / live summed separately, and the newest uploads (including ones the studio did not make) with views, engaged views, likes, comments, watch time and % watched. The newest 30 of each channel unless you give a limit. Cached 3 hours; fresh=true reads YouTube again (about 10 quota units). Read-only.",
+    inputSchema: { type: "object", properties: { fresh: { type: "boolean", default: false }, limit: { type: "integer", minimum: 1, maximum: 500, default: 30, description: "How many videos of each channel." } }, additionalProperties: false },
     annotations: { title: "YouTube: every video on the channel", ...RO_WEB },
     async run(a) {
       const c = await studio("GET", `/api/perf/channel${a.fresh ? "?fresh=1" : ""}`);
       const text = (c.channels || []).map((ch) => ch.error ? `${ch.account}: ${ch.error}` : `${ch.channel}: ${ch.subscribers} subscribers, ${ch.views} views. ` +
-        Object.entries(ch.byKind || {}).map(([k, v]) => `${k}: ${v.videos} public, ${v.views} views (median ${v.median})`).join("; ")).join("\n");
-      return reply(text || "No YouTube channel connected.", c);
+        Object.entries(ch.byKind || {}).map(([k, v]) => `${k}: ${v.videos} public, ${v.views} views (median ${v.median})`).join("; ") +
+        (ch.items || []).slice(0, a.limit || 30).map((x) => `\n- ${String(x.at || "").slice(0, 10)} ${x.title} (${x.kind}, ${x.booked ? `booked for ${x.booked}` : `${x.views ?? "–"} views, ${x.likes ?? 0} likes, ${x.comments ?? 0} comments`}): ${x.url}`).join("") +
+        ((ch.items || []).length > (a.limit || 30) ? `\n${ch.items.length - (a.limit || 30)} older ones: give a higher limit.` : "")).join("\n");
+      return lean(text || "No YouTube channel is connected. The person connects it in Settings › Accounts.", { ...c, channels: (c.channels || []).map((ch) => ({ ...ch, ...(ch.items ? { items: ch.items.slice(0, a.limit || 30) } : {}) })) });
     },
   },
   {
@@ -2405,6 +2511,41 @@ const TOOLS = [
     },
   },
   {
+    name: "free_days",
+    title: "Free days, and what could be booked on them",
+    description: "Which of the next days have no post yet on each network in use, and what the studio would book there: approved reels with a day and a good hour, by the same rules as its daily booking (no reel twice, no theme too soon, each network's own limit). Books nothing. Show the person the list and ask; then book only what they said yes to, one by one: publish_reel with `at` (youtube and the networks the studio posts to itself), schedule_reel (tiktok, gbp), or plan_post for a reminder to post by hand. Says what is missing when nothing can be booked.",
+    inputSchema: { type: "object", properties: { days: { type: "integer", minimum: 1, maximum: 60, default: 14, description: "How many days to look at, from today." }, network: { type: "string", pattern: NETWORK, description: "Only this network." } }, additionalProperties: false },
+    outputSchema: shape({ free: { type: "array", items: shape({ network: S, days: { type: "array", items: S } }, ["network", "days"]) }, proposals: { type: "array", items: shape({ slug: S, network: S, at: S, headline: S, book_with: S }, ["slug", "network", "at", "book_with"]) }, approved: N, books_itself: B, not_connected: L }, ["free", "proposals"]),
+    annotations: { title: "Free days", ...RO },
+    async run(a) {
+      const [auto, chans, posts] = await Promise.all([studio("GET", "/api/autopost"), studio("GET", "/api/channels"), studio("GET", "/api/posts")]);
+      const plan = await studio("POST", "/api/autopost/run", { what: "preview", days: a.days || 14 });
+      const id = (n) => (n === "youtube-shorts" ? "youtube" : n), only = a.network ? id(a.network) : "";
+      const nets = [...new Set((chans.channels || []).filter((c) => !c.off).map((c) => id(c.id)))].filter((n) => !only || n === only);
+      if (!nets.length) return reply(only ? `${a.network} is not in use in this project. list_accounts shows the networks.` : "No network is in use yet. propose_setup with networks turns some on; the person signs in.", { free: [], proposals: [], approved: plan.approved ?? 0, not_connected: [] });
+      const start = Date.parse(`${auto.today}T00:00:00Z`), all = Array.from({ length: a.days || 14 }, (_, i) => new Date(start + i * 86_400_000).toISOString().slice(0, 10));
+      const taken = new Set((Array.isArray(posts) ? posts : []).filter((p) => p.at && ["planned", "queued", "scheduled", "posted"].includes(p.status)).map((p) => `${id(p.network)} ${p.at.slice(0, 10)}`));
+      const free = nets.map((n) => ({ network: n, days: all.filter((d) => !taken.has(`${n} ${d}`)) }));
+      const proposals = (plan.plan || []).filter((p) => nets.includes(id(p.network)) && all.includes(p.day)).map((p) => ({ slug: p.slug, network: id(p.network), at: p.at, headline: String(p.headline || "").replace(/\s+/g, " "), book_with: auto.ready?.[id(p.network)] === false ? "plan_post" : ["tiktok", "gbp"].includes(p.network) ? "schedule_reel" : ["x", "linkedin", "pinterest", "line-oa", "line-voom"].includes(p.network) ? "plan_post" : "publish_reel" }));
+      // Where the studio cannot book by itself (not signed in, or posted by hand), the next approved reel that network has not had,
+      // one a day at its usual hour, as a reminder. Not Google Maps: it takes no reel with people in it.
+      const hand = nets.filter((n) => n !== "gbp" && auto.ready?.[n] !== true && !(plan.plan || []).some((p) => id(p.network) === n));
+      if (hand.length && plan.approved > 0) {
+        const [reels, had] = [(await studio("GET", "/api/overview")).reels || [], new Set((Array.isArray(posts) ? posts : []).filter((p) => !["failed", "dropped", "replaced", "stopped"].includes(p.status)).map((p) => `${id(p.network)} ${bare(p.slug)}`))];
+        for (const n of hand) {
+          const c = (chans.channels || []).find((x) => id(x.id) === n), ok = reels.filter((r) => r.status === "approved" && !r.house && !had.has(`${n} ${r.slug}`) && !(c?.maxSec && r.seconds > c.maxSec)), days = free.find((f) => f.network === n)?.days.filter((d) => d > auto.today) || [];
+          for (const [i, r] of ok.slice(0, Math.min(days.length, 7)).entries()) proposals.push({ slug: r.slug, network: n, at: await onTheirClock(`${days[i]}T${c?.hours?.usual || "19:00"}`), headline: r.title || "", book_with: "plan_post" });
+        }
+      }
+      const off = nets.filter((n) => auto.ready?.[n] === false), itself = auto.settings?.plan?.on === true;
+      const why = proposals.length ? "" : !(plan.approved > 0) ? `Nothing to book: no reel is approved yet. The person watches and approves at ${REVIEW}.` : `Nothing fits: ${[...new Set((plan.skipped || []).map((x) => x.why))].slice(0, 3).join("; ") || "every approved reel is planned or out on these networks already"}.`;
+      return lean([`${all[0]} to ${all.at(-1)}, ${plan.timeZone || "this computer's clock"}.`, ...free.map((f) => `- ${f.network}: ${f.days.length} of ${all.length} days free${f.days.length ? ` (${f.days.slice(0, 7).map((d) => d.slice(5)).join(", ")}${f.days.length > 7 ? ", …" : ""})` : ""}`),
+        proposals.length ? `Could be booked, once the person says yes (nothing is booked now):` : why, ...proposals.map((p) => `- ${p.at} ${p.network}: ${p.slug}${p.headline ? ` "${p.headline}"` : ""} (${p.book_with})`),
+        off.length ? `Not signed in: ${off.join(", ")}. Until the person signs in (${BASE}/#/accounts), a reminder is all that can be set there.` : "", itself && proposals.some((p) => p.book_with !== "plan_post") ? "The studio's daily booking is on: it books these by itself. Book one here only to have it at another time." : ""].filter(Boolean).join("\n"),
+      { free, proposals, approved: plan.approved ?? 0, books_itself: itself, not_connected: off });
+    },
+  },
+  {
     name: "best_times",
     title: "Results: when to post",
     description: "Which weekdays and hour bands have done best for this project, from its own measured posts, on the audience's clock (Settings › General › time zone): each with its effect against the network's typical post, how many posts it rests on and how sure that is. Names a best day or time only when enough posts back it (the same minimum as every finding); otherwise says what is missing. A named best hour band also becomes each network's usual posting hour when one of its listed hours falls in it (Plan posts), with test hours kept. Read-only.",
@@ -2461,9 +2602,11 @@ const TOOLS = [
     async run() {
       const v = await studio("GET", "/api/seen"), pct = (x) => (x == null ? "none" : `${Math.round(100 * x)}%`);
       const nets = Object.entries(v.networks || {}).map(([n, x]) => `- ${n}: ${pct(x.past.footage)} of the footage seen before (${x.past.n} videos in 30 days); booked: ${pct(x.ahead.footage)} (${x.ahead.n})`);
-      const over = Object.entries(v.networks || {}).flatMap(([n, x]) => x.videos.filter((y) => y.ahead && y.over).map((y) => `- ${y.slug} on ${n}, ${y.at.slice(0, 10)}: ${pct(y.share)}`));
-      return reply([`Counted over ${v.window} days; over ${pct(v.max)} is too much.`, ...nets, ...(over.length ? ["", "Booked, and repeating too much:", ...over] : []), "",
-        `Scenes: ${v.shown} of ${v.scenes} shown at least once; ${v.freshCount} never.`, `Shown most: ${(v.most || []).slice(0, 5).map((c) => `${c.tags.join("/")} ×${c.times}`).join(", ") || "none"}`].join("\n"), v);
+      const over = Object.entries(v.networks || {}).flatMap(([n, x]) => x.videos.filter((y) => y.ahead && y.over).map((y) => ({ slug: y.slug, network: n, at: y.at, share: y.share }))).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+      const slim = { ...v, networks: Object.fromEntries(Object.entries(v.networks || {}).map(([n, x]) => [n, { past: x.past, ahead: x.ahead }])), over: over.slice(0, 20), overCount: over.length };
+      return lean([`Counted over ${v.window} days; over ${pct(v.max)} is too much.`, ...nets, ...(over.length ? ["", `Booked, and repeating too much (${over.length}${over.length > 20 ? ", the next 20 here" : ""}):`, ...over.slice(0, 20).map((y) => `- ${y.slug} on ${y.network}, ${y.at.slice(0, 10)}: ${pct(y.share)}`)] : []), "",
+        `Scenes: ${v.shown} of ${v.scenes} shown at least once; ${v.freshCount} never.`, `Shown most: ${(v.most || []).slice(0, 5).map((c) => `${c.tags.join("/")} ×${c.times}`).join(", ") || "none"}`,
+        v.fresh?.length ? `Never shown (id for swap_shot): ${v.fresh.slice(0, 12).map((c) => `${c.id} ${(c.tags || []).join("/")}`).join(", ")}` : "", v.facts?.length ? `Said most: ${v.facts.slice(0, 8).map((f) => `${f.fact} ×${f.reels}`).join(", ")}` : ""].filter((x, i) => x || i < 3 + nets.length).join("\n"), slim);
     },
   },
   {
@@ -2741,6 +2884,10 @@ const ASKED_AS = {
   recut_reels: "re-edit reedit edit again redo improve fix wrong picture pictures approved booked automatic | 再編集 編集し直 作り直 編集 直して カットを変 映像を変",
   keep_live_version: "discard candidate reject new cut | 今の版のまま 新しい版を捨て 候補を捨て",
   job_status: "progress render done finished how long | 進み 進捗 終わった レンダリング状況 あと何分",
+  render_next: "priority first front of the queue line jump urgent sooner hurry render this one before others | 先に作 次に作 順番を変 優先 急い 早く作",
+  undo_review: "undo take back approval approved rejected by mistake wrong button unapprove | 承認を取り消したい 間違えて承認 却下を取り消す 元に戻す",
+  unused_videos: "unused not used never posted not booked why reason waiting approved left over stock forgotten | 使われていない 使っていない 投稿されない なぜ 予約がない 余っている 在庫",
+  bookings_to_watch: "booked scheduled but not approved yet waiting for yes pending going out soon | 未承認 承認していない 予約したのに 承認がまだ",
   cancel_job: "abort stop rendering | レンダリングを止 中止 キャンセル 作成を止",
   list_posts: "schedule calendar booked upcoming when | 投稿一覧 予約一覧 投稿予定 カレンダー 予定",
   stop_bookings: "cancel unschedule pause posting delete bookings posts | 予約を止 投稿を止 予約を取り消 予約をキャンセル 投稿を停止",
@@ -2798,6 +2945,8 @@ const ASKED_AS = {
   closer_look_run: "vision scan now | 画像認識を実行",
   render_engine: "remotion hyperframes template | エンジン テンプレート",
   video_ideas: "what video should I make a video about next faq frequently asked questions hook ideas viral topic script template quiz language lesson teach vocabulary | 何の動画 よくある質問 ネタ 企画 台本のアイデア",
+  free_days: "free day days empty slot slots gap gaps calendar what to book propose booking proposal suggest schedule week open available | 空いている日 空いてる日 空き 予約できる 予約の提案 いつ予約 どの日 予約を提案",
+  read_script: "open show edit fix change mend rewrite existing script text explainer wording | 台本を読 台本を見 台本を直 台本を変 台本を修正 台本の一覧",
   check_script: "will people stay hook good opening retention call to action script review | 台本を確認 台本チェック 出だしは良い 見続けて",
   save_script: "write script question answer hook explainer draft from idea template quiz language lesson | 台本を書 台本を作 質問に答える動画",
   app_stories: "feature explainer walkthrough tutorial how to demo tour steps scenes storyboard app video pronunciation reading | 機能紹介 使い方 解説 手順 チュートリアル 読み方 発音",
@@ -2822,6 +2971,16 @@ const COSTS = new Set([...SPENDS, "ai_run", "suggest_lines", "make_trip_films"])
 const readsOnly = (t) => t.annotations.readOnlyHint === true;
 const runnerOf = (t) => (readsOnly(t) ? "use_read_tool" : "use_write_tool");
 const FILLER = new Set("the and for with from that this these those what which how does can could would should want need please help some any into out our your their his her its was were are has have had get make made use using do to of in on at is it my me we you an or as by be".split(" "));
+/* What no tool does, on purpose: these stay a person's press. A search for one says so and where it is, instead of the next best
+   tool (30 Dec 2026: "approve video" found the one that sends a video elsewhere). `with`: the tool that helps on the way. */
+const PERSONS = [
+  { asks: /\b(approve|approves|approving|approval|sign[- ]?off)\b|(?<!未)承認(?!待ち|済み|して(?:い)?ない|がまだ)/i, not: /line|word|copy|question|waiting|list|connect|booked|scheduled|need/i, says: `Approving is a person's press, also when they say yes in this chat. Give them the link: ${BASE}/#/review/ and the reel's name. list_reels with status "rendered" shows what waits.`, with: "list_reels" },
+  { asks: /\b(reject|say no to)\b|却下|ボツ/i, not: /cut|version|candidate/i, says: `Rejecting is a person's press too, with a reason the next reels learn from: ${BASE}/#/review/ and the reel's name.`, with: "list_reels" },
+  { asks: /\b(sign|log)[- ]?in(to)?\b|\bconnect (my |the |an? )?(account|instagram|youtube|tiktok|facebook|bluesky)|サインイン(する|したい)|ログイン(する|したい)|アカウントを(つな|接続|追加)/i, not: /still|check|work|expired|mushi/i, says: `Signing in is the person's: ${BASE}/#/accounts. check_connections shows what works.`, with: "check_connections" },
+  { asks: /\b(reply|answer|respond)( to)?( a| the| my)* (comment|review)s?\b|コメントに(返信|返事)|口コミに返/i, says: `Answering a comment is the person's press: ${BASE}/#/comments. list_comments reads them, and you may suggest the words.`, with: "list_comments" },
+  { asks: /\bdelete\b.*\b(reel|video|project|footage|clip)s?\b|(リール|動画|素材|プロジェクト)を(削除|消)/i, not: /booking|post/i, says: `No tool deletes a video, footage or a project. The person does it in the studio: ${BASE}/#/reels`, with: "list_reels" },
+  { asks: /\b(api|ai|fal|openrouter)[- ]?keys?\b|(api|ai) ?キー|spending limit|raise the (limit|budget)|上限を(上げ|変)/i, says: `Keys and spending limits are the person's: ${BASE}/#/keys. Never ask for a key in the chat.`, with: "ai_estimate" },
+];
 /** The tools that match a few words, best first: a word in the name counts most, then the ways people ask (ASKED_AS),
  *  the title and the description, and a word few tools use ("move") counts more than one half of them do ("booking").
  *  Japanese has no spaces, so there the ways people ask are looked for inside the query. A tool's own name finds it. */
@@ -2837,7 +2996,10 @@ function findTools(query) {
   const inJapanese = (t) => (asked.get(t)[1] || "").split(/\s+/).reduce((n, term) => n + (/[^\x00-\x7f]/.test(term) && tight.includes(term) ? 2 * term.length : 0), 0);
   const starts = (text, w) => new RegExp(`(^|[^a-z0-9])${w}`).test(text);
   const worth = Object.fromEntries(words.map((w) => [w, Math.log(1 + TOOLS.length / (1 + TOOLS.filter((t) => at.get(t).some((x) => starts(x, w))).length))]));
-  const score = (t) => words.reduce((n, w) => n + worth[w] * [5, 4, 3, 1].reduce((m, by, i) => m + (starts(at.get(t)[i], w) ? by : 0), 0), 0) + inJapanese(t);
+  // Nothing the ways of asking hold as a whole: then the Japanese words of the query one by one ("直したい 台本").
+  const runs = TOOLS.some((t) => inJapanese(t)) ? [] : q.match(/[\p{sc=Han}]{2,}|[\p{sc=Katakana}ー]{3,}/gu) || [];
+  const byWord = (t) => runs.reduce((n, w) => n + w.length * (asked.get(t)[1] || "").split(/\s+/).filter((/** @type {string} */ x) => x.includes(w)).length, 0);
+  const score = (t) => byWord(t) + words.reduce((n, w) => n + worth[w] * [5, 4, 3, 1].reduce((m, by, i) => m + (starts(at.get(t)[i], w) ? by : 0), 0), 0) + inJapanese(t);
   return TOOLS.map((t) => ({ t, n: score(t) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.t);
 }
 const runnerSchema = { type: "object", properties: {
@@ -2872,7 +3034,10 @@ const MORE = [
       const hits = findTools(a.query).slice(0, 6);
       const line = (t) => `- ${t.name} (${runnerOf(t)}${COSTS.has(t.name) ? ", can cost money" : ""}): ${t.title}`;
       const short = (t) => ({ name: t.name, title: t.title, run_with: runnerOf(t), costs_money: COSTS.has(t.name) });
-      if (!hits.length) return lean([a.query ? `Nothing matches "${a.query}". Try other words, in English or Japanese. Every tool:` : "Every tool:", ...TOOLS.map(line)].join("\n"), { tools: TOOLS.map(short) });
+      const theirs = PERSONS.find((p) => a.query && !TOOLS.some((t) => t.name === String(a.query).trim()) && p.asks.test(a.query.normalize("NFKC")) && !p.not?.test(a.query));
+      if (theirs) { const t = /** @type {any} */ (TOOLS.find((x) => x.name === theirs.with)); return lean(`${theirs.says}\n${line(t)}\n  arguments: ${JSON.stringify(t.inputSchema)}`, { tools: [{ ...short(t), inputSchema: t.inputSchema }] }); }
+      if (!hits.length && String(a.query || "").trim()) return lean(`Nothing matches "${a.query}". Say it with other words, in English or Japanese: what you want to do and to what ("move a booking", "字幕を直したい"). find_tools without a query names every tool; studio_guide with question answers where something is in the studio.`, { tools: [] });
+      if (!hits.length) return lean(["Every tool:", ...TOOLS.map(line)].join("\n"), { tools: TOOLS.map(short) });
       const told = a.detail === "full" ? hits : hits.slice(0, 1), rest = hits.slice(told.length);
       return lean([...told.map((t) => `${line(t)}\n  ${t.description}\n  arguments: ${JSON.stringify(t.inputSchema)}${t.outputSchema ? `\n  answers with: ${Object.keys(t.outputSchema.properties || {}).join(", ")}` : ""}`),
         ...(rest.length ? ["These may fit too (find_tools with the exact name shows its arguments):", ...rest.map(line)] : [])].join("\n"),

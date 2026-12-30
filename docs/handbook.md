@@ -52,29 +52,23 @@ Which page are you looking at? Its colour in the app is the colour here. Press a
 
 *The whole idea in one loop: review, Approve, booked. The [short films](https://kensaur.us/lazycow/guide/#idea) show the rest, from the footage to the results. The picture is from the author's own studio (everyone on camera agreed).*
 
-Only want one reel to start with? [Your first reel](first-reel.md) is the short way: about ten minutes of your time.
+**The way to your first reel** is on a page of its own: [Your first reel](first-reel.md), about ten minutes of your time. Not sure what to write on the blank page? [Pick the one closest to you](use-cases.md).
 
-New here, with no terminal? Download the release zip, unzip it, read **README.TXT** and double-click **Start Lazycow**
-([how it works](../scripts/bootstrap/README.md)). The studio opens on **Today**, with one box for your videos. If
-you like your tours loud, find "90s pop-up tour" with Ctrl K: pop-up windows explain every page, 1999 style. Esc, or **MAKE IT STOP**, ends it.
+After the first reel, set these once:
+
+1. **Settings › General › This project**: your name, link and hashtags, and the words the studio must never use. **Tell others about Lazycow** can add one line under your posts on YouTube, Facebook and LinkedIn; it is off until you turn it on.
+2. **Settings › Accounts**: connect each network once.
+3. **Post › Plan posts**: the studio books your approved reels, at most one post a day and five a week per network.
+
+**Something looks wrong with the computer?** **⋯ › System** (top bar) has a line for each part. A red line says what is missing.
+
+**Longer than a loop.** Under **More options** on **Make reels** you choose the length: the short loop (16-25 s), the long explainer (40-60 s) or **Slow shots (25-40 s)**: five slow shots with the headline from the first frame and the loop ending. Slow shots need at least three clips of about 6 s or more; film slow, steady shots of 10 s or longer for them.
 
 | | |
 |:--|:--|
-| ![Settings › Overview: six cards, one for each thing a studio needs, with what is set and what is left](img/pages/setup.gif) *Settings is the gear in the corner. A card is ticked when that thing is set.* | ![The DO NOT CLICK pop-up tour: 1999-style windows explain each page](img/pages/popups.gif) *The pop-up tour, for the brave. Esc stops it.* |
+| ![Settings › Overview: six cards, one for each thing a studio needs, with what is set and what is left](img/pages/setup.gif) *Settings is the gear in the corner. The number on it says how much is left.* | ![The pop-up tour: 1999-style windows explain each page](img/pages/popups.gif) *The 90s pop-up tour explains every page. Find it with Ctrl K; Esc or **MAKE IT STOP** ends it.* |
 
 *The GIFs in this guide are recorded in the author's own studio, for the author's own business. They open, scroll and play pages; none of them approves or books anything. `node scripts/docs-gifs.mjs` records them again.*
-
-A new studio opens on **Today**, with one box for your videos. The number on the gear in the corner says how much is left to set up. The way to your first post, in order:
-
-1. **⋯ › System** (top bar). Every line is green or amber. A red line says what is missing.
-2. **Footage › Add footage › Choose a folder** (or drop your videos in the box on the first page). Pick the folder or drive with your videos, or press **Add from Google Photos** under **Other ways**. Tagging starts by itself.
-3. **Settings › General › This project**. Type your name, link and hashtags, and the words the studio must never use. **Tell others about Lazycow** can add one line under your posts on YouTube, Facebook and LinkedIn; it is off until you turn it on.
-4. **Make › New video**. A new project has no themes yet: pick the ready-made story closest to your place (cafe, guesthouse or inn, campsite, shop, restaurant, or one for any place) and its first reel is made. Or press **Write my own**: a headline, two or three true lines, and the kind of shots each line needs.
-5. **Make reels**. Each reel takes about six minutes. You can keep working.
-   Under **More**, the length: the short loop (13-25 s), the long explainer (40-60 s) or **Slow shots (25-40 s)**: five long, slow moving shots with the headline from the first frame and the loop ending, the cut that keeps viewers like a camera time-lapse. A site walk needs at least three video clips of about 6 s or more; film slow, steady shots of 10 s or longer for it.
-6. **Review**. Watch each reel. Press **Approve** or **Reject**.
-7. **Settings › Accounts**. Connect each network once.
-8. **Post › Plan posts**. The studio books your approved reels: at most one post a day and five a week per network.
 
 ```mermaid
 flowchart LR
@@ -87,17 +81,17 @@ flowchart LR
 
 ## A tour, page by page
 
-The top bar reads in the order you work, from left to right: set the studio up once, look at Today, then the five steps a video goes through:
+The top bar reads in the order you work, from left to right: Today, then the five steps a video goes through. The gear in the corner is Settings, which you need once:
 
 | | Step | What you do there | Its pages |
 |:--|:--|:--|:--|
-| ⚙ | **Settings** | Set the studio up, once | Overview, Accounts, AI, General, Claude & API |
-| | **Today** | See where everything stands and press the one filled button | Overview, The way, History |
+| | **Today** | See where everything stands and press the one filled button | Overview, The way, The pasture, History |
 | 1 | **Footage** | Film and add clips | What to film, Add footage, Library, By day, By subject, Repeats |
 | 2 | **Make** | Turn clips into videos | Videos, Explainers, Long videos, App videos, Photo posts, Words, Assistant |
 | 3 | **Review** | Watch, then approve or reject | To review, Better versions |
 | 4 | **Post** | See when and where each video goes out, and answer the people who write | Schedule, Comments, YouTube channel |
 | 5 | **Learn** | See what worked and what to try next | Results, Research |
+| ⚙ | **Settings**, in the corner | Set the studio up, once | Overview, Accounts, AI, General, Claude & API |
 
 Keys 1 to 5 open the steps, 0 opens Today and 6 opens Settings. The small number beside a step is what is in it now: videos being made, videos waiting for your yes, posts booked. It lights up once when it grows. Every older address and bookmark still opens its page.
 
@@ -217,7 +211,38 @@ The draw rarely repeats what the last four reels used. Night and fire reels keep
 
 ![To review: a reel plays beside its clips and its words; Approve, New words and Open on the right](img/pages/review.gif)
 
-The queue of reels waiting for you is on the left (picture, headline, score, and a mark for faces, clips to look at or repeated words); the one you pick fills the right: the reel (press it to play), its score, its **storyboard** (every clip with the words read over it), and notes such as clips to look at or faces that need consent. After **Approve** the next reel in the queue takes its place at once. **First free day** shows, for each network the daily plan books on, the first day and time still free that this reel could take: one post per network a day, five a week, each site's booking limit, its posting times, no headline twice on a network within two weeks, no people on Google Maps, LinkedIn only for the long cut. **Post in** holds a reel for its season: a green picnic then waits for summer. *Any season it suits* goes by its pictures, which show snow and autumn leaves but not summer. Two marks tell you about the first second, when people decide whether to stay: are the words on the first frame, and does the picture move at once? They advise only. **Open on movement** makes a second video that opens on a clip that moves, and keeps the first. When lines are too fast to read, **Give the lines time** keeps their pictures longer and makes the reel again; no word changes. When a line may be over the wrong picture, the button says **I checked the words: approve**, and the A key only points at it. **later** means no free slot within that site's limit yet; **not suited** lists the networks it will not go to. Click a day to see it in **Post › Week**. It is a preview only: nothing is booked from here. Only networks the studio can post to now get a day; the others show as **not connected**. **With no network connected**, Review says so: **Approve** still approves the reel and copies its files to the ready folder, but nothing is booked or posted. The first approval then asks **Where should this go?** with a **Connect** button for each of your networks (each opens Settings › Accounts at that network) and **Not now (keep it approved)**, which keeps the approval and does not ask again this visit. Once a network is connected, the posting plan books the approved reels from its next run. Move the mouse across the reel's picture to scrub through it. **Approve**, **Reject**, **New words** or **Open**. **Reject** opens three one-tap reasons (**Hook is weak**, **Wrong clip**, **Repeats another reel**) and a note; pick one, or write a note, and press **Reject**. The reel leaves the queue and the reason is kept with it, with its look, so the studio and you can see what goes wrong; the foot of the queue sums up **Why reels were rejected** over the last 30 days. **Why this look** under the score says why the reel looks the way it does (a look that did well on your posts, one being tried out, or one drawn at random), and a reel the studio made by itself from new footage carries **made by itself** (a loop mark in the queue). Keys: J and K move through the queue, A approves, R opens Reject, N draws new words, Space plays, Enter opens.
+The reels waiting for you stand on the left. The one you pick fills the right: the reel (press it to play), its score, its **storyboard** (every clip with the words read over it) and what to check, such as faces that need consent. After a yes or a no, the next reel takes its place.
+
+- **Approve** says the reel may go out. **Reject** asks why: **Hook is weak**, **Wrong clip**, **Repeats another reel**, or your own note. The reason stays with the reel, and the foot of the queue sums up the last 30 days.
+- **Every scene** of an explainer shows a real frame with its words. Press one and the video plays from there.
+- **Compare with before** shows the version before beside the new one, when there is one.
+- **Undo**: while more than one reel waits, a yes or a no is sent after eight seconds, or with your next one. Until then you can take it back.
+- **First free day** shows, for each connected network, the first day this reel could take. Click a day to see it in **Post › Week**. Nothing is booked from here.
+
+| Key | What it does |
+|:--|:--|
+| ← → | Step through the scenes of an explainer |
+| C | Compare with the version before |
+| U | Undo the last yes or no |
+| J, K | Next and previous reel |
+| A, R, N | Approve, Reject, New words |
+| Space, Enter | Play, open |
+
+**Many at once.** On this page every video gets its own yes. A script of yours can approve up to 50 you have already watched, with `POST /api/reels/approve` ([the API](openapi.yaml)); AI tools have no tool for it.
+
+<details>
+<summary>The marks and the rarer buttons</summary>
+
+- **The first second** has two marks, because people decide there whether to stay: are the words on the first frame, and does the picture move at once? They advise only. **Open on movement** makes a second video that opens on a clip that moves, and keeps the first.
+- **Give the lines time** appears when lines are too fast to read. It keeps their pictures longer and makes the reel again; no word changes.
+- **I checked the words: approve** stands in place of Approve when a line may be over the wrong picture. The A key then only points at it.
+- **Post in** holds a reel for its season: a green picnic waits for summer. *Any season it suits* goes by its pictures, which show snow and autumn leaves but not summer.
+- **First free day** keeps to the rules of the daily plan: one post per network a day, five a week, each site's booking limit and posting times, no headline twice on a network within two weeks, no people on Google Maps, LinkedIn only for the long cut. **later** means no free slot within that site's limit yet; **not suited** lists the networks it will not go to; **not connected** are the ones the studio cannot post to now.
+- **With no network connected**, Approve still approves the reel and copies its files to the ready folder. The first approval asks **Where should this go?**, with **Connect** for each network and **Not now (keep it approved)**. Once one is connected, the plan books the approved reels from its next run.
+- **Why this look** says why the reel looks the way it does: a look that did well on your posts, one being tried out, or one drawn at random. **made by itself** marks a reel the studio made from new footage.
+- Move the mouse across the reel's picture to run through it.
+
+</details>
 
 **Better versions** is the second tab: a new cut of a booked video beside the one it would replace. Keep the new one or the old one; nothing changes until you choose.
 
@@ -241,11 +266,13 @@ The queue of reels waiting for you is on the left (picture, headline, score, and
 | **Where each video is** | One square per network for each reel: posted, booked, a reminder, or not yet. 12 reels a page, the soonest to go out first |
 | **Sent** | What is out, as a wall: one cover for each video, with the networks it reached (press a mark to open the post), when it last went out and the views YouTube counted |
 | **YouTube channel** | Your channel's videos and playlists: the newest seven open, the rest under **N more videos**. Each card has a views bar. Its total is YouTube's own count now for the newest 15 uploads (any video, the studio's or not); Results counts only the Shorts the studio posted in the last 60 days, as last read, so the two numbers differ. Learn › **YouTube channel** shows the channel's all-time total |
-| **Plan posts** | Books every approved reel that is not booked yet |
+| **Coming weeks** (over the schedule) | Eight weeks at a glance: which days have a post, the first empty day, the last booked one. **Approved videos have no day: why?** groups the waiting ones by reason (a repeat, another season, no free place this week, no connected network) |
+| **Booked, not approved** (a yellow line, only when there are any) | Videos that changed after they were booked. Watch each one, then **Approve and swap**: the bookings that hold the old video get the new one. When people can be seen in it, the studio first asks whether everybody agreed |
+| **Plan posts** (**Fill empty days** when a coming day has none) | Shows a proposal: one cover per video and day. Leave out what you do not want; nothing is booked until you press the button under it |
 
 Under the schedule: the swap of older bookings, booked reels whose sound is off the level (**Fix their sound**), better versions, and **Runs by itself**. What needs a look among them is also in **What needs you** at the top, counted by the same rule (a post that did not go out in the last two weeks and was not booked again on that network since). **Runs by itself › Preview** lists each booking it would make in columns (when, where, the reel's headline, a **test hour** badge) and names any network it leaves out because nobody sees its posts.
 
-**Plan posts** leaves out a network whose posts nobody sees: every post measured on the account in use now at 0, three or more of them, the oldest two days out (Learn › Reach calls it stalled). Its button says **paused** and a line says why; tick it to book anyway. It books there again by itself once a post is seen. When you replace an account (a new name on Settings › Accounts), only the new account's posts count; the old ones stay in the log as history. Bookings dropped with a note that the old account was deleted count the same way.
+**Plan posts** leaves out a network whose posts nobody sees: every post measured on the account in use now at 0, three or more of them, the oldest two days out (Learn › Results names it). Its button says **paused** and a line says why; tick it to book anyway. It books there again by itself once a post is seen. When you replace an account (a new name on Settings › Accounts), only the new account's posts count; the old ones stay in the log as history. Bookings dropped with a note that the old account was deleted count the same way.
 
 **Research › For your website** (`#/ideas/website`) makes things to paste into your own website. Nothing here is posted.
 
@@ -379,7 +406,7 @@ The number on a tab says how much is in it. Yellow means something waits for you
 3. **Post › Week**: check the coming days. A red post failed. Open it to see why, fix the cause (usually a sign-in), and book it again.
 4. **Settings › Accounts**: anything under **Needs one step** has one button. Press it.
 
-If **Runs by itself** is off, also press **Post › Plan posts › Everything** once a week. TikTok accepts bookings only 10 days ahead.
+If **Runs by itself** is off, also open **Post** once a week, press **Plan posts** (or **Fill … empty days**), look at the proposal and book it. TikTok accepts bookings only 10 days ahead.
 
 ## Every month (20 minutes)
 
@@ -404,7 +431,7 @@ If **Runs by itself** is off, also press **Post › Plan posts › Everything** 
 Two more jobs run with no switch on that list:
 
 - **Posts the studio sends itself** (Bluesky, and posts marked "the studio sends it") go out at their time for every project, whichever project is open. The studio checks every 5 minutes.
-- **The swap.** When a booked reel gets new words, new sound or a new version, the studio replaces the older booking with the newest approved render at the same time slot. Facebook and YouTube go by API; TikTok goes through your Chrome when your Chrome posts there. X bookings are never changed by the studio. YouTube swaps take at most 20 of the 100 uploads YouTube allows each Google app a day. LINE, LinkedIn and Google Maps bookings cannot be taken off from the studio. Turn the swap on or off with **Swap them by themselves** on the Posting page.
+- **The swap.** When a booked reel gets new words, new sound or a new version, the studio replaces the older booking with the newest approved render at the same time slot. Facebook and YouTube go by API; TikTok goes through your Chrome when your Chrome posts there. X bookings are never changed by the studio. YouTube swaps take at most 20 of the 100 uploads YouTube allows each Google app a day. LINE, LinkedIn and Google Maps bookings cannot be taken off from the studio. Turn the swap on or off with **Swap in the newest version by itself** under **Runs by itself**.
 
 **Making reels by itself** (Settings › AI › **Runs by itself: making reels**, one fold):
 
@@ -600,7 +627,8 @@ shows each id). `app:<app>/<picture>` is a picture of an app you added under **M
 right: a photo or one of the icons), `thermo` (value, unit?, label?, compare?, min?, max?, source?), `compare` (left,
 right: value and words, vs?, src?), `clock` (hours: 3-6 of `{at: "07:00", ja, en}`), `bars` (2-5 of `{value, ja, en, shown?}`,
 unit?), `icons` (3-6 of `{icon, ja, en}`: tent, car, kotatsu, laptop, wifi, shower, fire, star, snowflake, mountain,
-mug, sun, moon, toilet, dumbbell, parking), `steps` (2-4, src?), `quote` (src?, by?) and `end` (src?, lines? up to 3, mascot?).
+mug, sun, moon, toilet, dumbbell, parking), `steps` (2-4, src?), `quote` (src?, by?) and `end` (src?, lines? up to 3, mascot?, ending? `page`, `print`, `stamp`, `split` or `shade`: how the
+closing picture is shown; left out, a new film gets the one seen least lately).
 Eight more: `capacity` (value of `of` 1-12 slots fill with a drawn icon?, unit?, source?), `elevation` (value, unit?,
 base?, from?, to?, source?: a line climbs to the height), `plan` (1-6 pins `{ja, en, x?, y?}` on a drawn site plan, a
 numbered key under it), `myth` (myth and fact, each `{ja, en}`, src?: the myth struck through, the fact stamped), `type` (one
@@ -675,7 +703,7 @@ its own in its brand overlay under the same key.
 2. Choose where the video will go: tall, wide or square. An App Store preview needs a screen recording.
 3. Press **Make the video**.
 
-The look, the music and the sound effects are made for that app. Beside the picture you can add a voice (your own or the computer's; **Get natural voices** downloads ten that sound like people), change the music and choose the length. **Try another style** makes a different one, and the video before it stays under **Earlier videos**. More: [App videos](product-kit.md).
+The look, the music and the sound effects are made for that app. Beside the picture you can add a voice (your own or the computer's; **Compare voices** lets you hear them, and get more that sound like people), change the music and choose the length. **Try another style** makes a different one, and the video before it stays under **Earlier videos**. More: [App videos](product-kit.md).
 
 ### Photo posts: carousels from your photos
 
@@ -711,13 +739,13 @@ Pick one look or one subject to make three of just that. The list says under eac
 
 For a trip, not a reel: 16:9 parts of about 5 to 10 minutes, made from the trip's own clips and photos.
 
-![All projects: every project on this computer on one page, here the author's studio and a trip project (its name blurred), which stays closed until you open it](img/long-videos-trip.webp)
+![The Long videos page before the first plan: a whole trip, in 10-minute episodes, with the button Plan long videos and its price](img/long-videos.webp)
 
 1. **Make a project for the trip.** Press the project name beside the logo, then **New project**. Add the footage, or pick an album with **Add from Google Photos**. Wait until the scan has finished.
 2. **Open Make › Long videos.** The top says what your footage can become: videos, moving minutes, photos and days.
 3. **Write the trip notes.** One row per day:
    - **Where were you?** goes on screen with the day and into the YouTube description. Leave it blank to show no place.
-   - **Country** (for a series): the country that day was in, as on a map (Kenya, Tanzania, Qatar). The map pin follows the place by itself; pins are approximate park, gate and airport positions.
+   - **Country** (for a series): the country that day was in, as on a map (Italy, Austria). The map pin follows the place by itself; pins are approximate park, gate and airport positions.
    - **What happened (your words)** (optional): "a birthday", "a first sighting". Chapter names may use it where the pictures show it.
    - **Names may mention personal moments**. Off: titles say only what is seen, unless you wrote what happened. On: they may also name a moment the pictures clearly show (a proposal, a birthday).
    - **Use private-looking pictures**. Off (the default): pictures that look private, such as a hospital bed or a passport, stay out of every video. On: they may be used like any other picture.
@@ -760,7 +788,7 @@ part has the same look (documentary).
    - from Part 2 on, "Previously": a few moments of the part before, with the route so far on a map;
    - the title over a map of the trip, with this part's leg drawing itself;
    - a place tag at each chapter: the day ("Day 4 of 10 · Wed 16 Sep"), the place, the country, or the border crossed
-     ("Kenya → Tanzania"), with a small map; a flight day shows the flight's arc;
+     ("Italy → Austria"), with a small map; a flight day shows the flight's arc;
    - the last 20 seconds: the next part's opening, its name and its leg. The right side is kept clear for YouTube's
      end screen. Part 4 points back to Part 1.
    - music in the mood of its place in the story; long clips may give two or three moments, each from its own stretch.
@@ -936,6 +964,17 @@ A way this project already uses (Google Photos connected or a Drive folder added
 While the studio is away (restarting, or not answering), Footage shows **…** in place of its counts until they come back.
 
 Short takes work best: 5 to 15 seconds, one subject each, with a still second at the start and end. Why, and the rest of the camera settings: [Filming guide](filming-guide.md).
+
+### A Short a day from a camera
+
+For a camera that films a garden, a bay or a street all day. It works with short clips, one long film, or a picture every few minutes.
+
+1. **Footage › Add footage › Add a camera's folder**. Choose the folder the camera saves to, then **Use this folder**.
+2. Tick **Every day**. It is off until you do. **Make one now** shows you the first one at once.
+3. Each day at the hour under **Look at** (20:00 to begin with), the studio picks the stretch with the most light and movement and makes one upright time-lapse of it, 24 seconds long, with the date, a line of your approved words and music.
+4. It waits in **Review**. Nothing goes out without your **Approve**.
+
+The settings of each camera: which part of the picture to use, the length, the words, only some file names, and **Blur faces**. A day that was too dark, too bright or without movement makes nothing, and the card says why. **Remove** forgets the folder; its films and reels stay.
 
 ### Quality check, colour match and steadying
 

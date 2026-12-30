@@ -17,11 +17,13 @@ From the download to one reel: a short, upright video for the phone. About ten m
 2. Double-click **Start Lazycow**.
 3. Windows may say "Windows protected your PC", because it has not seen this file before. Press
    **More info**, then **Run anyway**. The code is open, if you want to read it first.
+   On a Mac, the first time: open **System Settings › Privacy & Security** and press **Open Anyway**.
 4. A window full of writing opens. That is normal. Press Enter at each question to take the suggestion. Setup downloads about 1.3 GB and opens the studio in your browser.
+5. A blank page asks what you do. Write one sentence, look at what it will set, and press **Set it up**. Or press **Skip** and do it later. [What to write](use-cases.md)
 
 ![Settings › Overview: a card for each thing the studio needs, with what is set and what is left](img/pages/setup.gif)
 
-**No clips at hand?** On the page that opens, press **Try it with a sample cafe**. It opens a separate project with ten photos of a cafe that does not exist and
+**No clips at hand?** Press **Skip** on the blank page, then **Try it with a sample cafe**. It opens a separate project with ten photos of a cafe that does not exist and
 makes one reel by itself, so you can go straight to step 4. Every network is off in the sample. **Use my own videos** takes
 you back.
 
@@ -29,18 +31,23 @@ you back.
 
 [Watch how](https://kensaur.us/lazycow/guide/#add)
 
-Lazycow opens on **Today**, with one box for your videos. Drop your clips there, or press **Choose a folder**. Still on your phone? Open **Footage › Add footage** and press **From my phone**. The studio only reads them. It never changes or
+**Today** has one box for your videos. Drop your clips there, or press **Choose a folder**. Still on your phone? Press **From my phone** and point its camera at the square. The studio only reads them. It never changes or
 moves a file. It looks at each clip on your computer, so it can find "the door" or "the coffee" later.
 
 ## 3. Make a reel (1 minute, then wait)
 
 [Watch how](https://kensaur.us/lazycow/guide/#make)
 
-Open **Today** and press the kind of place it is about: a cafe, a guesthouse or inn, a campsite, a shop, or **Any place**. A
-restaurant and more are under **Pick a starter story**. The first reel starts by itself, and **Today** shows how far it is. You can close the page. Leave the
-computer on.
+Open **Today**. It shows one of two things:
 
-![The Make reels panel: pick themes, then make them](img/make-reels.webp)
+- **"Your first video is ready to make"**, if you told the blank page what you do. Press the button under it.
+- **"What is it about?"**, if you skipped it. Press the kind of place: a cafe, a guesthouse, a campsite, a shop. For a restaurant, or words of your own, press **More ideas, or my own words**.
+
+**Today** shows how far the reel is. You can close the page. Leave the computer on.
+
+For the next ones: **Make › New video**, pick a theme, and press the button.
+
+![The Make page: a row of themes with one picked, and the button Make 1 reel](img/make-reels.webp)
 
 ## 4. Watch it, then decide (5 minutes)
 
@@ -50,6 +57,7 @@ When **Today** says "Your first reel is ready", press **Watch it**. Read every l
 
 - Good: press **Approve**.
 - One thing is wrong: change the words, swap the clip, or trim it, then approve.
+- Pressed the wrong one while more videos wait? **U** undoes it, for eight seconds.
 - Not for you: press **Reject** and say why. The next one takes that into account.
 
 If a person can be recognised, the studio asks first whether they agreed, or blurs the face.

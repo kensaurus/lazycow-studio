@@ -4,7 +4,7 @@
  *          have read in a folder of their own (outside audit, 20 Dec 2026: an hour to the first result is too long).
  * OVERVIEW: sampleClips() turns the ten public-domain photos of examples/sample-cafe into ten slow-moving clips with the
  *           studio's own ffmpeg (a reel is at most 30% photos, and ten real clips would add 14 MB to the download).
- *           sampleFiles() writes what makes it this cafe: name, one theme, every network off, one draft a day.
+ *           sampleFiles() writes what makes it this cafe: name, three themes, every network off, one draft a day.
  *           sampleMaker() puts them together: the project is on the list only when all of it is there.
  * DEPENDENCIES: node:child_process, node:fs, node:path, examples/sample-cafe, shared/channels.json
  * USAGE: POST /api/workspaces/sample (server/review.mjs). The project is like any other: the Projects window takes it off

@@ -163,12 +163,18 @@ function p30Health() {
   const parts = [];
   if (mine.length) parts.push(tr("p30_ph.here", { n: mine.length, t: whenText(mine[0].at) }));
   if (bad) parts.push(tr("p30_ph.bad", { n: bad }));
+  const old = staleView?.total || 0, away = new Set(mine.map((p) => p.network).filter((n) => autoView?.ready?.[n] === false));
+  if (old) parts.push(tr(old === 1 ? "p30_ph.old1" : "p30_ph.old", { n: old }));
+  if (away.size) parts.push(tr("p30_ph.away", { n: [...away].map((n) => NET_NAME[n] || n).join(", ") }));
   const line = parts.length ? parts.join(" ") : tr("p30_ph.ok");
-  return `<p class="note p30-health ${bad ? "warn" : "ok"}" role="status">${ico(bad ? "alert" : "check", "sm")} ${esc(line)}</p>`;
+  const warn = bad || old || away.size;
+  return `<p class="note p30-health ${warn ? "warn" : "ok"}" role="status">${ico(warn ? "alert" : "check", "sm")} ${esc(line)}${old || away.size ? ` <a href="#/accounts">${esc(tr("p30_ph.go"))}</a>` : ""}</p>`;
 }
 Object.assign(I18N.en, {
   "p30_ph.here": "This computer sends {n} of these posts: keep it on. The first goes {t}.",
   "p30_ph.bad": "{n} posts failed or went missing in the last 7 days: see What needs you.",
+  "p30_ph.old": "{n} bookings still hold the old video. The studio swaps them where it is signed in.", "p30_ph.old1": "1 booking still holds the old video. The studio swaps it where it is signed in.",
+  "p30_ph.away": "Not connected, so nothing can go out there: {n}.", "p30_ph.go": "Check the accounts",
   "p30_ph.ok": "Every booked post has its way out; the networks that hold their own schedule post even with this computer off.",
   "p30_ph.drawer": "This computer sends it {t}: keep it on with the studio running then.",
   "p30_ph.handing": "It is being handed to {n}. If no answer comes within half an hour, Today asks you to look there.",
@@ -178,6 +184,8 @@ Object.assign(I18N.en, {
 Object.assign(I18N.ja, {
   "p30_ph.here": "このPCが送るのは{n}件です。つけたままにしてください（最初は{t}）。",
   "p30_ph.bad": "この7日で{n}件が失敗または未確認です。「対応が必要」を見てください。",
+  "p30_ph.old": "予約{n}件は、まだ前の動画のままです。サインイン済みのSNSから差し替えます。", "p30_ph.old1": "予約1件は、まだ前の動画のままです。サインイン済みのSNSなら差し替えます。",
+  "p30_ph.away": "つながっていないため、投稿できません：{n}。", "p30_ph.go": "アカウントを確認",
   "p30_ph.ok": "予約はすべて送り先があります。予約を相手側で持つSNSは、PCが止まっていても投稿されます。",
   "p30_ph.drawer": "このPCが{t}に送ります。その時刻にPCとスタジオを起動しておいてください。",
   "p30_ph.handing": "{n}に渡しています。30分たっても返事がなければ、「今日」で確認をお願いします。",
@@ -212,7 +220,7 @@ document.addEventListener("click", (e) => {
   setTimeout(() => {
     const folds = [...document.querySelectorAll(".p30-fold")];
     folds.forEach((d) => { if (!d.open) { d.dataset.jump = "1"; d.open = true; } });
-    if (!a.dataset.wnjump) folds[0]?.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (!a.dataset.wnjump) folds[0]?.scrollIntoView({ block: "start", behavior: moCalm() ? "auto" : "smooth" });
   }, 300);
 });
 Object.assign(I18N.en, { "p30_ps.look": "Before these go out: {n} to look at, and Runs by itself", "p30_ps.auto": "Runs by itself" });

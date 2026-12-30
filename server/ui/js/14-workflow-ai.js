@@ -35,7 +35,7 @@ function paintAiMonth() {
   const el = $("#sbAi"); if (!el) return;
   if (!aiMonth || aiMonth.total == null) { el.hidden = true; return; }
   const m = new Date(aiMonth.month + "-15").toLocaleDateString(lang === "ja" ? "ja-JP" : "en-GB", { month: "long" });
-  el.hidden = false; el.dataset.goto = "workflow"; el.title = tr("d_cm.sbt", { m });
+  el.hidden = false; el.dataset.goto = "workflow"; sbButton(el, true); el.title = tr("d_cm.sbt", { m });
   el.innerHTML = `<b class="sbm">${esc(tr("d_cm.sbm"))}</b><span>${esc(tr("d_cm.sb", { n: usd(aiMonth.total), m }))}</span>`;
 }
 /* ---------- the cost meter: this month's paid AI by capability, against the month's budget (the daily budget × days) ---------- */

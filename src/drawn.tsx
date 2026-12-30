@@ -304,6 +304,12 @@ export const placed = (o: Thing, t: number) => {
   if (o.back && o.around) turn = mix(turn, (Math.atan2((o.around.x - x) * W, (y - o.around.y) * H) * 180) / PI, m ? q : 1);
   return { x, y, size, turn, own };
 };
+/** The same figure goes on in another pose (b starts where and when a ends): a cut, for a fade out and in was a blink (30 Dec 2026). */
+export const goesOn = (a: Thing, b: Thing) => {
+  if (a === b || a.is !== b.is || a.until === undefined || b.at === undefined || Math.abs(b.at - a.until) > 0.12) return false;
+  const p = placed(a, a.until), n = placed(b, b.at);
+  return Math.abs(p.x - n.x) < 3 && Math.abs(p.y - n.y) < 3 && Math.abs(p.size - n.size) < 0.25 * p.size;
+};
 /** 0 to 1 while a value grows (do: "grow"): ice, a filling bag, a thermometer. */
 const grown = (o: Thing, own: number) => (o.do === "grow" ? { ...o, value: (o.value ?? 1) * ease(own / (o.over ?? 2)) } : o.do === "tick" ? { ...o, value: mix(o.value ?? 0, o.stop ?? (o.value ?? 0) + 1, ease(own / (o.over ?? 2))) } : o);
 
@@ -315,14 +321,21 @@ export const paint = (c: C, t: number, s: DrawnScene, dur: number) => {
   stage(c, t, s);
   for (const o of s.things) {
     const p = placed(o, t), draw = THINGS[o.is]; if (!draw || p.own < 0) continue;
-    const left = o.until !== undefined ? cl((o.until - t) / 0.25) : 1; if (left <= 0) continue;
+    const next = s.things.find((b) => goesOn(o, b)), left = next ? (t < (next.at ?? 0) ? 1 : 0) : o.until !== undefined ? cl((o.until - t) / 0.25) : 1; if (left <= 0) continue;
     c.save(); c.globalAlpha = left * (o.fade ?? 1);
     if (WHOLE.includes(o.is)) { c.globalAlpha *= cl(p.own / 0.25 + (o.at ? 0 : 1)); draw(c, p.own, o); }
-    else { const k = (o.at ? pop(p.own / 0.35) : 1) * p.size; c.translate((p.x / 100) * W, (p.y / 100) * H); c.rotate((p.turn * PI) / 180); c.scale(o.flip ? -k : k, k); draw(c, p.own, grown(o, p.own)); }
+    else { const k = (o.at && !s.things.some((a) => goesOn(a, o)) ? pop(p.own / 0.35) : 1) * p.size; c.translate((p.x / 100) * W, (p.y / 100) * H); c.rotate((p.turn * PI) / 180); c.scale(o.flip ? -k : k, k); draw(c, p.own, grown(o, p.own)); }
     c.restore();
   }
   weather(c, t, s);
 };
+
+/** How light a colour is, 0 to 1 (WCAG); white for one that is not written as #rrggbb. */
+const light = (hex?: string) => { const m = /^#([0-9a-f]{6})$/i.exec(hex || ""); return m ? [16, 8, 0].map((n) => ((parseInt(m[1], 16) >> n) & 255) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0) : 1; };
+/** A dark label has a light edge and a light one a dark edge, so its own colour reads on every sky and band. */
+export const edgeOf = (tint?: string) => (light(tint) < 0.16 ? "rgba(255,255,255,.94)" : "rgba(18,20,40,.82)");
+/** The colour of the words in a bubble: a pale one is hardly there on white. */
+const onWhite = (tint?: string) => (tint && 1.05 / (light(tint) + 0.05) >= 3 ? tint : "#2a2150");
 
 /** The canvas, and the words that stand on it. */
 /** How a drawing is finished in each page style, so two drawn films do not look like one: `on` = pictures a second (cut paper
@@ -351,7 +364,7 @@ export const Drawing: React.FC<{ scene: DrawnScene; font: string; weight?: numbe
         const k = o.at ? pop(p.own / 0.3) : 1, bubble = o.is === "bubble", px = 58 * (o.size ?? 1);
         return (
           <div key={i} style={{ position: "absolute", left: `${p.x}%`, top: `${p.y}%`, transform: `translate(-50%, -50%) scale(${k}) rotate(${p.turn}deg)`, whiteSpace: "pre", textAlign: "center", fontFamily: font, fontWeight: weight, fontSize: px, lineHeight: 1.25,
-            ...(bubble ? { background: "#fff", color: o.tint || "#2a2150", borderRadius: px * 0.7, padding: `${px * 0.3}px ${px * 0.62}px` } : { color: o.tint || "#fff", WebkitTextStroke: `${px * 0.2}px rgba(18,20,40,.82)`, paintOrder: "stroke fill" as const }) }}>
+            ...(bubble ? { background: "#fff", color: onWhite(o.tint), borderRadius: px * 0.7, padding: `${px * 0.3}px ${px * 0.62}px` } : { color: o.tint || "#fff", WebkitTextStroke: `${px * 0.2}px ${edgeOf(o.tint)}`, paintOrder: "stroke fill" as const }) }}>
             {o.text}
             {bubble ? <div style={{ position: "absolute", left: o.flip ? "26%" : "66%", bottom: -px * 0.42, width: 0, height: 0, borderLeft: `${px * 0.3}px solid transparent`, borderRight: `${px * 0.3}px solid transparent`, borderTop: `${px * 0.52}px solid #fff` }} /> : null}
           </div>

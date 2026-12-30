@@ -31,7 +31,7 @@ var EXE_FIELDS = {
   cover: ["src", "kicker", "big", "source", "mascot"], number: ["value", "unit", "decimals", "src", "kicker", "source"], tally: ["count", "kicker", "source"],
   checklist: ["items", "note", "kicker"], nogo: ["items", "note", "kicker"], card: ["src", "label", "kicker"], route: ["from", "to", "via", "kicker"],
   pair: ["left", "right", "kicker"], thermo: ["value", "unit", "label", "compare", "min", "max", "kicker", "source"], compare: ["left", "right", "vs", "src", "kicker", "source"],
-  clock: ["hours", "kicker"], bars: ["bars", "unit", "kicker", "source"], icons: ["items", "note", "kicker"], steps: ["steps", "src", "kicker"], quote: ["src", "by"], end: ["src", "lines", "mascot"],
+  clock: ["hours", "kicker"], bars: ["bars", "unit", "kicker", "source"], icons: ["items", "note", "kicker"], steps: ["steps", "src", "kicker"], quote: ["src", "by"], end: ["src", "ending", "lines", "mascot"],
   capacity: ["value", "of", "icon", "unit", "kicker", "source"], elevation: ["value", "unit", "base", "from", "to", "kicker", "source"], plan: ["pins", "kicker"],
   myth: ["myth", "fact", "src", "kicker"], type: ["src", "kicker"], report: ["src", "tod", "stamp", "kicker", "source"], inout: ["left", "right", "kicker"], screen: ["src", "kicker"], draw: ["sky", "ground", "weather", "things", "source"],
   word: ["word", "src", "kicker"], tones: ["words", "kicker"], turn: ["word", "src", "kicker"], quiz: ["word", "options", "answer", "src", "kicker"], talk: ["lines", "src", "kicker"], build: ["parts", "whole", "kicker"], rank: ["items", "src", "kicker"],
@@ -116,7 +116,7 @@ function exeMsgs(res) {
     if (m) return { lv, scene: +m[1] - 1, field: m[3].trim(), text: m[4], raw: t };
     return { lv, scene: null, field: (/^([a-z]+)/.exec(String(t)) || [])[1] || "", text: String(t), raw: t };
   };
-  return [...(res?.errors || []).map(one("err")), ...(res?.warnings || []).map(one("warn"))];
+  return [...(res?.errors || []).map(one("err")), ...((lang === "ja" && res?.warningsJa) || res?.warnings || []).map(one("warn"))];
 }
 /** Each scene's start and end in seconds. */
 function exeTimes(scenes) {
@@ -306,7 +306,7 @@ function exMsgListHtml(list) {
   // The same remark about many scenes is one line: seven times "may show people" hid the one that mattered.
   const seen = new Map();
   for (const m of list) {
-    const key = m.scene != null && /may show people/.test(m.text) ? "people" : "", at = key && seen.get(key);
+    const key = m.scene != null && /may show people|人が映っているかもしれません/.test(m.text) ? "people" : "", at = key && seen.get(key);
     if (at) at.also.push(m.scene + 1); else seen.set(key || m, { ...m, also: key ? [m.scene + 1] : null });
   }
   list = [...seen.values()].map((m) => (m.also ? { ...m, lv: m.lv, raw: tr("exe.peoplein", { n: [...new Set(m.also)].join(", ") }) } : m));
@@ -515,6 +515,7 @@ function exFormHtml(doc, i) {
       const opts = k === "tod" ? [["", "sk.tod.auto"], ["morning", "sk.tod.morning"], ["day", "sk.tod.day"], ["dusk", "sk.tod.dusk"], ["night", "sk.tod.night"]] : [["", "sk.stamp.on"], ["false", "sk.stamp.off"]];
       return `<div class="exfield"><label for="exf-${k}${i}">${esc(tr(`sk.f.${k}`))}</label><select id="exf-${k}${i}" data-exf="scenes.${i}.${k}" data-sel="1">${opts.map(([v, l]) => `<option value="${v}"${String(sc[k] ?? "") === v ? " selected" : ""}>${esc(tr(l))}</option>`).join("")}</select></div>`;
     }
+    if (k === "ending") return `<div class="exfield"><label for="exf-e${i}">${esc(tr("exe.f.ending"))}</label><select id="exf-e${i}" data-exf="scenes.${i}.ending" data-sel="1">${["", "page", "print", "stamp", "split", "shade"].map((v) => `<option value="${v}"${String(sc.ending ?? "") === v ? " selected" : ""}>${esc(tr(`exe.e.${v || "auto"}`))}</option>`).join("")}</select></div>`;
     if (k === "mascot") return `<div class="exfield"><label for="exf-m${i}">${esc(tr("exe.f.mascot"))}</label><select id="exf-m${i}" data-exf="scenes.${i}.mascot" data-sel="1">${[["", "exe.m.none"], ["true", "exe.m.auto"], ["tl", "exe.m.tl"], ["tr", "exe.m.tr"], ["bl", "exe.m.bl"], ["br", "exe.m.br"]].map(([v, l]) => `<option value="${v}"${String(sc.mascot ?? "") === v ? " selected" : ""}>${esc(tr(l))}</option>`).join("")}</select></div>`;
     const num = ["value", "decimals", "count", "min", "max", "of", "base"].includes(k) && kind !== "compare";
     return exInput(i, k, { label: tr(`exe.f.${k}`), kind: num ? "number" : "text", step: k === "count" || k === "decimals" ? 1 : 0.1, sc });

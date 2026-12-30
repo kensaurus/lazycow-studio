@@ -87,7 +87,6 @@ const STILLS = {
   "still-week": { still: "posting-calendar.webp", steps: [{ go: "#/posting" }] },
   "still-editor": { still: "review.webp", steps: [{ go: "#/reel/carstay-1108", ready: "#play", settle: 4000 }] },
   "still-limits": { still: "keys-ai.webp", steps: [{ go: "#/keys/caps" }] },
-  "still-projects": { still: "long-videos-trip.webp", steps: [{ go: "#/projects" }] },
   "still-footage": { still: "tour/01-footage.webp", steps: [{ go: "#/footage/map", settle: 2000 }] },
   "still-approve": { still: "tour/05-approve.webp", waiting: true, steps: [{ go: "#/review", settle: 3000 }] },
   "still-tour": { still: "tour/08-tour.webp", steps: [{ go: "#/reels", ready: ".wl-t" }, { js: "POP.start()" }, { wait: 6500 }] },

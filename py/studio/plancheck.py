@@ -32,6 +32,7 @@ LIMITS = {"ja_cps": (1.0, 30.0), "latin_cps": (5.0, 60.0), "same_look": (0.05, 1
 RANK = {"ok": 0, "look": 1, "fix": 2}
 JA = re.compile(r"[぀-ヿ㐀-鿿]")
 WORD = re.compile(r"[a-z]+")
+KANA = "ja-childish"  # studio.tells' name for the hiragana rule
 # Words that say nothing about what a picture shows; dropped before two descriptions are compared.
 FILLER = {"a", "an", "the", "of", "on", "in", "at", "with", "and", "from", "to", "by", "its", "is", "auto", "match", "view", "shot"}
 
@@ -153,9 +154,12 @@ def _words(beats: list[dict]) -> dict:
             if found:
                 items.append({"text": str(b.get(field)).replace("\n", " "), "tells": found,
                               "says": f"“{found[0]['found']}”: {found[0]['fix']}"})
-    verdict = "ok" if not items else "fix" if cfg["level"] == "strict" else "look"
-    return {"id": "words", "verdict": verdict, "items": items,
-            "says": f"{len(items)} line{'s' if len(items) != 1 else ''} read{'s' if len(items) == 1 else ''} as machine-written." if items else "No line reads as machine-written."}
+    # Hiragana where a grown-up reader expects kanji (studio.kana) is advice: it never stops a render, and is not "machine-written".
+    plain = [i for i in items if any(t["id"] != KANA for t in i["tells"])]
+    young = len(items) - len(plain)
+    verdict = "ok" if not items else "fix" if plain and cfg["level"] == "strict" else "look"
+    says = [f"{n} line{'s' if n != 1 else ''} read{'s' if n == 1 else ''} {how}." for n, how in ((len(plain), "as machine-written"), (young, "like a children's book: use the usual kanji")) if n]
+    return {"id": "words", "verdict": verdict, "items": items, "says": " ".join(says) or "No line reads as machine-written."}
 
 
 def check(reel: dict, cfg: dict | None = None) -> dict:

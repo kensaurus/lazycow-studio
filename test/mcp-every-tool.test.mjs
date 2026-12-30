@@ -35,7 +35,7 @@ test("every studio route the MCP server calls is in docs/openapi.yaml", () => {
 
 test("no tool switches a reel to a new version: that approves it, which stays a person's press", () => {
   assert.doesNotMatch(code, /studio\("POST",\s*"\/api\/versions\/use"/);
-  assert.doesNotMatch(code, /studio\("POST",\s*"\/api\/approve"/);
+  assert.doesNotMatch(code, /studio\("POST",\s*"\/api\/(?:reels\/)?approve"/);
 });
 
 /** The JSON Schema subset the outputSchemas use (type incl. a list of types, properties, required, items). [] = conforms. */
@@ -175,6 +175,13 @@ function fakeStudio() {
     "GET /api/pulls": () => ({ recipes: [{ id: "question", group: "ask", about: { en: "Ask it, answer it." }, fields: ["question", "answer", "why", "place", "press"] }, { id: "word", group: "language", about: { en: "Hear it, say it." }, fields: { word: { type: "word" }, press: { optional: true } }, scenes: [{}] }], tongues: [{ id: "th", name: { en: "Thai" }, tones: { mid: [3, 3] } }], marks: {}, questions: [{ q: "Is cold coffee bad?", from: "you" }] }),
     "POST /api/pulls/script": (q, b) => ({ script: { slug: "cold-coffee", title: b.fields.question || b.fields.word?.t, learn: b.learn, scenes: [] }, ok: true, errors: [], warnings: [], seconds: 20, pull: { parts: [], good: 0, of: 0 } }),
     "POST /api/explainers/check": (q, b) => ({ ok: true, errors: [], warnings: [], seconds: 20, slug: b.script.slug, scenes: 5, pull: { parts: [{ id: "hook", verdict: "look", says: "Ask something.", scene: 0 }], good: 7, of: 8 } }),
+    "POST /api/job/first": (q, b) => ({ ...job(b.slug, "queued"), position: 1, queue: b.on === false ? ["lake-2", b.slug] : [b.slug, "lake-2"] }),
+    "POST /api/undecide": () => ({ ok: true, slug: "fire-1107", was: "approved", waiting: [] }),
+    "GET /api/posts/unused": () => ({ approved: 3, booked: 1, free: 2, counts: { ready: 1, out_of_season: 1 }, videos: [{ slug: "fire-1107", title: "Fire", code: "ready", why: "It fits.", do: "Book it.", from: "2099-11-21", networks: {} }, { slug: "snow-1", title: "Snow", code: "out_of_season", why: "It is about winter.", do: "", from: null, networks: {} }] }),
+    "GET /api/posts/unapproved": () => ({ list: [{ slug: "fire-1107", title: "Fire", days: 1, late: false, next: "watch", needs: ["consent"], posts: [{ id: 3, network: "youtube", at: "2099-11-21T19:00+09:00", what: "waits" }] }] }),
+    "GET /api/explainers": () => ({ scripts: [{ slug: "kumo-saved", title: "Kept", seconds: 20, made: false, status: null }], sheets: [] }),
+    "GET /api/autopost": () => ({ settings: { plan: { on: false } }, today: "2099-11-20", ready: { bluesky: true, youtube: false } }),
+    "POST /api/autopost/run": (q, b) => (b.what === "preview" ? { dryRun: true, timeZone: "Asia/Tokyo", approved: 1, waiting: [], skipped: [], plan: [{ slug: "fire-1107", network: "bluesky", at: "2099-11-21T19:00+09:00", day: "2099-11-21", headline: "A fire\nat dusk" }] } : { [STATUS]: 400, error: "only a preview here" }),
     "GET /api/explainers/script": (q) => ({ slug: q.get("slug"), script: q.get("slug") === "kumo-saved" ? { slug: "kumo-saved", title: "Kept", scenes: [] } : null }),
     "POST /api/explainers/save": (q, b) => b.agent !== true ? { saved: false } : b.script.slug === "kumo-out" ? { [STATUS]: 409, error: "approved", code: "locked" } : b.script.slug === "kumo-saved" && b.replace === false ? { [STATUS]: 409, error: "taken", code: "taken" } : ({ slug: b.script.slug, ok: true, saved: true, job: b.render ? job(b.script.slug, "queued") : null }),
     "GET /api/openings": (q) => ({ slug: q.get("slug"), items: [], youtube: { status: "coming soon", read: "2026-12-28" }, job: null }),
@@ -228,7 +235,7 @@ function fakeStudio() {
       res.end(JSON.stringify(said));
     });
   });
-  return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ server, port: server.address().port, calls })));
+  return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ server, port: server.address().port, calls, routes })));
 }
 
 function client(args, port, tools = "all") {
@@ -275,9 +282,13 @@ const CASES = {
   connect_mushi: [{ step: "connect", apps: [{ name: "demo-1-0", project: "11111111-2222-4333-8444-555555555555" }] }, "POST /api/product/mushi/signin"],
   send_video_to_mushi: [{ name: "demo-1-0", preset: "social-9x16" }, "POST /api/product/mushi"],
   job_status: [{ slug: "fire-1107" }, "GET /api/job"],
+  render_next: [{ slug: "fire-1107" }, "POST /api/job/first"],
+  undo_review: [{ slug: "fire-1107" }, "POST /api/undecide"],
+  unused_videos: [{ limit: 5 }, "GET /api/posts/unused"],
+  bookings_to_watch: [{}, "GET /api/posts/unapproved"],
   cancel_job: [{ slug: "fire-1107" }, "POST /api/job/cancel"],
   list_posts: [{ network: "bluesky" }, "GET /api/posts"],
-  plan_post: [{ slug: "fire-1107", network: "bluesky", at: "2026-11-20T19:00+09:00" }, "POST /api/posts/plan"],
+  plan_post: [{ slug: "fire-1107", network: "bluesky", at: "2099-11-20T19:00+09:00" }, "POST /api/posts/plan"],
   stop_bookings: [{ from: "2026-11-30" }, "POST /api/posts/stop"],
   move_post: [{ id: 7, at: "2026-11-21T19:00+09:00" }, "POST /api/posts/move"],
   list_accounts: [{}, "GET /api/connections"],
@@ -313,6 +324,8 @@ const CASES = {
   suggest_lines: [{ n: 4, topic: "bread" }, "POST /api/words"],
   check_plan: [{ slug: "r1" }, "GET /api/plan-check"],
   video_ideas: [{ lang: "en" }, "GET /api/pulls"],
+  free_days: [{ days: 3 }, "POST /api/autopost/run"],
+  read_script: [{ slug: "kumo-saved" }, "GET /api/explainers/script"],
   check_script: [{ script: { slug: "cold-coffee", scenes: [] } }, "POST /api/explainers/check"],
   save_script: [{ recipe: "question", fields: { question: "Is cold coffee bad?", answer: "No", why: "Because heat hides the sugar", place: "We pick sweet beans", press: "Come and taste" }, render: true }, "POST /api/explainers/save"],
   best_times: [{ network: "youtube" }, "GET /api/perf/times"],
@@ -402,7 +415,7 @@ test("save_script does not write over a script that is there, unless told to", {
 });
 
 test("by default an agent sees a short list, and every other tool runs through find_tools and the two runners", { timeout: 120_000 }, async () => {
-  const { server, port, calls } = await fakeStudio();
+  const { server, port, calls, routes } = await fakeStudio();
   const c = client([SERVER], port, ""), every = client([SERVER], port, "all"), fresh = client([SERVER], port, "");
   const hello = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } };
   let at = c;
@@ -452,7 +465,9 @@ test("by default an agent sees a short list, and every other tool runs through f
       ["vlog from my trip", "make_trip_films"], ["carousel", "make_photo_posts"], ["trending topics", "research_ideas"], ["is my youtube login still working", "check_connections"], ["how many views did every post get", "perf_posts"],
       ["リールを再編集したい", "recut_reels"], ["予約の日時を変えたい", "move_post"], ["投稿を止めて", "stop_bookings"], ["コメントを読む", "list_comments"], ["バックアップを取って", "back_up"], ["旅行動画を作って", "make_trip_films"],
       ["AIの費用はいくら？", "ai_estimate"], ["ﾄﾚﾝﾄﾞを調べて", "research_ideas"], ["写真のカルーセル", "make_photo_posts"], ["字幕を直したい", "suggest_lines"], ["いつ投稿するのがいい？", "best_times"], ["プロジェクトを切り替える", "switch_project"], ["近くのイベント", "research_events"],
-      ["faq video", "video_ideas"], ["よくある質問の動画", "video_ideas"], ["台本を書いて", "save_script"], ["is my script good", "check_script"]]) {
+      ["faq video", "video_ideas"], ["よくある質問の動画", "video_ideas"], ["台本を書いて", "save_script"], ["is my script good", "check_script"],
+      // 30 Dec 2026: "find free days and book" found the tool that stops bookings, "直したい 台本" nothing, "approve video" one that sends it elsewhere.
+      ["find free days and book a proposal", "free_days"], ["空いている日に予約したい", "free_days"], ["直したい 台本", "read_script"], ["fix a script", "read_script"], ["approve this video", "list_reels"], ["動画を承認したい", "list_reels"], ["reply to a comment", "list_comments"], ["render this one first", "render_next"], ["この動画を先に作って", "render_next"], ["booked but not approved", "bookings_to_watch"], ["未承認の予約", "bookings_to_watch"]]) {
       assert.equal((await run("find_tools", { query })).structuredContent.tools[0].name, name, query);
     }
     // One full answer and names for the rest, so a search stays small; detail: "full" gives them all.
@@ -471,6 +486,32 @@ test("by default an agent sees a short list, and every other tool runs through f
     // A plan that is there is never replaced without being asked.
     const keep = calls.length, refused = await run("use_write_tool", { name: "make_trip_films", arguments: { films: 3 } });
     assert.ok(refused.isError && /replace: true/.test(refused.content[0].text) && !calls.slice(keep).includes("POST /api/vlogs/plan"));
+    // What stays a person's press is said, with its page; nonsense gets one short line, not every tool.
+    for (const [query, page] of [["approve this video", "#/review/"], ["sign in to tiktok", "#/accounts"], ["change the spending limit", "#/keys"], ["delete a reel", "#/reels"]]) assert.ok((await run("find_tools", { query })).content[0].text.includes(page), query);
+    const miss = await run("find_tools", { query: "qwxz" }); assert.deepEqual(miss.structuredContent.tools, []); assert.ok(miss.content[0].text.length < 400);
+    // Free days: what is empty, what would fit, and which tool books it. It only looks.
+    const free = await run("use_read_tool", { name: "free_days", arguments: { days: 3 } });
+    assert.deepEqual(free.structuredContent.free, [{ network: "bluesky", days: ["2099-11-20", "2099-11-21", "2099-11-22"] }]);
+    assert.deepEqual(free.structuredContent.proposals, [{ slug: "fire-1107", network: "bluesky", at: "2099-11-21T19:00+09:00", headline: "A fire at dusk", book_with: "publish_reel" }]);
+    assert.match(free.content[0].text, /once the person says yes \(nothing is booked now\)/);
+    // Not signed in (YouTube here), or posted by hand: still an offer, as a reminder, at that network's usual hour on the audience's clock.
+    const usual = routes["GET /api/channels"]; routes["GET /api/channels"] = () => ({ channels: [{ id: "youtube-shorts", name: "YouTube Shorts", hours: { usual: "18:00" }, maxSec: 180 }] });
+    const byHand = await run("use_read_tool", { name: "free_days", arguments: { days: 3 } }); routes["GET /api/channels"] = usual;
+    assert.deepEqual(byHand.structuredContent.proposals.map((p) => [p.network, p.at, p.book_with]), [["youtube", "2099-11-21T18:00+09:00", "plan_post"]]); assert.match(byHand.content[0].text, /Not signed in: youtube/);
+    // Booked without a yes: listed with its link, and still nobody's press but the person's.
+    const open_ = await run("use_read_tool", { name: "bookings_to_watch" }); assert.match(open_.content[0].text, /tomorrow, ready to watch, do the people in it agree\?.*held until approved.*#\/review\/fire-1107/); assert.match(open_.content[0].text, /The person watches each one and presses Approve/);
+    const front = await run("use_write_tool", { name: "render_next", arguments: { slug: "fire-1107" } }); assert.match(front.content[0].text, /made next\. The line: fire-1107, lake-2/); assert.ok(!calls.some((x) => /\/approve$/.test(x)), "no tool approves");
+    // What Python says is put into words, with what to do next.
+    const add = routes["POST /api/sources/add"], move = routes["POST /api/posts/move"];
+    routes["POST /api/sources/add"] = () => ({ [STATUS]: 500, error: "ValueError: not a folder: /none", code: "error" }); routes["POST /api/posts/move"] = () => ({ [STATUS]: 400, error: "KeyError: 99", code: "bad_input" });
+    for (const [name, args, says] of [["add_footage_folder", { path: "/none" }, /no folder at \/none.*full path/], ["move_post", { id: 99, at: "2099-01-05T19:00" }, /no post with id 99.*list_posts/]]) { const x = await run("use_write_tool", { name, arguments: args }); assert.ok(x.isError && says.test(x.content[0].text) && !/Error:/.test(x.content[0].text), x.content[0].text); }
+    routes["POST /api/sources/add"] = add; routes["POST /api/posts/move"] = move;
+    // A script is read before it is mended; a wrong name says which there are.
+    assert.equal((await run("use_read_tool", { name: "read_script", arguments: { slug: "kumo-saved" } })).structuredContent.script.title, "Kept");
+    assert.deepEqual((await run("use_read_tool", { name: "read_script" })).structuredContent.scripts.map((x) => x.slug), ["kumo-saved"]);
+    const lost = await run("use_read_tool", { name: "read_script", arguments: { slug: "kumo-lost" } }); assert.ok(lost.isError && /There are: kumo-saved/.test(lost.content[0].text));
+    // A reminder for a reel that is not there, or for a time that is over, is not written down.
+    for (const [args, says] of [[{ slug: "nope", at: "2099-11-20T19:00" }, /no reel called nope/], [{ slug: "fire-1107", at: "2020-01-01T19:00" }, /has passed/]]) { const x = await run("plan_post", { network: "bluesky", ...args }); assert.ok(x.isError && says.test(x.content[0].text), x.content[0].text); }
     const found = await run("find_tools", { query: "move a booking" });
     assert.equal(found.structuredContent.tools[0].name, "move_post");
     assert.match(found.content[0].text, /"required":\["id","at"\]/, "the arguments are in the text the agent reads");

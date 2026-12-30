@@ -34,6 +34,7 @@ function fakeStudio() {
       { slug: "story-fire-1107", status: "approved", faces: 0, consent: 0, notes: "" },
       { slug: "story-view-1107", status: "rendered", faces: 0, consent: 0, notes: "" },
     ],
+    "POST /api/posts/plan": () => ({ id: 7 }),
     "GET /api/connections": () => ({ bluesky: { name: "Bluesky", connected: true, account: "@ranch", canSchedule: false, error: null, access_token: "SHOULD-NOT-LEAK",
       fields: [{ key: "app_password", label: "App password", secret: true }] } }),
     "GET /api/channels": () => ({ channels: [{ id: "bluesky", name: "Bluesky", account: "ranch" }, { id: "instagram", name: "Instagram Reels", off: true }] }),
@@ -310,6 +311,28 @@ test("mcp: ai tools price first, refuse over the caps without spending, and neve
     assert.equal(bad.isError, true, "only the studio's tools");
     assert.ok(!studio.calls.some((x) => /approve|publish|posts\/plan/.test(x.path)), "AI never approves or posts");
   } finally { await c.stop(); studio.server.close(); }
+});
+
+test("mcp: a time without an offset is on the audience's clock, whatever this computer's is", async () => {
+  const studio = await fakeStudio(), c = startMcp(studio.port, { TZ: "Asia/Singapore" });
+  try {
+    await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
+    const plan = await c.tool("plan_post", { slug: "fire-1107", network: "bluesky", at: "2099-01-03T19:00" }); assert.match(plan.content[0].text, /2099-01-03T19:00\+09:00/);
+    await c.tool("publish_reel", { slug: "fire-1107", network: "bluesky", at: "2099-01-03T19:00" }); await c.tool("publish_reel", { slug: "fire-1107", network: "bluesky", at: "2099-01-03T19:00-05:00" }); await c.tool("publish_reel", { slug: "fire-1107", network: "bluesky" });
+    assert.deepEqual(studio.calls.filter((x) => x.method === "POST").map((x) => x.body.at), ["2099-01-03T19:00+09:00", "2099-01-03T19:00+09:00", "2099-01-03T19:00-05:00", undefined]);
+  } finally { await c.stop(); studio.server.close(); }
+});
+
+test("mcp: a studio that restarts is waited for, and one that stays away is not called \"not installed\"", async () => {
+  const first = await fakeStudio(), c = startMcp(first.port, { LAZYCOW_BACK_MS: "4000" });
+  try {
+    await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
+    assert.equal((await c.tool("list_reels")).isError, false);
+    const down = () => new Promise((ok) => { first.server.close(ok); first.server.closeAllConnections(); });
+    await down(); setTimeout(() => first.server.listen(first.port, "127.0.0.1"), 1200);
+    assert.equal((await c.tool("list_reels")).isError, false, "the same call goes through once it is back");
+    await down(); const gone = await c.tool("list_reels"); assert.equal(gone.isError, true); assert.match(gone.content[0].text, /answered a moment ago.*studio_status/); assert.doesNotMatch(gone.content[0].text, /install/);
+  } finally { await c.stop(); first.server.close(); }
 });
 
 test("mcp: a studio that is not running gives a plain error that says how to start it", async () => {

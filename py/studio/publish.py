@@ -266,6 +266,26 @@ def keep_failed(post_id: int, err: Exception) -> None:
     posting.settle(post_id, "failed", note=((posting.MAYBE if isinstance(err, Unsure) else "") + str(err))[:400])
 
 
+TWICE_MIN = 60  # minutes in which the same reel, asked for again on the same network, is the same request
+
+
+def _refuse_twice(slug: str, net: str, when: datetime | None, post_id: int | None) -> None:
+    """The caller did not hear the answer and asks again (a lost connection, a second press): the reel is not booked at the
+    same moment, or posted within TWICE_MIN minutes, a second time. Nor is one the network may have already."""
+    for r in posting.posts():
+        if r["slug"] != slug or r["network"] != net:
+            continue
+        if posting.in_doubt(r) and (post_id is None or int(r["id"]) == int(post_id)):
+            raise ValueError(f"{slug} may have reached {networks.name(net)} already (booking {r['id']}): look there first, it may be there. If it is not, say so on Posting and book it again.")
+        if post_id is not None:
+            continue
+        at = posting.aware(r["at"])
+        if when and at == when and r["status"] in ("queued", "scheduled") and net != "instagram-story":  # a Story has its own rule (_refuse_second)
+            raise ValueError(f"{slug} is already booked on {networks.name(net)} at that time (booking {r['id']})")
+        if not when and at and r["status"] == "posted" and timedelta(0) <= _now() - at < timedelta(minutes=TWICE_MIN):
+            raise ValueError(f"{slug} went out on {networks.name(net)} {max(1, round((_now() - at).total_seconds() / 60))} minutes ago (booking {r['id']}): it is not posted twice")
+
+
 def publish(slug: str, net: str, at: str | None = None, post_id: int | None = None) -> dict:
     assert_approved(slug)
     mod = _module(net)
@@ -275,6 +295,7 @@ def publish(slug: str, net: str, at: str | None = None, post_id: int | None = No
     when = _when(at)
     later = bool(when and when - _now() > SOON)
     chosen = net == "instagram-story" and (later or not post_id)  # a person's own, not a waiting row whose time has come
+    _refuse_twice(slug, net, when if later else None, post_id)
     video, text = file_for(slug, net)  # fail early, before anything is queued
     if later and not mod.can_schedule:
         if chosen:
@@ -308,6 +329,22 @@ def publish(slug: str, net: str, at: str | None = None, post_id: int | None = No
     return {"id": post_id, "status": status, "url": out.get("url", ""), "network": net, "slug": slug}
 
 
+SWAP_ROOM = timedelta(minutes=20)  # YouTube takes a time 15 minutes ahead or more, and taking the old one off needs a moment
+
+
+@contextmanager
+def _still_booked(old: dict):
+    """Around the new booking of a swap, once the old post is gone from the network. When it fails and left no row of its own,
+    one is written ("failed", at the old time), so the day is not empty without a word."""
+    try:
+        yield
+    except Exception as err:
+        if not any(p["id"] > old["id"] and p["slug"] == old["slug"] and p["network"] == old["network"] and p["status"] in ("queued", "failed", "scheduled", "posted")
+                   for p in posting.posts()):
+            posting.record(old["slug"], old["network"], "failed", old["at"], note=f"taken off for the new version, which was then refused: {err}"[:400])
+        raise
+
+
 def replace(post_id: int) -> dict:
     """Swap one booking for the reel's current render, at the same time: delete it on the network, book the new
     file, and mark the old row "replaced". Only approved reels; only bookings that have not gone out yet."""
@@ -317,8 +354,8 @@ def replace(post_id: int) -> dict:
     slug, net, at = row["slug"], row["network"], row["at"]
     assert_approved(slug)
     when = _when(at)
-    if row["status"] not in ("scheduled", "queued") or not when or when - _now() < SOON:
-        raise ValueError(f"booking {post_id} is {row['status']} at {at}: only a booking more than a few minutes away can be replaced")
+    if row["status"] not in ("scheduled", "queued") or not when or when - _now() < SWAP_ROOM:
+        raise ValueError(f"booking {post_id} is {row['status']} at {at}: only a booking more than a few minutes away ({SWAP_ROOM.seconds // 60}) can be replaced")
     if row["status"] == "queued" and net in networks.sent_by("studio") and net != "youtube":
         # The studio sends these itself at the time, from the reel's current files: nothing to swap.
         name = networks.name(net)
@@ -326,17 +363,24 @@ def replace(post_id: int) -> dict:
     if net == "facebook":
         from studio.connectors import facebook
 
+        mod = _module(net)
+        if not mod.status().get("connected"):  # asked before the old one goes
+            raise ValueError(f"{mod.NAME} is not connected: Accounts › {mod.NAME} › Connect")
+        file_for(slug, net)
         facebook.delete(row.get("remote_id") or "")
         posting.settle(post_id, "replaced", note="replaced by a new render")
-        out = publish(slug, net, when.isoformat(timespec="minutes"))
+        with _still_booked(row):
+            out = publish(slug, net, when.isoformat(timespec="minutes"))
         return {**out, "replaced": post_id}
     if net == "youtube":
         from studio import youtube
 
+        youtube.ready_to_upload(slug)
         youtube.delete_video(row.get("remote_id") or "")
         posting.settle(post_id, "replaced", note="replaced by a new render")
         # With its offset (BL-060): a bare local time was stored as it came (autumn-1108-3, "2026-11-27T18:00").
-        out = youtube.upload(slug, at=when.isoformat(timespec="minutes"), force=True)
+        with _still_booked(row):
+            out = youtube.upload(slug, at=when.isoformat(timespec="minutes"), force=True)
         return {**out, "network": net, "slug": slug, "replaced": post_id}
     raise ValueError(f"{net} is booked in your Chrome: use Replace on the Posting page (the helper swaps it there)")
 
@@ -545,4 +589,6 @@ def _run_due() -> list[dict]:
             results.append({"id": row["id"], "status": "held", "error": str(err), "network": row["network"], "slug": row["slug"]})
         except Exception as err:
             results.append(_retry_or_fail(row, err, now))
+            if results[-1]["status"] == "failed":
+                posting.refused_early(row, str(err))
     return results

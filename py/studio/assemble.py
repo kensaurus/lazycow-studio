@@ -347,15 +347,25 @@ def can_use(p: dict, allow_faces: bool = False) -> bool:
     """A library row Make reels may put in a reel: at the home place, not set aside, not filler, nobody in frame
     (unless faces are allowed; a person seen from behind has no face to detect, CLIP still calls it people), and a
     video long enough for the shortest shot. Footage's estimate counts the same rows (studio.footage, BL-134)."""
+    return not why_not(p, allow_faces)
+
+
+def why_not(p: dict, allow_faces: bool = False, picked: bool = False) -> str:
+    """Why a reel may not show this row, in words for the person who asked; "" when it may. picked: somebody chose this
+    very file, so the filler guess does not count (30 Dec 2026: it gave a snow blower at work 0.85) and a video may be short."""
     from studio.library import PERSON_MAX
 
-    if not str(p.get("place") or "").startswith("ranch") or p.get("vetoed") or (p.get("junk") or 0) >= JUNK_MAX:
-        return False
+    if p.get("vetoed"):
+        return "was set aside. Take it back in Footage first"
+    if not str(p.get("place") or "").startswith("ranch"):
+        return "was filmed somewhere else, or nobody has said where yet. Answer that in Footage"
     if not allow_faces and (p.get("faces") or (p.get("person") or 0) >= PERSON_MAX or "people" in (p.get("top") or [])):
-        return False
+        return "has people in it (people: true allows them)"
+    if not picked and (p.get("junk") or 0) >= JUNK_MAX:
+        return "looks like filler"
     if p.get("kind") == "video":
-        return (p.get("duration") or 0) >= MIN_CLIP
-    return p.get("kind") == "photo"
+        return "" if (p.get("duration") or 0) >= (0.5 if picked else MIN_CLIP) else "is too short"
+    return "" if p.get("kind") == "photo" else "is not a photo or a video"
 
 
 def _cos(a: np.ndarray, b: np.ndarray) -> float:

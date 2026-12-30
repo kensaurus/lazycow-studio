@@ -19,6 +19,8 @@
 #home :is(.sh-nets > *, .sh-turn, .sh-next, .jl-card h2 a, .as-job):focus-visible { outline: 3px solid var(--on) !important; outline-offset: 2px; z-index: 1; } #home .jl-card h2 a:focus-visible { outline-color: #111 !important; }
 .sh-tile > :is(p, div.meta) { margin: 0 0 6px; color: var(--on); background: var(--panel); border-radius: var(--r); padding: 7px 10px; } .sh-tile > button { width: 100%; }
 #home .sh-next { aspect-ratio: 9 / 16; border: 4px dashed color-mix(in srgb, var(--on) 45%, transparent) !important; border-radius: var(--r) !important; background: none; color: var(--on); display: grid; place-content: center; justify-items: center; gap: 10px; font: 400 18px/1.2 var(--head); } .sh-next svg { width: 56px; height: 56px; } #home .sh-next:hover { background: color-mix(in srgb, var(--on) 8%, transparent); }
+/* A small tile is too narrow for the day, its time and five marks in one row: the marks stand beside the title. */
+.sh-wall.small .sh-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; } .sh-wall.small .sh-foot > b { width: auto; grid-area: 2 / 1; } .sh-wall.small .sh-nets { grid-area: 2 / 2 / auto / 4; flex-wrap: nowrap; } .sh-wall.small .sh-foot > .sh-time { grid-area: 1 / 1 / auto / 3; }
 .sh-wall.small { gap: 12px; } #home .sh-wall.small .sh-time { font-size: 17px; }
 
 /* The stage. */

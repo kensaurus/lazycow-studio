@@ -237,7 +237,7 @@ Next-reel suggestions.
       "why": { "look": "punch look: about 1.6x the median views (all networks) (10 posts; fairly sure it helps)", "...": "..." } } ],
   "distribution": { "look": { "punch": 0.71, "film": 0.12, "...": "..." }, "recipe": { "...": "..." },
                     "style": { "...": "..." }, "length": { "...": "..." }, "hour": { "...": "..." } },
-  "note": "Exploring only: 4 of 15 measured posts so far. ... The house posting time is 19:00 JST; move it only if another hour keeps winning." }
+  "note": "Exploring only: 4 of 15 measured posts so far. ... The plan posts at 19:00 (Asia/Tokyo). Move it only if another hour keeps winning." }
 ```
 
 `mode` is one of two:

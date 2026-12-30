@@ -21,6 +21,7 @@ import json
 import re
 from functools import lru_cache
 
+from studio import kana
 from studio.config import DATA, ROOT
 from studio.guard import hit
 
@@ -97,7 +98,9 @@ def find(text: str, cfg: dict | None = None) -> list[dict]:
     for t in catalogue()["tells"]:
         if t["id"] in cfg["off"] or not _applies(t["lang"], text):
             continue
-        if t.get("_rx"):
+        if t.get("check") == "kana":  # hiragana where a grown-up reader expects kanji (studio.kana)
+            found = next(iter(kana.sure(text)), None)
+        elif t.get("_rx"):
             got = [m.group(0) for m in t["_rx"].finditer(text)]
             found = got[0] if len(got) >= int(t.get("min", 1)) else None
         else:
@@ -122,7 +125,7 @@ def view() -> dict:
     """GET /api/words/tells: every pattern (with a few of its words), whether it is on here, and this project's choice."""
     cfg, cat = settings(), catalogue()
     pats = [{"id": t["id"], "lang": t["lang"], "group": t["group"], "why": t["why"], "fix": t["fix"],
-             "examples": (t.get("match") or [t.get("regex", "")])[:4], "on": t["id"] not in cfg["off"]} for t in cat["tells"]]
+             "examples": (t.get("examples") or t.get("match") or [t.get("regex", "")])[:4], "on": t["id"] not in cfg["off"]} for t in cat["tells"]]
     return {**cfg, "levels": list(LEVELS), "groups": cat["groups"], "tells": pats, "source": "shared/tells.json"}
 
 

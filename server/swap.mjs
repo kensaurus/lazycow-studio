@@ -15,7 +15,7 @@ export const REPLACEABLE = ["facebook", "youtube", "x", "tiktok"];
 export const YT_PER_DAY = 20;  // of YouTube's 100 uploads a day per Google app (developers.google.com/youtube/v3/getting-started)
 export const MAX_TRIES = 3;
 export const RETRY_AFTER_MIN = [10, 60];
-const SOON_MS = 30 * 60e3;
+export const SOON_MS = 30 * 60e3;  // a booking this near is not swapped any more: it goes out with the video it has
 
 const stampMs = (c) => Date.parse(String(c).replace(" ", "T"));  // the log's created stamps are this computer's own time (py/studio/db.py)
 
@@ -38,12 +38,16 @@ export function changedAt(reel) {
   return Math.max(0, ...CHANGE_STAMPS.map((k) => Date.parse(reel?.[k] || "") || 0));
 }
 
-export function classify(p, reel, { needsReview, busy, now = Date.now(), fails = {} }) {
+/* A person approved the new render and asked for its bookings to get it (POST /api/reels/approve): any render made after
+   the booking counts then, also one whose words are the same (another picture, another clip). `updated` is in seconds. */
+export const renderedSince = (p, reel) => !!p?.created && Number(reel?.updated) * 1000 > stampMs(p.created) + 60e3;
+
+export function classify(p, reel, { needsReview, busy, now = Date.now(), fails = {}, asked = {} }) {
   if (p.status !== "scheduled" || !p.created || !p.at || p.network === "all") return null;  // queued: sent from the newest render
   const at = Date.parse(p.at);
   if (!Number.isFinite(at) || at <= now) return null;
   const changed = changedAt(reel);
-  if (!changed || !(changed > stampMs(p.created) + 60e3)) return null;
+  if (!(changed && changed > stampMs(p.created) + 60e3) && !(asked[p.id] && renderedSince(p, reel))) return null;
   if (!REPLACEABLE.includes(p.network)) return "elsewhere";
   if (needsReview) return "review";
   if (reel.wordsPending || reel.picturesPending || busy) return "rendering";
@@ -52,10 +56,11 @@ export function classify(p, reel, { needsReview, busy, now = Date.now(), fails =
   return "ready";
 }
 
-/* The next booking to swap: the soonest ready one that is not waiting after a failure, YouTube within its allowance. */
+/* The next booking to swap: the soonest ready one that is not waiting after a failure, YouTube within its allowance. With
+   the automatic swap off, only what a person asked for (state.asked). */
 export function pickNext(list, state, now = Date.now()) {
-  const fails = state.fails || {};
-  return list.find((x) => x.why === "ready" && !(fails[x.id]?.next > now) && (x.network !== "youtube" || (state.yt || 0) < YT_PER_DAY)) || null;
+  const fails = state.fails || {}, asked = state.asked || {};
+  return list.find((x) => x.why === "ready" && (state.on !== false || asked[x.id]) && !(fails[x.id]?.next > now) && (x.network !== "youtube" || (state.yt || 0) < YT_PER_DAY)) || null;
 }
 
 /* A swap was started: YouTube's allowance is spent now. */
@@ -71,6 +76,7 @@ export function noteResult(state, booking, ok, now = Date.now(), error = "") {
   if (ok) {
     state.done = (state.done || 0) + 1;
     delete state.fails[booking.id];
+    if (state.asked) delete state.asked[booking.id];
     return state;
   }
   const n = (state.fails[booking.id]?.n || 0) + 1;

@@ -407,6 +407,11 @@ def picked(slug: str, shot: dict) -> float | None:
     return float(at)
 
 
+def _clip_step(n: int, done: int, label: str) -> None:
+    """Stage 1 counts each clip three times: its best moment is found, then it is coloured upright and wide."""
+    print(f"PROGRESS {done}/{n * 3} {label}", flush=True)
+
+
 def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
     from studio.pick import best_window, faces_at
 
@@ -427,6 +432,7 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
     chain: dict = {"prev": None, "head": None}  # the cut before (its last frame and movement) and the reel's first frame
     n_shots = len(reel["shots"])
     for i, shot in enumerate(reel["shots"]):
+        _clip_step(n_shots, i, "grading the best moment of each clip")
         src = resolve(shot["src"])
         if off_site(src):
             raise RuntimeError(f"location gate: nothing places {src} at the ranch (GPS, folder or event)")
@@ -488,7 +494,7 @@ def _shots(reel: dict) -> tuple[list[dict], list[dict], list[dict]]:
         i, shot, src, key, pick, move, enh, is_photo = (plan[k] for k in ("i", "shot", "src", "key", "pick", "move", "enh", "photo"))
         for size, bucket, tag in (((1080, 1920), tall, "t"), ((1920, 1080), wide, "w")):
             step = i * 2 + (0 if tag == "t" else 1) + 1
-            print(f"PROGRESS {step}/{len(reel['shots']) * 2} grading {src.name}", flush=True)
+            _clip_step(n_shots, n_shots + step, f"grading {src.name}")
             out = mezz / f"{i:02d}_{tag}.mp4"
             stale = not out.exists() or out.stat().st_mtime < Path(__file__).with_name("shot.py").stat().st_mtime
             stamp = out.with_suffix(".key")

@@ -12,6 +12,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, statSync, write
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
+import { sharedRead } from "../shared-reads.mjs";
 import { isSlug } from "../trust.mjs";
 
 /** The film's own drawing code (src/drawn.tsx) as one small script for the page, so the preview of a drawn scene and the
@@ -43,7 +44,8 @@ export function explainersRoutes(use) {
        review, the daily plan, posting and Results are the reels' own. Nothing here approves or posts. ---------- */
     if (req.method === "GET" && url.pathname === "/api/explainers") {
       try {
-        const r = await ask({ cmd: "explainer_list" });
+        // 1.5 s for 90 scripts: one answer is good for a minute, and any write or finished job forgets it.
+        const r = await sharedRead("explainers", () => ask({ cmd: "explainer_list" }), Date.now, 60_000);
         const sheets = [...jobs.values()].filter((j) => j.kind === "explainer-sheet").map(jobView);
         // What a drawn scene can show, by name (shared/drawings.json): the page and an agent pick from the same list.
         return send(res, 200, { ...r, sheets, drawings: JSON.parse(readFileSync(new URL("../../shared/drawings.json", import.meta.url), "utf8")) });
@@ -66,7 +68,7 @@ export function explainersRoutes(use) {
         const r = await ask({ cmd: "explainer_save", script: b.script, agent: b.agent === true || Boolean(req.headers["x-lazycow-client"]), replace: b.replace !== false });
         if (r.refused) return send(res, 409, { ...r, error: r.errors[0], code: r.refused });
         if (!r.saved) return send(res, 422, r);
-        const job = b.render === true ? jobView(startRender(r.slug)) : null;  // the render queue: one at a time
+        const job = b.render === true ? jobView(startRender(r.slug, "build", { fresh: true })) : null;  // the render queue: one at a time
         return send(res, 200, { ...r, job });
       } catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }

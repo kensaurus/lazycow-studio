@@ -578,6 +578,13 @@ export function zonedIso(ymd, hhmm, timeZone) {
   return `${ymd}T${hhmm}${second}`;
 }
 
+/** A time that comes in without an offset is on the audience's clock, as py/studio/posting.py said() reads it; one with an
+ *  offset, or no zone set, stays as it is. @param {string} at @param {string} timeZone */
+export function theirTime(at, timeZone) {
+  const m = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d)$/.exec(at || "");
+  return m && timeZone && Number.isFinite(Date.parse(`${at}:00Z`)) ? zonedIso(m[1], m[2], timeZone) : at;
+}
+
 /** The calendar day (YYYY-MM-DD) an instant falls on in a zone. A time without a zone is this computer's. */
 export function dayIn(at, timeZone) {
   const p = localParts(new Date(at instanceof Date ? at.getTime() : Date.parse(at)), timeZone);

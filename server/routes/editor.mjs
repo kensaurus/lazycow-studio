@@ -51,7 +51,7 @@ export function editorRoutes(use) {
       if (b.render) diskGuard();
       const saved = await ask({ cmd: "save_project", project: b.project });
       if (saved.problems.length) return send(res, 200, { ...saved, rendering: false });
-      if (b.render) startRender(b.project.slug);
+      if (b.render) startRender(b.project.slug, "build", { fresh: true });  // saved while the old plan is being made: the new one follows
       return send(res, 200, { ...saved, rendering: !!b.render });
     }
     /* A reel's words beside its pictures (py/studio/storyboard.py): each shot with the lines read over it, other clips
