@@ -7,11 +7,12 @@
  * USAGE: an entry in ROUTES, server/review.mjs (after the host, origin and token rules: never call it before them)
  * NOTES: An upload is refused for a reel that is not approved, and the job checks again (publish.assert_approved).
  */
+import { theirTime } from "../helper.mjs";
 import { SLUG_RX, approvalRefusal } from "../trust.mjs";
 
 /** @param {Record<string, any>} use */
 export function youtubeRoutes(use) {
-  const { PORT, pyResult, ask, startUpload, jobView, reviewRows, send, body } = use;
+  const { PORT, AUDIENCE_TZ, pyResult, ask, startUpload, jobView, reviewRows, send, body } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     /* ---------- YouTube and the posting log ---------- */
     if (req.method === "GET" && url.pathname === "/api/youtube") {
@@ -94,7 +95,7 @@ export function youtubeRoutes(use) {
       if (!["private", "unlisted", "public"].includes(b.privacy || "private")) return send(res, 400, { error: "privacy" });
       const unapproved = approvalRefusal((await reviewRows()), b.slug);  // youtube.upload checks again in the job
       if (unapproved) return send(res, 409, { error: unapproved });
-      return send(res, 200, jobView(startUpload(b.slug, { at: b.at || null, privacy: b.privacy || "private" })));
+      return send(res, 200, jobView(startUpload(b.slug, { at: theirTime(b.at, AUDIENCE_TZ) || null, privacy: b.privacy || "private" })));
     }
     return false;
   }

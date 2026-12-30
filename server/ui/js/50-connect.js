@@ -40,7 +40,7 @@ function cnLine() {
     ${box("robot", tr("cn_v.l.app"), app ? "ok" : "wait", app ? tr("cn_v.s.seen") : tr("cn_v.s.none"), app ? `${esc(app.client)} · ${ago(new Date(app.at).toISOString())}` : "")}
     ${box("link", tr("cn_v.l.mcp"), server[0], server[1], app?.version || cn.test?.version ? `v${esc(old ? app.version : cn.test?.version || app.version)}` : "")}
     ${box("home", tr("cn_v.l.studio"), st[0], st[1], `${c.version ? `v${esc(c.version)} · ` : ""}${tr("cn_v.port", { n: c.port })}`)}
-    ${box("folder", tr("cn_v.l.project"), "ok", tr("cn_v.s.open"), `<a href="#/projects">${esc(WORKSPACE || "–")}</a>`)}
+    ${box("folder", tr("cn_v.l.project"), "ok", tr("cn_v.s.open"), `<a href="#/projects">${esc(WORKSPACE || tr("nav.projects"))}</a>`)}
   </ol>${old ? `<p class="cn-fix warn">${ico("alert", "sm")}<span>${esc(tr("cn_v.oldfix", { a: app.client, v: app.version, s: c.version }))}</span></p>` : ""}`;
 }
 /* The four ticks: outlines until Test has run. */

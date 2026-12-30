@@ -47,7 +47,7 @@
   .iss-m.wide > * { display: none; }
   .iss-m:hover, .iss-m:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 4; box-shadow: none; }
   .iss-m.wide:hover, .iss-m.wide:focus-visible { padding-top: 14px; }
-  .iss-clear { position: absolute; left: 8px; top: 6px; font: 12px var(--mono); color: var(--moss); white-space: nowrap; }
+  .iss-clear { position: absolute; left: 8px; top: 6px; font: 12px var(--mono); white-space: nowrap; }
   #rulesChip.c-rules { cursor: pointer; }
   #rulesChip.c-rules.warn { background: var(--pop); color: var(--pop-ink); border-color: var(--ink); }
   /* Words: how worn each headline is */
@@ -255,7 +255,7 @@
   .rv-md .rvfocus .rvposter, .rv-md .rvfocus .rvvid { width: 260px; height: 462px; }
   .rv-md .rvfocus .rvstrip .rvshot { flex: 1 1 54px; max-width: 90px; height: auto; aspect-ratio: 9 / 16; }
   .rv-md .rvfocus.kfocus { outline: 0; }
-  .rvkeys { font-size: 12px; margin-top: 6px; }
+  .rvkeys { font-size: 12px; margin-top: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   /* The storyboard (36-storyboard.js): one row of shots, each with its line; a long reel scrolls sideways. */
   .sbrow { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; }
   .sbcard { flex: 1 0 84px; max-width: 120px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 3px; height: auto; text-align: left; background: none; border: 1px solid transparent; box-shadow: none; white-space: normal; font-weight: 400; }
@@ -268,7 +268,7 @@
   .sbpanel { border: 1px solid var(--line); padding: 8px 10px; margin: 4px 0; } .sbpanel p { margin: 4px 0 0; }
   .sbothers { display: flex; gap: 8px; margin-top: 6px; } .sbothers button { display: flex; flex-direction: column; gap: 4px; height: auto; padding: 4px; width: 104px; } .sbothers .rvshot { width: 100%; height: auto; aspect-ratio: 9 / 16; }
   @media (max-width: 1100px) { .rv-md .rvfocus { grid-template-columns: 200px minmax(0, 1fr); } .rv-md .rvfocus .rvacts { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: flex-start; } .rv-md .rvfocus .rvposter, .rv-md .rvfocus .rvvid { width: 200px; height: 356px; } }
-  @media (max-width: 760px) { .rv-md { grid-template-columns: minmax(0, 1fr); } .rv-queue { position: static; max-height: 260px; } .rv-md .rvfocus { grid-template-columns: minmax(0, 1fr); } .rv-md .rvfocus .rvposter, .rv-md .rvfocus .rvvid { width: 100%; max-width: 260px; height: auto; aspect-ratio: 9 / 16; } .rvkeys { display: none; } }
+  @media (max-width: 760px) { .rv-md { grid-template-columns: minmax(0, 1fr); } .rv-queue { position: static; } .rv-md .rvfocus { grid-template-columns: minmax(0, 1fr); } .rv-md .rvfocus .rvposter, .rv-md .rvfocus .rvvid { width: 100%; height: auto; aspect-ratio: 9 / 16; } .rvkeys { display: none; } }
   @media (max-width: 1100px) { .ly-md { grid-template-columns: minmax(0, 1fr); } .ly-side { position: static; max-height: none; } }
   @media (max-width: 700px) { .wt-bar, .wt th:nth-child(3), .wt-nets, .wt th:nth-child(4), .wt td:nth-child(5), .wt th:nth-child(5) { display: none; } .ly-find input { min-width: 0; width: 120px; } }
   /* 30 Nov 2026: on a phone the row's "Stop using" ran the page to 524 px; the chosen headline's panel below has the
@@ -369,7 +369,7 @@
      (tdNavPaint). Before, Settings sat off-screen (scroll width 467 of 370) and the targets were 24 px tall. */
   @media (max-width: 420px) {
     header .topnav { overflow: visible; gap: 0; }
-    header .topnav button { flex: 1 1 0; min-width: 44px; min-height: 48px; justify-content: center; padding: 2px 2px; flex-direction: column; gap: 1px; }
+    header .topnav button { flex: 1 1 0; min-width: 44px; min-height: 48px; justify-content: center; padding: 2px 2px; flex-direction: column; }
     /* BL-219 (30 Nov 2026 review: "seven icons with no labels"): a short name under each icon. */
     header .topnav button span[data-t] { display: block; font-size: 12px; line-height: 1.1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0; }
     header .topnav .chip { padding: 0 3px; margin-left: 2px; }
@@ -382,12 +382,11 @@
   :root[data-ui="simple"] .app.at-home header #helpBtn { display: inline-flex; }  /* the search it stood in for is in More now */
   .morewrap { position: relative; display: inline-flex; }
   #moreBtn { min-width: 30px; justify-content: center; font-weight: 800; letter-spacing: 1px; }
-  .moremenu { position: fixed; left: auto; width: min(280px, calc(100vw - 16px)); padding: 6px; display: grid; gap: 2px; z-index: 80; color: var(--text); background: var(--bg); }
+  .moremenu { position: fixed; left: auto; padding: 6px; display: grid; gap: 2px; z-index: 80; color: var(--text); background: var(--bg); }
   .moremenu[hidden] { display: none; }
   .moremenu [role=menuitem] { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: var(--r); background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
   .moremenu [role=menuitem]:hover, .moremenu [role=menuitem]:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); }
   .moremenu [role=menuitem] span { flex: 1; }
-  .moremenu kbd { font-size: 12px; }
   .moremenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
   /* The bell carries the problems dot in simple mode (WN.paintBtn sets data-prob). */
   /* ---- BL-132 (26 Nov): Review with no network connected: the row says the reel is kept, not booked; the first
@@ -416,9 +415,9 @@
     /* More tools: compact rows; how often each was used sits beside its name. */
     .mt-sec + .mt-sec { margin-top: 8px; } .mt-h { margin-top: 10px; } .mt-sec .mt-grid { margin-top: 6px; }
     .mt-grid { gap: 4px; }
-    .mt-card { padding: 6px 8px; gap: 8px; align-items: start; }
+    .mt-card { padding: 6px 8px; gap: 8px; }
     .mt-card .ktile { width: 26px; height: 26px; margin-top: 2px; }
-    .mt-txt { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 0; }
+    .mt-txt { flex-wrap: wrap; }
     .mt-txt b { flex: 1 1 auto; font-size: 14px; }
     .uix-switch { padding: 6px 10px; } .uix-switch > .meta { display: none; }  /* the page's lead says the same */
     /* Settings: the connection check's button on its title row. */

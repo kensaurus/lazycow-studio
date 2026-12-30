@@ -1,12 +1,12 @@
 """
 FILE: py/studio/review_actions.py
-PURPOSE: Approve, reject, consent, and re-roll a draft.
+PURPOSE: Approve, reject, consent, re-roll a draft, and take a yes or a no back.
 OVERVIEW: Approve copies into the Drive ready folder: for a story reel, its whole
           set of channel folders (video, no-music copy, cover, post, credits); for
           older drafts, the 9:16 master, cover and caption. A face on camera needs
           consent first.
 DEPENDENCIES: studio.db, studio.config
-USAGE: approve(slug)
+USAGE: approve(slug) · undecide(slug) · python -m studio.review_actions undecide  (request JSON on stdin: {"slug"})
 NOTES: The source tree is not modified. Ready is a new folder under the SNS edit dir.
 """
 from __future__ import annotations
@@ -59,7 +59,10 @@ def reject(slug: str, note: str = "", reason: str | None = None, look: str | Non
     with connect() as con:
         con.execute("UPDATE drafts SET status = ?, notes = ? WHERE slug = ?", ("rejected", note, slug))
         con.execute("INSERT INTO rejections (slug, reason, note, look, at) VALUES (?, ?, ?, ?, ?)", (slug, reason, note, look, at))
-    return {"slug": slug, "reason": reason, "note": note, "at": at}
+    from studio.posting import booked_ahead
+
+    # Sent back after it was booked: what the networks hold goes out all the same, so the days are said here.
+    return {"slug": slug, "reason": reason, "note": note, "at": at, "booked": booked_ahead(slug)}
 
 
 def reasons(days: int = 30, now=None) -> dict:
@@ -122,11 +125,74 @@ def approve(slug: str, copy: bool = True) -> Path:
     if row["faces"] and not row["consent"] and not _blurred(slug):
         raise SystemExit("faces on camera: tick consent before approve, or turn on Blur faces and render again")
     if not Path(row["render_natural"] or "").is_file():
-        raise SystemExit("natural master is not rendered yet")
+        raise SystemExit("this video is not rendered yet: press Render, then approve it")
     folder = copy_ready(slug) if copy else _ready_folder(slug)
     with connect() as con:
-        con.execute("UPDATE drafts SET status = 'approved' WHERE slug = ?", (slug,))
+        con.execute("UPDATE drafts SET status = 'approved', notes = CASE WHEN notes = ? THEN '' ELSE notes END WHERE slug = ?", (TAKEN_BACK, slug))
     return folder
+
+
+# The note of a video whose answer a person took back. The automatic approval leaves such a video to a person
+# (server/review.mjs approveExplainers): else it would say yes again at its next look.
+TAKEN_BACK = "answer taken back"
+
+
+class Used(ValueError):
+    """The approval was used already: the answer stays."""
+
+
+def _used_by(row, rendered: float | None) -> str | None:
+    """Why this booking keeps the yes from being taken back, as a sentence with the next step; None when it does not. A
+    booking that holds an older render than the approved one was made with an earlier yes, so it keeps nothing."""
+    from studio import networks
+    from studio.posting import aware, in_doubt, sending_of
+
+    if row["network"] == "all" or row["status"] in ("planned", "replaced", "dropped", "skipped"):
+        return None
+    name = networks.name(row["network"])
+    if in_doubt(row):
+        return f"{name} may have this video already, so the yes stays. Look there first, then say on the Posting page if it is there."
+    if row["status"] == "failed":
+        return None
+    if row["status"] == "queued":  # the studio sends it at its time, and only while the video is approved
+        return f"It is being sent to {name} right now, so the yes stays. Look again in a few minutes." if sending_of(row["note"]) else None
+    made = aware(row["created"])
+    if row["status"] == "posted":  # a reminder is made days before it goes out: the later of the two counts
+        made = max((t for t in (made, aware(row["at"])) if t), default=None)
+    if rendered and made and made.timestamp() + 60 < rendered:
+        return None
+    if row["status"] == "scheduled":
+        return f"{name} has this video already and will show it at its time, so the yes stays. Take that booking off on the Posting page first, then take the yes back."
+    return f"This video went out on {name} already, so the yes stays. To take it down, delete it on {name}."
+
+
+def undecide(slug: str) -> dict:
+    """Take back the yes or the no a person gave: the video waits for review again. Nothing on a network is touched. Refused
+    (Used) once a booking used the yes. A no also loses its reason, so nothing is learned from it.
+    {slug, was, status, waiting: the studio's own bookings that now wait for a new yes}."""
+    from studio import networks
+
+    row = _row(slug)
+    slug, was = row["slug"], row["status"]
+    if was not in ("approved", "rejected"):
+        raise Used("There is no yes or no to take back: this video waits for your answer. Open it in Review.")
+    master = Path(row["render_natural"] or "")
+    made = master.is_file()
+    status = "rendered" if made else "draft"
+    bare = slug.removeprefix("story-")
+    with connect() as con:
+        # Written first: a send that begins now waits for this, then finds no approval (an error below undoes it).
+        if con.execute("UPDATE drafts SET status = ?, notes = ? WHERE slug = ? AND status = ?", (status, TAKEN_BACK, slug, was)).rowcount != 1:
+            raise Used("This video changed just now. Look at it again, then decide.")
+        rows = con.execute("SELECT * FROM posts WHERE slug IN (?, ?) ORDER BY id DESC", (bare, slug)).fetchall()
+        if was == "approved":
+            why = next((w for r in rows if (w := _used_by(r, master.stat().st_mtime if made else None))), None)
+            if why:
+                raise Used(why)
+        else:
+            con.execute("DELETE FROM rejections WHERE id = (SELECT MAX(id) FROM rejections WHERE slug = ?)", (slug,))
+    waiting = [{"id": r["id"], "network": r["network"], "name": networks.name(r["network"]), "at": r["at"]} for r in rows if r["status"] == "queued"]
+    return {"slug": bare, "was": was, "status": status, "waiting": waiting}
 
 
 def _ready_folder(slug: str) -> Path:
@@ -158,3 +224,27 @@ def copy_ready(slug: str) -> Path:
     if row["caption_txt"] and Path(row["caption_txt"]).exists():
         shutil.copy2(row["caption_txt"], folder / "caption.txt")
     return folder
+
+
+def main(argv: list[str] | None = None) -> int:
+    import json
+    import sys
+
+    argv = sys.argv[1:] if argv is None else argv
+    try:
+        req = json.loads(sys.stdin.read() or "{}")
+        if argv[:1] != ["undecide"] or not isinstance(req, dict) or not req.get("slug"):
+            raise ValueError('usage: python -m studio.review_actions undecide, with {"slug"} on stdin')
+        out = {"ok": True, "data": undecide(str(req["slug"]))}
+    except Used as err:
+        out = {"ok": False, "error": str(err), "code": "used", "status": 409}
+    except SystemExit:  # _row: no such draft
+        out = {"ok": False, "error": "There is no video with that name in Review. GET /api/drafts lists them.", "code": "not_found", "status": 404}
+    except Exception as err:  # noqa: BLE001
+        out = {"ok": False, "error": f"{type(err).__name__}: {err}", "code": "bug", "status": 500}
+    sys.stdout.write("RESULT " + json.dumps(out, ensure_ascii=False, default=str) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

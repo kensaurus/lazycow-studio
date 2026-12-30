@@ -300,7 +300,7 @@ function predChart(v) {
   const W = gxWidth(330, 1180, 40), narrow = W < 600, LW = narrow ? 128 : Math.min(300, Math.round(W * 0.27)), RW = narrow ? 0 : 136, X0 = LW + 14, X1 = W - RW - (narrow ? 8 : 14), RH = 22, GH = 28, TOP = 26;
   const lg = (x) => Math.log10(Math.min(10, Math.max(0.1, x)));
   const px = (x) => X0 + ((lg(x) + 1) / 2) * (X1 - X0);
-  const L = lang === "ja" ? "ja-JP" : "en-GB", day = (iso) => new Date(iso).toLocaleDateString(L, { day: "numeric", month: "short" });
+  const L = lang === "ja" ? "ja-JP" : "en-GB", day = (iso) => new Date(iso).toLocaleDateString(L, { day: "numeric", month: "short", timeZone: audTz() });  // the day it went out, as Post says it
   const fx = (n) => (n >= 10 ? n.toFixed(0) : n.toFixed(1)) + "×";
   let y = TOP, body = "", i = 0;
   for (const [net, list] of order) {
@@ -696,6 +696,8 @@ function renderComments() {
       <label class="cmlink"><span class="meta">${tr("cm.link")}</span><input name="link" type="url" value="${esc(A.link || "")}" placeholder="https://"></label>
       <button class="primary" type="submit" data-kind="do">${ico("save", "sm")}${tr("cm.saveanswers")}</button></form></section>`;
   const open = !!renderComments.answersOpen, quiet = !items.length && cmFilter === "open";
+  // Nothing has gone out yet: "Check now" had nothing to find, so the page leads to the next step instead (30 Dec 2026).
+  const early = quiet && overviewLoaded && postsLogIn && !(V.items || []).length && !postsLog.some((p) => p.network !== "all" && isLive(p));
   $("#home").innerHTML = `${head}
     ${V.error ? `<p class="warnline">${ico("alert", "sm")} ${esc(V.error)}</p>` : ""}
     <div class="cm-head"><div class="seg cmfilter">${states.map((k) => `<button data-cmf="${k}" class="${k === cmFilter ? "on" : ""}" aria-pressed="${k === cmFilter}">${tr(CM_STATE[k])} <b>${V.counts?.[k] || 0}</b></button>`).join("")}</div>
@@ -706,7 +708,7 @@ function renderComments() {
       <label class="switch cmswitch"><input type="checkbox" data-cmauto="1" ${S.auto ? "checked" : ""}> <span>${tr(S.auto ? "uix.on" : "uix.off")}</span></label>
       <label class="meta">${tr("cm.cap")} <input type="number" min="1" max="30" value="${S.cap || 6}" data-cmcap="1" style="width:5em"></label>
       ${meterHtml(S.sentToday || 0, S.cap || 6, tr("cm.today", { n: S.sentToday || 0, c: S.cap || 6 }))}</section>${ansForm}</div>` : ""}
-    ${quiet ? `${stageHtml({ say: tr("cm.none.open"), sub: tr("cm.none.hint"), act: check, cls: lately.length ? "half cm-quiet" : "cm-quiet" })}${lately.length ? `<h2 class="cmlately">${tr("cm.lately")}</h2><div class="cmlist">${lately.map(card).join("")}</div>` : ""}`
+    ${early ? stageHtml({ say: tr("cm.early"), sub: tr("cm.early.hint"), act: ctNextKey(), cls: "cm-quiet" }) : quiet ? `${stageHtml({ say: tr("cm.none.open"), sub: tr("cm.none.hint"), act: check, cls: lately.length ? "half cm-quiet" : "cm-quiet" })}${lately.length ? `<h2 class="cmlately">${tr("cm.lately")}</h2><div class="cmlist">${lately.map(card).join("")}</div>` : ""}`
       : `<div class="cmlist">${items.length ? items.map(card).join("") : `<div class="empty">${ico("chat")}<b>${tr("cm.none")}</b></div>`}</div>`}`;
 }
 async function cmPost(path, body, okMsg) {
@@ -892,7 +894,7 @@ document.addEventListener("click", (e) => {
   if (t.dataset.insmore) insMore = !insMore;
   else { insOpen = insOpen === t.dataset.ins ? "" : t.dataset.ins; try { localStorage.setItem("lc.insOpen", insOpen); } catch { /* private window */ } }
   renderHome(true);
-  if (insOpen && t.dataset.ins) requestAnimationFrame(() => document.getElementById("ins-detail")?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  if (insOpen && t.dataset.ins) requestAnimationFrame(() => document.getElementById("ins-detail")?.scrollIntoView({ block: "nearest", behavior: moCalm() ? "auto" : "smooth" }));
 });
 document.addEventListener("change", async (e) => {
   const box = e.target.closest?.("[data-related]");
@@ -1087,7 +1089,7 @@ function rbNextHtml(perfWait, vlogOnly) {
     <div class="twocol learnrow rb-act">
       <section class="sheet" data-anchor="try"><h2>${tr("res.next")}</h2>
         ${vlogOnly ? `<p class="meta">${tr("rs.notry")}</p>` : rbTryList() || rbNoSug()}
-        ${perfSuggest?.note && !vlogOnly ? `<p class="meta">${esc(perfSuggest.note)}</p>` : ""}</section>
+        ${perfSuggest?.note && !vlogOnly ? `<p class="meta">${esc(perfSuggest.ready == null ? perfSuggest.note : tr(perfSuggest.ready ? "res.from" : "res.fromfew", { n: perfSuggest.measured || 0, m: perfSuggest.needed || 0, p: Math.round((perfSuggest.explore || 0) * 100) }))}</p>` : ""}</section>
       <section class="sheet" data-anchor="worked"><h2>${tr("res.learned")}</h2>
         ${pv ? `<div class="learnprog">${pv.headline && !/^\d+ measured posts?\.?$/i.test(pv.headline) ? `<p><b>${esc(findHead(pv))}</b>${(pv.measured || 0) >= (pv.needed || 15) ? whyText(tr("res.measuredok", { n: pv.measured || 0, of: pv.needed || 15 })) : ""}</p>` : ""}<div class="sbar big" role="progressbar" aria-label="${esc(tr("res.learned"))}" aria-valuemin="0" aria-valuenow="${pv.measured || 0}" aria-valuemax="${pv.needed || 15}"><i style="width:${pct}%"></i></div>
           ${(pv.measured || 0) >= (pv.needed || 15) ? "" : `<p class="meta">${tr("res.measured", { n: pv.measured || 0, of: pv.needed || 15 })}</p>`}</div>` : perfWait || `<p class="meta">${tr("res.soon")}</p>`}
@@ -1095,7 +1097,7 @@ function rbNextHtml(perfWait, vlogOnly) {
         ${pv?.worked?.length ? `<h3>${tr("res.worked")}${why("rb.does.worked")}</h3><ul class="idealist">${pv.worked.map(effectRow).join("")}</ul>` : ""}
         ${pv?.didnt?.length ? `<h3>${tr("res.didnt")}</h3><ul class="idealist">${pv.didnt.map(effectRow).join("")}</ul>` : ""}
         ${pv?.hints?.length ? `<details class="t43-hints"><summary>${esc(tr("t43_hints", { n: pv.hints.length }))}</summary><p class="meta">${esc(tr("t43_hintsnote", { p: learnBar() }))}</p><ul class="idealist">${pv.hints.map(effectRow).join("")}</ul></details>` : ""}
-        ${pv && !pv.worked?.length && !pv.didnt?.length && !pv.hints?.length ? `<p class="meta">${tr("res.notyet")}</p>` : ""}
+        ${pv && !pv.worked?.length && !pv.didnt?.length && !pv.hints?.length ? `<p class="meta">${esc(tr("res.notyet"))} ${why("res.notyet.why")}</p>` : ""}
         ${pv?.noise ? `<p class="rb-does">${ico("info", "sm")} ${esc(tr("p42_short", { n: insN(pv.noise.postsNeeded) }))}${whyText(tr("p42_noise", { x: pv.noise.spread, m: pv.noise.mult, n: insN(pv.noise.postsNeeded), p: learnBar() }))}</p>` : ""}
         ${rbRejLine()}
         ${pv?.method ? `<details class="meta"><summary>${tr("res.how")}</summary><p>${esc(pv.method)}</p></details>` : ""}</section>

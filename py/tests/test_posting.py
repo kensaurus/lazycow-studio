@@ -154,6 +154,23 @@ def test_a_bare_time_is_stored_in_the_audiences_zone_and_every_writer_keeps_an_o
     assert datetime.fromisoformat(next(p for p in posting.posts() if p["id"] == pid2)["at"]).tzinfo is not None
 
 
+def test_a_bare_time_somebody_gives_is_on_the_audiences_clock(monkeypatch):
+    """30 Dec 2026: "19:00" for an audience in Japan was planned at 20:00 there, on a computer one hour behind it."""
+    monkeypatch.setenv("STUDIO_TZ", "Asia/Tokyo")
+    at = lambda pid: next(p for p in posting.posts() if p["id"] == pid)["at"]  # noqa: E731
+    pid = posting.plan("their-clock", "x", "2099-01-05T19:00")
+    assert at(pid) == "2099-01-05T19:00+09:00"
+    assert posting.move(pid, "2099-01-06T08:30") == "2099-01-06T08:30+09:00"
+    posting.booked(pid, "", "2099-01-07T07:15")
+    assert at(pid) == "2099-01-07T07:15+09:00"
+    assert posting.said("2099-01-05T19:00+02:00") == "2099-01-05T19:00+02:00" and posting.said("soon") == "soon"
+    now = posting.plan("their-clock", "threads", "2099-01-05T19:00")
+    posting.done(now)  # the clock read here is this computer's, whatever the audience's zone
+    assert abs((datetime.fromisoformat(at(now)) - datetime.now().astimezone()).total_seconds()) < 120
+    monkeypatch.setenv("STUDIO_TZ", "")
+    assert posting.said("2099-01-05T19:00") == posting.with_offset("2099-01-05T19:00")
+
+
 def test_a_booking_taken_back_is_kept_as_dropped_history():
     pid = posting.record("drop-hist", "facebook", "scheduled", "2026-12-24T12:00+09:00", "555", "")
     posting.settle(pid, "dropped", note="taken off Facebook")

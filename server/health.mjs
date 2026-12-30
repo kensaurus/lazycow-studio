@@ -165,11 +165,19 @@ export function ffmpegStatus(path, { run = runVersion } = {}) {
   return result;
 }
 
+/** @type {Map<string, {stamp: string, id: string}>} */
+const builds = new Map();
 /** One short fingerprint of the files the running server serves, so a stale server can tell. */
 export function buildId(paths) {
+  // Asked by every open page every few seconds: the files are read again only when one of them changed.
+  const stamp = paths.map((p) => { try { const s = statSync(p); return `${p}|${s.size}|${s.mtimeMs}`; } catch { return `${p}|none`; } }).join("\n");
+  const key = `${paths[0]}|${paths.length}`, hit = builds.get(key);
+  if (hit?.stamp === stamp) return hit.id;
   const h = createHash("sha1");
   for (const p of paths) h.update(existsSync(p) ? readFileSync(p) : `missing:${p}`);
-  return h.digest("hex").slice(0, 10);
+  const id = h.digest("hex").slice(0, 10);
+  builds.set(key, { stamp, id });
+  return id;
 }
 
 /** Free bytes on the drive holding `path`, or null when the OS will not say. */

@@ -73,7 +73,7 @@ test("the explainer routes queue renders one at a time, refuse network shares, a
   const at = server.indexOf('url.pathname === "/api/explainers"');
   const block = server.slice(at);  // every explainer route: the file holds nothing else
   assert.ok(at > 0 && block.length > 500);
-  assert.match(block, /startRender\(r\.slug\)/, "Save & render goes through the render queue");
+  assert.match(block, /startRender\(r\.slug, "build", \{ fresh: true \}\)/, "Save & render goes through the render queue");
   assert.match(block, /made\.map\(\(s\) => startRender\(s\)\.slug\)/, "a folder's drafts too, one at a time");
   assert.match(block, /\/\^\(\\\\\\\\\|\\\/\\\/\)\/\.test\(path\)/, "a network share is refused");
   assert.doesNotMatch(block, /approve|publish|youtube\/upload|helper/i);

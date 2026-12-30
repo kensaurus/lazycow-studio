@@ -1,6 +1,6 @@
 # Filming guide
 
-How to film footage that Lazycow Studio cuts well. Most of this follows from how the studio picks and cuts clips ([how it picks which moments to use](architecture.md#how-it-picks-which-moments-to-use)). Each tip says why, with the code behind it. Tips marked **(general practice)** are ordinary camera advice the studio does not check.
+How to film with your phone so that Lazycow Studio can make good videos of it. The first list and the checklist are all you need. The reasons are folded below.
 
 [日本語](filming-guide.ja.md)
 
@@ -13,11 +13,27 @@ How to film footage that Lazycow Studio cuts well. Most of this follows from how
 - **Film scenery without people**, or ask the people on camera first.
 - **Mostly video.** Photos are welcome, but a reel uses at most 30 % photos.
 
+## Checklist
+
+| Before | While filming | After |
+|:--|:--|:--|
+| Lens clean | 5-15 s per take, one subject per take | Copy into a dated folder in your footage folder |
+| Location on | 1 s still at the start and the end | Keep exported edits out of that folder |
+| Clock right | One slow, steady move; no zoom | Let the studio tag it (it checks your folders every 30 minutes) |
+| 4K landscape, or vertical ≥1080p | Exposure and focus locked | Ask anyone on camera for consent, or plan to blur |
+| 30 fps, HDR video off | Calm space for words; one clear subject | Click a clip you never want used, then **Never auto-pick** |
+| Wind cover on | Mostly video, a few photos | |
+
+**Want to know why?** Most of it follows from how the studio picks and cuts clips ([how it picks which moments to use](architecture.md#how-it-picks-which-moments-to-use)). Names such as `check_reel` point to the code, for those who want to look. Tips marked **(general practice)** are ordinary camera advice the studio does not check.
+
+<details>
+<summary>All the reasons: clip length, framing, light, sound, location, people, drone and folders</summary>
+
 ## Clip length: 5 to 15 seconds, never long recordings
 
 How the studio cuts a reel:
-- A reel is 8 to 25 seconds long.
-- Each shot is 1 to 4 seconds, and every cut sits on a half-second grid that follows the music's beat (`check_reel` in `py/studio/reels.py`, `fit_cuts` in `py/studio/sound.py`).
+- The usual reel is 8 to 25 seconds long. Slow shots run 25 to 40 seconds, one take 20 to 30, the long explainer 30 to 60.
+- Each shot is 1 to 4 seconds (up to 9 in slow shots, 14 in one take), and every cut sits on a half-second grid that follows the music's beat (`check_reel` in `py/studio/reels.py`, `fit_cuts` in `py/studio/sound.py`).
 - A reel never uses the same file twice.
 
 What that means for your takes:
@@ -97,13 +113,4 @@ The studio renders three sizes from every reel: **9:16 at 1080×1920, 4:5 at 108
 - **Keep finished edits out of footage folders.** Files named with `_reel_`, `_9x16`, `_4x5` or `_16x9`, and folders called `ready` or `drafts`, are treated as finished edits and never used as footage (`ingest.is_output`).
 - **Keep the original files.** If the same clip is in a Google Photos import and in your folder, the original is preferred (`library.prefer_originals`).
 
-## Checklist
-
-| Before | While filming | After |
-|:--|:--|:--|
-| Lens clean | 5-15 s per take, one subject per take | Copy into a dated folder in your footage folder |
-| Location on | 1 s still at the start and the end | Keep exported edits out of that folder |
-| Clock right | One slow, steady move; no zoom | Let the studio tag it (it checks your folders every 30 minutes) |
-| 4K landscape, or vertical ≥1080p | Exposure and focus locked | Ask anyone on camera for consent, or plan to blur |
-| 30 fps, HDR video off | Calm space for words; one clear subject | Click a clip you never want used, then **Never auto-pick** |
-| Wind cover on | Mostly video, a few photos | |
+</details>

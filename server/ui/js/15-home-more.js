@@ -140,7 +140,7 @@ function renderMore() {
   const groups = SECS.map((s) => [s, ids.filter((id) => FEATURES[id].sec === s)]).concat([["", ids.filter((id) => !SECS.includes(FEATURES[id].sec))]]).filter(([, l]) => l.length);
   $("#home").innerHTML = `<div class="pagehead">${crumbs([tr("nav.more")])}${whyText(`${tr("mt.lead")} ${tr("mt.private")}`)}</div>
     ${uiSwitchHtml()}
-    <div class="jm-cols">${groups.map(([s, l]) => `<section class="mt-sec">${s ? `<h3 class="mt-h">${STEPS.includes(s) ? `<i class="jn-no">${STEPS.indexOf(s) + 1}</i>` : ""}${esc(tr("nav." + s))}</h3>` : ""}<ul class="mt-grid">${l.map(card).join("")}</ul></section>`).join("")}</div>`;
+    <div class="jm-cols">${groups.map(([s, l]) => `<section class="mt-sec s-${s}">${s ? `<h3 class="mt-h">${STEPS.includes(s) ? `<i class="jn-no" aria-hidden="true">${STEPS.indexOf(s) + 1}</i>` : ""}${esc(tr("nav." + s))}</h3>` : ""}<ul class="mt-grid">${l.map(card).join("")}</ul></section>`).join("")}</div>`;
 }
 /* A full-mode tool opened by its address in simple mode: it works as always, with one slim line saying so. */
 function ftNote() {

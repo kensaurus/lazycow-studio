@@ -4,6 +4,7 @@ the hourly gap, manual entry, CSV import for X and TikTok exports (English, lega
 comparable number per post, the Bayesian effects and their plain sentences, Thompson-sampling suggestions with
 their exploration share, the "not enough data yet" thresholds, and the opt-in steering of vary_look."""
 import json
+import re
 import math
 import random
 from datetime import datetime, timedelta, timezone
@@ -92,6 +93,29 @@ def test_youtube_reads_statistics_in_one_batch_and_analytics_only_after_two_days
     assert b["numbers"] == {"views": 95, "likes": 5, "comments": 0} and b["remote_id"] == "Rp7wN4yH8cZ"
     assert not notes
     assert all(c["headers"]["authorization"] == f"Bearer {TOKEN}" for c in fake.calls)
+
+
+def test_analytics_is_asked_from_before_the_pacific_day_a_morning_short_went_out(monkeypatch):
+    """YouTube's days are Pacific: 08:00 in Japan is still the day before there. Asked from the Japanese date, the report
+    left out the day most views fell on (5 real Shorts read 12 % of their views, the evening ones 100 %)."""
+    yt_ready(monkeypatch)
+    fake = Fake([("GET", "youtubeanalytics", [(200, {"columnHeaders": [{"name": "views"}], "rows": [[10]]})])])
+    monkeypatch.setattr(perf, "_http", fake)
+    for at, pacific in (("2026-12-10T08:00:00+09:00", "2026-12-09"), ("2026-07-10T15:30:00+09:00", "2026-07-09"), ("2026-12-10T19:00:00+09:00", "2026-12-10")):
+        perf.YouTube()._analytics("Xm3kQ9vT2aL", {"at": at})
+        start = re.search(r"startDate=([\d-]+)", fake.calls[-1]["url"])[1]
+        assert start <= pacific, at
+
+
+def test_engaged_views_that_are_still_coming_in_are_not_a_result():
+    def reading(age, views, known, engaged):
+        return {"post_id": 1, "age_h": age, "fetched_at": f"2026-12-{int(age // 24):02d}T00:00:00+09:00", "views": views, "source": "api",
+                "extra": {"analytics_views": known, "engaged_views": engaged}}
+    post_ = {"id": 1, "slug": "s-1", "network": "youtube", "status": "posted", "at": "2026-12-01T08:00:00+09:00", "age_h": 400}
+    late = learn.comparable(posts=[post_], rows=[reading(170, 1000, 120, 60), reading(300, 1100, 1080, 700)])
+    assert [u["value"] for u in late["units"]] == [700.0]
+    assert learn.comparable(posts=[post_], rows=[reading(170, 1000, 120, 60)])["units"][0]["metric"] != "engaged_views"
+    assert learn.comparable(posts=[post_], rows=[reading(170, 1000, 990, 600)])["units"][0]["value"] == 600.0
 
 
 def test_youtube_without_the_analytics_scope_says_what_to_press(world, monkeypatch):

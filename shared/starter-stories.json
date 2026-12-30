@@ -6,11 +6,12 @@
     "NOTES": "Generic words only: true of most places of that kind, no prices, numbers or claims a business would have to check. People's faces are left out of reels unless allowed, so shots ask for hands, things and places. The page writes the headline in its own language and the other one as the second language. test/starter-stories.test.mjs and py/tests/test_make_first_run.py check every story."
   },
   "words": [
+    ["app", "\\bapps?\\b|\\bsoftware\\b|\\bsaas\\b|\\bonline (?:service|tool|platform)s?\\b|アプリ(?!コット)|ソフトウェア|(?:ウェブ|Web|ネットの)サービス"],
     ["campsite", "camp|tent|glamping|キャンプ|テント|焚き火"],
     ["guesthouse", "guest ?house|\\binn\\b|hotel|hostel|b&b|lodge|宿|ホテル|旅館|民宿|ゲストハウス"],
     ["restaurant", "restaurant|kitchen|diner|bistro|pizz|ramen|sushi|レストラン|食堂|料理|居酒屋|ラーメン|寿司"],
     ["cafe", "caf[eé]|coffee|\\btea\\b|baker|bread|cake|カフェ|喫茶|コーヒー|珈琲|パン屋|お茶|ケーキ"],
-    ["how-made", "\\bmake|made|craft|potter|candle|wood|knit|sew|studio|作っている|手作り|工房|陶芸|制作"],
+    ["how-made", "\\bmak(?:e|es|ing)\\b(?!(?: [\\w-]+){0,4} (?:videos?|vlogs?|reels?|films?|shorts|music)\\b)|made|craft|potter|candle|wood|knit|sew|studio|(?<!(?:動画|アプリ|Vlog|音楽)を)作って|手作り|工房|陶芸|制作"],
     ["shop", "shop|store|boutique|florist|market|\\bsell|お店|雑貨|ショップ|花屋|販売"],
     ["come-visit", "visit|travel|museum|garden|\\bfarm|\\bpark\\b|tour|訪れる|観光|旅|農園|美術館|公園"],
     ["day-here", "\\bday\\b|daily|life|\\bwork\\b|vlog|暮らし|日常|仕事|一日"]
@@ -106,6 +107,25 @@
         "shotsJa": ["厨房で料理するシェフ", "まな板の上の野菜", "フライパンの下の炎", "料理を盛り付ける手元", "テーブルに出された料理", "温かい灯りの店内"],
         "tags": ["#restaurant", "#food"],
         "style": "lower"
+      }
+    },
+    {
+      "id": "app",
+      "kind": { "en": "App or online service", "ja": "アプリ・ネットのサービス" },
+      "about": { "en": "Your app, shown in use.", "ja": "アプリを使っているところ。" },
+      "icon": "phone",
+      "theme": {
+        "title": { "en": "The app in use", "ja": "アプリを使ってみる" },
+        "hook": { "en": "One app.\nSee it in use.", "ja": "このアプリ、\n使ってみます。" },
+        "lines": [
+          { "en": "Open it when you need it.", "ja": "必要なときに、開くだけ。" },
+          { "en": "This is how it looks in use.", "ja": "使うと、こんな感じです。" },
+          { "en": "Try it for yourself.", "ja": "よかったら、試してみてください。" }
+        ],
+        "shots": ["a phone in a hand", "a finger tapping a phone screen", "a laptop open on a desk", "a desk seen from above", "a notebook with sketches", "a cup of coffee beside a laptop"],
+        "shotsJa": ["手に持ったスマホ", "スマホの画面を指で押すところ", "机の上で開いたノートパソコン", "上から見た机", "下書きのあるノート", "ノートパソコンの横のコーヒー"],
+        "tags": ["#app", "#howitworks"],
+        "style": "centre"
       }
     },
     {

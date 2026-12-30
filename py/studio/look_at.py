@@ -50,7 +50,7 @@ def _packed(jpeg: bytes, shows: list[str]) -> dict:
 
 def pictures(ids: list[int], people: bool = False, rows: dict[int, dict] | None = None) -> dict:
     """The library's files `ids` as contact sheets. left_out: {id: why} for the ones not shown."""
-    from studio.assemble import can_use
+    from studio.assemble import why_not
 
     if rows is None:
         from studio.library import _base_items
@@ -62,8 +62,8 @@ def pictures(ids: list[int], people: bool = False, rows: dict[int, dict] | None 
         if row is None:
             left[no] = "not in this project's library"
             continue
-        if not can_use(row, people):
-            left[no] = "has people in it, or is not for reels (people: true shows people)"
+        if why := why_not(row, people, picked=True):
+            left[no] = why
             continue
         thumbs = [Path(t) for t in row.get("thumbs") or [] if Path(t).exists()]
         if not thumbs:

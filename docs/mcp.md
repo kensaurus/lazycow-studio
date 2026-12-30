@@ -46,7 +46,7 @@ approved copy and nothing is posted. They need a Firecrawl key in the studio (Se
 | Work | Where |
 |:--|:--|
 | Approve or reject a reel | Review › To review |
-| Make a better version live (**Use the new version**) or keep the live one | Review › Better versions |
+| Make a better version live (**Switch to the new version**) or keep the live one | Review › Better versions |
 | Upload long videos to YouTube | Make › Long videos |
 | Connect YouTube accounts, share a Google app with every project | Settings › General › YouTube |
 | Write a theme in your own words (an agent adds the ready-made stories) | Make › New video › New theme |
@@ -172,6 +172,7 @@ It sees the settings of the terminal you run it in and of the studio's `.env`, n
 | It has no Lazycow tools | Added for another folder, or the app has not been restarted | Add it again with `--scope user`, then restart the app |
 | `MCP server lazycow already exists` | The name is taken, often by another studio | Use another name (`lazycow-4318`), or `claude mcp remove lazycow` first |
 | Lazycow Studio is not running at … | Nothing answers on that port | Start the studio. If it prints another port, set `STUDIO_PORT` to that one |
+| … answered a moment ago and does not now | The studio restarts after some changes; each call waits up to 15 seconds for it | Try again in half a minute; then start the studio |
 | Something else answers at … | Another program has that port | Set `STUDIO_PORT` to the port in the studio's own address |
 | STUDIO_PORT is "…", which is not a port | A typing mistake in the setting | Write the number only, such as `4317` |
 | … asks for its API token, and this MCP server has none | The studio has a token, the app does not | [Give it the token](#if-the-studio-asks-for-a-token) |
@@ -191,6 +192,8 @@ Use the link above, or put the same `mcpServers` block in `.cursor/mcp.json` (th
 - "Is the studio running? What is waiting for my review?"
 - "Make reels for the fire and aerial themes from footage since 1 November, and tell me when they finish."
 - "Which approved reels have no post planned? Plan each one on YouTube at 19:00 Japan time, one a day."
+- "Which days are still free in the next two weeks? Show me what fits, and book the ones I say yes to."
+- "Read the script about cold coffee and make the first line shorter."
 - "Publish fire-1107 to Bluesky now."
 - "Why did the last render fail?"
 
@@ -211,7 +214,7 @@ Arguments are checked against each tool's schema first; a bad one never reaches 
 Tests (`npm test`):
 
 - `test/mcp.test.mjs`: the protocol, the refusals (no approve tool, unapproved reels, AI over the limits), no secrets.
-- `test/mcp-every-tool.test.mjs`: all 107 tools, each called once against a fake studio, through `server/mcp.mjs` and
+- `test/mcp-every-tool.test.mjs`: all 113 tools, each called once against a fake studio, through `server/mcp.mjs` and
   through the npm package (`npx lazycow mcp`); the short list, `find_tools` and the two runners; and every route the tools call is in `docs/openapi.yaml`.
 - `test/lazycow-package.test.mjs`: the npm package (files, attribution, client, installer).
 
@@ -235,7 +238,7 @@ Tests (`npm test`):
 | `propose_setup` | Sends a setup plan, or adds to the one that waits. Nothing changes until the person presses ([one-prompt-setup.md](one-prompt-setup.md)) | only the waiting plan |
 | `list_themes` | Themes a reel can be made for (a theme made from a genre preset names its genre), and the genre presets any project can add | no |
 | `add_footage_folder` | Add a folder with your photos and videos; the studio reads it and keeps watching it. The files stay where they are | yes, on this computer |
-| `add_theme_preset` | Save a starter story (`cafe`, `guesthouse`, `campsite`, `shop`, `restaurant`, `day-here`, `how-made`, `come-visit`) or a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
+| `add_theme_preset` | Save a starter story (`cafe`, `guesthouse`, `campsite`, `shop`, `restaurant`, `app`, `day-here`, `how-made`, `come-visit`) or a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
 | `make_reels` | One new reel per theme from the newest footage, queued to render. Each reel draws what kind of reel it is (`format`, `sound`, `text`, all `auto` by default; `cut: "auto"` draws the cut too), the kinds seen least lately first. A drawn format its footage cannot carry is replaced by another before the reel goes without one; a sound, text or cut it cannot carry falls back to the plain one. `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
 | `video_kinds` | The broad kinds of video this project makes (advert, product, review, event, behind, news, explainer, teaching, language, recipe, fitness, interview, viral, comedy, animation, gaming, pets, story, vlog, travel, music, dj, relax, beforeafter), up to three; new reels take turns at them | yes, on this computer |
 | `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
@@ -257,9 +260,13 @@ Tests (`npm test`):
 | `send_video_to_mushi` | Send a finished app video (`name`, `preset`), or an explainer that shows the app (`explainer`), to the app's Mushi project, where the team can watch it. Connect the app first with `connect_mushi`, or on the App videos page. Mushi keeps one copy of a file, so sending it again is safe | yes (uploads the video to Mushi) |
 | `make_photo_posts` | Photo posts from the project's own photos: carousels in the studio's looks, or 9:16 Instagram Stories in one format (`storyFormat`: poll, quiz, sequence, slider, trio, countdown, addyours). A sticker format leaves an empty zone and names the sticker to add by hand in the Instagram app (the publishing API cannot add one); follow with `job_status` slug `stills` | yes, on this computer (posts nothing) |
 | `job_status` | Progress of a render, remix, upload or post | no |
+| `render_next` | Put a video that waits to be made at the front of the line, or back in its own place; the one being made is not stopped | yes, on this computer |
 | `cancel_job` | Stop a render or remix | yes, on this computer |
 | `list_posts` | The posting log | no |
 | `plan_post` | Add a "post this then" reminder (posts nothing) | yes, on this computer |
+| `undo_review` | Take back the person's yes or no, so the video waits for review again. Refused once a booking used it | yes |
+| `unused_videos` | Approved videos without a booking, and why each one waits: ready, the week is full, out of season, too close to one like it, already posted, marked Don't post, or not connected | no |
+| `bookings_to_watch` | Booked videos that no person has approved yet: how many days are left, what goes out on the day, what is missing, and the link to approve each one | no |
 | `move_post` | Move a booking to another time (a Short scheduled on YouTube moves there too) | yes, and on YouTube |
 | `stop_bookings` | Stop every booking from a day on (a dry run unless `confirm`; `done` for by-hand ones) | yes, on the networks |
 | `list_accounts` | Networks on or off, account names, which ones are connected. Never passwords, tokens or keys | no |
@@ -288,9 +295,10 @@ Tests (`npm test`):
 | `perf_insights` | What the numbers say: other uploads vs the studio's (rank test), rising or falling results (trend), an opening phrase only when it beats chance (permutation test), live vs Shorts subscribers | no |
 | `perf_suggest` | Next-reel suggestions (look, recipe, layout, length, posting hour) by Thompson sampling, 30% exploring | no (suggestions only) |
 | `perf_reel` | One reel's result beside its recipe: each post as a multiple of a typical post, and how other reels with the same look, layout, recipe, length, cut and mood did. | no |
-| `perf_posts` | Every post of the last days with its latest numbers (views, likes, comments, shares, saves, % watched); the best of each network marked | no |
+| `perf_posts` | Every post of the last days with its latest numbers (views, likes, comments, shares, saves, % watched), the newest 40 unless `limit` says more, or one `network`; the best of each network marked | no |
 | `youtube_channel` | Each connected YouTube channel: totals, Shorts / long / live summed, the newest uploads with views, engaged views, watch time and % watched | no |
 | `list_comments` | Comments from YouTube, Bluesky and the Facebook Page, sorted into questions (by topic), praise and spam, with the reply drafted from the owner's saved answers | no (replying is a person's action in the studio) |
+| `free_days` | The next days without a post on each network in use, and what the studio would book there (approved reels, a day and a good hour), with the tool that books each one. It books nothing: the person says yes first | no |
 | `best_times` | Which weekdays and hour bands have done best, from the project's own measured posts, on the audience's clock; names a best one only when enough posts back it; a named hour band becomes the usual posting hour in Plan posts | no |
 | `visits_by_reel` | Website visits per posted reel and network, from the project's own analytics (Umami, Plausible or GA4) reading the `utm_campaign` and `utm_source` on every posted link | no |
 | `word_bank` | How deep the word bank is: approved headlines and lines, suggestions waiting, word sets in use, and per topic the approved lines and how often each was used (thin or worn topics first); `write: true` adds what you need to write lines yourself | no |
@@ -321,6 +329,7 @@ Tests (`npm test`):
 | `short_link_clicks` | Clicks (bots apart) on the studio's short links through the project's own Shlink server, per reel and network, first day and first week | no |
 | `mentions` | Other people's recent Bluesky posts and YouTube videos that name the project, sorted into praise, question, complaint, visit, mention | no |
 | `video_ideas` | What a script can start from: the questions people ask (the ones no video answers yet first), templates for questions, games and language lessons with their fields, and what each mark means. `keep` adds a question somebody asked | yes, on this computer |
+| `read_script` | The project's explainer scripts, or one whole script to mend: read it, change it, `check_script`, then `save_script` with `replace: true` | no |
 | `check_script` | An explainer script before it is made: errors, warnings, and marks for whether people stay and press | no |
 | `save_script` | Keep a script as a draft: a whole one, or a template with your words (`learn: "th"` for a Thai lesson). `render: true` also queues the video. One that is there already under the same slug is written over only with `replace: true`. Nothing is approved or posted | yes, on this computer |
 | `check_plan` | One reel's plan before it renders: lines too fast to read, repeated pictures, an even rhythm, machine-written words; each ok, look or fix. Once rendered, also its first second: words on the first frame, and movement | no |

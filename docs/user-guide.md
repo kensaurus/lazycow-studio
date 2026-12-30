@@ -8,12 +8,14 @@ Made for people who would rather not read a manual. Every part has a short video
 
 **In short:** you give Lazycow the videos from your phone. It picks the good moments and makes one short video, with words and music. You watch it. If you like it, you say yes, and then it can go out.
 
+**Your first video takes five steps:** install, bring in your videos, make, watch, put it out. About ten minutes of your own time. The computer works alone in between: 10 to 30 minutes to install, and about ten to make the video.
+
 Good to know:
 
 - **Nothing goes out without your yes.**
 - **Your videos stay on your computer.** Lazycow looks at them. It never moves, changes or deletes them.
 - **It is free.** It asks for no card and no account. (A company with more than three people needs a [licence for one part of it](https://www.remotion.dev/docs/license).)
-- **You need a computer** with Windows 10 or 11, or a Mac with an Apple chip (M1 or newer). A phone alone is not enough.
+- **You need a computer** with Windows 10 or 11, or a Mac with an Apple chip (M1 or newer), 6 GB of memory and 9 GB of free disk. The setup checks this first. A phone alone is not enough.
 
 ## 1. Put it on your computer
 
@@ -21,13 +23,16 @@ Good to know:
 |:--|:--|
 | <a href="https://kensaur.us/lazycow/guide/#install-windows"><img src="img/howto/en/install-windows.webp" width="400" alt="Video: put it on a Windows computer"></a> | <a href="https://kensaur.us/lazycow/guide/#install-mac"><img src="img/howto/en/install-mac.webp" width="400" alt="Video: put it on a Mac"></a> |
 
-[Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip), unpack it, and open **Start Lazycow**. Your computer may warn you, because it does not know Lazycow yet. The video shows what to press.
+[Download Lazycow](https://github.com/kensaurus/lazycow-studio/releases/latest/download/Lazycow-Studio.zip), unpack it, and open **Start Lazycow**. Your computer may warn you, because it does not know Lazycow yet:
+
+- **Windows** says "Windows protected your PC". Press **More info**, then **Run anyway**.
+- **Mac** stops it the first time. Open **System Settings › Privacy & Security**, and press **Open Anyway**.
 
 A window full of writing opens. That is normal. It works for 10 to 30 minutes, the first time only. If it asks something, press the Enter key.
 
 After that, **Lazycow Studio** is on your desktop (on Windows it is a cow). It opens in the program you use for websites, but it runs on your own computer. Keep the folder you unpacked: it is the program.
 
-**Then it asks what you do.** The first page is a chat. Write one sentence, such as *I run a small bakery in Lyon called Petit Four, two videos a week, no prices*, and a small studio is built in front of you. Every question has a suggested answer you can just press. At the end you see what will be set, and press **Set it up**. Changed your mind? **Settings › Overview › Undo all**. [More about it](one-prompt-setup.md)
+**Then it asks what you do.** The first page is a chat. Write one sentence, such as *I run a small bakery in Lyon called Petit Four, two videos a week, no prices*, and a small studio is built in front of you. Every question has a suggested answer you can just press. At the end you see what will be set, and press **Set it up**. Not now? Press **Skip**. Changed your mind? **Settings › Overview › Undo all**. [More about it](one-prompt-setup.md)
 
 <a href="one-prompt-setup.md"><img src="img/one-prompt-setup.webp" width="640" alt="The chat on the left, the small studio it builds on the right"></a>
 
@@ -37,9 +42,9 @@ After that, **Lazycow Studio** is on your desktop (on Windows it is a cow). It o
 
 Press **Choose a folder** and pick the folder with your videos. Ten short ones are enough to begin.
 
-Are they still on your phone? Open **Footage › Add footage**, press **From my phone**, and point the phone's camera at the square.
+Are they still on your phone? Press **From my phone**, and point the phone's camera at the square.
 
-Do you have a camera that films all day, in the garden or over the door? On the same page, press **Add a camera's folder** and tick **Every day**. Each evening you get one short film of the day, with the date on it. It waits in **Review** for your yes. On a day when nothing happened you get none.
+Do you have a camera that films all day, in the garden or over the door? Open **Footage › Add footage**, press **Add a camera's folder** and tick **Every day**. Each evening you get one short film of the day, with the date on it. It waits in **Review** for your yes. On a day when nothing happened you get none.
 
 No videos yet? Press **Try it with a sample cafe**. You get ten photos of a cafe that does not exist, and a finished video of it.
 
@@ -47,7 +52,7 @@ No videos yet? Press **Try it with a sample cafe**. You get ten photos of a cafe
 
 <a href="https://kensaur.us/lazycow/guide/#make"><img src="img/howto/en/make.webp" width="640" alt="Video: make your first video"></a>
 
-On **Today**, press the kind of place it is about: a cafe, a guesthouse, a campsite, a shop, or any place. That is all. It takes about ten minutes. You can close the page and have a cup of tea, but leave the computer on.
+Did you tell the chat what you do? Then **Today** says "Your first video is ready to make". Press the button under it. If you skipped the chat, press the kind of place it is about: a cafe, a guesthouse, a campsite, a shop. That is all. It takes about ten minutes. You can close the page and have a cup of tea, but leave the computer on.
 
 ## 4. Watch it, and say yes
 
@@ -59,13 +64,20 @@ Your video waits in **Review**. Watch it to the end.
 - You would say it differently: press a picture under it, write your own words, and press **Use these words**.
 - It is not for you: press **Reject**. Nothing happens to your own videos.
 
+Read the words on the screen carefully. Are they true for your place? You know that. Lazycow does not.
+
+**More than one waiting?** The keys are quicker: in an explainer **←** **→** step through the scenes, **C** compares with the version before, if there is one, and **U** undoes your last yes or no (for eight seconds, or until the next one).
+
+<details>
+<summary>When you want more: a livelier start, three openings, a question at the end</summary>
+
 If it says **Starts almost still**, you can press **Open on movement**. You get a second video that begins with a livelier clip, and you keep the first.
 
 Not sure about the beginning? Press **Compare three openings**. You see three videos side by side. Only the first seconds differ. Press **Use this one** under the one you like. You can also download all three.
 
 Want people to come back? Open **End on a question** and choose one. The video ends on it, for example "Will the mountain show?". A later video shows the answer. You write the questions in **Make › Words › Questions**, and **Today** tells you when one still waits for its answer.
 
-Read the words on the screen carefully. Are they true for your place? You know that. Lazycow does not.
+</details>
 
 ## 5. Put it out
 
@@ -74,6 +86,12 @@ Read the words on the screen carefully. Are they true for your place? You know t
 - **By hand:** press **Send to my phone**, point the phone's camera at the square, and post the video in the app you always use.
 - **By itself, on YouTube and Facebook:** press **Connect an account** and choose one. The page shows you each step. You do this once; count on ten minutes for YouTube. After that, every video you approve gets a day and a time: at most one a day, and five a week. Leave the computer on at those times.
 - **Instagram, TikTok and the others** want you to press the button yourself. The studio has the video and the words ready, and you post them by hand, as above.
+
+**Is something going out every day?** Open **Post**. It shows eight weeks at a glance, with the first empty day; **Today** tells you when approved videos are ready and one of the next seven days is empty.
+
+- **Fill 3 empty days** (or as many as you have) shows a proposal. Leave out what you do not want. Nothing is booked before you press the button under it.
+- **12 approved videos have no day: why?** tells you why each video is not used: it repeats what people just saw, it is for another season, or the week is full.
+- **Booked, not approved** lists videos that changed after they were booked. Watch each one, then press **Approve and swap**.
 
 After your first **Approve**, a card asks to see your reel. It opens a page on GitHub with the questions ready; you add your link and send it, if you like. Lazycow sends nothing by itself.
 
@@ -108,6 +126,7 @@ What should you film? **Footage › What to film** has a list. Short is good: ho
 
 ## More, when you want it
 
+- [Which one are you?](use-cases.md): a cafe, a guesthouse, a teacher, an app and more, each with the sentence to write
 - [Your first reel](first-reel.md): the same way, step by step, on one page to print
 - [Filming guide](filming-guide.md): how to hold the phone, and what works
 - [Handbook](handbook.md): every page and every setting, to look things up in

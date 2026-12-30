@@ -28,7 +28,7 @@
  */
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -37,12 +37,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { ONLY_FOOTAGE } from "./dropbox.mjs";
 import { withLimit, tiktokVideoUrl } from "./helper.mjs";
 import { setLinkWanted, autoReconnect, checkLinkedInBooked, closeHelper, configureHelper, extensionConnected, handOver, headlineOf, inLane, PER_WEEK, PERF_NETWORKS, readPerf, rememberListing, postFor, schedule as helperSchedule, scheduleRefusal, readOutcome, unschedule as helperUnschedule, UNSCHEDULERS } from "./helper.mjs";
-import { followJob } from "./job-lines.mjs";
+import { followJob, whenEnded } from "./job-lines.mjs";
 import { shelfPrefix, shelveOld } from "./shelf.mjs";
 import { addJob, buildId, folderBytes, freeDiskBytes, judgeSystem, LIMITS, medianSeconds, etaSeconds, probeEncoders, recentJobs, resolveTool, systemFacts } from "./health.mjs";
-import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, YT_PER_DAY } from "./swap.mjs";
+import { bookedBeforeNewWords, classify, pickNext, noteStart, noteResult, renderedSince, REPLACEABLE, SOON_MS, YT_PER_DAY } from "./swap.mjs";
 import { AUTO_NETS, bookingHours, CHROME_NETS, chromeOn, fitsNetwork, NET_RULES, NO_CHROME, asksFirst, planAhead, postSlots, readyMap, retryAfter, switchedOff, todayIn, withAccount, withChrome } from "./autoplan.mjs";
-import { networkId, pageNets, SIGNIN as SIGNIN_NETS, usePlugins } from "./networks.mjs";
+import { netName, networkId, pageNets, SIGNIN as SIGNIN_NETS, usePlugins } from "./networks.mjs";
 import { pluginChannels } from "./plugins.mjs";
 import { defaultProjectsDir, isRanch, ranchOverlay } from "../shared/ranch.mjs";
 import { extraRoutes } from "./routes/extras.mjs";
@@ -57,6 +57,8 @@ import { vlogsRoutes } from "./routes/vlogs.mjs";
 import { productRoutes } from "./routes/product.mjs";
 import { youtubeRoutes } from "./routes/youtube.mjs";
 import { connectionsRoutes } from "./routes/connections.mjs";
+import { firstBooking, inOrder, placeOf } from "./render-line.mjs";
+import { manifestReader } from "./manifests.mjs";
 import { postsRoutes } from "./routes/posts.mjs";
 import { chromeRoutes } from "./routes/chrome.mjs";
 import { workspacesRoutes } from "./routes/workspaces.mjs";
@@ -88,7 +90,7 @@ import { stillToGo, waitsForReview } from "./counts.mjs";
 import { contentsOf, inUseBy } from "./contents.mjs";
 import { createHelp, NOT_SURE } from "./chat-help.mjs";
 import { guideOf } from "./guide.mjs";
-import { createStore as problemStore, backupsDue, findProblems, isNumbersJob, numbersJobProblem, readErrors, setZone, signedOutProblem, supersededHelperRuns } from "./problems.mjs";
+import { createStore as problemStore, backupsDue, bookedUnapproved, findProblems, isNumbersJob, numbersJobProblem, postJobProblem, readErrors, setZone, signedOutProblem, supersededHelperRuns } from "./problems.mjs";
 import { limitMs, pythonService } from "./service.mjs";
 import { dailyShorts } from "./daily.mjs";
 import { dueGate, dueNow, fileStamp, MOST_STARTS, passingFailure, resumable, shorterLog, silentFor, waitLonger, writeWhole } from "./recovery.mjs";
@@ -101,7 +103,8 @@ import { assemblePage, linkedPage, packed, pageFile, pageFiles, withNets, withRe
 import { createDoor, doorFile, doorPort, passedOn, signInPage, tailscale } from "./door.mjs";
 import { lastError, pythonRunner, resultOf, shareRuns, spareCount } from "./py.mjs";
 import { firstStartRead } from "./first-start.mjs";
-import { approvalRefusal, authFailLine, authLimiter, clientIp, foreign, insideRoots, isSlug, keepPrivate, localPlaces, MIN_TOKEN, onNetwork, overHttps, pathKey, plainLines, plainReel, proxyPeer, strayPath, NET_RX, ownFiles, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
+import { keepPrevious, previousOf } from "./previous.mjs";
+import { approvalRefusal, authFailLine, authLimiter, clientIp, foreign, insideRoots, isSlug, keepPrivate, localPlaces, MIN_TOKEN, onNetwork, overHttps, pathKey, plainLines, plainReel, proxyPeer, strayPath, NET_RX, parseRange, readJson, refusal, rejectOptions, serverMode, SLUG_RX, tokenAttempt, tokenCookie, tokenOk, trustRules, wordsRefusal, reviewIsStale, wordsKeyOf } from "./trust.mjs";
 
 /** What kind of reel a make request may ask for (py/studio/premise.py PARTS, besides cut), each also "auto". */
 export const PREMISE_PARTS = { format: ["none", "countdown", "timeline", "pov", "report"], sound: ["music", "ambient", "under"], text: ["captions", "single", "stack", "topline"] };
@@ -119,7 +122,7 @@ const PORT = /^\d{4,5}$/.test(process.env.STUDIO_PORT || "") ? Number(process.en
 if (process.env.STUDIO_PORT && String(PORT) !== process.env.STUDIO_PORT) console.error(`STUDIO_PORT is "${process.env.STUDIO_PORT.slice(0, 40)}", which is not a port of four or five digits: using ${PORT}.`);
 /* What this process is serving. If the files change on disk later, /api/health says the server is stale. */
 // The server's own code: a change here needs a restart. The page has its own fingerprint (pageBuild), which open pages watch.
-const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs"].map((f) => join(ROOT, "server", f))];
+const SERVED = [SELF, ...["health.mjs", "helper.mjs", "trust.mjs", "chrome-bridge.mjs", "dropbox.mjs", "pickup.mjs", "swap.mjs", "autoplan.mjs", "problems.mjs", "opening.mjs", "render-line.mjs", "manifests.mjs", "job-lines.mjs", "shared-reads.mjs", "service.mjs", "recovery.mjs", "daily.mjs", "py.mjs", "tiles.mjs", "uiprefs.mjs", "ui.mjs", "first-start.mjs", "sample.mjs", "counts.mjs", "door.mjs", "quantum.mjs", "routes/anywhere.mjs", "api-page.mjs", "game.mjs", "routes/game.mjs", "notify.mjs", "agent-check.mjs", "agent-log.mjs", "api-errors.mjs", "assistant.mjs", "routes/assistant.mjs", "setup.mjs", "setup-chat.mjs", "chat-help.mjs", "chat-wish.mjs", "guide.mjs", "routes/setup.mjs", "routes/agent.mjs", "routes/extras.mjs", "routes/projects.mjs", "routes/ai.mjs", "routes/vlogs.mjs", "routes/product.mjs", "routes/youtube.mjs", "routes/connections.mjs", "networks.mjs", "plugins.mjs", "routes/plugins.mjs", "routes/posts.mjs", "routes/chrome.mjs", "routes/workspaces.mjs", "routes/explainers.mjs", "routes/pulls.mjs", "routes/stills.mjs", "routes/footage.mjs", "routes/words.mjs", "routes/versions.mjs", "routes/asks.mjs", "routes/results.mjs", "routes/editor.mjs", "routes/settings.mjs", "routes/reels.mjs", "routes/activity.mjs", "routes/notify.mjs", "previous.mjs"].map((f) => join(ROOT, "server", f))];
 // The page: server/editor.html (the shell) and its parts in server/ui, joined by server/ui.mjs on every load.
 const BUILD = buildId(SERVED);
 /* The page is the one this server started with: a page from newer files over an older server asked it for things it did not
@@ -161,14 +164,25 @@ const FILE_ENV_BASE = { ...FILE_ENV };  // .env as written, before a project ove
    STUDIO_HOME/workspaces.json; "main" is the one .env describes. Switching restarts the server on the other folder. */
 const HOME_DIR = process.env.STUDIO_HOME || FILE_ENV.STUDIO_HOME || join(homedir(), ".lazycow");
 const WS_FILE = join(HOME_DIR, "workspaces.json");
+let wsLast = "";  // the list as it was read last
 const WS_COLORS = ["#2f7d4f", "#2563eb", "#c2410c", "#9333ea", "#0e7490", "#be123c", "#a16207", "#4d7c0f"];
 function readWorkspaces() {
   try {
     const w = JSON.parse(readFileSync(WS_FILE, "utf8"));
-    return { active: typeof w.active === "string" ? w.active : "main", list: Array.isArray(w.list) ? w.list : [], gone: Array.isArray(w.gone) ? w.gone : [] };  // gone: taken off the list, files kept
-  } catch { return { active: "main", list: [], gone: [] }; }
+    const list = { active: typeof w.active === "string" ? w.active : "main", list: Array.isArray(w.list) ? w.list : [], gone: Array.isArray(w.gone) ? w.gone : [] };  // gone: taken off the list, files kept
+    wsLast = JSON.stringify(list);
+    return list;
+  } catch (e) {
+    // There, but not readable (another program has it open, half a file after a power cut): never taken for "no projects",
+    // because the next change would write that over the list of every project. A damaged one is set aside under a new name.
+    if (e.code !== "ENOENT") {
+      if (e instanceof SyntaxError) try { copyFileSync(WS_FILE, `${WS_FILE}.damaged`); console.error(`[projects] ${WS_FILE} is damaged: a copy is kept as workspaces.json.damaged`); } catch { /* read only */ }
+      if (wsLast) return JSON.parse(wsLast);
+    }
+    return { active: "main", list: [], gone: [] };
+  }
 }
-function writeWorkspaces(w) { mkdirSync(HOME_DIR, { recursive: true }); writeFileSync(WS_FILE, JSON.stringify(w, null, 2)); }
+function writeWorkspaces(w) { writeWhole(WS_FILE, JSON.stringify(w, null, 2)); wsLast = JSON.stringify({ gone: [], ...w }); }
 const WS = readWorkspaces();
 /* STUDIO_PROJECT=<id> pins this studio to one project, whatever is open in the main one: a second studio (with
    STUDIO_PORT, usually STUDIO_QUIET=1) where another project is worked on side by side. It never switches. */
@@ -232,7 +246,7 @@ const PROXIES = join(DATA, "proxies", "lib");
 // The drafts folder too: a project other than the ranch keeps them in DATA/drafts (py/studio/reels.py DRAFTS), and the
 // post panel's video there answered 403, a black player (the ranch's drafts sit under MEDIA).
 const ALLOWED = [RENDERS, join(DATA, "review"), join(DATA, "library"), join(DATA, "keyframes"), join(DATA, "thumbs"), join(DATA, "audio"), PROXIES, join(ROOT, "public", "mezz"), MEDIA,
-  pick("STUDIO_DRAFTS", join(DATA, "drafts")), join(DATA, "versions"), join(DATA, "stills"), join(DATA, "explainers", "sheets"), join(DATA, "explainers", "voice"),
+  pick("STUDIO_DRAFTS", join(DATA, "drafts")), join(DATA, "versions"), join(DATA, "previous"), join(DATA, "stills"), join(DATA, "explainers", "sheets"), join(DATA, "explainers", "voice"),
   join(DATA, "product")]
   .map(pathKey);  // folded where the file system ignores case (server/trust.mjs)
 const HOUSE = ["view", "fire", "field", "winter"];
@@ -290,7 +304,7 @@ function buildVlogs(from, to) {
   vlogChain = from < to ? { next: from + 1, last: to } : null;
   return startTask(`vlog-${from}`, "vlog", ["vlog", "build", String(from)], from < to ? () => {
     if (restartPending || pendingSwitch) {  // a restart or a project switch waits only for this part: the rest of the chain
-      writeFileSync(CHAIN_FILE, JSON.stringify({ next: from + 1, last: to }));  // carries on after a restart, or when this project is open again
+      writeWhole(CHAIN_FILE, JSON.stringify({ next: from + 1, last: to }));  // carries on after a restart, or when this project is open again
       vlogChain = null;
       return restartPending ? restartWhenIdle() : undefined;  // the switch timer sees nothing running and switches
     }
@@ -400,7 +414,7 @@ async function summaryView() {
   const ws = workspacesView(), id = ACTIVE_WS?.id || "main", me = ws.list.find((x) => x.id === id) || {};
   let reels = null, posts = null, own = null, toReview = [];
   try {
-    const o = await ask({ cmd: "overview" });
+    const o = await sharedRead("overview", () => ask({ cmd: "overview" }));  // the page asks for the same list: one look for both
     own = new Set((o.reels || []).map((r) => r.slug));
     const mine = (o.reels || []).filter((r) => !r.house);
     toReview = mine.filter((r) => waitsForReview(r, { busy: [...jobs.values()].some((j) => j.slug === r.slug && ["queued", "running"].includes(j.status)) }));
@@ -408,7 +422,7 @@ async function summaryView() {
       rejected: mine.filter((r) => r.status === "rejected").length };
   } catch { /* the helper is starting: no counts this time */ }
   try {
-    const rows = await ask({ cmd: "posts" });
+    const rows = await sharedRead("posts", () => ask({ cmd: "posts" }));
     // the posting log is one for every project: count this project's reels and long videos only
     try { for (const v of vlogsView().parts || []) own?.add(v.slug); } catch { /* no long videos */ }
     const list = (Array.isArray(rows) ? rows : rows?.posts || []).filter((x) => !own || own.has(x.slug));
@@ -532,7 +546,7 @@ const SWITCH_FILE = join(HOME_DIR, "switch-pending.json");
 let pendingSwitch = PINNED ? null : (() => { try { const v = JSON.parse(readFileSync(SWITCH_FILE, "utf8")); return v && typeof v.id === "string" ? v : null; } catch { return null; } })();
 function setPending(v) {
   pendingSwitch = v;
-  try { if (v) writeFileSync(SWITCH_FILE, JSON.stringify(v)); else unlinkSync(SWITCH_FILE); } catch { /* none to remove */ }
+  try { if (v) writeWhole(SWITCH_FILE, JSON.stringify(v)); else unlinkSync(SWITCH_FILE); } catch { /* none to remove */ }
 }
 setInterval(() => {
   if (!timeToOpen(pendingSwitch, [...jobs.values()], lineIsBack)) return;
@@ -707,8 +721,7 @@ function setNetwork(id, { on, account, trial, chrome, friends }) {
   if (id === "instagram" && trial !== undefined) { if (typeof trial === "boolean") o.igTrial = trial; else delete o.igTrial; }
   if (typeof chrome === "boolean") o = withChrome(o, id, chrome, existed);
   if (id === "line-oa" && friends !== undefined) { if (friends > 0) o.line = { ...(o.line || {}), friends }; else delete o.line; }
-  mkdirSync(DATA, { recursive: true });
-  writeFileSync(own, JSON.stringify(o, null, 2));
+  writeWhole(own, JSON.stringify(o, null, 2));
 }
 
 /* A one-off studio CLI call in its own process. It never blocks the server (other requests, the live updates and
@@ -995,7 +1008,7 @@ function autoRuns() { try { return JSON.parse(readFileSync(AUTO_FILE, "utf8")) |
 function noteRun(what, data) {
   const s = autoRuns();
   s[what] = { when: new Date().toISOString(), day: localDay(), ...data };
-  try { writeFileSync(AUTO_FILE, JSON.stringify(s)); } catch { /* best effort */ }
+  try { writeWhole(AUTO_FILE, JSON.stringify(s)); } catch { /* best effort */ }
   return s[what];
 }
 const settleJob = async (j, ms) => { const t0 = Date.now(); while (j && ["queued", "running"].includes(j.status) && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 2000)); return j; };
@@ -1071,8 +1084,11 @@ async function approveExplainers(why = "timer") {
   try {
     // An explainer whose render is queued or running waits for that render (it replaces the one there now).
     const rendering = [...jobs.values()].filter((j) => j?.slug && ["queued", "running"].includes(j.status)).map((j) => j.slug).filter((x) => isSlug(x));
-    const r = await pyResult(["explainer", "approve-checked", ...(rendering.length ? ["--rendering", rendering.join(",")] : [])], null, 20 * 60_000);
-    const approved = r.approved || [], held = (r.held || []).slice(0, 60);
+    // A person took the answer back (studio.review_actions TAKEN_BACK): it waits for a person, never for this.
+    const back = new Set((await reviewRows()).filter((x) => x.status === "rendered" && x.notes === "answer taken back").map((x) => x.slug.replace(/^story-/, "")).filter((x) => isSlug(x)));
+    const wait = [...new Set([...rendering, ...back])];
+    const r = await pyResult(["explainer", "approve-checked", ...(wait.length ? ["--rendering", wait.join(",")] : [])], null, 20 * 60_000);
+    const approved = r.approved || [], held = (r.held || []).slice(0, 60).map((/** @type {any} */ h) => (back.has(h.slug) && !rendering.includes(h.slug) ? { ...h, why: "you took your answer back: it waits for you" } : h));
     const run = noteRun("approve", { why, approved, held, error: null });
     if (approved.length) writeEvent("note", { text: `Approved ${approved.length} explainer${approved.length === 1 ? "" : "s"} that pass the fact check by itself${held.length ? `; ${held.length} wait in Review (Post › Runs by itself)` : ""}.` });
     return run;
@@ -1095,8 +1111,9 @@ async function questionGone(slug) {
 }
 /* The next days' bookings from the approved reels (server/autoplan.mjs). confirm: false = what it would book. */
 let planning = null;
-async function autoPlan({ confirm = true, why = "timer" } = {}) {
-  if (planning) return confirm ? { busy: true } : planning.then(() => autoPlan({ confirm: false, why }));
+/** days: how far a proposal looks (confirm: false); the daily plan itself keeps to its setting. */
+async function autoPlan({ confirm = true, why = "timer", days = 0 } = {}) {
+  if (planning) return confirm ? { busy: true } : planning.then(() => autoPlan({ confirm: false, why, days }));
   const run = (async () => {
     if (confirm) await approveExplainers(why);  // explainers that pass every check join the approved reels first (off by default)
     const st = (await liveSettings()).plan;
@@ -1117,11 +1134,11 @@ async function autoPlan({ confirm = true, why = "timer" } = {}) {
     const after = asksFirst(inputs);
     const reels = ms.map((m) => ({ slug: m.slug, headline: headlineOf(m, m.channels?.[0]), networks: chosen.filter((n) => fitsNetwork(m, n, spec)),
       score: sig.scores[m.slug], seconds: m.durationSec, fresh: inputs?.[m.slug]?.fresh, clips: inputs?.[m.slug]?.clips }));
-    const plan = planAhead({ reels, networks: chosen.filter((n) => ready[n]), posts, timeZone: tz, line: { friends: spec.channels.find((c) => c.id === "line-oa")?.friends || 0 }, aheadDays: st.aheadDays,
+    const plan = planAhead({ reels, networks: chosen.filter((n) => ready[n]), posts, timeZone: tz, line: { friends: spec.channels.find((c) => c.id === "line-oa")?.friends || 0 }, aheadDays: (!confirm && days) || st.aheadDays,
       tiktokAheadDays: st.tiktokAheadDays, youtubeLeft: Math.max(0, YT_PER_DAY - autoReplaceState().yt), stalled: sig.stalled, unearned: sig.unearned || [], unseen: sig.unseen || [], themeDays: st.themeDays ?? 3,
       slots: postSlots(spec, tz, sig.bestHour), perDay: { tiktok: st.tiktokPerDay ?? 1 }, footage, after, seen, perWeek: st.perWeek ?? PER_WEEK, explainerSlot: st.explainerSlot === true });  // channels.json hours, every 4th booking at another one (BL-102); TikTok up to 4 a day
     const waiting = chosen.filter((n) => n in ready && !ready[n]);  // Instagram without its connection is not waited on
-    if (!confirm) return { dryRun: true, ...plan, waiting, approved: reels.length };
+    if (!confirm) return { dryRun: true, ...plan, waiting, approved: reels.length, days: days || st.aheadDays };
     for (const s of plan.skipped.filter((x) => x.stalled || x.unearned)) console.log(`[auto-plan] ${s.network} ${s.why}`);
     const batch = { signin: new Set() };
     let booked = 0;
@@ -1352,7 +1369,7 @@ function startAi(input, render) {
       job.result = r.data;
       Object.assign(job, { status: "done", stage: job.stages, done: 1, of: 1, label: r.data.summary || "finished" });
       if (render && (r.data.notes || []).length) {
-        try { startRender(r.data.slug); job.label += " Rendering it now."; } catch (e) { job.lines.push(e.message); }
+        try { startRender(r.data.slug, "build", { fresh: true }); job.label += " Rendering it now."; } catch (e) { job.lines.push(e.message); }
       }
     } else {
       job.status = "error";
@@ -1363,8 +1380,7 @@ function startAi(input, render) {
     recordJob(job);
     broadcast("job", job, true);
   };
-  child.on("exit", finish);
-  child.on("error", (e) => { err += e.message; finish(null); });
+  whenEnded(child, (code, e) => { if (e) err += e.message; finish(code); });
   child.stdin.end(JSON.stringify(input));
   return job;
 }
@@ -1429,14 +1445,16 @@ const jobs = new Map();
 const queue = [];
 let running = null;
 /* The render queue survives a restart: what is running and waiting is written to renders/queue.json on every change
-   and queued again when the server starts (the interrupted render first). A reel stopped by hand is not resumed. */
+   and queued again when the server starts (what a person put first, then the interrupted render: render-line.mjs). A reel stopped by hand is not resumed. */
 const QUEUE_FILE = join(RENDERS, "queue.json");
-let noRoom = [];  // read back at the start, but the disk was too full to start them: they stay written down
+let lineHeld = "";  // why the line stands still although videos wait: the disk is too full (pump)
+let booked = new Map();  // the first day each reel is needed (render-line.mjs), read again when bookings may have changed
 let queueFrozen = false, lineIsBack = QUIET;  // until the line of before the start was read back, nothing is written over it
 function saveQueue() {
   if (queueFrozen || !lineIsBack) return;
-  const list = [...(running && !running.cancelled ? [running] : []), ...queue].filter((j) => QUEUE_KINDS.includes(j.kind)).map((j) => ({ slug: j.slug, kind: j.kind, ...(j.unlessApproved ? { unlessApproved: true } : {}), ...(j.starts ? { starts: j.starts } : {}), ...(j.tries ? { tries: j.tries } : {}) }));
-  try { writeWhole(QUEUE_FILE, JSON.stringify([...list, ...noRoom])); } catch { /* resuming is a convenience */ }
+  const list = [...(running && !running.cancelled ? [running] : []), ...queue].filter((j) => QUEUE_KINDS.includes(j.kind)).map((j) => ({ slug: j.slug, kind: j.kind, ...(j.unlessApproved ? { unlessApproved: true } : {}), ...(j.starts ? { starts: j.starts } : {}), ...(j.tries ? { tries: j.tries } : {}),
+    queued: j.queued, ...(j.front ? { front: j.front } : {}), ...(j === running || j.resumed ? { resumed: true } : {}) }));
+  try { writeWhole(QUEUE_FILE, JSON.stringify(list)); } catch { /* resuming is a convenience */ }
 }
 /** A restart somebody asked for: the render it interrupts did nothing wrong, so this start does not count. */
 function keepQueue() { if (running?.starts) running.starts--; saveQueue(); queueFrozen = true; }
@@ -1446,17 +1464,31 @@ function leftAlone(e) {
     lines: [`The studio stopped ${MOST_STARTS} times while this was being made, so it was not started again by itself. Open the reel and press Make again.`] };
   jobs.set(e.slug, job); recordJob(job); broadcast("job", job, true);
 }
-function restoreQueue() {
+const LINE_TRIES = 30;  // a minute, two seconds apart
+function restoreQueue(tries = 0) {
   if (QUIET) return;  // STUDIO_QUIET: a second studio for looking only (nothing runs by itself)
   let list = [];
-  try { list = JSON.parse(readFileSync(QUEUE_FILE, "utf8")); } catch { /* no line was kept */ }
+  try { list = JSON.parse(readFileSync(QUEUE_FILE, "utf8")); } catch (e) {
+    // There, but not readable: never taken for an empty line, which would be written over it. Another program may hold it for a
+    // moment, so it is read again (nothing is made or written until then); a damaged one is set aside, and a person is told.
+    if (e.code !== "ENOENT") {
+      if (!(e instanceof SyntaxError) && tries < LINE_TRIES) { setTimeout(restoreQueue, 2000, tries + 1); return; }
+      const aside = `${QUEUE_FILE}.damaged`;
+      try { renameSync(QUEUE_FILE, aside); } catch { /* still held: the line goes on without it */ }
+      console.error(`[line] ${QUEUE_FILE} could not be read (${e.message || e}): set aside as queue.json.damaged`);
+      PROBLEMS.record({ id: "line:lost", level: "amber", title: "The list of videos waiting to be made could not be read", detail: `Videos that waited are not made by themselves. Open them and press Make again. The old list is kept as ${aside}.`, fix: { label: "See the videos", href: "#/making" }, dismissable: true,
+        ja: { title: "制作待ちの動画の一覧を読み込めませんでした", detail: `待っていた動画は自動では作られません。動画を開いて、もう一度作成してください。元の一覧は${aside}に残してあります。`, fix: "動画を見る" } });
+      writeEvent("problems", { count: PROBLEMS.open().length });
+    }
+  }
   let n = 0, left = 0;
   for (const e of Array.isArray(list) ? list : []) {
-    try { if (isSlug(e.slug) && QUEUE_KINDS.includes(e.kind) && (e.kind !== "product" || pvParse(e.slug))) { if (!resumable(e)) { leftAlone(e); left++; continue; } startRender(e.slug, e.kind, { unlessApproved: !!e.unlessApproved, starts: e.starts, tries: e.tries }); n++; } } catch (err) { if (/** @type {any} */ (err).status === 507) noRoom.push(e); /* anything else that cannot render now is skipped */ }
+    try { if (isSlug(e?.slug) && QUEUE_KINDS.includes(e.kind) && (e.kind !== "product" || pvParse(e.slug))) { if (!resumable(e)) { leftAlone(e); left++; continue; } startRender(e.slug, e.kind, { unlessApproved: !!e.unlessApproved, starts: e.starts, tries: e.tries, back: { queued: Number(e.queued) || Date.now(), ...(Number(e.front) ? { front: Number(e.front) } : {}), ...(e.resumed ? { resumed: true } : {}) } }); n++; } } catch (err) { console.error(`[line] ${e?.slug} was not taken back: ${/** @type {any} */ (err).message || err}`); }
   }
   lineIsBack = true;
+  pump();
   saveQueue();
-  if (noRoom.length) console.log(`${noRoom.length} not resumed: the disk is too full. They wait for the next start.`);
+  sortLineSoon();
   if (n) console.log(`resumed ${n} render${n === 1 ? "" : "s"} from before the restart`);
 }
 setTimeout(restoreQueue, 2500);
@@ -1511,42 +1543,88 @@ function slugGuard(slug) {
 /* fresh: the plan has just changed, so a render that runs already may have read the old one: another follows it.
    unlessApproved: asked for by a page or a tool that must not touch an approved reel, also when it was approved while the
    job waited its turn (py/studio/__main__.py --unless-approved). */
-function startRender(slug, kind = "build", { fresh = false, unlessApproved = false, starts = 0, tries = 0, first = false } = {}) {
+function startRender(slug, kind = "build", { fresh = false, unlessApproved = false, starts = 0, tries = 0, back = null } = {}) {
   slugGuard(slug);
-  diskGuard();
+  if (!back && !tries) diskGuard();  // one that was in the line already waits there for room (pump)
   const prev = jobs.get(slug);
   // A job being stopped is not busy: a new render asked for meanwhile queues behind it instead of vanishing.
   if (prev && !prev.cancelled && (prev.status === "queued" || prev.status === "running") && prev.kind === kind) {
     if (fresh && prev.status === "running") prev.again = { unlessApproved };
+    if (!unlessApproved && prev.status === "queued") delete prev.unlessApproved;  // the same video, now asked for by a person
     return prev;
   }
+  const was = prev?.status === "queued" ? prev : null;  // sound only, now the whole video: it keeps its place
   if (prev?.status === "queued") queue.splice(queue.indexOf(prev), 1);
-  const job = { slug, kind, status: "queued", queued: Date.now(), lines: [], stage: 0, stages: kind === "product" ? 4 : 7, done: 0, of: 0, label: kind === "remix" ? "waiting to mix sound" : "waiting its turn", ...(unlessApproved ? { unlessApproved } : {}), starts: Number(starts) || 0, tries: Number(tries) || 0 };
+  const job = { slug, kind, status: "queued", queued: Date.now(), lines: [], stage: 0, stages: kind === "product" ? 4 : 7, done: 0, of: 0, label: kind === "remix" ? "waiting to mix sound" : "waiting its turn", ...(unlessApproved ? { unlessApproved } : {}), starts: Number(starts) || 0, tries: Number(tries) || 0,
+    ...(was ? { queued: was.queued, ...(was.front ? { front: was.front } : {}) } : {}), ...(back || {}) };
   jobs.set(slug, job);
-  noRoom = noRoom.filter((e) => e.slug !== slug);
-  if (first) queue.unshift(job); else queue.push(job);
+  queue.push(job);
+  sortLine();
   pump();
   saveQueue();
+  if (job.status === "queued" && !back) sortLineSoon();  // it may be booked: the log is asked behind this answer
   return job;
 }
-/** The same render once more, first in the line. False when it cannot start (a full disk). */
+/** The line in its order (render-line.mjs). The page is told about each video whose place changed. */
+function sortLine() {
+  const was = queue.map((j) => j.slug).join(" ");
+  queue.splice(0, queue.length, ...inOrder(queue, booked));
+  return was !== queue.map((j) => j.slug).join(" ");
+}
+let lineAsked = null;
+/** Reads the bookings again and puts the line in order: after a booking, a move, a job that may have booked something. */
+function sortLineSoon() {
+  lineAsked ||= setTimeout(async () => {
+    lineAsked = null;
+    if (!queue.length) return;
+    const before = JSON.stringify(queue.map((j) => placeOf(j, booked, AUDIENCE_TZ)));
+    try { booked = firstBooking(await sharedRead("posts", () => ask({ cmd: "posts" }))); } catch { return; }  // the order stays as it was; asked again in a minute
+    if (!sortLine() && before === JSON.stringify(queue.map((j) => placeOf(j, booked, AUDIENCE_TZ)))) return;
+    saveQueue();
+    for (const j of queue) broadcast("job", j, true);
+  }, 300);
+}
+/** A person puts one video first (on: false: back to its own place). The one being made is not stopped for it. */
+function putFirst(slug, on = true) {
+  const job = jobs.get(slug);
+  if (!job || !queue.includes(job)) return job || null;
+  if (on) job.front = Math.max(Date.now(), ...queue.map((j) => (j.front || 0) + 1)); else delete job.front;
+  sortLine(); saveQueue();
+  for (const j of queue) broadcast("job", j, true);
+  return job;
+}
+/** The same render once more, before everything nobody asked for by hand. False when it cannot start. */
 function tryAgain(job) {
   const why = job.lines.slice(-1)[0] || "it ended without a word";
-  try { startRender(job.slug, job.kind, { unlessApproved: !!job.unlessApproved, tries: 1, first: true }).lines.push(`Trying again by itself after: ${why}`); }
+  try { startRender(job.slug, job.kind, { unlessApproved: !!job.unlessApproved, tries: 1, back: job.front ? { front: job.front } : null }).lines.push(`Trying again by itself after: ${why}`); }
   catch (e) { job.lines.push(String(e.message || e)); return false; }
   console.log(`[again] ${job.kind} ${job.slug}: ${why}`);
   return true;
 }
 function pump() {
-  if (running || !queue.length || holdsLine(pendingSwitch)) return;  // another project opens next: the line goes on when this one is back
+  if (running || queueFrozen || !queue.length || !lineIsBack || holdsLine(pendingSwitch)) return;  // another project opens next: the line goes on when this one is back
+  if (!roomForNext()) return;
   const job = queue.shift();
+  delete job.front; delete job.resumed;
   running = job;
   job.starts = (job.starts || 0) + 1;  // written down before it starts: what stops the studio is found by it
   saveQueue();
-  mkdirSync(RENDERS, { recursive: true });
   // A product video (py/studio/product.py) waits in the same line: one render at a time, whatever it is.
   const args = job.kind === "remix" ? ["reels", "--remix", job.slug] : job.kind === "product" ? ["product", "build", job.slug] : job.kind === "openings" ? ["openings", "make", "--slug", job.slug.slice(9)] : ["reels", "--build", job.slug, ...(job.unlessApproved ? ["--unless-approved"] : [])];
-  const child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env: ENV, detached: process.platform !== "win32", windowsHide: true });
+  // An approved video is written over by its new render: one old copy stays for Review (server/previous.mjs).
+  if (["build", "remix"].includes(job.kind)) keepPrevious(DATA, job.slug, async () => !approvalRefusal(await reviewRows(), job.slug)).catch((e) => console.error(`[previous] ${job.slug}: ${e.message || e}`));
+  let child;
+  try {
+    mkdirSync(RENDERS, { recursive: true });
+    child = spawn(PY, ["-m", "studio", ...args], { cwd: ROOT, env: ENV, detached: process.platform !== "win32", windowsHide: true });
+  } catch (e) {  // a drive that is gone, no memory for one more program: this one ends, the line goes on
+    running = null;
+    Object.assign(job, { status: "error", started: Date.now(), ended: Date.now() });
+    job.lines.push(`could not start: ${e.message}`);
+    recordJob(job); broadcast("job", job, true);
+    setImmediate(() => { pump(); saveQueue(); });
+    return;
+  }
   Object.defineProperty(job, "child", { value: child, enumerable: false, configurable: true });
   Object.assign(job, { status: "running", started: Date.now(), label: job.kind === "remix" ? "mixing sound" : "starting" });
   broadcast("job", job);
@@ -1600,9 +1678,25 @@ function pump() {
     pump();
     saveQueue();
   };
-  child.on("exit", finish);
-  child.on("error", (err) => { job.lines.push(`could not start: ${err.message}`); finish(null); });
+  whenEnded(child, (code, err) => { if (err) job.lines.push(`could not start: ${err.message}`); finish(code); });
 }
+/** Is there room for one more video? A disk that filled up failed every waiting video, one after the other; now the line
+ *  waits and goes on by itself when there is room again. */
+function roomForNext() {
+  let why = "";
+  try { diskGuard(); } catch (e) { why = e.message; }
+  if (why && !lineHeld) {
+    console.error(`[line] held: ${why}`);
+    PROBLEMS.record({ id: "line:disk", level: "red", dismissable: false, title: `The disk is full: ${queue.length} video${queue.length === 1 ? " waits" : "s wait"} for room`,
+      detail: `${why.replace(/, then try again\.$/, ".")} Making goes on by itself when there is room.`, fix: { label: "What to clean up", href: "#/keys/general" },
+      ja: { title: `ディスクの空きが足りません：動画${queue.length}本が待っています`, detail: `スタジオの保存先（${DATA}）の空きを増やしてください。空きができると、続きは自動で作ります。`, fix: "片付けるものを見る" } }, 30);
+    writeEvent("problems", { count: PROBLEMS.open().length });
+  }
+  if (!why && lineHeld && PROBLEMS.clear("line:disk")) writeEvent("problems", { count: PROBLEMS.open().length });
+  lineHeld = why;
+  return !why;
+}
+setInterval(() => { if (queue.length) { if (!running) { pump(); saveQueue(); } sortLineSoon(); } }, 60_000).unref();
 setInterval(() => { if (running?.status === "running") broadcast("job", running, true); }, 1000);
 /* A render says something every few seconds, and its quiet steps (ffmpeg) end at their own limit of 15 minutes. Quiet for
    much longer, it hangs, and everything behind it would wait for ever. The same for the footage watch: one that hangs (a
@@ -1611,6 +1705,7 @@ setInterval(() => { if (running?.status === "running") broadcast("job", running,
 const QUIET_RENDER_MS = limitMs(ENV.STUDIO_QUIET_RENDER_MIN, 45) * 60, QUIET_WATCH_MS = limitMs(ENV.STUDIO_QUIET_WATCH_MIN, 120) * 60;
 setInterval(() => {
   for (const [job, most] of [[running, QUIET_RENDER_MS], [jobs.get("footage"), QUIET_WATCH_MS]]) {
+    if (job?.child && job.cancelled && job.status === "running" && job.ended == null) { killTree(job.child); continue; }  // stopped by hand, still there a minute later
     if (!job?.child || job.cancelled || job.stuck || (job.kind !== "watch" && job !== running) || silentFor(job) < most) continue;
     job.stuck = `It hung: nothing was heard from it for ${Math.round(most / 60_000)} minutes, so it was stopped.`;
     console.error(`[stuck] ${job.kind} ${job.slug}`);
@@ -1629,13 +1724,14 @@ function startTask(key, kind, args, onDone = null, env = ENV, nothing = null) {
   let err = "";
   followJob(child, job, { changed: () => broadcast("job", job), heard: () => { job.heard = Date.now(); } });
   child.stderr.on("data", (c) => { err += c; });
-  child.on("exit", (code) => {
+  whenEnded(child, (code, e) => {
+    if (e) err += `\nThe studio could not start Python (${e.message}). Run the setup again, then try once more.`;
     job.ended = Date.now();
     job.status = job.cancelled ? "cancelled" : code === 0 ? "done" : "error";
     if (job.cancelled) job.label = "stopped";
     else if (code === 0) Object.assign(job, { stage: job.stages, done: 1, of: 1, label: "finished" });
     else job.lines.push(job.stuck || lastError(err) || `${kind} failed`);
-    if (job.status === "done" && nothing?.(job.result)) job.idle = "nothing";
+    if (job.status === "done" && nothing?.(job.result)) Object.assign(job, { idle: "nothing", label: "nothing to do" });
     recordJob(job);
     broadcast("job", job, true);
     if (job.status === "done" && onDone) Promise.resolve().then(() => onDone(job)).catch((e) => console.error(`[${key}] after: ${e.message || e}`));
@@ -1745,7 +1841,7 @@ async function tickPosts() {
     // the owner, 16 Nov). It queues nothing until Instagram is reachable through the Facebook connection.
     if (now - tickPosts.stories > 3600e3 && jobs.get("post-stories")?.status !== "running") {
       tickPosts.stories = now;
-      startTask("post-stories", "post", ["publish", "--stories"]);
+      startTask("post-stories", "post", ["publish", "--stories"], null, ENV, (r) => !!r && !r.queued && !r.dropped);  // not connected, or none due: "nothing to do", not "finished"
     }
   } catch { /* the helper is starting or busy; next minute */ }
 }
@@ -1825,18 +1921,113 @@ function autoReplaceState() {
   if (s.day !== today) Object.assign(s, { day: today, yt: 0 });
   return s;
 }
-function saveAutoReplace(s) { try { writeFileSync(AUTO_REPLACE_FILE, JSON.stringify(s)); } catch { /* best effort */ } }
+function saveAutoReplace(s) { try { writeWhole(AUTO_REPLACE_FILE, JSON.stringify(s)); } catch { /* best effort */ } }
 /* Every booking still holding older words, and why it has not been swapped yet (server/swap.mjs classify). */
 async function staleBookings() {
   const [rows, o, review] = await Promise.all([sharedRead("posts", () => ask({ cmd: "posts" })), sharedRead("overview", () => ask({ cmd: "overview" })), reviewRows()]);
   const reels = new Map((o.reels || []).map((r) => [r.slug, r]));
-  const fails = autoReplaceState().fails || {}, now = Date.now();
+  const { fails = {}, asked = {} } = autoReplaceState(), now = Date.now();
   const out = [];
   for (const p of rows) {
-    const why = classify(p, reels.get(p.slug), { needsReview: !!approvalRefusal(review, p.slug), busy: ["queued", "running"].includes(jobs.get(p.slug)?.status), now, fails });
-    if (why) out.push({ id: p.id, slug: p.slug, network: p.network, at: p.at, why, ...(why === "failed" ? { error: fails[p.id]?.error } : {}) });
+    const why = classify(p, reels.get(p.slug), { needsReview: !!approvalRefusal(review, p.slug), busy: ["queued", "running"].includes(jobs.get(p.slug)?.status), now, fails, asked });
+    if (why) out.push({ id: p.id, slug: p.slug, network: p.network, at: p.at, why, ...(asked[p.id] ? { asked: true } : {}), ...(why === "failed" ? { error: fails[p.id]?.error } : {}) });
   }
   return out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+/* ---------- approve: one reel, or many with one press (POST /api/approve, POST /api/reels/approve) ---------- */
+/** Why this reel cannot be approved now, {why, code}, or null. The page and a script meet the same rules. */
+async function approveStop(bare, wordsChecked, seen) {
+  const words = wordsGate(bare, wordsChecked);  // words over the wrong picture wait for a person who checked them (trust.mjs wordsRefusal)
+  if (words) return { why: words, code: "words" };
+  // A new version on its way: the finished render waits for a yes of its own (reels.py _register), so this one would be lost without a word.
+  const j = jobs.get(bare);
+  if ((j?.status === "running" || (j?.status === "queued" && !j.unlessApproved)) && ["build", "remix"].includes(j.kind)) return { why: "This reel is being made again right now. Watch the new version when it is ready, then approve it.", code: "making" };
+  // A shot with a new picture: the video a person watched is not the reel's plan any more.
+  const { reels } = await sharedRead("overview", () => ask({ cmd: "overview" }));
+  const reel = reels.find((r) => r.slug === bare);
+  // The yes is for what the person saw: not for a render finished since, and not over a no given since (another tab, a tool).
+  if (reel && seen && typeof seen === "object" && ((seen.updated != null && reel.updated !== seen.updated) || (seen.status && reel.status && reel.status !== "approved" && reel.status !== seen.status)))
+    return { why: "This video changed after it was opened. Watch it again, then decide.", code: "changed" };
+  if (reel?.picturesPending) return { why: "A shot of this reel has a new picture that is not in the video yet. Make the reel again, watch it, then approve it.", code: "pictures" };
+  return null;
+}
+/** Everybody in this project's footage agreed to be filmed: the person said so once, on the Review page. */
+const allAgreed = () => !!readWorkspaces().list.find((w) => w.id === (ACTIVE_WS?.id || "main"))?.consentAll;
+/** One approval. consent: a person says that the people in it agreed; kept with the reel, and only where it shows people.
+ *  seen: {updated, status} as the page showed the reel. */
+async function approveReel(slug, { consent = false, wordsChecked = false, seen = null } = {}) {
+  const bare = slug.replace(/^story-/, ""), stop = await approveStop(bare, wordsChecked, seen);
+  if (stop) return { ok: false, ...stop, status: 409 };
+  if (consent) {
+    const row = (await reviewRows()).find((r) => r.slug === `story-${bare}` || r.slug === slug);
+    if (row?.faces && !row.consent) { const c = await py(["consent", slug]); if (c.code !== 0) return { ok: false, why: lastError(c.err) || c.err, code: "error", status: 400 }; }
+  }
+  // Approved at once; the copy to the ready folder (Drive: 20 s a reel, BL-261) goes on as a job of its own, and a
+  // copy that fails shows in What needs you.
+  const r = await py(["approve", slug, "--copy-later"], 600_000);
+  if (r.code !== 0) return { ok: false, why: r.err, code: /tick consent/.test(r.err) ? "faces" : "error", status: 400 };
+  forgetSharedReads();
+  startTask(`ready-${slug}`, "ready", ["ready", slug]);
+  return { ok: true, out: r.out };
+}
+/** Take back the yes or the no a person gave, so the video waits for review again (studio.review_actions undecide). Refused
+ *  once a booking used the yes: a job sends it now, or a network has it. Nothing on a network is changed.
+ *  @param {string} slug */
+async function undecideReel(slug) {
+  const bare = slug.replace(/^story-/, ""), going = ["queued", "running"];
+  const sent = [...jobs.values()].find((j) => going.includes(j.status) && (j.slug === bare ? j.kind === "youtube"
+    : ["post", "helper", "replace"].some((k) => j.slug.startsWith(`${k}-${bare}-`) && JSON.parse(pageNets()).some((/** @type {any} */ n) => n.id === j.slug.slice(k.length + bare.length + 2)))));
+  if (sent) return { ok: false, status: 409, code: "used", error: "It is being sent right now, so the yes stays. Look again in a few minutes." };
+  try {
+    const out = await PYTHON.result("studio.review_actions", "undecide", { slug: bare }, { timeoutMs: 60_000, start: "Review", name: "studio.review_actions", late: "The studio took too long to answer. Look at the video again, then decide." });
+    // An approval may have asked for its older bookings to be swapped: not any more.
+    const s = autoReplaceState(), mine = Object.keys(s.asked || {});
+    if (out.was === "approved" && mine.length) {
+      const rows = await ask({ cmd: "posts" }).catch(() => []);
+      for (const id of mine) if (Array.isArray(rows) && rows.some((p) => String(p.id) === id && p.slug === bare)) delete s.asked[id];
+      saveAutoReplace(s);
+    }
+    forgetSharedReads();
+    return { ok: true, ...out };
+  } catch (/** @type {any} */ e) { return { ok: false, status: e.status || 500, code: e.code || "error", error: e.message }; }
+}
+/** The bookings of these reels that hold an older video get the approved one, at the same time: what the studio can swap is
+ *  asked for (tickReplace does one at a time, also with the automatic swap off); the rest is named: byHand, to be changed on the
+ *  network, and tooLate, out within half an hour with the video it has. */
+async function swapBookings(slugs) {
+  forgetSharedReads();
+  const [rows, o] = await Promise.all([sharedRead("posts", () => ask({ cmd: "posts" })), sharedRead("overview", () => ask({ cmd: "overview" }))]);
+  const reels = new Map((o.reels || []).map((r) => [r.slug, r])), swaps = [], byHand = [], tooLate = [], now = Date.now();
+  const held = rows.filter((p) => slugs.includes(p.slug) && p.status === "scheduled" && Date.parse(p.at) > now && renderedSince(p, reels.get(p.slug)));
+  const s = autoReplaceState(); s.asked ||= {};
+  for (const p of held) {
+    const it = { id: p.id, slug: p.slug, network: p.network, at: p.at };
+    if (!REPLACEABLE.includes(p.network)) { byHand.push(it); continue; }
+    if (Date.parse(p.at) < now + SOON_MS) { tooLate.push(it); continue; }
+    s.asked[p.id] = new Date(now).toISOString(); delete s.fails?.[p.id];
+    swaps.push(it);
+  }
+  for (const [id] of Object.entries(s.asked)) if (!rows.some((p) => String(p.id) === id && p.status === "scheduled" && Date.parse(p.at) > now)) delete s.asked[id];  // out, or taken off
+  saveAutoReplace(s);
+  if (swaps.length) setTimeout(tickReplace, 1000);
+  return { swaps, byHand, tooLate };
+}
+/** Why each approved video is not booked, by the daily plan's own rules (studio.unused). slug: only that one, with a sentence per network. */
+async function unusedView({ days, slug } = {}) {
+  const [ready, sig] = await Promise.all([autoReady(), liveSettings().then((s) => planSignals(s.plan))]);
+  return ask({ cmd: "unused", ready, paused: [...new Set([...(sig.stalled || []), ...(sig.unearned || [])].map((s) => s?.network || s))], ...(days ? { days } : {}), ...(slug ? { slug } : {}) });
+}
+/** Booked, but not approved: how long there is, what waits, what goes out with the old video, and what comes next. */
+async function unapprovedView() {
+  const [rows, review, o] = await Promise.all([sharedRead("posts", () => ask({ cmd: "posts" })), reviewRows(), sharedRead("overview", () => ask({ cmd: "overview" }))]);
+  const agreed = allAgreed();
+  return bookedUnapproved(rows, review).map((x) => {
+    const reel = (o.reels || []).find((r) => r.slug === x.slug), j = jobs.get(x.slug), making = ["queued", "running"].includes(j?.status) && ["build", "remix"].includes(j.kind);
+    const words = making ? null : wordsGate(x.slug), people = !!reel?.faces && !reel.consent && !reel.blurFaces && !agreed;
+    // making: a new version is on its way · make: the plan changed and nothing makes it · watch: ready for a person's yes
+    const next = making ? "making" : !reel?.rendered || reel.picturesPending || reel.wordsPending ? "make" : "watch";
+    return { ...x, next, needs: [...(people ? ["consent"] : []), ...(words ? ["words"] : [])], ...(words ? { words } : {}), title: reel?.title || "", ...(making ? { job: jobView(j) } : {}) };
+  });
 }
 const swapping = () => [...jobs.values()].some((j) => ["queued", "running"].includes(j.status) && (j.kind === "helper" || /^post-/.test(j.slug)));
 /* A reel that finishes rendering gets its AI score by itself (the reviewer's hook and look marks; about $0.0075, priced
@@ -1905,19 +2096,26 @@ function startScoreAll() {
   return job;
 }
 let replaceTicking = false;
+/** A video by its headline, as the pages name it; its slug when there is no plan. */
+function reelTitle(slug) {
+  try { const p = JSON.parse(readFileSync(join(PROJECTS_DIR, `${slug}.json`), "utf8")); return String((p.beats || []).find((b) => b.kind === "hook")?.ja || p.title_ja || slug).replace(/\n/g, " ").trim(); } catch { return slug; }
+}
+const bookedAt = (at, tag) => new Date(at).toLocaleString(tag, { timeZone: AUDIENCE_TZ || undefined, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 async function tickReplace() {
   if (QUIET) return;  // STUDIO_QUIET: a second studio for looking only (nothing runs by itself)
-  const s = autoReplaceState();
-  if (!s.on || replaceTicking || swapping()) return;
+  let s = autoReplaceState();
+  if ((!s.on && !Object.keys(s.asked || {}).length) || replaceTicking || swapping()) return;
   replaceTicking = true;
   let started = false;
   try {
-    const next = pickNext(await staleBookings(), s);
+    const list = await staleBookings();
+    s = autoReplaceState();  // read again: switched off, or asked for, while the list was read (it was written back as before)
+    const next = pickNext(list, s);
     if (!next) return;
     saveAutoReplace(noteStart(s, next));
     const job = UNSCHEDULERS.includes(next.network) ? startHelperReplace({ slug: next.slug, network: next.network, at: next.at, postId: next.id })
       : startTask(`post-${next.slug}-${next.network}`, "post", ["publish", "--replace", String(next.id)]);
-    writeEvent("note", { text: `Swapping ${next.slug} on ${next.network} for its newest render, same time (${next.at}).` });
+    { const [s, n] = [reelTitle(next.slug), netName(next.network)]; writeEvent("note", { text: `“${s}”: ${n} is getting the new video now, for ${bookedAt(next.at, "en-GB")} as before.`, ja: `「${s}」：${n}の予約を新しい動画に差し替えています（日時は${bookedAt(next.at, "ja-JP")}のまま）。` }); }
     watchSwap(next, job);
     started = true;
   } catch (e) { console.error(`[auto-replace] ${e.message || e}`); }
@@ -1935,7 +2133,7 @@ async function watchSwap(b, job) {
   const ok = end?.status === "done";
   const err = ok ? "" : (end?.lines || []).slice(-1)[0] || end?.label || end?.status || "did not finish";
   saveAutoReplace(noteResult(autoReplaceState(), b, ok, Date.now(), err));
-  if (!ok) writeEvent("note", { text: `The swap of ${b.slug} on ${b.network} did not finish (${String(err).slice(0, 120)}). It is tried again later, at most 3 times.` });
+  if (!ok) { const p = postJobProblem("", { title: reelTitle(b.slug), name: netName(b.network), reason: err, swap: true }); writeEvent("note", { text: `${p.title}. ${p.detail}`, ja: `${p.ja.title}。${p.ja.detail}` }); }
 }
 setInterval(tickReplace, 5 * 60_000);
 setTimeout(tickReplace, 120_000);
@@ -1967,7 +2165,8 @@ function startUpload(slug, { at, privacy }) {
   let err = "";
   followJob(child, job, { changed: () => broadcast("job", job) });
   child.stderr.on("data", (c) => { err += c; });
-  child.on("exit", (code) => {
+  whenEnded(child, (code, e) => {
+    if (e) err += `\nThe studio could not start Python (${e.message}). Run the setup again, then try once more.`;
     job.ended = Date.now();
     job.status = code === 0 && job.result ? "done" : "error";
     if (job.status === "done") Object.assign(job, { stage: job.stages, done: 1, of: 1, label: job.result.publishAt ? "scheduled on YouTube" : "on YouTube" });
@@ -2004,7 +2203,7 @@ async function helperScheduleCheck(slug, network, at, { postId, job, known } = {
   // A planned reminder this fulfils is not a duplicate of itself.
   const why = scheduleRefusal({ status: draft?.status, slug, network, at, posts: posts.filter((r) => r.id !== postId), busy });
   if (why) return { why };
-  const m = manifests().find((x) => x.slug === slug);
+  const m = manifestOf(slug);
   const what = m && postFor(m, network, allowed);
   if (!what) return { why: `${slug} has no ${network} file yet: open it and press Prepare files.` };
   if (!allowed(what.file) || !existsSync(what.file)) return { why: `The ${network} file of ${slug} is missing; press Prepare files again.` };
@@ -2026,15 +2225,18 @@ function endHelperJob(job, status, message) {
    Resolves with the copy's path; rejects with ffmpeg's last words. */
 function lighterCopy(src, out, kbps, timeoutMs = 600_000) {
   mkdirSync(dirname(out), { recursive: true });
+  // Renamed when whole: a copy cut off half way is newer than its video, so the next post would have taken it for good.
+  const part = out.replace(/(\.\w+)$/, ".part$1");
   return new Promise((done, fail) => {
-    const child = spawn(FFMPEG, ["-y", "-v", "error", "-i", src, "-c:v", "libx264", "-preset", "medium", "-b:v", `${kbps}k`, "-maxrate", `${kbps}k`, "-bufsize", `${kbps * 2}k`, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+    const child = spawn(FFMPEG, ["-y", "-v", "error", "-i", src, "-c:v", "libx264", "-preset", "medium", "-b:v", `${kbps}k`, "-maxrate", `${kbps}k`, "-bufsize", `${kbps * 2}k`, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", part], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
     let err = "", late = false;
     const timer = setTimeout(() => { late = true; killTree(child); }, timeoutMs);
     child.stderr.on("data", (c) => { err = (err + c).slice(-400); });
     child.on("error", (e) => { clearTimeout(timer); fail(e); });
     child.on("close", (code) => {
       clearTimeout(timer);
-      if (code === 0 && !late && existsSync(out)) return done(out);
+      if (code === 0 && !late && existsSync(part)) try { renameSync(part, out); return done(out); } catch (e) { return fail(e); }
+      rmSync(part, { force: true });
       fail(new Error(late ? `the lighter copy took longer than ${Math.round(timeoutMs / 60_000)} minutes and was stopped` : `could not make a lighter copy of the video${err.trim() ? `: ${err.trim().slice(-200)}` : ""}`));
     });
   });
@@ -2059,7 +2261,7 @@ function startHelperSchedule({ slug, network, at, postId, rehearse = false, batc
     if (again.why) return endHelperJob(job, "error", again.why);
     Object.assign(job, { status: "running", started: Date.now(), label: `opening ${network}` });
     broadcast("job", job, true);
-    const sized = await chromeSized(again.what.file, manifests().find((x) => x.slug === slug)?.durationSec, (label) => { job.label = label; broadcast("job", job); });
+    const sized = await chromeSized(again.what.file, manifestOf(slug)?.durationSec, (label) => { job.label = label; broadcast("job", job); });
     const press = (reached) => helperSchedule({ home: HOME_DIR, network, file: sized, text: again.what.text, at, rehearse,
       extra: { ...again.what.extra, project: ACTIVE_WS?.id || "main", account: channelsView().channels.find((c) => c.id === network)?.account || "", otherLocations: otherListings(), ...(GBP_LOCATION ? { location: GBP_LOCATION } : {}), ...(LINKEDIN_PAGE ? { linkedinPage: LINKEDIN_PAGE } : {}) },
       onStep: (label, stage, stages) => { reached(stage); Object.assign(job, { label, stage, stages }); broadcast("job", job); } });
@@ -2117,8 +2319,8 @@ function startStopBookings({ from, networks = [], slugs = [], overCap = 0 }) {
     }
   });
   child.stderr.on("data", (c) => { err = (err + c).slice(-8000); });
-  child.on("error", (e) => endHelperJob(job, "error", `Stopping could not start Python: ${e.message}`));
-  child.on("exit", async (code) => {
+  whenEnded(child, async (code, e) => {
+    if (e) return endHelperJob(job, "error", `Stopping could not start Python: ${e.message}`);
     if (buf.startsWith("RESULT ")) { try { result = JSON.parse(buf.slice(7)); } catch { /* cut off */ } }
     if (code !== 0 || !result) return endHelperJob(job, "error", lastError(err) || "Stopping the bookings failed.");
     job.result = result;
@@ -2284,6 +2486,8 @@ function noteJobProblem(job) {
   const cause = jobCause(job.lines || [], last);
   // Reading numbers: its own group and fix (problems.mjs numbersJobProblem), never "Making stopped" with a render fix.
   if (isNumbersJob(job.slug)) { PROBLEMS.record(numbersJobProblem(job.slug, { detail: last.slice(0, 240), detailJa: job.causeOf?.[1] || "" })); setTimeout(() => tickProblems().catch(() => {}), 2000); return; }
+  const sent = !named && !cause && /^post-(.+?)-(line-oa|(?:instagram|photo)-story|[a-z]+)$/.exec(job.slug || "");  // which video, where, and what to do
+  if (sent && netName(sent[2]) !== sent[2]) { PROBLEMS.record(postJobProblem(job.slug, { title: reelTitle(sent[1]), name: netName(sent[2]), reason: last, swap: /^replacing booking/.test(job.label || "") })); setTimeout(() => tickProblems().catch(() => {}), 2000); return; }
   PROBLEMS.record({
     id: `job:${job.slug}`, level: "red",
     title: verUse ? `The new version of ${job.slug.slice(4)} was not used` : named ? `${named[0]} did not finish` : `The ${what} of ${job.slug} did not finish`,
@@ -2358,12 +2562,13 @@ let broadcastTimer = null;
    whoever saved it: this tab, another one, or an agent over MCP. Many saves at once are one word. */
 const READS_BY_POST = new Set(["/api/ui/usage", "/api/library", "/api/agent/test", "/api/game", "/api/anywhere/enter"]);
 let changedT = null;
-function tellChanged() { changedT ||= setTimeout(() => { changedT = null; forgetSharedReads(); writeEvent("changed", {}); }, 100); }
+function tellChanged() { changedT ||= setTimeout(() => { changedT = null; forgetSharedReads(); writeEvent("changed", {}); if (queue.length) sortLineSoon(); }, 100); }
 function broadcast(event, job, now = false) {
   // Progress of running jobs is sent at most every 200 ms, the newest state of EACH job (several run at once: a render,
   // an AI touch, a swap); a start, an end or an error goes out at once.
   if (event === "job" && !now && job.status === "running") { broadcastPending.set(job.slug, job); if (!broadcastTimer) broadcastTimer = setTimeout(flushBroadcast, 200); return; }
   broadcastPending.delete(job.slug);
+  if (event === "job" && queue.length && job.ended && !job.idle) sortLineSoon();  // it may have booked something
   if (event === "job") onJobEvent(job);  // an ended job changed reels or posts: the shared reads are asked again
   writeEvent(event, jobView(job));
 }
@@ -2383,12 +2588,21 @@ function jobPct(job) {
 /* Seconds left, from how long this kind of job took before on this machine. A queued job adds the
    time of everything ahead of it, so "about 14 min" on a card is honest. */
 function jobEta(job) {
-  const typical = medianSeconds(history, job.kind);
+  const typical = typicalSeconds(job.kind);
   if (job.status === "running") return etaSeconds({ elapsed: (Date.now() - job.started) / 1000, pct: jobPct(job), typical });
   if (job.status !== "queued" || !typical) return null;
-  const ahead = queue.indexOf(job);
   const runLeft = running ? jobEta(running) ?? typical : 0;
-  return Math.round(runLeft + ahead * typical + typical);
+  // Each one ahead with its own kind's time: a sound-only pass takes a minute, three openings half an hour.
+  return Math.round(runLeft + queue.slice(0, Math.max(0, queue.indexOf(job))).reduce((sum, j) => sum + (typicalSeconds(j.kind) ?? typical), 0) + typical);
+}
+/* medianSeconds, worked out once until the next job ends: the board asks it for every waiting video and all those ahead. */
+const typicalKept = new Map();
+function typicalSeconds(kind) {
+  const last = history.at(-1), kept = typicalKept.get(kind);
+  if (kept && kept.last === last) return kept.s;
+  const s = medianSeconds(history, kind);
+  typicalKept.set(kind, { last, s });
+  return s;
 }
 /* Batch C (the stage strip): seconds spent in each stage of a job, {stage: seconds}, from when each stage began. */
 function stageSeconds(job) {
@@ -2399,6 +2613,14 @@ function stageSeconds(job) {
 /* The median seconds of each stage of finished jobs of one kind (jobs.jsonl rows that carry stageSec), or null with
    fewer than two such runs: the strip shows a stage's rough time left only when there is history behind it. */
 function stageTypical(kind) {
+  const last = history.at(-1), kept = stagesKept.get(kind);
+  if (kept && kept.last === last) return kept.out;
+  const out = stagesOf(kind);
+  stagesKept.set(kind, { last, out });
+  return out;
+}
+const stagesKept = new Map();
+function stagesOf(kind) {
   const rows = history.filter((r) => r.kind === kind && r.status === "done" && r.stageSec);
   if (rows.length < 2) return null;
   const out = {};
@@ -2414,12 +2636,12 @@ function jobView(job) {
   const from = job.started || job.queued;
   // A failed job's cause in plain words [en, ja] (jobCause reads the renderer's log once; kept on the job).
   if (job.status === "error" && job.causeOf === undefined) job.causeOf = jobCause(job.lines || [], String((job.lines || []).slice(-1)[0] || ""));
-  return { slug: job.slug, kind: job.kind, status: job.status, position: pos, stage: job.stage, stages: job.stages,
+  return { slug: job.slug, kind: job.kind, status: job.status, position: pos, ...(pos ? { place: placeOf(job, booked, AUDIENCE_TZ) } : {}), stage: job.stage, stages: job.stages,
     done: job.done || 0, of: job.of || 0, pct: jobPct(job), label: job.label, result: job.result || null,
     lines: job.lines.slice(-6), seconds: Math.round(((job.ended || Date.now()) - from) / 1000), eta: jobEta(job),
     cancellable: (QUEUE_KINDS.includes(job.kind) || job.slug === "stills") && ["queued", "running"].includes(job.status),
     ...(job.stageAt && from ? { stageAt: Object.fromEntries(Object.entries(job.stageAt).map(([k, t]) => [k, Math.max(0, Math.round((t - from) / 1000))])) } : {}),
-    ...(["build", "remix"].includes(job.kind) ? { typical: medianSeconds(history, job.kind), stageTypical: stageTypical(job.kind) } : {}),
+    ...(["build", "remix"].includes(job.kind) ? { typical: typicalSeconds(job.kind), stageTypical: stageTypical(job.kind) } : {}),
     ...(job.causeOf ? { cause: job.causeOf } : {}) };
 }
 
@@ -2428,14 +2650,20 @@ const making = new Map();
 function proxyFor(id, path) {
   mkdirSync(PROXIES, { recursive: true });
   const out = join(PROXIES, `${id}.mp4`);
-  if (existsSync(out) && statSync(out).size > 0) return Promise.resolve(out);
   if (making.has(id)) return making.get(id);
+  if (existsSync(out) && statSync(out).size > 0) return Promise.resolve(out);
+  // Written beside it and renamed when whole: a preview cut off half way (the studio stopped) was taken for a finished one, and never played.
+  const part = join(PROXIES, `${id}.part.mp4`);
   const p = new Promise((ok, fail) => {
     const child = spawn(FFMPEG, ["-y", ...ONLY_FOOTAGE, "-i", path, "-vf", "scale='if(gt(iw,ih),-2,540)':'if(gt(iw,ih),540,-2)',fps=30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
-      "-g", "15", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out], { stdio: "ignore", windowsHide: true });
+      "-g", "15", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", part], { stdio: "ignore", windowsHide: true });
     // A stuck read (a Drive file that never arrives) must not hold this preview, and every later ask for it, forever.
     const timer = setTimeout(() => killTree(child), 15 * 60_000);
-    const end = (made) => { clearTimeout(timer); making.delete(id); made ? ok(out) : fail(new Error("proxy failed")); };
+    const end = (made) => {
+      clearTimeout(timer); making.delete(id);
+      try { if (made) renameSync(part, out); else rmSync(part, { force: true }); } catch { made = false; }
+      made ? ok(out) : fail(new Error("This clip could not be opened for a preview. Check that its folder is there (Footage), then try again."));
+    };
     child.on("error", () => end(false));
     child.on("exit", (code) => end(code === 0));
   });
@@ -2508,21 +2736,8 @@ function restartSelf() {
 }
 
 /* ---------- helpers ---------- */
-function manifests() {
-  if (!existsSync(RENDERS)) return [];
-  const all = readdirSync(RENDERS)
-    .filter((d) => d.startsWith("story-") && existsSync(join(RENDERS, d, "manifest.json")))
-    .flatMap((d) => {  // a damaged record is left out: it never stops the others
-      try {
-        const m = ownFiles(JSON.parse(readFileSync(join(RENDERS, d, "manifest.json"), "utf8")), join(RENDERS, d));
-        return typeof m?.slug === "string" ? [m] : [];
-      } catch { return []; }
-    });
-  return all.sort((a, b) => {
-    const ia = HOUSE.indexOf(a.slug), ib = HOUSE.indexOf(b.slug);
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.slug.localeCompare(b.slug);
-  });
-}
+const records = manifestReader(RENDERS, HOUSE);
+const manifests = records.all, manifestOf = records.one;
 /** Every draft's review status. From the running studio service (no Python start-up, nothing blocked); a fresh
     process only if the service cannot answer. */
 async function reviewRows() {
@@ -2832,7 +3047,7 @@ const agentConnect = () => ({ command: process.execPath, args: [join(ROOT, "serv
    restart, an update or a change of project waits for it. */
 const ASSISTANT = createAssistant({ dir: DATA, command: () => ({ ...agentConnect(), env: { ...agentConnect().env, ...(API_TOKEN ? { STUDIO_API_TOKEN: API_TOKEN } : {}) } }), docker: existsSync("/.dockerenv"),
   env: { ...process.env, CLAUDE_CODE_BIN: pick("CLAUDE_CODE_BIN", "") }, project: () => ACTIVE_WS?.id || "main", thumb: (id) => join(DATA, "library", `${id}_0.jpg`),
-  agreed: () => !!readWorkspaces().list.find((w) => w.id === (ACTIVE_WS?.id || "main"))?.consentAll,  // the tick on the Review page
+  agreed: allAgreed,
   changed: (r) => {
     const on = r.state === "running", at = r.steps.at(-1), J = { slug: "assistant", kind: "assistant", status: on ? "running" : r.state === "done" ? "done" : r.state === "stopped" ? "cancelled" : "error",
       queued: r.at, started: r.at, ended: r.ended, lines: on || !r.said ? [] : [r.said.slice(0, 300)], stage: 1, stages: 1, done: 0, of: 0, label: at ? `${at.tool} ${at.about}`.trim() : "starting", result: on ? null : { made: r.made, lines: r.lines } };
@@ -2847,28 +3062,28 @@ const ROUTES = [
   vlogsRoutes({ DATA, RENDERS, vlogBusy, VLOG_STYLES, VLOG_MAX, DAY_RX, vlogTrip, countryName, cleanTitle, buildVlogs, vlogsView, vlogYtSettings, wallIso, uploadVlogs, cleanName, pyResult,
     jobs, startTask, jobView, send, sendFile, body }),
   productRoutes({ DATA, PRODUCT, PV_PRESETS, dropUpload, PV_NAME, pvFormat, pvParse, pvBusy, pvTurn, pvRun, pvEncoding, pvFail, jobs, diskGuard, startRender, jobView, send, sendFile, body }),
-  youtubeRoutes({ PORT, pyResult, ask, startUpload, jobView, reviewRows, send, body }),
+  youtubeRoutes({ PORT, AUDIENCE_TZ, pyResult, ask, startUpload, jobView, reviewRows, send, body }),
   connectionsRoutes({ PORT, HOME_DIR, pyRun, ask, send, body, SIGNIN_NETS }),
   pluginsRoutes({ ask, send, body, channelsView }),
   postsRoutes({ QUIET, pick, AUDIENCE_TZ, py, pyResult, autoRuns, lastLesson, liveSettings, runChecks, autoReady, autoPlan, ICS_PREFIX, ask, jobs, startTask, AUTO_DRAFTS_ENV, draftsPerDay,
-    draftsToday, draftsState, watchView, autoReplaceState, saveAutoReplace, staleBookings, swapping, tickReplace, startHelperReplace, STOP_KEY, startStopBookings, jobView, reviewRows, send,
+    draftsToday, draftsState, watchView, autoReplaceState, saveAutoReplace, staleBookings, unusedView, unapprovedView, swapping, tickReplace, startHelperReplace, STOP_KEY, startStopBookings, jobView, reviewRows, send,
     body, questionGone, state: { get planning() { return Boolean(planning); }, get checking() { return Boolean(checking); } } }),
   chromeRoutes({ ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy, startHelperSchedule,
-    startPerfBrowser, jobView, manifests, reviewRows, send, allowed, body, shareLink }),
+    startPerfBrowser, jobView, manifests, manifestOf, reviewRows, send, allowed, body, shareLink }),
   workspacesRoutes({ mainStudio, QUIET, HOME_DIR, WS_COLORS, readWorkspaces, writeWorkspaces, PINNED, ACTIVE_WS, workspacesView, summaryView, contentsView, guideView, guideAsk: (/** @type {string} */ q) => guideAsk(q), projectsSummary, cleanName, setPending, pump, createWorkspace,
     forgetWorkspace, sampleProject, exportProject, importProject, bigBody, jobs, diskGuard, folderArg, restartSelf, send, body }),
   explainersRoutes({ DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload }),
   pullsRoutes({ ask, send, body }),
   stillsRoutes({ STORY_FORMATS, DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   footageRoutes({ jobs, WORKSPACE, tiles, COLLECT_INBOX, COLLECT_FILE, readCollect, channelsView, pyResult, ask, startTask, startWatch, autoDrafts, watchView, folderArg, writeEvent, jobView, daily: DAILY,
-    manifests, reviewRows, send, allowed, body }),
+    manifestOf, reviewRows, send, allowed, body }),
   wordsRoutes({ ROOT, words, replayPy, ask, askWorker, send, body, brandNameFree }),
   asksRoutes({ ask, startRender, startTask, jobs, jobView, diskGuard, tickProblems, send, sendFile, body }),
   versionsRoutes({ DATA, pyResult, jobs, startTask, jobView, send, sendFile, body }),
   resultsRoutes({ research, engage, researchInput, perf, perfInput, perfQuery, perfCache, perfCached, comments, ask, startScoreAll, jobView, send, body }),
   editorRoutes({ PREMISE_PARTS, VIDEO_KINDS: VIDEO_KINDS.map((k) => k.id), ask, askWorker, jobs, diskGuard, startRender, broadcast, jobView, send, body }),
   settingsRoutes({ ROOT, readWorkspaces, writeWorkspaces, ACTIVE_WS, channelsView, chromeRefusal, setNetwork, research, AI_SETTINGS, AI_PROVIDER_RX, syncLlmEnv, ai, restartSelf, send, body }),
-  reelsRoutes({ HOUSE, planCheck, recutSearched, reviewAndStamp, wordsGate, madeOf, aiNotes, ask, manifests, reviewRows, send, body }),
+  reelsRoutes({ previousOf: (/** @type {string} */ slug) => previousOf(DATA, slug), approveReel, undecideReel, swapBookings, allAgreed, HOUSE, planCheck, recutSearched, reviewAndStamp, wordsGate, madeOf, aiNotes, ask, manifests, manifestOf, reviewRows, send, body }),
   activityRoutes({ RENDERS, ask, PROBLEMS, tickProblems, writeEvent, send, body }),
   notifyRoutes({ alerts: ALERTS, body, send }),
   anywhereRoutes({ door: DOOR, tail: tailscale(), port: PORT, doorSwitch, cut: (id, but) => { for (const [r, d] of doorOpen) if (d === id && r !== but) r.destroy(); }, trouble: () => doorError, body, send }),
@@ -3018,6 +3233,16 @@ async function answer(req, res) {
       if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "bad slug" });
       return send(res, 200, jobView(cancelJob(b.slug)));
     }
+    /* Make this one next: a waiting video goes before the others (render-line.mjs); {on: false} puts it back in its place. */
+    if (req.method === "POST" && url.pathname === "/api/job/first") {
+      const b = await body(req);
+      if (!SLUG_RX.test(b.slug || "")) return send(res, 400, { error: "slug: the waiting video, as /api/jobs lists it" });
+      if (b.on !== undefined && typeof b.on !== "boolean") return send(res, 400, { error: "on: true or false" });
+      const job = putFirst(b.slug, b.on !== false);
+      if (job?.status === "running") return send(res, 409, { error: `${b.slug} is being made already.`, code: "busy", job: jobView(job) });
+      if (!job || !queue.includes(job)) return send(res, 404, { error: `${b.slug} is not waiting to be made. Start it first with Make again.` });
+      return send(res, 200, { ...jobView(job), queue: queue.map((j) => j.slug) });
+    }
     if (req.method === "GET" && url.pathname === "/api/spec") {
       return send(res, 200, readFileSync(join(ROOT, "shared", "spec.json"), "utf8"));
     }
@@ -3088,7 +3313,7 @@ async function answer(req, res) {
     if (req.method === "GET" && url.pathname === "/api/jobs") {
       const now = Date.now(), RECENT = 6 * 3600e3;
       const list = [...jobs.values()].filter((j) => ["queued", "running"].includes(j.status) || (j.ended && now - j.ended < RECENT));
-      return send(res, 200, { now, queue: queue.map((j) => j.slug), jobs: list.map((j) => ({ ...jobView(j), started: j.started || null, ended: j.ended || null, queued: j.queued || null })) });
+      return send(res, 200, { now, queue: queue.map((j) => j.slug), ...(lineHeld ? { held: lineHeld } : {}), jobs: list.map((j) => ({ ...jobView(j), started: j.started || null, ended: j.ended || null, queued: j.queued || null })) });
     }
     if (req.method === "GET" && url.pathname === "/api/job") {
       if (!url.searchParams.get("slug")) return send(res, 400, { error: "slug" });
@@ -3133,26 +3358,16 @@ async function answer(req, res) {
       const act = url.pathname.slice(5);
       if (!["approve", "consent", "reject", "reroll"].includes(act)) return noRoute(req, res, url.pathname);
       if (!SLUG_RX.test(payload.slug || "")) return send(res, 400, "bad slug", "text/plain");
+      if (act === "approve") {
+        const r = await approveReel(payload.slug, { consent: payload.consent === true || allAgreed(), wordsChecked: payload.wordsChecked === true, seen: payload.seen });
+        return send(res, r.ok ? 200 : r.status, r.ok ? r.out : r.why, "text/plain; charset=utf-8");
+      }
       let args = [act, payload.slug];
       if (act === "reject" || act === "reroll") args.push(String(payload.note || "").slice(0, 500));
       // Reject with a one-tap reason (review queue, BL-111) and the reel's look, kept for Check and learning.
       // Options first and "--" before the slug and note, so a note that starts with "-" is still a note.
       if (act === "reject") args = ["reject", ...rejectOptions(payload), "--", payload.slug, String(payload.note || "").slice(0, 500)];
-      if (act === "approve") {  // words over the wrong picture wait for a person who checked them (trust.mjs wordsRefusal)
-        const why = wordsGate(payload.slug.replace(/^story-/, ""), payload.wordsChecked === true);
-        if (why) return send(res, 409, why, "text/plain; charset=utf-8");
-        // A new version on its way: the finished render waits for a yes of its own (reels.py _register), so this one would be lost without a word.
-        const j = jobs.get(payload.slug.replace(/^story-/, ""));
-        if ((j?.status === "running" || (j?.status === "queued" && !j.unlessApproved)) && ["build", "remix"].includes(j.kind)) return send(res, 409, "This reel is being made again right now. Watch the new version when it is ready, then approve it.", "text/plain; charset=utf-8");
-        // A shot with a new picture: the video a person watched is not the reel's plan any more.
-        const { reels } = await sharedRead("overview", () => ask({ cmd: "overview" }));
-        if (reels.find((r) => r.slug === payload.slug.replace(/^story-/, ""))?.picturesPending) return send(res, 409, "A shot of this reel has a new picture that is not in the video yet. Make the reel again, watch it, then approve it.", "text/plain; charset=utf-8");
-      }
-      // Approved at once; the copy to the ready folder (Drive: 20 s a reel, BL-261) goes on as a job of its own, and a
-      // copy that fails shows in What needs you.
-      if (act === "approve") args.push("--copy-later");
       const result = await py(args, 600_000);
-      if (act === "approve" && result.code === 0) startTask(`ready-${payload.slug}`, "ready", ["ready", payload.slug]);
       if (act === "reject" && result.code === 0) await questionGone(payload.slug.replace(/^story-/, ""));
       return send(res, result.code === 0 ? 200 : 400, result.code === 0 ? result.out : result.err, "text/plain; charset=utf-8");
     }

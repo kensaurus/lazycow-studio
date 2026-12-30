@@ -531,7 +531,7 @@ function renderFootage() {
   }
   $("#home").innerHTML = `
     <div class="pagehead">${crumbs([tr("nav.footage")])}<span class="meta">${!footKnown() || (foot.loading && !foot.items.length) ? "" : tr("f.count", { n: foot.items.length })}</span><span class="grow"></span>
-      <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" data-lyfocus="footq" value="${esc(foot.typed ?? foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
+      <div class="search" style="width:min(420px,36vw);margin:0">${ico("search", "sm")}<input id="footQ" aria-label="${esc(trR("f.search"))}" data-lyfocus="footq" value="${esc(foot.typed ?? foot.q)}" placeholder="${esc(trR("f.search"))}"></div></div>
     ${footStrip()}
     ${importPlaceHtml()}
     ${tab === "map" ? footMapHtml() : ""}${tab === "seen" ? seenHtml() : ""}${tab === "days" ? hapHtml() : ""}

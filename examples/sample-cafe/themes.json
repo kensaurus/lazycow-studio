@@ -34,6 +34,72 @@
         "#coffee"
       ],
       "style": "lower"
+    },
+    "beans": {
+      "title": "Beans, picked by hand",
+      "hook": {
+        "en": "Good coffee\nstarts here.",
+        "ja": "おいしさは、\n豆から始まる。"
+      },
+      "lines": [
+        {
+          "en": "We look at every bean.",
+          "ja": "一粒ずつ、目で確かめる。"
+        },
+        {
+          "en": "Roasted in small batches.",
+          "ja": "少しずつ、ていねいに焙煎。"
+        },
+        {
+          "en": "Then into your cup.",
+          "ja": "そして、あなたの一杯に。"
+        }
+      ],
+      "shots": [
+        "a hand sorting coffee beans",
+        "hands holding roasted coffee beans",
+        "dark roasted coffee beans close up",
+        "steam rising from a white cup of coffee",
+        "a flat white in a cup"
+      ],
+      "tags": [
+        "#cafe",
+        "#coffeebeans"
+      ],
+      "style": "lower"
+    },
+    "table": {
+      "title": "A seat in the sun",
+      "hook": {
+        "en": "Your table\nis ready.",
+        "ja": "お席、\n空いています。"
+      },
+      "lines": [
+        {
+          "en": "Sun on the wood.",
+          "ja": "木のテーブルに、日ざし。"
+        },
+        {
+          "en": "A cup, and no hurry.",
+          "ja": "急がず、まずは一杯。"
+        },
+        {
+          "en": "Come as you are.",
+          "ja": "ふらっと、どうぞ。"
+        }
+      ],
+      "shots": [
+        "a wooden table in the sunlight",
+        "a cafe counter with a cup of coffee",
+        "an orange cup of coffee",
+        "a glass of latte beside a small plant",
+        "latte art in a cup held in two hands"
+      ],
+      "tags": [
+        "#cafe",
+        "#slowmorning"
+      ],
+      "style": "lower"
     }
   }
 }

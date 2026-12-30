@@ -16,7 +16,7 @@ def _sheet_of(out, n=0):
 def rows(tmp_path, monkeypatch):
     from studio import assemble
 
-    monkeypatch.setattr(assemble, "can_use", lambda r, people: people or not r.get("person"))
+    monkeypatch.setattr(assemble, "why_not", lambda r, people, picked=False: "" if people or not r.get("person") else "has people in it (people: true allows them)")
     made = {}
     for i in range(1, 16):
         pics = []

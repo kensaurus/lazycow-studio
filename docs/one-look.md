@@ -12,12 +12,13 @@ Where things are, and what the pages are called, is in [journey.md](journey.md).
 
 | Job | Shape |
 |:--|:--|
-| Where you are | The gold cell in the bar, then the page's tabs: words, the open one underlined |
+| Where you are | The step's own colour in the bar, then the page's tabs in one row, the open one filled |
 | A part of a page | One soft bar; the open part is a paper cell on it |
 | A filter | Separate chips with their counts; the picked one is ink |
 | A picked row | A soft wash with a line at its left side |
 | A panel | Paper, a hairline, a plain heading |
-| A button | A quiet frame; its kind is in the icon (`docs/button-kinds.md`) |
+| A button | A flat fill without a frame; its kind is in the icon (`docs/button-kinds.md`) |
+| The keyboard's place | One ring, a light line and a dark one (`--focus`), on everything that can be pressed |
 | A state in a table | A word with its colour |
 | A message, a wait | A dark slip under the bar; one line and a thin bar |
 
@@ -26,7 +27,7 @@ Headings are words in the page's own typeface. Capitals and the typewriter face 
 ## Kept on purpose
 
 - **About** keeps its 1997 window. The owner asked for that look (16 Nov 2026), and it is one moment, not a page people work in.
-- Square corners (10 Nov 2026) stay in those two windows only, since [room.md](room.md).
+- Square corners (10 Nov 2026) stay in that window only. The rest has one corner of 3 px, see [room.md](room.md).
 
 ## Where it is
 

@@ -163,6 +163,7 @@ def test_replace_swaps_a_youtube_booking(net, monkeypatch):
     from studio import youtube
 
     calls = []
+    monkeypatch.setattr(youtube, "ready_to_upload", lambda slug: None)
     monkeypatch.setattr(youtube, "delete_video", lambda vid: calls.append(("del", vid)))
     monkeypatch.setattr(youtube, "upload", lambda slug, at=None, force=False: calls.append(("up", slug, at, force)) or {"id": "new1", "url": "u"})
     old = posting.record("pub-y2", "youtube", "scheduled", _future(), "abcDEF12345", "https://youtube.com/shorts/abcDEF12345")
@@ -388,6 +389,7 @@ def test_replace_books_youtube_with_the_offset(net, monkeypatch):
     from studio import youtube
 
     got = []
+    monkeypatch.setattr(youtube, "ready_to_upload", lambda slug: None)
     monkeypatch.setattr(youtube, "delete_video", lambda vid: None)
     monkeypatch.setattr(youtube, "upload", lambda slug, at=None, force=False: got.append(at) or {"id": "n", "url": "u"})
     at = _future()

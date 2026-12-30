@@ -28,19 +28,36 @@ Made for small hotels, guesthouses, cafés, shops and creators · [日本語](RE
 - **What it costs:** nothing, for you and for a company of up to 3 people ([larger ones](#licence)). It runs on your own computer, and you need no account.
 - **What it takes:** 10 to 30 minutes to set up, once. After that, about ten minutes a week.
 
+## Which one are you?
+
+Press the one closest to you: what goes in, what comes out, and the one sentence to write.
+
+<table>
+<tr>
+<td width="25%" align="center" valign="top"><a href="docs/use-cases.md#a-cafe-a-shop-a-restaurant"><img src="docs/img/uses/pick-cafe.webp" alt="Drawing: a cup under a dripper on a counter"></a><br/><b><a href="docs/use-cases.md#a-cafe-a-shop-a-restaurant">A cafe, a shop</a></b></td>
+<td width="25%" align="center" valign="top"><a href="docs/use-cases.md#a-guest-house-an-inn-a-campsite"><img src="docs/img/uses/pick-inn.webp" alt="Drawing: a bed beside a window"></a><br/><b><a href="docs/use-cases.md#a-guest-house-an-inn-a-campsite">A guest house</a></b></td>
+<td width="25%" align="center" valign="top"><a href="docs/use-cases.md#a-language-teacher"><img src="docs/img/uses/pick-teacher.webp" alt="Drawing: two speech bubbles with a Latin and a Thai letter"></a><br/><b><a href="docs/use-cases.md#a-language-teacher">A language teacher</a></b></td>
+<td width="25%" align="center" valign="top"><a href="docs/use-cases.md#you-make-an-app"><img src="docs/img/uses/pick-app.webp" alt="Drawing: a phone showing an app"></a><br/><b><a href="docs/use-cases.md#you-make-an-app">You make an app</a></b></td>
+</tr>
+<tr>
+<td width="25%" align="center" valign="top"><a href="docs/use-cases.md#you-travel-and-film-it"><img src="docs/img/uses/pick-travel.webp" alt="Drawing: a boat on a lake under a mountain"></a><br/><b><a href="docs/use-cases.md#you-travel-and-film-it">You travel</a></b></td>
+<td width="25%" align="center" valign="top"><a href="docs/use-cases.md#a-dj-a-band"><img src="docs/img/uses/pick-dj.webp" alt="Drawing: a DJ behind the decks"></a><br/><b><a href="docs/use-cases.md#a-dj-a-band">A DJ, a band</a></b></td>
+<td width="25%" align="center" valign="top"><a href="docs/use-cases.md#a-camera-that-films-all-day"><img src="docs/img/uses/pick-camera.webp" alt="Drawing: a camera on a stand"></a><br/><b><a href="docs/use-cases.md#a-camera-that-films-all-day">A camera that films all day</a></b></td>
+<td width="25%" align="center" valign="top"><a href="docs/use-cases.md#an-ai-agent-does-the-work"><img src="docs/img/uses/pick-agent.webp" alt="Drawing: a sleeping cow"></a><br/><b><a href="docs/use-cases.md#an-ai-agent-does-the-work">An AI agent does it</a></b></td>
+</tr>
+</table>
+
 ## Say it in one sentence, and it sets itself up
 
-There are about thirty things to set in a studio. You find none of them. A blank page asks what you do, and you answer in your own words:
+A blank page asks what you do. You answer in your own words, and need not look for a single setting:
 
 > I run a small bakery in Lyon called Petit Four. Two short videos a week on Instagram and TikTok, no prices.
 
 <a href="docs/one-prompt-setup.md"><img src="docs/img/one-prompt-setup.webp" width="840" alt="The setup chat. On the left, the questions and answers. On the right, a small studio drawn from them: its name on the roof, a clock, a postbox for each network and the first video on a screen."></a>
 
-- **It builds while you talk.** The name goes up as a sign, each network gets a postbox, your first video gets a screen.
-- **It suggests answers and says why.** Press one, write your own, or press *Fill in the rest for me*.
+- **It builds while you talk**, and suggests an answer to each question. You see every change before it happens; *Undo all* puts everything back.
 - **It stays with you.** Lost later? Press **?** at the top (on a phone: the lamp, then **Ask me**) and ask: *"Why is nothing going out?"* It names the reason and opens the page.
-- **You see every change before it happens.** Press *Set it up* once. *Undo all* puts everything back.
-- **It works with your AI agent, with Claude Code, or with none.** Without one, the studio asks seven questions of its own. That needs no account.
+- **It needs no account.** Without an AI the studio asks seven questions of its own. With Claude Code or your own agent, you just talk.
 
 [How it works](docs/one-prompt-setup.md) · [Build the same into your own app](docs/one-prompt-standard.md)
 
@@ -71,32 +88,15 @@ Short films with a voice and subtitles. Press a picture. [All of them on one pag
    - Mac, the first time: open **Start Lazycow.command** once, then **System Settings › Privacy & Security › Open Anyway**.
    - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
 3. A window full of writing opens. That is normal. Press Enter at each question, and leave it. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then opens in your browser.
-4. A blank page asks what you do. Say it in one sentence, and [your studio builds itself](#say-it-in-one-sentence-and-it-sets-itself-up). Or skip it.
+4. A blank page asks what you do. Say it in one sentence, and [your studio builds itself](#say-it-in-one-sentence-and-it-sets-itself-up). Or press **Skip**.
 
 If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).
 
-<details>
-<summary>Not sure your computer can run it? A 10-second check that installs nothing</summary>
-
-It says READY, SLOW or BLOCKED, and why. The setup runs the same check first, so you can skip this.
-
-Windows (PowerShell):
-
-```
-irm https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.ps1 | iex
-```
-
-Mac or Linux (Terminal):
-
-```
-curl -fsSL https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/scripts/bootstrap/doctor.sh | sh
-```
-
-</details>
+Not sure your computer can run it? [A 10-second check](docs/reference.md#first-can-this-computer-run-it-10-seconds-nothing-installed) installs nothing and says READY, SLOW or BLOCKED, with the reason. The setup runs the same check first.
 
 ### 2. Add your videos
 
-Drop them on the page, or choose a folder. Still on your phone? Press **From my phone** in **Footage › Add footage**. Then press the kind of place you have: a cafe, an inn, a campsite, a shop. Your first reel, a short upright video, starts by itself.
+Drop them on the page, or choose a folder. Still on your phone? Press **From my phone**. If you said what you do, one button is waiting: make your first reel, a short upright video. If you skipped that, press the kind of place you have: a cafe, an inn, a campsite, a shop.
 
 No videos at hand? Press **Try it with a sample cafe**: it makes a reel from ten photos of a cafe that does not exist.
 
@@ -108,28 +108,15 @@ Make it shorter, change a picture or the words if you like. Then send it to your
 
 ### Lost? Look at the bar at the bottom
 
-Every page says there what it is for, and **Next** takes you on. The whole way is a map with a cow on it: **Today › The way**.
+Every page says there what it is for, and **Next** takes you on. **Today › The way** shows the five steps as a map with a cow on it. **Today › The pasture** turns your clips into flowers and your videos into a barn, with three small goals a week ([more, and how to switch it off](docs/pasture.md)).
 
 ![The way: a pixel map of the five steps from footage to results; a press on a stop walks the cow there and shows what to do](docs/img/pages/way.gif)
-
-### Something to come back to
-
-Every clip you film is a flower. Every video builds the barn. There are three small goals a week, and a missed week takes nothing away. Not for you? [Switch it off](docs/pasture.md).
-
-![The pasture: flowers for clips, a barn and a windmill for videos, letters in the sky for posts, and three goals for the week](docs/img/pages/pasture.gif)
 
 Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then [what to film](docs/filming-guide.md), or [start from a template](docs/templates.md). To look something up: [the handbook](docs/handbook.md), page by page.
 
 ## Before and after
 
 <img src="docs/media/before-after.gif" width="720" alt="Today: a phone full of clips you never post. With Lazycow: it picks the good moments and makes a short reel. You press Approve, and five days of the week fill with posts, booked or ready for you to post.">
-
-| Today | With Lazycow |
-|:--|:--|
-| Hundreds of clips on your phone, none posted | It finds the good moments in your folder |
-| An evening per video in an editor | Short vertical reels, cut to free music |
-| You forget to post for weeks | A week of posts after you approve each one: booked, or ready for you to post |
-| You don't know what to film | It tells you what to film next |
 
 ## Where your videos are
 
@@ -214,6 +201,7 @@ then `/plugin install lazycow@lazycow-studio`.
 | [HTTP API](docs/api.md) | start here; then [every route](docs/openapi.yaml) (OpenAPI 3.1) |
 | [Use it anywhere](docs/anywhere.md) | On your phone and laptop, private and free |
 | [Self-hosting](docs/self-host.md) | Docker, or a server you own |
+| [Use cases](docs/use-cases.md) | what to write for a cafe, a teacher, an app and more |
 | [Reference](docs/reference.md) | run it from the code, every feature, accounts, several YouTube channels |
 | [Architecture](docs/architecture.md) | how it works, which AI models run where, how to run it fully local |
 | [Connected services](docs/integrations.md), [plugins](docs/plugins.md), [Chrome link](docs/helper.md) | each outside service and why it is used |

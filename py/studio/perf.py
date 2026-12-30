@@ -363,7 +363,10 @@ class YouTube(Collector):
         return out, notes
 
     def _analytics(self, vid: str, post: dict) -> tuple[dict, str | None]:
-        start = (_when(post.get("at")) or _now()).astimezone(JST).date().isoformat()
+        # YouTube counts days in Pacific time, up to 17 hours behind Japan: asked from the day a morning Short went out here, it
+        # left out the day most of its views fell on (30 Dec 2026: 5 Shorts of before 17:00 read 12 % of their views, 64
+        # later ones 100 %). One day earlier costs nothing: a video has no views before it is out.
+        start = ((_when(post.get("at")) or _now()).astimezone(timezone.utc) - timedelta(days=1)).date().isoformat()
         end = _now().astimezone(JST).date().isoformat()
         metrics = ["engagedViews", "views", "estimatedMinutesWatched", "averageViewDuration", "averageViewPercentage",
                    "likes", "comments", "shares", "subscribersGained"]

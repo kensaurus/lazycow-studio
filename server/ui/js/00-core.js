@@ -20,7 +20,7 @@ const plainFail = (line) => (TECH_RX.test(String(line || "")) || !line ? tr("job
 /* A reel by its headline (what people see); the internal name stays in the hover title. */
 /* The render's steps come from the server in English; in Japanese they are said in Japanese (fresh-user review: "waiting
    its turn" and "rendering words and picture at 9:16" on a Japanese screen). */
-const JOB_JA = [[/^finished$/, "完了"], [/^waiting its turn$/, "順番待ち"],[/^waiting to mix sound$/, "音の仕上げ待ち"], [/^starting$/, "開始中"], [/^picking footage$/, "素材を選んでいます"],
+const JOB_JA = [[/^finished$/, "完了"], [/^nothing to do$/, "することはありませんでした"], [/^waiting its turn$/, "順番待ち"], [/^(\d+) new reels? queued$/, "新しいリール$1本を順番待ちに追加"],[/^waiting to mix sound$/, "音の仕上げ待ち"], [/^starting$/, "開始中"], [/^picking footage$/, "素材を選んでいます"],
   [/^grading the best moment of each clip$/, "各素材のいちばん良い瞬間を選んでいます"], [/^rendering words and picture at (\S+)$/, "$1で文字と映像を書き出しています"],
   [/^mixing music and sound effects$/, "音楽と効果音を合わせています"], [/^cutting a copy for every network$/, "SNSごとの版を作っています"],
   [/^mixing sound$/, "音を合わせています"], [/^writing the review sheet$/, "確認用のシートを作っています"], [/^ready to review$/, "確認できます"], [/^stopping$/, "止めています"], [/^Every post that is out already has its numbers for now\.$/, "公開中の投稿の数字は、今のところすべてそろっています。"], [/^cancelled$/, "取り消しました"],
@@ -75,7 +75,7 @@ const NET_NAME = Object.defineProperties({}, Object.fromEntries(NETS.map((n) => 
 /* Each network: its brand mark (#n-… in the sprite; a letter where there is none) and brand colour. */
 const CH_STYLE = { instagram: ["@instagram", "#c13584"], "instagram-story": ["@instagram", "#e1306c"], "photo-story": ["@instagram", "#e1306c"], threads: ["@threads", "#101010"], facebook: ["@facebook", "#1877f2"], "youtube-shorts": ["@youtube", "#e62117"], tiktok: ["@tiktok", "#101010"], x: ["@x", "#000"],
   linkedin: ["@linkedin", "#0a66c2"], line: ["@line", "#06c755"], "line-voom": ["@line", "#06c755"], "line-oa": ["@line", "#06c755"], gbp: ["@gbp", "#4285f4"], pinterest: ["@pinterest", "#e60023"], bluesky: ["@bluesky", "#0085ff"], note: ["@note", "#41c9b4"],
-  kensaurus: ["k", "#4d6b52"], zenn: ["Z", "#3ea8ff"], xiaohongshu: ["@xiaohongshu", "#ff2442"] };
+  kensaurus: ["k", "#4d6b52"], zenn: ["Z", "#3ea8ff"], mastodon: ["M", "#563acc"], xiaohongshu: ["@xiaohongshu", "#ff2442"] };
 for (const n of NETS) if (n.mark) CH_STYLE[n.ch] ??= [n.mark, n.color || "#555"];  // a network without a picture here brings its own letter
 function netLogo(id, size = "") {
   const [mark, color] = CH_STYLE[id] || CH_STYLE[chOf(id)] || ["•", "#555"];
@@ -463,6 +463,14 @@ function paintSync() {
 setInterval(paintSync, 10000);
 /* The status bar: what the studio is doing now (renders and their time left), what goes out next, and the keys for
    this screen. Repainted when data arrives and every few seconds. */
+/* A part of the status bar that opens a page is a button for the keyboard and a screen reader too; one that opens nothing is only words. */
+function sbButton(el, on) {
+  if (on === (el.tabIndex === 0)) return;
+  if (on) { el.tabIndex = 0; el.setAttribute("role", "button"); } else { el.removeAttribute("tabindex"); el.removeAttribute("role"); }
+}
+document.addEventListener("keydown", (e) => {  // before the page's own keys: Space plays the video on Review
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches?.('.appfoot .sb[role="button"]')) { e.preventDefault(); e.stopPropagation(); e.target.click(); }
+}, true);
 function paintStatus() {
   const st = $("#sbState"), nx = $("#sbNext"), ks = $("#sbKeys"); if (!st) return;
   const busy = overview.reels.filter((r) => typeof busyJob === "function" && busyJob(r));
@@ -481,10 +489,12 @@ function paintStatus() {
   const next = typeof upcomingPosts === "function" && postsLoaded ? upcomingPosts(1)[0] : null;
   if (next) { nx.dataset.goto = "posting"; nx.title = `${reelName(next.slug)} · ${tr("sb.t.next")}`; } else delete nx.dataset.goto;
   nx.innerHTML = next ? `<b class="sbm">${esc(tr("sb.mode.next"))}</b><span><em>${esc(NET_NAME[next.network] || next.network)}</em> ${esc(untilText(next.at))}</span>` : "";
+  sbButton(st, !!st.dataset.goto); sbButton(nx, !!nx.dataset.goto);
   // "key|what · key|what": the key in a keycap, what it does beside it.
   const keys = atHome() ? (page === "review" ? tr("sb.keysreview") : "") : tr("sb.keyseditor");
   ks.dataset.helpkeys = "1"; ks.title = tr("sb.t.keys");
   ks.innerHTML = !keys ? "" : keys.split(" · ").map((x) => { const [k, w] = x.split("|"); return `<span class="kp"><kbd>${esc(k)}</kbd>${esc(w || "")}</span>`; }).join("");
+  sbButton(ks, !!keys);
   roomCow(down ? "off" : busy.length || other.length ? "work" : "sleep", st.innerText.trim());
   paintAiMonth();  // batch D: this month's AI spend, in the language of the moment
 }
@@ -962,7 +972,7 @@ function live() {
       if (m?.new || m?.autoSent || !cmView) loadComments();
     } catch { /* ignore */ }
   });
-  es.addEventListener("note", (e) => { try { const n = JSON.parse(e.data); if (n?.text) toast(`${ico("film", "sm")} ${esc(n.text)}`, 12000); loadOverview().catch(() => {}); } catch { /* ignore */ } });
+  es.addEventListener("note", (e) => { try { const n = JSON.parse(e.data); if (n?.text) toast(`${ico("film", "sm")} ${esc((lang === "ja" && n.ja) || n.text)}`, 12000); loadOverview().catch(() => {}); } catch { /* ignore */ } });
   // The drop box received files and they went quiet: refresh its count (the footage itself arrives with the watch).
   es.addEventListener("collect", (e) => { try { collect = { ...(collect || {}), drop: JSON.parse(e.data) }; toast(`${ico("download", "sm")} ${esc(tr("col.arrived", { n: collect.drop.received || 0 }))}`, 8000); if (page === "footage") renderHome(true); } catch { /* ignore */ } });
   es.addEventListener("job", (e) => {

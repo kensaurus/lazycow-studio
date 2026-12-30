@@ -19,7 +19,7 @@ import re
 import time
 from pathlib import Path
 
-from studio.assemble import _src, can_use, capture_day
+from studio.assemble import _src, can_use, capture_day, why_not
 from studio.guard import assert_copy
 from studio.sphere import MIDDLE, PLANETS
 
@@ -243,9 +243,9 @@ def make(req: dict, rng_seed: int | None = None) -> dict:
     lines: list[tuple[int, dict]] = []
     for n, c in enumerate(clips):
         row = rows.get(c.get("id")) if type(c.get("id")) is int else None
-        if not row or not can_use(row, bool(req.get("people"))) or off_site(Path(row["path"])):
-            raise ValueError(f"clip {n + 1}: {c.get('id')} is not a file this project may show (not in the library, set aside, "
-                             "filmed somewhere else, or with people in it: people: true allows them)")
+        why = "is not a file in this project's library" if not row else why_not(row, bool(req.get("people")), picked=True) or ("was filmed somewhere else" if off_site(Path(row["path"])) else "")
+        if why:
+            raise ValueError(f"clip {n + 1}: {c.get('id')} {why}")
         if not seen.there([row["path"]]):
             raise ValueError(f"clip {n + 1}: {row.get('file')} is not where it was (moved, deleted, or its drive is off)")
         shot = _clip(n, c, row, rng, before, led)

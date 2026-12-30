@@ -18,7 +18,7 @@ Object.assign(I18N.en, {
   "pace_r.few": "{n} of {m} posts",
   "pace_r.fewtip": "Not enough posts yet ({n} of {m}). A multiple is shown once {m} measured posts have this choice and {m} do not.",
 
-  "res.notyet": "No finding yet. A choice is listed here once 10 measured posts have it and 10 do not.",
+  "res.notyet": "No finding yet.", "res.notyet.why": "A choice is listed here once 10 measured posts have it and 10 do not.",
   "pace_l.reel": "Latest change ({d}), {reel}: {why}",
   "pace_l.hour": "Latest change ({d}): {reel} is booked on {net} at {h} instead of {u}, to see whether another hour does better.",
   "pace_l.retired": "Latest change ({d}): the headline “{ja}” was retired, so new reels stop using it.",
@@ -39,7 +39,7 @@ Object.assign(I18N.ja, {
   "pace_r.few": "投稿 {n}/{m}件",
   "pace_r.fewtip": "まだ投稿が足りません（{n}/{m}件）。この選択を使った投稿と使わなかった投稿が、計測済みでそれぞれ{m}件そろうと倍率を出します。",
 
-  "res.notyet": "まだ言えることはありません。ある選択を使った投稿と使わなかった投稿が、計測済みでそれぞれ10件そろうと、ここに載ります。",
+  "res.notyet": "まだ言えることはありません。", "res.notyet.why": "ある選択を使った投稿と使わなかった投稿が、計測済みでそれぞれ10件そろうと、ここに載ります。",
   "pace_l.reel": "最近の変更（{d}）{reel}：{why}",
   "pace_l.hour": "最近の変更（{d}）：{reel}を{net}で、いつもの{u}ではなく{h}に予約しました。別の時間のほうが伸びるか確かめます。",
   "pace_l.retired": "最近の変更（{d}）：見出し「{ja}」を引退させました。新しいリールでは使いません。",

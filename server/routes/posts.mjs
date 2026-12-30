@@ -9,7 +9,7 @@
  */
 import { setStartup, startupState } from "../../scripts/autostart.mjs";
 import { AUTO_NETS, OPTIONAL_NETS, todayIn } from "../autoplan.mjs";
-import { UNSCHEDULERS, extensionConnected } from "../helper.mjs";
+import { UNSCHEDULERS, extensionConnected, theirTime } from "../helper.mjs";
 import { lastError } from "../py.mjs";
 import { forgetSharedReads, lastRead, sharedRead } from "../shared-reads.mjs";
 import { YT_PER_DAY } from "../swap.mjs";
@@ -18,8 +18,15 @@ import { NET_RX, SLUG_RX, approvalRefusal } from "../trust.mjs";
 /** @param {Record<string, any>} use */
 export function postsRoutes(use) {
   const { QUIET, pick, AUDIENCE_TZ, py, pyResult, autoRuns, lastLesson, liveSettings, runChecks, autoReady, autoPlan, ICS_PREFIX, ask, jobs,
-    startTask, AUTO_DRAFTS_ENV, draftsPerDay, draftsToday, draftsState, watchView, autoReplaceState, saveAutoReplace, staleBookings, swapping,
+    startTask, AUTO_DRAFTS_ENV, draftsPerDay, draftsToday, draftsState, watchView, autoReplaceState, saveAutoReplace, staleBookings, unapprovedView, unusedView, swapping,
     tickReplace, startHelperReplace, STOP_KEY, startStopBookings, jobView, reviewRows, send, body, questionGone, state } = use;
+  const noPost = (/** @type {number} */ id) => `There is no post with the number ${id}. It may have been taken off: read the list again (GET /api/posts), then choose one.`;
+  /** Is there a video by this name: in Review, in the reel list (a plan not made yet too), a long video, or in the log already? */
+  const known = async (/** @type {string} */ slug) => {
+    if (slug.startsWith("vlog-") || (await reviewRows()).some((/** @type {any} */ r) => r.slug === `story-${slug}` || r.slug === slug)) return true;
+    const [o, rows] = await Promise.all([sharedRead("overview", () => ask({ cmd: "overview" })), sharedRead("posts", () => ask({ cmd: "posts" }))]);
+    return [...(o?.reels || []), ...(Array.isArray(rows) ? rows : [])].some((r) => r.slug === slug);
+  };
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     if (req.method === "POST" && url.pathname === "/api/publish") {
       const b = await body(req);
@@ -30,7 +37,7 @@ export function postsRoutes(use) {
       const unapproved = approvalRefusal((await reviewRows()), b.slug);
       if (unapproved) return send(res, 409, { error: unapproved });
       const args = ["publish", b.slug, b.network];
-      if (b.at) args.push("--at", b.at);
+      if (b.at) args.push("--at", theirTime(b.at, AUDIENCE_TZ));
       if (Number.isInteger(b.id)) args.push("--id", String(b.id));
       return send(res, 200, jobView(startTask(`post-${b.slug}-${b.network}`, "post", args)));
     }
@@ -62,7 +69,10 @@ export function postsRoutes(use) {
     }
     if (req.method === "POST" && url.pathname === "/api/autopost/run") {
       const b = await body(req);
-      if (b.what === "preview") return send(res, 200, await autoPlan({ confirm: false, why: "asked" }));
+      if (b.what === "preview") {
+        if (b.days != null && !(Number.isInteger(b.days) && b.days >= 1 && b.days <= 60)) return send(res, 400, { error: "days: a whole number, 1 to 60" });
+        return send(res, 200, await autoPlan({ confirm: false, why: "asked", days: b.days || 0 }));
+      }
       if (b.what === "plan") { if (state.planning) return send(res, 409, { error: "Plan posts is already running." }); autoPlan({ why: "asked" }).catch((e) => console.error(`[auto-plan] ${e.message || e}`)); return send(res, 202, { started: true }); }
       if (b.what === "check") return send(res, 200, await runChecks({ health: true }));
       return send(res, 400, { error: "what: preview, plan or check" });
@@ -85,6 +95,15 @@ export function postsRoutes(use) {
       return send(res, 200, { on: s.on, today: { youtube: s.yt, perDay: YT_PER_DAY }, done: s.done, failed: s.failed || 0, last: s.last, busy: swapping(),
         total: list.length, groups, youtubeLater: Math.max(0, readyYt - Math.max(0, YT_PER_DAY - s.yt)), list });
     }
+    /* Booked, but not approved: how many days are left, what waits and what goes out with its old video, and what is missing
+       (POST /api/reels/approve is the answer to it). */
+    if (req.method === "GET" && url.pathname === "/api/posts/unused") {
+      const days = Number(url.searchParams.get("days") || 0), slug = url.searchParams.get("slug") || "";
+      if (days && !(Number.isInteger(days) && days >= 1 && days <= 60)) return send(res, 400, { error: "days: a whole number, 1 to 60" });
+      if (slug && !/^[a-z0-9][a-z0-9-]{0,80}$/i.test(slug)) return send(res, 400, { error: "slug: the name of one video" });
+      return send(res, 200, await unusedView({ days, slug }));
+    }
+    if (req.method === "GET" && url.pathname === "/api/posts/unapproved") return send(res, 200, { list: await unapprovedView() });
     if (req.method === "POST" && url.pathname === "/api/posts/autoreplace") {
       const b = await body(req);
       if (typeof b.on !== "boolean") return send(res, 400, { error: "on: true or false" });
@@ -147,13 +166,14 @@ export function postsRoutes(use) {
       /* A Short scheduled on YouTube moves there first (youtube.move: videos.update publishAt, then the same row), so the
          log never holds a time YouTube does not (6 Dec 2026: five Shorts sat on Monday to Wednesday and could not be
          spread over the week from here). */
-      const rows = await ask({ cmd: "posts" }).catch(() => []);
-      const row = Array.isArray(rows) ? rows.find((p) => p.id === b.id) : null;
+      const rows = await ask({ cmd: "posts" }).catch(() => null);
+      const row = Array.isArray(rows) ? rows.find((p) => p.id === b.id) : null, at = theirTime(b.at, AUDIENCE_TZ);
+      if (Array.isArray(rows) && !row) return send(res, 404, { error: noPost(b.id), code: "not_found" });
       if (row?.network === "youtube" && row.status === "scheduled" && row.remote_id) {
-        try { await pyResult(["youtube", "move", "--id", String(b.id), "--at", b.at], null, 120_000); forgetSharedReads(); await ask({ cmd: "asks", action: "moved", id: b.id }).catch((e) => console.error(`[asks] ${e.message || e}`)); return send(res, 200, await ask({ cmd: "posts" })); }
+        try { await pyResult(["youtube", "move", "--id", String(b.id), "--at", at], null, 120_000); forgetSharedReads(); await ask({ cmd: "asks", action: "moved", id: b.id }).catch((e) => console.error(`[asks] ${e.message || e}`)); return send(res, 200, await ask({ cmd: "posts" })); }
         catch (e) { return send(res, 400, { error: String(e.message || e).replace(/^RuntimeError: /, "") }); }
       }
-      try { return send(res, 200, await ask({ cmd: "posts", action: "move", id: b.id, at: b.at })); }
+      try { return send(res, 200, await ask({ cmd: "posts", action: "move", id: b.id, at })); }
       catch (e) { return send(res, 400, { error: String(e.message || e).replace(/^ValueError: /, "").replace(/ \(posting\.py:\d+\)$/, "") }); }
     }
     if (req.method === "POST" && url.pathname === "/api/posts/skip") {
@@ -169,6 +189,8 @@ export function postsRoutes(use) {
     if (req.method === "POST" && url.pathname === "/api/posts/plan") {
       const b = await body(req);
       if (!SLUG_RX.test(b.slug || "") || !NET_RX.test(b.network || "") || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}([+-]\d{2}:\d{2})?$/.test(b.at || "")) return send(res, 400, { error: "slug, network and time (YYYY-MM-DDTHH:MM)" });
+      const slug = b.slug.replace(/^story-/, "");
+      if (!(await known(slug))) return send(res, 404, { error: `There is no video named ${slug}. GET /api/drafts lists them; check the name, then plan it again.`, code: "not_found" });
       return send(res, 200, await ask({ cmd: "posts", action: "plan", slug: b.slug, network: b.network, at: b.at }));
     }
     if (req.method === "POST" && ["/api/posts/done", "/api/posts/drop", "/api/posts/booked", "/api/posts/notthere", "/api/posts/link"].includes(url.pathname)) {
@@ -176,7 +198,8 @@ export function postsRoutes(use) {
       if (!Number.isInteger(b.id)) return send(res, 400, { error: "id" });
       const action = url.pathname.split("/").pop();
       if (b.at && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}([+-]\d{2}:\d{2})?$/.test(b.at)) return send(res, 400, { error: "time: YYYY-MM-DDTHH:MM" });
-      return send(res, 200, await ask({ cmd: "posts", action, id: b.id, url: String(b.url || "").slice(0, 500), at: b.at || null }));
+      try { return send(res, 200, await ask({ cmd: "posts", action, id: b.id, url: String(b.url || "").slice(0, 500), at: b.at || null })); }
+      catch (/** @type {any} */ e) { if (/^KeyError\b/.test(String(e.message))) return send(res, 404, { error: noPost(b.id), code: "not_found" }); throw e; }
     }
     if (req.method === "GET" && url.pathname === "/api/posts/ics") {
       const id = Number(url.searchParams.get("id"));

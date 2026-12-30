@@ -249,3 +249,19 @@ test("an AI review's fixes are read as sentences and shown beside its mismatches
     ${fn("edIssues")}\n}\nreturn edIssues();`)((k, p) => (k === "c_is.aifix" ? p.f : k), review);
   assert.deepEqual(out.filter((x) => x.text !== "c_is.aimm").map((x) => [x.text, x.t, x.shot]), [["shorter", [0, 5], undefined], ["swap shot 2 for a night clip", [2, 5], 1]], "on the shot it names, else over the whole reel");
 });
+
+test("Post never says that every booked post has its way out over an old video or a network that is not connected", () => {
+  const run = (staleView, ready, postsLog = []) => new Function("postsLoaded", "postsLog", "handingOver", "staleView", "autoView", "NET_NAME", "tr", "esc", "ico", "whenText", `${fn("p30Health")}\n}\nreturn p30Health();`)(
+    true, postsLog, () => false, staleView, { ready }, { bluesky: "Bluesky" }, (k, p) => `${k}${p?.n ? ` ${p.n}` : ""}`, String, () => "", String);
+  const mine = [{ status: "queued", network: "bluesky", at: new Date(Date.now() + 864e5).toISOString() }];
+  assert.match(run({ total: 0 }, {}), /p30_ph\.ok/);
+  assert.match(run({ total: 1 }, {}), /warn.*p30_ph\.old1.*#\/accounts/);
+  assert.match(run(null, { bluesky: false }, mine), /p30_ph\.away Bluesky/);
+  assert.doesNotMatch(run(null, { bluesky: true }, mine), /away|warn/);
+});
+test("the work lists name a round of new reels in words, never by its internal name", () => {
+  for (const name of ["boardName", "jobName"]) {
+    const say = new Function("tr", "wsLabel", "reelName", "NET_NAME", `${fn(name)}\n}\nreturn ${name};`)((k) => k, String, String, {});
+    assert.equal(say(name === "boardName" ? { slug: "make-my9tv8p1" } : "make-my9tv8p1"), "job.make");
+  }
+});

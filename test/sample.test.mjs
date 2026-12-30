@@ -33,6 +33,15 @@ test("the reel is written in the language of the page", () => inTemp((d) => {
   sampleFiles({ root: ROOT, data: d, lang: "ja" });
   assert.match(made(d, "themes.json").themes.morning.hook.ja, /コーヒー/);
 }));
+test("the sample's three videos each have a title of their own, in both languages", () => inTemp((d) => {
+  for (const lang of ["en", "ja"]) {
+    sampleFiles({ root: ROOT, data: d, lang });
+    const all = Object.values(made(d, "themes.json").themes);
+    assert.equal(all.length, 3);
+    assert.equal(new Set(all.map((t) => t.hook.ja)).size, 3);
+    for (const t of all) assert.ok(t.shots.length >= 5 && t.lines.length === 3 && [t.hook, ...t.lines].every((l) => /[ぁ-ん一-龥]/.test(l.ja) === (lang === "ja")), t.title);
+  }
+}));
 test("neighbouring clips move differently, and each lasts six seconds", () => {
   const one = clipArgs("a.jpg", "a.mp4", 0), two = clipArgs("b.jpg", "b.mp4", 1);
   assert.notEqual(one[one.indexOf("-vf") + 1], two[two.indexOf("-vf") + 1]);

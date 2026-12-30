@@ -23,3 +23,17 @@ export function followJob(child, job, { changed, result = true, heard = () => {}
   });
   child.stdout.on("end", () => { if (rest) take(rest); rest = ""; });
 }
+
+/**
+ * Runs `then` once when a program is over, with all it wrote read. "exit" can come before its last lines: an upload that
+ * had worked was then called failed, and pressing again would have sent it twice. A program that never started ends too
+ * (code null and the reason), so its job does not stay "running" for ever.
+ * @param {import("node:child_process").ChildProcess} child @param {(code: number | null, error?: Error) => void} then
+ */
+export function whenEnded(child, then, graceMs = 1500) {
+  let over = false;
+  const end = (/** @type {number | null} */ code, /** @type {Error} */ error) => { if (!over) { over = true; then(code, error); } };
+  child.on("close", (code) => end(code));
+  child.on("exit", (code) => setTimeout(() => end(code), graceMs));  // a helper program of its own can hold the pipe open
+  child.on("error", (e) => end(null, e));
+}

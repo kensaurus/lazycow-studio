@@ -59,14 +59,14 @@ function gdNext(addr) {
   return { href: ctHref(nx), id: nx };
 }
 /** The short film that shows how (shared/guide.json films), or nothing. */
-function gdFilm(id, cls) { const F = GD.v.films; return F && id ? `<a class="${cls}" href="${escUrl(F[lang === "ja" ? "ja" : "en"] + id)}" target="_blank" rel="noopener">${ico("play", "sm")}${esc(tr("gd.film"))}</a>` : ""; }
+function gdFilm(id, cls) { const F = GD.v.films; return F && id ? `<a class="${cls}" href="${escUrl(F[lang === "ja" ? "ja" : "en"] + id)}" target="_blank" rel="noopener" title="${esc(tr("gd.film"))}">${ico("play", "sm")}${esc(tr("gd.film"))}</a>` : ""; }
 function gdHtml(addr) {
   const L = gdLines(addr), x = L[GD.i % L.length], nx = gdNext(addr);
   const src = x.src ? ` <a href="${escUrl(x.src.url)}" target="_blank" rel="noopener">${esc(gdT(x.src, "name"))}</a>` : "";
   const also = GD.v.pages[addr].also.filter((a) => ftShown(a.split("/")[0])).map((a) => `<a class="gd-also s-${ctSec(a)}" href="${ctHref(a)}">${esc(ctName(a))}${CT.v?.places?.[a] ? ` ${ctPill(a)}` : ""}</a>`).join("");
   return `<div class="gd-box"><p class="gd-say k-${x.kind}">${x.kind === "page" ? "" : `<b>${esc(tr(`gd.k.${x.kind}`))}</b> `}<span>${esc(x.text)}${src}</span></p>
       <button type="button" class="gd-open" data-gdopen="1" aria-expanded="${GD.open}" aria-label="${esc(tr("gd.open"))}">${ico("bulb")}<span>${esc(tr("gd.fold"))}</span></button>
-      <button type="button" class="gd-more" data-gdtip="1">${ico("bulb", "sm")}${esc(tr("gd.more"))}</button><button type="button" class="gd-ask" data-cvopen="help" data-kind="open">${ico("chat", "sm")}${esc(tr("gd.ask"))}</button>${gdFilm(GD.v.films?.pages[addr] || GD.v.films?.pages[addr.split("/")[0]], "gd-film")}
+      <button type="button" class="gd-more" data-gdtip="1" title="${esc(tr("gd.more"))}">${ico("bulb", "sm")}${esc(tr("gd.more"))}</button><button type="button" class="gd-ask" data-cvopen="help" data-kind="open" title="${esc(tr("gd.ask"))}">${ico("chat", "sm")}${esc(tr("gd.ask"))}</button>${gdFilm(GD.v.films?.pages[addr] || GD.v.films?.pages[addr.split("/")[0]], "gd-film")}
       <nav class="gd-ways" aria-label="${esc(tr("gd.ways"))}"><span class="gd-alsos">${also}</span>${nx ? `<a class="gd-next s-${ctSec(nx.id)}" href="${nx.href}"><small>${esc(tr("gd.next"))}</small><span>${esc(ctName(nx.id))}</span>${nx.id === "review" && ctPlace("review").n ? ctPill("review") : ""}${ico("chev-r", "sm")}</a>` : ""}</nav>
       <button type="button" class="gd-x" data-gdoff="1" aria-label="${esc(tr("gd.off"))}" title="${esc(tr("gd.off"))}">${ico("x", "sm")}<span>${esc(tr("gd.off"))}</span></button></div>`;
 }

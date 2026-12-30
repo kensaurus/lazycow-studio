@@ -61,13 +61,23 @@ def _save(tok: dict) -> None:
     _write_secret(_token_path(), _protect(json.dumps(tok).encode("utf-8"), "gphotos_token"))
 
 
+def _index() -> dict:
+    """{Google's id: the file} of everything imported. One that does not read counts as empty: the files are still here, and
+    an import knows them by name and time."""
+    try:
+        got = json.loads(INDEX.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
 def status() -> dict:
     tok = None
     try:
         tok = _load()
     except OSError:
         pass
-    index = json.loads(INDEX.read_text(encoding="utf-8")) if INDEX.exists() else {}
+    index = _index()
     return {"app": bool(client()), "connected": bool(tok) and not tok.get("ended"), "ended": bool((tok or {}).get("ended")), "account": (tok or {}).get("account"), "expected": expected_account() or None,
             "imported": len(index), "ask": places()}
 
@@ -265,6 +275,10 @@ def _fetch(url: str, dest: Path, timeout: int = 900) -> int:
         with urllib.request.urlopen(req, timeout=timeout, context=_tls()) as r, open(part, "wb") as out:
             shutil.copyfileobj(r, out, 4 * 1024 * 1024)
             status = r.status
+            # Reading in pieces, Python says nothing when the line drops half way: the file just ends early.
+            size = r.headers.get("content-length")
+            if size and str(size).isdigit() and out.tell() != int(size):
+                raise OSError(f"the download stopped at {out.tell()} of {size} bytes")
     except urllib.error.HTTPError as err:
         part.unlink(missing_ok=True)
         return err.code
@@ -285,7 +299,7 @@ def import_session(session_id: str) -> dict:
         token = page.get("nextPageToken", "")
         if not token:
             break
-    index = json.loads(INDEX.read_text(encoding="utf-8")) if INDEX.exists() else {}
+    index = _index()
     folder = _folder_today(session_id)
     folder.mkdir(parents=True, exist_ok=True)
     waiting = [IMPORTS / k for k, v in _said().items() if v.get("answer") == "ask" and k != folder.name]
@@ -296,6 +310,7 @@ def import_session(session_id: str) -> dict:
     print(f"STAGE 1/{n} downloading {len(items)} picked items", flush=True)
     import threading
     from concurrent.futures import ThreadPoolExecutor
+    from http.client import HTTPException
 
     lock = threading.Lock()
     taken: set[str] = set()
@@ -308,6 +323,9 @@ def import_session(session_id: str) -> dict:
                 skipped += 1
             return
         mf = it.get("mediaFile", {})
+        if not mf.get("baseUrl"):
+            print(f"skip {mf.get('filename') or it['id']}: Google has no file for it yet", file=sys.stderr)
+            return
         video = it.get("type") == "VIDEO" or mf.get("mimeType", "").startswith("video/")
         url = mf["baseUrl"] + ("=dv" if video else "=d")
         name = _safe_name(mf.get("filename") or it["id"])
@@ -330,7 +348,7 @@ def import_session(session_id: str) -> dict:
                 return
         try:
             st = _fetch(url, dest)
-        except OSError as err:
+        except (OSError, RuntimeError, HTTPException) as err:  # RuntimeError: the sign-in ended half way; what came down is kept
             print(f"skip {mf.get('filename')}: {err}", file=sys.stderr)
             return
         if st != 200:
@@ -348,7 +366,9 @@ def import_session(session_id: str) -> dict:
     with ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(one, items))
     INDEX.parent.mkdir(parents=True, exist_ok=True)
-    INDEX.write_text(json.dumps(index, indent=1), encoding="utf-8")
+    part = INDEX.with_suffix(".part")
+    part.write_text(json.dumps(index, indent=1), encoding="utf-8")
+    part.replace(INDEX)
     try:
         _api("DELETE", f"sessions/{session_id}")
     except RuntimeError:
@@ -363,5 +383,5 @@ def import_session(session_id: str) -> dict:
         copies = library.set_aside_copies(new_paths)
         library.scan()
         looked = eyes.after_tagging(f"3/{n}")
-    return {"picked": len(items), "downloaded": len(new_paths), "skipped": skipped, "copies": copies, "folder": str(folder),
+    return {"picked": len(items), "downloaded": len(new_paths), "skipped": skipped, "failed": len(items) - len(new_paths) - skipped, "copies": copies, "folder": str(folder),
             **({"look": looked} if looked is not None else {})}

@@ -8,16 +8,17 @@
  * NOTES: Every route that posts or books refuses a reel that is not approved.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { asksFirst, postSlots } from "../autoplan.mjs";
-import { PERF_NETWORKS, SCHEDULERS, autoReconnect, beginConnect, browserState, cancelConnect, closeHelper, headlineOf, helperStatus, openSignin, planWeek, postFor, prepare as helperPrepare, setExtensionToken } from "../helper.mjs";
+import { PERF_NETWORKS, SCHEDULERS, autoReconnect, beginConnect, browserState, cancelConnect, closeHelper, headlineOf, helperStatus, openSignin, planWeek, postFor, prepare as helperPrepare, setExtensionToken, theirTime } from "../helper.mjs";
 import { NET_RX, SLUG_RX, approvalRefusal } from "../trust.mjs";
+import { writePrivate } from "./settings.mjs";
 
 /** @param {Record<string, any>} use */
 export function chromeRoutes(use) {
   const { ROOT, PORT, PKG, HOME_DIR, AUDIENCE_TZ, RENDERS, channelsView, chromeRefusal, perf, ask, seenBook, diskGuard, helperScheduleCheck, lighterCopy,
-    startHelperSchedule, startPerfBrowser, jobView, manifests, reviewRows, send, allowed, body, shareLink } = use;
+    startHelperSchedule, startPerfBrowser, jobView, manifests, manifestOf, reviewRows, send, allowed, body, shareLink } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     /* ---------- the browser helper: a Chrome window the studio drives (server/helper.mjs) ---------- */
     if (req.method === "GET" && url.pathname === "/api/helper") {
@@ -54,7 +55,7 @@ export function chromeRoutes(use) {
       const lines = existsSync(file) ? readFileSync(file, "utf8").split(/\r?\n/).filter((l) => !/^PLAYWRIGHT_MCP_EXTENSION_TOKEN=/.test(l)) : [];
       while (lines.length && lines[lines.length - 1] === "") lines.pop();
       if (raw) lines.push(`PLAYWRIGHT_MCP_EXTENSION_TOKEN=${raw}`);
-      writeFileSync(file, lines.join("\n") + "\n");
+      writePrivate(file, lines.join("\n") + "\n");
       setExtensionToken(raw);
       if (raw) autoReconnect(0);
       // Unlink now (30 Nov 2026): the key is forgotten and the helper lets go of your Chrome at once (its own tabs close).
@@ -88,7 +89,7 @@ export function chromeRoutes(use) {
       if (unapproved) return send(res, 409, { error: unapproved });
       const noChrome = chromeRefusal(b.network);
       if (noChrome) return send(res, 409, { error: noChrome });
-      const m = manifests().find((x) => x.slug === b.slug);
+      const m = manifestOf(b.slug);
       if (!m) return send(res, 404, { error: "That reel has no files yet: open it and press Prepare files." });
       const net = b.network, own = net === "youtube" ? "youtube-shorts" : net;
       // A network without its own cut borrows the closest one, with the link tagged for this network.
@@ -112,10 +113,10 @@ export function chromeRoutes(use) {
       const b = await body(req);
       if (!SLUG_RX.test(b.slug || "") || !NET_RX.test(b.network || "")) return send(res, 400, { error: "Pick a reel and a network first." });
       if (b.id !== undefined && !Number.isInteger(b.id)) return send(res, 400, { error: "id: a planned post's number" });
-      const slug = b.slug.replace(/^story-/, "");
-      const c = await helperScheduleCheck(slug, b.network, String(b.at || ""), { postId: b.id });
+      const slug = b.slug.replace(/^story-/, ""), at = theirTime(String(b.at || ""), AUDIENCE_TZ);
+      const c = await helperScheduleCheck(slug, b.network, at, { postId: b.id });
       if (c.why) return send(res, 409, { error: c.why });
-      return send(res, 200, jobView(startHelperSchedule({ slug, network: b.network, at: b.at, postId: b.id, rehearse: b.rehearse === true })));
+      return send(res, 200, jobView(startHelperSchedule({ slug, network: b.network, at, postId: b.id, rehearse: b.rehearse === true })));
     }
     /* Numbers from the networks' own pages, read in your Chrome (read only): {networks?}. Answers the queued job
        ("helper-perf"); its result is {stored, left, summary}. The same job again while it runs is that job. */
@@ -159,7 +160,7 @@ export function chromeRoutes(use) {
     if (req.method === "POST" && url.pathname === "/api/share") {
       const b = await body(req);
       if (!SLUG_RX.test(b.slug || "") || !NET_RX.test(b.channel || "")) return send(res, 400, { error: "slug and channel" });
-      const m = manifests().find((x) => x.slug === b.slug);
+      const m = manifestOf(b.slug);
       const ch = m?.channels?.find((c) => c.name === b.channel);
       const v = ch?.videos?.[Number.isInteger(b.index) ? b.index : 0];
       if (!v) return send(res, 404, { error: "no file for that network yet: Prepare files first" });

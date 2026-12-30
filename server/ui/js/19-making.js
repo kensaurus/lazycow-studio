@@ -36,8 +36,12 @@ function psClock(j) {
   bits.push(t.left != null ? mins(t.left) : tr("c_ps.noeta"));
   return bits.join(" · ");
 }
+/** The clock time a job is done, by what earlier ones took: "14:20", or "" when nothing says how long it takes. */
+const psClockAt = (j) => (j?.typical && j.eta != null ? new Date(Date.now() + j.eta * 1000).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : "");
 function psStrip(r) {
   const j = r.job || {}; if (!["queued", "running", "error"].includes(j.status)) return "";
+  // The queue page: nine empty steps under each of 34 waiting videos made it five screens long. A waiting one says when it is ready (30 Dec 2026).
+  if (j.status === "queued" && page === "making") return rrLine(r);
   const { steps, cur, n } = psSteps(j), t = j.status === "running" ? psTimes(j) : {};
   const fresh = j.status === "running" && !moCalm();
   // The live stage's stripes run from the clock, so a repaint (every second here) never restarts them.
@@ -56,15 +60,16 @@ let psSig = "";
 function psTick() {
   const box = document.getElementById("mkQueue"); if (!box || !overviewLoaded) return;
   const live = overview.reels.filter((r) => r.job && ["queued", "running", "error"].includes(r.job.status));
-  const sig = JSON.stringify(live.map((r) => [r.slug, r.job.status, r.job.stage, r.job.done, r.job.of, r.job.position]));
+  const sig = JSON.stringify(live.map((r) => [r.slug, r.job.status, r.job.stage, r.job.done, r.job.of, r.job.position, r.job.place?.why]));
   if (sig !== psSig) {
     psSig = sig;
     const open = box.querySelector("details")?.open;
     box.innerHTML = queueHtml();
     if (open === false) { const d = box.querySelector("details"); if (d) d.open = false; }
-    return;
+    rrStands(); return;
   }
   for (const el of box.querySelectorAll("[data-psclock]")) { const r = live.find((x) => x.slug === el.dataset.psclock); if (r) el.textContent = psClock(r.job); }
+  rrStands();  // 74-review-run.js: why nothing moves
 }
 
 /* 2. Review › the first free day. For each network the daily plan books on (planBooks, connected): the first day with no
@@ -114,7 +119,7 @@ function cLandsOn(r) {
   const hookOf = new Map(overview.reels.map((x) => [x.slug, x.hookText || ""]));
   const out = [], skip = [];
   for (const n of nets) {
-    if (!planFits(r, n)) { skip.push(n); continue; }
+    if (!planFits(r, n)) { if (!postState(r.slug)[n]) skip.push(n); continue; }  // booked or sent there already is not "not suited"
     const times = takenTimes(n), held = postsLog.filter((p) => p.network === n && holdsSlot(p)).map((p) => dayOf(p.at)), busy = new Set(held);
     const same = r.hookText ? postsLog.filter((p) => p.network === n && holdsSlot(p) && p.at && hookOf.get(p.slug) === r.hookText).map((p) => Date.parse(p.at)) : [];
     const weekly = PLAN_WEEKLY.includes(n), slots = weekly ? slotsOf(n).slice(0, 1) : slotsOf(n), lim = Math.min(60, BOOK_AHEAD[n] ?? 60);
@@ -134,6 +139,18 @@ function cLandsOn(r) {
   out.sort((a, b) => (a.hit ? a.hit.at : "9").localeCompare(b.hit ? b.hit.at : "9"));
   return { out, skip, paused };
 }
+/** The posts of this video that still have to go out, soonest first: [day and time, networks]. */
+function cHeld(r) {
+  const by = new Map();
+  for (const p of postsOf(r.slug)) if (stillToGo(p) && !by.get(p.at)?.includes(p.network)) by.set(p.at, [...(by.get(p.at) || []), p.network]);
+  return [...by].sort((a, b) => Date.parse(a[0]) - Date.parse(b[0]));
+}
+/** Where it is booked already: a video made again waits for a yes while its days stand, and Review said nothing about them (30 Dec 2026). */
+function cHeldHtml(r) {
+  const L = lang === "ja" ? "ja-JP" : "en-GB", held = cHeld(r);
+  return held.length ? `<div class="rvgoes c-lands"><span class="meta">${esc(tr("rr.held"))}</span>${held.map(([at, nets]) => { const w = wallOf(Date.parse(at)), day = w.slice(0, 10);
+    return `<button type="button" class="c-land held" data-cland="${esc(nets[0])}|${day}" title="${esc(tr("rr.heldtip"))}">${nets.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(new Date(day + "T12:00Z").toLocaleDateString(L, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }))}</b><span>${esc(w.slice(11, 16))}</span></button>`; }).join("")}</div>` : "";
+}
 function cLandsHtml(r) {
   const w = rvWhere();  // BL-132: a network the plan cannot book yet is named as "not connected", never given a slot
   const off = w?.missing.length ? `<a class="c-land skip" href="#/accounts" data-rvconnect="${esc(w.missing[0])}" title="${esc(tr("rv.notconn.tip", { list: w.missing.map((n) => NET_NAME[n] || n).join(", ") }))}">${w.missing.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(tr("rv.notconn", { n: w.missing.length }))}</b></a>` : "";
@@ -146,7 +163,8 @@ function cLandsHtml(r) {
     : `<span class="c-land later" title="${esc(tr("c_land.latertip", { n: NET_NAME[n] || n, d: lim }))}">${netLogo(chOf(n), "sm")}<b>${esc(tr("c_land.later"))}</b></span>`).join("");
   const sk = skip.length ? `<span class="c-land skip" title="${esc(tr("c_land.skiptip", { list: skip.map((n) => NET_NAME[n] || n).join(", ") }))}">${skip.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(tr("c_land.skip", { n: skip.length }))}</b></span>` : "";
   const off2 = paused.length ? `<span class="c-land skip" title="${esc(tr("c_land.pausedtip", { list: paused.map((n) => NET_NAME[n] || n).join(", ") }))}">${paused.map((n) => netLogo(chOf(n), "sm")).join("")}<b>${esc(tr("c_land.paused", { n: paused.length }))}</b></span>` : "";
-  return `<div class="rvgoes c-lands"><span class="meta">${esc(tr("c_land.h"))}</span>${chips || `<span class="meta">${esc(tr("c_land.none"))}</span>`}${sk}${off2}${off}${why("c_land.note")}</div>${seasonHtml(r)}`;
+  const held = cHeldHtml(r);  // booked already: the free days are only for the networks it is not on yet
+  return `${held}${held && !chips ? "" : `<div class="rvgoes c-lands"><span class="meta">${esc(tr("c_land.h"))}</span>${chips || `<span class="meta">${esc(tr("c_land.none"))}</span>`}${sk}${off2}${off}${why("c_land.note")}</div>`}${seasonHtml(r)}`;
 }
 document.addEventListener("click", (e) => {
   const c = e.target.closest?.("[data-cland]"); if (!c) return;

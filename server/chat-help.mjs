@@ -24,6 +24,13 @@ const WRONG = /\bnothing works\b|うまくいか|\b(?:what(?:['’]s| is) wrong|
 const CLIPS = /\b(?:clips?|footage|photos?|files?|folders?)\b|素材|写真|クリップ|ファイル|フォルダ/i;
 /** Nothing goes out by itself: the one worry that deserves a plain answer. */
 const ALONE = /\bwithout (?:me\b|my\b|asking|telling)|\b(?:by itself|on its own|behind my back)\b.{0,30}\bpost|\bpost\w*\b.{0,30}\b(?:by itself|on its own|behind my back)\b|勝手に|許可なく/i;
+/** It did go out, at an hour they do not like: that is the clock, and nothing is stuck. */
+const HOUR = /\bat (?:night|midnight|\d+ ?am)\b|middle of the night|夜中|深夜|早朝/i;
+/** The next step on the way, as one thing to do. */
+const STEP = /** @type {Record<string, {en: string, ja: string}>} */ ({ footage: T("Next, add your clips: choose a folder, or drop videos on the page.", "次は素材です。フォルダーを選ぶか、動画をページに落としてください。"), make: T("Next, make a video: pick a theme and press Make.", "次は動画作りです。テーマを選んで「作る」を押してください。"), review: T("Next, watch your newest video with the sound on, then press Approve or Reject.", "次は確認です。新しい動画を音を出して見て、承認か却下を押してください。"),
+  post: T("Next, give an approved video its day and networks.", "次は投稿です。承認した動画に、出す日とSNSを決めてください。"), learn: T("Next, see what people watched, and change one thing in the next video.", "次は結果です。何が見られたかを見て、次の動画でひとつだけ変えてみてください。") });
+/** They want somebody else to say yes: no person's approval is ever given for them. */
+const YES = /\bapprov\w+\b.{0,24}\b(?:for me|by (?:itself|themselves)|automatically|yourself)\b|\b(?:auto(?:matically)?[ -]?approv\w*|without (?:me |my )?(?:approv\w+|review\w*|yes))\b|(?:代わり|自動|勝手)に?.{0,8}承認|承認(?:なし|無し|しないで|せずに|を自動)/i;
 const NEXT = /\bnext (?:post|one)\b|\bnext (?:video|reel)\b.{0,24}\b(?:post|go|out|when)|\bwhen\b.{0,30}\b(?:posted|post|go(?:es)? out|next)\b|\bwhat time\b.{0,30}\b(?:posts?|posted|go(?:es)? out)\b|次の(?:投稿|動画)は?(?:いつ|何時)|(?:投稿|動画)は(?:いつ|何時)|何時に(?:出|投稿)/i;
 /** About a post that should be there already. */
 const PAST = /\b(?:yesterday|today|last (?:night|week)|did|didn['’]?t|failed|went|has|was|rejected|missing|twice)\b|昨日|今日|きのう|先週|失敗|出て(?:い)?(?:ない|ません|ますか)|出ました|されました/i;
@@ -31,6 +38,8 @@ const PAST = /\b(?:yesterday|today|last (?:night|week)|did|didn['’]?t|failed|w
 const STANDS = /\b(?:connected|working|works?|ready|public|visible|need|needs|on|off|broken|banned|blocked|rejected|down|did|does|is|are|my)\b(?!.*\b(?:free|cost|price)\b)|つなが|動[いか]|使え|出て|凍結|禁止|拒否|公開|だけ|アカウントが/i;
 const HOW = /\b(?:how (?:do|to|can)|where)\b|どこ|どう(?:やって|すれば|したら)|には[?？]?$|方法|やり方/i, MUDDLED = /\b(?:lost|stuck|confused|nothing works)\b|困って|うまくいかない|わかりません|分かりません/i;
 
+/** What they look for: "find my snow videos", 「雪の動画を探して」. */
+const FINDS = [/\b(?:find|search(?: for)?|look(?:ing)? for|show me|see|where (?:is|are))\s+(?:me )?(?:all )?(?:(?:my|the|a|our|any)\s+)?([\w'’ -]{2,24}?)\s+(?:videos?|reels?)\b/i, /\b(?:videos?|reels?)\s+(?:about|of|with|from|on)\s+(?:(?:my|the|a|our)\s+)?([\w'’ -]{2,30}?)\W*$/i, /^([^、。\s]{1,14}?)(?:について)?の(?:動画|リール)(?:を|は|が)?(?:探|どこ|見つ|見せ|見たい)/];
 /** `pages`: the pages of shared/guide.json; `guide`: they and how the project stands (server/guide.mjs).
  *  `nets`: every network with its name, whether this project uses it, and whether it is connected (null: not to be seen from here).
  *  @param {{guide?: () => Promise<any>, pages?: any, problems?: () => any[], zone?: () => string, nets?: () => Promise<{id: string, name: string, used: boolean, ok: boolean | null}[]>}} use */
@@ -77,7 +86,7 @@ export function createHelp({ guide = async () => ({}), pages = {}, problems = ()
     const bad = open().filter((p) => p.level === "red")[0]; if (bad) return still(g);
     const own = g.now?.[0]; if (own) return { say: T(own.en, own.ja), go: [own.page] };
     const s = g.steps?.find((/** @type {any} */ x) => x.here) || g.steps?.[0]; if (!s) return NOT_SURE;
-    return { say: T(`${s.en.goal} ${s.en.do[0]}`, `${s.ja.goal}${s.ja.do[0]}`), go: [s.go] };
+    return { say: STEP[s.id] || T(`${s.en.goal} ${s.en.do[0]}`, `${s.ja.goal}${s.ja.do[0]}`), go: [s.go] };
   }
   function wrong(/** @type {any} */ g, /** @type {string[]} */ off = []) {
     const all = open(), p = all[0]; if (!p && off.length) return { say: T(`Nothing is broken, but ${off.join(", ")} still ${off.length === 1 ? "needs" : "need"} one step: the sign-in.`, `止まっているものはありません。ただ、${off.join("、")}のサインインがまだです。`), go: ["accounts"] };
@@ -89,27 +98,28 @@ export function createHelp({ guide = async () => ({}), pages = {}, problems = ()
   async function helpFor(/** @type {string} */ text, whole = true) {
     const t = String(text || "").normalize("NFKC").trim(); if (!t) return null;
     const said = ANSWERS.answers.find((/** @type {any} */ a) => [a.en.q, a.ja.q].some((q) => q.normalize("NFKC") === t));
+    if (!said && (YES.test(t) || ALONE.test(t))) { const a = ANSWERS.answers.find((/** @type {any} */ x) => x.id === (YES.test(t) ? "myyes" : "safe")); return { say: T(a.en.a, a.ja.a), go: a.to }; }  // true from the first minute, set up or not
     const net = !said && whole ? await named(t) : null;
     if (!said && whole) {
-      if (ALONE.test(t)) { const a = ANSWERS.answers.find((/** @type {any} */ x) => x.id === "safe"); return { say: T(a.en.a, a.ja.a), go: a.to }; }
       if (net && !/\b(?:delete|remove|take down)\b.{0,30}\b(?:videos?|posts?|reels?)\b|(?:動画|投稿)を.{0,4}(?:消|削除)|\bbetter\b/i.test(t) && (STILL.test(t) || WRONG.test(t) || !HOW.test(t) && STANDS.test(t) && !/無料|料金|いくら/.test(t))) return DECIDED.test(t) ? decided(net.name) : network(net);
-      if (STILL.test(t) && !CLIPS.test(t) && !/\b(?:twice|two times)\b|二回|2回|二重/i.test(t)) return still(await guide(), await unlinked(), PAST.test(t) && !/\b(?:nothing|why)\b|なぜ|どうして|なんで/i.test(t));
+      if (STILL.test(t) && !CLIPS.test(t) && !HOUR.test(t) && !/\b(?:twice|two times)\b|二回|2回|二重/i.test(t)) return still(await guide(), await unlinked(), PAST.test(t) && !/\b(?:nothing|why)\b|なぜ|どうして|なんで/i.test(t));
       if (NEXT.test(t) && !HOW.test(t)) { const g = await guide(); return next(g) || still(g, await unlinked()); }
       if (LOST.test(t)) return now(await guide());
     }
     // The pattern that covers most of the sentence knows it best: "change the language" is no "change a video".
     const best = said || ANSWERS.answers.map((/** @type {any} */ a) => ({ a, n: Math.max(0, ...[...t.matchAll(new RegExp(a.words, "gi"))].map((m) => m[0].length)) })).filter((/** @type {any} */ x) => x.n).sort((/** @type {any} */ x, /** @type {any} */ y) => Number(x.a.last || 0) - Number(y.a.last || 0) || y.n - x.n)[0]?.a;
+    if (whole && best?.id === "find") { const w = FINDS.map((re) => re.exec(t)?.[1]).find((x) => x && !/^(?:my|the|a|our|i|new|old|last|own|all|made|finished|作った|私|自分|完成した|前)\b|^(?:作った|私|自分|完成した|前|この|その)$/i.test(x)); if (w) return { say: T(`Under Make, in Videos, write “${w}” in the box above them.`, `「作る」の「動画」の上の欄に、「${w}」と書いてください。`), go: best.to }; }
     if (net && !best) return network(net);
     if (whole && WRONG.test(t) && !best) return wrong(await guide(), await unlinked());
     // "How do I stop TikTok?": the answer names what to write, and its card.
-    const N = net?.name, out = /\b(?:stop|remove|leave|quit|disconnect|turn off|take)\b|やめ|外|止め|消/i.test(t); if (net && ["connect", "unbook"].includes(best?.id) && (HOW.test(t) || /^(?:can|could|may|should) i\b/i.test(t)) && !/sign|log|password|account|connect|ログイン|サインイン|つな|接続|アカウント/i.test(t.replace(/disconnect/gi, ""))) return { say: out ? T(`Write “Stop posting to ${N}” here, or switch it off on its card.`, `ここに「${N}をやめたい」と書くか、カードでオフにします。`) : net.used ? T(`${N} is in use here. Its card shows how it signs in; then give a video a day under Post.`, `${N}は使う設定です。サインインはカードから。あとは「投稿」で動画に日を決めます。`) : T(`Write “Post on ${N} too” here, or switch it on on its card. Then sign in there, once.`, `ここに「${N}にも投稿したい」と書くか、カードでオンにします。そのあと一度だけサインインします。`), go: ["accounts"] };
+    const N = net?.name, out = /\b(?:stop|remove|leave|quit|disconnect|turn off|take)\b|やめ|外|止め|消/i.test(t); if (net && ["connect", "unbook", "pause"].includes(best?.id) && (HOW.test(t) || /^(?:can|could|may|should) i\b/i.test(t)) && !/sign|log|password|account|connect|ログイン|サインイン|つな|接続|アカウント/i.test(t.replace(/disconnect/gi, ""))) return { say: out ? T(`Write “Stop posting to ${N}” here, or switch it off on its card.`, `ここに「${N}をやめたい」と書くか、カードでオフにします。`) : net.used ? T(`${N} is in use here. Its card shows how it signs in; then give a video a day under Post.`, `${N}は使う設定です。サインインはカードから。あとは「投稿」で動画に日を決めます。`) : T(`Write “Post on ${N} too” here, or switch it on on its card. Then sign in there, once.`, `ここに「${N}にも投稿したい」と書くか、カードでオンにします。そのあと一度だけサインインします。`), go: ["accounts"] };
     if (whole && !best && MUDDLED.test(t)) return now(await guide());
     return best ? { say: T(best.en.a, best.ja.a), go: best.to } : null;
   }
   /** Every address there is, with what it is for: for an agent, and to check what it answers. */
   const pageMap = () => Object.fromEntries([...Object.entries(pages), ...Object.entries(ANSWERS.places)].map(([id, p]) => [id, /** @type {any} */ (p).en]));
   /** Only pages that are there: those of the map, and those a problem of this project points to. */
-  const known = (/** @type {any} */ list) => { const map = pageMap(), more = open().map(to).filter(Boolean); return [...new Set((Array.isArray(list) ? list : [list]).map((x) => String(x || "").replace(/^#?\//, "")).filter((x) => Object.hasOwn(map, x) || more.includes(x)))].slice(0, 2); };
+  const known = (/** @type {any} */ list) => { const map = pageMap(), more = open().map(to).filter(Boolean); return [...new Set((Array.isArray(list) ? list : [list]).map((x) => String(x || "").replace(/^#?\//, "")).filter((x) => Object.hasOwn(map, x.split("?")[0]) || more.includes(x)))].slice(0, 2); };
   /** How the project stands, in one line for an agent. */
   const nowLine = (/** @type {any} */ g, /** @type {{name: string, used: boolean, ok: boolean | null}[]} */ on = []) => JSON.stringify({ ...(on.some((n) => n.used) ? { networks_in_use: Object.fromEntries(on.filter((n) => n.used).map((n) => [n.name, n.ok ? "connected" : n.ok === false ? "not connected yet" : "sign-in cannot be seen from here: its card under accounts shows it"])) } : {}), clips: step(g, "footage"), videos: step(g, "make"), waiting_for_yes: step(g, "review"), booked: step(g, "post"), next_post: g.nextPost ? when(g.nextPost, "en") : null, already_out: step(g, "learn"), problems: open().slice(0, 4).map((p) => ({ what: p.title, bad: p.level === "red", page: to(p) || "home" })), do_next: (g.now || []).slice(0, 3).map((/** @type {any} */ n) => ({ what: n.en, page: n.page })) });
   return { helpFor, pageMap, known, nowLine, guide, nets: () => nets().catch(() => []) };

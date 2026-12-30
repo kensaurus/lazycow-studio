@@ -76,7 +76,7 @@ def test_a_photo_always_travels_and_never_stands_longer_than_a_second_and_a_half
 @pytest.mark.parametrize("change, says", [
     ({"clips": HAND["clips"][:3]}, "4 to 24 files"),
     ({"title": {}}, "title: the words"),
-    ({"clips": [*HAND["clips"], {"id": 6}]}, "clip 6: 6 is not a file"),
+    ({"clips": [*HAND["clips"], {"id": 6}]}, "clip 6: 6 has people in it"),
     ({"clips": [*HAND["clips"], {"id": 99}]}, "clip 6: 99 is not a file"),
     ({"clips": [*HAND["clips"], {"id": 9}]}, "gone.jpg is not where it was"),
     ({"clips": [*HAND["clips"], {"id": 1}]}, "in this reel already"),
@@ -89,6 +89,19 @@ def test_what_cannot_be_shown_or_read_is_refused_in_plain_words(world, change, s
     with pytest.raises(ValueError, match=says):
         happening.make({**HAND, **change}, rng_seed=1)
     assert not world
+
+
+def test_a_file_somebody_picked_is_not_refused_on_a_guess(world, monkeypatch):
+    """30 Dec 2026: a snow blower at work was "filler" (0.85), and the message blamed the people in it."""
+    from studio.assemble import can_use
+
+    blower = row(10, "blower.mp4", "video", junk=0.85, person=0.9)
+    monkeypatch.setattr(seen, "_items", lambda: [*ROWS, blower, row(11, "aside.jpg", vetoed=True)])
+    assert not can_use(blower, True), "the studio itself does not choose it"
+    p = happening.make({**HAND, "people": True, "clips": [*HAND["clips"], {"id": 10, "sec": 3, "start": 1}]}, rng_seed=3)
+    assert [Path(s["src"]).name for s in p["shots"]][-1] == "blower.mp4"
+    with pytest.raises(ValueError, match="clip 6: 11 was set aside"):
+        happening.make({**HAND, "slug": "other", "title": {"ja": "雪の朝に。"}, "clips": [*HAND["clips"], {"id": 11}]}, rng_seed=3)
 
 
 def test_the_same_title_is_not_used_twice(world):

@@ -4,6 +4,7 @@
    first text as err.raw. A sentence that was written for people passes as it is. */
 Object.assign(I18N.en, {
   "er.reload": "The studio did not understand that press. Reload the page, then try again.", "er.field": "Check the {f}: {r}",
+  "er.changed": "This video changed after you opened it. Watch it again, then decide.",
   "er.gone": "That is no longer here: it was changed or removed. Reload the page to see what is there now.",
   "er.own": "The studio takes presses only from its own page. Close this tab and open the studio again.",
   "er.full": "The disk is full. Free some space, then try again.", "er.locked": "Another program is using a file the studio needs{f}. Close it there, then try again.",
@@ -15,6 +16,7 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N.ja, {
   "er.reload": "この操作を読み取れませんでした。ページを再読み込みして、もう一度お試しください。", "er.field": "{f}を確認してください：{r}",
+  "er.changed": "開いたあとに動画が変わりました。もう一度見てから決めてください。",
   "er.gone": "もうここにはありません（変更または削除されました）。ページを再読み込みすると、今あるものが見られます。",
   "er.own": "スタジオは自分のページからの操作だけを受け付けます。このタブを閉じて、スタジオを開き直してください。",
   "er.full": "ディスクがいっぱいです。空きを作ってから、もう一度お試しください。", "er.locked": "必要なファイル{f}をほかのアプリが使っています。そのアプリで閉じてから、もう一度お試しください。",
@@ -47,6 +49,7 @@ function plainError(msg, status = 0) {
   if (/^no such route\b/.test(m)) return tr("sys.oldserver");
   if (/only answers its own page/.test(m)) return tr("er.own");
   if (/^no such [a-z ]+$/.test(m)) return tr("er.gone");
+  if (/^This video changed after it was opened/.test(m)) return tr("er.changed");
   m = m.replace(/^(?:\w+\.)*\w*(?:Error|Exception): (?=\S)/, "");  // "studio.shot.ShotError: …" keeps its sentence only
   if (status !== 400) return m;
   if (/ is missing or not right: /.test(m) || /^[a-z][A-Za-z]*(, [a-z]+)*( (and|or) [a-z]+)*( \(.*\))?$/.test(m) || /^folder path( and mode)?$|^(id|name|limit|force|slug) (and|is|must) /.test(m)) return tr("er.reload");

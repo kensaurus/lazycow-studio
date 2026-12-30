@@ -157,7 +157,7 @@ def test_every_starter_story_saves_as_a_theme_on_either_page(no_ai):
     from studio.config import ROOT
 
     stories = json.loads((ROOT / "shared" / "starter-stories.json").read_text(encoding="utf-8"))["stories"]
-    assert 6 <= len(stories) <= 8
+    assert 6 <= len(stories) <= 9
     for s in stories:
         t = s["theme"]
         for lang in ("en", "ja"):

@@ -41,7 +41,7 @@ header :is(.wschip, .palbtn, .langbtn, .helpbtn, .icon) { border-radius: var(--r
 /* The keys at the end of the bar (language, the ⋯ menu) never leave the window: the search box gives way first, then the project's name. */
 @media (min-width: 761px) { .app.at-home header > :not(.grow) { flex-shrink: 0; } .app.at-home header .palbtn { flex: 0 20 auto; min-width: 38px; overflow: hidden; } .app.at-home header .wschip { flex: 0 1 auto; min-width: 52px; overflow: hidden; } .app.at-home header .wsname { min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 @media (min-width: 761px) and (max-width: 1240px) { header .topnav button { font-size: 14px !important; padding-inline: 7px; } .app.at-home header { gap: 6px; } }
-@media (min-width: 761px) and (max-width: 1000px) { .app.at-home header { gap: 4px; } .app.at-home header .topnav { gap: 0; } header .topnav button { padding-inline: 4px; } header .topnav button[data-page="home"] > svg { display: none; } .app.at-home header .wschip { min-width: 34px; } }
+@media (min-width: 761px) and (max-width: 1000px) { .app.at-home header { gap: 4px; } header .topnav button { padding-inline: 4px; } header .topnav button[data-page="home"] > svg { display: none; } .app.at-home header .wschip { min-width: 34px; } }
 @media (min-width: 761px) and (max-width: 940px) { .app.at-home header .wschip svg { display: none; } header :is(.icon, .palbtn, .langbtn) { padding-inline: 7px; } }
 @media (min-width: 961px) and (max-width: 1120px) { header .topnav button { min-width: 24px; justify-content: center; padding-inline: 5px; gap: 4px; } header .topnav .jc { display: none; } }
 header .palbtn, header .wschip { background: #232320 !important; border-color: transparent !important; }
@@ -119,7 +119,7 @@ header .palbtn, header .wschip { background: #232320 !important; border-color: t
 .jp-big { display: grid !important; gap: 2px !important; } .jp-big b { font: 400 clamp(34px, 3.1vw, 58px)/1 var(--head) !important; letter-spacing: -.02em; } .jp-st :is(.jp-big span, .meta) { color: inherit; font-weight: 600; font-size: 14px; } .jp-big em { font-style: normal; color: inherit !important; font-weight: 800; }
 .jp-st .why { background: rgb(0 0 0 / .14); color: inherit; } .jp-st.s-review .why { background: rgb(255 255 255 / .2); }
 .jp-pics img, .jp-pics a { border-radius: var(--r); } .jp-st .jp-dots i { border-color: #111; border-radius: 3px; } .jp-st .jp-dots i.on { background: #111; } .jp-st .dys i { background: rgb(0 0 0 / .12); border-radius: 3px; } .jp-st .dys u { background: #111; border-radius: 3px; } .jp-st .nshare { border-radius: var(--r); overflow: hidden; }
-#home .jp-st .jp-go.btn:not(#_) { background: rgb(255 255 255 / .55) !important; border: 0 !important; color: #111 !important; box-shadow: none !important; justify-content: center; min-height: 40px; border-radius: var(--r) !important; width: 100%; } #home .jp-st .jp-go.btn:not(#_):hover { background: #fff !important; } #home .jp-st .jp-go.btn > svg { color: #111 !important; }
+#home .jp-st .jp-go.btn:not(#_) { background: rgb(255 255 255 / .55) !important; border: 0 !important; color: #111 !important; box-shadow: none !important; justify-content: center; min-height: 40px; border-radius: var(--r) !important; width: 100%; } #home .jp-st .jp-go.btn:not(#_):hover { background: #fff !important; } #home .jp-st .jp-go.btn > svg { color: inherit !important; }
 #home .jp-st.s-review .jp-go.btn:not(#_) { background: var(--sun) !important; }
 :root[data-theme="dark"] .jp-st.s-review { --c: #33332e; }
 :root[data-sec="today"] { --room: #fff6d9; --on: #111; --on2: #55544c; } :root[data-theme="dark"][data-sec="today"] { --room: #15140f; --on: #fff; --on2: #cfcdc4; } :root[data-sec="today"] #home .pagehead { background: var(--sun); --on: #111; --on2: #38372f; }
@@ -134,14 +134,14 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 /* Desks: the list and the details are white sheets that meet the room; the stage in the middle is the room. */
 @media (min-width: 1200px) { #home .rv-md .rvfocus.panel { background: var(--room) !important; border-radius: 0 !important; } #home .rv-md .rv-queue { border-radius: 0 var(--r) 0 0 !important; } .rv-md .rvfocus .rvacts { border-radius: var(--r) 0 0 0; } }
 .fw-list { border-radius: 0 var(--r) 0 0; overflow: hidden; } .fw-side { border-radius: var(--r) 0 0 0; } .home > .fw { background: var(--room); }
-#home .rvq { border: 0 !important; border-radius: var(--r); margin: 0 6px; width: calc(100% - 12px); } #home .rvq.sel { background: var(--sun) !important; color: #111; box-shadow: none !important; } #home .rvq.sel .meta { color: #38372f; } :root[data-theme="dark"] .rvq.sel :is(b, .meta) { color: #111; }
+#home .rvq { border: 0 !important; border-radius: var(--r); margin: 0 6px; width: calc(100% - 12px); } #home .rvq.sel { color: #111; box-shadow: none !important; } #home .rvq.sel .meta { color: #38372f; } :root[data-theme="dark"] .rvq.sel :is(b, .meta) { color: #111; }
 /* What stood bare on the colour gets a sheet; words that stay on the colour are dark enough for it. */
 #home :is(table, .rntable) { background: var(--panel); border-radius: var(--r); }
 #home :is(.cxnav, .vlsum, .p30-fold, .pfold, .ins, .bytype, .notice, .empty, .ver-tiles, .accsec, .ytc, .wtile, .stats > .tile-stat, .calgrid) { background: var(--panel); color: var(--ink); border: 0; border-radius: var(--r); }
 #home :is(.cxnav, .vlsum, .ins, .bytype, .notice, .empty, .accsec) { padding: 14px 18px; } #home :is(.p30-fold, .pfold) { padding: 4px 18px; margin-top: 12px; } #home .stats > .tile-stat { padding: 16px 18px; } #home .stats { gap: 12px; }
 #home > :is(.note, .meta, .sub, .row, .pager, .calnav, .jn-say), #home > div > :is(.pager, .calnav, .note) { --mute: var(--on2); --muted: var(--on2); color: var(--on); } #home > :is(.note, .sub) { color: var(--on2); font-weight: 600; }
 #home > * + :is(.panel, .sheet, .rtool, .hm-box, .cxnav, .ins, .bytype, .stats) { margin-top: 12px; }
-#home .calgrid { overflow: hidden; padding: 8px; } #home .calgrid .cday { background: var(--soft); border: 0; border-radius: var(--r); } #home .calgrid .cday.today { background: var(--sun); color: #111; }
+#home .calgrid { overflow: hidden; padding: 8px; } #home .calgrid .cday { border: 0; border-radius: var(--r); } #home .calgrid .cday.today { color: #111; }
 /* Review is a dark room: the stage and its words. */
 @media (min-width: 1200px) { :root[data-sec="review"] #home .rv-md .rvfocus.panel { background: #111 !important; } } :root[data-sec="review"] #home > :is(.ver-tiles, .panel, .vlsum) { color: var(--ink); }
 #home .rvq.sel { background: var(--sun) !important; } #home .rvq.sel :is(b, .meta, span) { color: #111 !important; }
@@ -185,7 +185,6 @@ html.mo-calm :is(.ear, .chew, .rp-cow, .rp-phone, .rp-cow .zz path) { animation:
 /* Under 1200 px the page has its own margins: the head and the poster still reach the edge. */
 @media (max-width: 1199px) { .app.at-home .home { --px: 26px; padding-top: 0; } #home .pagehead { margin: 0 calc(var(--px) * -1) 12px; padding-inline: var(--px); } }
 @media (max-width: 760px) { .app.at-home .home { --px: 12px; } header .topnav button { padding-inline: 2px !important; } header .wschip { max-width: calc(100vw - 262px); } .app.at-home .wschip .wsname { max-width: clamp(52px, calc(100vw - 326px), 140px); }  /* the cow is wider than the old mark */ #home .subtabs { margin-left: 0; } }
-@media (max-width: 700px) { .rp-lists { order: 1; } #home .rp .jp { order: 2; } .rp > :is(.fw-week, section:last-child):not(.jp, .rp-poster) { order: 3; } }
 #home .cxstages a { border-radius: var(--r); }
 .wsbox .primary[data-kind]:not(.linkbtn) { background: var(--night) !important; color: #fff !important; border: 0 !important; border-radius: var(--r) !important; padding: 8px 14px !important; } .wsbox .primary[data-kind] > svg.i:first-child { background: none !important; color: var(--sun) !important; position: static !important; padding: 0 !important; border: 0 !important; width: 16px !important; height: 16px !important; } :root[data-theme="dark"] .wsbox .primary[data-kind]:not(.linkbtn) { background: var(--sun) !important; color: #111 !important; } :root[data-theme="dark"] .wsbox .primary[data-kind] > svg.i:first-child { color: #111 !important; }
 

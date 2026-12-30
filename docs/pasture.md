@@ -3,6 +3,8 @@
 **Today › The pasture** (`#/pasture`) turns the work into a small game: three goals a week, a place that grows, a day to film next, and things for the
 cow to wear. Switch it off on the page or in **Settings › General**.
 
+![The pasture: flowers for clips, a barn and a windmill for videos, letters in the sky for posts, and three goals for the week](img/pages/pasture.gif)
+
 ## What grows
 
 | In the pasture | What it is |

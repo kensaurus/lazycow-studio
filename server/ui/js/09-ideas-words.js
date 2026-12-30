@@ -160,7 +160,7 @@ function wHeadlinesHtml() {
   const rows = [...all].sort(by[wSort] || by.wear);
   const PER = 20, at = Math.min(wPage, Math.ceil(rows.length / PER) - 1);
   const top = Math.max(1, ...rows.map((x) => x.out + x.booked)), worn = rows.filter((x) => x.worn).length, L = lang === "ja" ? "ja-JP" : "en-GB";
-  const day = (t) => new Date(t).toLocaleDateString(L, { day: "numeric", month: "short" });
+  const day = (t) => new Date(t).toLocaleDateString(L, { day: "numeric", month: "short", timeZone: audTz() });
   const sel = rows.find((x) => x.l.ja === wSel) || rows[0];
   const fresh = !moCalm() && !moState().shown.has("c:wear");
   if (fresh) moState().shown.add("c:wear");
@@ -186,10 +186,10 @@ function wHeadlinesHtml() {
         <dt>${esc(tr("ly_w.when"))}</dt><dd>${esc([sel.last ? tr("c_wr.last", { d: day(sel.last) }) : tr("c_wr.never"), sel.next ? tr("c_wr.next", { d: day(sel.next) }) : ""].filter(Boolean).join(" · "))}</dd>
         <dt>${esc(tr("ly_w.result"))}</dt><dd>${res(sel)}</dd></dl>
       ${act(sel) ? `<div class="row">${act(sel)}</div>` : ""}
-      <h4>${esc(tr("ly_w.reels", { n: sel.reels.length }))}</h4>
+      <h4 aria-level="2">${esc(tr("ly_w.reels", { n: sel.reels.length }))}</h4>
       <div class="cw-reels ly-reels">${sel.reels.length ? sel.reels.slice(0, 24).map((r) => `<a href="#/reel/${esc(r.slug)}" title="${esc(reelName(r.slug))}" style="background-image:url('${r.hook ? thumb(r.hook, 120) + "&v=" + (r.updated || 0) : ""}')"><span>${esc(stateLine(r, reelState(r)))}</span></a>`).join("") + (sel.reels.length > 24 ? `<span class="meta">+${sel.reels.length - 24}</span>` : "") : `<span class="meta">${esc(tr("c_wr.noreels"))}</span>`}</div>
-      <h4>${esc(tr("ly_w.posts", { n: posts.length }))}</h4>
-      ${posts.length ? `<ul class="ly-posts">${posts.slice(0, 40).map((p) => `<li><b>${esc(NET_NAME[p.network] || p.network)}</b><span class="meta">${esc(new Date(p.at).toLocaleDateString(L, { day: "numeric", month: "short", weekday: "short" }))}</span><span class="ly-pst ${isLive(p) ? "o" : "b"}">${esc(tr(isLive(p) ? "c_wr.out" : "c_wr.booked"))}</span></li>`).join("")}</ul>` : `<p class="meta">${esc(tr("ly_w.noposts"))}</p>`}</aside>`;
+      <h4 aria-level="2">${esc(tr("ly_w.posts", { n: posts.length }))}</h4>
+      ${posts.length ? `<ul class="ly-posts">${posts.slice(0, 40).map((p) => `<li><b>${esc(NET_NAME[p.network] || p.network)}</b><span class="meta">${esc(new Date(p.at).toLocaleDateString(L, { day: "numeric", month: "short", weekday: "short", timeZone: audTz() }))}</span><span class="ly-pst ${isLive(p) ? "o" : "b"}">${esc(tr(isLive(p) ? "c_wr.out" : "c_wr.booked"))}</span></li>`).join("")}</ul>` : `<p class="meta">${esc(tr("ly_w.noposts"))}</p>`}</aside>`;
   return `<div class="ly-md"><section class="panel cw ly-wt${fresh ? " in" : ""}"><div class="row wrap">${worn ? `<span class="chip warn">${esc(tr("c_wr.nworn", { n: worn }))}</span>` : `<span class="chip ok">${esc(tr("c_wr.noworn"))}</span>`}
       <span class="cw-key meta"><i class="o"></i>${esc(tr("c_wr.out"))} <i class="b"></i>${esc(tr("c_wr.booked"))}</span>${why("c_wr.how", { k: Math.max(2, Math.ceil(Math.max(1, netsInUse().length) * 0.6)), m: netsInUse().length })}<span class="grow"></span>${lyPager(at, rows.length, PER, "data-wpage")}</div>
     <div class="tablewrap"><table class="ly-table wt"><thead><tr><th></th>${th("text", tr("w.text"))}${th("uses", tr("ly_w.used"))}<th>${esc(tr("ly_w.nets"))}</th>${th("last", tr("ly_w.last"))}${th("result", tr("ly_w.result"))}<th></th></tr></thead>
@@ -278,8 +278,9 @@ let ideaTab = "ideas";
 const ideaStarted = {};
 /* Make › Review: every reel waiting for a person, one row each: its shots, its words and checks, a player, and the
    three decisions (approve, new words, open in the editor). Rows load their details as they come into view. */
+const rvMade = (slug) => overview.reels.find((x) => x.slug === slug)?.updated || 0;
 const revCache = {}; let revBusy = "", revPlay = "";
-async function loadRev(slug) { if (revCache[slug]) return; revCache[slug] = "loading"; try { revCache[slug] = { ...await api("/api/reel?slug=" + encodeURIComponent(slug)), v: Date.now() }; } catch { revCache[slug] = { error: true }; } if (page === "review") renderHome(true); }
+async function loadRev(slug) { if (revCache[slug]) return; const of = rvMade(slug); revCache[slug] = "loading"; try { revCache[slug] = { ...await api("/api/reel?slug=" + encodeURIComponent(slug)), v: Date.now(), of }; } catch { revCache[slug] = { error: true, of }; } if (page === "review") renderHome(true); }
 /* The same reels the "To review" count says (it listed shelved ones too: "To review 0" over "1 waiting", 15 Dec 2026). */
 function reviewList() { return needsReview(); }
 /* What Approve leads to, in one sentence that follows the Runs by itself switch (fresh-user review: "the user can't
@@ -315,6 +316,7 @@ const rvNotNow = () => { try { return sessionStorage.getItem("rv.notnow") === "1
 const rvConnectLinks = (nets) => nets.map((n) => `<a class="btn rv-conn" href="#/accounts" data-rvconnect="${esc(n)}" data-kind="bring">${netLogo(chOf(n), "sm")}${esc(tr("rv.ask.connect", { n: NET_NAME[n] || n }))}</a>`).join("");
 /* A row's "where it goes" line when no network can take it: kept, not booked, and where to connect. */
 function rvNoNetHtml(r, w) {
+  const held = cHeldHtml(r); if (held) return held;  // booked already: "Not booked anywhere yet" was not true
   return `<div class="rvgoes rv-nonet"><span class="meta">${ico("info", "sm")} ${esc(tr(r.status === "approved" ? "rv.nonet.kept" : "rv.nonet"))}</span>${w.missing.map((n) => netLogo(chOf(n), "sm")).join("")}
     <a class="rv-nonet-go" href="#/accounts" data-rvconnect="${esc(w.missing[0] || "")}">${esc(tr("rv.nonet.go"))} ›</a></div>`;
 }
@@ -365,7 +367,8 @@ function renderReview() {
   let at = list.findIndex((r) => r.slug === revFocus);
   if (at < 0) at = Math.min(rvAt, list.length - 1);
   rvAt = at; revFocus = list[at].slug;
-  list.slice(at, at + 3).forEach((r) => { if (!revCache[r.slug]) loadRev(r.slug); if (vxType(r) !== "explainer") loadRvPlan(r.slug); opLoad(r); });  // the one in focus and the next two (an explainer has no cut plan to check)
+  list.slice(at, at + 3).forEach((r) => { const had = revCache[r.slug]; if (had?.of != null && had.of !== (r.updated || 0)) { delete revCache[r.slug]; sbForget(r.slug); }  // made again while the page stood open
+    if (!revCache[r.slug]) loadRev(r.slug); if (vxType(r) !== "explainer") loadRvPlan(r.slug); opLoad(r); });  // the one in focus and the next two (an explainer has no cut plan to check)
   // The plan check says "worth fixing first": then Fix it leads, and no score of 100 stands beside it (24 Dec 2026).
   const fixFirst = (r) => rvPlan[r.slug]?.verdict === "fix" && vxType(r) !== "explainer" && !one;
   const row = (r) => {
@@ -387,9 +390,9 @@ function renderReview() {
     const fast = fixFirst(r) && rvFast(r.slug) && r.status !== "approved";
     const slowBtn = `<button class="primary" data-rvslower="${esc(r.slug)}" title="${esc(tr("rv_p.slowertip"))}" data-kind="make">${ico("clock", "sm")}${esc(tr("rv_p.slower"))}</button>`;
     const how = `${scoreMap?.[r.slug] && !fixFirst(r) ? `<div class="meta">${esc(scoreTitle(scoreMap[r.slug]))}</div>` : ""}${tdWhyChip(r.slug)}`;
-    const video = ready && revPlay === r.slug ? `<video class="rvvid" src="${file(m.outputs["9x16"])}" controls autoplay playsinline></video>`
+    const video = ready && revPlay === r.slug ? `<video class="rvvid" src="${file(m.outputs["9x16"])}&v=${r.updated || 0}" controls autoplay playsinline></video>`
       : `<button class="rvposter" data-revplay="${esc(r.slug)}" data-vid="${esc(reelVid(r))}" style="background-image:url('${r.hook ? thumb(r.hook, 240) + "&v=" + (r.updated || 0) : ""}')" aria-label="${esc(tr("rv.play"))}">${ico("play")}</button>`;
-    return `<article class="rvrow rvfocus panel" aria-label="${esc(reelName(r.slug))}">${video}
+    return `<article class="rvrow rvfocus panel" data-of="${esc(r.slug)}|${r.updated || 0}" aria-label="${esc(reelName(r.slug))}">${video}
       <div class="rvbody"><div class="row-tight"><a href="#/reel/${esc(r.slug)}" title="${esc(r.slug)}"><b lang="ja">${esc(reelName(r.slug))}</b></a>${uiLevel === "simple" || fixFirst(r) ? "" : scoreBadge(r.slug, true)}<span class="meta">${rvMeta(r)}</span></div>
         ${uiLevel === "simple" ? "" : how}${paceAiHtml(ready ? m : null)}
         ${board ? "" : `<div class="rvwords">${words.map((b) => `<span class="${b.kind === "hook" ? "rvhook" : ""}">${esc(b.ja.replace(/\n/g, " "))}</span>`).join("")}</div>`}
@@ -403,7 +406,7 @@ function renderReview() {
         ${tdRejHtml(r)}
         ${isEx ? "" : `<button data-reword="${esc(r.slug)}" data-kind="do">${ico("type", "sm")}${tr("w.reword")}</button>`}
         ${fixFirst(r) && !fast ? "" : openBtn}
-        <span class="meta rvkeys">${esc(tr("ly_rv.keys") + " · " + tr("td_rv.key"))}</span></div></article>`;
+        <span class="meta rvkeys">${esc(tr("rvk.short"))}${whyText([tr("ly_rv.keys"), tr("td_rv.key"), tr("rr.keys")].join(" · "))}</span></div></article>`;
   };
   const qflags = (r) => [r.faces > 0 && !r.consent && !r.blurFaces && !consentAll() ? `<i class="rvq-f warn" title="${esc(tr("rv.faces", { n: r.faces }))}">${ico("user", "sm")}</i>` : "",
     lookChecks(r).length ? `<i class="rvq-f warn" title="${esc(tr(lookChecks(r).length === 1 ? "card.check1" : "card.checkn", { n: lookChecks(r).length }))}">${ico("alert", "sm")}</i>` : "",
@@ -648,19 +651,22 @@ document.addEventListener("click", async (e) => {
   const ok = e.target.closest("[data-revok]");
   if (!ok) return;
   const slug = ok.dataset.revok, r = overview.reels.find((x) => x.slug === slug);
+  const seen = r && rrSeen(r);  // read at the press: the page is drawn again below, maybe with a newer version
   // faces -1: never counted (said nothing, "faces in -1 clip"); the approve still records consent below, as the server asks
   if (r?.faces > 0 && !r.consent && !r.blurFaces && !consentAll() && !(await askYes(tr("rv.consentask", { n: r.faces })))) return;
   const pic = alivePic();  // the picture that flies to Post, read before the page goes on to the next video
   revBusy = slug; renderHome(true);
   try {
     if (r?.faces > 0 && !r.consent && !r.blurFaces) await post("/api/consent", { slug: "story-" + slug });
-    await post("/api/approve", { slug: "story-" + slug, ...(ok.dataset.words ? { wordsChecked: true } : {}) });
+    // Its booking holds the old video: the swap goes with the yes, as the button says.
+    const swap = rrAsksSwap(r);
+    const sent = swap ? await post("/api/reels/approve", { slugs: [slug], ...(ok.dataset.words ? { words: [slug] } : {}), seen: { [slug]: seen } })
+      : await post("/api/approve", { slug: "story-" + slug, ...(ok.dataset.words ? { wordsChecked: true } : {}), ...(r ? { seen } : {}) });
     delete rvWords[slug]; shAsk(); aliveFly(pic, "post");
     if (r) { r.status = "approved"; revBusy = ""; if (revPlay === slug) revPlay = ""; renderHome(true); }  // on to the next reel now: reading the whole list again took three seconds, and Approve seemed to do nothing
     // Nothing can book it (no network ready): it is approved and kept; the first time, ask where it should go (BL-132).
-    const w = rvWhere();
-    if (w && !w.ready.length) { if (rvNotNow()) toast(`${ico("check", "sm")} ${esc(tr("rv.done.kept", { s: reelName(slug) }))}`, 6000); else rvAsk = { slug }; }
-    else toast(`${ico("check", "sm")} ${tr("rv.done", { s: esc(reelName(slug)) })}`, 4000);
+    if (swap && (rrSwaps(r) || sent?.swapError || sent?.swaps?.length || sent?.byHand?.length || sent?.tooLate?.length)) { toast(`${ico("check", "sm")} ${esc(tr("rr.yes", { s: reelName(slug) }))}`, 4000); rrSwapped(slug, sent); }
+    else if (!rvKept(slug)) toast(`${ico("check", "sm")} ${tr("rv.done", { s: esc(reelName(slug)) })}`, 4000);
   } catch (err) {
     // Words over the wrong picture (server/trust.mjs wordsRefusal): the reel stays here with the place named and two ways on.
     if (/wrong picture/.test(err.raw || err.message)) rvWords[slug] = err.message; else toast(`${ico("alert", "sm")} ${esc(err.message)}`, 8000);
@@ -669,6 +675,12 @@ document.addEventListener("click", async (e) => {
   await loadOverview(); renderHome(true);
   if (rvAsk) requestAnimationFrame(() => { const a = document.querySelector("#home .rv-ask"); a?.scrollIntoView({ block: "start", behavior: moCalm() ? "auto" : "smooth" }); a?.focus({ preventScroll: true }); });
 });
+/** After an approval: true when no network can book it. Then it asks where it should go, or says that it is kept. */
+function rvKept(slug) {
+  const w = rvWhere();
+  if (w && !w.ready.length) { if (rvNotNow()) toast(`${ico("check", "sm")} ${esc(tr("rv.done.kept", { s: reelName(slug) }))}`, 6000); else rvAsk = { slug }; }
+  return !!w && !w.ready.length;
+}
 function renderIdeas() {
   if (researchView === null) { researchView = undefined; loadResearch(); }
   const left = researchView?.credits?.remaining, spentOut = !!researchView?.ready && left != null && Number(left) <= 0;

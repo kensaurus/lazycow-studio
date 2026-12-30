@@ -12,14 +12,15 @@ OVERVIEW: One `posts` table in the catalog. YouTube rows are written by studio.y
 DEPENDENCIES: studio.db
 USAGE: python -m studio posts list | plan SLUG NETWORK --at 2026-11-08T19:00 |
        done ID --url URL | drop ID | ics ID | stop --from 2026-11-30 [--networks x,youtube] [--dry-run]
-NOTES: Times are stored with their offset (with_offset: a bare time is this PC's, kept in STUDIO_TZ); readers
+NOTES: Times are stored with their offset (said: a bare time somebody gives is the audience's, STUDIO_TZ; with_offset:
+       a bare clock reading is this PC's, kept in STUDIO_TZ); readers
        still take an older bare one as this PC's time (aware). Only planned rows can be
        dropped; a posted or scheduled row stays as the record of what went out.
 """
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from studio import networks as known_nets  # `networks` is an argument below
 from studio.db import connect
@@ -72,6 +73,18 @@ def with_offset(at: str | None) -> str | None:
     return t.isoformat(timespec="minutes")
 
 
+def said(at: str | None) -> str | None:
+    """A time a person or a program gave, with its offset: a bare "2026-11-10T18:00" is 18:00 on the audience's clock
+    (STUDIO_TZ), as Settings shows it, whatever zone this computer is in; without that setting, this computer's. Only for
+    times that come in: a clock read here (now) and an older bare row are this computer's (with_offset, aware)."""
+    try:
+        t = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return at
+    aud = audience_tz()
+    return with_offset(at) if t.tzinfo or aud is None else t.replace(tzinfo=aud).isoformat(timespec="minutes")
+
+
 def aware(at: str | None) -> datetime | None:
     """A stored time as a moment, for readers: an offset is kept; a bare (older) one is this PC's local time; junk is None."""
     if not at:
@@ -81,6 +94,12 @@ def aware(at: str | None) -> datetime | None:
     except ValueError:
         return None
     return t if t.tzinfo else t.astimezone()
+
+
+def day_of(at) -> date | None:
+    """The audience's calendar day of a stored time (STUDIO_TZ, else this computer's own), whatever offset it is written in."""
+    t = at if isinstance(at, datetime) else aware(at)
+    return t.astimezone(audience_tz()).date() if t else None
 
 
 def record(slug: str, network: str, status: str, at: str | None = None, remote_id: str | None = None, url: str | None = None, note: str = "") -> int:
@@ -103,14 +122,14 @@ def _check_time(at: str) -> str:
 def plan(slug: str, network: str, at: str, note: str = "") -> int:
     if network not in (known := known_nets.ids()):
         raise ValueError(f"network: one of {', '.join(known)}")
-    return record(slug, network, "planned", _check_time(at), note=note)
+    return record(slug, network, "planned", said(_check_time(at)), note=note)
 
 
 def _went_out_at(row_status: str, row_at: str | None, at: str | None) -> str:
     """When a post went out: the time given; else its scheduled time if that has passed (it went out by
     itself then, and "Mark posted" is pressed later); else now. Keeps the posting hour honest for learning."""
     if at:
-        return _check_time(at)
+        return said(_check_time(at))
     if row_status == "scheduled" and row_at:
         try:
             when = datetime.fromisoformat(row_at)
@@ -177,22 +196,31 @@ def booked(post_id: int, url: str = "", at: str | None = None) -> None:
         if row["status"] == "posted":
             raise ValueError("this one already went out")
         con.execute("UPDATE posts SET status = 'scheduled', url = COALESCE(NULLIF(?, ''), url), at = ?, note = CASE WHEN note GLOB 'publishing since *' OR note GLOB 'maybe out: *' THEN '' ELSE note END WHERE id = ?",
-                    (url, with_offset(_check_time(at) if at else row["at"]), post_id))
+                    (url, said(_check_time(at)) if at else with_offset(row["at"]), post_id))
     if in_doubt(row):
-        _long_found(row, url, with_offset(at or row["at"]))
+        _long_found(row, url, said(at) if at else with_offset(row["at"]))
+
+
+def _not_on_its_way(row) -> None:
+    """Refuse a change to a post that is being sent, or that the network may have already."""
+    if row["status"] == "queued" and (sending_of(row["note"]) or ("", False))[1]:
+        raise ValueError("this post is going out right now: look at it again in a few minutes")
+    if in_doubt(row):
+        raise ValueError("the network may have this post already: look there first, it may be there")
 
 
 def move(post_id: int, at: str) -> str:
     """Move a booking the studio holds itself (queued: the studio sends it; planned: a reminder) to another time.
     A booking already on a network is moved there, not here. One post per network per day still holds, except that an
     explainer (ex-*) has a slot of its own beside the day's reel (server/helper.mjs explainerHour, 27 Nov 2026)."""
-    when = datetime.fromisoformat(with_offset(at))
+    when = datetime.fromisoformat(said(at))
     if when.timestamp() < datetime.now(timezone.utc).timestamp() + 15 * 60:
         raise ValueError("pick a time at least 15 minutes from now")
     with connect() as con:
-        row = con.execute("SELECT status, network, slug FROM posts WHERE id = ?", (post_id,)).fetchone()
+        row = con.execute("SELECT status, network, slug, note FROM posts WHERE id = ?", (post_id,)).fetchone()
         if not row:
             raise KeyError(post_id)
+        _not_on_its_way(row)
         if row["status"] not in ("queued", "planned"):
             raise ValueError("this one is booked on the network itself: move it there (only posts the studio sends, and reminders, move here)")
         explainer = str(row["slug"] or "").startswith("ex-")
@@ -200,16 +228,16 @@ def move(post_id: int, at: str) -> str:
                                  (row["network"], post_id)):
             if str(other["slug"] or "").startswith("ex-") != explainer:
                 continue  # a reel and an explainer may share a day
-            try:
-                o = datetime.fromisoformat(with_offset(other["at"]))
-            except ValueError:
-                continue
-            if o.astimezone(when.tzinfo).date() == when.date():
+            if day_of(other["at"]) == day_of(when):
                 name = known_nets.name(row["network"])
                 raise ValueError(f"{name} already has a post that day (one a day)")
         stored = when.isoformat(timespec="minutes")
-        # A Story somebody moved is theirs: else the hourly run puts it back beside its YouTube booking.
-        con.execute("UPDATE posts SET at = ?, chosen = CASE WHEN network = 'instagram-story' THEN 1 ELSE chosen END WHERE id = ?", (stored, post_id))
+        # A Story somebody moved is theirs: else the hourly run puts it back beside its YouTube booking. The tries of the old
+        # time are over. Only the row as it was read: a send that began meanwhile keeps it.
+        if con.execute("UPDATE posts SET at = ?, chosen = CASE WHEN network = 'instagram-story' THEN 1 ELSE chosen END, "
+                       "note = CASE WHEN note GLOB 'retry *' OR note GLOB 'sending since *' THEN '' ELSE note END WHERE id = ? AND status = ? AND note IS ?",
+                       (stored, post_id, row["status"], row["note"])).rowcount != 1:
+            raise ValueError("this post changed just now: look at it again")
     return stored
 
 
@@ -236,7 +264,8 @@ def drop(post_id: int) -> None:
             raise ValueError("this post is going out right now: look at it again in a few minutes")
         if row["status"] == "queued" and in_doubt(row):
             raise ValueError("the studio stopped while it handed this post over: look on the network first, it may be there")
-        con.execute("DELETE FROM posts WHERE id = ? AND status IN ('planned', 'queued', 'failed')", (post_id,))
+        if con.execute("DELETE FROM posts WHERE id = ? AND status = ? AND note IS ?", (post_id, row["status"], row["note"])).rowcount != 1:
+            raise ValueError("this post changed just now: look at it again")
 
 
 def queue(slug: str, network: str, at: str, note: str = "") -> int:
@@ -426,7 +455,19 @@ def requeue(post_id: int, tries: int, of: int, after: datetime, why: str) -> Non
     booking), the reason kept in the note so the Posting page says what happened."""
     note = f"retry {tries}/{of} after {after.isoformat(timespec='minutes')}: {why}"[:400]
     with connect() as con:
-        con.execute("UPDATE posts SET status = 'queued', note = ? WHERE id = ?", (note, post_id))
+        con.execute(f"UPDATE posts SET status = 'queued', note = ?, {_KEEP_CHOSEN} WHERE id = ?", (note, post_id))
+
+
+# The note of a Story a person chose is written over by what became of it: the choice stays in its own column.
+_KEEP_CHOSEN = f"chosen = CASE WHEN note GLOB '{CHOSEN}*' THEN 1 ELSE chosen END"
+
+
+def refused_early(row: dict, why: str) -> bool:
+    """A due post that was refused before its send began (signed out, no file): "failed" with the reason, as any other
+    refusal. Only while the row is still as `row` was read. True if that changed it."""
+    with connect() as con:
+        return con.execute(f"UPDATE posts SET status = 'failed', {_KEEP_CHOSEN}, note = ? WHERE id = ? AND status = 'queued' AND note IS ?",
+                           (why[:400], row["id"], row["note"])).rowcount == 1
 
 
 # ---------- stopping every booking from a day on (29 Nov 2026, the owner: "stop the scheduled tasks from tomorrow
@@ -499,9 +540,7 @@ HELD = ("planned", "queued", "scheduled", "posted")  # what counts toward a week
 
 def _week(at) -> str:
     """The Monday of the week a booking falls in, in the audience's zone (server/helper.mjs weekOf)."""
-    t = aware(at)
-    tz = audience_tz()
-    day = (t.astimezone(tz) if tz else t).date()
+    day = day_of(at)
     return (day - timedelta(days=day.weekday())).isoformat()
 
 
@@ -554,6 +593,17 @@ def stop_rows(since: str, networks: list[str] | None = None, now: datetime | Non
         out.append(one)
     out.sort(key=lambda x: (aware(x["at"]), x["id"]))
     return out
+
+
+def booked_ahead(slug: str | None = None, now: datetime | None = None) -> list[dict]:
+    """Bookings still to come, the next first (of one reel, "story-" or not, or all): {id, slug, network, at, status, goes_out}.
+    goes_out: the network holds it, so it goes out at its time whatever the studio thinks; else the studio sends it itself."""
+    now = now or datetime.now(timezone.utc)
+    bare = str(slug).removeprefix("story-") if slug else None
+    out = [{**{k: r[k] for k in ("id", "slug", "network", "at", "status")}, "goes_out": r["status"] == "scheduled"} for r in posts()
+           if r["status"] in ("queued", "scheduled") and r["network"] != "all" and (bare is None or r["slug"].removeprefix("story-") == bare)
+           and (t := aware(r["at"])) and t > now]
+    return sorted(out, key=lambda x: (aware(x["at"]), x["id"]))
 
 
 def stop_note(since: str, how: str, old: str | None = None) -> str:
@@ -660,7 +710,7 @@ def skip(slug: str, on: bool = True) -> None:
         con.execute("DELETE FROM posts WHERE slug IN (?, ?) AND network = 'all' AND status = 'skipped'", (slug, "story-" + slug))
         if on:
             con.execute("INSERT INTO posts (slug, network, status, at) VALUES (?, 'all', 'skipped', ?)",
-                        (slug, datetime.now().isoformat(timespec="minutes")))
+                        (slug, with_offset(datetime.now().isoformat(timespec="minutes"))))
 
 
 def _esc(text: str) -> str:

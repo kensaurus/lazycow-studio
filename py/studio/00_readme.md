@@ -64,6 +64,8 @@
 | devices_build | Puts a long video's editing devices (studio.devices) into its Remotion props during studio.vlog.build: a join per shot (props.shots[k].tin), picture layers over the running film (props.layers), and each chapter's own sound under its photographs (props.ambience). |
 | engines | Which engine draws a reel: Remotion's built-in looks, or your own HyperFrames page. |
 | templates | The ready-made scripts to start a video from (`shared/templates.json`, `docs/templates.md`), and the lesson templates filled in with a teacher's own words. |
+| breaks | Where a written line of Japanese ends: never before a particle, and a number stays with its unit |
+| explainer_ja | The explainer check's warnings in Japanese |
 | lesson | The voice of a language lesson: which computer voice reads which language, how long each line and its pause last, and the teacher's own recordings in place of a voice. |
 | explainer_sound | An explainer's sound: music written for it when the audio library has none (or when asked), effects that suit what each scene does, and its words read aloud by this computer's voice. |
 | eyes | A closer look at each clip on your own vision model. Off until you turn it on. |
@@ -87,6 +89,7 @@
 | asking | Ask, then answer: approved questions with a one-word answer, which reel asks and which answers, what is owed; an answer needs a shot that shows it. The limits are at the top of the file. |
 | openings | Three openings of one reel: another first shot, another headline. Only the first seconds are drawn again and joined to the rest. |
 | credit | One line under a post that says the video was made with Lazycow; off until a person turns it on. |
+| unused | Why each approved video is not booked: the reason per network, the first day it could go, and what to do about it. |
 | plancheck | Read one reel's plan (its shots and its words) before it renders and say, in plain sentences, what would make it feel generated or hard to watch. |
 | predict | Before a reel goes out, a score (how good it looks on its own) and a prediction per network (how it should do against that network's typical post); after it went out, the prediction next to what really happened, so the owner sees which guesses held and the studio learns what worked. |
 | premise | A reel's premise: what kind of reel it is, drawn for each reel. |

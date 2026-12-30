@@ -109,7 +109,7 @@ test("BL-132: with no network the plan can book on, nothing is booked, and Revie
   assert.match(body("cLandTaken"), /\(!autoView\?\.ready \|\| autoView\.ready\[n\] === true\)/, "Would land on: ready networks only");
   // Approve with none ready: approved (the same POST), then the ask once a visit; Not now only closes it (no request).
   assert.ok(script.includes('if (w && !w.ready.length) { if (rvNotNow()) toast(`${ico("check", "sm")} ${esc(tr("rv.done.kept", { s: reelName(slug) }))}`, 6000); else rvAsk = { slug }; }'));
-  assert.ok(script.indexOf('await post("/api/approve", { slug: "story-" + slug });') < script.indexOf("else rvAsk = { slug };"), "approved first, then asked");
+  assert.ok(script.indexOf('await post("/api/approve", { slug: "story-" + slug,') > 0 && script.indexOf('await post("/api/approve", { slug: "story-" + slug,') < script.indexOf("else if (!rvKept(slug))"), "approved first, then asked");
   const ask = body("rvAskHtml");
   assert.match(ask, /rvConnectLinks\(w\.missing\)/); assert.match(ask, /data-rvnotnow="1"/);
   assert.match(script, /href="#\/accounts" data-rvconnect="\$\{esc\(n\)\}"/, "Connect goes to Settings › Accounts, at that network");

@@ -500,13 +500,26 @@ def retag(force: bool = False) -> dict:
     return {"retagged": len(out), "vocab": want}
 
 
+LOOKS = 3  # times a clip that could not be read is looked at before it is left alone
+
+
+def _tries(tags: str | None) -> int:
+    """How often a clip could not be read: 0 for one that was."""
+    try:
+        said = json.loads(tags or "{}")
+    except ValueError:
+        return LOOKS
+    return int(said.get("tries") or 1) if isinstance(said, dict) and "error" in said else LOOKS
+
+
 def _untagged(force: bool = False) -> tuple[list[dict], list[dict]]:
     """Every clip in the catalog, and the ones with no tags yet (force: all of them)."""
     from studio.ingest import is_output
 
     with connect() as con:
         _migrate(con)
-        done = {r[0] for r in con.execute("SELECT asset_id FROM library")} if not force else set()
+        # A look that failed (the file was open elsewhere, a drive that dropped out) is tried again, LOOKS times in all.
+        done = {r[0] for r in con.execute("SELECT asset_id, emb IS NULL AS failed, tags FROM library") if not r[1] or _tries(r[2]) >= LOOKS} if not force else set()
         rows = [dict(r) for r in con.execute("SELECT id, path, kind, duration, captured_at FROM assets WHERE kind IN ('video', 'photo') ORDER BY id")]
     return rows, [r for r in rows if r["id"] not in done and Path(r["path"]).suffix.lower() in VIDEO | PHOTO and not is_output(Path(r["path"]))]
 
@@ -532,7 +545,9 @@ def scan(force: bool = False, limit: int | None = None, workers: int = 8) -> dic
             if "error" in result:
                 errors += 1
                 with connect() as con:
-                    con.execute("INSERT OR REPLACE INTO library (asset_id, tags, scanned_at) VALUES (?, ?, ?)", (row["id"], json.dumps({"error": result["error"]}), datetime.now().isoformat(timespec="seconds")))
+                    was = con.execute("SELECT tags FROM library WHERE asset_id = ? AND emb IS NULL", (row["id"],)).fetchone()
+                    tries = 1 + (_tries(was[0]) if was else 0)
+                    con.execute("INSERT OR REPLACE INTO library (asset_id, tags, scanned_at) VALUES (?, ?, ?)", (row["id"], json.dumps({"error": result["error"], "tries": tries}), datetime.now().isoformat(timespec="seconds")))
                 continue
             emb, scored, person, junk = _clip(result["frames"])
             from studio.tagcheck import apply as fix_tags

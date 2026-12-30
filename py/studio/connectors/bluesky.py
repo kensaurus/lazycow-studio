@@ -395,14 +395,14 @@ def account() -> tuple[str, str, str, object]:
         try:  # a sign-in that ran out or cannot refresh: the kept app password posts instead
             if oauth.ran_out(creds):
                 raise RuntimeError(oauth.RAN_OUT)
-            oauth.fresh(creds, _save)
+            oauth.fresh(creds, _save, _load)
         except RuntimeError:
             signed_in = False
     if signed_in:
         # Signed in on Bluesky's page: every request to the account's server carries the session's DPoP proof.
-        oauth.fresh(creds, _save)
+        oauth.fresh(creds, _save, _load)
         did, pds, handle = creds["did"], creds["pds"], creds.get("handle") or creds["did"]
-        call = lambda method, url, **kw: oauth.pds_request(creds, method, url, save=_save, **kw)
+        call = lambda method, url, **kw: oauth.pds_request(creds, method, url, save=_save, load=_load, **kw)
     else:
         creds = creds.get("fallback") or creds
         try:

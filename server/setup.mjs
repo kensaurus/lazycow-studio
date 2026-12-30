@@ -177,7 +177,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
   const twin = (/** @type {Row} */ a, /** @type {Row} */ b) => a.set === b.set && (!SETTINGS[a.set].adds || same(a.to, b.to, SETTINGS[a.set].type) || (a.to?.title && a.to.title === b.to?.title));
 
   /** Pages of the studio an answer leads to, by their address without "#/". */
-  const goes = (/** @type {any} */ list_) => (Array.isArray(list_) ? list_ : []).map(String).filter((x) => /^[a-z][\w./-]{0,80}$/i.test(x)).slice(0, 2);
+  const goes = (/** @type {any} */ list_) => (Array.isArray(list_) ? list_ : []).map(String).filter((x) => /^[a-z][\w./-]{0,80}(?:\?[\w.=&%+-]{1,120})?$/i.test(x)).slice(0, 2);
 
   /** Take a plan, or with `add` more of the one that waits: a setting named again takes the place of the first. All of it or
    *  nothing. `f`: facts read a moment ago, for a chat that sends one line at a time. */

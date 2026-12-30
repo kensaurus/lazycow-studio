@@ -12,8 +12,9 @@
  *        takes today's count from it (so the day it is upgraded, no project drafts more than the shared cap allowed);
  *        its total and last run belonged to whichever project ran, so they are not carried over.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeWhole } from "./recovery.mjs";
 
 export const DRAFTS_NAME = "auto-drafts.json";
 
@@ -86,5 +87,5 @@ export function queueFullWhy(coverage, queueDays = QUEUE_DAYS) {
 
 /** Saves the state; best effort (a full or read-only disk only loses the count). */
 export function writeDraftsState(file, state) {
-  try { writeFileSync(file, JSON.stringify(state)); return true; } catch { return false; }
+  try { writeWhole(file, JSON.stringify(state)); return true; } catch { return false; }
 }

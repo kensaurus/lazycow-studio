@@ -57,7 +57,10 @@ function wlPool() {
   const words = new Map((EX.list?.scripts || []).map((s) => [s.slug, s.words]));
   return exRows().map((x) => ({ ...(x.r || { slug: x.slug, title: x.title, type: "explainer", seconds: x.seconds || 0, rendered: false, status: "draft" }), words: words.get(x.slug) || "" }));
 }
-const wlKeep = (r, stage) => (stage === "house" ? !!r.house : !r.house && cxKeep(r, stage));
+/** Made and waiting for a yes, by the rule Review itself counts with. A booked video that was made again waits too: the wall
+    said "To review 0" and "Scheduled" for it, while nothing said it still needed a yes (30 Dec 2026). */
+const wlWaits = (r) => waitsForReview(r, { busy: busyJob(r), shelved: isShelved(postsOf(r.slug)) });
+const wlKeep = (r, stage) => (stage === "house" ? !!r.house : !r.house && (stage === "review" ? wlWaits(r) : cxKeep(r, stage)));
 const wlFilter = (list) => { const terms = wlTerms(); return list.filter((r) => reelPicked(r) && wlHit(r, terms)); };
 /** The moment a video belongs to on this tab: when it goes out, when it went out, else when it was made. */
 function wlWhen(r, stage = homeFilter) {
@@ -68,40 +71,49 @@ function wlWhen(r, stage = homeFilter) {
 const wlViews = (r) => { const n = vxPerf?.[r.slug]; return (n?.yt?.views || 0) + (n?.ig?.plays || 0); };
 function wlSorted(list, stage = homeFilter) {
   const by = WL.sort, at = new Map(list.map((r) => [r, wlWhen(r, stage)])), dir = stage === "scheduled" ? 1 : -1;  // booked: the next one to go out first
-  const time = (a, b) => dir * (at.get(a) - at.get(b)) || (a.job?.position ?? 0) - (b.job?.position ?? 0);
+  const line = (r) => (r.job?.status === "running" ? 0 : r.job?.position || 999);
+  const time = (a, b) => (stage === "making" ? line(a) - line(b) : 0) || dir * (at.get(a) - at.get(b)) || (a.job?.position ?? 0) - (b.job?.position ?? 0);  // the queue in the order it is made
   const f = { new: time, old: (a, b) => -time(a, b), views: (a, b) => wlViews(b) - wlViews(a) || time(a, b), long: (a, b) => (b.seconds || 0) - (a.seconds || 0), short: (a, b) => (a.seconds || 0) - (b.seconds || 0), title: (a, b) => vxTitle(a).localeCompare(vxTitle(b), lang === "ja" ? "ja" : "en") }[by];
   return [...list].sort(f);
 }
 
 /* ---- Drawing ---- */
 function wlDay(r) {
+  if (homeFilter === "making") return r.job?.status === "running" ? "mnow" : "mnext";
   if (homeFilter !== "scheduled" && homeFilter !== "posted") return weekKey(r);
   const at = wlWhen(r); return at ? `d${wallOf(at).slice(0, 10)}` : "wnone";
 }
 /** What the tile's own key does: the one next step of a video in that stage. */
 function wlAct(r) {
-  const s = stageOf(r), ex = vxType(r) === "explainer", k = (attr, icon, key, kind) => `<button type="button" tabindex="-1" ${attr} data-kind="${kind}">${ico(icon, "sm")}${esc(tr(key))}</button>`;
+  const s = wlWaits(r) ? "review" : stageOf(r), ex = vxType(r) === "explainer", k = (attr, icon, key, kind) => `<button type="button" tabindex="-1" ${attr} data-kind="${kind}">${ico(icon, "sm")}${esc(tr(key))}</button>`;
   if (busyJob(r)) return "";
   if (s === "review") return k(`data-wlgo="#/review/${esc(r.slug)}"`, "eye", "act.reviewone", "open");
   if (s === "draft") return k(`data-render="${esc(r.slug)}"`, "clapper", "act.makeit", "make");
   return k(`data-wlgo="#/${ex ? "explainer" : "reel"}/${esc(r.slug)}"`, ex ? "type" : "film", "act.open", "open");
 }
+/** Where it is, in one line under the picture: its turn in the queue, a yes that is missing, or the day it goes out. */
+function wlSay(r, s = reelState(r)) {
+  const j = r.job, day = s === "scheduled" ? stateLine(r, s) : "";
+  if (s === "making") return j?.status === "queued" ? `${tr("rr.turn", { n: j.position || "…" })}${psClockAt(j) ? ` · ${psClockAt(j)}` : ""}` : psClockAt(j) ? tr("rr.readyat", { t: psClockAt(j) }) : stateLine(r, s);
+  if (wlWaits(r)) return day ? tr("rr.yesfor", { d: day }) : stateLine(r, "topost");
+  return s === "topost" && r.status === "approved" ? tr("rr.notbooked") : stateLine(r, s);
+}
 function wlTile(r, i, flag) {
-  const s = reelState(r), st = stageOf(r), on = r.slug === WL.sel, vid = busyJob(r) ? "" : reelVid(r), title = vxTitle(r), views = wlViews(r), kind = vxType(r), failed = r.job?.status === "error";
+  const s = reelState(r), st = wlWaits(r) ? "review" : stageOf(r), say = wlSay(r, s), on = r.slug === WL.sel, vid = busyJob(r) ? "" : reelVid(r), title = vxTitle(r), views = wlViews(r), kind = vxType(r), failed = r.job?.status === "error";
   const pic = r.hook ? `<img src="${thumb(r.hook, wlView() === "big" ? 480 : 300)}&v=${r.updated || 0}" alt="" loading="lazy" decoding="async">` : `<span class="wl-blank" lang="ja">${esc(title)}</span>`;
   return `<li class="wl-t st-${st}${on ? " on" : ""}" data-wl="${esc(r.slug)}" style="--i:${Math.min(i, 30)}">
-    <button type="button" class="wl-pic" data-wlsel="${esc(r.slug)}"${vid ? ` data-vid="${esc(vid)}"` : ""} data-fwjob="${esc(r.slug)}" tabindex="${on || (i === 0 && !WL.list.includes(WL.sel)) ? 0 : -1}" ${on ? 'aria-current="true"' : ""} aria-label="${esc(`${title} · ${stateLine(r, s)}`)}">${pic}
+    <button type="button" class="wl-pic" data-wlsel="${esc(r.slug)}"${vid ? ` data-vid="${esc(vid)}"` : ""} data-fwjob="${esc(r.slug)}" tabindex="${on || (i === 0 && !WL.list.includes(WL.sel)) ? 0 : -1}" ${on ? 'aria-current="true"' : ""} aria-label="${esc(`${title} · ${say}`)}">${pic}
       ${flag ? `<span class="wl-flag">${esc(flag)}</span>` : ""}${kind !== "reel" && !wlOnEx() && vxSel === "all" ? `<span class="wl-kind" title="${esc(tr(`vx.one.${kind}`))}">${ico(VX_ICON[kind], "sm")}</span>` : ""}${needsConsent(r) ? `<span class="wl-warn" title="${esc(tr("card.consenttip"))}">${ico("user", "sm")}</span>` : ""}
       ${s === "making" ? `<span class="wl-job"><span class="sbar"><i class="live-bar" style="width:${r.job?.pct || 0}%"></i></span></span>` : failed ? `<span class="wl-warn" title="${esc(plainFail((r.job.lines || []).slice(-1)[0]))}">${ico("alert", "sm")}</span>` : ""}</button>
     <span class="wl-acts">${wlAct(r)}<button type="button" class="icon" tabindex="-1" data-wlmenu="${esc(r.slug)}" title="${esc(tr("wl.more"))}" aria-label="${esc(tr("wl.more"))}" data-kind="open">…</button></span>
     <b class="wl-name" lang="ja" title="${esc(title)}">${wlMark(title)}</b>
-    <span class="wl-meta"><i class="dot s-${st}"></i><span>${esc(st === "posted" && views ? tr("vx.yt", { n: vxNum(views) }).replace(/^YouTube\s*/, "") : stateLine(r, s))}</span><span class="wl-sec">${Math.round(r.seconds || 0)}s</span></span></li>`;
+    <span class="wl-meta"><i class="dot s-${st}"></i><span>${esc(st === "posted" && views ? tr("vx.yt", { n: vxNum(views) }).replace(/^YouTube\s*/, "") : say)}</span><span class="wl-sec">${Math.round(r.seconds || 0)}s</span></span></li>`;
 }
 function wlTiles(from = 0) {
   const list = WL.list.slice(0, WL.n), dated = WL.sort === "new" || WL.sort === "old", c = new Map();
   if (dated) for (const s of WL.days) c.set(s, (c.get(s) || 0) + 1);
   const at = new Map(WL.pool.map((r) => [r.slug, r]));
-  return list.slice(from).map((slug, k) => { const i = from + k, d = WL.days[i]; return wlTile(at.get(slug), i - from, dated && (i === 0 || WL.days[i - 1] !== d) ? `${weekLabel(d)} ${c.get(d)}` : ""); }).join("");
+  return list.slice(from).map((slug, k) => { const i = from + k, d = WL.days[i]; return wlTile(at.get(slug), i - from, dated && (i === 0 || WL.days[i - 1] !== d) ? (d === "mnow" ? tr("q.running") : `${d === "mnext" ? tr("rr.next") : weekLabel(d)} ${c.get(d)}`) : ""); }).join("");
 }
 function wlTabsHtml() {
   const c = Object.fromEntries(WL_STAGES.map(([k]) => [k, WL.found.filter((r) => wlKeep(r, k)).length])), any = (k) => WL.pool.some((r) => wlKeep(r, k));
@@ -128,13 +140,38 @@ function wlEmptyHtml() {
   const q = WL.q.trim(), filtered = q || rTheme || rNet || (!wlOnEx() && vxSel !== "all");
   return `<div class="empty mascot">${kenji("point")}<b>${esc(q ? tr("wl.nomatch", { q }) : tr(filtered ? "wl.nofilter" : "wl.none"))}</b><span class="row wrap">${filtered ? `<button type="button" data-wloff="all" data-kind="open">${ico("x", "sm")}${esc(tr("wl.clearall"))}</button>` : homeFilter !== "all" ? `<button type="button" data-wlstage="all" data-kind="open">${esc(tr("st.all"))}</button>` : ""}${q ? `<button type="button" class="primary" data-wlidea="1" data-kind="make">${ico("bulb", "sm")}${esc(tr("wl.idea"))}</button>` : page === "explainer" && !filtered && homeFilter === "all" ? `<a class="btn primary" href="#/explainer/new" data-kind="make">${ico("plus", "sm")}${esc(tr("ex.new"))}</a>` : ""}</span></div>`;
 }
+/** Approved and booked nowhere: why, in one sentence, and the days it could take. Nothing said so (30 Dec 2026). */
+function wlWhyHtml(r) {
+  if (r.house || r.status !== "approved" || reelState(r) !== "topost" || !postsLoaded) return "";
+  tcStalled(); if (!autoView) rvFresh();
+  if ((!autoView || !tcReach) && (WL.waits || 0) < 12) {  // two reads the page may not have made yet: the line comes in when they are here, without touching the video
+    WL.waits = (WL.waits || 0) + 1; setTimeout(() => { const el = document.querySelector(`.wl-why[data-for="${CSS.escape(r.slug)}"]`); if (el) el.outerHTML = wlWhyHtml(r); }, 900);
+    return `<div class="wl-why" data-for="${esc(r.slug)}" hidden></div>`;
+  }
+  WL.waits = 0; if (!autoView) return "";  // without the reach numbers the rest of the rules still give the reason
+  const { say, go, on } = wlWhy(r);
+  return `<div class="wl-why"><p>${ico("info", "sm")} <span><b>${esc(tr("rr.notbooked"))}.</b> ${esc(say)}</span></p>${go ? `<a class="btn mini" href="${go}" data-kind="open">${esc(on)}</a>` : ""}</div>`;
+}
+/** The first thing that stands in the way, by the rules the daily plan books with (cLandsOn). */
+function wlWhy(r) {
+  const plan = autoView.settings?.plan || {}, where = rvWhere();
+  if (where && !where.ready.length) return { say: tr("rr.w.nonet"), go: "#/accounts", on: tr("rv.nonet.go") };
+  if (plan.on === false) return { say: tr("rr.w.off"), go: "#/keys/general", on: tr("rr.w.turnon") };
+  const { out, paused } = cLandsOn(r), first = out.find((x) => x.hit)?.hit, today = wallOf(Date.now()).slice(0, 10);
+  if (!first) {
+    if (r.seasonSeen && offSeason(r.seasonSeen, today)) return { say: tr("rr.w.season", { s: tr(SEASON_KEY[r.seasonSeen]) }) };
+    return { say: out.length ? tr("rr.w.full") : paused.length ? tr("rr.w.paused", { list: paused.map((n) => NET_NAME[n] || n).join(", ") }) : tr("rr.w.nofit") };
+  }
+  const far = Math.round((Date.parse(first.day) - Date.parse(today)) / 864e5) >= (plan.aheadDays || 14), v = { d: postDayLabel(first.day), h: `${String(plan.hour ?? 9).padStart(2, "0")}:00`, n: plan.aheadDays || 14, k: overview.reels.filter(readyToPost).length };
+  return { say: tr(far ? "rr.w.far" : v.k === 1 ? "rr.w.turn1" : "rr.w.turn", v), go: "#/posting", on: tr("rr.w.see") };
+}
 /** The chosen video beside the wall: it plays, its facts, where it is, and what can be done with it. */
 function wlSideHtml() {
   const r = WL.sel && WL.pool.find((x) => x.slug === WL.sel); if (!r) return "";
   const i = WL.list.indexOf(r.slug), ex = vxType(r) === "explainer", job = r.job?.status === "error";
   const b = (attr, icon, key, off) => `<button type="button" class="icon" ${attr} ${off ? "disabled" : ""} title="${esc(tr(key))}" aria-label="${esc(tr(key))}" data-kind="open">${ico(icon, "sm")}</button>`;
   return `<div class="wl-bar"><span class="meta">${i >= 0 ? esc(tr("fw.of", { i: i + 1, n: WL.list.length })) : ""}</span>${b('data-wlstep="-1"', "chev-l", "fw.prev", i <= 0)}${b('data-wlstep="1"', "chev-r", "fw.next", i < 0 || i >= WL.list.length - 1)}${b("data-wlclose", "x", "wl.close")}</div>
-    <div class="wl-screen">${fwPlayer(r, `aria-label="${esc(vxTitle(r))}"`)}</div>
+    <div class="wl-screen">${fwPlayer(r, `aria-label="${esc(vxTitle(r))}"`)}</div>${wlWhyHtml(r)}
     <article class="rcard fw-card st-${reelState(r)}">${reelFacts(r)}</article>
     ${job ? `<p class="warnline" role="note">${ico("alert", "sm")} ${esc(plainFail((r.job.lines || []).slice(-1)[0]))}</p>` : ""}${needsConsent(r) ? `<p class="meta fw-faces">${ico("user", "sm")} ${esc(tr("fw.faces"))} ${why("card.consenttip")}</p>` : ""}
     ${ex && r.rendered && !busyJob(r) ? "" : `<a class="btn fw-open" href="#/${ex ? "explainer" : "reel"}/${esc(r.slug)}" data-kind="open">${ico(ex ? "type" : "film", "sm")}${esc(tr(ex ? "wl.openscript" : "fw.edit"))}</a>`}
@@ -241,6 +278,7 @@ function wlRoute(fresh) {
 }
 /** After a page is drawn (46-full-window.js): the tab's mark, and the place the wall was left at. */
 function wlAfter() {
+  rrAfter();
   const main = document.querySelector("#home .wl-main"); if (!main) return;
   wlInk();
   if (renderHome.shown !== page && WL.top[page]) { while (WL.n < WL.list.length && main.scrollHeight < WL.top[page] + main.clientHeight) wlMore(); main.scrollTop = WL.top[page]; }

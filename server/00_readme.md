@@ -45,7 +45,7 @@
 - `sample.mjs`: the sample cafe behind **Try it with a sample cafe** (POST `/api/workspaces/sample`): ten photos of `examples/sample-cafe` become ten moving clips in a project of their own with every network off.
 - `assistant.mjs`, `routes/assistant.mjs`: Make › Assistant (`ui/js/52-assistant.js`, `docs/assistant.md`). Starts the person's own Claude Code with a brief and a short list of MCP tools, reads its steps, and keeps the last 20 jobs in `DATA/assistant.json`.
 - `job-lines.mjs`: one reader for what a job prints (STAGE, PROGRESS, RESULT), a whole line at a time.
-- `setup.mjs`, `setup-chat.mjs`, `routes/setup.mjs`: one prompt setup (`docs/one-prompt-setup.md`, page parts `ui/js/66-one-prompt.js` and `ui/js/67-canvas.js`). The first keeps the plan: an agent proposes, a person presses once, one undo. The second is the chat that fills it, with Claude Code or with its own six questions.
+- `setup.mjs`, `setup-chat.mjs`, `routes/setup.mjs`: one prompt setup (`docs/one-prompt-setup.md`, page parts `ui/js/66-one-prompt.js` and `ui/js/67-canvas.js`). The first keeps the plan: an agent proposes, a person presses once, one undo. The second is the chat that fills it, with Claude Code or with its own seven questions.
 - `agent-check.mjs`, `agent-log.mjs`, `routes/agent.mjs`: Settings › Claude & API (`ui/js/50-connect.js`, `docs/mcp.md` › It does not work). The first starts an MCP server and says which step fails (also `npx lazycow doctor --mcp`); the second keeps the last 200 calls of AI apps and scripts in memory, without what was sent.
 - `api-errors.mjs`: a wrong call's answer in a sentence: a missing value with an example, and 405 with the right method, read from `docs/openapi.yaml`.
 - `api-page.mjs`: the front door for a programmer, `GET /api`: the five calls of `docs/api.md` and every route of `docs/openapi.yaml`, a page for a browser and JSON for a program.
@@ -77,8 +77,11 @@
 - `daily.mjs`: A Short a day from a camera (`py/studio/daily.py`, page part `ui/js/65-daily.js`): looks for a day that is due every 10 minutes, never beside a render; tries a day again later when films may still come or something passing went wrong, and renders the draft for Review.
 - `opening.mjs`: When another project may open, what it waits for, and names that are taken.
 - `pickup.mjs`: Send a reel to your phone by QR code, to post by hand.
+- `manifests.mjs`: The record of each finished video, read again only when its file changed, so opening one video no longer reads all of them.
 - `problems.mjs`: What went wrong, kept until it is fixed.
 - `shared-reads.mjs`: Share one answer between identical reads that arrive together (review.mjs: GET /api/overview, /api/posts).
+- `previous.mjs`: One old copy of an approved video that is made again, so Review can show the old one beside the new one.
+- `render-line.mjs`: The order of the render line: what a person put first, then the video that is needed soonest, and the reason each one stands where it stands.
 - `swap.mjs`: The rules of the automatic swap (a booking made before its reel got new words is swapped for the newest render at the same time slot), kept apart from the server so they can be tested: why a booking is not swapped yet, which one goes next, and what a finished swap does to the day's state.
 - `tiles.mjs`: Map tiles for Footage › "Where it was filmed", fetched through the studio and kept on disk, so the tile server sees one polite client and a tile is downloaded once a week at most.
 - `ui.mjs`: The page the studio serves, put together from its parts. server/editor.html is the shell: the head, the header markup and one line `<!--ui:css/…-->` or `<!--ui:js/…-->` where each part goes.

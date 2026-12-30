@@ -432,6 +432,7 @@ def test_a_draft_made_by_mistake_goes_to_the_removed_folder_and_can_come_back(li
     monkeypatch.setattr(ex, "SCRIPTS", tmp_path / "scripts")
     monkeypatch.setattr(projects, "DIR", tmp_path / "projects")
     s = script()
+    s["scenes"][-1]["ending"] = "page"  # else a new film is given one
     assert ex.draft(s, lib=lib)["saved"]
     out = ex.discard(s["slug"])
     assert out["removed"] and out["script"]["scenes"] == s["scenes"]
@@ -442,3 +443,13 @@ def test_a_draft_made_by_mistake_goes_to_the_removed_folder_and_can_come_back(li
     (tmp_path / "renders" / f"story-{s['slug']}" / "manifest.json").write_text("{}", encoding="utf-8")
     assert not ex.discard(s["slug"])["removed"] and projects.load(s["slug"]), "one that was made stays"
     assert not ex.discard("no-such-one")["removed"]
+
+
+def test_a_drawn_scene_and_a_line_end_are_warned_about_in_the_check(lib):
+    drawn = {"kind": "draw", "sec": 4, "ja": "日の出のあと\nも、冷える", "sky": "day", "ground": "grass",
+             "things": [{"is": "thermometer", "x": 30, "y": 70, "do": "grow"}, {"is": "label", "x": 33, "y": 58, "text": "3℃"}]}
+    s = script()
+    s["scenes"][1:1] = [drawn]
+    got = ex.check(s, lib=lib, facts={}, others=[])["warnings"]
+    assert any("scene 2 (draw): the words 「3℃」 stand on the thermometer" in w for w in got)
+    assert not any("breaks inside a phrase" in w for w in got), "this one is mended when it is drawn, so nobody is asked"

@@ -28,7 +28,7 @@
 #cv .vk-tabs button { min-height: 40px; font-size: 13px; padding: 2px 6px; } #cv .cv-opts.kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; background: var(--vk, none); }
 
 [data-slid] > * { animation: vkslide .26s cubic-bezier(.2, .8, .3, 1) backwards; } [data-slid="l"] > * { --from: -26px; } [data-slid] > :nth-child(3n + 2) { animation-delay: .03s; } [data-slid] > :nth-child(3n) { animation-delay: .06s; } @keyframes vkslide { from { transform: translateX(var(--from, 26px)); opacity: 0; } }
-:root[data-motion="off"] [data-slid] > * { animation: none; } @media (prefers-reduced-motion: reduce) { [data-slid] > * { animation: none; } }
+:root.mo-calm [data-slid] > * { animation: none; } @media (prefers-reduced-motion: reduce) { [data-slid] > * { animation: none; } }
 
 @media (max-width: 1099.98px) { .vk { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* A low window or a narrow one: the picture beside the name, and the sentence stays behind. */

@@ -23,7 +23,7 @@ const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 const KEY = /^[a-z][a-z0-9-]{0,23}$/;  // py/studio/assemble.py THEME_KEY
 
 test("starter stories: 6 to 8, one per kind of business plus general ones, each with a unique theme key", () => {
-  assert.ok(stories.length >= 6 && stories.length <= 8, `${stories.length} stories`);
+  assert.ok(stories.length >= 6 && stories.length <= 9, `${stories.length} stories`);
   const ids = stories.map((s) => s.id);
   assert.equal(new Set(ids).size, ids.length, "ids are unique");
   for (const id of ids) assert.match(id, KEY, `${id}: a theme key, so it can be saved as one`);

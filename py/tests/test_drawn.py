@@ -99,3 +99,47 @@ def test_a_thing_can_keep_its_back_to_a_light_and_says_what_is_missing():
     moth = {"is": "moth", "x": 8, "y": 48, "back": True, "to": {"x": 38, "y": 42}}
     assert any("turns its back to" in e for e in drawn.check(scene(things=[moth])))
     assert not drawn.check(scene(things=[{**moth, "around": {"x": 55, "y": 62}}]))
+
+
+# ---------- where things stand ----------
+def _scene(*things, **more):
+    return {"kind": "draw", "sec": 4, "ja": "冷めると甘い", "say": "甘くなります。", "things": list(things), **more}
+
+
+MUG = {"is": "mug", "x": 50, "y": 70, "do": "bob"}
+METER = {"is": "thermometer", "x": 30, "y": 70, "do": "grow"}
+
+
+@pytest.mark.parametrize("scene, says", [
+    (_scene(METER, {"is": "label", "x": 33, "y": 58, "text": "3℃"}), "stand on the thermometer"),
+    (_scene({"is": "person", "x": 50, "y": 74, "do": "bob", "size": 1.5}, {"is": "bubble", "x": 52, "y": 54, "text": "寒い"}), "cover the face of the person"),
+    (_scene({"is": "egg", "x": 50, "y": 70, "do": "bob"}, {"is": "pot", "x": 50, "y": 72}), "the pot stands in front of the face of the egg"),
+    (_scene(MUG, {"is": "label", "x": 88, "y": 40, "text": "とても長い言葉です"}), "run off the side"),
+    (_scene(MUG, {"is": "label", "x": 50, "y": 80, "text": "湯気"}), "stand under the captions"),
+    (_scene(MUG, {"is": "label", "x": 50, "y": 19, "text": "湯気"}, ja="冷めると\n甘い"), "stand under the title"),
+    (_scene(MUG, {"is": "label", "x": 50, "y": 40, "text": "湯気"}, {"is": "label", "x": 52, "y": 41, "text": "香り"}), "stand on 「香り」"),
+    (_scene({"is": "person", "x": 50, "y": 90, "do": "bob"}), "the captions cover the face"),
+])
+def test_what_stands_on_something_is_said_once(scene, says):
+    got = drawn.look(scene)
+    assert len(got) == 1 and says in got[0], got
+
+
+def test_the_free_place_that_is_offered_is_free():
+    import re
+
+    scene = _scene(METER, {"is": "label", "x": 33, "y": 58, "text": "3℃"})
+    x, y = map(int, re.search(r"x (\d+), y (\d+) is free", drawn.look(scene)[0]).groups())
+    scene["things"][1].update(x=x, y=y)
+    assert drawn.look(scene) == []
+
+
+@pytest.mark.parametrize("scene", [
+    _scene(METER, {"is": "label", "x": 60, "y": 58, "text": "3℃"}),
+    _scene({"is": "pot", "x": 50, "y": 72}, {"is": "egg", "x": 50, "y": 70, "do": "bob"}),           # listed after: in front
+    _scene({"is": "egg", "x": 50, "y": 70, "do": "bob"}, {"is": "car", "x": -20, "y": 72, "to": {"x": 130, "by": 1.5, "from": 0}}),  # only passes by
+    _scene(MUG, {"is": "label", "x": 50, "y": 80, "text": "湯気"}, say=""),                          # nothing spoken: no captions
+    _scene({"is": "mountain", "x": 50, "y": 74}, {"is": "label", "x": 50, "y": 60, "text": "?"}, MUG),  # words on a mountain are meant
+])
+def test_what_stands_free_is_left_alone(scene):
+    assert drawn.look(scene) == []

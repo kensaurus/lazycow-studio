@@ -26,7 +26,7 @@ function goPage(p, filter) {
 function openMaker(keys) {
   if (keys?.length) autoThemes = new Set(keys);
   showMaker = true; goPage("reels");
-  setTimeout(() => $("#home")?.querySelector(".maker, #autoGo")?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+  setTimeout(() => $("#home")?.querySelector(".maker, #autoGo")?.scrollIntoView({ block: "start", behavior: moCalm() ? "auto" : "smooth" }), 60);
 }
 function reviewNext() { const r = needsReview()[0]; if (r) go(r.slug); else { goPage("reels"); toast(`${ico("check", "sm")} ${tr("pal.nothingtoreview")}`, 3000); } }
 function openProjects() { wsPanel = true; wsNew = false; paintWs(); loadWorkspaces(); }
@@ -334,6 +334,7 @@ document.addEventListener("keydown", (e) => {
   if (!move && !["a", "n", "r", " ", "enter"].includes(k)) return;
   if ((k === " " || k === "enter") && e.target.closest?.("button:not([data-rvq], [data-revplay]), a, summary, video")) return;  // a button that has the keyboard answers itself
   e.preventDefault();
+  if (e.repeat && ["a", "n", "r"].includes(k)) return;  // one press, one decision: a held A said yes to four videos nobody had watched
   if (move) {
     // J/K walk the queue on the left; the reel on the right follows.
     const q = [...document.querySelectorAll("[data-rvq]")].map((b) => b.dataset.rvq); if (q.length < 2) return;

@@ -2,6 +2,44 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.67.0 (2026-12-30)
+
+### Added
+- **The closing picture is bright, and films do not all end alike.** Four endings: the title as at the start, a photo print, a stamp and a block of
+  colour. A new film gets the one seen least lately, and *How it closes* in the editor changes it. Films made before keep theirs.
+- **Days with no post are shown, and a plan fills them.** Post shows the next eight weeks at a glance. *Plan posts* proposes a video for each
+  empty day by the same rules as the daily plan, and nothing is booked until you press the button.
+- **Every approved video says why it is not used:** the week is full, out of season, too close to one like it, and when it could go.
+- **Review is a calm run.** You see a frame of every scene and how many are left. In a run, Undo works for a few seconds, and an older version plays
+  beside the new one.
+- **Approve and swap.** When a booked post still holds the old video, one yes approves the new one and swaps it at the same time. A network
+  that must be changed by hand, or a post that goes out too soon to swap, is named.
+- **Booked, not approved:** Post lists booked videos that nobody has said yes to.
+- **The videos needed soonest are made first.** Being made says why each one waits, and *Make this next* puts one in front.
+- A starter story for an app or online service, and a use-cases page with the sentence to write and what comes out.
+- For AI agents: `free_days`, `read_script`, `render_next`, `bookings_to_watch`, `unused_videos` and `undo_review`. That makes 113 tools.
+- For programs: `GET /api/posts/unused`, `GET /api/posts/unapproved`, `POST /api/reels/approve`, `POST /api/undecide` and `POST /api/job/first`.
+
+### Changed
+- The setup chat understands more of what people say: slips, two languages at once, "nobody watches", "it posted at 3am", "change the font".
+- The guides say what to press when the computer warns, and how long a first run takes. About 85 lines on the pages are clearer.
+- The checks before a render also warn about a label over a face, a line that splits a phrase, words out of season, and scenes that look alike.
+  In a Japanese page the warnings are in Japanese.
+- A time without an offset is on your audience's clock, and seasons are right south of the equator.
+- Opening one video and reading flight logs are faster.
+
+### Fixed
+- Holding A, or a quick second click, could say yes to videos nobody had watched. One press is one decision, for the video on the page.
+- Two programs could end each other's Bluesky sign-in, and a post could be sent twice or its swap lost. A restored backup posts nothing again.
+- A comment's answer is never sent twice or forgotten.
+- One unreadable clip or a half-finished download no longer stops the others.
+- A failed post names the video, the network, the reason and the next step.
+- A drawn figure no longer blinks when it changes its pose.
+- A script whose Japanese is spelled in hiragana for the voice is told so before it renders: kanji on screen, the reading in `voice.readings`.
+- Drawn videos whose words stand on their own panel no longer darken the footage around it.
+- A clip you pick by hand is no longer refused because the studio guessed it was filler, and when a file cannot be used the message says the real reason.
+- Icons and small text that were hard to see in the dark theme.
+
 ## 0.66.0 (2026-12-30)
 
 ### Added

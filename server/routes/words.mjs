@@ -8,6 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { sharedRead } from "../shared-reads.mjs";
 import { SLUG_RX } from "../trust.mjs";
 
 /** @param {Record<string, any>} use */
@@ -15,8 +16,9 @@ export function wordsRoutes(use) {
   const { ROOT, words, replayPy, ask, askWorker, send, body, brandNameFree } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     if (req.method === "GET" && url.pathname === "/api/words") {
+      // Every project is read for it (1.3 to 7 s): one answer is good for a minute, and any write or finished job forgets it.
       // ?write=1: also the approved sentences, the house rules and the lines there are, for an assistant that writes lines itself
-      try { return send(res, 200, { ...(await words("report")), ...(url.searchParams.get("write") === "1" ? { write: await words("material") } : {}) }); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+      try { return send(res, 200, { ...(await sharedRead("words", () => words("report"), Date.now, 60_000)), ...(url.searchParams.get("write") === "1" ? { write: await words("material") } : {}) }); } catch (e) { return send(res, e.status || 500, { error: e.message }); }
     }
     if (req.method === "POST" && url.pathname === "/api/words") {
       // {action: "add", kind, ja, en} · {action: "status", ja, status: approved|retired} · {action: "suggest", n?, topic?} ·

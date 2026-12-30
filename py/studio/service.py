@@ -1180,6 +1180,10 @@ def handle(req: dict) -> object:
         from studio import seen
 
         return seen.book() if req.get("book") else seen.report()
+    if cmd == "unused":  # why each approved video is not booked (studio.unused)
+        from studio import unused
+
+        return unused.why(req.get("days"), req.get("ready"), req.get("slug"), req.get("paused"))
     if cmd == "look":  # contact sheets for an assistant that can see (studio.look_at)
         from studio import look_at
 

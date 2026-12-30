@@ -60,7 +60,7 @@ function projCard(x) {
     <dl>${rows.map(([i, k, val]) => `<div class="pjrow"><dt>${i}${k}</dt><dd>${val}</dd></div>`).join("")}</dl></article>`;
 }
 function renderProjects() {
-  const head = `<div class="pagehead"><nav class="bc"><b>${esc(tr("nav.projects"))}</b></nav>${why("pj.intro")}<span class="grow"></span>
+  const head = `<div class="pagehead"><nav class="bc"><b role="heading" aria-level="1">${esc(tr("nav.projects"))}</b></nav>${why("pj.intro")}<span class="grow"></span>
     ${projView?.at ? `<span class="meta">${ico("refresh", "sm")} ${tr("pj.updated", { t: new Date(projView.at).toLocaleTimeString(lang === "ja" ? "ja-JP" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) })}</span>` : ""}</div>`;
   clearTimeout(projTimer);
   projTimer = setTimeout(() => { if (page === "projects" && document.visibilityState === "visible") loadProjects(); }, 15000);
@@ -356,6 +356,7 @@ function jobName(slug) {
   if (s === "helper-perf") return tr("job.readnumbers");
   if (s === "footage") return tr("job.foldercheck");
   if (s === "post-stories") return tr("job.stories");
+  if (/^make-/.test(s)) return tr("job.make");
   if (s === "places") return tr("geo.job");
   if (/^live-/.test(s)) return tr("job.livecheck");
   const due = /^post-due-(.+)$/.exec(s); if (due) return tr("job.due", { p: wsLabel(due[1]) });

@@ -1,9 +1,12 @@
 // A job's steps and result, read from what its program prints (server/job-lines.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { PassThrough } from "node:stream";
-import { followJob } from "../server/job-lines.mjs";
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { followJob, whenEnded } from "../server/job-lines.mjs";
 
 const run = async (pieces, opts = {}) => {
   const child = Object.assign(new EventEmitter(), { stdout: new PassThrough() }), job = {}, told = [];
@@ -34,4 +37,25 @@ test("a result that is no JSON stops nothing, and a last line without its end is
 
 test("a job that reads its result itself is not given one", async () => {
   assert.equal((await run(["RESULT {\"ok\":true}\n"], { result: false })).job.result, undefined);
+});
+
+test("a program is over when all it wrote is read, once, also when its last line comes after its exit", async () => {
+  const child = new EventEmitter(), said = [];
+  child.stdout = new PassThrough();
+  const job = {};
+  followJob(child, job, { changed: () => {} });
+  whenEnded(child, (code) => said.push([code, job.result?.id]), 5000);
+  child.emit("exit", 0);
+  child.stdout.end('RESULT {"id":"a1"}\n');
+  await once(child.stdout, "end");
+  child.emit("close", 0);
+  assert.deepEqual(said, [[0, "a1"]]);
+});
+
+test("a program that never started, or whose helper holds the pipe open, still ends its job", async () => {
+  const seen = await new Promise((ok) => whenEnded(spawn(join(tmpdir(), "no-such-program-here")), (code, e) => ok([code, e?.code])));
+  assert.deepEqual(seen, [null, "ENOENT"]);
+  const held = new EventEmitter();
+  const code = await new Promise((ok) => { whenEnded(held, ok, 10); held.emit("exit", 3); });
+  assert.equal(code, 3);
 });
