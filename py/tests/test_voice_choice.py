@@ -95,7 +95,7 @@ def test_a_line_that_was_paid_for_is_never_paid_again(here, monkeypatch, tmp_pat
     monkeypatch.setattr(ai, "key_for", lambda pid: "k")
     read, works = [], [False]
 
-    def say(lines, who, kept):
+    def say(lines, who, kept, lang=""):
         for text, dest in lines.items():
             read.append(text)
             dest.write_bytes(b"sound")
@@ -155,7 +155,7 @@ def test_a_video_stopped_halfway_keeps_the_lines_it_paid_for(here, monkeypatch, 
     monkeypatch.setattr(ai, "key_for", lambda pid: "k")
     read = []
 
-    def say(lines, who, kept):
+    def say(lines, who, kept, lang=""):
         for text, dest in lines.items():
             if len(read) == 2:
                 raise KeyboardInterrupt
@@ -170,7 +170,7 @@ def test_a_video_stopped_halfway_keeps_the_lines_it_paid_for(here, monkeypatch, 
     with pytest.raises(KeyboardInterrupt):
         voice.speak(["a", "b", "c"], who, 1.0, tmp_path / "v")
     asked = []
-    monkeypatch.setattr(paid_voice, "say", lambda lines, who, kept: asked.extend(lines) or ([], ""))
+    monkeypatch.setattr(paid_voice, "say", lambda lines, who, kept, lang="": asked.extend(lines) or ([], ""))
     voice.speak(["a", "b", "c"], who, 1.0, tmp_path / "v")
     assert read == ["a", "b"] and asked == ["c"]
 
@@ -181,7 +181,7 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from studio import paid_voice, voice
 home = Path(sys.argv[2])
-def say(lines, who, kept):
+def say(lines, who, kept, lang=""):
     for text, dest in lines.items():
         (home / f"bought-{time.time_ns()}").write_text('')
         time.sleep(1)
@@ -326,3 +326,65 @@ def test_a_voice_picked_by_ear_is_never_chosen_by_price_or_as_a_backup():
     assert by_ear
     assert workflow._cheapest("voice", {}) not in by_ear
     assert not by_ear & {(r["provider"], r["model"]) for r in fallback.chain("voice", ("fal", "fal-ai/minimax/speech-02-hd"), w={}, live={})["items"]}
+
+
+V4 = "paid:openrouter:elevenlabs/eleven-v4"
+
+
+@pytest.fixture
+def paid(here, monkeypatch, tmp_path):
+    monkeypatch.setattr(ai, "key_for", lambda pid: "k")
+    monkeypatch.setattr(paid_voice, "OWN", tmp_path / "voices-added.json")
+    monkeypatch.setattr(voice, "SAMPLES", tmp_path / "samples")
+
+
+def test_a_lesson_in_thai_can_be_read_by_a_voice_that_costs_and_the_service_is_told_the_language(paid, monkeypatch, tmp_path):
+    from studio.providers import base, registry
+
+    assert voice.pick("th") is None, "never by itself"
+    who = voice.pick("th", f"{V4}:sarah")
+    assert who["paid"] and who["lang"] == "th"
+    asked = []
+    monkeypatch.setattr(ai, "charge", lambda pid, mid, tool, slug, usd, call, **kw: call())
+    monkeypatch.setattr(ai, "_generate", lambda item, values: asked.append((item["model"], values)) or {})
+    monkeypatch.setattr(ai, "_save_output", lambda item, gen, dest: dest.write_bytes(b"sound"))
+    monkeypatch.setattr(ai, "_actual", lambda item, gen: 0.0)
+    monkeypatch.setattr(voice, "_clean", lambda src, dest, *a: bool(dest.write_bytes(b"x" * 2000)))
+    monkeypatch.setattr(voice, "seconds", lambda p: 1.0)
+    assert voice.speak(["ข้าว"], who, 1.0, tmp_path / "v")[1] == []
+    assert asked == [("elevenlabs/eleven-v4", {"text": "ข้าว", "voice": "sarah", "lang": "th"})]
+    m = registry.model("openrouter", "elevenlabs/eleven-v4")
+    options = lambda lang: base.fill(m["input"], {"model": "m", "text": "t", "voice": "v", "lang": lang})["provider"]["options"]["elevenlabs"]  # noqa: E731
+    assert options("th")["language_code"] == "th" and "language_code" not in options(None)
+
+
+def test_a_voice_of_the_service_s_own_library_is_added_by_its_id(paid):
+    made = paid_voice.add(V4, " AbCdEfGhIjKlMnOpQrSt ", "Ploy")
+    assert made == f"{V4}:AbCdEfGhIjKlMnOpQrSt"
+    first = next(v for v in voice.voices("th", paid=True) if v.get("engine") == V4)
+    assert (first["id"], first["name"], first["added"]) == (made, "Ploy", True)
+    assert voice.like("th", made) == {"th": made} and voice.pick("th", made)["name"] == "Ploy"
+    assert next(s for s in paid_voice.lists() if s["id"] == V4)["speakers"][0] == {"v": "AbCdEfGhIjKlMnOpQrSt", "name": "Ploy", "added": True}
+    paid_voice.forget(made)
+    assert voice.pick("th", made) is None, "never replaced by another one that costs"
+    for service, bad in ((V4, "no such"), (V4, "a/../b"), ("paid:openrouter:google/gemini-3.8-flash-tts", "AbCdEfGhIjKlMnOpQrSt"), ("paid:nobody:x", "AbCdEfGhIjKlMnOpQrSt")):
+        assert "error" in natural_voice.add({"service": service, "voice": bad})
+
+
+def test_a_line_heard_in_the_editor_is_not_paid_again_in_the_film(paid, monkeypatch, tmp_path):
+    read = []
+
+    def say(lines, who, kept, lang=""):
+        for text, dest in lines.items():
+            read.append(text)
+            dest.write_bytes(b"sound")
+            kept(text, dest)
+        return [], ""
+
+    monkeypatch.setattr(paid_voice, "say", say)
+    monkeypatch.setattr(voice, "_clean", lambda src, dest, *a: bool(dest.write_bytes(b"x" * 2000)))
+    monkeypatch.setattr(voice, "seconds", lambda p: 1.0)
+    assert "file" in natural_voice.sample({"id": f"{V4}:sarah", "lang": "th", "line": "ข้าว", "paid": True})
+    voice.speak(["ข้าว", "ขาว"], voice.pick("th", f"{V4}:sarah"), 0.85, tmp_path / "film")
+    assert read == ["ข้าว", "ขาว"]
+    assert "Give the line" in natural_voice.sample({"id": f"{V4}:sarah", "lang": "th", "paid": True})["error"]

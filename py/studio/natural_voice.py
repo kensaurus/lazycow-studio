@@ -423,17 +423,19 @@ def sample(req: dict) -> dict:
     needed for a voice of an AI service: it costs."""
     from studio import aivis, voice, voice_models
 
-    lang = "ja" if str(req.get("lang") or "").startswith("ja") else "en"
+    lang = next((x for x in voice.LANGS if x == str(req.get("lang") or "")[:2]), "en")
     who_id = str(req.get("id") or "")
     if who_id.startswith("paid:") and req.get("paid") is not True:
         return {"error": "That voice costs money. Send paid: true to hear it."}
-    line = " ".join(str(req.get("line") or "").split())[:300] or HELLO[lang]
+    line = " ".join(str(req.get("line") or "").split())[:300] or HELLO.get(lang, "")
+    if not line:
+        return {"error": "Give the line to read: there is no example in that language."}
     ours = voice_models.voices(lang) + voices(lang)
     here = ours if who_id.partition(":")[0] in ("natural", *voice_models.ENGINES) else voice.voices(lang, paid=who_id.startswith("paid:"))  # asking Windows for its list takes seconds
     who = next((v for v in here if v["id"] == who_id), None)
     if not who:
         return {"error": "That voice is not on this computer."}
-    folder, say, speed = TOOLS / "voice" / "samples", None, 1.0
+    folder, say, speed = voice.SAMPLES, None, 1.0
     if req.get("app"):
         from studio import product
 
@@ -467,6 +469,19 @@ def like(req: dict) -> dict:
         return {"error": str(err)}
 
 
+def add(req: dict) -> dict:
+    """A voice of the service's own library, by its ID: {service, voice, name}; {forget: id} takes it out of the list."""
+    from studio import paid_voice
+
+    try:
+        if req.get("forget"):
+            paid_voice.forget(str(req["forget"]))
+            return {"id": ""}
+        return {"id": paid_voice.add(str(req.get("service") or ""), str(req.get("voice") or ""), str(req.get("name") or ""))}
+    except ValueError as err:
+        return {"error": str(err)}
+
+
 def everything() -> dict:
     """What there is, for a page or an assistant: every voice that can read now, per language, and what can be fetched."""
     from studio import paid_voice, voice
@@ -475,14 +490,14 @@ def everything() -> dict:
 
 
 def main(argv: list[str]) -> int:
-    """python -m studio.natural_voice status|remove|sample|like, JSON on stdin (server/review.mjs pyJson). Installing is a
+    """python -m studio.natural_voice status|remove|sample|like|add, JSON on stdin (server/review.mjs pyJson). Installing is a
     job: python -m studio voice install."""
     action = argv[0] if argv else "status"
     req = json.loads((sys.stdin.read() if not sys.stdin.isatty() else "") or "{}")
     from studio import voice_models
 
-    if action in ("sample", "like"):
-        print(json.dumps({"sample": sample, "like": like}[action](req), ensure_ascii=False))
+    if action in ("sample", "like", "add"):
+        print(json.dumps({"sample": sample, "like": like, "add": add}[action](req), ensure_ascii=False))
         return 0
     if action == "remove" and req.get("engine") in voice_models.ENGINES:
         voice_models.remove(req["engine"])

@@ -10,6 +10,7 @@ Object.assign(I18N.en, {
   "ls.ex": "Fill in an example", "ls.exnote": "Example words were checked by AI, not by a teacher. Read them before you teach from them.", "ls.maybe": "if you like", "ls.scenes": "What it makes", "ls.busy": "Writing the scenes…",
   "ls.lead.play": "Fill in a few short lines.", "ls.lead.language": "Write the words you teach.", "ls.voicewhy": "Record a line and your own voice is used, here and in every later video with the same words. Lines without a recording use the computer's voice when it has one for that language.",
   "ls.rec": "{n} of {m} recorded", "ls.novoice": "No {l} voice on this computer: these lines are silent until you record them.", "ls.hear": "Hear it", "ls.drop": "Remove the recording", "ls.learnvoice": "Voice for {l}", "ls.nolv": "Only what I record",
+  "ls.paid": "{n} · about ${p} per 1,000 letters", "ls.hearpaid": "Hear one line (costs less than a cent, paid once)", "ls.keep": "Start new {l} lessons with this voice", "ls.addv": "Add a voice by its ID", "ls.vid": "{n} voice ID", "ls.vname": "What to call it", "ls.vsave": "Add", "ls.vidwhy": "In ElevenLabs open the voice, press the three dots and choose Copy voice ID. Pick one whose first language is the one you teach: it has no foreign accent.", "ls.getv": "Get a {l} voice ({n})", "ls.cost": "The computer reads the rest for about ${p}, paid once",
   "ls.answer": "The right one", "ls.who": "Who", "ls.a": "Left", "ls.b": "Right", "ls.lines": "Record your voice", "ls.err": "Could not read the lines.",
   "exe.k.word": "Word", "exe.k.tones": "Words in a row", "exe.k.turn": "Your turn", "exe.k.quiz": "Quiz", "exe.k.talk": "Conversation", "exe.k.build": "This + that", "exe.k.rank": "Countdown",
   "exe.f.word": "The word", "exe.f.words": "Words", "exe.f.options": "Answers", "exe.f.answer": "Which one is right", "exe.f.lines.talk": "What they say", "exe.f.parts": "Parts", "exe.f.whole": "Together",
@@ -19,6 +20,7 @@ Object.assign(I18N.ja, {
   "ls.ex": "例を入れてみる", "ls.exnote": "例のことばはAIが確認したもので、先生の確認は受けていません。教える前に読んでみてください。", "ls.maybe": "なくてもOK", "ls.scenes": "できあがる場面", "ls.busy": "場面を書いています…",
   "ls.lead.play": "短い文をいくつか書くだけ。", "ls.lead.language": "教えたいことばを書きましょう。", "ls.voicewhy": "録音した行は自分の声になり、同じことばが出てくる次の動画でも使われます。録音のない行は、その言語の声がこのパソコンにあれば、その声が読みます。",
   "ls.rec": "{m}行のうち{n}行を録音済み", "ls.novoice": "このパソコンには{l}の声がありません。録音するまで、次の行は無音です。", "ls.hear": "聞く", "ls.drop": "録音を消す", "ls.learnvoice": "{l}の声", "ls.nolv": "自分の録音だけ",
+  "ls.paid": "{n}・1,000文字で約${p}", "ls.hearpaid": "1行だけ聞く（1セント未満、支払いは1回だけ）", "ls.keep": "これからの{l}レッスンはこの声で始める", "ls.addv": "IDで声を追加", "ls.vid": "{n}の声のID", "ls.vname": "呼び名", "ls.vsave": "追加", "ls.vidwhy": "ElevenLabsで声を開き、「…」から「Copy voice ID」を選びます。教える言語が母語の声なら、外国語なまりがありません。", "ls.getv": "{l}の声を使う（{n}）", "ls.cost": "残りの行はコンピューターが約${p}で読みます（支払いは1回だけ）",
   "ls.answer": "これが正解", "ls.who": "話す人", "ls.a": "左", "ls.b": "右", "ls.lines": "声を録音する", "ls.err": "セリフを読み込めませんでした。",
   "exe.k.word": "ことば", "exe.k.tones": "続けて聞く", "exe.k.turn": "あなたの番", "exe.k.quiz": "クイズ", "exe.k.talk": "会話", "exe.k.build": "たし算", "exe.k.rank": "カウントダウン",
   "exe.f.word": "ことば", "exe.f.words": "ことば", "exe.f.options": "答えの候補", "exe.f.answer": "正解の番号", "exe.f.lines.talk": "セリフ", "exe.f.parts": "部品", "exe.f.whole": "合わせると",
@@ -90,8 +92,52 @@ function lsSide() { const box = document.getElementById("lsSide"), r = lsRecipe(
 const LS_KINDS = new Set(["word", "tones", "turn", "quiz", "talk", "build", "rank"]);
 function lsVoicePick(taught, v, pick, opt) {
   if (!PL.view) plLoad();
-  const all = (EX.list?.voices || []).filter((x) => x.lang.toLowerCase().startsWith(taught)), T = lsTongue(taught), now = all.find((x) => x.id === v.learn?.id) || all[0];
-  return pick("learn", tr("ls.learnvoice", { l: T ? plIn(T.name) : taught }), all.length ? all.map((x) => opt(x.id, x.natural ? vcFull(x) : x.name, x.id === now?.id)).join("") : opt("", tr("ls.nolv"), true));
+  const all = (EX.list?.voices || []).filter((x) => x.lang.toLowerCase().startsWith(taught)), T = lsTongue(taught), id = lsVoiceId(taught, v);
+  const paid = lsPaid(taught), name = T ? plIn(T.name) : taught, own = paid.find((s) => s.key && s.add), ask = !paid.some((s) => s.key) && !all.length && paid[0], liked = id && EX.list?.liked?.[taught] === id;
+  const tool = (k, icon, text, on) => `<button type="button" class="icon ls-vt${on ? " on" : ""}" data-kind="${{ hear: "ai", like: "do", add: "bring" }[k]}" data-lsv="${k}" title="${esc(text)}" aria-label="${esc(text)}" ${k === "like" || k === "add" ? `aria-pressed="${!!on}"` : ""} ${LS.hearing ? "disabled" : ""}>${ico(icon, "sm")}</button>`;
+  return pick("learn", tr("ls.learnvoice", { l: name }), (all.length ? all.map((x) => opt(x.id, x.natural ? vcFull(x) : x.name, x.id === id)).join("") : opt("", tr("ls.nolv"), !id)) + lsPaidOpts(taught, id, opt))
+    + `<span class="ls-vts">${id ? tool("hear", LS.hearing ? "refresh" : "volume", tr(id.startsWith("paid:") ? "ls.hearpaid" : "ls.hear"), false) + tool("like", "check", tr("ls.keep", { l: name }), liked) : ""}${own ? tool("add", "plus", tr("ls.addv"), !!LS.adding) : ""}${ask ? `<a class="btn small" data-kind="open" href="#/keys/keys" data-aipkey="${esc(ask.id.split(":")[1])}">${ico("gear", "sm")}<span>${esc(tr("ls.getv", { l: name, n: ask.through }))}</span></a>` : ""}</span>
+    ${LS.adding && own ? `<form class="ls-addv" data-lsaddv="${esc(own.id)}"><input name="voice" required maxlength="80" autocomplete="off" placeholder="${esc(tr("ls.vid", { n: own.name }))}" aria-label="${esc(tr("ls.vid", { n: own.name }))}"><input name="name" maxlength="40" autocomplete="off" placeholder="${esc(tr("ls.vname"))}" aria-label="${esc(tr("ls.vname"))}"><button type="submit" data-kind="bring">${esc(tr("ls.vsave"))}</button>${why("ls.vidwhy")}</form>` : ""}${LS.verr ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(LS.verr)}</p>` : ""}`;
+}
+/** The services with voices for a language; those that need a key are in the list too (s.key is false). */
+const lsPaid = (lang) => (EX.list?.paid || []).filter((s) => s.langs.includes(lang));
+const lsPaidOpts = (lang, id, opt) => lsPaid(lang).filter((s) => s.key).sort((a, b) => Number(b.add) - Number(a.add)).map((s) => `<optgroup label="${esc(tr("ls.paid", { n: s.name, p: s.usd }))}">${s.speakers.map((x) => opt(`${s.id}:${x.v}`, x.name, `${s.id}:${x.v}` === id)).join("")}</optgroup>`).join("");
+const lsVoiceId = (taught, v) => { const id = v?.learn?.id || "", free = (EX.list?.voices || []).filter((x) => x.lang.toLowerCase().startsWith(taught)); return id.startsWith("paid:") || free.some((x) => x.id === id) ? id : free[0]?.id || ""; };
+/** What the lines that are not recorded cost in a voice that costs; "" when nothing does. */
+function lsCost(doc) {
+  const v = doc?.voice || {}, price = (id) => (String(id || "").startsWith("paid:") ? (EX.list?.paid || []).find((s) => id.startsWith(`${s.id}:`))?.usd || 0 : 0);
+  const usd = (LS.lines?.lines || []).filter((x) => !x.recorded).reduce((n, x) => n + (x.line.length / 1000) * price(x.learn ? lsVoiceId(x.lang, v) : v.kind === "computer" ? v.id : ""), 0);
+  return usd ? tr("ls.cost", { p: Math.max(0.01, Math.ceil(usd * 100) / 100).toFixed(2) }) : "";
+}
+/** One line of this lesson in the chosen voice, at the speed the film uses. */
+async function lsHear() {
+  const doc = exDoc(), taught = doc?.learn?.lang, id = lsVoiceId(taught, doc?.voice), line = (LS.lines?.lines || []).find((x) => x.learn)?.line || lsTongue(taught)?.say || "";
+  if (!id || LS.hearing) return;
+  LS.hearing = true; LS.verr = ""; renderHome(true);
+  try {
+    const res = await sendRaw("/api/voice/sample", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, lang: taught, line: line.slice(0, 300), speed: doc.voice?.learn?.speed || 0.85, paid: id.startsWith("paid:") }) });
+    if (!res.ok) throw new Error(plainError((await res.json().catch(() => ({}))).error, res.status));
+    LS.play?.pause(); LS.play = new Audio(URL.createObjectURL(await res.blob())); LS.play.play().catch(() => {});
+  } catch (err) { LS.verr = err.message; }
+  LS.hearing = false; renderHome(true);
+}
+async function lsVoiceDo(k) {
+  const doc = exDoc(), taught = doc?.learn?.lang;
+  if (k === "hear") return lsHear();
+  if (k === "add") { LS.adding = !LS.adding; LS.verr = ""; renderHome(true); document.querySelector("[data-lsaddv] input")?.focus(); return; }
+  const id = lsVoiceId(taught, doc?.voice);
+  try { const r = await post("/api/voice/like", { lang: taught, id: EX.list?.liked?.[taught] === id ? "" : id }); EX.list.liked = r.liked; LS.verr = ""; } catch (err) { LS.verr = err.message; }
+  renderHome(true);
+}
+/** A voice of the service's own library: kept under its name, and chosen for this lesson. */
+async function lsAddVoice(form) {
+  const f = new FormData(form), service = form.dataset.lsaddv, voice = String(f.get("voice") || "").trim(), name = String(f.get("name") || "").trim();
+  try {
+    const { id } = await post("/api/voice/add", { service, voice, name }), s = EX.list?.paid?.find((x) => x.id === service);
+    if (s) s.speakers = [{ v: voice, name: name || `${voice.slice(0, 6)}…`, added: true }, ...s.speakers.filter((x) => x.v !== voice)];
+    LS.adding = false; LS.verr = "";
+    const doc = exClone(exDoc()); doc.voice = { ...(typeof doc.voice === "object" ? doc.voice : { kind: "computer" }), learn: { ...doc.voice?.learn, id } }; exCommit(doc);
+  } catch (err) { LS.verr = err.message; renderHome(true); }
 }
 function lsWordHtml(i, path, sc, { who = false, plain = false } = {}) {
   const doc = exDoc(), T = lsTongue(doc?.learn?.lang), v = exGet(sc, path) || {};
@@ -139,8 +185,8 @@ function lsRecHtml(doc) {
   const v = LS.lines;
   if (!v) return `<div class="skel"><i></i></div>`;
   if (v.error) return `<p class="warnline">${ico("alert", "sm")} ${esc(tr("ls.err"))} <button type="button" data-lsagain="1" data-kind="quiet">${esc(tr("sys.retry"))}</button></p>`;
-  const r = LS.rec, got = v.lines.filter((x) => x.recorded).length, silent = v.lines.filter((x) => !x.recorded && !x.voice), T = lsTongue(silent[0]?.lang);
-  return `<p class="ls-count"><span class="meta">${esc(tr("ls.rec", { n: got, m: v.lines.length }))}</span>${silent.length ? `<span class="ls-need">${ico("info", "sm")} ${esc(tr("ls.novoice", { l: T ? plIn(T.name) : silent[0].lang }))}</span>` : ""}</p>${r?.err ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(r.err)}</p>` : ""}
+  const r = LS.rec, got = v.lines.filter((x) => x.recorded).length, silent = v.lines.filter((x) => !x.recorded && !x.voice), T = lsTongue(silent[0]?.lang), cost = lsCost(doc);
+  return `<p class="ls-count"><span class="meta">${esc(tr("ls.rec", { n: got, m: v.lines.length }))}</span>${silent.length ? `<span class="ls-need">${ico("info", "sm")} ${esc(tr("ls.novoice", { l: T ? plIn(T.name) : silent[0].lang }))}</span>` : ""}${cost ? `<span class="meta">${esc(cost)}</span>` : ""}</p>${r?.err ? `<p class="warnline" role="alert">${ico("alert", "sm")} ${esc(r.err)}</p>` : ""}
     <ol>${v.lines.map((x, j) => { const on = r && r.line === x.line && !r.err; return `<li class="${x.recorded ? "ok" : x.voice ? "" : "need"}${on ? " on" : ""}"><span lang="${esc(x.lang)}">${esc(x.line)}</span><span class="pf-recs">${x.recorded && !on ? `<button type="button" class="icon" data-lshear="${j}" title="${esc(tr("ls.hear"))}" aria-label="${esc(tr("ls.hear"))}">${ico("play", "sm")}</button><button type="button" class="icon" data-lsdrop="${j}" title="${esc(tr("ls.drop"))}" aria-label="${esc(tr("ls.drop"))}">${ico("x", "sm")}</button>` : ""}
       <button type="button" data-lsrec="${j}" data-kind="quiet" ${(r && !on && !r.err) || r?.saving ? "disabled" : ""} aria-label="${esc(`${tr(on ? "pf_a.saving" : x.recorded ? "pf_a.again" : "pf_a.rec")}: ${x.line}`)}">${ico(on ? "pause" : "mic", "sm")}<span ${on ? 'id="lsClock"' : ""}>${esc(on ? (r.saving ? tr("pf_a.saving") : tr("pf_a.stop", { s: 0 })) : tr(x.recorded ? "pf_a.again" : "pf_a.rec"))}</span></button></span></li>`; }).join("")}</ol>`;
 }
@@ -189,7 +235,7 @@ document.addEventListener("change", (e) => {
 });
 document.addEventListener("toggle", (e) => { if (e.target.id === "lsVoice") LS.shut = !e.target.open; }, true);
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest?.("[data-lsgroup],[data-lsex],[data-lstone],[data-lsedit],[data-lsrec],[data-lshear],[data-lsdrop],[data-lsagain],[data-lsopen]");
+  const t = e.target.closest?.("[data-lsgroup],[data-lsex],[data-lstone],[data-lsedit],[data-lsrec],[data-lshear],[data-lsdrop],[data-lsagain],[data-lsopen],[data-lsv]");
   if (!t || page !== "explainer") return;
   const d = t.dataset, line = (j) => LS.lines?.lines[+j];
   if (d.lsgroup) {
@@ -204,9 +250,11 @@ document.addEventListener("click", async (e) => {
   else if (d.lshear != null) { const x = line(d.lshear); LS.play?.pause(); LS.play = new Audio(`/api/explainers/voice?file=${encodeURIComponent(x.file)}&v=${x.v || 0}`); LS.play.play().catch(() => {}); }
   else if (d.lsdrop != null) { try { await lsSend(line(d.lsdrop).line, null); } catch (err) { LS.rec = { err: err.message }; } lsPaint(); }
   else if (d.lsagain) { LS.linesFor = ""; LS.lines = null; lsPaint(); }
+  else if (d.lsv) lsVoiceDo(d.lsv);
   else if (d.lsopen) { LS.open = true; renderHome(true); }
 });
 document.addEventListener("submit", async (e) => {
+  if (e.target.matches?.("[data-lsaddv]")) { e.preventDefault(); lsAddVoice(e.target); return; }
   if (!e.target.matches?.("[data-lsform]")) return;
   e.preventDefault();
   if (PL.busy) return;

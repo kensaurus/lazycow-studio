@@ -974,7 +974,9 @@ def handle(req: dict) -> object:
         from studio import sound, voice
 
         tracks = [{"id": t["id"], "title": t.get("title") or t["id"]} for t in sound.library() if t["kind"] == "music" and t.get("license") in ("CC0", "PDM")]
-        return {"scripts": _explainer_rows(explainer), "voices": voice.voices(), "music": tracks}
+        from studio import paid_voice
+
+        return {"scripts": _explainer_rows(explainer), "voices": voice.voices(), "paid": paid_voice.lists(), "liked": voice.liked(), "music": tracks}
     if cmd == "pulls":
         # What makes a viewer stay and press (studio.pull): the recipes and people's questions, one question kept or taken
         # off, a whole script from a question (not saved).
@@ -983,6 +985,11 @@ def handle(req: dict) -> object:
         action = req.get("action")
         if action == "script":
             made = pull.start(req)
+            from studio import lesson, voice
+
+            taught = lesson.tongue(made)
+            if taught and voice.liked().get(taught):  # the voice this project keeps for that language
+                made["voice"] = {**({"kind": "computer"} if not isinstance(made.get("voice"), dict) else made["voice"]), "learn": {"id": voice.liked()[taught]}}
             from studio import explainer
 
             res = explainer.check(made)

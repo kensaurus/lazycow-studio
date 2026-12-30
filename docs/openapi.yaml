@@ -6873,7 +6873,7 @@ paths:
                 id: { type: string, maxLength: 300, description: "From `voices` of GET /api/voice or filmChoices.voices of GET /api/product/kit." }
                 say: { type: object, additionalProperties: { type: string }, description: "With app: how names are said, before it is saved. Left out: as the app has it." }
                 speed: { type: number, minimum: 0.6, maximum: 1.6 }
-                lang: { type: string, enum: [en, ja] }
+                lang: { type: string, pattern: "^[a-z]{2}$", description: "en, ja, or a language a lesson teaches, such as th (then give a line)." }
                 line: { type: string, maxLength: 300 }
                 app: { type: string, maxLength: 80, description: "The app's name in the address, such as my-app." }
                 paid: { type: boolean, description: "true: yes, this line may cost money." }
@@ -6883,6 +6883,29 @@ paths:
           content:
             audio/wav:
               schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /api/voice/add:
+    post:
+      tags: [Product videos]
+      operationId: addVoice
+      summary: Keep a voice of an AI service's own library by its ID, for every language it reads. Nothing is read, so nothing is paid.
+      parameters: [{ $ref: "#/components/parameters/Origin" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                service: { type: string, maxLength: 200, description: "From `paid` of GET /api/voice, one with add: true, such as paid:openrouter:elevenlabs/eleven-v4." }
+                voice: { type: string, maxLength: 80, description: "The voice's ID at the service." }
+                name: { type: string, maxLength: 80 }
+                forget: { type: string, maxLength: 300, description: "Instead of the three: a voice's id here, to take it out of the list." }
+      responses:
+        "200":
+          description: "{id}: the voice's id for scripts, samples and POST /api/voice/like."
+          content:
+            application/json:
+              schema: { type: object, properties: { id: { type: string } } }
         "400": { $ref: "#/components/responses/BadRequest" }
   /api/voice/like:
     post:
@@ -6894,7 +6917,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, required: [lang, id], properties: { lang: { type: string, enum: [en, ja] }, id: { type: string, maxLength: 300, description: "Empty: forget it." } } }
+            schema: { type: object, required: [lang, id], properties: { lang: { type: string, pattern: "^[a-z]{2}$" }, id: { type: string, maxLength: 300, description: "Empty: forget it." } } }
       responses:
         "200":
           description: The project's voices per language.

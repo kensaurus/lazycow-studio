@@ -90,7 +90,7 @@ export function extraRoutes(use) {
   }
   if (url.pathname === "/api/voice/sample" && req.method === "POST") {
     const b = await body(req);
-    if (typeof b.id !== "string" || !b.id || b.id.length > 300 || !["en", "ja"].includes(b.lang)) return send(res, 400, { error: "id: a voice from GET /api/voice; lang: en or ja", code: "bad_input" });
+    if (typeof b.id !== "string" || !b.id || b.id.length > 300 || !/^[a-z]{2}$/.test(b.lang)) return send(res, 400, { error: "id: a voice from GET /api/voice; lang: two letters, such as en, ja or th", code: "bad_input" });
     if (b.line != null && (typeof b.line !== "string" || b.line.length > 300)) return send(res, 400, { error: "line: at most 300 letters", code: "bad_input" });
     if (b.app != null && (typeof b.app !== "string" || b.app.length > 80)) return send(res, 400, { error: "app: an app's name in the address, such as my-app", code: "bad_input" });
     if (b.say != null && (typeof b.say !== "object" || Array.isArray(b.say) || JSON.stringify(b.say).length > 8000)) return send(res, 400, { error: "say: how names are said, word to reading", code: "bad_input" });
@@ -99,8 +99,13 @@ export function extraRoutes(use) {
   }
   if (url.pathname === "/api/voice/like" && req.method === "POST") {
     const b = await body(req);
-    if (!["en", "ja"].includes(b.lang) || typeof b.id !== "string" || b.id.length > 300) return send(res, 400, { error: 'lang: en or ja; id: a voice from GET /api/voice, or "" for none', code: "bad_input" });
+    if (!/^[a-z]{2}$/.test(b.lang) || typeof b.id !== "string" || b.id.length > 300) return send(res, 400, { error: 'lang: two letters, such as en, ja or th; id: a voice from GET /api/voice, or "" for none', code: "bad_input" });
     try { return send(res, 200, await voicePy("like", { lang: b.lang, id: b.id })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
+  }
+  if (url.pathname === "/api/voice/add" && req.method === "POST") {  // a voice of the service's own library, by its ID; nothing is read, nothing is paid
+    const b = await body(req), t = (/** @type {any} */ v, /** @type {number} */ n) => typeof v === "string" && v.length <= n;
+    if (!(t(b.forget, 300) || (t(b.service, 200) && t(b.voice, 80) && (b.name == null || t(b.name, 80))))) return send(res, 400, { error: "service: from `paid` of GET /api/voice, one with add: true; voice: the voice's ID there; name: what to call it. Or forget: a voice's id here", code: "bad_input" });
+    try { return send(res, 200, await voicePy("add", b.forget ? { forget: b.forget } : { service: b.service, voice: b.voice, name: b.name || "" })); } catch (e) { return send(res, e.status || 500, { error: e.message, code: "voice" }); }
   }
   /* Backups: what there is and how the last one went; one now; on/off, the folder and how many to keep. Putting one
      back is a command (npm run backup -- restore FILE) with the studio closed, never a route. */
