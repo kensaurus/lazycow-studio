@@ -993,7 +993,7 @@ def cut_window(src: Path, start: float, seconds: float, dest: Path, max_short: i
              ":force_original_aspect_ratio=decrease:force_divisible_by=2")
     _ffmpeg(["-ss", f"{start:.3f}", "-t", f"{seconds:.3f}", "-i", str(src), "-map", "0:v:0", "-map", "0:a:0?",
              "-vf", f"{pre}{scale},format=yuv420p", "-c:v", "libx264", "-preset", "fast", "-crf", "14",
-             "-c:a", "aac", "-b:a", "192k", "-ac", "2", str(dest)])
+             "-c:a", "aac", "-aac_coder", "fast", "-b:a", "192k", "-ac", "2", str(dest)])
     return dest
 
 
@@ -1766,7 +1766,7 @@ def _review_now(slug: str, project: dict, mp4: Path, f: Path, req: dict, notes: 
     small = HOME / "reviews" / f"{_own_name(slug, f)}_small.mp4"
     small.parent.mkdir(parents=True, exist_ok=True)
     _ffmpeg(["-i", str(mp4), "-vf", "scale='if(gt(iw,ih),-2,360)':'if(gt(iw,ih),360,-2)',fps=15", "-c:v", "libx264", "-preset", "fast", "-crf", "30",
-             "-c:a", "aac", "-b:a", "64k", "-ac", "1", str(small)])
+             "-c:a", "aac", "-aac_coder", "fast", "-b:a", "64k", "-ac", "1", str(small)])
     b64 = base64.b64encode(small.read_bytes()).decode("ascii")
     small.unlink(missing_ok=True)
     total_sec = sum(float(s["sec"]) for s in project.get("shots", []))

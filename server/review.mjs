@@ -2228,7 +2228,7 @@ function lighterCopy(src, out, kbps, timeoutMs = 600_000) {
   // Renamed when whole: a copy cut off half way is newer than its video, so the next post would have taken it for good.
   const part = out.replace(/(\.\w+)$/, ".part$1");
   return new Promise((done, fail) => {
-    const child = spawn(FFMPEG, ["-y", "-v", "error", "-i", src, "-c:v", "libx264", "-preset", "medium", "-b:v", `${kbps}k`, "-maxrate", `${kbps}k`, "-bufsize", `${kbps * 2}k`, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", part], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+    const child = spawn(FFMPEG, ["-y", "-v", "error", "-i", src, "-c:v", "libx264", "-preset", "medium", "-b:v", `${kbps}k`, "-maxrate", `${kbps}k`, "-bufsize", `${kbps * 2}k`, "-pix_fmt", "yuv420p", "-c:a", "aac", "-aac_coder", "fast", "-b:a", "128k", "-movflags", "+faststart", part], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
     let err = "", late = false;
     const timer = setTimeout(() => { late = true; killTree(child); }, timeoutMs);
     child.stderr.on("data", (c) => { err = (err + c).slice(-400); });
@@ -2656,7 +2656,7 @@ function proxyFor(id, path) {
   const part = join(PROXIES, `${id}.part.mp4`);
   const p = new Promise((ok, fail) => {
     const child = spawn(FFMPEG, ["-y", ...ONLY_FOOTAGE, "-i", path, "-vf", "scale='if(gt(iw,ih),-2,540)':'if(gt(iw,ih),540,-2)',fps=30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
-      "-g", "15", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", part], { stdio: "ignore", windowsHide: true });
+      "-g", "15", "-c:a", "aac", "-aac_coder", "fast", "-b:a", "96k", "-movflags", "+faststart", part], { stdio: "ignore", windowsHide: true });
     // A stuck read (a Drive file that never arrives) must not hold this preview, and every later ask for it, forever.
     const timer = setTimeout(() => killTree(child), 15 * 60_000);
     const end = (made) => {

@@ -2,6 +2,15 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.67.1 (2026-12-30)
+
+### Added
+- A kotatsu among the moving drawings: a warm table with its quilt and oranges on top.
+
+### Fixed
+- A reel could stop at "grading" and never finish. The usual way to encode sound hangs on some recordings, so the studio now uses another one that
+  does not. Reels drawn with the optional HyperFrames engine keep that engine's own sound step, which gives up after five minutes.
+
 ## 0.67.0 (2026-12-30)
 
 ### Added

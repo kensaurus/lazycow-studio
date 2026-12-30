@@ -1074,7 +1074,7 @@ def _make_shot(
     else:
         cmd = [str(ffmpeg_bin()), "-y", *_input(src, start, source_len, photo), "-vf", ",".join(chain)]
     if keep_audio and speed == 1.0 and not reverse:
-        cmd += ["-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "160k"]
+        cmd += ["-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-ac", "2", "-b:a", "160k"]
     else:
         cmd += ["-an"]
     cmd += ["-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "15", str(out)]
@@ -1146,7 +1146,7 @@ def _render_360(src, start, seconds, out, size, m, speed, keep_audio, blur, move
         if keep_audio and speed == 1.0:
             cmd += ["-map", "0:a?"]
     if keep_audio and speed == 1.0:
-        cmd += ["-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "160k"]
+        cmd += ["-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-ac", "2", "-b:a", "160k"]
     else:
         cmd += ["-an"]
     cmd += ["-t", f"{seconds:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "15", str(out)]

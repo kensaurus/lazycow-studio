@@ -189,7 +189,7 @@ def apply_cleanup(src: Path, dest: Path, how: dict, video: bool = True) -> Path:
     if not dest.exists():
         cmd = [str(ffmpeg_bin()), "-y", "-v", "error", "-i", str(src)]
         cmd += ["-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy"] if video else ["-vn", "-map", "0:a:0"]
-        cmd += ["-af", f"{how['filter']},volume={how['gain']}", "-c:a", "aac", "-b:a", "192k", str(dest.with_name(dest.stem + ".part" + dest.suffix))]
+        cmd += ["-af", f"{how['filter']},volume={how['gain']}", "-c:a", "aac", "-aac_coder", "fast", "-b:a", "192k", str(dest.with_name(dest.stem + ".part" + dest.suffix))]
         subprocess.run(cmd, check=True, capture_output=True, timeout=600)
         dest.with_name(dest.stem + ".part" + dest.suffix).replace(dest)
     return dest

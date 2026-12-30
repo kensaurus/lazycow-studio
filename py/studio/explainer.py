@@ -1239,7 +1239,7 @@ def loudnorm(raw: Path, dest: Path, target: float | None = None) -> None:
                  f":measured_thresh={got['input_thresh']}:offset={got['target_offset']}:linear=true")
     tmp = dest.with_suffix(".part.mp4")
     subprocess.run([str(ffmpeg_bin()), "-v", "error", "-y", "-i", str(raw), "-af", base + ",aresample=48000", "-map", "0:v", "-map", "0:a",
-                    "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(tmp)],
+                    "-c:v", "copy", "-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", str(tmp)],
                    check=True, capture_output=True, timeout=900)
     from studio.held import replace
 

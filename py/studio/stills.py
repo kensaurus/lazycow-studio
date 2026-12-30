@@ -682,7 +682,7 @@ def story_video(set_id: str) -> Path:
     chain.append(f"[{last}]format=yuv420p[v]")
     out_file = folder / "story.mp4"
     cmd += ["-filter_complex", ";".join(chain), "-map", "[v]", "-map", f"{len(frames)}:a", "-c:v", "libx264", "-preset", "medium",
-            "-crf", "18", "-r", str(STORY_FPS), "-c:a", "aac", "-b:a", "96k", "-shortest", "-movflags", "+faststart", str(out_file)]
+            "-crf", "18", "-r", str(STORY_FPS), "-c:a", "aac", "-aac_coder", "fast", "-b:a", "96k", "-shortest", "-movflags", "+faststart", str(out_file)]
     subprocess.run(cmd, check=True, capture_output=True, timeout=300)
     shutil.rmtree(tmp, ignore_errors=True)
     return out_file

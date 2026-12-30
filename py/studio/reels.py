@@ -690,7 +690,7 @@ def _bed(reel: dict, seconds: float) -> dict | None:
     dest = ROOT / "public" / "mezz" / shelf(reel["slug"]) / "bed.m4a"
     subprocess.run(
         [str(ffmpeg_bin()), "-y", "-ss", f"{bed['start']:.2f}", "-t", f"{seconds + 0.5:.2f}", *only_footage(src), "-i", str(src), "-vn",
-         "-af", "afade=t=in:d=0.4,highpass=f=60,loudnorm=I=-24:TP=-3", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-b:a", "160k", str(dest)],
+         "-af", "afade=t=in:d=0.4,highpass=f=60,loudnorm=I=-24:TP=-3", "-ar", "48000", "-ac", "2", "-c:a", "aac", "-aac_coder", "fast", "-b:a", "160k", str(dest)],
         check=True, capture_output=True, timeout=180,
     )
     return {"src": f"mezz/{shelf(reel['slug'])}/bed.m4a", "volume": bed.get("volume", 0.5), "from": str(src)}

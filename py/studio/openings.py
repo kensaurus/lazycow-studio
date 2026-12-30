@@ -218,7 +218,7 @@ def _join(head: Path, whole: Path, tail: Path | None, x: int, y: int, out: Path)
     graph = "".join(f"[{i}:v]trim={v},setpts=PTS-STARTPTS[v{i}];[{i}:a]atrim={a},asetpts=PTS-STARTPTS[a{i}];" for i, v, a in parts)
     graph += "".join(f"[v{i}][a{i}]" for i, _, _ in parts) + f"concat=n={len(parts)}:v=1:a=1[v][j];[j]loudnorm=I={SPEC['loudnessLufs']}:TP=-1.5:LRA=11[a]"
     cmd = [str(ffmpeg_bin()), "-y", *[a for f in files for a in ("-i", str(f))], "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-r", str(FPS),
-           "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", str(out)]
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", str(out)]
     subprocess.run(cmd, check=True, capture_output=True, timeout=60 * 15)
 
 
