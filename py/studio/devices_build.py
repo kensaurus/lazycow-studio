@@ -147,7 +147,7 @@ def apply(props: dict, jobs: list, done: dict, starts: list[float], roles: list[
             fade = min(1.2, run["sec"] / 4)
             subprocess.run([ff, "-y", "-v", "error", "-stream_loop", "-1", "-i", str(src), "-t", f"{run['sec']:.2f}", "-vn",
                             "-af", f"highpass=f=80,lowpass=f=9000,afade=t=in:d={fade:.2f},afade=t=out:st={run['sec'] - fade:.2f}:d={fade:.2f}",
-                            "-c:a", "aac", "-b:a", "160k", str(dest)], check=True, timeout=180)
+                            "-c:a", "aac", "-aac_coder", "fast", "-b:a", "160k", str(dest)], check=True, timeout=180)
         amb.append({"src": rel(dest), "atSec": run["atSec"], "sec": run["sec"], "volume": AMBIENCE_GAIN})
     props["ambience"] = amb
     have = {p.stem.replace("synth_", ""): p for p in (sound.LIB / "sfx").glob("synth_*.wav")} if (sound.LIB / "sfx").exists() else {}

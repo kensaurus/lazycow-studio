@@ -1764,7 +1764,7 @@ def encode_args(pid: str, src: Path, wav: Path, dest: Path, seconds: float, sett
                    *pe.video_args(s),
                    # Intensity and mid/side stereo off: they fold the quiet bed's two channels together and the track falls
                    # to about 240 kbps (_silence).
-                   "-c:a", "aac", "-b:a", f"{s['audioKbps']}k", "-aac_is", "0", "-aac_ms", "0", "-ar", str(rate), "-ac", "2",
+                   "-c:a", "aac", "-aac_coder", "fast", "-b:a", f"{s['audioKbps']}k", "-aac_is", "0", "-aac_ms", "0", "-ar", str(rate), "-ac", "2",
                    "-map_metadata", "-1", "-movflags", "+faststart", str(dest)]
 
 

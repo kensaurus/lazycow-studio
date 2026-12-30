@@ -330,7 +330,7 @@ def _hand_over(row: dict, src: Path) -> str:
         return _short(row)  # no fault, and nothing a person can mend: the camera made a film of a few seconds
     part = folder / f".{src.name}.part.mp4"
     done = subprocess.run([str(ffmpeg_bin()), "-y", "-v", "error", "-ss", f"{a}", "-i", str(src), "-t", f"{long - a - b:.3f}", "-map", "0:v:0", "-map", "0:a:0?",
-                           "-c:v", "libx264", "-crf", "15", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-map_metadata", "0",
+                           "-c:v", "libx264", "-crf", "15", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-aac_coder", "fast", "-b:a", "192k", "-map_metadata", "0",
                            "-movflags", "+faststart", str(part)], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False, **QUIET)
     if done.returncode:
         part.unlink(missing_ok=True)

@@ -70,7 +70,7 @@ for (const { props, dest } of drawn) {
   const composition = await selectComposition({ serveUrl, id: "HowTo", inputProps: props });
   await renderMedia({ serveUrl, composition, inputProps: props, codec: "h264", crf: 16, outputLocation: join(work, props.dir, "raw.mp4"), concurrency: 4, logLevel: "error" });
   await renderStill({ serveUrl, composition, inputProps: props, frame: 60, output: join(work, props.dir, "poster.png"), logLevel: "error" });
-  run(FFMPEG, ["-v", "error", "-nostdin", "-y", "-i", join(work, props.dir, "raw.mp4"), "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-ar", "44100", "-movflags", "+faststart", `${dest}.mp4`]);
+  run(FFMPEG, ["-v", "error", "-nostdin", "-y", "-i", join(work, props.dir, "raw.mp4"), "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:v", "libx264", "-preset", "slow", "-crf", "27", "-pix_fmt", "yuv420p", "-c:a", "aac", "-aac_coder", "fast", "-b:a", "96k", "-ar", "44100", "-movflags", "+faststart", `${dest}.mp4`]);
   run(FFMPEG, ["-v", "error", "-nostdin", "-y", "-i", join(work, props.dir, "poster.png"), "-c:v", "libwebp", "-quality", "82", `${dest}.webp`]);
   const cues = props.log.steps.map((/** @type {any} */ s, /** @type {number} */ i) => { const a = 2.6 + s.t, end = props.log.steps[i + 1]?.t ?? props.log.seconds; return `${clock(a)} --> ${clock(Math.min(2.6 + end, a + props.seconds[i] + 1.2))}\n${props.lines[i]}`; });
   writeFileSync(`${dest}.vtt`, `WEBVTT\n\n${cues.join("\n\n")}\n`);

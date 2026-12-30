@@ -84,6 +84,8 @@ def _proxy(src: Path, asset_id: int) -> Path | None:
         "28",
         "-c:a",
         "aac",
+        "-aac_coder",
+        "fast",
         "-ar",
         "48000",
         "-b:a",

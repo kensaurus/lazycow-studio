@@ -1631,7 +1631,7 @@ def _bridge(src: Path, start: float, sec: float, lead: float, dest: Path) -> dic
     try:
         if not dest.exists():
             subprocess.run([str(ffmpeg_bin()), "-y", "-loglevel", "error", "-ss", f"{a:.3f}", *only_footage(src), "-i", str(src), "-t", f"{sec + (start - a) + lead:.3f}",
-                            "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "48000", "-c:a", "aac", "-b:a", "192k", str(part)], check=True, capture_output=True, timeout=120)
+                            "-vn", "-map", "0:a:0", "-ac", "2", "-ar", "48000", "-c:a", "aac", "-aac_coder", "fast", "-b:a", "192k", str(part)], check=True, capture_output=True, timeout=120)
             part.replace(dest)
     except Exception:
         part.unlink(missing_ok=True)

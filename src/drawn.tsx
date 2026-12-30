@@ -157,6 +157,17 @@ const larch: Draw = (c, t, o) => {
 const birch: Draw = (c) => { foot(c, 50); box(c, -26, -460, 52, 462, 14, "#f6f3ec"); box(c, 8, -460, 18, 462, 10, "rgba(120,120,130,.16)"); for (let i = 0; i < 9; i++) box(c, i % 2 ? -26 : 2, -430 + i * 48, 24, 8, 4, "#3a3533"); };
 const lamp: Draw = (c, t) => { foot(c, 60); box(c, -9, -430, 18, 430, 8, "#3d4256"); glow(c, 0, -470, 440, "255,225,140", 0.62 + 0.05 * Math.sin(t * 5)); box(c, -40, -520, 80, 96, 18, "#fff3c4"); poly(c, "#3d4256", [-56, -516], [0, -560], [56, -516]); };
 const house: Draw = (c, _t, o) => { oval(c, 0, 4, 230, 17, shade); box(c, -200, -210, 400, 212, 8, o.tint || "#e9d8bd"); poly(c, "#8d4b3a", [-246, -200], [0, -360], [246, -200]); if (o.value) poly(c, "#fff", [-250, -196], [0, -372], [250, -196], [196, -214], [0, -322], [-196, -214]); box(c, -40, -120, 80, 122, 6, "#7a4a2b"); [-140, 84].forEach((x) => box(c, x, -160, 62, 62, 6, o.lit ? "#ffe59a" : "#9cc6e0")); };
+/** A low heated table with its quilt, oranges on top. People sit behind it: list them before it. */
+const kotatsu: Draw = (c, t, o) => {
+  const col = o.tint || "#b8452f"; glow(c, 0, -30, 460, "255,176,96", 0.3); oval(c, 0, 4, 345, 20, shade);
+  const quilt = () => { c.moveTo(-225, -160); c.bezierCurveTo(-250, -90, -320, -50, -335, 0); for (let i = 0; i < 6; i++) { const x = -335 + i * 111.7; c.quadraticCurveTo(x + 56, 26, x + 111.7, 0); } c.bezierCurveTo(320, -50, 250, -90, 225, -160); };
+  fill(c, col, quilt); c.save(); c.beginPath(); quilt(); c.clip();
+  for (let i = -4; i <= 4; i++) line(c, "rgba(255,244,224,.3)", 9, () => { c.moveTo(i * 50, -160); c.quadraticCurveTo(i * 60, -80, i * 82, 30); });
+  for (const y of [-112, -62, -14]) line(c, "rgba(255,244,224,.3)", 9, () => { c.moveTo(-345, y + 14); c.quadraticCurveTo(0, y + 30, 345, y + 14); });
+  c.restore(); box(c, -248, -186, 496, 34, 12, "#8a5a36"); box(c, -248, -186, 496, 12, 6, "#b57c4e");
+  for (const [x, y] of [[-32, -204], [30, -204], [0, -238]]) { oval(c, x, y, 31, 26, "#f39a2b"); oval(c, x - 9, y - 9, 8, 6, "rgba(255,255,255,.45)"); oval(c, x, y - 22, 6, 4, "#3f7a3a"); }
+  if (o.face) face(c, 0, -74, 1, o.mood, t);
+};
 const mug: Draw = (c, t, o) => { foot(c, 80); line(c, o.tint || "#f4f0e6", 18, () => c.arc(78, -74, 34, -PI / 2, PI / 2)); box(c, -74, -140, 150, 142, 26, o.tint || "#f4f0e6"); oval(c, 1, -138, 75, 18, "#5b3420"); if (o.face) face(c, 0, -70, 1, o.mood, t); for (let i = 0; i < 3; i++) line(c, "rgba(255,255,255,.55)", 10, () => { for (let k = 0; k <= 8; k++) c[k ? "lineTo" : "moveTo"](-36 + i * 36 + 12 * Math.sin(k * 0.9 + t * 4 + i), -170 - k * 13); }); };
 const pot: Draw = (c, t, o) => { foot(c, 130); box(c, -130, -150, 260, 152, 34, o.tint || "#41485c"); box(c, -170, -126, 340, 24, 12, "#2c3242"); oval(c, 0, -148, 130, 26, "#8fd0ee"); for (let i = 0; i < 8; i++) { const q = (t * 1.3 + R(i)) % 1; circ(c, (R(i + 3) - 0.5) * 190, -148 - 8 * q, 13 * (1 - q), "rgba(255,255,255,.8)"); } };
 const egg: Draw = (c, t, o) => { foot(c, 44); fill(c, o.tint || "#fbf3e2", () => { c.moveTo(0, -140); c.bezierCurveTo(52, -140, 66, 0, 0, 0); c.bezierCurveTo(-66, 0, -52, -140, 0, -140); }); face(c, 0, -62, 0.8, o.mood || "happy", t); };
@@ -247,7 +258,7 @@ const ring: Draw = (c, t, o) => { c.save(); c.rotate(-0.06); line(c, o.tint || "
 /** Everything a script can put in a drawing. Whole-frame ones place themselves. */
 export const THINGS: Record<string, Draw> = {
   person, sleeper, tent, campfire, candle, log, hare, fox: canid("#e8873a", "#fff3e0", "#5b3324", true), tanuki: canid("#8c7560", "#d9c7ac", "#40322b", false), dog: canid("#d9a566", "#fff3e0", "#a87440", true),
-  bird, pine: pine("#2f6b4c"), larch, birch, lamp, house, mug, pot, egg, snowman, stool, bag, frost, icicles, car, mountain, steel: block("#8d97a8", "#b9c2d0"), wood: block("#b9834f", "#d9a873"), potato, thermometer: thermo,
+  bird, pine: pine("#2f6b4c"), larch, birch, lamp, house, kotatsu, mug, pot, egg, snowman, stool, bag, frost, icicles, car, mountain, steel: block("#8d97a8", "#b9c2d0"), wood: block("#b9834f", "#d9a873"), potato, thermometer: thermo,
   sun, moon, cloud, star: starShape, shooting, earth, coin, brain, hand, foot: footShape, eye, clock, moth, drop, flake, scale, phone, book,
   stream, trail, arrow, band, ring, bubble: () => undefined, label: () => undefined,
 };

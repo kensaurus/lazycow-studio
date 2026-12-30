@@ -637,7 +637,7 @@ def trim_loudness(path: Path, target: float, tolerance: float = 0.5) -> float:
                   "aresample=48000")
             out = path.with_name(path.stem + "_try" + path.suffix)
             proc = subprocess.run([str(ffmpeg_bin()), "-y", "-hide_banner", "-loglevel", "error", "-i", str(src), "-map", "0:v:0?", "-map", "0:a:0", "-c:v", "copy",
-                                   "-af", af, "-c:a", "aac", "-ar", "48000", "-b:a", "256k", "-map_metadata", "-1", str(out)], capture_output=True, timeout=900)
+                                   "-af", af, "-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-b:a", "256k", "-map_metadata", "-1", str(out)], capture_output=True, timeout=900)
             if proc.returncode:
                 out.unlink(missing_ok=True)
                 break
@@ -751,7 +751,7 @@ def mix(video: Path, dest: Path, seconds: float, music: dict | None, sfx: list[d
     )
     dest.parent.mkdir(parents=True, exist_ok=True)
     cmd = [ff, "-y", *inputs, "-filter_complex", ";".join(graph), "-map", "0:v", "-map", "[out]",
-           "-c:v", "copy", "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", "-shortest", str(dest)]
+           "-c:v", "copy", "-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", "-shortest", str(dest)]
     proc = subprocess.run(cmd, capture_output=True, timeout=600)
     if proc.returncode:
         raise RuntimeError(proc.stderr.decode("utf-8", "replace")[-1500:])

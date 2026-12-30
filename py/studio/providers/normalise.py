@@ -31,7 +31,7 @@ def music(src: Path, dest: Path, seconds: float, ffmpeg) -> Path:
 
 def sfx(src: Path, dest: Path, ffmpeg) -> Path:
     # The same arguments the foley tool always used to take the sound out of MMAudio's video.
-    ffmpeg(["-i", str(src), "-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", "160k", "-ac", "2", str(dest)])
+    ffmpeg(["-i", str(src), "-map", "0:a:0", "-vn", "-c:a", "aac", "-aac_coder", "fast", "-b:a", "160k", "-ac", "2", str(dest)])
     return dest
 
 

@@ -120,7 +120,7 @@ _LOOK = ("colorlevels=rimin=0.025:gimin=0.031:bimin=0.043:rimax=0.941:gimax=0.92
          "curves=master='0/0.03 0.25/0.215 0.5/0.5 0.75/0.79 1/0.99',"
          "colorbalance=rs=-0.02:bs=0.02:rm=0.012:bm=-0.008:rh=0.012:gh=0.004:bh=-0.006,eq=saturation=1.16:contrast=1.04")
 _TAIL = "vignette=angle=PI/8:mode=forward,noise=alls=4:allf=t+u,fps=30,format=yuv420p"
-_AAC = ["-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "160k"]
+_AAC = ["-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-ac", "2", "-b:a", "160k"]
 _ENC = ["-c:v", "libx264", "-preset", "medium", "-crf", "15"]
 SRC, OUT = str(Path("C:/footage/VID_1.mp4")), str(Path("C:/out/00_t.part.mp4"))  # written beside, renamed when whole (render_shot)
 WIDE = shot.Measure(3840, 2160, (0.02, 0.03, 0.05), (0.95, 0.93, 0.9), 0.45, 0.4, 0.5, [])

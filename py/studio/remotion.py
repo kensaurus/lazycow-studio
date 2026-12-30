@@ -107,7 +107,7 @@ def _loud(src: Path, dest: Path, bed: Path | None) -> None:
     """
     ff = str(ffmpeg_bin())
     level = SPEC["loudnessLufs"]
-    tail = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", "-shortest", str(dest)]
+    tail = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-aac_coder", "fast", "-ar", "48000", "-b:a", "192k", "-map_metadata", "-1", "-shortest", str(dest)]
     if not _has_audio(src):
         if bed:
             filt = f"[1:a]aresample=48000,aformat=channel_layouts=stereo,loudnorm=I={level}:TP=-1.5:LRA=11[a]"
