@@ -20,6 +20,9 @@ const iso = (/** @type {number | null | undefined} */ s) => (s ? new Date(s * 10
 const max = (/** @type {any[]} */ xs) => xs.filter(Boolean).sort().pop() || null;
 
 /** @param {{overview: any, posts: any[], vlogs: any[], files: any, busy?: (slug: string) => boolean, now?: number}} from */
+/** Has somebody worked in this project? A reel, a long video, a photo post, an app film, or a post that is booked or out. */
+export const inUseBy = (/** @type {Record<string, any>|null|undefined} */ places) => ["reels", "videos", "photos", "product", "posting", "posting/sent"].some((k) => places?.[k]?.n > 0);
+
 export function contentsOf({ overview, posts, vlogs, files, busy = () => false, now = Date.now() }) {
   const reels = (overview?.reels || []).filter((/** @type {any} */ r) => !r.house), log = (posts || []).filter((p) => p.network !== "all");
   // "Don't post" is kept under the network "all" (py/studio/posting.py), so it is read from every row, not from `log`.

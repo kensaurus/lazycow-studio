@@ -4,11 +4,15 @@
  *          is on the way from a clip to a post people watch, what to do now, and tips.
  * OVERVIEW: shared/guide.json holds the texts and the tips with their sources. guideOf() adds what is true of this
  *           project: the five steps with what is in each, and `now`, the advice its own numbers ask for.
- * DEPENDENCIES: contents.mjs (its answer), counts.mjs
+ * DEPENDENCIES: contents.mjs (its answer), counts.mjs, chat-help.mjs (what people ask)
  * USAGE: import { guideOf } from "./guide.mjs"
  * NOTES: `now` never judges a video and never promises views: each line names a number the project has.
  */
+import { ANSWERS } from "./chat-help.mjs";
 import { stillToGo, wentOut } from "./counts.mjs";
+
+/** What people ask and the page where it is done, for the search box (shared/answers.json; the patterns stay here). */
+const ASKED = ANSWERS.answers.map((/** @type {any} */ { words: _w, last: _l, ...a }) => a);
 
 const DAY = 864e5;
 /** @param {{guide: any, contents: any, posts?: any[] | null, networks?: {id: string, name: string}[], now?: number}} from */
@@ -35,5 +39,5 @@ export function guideOf({ guide, contents, posts, networks = [], now = Date.now(
     const others = networks.filter((x) => !lately.has(x.id));
     if (lately.size === 1 && others.length) add("one-network", "reach", others.length, "posting", `All your posts go to one network. ${others.slice(0, 3).map((x) => x.name).join(", ")} can take the same video.`, `投稿先がひとつだけです。同じ動画を${others.slice(0, 3).map((x) => x.name).join("、")}にも出せます。`);
   }
-  return { next, steps, now: say, pages: guide.pages, tips: guide.tips, films: guide.films };
+  return { next, nextPost: P.posting?.next || null, steps, now: say, pages: guide.pages, tips: guide.tips, films: guide.films, answers: ASKED };
 }

@@ -746,7 +746,7 @@ paths:
                 render: { type: boolean, default: true, description: "false: plan only; POST /api/render makes it." }
                 since: { type: [string, "null"], description: Only footage from this date on. }
                 faces: { type: boolean }
-                kind: { type: string, enum: [auto, none, advert, explainer, viral, teaching, animation, vlog, travel, music, dj, product, behind, event], default: auto, description: "The kind of video (shared/video-kinds.json): it decides the parts left open or on auto (cut, format, sound, text, mood, arc, treatments). auto = the project's own kinds take turns (GET /api/kinds); none = no kind. An unknown value is a 400." }
+                kind: { type: string, enum: [auto, none, advert, product, review, event, behind, news, explainer, teaching, language, recipe, fitness, interview, viral, comedy, animation, gaming, pets, story, vlog, travel, music, dj, relax, beforeafter], default: auto, description: "The kind of video (shared/video-kinds.json): it decides the parts left open or on auto (cut, format, sound, text, mood, arc, treatments). auto = the project's own kinds take turns (GET /api/kinds); none = no kind. An unknown value is a 400." }
                 cut: { type: string, enum: [short, long, walk, take, auto], description: "Left out: the kind of video decides, and without one it is short. auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take, two held shots of about 12 s (20-30 s); long = the 40-60 s explainer for LinkedIn and Facebook; walk = the 25-40 s site walk (five long, calm shots, like a camera time-lapse)." }
                 vary: { type: boolean, default: true }
                 learned: { type: boolean, description: "Steer the look from measured results (docs/perf-api.md). Left out: the Use what worked setting (learn.steer, on by default; GET /api/loop). Steering starts at 15 measured posts; about 30 % of steered reels try something new." }
@@ -1162,7 +1162,7 @@ paths:
                   settings: { type: array, items: { type: object, additionalProperties: true }, description: "id, group, what, does, type, now, and its limits (min, max, choices)." }
                   yours: { type: array, items: { type: object, additionalProperties: true }, description: "What only a person does: id, what, page." }
                   today: { type: string }
-                  waiting: { type: [object, "null"], additionalProperties: true, description: "The plan that waits: id, wish, summary, rows, questions, left." }
+                  waiting: { type: [object, "null"], additionalProperties: true, description: "The plan that waits: id, wish, summary, rows, questions, left, and what was said (talk: who, say, and go, the pages an answer leads to)." }
                   away: { type: [object, "null"], additionalProperties: true, description: "The plan that was thrown away last, as long as it can come back." }
                   chat: { type: object, additionalProperties: true, description: "The chat on the page: mode (agent or script), busy, why it stopped, the first question, its quick answers and the words that point to a kind of place." }
                   last: { type: [object, "null"], additionalProperties: true, description: "The last plan that was set. Each row has a state: set, failed (with problem), changed, out, back or kept." }
@@ -1185,6 +1185,7 @@ paths:
                 sets: { type: string, description: "say: the setting the question on the page is about. When another question is open by now, the answer is refused (409, conflict) and nothing is taken." }
                 text: { type: string, maxLength: 600, description: "say: one answer in the chat." }
                 lang: { type: string, enum: [en, ja], description: "open, ask, say." }
+                help: { type: boolean, description: "open: the chat answers questions about the studio, also where nothing is set up yet." }
                 add: { type: boolean, description: "propose: more of the plan that waits." }
                 say: { type: string, maxLength: 400, description: "propose with add: a sentence for the person." }
                 take_out: { type: array, items: { type: string }, description: "propose with add: settings to take out again." }
@@ -3891,20 +3892,20 @@ paths:
     get:
       tags: [Other videos]
       operationId: videoIdeas
-      summary: Where a script can start — the recipes (question, myth, mistake, number, mystery), what each mark on a script means and where that comes from, and the questions people ask (comments read, your own list, Your answers), the ones no video answers yet first.
+      summary: Where a script can start — the templates in their groups (ask, play, language), the languages a lesson can teach, what each mark on a script means and where that comes from, and the questions people ask (comments read, your own list, Your answers), the ones no video answers yet first.
       parameters:
         - { name: lang, in: query, schema: { type: string, enum: [en, ja] } }
       responses:
-        "200": { description: "{recipes: [{id, name, about, fields, scenes}], marks: {id: {ok, look, why, source?}}, questions: [{q, from: comment|you|answers, answer?, used?}]}" }
+        "200": { description: "{recipes: [{id, group, icon, name, about, fields, scenes, skins?, examples?}], groups: [{id, name, about}], tongues: [{id, name, say, tones?}], marks: {id: {ok, look, why, source?}}, questions: [{q, from: comment|you|answers, answer?, used?}]}" }
   /api/pulls/script:
     post:
       tags: [Other videos]
       operationId: scriptFromQuestion
-      summary: A whole explainer script from one recipe and your words, with a moving clip for the first picture where the library has one. Nothing is saved; send the script to /api/explainers/save to keep it.
+      summary: A whole explainer script from one template and your words, in a look the videos here use least, with a moving clip for the first picture where the template wants one. Nothing is saved; send the script to /api/explainers/save to keep it.
       requestBody:
         content:
           application/json:
-            schema: { type: object, required: [recipe], properties: { recipe: { type: string }, lang: { type: string, enum: [en, ja] }, fields: { type: object, description: "{question, answer, why, place, press}; one left empty stands as sample words" }, look: { type: string, description: What the first picture should show. } } }
+            schema: { type: object, required: [recipe], properties: { recipe: { type: string }, lang: { type: string, enum: [en, ja] }, fields: { type: object, maxProperties: 20, description: "The template's own fields: a line, or for a field of type word {t, read, ja, tones: [names]}. One left empty stands as sample words" }, learn: { type: string, description: "The language a lesson teaches, an id from tongues; for templates of the group language" }, look: { type: string, description: What the first picture should show. } } }
       responses:
         "200": { description: "{script, ok, errors, warnings, seconds, pull: {parts: [{id, verdict: ok|look, says, scene?}], good, of, opens}}" }
         "400": { description: An unknown recipe. }
@@ -3960,6 +3961,43 @@ paths:
         "200": { description: "{slug, ok, saved, errors, warnings, seconds, job, unapproved?}; unapproved: it was approved before and waits for a person's yes again" }
         "409": { description: "Not written over: code taken (replace false and the slug is in use) or locked (agent true and it is approved, booked or out)." }
         "422": { description: The script does not pass its checks (errors say why). }
+  /api/explainers/lines:
+    post:
+      tags: [Other videos]
+      operationId: explainerLines
+      summary: The lines a script speaks, in order, each with its language and whether the person has recorded it themselves.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [script], properties: { script: { type: object } } }
+      responses:
+        "200": { description: "{lines: [{line, lang, learn, recorded, voice, file?, seconds?}]}; voice: whether a synthetic voice here can say it" }
+        "400": { description: No script. }
+  /api/explainers/voice:
+    get:
+      tags: [Other videos]
+      operationId: explainerVoiceFile
+      summary: Play a line the person recorded.
+      parameters:
+        - { name: file, in: query, required: true, schema: { type: string }, description: The file name from explainerLines. }
+      responses:
+        "200": { description: The recording (WAV). }
+        "400": { description: Not a recording's name. }
+        "404": { description: Not there. }
+    post:
+      tags: [Other videos]
+      operationId: recordExplainerVoice
+      summary: Keep the person's own voice for one line. Every video that says this line then uses it. An empty body removes the recording.
+      parameters:
+        - { name: line, in: query, required: true, schema: { type: string, maxLength: 400 }, description: The words, as explainerLines lists them. }
+      requestBody:
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+      responses:
+        "200": { description: "The line as explainerLines shows it." }
+        "400": { description: No line, or a recording with no sound in it. }
+        "413": { description: Over 20 MB. }
   /api/explainers/preview:
     post:
       tags: [Other videos]
@@ -7478,8 +7516,10 @@ paths:
       operationId: getGuide
       summary: What the guide at the foot of every page says - what each page is for and where to go after it, the five steps with this project's numbers, what those numbers ask for now, and tips.
       description: Texts are in English and Japanese. A tip about a network has `source` (that network's own page) and `read`, the day it was last read there. A tip without one is the studio's own advice.
+      parameters:
+        - { name: ask, in: query, description: "A question in the person's own words, English or Japanese. The answer is then {answer: {say: {en, ja}, go: [page]}}, or answer null when there is none.", schema: { type: string, maxLength: 300 } }
       responses:
-        "200": { description: "{at, next, steps: [{id, go, en: {goal, do}, ja, n, done, here, skip?}], now: [{id, for: video | reach, n, page, en, ja}], pages: {<page>: {en, ja, next, also}}, tips: [{id, step, for, pages, en, ja, source?: {name, url, read}}]}" }
+        "200": { description: "{at, next, nextPost, answers: [{id, icon, to: [page], en: {q, a}, ja}], steps: [{id, go, en: {goal, do}, ja, n, done, here, skip?}], now: [{id, for: video | reach, n, page, en, ja}], pages: {<page>: {en, ja, next, also}}, tips: [{id, step, for, pages, en, ja, source?: {name, url, read}}]}" }
   /api/game:
     get:
       tags: [Projects]
@@ -8155,7 +8195,8 @@ components:
     VideoKinds:
       type: object
       properties:
-        kinds: { type: array, items: { type: object, additionalProperties: true, properties: { id: { type: string }, name: { type: object, additionalProperties: true }, about: { type: object, additionalProperties: true }, page: { type: string, description: "The page that makes this kind best, when it is more than cut footage: explainers or products." } } } }
+        groups: { type: array, description: "The groups a person chooses from, six kinds each.", items: { type: object, additionalProperties: true, properties: { id: { type: string }, name: { type: object, additionalProperties: true } } } }
+        kinds: { type: array, items: { type: object, additionalProperties: true, properties: { id: { type: string }, group: { type: string }, name: { type: object, additionalProperties: true }, about: { type: object, additionalProperties: true }, page: { type: string, description: "The page that makes this kind best, when it is more than cut footage: explainers or products." }, go: { type: string, description: "The address on that page where this kind begins." } } } }
         chosen: { type: array, items: { type: string } }
         most: { type: integer }
     ReelQuestion:

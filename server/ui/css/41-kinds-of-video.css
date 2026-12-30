@@ -1,9 +1,44 @@
-/* The kinds of video on Make (js/70-kinds.js): pictures to press, edge to edge; the chosen ones stay when it is closed. */
-.vk { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(172px, 46%), 1fr)); gap: 3px; margin-bottom: 8px; } .vk:not(.open) { grid-template-columns: repeat(auto-fill, minmax(min(172px, 46%), 220px)); }
-#home .vk button { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 48px; padding: 0 30px 0 0; border: 0; border-radius: 0; background: var(--panel2); color: var(--text); text-align: left; white-space: normal; overflow: hidden; }
-#home .vk button[aria-pressed="true"]:not(#_, :hover, :focus-visible) :is(b, .i) { color: var(--panel); }
-.vk .cv-scene { width: 74px; height: 48px; } .vk b { font-size: 14px; line-height: 1.25; } .vk button > .i, .vk button > svg:not(.cv-scene) { position: absolute; right: 9px; top: calc(50% - 8px); }
-#home .vk button:is(:hover, :focus-visible) { background: var(--sun); color: #111; } #home .vk button[aria-pressed="true"]:not(#_) { background: var(--ink); color: var(--panel); } #home .vk button[aria-pressed="true"]:not(#_):is(:hover, :focus-visible) { background: var(--sun); color: #111; }
+/* The kinds of video on Make and in the setup chat (js/70-kinds.js, js/67-canvas.js): four groups as one joined row of tabs, six pictures of the
+   open one under it in its colour, and the three places for a choice, which stay in sight whatever group is open. */
+.vk-g-sell { --vk: #ffd23f; } .vk-g-teach { --vk: #70df8b; } .vk-g-fun { --vk: #ff9db8; } .vk-g-feel { --vk: #7dc4ff; }
+.vk-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; background: var(--panel3); }
+#home .vk-tabs button, #cv .vk-tabs button { position: relative; min-width: 0; min-height: 40px; display: grid; place-items: center; padding: 4px 8px; border: 0; border-top: 4px solid var(--vk); border-radius: 0; background: none; color: var(--text); font: 600 15px/1.2 var(--ui); text-align: center; white-space: normal; }
+#home .vk-tabs button[aria-selected="true"]:not(#_), #home .vk-tabs button:not(#_):is(:hover, :focus-visible), #cv .vk-tabs button[aria-selected="true"]:not(#_), #cv .vk-tabs button:not(#_):is(:hover, :focus-visible) { background: var(--vk); color: #111; }
+/* The flat rules of 31-dense.css are !important in their layer; the tabs keep their colour in the same one. */
+@layer dense { #home :is(.vk, .vk-slots) button[data-vk]:not(#_):is(:hover, :focus-visible) { background: var(--sun) !important; color: #111 !important; } #home .vk-tabs button[data-vktab]:not(#_) { border-top: 4px solid var(--vk) !important; } #home .vk-tabs button[data-vktab]:not(#_):is([aria-selected="true"], :hover, :focus-visible) { background: var(--vk) !important; color: #111 !important; } }
+#home .vk-tabs button:has(i), #cv .vk-tabs button:has(i) { padding-right: 18px; }
+.vk-tabs button:focus-visible { outline: 3px solid var(--ink); outline-offset: -5px; } .vk-tabs i { position: absolute; right: 0; top: -4px; min-width: 14px; padding: 0 3px; box-sizing: border-box; background: #111; color: #fff; font: 700 12px/16px var(--ui); text-align: center; }
+
+.vk { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin-bottom: 8px; padding: 3px; background: var(--vk, var(--panel2)); }
+#home .vk button { position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; min-width: 0; padding: 0; border: 0; border-radius: 0; background: var(--panel); color: var(--text); text-align: left; white-space: normal; overflow: hidden; }
+.vk .cv-scene { display: block; flex: none; width: 100%; height: auto; aspect-ratio: 48 / 26; } .vk button > span { display: grid; gap: 2px; padding: 7px 9px 9px; } .vk b { font-size: 15px; line-height: 1.25; } .vk small { font-size: 13px; line-height: 1.35; font-weight: 400; }
+#home .vk button[aria-pressed="true"]:not(#_) { background: var(--ink); color: var(--panel); } #home .vk button[aria-pressed="true"]:not(#_, :hover, :focus-visible) :is(b, small) { color: var(--panel); } #home .vk button:not(#_):is(:hover, :focus-visible) :is(b, small) { color: #111; }
+.vk button > svg:not(.cv-scene), .vk button > .i { position: absolute; right: 5px; top: 5px; width: 22px; height: 22px; padding: 3px; background: #111; color: #fff; }
 .vk button:not(:hover, :focus-visible, [aria-pressed="true"]) .cv-scene g { animation-play-state: paused; } .vk-own { margin: 0 0 8px; } .vk-own a { margin-right: 16px; }
 
+.vk-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-bottom: 6px; } .vk-slots:empty { display: none; }
+.vk-slots > span { display: grid; place-items: center; min-height: 44px; background: var(--panel2); color: var(--mute); font: 400 17px/1 var(--head); }
+#home .vk-slots button:not(#_), #cv .vk-slots button:not(#_) { min-width: 0; min-height: 44px; display: grid; grid-template-columns: 70px minmax(0, 1fr) 18px; align-items: center; gap: 9px; padding: 0 8px 0 0; border: 0; border-radius: 0; background: var(--ink); color: var(--panel); text-align: left; white-space: normal; overflow: hidden; }
+.vk-slots .cv-scene { display: block; width: 70px; height: 44px; } .vk-slots b { color: inherit; font: 600 14px/1.2 var(--ui); overflow-wrap: anywhere; }
+#home .vk-slots button:not(#_):is(:hover, :focus-visible), #cv .vk-slots button:not(#_):is(:hover, :focus-visible) { background: var(--sun); color: #111; }
+
+.cv-slots .vk-slots { margin: 0; } #cv .cv-slots .vk-slots button:not(#_) { position: relative; grid-template-columns: 38px minmax(0, 1fr); gap: 6px; padding-right: 3px; min-height: 38px; } .cv-slots .vk-slots .cv-scene { width: 38px; height: 38px; }
+.cv-slots .vk-slots button > svg:not(.cv-scene), .cv-slots .vk-slots button > .i { position: absolute; left: 0; top: 0; width: 38px; height: 100%; padding: 10px; background: #111; color: #fff; opacity: 0; } .cv-slots:not(.sug) .vk-slots button:is(:hover, :focus-visible) > :is(svg:not(.cv-scene), .i) { opacity: 1; } .cv-slots .vk-slots b { font-size: 13px; } .cv-slots .vk-slots > span { min-height: 38px; }
+#cv .cv-slots.sug .vk-slots button:not(#_, :hover, :focus-visible) { background: var(--panel2); color: var(--text); } .cv-slots.sug .cv-scene { opacity: .75; }
+#cv .vk-tabs button { min-height: 40px; font-size: 13px; padding: 2px 6px; } #cv .cv-opts.kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; background: var(--vk, none); }
+
+[data-slid] > * { animation: vkslide .26s cubic-bezier(.2, .8, .3, 1) backwards; } [data-slid="l"] > * { --from: -26px; } [data-slid] > :nth-child(3n + 2) { animation-delay: .03s; } [data-slid] > :nth-child(3n) { animation-delay: .06s; } @keyframes vkslide { from { transform: translateX(var(--from, 26px)); opacity: 0; } }
+:root[data-motion="off"] [data-slid] > * { animation: none; } @media (prefers-reduced-motion: reduce) { [data-slid] > * { animation: none; } }
+
+@media (max-width: 1099.98px) { .vk { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* A low window or a narrow one: the picture beside the name, and the sentence stays behind. */
+@media (max-width: 1099.98px), (max-height: 760px) { .vk { grid-template-columns: repeat(3, minmax(0, 1fr)); } #home .vk button { flex-direction: row; align-items: center; min-height: 50px; } .vk .cv-scene { width: 80px; height: 50px; } .vk small { font-size: 12.5px; } .vk button > span { padding: 3px 28px 3px 10px; } }
+@media (max-width: 760px) { .vk { grid-template-columns: 1fr 1fr; } .vk small { display: none; } .vk .cv-scene { width: 62px; height: 50px; } .vk button > span { padding: 3px 6px 3px 8px; } .vk b { font-size: 14px; } .vk button > svg:not(.cv-scene), .vk button > .i { right: auto; left: 3px; top: 3px; }
+  #home .vk-tabs button, #cv .vk-tabs button { min-height: 44px; padding: 3px 4px; font-size: 13px; } #home .vk-slots button:not(#_) { grid-template-columns: 34px minmax(0, 1fr); gap: 4px; padding-right: 1px; } .vk-slots .cv-scene { width: 34px; } .vk-slots b { font-size: 13px; } #home .vk-slots button > svg:not(.cv-scene), #home .vk-slots button > .i { display: none; }
+  /* The first question has the most to press: the drawing gives it room, and what can wait stands back. */
+  .cv[open]:has(.cv-slots) { grid-template-rows: minmax(0, 30dvh) minmax(0, 1fr); } .cv:has(.cv-slots) .cv-places { grid-template-rows: 34px 12px minmax(0, 1.5fr) minmax(0, .9fr) 42px auto; } .cv:has(.cv-slots) :is(.cv-foot .cv-own, .cv-slots ~ .cv-why) { display: none; } }
+@media (max-width: 760px), (max-height: 760px) { #cv .cv-opts.kinds { grid-template-columns: 1fr 1fr; } }
+
 .fj-own { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; } #home .fj-own button { min-height: 56px; font-size: 18px; } .fj-else { margin-top: 14px; } .fj-else summary { cursor: pointer; width: fit-content; min-height: 40px; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+/* On a phone the screen outside is narrow: several kinds are pictures only there, and keep their names for a screen reader. */
+@media (max-width: 760px) { .cv-kinds:has(> :nth-child(2)) b { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; padding: 0; overflow: hidden; } }

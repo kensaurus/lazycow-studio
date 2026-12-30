@@ -27,3 +27,9 @@ test("the marks around a word are not counted, and stay", () => {
   const got = inLines("テントの中の*小さな雪*は、朝いちばんに落ちてきます", 12, em);
   assert.equal(got.replace(/\n/g, ""), "テントの中の*小さな雪*は、朝いちばんに落ちてきます"); assert.match(got, /\n/);
 });
+
+test("Thai has no spaces: a line ends between words, and a small ending stays with its word", () => {
+  assert.deepEqual(phrasesOf("ขอบคุณค่ะวันนี้อากาศดี"), ["ขอบคุณค่ะ", "วันนี้", "อากาศ", "ดี"]);
+  const got = inLines("ขอบคุณค่ะวันนี้อากาศดีมาก", 8, (s) => [...s].filter((c) => !/\p{M}/u.test(c)).length * 0.56).split("\n");
+  assert.equal(got.join(""), "ขอบคุณค่ะวันนี้อากาศดีมาก"); assert.equal(got.length, 2);
+});

@@ -172,8 +172,8 @@ function fakeStudio() {
     "GET /api/perf/times": () => ({ network: "youtube", zone: "Asia/Tokyo", measured: 20, need: 8, days: [], hours: [{ level: "18-20", sentence: "posting at 18-20: about 1.4x" }], best: { hour: "18-20" }, sentence: "posting at 18-20: about 1.4x." }),
     "GET /api/plan-check": () => ({ slug: "r1", level: "warn", verdict: "look", parts: [{ id: "reading", verdict: "look", says: "1 line too fast to read.", items: [{ says: "10 characters in 2.0 s" }] }] }),
     "GET /api/opening": () => ({ slug: "r1", verdict: "look", parts: [{ id: "words", verdict: "ok", value: 0, says: "The words are there on the first frame." }, { id: "moves", verdict: "look", value: 0.4, limit: 2, says: "The first second stands almost still." }] }),
-    "GET /api/pulls": () => ({ recipes: [{ id: "question", about: { en: "Ask it, answer it." } }], marks: {}, questions: [{ q: "Is cold coffee bad?", from: "you" }] }),
-    "POST /api/pulls/script": (q, b) => ({ script: { slug: "cold-coffee", title: b.fields.question, scenes: [] }, ok: true, errors: [], warnings: [], seconds: 20, pull: { parts: [], good: 0, of: 0 } }),
+    "GET /api/pulls": () => ({ recipes: [{ id: "question", group: "ask", about: { en: "Ask it, answer it." }, fields: ["question", "answer", "why", "place", "press"] }, { id: "word", group: "language", about: { en: "Hear it, say it." }, fields: { word: { type: "word" }, press: { optional: true } }, scenes: [{}] }], tongues: [{ id: "th", name: { en: "Thai" }, tones: { mid: [3, 3] } }], marks: {}, questions: [{ q: "Is cold coffee bad?", from: "you" }] }),
+    "POST /api/pulls/script": (q, b) => ({ script: { slug: "cold-coffee", title: b.fields.question || b.fields.word?.t, learn: b.learn, scenes: [] }, ok: true, errors: [], warnings: [], seconds: 20, pull: { parts: [], good: 0, of: 0 } }),
     "POST /api/explainers/check": (q, b) => ({ ok: true, errors: [], warnings: [], seconds: 20, slug: b.script.slug, scenes: 5, pull: { parts: [{ id: "hook", verdict: "look", says: "Ask something.", scene: 0 }], good: 7, of: 8 } }),
     "GET /api/explainers/script": (q) => ({ slug: q.get("slug"), script: q.get("slug") === "kumo-saved" ? { slug: "kumo-saved", title: "Kept", scenes: [] } : null }),
     "POST /api/explainers/save": (q, b) => b.agent !== true ? { saved: false } : b.script.slug === "kumo-out" ? { [STATUS]: 409, error: "approved", code: "locked" } : b.script.slug === "kumo-saved" && b.replace === false ? { [STATUS]: 409, error: "taken", code: "taken" } : ({ slug: b.script.slug, ok: true, saved: true, job: b.render ? job(b.script.slug, "queued") : null }),
@@ -254,7 +254,7 @@ function client(args, port, tools = "all") {
 /** One valid call per tool, and a route each one must reach. */
 const CASES = {
   studio_status: [{}, "GET /api/health"],
-  studio_guide: [{ page: "reels", about: "video" }, "GET /api/guide"],
+  studio_guide: [{ question: "Where do I add videos?" }, "GET /api/guide"],
   weekly_goals: [{ film_day: { day: "2026-07-04", time: "10:00", what: "Bread" } }, "POST /api/game"],
   list_reels: [{ status: "approved", limit: 5 }, "GET /api/overview"],
   pick_diverse_reels: [{ k: 3, status: "approved" }, "GET /api/reels/diverse"],
@@ -365,6 +365,22 @@ const CASES = {
 /** The short list an agent sees unless LAZYCOW_MCP_TOOLS=all. */
 const SHORT = ["studio_status", "list_reels", "reel_details", "make_reels", "job_status", "list_posts", "plan_post", "publish_reel", "list_accounts",
   "perf_summary", "perf_suggest", "check_words", "list_themes", "setup_options", "propose_setup", "find_tools", "use_read_tool", "use_write_tool"];
+
+test("save_script with a language lesson: the word's own fields and the language go through, and what is missing is named", { timeout: 60_000 }, async () => {
+  const { server, port } = await fakeStudio();
+  const c = client([SERVER], port, "all");
+  try {
+    await c.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
+    const save = async (a) => (await c.call("tools/call", { name: "save_script", arguments: a })).result;
+    const good = await save({ recipe: "word", learn: "th", fields: { word: { t: "ขอบคุณ", read: "khàawp-khun", ja: "thank you", tones: ["low", "mid"] } } });
+    assert.equal(good.isError ?? false, false, JSON.stringify(good.content)); assert.equal(good.structuredContent.script.learn, "th");
+    for (const [a, says] of [[{ recipe: "word", learn: "th", fields: {} }, /word needs words/], [{ recipe: "word", fields: { word: { t: "a" } } }, /learn: the language it teaches, one of th/], [{ recipe: "nothing", fields: {} }, /no template called nothing.*question, word/]]) {
+      const r = await save(a); assert.equal(r.isError, true); assert.match(r.content[0].text, says);
+    }
+    const ideas = (await c.call("tools/call", { name: "video_ideas", arguments: {} })).result;
+    assert.match(ideas.content[0].text, /language\/word: Hear it, say it\. Fields: word \(word\), \[press\]/); assert.match(ideas.content[0].text, /th Thai \(tones: mid\)/);
+  } finally { await c.stop(); server.close(); }
+});
 
 test("save_script does not write over a script that is there, unless told to", { timeout: 60_000 }, async () => {
   const { server, port, calls } = await fakeStudio();

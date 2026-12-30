@@ -22,6 +22,7 @@ var EXE_KIND = {
   clock: ["clock", "#5d4037"], bars: ["wave", "#ad1457"], icons: ["grid", "#37474f"], steps: ["chev-r", "#7a7a10"], quote: ["chat", "#6d4c41"], end: ["film", "#263238"],
   capacity: ["users", "#00838f"], elevation: ["chev-u", "#33691e"], plan: ["globe", "#4e6e2e"], myth: ["alert", "#bf360c"], type: ["type", "#283593"],
   report: ["clapper", "#455a64"], inout: ["home", "#8d6e63"], screen: ["phone", "#1f6f8b"], draw: ["sparkle", "#c2185b"],
+  word: ["type", "#0b7285"], tones: ["wave", "#6741d9"], turn: ["mic", "#d6336c"], quiz: ["check", "#138a4d"], talk: ["chat", "#1864ab"], build: ["layers", "#b35c00"], rank: ["list", "#9c36b5"],
 };
 /* Where a scene's words sit: [em per line, most lines] at the smallest size (py/studio/explainer.py SCENES room). */
 var EXE_ROOM = { cover: [13.3, 3], number: [15.6, 2], tally: [15.6, 2], quote: [13.4, 4], screen: [15.6, 2], draw: [13, 2], end: [16.0, 2], elevation: [15.6, 2], myth: [17.3, 3], type: [9.0, 3] };
@@ -33,8 +34,9 @@ var EXE_FIELDS = {
   clock: ["hours", "kicker"], bars: ["bars", "unit", "kicker", "source"], icons: ["items", "note", "kicker"], steps: ["steps", "src", "kicker"], quote: ["src", "by"], end: ["src", "lines", "mascot"],
   capacity: ["value", "of", "icon", "unit", "kicker", "source"], elevation: ["value", "unit", "base", "from", "to", "kicker", "source"], plan: ["pins", "kicker"],
   myth: ["myth", "fact", "src", "kicker"], type: ["src", "kicker"], report: ["src", "tod", "stamp", "kicker", "source"], inout: ["left", "right", "kicker"], screen: ["src", "kicker"], draw: ["sky", "ground", "weather", "things", "source"],
+  word: ["word", "src", "kicker"], tones: ["words", "kicker"], turn: ["word", "src", "kicker"], quiz: ["word", "options", "answer", "src", "kicker"], talk: ["lines", "src", "kicker"], build: ["parts", "whole", "kicker"], rank: ["items", "src", "kicker"],
 };
-var EXE_LIST = { items: { lo: 1, hi: 4 }, steps: { lo: 2, hi: 4 }, hours: { lo: 3, hi: 6 }, bars: { lo: 2, hi: 5 }, lines: { lo: 0, hi: 3 }, pins: { lo: 1, hi: 6 } };
+var EXE_LIST = { items: { lo: 1, hi: 5 }, steps: { lo: 2, hi: 4 }, hours: { lo: 3, hi: 6 }, bars: { lo: 2, hi: 5 }, lines: { lo: 0, hi: 3 }, pins: { lo: 1, hi: 6 }, words: { lo: 2, hi: 5 }, options: { lo: 2, hi: 4 }, parts: { lo: 2, hi: 4 }, talk: { lo: 2, hi: 5 } };
 var EXE_NEW = {
   cover: { sec: 4, src: "", kicker: "", ja: "", en: "" }, number: { sec: 5, value: 0, unit: "", ja: "", en: "" }, tally: { sec: 5, count: 5, ja: "", en: "" },
   checklist: { sec: 5, items: [{ ja: "", en: "" }], ja: "", en: "" }, nogo: { sec: 5, items: [{ ja: "", en: "" }], ja: "", en: "" }, card: { sec: 4.5, src: "", ja: "", en: "" },
@@ -48,6 +50,12 @@ var EXE_NEW = {
   plan: { sec: 5.5, pins: [{ ja: "", en: "" }, { ja: "", en: "" }], ja: "", en: "" }, myth: { sec: 6, myth: { ja: "", en: "" }, fact: { ja: "", en: "" }, ja: "", en: "" },
   type: { sec: 4, ja: "", en: "" }, screen: { sec: 4.5, src: "", ja: "", en: "" }, report: { sec: 4.5, src: "", ja: "", en: "" },
   draw: { sec: 5, sky: "night", ground: "grass", things: [{ is: "campfire", x: 40, y: 74 }, { is: "person", x: 74, y: 75, do: "sway", mood: "happy" }], ja: "", en: "", say: "" },
+  word: { sec: 5, word: { t: "", read: "", ja: "", en: "" }, ja: "", en: "" }, turn: { sec: 7, word: { t: "", read: "", ja: "", en: "" }, ja: "", en: "" },
+  tones: { sec: 6, words: [{ t: "", read: "", ja: "", en: "", tones: [] }, { t: "", read: "", ja: "", en: "", tones: [] }], ja: "", en: "" },
+  quiz: { sec: 7, options: [{ ja: "", en: "" }, { ja: "", en: "" }, { ja: "", en: "" }], answer: 1, ja: "", en: "" },
+  talk: { sec: 7, lines: [{ who: "a", t: "", read: "", ja: "", en: "" }, { who: "b", t: "", read: "", ja: "", en: "" }], ja: "", en: "" },
+  build: { sec: 6, parts: [{ t: "", read: "", ja: "", en: "" }, { t: "", read: "", ja: "", en: "" }], whole: { t: "", read: "", ja: "", en: "" }, ja: "", en: "" },
+  rank: { sec: 8, items: [{ ja: "", en: "" }, { ja: "", en: "" }, { ja: "", en: "" }], ja: "", en: "" },
   inout: { sec: 5.5, left: { icon: "star", ja: "", en: "", items: [] }, right: { icon: "kotatsu", ja: "", en: "", items: [] }, ja: "", en: "" },
 };
 /* BL-184: the explainer's look (shared/explainer-skins.json): id, page, ink, accent for each swatch ("tint": the script's accent on cream). */
@@ -70,7 +78,7 @@ const exeSvg = (name, size = 22) => `<svg class="exico" viewBox="0 0 24 24" widt
 /** One written line's width in em: Japanese 1, a space 0.3, anything else 0.56 (py/studio/explainer.py text_em). */
 function exeEm(s) {
   let w = 0;
-  for (const c of String(s || "").replace(/\*/g, "")) { const o = c.codePointAt(0); w += (o >= 0x3000 && o <= 0x9fff) || (o >= 0xff00 && o <= 0xffef) || (o >= 0x2100 && o <= 0x214f) ? 1 : c === " " ? 0.3 : 0.56; }
+  for (const c of String(s || "").replace(/\*/g, "")) { const o = c.codePointAt(0); w += o > 0x2ff && /\p{M}/u.test(c) ? 0 : (o >= 0xac00 && o <= 0xd7a3) || (o >= 0x3000 && o <= 0x9fff) || (o >= 0xff00 && o <= 0xffef) || (o >= 0x2100 && o <= 0x214f) ? 1 : c === " " ? 0.3 : 0.56; }
   return w;
 }
 /** How the words fit their place: each line's width against the room, and whether there are too many lines. */
@@ -316,7 +324,7 @@ function exFilmHtml(doc) {
       const crop = sh ? exSheetCrop(sh, i, 54) : "";
       return `<div class="exblock${i === EXE.scene ? " sel" : ""}" id="exb${i}" role="option" aria-selected="${i === EXE.scene}" tabindex="${i === EXE.scene ? 0 : -1}" draggable="true" data-exi="${i}" style="--w:${(100 * (Number(s?.sec) || 0)) / span}%;--k:${color}" title="${esc(`${i + 1}. ${tr(`exe.k.${s?.kind}`)} · ${s?.sec}s · ${String(s?.ja || "").replace(/\*/g, "")}`)}">
         <span class="exb-th" style="${crop}">${crop ? "" : ico(icon, "sm")}</span>
-        <span class="exb-txt"><b>${i + 1} ${esc(tr(`exe.k.${s?.kind}`))}</b><span lang="ja">${esc(String(s?.ja || "").replace(/[*\n]/g, " "))}</span><i>${s?.sec}s</i></span>
+        <span class="exb-txt"><b>${i + 1} ${esc(tr(`exe.k.${s?.kind}`))}</b><span lang="ja">${esc(String(s?.ja || "").replace(/\*/g, "").replace(/\n/g, " "))}</span><i>${s?.sec}s</i></span>
         ${e ? `<em class="exbad" title="${esc(m.filter((x) => x.lv === "err").map((x) => x.text).join("\n"))}">${e}</em>` : w ? `<em class="exwarn" title="${esc(m.map((x) => x.text).join("\n"))}">${w}</em>` : ""}</div>`;
     }).join("")}</div><button type="button" class="exadd" data-exaddkind="1" aria-expanded="${EXE.kindPick}" aria-label="${esc(tr("exe.addscene"))}" title="${esc(tr("exe.addscene"))}">${ico("plus", "sm")}</button></div>
     ${EXE.kindPick ? `<div class="exkinds" role="menu">${Object.keys(EXE_NEW).map((k) => `<button type="button" role="menuitem" data-exnewkind="${k}" style="--k:${EXE_KIND[k][1]}">${ico(EXE_KIND[k][0], "sm")}${esc(tr(`exe.k.${k}`))}</button>`).join("")}</div>` : ""}</div>`;
@@ -371,11 +379,11 @@ function exPhoneHtml(doc, i) {
     const [icon, color] = EXE_KIND[s.kind] || ["info", "#555"], lib = exeLib(s.src), a = lib ? exAsset(lib.id) : null;
     // A clip shows the moment it starts at, so moving "Starts at" shows what is chosen.
     const pic = a?.kind === "video" && lib.start != null ? `<video class="exmock-pic" src="/proxy?id=${a.id ?? lib.id}#t=${lib.start}" data-exat="${lib.start}" ${a.thumbs?.[0] ? `poster="${thumb(a.thumbs[0], 320)}"` : ""} preload="auto" muted playsinline tabindex="-1" aria-hidden="true"></video>` : a?.thumbs?.[0] ? `<span class="exmock-pic" style="background-image:url('${thumb(a.thumbs[0], 320)}')"></span>` : "";
-    const list = (s.items || s.steps || s.hours || s.bars || s.pins || []).slice(0, 6);
+    const lesson = LS_KINDS.has(s.kind), list = lesson ? [] : (s.items || s.steps || s.hours || s.bars || s.pins || []).slice(0, 6);
     body = `<div class="exmock k-${esc(s.kind)}" style="--k:${color};zoom:${(W / 216).toFixed(3)}">${pic}${s.kind === "draw" ? exDrawnHtml(s, i) : ""}
       ${s.kicker ? `<span class="exmock-kick">${esc(s.kicker)}</span>` : ""}
-      ${s.big || s.value != null || s.count != null ? `<b class="exmock-big">${esc(s.big || (s.value != null ? `${s.value}${s.unit || ""}` : `×${s.count}`))}</b>` : s.kind === "draw" || (pic && (s.kind === "cover" || s.kind === "end")) ? "" : `<span class="exmock-ico">${ico(icon)}</span>`}
-      <p class="exmock-ja" lang="ja">${exMarked(s.ja)}</p>${s.en ? `<p class="exmock-en">${exMarked(s.en)}</p>` : ""}
+      ${s.big || s.value != null || s.count != null ? `<b class="exmock-big">${esc(s.big || (s.value != null ? `${s.value}${s.unit || ""}` : `×${s.count}`))}</b>` : lesson || s.kind === "draw" || (pic && (s.kind === "cover" || s.kind === "end")) ? "" : `<span class="exmock-ico">${ico(icon)}</span>`}
+      <p class="exmock-ja" lang="ja">${exMarked(s.ja)}</p>${s.en ? `<p class="exmock-en">${exMarked(s.en)}</p>` : ""}${lesson ? lsMockHtml(s) : ""}
       ${list.length ? `<ul class="exmock-list">${list.map((x) => `<li>${x.icon ? exeSvg(x.icon, 16) : ""}${x.at ? `<b>${esc(x.at)}</b> ` : x.value != null ? `<b>${esc(x.value)}</b> ` : ""}<span lang="ja">${exMarked(x.ja)}</span></li>`).join("")}</ul>` : ""}
       ${s.source ? `<span class="exmock-src">${esc(s.source)}</span>` : ""}</div>`;
   }
@@ -496,6 +504,8 @@ function exFormHtml(doc, i) {
   const kind = sc.kind, [icon, color] = EXE_KIND[kind] || ["info", "#555"], m = exeMsgs(EX.res).filter((x) => x.scene === i && !x.field);
   const field = (k) => {
     if (k === "src") return exMediaHtml(i, "src", sc);
+    const lesson = lsFieldHtml(i, k, sc);  // js/71-lessons.js
+    if (lesson) return lesson;
     if (["items", "steps", "hours", "bars", "lines", "pins"].includes(k)) return exListHtml2(i, k, sc, kind);
     if (["from", "to", "left", "right", "label", "compare", "myth", "fact"].includes(k)) return exObjHtml(i, k, sc, kind);
     if (k === "things") return exThingsHtml(i, sc);
@@ -533,18 +543,18 @@ function exSkinHtml(doc) {
 /* What the explainer sounds like: who reads it, which music, which effects. The same words as App videos (38-app-film.js). */
 function exSoundHtml(doc) {
   const v = doc?.voice && typeof doc.voice === "object" ? doc.voice : { kind: doc?.voice || "off" }, m = doc?.music || "auto", fx = doc?.effects || "full";
-  const ja = /[\u3040-\u30ff]/.test(JSON.stringify(doc?.scenes || [])), voices = (EX.list?.voices || []).filter((x) => x.lang.toLowerCase().startsWith(ja ? "ja" : "en"));
+  const taught = doc?.learn?.lang || "", own = v.kind === "own", ja = doc?.lang ? doc.lang === "ja" : /[\u3040-\u30ff]/.test(JSON.stringify(doc?.scenes || [])), voices = (EX.list?.voices || []).filter((x) => x.lang.toLowerCase().startsWith(ja ? "ja" : "en"));
   const who = v.kind === "computer" ? (voices.find((x) => x.id === v.id) || voices[0])?.id || "" : "off";
   const opt = (val, text, on) => `<option value="${esc(val)}" ${on ? "selected" : ""}>${esc(text)}</option>`, tracks = EX.list?.music || [];
   const pick = (k, label, body) => `<label><span class="meta">${esc(label)}</span><select data-exsound="${k}">${body}</select></label>`;
   return `<div class="sk-row exsound">
-    ${pick("voice", tr("pf_a.voice"), opt("off", tr("pf_a.v.off"), who === "off") + voices.map((x) => opt(x.id, x.natural ? vcFull(x) : `${tr("pf_a.v.computer")}: ${x.name}`, x.id === who)).join(""))}
-    ${pick("music", tr("pf_a.music"), (tracks.length ? opt("auto", tr("pf_a.m.lib"), m === "auto") : "") + opt("made", tr("pf_a.m.auto"), m === "made" || (m === "auto" && !tracks.length)) + opt("off", tr("pf_a.m.off"), m === "off")
+    ${pick("voice", tr("pf_a.voice"), opt("off", tr("pf_a.v.off"), who === "off" && !own) + opt("own", tr("pf_a.v.own"), own) + voices.map((x) => opt(x.id, x.natural ? vcFull(x) : `${tr("pf_a.v.computer")}: ${x.name}`, x.id === who)).join(""))}
+    ${taught ? lsVoicePick(taught, v, pick, opt) : ""}${pick("music", tr("pf_a.music"), (tracks.length ? opt("auto", tr("pf_a.m.lib"), m === "auto") : "") + opt("made", tr("pf_a.m.auto"), m === "made" || (m === "auto" && !tracks.length)) + opt("off", tr("pf_a.m.off"), m === "off")
       + tracks.map((t) => opt(`lib:${t.id}`, t.title, m.id === t.id)).join(""))}
     ${pick("effects", tr("pf_a.fx"), ["full", "soft", "off"].map((x) => opt(x, tr(`pf_a.fx.${x}`), x === fx)).join(""))}</div>`;
 }
 function exBoardHtml(doc) {
-  return `${plStripHtml()}${exSkinHtml(doc)}${exSoundHtml(doc)}${exFilmHtml(doc)}<div class="exscene">${exPhoneHtml(doc, EXE.scene)}${exFormHtml(doc, EXE.scene)}</div>`;
+  return `${plStripHtml()}${exSkinHtml(doc)}${exSoundHtml(doc)}${exFilmHtml(doc)}${lsVoiceHtml(doc)}<div class="exscene">${exPhoneHtml(doc, EXE.scene)}${exFormHtml(doc, EXE.scene)}</div>`;
 }
 function exReadHtml(doc) {
   const lines = exeReadLines(doc, EXE.facts?.available ? exFactMap() : null, (k) => tr(`exe.k.${k}`).toUpperCase());
@@ -694,7 +704,8 @@ document.addEventListener("change", (e) => {
   if (t.matches?.("[data-extopic]")) { EXE.topic = t.value; renderHome(true); return; }
   if (t.matches?.("[data-exsound]")) {
     const doc = exClone(exDoc()), k = t.dataset.exsound, v = t.value;
-    if (k === "voice") { if (v === "off") delete doc.voice; else doc.voice = { ...(typeof doc.voice === "object" ? doc.voice : {}), kind: "computer", id: v }; }
+    if (k === "voice") { if (v === "off") delete doc.voice; else if (v === "own") doc.voice = { ...(typeof doc.voice === "object" ? doc.voice : {}), kind: "own" }; else doc.voice = { ...(typeof doc.voice === "object" ? doc.voice : {}), kind: "computer", id: v }; }
+    else if (k === "learn") doc.voice = { ...(typeof doc.voice === "object" ? doc.voice : { kind: "computer" }), learn: { ...doc.voice?.learn, id: v } };
     else if (k === "music") { if (v === "auto") delete doc.music; else doc.music = v.startsWith("lib:") ? { id: v.slice(4) } : v; }
     else if (v === "full") delete doc.effects; else doc.effects = v;
     exCommit(doc); return;
@@ -757,7 +768,7 @@ document.addEventListener("click", (e) => {
   if (d.exicon) { exSetPath(doc, d.exicon, d.v); exCommit(doc); return; }
   if (d.exlist) {
     const list = exGet(doc, d.exlist) || [], j = +d.j, name = d.exlist.split(".").pop();
-    if (d.op === "add") list.push(name === "things" ? { is: "star", x: 50, y: 45, do: "bob" } : name === "lines" || /\.(left|right)\.items$/.test(d.exlist) ? "" : name === "hours" ? { at: "12:00", ja: "", en: "" } : name === "bars" ? { value: 1, ja: "", en: "" } : (exGet(doc, d.exlist.split(".").slice(0, 2).join("."))?.kind === "icons" ? { icon: "star", ja: "", en: "" } : { ja: "", en: "" }));
+    if (d.op === "add") list.push(name === "things" ? { is: "star", x: 50, y: 45, do: "bob" } : name === "lines" && exGet(doc, d.exlist.split(".").slice(0, 2).join("."))?.kind === "talk" ? { who: list.at(-1)?.who === "a" ? "b" : "a", t: "", read: "", ja: "", en: "" } : name === "lines" || /\.(left|right)\.items$/.test(d.exlist) ? "" : name === "hours" ? { at: "12:00", ja: "", en: "" } : name === "bars" ? { value: 1, ja: "", en: "" } : ["words", "options", "parts"].includes(name) ? { t: "", read: "", ja: "", en: "" } : (exGet(doc, d.exlist.split(".").slice(0, 2).join("."))?.kind === "icons" ? { icon: "star", ja: "", en: "" } : { ja: "", en: "" }));
     else if (d.op === "del") list.splice(j, 1);
     else if (d.op === "up" && j > 0) [list[j - 1], list[j]] = [list[j], list[j - 1]];
     exSetPath(doc, d.exlist, list); exCommit(doc); return;

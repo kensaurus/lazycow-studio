@@ -21,7 +21,7 @@ const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)
 export async function record({ film, lang, base, out, seconds, ffmpeg }) {
   const shots = join(out, "shots"); rmSync(shots, { recursive: true, force: true }); mkdirSync(shots, { recursive: true });
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE, locale: lang === "ja" ? "ja-JP" : "en-GB" });
+  const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE, locale: lang === "ja" ? "ja-JP" : "en-GB", ...(process.env.TZ ? { timezoneId: process.env.TZ } : {}) });
   await ctx.addInitScript((l) => { try { localStorage.setItem("studio.lang", l); localStorage.setItem("studio.theme", "light"); localStorage.setItem("lc.guide", "off"); } catch { /* a drawn page */ }
     // The film has a cow of its own under the picture: the small one would stand on a button now and then.
     addEventListener("DOMContentLoaded", () => { const s = document.createElement("style"); s.textContent = "#guide { display: none; }"; document.head.append(s); }); }, lang);

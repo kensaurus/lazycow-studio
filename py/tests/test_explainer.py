@@ -126,11 +126,13 @@ def test_the_fact_guard_reads_every_word_shown_or_posted(lib, monkeypatch):
 def test_scene_kinds_and_icons_agree_with_the_composition():
     tsx = (ROOT / "src" / "Explainer.tsx").read_text(encoding="utf-8")
     union = tsx[tsx.index("export type ExplainerScene"):tsx.index("export type ExplainerProps")]
-    assert set(re.findall(r'kind: "([a-z]+)"', union)) | {"nogo"} == set(ex.SCENES)
+    lessons = (ROOT / "src" / "lesson.tsx").read_text(encoding="utf-8")
+    taught = lessons[lessons.index("export type LessonScene"):lessons.index("export const LESSONS")]
+    assert set(re.findall(r'kind: "([a-z]+)"', union + taught)) | {"nogo"} == set(ex.SCENES)
     icons = re.search(r"export const ICONS = \[([^\]]+)\]", tsx).group(1)
     assert re.findall(r'"([a-z]+)"', icons) == list(ex.ICONS)
     for kind in ex.SCENES:
-        assert f'case "{kind}"' in tsx, kind
+        assert f'case "{kind}"' in tsx or f's.kind === "{kind}"' in lessons, kind
 
 
 def test_text_width_is_measured_like_the_composition():

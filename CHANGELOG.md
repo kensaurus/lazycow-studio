@@ -2,6 +2,41 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.65.0 (2026-12-30)
+
+### Added
+- **Twenty-four kinds of video, in four groups:** sell and tell, teach and explain, entertain, mood and places. New are review, news,
+  language lesson, cooking, fitness, interview, comedy, gaming, pets, storytelling, relax and ASMR, and before and after. Each changes how a
+  video is cut, how it sounds and how it uses words.
+- **Thirteen templates to start a script from** (Make › Explainers › New script). Games: guess first, top three backwards, this or that, two
+  people texting, this + that. Language lessons: word of the day, one sound three words, say it after me, say this instead, tiny conversation,
+  build a word, what does it mean, five in a row. Fifteen languages, any pair of them, each in its own letters.
+  [What each one looks like](docs/templates.md).
+- **Your own voice in a lesson, line by line.** Press, speak, listen, keep it or try again. A language the computer has no voice for, such as
+  Thai on many, is taught in the teacher's voice.
+- **Change your studio by saying so.** Once a project is set up, the box on Settings › Overview changes it: *"Post on LinkedIn too, three
+  videos a week."* The picture shows your studio as it is, the list shows only what changes, and one press sets it.
+- **Lost? Ask.** The setup chat now helps on every page: press **?** at the top, or **Ask me** beside the cow
+  (on a phone: the lamp, then **Ask me**). A question never changes a setting; only a clear wish does, or what you say about yourself
+  ("We run a bakery now"), and only after your press. *"Where do I add videos?"*, *"Why is nothing
+  going out?"*, *"How do I change the music?"* You get the answer for your project and a button to the page. With Claude or without, in English
+  and Japanese; for agents it is `studio_guide` with `question`. [More](docs/one-prompt-setup.md#lost-ask)
+- **A studio in use is never asked how to begin.** The setup chat knows it by the videos you have made, also when nobody ever wrote down what the
+  project is. It opens with *"What can I do for you?"* and your own newest videos in the picture. A browser tab from days ago no longer brings
+  the chat back by itself, and it opens faster on a big project. A long video, a photo post or a booked post counts as use too, a first setup that was left half
+  done is not asked again, and a wish for something the project's own files decide is told so.
+- For agents: `video_ideas` lists the templates with their fields, and `save_script` takes a template with your words. The same over the API.
+- The setup has [its own page in the guide](docs/one-prompt-setup.md), in Japanese too, and the README opens with it.
+
+### Fixed
+- **The setup chat on a project that was set up already** took a wish for its description and replaced all its networks. What you do not
+  name now stays.
+- Without Claude, the setup chat lost a change of mind, a name in Japanese brackets and a sentence in Thai. It answers a question back,
+  refuses orders it cannot carry out, and says which three kinds it took when you name more.
+- The clock follows the place you name: *"a bakery in Lyon"* gets the time of France, not of the computer.
+- "Three a week" is one answer. Claude no longer asks for it a second time.
+- The drawn studio keeps its proportions in tall and short windows.
+
 ## 0.64.1 (2026-12-30)
 
 ### Fixed

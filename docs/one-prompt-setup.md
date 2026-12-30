@@ -1,5 +1,7 @@
 # One prompt setup
 
+[日本語](one-prompt-setup.ja.md)
+
 A drawing of a small studio and a few short questions. With each answer another part of it is built: the name as a sign on the roof, the
 clock of your place, a postbox for each network, your first video on the screen outside. At the end you check it, press once, and it opens.
 
@@ -11,12 +13,42 @@ clock of your place, a postbox for each network, your first video on the screen 
 
 1. **Answer.** An empty project opens with the chat. You can skip it, and find it again on Settings › Overview.
    Each question says what it is for, and mostly which answer we would choose and why. Point at an answer to see it in the drawing first.
+   Changed your mind? Say it: *"Name it Mill Street. Sorry, Mill Lane."* The last word counts.
    *Choose for me*, *Skip this* and *Fill in the rest for me* are always there. One sentence can answer several questions at once.
    Press a part of the drawing to change it.
 2. **Check it.** Every change is listed before and after, with the reason. Untick what you do not want.
 3. **Press Set it up.** *Undo all*, on Settings › Overview, puts everything back.
 
 You can leave in the middle: Today shows the plan that waits. A plan you threw away can be brought back.
+
+## Later: say what to change
+
+Once your studio is set up, the same box on Settings › Overview changes it. Write only what is new:
+
+| You write | What changes |
+|:--|:--|
+| *Post on LinkedIn too* | LinkedIn is added. The others stay. |
+| *TikTok instead of YouTube* | One goes, one comes. |
+| *Three videos a week* | Both goals, making and posting. |
+| *Rename it to Mill Lane* | The name. |
+| *Change the clock to New York* | The time zone. |
+
+You see the same list, before and after, and nothing changes until you press.
+
+## Lost? Ask
+
+The same chat helps you find your way. Press **?** at the top, or **Ask me** beside the cow at the bottom. On a phone, press the lamp, then **Ask me**.
+A question never changes a setting. Only a clear wish does ("Post on LinkedIn too"), or what you say about yourself ("We run a bakery now", "I moved to Berlin"), and only after you press.
+
+| You ask | You get |
+|:--|:--|
+| *Where do I add videos?* | The way there in two sentences, and a button that opens the page. |
+| *Why is nothing going out?* | The real reason in your project: a sign-in that ended, a video that waits for your yes, or no clips yet. |
+| *What should I do now?* | The next step, and its page. |
+| *How do I change the music in my video?* | What to press, by the names on the buttons. |
+
+Questions and wishes can go into the same box: *"Post on LinkedIn too"* changes, *"How do I post on LinkedIn?"* explains. It works
+without Claude as well, for the forty things people ask most. It never posts, deletes or signs in for you.
 
 ## Who asks the questions
 
@@ -30,19 +62,32 @@ Nothing changes before you press. The studio refuses that press from an agent th
 
 ## What kind of videos
 
-The first question. Pick up to three; new videos take turns. It is not a label: it changes what is made.
+The first question. Twenty-four kinds in four groups: open a group, press up to three; new videos take turns. It is not a label: it changes what is made.
 
 | Kind | How its reels are made |
 |:--|:--|
+| **Sell and tell** | |
 | Advert · App or product | quick cuts to music, words as captions, the best shot late |
-| Viral short | the quickest, a strong first second, a countdown or a first-person view |
-| How-to and lessons | even pace, words that stack up step by step, a voice over quiet music |
-| Vlog · Behind the scenes | long shots in the order they happened, with their own sound |
-| Travel | a day from morning to evening, few words, a calm end |
-| Background music | one or two held shots under one track, one line of words |
+| Review | short cuts under a voice, points that stack up |
+| Events · News and announcements | one day in order, or the news first; music, captions |
+| Behind the scenes | long shots in the order they happened, with their own sound |
+| **Teach and explain** | |
+| How-to and lessons · Cooking and recipes | even pace, words that stack up step by step |
+| Language lesson | one word or phrase at a time, calm, with a voice; the row on Make leads to its own page |
+| Fitness | one move, counted, cut to the beat |
+| Interview or podcast clip | long takes in the person's own voice, one line on top |
+| Explainer | short reels too, and the row on Make leads to Explainers, where scenes are drawn |
+| **Entertain** | |
+| Viral short · Gaming | the quickest, a strong first second, a countdown |
+| Comedy sketch | short cuts with their own sound, the turn at the end |
+| Animation | drawn scenes, made in Explainers |
+| Pets and animals | the clip's own sound, few words |
+| Storytelling | how it began, what changed, how it ended; a calm end |
+| **Mood and places** | |
+| Vlog · Travel | long shots, a day from morning to evening, few words |
+| Background music · Relax and ASMR | one or two held shots; one track, or only the sound of the clip |
 | DJ and live sets | the set's own sound, cut with energy |
-| Events | one day in order, music, captions |
-| Explainer · Animation | short reels too, and the row on Make leads to Explainers, where scenes are drawn |
+| Before and after | the old one, the work, then the new one, to music |
 
 Change them any time in the row on top of Make. When your clips cannot carry the first choice, for example a vlog from clips without sound,
 the studio takes the next one and says so under the reel (*why*).

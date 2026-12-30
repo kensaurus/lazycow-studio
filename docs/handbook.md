@@ -568,6 +568,10 @@ mystery) and press **Write the script**: the scenes, the captions and a moving c
 and you change what you like. Beside it stands **What people ask**: questions from the comments the studio has read, the
 ones you add yourself, and the topics under **Your answers**. The ones no video answers yet come first.
 
+**Or from a template.** Two more tabs stand beside it. **Play** has a quiz, a top three told backwards, this or that, two people
+texting, and a small sum. **Teach a language** has eight lessons in fifteen languages, with a card for each word, its sound and
+its tones, and a place to record your own voice line by line. [templates.md](templates.md) shows each one.
+
 **Will people stay and press?** Above the storyboard are up to twelve marks: the first line gives a reason to stay, it is
 short, the first picture moves, no more than 7 seconds in a row pass without a picture, the answer comes early, a reason follows, your name comes last, there is one thing to do
 next, the idea is shown and not only written, an app's screen is seen whole, the film is not built like the ones around it,

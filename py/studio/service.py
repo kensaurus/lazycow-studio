@@ -951,7 +951,7 @@ def handle(req: dict) -> object:
         return {"items": rows, "events": events}
     if cmd == "asset":
         return _asset(int(req["id"]))
-    if cmd in ("explainer_check", "explainer_save", "explainer_list", "explainer_add", "explainer_script", "explainer_discard"):
+    if cmd in ("explainer_check", "explainer_save", "explainer_list", "explainer_add", "explainer_script", "explainer_discard", "explainer_lines", "explainer_voice"):
         # Explainers (studio.explainer): check a script, save it as a draft, the script library, a folder of scripts.
         from studio import explainer
 
@@ -961,6 +961,10 @@ def handle(req: dict) -> object:
             return res
         if cmd == "explainer_save":
             return explainer.draft(req.get("script"), agent=req.get("agent") is True, replace=req.get("replace") is not False)
+        if cmd in ("explainer_lines", "explainer_voice"):
+            from studio import explainer_sound
+
+            return explainer_sound.asked_lines(req.get("script")) if cmd == "explainer_lines" else explainer_sound.record(str(req.get("line") or ""), req.get("file"))
         if cmd == "explainer_discard":
             return explainer.discard(str(req.get("slug") or ""))
         if cmd == "explainer_add":
@@ -974,7 +978,7 @@ def handle(req: dict) -> object:
     if cmd == "pulls":
         # What makes a viewer stay and press (studio.pull): the recipes and people's questions, one question kept or taken
         # off, a whole script from a question (not saved).
-        from studio import pull
+        from studio import pull, templates
 
         action = req.get("action")
         if action == "script":
@@ -987,8 +991,9 @@ def handle(req: dict) -> object:
             pull.keep(req.get("q"))
         elif action == "drop":
             pull.drop(req.get("q"))
-        w = pull.words()
-        return {"recipes": w["recipes"], "marks": w["marks"], "questions": pull.questions(lang="ja" if req.get("lang") == "ja" else "en")}
+        w, lang = pull.words(), "ja" if req.get("lang") == "ja" else "en"
+        more = [{**{k: v for k, v in r.items() if k != "examples"}, "examples": {t: templates.example(r, t, lang) for t in r.get("examples") or {"": 0}}} for r in templates.recipes()]
+        return {"recipes": [*({"group": "ask", **r} for r in w["recipes"]), *more], "groups": templates.groups(), "tongues": templates.tongues(), "marks": w["marks"], "questions": pull.questions(lang=lang)}
     if cmd == "explainer_facts":
         # The fact registry scripts cite (studio.facts), read only, for the explainer editor's fact chips and its Facts
         # tab. A studio without the registry (an older one, or a public clone with no facts) says so.

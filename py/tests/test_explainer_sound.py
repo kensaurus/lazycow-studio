@@ -19,10 +19,11 @@ def _wav(path: Path, sec: float) -> None:
 
 def test_a_script_that_says_nothing_about_sound_is_fine_and_has_no_voice():
     assert xs.checks({"scenes": SCENES}) == ([], [])
-    assert xs.settings({}) == {"music": "auto", "effects": "full", "voice": {"kind": "off", "id": "", "speed": 1.0}}
+    assert xs.settings({}) == {"music": "auto", "effects": "full", "voice": {"kind": "off", "id": "", "speed": 1.0}, "learn": {"id": "", "speed": 0.85}}
+    assert xs.checks({"scenes": SCENES, "voice": {"kind": "own"}}) == ([], [])  # only what a person recorded, line by line (30 Dec 2026)
 
 
-@pytest.mark.parametrize("bad", [{"effects": "loud"}, {"voice": "robot"}, {"voice": {"kind": "own"}}, {"voice": {"kind": "computer", "speed": 3}}, {"voice": {"kind": "computer", "speed": "fast"}}])
+@pytest.mark.parametrize("bad", [{"effects": "loud"}, {"voice": "robot"}, {"voice": {"kind": "robot"}}, {"voice": {"kind": "own", "learn": {"speed": 3}}}, {"voice": {"kind": "computer", "speed": 3}}, {"voice": {"kind": "computer", "speed": "fast"}}])
 def test_a_wrong_setting_is_named(bad):
     errors, _ = xs.checks({"scenes": SCENES, **bad})
     assert len(errors) == 1 and errors[0].startswith(next(iter(bad)))

@@ -16,6 +16,14 @@ Not sure your computer can run it? `npx lazycow doctor` tells you, and downloads
 
 [Watch how it works: short films](https://kensaur.us/lazycow/guide/#idea) · [See every page in motion](#every-page-in-motion) · [Prefer to click? Download, unzip, double-click](https://github.com/kensaurus/lazycow-studio#three-steps)
 
+## Say it in one sentence, and it sets itself up
+
+Open the studio and a blank page asks what you do. *"I run a small bakery in Lyon called Petit Four. Two short videos a week on Instagram and TikTok, no prices."* It builds the studio in front of you, shows every change before it happens, and waits for one press.
+
+<a href="https://github.com/kensaurus/lazycow-studio/blob/main/docs/one-prompt-setup.md"><img src="https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/one-prompt-setup.webp" width="840" alt="The setup chat. On the left, the questions and answers. On the right, a small studio drawn from them: its name on the roof, a clock, a postbox for each network and the first video on a screen."></a>
+
+Your own agent can do it too: connect it (the second line of the table), then say *"Set up my Lazycow studio"* and what you do. It proposes; you press. [How it works](https://github.com/kensaurus/lazycow-studio/blob/main/docs/one-prompt-setup.md)
+
 ## Your first reel
 
 <p align="center"><img src="https://raw.githubusercontent.com/kensaurus/lazycow-studio/main/docs/img/first-reel.svg" width="480" alt="Your first reel in five steps, one square for each minute of your time. 1, Install: 2 minutes, then the computer works alone for 10 to 30. 2, Add your videos: 1 minute, then a wait. 3, Make a reel: 1 minute, then 6 to 14. 4, Watch, then Approve: 5 minutes. 5, Post it: 2 minutes."></p>

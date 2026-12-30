@@ -1,14 +1,16 @@
 /**
  * FILE: server/routes/explainers.mjs
- * PURPOSE: Explainers (py/studio/explainer.py): the script library, one script, check and save, the preview sheet, the facts, and
- *          adding or queueing scripts from a folder.
+ * PURPOSE: Explainers (py/studio/explainer.py): the script library, one script, check and save, the preview sheet, the facts,
+ *          the person's own voice for a line, and adding or queueing scripts from a folder.
  * OVERVIEW: explainersRoutes(use) takes what the routes need from server/review.mjs and returns handle(req, res, url): true when it
  *           answered the request, false when the path is not one of these.
  * USAGE: an entry in ROUTES, server/review.mjs (after the host, origin and token rules: never call it before them)
  */
+import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { isSlug } from "../trust.mjs";
 
@@ -34,7 +36,7 @@ export function sheetIsOld(/** @type {string} */ dir, /** @type {string} */ slug
 
 /** @param {Record<string, any>} use */
 export function explainersRoutes(use) {
-  const { DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body } = use;
+  const { DATA, ask, jobs, startRender, startTask, jobView, send, sendFile, body, dropUpload } = use;
   async function answer(/** @type {any} */ req, /** @type {any} */ res, /** @type {URL} */ url) {
     /* ---------- Explainers (py/studio/explainer.py): a video type that rides the reels' pipeline. A saved script is a
        draft project (kind "explainer"); its render goes through the same one-at-a-time queue (reels --build), so its
@@ -67,6 +69,34 @@ export function explainersRoutes(use) {
         const job = b.render === true ? jobView(startRender(r.slug)) : null;  // the render queue: one at a time
         return send(res, 200, { ...r, job });
       } catch (e) { return send(res, e.status || 500, { error: e.message }); }
+    }
+    /* The person's own voice. lines: what a script says, line by line, and which are recorded. voice: the recording's bytes as
+       the body, or none to remove it; GET plays one back. A line is known by its words, so it is recorded once for every video. */
+    if (req.method === "POST" && url.pathname === "/api/explainers/lines") {
+      const b = await body(req);
+      if (!b.script || typeof b.script !== "object" || Array.isArray(b.script)) return send(res, 400, { error: "script: the explainer's JSON object" });
+      try { return send(res, 200, await ask({ cmd: "explainer_lines", script: b.script })); } catch (e) { return send(res, 500, { error: e.message }); }
+    }
+    if (url.pathname === "/api/explainers/voice" && req.method === "GET") {
+      const file = url.searchParams.get("file") || "";
+      return /^own-[0-9a-z]{4,64}\.wav$/.test(file) ? sendFile(req, res, join(DATA, "explainers", "voice", file)) : send(res, 400, { error: "file: a recording's name from POST /api/explainers/lines" });
+    }
+    if (url.pathname === "/api/explainers/voice" && req.method === "POST") {
+      const line = (url.searchParams.get("line") || "").trim(), MAX = 20 * 1024 * 1024;
+      if (!line || line.length > 400) return send(res, 400, { error: "line: the words this recording says, as POST /api/explainers/lines lists them." });
+      const inbox = join(DATA, "explainers", "inbox"), file = join(inbox, randomBytes(8).toString("hex"));
+      mkdirSync(inbox, { recursive: true });
+      const out = createWriteStream(file);
+      let reply;
+      try {
+        let got = 0;
+        await pipeline(req, async function* (/** @type {any} */ chunks) {
+          for await (const c of chunks) { got += c.length; if (got > MAX) throw Object.assign(new Error("That recording is over 20 MB. One line is a few seconds."), { status: 413 }); yield c; }
+        }, out);
+        reply = [200, await ask({ cmd: "explainer_voice", line, ...(got ? { file } : {}) })];
+      } catch (e) { reply = [e.status || 400, { error: String(e.message).replace(/^ValueError: /, "").replace(/ \([\w.]+:\d+\)$/, "") }]; }
+      await dropUpload(out, file);
+      return send(res, reply[0], reply[1]);
     }
     /* A draft made by mistake, out of the list (29 Dec 2026: nothing in the console could remove one). Its files are kept in
        explainers/removed; one that is being made or was made is refused. */

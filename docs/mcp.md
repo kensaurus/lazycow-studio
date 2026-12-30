@@ -220,7 +220,7 @@ Tests (`npm test`):
 | Tool | What it does | Changes anything? |
 | --- | --- | --- |
 | `studio_status` | Is the studio up, which project, what it holds and what comes next, can this computer render, what is rendering | no |
-| `studio_guide` | What to do next, what a page is for, and tips for better videos and more viewers, each network's advice with its own page | no |
+| `studio_guide` | Where something is and how it is done (`question`, in your own words), what to do next, what a page is for, and tips for better videos and more viewers, each network's advice with its own page | no |
 | `weekly_goals` | This week's three small goals, how many of the last 12 weeks had something done, and the next filming day; sets their size or the day | only the goals and the day |
 | `list_reels` | Reels with their review status (draft, rendered, approved, rejected, reroll, making) | no |
 | `reel_details` | One reel: shots, music, network files, review notes, render job | no |
@@ -237,7 +237,7 @@ Tests (`npm test`):
 | `add_footage_folder` | Add a folder with your photos and videos; the studio reads it and keeps watching it. The files stay where they are | yes, on this computer |
 | `add_theme_preset` | Save a starter story (`cafe`, `guesthouse`, `campsite`, `shop`, `restaurant`, `day-here`, `how-made`, `come-visit`) or a genre preset as this project's own theme: `myth` (a common myth about us), `before` (before you come, counted down), `which` (which one? two pictures side by side), `sound` (just the sound, no music), `take` (one take: two long shots). Its music, cut, look and recipe are used by `make_reels` and `make_reel` | yes, on this computer (renders and posts nothing) |
 | `make_reels` | One new reel per theme from the newest footage, queued to render. Each reel draws what kind of reel it is (`format`, `sound`, `text`, all `auto` by default; `cut: "auto"` draws the cut too), the kinds seen least lately first. A drawn format its footage cannot carry is replaced by another before the reel goes without one; a sound, text or cut it cannot carry falls back to the plain one. `recipe` stages them all with one word recipe (`countdown` `timeline` `pov` `altitude` `report` `myth` `packing` `route` `quiz`, or `none`) | yes, on this computer |
-| `video_kinds` | The broad kinds of video this project makes (advert, explainer, viral, teaching, animation, vlog, travel, music, dj, product, behind, event), up to three; new reels take turns at them | yes, on this computer |
+| `video_kinds` | The broad kinds of video this project makes (advert, product, review, event, behind, news, explainer, teaching, language, recipe, fitness, interview, viral, comedy, animation, gaming, pets, story, vlog, travel, music, dj, relax, beforeafter), up to three; new reels take turns at them | yes, on this computer |
 | `make_reel` | One new reel for one theme under a name you choose | yes, on this computer |
 | `other_opening` | Make a second reel from one that opens on another clip, one that moves | yes, on this computer |
 | `three_openings` | Three files of one reel that differ only in the first shot or the headline, kept with it to compare; `make: false` shows them. A person picks the one that is posted | yes, on this computer |
@@ -320,9 +320,9 @@ Tests (`npm test`):
 | `gbp_applied` | Record that the person applied for Google's Basic API Access (`case`, `on`), so the studio waits for Google instead of offering the form again; `remove: true` forgets it | no |
 | `short_link_clicks` | Clicks (bots apart) on the studio's short links through the project's own Shlink server, per reel and network, first day and first week | no |
 | `mentions` | Other people's recent Bluesky posts and YouTube videos that name the project, sorted into praise, question, complaint, visit, mention | no |
-| `video_ideas` | What a script can start from: the questions people ask (the ones no video answers yet first), five recipes, and what each mark means. `keep` adds a question somebody asked | yes, on this computer |
+| `video_ideas` | What a script can start from: the questions people ask (the ones no video answers yet first), templates for questions, games and language lessons with their fields, and what each mark means. `keep` adds a question somebody asked | yes, on this computer |
 | `check_script` | An explainer script before it is made: errors, warnings, and marks for whether people stay and press | no |
-| `save_script` | Keep a script as a draft: a whole one, or a recipe with your five lines. `render: true` also queues the video. One that is there already under the same slug is written over only with `replace: true`. Nothing is approved or posted | yes, on this computer |
+| `save_script` | Keep a script as a draft: a whole one, or a template with your words (`learn: "th"` for a Thai lesson). `render: true` also queues the video. One that is there already under the same slug is written over only with `replace: true`. Nothing is approved or posted | yes, on this computer |
 | `check_plan` | One reel's plan before it renders: lines too fast to read, repeated pictures, an even rhythm, machine-written words; each ok, look or fix. Once rendered, also its first second: words on the first frame, and movement | no |
 
 **App videos need no AI and post nothing.** `make_product_video({ link, preset })` reads an app's App Store or Google Play

@@ -3,47 +3,8 @@
    ("post carstay on tiktok tomorrow 7pm", "明日TikTokに投稿") becomes a suggested action at the top that
    only opens the right place, already filled in; nothing goes public from here. Keyboard: the WAI-ARIA
    combobox pattern (focus stays in the input, aria-activedescendant follows the arrow keys). */
-const HELP = [
-  { id: "flow", icon: "list", go: () => goPage("reels"), kw: "how start overview flow 使い方 流れ はじめ",
-    en: ["How the studio works", "Footage comes in (Footage), the studio makes reels from it (Make › New video), you watch and approve each one, then post it on every network (Posting). Accounts says what can post by itself."],
-    ja: ["スタジオの流れ", "素材を取り込み（素材）、そこからリールを作り（作る › 動画を作る）、1本ずつ確認して承認し、各ネットワークに投稿します（投稿）。アカウント画面で自動投稿できる先を確認できます。"] },
-  { id: "make", icon: "clapper", go: () => openMaker(), kw: "make create generate reels theme 作る 生成 テーマ",
-    en: ["Make reels", "Make › New video: tick the themes, press Make. Each reel takes a few minutes; the queue panel shows time left. More options: long explainer cut, faces, how far back to look."],
-    ja: ["リールを作る", "作る › 動画を作る：テーマを選んで「作る」。1本数分かかり、キューに残り時間が出ます。詳細設定：長尺の解説版、顔あり、素材の期間。"] },
-  { id: "projects", icon: "folder", go: () => { location.hash = "#/projects"; }, kw: "projects all overview status progress every project プロジェクト 一覧 すべて 進み具合",
-    en: ["All projects at once", "Every project on one page: what is rendering and how far, reels to review, the next post, long videos and what needs you. From the project menu (top left) or here."],
-    ja: ["すべてのプロジェクト", "全プロジェクトを1ページで：書き出しの進み具合、確認待ちのリール、次の投稿、長い動画、対応が必要なこと。左上のプロジェクトメニューからも開けます。"] },
-  { id: "review", icon: "check", go: () => reviewNext(), kw: "review approve reject consent 確認 承認 却下 同意",
-    en: ["Review a reel", "Open a reel, watch it, then Approve (its files are copied to the ready folder) or Reject with a note. People on camera: press Consent OK. The arrows at the top go to the next reel waiting."],
-    ja: ["リールを確認する", "リールを開いて再生し、承認（ファイルは投稿用フォルダへコピー）または理由を書いて却下。人が映っている場合は「同意OK」。上部の矢印で次の未確認リールへ。"] },
-  { id: "post", icon: "send", go: () => goPage("posting"), kw: "post publish upload share network 投稿 公開 アップロード",
-    en: ["Post a reel", "Posting: each square is one network. Click it for that network's file and text. Connected networks have Post now / Schedule; the others have a one-click hand-off (text copied, file saved, upload page open). Then Mark posted."],
-    ja: ["リールを投稿する", "投稿：各マスが1つのネットワーク。クリックするとファイルと文章が出ます。接続済みは「今すぐ投稿／予約」、それ以外は1クリック受け渡し（文章コピー・保存・投稿ページ）。最後に「投稿済みにする」。"] },
-  { id: "plan", icon: "cal", go: () => { goPage("posting"); openPlanner(); }, kw: "plan week schedule calendar slots 計画 予定 一週間",
-    en: ["Plan a week of posts", "Post › Plan posts fills every network's free slots for 3–14 days with approved reels, one reel per slot. YouTube is a real schedule; the rest become reminders or studio posts."],
-    ja: ["一週間の投稿を計画", "投稿 › 投稿を計画：承認済みリールで各ネットワークの空き枠を3〜14日分埋めます。YouTubeは本予約、他はリマインダーかスタジオ投稿になります。"] },
-  { id: "time", icon: "clock", go: () => openAbout(), kw: "time zone jst timezone 時間 タイムゾーン 日本時間",
-    en: ["Times and time zones", "Every time is shown in your audience's zone (STUDIO_TZ, e.g. Japan), even when this computer is abroad. Network schedulers may show your local time: the studio's hint under each time box says which."],
-    ja: ["時刻とタイムゾーン", "時刻はすべて視聴者のタイムゾーン（STUDIO_TZ、例：日本）で表示します。PCが海外でも同じです。各サイトの予約画面はPCの時刻の場合があるので、時刻欄の下の表示を確認してください。"] },
-  { id: "accounts", icon: "user", go: () => goPage("accounts"), kw: "connect account login bluesky facebook token password 接続 アカウント ログイン",
-    en: ["Connect accounts", "Accounts: connect Bluesky (app password) or a Facebook Page (access token) once; the keys stay encrypted on this computer. Switch off networks this project does not use. The profile kit has each profile's name, bio and link to copy."],
-    ja: ["アカウントをつなぐ", "アカウント：Bluesky（アプリパスワード）やFacebookページ（アクセストークン）を一度つなぐだけ。鍵はこのPCに暗号化保存。使わないネットワークはオフに。プロフィールキットで名前・自己紹介・リンクをコピー。"] },
-  { id: "projects", icon: "folder", go: () => openProjects(), kw: "project workspace brand client switch プロジェクト ブランド 切り替え",
-    en: ["Projects", "The coloured name beside the logo: each project (brand or client) has its own footage, reels, posts and accounts. New project, rename, colour, switch."],
-    ja: ["プロジェクト", "ロゴ横の色付きの名前：プロジェクト（ブランドや取引先）ごとに素材・リール・投稿・アカウントが分かれます。新規作成・名前・色・切り替え。"] },
-  { id: "footage", icon: "layers", go: () => goPage("footage"), kw: "footage folder import google photos tag search 素材 フォルダ 取り込み",
-    en: ["Footage", "Footage lists every photo and video the studio can use, grouped by shoot, month or tag. Add a folder or Google Photos; new files are picked up every 30 minutes. Search by words such as drone, fire, snow."],
-    ja: ["素材", "素材画面に使える写真と動画が撮影日・月・タグ別に並びます。フォルダやGoogleフォトを追加でき、新しいファイルは30分ごとに取り込まれます。「ドローン」「焚き火」などで検索できます。"] },
-  { id: "edit", icon: "scissors", go: () => palOpen("keys"), kw: "edit editor cut trim keyboard shortcuts 編集 カット ショートカット",
-    en: ["Edit a reel", "In a reel: Space plays, ← → step a frame (Shift: 10), Q / W trim the clip's start / end, Ctrl+B splits, Delete removes, Ctrl+Z undoes. Changes save as you go."],
-    ja: ["リールを編集する", "リール内：スペースで再生、← →で1コマ（Shiftで10）、Q／Wでクリップの頭／尻を詰め、Ctrl+Bで分割、Deleteで削除、Ctrl+Zで元に戻す。変更は自動保存。"] },
-  { id: "motion", icon: "wave", go: () => { location.hash = "#/keys/motion"; }, kw: "motion animation animate reduced still moving dead graphics 動き アニメーション 止まる グラフィック",
-    en: ["Motion on the graphics", "Settings › General › This studio: Auto follows your system's reduced-motion setting; On moves the maps, wires and dots anyway; Reduced keeps everything still."],
-    ja: ["グラフィックの動き", "設定 › 全般 › このスタジオ：「自動」はパソコンの設定に合わせ、「オン」はマップや配線や点をいつも動かし、「減らす」はすべて止めます。"] },
-  { id: "trouble", icon: "alert", go: () => $("#sysBtn").click(), kw: "error failed slow problem broken help エラー 失敗 遅い 問題",
-    en: ["When something fails", "More (⋯, top right) › System checks this computer. A failed video shows its reason and Try again in the queue; Today › History lists every job. A refused post stays in Post with Facebook's or Bluesky's reason."],
-    ja: ["うまくいかないとき", "右上の「⋯」›「システム」でPCを確認。作れなかった動画はキューに理由と再試行が出ます。すべてのジョブは今日 › 履歴に。拒否された投稿は理由付きで「投稿」に残ります。"] },
-];
+/** The help articles are the answers of the chat (shared/answers.json, with GET /api/guide): one text for both. */
+const helps = () => (GD.v?.answers || []).map((a) => ({ id: a.id, icon: a.icon, kw: a.to.join(" ").replace(/[/]/g, " "), en: [a.en.q, a.en.a], ja: [a.ja.q, a.ja.a], go: () => { location.hash = ctHref(a.to[0]); } }));
 const KEYS = [["Ctrl K  /", "pal.k.open"], ["?", "pal.k.help"], ["↑ ↓  Enter", "pal.k.move"], ["Esc", "pal.k.close"],
   ["Space", "pal.k.play"], ["← →", "pal.k.step"], ["Q  W", "pal.k.trim"], ["Ctrl B", "pal.k.split"], ["Ctrl Z", "pal.k.undo"]];
 const NET_WORDS = { youtube: ["youtube", "yt", "shorts", "ユーチューブ", "ショート"], tiktok: ["tiktok", "tt", "ティックトック"], instagram: ["instagram", "insta", "ig", "インスタ"],
@@ -172,7 +133,7 @@ function palCatalog() {
     const next = openFor(n)[0];
     add("net", "n:" + n, "send", NET_NAME[n] || n, tr("pal.netSub", { k: openFor(n).length }), () => { goPage("posting"); if (next) openDrawer(next.slug, n); }, (NET_WORDS[n] || []).join(" "));
   }
-  for (const h of HELP) add("help", "h:" + h.id, h.icon, h[L][0], h[L][1].slice(0, 90) + "…", () => palOpen("help", h[L][0]), h.kw + " " + h[L][1]);
+  for (const h of helps()) add("help", "h:" + h.id, h.icon, h[L][0], h[L][1].slice(0, 90) + "…", () => palOpen("help", h[L][0]), h.kw + " " + h[L][1]);
   return out;
 }
 function palScore(it, toks) {
@@ -187,16 +148,16 @@ function palScore(it, toks) {
   if (toks.length === 1 && it.kw.split(/\s+/).includes(toks[0])) s += 10;
   return s;
 }
-const GROUP_ORDER = ["do", "recent", "act", "page", "reel", "net", "help", "find"];
+const GROUP_ORDER = ["do", "ask", "recent", "act", "page", "reel", "net", "help", "find"];
 /* Small words a question carries ("how do I…", "…するには") are dropped before matching. */
-const STOP = new Set(["how", "do", "i", "to", "a", "an", "the", "can", "my", "is", "what", "where", "why", "when", "does", "of", "in", "on", "for", "with", "and", "or", "it", "me", "please", "どう", "どうやって", "方法", "には", "って", "とは", "の", "を", "に", "は", "が", "で", "する", "したい"]);
+const STOP = new Set(["how", "do", "i", "to", "a", "an", "the", "can", "my", "is", "what", "where", "why", "when", "does", "are", "was", "were", "did", "has", "have", "there", "be", "any", "some", "this", "that", "you", "we", "our", "go", "get", "so", "of", "in", "on", "for", "with", "and", "or", "it", "me", "please", "どう", "どうやって", "方法", "には", "って", "とは", "の", "を", "に", "は", "が", "で", "する", "したい"]);
 const isQuestion = (q) => /^(how|what|where|why|when|can i|help)\b|\?$|？$|どう|方法|には$|とは|って何|わからない|ヘルプ/.test(norm(q).trim());
 function helpMatches(q) {
   const L = lang === "ja" ? "ja" : "en";
   const nq = norm(q);
-  const toks = nq.split(/[\s、。?？]+/).filter((t) => t && !STOP.has(t));
-  if (!toks.length) return HELP.map((h) => ({ h, s: 0 }));
-  return HELP.map((h) => {
+  const toks = nq.split(/[\s、。?？]+/).filter((t) => t && !STOP.has(t)).map((t) => (/^[a-z]{4,}s$/.test(t) ? t.slice(0, -1) : t));
+  if (!toks.length) return helps().map((h) => ({ h, s: 0 }));
+  return helps().map((h) => {
     const text = norm(`${h[L][0]} ${h.kw} ${h[L][1]}`);
     // Words of the question found in the article, plus the article's keywords found in the question
     // (Japanese has no spaces, so "どうやって投稿するの" is one token that contains 投稿).
@@ -235,6 +196,9 @@ function palItems() {
       for (const x of helpMatches(q).slice(1, 3)) if (!items.some((c) => c.id === "h:" + x.h.id)) items.push({ group: "help", id: "h:" + x.h.id, icon: x.h.icon, label: x.h[L][0], sub: x.h[L][1].slice(0, 90) + "…", run: () => palOpen("help", x.h[L][0]) });
     } else if (it) items.unshift({ group: "do", id: "do", ...it, hint: "Enter" });
     if (items[0]?.group === "do") items = [items[0], ...items.slice(1).filter((c) => c.label !== items[0].label)];
+    // What the list cannot answer, the chat can: a question second, anything else last.
+    const ask = { group: "ask", id: "ask", icon: "chat", label: tr("pal.ask", { q }), sub: tr("pal.asksub"), run: () => cvOpen(q, null, true) };
+    if (best) items.splice(best.s < 3 ? 0 : 1, 0, ask); else items.push(ask);
     if (!it && !best && q.split(/\s+/).length <= 3) items.push({ group: "find", id: "fq", icon: "search", label: tr("pal.footq", { q }), sub: tr("nav.footage"), run: () => searchFootage(q) });
   }
   return items;
@@ -315,7 +279,7 @@ function palClose() {
   const host = $("#pal"); if (host) { aliveBye(host.querySelector(".palbox")); host.innerHTML = ""; }
   if (back && document.contains(back)) back.focus?.({ preventScroll: true });
 }
-const GROUP_LABEL = () => ({ do: tr("pal.g.do"), recent: tr("pal.g.recent"), act: tr("pal.g.act"), page: tr("pal.g.page"), reel: tr("nav.reels"), net: tr("pal.g.net"), help: tr("pal.tab.help"), find: tr("pal.g.find"), keys: tr("pal.keys"), start: tr("setup.title") });
+const GROUP_LABEL = () => ({ do: tr("pal.g.do"), ask: tr("pal.g.ask"), recent: tr("pal.g.recent"), act: tr("pal.g.act"), page: tr("pal.g.page"), reel: tr("nav.reels"), net: tr("pal.g.net"), help: tr("pal.tab.help"), find: tr("pal.g.find"), keys: tr("pal.keys"), start: tr("setup.title") });
 function palPaint() {
   if (!pal) return;
   pal.items = palItems();
@@ -337,7 +301,7 @@ async function palRun(i) {
   const it = pal?.items[i]; if (!it) return;
   if (pal.mode === "help" && it.body && pal.i !== i) { pal.i = i; palPaint(); return; }
   if (!it.run) return;
-  if (it.id && !["do", "fq"].includes(it.id) && pal.mode === "all") remember(it.id);
+  if (it.id && !["do", "fq", "ask"].includes(it.id) && pal.mode === "all") remember(it.id);
   const keepOpen = it.id === "a:start" || it.id === "a:keys" || it.group === "help" && pal.mode === "all";
   if (!keepOpen) palClose();
   try { await it.run(); } catch (err) { toast(`${ico("alert", "sm")} ${esc(err.message)}`, 6000); }
@@ -753,7 +717,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("input", (e) => { if (e.target.id === "palQ" && pal) { pal.q = e.target.value; pal.i = 0; palPaint(); } });
 document.addEventListener("click", (e) => {
   if (e.target.closest("#palBtn")) { palOpen(); return; }
-  if (e.target.closest("#helpBtn")) { palOpen("help"); return; }
+  if (e.target.closest("#helpBtn")) { cvOpen("", null, true); return; }
   if (!pal) return;
   if (e.target.closest("[data-palx]")) { palClose(); return; }
   const m = e.target.closest("[data-palmode]"); if (m) { palOpen(m.dataset.palmode, pal.mode === "keys" || pal.mode === "start" ? "" : pal.q); return; }

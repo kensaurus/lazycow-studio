@@ -128,7 +128,7 @@ function fit(/** @type {string} */ id, /** @type {any} */ v, /** @type {any} */ 
 
 /**
  * @typedef {{key: string, set: string, was: any, to: any, why: string, show?: {title?: any, hook?: any}, state?: "set"|"failed"|"changed"|"out"|"back"|"kept", problem?: string, made?: any}} Row
- * @typedef {{id: string, wish: string, summary: string, by: string, at: number, rows: Row[], questions: {ask: string, choices: string[], many?: boolean, why?: string, best?: string[], because?: string, hint?: string, sets?: string}[], had?: Row[], talk?: {who: string, say: string}[], ready?: boolean, left: {id: string, why: string}[], done?: number, undone?: number}} Plan
+ * @typedef {{id: string, wish: string, summary: string, by: string, at: number, rows: Row[], questions: {ask: string, choices: string[], many?: boolean, why?: string, best?: string[], because?: string, hint?: string, sets?: string}[], had?: Row[], talk?: {who: string, say: string, go?: string[]}[], said?: number, used?: boolean, ready?: boolean, left: {id: string, why: string}[], done?: number, undone?: number}} Plan
  * @param {{file: string, facts: () => Promise<any>, write: (set: string, to: any, lang?: string) => Promise<any>, remove: (set: string, made: any) => Promise<any>, check?: (set: string, to: any) => Promise<any>, changed?: () => void, now?: () => number}} use
  */
 export function createSetup({ file, facts, write, remove, check = async (_s, to) => to, changed = () => {}, now = Date.now }) {
@@ -148,15 +148,22 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
     left: p.left.map((l) => ({ ...YOURS.find((y) => y.id === l.id), ...l })) };
   const state = () => ({ waiting: dressed(kept.waiting), last: dressed(kept.past[0] || null), away: kept.away ? { id: kept.away.id, n: kept.away.rows.length } : null, groups: GROUPS });
 
+  /** What a project that is set up already has, as rows for the page. `used`: it has made videos, or has its own project file, whatever was never written into Settings. Nothing for a new one: the networks and the clock have a value from the start. */
+  const HAS = ["project.name", "project.about", "project.noPrices", "project.timezone", "networks", "drafts.kinds", "goals.make", "goals.post"];
+  /** Is this a project in use? Settled with the first word of a plan and kept with it: a video that gets ready in the middle, or a studio that starts again, ends nobody's
+   *  first setup. Left alone for half a day it is looked at anew: a setup that somebody began and forgot asks a studio in use nothing (30 Dec 2026). */
+  const inUse = (/** @type {any} */ f, p = kept.waiting) => (p?.used === false && now() - (p.said || p.at) < 12 * 3600_000 ? false : Boolean(f.used));
+  const has = (/** @type {any} */ f) => (inUse(f) || f.now["project.about"] || f.now["drafts.kinds"]?.length ? dress(HAS.filter((id) => { const v = f.now[id]; return Array.isArray(v) ? v.length : v; }).map((id) => ({ key: `had-${id}`, set: id, was: f.now[id], to: f.now[id], why: "" }))) : []);
+
   /** Everything that can be set, with its value now. */
-  async function options() {
-    const f = await facts();
+  async function options(/** @type {any} */ had = null) {
+    const f = had || await facts();
     return { settings: Object.entries(SETTINGS).map(([id, s]) => ({ id, group: s.group, what: s.what, does: s.does.en, type: s.type,
       ...(s.adds ? { adds: true } : { now: f.now[id] ?? null }), ...(s.min !== undefined ? { min: s.min } : {}), ...(s.max !== undefined ? { max: s.max } : {}),
       ...(s.of ? { choices: s.of } : s.type === "kinds" ? { choices: (f.kinds || []).map((/** @type {any} */ k) => ({ id: k.id, what: `${k.name.en}. ${k.about.en}`, name: k.name })) } : s.type === "networks" ? { choices: f.networks } : s.type === "preset" ? { choices: f.presets } : {}),
       ...(s.type === "theme" ? { there: Object.entries(f.themes).map(([key, t]) => ({ key, title: /** @type {any} */ (t).title })) } : s.type === "folder" ? { there: f.folders } : {}),
       ...(id === "project.name" && f.others?.length ? { taken: f.others } : {}),  // names of other projects here: refused
-      ...(f.fixed.includes(id) ? { fixed: true } : {}) })), yours: YOURS, today: f.today, ...state() };
+      ...(f.fixed.includes(id) ? { fixed: true } : {}) })), yours: YOURS, today: f.today, used: inUse(f), has: has(f), ...state() };
   }
 
   const secret = (/** @type {any} */ v) => { if (SECRET.test(typeof v === "string" ? v : JSON.stringify(v))) throw new SetupError("There is something that looks like a key or a password in it. Leave it out: the person types keys into Settings themselves.", "secret"); };
@@ -168,6 +175,9 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
     return { ask: line(q?.ask, 200), choices, ...(q?.many ? { many: true } : {}), ...(best.length ? { best } : {}), ...Object.fromEntries(Object.entries(more).filter(([, v]) => v)) };
   }).filter((q) => q.ask);
   const twin = (/** @type {Row} */ a, /** @type {Row} */ b) => a.set === b.set && (!SETTINGS[a.set].adds || same(a.to, b.to, SETTINGS[a.set].type) || (a.to?.title && a.to.title === b.to?.title));
+
+  /** Pages of the studio an answer leads to, by their address without "#/". */
+  const goes = (/** @type {any} */ list_) => (Array.isArray(list_) ? list_ : []).map(String).filter((x) => /^[a-z][\w./-]{0,80}$/i.test(x)).slice(0, 2);
 
   /** Take a plan, or with `add` more of the one that waits: a setting named again takes the place of the first. All of it or
    *  nothing. `f`: facts read a moment ago, for a chat that sends one line at a time. */
@@ -205,30 +215,31 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
     // What they said and is so already: no change, but the page shows it, so an answer is never met with nothing.
     const had = [...(before?.had || []).filter((h) => !already.includes(h.set)), ...already.map((id) => ({ key: `had-${id}`, set: id, was: f.now[id], to: f.now[id], why: "" }))].filter((h) => !out.includes(h.set) && !rows.some((r) => r.set === h.set));
     if (!rows.length && !questions.length && !b.say && !before) throw new SetupError(`Everything in it is set that way already: ${already.join(", ")}.`, "already");
-    const p = before ? { ...before } : blank(wish, by);
+    const p = before ? { ...before } : blank(wish, by); p.used = inUse(f, before);
     // In the chat (keep) a question stays until it is answered: a setting that came after it in the same
     // breath wiped it, and the page went to the list with the question unanswered (filmed, 30 Dec 2026).
     const open = !b.keep || b.questions || b.ready ? [] : (before?.questions || []).filter((q) => !q.sets || !seen.some((r) => r.set === q.sets));
     Object.assign(p, { rows, had, questions: b.questions ? asked(questions) : open, ...(line(b.summary, 400) ? { summary: line(b.summary, 400) } : {}), ...(b.ready ? { ready: true } : { ready: questions.length || open.length ? false : p.ready || false }) });
     const mine = left.map((/** @type {any} */ l) => ({ id: String(l?.id), why: line(l?.why, 200) })).filter((/** @type {any} */ l) => YOURS.some((y) => y.id === l.id));
     p.left = [...p.left.filter((x) => !mine.some((/** @type {any} */ l) => l.id === x.id)), ...mine].slice(0, YOURS.length);
-    p.talk = [...(p.talk || []), ...(line(b.say, 400) ? [{ who: "agent", say: line(b.say, 400) }] : []), ...(b.questions ? p.questions : []).map((q) => ({ who: "agent", say: q.ask }))].slice(-60);
+    p.talk = [...(p.talk || []), ...(line(b.say, 400) ? [{ who: "agent", say: line(b.say, 400), ...(goes(b.go).length ? { go: goes(b.go) } : {}) }] : []), ...(b.questions ? p.questions : []).map((q) => ({ who: "agent", say: q.ask }))].slice(-60);
     kept.waiting = p; save();
     return { plan: dressed(p), same: already };
   }
 
   /** The person's own words, on the page: part of the plan's wish and of the chat. */
-  function hear(/** @type {string} */ text, by = "") {
+  function hear(/** @type {string} */ text, by = "", f = /** @type {any} */ (null)) {
     const say = line(text, 600);
     if (!say) throw new SetupError("text: what you want to say");
     if (SECRET.test(say) || TOLD.test(say)) throw new SetupError("That looks like a password or a key, so it went nowhere. Keep those out of the chat: you type them into Settings yourself.", "secret");
     if (busy) throw new SetupError("The studio is setting this up now.", "busy", 409);
     const p = kept.waiting ? { ...kept.waiting } : blank("", by);
     if (by) p.by = line(by, 40);
+    if (f) p.used = inUse(f);
     const last = p.talk?.at(-1), again = last?.who === "you" && last.say === say;
     if (!again) p.wish = line(p.wish ? `${p.wish}\n${say}`.slice(-2000) : say, 2000); p.questions = []; p.ready = false;
     if (!again) p.talk = [...(p.talk || []), { who: "you", say }].slice(-60);
-    kept.waiting = p; save();
+    p.said = now(); kept.waiting = p; save();
     return state();
   }
 
@@ -284,11 +295,13 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
     kept.away = kept.waiting; kept.waiting = null; save();
     return state();
   }
+  /** A chat that only asked and changes nothing: it goes, and the plan that was thrown away before it can still come back. */
+  function fold(/** @type {string} */ id) { if (kept.waiting?.id === id && !kept.waiting.rows.length) { kept.waiting = null; save(); } return state(); }
   /** The plan that was thrown away last, back again: one press is quickly made. */
   function back(/** @type {string} */ id) {
     if (kept.away?.id !== id || kept.waiting) throw new SetupError("That plan cannot come back any more.", "conflict", 409);
     kept.waiting = kept.away; kept.away = null; save();
     return state();
   }
-  return { facts, options, state, propose, hear, mine, apply, undo, drop, back };
+  return { facts, has, inUse, options, state, propose, hear, mine, apply, undo, drop, fold, back };
 }

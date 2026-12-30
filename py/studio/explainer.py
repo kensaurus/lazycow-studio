@@ -35,10 +35,11 @@ import json
 import re
 import shutil
 import subprocess
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from studio import drawn
+from studio import drawn, lesson
 from studio.config import DATA, RANCH, RANCH_BRAND, ROOT, ffmpeg_bin, shelf
 from studio.media import only_footage, taken
 
@@ -96,6 +97,7 @@ SCENES: dict[str, dict] = {
     "draw": {"need": ("things",), "room": (13.0, 2)},  # a moving drawing with a few words on top (studio.drawn, src/drawn.tsx)
     "end": {"need": (), "media": {"src": "full"}, "room": (16.0, 2)},
 }
+SCENES.update(lesson.SCENES)  # a word, tones, say it after me, a quiz, a talk, building a word, a countdown (studio.lesson)
 # Networks an explainer goes to: every network that takes a 9:16 file, and Bluesky (it shows vertical video too).
 VERTICAL_TOO = ("bluesky",)
 NOT_FOR = ("xiaohongshu", "gbp", "linkedin", "kensaurus", "zenn", "note")  # need words or shapes an explainer has not got
@@ -103,11 +105,14 @@ NOT_FOR = ("xiaohongshu", "gbp", "linkedin", "kensaurus", "zenn", "note")  # nee
 
 # ---------- reading a script ----------
 def text_em(s: str) -> float:
-    """Width of one written line in em: full-width (Japanese, and units such as ℃) 1, a space 0.3, anything else 0.56 (src/Explainer.tsx textEm)."""
+    """Width of one written line in em: full-width (Japanese, Korean, and units such as ℃) 1, a mark over or under a letter 0,
+    a space 0.3, anything else 0.56 (src/Explainer.tsx textEm)."""
     out = 0.0
     for c in str(s or "").replace("*", ""):
         o = ord(c)
-        out += 1.0 if (0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF or 0x2100 <= o <= 0x214F) else 0.3 if c == " " else 0.56
+        if o > 0x2FF and unicodedata.category(c)[0] == "M":
+            continue
+        out += 1.0 if (0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF or 0x2100 <= o <= 0x214F or 0xAC00 <= o <= 0xD7A3) else 0.3 if c == " " else 0.56
     return out
 
 
@@ -200,6 +205,8 @@ def _texts(script: dict) -> list[tuple[str, str]]:
             add(k, s.get(k))
         for j, text in enumerate(drawn.words(s)):
             add(f"things[{j + 1}].text", text)
+        for where, text in lesson.texts(s):
+            add(where, text)
         for k in ("label", "from", "to", "left", "right", "compare", "myth", "fact"):
             if isinstance(s.get(k), dict):
                 add(k, s[k])
@@ -266,6 +273,10 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             errors.append(f"music: {music['id']} is not a CC0 or public-domain track in the audio library (Make › Audio lists them)")
     from studio import explainer_sound
 
+    learn = script.get("learn")
+    if learn is not None and not (isinstance(learn, dict) and learn.get("lang") in lesson.TONGUES):
+        errors.append(f'learn: the language this film teaches, {{"lang": one of {", ".join(lesson.TONGUES)}}}')
+    taught = lesson.tongue(script) if isinstance(script.get("scenes"), list) else ""
     for mine, theirs in zip((errors, warnings), explainer_sound.checks(script) if isinstance(script.get("scenes"), list) else ([], [])):
         mine.extend(theirs)
     if isinstance(script.get("yt"), str) and re.search(r"(^|\s)#\S", script["yt"]):
@@ -294,7 +305,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             errors.append(f"{at}: sec must be a number of seconds, {SCENE_SEC[0]:g} to {SCENE_SEC[1]:g}")
         else:
             total += float(sec)
-            if sec > 7:
+            if sec > (10 if lesson.is_lesson(s) else 7):  # the viewer thinks, listens and speaks in these
                 warnings.append(f"{at}: {sec:g} s is long for one idea; viewers swipe on at about 6 s")
         if not (isinstance(s.get("ja"), str) and s["ja"].strip()):
             errors.append(f"{at}: ja (the words on screen) is missing")
@@ -308,7 +319,7 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
             got = s.get(name)
             if isinstance(got, list) and not lo <= len(got) <= hi:
                 errors.append(f"{at}: {name} has {len(got)}; {lo} to {hi} fit")
-        if i == 0 and kind not in ("cover", "draw"):
+        if i == 0 and kind not in ("cover", "draw") and kind not in lesson.SCENES:
             warnings.append(f"{at}: the first scene is usually the cover (its frame is what the feed shows)")
         if i == len(scenes) - 1 and kind != "end":
             warnings.append(f"{at}: the last scene is usually the end card")
@@ -323,6 +334,8 @@ def check(script, lib: dict[int, dict] | None = None, music_ids: set[str] | None
         if s.get("mascot") is not None and (kind not in ("cover", "end") or s["mascot"] not in MASCOT):
             errors.append(f'{at}: mascot is for the cover or end, true or a corner "tl", "tr", "bl", "br"')
         _check_kind(at, kind, s, errors, warnings)
+        if lesson.is_lesson(s):
+            errors.extend(lesson.check(at, s, taught, text_em))
         for field, ref, shape in _media_fields(s):
             got = parse_lib(ref)
             if not got:
@@ -940,6 +953,9 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
         if sc.get("kind") in ("pair", "inout"):
             for side in ("left", "right"):
                 sc[side].setdefault("icon", "tent" if side == "left" else "kotatsu")
+    from studio import explainer_sound
+
+    explainer_sound.time_lessons(script, scenes)  # when each part appears; the voice, where there is one, moves it
     for m in res["media"]:  # a report says when its clip was shot: the library's capture date and time of day
         sc, row = scenes[m["scene"]], rows.get(m["id"]) or {}
         if sc.get("kind") == "report" and m["field"] == "src":
@@ -953,10 +969,10 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
     old = load(slug)
     skin, _ = skin_of(script, old if is_explainer(old) else None)
     props = {"scenes": scenes, "accent": script.get("accent") or "#c8321f", "snow": bool(script.get("snow")), "skin": skin}
+    if taught := lesson.tongue(script):
+        props["learn"] = {"lang": taught}
     audio: dict = {}
     spoken: list[dict] = []
-    from studio import explainer_sound
-
     if sound:
         want = explainer_sound.settings(script)
         track = None if want["music"] == "made" else choose_music({"slug": slug, "theme": KIND, "music": want["music"]}, res["seconds"])
@@ -969,12 +985,12 @@ def stage(script: dict, slug: str | None = None, lib: dict | None = None, sound:
             vol = script["music"].get("volume") if isinstance(script.get("music"), dict) else None
             props["music"] = {"src": f"explainer/{shelf(slug)}/music{ext}", "volume": float(vol if vol is not None else 0.6), "start": float(track.get("start") or 0)}
             audio["music"] = track
+        said, notes = explainer_sound.voice(script, scenes, folder)  # before the effects: they follow the words of a lesson
         if want["effects"] != "off":
             explainer_sound.effects(slug, scenes, folder, want["effects"])
             shutil.copy2(_pencil(), folder / "pencil.wav")
             props["effects"], props["pencil"] = f"explainer/{shelf(slug)}/effects.wav", f"explainer/{shelf(slug)}/pencil.wav"
             audio["sfx"] = [{"name": "effects"}, {"name": "pencil"}]
-        said, notes = explainer_sound.voice(script, scenes, folder)
         spoken = said
         if said:
             audio["voice"] = {"made": explainer_sound.made_voice(script)}

@@ -28,7 +28,8 @@ test("a line's width is counted as the renderer counts it: Japanese 1, a space 0
   assert.equal(ex.exeEm("*何度*寒い"), 4);
   assert.ok(Math.abs(ex.exeEm("10℃") - (2 * 0.56 + 1)) < 1e-9, "℃ is one full-width letter: counted as 0.56, a heading left one letter alone on its second line");
   assert.ok(Math.abs(ex.exeEm("a b") - (0.56 * 2 + 0.3)) < 1e-9);
-  assert.match(python, /out \+= 1\.0 if \(0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF or 0x2100 <= o <= 0x214F\) else 0\.3 if c == " " else 0\.56/, "the same rule as explainer.py text_em");
+  assert.equal(ex.exeEm("ม้า"), ex.exeEm("มา"), "a tone mark stands over its letter"); assert.equal(ex.exeEm("안녕"), 2);
+  assert.match(python, /out \+= 1\.0 if \(0x3000 <= o <= 0x9FFF or 0xFF00 <= o <= 0xFFEF or 0x2100 <= o <= 0x214F or 0xAC00 <= o <= 0xD7A3\) else 0\.3 if c == " " else 0\.56/, "the same rule as explainer.py text_em");
 });
 
 test("the fit meter: too many lines or a line too wide is red, with the numbers to fix it", () => {

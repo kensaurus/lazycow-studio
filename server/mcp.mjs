@@ -217,6 +217,19 @@ function jobLine(job) {
   const pos = job.position ? `, number ${job.position} in the queue` : "";
   return `${job.status} (${job.pct ?? 0}%: ${job.label || ""}${pos}${eta})`;
 }
+/** A word a lesson teaches, as a template's field. */
+const WORD = { type: "object", additionalProperties: false, required: ["t"], properties: {
+  t: { type: "string", maxLength: 60, description: "The word in its own letters." }, read: { type: "string", maxLength: 60, description: "How it sounds, in letters the viewer reads." },
+  ja: { type: "string", maxLength: 60, description: "Its meaning, in the viewer's language." }, tones: { type: "array", maxItems: 8, items: { type: "string", maxLength: 20 }, description: "One tone per syllable, by the names video_ideas lists for that language." } } };
+/** Refuse a template with an empty field before anything is built: the studio would fill it with sample words. */
+async function fieldsThere(a) {
+  const { recipes = [], tongues = [] } = await studio("GET", `/api/pulls?lang=${a.lang || "en"}`), r = recipes.find((x) => x.id === a.recipe);
+  if (!r) throw new Error(`There is no template called ${a.recipe}. There are: ${recipes.map((x) => x.id).join(", ")}.`);
+  const has = (v) => Boolean(String((v && typeof v === "object" ? v.t : v) || "").trim());
+  const need = Array.isArray(r.fields) ? r.fields : Object.keys(r.fields).filter((k) => !r.fields[k].optional), open = need.filter((k) => !has(a.fields?.[k]));
+  if (open.length) throw new Error(`fields: ${open.join(", ")} ${open.length > 1 ? "need" : "needs"} words.`);
+  if (r.group === "language" && !tongues.some((t) => t.id === a.learn)) throw new Error(`learn: the language it teaches, one of ${tongues.map((t) => t.id).join(", ")}.`);
+}
 /** What a script's check found, as text and data (check_script, save_script). */
 function scriptSays(v) {
   const looks = (v.pull?.parts || []).filter((p) => p.verdict !== "ok");
@@ -254,7 +267,7 @@ const AI_TOOLS = ["review", "sharpen", "slowmo", "living", "foley", "behind", "m
 /* Word recipes a reel can be staged with: the keys of shared/looks.json "recipes" (inlined for the same reason;
    test/looks.test.mjs keeps the two in step). */
 /** The kinds of video: the ids of shared/video-kinds.json (inlined for the same reason; test/video-kinds.test.mjs keeps them in step). */
-const VIDEO_KINDS = ["advert", "explainer", "viral", "teaching", "animation", "vlog", "travel", "music", "dj", "product", "behind", "event"];
+const VIDEO_KINDS = ["advert", "product", "review", "event", "behind", "news", "explainer", "teaching", "language", "recipe", "fitness", "interview", "viral", "comedy", "animation", "gaming", "pets", "story", "vlog", "travel", "music", "dj", "relax", "beforeafter"];
 const REEL_RECIPES = ["countdown", "timeline", "pov", "altitude", "report", "myth", "packing", "route", "quiz"];
 const PRODUCT_PRESETS = ["appstore-iphone", "appstore-iphone-55", "appstore-ipad", "play-promo", "social-9x16", "social-1x1"];
 const KIT_NAME = "^[a-z0-9]+(-[a-z0-9]+)*$";
@@ -383,12 +396,17 @@ const TOOLS = [
   {
     name: "studio_guide",
     title: "What to do next, and tips",
-    description: "What the studio's own guide (the cow) tells a person: where the project is on the way from a clip to a post people watch, what its numbers ask for now, and tips for better videos or for reaching more people. A tip about a network names that network's own page; one without a source is Lazycow's own advice. Use it when somebody asks what to do next, how to make a better reel or how to get more viewers. Pass `page` (as in the address after #/, such as reels or footage/days) for what that page is for and where to go after it.",
-    inputSchema: { type: "object", properties: { page: { type: "string", description: "A page's address without #/, such as reels, posting or footage/days" }, about: { type: "string", enum: ["video", "reach"], description: "Only tips for better videos (video), or for more viewers (reach)" }, lang: { type: "string", enum: ["en", "ja"], description: "Language of the texts (default en)" } }, additionalProperties: false },
-    outputSchema: shape({ next: { type: "object" }, steps: { type: "array", items: { type: "object" } }, now: { type: "array", items: { type: "object" } }, tips: { type: "array", items: { type: "object" } }, page: { type: "object" } }, ["steps", "now", "tips"]),
+    description: "What the studio's own guide (the cow) tells a person: where the project is on the way from a clip to a post people watch, what its numbers ask for now, and tips for better videos or for reaching more people. A tip about a network names that network's own page; one without a source is Lazycow's own advice. Use it when somebody asks where something is or how it is done in the studio (pass `question`), what to do next, how to make a better reel or how to get more viewers. Pass `page` (as in the address after #/, such as reels or footage/days) for what that page is for and where to go after it.",
+    inputSchema: { type: "object", properties: { question: { type: "string", maxLength: 300, description: "What the person asked about the studio in their own words, English or Japanese: \"where do I add videos?\", \"why is nothing posting?\". Answers with the way there and its page" }, page: { type: "string", description: "A page's address without #/, such as reels, posting or footage/days" }, about: { type: "string", enum: ["video", "reach"], description: "Only tips for better videos (video), or for more viewers (reach)" }, lang: { type: "string", enum: ["en", "ja"], description: "Language of the texts (default en)" } }, additionalProperties: false },
+    outputSchema: shape({ answer: { type: ["object", "null"] }, next: { type: "object" }, steps: { type: "array", items: { type: "object" } }, now: { type: "array", items: { type: "object" } }, tips: { type: "array", items: { type: "object" } }, page: { type: "object" } }, ["steps", "now", "tips"]),
     annotations: { title: "What to do next, and tips", ...RO },
     async run(a) {
-      const g = await studio("GET", "/api/guide"), l = a.lang === "ja" ? "ja" : "en", at0 = String(a.page || "").replace(/^#?\//, ""), P = at0 ? g.pages[at0] : null;
+      const g = await studio("GET", "/api/guide"), l = a.lang === "ja" || !a.lang && /[ぁ-んァ-ヶ]/.test(a.question || "") ? "ja" : "en", at0 = String(a.page || "").replace(/^#?\//, ""), P = at0 ? g.pages[at0] : null;
+      if (a.question) {  // the same answer the chat behind the "?" of every page gives
+        const { answer } = await studio("GET", `/api/guide?ask=${encodeURIComponent(a.question)}`);
+        const pages = (answer?.go || []).map((x) => ({ page: x, link: `${BASE}/#/${x}` }));
+        return reply(answer ? [answer.say[l], ...pages.map((x) => x.link)].join("\n") : "The studio has no ready answer to that. Its steps, pages and tips are here.", { answer: answer ? { say: answer.say[l], pages } : null, steps: [], now: [], tips: [] });
+      }
       if (a.page && !P) throw new ToolError(`There is no page "${a.page}". The pages: ${Object.keys(g.pages).join(", ")}.`, "bad_input");
       const steps = g.steps.map((s) => ({ id: s.id, n: s.n, done: s.done, here: s.here, ...(s.skip ? { skip: true } : {}), goal: s[l].goal, do: s[l].do, page: s.go, ...(g.films?.steps?.[s.id] ? { film: g.films[l] + g.films.steps[s.id] } : {}) }));
       const now = g.now.filter((x) => !a.about || x.for === a.about).map((x) => ({ say: x[l], page: x.page }));
@@ -409,7 +427,7 @@ const TOOLS = [
       const v = await studio("GET", "/api/setup");
       const how = (s) => [s.type, s.choices ? `one of ${s.choices.map((c) => c.id || c).join(", ")}` : s.max !== undefined ? `${s.min ?? 0} to ${s.max}` : ""].filter(Boolean).join(", ");
       const last = v.last ? `Last setup (${v.last.undone ? "undone" : "done"}): ${v.last.rows.map((r) => `${r.set} ${r.state}${r.problem ? ` (${r.problem})` : ""}`).join("; ")}.` : "";
-      return lean([`${v.settings.length} settings. Today is ${v.today}.`, ...v.settings.map((s) => `- ${s.id} (${how(s)}${s.fixed ? ", fixed in this project" : ""})${s.adds ? " adds one; may be in a plan more than once" : `, now ${JSON.stringify(s.now)}`}. ${s.does}`),
+      return lean([`${v.settings.length} settings. Today is ${v.today}.`, v.has?.length ? "This project is in use already. Do not go through a first setup: ask what they want to change or cannot find, and set only that." : "", ...v.settings.map((s) => `- ${s.id} (${how(s)}${s.fixed ? ", fixed in this project" : ""})${s.adds ? " adds one; may be in a plan more than once" : `, now ${JSON.stringify(s.now)}`}. ${s.does}`),
         "Only the person can do these:", ...v.yours.map((y) => `- ${y.id}: ${y.what.en} (${BASE}/${y.page})`),
         v.waiting ? `A plan waits for the person (wish: also what they said on the page): ${JSON.stringify({ wish: v.waiting.wish, changes: v.waiting.rows.map((r) => ({ set: r.set, to: r.to, why: r.why })), questions: v.waiting.questions, chat: (v.waiting.talk || []).slice(-6) })}. ${v.waiting.by === "chat" ? "They are building it on the page: add to it with add: true." : "A new one takes its place; add: true adds to it."}` : "No plan is waiting.", last].filter(Boolean).join("\n"), v);
     },
@@ -705,7 +723,7 @@ const TOOLS = [
         render: { type: "boolean", default: true, description: "false: plan only, nothing is rendered. Look at it with reel_storyboard, exchange a picture with swap_shot, then render_reel." },
         since: { type: "string", pattern: DATE, description: "Use footage shot on or after this date (YYYY-MM-DD). Default: the last 60 days." },
         faces: { type: "boolean", default: false, description: "Allow clips with faces (they then need consent or Blur faces before approval)." },
-        kind: { type: "string", enum: ["auto", "none", ...VIDEO_KINDS], default: "auto", description: "The kind of video, which decides the cut, pace, sound and words you leave open: advert, explainer, viral, teaching, animation, vlog, travel, music (background music), dj (live sets), product, behind (the scenes), event. auto = the project's own kinds take turns (video_kinds); none = no kind." },
+        kind: { type: "string", enum: ["auto", "none", ...VIDEO_KINDS], default: "auto", description: "The kind of video, which decides the cut, pace, sound and words you leave open: advert, product, review, event, behind (the scenes), news, explainer, teaching, language (lessons), recipe, fitness, interview, viral, comedy, animation, gaming, pets, story, vlog, travel, music (background music), dj (live sets), relax, beforeafter. auto = the project's own kinds take turns (video_kinds); none = no kind." },
         cut: { type: "string", enum: ["short", "long", "walk", "take", "auto"], description: "Left out: the kind of video decides, and without one it is short. auto = drawn per reel (short, walk or take; one the footage cannot carry falls back to short). short = the looping reel (16-25 s); take = one take: two held shots of about 12 s, one line (20-30 s), the closest to a camera time-lapse; long = a 40-60 s explainer for LinkedIn and Facebook; walk = a 25-40 s site walk: five long, calm shots (5-9 s each) like a camera time-lapse, for Shorts, Reels and TikTok." },
         vary: { type: "boolean", default: true, description: "Give each reel a different text layout and effects." },
         mood: { type: "string", enum: ["calm", "steady", "lively"], description: "The pace of a short reel's cuts and the tempo of its track: calm = long shots and a slow track, lively = quick cuts; a field report keeps its own calm pace. Leave out to let each reel draw one (what was seen least lately, and what worked once enough posts are measured)." },
@@ -743,7 +761,7 @@ const TOOLS = [
   {
     name: "video_kinds",
     title: "Kinds of video this project makes",
-    description: "Read or set the broad kinds of video a project makes: advert, explainer, viral, teaching, animation, vlog, travel, music, dj, product, behind, event. New reels take turns at them, and the cut, pace, sound and words follow. Leave kinds out to only read. Up to three; an empty list means any kind.",
+    description: "Read or set the broad kinds of video a project makes: advert, product, review, event, behind, news, explainer, teaching, language, recipe, fitness, interview, viral, comedy, animation, gaming, pets, story, vlog, travel, music, dj, relax, beforeafter. New reels take turns at them, and the cut, pace, sound and words follow. Leave kinds out to only read. Up to three; an empty list means any kind.",
     inputSchema: { type: "object", properties: { kinds: { type: "array", maxItems: 3, uniqueItems: true, items: { type: "string", enum: VIDEO_KINDS }, description: "The whole list. Only what the person asked for." } }, additionalProperties: false },
     annotations: { title: "Kinds of video this project makes", ...LOCAL_WRITE },
     async run(a) {
@@ -1201,19 +1219,22 @@ const TOOLS = [
   {
     name: "video_ideas",
     title: "Scripts: questions people ask, and where to start",
-    description: "What a video script can start from: the questions people ask (comments the studio has read, the person's own list, the topics they answered), the ones no video answers yet first; five recipes (question, myth, mistake, number, mystery) with their fields; and what each mark on a script means, with its source. keep adds a question somebody asked. Then write the words yourself from facts you can point to and use save_script.",
+    description: "What a video script can start from: the questions people ask (comments the studio has read, the person's own list, the topics they answered), the ones no video answers yet first; the templates with their fields and an example, in groups: ask (question, myth, mistake, number, mystery), play (a quiz, a top three, this or that, a chat, a sum) and language (a word, tones, listen and repeat, a dialogue and more, in any of the languages listed); and what each mark on a script means, with its source. keep adds a question somebody asked. Then write the words yourself from facts you can point to and use save_script.",
     inputSchema: { type: "object", properties: {
       keep: { type: "string", maxLength: 120, description: "A question somebody really asked, to add to the list." },
       lang: { type: "string", enum: ["en", "ja"], default: "en", description: "The language of the ready-made words." },
     }, additionalProperties: false },
-    annotations: { title: "Scripts: questions and recipes", ...LOCAL_WRITE },
+    annotations: { title: "Scripts: questions and templates", ...LOCAL_WRITE },
     async run(a) {
       const lang = a.lang || "en";
       const v = a.keep ? await studio("POST", "/api/pulls/question", { q: a.keep, lang }) : await studio("GET", `/api/pulls?lang=${lang}`);
       const qs = (v.questions || []).slice(0, 40);
       return reply([qs.length ? `Questions (${v.questions.length}):` : "No questions yet: add one with keep, or answer the topics in Post > Comments > Your answers.",
         ...qs.map((q) => `- ${q.q} (${q.from}${q.used ? `; answered in ${q.used}` : ""})${q.answer ? ` Your answer: ${q.answer}` : ""}`),
-        `Recipes: ${(v.recipes || []).map((r) => `${r.id} (${r.about?.[lang] || ""})`).join(", ")}.`].join("\n"), v);
+        "Templates (a field in brackets may stay empty; a word is {t, read, ja}):",
+        ...(v.recipes || []).map((r) => `- ${r.group}/${r.id}: ${r.about?.[lang] || ""} Fields: ${Array.isArray(r.fields) ? r.fields.join(", ") : Object.entries(r.fields).map(([k, f]) => { const name = f.type === "word" ? `${k} (word)` : k; return f.optional ? `[${name}]` : name; }).join(", ")}.`),
+        (v.tongues || []).length ? `Languages a lesson can teach (learn): ${v.tongues.map((t) => `${t.id} ${t.name?.[lang] || ""}${t.tones && Object.keys(t.tones).length ? ` (tones: ${Object.keys(t.tones).join(", ")})` : ""}`).join("; ")}.` : ""].filter(Boolean).join("\n"),
+      { ...v, recipes: (v.recipes || []).map(({ scenes, skins, icon, ...r }) => r) });
     },
   },
   {
@@ -1232,11 +1253,12 @@ const TOOLS = [
   {
     name: "save_script",
     title: "Scripts: write one and keep it as a draft",
-    description: "Keep an explainer script as a draft. Either script (the whole thing), or recipe with fields: the studio builds the scenes from your words, finds a moving clip for the first picture and writes the captions. render true also queues the video. Nothing is approved or posted: the draft waits for a person in Review, also where explainers are approved by themselves (ask false lifts that). Use only facts you can point to; a script that does not pass its check is not kept and the answer says why. A script that is there already under the same slug is not written over, unless you give replace true.",
+    description: "Keep an explainer script as a draft. Either script (the whole thing), or recipe with fields: the studio builds the scenes from your words, finds a moving clip where the template wants one, picks a look and writes the captions. A language lesson also needs learn. render true also queues the video. Nothing is approved or posted: the draft waits for a person in Review, also where explainers are approved by themselves (ask false lifts that). Use only facts you can point to; a script that does not pass its check is not kept and the answer says why. A script that is there already under the same slug is not written over, unless you give replace true.",
     inputSchema: { type: "object", properties: {
       script: { type: "object", description: "A whole script (docs/handbook.md, Explainers)." },
-      recipe: { type: "string", pattern: SLUG, description: "question, myth, mistake, number or mystery (video_ideas lists their fields)." },
-      fields: { type: "object", additionalProperties: false, properties: Object.fromEntries(["question", "answer", "why", "place", "press"].map((k) => [k, { type: "string", maxLength: 120 }])), description: "Short lines, in the viewer's language." },
+      recipe: { type: "string", pattern: SLUG, description: "A template's id: question, myth, guess, top, word, tones, … (video_ideas lists them with their fields)." },
+      fields: { type: "object", maxProperties: 20, additionalProperties: { anyOf: [{ type: "string", maxLength: 120 }, WORD] }, description: "The template's fields: short lines in the viewer's language, or for a field of type word {t, read, ja, tones}." },
+      learn: { type: "string", pattern: "^[a-z]{2,3}$", description: "The language a lesson teaches, such as th (Thai). Only for templates of the group language." },
       look: { type: "string", maxLength: 160, description: "What the first picture should show, in English." },
       lang: { type: "string", enum: ["en", "ja"], default: "en" },
       slug: { type: "string", pattern: SLUG, maxLength: 60, description: "Its name, with recipe." },
@@ -1247,8 +1269,8 @@ const TOOLS = [
     annotations: { title: "Keep a script as a draft", ...LOCAL_WRITE },
     async run(a) {
       if (!a.script === !a.recipe) throw new Error("Give script, or recipe with fields.");
-      if (a.recipe && ["question", "answer", "why", "place", "press"].some((k) => !String(a.fields?.[k] || "").trim())) throw new Error("fields: question, answer, why, place and press all need words.");
-      const made = a.script || (await studio("POST", "/api/pulls/script", { recipe: a.recipe, fields: a.fields, look: a.look || "", lang: a.lang || "en" }, { timeoutMs: 120_000 })).script;
+      if (a.recipe) await fieldsThere(a);
+      const made = a.script || (await studio("POST", "/api/pulls/script", { recipe: a.recipe, fields: a.fields, look: a.look || "", lang: a.lang || "en", learn: a.learn || "" }, { timeoutMs: 120_000 })).script;
       const script = { ...made, ...(a.slug ? { slug: a.slug } : {}), ask: a.ask !== false };
       const seen = await studio("POST", "/api/explainers/check", { script });
       if (!seen.ok) { const [text, data] = scriptSays(seen); return reply(`Not kept. ${text}`, { ...data, saved: false, script }); }
@@ -2689,7 +2711,7 @@ const ASKED_AS = {
   list_themes: "genre topic subject | テーマ一覧 テーマ 題材",
   add_theme_preset: "new theme genre starter story first cafe shop restaurant inn guesthouse campsite | テーマを追加 新しいテーマ",
   add_footage_folder: "add my videos photos footage folder import load drive directory | 素材を追加 フォルダを追加 動画を追加 写真を追加 動画を取り込 フォルダを読",
-  video_kinds: "type category genre style advert ad explainer viral teaching tutorial animation vlog travel music bgm dj product event | 動画の種類 ジャンル 広告 解説 バズ 教える アニメ 旅 音楽",
+  video_kinds: "type category genre style advert ad explainer viral teaching tutorial animation vlog travel music bgm dj product event review news language lesson english thai recipe cooking fitness interview podcast comedy gaming pets story relax asmr before after | 動画の種類 ジャンル 広告 解説 バズ 教える 語学 料理 レビュー ゲーム ペット アニメ 旅 音楽 癒し",
   make_reels: "create generate new video automatic | リールを作 動画を作 新しいリール 自動で作 生成",
   make_reel: "create one video | リールを1本 一本だけ作",
   reel_storyboard: "words captions match pictures frames alternatives which line shot other clip before rendering mismatch | 絵コンテ 文字と映像 字幕と映像 場面ごと 別の映像 映像が合",
@@ -2770,9 +2792,9 @@ const ASKED_AS = {
   closer_look: "vision model ollama signs settings | 画像認識 看板",
   closer_look_run: "vision scan now | 画像認識を実行",
   render_engine: "remotion hyperframes template | エンジン テンプレート",
-  video_ideas: "what video should I make a video about next faq frequently asked questions hook ideas viral topic script | 何の動画 よくある質問 ネタ 企画 台本のアイデア",
+  video_ideas: "what video should I make a video about next faq frequently asked questions hook ideas viral topic script template quiz language lesson teach vocabulary | 何の動画 よくある質問 ネタ 企画 台本のアイデア",
   check_script: "will people stay hook good opening retention call to action script review | 台本を確認 台本チェック 出だしは良い 見続けて",
-  save_script: "write script question answer hook explainer draft from idea | 台本を書 台本を作 質問に答える動画",
+  save_script: "write script question answer hook explainer draft from idea template quiz language lesson | 台本を書 台本を作 質問に答える動画",
   app_stories: "feature explainer walkthrough tutorial how to demo tour steps scenes storyboard app video pronunciation reading | 機能紹介 使い方 解説 手順 チュートリアル 読み方 発音",
   natural_voice: "voiceover narrator speak read aloud tts download human | 自然な声 ナレーション 読み上げ 音声をダウンロード",
   website_snippets: "embed html schema json-ld seo | 埋め込み 構造化データ サイトに載せ",

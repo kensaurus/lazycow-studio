@@ -28,6 +28,22 @@ Made for small hotels, guesthouses, cafés, shops and creators · [日本語](RE
 - **What it costs:** nothing, for you and for a company of up to 3 people ([larger ones](#licence)). It runs on your own computer, and you need no account.
 - **What it takes:** 10 to 30 minutes to set up, once. After that, about ten minutes a week.
 
+## Say it in one sentence, and it sets itself up
+
+There are about thirty things to set in a studio. You find none of them. A blank page asks what you do, and you answer in your own words:
+
+> I run a small bakery in Lyon called Petit Four. Two short videos a week on Instagram and TikTok, no prices.
+
+<a href="docs/one-prompt-setup.md"><img src="docs/img/one-prompt-setup.webp" width="840" alt="The setup chat. On the left, the questions and answers. On the right, a small studio drawn from them: its name on the roof, a clock, a postbox for each network and the first video on a screen."></a>
+
+- **It builds while you talk.** The name goes up as a sign, each network gets a postbox, your first video gets a screen.
+- **It suggests answers and says why.** Press one, write your own, or press *Fill in the rest for me*.
+- **It stays with you.** Lost later? Press **?** at the top (on a phone: the lamp, then **Ask me**) and ask: *"Why is nothing going out?"* It names the reason and opens the page.
+- **You see every change before it happens.** Press *Set it up* once. *Undo all* puts everything back.
+- **It works with your AI agent, with Claude Code, or with none.** Without one, the studio asks seven questions of its own. That needs no account.
+
+[How it works](docs/one-prompt-setup.md) · [Build the same into your own app](docs/one-prompt-standard.md)
+
 ## Watch how
 
 Short films with a voice and subtitles. Press a picture. [All of them on one page](https://kensaur.us/lazycow/guide/), and [the same in writing](docs/user-guide.md).
@@ -55,7 +71,7 @@ Short films with a voice and subtitles. Press a picture. [All of them on one pag
    - Mac, the first time: open **Start Lazycow.command** once, then **System Settings › Privacy & Security › Open Anyway**.
    - Linux: run `bash scripts/bootstrap/linux.sh` in the unzipped folder.
 3. A window full of writing opens. That is normal. Press Enter at each question, and leave it. It downloads what it needs (about 1.3 GB, 10 to 30 minutes), then opens in your browser.
-4. A blank page asks what you do. Answer a few short questions and your studio builds itself in front of you. Or skip it. [How it works, with a picture](docs/one-prompt-setup.md).
+4. A blank page asks what you do. Say it in one sentence, and [your studio builds itself](#say-it-in-one-sentence-and-it-sets-itself-up). Or skip it.
 
 If anything goes wrong, double-click Start Lazycow again. It carries on where it stopped. Later: [update, repair or remove it](docs/reference.md#update-repair-remove).
 
@@ -102,7 +118,7 @@ Every clip you film is a flower. Every video builds the barn. There are three sm
 
 ![The pasture: flowers for clips, a barn and a windmill for videos, letters in the sky for posts, and three goals for the week](docs/img/pages/pasture.gif)
 
-Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then [what to film](docs/filming-guide.md). To look something up: [the handbook](docs/handbook.md), page by page.
+Next: [your first reel](docs/first-reel.md), about ten minutes of your time. Then [what to film](docs/filming-guide.md), or [start from a template](docs/templates.md). To look something up: [the handbook](docs/handbook.md), page by page.
 
 ## Before and after
 

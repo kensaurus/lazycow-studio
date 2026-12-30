@@ -2,7 +2,7 @@
 FILE: py/studio/kinds.py
 PURPOSE: The kind of video a reel is made as (an advert, a vlog, background music ...), and what that means for the
          generator: which cut, format, sound, text, mood and arc it is drawn from.
-OVERVIEW: shared/video-kinds.json lists the kinds. A project picks up to MOST of them (the setting drafts.kinds: the first
+OVERVIEW: shared/video-kinds.json lists the kinds, in groups to choose from. A project picks up to MOST of them (the setting drafts.kinds: the first
           question of the setup chat, Settings, set_kinds over MCP). Each new reel is made as one of them: the one made
           least lately, so three kinds take turns. A kind only fills what the request left open: a cut, sound or mood that
           somebody named stands. What the footage cannot carry falls back as for any reel (studio.premise.check).
@@ -16,7 +16,8 @@ import random
 
 from studio.config import ROOT
 
-KINDS: dict[str, dict] = {k["id"]: k for k in json.loads((ROOT / "shared" / "video-kinds.json").read_text(encoding="utf-8"))["kinds"]}
+FILE: dict = json.loads((ROOT / "shared" / "video-kinds.json").read_text(encoding="utf-8"))
+KINDS: dict[str, dict] = {k["id"]: k for k in FILE["kinds"]}
 MOST = 3     # kinds a project makes: with more, no viewer can say what the channel is about
 RECENT = 12  # the turns are counted over this many reels
 
@@ -63,5 +64,5 @@ def shape(kind: str | None, asked: dict | None) -> dict:
 
 
 def view() -> dict:
-    """GET /api/kinds: every kind in words, and which ones this project makes."""
-    return {"kinds": [{k: v for k, v in x.items() if k != "words"} for x in KINDS.values()], "chosen": of_project(), "most": MOST}
+    """GET /api/kinds: the groups, every kind in words, and which ones this project makes."""
+    return {"groups": FILE["groups"], "kinds": [{k: v for k, v in x.items() if k != "words"} for x in KINDS.values()], "chosen": of_project(), "most": MOST}
