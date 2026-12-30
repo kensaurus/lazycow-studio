@@ -75,7 +75,7 @@ import { reelsRoutes } from "./routes/reels.mjs";
 import { activityRoutes } from "./routes/activity.mjs";
 import { agentRoutes } from "./routes/agent.mjs";
 import { assistantRoutes } from "./routes/assistant.mjs";
-import { createSetup, SetupError } from "./setup.mjs";
+import { createSetup, SETTINGS as SETUP_SETTINGS, SetupError } from "./setup.mjs";
 import { createSetupChat } from "./setup-chat.mjs";
 import { setupRoutes } from "./routes/setup.mjs";
 import { createAssistant, whyBad } from "./assistant.mjs";
@@ -2760,12 +2760,12 @@ async function setupFacts() {
   const g = GAME_KEPT.read(), tz = zoneKept || AUDIENCE_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone, nets = channelsView().channels;
   const stories = setupJson("starter-stories.json").stories, genres = setupJson("genre-presets.json").presets;
   return {
-    used: places === null || inUseBy(places),
+    used: QUIET || places === null || inUseBy(places), ...(QUIET ? { viewOnly: true } : {}),
     now: { ...Object.fromEntries(Object.entries(SETUP_BRAND).map(([id, k]) => [id, k === "banned" || k === "noPrices" ? b.rules[k] : b[k] ?? null])),
       "project.timezone": tz, "page.level": ui.level, networks: nets.filter((c) => !c.off).map((c) => c.id),
       ...Object.fromEntries([["plan", ["on", "hour", "aheadDays", "themeDays", "tiktokPerDay"]], ["drafts", ["on", "perDay", "queueDays", "kinds"]], ["learn", ["steer", "explore"]]].flatMap(([k, list]) => list.map((x) => [`${k}.${x}`, live[k][x]]))),
       "goals.on": g.on !== false, ...Object.fromEntries(["film", "make", "post"].map((k) => [`goals.${k}`, g.sizes?.[k] ?? null])), "goals.filmDay": g.plan || null },
-    fixed: [...(b.editable ? [] : Object.keys(SETUP_BRAND)), ...(process.env.STUDIO_TZ ? ["project.timezone"] : [])],
+    fixed: QUIET ? Object.keys(SETUP_SETTINGS) : [...(b.editable ? [] : Object.keys(SETUP_BRAND)), ...(process.env.STUDIO_TZ ? ["project.timezone"] : [])],
     others: otherNames().map((x) => x.name), networks: nets.map((c) => ({ id: c.id, name: c.name || c.id })), kinds: VIDEO_KINDS.map((k) => ({ id: k.id, name: k.name, about: k.about, story: k.story, words: k.words })), presets: [...stories, ...genres].map((p) => ({ id: p.id, what: p.about.en, name: p.theme.title, hook: p.theme.hook, shots: { en: p.theme.shots || [], ja: p.theme.shotsJa || p.theme.shots || [] }, ...(stories.includes(p) && !p.any ? { own: p.kind } : {}) })), themes, folders: sources.sources.map((s) => s.path), today: wall(Date.now(), tz).day,
   };
 }
@@ -2876,7 +2876,7 @@ const ROUTES = [
   agentRoutes({ log: AGENTS, command: agentConnect, send }),
   assistantRoutes({ assistant: ASSISTANT, body, send, guard: diskGuard }),
   setupRoutes({ setup: SETUP, body, send, chat: SETUP_CHAT,
-    guard: () => { if (QUIET) throw new SetupError("This studio is for looking only: it changes no setting.", "conflict", 409); } }),
+    guard: () => { if (QUIET) throw new SetupError("This is a second studio, for looking only. Settings are changed in the main one.", "conflict", 409); } }),
 ];
 /* Scripts run only from the studio's own page, each marked with a number made for that one answer: text from a project
    file, a comment or a web page that got into the page as HTML cannot run (security review 24 Dec 2026). Pictures and

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { base, browser, desk, deskView, empty, open, quiet, reel, refresh, returning, why } from "./helpers/browser-studio.mjs";
-import { createSetup } from "../server/setup.mjs";
+import { createSetup, SETTINGS } from "../server/setup.mjs";
 import { createSetupChat } from "../server/setup-chat.mjs";
 
 test("a job that ends, Refresh, and an unanswered read: nobody is left with an answer from before", async (t) => {
@@ -107,9 +107,9 @@ test("a page whose read failed comes back by itself once the studio answers", as
 });
 
 /** What the studio's own chat answers about a project: the real rules, the page gets their words. */
-async function chatOf(/** @type {any} */ now, used = false) {
+async function chatOf(/** @type {any} */ now, used = false, more = {}) {
   const dir = mkdtempSync(join(tmpdir(), "chat-page-")), kinds = JSON.parse(readFileSync(new URL("../shared/video-kinds.json", import.meta.url), "utf8")).kinds;
-  const facts = async () => ({ now: structuredClone(now), used, fixed: [], networks: [{ id: "tiktok", name: "TikTok" }], presets: [], themes: {}, folders: [], kinds, others: [] });
+  const facts = async () => ({ now: structuredClone(now), used, fixed: [], networks: [{ id: "tiktok", name: "TikTok" }], presets: [], themes: {}, folders: [], kinds, others: [], ...more });
   const setup = createSetup({ file: join(dir, "setup.json"), facts, write: async () => {}, remove: async () => {}, changed: () => {}, check: async (_s, t) => t });
   const chat = createSetupChat({ setup, launch: () => { throw new Error("no Claude here"); } }), help = { plain: null, asked: null };
   for (const k of ["plain", "asked"]) { await chat.open("en", k === "asked"); help[k] = { ...(await setup.options()), chat: structuredClone(chat.state()) }; }
@@ -139,6 +139,11 @@ test("the setup chat: a project with videos is never asked how to begin, a new o
     const { ctx, page } = await open({ stubs: desk(), full: true }); await page.route("**/api/setup", (/** @type {any} */ r) => r.fulfill({ status: 503, json: { error: "The studio is starting." } }));
     await page.goto(`${base}/#/home`); await today(page); await page.evaluate(() => { cvOpen(); });
     await page.locator("dialog[open]").getByText("The studio is starting.").waitFor(); assert.doesNotMatch(await title(page), beginner); await ctx.close();
+  }
+  { // A second studio for looking only answers questions, and offers no change.
+    const look = await chatOf(bare, true, { viewOnly: true, fixed: Object.keys(SETTINGS) }), { ctx, page, errors } = await open({ stubs: { ...desk(), "/api/setup": look.asked }, full: true }); await page.route("**/api/setup", (/** @type {any} */ r) => r.fulfill({ json: look.asked }));
+    await page.goto(`${base}/#/home`); await today(page); await page.locator("#helpBtn").click(); const card = page.locator("dialog[open] .cv-card"); await card.getByText("What should I do now?").waitFor();
+    assert.match(await card.innerText(), /Settings are changed in the main studio/); assert.doesNotMatch(await card.innerText(), /Choose for me|Skip this|How many a week/); assert.deepEqual(errors, []); await ctx.close();
   }
   { // Somebody new still gets the seven questions.
     const { ctx, page, errors } = await open({ stubs: { ...empty(), "/api/setup": fresh.plain } }); await page.route("**/api/setup", (/** @type {any} */ r) => r.fulfill({ json: fresh.plain })); await page.goto(`${base}/#/home`);

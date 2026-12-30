@@ -195,3 +195,11 @@ test("the first screen says how to use your own agent: what to copy, where to pa
   assert.match(src, /<details class="cv-own">/); assert.match(src, /data-copy="cvPrompt"/); assert.match(src, /id="cvPrompt" hidden>\$\{esc\(spPrompt\(\)\)\}/);
   for (const k of ["cv.own", "cv.own1", "cv.own2b", "cv.own2", "cv.own3"]) assert.equal(src.split(`"${k}": "`).length - 1, 2, `${k} in English and Japanese`);
 });
+
+test("a studio for looking only lets the chat talk, and nothing more", async () => {
+  const called = /** @type {string[]} */ ([]), said = /** @type {number[]} */ ([]), note = (/** @type {string} */ n) => () => { called.push(n); return {}; };
+  const setup = /** @type {any} */ ({ state: () => ({}), ...Object.fromEntries(["apply", "undo", "drop", "back"].map((n) => [n, note(n)])) }), chat = { open: note("open"), ask: note("ask"), hear: note("say"), here: note("here"), close: note("close") };
+  const handle = setupRoutes({ setup, chat, body: async (r) => r.body, send: (_res, code) => said.push(code), guard: () => { throw new SetupError("looking only", "conflict", 409); } });
+  for (const action of ["open", "ask", "say", "here", "apply", "undo", "drop", "back"]) await handle({ method: "POST", headers: {}, body: { action, id: "x" } }, null, new URL("http://x/api/setup"));
+  assert.deepEqual(called, ["open", "ask", "say"]); assert.deepEqual(said, [200, 200, 200, 409, 409, 409, 409, 409]);
+});

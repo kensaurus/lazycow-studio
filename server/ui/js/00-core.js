@@ -678,6 +678,7 @@ function takeOverview(data, typing = false) {
   setTitle();
   if (atHome()) { if (!typing) renderHome(); }
   else if (reel) renderQueue();
+  if (cvIsOpen()) cvPaint();  // the picture shows the newest videos
 }
 /* The tab says where you are and what is waiting, so a pinned tab is useful on its own. */
 /* About: version and build from the server (package.json), who made it, how to credit it, and the

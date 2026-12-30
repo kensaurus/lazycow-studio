@@ -33,13 +33,13 @@ const esc = (s) => String(s ?? "");
 
 function page(api, waiting = []) {
   const chip = { textContent: "…", title: "", className: "chip", hidden: false };
-  const timers = [];
+  const timers = [], drawn = { chat: 0 };
   const env = {
     api, tr, esc, ico: () => "", $: (s) => (s === "#homeCount" ? chip : null),
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: () => {},
     paintSync: () => {}, paintStatus: () => {}, needsReview: () => waiting, tdNavPaint: () => {}, setTitle: () => {},
-    atHome: () => false, renderHome: () => {}, renderQueue: () => {}, location: { hash: "#/" }, document: { activeElement: null },
+    atHome: () => false, renderHome: () => {}, renderQueue: () => {}, cvIsOpen: () => true, cvPaint: () => { drawn.chat++; }, location: { hash: "#/" }, document: { activeElement: null },
   };
   const names = Object.keys(env);
   const src = `let overview = { reels: [] }, overviewLoaded = false, overviewFailed = false, overviewError = "", lastSync = 0, reel = null;
@@ -51,7 +51,7 @@ function page(api, waiting = []) {
     ${body("loadFailHtml")}
     ${body("loadingHtml")}
     return { loadOverview, loadingHtml, reels: () => overview.reels.length, postsCame: () => { postsLogIn = true; paintReelCount(); }, flags: () => ({ overviewLoaded, overviewFailed, overviewError }) };`;
-  return { ...new Function(...names, src)(...names.map((k) => env[k])), chip, timers };
+  return { ...new Function(...names, src)(...names.map((k) => env[k])), chip, timers, drawn };
 }
 
 const PY = "Python is not set up yet (nothing at /x/venv/bin/python). Run \"npm run setup\" once, or double-click Start Lazycow.";
@@ -84,6 +84,7 @@ test("once overview arrives, the Make tab has no number while nothing waits for 
   await p.loadOverview();
   assert.equal(String(p.chip.textContent), "", "the size of the library is not news");
   assert.equal(p.chip.hidden, true);
+  assert.equal(p.drawn.chat, 1, "an open setup chat draws the newest videos now");
   assert.equal(p.flags().overviewLoaded, true);
   assert.equal(p.flags().overviewFailed, false);
 });

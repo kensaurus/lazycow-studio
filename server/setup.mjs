@@ -163,7 +163,7 @@ export function createSetup({ file, facts, write, remove, check = async (_s, to)
       ...(s.of ? { choices: s.of } : s.type === "kinds" ? { choices: (f.kinds || []).map((/** @type {any} */ k) => ({ id: k.id, what: `${k.name.en}. ${k.about.en}`, name: k.name })) } : s.type === "networks" ? { choices: f.networks } : s.type === "preset" ? { choices: f.presets } : {}),
       ...(s.type === "theme" ? { there: Object.entries(f.themes).map(([key, t]) => ({ key, title: /** @type {any} */ (t).title })) } : s.type === "folder" ? { there: f.folders } : {}),
       ...(id === "project.name" && f.others?.length ? { taken: f.others } : {}),  // names of other projects here: refused
-      ...(f.fixed.includes(id) ? { fixed: true } : {}) })), yours: YOURS, today: f.today, used: inUse(f), has: has(f), ...state() };
+      ...(f.fixed.includes(id) ? { fixed: true } : {}) })), yours: YOURS, today: f.today, used: inUse(f), ...(f.viewOnly ? { viewOnly: true } : {}), has: has(f), ...state() };
   }
 
   const secret = (/** @type {any} */ v) => { if (SECRET.test(typeof v === "string" ? v : JSON.stringify(v))) throw new SetupError("There is something that looks like a key or a password in it. Leave it out: the person types keys into Settings themselves.", "secret"); };

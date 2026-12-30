@@ -9,7 +9,7 @@ import { after, test } from "node:test";
 import { createHelp, NOT_SURE } from "../server/chat-help.mjs";
 import { parts, sortOf } from "../server/chat-wish.mjs";
 import { inUseBy } from "../server/contents.mjs";
-import { createSetup } from "../server/setup.mjs";
+import { createSetup, SETTINGS } from "../server/setup.mjs";
 import { createSetupChat } from "../server/setup-chat.mjs";
 
 const S = (f) => JSON.parse(readFileSync(new URL(`../shared/${f}.json`, import.meta.url), "utf8")), G = S("guide"), CH = S("channels").channels.map((c) => ({ id: c.id, name: c.name, short: c.short })), K = S("video-kinds").kinds;
@@ -37,7 +37,7 @@ test("a question, a complaint, small talk and an order change nothing, whatever 
     "Do prices show up?", "The price is wrong in the video", "I like the travel videos better", "I want to post a recipe", "I deleted a video by mistake, can I get it back?", "Post the video now", "Delete my project", "Uninstall this", "How many videos a week should I post?", "blue potatoes", "thanks", "hello",
     "英語にして", "字幕を英語にして", "日本語でお願いします", "Japanese", "I want English captions", "I am a beginner", "I run out of ideas", "I am the owner", "I am an old man", "We are a small team", "I am the best", "It is about time you posted something", "We are about to close the shop", "We sell nothing", "動画を作っています", "YouTube rejected my video", "Twice a week is too much", "Do travel videos work?",
     "turn off the music", "turn down the volume", "we are in Tokyo this week", "My video is called Sunset and it looks wrong", "Is our name Moon Yoga?", "our name is wrong", "delete my YouTube videos", "Never post on Sundays", "don't post anything today", "I only get 3 views a week", "We work 3 days a week", "I run into errors", "We make mistakes", "We make no progress", "switch to Japanese", "TikTok?", "音楽を変えて", "字幕を消して", "今日は投稿しないで", "YouTubeの動画を消して", "名前が違います",
-    "動画の名前を夕日に変えて", "名前を確認したいです", "店の名前を知りたいです", "名前を短くしたいです", "お店の名前を入れたいです", "名前を画面に出したいです", "名前を英語にして", "名前を見えるようにしてください", "名前を前のままにしてください", "名前を元に戻して", "名前を別のものに変えたい", "TikTokへの投稿を止めるには？", "YouTubeをやめるには", "TikTokにログインするには？", "Pinterestを追加するには？", "TikTokは無料ですか？", "Instagramは使えますか？", "自分の音楽を使えますか？", "料理の動画は作れますか？", "旅行の動画を見たいです", "画面が真っ白です", "この曲が嫌いです",
+    "動画の名前を夕日に変えて", "名前を動画に入れてください", "Put the name in the video", "名前を確認したいです", "店の名前を知りたいです", "名前を短くしたいです", "お店の名前を入れたいです", "名前を画面に出したいです", "名前を英語にして", "名前を見えるようにしてください", "名前を前のままにしてください", "名前を元に戻して", "名前を別のものに変えたい", "TikTokへの投稿を止めるには？", "YouTubeをやめるには", "TikTokにログインするには？", "Pinterestを追加するには？", "TikTokは無料ですか？", "Instagramは使えますか？", "自分の音楽を使えますか？", "料理の動画は作れますか？", "旅行の動画を見たいです", "画面が真っ白です", "この曲が嫌いです",
     "私は45歳です", "ヨガの動画が暗すぎます", "この動画は使わないでください", "投稿を全部消して", "値段を出さないようにできますか？", "値段が間違っています", "インスタにログインできない", "週に何本ですか？", "動画が長すぎます", "ありがとう", "こんにちは",
   ]) { const a = await (await studio())(t); assert.deepEqual(a.set, {}, t); assert.ok(a.say, t); assert.doesNotMatch(a.say, /set that way already|もう、そうなって/, t); }
 });
@@ -50,7 +50,7 @@ test("a wish changes what it names, and only that", async () => {
     ["add Pinterest and remove Instagram", nets(YT, "pinterest")], ["Everything but Instagram", nets(YT)], ["Stop everything except YouTube", nets(YT)], ["YouTubeにだけ投稿したい", nets(YT)], ["Only TikTok and YouTube", nets(YT, "tiktok")],
     ["More cooking videos please", { "drafts.kinds": ["fitness", "recipe"] }], ["Make travel videos instead", { "drafts.kinds": ["travel"] }], ["five a week", { "goals.make": 5, "goals.post": 5 }], ["毎日投稿したい", { "goals.make": 7, "goals.post": 7 }],
     ["I don't want prices in my videos", { "project.noPrices": true }], ["Set the clock to Tokyo", { "project.timezone": "Asia/Tokyo" }], ["ニューヨーク時間にして", { "project.timezone": "America/New_York" }], ["I moved to Berlin", { "project.timezone": "Europe/Berlin" }], ["ベルリンに引っ越しました", { "project.timezone": "Europe/Berlin" }],
-    ["rename the project to Moon Yoga", { "project.name": "Moon Yoga" }], ["名前を「月ヨガ」に変えて", { "project.name": "月ヨガ" }], ["名前をムーンヨガに変えて", { "project.name": "ムーンヨガ" }], ["お店の名前を月の料理教室にしてください", { "project.name": "月の料理教室" }], ["I sell mats now", { "project.about": "I sell mats now" }], ["We also teach pilates now", { "project.about": "I teach yoga in Lisbon. We also teach pilates now" }], ["ピラティスも教えています", { "project.about": "I teach yoga in Lisbon. ピラティスも教えています" }], ["I'm a pottery teacher", { "project.about": "A pottery teacher" }], ["パン屋です", { "project.about": "パン屋" }], ["Thai lessons too", { "drafts.kinds": ["fitness", "language"] }], ["英語のレッスンも作りたい", { "drafts.kinds": ["fitness", "language"] }], ["Do travel videos instead", { "drafts.kinds": ["travel"] }], ["週1本で十分です", { "goals.make": 1, "goals.post": 1 }], ["やっぱりInstagramはやめておきます", nets(YT)],
+    ["rename the project to Moon Yoga", { "project.name": "Moon Yoga" }], ["名前を「月ヨガ」に変えて", { "project.name": "月ヨガ" }], ["Rename it to Moon Yoga and post on LinkedIn too", { "project.name": "Moon Yoga", networks: ["youtube-shorts", "instagram", "linkedin"] }], ["Rename it to Sun and Moon", { "project.name": "Sun and Moon" }], ["Rename it to Grab and Go", { "project.name": "Grab and Go" }], ["rename it to stop and show", { "project.name": "stop and show" }], ['Rename it to "Stop and Show Me" and add TikTok', { "project.name": "Stop and Show Me", networks: ["youtube-shorts", "instagram", "tiktok"] }], ["名前をムーンヨガに変えて", { "project.name": "ムーンヨガ" }], ["お店の名前を月の料理教室にしてください", { "project.name": "月の料理教室" }], ["I sell mats now", { "project.about": "I sell mats now" }], ["We also teach pilates now", { "project.about": "I teach yoga in Lisbon. We also teach pilates now" }], ["ピラティスも教えています", { "project.about": "I teach yoga in Lisbon. ピラティスも教えています" }], ["I'm a pottery teacher", { "project.about": "A pottery teacher" }], ["パン屋です", { "project.about": "パン屋" }], ["Thai lessons too", { "drafts.kinds": ["fitness", "language"] }], ["英語のレッスンも作りたい", { "drafts.kinds": ["fitness", "language"] }], ["Do travel videos instead", { "drafts.kinds": ["travel"] }], ["週1本で十分です", { "goals.make": 1, "goals.post": 1 }], ["やっぱりInstagramはやめておきます", nets(YT)],
     ["Please remove LinkedIn and add Threads", nets(YT, IG, "threads")], ["we don't use Instagram anymore", nets(YT)], ["let's try TikTok", nets(YT, IG, "tiktok")], ["I can only manage one video a week", { "goals.make": 1, "goals.post": 1 }], ["our name is Moon Yoga now", { "project.name": "Moon Yoga" }], ["プロジェクト名を月ヨガにして", { "project.name": "月ヨガ" }], ["月ヨガという名前にして", { "project.name": "月ヨガ" }], ["I live in Paris", { "project.timezone": "Europe/Paris" }], ["音楽の動画も作りたい", { "drafts.kinds": ["fitness", "music"] }], ["We run a bakery now", { "project.about": "A bakery" }],
     ["カフェをやっています", { "project.about": "カフェをやっています" }],
   ]) assert.deepEqual((await (await studio())(t)).set, want, t);
@@ -134,9 +134,24 @@ test("a first setup that was left half done asks a studio in use nothing, and on
   }
 });
 
+test("how often, said before it is asked, is kept, and is no name and no subject", async () => {
+  const bare = { "project.name": "", "project.about": "", networks: ["instagram"], "drafts.kinds": [], "project.timezone": "Europe/Lisbon" };
+  for (const [ts, about] of [[["Vlogs", "twice a week", "My garden"], "My garden"], [["Vlogs", "庭のこと", "月", "週2本"], "庭のこと"]]) {
+    const c = await studio(undefined, [], bare, { used: false }); let a = null; for (const t of ts) { a = await c(t); assert.doesNotMatch(a.say, /did not get that|分かりませんでした/, t); }
+    assert.equal(a.set["project.about"], about); assert.equal(a.set["goals.make"], 2); assert.equal(a.set["goals.post"], 2);
+  }
+  const c = await studio(undefined, [], bare, { used: false }); await c("Vlogs"); await c("My garden"); assert.equal((await c("Daily")).set["project.name"], "Daily", "a name, when the name is asked");
+});
+
 test("a wish for something this project's own files decide gets a true answer", async () => {
   const more = { used: true, fixed: ["project.name", "project.about"] }, old = () => studio(undefined, [], { ...HAS, "project.about": "" }, more);
   for (const [t, says] of [["Rename it to Moon Yoga", /cannot change it here: Name/], ["The name", /cannot change it here: Name/], ["We are a bakery now", /cannot change it here: What it is/], ["名前をムーンヨガに変えて", /変えられません：名前/]]) { const a = await (await old())(t); assert.deepEqual(a.set, {}, t); assert.match(a.say, says, t); assert.doesNotMatch(a.say, /set that way already|もう、そうなって/); }
+});
+
+test("a second studio for looking only answers, and says where settings are changed", async () => {
+  const more = { used: true, viewOnly: true, fixed: Object.keys(SETTINGS) }; const old = () => studio(undefined, [], HAS, more), ask = async (/** @type {string} */ t) => (await old())(t);
+  for (const t of ["Post on LinkedIn too", "Rename it to Moon Yoga", "three a week", "The kinds of video"]) { const a = await ask(t); assert.deepEqual(a.set, {}, t); assert.match(a.say, /second studio, for looking only/, t); }
+  assert.match((await ask("TikTokにも出して")).say, /もとのスタジオ/); assert.deepEqual((await ask("Where do I add videos?")).go, ["footage/sources"]);
 });
 
 test("a project is in use by any kind of work, not only by reels", () => {

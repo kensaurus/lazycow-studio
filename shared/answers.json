@@ -663,7 +663,7 @@
    "to": [
     "keys/brand"
    ],
-   "words": "\\b(?:rename(?: \\w+){0,2}|(?:change|project['’]?s) (?:the |my )?name|logo|brand|hashtags?|end ?card|my (?:link|website|address))\\b|ロゴ|ブランド|ハッシュタグ|名前(?:は|を|が)?(?:どこ|どう|変|違|間違)|\\b(?:the|my|our) name is (?:wrong|old|spelled)\\b|リンクを(?:変|入)|ホームページ",
+   "words": "\\b(?:rename(?: \\w+){0,2}|(?:change|project['’]?s) (?:the |my )?name|logo|brand|hashtags?|end ?card|my (?:link|website|address))\\b|ロゴ|ブランド|ハッシュタグ|名前(?:は|を|が)?(?:どこ|どう|変|違|間違)|\\b(?:the|my|our) name is (?:wrong|old|spelled)\\b|\\b(?:put|show|have|see) (?:the|my|our|its) name\\b|名前を(?:動画|画面|投稿)に|リンクを(?:変|入)|ホームページ",
    "en": {
     "q": "Where are my name, link and hashtags?",
     "a": "This project holds what every video and post says about you: the name, the link, the hashtags, and words to keep out."
