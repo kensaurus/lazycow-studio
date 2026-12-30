@@ -2,6 +2,15 @@
 
 All notable changes to Lazycow Studio. Versions follow [Semantic Versioning](https://semver.org); dates are JST.
 
+## 0.65.1 (2026-12-30)
+
+### Fixed
+- **"?" answers in a second studio too.** With `STUDIO_QUIET=1` the chat only said that the studio is for looking. It now answers questions,
+  and says that settings are changed in the main studio. It still sets nothing there.
+- *"Rename it to Moon Yoga and post on LinkedIn too"* is two wishes, not one long name. *"Twice a week"*, said before the chat asks for it,
+  is kept, and is no longer taken for what the project is about. *"Put the name in the video"* gets the answer about names.
+- The setup chat shows your newest videos also when it opens before the page has read them.
+
 ## 0.65.0 (2026-12-30)
 
 ### Added

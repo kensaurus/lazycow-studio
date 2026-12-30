@@ -140,6 +140,7 @@
 
 /* Help for who is lost, from the "?" of every page: what to ask beside what to change, and the pages an answer leads to. */
 .cv-two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 0 14px; align-items: start; } .cv-two > div { display: grid; gap: 2px; } .cv-two b { display: flex; align-items: center; gap: 7px; padding: 6px 0 5px; border-bottom: 3px solid var(--ink); font: 700 14px/1.2 var(--ui); color: var(--ink); } .cv-two div + div b { border-color: var(--grass); }
+.cv-two.one { grid-template-columns: 1fr; }
 #cv .cv-two button { justify-content: flex-start; width: 100%; white-space: normal; line-height: 1.3; }
 .cv-go { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; } .cv-talk .cv-go a { min-height: 46px; padding: 8px 16px; font-size: 17px; }
 .cv-else > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font: 700 15px/1.2 var(--ui); color: var(--mute); } .cv-else > summary:hover, .cv-else[open] > summary { color: var(--ink); } .cv-else > summary::after { content: ""; width: 7px; height: 7px; margin-left: 2px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; translate: 0 -2px; } .cv-else[open] > summary::after { rotate: 225deg; translate: 0 2px; }

@@ -856,7 +856,7 @@ Start a second studio pinned to the other project, on another port. It opens tha
 STUDIO_PROJECT=my-trip STUDIO_PORT=4318 STUDIO_QUIET=1 npm run review
 ```
 
-Then open http://127.0.0.1:4318. With `STUDIO_QUIET=1` it does not post, book, check or make draft reels by itself (footage you add there is still catalogued); the main studio still sends due posts for every project. Connect YouTube in the main studio (port 4317).
+Then open http://127.0.0.1:4318. With `STUDIO_QUIET=1` it does not post, book, check or make draft reels by itself (footage you add there is still catalogued); the main studio still sends due posts for every project. The chat under **?** answers questions there; settings are changed in the main studio. Connect YouTube in the main studio (port 4317).
 
 ### Know what is going out
 
